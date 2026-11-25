@@ -222,7 +222,7 @@ export async function createResponse(
   options: CreateResponseOptions = {}
 ): Promise<ResponseOutput> {
   const format = (body.text as { format?: { name?: string } } | undefined)?.format?.name;
-  const kind: CallKind = format === "label" ? "spark_label" : format === "remainder" ? "spark_remainder" : format === "correct" ? "spark_correct" : format === "same_meal" ? "spark_same_meal" : (format === "search" || format === "search_query") ? "spark_search" : "spark_identify";
+  const kind: CallKind = format === "label" ? "spark_label" : format === "remainder" ? "spark_remainder" : format === "correct" ? "spark_correct" : format === "same_meal" ? "spark_same_meal" : (format === "search" || format === "search_query" || format === "mext_reference") ? "spark_search" : "spark_identify";
   // Keep the count first so it survives the bounded request-text trace. Never send it to the provider.
   return recordCall(kind, {empty404_retries: options.empty404Retries ?? 0, ...body}, async () => {
     const response = await metaFetch("/responses", {
