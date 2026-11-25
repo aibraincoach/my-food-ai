@@ -648,7 +648,8 @@
     "itemCaffeineUnavailable": "{name} · caffeine unavailable",
     "confirmPhotoRemoval": "Remove this photo and rebuild the meal from the remaining photos?",
     "confirmPhotoRemovalAction": "Confirm",
-    "lastFoodPhoto": "Keep at least one food photo."
+    "lastFoodPhoto": "Keep at least one food photo.",
+    "sharedNotCounted": "Shared item, not counted"
   },
   "postMenu": {
     "captionSaveFailed": "The caption could not be saved.",
@@ -906,7 +907,8 @@
     "postDetail": "Post detail",
     "closePostDetail": "Close post detail",
     "previousPost": "Previous post",
-    "nextPost": "Next post"
+    "nextPost": "Next post",
+    "highTotalNote": "This day's total is very high. Some items may be counted more than once."
   },
   "search": {
     "title": "Search",
