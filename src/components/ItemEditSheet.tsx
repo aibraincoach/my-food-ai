@@ -1,5 +1,6 @@
 "use client";
 import {displayItemName} from '@/lib/nutrition/app-name';
+import {hasNutrientTrace} from '@/lib/nutrition/totals';
 import {DisplayError} from '@/i18n/display-error';
 import {useApiFailureText} from '@/i18n/api-error-text';
 import {useLocale,useTranslations} from 'next-intl';
@@ -79,7 +80,7 @@ export default function ItemEditSheet({ postId, item, color, box, open = true, o
   const visibleMatches = name !== chosen && matches?.query === name.trim() ? matches : null;
   return <Sheet open={open} onClose={onClose} label={item ? t('editMealItem') : t('addMealItem')}>
     <div className="flex items-center gap-2 text-sheet-title"><span className="size-shimmer-h shrink-0 rounded-circle" style={{ background: color }} aria-hidden="true" />
-      <h2>{item ? t('itemHeading',{name:displayItemName(item,tn),portion:item.portion_grams == null ? '—' : formatPortion(locale,item.portion_grams),calories:formatNutrient(locale,item.calories)}) : tp('addItem')}</h2>
+      <h2>{item ? t('itemHeading',{name:displayItemName(item,tn),portion:item.portion_grams == null ? '—' : formatPortion(locale,item.portion_grams),calories:item.calories==null&&hasNutrientTrace(item.micronutrients,1008)?tn('trace'):formatNutrient(locale,item.calories)}) : tp('addItem')}</h2>
     </div>
     <div className="flex flex-col gap-grid">
       <Field label={t('nameField')} value={item&&!nameEdited?displayItemName(item,tn):name} onChange={(event) => { setNameEdited(true); setName(event.target.value); setFdcSelection(undefined); }} maxLength={160} disabled={saving} autoComplete="off" />
