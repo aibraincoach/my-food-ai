@@ -5,6 +5,9 @@ import type {WineLabel} from '@/lib/intake/wine-label';
 import {resolveCocktailIngredient} from './cocktail';
 import { flushJobTraces } from "@/lib/trace/batch";
 import {copiedResolution,type NutritionResolution} from '@/lib/nutrition/resolution';
+import {excludeSharedItem,sharedPotKind,sharedNutrition,thinPotPortion} from '@/lib/nutrition/hot-pot';
+import {recordCall} from '@/lib/trace/record';
+import {getCurrentItems} from '@/lib/nutrition/totals';
 import { approximationLabels } from "@/lib/fdc/approximation-metadata";
 import {writePendingNames,writePendingKcal,pendingNames} from './pending-items';
 import { syncItemDrinks } from "@/lib/intake/drinks-from-items";
@@ -77,9 +80,14 @@ export async function persistAnalysis(
   const {data:context,error:contextError,status:contextStatus}=await admin.from("posts").select("caption").eq("id",named.postId).abortSignal(resolutionBudget).single();
   if(contextError)throw ioError("Meal context could not be read.",contextError,resolutionBudget.aborted?503:contextStatus);
   const matchFood=createMealFoodMatcher(admin,resolveFoodMatchDetailed,traceNutritionReuse);
+  const potContext={caption:context.caption??"",names:rows.map(row=>row.name),items:rows};
+  const priorShared=rows.some(row=>excludeSharedItem(row.name,potContext))&&!copiedNutrition?await getCurrentItems(admin,named.postId):[];
   const resolved = await resolveNutritionItems(rows,resolutionBudget,async (row,index,signal) => {
     const copied=copiedNutrition?.[index];
     if(copied)await traceNutritionReuse(row.name,copied,"copied",typeof copied.post_item_id==="string"?copied.post_item_id:undefined);
+    const excluded=!copied&&excludeSharedItem(row.name,potContext);
+    const portion=copied?{grams:row.portionGrams,adjusted:false}:thinPotPortion(row,potContext);
+    if(excluded||portion.adjusted)await recordCall("fdc",{event:"hot_pot_policy",name:row.name,modelGrams:row.portionGrams},async()=>({excluded,...portion}),value=>({text:value}));
     let nutrition: typeof items[number]["nutrition"];
     if(copied){
       // A retained item already has portion values and its own provenance.
@@ -101,9 +109,12 @@ export async function persistAnalysis(
       row.name=result.name;row.portionGrams=result.grams;row.portionText=result.portionText;
       const n=result.scaled;
       nutrition={...result.metadata,calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:'wine',resolution:result.resolution};
+    }else if(excluded){
+      const old=priorShared.filter(item=>item.name===row.name);
+      nutrition=sharedNutrition(sharedPotKind(row.name)!,old.length===1?old[0]:null);
     }else{
-      const match=await matchFood(row.name,context.caption??"",signal,{approximate:true});
-      const scaled=scaleNutrition(match.food,row.portionGrams,match.unavailable);
+      const match=await matchFood(row.name,context.caption??"",signal,{approximate:true,portionText:row.portionText,mealNames:potContext.names});
+      const scaled=scaleNutrition(match.food,portion.grams,match.unavailable);
       nutrition={calories:scaled.calories,protein_g:scaled.proteinG,carbs_g:scaled.carbsG,
         fat_g:scaled.fatG,fibre_g:scaled.fibreG,sugar_g:scaled.sugarG,sodium_mg:scaled.sodiumMg,
         ...recordMetadata(match.food,scaled.sourceRef),resolution:match.resolution??null,micronutrients:scaled.micronutrients,source_ref:scaled.sourceRef,food_category:scaled.foodCategory??null};
@@ -112,7 +123,7 @@ export async function persistAnalysis(
     return {
       name: row.name,
       portion_text: row.portionText,
-      portion_grams: row.portionGrams,
+      portion_grams: named.cocktail||row.wine?row.portionGrams:portion.grams,
       box: row.box,
       mask_path: row.maskPath,
       confidence: row.confidence,

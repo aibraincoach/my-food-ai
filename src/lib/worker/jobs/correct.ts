@@ -7,6 +7,8 @@ import {readResolution} from '@/lib/nutrition/resolution';
 import { readDrinkCorrection, exactDrinkCorrections } from "@/lib/intake/meal-drink-correction";
 import { flushJobTraces } from "@/lib/trace/batch";
 import { loadPhoto } from "@/lib/pipeline/photo-loader";
+import {excludeSharedItem,sharedPotKind,sharedPotMarker,sharedNutrition,thinPotPortion} from '@/lib/nutrition/hot-pot';
+import {recordCall} from '@/lib/trace/record';
 import { approximationLabels } from "@/lib/fdc/approximation-metadata";
 import {beforeLeftovers,carryLeftovers,retainedNutrition} from '@/lib/pipeline/leftovers';
 import { sendPostPush } from "@/lib/push/send";
@@ -128,6 +130,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
  const resolutionBudget=nutritionResolutionBudget();
  const {data:context,error:contextError,status:contextStatus}=await admin.from("posts").select("caption").eq("id",postId).abortSignal(resolutionBudget).single();
  if(contextError)throw ioError("Correction context could not be read.",contextError,resolutionBudget.aborted?503:contextStatus);
+ const potContext={caption:context.caption??"",names:result.items.map(item=>item.name),items:result.items.map(item=>({name:item.name,portionText:item.portion_text})),corrections:[...history,...pending].filter(comment=>comment.author==="user").map(comment=>comment.body)};
  const kept=new Set<string>();
  const resolutionItems=result.items.map(item=>{
   const old=item.keep?grossItems.find(i=>i.id===item.keep):undefined;
@@ -146,32 +149,38 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
  const matchFood=createMealFoodMatcher(admin,resolveFoodMatchDetailed,traceNutritionReuse);
  const rows=await resolveNutritionItems(resolutionItems,resolutionBudget,async({item,old,region},_index,signal)=>{
   let nutrition:Omit<NutritionRow,'post_item_id'|'micronutrients'>&{micronutrients:unknown[]};
+  const excluded=excludeSharedItem(item.name,potContext);
+  const counting=Boolean(sharedPotMarker((old??region)?.source_ref))&&!excluded;
+  const portion=thinPotPortion({name:item.name,portionText:item.portion_text,portionGrams:item.portion_grams},potContext);
+  const grams=old&&!counting?item.portion_grams:portion.grams;
+  if(portion.adjusted||excluded||counting)await recordCall("fdc",{event:"hot_pot_correction_policy",name:item.name,modelGrams:item.portion_grams},async()=>({excluded,counting,...portion}),value=>({text:value}));
   const enteredDrink=expectedDrinks.find(value=>value.index===item.region_index);
   const priorVolume=region?.portion_text?.match(/^(\d+(?:\.\d+)?) ml$/);
   const wineMl=readResolution(region?.resolution)?.wine&&region?.name===item.name?item.portion_text?.match(/^(\d+(?:\.\d+)?) ml$/):null;
-  if(wineMl&&priorVolume&&Number(priorVolume[1])>0){
+  if(excluded){nutrition=sharedNutrition(sharedPotKind(item.name)!,old??region??null);}
+  else if(wineMl&&priorVolume&&Number(priorVolume[1])>0){
    nutrition=rescaleStoredAmounts({...retainedNutrition(region!),post_item_id:region!.id},Number(priorVolume[1]),Number(wineMl[1]));
    item.portion_grams=region!.portion_grams==null?null:toNumber(region!.portion_grams)*Number(wineMl[1])/Number(priorVolume[1]);
    await traceNutritionReuse(item.name,nutrition,'retained',region!.id);
   }else if(enteredDrink&&region?.name===item.name&&!nutritionUnavailable(region)&&priorVolume&&Number(priorVolume[1])>0){
    nutrition=rescaleStoredAmounts({...retainedNutrition(region),post_item_id:region.id},Number(priorVolume[1]),enteredDrink.ml);
    await traceNutritionReuse(item.name,nutrition,"retained",region.id);
-  } else if(old&&!nutritionUnavailable(old)){
+  } else if(old&&!counting&&!nutritionUnavailable(old)){
    nutrition={calories:old.calories,protein_g:old.protein_g,carbs_g:old.carbs_g,fat_g:old.fat_g,fibre_g:old.fibre_g,sugar_g:old.sugar_g,sodium_mg:old.sodium_mg,micronutrients:old.micronutrients,source_ref:old.source_ref,resolution:old.resolution??null,food_category:old.food_category ?? null};
    await traceNutritionReuse(item.name,nutrition,"unchanged",old.id);
   } else {
-   const retained=replaying&&region?.name===item.name?rescalePortionNutrition({...retainedNutrition(region),post_item_id:region.id},region.portion_grams,item.portion_grams,region.portion_text,item.portion_text):region?.name===item.name?await resolvePortionNutrition(admin,postId!,region.id,item.name,item.portion_grams,item.portion_text,signal):null;
+   const retained=counting?null:replaying&&region?.name===item.name?rescalePortionNutrition({...retainedNutrition(region),post_item_id:region.id},region.portion_grams,grams,region.portion_text,item.portion_text):region?.name===item.name?await resolvePortionNutrition(admin,postId!,region.id,item.name,grams,item.portion_text,signal):null;
    if(retained&&(!nutritionUnavailable(retained)||itemAppName({...retained,name:item.name})!==null))nutrition=retained;
    else {
-   const match=await matchFood(item.name,context.caption??'',signal,{approximate:true,allowVolume:!!enteredDrink});
-   const n=enteredDrink&&match.food&&nutritionBasis(match.food)==='ml'?scaleNutrition(match.food,enteredDrink.ml,match.unavailable,'ml'):scaleNutrition(match.food,item.portion_grams,match.unavailable);
+   const match=await matchFood(item.name,context.caption??'',signal,{approximate:true,allowVolume:!!enteredDrink,portionText:item.portion_text,mealNames:potContext.names});
+   const n=enteredDrink&&match.food&&nutritionBasis(match.food)==='ml'?scaleNutrition(match.food,enteredDrink.ml,match.unavailable,'ml'):scaleNutrition(match.food,grams,match.unavailable);
    nutrition={calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,resolution:match.resolution??null,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:n.foodCategory ?? null};
    }
   }
   // Never replace a resolved drink with null macros because volume was sent
   // without a usable mass/basis. Keep the prior meal by failing before persist.
   if(enteredDrink&&nutritionUnavailable(nutrition))throw Error('drink_correction_not_exact');
-  return carryLeftovers({name:item.name,portion_text:item.portion_text,portion_grams:item.portion_grams,box:old?old.box:region?.box??null,mask_path:old?old.mask_path:region?.mask_path??null,supersedes:old?.id??region?.id??null,nutrition},items.find(prior=>prior.id===(old?.id??region?.id)));
+  return carryLeftovers({name:item.name,portion_text:item.portion_text,portion_grams:wineMl?item.portion_grams:grams,box:old?old.box:region?.box??null,mask_path:old?old.mask_path:region?.mask_path??null,supersedes:old?.id??region?.id??null,nutrition},items.find(prior=>prior.id===(old?.id??region?.id)),{reuseUnchanged:!counting});
  });
  // The model confirmed the exact typed values. These nutrients are user input,
  // not an estimated density or USDA caffeine; preserve that provenance.
