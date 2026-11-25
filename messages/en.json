@@ -1067,7 +1067,8 @@
     "guideLink": "Agent setup and reference",
     "guideMarkdown": "Read as Markdown",
     "connectionLine": "Connect to {endpoint} with Authorization: Bearer {token}. Read {guide} for tools and instructions.",
-    "connectionCopyFailed": "The connection instruction could not be copied. Select it and copy it."
+    "connectionCopyFailed": "The connection instruction could not be copied. Select it and copy it.",
+    "captureZoneInstruction": "Ask your agent to include your time zone in time_zone whenever it posts a meal."
   },
   "deleted": {
     "title": "Recently deleted",

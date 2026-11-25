@@ -1067,7 +1067,8 @@
     "guideLink": "エージェントの設定とリファレンス",
     "guideMarkdown": "Markdownで読む",
     "connectionLine": "{endpoint} に接続し、Authorization: Bearer {token} を設定してください。ツールと手順は {guide} を参照してください。",
-    "connectionCopyFailed": "接続手順をコピーできませんでした。選択してコピーしてください。"
+    "connectionCopyFailed": "接続手順をコピーできませんでした。選択してコピーしてください。",
+    "captureZoneInstruction": "エージェントが食事を投稿するときは、あなたのタイムゾーンを time_zone に含めるよう伝えてください。"
   },
   "deleted": {
     "title": "削除した食事",
