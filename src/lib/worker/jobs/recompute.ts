@@ -1,3 +1,4 @@
+import {checkWording} from '@/lib/pipeline/wording-check';
 import {mealSummaryMessage,formatCommentMessage,type MealSummaryMessage} from '@/lib/posts/comment-message';
 import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
 import {recordMetadata} from '@/lib/fdc/record-metadata';

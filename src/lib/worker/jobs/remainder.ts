@@ -1,3 +1,4 @@
+import {checkWording} from '@/lib/pipeline/wording-check';
 import {parseCommentMessage,formatCommentMessage} from '@/lib/posts/comment-message';
 import { flushJobTraces } from "@/lib/trace/batch";
 import { loadPhoto } from "@/lib/pipeline/photo-loader";
