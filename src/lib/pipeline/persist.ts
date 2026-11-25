@@ -25,7 +25,8 @@ import { resolveNutritionItems } from "@/lib/fdc/resolve-items";
 import { resolveFoodMatchDetailed, traceNutritionReuse, nutritionResolutionBudget } from "@/lib/fdc/match";
 import { sumNutrition } from "@/lib/nutrition/totals";
 import { renderResultsCard } from "./results-card";
-import { safeSummary, type ConsumedTotals } from "./wording";
+import type {ConsumedTotals} from "./wording";
+import {mealSummaryMessage} from "@/lib/posts/comment-message";
 import type { NamedPost } from "./analyze";
 
 export async function persistAnalysis(
@@ -124,7 +125,7 @@ export async function persistAnalysis(
   items.push(...resolved);
   const totals = sumNutrition(items.map(item=>({...item.nutrition,name:item.name})));
   const approximations=approximationLabels(items.map(item=>({name:item.name,...item.nutrition})));
-  const summary = await safeSummary(named.summary, totals, approximations, items.map(item=>({name:item.name,sourceRef:item.nutrition.source_ref})));
+  const summary = mealSummaryMessage(totals, approximations, items.map(item=>({name:item.name,sourceRef:item.nutrition.source_ref})));
   // Owner ruling (Nov 4, #615): a question about a meal the model could still name does not hold
   // the post back. The meal publishes with the named items; the question is kept in posts.question,
   // shown in the Home strip, and sent as the "needs a reply" push. No food found keeps the held route.
@@ -133,7 +134,7 @@ export async function persistAnalysis(
     p_job_id: jobId ?? null,
     p_post_id: named.postId,
     p_items: items,
-    p_summary: summary,
+    p_message: summary,
     p_needs_input: visibleQuestion ? null : named.needsInput ?? null,
   };
   const identificationArgs={...args,

@@ -71,7 +71,7 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
       const path = shot?.storage_path;
       // Photo identities are stable; only legacy result cards need signing.
       if (shot?.id && path && !path.endsWith("/card.png")) post.photoUrl = row.visibility==='everyone'&&shot.photo_secret ? publicPhotoUrl(shot.id, shot.photo_secret, 640) : smallFeedPhotoUrl(userId, row.id, shot.id);
-      else if (path?.endsWith("/card.png")) photos.push({post, path});
+      
       const day = groups.get(date);
       if (day) { day.totals = day.posts.length ? sumNutrition([day.totals, post.totals]) : post.totals; day.posts.push(post); }
       else groups.set(date, { date, posts: [post], totals: post.totals, intake: emptyIntake(), pending: 0 });

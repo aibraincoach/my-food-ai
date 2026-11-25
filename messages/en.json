@@ -1468,7 +1468,22 @@
     "caffeineUnavailable": "caffeine unavailable",
     "modelNoCaffeine": "The estimate for “{name}” gave no usable caffeine figure, so it was not used.",
     "appWineLabelUnreadable": "Wine (label unreadable)",
-    "appUnknownCocktail": "{name} (unknown cocktail)"
+    "appUnknownCocktail": "{name} (unknown cocktail)",
+    "itemUnnamed": "An item",
+    "editRemoved": "Removed {name}.",
+    "editAdded": "Added {name}, {amount}.",
+    "editRenamed": "Renamed {before} to {name}, {amount}.",
+    "editPortion": "{name} set to {amount}.",
+    "editGrams": "{grams} g",
+    "editUnitAmount": "{amount} {unit, select, oz {oz} cup {{count, plural, one {cup} other {cups}}} piece {{count, plural, one {piece} other {pieces}}} other {}} ({grams} g)",
+    "removedFoodPhoto": "Removed the food photo. {summary}.",
+    "removedLeftovers": "Removed the leftovers photo. {summary}.",
+    "unmarkedLeftovers": "Unmarked the leftovers photo. {summary}.",
+    "removedCorrection": "Removed the correction \"{text}\". {summary}.",
+    "remainderReply": "Leftovers: {leftovers} · {omitted} kcal. Consumed: {consumed} · {calories} kcal.",
+    "remainderCount": "{count} {unit}",
+    "consumedCount": "{count} of {total} {unit}",
+    "productCorrected": "Product corrected to {name}."
   },
   "nutrients": {
     "core_calories": "Calories",

@@ -30,11 +30,11 @@ export async function listSaved(db:SupabaseClient,userId:string,cursor?:Collecti
  const ids=rows.map(row=>row.source_post_id).filter((id):id is string=>typeof id==='string');
  const firstMedia=new Map<string,{id:string;post_id:string;storage_path:string;kind:string;photo_secret?:string|null}>();
  if(ids.length){
-  const {data:media,error:mediaError}=await db.from('post_media').select('id,post_id,storage_path,kind,photo_secret').in('post_id',ids).order('position');
+  const {data:media,error:mediaError}=await db.from('post_media').select('id,post_id,storage_path,kind,photo_secret').in('post_id',ids).eq('kind','photo').order('position');
   if(mediaError)throw new CaptureFailureError({code:"route_31241db47d6f"});
   for(const entry of media??[])if(!firstMedia.has(entry.post_id))firstMedia.set(entry.post_id,entry);
  }
- const paths=[...new Set([...firstMedia.values()].filter(entry=>entry.kind==='card').map(entry=>entry.storage_path))];
+ const paths:string[]=[];
  const urls=new Map<string,string>();
  if(paths.length){const signed=await userMediaStore(db,userId).signGetMany(paths,3600);if(signed.error)throw new CaptureFailureError({code:"route_2a211b374d22"});for(const entry of signed.data??[])if(entry.path&&entry.signedUrl)urls.set(entry.path,entry.signedUrl);}
  const meals=rows.map(row=>{const media=firstMedia.get(row.source_post_id);const thumbnail=media?.kind==='photo'?smallFeedPhotoUrl(userId,media.post_id,media.id):media?urls.get(media.storage_path)??null:null;const{created_at,...meal}=row;void created_at;return {...meal,thumbnail} as SavedMeal;});
