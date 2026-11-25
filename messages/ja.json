@@ -162,7 +162,8 @@
     "sourcePartial": "{food}の一部の栄養素：出典が記録されていません",
     "sourceUnrecorded": "出典が記録されていない食品：{foods}",
     "caffeineUnavailable": "カフェイン量は不明",
-    "sourceRecipe": "レシピ"
+    "sourceRecipe": "レシピ",
+    "mextAttribution": "栄養成分のデータ：<mext>日本食品標準成分表（八訂）増補2023年</mext>から引用（又は出典）。英語の食品名：日本食品標準成分表2015年版（七訂）および2016年の追補。各分量あたりの数値は My Food AI が算出しています。"
   },
   "metadata": {
     "description": "食べたものを、写真、文章、または音声で記録できます。目標や評価なしで、栄養を確認できます。"
@@ -1165,7 +1166,8 @@
     "peopleEmail": "メールアドレス",
     "peopleErrorTime": "保存された日時",
     "accountsApiOrder": "アカウントサービスの順序",
-    "peopleErrorEventsSeven": "過去7日間のエラー"
+    "peopleErrorEventsSeven": "過去7日間のエラー",
+    "mextCallKind": "MEXT 食品参照データ"
   },
   "api": {
     "error_0795a0b4a0a6": "食事を保存できませんでした。",
@@ -1483,7 +1485,9 @@
     "remainderReply": "食べ残し：{leftovers} · {omitted} kcal。摂取：{consumed} · {calories} kcal。",
     "remainderCount": "{count}{unit}",
     "consumedCount": "{total}{unit}のうち{count}{unit}",
-    "productCorrected": "商品を{name}に修正しました。"
+    "productCorrected": "商品を{name}に修正しました。",
+    "trace": "微量",
+    "includesTraceAmounts": "微量を含みます。"
   },
   "nutrients": {
     "core_calories": "カロリー",

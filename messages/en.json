@@ -162,7 +162,8 @@
     "sourcePartial": "Source not recorded for some nutrients of {food}",
     "sourceUnrecorded": "Source not recorded for: {foods}",
     "caffeineUnavailable": "caffeine unavailable",
-    "sourceRecipe": "recipe"
+    "sourceRecipe": "recipe",
+    "mextAttribution": "Nutrient data from <mext>MEXT Standard Tables of Food Composition in Japan, Eighth Revised Edition, 2023 supplement</mext>. English food names from the 2015 Seventh Revised Edition and 2016 supplement. Amounts for each portion are calculated by My Food AI."
   },
   "metadata": {
     "description": "Record what you eat using a photo, words, or your voice. Review your nutrition without targets or judgment."
@@ -1165,7 +1166,8 @@
     "peopleEmail": "Email address",
     "peopleErrorTime": "Recorded time",
     "accountsApiOrder": "Account service order",
-    "peopleErrorEventsSeven": "Errors in the last 7 days"
+    "peopleErrorEventsSeven": "Errors in the last 7 days",
+    "mextCallKind": "MEXT food reference"
   },
   "api": {
     "error_0795a0b4a0a6": "The meal could not be saved.",
@@ -1483,7 +1485,9 @@
     "remainderReply": "Leftovers: {leftovers} · {omitted} kcal. Consumed: {consumed} · {calories} kcal.",
     "remainderCount": "{count} {unit}",
     "consumedCount": "{count} of {total} {unit}",
-    "productCorrected": "Product corrected to {name}."
+    "productCorrected": "Product corrected to {name}.",
+    "trace": "trace",
+    "includesTraceAmounts": "Includes trace amounts."
   },
   "nutrients": {
     "core_calories": "Calories",
