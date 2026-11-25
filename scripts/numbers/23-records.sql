@@ -35,25 +35,26 @@ with meal_page as materialized (
   from public.fdc_cache c
   where c.query = any(array(select 'fdc-detail-v2:' || fdc_id from needed_ids))
 )
-, records as (select f.user_id,f.meal_id,f.at,json_build_object(
+, records as (select f.user_id,f.meal_id,f.at,j.food_group as mext_group,json_build_object(
 
   'kind', f.kind, 'account', left(f.user_id::text, 8), 'meal', left(f.meal_id::text, 8), 'item', left(f.item_id::text, 8),
   'name', f.name, 'grams', round(f.grams, 1), 'kcal', round(f.calories, 1),
   'kcal_per_100g', case when f.grams > 0 and f.calories is not null then round(f.calories / f.grams * 100, 1) end,
   'record', f.source_ref, 'category', f.food_category,
-  'how', coalesce((select m->'approximation'->>'kind' from jsonb_array_elements(f.micro) m
+  'how', case when f.source_ref ~ '^mext:[0-9]{5}$' then 'mext' else coalesce((select m->'approximation'->>'kind' from jsonb_array_elements(f.micro) m
                    where m->'approximation'->>'kind' in ('closest', 'estimate') limit 1),
-                  case when f.source_ref ~ '^(barcode(-own)?:|off:|label|user:)' then 'own' when f.source_ref ~ '^[1-9][0-9]*$' then 'match' else 'none' end),
+                  case when f.source_ref ~ '^(barcode(-own)?:|off:|label|user:)' then 'own' when f.source_ref ~ '^[1-9][0-9]*$' then 'match' else 'none' end) end,
   'detail_available', cf.description is not null,
   'description_source', case when a.basis is not null then 'basis' when cf.description is not null then 'detail' else 'none' end,
-  'description', coalesce(a.basis, cf.description)) as row
+  'description', case when f.source_ref ~ '^mext:[0-9]{5}$' then j.name_en else coalesce(a.basis, cf.description) end) as row
 from foods f
 left join lateral (select m->'approximation'->>'basis' as basis from jsonb_array_elements(f.micro) m
                    where m->'approximation'->>'kind' = 'closest' limit 1) a on true
 left join cache_foods cf on cf.fdc_id = f.source_ref
+left join public.jp_foods j on f.source_ref='mext:' || j.food_number
 )
 select json_build_object(
  'kind', :'kind',
  'count', (select count(*) from page_ids),
  'cursor', (select json_build_array(user_id,id) from page_ids order by user_id desc,id desc limit 1),
- 'rows', coalesce((select json_agg(json_build_object('order',json_build_array(user_id,meal_id,extract(epoch from at)),'row',row) order by user_id,meal_id,at) from records),'[]'::json));
+ 'rows', coalesce((select json_agg(json_build_object('order',json_build_array(user_id,meal_id,extract(epoch from at)),'row',case when row->>'record' ~ '^mext:[0-9]{5}$' then (row::jsonb || jsonb_build_object('mext_group',mext_group))::json else row end) order by user_id,meal_id,at) from records),'[]'::json));
