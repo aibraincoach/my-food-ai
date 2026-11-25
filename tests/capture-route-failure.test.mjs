@@ -40,10 +40,11 @@ function responseSites(file){
  }
  visit(ast);return{ast,calls,methods};
 }
-test('every literal error response from main renders byte-identical English at the same HTTP site',()=>{
+test('every approved route error site renders its pinned English, including atomic-zone refusals',()=>{
 const golden=JSON.parse(fs.readFileSync(new URL('./fixtures/app-route-english.json',import.meta.url))),en=JSON.parse(fs.readFileSync(new URL('../messages/en.json',import.meta.url)));let direct=0,unknown=[];
 for(const file of new Set(golden.rows.map(r=>r.file))){const {ast,calls,methods}=responseSites(file);
  function vals(n){if(!n)return[];if(ts.isStringLiteralLike(n))return[en.api[n.text]??en.capture[n.text]??n.text];if(ts.isConditionalExpression(n))return[...vals(n.whenTrue),...vals(n.whenFalse)];if(ts.isObjectLiteralExpression(n))return n.properties.flatMap(p=>ts.isPropertyAssignment(p)&&p.name.getText(ast)==='message_code'?vals(p.initializer):[]);return[];}
+ if(golden.atomicZoneApproval.files.includes(file)){const actual=calls.flatMap((call,site)=>vals(call.arguments?.[0]).length?[site]:[]);assert.deepEqual(actual,golden.rows.filter(r=>r.file===file).map(r=>r.site),file+': every current literal error site must be pinned');}
  for(const r of golden.rows.filter(r=>r.file===file)){const n=(r.method?methods.get(r.method):calls)?.[r.site],lines=vals(n?.arguments?.[0]);const diagnosticFallback=(file==='src/app/api/posts/[id]/media/route.ts'&&r.site===7);
  if(diagnosticFallback){assert.deepEqual(lines,['Something went wrong. Try again.',...r.english],file+': unknown SDK exceptions retain the former classifier neutral output');direct++;}
  else if(file==='src/app/api/posts/[id]/media/route.ts'&&r.site===12){
