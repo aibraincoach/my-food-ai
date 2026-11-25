@@ -1487,7 +1487,8 @@
     "consumedCount": "{total}{unit}のうち{count}{unit}",
     "productCorrected": "商品を{name}に修正しました。",
     "trace": "微量",
-    "includesTraceAmounts": "微量を含みます。"
+    "includesTraceAmounts": "微量を含みます。",
+    "approxMext": "{name}の栄養は、最も近い MEXT の記録（{basis}）に基づいています。"
   },
   "nutrients": {
     "core_calories": "カロリー",

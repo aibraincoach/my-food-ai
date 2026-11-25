@@ -1487,7 +1487,8 @@
     "consumedCount": "{count} of {total} {unit}",
     "productCorrected": "Product corrected to {name}.",
     "trace": "trace",
-    "includesTraceAmounts": "Includes trace amounts."
+    "includesTraceAmounts": "Includes trace amounts.",
+    "approxMext": "Nutrition for {name} is taken from the closest MEXT record, {basis}."
   },
   "nutrients": {
     "core_calories": "Calories",
