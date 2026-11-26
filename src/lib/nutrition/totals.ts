@@ -199,6 +199,8 @@ export interface CurrentItem extends NutritionLike {
   micronutrients: StoredNutrient[];
   source_ref: string | null;
   food_category?: string | null;
+  record_description?:string|null;
+  record_data_type?:string|null;
 }
 
 export type NutritionRow = NutritionLike & {
@@ -207,6 +209,8 @@ export type NutritionRow = NutritionLike & {
   micronutrients: StoredNutrient[];
   source_ref: string | null;
   food_category?: string | null;
+  record_description?:string|null;
+  record_data_type?:string|null;
 };
 
 // One stored contract: nutrient values already describe the consumed portion.
@@ -257,11 +261,12 @@ export async function getCurrentItems(supabase: SupabaseClient, postId: string, 
   const data=snapshot.data as unknown as ItemSnapshot[]|null;
   if(error)throw ioError("Current items could not be read.",error,status);
   if (!data?.length) return [];
+  const nutritionColumns=options.requireNutrition?CURRENT_NUTRITION_COLUMNS+",record_description,record_data_type":CURRENT_NUTRITION_COLUMNS;
   const { data: nutrition, error: nutritionError, status: nutritionStatus } = await supabase.from("item_nutrition")
-    .select(CURRENT_NUTRITION_COLUMNS)
+    .select(nutritionColumns)
     .in("post_item_id", data.map((item) => item.id));
   if (nutritionError) throw ioError("Nutrition could not be read.", nutritionError, nutritionStatus);
-  const byId = new Map((nutrition as NutritionRow[] | null ?? []).map((row) => [row.post_item_id, row]));
+  const byId = new Map((nutrition as unknown as NutritionRow[] | null ?? []).map((row) => [row.post_item_id, row]));
   return data.map((item) => {
     const row = byId.get(item.id);
     if (!row && options.requireNutrition) throw new MissingNutritionError();
@@ -270,7 +275,7 @@ export async function getCurrentItems(supabase: SupabaseClient, postId: string, 
       protein_g: normalized?.protein_g ?? null, carbs_g: normalized?.carbs_g ?? null,
       fat_g: normalized?.fat_g ?? null, fibre_g: normalized?.fibre_g ?? null,
       sugar_g: normalized?.sugar_g ?? null, sodium_mg: normalized?.sodium_mg ?? null,
-      resolution:readResolution(normalized?.resolution),micronutrients: normalized?.micronutrients ?? [], source_ref: normalized?.source_ref ?? null, food_category: normalized?.food_category ?? null };
+      ...(options.requireNutrition?{record_description:normalized?.record_description??null,record_data_type:normalized?.record_data_type??null}:{}),resolution:readResolution(normalized?.resolution),micronutrients: normalized?.micronutrients ?? [], source_ref: normalized?.source_ref ?? null, food_category: normalized?.food_category ?? null };
   });
 }
 

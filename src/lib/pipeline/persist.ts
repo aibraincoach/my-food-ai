@@ -1,7 +1,7 @@
 import {mediaDualWriteEnabled} from '@/lib/media/store/write-server';
 import {isDualMediaWriteFailure} from '@/lib/media/store/dual-write';
 import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
-import {recordMetadata} from '@/lib/fdc/record-metadata';
+import {recordMetadata,storedRecordMetadata} from '@/lib/fdc/record-metadata';
 import {resolveWineNutrition} from './wine';
 import type {WineLabel} from '@/lib/intake/wine-label';
 import {resolveCocktailIngredient} from './cocktail';
@@ -94,11 +94,10 @@ export async function persistAnalysis(
       // A retained item already has portion values and its own provenance.
       // Missing historical fields remain unknown, never an invented estimate.
       nutrition={calories:copied.calories as number|null??null,
-        ...recordMetadata({description:copied.record_description,dataType:copied.record_data_type},copied.source_ref as string|null??null),
         protein_g:copied.protein_g as number|null??null,carbs_g:copied.carbs_g as number|null??null,
         fat_g:copied.fat_g as number|null??null,fibre_g:copied.fibre_g as number|null??null,
         sugar_g:copied.sugar_g as number|null??null,sodium_mg:copied.sodium_mg as number|null??null,
-        resolution:copiedResolution(copied.resolution),micronutrients:copied.micronutrients??[],source_ref:copied.source_ref as string|null??null,food_category:copied.food_category as string|null??null,
+        ...storedRecordMetadata(copied),resolution:copiedResolution(copied.resolution),micronutrients:copied.micronutrients??[],source_ref:copied.source_ref as string|null??null,food_category:copied.food_category as string|null??null,
       };
     }else if(named.cocktail){
       const result=named.cocktail.kind==='recipe'?await resolveCocktailIngredient(admin,named.cocktail.recipe.ingredients[index],signal):{scaled:scaleNutrition(null,null,{code:'unknown_cocktail',detail:named.cocktail.name,foodCategory:'liquor and cocktails'}),grams:null,portionText:row.portionText,resolution:null,metadata:recordMetadata(null,null)};
