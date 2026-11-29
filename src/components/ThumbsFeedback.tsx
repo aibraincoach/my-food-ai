@@ -4,6 +4,7 @@ import {useTranslations} from 'next-intl';
 import FirstRunHint from "@/components/FirstRunHint";
 import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {useRouter} from 'next/navigation';
+import {openPost} from '@/lib/posts/open-post';
 import {requestFeedback} from '@/lib/client/feedback-batch';
 import {sendFeedback,StaleFeedbackError,type Verdict} from '@/lib/posts/feedback';
 import {saveFeedbackOptimistically} from '@/lib/posts/feedback-optimistic';
@@ -38,7 +39,7 @@ export default function ThumbsFeedback({postId,modelCommentId,fingerprint,compac
   return 'text-text';
  };
 
- return <div><div className={compact?"flex items-center gap-[18px]":"flex items-center gap-2 py-2"}>{(['up','down']as const).map(value=><button key={value} type="button" disabled={!modelCommentId||!fingerprint} aria-busy={busy} aria-label={value==='up'?t('acceptAnalysis'):t('correctAnalysis')} aria-pressed={verdict===value} className={`flex items-center justify-center ${compact?"-m-[10px] size-11":"h-tap"} ${thumbClass(value)}`} onPointerDown={()=>{if(modelCommentId&&fingerprint)setPressed(value);}} onPointerUp={()=>setPressed(null)} onPointerLeave={()=>setPressed(null)} onClick={()=>{if(value==='down')window.dispatchEvent(new CustomEvent('post-open-preview',{detail:{id:postId,committed:true}}));if(value==='down')router.push(`/posts/${postId}?reply=1`);void vote(value);}}><Icon name="thumb" down={value==='down'} size={24} fill={verdict===value||pressed===value?'currentColor':'none'}/></button>)}<FirstRunHint hint="thumbs" /></div>{error&&(error.revision===null||error.revision===revision)||storedError?<p role="alert" className="text-meta text-muted">{error&&(error.revision===null||error.revision===revision)?(error.message??t('feedbackSaveFailed')):t('feedbackSaveFailed')}</p>:null}</div>;
+ return <div><div className={compact?"flex items-center gap-[18px]":"flex items-center gap-2 py-2"}>{(['up','down']as const).map(value=><button key={value} type="button" disabled={!modelCommentId||!fingerprint} aria-busy={busy} aria-label={value==='up'?t('acceptAnalysis'):t('correctAnalysis')} aria-pressed={verdict===value} className={`flex items-center justify-center ${compact?"-m-[10px] size-11":"h-tap"} ${thumbClass(value)}`} onPointerDown={()=>{if(modelCommentId&&fingerprint)setPressed(value);}} onPointerUp={()=>setPressed(null)} onPointerLeave={()=>setPressed(null)} onClick={()=>{if(value==='down')openPost(postId,`/posts/${postId}?reply=1`,router);void vote(value);}}><Icon name="thumb" down={value==='down'} size={24} fill={verdict===value||pressed===value?'currentColor':'none'}/></button>)}<FirstRunHint hint="thumbs" /></div>{error&&(error.revision===null||error.revision===revision)||storedError?<p role="alert" className="text-meta text-muted">{error&&(error.revision===null||error.revision===revision)?(error.message??t('feedbackSaveFailed')):t('feedbackSaveFailed')}</p>:null}</div>;
 
 
 }

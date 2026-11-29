@@ -1,3 +1,4 @@
+const savesHint=(request,key)=>request.method()==='POST'&&new URL(request.url()).pathname==='/rest/v1/rpc/dismiss_hint'&&JSON.parse(request.postData()??'null')?.hint_key===key;
 // Local synthetic-camera acceptance for #1320; never use an owner account.
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -34,7 +35,7 @@ async function modesCase(){
  const exit=process.env.MODE_EXIT_CASE;if(!['photo','leave','seen'].includes(exit))throw Error('Choose a bounded modes case');
  const expected=process.env.MODE_EXPECT_SEEN==='1';await reset(['capture','thread','thumbs',...(exit==='seen'?['modes']:[])]);
  const {c,p,consoleMessages}=await open();let saveRequests=0,lastNavigation=null,closing=false;
- p.on('request',r=>{if(r.isNavigationRequest())lastNavigation={url:r.url(),at:Date.now()};if(r.method()==='POST'&&r.headers()['next-action']&&r.postData()?.includes('"modes"'))saveRequests++;});
+ p.on('request',r=>{if(r.isNavigationRequest())lastNavigation={url:r.url(),at:Date.now()};if(savesHint(r,'modes'))saveRequests++;});
  p.on('pageerror',e=>{(result.modeErrorDetails??=[]).push({message:e.message,at:new Date().toISOString(),url:p.url(),lastNavigation,closing});});
  const camera=async()=>{await p.getByRole('button',{name:'Post a meal',exact:true}).tap();await p.getByRole('button',{name:'Camera',exact:true}).tap();await p.waitForFunction(()=>document.querySelector('video')?.videoWidth>0);};
  try{
@@ -45,14 +46,13 @@ async function modesCase(){
    result.cases.push({name:'modes already seen',tipShown:false,saveRequests,hints:await seen(),pass:true});return;
   }
   await tip.waitFor();
-  const persisted=expected?p.waitForResponse(r=>r.request().method()==='POST'&&r.request().headers()['next-action']&&r.request().postData()?.includes('"modes"')):null;persisted?.catch(()=>{});
+  const persisted=expected?p.waitForResponse(r=>savesHint(r.request(),'modes')):null;persisted?.catch(()=>{});
   if(exit==='photo'){
    await p.getByRole('button',{name:'Take a photo',exact:true}).tap();await p.getByRole('button',{name:'Remove photo 1',exact:true}).waitFor();
    await p.getByRole('button',{name:'Remove photo 1',exact:true}).tap();await p.waitForFunction(async()=>await new Promise(resolve=>{const r=indexedDB.open('mfa-uploads');r.onsuccess=()=>{const db=r.result,q=db.transaction('drafts').objectStore('drafts').count();q.onsuccess=()=>{resolve(q.result===0);db.close();};};}));
   }
   await p.getByRole('button',{name:'Back to Feed',exact:true}).tap();await p.waitForFunction(()=>!document.querySelector('video'));
-  // Wait for this action's response, rather than starting a second navigation
-  // while the save still refreshes the current route.
+  // Wait for this preference RPC before checking the persisted hint state.
   if(persisted)assert.equal((await persisted).status(),200);
   await p.waitForLoadState('load');await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
   const saved=await seen();assert.equal(saved.includes('modes'),expected,'modes persistence after '+exit);
@@ -106,7 +106,7 @@ try{
   }
   await p.goto(app+'/posts/'+fixture.post,{waitUntil:'load'});await p.getByText('Reply here to fix the estimate',{exact:true}).waitFor();
   const field=p.locator('#comment-field:visible');
-  const savedThread=p.waitForResponse(response=>response.request().method()==='POST'&&Boolean(response.request().headers()['next-action'])&&response.request().postData()?.includes('"thread"'));
+  const savedThread=p.waitForResponse(response=>savesHint(response.request(),'thread'));
   savedThread.catch(()=>{});await field.tap();assert.equal(await field.evaluate(e=>document.activeElement===e),true);
   await field.fill('Local draft text');assert.equal(await field.inputValue(),'Local draft text');await field.fill('');
   assert.equal(await p.getByText('Reply here to fix the estimate',{exact:true}).count(),0);assert.equal((await savedThread).status(),200);assert.ok((await seen()).includes('thread'));

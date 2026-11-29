@@ -1,0 +1,21 @@
+import test from'node:test';import assert from'node:assert/strict';import fs from'node:fs';import vm from'node:vm';import ts from'typescript';
+function fixture(slides){
+ const exports={},effects=[],widths=[],observers=[];let reads=0,width=390;
+ const element={getBoundingClientRect(){reads++;return{width}}};
+ const jsx=(type,props)=>{if(props?.ref)props.ref.current=element;return{type,props}};
+ const code=ts.transpileModule(fs.readFileSync(process.env.POST_ACTIONS_SOURCE??new URL('../src/components/PostActions.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+ vm.runInNewContext(code,{exports,window:{addEventListener(){},removeEventListener(){},dispatchEvent(){}},ResizeObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(target){assert.equal(target,element)}disconnect(){this.disconnected=true}},require:name=>{
+  if(name==='react')return{useRef:value=>({current:value}),useState:value=>[value,next=>widths.push(next)],useEffect:fn=>effects.push(fn)};
+  if(name==='react/jsx-runtime')return{jsx,jsxs:jsx,Fragment:'fragment'};
+  if(name==='next-intl')return{useTranslations:()=>key=>key};
+  if(name==='next/link')return{default:'link'};
+  if(name==='@/lib/theme/tokens')return{tokens:{spacing:{phone:390}}};
+  if(name==='@/components/ThumbsFeedback')return{default:'thumbs'};
+  if(name==='@/components/ui/Icon')return{Icon:'icon'};
+  if(name==='@/lib/posts/save-optimistic')return{beginBookmark:x=>x,finishBookmark:x=>x};throw Error(name);
+ }});
+ exports.default({postId:'11111111-1111-4111-8111-111111111111',modelCommentId:null,fingerprint:null,slides});const cleanups=effects.map(fn=>fn());
+ return{reads:()=>reads,observers,widths,resize:value=>{width=value;for(const o of observers)o.fn()},cleanup:()=>cleanups.forEach(fn=>fn?.())};
+}
+test('one-slide post controls do not force layout or subscribe to width changes',()=>{const f=fixture(1);assert.equal(f.reads(),0);assert.equal(f.observers.length,0);f.cleanup()});
+test('multi-slide indicators measure initially, track resizes and disconnect',()=>{const f=fixture(3);assert.equal(f.reads(),1);assert.deepEqual(f.widths,[390]);f.resize(280);assert.equal(f.reads(),2);assert.deepEqual(f.widths,[390,280]);f.cleanup();assert.equal(f.observers[0].disconnected,true)});
