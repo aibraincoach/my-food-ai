@@ -20,6 +20,8 @@ export function cannotOpenPost(): boolean {
 export function openPost(id: string, href: string, router: AppRouterInstance): void {
   cancelPostOpenNavigation();
   if (matchMedia("(min-width:1024px)").matches && document.querySelector("[data-desktop-workspace]")) {
+    // Reply links keep their canonical URL so CommentComposer receives reply=1.
+    if(new URL(href,window.location.href).searchParams.get("reply")==="1"){router.push(href);return;}
     window.dispatchEvent(new CustomEvent("open-post", { detail: { id } }));
     return;
   }
