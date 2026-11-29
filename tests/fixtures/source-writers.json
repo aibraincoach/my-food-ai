@@ -428,7 +428,7 @@
       {
         "file": "scripts/numbers/23-records.sql",
         "sourceRefLines": 6,
-        "sha256": "1843804ff0736b4a2b7dbf791abf1ab914078b4b4852410e875623a1dfbcbb78"
+        "sha256": "7408ab15d9712d4b50e778b7e95d96b584a30a90bdd88cd7f7bac050c65127c8"
       },
       {
         "file": "scripts/numbers/26-owner-study.sql",
