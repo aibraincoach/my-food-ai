@@ -635,7 +635,6 @@
     "showAll": "{count, plural, one {すべて表示（{amount}）} other {すべて表示（{amount}）}}",
     "continueWithoutBox": "枠なしで続ける",
     "updatingNutrition": "栄養情報を更新中…",
-    "nutritionUpdateFailed": "栄養情報を更新できませんでした。",
     "editItem": "{name}を編集",
     "addItem": "別の食品を追加",
     "consumedSummary": "摂取の概要",

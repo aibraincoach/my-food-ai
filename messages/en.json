@@ -635,7 +635,6 @@
     "showAll": "{count, plural, one {Show all {amount}} other {Show all {amount}}}",
     "continueWithoutBox": "Continue without a box",
     "updatingNutrition": "Updating nutrition…",
-    "nutritionUpdateFailed": "Nutrition could not be updated.",
     "editItem": "Edit {name}",
     "addItem": "Add another item",
     "consumedSummary": "Consumed summary",
