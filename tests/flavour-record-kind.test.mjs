@@ -27,11 +27,33 @@ for (const [name, description, foodCategory] of [
   assert.equal(recordContradicts(name, {description, foodCategory}), true);
 });
 test('citrus words count only as whole fruit words', () => {
-  for (const word of ['lemon','lemons','lime','limes','yuzu','orange','oranges','grapefruit','mandarin']) assert.equal(checkRecord(word+' chicken', {description:'Apples', category:'Fruits and Fruit Juices'}).strong.length, 0, word);
+  for (const word of ['lemon','lemons','lime','limes','yuzu','orange','oranges','grapefruit','mandarin']) assert.equal(checkRecord(word+' drink', {description:'Fruit flavored drink', category:'Beverages'}).strong.length, 0, word);
   for (const word of ['lemonish','limestone','yuzumix','orangeade','grapefruity','mandarinate']) assert(checkRecord(word+' chicken', {description:'Apples', category:'Fruits and Fruit Juices'}).strong.length>0, word);
 });
 
 test('flavour markers need a following product and whole words', () => {
   assert.equal(recordKind('Fruit flavor', 'Fruits and Fruit Juices'), 'fruit');
   assert.equal(recordKind('Unflavored fruit', 'Fruits and Fruit Juices'), 'fruit');
+});
+
+for (const name of ['lemon cake','lemon tart','lemon chicken','lemon rice','lime pie','lemon sauce','yuzu sauce']) {
+  for (const description of ['Lemons, raw, without peel','Limes, raw','Grapefruit, raw','Oranges, canned, syrup pack']) {
+    for (const foodCategory of [undefined,'Fruits and Fruit Juices']) test(`fruit is not ${name}: ${description}, category ${foodCategory ?? 'absent'}`, () => {
+      assert.equal(recordContradicts(name, {description,foodCategory}), true);
+    });
+  }
+}
+for (const name of ['lemon tea','lemon drink','lemon water','lime soda','grapefruit soda','orange soda']) {
+  for (const description of ['Lemons, raw, without peel','Limes, raw','Grapefruit, frozen','Oranges, canned, syrup pack','Oranges, dried']) {
+    for (const foodCategory of [undefined,'Fruits and Fruit Juices']) test(`real fruit is not ${name}: ${description}, category ${foodCategory ?? 'absent'}`, () => {
+      assert.equal(recordContradicts(name, {description,foodCategory}), true);
+    });
+  }
+}
+test('an unclassified flavored product retains category evidence', () => {
+  assert.equal(recordKind('Coffee flavored liqueur', 'Beverages'), 'drink');
+  assert.equal(recordKind('Coffee flavored liqueur'), null);
+  assert.equal(recordContradicts('toast', {description:'Coffee flavored liqueur',foodCategory:'Beverages'}),true);
+  assert.equal(recordContradicts('lemon drink', {description:'Fruit punch, alcoholic'}),false);
+  assert.equal(recordKind('Lemon-butter sauce'), 'fat');
 });
