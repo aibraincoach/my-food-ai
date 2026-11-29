@@ -1,5 +1,15 @@
 # Production migration status
 
+## 0088 file-first preparation — UNAPPLIED and held (2026-11-29)
+
+`0088_unknown_item_caffeine.sql` is **UNAPPLIED and held**. Merging the file
+applies nothing. Production apply requires RT's written database yes and the
+PM's separate exact apply/read-back order. Apply and read back 0088 before
+merging or deploying PR #1458, whose app writes null item-caffeine amounts.
+The existing app remains deployed until that prerequisite is satisfied.
+No production database access, backfill or issue closure is authorized here.
+See [the migration and rollout contract](1143-caffeine-migration.md).
+
 ## 0087 file-first preparation — UNAPPLIED and held (2026-11-26)
 
 `0087_item_record_description.sql` is **UNAPPLIED and held**. Merging PR #1422
