@@ -14,7 +14,7 @@
           "sodium_mg": 7,
           "micronutrients": [
             {"nutrientId": 1051, "nutrientName": "Water", "unitName": "MG", "value": 0.126},
-            {"nutrientId": 1057, "nutrientName": "Caffeine", "unitName": "MG", "value": 1.126},
+            {"nutrientId": 1057, "basis": "portion", "nutrientName": "Caffeine", "unitName": "MG", "value": 1.126},
             {"nutrientId": 1087, "nutrientName": "Calcium", "unitName": "MG", "value": 2.126},
             {"nutrientId": 1089, "nutrientName": "Iron", "unitName": "MG", "value": 3.126},
             {"nutrientId": 1090, "nutrientName": "Magnesium", "unitName": "MG", "value": 4.126},
@@ -189,7 +189,7 @@
           "sodium_mg": 7,
           "micronutrients": [
             {"nutrientId": 1051, "nutrientName": "Water", "unitName": "MG", "value": 0.126},
-            {"nutrientId": 1057, "nutrientName": "Caffeine", "unitName": "MG", "value": 1.126},
+            {"nutrientId": 1057, "basis": "portion", "nutrientName": "Caffeine", "unitName": "MG", "value": 1.126},
             {"nutrientId": 1087, "nutrientName": "Calcium", "unitName": "MG", "value": 2.126},
             {"nutrientId": 1089, "nutrientName": "Iron", "unitName": "MG", "value": 3.126},
             {"nutrientId": 1090, "nutrientName": "Magnesium", "unitName": "MG", "value": 4.126},
@@ -427,7 +427,7 @@
           "sodium_mg": 7,
           "micronutrients": [
             {"nutrientId": 1051, "nutrientName": "Water", "unitName": "MG", "value": 0.126},
-            {"nutrientId": 1057, "nutrientName": "Caffeine", "unitName": "MG", "value": 1.126},
+            {"nutrientId": 1057, "basis": "portion", "nutrientName": "Caffeine", "unitName": "MG", "value": 1.126},
             {"nutrientId": 1087, "nutrientName": "Calcium", "unitName": "MG", "value": 2.126},
             {"nutrientId": 1089, "nutrientName": "Iron", "unitName": "MG", "value": 3.126},
             {"nutrientId": 1090, "nutrientName": "Magnesium", "unitName": "MG", "value": 4.126},
