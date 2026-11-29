@@ -29,8 +29,11 @@ export function openPost(id: string, href: string, router: AppRouterInstance): v
   flushSync(()=>window.dispatchEvent(new CustomEvent("post-open-preview", { detail: { id, committed: true } })));
   if (cannotOpenPost()) return;
   frame=requestAnimationFrame(()=>{
-    frame=null;
-    task=setTimeout(()=>{task=null;router.push(href);},0);
+    // Leave a complete frame opportunity before route rendering can occupy the main thread.
+    frame=requestAnimationFrame(()=>{
+      frame=null;
+      task=setTimeout(()=>{task=null;router.push(href);},0);
+    });
   });
 }
 
