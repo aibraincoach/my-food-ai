@@ -4,7 +4,7 @@ import { checkRecord, recordContradicts } from '../src/lib/fdc/record-kind.ts';
 import { rank, score } from '../scripts/numbers/mismatch.mjs';
 import { parseFoodsFile, recheckOutcome, restoreReason, UsageError } from '../scripts/numbers/reanalyse.mjs';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,28 +12,29 @@ import { fileURLToPath } from 'node:url';
 test('the detector refuses a write even when a pooler ignores PGOPTIONS', { skip: process.env.MFA_TEST_DISPOSABLE !== '1' }, () => {
   assert.equal(new URL(process.env.SUPABASE_DB_URL).hostname, '127.0.0.1');
   const root = mkdtempSync(path.join(tmpdir(), 'mismatch-readonly-'));
+  const outputs=mkdtempSync(path.join(tmpdir(),'mismatch-private-'));
   const source = fileURLToPath(new URL('..', import.meta.url));
   try {
     mkdirSync(path.join(root, 'scripts/numbers'), { recursive: true });
     mkdirSync(path.join(root, 'src/lib/fdc'), { recursive: true });
     mkdirSync(path.join(root, 'bin'));
-    cpSync(path.join(source, 'scripts/numbers/mismatch.mjs'), path.join(root, 'scripts/numbers/mismatch.mjs'));
+    for(const file of ['mismatch.mjs','mismatch-reader.mjs','study-io.mjs'])cpSync(path.join(source,'scripts/numbers',file),path.join(root,'scripts/numbers',file));
     cpSync(path.join(source, 'src/lib/fdc/record-kind.ts'), path.join(root, 'src/lib/fdc/record-kind.ts'));
     const realPsql = spawnSync('which', ['psql'], { encoding: 'utf8' }).stdout.trim();
     // Model a transaction pooler that discards connection-startup settings.
     writeFileSync(path.join(root, 'bin/psql'), `#!/bin/sh\nunset PGOPTIONS\nexec '${realPsql.replaceAll("'", "'\\''")}' -q "$@"\n`, { mode: 0o700 });
-    const run = () => spawnSync(process.execPath, [path.join(root, 'scripts/numbers/mismatch.mjs')], {
+    let n=0;const run = () => spawnSync(process.execPath, [path.join(root, 'scripts/numbers/mismatch.mjs'),'--out='+path.join(outputs,'private-'+(++n))], {
       env: { ...process.env, PATH: `${path.join(root, 'bin')}:${process.env.PATH}` }, encoding: 'utf8', timeout: 15000,
     });
     writeFileSync(path.join(root, 'scripts/numbers/23-records.sql'), 'update public.posts set id=id where false;\n');
     const refused = run();
     assert.notEqual(refused.status, 0, 'an injected zero-row write must be refused');
-    assert.match(refused.stderr, /cannot execute UPDATE in a read-only transaction/);
-    writeFileSync(path.join(root, 'scripts/numbers/23-records.sql'), "select json_build_object('kind','meal','meal','aaaaaaaa','name','Papaya','how','match','description','Papayas, raw','category','fruits and fruit juices');\n");
+    assert.match(refused.stderr,/HOLD/);assert.equal(JSON.parse(readFileSync(path.join(outputs,'private-1/failure.json'))).sqlstate,'25006');
+    writeFileSync(path.join(root,'scripts/numbers/23-records.sql'), `select json_build_object('kind',:'kind','count',case when :'kind'='meal' and :'last_user'::uuid is null then 1 else 0 end,'cursor',case when :'kind'='meal' and :'last_user'::uuid is null then '["11111111-1111-4111-8111-111111111111","22222222-2222-4222-8222-222222222222"]'::json end,'rows',case when :'kind'='meal' and :'last_user'::uuid is null then '[{"order":["11111111-1111-4111-8111-111111111111","22222222-2222-4222-8222-222222222222",1],"row":{"kind":"meal","meal":"aaaaaaaa","name":"Papaya","how":"match","description":"Papayas, raw","category":"fruits and fruit juices"}}]'::json else '[]'::json end);`);
     const read = run();
     assert.equal(read.status, 0, read.stderr);
     assert.match(read.stdout, /"checked": 1/);
-  } finally { rmSync(root, { recursive: true, force: true }); }
+  } finally { rmSync(root, { recursive: true, force: true });rmSync(outputs,{recursive:true,force:true}); }
 });
 
 // #990: the known matches. BAD must be flagged by a strong signal; ok must not be; "ok?" (a close food judged wrong for

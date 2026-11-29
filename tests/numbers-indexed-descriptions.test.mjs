@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import {pageSql} from '../scripts/numbers/mismatch-reader.mjs';
 const local=Boolean(process.env.TEST_SQL_DATABASE_URL);
 test('indexed descriptions keep the stored basis and make search-only g1 records unknown', {skip:!local},t=>{
  const db=process.env.TEST_SQL_DATABASE_URL;assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');assert.ok(['127.0.0.1','localhost'].includes(new URL(db).hostname));
@@ -14,7 +15,8 @@ test('indexed descriptions keep the stored basis and make search-only g1 records
  assert.equal(byPost.has(posts[0].slice(0,8)),false,'stored milk basis wins over conflicting plain detail');
  assert.deepEqual(byPost.get(posts[1].slice(0,8)).slice(1),['0','','1'],'search-only identity is unknown, never a g1 wrong');
  assert.deepEqual(byPost.get(posts[2].slice(0,8)).slice(1),['1','g1','0'],'indexed payload detail still proves the plain-coffee rule');
- const records=sql(readFileSync(new URL('../scripts/numbers/23-records.sql',import.meta.url),'utf8')).trim().split('\n').map(JSON.parse).filter(row=>row.account===owner.slice(0,8));
+ const template=readFileSync(new URL('../scripts/numbers/23-records.sql',import.meta.url),'utf8');
+ const records=JSON.parse(sql(pageSql(template.replace("p.status='ready'","p.user_id='"+owner+"' and p.status='ready'"),'meal',null)).trim()).rows.map(r=>r.row).filter(row=>row.account===owner.slice(0,8));
  assert.equal(records.length,3);const byRecord=new Map(records.map(row=>[row.record,row]));
  assert.equal(byRecord.get(ids[0]).description,'Coffee, milk based');assert.equal(byRecord.get(ids[0]).description_source,'basis');assert.equal(byRecord.get(ids[0]).detail_available,true);
  assert.equal(byRecord.get(ids[1]).description,null);assert.equal(byRecord.get(ids[1]).description_source,'none');assert.equal(byRecord.get(ids[1]).detail_available,false);
