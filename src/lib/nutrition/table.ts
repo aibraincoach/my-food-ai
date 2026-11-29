@@ -4,7 +4,7 @@ import {type NutritionTranslator} from '@/i18n/nutrition';
 import {isLocale,type Locale} from '@/i18n/locales';
 import {formatMicroNutrient} from '@/i18n/format';
 import {sumMicronutrients, sumNutrition, UNNAMED_ITEM, type CurrentItem} from './totals';
-import {keepsCaffeine} from '@/lib/intake/alcohol';
+import {keepsCaffeine,itemCaffeineUnknown} from '@/lib/intake/alcohol';
 const core = [
   {"key": "calories", "unit": "kcal", "message": "core_calories"},
   {"key": "protein_g", "unit": "g", "message": "core_protein_g"},
@@ -60,7 +60,7 @@ export function nutritionTableRows(items: CurrentItem[], t: NutritionTranslator,
   const names=USDA_CANONICAL_NAMES;
   const macroNames=new Set([...USDA_MACRO_NAMES.map(name=>name.toLowerCase()),...macroAliases]);
   const totals=sumNutrition(items);
-  const nutrients=items.map(item=>({...item,micronutrients:item.micronutrients.filter(row=>{
+  const nutrients=items.map(item=>({...item,micronutrients:[...item.micronutrients,...(itemCaffeineUnknown(item)?[{nutrientId:1057,nutrientName:'Caffeine',unitName:'MG',value:null,basis:'portion' as const}]:[])].filter(row=>{
     const name=(row.nutrientName??row.name??'').toLowerCase().replace(/[(),]/g,' ').replace(/\s+/g,' ').trim();
     if(row.nutrientId===1057&&!keepsCaffeine({name:item.name,food_category:(item as {food_category?:string|null}).food_category,micronutrients:item.micronutrients}))return false;
     return !macroIds.has(row.nutrientId??-1)&&!macroNames.has(name);

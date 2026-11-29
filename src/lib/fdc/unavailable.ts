@@ -3,8 +3,8 @@ import type {Locale} from '@/i18n/locales';
 // Why a food has no nutrition, kept on the item's source_ref as
 // "unavailable:<code>:<detail>" so every copy and reader carries it, and
 // turned into plain words for the meal page and its first comment.
-export type UnavailableCode = 'not_food' | 'no_match' | 'no_estimate';
-export interface UnavailableReason { code: UnavailableCode; detail: string }
+export type UnavailableCode = 'not_food' | 'no_match' | 'no_estimate' | 'no_caffeine';
+export interface UnavailableReason { code: UnavailableCode; detail: string; foodCategory?: string }
 export const UNAVAILABLE_PREFIX = 'unavailable:';
 export function unavailableRef(reason: UnavailableReason): string {
   return `${UNAVAILABLE_PREFIX}${reason.code}:${reason.detail.replace(/\s+/g, ' ').trim().slice(0, 200)}`;
@@ -14,14 +14,14 @@ export function parseUnavailable(sourceRef: unknown): UnavailableReason | null {
   const rest = sourceRef.slice(UNAVAILABLE_PREFIX.length);
   const colon = rest.indexOf(':');
   const code = (colon < 0 ? rest : rest.slice(0, colon)) as UnavailableCode;
-  if (!['not_food', 'no_match', 'no_estimate'].includes(code)) return null;
+  if (!['not_food', 'no_match', 'no_estimate', 'no_caffeine'].includes(code)) return null;
   return { code, detail: colon < 0 ? '' : rest.slice(colon + 1) };
 }
 // The sentence a reader sees. The model's own words follow in quotes when asked for.
 export function unavailableSentence(name: string, sourceRef: unknown, t: NutritionTranslator, _locale: Locale, withDetail = true): string | null {
   const reason = parseUnavailable(sourceRef);
   if (!reason) return null;
-  const key = reason.code === 'not_food' ? 'modelNotFood' : reason.code === 'no_estimate' ? 'modelNoEstimate' : 'modelNoMatch';
+  const key = reason.code === 'no_caffeine' ? 'modelNoCaffeine' : reason.code === 'not_food' ? 'modelNotFood' : reason.code === 'no_estimate' ? 'modelNoEstimate' : 'modelNoMatch';
   const lead = t(key, {name});
   // Detail is stored model data (#1219), never another translation lookup.
   return withDetail && reason.detail ? t('matcherDetail', {lead, detail: reason.detail}) : lead;

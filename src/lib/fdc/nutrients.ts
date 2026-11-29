@@ -154,7 +154,7 @@ export function scaleNutrition(
       sodiumMg: null,
       micronutrients: [],
       sourceRef: unavailableRef(unavailable),
-      foodCategory: null,
+      foodCategory: unavailable.foodCategory ?? null,
     };
   }
   // An estimate has no USDA id; its ref names the basis.

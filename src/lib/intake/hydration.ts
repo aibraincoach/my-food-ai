@@ -1,6 +1,6 @@
 import {drinkGlyph,type DrinkGlyph} from './drink-glyph';
 import {alcoholGrams,isAlcoholic,keepsCaffeine} from './alcohol';
-import {rowCaffeineMg} from './intake';
+import {rowCaffeineMg,rowCaffeineUnknown} from './intake';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dateInZone, shiftDay, validZone } from "@/lib/posts/days";
 import { requireStoredNutrition, toNumber, type NutritionRow, type Numeric, type StoredNutrient } from "@/lib/nutrition/totals";
@@ -16,7 +16,7 @@ export interface DrinkRow {
   caffeineMg?:number;
   alcoholG?:number;
   kind: "water" | "caffeine" | "alcohol";
-  amount: number;
+  amount: number|null;
   logged_at: string;
   ml: number | null;
   label: string | null;
@@ -27,11 +27,11 @@ export interface DrinkRow {
 function requireIntakeSources(rows: {source?: unknown}[]): void {
   if(rows.some(row=>row.source!=="sheet"&&row.source!=="item"))throw new Error('Stored intake source is unavailable.');
 }
-export interface HydrationRecord { drinksMl: number; foodMl: number; totalMl: number; caffeineMg: number }
+export interface HydrationRecord { drinksMl: number; foodMl: number; totalMl: number; caffeineMg: number; caffeineUnknown?:true }
 // caffeineMg remains the drink's own amount for existing consumers. The day's
 // caffeine is separate, and dayHydration exposes it as caffeineMg.
-export interface DrinkCardData extends Omit<HydrationRecord, "caffeineMg"> { kind?:"water"|"caffeine"|"alcohol"; alcoholG?:number; dayDrinks?:{glyph:DrinkGlyph;ml:number}[]; source?: "sheet" | "item"; ml: number; label: string; caffeineMg: number; dayCaffeineMg?: number }
-export interface ItemDrinkRecord { alcoholG?:number; kind?:"water"|"caffeine"|"alcohol"; post_item_id?: string | null; label: string; ml: number; caffeineMg: number }
+export interface DrinkCardData extends Omit<HydrationRecord, "caffeineMg"> { kind?:"water"|"caffeine"|"alcohol"; alcoholG?:number; dayDrinks?:{glyph:DrinkGlyph;ml:number}[]; source?: "sheet" | "item"; ml: number; label: string; caffeineMg: number; dayCaffeineMg?: number; dayCaffeineUnknown?:true }
+export interface ItemDrinkRecord { alcoholG?:number; kind?:"water"|"caffeine"|"alcohol"; post_item_id?: string | null; label: string; ml: number; caffeineMg: number; caffeineUnknown?:true }
 export interface PostHydrationData { dayDrinks?:{glyph:DrinkGlyph;ml:number}[]; itemDrinks: ItemDrinkRecord[]; drinkSource?: "sheet" | "item"; kind: "meal" | "drink"; foodWaterMl: number; dayHydration: HydrationRecord; drink: DrinkCardData | null }
 type WaterItem = { food_category?:string|null; id?: string; portion_text?: string | null; portion_grams: Numeric; micronutrients: StoredNutrient[] };
 export function itemWaterMl(item: WaterItem, isDrink = false): number {
@@ -162,7 +162,7 @@ function hydrationAt(timeline: HydrationTimeline, upToEatenAt: string): Hydratio
   const drinksMl = Math.round(drinks.reduce((total, row) => total + (row.kind === "alcohol" ? 0 : drinkWaterMl(row)), 0));
   const caffeineMg = Math.round(drinks.reduce((total, row) => total + rowCaffeineMg(row), 0));
   const foodMl = roundWaterMl(timeline.foods.filter(row => new Date(row.eatenAt).getTime() <= cutoff).reduce((total, row) => total + row.waterMl, 0));
-  return { drinksMl, foodMl, totalMl: drinksMl + foodMl, caffeineMg };
+  return { drinksMl, foodMl, totalMl: drinksMl + foodMl, caffeineMg, ...(drinks.some(rowCaffeineUnknown)?{caffeineUnknown:true as const}:{}) };
 }
 
 // Explicit db dependency retains owner RLS in routes and supports the renderer.
@@ -213,14 +213,15 @@ export async function getPostHydrationData(db: SupabaseClient, userId: string, p
     for (const post of dayPosts) {
       const links = drinksByPost.get(post.id) ?? [];
       const source = links.some(row => row.source === "sheet") ? "sheet" as const : "item" as const;
-      const itemDrinks = links.filter(row => row.source === "item").map(row => ({ post_item_id: row.post_item_id, label: row.label!, ...(row.kind==="alcohol"?{kind:row.kind,alcoholG:row.alcoholG??alcoholGrams(post.items?.find(item=>item.id===row.post_item_id)?.micronutrients)}:{}), ml: toNumber(row.ml), caffeineMg: rowCaffeineMg(row) }));
+      const itemDrinks = links.filter(row => row.source === "item").map(row => ({ post_item_id: row.post_item_id, label: row.label!, ...(row.kind==="alcohol"?{kind:row.kind,alcoholG:row.alcoholG??alcoholGrams(post.items?.find(item=>item.id===row.post_item_id)?.micronutrients)}:{}), ml: toNumber(row.ml), caffeineMg: rowCaffeineMg(row), ...(rowCaffeineUnknown(row)?{caffeineUnknown:true as const}:{}) }));
       const currentIds = post.items ? post.items.map(item => item.id) : itemIds.get(post.id) ?? [];
       const linkedIds = new Set(links.map(row => row.post_item_id));
       const isDrink = links.length > 0 && (source === "sheet" || currentIds.length > 0 && currentIds.every(id => id && linkedIds.has(id)));
       const hydration = hydrationAt(timeline, post.eaten_at);
+      const {caffeineUnknown:dayCaffeineUnknown,...knownHydration}=hydration;
       output[post.id] = { dayDrinks:timeline.drinks.filter(row=>new Date(row.logged_at).getTime()<=new Date(post.eaten_at).getTime()).map(row=>({glyph:drinkGlyph(row.label??'Drink',row.kind),ml:toNumber(row.ml??(row.kind==='water'?row.amount:0))})), kind: isDrink ? "drink" : "meal", itemDrinks, drinkSource: links.length ? source : undefined, dayHydration: hydration,
         foodWaterMl: isDrink ? 0 : roundWaterMl(timeline.foods.find(row => row.postId === post.id)?.waterMl ?? 0),
-        drink: isDrink ? { ...hydration, kind:links.some(row=>row.kind==='alcohol')?'alcohol':links.some(row=>row.kind==='caffeine')?'caffeine':'water', alcoholG:links.reduce((sum,row)=>sum+(row.kind==='alcohol'?row.alcoholG??0:0),0), dayDrinks:timeline.drinks.filter(row=>new Date(row.logged_at).getTime()<=new Date(post.eaten_at).getTime()).map(row=>({glyph:drinkGlyph(row.label??'Drink',row.kind),ml:toNumber(row.ml??(row.kind==='water'?row.amount:0))})), source, ml: links.reduce((sum, row) => sum + (row.kind === "alcohol" ? 0 : toNumber(row.ml)), 0), label: links.map(row => row.label!).join(" · "), caffeineMg: links.reduce((sum, row) => sum + (row.kind === "caffeine" ? toNumber(row.amount) : row.kind === "alcohol" ? row.caffeineMg??0 : 0), 0), dayCaffeineMg: hydration.caffeineMg } : null };
+        drink: isDrink ? { ...knownHydration, kind:links.some(row=>row.kind==='alcohol')?'alcohol':links.some(row=>row.kind==='caffeine')?'caffeine':'water', alcoholG:links.reduce((sum,row)=>sum+(row.kind==='alcohol'?row.alcoholG??0:0),0), dayDrinks:timeline.drinks.filter(row=>new Date(row.logged_at).getTime()<=new Date(post.eaten_at).getTime()).map(row=>({glyph:drinkGlyph(row.label??'Drink',row.kind),ml:toNumber(row.ml??(row.kind==='water'?row.amount:0))})), source, ml: links.reduce((sum, row) => sum + (row.kind === "alcohol" ? 0 : toNumber(row.ml)), 0), label: links.map(row => row.label!).join(" · "), caffeineMg: links.reduce((sum, row) => sum + (row.kind === "caffeine" ? toNumber(row.amount) : row.kind === "alcohol" ? row.caffeineMg??0 : 0), 0), dayCaffeineMg: hydration.caffeineMg, ...(links.some(rowCaffeineUnknown)?{caffeineUnknown:true as const}:{}), ...(dayCaffeineUnknown?{dayCaffeineUnknown:true as const}:{}) } : null };
     }
   }
   return output;

@@ -32,3 +32,10 @@ export function keepsCaffeine(item: { name: string; food_category?: string | nul
   if (!isDrink(item)) return true;
   return namesCaffeineSource(item);
 }
+
+// A missing figure is different from a measured zero, including coffee/tea labels.
+export function itemCaffeineUnknown(item: {name:string;food_category?:string|null;micronutrients?:readonly StoredNutrient[]}): boolean {
+  const category=(item.food_category??'').trim().toLowerCase();
+  return !isAlcoholic(item) && (category==='coffee'||category==='tea'||expectsCaffeine(item))
+    && !item.micronutrients?.some(n=>n.nutrientId===1057&&n.basis==='portion'&&n.value!=null);
+}
