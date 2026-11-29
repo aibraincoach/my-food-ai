@@ -57,3 +57,14 @@ test('an unclassified flavored product retains category evidence', () => {
   assert.equal(recordContradicts('lemon drink', {description:'Fruit punch, alcoholic'}),false);
   assert.equal(recordKind('Lemon-butter sauce'), 'fat');
 });
+
+for (const name of ['apple juice','mango smoothie','strawberry smoothie','banana shake']) {
+  for (const description of ['Apples, raw','Mangos, raw','Strawberries, raw','Bananas, raw']) {
+    for (const foodCategory of [undefined,'Fruits and Fruit Juices']) test(`non-citrus fruit proxy remains accepted: ${name}, ${description}, ${foodCategory ?? 'absent'}`, () => {
+      assert.equal(recordContradicts(name, {description,foodCategory}), false);
+    });
+  }
+}
+test('a category-free preserved citrus noun is fruit', () => {
+  assert.equal(recordKind('Preserved lemon'), 'fruit');
+});

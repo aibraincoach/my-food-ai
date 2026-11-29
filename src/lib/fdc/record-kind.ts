@@ -58,8 +58,7 @@ function headKind(head: string): FoodKind | null {
   const noun = head.split(/\b(?:with|and|in)\b|&/i)[0].trim().split(/\s+/).at(-1) ?? "";
   if (CITRUS_WORDS.test(noun)) return "fruit";
   if ([...kinds].every(kind => SINGLE_KINDS.has(kind))) return [...kinds][0] ?? null;
-  const last = head.split(/\b(?:with|and|in)\b|&/i)[0].trim().split(/\s+/).at(-1) ?? "";
-  const named = [...nameKinds(last)];
+  const named = [...nameKinds(noun)];
   return named.length === 1 && SINGLE_KINDS.has(named[0]) ? named[0] : null;
 }
 export function recordKind(description: string, category?: string | null): FoodKind | null {
@@ -115,7 +114,7 @@ export function checkRecord(name: string, record: { description: string; categor
   // A name that is only fruit or only a drink, matched to a record of another kind.
   if (!ownAccompaniment && kind && kinds.size > 0 && [...kinds].every(k => k === "fruit" || k === "drink") && !hasKind(kind) && kind !== "dairy") strong.push(`kind: the name is a ${[...kinds].join(" or ")}; the record is a ${kind}`);
   // A citrus word in a drink name does not make a real fruit record a drink.
-  if (kind === "fruit" && hasKind("fruit") && kinds.has("drink") && !nameKinds(record.description).has("drink") && !/\bpunch\b/i.test(record.description))
+  if (kind === "fruit" && CITRUS_WORDS.test(name) && hasKind("fruit") && kinds.has("drink") && !nameKinds(record.description).has("drink") && !/\bpunch\b/i.test(record.description))
     strong.push("kind: the name is a drink; the record is a fruit");
   if (/\braw\b/i.test(record.description) && COOKED_WORDS.test(name) && !RAW_FOODS.test(name)) strong.push("raw: the record is raw and the name is a cooked food or dish");
   // #1258: preserved fruit does not represent frying. A reference that
