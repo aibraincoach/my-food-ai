@@ -55,7 +55,7 @@ test('an unclassified flavored product retains category evidence', () => {
   assert.equal(recordKind('Coffee flavored liqueur'), null);
   assert.equal(recordContradicts('toast', {description:'Coffee flavored liqueur',foodCategory:'Beverages'}),true);
   assert.equal(recordContradicts('lemon drink', {description:'Fruit punch, alcoholic'}),false);
-  assert.equal(recordKind('Lemon-butter sauce'), 'fat');
+  assert.equal(recordKind('Lemon-butter sauce'), 'condiment');
 });
 
 for (const name of ['apple juice','mango smoothie','strawberry smoothie','banana shake']) {
