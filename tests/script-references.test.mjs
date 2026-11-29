@@ -10,7 +10,11 @@ function files(dir) {
 }
 function unreferenced(root) {
  const sources=['package.json',...['tests','scripts','docs'].flatMap(d=>files(path.join(root,d)))].map(p=>path.resolve(root,p)).filter(p=>fs.existsSync(p)&&/\.(?:mjs|js|ts|tsx|json|md|sh)$/.test(p)).map(p=>({file:p,text:fs.readFileSync(p,'utf8')}));
- return fs.readdirSync(path.join(root,'scripts')).filter(n=>n.endsWith('.mjs')).filter(n=>!sources.some(s=>s.file!==path.join(root,'scripts',n)&&s.text.includes(n))).sort();
+ return fs.readdirSync(path.join(root,'scripts')).filter(n=>n.endsWith('.mjs')).filter(n=>{
+  const escaped=n.replace(/[.*+?^$()|{}[\]\\]/g,'\\$&');
+  const reference=new RegExp('(^|[^\\w.-])'+escaped+'(?![\\w.-])');
+  return !sources.some(s=>s.file!==path.join(root,'scripts',n)&&reference.test(s.text));
+ }).sort();
 }
 test('each top-level script has a caller, documentation reference or README reason',()=>{
  assert.deepEqual(unreferenced(process.cwd()),[]);
@@ -23,6 +27,11 @@ test('an unlisted, unreferenced script fails even if it names itself',()=>{
   fs.writeFileSync(path.join(root,'scripts','README.md'),'| supported.mjs | A supported hand-run check | A retained fixture |');
   assert.deepEqual(unreferenced(root),[]);
   fs.writeFileSync(path.join(root,'scripts','unlisted.mjs'),'// Run unlisted.mjs');
+  assert.deepEqual(unreferenced(root),['unlisted.mjs']);
+  fs.writeFileSync(path.join(root,'scripts','seed.mjs'),'// no caller');
+  fs.mkdirSync(path.join(root,'docs'));fs.writeFileSync(path.join(root,'docs','example.md'),'Run reseed.mjs');
+  assert.deepEqual(unreferenced(root),['seed.mjs','unlisted.mjs']);
+  fs.appendFileSync(path.join(root,'docs','example.md'),'\nnode scripts/seed.mjs');
   assert.deepEqual(unreferenced(root),['unlisted.mjs']);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
