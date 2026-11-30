@@ -55,7 +55,7 @@ test('unavailable disclosure refreshes atomically on reanalysis and recompute be
  begin
  perform persist_approximated_analysis(p,j,payload,summary);
  raise exception 'Stale analysis unexpectedly succeeded';
- exception when serialization_failure then null;
+ exception when sqlstate 'PT409' then null;
  end;
  begin
  perform refresh_owned_approximation_summary(p,j,summary,expected);

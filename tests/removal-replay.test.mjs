@@ -35,7 +35,7 @@ async function fixture({comments=[],photos=[],reason='media_removed',commentId,a
   if(path.endsWith('/post_media'))return Response.json(url.searchParams.get('not_eaten')==='eq.true'?photos:[]);
   if(path.endsWith('/posts'))return Response.json({user_id:'owner',caption:'Toast',analysis_initialized_at:t});
   if(path.includes('/storage/')){calls.downloads.push(path);return new Response(new Uint8Array([1]),{headers:{'Content-Type':'image/jpeg'}});}
-  if(path.endsWith('/persist_removed_rebuild')){calls.saved=JSON.parse(init.body);return Response.json({message:'fixture captured atomic save',code:'40001'},{status:409});}
+  if(path.endsWith('/persist_removed_rebuild')){calls.saved=JSON.parse(init.body);return Response.json({message:'fixture captured atomic save',code:'PT409'},{status:409});}
   throw Error(`Unexpected fixture request ${path}`);
  }}});
  try{await assert.rejects(recompute(db,{id:'job',post_id:'post',payload:{reason,...(commentId?{comment_id:commentId}:{})}}));return calls;}

@@ -30,7 +30,7 @@ async function rebuilt({history,comments}){
   if(path.endsWith('/post_comments'))return Response.json(url.searchParams.has('or')?[]:comments);
   if(path.endsWith('/post_media'))return Response.json([]);
   if(path.endsWith('/posts'))return Response.json({user_id:'owner',caption:'Toast',analysis_initialized_at:at(0)});
-  if(path.endsWith('/persist_removed_rebuild')){calls.saved=JSON.parse(init.body);return Response.json({message:'fixture captured atomic save',code:'40001'},{status:409});}
+  if(path.endsWith('/persist_removed_rebuild')){calls.saved=JSON.parse(init.body);return Response.json({message:'fixture captured atomic save',code:'PT409'},{status:409});}
   throw Error(`Unexpected fixture request ${path}`);
  }}});
  try{await assert.rejects(recompute(db,{id:'job',post_id:'post',payload:{reason:'correction_reverted',comment_id:'removed'}}));return calls;}
