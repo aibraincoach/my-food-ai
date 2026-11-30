@@ -1,5 +1,33 @@
 # Production migration status
 
+## 0089 applied and read back; app released (2026-11-30)
+
+`0089_stale_state_pt409.sql` was applied once on November 30, 2026,
+under PM order `qitem-20261130151916-304066c40c691533` and the owner's
+November 30 delegation of production database decisions to the PM.
+The file SHA256 is
+`c21116adabc7cde3c8d1b6cbd6fd276f2b7ed2b9dcf1d1105d82407c679d9fac`.
+
+A durable private snapshot preceded the write. The guarded transaction changed
+only custom stale-state SQLSTATE `40001` to `PT409` in ten production-matched
+writer bodies, under 1 s lock and 5 s statement bounds. Read-back verified all
+ten expected body hashes, unchanged owners and permissions, and zero public
+function bodies containing the retired retry code. PostgreSQL exited 0 with no
+stderr; the connection ended. No retry or restore was needed. The sanitized
+receipt is `state/build/1334-pt409/PRODUCTION-APPLY-RESULT.json`; full database
+output and the snapshot remain private.
+
+PR #1472 at `afda63a3a8cafb4c56a0117419bbd30c3500de84` merged as
+`6d25a28faa1cb84f35e112929e596ec0e1370e1c` under separate PM order
+`qitem-20261130192121-682a3fc67514b775`. It maps stale-state conflicts to HTTP
+409 and prevents retries; merging did not reapply 0089. From this app merge,
+rollback requires reverting #1472 before restoring 0089's guarded original
+bodies. See [the rollout and rollback contract](1334-stale-state-rollout.md).
+
+The PT409 edits and recomputed pins in pending 0084/0087 are preparation, not
+production application receipts. This entry authorizes no other apply, backfill
+or production check, and does not close #1334.
+
 ## 0088 applied and read back (2026-11-30)
 
 `0088_unknown_item_caffeine.sql` was applied once in production on November 30,
@@ -17,10 +45,10 @@ the launcher exited 0; no retry or restore was needed. Private receipts are
 in `state/build/1143-unknown-caffeine/0088-apply-20261130/RESULT.md` (sanitized
 index; full database output is private).
 
-PR #1458 is still unmerged and needs its separately ordered conflict-only
-rebase, exact-head review/planner check and PM merge order. This receipt
-applies no other migration, performs no backfill, and proves no coffee post.
-After #1458 deploys, rollback requires rolling its app back first; setting
+PR #1458 subsequently merged as `e865439d` under its separate PM order and
+deployed green on November 30. This receipt applies no other migration,
+performs no backfill, and proves no coffee post. Rollback now requires rolling
+its app back first; setting
 NOT NULL fails visibly if unknown-caffeine rows exist. See
 [the migration and rollout contract](1143-caffeine-migration.md).
 
