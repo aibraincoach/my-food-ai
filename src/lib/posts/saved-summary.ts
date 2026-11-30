@@ -9,7 +9,7 @@ export function savedItemsLine(items: SavedItem[], t: NutritionTranslator, local
   const descriptions = items.map(item => {
     const drink = drinks.find(row => row.item_name === item.name || row.label === item.name || row.source === 'sheet' && items.length === 1);
     const ml = drink?.ml ?? (drink?.kind === 'water' ? drink.amount : null);
-    return drink ? t('savedDrink',{name:item.name,known:ml===null?'no':'yes',ml:number(ml??0),caffeine:drink.kind==='caffeine'?'yes':'no',amount:number(drink.amount)})
+    return drink ? t('savedDrink',{name:item.name,known:ml===null?'no':'yes',ml:number(ml??0),caffeine:drink.kind==='caffeine'?(drink.amount===null?'unknown':'yes'):'no',amount:number(drink.amount??0)})
       : `${item.name}${item.portion_text ? ` ${item.portion_text}` : ''}`;
   });
   const calories=t('savedCalories',{known:items.length&&items.every(item=>item.nutrition?.calories!=null)?'yes':'no',calories:formatCalories(items.reduce((sum,item)=>sum+toNumber(item.nutrition.calories),0),t,locale)});

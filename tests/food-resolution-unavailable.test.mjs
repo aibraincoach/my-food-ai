@@ -6,10 +6,9 @@ const {resolveFoodMatchDetailed}=await import('../src/lib/fdc/match.ts');
 const {FDC_SEARCH_CACHE_KIND}=await import('../src/lib/fdc/client.ts');
 
 // Use a real cached search response and real model-response parsers, with no network providers.
-async function resolveFixture({foods=[],closest=null,estimate=null,approximate=true}){
+async function resolveFixture({foods=[],closest=null,estimate=null,approximate=true,name='ceramic plate'}){
  const original=globalThis.fetch,records=[],schemas=[];
- const name='ceramic plate';
- const db={from(table){assert.equal(table,'fdc_cache');return{select(){return this},eq(){return this},abortSignal(){return this},async maybeSingle(){return{data:{response:{kind:FDC_SEARCH_CACHE_KIND,query:name,payload:{foods}}},error:null}}}}};
+ const db={from(table){assert.equal(table,'fdc_cache');return{select(){return this},eq(){return this},abortSignal(){return this},async maybeSingle(){return{data:{response:{kind:FDC_SEARCH_CACHE_KIND,query:name.toLowerCase(),payload:{foods}}},error:null}}}}};
  globalThis.fetch=async(input,init)=>{
   const url=new URL(input),body=JSON.parse(init?.body||'{}');
   if(url.origin==='https://trace.invalid'){records.push(body);return new Response(null,{status:201});}
@@ -42,4 +41,14 @@ test('non-food and unusable estimate outcomes have distinct durable reasons',asy
  const {result,schemas}=await resolveFixture({approximate:false});
  assert.deepEqual(result,{food:null,unavailable:{code:'no_match',detail:'No exact match'}});
  assert.deepEqual(schemas,['search_query']);
+});
+
+test('a rejected caffeine estimate is visible, preserves category and returns without retry',async()=>{
+ const estimate={food:true,drink:'coffee',caffeine_mg:null,basis:'coffee',calories:1,protein_g:0,carbs_g:0,fat_g:0,fibre_g:0,sugar_g:0,sodium_mg:0};
+ const {result,schemas}=await resolveFixture({estimate,name:'Kopi talua'});
+ assert.equal(result.food,null);assert.equal(result.unavailable.code,'no_caffeine');assert.equal(result.unavailable.foodCategory,'coffee');
+ assert.equal(schemas.filter(s=>s==='nutrition_estimate').length,1);
+ const {scaleNutrition}=await import('../src/lib/fdc/nutrients.ts');const n=scaleNutrition(result.food,240,result.unavailable);assert.equal(n.foodCategory,'coffee');
+ const {unavailableSentence}=await import('../src/lib/fdc/unavailable.ts');const {nutritionTranslator}=await import('../src/i18n/nutrition.ts');
+ assert.match(unavailableSentence('Kopi talua',n.sourceRef,nutritionTranslator('en'),'en'),/Kopi talua.*no usable caffeine figure.*not used/);
 });

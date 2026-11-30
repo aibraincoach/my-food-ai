@@ -104,7 +104,13 @@ export async function resolveFoodMatchDetailed(admin:SupabaseClient,name:string,
     }
     let estimate:FdcFood|null=null;
     try{estimate=await estimateFood(name,caption,signal);}
-    catch(error){if(!(error as {noEstimate?:boolean})?.noEstimate)throw error;return {food:null,unavailable:{code:'no_estimate',detail:closest.reason}};}
+    catch(error){
+      const rejected=error as {noEstimate?:boolean;reason?:'no_caffeine';foodCategory?:string};
+      if(!rejected?.noEstimate)throw error;
+      return {food:null,unavailable:rejected.reason==='no_caffeine'
+        ? {code:'no_caffeine',detail:'',foodCategory:rejected.foodCategory}
+        : {code:'no_estimate',detail:closest.reason}};
+    }
     if(estimate)return {food:estimate,unavailable:null};
     // estimateFood returns null only for a non-food; the closest step's reason is the last word on the match.
     return {food:null,unavailable:{code:'not_food',detail:closest.reason}};

@@ -2,7 +2,7 @@ import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 const directory=new URL('./fixtures/',import.meta.url);
-export async function startFakeMeta(){
+export async function startFakeMeta(responses={}){
  let control=null;const calls=[];
  const server=http.createServer(async(request,response)=>{
   try{
@@ -18,13 +18,13 @@ export async function startFakeMeta(){
    if(path==='/v1/models'&&request.method==='GET'){response.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({data:[{id:'sam-3.1'},{id:'muse-spark-1.3'}]}));return;}
    let filename;
    if(path==='/v1/responses'&&request.method==='POST'){
-    const body=json();
+    const body=json();calls.at(-1).schema=body.text?.format?.name;
     if(body.model==='sam-3.1')filename='sam.sse';
     else if(body.model==='muse-spark-1.3'&&body.text?.format?.name==='search_query'&&body.text?.format?.schema?.properties?.id)filename='spark-match.json';
     else if(body.model==='muse-spark-1.3'&&['identify','correct','same_meal','search_query','wording','label','remainder','nutrition_estimate','closest_food'].includes(body.text?.format?.name))filename=`spark-${body.text.format.name}.json`;
    }else if(path==='/v1/asr/transcribe'&&request.method==='POST')filename='transcribe.json';
    if(!filename){response.writeHead(400,{'Content-Type':'application/json'}).end(JSON.stringify({error:{message:'Unknown fixture request'}}));return;}
-   response.writeHead(200,{'Content-Type':filename.endsWith('.sse')?'text/event-stream':'application/json'}).end(await readFile(new URL(filename,directory)));
+   response.writeHead(200,{'Content-Type':filename.endsWith('.sse')?'text/event-stream':'application/json'}).end(responses[filename]===undefined?await readFile(new URL(filename,directory)):JSON.stringify(responses[filename]));
   }catch{response.writeHead(500,{'Content-Type':'application/json'}).end(JSON.stringify({error:{message:'Fixture unavailable'}}));}
  });
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});

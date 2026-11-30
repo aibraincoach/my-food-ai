@@ -11,9 +11,9 @@ export type CardTranslators={t:CardTranslator;tn:NutritionTranslator};
 export type CardItem = NutritionLike & { source_ref?:string|null; id?:string; name: string; portion_grams: Numeric; portion_text?: string | null; micronutrients?: StoredNutrient[]; not_eaten_grams?:number|null;not_eaten_count_text?:string|null;not_eaten_calories?:number|null;supersedes?:string|null };
 export interface CardWording {
  alcoholic:boolean; alcoholG:number; glyph:DrinkGlyph;
- drink?:Pick<DrinkCardData,'label'|'caffeineMg'|'source'>;
+ drink?:Pick<DrinkCardData,'label'|'caffeineMg'|'source'|'caffeineUnknown'>;
  foodWaterMl:number;
- itemDrinks:{ml:number;label:string;caffeineMg:number}[];
+ itemDrinks:{ml:number;label:string;caffeineMg:number;caffeineUnknown?:true}[];
  gaps:NutritionGap[];
  reasons:{name:string;sourceRef:unknown}[];
  leftovers?:{texts:string[];calories:number|null};
@@ -31,6 +31,7 @@ export interface CardData {
   amountMl?: number;
   drinkLine?: string;
   caffeineMg?: number;
+  caffeineUnknown?:true;
   hydration?: HydrationRecord;
   kcal?: number | null;
   macros?: { protein: number | null; carbs: number | null; fat: number | null };
@@ -57,24 +58,24 @@ export interface CardSource {
 export function cardDataFromRow(source: CardSource, locale:Locale, translators:CardTranslators): CardData {
   const totals = sumNutrition(source.items);
   const drink = source.drink;
-  const hydration = source.dayHydration ?? (drink ? { totalMl: drink.totalMl, drinksMl: drink.drinksMl, foodMl: drink.foodMl, caffeineMg: drink.dayCaffeineMg ?? drink.caffeineMg } : undefined);
+  const hydration = source.dayHydration ?? (drink ? { totalMl: drink.totalMl, drinksMl: drink.drinksMl, foodMl: drink.foodMl, caffeineMg: drink.dayCaffeineMg ?? drink.caffeineMg, ...((drink.dayCaffeineUnknown||drink.caffeineUnknown)?{caffeineUnknown:true as const}:{}) } : undefined);
   const alcoholic=drink?.kind==='alcohol'||Boolean(source.itemDrinks?.some(row=>row.kind==='alcohol'))||source.items.some(item=>item.micronutrients?.some(n=>n.nutrientId===1018&&n.basis==='portion'&&Number(n.value)>=0.5));
   const linkedAlcohol=source.itemDrinks?.filter(row=>row.kind==='alcohol');
   const alcoholG=drink?.kind==='alcohol'?(drink.alcoholG??0):linkedAlcohol?.length?linkedAlcohol.reduce((sum,row)=>sum+(row.alcoholG??0),0):source.items.reduce((total,item)=>total+(Number(item.micronutrients?.find(n=>n.nutrientId===1018&&n.basis==='portion')?.value)||0),0);
   const label=drink?.label??source.items.map(item=>item.name).join(' · ');
-  const glyph=drinkGlyph(label,alcoholic?'alcohol':(drink?.caffeineMg??0)>0?'caffeine':'water');
+  const glyph=drinkGlyph(label,alcoholic?'alcohol':((drink?.caffeineMg??0)>0||drink?.caffeineUnknown)?'caffeine':'water');
   const omitted=source.items.filter(item=>item.not_eaten_grams!=null);
   const remainderCalories=omitted.map(item=>item.not_eaten_calories??null);
   const card:CardData={
     glyph,drinkLabel:label,dayDrinks:drink?.dayDrinks??source.dayDrinks,
     kind: drink || source.kind === "drink" || (source.items.length>0&&source.items.every(item=>item.id&&source.itemDrinks?.some(row=>row.post_item_id===item.id))) ? "drink" : "meal",
-    time:source.eaten_at??source.eatenAt,amountMl:drink?.ml,caffeineMg:drink?.caffeineMg,hydration,
+    time:source.eaten_at??source.eatenAt,amountMl:drink?.ml,caffeineMg:drink?.caffeineMg,...(drink?.caffeineUnknown?{caffeineUnknown:true as const}:{}),hydration,
     kcal:totals.calories,macros:{protein:totals.protein_g,carbs:totals.carbs_g,fat:totals.fat_g},
     items:source.items.map(item=>({name:item.name,grams:item.portion_grams==null?null:toNumber(item.portion_grams),...(item.portion_grams==null&&/^\d+(?:\.\d+)? ml$/i.test(item.portion_text??'')?{portionText:item.portion_text!}:{})})),
     footer:source.footer,
     wording:{
-      alcoholic,alcoholG,glyph,drink:drink?{label:drink.label,caffeineMg:drink.caffeineMg,source:drink.source}:undefined,
-      foodWaterMl:source.foodWaterMl??0,itemDrinks:(source.itemDrinks??[]).map(row=>({ml:row.ml,label:row.label,caffeineMg:row.caffeineMg})),
+      alcoholic,alcoholG,glyph,drink:drink?{label:drink.label,caffeineMg:drink.caffeineMg,source:drink.source,...(drink.caffeineUnknown?{caffeineUnknown:true as const}:{})}:undefined,
+      foodWaterMl:source.foodWaterMl??0,itemDrinks:(source.itemDrinks??[]).map(row=>({ml:row.ml,label:row.label,caffeineMg:row.caffeineMg,...(row.caffeineUnknown?{caffeineUnknown:true as const}:{})})),
       gaps:nutritionGaps(totals),reasons:source.items.map(item=>({name:item.name,sourceRef:item.source_ref})),
       leftovers:source.footer===undefined&&omitted.length?{texts:omitted.map(item=>item.not_eaten_count_text??`${Math.round(item.not_eaten_grams!)} g`),calories:remainderCalories.some(value=>value===null)?null:remainderCalories.reduce<number>((sum,value)=>sum+(value??0),0)}:undefined,
     },
@@ -90,11 +91,11 @@ export function localizeCardData(card:CardData,locale:Locale,{t,tn}:CardTranslat
  const kcal=card.kcal==null?t('unavailable'):formatCalories(card.kcal,tn,locale);
  const caffeineTotal=words.itemDrinks.reduce((sum,row)=>sum+row.caffeineMg,0);
  return {...card,
-   drinkDetail:words.alcoholic?(words.alcoholG>0?t('alcoholDetail',{grams:formatNutrition(words.alcoholG,tn,locale),drinks:(words.alcoholG/14).toFixed(1)}):t('alcoholUnavailable')):words.glyph==='coffee'?t('caffeineDetail',{amount:formatNutrition(card.caffeineMg??0,tn,locale)}):`${formatNutrition(card.amountMl??0,tn,locale)} ml`,
-   drinkLine:drink?`${drink.label}${drink.caffeineMg?` · ${t('caffeineDetail',{amount:formatNutrition(drink.caffeineMg,tn,locale)})} · ${kcal} kcal`:drink.source==='item'?` · ${kcal} kcal`:''}`:undefined,
+   drinkDetail:words.alcoholic?(words.alcoholG>0?t('alcoholDetail',{grams:formatNutrition(words.alcoholG,tn,locale),drinks:(words.alcoholG/14).toFixed(1)}):t('alcoholUnavailable')):card.caffeineUnknown?t('caffeineUnavailable'):words.glyph==='coffee'?t('caffeineDetail',{amount:formatNutrition(card.caffeineMg??0,tn,locale)}):`${formatNutrition(card.amountMl??0,tn,locale)} ml`,
+   drinkLine:drink?`${drink.label}${drink.caffeineUnknown?` · ${t('caffeineUnavailable')} · ${kcal} kcal`:drink.caffeineMg?` · ${t('caffeineDetail',{amount:formatNutrition(drink.caffeineMg,tn,locale)})} · ${kcal} kcal`:drink.source==='item'?` · ${kcal} kcal`:''}`:undefined,
    gap:gapSentence(words.gaps,tn,locale,words.reasons,false),
    waterLine:words.foodWaterMl>=50&&card.hydration?t('waterLine',{meal:formatNumber(locale,Math.round(words.foodWaterMl)),day:formatNumber(locale,card.hydration.totalMl)}):undefined,
-   mealDrinkLine:!drink&&words.itemDrinks.length?t('mealDrinks',{drinks:words.itemDrinks.map(row=>`${formatNumber(locale,Math.round(row.ml))} ml ${row.label}`).join(' · ')})+(caffeineTotal>0?t('caffeineSuffix',{amount:Math.round(caffeineTotal)}):''):undefined,
+   mealDrinkLine:!drink&&words.itemDrinks.length?t('mealDrinks',{drinks:words.itemDrinks.map(row=>`${formatNumber(locale,Math.round(row.ml))} ml ${row.label}`).join(' · ')})+(words.itemDrinks.some(row=>row.caffeineUnknown)?` · ${t('caffeineUnavailable')}`:caffeineTotal>0?t('caffeineSuffix',{amount:Math.round(caffeineTotal)}):''):undefined,
    footer:words.leftovers?t('leftovers',{amounts:words.leftovers.texts.join(', '),calories:words.leftovers.calories===null?t('unavailable'):formatCalories(words.leftovers.calories,tn,locale)}):card.footer,
  };
 }

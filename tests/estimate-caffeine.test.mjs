@@ -12,8 +12,8 @@ const {drinksFromItems}=await import('../src/lib/intake/drinks-from-items.ts');
 const {nutritionTableRows}=await import('../src/lib/nutrition/table.ts');
 const {plainConsumed}=await import('../src/lib/pipeline/wording.ts');
 const coffee={food:true,basis:'brewed black coffee',calories:1,protein_g:0.1,carbs_g:0,fat_g:0,fibre_g:0,sugar_g:0,sodium_mg:2,caffeine_mg:40,drink:'coffee'};
-let request;
-async function withPayload(payload,fn){const original=globalThis.fetch;globalThis.fetch=async(input,init)=>{const url=new URL(input);if(url.origin==='https://trace.invalid')return new Response(null,{status:201});assert.equal(url.port,'1');request=JSON.parse(init.body);return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(payload)}]}],usage:{input_tokens:1,output_tokens:1}});};try{return await fn();}finally{globalThis.fetch=original;}}
+let request,modelCalls=0;
+async function withPayload(payload,fn){const original=globalThis.fetch;modelCalls=0;globalThis.fetch=async(input,init)=>{const url=new URL(input);if(url.origin==='https://trace.invalid')return new Response(null,{status:201});assert.equal(url.port,'1');modelCalls++;request=JSON.parse(init.body);return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(payload)}]}],usage:{input_tokens:1,output_tokens:1}});};try{return await fn();}finally{globalThis.fetch=original;}}
 const stored=(name,n,grams)=>({id:'item',name,portion_text:null,portion_grams:grams,food_category:n.foodCategory,source_ref:n.sourceRef,micronutrients:n.micronutrients});
 
 test('the estimate asks the model for caffeine',async()=>withPayload(coffee,async()=>{
@@ -49,13 +49,11 @@ test('an estimated drink with no caffeine source drops the estimated caffeine',a
  }
 }));
 
-test('no caffeine, an answer without the field, and an out-of-range figure keep valid nutrition with caffeine unknown',async()=>{
- for(const caffeine_mg of [null,undefined,-1,401,5000,'40',Number.NaN]){
-  await withPayload({...coffee,caffeine_mg},async()=>{
-   const food=await estimateFood('black coffee','');
-   assert.equal(food.foodNutrients.some(entry=>entry.nutrientId===1057),false,String(caffeine_mg));
-   assert.deepEqual(food.foodNutrients.map(entry=>entry.nutrientId),[1008,1003,1005,1004,1079,2000,1093]);
-   assert.equal(scaleNutrition(food,180).calories,1.8);
+test('coffee and tea estimates reject missing, null or invalid caffeine exactly once',async()=>{
+ for(const drink of ['coffee','tea'])for(const caffeine_mg of [null,undefined,-1,401,5000,'40',Number.NaN]){
+  await withPayload({...coffee,drink,caffeine_mg},async()=>{
+   await assert.rejects(()=>estimateFood('Kopi talua',''),e=>e.noEstimate===true&&e.reason==='no_caffeine'&&e.foodCategory===drink);
+   assert.equal(modelCalls,1);
   });
  }
  await withPayload({...coffee,caffeine_mg:400},async()=>{assert.equal((await estimateFood('espresso','')).foodNutrients.find(entry=>entry.nutrientId===1057).value,400);});
@@ -73,7 +71,7 @@ test('an estimated drink with an unfamiliar name counts as coffee or tea and its
  }
 });
 test('an estimated coffee without a caffeine figure is unknown, not water; a caffeine-free tea is water; a food is no drink',async()=>{
- await withPayload({...coffee,drink:'coffee',caffeine_mg:null},async()=>{const n=scaleNutrition(await estimateFood('Kopi talua',''),200);assert.deepEqual(drinksFromItems([stored('Kopi talua',n,200)]),[]);});
+ await withPayload({...coffee,drink:'coffee',caffeine_mg:null},async()=>{await assert.rejects(()=>estimateFood('Kopi talua',''),e=>e.noEstimate===true&&e.reason==='no_caffeine');});
  await withPayload({...coffee,drink:'tea',caffeine_mg:0},async()=>{const n=scaleNutrition(await estimateFood('Herbal tea',''),200);assert.deepEqual(drinksFromItems([stored('Herbal tea',n,200)]).map(d=>[d.kind,d.amount]),[['water',200]]);});
  await withPayload({...coffee,drink:'not a drink',calories:300,caffeine_mg:5},async()=>{const food=await estimateFood('Tiramisu','');assert.equal(food.foodCategory,undefined);assert.deepEqual(drinksFromItems([stored('Tiramisu',scaleNutrition(food,100),100)]),[]);});
  await withPayload({...coffee,drink:'other drink',calories:45,caffeine_mg:0},async()=>{assert.equal((await estimateFood('Es jeruk','')).foodCategory,'beverages');});

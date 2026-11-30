@@ -35,13 +35,13 @@ const glyphMessage = {coffee:'glyphCoffee',water:'glyphWater',cocktail:'glyphCoc
 /** The exact same flex layout renders in the browser and next/og (Satori). */
 export function ResultsCard({ locale, t, tn, data, drink, gap = "", time, calories = null, protein = null, carbs = null, fat = null, items = [], size = tokens.spacing.phone, fontFamily, gutter = 0 }: ResultsCardProps) {
   const card: CardData = data ?? {
-    kind: drink ? 'drink' : 'meal', amountMl: drink?.ml, caffeineMg: drink?.caffeineMg,
-    drinkLine: drink ? `${drink.label}${drink.caffeineMg ? ` · ${t('caffeineDetail',{amount:formatNutrition(drink.caffeineMg,tn,locale)})} · ${formatCalories(calories,tn,locale)} kcal` : ''}` : undefined,
-    hydration: drink ? { totalMl: drink.totalMl, drinksMl: drink.drinksMl, foodMl: drink.foodMl, caffeineMg: drink.dayCaffeineMg ?? drink.caffeineMg } : undefined,
+    kind: drink ? 'drink' : 'meal', amountMl: drink?.ml, caffeineMg: drink?.caffeineMg, ...(drink?.caffeineUnknown?{caffeineUnknown:true as const}:{}),
+    drinkLine: drink ? `${drink.label}${drink.caffeineUnknown?` · ${t('caffeineUnavailable')}`:drink.caffeineMg ? ` · ${t('caffeineDetail',{amount:formatNutrition(drink.caffeineMg,tn,locale)})} · ${formatCalories(calories,tn,locale)} kcal` : ''}` : undefined,
+    hydration: drink ? { totalMl: drink.totalMl, drinksMl: drink.drinksMl, foodMl: drink.foodMl, caffeineMg: drink.dayCaffeineMg ?? drink.caffeineMg, ...((drink.dayCaffeineUnknown||drink.caffeineUnknown)?{caffeineUnknown:true as const}:{}) } : undefined,
     kcal: calories, macros: { protein, carbs, fat }, items, gap,
   };
   const isDrink = card.kind === 'drink';
-  const glyph=card.glyph??drinkGlyph(drink?.label??'',(card.caffeineMg??0)>0?'caffeine':'water');
+  const glyph=card.glyph??drinkGlyph(drink?.label??'',((card.caffeineMg??0)>0||card.caffeineUnknown)?'caffeine':'water');
   const cups=glyph==='water'?waterCups(card.amountMl??0):1;
   const dayPictures=(card.dayDrinks??[]).flatMap(row=>Array.from({length:row.glyph==='water'?waterCups(row.ml):1},()=>row.glyph));
   const scale = size / tokens.spacing.phone;
@@ -64,7 +64,7 @@ export function ResultsCard({ locale, t, tn, data, drink, gap = "", time, calori
       <div style={{display:'flex',flexWrap:'wrap',maxWidth:150*scale}}>{Array.from({length:cups},(_,index)=><DrinkPicture key={index} glyph={glyph} label={t(glyphMessage[glyph])} size={tokens.typography['display-card'].size*scale}/>)}</div>
       <div style={{display:'flex',flex:1,flexDirection:'column',gap:6*scale}}>
         <div style={{display:'flex',...text('body')}}>{card.drinkLabel??drink?.label??card.drinkLine??t('drink')}</div>
-        <div style={{display:'flex',...text('detail'),color:tokens.colors.muted}}>{card.drinkDetail??`${formatNutrition(card.amountMl??0,tn,locale)} ml`}</div>
+        <div style={{display:'flex',...text('detail'),color:tokens.colors.muted}}>{card.drinkDetail??(card.caffeineUnknown?t('caffeineUnavailable'):`${formatNutrition(card.amountMl??0,tn,locale)} ml`)}</div>
       </div>
     </div>:<div style={{display:'flex',flexDirection:'column',gap:4*scale}}>
       <div style={{display:'flex',...text('display-card')}}>{card.kcal===null?t('unavailable'):formatCalories(card.kcal,tn,locale)}</div>
@@ -80,7 +80,7 @@ export function ResultsCard({ locale, t, tn, data, drink, gap = "", time, calori
       <div style={{ display: 'flex', gap: 24 * scale, ...text('detail'), color: tokens.colors.muted }}>
         {split(card.hydration?.drinksMl ?? 0, t('fromDrinks'))}
         {split(card.hydration?.foodMl ?? 0, t('fromFood'))}
-        {(card.caffeineMg ?? 0) > 0 ? split(card.hydration?.caffeineMg ?? 0, t('caffeine')) : null}
+        {card.hydration?.caffeineUnknown?<span>{t('caffeineUnavailable')}</span>:(card.caffeineMg ?? 0) > 0 ? split(card.hydration?.caffeineMg ?? 0, t('caffeine')) : null}
       </div>
     </div> : <div style={{ display: 'flex', flexDirection: 'column', gap: 16 * scale }}>
       <div style={{ display: 'flex', gap: tokens.spacing['macro-gap'] * scale, ...text('body') }}>

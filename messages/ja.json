@@ -166,7 +166,8 @@
     "sourceAmount": "入力した量",
     "sourceEntered": "入力した値",
     "sourcePartial": "{food}の一部の栄養素：出典が記録されていません",
-    "sourceUnrecorded": "出典が記録されていない食品：{foods}"
+    "sourceUnrecorded": "出典が記録されていない食品：{foods}",
+    "caffeineUnavailable": "カフェイン量は不明"
   },
   "metadata": {
     "description": "食べたものを、写真、文章、または音声で記録できます。目標や評価なしで、栄養を確認できます。"
@@ -594,7 +595,6 @@
     "processing": "処理中…",
     "openMealDetails": "食事の詳細を開く",
     "drinks": "飲み物",
-    "colaEstimate": "コーラのカフェインは、330 mlあたり32 mgと推定した値です。",
     "more": "もっと見る",
     "removePendingPost": "保留中の投稿を削除",
     "detailsRefreshRetrying": "一部の食事の詳細を更新できませんでした。再試行中…",
@@ -646,7 +646,8 @@
     "identifiedDefault": "Muse Spark 1.3 による識別",
     "failureDatabaseBusy": "食品データベースが混み合っていました。1分ほど待ってから、もう一度お試しください。",
     "failureAnalysisRefused": "解析サービスがこのリクエストを拒否しました。もう一度お試しください。",
-    "failureMeal": "この食事を解析できませんでした。もう一度お試しください。"
+    "failureMeal": "この食事を解析できませんでした。もう一度お試しください。",
+    "itemCaffeineUnavailable": "{name} · カフェイン量は不明"
   },
   "postMenu": {
     "captionSaveFailed": "説明を保存できませんでした。",
@@ -787,7 +788,7 @@
     "drinkRemoveFailed": "飲み物を削除できませんでした。",
     "drinkTitle": "飲み物",
     "drinkReadFailed": "飲み物を読み込めませんでした。",
-    "drinkTodaySummary": "今日：{ml} ml · カフェイン {caffeine} mg{alcoholState, select, present { · アルコール {alcohol} g} other {}}{unavailableState, select, yes { · アルコール量は不明} other {}}",
+    "drinkTodaySummary": "今日：{ml} ml · {caffeineState, select, unknown {カフェイン量は不明} other {カフェイン {caffeine} mg}}{alcoholState, select, present { · アルコール {alcohol} g} other {}}{unavailableState, select, yes { · アルコール量は不明} other {}}",
     "postDrinkLabel": "{name}、{size}を投稿",
     "drinkSizes": "{name}のサイズ",
     "drinkTapHint": "タップして投稿。長押しでサイズを変更。",
@@ -1329,7 +1330,7 @@
     "consumedStored": "摂取：{calories} kcal · たんぱく質 {protein} g · 炭水化物 {carbs} g · 脂質 {fat} g。{hasGap, select, yes {{gap}} other {}}{approximations}",
     "approxModel": "{name}の栄養は、モデルによる推定です（{basis}）。",
     "approxUSDA": "{name}の栄養は、最も近い USDA の記録（{basis}）に基づいています。",
-    "savedDrink": "{name} · {known, select, yes {{ml} ml} other {量は不明}}{caffeine, select, yes { · カフェイン {amount} mg} other {}}",
+    "savedDrink": "{name} · {known, select, yes {{ml} ml} other {量は不明}}{caffeine, select, yes { · カフェイン {amount} mg} unknown { · カフェイン量は不明} other {}}",
     "savedCalories": "{known, select, yes {{calories} kcal} other {カロリーは不明}}",
     "knownValues": "わかっている値を表示しています。",
     "anItem": "食品",
@@ -1347,7 +1348,9 @@
     "fibre": "食物繊維",
     "sugar": "糖類",
     "sodium": "ナトリウム",
-    "unavailable": "不明"
+    "unavailable": "不明",
+    "caffeineUnavailable": "カフェイン量は不明",
+    "modelNoCaffeine": "「{name}」の推定値に使用できるカフェイン量がないため、使用しませんでした。"
   },
   "nutrients": {
     "core_calories": "カロリー",

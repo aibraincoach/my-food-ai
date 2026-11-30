@@ -7,7 +7,7 @@ import {readFile} from 'node:fs/promises';
 import {createClient} from '@supabase/supabase-js';
 import {listFixtureObjects} from './storage-cleanup.mjs';
 import {startFakeMeta} from './server.mjs';
-export async function pipelineHarness(){
+export async function pipelineHarness({modelResponses={},searchFixtures={}}={}){
  // This harness takes the global worker lease of the shared database for the whole run, which stops every
  // deployed worker. It refuses to start unless that is explicitly accepted, and releases the lease in finally.
  if(process.env.ALLOW_SHARED_DB_TESTS!=='1')throw new Error('Refusing to run: this harness holds the global worker lease of the shared database and pauses live workers. Set ALLOW_SHARED_DB_TESTS=1 to run it (never during a demo).');
@@ -18,7 +18,7 @@ export async function pipelineHarness(){
  const user=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
  const originalFetch=globalThis.fetch;
  const previousEnv=Object.fromEntries(['MODEL_API_BASE_URL','MODEL_API_KEY','FDC_API_KEY'].map(key=>[key,process.env[key]]));
- const fake=await startFakeMeta();const allowed=new Set([new URL(fake.origin).origin,supabaseOrigin]);
+ const fake=await startFakeMeta(modelResponses);const allowed=new Set([new URL(fake.origin).origin,supabaseOrigin]);
  const violations=[];let ownerId,leaseHolder=null,leaseKeepalive=null,leaseLost=false;const created=[],paths=[],cacheInserted=[];const fixtureJobs=new Set();
  const cleanup=async()=>{
   const problems=[];
@@ -76,7 +76,7 @@ export async function pipelineHarness(){
   // row is updated directly). If it is ever lost the run stops at the next drain instead of racing live workers.
   leaseKeepalive=setInterval(()=>{admin.from('worker_lease').update({expires_at:new Date(Date.now()+120_000).toISOString()}).eq('id',1).eq('holder',leaseHolder).select('id').then(({data,error})=>{if(error||!data?.length)leaseLost=true;},()=>{leaseLost=true;});},30_000);
   leaseKeepalive.unref?.();
-  const fdc=JSON.parse(await readFile(new URL('./fixtures/fdc.json',import.meta.url),'utf8'));
+  const fdc={...JSON.parse(await readFile(new URL('./fixtures/fdc.json',import.meta.url),'utf8')),...searchFixtures};
   for(const [term,payload]of Object.entries(fdc)){
    const query=`fdc-search-v3:${term.trim().toLowerCase()}`;
    const response={kind:'fdc-search-v3',query:term.trim().toLowerCase(),payload};

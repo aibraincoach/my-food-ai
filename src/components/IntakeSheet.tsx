@@ -111,14 +111,14 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
     } catch (reason) { setError(reason instanceof CaptureFailureError ? captureFailureText(reason.failure,tf)! : reason instanceof DisplayError ? reason.message : t('drinkRemoveFailed')); }
     finally { setUndoing(null); }
   };
-  const ml = rows.reduce((total, row) => total + (row.kind === "alcohol" ? 0 : (row.ml ?? (row.kind === "water" ? row.amount : 0))), 0);
-  const caffeine = rows.reduce((total, row) => total + (row.kind === "caffeine" ? row.amount : row.kind === "alcohol" ? row.caffeineMg??0 : 0), 0);
-  const alcohol=rows.reduce((total,row)=>total+(row.kind==="alcohol"&&(row.alcoholG??0)>0?row.amount:0),0);
+  const ml = rows.reduce((total, row) => total + (row.kind === "alcohol" ? 0 : (row.ml ?? (row.kind === "water" ? row.amount??0 : 0))), 0);
+  const caffeine = rows.reduce((total, row) => total + (row.kind === "caffeine" ? row.amount??0 : row.kind === "alcohol" ? row.caffeineMg??0 : 0), 0);
+  const alcohol=rows.reduce((total,row)=>total+(row.kind==="alcohol"&&(row.alcoholG??0)>0?row.amount??0:0),0);
   const alcoholUnavailable=rows.some(row=>row.kind==="alcohol"&&!(row.alcoholG!>0));
   const tileOrder = DRINK_TILES.map((_, index) => index).sort((a, b) => tileCounts[b] - tileCounts[a] || a - b);
   const content = <div className="flex flex-col gap-[14px] pb-2">
     <div className="flex items-center justify-between gap-2"><h2 className="text-sheet-head">{t('drinkTitle')}</h2>
-      <span className="text-[13px] text-muted tabular-nums">{readError ? t('drinkReadFailed') : t('drinkTodaySummary',{ml:number(ml),caffeine:number(caffeine),alcohol:number(alcohol),alcoholState:alcohol>0?'present':'other',unavailableState:alcoholUnavailable?'yes':'other'})}</span>
+      <span className="text-[13px] text-muted tabular-nums">{readError ? t('drinkReadFailed') : t('drinkTodaySummary',{ml:number(ml),caffeine:number(caffeine),caffeineState:rows.some(row=>row.kind==='caffeine'&&row.amount===null)?'unknown':'known',alcohol:number(alcohol),alcoholState:alcohol>0?'present':'other',unavailableState:alcoholUnavailable?'yes':'other'})}</span>
     </div>
     <div className={`grid grid-cols-3 gap-2 ${countsReady?'':'invisible'}`} aria-busy={!countsReady}>{tileOrder.map(index => {
       const tile = DRINK_TILES[index];

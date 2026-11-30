@@ -1,8 +1,8 @@
 import {teaCaffeine} from './tea-references';
 // Water and caffeine are logged as intake only. This module never defines a target, a goal or a remainder.
 export type IntakeKind = "water" | "caffeine";
-export interface IntakeRow { kind: IntakeKind; amount: number; logged_at: string }
-export interface IntakeTotals { water: number; caffeine: number }
+export interface IntakeRow { kind: IntakeKind; amount: number|null; logged_at: string }
+export interface IntakeTotals { water: number; caffeine: number; caffeineUnknown?:true }
 
 export const INTAKE = {
   water: { label: "Water", unit: "ml", preset: 250, max: 5000 },
@@ -33,9 +33,11 @@ export const TILE_SIZES: ReadonlyArray<ReadonlyArray<{ml: number; word: string; 
 export const emptyIntake = (): IntakeTotals => ({ water: 0, caffeine: 0 });
 
 // The one caffeine rule for a logged drink: a caffeine row's own amount, or the caffeine an alcoholic drink keeps (a rum and cola).
-export function rowCaffeineMg(row: { kind: string; amount: number | string; caffeineMg?: number }): number {
+export function rowCaffeineMg(row: { kind: string; amount: number | string | null; caffeineMg?: number }): number {
   return row.kind === "caffeine" ? Number(row.amount) || 0 : row.kind === "alcohol" ? row.caffeineMg ?? 0 : 0;
 }
+
+export const rowCaffeineUnknown = (row:{kind:string;amount:number|string|null}): boolean => row.kind==='caffeine'&&row.amount===null;
 
 export const isIntakeKind = (kind: unknown): kind is IntakeKind => kind === "water" || kind === "caffeine";
 
@@ -45,28 +47,32 @@ export function validIntake(kind: unknown, amount: unknown): boolean {
 
 export function sumIntake(rows: IntakeRow[]): IntakeTotals {
   const totals = emptyIntake();
-  for (const row of rows) if (isIntakeKind(row.kind) && validIntake(row.kind, row.amount)) totals[row.kind] += row.amount;
+  for (const row of rows) {
+    if(rowCaffeineUnknown(row))totals.caffeineUnknown=true;
+    else if(isIntakeKind(row.kind)&&typeof row.amount==='number'&&validIntake(row.kind,row.amount))totals[row.kind]+=row.amount;
+  }
   return totals;
 }
 
 // One total per local day; `dayOf` turns an instant into the reader's local YYYY-MM-DD.
-export function groupIntakeByDay(rows: (IntakeRow | { kind: "alcohol"; amount: number; logged_at: string; caffeineMg?: number })[], dayOf: (instant: string) => string): Map<string, IntakeTotals> {
+export function groupIntakeByDay(rows: (IntakeRow | { kind: "alcohol"; amount: number|null; logged_at: string; caffeineMg?: number })[], dayOf: (instant: string) => string): Map<string, IntakeTotals> {
   const days = new Map<string, IntakeTotals>();
   for (const row of rows) {
     const kept = row.kind === "alcohol" ? rowCaffeineMg(row) : 0;
-    if (!kept && !(isIntakeKind(row.kind) && validIntake(row.kind, row.amount))) continue;
+    if (!kept && !rowCaffeineUnknown(row) && !(isIntakeKind(row.kind) && validIntake(row.kind, row.amount))) continue;
     const day = dayOf(row.logged_at);
     const totals = days.get(day) ?? emptyIntake();
-    if (row.kind === "alcohol") totals.caffeine += kept; else totals[row.kind] += row.amount;
+    if(rowCaffeineUnknown(row))totals.caffeineUnknown=true;
+    else if(row.kind==='alcohol')totals.caffeine+=kept;else totals[row.kind]+=row.amount!;
     days.set(day, totals);
   }
   return days;
 }
 
 // "Water 750 ml · Caffeine 95 mg": what was logged, nothing about what should have been.
-export function intakeLine(totals: IntakeTotals, { includeZero = false }: { includeZero?: boolean } = {}): string {
+export function intakeLine(totals: IntakeTotals, { includeZero = false, caffeineUnavailable = 'Caffeine unavailable' }: { includeZero?: boolean; caffeineUnavailable?:string } = {}): string {
   return (["water", "caffeine"] as const)
-    .filter((kind) => includeZero || totals[kind] > 0)
-    .map((kind) => `${INTAKE[kind].label} ${totals[kind]} ${INTAKE[kind].unit}`)
+    .filter((kind) => includeZero || totals[kind] > 0 || kind==='caffeine'&&totals.caffeineUnknown)
+    .map((kind) => kind==='caffeine'&&totals.caffeineUnknown?caffeineUnavailable:`${INTAKE[kind].label} ${totals[kind]} ${INTAKE[kind].unit}`)
     .join(" · ");
 }
