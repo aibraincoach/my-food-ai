@@ -64,6 +64,6 @@ export async function PATCH(request:Request){
  try{drinks[body.index]=correctedPhotoDrink(drinks[body.index],correction,reading.id);}
  catch{return NextResponse.json({message_code: "route_5fa4e89696f8"},{status:400});}
  const {error}=await admin.rpc('correct_composer_drinks',{p_reading_id:reading.id,p_user_id:user.id,p_expected:expected,p_drinks:drinks});
- if(error)return NextResponse.json({message_code: "route_a3e13a2f5f70"},{status:['40001','PT409'].includes(error.code)?409:503});
+ if(error)return NextResponse.json({message_code: "route_a3e13a2f5f70"},{status:error.code==='PT409'?409:503});
  return NextResponse.json({id:reading.id,position:reading.position,drinks,allDrinks:reading.all_drinks});
 }

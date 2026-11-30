@@ -34,7 +34,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const unit=item.portion_grams!==null?"g":match?.[2];
     if(!amount||unit!==product.basisUnit)return NextResponse.json({message_code: "route_887223813ce1"},{status:422});
     const {data,error}=await admin.rpc("correct_barcode_item",{p_post:id,p_user:user.id,p_gtin:gtin,p_name:product.name,p_amount:amount,p_unit:unit,p_nutrition:barcodeNutrition(product,amount)});
-    if(error)return NextResponse.json({message_code: "route_966cabcb23ac"},{status:error.code==="40001"?409:500});
+    if(error)return NextResponse.json({message_code: "route_966cabcb23ac"},{status:error.code==="PT409"?409:500});
     after(async()=>{try{await fetch(new URL("/api/jobs/tick",request.url),{cache:"no-store",signal:AbortSignal.timeout(10000)});}catch{}});
     return NextResponse.json({item_id:data});
   }
@@ -45,7 +45,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (result.error) {
     const code = result.error.code;
     if (code === "UNIT") return NextResponse.json({ message_code: "route_f7c2b232a4b4" }, { status: 422 });
-    const status = code === "42501" ? 404 : (code === "40001" || code === "55000") ? 409 : code?.startsWith("22") ? 400 : 500;
+    const status = code === "42501" ? 404 : (code === "PT409" || code === "55000") ? 409 : code?.startsWith("22") ? 400 : 500;
     const message_code = code === "55000" ? "route_3fc5cb4fef22" : status === 409 ? "route_397499279570" : status === 400 ? "route_18a223594571" : status === 404 ? "route_9c5ac1fe3dd7" : "route_6d3417bf1ab7";
     return NextResponse.json({ message_code }, { status });
   }

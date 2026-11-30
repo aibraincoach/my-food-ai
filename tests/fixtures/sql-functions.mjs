@@ -1,10 +1,11 @@
+import{migrationOrder}from'../../scripts/lib/migration-order.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 const canonical=type=>type.trim().toLowerCase().replace(/\btimestamptz\b/g,'timestamp with time zone').replace(/^int$/,'integer').replace(/\s+/g,' ');
 export function signature(name,args,parameterNames=true){return name+'('+args.split(',').map(arg=>{let s=arg.trim().replace(/\s+default\s+[\s\S]*$/i,'');if(parameterNames)s=s.replace(/^\w+\s+/,'');return canonical(s);}).filter(Boolean).join(',')+')';}
 export function effectiveFunctions(dir,read=file=>fs.readFileSync(file,'utf8')) {
  const functions=new Map();
- for(const name of fs.readdirSync(dir).filter(x=>x.endsWith('.sql')).sort()) {
+ for(const name of migrationOrder(fs.readdirSync(dir))) {
   const file=path.join(dir,name),text=read(file),events=[];
   const create=/^[ \t]*create(?:\s+or\s+replace)?\s+function\s+public\.(\w+)\s*\(([\s\S]*?)\)\s*returns\b[\s\S]*?\bas\s+(\$[a-z_]*\$)([\s\S]*?)\3\s*;/gim;
   for(const m of text.matchAll(create))events.push({at:m.index,type:'create',key:signature(m[1],m[2]),name:m[1],sql:m[0].trim(),body:m[4],file:name});

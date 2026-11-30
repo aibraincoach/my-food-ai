@@ -24,7 +24,7 @@ export async function POST(request:Request,context:{params:Promise<{id:string}>}
   if(error instanceof AttachmentStageExpired)return NextResponse.json({ message_code: error.failure.code,code:error.code},{status:409});
   const code=(error as {code?:string;cause?:{code?:string}})?.cause?.code??(error as {code?:string})?.code;
   const refusal=(error as {refusal?:string})?.refusal;
-  return NextResponse.json({ message_code: error instanceof CaptureFailureError ? error.failure.code : error instanceof Error ? "unknownFailure" : "route_f9138625bc22",...(refusal?{code:refusal}:{})},{status:code==='42501'?404:code==='55000'||code==='40001'?409:code?.startsWith('22')?400:503});
+  return NextResponse.json({ message_code: error instanceof CaptureFailureError ? error.failure.code : error instanceof Error ? "unknownFailure" : "route_f9138625bc22",...(refusal?{code:refusal}:{})},{status:code==='42501'?404:code==='55000'||code==='PT409'?409:code?.startsWith('22')?400:503});
  }
 }
 

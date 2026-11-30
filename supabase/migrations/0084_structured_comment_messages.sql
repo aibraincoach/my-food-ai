@@ -170,7 +170,7 @@ create function public.persist_owned_analysis(p_post_id uuid,p_job_id uuid,p_ite
 returns void language plpgsql security definer set search_path=public,pg_temp as $$
 begin
  perform 1 from public.posts where id=p_post_id for update;
- if not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Analysis job no longer owns this meal' using errcode='40001';end if;
+ if not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Analysis job no longer owns this meal' using errcode='PT409';end if;
  if p_needs_input is null then perform public.persist_analysis(p_post_id,p_items,p_message);
  else perform public.persist_analysis_question(p_post_id,p_items,p_message,p_needs_input);end if;
 end $$;
@@ -288,14 +288,14 @@ declare expected uuid[]; actual uuid[]; row jsonb; new_id uuid; prior uuid;
 begin
  perform 1 from public.posts where id=p_post_id for update;
  if not found then raise exception 'Post missing' using errcode='42501'; end if;
- if not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Correction job no longer owns this meal' using errcode='40001';end if;
+ if not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Correction job no longer owns this meal' using errcode='PT409';end if;
  if exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and coalesce((payload->>'correction_applied')::boolean,false)) then return false; end if;
  if not exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and kind='correct' and status='running') then raise exception 'Correction job missing' using errcode='22023'; end if;
  select payload into v_payload from public.jobs where id=p_job_id;
  select coalesce(max((payload->>'correction_sequence')::bigint),0) into v_sequence
    from public.jobs where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true';
  if v_payload ? 'correction_from_sequence' and (v_payload->>'correction_from_sequence')::bigint is distinct from v_sequence then
-   raise exception 'Correction progress changed during the model call' using errcode='40001';
+   raise exception 'Correction progress changed during the model call' using errcode='PT409';
  end if;
  select coalesce(array_agg(distinct value::uuid),array[]::uuid[]) into v_applied
    from public.jobs j cross join lateral jsonb_array_elements_text(coalesce(j.payload->'correction_pending_ids','[]'::jsonb))
@@ -311,14 +311,14 @@ begin
        and not(c.id=any(v_applied));
  end if;
  if coalesce(cardinality(v_pending),0)=0 or not(p_through=any(v_pending)) or v_pending && v_applied then
-   raise exception 'Correction message range is stale' using errcode='40001';
+   raise exception 'Correction message range is stale' using errcode='PT409';
  end if;
  if exists(select 1 from unnest(v_pending) as pending(id) where not exists(select 1 from public.post_comments c where c.id=pending.id and c.post_id=p_post_id and c.author='user')) then
    raise exception 'Correction message does not belong to post' using errcode='22023';
  end if;
  select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;
  select array_agg(id order by id) into expected from unnest(p_expected) id;
- if actual is distinct from expected then raise exception 'Items changed during correction' using errcode='40001'; end if;
+ if actual is distinct from expected then raise exception 'Items changed during correction' using errcode='PT409'; end if;
  if not exists(select 1 from public.post_comments where id=p_through and post_id=p_post_id and author='user') then raise exception 'Comment missing' using errcode='22023'; end if;
  if jsonb_typeof(p_items)<>'array' or p_message is null then raise exception 'Invalid correction' using errcode='22023'; end if;
  update public.post_items set superseded_at=now() where post_id=p_post_id and superseded_at is null;
@@ -353,14 +353,14 @@ language plpgsql security definer set search_path=public,pg_temp as $$
 declare actual uuid[]; j public.jobs; v jsonb; old public.post_items; new_id uuid; n jsonb; old_kcal numeric;
 begin
  perform 1 from public.posts where id=p_post_id for update;
- if not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Not-eaten job no longer owns this meal' using errcode='40001';end if;
+ if not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Not-eaten job no longer owns this meal' using errcode='PT409';end if;
  select * into j from public.jobs where id=p_job_id and post_id=p_post_id and kind='remainder' and status='running' for update;
  if not found then raise exception 'Not-eaten job not found' using errcode='42501';end if;
  if coalesce((j.payload->>'remainder_applied')::boolean,false) then return true;end if;
- if j.payload->>'remainder_photo_id' is distinct from p_photo_id::text then raise exception 'Leftovers job photo changed' using errcode='40001';end if;
- if not exists(select 1 from public.post_media where id=p_photo_id and post_id=p_post_id and kind='photo' and not_eaten) then raise exception 'Not-eaten photo changed' using errcode='40001';end if;
+ if j.payload->>'remainder_photo_id' is distinct from p_photo_id::text then raise exception 'Leftovers job photo changed' using errcode='PT409';end if;
+ if not exists(select 1 from public.post_media where id=p_photo_id and post_id=p_post_id and kind='photo' and not_eaten) then raise exception 'Not-eaten photo changed' using errcode='PT409';end if;
  select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;
- if actual is distinct from (select array_agg(x order by x) from unnest(p_expected) x) then raise exception 'Meal items changed during the not-eaten estimate' using errcode='40001';end if;
+ if actual is distinct from (select array_agg(x order by x) from unnest(p_expected) x) then raise exception 'Meal items changed during the not-eaten estimate' using errcode='PT409';end if;
  if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items)<>cardinality(p_expected) or p_message is null or octet_length(p_message::text)>100000 then raise exception 'Invalid not-eaten revision' using errcode='22023';end if;
  if (select count(distinct value->>'old_id') from jsonb_array_elements(p_items))<>cardinality(p_expected) then raise exception 'Duplicate not-eaten item' using errcode='22023';end if;
  for v in select value from jsonb_array_elements(p_items) loop
@@ -386,18 +386,18 @@ returns boolean language plpgsql security definer set search_path=public,pg_temp
 declare job public.jobs; actual uuid[]; expected uuid[]; row jsonb; prior uuid; fresh uuid; applied uuid[]; pending uuid[]; seq bigint;
 begin
  perform 1 from public.posts where id=p_post_id for update;
- if not found or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Photo job no longer owns meal' using errcode='40001';end if;
+ if not found or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Photo job no longer owns meal' using errcode='PT409';end if;
  select * into job from public.jobs where id=p_job_id and post_id=p_post_id and kind='correct' and status='running' for update;
  if not found or not coalesce((job.payload->>'photo_added')::boolean,false) then raise exception 'Photo correction missing' using errcode='22023';end if;
  if coalesce((job.payload->>'correction_applied')::boolean,false) then return false;end if;
  select coalesce(max((payload->>'correction_sequence')::bigint),0) into seq from public.jobs where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true';
- if (job.payload->>'correction_from_sequence')::bigint is distinct from seq then raise exception 'Correction progress changed' using errcode='40001';end if;
+ if (job.payload->>'correction_from_sequence')::bigint is distinct from seq then raise exception 'Correction progress changed' using errcode='PT409';end if;
  select coalesce(array_agg(distinct value::uuid),array[]::uuid[]) into applied from public.jobs j cross join lateral jsonb_array_elements_text(coalesce(j.payload->'correction_pending_ids','[]')) where j.post_id=p_post_id and j.kind='correct' and j.payload->>'correction_applied'='true';
  select coalesce(array_agg(value::uuid),array[]::uuid[]) into pending from jsonb_array_elements_text(coalesce(job.payload->'correction_pending_ids','[]'));
- if pending && applied or exists(select 1 from unnest(pending) pending_id where not exists(select 1 from public.post_comments where id=pending_id and post_id=p_post_id and author='user')) then raise exception 'Correction messages changed' using errcode='40001';end if;
+ if pending && applied or exists(select 1 from unnest(pending) pending_id where not exists(select 1 from public.post_comments where id=pending_id and post_id=p_post_id and author='user')) then raise exception 'Correction messages changed' using errcode='PT409';end if;
  select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;
  select array_agg(id order by id) into expected from unnest(p_expected) id;
- if actual is distinct from expected then raise exception 'Items changed during photo correction' using errcode='40001';end if;
+ if actual is distinct from expected then raise exception 'Items changed during photo correction' using errcode='PT409';end if;
  if jsonb_typeof(p_items) is distinct from 'array' or p_message is null or octet_length(p_message::text)>100000 then raise exception 'Invalid correction' using errcode='22023';end if;
  update public.post_items set superseded_at=now() where post_id=p_post_id and superseded_at is null;
  for row in select value from jsonb_array_elements(p_items) loop
@@ -426,15 +426,15 @@ language plpgsql security definer set search_path=public,pg_temp as $$
 declare actual uuid[]; row jsonb; n jsonb; new_id uuid; prior uuid;
 begin
  perform 1 from public.posts where id=p_post_id for update;
- if not found or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Rebuild no longer owns meal' using errcode='40001';end if;
+ if not found or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Rebuild no longer owns meal' using errcode='PT409';end if;
  if exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and payload->>'removal_rebuilt'='true') then return false;end if;
  if not exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and kind='recompute' and status='running' and payload->>'reason' in ('media_removed','correction_reverted')) then raise exception 'Rebuild job missing' using errcode='42501';end if;
  select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;
- if actual is distinct from (select array_agg(id order by id) from unnest(p_expected) id) then raise exception 'Meal changed during rebuild' using errcode='40001';end if;
+ if actual is distinct from (select array_agg(id order by id) from unnest(p_expected) id) then raise exception 'Meal changed during rebuild' using errcode='PT409';end if;
  select coalesce(array_agg(id order by created_at,id),'{}') into actual from public.post_comments where post_id=p_post_id and author='user' and reverted_at is null;
- if actual is distinct from p_comments then raise exception 'Corrections changed during rebuild' using errcode='40001';end if;
+ if actual is distinct from p_comments then raise exception 'Corrections changed during rebuild' using errcode='PT409';end if;
  select coalesce(array_agg(id order by position,id),'{}') into actual from public.post_media where post_id=p_post_id and kind='photo' and not_eaten;
- if actual is distinct from p_photos then raise exception 'Photos changed during rebuild' using errcode='40001';end if;
+ if actual is distinct from p_photos then raise exception 'Photos changed during rebuild' using errcode='PT409';end if;
  if jsonb_typeof(p_items) is distinct from 'array' or octet_length(p_message::text)>100000 or p_message is null then raise exception 'Invalid rebuilt revision' using errcode='22023';end if;
  perform set_config('mfa.reset_leftovers','on',true);
  update public.post_items set superseded_at=clock_timestamp() where post_id=p_post_id and superseded_at is null;
@@ -597,7 +597,7 @@ begin
  perform 1 from public.posts where id=p_post and user_id=p_user and analysis_initialized_at is not null for update;
  if not found then raise exception 'Post not found' using errcode='42501'; end if;
  select * into old from public.post_items where post_id=p_post and superseded_at is null and gtin=p_gtin for update;
- if not found then raise exception 'Product changed' using errcode='40001'; end if;
+ if not found then raise exception 'Product changed' using errcode='PT409'; end if;
  if p_unit not in ('g','ml') or p_amount is null or p_amount<=0 or p_amount>100000 or char_length(p_name) not between 1 and 80 then raise exception 'Invalid product' using errcode='22023'; end if;
  update public.post_items set superseded_at=now() where id=old.id;
  insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,confidence,source,supersedes,gtin)
