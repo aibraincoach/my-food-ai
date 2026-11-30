@@ -72,7 +72,7 @@ test('model-estimate reanalysis refreshes its summary atomically behind job owne
  begin
  perform persist_approximated_analysis(p,j,payload,'Stale job must not replace summary');
  raise exception 'Stale job unexpectedly succeeded';
- exception when serialization_failure then null;
+ exception when sqlstate 'PT409' then null;
  end;
  begin
  perform refresh_owned_approximation_summary(p,j,'Stale recompute must not replace summary',expected);

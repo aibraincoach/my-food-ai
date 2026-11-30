@@ -45,7 +45,7 @@ test('a missing or failing persistence function fails the job, with no older fun
  const {persistAnalysis}=await import('../src/lib/pipeline/persist.ts');
  const named={postId:'post',userId:'owner',photoWidth:0,photoHeight:0,regions:[],captionOnly:[],summary:'Rice',needsInput:{question:'What did you eat?',short:'Clarification needed',options:[]},identification:{model:'muse-spark-1.3',host:'meta'}};
  const make=wrapperError=>{const calls=[];return{calls,from(){return{select(){return{eq(){return this;},order(){return this;},limit(){return this;},abortSignal(){return this;},maybeSingle:async()=>({data:null,error:null}),single:async()=>({data:{caption:'Rice'},error:null})};}};},rpc:async(name,body)=>{calls.push({name,body});const failure=name==='persist_approximated_analysis'?wrapperError:null;return{name,error:failure,status:failure?400:200};}};};
- for(const failure of [{code:'PGRST202',message:'Could not find public.persist_approximated_analysis in the schema cache'},{code:'40001',message:'Analysis job no longer owns this meal'}]){
+ for(const failure of [{code:'PGRST202',message:'Could not find public.persist_approximated_analysis in the schema cache'},{code:'PT409',message:'Analysis job no longer owns this meal'}]){
   const db=make(failure);await assert.rejects(()=>persistAnalysis(db,named,undefined,'job'),/persist: analysis transaction failed/);
   assert.deepEqual(db.calls.filter(c=>c.name.startsWith('persist_')).map(c=>c.name),['persist_approximated_analysis'],failure.code);
  }

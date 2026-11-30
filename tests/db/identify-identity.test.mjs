@@ -37,7 +37,7 @@ select persist_identified_analysis('70000000-0000-4000-8000-000000000033','70000
 insert into model_calls(post_id,kind,started_at,duration_ms,request_text,response_text,error,model,host) values('70000000-0000-4000-8000-000000000033','spark_identify',now(),1,'{}','invalid HTTP 200 fallback',null,'muse-spark-1.3','meta');
 do $$begin
  if (select identify_host from posts where id='70000000-0000-4000-8000-000000000033')<>'baseten' then raise exception 'Replay or failed fallback relabeled meal';end if;
- begin perform persist_identified_analysis('70000000-0000-4000-8000-000000000033','70000000-0000-4000-8000-000000000039','[]','Stale',null,'muse-spark-1.3','meta');raise exception 'Wrong job accepted';exception when serialization_failure then null;end;
+ begin perform persist_identified_analysis('70000000-0000-4000-8000-000000000033','70000000-0000-4000-8000-000000000039','[]','Stale',null,'muse-spark-1.3','meta');raise exception 'Wrong job accepted';exception when sqlstate 'PT409' then null;end;
 end$$;
 -- Prove an initial persistence exception rolls back the attribution with items.
 insert into posts(id,user_id,status) values('70000000-0000-4000-8000-000000000035','70000000-0000-4000-8000-000000000031','processing');

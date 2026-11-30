@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { claimJob, finishJob } from "@/lib/queue/claim";
 import { LEASE_HEARTBEAT_MS, LEASE_TTL_SECONDS, releaseLease, renewLease } from "@/lib/queue/lease";
 import { jobHandlers, runJob, type JobHandlers } from "@/lib/worker/handlers";
-import { isRetriable } from "@/lib/worker/errors";
+import { isRetriable, isSupersededJobError } from "@/lib/worker/errors";
 import { workerConcurrency } from "@/lib/worker/concurrency";
 
 import { WORKER_PROCESSING_MS, HANDOFF_REQUEST_MS, workerHandoffDelay } from "./budget";
@@ -26,6 +26,10 @@ export async function drainOnce(admin: SupabaseClient, handlers: JobHandlers = j
     await finishJob(admin, job.id);
     return { processed: 1, failed: false };
   } catch (e) {
+    if (isSupersededJobError(e)) {
+      await finishJob(admin, job.id, true);
+      return { processed: 1, failed: false };
+    }
     if (e instanceof FdcRateLimited) {
       const { error, status } = await admin.rpc("requeue_rate_limited_job", {
         p_job_id: job.id, p_retry_at: new Date(e.retryAt).toISOString(), p_message: e.message,
