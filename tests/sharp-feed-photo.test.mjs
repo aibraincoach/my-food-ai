@@ -5,18 +5,16 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import sharp from 'sharp';
 import * as photo from '../src/lib/posts/feed-photo.ts';
-import * as paths from '../src/lib/posts/stored-photo-paths.ts';
 import {feedPhotoSrcSet} from '../src/lib/posts/feed-photo-url.ts';
 const owner='11111111-1111-4111-8111-111111111111',post='22222222-2222-4222-8222-222222222222',media='33333333-3333-4333-8333-333333333333';
 const path=`${owner}/${post}/0.jpg`;
-const storedSource=ts.transpileModule(readFileSync(new URL('../src/lib/posts/stored-photo.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const compiled=ts.transpileModule(readFileSync(new URL('../src/app/api/media/feed/[owner]/[post]/[media]/[variant]/route.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 function route({user={id:owner},row={storage_path:path,kind:'photo'},transform=photo.resizeSharpPhoto,sourceFetch=async()=>{throw Error('unavailable');}}={}){
  const calls={fetch:0,sign:0,select:0,signals:[]};
  const query={select(){calls.select++;return this;},eq(){return this;},async maybeSingle(){return {data:row,error:null};}};
- const makeDb=signal=>({auth:{async getSession(){return {data:{session:user?{access_token:'offline',user}:null}};}},from:()=>query,storage:{from:()=>({async upload(){return{error:null};},async createSignedUrl(){assert.equal(signal.aborted,false,'fallback signing uses a live deadline');calls.sign++;return {data:{signedUrl:'https://storage.example/storage/v1/object/sign/media/owned'}};}})}});
+ const makeDb=signal=>({auth:{async getSession(){return {data:{session:user?{access_token:'offline',user}:null}};}},from:()=>query,storage:{from:()=>({async createSignedUrl(){assert.equal(signal.aborted,false,'fallback signing uses a live deadline');calls.sign++;return {data:{signedUrl:'https://storage.example/storage/v1/object/sign/media/owned'}};}})}});
  const exports={};
- vm.runInNewContext(compiled,{exports,require(name){if(name==='@/lib/supabase/server')return {createClient:async signal=>{calls.signals.push(signal);return makeDb(signal);}};if(name==='@/lib/posts/stored-photo'){const mod={};vm.runInNewContext(storedSource,{exports:mod,require:n=>n==='./feed-photo'?{...photo,resizeSharpPhoto:transform}:paths,Buffer,URL,process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://storage.example',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'offline'}},fetch:async(url,init)=>url.pathname.endsWith('.webp')?new Response(null,{status:404}):sourceFetch(url,init)});return mod;}if(name==='@/lib/posts/feed-photo')return {...photo,resizeSharpPhoto:transform};throw Error(name);},Response,Request,URL,AbortSignal,Uint8Array,process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://storage.example',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'offline'}},fetch:async(...args)=>{calls.fetch++;return sourceFetch(...args);}});
+ vm.runInNewContext(compiled,{exports,require(name){if(name==='@/lib/supabase/server')return {createClient:async signal=>{calls.signals.push(signal);return makeDb(signal);}};if(name==='@/lib/posts/feed-photo')return {...photo,resizeSharpPhoto:transform};throw Error(name);},Response,Request,URL,AbortSignal,Uint8Array,process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://storage.example',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'offline'}},fetch:async(...args)=>{calls.fetch++;return sourceFetch(...args);}});
  return {calls,get:(variant='v2-1560.webp',signal)=>exports.GET(new Request(`https://app.example/api/media/feed/${owner}/${post}/${media}/${variant}`,{signal}),{params:Promise.resolve({owner,post,media,variant})})};
 }
 test('density variants read the original and retain owner-scoped cache identities',async()=>{

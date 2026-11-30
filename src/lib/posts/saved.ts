@@ -1,4 +1,3 @@
-import {smallFeedPhotoUrl} from '@/lib/posts/feed-photo-url';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
 import {CopyOperationError,copyOperation} from './copy-operation';
 import { syncItemDrinks } from '@/lib/intake/drinks-from-items';
@@ -14,21 +13,21 @@ export function savedName(value:unknown):string {
  if(typeof value!=='string'||!value.trim()||value.trim().length>80||value.includes('\0'))throw new CaptureFailureError({code:"route_580d430e99ac"});
  return value.trim();
 }
-export async function listSaved(db:SupabaseClient,userId:string):Promise<SavedMeal[]> {
+export async function listSaved(db:SupabaseClient):Promise<SavedMeal[]> {
  const {data,error}=await db.from('saved_meals').select('id,name,source_post_id,items,drinks,last_logged_at').order('created_at',{ascending:false});
  if(error)throw new CaptureFailureError({code:"route_f113aa0fb999"});
  const rows=data??[];
  const ids=rows.map(row=>row.source_post_id).filter((id):id is string=>typeof id==='string');
- const firstMedia=new Map<string,{id:string;post_id:string;storage_path:string;kind:string;photo_secret?:string|null}>();
+ const firstMedia=new Map<string,{storage_path:string;kind:string}>();
  if(ids.length){
-  const {data:media,error:mediaError}=await db.from('post_media').select('id,post_id,storage_path,kind,photo_secret').in('post_id',ids).order('position');
+  const {data:media,error:mediaError}=await db.from('post_media').select('post_id,storage_path,kind').in('post_id',ids).order('position');
   if(mediaError)throw new CaptureFailureError({code:"route_31241db47d6f"});
   for(const entry of media??[])if(!firstMedia.has(entry.post_id))firstMedia.set(entry.post_id,entry);
  }
- const paths=[...new Set([...firstMedia.values()].filter(entry=>entry.kind==='card').map(entry=>entry.storage_path))];
+ const paths=[...new Set([...firstMedia.values()].map(entry=>entry.kind==='card'?entry.storage_path:entry.storage_path.replace(/\.[^.]+$/,'.feed.jpg')))];
  const urls=new Map<string,string>();
  if(paths.length){const signed=await db.storage.from('media').createSignedUrls(paths,3600);if(signed.error)throw new CaptureFailureError({code:"route_2a211b374d22"});for(const entry of signed.data??[])if(entry.path&&entry.signedUrl)urls.set(entry.path,entry.signedUrl);}
- return rows.map(row=>{const media=firstMedia.get(row.source_post_id);const thumbnail=media?.kind==='photo'?smallFeedPhotoUrl(userId,media.post_id,media.id,media.photo_secret):media?urls.get(media.storage_path)??null:null;return {...row,thumbnail} as SavedMeal;});
+ return rows.map(row=>{const media=firstMedia.get(row.source_post_id);const path=media?(media.kind==='card'?media.storage_path:media.storage_path.replace(/\.[^.]+$/,'.feed.jpg')):null;return {...row,thumbnail:path?urls.get(path)??null:null} as SavedMeal;});
 }
 export async function savePost(db:SupabaseClient,postId:string) {
  const {data:post,error:postError}=await db.from('posts').select('caption').is("deleted_at", null).eq('id',postId).maybeSingle();

@@ -1,4 +1,3 @@
-import {smallFeedPhotoUrl} from '@/lib/posts/feed-photo-url';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireStoredNutrition, sumNutrition, type NutritionRow } from "@/lib/nutrition/totals";
 import type { CardNutritionItem } from "@/components/LiveNutritionCard";
@@ -16,7 +15,7 @@ export interface GridPost {
 }
 interface GridRow {
   id: string; caption: string; status: string; eaten_at: string; created_at: string;
-  post_media: { id: string; photo_secret?: string | null; position: number; storage_path: string; kind: "photo" | "card" }[];
+  post_media: { position: number; storage_path: string; kind: "photo" | "card" }[];
 }
 interface GridItem { id: string; post_id: string; name: string; portion_grams: string | number | null }
 const NUTRITION_COLUMNS = "post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref";
@@ -49,22 +48,29 @@ async function gridNutrition(db: SupabaseClient, postIds: string[]): Promise<Map
   }
 }
 
-// The session client preserves RLS. Photo thumbnails use stable sized URLs;
+// The session client preserves RLS. Only actual photo derivatives are signed;
 // ready posts without a photo render current calculated nutrition in the client.
 export async function getProfileGrid(db: SupabaseClient, userId: string): Promise<GridPost[]> {
   const posts: GridPost[] = [];
   for (let offset = 0;; offset += 100) {
-    const { data, error } = await db.from("posts").select("id,caption,status,eaten_at,created_at,post_media(id,photo_secret,position,storage_path,kind)").is("deleted_at", null)
+    const { data, error } = await db.from("posts").select("id,caption,status,eaten_at,created_at,post_media(position,storage_path,kind)").is("deleted_at", null)
       .eq("user_id", userId).order("eaten_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + 99);
     if (error) throw new Error("Profile posts could not be loaded.");
     const rows = (data ?? []) as unknown as GridRow[];
-    const photos = new Map<string, string>();
+    const photoPaths = new Map<string, string>();
     for (const row of rows) {
       const photo = [...row.post_media].filter(media => media.kind === "photo").sort((a, b) => a.position - b.position)[0];
-      const url = photo && smallFeedPhotoUrl(userId, row.id, photo.id, photo.photo_secret);
-      if (url) photos.set(row.id, url);
+      if (photo) {
+        const dot = photo.storage_path.lastIndexOf(".");
+        photoPaths.set(row.id, `${dot < 0 ? photo.storage_path : photo.storage_path.slice(0, dot)}.feed.jpg`);
+      }
     }
-    const needsNutrition = rows.filter(row => row.status === "ready" && !photos.has(row.id)).map(row => row.id);
+    const signed = new Map<string, string>();
+    if (photoPaths.size) {
+      const { data: urls, error: signError } = await db.storage.from("media").createSignedUrls([...new Set(photoPaths.values())], 3600);
+      if (!signError) for (const url of urls ?? []) if (url.path && url.signedUrl && !url.error) signed.set(url.path, url.signedUrl);
+    }
+    const needsNutrition = rows.filter(row => row.status === "ready" && !signed.has(photoPaths.get(row.id) ?? "")).map(row => row.id);
     const nutrition = await gridNutrition(db, needsNutrition);
     const drinkIds = new Set<string>();
     if (needsNutrition.length) {
@@ -75,7 +81,7 @@ export async function getProfileGrid(db: SupabaseClient, userId: string): Promis
     for (const row of rows) {
       const items = nutrition.get(row.id) ?? [];
       posts.push({ id: row.id, caption: row.caption, status: row.status, eaten_at: row.eaten_at, created_at: row.created_at,
-        photoUrl: photos.get(row.id) ?? null, items, isDrink: drinkIds.has(row.id),
+        photoUrl: signed.get(photoPaths.get(row.id) ?? "") ?? null, items, isDrink: drinkIds.has(row.id),
         calories: row.status === "ready" && nutrition.has(row.id) ? sumNutrition(items).calories : null });
     }
     if (rows.length < 100) return posts;
