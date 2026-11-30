@@ -1,14 +1,28 @@
 # Production migration status
 
-## 0088 file-first preparation — UNAPPLIED and held (2026-11-29)
+## 0088 applied and read back (2026-11-30)
 
-`0088_unknown_item_caffeine.sql` is **UNAPPLIED and held**. Merging the file
-applies nothing. Production apply requires RT's written database yes and the
-PM's separate exact apply/read-back order. Apply and read back 0088 before
-merging or deploying PR #1458, whose app writes null item-caffeine amounts.
-The existing app remains deployed until that prerequisite is satisfied.
-No production database access, backfill or issue closure is authorized here.
-See [the migration and rollout contract](1143-caffeine-migration.md).
+`0088_unknown_item_caffeine.sql` was applied once in production on November 30,
+2026, under PM order `qitem-20261130134410-47ba74af831a4610` and the owner's
+November 30 delegation of production database decisions to the PM.
+The applied file matches merged `220934d0` and main `1523d38c`, SHA256
+`ac03d32d8e3ad5287a8c0f9ae2921065a03a5a12a516151309ce11c3cb412370`.
+
+One connection printed back 5 s statement and 1 s lock timeouts. Before DDL,
+the three prescribed reads matched the 0047 constraint, `amount` NOT NULL,
+and zero null amounts; their snapshot was saved privately. The reviewed SQL
+ran in one transaction and committed. The two prescribed read-backs confirmed
+the linked item-caffeine unknown branch and `amount` nullable. PostgreSQL and
+the launcher exited 0; no retry or restore was needed. Private receipts are
+in `state/build/1143-unknown-caffeine/0088-apply-20261130/RESULT.md` (sanitized
+index; full database output is private).
+
+PR #1458 is still unmerged and needs its separately ordered conflict-only
+rebase, exact-head review/planner check and PM merge order. This receipt
+applies no other migration, performs no backfill, and proves no coffee post.
+After #1458 deploys, rollback requires rolling its app back first; setting
+NOT NULL fails visibly if unknown-caffeine rows exist. See
+[the migration and rollout contract](1143-caffeine-migration.md).
 
 ## 0087 file-first preparation — UNAPPLIED and held (2026-11-26)
 
