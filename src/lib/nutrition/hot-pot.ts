@@ -37,7 +37,7 @@ export function excludeSharedItem(name:string,context:PotContext):boolean {
  const kind=sharedPotKind(name);
  return Boolean(kind&&sharedPotContext(context)&&!countSharedItem(kind,context));
 }
-export const PINNED_SOURCE=/^(barcode:|off:|label|user:)/;
+export const PINNED_SOURCE=/^(barcode(?:-own)?:|off:|label|user:)/;
 const PREFIX='shared-pot:v1:';
 export type SharedNutrition={calories?:unknown;protein_g?:unknown;carbs_g?:unknown;fat_g?:unknown;fibre_g?:unknown;sugar_g?:unknown;sodium_mg?:unknown;micronutrients?:unknown;source_ref?:unknown;food_category?:unknown;candidates?:readonly SharedNutrition[]};
 export type SharedMarker={kind:'broth'|'sauce';original:SharedNutrition|null};
