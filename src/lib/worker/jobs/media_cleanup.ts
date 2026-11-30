@@ -1,3 +1,4 @@
+import {storedPhotoPaths} from '@/lib/posts/stored-photo-paths';
 import type { JobHandler } from "@/lib/worker/handlers";
 import { ioError } from "@/lib/worker/errors";
 import { isUuid } from "@/lib/posts/items";
@@ -14,7 +15,7 @@ const cleanup: JobHandler = async (admin, job) => {
       const {data:claimed,error:claimError,status:claimStatus}=await admin.from('post_media').select('id').or(`id.eq.${job.payload.removed_media_id},storage_path.in.(${paths.join(',')})`).limit(1);
       if(claimError)throw ioError('Removed photo references could not be checked.',claimError,claimStatus);
       if(claimed?.length)return;
-      const {error}=await admin.storage.from('media').remove(paths);
+      const {error}=await admin.storage.from('media').remove([...paths, ...storedPhotoPaths(paths.find(path => !path.endsWith('.feed.jpg'))!)]);
       if(error)throw ioError('Removed photo could not be deleted.',error);
       return;
     }

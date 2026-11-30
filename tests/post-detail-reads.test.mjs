@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { getPostDetail } from '../src/lib/posts/items.ts';
 
-test('getPostDetail signs photos and masks in one batch and keeps shape', async () => {
+test('getPostDetail signs only masks and uses stable sized photos and keeps shape', async () => {
   const owner = '11111111-1111-4111-8111-111111111111';
   const id = '22222222-2222-4222-8222-222222222222';
   const itemId = '55555555-5555-4555-8555-555555555555';
@@ -46,5 +46,5 @@ test('getPostDetail signs photos and masks in one batch and keeps shape', async 
   assert.equal(detail?.items.length, 1);
   assert.match(detail?.items[0].maskUrl ?? '', /masks/);
   assert.equal(signed.length, 1);
-  assert.deepEqual(signed[0].sort(), [photoPath, maskPath].sort());
+  assert.deepEqual(signed[0].sort(), [maskPath]);
 });
