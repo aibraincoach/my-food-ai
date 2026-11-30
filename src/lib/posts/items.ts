@@ -125,29 +125,30 @@ export async function getPostDetail(supabase: SupabaseClient, postId: string, zo
   const photoRows = (mediaRows ?? []).filter(entry => entry.kind === "photo");
   const media = photoRows[0];
   const maskPaths = current.map(item => item.mask_path).filter((path): path is string => Boolean(path));
-  const signPaths = maskPaths;
+  const signPaths = [...photoRows.map(row => row.storage_path), ...maskPaths];
   const identification = post.identify_model && post.identify_host ? { model: post.identify_model, host: post.identify_host } : null;
   const openFailurePromise = identification?.host === "meta"
     ? createAdminClient().from("model_calls").select("id").eq("post_id", postId).eq("host", "baseten").eq("kind", "spark_identify").not("error", "is", null).limit(1).abortSignal(AbortSignal.timeout(8000)).maybeSingle()
     : Promise.resolve({ data: null, error: null });
-  // Only masks need signed URLs. Displayed photos use their immutable sized identities.
+  // Signed URLs expire 3600 s after signing; stamp the expiry before the request so it never overestimates.
+  const signedExpiresAt=Date.now()+3600*1000;
   const [signed, openFailureResult] = await Promise.all([
     signPaths.length ? supabase.storage.from("media").createSignedUrls(signPaths, 3600) : Promise.resolve(null),
     openFailurePromise,
   ]);
   const { data: openFailure, error: openFailureError } = openFailureResult;
   if (openFailureError) throw new Error("Meal identification could not be loaded.");
-  const maskUrls = new Map((signed?.data ?? []).filter(entry => entry.signedUrl).map(entry => [entry.path, entry.signedUrl]));
+  const originalUrls = new Map((signed?.data ?? []).filter(entry => entry.signedUrl).map(entry => [entry.path, entry.signedUrl]));
   const items: DetailItem[] = current.map(item => ({
     ...item,
     box: itemBox(item.box),
-    maskUrl: item.mask_path ? maskUrls.get(item.mask_path) ?? null : null,
+    maskUrl: item.mask_path ? originalUrls.get(item.mask_path) ?? null : null,
   }));
   const photos: DetailPhoto[] = photoRows.map(entry=>{
     const previewUrl=smallFeedPhotoUrl(post.user_id,postId,entry.id,(entry as {photo_secret?:string|null}).photo_secret)??undefined;
-    const url=previewUrl;
+    const url=originalUrls.get(entry.storage_path);
     if(!url&&entry===media)throw new Error("Meal photo could not be opened.");
-    return{id:entry.id,url:url??previewUrl??'',previewUrl,width:entry.width||1,height:entry.height||1,not_eaten:Boolean(entry.not_eaten)};
+    return{id:entry.id,url:url??previewUrl??'',previewUrl,width:entry.width||1,height:entry.height||1,not_eaten:Boolean(entry.not_eaten),...(url?{expiresAt:signedExpiresAt}:{})};
   });
   const photo=photos[0]??null;
   const hydrated = (await getPostHydrationData(supabase, post.user_id, [{ id: postId, eaten_at: post.eaten_at, items }], zone))[postId];
