@@ -16,7 +16,7 @@ export default function SignUpForm(){
   <AuthField label={t('email')} name="email" type="email" required autoComplete="email" placeholder={t('emailPlaceholder')} defaultValue={state.email}/>
   <AuthField label={t('handle')} name="handle" type="text" required maxLength={80} autoComplete="nickname" placeholder={t('handlePlaceholder')} help={t('handleHelp')} defaultValue={state.handle}/>
   <AuthField label={t('password')} name="password" type="password" required autoComplete="new-password" placeholder={t('password')}/>
-  <HCaptcha/>
+  <HCaptcha showNotice={false}/>
   <Button type="submit" disabled={pending}>{t('createAccount')}</Button>
  </form>;
 }

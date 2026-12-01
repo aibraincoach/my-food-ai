@@ -24,21 +24,20 @@ const text=tree=>!tree?'':Array.isArray(tree)?tree.map(text).join(''):typeof tre
 for(const[platform,ua,expected]of[
  ['Apple','Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) AppleWebKit/605.1.15 Mobile/15E148',['Apple','Google','LINE','Facebook','ChatGPT']],
  ['non-Apple','Mozilla/5.0 (X11; Linux x86_64) Chrome/130 Safari/537.36',['Google','LINE','Facebook','ChatGPT']],
-])test(platform+' placeholders show Coming soon on tap without request or form submission',async()=>{
+])test(platform+' placeholders are disabled with Coming soon before any interaction',async()=>{
  const f=fixture(ua);let tree=await f.render();let buttons=nodes(tree).filter(n=>n.type==='button');
  assert.equal(buttons.length,expected.length);assert.equal(nodes(tree).some(n=>n.type==='form'||n.type==='a'),false);
  for(let i=0;i<expected.length;i++){
   assert.match(text(buttons[i]),new RegExp(expected[i]));assert.match(text(buttons[i]),/Coming soon/);
-  assert.notEqual(buttons[i].props.disabled,true);assert.equal(buttons[i].props.type,'button');
-  assert.equal(typeof buttons[i].props.onClick,'function');buttons[i].props.onClick();tree=await f.render();
-  const status=nodes(tree).find(n=>n.props?.id===expected[i].toLowerCase()+'-coming-soon');
-  assert.equal(status?.props.role,'status');assert.equal(text(status),'Coming soon');
-  buttons=nodes(tree).filter(n=>n.type==='button');
+  assert.equal(buttons[i].props.disabled,true);assert.equal(buttons[i].props.type,'button');
+  assert.equal(buttons[i].props.onClick,undefined);
+  assert.equal(nodes(buttons[i]).filter(n=>n.type==='img').length,1,'every provider carries its mark');
+  assert.equal(nodes(tree).some(n=>n.props?.role==='status'),false,'no tap message or interactive fallback');
  }
  assert.equal(f.requests(),0);
 });
 test('a configured provider uses the same button with its one supplied action',()=>{
  const f=fixture(''),action=async()=>{},tree=f.Provider({provider:'Google',startAction:action}),all=nodes(tree);
  assert.equal(all.find(n=>n.type==='form')?.props.action,action);assert.equal(all.find(n=>n.type==='button')?.props.type,'submit');
- assert.equal(text(tree).includes('Coming soon'),false);
+ assert.equal(text(tree).includes('Coming soon'),false);assert.equal(all.find(n=>n.type==='button').props.disabled,false);
 });

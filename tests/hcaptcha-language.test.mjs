@@ -9,7 +9,7 @@ function disclaimer(locale){
  const jsx=(type,props)=>({type,props}),exports={};
  const modules={'next-intl':{useLocale:()=>locale,useTranslations:namespace=>createTranslator({locale,namespace,messages})},'react/jsx-runtime':{jsx,jsxs:jsx},react:{useCallback:fn=>fn,useState:()=>[false,()=>{}]},'next/script':{default:'script'},'@/app/(auth)/_components/AuthPieces':{AuthErrorBanner:'banner'}};
  vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/components/HCaptcha.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,process:{env:{NEXT_PUBLIC_HCAPTCHA_SITE_KEY:'local-fixture'}},require:key=>{assert.ok(key in modules,key);return modules[key];}});
- const p=exports.default().props.children.find(x=>x?.type==='p');
+ const p=exports.HCaptchaNotice();
  const text=n=>Array.isArray(n)?n.map(text).join(''):typeof n==='object'&&n?text(n.props.children):n??'';
  return{text:text(p),links:Array.from(p.props.children.filter(x=>x?.type==='a'),x=>x.props.href)};
 }

@@ -1,0 +1,11 @@
+# Provider artwork provenance
+
+Fetched 2026-12-01 for #1479. Files are stored unchanged; browser dimensions preserve their aspect ratios. No sign-in or acceptance was used. The old PNG files remain unverified and are not approved replacement assets. Final visual approval waits for all five official marks.
+
+| Provider | Official page and download | Retained file | SHA-256 | Status and terms |
+|---|---|---|---|---|
+| OpenAI | https://openai.com/brand/ ; https://developers.openai.com/assets/siwc/sign-in-buttons/chatgpt-logo-black.svg | `chatgpt-logo-black.svg` | `b8b9aba7ba591f54bf1805f422bc23f32c44ee993643cc378cc77f766061f7a1` | Direct official Sign in with ChatGPT asset; unchanged. Owner handshake authorization relayed by PM order 439b1e5a. General brand library itself requires sign-in and was not used. |
+| Google | https://developers.google.com/identity/branding-guidelines ; https://developers.google.com/static/identity/images/signin-assets.zip | `google-sign-in.svg` | `6587b180203a99da15c0a041018e15c94ffd9556c4b9855bdc69806081a93791` | Unchanged light-theme square icon-button member (Android + Web/SVG/Light/Theme=Light, Show text=No, Shape=Square, Platform=Android+Web.svg). ZIP SHA-256 ba884069e12093b06bcfd776915081254a7c95094b80d50be2c5dc6bac1c1da1. Supplied artwork includes the border and padding; no isolated G was extracted or redrawn. Preserve its colours and proportions. |
+| Apple | https://developer.apple.com/design/resources/ ; https://devimages-cdn.apple.com/design/resources/download/Logo-Sign-in-with-Apple.dmg | No replacement file yet | Pending | Official DMG downloaded without acceptance; local extraction tooling unavailable. Only supplied black/white artwork may be used. Reported to PM. |
+| LINE | https://developers.line.biz/en/docs/line-login/login-button/ | Not downloaded | Pending | Download is deemed agreement to the guidelines. Held under PM no-acceptance instruction; no substitute. Disabled colours must follow LINE’s own specification. |
+| Facebook | https://www.meta.com/brand/resources/facebook/logo/ | Not downloaded | Pending | Logo pack requires acceptance of guidelines and other terms. Held under PM no-acceptance instruction; no substitute. |

@@ -10,9 +10,6 @@
   "auth": {
     "welcome": "ようこそ",
     "intro": "サインイン、またはアカウントを作成してください。",
-    "emailPath": "メールアドレスで続ける",
-    "backTitle": "おかえりなさい",
-    "signInDescription": "食事の記録を確認するにはサインインしてください。",
     "email": "メールアドレス",
     "emailPlaceholder": "name@example.com",
     "password": "パスワード",
@@ -74,7 +71,9 @@
     "rice": "ご飯",
     "heroTitle": "食事の栄養がわかります",
     "heroSupport": "写真、ひとこと、または音声で記録できます。",
-    "forgotPassword": "パスワードをお忘れですか？"
+    "forgotPassword": "パスワードをお忘れですか？",
+    "providersSoon": "その他のサインイン方法（近日公開）",
+    "signInWithEmail": "メールアドレスでサインイン"
   },
   "navigation": {
     "home": "ホーム",
