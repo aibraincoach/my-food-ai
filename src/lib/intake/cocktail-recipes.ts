@@ -221,16 +221,16 @@ export const COCKTAIL_REFERENCES:Readonly<Record<string,CocktailReference>>={
     },
     "checkedAt": "2026-12-01"
   },
-  "Ginger beer": {"unavailable": "No compatible portioned record was established before the public request budget closed."},
-  "Cola": {"unavailable": "No compatible portioned record was established before the public request budget closed."},
+  "Ginger beer": {"unavailable": "No verified nutrition reference with a declared serving weight is available."},
+  "Cola": {"unavailable": "No verified nutrition reference with a declared serving weight is available."},
   "Dry vermouth": {
-    "unavailable": "No compatible portioned reference was established in the bounded public USDA check."
+    "unavailable": "No verified nutrition reference with a declared serving weight is available."
   },
   "Sweet red vermouth": {
-    "unavailable": "The reviewed dessert-wine approximation fails the alcohol comparison; sweet vermouth remains unknown."
+    "unavailable": "No sufficiently close nutrition reference is available for sweet vermouth."
   },
   "Campari": {
-    "unavailable": "No compatible portioned reference was established in the bounded public USDA check."
+    "unavailable": "No verified nutrition reference with a declared serving weight is available."
   },
   "Mint": {
     "unavailable": "No verified declared sprig weight."
@@ -248,7 +248,7 @@ export const COCKTAIL_REFERENCES:Readonly<Record<string,CocktailReference>>={
       "description": "1 fl oz (no ice)"
     },
     "checkedAt": "2026-12-01",
-    "approximation": "uses USDA Liqueur; reviewed energy approximation"
+    "approximation": "Liqueur"
   },
   "Cointreau": {
     "fdcId": 2710623,
@@ -260,7 +260,7 @@ export const COCKTAIL_REFERENCES:Readonly<Record<string,CocktailReference>>={
       "description": "1 fl oz (no ice)"
     },
     "checkedAt": "2026-12-01",
-    "approximation": "uses USDA Liqueur; reviewed energy approximation"
+    "approximation": "Liqueur"
   },
   "Crème de cassis": {
     "fdcId": 2710623,
@@ -272,7 +272,7 @@ export const COCKTAIL_REFERENCES:Readonly<Record<string,CocktailReference>>={
       "description": "1 fl oz (no ice)"
     },
     "checkedAt": "2026-12-01",
-    "approximation": "uses USDA Liqueur; reviewed energy approximation"
+    "approximation": "Liqueur"
   },
   "Prosecco": {
     "fdcId": 2710687,
@@ -284,7 +284,7 @@ export const COCKTAIL_REFERENCES:Readonly<Record<string,CocktailReference>>={
       "description": "1 fl oz"
     },
     "checkedAt": "2026-12-01",
-    "approximation": "uses USDA Wine, sparkling; reviewed energy approximation"
+    "approximation": "Wine, sparkling"
   },
   "Champagne": {
     "fdcId": 2710687,
@@ -296,7 +296,7 @@ export const COCKTAIL_REFERENCES:Readonly<Record<string,CocktailReference>>={
       "description": "1 fl oz"
     },
     "checkedAt": "2026-12-01",
-    "approximation": "uses USDA Wine, sparkling; reviewed energy approximation"
+    "approximation": "Wine, sparkling"
   },
   "Citron vodka": {
     "fdcId": 174818,
@@ -308,7 +308,7 @@ export const COCKTAIL_REFERENCES:Readonly<Record<string,CocktailReference>>={
       "description": "undetermined: fl oz"
     },
     "checkedAt": "2026-12-01",
-    "approximation": "uses USDA Alcoholic beverage, distilled, vodka, 80 proof; reviewed energy approximation"
+    "approximation": "Alcoholic beverage, distilled, vodka, 80 proof"
   },
   "Cognac": {
     "fdcId": 174815,
@@ -320,6 +320,6 @@ export const COCKTAIL_REFERENCES:Readonly<Record<string,CocktailReference>>={
       "description": "undetermined: fl oz"
     },
     "checkedAt": "2026-12-01",
-    "approximation": "uses USDA Alcoholic beverage, distilled, all (gin, rum, vodka, whiskey) 80 proof; reviewed energy approximation"
+    "approximation": "Alcoholic beverage, distilled, all (gin, rum, vodka, whiskey) 80 proof"
   }
 };
