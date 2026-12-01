@@ -34,3 +34,8 @@ test('reconnect catch-up runs once per reconnect after the first subscribe, with
   for(let i=0;i<5;i++){app.dayBoundary();await app.flush();}assert.equal(app.discoveryReads(),initial+2,'failed read is never retried by a timer');
  }finally{app.cleanup();}
 });
+
+test('a detail-owned readiness event suppresses tab refresh; Home and unrelated posts retain their owner',async()=>{
+ const app=await mount('/');const own=event=>{if(event.detail.id==='detail')event.preventDefault();};app.events.addEventListener('post-readiness',own);
+ try{const before=app.refreshes();app.channels[0].receive({new:{id:'detail',status:'ready'}});assert.equal(app.refreshes(),before,'detail owner supplies the refresh');app.channels[0].receive({new:{id:'feed-meal',status:'ready'}});assert.equal(app.refreshes(),before+1,'feed/Home still refresh for other meals');}finally{app.events.removeEventListener('post-readiness',own);app.cleanup();}
+});

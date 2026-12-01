@@ -22,12 +22,12 @@ async function renderFailed(initialized){
  if(name==='@/components/PostHandle')return{usePostHandle:()=>'owner'};if(name==='@/components/useRemovalMenus')return{useRemovalMenus(){}};
  if(name==='@/lib/worker/failure-message')return{failureMessageKey};if(name==='@/lib/posts/delayed-action')return{delayAction(){throw Error('unused');}};
  if(name.startsWith('@/components/'))return{default:()=>null,LocalTime:()=>null};throw Error(name);}});
- const pending=exports.default({postId:'meal'});const cleanups=effects.map(fn=>fn());await turn();hook=0;const held=exports.default({postId:'meal'});release();for(let i=0;i<4;i++)await turn();hook=0;const tree=exports.default({postId:'meal'});for(const fn of cleanups)fn?.();return {pending,held,tree};
+ const pending=exports.default({postId:'meal',initialComments:[],status:'failed',initialized});const cleanups=effects.map(fn=>fn());await turn();hook=0;const held=exports.default({postId:'meal',initialComments:[],status:'failed',initialized});release();for(let i=0;i<4;i++)await turn();hook=0;const tree=exports.default({postId:'meal',initialComments:[],status:'failed',initialized});for(const fn of cleanups)fn?.();return {pending,held,tree};
 }
 const nodes=node=>!node||typeof node!=='object'?[]:Array.isArray(node)?node.flatMap(nodes):[node,...nodes(node.props?.children)];
 const text=node=>typeof node==='string'?node:typeof node==='number'?String(node):!node?'':Array.isArray(node)?node.map(text).join(''):text(node.props?.children);
 test('the thread owns one failure sentence and one Try again for an initial or later failure',async()=>{
- for(const initialized of [false,true]){const {pending,held,tree}=await renderFailed(initialized);assert.equal(pending.props['data-thread-loaded'],false);assert.equal(held.props['data-thread-loaded'],false,'a pending comments read cannot clear the waiting frame');assert.equal(text(held).includes('Try again'),false);assert.equal(tree.props['data-thread-loaded'],true);const statuses=nodes(tree).filter(n=>n.props?.role==='status'),buttons=nodes(tree).filter(n=>n.type==='button'&&text(n)==='Try again');
+ for(const initialized of [false,true]){const {pending,held,tree}=await renderFailed(initialized);assert.equal(pending.props['data-thread-loaded'],true);assert.equal(held.props['data-thread-loaded'],true,'SSR supplied comments/status are already loaded');assert.equal(text(held).includes('Try again'),true);assert.equal(tree.props['data-thread-loaded'],true);const statuses=nodes(tree).filter(n=>n.props?.role==='status'),buttons=nodes(tree).filter(n=>n.type==='button'&&text(n)==='Try again');
  assert.equal(statuses.length,1);assert.equal(buttons.length,1);assert.equal(text(statuses[0]),initialized?'The meal could not be updated.':'This meal could not be analysed. Please try again.');}
 });
 test('the overlay renders no competing failure sentence or key',()=>{
