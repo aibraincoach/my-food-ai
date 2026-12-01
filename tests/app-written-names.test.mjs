@@ -20,8 +20,8 @@ test('the existing reason codec preserves a personal name verbatim and never quo
  assert.equal(displayItemName(cocktail,en),person+' (unknown cocktail)');
  assert.equal(displayItemName(wine,ja),'ワイン（ラベル読み取り不可）');
  assert.equal(displayItemName(wine,en),wine.name);
- assert.equal(unavailableSentence(cocktail.name,cocktail.source_ref,ja,'ja',true),person+'（不明なカクテル）');
- assert.equal(unavailableSentence(wine.name,wine.source_ref,en,'en',true),wine.name);
+ assert.equal(unavailableSentence(cocktail.name,cocktail.source_ref,ja,'ja',true),person+'（不明なカクテル）の栄養情報は不明です。');
+ assert.equal(unavailableSentence(wine.name,wine.source_ref,en,'en',true),'Nutrition unavailable for '+wine.name+'.');
  assert.equal(parseUnavailable('unavailable:invented:x'),null);
 });
 test('identical literals, unrelated no_match foods and printed names have no inferred app identity',()=>{
