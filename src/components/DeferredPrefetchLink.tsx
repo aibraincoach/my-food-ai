@@ -1,6 +1,6 @@
 'use client';
 import NextLink from 'next/link';
-import {useCallback,useEffect, type ComponentProps} from 'react';
+import {useCallback,useEffect,useRef, type ComponentProps} from 'react';
 import {useRouter} from 'next/navigation';
 
 let interactionIdle:Promise<void>|undefined;
@@ -21,21 +21,33 @@ function afterInteraction():Promise<void> {
   });
 }
 
-type Props=Omit<ComponentProps<typeof NextLink>,'href'> & {href:string};
+type Props=Omit<ComponentProps<typeof NextLink>,'href'|'ref'> & {href:string};
 /** Keep normal navigation, but replace automatic viewport/refresh prefetches. */
 export default function DeferredPrefetchLink({href,prefetch,onPointerEnter,onFocus,...props}:Props) {
-  const router=useRouter();
+  const router=useRouter(),anchor=useRef<HTMLAnchorElement>(null);
   const prefetchRoute=useCallback(()=>{
     if(prefetch!==false&&href.startsWith('/')&&!href.startsWith('//')&&new URL(href,window.location.href).pathname!==window.location.pathname)router.prefetch(href);
   },[href,prefetch,router]);
   useEffect(()=>{
-    let mounted=true;
-    void afterInteraction().then(()=>{if(mounted)prefetchRoute();});
-    return()=>{mounted=false;};
-  // A route refresh preserves these client links; it must not restart prefetch.
-  },[prefetchRoute]);
+    const element=anchor.current;
+    if(!element||prefetch===false||typeof IntersectionObserver==='undefined')return;
+    let mounted=true,visible=false;
+    const observer=new IntersectionObserver(entries=>{
+      visible=entries.some(entry=>entry.isIntersecting);
+      if(!visible)return;
+      void afterInteraction().then(()=>{
+        if(!mounted||!visible)return;
+        const box=element.getBoundingClientRect();
+        if(!box.width||!box.height||box.bottom<=0||box.top>=innerHeight||box.right<=0||box.left>=innerWidth)return;
+        prefetchRoute();observer.disconnect();
+      });
+    });
+    observer.observe(element);
+    return()=>{mounted=false;observer.disconnect();};
+  // Refresh keeps these client links and does not re-observe or prefetch them.
+  },[prefetch,prefetchRoute]);
   const intent=()=>{void afterInteraction().then(()=>{prefetchRoute();});};
-  return <NextLink {...props} href={href} prefetch={false}
+  return <NextLink {...props} ref={anchor} href={href} prefetch={false}
     onPointerEnter={event=>{onPointerEnter?.(event);if(!event.defaultPrevented)intent();}}
     onFocus={event=>{onFocus?.(event);if(!event.defaultPrevented)intent();}}/>;
 }
