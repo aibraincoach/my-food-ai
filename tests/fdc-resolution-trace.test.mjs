@@ -22,12 +22,13 @@ test('network lookup, cache reuse and copied nutrition each write labelled prove
   assert.equal(network,2);assert.deepEqual(requests.map(r=>r.query),['raw carrots','+raw +carrots']);
   assert.deepEqual(requests.map(r=>r.dataType),[['Foundation','SR Legacy','Survey (FNDDS)','Branded'],['Foundation','SR Legacy','Survey (FNDDS)']]);
   assert.equal(records.length,3);
+  for(const record of records.slice(0,2)){const payload=JSON.parse(record.response_text);assert.deepEqual(payload.ids,[7]);assert.equal(payload.foods,undefined);assert.equal(record.response_text.includes('Carrots, raw'),false);}
   assert.deepEqual(records.map(r=>JSON.parse(r.request_text).source),['network','cache','copied']);
   assert.equal(records[2].fdc_id,7);assert.equal(JSON.parse(records[2].request_text).sourceItem,'fixture-item');
   assert.equal(JSON.parse(records[2].request_text).matcherVersion,undefined,'legacy copy cannot certify the current matcher');
-  await traceNutritionReuse('raw carrots',{source_ref:'7',matcher_version:FOOD_MATCH_VERSION},'copied','fixture-item');
+  await traceNutritionReuse('raw carrots',{source_ref:'7',resolution:{source:'selected',name:'raw carrots',reference:'7',matcherVersion:FOOD_MATCH_VERSION}},'copied','fixture-item');
   assert.equal(JSON.parse(records[3].request_text).matcherVersion,FOOD_MATCH_VERSION);
-  await traceNutritionReuse('raw carrots',{source_ref:'7',matcher_version:FOOD_MATCH_VERSION},'retained','fixture-item');
+  await traceNutritionReuse('raw carrots',{source_ref:'7',resolution:{source:'selected',name:'raw carrots',reference:'7',matcherVersion:FOOD_MATCH_VERSION}},'retained','fixture-item');
   assert.equal(JSON.parse(records[4].request_text).matcherVersion,undefined,'editing does not certify an old match');
  }finally{globalThis.fetch=previousFetch;if(previousUrl===undefined)delete process.env.NEXT_PUBLIC_SUPABASE_URL;else process.env.NEXT_PUBLIC_SUPABASE_URL=previousUrl;if(previousKey===undefined)delete process.env.SUPABASE_SECRET_KEY;else process.env.SUPABASE_SECRET_KEY=previousKey;if(previousFdc===undefined)delete process.env.FDC_API_KEY;else process.env.FDC_API_KEY=previousFdc;}
 });

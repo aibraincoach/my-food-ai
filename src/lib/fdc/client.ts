@@ -93,24 +93,9 @@ export interface FdcFood {
   approximation?: {kind: "closest" | "estimate"; basis: string};
 }
 
-// Two thirty-hit windows may carry lengthy USDA aliases. Budget descriptive
-// text before traceText's hard limit so the stored trace remains valid JSON
-// with every identity and core value, rather than a truncated candidate list.
-export function foodSearchTrace(foods: FdcFood[]) {
-  const core = new Set([1008,2047,2048,1003,1004,1005]);
-  const projection = {projection:"candidate-identities-and-core-nutrients",foods:foods.map(food=>({
-    fdcId:food.fdcId,description:food.description.slice(0,500),additionalDescriptions:food.additionalDescriptions?.slice(0,2000),dataType:food.dataType.slice(0,80),
-    servingSizeUnit:food.servingSizeUnit?.slice(0,32),
-    nutrients:food.foodNutrients.filter(n=>core.has(n.nutrientId)).slice(0,6).map(n=>({id:n.nutrientId,value:n.value,unit:n.unitName.slice(0,32)})),
-  }))};
-  // Leave room for trace credential redaction; count JSON escaping too.
-  while (JSON.stringify(projection).length > 48000 && projection.foods.some(food=>food.description.length || food.additionalDescriptions?.length)) {
-    for (const food of projection.foods) {
-      food.description = food.description.slice(0,Math.floor(food.description.length/2));
-      if(food.additionalDescriptions) food.additionalDescriptions = food.additionalDescriptions.slice(0,Math.floor(food.additionalDescriptions.length/2));
-    }
-  }
-  return projection;
+// Trace references only: the cache and nutrition rows hold the food data.
+export function foodSearchTrace(foods:FdcFood[]) {
+ return {ids:foods.map(food=>food.fdcId)};
 }
 
 function fdcApiKey(): string {
@@ -265,7 +250,7 @@ export async function getFoodById(admin: SupabaseClient, id: number, signal?:Abo
   if (cached) {
     const entry=cached.response as {kind?:unknown;fdcId?:unknown;payload?:unknown};
     try {
-      if(entry?.kind==='fdc-detail-v1'&&entry.fdcId===id)return await recordCall("fdc",{fdcId:id,source:"cache"},async()=>parseFoodDetail(entry.payload,id),food=>({text:{source:"cache",food},fdcId:id}));
+      if(entry?.kind==='fdc-detail-v1'&&entry.fdcId===id)return await recordCall("fdc",{fdcId:id,source:"cache"},async()=>parseFoodDetail(entry.payload,id),food=>({text:{source:"cache",id:food.fdcId},fdcId:id}));
     } catch { /* An invalid typed cache entry is a miss; fetch and replace it from USDA. */ }
   }
   return recordCall("fdc", { fdcId: id, source:"network" }, async () => {
@@ -279,5 +264,5 @@ export async function getFoodById(admin: SupabaseClient, id: number, signal?:Abo
   const {error:saveError,status:saveStatus}=await save;
   if (saveError) throw ioError("Retained food cache could not be saved.", saveError, saveStatus);
   return food;
-  }, (food) => ({ text: food, fdcId: food.fdcId }));
+  }, (food) => ({ text: {id:food.fdcId}, fdcId: food.fdcId }));
 }

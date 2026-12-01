@@ -36,5 +36,5 @@ export async function lookupBarcode(raw: string): Promise<BarcodeProduct | null>
       }
     }
     return null;
-  }, (product) => ({ text: product, fdcId: product?.fdcId ?? null }));
+  }, (product) => ({ text: {id:product?.fdcId??null}, fdcId: product?.fdcId ?? null }));
 }
