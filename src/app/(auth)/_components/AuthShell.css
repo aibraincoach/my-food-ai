@@ -29,7 +29,7 @@
 }
 
 .mfaAuth-mobileBrand{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600}
-.mfaAuth-emailFirst .mfaAuth-form{gap:12px;max-width:420px;padding:16px 20px 12px}
+.mfaAuth-emailFirst .mfaAuth-form{gap:10px;max-width:420px;padding:16px 20px 12px}
 .mfaAuth-emailFirst .mfaAuth-emailForm>div>div:has(>input){height:48px}
 .mfaAuth-labelLink{display:inline-flex;align-items:center;min-height:44px;margin:-14px 0;white-space:nowrap}
 .mfaAuth-accountLink{min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px}
@@ -41,4 +41,11 @@
  .mfaAuth-mobileBrand{display:none}
  .mfaAuth-emailFirst .mfaAuth-form{padding:0;gap:12px}
  .mfaAuth-emailFirst .mfaAuth-providers{margin-top:12px}
+}
+
+.mfaAuth-form h1{word-break:keep-all;overflow-wrap:normal}
+@media(max-width:1023px) and (max-height:720px){
+ .mfaAuth-emailFirst:has(.mfaAuth-emailForm-error) .mfaAuth-form{gap:4px}
+ .mfaAuth-emailForm-error{gap:6px}
+ .mfaAuth-emailForm-error>[role="alert"]{padding:4px 8px;font-size:12px;line-height:16px}
 }

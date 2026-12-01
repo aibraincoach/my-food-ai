@@ -1,6 +1,7 @@
 import {useTranslations} from 'next-intl';
 import Link from 'next/link';
 import type {ReactNode} from 'react';
+import {BrandMark} from '@/components/BrandMark';
 import {Icon} from '@/components/ui/Icon';
 
 export function AuthHeader({title,children,description,align='center'}:{title:string;children?:ReactNode;description?:string;align?:'center'|'start'}){
@@ -15,4 +16,8 @@ export function AuthErrorBanner({children}:{children:ReactNode}){
   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="var(--color-accent-deep)" strokeWidth="1.8" strokeLinecap="round" className="mt-grid size-icon-thumb shrink-0"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>
   <span>{children}</span>
  </div>;
+}
+
+export function AuthBrand(){
+ return <div className="mfaAuth-mobileBrand"><BrandMark size={28}/><span>My Food AI</span></div>;
 }
