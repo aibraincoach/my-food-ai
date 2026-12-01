@@ -228,7 +228,7 @@ export class MissingNutritionError extends ApiError {
 export async function getCurrentItems(supabase: SupabaseClient, postId: string, options: { requireNutrition?: boolean } = {}): Promise<CurrentItem[]> {
   const columns="id,name,portion_text,portion_grams,box,mask_path,source,gtin,supersedes,not_eaten_grams,not_eaten_calories,count_text,not_eaten_count_text";
   // #1103: one read with not_eaten_calories (migration 0028). A failed read fails visibly; it is not retried without it.
-  const snapshot=await supabase.from("current_post_items").select(columns).eq("post_id",postId).order("created_at",{ascending:true});
+  const snapshot=await supabase.from("current_post_items").select(columns).eq("post_id",postId).order("created_at",{ascending:true}).order("id",{ascending:true});
   const {error,status}=snapshot;
   type ItemSnapshot=Pick<CurrentItem,'id'|'name'|'portion_text'|'portion_grams'|'box'|'mask_path'|'source'|'gtin'|'supersedes'|'not_eaten_grams'|'not_eaten_calories'|'count_text'|'not_eaten_count_text'>;
   const data=snapshot.data as unknown as ItemSnapshot[]|null;
