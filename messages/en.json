@@ -607,7 +607,7 @@
     "mealPhotos": "Meal photos",
     "mealPhotoNumber": "Meal photo {number}",
     "leftoversPhotoMenu": "Leftovers photo menu",
-    "removeThisPhoto": "Remove this photo",
+    "removeThisPhoto": "Remove photo",
     "unmarkLeftovers": "Unmark leftovers",
     "replacePhoto": "Replace photo",
     "removePhotoExplanation": "Removing it re-analyses the post with the other photos. The record becomes the whole meal as photographed: {whole}.",
@@ -616,7 +616,6 @@
     "addAPhoto": "Add a photo",
     "previousSlide": "Previous slide",
     "nextSlide": "Next slide",
-    "leftoversPhotoRemoved": "Leftovers photo removed",
     "leftoversUnmarked": "Leftovers unmarked",
     "sharperPhotoFailed": "Sharper photo could not be loaded.",
     "mealPhotoFailed": "Meal photo could not be loaded.",
@@ -644,7 +643,10 @@
     "failureDatabaseBusy": "The food database was busy. Try again in a minute.",
     "failureAnalysisRefused": "The analysis service refused this request. Try again.",
     "failureMeal": "This meal could not be analysed. Please try again.",
-    "itemCaffeineUnavailable": "{name} · caffeine unavailable"
+    "itemCaffeineUnavailable": "{name} · caffeine unavailable",
+    "confirmPhotoRemoval": "Remove this photo and rebuild the meal from the remaining photos?",
+    "confirmPhotoRemovalAction": "Confirm",
+    "lastFoodPhoto": "Keep at least one food photo."
   },
   "postMenu": {
     "captionSaveFailed": "The caption could not be saved.",
@@ -1316,7 +1318,8 @@
     "route_18a223594571": "Invalid item details.",
     "captionSaveFailed": "The caption could not be saved.",
     "monthlyDrinksLoadFailed": "Couldn’t load monthly drinks.",
-    "captureZoneRequired": "A valid time zone is required to save this meal."
+    "captureZoneRequired": "A valid time zone is required to save this meal.",
+    "lastFoodPhotoRemovalRefused": "Keep at least one food photo."
   },
   "nutrition": {
     "summaryMeal": "Consumed: {hasCount, select, yes {{count} · } other {}}{calories} kcal{hasDrink, select, yes { · {ml} ml drank{hasCaffeine, select, yes { · {caffeine} mg caffeine} other {}}} other {}} · {protein} g protein · {carbs} g carbs · {fat} g fat{hasWater, select, yes { · {water} ml water} other {}}{hasGap, select, yes { · {gap}} other {}}{hasLeftovers, select, yes { · Leftovers: {leftovers} g} other {}}",

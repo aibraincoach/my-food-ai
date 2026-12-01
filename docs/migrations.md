@@ -227,3 +227,7 @@ Each file below is represented in production's current surviving state; later re
 ## Audit evidence
 
 Private read-only catalog snapshots and comparison output are retained under `run15-core/uploads/run15/`: migration-production-catalog.json, migration-local-catalog.json, main-migration-audit.json and migration-extra-production.json. They are excluded from the PM archive. This Markdown records the sanitized results. SQL used read-only transactions and read-only connection defaults; no worker RPC, migration, provider or backfill was invoked. The owned local PostgreSQL process briefly reopened for catalog comparison and was stopped afterward.
+
+## 0092 remove one food photo — NOT APPLIED
+
+Adds the durable uncorrected removal-analysis base and service-only fenced wrapper; extends only owner_remove_post_data. Existing nutrition-writer bodies remain unchanged. Local apply/contract/down/reapply PASS on production-shaped disposable DB,188 existing functions unchanged excluding the intentionally replaced removal function. Current text-overload coupling: apply refuses0084 structured overload until a separately reviewed wrapper amendment. See docs/1484-remove-food-photo.md. No production authority.

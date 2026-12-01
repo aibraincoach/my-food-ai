@@ -1,3 +1,4 @@
+import {freshRemovalAnalysisBase,readRemovalAnalysisBase} from '@/lib/worker/removal-analysis-base';
 import {nutritionTranslator} from '@/i18n/nutrition';
 // Stored English remains unchanged until #1219.
 const locale='en',tn=nutritionTranslator(locale);
@@ -115,24 +116,33 @@ async function rebuildRemoved(admin:SupabaseClient,job:JobRow){
  const {getCurrentItems,requireStoredNutrition,formatConsumed,sumNutrition}=await import('@/lib/nutrition/totals');
  const {checkWording}=await import('@/lib/pipeline/wording-check');
  const current=await getCurrentItems(admin,postId,{requireNutrition:true});
+ const {data:post,error:postError}=await admin.from('posts').select('user_id,removal_analysis_base').eq('id',postId).single();
+ if(postError)throw ioError('Meal owner and analysis base could not be read.',postError);
+ const {data:foodPhotos,error:foodError,status:foodStatus}=await admin.from('post_media').select('id').eq('post_id',postId).eq('kind','photo').eq('not_eaten',false).order('id');
+ if(foodError)throw ioError('Food photos could not be read.',foodError,foodStatus);
+ const foodIds=(foodPhotos??[]).map(photo=>photo.id);
+ const thread=await readPostComments(admin,postId);
+ const freshBase=job.payload.food_photo_removed===true?await freshRemovalAnalysisBase(admin,postId,job.id,foodIds):null;
+ const baseRows=freshBase??readRemovalAnalysisBase(post.removal_analysis_base,foodIds);
+ let items:import('@/lib/nutrition/totals').CurrentItem[];
+ if(baseRows){items=baseRows.rows.map(row=>({...row,...row.nutrition,id:crypto.randomUUID(),source:'model' as const,not_eaten_grams:null,not_eaten_calories:null,not_eaten_count_text:null}));}
+ else {
  const {data:original,error:originalError,status:originalStatus}=await admin.from('post_items').select('*,item_nutrition(*)').eq('post_id',postId).eq('source','model').order('created_at').order('id');
  if(originalError)throw ioError('Original meal could not be read.',originalError,originalStatus);
  // Initial analysis inserts all its items in one transaction. Later model
  // revisions share source=model, so use the earliest revision timestamp.
- const thread=await readPostComments(admin,postId);
  const first=thread.find(comment=>comment.author==='model')?.created_at??original?.[0]?.created_at;
  if(!first&&current.length)throw Error('Original meal revision is unavailable.');
  const base=first?analysisRevision(original??[],thread,first):first;
- let items:import('@/lib/nutrition/totals').CurrentItem[]=(original??[]).filter(row=>row.created_at===base).map(row=>{
+ items=(original??[]).filter(row=>row.created_at===base).map(row=>{
   const nutrition=Array.isArray(row.item_nutrition)?row.item_nutrition[0]:row.item_nutrition;
   if(!nutrition)throw Error('Original meal nutrition is unavailable.');
   return {...row,...requireStoredNutrition(nutrition),id:row.id,not_eaten_grams:null,not_eaten_calories:null,not_eaten_count_text:null};
  });
+ }
  const comments=thread.filter(row=>row.author==='user'&&!row.reverted_at);
  const {data:photos,error:photoError,status:photoStatus}=await admin.from('post_media').select('id,storage_path').eq('post_id',postId).eq('kind','photo').eq('not_eaten',true).order('position').order('id');
  if(photoError)throw ioError('Leftovers photos could not be read.',photoError,photoStatus);
- const {data:post,error:postError}=await admin.from('posts').select('user_id').eq('id',postId).single();
- if(postError)throw ioError('Meal owner could not be read.',postError);
  const {isOwnedPhotoPath}=await import('@/lib/media/paths');
  type RebuiltRow=Pick<CurrentItem,'name'|'portion_text'|'portion_grams'|'box'|'mask_path'> & Partial<Pick<CurrentItem,'gtin'|'not_eaten_grams'|'not_eaten_calories'|'count_text'|'not_eaten_count_text'>> & {supersedes?:string|null;nutrition:NutritionLike & {micronutrients:StoredNutrient[];source_ref:string|null}};
  let rows:RebuiltRow[]=items.map(item=>({...item,nutrition:{...item}}));
@@ -149,12 +159,12 @@ async function rebuildRemoved(admin:SupabaseClient,job:JobRow){
  const labels=approximationLabels(items);
  const summary=[formatConsumed(sumNutrition(items),tn,locale),...labels.map(label=>tn(label.kind==='estimate'?'approxModel':'approxUSDA',{name:label.name,basis:label.basis}).slice(0,-1))].join('. ');
  const removed=thread.find(comment=>comment.id===job.payload.comment_id);
- const reply=job.payload.reason==='media_removed'?`${job.payload.media_unmarked===true?'Unmarked the leftovers photo.':'Removed the leftovers photo.'} ${summary}.`:`Removed the correction "${(removed?.body??'').slice(0,60)}". ${summary}.`;
+ const reply=job.payload.reason==='media_removed'?`${job.payload.food_photo_removed===true?'Removed the food photo.':job.payload.media_unmarked===true?'Unmarked the leftovers photo.':'Removed the leftovers photo.'} ${summary}.`:`Removed the correction "${(removed?.body??'').slice(0,60)}". ${summary}.`;
  // Quoted user words are retained verbatim; only generated commentary makes
  // claims. A user's 'remaining half' must not prevent removing a correction.
  const generated=job.payload.reason==='media_removed'?reply:`Removed the correction. ${summary}.`;
  if(!checkWording(generated,'en').ok)throw Error('Removal reply contained unsupported wording.');
- const {error,status}=await admin.rpc('persist_removed_rebuild',{p_post_id:postId,p_job_id:job.id,p_expected:current.map(item=>item.id),p_comments:comments.map(comment=>comment.id),p_photos:(photos??[]).map(photo=>photo.id),p_items:rows.map(row=>{const matches=current.filter(item=>item.name===row.name);return {...row,supersedes:matches.length===1?matches[0].id:null};}),p_reply:reply});
+ const {error,status}=await admin.rpc('persist_food_removal_rebuild',{p_post_id:postId,p_job_id:job.id,p_expected:current.map(item=>item.id),p_comments:comments.map(comment=>comment.id),p_photos:(photos??[]).map(photo=>photo.id),p_items:rows.map(row=>{const matches=current.filter(item=>item.name===row.name);return {...row,supersedes:matches.length===1?matches[0].id:null};}),p_reply:reply,p_base:freshBase});
  if(error)throw ioError('Rebuilt meal could not be saved.',error,status);
  await markReady(postId,admin,job.id);
 }

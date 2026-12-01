@@ -14,13 +14,12 @@ import {useRemovalMenus} from '@/components/useRemovalMenus';
 import UndoToast from '@/components/UndoToast';
 import type {FeedItem} from '@/lib/posts/feed';
 import {toNumber} from '@/lib/nutrition/totals';
-import {delayAction} from '@/lib/posts/delayed-action';
+import PhotoRemoval from '@/components/PhotoRemoval';
 export type Slide={id?:string;url:string;kind?:'photo'|'card';not_eaten?:boolean;width?:number;height?:number};
 export default function Carousel({slides,caption,postId,href,modelCommentId,fingerprint,nutrition,items=[],onIndexChange,canAddNotEaten=false,priority=false}:{priority?:boolean;items?:FeedItem[];slides:Slide[];caption:string;postId:string;href?:string;modelCommentId:string|null;fingerprint:string|null;nutrition:ReactNode;onIndexChange?:(index:number)=>void;canAddNotEaten?:boolean}) {
  const t=useTranslations('post'),tm=useTranslations('postMenu'),locale=useLocale() as Locale;
  const menus=useRef<HTMLDivElement>(null);useRemovalMenus(menus);
  const [index,setIndex]=useState(0);const [removed,setRemoved]=useState<string[]>([]),[removing,setRemoving]=useState(false),[error,setError]=useState('');const router=useRouter();
- const [toast,setToast]=useState<{key:number;undo:()=>void}|null>(null);
  const [unmarked,setUnmarked]=useState<string[]>([]),[unmarkToast,setUnmarkToast]=useState(0),[unmarking,setUnmarking]=useState(false);
  const pendingUnmark=useRef<{id:string;undo:()=>boolean}|null>(null);
  const replacement=useRef<{id:string;attached:boolean;busy:boolean;attempts:number}|null>(null);
@@ -66,19 +65,6 @@ export default function Carousel({slides,caption,postId,href,modelCommentId,fing
  },[postId,router,t]);
  const shown=slides.filter(slide=>!slide.id||!removed.includes(slide.id));
  useEffect(()=>{const receive=(event:Event)=>{const detail=(event as CustomEvent<{id:string;mediaId:string}>).detail;if(detail.id===postId)setRemoved(old=>[...old,detail.mediaId]);};window.addEventListener('media-removed',receive);return()=>window.removeEventListener('media-removed',receive);},[postId]);
- const remove=(mediaId:string)=>{
-  if(removing||unmarking)return;
-  setRemoving(true);setError('');setRemoved(old=>[...old,mediaId]);
-  const action=delayAction(6000,async keepalive=>{
-   try{
-    const response=await fetch(`/api/posts/${postId}/media?media_id=${mediaId}`,{method:'DELETE',keepalive});
-    if(!response.ok)throw new DisplayError(t('removePhotoFailedRetry'));
-    window.dispatchEvent(new CustomEvent('media-removed',{detail:{id:postId,mediaId}}));router.refresh();
-   }catch(cause){setRemoved(old=>old.filter(id=>id!==mediaId));setError(cause instanceof DisplayError?cause.message:t('removePhotoFailed'));}
-   finally{setRemoving(false);}
-  });
-  setToast(previous=>({key:(previous?.key??0)+1,undo:()=>{action.undo();setRemoved(old=>old.filter(id=>id!==mediaId));setRemoving(false);setToast(null);}}));
- };
  const rail=useRef<HTMLDivElement>(null);
  const lastSlide=Math.max(0,shown.length+(canAddNotEaten?1:0)-1);
  const move=(step:number)=>{const element=rail.current;if(!element)return;const next=Math.max(0,Math.min(lastSlide,index+step));element.scrollTo({left:next*element.clientWidth,behavior:'smooth'});};
@@ -88,13 +74,12 @@ export default function Carousel({slides,caption,postId,href,modelCommentId,fing
     {slide.kind!=='card'?<DoubleTap postId={postId} href={href} modelCommentId={modelCommentId} fingerprint={fingerprint}>
       <MealPhoto url={slide.url} priority={priority&&i===0} alt={caption||t('mealPhotoNumber',{number:formatNumber(locale,i+1,{useGrouping:false})})} />
      </DoubleTap>:href?<Link href={href} aria-label={t('openMealDetails')} className="block size-full">{nutrition}</Link>:nutrition}
-    {slide.not_eaten&&!unmarked.includes(slide.id??'')&&slide.id&&<details data-removal-menu className="absolute right-3 top-3 z-20"><summary aria-label={t('leftoversPhotoMenu')} className="flex size-7 cursor-pointer list-none items-center justify-center rounded-circle bg-overlay text-surface">···</summary><div className="absolute right-0 w-[230px] rounded-card border border-hairline bg-surface p-[6px] text-[15px] text-text" style={{boxShadow:'var(--color-shadow-pill)'}}><button type="button" disabled={removing||unmarking} onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');void remove(slide.id!);}} className="h-tap w-full border-b border-hairline px-[10px] text-left" style={{color:'oklch(0.52 0.17 25)'}}>{t('removeThisPhoto')}</button><button type="button" disabled={removing||unmarking} onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');unmark(slide.id!);}} className="h-tap w-full border-b border-hairline px-[10px] text-left">{t('unmarkLeftovers')}</button><button type="button" disabled={removing||unmarking} onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');replace(slide.id!);}} className="h-tap w-full border-b border-hairline px-[10px] text-left">{t('replacePhoto')}</button><p className="px-[10px] py-2 text-meta text-muted">{t('removePhotoExplanation',{whole})}</p><button type="button" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');}} className="h-tap w-full px-[10px] text-left">{tm('cancel')}</button></div></details>}
+    {slide.not_eaten&&!unmarked.includes(slide.id??'')&&slide.id&&<details data-removal-menu className="absolute right-3 top-3 z-20"><summary aria-label={t('leftoversPhotoMenu')} className="flex size-7 cursor-pointer list-none items-center justify-center rounded-circle bg-overlay text-surface">···</summary><div className="absolute right-0 w-[230px] rounded-card border border-hairline bg-surface p-[6px] text-[15px] text-text" style={{boxShadow:'var(--color-shadow-pill)'}}><PhotoRemoval postId={postId} mediaId={slide.id} notEaten={true} foodCount={shown.filter(photo=>photo.kind!=='card'&&!photo.not_eaten).length} disabled={removing||unmarking} onBusyChange={setRemoving} className="h-tap w-full border-b border-hairline px-[10px] text-left" onRemoved={id=>setRemoved(old=>[...old,id])}/><button type="button" disabled={removing||unmarking} onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');unmark(slide.id!);}} className="h-tap w-full border-b border-hairline px-[10px] text-left">{t('unmarkLeftovers')}</button><button type="button" disabled={removing||unmarking} onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');replace(slide.id!);}} className="h-tap w-full border-b border-hairline px-[10px] text-left">{t('replacePhoto')}</button><p className="px-[10px] py-2 text-meta text-muted">{t('removePhotoExplanation',{whole})}</p><button type="button" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');}} className="h-tap w-full px-[10px] text-left">{tm('cancel')}</button></div></details>}
     {slide.not_eaten&&!unmarked.includes(slide.id??'')&&<span className="absolute bottom-3 left-3 rounded-field bg-text px-3 py-[6px] text-slide-label text-surface">{t('leftovers')}</span>}
    </div>)}
    {canAddNotEaten&&<button type="button" onClick={()=>window.dispatchEvent(new CustomEvent('open-entry',{detail:{entry:'camera',forPost:postId,notEaten:true}}))} className="flex aspect-square w-full shrink-0 snap-center flex-col items-center justify-center gap-3 bg-surface text-text" aria-label={t('addLeftoversPhoto')}><span className="flex size-16 items-center justify-center rounded-card border-[1.5px] border-dashed border-ring text-[28px]">+</span><span className="text-body">{t('addAPhoto')}</span><span className="text-detail text-muted">{t('leftovers')}</span></button>}
   </div>
   {lastSlide>0&&<><button type="button" aria-label={t('previousSlide')} disabled={index===0} onClick={()=>move(-1)} className="absolute left-3 top-1/2 hidden size-8 -translate-y-1/2 items-center justify-center rounded-circle bg-surface-94 text-xl text-text opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 disabled:invisible desktop:flex">‹</button><button type="button" aria-label={t('nextSlide')} disabled={index>=lastSlide} onClick={()=>move(1)} className="absolute right-3 top-1/2 hidden size-8 -translate-y-1/2 items-center justify-center rounded-circle bg-surface-94 text-xl text-text opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 disabled:invisible desktop:flex">›</button></>}
-  {toast&&<UndoToast key={toast.key} text={t('leftoversPhotoRemoved')} onUndo={toast.undo} ms={6000}/>}
   {unmarkToast>0&&<UndoToast key={`unmark-${unmarkToast}`} text={t('leftoversUnmarked')} ms={6000} onUndo={undoUnmark}/>}
   {error&&<p role="alert" className="px-inset text-meta text-muted">{error}</p>}
   {shown.length>1&&index<shown.length&&<span className="absolute left-3 top-3 w-fit rounded-tile bg-overlay px-2 text-meta text-surface" aria-live="polite">{t('slideCount',{current:formatNumber(locale,Math.min(index+1,shown.length),{useGrouping:false}),total:formatNumber(locale,shown.length,{useGrouping:false})})}</span>}

@@ -21,3 +21,9 @@ test('foreign, mismatched and traversal paths fail before storage access',async(
   const {db,calls}=fixture();await assert.rejects(cleanup(db,job({paths:bad})));assert.equal(calls.length,0);
  }
 });
+
+test('removed first food photo includes only its validated snapshotted masks',async()=>{
+ const masks=[`${owner}/${post}/masks/0.png`,`${owner}/${post}/masks/40000000-0000-4000-8000-000000000001/2.png`];
+ const {db,calls}=fixture();await cleanup(db,job({mask_paths:masks}));assert.deepEqual(JSON.parse(calls[1].body).prefixes.slice(-2),masks);
+ for(const bad of [`victim/${post}/masks/0.png`,`${owner}/${post}/masks/../0.png`,`${owner}/${post}/other.jpg`]){const f=fixture();await assert.rejects(cleanup(f.db,job({mask_paths:[bad]})));assert.equal(f.calls.length,1,'validate before storage deletion');}
+});

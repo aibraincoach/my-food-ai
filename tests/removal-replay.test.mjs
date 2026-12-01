@@ -9,12 +9,13 @@ const nutrition=(id,grams)=>({post_item_id:id,calories:grams,protein_g:grams/10,
 const food=(id,grams,created_at=t)=>({id,name:'Toast',source:'model',portion_grams:grams,portion_text:`${grams} g`,created_at,not_eaten_grams:null,not_eaten_calories:null,box:null,mask_path:null,supersedes:null});
 const comment=(id,body,author='user',reverted_at=null)=>({id,body,author,created_at:t,reverted_at});
 
-async function fixture({comments=[],photos=[],reason='media_removed',commentId,approximation}={}){
- const calls={corrections:[],remainders:[],downloads:[],saved:null};let remainderIndex=0;
+async function fixture({comments=[],photos=[],reason='media_removed',commentId,approximation,storedBase,foodIds=[]}={}){
+ const calls={corrections:[],remainders:[],downloads:[],saved:null,modelKinds:[]};let remainderIndex=0;
  const priorFetch=globalThis.fetch,priorKey=process.env.MODEL_API_KEY;process.env.MODEL_API_KEY='fixture';
  globalThis.fetch=async(_input,init)=>{
   let body={};try{body=JSON.parse(init?.body??'{}');}catch{}
   if(!body.model)return new Response(null,{status:201});
+  calls.modelKinds.push(body.text?.format?.name??'other');
   let result;
   if(body.text?.format?.name==='correct'){
    const input=JSON.parse(body.input[0].content[0].text);calls.corrections.push(input);
@@ -32,13 +33,13 @@ async function fixture({comments=[],photos=[],reason='media_removed',commentId,a
   if(path.endsWith('/item_nutrition'))return Response.json([nutrition('current',50)]);
   if(path.endsWith('/post_items'))return Response.json([{...food('identify',400),item_nutrition:{...nutrition('identify',400),...(approximation?{micronutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:400,basis:'portion',approximation:{...approximation,sourceRef:'123'}}]}:{})}},{...food('current',50,'2026-11-02T00:01:00Z'),item_nutrition:nutrition('current',50)}]);
   if(path.endsWith('/post_comments'))return Response.json(url.searchParams.has('or')?[]:[comment('initial','Consumed: 400 kcal.','model'),...comments]);
-  if(path.endsWith('/post_media'))return Response.json(url.searchParams.get('not_eaten')==='eq.true'?photos:[]);
-  if(path.endsWith('/posts'))return Response.json({user_id:'owner',caption:'Toast',analysis_initialized_at:t});
+  if(path.endsWith('/post_media'))return Response.json(url.searchParams.get('not_eaten')==='eq.true'?photos:foodIds.map((id,index)=>({id,storage_path:`owner/post/${index}.jpg`})));
+  if(path.endsWith('/posts'))return Response.json({user_id:'owner',caption:'Toast',analysis_initialized_at:t,removal_analysis_base:storedBase});
   if(path.includes('/storage/')){calls.downloads.push(path);return new Response(new Uint8Array([1]),{headers:{'Content-Type':'image/jpeg'}});}
-  if(path.endsWith('/persist_removed_rebuild')){calls.saved=JSON.parse(init.body);return Response.json({message:'fixture captured atomic save',code:'PT409'},{status:409});}
+  if(path.endsWith('/persist_food_removal_rebuild')){calls.saved=JSON.parse(init.body);return Response.json({message:'fixture captured atomic save',code:'PT409'},{status:409});}
   throw Error(`Unexpected fixture request ${path}`);
  }}});
- try{await assert.rejects(recompute(db,{id:'job',post_id:'post',payload:{reason,...(commentId?{comment_id:commentId}:{})}}));return calls;}
+ try{await assert.rejects(recompute(db,{id:'job',post_id:'post',payload:{reason,...(commentId?{comment_id:commentId}:{})}}),error=>{calls.failure=error.message;return true;});return calls;}
  finally{globalThis.fetch=priorFetch;if(priorKey===undefined)delete process.env.MODEL_API_KEY;else process.env.MODEL_API_KEY=priorKey;}
 }
 
@@ -81,4 +82,20 @@ test('removed rebuild keeps main English for estimate and closest-USDA annotatio
   const calls=await fixture({approximation:{kind,basis:'fixture basis'}});
   assert.equal(calls.saved.p_reply,expected);
  }
+});
+
+const retainedFoodIds=['10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000003'];
+const freshBase={food_photo_ids:retainedFoodIds,rows:[{name:'Toast',portion_text:'200 g',portion_grams:200,box:null,mask_path:null,nutrition:nutrition('fresh',200)}]};
+test('leftovers removal after food removal starts from stored uncorrected base and never identifies again',async()=>{
+ const calls=await fixture({storedBase:freshBase,foodIds:retainedFoodIds,comments:[comment('halve','Halve it.')],photos:[{id:'kept-leftovers',storage_path:'owner/post/4.jpg'}]});
+ assert.ok(calls.saved,calls.failure);
+ assert.deepEqual(calls.corrections.map(input=>input.items[0].portion_grams),[200],'do not replay from old400g or already corrected50g');
+ assert.equal(calls.saved.p_items.length,1);assert.equal(calls.saved.p_items[0].portion_grams,80);assert.equal(calls.saved.p_items[0].nutrition.calories,80);assert.deepEqual(calls.modelKinds.filter(kind=>kind!=='other'),['correct','remainder']);assert.ok(!calls.modelKinds.includes('identify'));assert.equal(calls.saved.p_base,null,'reuse existing durable base');
+});
+test('correction undo after food removal restores new base without bringing old food back or calling a model',async()=>{
+ const calls=await fixture({reason:'correction_reverted',commentId:'undo',storedBase:freshBase,foodIds:retainedFoodIds,comments:[comment('undo','Halve it.','user',t)]});
+ assert.equal(calls.saved.p_items.length,1);assert.equal(calls.saved.p_items[0].portion_grams,200);assert.equal(calls.saved.p_items[0].nutrition.calories,200);assert.deepEqual(calls.modelKinds,[]);
+});
+test('mismatched stored food-photo ids fail visibly before any replay or persist',async()=>{
+ const calls=await fixture({storedBase:freshBase,foodIds:[retainedFoodIds[0]]});assert.match(calls.failure,/base photos do not match/);assert.deepEqual(calls.modelKinds,[]);assert.equal(calls.saved,null);
 });
