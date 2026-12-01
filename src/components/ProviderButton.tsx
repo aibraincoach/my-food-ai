@@ -25,7 +25,7 @@ export default function ProviderButton({provider, startAction}: Props) {
     disabled={!startAction}
     style={{...colours[provider], height: startAction ? 44 : 36}}
     className="flex w-full items-center gap-[10px] rounded-field px-3 text-comment font-semibold">
-    <Image src={marks[provider]} alt="" width={provider==='Google'?32:20} height={provider==='Google'?32:20} sizes={provider==='Google'?'32px':'20px'} className="shrink-0"/>
+    <Image src={marks[provider]} alt="" width={provider==='Google'?32:20} height={provider==='Google'?32:20} sizes={provider==='Google'?'32px':'20px'} className={provider==='LINE'?'shrink-0 rounded-[4px] bg-[#06C755]':'shrink-0'}/>
     <span className="flex-1 text-left whitespace-nowrap">{provider === 'LINE' ? t('lineLogin') : t('providerContinue',{provider})}</span>
       {!startAction && <span className="shrink-0 whitespace-nowrap rounded-full bg-card px-2 py-[3px] text-[11px] font-medium text-muted">{t('comingSoon')}</span>}
   </button>;
