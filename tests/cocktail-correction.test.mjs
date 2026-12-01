@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+process.env.MODEL_API_BASE_URL='https://model.invalid/v1';process.env.MODEL_API_KEY='scripted';process.env.NEXT_PUBLIC_SUPABASE_URL='https://trace.invalid';process.env.SUPABASE_SECRET_KEY='scripted';
+const {default:correct}=await import('../src/lib/worker/jobs/correct.ts');
+const {sumNutrition}=await import('../src/lib/nutrition/totals.ts');
+const {drinksFromItems}=await import('../src/lib/intake/drinks-from-items.ts');
+
+test('a recipe ingredient uses ordinary correction and updates the meal and alcohol totals',async()=>{
+ const originalFetch=fetch,originalError=console.error;console.error=()=>{};
+ const gramWeight=50/29.5735295625*28;
+ const items=[{id:'tequila',name:'Tequila',portion_text:'50 ml',portion_grams:gramWeight,source:'model',box:null,mask_path:null,not_eaten_grams:null},{id:'lime',name:'Lime juice',portion_text:'15 ml',portion_grams:15,source:'model',box:null,mask_path:null,not_eaten_grams:null}];
+ const nutrition=[{post_item_id:'tequila',calories:100,protein_g:0,carbs_g:0,fat_g:0,fibre_g:0,sugar_g:0,sodium_mg:0,micronutrients:[{nutrientId:1018,basis:'portion',value:20}],source_ref:'901',food_category:'liquor and cocktails'},{post_item_id:'lime',calories:5,protein_g:0.1,carbs_g:1,fat_g:0,fibre_g:0,sugar_g:0,sodium_mg:0,micronutrients:[],source_ref:'902',food_category:'beverages'}];
+ const comment={id:'comment',author:'user',body:'The tequila was 40 ml, not 50 ml.',created_at:'2026-12-01'},writes=[];
+ const db={from(table){let cursor=false,id;const q={select(){return q},eq(k,v){if(k==='id'||k==='post_item_id')id=v;return q},is(){return q},order(){return q},limit(){return q},in(){return q},or(){cursor=true;return q},abortSignal(){return q},update(){return q},async single(){return{data:{caption:'Margarita'},error:null}},async maybeSingle(){return{data:table==='posts'?{analysis_initialized_at:'2026-01-01',user_id:'owner'}:table==='post_items'?items.find(i=>i.id===id):table==='item_nutrition'?nutrition.find(n=>n.post_item_id===id):{id:'job'},error:null}},then(fn){return Promise.resolve({data:table==='current_post_items'?items:table==='item_nutrition'?nutrition:table==='post_comments'&&!cursor?[comment]:[],error:null}).then(fn)}};return q},async rpc(name,args){if(name==='persist_correction')writes.push(args);return{data:false,error:null,status:200}}};
+ globalThis.fetch=async(input,init)=>{const u=new URL(input);if(u.hostname==='trace.invalid')return new Response(null,{status:201});assert.equal(u.hostname,'model.invalid');assert.equal(JSON.parse(init.body).text.format.name,'correct');return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({items:[{name:'Tequila',portion_text:'40 ml',portion_grams:gramWeight*0.8,region_index:0,keep:null},{name:'Lime juice',portion_text:'15 ml',portion_grams:15,region_index:1,keep:'lime'}],reply:'Updated tequila.',needs_input:null})}]}],usage:{input_tokens:1,output_tokens:1}})};
+ try{await correct(db,{id:'job',post_id:'post',payload:{}});assert.equal(writes.length,1);const rows=writes[0].p_items;assert.equal(rows[0].portion_text,'40 ml');assert.ok(Math.abs(rows[0].nutrition.calories-80)<1e-9);assert.equal(rows[1].nutrition.calories,5);assert.ok(Math.abs(sumNutrition(rows.map(r=>({...r.nutrition,name:r.name}))).calories-85)<1e-9);assert.equal(drinksFromItems(rows.map((r,i)=>({id:String(i),...r,...r.nutrition}))).find(r=>r.kind==='alcohol').alcoholG,16);}finally{globalThis.fetch=originalFetch;console.error=originalError}
+});

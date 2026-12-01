@@ -1,3 +1,4 @@
+import {resolveCocktailIngredient} from './cocktail';
 import { flushJobTraces } from "@/lib/trace/batch";
 import {copiedResolution,type NutritionResolution} from '@/lib/nutrition/resolution';
 import { approximationLabels } from "@/lib/fdc/approximation-metadata";
@@ -81,6 +82,11 @@ export async function persistAnalysis(
         sugar_g:copied.sugar_g as number|null??null,sodium_mg:copied.sodium_mg as number|null??null,
         resolution:copiedResolution(copied.resolution),micronutrients:copied.micronutrients??[],source_ref:copied.source_ref as string|null??null,food_category:copied.food_category as string|null??null,
       };
+    }else if(named.cocktail){
+      const result=named.cocktail.kind==='recipe'?await resolveCocktailIngredient(admin,named.cocktail.recipe.ingredients[index],signal):{scaled:scaleNutrition(null,null,{code:'no_match',detail:'Unknown cocktail recipe; no ingredients have been inferred.',foodCategory:'liquor and cocktails'}),grams:null,portionText:row.portionText,resolution:null};
+      row.portionGrams=result.grams;row.portionText=result.portionText;
+      const n=result.scaled;
+      nutrition={calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:n.foodCategory??null,resolution:result.resolution};
     }else{
       const match=await resolveFoodMatchDetailed(admin,row.name,context.caption??"",signal,{approximate:true});
       const scaled=scaleNutrition(match.food,row.portionGrams,match.unavailable);

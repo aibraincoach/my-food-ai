@@ -14,7 +14,7 @@ export default function NutritionTable({ items }: { items: CurrentItem[] }) {
   const t=useTranslations('card'),tp=useTranslations('post'),locale=useLocale() as Locale;
   const estimated=items.filter(item=>foodApproximation(item)?.kind==='estimate');
   const sources=mealSources(items);
-  const sourceLabels=sources.filter(source=>!['unrecorded','partial'].includes(source.kind)).map(source=>t(({usda:'sourceUsda',off:'sourceOff',saved:'sourceSaved',label:'sourceLabel',estimate:'sourceEstimate',mext:'sourceMext',entered:'sourceEntered',amount:'sourceAmount'} as const)[source.kind as 'usda'|'off'|'saved'|'label'|'estimate'|'mext'|'entered'|'amount']));
+  const sourceLabels=sources.filter(source=>!['unrecorded','partial'].includes(source.kind)).map(source=>t(({usda:'sourceUsda',off:'sourceOff',saved:'sourceSaved',label:'sourceLabel',estimate:'sourceEstimate',mext:'sourceMext',entered:'sourceEntered',amount:'sourceAmount',recipe:'sourceRecipe'} as const)[source.kind as 'usda'|'off'|'saved'|'label'|'estimate'|'mext'|'entered'|'amount'|'recipe']));
   const totals = sumNutrition(items);
   const rows = nutritionTableRows(items,tn,labels,locale);
   const gap=gapSentence(nutritionGaps(totals,NUTRIENT_KEYS),tn,locale,items.map(item=>({name:item.name,sourceRef:item.source_ref})),true);

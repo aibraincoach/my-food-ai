@@ -9,7 +9,7 @@ import {useDeviceTimeZone} from '@/components/LocalTime';
 import {imageIdentity} from '@/lib/media/retained-image';
 import {feedPhotoSrcSet} from '@/lib/posts/feed-photo-url';
 import {desktopPhotoVars,photoBoxStyle} from '@/lib/media/photo-box';
-import {alcoholGrams,isAlcoholic} from '@/lib/intake/alcohol';
+import {alcoholGrams,isAlcoholic,itemAlcoholUnknown} from '@/lib/intake/alcohol';
 import { nutritionTableRows } from "@/lib/nutrition/table";
 
 import {formatDate,formatNumber,formatPortion} from '@/i18n/format';
@@ -196,7 +196,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
           <button type="button" disabled={!initialized || readOnly} aria-label={t('editItem',{name:item.name})} className="absolute max-w-full rounded-chip py-grid text-label font-semibold text-white"
             style={{ left: offsetX + item.box.left * scale, top: offsetY + item.box.top * scale, paddingLeft: tokens.detail.chipX, paddingRight: tokens.detail.chipX, background: outlineColor(index) }}
             onClick={(event) => { event.stopPropagation(); setSelection({ item, key: Date.now() }); }}>
-            {isAlcoholic(item) ? (alcoholGrams(item.micronutrients)>0 ? t('itemAlcohol',{name:item.name,amount:formatNumber(locale,Math.round(alcoholGrams(item.micronutrients)),{useGrouping:false})}) : t('itemAlcoholUnavailable',{name:item.name})) : item.portion_grams == null ? item.name : t('itemAmount',{name:item.name,amount:formatPortion(locale,item.portion_grams)})}
+            {isAlcoholic(item) ? (!itemAlcoholUnknown(item) ? t('itemAlcohol',{name:item.name,amount:formatNumber(locale,Math.round(alcoholGrams(item.micronutrients)),{useGrouping:false})}) : t('itemAlcoholUnavailable',{name:item.name})) : item.portion_grams == null ? item.name : t('itemAmount',{name:item.name,amount:formatPortion(locale,item.portion_grams)})}
           </button>
         </div> : null)}
         {drawBox ? <div className="pointer-events-none absolute rounded-field border-2 border-text" style={boxStyle(drawBox)} /> : null}
@@ -211,6 +211,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
     <div className="px-inset"><PostCaption postId={postId} handle={handle} caption={caption}/></div>
     {showNutrition&&<>
       <NutritionSummary items={items}/>
+      {items.some(itemAlcoholUnknown)&&<p role="note" className="px-inset py-2 text-detail text-muted">{t('alcoholIncomplete')}</p>}
       {desktopModal&&<ItemRows disabled={!initialized||readOnly} items={items} onSelect={item=>setSelection({item,key:Date.now()})} onAdd={add}/>}
       <button type="button" onClick={()=>setExpandedNutrition(value=>!value)} aria-expanded={expandedNutrition} aria-controls={`all-nutrients-${postId}`} className="flex min-h-tap w-full items-center justify-between gap-2 px-inset pt-[10px] text-detail">
         <span className="text-muted">{t('consumedAll')}</span><span className="flex items-center gap-1 font-medium">{expandedNutrition?t('showLess'):t('showAll',{count:nutritionTableRows(items,tn,labels,locale).length,amount:formatNumber(locale,nutritionTableRows(items,tn,labels,locale).length,{useGrouping:false})})} <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" className={expandedNutrition?'rotate-180':''} aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
