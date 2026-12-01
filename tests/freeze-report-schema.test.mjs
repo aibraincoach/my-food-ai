@@ -11,7 +11,7 @@ test('exact report schema rejects every extra, unbounded or arbitrary field',()=
  assert.equal(validEvent({t:0,name:'page-load',value:undefined}),false);
 });
 test('route patterns disclose only fixed screens and never identities',()=>{
- const paths={'/':'feed','/posts/00000000-1111-2222-3333-444444444444':'post','/days':'days','/days/2026-11-24':'days','/search':'search','/profile':'profile','/profile/about':'about','/profile/deleted':'deleted','/profile/agents/new':'agents','/admin/posts/secret':'admin','/welcome':'welcome','/sign-in':'sign-in','/sign-up':'sign-up','/choose-handle':'handle','/reset-password':'reset','/unknown/canary-handle':'other'};
+ const paths={'/':'feed','/posts/00000000-1111-2222-3333-444444444444':'post','/days':'days','/days/2026-11-24':'days','/search':'search','/profile':'profile','/profile/about':'about','/profile/deleted':'deleted','/profile/agents/new':'agents','/admin/posts/secret':'admin','/welcome':'welcome','/sign-up':'sign-up','/choose-handle':'handle','/reset-password':'reset','/unknown/canary-handle':'other'};
  for(const [path,screen] of Object.entries(paths))assert.equal(screenForPath(path),screen,path);
  const payload={...report,events:Object.keys(paths).map(path=>({t:0,name:'screen',value:screenForPath(path)}))};
  assert.equal(validReport(payload),true);assert.doesNotMatch(JSON.stringify(payload),/porridge-canary-6142|canary-handle|00000000|\/p\/|blob:|data:/);

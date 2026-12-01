@@ -16,7 +16,7 @@ async function profile(id){return checked(await db.from('profiles').select('id,h
 async function confirmation(email){for(let i=0;i<30;i++){const list=await(await fetch(mail+'/api/v1/messages')).json(),message=list.messages?.find(m=>m.To.some(t=>t.Address===email));if(message){const detail=await(await fetch(mail+'/api/v1/message/'+message.ID)).json();const html=detail.HTML??detail.Text;const link=html.match(/https?:[^"<>\s]+\/verify\?[^"<>\s]+/)?.[0]?.replaceAll('&amp;','&');assert.ok(link,'native mail must contain verification URL');assert.equal(new URL(link).searchParams.get('redirect_to'),app+'/auth/callback');return link;}await new Promise(r=>setTimeout(r,100));}throw Error('No local confirmation email');}
 async function context(browser,locale){const c=await browser.newContext({...devices['iPhone 13'],viewport:{width:390,height:844}});await c.addCookies([{name:'lang',value:locale,url:app}]);return c;}
 async function signup(p,t,email,handle,password){emails.add(email);await p.goto(app+'/sign-up',{waitUntil:'load'});await p.locator('input[name=email]').fill(email);await p.locator('input[name=handle]').fill(handle);await p.locator('input[name=password]').fill(password);await p.getByRole('button',{name:t.createAccount,exact:true}).tap();await p.getByText(t.confirmOrSignIn,{exact:true}).waitFor();}
-async function signin(p,t,email,password){await p.goto(app+'/sign-in',{waitUntil:'load'});await p.locator('input[name=email]').fill(email);await p.locator('input[name=password]').fill(password);await p.locator('button[type=submit]').tap();await p.waitForURL(u=>u.pathname==='/'||u.pathname==='/choose-handle');await p.goto(app+'/choose-handle',{waitUntil:'load'});}
+async function signin(p,t,email,password){await p.goto(app+'/welcome',{waitUntil:'load'});await p.locator('input[name=email]').fill(email);await p.locator('input[name=password]').fill(password);await p.locator('button[type=submit]').tap();await p.waitForURL(u=>u.pathname==='/'||u.pathname==='/choose-handle');await p.goto(app+'/choose-handle',{waitUntil:'load'});}
 let browser;
 try{
  for(const[name,engine]of[['chromium',chromium],['webkit',webkit]].filter(([n])=>!process.env.ONLY_ENGINE||n===process.env.ONLY_ENGINE)){
@@ -44,7 +44,7 @@ try{
    }catch(e){await fs.writeFile(out+'/'+suffix+'-failure.html',await p.content());throw e;}finally{await c.close();}
   }
  }
- const denied=await context(browser,'en'),anonymous=await denied.newPage();try{await anonymous.goto(app+'/choose-handle',{waitUntil:'load'});assert.equal(new URL(anonymous.url()).pathname,'/welcome');await anonymous.goto(app+'/auth/callback?code=invalid-or-expired',{waitUntil:'load'});assert.equal(new URL(anonymous.url()).pathname,'/sign-in');assert.ok(new URL(anonymous.url()).searchParams.has('error'));result.cases.push({engine:name,signedOutChooseRejected:true,invalidOrExpiredCodeRejected:true,pass:true});}finally{await denied.close();}
+ const denied=await context(browser,'en'),anonymous=await denied.newPage();try{await anonymous.goto(app+'/choose-handle',{waitUntil:'load'});assert.equal(new URL(anonymous.url()).pathname,'/welcome');await anonymous.goto(app+'/auth/callback?code=invalid-or-expired',{waitUntil:'load'});assert.equal(new URL(anonymous.url()).pathname,'/welcome');assert.ok(new URL(anonymous.url()).searchParams.has('error'));result.cases.push({engine:name,signedOutChooseRejected:true,invalidOrExpiredCodeRejected:true,pass:true});}finally{await denied.close();}
  await browser.close();browser=null;
  }
  assert.deepEqual(result.pageerrors,[]);result.pass=true;

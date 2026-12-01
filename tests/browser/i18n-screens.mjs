@@ -8,7 +8,7 @@ const {chromium,webkit,devices}=await import(process.env.MFA_PLAYWRIGHT_MODULE??
 const fixture=JSON.parse(await fs.readFile(out+'/fixture-ledger.json','utf8'));
 const cookies=JSON.parse(await fs.readFile(out+'/session.json','utf8'));
 const en=JSON.parse(await fs.readFile(new URL('../../messages/en.json',import.meta.url))),ja=JSON.parse(await fs.readFile(new URL('../../messages/ja.json',import.meta.url)));
-const authPaths=['/welcome','/sign-in','/sign-up','/reset-password','/new-password','/not-a-real-route'];
+const authPaths=['/welcome','/sign-up','/reset-password','/new-password','/not-a-real-route'];
 async function snapshot(page){return page.evaluate(()=>({text:document.body.innerText,aria:[...document.querySelectorAll('[aria-label]')].filter(e=>e.getClientRects().length).map(e=>e.getAttribute('aria-label'))}));}
 async function ready(page){await page.locator('h1').first().waitFor();}
 async function overflow(page){return page.evaluate(()=>[...document.querySelectorAll('p,h1,h2,label,button,a,figcaption')].filter(e=>e.getClientRects().length&&e.scrollWidth>e.clientWidth+1).map(e=>({text:e.textContent,client:e.clientWidth,scroll:e.scrollWidth})));}

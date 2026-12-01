@@ -53,7 +53,7 @@ test('multiple cookie chunks and expired chunks survive every response path',asy
   {name:'session.1',value:'part-b',options:{path:'/',httpOnly:true,maxAge:3600,sameSite:'lax'}},
  ]);
  bridge.cookies.setAll([{name:'session.2',value:'',options:{path:'/',maxAge:0}}]);
- const response=bridge.apply(NextResponse.redirect('https://app.invalid/sign-in'));
+ const response=bridge.apply(NextResponse.redirect('https://app.invalid/welcome'));
  for(const name of ['session.0','session.1','session.2']){
   assert.equal(request.cookies.get(name)?.value,response.cookies.get(name)?.value);
   assert.ok(bridge.response.cookies.has(name));
