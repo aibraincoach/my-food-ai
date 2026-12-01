@@ -1,7 +1,7 @@
 importScripts("/build.js");
 const SHELL_CACHE = "my-food-ai-shell-v4";
 // Retire the previous media cache, which had no durable logout tombstones.
-const MEDIA_CACHE = "mfa-media-v2";
+const MEDIA_CACHE = "mfa-media-v3";
 const CONTROL_CACHE = "mfa-media-control-v1";
 const CONTROL_URL = new URL("/__mfa_media_control__", self.location.origin).href;
 const MAX_MEDIA = 300;
@@ -228,7 +228,7 @@ function mediaOwner(request) {
   try {
     if (request.method !== "GET") return null;
     const url = new URL(request.url);
-    const resized = url.pathname.match(/^\/api\/media\/feed\/([^/]+)\/([^/]+)\/([^/]+)\/(?:v[12]|v2-1040|v2-1560)\.webp$/);
+    const resized = url.pathname.match(/^\/api\/media\/feed\/([^/]+)\/([^/]+)\/([^/]+)\/sharp-v2-(?:320|640|1080|1200|1600)\.webp$/);
     if (resized) return url.origin === self.location.origin && !url.search && resized.slice(1).every(value => UUID.test(value)) ? resized[1] : null;
     if (!/^https?:$/.test(url.protocol) || !url.pathname.endsWith(".feed.jpg")) return null;
     const marker = "/storage/v1/object/sign/media/", index = url.pathname.indexOf(marker);

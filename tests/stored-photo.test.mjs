@@ -16,20 +16,20 @@ function fixture(bytes,{storageStatus=404,storageBody={statusCode:'404'},uploadE
  const helper={};vm.runInNewContext(storedCode,{exports:helper,require:name=>name==='./feed-photo'?{...photo,resizeSharpPhoto:async(...args)=>{transforms++;return photo.resizeSharpPhoto(...args);}}:paths,Buffer,URL,fetch,process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://storage.invalid',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'fixture'}}});
  const route=(file)=>{const out={};vm.runInNewContext(compile(file),{exports:out,require:name=>name==='@/lib/posts/stored-photo'?helper:name==='@/lib/posts/feed-photo'?photo:name==='@/lib/supabase/server'?{createClient:async()=>db}:{createAdminClient:()=>db},Buffer,Response,Request,URL,Uint8Array,AbortSignal,process:{env:{SUPABASE_SECRET_KEY:'sb_secret_fixture_admin',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture'}}});return out;};
  const publicRoute=route('../src/app/p/[file]/route.ts'),privateRoute=route('../src/app/api/media/feed/[owner]/[post]/[media]/[variant]/route.ts');
- return{objects,reads,writes,headers,get transforms(){return transforms;},public:width=>publicRoute.GET(new Request(`https://app.invalid/p/${id}_${secret}_${width}.webp`),{params:Promise.resolve({file:`${id}_${secret}_${width}.webp`})}),private:width=>privateRoute.GET(new Request(`https://app.invalid/api/media/feed/${owner}/${post}/${id}/v2-${width}.webp`),{params:Promise.resolve({owner,post,media:id,variant:`v2-${width}.webp`})})};
+ return{objects,reads,writes,headers,get transforms(){return transforms;},public:width=>publicRoute.GET(new Request(`https://app.invalid/p/${id}_${secret}_v2_${width}.webp`),{params:Promise.resolve({file:`${id}_${secret}_v2_${width}.webp`})}),private:width=>privateRoute.GET(new Request(`https://app.invalid/api/media/feed/${owner}/${post}/${id}/sharp-v2-${width}.webp`),{params:Promise.resolve({owner,post,media:id,variant:`sharp-v2-${width}.webp`})})};
 }
-test('private and public cold clients reuse stored derivatives, with unchanged bytes at every offered width',async()=>{
+test('private and public clients share one stored object at every offered width',async()=>{
  const jpeg=await sharp({create:{width:1700,height:1400,channels:3,background:'#a44c32'}}).jpeg().toBuffer();
  for(const width of paths.STORED_PHOTO_WIDTHS){
-  const f=fixture(jpeg),read=width===1040||width===1560?()=>f.private(width):()=>f.public(width);
+  const f=fixture(jpeg),read=()=>f.public(width);
   const first=await read();assert.equal(first.status,200);const output=Buffer.from(await first.arrayBuffer());assert.deepEqual(output,await photo.resizeSharpPhoto(jpeg,width));
-  const next=await read();assert.equal(next.status,200);assert.deepEqual(Buffer.from(await next.arrayBuffer()),output);
+  const next=await f.private(width);assert.equal(next.status,200);assert.deepEqual(Buffer.from(await next.arrayBuffer()),output);
   assert.equal(f.reads.filter(path=>path===original).length,1);assert.equal(f.transforms,1);assert.equal(f.writes.length,1);assert.equal(f.writes[0].options.upsert,false);assert.equal(f.objects.size,1);
  }
 });
 test('a storage outage or failed persist fails visibly instead of rereading originals on every miss',async()=>{
  const jpeg=Buffer.from([255,216,255]);
- const outage=fixture(jpeg,{storageStatus:503});assert.equal((await outage.private(1040)).status,503);assert.ok(!outage.reads.includes(original));
+ const outage=fixture(jpeg,{storageStatus:503});assert.equal((await outage.private(1080)).status,503);assert.ok(!outage.reads.includes(original));
  const source=await sharp({create:{width:16,height:16,channels:3,background:'#fff'}}).jpeg().toBuffer();
  const denied=fixture(source,{uploadError:{statusCode:'403'}});const result=await denied.public(640);assert.equal(result.status,503);assert.equal(result.headers.get('cache-control'),'no-store');assert.equal(denied.objects.size,0);
 });
@@ -37,20 +37,20 @@ test('public wrong-secret and deleted guards reject before even reading a stored
  for(const options of [{wrongSecret:true},{deleted:true}]){const f=fixture(Buffer.alloc(0),options);assert.equal((await f.public(640)).status,404);assert.deepEqual(f.reads,[]);assert.equal(f.writes.length,0);}
 });
 test('copy paths are versioned, bounded, and reject traversal or unsupported sizes',()=>{
- assert.equal(paths.storedPhotoPath(original,640),original.replace('.jpg','.sharp-v1-640.webp'));
+ assert.equal(paths.storedPhotoPath(original,640),original.replace('.jpg','.sharp-v2-640.webp'));
  for(const [path,width] of [[original,700],['../0.jpg',640],[original+'/../x.jpg',640]])assert.throws(()=>paths.storedPhotoPath(path,width));
 });
 
 test('explicit wrapped404 is a miss, and concurrent readers persist one immutable winner',async()=>{
  const jpeg=await sharp({create:{width:16,height:16,channels:3,background:'#fff'}}).jpeg().toBuffer();
- const wrapped=fixture(jpeg,{storageStatus:400});assert.equal((await wrapped.private(1040)).status,200);assert.equal(wrapped.writes.length,1);
+ const wrapped=fixture(jpeg,{storageStatus:400});assert.equal((await wrapped.private(1080)).status,200);assert.equal(wrapped.writes.length,1);
  const concurrent=fixture(jpeg);const results=await Promise.all([concurrent.public(640),concurrent.public(640)]);assert.ok(results.every(r=>r.status===200));assert.equal(concurrent.objects.size,1);assert.deepEqual(Buffer.from(await results[0].arrayBuffer()),Buffer.from(await results[1].arrayBuffer()));
 });
 
 test('every public and private Storage fetch preserves its caller header pair, including race rereads',async()=>{
  const jpeg=await sharp({create:{width:16,height:16,channels:3,background:'#fff'}}).jpeg().toBuffer();
  for(const kind of ['public','private']){
-  const f=fixture(jpeg),width=kind==='public'?1080:1560;
+  const f=fixture(jpeg),width=kind==='public'?1080:1600;
   const expected=kind==='public'?{apikey:'sb_secret_fixture_admin',Authorization:'Bearer sb_secret_fixture_admin'}:{apikey:'sb_publishable_fixture',Authorization:'Bearer owner-token'};
   const results=await Promise.all([f[kind](width),f[kind](width)]);
   assert.ok(results.every(r=>r.status===200));
@@ -65,7 +65,7 @@ test('every public and private Storage fetch preserves its caller header pair, i
 test('a non404 Storage auth400 is an error for both routes and never reads the original',async()=>{
  for(const kind of ['public','private']){
   const f=fixture(Buffer.alloc(0),{storageStatus:400,storageBody:{statusCode:'400',error:'InvalidJWT',message:'JWT malformed'}});
-  assert.equal((await f[kind](kind==='public'?1080:1560)).status,503);
+  assert.equal((await f[kind](kind==='public'?1080:1600)).status,503);
   assert.equal(f.reads.length,1);assert.equal(f.writes.length,0);assert.ok(!f.reads.includes(original));
  }
 });

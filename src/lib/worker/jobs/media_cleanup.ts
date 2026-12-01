@@ -1,4 +1,4 @@
-import {storedPhotoPaths} from '@/lib/posts/stored-photo-paths';
+import {removedPhotoPaths} from '@/lib/posts/stored-photo-paths';
 import type { JobHandler } from "@/lib/worker/handlers";
 import { ApiError, ioError } from "@/lib/worker/errors";
 import { isUuid } from "@/lib/posts/items";
@@ -17,7 +17,7 @@ const cleanup: JobHandler = async (admin, job) => {
       if(claimed?.length)return;
       const masks=job.payload.mask_paths??[];
       if(!Array.isArray(masks)||!masks.every(mask=>typeof mask==='string'&&new RegExp(`^${prefix}/masks/(?:[a-f0-9-]{36}/)?[0-9]+[.]png$`).test(mask)))throw Error('Invalid removed-photo masks.');
-      const {error}=await admin.storage.from('media').remove([...paths, ...storedPhotoPaths(paths.find(path => !path.endsWith('.feed.jpg'))!)]);
+      const {error}=await admin.storage.from('media').remove([...paths, ...removedPhotoPaths(paths.find(path => !path.endsWith('.feed.jpg'))!)]);
       if(error)throw ioError('Removed photo could not be deleted.',error);
       if(masks.length){
         const {data:rebuilt,error:readError,status:readStatus}=await admin.from('jobs').select('id').eq('post_id',postId).eq('payload->>removed_media_id',job.payload.removed_media_id).eq('payload->>removal_rebuilt','true').limit(1);
