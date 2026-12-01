@@ -1,5 +1,5 @@
 import {useTranslations} from 'next-intl';
-import Link from 'next/link';
+import Link from '@/components/DeferredPrefetchLink';
 import { Suspense, type ReactNode, type MouseEventHandler } from 'react';
 import Sidebar from '@/components/Sidebar';
 import {font} from '@/lib/theme/font';
