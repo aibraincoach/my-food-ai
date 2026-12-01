@@ -648,7 +648,13 @@
     "confirmPhotoRemoval": "この写真を削除し、残りの写真から食事を再解析しますか？",
     "confirmPhotoRemovalAction": "確認",
     "lastFoodPhoto": "食事の写真を少なくとも1枚残してください。",
-    "alcoholIncomplete": "アルコールの合計は一部のみです。量が不明な飲み物は含まれていません。"
+    "alcoholIncomplete": "アルコールの合計は一部のみです。量が不明な飲み物は含まれていません。",
+    "wineGeneralNotes": "{style}の一般的な特徴",
+    "wineLabelUnreadable": "ラベルを読み取れませんでした",
+    "winePrintedAbv": "ラベルのアルコール度数：{abv}%",
+    "wineTypicalAbv": "{style}の一般的な度数：{abv}%",
+    "wineAlcoholUnknown": "アルコール度数は不明です",
+    "wineNotesSource": "特徴の出典"
   },
   "postMenu": {
     "captionSaveFailed": "説明を保存できませんでした。",

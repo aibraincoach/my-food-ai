@@ -20,7 +20,8 @@
           "name",
           "portion_text",
           "portion_grams",
-          "confidence"
+          "confidence",
+          "wine"
         ],
         "properties": {
           "region_index": {
@@ -48,6 +49,70 @@
             "type": [
               "number",
               "null"
+            ]
+          },
+          "wine": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "producer",
+                  "wine_name",
+                  "vintage",
+                  "grape_or_style",
+                  "abv",
+                  "printed_colour"
+                ],
+                "properties": {
+                  "producer": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "wine_name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "vintage": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "grape_or_style": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "abv": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "printed_colour": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "red",
+                      "white",
+                      "rose",
+                      "sparkling",
+                      null
+                    ]
+                  }
+                }
+              }
             ]
           }
         }
