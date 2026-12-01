@@ -2,9 +2,9 @@
 
 Pinned USDA references are reviewed choices, not automated candidate selections. Runtime recipes perform detail reads by these exact ids; no search or model chooses an ingredient. Known captions override photo identification.
 
-## Approximation decisions
+## Per-ingredient energy comparison
 
-USDA kcal/100ml = kcal/100g × declared grams per fl oz / 29.5735295625. Relative difference = abs(USDA − published)/published ×100. All figures below are per100ml. Passing this energy tolerance does not establish equality of alcohol, sugar, or other nutrients; each stand-in stays visibly labelled as an approximation. Generic triple sec uses Cointreau as an explicit representative, not a claim about every brand. Published direct energy declarations are used, so no alcohol/sugar estimation formula is needed.
+USDA kcal/100ml = kcal/100g × declared grams per fl oz / 29.5735295625. Relative difference = abs(USDA − published)/published ×100. All figures below are per100ml. Passing this energy tolerance does not establish equality of alcohol, sugar, or other nutrients; the adopted whole-drink alcohol check is recorded below; each stand-in stays visibly labelled as an approximation. Generic triple sec uses Cointreau as an explicit representative, not a claim about every brand. Published direct energy declarations are used, so no alcohol/sugar estimation formula is needed.
 
 |Ingredient|USDA id; kcal/100g; g/fl oz|USDA kcal/100ml|Published kcal/100ml|Difference|Decision and source|
 |---|---|---:|---:|---:|---|
@@ -18,7 +18,7 @@ USDA kcal/100ml = kcal/100g × declared grams per fl oz / 29.5735295625. Relativ
 
 Campari and dry vermouth remain unknown: no reviewed compatible portioned record meeting the approved comparison. Mint has no verified sprig weight; lime has no verified wedge weight. Ginger beer and cola also remain unknown: no compatible portioned record established in the closed request budget. These unavailable items remain in the meal; known ingredients are summed.
 
-Sweet wine173176 is the PM-reviewed tie-break between2710692 (FNDDS) and173176 (SR Legacy), choosing SR Legacy for its numeric portion format. Its explicit1fl oz/29.5g pair and160kcal/100g pass against Martini Rosso145kcal/100ml. No ambiguous automated choice was made.
+Sweet wine173176 is the PM-reviewed tie-break between2710692 (FNDDS) and173176 (SR Legacy), choosing SR Legacy for its numeric portion format. Its explicit1fl oz/29.5g pair and160kcal/100g pass the energy-only check against Martini Rosso145kcal/100ml, but the final ruling keeps sweet vermouth UNKNOWN: the Campari recipes cannot support a complete alcohol comparison. No ambiguous automated choice was made.
 
 ## Declared units
 
@@ -47,7 +47,7 @@ US customary: fl oz29.5735295625ml; tbsp14.78676478125ml; cup236.5882365ml; tsp4
 |Ginger beer|—|—|UNKNOWN: no verified portioned record within the closed request budget.|
 |Cola|—|—|UNKNOWN: no verified portioned record within the closed request budget.|
 |Dry vermouth|—|—|UNKNOWN: No compatible portioned reference was established in the bounded public USDA check.|
-|Sweet red vermouth|173176 Alcoholic beverage, wine, dessert, sweet|1 fl oz = 29.5g; undetermined: fl oz|Approximation|
+|Sweet red vermouth|173176 reviewed but rejected|1 fl oz = 29.5g; undetermined: fl oz|UNKNOWN under final ruling B|
 |Campari|—|—|UNKNOWN: No compatible portioned reference was established in the bounded public USDA check.|
 |Mint|—|—|UNKNOWN: No verified declared sprig weight.|
 |Lime|—|—|UNKNOWN: No verified declared wedge weight; a whole fruit is not a wedge.|
@@ -72,13 +72,13 @@ Known includes visibly approximated references. An unspecified zero-calorie soda
 |Recipe|Ingredients with known or approximate nutrition|Unavailable ingredient|
 |---|---|---|
 |Margarita|Tequila, Triple sec, Lime juice|None|
-|Negroni|Gin, Sweet red vermouth|Campari|
+|Negroni|Gin|Campari, Sweet red vermouth|
 |Dry Martini|Gin|Dry vermouth|
 |Cosmopolitan|Citron vodka, Cointreau, Lime juice, Cranberry juice|None|
 |Moscow Mule|Vodka, Lime juice|Ginger beer|
 |Cuba Libre|White rum, Lime juice|Cola|
 |Mimosa|Orange juice, Prosecco|None|
-|Boulevardier|Bourbon whiskey, Sweet red vermouth|Campari|
+|Boulevardier|Bourbon whiskey|Campari, Sweet red vermouth|
 |French 75|Gin, Lemon juice, Sugar syrup, Champagne|None|
 |White Lady|Gin, Triple sec, Lemon juice|None|
 |Sidecar|Cognac, Triple sec, Lemon juice|None|
@@ -87,3 +87,39 @@ Known includes visibly approximated references. An unspecified zero-calorie soda
 |Mojito|White rum, Lime juice, White cane sugar, Soda water|Mint|
 |Whisky Highball|Whisky, Soda water|None|
 |Gin and Tonic|Gin, Tonic water|Lime|
+
+## Per-ingredient alcohol comparison and final ruling
+
+PM ruling B, plan516af621: each stand-in must pass its own energy comparison AND every standard-amount recipe using it must pass the whole-drink alcohol comparison within20%. The ingredient alcohol differences below remain disclosed; they are not an ingredient-level rejection rule under B. Sweet vermouth remains unavailable regardless of its energy result.
+
+|Ingredient|USDA id|USDA alcohol g/100g|Declared g/fl oz|USDA alcohol g/100ml|Published ABV|Published alcohol g/100ml|Difference|Within20%?|Source|
+|---|---|---:|---:|---:|---:|---:|---:|---|---|
+|Triple sec / Cointreau|2710623|21|30|21.303|40%|31.560|32.50%|NO|[Published label/specification](https://www.cointreau.com/fr/fr/faq)|
+|Crème de cassis|2710623|21|30|21.303|15%|11.835|80.00%|NO|[Published label/specification](https://www.eurodistribution.fr/eurodis/fiches-techniques/1Y00-35106.pdf)|
+|Champagne|2710687|9.5|30|9.637|12.5%|9.863|2.29%|YES|[Published label/specification](https://onlineshop.wedl.com/dta.php/vendfiles/wedl/prodspecs/de/051078.pdf)|
+|Prosecco|2710687|9.5|30|9.637|11%|8.679|11.04%|YES|[Published label/specification](https://it.mionetto.com/en/products/luxury-collection/prosecco-doc-treviso-extra-dry-3)|
+|Citron vodka|174818|33.4|27.8|31.397|40%|31.560|0.52%|YES|[Published label/specification](https://www.pernod-ricard.com/en/brands/absolut)|
+|Cognac|174815|33.4|27.8|31.397|40%|31.560|0.52%|YES|[Published label/specification](https://www.remymartin.com/en-uk/collection/vsop/)|
+|Sweet red vermouth|173176|15.3|29.5|15.262|15%|11.835|28.96%|NO|[Published label/specification](https://www.bacardilimited.com/nutrition/martini?brand_locale=en-GL)|
+
+If a person changes a stand-in’s amount, its per-ingredient alcohol error carries through: Triple sec/Cointreau about−32.5%, cassis about+80%, with the existing visible approximation label retained. The standard-amount whole-drink tolerance is not a guarantee for an edited recipe or every manufacturer. No quantities are silently capped or replaced, and no alcohol values are written from manufacturer figures.
+
+Pins freeze reviewed record identity and portion pairs, not nutrient values. Future USDA nutrient changes can flow into later meals through the existing reader/cache; this table is a dated comparison, not a perpetual guarantee.
+
+## Whole-drink alcohol: reference comparison isolating stand-in error, not a measured drink
+
+At each recipe’s standard amounts, published side = Σ(ml × cited ABV/100 ×0.789). Estimated side changes only stand-in terms to Σ(ml/100 × USDA alcohol g/100g × declared g/fl oz ÷29.5735295625). Non-stand-in alcoholic ingredients use the same cited ABV on BOTH sides, cancelling as a common baseline. Juices and simple syrup are assumed0g alcohol on both sides. This does not test the live USDA nutrition of the unchanged ingredients. No drink-level kcal claim is made; energy remains tested per ingredient.
+
+Common baselines: [Patrón Silver tequila40%](https://www.patrontequila.com/faqs.html), [Bombay Sapphire UK gin40%](https://shop.bombaysapphire.com/collections/summer-collection/products/bombay-sapphire), [Yellow Tail Sauvignon Blanc11.5%](https://www.yellowtailwine.com/en-us/faqs/). Representative products are explicit; none asserts all tequilas, gins or white wines have these strengths. Stand-in sources are the per-ingredient tables above. Sources checked2026-12-01.
+
+|Recipe at standard amounts|Stand-ins|Published-reference alcohol g|Estimated-reference alcohol g|Difference|Result|
+|---|---|---:|---:|---:|---|
+|Margarita|Triple sec|22.092|20.041|9.29%|PASS|
+|Cosmopolitan|Citron vodka, Cointreau|17.358|15.754|9.24%|PASS|
+|Mimosa|Prosecco|6.509|7.228|11.04%|PASS|
+|French 75|Champagne|15.386|15.250|0.88%|PASS|
+|White Lady|Triple sec|22.092|19.015|13.93%|PASS|
+|Sidecar|Cognac, Triple sec|22.092|19.959|9.65%|PASS|
+|Kir|Crème de cassis|9.350|10.296|10.13%|PASS|
+
+All seven recipes using the retained stand-ins are covered. Negroni/Boulevardier retain unavailable Campari and sweet vermouth, so no complete alcohol result is asserted for them. No other recipe uses a retained stand-in. The reproducible calculation uses the actual recipe amounts and captured USDA alcohol values in tests/cocktail-reference-comparison.test.mjs and its dated fixture.

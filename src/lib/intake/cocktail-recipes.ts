@@ -227,16 +227,7 @@ export const COCKTAIL_REFERENCES:Readonly<Record<string,CocktailReference>>={
     "unavailable": "No compatible portioned reference was established in the bounded public USDA check."
   },
   "Sweet red vermouth": {
-    "fdcId": 173176,
-    "recordName": "Alcoholic beverage, wine, dessert, sweet",
-    "portion": {
-      "unit": "fl oz",
-      "amount": 1,
-      "gramWeight": 29.5,
-      "description": "undetermined: fl oz"
-    },
-    "checkedAt": "2026-12-01",
-    "approximation": "uses USDA Alcoholic beverage, wine, dessert, sweet; reviewed energy approximation"
+    "unavailable": "The reviewed dessert-wine approximation fails the alcohol comparison; sweet vermouth remains unknown."
   },
   "Campari": {
     "unavailable": "No compatible portioned reference was established in the bounded public USDA check."
