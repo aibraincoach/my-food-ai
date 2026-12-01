@@ -4,9 +4,6 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 export function tileDrinkKey(body:Record<string,unknown>,zone:string):string {
  return createHash('sha256').update(JSON.stringify({tile:body.tile??null,ml:body.ml??null,kind:body.kind??null,custom:body.custom??null,eaten_at:body.eaten_at??null,zone,...(Object.hasOwn(body,'tea_id')?{tea_id:body.tea_id}:{})})).digest('hex');
 }
-export function photoDrinkKey(body:Record<string,unknown>):string {
- return createHash('sha256').update(JSON.stringify({time_zone:body.time_zone,upload_id:body.upload_id,caption:body.caption,eaten_at:body.eaten_at??null,save_as_meal:body.save_as_meal,location:body.location??null,readings:body.readings})).digest('hex');
-}
 export type DrinkReceipt = {postId:string}|{status:number;message_code:ApiMessageCode};
 export async function readDrinkReceipt(admin:SupabaseClient,userId:string,operationId:string,key:string,kind:'tile'|'photo'):Promise<DrinkReceipt|null>{
  const {data,error}=await admin.from('drink_post_operations').select('user_id,kind,request_key,post_id,cancelled').eq('operation_id',operationId).maybeSingle();

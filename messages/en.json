@@ -822,6 +822,7 @@
   "thread": {
     "loadFailed": "Comments could not be loaded.",
     "updateFailed": "The meal could not be updated.",
+    "drinkCorrectionNotExact": "Couldn't apply exactly. Try again.",
     "removeFailedRetry": "The correction could not be removed. Try again.",
     "removeFailed": "The correction could not be removed.",
     "mealComments": "Meal comments",

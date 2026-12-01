@@ -2,6 +2,8 @@
 "use client";
 import {useDetailSecondary} from '@/components/DetailSecondary';
 import {Shimmer} from '@/components/ui/Shimmer';
+import MealDrinkEditSheet from "@/components/MealDrinkEditSheet";
+import { isDrinkItem } from "@/lib/intake/drinks-from-items";
 import {useLocale,useTranslations} from 'next-intl';
 import {useDeviceTimeZone} from '@/components/LocalTime';
 import {imageIdentity} from '@/lib/media/retained-image';
@@ -200,7 +202,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
     </Container>
     {desktopModal&&desktopThread}
     </Container>
-    {selection ? <ItemEditSheet key={selection.key} postId={postId} item={selection.item} box={selection.box} open={!drawing}
+    {selection?.item&&isDrinkItem(selection.item)&&!isAlcoholic(selection.item)?<MealDrinkEditSheet key={selection.key} postId={postId} item={selection.item} index={items.findIndex(item=>item.id===selection.item!.id)} open={!drawing} onClose={()=>setSelection(null)} onSaved={()=>{setSelection(null);setWaiting(true);router.refresh();}}/>:selection ? <ItemEditSheet key={selection.key} postId={postId} item={selection.item} box={selection.box} open={!drawing}
       color={outlineColor(selection.item ? Math.max(0, items.findIndex((item) => item.id === selection.item!.id)) : items.length)}
       onClose={() => setSelection(null)} onAdd={add}
       onDraw={photo ? () => { setOutlines(true); setDrawing(true); } : undefined}
