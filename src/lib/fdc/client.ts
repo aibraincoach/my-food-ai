@@ -167,6 +167,38 @@ function asFoods(payload: unknown): FdcFood[] {
 }
 
 // Cache first; on a miss POST /foods/search and store the raw response.
+// Share the provider pair, not caller traces or cache reads. Distinct cancellation
+// scopes do not inherit another job's timeout or cancellation.
+const inFlightSearches = new Map<string, Promise<[FdcFood[], FdcFood[]]>>();
+const signalIds = new WeakMap<AbortSignal, number>();
+let nextSignalId = 0;
+function sharedSearchCandidates(query: string, signal?: AbortSignal): Promise<[FdcFood[], FdcFood[]]> {
+  if (signal && !signalIds.has(signal)) signalIds.set(signal, ++nextSignalId);
+  const key = JSON.stringify([normalizeQuery(query), fdcApiKey(), traceContext.getStore()?.deadlineAt ?? null, signal ? signalIds.get(signal) : null]);
+  const existing = inFlightSearches.get(key);
+  if (existing) return existing;
+  const pending = (async (): Promise<[FdcFood[], FdcFood[]]> => {
+    const params = new URLSearchParams({ api_key: fdcApiKey() });
+    const fetchCandidates = async (searchQuery: string, dataType: string[]) => {
+      const response = await fdcFetch(`${FDC_BASE_URL}/foods/search?${params.toString()}`, {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({query:searchQuery,dataType,pageSize:FDC_SEARCH_PAGE_SIZE}), signal,
+      });
+      if (!response.ok) throw new ApiError(response.status, await response.text(), `fdc: search failed with ${response.status}.`);
+      try { return asFoods(await response.json()); }
+      catch (error) {
+        if (error instanceof SyntaxError) throw new ApiError(502, "", "fdc: search failed with 502.");
+        throw error;
+      }
+    };
+    const strict = strictGenericQuery(query);
+    return Promise.all([fetchCandidates(query.trim(), FDC_SEARCH_DATA_TYPES), strict ? fetchCandidates(strict, FDC_GENERIC_DATA_TYPES) : Promise.resolve([])]);
+  })();
+  inFlightSearches.set(key, pending);
+  void pending.finally(() => { if (inFlightSearches.get(key) === pending) inFlightSearches.delete(key); }).catch(() => {});
+  return pending;
+}
+
 // Throws on transport errors and on FDC 429/5xx (requeueable); a 400
 // fails at once.
 export async function searchFoods(
@@ -186,22 +218,7 @@ export async function searchFoods(
   if(cached?.kind===FDC_SEARCH_CACHE_KIND&&cached.query===normalized&&Array.isArray(cached.payload?.foods))return recordCall("fdc", {query,source:"cache",catalogVersion:FDC_SEARCH_CACHE_KIND}, async()=>((cached.payload!.foods as unknown[]).map(decodeCacheFood)), foods=>({text:{source:"cache",...foodSearchTrace(foods)}}));
   // Earlier caches lack strict generic candidates and aliases; never reuse them.
   return recordCall("fdc", { query, source:"network" }, async () => {
-  const params = new URLSearchParams({ api_key: fdcApiKey() });
-  const fetchCandidates = async (searchQuery: string, dataType: string[]) => {
-    const response = await fdcFetch(`${FDC_BASE_URL}/foods/search?${params.toString()}`, {
-      method: "POST", headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({query:searchQuery,dataType,pageSize:FDC_SEARCH_PAGE_SIZE}), signal,
-    });
-    if (!response.ok) throw new ApiError(response.status, await response.text(), `fdc: search failed with ${response.status}.`);
-    try { return asFoods(await response.json()); }
-    catch (error) {
-      if (error instanceof SyntaxError) throw new ApiError(502, "", "fdc: search failed with 502.");
-      throw error;
-    }
-  };
-  const broad = await fetchCandidates(query.trim(), FDC_SEARCH_DATA_TYPES);
-  const strict = strictGenericQuery(query);
-  const generic = strict ? await fetchCandidates(strict, FDC_GENERIC_DATA_TYPES) : [];
+  const [broad, generic] = await sharedSearchCandidates(query, signal);
   // Broad ordering and every broad identity survive; strict generic hits add coverage.
   const merged = new Map(broad.map(food => [food.fdcId, food]));
   for (const food of generic) {
