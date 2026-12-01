@@ -1,6 +1,6 @@
 # Local trace weight evidence (#1482)
 
-Migration 0090 is additive and requires the writers after 0084 and 0087. It pins all 16 nutrition writer bodies before replacing them, preserving existing fences and function attributes. Neither held migration is edited. Only the approved retention-function portion is removed from unapplied 0086. Production apply and app release need separate orders; these local results authorize neither.
+Migration 0090 is additive and requires the writers after 0084 and 0087. It pins all 16 nutrition writer bodies before replacing them, preserving existing fences and function attributes. Neither held migration is edited. Only the approved retention-function portion is removed from unapplied 0086, including its rollback so that a later rollback cannot restore the obsolete retention rule. Production apply and app release need separate orders; these local results authorize neither.
 
 Nutrition rows now hold selected/copied source, matcher version, name and reference. Uncertified old meals remain hints only. A service-role wrapper commits the open-identify-failed fact with the existing fenced analysis transaction. Prior reuse and meal detail no longer read model_calls. No historical facts are backfilled.
 
