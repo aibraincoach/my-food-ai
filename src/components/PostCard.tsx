@@ -7,7 +7,7 @@ import type {Locale} from '@/i18n/locales';
 import {formatEnergy,formatNumber} from '@/i18n/format';
 import {captureFailureText} from '@/lib/posts/capture-failure';
 import { failureMessageKey } from "@/lib/worker/failure-message";
-import Link from "next/link";
+import Link from "@/components/DeferredPrefetchLink";
 import {uploadManager,type UploadState} from "@/lib/posts/upload-manager";
 import {pendingUploadLine} from "@/lib/posts/pending-upload-line";
 import {UploadMedia,UploadMenu} from "./UploadingPost";

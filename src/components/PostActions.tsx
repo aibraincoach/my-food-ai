@@ -1,6 +1,6 @@
 'use client';
 import {useTranslations} from 'next-intl';
-import Link from 'next/link';
+import Link from '@/components/DeferredPrefetchLink';
 import {useEffect,useRef,useState} from 'react';
 import {tokens} from '@/lib/theme/tokens';
 import ThumbsFeedback from '@/components/ThumbsFeedback';

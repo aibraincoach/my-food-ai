@@ -5,7 +5,7 @@ import type {Locale} from '@/i18n/locales';
 import {formatEnergy,formatNumber} from '@/i18n/format';
 import {feedPhotoSrcSet,firstPhotoSources,firstPhotoUpgrade,registerFirstPhoto,finishFirstPhoto,FEED_PHOTO_SIZES} from '@/lib/posts/feed-photo-url';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
-import Link from 'next/link';
+import Link from '@/components/DeferredPrefetchLink';
 import {useRouter} from 'next/navigation';
 import DoubleTap from '@/components/DoubleTap';
 import {imageIdentity,retainedImageUrl} from '@/lib/media/retained-image';
