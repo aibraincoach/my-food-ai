@@ -1,6 +1,6 @@
 'use client';
 import {useTranslations} from 'next-intl';
-import Link from 'next/link';
+import Link from '@/components/DeferredPrefetchLink';
 import {usePathname,useRouter} from 'next/navigation';
 import {useEffect,useState} from 'react';
 import SavedMealsButton from '@/components/SavedMealsButton';

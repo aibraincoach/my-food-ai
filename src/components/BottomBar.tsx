@@ -2,7 +2,7 @@
 import {useTranslations} from 'next-intl';
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/DeferredPrefetchLink";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import Avatar from "@/components/Avatar";
