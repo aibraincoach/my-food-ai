@@ -1,7 +1,8 @@
 import type{SupabaseClient}from'@supabase/supabase-js';
 import type{NamedPost}from'./analyze';
 import type{CocktailMatch,RecipeIngredient}from'@/lib/intake/cocktail-recipes';
-import{resolveFoodMatchDetailed}from'@/lib/fdc/match';
+import{COCKTAIL_REFERENCES}from'@/lib/intake/cocktail-recipes';
+import{selectedResolution}from'@/lib/nutrition/resolution';
 import{getFoodById}from'@/lib/fdc/client';
 import{nutritionBasis,scaleNutrition,type ScaledNutrition}from'@/lib/fdc/nutrients';
 import{gramsFromDeclaredPortion}from'@/lib/nutrition/units';
@@ -19,15 +20,19 @@ export function recipePortionText(i:RecipeIngredient):string{
 export async function resolveCocktailIngredient(admin:SupabaseClient,i:RecipeIngredient,signal:AbortSignal):Promise<{scaled:ScaledNutrition;grams:number|null;portionText:string;resolution:NutritionResolution|null}>{
  const portionText=recipePortionText(i);
  if(i.amount===null&&i.zeroKcal)return{scaled:{calories:0,proteinG:0,carbsG:0,fatG:0,fibreG:0,sugarG:0,sodiumMg:0,micronutrients:[],sourceRef:'recipe:soda-water',foodCategory:'water'},grams:null,portionText,resolution:null};
- const match=await resolveFoodMatchDetailed(admin,i.name,'',signal,{allowVolume:true});
- const unknown=(detail:string)=>({scaled:scaleNutrition(null,null,{code:'no_match',detail,foodCategory:i.alcoholic?'liquor and cocktails':match.food?.foodCategory??undefined}),grams:null,portionText:i.unit==='sprig'?'amount not specified (mint)':portionText,resolution:null});
- if(!match.food)return unknown('No checked nutrition reference was found for this recipe ingredient.');
- const food=await getFoodById(admin,match.food.fdcId,signal,{requireDeclaredPortions:true});
+ const pin=COCKTAIL_REFERENCES[i.name];
+ const unknown=(detail:string)=>({scaled:scaleNutrition(null,null,{code:'no_match',detail,foodCategory:i.alcoholic?'liquor and cocktails':undefined}),grams:null,portionText:i.unit==='sprig'?'amount not specified (mint)':portionText,resolution:null});
+ if(!pin||'unavailable'in pin)return unknown(pin&&'unavailable'in pin?pin.unavailable:'Recipe reference has not been verified.');
+ const detail=await getFoodById(admin,pin.fdcId,signal,{requireDeclaredPortions:true});
+ if(detail.description!==pin.recordName)return unknown('The pinned USDA record identity changed; nutrition is unavailable.');
+ const verified=detail.declaredPortions?.find(p=>p.unit===pin.portion.unit&&p.amount===pin.portion.amount&&p.gramWeight===pin.portion.gramWeight&&p.description===pin.portion.description);
+ if(!verified)return unknown('The pinned USDA declared portion changed or is absent; nutrition is unavailable.');
  if(i.amount===null||i.unit==='unspecified')return unknown('The recipe does not specify this ingredient amount.');
- const quantity=gramsFromDeclaredPortion(i.amount,i.unit,food.declaredPortions??[]);
+ const quantity=gramsFromDeclaredPortion(i.amount,i.unit,[verified]);
  if(!quantity)return unknown('The USDA reference declares no weight for this recipe quantity; nutrition is unknown.');
+ const food=pin.approximation?{...detail,approximation:{kind:'closest' as const,basis:pin.approximation}}:detail;
  // Record the actual USDA pair used, not an assumed beverage density.
  console.info('Recipe USDA portion',{fdcId:food.fdcId,unit:i.unit,amount:i.amount,portion:quantity.portion,grams:quantity.grams});
  const scaled=i.unit==='ml'&&nutritionBasis(food)==='ml'?scaleNutrition(food,i.amount,null,'ml'):scaleNutrition(food,quantity.grams);
- return{scaled:{...scaled,...(i.alcoholic?{foodCategory:'liquor and cocktails'}:{})},grams:quantity.grams,portionText,resolution:match.resolution??null};
+ return{scaled:{...scaled,...(i.alcoholic?{foodCategory:'liquor and cocktails'}:{})},grams:quantity.grams,portionText,resolution:selectedResolution(i.name,String(pin.fdcId))};
 }
