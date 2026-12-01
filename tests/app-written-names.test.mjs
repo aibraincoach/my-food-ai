@@ -64,3 +64,10 @@ test('stored cards switch EN / JA / EN without translating personal or printed c
  assert.deepEqual(japanese.items.map(i=>i.name),[person+'（不明なカクテル）','ワイン（ラベル読み取り不可）',wine.name,'Domaine Réserve 2021']);
  assert.deepEqual(localizeCardData(japanese,'en',cardTranslators('en')).items.map(i=>i.name),items.map(i=>i.name));
 });
+
+test('combined drink headings localize every proven app name beside identical-literal controls',()=>{
+ const items=[cocktail,wine,{name:wine.name,source_ref:'unavailable:no_match:ordinary'}].map((item,n)=>({...facts,...item,id:String(n),portion_grams:null}));
+ const source={kind:'drink',items};const card=cardDataFromRow(source,'ja',cardTranslators('ja'));
+ assert.equal(card.drinkLabel,person+'（不明なカクテル） · ワイン（ラベル読み取り不可） · Wine (label unreadable)');
+ assert.equal(localizeCardData(card,'en',cardTranslators('en')).drinkLabel,items.map(i=>i.name).join(' · '));
+});
