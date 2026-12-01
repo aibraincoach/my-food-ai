@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as photo from '../src/lib/posts/feed-photo-url.ts';
-const url='/p/33333333-3333-4333-8333-333333333333_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_1080.webp';
+const url='/p/33333333-3333-4333-8333-333333333333_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_v2_1080.webp';
 test('the first photo reader supplies exactly one fixed 320 first-frame candidate',()=>{
  assert.equal(typeof photo.firstPhotoSources,'function');
  const sources=photo.firstPhotoSources(url);
