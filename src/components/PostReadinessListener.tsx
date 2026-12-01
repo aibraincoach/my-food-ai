@@ -176,7 +176,7 @@ export default function PostReadinessListener() {
         event: "*", schema: "public", table: "posts", filter: `user_id=eq.${userId}`,
       }, ({ new: row }) => {
         if (live && channelUser === userId && "id" in row && typeof row.id === "string" && "status" in row && typeof row.status === "string") {
-          const detailOwned=!window.dispatchEvent(new CustomEvent("post-readiness", {cancelable:true,detail: {id: row.id}}));
+          const detailOwned=!window.dispatchEvent(new CustomEvent("post-readiness", {cancelable:true,detail: {id: row.id,row}}));
           settle(row.id, row.status,true,false,detailOwned);
         }
       }).subscribe((status) => {
