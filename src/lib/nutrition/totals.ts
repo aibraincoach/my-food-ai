@@ -158,6 +158,7 @@ export function sumMicronutrients(items: {name?:string;micronutrients:StoredNutr
 }
 
 export interface CurrentItem extends NutritionLike {
+  resolution?: import('./resolution').NutritionResolution|null;
   gtin?: string | null;
   not_eaten_grams?: number | null;
   not_eaten_calories?:number|null;

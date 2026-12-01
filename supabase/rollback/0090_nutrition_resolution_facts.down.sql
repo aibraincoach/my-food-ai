@@ -18,7 +18,8 @@ do $guard$ declare expected record;actual text;begin
 ('public.persist_analysis_initial(uuid,jsonb,jsonb)','aff64736d56743ae2ad908f00d2a4ce8'),
 ('public.copy_owned_saved_meal(uuid,timestamp with time zone)','93f5d51020b38b17f6f7eae92979c19a'),
 ('public.correct_barcode_item(uuid,uuid,text,text,numeric,text,jsonb,jsonb)','8f33a4756b61d08d0e3adbb9b728b998'),
-('public.correct_barcode_item(uuid,uuid,text,text,numeric,text,jsonb)','ce5addc37d40b12001bbb25c0955f8a4')) as pins(signature,body_md5) loop
+('public.correct_barcode_item(uuid,uuid,text,text,numeric,text,jsonb)','ce5addc37d40b12001bbb25c0955f8a4'),
+('public.retention_trace_candidates(timestamp with time zone)','95a66b3748d7c9aa5726f1699de1e439')) as pins(signature,body_md5) loop
  select md5(prosrc) into actual from pg_proc where oid=to_regprocedure(expected.signature);
  if actual is distinct from expected.body_md5 then raise exception '0090 rollback writer changed: %',expected.signature using errcode='22023';end if;
  end loop;
@@ -614,25 +615,19 @@ begin
   update public.posts set status = 'ready' where id = p_post_id;
 end;
 $function$;
-CREATE OR REPLACE FUNCTION public.retention_trace_candidates(p_now timestamp with time zone)
- RETURNS TABLE(id uuid, rule text, kind text, day date, started_at timestamp with time zone)
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
+create or replace function public.retention_trace_candidates(p_now timestamptz)
+returns table (id uuid, rule text, kind text, day date, started_at timestamptz)
+language sql stable security definer set search_path = public, pg_temp as $$
   select c.id, 'older_45d', c.kind, (c.started_at at time zone 'UTC')::date, c.started_at
   from public.model_calls c
   where c.started_at < p_now - interval '45 days'
     and not (c.kind = 'fdc' and c.error is null and c.fdc_id > 0 and exists (
       select 1 from public.post_items i join public.item_nutrition n on n.post_item_id = i.id
       where i.post_id = c.post_id and i.superseded_at is null and n.source_ref = c.fdc_id::text))
-    and not (c.kind = 'mext' and c.error is null and exists (
-      select 1 from public.post_items i join public.item_nutrition n on n.post_item_id = i.id
-      where i.post_id = c.post_id and i.superseded_at is null and n.source_ref = c.reference_ref))
     -- A pre-0032 NULL host is not proof of the Baseten exception.
     and not coalesce((c.kind = 'spark_identify' and c.host = 'baseten' and c.error is not null and exists (
       select 1 from public.posts p where p.id = c.post_id and p.identify_host = 'meta')), false)
-$function$;
+$$;
 CREATE OR REPLACE FUNCTION public.persist_analysis_initial(p_post_id uuid, p_items jsonb, p_message jsonb)
  RETURNS void
  LANGUAGE plpgsql
