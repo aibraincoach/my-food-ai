@@ -1,3 +1,4 @@
+import { loadPhoto } from "@/lib/pipeline/photo-loader";
 import {nutritionTranslator} from '@/i18n/nutrition';
 // Stored English remains unchanged until #1219.
 const locale='en',tn=nutritionTranslator(locale);
@@ -35,7 +36,7 @@ const remainder:JobHandler=async(admin,job)=>{
 export async function replayRemainder(admin:import('@supabase/supabase-js').SupabaseClient,storagePath:string,items:import('@/lib/nutrition/totals').CurrentItem[]){
  if(!items.length)throw Error('No foods were available for the not-eaten estimate.');
  if(items.some(item=>item.portion_grams==null))throw Error('A meal portion was unavailable for the not-eaten estimate.');
- const {data:blob,error:downloadError}=await admin.storage.from('media').download(storagePath);
+ const {data:blob,error:downloadError}=await loadPhoto(admin, storagePath);
  if(downloadError||!blob)throw ioError('Not-eaten photo could not be opened.',downloadError);
  const estimates=await readRemainder(new Uint8Array(await blob.arrayBuffer()),items.map((item,index)=>({index,name:item.name,grams:toNumber(item.portion_grams)})));
  const rows=items.map((item,index)=>{

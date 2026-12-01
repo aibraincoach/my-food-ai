@@ -1,3 +1,4 @@
+import { loadPhoto } from "@/lib/pipeline/photo-loader";
 import {writePendingNames} from './pending-items';
 import { readLabelFromPhotos, labelNutrition } from "@/lib/meta/label";
 import { ApiError, ioError } from "@/lib/worker/errors";
@@ -17,7 +18,6 @@ import {
 } from "@/lib/meta/spark";
 import { uploadSelectedMasks } from "./selected-masks";
 
-const BUCKET = "media";
 
 export interface SegmentedRegion extends FoodRegion {
   maskPath: string;
@@ -70,9 +70,7 @@ export async function loadFirstPhoto(
   if (!post || !isOwnedPhotoPath(media.storage_path, post.user_id, postId)) {
     throw new Error("analyze: photo path does not belong to this meal.");
   }
-  const { data: blob, error: downloadError } = await supabase.storage
-    .from(BUCKET)
-    .download(media.storage_path);
+  const { data: blob, error: downloadError } = await loadPhoto(supabase, media.storage_path);
   if (downloadError || !blob) {
     // The client uploads after the post exists. A missing object in the first minute is the upload still in
     // flight, so the job is retried with the usual backoff; a genuinely missing photo still fails after that.
@@ -244,7 +242,7 @@ export async function analyzePost(
   if(extraError)throw ioError('Additional meal photos could not be read.',extraError,extraStatus);
   for(const [index,entry] of (extraMedia??[]).entries()){
     if(!isOwnedPhotoPath(entry.storage_path,post.user_id,postId))throw Error('Additional photo does not belong to this meal.');
-    const {data:blob,error}=await supabase.storage.from(BUCKET).download(entry.storage_path);
+    const {data:blob,error}=await loadPhoto(supabase, entry.storage_path);
     if(error||!blob)throw ioError('Additional meal photo could not be opened.',error);
     const bytes=new Uint8Array(await blob.arrayBuffer());
     const regions=await segmentFoodRegions(bytes,'image/jpeg',entry.width??0,entry.height??0);
