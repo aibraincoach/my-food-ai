@@ -1,3 +1,4 @@
+import {fixtureCache} from './fixtures/fdc-cache-envelope.mjs';
 // node --import tsx --env-file=<disposable-local-env> --test tests/composer-drinks-route.test.mjs
 // Built local app plus scripted Meta/storage fixture; no production endpoints.
 import test from 'node:test';
@@ -46,7 +47,7 @@ test('composer identify enforces caps and ownership, caches one model call, and 
  const hourOf=offset=>{const hour=new Date(Date.now()+offset*3600000);hour.setUTCMinutes(0,0,0);return hour.toISOString();};
  let capped=[hourOf(0),hourOf(1)];const written=new Set(capped);
  const prior=checked(await db.from('user_call_hits').select('*').eq('user_id',user.id).in('route',['post','drink_identify']).in('hour',capped));
- const cacheQuery='fdc-search-v3:coca cola';
+ const cacheQuery='fdc-search-v4:coca cola';
  const priorCache=checked(await db.from('fdc_cache').select('*').eq('query',cacheQuery));
  const stages=[];
  const request=(path,body,session=cookie)=>fetch(origin+path,{method:'POST',headers:{Cookie:session,'Content-Type':'application/json'},body:JSON.stringify({time_zone:'UTC',...body}),signal:AbortSignal.timeout(15000)});
@@ -110,7 +111,7 @@ test('composer identify enforces caps and ownership, caches one model call, and 
   const copied=await request('/api/drinks/identify',{upload_id:changedManifestId,position:0});assert.equal(copied.status,200);assert.equal(await count(),before+1);assert.equal(await hits(),1,'retrying a competing claim reuses the result without spending');
   // A reference with caffeine but no convertible portion stays unknown; it
   // must never turn into the 32mg cola fallback or a guessed calorie number.
-  checked(await db.from('fdc_cache').upsert({query:cacheQuery,response:{kind:'fdc-search-v3',query:'coca cola',payload:{foods:[{fdcId:990040,description:'Beverages, carbonated, cola, regular',foodCategory:'Soft drinks',dataType:'SR Legacy',foodNutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:42},{nutrientId:1003,nutrientName:'Protein',unitName:'G',value:0},{nutrientId:1004,nutrientName:'Fat',unitName:'G',value:0},{nutrientId:1005,nutrientName:'Carbohydrate',unitName:'G',value:10},{nutrientId:1057,nutrientName:'Caffeine',unitName:'MG',value:9}]}]}}},{onConflict:'query'}));
+  checked(await db.from('fdc_cache').upsert({query:cacheQuery,response:fixtureCache({kind:'fdc-search-v3',query:'coca cola',payload:{foods:[{fdcId:990040,description:'Beverages, carbonated, cola, regular',foodCategory:'Soft drinks',dataType:'SR Legacy',foodNutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:42},{nutrientId:1003,nutrientName:'Protein',unitName:'G',value:0},{nutrientId:1004,nutrientName:'Fat',unitName:'G',value:0},{nutrientId:1005,nutrientName:'Carbohydrate',unitName:'G',value:10},{nutrientId:1057,nutrientName:'Caffeine',unitName:'MG',value:9}]}]}})},{onConflict:'query'}));
   await fetch(model+'/__fixture',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"mode":"cola"}'});
   const colaStage=await stage('03'),colaResponse=await request('/api/drinks/identify',{upload_id:colaStage,position:0}),cola=await colaResponse.json();assert.equal(colaResponse.status,200,JSON.stringify(cola));assert.ok(Math.abs(cola.drinks[0].caffeineMg-29.7)<1e-9);
   const half=await request('/api/drinks/post',{operation_id:randomUUID(),owner_id:user.id,upload_id:colaStage,caption:'Half a cola',save_as_meal:false,location:null,readings:[{reading_id:cola.id,selections:[{index:0,ml:165}]}]});assert.equal(half.status,201,JSON.stringify(await half.json()));

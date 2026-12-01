@@ -17,10 +17,10 @@ with items as (
   select distinct source_ref as fdc_id from items where source_ref ~ '^[1-9][0-9]*$'
 ), cache_foods as (
   -- query is the fdc_cache PRIMARY KEY. Do not expand the shared search cache.
-  select coalesce(c.response->'payload'->>'fdcId', c.response->>'fdcId') as fdc_id,
-         coalesce(c.response->'payload'->>'description', c.response->>'description') as description
+  select c.response->'payload'->>'fdcId' as fdc_id,
+         c.response->'payload'->>'description' as description
   from public.fdc_cache c
-  where c.query = any(array(select 'fdc-detail:' || fdc_id from needed_ids))
+  where c.query = any(array(select 'fdc-detail-v2:' || fdc_id from needed_ids))
 ), described0 as (
   select it.*,
          coalesce((select m->'approximation'->>'basis' from jsonb_array_elements(case when jsonb_typeof(it.micro) = 'array' then it.micro else '[]'::jsonb end) m

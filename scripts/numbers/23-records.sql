@@ -30,10 +30,10 @@ with meal_page as materialized (
   select distinct source_ref as fdc_id from foods where source_ref ~ '^[1-9][0-9]*$'
 ), cache_foods as (
   -- query is the fdc_cache PRIMARY KEY. Do not expand the shared search cache.
-  select coalesce(c.response->'payload'->>'fdcId', c.response->>'fdcId') as fdc_id,
-         coalesce(c.response->'payload'->>'description', c.response->>'description') as description
+  select c.response->'payload'->>'fdcId' as fdc_id,
+         c.response->'payload'->>'description' as description
   from public.fdc_cache c
-  where c.query = any(array(select 'fdc-detail:' || fdc_id from needed_ids))
+  where c.query = any(array(select 'fdc-detail-v2:' || fdc_id from needed_ids))
 )
 , records as (select f.user_id,f.meal_id,f.at,json_build_object(
 
