@@ -1,4 +1,5 @@
 import styles from './wine-styles.json';
+export const CHAMPAGNE_TYPICAL_ABV=12;
 export type WineColour='red'|'white'|'rose'|'sparkling';
 export type WineLabel={producer:string|null;wine_name:string|null;vintage:string|null;grape_or_style:string|null;abv:number|null;printed_colour:WineColour|null};
 export type WineMetadata={styleKey:string|null;printedStyle:string|null;printedAbv:number|null;printedColour:WineColour|null;abvSource:'printed'|'typical'|'unknown';labelReadable:boolean};
@@ -13,7 +14,7 @@ const normalize=(v:string)=>v.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCas
 export const WINE_STYLES=styles;
 export function wineStyle(value:string|null){return value?styles.find(s=>s.aliases.some(a=>normalize(a)===normalize(value)))??null:null;}
 export function wineName(label:WineLabel){return label.producer&&label.wine_name?[label.producer,label.wine_name,label.vintage].filter(Boolean).join(' '):'Wine (label unreadable)';}
-export function wineVolume(caption:string|null){return /half[ -]?bottle|ハーフボトル/i.test(caption??'')?375:/\bbottle\b|ボトル/i.test(caption??'')?750:150;}
+export function wineVolume(caption:string|null){return /half[ -]?bottle|ハーフボトル/i.test(caption??'')?375:(/^(?:(?:a|one|whole)\s+)?bottle(?:\s+of\b.*)?[.!。]?$/i.test((caption??'').trim())||/^(?:ワイン)?ボトル(?:1本|一本)?[。！]?$/u.test((caption??'').trim()))?750:150;}
 export function wineMetadata(label:WineLabel):WineMetadata{
  const style=wineStyle(label.grape_or_style);
  return{styleKey:style?.key??null,printedStyle:label.grape_or_style,printedAbv:label.abv,printedColour:label.printed_colour,abvSource:label.abv!==null?'printed':style?.key==='champagne'?'typical':'unknown',labelReadable:!!(label.producer&&label.wine_name)};

@@ -4,7 +4,7 @@ The existing identify request transcribes nullable printed fields for each wine 
 
 Printed producer + wine + vintage form the item name. Either missing producer or wine name displays Wine (label unreadable), without inventing a brand. Text shorter than two characters is unreadable; ABV outside 5–25% is unknown. Known grape/style names select the reviewed colour table; an unlisted style uses only an explicitly printed colour. With neither, nutrition is unavailable. There is no colour inference from appearance.
 
-Amounts are 150 ml by default, 750 ml for a bottle, 375 ml for half a bottle (EN/JA captions). The selected USDA colour reference supplies estimated calories/macros from its own verified declared volume weight. Millilitres are never treated as grams. Existing volume edits preserve wine provenance and scale the stored amounts; no new SQL or writer is added.
+Amounts are 150 ml by default, 750 ml for an explicit bottle-only caption or “a bottle of …”, 375 ml for half a bottle (EN/JA captions). The selected USDA colour reference supplies estimated calories/macros from its own verified declared volume weight. Millilitres are never treated as grams. The ml form emits a fixed-template correction carrying source index, exact name and ml. The worker rejects a different name, missing/different ml or missing/duplicate source index before persistence, using the existing visible exactness error. Compliant edits preserve wine provenance and scale the stored amounts by the ml ratio, ignoring a model mass guess. Ordinary text corrections retain the previous behavior. No new SQL or writer is added.
 
 |Colour|Reviewed USDA id and record|Declared portion|
 |---|---|---|

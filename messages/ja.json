@@ -848,7 +848,8 @@
     "commentOrCorrect": "コメントまたは修正",
     "commentPlaceholder": "コメントまたは修正…",
     "sendComment": "コメントを送信",
-    "drinkChanged": "飲み物を変更：{name}、{ml} ml、カフェイン {mg} mg"
+    "drinkChanged": "飲み物を変更：{name}、{ml} ml、カフェイン {mg} mg",
+    "wineVolumeChanged": "ワインを変更：{name}、{ml} ml"
   },
   "hints": {
     "hintCapture": "説明の入力だけでも記録できます",
