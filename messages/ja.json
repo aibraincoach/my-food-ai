@@ -165,7 +165,7 @@
     "sourcePartial": "{food}の一部の栄養素：出典が記録されていません",
     "sourceUnrecorded": "出典が記録されていない食品：{foods}",
     "caffeineUnavailable": "カフェイン量は不明",
-    "sourceRecipe": "レシピより"
+    "sourceRecipe": "レシピ"
   },
   "metadata": {
     "description": "食べたものを、写真、文章、または音声で記録できます。目標や評価なしで、栄養を確認できます。"
