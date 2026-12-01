@@ -1216,5 +1216,96 @@
         }
       }
     ]
+  },
+  {
+    "fdcId": 174852,
+    "description": "Beverages, carbonated, cola, regular",
+    "dataType": "SR Legacy",
+    "foodPortions": [
+      {
+        "id": 95019,
+        "gramWeight": 492,
+        "sequenceNumber": 4,
+        "amount": 1,
+        "modifier": "drink, small (16 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 95022,
+        "gramWeight": 1353,
+        "sequenceNumber": 7,
+        "amount": 1,
+        "modifier": "drink, extra large (44 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 95016,
+        "gramWeight": 30.7,
+        "sequenceNumber": 1,
+        "amount": 1,
+        "modifier": "fl oz",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 95017,
+        "gramWeight": 370,
+        "sequenceNumber": 2,
+        "amount": 1,
+        "modifier": "can or bottle (12 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 95021,
+        "gramWeight": 984,
+        "sequenceNumber": 6,
+        "amount": 1,
+        "modifier": "drink, large (32 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 95020,
+        "gramWeight": 676,
+        "sequenceNumber": 5,
+        "amount": 1,
+        "modifier": "drink, medium (22 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 95018,
+        "gramWeight": 492,
+        "sequenceNumber": 3,
+        "amount": 1,
+        "modifier": "can or bottle (16 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      }
+    ]
   }
 ]

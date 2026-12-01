@@ -1,7 +1,7 @@
 import type{DeclaredPortion}from'@/lib/nutrition/units';
 // Ingredient facts from the cited recipe specifications; checked 2026-12-01.
 // Garnishes and ice are excluded. A published count never implies a gram weight.
-export const COCKTAIL_RECIPE_VERSION='2026-12-01.2';
+export const COCKTAIL_RECIPE_VERSION='2026-12-01.3';
 export type RecipeIngredient={name:string;amount:number|null;unit:'ml'|'tsp'|'sprig'|'wedge'|'unspecified';zeroKcal?:true;alcoholic?:true};
 export type CocktailRecipe={id:string;name:string;ja:string;aliases:readonly string[];source:string;checkedAt:string;ingredients:readonly RecipeIngredient[]};
 const SPIRITS=new Set(['Tequila','Triple sec','Gin','Campari','Sweet red vermouth','Dry vermouth','Citron vodka','Cointreau','Vodka','White rum','Prosecco','Bourbon whiskey','Champagne','Cognac','Dry white wine','Crème de cassis','Coffee liqueur','Whisky']);
@@ -222,7 +222,17 @@ export const COCKTAIL_REFERENCES:Readonly<Record<string,CocktailReference>>={
     "checkedAt": "2026-12-01"
   },
   "Ginger beer": {"unavailable": "No verified nutrition reference with a declared serving weight is available."},
-  "Cola": {"unavailable": "No verified nutrition reference with a declared serving weight is available."},
+  "Cola": {
+  "fdcId": 174852,
+  "recordName": "Beverages, carbonated, cola, regular",
+  "portion": {
+    "unit": "fl oz",
+    "amount": 1,
+    "gramWeight": 30.7,
+    "description": "undetermined: fl oz"
+  },
+  "checkedAt": "2026-12-01"
+},
   "Dry vermouth": {
     "unavailable": "No verified nutrition reference with a declared serving weight is available."
   },

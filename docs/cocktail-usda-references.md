@@ -16,7 +16,7 @@ USDA kcal/100ml = kcal/100g × declared grams per fl oz / 29.5735295625. Relativ
 |Cognac|174815; 231; 27.8|217.15|224|3.06%|PASS; [Rémy Martin VSOP40%](https://www.remymartin.com/en-uk/collection/vsop/)|
 |Sweet red vermouth|173176; 160; 29.5|159.60|145|10.07%|PASS; [Martini Rosso15%,87kcal/60ml ×100](https://www.bacardilimited.com/nutrition/martini?brand_locale=en-GL)|
 
-Campari and dry vermouth remain unknown: no reviewed compatible portioned record meeting the approved comparison. Mint has no verified sprig weight; lime has no verified wedge weight. Ginger beer and cola also remain unknown: no compatible portioned record established in the closed request budget. These unavailable items remain in the meal; known ingredients are summed.
+Campari and dry vermouth remain unknown: no reviewed compatible portioned record meeting the approved comparison. Mint has no verified sprig weight; lime has no verified wedge weight. Ginger beer remains unknown: the funded targeted search returned multiple branded exact-name products but no compatible unbranded ginger-beer record; no brand was guessed. Cola is now pinned to the reviewed regular generic record174852 after the funded supplement. These unavailable items remain in the meal; known ingredients are summed.
 
 Sweet wine173176 is the PM-reviewed tie-break between2710692 (FNDDS) and173176 (SR Legacy), choosing SR Legacy for its numeric portion format. Its explicit1fl oz/29.5g pair and160kcal/100g pass the energy-only check against Martini Rosso145kcal/100ml, but the final ruling keeps sweet vermouth UNKNOWN: the Campari recipes cannot support a complete alcohol comparison. No ambiguous automated choice was made.
 
@@ -45,7 +45,7 @@ US customary: fl oz29.5735295625ml; tbsp14.78676478125ml; cup236.5882365ml; tsp4
 |White cane sugar|746784 Sugars, granulated|1 tsp = 4g; teaspoon|Known|
 |Sugar syrup|2710278 Simple syrup|1 tbsp = 20g; 1 tablespoon|Known|
 |Ginger beer|—|—|UNKNOWN: no verified portioned record within the closed request budget.|
-|Cola|—|—|UNKNOWN: no verified portioned record within the closed request budget.|
+|Cola|174852 Beverages, carbonated, cola, regular|1 fl oz = 30.7g; undetermined: fl oz|Known|
 |Dry vermouth|—|—|UNKNOWN: No compatible portioned reference was established in the bounded public USDA check.|
 |Sweet red vermouth|173176 reviewed but rejected|1 fl oz = 29.5g; undetermined: fl oz|UNKNOWN under final ruling B|
 |Campari|—|—|UNKNOWN: No compatible portioned reference was established in the bounded public USDA check.|
@@ -59,7 +59,7 @@ US customary: fl oz29.5735295625ml; tbsp14.78676478125ml; cup236.5882365ml; tsp4
 |Citron vodka|174818 Alcoholic beverage, distilled, vodka, 80 proof|1 fl oz = 27.8g; undetermined: fl oz|Approximation|
 |Cognac|174815 Alcoholic beverage, distilled, all (gin, rum, vodka, whiskey) 80 proof|1 fl oz = 27.8g; undetermined: fl oz|Approximation|
 
-All USDA record/portion checks and published-page checks dated2026-12-01. Public API total97 requests:63 initial +12detail +12targeted +3last details +6energy/search +1reviewed sweet detail. The98 ceiling is closed; no additional USDA calls. Candidate/portion evidence is not model-choice accuracy. No real model or app database calls.
+All USDA record/portion checks and published-page checks dated2026-12-01. Public API total102 requests:97 in the initial reviewed packet plus5 in the explicitly funded mixer supplement below. The final104 ceiling is closed; no additional USDA calls. Candidate/portion evidence is not model-choice accuracy. No real model or app database calls.
 
 ## Cache and parser
 
@@ -76,7 +76,7 @@ Known includes visibly approximated references. An unspecified zero-calorie soda
 |Dry Martini|Gin|Dry vermouth|
 |Cosmopolitan|Citron vodka, Cointreau, Lime juice, Cranberry juice|None|
 |Moscow Mule|Vodka, Lime juice|Ginger beer|
-|Cuba Libre|White rum, Lime juice|Cola|
+|Cuba Libre|White rum, Cola, Lime juice|None|
 |Mimosa|Orange juice, Prosecco|None|
 |Boulevardier|Bourbon whiskey|Campari, Sweet red vermouth|
 |French 75|Gin, Lemon juice, Sugar syrup, Champagne|None|
@@ -123,3 +123,13 @@ Common baselines: [Patrón Silver tequila40%](https://www.patrontequila.com/faqs
 |Kir|Crème de cassis|9.350|10.296|10.13%|PASS|
 
 All seven recipes using the retained stand-ins are covered. Negroni/Boulevardier retain unavailable Campari and sweet vermouth, so no complete alcohol result is asserted for them. No other recipe uses a retained stand-in. The reproducible calculation uses the actual recipe amounts and captured USDA alcohol values in tests/cocktail-reference-comparison.test.mjs and its dated fixture.
+
+## Funded mixer supplement — 2026-12-01
+
+PM16:45Z authorized up to6 more public USDA requests: one broad/strict search pair and one detail per mixer. Used5 (four search requests, one cola detail), cumulative102; the stated104 ceiling is now closed. No retry,429, model or app database access. No request spent merely to reach the ceiling. Complete search responses and detail energy/portions are retained in USDA-MIXERS-SEARCH.json and USDA-MIXERS-DETAIL.json.
+
+Ginger beer:22 eligible exact-name branded hits, no compatible generic ginger beer. Generic beer, root beer and a whole Moscow Mule are different foods; no branded product was silently chosen. Ships unavailable with the existing plain note. No ginger-beer detail request spent because the candidate was unresolved.
+
+Cola: reviewed [SR Legacy174852, regular carbonated cola](https://fdc.nal.usda.gov/food-details/174852/nutrients). Selected the explicitly regular, unbranded record, preferring its precise description/numeric portion to broad FNDDS cola; excluded diet/decaffeinated/flavoured versions and mixed alcoholic drinks. Its full detail declares1 US fl oz =30.7g; energy42kcal/100g, alcohol0g/100g, caffeine9mg/100g. Cuba Libre’s120ml uses that declared pair (about124.59g;52.32kcal), no assumed density or manufacturer choice. This does not alter the seven alcohol stand-in comparisons.
+
+Existing hydration rule explains Margarita’s15ml day fluid: src/lib/intake/drinks-from-items.ts:63 makes the tequila/triple-sec intake rows alcoholic; hydration.ts:162 excludes alcohol from day drinksMl, and :224 excludes it from card ml. Lime contributes15ml. These exclusions already exist on1503 base293f66b9; unchanged here.
