@@ -18,28 +18,23 @@ test('frozen preview receives drawn pixels before full-quality JPEG encoding beg
 });
 
 import {mock} from 'node:test';
-for(const blocked of ['paint','encode','still'])test(`one 3-second frame deadline covers a stalled ${blocked}`,async()=>{
- const previous={document:globalThis.document,HTMLMediaElement:globalThis.HTMLMediaElement,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,ImageCapture:globalThis.ImageCapture};
+for(const blocked of ['paint','encode'])test(`one 3-second frame deadline covers a stalled ${blocked}`,async()=>{
+ const previous={document:globalThis.document,HTMLMediaElement:globalThis.HTMLMediaElement,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame};
  const frames=[];let encodes=0;
  mock.timers.enable({apis:['setTimeout']});
  globalThis.document={createElement:()=>({getContext:()=>({drawImage(){}}),toBlob(){encodes++;}})};
  globalThis.HTMLMediaElement={HAVE_CURRENT_DATA:2};globalThis.requestAnimationFrame=fn=>{frames.push(fn);return frames.length;};globalThis.cancelAnimationFrame=()=>{};
- globalThis.ImageCapture=class{takePhoto(){return new Promise(()=>{});}};
  try{
-  const pending=grabFrame({readyState:2,videoWidth:320,videoHeight:240,srcObject:{getVideoTracks:()=>[{}]}},blocked==='paint'?()=>{}:undefined,blocked==='still');
+  const pending=grabFrame({readyState:2,videoWidth:320,videoHeight:240,srcObject:{getVideoTracks:()=>[{}]}},blocked==='paint'?()=>{}:undefined);
   let settled=false;const outcome=pending.then(()=>{settled=true;return 'resolved';},e=>{settled=true;return e.failure?showFailure(e.failure):e.message;});
   mock.timers.tick(2999);await Promise.resolve();assert.equal(settled,false);
   mock.timers.tick(1);await Promise.resolve();await Promise.resolve();assert.equal(settled,true,'a missing callback must not keep the shutter busy forever');
   assert.match(await outcome,/timed out/);assert.equal(encodes,blocked==='encode'?1:0,'no silent fallback encode');
  }finally{mock.timers.reset();for(const[k,v]of Object.entries(previous)){if(v===undefined)delete globalThis[k];else globalThis[k]=v;}}
 });
-test('a failed supported still capture fails visibly without switching to video encoding',async()=>{
- const previous={document:globalThis.document,HTMLMediaElement:globalThis.HTMLMediaElement,ImageCapture:globalThis.ImageCapture};let encodes=0;
- globalThis.document={createElement:()=>({getContext:()=>({drawImage(){}}),toBlob(callback){encodes++;callback(new Blob(['fallback']));}})};globalThis.HTMLMediaElement={HAVE_CURRENT_DATA:2};globalThis.ImageCapture=class{async takePhoto(){throw Error('native capture failed');}};
- try{await assert.rejects(grabFrame({readyState:2,videoWidth:320,videoHeight:240,srcObject:{getVideoTracks:()=>[{}]}},undefined,true),/native capture failed/);assert.equal(encodes,0);}finally{for(const[k,v]of Object.entries(previous)){if(v===undefined)delete globalThis[k];else globalThis[k]=v;}}
-});
-test('a supported still capture keeps its image and never starts a second encoder',async()=>{
- const previous={document:globalThis.document,HTMLMediaElement:globalThis.HTMLMediaElement,ImageCapture:globalThis.ImageCapture};const still=new Blob(['native full resolution'],{type:'image/jpeg'});let encodes=0;
- globalThis.document={createElement:()=>({getContext:()=>({drawImage(){}}),toBlob(){encodes++;}})};globalThis.HTMLMediaElement={HAVE_CURRENT_DATA:2};globalThis.ImageCapture=class{async takePhoto(){return still;}};
- try{assert.equal(await grabFrame({readyState:2,videoWidth:320,videoHeight:240,srcObject:{getVideoTracks:()=>[{}]}},undefined,true),still);assert.equal(encodes,0);}finally{for(const[k,v]of Object.entries(previous)){if(v===undefined)delete globalThis[k];else globalThis[k]=v;}}
+
+test('a failed JPEG encode reports the existing capture error',async()=>{
+ const previous={document:globalThis.document,HTMLMediaElement:globalThis.HTMLMediaElement};
+ globalThis.document={createElement:()=>({getContext:()=>({drawImage(){}}),toBlob(callback){callback(null);}})};globalThis.HTMLMediaElement={HAVE_CURRENT_DATA:2};
+ try{await assert.rejects(grabFrame({readyState:2,videoWidth:320,videoHeight:240}),e=>e.failure.code==='error_08a16b6b46a5');}finally{for(const[k,v]of Object.entries(previous)){if(v===undefined)delete globalThis[k];else globalThis[k]=v;}}
 });

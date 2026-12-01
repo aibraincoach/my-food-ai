@@ -505,7 +505,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
       selectedPhotoRef.current = true;
       const blob = await grabFrame(videoRef.current,!forPost&&mode==='photo'?frame=>{
         if(mountedRef.current){setCameraPreview(frame);setComposer(true);}
-      }:undefined,true);
+      }:undefined);
       if (mountedRef.current) await addFiles([new File([blob], "meal.jpg", { type: blob.type || "image/jpeg" })]);
     } catch {
       if (mountedRef.current) {setError(t('error_7cca119e551e'));if(!forPost&&mode==='photo')setComposer(shotsRef.current.length>0);}

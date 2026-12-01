@@ -87,7 +87,7 @@ export async function openCamera(initialFacing: Facing): Promise<Camera> {
   return camera;
 }
 
-export async function grabFrame(video: HTMLVideoElement, onFrame?: (frame: HTMLCanvasElement) => void, preferStill = false): Promise<Blob> {
+export async function grabFrame(video: HTMLVideoElement, onFrame?: (frame: HTMLCanvasElement) => void): Promise<Blob> {
   if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) {
     throw new CaptureFailureError({code:'error_92aab0c25492'});
   }
@@ -101,7 +101,7 @@ export async function grabFrame(video: HTMLVideoElement, onFrame?: (frame: HTMLC
       for (const frame of frames) globalThis.cancelAnimationFrame?.(frame);
       if (error) reject(error); else resolve(blob!);
     };
-    // One deadline covers both the paint yield and whichever capture API is supported.
+    // One deadline covers the frozen preview paint and encoding the same tap frame.
     const timer = setTimeout(() => finish(new CaptureFailureError({code:'error_36a165957524'})), 3000);
     const capture = async () => {
       const canvas = document.createElement("canvas");
@@ -119,15 +119,6 @@ export async function grabFrame(video: HTMLVideoElement, onFrame?: (frame: HTMLC
         });
       }
       if (settled) return;
-      if (preferStill) {
-        const track = (video.srcObject as MediaStream | null)?.getVideoTracks?.()[0];
-        const Capture = (globalThis as unknown as {ImageCapture?: new(track: MediaStreamTrack) => {takePhoto(): Promise<Blob>}}).ImageCapture;
-        if (track && Capture) {
-          const still = await new Capture(track).takePhoto();
-          if (!still.size || !still.type.startsWith('image/')) throw new CaptureFailureError({code:'error_08a16b6b46a5'});
-          return still;
-        }
-      }
       return new Promise<Blob>((resolve, reject) => canvas.toBlob(
         blob => blob ? resolve(blob) : reject(new CaptureFailureError({code:'error_08a16b6b46a5'})), "image/jpeg", 0.95
       ));
