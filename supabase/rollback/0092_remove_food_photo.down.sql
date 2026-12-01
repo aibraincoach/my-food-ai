@@ -1,4 +1,8 @@
 begin;
+do $$ begin
+ if md5((select prosrc from pg_proc where oid='public.owner_remove_post_data(text,uuid,text[])'::regprocedure))<>'acf8c46abf5fdea8ec663064c40a9ee7' then raise exception 'Current removal function changed; review rollback again';end if;
+end $$;
+drop function public.persist_food_photo_correction(uuid,uuid,uuid[],jsonb,text,jsonb,uuid[],uuid[]);
 drop function public.persist_food_removal_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,text,jsonb);
 alter table public.posts drop column removal_analysis_base;
 create or replace function public.owner_remove_post_data(p_action text,p_id uuid,p_paths text[] default '{}') returns boolean

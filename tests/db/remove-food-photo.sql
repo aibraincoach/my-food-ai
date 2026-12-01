@@ -1,6 +1,6 @@
 begin;
 do $test$
-declare u uuid:=gen_random_uuid(); stranger uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); a uuid; b uuid; c uuid; leftover uuid; j uuid; j2 uuid; food_ids uuid[]; base jsonb; item jsonb; result boolean;
+declare u uuid:=gen_random_uuid(); stranger uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); a uuid; b uuid; c uuid; leftover uuid; j uuid; j2 uuid; added uuid; expected uuid[]; added_base jsonb; food_ids uuid[]; base jsonb; item jsonb; result boolean;
 begin
  insert into auth.users(id)values(u),(stranger);insert into public.profiles(id,handle)values(u,'remove-'||u),(stranger,'other-'||stranger);
  insert into public.posts(id,user_id,caption,status)values(p,u,'Three-photo meal','ready');
@@ -26,9 +26,36 @@ begin
  if not result or (select removal_analysis_base from public.posts where id=p) is distinct from base then raise exception 'Base not committed with final rows';end if;
  if (select count(*) from public.current_post_items where post_id=p)<>1 then raise exception 'Wrong rebuilt foods';end if;
  if public.persist_food_removal_rebuild(p,j,'{}','{}',array[leftover],jsonb_build_array(item),'Removed food.',base) then raise exception 'Rebuild retry duplicated revision';end if;
+ -- A known attachment refreshes the raw base through the original writer's sequence fence.
+ insert into public.post_media(post_id,kind,not_eaten,storage_path,position,width,height)values(p,'photo',false,u||'/'||p||'/4.jpg',4,320,240) returning id into added;
+ insert into public.jobs(post_id,kind,status,payload)values(p,'correct','running',jsonb_build_object('photo_added',true,'added_media_id',added,'post_ownership',true,'correction_from_sequence',1,'correction_pending_ids','[]'::jsonb)) returning id into j2;
+ update public.posts set active_job_id=j2 where id=p;
+ select array_agg(id) into expected from public.current_post_items where post_id=p;
+ select array_agg(id order by id) into food_ids from public.post_media where post_id=p and kind='photo' and not not_eaten;
+ added_base:=jsonb_build_object('rows',jsonb_build_array(item),'food_photo_ids',to_jsonb(food_ids));
+ update public.jobs set payload=jsonb_set(payload,'{correction_from_sequence}','999') where id=j2;
+ begin perform public.persist_food_photo_correction(p,j2,expected,jsonb_build_array(item),'Food added.',added_base,'{}',array[leftover]);raise exception 'Wrong sequence accepted';exception when sqlstate 'PT409' then null;end;
+ if (select removal_analysis_base from public.posts where id=p) is distinct from base then raise exception 'Failed sequence changed base';end if;
+ update public.jobs set payload=jsonb_set(payload,'{correction_from_sequence}','1') where id=j2;
+ item:=item||'{"not_eaten_grams":12,"not_eaten_calories":12}'::jsonb;
+ if not public.persist_food_photo_correction(p,j2,expected,jsonb_build_array(item),'Food added.',added_base,'{}',array[leftover]) then raise exception 'Known food addition not published';end if;
+ if not exists(select 1 from public.current_post_items where post_id=p and not_eaten_grams=12 and not_eaten_calories=12) then raise exception 'Added-food replay metadata lost';end if;
+ if (select removal_analysis_base from public.posts where id=p) is distinct from added_base then raise exception 'Added food base not committed';end if;
+ if public.persist_food_photo_correction(p,j2,expected,jsonb_build_array(item),'Food added.',added_base,'{}',array[leftover]) then raise exception 'Addition retry duplicated revision';end if;
+ if has_function_privilege('authenticated','public.persist_food_photo_correction(uuid,uuid,uuid[],jsonb,text,jsonb,uuid[],uuid[])','execute') or has_function_privilege('anon','public.persist_food_photo_correction(uuid,uuid,uuid[],jsonb,text,jsonb,uuid[],uuid[])','execute') then raise exception 'Added-food wrapper leaked execute';end if;
+ -- The other known transition, unmarking leftovers, can refresh an existing base.
+ update public.post_media set not_eaten=false where id=leftover;
+ insert into public.jobs(post_id,kind,status,payload)values(p,'recompute','running','{"reason":"media_removed","media_unmarked":true,"post_ownership":true}') returning id into j2;
+ update public.posts set active_job_id=j2 where id=p;
+ select array_agg(id) into expected from public.current_post_items where post_id=p;
+ select array_agg(id order by id) into food_ids from public.post_media where post_id=p and kind='photo' and not not_eaten;
+ added_base:=jsonb_build_object('rows',jsonb_build_array(item),'food_photo_ids',to_jsonb(food_ids));
+ if not public.persist_food_removal_rebuild(p,j2,expected,'{}','{}',jsonb_build_array(item),'Unmarked food.',added_base) then raise exception 'Known unmark refresh not published';end if;
+ if (select removal_analysis_base from public.posts where id=p) is distinct from added_base then raise exception 'Unmarked food base not committed';end if;
+ update public.post_media set not_eaten=true where id=leftover;
  insert into public.jobs(post_id,kind,status,payload)values(p,'recompute','running','{"reason":"correction_reverted","post_ownership":true}') returning id into j2;
  update public.posts set active_job_id=j2 where id=p;
- delete from public.post_media where id=c;
+ delete from public.post_media where id in(c,added);
  begin perform public.persist_food_removal_rebuild(p,j2,'{}','{}',array[leftover],'[]','Mismatch.',null);raise exception 'Mismatched base accepted';exception when sqlstate 'PT409' then null;end;
  update public.posts set status='ready' where id=p;
  begin perform public.remove_post_media(a);raise exception 'Last food photo removed';exception when sqlstate 'PT409' then null;end;

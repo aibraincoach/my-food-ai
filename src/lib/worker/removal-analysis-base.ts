@@ -30,3 +30,7 @@ export async function freshRemovalAnalysisBase(admin:SupabaseClient,postId:strin
  });
  return {food_photo_ids:[...foodIds].sort(),rows};
 }
+
+export function removalBaseItems(base:RemovalAnalysisBase):CurrentItem[]{
+ return base.rows.map(row=>({...row,...row.nutrition,id:crypto.randomUUID(),source:'model' as const,not_eaten_grams:null,not_eaten_calories:null,not_eaten_count_text:null}));
+}
