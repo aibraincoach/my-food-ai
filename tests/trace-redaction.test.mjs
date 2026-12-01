@@ -59,3 +59,8 @@ test("passwords are redacted as keys, in serialized JSON, in quoted assignments 
   }
   assert.match(traceText("Caption: password=hunter2, then rice and beans"), /credential omitted/);
 });
+
+test('every trace field is capped while the readable beginning survives',async()=>{
+ const {traceText,TRACE_TEXT_LIMIT}=await import('../src/lib/trace/record.ts');
+ const text=traceText({note:'meal '+ 'x'.repeat(10000)});assert.equal(TRACE_TEXT_LIMIT,512);assert.equal(text.length,TRACE_TEXT_LIMIT);assert.ok(text.startsWith('{"note":"meal '));
+});

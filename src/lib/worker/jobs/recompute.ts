@@ -51,7 +51,7 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
       const match = await resolveFoodMatchDetailed(admin,item.name,context.caption??"",signal,{approximate:true});
       const n = scaleNutrition(match.food, item.portion_grams == null ? null : toNumber(item.portion_grams), match.unavailable);
       return {
-        post_item_id: item.id, calories: n.calories, protein_g: n.proteinG,
+        resolution:match.resolution??null, post_item_id: item.id, calories: n.calories, protein_g: n.proteinG,
         carbs_g: n.carbsG, fat_g: n.fatG, fibre_g: n.fibreG, sugar_g: n.sugarG,
         sodium_mg: n.sodiumMg, micronutrients: n.micronutrients, source_ref: n.sourceRef, food_category: n.foodCategory ?? null,
       };

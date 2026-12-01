@@ -10,7 +10,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getCurrentItems, type CurrentItem } from "@/lib/nutrition/totals";
 import { latestRevision, toFeedPost, type PostRow as FeedRow, type FeedPost } from "@/lib/posts/feed";
 import { smallFeedPhotoUrl } from "@/lib/posts/feed-photo-url";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 export type ItemBox = { left: number; top: number; right: number; bottom: number };
 export type DetailItem = Omit<CurrentItem, "box"> & { box: ItemBox | null; maskUrl: string | null };
@@ -109,9 +108,9 @@ export async function editPostItem(admin: SupabaseClient, postId: string, userId
 
 export async function getPostDetail(supabase: SupabaseClient, postId: string, zone = "UTC") {
   const baseFields = "id,user_id,caption,eaten_at,status,analysis_initialized_at,servings,source_post_id,created_at,fail_reason,agent_token_id,agent_tokens(name),needs_input";
-  type PostRow = FeedRow & {analysis_initialized_at:string|null;servings:number;source_post_id:string|null;needs_input:unknown;identify_model:string|null;identify_host:string|null};
+  type PostRow = FeedRow & {analysis_initialized_at:string|null;servings:number;source_post_id:string|null;needs_input:unknown;identify_model:string|null;identify_host:string|null;open_identify_failed:boolean};
   // #1102: one read with the identify columns (migration 0032). A failed read fails the page; it is not retried without them.
-  const postResult = await supabase.from("posts").select(`${baseFields},identify_model,identify_host`).is("deleted_at", null).eq("id",postId).maybeSingle<PostRow>();
+  const postResult = await supabase.from("posts").select(`${baseFields},identify_model,identify_host,open_identify_failed`).is("deleted_at", null).eq("id",postId).maybeSingle<PostRow>();
   const { data: post, error } = postResult;
   if (error) throw new Error("Meal could not be loaded.");
   if (!post) return null;
@@ -127,16 +126,8 @@ export async function getPostDetail(supabase: SupabaseClient, postId: string, zo
   const maskPaths = current.map(item => item.mask_path).filter((path): path is string => Boolean(path));
   const signPaths = maskPaths;
   const identification = post.identify_model && post.identify_host ? { model: post.identify_model, host: post.identify_host } : null;
-  const openFailurePromise = identification?.host === "meta"
-    ? createAdminClient().from("model_calls").select("id").eq("post_id", postId).eq("host", "baseten").eq("kind", "spark_identify").not("error", "is", null).limit(1).abortSignal(AbortSignal.timeout(8000)).maybeSingle()
-    : Promise.resolve({ data: null, error: null });
-  // Only masks need signed URLs. Displayed photos use their immutable sized identities.
-  const [signed, openFailureResult] = await Promise.all([
-    signPaths.length ? supabase.storage.from("media").createSignedUrls(signPaths, 3600) : Promise.resolve(null),
-    openFailurePromise,
-  ]);
-  const { data: openFailure, error: openFailureError } = openFailureResult;
-  if (openFailureError) throw new Error("Meal identification could not be loaded.");
+  // Only masks need signed URLs; the fallback fact commits with the analysis.
+  const signed=signPaths.length?await supabase.storage.from("media").createSignedUrls(signPaths,3600):null;
   const maskUrls = new Map((signed?.data ?? []).filter(entry => entry.signedUrl).map(entry => [entry.path, entry.signedUrl]));
   const items: DetailItem[] = current.map(item => ({
     ...item,
@@ -158,7 +149,7 @@ export async function getPostDetail(supabase: SupabaseClient, postId: string, zo
     const original=slide.kind==='photo'?byId.get(slide.id):null;
     return original?{...slide,url:original.url,previewUrl:original.previewUrl,width:original.width,height:original.height}:slide;
   });
-  return { post, photo, photos, slides, items, identification: identification ?? null, openFallback: Boolean(openFailure), card, isDrink: hydrated.kind === "drink" && hydrated.drinkSource !== "item", ...hydrated,
+  return { post, photo, photos, slides, items, identification: identification ?? null, openFallback: Boolean(post.open_identify_failed&&identification?.host==="meta"), card, isDrink: hydrated.kind === "drink" && hydrated.drinkSource !== "item", ...hydrated,
     // Stored/transport card wording remains English until #1219; viewers localize on read.
     cardData: cardDataFromRow({ ...post, items, ...hydrated },'en',{t:cardTranslator('en'),tn:nutritionTranslator('en')}) };
 }

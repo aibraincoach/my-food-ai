@@ -33,7 +33,7 @@ export async function resolvePortionNutrition(admin: SupabaseClient, postId: str
   const {data:prior,error,status}=await priorQuery.maybeSingle();
   if(error)throw ioError('Prior item could not be read.',error,status);
   if(!prior||prior.name!==name)return null;
-  const nutritionQuery=admin.from('item_nutrition').select('post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category').eq('post_item_id',priorId);
+  const nutritionQuery=admin.from('item_nutrition').select('post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,resolution').eq('post_item_id',priorId);
   if(signal)nutritionQuery.abortSignal(signal);
   const {data:row,error:nutritionError,status:nutritionStatus}=await nutritionQuery.maybeSingle();
   if(nutritionError)throw ioError('Prior nutrition could not be read.',nutritionError,nutritionStatus);
@@ -46,7 +46,7 @@ export async function resolvePortionNutrition(admin: SupabaseClient, postId: str
     const id=Number(nutrition.source_ref);
     const food=await getFoodById(admin,id,signal);
     const approximation=foodApproximation(nutrition);
-    return storedNutrition(scaleNutrition(approximation&&food?{...food,approximation}:food,grams==null?null:toNumber(grams)),priorId);
+    return {...storedNutrition(scaleNutrition(approximation&&food?{...food,approximation}:food,grams==null?null:toNumber(grams)),priorId),resolution:nutrition.resolution??null};
    }
    return rescalePortionNutrition(nutrition,prior.portion_grams,grams,prior.portion_text,portionText);
   }
