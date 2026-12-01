@@ -15,7 +15,9 @@ const cleanup: JobHandler = async (admin, job) => {
       const {data:claimed,error:claimError,status:claimStatus}=await admin.from('post_media').select('id').or(`id.eq.${job.payload.removed_media_id},storage_path.in.(${paths.join(',')})`).limit(1);
       if(claimError)throw ioError('Removed photo references could not be checked.',claimError,claimStatus);
       if(claimed?.length)return;
-      const {error}=await admin.storage.from('media').remove([...paths, ...storedPhotoPaths(paths.find(path => !path.endsWith('.feed.jpg'))!)]);
+      const masks=job.payload.mask_paths??[];
+      if(!Array.isArray(masks)||!masks.every(mask=>typeof mask==='string'&&new RegExp(`^${prefix}/masks/(?:[a-f0-9-]{36}/)?[0-9]+[.]png$`).test(mask)))throw Error('Invalid removed-photo masks.');
+      const {error}=await admin.storage.from('media').remove([...paths, ...storedPhotoPaths(paths.find(path => !path.endsWith('.feed.jpg'))!),...masks]);
       if(error)throw ioError('Removed photo could not be deleted.',error);
       return;
     }

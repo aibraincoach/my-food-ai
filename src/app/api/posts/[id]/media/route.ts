@@ -31,13 +31,14 @@ export async function POST(request:Request,context:{params:Promise<{id:string}>}
 export async function DELETE(request:Request,{params}:{params:Promise<{id:string}>}){
  const client=await createClient();const {data:{user}}=await client.auth.getUser();
  if(!user)return NextResponse.json({message_code: "route_ac6a88b19530"},{status:401});
+ const capped=await capUser(user.id,'correct');if(capped)return capped;
  const {id}=await params;const mediaId=new URL(request.url).searchParams.get('media_id');
  if(!isUuid(id)||!isUuid(mediaId))return Response.json({message_code:"unknownFailure"},{status:404});
  const {data:photo,error:readError}=await client.from('post_media').select('id').eq('id',mediaId).eq('post_id',id).maybeSingle();
  if(readError)return NextResponse.json({message_code: "route_ddbbbee9f719"},{status:503});
  if(!photo)return Response.json({message_code:"unknownFailure"},{status:404});
  const {data,error}=await client.rpc('remove_post_media',{p_media_id:mediaId});
- if(error)return NextResponse.json({message_code: "route_0c82f1c92275"},{status:503});
+ if(error)return NextResponse.json({message_code:error.code==='PT409'?'lastFoodPhotoRemovalRefused':'route_0c82f1c92275'},{status:error.code==='PT409'?409:503});
  if(!data)return Response.json({message_code:"unknownFailure"},{status:404});
  after(async()=>{try{await fetch(new URL('/api/jobs/tick',request.url),{cache:'no-store',signal:AbortSignal.timeout(10000)});}catch{/* Durable wake retries. */}});
  return new Response(null,{status:204});

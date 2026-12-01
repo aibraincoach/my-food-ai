@@ -609,7 +609,7 @@
     "mealPhotos": "食事の写真",
     "mealPhotoNumber": "食事の写真 {number}",
     "leftoversPhotoMenu": "食べ残しの写真メニュー",
-    "removeThisPhoto": "この写真を削除",
+    "removeThisPhoto": "写真を削除",
     "unmarkLeftovers": "食べ残しの設定を解除",
     "replacePhoto": "写真を差し替える",
     "removePhotoExplanation": "削除すると、残りの写真で投稿を再解析します。記録は、撮影された食事全体になります：{whole}。",
@@ -618,7 +618,6 @@
     "addAPhoto": "写真を追加",
     "previousSlide": "前のスライド",
     "nextSlide": "次のスライド",
-    "leftoversPhotoRemoved": "食べ残しの写真を削除しました",
     "leftoversUnmarked": "食べ残しの設定を解除しました",
     "sharperPhotoFailed": "より鮮明な写真を読み込めませんでした。",
     "mealPhotoFailed": "食事の写真を読み込めませんでした。",
@@ -646,7 +645,10 @@
     "failureDatabaseBusy": "食品データベースが混み合っていました。1分ほど待ってから、もう一度お試しください。",
     "failureAnalysisRefused": "解析サービスがこのリクエストを拒否しました。もう一度お試しください。",
     "failureMeal": "この食事を解析できませんでした。もう一度お試しください。",
-    "itemCaffeineUnavailable": "{name} · カフェイン量は不明"
+    "itemCaffeineUnavailable": "{name} · カフェイン量は不明",
+    "confirmPhotoRemoval": "この写真を削除し、残りの写真から食事を再計算しますか？",
+    "confirmPhotoRemovalAction": "確認",
+    "lastFoodPhoto": "食事の写真を少なくとも1枚残してください。"
   },
   "postMenu": {
     "captionSaveFailed": "説明を保存できませんでした。",
@@ -1326,7 +1328,8 @@
     "route_18a223594571": "食品の詳細が無効です。",
     "captionSaveFailed": "説明を保存できませんでした。",
     "monthlyDrinksLoadFailed": "月間の飲み物を読み込めませんでした。",
-    "captureZoneRequired": "この食事を保存するには、有効なタイムゾーンが必要です。"
+    "captureZoneRequired": "この食事を保存するには、有効なタイムゾーンが必要です。",
+    "lastFoodPhotoRemovalRefused": "食事の写真を少なくとも1枚残してください。"
   },
   "nutrition": {
     "summaryMeal": "摂取：{hasCount, select, yes {{count} · } other {}}{calories} kcal{hasDrink, select, yes { · 飲んだ量 {ml} ml{hasCaffeine, select, yes { · カフェイン {caffeine} mg} other {}}} other {}} · たんぱく質 {protein} g · 炭水化物 {carbs} g · 脂質 {fat} g{hasWater, select, yes { · 水分 {water} ml} other {}}{hasGap, select, yes { · {gap}} other {}}{hasLeftovers, select, yes { · 食べ残し：{leftovers} g} other {}}",
