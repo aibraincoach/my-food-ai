@@ -36,7 +36,7 @@ test('caption-only grid uses current known nutrition and identifies omissions, n
  assert.equal(meal.photoUrl,null);assert.equal(meal.calories,257.6);assert.deepEqual(new Set(nutritionGaps(sumNutrition(meal.items)).map(gap=>gap.name)),new Set(['coffee']));
  assert.ok(sumNutrition(meal.items).missing.fibre_g.includes('toast'));
  assert.equal(meal.items.length,2);assert.equal(posts.find(p=>p.id==='drink').isDrink,true);
- assert.equal(posts.find(p=>p.id===photoPost).photoUrl,`/api/media/feed/${owner}/${photoPost}/${photoId}/v2.webp`);
+ assert.equal(posts.find(p=>p.id===photoPost).photoUrl,`/api/media/feed/${owner}/${photoPost}/${photoId}/sharp-v2-1080.webp`);
  assert.ok(!calls.some(c=>c.sign));
  assert.equal(calls.filter(c=>c.table==='current_post_items').length,1);assert.equal(calls.filter(c=>c.table==='item_nutrition').length,1);assert.equal(calls.filter(c=>c.table==='intake_logs').length,1);
  assert.deepEqual(calls.find(c=>c.table==='posts').filters,[['deleted_at',null],['user_id',owner]]);

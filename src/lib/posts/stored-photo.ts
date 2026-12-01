@@ -1,5 +1,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {serviceMediaStore,streamingUserMediaStore} from '@/lib/media/store/supabase-server';
+import {serviceWriteMediaStore,userWriteMediaStore} from '@/lib/media/store/write-server';
+import {MAX_ORIGINAL_PHOTO_BYTES} from '@/lib/media/photo-limits';
 import type {MediaPrincipal} from '@/lib/media/store/types';
 import {MAX_ORIGINAL_SOURCE_BYTES, readFeedSource, resizeSharpPhoto, waitForFeedPhoto} from './feed-photo';
 
@@ -21,7 +23,7 @@ async function readBounded(response: Response, limit: number): Promise<Buffer> {
 }
 async function readStored(response: Response): Promise<Buffer> {
   if (!response.ok) { await response.body?.cancel(); throw Error('Stored photo unavailable'); }
-  const bytes = await readBounded(response, 600_000);
+  const bytes = await readBounded(response, MAX_ORIGINAL_PHOTO_BYTES);
   if (bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WEBP') throw Error('Expected WebP');
   return bytes;
 }
@@ -31,13 +33,13 @@ export async function storedSharpPhoto(db: SupabaseClient, original: string, wid
   const path = storedPhotoPath(original, width);
   const context = {origin: process.env.NEXT_PUBLIC_SUPABASE_URL!, headers, request: fetch};
   const store = principal.kind === 'service' ? serviceMediaStore(db, context) : streamingUserMediaStore(db, principal.userId, context);
-  const read = async (object: string, maxBytes = 600_000) => {
+  const read = async (object: string, maxBytes = MAX_ORIGINAL_PHOTO_BYTES) => {
     const result = await store.get(object, {maxBytes, signal});
     if (result.error) throw result.error;
     return result.data;
   };
   const copy = async (): Promise<Buffer | null> => {
-    const cached = await store.get(path, {maxBytes: 600_000, signal});
+    const cached = await store.get(path, {maxBytes: MAX_ORIGINAL_PHOTO_BYTES, signal});
     if (cached.error?.kind === 'missing') return null;
     if (cached.error) throw cached.error;
     return readStored(cached.data);
@@ -52,11 +54,12 @@ export async function storedSharpPhoto(db: SupabaseClient, original: string, wid
     const source = await readFeedSource(await read(original, MAX_ORIGINAL_SOURCE_BYTES), MAX_ORIGINAL_SOURCE_BYTES);
     const output = await resizeSharpPhoto(source, width);
     signal.throwIfAborted();
-    const {error} = await store.put(path, output, {contentType: 'image/webp', cacheControl: '31536000', upsert: false});
+    const writer=principal.kind==='service'?await serviceWriteMediaStore(db):await userWriteMediaStore(db,principal.userId);
+    const {error} = await writer.put(path, output, {contentType: 'image/webp', cacheControl: '31536000', upsert: false});
     if (error) {
       // Concurrent first readers may both render; only one may create the object.
       // Serve the winner's bytes instead of replacing an immutable stored copy.
-      if (error.kind === 'exists') return readStored(await read(path));
+      if (error.kind === 'exists') {const winner=await readStored(await read(path));if(!winner.equals(output))throw Error('Immutable photo copy bytes differ');return winner;}
       throw error;
     }
     signal.throwIfAborted();

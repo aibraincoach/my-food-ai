@@ -6,9 +6,9 @@ import fs from 'node:fs';
 const source=fs.readFileSync(new URL('../public/sw.js',import.meta.url),'utf8');
 const OWNER='10000000-0000-4000-8000-000000000001',OTHER='20000000-0000-4000-8000-000000000002';
 const FIRST='30000000-0000-4000-8000-000000000003',SECOND='40000000-0000-4000-8000-000000000004';
-const MEDIA='mfa-media-v2',CONTROL='mfa-media-control-v1';
+const MEDIA='mfa-media-v3',CONTROL='mfa-media-control-v1';
 const image=`https://storage.example/storage/v1/object/sign/media/${OWNER}/post/photo.feed.jpg`;
-const resized=`https://app.example/api/media/feed/${OWNER}/${FIRST}/${SECOND}/v1.webp`;
+const resized=`https://app.example/api/media/feed/${OWNER}/${FIRST}/${SECOND}/sharp-v2-1080.webp`;
 function worker({stores=new Map(),mediaPut,setTimer=setTimeout,active=false,build="test-build",windows=[]}={}) {
  const handlers=new Map(),lifetimes=[];let fetched=0,fetcher=async()=>new Response(`image-${++fetched}`,{status:200});
  const keyOf=key=>typeof key==='string'?key:key.url;
@@ -37,9 +37,9 @@ test('immutable resized feed photos match only the exact same-origin UUID route 
  const w=worker();await w.authenticate();
  assert.equal(await(await w.request(resized)).text(),'image-1');
  assert.equal(await(await w.request(resized)).text(),'image-1');assert.equal(w.fetches(),1);
- for(const invalid of [resized.replace('app.example','foreign.example'),resized+'?token=capability',resized+'?width=50',resized+'/',resized.replace('/v1.webp','/v3.webp'),resized.replace(FIRST,'not-a-post'),resized.replace(SECOND,'not-a-media'),resized.replace(OWNER,'not-an-owner'),resized.replace('/feed/','/feed/extra/')])assert.equal(await w.request(invalid),null,invalid);
+ for(const invalid of [resized.replace('app.example','foreign.example'),resized+'?token=capability',resized+'?width=50',resized+'/',resized.replace('/sharp-v2-1080.webp','/v3.webp'),resized.replace(FIRST,'not-a-post'),resized.replace(SECOND,'not-a-media'),resized.replace(OWNER,'not-an-owner'),resized.replace('/feed/','/feed/extra/')])assert.equal(await w.request(invalid),null,invalid);
  assert.equal(await w.request(resized,{method:'POST'}),null);
- assert.equal(await(await w.request(resized.replace('/v1.webp','/v2.webp'))).text(),'image-2');
+ assert.equal(await(await w.request(resized.replace('/sharp-v2-1080.webp','/sharp-v2-640.webp'))).text(),'image-2');
  assert.equal(await(await w.request(resized)).text(),'image-1');
  assert.equal(w.stores.get(MEDIA).size,2,'immutable versions never alias each other');
 });
@@ -219,13 +219,13 @@ test('logout while navigation waits prevents serving the cached shell after its 
 
 test('density-specific copies remain distinct and owner-scoped in the private cache',async()=>{
  const w=worker();await w.authenticate();
- for(const variant of ['v2-1040.webp','v2-1560.webp']){
-  const url=resized.replace('v1.webp',variant);
+ for(const variant of ['sharp-v2-1200.webp','sharp-v2-1600.webp']){
+  const url=resized.replace('sharp-v2-1080.webp',variant);
   const first=await(await w.request(url)).text();assert.equal(await(await w.request(url)).text(),first);
  }
  assert.equal(w.stores.get(MEDIA).size,2);assert.equal(w.fetches(),2);
  const foreign=worker();await foreign.authenticate();
- await foreign.request(resized.replace('v1.webp','v2-1560.webp').replace(OWNER,OTHER),{}, {settle:false});
+ await foreign.request(resized.replace('sharp-v2-1080.webp','sharp-v2-1600.webp').replace(OWNER,OTHER),{}, {settle:false});
  await foreign.clear();await foreign.flush();assert.equal(foreign.stores.has(MEDIA),false);
 });
 

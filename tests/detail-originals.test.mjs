@@ -19,10 +19,10 @@ test('detail uses stable sized photos for initial, leftovers and carousel, witho
  assert.deepEqual(signed,[]);
  assert.equal(detail.photos.length,2);assert.equal(detail.photos[1].not_eaten,true);
  for(let index=0;index<2;index++){
-  assert.equal(detail.slides[index].url,`/api/media/feed/${owner}/${id}/${photos[index].id}/v2.webp`);
+  assert.equal(detail.slides[index].url,`/api/media/feed/${owner}/${id}/${photos[index].id}/sharp-v2-1080.webp`);
   assert.equal(detail.photos[index].url,detail.slides[index].url);
   assert.equal(detail.photos[index].expiresAt,undefined);
-  assert.match(detail.slides[index].previewUrl,/\/v2\.webp$/);
+  assert.match(detail.slides[index].previewUrl,/\/sharp-v2-1080\.webp$/);
   assert.equal(detail.slides[index].width,3024);assert.equal(detail.slides[index].height,4032);
  }
 });

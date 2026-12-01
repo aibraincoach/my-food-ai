@@ -8,19 +8,26 @@ export {PHOTO_VARIANT_WIDTHS,photoVariantPath} from './photo-variant-paths';
 export const PHOTO_VARIANT_QUALITY = 85;
 export type PhotoVariant = {targetWidth: number; width: number; height: number; bytes: Buffer; sha256: string};
 
-export async function buildPhotoVariants(original: Uint8Array): Promise<PhotoVariant[]> {
-  if (!original.byteLength || original.byteLength > MAX_ORIGINAL_PHOTO_BYTES || original[0] !== 255 || original[1] !== 216 || original[2] !== 255) throw Error('Invalid photo original');
-  const input = Buffer.from(original.buffer, original.byteOffset, original.byteLength);
-  const variants: PhotoVariant[] = [];
-  // Sequential transforms keep only one decoder active. Width is horizontal
-  // after rotation, including portrait photos; it is never a long-side cap.
-  for (const targetWidth of PHOTO_VARIANT_WIDTHS) {
-    const {data, info} = await sharp(input, {limitInputPixels: MAX_ORIGINAL_PHOTO_PIXELS, failOn: 'error'})
-      .timeout({seconds: 3}).rotate().resize({width: targetWidth, withoutEnlargement: true})
-      .toColourspace('srgb').webp({quality: PHOTO_VARIANT_QUALITY, effort: 4}).toBuffer({resolveWithObject: true});
-    variants.push({targetWidth, width: info.width, height: info.height, bytes: data, sha256: createHash('sha256').update(data).digest('hex')});
-  }
-  return variants;
+// Worker and stored public/private readers use exactly one sharp-v2 encoder.
+async function renderPhotoVariant(original:Uint8Array,targetWidth:number){
+ if(!original.byteLength||original.byteLength>MAX_ORIGINAL_PHOTO_BYTES||original[0]!==255||original[1]!==216||original[2]!==255||!PHOTO_VARIANT_WIDTHS.some(width=>width===targetWidth))throw Error('Invalid photo original or width');
+ const input=Buffer.from(original.buffer,original.byteOffset,original.byteLength);
+ const output=await sharp(input,{limitInputPixels:MAX_ORIGINAL_PHOTO_PIXELS,failOn:'error'})
+  .timeout({seconds:3}).rotate().resize({width:targetWidth,withoutEnlargement:true})
+  .toColourspace('srgb').webp({quality:PHOTO_VARIANT_QUALITY,effort:4}).toBuffer({resolveWithObject:true});
+ if(output.data.length>MAX_ORIGINAL_PHOTO_BYTES)throw Error('Photo derivative exceeds its byte bound');
+ return output;
+}
+export async function encodePhotoVariant(original:Uint8Array,targetWidth:number):Promise<Buffer>{
+ return(await renderPhotoVariant(original,targetWidth)).data;
+}
+export async function buildPhotoVariants(original:Uint8Array):Promise<PhotoVariant[]>{
+ const variants:PhotoVariant[]=[];
+ for(const targetWidth of PHOTO_VARIANT_WIDTHS){
+  const {data,info}=await renderPhotoVariant(original,targetWidth);
+  variants.push({targetWidth,width:info.width,height:info.height,bytes:data,sha256:createHash('sha256').update(data).digest('hex')});
+ }
+ return variants;
 }
 
 // Metadata is read with the same original pixel cap and rotated width contract.

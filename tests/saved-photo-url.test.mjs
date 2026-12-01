@@ -14,7 +14,7 @@ test('saved photo thumbnails use stable identities and omit legacy result cards 
    throw Error('Unexpected '+url.pathname);
   }}});
   const {meals:rows}=await listSaved(db,owner);
-  assert.equal(rows[0].thumbnail,`/api/media/feed/${owner}/${post}/${media}/v2.webp`);
+  assert.equal(rows[0].thumbnail,`/api/media/feed/${owner}/${post}/${media}/sharp-v2-1080.webp`);
   if(secret){assert.equal(rows[0].thumbnail.includes(secret),false,'Saved owner view never publishes a photo capability');assert.equal(JSON.stringify(rows).includes(secret),false,'PageDTO exposes no photo capability field');}
   assert.deepEqual(signed,[]);assert.equal(rows[1].thumbnail,null,'live nutrition replaces the legacy result-card thumbnail');
  }

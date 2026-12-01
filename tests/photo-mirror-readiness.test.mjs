@@ -1,3 +1,4 @@
+import {PHOTO_VARIANT_WIDTHS} from '../src/lib/media/photo-variant-paths.ts';
 import * as cancellation from '../src/lib/cancellation.ts';
 import * as photoLimits from '../src/lib/media/photo-limits.ts';
 import * as workerErrors from '../src/lib/worker/errors.ts';
@@ -20,22 +21,22 @@ function fixture({enabled=true,revision=null,failWidth,readError,failMarker=fals
   if(name==='@/lib/media/paths')return{isOwnedPhotoPath};
   if(name==='@/lib/media/store/write-server')return{mediaDualWriteEnabled:()=>enabled,serviceWriteMediaStore:async()=>({get:async()=>readError?{data:null,error:readError}:existing?{data:new Response('RIFFold-WEBPbytes'),error:null}:{data:null,error:{kind:'missing'}},put:async(key)=>{events.push(['copy',key]);return{error:key.includes(String(failWidth))?Error('mirror unavailable'):null};}}),mirrorLoadedOriginal:async(_db,key,bytes)=>{events.push(['original',key,bytes.length]);return sha;}};
   if(name==='./photo-loader')return{coalescePhotoMirrorWork,loadPhoto:async()=>{events.push(['load']);return missing?{data:null,error:{message:'Object not found',statusCode:'404'}}:{data:new Blob(['jpeg']),error:null};}};
-  if(name==='@/lib/media/photo-variants')return{photoVariantSourceWidth:async()=>1600,validatePhotoVariant:async()=>{},PHOTO_VARIANT_WIDTHS:[320,640,1600],buildPhotoVariants:async()=>{if(existing)assert.fail('regenerated immutable existing copies');return [320,640,1600].map(targetWidth=>({targetWidth,bytes:new Uint8Array([1])}));},photoVariantPath:(key,width)=>key.replace('.jpg',`.sharp-v2-${width}.webp`)};
+  if(name==='@/lib/media/photo-variants')return{photoVariantSourceWidth:async()=>1600,validatePhotoVariant:async()=>{},PHOTO_VARIANT_WIDTHS,buildPhotoVariants:async()=>{if(existing)assert.fail('regenerated immutable existing copies');return PHOTO_VARIANT_WIDTHS.map(targetWidth=>({targetWidth,bytes:new Uint8Array([1])}));},photoVariantPath:(key,width)=>key.replace('.jpg',`.sharp-v2-${width}.webp`)};
   if(name==='@/lib/worker/errors')return workerErrors;
   if(name==='@/lib/media/upload-window')return uploadWindow;
   throw Error(name);
  }});
  return{events,admin,run:()=>exports.ensureMirroredPostPhotos(admin,post)};
 }
-test('readiness is saved only after original and all three mirror copies verify; same job coalesces calls',async()=>{
- const f=fixture();await withJobPhotos(()=>Promise.all([f.run(),f.run()]));assert.deepEqual(f.events.map(e=>e[0]),['load','original','copy','copy','copy','marker']);assert.equal(f.events.at(-1)[1],`sharp-v2:${sha}`);
+test('readiness is saved only after original and all five mirror copies verify; same job coalesces calls',async()=>{
+ const f=fixture();await withJobPhotos(()=>Promise.all([f.run(),f.run()]));assert.deepEqual(f.events.map(e=>e[0]),['load','original',...PHOTO_VARIANT_WIDTHS.map(()=> 'copy'),'marker']);assert.equal(f.events.at(-1)[1],`sharp-v3:${sha}`);
  await withJobPhotos(f.run);assert.equal(f.events.filter(e=>e[0]==='load').length,2,'another job checks new attachments again');
 });
 test('mirror failure cannot save readiness, and a later job can retry',async()=>{
  const f=fixture({failWidth:640});await assert.rejects(withJobPhotos(f.run),/mirror unavailable/);assert.ok(!f.events.some(e=>e[0]==='marker'));
 });
 test('off mode and already mirrored photos perform no object work',async()=>{
- for(const options of [{enabled:false},{revision:`sharp-v2:${sha}`}]){const f=fixture(options);await f.run();assert.deepEqual(f.events,[]);}
+ for(const options of [{enabled:false},{revision:`sharp-v3:${sha}`}]){const f=fixture(options);await f.run();assert.deepEqual(f.events,[]);}
 });
 test('a foreign key or changed media row cannot be certified',async()=>{
  const foreign=fixture({foreign:true});await assert.rejects(foreign.run,/does not belong/);assert.deepEqual(foreign.events,[]);
@@ -46,7 +47,7 @@ test('the model consumes the same original Blob that the mirror worker loaded',a
  await withJobPhotos(async()=>{const first=await loadPhoto(db,path),second=await loadPhoto(db,path);assert.equal(first.data,second.data);assert.equal(reads,1);});
 });
 
-test('partial retry mirrors authoritative primary copies without codec regeneration',async()=>{const f=fixture({existing:true});await f.run();assert.equal(f.events.filter(e=>e[0]==='copy').length,3);assert.equal(f.events.at(-1)[0],'marker');});
+test('partial retry mirrors authoritative primary copies without codec regeneration',async()=>{const f=fixture({existing:true});await f.run();assert.equal(f.events.filter(e=>e[0]==='copy').length,5);assert.equal(f.events.at(-1)[0],'marker');});
 
 test('an active mirror outage blocks model work and markReady before any ready RPC',async()=>{
  const {runJob}=await import('../src/lib/worker/handlers.ts'),{markReady}=await import('../src/lib/pipeline/persist.ts');
@@ -64,3 +65,5 @@ test('missing original uses the existing upload grace and never certifies readin
 test('transient primary derivative failure retains worker retry status and never certifies readiness',async()=>{const f=fixture({readError:{kind:'unavailable',statusCode:'503'}});await assert.rejects(f.run,error=>workerErrors.isRetriable(error)&&error.status===503);assert.ok(!f.events.some(e=>e[0]==='marker'));});
 
 test('permanent primary derivative denial remains non-retriable without readiness',async()=>{const f=fixture({readError:{kind:'forbidden',statusCode:'403'}});await assert.rejects(f.run,error=>!workerErrors.isRetriable(error)&&error.status===403);assert.ok(!f.events.some(e=>e[0]==='marker'));});
+
+test('old three-width readiness cannot skip the five-width checkpoint',async()=>{const f=fixture({revision:`sharp-v2:${sha}`});await f.run();assert.equal(f.events.filter(e=>e[0]==='copy').length,5);assert.equal(f.events.at(-1)[1],`sharp-v3:${sha}`);});

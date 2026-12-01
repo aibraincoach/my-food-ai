@@ -10,7 +10,7 @@ import ts from 'typescript';
 import {feedPhotoSrcSet,firstPhotoSources,FEED_PHOTO_SIZES} from '../src/lib/posts/feed-photo-url.ts';
 import {imageIdentity,retainedImageUrl} from '../src/lib/media/retained-image.ts';
 import {photoBoxStyle,desktopPhotoVars} from '../src/lib/media/photo-box.ts';
-const first='/api/media/feed/owner/post/first/v2.webp',second='/api/media/feed/owner/post/second/v2.webp';
+const first='/api/media/feed/owner/post/first/sharp-v2-1080.webp',second='/api/media/feed/owner/post/second/sharp-v2-1080.webp';
 function component(file,name){
  const slots=[],images=[];let cursor=0,effects=[],lastTree;
  const hooks={useState(initial){const i=cursor++;if(!(i in slots))slots[i]=typeof initial==='function'?initial():initial;return[slots[i],value=>{slots[i]=typeof value==='function'?value(slots[i]):value;}];},useRef(initial){const i=cursor++;return slots[i]??=( {current:initial});},useEffect(run,deps){const i=cursor++,old=slots[i];if(!old||deps.some((value,index)=>!Object.is(value,old.deps[index]))){effects.push(()=>{old?.cleanup?.();slots[i]={deps,cleanup:run()};});}},useLayoutEffect(){cursor++;}};
@@ -42,7 +42,7 @@ for(const [file,name,props]of[
 });
 test('DetailImage uses the cacheable copy even with outlines, and never preloads a signed original',()=>{
  const view=component('OutlineOverlay.tsx','DetailImage');
- const props=url=>({photo:{id:'photo',url:url.replace('/v2.webp','/original.jpg'),previewUrl:url},alt:'Meal',sizes:'390px',sharp:true});
+ const props=url=>({photo:{id:'photo',url:url.replace('/sharp-v2-1080.webp','/original.jpg'),previewUrl:url},alt:'Meal',sizes:'390px',sharp:true});
  let image=view.render(props(first));
  assert.equal(view.images.length,0,'outlines must not create an original-image request');
  assert.equal(image.src,first);assert.equal(image.srcSet,feedPhotoSrcSet(first));assert.equal(image.sizes,'390px');
@@ -51,7 +51,7 @@ test('DetailImage uses the cacheable copy even with outlines, and never preloads
 });
 test('DetailImage failure is visible and never retries another density or signed route',()=>{
  const view=component('OutlineOverlay.tsx','DetailImage');
- const props=url=>({photo:{url:url.replace('/v2.webp','/original.jpg'),previewUrl:url},alt:'Meal',sizes:'390px'});
+ const props=url=>({photo:{url:url.replace('/sharp-v2-1080.webp','/original.jpg'),previewUrl:url},alt:'Meal',sizes:'390px'});
  let image=view.render(props(first));image.onError();image=view.render(props(first));
  assert.equal(image.src,first);assert.equal(image.srcSet,feedPhotoSrcSet(first),'failure does not change the request');
  assert.match(JSON.stringify(view.tree),/Meal photo could not be loaded/);
@@ -64,6 +64,6 @@ test('the first card shows a failed photo visibly without changing to an older s
  let image=view.render(props(first));assert.equal(image.srcSet,firstPhotoSources(first).srcSet);
  image.onError();image=view.render(props(first));assert.equal(image.srcSet,firstPhotoSources(first).srcSet,'no density retry');
  assert.match(JSON.stringify(view.tree),/Meal photo could not be loaded/);
- image=view.render(props(second));assert.equal(image.src,second);assert.equal(image.srcSet,firstPhotoSources(second).srcSet);
+ image=view.render(props(second));assert.equal(image.src,firstPhotoSources(second).src);assert.equal(image.srcSet,firstPhotoSources(second).srcSet);
  assert.doesNotMatch(JSON.stringify(view.tree),/Meal photo could not be loaded/,'an old error does not label another photo');
 });

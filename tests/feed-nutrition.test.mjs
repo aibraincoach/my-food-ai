@@ -79,7 +79,7 @@ test('feed and refreshed photos keep small owner URLs without signing card bitma
  // This card-signing fixture uses the authenticated viewer, as the real caller does.
  db.auth.getSession=async()=>({data:{session:{user:{id:owner},access_token:'h.'+Buffer.from(JSON.stringify({sub:owner})).toString('base64url')+'.s'}},error:null});
  const batch=await toFeedPosts(db,posts);
- for(const post of batch)for(const slide of post.slides.filter(s=>s.kind==='photo'))assert.equal(slide.url,`/api/media/feed/${owner}/${post.id}/${slide.id}/v2.webp`);
+ for(const post of batch)for(const slide of post.slides.filter(s=>s.kind==='photo'))assert.equal(slide.url,`/api/media/feed/${owner}/${post.id}/${slide.id}/sharp-v2-1080.webp`);
  assert.deepEqual(signed,[],'no human card bitmap is signed');
  assert.equal(batch[0].slides.find(slide=>slide.kind==='card').url,'');
  const refreshed=await getPostCard(db,posts[0].id);

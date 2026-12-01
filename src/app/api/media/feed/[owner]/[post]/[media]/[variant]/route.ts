@@ -5,8 +5,7 @@ import {feedPhotoPath, SHARP_FEED_BOXES, type SharpVariant} from '@/lib/posts/fe
 
 import {storedSharpPhoto} from '@/lib/posts/stored-photo';
 
-// Sharper feed copies (2x, 3x) made from the original and cached a year under
-// their own identity; the current v2 route serves the 1x copy.
+// All private widths share the public immutable stored encoding.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const headers = {'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'};
 const fail = (status: number) => Response.json({message_code:"unknownFailure"}, {status, headers});
