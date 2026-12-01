@@ -1,6 +1,6 @@
 begin;
 set local statement_timeout='5s';
-do $test$ declare u uuid:=gen_random_uuid();p uuid:=gen_random_uuid();i uuid; old_count bigint; facts jsonb:='{"source":"selected","name":"Rice","matcherVersion":"fdc-reference-v9","reference":"7"}';
+do $test$ declare u uuid:=gen_random_uuid();p uuid:=gen_random_uuid();i uuid; legacy uuid:=gen_random_uuid(); facts jsonb:='{"source":"selected","name":"Rice","matcherVersion":"fdc-reference-v9","reference":"7"}';
 begin
  insert into auth.users(id) values(u);
  insert into public.profiles(id,handle) values(u,'facts-'||u);
@@ -16,7 +16,8 @@ begin
  if has_function_privilege('authenticated','public.persist_analysis_with_facts(uuid,uuid,jsonb,text,jsonb,text,text,boolean,boolean,jsonb)','execute')
  or has_function_privilege('anon','public.persist_analysis_with_facts(uuid,uuid,jsonb,text,jsonb,text,text,boolean,boolean,jsonb)','execute')
  or not has_function_privilege('service_role','public.persist_analysis_with_facts(uuid,uuid,jsonb,text,jsonb,text,text,boolean,boolean,jsonb)','execute') then raise exception 'facts wrapper ACL';end if;
- select count(*) into old_count from public.item_nutrition where resolution is not null and post_item_id<>i;
- if old_count<>0 then raise exception 'unexpected prior facts/backfill';end if;
+ insert into public.post_items(id,post_id,name)values(legacy,p,'Legacy rice');
+ insert into public.item_nutrition(post_item_id,source_ref)values(legacy,'7');
+ if (select resolution from public.item_nutrition where post_item_id=legacy) is not null then raise exception 'legacy nutrition invented facts';end if;
 end $test$;
 rollback;

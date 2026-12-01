@@ -20,8 +20,7 @@ test('a changed caption reaches confirmation before prior nutrition can be copie
   const db=createClient('https://fixture.invalid','fixture-key',{global:{fetch:async input=>{
     const url=new URL(input instanceof Request?input.url:String(input));
     if(url.pathname.endsWith('/rpc/meal_prior_candidates'))return Response.json([{post_id:'past',text_score:1,photo_score:1,distance_m:0}]);
-    if(url.pathname.endsWith('/model_calls'))return Response.json([{request_text:JSON.stringify({event:'food_resolution',name:'Rice',matcherVersion:FOOD_MATCH_VERSION}),response_text:JSON.stringify({source:'selected'}),fdc_id:7,error:null,started_at:'2026-10-31T00:00:00Z'}]);
-    if(url.pathname.endsWith('/post_items'))return Response.json([{id:'item',name:'Rice',portion_text:'one bowl',portion_grams:100,confidence:1,item_nutrition:[{post_item_id:'item',calories:130,protein_g:2,carbs_g:28,fat_g:0,source_ref:'7'}]}]);
+    if(url.pathname.endsWith('/post_items'))return Response.json([{id:'item',name:'Rice',portion_text:'one bowl',portion_grams:100,confidence:1,item_nutrition:[{post_item_id:'item',calories:130,protein_g:2,carbs_g:28,fat_g:0,source_ref:'7',resolution:{source:'selected',name:'Rice',reference:'7',matcherVersion:FOOD_MATCH_VERSION}}]}]);
     if(url.pathname.endsWith('/post_media'))return Response.json([{storage_path:`owner/${url.searchParams.get('post_id').slice(3)}/0.jpg`,width:10,height:10}]);
     if(url.pathname.includes('/storage/'))return new Response(new Uint8Array([1,2,3]),{headers:{'Content-Type':'image/jpeg'}});
     if(url.pathname.endsWith('/posts'))return Response.json({user_id:'owner',caption:url.searchParams.get('id')==='eq.current'?'Two bowls of rice':'One bowl of rice'});
@@ -47,8 +46,7 @@ test('captionless identical photos reach confirmation but never copy without its
   const db=createClient('https://fixture.invalid','fixture-key',{global:{fetch:async input=>{
     const url=new URL(input instanceof Request?input.url:String(input));
     if(url.pathname.endsWith('/rpc/meal_prior_candidates'))return Response.json([{post_id:'past',text_score:null,photo_score:1,distance_m:null}]);
-    if(url.pathname.endsWith('/model_calls'))return Response.json([{request_text:JSON.stringify({event:'food_resolution',name:'Rice',matcherVersion:currentVersion?FOOD_MATCH_VERSION:'legacy'}),response_text:JSON.stringify({source:'selected'}),fdc_id:7,error:null,started_at:'2026-10-31T00:00:00Z'}]);
-    if(url.pathname.endsWith('/post_items'))return Response.json([{id:'item',name:'Rice',portion_grams:100,item_nutrition:[{post_item_id:'item',calories:130,protein_g:2,carbs_g:28,fat_g:0,source_ref:'7'}]}]);
+    if(url.pathname.endsWith('/post_items'))return Response.json([{id:'item',name:'Rice',portion_grams:100,item_nutrition:[{post_item_id:'item',calories:130,protein_g:2,carbs_g:28,fat_g:0,source_ref:'7',resolution:{source:'selected',name:'Rice',reference:'7',matcherVersion:currentVersion?FOOD_MATCH_VERSION:'legacy'}}]}]);
     if(url.pathname.endsWith('/post_media'))return Response.json([{storage_path:`owner/${url.searchParams.get('post_id').slice(3)}/0.jpg`,width:10,height:10}]);
     if(url.pathname.includes('/storage/'))return new Response(new Uint8Array([1,2,3]),{headers:{'Content-Type':'image/jpeg'}});
     if(url.pathname.endsWith('/posts'))return Response.json({user_id:'owner',caption:''});
@@ -62,7 +60,7 @@ test('captionless identical photos reach confirmation but never copy without its
     assert.equal(accepted.named.captionOnly[0].portionGrams,100);
     assert.equal(accepted.nutrition[0].calories,130);
     assert.equal(accepted.nutrition[0].post_item_id,'item');
-    assert.equal(accepted.nutrition[0].matcher_version,FOOD_MATCH_VERSION);
+    assert.equal(accepted.nutrition[0].resolution.matcherVersion,FOOD_MATCH_VERSION);
     currentVersion=false;
     assert.equal((await findPrior(db,'current')).named,undefined,'legacy nutrition is reanalyzed even when photos match');
     assert.equal(calls,2,'untrusted prior cannot reach model approval');

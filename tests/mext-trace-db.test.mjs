@@ -1,7 +1,7 @@
 // Isolated PostgreSQL contract. No environment files, production, or network services.
 import {after,before,test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync,existsSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
@@ -25,7 +25,7 @@ before(async()=>{
   const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   port=server.address().port;await new Promise(resolve=>server.close(resolve));
   run(path.join(pgBin,'initdb'),['-D',path.join(root,'pg'),'-U','postgres','-A','trust','--locale=C.UTF-8','--encoding=UTF8']);
-  run(path.join(pgBin,'pg_ctl'),['-D',path.join(root,'pg'),'-l',path.join(root,'postgres.log'),'-o',`-p ${port} -h 127.0.0.1 -k ${root}`,'start']);started=true;
+  run(path.join(pgBin,'pg_ctl'),['-D',path.join(root,'pg'),'-l',path.join(root,'postgres.log'),'-o',`-p ${port} -h 127.0.0.1 -k ${root} -c shared_buffers=16MB -c max_parallel_workers=0 -c max_worker_processes=0 -c autovacuum=off`,'start']);started=true;
   // Minimal related tables; model_calls and the retention functions use their real migrations.
   sql(`create role anon;create role authenticated;
     create table posts(id uuid primary key,identify_host text);
@@ -39,7 +39,8 @@ before(async()=>{
     alter table model_calls add constraint model_calls_kind_check check(kind in (${oldKinds.map(k=>`'${k}'`).join(',')}));`);
   sql(old);sql(migration);
 });
-after(()=>{if(started)run(path.join(pgBin,'pg_ctl'),['-D',path.join(root,'pg'),'-m','fast','stop']);rmSync(root,{recursive:true,force:true});});
+function cleanup(){if(started||existsSync(path.join(root,'pg','postmaster.pid')))run(path.join(pgBin,'pg_ctl'),['-D',path.join(root,'pg'),'-m','fast','stop']);started=false;rmSync(root,{recursive:true,force:true});}
+after(cleanup);process.once('SIGTERM',()=>{try{cleanup();}finally{process.exit(143);}});
 
 test('every previous kind still inserts; MEXT requires its exact typed identity and no synthetic FDC id',()=>{
   for(const kind of oldKinds)sql(`insert into model_calls(kind,started_at,duration_ms) values('${kind}',now(),1)`);
@@ -55,9 +56,9 @@ test('every previous kind still inserts; MEXT requires its exact typed identity 
   sql('truncate model_calls');
 });
 
-test('the USDA retention predicate is byte-identical and all old-kind candidate decisions are unchanged',()=>{
-  const predicate=s=>s.slice(s.indexOf("    and not (c.kind = 'fdc'"),s.indexOf('    -- A pre-0032')).replace(/    and not \(c.kind = 'mext'[\s\S]*/, '');
-  assert.equal(predicate(migration),predicate(old));
+test('0086 does not redefine retention and all existing candidate decisions remain unchanged',()=>{
+  assert.doesNotMatch(migration,/create or replace function public\.retention_trace_candidates/i);
+  assert.doesNotMatch(rollback,/create or replace function public\.retention_trace_candidates/i);
   sql(`insert into posts values('00000000-0000-0000-0000-000000000001','meta');
     insert into post_items values('00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001',null);
     insert into item_nutrition values('00000000-0000-0000-0000-000000000002','12345');`);
@@ -67,17 +68,17 @@ test('the USDA retention predicate is byte-identical and all old-kind candidate 
   sql('truncate model_calls');
 });
 
-test('purge preserves only error-free exact current MEXT references, and counts expired rows',()=>{
+test('0086 leaves the installed age rule in charge of MEXT traces without a working-data exception',()=>{
   sql("update item_nutrition set source_ref='mext:01088'");
   const post="'00000000-0000-0000-0000-000000000001'";
   const insert=(ref,error='null',age=50)=>sql(`insert into model_calls(post_id,kind,started_at,duration_ms,reference_ref,error) values(${post},'mext',now()-interval '${age} days',1,${error==='null'?`'${ref}'`:'null'},${error}) returning id`);
   const keep=insert('mext:01088'),young=insert('mext:01089','null',44);
   insert('mext:01089');insert('mext:01088',"'failed'");
-  assert.equal(sql('select retention_traces_batch(100)'), '2');
-  assert.equal(sql(`select count(*) from model_calls where id in ('${keep}','${young}')`),'2');
-  assert.equal(sql("select sum(deleted) from retention_summary where kind='mext'"),'2');
+  assert.equal(sql('select retention_traces_batch(100)'), '3');
+  assert.equal(sql(`select count(*) from model_calls where id in ('${keep}','${young}')`),'1');
+  assert.equal(sql("select sum(deleted) from retention_summary where kind='mext'"),'3');
   sql("update post_items set superseded_at=now()");
-  assert.equal(sql('select retention_traces_batch(100)'),'1');
+  assert.equal(sql('select retention_traces_batch(100)'),'0');
   assert.equal(sql(`select count(*) from model_calls where id='${keep}'`),'0');
   sql('truncate model_calls');
 });

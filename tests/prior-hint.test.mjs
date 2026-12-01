@@ -76,7 +76,6 @@ test("same-meal confirmation retries the gateway's transient 404 like identifica
     // Each table answers per requested post; photo paths must belong to the meal's owner ("u").
     const chain = (name, ctx = {}) => new Proxy({}, { get: (_, method) => {
       const result = () => {
-        if (name === "model_calls") return {data:[{request_text:JSON.stringify({event:"food_resolution",name:"Rice",matcherVersion:FOOD_MATCH_VERSION}),response_text:JSON.stringify({source:"selected"}),fdc_id:7,error:null,started_at:"2026-10-31T00:00:00Z"}],error:null};
         if (name === "post_items") return { data: [{ id: "i", name: "Rice", portion_text: null, portion_grams: 150, confidence: 0.9, item_nutrition: [{calories:130,protein_g:2,carbs_g:28,fat_g:0,source_ref:"7",resolution:{source:"selected",name:"Rice",matcherVersion:FOOD_MATCH_VERSION,reference:"7"}}] }], error: null };
         if (name === "post_media") return { data: { storage_path: `u/${ctx.post_id}/0.jpg`, width: 10, height: 10 }, error: null };
         return { data: { user_id: "u", caption: "rice" }, error: null };
