@@ -1,3 +1,4 @@
+import {readResolution} from '@/lib/nutrition/resolution';
 import { readDrinkCorrection, exactDrinkCorrections } from "@/lib/intake/meal-drink-correction";
 import { flushJobTraces } from "@/lib/trace/batch";
 import { loadPhoto } from "@/lib/pipeline/photo-loader";
@@ -116,7 +117,12 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
   let nutrition:Omit<NutritionRow,'post_item_id'|'micronutrients'>&{micronutrients:unknown[]};
   const enteredDrink=expectedDrinks.find(value=>value.index===item.region_index);
   const priorVolume=region?.portion_text?.match(/^(\d+(?:\.\d+)?) ml$/);
-  if(enteredDrink&&region?.name===item.name&&!nutritionUnavailable(region)&&priorVolume&&Number(priorVolume[1])>0){
+  const wineMl=readResolution(region?.resolution)?.wine&&region?.name===item.name?item.portion_text?.match(/^(\d+(?:\.\d+)?) ml$/):null;
+  if(wineMl&&priorVolume&&Number(priorVolume[1])>0){
+   nutrition=rescaleStoredAmounts({...retainedNutrition(region!),post_item_id:region!.id},Number(priorVolume[1]),Number(wineMl[1]));
+   item.portion_grams=region!.portion_grams==null?null:toNumber(region!.portion_grams)*Number(wineMl[1])/Number(priorVolume[1]);
+   await traceNutritionReuse(item.name,nutrition,'retained',region!.id);
+  }else if(enteredDrink&&region?.name===item.name&&!nutritionUnavailable(region)&&priorVolume&&Number(priorVolume[1])>0){
    nutrition=rescaleStoredAmounts({...retainedNutrition(region),post_item_id:region.id},Number(priorVolume[1]),enteredDrink.ml);
    await traceNutritionReuse(item.name,nutrition,"retained",region.id);
   } else if(old&&!nutritionUnavailable(old)){

@@ -1,5 +1,8 @@
-/* eslint-disable @next/next/no-img-element -- Responsive photos use the existing cacheable media route. */
 "use client";
+import WineVolumeEditSheet from '@/components/WineVolumeEditSheet';
+import {readResolution} from '@/lib/nutrition/resolution';
+/* eslint-disable @next/next/no-img-element -- Responsive photos use the existing cacheable media route. */
+import WineDetails from "@/components/WineDetails";
 import MealDrinkEditSheet from "@/components/MealDrinkEditSheet";
 import { isDrinkItem } from "@/lib/intake/drinks-from-items";
 import {latestRevision} from '@/lib/posts/feed';
@@ -211,6 +214,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
     <div className="px-inset"><PostCaption postId={postId} handle={handle} caption={caption}/></div>
     {showNutrition&&<>
       <NutritionSummary items={items}/>
+      <WineDetails items={items}/>
       {items.some(itemAlcoholUnknown)&&<p role="note" className="px-inset py-2 text-detail text-muted">{t('alcoholIncomplete')}</p>}
       {desktopModal&&<ItemRows disabled={!initialized||readOnly} items={items} onSelect={item=>setSelection({item,key:Date.now()})} onAdd={add}/>}
       <button type="button" onClick={()=>setExpandedNutrition(value=>!value)} aria-expanded={expandedNutrition} aria-controls={`all-nutrients-${postId}`} className="flex min-h-tap w-full items-center justify-between gap-2 px-inset pt-[10px] text-detail">
@@ -227,7 +231,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
     </Container>
     {desktopModal&&desktopThread}
     </Container>
-    {selection?.item&&isDrinkItem(selection.item)&&!isAlcoholic(selection.item)?<MealDrinkEditSheet key={selection.key} postId={postId} item={selection.item} index={items.findIndex(item=>item.id===selection.item!.id)} open={!drawing} onClose={()=>setSelection(null)} onSaved={()=>{setSelection(null);setWaiting(true);router.refresh();}}/>:selection ? <ItemEditSheet key={selection.key} postId={postId} item={selection.item} box={selection.box} open={!drawing}
+    {selection?.item&&readResolution(selection.item.resolution)?.wine?<WineVolumeEditSheet key={selection.key} postId={postId} item={selection.item} open={!drawing} onClose={()=>setSelection(null)} onSaved={()=>{setSelection(null);setWaiting(true);router.refresh();void fetch('/api/jobs/tick').catch(()=>{});}}/>:selection?.item&&isDrinkItem(selection.item)&&!isAlcoholic(selection.item)?<MealDrinkEditSheet key={selection.key} postId={postId} item={selection.item} index={items.findIndex(item=>item.id===selection.item!.id)} open={!drawing} onClose={()=>setSelection(null)} onSaved={()=>{setSelection(null);setWaiting(true);router.refresh();}}/>:selection ? <ItemEditSheet key={selection.key} postId={postId} item={selection.item} box={selection.box} open={!drawing}
       color={outlineColor(selection.item ? Math.max(0, items.findIndex((item) => item.id === selection.item!.id)) : items.length)}
       onClose={() => setSelection(null)} onAdd={add}
       onDraw={photo ? () => { setOutlines(true); setDrawing(true); } : undefined}

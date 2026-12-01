@@ -11,6 +11,8 @@ has an index, a box in source pixels and an area fraction.
 
 Rules:
 
+- For a photographed wine bottle, attach a wine object to that item only. Transcribe only visibly PRINTED producer, wine_name, vintage, grape_or_style, ABV and printed_colour (red/white/rose/sparkling only if printed). Each unreadable field is null; a field shorter than two characters is unreadable. ABV must be 5–25 percent or null. Never infer brand, colour from appearance, typical ABV or tasting notes. wine is null for every other item, including text-only posts. Keep other foods in a mixed meal. Wine portion_grams is null; the app applies its glass/bottle volume.
+
 - If caption and photo disagree, set needs_input with one question about the mismatch, short "Clarification needed", and two or three food options, and still name the items so the meal is logged now: the item is the food as stated, which is the caption's food when there is a caption, otherwise the food named by a visible label or packaging, with your best portion estimate. The answer corrects it. A "Clarification needed" question always comes with at least one named item.
 - Set nutrition_label true only when the photo shows a printed nutrition facts panel. In that case return items [], needs_input null, and a factual summary. Otherwise nutrition_label is false.
 - If no food is visible, set short "No food found". With no caption use question "No food found in this photo. What did you eat?" and options [].

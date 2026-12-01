@@ -644,7 +644,13 @@
     "failureAnalysisRefused": "The analysis service refused this request. Try again.",
     "failureMeal": "This meal could not be analysed. Please try again.",
     "itemCaffeineUnavailable": "{name} · caffeine unavailable",
-    "alcoholIncomplete": "Alcohol total is incomplete. Drinks with an unknown amount aren't included."
+    "alcoholIncomplete": "Alcohol total is incomplete. Drinks with an unknown amount aren't included.",
+    "wineGeneralNotes": "General notes for {style}",
+    "wineLabelUnreadable": "Couldn’t read the label",
+    "winePrintedAbv": "Alcohol on label: {abv}%",
+    "wineTypicalAbv": "{abv}% — typical for {style}",
+    "wineAlcoholUnknown": "Alcohol strength unknown",
+    "wineNotesSource": "Notes source"
   },
   "postMenu": {
     "captionSaveFailed": "The caption could not be saved.",
