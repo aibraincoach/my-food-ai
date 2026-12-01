@@ -381,11 +381,6 @@
         "sha256": "37a703763d703c5361475bf1a4de7bacd2ed6dbb8ce17276010ae179becdf5e8"
       },
       {
-        "file": "supabase/migrations/0086_mext_trace_reference.sql",
-        "sourceRefLines": 2,
-        "sha256": "b9c51fc225dab0572c56044596edb22ad980b160ec055e389f21ea7e4641e2cc"
-      },
-      {
         "file": "supabase/migrations/0087_item_record_description.sql",
         "sourceRefLines": 41,
         "sha256": "01764425a0283c9175003a0aae7a77350ae9dc32f12bcdd159f0927c62e21f7b"
@@ -394,6 +389,11 @@
         "file": "supabase/migrations/0089_stale_state_pt409.sql",
         "sourceRefLines": 7,
         "sha256": "5cab437fb020881048ebdc7eee46385fd2f6defa62af1b65ae26b9359c101205"
+      },
+      {
+        "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+        "sourceRefLines": 40,
+        "sha256": "69648b1460821b01661bdfb0268e8d9c712e83cef29c9799b6c507fa15f2b0dd"
       },
       {
         "file": "supabase/migrations/0092_remove_food_photo.sql",
@@ -453,7 +453,7 @@
       {
         "file": "scripts/numbers/26-owner-study.sql",
         "sourceRefLines": 5,
-        "sha256": "0a235282bd1efcf7b88480063663dbbe4cfe12276562a6bd719ddfd48debb983"
+        "sha256": "2378ea755b3fbc591704313279572eacbdf258f52d800557fdb81b1cbbc88618"
       },
       {
         "file": "scripts/numbers/27-set-record.sql",
