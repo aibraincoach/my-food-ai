@@ -381,6 +381,11 @@
         "sha256": "01764425a0283c9175003a0aae7a77350ae9dc32f12bcdd159f0927c62e21f7b"
       },
       {
+        "file": "supabase/migrations/0089_stale_state_pt409.sql",
+        "sourceRefLines": 7,
+        "sha256": "5cab437fb020881048ebdc7eee46385fd2f6defa62af1b65ae26b9359c101205"
+      },
+      {
         "file": "scripts/numbers/02-inventory.sql",
         "sourceRefLines": 14,
         "sha256": "ad7a619777562a48d90b1cac6093acc296bd8f858069e1e7f78944fbed7f49ff"
@@ -428,7 +433,7 @@
       {
         "file": "scripts/numbers/23-records.sql",
         "sourceRefLines": 6,
-        "sha256": "1843804ff0736b4a2b7dbf791abf1ab914078b4b4852410e875623a1dfbcbb78"
+        "sha256": "7408ab15d9712d4b50e778b7e95d96b584a30a90bdd88cd7f7bac050c65127c8"
       },
       {
         "file": "scripts/numbers/26-owner-study.sql",
