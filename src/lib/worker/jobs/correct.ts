@@ -15,14 +15,14 @@ import { loadCorrectionItems, waitForInitialAnalysis } from "@/lib/pipeline/corr
 import { ioError } from "@/lib/worker/errors";
 import { isOwnedPhotoPath } from "@/lib/media/paths";
 import type { JobHandler } from '@/lib/worker/handlers';
-import { requireStoredNutrition, type StoredNutrient, toNumber } from '@/lib/nutrition/totals';
+import { requireStoredNutrition, rescaleStoredAmounts, type NutritionRow, type StoredNutrient, toNumber } from '@/lib/nutrition/totals';
 import { createResponse, MetaApiError } from '@/lib/meta/client';
 import { correctPrompt } from '@/lib/prompts/spark/correct';
 import { correctionSchema } from '@/lib/prompts/spark/correct-schema';
 import { resolveNutritionItems } from "@/lib/fdc/resolve-items";
 import { resolveFoodMatchDetailed, traceNutritionReuse, nutritionResolutionBudget } from '@/lib/fdc/match';
 import { sumNutrition } from '@/lib/nutrition/totals';
-import { scaleNutrition } from '@/lib/fdc/nutrients';
+import { nutritionBasis, scaleNutrition } from '@/lib/fdc/nutrients';
 import { safeSummary } from '@/lib/pipeline/wording';
 import { correctionWindow, correctionReply } from '@/lib/pipeline/correction-state';
 import { markReady } from '@/lib/pipeline/persist';
@@ -109,7 +109,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
  const expectedDrinks=[...expectedByIndex.values()];
  const schema=correctionSchema(items.length);
  const responseSchema=expectedDrinks.length?{...schema,required:[...schema.required,'drink_corrections'],properties:{...schema.properties,drink_corrections:{type:'array',items:{type:'object',additionalProperties:false,required:['index','name','ml','caffeineMg'],properties:{index:{type:'integer'},name:{type:'string'},ml:{type:'number'},caffeineMg:{type:'number'}}}}}}:schema;
- if(expectedDrinks.length)content.push({type:'input_text',text:'These fixed-template drink edits require exact values. Return drink_corrections with index,name,ml,caffeineMg for each requested item; use that source index in items, the exact name and portion_text "<ml> ml". Do not estimate the entered caffeine. '+JSON.stringify(expectedDrinks)});
+ if(expectedDrinks.length)content.push({type:'input_text',text:'These fixed-template drink edits require exact values. Return drink_corrections with index,name,ml,caffeineMg for each requested item; use that source index in items, the exact name and portion_text "<ml> ml". Do not estimate the entered caffeine. For changed drinks, return portion_grams only when the mass can be estimated from the photo or known portion; never assume that millilitres equal grams. Leave mass null when unknown. '+JSON.stringify(expectedDrinks)});
  const response=await createResponse({model:'muse-spark-1.3',instructions:correctPrompt,input:[{type:'message',role:'user',content}],text:{format:{type:'json_schema',name:'correct',schema:responseSchema,strict:true}},max_output_tokens:4096});
  if(response.status!=='completed'||!response.outputText||response.refusal)throw new MetaApiError(500,'Correction did not finish.');
  const result=parse(response.outputText);
@@ -133,19 +133,27 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
  const protectedSources=new Set<string>();
  for(const {old,region:sourceRegion} of resolutionItems){const region=old??sourceRegion;if(region?.not_eaten_grams!=null){if(protectedSources.has(region.id))throw new MetaApiError(500,'Correction duplicated a food with recorded leftovers.');protectedSources.add(region.id);}}
  const rows=await resolveNutritionItems(resolutionItems,resolutionBudget,async({item,old,region},_index,signal)=>{
-  let nutrition;
-  if(old&&!nutritionUnavailable(old)){
+  let nutrition:Omit<NutritionRow,'post_item_id'|'micronutrients'>&{micronutrients:unknown[]};
+  const enteredDrink=expectedDrinks.find(value=>value.index===item.region_index);
+  const priorVolume=region?.portion_text?.match(/^(\d+(?:\.\d+)?) ml$/);
+  if(enteredDrink&&region?.name===item.name&&!nutritionUnavailable(region)&&priorVolume&&Number(priorVolume[1])>0){
+   nutrition=rescaleStoredAmounts({...retainedNutrition(region),post_item_id:region.id},Number(priorVolume[1]),enteredDrink.ml);
+   await traceNutritionReuse(item.name,nutrition,"retained",region.id);
+  } else if(old&&!nutritionUnavailable(old)){
    nutrition={calories:old.calories,protein_g:old.protein_g,carbs_g:old.carbs_g,fat_g:old.fat_g,fibre_g:old.fibre_g,sugar_g:old.sugar_g,sodium_mg:old.sodium_mg,micronutrients:old.micronutrients,source_ref:old.source_ref,resolution:old.resolution??null,food_category:old.food_category ?? null};
    await traceNutritionReuse(item.name,nutrition,"unchanged",old.id);
   } else {
    const retained=replaying&&region?.name===item.name?rescalePortionNutrition({...retainedNutrition(region),post_item_id:region.id},region.portion_grams,item.portion_grams,region.portion_text,item.portion_text):region?.name===item.name?await resolvePortionNutrition(admin,postId!,region.id,item.name,item.portion_grams,item.portion_text,signal):null;
    if(retained&&!nutritionUnavailable(retained))nutrition=retained;
    else {
-   const match=await resolveFoodMatchDetailed(admin,item.name,context.caption??'',signal,{approximate:true});
-   const n=scaleNutrition(match.food,item.portion_grams,match.unavailable);
+   const match=await resolveFoodMatchDetailed(admin,item.name,context.caption??'',signal,{approximate:true,allowVolume:!!enteredDrink});
+   const n=enteredDrink&&match.food&&nutritionBasis(match.food)==='ml'?scaleNutrition(match.food,enteredDrink.ml,match.unavailable,'ml'):scaleNutrition(match.food,item.portion_grams,match.unavailable);
    nutrition={calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,resolution:match.resolution??null,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:n.foodCategory ?? null};
    }
   }
+  // Never replace a resolved drink with null macros because volume was sent
+  // without a usable mass/basis. Keep the prior meal by failing before persist.
+  if(enteredDrink&&nutritionUnavailable(nutrition))throw Error('drink_correction_not_exact');
   return carryLeftovers({name:item.name,portion_text:item.portion_text,portion_grams:item.portion_grams,box:old?old.box:region?.box??null,mask_path:old?old.mask_path:region?.mask_path??null,supersedes:old?.id??region?.id??null,nutrition},items.find(prior=>prior.id===(old?.id??region?.id)));
  });
  // The model confirmed the exact typed values. These nutrients are user input,

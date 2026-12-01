@@ -2,7 +2,7 @@ import {selectedResolution,type NutritionResolution} from '@/lib/nutrition/resol
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { searchFoods, type FdcFood } from "./client";
 import { excludedComponents } from "./exclusions";
-import { energyFits, gramBasis, hasNutrition } from "./nutrients";
+import { energyFits, gramBasis, nutritionBasis, hasNutrition } from "./nutrients";
 import { createResponse, MetaApiError } from "@/lib/meta/client";
 import { recordCall } from "@/lib/trace/record";
 import { nutritionBudgetMs, NUTRITION_MAX_MS } from "@/lib/worker/budget";
@@ -18,7 +18,7 @@ export const NUTRITION_RESOLUTION_MS = NUTRITION_MAX_MS;
 export const nutritionResolutionBudget = () => AbortSignal.timeout(nutritionBudgetMs());
 
 export type MatchChoice = { id: number | null; query: string | null; query_food?: string | null; reason: string };
-export type MatchDependencies = { search: (query: string) => Promise<FdcFood[]>; choose: (name: string, caption: string, foods: FdcFood[], retry: boolean, currentQuery: string, searchesRemaining: number) => Promise<MatchChoice> };
+export type MatchDependencies = { allowVolume?:boolean; search: (query: string) => Promise<FdcFood[]>; choose: (name: string, caption: string, foods: FdcFood[], retry: boolean, currentQuery: string, searchesRemaining: number) => Promise<MatchChoice> };
 
 const MATCH_INSTRUCTIONS = `Select a USDA nutrition reference for the ONE target food and its preparation. The caption supplies context; other foods in it are not part of this item's search or portion.
 Prefer a compatible generic Foundation, Survey (FNDDS), or SR Legacy record. These are food references, not exact recipe or origin certificates: a collection setting such as restaurant and unspecified variety alone do not disqualify an otherwise compatible reference. A geographic descriptor can be omitted ONLY when the record is the same generic food and preparation; it cannot justify choosing a different regional recipe that merely shares ingredients. The absence of a topping word from a generic or NFS whole-dish description is not an explicit exclusion; judge the whole-dish category and known composition. This does not permit using a single ingredient for a combination of different foods. A generic or NFS whole-dish record is acceptable only as a broader version of the target, with compatible known ingredients, cooking process and physical form (mixed versus assembled, raw versus cooked, and coated versus uncoated matter); state that it is a generic reference in the reason. Do not require the culinary name to appear verbatim.
@@ -73,7 +73,7 @@ export async function matchFood(name: string, caption: string, dependencies: Mat
     if(signal?.aborted)throw new MetaApiError(503,"Food resolution budget was exhausted.");
     searched.add(query.toLowerCase());
     for(const food of await dependencies.search(query)){
-      if(gramBasis(food)&&hasNutrition(food)&&energyFits(name,food)&&!eligible.has(food.fdcId)&&!excludedComponents(food.description,`${name} ${caption}`).length&&!referenceProteinMismatch(name,food.description)&&!recordContradicts(name,food))eligible.set(food.fdcId,food);
+      if((gramBasis(food)||(dependencies.allowVolume&&nutritionBasis(food)==='ml'))&&hasNutrition(food)&&energyFits(name,food)&&!eligible.has(food.fdcId)&&!excludedComponents(food.description,`${name} ${caption}`).length&&!referenceProteinMismatch(name,food.description)&&!recordContradicts(name,food))eligible.set(food.fdcId,food);
     }
     const candidates=[...eligible.values()];
     const decision=await dependencies.choose(name,caption,candidates,attempt>0,query,2-attempt);
@@ -92,9 +92,9 @@ export async function matchFood(name: string, caption: string, dependencies: Mat
 }
 
 // The food, or why there is none: the reason travels with the item (issue #575).
-export async function resolveFoodMatchDetailed(admin:SupabaseClient,name:string,caption="",signal:AbortSignal=nutritionResolutionBudget(),options:{approximate?:boolean}={}):Promise<{food:FdcFood|null;unavailable:UnavailableReason|null;resolution?:NutritionResolution|null}>{
+export async function resolveFoodMatchDetailed(admin:SupabaseClient,name:string,caption="",signal:AbortSignal=nutritionResolutionBudget(),options:{approximate?:boolean;allowVolume?:boolean}={}):Promise<{food:FdcFood|null;unavailable:UnavailableReason|null;resolution?:NutritionResolution|null}>{
   try {
-    const result=await recordCall("fdc",{event:"food_resolution",name,matcherVersion:FOOD_MATCH_VERSION},()=>matchFood(name,caption,{search:query=>searchFoods(admin,query,signal),choose:(item,context,foods,retry,query,remaining)=>choose(item,context,foods,retry,signal,query,remaining)},signal),r=>({text:{source:r.food?"selected":"unavailable",reason:r.reason,searches:r.searches},fdcId:r.food?.fdcId??null}));
+    const result=await recordCall("fdc",{event:"food_resolution",name,matcherVersion:FOOD_MATCH_VERSION},()=>matchFood(name,caption,{allowVolume:options.allowVolume,search:query=>searchFoods(admin,query,signal),choose:(item,context,foods,retry,query,remaining)=>choose(item,context,foods,retry,signal,query,remaining)},signal),r=>({text:{source:r.food?"selected":"unavailable",reason:r.reason,searches:r.searches},fdcId:r.food?.fdcId??null}));
     if(result.food)return {food:result.food,unavailable:null,resolution:selectedResolution(name,String(result.food.fdcId))};
     if(!options.approximate)return {food:null,unavailable:{code:'no_match',detail:result.reason}};
     const closest=result.baseFood?await closestGenericFood(admin,name,caption,result.baseFood,signal):{food:null,reason:result.reason};
@@ -121,7 +121,7 @@ export async function resolveFoodMatchDetailed(admin:SupabaseClient,name:string,
     throw error;
   }
 }
-export async function resolveFoodMatch(admin:SupabaseClient,name:string,caption="",signal:AbortSignal=nutritionResolutionBudget(),options:{approximate?:boolean}={}):Promise<FdcFood|null>{
+export async function resolveFoodMatch(admin:SupabaseClient,name:string,caption="",signal:AbortSignal=nutritionResolutionBudget(),options:{approximate?:boolean;allowVolume?:boolean}={}):Promise<FdcFood|null>{
   return (await resolveFoodMatchDetailed(admin,name,caption,signal,options)).food;
 }
 
