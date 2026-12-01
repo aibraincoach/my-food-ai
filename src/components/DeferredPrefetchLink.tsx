@@ -21,12 +21,29 @@ function afterInteraction():Promise<void> {
   });
 }
 
-type Props=Omit<ComponentProps<typeof NextLink>,'href'|'ref'> & {href:string;prefetchOnPress?:boolean};
+let searchWarmPending=false,searchWarmDone=false;
+function warmSearchAfterPaint(warm:()=>boolean) {
+  try{if(window.sessionStorage?.getItem('mfa:search-idle-prefetched')==='1')searchWarmDone=true;}catch{}
+  if(searchWarmDone||searchWarmPending)return;
+  searchWarmPending=true;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    const idle=()=>{
+      searchWarmPending=false;
+      if(!warm())return;
+      searchWarmDone=true;
+      try{window.sessionStorage?.setItem('mfa:search-idle-prefetched','1');}catch{}
+    };
+    if(window.requestIdleCallback)window.requestIdleCallback(idle);
+    else setTimeout(idle,0);
+  }));
+}
+
+type Props=Omit<ComponentProps<typeof NextLink>,'href'|'ref'> & {href:string;prefetchOnPress?:boolean;prefetchOnIdle?:boolean};
 /** Keep normal navigation, but replace automatic viewport/refresh prefetches. */
-export default function DeferredPrefetchLink({href,prefetch,prefetchOnPress=false,onPointerDown,onTouchStart,onPointerEnter,onFocus,...props}:Props) {
+export default function DeferredPrefetchLink({href,prefetch,prefetchOnPress=false,prefetchOnIdle=false,onPointerDown,onTouchStart,onPointerEnter,onFocus,...props}:Props) {
   const router=useRouter(),anchor=useRef<HTMLAnchorElement>(null);
   const prefetchRoute=useCallback(()=>{
-    if(prefetch!==false&&href.startsWith('/')&&!href.startsWith('//')&&new URL(href,window.location.href).pathname!==window.location.pathname)router.prefetch(href);
+    if(prefetch!==false&&href.startsWith('/')&&!href.startsWith('//')&&new URL(href,window.location.href).pathname!==window.location.pathname){router.prefetch(href);return true;}return false;
   },[href,prefetch,router]);
   useEffect(()=>{
     const element=anchor.current;
@@ -35,6 +52,10 @@ export default function DeferredPrefetchLink({href,prefetch,prefetchOnPress=fals
     const observer=new IntersectionObserver(entries=>{
       visible=entries.some(entry=>entry.isIntersecting);
       if(!visible)return;
+      if(prefetchOnIdle&&href==='/search')warmSearchAfterPaint(()=>{
+        const box=element.getBoundingClientRect();
+        return mounted&&visible&&box.width>0&&box.height>0&&box.bottom>0&&box.top<innerHeight&&box.right>0&&box.left<innerWidth&&prefetchRoute();
+      });
       void afterInteraction().then(()=>{
         if(!mounted||!visible)return;
         const box=element.getBoundingClientRect();
@@ -45,7 +66,7 @@ export default function DeferredPrefetchLink({href,prefetch,prefetchOnPress=fals
     observer.observe(element);
     return()=>{mounted=false;observer.disconnect();};
   // Refresh keeps these client links and does not re-observe or prefetch them.
-  },[prefetch,prefetchRoute]);
+  },[href,prefetch,prefetchOnIdle,prefetchRoute]);
   const intent=()=>{void afterInteraction().then(()=>{prefetchRoute();});};
   return <NextLink {...props} ref={anchor} href={href} prefetch={false}
     onPointerDown={event=>{onPointerDown?.(event);if(prefetchOnPress&&!event.defaultPrevented)prefetchRoute();}}

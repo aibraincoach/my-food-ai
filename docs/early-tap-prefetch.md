@@ -53,3 +53,9 @@ All sample times/load/handler/dispatch fields and raw receipt links are in state
 ## Variant A: tab intent prefetch (PM7600c2ee)
 
 Phone and desktop tab links prefetch the pressed route immediately on pointerdown. Touchstart is the fallback when PointerEvent is unavailable, so the same touch does not issue both handlers’ prefetch calls. Caller handlers and cancellation, current-route skipping and explicit opt-out are preserved. Post and back links retain the deferred path; refresh still cannot enable automatic prefetch. This variant includes the documentation and native-timestamp correction above. Its one authorized run is three HEAD Search navigations and three HEAD post-frame taps against the preserved BASE values. No Variant A measurement has run yet.
+
+## Variant A result and conditional Variant B
+
+The authorized Variant A run completed exactly once: post-frame49.2/63.1/47.2ms (median49.2), Search903.2/786.5/819.1ms (median819.1, +70.40% against BASE480.7). Search had one intent prefetch before pointerup in each case; it did not meet the10% limit. All raw cases and time/load/dispatch fields remain in1462-VARIANT-A-COUNTS.json. Capacity holds resumed only missing trials.
+
+PM7600c2ee therefore releases Variant B. Only the visible Search tab can additionally warm once after two animation frames and browser idle, before any interaction. A shared pending/done flag prevents duplicate phone/desktop scheduling; sessionStorage records the completed warm-up across reloads in that browser session. Unmounted/hidden anchors cannot warm. The existing pointer intent and deferred paths remain; automatic prefetch staysfalse and stable effect inputs do not schedule again on refresh. No Variant B measurements have run yet. Its sole authorized comparison is three HEAD Search navigations and three HEAD post-frame taps against the existing BASE. If it misses, no third variant and no merge.
