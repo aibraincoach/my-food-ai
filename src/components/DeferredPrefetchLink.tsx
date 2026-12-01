@@ -21,9 +21,9 @@ function afterInteraction():Promise<void> {
   });
 }
 
-type Props=Omit<ComponentProps<typeof NextLink>,'href'|'ref'> & {href:string};
+type Props=Omit<ComponentProps<typeof NextLink>,'href'|'ref'> & {href:string;prefetchOnPress?:boolean};
 /** Keep normal navigation, but replace automatic viewport/refresh prefetches. */
-export default function DeferredPrefetchLink({href,prefetch,onPointerEnter,onFocus,...props}:Props) {
+export default function DeferredPrefetchLink({href,prefetch,prefetchOnPress=false,onPointerDown,onTouchStart,onPointerEnter,onFocus,...props}:Props) {
   const router=useRouter(),anchor=useRef<HTMLAnchorElement>(null);
   const prefetchRoute=useCallback(()=>{
     if(prefetch!==false&&href.startsWith('/')&&!href.startsWith('//')&&new URL(href,window.location.href).pathname!==window.location.pathname)router.prefetch(href);
@@ -48,6 +48,8 @@ export default function DeferredPrefetchLink({href,prefetch,onPointerEnter,onFoc
   },[prefetch,prefetchRoute]);
   const intent=()=>{void afterInteraction().then(()=>{prefetchRoute();});};
   return <NextLink {...props} ref={anchor} href={href} prefetch={false}
+    onPointerDown={event=>{onPointerDown?.(event);if(prefetchOnPress&&!event.defaultPrevented)prefetchRoute();}}
+    onTouchStart={event=>{onTouchStart?.(event);if(prefetchOnPress&&!event.defaultPrevented&&!('PointerEvent' in window))prefetchRoute();}}
     onPointerEnter={event=>{onPointerEnter?.(event);if(!event.defaultPrevented)intent();}}
     onFocus={event=>{onFocus?.(event);if(!event.defaultPrevented)intent();}}/>;
 }

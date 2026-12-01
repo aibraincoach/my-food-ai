@@ -49,3 +49,7 @@ Measured UI: HEAD26ed784cb092a019c21073142e88b181e9d5904c (source769c56a8), BASE
 Post navigation median changes −11.66%; Search navigation median changes +66.15% (+318.0ms). HEAD post-frame values54.9/59.6/60.2ms are all below100ms. I leave PASS/FAIL against the fixed rule to the planner.
 
 All sample times/load/handler/dispatch fields and raw receipt links are in state/build/names-tap-refresh/1462-LOCKED-RESULT.md. BASE post-navigation samples were explicitly reused; new BASE early-frame-only samples and paired HEAD samples preserve the approved split. Search first-response is information only. No completed sample was repeated or outlier discarded. Search had2 pre-tap prefetched requests per BASE trial and0 HEAD. Load and collection times differ, so the proposed cause is an inference. The planner assigns the final verdict.
+
+## Variant A: tab intent prefetch (PM7600c2ee)
+
+Phone and desktop tab links prefetch the pressed route immediately on pointerdown. Touchstart is the fallback when PointerEvent is unavailable, so the same touch does not issue both handlers’ prefetch calls. Caller handlers and cancellation, current-route skipping and explicit opt-out are preserved. Post and back links retain the deferred path; refresh still cannot enable automatic prefetch. This variant includes the documentation and native-timestamp correction above. Its one authorized run is three HEAD Search navigations and three HEAD post-frame taps against the preserved BASE values. No Variant A measurement has run yet.
