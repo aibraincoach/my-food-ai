@@ -134,3 +134,6 @@ html[data-effects] nav[data-pill] {
 
 /* Pointer contact remains visible through the next paint, including touch taps. */
 [data-tap-pressed] { opacity: .55 !important; transition: none !important; }
+
+/* Keep the failed meal frame occupied until its thread can show the single failure and retry. */
+[data-post-detail]:has([data-thread-loaded="true"]) [data-failed-photo-placeholder] { display: none; }
