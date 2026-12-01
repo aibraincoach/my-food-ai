@@ -1,4 +1,5 @@
 'use client';
+import {useDetailSecondary} from '@/components/DetailSecondary';
 import {DisplayError} from '@/i18n/display-error';
 import {useApiFailureText} from '@/i18n/api-error-text';
 import {useTranslations} from 'next-intl';
@@ -66,7 +67,10 @@ function HeaderServings({postId,servings}:{postId:string;servings:number}) {
   </div>;
 }
 
-export default function PostDetailHeader({post,postId,caption,eatenAt,handle:providedHandle,gtin,rows,saved=false,status,readOnly=false,servings,showServings=false}:{post?:FeedPost;postId:string;caption:string;eatenAt:string;handle?:string;gtin?:string|null;rows?:PostMenuRow[];saved?:boolean;status?:string;readOnly?:boolean;servings?:number;showServings?:boolean}) {
+export default function PostDetailHeader({post,postId,caption,eatenAt,handle:providedHandle,gtin,rows,saved=false,status,readOnly:givenReadOnly=false,servings,showServings:givenShowServings=false}:{post?:FeedPost;postId:string;caption:string;eatenAt:string;handle?:string;gtin?:string|null;rows?:PostMenuRow[];saved?:boolean;status?:string;readOnly?:boolean;servings?:number;showServings?:boolean}) {
+ const secondary=useDetailSecondary();
+ const readOnly=secondary?secondary.data?.isDrink??true:givenReadOnly;
+ const showServings=givenShowServings&&(!secondary||Boolean(secondary.data)&&!readOnly);
  const t=useTranslations('post'),tm=useTranslations('postMenu');
  const row=post as PostPresentation|undefined;
  const author=usePostAuthor(row?.user_id?{userId:row.user_id,handle:row.handle??'',avatarMediaId:row.avatar_media_id??null}:null);

@@ -1,4 +1,5 @@
 'use client';
+import {useDetailSecondary} from '@/components/DetailSecondary';
 import {onTabReturn} from '@/lib/client/tab-return';
 import {requestFeedback} from '@/lib/client/feedback-batch';
 import {useLocale,useTranslations} from 'next-intl';
@@ -18,7 +19,9 @@ import CommentComposer,{type CommentRow} from '@/components/CommentComposer';
 import {LocalTime} from '@/components/LocalTime';
 import {usePostHandle} from '@/components/PostHandle';
 const sort=(rows:CommentRow[])=>rows.toSorted((a,b)=>a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id));
-export default function Thread({postId,readOnly=false,sourcePostId,desktopActions,fingerprint=null,initialComments,status,initialized,failReason=null,commentsError=false}:{commentsError?:boolean;initialComments:CommentRow[];status:string;initialized:boolean;failReason?:string|null;desktopActions?:ReactNode;postId:string;readOnly?:boolean;sourcePostId?:string|null;fingerprint?:string|null}){
+export default function Thread({postId,readOnly:givenReadOnly=false,sourcePostId,desktopActions,fingerprint=null,initialComments,status,initialized,failReason=null,commentsError=false}:{commentsError?:boolean;initialComments:CommentRow[];status:string;initialized:boolean;failReason?:string|null;desktopActions?:ReactNode;postId:string;readOnly?:boolean;sourcePostId?:string|null;fingerprint?:string|null}){
+ const secondary=useDetailSecondary();
+ const readOnly=secondary?secondary.data?.isDrink??true:givenReadOnly;
  const t=useTranslations('thread'),tp=useTranslations('post'),tm=useTranslations('postMenu'),locale=useLocale() as Locale;
  const menus=useRef<HTMLElement>(null);useRemovalMenus(menus);
  const handle=usePostHandle();
@@ -79,6 +82,6 @@ export default function Thread({postId,readOnly=false,sourcePostId,desktopAction
   <FirstRunHint hint="thread" />
   {failed?<button type="button" disabled={retrying} onClick={retry} className="min-h-tap text-meta text-text">{retrying?tp('retrying'):tp('tryAgain')}</button>:null}
   {desktopActions}
-  {readOnly ? <p className="text-meta text-muted">{t('drinkRecorded')}</p> : <CommentComposer postId={postId} onPosted={append}/>}
+  {secondary&&!secondary.data?null:readOnly ? <p className="text-meta text-muted">{t('drinkRecorded')}</p> : <CommentComposer postId={postId} onPosted={append}/>}
  </section>;
 }
