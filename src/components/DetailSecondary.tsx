@@ -1,18 +1,25 @@
 'use client';
-import {createContext,useCallback,useContext,useEffect,useState,type ReactNode} from 'react';
+import {createContext,useCallback,useContext,useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 import {useTranslations} from 'next-intl';
 import type {PostDetailSecondaryData} from '@/lib/posts/items';
-type Stream={token:string;data:PostDetailSecondaryData|null;publish:(token:string,data:PostDetailSecondaryData)=>void};
+type Stream={data:PostDetailSecondaryData|null;publish:(token:string,data:PostDetailSecondaryData)=>void};
 const Context=createContext<Stream|null>(null);
 export function DetailSecondaryProvider({token,children}:{token:string;children:ReactNode}){
  const [resolved,setResolved]=useState<{token:string;data:PostDetailSecondaryData}|null>(null);
- const publish=useCallback((token:string,data:PostDetailSecondaryData)=>setResolved({token,data}),[]);
- const data=resolved?.token===token?resolved.data:null;
- return <Context.Provider value={{token,data,publish}}>{children}{data&&<span hidden data-post-detail-secondary-ready/>}</Context.Provider>;
+ const data=resolved?.data??null;
+ const current=useRef(token);
+ useLayoutEffect(()=>{current.current=token;},[token]);
+ const publish=useCallback((token:string,data:PostDetailSecondaryData)=>{
+  if(current.current===token)setResolved({token,data});
+ },[]);
+ // Keep the last same-post result during refresh, preserving editor/composer state.
+ // PostDetail keys this provider by post id, so navigation starts empty.
+ return <Context.Provider value={{data,publish}}>{children}{data&&<span hidden data-post-detail-secondary-ready={resolved?.token}/>}</Context.Provider>;
+
 }
 export const useDetailSecondary=()=>useContext(Context);
 // The one server Suspense stream publishes its result to the already-mounted detail.
-// Pairing with the SSR token prevents a prior refresh's result replacing the current one.
+// Only the current SSR token may publish; late results never replace a newer snapshot.
 export function DetailSecondaryValue({token,data}:{token:string;data:PostDetailSecondaryData}){
  const stream=useContext(Context),publish=stream?.publish;
  useEffect(()=>{publish?.(token,data);},[publish,token,data]);
