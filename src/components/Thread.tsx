@@ -26,6 +26,7 @@ export default function Thread({postId,readOnly=false,sourcePostId,desktopAction
  const router=useRouter();
  const [rows,setRows]=useState<CommentRow[]>([]);const [error,setError]=useState<{key:'loadFailed'|'updateFailed'|'removeFailedRetry'|'removeFailed'}|{failureReason:string|null}|{retry:true}|null>(null);const [waiting,setWaiting]=useState(false);const [failed,setFailed]=useState(false);const [retrying,setRetrying]=useState(false);
  const wake=useRef<()=>void>(()=>{});
+ const [loaded,setLoaded]=useState(false);
  const append=useCallback((row:CommentRow)=>{setRows(old=>sort([...old.filter(r=>r.id!==row.id),row]));setWaiting(row.author==='user');wake.current();},[]);
  useEffect(()=>{
   const client=createClient();let live=true;let inFlight=false;let again=false;let knownStatus:string|null=null;let modelIds=new Set<string>();
@@ -48,7 +49,7 @@ export default function Thread({postId,readOnly=false,sourcePostId,desktopAction
    const feedback=correctionFeedback(post.status);
    setFailed(feedback==='failed');setError(feedback==='failed'?(post.analysis_initialized_at?{key:'updateFailed'}:{failureReason:post.fail_reason??null}):null);setRows(old=>sort([...new Map([...old,...(data??[])].map(row=>[row.id,row as CommentRow])).values()]));
    setWaiting(feedback==='waiting');
-  }catch{if(live)setError({key:'loadFailed'});}finally{inFlight=false;if(again&&live){again=false;void load();}}};
+  }catch{if(live)setError({key:'loadFailed'});}finally{if(live)setLoaded(true);inFlight=false;if(again&&live){again=false;void load();}}};
   const channel=client.channel(`thread-${postId}`).on('postgres_changes',{event:'INSERT',schema:'public',table:'post_comments',filter:`post_id=eq.${postId}`},()=>{void load();}).on('postgres_changes',{event:'UPDATE',schema:'public',table:'post_comments',filter:`post_id=eq.${postId}`},()=>{void load();}).subscribe((status)=>{if(status==='SUBSCRIBED')void load();});
   const stopReturn=onTabReturn(()=>{void readFeedback();void load();});
   const readiness=(event:Event)=>{if((event as CustomEvent<{id?:string}>).detail?.id===postId)void load();};
@@ -75,7 +76,7 @@ export default function Thread({postId,readOnly=false,sourcePostId,desktopAction
   setToast(previous=>({key:(previous?.key??0)+1,undo:()=>{action.undo();restore();setToast(null);}}));
  };
  const retry=async()=>{setRetrying(true);try{const response=await fetch(`/api/posts/${postId}/retry`,{method:'POST'});if(!response.ok)throw new Error('retry failed');setFailed(false);setError(null);setWaiting(true);router.refresh();wake.current();}catch{setError({retry:true});}finally{setRetrying(false);}};
- return <section ref={menus} aria-label={t('mealComments')} className="relative px-inset pt-[14px]">
+ return <section data-thread-loaded={loaded} ref={menus} aria-label={t('mealComments')} className="relative px-inset pt-[14px]">
   {sourcePostId?<p className="mb-[10px] text-meta text-muted">{t('loggedAgain')}</p>:null}
   <h2 className="mb-[10px] text-handle">{t.rich('commentsCount',{count:rows.length,amount:formatNumber(locale,rows.length,{useGrouping:false}),number:chunks=><span className="font-normal text-muted">{chunks}</span>})}</h2>
   <div aria-live="polite" className="flex flex-col gap-[10px]">{rows.filter(row=>!pendingRemovals.includes(row.id)).map(row=><div key={row.id} className="flex items-start gap-[10px]">

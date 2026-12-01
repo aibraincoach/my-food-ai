@@ -9,6 +9,7 @@ const compile=s=>ts.transpileModule(s,{compilerOptions:{module:ts.ModuleKind.Com
 const jsx={jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})};
 const source=readFileSync(new URL('../src/components/Thread.tsx',import.meta.url),'utf8');
 async function renderFailed(initialized){
+ let release;const gate=new Promise(resolve=>release=resolve);
  const events=new EventTarget(),document=Object.assign(new EventTarget(),{visibilityState:'visible'}),effects=[],state=[];let hook=0;
  const client={from(){const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:{status:'failed',analysis_initialized_at:initialized?'done':null,fail_reason:null},error:null})};return q;},channel(){const c={on(){return c;},subscribe(){return c;}};return c;},removeChannel(){}};
  const exports={};vm.runInNewContext(compile(source),{exports,window:events,document,Event,CustomEvent,Promise,require(name){
@@ -17,16 +18,16 @@ async function renderFailed(initialized){
  if(name==='react')return{useEffect:fn=>effects.push(fn),useCallback:fn=>fn,useRef:current=>({current}),useState:initial=>{const i=hook++;if(!(i in state))state[i]=initial;return[state[i],v=>state[i]=typeof v==='function'?v(state[i]):v];}};
  if(name==='react/jsx-runtime')return jsx;if(name==='next/navigation')return{useRouter:()=>({refresh(){}})};
  if(name==='@/lib/client/feedback-batch')return{requestFeedback:async()=>null};if(name==='@/lib/supabase/client')return{createClient:()=>client};
- if(name==='@/lib/posts/timeline')return{readPostComments:async()=>[]};if(name==='@/lib/posts/correction-feedback')return{correctionFeedback};
+ if(name==='@/lib/posts/timeline')return{readPostComments:async()=>{await gate;return[];}};if(name==='@/lib/posts/correction-feedback')return{correctionFeedback};
  if(name==='@/components/PostHandle')return{usePostHandle:()=>'owner'};if(name==='@/components/useRemovalMenus')return{useRemovalMenus(){}};
  if(name==='@/lib/worker/failure-message')return{failureMessageKey};if(name==='@/lib/posts/delayed-action')return{delayAction(){throw Error('unused');}};
  if(name.startsWith('@/components/'))return{default:()=>null,LocalTime:()=>null};throw Error(name);}});
- exports.default({postId:'meal'});const cleanups=effects.map(fn=>fn());for(let i=0;i<4;i++)await turn();hook=0;const tree=exports.default({postId:'meal'});for(const fn of cleanups)fn?.();return tree;
+ const pending=exports.default({postId:'meal'});const cleanups=effects.map(fn=>fn());await turn();hook=0;const held=exports.default({postId:'meal'});release();for(let i=0;i<4;i++)await turn();hook=0;const tree=exports.default({postId:'meal'});for(const fn of cleanups)fn?.();return {pending,held,tree};
 }
 const nodes=node=>!node||typeof node!=='object'?[]:Array.isArray(node)?node.flatMap(nodes):[node,...nodes(node.props?.children)];
 const text=node=>typeof node==='string'?node:typeof node==='number'?String(node):!node?'':Array.isArray(node)?node.map(text).join(''):text(node.props?.children);
 test('the thread owns one failure sentence and one Try again for an initial or later failure',async()=>{
- for(const initialized of [false,true]){const tree=await renderFailed(initialized),statuses=nodes(tree).filter(n=>n.props?.role==='status'),buttons=nodes(tree).filter(n=>n.type==='button'&&text(n)==='Try again');
+ for(const initialized of [false,true]){const {pending,held,tree}=await renderFailed(initialized);assert.equal(pending.props['data-thread-loaded'],false);assert.equal(held.props['data-thread-loaded'],false,'a pending comments read cannot clear the waiting frame');assert.equal(text(held).includes('Try again'),false);assert.equal(tree.props['data-thread-loaded'],true);const statuses=nodes(tree).filter(n=>n.props?.role==='status'),buttons=nodes(tree).filter(n=>n.type==='button'&&text(n)==='Try again');
  assert.equal(statuses.length,1);assert.equal(buttons.length,1);assert.equal(text(statuses[0]),initialized?'The meal could not be updated.':'This meal could not be analysed. Please try again.');}
 });
 test('the overlay renders no competing failure sentence or key',()=>{
