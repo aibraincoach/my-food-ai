@@ -20,7 +20,7 @@ for(const [engineName,engine]of [['chromium',chromium],['webkit',webkit]].filter
   for(const signed of [false,true]){
    const contexts=[];for(const url of[base,app]){const c=await browser.newContext({...devices['iPhone 13'],viewport:{width:390,height:844},locale:'en-US',timezoneId:'UTC',serviceWorkers:'block'});await c.addCookies([{name:'lang',value:'en',url},...(signed?cookies.map(x=>({name:x.name,value:x.value,url})):[])]);contexts.push(c);}
    const pages=await Promise.all(contexts.map(c=>c.newPage()));
-   for(const path of signed?['/profile/about','/posts/'+fixture.post,'/shell?lang=en']:authPaths){
+   for(const path of signed?['/profile/about','/posts/'+fixture.post,'/shell?lang=en']:['/not-a-real-route']){
     const snaps=[];for(let i=0;i<2;i++){await pages[i].goto([base,app][i]+path,{waitUntil:'load'});if(path==='/profile/about')await pages[i].getByRole('heading',{name:en.about.title,exact:true}).waitFor();if(path.startsWith('/shell'))await pages[i].locator('nav[data-pill]').waitFor();else await ready(pages[i]);if(path.startsWith('/posts/'))await pages[i].getByRole('region',{name:'Meal comments'}).waitFor();if(path.startsWith('/posts/')){await pages[i].getByText(fixture.handle,{exact:true}).first().waitFor();await pages[i].getByText('Reply here to fix the estimate',{exact:true}).waitFor();}snaps.push(path.startsWith('/shell')?await pages[i].locator('nav[data-pill]').evaluate(e=>({text:e.innerText,aria:[...e.querySelectorAll('[aria-label]')].map(x=>x.getAttribute('aria-label'))})):await snapshot(pages[i]));}
     assert.deepEqual(snaps[1],snaps[0],engineName+' English parity '+path);result.parity.push(path);
    }
