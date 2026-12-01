@@ -1,0 +1,21 @@
+import type {NutritionTranslator} from '@/i18n/nutrition';
+import {parseUnavailable} from '@/lib/fdc/unavailable';
+export type AppName={key:'wineLabelUnreadable'}|{key:'unknownCocktail';name:string};
+export function readAppName(value:unknown):AppName|null {
+ if(!value||typeof value!=='object'||Array.isArray(value))return null;
+ const row=value as Record<string,unknown>;
+ if(row.key==='wineLabelUnreadable')return{key:row.key};
+ return row.key==='unknownCocktail'&&typeof row.name==='string'&&row.name.length>0&&row.name.length<=120?{key:row.key,name:row.name}:null;
+}
+export type ItemNameSource={name:string;source_ref?:unknown;resolution?:unknown};
+export function itemAppName(item:ItemNameSource):AppName|null {
+ const reason=parseUnavailable(item.source_ref);
+ if(reason?.code==='unknown_cocktail')return readAppName({key:'unknownCocktail',name:reason.detail});
+ if(reason?.code==='wine_label_unreadable')return{key:'wineLabelUnreadable'};
+ const resolution=item.resolution as {name?:unknown;displayName?:unknown}|null|undefined;
+ return resolution?.name===item.name?readAppName(resolution.displayName):null;
+}
+export function displayAppName(app:AppName|null|undefined,fallback:string,t:NutritionTranslator):string {
+ return app?.key==='wineLabelUnreadable'?t('appWineLabelUnreadable'):app?.key==='unknownCocktail'?t('appUnknownCocktail',{name:app.name}):fallback;
+}
+export function displayItemName(item:ItemNameSource,t:NutritionTranslator):string {return displayAppName(itemAppName(item),item.name,t);}

@@ -1357,7 +1357,9 @@
     "sodium": "ナトリウム",
     "unavailable": "不明",
     "caffeineUnavailable": "カフェイン量は不明",
-    "modelNoCaffeine": "「{name}」の推定値に使用できるカフェイン量がないため、使用しませんでした。"
+    "modelNoCaffeine": "「{name}」の推定値に使用できるカフェイン量がないため、使用しませんでした。",
+    "appWineLabelUnreadable": "ワイン（ラベル読み取り不可）",
+    "appUnknownCocktail": "{name}（不明なカクテル）"
   },
   "nutrients": {
     "core_calories": "カロリー",

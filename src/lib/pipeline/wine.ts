@@ -14,7 +14,8 @@ export const WINE_REFERENCES={
 export async function resolveWineNutrition(admin:SupabaseClient,label:WineLabel,caption:string|null,signal:AbortSignal){
  const name=wineName(label),metadata=wineMetadata(label),ml=wineVolume(caption);
  const colour=wineStyle(label.grape_or_style)?.colour??label.printed_colour;
- const unknown=(detail:string)=>({name,grams:null,portionText:`${ml} ml`,resolution:null,scaled:scaleNutrition(null,null,{code:'no_match',detail,foodCategory:'wine'})});
+ const appName=metadata.labelReadable?null:{key:'wineLabelUnreadable' as const};
+ const unknown=(detail:string)=>({name,grams:null,portionText:`${ml} ml`,resolution:null,scaled:scaleNutrition(null,null,{code:appName?'wine_label_unreadable':'no_match',detail:appName?'':detail,foodCategory:'wine'})});
  if(!colour)return unknown('Wine colour could not be read; nutrition is unavailable.');
  const pin=WINE_REFERENCES[colour as WineColour];
  const food=await getFoodById(admin,pin.id,signal,{requireDeclaredPortions:true});
@@ -28,5 +29,5 @@ export async function resolveWineNutrition(admin:SupabaseClient,label:WineLabel,
  const abv=metadata.abvSource==='printed'?metadata.printedAbv:metadata.abvSource==='typical'?CHAMPAGNE_TYPICAL_ABV:null;
  if(abv!==null)scaled.micronutrients.push({nutrientId:1018,nutrientName:'Alcohol, ethyl',unitName:'G',value:ml*abv/100*0.789,basis:'portion'});
  const resolution=selectedResolution(name,String(pin.id))!;
- return{name,grams:quantity.grams,portionText:`${ml} ml`,scaled,resolution:{...resolution,wine:metadata}};
+ return{name,grams:quantity.grams,portionText:`${ml} ml`,scaled,resolution:{...resolution,wine:metadata,...(appName?{displayName:appName}:{})}};
 }

@@ -1,4 +1,5 @@
 "use client";
+import {displayItemName} from '@/lib/nutrition/app-name';
 import WineVolumeEditSheet from '@/components/WineVolumeEditSheet';
 import {readResolution} from '@/lib/nutrition/resolution';
 /* eslint-disable @next/next/no-img-element -- Responsive photos use the existing cacheable media route. */
@@ -196,10 +197,10 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
         <DetailImage photo={photo} alt={caption || t('mealPhoto')} sizes={`${width}px`} />
         {outlines && items.map((item, index) => item.box ? <div key={item.id}>
           <Mask url={outlines ? item.maskUrl : null} photo={photo} color={outlineColor(index)} frame={frame} fallback={boxStyle(item.box)} />
-          <button type="button" disabled={!initialized || readOnly} aria-label={t('editItem',{name:item.name})} className="absolute max-w-full rounded-chip py-grid text-label font-semibold text-white"
+          <button type="button" disabled={!initialized || readOnly} aria-label={t('editItem',{name:displayItemName(item,tn)})} className="absolute max-w-full rounded-chip py-grid text-label font-semibold text-white"
             style={{ left: offsetX + item.box.left * scale, top: offsetY + item.box.top * scale, paddingLeft: tokens.detail.chipX, paddingRight: tokens.detail.chipX, background: outlineColor(index) }}
             onClick={(event) => { event.stopPropagation(); setSelection({ item, key: Date.now() }); }}>
-            {isAlcoholic(item) ? (!itemAlcoholUnknown(item) ? t('itemAlcohol',{name:item.name,amount:formatNumber(locale,Math.round(alcoholGrams(item.micronutrients)),{useGrouping:false})}) : t('itemAlcoholUnavailable',{name:item.name})) : item.portion_grams == null ? item.name : t('itemAmount',{name:item.name,amount:formatPortion(locale,item.portion_grams)})}
+            {isAlcoholic(item) ? (!itemAlcoholUnknown(item) ? t('itemAlcohol',{name:displayItemName(item,tn),amount:formatNumber(locale,Math.round(alcoholGrams(item.micronutrients)),{useGrouping:false})}) : t('itemAlcoholUnavailable',{name:displayItemName(item,tn)})) : item.portion_grams == null ? displayItemName(item,tn) : t('itemAmount',{name:displayItemName(item,tn),amount:formatPortion(locale,item.portion_grams)})}
           </button>
         </div> : null)}
         {drawBox ? <div className="pointer-events-none absolute rounded-field border-2 border-text" style={boxStyle(drawBox)} /> : null}

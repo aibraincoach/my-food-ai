@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {nutritionTranslator} from '../src/i18n/nutrition.ts';
+import {cardTranslators} from './fixtures/card-translators.mjs';
+import {unavailableRef,parseUnavailable,unavailableSentence} from '../src/lib/fdc/unavailable.ts';
+import {displayItemName,itemAppName} from '../src/lib/nutrition/app-name.ts';
+import {selectedResolution,readResolution,copiedResolution} from '../src/lib/nutrition/resolution.ts';
+import {resolvePortionNutrition} from '../src/lib/nutrition/portion.ts';
+import {cardDataFromRow,localizeCardData} from '../src/lib/pipeline/card-data.ts';
+import {resolveWineNutrition} from '../src/lib/pipeline/wine.ts';
+const en=nutritionTranslator('en'),ja=nutritionTranslator('ja');
+const person='謎:  ABC cocktail';
+const cocktail={name:person+' (unknown cocktail)',source_ref:unavailableRef({code:'unknown_cocktail',detail:person}),resolution:null};
+const wine={name:'Wine (label unreadable)',source_ref:unavailableRef({code:'wine_label_unreadable',detail:''}),resolution:null};
+const facts={calories:null,protein_g:null,carbs_g:null,fat_g:null,fibre_g:null,sugar_g:null,sodium_mg:null,micronutrients:[]};
+test('the existing reason codec preserves a personal name verbatim and never quotes it as model reasoning',()=>{
+ assert.equal(cocktail.source_ref,'unavailable:unknown_cocktail:'+person);
+ assert.deepEqual(parseUnavailable(cocktail.source_ref),{code:'unknown_cocktail',detail:person});
+ assert.equal(displayItemName(cocktail,ja),person+'（不明なカクテル）');
+ assert.equal(displayItemName(cocktail,en),person+' (unknown cocktail)');
+ assert.equal(displayItemName(wine,ja),'ワイン（ラベル読み取り不可）');
+ assert.equal(displayItemName(wine,en),wine.name);
+ assert.equal(unavailableSentence(cocktail.name,cocktail.source_ref,ja,'ja',true),person+'（不明なカクテル）');
+ assert.equal(unavailableSentence(wine.name,wine.source_ref,en,'en',true),wine.name);
+ assert.equal(parseUnavailable('unavailable:invented:x'),null);
+});
+test('identical literals, unrelated no_match foods and printed names have no inferred app identity',()=>{
+ for(const name of[ wine.name,cocktail.name,'Example Estate Réserve 2021','Person typed 食べ物'])for(const source_ref of[null,'unavailable:no_match:No compatible food']){
+  const item={name,source_ref,resolution:null};assert.equal(itemAppName(item),null);
+  assert.equal(displayItemName(item,en),name);assert.equal(displayItemName(item,ja),name);
+ }
+});
+test('matched wine uses the same resolution reader and copies keep metadata; a rename starts a new identity',()=>{
+ const resolution={...selectedResolution(wine.name,'173190'),displayName:{key:'wineLabelUnreadable'}};
+ assert.deepEqual(readResolution(resolution).displayName,resolution.displayName);
+ assert.deepEqual(copiedResolution(resolution).displayName,resolution.displayName);
+ assert.equal(displayItemName({name:wine.name,resolution:copiedResolution(resolution)},ja),'ワイン（ラベル読み取り不可）');
+ assert.equal(displayItemName({name:'My typed wine',resolution},ja),'My typed wine');
+ assert.equal(selectedResolution('My typed wine','173190').displayName,undefined);
+ assert.equal(readResolution({...resolution,displayName:{key:'invented'}}).displayName,undefined);
+});
+test('actual portion-chain lookup retains unavailable reason without any lookup and stops at a rename',async()=>{
+ const original=globalThis.fetch;globalThis.fetch=()=>{throw Error('No network allowed');};
+ try{for(const item of[cocktail,wine]){
+  const nutrition={...facts,...item,post_item_id:'prior'};
+  const admin={from(table){assert.ok(['post_items','item_nutrition'].includes(table));const q={select(){return q;},eq(){return q;},async maybeSingle(){return{data:table==='post_items'?{id:'prior',name:item.name,portion_text:'150 ml',portion_grams:null,supersedes:null}:nutrition,error:null};}};return q;}};
+  const result=await resolvePortionNutrition(admin,'p','prior',item.name,null,'300 ml');
+  assert.equal(result.source_ref,item.source_ref);assert.equal(result.resolution,null);assert.equal(result.calories,null);
+  assert.equal(displayItemName({...result,name:item.name},ja),displayItemName(item,ja));
+  assert.equal(await resolvePortionNutrition(admin,'p','prior','A renamed item',null,'300 ml'),null);
+ }}finally{globalThis.fetch=original;}
+});
+test('no-reference wine is marked by its reason while its resolution stays null and no request is made',async()=>{
+ const original=globalThis.fetch;globalThis.fetch=()=>{throw Error('No request allowed');};
+ try{const label={producer:null,wine_name:null,vintage:null,grape_or_style:null,abv:null,printed_colour:null};
+ const result=await resolveWineNutrition({},label,null,new AbortController().signal);
+ assert.equal(result.resolution,null);assert.equal(result.scaled.sourceRef,wine.source_ref);assert.equal(result.scaled.calories,null);
+ }finally{globalThis.fetch=original;}
+});
+test('stored cards switch EN / JA / EN without translating personal or printed controls',()=>{
+ const items=[cocktail,wine,{name:wine.name,source_ref:'unavailable:no_match:ordinary'},{name:'Domaine Réserve 2021',source_ref:'173190'}].map(i=>({...facts,...i,portion_grams:null}));
+ const english=cardDataFromRow({items},'en',cardTranslators('en'));
+ const japanese=localizeCardData(english,'ja',cardTranslators('ja'));
+ assert.deepEqual(japanese.items.map(i=>i.name),[person+'（不明なカクテル）','ワイン（ラベル読み取り不可）',wine.name,'Domaine Réserve 2021']);
+ assert.deepEqual(localizeCardData(japanese,'en',cardTranslators('en')).items.map(i=>i.name),items.map(i=>i.name));
+});

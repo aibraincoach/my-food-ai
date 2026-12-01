@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+process.env.MODEL_API_BASE_URL='https://model.invalid/v1';process.env.MODEL_API_KEY='scripted';process.env.NEXT_PUBLIC_SUPABASE_URL='https://trace.invalid';process.env.SUPABASE_SECRET_KEY='scripted';
+const {replayCorrection}=await import('../src/lib/worker/jobs/correct.ts');
+for(const source_ref of ['unavailable:unknown_cocktail:謎のカクテル','unavailable:wine_label_unreadable:'])test('actual correction retains app reason on quantity change: '+source_ref,async()=>{
+ const name=source_ref.includes('unknown_cocktail')?'謎のカクテル (unknown cocktail)':'Wine (label unreadable)';
+ const item={id:'old',name,portion_grams:null,portion_text:'150 ml',supersedes:null,calories:null,protein_g:null,carbs_g:null,fat_g:null,fibre_g:null,sugar_g:null,sodium_mg:null,micronutrients:[],resolution:null,source_ref,box:null,mask_path:null};
+ const db={from(table){const q={select(){return q;},eq(){return q;},order(){return q;},abortSignal(){return q;},single:async()=>({data:{caption:''},error:null}),maybeSingle:async()=>({data:table==='post_items'?item:item,error:null}),then(fn){return Promise.resolve({data:[],error:null}).then(fn);}};return q;}};
+ const original=globalThis.fetch;let calls=0;globalThis.fetch=async(input)=>{const u=new URL(input);if(u.hostname==='trace.invalid')return new Response(null,{status:201});assert.equal(u.hostname,'model.invalid','no USDA lookup');calls++;return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({items:[{name,portion_text:'300 ml',portion_grams:null,region_index:0,keep:null}],reply:'Changed quantity.',needs_input:null})}]}],usage:{input_tokens:1,output_tokens:1}});};
+ try{const result=await replayCorrection(db,'p',[item],[{id:'c',author:'user',body:'300 ml',created_at:'2026-12-01'}]);assert.equal(calls,1,'one scripted correction call');assert.equal(result.rows[0].nutrition.source_ref,source_ref);assert.equal(result.rows[0].nutrition.resolution,null);assert.equal(result.rows[0].nutrition.calories,null);assert.equal(result.rows[0].portion_text,'300 ml');}finally{globalThis.fetch=original;}
+});

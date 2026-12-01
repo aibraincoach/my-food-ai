@@ -40,7 +40,7 @@ test('32 EN/JA actual analyze/persist cases use reviewed ids verbatim, exact dec
    assert.equal(db.saved[0].p_identify_model,null);cases.push({caption,ids:calls,unknown:rows.filter(r=>r.nutrition.calories===null).map(r=>r.name),searchRequests:0,modelRequests:0});
   }
   for(const caption of['zombie cocktail','謎のカクテル','nebula cocktail']){
-   calls=[];const db=database(caption);await analyze(db,{id:'job',post_id:'post',payload:{}});const rows=db.saved[0].p_items;assert.equal(rows.length,1);assert.match(rows[0].name,/unknown cocktail/);assert.equal(rows[0].nutrition.calories,null);assert.equal(calls.length,0);
+   calls=[];const db=database(caption);await analyze(db,{id:'job',post_id:'post',payload:{}});const rows=db.saved[0].p_items;assert.equal(rows.length,1);assert.match(rows[0].name,/unknown cocktail/);assert.equal(rows[0].nutrition.calories,null);assert.equal(calls.length,0);assert.equal(rows[0].nutrition.source_ref,'unavailable:unknown_cocktail:'+caption);assert.equal(rows[0].nutrition.resolution,null);
   }
   for(mode of['missing','identity','weight']){
    const db=database('Margarita');await analyze(db,{id:'job',post_id:'post',payload:{}});

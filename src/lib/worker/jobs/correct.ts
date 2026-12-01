@@ -1,3 +1,4 @@
+import {itemAppName} from '@/lib/nutrition/app-name';
 import {readWineCorrection,exactWineCorrections} from '@/lib/intake/wine-correction';
 import {readResolution} from '@/lib/nutrition/resolution';
 import { readDrinkCorrection, exactDrinkCorrections } from "@/lib/intake/meal-drink-correction";
@@ -137,7 +138,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
    await traceNutritionReuse(item.name,nutrition,"unchanged",old.id);
   } else {
    const retained=replaying&&region?.name===item.name?rescalePortionNutrition({...retainedNutrition(region),post_item_id:region.id},region.portion_grams,item.portion_grams,region.portion_text,item.portion_text):region?.name===item.name?await resolvePortionNutrition(admin,postId!,region.id,item.name,item.portion_grams,item.portion_text,signal):null;
-   if(retained&&!nutritionUnavailable(retained))nutrition=retained;
+   if(retained&&(!nutritionUnavailable(retained)||itemAppName({...retained,name:item.name})!==null))nutrition=retained;
    else {
    const match=await resolveFoodMatchDetailed(admin,item.name,context.caption??'',signal,{approximate:true,allowVolume:!!enteredDrink});
    const n=enteredDrink&&match.food&&nutritionBasis(match.food)==='ml'?scaleNutrition(match.food,enteredDrink.ml,match.unavailable,'ml'):scaleNutrition(match.food,item.portion_grams,match.unavailable);
