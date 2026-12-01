@@ -844,7 +844,8 @@
     "commentOrCorrect": "Comment or correct",
     "commentPlaceholder": "Comment or correct…",
     "sendComment": "Send comment",
-    "drinkChanged": "Changed drink: {name}, {ml} ml, {mg} mg caffeine"
+    "drinkChanged": "Changed drink: {name}, {ml} ml, {mg} mg caffeine",
+    "wineVolumeChanged": "Changed wine: {name}, {ml} ml"
   },
   "hints": {
     "hintCapture": "A caption alone works too",

@@ -3,7 +3,7 @@ import{getFoodById}from'@/lib/fdc/client';
 import{scaleNutrition}from'@/lib/fdc/nutrients';
 import{gramsFromDeclaredPortion}from'@/lib/nutrition/units';
 import{selectedResolution}from'@/lib/nutrition/resolution';
-import{wineStyle,wineName,wineVolume,wineMetadata,type WineLabel,type WineColour}from'@/lib/intake/wine-label';
+import{CHAMPAGNE_TYPICAL_ABV,wineStyle,wineName,wineVolume,wineMetadata,type WineLabel,type WineColour}from'@/lib/intake/wine-label';
 // Reviewed full-record portion pairs; source captures checked 2026-12-01.
 export const WINE_REFERENCES={
  red:{id:173190,name:'Alcoholic beverage, wine, table, red',grams:29.4,description:'undetermined: fl oz'},
@@ -25,7 +25,7 @@ export async function resolveWineNutrition(admin:SupabaseClient,label:WineLabel,
  // A colour reference estimates calories/macros, never the bottle's alcohol.
  const nutrients=food.foodNutrients.filter(n=>n.nutrientId!==1018);
  const scaled=scaleNutrition({...food,foodCategory:'wine',foodNutrients:nutrients,approximation:{kind:'closest',basis:pin.name}},quantity.grams);
- const abv=metadata.abvSource==='printed'?metadata.printedAbv:metadata.abvSource==='typical'?12:null;
+ const abv=metadata.abvSource==='printed'?metadata.printedAbv:metadata.abvSource==='typical'?CHAMPAGNE_TYPICAL_ABV:null;
  if(abv!==null)scaled.micronutrients.push({nutrientId:1018,nutrientName:'Alcohol, ethyl',unitName:'G',value:ml*abv/100*0.789,basis:'portion'});
  const resolution=selectedResolution(name,String(pin.id))!;
  return{name,grams:quantity.grams,portionText:`${ml} ml`,scaled,resolution:{...resolution,wine:metadata}};

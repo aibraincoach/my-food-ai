@@ -16,7 +16,7 @@ test('label fields are nullable, short text and out-of-range ABV never become in
  assert.equal(wineName(readWineLabel({...base,producer:null})),'Wine (label unreadable)');
  assert.equal(wineMetadata(readWineLabel({...base,abv:null})).abvSource,'unknown');
  assert.equal(wineMetadata(readWineLabel({...base,abv:null,grape_or_style:'Champagne'})).abvSource,'typical');
- assert.equal(WINE_STYLES.length,25);
+ assert.equal(WINE_STYLES.length,25);assert.equal(wineVolume('a glass of red from the bottle'),150);assert.equal(wineVolume('a bottle of wine'),750);
  assert.deepEqual(['glass','bottle','half bottle','ボトル','ハーフボトル'].map(wineVolume),[150,750,375,750,375]);
 });
 test('actual persist uses only reviewed colour detail, retains per-item wine, strict ABV and declared weights through volume edits',async()=>{
