@@ -21,8 +21,8 @@ export function parseUnavailable(sourceRef: unknown): UnavailableReason | null {
 export function unavailableSentence(name: string, sourceRef: unknown, t: NutritionTranslator, _locale: Locale, withDetail = true): string | null {
   const reason = parseUnavailable(sourceRef);
   if (!reason) return null;
-  if(reason.code==='unknown_cocktail')return t('appUnknownCocktail',{name:reason.detail});
-  if(reason.code==='wine_label_unreadable')return t('appWineLabelUnreadable');
+  if(reason.code==='unknown_cocktail')return t('nutritionUnavailable',{food:t('appUnknownCocktail',{name:reason.detail})});
+  if(reason.code==='wine_label_unreadable')return t('nutritionUnavailable',{food:t('appWineLabelUnreadable')});
   const key = reason.code === 'no_caffeine' ? 'modelNoCaffeine' : reason.code === 'not_food' ? 'modelNotFood' : reason.code === 'no_estimate' ? 'modelNoEstimate' : 'modelNoMatch';
   const lead = t(key, {name});
   // Detail is stored model data (#1219), never another translation lookup.
