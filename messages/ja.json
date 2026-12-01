@@ -9,7 +9,6 @@
   },
   "auth": {
     "welcome": "ようこそ",
-    "intro": "サインイン、またはアカウントを作成してください。",
     "email": "メールアドレス",
     "emailPlaceholder": "name@example.com",
     "password": "パスワード",
@@ -29,7 +28,6 @@
     "back": "戻る",
     "sample": "サンプル",
     "sampleLabel": "My Food AI のサンプル",
-    "signInOptions": "サインイン方法",
     "accountForm": "アカウントのフォーム",
     "chooseHandle": "ハンドル名を選択",
     "continue": "続ける",

@@ -7,7 +7,7 @@ import Image from 'next/image';
 type Provider = 'Google' | 'Apple' | 'LINE' | 'ChatGPT' | 'Facebook';
 type Props = {provider: Provider; startAction?: () => Promise<void>};
 const marks = {
-  Google: '/providers/google-sign-in.svg', Apple: '/providers/apple-login.png',
+  Google: '/providers/google-sign-in.png', Apple: '/providers/apple-login.png',
   ChatGPT: '/providers/chatgpt-logo-black.svg',
   LINE: '/providers/line-login.png', Facebook: '/providers/facebook-login.png',
 };

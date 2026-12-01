@@ -9,7 +9,6 @@
   },
   "auth": {
     "welcome": "Welcome",
-    "intro": "Sign in or create your account.",
     "email": "Email",
     "emailPlaceholder": "name@example.com",
     "password": "Password",
@@ -29,7 +28,6 @@
     "back": "Back",
     "sample": "Sample",
     "sampleLabel": "My Food AI sample",
-    "signInOptions": "Sign-in options",
     "accountForm": "Account form",
     "chooseHandle": "Choose a handle",
     "continue": "Continue",
