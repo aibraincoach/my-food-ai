@@ -20,7 +20,7 @@ async function NewPasswordContent({searchParams}:Props){
   const supabase=await createClient(AbortSignal.timeout(8000));
   const {data:{user},error:identityError}=await supabase.auth.getUser();
   return <AuthShell>
-    <AuthBackRow href="/sign-in">{t('signIn')}</AuthBackRow>
+    <AuthBackRow href="/welcome">{t('signIn')}</AuthBackRow>
     <AuthHeader title={t('choosePassword')} align="start"/>
     {!user||identityError?<>
       <AuthErrorBanner>{t('invalidReset')}</AuthErrorBanner>

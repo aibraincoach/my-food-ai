@@ -125,7 +125,7 @@ try{
    await context.addCookies([{name:'lang',value:'en',url:front.origin}]);page=await context.newPage();page.setDefaultTimeout(10000);page.on('pageerror',()=>{row.pageErrors=(row.pageErrors??0)+1;});
    const bounded=async()=>{
     if(name==='D2-WK'){
-     await goto('/sign-in');await authFields(fixture.password);await controlled();await snapshot('initial-controlled');
+     await goto('/welcome');await authFields(fixture.password);await controlled();await snapshot('initial-controlled');
      row.cacheBefore=await cacheState();row.action='cause-only-real-update';upstream=b;row.changedAt=Date.now();
      await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();if(!r?.active)throw Error('Active worker required');window.__measure1310({kind:'pre-update-active',t:Date.now(),state:r.active.state});
       const watch=w=>{if(!w)return;const emit=()=>window.__measure1310({kind:'worker-state',t:Date.now(),state:w.state});emit();w.addEventListener('statechange',emit);};r.addEventListener('updatefound',()=>watch(r.installing));navigator.serviceWorker.addEventListener('controllerchange',()=>window.__measure1310({kind:'controller-change',t:Date.now()}));await r.update();watch(r.installing);});
@@ -133,7 +133,7 @@ try{
      await page.waitForTimeout(250);row.cacheAfter=await cacheState();await snapshot('after-activation');
      row.workerReadyCount=row.events.filter(e=>e.kind==='worker-ready'&&e.t>=row.changedAt).length;
     }else if(name==='D2-AUTH'){
-     await goto('/sign-in');await authFields(fixture.password);await controlled();await activate();await visibility();
+     await goto('/welcome');await authFields(fixture.password);await controlled();await activate();await visibility();
      row.pendingBeforeSuccess=!released()&&row.diagnostics.some(e=>e.value==='waiting');if(!row.pendingBeforeSuccess)throw Error('Pending update required before success');
      row.safeMoments.push({name:'successful-sign-in',t:Date.now()});await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(front.origin+'/');await snapshot('after-successful-sign-in');await visibility();row.releasedAfterSuccess=released();
     }else if(name==='M0'){
@@ -153,7 +153,7 @@ try{
       await visibility();await snapshot('before-restart');await context.close();context=await launch(dir);await instrument(context);page=await context.newPage();await goto('/');await controlled();await snapshot('restarted');row.restartAtHome=page.url()===front.origin+'/';row.restartNavigationType=await page.evaluate(()=>performance.getEntriesByType('navigation')[0]?.type);row.restartWorkerManifest=await page.evaluate(async()=>{const response=await(await caches.open('my-food-ai-shell-v4')).match('/manifest.webmanifest');return response?.headers.get('x-mfa-update-build')??null;});
      }
     }else if(name==='M3'){
-     await goto('/sign-in');await authFields('Invalid-synthetic-password');await controlled();await activate();await visibility();row.safeMoments.push({name:'failed-sign-in',t:Date.now()});await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(url=>url.pathname==='/sign-in'&&url.searchParams.has('error'));await hydrated('input[name="email"]');await snapshot('after-failed-sign-in');await visibility();row.pendingAlreadyReleasedBeforeSuccess=released();await authFields(fixture.password);row.safeMoments.push({name:'successful-sign-in',t:Date.now()});await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(front.origin+'/');await snapshot('after-successful-sign-in');await visibility();
+     await goto('/welcome');await authFields('Invalid-synthetic-password');await controlled();await activate();await visibility();row.safeMoments.push({name:'failed-sign-in',t:Date.now()});await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(url=>url.pathname==='/welcome'&&url.searchParams.has('error'));await hydrated('input[name="email"]');await snapshot('after-failed-sign-in');await visibility();row.pendingAlreadyReleasedBeforeSuccess=released();await authFields(fixture.password);row.safeMoments.push({name:'successful-sign-in',t:Date.now()});await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.waitForURL(front.origin+'/');await snapshot('after-successful-sign-in');await visibility();
     }else if(name==='M4'){
      await goto('/sign-up');await hydrated('input[name="handle"]');const email=fixture.email.replace('@','-'+engine+'-en@');await fs.appendFile(out+'/fixture/signup-emails.jsonl',JSON.stringify({email})+'\n');
      await page.locator('input[name="email"]').fill(email);await page.locator('input[name="handle"]').fill(fixture.handle);await page.locator('input[name="password"]').fill(fixture.password);await controlled();await activate();await visibility();row.safeMoments.push({name:'taken-handle-submit',t:Date.now()});await page.locator('form button[type="submit"]').click();await page.waitForURL(url=>url.pathname==='/choose-handle');await hydrated('input[name="handle"]');await snapshot('after-taken-handle');await visibility();await page.locator('input[name="handle"]').fill('');row.safeMoments.push({name:'clear-handle-then-hidden',t:Date.now()});await visibility();

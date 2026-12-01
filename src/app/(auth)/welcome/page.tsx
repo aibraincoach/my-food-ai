@@ -1,20 +1,27 @@
+import {HCaptchaNotice} from '@/components/HCaptcha';
 import {getTranslations} from 'next-intl/server';
 import Link from 'next/link';
 import {Suspense} from 'react';
 import {connection} from 'next/server';
 import AuthProviders from '@/components/AuthProviders';
+import EmailSignInForm from '../_components/EmailSignInForm';
 import {AuthShell} from '../_components/AuthShell';
-import '../_components/AuthShell.css';
+import {AuthHeader,AuthBrand} from '../_components/AuthPieces';
 
-export default function WelcomePage(){
-  return <Suspense fallback={null}><WelcomeContent/></Suspense>;
+type Props={searchParams:Promise<{error?:string}>};
+export default function WelcomePage(props:Props){
+  return <Suspense fallback={null}><WelcomeContent {...props}/></Suspense>;
 }
-async function WelcomeContent(){
- const t=await getTranslations('auth');
+async function WelcomeContent({searchParams}:Props){
+  const t=await getTranslations('auth');
   await connection();
-  return <AuthShell welcome>
-    <div className="mfaAuth-welcomeHeader"><h2>{t('welcome')}</h2><p>{t('intro')}</p></div>
+  const {error}=await searchParams;
+  return <AuthShell emailFirst>
+    <AuthBrand/>
+    <AuthHeader title={t('signInWithEmail')} align="start"/>
+    <EmailSignInForm error={error}/>
+    <p className="mfaAuth-accountLink text-center text-comment">{t('newHere')} <Link href="/sign-up" className="inline-flex min-h-tap items-center font-semibold underline underline-offset-4">{t('createAnAccount')}</Link></p>
     <AuthProviders/>
-    <Link href="/sign-in" prefetch={false} className="flex min-h-field-h items-center justify-center text-body font-semibold underline underline-offset-4">{t('emailPath')}</Link>
+    <HCaptchaNotice/>
   </AuthShell>;
 }

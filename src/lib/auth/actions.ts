@@ -88,7 +88,7 @@ export async function signIn(formData: FormData): Promise<void> {
   const options = typeof captchaToken === "string" && captchaToken.trim() ? { captchaToken: captchaToken.trim() } : undefined;
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password, ...(options ? { options } : {}) });
-  if (error) fail("/sign-in", error.message.toLowerCase().includes("captcha") ? t('completeCheck')
+  if (error) fail("/welcome", error.message.toLowerCase().includes("captcha") ? t('completeCheck')
     : error.code === "invalid_credentials" ? t('credentialsMismatch')
     : error.code === "email_not_confirmed" ? t('confirmEmail')
     : error.code === "over_request_rate_limit" || error.status === 429 ? t('tooManyAttempts')

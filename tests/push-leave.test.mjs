@@ -4,7 +4,7 @@ import test from "node:test";
 import { leaveSession } from "../src/lib/push/leave.ts";
 import { pushIsSigningOut } from "../src/lib/push/lifecycle.ts";
 
-const redirect = () => Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;replace;/sign-in;307" });
+const redirect = () => Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;replace;/welcome;307" });
 
 test("a failing device cleanup does not stop the session from ending", async () => {
   let signedOut = 0;

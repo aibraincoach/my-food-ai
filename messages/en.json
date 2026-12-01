@@ -9,10 +9,6 @@
   },
   "auth": {
     "welcome": "Welcome",
-    "intro": "Sign in or create your account.",
-    "emailPath": "Continue with email",
-    "backTitle": "Welcome back",
-    "signInDescription": "Sign in to see your meals.",
     "email": "Email",
     "emailPlaceholder": "name@example.com",
     "password": "Password",
@@ -32,7 +28,6 @@
     "back": "Back",
     "sample": "Sample",
     "sampleLabel": "My Food AI sample",
-    "signInOptions": "Sign-in options",
     "accountForm": "Account form",
     "chooseHandle": "Choose a handle",
     "continue": "Continue",
@@ -74,7 +69,9 @@
     "rice": "Rice",
     "heroTitle": "Know the nutrition in your meals",
     "heroSupport": "Log with a photo, a few words or your voice.",
-    "forgotPassword": "Forgot password?"
+    "forgotPassword": "Forgot password?",
+    "providersSoon": "Other sign-in methods (coming soon)",
+    "signInWithEmail": "Sign in with email"
   },
   "navigation": {
     "home": "Home",

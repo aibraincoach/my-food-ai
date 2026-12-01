@@ -1,3 +1,4 @@
+import {HCaptchaNotice} from '@/components/HCaptcha';
 import {getTranslations} from 'next-intl/server';
 import {AuthShell} from '../_components/AuthShell';
 import {Suspense} from 'react';
@@ -17,13 +18,14 @@ async function ResetPasswordContent({searchParams}:Props){
   await connection();
   const {error,sent}=await searchParams;
   return <AuthShell>
-    <AuthBackRow href="/sign-in">{t('signIn')}</AuthBackRow>
+    <AuthBackRow href="/welcome">{t('signIn')}</AuthBackRow>
     <AuthHeader title={sent==='1'?t('checkEmail'):t('resetPassword')} align="start"/>
     {sent==='1'?<p className="text-body">{t('resetSent')}</p>:<form action={requestPasswordReset} className="flex flex-1 flex-col gap-4">
       {error?<AuthErrorBanner>{error}</AuthErrorBanner>:null}
       <AuthField label={t('email')} name="email" type="email" required autoComplete="email" placeholder={t('emailPlaceholder')}/>
-      <HCaptcha/>
+      <HCaptcha showNotice={false}/>
       <Button type="submit">{t('sendReset')}</Button>
     </form>}
+    <HCaptchaNotice/>
   </AuthShell>;
 }

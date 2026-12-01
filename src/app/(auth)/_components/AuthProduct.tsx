@@ -3,9 +3,8 @@ import {BrandMark} from '@/components/BrandMark';
 import {ResultsCard} from '@/components/ResultsCard';
 import './AuthShell.css';
 
-export function AuthProduct({welcome=false}:{welcome?:boolean}){
+export function AuthProduct(){
  const t=useTranslations('auth'),locale=useLocale(),tc=useTranslations('card'),tn=useTranslations('nutrition');
-  const Heading=welcome?'h1':'p';
   return <div className="mfaAuth-intro">
     <div className="mfaAuth-brand"><span className="mfaAuth-mark"><BrandMark size={32}/></span><span>My Food AI</span></div>
     <div className="mfaAuth-content">
@@ -19,7 +18,7 @@ export function AuthProduct({welcome=false}:{welcome?:boolean}){
         <figcaption className="mfaAuth-sampleLabel">{t('sample')}</figcaption>
       </figure>
       <div className="mfaAuth-copy">
-        <Heading className="mfaAuth-headline">{t('heroTitle')}</Heading>
+        <p className="mfaAuth-headline">{t('heroTitle')}</p>
         <p className="mfaAuth-support">{t('heroSupport')}</p>
       </div>
     </div>
