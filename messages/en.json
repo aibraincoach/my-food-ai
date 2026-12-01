@@ -165,7 +165,7 @@
     "sourcePartial": "Source not recorded for some nutrients of {food}",
     "sourceUnrecorded": "Source not recorded for: {foods}",
     "caffeineUnavailable": "caffeine unavailable",
-    "sourceRecipe": "From the recipe"
+    "sourceRecipe": "recipe"
   },
   "metadata": {
     "description": "Record what you eat using a photo, words, or your voice. Review your nutrition without targets or judgment."
