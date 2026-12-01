@@ -4,7 +4,9 @@ The measured Home links no longer start Next's automatic viewport prefetches. Th
 
 Automatic prefetch remains false after warming. A router.refresh therefore cannot restart these links' automatic fetches. The client effect only follows its stable href, opt-out and router dependencies. An IntersectionObserver limits initial warming to visible links, and visibility/geometry is checked again after idle. Offscreen cards, hidden desktop navigation and later mounted offscreen pages do not warm. Unmounted links cancel their pending initial warming. Without IntersectionObserver only deliberate focus/pointer intent warms routes. No readiness owner, photo navigation, feedback gesture or unrelated startup effect changes.
 
-## Baseline on main 360a5696
+The initial PASS was withdrawn after the input-start and fixture mismatch were discovered. The planner ordered one like-for-like20-card comparison, rule6229a003, native pointerup to frame/content plus next RAF. The3 completed BASE post-content trials are reused; BASE frame-only trials are a new metric, HEAD post trials record both, and Search content is measured3+3. No outlier is dropped. Final raw values, medians, collection times and load gates are reported in the locked-run result; the planner assigns the verdict. WebKit/real-phone remain unproved.
+
+## Superseded initial baseline on main 360a5696
 
 Three corrected dual-probe trials, each a fresh Chromium browser/context, touch viewport390x844/DPR3, no GPU, loopback without network throttling:
 
@@ -14,7 +16,7 @@ Three corrected dual-probe trials, each a fresh Chromium browser/context, touch 
 |2|65 ms|192 ms|
 |3|55 ms|111 ms|
 
-The first-frame delay did not reproduce in these Chromium trials. Prefetch work did: tab and post RSC prefetches begin during Home startup. A detail refresh produced one route RSC plus five header-marked prefetches (current post, Home, Search, Days and Profile) in each earlier completed trial. The change removes that measured speculative work from the initial interaction; the after measurement uses a full 20-card first page to check that offscreen cards do not prefetch. The baseline used one card; this workload difference is disclosed.
+Those displayed values started at the JavaScript handler, excluding queued input. They do not establish native-input first-frame latency. Prefetch work did: tab and post RSC prefetches begin during Home startup. A detail refresh produced one route RSC plus five header-marked prefetches (current post, Home, Search, Days and Profile) in each earlier completed trial. The change removes that measured speculative work from the initial interaction; the after measurement uses a full 20-card first page to check that offscreen cards do not prefetch. The baseline used one card; this workload difference is disclosed.
 
 The product initially reads six cards (Home SSR and Feed fallback), then paginates in batches of20. The local after stress build changes only the SSR read limit to20, records before/after source hashes, and restores that source after compilation. Nineteen synthetic local cards share the existing approved photo object. No product page-size change is included.
 
@@ -26,10 +28,24 @@ Artifacts are in state/build/names-tap-refresh: baseline dual probe1462-proof-6;
 
 WebKit cannot run on this server (libicudata.so.74 missing); nothing is installed. WebKit and real-phone behavior remain unproved and #1462 stays open for that verification.
 
-## After on source head769c56a8
+## Superseded initial after run on source head769c56a8
 
-All three full-20-card fresh-context trials passed: first-frame opportunities47/27/40ms; decoded-photo opportunities121/51/44ms. Each had zero RSC prefetches before the first tap, zero prefetches for offscreen cards, exactly one detail-refresh RSC and zero refresh-triggered prefetches. Visible routes still warmed later (9/8/9 raw prefetch requests across each complete trial). Actual taps occurred1.56/1.15/1.54s after readiness.
+The initial handler-start report recorded first-frame opportunities47/27/40ms; decoded-photo opportunities121/51/44ms. Each had zero RSC prefetches before the first tap, zero prefetches for offscreen cards, exactly one detail-refresh RSC and zero refresh-triggered prefetches. Visible routes still warmed later (9/8/9 raw prefetch requests across each complete trial). Actual taps occurred1.56/1.15/1.54s after readiness.
 
-These are three trials split across two bounded pieces:1462-proof-8 completed1+2 before the load monitor stopped3 before its tap;1462-proof-9 ran only3, with one browser, stricter start-load headroom and the unused model server removed. The original resource-stop failure remains unchanged. All stacks, config and probe bytes were restored. The baseline already met100ms, so no reproduced first-frame defect or measured real-phone speed-up is claimed. The result demonstrates the deferred request timing and preserves the frame bound under the documented20-card stress.
+These are three trials split across two bounded pieces:1462-proof-8 completed1+2 before the load monitor stopped3 before its tap;1462-proof-9 ran only3, with one browser, stricter start-load headroom and the unused model server removed. The original resource-stop failure remains unchanged. All stacks, config and probe bytes were restored. That original frame-bound claim is withdrawn: unchanged raw native-event timestamps give58.4/77.8/71.0ms before and113.5/44.5/67.5ms after. The initial before used one card and after used20, so they are not a comparable speed measurement. The request-header observations remain recorded.
 
-The raw aggregate is1462-COUNTS.json and the CPU profiles and inspected screenshots are in the two piece directories. The committed check is tests/browser/early-photo-tap.mjs; its measurement/assertion body is the executed harness, with repository/Playwright launcher paths parameterised. It requires APP_URL on127.0.0.1, MFA_TEST_DISPOSABLE=1, explicit MFA_SCENARIO_OUT containing SEED.json, test credentials from scripts/lib/session.mjs, and a disposable seeded app stack. PLAYWRIGHT_MODULE and PLAYWRIGHT_CHROMIUM_EXECUTABLE select the local installation. MFA_TAP_AFTER=1 asserts the20-card/head conditions; MFA_TRIAL_START resumes only unfinished trials. It records native tap and frame timestamps, request headers, CPU profiles, and partial failures. No browser run is repeated merely to commit this launcher-path adaptation.
+The raw aggregate is1462-COUNTS.json and the CPU profiles and inspected screenshots are in the two piece directories. The committed check is tests/browser/early-photo-tap.mjs; its original measurement body matched the executed initial harness; the subsequent correction uses native event.timeStamp for durations and preserves handler-to-frame and input-dispatch delay separately. This source correction does not alter earlier receipts. It requires APP_URL on127.0.0.1, MFA_TEST_DISPOSABLE=1, explicit MFA_SCENARIO_OUT containing SEED.json, test credentials from scripts/lib/session.mjs, and a disposable seeded app stack. PLAYWRIGHT_MODULE and PLAYWRIGHT_CHROMIUM_EXECUTABLE select the local installation. MFA_TAP_AFTER=1 asserts the20-card/head conditions; MFA_TRIAL_START resumes only unfinished trials. It records native tap and frame timestamps, request headers, CPU profiles, and partial failures. No browser run is repeated merely to commit this launcher-path adaptation.
+
+## Locked native-input comparison on the same20-card fixture
+
+Measured UI: HEAD26ed784cb092a019c21073142e88b181e9d5904c (source769c56a8), BASE360a56965ab863e3e10e03f407c0c66d867fc61d. PR1512 stays draft. All required samples complete. No sample/outlier dropped; no product fix follows without PM decision. Verdict belongs to planner.
+
+|Metric, native pointerup → next frame opportunity|BASE trials1/2/3 (ms)|HEAD trials1/2/3 (ms)|BASE median|HEAD median|
+|---|---|---|---:|---:|
+|Post open frame|207.1/463.2/162.6|54.9/59.6/60.2|207.1|59.6|
+|post content|1867.6/1844.4/1801.0|1629.3/1434.8/1834.9|1844.4|1629.3|
+|search content|779.8/392.5/480.7|780.2/850.1/798.7|480.7|798.7|
+
+Post navigation median changes −11.66%; Search navigation median changes +66.15% (+318.0ms). HEAD post-frame values54.9/59.6/60.2ms are all below100ms. I leave PASS/FAIL against the fixed rule to the planner.
+
+All sample times/load/handler/dispatch fields and raw receipt links are in state/build/names-tap-refresh/1462-LOCKED-RESULT.md. BASE post-navigation samples were explicitly reused; new BASE early-frame-only samples and paired HEAD samples preserve the approved split. Search first-response is information only. No completed sample was repeated or outlier discarded. Search had2 pre-tap prefetched requests per BASE trial and0 HEAD. Load and collection times differ, so the proposed cause is an inference. The planner assigns the final verdict.
