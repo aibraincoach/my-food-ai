@@ -76,6 +76,17 @@
       "publishedAbvPercent": 40,
       "source": "https://www.remymartin.com/en-uk/collection/vsop/",
       "checkedAt": "2026-12-01"
+    },
+    "Ginger beer": {
+      "fdcId": 174846,
+      "usdaKcalPer100g": 34,
+      "usdaAlcoholGPer100g": 0,
+      "gramsPerFlOz": 30.5,
+      "publishedKcalPer100ml": 43.49904397705545,
+      "publishedAbvPercent": 0,
+      "alcoholAssumption": "Non-alcoholic recipe mixer contributes0g alcohol on both reference sides, not a label ABV measurement.",
+      "source": "https://www.bundaberg.com/brew/ginger-beer/",
+      "checkedAt": "2026-12-01"
     }
   },
   "commonBaselines": {
@@ -93,6 +104,11 @@
       "abvPercent": 11.5,
       "source": "https://www.yellowtailwine.com/en-us/faqs/",
       "representative": "Yellow Tail Sauvignon Blanc"
+    },
+    "Vodka": {
+      "abvPercent": 40,
+      "source": "https://www.pernod-ricard.com/en/brands/absolut",
+      "representative": "Absolut Vodka40%"
     }
   }
 }

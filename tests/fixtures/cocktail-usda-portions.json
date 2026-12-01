@@ -1307,5 +1307,48 @@
         }
       }
     ]
+  },
+  {
+    "fdcId": 174846,
+    "description": "Beverages, carbonated, ginger ale",
+    "dataType": "SR Legacy",
+    "foodPortions": [
+      {
+        "id": 94995,
+        "gramWeight": 30.5,
+        "sequenceNumber": 1,
+        "amount": 1,
+        "modifier": "fl oz",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 94997,
+        "gramWeight": 366,
+        "sequenceNumber": 3,
+        "amount": 1,
+        "modifier": "can or bottle (12 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 94996,
+        "gramWeight": 488,
+        "sequenceNumber": 2,
+        "amount": 1,
+        "modifier": "can or bottle (16 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      }
+    ]
   }
 ]

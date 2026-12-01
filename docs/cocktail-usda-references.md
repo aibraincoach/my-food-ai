@@ -16,7 +16,7 @@ USDA kcal/100ml = kcal/100g × declared grams per fl oz / 29.5735295625. Relativ
 |Cognac|174815; 231; 27.8|217.15|224|3.06%|PASS; [Rémy Martin VSOP40%](https://www.remymartin.com/en-uk/collection/vsop/)|
 |Sweet red vermouth|173176; 160; 29.5|159.60|145|10.07%|PASS; [Martini Rosso15%,87kcal/60ml ×100](https://www.bacardilimited.com/nutrition/martini?brand_locale=en-GL)|
 
-Campari and dry vermouth remain unknown: no reviewed compatible portioned record meeting the approved comparison. Mint has no verified sprig weight; lime has no verified wedge weight. Ginger beer remains unknown: the funded targeted search returned multiple branded exact-name products but no compatible unbranded ginger-beer record; no brand was guessed. Cola is now pinned to the reviewed regular generic record174852 after the funded supplement. These unavailable items remain in the meal; known ingredients are summed.
+Campari and dry vermouth remain unknown: no reviewed compatible portioned record meeting the approved comparison. Mint has no verified sprig weight; lime has no verified wedge weight. Ginger beer uses the explicitly labelled generic ginger-ale stand-in after the final PM-funded check below; no branded ginger-beer reference was guessed. Cola is now pinned to the reviewed regular generic record174852 after the funded supplement. These unavailable items remain in the meal; known ingredients are summed.
 
 Sweet wine173176 is the PM-reviewed tie-break between2710692 (FNDDS) and173176 (SR Legacy), choosing SR Legacy for its numeric portion format. Its explicit1fl oz/29.5g pair and160kcal/100g pass the energy-only check against Martini Rosso145kcal/100ml, but the final ruling keeps sweet vermouth UNKNOWN: the Campari recipes cannot support a complete alcohol comparison. No ambiguous automated choice was made.
 
@@ -44,7 +44,7 @@ US customary: fl oz29.5735295625ml; tbsp14.78676478125ml; cup236.5882365ml; tsp4
 |Soda water|174842 Beverages, carbonated, club soda|1 fl oz = 29.6g; undetermined: fl oz|Known|
 |White cane sugar|746784 Sugars, granulated|1 tsp = 4g; teaspoon|Known|
 |Sugar syrup|2710278 Simple syrup|1 tbsp = 20g; 1 tablespoon|Known|
-|Ginger beer|—|—|UNKNOWN: no verified portioned record within the closed request budget.|
+|Ginger beer|174846 Beverages, carbonated, ginger ale|1 fl oz =30.5g; undetermined: fl oz|Approximation|
 |Cola|174852 Beverages, carbonated, cola, regular|1 fl oz = 30.7g; undetermined: fl oz|Known|
 |Dry vermouth|—|—|UNKNOWN: No compatible portioned reference was established in the bounded public USDA check.|
 |Sweet red vermouth|173176 reviewed but rejected|1 fl oz = 29.5g; undetermined: fl oz|UNKNOWN under final ruling B|
@@ -59,7 +59,7 @@ US customary: fl oz29.5735295625ml; tbsp14.78676478125ml; cup236.5882365ml; tsp4
 |Citron vodka|174818 Alcoholic beverage, distilled, vodka, 80 proof|1 fl oz = 27.8g; undetermined: fl oz|Approximation|
 |Cognac|174815 Alcoholic beverage, distilled, all (gin, rum, vodka, whiskey) 80 proof|1 fl oz = 27.8g; undetermined: fl oz|Approximation|
 
-All USDA record/portion checks and published-page checks dated2026-12-01. Public API total102 requests:97 in the initial reviewed packet plus5 in the explicitly funded mixer supplement below. The final104 ceiling is closed; no additional USDA calls. Candidate/portion evidence is not model-choice accuracy. No real model or app database calls.
+All USDA record/portion checks and published-page checks dated2026-12-01. Public API total105 requests:97 initial,5 funded cola/ginger-beer search requests and3 explicitly funded final ginger-ale requests. The105 ceiling is closed; no additional USDA calls. Candidate/portion evidence is not model-choice accuracy. No real model or app database calls.
 
 ## Cache and parser
 
@@ -75,7 +75,7 @@ Known includes visibly approximated references. An unspecified zero-calorie soda
 |Negroni|Gin|Campari, Sweet red vermouth|
 |Dry Martini|Gin|Dry vermouth|
 |Cosmopolitan|Citron vodka, Cointreau, Lime juice, Cranberry juice|None|
-|Moscow Mule|Vodka, Lime juice|Ginger beer|
+|Moscow Mule|Vodka, Ginger beer, Lime juice|None|
 |Cuba Libre|White rum, Cola, Lime juice|None|
 |Mimosa|Orange juice, Prosecco|None|
 |Boulevardier|Bourbon whiskey|Campari, Sweet red vermouth|
@@ -122,11 +122,11 @@ Common baselines: [Patrón Silver tequila40%](https://www.patrontequila.com/faqs
 |Sidecar|Cognac, Triple sec|22.092|19.959|9.65%|PASS|
 |Kir|Crème de cassis|9.350|10.296|10.13%|PASS|
 
-All seven recipes using the retained stand-ins are covered. Negroni/Boulevardier retain unavailable Campari and sweet vermouth, so no complete alcohol result is asserted for them. No other recipe uses a retained stand-in. The reproducible calculation uses the actual recipe amounts and captured USDA alcohol values in tests/cocktail-reference-comparison.test.mjs and its dated fixture.
+The original seven alcohol stand-in recipes are covered above; the eighth recipe, Moscow Mule, is added in the final mixer table below. Negroni/Boulevardier retain unavailable Campari and sweet vermouth, so no complete alcohol result is asserted for them. No other recipe uses a retained stand-in. The reproducible calculation uses the actual recipe amounts and captured USDA alcohol values in tests/cocktail-reference-comparison.test.mjs and its dated fixture.
 
 ## Funded mixer supplement — 2026-12-01
 
-PM16:45Z authorized up to6 more public USDA requests: one broad/strict search pair and one detail per mixer. Used5 (four search requests, one cola detail), cumulative102; the stated104 ceiling is now closed. No retry,429, model or app database access. No request spent merely to reach the ceiling. Complete search responses and detail energy/portions are retained in USDA-MIXERS-SEARCH.json and USDA-MIXERS-DETAIL.json.
+PM16:45Z authorized up to6 more public USDA requests: one broad/strict search pair and one detail per mixer. Used5 (four search requests, one cola detail), cumulative102; this scope closed before the separately funded final3-request ginger-ale attempt below. No retry,429, model or app database access. No request spent merely to reach the ceiling. Complete search responses and detail energy/portions are retained in USDA-MIXERS-SEARCH.json and USDA-MIXERS-DETAIL.json.
 
 Ginger beer:22 eligible exact-name branded hits, no compatible generic ginger beer. Generic beer, root beer and a whole Moscow Mule are different foods; no branded product was silently chosen. Ships unavailable with the existing plain note. No ginger-beer detail request spent because the candidate was unresolved.
 
@@ -135,3 +135,17 @@ Cola: reviewed [SR Legacy174852, regular carbonated cola](https://fdc.nal.usda.g
 Existing hydration rule explains Margarita’s15ml day fluid: src/lib/intake/drinks-from-items.ts:63 makes the tequila/triple-sec intake rows alcoholic; hydration.ts:162 excludes alcohol from day drinksMl, and :224 excludes it from card ml. Lime contributes15ml. These exclusions already exist on1503 base293f66b9; unchanged here.
 
 The already captured search response also lists FNDDS2710541 (Soft drink, cola) at42kcal,0g alcohol and9mg caffeine per100g, identical to SR174852 for these fields. Its portion detail was not fetched. The reviewed SR choice has the more explicit regular-cola name and the verified numeric fl-oz pair; no nutrient advantage over the FNDDS candidate is claimed.
+
+## FINAL ginger-ale stand-in — PM16:53Z, checked2026-12-01
+
+The final order authorized exactly one ginger-ale search pair and one reviewed generic detail. All3 requests succeeded (sequences103–105); no retry/429/model/app DB. Total105 is CLOSED. No further USDA requests for this PR. Full raw evidence: USDA-GINGER-ALE-SEARCH.json and USDA-GINGER-ALE-DETAIL.json.
+
+Reviewed SR Legacy174846, Beverages, carbonated, ginger ale, declares1 US fl oz=30.5g,34kcal/100g,0g alcohol and0mg caffeine. Chosen for explicit generic carbonated identity and a verified numeric portion. It is a visible approximation for ginger beer, not a claim that the drinks are identical.
+
+|Stand-in|USDA energy kcal/100ml|Cited ginger-beer energy kcal/100ml|Difference|Decision|
+|---|---:|---:|---:|---|
+|Ginger beer → generic ginger ale174846|35.07|43.50|19.39%|PASS under the approved20% energy rule|
+
+Source: [Bundaberg Australian regular ginger beer](https://www.bundaberg.com/brew/ginger-beer/),182kJ/100ml ÷4.184kJ/kcal =43.50kcal/100ml. This selects an explicit regular full-sugar reference; it is not universal brand/market coverage. The [UK formulation](https://www.bundaberg.com/en-GB/brew/ginger-beer/) reports19kcal/100ml and would FAIL this approximation (about84.55% higher estimate); a person drinking that formulation cannot treat this as its exact nutrition. Both pages checked, no figure silently substituted.
+
+For ruling B’s reference alcohol calculation, this non-alcoholic recipe mixer contributes0g on both sides, stated as an assumption rather than a measured label ABV. Vodka uses the same [Absolut40%](https://www.pernod-ricard.com/en/brands/absolut) baseline on both sides. At the standard45ml vodka/120ml ginger beer/10ml lime, Moscow Mule is14.202g vs14.202g,0% reference difference. The generator/test now covers all8 retained-stand-in recipes. No drink-level calorie measurement is claimed. Edited amounts still carry ingredient-level energy differences through; the closest-record label names ginger ale.

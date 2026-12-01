@@ -15,14 +15,14 @@ test('every retained stand-in passes ingredient energy and every standard recipe
   if(!recipe.ingredients.some(i=>review.standIns[i.name]))continue;
   let published=0,estimated=0;const standIns=[];
   for(const i of recipe.ingredients){
-   if(!i.alcoholic)continue;
+   if(!i.alcoholic){if(review.standIns[i.name]){assert.equal(review.standIns[i.name].usdaAlcoholGPer100g,0);assert.equal(review.standIns[i.name].publishedAbvPercent,0);assert.ok(review.standIns[i.name].alcoholAssumption);standIns.push(i.name);}continue;}
    assert.equal(i.unit,'ml');const r=review.standIns[i.name];
    if(r){assert.ok(r.source);published+=i.amount/100*r.publishedAbvPercent*review.ethanolGPerMl;estimated+=i.amount/100*r.usdaAlcoholGPer100g*r.gramsPerFlOz/review.flOzMl;standIns.push(i.name);}
    else{const base=review.commonBaselines[i.name];assert.ok(base,'cited baseline required for '+i.name);assert.ok(base.source);const alcohol=i.amount/100*base.abvPercent*review.ethanolGPerMl;published+=alcohol;estimated+=alcohol;}
   }
   const difference=Math.abs(estimated-published)/published*100;assert.ok(difference<=20,recipe.name+' whole-drink alcohol');results.push({recipe:recipe.name,published,estimated,difference,standIns});
  }
- assert.equal(results.length,7);assert.ok('unavailable'in COCKTAIL_REFERENCES['Sweet red vermouth']);
+ assert.equal(results.length,8);assert.ok('unavailable'in COCKTAIL_REFERENCES['Sweet red vermouth']);
  console.info(JSON.stringify({label:review.label,results}));
  if(process.env.MFA_REFERENCE_RECEIPT)writeFileSync(process.env.MFA_REFERENCE_RECEIPT,JSON.stringify({label:review.label,results},null,2));
 });
