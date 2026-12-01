@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- Responsive photos use the existing cacheable media route. */
 "use client";
+import {useDetailSecondary} from '@/components/DetailSecondary';
 import {Shimmer} from '@/components/ui/Shimmer';
 import {useLocale,useTranslations} from 'next-intl';
 import {useDeviceTimeZone} from '@/components/LocalTime';
@@ -62,11 +63,16 @@ function Mask({ url, photo, color, frame, fallback }: {
     : <div className="pointer-events-none absolute rounded-field" style={{ ...fallback, border: `${tokens.detail.outlineWidth}px solid ${color}` }} />;
 }
 
-export default function OutlineOverlay({ desktopModal=false, desktopHeader, desktopThread, slides=[], initialized, readOnly = false, postId, caption, eatenAt, status, photo, items, modelCommentId=null, fingerprint=null, saved=false, handle:providedHandle, cardData, initialDrink, children }: {
+export default function OutlineOverlay({ desktopModal=false, desktopHeader, desktopThread, slides=[], initialized, readOnly:givenReadOnly = false, postId, caption, eatenAt, status, photo, items:coreItems, modelCommentId=null, fingerprint=null, saved=false, handle:providedHandle, cardData:coreCardData, initialDrink:givenInitialDrink, children }: {
   desktopModal?:boolean; desktopHeader?:ReactNode; desktopThread?:ReactNode; slides?:import('@/lib/posts/items').DetailSlide[];
   cardData?: CardData; initialDrink?: DrinkCardData|null;
   initialized: boolean; readOnly?: boolean; postId: string; caption: string; eatenAt: string; status: string; photo: DetailPhoto | null; items: DetailItem[]; modelCommentId?:string|null; fingerprint?:string|null; saved?:boolean; handle?:string; children?:ReactNode;
 }) {
+  const secondary=useDetailSecondary();
+  const items=secondary?.data?.items??coreItems;
+  const cardData=secondary?.data?.cardData??coreCardData;
+  const initialDrink=secondary?secondary.data?.hydrated.drink??null:givenInitialDrink;
+  const readOnly=secondary?secondary.data?.isDrink??true:givenReadOnly;
   const t=useTranslations('post'),tm=useTranslations('postMenu'),tn=useTranslations('nutrition'),labels=useTranslations('nutrients'),tc=useTranslations('card');
   const router = useRouter();
   const handle=usePostHandle(providedHandle);

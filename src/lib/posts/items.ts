@@ -107,7 +107,7 @@ export async function editPostItem(admin: SupabaseClient, postId: string, userId
   return { error: null, itemId: data as string | null };
 }
 
-export async function getPostDetail(supabase: SupabaseClient, postId: string, zone = "UTC") {
+export async function getPostDetailCore(supabase: SupabaseClient, postId: string, zone = "UTC") {
   const baseFields = "id,user_id,caption,eaten_at,status,analysis_initialized_at,servings,source_post_id,created_at,fail_reason,agent_token_id,agent_tokens(name),needs_input,question,active_job_id,deleted_at";
   type PostRow = FeedRow & {analysis_initialized_at:string|null;servings:number;source_post_id:string|null;needs_input:unknown;identify_model:string|null;identify_host:string|null};
   // #1102: one read with the identify columns (migration 0032). A failed read fails the page; it is not retried without them.
@@ -124,25 +124,8 @@ export async function getPostDetail(supabase: SupabaseClient, postId: string, zo
   if (mediaError) throw new Error("Meal photo could not be loaded.");
   const photoRows = (mediaRows ?? []).filter(entry => entry.kind === "photo");
   const media = photoRows[0];
-  const maskPaths = current.map(item => item.mask_path).filter((path): path is string => Boolean(path));
-  const signPaths = maskPaths;
   const identification = post.identify_model && post.identify_host ? { model: post.identify_model, host: post.identify_host } : null;
-  const openFailurePromise = identification?.host === "meta"
-    ? createAdminClient().from("model_calls").select("id").eq("post_id", postId).eq("host", "baseten").eq("kind", "spark_identify").not("error", "is", null).limit(1).abortSignal(AbortSignal.timeout(8000)).maybeSingle()
-    : Promise.resolve({ data: null, error: null });
-  // Only masks need signed URLs. Displayed photos use their immutable sized identities.
-  const [signed, openFailureResult] = await Promise.all([
-    signPaths.length ? supabase.storage.from("media").createSignedUrls(signPaths, 3600) : Promise.resolve(null),
-    openFailurePromise,
-  ]);
-  const { data: openFailure, error: openFailureError } = openFailureResult;
-  if (openFailureError) throw new Error("Meal identification could not be loaded.");
-  const maskUrls = new Map((signed?.data ?? []).filter(entry => entry.signedUrl).map(entry => [entry.path, entry.signedUrl]));
-  const items: DetailItem[] = current.map(item => ({
-    ...item,
-    box: itemBox(item.box),
-    maskUrl: item.mask_path ? maskUrls.get(item.mask_path) ?? null : null,
-  }));
+  const items: DetailItem[] = current.map(item => ({...item,box:itemBox(item.box),maskUrl:null}));
   const photos: DetailPhoto[] = photoRows.map(entry=>{
     const previewUrl=smallFeedPhotoUrl(post.user_id,postId,entry.id,(entry as {photo_secret?:string|null}).photo_secret)??undefined;
     const url=previewUrl;
@@ -150,15 +133,44 @@ export async function getPostDetail(supabase: SupabaseClient, postId: string, zo
     return{id:entry.id,url:url??previewUrl??'',previewUrl,width:entry.width||1,height:entry.height||1,not_eaten:Boolean(entry.not_eaten)};
   });
   const photo=photos[0]??null;
-  const hydrated = (await getPostHydrationData(supabase, post.user_id, [{ id: postId, eaten_at: post.eaten_at, items }], zone))[postId];
   const card = post.needs_input == null || post.status === "failed"
-    ? { ...(await toFeedPost(supabase, post, zone, { items: current, revisionBefore, media: mediaRows ?? [] })), ...hydrated } : null;
+    ? { ...(await toFeedPost(supabase, post, zone, { items: current, revisionBefore, media: mediaRows ?? [] })) } : null;
   const byId=new Map(photos.map(entry=>[entry.id,entry]));
   const slides:DetailSlide[]=(card?.slides??[]).map(slide=>{
     const original=slide.kind==='photo'?byId.get(slide.id):null;
     return original?{...slide,url:original.url,previewUrl:original.previewUrl,width:original.width,height:original.height}:slide;
   });
-  return { post, photo, photos, slides, items, identification: identification ?? null, openFallback: Boolean(openFailure), card, isDrink: hydrated.kind === "drink" && hydrated.drinkSource !== "item", ...hydrated,
-    // Stored/transport card wording remains English until #1219; viewers localize on read.
-    cardData: cardDataFromRow({ ...post, items, ...hydrated },'en',{t:cardTranslator('en'),tn:nutritionTranslator('en')}) };
+  return {post,photo,photos,slides,items,identification,card,
+    // Stored/transport wording remains English until #1219; no hydration is invented while it streams.
+    cardData:cardDataFromRow({...post,items},'en',{t:cardTranslator('en'),tn:nutritionTranslator('en')})};
+}
+
+export async function getPostDetailSecondary(supabase:SupabaseClient,core:NonNullable<Awaited<ReturnType<typeof getPostDetailCore>>>,zone='UTC'){
+ const {post,items}=core;
+ const paths=items.map(item=>item.mask_path).filter((value):value is string=>Boolean(value));
+ // #1430 streams the trace read on main; held #1491 removes it using the stored fallback fact.
+ const trace=core.identification?.host==='meta'
+  ?createAdminClient().from('model_calls').select('id').eq('post_id',post.id).eq('host','baseten').eq('kind','spark_identify').not('error','is',null).limit(1).abortSignal(AbortSignal.timeout(8000)).maybeSingle()
+  :Promise.resolve({data:null,error:null});
+ const [signed,fallback,hydration]=await Promise.all([
+  paths.length?supabase.storage.from('media').createSignedUrls(paths,3600):Promise.resolve(null),
+  trace,
+  getPostHydrationData(supabase,post.user_id,[{id:post.id,eaten_at:post.eaten_at,items}],zone),
+ ]);
+ if(fallback.error)throw new Error('Meal identification could not be loaded.');
+ if(signed?.error)throw new Error('Meal outlines could not be loaded.');
+ const urls=new Map((signed?.data??[]).filter(entry=>entry.signedUrl).map(entry=>[entry.path,entry.signedUrl]));
+ const masked=items.map(item=>({...item,maskUrl:item.mask_path?urls.get(item.mask_path)??null:null}));
+ const hydrated=hydration[post.id];
+ return{items:masked,hydrated,openFallback:Boolean(fallback.data),isDrink:hydrated.kind==='drink'&&hydrated.drinkSource!=='item',
+  cardData:cardDataFromRow({...post,items:masked,...hydrated},'en',{t:cardTranslator('en'),tn:nutritionTranslator('en')})};
+}
+export type PostDetailSecondaryData=Awaited<ReturnType<typeof getPostDetailSecondary>>;
+
+// API/agent callers compose exactly the same readers as the streaming page.
+export async function getPostDetail(supabase:SupabaseClient,postId:string,zone='UTC'){
+ const core=await getPostDetailCore(supabase,postId,zone);if(!core)return null;
+ const secondary=await getPostDetailSecondary(supabase,core,zone);
+ return{...core,...secondary.hydrated,items:secondary.items,openFallback:secondary.openFallback,isDrink:secondary.isDrink,cardData:secondary.cardData,
+  card:core.card?{...core.card,...secondary.hydrated}:null};
 }
