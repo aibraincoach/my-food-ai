@@ -50,3 +50,5 @@
  .mfaAuth-emailForm-error>[role="alert"]{padding:4px 8px;font-size:12px;line-height:16px}
  [lang="ja"] .mfaAuth-emailForm-error>[role="alert"]>svg{display:none}
 }
+[lang="ja"] .mfaAuth-shell{word-break:keep-all;word-break:auto-phrase;overflow-wrap:normal}
+[lang="ja"] .mfaAuth-shell a{white-space:nowrap}
