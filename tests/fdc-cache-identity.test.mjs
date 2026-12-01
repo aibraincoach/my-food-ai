@@ -24,3 +24,19 @@ test('an untagged exact-food payload is a cache miss, replaced by the current ty
  try{globalThis.fetch=async url=>{if(new URL(url).pathname.endsWith('/model_calls'))return Response.json(null);requests++;return Response.json(fresh);};assert.equal((await getFoodById(admin,77)).description,fresh.description);assert.equal(requests,1);assert.equal(cache.get('fdc-detail-v2:77').kind,'fdc-detail-v2');await getFoodById(admin,77);assert.equal(requests,1);}
  finally{globalThis.fetch=original;if(key===undefined)delete process.env.FDC_API_KEY;else process.env.FDC_API_KEY=key;}
 });
+
+
+test('required declared portions refresh the old extraction once through the existing detail cache',async()=>{
+ const {encodeCacheFood}=await import('../src/lib/fdc/cache.ts');
+ const {DECLARED_PORTION_FORMAT}=await import('../src/lib/nutrition/units.ts');
+ const food={fdcId:77,description:'Gin',dataType:'Survey (FNDDS)',foodNutrients:[],declaredPortions:[]};
+ const cache=new Map([['fdc-detail-v2:77',{kind:'fdc-detail-v2',fdcId:77,payload:encodeCacheFood(food)}]]);
+ const admin={from(){let key;const q={select(){return q},eq(_,value){key=value;return q},async maybeSingle(){return{data:{response:cache.get(key)},error:null}},async upsert(row){cache.set(row.query,row.response);return{error:null}}};return q}};
+ const original=fetch,old=process.env.FDC_API_KEY;process.env.FDC_API_KEY='scripted';let requests=0;
+ try{
+  globalThis.fetch=async url=>{if(new URL(url).pathname.endsWith('/model_calls'))return Response.json(null);requests++;return Response.json({...food,foodPortions:[{portionDescription:'1 fl oz (no ice)',gramWeight:28,modifier:'30001',measureUnit:{name:'undetermined'}}]});};
+  assert.equal((await getFoodById(admin,77)).declaredPortions.length,0,'ordinary readers retain valid old cache');assert.equal(requests,0);
+  const result=await getFoodById(admin,77,undefined,{requireDeclaredPortions:true});assert.equal(result.declaredPortions[0].gramWeight,28);assert.equal(requests,1);assert.equal(cache.get('fdc-detail-v2:77').declaredPortionFormat,DECLARED_PORTION_FORMAT);
+  await getFoodById(admin,77,undefined,{requireDeclaredPortions:true});assert.equal(requests,1,'new extraction reused');
+ }finally{globalThis.fetch=original;if(old===undefined)delete process.env.FDC_API_KEY;else process.env.FDC_API_KEY=old;}
+});

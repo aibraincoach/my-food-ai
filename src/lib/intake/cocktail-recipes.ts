@@ -1,6 +1,7 @@
+import type{DeclaredPortion}from'@/lib/nutrition/units';
 // Ingredient facts from the cited recipe specifications; checked 2026-12-01.
 // Garnishes and ice are excluded. A published count never implies a gram weight.
-export const COCKTAIL_RECIPE_VERSION='2026-12-01.1';
+export const COCKTAIL_RECIPE_VERSION='2026-12-01.2';
 export type RecipeIngredient={name:string;amount:number|null;unit:'ml'|'tsp'|'sprig'|'wedge'|'unspecified';zeroKcal?:true;alcoholic?:true};
 export type CocktailRecipe={id:string;name:string;ja:string;aliases:readonly string[];source:string;checkedAt:string;ingredients:readonly RecipeIngredient[]};
 const SPIRITS=new Set(['Tequila','Triple sec','Gin','Campari','Sweet red vermouth','Dry vermouth','Citron vodka','Cointreau','Vodka','White rum','Prosecco','Bourbon whiskey','Champagne','Cognac','Dry white wine','Crème de cassis','Coffee liqueur','Whisky']);
@@ -40,3 +41,294 @@ export function cocktailFromCaption(caption:string|null|undefined,hasPhotos=fals
  if(!foodOrMeal.test(key)&&(shortName||japaneseName))return{kind:'unknown',name:caption.trim().slice(0,120)};
  return null;
 }
+
+// USDA public records and original portion pairs checked2026-12-01; no live search selects a recipe reference.
+export type CocktailReference={fdcId:number;recordName:string;portion:DeclaredPortion;checkedAt:string;approximation?:string}|{unavailable:string};
+export const COCKTAIL_REFERENCES:Readonly<Record<string,CocktailReference>>={
+  "Tequila": {
+    "fdcId": 2710705,
+    "recordName": "Tequila",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 28,
+      "description": "1 fl oz (no ice)"
+    },
+    "checkedAt": "2026-12-01"
+  },
+  "Gin": {
+    "fdcId": 2710702,
+    "recordName": "Gin",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 28,
+      "description": "1 fl oz (no ice)"
+    },
+    "checkedAt": "2026-12-01"
+  },
+  "Vodka": {
+    "fdcId": 174818,
+    "recordName": "Alcoholic beverage, distilled, vodka, 80 proof",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 27.8,
+      "description": "undetermined: fl oz"
+    },
+    "checkedAt": "2026-12-01"
+  },
+  "White rum": {
+    "fdcId": 174817,
+    "recordName": "Alcoholic beverage, distilled, rum, 80 proof",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 27.8,
+      "description": "undetermined: fl oz"
+    },
+    "checkedAt": "2026-12-01"
+  },
+  "Whisky": {
+    "fdcId": 2710700,
+    "recordName": "Whiskey",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 28,
+      "description": "1 fl oz (no ice)"
+    },
+    "checkedAt": "2026-12-01"
+  },
+  "Bourbon whiskey": {
+    "fdcId": 2710700,
+    "recordName": "Whiskey",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 28,
+      "description": "1 fl oz (no ice)"
+    },
+    "checkedAt": "2026-12-01"
+  },
+  "Lime juice": {
+    "fdcId": 168156,
+    "recordName": "Lime juice, raw",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 30.8,
+      "description": "undetermined: fl oz"
+    },
+    "checkedAt": "2026-12-01"
+  },
+  "Lemon juice": {
+    "fdcId": 167747,
+    "recordName": "Lemon juice, raw",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 30.5,
+      "description": "undetermined: fl oz"
+    },
+    "checkedAt": "2026-12-01"
+  },
+  "Cranberry juice": {
+    "fdcId": 2709324,
+    "recordName": "Cranberry juice, 100%, not a blend",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 31,
+      "description": "1 fl oz (no ice)"
+    },
+    "checkedAt": "2026-12-01"
+  },
+  "Orange juice": {
+    "fdcId": 2709186,
+    "recordName": "Orange juice, 100%, NFS",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 31,
+      "description": "1 fl oz (no ice)"
+    },
+    "checkedAt": "2026-12-01"
+  },
+  "Coffee liqueur": {
+    "fdcId": 175097,
+    "recordName": "Alcoholic beverage, liqueur, coffee, 53 proof",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 34.8,
+      "description": "undetermined: fl oz"
+    },
+    "checkedAt": "2026-12-01"
+  },
+  "Dry white wine": {
+    "fdcId": 174837,
+    "recordName": "Alcoholic beverage, wine, table, white",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 29.4,
+      "description": "undetermined: fl oz"
+    },
+    "checkedAt": "2026-12-01"
+  },
+  "Tonic water": {
+    "fdcId": 171869,
+    "recordName": "Beverages, carbonated, tonic water",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 30.5,
+      "description": "undetermined: fl oz"
+    },
+    "checkedAt": "2026-12-01"
+  },
+  "Soda water": {
+    "fdcId": 174842,
+    "recordName": "Beverages, carbonated, club soda",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 29.6,
+      "description": "undetermined: fl oz"
+    },
+    "checkedAt": "2026-12-01"
+  },
+  "White cane sugar": {
+    "fdcId": 746784,
+    "recordName": "Sugars, granulated",
+    "portion": {
+      "unit": "tsp",
+      "amount": 1,
+      "gramWeight": 4,
+      "description": "teaspoon"
+    },
+    "checkedAt": "2026-12-01"
+  },
+  "Sugar syrup": {
+    "fdcId": 2710278,
+    "recordName": "Simple syrup",
+    "portion": {
+      "unit": "tbsp",
+      "amount": 1,
+      "gramWeight": 20,
+      "description": "1 tablespoon"
+    },
+    "checkedAt": "2026-12-01"
+  },
+  "Ginger beer": {"unavailable": "No compatible portioned record was established before the public request budget closed."},
+  "Cola": {"unavailable": "No compatible portioned record was established before the public request budget closed."},
+  "Dry vermouth": {
+    "unavailable": "No compatible portioned reference was established in the bounded public USDA check."
+  },
+  "Sweet red vermouth": {
+    "fdcId": 173176,
+    "recordName": "Alcoholic beverage, wine, dessert, sweet",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 29.5,
+      "description": "undetermined: fl oz"
+    },
+    "checkedAt": "2026-12-01",
+    "approximation": "uses USDA Alcoholic beverage, wine, dessert, sweet; reviewed energy approximation"
+  },
+  "Campari": {
+    "unavailable": "No compatible portioned reference was established in the bounded public USDA check."
+  },
+  "Mint": {
+    "unavailable": "No verified declared sprig weight."
+  },
+  "Lime": {
+    "unavailable": "No verified declared wedge weight; a whole fruit is not a wedge."
+  },
+  "Triple sec": {
+    "fdcId": 2710623,
+    "recordName": "Liqueur",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 30,
+      "description": "1 fl oz (no ice)"
+    },
+    "checkedAt": "2026-12-01",
+    "approximation": "uses USDA Liqueur; reviewed energy approximation"
+  },
+  "Cointreau": {
+    "fdcId": 2710623,
+    "recordName": "Liqueur",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 30,
+      "description": "1 fl oz (no ice)"
+    },
+    "checkedAt": "2026-12-01",
+    "approximation": "uses USDA Liqueur; reviewed energy approximation"
+  },
+  "Crème de cassis": {
+    "fdcId": 2710623,
+    "recordName": "Liqueur",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 30,
+      "description": "1 fl oz (no ice)"
+    },
+    "checkedAt": "2026-12-01",
+    "approximation": "uses USDA Liqueur; reviewed energy approximation"
+  },
+  "Prosecco": {
+    "fdcId": 2710687,
+    "recordName": "Wine, sparkling",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 30,
+      "description": "1 fl oz"
+    },
+    "checkedAt": "2026-12-01",
+    "approximation": "uses USDA Wine, sparkling; reviewed energy approximation"
+  },
+  "Champagne": {
+    "fdcId": 2710687,
+    "recordName": "Wine, sparkling",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 30,
+      "description": "1 fl oz"
+    },
+    "checkedAt": "2026-12-01",
+    "approximation": "uses USDA Wine, sparkling; reviewed energy approximation"
+  },
+  "Citron vodka": {
+    "fdcId": 174818,
+    "recordName": "Alcoholic beverage, distilled, vodka, 80 proof",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 27.8,
+      "description": "undetermined: fl oz"
+    },
+    "checkedAt": "2026-12-01",
+    "approximation": "uses USDA Alcoholic beverage, distilled, vodka, 80 proof; reviewed energy approximation"
+  },
+  "Cognac": {
+    "fdcId": 174815,
+    "recordName": "Alcoholic beverage, distilled, all (gin, rum, vodka, whiskey) 80 proof",
+    "portion": {
+      "unit": "fl oz",
+      "amount": 1,
+      "gramWeight": 27.8,
+      "description": "undetermined: fl oz"
+    },
+    "checkedAt": "2026-12-01",
+    "approximation": "uses USDA Alcoholic beverage, distilled, all (gin, rum, vodka, whiskey) 80 proof; reviewed energy approximation"
+  }
+};
