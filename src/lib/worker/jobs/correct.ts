@@ -1,5 +1,6 @@
 import {freshRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
 import {replayFoodBase} from '@/lib/worker/replay-food-base';
+import { loadPhoto } from "@/lib/pipeline/photo-loader";
 import { approximationLabels } from "@/lib/fdc/approximation-metadata";
 import {beforeLeftovers,carryLeftovers,retainedNutrition} from '@/lib/pipeline/leftovers';
 import { sendPostPush } from "@/lib/push/send";
@@ -94,7 +95,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
   if(!post)throw new Error('Correction meal could not be read.');
   for(const photo of media){
   if(!isOwnedPhotoPath(photo.storage_path,post.user_id,postId))throw new Error('Correction photo path does not belong to this meal.');
-  const {data,error}=await admin.storage.from('media').download(photo.storage_path);
+  const {data,error}=await loadPhoto(admin, photo.storage_path);
   if(error)throw ioError('Correction photo could not be opened.',error);
   if(!data)throw new Error('Correction photo could not be opened.');
   content.push({type:'input_image',image_url:`data:${data.type||'image/jpeg'};base64,${Buffer.from(await data.arrayBuffer()).toString('base64')}`});
