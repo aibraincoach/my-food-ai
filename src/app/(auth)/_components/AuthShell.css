@@ -48,4 +48,5 @@
  .mfaAuth-emailFirst:has(.mfaAuth-emailForm-error) .mfaAuth-form{gap:4px}
  .mfaAuth-emailForm-error{gap:6px}
  .mfaAuth-emailForm-error>[role="alert"]{padding:4px 8px;font-size:12px;line-height:16px}
+ [lang="ja"] .mfaAuth-emailForm-error>[role="alert"]>svg{display:none}
 }
