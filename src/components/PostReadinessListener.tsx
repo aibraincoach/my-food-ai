@@ -57,7 +57,7 @@ export default function PostReadinessListener() {
     let live = true;
     let checkingPending = false;
     let lastReconnectRead = -Infinity;
-    const settle = (id: string, status: string, announce=true, fromRead=false) => {
+    const settle = (id: string, status: string, announce=true, fromRead=false, detailOwned=false) => {
       if (!["ready", "failed", "needs_input"].includes(status)) return;
       const refresh=refreshAfterReady(announce,pending.has(id),known.get(id));
       known.set(id,status);
@@ -65,7 +65,7 @@ export default function PostReadinessListener() {
       if (live) {
         if(announce&&status!=="needs_input")window.dispatchEvent(new CustomEvent("post-settled",{detail:{id,status}}));
         if(status==="ready"&&announce)window.dispatchEvent(new CustomEvent("post-ready",{detail:{id}}));
-        if (refresh) { if (fromRead && listsAll()) refreshStaleList(); else refreshView(); }
+        if (refresh&&!detailOwned) { if (fromRead && listsAll()) refreshStaleList(); else refreshView(); }
       }
     };
     const created = (event: Event) => {
@@ -176,8 +176,8 @@ export default function PostReadinessListener() {
         event: "*", schema: "public", table: "posts", filter: `user_id=eq.${userId}`,
       }, ({ new: row }) => {
         if (live && channelUser === userId && "id" in row && typeof row.id === "string" && "status" in row && typeof row.status === "string") {
-          window.dispatchEvent(new CustomEvent("post-readiness", {detail: {id: row.id}}));
-          settle(row.id, row.status);
+          const detailOwned=!window.dispatchEvent(new CustomEvent("post-readiness", {cancelable:true,detail: {id: row.id}}));
+          settle(row.id, row.status,true,false,detailOwned);
         }
       }).subscribe((status) => {
         if (!live || channelUser !== userId) return;

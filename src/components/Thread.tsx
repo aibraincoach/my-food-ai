@@ -18,45 +18,35 @@ import CommentComposer,{type CommentRow} from '@/components/CommentComposer';
 import {LocalTime} from '@/components/LocalTime';
 import {usePostHandle} from '@/components/PostHandle';
 const sort=(rows:CommentRow[])=>rows.toSorted((a,b)=>a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id));
-export default function Thread({postId,readOnly=false,sourcePostId,desktopActions,fingerprint=null}:{desktopActions?:ReactNode;postId:string;readOnly?:boolean;sourcePostId?:string|null;fingerprint?:string|null}){
+export default function Thread({postId,readOnly=false,sourcePostId,desktopActions,fingerprint=null,initialComments,status,initialized,failReason=null,commentsError=false}:{commentsError?:boolean;initialComments:CommentRow[];status:string;initialized:boolean;failReason?:string|null;desktopActions?:ReactNode;postId:string;readOnly?:boolean;sourcePostId?:string|null;fingerprint?:string|null}){
  const t=useTranslations('thread'),tp=useTranslations('post'),tm=useTranslations('postMenu'),locale=useLocale() as Locale;
  const menus=useRef<HTMLElement>(null);useRemovalMenus(menus);
  const handle=usePostHandle();
  const [accepted,setAccepted]=useState<string|null>(null);
  const router=useRouter();
- const [rows,setRows]=useState<CommentRow[]>([]);const [error,setError]=useState<{key:'loadFailed'|'updateFailed'|'removeFailedRetry'|'removeFailed'}|{failureReason:string|null}|{retry:true}|null>(null);const [waiting,setWaiting]=useState(false);const [failed,setFailed]=useState(false);const [retrying,setRetrying]=useState(false);
+ const [rows,setRows]=useState<CommentRow[]>(initialComments);const [error,setError]=useState<{key:'loadFailed'|'updateFailed'|'removeFailedRetry'|'removeFailed'}|{failureReason:string|null}|{retry:true}|null>(commentsError?{key:'loadFailed'}:correctionFeedback(status)==='failed'?(initialized?{key:'updateFailed'}:{failureReason:failReason}):null);const [waiting,setWaiting]=useState(correctionFeedback(status)==='waiting');const [failed,setFailed]=useState(correctionFeedback(status)==='failed');const [retrying,setRetrying]=useState(false);
  const wake=useRef<()=>void>(()=>{});
- const [loaded,setLoaded]=useState(false);
+ const [loaded,setLoaded]=useState(true);
+ const [seed,setSeed]=useState(initialComments);
+ if(seed!==initialComments){setSeed(initialComments);setRows(old=>sort([...new Map([...old,...initialComments].map(row=>[row.id,row])).values()]));const feedback=correctionFeedback(status);setWaiting(feedback==='waiting');setFailed(feedback==='failed');setError(commentsError?{key:'loadFailed'}:feedback==='failed'?(initialized?{key:'updateFailed'}:{failureReason:failReason}):null);}
  const append=useCallback((row:CommentRow)=>{setRows(old=>sort([...old.filter(r=>r.id!==row.id),row]));setWaiting(row.author==='user');wake.current();},[]);
  useEffect(()=>{
-  const client=createClient();let live=true;let inFlight=false;let again=false;let knownStatus:string|null=null;let modelIds=new Set<string>();
+  const client=createClient();let live=true;let inFlight=false;let again=false;
   const readFeedback=async()=>{try{
    const verdict=await requestFeedback(postId);
    if(live)setAccepted(fingerprint!==null&&verdict?.verdict==='up'&&verdict.item_fingerprint===fingerprint?verdict.model_comment_id:null);
   }catch{if(live)setError({key:'loadFailed'});}};
   // Always a full, ordered read: a comment can commit with an earlier timestamp than one already seen.
   const load=async()=>{if(inFlight){again=true;return;}inFlight=true;try{
-   const [data,{data:post,error:postError}]=await Promise.all([
-    readPostComments(client,postId),
-    client.from('posts').select('status,analysis_initialized_at,fail_reason').eq('id',postId).maybeSingle(),
-   ]);
-   if(!live)return;if(postError||!post){setError({key:'loadFailed'});return;}
-   const models=(data??[]).filter(row=>row.author==='model');
-   const freshModel=knownStatus!==null&&models.some(row=>!modelIds.has(row.id));
-   modelIds=new Set(models.map(row=>row.id));
-   if(freshModel)router.refresh();
-   if(knownStatus&&knownStatus!==post.status)router.refresh();knownStatus=post.status;
-   const feedback=correctionFeedback(post.status);
-   setFailed(feedback==='failed');setError(feedback==='failed'?(post.analysis_initialized_at?{key:'updateFailed'}:{failureReason:post.fail_reason??null}):null);setRows(old=>sort([...new Map([...old,...(data??[])].map(row=>[row.id,row as CommentRow])).values()]));
-   setWaiting(feedback==='waiting');
+   const data=await readPostComments(client,postId);
+   if(!live)return;
+   setRows(old=>sort([...new Map([...old,...data].map(row=>[row.id,row])).values()]));
   }catch{if(live)setError({key:'loadFailed'});}finally{if(live)setLoaded(true);inFlight=false;if(again&&live){again=false;void load();}}};
-  const channel=client.channel(`thread-${postId}`).on('postgres_changes',{event:'INSERT',schema:'public',table:'post_comments',filter:`post_id=eq.${postId}`},()=>{void load();}).on('postgres_changes',{event:'UPDATE',schema:'public',table:'post_comments',filter:`post_id=eq.${postId}`},()=>{void load();}).subscribe((status)=>{if(status==='SUBSCRIBED')void load();});
-  const stopReturn=onTabReturn(()=>{void readFeedback();void load();});
-  const readiness=(event:Event)=>{if((event as CustomEvent<{id?:string}>).detail?.id===postId)void load();};
-  window.addEventListener('post-readiness',readiness);
+  const channel=client.channel(`thread-${postId}`).on('postgres_changes',{event:'INSERT',schema:'public',table:'post_comments',filter:`post_id=eq.${postId}`},()=>{void load();}).on('postgres_changes',{event:'UPDATE',schema:'public',table:'post_comments',filter:`post_id=eq.${postId}`},()=>{void load();}).subscribe();
+  const stopReturn=onTabReturn(()=>{void readFeedback();});
   wake.current=()=>{void load();};
-  void readFeedback();void load();
-  return()=>{live=false;wake.current=()=>{};stopReturn();window.removeEventListener('post-readiness',readiness);void client.removeChannel(channel);};
+  void readFeedback();
+  return()=>{live=false;wake.current=()=>{};stopReturn();void client.removeChannel(channel);};
  },[postId,router,fingerprint]);
  const [toast,setToast]=useState<{key:number;undo:()=>void}|null>(null);
  const [pendingRemovals,setPendingRemovals]=useState<string[]>([]);

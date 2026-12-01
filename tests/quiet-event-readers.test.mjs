@@ -16,14 +16,14 @@ test('an unsettled upload card waits for the tab event or tab return, with no ti
  const source=readFileSync(new URL('../src/components/Feed.tsx',import.meta.url),'utf8');const component=source.slice(source.indexOf('function UploadHydratedCard('))+'\nexport {UploadHydratedCard};';const exports={};vm.runInNewContext(compile(component),{exports,window:events,document,CustomEvent,...fake,onTabReturn:tabReturnModule(events,document).onTabReturn,useState:initial=>[initial,()=>{}],useRef:current=>({current}),useEffect:fn=>effects.push(fn),createClient:()=>db,getPostCard:async()=>{reads++;return post;},getPendingItems:async()=>({pendingItems:[]}),uploadManager:{remove:async()=>{}},PostCard:()=>null,require:n=>{if(n==='react/jsx-runtime')return jsx;throw Error(n);}});
  exports.UploadHydratedCard({post,upload:{postId:'meal',operationId:'upload'},header:null});const cleanup=effects[0]();await turn();assert.equal(reads,1);await fake.advance(600000);assert.equal(reads,1);events.dispatchEvent(new CustomEvent('post-readiness',{detail:{id:'another-meal'}}));await turn();assert.equal(reads,1);update();await turn();assert.equal(reads,2);returnToTab(document);await turn();assert.equal(reads,3);cleanup();
 });
-test('a waiting thread loads once per matching readiness or comment event, and never on a timer',async()=>{
+test('a thread consumes the server readiness snapshot and reads only independent comment events, never on a timer',async()=>{
  const fake=clock(),events=new EventTarget(),document=Object.assign(new EventTarget(),{visibilityState:'visible'}),effects=[],callbacks={};let state=0,loads=0;const client={rpc:async()=>({data:{fingerprint:'same'}}),from(table){const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:table==='post_feedback'?null:{status:'processing',analysis_initialized_at:'done'},error:null})};return q;},channel(){const c={on(_type,filter,fn){callbacks[filter.event]=fn;return c;},subscribe(){return c;}};return c;},removeChannel(){}};const exports={};
  vm.runInNewContext(compile(readFileSync(new URL('../src/components/Thread.tsx',import.meta.url),'utf8')),{exports,window:events,document,Event,CustomEvent,...fake,require(name){if(name==='@/lib/client/tab-return')return tabReturnModule(events,document);
  if(name==='next-intl')return englishIntl;
  if(name==='next-intl/server')return englishIntlServer;
  if(name==='@/i18n/format')return readingFormat;
 if(name==='react')return{useEffect:fn=>effects.push(fn),useCallback:fn=>fn,useRef:current=>({current}),useState:initial=>[state++===3?true:initial,()=>{}]};if(name==='react/jsx-runtime')return jsx;if(name==='next/navigation')return{useRouter:()=>({refresh(){}})};if(name==='@/lib/client/feedback-batch')return{requestFeedback:async()=>{const r=await client.from('post_feedback').select().eq().maybeSingle();if(r.error)throw r.error;return r.data;}};if(name==='@/lib/supabase/client')return{createClient:()=>client};if(name==='@/lib/posts/timeline')return{readPostComments:async()=>{loads++;return[];}};if(name==='@/lib/posts/correction-feedback')return{correctionFeedback};if(name==='@/components/PostHandle')return{usePostHandle:()=> 'owner'};if(name==='@/components/useRemovalMenus')return{useRemovalMenus(){}};if(name==='@/lib/posts/comment-label')return{formatModelCommentLabels:s=>s};if(name==='@/lib/worker/failure-message')return{failureMessageKey};if(name==='@/lib/posts/delayed-action')return{delayAction(){throw Error('not used');}};if(name.startsWith('@/components/'))return{default:()=>null,LocalTime:()=>null};throw Error(name);}});
- exports.default({postId:'meal'});const cleanups=effects.map(fn=>fn());await turn();assert.equal(loads,1);await fake.advance(600000);assert.equal(loads,1);events.dispatchEvent(new CustomEvent('post-readiness',{detail:{id:'other'}}));await turn();assert.equal(loads,1);events.dispatchEvent(new CustomEvent('post-readiness',{detail:{id:'meal'}}));await turn();assert.equal(loads,2);callbacks.INSERT();await turn();assert.equal(loads,3);returnToTab(document);await turn();assert.equal(loads,4);for(const fn of cleanups)fn?.();
+ exports.default({postId:'meal',initialComments:[],status:'failed',initialized:false});const cleanups=effects.map(fn=>fn());await turn();assert.equal(loads,0);await fake.advance(600000);assert.equal(loads,0);events.dispatchEvent(new CustomEvent('post-readiness',{detail:{id:'other'}}));await turn();assert.equal(loads,0);events.dispatchEvent(new CustomEvent('post-readiness',{detail:{id:'meal'}}));await turn();assert.equal(loads,0);callbacks.INSERT();await turn();assert.equal(loads,1);returnToTab(document);await turn();assert.equal(loads,1);for(const fn of cleanups)fn?.();
 });
 
 const find=(node,ok)=>{if(!node||typeof node!=='object')return null;if(Array.isArray(node)){for(const n of node){const f=find(n,ok);if(f)return f;}return null;}if(ok(node))return node;return find(node.props?.children,ok);};
@@ -31,7 +31,7 @@ const source=readFileSync(new URL('../src/components/Thread.tsx',import.meta.url
 async function scenario(src){
  const events=new EventTarget(),document=Object.assign(new EventTarget(),{visibilityState:'visible'}),effects=[];
  let hook=0;const last=[];const statuses=['failed','queued'];let reads=0;let release;const gate=new Promise(r=>release=r);
- const client={from(){const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:{status:statuses[Math.min(reads-1,1)],analysis_initialized_at:null,fail_reason:null},error:null})};return q;},channel(){const c={on(){return c;},subscribe(){return c;}};return c;},removeChannel(){}};
+ let startCommentRead;const client={from(){const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:{status:statuses[Math.min(reads-1,1)],analysis_initialized_at:null,fail_reason:null},error:null})};return q;},channel(){const c={on(_type,_filter,fn){startCommentRead=fn;return c;},subscribe(){return c;}};return c;},removeChannel(){}};
  const exports={};
  vm.runInNewContext(compile(src),{exports,window:events,document,Event,CustomEvent,Promise,
   fetch:async url=>{assert.equal(url,'/api/posts/meal/retry');return new Response(null,{status:200});},
@@ -50,8 +50,8 @@ async function scenario(src){
    if(name==='@/lib/worker/failure-message')return{failureMessageKey};
    if(name==='@/lib/posts/delayed-action')return{delayAction(){throw Error('not used');}};
    if(name.startsWith('@/components/'))return{default:()=>null,LocalTime:()=>null};throw Error(name);}});
- const tree=exports.default({postId:'meal'});const cleanups=effects.map(fn=>fn());await turn();
- assert.equal(reads,1,'mount starts one read, held in flight');
+ const tree=exports.default({postId:'meal',initialComments:[],status:'failed',initialized:false});const cleanups=effects.map(fn=>fn());startCommentRead();await turn();
+ assert.equal(reads,1,'comment event starts one read, held in flight');
  const button=find(tree,n=>n.type==='button'&&n.props?.disabled!==undefined&&typeof n.props.onClick==='function');
  assert.ok(button,'failed meal renders Try again');
  await button.props.onClick();await turn();
