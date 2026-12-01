@@ -31,7 +31,7 @@ for(const[platform,ua,expected]of[
   assert.match(text(buttons[i]),new RegExp(expected[i]));assert.match(text(buttons[i]),/Coming soon/);
   assert.equal(buttons[i].props.disabled,true);assert.equal(buttons[i].props.type,'button');
   assert.equal(buttons[i].props.onClick,undefined);
-  assert.equal(nodes(buttons[i]).filter(n=>n.type==='img').length,1,'every provider carries its mark');
+  assert.equal(nodes(buttons[i]).filter(n=>n.props?.['data-provider-mark']===expected[i]).length,1,'every provider carries its official mark');
   assert.equal(nodes(tree).some(n=>n.props?.role==='status'),false,'no tap message or interactive fallback');
  }
  assert.equal(f.requests(),0);
