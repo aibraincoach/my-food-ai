@@ -1,5 +1,7 @@
 import {createAdminClient} from '@/lib/supabase/admin';
-import {MAX_ORIGINAL_SOURCE_BYTES, readFeedSource, reserveFeedPhoto, resizeSharpPhoto} from '@/lib/posts/feed-photo';
+import {reserveFeedPhoto} from '@/lib/posts/feed-photo';
+
+import {storedSharpPhoto} from '@/lib/posts/stored-photo';
 
 // A photo's permanent public address: /p/{photo id}_{secret}_{width}.webp, width 320, 640, 1080, 1200 or 1600.
 // The secret on the photo's row is the only check, so the answer can be kept by the CDN.
@@ -24,15 +26,9 @@ export async function GET(request: Request, context: {params: Promise<{file: str
     const release = reserveFeedPhoto();
     if (!release) return fail(503);
     try {
-      // Read the original as a bounded, cancellable stream, never as a whole Blob.
-      const base=new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!);
-      const sourceUrl=new URL(`/storage/v1/object/authenticated/media/${photo.storage_path.split('/').map(encodeURIComponent).join('/')}`,base.origin);
       let output: Buffer;
       try {
-        const response=await fetch(sourceUrl,{headers:{Authorization:`Bearer ${process.env.SUPABASE_SECRET_KEY!}`,apikey:process.env.SUPABASE_SECRET_KEY!},signal,cache:'no-store',redirect:'error'});
-        if(response.status===404)return fail(404);
-        const source=await readFeedSource(response,MAX_ORIGINAL_SOURCE_BYTES);
-        output=await resizeSharpPhoto(source,Number(width));
+        output=await storedSharpPhoto(admin,photo.storage_path,Number(width),{apikey: process.env.SUPABASE_SECRET_KEY!, Authorization: `Bearer ${process.env.SUPABASE_SECRET_KEY!}`},signal);
         if(signal.aborted)return fail(503);
       } catch { return fail(503); }
       return new Response(new Uint8Array(output), {headers: {

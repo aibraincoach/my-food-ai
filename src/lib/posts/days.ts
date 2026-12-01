@@ -3,7 +3,7 @@ import {localDateStart} from '@/lib/search/dates';
 import {visibleDrinkRows,withAlcoholNutrition,type DrinkRow} from '@/lib/intake/hydration';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { groupIntakeByDay, emptyIntake, type IntakeTotals } from "@/lib/intake/intake";
-import { publicPhotoUrl } from "@/lib/posts/feed-photo-url";
+import { smallFeedPhotoUrl, publicPhotoUrl } from "@/lib/posts/feed-photo-url";
 import { CURRENT_ITEM_COLUMNS, CURRENT_NUTRITION_COLUMNS, mapCurrentItems, requireStoredNutrition, nutritionNumber, sumNutrition, type CurrentItem, type MealTotals, type NutritionRow } from "@/lib/nutrition/totals";
 
 export interface DayPost { id: string; caption: string; eatenAt: string; photoUrl: string | null; items: CurrentItem[]; totals: MealTotals }
@@ -67,9 +67,9 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
       const post: DayPost = { id: row.id, caption: row.caption, eatenAt: row.eaten_at, photoUrl: null, items, totals: sumNutrition(items) };
       const shot = row.post_media?.[0] as {id?: string; storage_path?: string; photo_secret?: string | null} | undefined;
       const path = shot?.storage_path;
-      // A day's thumbnail is the small public copy; only a card image still needs a signed link.
-      if (shot?.id && shot.photo_secret && path && !path.endsWith("/card.png")) post.photoUrl = publicPhotoUrl(shot.id, shot.photo_secret, 640);
-      else if (path) photos.push({post, path: path.endsWith("/card.png") ? path : `${path.replace(/\.[^/.]+$/, "")}.feed.jpg`});
+      // Photo identities are stable; only legacy result cards need signing.
+      if (shot?.id && path && !path.endsWith("/card.png")) post.photoUrl = shot.photo_secret ? publicPhotoUrl(shot.id, shot.photo_secret, 640) : smallFeedPhotoUrl(userId, row.id, shot.id);
+      else if (path?.endsWith("/card.png")) photos.push({post, path});
       const day = groups.get(date);
       if (day) { day.totals = day.posts.length ? sumNutrition([day.totals, post.totals]) : post.totals; day.posts.push(post); }
       else groups.set(date, { date, posts: [post], totals: post.totals, intake: emptyIntake(), pending: 0 });

@@ -1,5 +1,7 @@
 import {createClient} from '@/lib/supabase/server';
-import {feedPhotoPath, readFeedSource, reserveFeedPhoto, resizeSharpPhoto, MAX_ORIGINAL_SOURCE_BYTES, SHARP_FEED_BOXES, type SharpVariant} from '@/lib/posts/feed-photo';
+import {feedPhotoPath, reserveFeedPhoto, SHARP_FEED_BOXES, type SharpVariant} from '@/lib/posts/feed-photo';
+
+import {storedSharpPhoto} from '@/lib/posts/stored-photo';
 
 // Sharper feed copies (2x, 3x) made from the original and cached a year under
 // their own identity; the current v2 route serves the 1x copy.
@@ -35,12 +37,8 @@ async function readPhoto(request: Request, context: {params: Promise<{owner: str
   if (!release) return fail(503);
   try {
     if (!session.access_token) return fail(401);
-    const base = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!);
-    const sourceUrl = new URL(`/storage/v1/object/authenticated/media/${data.storage_path.split('/').map(encodeURIComponent).join('/')}`, base.origin);
-    const response = await fetch(sourceUrl, {headers: {Authorization: `Bearer ${session.access_token}`, apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!}, signal, cache: 'no-store', redirect: 'error'});
-    const source = await readFeedSource(response, MAX_ORIGINAL_SOURCE_BYTES);
     try {
-      const output = await resizeSharpPhoto(source, box);
+      const output = await storedSharpPhoto(db, data.storage_path, box, {apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, Authorization: `Bearer ${session.access_token}`}, signal);
       if (signal.aborted) return fail(503);
       return new Response(new Uint8Array(output), {headers: {...cacheHeaders, 'Content-Type': 'image/webp'}});
     } catch {
