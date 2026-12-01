@@ -1,3 +1,5 @@
+import {freshRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
+import {replayFoodBase} from '@/lib/worker/replay-food-base';
 import { approximationLabels } from "@/lib/fdc/approximation-metadata";
 import {beforeLeftovers,carryLeftovers,retainedNutrition} from '@/lib/pipeline/leftovers';
 import { sendPostPush } from "@/lib/push/send";
@@ -55,6 +57,24 @@ const correct:JobHandler=async(admin,job)=>{
  const {data:prepared,error:prepareError,status:prepareStatus}=await admin.from('jobs').update({payload:{...job.payload,correction_from_sequence:window.sequence,correction_pending_ids:window.pending.map(comment=>comment.id)}}).eq('id',job.id).eq('status','running').select('id').maybeSingle();
  if(prepareError)throw ioError('Correction snapshot could not be saved.',prepareError,prepareStatus);
  if(!prepared)throw new MetaApiError(503,'Correction snapshot could not be saved.');
+ if(photoAdded){
+  const {data:post,error:baseError,status:baseStatus}=await admin.from('posts').select('user_id,removal_analysis_base').eq('id',job.post_id).single();
+  if(baseError)throw ioError('Food analysis base could not be read.',baseError,baseStatus);
+  if(post.removal_analysis_base!=null){
+   const {data:food,error:foodError,status:foodStatus}=await admin.from('post_media').select('id').eq('post_id',job.post_id).eq('kind','photo').eq('not_eaten',false).order('id');
+   if(foodError)throw ioError('Added food photos could not be read.',foodError,foodStatus);
+   const base=await freshRemovalAnalysisBase(admin,job.post_id,job.id,(food??[]).map(photo=>photo.id));
+   const comments=thread.filter(comment=>comment.author==='user'&&!comment.reverted_at);
+   const {data:photos,error:photoError,status:photoStatus}=await admin.from('post_media').select('id,storage_path').eq('post_id',job.post_id).eq('kind','photo').eq('not_eaten',true).order('position').order('id');
+   if(photoError)throw ioError('Leftovers photos could not be read.',photoError,photoStatus);
+   const replayed=await replayFoodBase(admin,job.post_id,removalBaseItems(base),comments,photos??[],post.user_id);
+   const totals=sumNutrition(replayed.items),labels=approximationLabels(replayed.items);
+   const reply=await safeSummary('',totals,labels,replayed.items.map(item=>({name:item.name,sourceRef:item.source_ref})));
+   const {error,status}=await admin.rpc('persist_food_photo_correction',{p_post_id:job.post_id,p_job_id:job.id,p_expected:items.map(item=>item.id),p_items:replayed.rows.map(row=>{const same=items.filter(item=>item.name===row.name);return {...row,supersedes:same.length===1?same[0].id:null};}),p_reply:reply,p_base:base,p_comments:comments.map(comment=>comment.id),p_photos:(photos??[]).map(photo=>photo.id)});
+   if(error)throw ioError('Added photo and food analysis base could not be saved.',error,status);
+   await markReady(job.post_id,admin,job.id);return;
+  }
+ }
  const {rows,result,approximations}=await replayCorrection(admin,job.post_id,items,window.pending,window.history,photoAdded);
  const totals=sumNutrition(rows.map(row=>({...row.nutrition,name:row.name})));
  const reply=await safeSummary(correctionReply(items,rows,totals),totals,approximations,rows.map(row=>({name:row.name,sourceRef:row.nutrition.source_ref})));

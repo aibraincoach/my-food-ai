@@ -26,6 +26,9 @@ export async function POST(request: Request, {params}:{params:Promise<{id:string
     reason:previous.reason,...(typeof previous.comment_id==='string'?{comment_id:previous.comment_id}:{}),
     ...(typeof previous.media_position==='number'?{media_position:previous.media_position}:{}),
     ...(previous.removal_rebuilt===true?{removal_rebuilt:true}:{}),
+    ...(previous.food_photo_removed===true?{food_photo_removed:true}:{}),
+    ...(previous.media_unmarked===true?{media_unmarked:true}:{}),
+    ...(typeof previous.removed_media_id==='string'?{removed_media_id:previous.removed_media_id}:{}),
   }:undefined;
   const result=await enqueueRetry(admin,{postId:id,userId:user.id,kind,payload:removal});
   if(result==="conflict") return NextResponse.json({message_code: "route_f30eb3fa7754"},{status:409});

@@ -1,4 +1,5 @@
-import {freshRemovalAnalysisBase,readRemovalAnalysisBase} from '@/lib/worker/removal-analysis-base';
+import {replayFoodBase} from '@/lib/worker/replay-food-base';
+import {freshRemovalAnalysisBase,readRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
 import {nutritionTranslator} from '@/i18n/nutrition';
 // Stored English remains unchanged until #1219.
 const locale='en',tn=nutritionTranslator(locale);
@@ -12,7 +13,7 @@ import { resolveNutritionItems } from "@/lib/fdc/resolve-items";
 import { resolveFoodMatchDetailed, traceNutritionReuse, nutritionResolutionBudget } from "@/lib/fdc/match";
 import { scaleNutrition } from "@/lib/fdc/nutrients";
 import { markReady, refreshOperatorSavedMeal } from "@/lib/pipeline/persist";
-import { toNumber, type CurrentItem, type NutritionLike, type StoredNutrient } from "@/lib/nutrition/totals";
+import { toNumber, type CurrentItem } from "@/lib/nutrition/totals";
 
 // The nutrition sources that scripts/numbers/11-rematch.sql carries over: a barcode, a label or the person's own numbers.
 export const PACKAGE_SOURCE = /^(barcode(?:-own)?:|off:|label|user:)/;
@@ -110,8 +111,6 @@ async function rebuildRemoved(admin:SupabaseClient,job:JobRow){
  if(job.payload.removal_rebuilt===true){await markReady(postId,admin,job.id);return;}
  // Import dynamically: ordinary corrections can use recompute to repair missing
  // nutrition, while removal replay shares the exact correction implementation.
- const {replayCorrection}=await import('./correct');
- const {replayRemainder}=await import('./remainder');
  const {readPostComments}=await import('@/lib/posts/timeline');
  const {getCurrentItems,requireStoredNutrition,formatConsumed,sumNutrition}=await import('@/lib/nutrition/totals');
  const {checkWording}=await import('@/lib/pipeline/wording-check');
@@ -122,10 +121,10 @@ async function rebuildRemoved(admin:SupabaseClient,job:JobRow){
  if(foodError)throw ioError('Food photos could not be read.',foodError,foodStatus);
  const foodIds=(foodPhotos??[]).map(photo=>photo.id);
  const thread=await readPostComments(admin,postId);
- const freshBase=job.payload.food_photo_removed===true?await freshRemovalAnalysisBase(admin,postId,job.id,foodIds):null;
+ const freshBase=(job.payload.food_photo_removed===true||(job.payload.media_unmarked===true&&post.removal_analysis_base!=null))?await freshRemovalAnalysisBase(admin,postId,job.id,foodIds):null;
  const baseRows=freshBase??readRemovalAnalysisBase(post.removal_analysis_base,foodIds);
  let items:import('@/lib/nutrition/totals').CurrentItem[];
- if(baseRows){items=baseRows.rows.map(row=>({...row,...row.nutrition,id:crypto.randomUUID(),source:'model' as const,not_eaten_grams:null,not_eaten_calories:null,not_eaten_count_text:null}));}
+ if(baseRows){items=removalBaseItems(baseRows);}
  else {
  const {data:original,error:originalError,status:originalStatus}=await admin.from('post_items').select('*,item_nutrition(*)').eq('post_id',postId).eq('source','model').order('created_at').order('id');
  if(originalError)throw ioError('Original meal could not be read.',originalError,originalStatus);
@@ -143,19 +142,8 @@ async function rebuildRemoved(admin:SupabaseClient,job:JobRow){
  const comments=thread.filter(row=>row.author==='user'&&!row.reverted_at);
  const {data:photos,error:photoError,status:photoStatus}=await admin.from('post_media').select('id,storage_path').eq('post_id',postId).eq('kind','photo').eq('not_eaten',true).order('position').order('id');
  if(photoError)throw ioError('Leftovers photos could not be read.',photoError,photoStatus);
- const {isOwnedPhotoPath}=await import('@/lib/media/paths');
- type RebuiltRow=Pick<CurrentItem,'name'|'portion_text'|'portion_grams'|'box'|'mask_path'> & Partial<Pick<CurrentItem,'gtin'|'not_eaten_grams'|'not_eaten_calories'|'count_text'|'not_eaten_count_text'>> & {supersedes?:string|null;nutrition:NutritionLike & {micronutrients:StoredNutrient[];source_ref:string|null}};
- let rows:RebuiltRow[]=items.map(item=>({...item,nutrition:{...item}}));
- const install=(next:RebuiltRow[])=>{rows=next;items=next.map(row=>({...row,...row.nutrition,id:typeof row.supersedes==='string'?row.supersedes:crypto.randomUUID(),source:'model' as const,name:row.name,portion_text:row.portion_text??null,portion_grams:row.portion_grams??null,box:row.box??null,mask_path:row.mask_path??null,micronutrients:row.nutrition.micronutrients??[],source_ref:row.nutrition.source_ref??null}));};
- for(const [index,comment] of comments.entries()){
-  const result=await replayCorrection(admin,postId,items,[comment],comments.slice(0,index),false,true);
-  if(result.result.needs_input)throw Error('The remaining correction needs clarification before the meal can be rebuilt.');
-  install(result.rows as unknown as RebuiltRow[]);
- }
- for(const photo of photos??[]){
-  if(!isOwnedPhotoPath(photo.storage_path,post.user_id,postId))throw Error('Leftovers photo does not belong to this meal.');
-  install(await replayRemainder(admin,photo.storage_path,items) as unknown as RebuiltRow[]);
- }
+ const replayed=await replayFoodBase(admin,postId,items,comments,photos??[],post.user_id);
+ const rows=replayed.rows;items=replayed.items;
  const labels=approximationLabels(items);
  const summary=[formatConsumed(sumNutrition(items),tn,locale),...labels.map(label=>tn(label.kind==='estimate'?'approxModel':'approxUSDA',{name:label.name,basis:label.basis}).slice(0,-1))].join('. ');
  const removed=thread.find(comment=>comment.id===job.payload.comment_id);
