@@ -224,6 +224,20 @@ Each file below is represented in production's current surviving state; later re
 - `0051_approximation_summary.sql`
 - `0052_estimate_summary.sql`
 
+## 0090 — nutrition resolution facts and diagnostic retention (held)
+
+File-only in PR #1491; not applied by this ledger. Requires the applied 0082/0084/0087 writer chain and a separate exact PM apply order. The migration pins all 16 nutrition writers before adding item_nutrition.resolution, posts.open_identify_failed and the fenced persistence wrapper. No backfill. App merge follows successful apply/read-back; this app calls the text-summary overloads retained by 0084.
+
+Snapshot the existing columns and affected pg_get_functiondef/ACLs, including retention_trace_candidates, before the ordered apply. Read back the columns, wrapper ACL, writer pins, and plain 30-day retention body. Limits remain 5 seconds per statement and 1 second for locks. Constraint validation can time out safely on a large table; stop rather than retry or raise limits without a new order.
+
+Rollback requires a separate order and app rollback first. It is destructive: it drops both new columns and facts written after apply. The down guard pins the changed writers and the new retention function; down restores the 0072 retention definition (45 days, USDA and failed-open exceptions only), never the removed 0086 MEXT exception. The initial rehearsal using the obsolete 0086 snapshot is superseded by corrected-chain proof.
+
+## 0091 — three daily capped retention schedules (held)
+
+File-only in PR #1491; not applied by this ledger. Requires only 0071–0073, so the PM may order it independently before 0090. Stable schedule names are my-food-ai-retention-cron-runs, my-food-ai-retention-model-calls and my-food-ai-retention-jobs; one batch daily, caps 5000/1000/1000. Each command has transaction-local 5-second statement and 1-second lock limits.
+
+Before apply, snapshot cron.job, read the three dry-run counts, and make the required private backup of traces the first runs would delete. Read back exactly these three additional schedules alongside existing jobs. The down file unschedules only these names and preserves audit counts; deleted rows require their separate backup/restore process. Check retention_summary only under a separate subsequent order.
+
 ## Audit evidence
 
 Private read-only catalog snapshots and comparison output are retained under `run15-core/uploads/run15/`: migration-production-catalog.json, migration-local-catalog.json, main-migration-audit.json and migration-extra-production.json. They are excluded from the PM archive. This Markdown records the sanitized results. SQL used read-only transactions and read-only connection defaults; no worker RPC, migration, provider or backfill was invoked. The owned local PostgreSQL process briefly reopened for catalog comparison and was stopped afterward.
