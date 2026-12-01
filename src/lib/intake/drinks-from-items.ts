@@ -1,4 +1,4 @@
-import {ALCOHOLIC_NAME,alcoholGrams,itemCaffeineUnknown,isAlcoholic,keepsCaffeine} from './alcohol';
+import {ALCOHOLIC_NAME,alcoholGrams,itemCaffeineUnknown,isAlcoholic,itemAlcoholUnknown,keepsCaffeine} from './alcohol';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getCurrentItems, toNumber, type Numeric, type StoredNutrient } from '@/lib/nutrition/totals';
 import { ioError } from '@/lib/worker/errors';
@@ -56,6 +56,10 @@ export function drinksFromItems(items: readonly DrinkItem[]): ItemDrink[] {
     const caffeineMg = Math.min(1000, Math.max(0, Math.round(nutrient ? toNumber(nutrient.value) : 0)));
     // #987: a coffee, tea or cola with no caffeine figure is not logged as water: its caffeine is unknown, not zero.
     if (itemCaffeineUnknown(item)) return [{post_item_id:item.id,kind:'caffeine' as const,amount:null,ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg:0,caffeineUnknown:true as const,alcoholG:0}];
+    // Applied intake constraints cannot store unknown alcohol. Keep the meal
+    // item and its visible incomplete notice, but never manufacture a gram.
+    if(itemAlcoholUnknown(item))return [];
+    if(isAlcoholic(item)&&alcoholGrams(item.micronutrients)===0)return [{post_item_id:item.id,kind:'water' as const,amount:ml,ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg,alcoholG:0}];
     if(isAlcoholic(item))return [{post_item_id:item.id,kind:'alcohol' as const,amount:Math.min(500,Math.max(1,Math.round(alcoholGrams(item.micronutrients)))),ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg,alcoholG:alcoholGrams(item.micronutrients)}];
     return [{ post_item_id: item.id, kind: caffeineMg >= 1 ? 'caffeine' as const : 'water' as const,
       amount: caffeineMg >= 1 ? caffeineMg : ml, ml, label: item.name.trim().slice(0, 40) || 'Drink', caffeineMg, alcoholG:0 }];

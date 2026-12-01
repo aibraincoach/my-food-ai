@@ -50,3 +50,36 @@ export function toGrams(quantity: number, unit: Unit, portions: FoodPortion[]): 
 }
 
 export const roundGrams = (grams: number): number => Math.round(grams * 100) / 100;
+
+// USDA full-record portions are explicit amount/gramWeight pairs. No default
+// beverage density, cup size or guessed leaf/sprig equivalence is introduced.
+export type DeclaredPortionUnit='ml'|'fl oz'|'tsp'|'sprig'|'wedge';
+export type DeclaredPortion={unit:DeclaredPortionUnit;amount:number;gramWeight:number;description:string};
+export function declaredPortionsFromDetail(payload:unknown):DeclaredPortion[]{
+ const food=payload as {foodPortions?:unknown};const result:DeclaredPortion[]=[];
+ if(!Array.isArray(food?.foodPortions))return result;
+ for(const raw of food.foodPortions){
+  const p=raw as {amount?:unknown;gramWeight?:unknown;modifier?:unknown;measureUnit?:{name?:unknown}};
+  if(typeof p?.amount!=='number'||p.amount<=0||!Number.isFinite(p.amount)||typeof p.gramWeight!=='number'||p.gramWeight<=0||!Number.isFinite(p.gramWeight))continue;
+  const measure=typeof p.measureUnit?.name==='string'?p.measureUnit.name.trim():'';
+  const modifier=typeof p.modifier==='string'?p.modifier.trim():'';
+  const label=(!measure||/^undetermined$/i.test(measure))?modifier:measure;
+  const unit:DeclaredPortionUnit|null=/^(?:ml|millilit(?:er|re)s?)$/i.test(label)?'ml':/^(?:fl[ .]*oz|fluid ounces?)$/i.test(label)?'fl oz':/^(?:tsp|teaspoons?)$/i.test(label)?'tsp':/^sprigs?$/i.test(label)?'sprig':/^wedges?$/i.test(label)?'wedge':null;
+  if(unit)result.push({unit,amount:p.amount,gramWeight:p.gramWeight,description:[measure,modifier].filter(Boolean).join(': ')});
+ }
+ return result;
+}
+export function gramsFromDeclaredPortion(amount:number,unit:Exclude<DeclaredPortionUnit,'fl oz'>,portions:readonly DeclaredPortion[]):{grams:number;portion:DeclaredPortion}|null{
+ if(!Number.isFinite(amount)||amount<=0)return null;
+ const exact=portions.find(p=>p.unit===unit);
+ const p=exact??(unit==='ml'?portions.find(p=>p.unit==='fl oz'):undefined);
+ if(!p)return null;
+ // Exact US customary fluid-ounce definition; USDA is a US reference.
+ const referenceAmount=p.unit==='fl oz'?p.amount*29.5735295625:p.amount;
+ return{grams:amount/referenceAmount*p.gramWeight,portion:p};
+}
+
+export function isDeclaredPortion(value:unknown):value is DeclaredPortion{
+ const p=value as DeclaredPortion|null;
+ return !!p&&['ml','fl oz','tsp','sprig','wedge'].includes(p.unit)&&typeof p.amount==='number'&&Number.isFinite(p.amount)&&p.amount>0&&typeof p.gramWeight==='number'&&Number.isFinite(p.gramWeight)&&p.gramWeight>0&&typeof p.description==='string';
+}

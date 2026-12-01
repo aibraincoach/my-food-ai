@@ -1,0 +1,8 @@
+import test from'node:test';import assert from'node:assert/strict';import{declaredPortionsFromDetail,gramsFromDeclaredPortion}from'../src/lib/nutrition/units.ts';import{encodeCacheFood,decodeCacheFood}from'../src/lib/fdc/cache.ts';
+test('only explicitly declared matching ml/fl oz/tsp/count portions provide a weight',()=>{
+ const portions=declaredPortionsFromDetail({foodPortions:[{amount:1,gramWeight:27.8,measureUnit:{name:'undetermined'},modifier:'fl oz'},{amount:1,gramWeight:4,measureUnit:{name:'tsp'}},{amount:1,gramWeight:1.5,measureUnit:{name:'sprig'}},{amount:1,gramWeight:10,measureUnit:{name:'wedge'}},{amount:1,gramWeight:200,measureUnit:{name:'cup'}},{amount:-1,gramWeight:1,measureUnit:{name:'ml'}}]});
+ assert.equal(portions.length,4);assert.equal(gramsFromDeclaredPortion(29.5735295625,'ml',portions).grams,27.8);assert.equal(gramsFromDeclaredPortion(2,'tsp',portions).grams,8);assert.equal(gramsFromDeclaredPortion(6,'sprig',portions).grams,9);assert.equal(gramsFromDeclaredPortion(1,'wedge',portions).grams,10);assert.equal(gramsFromDeclaredPortion(150,'ml',[]),null);assert.equal(gramsFromDeclaredPortion(150,'ml',[{unit:'tsp',amount:1,gramWeight:4,description:'tsp'}]),null);
+});
+test('declared portions survive the existing compact cache; malformed cached weights are rejected',()=>{
+ const f={fdcId:1,description:'Wine',dataType:'SR Legacy',foodNutrients:[],declaredPortions:[{unit:'ml',amount:150,gramWeight:148,description:'ml'}]};assert.deepEqual(decodeCacheFood(encodeCacheFood(f)).declaredPortions,f.declaredPortions);assert.throws(()=>decodeCacheFood({...encodeCacheFood(f),declaredPortions:[{unit:'ml',amount:150,gramWeight:-2,description:'ml'}]}),/Invalid declared/);
+});

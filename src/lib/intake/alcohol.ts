@@ -9,6 +9,11 @@ export function alcoholGrams(micronutrients: readonly StoredNutrient[] | undefin
   const n = micronutrients?.find(m => m.nutrientId === 1018 && m.basis === 'portion');
   return n ? Math.max(0, Number(n.value) || 0) : 0;
 }
+export function itemAlcoholUnknown(item:{name?:string;food_category?:string|null;micronutrients?:readonly StoredNutrient[]}):boolean{
+ if(!isAlcoholic(item))return false;
+ const n=item.micronutrients?.find(row=>row.nutrientId===1018&&row.basis==='portion');
+ return !n||n.value===null||n.value===undefined||String(n.value).trim()===''||!Number.isFinite(Number(n.value))||Number(n.value)<0;
+}
 export function isAlcoholic(item: { name?: string; food_category?: string | null; micronutrients?: readonly StoredNutrient[] }): boolean {
   const category = (item.food_category ?? '').trim().toLowerCase();
   return ALCOHOL_CATEGORIES.has(category) || alcoholGrams(item.micronutrients) >= 0.5 || ALCOHOLIC_NAME.test(item.name ?? '');
