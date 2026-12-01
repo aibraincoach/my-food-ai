@@ -818,6 +818,7 @@
   "thread": {
     "loadFailed": "コメントを読み込めませんでした。",
     "updateFailed": "食事を更新できませんでした。",
+    "drinkCorrectionNotExact": "入力どおりに適用できませんでした。もう一度お試しください。",
     "removeFailedRetry": "修正を取り消せませんでした。もう一度お試しください。",
     "removeFailed": "修正を取り消せませんでした。",
     "mealComments": "食事のコメント",

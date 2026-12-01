@@ -12,7 +12,7 @@ import {captureEnglish} from './fixtures/capture-wording.mjs';
 import * as captureFailure from '../src/lib/posts/capture-failure.ts';
 function harness(component,{desktop=false,reject=false}={}){
  const instances=new Map(),worklets=[],requests=[],posted=[],timers=[];
- let current,cursor,caption='Typed meal',done,fail,drinkActive=false,stopped=0;
+ let current,cursor,caption='Typed meal',done,fail,stopped=0;
  const response=new Promise((resolve,reject)=>{done=resolve;fail=reject;});
  const hooks={useState(initial){const i=cursor++,slot=current;slot[i]??={value:typeof initial==='function'?initial():initial};return[slot[i].value,value=>{slot[i].value=typeof value==='function'?value(slot[i].value):value;}];},useRef(value){const i=cursor++;return current[i]??={current:value};},useCallback(fn){cursor++;return fn;},useEffect(fn,deps){const i=cursor++,slot=current;if(!slot[i]||deps.some((d,j)=>d!==slot[i].deps[j])){slot[i]={deps,cleanup:fn()};}},useMemo(fn){cursor++;return fn();}};
  const jsx=(type,props)=>({type,props});
@@ -36,7 +36,6 @@ function harness(component,{desktop=false,reject=false}={}){
    if(id==='@/lib/audio/wav-encoder')return{encodeWav:()=>new Uint8Array(100)};
    if(id==='@/lib/audio/limits')return{MAX_RECORDING_SECONDS:120};
    if(id==='@/lib/ui/use-desktop')return{useDesktop:()=>desktop};
-   if(id==='./ComposerDrinks')return{useComposerDrinks:()=>({saving:false,active:drinkActive,button:'Post drink',disabled:false})};
    if(id==='@/components/PostHandle')return{usePostHandle:()=> 'owner'};
    if(id==='@/lib/posts/upload-manager')return{uploadManager:{postCaption:async text=>{posted.push(text);}}};
    if(id==='@/components/ui/Button')return{Button:'button'};if(id==='@/components/ui/Field')return{Field:'input'};
@@ -63,7 +62,7 @@ function harness(component,{desktop=false,reject=false}={}){
  const speak=tree=>find(tree,n=>n.props?.['aria-label']==='Speak'||n.props?.['aria-label']==='Stop recording');
  const form=tree=>find(tree,n=>n.type==='form');
  const text=tree=>nodes(tree).flatMap(n=>{const words=v=>Array.isArray(v)?v.flatMap(words):typeof v==='string'?[v]:[];return words(n.props?.children);}).join(' ');
- return{render,text,posted,requests,worklets,speak,post,form,done,fail,detectDrinks:()=>{drinkActive=true;},stopped:()=>stopped,caption:()=>caption,setDrink(tree){find(tree,n=>n.props?.['aria-label']==='Drink description').props.onChange({target:{value:'Typed drink'}});},settle:()=>new Promise(resolve=>setImmediate(resolve)),reject};
+ return{render,text,posted,requests,worklets,speak,post,form,done,fail,stopped:()=>stopped,caption:()=>caption,setDrink(tree){find(tree,n=>n.props?.['aria-label']==='Drink description').props.onChange({target:{value:'Typed drink'}});},settle:()=>new Promise(resolve=>setImmediate(resolve)),reject};
 }
 for(const component of ['LightComposer','IntakeSheet'])for(const desktop of component==='LightComposer'?[false,true]:[false])test(`${component} ${desktop?'desktop':'phone'} preserves speech through recording and transcription, then submits combined text`,async()=>{
  const h=harness(component,{desktop});let tree=h.render();if(component==='IntakeSheet'){h.setDrink(tree);tree=h.render();}
@@ -79,25 +78,6 @@ for(const component of ['LightComposer','IntakeSheet'])for(const desktop of comp
 });
 test('a failed transcription releases the guard and preserves typed text',async()=>{
  const h=harness('LightComposer');let tree=h.render();h.speak(tree).props.onClick();await h.settle();tree=h.render();h.speak(tree).props.onClick();const sent=h.worklets[0].port.onmessage({data:{samples:new Float32Array([.1]),stopped:true}});h.fail(Error('fixture failure'));await sent;tree=h.render();assert.equal(h.post(tree).props.disabled,false);h.post(tree).props.onClick();assert.deepEqual(h.posted,['Typed meal']);
-});
-
-for(const phase of ['recording','transcribing'])test(`drink detection during ${phase} keeps the live clip until its transcript reaches the caption`,async()=>{
- const h=harness('LightComposer');let tree=h.render();h.speak(tree).props.onClick();await h.settle();tree=h.render();
- let sent;
- if(phase==='transcribing'){
-  h.speak(tree).props.onClick();sent=h.worklets[0].port.onmessage({data:{samples:new Float32Array([.1]),stopped:true}});await h.settle();tree=h.render();
- }
- h.detectDrinks();tree=h.render();
- assert.ok(h.speak(tree),'automatic drink overview must not unmount the recorder');
- if(phase==='recording'){
-  assert.equal(h.stopped(),0,'drink detection did not stop the microphone');
-  assert.equal(h.speak(tree).props['aria-label'],'Stop recording');assert.equal(h.speak(tree).props.disabled,false);
-  h.speak(tree).props.onClick();sent=h.worklets[0].port.onmessage({data:{samples:new Float32Array([.1]),stopped:true}});await h.settle();tree=h.render();
- }
- assert.equal(h.requests.length,1);assert.equal(h.requests[0].signal.aborted,false,'drink detection did not abort transcription');
- h.done(Response.json({transcript:'spoken drink description'}));await sent;tree=h.render();
- assert.equal(h.caption(),'Typed meal spoken drink description','transcript is kept before the automatic surface switch');
- assert.equal(h.posted.length,0,'no automatic submission');
 });
 
 // Caption blur changes the phone composer layout before the synthesized touch click.

@@ -14,7 +14,7 @@ function route(file){
  '@/lib/fdc/client':{searchFoods:async()=>[{fdcId:1,description:'Fixture'}]},
  '@/lib/fdc/serving':{servingPortion:()=>({amount:100,unit:'g'})},
  '@/lib/fdc/nutrients':{scaleNutrition:()=>({calories:100,micronutrients:[]})},
- '@/lib/intake/drink-operation':{photoDrinkKey:()=> 'fixture',readDrinkReceipt:async()=>null,drinkErrorStatus:()=>500},
+ '@/lib/intake/drink-operation':{readDrinkReceipt:async()=>null,drinkErrorStatus:()=>500},
  '@/lib/nutrition/totals':{sumNutrition:()=>({})},'@/lib/pipeline/wording':{plainConsumed:()=> 'Fixture'},
  '@/lib/pipeline/persist':{markReady:async()=>{}},
  '@/lib/media/staged-photo':{queueStagedPhotoCleanup:async()=>{calls.push('cleanup');}},
@@ -26,7 +26,6 @@ function route(file){
 for(const [label,file,body]of [
  ['tile drink','../src/app/api/intake/post/route.ts',{tile:0}],
  ['food','../src/app/api/posts/food/route.ts',{fdc_id:1,query:'rice',eaten_at:'2026-01-01T00:00:00Z'}],
- ['photo drink','../src/app/api/drinks/post/route.ts',{upload_id:id,caption:'',readings:[{reading_id:id,selections:[]}],save_as_meal:false}]
 ])test(label+' refuses a missing operation before publication, with an API message code',async()=>{
  for(const operation_id of [undefined,null,'invalid']){
   const r=route(file),response=await r.post(new Request('http://localhost/api/fixture',{method:'POST',body:JSON.stringify({...body,...(operation_id===undefined?{}:{operation_id})})}));assert.equal(response.status,400);assert.equal(typeof(await response.json()).message_code,'string');assert.deepEqual(r.calls,[],'no admin read, old publication or second write');

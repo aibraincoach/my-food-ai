@@ -1,5 +1,5 @@
 import type {CaptureFailure} from './capture-failure';
-import type {TileDrinkRequest,PhotoDrinksRequest} from './drink-request';
+import type {TileDrinkRequest} from './drink-request';
 import type {CopyRequest} from './copy-request';
 
 import type {FoodRequest} from './food-request';
@@ -30,7 +30,6 @@ export interface StoredUpload {
     publishStarted?: boolean;
     food?: FoodRequest;
     drink?: TileDrinkRequest;
-    photoDrinks?: PhotoDrinksRequest;
     copy?: CopyRequest;
     // A durable photo for an existing meal; the prepared stage is reused after reload.
     attachment?: {postId: string; notEaten: boolean};

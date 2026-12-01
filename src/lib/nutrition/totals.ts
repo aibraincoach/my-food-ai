@@ -124,6 +124,7 @@ export function formatGrams(grams: Numeric): string {
 }
 
 export interface StoredNutrient {
+  userEntered?: true;
   nutrientId?: number;
   nutrientName?: string;
   unitName?: string;

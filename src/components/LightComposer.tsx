@@ -4,7 +4,6 @@ import {useTranslations,useFormatter} from 'next-intl';
 import {useDesktop} from '@/lib/ui/use-desktop';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import UploadBar from './UploadBar';
-import {useComposerDrinks} from './ComposerDrinks';
 import CameraPreview from './CameraPreview';
 import type {UploadState} from '@/lib/posts/upload-manager';
 import {Icon} from '@/components/ui/Icon';
@@ -20,17 +19,13 @@ export default function LightComposer(p:Props) {
  const t=useTranslations('capture');
  const format=useFormatter();
  const desktop=useDesktop();
- const drinks=useComposerDrinks(p);
  const voice=useVoiceActivity();
- const inputBusy=p.busy||drinks.saving;
+ const inputBusy=p.busy;
  const busy=inputBusy||voice.active;
  const storageFailure=p.upload?.state==='failed'&&p.upload.failureKind==='storage';
  const storageNotice=storageFailure?<div className="mb-2 text-detail"><p role="alert">{p.storageFailureText}</p><button type="button" disabled={busy} onClick={p.onRetryUpload} className="min-h-tap underline disabled:opacity-50">{t('try_again')}</button></div>:null;
- const post=()=>{if(voice.activeRef.current||inputBusy)return;if(drinks.active)void drinks.post();else p.onPost();};
+ const post=()=>{if(voice.activeRef.current||inputBusy)return;p.onPost();};
  const [typing,setTyping]=useState(false);
- const [drinkReview,setDrinkReview]=useState<string|null>(null);
- const reviewing=drinks.active&&drinkReview===drinks.identity;
- const reviewAction=drinks.active?<button type="button" disabled={busy} aria-expanded={reviewing} onPointerDown={event=>event.preventDefault()} onClick={()=>setDrinkReview(reviewing?null:drinks.identity)} className="min-h-tap rounded-field bg-field px-3 text-detail font-medium">{t('review_drinks')}</button>:null;
  const [voiceError,setVoiceError]=useState('');
  const [whenOpen,setWhenOpen]=useState(false);
  const [photoOptions,setPhotoOptions]=useState(false);
@@ -74,28 +69,14 @@ export default function LightComposer(p:Props) {
    <div className="min-h-0 flex-1 overflow-y-auto p-5">
     <label htmlFor="capture-caption" className="text-[14px] font-semibold">{handle}</label><textarea ref={caption} id="capture-caption" aria-label={t('caption')} maxLength={2000} rows={3} placeholder={t('add_a_caption')} value={p.caption} disabled={busy} onChange={event=>p.setCaption(event.target.value)} className="mt-2 w-full resize-none text-[14px] outline-none"/><VoiceButton value={p.caption} onChange={p.setCaption} max={2000} disabled={inputBusy} onActiveChange={voice.onActiveChange}/>
     <div className="my-3 flex gap-2"><button onClick={photo} disabled={busy||p.shots.length>=8} className="flex h-9 items-center gap-2 rounded-field bg-field px-3 text-[13px]"><Icon name="camera" size={16}/>{t('another_photo')}</button><button onClick={p.onSearch} disabled={busy} className="flex h-9 items-center gap-2 rounded-field bg-field px-3 text-[13px]"><Icon name="search" size={16}/>{t('search_foods')}</button></div>
-    {p.searchPanel}{reviewAction}{reviewing&&drinks.card}
+    {p.searchPanel}
     <label className="flex min-h-[56px] flex-wrap items-center justify-between gap-2 border-b border-hairline text-[14px]">{t('eaten_at')}<input type="datetime-local" aria-label={t('eaten_at')} value={p.when??''} max={toLocalInput(new Date())} disabled={busy} onChange={event=>p.setWhen(event.target.value||null)} className="max-w-[190px] bg-transparent text-[12px]"/></label>
     {p.index>0&&<div className="flex min-h-[56px] items-center justify-between border-b border-hairline text-[14px]">{t('leftovers')}<Switch label={t('leftovers')} on={on} disabled={busy} onChange={()=>p.setNotEaten(on?p.notEaten.filter(index=>index!==p.index):[...p.notEaten,p.index].sort((a,b)=>a-b))}/></div>}
     {p.onSavePhoto&&p.shots.length>0&&<div className="flex min-h-[56px] items-center justify-between border-b border-hairline text-[14px]">{t('save_photo')}<button type="button" disabled={busy} onClick={p.onSavePhoto} className="min-h-tap rounded-field bg-field px-3 text-[13px]">{t('save')}</button></div>}
     <div className="flex min-h-[56px] items-center justify-between border-b border-hairline text-[14px]">{t('location')}<Switch label={t('save_location')} on={p.locationEnabled} disabled={busy} onChange={()=>p.setLocationEnabled(!p.locationEnabled)}/></div>
     <div className="flex min-h-[56px] items-center justify-between border-b border-hairline text-[14px]">{t('save_as_meal')}<Switch label={t('save_as_meal')} on={p.saveAsMeal} disabled={busy} onChange={()=>p.setSaveAsMeal(!p.saveAsMeal)}/></div>
-   </div><footer className="shrink-0 border-t border-hairline p-5">{storageNotice}{(p.error||drinks.error)&&<p role="alert" className="mb-2 text-detail">{p.error||drinks.error}</p>}{p.pending>0&&<p role="status" className="text-meta">{t('preparing_selected_photos')}</p>}<Button disabled={busy||p.pending>0||(drinks.active?drinks.disabled:!p.caption.trim()&&!p.shots.length)} onClick={post}>{inputBusy?t('posting'):drinks.active?drinks.button:t('post')}</Button></footer>
-  </section>{drinks.editor}{p.children}
- </div>;
- // Only a deliberate review may replace the caption; identification never does.
- if(reviewing&&!voice.active)return <div className="flex h-full flex-col bg-camera text-surface">
-  <header className="flex h-top-safe shrink-0 items-center justify-between px-5"><button type="button" aria-label={t('back_to_feed')} disabled={busy} onClick={p.onBack} className="flex size-tap items-center justify-center"><Icon name="close"/></button><h1 id="capture-title" className="text-body font-semibold">{t('new_post')}</h1><button type="button" disabled={busy} onClick={()=>setDrinkReview(null)} className="min-h-tap text-meta">{t('post_details')}</button></header>
-  <div className="relative min-h-[140px] flex-1 overflow-hidden">
-   <img src={current?.previewUrl} alt={t('photographed_drinks')} className="size-full object-contain"/>
-  </div>
-  <div className="max-h-[70%] shrink-0 overflow-y-auto rounded-t-sheet bg-text">{drinks.card}
-   <footer className="px-5 pt-4 pb-[calc(34px+env(safe-area-inset-bottom))]">{storageNotice}
-    {drinks.error&&<p role="alert" className="mb-2 text-detail text-faint">{drinks.error}</p>}
-    {voiceError&&<p role="alert" className="mb-2 text-detail text-faint">{voiceError}</p>}
-    <Button variant="camera" style={{height:48,borderRadius:12,fontSize:15}} disabled={busy||drinks.disabled} onClick={post}>{inputBusy?t('posting'):drinks.button}</Button>
-   </footer>
-  </div>{drinks.editor}{p.children}
+   </div><footer className="shrink-0 border-t border-hairline p-5">{storageNotice}{voiceError&&<p role="alert" className="mb-2 text-detail text-muted">{voiceError}</p>}{p.error&&<p role="alert" className="mb-2 text-detail">{p.error}</p>}{p.pending>0&&<p role="status" className="text-meta">{t('preparing_selected_photos')}</p>}<Button disabled={busy||p.pending>0||(!p.caption.trim()&&!p.shots.length)} onClick={post}>{inputBusy?t('posting'):t('post')}</Button></footer>
+  </section>{p.children}
  </div>;
  return <div className="flex h-full flex-col bg-surface text-text" style={{animation:'composer-in 220ms ease-out'}}>
   <style>{LIGHTCOMPOSER_ANIMATION_CSS_0}</style>
@@ -128,14 +109,14 @@ export default function LightComposer(p:Props) {
     </div>}
     {p.upload&&(p.upload.state!=='uploaded'||uploadedVisible)&&<p className="mt-2 text-center text-detail text-muted" role="status">{p.upload.state==='failed'?t('upload_failed'):p.upload.state==='uploaded'?t('uploaded'):p.shots.length>1?t('uploading_v0_photos', {v0: p.shots.length}):t('uploading_photo')}</p>}
    </div>}
-   {!typing&&!drinks.active&&drinks.card}
+
    {!typing&&p.shots.length>1&&p.index>0&&p.index<p.shots.length&&(p.shots.length===2||photoOptions)&&<div className={`mx-inset mt-3 flex items-center gap-[14px] rounded-card px-inset py-3 ${on?'bg-text text-surface':'bg-card'}`}>
     <div className="min-w-0 flex-1"><p className="text-body">{t('this_photo_shows_leftovers')}</p><p className={`mt-1 text-meta leading-[1.4] ${on?'text-faint':'text-muted'}`}>{on?t('consumed_photo_v0_minus_photo_v1_the', {v0: mealBefore+1, v1: p.index+1}):p.shots.length===2?t('off_both_photos_are_of_the_meal'):t('off_this_photo_is_part_of_the')}</p></div>
     <button type="button" role="switch" aria-label={t('leftovers')} aria-checked={on} disabled={busy} onClick={()=>p.setNotEaten(on?p.notEaten.filter(index=>index!==p.index):[...p.notEaten,p.index].sort((a,b)=>a-b))} className={`relative h-[30px] w-[50px] shrink-0 rounded-circle ${on?'bg-accent':'bg-ring'}`}><span className="absolute top-[3px] size-6 rounded-circle bg-white" style={{left:on?23:3,boxShadow:'var(--color-shadow-knob)'}}/></button>
     {p.shots.length>2&&<button type="button" aria-label={t('close_photo_options')} onClick={()=>setPhotoOptions(false)} className="flex size-tap shrink-0 items-center justify-center"><Icon name="close" size={18}/></button>}
    </div>}
    <div className="px-inset pt-[14px]"><label htmlFor="capture-caption" className="text-body font-semibold">{handle}</label><textarea ref={caption} onFocus={()=>{if(!p.cameraPreview){setTyping(true);requestAnimationFrame(()=>caption.current?.scrollIntoView({block:"nearest"}));}}} onBlur={()=>setTyping(false)} id="capture-caption" aria-label={t('caption')} maxLength={2000} rows={2} placeholder={t('add_a_caption')} value={p.caption} disabled={busy} onChange={event=>p.setCaption(event.target.value)} className="min-h-tap w-full resize-none bg-transparent text-body font-normal outline-none placeholder:text-muted"/><VoiceButton value={p.caption} onChange={p.setCaption} max={2000} disabled={inputBusy} onActiveChange={voice.onActiveChange} onError={setVoiceError}/></div>
-   {reviewAction&&<div className="px-inset pt-2">{reviewAction}</div>}
+
    <div className="flex gap-2 px-inset pt-[22px]">
     <button type="button" disabled={busy||p.shots.length>=8} onClick={photo} className="flex h-[34px] items-center gap-2 rounded-[17px] bg-field px-3 text-detail font-medium"><Icon name="camera" size={16}/>{t('another_photo')}</button>
     <button type="button" disabled={busy} onClick={p.onSearch} className="flex h-[34px] items-center gap-2 rounded-[17px] bg-field px-3 text-detail font-medium"><Icon name="search" size={16}/>{t('search_foods')}</button>
@@ -152,12 +133,12 @@ export default function LightComposer(p:Props) {
   </div>
   <div className="shrink-0 px-inset pt-2 pb-[calc(30px+env(safe-area-inset-bottom))]">
    {storageNotice}
-   {drinks.error&&<p role="alert" className="mb-2 text-detail text-muted">{drinks.error}</p>}
-   {p.error&&<p role="alert" className="mb-2 text-detail text-muted">{p.error}</p>}
+
+   {voiceError&&<p role="alert" className="mb-2 text-detail text-muted">{voiceError}</p>}{p.error&&<p role="alert" className="mb-2 text-detail text-muted">{p.error}</p>}
    {p.pending>0&&<p role="status" className="mb-2 text-meta text-muted">{t('preparing_selected_photos')}</p>}
-   <Button style={{height:50,borderRadius:14,fontSize:16}} disabled={busy||drinks.saving||p.pending>0||(drinks.active?drinks.disabled:(!p.caption.trim()&&!p.shots.length))} onClick={post}>{inputBusy&&!p.cameraPreview?t('posting'):drinks.active?drinks.button:t('post')}</Button>
+   <Button style={{height:50,borderRadius:14,fontSize:16}} disabled={busy||p.pending>0||(!p.caption.trim()&&!p.shots.length)} onClick={post}>{inputBusy&&!p.cameraPreview?t('posting'):t('post')}</Button>
   </div>
-  {drinks.editor}
+
   {p.children}
  </div>;
 }

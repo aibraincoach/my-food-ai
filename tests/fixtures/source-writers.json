@@ -139,21 +139,6 @@
         "expression": "sourceRef"
       },
       {
-        "file": "src/lib/intake/drink-correction.ts",
-        "kind": "property",
-        "expression": "`user:drink-correction:${readingId}`"
-      },
-      {
-        "file": "src/lib/intake/identify-drinks.ts",
-        "kind": "property",
-        "expression": "'user:drink-volume'"
-      },
-      {
-        "file": "src/lib/intake/identify-drinks.ts",
-        "kind": "property",
-        "expression": "scaled!.sourceRef"
-      },
-      {
         "file": "src/lib/intake/post-drink.ts",
         "kind": "property",
         "expression": "\"user:drink-tile\""

@@ -1029,114 +1029,6 @@
       ]
     },
     {
-      "file": "src/app/api/drinks/post/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/post/route.ts",
-      "site": 1,
-      "english": [
-        "This photo belongs to another sign-in."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/post/route.ts",
-      "site": 2,
-      "english": [
-        "Invalid drink operation."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/post/route.ts",
-      "site": 3,
-      "english": [
-        "Choose the drinks and their portions."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/post/route.ts",
-      "site": 4,
-      "english": [
-        "Choose a valid drink portion."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/post/route.ts",
-      "site": 5,
-      "english": [
-        "Choose valid post details."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/post/route.ts",
-      "site": 6,
-      "english": [
-        "A valid time zone is required to save this meal."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/post/route.ts",
-      "site": 8,
-      "english": [
-        "This drink selection changed. Start a new drink post.",
-        "Something went wrong. Try again."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/post/route.ts",
-      "site": 10,
-      "english": [
-        "The drink choices could not be read."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/post/route.ts",
-      "site": 11,
-      "english": [
-        "Photo draft not found.",
-        "The drinks could not be posted. Your photo was kept."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/post/route.ts",
-      "site": 12,
-      "english": [
-        "This drink selection changed. Start a new drink post.",
-        "Something went wrong. Try again."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/post/route.ts",
-      "site": 14,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/post/route.ts",
-      "site": 15,
-      "english": [
-        "This photo belongs to another sign-in."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/post/route.ts",
-      "site": 16,
-      "english": [
-        "Invalid photo drink operation."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/post/route.ts",
-      "site": 17,
-      "english": [
-        "The pending drinks could not be removed. Your photo is kept."
-      ]
-    },
-    {
       "file": "src/app/api/posts/[id]/retry/route.ts",
       "site": 0,
       "english": [
@@ -1183,134 +1075,6 @@
       "site": 6,
       "english": [
         "Could not queue retry."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/identify/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/identify/route.ts",
-      "site": 1,
-      "english": [
-        "Choose an uploaded photo."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/identify/route.ts",
-      "site": 2,
-      "english": [
-        "The photo draft could not be read."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/identify/route.ts",
-      "site": 3,
-      "english": [
-        "Photo draft not found."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/identify/route.ts",
-      "site": 4,
-      "english": [
-        "Drinks could not be checked. You can still post the photo."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/identify/route.ts",
-      "site": 6,
-      "english": [
-        "This photo is being checked.",
-        "Drinks could not be checked. You can still post the photo."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/identify/route.ts",
-      "site": 7,
-      "english": [
-        "The photo could not be opened."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/identify/route.ts",
-      "site": 8,
-      "english": [
-        "Drinks could not be checked. You can still post the photo."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/identify/route.ts",
-      "site": 9,
-      "english": [
-        "This photo is being checked."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/identify/route.ts",
-      "site": 11,
-      "english": [
-        "This photo has already been checked.",
-        "Drinks could not be checked. You can still post the photo."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/identify/route.ts",
-      "site": 13,
-      "english": [
-        "Drinks could not be checked. You can still post the photo."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/identify/route.ts",
-      "site": 14,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/identify/route.ts",
-      "site": 15,
-      "english": [
-        "Choose a name, volume and nutrition."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/identify/route.ts",
-      "site": 16,
-      "english": [
-        "Enter valid nutrition."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/identify/route.ts",
-      "site": 17,
-      "english": [
-        "Drink reading not found."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/identify/route.ts",
-      "site": 18,
-      "english": [
-        "The photo was already posted."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/identify/route.ts",
-      "site": 19,
-      "english": [
-        "Choose a name, volume and nutrition."
-      ]
-    },
-    {
-      "file": "src/app/api/drinks/identify/route.ts",
-      "site": 20,
-      "english": [
-        "The correction could not be saved. Reload the photo draft and try again."
       ]
     },
     {
@@ -1921,8 +1685,7 @@
     "base": "c7c0ac1598220e9da898db82ecb02424806a4d4f",
     "files": [
       "src/app/api/media/sign-upload/route.ts",
-      "src/app/api/posts/food/route.ts",
-      "src/app/api/drinks/post/route.ts"
+      "src/app/api/posts/food/route.ts"
     ],
     "reason": "Removed old publication/signing sites; current literal response English and new site indices read from source."
   },
@@ -1931,7 +1694,6 @@
     "files": [
       "src/app/api/media/sign-upload/route.ts",
       "src/app/api/posts/food/route.ts",
-      "src/app/api/drinks/post/route.ts",
       "src/app/api/intake/post/route.ts",
       "src/app/api/posts/route.ts",
       "src/app/api/posts/[id]/log-again/route.ts",
