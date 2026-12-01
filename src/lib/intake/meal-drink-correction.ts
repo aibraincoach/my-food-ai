@@ -7,9 +7,10 @@ export function drinkCorrectionSentence(value:MealDrinkCorrection):string {
 }
 export function readDrinkCorrection(text:string):MealDrinkCorrection|null {
   const m=template.exec(text);if(!m)return null;
-  const value={index:Number(m[1])-1,previousName:JSON.parse(m[2]),name:JSON.parse(m[3]),ml:Number(m[4]),caffeineMg:Number(m[5])};
-  if(drinkCorrectionSentence(value)!==text)throw Error(DRINK_CORRECTION_NOT_EXACT);
-  return value;
+  try {
+    const value={index:Number(m[1])-1,previousName:JSON.parse(m[2]),name:JSON.parse(m[3]),ml:Number(m[4]),caffeineMg:Number(m[5])};
+    return drinkCorrectionSentence(value)===text?value:null;
+  } catch { return null; }
 }
 export function exactDrinkCorrections(expected:MealDrinkCorrection[], source:{name:string}[], response:unknown, items:{name:string;portion_text:string|null;region_index:number|null}[]):void {
   if(!expected.length)return;

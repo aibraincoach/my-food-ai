@@ -151,13 +151,13 @@ export async function refreshOperatorSavedMeal(admin: SupabaseClient, job: { id:
 // a render or upload failure is logged and the meal is marked ready on its nutrition anyway; the live card
 // is the fallback. (An outdated card after a failed regeneration is tracked in the backlog.)
 export async function markReady(postId: string, admin: SupabaseClient = createAdminClient(), jobId?:string, options: { notify?: boolean;saveMeal?:boolean;timeZone?:string } = {}): Promise<boolean> {
+  await flushJobTraces(admin);
   await syncItemDrinks(admin, postId);
   let ready: boolean;
   try {
     ready = await renderResultsCard(admin, postId, jobId,undefined,options.timeZone);
   } catch (cardError) {
     console.error("results card failed; marking the meal ready without it", postId, cardError instanceof Error ? cardError.message : cardError);
-  await flushJobTraces(admin);
     const { data, error, status } = await admin.rpc("mark_post_ready", { p_post_id: postId, p_job_id: jobId ?? null });
     if (error) throw ioError("Post readiness could not be saved.", error, status);
     ready = data === true;
