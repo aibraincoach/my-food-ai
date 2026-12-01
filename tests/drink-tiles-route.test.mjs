@@ -1,3 +1,4 @@
+import {fixtureCache} from './fixtures/fdc-cache-envelope.mjs';
 // node --import tsx --env-file=.env.local --test tests/drink-tiles-route.test.mjs
 // Requires a locally served build and disposable database with migration 0037.
 import test from 'node:test';
@@ -22,8 +23,8 @@ test('actual intake route commits all six server tiles and rejects retired kind-
  const anonymous=await fetch(`${origin}/api/intake/tile-counts`);assert.equal(anonymous.status,401);
  // Explicit synthetic FDC search cache fixtures prevent real USDA traffic.
  const queries=['Coffee, brewed from grounds, prepared with tap water','Coffee, brewed, espresso, restaurant-prepared','Beverages, tea, black, brewed, prepared with tap water','Beverages, carbonated, cola, regular'];
- const fixtures=queries.map((description,i)=>{const query=description.toLowerCase();return{query:`fdc-search-v3:${query}`,response:{kind:'fdc-search-v3',query,payload:{foods:[{fdcId:9900370+i,description,dataType:'SR Legacy',foodNutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:i===3?42:1},{nutrientId:1003,nutrientName:'Protein',unitName:'G',value:0},{nutrientId:1004,nutrientName:'Total lipid (fat)',unitName:'G',value:0},{nutrientId:1005,nutrientName:'Carbohydrate, by difference',unitName:'G',value:0}]}]}}};});
- fixtures.push(...JSON.parse(readFileSync(new URL('./fixtures/tea-usda-records.json',import.meta.url),'utf8')).map(payload=>({query:`fdc-detail:${payload.fdcId}`,response:{kind:'fdc-detail-v1',fdcId:payload.fdcId,payload}})));
+ const fixtures=queries.map((description,i)=>{const query=description.toLowerCase();return{query:`fdc-search-v4:${query}`,response:fixtureCache({kind:'fdc-search-v3',query,payload:{foods:[{fdcId:9900370+i,description,dataType:'SR Legacy',foodNutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:i===3?42:1},{nutrientId:1003,nutrientName:'Protein',unitName:'G',value:0},{nutrientId:1004,nutrientName:'Total lipid (fat)',unitName:'G',value:0},{nutrientId:1005,nutrientName:'Carbohydrate, by difference',unitName:'G',value:0}]}]}})};});
+ fixtures.push(...JSON.parse(readFileSync(new URL('./fixtures/tea-usda-records.json',import.meta.url),'utf8')).map(payload=>({query:`fdc-detail-v2:${payload.fdcId}`,response:fixtureCache({kind:'fdc-detail-v1',fdcId:payload.fdcId,payload})})));
  const prior=checked(await db.from('fdc_cache').select('*').in('query',fixtures.map(x=>x.query)));
  try{
   checked(await db.from('fdc_cache').upsert(fixtures,{onConflict:'query'}));

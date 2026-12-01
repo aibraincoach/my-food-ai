@@ -1,3 +1,4 @@
+import {fixtureCache} from './fixtures/fdc-cache-envelope.mjs';
 // node --import tsx --test tests/item-food-selection.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -15,8 +16,8 @@ test('selected FDC identity wins over first/ranked food and client nutrient forg
       if (table === 'post_comments') return { insert: async row => { notes.push(row); return { error: null }; } };
       assert.equal(table, 'fdc_cache');
       return { select: () => ({ eq: (_column, query) => {
-        assert.ok(['fdc-search-v3:rice'].includes(query));
-        return { maybeSingle: async () => ({ data: { response: {kind:'fdc-search-v3',query:'rice',payload:{foods}} }, error: null }) };
+        assert.ok(['fdc-search-v4:rice'].includes(query));
+        return { maybeSingle: async () => ({ data: { response: fixtureCache({kind:'fdc-search-v3',query:'rice',payload:{foods}}) }, error: null }) };
       } }) };
     },
     rpc: async (name, args) => {

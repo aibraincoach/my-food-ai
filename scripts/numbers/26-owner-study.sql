@@ -27,6 +27,6 @@ select json_build_object(
 from foods f
 left join lateral (
  select cached.response from public.fdc_cache cached
- where cached.query='fdc-detail:'||f.source_ref limit 1
+ where cached.query='fdc-detail-v2:'||f.source_ref limit 1
 ) c on true
 order by f.meal_id,f.created_at,f.item_id;

@@ -1,3 +1,4 @@
+import {fixtureCache} from '../fixtures/fdc-cache-envelope.mjs';
 import {scopedFixtureClaims} from './scoped-claims.mjs';
 // Real database fixtures, isolated claim adapter, and a network allowlist.
 // The production claim RPC is covered separately by rollback SQL tests.
@@ -78,8 +79,8 @@ export async function pipelineHarness({modelResponses={},searchFixtures={}}={}){
   leaseKeepalive.unref?.();
   const fdc={...JSON.parse(await readFile(new URL('./fixtures/fdc.json',import.meta.url),'utf8')),...searchFixtures};
   for(const [term,payload]of Object.entries(fdc)){
-   const query=`fdc-search-v3:${term.trim().toLowerCase()}`;
-   const response={kind:'fdc-search-v3',query:term.trim().toLowerCase(),payload};
+   const query=`fdc-search-v4:${term.trim().toLowerCase()}`;
+   const response=fixtureCache({kind:'fdc-search-v3',query:term.trim().toLowerCase(),payload});
    const {data,error}=await admin.from('fdc_cache').select('query').eq('query',query).maybeSingle();assert.equal(error,null);
    if(!data){const {error:writeError}=await admin.from('fdc_cache').insert({query,response});if(writeError?.code!=='23505'){assert.equal(writeError,null);cacheInserted.push(query);}}
   }
