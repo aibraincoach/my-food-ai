@@ -28,10 +28,10 @@ export async function claimJob(admin: SupabaseClient): Promise<JobRow | null> {
   return data as JobRow;
 }
 
-export async function finishJob(admin: SupabaseClient, id: string, superseded = false): Promise<void> {
+export async function finishJob(admin: SupabaseClient, id: string, superseded = false, traceFailure: string | null = null): Promise<void> {
   const { error, status } = await admin
     .from("jobs")
-    .update({ status: "finished", finished_at: new Date().toISOString(), error: superseded ? "Superseded by newer meal work" : null })
+    .update({ status: "finished", finished_at: new Date().toISOString(), error: superseded ? "Superseded by newer meal work" : traceFailure })
     .eq("id", id);
   if (error) throw ioError(`finish_job failed: ${error.message}`, error, status);
 }

@@ -64,13 +64,17 @@ export async function recordCall<T>(kind: CallKind, requestText: unknown, fn: ()
         request_text: traceText(requestText), response_text: details.text === undefined ? null : traceText(details.text),
         fdc_id: finite(details.fdcId ?? undefined), error: failure,
       };
-      const db=createAdminClient(), deadline=AbortSignal.timeout(TRACE_WRITE_TIMEOUT_MS);
-      // Rule 5: one insert with every column. A failed write is logged with its code and is not retried in another shape.
-      const result=await db.from("model_calls").insert({...row,
+      const storedRow = {...row,
         model: identity?.model ?? (typeof (requestText as {model?:unknown})?.model === "string" ? (requestText as {model:string}).model : kind === "sam" ? "sam-3.1" : null),
         host: identity?.host ?? "meta",
-      }).abortSignal(deadline);
+      };
+      const batch = traceContext.getStore()?.traceRows;
+      if (batch) { batch.push(storedRow); } else {
+      const db=createAdminClient(), deadline=AbortSignal.timeout(TRACE_WRITE_TIMEOUT_MS);
+      // Rule 5: one insert with every column. A failed write is logged with its code and is not retried in another shape.
+      const result=await db.from("model_calls").insert(storedRow).abortSignal(deadline);
       if (result.error) console.error(`Model trace could not be stored: ${result.error.code ?? "unknown"}.`);
+      }
     } catch { console.error("Model trace could not be stored."); }
   }
 }
