@@ -36,6 +36,23 @@ select 'LOCKED';
 }
 
 
+// Hold the RPC's draft lock: an unchanged correction must finish with its 400
+// while this lock is still held, rather than entering the correction RPC.
+async function unchangedReadingRefusal(upload,request){
+ const lock=spawn('psql',['-X','-qAt','--dbname',process.env.SUPABASE_DB_URL,'-v','ON_ERROR_STOP=1']);
+ let stdout='',stderr='';lock.stdout.on('data',b=>stdout+=b);lock.stderr.on('data',b=>stderr+=b);
+ const closed=new Promise(resolve=>lock.once('exit',code=>resolve(code)));
+ try{
+  lock.stdin.write(`begin;select pg_advisory_xact_lock(hashtextextended('${upload}',0));select 'LOCKED';
+`);
+  await until(()=>stdout.includes('LOCKED'));
+  const result=await request();assert.equal(result.status,400);assert.equal((await result.json()).message_code,'route_5fa4e89696f8');
+  const active=spawnSync('psql',['-X','-qAt','--dbname',process.env.SUPABASE_DB_URL,'-v','ON_ERROR_STOP=1'],{input:"select exists(select 1 from pg_stat_activity where pid<>pg_backend_pid() and wait_event='advisory' and query like '%correct_composer_drinks%');",encoding:'utf8'});
+  assert.equal(active.status,0,active.stderr);assert.equal(active.stdout.trim(),'f','unchanged correction must not enter the locked RPC');
+ }finally{lock.stdin.end('rollback;');assert.equal(await closed,0,stderr);}
+}
+
+
 test('composer identify enforces caps and ownership, caches one model call, and posts the chosen volume once',{timeout:90000},async()=>{
  for(const k of ['APP_URL','NEXT_PUBLIC_SUPABASE_URL','SUPABASE_DB_URL','MODEL_API_BASE_URL'])assert.ok(['localhost','127.0.0.1','[::1]'].includes(new URL(process.env[k]).hostname),`${k}: disposable local only`);
  const origin=process.env.APP_URL,model=process.env.MODEL_API_BASE_URL;
@@ -83,11 +100,12 @@ test('composer identify enforces caps and ownership, caches one model call, and 
   checked(await db.from('post_upload_drafts').delete().eq('id',reusedId));
   await cap(1);
   const correction={reading_id:reading.id,index:0,correction:{name:'Water, glass',pack_amount:360,pack_unit:'ml',per_100:{calories:0.1,protein_g:null,carbs_g:0,fat_g:0,fibre_g:0,sugar_g:0,sodium_mg:0}}};
-  const patch=session=>fetch(origin+'/api/drinks/identify',{method:'PATCH',headers:{Cookie:session,'Content-Type':'application/json'},body:JSON.stringify(correction),signal:AbortSignal.timeout(15000)});
+  const patch=(session,change=correction)=>fetch(origin+'/api/drinks/identify',{method:'PATCH',headers:{Cookie:session,'Content-Type':'application/json'},body:JSON.stringify(change),signal:AbortSignal.timeout(15000)});
   assert.equal((await patch(other)).status,404);const corrected=await patch(cookie);assert.equal(corrected.status,200);assert.equal((await corrected.json()).drinks[0].ml,360);assert.equal(await count(),1);
+  await unchangedReadingRefusal(id,()=>patch(cookie));
   const body={operation_id:randomUUID(),owner_id:user.id,items:[{nutrition:{calories:999999}}],upload_id:id,caption:'Water',save_as_meal:false,location:null,readings:[{reading_id:reading.id,selections:[{index:0,ml:150}]}]};
   assert.equal((await request('/api/drinks/post',body,other)).status,404);
-  await staleReadingConflict(id,reading.id,'correct_composer_drinks',()=>patch(cookie));
+  await staleReadingConflict(id,reading.id,'correct_composer_drinks',()=>patch(cookie,{...correction,correction:{...correction.correction,name:'Water, changed correction'}}));
   assert.equal(checked(await db.from('composer_drink_readings').select('drinks').eq('id',reading.id).single()).drinks[0].name,'Water, concurrent revision');
   assert.equal((await patch(cookie)).status,200,'fresh correction can retry after conflict');
   await staleReadingConflict(id,reading.id,'publish_photo_drink_operation',()=>request('/api/drinks/post',body));
