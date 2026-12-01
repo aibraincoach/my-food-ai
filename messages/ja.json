@@ -835,7 +835,8 @@
     "commentSendFailed": "コメントを送信できませんでした。",
     "commentOrCorrect": "コメントまたは修正",
     "commentPlaceholder": "コメントまたは修正…",
-    "sendComment": "コメントを送信"
+    "sendComment": "コメントを送信",
+    "drinkChanged": "ドリンクを変更：{name}、{ml} ml、カフェイン {mg} mg"
   },
   "hints": {
     "hintCapture": "説明の入力だけでも記録できます",

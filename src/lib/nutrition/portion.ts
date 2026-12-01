@@ -8,7 +8,7 @@ import {rescaleStoredAmounts,rescaleStoredNutrition, toNumber, type Numeric, typ
 
 // One quantity-basis dispatch for ordinary edits and in-memory correction replay.
 export function rescalePortionNutrition(row:NutritionRow,oldGrams:Numeric,newGrams:Numeric,oldText?:string|null,newText?:string|null):NutritionRow{
- if(oldGrams==null&&newGrams==null){
+ if(newGrams==null){
   const volume=(text:unknown)=>typeof text==='string'&&/^[0-9]+([.][0-9]+)? ml$/.test(text)?Number(text.split(' ')[0]):null;
   const oldMl=volume(oldText),newMl=volume(newText);
   if(oldMl!==null&&newMl!==null)return rescaleStoredAmounts(row,oldMl,newMl);

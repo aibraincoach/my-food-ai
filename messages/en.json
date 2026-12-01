@@ -835,7 +835,8 @@
     "commentSendFailed": "Comment could not be sent.",
     "commentOrCorrect": "Comment or correct",
     "commentPlaceholder": "Comment or correct…",
-    "sendComment": "Send comment"
+    "sendComment": "Send comment",
+    "drinkChanged": "Changed drink: {name}, {ml} ml, {mg} mg caffeine"
   },
   "hints": {
     "hintCapture": "A caption alone works too",
