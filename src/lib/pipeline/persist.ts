@@ -1,3 +1,4 @@
+import { flushJobTraces } from "@/lib/trace/batch";
 import {copiedResolution,type NutritionResolution} from '@/lib/nutrition/resolution';
 import { approximationLabels } from "@/lib/fdc/approximation-metadata";
 import {writePendingNames,writePendingKcal} from './pending-items';
@@ -119,6 +120,7 @@ export async function persistAnalysis(
     p_is_label:Boolean(named.labelNutrition),
   };
   // Persist the fallback fact with the same fenced analysis transaction.
+  await flushJobTraces(admin);
   const published=await admin.rpc("persist_analysis_with_facts",{
     ...identificationArgs,p_question:visibleQuestion?named.needsInput:null,
     p_open_identify_failed:!named.labelNutrition&&Boolean(named.identification?.openFailed),
@@ -153,6 +155,7 @@ export async function markReady(postId: string, admin: SupabaseClient = createAd
     ready = await renderResultsCard(admin, postId, jobId,undefined,options.timeZone);
   } catch (cardError) {
     console.error("results card failed; marking the meal ready without it", postId, cardError instanceof Error ? cardError.message : cardError);
+  await flushJobTraces(admin);
     const { data, error, status } = await admin.rpc("mark_post_ready", { p_post_id: postId, p_job_id: jobId ?? null });
     if (error) throw ioError("Post readiness could not be saved.", error, status);
     ready = data === true;

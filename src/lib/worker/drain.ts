@@ -23,7 +23,7 @@ export async function drainOnce(admin: SupabaseClient, handlers: JobHandlers = j
   if (!job) return { processed: 0, failed: false };
   try {
     await traceContext.run({ ...traceContext.getStore(), postId: job.post_id }, () => runJob(admin, job, handlers));
-    await finishJob(admin, job.id);
+    await finishJob(admin, job.id, false, job.error);
     return { processed: 1, failed: false };
   } catch (e) {
     if (isSupersededJobError(e)) {

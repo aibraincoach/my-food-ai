@@ -1,3 +1,4 @@
+import { withJobTraces } from "@/lib/trace/batch";
 import { withJobPhotos } from "@/lib/pipeline/photo-loader";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { JobRow } from "@/lib/queue/claim";
@@ -22,5 +23,5 @@ export const jobHandlers: JobHandlers = Object.freeze({
 export async function runJob(admin: SupabaseClient, job: JobRow, handlers: JobHandlers = jobHandlers): Promise<void> {
   const run = Object.hasOwn(handlers, job.kind) ? handlers[job.kind] : undefined;
   if (!run) throw new Error("worker: unknown job kind.");
-  await withJobPhotos(() => run(admin, job));
+  await withJobPhotos(() => withJobTraces(admin, job, () => run(admin, job)));
 }
