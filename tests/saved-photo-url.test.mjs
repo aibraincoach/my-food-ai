@@ -13,7 +13,7 @@ test('saved photo thumbnails use stable identities while result cards retain sig
    if(url.pathname.endsWith('/object/sign/media')){const paths=JSON.parse(init.body).paths;signed.push(...paths);return Response.json(paths.map(path=>({path,signedURL:'/signed/'+path})));}
    throw Error('Unexpected '+url.pathname);
   }}});
-  const rows=await listSaved(db,owner);
+  const {meals:rows}=await listSaved(db,owner);
   assert.equal(rows[0].thumbnail,secret?`/p/${media}_${secret}_1080.webp`:`/api/media/feed/${owner}/${post}/${media}/v2.webp`);
   assert.deepEqual(signed,['card.png']);assert.match(rows[1].thumbnail,/signed/);
  }
