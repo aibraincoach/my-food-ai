@@ -1,4 +1,5 @@
 import {writePendingNames} from './pending-items';
+import {filterQuestionFromSitting} from './sitting-question-read';
 import { readLabelFromPhotos, labelNutrition } from "@/lib/meta/label";
 import { ApiError, ioError } from "@/lib/worker/errors";
 import { isOwnedPhotoPath } from "@/lib/media/paths";
@@ -192,6 +193,7 @@ export async function identifyMeal(
 
 interface PostCaptionRow {
   user_id: string;
+  eaten_at: string;
   caption: string | null;
 }
 
@@ -205,7 +207,7 @@ export async function analyzePost(
 ): Promise<NamedPost> {
   const { data: post, error: postError, status: postStatus } = await supabase
     .from("posts")
-    .select("user_id,caption")
+    .select("user_id,caption,eaten_at")
     .eq("id", postId)
     .maybeSingle<PostCaptionRow>();
   if (postError) throw ioError("analyze: post lookup failed.", postError, postStatus);
@@ -267,6 +269,13 @@ export async function analyzePost(
       named.needsInput=null;
     }
   }
+  // #1223: only discard redundant extra-food questions using this owner's
+  // already logged sitting. No prompt context, model call or older-post rewrite.
+  named.needsInput = await filterQuestionFromSitting(supabase, {
+    postId, userId: post.user_id, eatenAt: post.eaten_at,
+    namedFoods: [...named.regions.flatMap(region => region.item ? [region.item.name] : []),
+      ...named.captionOnly.map(item => item.name)],
+  }, named.needsInput);
   await writePendingNames(supabase,postId,[...named.regions.flatMap(region=>region.item?[region.item.name]:[]),...named.captionOnly.map(item=>item.name)],progressJobId);
   await uploadSelectedMasks(supabase, named.regions, named.photoWidth, named.photoHeight);
   return named;
