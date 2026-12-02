@@ -1,0 +1,15 @@
+# #1378: local correction failures keep a local category
+
+Base: PR1513 b285904b4808b7a6c98a054c0a0fedaf7be1ef04, because correct.ts differs from currentmain3af30030 by68 lines (+57/-11). No duplicate/main variant is built. Plan685edc2c.
+
+Step0: correct.ts:58 (concurrent message arriving before empty completion) and:63 (missing running-job snapshot) threw MetaApiError(503). drain.ts:44 converted those to stored `meta: analysis request failed.`; failure-message.ts then chose failureAnalysisRefused in both locales. The adjacent local correction-history race at:52 had the same defect.
+
+All three local503 branches now use existing ioError with status503 and the local `correction:` reason prefix. failureMessageKey maps that category to the EXISTING key `capture.error_addfb9998f48`: EN 'The correction could not be saved.' / JA '修正内容を保存できませんでした。', confirmed by the PM03:03. No message catalog or wording change. PostCard and Thread render the capture namespace for this key; an initialized meal's failed correction also takes this path instead of the generic updateFailed key. The failure view keeps its existing Try again button. Real model refusals remain MetaApiError/meta prefix and keep their refusal wording.
+
+Retry/fencing unchanged: status503 remains retriable; drain, claim, snapshot predicates id/job + status/running, empty completion post/job arguments, persist functions and SQL are untouched. A PT409 'job no longer owns meal' still finishes the predecessor as superseded without fail_job. Tests verify the same fail_job p_retriable=true at attempts1 and3; database attempt/backoff policy itself is not rerun or claimed anew.
+
+TDD:1378-red-1 catches both named actual correction triggers being stored as meta at attempts1/3 (four failures), while genuine model refusal and superseded fence pass.1378-history-red-1 adds the actual history race at attempts1/3 and catches the same wrong meta reason.1378-green-1 passes focused correction-local-failure, failure-message-i18n and correction-state tests, one worker/192MiB/nice19/core0, shared lock, startload1.67/free>4.25GiB, resource monitor; cleanuptrue. Actual correct handler runs through drainOnce, not a fabricated error throw. EN/JA public translations, private stored reason, no premature persistence, exact fencing and genuine refusal are asserted.
+
+No measurements, wait collection, real model/USDA request, database action, production, full build or full suite. Scripted model refusal only. New-head reviewer and exact-head Vercel pending; no merge clearance.
+
+PM message-switch verification:1378-copy-red-1 catches the old unprefixed local category; the Thread seam initially also failed because its pre-existing fixture omitted the #1509 wine/drink imports. Those pure imports were bound in the fixture (no production behavior hidden).1378-copy-green-2:15/15PASS,192MiB/oneworker/sharedlock/startload1.21/cleanuptrue. Actual Thread renders the exact adopted EN/JA sentence once for both initial and initialized failure states, with one existing Try again. Private reason, genuine refusal, retry and fencing tests still pass unchanged in behavior.
