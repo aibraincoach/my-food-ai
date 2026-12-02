@@ -19,8 +19,8 @@ export interface ReadinessRead {
 
 // Only a page that renders every post/status can infer additions and deletions.
 // The latest read uses the same created_at/id ordering as the window cutoff.
-export function staleView(rendered: ReadonlyMap<string, RenderedReadinessPost>, read: ReadinessRead, listsAll: boolean): boolean {
-  if (!listsAll) return false;
+export function staleView(rendered: ReadonlyMap<string, RenderedReadinessPost>, read: ReadinessRead, listsAll: boolean, listsRendered = false): boolean {
+  if (!listsAll && !listsRendered) return false;
   const latest = read.latest;
   const byId = new Map(latest?.map(post => [post.id, post]));
   for (const [id, post] of rendered) {
@@ -30,7 +30,7 @@ export function staleView(rendered: ReadonlyMap<string, RenderedReadinessPost>, 
     if (exactStatus !== undefined && exactStatus !== post.status) return true;
     if (read.pending && ["queued", "processing"].includes(post.status) && !read.pending.has(id)) return true;
   }
-  if (!latest) return false;
+  if (!listsAll || !latest) return false;
   if (latest.some(post => !rendered.has(post.id))) return true;
   const oldest = latest.at(-1);
   for (const [id, post] of rendered) {
