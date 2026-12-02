@@ -1,3 +1,4 @@
+import {resolutionBudgetError} from "./resolution-budget";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { searchFoods, type FdcFood } from "./client";
 import { energyFits, gramBasis, hasNutrition } from "./nutrients";
@@ -17,7 +18,7 @@ const CLOSEST_INSTRUCTIONS = `The exact preparation of a food is not in USDA dat
 async function choose(name: string, caption: string, found: FdcFood[], signal?: AbortSignal): Promise<{ id: number | null; reason: string }> {
   let result: Awaited<ReturnType<typeof createResponse>> | undefined;
   for (const maxOutputTokens of OUTPUT_TOKENS) {
-    if (signal?.aborted) throw new MetaApiError(503, "Food resolution budget was exhausted.");
+    if (signal?.aborted) throw resolutionBudgetError();
     result = await createResponse({ model: "muse-spark-1.3", reasoning: { effort: "low" }, instructions: CLOSEST_INSTRUCTIONS,
       input: [{ role: "user", content: [{ type: "input_text", text: JSON.stringify({ name, caption, candidates: found.map(f => ({ id: f.fdcId, description: f.description, additionalDescriptions: f.additionalDescriptions, dataType: f.dataType, category: f.foodCategory })) }) }] }],
       text: { format: { type: "json_schema", name: "closest_food", strict: true, schema: { type: "object", additionalProperties: false, properties: { id: { type: ["integer", "null"] }, reason: { type: "string" } }, required: ["id", "reason"] } } },

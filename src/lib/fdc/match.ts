@@ -1,4 +1,5 @@
 import {abortSignals} from '@/lib/cancellation';
+import {resolutionBudgetError} from "./resolution-budget";
 import {selectedResolution,type NutritionResolution} from '@/lib/nutrition/resolution';
 import type {PotContext} from '../nutrition/hot-pot';
 import {mextFoodNumber,mextSourceRef} from '../mext/record';
@@ -52,7 +53,7 @@ const MATCH_OUTPUT_TOKENS = [4096, 8192] as const;
 async function choose(name: string, caption: string, foods: FdcFood[], retry: boolean, signal?:AbortSignal, currentQuery = name, searchesRemaining = 2): Promise<MatchChoice> {
   let result: Awaited<ReturnType<typeof createResponse>> | undefined;
   for (const maxOutputTokens of MATCH_OUTPUT_TOKENS) {
-    if (signal?.aborted) throw new MetaApiError(503,"Food resolution budget was exhausted.");
+    if (signal?.aborted) throw resolutionBudgetError();
     result = await createResponse({model:"muse-spark-1.3",reasoning:{effort:"low"},instructions:MATCH_INSTRUCTIONS,input:[{role:"user",content:[{type:"input_text",text:JSON.stringify({name,caption,retry,current_query:currentQuery,searches_remaining:searchesRemaining,candidates:foods.map(f=>({id:f.fdcId,description:f.description,additionalDescriptions:f.additionalDescriptions,dataType:f.dataType,category:f.foodCategory,brand:f.brandOwner,unit:f.servingSizeUnit??"g"}))})}]}],text:{format:{type:"json_schema",name:"search_query",strict:true,schema:{type:"object",additionalProperties:false,properties:{id:{type:["integer","null"]},query:{type:["string","null"]},query_food:{type:["string","null"],description:"Whole-dish category for an assembled or mixed food, otherwise its base food; one English word present in query, or null when query is null"},reason:{type:"string"}},required:["id","query","query_food","reason"]}}},max_output_tokens:maxOutputTokens},{signal});
     if (result.status!=="incomplete" || result.refusal) break;
   }
@@ -77,7 +78,7 @@ export async function matchFood(name: string, caption: string, dependencies: Mat
   const reason=(text:string)=>rejected.size?text+" "+[...rejected].join("; "):text;
   const searched=new Set<string>();
   for(let attempt=0;attempt<3;attempt++){
-    if(signal?.aborted)throw new MetaApiError(503,"Food resolution budget was exhausted.");
+    if(signal?.aborted)throw resolutionBudgetError();
     searched.add(query.toLowerCase());
     for(const food of await dependencies.search(query)){
       for(const rule of checkRecord(name,{description:food.description,category:food.foodCategory},compatibility).strong)if(rule.startsWith("hot-pot:"))rejected.add(rule);
@@ -125,7 +126,7 @@ export async function resolveFoodMatchDetailed(admin:SupabaseClient,name:string,
     // estimateFood returns null only for a non-food; the closest step's reason is the last word on the match.
     return {food:null,unavailable:{code:'not_food',detail:closest.reason}};
   } catch(error) {
-    if(signal.aborted)throw new MetaApiError(503,"Food resolution budget was exhausted.");
+    if(signal.aborted)throw resolutionBudgetError();
     throw error;
   }
 }
