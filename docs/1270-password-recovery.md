@@ -1,14 +1,16 @@
 # #1270: password changes require a recent reset-link session
 
-The new-password page and server action share `recoverySession`. They accept only a verified JWT with a `recovery` AMR entry from the last 15 minutes. A normal password session, generic OTP, missing/malformed timestamp, future timestamp, or stale recovery cannot access the form or invoke the password write. Both paths reuse the existing invalid-reset banner and request-link path. No new words or keys.
+The new-password page and server action share `recoverySession`. They accept only a verified JWT with a `recovery` AMR entry from the last 15 minutes. A normal password session, generic OTP, missing/malformed timestamp, timestamp more than 60 seconds ahead, or stale recovery cannot access the form or invoke the password write. Up to 60 seconds of future Auth/app clock skew is allowed; the past-side 15-minute window is unchanged. Both paths reuse the existing invalid-reset banner and request-link path. No new words or keys.
 
-The app obtains verified claims with `getClaims()` after `getUser()`. The action repeats the gate independently of the page, so hiding the form is not the security boundary.
+The app obtains verified claims with `getClaims()` after `getUser()`. The action repeats the gate independently of the page, so hiding the form is not the security boundary. A claims-read error currently uses the existing invalid-reset message, including a transient failure; a getUser failure in the action uses the existing password-save failure. Neither failure writes a password.
 
 ## Auth server boundary
 
 This PR does not change production Auth settings. `MFA_STACK_SECURE_PW=1` enables secure password-change reauthentication only on the disposable test stack. Production activation requires the PM's separate order after merge.
 
 The pinned GoTrue v2.197.0 implementation checks session creation time: beyond 24 hours, password updates require a reauthentication nonce. A fresh normal session can still call the Auth API directly. The app gate cannot prevent that direct call; this remaining gap is deliberate and disclosed. `current_password` is supported by a separate Auth setting; it does not substitute for a nonce under the selected reauthentication policy. No new change-password screen is built.
+
+The hosted project’s Auth version and recovery AMR have not been observed. Local PKCE proof does not establish hosted compatibility. The planner/PM must decide the hosted verification and rollback conditions before release; no production probe is authorized here. Reverting this app PR restores the earlier app gate without changing Auth settings.
 
 Sources: [UserUpdate](https://github.com/supabase/auth/blob/v2.197.0/internal/api/user.go#L138), [security configuration](https://github.com/supabase/auth/blob/v2.197.0/internal/conf/configuration.go#L824).
 
