@@ -20,18 +20,19 @@ export default function PostReadinessListener() {
     const pending = new Set<string>();
     const known = new Map<string, string>();
     const listsAll = () => location.pathname !== '/' && Boolean(document.querySelector('[data-lists-all]'));
+    const listsRendered = () => listsAll() || location.pathname !== '/' && Boolean(document.querySelector('[data-readiness-list]'));
     let latestRead: ReadinessPost[] | null = null;
     const readStatuses = new Map<string, string>();
     let pendingRead: Set<string> | null = null;
     let staleRefresh: string | null = null;
     const refreshStaleList = () => {
-      if (!listsAll()) return;
-      const list = document.querySelector('[data-lists-all]');
+      if (!listsRendered()) return;
+      const list = document.querySelector('[data-lists-all]') ?? document.querySelector('[data-readiness-list]');
       const rendered = new Map<string, {status: string; createdAt: string}>();
       for (const node of list?.querySelectorAll<HTMLElement>('[data-post-id][data-post-status]') ?? []) {
         rendered.set(node.dataset.postId!, {status: node.dataset.postStatus!, createdAt: node.dataset.postCreated ?? ''});
       }
-      if (!staleView(rendered, {latest: latestRead, pending: pendingRead, readStatuses}, true)) { staleRefresh = null; return; }
+      if (!staleView(rendered, {latest: latestRead, pending: pendingRead, readStatuses}, listsAll(), true)) { staleRefresh = null; return; }
       // Seed and discovery can finish before the same RSC update paints. Refresh
       // that rendered snapshot once; a later explicit return may reconcile again.
       const signature = JSON.stringify([...rendered].sort(([a], [b]) => a.localeCompare(b)));
@@ -44,7 +45,7 @@ export default function PostReadinessListener() {
     let waitingForLoad = false;
     const decideSeed = () => {
       if (!firstDiscoveryDone) { seedDecisionPending = true; return; }
-      if (listsAll()) { refreshStaleList(); return; }
+      if (listsRendered()) { refreshStaleList(); return; }
       // A streamed complete-list marker may arrive after the shared listener.
       // Decide once the document has arrived, rather than treating it as Days.
       if (location.pathname !== '/' && document.readyState !== 'complete') {
@@ -65,7 +66,7 @@ export default function PostReadinessListener() {
       if (live) {
         if(announce&&status!=="needs_input")window.dispatchEvent(new CustomEvent("post-settled",{detail:{id,status}}));
         if(status==="ready"&&announce)window.dispatchEvent(new CustomEvent("post-ready",{detail:{id}}));
-        if (refresh&&!detailOwned) { if (fromRead && listsAll()) refreshStaleList(); else refreshView(); }
+        if (refresh&&!detailOwned) { if (fromRead && listsRendered()) refreshStaleList(); else refreshView(); }
       }
     };
     const created = (event: Event) => {
@@ -115,7 +116,7 @@ export default function PostReadinessListener() {
         }
         discovered = true;
         latestRead = data ?? [];
-        if (listsAll()) refreshStaleList();
+        if (listsRendered()) refreshStaleList();
         else if (changed) refreshView();
         return true;
       } catch {
@@ -135,7 +136,7 @@ export default function PostReadinessListener() {
       const newDay = today !== day;
       day = today;
       staleRefresh = null;
-      if (newDay || (!listsAll() && (pending.size > 0 || refreshAfterReadinessSeed(location.pathname,Boolean(document.querySelector("[data-home-feed]")))))) refreshView();
+      if (newDay || (!listsRendered() && (pending.size > 0 || refreshAfterReadinessSeed(location.pathname,Boolean(document.querySelector("[data-home-feed]")))))) refreshView();
       clearTimeout(dayBoundaryTimer);scheduleDayBoundary();
       focus();
     };

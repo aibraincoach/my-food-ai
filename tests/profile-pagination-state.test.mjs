@@ -10,6 +10,6 @@ test('ordinary modal SSR keeps loaded pages; mutation resets pages and rejects a
  const p=grid(),first={posts:[{id:'1'}],next:'cursor1'};
  p.render(first);p.intersect();await p.page([{id:'2'}],'cursor2');let node=p.render(first);assert.deepEqual(Array.from(node.props.posts,post=>post.id),['1','2']);
  const modal={...first,posts:[...first.posts]};node=p.render(modal);node=p.render(modal);assert.equal(node.props.posts.length,2,'opening modal does not throw away a page');
- p.intersect();const old=p.requests.at(-1);p.event('post-deleted');const refreshed={...first,posts:[...first.posts]};p.render(refreshed);node=p.render(refreshed);assert.equal(node.props.posts.length,1);assert.equal(old.options.signal.aborted,true);
+ p.intersect();const old=p.requests.at(-1);p.event('post-deleted');assert.equal(old.options.signal.aborted,true,'abort at mutation, before SSR response');const refreshed={...first,posts:[...first.posts]};p.render(refreshed);node=p.render(refreshed);assert.equal(node.props.posts.length,1);assert.equal(old.options.signal.aborted,true);
  old.resolve({ok:true,json:async()=>({posts:[{id:'stale'}],next:null})});await new Promise(resolve=>setImmediate(resolve));node=p.render(refreshed);assert.deepEqual(Array.from(node.props.posts,post=>post.id),['1']);
 });
