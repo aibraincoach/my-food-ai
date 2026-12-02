@@ -4,8 +4,8 @@ import {redirect} from 'next/navigation';
 import Link from 'next/link';
 import {createClient} from '@/lib/supabase/server';
 import {verifiedUserId} from '@/lib/auth/verified-user';
-import {ProfileGrid} from '@/components/ProfileGrid';
-import {getProfileGrid} from '@/lib/posts/grid';
+import {ProfileGridTiles} from '@/components/ProfileGridTiles';
+import {getProfilePreview} from '@/lib/posts/grid';
 // A judge's page: what the app does, which models run, and where the judge's
 // own meals are. It names no other account's data; every read in the app runs
 // under row-level security, so an account sees its own meals only.
@@ -19,7 +19,7 @@ export default async function AboutPage(){
 ];
 
  await connection();const db=await createClient();const verified=await verifiedUserId();const user=verified?{id:verified}:(await db.auth.getUser()).data.user;if(!user)redirect('/welcome');
- const posts=await getProfileGrid(db,user.id);
+ const posts=await getProfilePreview(db,user.id),profile=await getTranslations('profile');
  return <main className="mx-auto w-full max-w-phone px-inset py-6 text-text">
   <Link href="/profile" className="inline-flex min-h-tap items-center text-detail">{t('back')}</Link>
   <h1 className="text-title">{t('title')}</h1>
@@ -39,7 +39,7 @@ export default async function AboutPage(){
   <h2 className="mt-6 text-sheet-title">{t('dataTitle')}</h2>
   <p className="mt-2 text-detail">{t('dataDescription')}</p>
   <h2 className="mt-6 text-sheet-title">{t('mealsTitle')}</h2>
-  {posts.length?<ProfileGrid posts={posts}/>:<p data-lists-all className="mt-2 text-detail text-muted">{t('empty')}</p>}
+  {posts.length?<ProfileGridTiles posts={posts} complete={false} labels={{openPost:profile('openPost'),meal:profile('meal'),analyseFailed:profile('analyseFailed'),needsInput:profile('needsInput'),processing:profile('processing')}}/>:<p data-lists-all className="mt-2 text-detail text-muted">{t('empty')}</p>}
   <div className="mt-6 flex flex-col gap-2"><Link href="/" className="flex min-h-tap items-center text-body font-semibold">{t('photoLink')}</Link></div>
  </main>;
 }

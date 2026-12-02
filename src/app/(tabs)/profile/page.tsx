@@ -18,7 +18,7 @@ import { redirect } from "next/navigation";
 import { ProfileGrid } from "@/components/ProfileGrid";
 import { SignOutButton } from "@/components/SignOutButton";
 import ProfileAvatarControl from "@/components/ProfileAvatarControl";
-import { getProfileGrid } from "@/lib/posts/grid";
+import { getProfileGrid,gridPageKey } from "@/lib/posts/grid";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function ProfilePage({searchParams}:{searchParams:Promise<{post?:string}>}) {
@@ -53,7 +53,7 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
       {openWeightsConfigured()?<IdentifyProviderSwitch initial={preference.data?.identify_provider==='open'?'open':'meta'}/>:null}
       <Link href="/profile/about" className="flex min-h-tap items-center px-screen-x text-detail desktop:px-0">{t("about")}</Link>
       <Link href="/profile/deleted" className="flex min-h-tap items-center px-screen-x text-detail desktop:px-0">{t("recentlyDeleted")}</Link>
-      <ProfileGrid posts={posts} />
+      <ProfileGrid initialPage={posts} key={gridPageKey(posts)}/>
     </main></DesktopWorkspace>
   );
 }
