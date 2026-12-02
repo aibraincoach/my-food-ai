@@ -256,5 +256,68 @@
     "value": "PRIVATE_REFERENCE_ERROR (status 503)",
     "kind": "mext",
     "expected": "mext 503"
+  },
+  {
+    "source": "1523 observed HTTP 400 stored by sanitized writer",
+    "value": "meta: analysis request failed with 400.",
+    "kind": null,
+    "expected": "meta 400",
+    "column": "jobs.error/posts.fail_reason"
+  },
+  {
+    "source": "1523 observed HTTP 404 stored by sanitized writer",
+    "value": "meta: analysis request failed with 404.",
+    "kind": null,
+    "expected": "meta 404",
+    "column": "jobs.error/posts.fail_reason"
+  },
+  {
+    "source": "1523 observed HTTP 408 stored by sanitized writer",
+    "value": "meta: analysis request failed with 408.",
+    "kind": null,
+    "expected": "meta 408",
+    "column": "jobs.error/posts.fail_reason"
+  },
+  {
+    "source": "1523 observed HTTP 409 stored by sanitized writer",
+    "value": "meta: analysis request failed with 409.",
+    "kind": null,
+    "expected": "meta 409",
+    "column": "jobs.error/posts.fail_reason"
+  },
+  {
+    "source": "1523 observed HTTP 429 stored by sanitized writer",
+    "value": "meta: analysis request failed with 429.",
+    "kind": null,
+    "expected": "meta 429",
+    "column": "jobs.error/posts.fail_reason"
+  },
+  {
+    "source": "1523 observed HTTP 500 stored by sanitized writer",
+    "value": "meta: analysis request failed with 500.",
+    "kind": null,
+    "expected": "meta 500",
+    "column": "jobs.error/posts.fail_reason"
+  },
+  {
+    "source": "1523 observed HTTP 503 stored by sanitized writer",
+    "value": "meta: analysis request failed with 503.",
+    "kind": null,
+    "expected": "meta 503",
+    "column": "jobs.error/posts.fail_reason"
+  },
+  {
+    "source": "1523 transport failure has no HTTP status",
+    "value": "meta: analysis request failed (transport).",
+    "kind": null,
+    "expected": "meta",
+    "column": "jobs.error/posts.fail_reason"
+  },
+  {
+    "source": "1523 logical failure has no HTTP status",
+    "value": "meta: analysis request failed.",
+    "kind": null,
+    "expected": "meta",
+    "column": "jobs.error/posts.fail_reason"
   }
 ]

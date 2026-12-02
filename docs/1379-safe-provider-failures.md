@@ -14,7 +14,7 @@ The shared response boundary and SAM boundary normalize provider errors using on
 
 Only the HTTP factory sets httpStatus, using an observed response status or the SDK own status. Existing logical500/502/503 retry codes for refusal, validation and retry exhaustion remain internal and store the neutral model failure without a status; transport still has no invented HTTP status. Missing configuration remains terminal as before.
 
-The worker stores `meta: analysis request failed (status 503).` for a real503, or `meta: analysis request failed (transport).` when no response exists. The same fail_job RPC already writes the job and post reasons atomically; its signature and SQL are unchanged. The existing admin projection reads the stored reason and exposes the status; public readers still select the existing model-failure category by the meta prefix. Genuine model refusals keep that category. There is no legacy parser or message parsing.
+The worker stores `meta: analysis request failed with 503.` for a real503, or `meta: analysis request failed (transport).` when no response exists. The same fail_job RPC already writes the job and post reasons atomically; its signature and SQL are unchanged. The existing admin projection reads the stored reason and exposes the status; public readers still select the existing model-failure category by the meta prefix. Genuine model refusals keep that category. There is no legacy parser or message parsing.
 
 Malformed successful response JSON is a sanitized provider-response validation failure, not provider text. Existing fetch-wrapper diagnostic bodies used internally by open-weights negotiation remain internal; they are not copied into the stored job/post reason. Trace rows retain the app's safe error category/status, not the injected provider body.
 
@@ -27,3 +27,5 @@ Malformed successful response JSON is a sanitized provider-response validation f
 - Runs used the shared heavy lock, one worker,192MiB,nice19/core0, fresh light-job gates and cleanup. No model/USDA calls, production, timed measurements or database mutation. Tests stub the database RPC boundary; they do not re-prove SQL atomicity on a live database. Vercel is the full build gate.
 
 Review follow-up: the reviewer found that logical validation/refusal retry codes were incorrectly presented as HTTP. Three new red tests reproduced refusal/invalid JSON/retry-limit errors. The HTTP-provenance factory fixes that; focused32/32 passed including all provider cases and original correction/fencing regressions. The exact genuine-refusal stored text remains the original neutral model failure.
+
+The stored HTTP form matches held #1377 TypeScript and migration 0080 exactly. Its shared admin-error-codes corpus now includes every #1523 observed HTTP status case plus transport/logical strings, tied to the actual writer by a test. No second post/job status syntax or held SQL edit is introduced.

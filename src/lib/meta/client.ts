@@ -71,7 +71,7 @@ export function modelBoundaryError(error: unknown): MetaApiError {
 }
 
 export function storedModelFailure(error: MetaApiError): string {
-  if (error.httpStatus !== undefined) return `meta: analysis request failed (status ${error.httpStatus}).`;
+  if (error.httpStatus !== undefined) return `meta: analysis request failed with ${error.httpStatus}.`;
   return error.status === undefined ? "meta: analysis request failed (transport)." : "meta: analysis request failed.";
 }
 
