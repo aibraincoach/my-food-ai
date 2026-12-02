@@ -9,11 +9,11 @@ import * as photo from '../src/lib/posts/feed-photo.ts';
 const owner='10000000-0000-4000-8000-000000000001',post='20000000-0000-4000-8000-000000000001',id='30000000-0000-4000-8000-000000000001',secret='a'.repeat(32),original=`${owner}/${post}/0.jpg`;
 const compile=p=>ts.transpileModule(readFileSync(new URL(p,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const storedCode=compile('../src/lib/posts/stored-photo.ts');
-function fixture(bytes,{storageStatus=404,storageBody={statusCode:'404'},uploadError=null,wrongSecret=false,deleted=false}={}){
+function fixture(bytes,{storageStatus=404,storageBody={statusCode:'404'},uploadError=null,wrongSecret=false,deleted=false,transform=photo.resizeSharpPhoto}={}){
  const objects=new Map(),reads=[],writes=[],headers=[];let transforms=0;
  const db={auth:{getSession:async()=>({data:{session:{user:{id:owner},access_token:'owner-token'}}})},from(table){return{select(){return this;},eq(){return this;},maybeSingle:async()=>({data:table==='posts'?{deleted_at:deleted?'2026-11-30':null}:{post_id:post,storage_path:original,kind:'photo',photo_secret:wrongSecret?'b'.repeat(32):secret},error:null})}},storage:{from:()=>({async upload(path,output,options){writes.push({path,options});if(uploadError)return{error:uploadError};if(objects.has(path))return{error:{statusCode:'409'}};objects.set(path,Buffer.from(output));return{error:null};}})}};
  const fetch=async(url,options)=>{assert.equal(url.origin,'https://storage.invalid');assert.equal(options.redirect,'error');assert.ok(options.signal);const path=decodeURIComponent(url.pathname.split('/media/')[1]);reads.push(path);headers.push({...options.headers});return path===original?new Response(bytes):objects.has(path)?new Response(objects.get(path)):storageStatus===400?Response.json(storageBody,{status:400}):new Response(null,{status:storageStatus});};
- const helper={};vm.runInNewContext(storedCode,{exports:helper,require:name=>name==='./feed-photo'?{...photo,resizeSharpPhoto:async(...args)=>{transforms++;return photo.resizeSharpPhoto(...args);}}:paths,Buffer,URL,fetch,process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://storage.invalid',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'fixture'}}});
+ const helper={};vm.runInNewContext(storedCode,{exports:helper,require:name=>name==='./feed-photo'?{...photo,resizeSharpPhoto:async(...args)=>{transforms++;return transform(...args);}}:paths,Buffer,URL,fetch,process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://storage.invalid',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'fixture'}}});
  const route=(file)=>{const out={};vm.runInNewContext(compile(file),{exports:out,require:name=>name==='@/lib/posts/stored-photo'?helper:name==='@/lib/posts/feed-photo'?photo:name==='@/lib/supabase/server'?{createClient:async()=>db}:{createAdminClient:()=>db},Buffer,Response,Request,URL,Uint8Array,AbortSignal,process:{env:{SUPABASE_SECRET_KEY:'sb_secret_fixture_admin',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture'}}});return out;};
  const publicRoute=route('../src/app/p/[file]/route.ts'),privateRoute=route('../src/app/api/media/feed/[owner]/[post]/[media]/[variant]/route.ts');
  return{objects,reads,writes,headers,get transforms(){return transforms;},public:width=>publicRoute.GET(new Request(`https://app.invalid/p/${id}_${secret}_${width}.webp`),{params:Promise.resolve({file:`${id}_${secret}_${width}.webp`})}),private:width=>privateRoute.GET(new Request(`https://app.invalid/api/media/feed/${owner}/${post}/${id}/v2-${width}.webp`),{params:Promise.resolve({owner,post,media:id,variant:`v2-${width}.webp`})})};
@@ -68,4 +68,18 @@ test('a non404 Storage auth400 is an error for both routes and never reads the o
   assert.equal((await f[kind](kind==='public'?1080:1560)).status,503);
   assert.equal(f.reads.length,1);assert.equal(f.writes.length,0);assert.ok(!f.reads.includes(original));
  }
+});
+
+test('stored copies bypass all four occupied transform slots',async()=>{
+ const source=await sharp({create:{width:16,height:16,channels:3,background:'#fff'}}).jpeg().toBuffer(),f=fixture(source);assert.equal((await f.public(640)).status,200);const held=Array.from({length:4},()=>photo.reserveFeedPhoto());assert.ok(held.every(Boolean));
+ try{assert.equal((await f.public(640)).status,200);assert.equal(f.transforms,1);assert.equal(f.reads.filter(path=>path===original).length,1);}finally{for(const release of held)release();}
+});
+test('20 simultaneous cold readers execute at most four transforms, and every response succeeds',async()=>{
+ const source=await sharp({create:{width:16,height:16,channels:3,background:'#fff'}}).jpeg().toBuffer();let active=0,peak=0,total=0;
+ const transform=async(...args)=>{active++;total++;peak=Math.max(peak,active);try{await new Promise(resolve=>setImmediate(resolve));return await photo.resizeSharpPhoto(...args);}finally{active--;}};
+ const fixtures=Array.from({length:20},()=>fixture(source,{transform})),responses=await Promise.all(fixtures.map(f=>f.public(640)));assert.ok(responses.every(r=>r.status===200));assert.equal(total,20);assert.equal(peak,4);assert.equal(active,0);
+});
+test('a full queue returns the existing503 response without original read, retry or fallback',async()=>{
+ const held=Array.from({length:4},()=>photo.reserveFeedPhoto()),controllers=Array.from({length:photo.MAX_PHOTO_WAITERS},()=>new AbortController());const pending=controllers.map(c=>photo.waitForFeedPhoto(c.signal).catch(()=>null));
+ try{const f=fixture(Buffer.from([255,216,255]));const result=await f.public(640);assert.equal(result.status,503);assert.equal(result.headers.get('cache-control'),'no-store');assert.equal(f.reads.length,1);assert.ok(!f.reads.includes(original));assert.equal(f.transforms,0);assert.equal(f.writes.length,0);}finally{for(const c of controllers)c.abort();await Promise.all(pending);for(const release of held)release();}
 });

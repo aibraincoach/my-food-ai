@@ -6,12 +6,37 @@ export const MAX_ORIGINAL_SOURCE_BYTES = 8 * 1024 * 1024;
 export const SHARP_FEED_BOXES = {'v2-1040.webp': 1040, 'v2-1560.webp': 1560} as const;
 export type SharpVariant = keyof typeof SHARP_FEED_BOXES;
 let active = 0;
-// Bound both downloads and native transforms; overload keeps the authorized original usable.
-export function reserveFeedPhoto(): (() => void) | null {
-  if (active >= 4) return null;
+export const MAX_PHOTO_WAIT_MS = 8000;
+export const MAX_PHOTO_WAITERS = 64;
+type PhotoWaiter = {grant: () => void};
+const photoWaiters: PhotoWaiter[] = [];
+function takePhotoSlot(): () => void {
   active++;
   let released = false;
-  return () => { if (!released) { released = true; active--; } };
+  return () => {
+    if (released) return;
+    released = true;active--;
+    if (active < 4) photoWaiters.shift()?.grant();
+  };
+}
+// Legacy JPEG callers keep their immediate overload response; queued sharp
+// copies retain FIFO priority and share the same four-transform bound.
+export function reserveFeedPhoto(): (() => void) | null {
+  return active >= 4 || photoWaiters.length ? null : takePhotoSlot();
+}
+export async function waitForFeedPhoto(signal: AbortSignal): Promise<() => void> {
+  signal.throwIfAborted();
+  const immediate = reserveFeedPhoto();
+  if (immediate) return immediate;
+  if (photoWaiters.length >= MAX_PHOTO_WAITERS) throw Error('Photo queue full');
+  return new Promise((resolve,reject) => {
+    const remove = () => {const index=photoWaiters.indexOf(waiter);if(index>=0)photoWaiters.splice(index,1);};
+    const clean = () => {clearTimeout(timer);signal.removeEventListener('abort',abort);};
+    const abort = () => {remove();clean();reject(signal.reason);};
+    const waiter: PhotoWaiter = {grant: () => {clean();resolve(takePhotoSlot());}};
+    const timer = setTimeout(() => {remove();clean();reject(Error('Photo queue wait exceeded'));}, MAX_PHOTO_WAIT_MS);
+    photoWaiters.push(waiter);signal.addEventListener('abort',abort,{once:true});
+  });
 }
 export function feedPhotoPath(path: unknown, owner: string, post: string): string | null {
   if (typeof path !== 'string' || !path.startsWith(`${owner}/${post}/`)) return null;

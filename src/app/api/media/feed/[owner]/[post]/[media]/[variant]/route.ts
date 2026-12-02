@@ -1,5 +1,5 @@
 import {createClient} from '@/lib/supabase/server';
-import {feedPhotoPath, reserveFeedPhoto, SHARP_FEED_BOXES, type SharpVariant} from '@/lib/posts/feed-photo';
+import {feedPhotoPath, SHARP_FEED_BOXES, type SharpVariant} from '@/lib/posts/feed-photo';
 
 import {storedSharpPhoto} from '@/lib/posts/stored-photo';
 
@@ -33,8 +33,6 @@ async function readPhoto(request: Request, context: {params: Promise<{owner: str
   if (request.headers.get('if-none-match') === cacheHeaders.ETag) {
     return new Response(null, {status: 304, headers: cacheHeaders});
   }
-  const release = reserveFeedPhoto();
-  if (!release) return fail(503);
   try {
     if (!session.access_token) return fail(401);
     try {
@@ -45,5 +43,4 @@ async function readPhoto(request: Request, context: {params: Promise<{owner: str
       return fail(503);
     }
   } catch { return fail(503); }
-  finally { release(); }
 }

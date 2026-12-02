@@ -1,5 +1,5 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {MAX_ORIGINAL_SOURCE_BYTES, readFeedSource, resizeSharpPhoto} from './feed-photo';
+import {MAX_ORIGINAL_SOURCE_BYTES, readFeedSource, resizeSharpPhoto, waitForFeedPhoto} from './feed-photo';
 
 import {storedPhotoPath} from './stored-photo-paths';
 
@@ -31,24 +31,34 @@ export async function storedSharpPhoto(db: SupabaseClient, original: string, wid
   const read = (object: string) => fetch(new URL(`/storage/v1/object/authenticated/media/${object.split('/').map(encodeURIComponent).join('/')}`, base.origin), {
     headers, signal, cache: 'no-store', redirect: 'error',
   });
-  const cached = await read(path);
-  if (cached.status === 400) {
-    // Storage can wrap a missing object in a 400 with an explicit 404 body.
-    // Authentication, policy and other errors must never trigger regeneration.
-    const failure = JSON.parse((await readBounded(cached, 4096)).toString('utf8')) as {statusCode?: string | number};
-    if (String(failure.statusCode) !== '404') throw Error('Stored photo unavailable');
-  } else if (cached.status !== 404) return readStored(cached);
-  else await cached.body?.cancel();
-  const source = await readFeedSource(await read(original), MAX_ORIGINAL_SOURCE_BYTES);
-  const output = await resizeSharpPhoto(source, width);
-  signal.throwIfAborted();
-  const {error} = await db.storage.from('media').upload(path, output, {contentType: 'image/webp', cacheControl: '31536000', upsert: false});
-  if (error) {
-    // Concurrent first readers may both render; only one may create the object.
-    // Serve the winner's bytes instead of replacing an immutable stored copy.
-    if (String((error as {statusCode?: string | number}).statusCode) === '409') return readStored(await read(path));
-    throw error;
-  }
-  signal.throwIfAborted();
-  return output;
+  const copy = async (): Promise<Buffer | null> => {
+    const cached = await read(path);
+    if (cached.status === 400) {
+      // Only Storage's explicit wrapped404 is a miss, never auth/policy errors.
+      const failure = JSON.parse((await readBounded(cached,4096)).toString('utf8')) as {statusCode?:string|number};
+      if (String(failure.statusCode)!=='404') throw Error('Stored photo unavailable');
+    } else if (cached.status !== 404) return readStored(cached);
+    else await cached.body?.cancel();
+    return null;
+  };
+  // Stored bytes cost no transform slot. Only a verified miss enters the queue.
+  const cached = await copy();if(cached) return cached;
+  const release = await waitForFeedPhoto(signal);
+  try {
+    signal.throwIfAborted();
+    // A predecessor may have persisted this same immutable copy while we waited.
+    const winner = await copy();if(winner) return winner;
+    const source = await readFeedSource(await read(original), MAX_ORIGINAL_SOURCE_BYTES);
+    const output = await resizeSharpPhoto(source, width);
+    signal.throwIfAborted();
+    const {error} = await db.storage.from('media').upload(path, output, {contentType: 'image/webp', cacheControl: '31536000', upsert: false});
+    if (error) {
+      // Concurrent first readers may both render; only one may create the object.
+      // Serve the winner's bytes instead of replacing an immutable stored copy.
+      if (String((error as {statusCode?: string | number}).statusCode) === '409') return readStored(await read(path));
+      throw error;
+    }
+    signal.throwIfAborted();
+    return output;
+  } finally {release();}
 }
