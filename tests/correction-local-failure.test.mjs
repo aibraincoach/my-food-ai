@@ -10,8 +10,8 @@ function fixture(scenario,attempts=1){const rpcs=[],updates=[],filters=[];
 for(const [scenario,reason] of [['concurrency','A correction arrived while completing this attempt.'],['snapshot','Correction snapshot could not be saved.'],['history','Correction history changed while loading.']])for(const attempts of [1,3])test(`${scenario} actual trigger keeps local reason, public copy and retry/fencing at attempt${attempts}`,async()=>{
  const f=fixture(scenario,attempts),original=fetch;globalThis.fetch=async()=>{throw Error('No model request before these local failures')};
  try{assert.deepEqual(await drainOnce(f.db,{correct}),{processed:1,failed:true})}finally{globalThis.fetch=original}
- const failure=f.rpcs.find(([name])=>name==='fail_job')[1];assert.equal(failure.p_message,reason);assert.equal(failure.p_retriable,true);assert.equal(failure.p_job_id,'job');
- for(const locale of ['en','ja']){const m=JSON.parse(fs.readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8'));const t=createTranslator({locale,messages:m.post});assert.equal(t(failureMessageKey(failure.p_message)),t('failureMeal'));assert.notEqual(t(failureMessageKey(failure.p_message)),t('failureAnalysisRefused'))}
+ const failure=f.rpcs.find(([name])=>name==='fail_job')[1];assert.equal(failure.p_message,'correction: '+reason);assert.equal(failure.p_retriable,true);assert.equal(failure.p_job_id,'job');
+ for(const locale of ['en','ja']){const m=JSON.parse(fs.readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8'));const t=createTranslator({locale,messages:m});assert.equal(failureMessageKey(failure.p_message),'capture.error_addfb9998f48');assert.equal(t(failureMessageKey(failure.p_message)),locale==='en'?'The correction could not be saved.':'修正内容を保存できませんでした。')}
  assert.ok(!f.rpcs.some(([name])=>/persist_|mark_post_ready/.test(name)));
  if(scenario==='snapshot'){assert.ok(f.filters.some(x=>x.join('/')==='jobs/status/running'));assert.ok(f.filters.some(x=>x.join('/')==='jobs/id/job'))}
  else if(scenario==='concurrency')assert.deepEqual(f.rpcs.find(([name])=>name==='complete_empty_correction')[1],{p_post_id:'post',p_job_id:'job'});

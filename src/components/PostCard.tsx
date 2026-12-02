@@ -41,6 +41,8 @@ function CaptionCard({ post, drink }: { post: FeedCardPost; drink?: DrinkCardDat
 }
 
 function StatusLine({ post }: { post: FeedCardPost }) {
+ const capture=useTranslations("capture");
+ const failureKey=failureMessageKey(post.fail_reason);
  const tn=useTranslations('nutrition');
   const t=useTranslations('post'),locale=useLocale() as Locale;
   const [traffic,setTraffic]=useState(currentTraffic);
@@ -62,7 +64,7 @@ function StatusLine({ post }: { post: FeedCardPost }) {
   };
   if (post.itemsUnavailable && !post.items.length) return <p className="text-detail text-muted" role="status">{t('detailsRetrying')}</p>;
   if (post.status === "failed") return <div className="flex flex-col gap-0.5 text-detail">
-    <p className="text-muted">{t(failureMessageKey((post as FeedPost & { fail_reason?: string | null }).fail_reason))}</p>
+    <p className="text-muted">{failureKey==='capture.error_addfb9998f48'?capture('error_addfb9998f48'):t(failureKey)}</p>
     <button type="button" disabled={retrying} onClick={retry} className="min-h-tap self-start text-text">{retrying?t('retrying'):t('tryAgain')}</button>
     {retryError&&<p role="alert">{t(retryError.key)}</p>}
   </div>;
