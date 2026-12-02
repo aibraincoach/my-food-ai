@@ -34,8 +34,9 @@ export async function listSaved(db:SupabaseClient,userId:string):Promise<SavedMe
  return rows.map(row=>{const media=firstMedia.get(row.source_post_id);const thumbnail=media?.kind==='photo'?smallFeedPhotoUrl(userId,media.post_id,media.id,media.photo_secret):media?urls.get(media.storage_path)??null:null;return {...row,thumbnail} as SavedMeal;});
 }
 export async function savePost(admin:SupabaseClient,postId:string,userId:string) {
- const {data:post,error:postError}=await admin.from('posts').select('caption,status').is('deleted_at',null).eq('id',postId).eq('user_id',userId).eq('status','ready').maybeSingle();
+ const {data:post,error:postError}=await admin.from('posts').select('caption,status').is('deleted_at',null).eq('id',postId).eq('user_id',userId).maybeSingle();
  if(postError||!post)throw new CaptureFailureError({code:"route_6798c08ac231"});
+ if(post.status!=='ready')throw Object.assign(new CaptureFailureError({code:"route_c3a1756aac70"}),{code:'42501'});
  const current=await getCurrentItems(admin,postId,{requireNutrition:true});
  if(!current.length)throw new CaptureFailureError({code:"route_8181b1c27406"});
  const name=(post.caption.trim()||current[0].name||'Meal').slice(0,80);

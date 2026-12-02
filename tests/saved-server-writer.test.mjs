@@ -25,3 +25,15 @@ test('queued saved-copy resync clears sheet authority before existing markReady 
   return{};
  }});await exports.default({}, {id,post_id:post,payload:{reason:'drink_sync',saved_copy_repair:true,owner_id:owner}});assert.deepEqual(calls,['clear','ready','refresh']);
 });
+test('a queued owned source retains the existing still-analysing public code',async()=>{
+ const f=fixture(),base=f.db.from;f.db.from=table=>{const q=base(table);if(table==='posts')q.maybeSingle=async()=>({data:{id:post,user_id:owner,caption:'Tea',status:'queued'},error:null});return q};
+ await assert.rejects(()=>f.lib.savePost(f.db,post,owner),error=>error.failure?.code==='route_c3a1756aac70'&&error.code==='42501');assert.ok(!f.writes.some(([table])=>table==='saved_meals'));
+});
+test('actual Try again route preserves saved-copy drink_sync repair and uses authenticated owner',async()=>{
+ const exports={},captured=[],source=fs.readFileSync(new URL('../src/app/api/posts/[id]/retry/route.ts',import.meta.url),'utf8');
+ const db={auth:{getUser:async()=>({data:{user:{id:owner}}})},from(){return{select(){return this},eq(){return this},async maybeSingle(){return{data:{id:post,status:'failed',analysis_initialized_at:'2026-01-01'},error:null}}}}};
+ const admin={from(){return{select(){return this},eq(){return this},order(){return this},limit(){return this},async maybeSingle(){return{data:{kind:'recompute',payload:{reason:'drink_sync',saved_copy_repair:true,owner_id:'untrusted-old-owner'}},error:null}}}}};
+ const mocks={'@/lib/limits/user-cap':{capUser:async()=>null},'next/server':{NextResponse:{json:(body,init)=>({body,...init})},after:()=>{}},'@/lib/supabase/server':{createClient:async()=>db},'@/lib/supabase/admin':{createAdminClient:()=>admin},'@/lib/posts/retry-kind':{retryKind:()=> 'recompute'},'@/lib/posts/retry':{enqueueRetry:async(_db,options)=>{captured.push(options);return'queued'}}};
+ vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,Response,require:n=>{assert.ok(n in mocks,n);return mocks[n]}});await exports.POST(new Request('http://localhost/api/posts/'+post+'/retry',{method:'POST'}),{params:Promise.resolve({id:post})});
+ assert.equal(captured.length,1);assert.deepEqual(JSON.parse(JSON.stringify(captured[0].payload)),{reason:'drink_sync',saved_copy_repair:true,owner_id:owner});
+});
