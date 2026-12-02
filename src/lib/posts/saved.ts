@@ -1,7 +1,10 @@
+import {getCurrentItems} from '@/lib/nutrition/totals';
+import {enqueueRetry} from '@/lib/posts/retry';
+import {clearSavedCopySheetIntake} from './saved-copy-repair';
 import {smallFeedPhotoUrl} from '@/lib/posts/feed-photo-url';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
 import {CopyOperationError,copyOperation} from './copy-operation';
-import { syncItemDrinks } from '@/lib/intake/drinks-from-items';
+import { syncItemDrinks, drinksFromItems } from '@/lib/intake/drinks-from-items';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {saveCaptureZone,CaptureZoneConflictError} from '@/lib/pipeline/capture-zone';
 import { renderResultsCard } from '@/lib/pipeline/results-card';
@@ -30,24 +33,47 @@ export async function listSaved(db:SupabaseClient,userId:string):Promise<SavedMe
  if(paths.length){const signed=await db.storage.from('media').createSignedUrls(paths,3600);if(signed.error)throw new CaptureFailureError({code:"route_2a211b374d22"});for(const entry of signed.data??[])if(entry.path&&entry.signedUrl)urls.set(entry.path,entry.signedUrl);}
  return rows.map(row=>{const media=firstMedia.get(row.source_post_id);const thumbnail=media?.kind==='photo'?smallFeedPhotoUrl(userId,media.post_id,media.id,media.photo_secret):media?urls.get(media.storage_path)??null:null;return {...row,thumbnail} as SavedMeal;});
 }
-export async function savePost(db:SupabaseClient,postId:string) {
- const {data:post,error:postError}=await db.from('posts').select('caption').is("deleted_at", null).eq('id',postId).maybeSingle();
+export async function savePost(admin:SupabaseClient,postId:string,userId:string) {
+ const {data:post,error:postError}=await admin.from('posts').select('caption,status').is('deleted_at',null).eq('id',postId).eq('user_id',userId).eq('status','ready').maybeSingle();
  if(postError||!post)throw new CaptureFailureError({code:"route_6798c08ac231"});
- const {data:first}=await db.from('current_post_items').select('name').eq('post_id',postId).order('created_at').limit(1).maybeSingle();
- const name=(post.caption.trim()||first?.name||'Meal').slice(0,80);
- const {data,error}=await db.rpc('save_meal_from_post',{p_post_id:postId,p_name:name});
- if(error||typeof data!=='string')throw Object.assign(new CaptureFailureError({code:error?.code==='42501'?"route_c3a1756aac70":error?.code==='22023'?"route_8181b1c27406":"error_0795a0b4a0a6"}),{code:error?.code});
- return {id:data,name};
+ const current=await getCurrentItems(admin,postId,{requireNutrition:true});
+ if(!current.length)throw new CaptureFailureError({code:"route_8181b1c27406"});
+ const name=(post.caption.trim()||current[0].name||'Meal').slice(0,80);
+ const items=current.map(item=>({name:item.name,portion_grams:item.portion_grams,portion_text:item.portion_text,
+  nutrition:{calories:item.calories,protein_g:item.protein_g,carbs_g:item.carbs_g,fat_g:item.fat_g,fibre_g:item.fibre_g,sugar_g:item.sugar_g,sodium_mg:item.sodium_mg,micronutrients:item.micronutrients,source_ref:item.source_ref,food_category:item.food_category}}));
+ // Copy only server-derived item intake; client JSON can never claim sheet authority.
+ const drinks=drinksFromItems(current).map(row=>({kind:row.kind,amount:row.amount,ml:row.ml,label:row.label,source:'item',item_name:current.find(item=>item.id===row.post_item_id)?.name??null}));
+ const snapshot={user_id:userId,name,source_post_id:postId,items,drinks};
+ const existing=await admin.from('saved_meals').select('id').eq('user_id',userId).eq('source_post_id',postId).maybeSingle();
+ if(existing.error)throw new CaptureFailureError({code:"error_0795a0b4a0a6"});
+ const update=(id:string)=>admin.from('saved_meals').update(snapshot).eq('id',id).eq('user_id',userId).select('id').maybeSingle();
+ let result=existing.data?await update(existing.data.id):await admin.from('saved_meals').insert(snapshot).select('id').single();
+ // The unique source index is partial, so PostgREST upsert cannot infer it.
+ // One racing creator can insert first; update that same owned source snapshot.
+ if(result.error?.code==='23505'){
+  const raced=await admin.from('saved_meals').select('id').eq('user_id',userId).eq('source_post_id',postId).maybeSingle();
+  if(raced.error||!raced.data)throw new CaptureFailureError({code:"error_0795a0b4a0a6"});
+  result=await update(raced.data.id);
+ }
+ if(result.error||!result.data)throw new CaptureFailureError({code:"error_0795a0b4a0a6"});
+ return {id:result.data.id,name};
 }
-export async function logMeal(db:SupabaseClient,admin:SupabaseClient,id:string,eatenAt:unknown,saved:boolean,timeZone:string,operationId:string) {
+export async function logMeal(db:SupabaseClient,admin:SupabaseClient,id:string,eatenAt:unknown,saved:boolean,timeZone:string,operationId:string,userId:string) {
  const time=validEatenAt(eatenAt);
  if(!time)throw new CopyOperationError("route_6572182f4064",400);
  const data=await copyOperation(db,operationId,id,saved,time);
  if(typeof data!=='string')throw new CaptureFailureError({code:"route_35d40f66fffa"});
  try{await saveCaptureZone(admin,data,timeZone);}catch(error){if(error instanceof CaptureZoneConflictError)throw new CopyOperationError("route_4b150ec62015",409);throw error;}
- // Sheet intake commits atomically with its copy. Item copies also retain a
- // durable drink_sync repair job.
- // Never turn a failed follow-up into a failed copy that the user repeats.
- try{await syncItemDrinks(admin,data);await renderResultsCard(admin,data,undefined,undefined,timeZone);}catch{console.error('Copied meal hydration/card repair remains queued.');}
+ // The existing SQL copy commits before this request can repair sheet rows.
+ // This interim visibility window is disclosed; #1524 removes it in SQL later.
+ if(saved){
+  try{await clearSavedCopySheetIntake(admin,data,userId);await syncItemDrinks(admin,data);}
+  catch{
+   const failed=await admin.from('posts').update({status:'failed',fail_reason:'Saved meal intake could not be verified.'}).eq('id',data).eq('user_id',userId);
+   if(!failed.error)await enqueueRetry(admin,{postId:data,userId,kind:'recompute',payload:{reason:'drink_sync',saved_copy_repair:true,owner_id:userId}});
+   throw new CopyOperationError('copySaveFailed',503);
+  }
+ }else{try{await syncItemDrinks(admin,data);}catch{console.error('Copied meal hydration repair remains queued.');}}
+ try{await renderResultsCard(admin,data,undefined,undefined,timeZone);}catch{console.error('Copied meal card repair remains queued.');}
  return {postId:data};
 }
