@@ -2,6 +2,8 @@ import {storedRecordMetadata} from '@/lib/fdc/record-metadata';
 import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
 import {freshRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
 import {replayFoodBase} from '@/lib/worker/replay-food-base';
+import {resolveDrinkVolumeNutrition} from '@/lib/fdc/drink-volume-nutrition';
+import {photoDrinkVolume as drinkVolume} from '@/lib/intake/drink-volume';
 import {itemAppName} from '@/lib/nutrition/app-name';
 import {readWineCorrection,exactWineCorrections} from '@/lib/intake/wine-correction';
 import {readResolution} from '@/lib/nutrition/resolution';

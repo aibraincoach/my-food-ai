@@ -1,3 +1,7 @@
+import {readFileSync} from 'node:fs';
+import {US_FL_OZ_ML} from '../src/lib/nutrition/units.ts';
+const declaredMass=250/US_FL_OZ_ML*29.6;
+const coffeeDetail=JSON.parse(readFileSync(new URL('./fixtures/plain-drink-usda-records.json',import.meta.url),'utf8'))[0];
 import test from'node:test';import assert from'node:assert/strict';
 import {formatCommentMessage} from '../src/lib/posts/comment-message.ts';
 import {nutritionTranslator} from '../src/i18n/nutrition.ts';
@@ -5,7 +9,7 @@ process.env.MODEL_API_BASE_URL='https://model.invalid/v1';process.env.MODEL_API_
 const{drinksFromItems}=await import('../src/lib/intake/drinks-from-items.ts');
 const{default:correct}=await import('../src/lib/worker/jobs/correct.ts'),{drinkCorrectionSentence}=await import('../src/lib/intake/meal-drink-correction.ts');
 const macros={calories:120,protein_g:3,carbs_g:16,fat_g:5,fibre_g:0,sugar_g:16,sodium_mg:20};
-for(const scenario of[{name:'volume-only',priorName:'Coffee',mass:null,kcal:150},{name:'ml-basis',priorName:'Kopi talua',unit:'ml',mass:null,kcal:2.5},{name:'renamed gram-basis',priorName:'Kopi talua',unit:'g',mass:260,kcal:2.6},{name:'renamed estimate',priorName:'Kopi talua',unit:'g',mass:260,kcal:2.6,estimate:true},{name:'no usable mass',priorName:'Kopi talua',unit:'g',mass:null,fails:true},{name:'ordinary text volume correction',priorName:'Coffee',mass:null,kcal:150,text:true}])test(scenario.name+' preserves meal nutrition and exact entered quantities',async()=>{
+for(const scenario of[{name:'volume-only',priorName:'Coffee',mass:null,kcal:150},{name:'ml-basis',priorName:'Kopi talua',unit:'ml',mass:null,kcal:2.5},{name:'renamed gram-basis',priorName:'Kopi talua',unit:'g',mass:260,expectedMass:declaredMass,kcal:declaredMass/100},{name:'renamed estimate',priorName:'Kopi talua',unit:'g',mass:260,expectedMass:null,kcal:null,estimate:true},{name:'declared portion supplies mass',priorName:'Kopi talua',unit:'g',mass:null,expectedMass:declaredMass,kcal:declaredMass/100},{name:'ordinary text volume correction',priorName:'Coffee',mass:null,kcal:150,text:true}])test(scenario.name+' uses declared mass or unknown nutrition and exact entered quantities',async()=>{
  const originalFetch=fetch,originalError=console.error;console.error=()=>{};const writes=[],calls=[];
  const expected={index:0,previousName:scenario.priorName,name:'Coffee',ml:250,caffeineMg:75};
  const item={id:'original',name:scenario.priorName,portion_text:'200 ml',portion_grams:200,source:'model',box:null,mask_path:null,not_eaten_grams:null};const prior={post_item_id:'original',...macros,micronutrients:[{nutrientId:1057,nutrientName:'Caffeine',unitName:'MG',value:60,basis:'portion'}],source_ref:'estimate:coffee with egg yolk and sugar',food_category:'Coffee'};

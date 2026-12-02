@@ -49,10 +49,10 @@ export function isDrinkItem(item: Pick<DrinkItem, 'name' | 'food_category' | 'so
 export function drinksFromItems(items: readonly DrinkItem[]): ItemDrink[] {
   return items.flatMap<ItemDrink>(item => {
     if (!isDrinkItem(item)) return [];
-    const volume = item.portion_text?.match(/(?:^|\s)(\d+(?:\.\d+)?)\s*ml\b/i);
-    const ml = Math.min(5000, Math.round(volume ? Number(volume[1]) : toNumber(item.portion_grams)));
+    const volume=item.portion_text?.match(/(?:^|[\s(])(\d+(?:\.\d+)?)\s*ml\b/i);
+    const ml=volume?Math.min(5000,Math.round(Number(volume[1]))):null;
     // A fully uneaten drink contributes no intake, rather than one phantom ml.
-    if (!Number.isFinite(ml) || ml < 1) return [];
+    if (ml===null||!Number.isFinite(ml)||ml<1) return [];
     const measured = item.micronutrients?.find(n => n.nutrientId === 1057 && n.basis === 'portion');
     const nutrient = keepsCaffeine(item) ? measured : undefined;
     const caffeineMg = Math.min(1000, Math.max(0, Math.round(nutrient ? toNumber(nutrient.value) : 0)));
