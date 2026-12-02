@@ -27,7 +27,7 @@ export async function POST(request: Request, {params}:{params:Promise<{id:string
     ...(typeof previous.media_position==='number'?{media_position:previous.media_position}:{}),
     ...(previous.removal_rebuilt===true?{removal_rebuilt:true}:{}),
   }:kind==='recompute'&&previous?.reason==='drink_sync'&&previous?.saved_copy_repair===true?{
-    reason:'drink_sync',saved_copy_repair:true,owner_id:user.id,
+    reason:'drink_sync',saved_copy_repair:true,owner_id:user.id,saved_copy_sheets:Array.isArray(previous.saved_copy_sheets)?previous.saved_copy_sheets:[],
   }:undefined;
   const result=await enqueueRetry(admin,{postId:id,userId:user.id,kind,payload:retryPayload});
   if(result==="conflict") return NextResponse.json({message_code: "route_f30eb3fa7754"},{status:409});

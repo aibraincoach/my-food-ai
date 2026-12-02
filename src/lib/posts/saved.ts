@@ -1,6 +1,6 @@
 import {getCurrentItems} from '@/lib/nutrition/totals';
 import {enqueueRetry} from '@/lib/posts/retry';
-import {clearSavedCopySheetIntake} from './saved-copy-repair';
+import {repairSavedCopy} from './saved-copy-repair';
 import {smallFeedPhotoUrl} from '@/lib/posts/feed-photo-url';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
 import {CopyOperationError,copyOperation} from './copy-operation';
@@ -40,10 +40,18 @@ export async function savePost(admin:SupabaseClient,postId:string,userId:string)
  const current=await getCurrentItems(admin,postId,{requireNutrition:true});
  if(!current.length)throw new CaptureFailureError({code:"route_8181b1c27406"});
  const name=(post.caption.trim()||current[0].name||'Meal').slice(0,80);
- const items=current.map(item=>({name:item.name,portion_grams:item.portion_grams,portion_text:item.portion_text,
-  nutrition:{calories:item.calories,protein_g:item.protein_g,carbs_g:item.carbs_g,fat_g:item.fat_g,fibre_g:item.fibre_g,sugar_g:item.sugar_g,sodium_mg:item.sodium_mg,micronutrients:item.micronutrients,source_ref:item.source_ref,food_category:item.food_category}}));
- // Copy only server-derived item intake; client JSON can never claim sheet authority.
- const drinks=drinksFromItems(current).map(row=>({kind:row.kind,amount:row.amount,ml:row.ml,label:row.label,source:'item',item_name:current.find(item=>item.id===row.post_item_id)?.name??null}));
+ const full=await admin.from('item_nutrition').select('*').in('post_item_id',current.map(item=>item.id));
+ if(full.error)throw new CaptureFailureError({code:'error_0795a0b4a0a6'});
+ const byId=new Map<string,Record<string,unknown>>((full.data??[]).map((row:Record<string,unknown>)=>[String(row.post_item_id),row]));
+ const items=current.map(item=>{
+  const row=byId.get(item.id);if(!row)throw new CaptureFailureError({code:'error_0795a0b4a0a6'});
+  const nutrition={...row};delete nutrition.post_item_id;
+  return {name:item.name,portion_grams:item.portion_grams,portion_text:item.portion_text,nutrition};
+ });
+ // Preserve server-read sheet intents; every copy revalidates label/allowed size through the tile writer.
+ const originalSheet=await admin.from('intake_logs').select('kind,amount,ml,label,source').eq('post_id',postId).eq('user_id',userId).eq('source','sheet');
+ if(originalSheet.error)throw new CaptureFailureError({code:'error_0795a0b4a0a6'});
+ const drinks=originalSheet.data?.length?originalSheet.data:drinksFromItems(current).map(row=>({kind:row.kind,amount:row.amount,ml:row.ml,label:row.label,source:'item',item_name:current.find(item=>item.id===row.post_item_id)?.name??null}));
  const snapshot={user_id:userId,name,source_post_id:postId,items,drinks};
  const existing=await admin.from('saved_meals').select('id').eq('user_id',userId).eq('source_post_id',postId).maybeSingle();
  if(existing.error)throw new CaptureFailureError({code:"error_0795a0b4a0a6"});
@@ -62,16 +70,22 @@ export async function savePost(admin:SupabaseClient,postId:string,userId:string)
 export async function logMeal(db:SupabaseClient,admin:SupabaseClient,id:string,eatenAt:unknown,saved:boolean,timeZone:string,operationId:string,userId:string) {
  const time=validEatenAt(eatenAt);
  if(!time)throw new CopyOperationError("route_6572182f4064",400);
+ let sheets:unknown[]=[];
+ if(saved){
+  const snapshot=await admin.from('saved_meals').select('drinks').eq('id',id).eq('user_id',userId).maybeSingle();
+  if(snapshot.error||!snapshot.data||!Array.isArray(snapshot.data.drinks))throw new CaptureFailureError({code:'route_6798c08ac231'});
+  sheets=snapshot.data.drinks.filter((row:{source?:unknown})=>row?.source==='sheet');
+ }
  const data=await copyOperation(db,operationId,id,saved,time);
  if(typeof data!=='string')throw new CaptureFailureError({code:"route_35d40f66fffa"});
  try{await saveCaptureZone(admin,data,timeZone);}catch(error){if(error instanceof CaptureZoneConflictError)throw new CopyOperationError("route_4b150ec62015",409);throw error;}
  // The existing SQL copy commits before this request can repair sheet rows.
  // This interim visibility window is disclosed; #1524 removes it in SQL later.
  if(saved){
-  try{await clearSavedCopySheetIntake(admin,data,userId);await syncItemDrinks(admin,data);}
+  try{await repairSavedCopy(admin,data,userId,sheets);await syncItemDrinks(admin,data);}
   catch{
    const failed=await admin.from('posts').update({status:'failed',fail_reason:'Saved meal intake could not be verified.'}).eq('id',data).eq('user_id',userId);
-   if(!failed.error)await enqueueRetry(admin,{postId:data,userId,kind:'recompute',payload:{reason:'drink_sync',saved_copy_repair:true,owner_id:userId}});
+   if(!failed.error)await enqueueRetry(admin,{postId:data,userId,kind:'recompute',payload:{reason:'drink_sync',saved_copy_repair:true,owner_id:userId,saved_copy_sheets:sheets}});
    throw new CopyOperationError('copySaveFailed',503);
   }
  }else{try{await syncItemDrinks(admin,data);}catch{console.error('Copied meal hydration repair remains queued.');}}
