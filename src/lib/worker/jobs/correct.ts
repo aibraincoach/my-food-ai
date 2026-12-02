@@ -56,18 +56,18 @@ const correct:JobHandler=async(admin,job)=>{
  const items=await loadCorrectionItems(admin,job.post_id,()=>recompute(admin,job));
  const [thread,completed]=await Promise.all([readWorkerComments(admin,job.post_id),readCorrectionProgress(admin,job.post_id)]);
  let window;
- try{window=correctionWindow(thread??[],completed??[]);const reverted=new Set(thread.filter(comment=>comment.reverted_at).map(comment=>comment.id));window.pending=window.pending.filter(comment=>!reverted.has(comment.id));window.history=window.history.filter(comment=>!reverted.has(comment.id));}catch{throw new MetaApiError(503,'Correction history changed while loading.');}
+ try{window=correctionWindow(thread??[],completed??[]);const reverted=new Set(thread.filter(comment=>comment.reverted_at).map(comment=>comment.id));window.pending=window.pending.filter(comment=>!reverted.has(comment.id));window.history=window.history.filter(comment=>!reverted.has(comment.id));}catch{throw ioError('Correction history changed while loading.',undefined,503);}
  const latest=window.pending.at(-1);
  const photoAdded=job.payload.photo_added===true;
  if(!latest&&!photoAdded){
   const {data:completed,error,status}=await admin.rpc('complete_empty_correction',{p_post_id:job.post_id,p_job_id:job.id});
   if(error)throw ioError('Correction completion could not be saved.',error,status);
-  if(!completed)throw new MetaApiError(503,'A correction arrived while completing this attempt.');
+  if(!completed)throw ioError('A correction arrived while completing this attempt.',undefined,503);
   await markReady(job.post_id,admin,job.id);return;
  }
  const {data:prepared,error:prepareError,status:prepareStatus}=await admin.from('jobs').update({payload:{...job.payload,correction_from_sequence:window.sequence,correction_pending_ids:window.pending.map(comment=>comment.id)}}).eq('id',job.id).eq('status','running').select('id').maybeSingle();
  if(prepareError)throw ioError('Correction snapshot could not be saved.',prepareError,prepareStatus);
- if(!prepared)throw new MetaApiError(503,'Correction snapshot could not be saved.');
+ if(!prepared)throw ioError('Correction snapshot could not be saved.',undefined,503);
  if(photoAdded){
   const {data:post,error:baseError,status:baseStatus}=await admin.from('posts').select('user_id,removal_analysis_base').eq('id',job.post_id).single();
   if(baseError)throw ioError('Food analysis base could not be read.',baseError,baseStatus);
