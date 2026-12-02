@@ -1,3 +1,5 @@
+import {resolveDrinkVolumeNutrition,matchedDrinkVolume} from '@/lib/fdc/drink-volume-nutrition';
+import {photoDrinkVolume as drinkVolume} from '@/lib/intake/drink-volume';
 import {resolveWineNutrition} from './wine';
 import type {WineLabel} from '@/lib/intake/wine-label';
 import {resolveCocktailIngredient} from './cocktail';
@@ -98,8 +100,11 @@ export async function persistAnalysis(
       const n=result.scaled;
       nutrition={calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:'wine',resolution:result.resolution};
     }else{
-      const match=await resolveFoodMatchDetailed(admin,row.name,context.caption??"",signal,{approximate:true});
-      const scaled=scaleNutrition(match.food,row.portionGrams,match.unavailable);
+      const match=await resolveFoodMatchDetailed(admin,row.name,context.caption??"",signal,{approximate:true,allowVolume:drinkVolume(row.portionText)!==null});
+      const ml=matchedDrinkVolume(row.name,row.portionText,match.food?.foodCategory??match.unavailable?.foodCategory);
+      const volume=ml===null?null:await resolveDrinkVolumeNutrition(admin,match.food,ml,match.unavailable,signal);
+      if(volume)row.portionGrams=volume.grams;
+      const scaled=volume?.scaled??scaleNutrition(match.food,row.portionGrams,match.unavailable);
       nutrition={calories:scaled.calories,protein_g:scaled.proteinG,carbs_g:scaled.carbsG,
         fat_g:scaled.fatG,fibre_g:scaled.fibreG,sugar_g:scaled.sugarG,sodium_mg:scaled.sodiumMg,
         resolution:match.resolution??null,micronutrients:scaled.micronutrients,source_ref:scaled.sourceRef,food_category:scaled.foodCategory??null};
