@@ -1,6 +1,6 @@
 import { recordCall, type CallKind } from "@/lib/trace/record";
 import OpenAI from "openai";
-import { ApiError, isRetriable, ioError } from "@/lib/worker/errors";
+import { ApiError, isRetriable } from "@/lib/worker/errors";
 import { workerDeadlineSignal } from "@/lib/worker/budget";
 
 // The one fetch wrapper for the Meta Model API (section 4).
@@ -22,7 +22,7 @@ export const META_API_BASE_URL = process.env.MODEL_API_BASE_URL || "https://api.
 export function metaApiKey(): string {
   const key = process.env.MODEL_API_KEY;
   if (!key) {
-    throw ioError("Model service is not configured.", undefined, 503);
+    throw new Error("Model service is not configured.");
   }
   return key;
 }
@@ -30,6 +30,7 @@ export function metaApiKey(): string {
 export class MetaApiError extends ApiError<number | undefined> {
   readonly code: string | undefined;
   transportRetriable?: boolean;
+  httpStatus?: number;
 
   constructor(status: number | undefined, message: string, code?: string, body = "") {
     super(status, body, message);
@@ -38,20 +39,25 @@ export class MetaApiError extends ApiError<number | undefined> {
   }
 }
 
+// Only an observed HTTP response or the SDK's own status may call this factory.
+function httpMetaError(status: number, message: string, code?: string, body = ""): MetaApiError {
+  return Object.assign(new MetaApiError(status, message, code, body), {httpStatus: status});
+}
+
 // Normalize at the provider boundary. Never copy SDK messages, bodies or causes.
 export function modelBoundaryError(error: unknown): MetaApiError {
   if (error instanceof MetaApiError) return error;
   const status = typeof error === "object" && error !== null && Object.hasOwn(error, "status")
     ? (error as {status?: unknown}).status : undefined;
   if (typeof status === "number" && Number.isInteger(status) && status >= 400 && status <= 599)
-    return new MetaApiError(status, "meta: analysis request failed.");
+    return httpMetaError(status, "meta: analysis request failed.");
   return Object.assign(new MetaApiError(undefined, "meta: analysis transport failed."),
     {transportRetriable: isRetriable(error)});
 }
 
 export function storedModelFailure(error: MetaApiError): string {
-  return error.status === undefined ? "meta: analysis request failed (transport)."
-    : `meta: analysis request failed (status ${error.status}).`;
+  if (error.httpStatus !== undefined) return `meta: analysis request failed (status ${error.httpStatus}).`;
+  return error.status === undefined ? "meta: analysis request failed (transport)." : "meta: analysis request failed.";
 }
 
 function errorCode(payload: unknown): string | undefined {
@@ -131,7 +137,7 @@ export async function fetchWithRetry(url: string, init: RequestInit, timeoutMs: 
       if (response && !response.ok) {
         const wait = retryAfterSeconds(response.headers);
         if (!retryable(response.status) || (wait !== null && wait > MAX_RETRY_AFTER_S))
-          throw new MetaApiError(response.status, `meta: ${path} failed with ${response.status}.`);
+          throw httpMetaError(response.status, `meta: ${path} failed with ${response.status}.`);
       }
       if (!timeout.aborted && !isRetriable(error)) throw error;
       if (attempt < retries) continue;
@@ -153,7 +159,7 @@ export async function fetchWithRetry(url: string, init: RequestInit, timeoutMs: 
     const body = await response.text();
     let code: string | undefined;
     try { code = errorCode(JSON.parse(body)); } catch { /* Non-JSON errors retain their HTTP status. */ }
-    throw new MetaApiError(response.status, `meta: ${path} failed with ${response.status}.`, code, body);
+    throw httpMetaError(response.status, `meta: ${path} failed with ${response.status}.`, code, body);
   }
   throw new MetaApiError(503, "meta: retry limit reached.");
 }
