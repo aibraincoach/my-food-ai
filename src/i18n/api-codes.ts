@@ -545,6 +545,8 @@ export const FAILURE_MESSAGE_NAMESPACES = {
   "decoderSlow": "capture",
   "decoderLoadFailed": "capture",
   "cameraChoiceTemporary": "capture",
+  "startingMicrophone": "capture",
+  "microphoneLevel": "capture",
   "error_0795a0b4a0a6": "api",
   "route_077b160e9e33": "api",
   "route_0786ac0ef4c6": "api",

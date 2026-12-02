@@ -512,7 +512,9 @@
     "decoderLoading": "The scanner is still loading. Try again in a moment.",
     "decoderSlow": "The scanner ran out of time. Try again.",
     "decoderLoadFailed": "The scanner could not be loaded. Choose the photo again.",
-    "cameraChoiceTemporary": "This camera choice will be lost when the app reloads."
+    "cameraChoiceTemporary": "This camera choice will be lost when the app reloads.",
+    "startingMicrophone": "Starting the microphone…",
+    "microphoneLevel": "Microphone level"
   },
   "feed": {
     "loading": "Loading feed…",
