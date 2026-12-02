@@ -1,3 +1,5 @@
+import {resolveDrinkVolumeNutrition} from '@/lib/fdc/drink-volume-nutrition';
+import {photoDrinkVolume} from '@/lib/intake/drink-volume';
 import {itemAppName} from '@/lib/nutrition/app-name';
 import { flushJobTraces } from "@/lib/trace/batch";
 import {nutritionTranslator} from '@/i18n/nutrition';
@@ -50,8 +52,10 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
       // #989: a barcode, label or typed row came from the package or the person, not from a USDA search. A search by
       // its name cannot do better (a label's 140 kcal became NULL under the name "Packaged food"), so it is kept as it is.
       if (retained && (!nutritionUnavailable(retained) || itemAppName({...retained,name:item.name})!==null || PACKAGE_SOURCE.test(retained.source_ref ?? ""))) return {...retained,post_item_id:item.id};
-      const match = await resolveFoodMatchDetailed(admin,item.name,context.caption??"",signal,{approximate:true});
-      const n = scaleNutrition(match.food, item.portion_grams == null ? null : toNumber(item.portion_grams), match.unavailable);
+      const match = await resolveFoodMatchDetailed(admin,item.name,context.caption??"",signal,{approximate:true,allowVolume:photoDrinkVolume(item.portion_text)!==null});
+      const ml=photoDrinkVolume(item.portion_text);
+      const volume=ml===null?null:await resolveDrinkVolumeNutrition(admin,match.food,ml,match.unavailable,signal);
+      const n = volume?.scaled??scaleNutrition(match.food, item.portion_grams == null ? null : toNumber(item.portion_grams), match.unavailable);
       return {
         resolution:match.resolution??null, post_item_id: item.id, calories: n.calories, protein_g: n.proteinG,
         carbs_g: n.carbsG, fat_g: n.fatG, fibre_g: n.fibreG, sugar_g: n.sugarG,

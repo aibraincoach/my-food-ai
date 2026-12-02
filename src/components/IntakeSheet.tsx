@@ -1,4 +1,5 @@
 "use client";
+import {isPlainDrinkId,drinkReferenceCaffeine} from '@/lib/intake/drink-references';
 import {DisplayError} from '@/i18n/display-error';
 import {useFailureMessages} from '@/i18n/failure-messages';
 import {useLocale,useTranslations} from 'next-intl';
@@ -123,7 +124,7 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
     <div className={`grid grid-cols-3 gap-2 ${countsReady?'':'invisible'}`} aria-busy={!countsReady}>{tileOrder.map(index => {
       const tile = DRINK_TILES[index];
       const size = TILE_SIZES[index].find(size => size.ml === usualMl[index])!;
-      const caffeineMg = tile.id==='tea-black'?teaCaffeine(teaId,size.ml):size.caffeineMg ?? Math.round(tile.caffeineMg * size.ml / tile.ml);
+      const caffeineMg = tile.id==='tea-black'?teaCaffeine(teaId,size.ml):isPlainDrinkId(tile.id)?drinkReferenceCaffeine(tile.id,size.ml):0;
       return <button key={index} type="button" disabled={busy||voice.active} onClick={() => { if (held.current) { held.current = false; return; } if(tile.id==='tea-black'){setSizeTile(index);return;} void postTile(index); }}
         onPointerDown={event => {
           if (!event.isPrimary || event.button !== 0) return;

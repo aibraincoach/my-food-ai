@@ -1,3 +1,4 @@
+import {drinkReferenceCaffeine} from './drink-references';
 import {teaCaffeine} from './tea-references';
 // Water and caffeine are logged as intake only. This module never defines a target, a goal or a remainder.
 export type IntakeKind = "water" | "caffeine";
@@ -12,18 +13,17 @@ export const INTAKE = {
 // Defaults shared by the sheet and server; clients send a tile index and an optional allowed size.
 export const DRINK_TILES = [
   { id: "water-glass", name: "Water", size: "glass", ml: 250, kind: "water", caffeineMg: 0 },
-  { id: "coffee", name: "Coffee", size: "cup", ml: 240, kind: "caffeine", caffeineMg: 95 },
-  { id: "espresso", name: "Espresso", size: "double", ml: 60, kind: "caffeine", caffeineMg: 126 },
+  { id: "coffee", name: "Coffee", size: "cup", ml: 240, kind: "caffeine", caffeineMg: drinkReferenceCaffeine("coffee",240) },
+  { id: "espresso", name: "Espresso", size: "double", ml: 60, kind: "caffeine", caffeineMg: drinkReferenceCaffeine("espresso",60) },
   { id: "tea-black", name: "Tea", size: "mug", ml: 300, kind: "caffeine", caffeineMg: teaCaffeine("tea-black",300) },
-  { id: "cola", name: "Coca-Cola", size: "can", ml: 330, kind: "caffeine", caffeineMg: 32 },
+  { id: "cola", name: "Coca-Cola", size: "can", ml: 330, kind: "caffeine", caffeineMg: drinkReferenceCaffeine("cola",330) },
   { id: "water-bottle", name: "Water", size: "bottle", ml: 500, kind: "water", caffeineMg: 0 },
 ] as const;
 
 // Labels are server-owned. Water labels remain compatible with migration 0037.
 export const TILE_SIZES: ReadonlyArray<ReadonlyArray<{ml: number; word: string; caffeineMg?: number}>> = [
   [{ml: 250, word: "glass"}, {ml: 500, word: "glass"}, {ml: 750, word: "glass"}],
-  // The Fleet 10 specification fixes large Coffee at 138 mg.
-  [{ml: 240, word: "cup"}, {ml: 350, word: "large", caffeineMg: 138}],
+  [{ml: 240, word: "cup"}, {ml: 350, word: "large"}],
   [{ml: 30, word: "single"}, {ml: 60, word: "double"}],
   [{ml: 300, word: "mug"}, {ml: 450, word: "large"}],
   [{ml: 330, word: "can"}, {ml: 500, word: "bottle"}],

@@ -1,6 +1,8 @@
+import {DRINK_REFERENCES,isPlainDrinkId,drinkReferenceCaffeine} from './drink-references';
+import {resolveDrinkVolumeNutrition} from '@/lib/fdc/drink-volume-nutrition';
 import {saveCaptureZone} from "@/lib/pipeline/capture-zone";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getFoodById, searchFoods } from "@/lib/fdc/client";
+import { getFoodById } from "@/lib/fdc/client";
 import { scaleNutrition } from "@/lib/fdc/nutrients";
 import { dateInZone } from "@/lib/posts/days";
 import { hydrationSoFar, type DrinkCardData } from "./hydration";
@@ -26,7 +28,7 @@ export function parseDrinkInput(body: unknown): DrinkInput | null {
       return {id:teaId,kind:'caffeine',label:`${tea.name}, ${size.word}`,ml:size.ml,caffeineMg:teaCaffeine(teaId,size.ml)};
     }
     if(Object.hasOwn(value,'tea_id'))return null;
-    return { id:tile.id,kind: tile.kind, label: `${tile.name}, ${size.word}`, ml: size.ml, caffeineMg: size.caffeineMg ?? Math.round(tile.caffeineMg * size.ml / tile.ml) };
+    return { id:tile.id,kind: tile.kind, label: `${tile.name}, ${size.word}`, ml: size.ml, caffeineMg: isPlainDrinkId(tile.id)?drinkReferenceCaffeine(tile.id,size.ml):0 };
   }
   return null;
 }
@@ -45,23 +47,18 @@ export async function postDrink(admin: SupabaseClient, userId: string, input: Dr
     caffeineMg=caffeine.value*input.ml*reference.gramsPerMl/100;
     nutrition={calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:n.foodCategory??null};
   }else if (input.kind === "caffeine") {
-    const sources={
-      cola:{ query: "Beverages, carbonated, cola, regular", match: /carbonated.*cola.*regular/i,kind:/cola/i },
-      espresso:{ query: "Coffee, brewed, espresso, restaurant-prepared", match: /coffee.*espresso/i,kind:/espresso/i },
-      coffee:{ query: "Coffee, brewed from grounds, prepared with tap water", match: /coffee,? brewed from grounds,? prepared with tap water/i,kind:/coffee/i },
-    };
-    if(!(input.id in sources))throw new Error('Unknown drink reference.');
-    const source=sources[input.id as keyof typeof sources];
-    const foods = await searchFoods(admin, source.query);
-    const plain = (f: {description: string}) => !/decaffeinated|diet|sugar.free|milk|creamer|substitute|instant/i.test(f.description);
-
-    // Exact reference first; otherwise the first plain search result of the same drink (pre-Fleet 9 behaviour for coffee).
-    const food = foods.find(f => source.match.test(f.description) && plain(f)) ?? foods.find(f => source.kind.test(f.description) && plain(f));
-    if (!food) throw new Error("Drink nutrition could not be found.");
-    const n = scaleNutrition(food, input.ml);
-    nutrition = { calories: n.calories, protein_g: n.proteinG, carbs_g: n.carbsG, fat_g: n.fatG, fibre_g: n.fibreG, sugar_g: n.sugarG, sodium_mg: n.sodiumMg,
-      micronutrients: [...n.micronutrients.filter(row => (row as { nutrientId?: number }).nutrientId !== 1057),
-        { nutrientId: 1057, nutrientName: "Caffeine", unitName: "MG", value: input.caffeineMg, basis: "portion" }], source_ref: n.sourceRef };
+    if(!isPlainDrinkId(input.id))throw Error('Unknown drink reference.');
+    const reference=DRINK_REFERENCES[input.id];
+    const food=await getFoodById(admin,reference.fdcId,undefined,{requireDeclaredPortions:true});
+    if(food.description!==reference.description||!food.declaredPortions?.some(p=>p.unit===reference.portion.unit&&p.amount===reference.portion.amount&&p.gramWeight===reference.portion.gramWeight&&p.description===reference.portion.description))throw Error('Drink reference has no verified volume portion.');
+    const result=await resolveDrinkVolumeNutrition(admin,food,input.ml);
+    if(result.grams===null)throw Error('Drink reference has no verified volume portion.');
+    const caffeine=food.foodNutrients.find(n=>n.nutrientId===1057);
+    if(caffeine?.value!==reference.caffeinePer100g)throw Error('Drink caffeine reference changed.');
+    caffeineMg=drinkReferenceCaffeine(input.id,input.ml);
+    const n=result.scaled;
+    nutrition={calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,
+      micronutrients:[...n.micronutrients.filter(row=>(row as {nutrientId?:number}).nutrientId!==1057),{nutrientId:1057,nutrientName:'Caffeine',unitName:'MG',value:caffeineMg,basis:'portion'}],source_ref:n.sourceRef,food_category:n.foodCategory??null};
   }
   const { data, error } = await admin.rpc("publish_drink_operation", { p_operation_id:operation.id,p_request_key:operation.key,p_user_id: userId, p_eaten_at: eatenAt,
     p_kind: input.kind, p_ml: input.ml, p_label: input.label, p_caffeine_mg: caffeineMg, p_nutrition: nutrition });

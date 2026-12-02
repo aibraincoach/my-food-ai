@@ -1,3 +1,5 @@
+import {resolveDrinkVolumeNutrition} from '@/lib/fdc/drink-volume-nutrition';
+import {photoDrinkVolume as drinkVolume} from '@/lib/intake/drink-volume';
 import {itemAppName} from '@/lib/nutrition/app-name';
 import {readWineCorrection,exactWineCorrections} from '@/lib/intake/wine-correction';
 import {readResolution} from '@/lib/nutrition/resolution';
@@ -23,7 +25,7 @@ import { correctionSchema } from '@/lib/prompts/spark/correct-schema';
 import { resolveNutritionItems } from "@/lib/fdc/resolve-items";
 import { resolveFoodMatchDetailed, traceNutritionReuse, nutritionResolutionBudget } from '@/lib/fdc/match';
 import { sumNutrition } from '@/lib/nutrition/totals';
-import { nutritionBasis, scaleNutrition } from '@/lib/fdc/nutrients';
+import { scaleNutrition } from '@/lib/fdc/nutrients';
 import { safeSummary } from '@/lib/pipeline/wording';
 import { correctionWindow, correctionReply } from '@/lib/pipeline/correction-state';
 import { markReady } from '@/lib/pipeline/persist';
@@ -140,14 +142,16 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
    const retained=replaying&&region?.name===item.name?rescalePortionNutrition({...retainedNutrition(region),post_item_id:region.id},region.portion_grams,item.portion_grams,region.portion_text,item.portion_text):region?.name===item.name?await resolvePortionNutrition(admin,postId!,region.id,item.name,item.portion_grams,item.portion_text,signal):null;
    if(retained&&(!nutritionUnavailable(retained)||itemAppName({...retained,name:item.name})!==null))nutrition=retained;
    else {
-   const match=await resolveFoodMatchDetailed(admin,item.name,context.caption??'',signal,{approximate:true,allowVolume:!!enteredDrink});
-   const n=enteredDrink&&match.food&&nutritionBasis(match.food)==='ml'?scaleNutrition(match.food,enteredDrink.ml,match.unavailable,'ml'):scaleNutrition(match.food,item.portion_grams,match.unavailable);
+   const match=await resolveFoodMatchDetailed(admin,item.name,context.caption??'',signal,{approximate:true,allowVolume:drinkVolume(item.portion_text)!==null});
+   const ml=drinkVolume(item.portion_text);
+   const volume=ml===null?null:await resolveDrinkVolumeNutrition(admin,match.food,ml,match.unavailable,signal);
+   if(volume)item.portion_grams=volume.grams;
+   const n=volume?.scaled??scaleNutrition(match.food,item.portion_grams,match.unavailable);
    nutrition={calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,resolution:match.resolution??null,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:n.foodCategory ?? null};
    }
   }
-  // Never replace a resolved drink with null macros because volume was sent
-  // without a usable mass/basis. Keep the prior meal by failing before persist.
-  if(enteredDrink&&nutritionUnavailable(nutrition))throw Error('drink_correction_not_exact');
+  // A new volume with no declared mass/basis stays visibly unknown. Exact
+  // entered name/volume/caffeine were checked before nutrition resolution.
   return carryLeftovers({name:item.name,portion_text:item.portion_text,portion_grams:item.portion_grams,box:old?old.box:region?.box??null,mask_path:old?old.mask_path:region?.mask_path??null,supersedes:old?.id??region?.id??null,nutrition},items.find(prior=>prior.id===(old?.id??region?.id)));
  });
  // The model confirmed the exact typed values. These nutrients are user input,
