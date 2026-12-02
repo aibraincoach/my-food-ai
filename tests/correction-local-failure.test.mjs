@@ -19,7 +19,7 @@ for(const [scenario,reason] of [['concurrency','A correction arrived while compl
 test('genuine model refusal keeps the analysis-refused reason and public message',async()=>{
  const f=fixture('refusal'),original=fetch;globalThis.fetch=async(input,init)=>{if(new URL(input).hostname==='trace.invalid')return new Response(null,{status:201});assert.equal(JSON.parse(init.body).text.format.name,'correct');return Response.json({status:'completed',output:[{type:'message',content:[{type:'refusal',refusal:'scripted refusal'}]}],usage:{input_tokens:1,output_tokens:1}})};
  try{await drainOnce(f.db,{correct})}finally{globalThis.fetch=original}
- const failure=f.rpcs.find(([n])=>n==='fail_job')[1];assert.equal(failure.p_message,'meta: analysis request failed (status 500).');assert.equal(failureMessageKey(failure.p_message),'failureAnalysisRefused');assert.equal(failure.p_retriable,true);
+ const failure=f.rpcs.find(([n])=>n==='fail_job')[1];assert.equal(failure.p_message,'meta: analysis request failed.');assert.equal(failureMessageKey(failure.p_message),'failureAnalysisRefused');assert.equal(failure.p_retriable,true);
 });
 test('a superseded-job fence is still finished without fail_job or losing successor ownership',async()=>{
  const f=fixture('fenced');assert.deepEqual(await drainOnce(f.db,{correct}),{processed:1,failed:false});assert.ok(!f.rpcs.some(([n])=>n==='fail_job'));assert.ok(f.updates.some(([table,value])=>table==='jobs'&&value.status==='finished'&&value.error==='Superseded by newer meal work'));

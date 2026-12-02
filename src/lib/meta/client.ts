@@ -1,7 +1,7 @@
 import {abortSignals} from '@/lib/cancellation';
 import { recordCall, type CallKind } from "@/lib/trace/record";
 import OpenAI from "openai";
-import { ApiError, isRetriable, ioError } from "@/lib/worker/errors";
+import { ApiError, isRetriable } from "@/lib/worker/errors";
 import { workerDeadlineSignal } from "@/lib/worker/budget";
 
 export function abortableDelay(milliseconds:number,signal?:AbortSignal):Promise<void> {
@@ -32,7 +32,7 @@ export const META_API_BASE_URL = process.env.MODEL_API_BASE_URL || "https://api.
 export function metaApiKey(): string {
   const key = process.env.MODEL_API_KEY;
   if (!key) {
-    throw ioError("Model service is not configured.", undefined, 503);
+    throw new Error("Model service is not configured.");
   }
   return key;
 }
@@ -65,14 +65,14 @@ export function modelBoundaryError(error: unknown): MetaApiError {
   const status = typeof error === "object" && error !== null && Object.hasOwn(error, "status")
     ? (error as {status?: unknown}).status : undefined;
   if (typeof status === "number" && Number.isInteger(status) && status >= 400 && status <= 599)
-    return new MetaApiError(status, "meta: analysis request failed.");
+    return httpMetaError(status, "meta: analysis request failed.");
   return Object.assign(new MetaApiError(undefined, "meta: analysis transport failed."),
     {transportRetriable: isRetriable(error)});
 }
 
 export function storedModelFailure(error: MetaApiError): string {
-  return error.status === undefined ? "meta: analysis request failed (transport)."
-    : `meta: analysis request failed (status ${error.status}).`;
+  if (error.httpStatus !== undefined) return `meta: analysis request failed (status ${error.httpStatus}).`;
+  return error.status === undefined ? "meta: analysis request failed (transport)." : "meta: analysis request failed.";
 }
 
 function errorCode(payload: unknown): string | undefined {

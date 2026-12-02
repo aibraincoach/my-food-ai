@@ -39,5 +39,10 @@ test('normalized HTTP errors remain ApiError for existing route429 guards',async
 });
 for(const [name,run] of [['identify',()=>identifyItems(null,'image/jpeg','rice',[])],['SAM',()=>segmentFoodRegions(new Uint8Array([1]),'image/jpeg',1,1)]])test(name+': missing configuration is local, before any provider request',async()=>{
  const f=fixture(),original=fetch,key=process.env.MODEL_API_KEY;delete process.env.MODEL_API_KEY;globalThis.fetch=()=>{throw Error('No network allowed')};try{await drainOnce(f.db,{fixture:run})}finally{globalThis.fetch=original;if(key!==undefined)process.env.MODEL_API_KEY=key}
- assert.equal(f.reason,'Model service is not configured.');assert.equal(failureMessageKey(f.reason),'failureMeal');assert.equal(f.calls.find(([n])=>n==='fail_job')[1].p_retriable,true);
+ assert.equal(f.reason,'Model service is not configured.');assert.equal(failureMessageKey(f.reason),'failureMeal');assert.equal(f.calls.find(([n])=>n==='fail_job')[1].p_retriable,false);
+});
+for(const [name,run] of [['refusal',()=>identifyItems(null,'image/jpeg','rice',[])],['invalidJSON',()=>estimateFood('rice','')],['retryLimit',async()=>{const {fetchWithRetry}=await import('../src/lib/meta/client.ts');return fetchWithRetry('https://model.invalid/v1/responses',{},1000,'offline',-1)}]])test(name+': logical retry code is not recorded as a provider HTTP status',async()=>{
+ const f=fixture(),original=fetch;globalThis.fetch=async()=>name==='refusal'?Response.json({status:'completed',output:[{type:'message',content:[{type:'refusal',refusal:'PRIVATE_PROVIDER_BODY'}]}]}):new Response('PRIVATE_PROVIDER_BODY',{status:200});
+ try{await drainOnce(f.db,{fixture:run})}finally{globalThis.fetch=original}
+ assert.equal(f.reason,'meta: analysis request failed.');assert.equal(f.calls.find(([n])=>n==='fail_job')[1].p_retriable,true);assert.doesNotMatch(f.reason,/status|500|502|503|PRIVATE/);assert.equal(failureMessageKey(f.reason),'failureAnalysisRefused');
 });
