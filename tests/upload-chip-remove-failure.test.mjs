@@ -23,5 +23,6 @@ for(const locale of ['en','ja'])for(const lost of [false,true])test(`${locale} $
   assert.equal(manager.list().length,1);assert.equal(rows.has('attachment'),true);assert.equal(removes,1);assert.equal(network,0);
   assert.ok(nodes(tree).some(n=>n.props?.role==='alert'&&text(n)===messages.post.removePhotoFailedRetry),'existing PM-adopted removal failure is visible');
   assert.ok(nodes(tree).some(n=>n.type==='button'&&text(n)===messages.capture.remove),'Remove stays available');await flush();assert.equal(removes,1,'no quiet second remove');
+  if(!lost){let retries=0;manager.retry=id=>{assert.equal(id,'attachment');retries++;};const retry=nodes(tree).find(n=>n.type==='button'&&text(n)===messages.capture.not_saved_try_again);assert.ok(retry);retry.props.onClick();assert.equal(retries,1);assert.ok(!nodes(render()).some(n=>n.props?.role==='alert'&&text(n)===messages.post.removePhotoFailedRetry),'retry clears stale removal failure');}
  }finally{await manager.clear();}
 });

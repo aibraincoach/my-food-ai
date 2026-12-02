@@ -1,6 +1,6 @@
 # #684: failed leftovers photo removal
 
-An explicit Remove action now shows the existing `post.removePhotoFailedRetry` message when durable removal fails. The upload manager already restores the entry after a storage error; the chip keeps Remove and Try again available. The ordinary failed attachment and lost-photo branches share this handler. Successful removal clears the entry and its durable row. The existing camera-retake cleanup and three-attempt attachment policy are unchanged.
+An explicit Remove action now shows the existing `post.removePhotoFailedRetry` message when durable removal fails. The upload manager already restores the entry after a storage error; the chip keeps Remove and Try again available. The ordinary failed attachment and lost-photo branches share this handler. Successful removal clears the entry and its durable row. Choosing Try again clears any earlier removal alert before retrying. The existing camera-retake cleanup and three-attempt attachment policy are unchanged.
 
 No new message keys, translations, database changes, models, or production operations. Existing EN: “The photo could not be removed. Try again.” Existing JA: 「写真を削除できませんでした。もう一度お試しください。」
 
@@ -20,7 +20,7 @@ Both Chromium and WebKit passed the following local component-fixture checks:
 
 The planner adopted the transient/persistent retry interpretation in plan pin `59bae087e3b8e8861689e8d8ca531dac735ec509165240449e5b9cac867c5d30`. Automatic retry behavior was not changed.
 
-Four EN/JA × kept/lost-photo unit cases failed before the product change because the error was missing, then passed after it. They use the actual upload manager and component with a hook shim, assert that the entry remains, and assert one removal call with no retry/network calls.
+Four EN/JA × kept/lost-photo unit cases failed before the product change because the error was missing, then passed after it. Review then identified a stale alert after Try again; the EN/JA kept-photo assertions failed before the alert-reset change and passed after it. They use the actual upload manager and component with a hook shim, assert that the entry remains, and assert one removal call with no retry/network calls.
 
 The browser fixture uses actual UploadChip, UploadManager, IndexedDB store and NutritionTable, with production layout classes. Actual attachment helpers/RPCs and private failure-log writes run against a disposable local database. Session, encoder and storage transport are scripted. The card-update fixture consumes the real post-created event and reads the database media count. This proves that boundary, not the complete signed-in feed or meal page. Physical phones and production are unproved. All disposable clones, synthetic rows, browser contexts and test containers were cleaned up.
 
