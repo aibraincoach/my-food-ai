@@ -75,3 +75,10 @@ test('the three approved brewed-tea identities retain their declared convention 
   assert.equal(result.scaled.micronutrients[0].value,teaCaffeine(r.id,300));
  }
 });
+
+test('ml tokens in non-drink foods do not replace a usable gram portion',async()=>{
+ const {matchedDrinkVolume}=await import('../src/lib/fdc/drink-volume-nutrition.ts');
+ for(const [name,category] of [['Miso soup','Soups, sauces, and gravies'],['Tomato sauce','Vegetables and Vegetable Products'],['Coffee cake','Baked Products']])assert.equal(matchedDrinkVolume(name,'250 ml',category),null);
+ assert.equal(matchedDrinkVolume('Coffee','240 ml','Coffee'),240);
+ assert.equal(matchedDrinkVolume('Whole milk','250 ml','Dairy and Egg Products'),250);
+});
