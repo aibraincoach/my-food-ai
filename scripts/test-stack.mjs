@@ -8,6 +8,7 @@ import path from'node:path';
 const envOutput=process.env.TEST_ENV_FILE||'.env.test.local';
 const root=process.cwd(),dir=path.resolve(process.env.TEST_STACK_DIR||'uploads/test-stack'),stateFile=path.join(dir,'state.json');
 const pgBin=process.env.PG_BIN||'/usr/pgsql-17/bin',dbPort=Number(process.env.TEST_PG_PORT||55449),basePort=Number(process.env.TEST_PORT_BASE||60260);
+const securePasswordChange=process.env.MFA_STACK_SECURE_PW==='1';
 const confirmationOn=process.env.MFA_STACK_CONFIRM==='1';
 const emailTemplates=process.env.MFA_STACK_EMAIL_TEMPLATES==='1';
 if(emailTemplates&&!confirmationOn)throw Error('Email template proof requires MFA_STACK_CONFIRM=1');
@@ -53,7 +54,7 @@ if(emailTemplates){
  await ready(origin+'/confirmation.html');await ready(origin+'/recovery.html');
  Object.assign(templateSettings,{GOTRUE_MAILER_TEMPLATES_CONFIRMATION:origin+'/confirmation.html',GOTRUE_MAILER_TEMPLATES_RECOVERY:origin+'/recovery.html',GOTRUE_MAILER_SUBJECTS_CONFIRMATION:subjects.confirmation,GOTRUE_MAILER_SUBJECTS_RECOVERY:subjects.recovery});
 }
-container(names.auth,'docker.io/supabase/gotrue:v2.197.0',{GOTRUE_API_HOST:'127.0.0.1',GOTRUE_API_PORT:basePort+8,API_EXTERNAL_URL:gateway,GOTRUE_SITE_URL:env.APP_URL,GOTRUE_DB_DRIVER:'postgres',GOTRUE_DB_DATABASE_URL:db+'&search_path=auth,public',GOTRUE_DB_MIGRATIONS_PATH:'/usr/local/etc/auth/migrations',GOTRUE_JWT_SECRET:secret,GOTRUE_JWT_AUD:'authenticated',GOTRUE_JWT_DEFAULT_GROUP_NAME:'authenticated',GOTRUE_JWT_ADMIN_ROLES:'service_role',GOTRUE_EXTERNAL_EMAIL_ENABLED:'true',GOTRUE_MAILER_AUTOCONFIRM:confirmationOn?'false':'true',...templateSettings,...(confirmationOn?{GOTRUE_MAILER_URLPATHS_CONFIRMATION:'/auth/v1/verify',GOTRUE_MAILER_URLPATHS_RECOVERY:'/auth/v1/verify',GOTRUE_SMTP_HOST:'127.0.0.1',GOTRUE_SMTP_PORT:basePort+9,GOTRUE_SMTP_ADMIN_EMAIL:'auth@local.test',GOTRUE_SMTP_SENDER_NAME:'Disposable Auth',GOTRUE_SMTP_MAX_FREQUENCY:'0s',GOTRUE_RATE_LIMIT_EMAIL_SENT:'100',GOTRUE_URI_ALLOW_LIST:env.APP_URL+'/auth/callback,'+env.APP_URL+'/auth/password-reset'}:{}),GOTRUE_DISABLE_SIGNUP:'false'});
+container(names.auth,'docker.io/supabase/gotrue:v2.197.0',{GOTRUE_API_HOST:'127.0.0.1',GOTRUE_API_PORT:basePort+8,API_EXTERNAL_URL:gateway,GOTRUE_SITE_URL:env.APP_URL,GOTRUE_DB_DRIVER:'postgres',GOTRUE_DB_DATABASE_URL:db+'&search_path=auth,public',GOTRUE_DB_MIGRATIONS_PATH:'/usr/local/etc/auth/migrations',GOTRUE_JWT_SECRET:secret,GOTRUE_JWT_AUD:'authenticated',GOTRUE_JWT_DEFAULT_GROUP_NAME:'authenticated',GOTRUE_JWT_ADMIN_ROLES:'service_role',GOTRUE_EXTERNAL_EMAIL_ENABLED:'true',GOTRUE_MAILER_AUTOCONFIRM:confirmationOn?'false':'true',...templateSettings,...(confirmationOn?{GOTRUE_MAILER_URLPATHS_CONFIRMATION:'/auth/v1/verify',GOTRUE_MAILER_URLPATHS_RECOVERY:'/auth/v1/verify',GOTRUE_SMTP_HOST:'127.0.0.1',GOTRUE_SMTP_PORT:basePort+9,GOTRUE_SMTP_ADMIN_EMAIL:'auth@local.test',GOTRUE_SMTP_SENDER_NAME:'Disposable Auth',GOTRUE_SMTP_MAX_FREQUENCY:'0s',GOTRUE_RATE_LIMIT_EMAIL_SENT:'100',GOTRUE_URI_ALLOW_LIST:env.APP_URL+'/auth/callback,'+env.APP_URL+'/auth/password-reset'}:{}),GOTRUE_DISABLE_SIGNUP:'false',...(securePasswordChange?{GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION:'true'}:{})});
 await ready(`http://127.0.0.1:${basePort+8}/health`);
 for(const name of migrationOrder(readdirSync('supabase/migrations'))){
  if(name==='0024_worker_wake.sql')continue;

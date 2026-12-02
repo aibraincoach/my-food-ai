@@ -1,3 +1,4 @@
+import {recoverySession} from '../src/lib/auth/recovery-session.ts';
 import {authRedirectOrigin} from '../src/lib/auth/redirect-origin.ts';
 import {englishIntl,englishIntlServer} from './fixtures/english-intl.mjs';
 import test from 'node:test';
@@ -6,10 +7,10 @@ import vm from 'node:vm';
 import {NextRequest,NextResponse} from 'next/server.js';
 import ts from 'typescript';
 import {readFileSync,existsSync} from 'node:fs';
-function fixture({resetError=null,user={id:'verified-user'},updateError=null,origin='https://app.invalid'}={}){
+function fixture({resetError=null,user={id:'verified-user'},updateError=null,origin='https://app.invalid',claims={amr:[{method:'recovery',timestamp:Math.floor(Date.now()/1000)}]}}={}){
   const calls=[],exports={},path=new URL('../src/lib/auth/password-reset.ts',import.meta.url);
   if(!existsSync(path))return{calls,exports};
-  const deps={'@/lib/auth/redirect-origin':{authRedirectOrigin},'next-intl':englishIntl,'next-intl/server':englishIntlServer,
+  const deps={'@/lib/auth/recovery-session':{recoverySession},'@/lib/auth/redirect-origin':{authRedirectOrigin},'next-intl':englishIntl,'next-intl/server':englishIntlServer,
     'next/navigation':{redirect:url=>{throw Object.assign(Error('redirect'),{url});}},
     'next/headers':{headers:async()=>({get:key=>key==='origin'?origin:null})},
     '@/lib/supabase/server':{createClient:async signal=>{
@@ -17,6 +18,7 @@ function fixture({resetError=null,user={id:'verified-user'},updateError=null,ori
       return{auth:{
         resetPasswordForEmail:async(email,options)=>{calls.push(['reset',email,options]);return{error:resetError};},
         getUser:async()=>{calls.push(['user']);return{data:{user},error:null};},
+        getClaims:async()=>{calls.push(['claims']);return{data:{claims},error:null};},
         updateUser:async data=>{calls.push(['update',data]);return{error:updateError};},
       }};
     }},
@@ -27,7 +29,7 @@ function fixture({resetError=null,user={id:'verified-user'},updateError=null,ori
 const input=values=>{const f=new FormData();for(const[k,v]of Object.entries(values))f.set(k,v);return f;};
 test('reset request makes one provider call with same-origin callback and no account lookup',async()=>{const f=fixture();assert.equal(typeof f.exports.requestPasswordReset,'function','reset action must exist');await assert.rejects(f.exports.requestPasswordReset(input({email:' person@example.com ','h-captcha-response':'token'})),e=>{assert.equal(e.url,'/reset-password?sent=1');return true;});assert.equal(f.calls.length,1);assert.equal(f.calls[0][0],'reset');assert.equal(f.calls[0][1],'person@example.com');assert.equal(f.calls[0][2].redirectTo,'https://app.invalid/auth/password-reset');assert.equal(f.calls[0][2].captchaToken,'token');});
 test('email request failures are visible without raw provider details or automatic retry',async()=>{const f=fixture({resetError:{message:'PRIVATE'}});assert.equal(typeof f.exports.requestPasswordReset,'function');await assert.rejects(f.exports.requestPasswordReset(input({email:'person@example.com'})),e=>{assert.equal(new URL(e.url,'https://app.invalid').searchParams.get('error'),'The reset email could not be sent. Try again.');return true;});assert.equal(f.calls.length,1);});
-test('new password is written only for a verified session and success keeps that person signed in',async()=>{const f=fixture();assert.equal(typeof f.exports.updatePassword,'function');await assert.rejects(f.exports.updatePassword(input({password:'New-password-123!'})),e=>e.url==='/');assert.deepEqual(JSON.parse(JSON.stringify(f.calls)),[['user'],['update',{password:'New-password-123!'}]]);const denied=fixture({user:null});await assert.rejects(denied.exports.updatePassword(input({password:'New-password-123!'})),e=>new URL(e.url,'https://app.invalid').pathname==='/reset-password');assert.equal(denied.calls.some(c=>c[0]==='update'),false);});
+test('new password is written only for a verified recovery session and success keeps that person signed in',async()=>{const f=fixture();assert.equal(typeof f.exports.updatePassword,'function');await assert.rejects(f.exports.updatePassword(input({password:'New-password-123!'})),e=>e.url==='/');assert.deepEqual(JSON.parse(JSON.stringify(f.calls)),[['user'],['claims'],['update',{password:'New-password-123!'}]]);const denied=fixture({user:null});await assert.rejects(denied.exports.updatePassword(input({password:'New-password-123!'})),e=>new URL(e.url,'https://app.invalid').pathname==='/reset-password');assert.equal(denied.calls.some(c=>c[0]==='update'),false);});
 test('weak passwords and missing origin fail before a provider write',async()=>{for(const kind of['weak','origin']){const f=fixture({origin:null});const method=kind==='weak'?'updatePassword':'requestPasswordReset';assert.equal(typeof f.exports[method],'function');await assert.rejects(f.exports[method](input(kind==='weak'?{password:'short'}:{email:'person@example.com'})));assert.equal(f.calls.length,0);}});
 
 function callbackFixture({redirectType='recovery',error=null,throws=false}={}){
