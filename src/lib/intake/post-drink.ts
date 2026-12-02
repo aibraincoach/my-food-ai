@@ -31,8 +31,7 @@ export function parseDrinkInput(body: unknown): DrinkInput | null {
   return null;
 }
 
-export async function postDrink(admin: SupabaseClient, userId: string, input: DrinkInput, tz: string, operation:{id:string;key:string;eatenAt:string}): Promise<{ postId: string; drink: DrinkCardData | null }> {
-  const eatenAt = operation.eatenAt;
+export async function resolveDrinkFacts(admin:SupabaseClient,input:DrinkInput):Promise<{nutrition:Record<string,unknown>;caffeineMg:number}>{
   let nutrition: Record<string, unknown> = { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fibre_g: 0, sugar_g: 0, sodium_mg: 0,
     micronutrients: [{ nutrientId: 1051, nutrientName: "Water", unitName: "G", value: input.ml, basis: "portion" }], source_ref: "user:drink-tile" };
   let caffeineMg=input.caffeineMg;
@@ -63,6 +62,12 @@ export async function postDrink(admin: SupabaseClient, userId: string, input: Dr
       micronutrients: [...n.micronutrients.filter(row => (row as { nutrientId?: number }).nutrientId !== 1057),
         { nutrientId: 1057, nutrientName: "Caffeine", unitName: "MG", value: input.caffeineMg, basis: "portion" }], source_ref: n.sourceRef };
   }
+  return {nutrition,caffeineMg};
+}
+
+export async function postDrink(admin: SupabaseClient, userId: string, input: DrinkInput, tz: string, operation:{id:string;key:string;eatenAt:string}): Promise<{ postId: string; drink: DrinkCardData | null }> {
+  const eatenAt = operation.eatenAt;
+  const {nutrition,caffeineMg}=await resolveDrinkFacts(admin,input);
   const { data, error } = await admin.rpc("publish_drink_operation", { p_operation_id:operation.id,p_request_key:operation.key,p_user_id: userId, p_eaten_at: eatenAt,
     p_kind: input.kind, p_ml: input.ml, p_label: input.label, p_caffeine_mg: caffeineMg, p_nutrition: nutrition });
   if(error)throw Object.assign(new Error("The drink could not be saved."),{code:error.code});

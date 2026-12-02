@@ -22,12 +22,14 @@ export async function POST(request: Request, {params}:{params:Promise<{id:string
   // Re-running analyze after an edit would discard the user's corrected items.
   // A fresh correction job reads its durable applied-message cursor itself.
   const previous=failed.data?.payload;
-  const removal=kind==='recompute'&&(previous?.reason==='media_removed'||previous?.reason==='correction_reverted')?{
+  const retryPayload=kind==='recompute'&&(previous?.reason==='media_removed'||previous?.reason==='correction_reverted')?{
     reason:previous.reason,...(typeof previous.comment_id==='string'?{comment_id:previous.comment_id}:{}),
     ...(typeof previous.media_position==='number'?{media_position:previous.media_position}:{}),
     ...(previous.removal_rebuilt===true?{removal_rebuilt:true}:{}),
+  }:kind==='recompute'&&previous?.reason==='drink_sync'&&previous?.saved_copy_repair===true?{
+    reason:'drink_sync',saved_copy_repair:true,owner_id:user.id,saved_copy_sheets:Array.isArray(previous.saved_copy_sheets)?previous.saved_copy_sheets:[],
   }:undefined;
-  const result=await enqueueRetry(admin,{postId:id,userId:user.id,kind,payload:removal});
+  const result=await enqueueRetry(admin,{postId:id,userId:user.id,kind,payload:retryPayload});
   if(result==="conflict") return NextResponse.json({message_code: "route_f30eb3fa7754"},{status:409});
   if(result==="error") return NextResponse.json({message_code: "route_4281763f5e8f"},{status:500});
   after(async()=>{await fetch(new URL("/api/jobs/tick",request.url),{cache:"no-store",signal:AbortSignal.timeout(10000)});});
