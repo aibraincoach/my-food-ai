@@ -1,0 +1,56 @@
+[
+  {
+    "key": "support.historyUnavailable",
+    "en": "The technical history could not be read. Nothing was sent.",
+    "ja": "技術的な履歴を読み取れませんでした。何も送信されていません。",
+    "after": "技術的な履歴を読み込めませんでした。何も送信されていません。"
+  },
+  {
+    "key": "api.route_077b160e9e33",
+    "en": "Meals could not be read",
+    "ja": "食事を読み取れませんでした",
+    "after": "食事を読み込めませんでした"
+  },
+  {
+    "key": "api.route_1e0443a0f2c1",
+    "en": "The meal could not be read",
+    "ja": "食事を読み取れませんでした",
+    "after": "食事を読み込めませんでした"
+  },
+  {
+    "key": "api.route_430f651d1ea0",
+    "en": "The meal thread could not be read",
+    "ja": "食事のスレッドを読み取れませんでした",
+    "after": "食事のスレッドを読み込めませんでした"
+  },
+  {
+    "key": "api.route_b91d61a2bc90",
+    "en": "The meal could not be read.",
+    "ja": "食事を読み取れませんでした。",
+    "after": "食事を読み込めませんでした。"
+  },
+  {
+    "key": "postMenu.productCorrectionFailed",
+    "en": "The correction could not be saved.",
+    "ja": "修正を保存できませんでした。",
+    "after": "修正内容を保存できませんでした。"
+  },
+  {
+    "key": "api.route_57691a365e05",
+    "en": "The correction could not be saved",
+    "ja": "修正を保存できませんでした",
+    "after": "修正内容を保存できませんでした"
+  },
+  {
+    "key": "api.route_a3e13a2f5f70",
+    "en": "The correction could not be saved. Reload the photo draft and try again.",
+    "ja": "修正を保存できませんでした。写真の下書きを再読み込みして、もう一度お試しください。",
+    "after": "修正内容を保存できませんでした。写真の下書きを再読み込みして、もう一度お試しください。"
+  },
+  {
+    "key": "api.route_f050ad5fac73",
+    "en": "The correction could not be saved.",
+    "ja": "修正を保存できませんでした。",
+    "after": "修正内容を保存できませんでした。"
+  }
+]
