@@ -1,7 +1,7 @@
 import {abortSignals} from '@/lib/cancellation';
 import { recordCall, type CallKind } from "@/lib/trace/record";
 import OpenAI from "openai";
-import { ApiError, isRetriable } from "@/lib/worker/errors";
+import { ApiError, isRetriable, ioError } from "@/lib/worker/errors";
 import { workerDeadlineSignal } from "@/lib/worker/budget";
 
 export function abortableDelay(milliseconds:number,signal?:AbortSignal):Promise<void> {
@@ -32,19 +32,18 @@ export const META_API_BASE_URL = process.env.MODEL_API_BASE_URL || "https://api.
 export function metaApiKey(): string {
   const key = process.env.MODEL_API_KEY;
   if (!key) {
-    throw new Error("meta: MODEL_API_KEY is not set.");
+    throw ioError("Model service is not configured.", undefined, 503);
   }
   return key;
 }
 
-export class MetaApiError extends ApiError {
+export class MetaApiError extends ApiError<number | undefined> {
   readonly code: string | undefined;
   readonly responseBodyReceived: boolean;
-
   httpStatus?: number;
+  transportRetriable?: boolean;
 
-  // status classifies internal failures; only observed HTTP errors set httpStatus.
-  constructor(status: number, message: string, code?: string, body?: string) {
+  constructor(status: number | undefined, message: string, code?: string, body?: string) {
     super(status, body ?? "", message);
     this.name = "MetaApiError";
     this.code = code;
@@ -58,6 +57,22 @@ export function httpMetaError(status: number, message: string, code?: string, bo
   const error = new MetaApiError(status, message, code, body);
   return Number.isInteger(status) && status >= 400 && status <= 599
     ? Object.assign(error, {httpStatus: status}) : error;
+}
+
+// Normalize at the provider boundary. Never copy SDK messages, bodies or causes.
+export function modelBoundaryError(error: unknown): MetaApiError {
+  if (error instanceof MetaApiError) return error;
+  const status = typeof error === "object" && error !== null && Object.hasOwn(error, "status")
+    ? (error as {status?: unknown}).status : undefined;
+  if (typeof status === "number" && Number.isInteger(status) && status >= 400 && status <= 599)
+    return new MetaApiError(status, "meta: analysis request failed.");
+  return Object.assign(new MetaApiError(undefined, "meta: analysis transport failed."),
+    {transportRetriable: isRetriable(error)});
+}
+
+export function storedModelFailure(error: MetaApiError): string {
+  return error.status === undefined ? "meta: analysis request failed (transport)."
+    : `meta: analysis request failed (status ${error.status}).`;
 }
 
 function errorCode(payload: unknown): string | undefined {
@@ -225,10 +240,18 @@ export async function createResponse(
   const kind: CallKind = format === "label" ? "spark_label" : format === "remainder" ? "spark_remainder" : format === "correct" ? "spark_correct" : format === "same_meal" ? "spark_same_meal" : (format === "search" || format === "search_query" || format === "mext_reference") ? "spark_search" : "spark_identify";
   // Keep the count first so it survives the bounded request-text trace. Never send it to the provider.
   return recordCall(kind, {empty404_retries: options.empty404Retries ?? 0, ...body}, async () => {
-    const response = await metaFetch("/responses", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal:options.signal,
-    }, format === "identify" ? IDENTIFY_TIMEOUT_MS : TIMEOUT_MS);
-    const out = readResponseOutput(await response.json());
+    // Configuration is ours; keep it outside the provider-error boundary.
+    metaApiKey();
+    let response: Response;
+    try {
+      response = await metaFetch("/responses", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal:options.signal,
+      }, format === "identify" ? IDENTIFY_TIMEOUT_MS : TIMEOUT_MS);
+    } catch (error) { throw modelBoundaryError(error); }
+    let payload: unknown;
+    try { payload = await response.json(); }
+    catch { throw new MetaApiError(502, "meta: invalid response JSON."); }
+    const out = readResponseOutput(payload);
     options.validate?.(out);
     return out;
   }, (out) => ({ text: out.outputText, usage: out.usage }));

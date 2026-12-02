@@ -11,7 +11,7 @@ import {
 } from "@meta-sam/parser";
 import {
   MetaApiError,
-  httpMetaError,
+  modelBoundaryError,
   createMetaClient,
 } from "./client";
 
@@ -30,19 +30,6 @@ export interface FoodRegion {
   raster: Uint8Array;
   rasterWidth: number;
   rasterHeight: number;
-}
-
-function toMetaApiError(error: unknown, fallback: string): MetaApiError {
-  if (error instanceof MetaApiError) return error;
-  const status =
-    typeof (error as { status?: unknown }).status === "number"
-      ? ((error as { status: number }).status as number)
-      : 500;
-  const message =
-    error instanceof Error ? error.message : fallback;
-  return error instanceof APIError && typeof error.status === "number"
-    ? httpMetaError(error.status, `sam: ${message}`)
-    : new MetaApiError(status, `sam: ${message}`);
 }
 
 function identityNumber(identity: string): number | null {
@@ -80,7 +67,7 @@ async function segmentFoodRegionsRaw(
       metadata: { mask_encoding: "one_bit", include_confidence: "true" },
     });
   } catch (error) {
-    throw toMetaApiError(error, "segmentation request failed.");
+    throw modelBoundaryError(error);
   }
   let result;
   try {
@@ -90,7 +77,7 @@ async function segmentFoodRegionsRaw(
     }
     result = await parsed.finalResult;
   } catch (error) {
-    throw toMetaApiError(error, "segmentation stream failed.");
+    throw modelBoundaryError(error);
   }
   if (result.outcome.status !== "completed") {
     throw new MetaApiError(500, "sam: stream ended incomplete.");
