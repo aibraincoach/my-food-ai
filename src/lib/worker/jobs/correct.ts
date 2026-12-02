@@ -1,4 +1,4 @@
-import {resolveDrinkVolumeNutrition} from '@/lib/fdc/drink-volume-nutrition';
+import {resolveDrinkVolumeNutrition,matchedDrinkVolume} from '@/lib/fdc/drink-volume-nutrition';
 import {photoDrinkVolume as drinkVolume} from '@/lib/intake/drink-volume';
 import {itemAppName} from '@/lib/nutrition/app-name';
 import {readWineCorrection,exactWineCorrections} from '@/lib/intake/wine-correction';
@@ -143,7 +143,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
    if(retained&&(!nutritionUnavailable(retained)||itemAppName({...retained,name:item.name})!==null))nutrition=retained;
    else {
    const match=await resolveFoodMatchDetailed(admin,item.name,context.caption??'',signal,{approximate:true,allowVolume:drinkVolume(item.portion_text)!==null});
-   const ml=drinkVolume(item.portion_text);
+   const ml=matchedDrinkVolume(item.name,item.portion_text,match.food?.foodCategory??match.unavailable?.foodCategory);
    const volume=ml===null?null:await resolveDrinkVolumeNutrition(admin,match.food,ml,match.unavailable,signal);
    if(volume)item.portion_grams=volume.grams;
    const n=volume?.scaled??scaleNutrition(match.food,item.portion_grams,match.unavailable);

@@ -1,9 +1,14 @@
+import {isDrinkItem} from '@/lib/intake/drinks-from-items';
+import {photoDrinkVolume} from '@/lib/intake/drink-volume';
 import {TEA_REFERENCES} from '@/lib/intake/tea-references';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {getFoodById,type FdcFood} from './client';
 import {nutritionBasis,scaleNutrition} from './nutrients';
 import type {UnavailableReason} from './unavailable';
 import {gramsFromDeclaredPortion} from '@/lib/nutrition/units';
+export function matchedDrinkVolume(name:string,portionText:string|null|undefined,foodCategory?:string|null):number|null{
+ return isDrinkItem({name,food_category:foodCategory})?photoDrinkVolume(portionText):null;
+}
 // The #1508 parser and full-record reader are the only ml -> g path. A search
 // result or estimate alone never supplies an implicit beverage density.
 export async function resolveDrinkVolumeNutrition(admin:SupabaseClient,food:FdcFood|null,ml:number,unavailable:UnavailableReason|null=null,signal?:AbortSignal){

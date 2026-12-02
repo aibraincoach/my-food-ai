@@ -1,4 +1,4 @@
-import {resolveDrinkVolumeNutrition} from '@/lib/fdc/drink-volume-nutrition';
+import {resolveDrinkVolumeNutrition,matchedDrinkVolume} from '@/lib/fdc/drink-volume-nutrition';
 import {photoDrinkVolume as drinkVolume} from '@/lib/intake/drink-volume';
 import {resolveWineNutrition} from './wine';
 import type {WineLabel} from '@/lib/intake/wine-label';
@@ -101,7 +101,7 @@ export async function persistAnalysis(
       nutrition={calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:'wine',resolution:result.resolution};
     }else{
       const match=await resolveFoodMatchDetailed(admin,row.name,context.caption??"",signal,{approximate:true,allowVolume:drinkVolume(row.portionText)!==null});
-      const ml=drinkVolume(row.portionText);
+      const ml=matchedDrinkVolume(row.name,row.portionText,match.food?.foodCategory??match.unavailable?.foodCategory);
       const volume=ml===null?null:await resolveDrinkVolumeNutrition(admin,match.food,ml,match.unavailable,signal);
       if(volume)row.portionGrams=volume.grams;
       const scaled=volume?.scaled??scaleNutrition(match.food,row.portionGrams,match.unavailable);

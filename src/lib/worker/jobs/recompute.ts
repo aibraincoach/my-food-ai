@@ -1,4 +1,4 @@
-import {resolveDrinkVolumeNutrition} from '@/lib/fdc/drink-volume-nutrition';
+import {resolveDrinkVolumeNutrition,matchedDrinkVolume} from '@/lib/fdc/drink-volume-nutrition';
 import {photoDrinkVolume} from '@/lib/intake/drink-volume';
 import {itemAppName} from '@/lib/nutrition/app-name';
 import { flushJobTraces } from "@/lib/trace/batch";
@@ -53,7 +53,7 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
       // its name cannot do better (a label's 140 kcal became NULL under the name "Packaged food"), so it is kept as it is.
       if (retained && (!nutritionUnavailable(retained) || itemAppName({...retained,name:item.name})!==null || PACKAGE_SOURCE.test(retained.source_ref ?? ""))) return {...retained,post_item_id:item.id};
       const match = await resolveFoodMatchDetailed(admin,item.name,context.caption??"",signal,{approximate:true,allowVolume:photoDrinkVolume(item.portion_text)!==null});
-      const ml=photoDrinkVolume(item.portion_text);
+      const ml=matchedDrinkVolume(item.name,item.portion_text,match.food?.foodCategory??match.unavailable?.foodCategory);
       const volume=ml===null?null:await resolveDrinkVolumeNutrition(admin,match.food,ml,match.unavailable,signal);
       const n = volume?.scaled??scaleNutrition(match.food, item.portion_grams == null ? null : toNumber(item.portion_grams), match.unavailable);
       return {
