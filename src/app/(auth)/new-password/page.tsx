@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {Suspense} from 'react';
 import {connection} from 'next/server';
 import {createClient} from '@/lib/supabase/server';
+import {recoverySession} from '@/lib/auth/recovery-session';
 import {updatePassword} from '@/lib/auth/password-reset';
 import {Button} from '@/components/ui/Button';
 import {AuthField} from '../_components/AuthField';
@@ -19,10 +20,12 @@ async function NewPasswordContent({searchParams}:Props){
   const {error}=await searchParams;
   const supabase=await createClient(AbortSignal.timeout(8000));
   const {data:{user},error:identityError}=await supabase.auth.getUser();
+  const {data:claimsData,error:claimsError}=await supabase.auth.getClaims();
+  const validRecovery=user&&!identityError&&!claimsError&&recoverySession(claimsData?.claims);
   return <AuthShell>
     <AuthBackRow href="/welcome">{t('signIn')}</AuthBackRow>
     <AuthHeader title={t('choosePassword')} align="start"/>
-    {!user||identityError?<>
+    {!validRecovery?<>
       <AuthErrorBanner>{t('invalidReset')}</AuthErrorBanner>
       <Link href="/reset-password" className="inline-flex min-h-tap items-center text-body underline">{t('requestLink')}</Link>
     </>:<form action={updatePassword} className="flex flex-1 flex-col gap-4">

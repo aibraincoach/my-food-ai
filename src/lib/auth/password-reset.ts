@@ -4,6 +4,7 @@ import {getTranslations} from 'next-intl/server';
 import {headers} from 'next/headers';
 import {redirect} from 'next/navigation';
 import {createClient} from '@/lib/supabase/server';
+import {recoverySession} from '@/lib/auth/recovery-session';
 import {authRedirectOrigin} from '@/lib/auth/redirect-origin';
 
 function fail(path:string,message:string):never{
@@ -40,7 +41,8 @@ export async function updatePassword(form:FormData):Promise<void>{
     const supabase=await createClient(AbortSignal.timeout(8000));
     const {data:{user},error:identityError}=await supabase.auth.getUser();
     if(identityError)throw identityError;
-    if(!user)missingUser=true;
+    const {data:claimsData,error:claimsError}=await supabase.auth.getClaims();
+    if(!user||claimsError||!recoverySession(claimsData?.claims))missingUser=true;
     else{
       const {error}=await supabase.auth.updateUser({password});
       failed=Boolean(error);
