@@ -25,3 +25,5 @@ The focused red run failed on the previous terminology; the subsequent green run
 Label, barcode and camera visual-reading language is preserved. Existing label-error goldens retain 「ラベルを読み取れませんでした」; the held wine implementation is not introduced or exercised by this main-based packet.
 
 The focused run used one worker, 192 MiB heap, nice 19, core 0 and the shared heavy lock. Start load was 1.43 with 10.34 GiB available; it completed in about four seconds with cleanup confirmed. No measurements, provider calls, production reads or database changes were made. Vercel supplies the full build gate; local validation is scoped to the focused tests.
+
+Review follow-up: the initial 17-test selection missed the historical API-message-move suite. Its JA expectations failed for two newly adopted values. A focused red run reproduced the failure; adding the two values to its existing approvedCopy overrides preserves the original snapshot. The focused green run passed all four migration tests. The previous 17 passing tests remain recorded; the follow-up changes only test expectations, not catalog or product code.
