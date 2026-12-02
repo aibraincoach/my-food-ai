@@ -21,7 +21,7 @@ already shown questions alone, deterministic filter/no prompt change. The
 filter adds database reads only when a named clarification exists; no model
 request, schema migration or background re-check is added.
 
-Validation in progress: six pure/query tests passed after missing-module red
+Validation: six pure/query tests passed after missing-module red
 checks. A disposable PostgreSQL/PostgREST test passed ownership, time window,
 deletion, current-item and old-question preservation checks. A separate pipeline
 test passed the five plan cases using real analyzePost, real persistence RPCs
@@ -31,8 +31,8 @@ It verified one identify per case, no extra food, no needs-reply push for the
 known sitting, retained questions/pushes for unknown/outside/other-owner food,
 and held No-food. The temporary database and synthetic records were removed.
 
-Browser, type, lint, build and reviewer results are recorded with the packet.
+Chromium156 and WebKit27.2 each passed the known/unknown display cases at390×844. Full TypeScript and scoped lint passed; Vercel built the initial product head. The reviewer found no product blockers; the database-name guard finding was corrected to require the standard disposable marker and loopback URLs, accepting the default postgres database name. Eight isolated guard checks accepted that default and rejected missing-marker/remote cases. The remaining limits are carried to the planner.
 The browser fixture uses the actual Home NeedsInputStrip with persisted pipeline
 row projections and scripted auth/API. It proves component display, not the
 full signed-in Home application, answer/dismiss actions or a physical phone.
-No production or real model access is part of this packet.
+No production or real model access is part of this packet. Whole-word containment can match a short food inside a compound (milk in coconut milk, rice in rice cake). Greedy final-es/s stripping also misses some singular/plural pairs (cookie/cookies). These deterministic-matching limits retain the adopted simple rule; no semantic classifier is added.

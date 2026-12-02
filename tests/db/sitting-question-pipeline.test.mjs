@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import ts from 'typescript';import {createRequire} from 'node:module';import {spawnSync} from 'node:child_process';import {createClient} from '@supabase/supabase-js';import webpush from 'web-push';import {startFakeMeta} from '../fake-meta/server.mjs';
-const endpoint=process.env.NEXT_PUBLIC_SUPABASE_URL,database=process.env.SUPABASE_DB_URL;assert.equal(new URL(endpoint).hostname,'127.0.0.1');assert.match(database,/\/sitting1223_[a-z0-9_]+\?/);
+assert.equal(process.env.MFA_TEST_DISPOSABLE,'1','disposable stack marker required');
+const endpoint=process.env.NEXT_PUBLIC_SUPABASE_URL,database=process.env.SUPABASE_DB_URL;assert.equal(new URL(endpoint).hostname,'127.0.0.1');assert.ok(['127.0.0.1','localhost','[::1]'].includes(new URL(database).hostname),'disposable loopback database required');
 const sql=input=>{const r=spawnSync('/usr/bin/psql',[database,'-XqAt','-v','ON_ERROR_STOP=1'],{input,encoding:'utf8',timeout:10000});assert.equal(r.status,0,r.stderr);return r.stdout.trim();};
 const owner='12231000-0000-4000-8000-000000000001',other='12231000-0000-4000-8000-000000000002',fries='12231000-0000-4000-8000-000000000003',wings='12231000-0000-4000-8000-000000000004';
 const checked=r=>{assert.equal(r.error,null,JSON.stringify(r.error));return r.data;};

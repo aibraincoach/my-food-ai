@@ -1,7 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';import {createClient} from '@supabase/supabase-js';
 import {filterQuestionFromSitting} from '../../src/lib/pipeline/sitting-question-read.ts';
+assert.equal(process.env.MFA_TEST_DISPOSABLE,'1','disposable stack marker required');
 const endpoint=process.env.NEXT_PUBLIC_SUPABASE_URL,database=process.env.SUPABASE_DB_URL;
-assert.equal(new URL(endpoint).hostname,'127.0.0.1');assert.match(database,/\/sitting1223_[a-z0-9_]+\?/);
+assert.equal(new URL(endpoint).hostname,'127.0.0.1');assert.ok(['127.0.0.1','localhost','[::1]'].includes(new URL(database).hostname),'disposable loopback database required');
 const sql=input=>{const r=spawnSync('/usr/bin/psql',[database,'-XqAt','-v','ON_ERROR_STOP=1'],{input,encoding:'utf8',timeout:10000});assert.equal(r.status,0,r.stderr);return r.stdout.trim();};
 const owner='12230000-0000-4000-8000-000000000001',other='12230000-0000-4000-8000-000000000002',fries='12230000-0000-4000-8000-000000000003',wings='12230000-0000-4000-8000-000000000004',burger='12230000-0000-4000-8000-000000000005';
 const requests=[];const admin=createClient(endpoint,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false},global:{fetch:async(...args)=>{requests.push(new URL(args[0]));return fetch(...args);}}});
