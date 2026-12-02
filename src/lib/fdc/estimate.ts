@@ -1,3 +1,4 @@
+import {resolutionBudgetError} from "./resolution-budget";
 import type { FdcFood } from "./client";
 import { createResponse, MetaApiError } from "@/lib/meta/client";
 import { recordCall } from "@/lib/trace/record";
@@ -20,7 +21,7 @@ export async function estimateFood(name: string, caption: string, signal?: Abort
   return recordCall("fdc", { event: "food_estimate", name }, async () => {
     let result: Awaited<ReturnType<typeof createResponse>> | undefined;
     for (const maxOutputTokens of OUTPUT_TOKENS) {
-      if (signal?.aborted) throw new MetaApiError(503, "Food resolution budget was exhausted.");
+      if (signal?.aborted) throw resolutionBudgetError();
       result = await createResponse({ model: "muse-spark-1.3", reasoning: { effort: "low" }, instructions: ESTIMATE_INSTRUCTIONS,
         input: [{ role: "user", content: [{ type: "input_text", text: JSON.stringify({ name, caption }) }] }],
         text: { format: { type: "json_schema", name: "nutrition_estimate", strict: true, schema: SCHEMA } },
