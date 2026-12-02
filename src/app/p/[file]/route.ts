@@ -1,5 +1,4 @@
 import {createAdminClient} from '@/lib/supabase/admin';
-import {reserveFeedPhoto} from '@/lib/posts/feed-photo';
 
 import {storedSharpPhoto} from '@/lib/posts/stored-photo';
 
@@ -23,19 +22,12 @@ export async function GET(request: Request, context: {params: Promise<{file: str
     const {data: post, error: postError} = await admin.from('posts').select('deleted_at').eq('id', photo.post_id).maybeSingle();
     if (postError) return fail(503);
     if (!post || post.deleted_at) return fail(404);
-    const release = reserveFeedPhoto();
-    if (!release) return fail(503);
-    try {
-      let output: Buffer;
-      try {
-        output=await storedSharpPhoto(admin,photo.storage_path,Number(width),{apikey: process.env.SUPABASE_SECRET_KEY!, Authorization: `Bearer ${process.env.SUPABASE_SECRET_KEY!}`},signal);
-        if(signal.aborted)return fail(503);
-      } catch { return fail(503); }
-      return new Response(new Uint8Array(output), {headers: {
-        'Content-Type': 'image/webp',
-        'Cache-Control': 'public, max-age=31536000, s-maxage=86400, immutable',
-        'X-Content-Type-Options': 'nosniff',
-      }});
-    } finally { release(); }
+    const output=await storedSharpPhoto(admin,photo.storage_path,Number(width),{apikey:process.env.SUPABASE_SECRET_KEY!,Authorization:`Bearer ${process.env.SUPABASE_SECRET_KEY!}`},signal);
+    signal.throwIfAborted();
+    return new Response(new Uint8Array(output), {headers: {
+      'Content-Type': 'image/webp',
+      'Cache-Control': 'public, max-age=31536000, s-maxage=86400, immutable',
+      'X-Content-Type-Options': 'nosniff',
+    }});
   } catch { return fail(503); }
 }
