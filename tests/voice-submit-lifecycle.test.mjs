@@ -1,3 +1,4 @@
+import * as audioLevels from '../src/lib/audio/level.ts';
 import * as displayErrors from '../src/i18n/display-error.ts';
 import * as readingFormat from '../src/i18n/format.ts';
 import {servingsMessageValues} from '../src/i18n/servings.ts';
@@ -21,7 +22,7 @@ function harness(component,{desktop=false,reject=false}={}){
   if(cache[name])return cache[name];const exports={};cache[name]=exports;
   const code=ts.transpileModule(readFileSync(new URL('../src/components/'+name+'.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
   const fallback=new Proxy({},{get:(_,key)=>key==='__esModule'?true:key==='DRINK_TILES'?[]:key==='TILE_SIZES'?[]:()=>null});
-  vm.runInNewContext(code,{exports,console,Blob,FormData,AbortController,AbortSignal,Float32Array,crypto,Date,Intl,Event,CustomEvent,requestAnimationFrame:()=>1,cancelAnimationFrame(){},setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout(){},window:{AudioContext:true,addEventListener(){},removeEventListener(){},dispatchEvent(){},setTimeout:()=>1,clearTimeout(){}},navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){stopped++;}}]})}},AudioContext:class{sampleRate=16000;audioWorklet={addModule:async()=>{}};destination={};async resume(){}async close(){}createMediaStreamSource(){return{connect(){}};}},AudioWorkletNode:class{constructor(){worklets.push(this);}port={postMessage(){}};connect(){}disconnect(){}},fetch:async(url,init)=>{if(url==='/api/transcribe'){requests.push(init);return response;}return Response.json({rows:[],counts:[],usualMl:[]});},Response,require(id){
+  vm.runInNewContext(code,{exports,console,Blob,FormData,AbortController,AbortSignal,Float32Array,crypto,Date,Intl,Event,CustomEvent,requestAnimationFrame:()=>1,cancelAnimationFrame(){},setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout(){},window:{AudioContext:true,addEventListener(){},removeEventListener(){},dispatchEvent(){},setTimeout:()=>1,clearTimeout(){}},navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){stopped++;}}]})}},AudioContext:class{sampleRate=16000;audioWorklet={addModule:async()=>{}};destination={};async resume(){}async close(){}createMediaStreamSource(){return{connect(){},disconnect(){}};}createAnalyser(){return{fftSize:512,getFloatTimeDomainData(data){data.fill(.1);},disconnect(){}};}},AudioWorkletNode:class{constructor(){worklets.push(this);}port={postMessage(){}};connect(){}disconnect(){}},fetch:async(url,init)=>{if(url==='/api/transcribe'){requests.push(init);return response;}return Response.json({rows:[],counts:[],usualMl:[]});},Response,require(id){
  if(id==='@/i18n/display-error')return displayErrors;
  if(id==='next-intl')return englishIntl;
  if(id==='next-intl/server')return englishIntlServer;
@@ -34,6 +35,7 @@ function harness(component,{desktop=false,reject=false}={}){
    if(id==='react')return hooks;if(id==='react/jsx-runtime')return{jsx,jsxs:jsx};
    if(id==='@/components/VoiceButton')return load('VoiceButton');if(id==='@/components/VoiceRecorder')return load('VoiceRecorder');
    if(id==='@/lib/audio/wav-encoder')return{encodeWav:()=>new Uint8Array(100)};
+   if(id==='@/lib/audio/level')return audioLevels;
    if(id==='@/lib/audio/limits')return{MAX_RECORDING_SECONDS:120};
    if(id==='@/lib/ui/use-desktop')return{useDesktop:()=>desktop};
    if(id==='./ComposerDrinks')return{useComposerDrinks:()=>({saving:false,active:drinkActive,button:'Post drink',disabled:false})};

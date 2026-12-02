@@ -512,7 +512,9 @@
     "decoderLoading": "スキャナーはまだ読み込み中です。しばらくしてからもう一度お試しください。",
     "decoderSlow": "スキャナーの処理が時間内に終わりませんでした。もう一度お試しください。",
     "decoderLoadFailed": "スキャナーを読み込めませんでした。写真をもう一度選択してください。",
-    "cameraChoiceTemporary": "このカメラの選択は、アプリを再読み込みすると失われます。"
+    "cameraChoiceTemporary": "このカメラの選択は、アプリを再読み込みすると失われます。",
+    "startingMicrophone": "マイクを起動しています…",
+    "microphoneLevel": "マイクの音量"
   },
   "feed": {
     "loading": "フィードを読み込み中…",
