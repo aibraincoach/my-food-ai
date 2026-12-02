@@ -2,9 +2,9 @@ import { APIConnectionTimeoutError } from "openai/core/error";
 
 // HTTP clients preserve the response body for diagnostics without exposing it
 // in the message shown on the post.
-export class ApiError extends Error {
+export class ApiError<Status extends number | undefined = number> extends Error {
   constructor(
-    readonly status: number,
+    readonly status: Status,
     readonly body: string,
     message = `API request failed with ${status}.`
   ) {
@@ -27,11 +27,12 @@ export function isRetriable(error: unknown): boolean {
     seen.add(error);
     // The SDK timeout class has name="Error" and no cause/status.
     if (httpStatus === undefined && error instanceof APIConnectionTimeoutError) return true;
-    const value = error as { status?: unknown; name?: unknown; code?: unknown; cause?: unknown; originalError?: unknown };
+    const value = error as { status?: unknown; name?: unknown; code?: unknown; cause?: unknown; originalError?: unknown; transportRetriable?: unknown };
     // Stale state is final, including when wrapped by an HTTP or SDK error.
     if (value.code === "PT409") return false;
     if (value.code === "40P01") return true;
     if (httpStatus === undefined && typeof value.status === "number") httpStatus = value.status;
+    if (httpStatus === undefined && value.name === "MetaApiError" && typeof value.transportRetriable === "boolean") return value.transportRetriable;
     if (httpStatus === undefined && (value.name === "AbortError" || value.name === "TimeoutError"
       || (typeof value.code === "string" && TIMEOUT_CODES.has(value.code)))) return true;
     // Supabase StorageUnknownError retains fetch failures as originalError.

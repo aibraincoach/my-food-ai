@@ -36,7 +36,7 @@ export async function createOpenResponse(body:Record<string,unknown>,validate?:(
   const send=(jsonObject:boolean)=>fetchWithRetry(`${openBaseUrl()}/chat/completions`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(openRequest(body,jsonObject)),signal:deadline},OPEN_IDENTIFY_TIMEOUT_MS,key,0);
   try {response=await send(false);} catch(error) {
    // Only a structured-format rejection warrants a JSON-object retry.
-   if(!(error instanceof MetaApiError)||![400,422].includes(error.status)||!/response_format|json_schema|structured/i.test(error.body))throw error;
+   if(!(error instanceof MetaApiError)||![400,422].includes(error.status ?? 0)||!/response_format|json_schema|structured/i.test(error.body))throw error;
    response=await send(true);
   }
   const out=readOpenResponse(await response.json());validate?.(out);return out;

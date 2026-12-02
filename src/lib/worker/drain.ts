@@ -1,3 +1,4 @@
+import {MetaApiError, storedModelFailure} from "@/lib/meta/client";
 import { FdcRateLimited } from "@/lib/fdc/client";
 import { traceContext } from "@/lib/trace/context";
 import { ioError } from "@/lib/worker/errors";
@@ -41,7 +42,7 @@ export async function drainOnce(admin: SupabaseClient, handlers: JobHandlers = j
     // attempts was incremented by claim_job; the third retriable error is final.
     const { error, status } = await admin.rpc("fail_job", {
       p_job_id: job.id,
-      p_message: e instanceof Error && e.name === "MetaApiError" ? "meta: analysis request failed." : e instanceof Error ? e.message : "worker error.",
+      p_message: e instanceof MetaApiError ? storedModelFailure(e) : e instanceof Error ? e.message : "worker error.",
       p_retriable: isRetriable(e),
     });
     if (error) throw ioError(`fail_job failed: ${error.message}`, error, status);
