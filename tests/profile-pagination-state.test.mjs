@@ -13,3 +13,7 @@ test('ordinary modal SSR keeps loaded pages; mutation resets pages and rejects a
  p.intersect();const old=p.requests.at(-1);p.event('post-deleted');assert.equal(old.options.signal.aborted,true,'abort at mutation, before SSR response');const refreshed={...first,posts:[...first.posts]};p.render(refreshed);node=p.render(refreshed);assert.equal(node.props.posts.length,1);assert.equal(old.options.signal.aborted,true);
  old.resolve({ok:true,json:async()=>({posts:[{id:'stale'}],next:null})});await new Promise(resolve=>setImmediate(resolve));node=p.render(refreshed);assert.deepEqual(Array.from(node.props.posts,post=>post.id),['1']);
 });
+
+test('a background progress event without an SSR refresh cannot freeze Profile paging',async()=>{
+ const p=grid(),first={posts:[{id:'1'}],next:'cursor1'};p.render(first);p.event('post-readiness');p.render(first);p.intersect();assert.equal(p.requests.length,1,'next page is still requested after the event');await p.page([{id:'2'}],null);const node=p.render(first);assert.deepEqual(Array.from(node.props.posts,post=>post.id),['1','2']);
+});
