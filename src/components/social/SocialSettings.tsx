@@ -38,6 +38,6 @@ export default function SocialSettings({handle,showSocial,defaultVisibility,conn
    <p className="text-meta text-muted">{t('photoAddressNotice')}</p>
   </section>
   {error&&choice===null&&<p role="alert" className="text-detail text-muted">{error}</p>}
-  <Sheet open={choice!==null} onClose={()=>{if(!busy)setChoice(null);}} label={t('applyEarlier')}><h2 className="text-sheet-head">{t('applyEarlier')}</h2>{error&&<p role="alert" className="text-detail text-muted">{error}</p>}{[true,false].map(apply=><Button key={String(apply)} disabled={busy||!ready} variant={apply?'primary':'secondary'} onClick={async()=>{if(choice&&await save('/api/social/settings','PATCH',{setting:'default_visibility',value:choice,apply_earlier:apply})){setCurrentDefault(choice);setChoice(null);}}}>{apply?t('yes'):t('no')}</Button>)}</Sheet>
+  <Sheet open={choice!==null} onClose={()=>{if(!busy){setChoice(null);setError('');}}} label={t('applyEarlier')}><h2 className="text-sheet-head">{t('applyEarlier')}</h2>{error&&<p role="alert" className="text-detail text-muted">{error}</p>}{[true,false].map(apply=><Button key={String(apply)} disabled={busy||!ready} variant={apply?'primary':'secondary'} onClick={async()=>{if(choice&&await save('/api/social/settings','PATCH',{setting:'default_visibility',value:choice,apply_earlier:apply})){setCurrentDefault(choice);setChoice(null);}}}>{apply?t('yes'):t('no')}</Button>)}</Sheet>
  </div>;
 }

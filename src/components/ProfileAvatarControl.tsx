@@ -2,10 +2,13 @@
 import {DisplayError} from '@/i18n/display-error';
 import {useApiFailureText} from '@/i18n/api-error-text';
 import {useTranslations} from 'next-intl';
-import {useRef, useState, type ChangeEvent} from 'react';
+import {useRef, useState, useSyncExternalStore, type ChangeEvent} from 'react';
 import Avatar from '@/components/Avatar';
 import {Sheet} from '@/components/ui/Sheet';
 
+// Do not accept a photo-menu click before its client handler is attached.
+const subscribeReady=()=>()=>{};
+const clientReady=()=>true,serverReady=()=>false;
 export default function ProfileAvatarControl({
   userId,
   handle,
@@ -15,6 +18,7 @@ export default function ProfileAvatarControl({
   handle: string;
   initialMediaId: string | null;
 }) {
+  const ready=useSyncExternalStore(subscribeReady,clientReady,serverReady);
   const apiError=useApiFailureText();
  const t=useTranslations('profile');
   const [mediaId, setMediaId] = useState(initialMediaId);
@@ -74,7 +78,7 @@ export default function ProfileAvatarControl({
       <button
         type="button"
         aria-label={t('picture')}
-        disabled={busy}
+        disabled={busy||!ready}
         onClick={() => setMenu(true)}
         className="hidden desktop:flex desktop:shrink-0 disabled:opacity-50"
       >
@@ -83,7 +87,7 @@ export default function ProfileAvatarControl({
       <button
         type="button"
         aria-label={t('picture')}
-        disabled={busy}
+        disabled={busy||!ready}
         onClick={() => setMenu(true)}
         className="desktop:hidden disabled:opacity-50"
       >
@@ -93,14 +97,14 @@ export default function ProfileAvatarControl({
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPick} />
       <Sheet open={menu} onClose={() => !busy && setMenu(false)} label={t('picture')}>
         <div className="flex flex-col gap-2 px-4 pb-6 pt-2">
-          <button type="button" disabled={busy} className="min-h-tap rounded-field px-3 text-left text-body" onClick={() => cameraRef.current?.click()}>
+          <button type="button" disabled={busy||!ready} className="min-h-tap rounded-field px-3 text-left text-body" onClick={() => cameraRef.current?.click()}>
             {t('takePhoto')}
           </button>
-          <button type="button" disabled={busy} className="min-h-tap rounded-field px-3 text-left text-body" onClick={() => galleryRef.current?.click()}>
+          <button type="button" disabled={busy||!ready} className="min-h-tap rounded-field px-3 text-left text-body" onClick={() => galleryRef.current?.click()}>
             {t('choosePhoto')}
           </button>
           {mediaId ? (
-            <button type="button" disabled={busy} className="min-h-tap rounded-field px-3 text-left text-body text-muted" onClick={() => void remove()}>
+            <button type="button" disabled={busy||!ready} className="min-h-tap rounded-field px-3 text-left text-body text-muted" onClick={() => void remove()}>
               {t('remove')}
             </button>
           ) : null}

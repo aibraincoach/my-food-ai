@@ -6,7 +6,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import en from '../messages/en.json' with {type:'json'};
 import {socialCardPost} from '../src/lib/social/card.ts';
 import {toFeedItems} from '../src/lib/posts/feed.ts';
-const require=createRequire(import.meta.url),PostCard=require('../src/components/PostCard.tsx').default,NextIntlClientProvider=require('next-intl').NextIntlClientProvider,SocialSettings=require('../src/components/social/SocialSettings.tsx').default,MealVisibilityControl=require('../src/components/social/MealVisibilityControl.tsx').default;
+const require=createRequire(import.meta.url),PostCard=require('../src/components/PostCard.tsx').default,NextIntlClientProvider=require('next-intl').NextIntlClientProvider,SocialSettings=require('../src/components/social/SocialSettings.tsx').default,MealVisibilityControl=require('../src/components/social/MealVisibilityControl.tsx').default,ProfileAvatarControl=require('../src/components/ProfileAvatarControl.tsx').default;
 const {AppRouterContext}=require('next/dist/shared/lib/app-router-context.shared-runtime.js');
 const id='14660000-0000-4000-8000-000000000010',photo='/p/14660000-0000-4000-8000-000000000011_'+'a'.repeat(32)+'_1080.webp';
 const item={id:'14660000-0000-4000-8000-000000000012',name:'Rice',portion_text:'100 g',portion_grams:100,count_text:null,not_eaten_grams:null,not_eaten_calories:null,not_eaten_count_text:null,calories:130,protein_g:2,carbs_g:28,fat_g:0.3,fibre_g:0.5,sugar_g:0,sodium_mg:0,micronutrients:[]};
@@ -37,4 +37,9 @@ test('server-rendered sharing settings wait for working client handlers before a
 test('server-rendered meal visibility waits for a working client change handler',()=>{
  const html=renderComponent(MealVisibilityControl,{postId:id,visibility:'followers'});
  assert.match(html,/<select[^>]*disabled=""/,'Per-meal selector is disabled until client-ready');
+});
+
+test('profile photo buttons wait for client handlers before accepting a click',()=>{
+ const html=renderComponent(ProfileAvatarControl,{userId:'14660000-0000-4000-8000-000000000001',handle:'son_fixture',initialMediaId:null});
+ const buttons=[...html.matchAll(/<button[^>]*>/g)].map(match=>match[0]);assert.ok(buttons.length>0);assert.ok(buttons.every(tag=>tag.includes('disabled=""')),'Photo buttons are disabled until client-ready');
 });
