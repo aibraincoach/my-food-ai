@@ -16,10 +16,10 @@ const render=post=>renderToStaticMarkup(React.createElement(AppRouterContext.Pro
 test('social adapter reuses owner nutrition mapping without inventing owner metadata or a discovery timestamp',()=>{
  const post=socialCardPost(card);assert.deepEqual(post.items,toFeedItems(card.items));assert.equal(post.drink,null);assert.equal(post.sharedAvatarUrl,card.avatar_url);assert.equal(post.photoUrl,photo);
  for(const key of ['created_at','user_id','fail_reason','modelCommentId','analysisFingerprint','agent_token_id','pendingItems'])assert.ok(!Object.hasOwn(post,key),key+' leaked into shared card');
- assert.equal(post.status,'ready');assert.ok(post.slides.every(slide=>slide.url.startsWith('/p/')));
+ assert.equal(post.status,'ready');assert.ok(post.slides.filter(slide=>slide.kind==='photo').every(slide=>slide.url.startsWith('/p/')));
 });
 test('the common card renders a shared author and opaque avatar without mutation or double-tap controls',()=>{
- const html=render(socialCardPost(card));assert.ok(html.includes('son_fixture'));assert.ok(html.includes(card.avatar_url));assert.ok(html.includes('/social/'+id));
+ const html=render(socialCardPost(card));assert.ok(html.includes('son_fixture'));assert.ok(html.includes('Rice'),'Shared card shows item names alongside photos');assert.ok(html.includes(card.avatar_url));assert.ok(html.includes('/social/'+id));
  assert.ok(!html.includes('/api/media/avatar/'));assert.ok(!html.includes('/api/media/feed/'));assert.ok(!html.includes('data-removal-menu'));assert.ok(!html.includes('data-tap-control'));
  assert.ok(!html.includes('aria-pressed='),'No feedback/save actions');
 });

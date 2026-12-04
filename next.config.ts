@@ -4,6 +4,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   outputFileTracingIncludes: {'/agents/guide':['./docs/agents.md'],'/agents/guide.md':['./docs/agents.md']},
+  // Keep build/prerender work serial on the shared development server.
+  experimental: {cpus: 1},
   cacheComponents: true,
   partialPrefetching: true,
   // Shared by the document and the worker import; changes on every build.

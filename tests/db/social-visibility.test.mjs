@@ -31,7 +31,7 @@ test('shared card fields are exact, and item/nutrition/media/thread base reads a
  sql+=actor(f.owner);
  for(const table of ['post_items','post_media','post_comments','post_locations'])sql+=check(`(select count(*)from public.${table} where post_id in(${Object.values(f.posts).map(id=>`'${id}'`).join(',')}))=3`,table+' owner base rows missing');
  sql+=check(`(select count(*)from public.item_nutrition where post_item_id in(${items.map(id=>`'${id}'`).join(',')}))=3`,'Owner nutrition missing')+'reset role;';
- for(const id of [f.follower,f.pending,f.stranger]){ 
+ for(const id of [f.follower,f.pending,f.stranger]){
   sql+=actor(id);
   for(const table of ['post_items','post_media','post_comments','post_locations'])sql+=check(`(select count(*)from public.${table} where post_id in(${Object.values(f.posts).map(id=>`'${id}'`).join(',')}))=0`,table+' base exposed');
   sql+=check(`(select count(*)from public.item_nutrition where post_item_id in(${items.map(id=>`'${id}'`).join(',')}))=0`,'Nutrition base exposed');
