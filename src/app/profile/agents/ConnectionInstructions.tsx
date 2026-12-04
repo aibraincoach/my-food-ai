@@ -18,7 +18,7 @@ export default function ConnectionInstructions({token='<token>',onCopied}:{token
    <textarea readOnly rows={5} aria-label={t('connectionInstruction')} value={line} onCopy={()=>{setCopied(true);onCopied?.();}} onFocus={event=>event.currentTarget.select()} className="w-full min-w-0 resize-none bg-transparent font-mono text-[13px] leading-[1.5]"/>
   </>}
   <Button disabled={!base} onClick={async()=>{setCopied(false);setFailed(false);try{await navigator.clipboard.writeText(line);setCopied(true);onCopied?.();}catch{setFailed(true);}}}>{copied?t('copied'):t('copyConnection')}</Button>
-  {failed&&<p role="alert" className="text-meta text-muted">{t('copyFailed')}</p>}
+  {failed&&<p role="alert" className="text-meta text-muted">{t('connectionCopyFailed')}</p>}
   <a href="/agents/guide" target="_blank" rel="noopener noreferrer" className="flex min-h-tap items-center text-[14px] underline underline-offset-2">{t('guideLink')}</a>
  </section>;
 }

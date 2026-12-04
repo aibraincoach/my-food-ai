@@ -1012,7 +1012,8 @@
     "copyConnection": "接続手順をコピー",
     "guideLink": "エージェントの設定とリファレンス",
     "guideMarkdown": "Markdownで読む",
-    "connectionLine": "{endpoint} に接続し、Authorization: Bearer {token} を設定してください。ツールと手順は {guide} を参照してください。"
+    "connectionLine": "{endpoint} に接続し、Authorization: Bearer {token} を設定してください。ツールと手順は {guide} を参照してください。",
+    "connectionCopyFailed": "接続手順をコピーできませんでした。選択してコピーしてください。"
   },
   "deleted": {
     "title": "削除した食事",

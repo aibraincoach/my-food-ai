@@ -71,7 +71,7 @@ test('guide HTTP routes and unsupported operations agree with current public sur
  const text=section(guide(),'HTTP API');
  for(const path of apiFiles){
   const route='/api/agent/'+path.split('/api/agent/')[1].replace(/\/route.ts$/,'').replace('[id]','<id>');
-  for(const method of [...read(path).matchAll(/export async function (\w+)\(/g)].map(match=>match[1]))assert.ok(text.includes(`${method} ${route}`),`${method} ${route}`);
+  for(const method of [...read(path).matchAll(/export (?:async )?function (\w+)\(/g)].map(match=>match[1]))assert.ok(text.includes(`${method} ${route}`),`${method} ${route}`);
  }
  const limits=section(guide(),'Ownership and unsupported operations');
  for(const phrase of ['delete meals',"other people's meals",'read-only tokens'])assert.ok(limits.includes(phrase),phrase);
@@ -89,4 +89,14 @@ test('every tool example equals the normalized request and response captured fro
   assert.ok(result&&typeof result==='object');
  }
  assert.doesNotMatch(JSON.stringify(examples),/mfa_live_[A-Za-z0-9]{8,}/);
+});
+test('the reference tracks protocol version, every implemented method, and response statuses',()=>{
+ const route=read('../src/app/mcp/route.ts'),connection=section(guide(),'Connection');
+ const version=route.match(/protocolVersion:\s*'([^']+)'/);assert.ok(version);assert.ok(connection.includes(version[1]));
+ for(const match of route.matchAll(/case\s+'([^']+)'/g))assert.ok(connection.includes(match[1]),'Missing MCP method '+match[1]);
+ const deletion=route.slice(route.indexOf('export async function DELETE'));
+ const deleteStatus=deletion.match(/status:\s*(\d+)/);assert.ok(deleteStatus);assert.ok(connection.includes('DELETE /mcp returns\n'+deleteStatus[1])||connection.includes('DELETE /mcp returns '+deleteStatus[1]));
+ const notificationStatus=route.match(/if \(!responses.length\)[^\n]*status:\s*(\d+)/);assert.ok(notificationStatus);assert.ok(connection.includes('Notifications return '+notificationStatus[1]));
+ const http=section(guide(),'HTTP API');
+ for(const path of apiFiles)for(const match of read(path).matchAll(/status:\s*(\d+)/g))assert.ok(http.includes('HTTP '+match[1]),path+' undocumented status '+match[1]);
 });

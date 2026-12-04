@@ -23,3 +23,8 @@ test('the Markdown renderer escapes raw markup and does not execute documentatio
  assert.ok(html.includes('&lt;script&gt;'));assert.ok(!html.includes('<script>'));assert.ok(!html.includes('<img'));
  assert.throws(()=>renderToStaticMarkup(createElement(GuideMarkdown,{source:'```json\nmissing end'})),/Unclosed/);
 });
+test('unsupported guide Markdown fails visibly instead of silently rendering literal syntax',()=>{
+ for(const source of ['#### Unsupported heading','| A | B |','1. A numbered item','[A link](https://example.invalid)'])assert.throws(()=>renderToStaticMarkup(createElement(GuideMarkdown,{source})),/Unsupported guide markup/);
+ // The same characters are valid literal text inside a fenced code example.
+ assert.doesNotThrow(()=>renderToStaticMarkup(createElement(GuideMarkdown,{source:'```text\n| A | B |\n1. Literal text\n```'})));
+});

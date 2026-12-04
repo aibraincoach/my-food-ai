@@ -6,6 +6,12 @@ function inline(text:string):ReactNode[]{
 }
 export default function GuideMarkdown({source}:{source:string}){
  const lines=source.replaceAll('\r\n','\n').split('\n'),blocks:ReactNode[]=[];
+ let fenced=false;
+ for(const line of lines){
+  if(line.startsWith('```')){fenced=!fenced;continue;}
+  const prose=line.replace(/`[^`]+`/g,'');
+  if(!fenced&&(/^(?:#{4,} |\s*\||\s*\d+[.)] )/.test(prose)||/\[[^\]]+\]\([^)]+\)/.test(prose)))throw Error('Unsupported guide markup');
+ }
  for(let at=0;at<lines.length;){
   const line=lines[at];if(!line.trim()){at++;continue;}
   if(line.startsWith('```')){
