@@ -59,9 +59,9 @@ test('defaults start private, new meals inherit them, and applying earlier meals
  sql+=actor(f.owner)+check(`(select default_visibility from public.profiles where id='${f.owner}')='only_me'`,'New account default exposed')+`update public.profiles set default_visibility='followers' where id='${f.owner}';insert into public.posts(id,user_id,status)values('${inherited}','${f.owner}','ready');`+check(`(select visibility from public.posts where id='${inherited}')='followers'`,'New meal ignored default')+`select public.apply_my_meal_visibility('everyone');`+check(`not exists(select 1 from public.posts where user_id='${f.owner}' and visibility<>'everyone')`,'Earlier meals not updated');
  sql+='reset role;'+check(`(select visibility from public.posts where id='${otherMeal}')='only_me'`,'Applying default changed another owner');run(sql);
 });
-test('narrow exact handle lookup returns no prefix matches or account ids in avatar addresses',()=>{
+test('handle search returns only handles and opaque avatar addresses',()=>{
  const f=fixture();let sql=f.sql+`update public.profiles set avatar_media_id='${randomUUID()}' where id='${f.owner}';`+actor(f.follower);
- sql+=check(`not exists(select 1 from public.profiles where id='${f.owner}')`,'Profile table opened')+check(`(select count(*)from public.find_social_person('SOCIAL_${f.tag}_0'))=1`,'Case insensitive exact lookup failed')+check(`(select count(*)from public.find_social_person('social_${f.tag}'))=0`,'Prefix enumeration allowed')+check(`(select avatar_url from public.find_social_person('social_${f.tag}_0')) not like '%${f.owner}%'`,'Avatar address exposes owner id');run(sql);
+ sql+=check(`not exists(select 1 from public.profiles where id='${f.owner}')`,'Profile table opened')+check(`(select count(*)from public.search_social_people('SOCIAL_${f.tag}_0'))=1`,'Case insensitive exact lookup failed')+check(`(select count(*)from public.search_social_people('social_${f.tag}'))=4`,'Prefix search missing')+check(`(select avatar_url from public.search_social_people('social_${f.tag}_0')) not like '%${f.owner}%'`,'Avatar address exposes owner id');run(sql);
 });
 test('a follower cannot change or delete another owner shared meal or media',()=>{
  const f=fixture(),media=randomUUID();let sql=f.sql+`insert into public.post_media(id,post_id,storage_path,kind)values('${media}','${f.posts.followers}','${f.owner}/${f.posts.followers}/fixture.jpg','photo');`+actor(f.follower);
@@ -93,12 +93,18 @@ test('follow RPC actions reject the wrong participant and cover request, approva
 });
 test('profile RPCs scope selected people and connection directions, and enforce the 50-person cap',()=>{
  const f=fixture();let sql=f.sql+actor(f.follower);
- sql+=check(`(select count(*)from public.social_profiles(array['${f.owner}']::uuid[]))=1`,'Related profile missing')+check(`not exists(select 1 from public.social_profiles(array['${f.stranger}']::uuid[]))`,'Unrelated profile exposed')+check(`(select count(*)from public.social_connections()where direction='outgoing' and status='accepted')=1`,'Connection direction wrong');
+ sql+=check(`(select count(*)from public.social_profiles(array['${f.owner}']::uuid[]))=1`,'Related profile missing')+check(`(select count(*)from public.social_profiles(array['${f.stranger}']::uuid[]))=1`,'Public profile missing')+check(`(select count(*)from public.social_connections()where direction='outgoing' and status='accepted')=1`,'Connection direction wrong');
  sql+=`do $$begin begin perform * from public.social_profiles(array_fill('${f.owner}'::uuid,array[51]));raise exception 'Profile cap ignored';exception when invalid_parameter_value then null;end;end$$;`;run(sql);
 });
-test('ambiguous case variants fail visibly for lookup and follow actions',()=>{
- const f=fixture(),duplicate=randomUUID();let sql=f.sql+`insert into auth.users(id)values('${duplicate}');insert into public.profiles(id,handle)values('${duplicate}','SOCIAL_${f.tag.toUpperCase()}_0');`+actor(f.stranger);
- for(const expression of [`perform * from public.find_social_person('social_${f.tag}_0')`,`perform public.request_social_follow('social_${f.tag}_0')`,`perform public.act_social_follow('social_${f.tag}_0','cancel')`])sql+=`do $$begin begin ${expression};raise exception 'Ambiguous handle selected';exception when too_many_rows then null;end;end$$;`;run(sql);
+test('exact-case handle wins and ambiguous nonexact lookup is not found for all follow functions',()=>{
+ const f=fixture(),twin=randomUUID();let sql=f.sql+`update public.profiles set handle='Ray' where id='${f.owner}';insert into auth.users(id)values('${twin}');insert into public.profiles(id,handle)values('${twin}','ray');`+actor(f.stranger);
+ for(const handle of ['Ray','ray'])sql+=check(`public.request_social_follow('${handle}')='pending'`,'Exact request failed');
+ sql+=check(`public.act_social_follow('RAY','cancel')=false`,'Ambiguous action picked a person');
+ sql+=`do $$begin begin perform public.request_social_follow('RAY');raise exception 'Ambiguous request selected';exception when no_data_found then null;end;end$$;`;
+ sql+='reset role;'+check(`(select count(*)from public.follows where follower_id='${f.stranger}' and followee_id in('${f.owner}','${twin}'))=2`,'Requests went to the wrong accounts');
+ sql+=actor(f.stranger)+check(`public.act_social_follow('Ray','cancel')`,'Exact cancel failed');
+ sql+='reset role;'+check(`not exists(select 1 from public.follows where follower_id='${f.stranger}' and followee_id='${f.owner}')`,'Wrong follow removed')+check(`exists(select 1 from public.follows where follower_id='${f.stranger}' and followee_id='${twin}')`,'Twin follow removed');
+ run(sql);
 });
 test('changing the default preserves in-flight progress and analysis markers',()=>{
  const f=fixture();let sql=f.sql+`update public.posts set status='processing',pending_items='[{"name":"Private progress"}]'::jsonb,analysis_initialized_at='2026-11-22T08:00Z' where id='${f.posts.followers}';`+actor(f.owner)+`select public.apply_my_meal_visibility('everyone');`;
@@ -126,4 +132,30 @@ test('the social list selection uses its author index on a six-thousand-meal dis
  sql=sql.replace('limit20','limit 20');const output=run(sql),plan=JSON.parse(output.slice(output.indexOf('[\n')));
  assert.ok(JSON.stringify(plan).includes('posts_social_author'),'Author partial index is used without disabling sequential scans');
  if(process.env.MFA_SQL_EXPLAIN_OUT)requireWritePlan(process.env.MFA_SQL_EXPLAIN_OUT,plan);
+});
+
+test('internal handle resolver cannot be called as a profile-id oracle',()=>{
+ const f=fixture();let sql=f.sql+actor(f.stranger);
+ sql+=`do $$begin begin perform public.resolve_social_handle('social_${f.tag}_0');raise exception 'Resolver exposed';exception when insufficient_privilege then null;end;end$$;`;run(sql);
+});
+
+test('search ranking, literal wildcards, result cap, validation and per-person30/min refusal',()=>{
+ const f=fixture(),handles=['Ray','ray','Raymond','spray','a%literal','a_literal','a\\literal',...Array.from({length:25},(_,i)=>'capped_'+i)];
+ let sql=f.sql;
+ for(const handle of handles){const id=randomUUID();sql+=`insert into auth.users(id)values('${id}');insert into public.profiles(id,handle)values('${id}','${handle}');`;}
+ sql+=actor(f.stranger)+check(`(select count(*)from public.search_social_people('ay'))=4`,'Case insensitive substring missing')+check(`(select array_agg(handle)from public.search_social_people('Ray'))=array['Ray','Raymond','ray','spray']`,'Ranking wrong')+check(`(select count(*)from public.search_social_people('capped'))=20`,'Search cap wrong');
+ for(const query of ['a%','a_','a\\'])sql+=check(`(select count(*)from public.search_social_people('${query}'))=1`,'Wildcard not literal');
+ sql+=`do $$begin begin perform * from public.search_social_people('a');raise exception 'Short query allowed';exception when invalid_parameter_value then null;end;end$$;`;
+ sql+='reset role;'+actor(f.pending)+`do $$begin for n in 1..30 loop perform * from public.search_social_people('Ray');end loop;begin perform * from public.search_social_people('Ray');raise exception 'Search31 allowed';exception when sqlstate 'PT429' then null;end;end$$;`;
+ sql+=`reset role;set local role authenticated;select set_config('request.jwt.claims','{}',true);`+check(`not exists(select 1 from public.search_social_people('Ray'))`,'Signed-out search exposed');
+ sql+='reset role;'+check(`to_regprocedure('public.find_social_person(text)') is null`,'Old exact lookup retained');run(sql);
+});
+test('public profiles and counts exclude private fields; lists restrict viewer and omit pending',()=>{
+ const f=fixture();const avatar=randomUUID(),avatarSecret='a'.repeat(32);let sql=f.sql+`update public.profiles set avatar_media_id='${avatar}',avatar_secret='${avatarSecret}' where id='${f.owner}';`;
+ for(const [viewer,allowed]of[[f.owner,true],[f.follower,true],[f.pending,false],[f.stranger,false]]){
+  sql+=actor(viewer)+check(`(select count(*)from public.social_lists('social_${f.tag}_0'))=${allowed?1:0}`,'Wrong list permission')+check(`not exists(select 1 from public.social_lists('social_${f.tag}_0')where handle='social_${f.tag}_2')`,'Pending listed');sql+='reset role;';
+ }
+ sql+=actor(f.stranger)+check(`(select count(*)from public.social_profiles(array['${f.owner}']::uuid[]))=1`,'Stranger profile missing')+check(`(select avatar_url='/a/${avatar}_${avatarSecret}.webp' from public.social_profiles(array['${f.owner}']::uuid[]))`,'Stranger avatar unavailable')+check(`(select followers=1 and following=0 from public.social_counts('social_${f.tag}_0'))`,'Pending changed count');
+ sql+='reset role;'+actor(f.owner)+`select public.act_social_follow('social_${f.tag}_2','approve');reset role;`+actor(f.stranger)+check(`(select followers=2 from public.social_counts('social_${f.tag}_0'))`,'Accepted follower count unchanged')+check(`(select following=1 from public.social_counts('social_${f.tag}_2'))`,'Accepted following count unchanged');
+ sql+=`reset role;set local role authenticated;select set_config('request.jwt.claims','{}',true);`+check(`not exists(select 1 from public.social_profiles(array['${f.owner}']::uuid[]))`,'Anonymous profile exposed')+check(`not exists(select 1 from public.social_counts('social_${f.tag}_0'))`,'Anonymous counts exposed')+check(`not exists(select 1 from public.social_lists('social_${f.tag}_0'))`,'Anonymous lists exposed');run(sql);
 });

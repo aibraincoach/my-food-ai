@@ -8,9 +8,9 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const visibility=require('../src/lib/social/visibility.ts'),cursor=require('../src/lib/posts/feed-cursor.ts'),{CaptureFailureError}=require('../src/lib/posts/capture-failure.ts');
 const actor='14660000-0000-4000-8000-000000000001',other='14660000-0000-4000-8000-000000000002',post='14660000-0000-4000-8000-000000000003',media='14660000-0000-4000-8000-000000000004',secret='a'.repeat(32);
-function load(path,{user=actor,owner=actor,cardRows=[],profileSecret=secret}={}){
+function load(path,{user=actor,owner=actor,cardRows=[],profileSecret=secret,rpcError=null,personRows=[{handle:"fixture",avatar_url:null}]}={}){
  const calls={rpc:[],writes:[],queries:[],downloads:[],auth:0};
- const db={auth:{getUser:async()=>{calls.auth++;return{data:{user:user?{id:user}:null}};}},rpc:async(name,args)=>{calls.rpc.push({name,args});return{data:name==='read_social_cards'?cardRows:name==='request_social_follow'?'pending':true,error:null};},from(table){const query={table,filters:[]};calls.queries.push(query);const chain={update(value){query.update=value;return chain;},select(){return chain;},eq(key,value){query.filters.push([key,value]);return chain;},is(){return chain;},async maybeSingle(){
+ const db={auth:{getUser:async()=>{calls.auth++;return{data:{user:user?{id:user}:null}};}},rpc:async(name,args)=>{calls.rpc.push({name,args});return{data:name==='read_social_cards'?cardRows:name==='search_social_people'?personRows:name==='request_social_follow'?'pending':true,error:rpcError};},from(table){const query={table,filters:[]};calls.queries.push(query);const chain={update(value){query.update=value;return chain;},select(){return chain;},eq(key,value){query.filters.push([key,value]);return chain;},is(){return chain;},async maybeSingle(){
   if(table==='profiles'&&query.filters.some(([key])=>key==='avatar_secret')){const mediaFilter=query.filters.find(([key])=>key==='avatar_media_id');return{data:query.filters.some(([key,value])=>key==='avatar_secret'&&value===profileSecret)&&(!mediaFilter||mediaFilter[1]===media)?{id:owner}:null,error:null};}
   const ownerFilter=query.filters.find(([key])=>key===(table==='profiles'?'id':'user_id'));
   if(ownerFilter&&ownerFilter[1]!==owner)return{data:null,error:null};
@@ -61,4 +61,19 @@ test('public avatar needs the current media/secret pair and never returns accoun
 
 test('saving another owner meal maps the existing not-found refusal to HTTP404',async()=>{
  const h=load('src/app/api/saved/route.ts',{owner:other});const r=await h.api.POST(request('/api/saved','POST',{post_id:post}));assert.equal(r.status,404);assert.equal(h.calls.writes.length,0);
+});
+
+test('social lookup accepts the same 80-character handle as signup and refuses81',async()=>{
+ const h=load('src/app/api/social/person/route.ts');
+ assert.equal((await h.api.GET(request('/api/social/person?handle='+ 'a'.repeat(80)))).status,200);
+ assert.equal(h.calls.rpc[0].args.p_query.length,80);
+ assert.equal((await h.api.GET(request('/api/social/person?handle='+ 'a'.repeat(81)))).status,400);
+ assert.equal(h.calls.rpc.length,1);
+ const empty=load('src/app/api/social/person/route.ts',{personRows:[]});const response=await empty.api.GET(request('/api/social/person?handle=RAY'));assert.equal(response.status,200);assert.deepEqual(await response.json(),{people:[]});
+});
+
+test('search route rejects short queries and maps actual limiter refusal to429 without another read',async()=>{
+ const h=load('src/app/api/social/person/route.ts',{rpcError:{code:'PT429'}});
+ assert.equal((await h.api.GET(request('/api/social/person?handle=a'))).status,400);assert.equal(h.calls.rpc.length,0);
+ assert.equal((await h.api.GET(request('/api/social/person?handle=Ray'))).status,429);assert.equal(h.calls.rpc.length,1);assert.equal(h.calls.rpc[0].name,'search_social_people');
 });
