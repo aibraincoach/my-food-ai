@@ -63,7 +63,7 @@ function originalSharedNutrition(row:SharedNutrition|null):SharedNutrition|null 
  return row;
 }
 export function sharedNutrition(kind:'broth'|'sauce',original:SharedNutrition|null=null){
- return {calories:0,protein_g:0,carbs_g:0,fat_g:0,fibre_g:0,sugar_g:0,sodium_mg:0,micronutrients:[],
+ return {calories:0,protein_g:0,carbs_g:0,fat_g:0,fibre_g:0,sugar_g:0,sodium_mg:0,micronutrients:[],resolution:null,record_description:null,record_data_type:null,
   source_ref:PREFIX+JSON.stringify({kind,original:originalSharedNutrition(original)}),food_category:typeof original?.food_category==='string'?original.food_category:null};
 }
 export const SHABU_SLICE_GRAMS=15;
