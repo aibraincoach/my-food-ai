@@ -6,6 +6,24 @@ If you lose the token, revoke it and create another. Keep it private: anyone
 holding it can use its permissions. Only its SHA-256 digest and final four
 characters are stored. The public guide never includes a token.
 
+## Use with ChatGPT
+
+**1.** Create a token in Profile → Connect an agent.
+
+**2.** In the GPT editor, create an Action and import the schema from the address shown below.
+
+**3.** Choose API key authentication, select Bearer, and paste your My Food AI token.
+
+**4.** Test the Action in the GPT editor. It can list and read your meals, post a meal, and correct a meal. Revoke its token in Profile → Connect an agent to remove access. Keep this GPT set to Only me. A GPT uses your token for everyone who runs it, so anyone you share it with can read, post and correct your meals.
+
+Schema address:
+
+```text
+https://my-food-ai-ten.vercel.app/api/agent/openapi.json
+```
+
+On a local or preview deployment, use the same website address as this guide. The token goes in the Authorization header. Keep it out of the schema address. Today's token permits reading, posting and correcting; read-only tokens are a separate feature.
+
 ## Connection
 
 The deployed MCP address is `https://my-food-ai-ten.vercel.app/mcp`.
@@ -302,6 +320,8 @@ Example response (the actual JSON-RPC envelope):
 - list_meals defaults to 20 meals, with an integer limit from 1 through 50.
 
 ## HTTP API
+
+GET /api/agent/openapi.json returns the public OpenAPI description without a token or account data.
 
 Use the same Bearer header. POST bodies are JSON. Successful reads return
 HTTP 200 and successful writes return HTTP 201. HTTP results are the tool data
