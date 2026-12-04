@@ -32,3 +32,18 @@ test('schema error statuses and success statuses equal the HTTP operation contra
 test('schema rejects non-origin server addresses and never includes query tokens',async()=>{
  const {agentOpenApi}=await load();for(const value of ['file:///tmp/schema','https://user:password@example.test','https://example.test/path','https://example.test/?token=private'])assert.throws(()=>agentOpenApi(value));
 });
+test('documented list boundaries match actual operation rejections before any data read',async()=>{
+ const {agentOpenApi}=await load();const {listMeals,mealInput}=await import('../src/lib/agents/ops.ts');const doc=agentOpenApi('https://example.test');
+ const limit=doc.paths['/api/agent/meals'].get.parameters.find(p=>p.name==='limit').schema;
+ const never={from(){throw Error('Unexpected database read');}};
+ for(const value of [limit.minimum-1,limit.maximum+1,1.5])await assert.rejects(()=>listMeals({userId:'owner',tokenId:'token'},{limit:value},never),error=>error.status===400);
+ const caption=doc.paths['/api/agent/meals'].post.requestBody.content['application/json'].schema.properties.caption;
+ assert.throws(()=>mealInput({caption:'x'.repeat(caption.maxLength+1)}),error=>error.status===400);
+});
+test('public schema handler creates no database, model, auth or token request',async()=>{
+ const original=globalThis.fetch;let calls=0;globalThis.fetch=async()=>{calls++;throw Error('Unexpected network');};
+ try{
+  const {GET}=await import('../src/app/api/agent/openapi.json/route.ts');const response=GET(new Request('https://schema.test/api/agent/openapi.json?token=private'));
+  assert.equal(response.status,200);const doc=await response.json();assert.deepEqual(doc.servers,[{url:'https://schema.test'}]);assert.equal(JSON.stringify(doc).includes('private'),false);assert.equal(calls,0);
+ }finally{globalThis.fetch=original;}
+});
