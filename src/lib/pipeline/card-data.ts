@@ -1,3 +1,4 @@
+import {isAlcoholic,recordedAlcoholGrams,sumRecordedAlcohol} from '@/lib/intake/alcohol';
 import {formatNumber} from '@/i18n/format';
 import type {NutritionTranslator} from '@/i18n/nutrition';
 import type {CardTranslator} from '@/i18n/card';
@@ -10,7 +11,7 @@ export type CardTranslators={t:CardTranslator;tn:NutritionTranslator};
 
 export type CardItem = NutritionLike & { source_ref?:string|null; id?:string; name: string; portion_grams: Numeric; portion_text?: string | null; micronutrients?: StoredNutrient[]; not_eaten_grams?:number|null;not_eaten_count_text?:string|null;not_eaten_calories?:number|null;supersedes?:string|null };
 export interface CardWording {
- alcoholic:boolean; alcoholG:number; glyph:DrinkGlyph;
+ alcoholic:boolean; alcoholG:number|null; glyph:DrinkGlyph;
  drink?:Pick<DrinkCardData,'label'|'caffeineMg'|'source'|'caffeineUnknown'>;
  foodWaterMl:number;
  itemDrinks:{ml:number;label:string;caffeineMg:number;caffeineUnknown?:true}[];
@@ -59,9 +60,9 @@ export function cardDataFromRow(source: CardSource, locale:Locale, translators:C
   const totals = sumNutrition(source.items);
   const drink = source.drink;
   const hydration = source.dayHydration ?? (drink ? { totalMl: drink.totalMl, drinksMl: drink.drinksMl, foodMl: drink.foodMl, caffeineMg: drink.dayCaffeineMg ?? drink.caffeineMg, ...((drink.dayCaffeineUnknown||drink.caffeineUnknown)?{caffeineUnknown:true as const}:{}) } : undefined);
-  const alcoholic=drink?.kind==='alcohol'||Boolean(source.itemDrinks?.some(row=>row.kind==='alcohol'))||source.items.some(item=>item.micronutrients?.some(n=>n.nutrientId===1018&&n.basis==='portion'&&Number(n.value)>=0.5));
+  const alcoholic=drink?.kind==='alcohol'||Boolean(source.itemDrinks?.some(row=>row.kind==='alcohol'))||source.items.some(isAlcoholic);
   const linkedAlcohol=source.itemDrinks?.filter(row=>row.kind==='alcohol');
-  const alcoholG=drink?.kind==='alcohol'?(drink.alcoholG??0):linkedAlcohol?.length?linkedAlcohol.reduce((sum,row)=>sum+(row.alcoholG??0),0):source.items.reduce((total,item)=>total+(Number(item.micronutrients?.find(n=>n.nutrientId===1018&&n.basis==='portion')?.value)||0),0);
+  const alcoholG=drink?.kind==='alcohol'?(drink.alcoholG??null):linkedAlcohol?.length?sumRecordedAlcohol(linkedAlcohol.map(row=>row.alcoholG??null)):sumRecordedAlcohol(source.items.map(recordedAlcoholGrams));
   const label=drink?.label??source.items.map(item=>item.name).join(' · ');
   const glyph=drinkGlyph(label,alcoholic?'alcohol':((drink?.caffeineMg??0)>0||drink?.caffeineUnknown)?'caffeine':'water');
   const omitted=source.items.filter(item=>item.not_eaten_grams!=null);
@@ -91,7 +92,7 @@ export function localizeCardData(card:CardData,locale:Locale,{t,tn}:CardTranslat
  const kcal=card.kcal==null?t('unavailable'):formatCalories(card.kcal,tn,locale);
  const caffeineTotal=words.itemDrinks.reduce((sum,row)=>sum+row.caffeineMg,0);
  return {...card,
-   drinkDetail:words.alcoholic?(words.alcoholG>0?t('alcoholDetail',{grams:formatNutrition(words.alcoholG,tn,locale),drinks:(words.alcoholG/14).toFixed(1)}):t('alcoholUnavailable')):card.caffeineUnknown?t('caffeineUnavailable'):words.glyph==='coffee'?t('caffeineDetail',{amount:formatNutrition(card.caffeineMg??0,tn,locale)}):`${formatNutrition(card.amountMl??0,tn,locale)} ml`,
+   drinkDetail:words.alcoholic?(words.alcoholG!==null&&words.alcoholG>0?t('alcoholDetail',{grams:formatNutrition(words.alcoholG,tn,locale),drinks:(words.alcoholG/14).toFixed(1)}):t('alcoholUnavailable')):card.caffeineUnknown?t('caffeineUnavailable'):words.glyph==='coffee'?t('caffeineDetail',{amount:formatNutrition(card.caffeineMg??0,tn,locale)}):`${formatNutrition(card.amountMl??0,tn,locale)} ml`,
    drinkLine:drink?`${drink.label}${drink.caffeineUnknown?` · ${t('caffeineUnavailable')} · ${kcal} kcal`:drink.caffeineMg?` · ${t('caffeineDetail',{amount:formatNutrition(drink.caffeineMg,tn,locale)})} · ${kcal} kcal`:drink.source==='item'?` · ${kcal} kcal`:''}`:undefined,
    gap:gapSentence(words.gaps,tn,locale,words.reasons,false),
    waterLine:words.foodWaterMl>=50&&card.hydration?t('waterLine',{meal:formatNumber(locale,Math.round(words.foodWaterMl)),day:formatNumber(locale,card.hydration.totalMl)}):undefined,

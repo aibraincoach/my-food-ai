@@ -1,6 +1,6 @@
 import type {NutritionTranslator} from '@/i18n/nutrition';
 import type {Locale} from '@/i18n/locales';
-import {alcoholGrams} from '@/lib/intake/alcohol';
+import {sumRecordedAlcohol} from '@/lib/intake/alcohol';
 import { formatCalories, formatNutrition, sumNutrition, nutritionGaps, gapSentence } from '@/lib/nutrition/totals';
 import type { FeedPost } from '@/lib/posts/feed';
 import type { DrinkCardData } from '@/lib/intake/hydration';
@@ -27,9 +27,8 @@ export function summaryLine(post: PostPresentation, t: NutritionTranslator, loca
   if (drinks.length && post.items.length && post.items.every(item => drinks.some(row => row.post_item_id === item.id))) {
     if(drinks.some(row=>row.kind==='alcohol')){
       // Feed items retain water only; hydration owns the consumed alcohol amount.
-      const g=drink?.kind==='alcohol'&&drink.alcoholG!=null ? drink.alcoholG : drinks.filter(row=>row.kind==='alcohol')
-        .reduce((sum,row)=>sum+(row.alcoholG??alcoholGrams(post.items.find(item=>item.id===row.post_item_id)?.micronutrients)),0);
-      return withCaffeine(t('summaryAlcohol',{known:g>0?'yes':'no',grams:number(g),drinks:new Intl.NumberFormat(locale,{minimumFractionDigits:1,maximumFractionDigits:1,useGrouping:false}).format(g/14),calories:formatCalories(totals.calories,t,locale)}));
+      const g=drink?.kind==='alcohol'?drink.alcoholG??null:sumRecordedAlcohol(drinks.filter(row=>row.kind==='alcohol').map(row=>row.alcoholG??null));
+      return withCaffeine(t('summaryAlcohol',{known:g!==null&&g>0?'yes':'no',grams:g===null?'':number(g),drinks:g===null?'':new Intl.NumberFormat(locale,{minimumFractionDigits:1,maximumFractionDigits:1,useGrouping:false}).format(g/14),calories:formatCalories(totals.calories,t,locale)}));
     }
     return withCaffeine(t('summaryItemDrinks',{multiple:drinks.length>1?'yes':'no',count:number(drinks.length),ml:number(drankMl),hasCaffeine:!caffeineUnknown&&caffeineMg>0?'yes':'no',caffeine:number(caffeineMg),calories:formatCalories(totals.calories,t,locale)}));
   }

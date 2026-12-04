@@ -14,6 +14,12 @@ export function itemAlcoholUnknown(item:{name?:string;food_category?:string|null
  const n=item.micronutrients?.find(row=>row.nutrientId===1018&&row.basis==='portion');
  return !n||n.value===null||n.value===undefined||String(n.value).trim()===''||!Number.isFinite(Number(n.value))||Number(n.value)<0;
 }
+export function recordedAlcoholGrams(item:{name?:string;food_category?:string|null;micronutrients?:readonly StoredNutrient[]}):number|null{
+ return itemAlcoholUnknown(item)?null:alcoholGrams(item.micronutrients);
+}
+export function sumRecordedAlcohol(values:readonly(number|null)[]):number|null{
+ let total=0;for(const value of values){if(value===null)return null;total+=value;}return total;
+}
 export function isAlcoholic(item: { name?: string; food_category?: string | null; micronutrients?: readonly StoredNutrient[] }): boolean {
   const category = (item.food_category ?? '').trim().toLowerCase();
   return ALCOHOL_CATEGORIES.has(category) || alcoholGrams(item.micronutrients) >= 0.5 || ALCOHOLIC_NAME.test(item.name ?? '');

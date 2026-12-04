@@ -12,7 +12,7 @@ const BEVERAGE_CATEGORIES = new Set(['beverages', 'water', 'soft drinks', 'coffe
   'milk shakes and other dairy drinks', 'plant-based milk', 'soy milk', 'baby juice', 'baby water']);
 const PLAIN_DRINKS = new Set(['water', 'sparkling water', 'coffee', 'black coffee', 'espresso', 'americano', 'tea', 'green tea', 'black tea', 'cola', 'coca-cola', 'coca cola', 'cocacola', 'coke', 'pepsi', 'diet cola', 'diet coke', 'coke zero', 'coca-cola zero', 'diet pepsi', 'pepsi max', 'pepsi zero', 'evian bottled water']);
 export type DrinkItem = { id: string; name: string; portion_text?: string | null; portion_grams: Numeric; food_category?: string | null; micronutrients?: StoredNutrient[] };
-export type ItemDrink = { post_item_id: string; kind: 'water' | 'caffeine' | 'alcohol'; amount: number|null; ml: number; label: string; caffeineMg: number; caffeineUnknown?:true; alcoholG: number };
+export type ItemDrink = { post_item_id: string; kind: 'water' | 'caffeine' | 'alcohol'; amount: number|null; ml: number; label: string; caffeineMg: number; caffeineUnknown?:true; alcoholG: number|null };
 // SR Legacy puts liquid milk and solid cheese in the same category. This
 // owner-approved fallback is limited to that proven ambiguous category and
 // complete beverage nouns. It never treats "milk chocolate" as "chocolate milk",
@@ -56,9 +56,8 @@ export function drinksFromItems(items: readonly DrinkItem[]): ItemDrink[] {
     const caffeineMg = Math.min(1000, Math.max(0, Math.round(nutrient ? toNumber(nutrient.value) : 0)));
     // #987: a coffee, tea or cola with no caffeine figure is not logged as water: its caffeine is unknown, not zero.
     if (itemCaffeineUnknown(item)) return [{post_item_id:item.id,kind:'caffeine' as const,amount:null,ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg:0,caffeineUnknown:true as const,alcoholG:0}];
-    // Applied intake constraints cannot store unknown alcohol. Keep the meal
-    // item and its visible incomplete notice, but never manufacture a gram.
-    if(itemAlcoholUnknown(item))return [];
+    // 0097 keeps unknown item alcohol explicit without losing its known caffeine.
+    if(itemAlcoholUnknown(item))return [{post_item_id:item.id,kind:'alcohol' as const,amount:null,ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg,alcoholG:null}];
     if(isAlcoholic(item)&&alcoholGrams(item.micronutrients)===0)return [{post_item_id:item.id,kind:'water' as const,amount:ml,ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg,alcoholG:0}];
     if(isAlcoholic(item))return [{post_item_id:item.id,kind:'alcohol' as const,amount:Math.min(500,Math.max(1,Math.round(alcoholGrams(item.micronutrients)))),ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg,alcoholG:alcoholGrams(item.micronutrients)}];
     return [{ post_item_id: item.id, kind: caffeineMg >= 1 ? 'caffeine' as const : 'water' as const,
