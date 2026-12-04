@@ -1,3 +1,4 @@
+import{createRequire}from'node:module';const real=createRequire(import.meta.url);
 import {correctionSchema} from '../src/lib/prompts/spark/correct-schema.ts';
 import test from'node:test';import assert from'node:assert/strict';import fs from'node:fs';import vm from'node:vm';import ts from'typescript';
 import * as policy from'../src/lib/nutrition/hot-pot.ts';
@@ -29,6 +30,10 @@ function harness(file,{caption='Hot pot',original=[],correction}={}){
  const exports={};
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
  vm.runInNewContext(code,{exports,console,AbortSignal,Number,JSON,Map,Set,require:id=>{
+  if(id==='@/lib/nutrition/fresh-match'){
+   const nested={},code=ts.transpileModule(fs.readFileSync('src/lib/nutrition/fresh-match.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+   new Function('require','exports',code)(name=>dependencies[name]??real(name),nested);return nested;
+  }
   if(dependencies[id])return dependencies[id];
   if(id==='@/lib/worker/errors')return{ioError:message=>new Error(message)};
   if(id==='./pending-items')return{writePendingNames:async()=>{},writePendingKcal:async()=>{}};
