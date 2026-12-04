@@ -94,7 +94,7 @@ Capped Auth, REST and optional Mailpit use scripts/container-capped-entry.c,
 a static aarch64 pre-exec launcher. Build scripts/build-container-capped-entry.sh
 /absolute/output under the shared lock, load/memory gate, nice 19 and taskset 0,1.
 Set TEST_CAPPED_ENTRY to that output and TEST_CAPPED_ENTRY_SHA256 to its hash.
-Startup verifies the digest, writes a private executable copy into the owned
+Startup verifies the digest, writes a per-stack executable copy into the owned
 stack directory and mounts it read-only. It reads each image's actual command,
 refuses drift from the reviewed command, and passes the executable path plus
 that original command explicitly after the image. It inspects the created
