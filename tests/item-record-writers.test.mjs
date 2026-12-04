@@ -4,7 +4,13 @@ import {migrationOrder} from '../scripts/lib/migration-order.mjs';
 const dir=new URL('../supabase/migrations/',import.meta.url).pathname;
 const expected=JSON.parse(fs.readFileSync(new URL('./fixtures/item-record-writers.json',import.meta.url)));
 function audit(read){const writers=nutritionWriters(effectiveFunctions(dir,read));assert.deepEqual(writers.map(x=>x.key),expected.map(x=>x.signature));for(const row of writers){const inserts=[...row.body.matchAll(/\binsert\s+into\s+(?:public\.)?item_nutrition\s*\(([^)]*)\)/gi)];assert.ok(inserts.length,row.key+' requires explicit nutrition columns');assert.equal(inserts.length,[...row.body.matchAll(/\binsert\s+into\s+(?:public\.)?item_nutrition\b/gi)].length,row.key+' has an implicit nutrition insert');for(const insert of inserts){const cols=insert[1].split(',').map(x=>x.trim());assert.ok(cols.includes('record_description'),row.key+' missing record_description');assert.ok(cols.includes('record_data_type'),row.key+' missing record_data_type');}}return writers;}
-test('every effective SQL nutrition writer declares both record fields, including retained overloads',()=>{const rows=audit();assert.ok(rows.every(x=>x.file==='0090_nutrition_resolution_facts.sql'));});
+test('every effective SQL nutrition writer declares both record fields, including retained overloads',()=>{const rows=audit();assert.deepEqual(rows.map(x=>[x.key,x.file]),expected.map(x=>[x.signature,x.signature==='write_item_nutrition(uuid,jsonb)'?'0096_hot_pot_rematch.sql':'0090_nutrition_resolution_facts.sql']));});
+test('fresh analysis and operator rematch both delegate to the same private nutrition writer',()=>{
+ const functions=effectiveFunctions(dir);
+ for(const key of ['persist_analysis_initial(uuid,jsonb,text)','persist_operator_rematch(uuid,uuid,uuid[],jsonb)']){
+  const row=functions.get(key);assert.ok(row,key);assert.match(row.sql,/security definer/i);assert.match(row.body,/perform\s+public\.write_item_nutrition\(/i);assert.doesNotMatch(row.body,/insert\s+into\s+public\.item_nutrition/i);
+ }
+});
 test('a future nutrition writer without the pair fails the CI inventory',()=>{assert.throws(()=>audit(file=>fs.readFileSync(file,'utf8')+(path.basename(file)==='0087_item_record_description.sql'?"\ncreate function public.unreviewed_writer() returns void language sql as $$ insert into public.item_nutrition(post_item_id) values(null); $$;":'')));});
 test('omitting either field from any effective writer fails the CI inventory',()=>{
  for(const writer of audit())for(const column of ['record_description','record_data_type']){
