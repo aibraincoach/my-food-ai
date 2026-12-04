@@ -99,6 +99,16 @@
       "form": "unknown cocktail personal name",
       "ref": "unavailable:unknown_cocktail:謎:  ABC cocktail",
       "key": null
+    },
+    {
+      "form": "shared-pot broth policy marker",
+      "ref": "shared-pot:v1:{\"kind\":\"broth\",\"original\":null}",
+      "key": null
+    },
+    {
+      "form": "shared-pot sauce policy marker with stored MEXT history",
+      "ref": "shared-pot:v1:{\"kind\":\"sauce\",\"original\":{\"source_ref\":\"mext:01088\"}}",
+      "key": null
     }
   ],
   "inventory": {
@@ -179,6 +189,21 @@
         "expression": "\"label\""
       },
       {
+        "file": "src/lib/nutrition/fresh-match.ts",
+        "kind": "property",
+        "expression": "n.sourceRef"
+      },
+      {
+        "file": "src/lib/nutrition/hot-pot.ts",
+        "kind": "property",
+        "expression": "null"
+      },
+      {
+        "file": "src/lib/nutrition/hot-pot.ts",
+        "kind": "property",
+        "expression": "PREFIX+JSON.stringify({kind,original:originalSharedNutrition(original)})"
+      },
+      {
         "file": "src/lib/nutrition/portion.ts",
         "kind": "property",
         "expression": "n.sourceRef"
@@ -226,11 +251,6 @@
       {
         "file": "src/lib/pipeline/persist.ts",
         "kind": "property",
-        "expression": "scaled.sourceRef"
-      },
-      {
-        "file": "src/lib/pipeline/persist.ts",
-        "kind": "property",
         "expression": "item.nutrition.source_ref"
       },
       {
@@ -261,6 +281,11 @@
       {
         "file": "src/lib/worker/jobs/recompute.ts",
         "kind": "property",
+        "expression": "null"
+      },
+      {
+        "file": "src/lib/worker/jobs/recompute.ts",
+        "kind": "property",
         "expression": "n.sourceRef"
       },
       {
@@ -272,11 +297,6 @@
         "file": "src/lib/worker/jobs/recompute.ts",
         "kind": "property",
         "expression": "item.source_ref"
-      },
-      {
-        "file": "src/lib/worker/removal-analysis-base.ts",
-        "kind": "property",
-        "expression": "n.sourceRef"
       },
       {
         "file": "src/lib/worker/replay-food-base.ts",
@@ -429,6 +449,11 @@
         "file": "supabase/migrations/0102_public_meals.sql",
         "sourceRefLines": 1,
         "sha256": "b0f136347351ec999c9c8dec07cab8c0ebc19db1ea36da985db207dca0aaac6c"
+      },
+      {
+        "file": "supabase/migrations/0096_hot_pot_rematch.sql",
+        "sourceRefLines": 3,
+        "sha256": "3c66a606ae8e0991c3965ef646fe6dd07bc71c6a4d59ae044657ac99ecda48ac"
       },
       {
         "file": "supabase/migrations/0103_saved_copy_repair.sql",
