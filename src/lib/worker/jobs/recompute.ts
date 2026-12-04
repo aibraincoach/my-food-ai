@@ -1,8 +1,5 @@
-<<<<<<< HEAD
 import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
-=======
 import {recordMetadata} from '@/lib/fdc/record-metadata';
->>>>>>> 8cbfbe47 (Share fresh hot-pot resolution with food-photo rebuilds)
 import {repairSavedCopy} from '@/lib/posts/saved-copy-repair';
 import {replayFoodBase} from '@/lib/worker/replay-food-base';
 import {freshRemovalAnalysisBase,readRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';

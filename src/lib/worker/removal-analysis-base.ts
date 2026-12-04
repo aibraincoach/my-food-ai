@@ -1,18 +1,11 @@
-<<<<<<< HEAD
 import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
 import {recordMetadata} from '@/lib/fdc/record-metadata';
-=======
 import {resolveFreshNutrition} from '@/lib/nutrition/fresh-match';
->>>>>>> 8cbfbe47 (Share fresh hot-pot resolution with food-photo rebuilds)
 import type {NutritionResolution} from '@/lib/nutrition/resolution';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {CurrentItem,NutritionLike,StoredNutrient} from '@/lib/nutrition/totals';
 import {analyzePost} from '@/lib/pipeline/analyze';
-<<<<<<< HEAD
 import {nutritionResolutionBudget,resolveFoodMatchDetailed,traceNutritionReuse} from '@/lib/fdc/match';
-=======
-import {nutritionResolutionBudget} from '@/lib/fdc/match';
->>>>>>> 8cbfbe47 (Share fresh hot-pot resolution with food-photo rebuilds)
 import {resolveNutritionItems} from '@/lib/fdc/resolve-items';
 import {ioError} from '@/lib/worker/errors';
 export type RemovalBaseRow=Pick<CurrentItem,'name'|'portion_text'|'portion_grams'|'box'|'mask_path'> & {nutrition:NutritionLike & {micronutrients:StoredNutrient[];source_ref:string|null;food_category?:string|null;resolution?:NutritionResolution|null;record_description?:string|null;record_data_type?:string|null}};
@@ -36,13 +29,8 @@ export async function freshRemovalAnalysisBase(admin:SupabaseClient,postId:strin
  const rows=await resolveNutritionItems(candidates,budget,async(item,_index,signal)=>{
   let nutrition:RemovalBaseRow['nutrition'],grams=item.portionGrams;
   if(named.labelNutrition)nutrition=named.labelNutrition as unknown as RemovalBaseRow['nutrition'];
-<<<<<<< HEAD
-  else{const match=await matchFood(item.name,post.caption??'',signal,{approximate:true});const n=scaleNutrition(match.food,item.portionGrams,match.unavailable);nutrition={...recordMetadata(match.food,n.sourceRef),calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients as StoredNutrient[],source_ref:n.sourceRef,food_category:n.foodCategory??null,resolution:match.resolution??null};}
-  return {name:item.name,portion_text:item.portionText,portion_grams:item.portionGrams,box:item.box,mask_path:item.mask_path,nutrition};
-=======
-  else{const fresh=await resolveFreshNutrition(admin,item,{caption:post.caption??'',names:candidates.map(row=>row.name),items:candidates},signal);nutrition=fresh.nutrition;grams=fresh.grams;}
+  else{const fresh=await resolveFreshNutrition(admin,item,{caption:post.caption??'',names:candidates.map(row=>row.name),items:candidates},signal,null,matchFood);nutrition=fresh.nutrition;grams=fresh.grams;}
   return {name:item.name,portion_text:item.portionText,portion_grams:grams,box:item.box,mask_path:item.mask_path,nutrition};
->>>>>>> 8cbfbe47 (Share fresh hot-pot resolution with food-photo rebuilds)
  });
  return {food_photo_ids:[...foodIds].sort(),rows,identification:{model:named.labelNutrition?null:named.identification?.model??null,host:named.labelNutrition?null:named.identification?.host??null,openFailed:!named.labelNutrition&&Boolean(named.identification?.openFailed),isLabel:Boolean(named.labelNutrition)}};
 }

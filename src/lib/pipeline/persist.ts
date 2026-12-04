@@ -94,7 +94,6 @@ export async function persistAnalysis(
         sugar_g:copied.sugar_g as number|null??null,sodium_mg:copied.sodium_mg as number|null??null,
         resolution:copiedResolution(copied.resolution),micronutrients:copied.micronutrients??[],source_ref:copied.source_ref as string|null??null,food_category:copied.food_category as string|null??null,
       };
-<<<<<<< HEAD
     }else if(named.cocktail){
       const result=named.cocktail.kind==='recipe'?await resolveCocktailIngredient(admin,named.cocktail.recipe.ingredients[index],signal):{scaled:scaleNutrition(null,null,{code:'unknown_cocktail',detail:named.cocktail.name,foodCategory:'liquor and cocktails'}),grams:null,portionText:row.portionText,resolution:null,metadata:recordMetadata(null,null)};
       row.portionGrams=result.grams;row.portionText=result.portionText;
@@ -105,31 +104,16 @@ export async function persistAnalysis(
       row.name=result.name;row.portionGrams=result.grams;row.portionText=result.portionText;
       const n=result.scaled;
       nutrition={...result.metadata,calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:'wine',resolution:result.resolution};
-    }else if(excluded){
-      const old=priorShared.filter(item=>item.name===row.name);
-      nutrition=sharedNutrition(sharedPotKind(row.name)!,old.length===1?old[0]:null);
-    }else{
-      const match=await matchFood(row.name,context.caption??"",signal,{approximate:true,portionText:row.portionText,mealNames:potContext.names});
-      const scaled=scaleNutrition(match.food,portion.grams,match.unavailable);
-      nutrition={calories:scaled.calories,protein_g:scaled.proteinG,carbs_g:scaled.carbsG,
-        fat_g:scaled.fatG,fibre_g:scaled.fibreG,sugar_g:scaled.sugarG,sodium_mg:scaled.sodiumMg,
-        ...recordMetadata(match.food,scaled.sourceRef),resolution:match.resolution??null,micronutrients:scaled.micronutrients,source_ref:scaled.sourceRef,food_category:scaled.foodCategory??null};
-=======
     }else{
       const old=priorShared.filter(item=>item.name===row.name);
-      const fresh=await resolveFreshNutrition(admin,row,potContext,signal,old.length===1?old[0]:null);
+      const fresh=await resolveFreshNutrition(admin,row,potContext,signal,old.length===1?old[0]:null,matchFood);
       nutrition=fresh.nutrition;grams=fresh.grams;
->>>>>>> 8cbfbe47 (Share fresh hot-pot resolution with food-photo rebuilds)
     }
     await writePendingKcal(admin,named.postId,index,typeof nutrition.calories==='number'?nutrition.calories:null,jobId);
     return {
       name: row.name,
       portion_text: row.portionText,
-<<<<<<< HEAD
-      portion_grams: named.cocktail||row.wine?row.portionGrams:portion.grams,
-=======
-      portion_grams: grams,
->>>>>>> 8cbfbe47 (Share fresh hot-pot resolution with food-photo rebuilds)
+      portion_grams: named.cocktail||row.wine?row.portionGrams:grams,
       box: row.box,
       mask_path: row.maskPath,
       confidence: row.confidence,
