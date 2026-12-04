@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { TopBar } from '@/components/ui/TopBar';
 import { Button } from '@/components/ui/Button';
+import ConnectionInstructions from './ConnectionInstructions';
 import { Sheet } from '@/components/ui/Sheet';
 export default function TokenShown({ token, name }: { token: string; name: string }) {
   const t=useTranslations('agents');
@@ -29,7 +30,7 @@ export default function TokenShown({ token, name }: { token: string; name: strin
     const unload = (event: BeforeUnloadEvent) => { if (!mayLeave.current) { event.preventDefault(); event.returnValue = ''; } };
     const click = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest('a[href]');
-      if (!mayLeave.current && link instanceof HTMLAnchorElement && link.href !== location.href) {
+      if (!mayLeave.current && link instanceof HTMLAnchorElement && link.target !== '_blank' && link.href !== location.href) {
         event.preventDefault(); destination.current = link.href; setLeaving(true);
       }
     };
@@ -48,6 +49,7 @@ export default function TokenShown({ token, name }: { token: string; name: strin
       </div>
       {error && <p role="alert" className="text-meta text-muted">{error}</p>}
       <p className="text-[13px] leading-[1.5] text-muted">{t('lostToken')}</p>
+      <ConnectionInstructions token={token} onCopied={()=>{setCopied(true);mayLeave.current=true;}}/>
     </div>
     <div className="mt-auto px-inset pt-6 pb-[calc(34px+env(safe-area-inset-bottom))]"><Button variant="secondary" style={{ borderColor: 'var(--color-text)', borderWidth: 1.5, height: 50, borderRadius: 14 }} onClick={() => copied ? leave() : setLeaving(true)}>{t('done')}</Button></div>
     <Sheet hideClose panelStyle={{ maxWidth: desktop ? 480 : undefined, gap: 14, paddingTop: 10, paddingBottom: 'calc(40px + env(safe-area-inset-bottom))' }} open={leaving} onClose={() => setLeaving(false)} label={t('noTokenAgain')}>

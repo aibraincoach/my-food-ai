@@ -1,80 +1,539 @@
 # Connect an agent
 
-Open Profile → Connect an agent, give it a name, then choose **Create token**.
-Copy the token into your assistant's settings. It is shown once. If you lose it,
-revoke it and create another. Only a SHA-256 digest and its last four characters
-are saved. Keep the token private; anyone holding it can use its permissions.
+Open Profile → Connect an agent, choose a name, then choose Create token.
+The token appears once. Copy the connection instruction into your agent's settings.
+If you lose the token, revoke it and create another. Keep it private: anyone
+holding it can use its permissions. Only its SHA-256 digest and final four
+characters are stored. The public guide never includes a token.
 
-The token can post a meal, read your meals and add a correction. Posts made by an
-agent stay yours and show “via” followed by its name in the feed. Open Profile →
-Agents to inspect activity or revoke a token. Revocation takes effect on the next
-request. It keeps existing posts and activity.
+## Connection
 
-## MCP
+The deployed MCP address is `https://my-food-ai-ten.vercel.app/mcp`.
+The public reference is `https://my-food-ai-ten.vercel.app/agents/guide`;
+its identical Markdown source is at `/agents/guide.md`.
+Use `Authorization: Bearer <token>` and `Content-Type: application/json`.
+Replace `<token>` with your private token. On a local or preview deployment,
+use that deployment's origin for all addresses.
 
-Use the app's `/mcp` endpoint as a Streamable HTTP MCP server and add the header
-`Authorization: Bearer <token>`. Replace `<app origin>` and `<token>` in these
-examples. The server implements tools over JSON-RPC 2.0, with one request or a
-batch per POST. It does not open a server-initiated event stream.
+The MCP server accepts JSON-RPC 2.0 over HTTP POST. It implements protocol
+version `2025-06-18`: initialize, notifications/initialized, ping, tools/list
+and tools/call. Responses are JSON; there is no server-initiated event stream
+or resumable session. GET /mcp returns 405. Authenticated DELETE /mcp returns
+204, ending the stateless session; it does not revoke a token or delete a meal.
+Notifications return 202 with no body. Each batch entry is a separate call.
 
-```sh
-curl '<app origin>/mcp' \
-  -H 'Authorization: Bearer <token>' \
-  -H 'Content-Type: application/json' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"my-assistant","version":"1"}}}'
+The examples below are one real local sequence with identifiers and timestamps
+normalized. Use the meal id returned by your own log_meal call in later get_meal
+and correct_meal calls; the printed example ids do not identify deployed meals.
 
-curl '<app origin>/mcp' \
-  -H 'Authorization: Bearer <token>' \
-  -H 'Content-Type: application/json' \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"log_meal","arguments":{"caption":"coffee","eaten_at":"2026-11-02T08:00:00Z"}}}'
+A request uses {jsonrpc, id, method, params}. Tool calls use method tools/call
+and params {name, arguments}. The server's tools/list includes the same input
+schemas below, with descriptions. Types, required fields and numeric limits
+are machine-readable JSON; additionalProperties: false describes the advertised
+contract, so send only the documented fields.
+
+## log_meal
+
+Post a meal as the token owner. Processing starts asynchronously.
+
+Input schema:
+
+```json schema
+{
+  "type": "object",
+  "properties": {
+    "caption": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "eaten_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "caption"
+  ],
+  "additionalProperties": false
+}
 ```
 
-Supported methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`
-and `tools/call`. The protocol version is `2025-06-18`. GET returns 405; DELETE
-ends the stateless session with 204 after token authentication. Notifications
-return 202. Tool refusals return text content with `isError: true`.
+Output: An object with id (meal UUID), caption (trimmed string), eaten_at (ISO instant), and status ("queued"). Nutrition is not returned until processing finishes. Supply eaten_at to preserve when the meal was eaten; omit it to use the current time.
 
-| Tool | Fields | Result |
-| --- | --- | --- |
-| `log_meal` | `caption` (1–2000 characters), optional `eaten_at` (ISO instant in the past; defaults to now) | Meal id, caption, time eaten, queued status |
-| `list_meals` | Optional `from` (inclusive), `to` (exclusive), `limit` (1–50, default 20) | Owned meals newest first, with consumed totals when ready |
-| `get_meal` | `id` | Owned meal, items, consumed totals and thread |
-| `correct_meal` | `id`, `text` (1–4000 characters) | Queued correction |
+Example request (UUIDs and timestamps normalized from the local run):
 
-Times include a time-zone offset or `Z`; date ranges also accept ISO dates. A
-meal's `eaten_at` is when it was eaten, separate from when the agent posted it.
-Nutrition appears after processing. A token cannot read or correct another
-person's meal.
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "log_meal",
+    "arguments": {
+      "caption": "coffee",
+      "eaten_at": "2026-11-22T08:00:00.000Z"
+    }
+  }
+}
+```
+
+Example response (the actual JSON-RPC envelope):
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"id\":\"00000001-1111-4111-8111-111111111111\",\"caption\":\"coffee\",\"eaten_at\":\"2026-11-22T08:00:00.000Z\",\"status\":\"queued\"}"
+      }
+    ]
+  }
+}
+```
+
+## list_meals
+
+Read your meals, newest eaten_at first, then descending id.
+
+Input schema:
+
+```json schema
+{
+  "type": "object",
+  "properties": {
+    "from": {
+      "type": "string"
+    },
+    "to": {
+      "type": "string"
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "default": 20
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}
+```
+
+Output: An object with meals (array). Each meal contains id, caption, eaten_at and status. A ready meal also has totals and summary (English string); other statuses omit those two fields. from is inclusive and to is exclusive. Both accept ISO dates or ISO date-times. With no date filters, the latest limit meals are returned. This interface has no pagination cursor.
+
+Example request (UUIDs and timestamps normalized from the local run):
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "list_meals",
+    "arguments": {
+      "limit": 1
+    }
+  }
+}
+```
+
+Example response (the actual JSON-RPC envelope):
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"meals\":[{\"id\":\"00000001-1111-4111-8111-111111111111\",\"caption\":\"coffee\",\"eaten_at\":\"2026-11-22T08:00:00.000Z\",\"status\":\"queued\"}]}"
+      }
+    ]
+  }
+}
+```
+
+## get_meal
+
+Read one meal that belongs to the token owner.
+
+Input schema:
+
+```json schema
+{
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false
+}
+```
+
+Output: A meal object with id, caption, eaten_at, status, items (array) and thread (array). Ready meals also contain totals and summary. Each thread entry has id, author, body and created_at. Items are the current detail records, with food identity, portion and nutrition fields; unavailable values can be null. The thread is ordered by created_at. A missing, deleted, malformed or other-owner id is refused as Not found.
+
+Example request (UUIDs and timestamps normalized from the local run):
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/call",
+  "params": {
+    "name": "get_meal",
+    "arguments": {
+      "id": "00000001-1111-4111-8111-111111111111"
+    }
+  }
+}
+```
+
+Example response (the actual JSON-RPC envelope):
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"id\":\"00000001-1111-4111-8111-111111111111\",\"caption\":\"coffee\",\"eaten_at\":\"2026-11-22T08:00:00.000Z\",\"status\":\"queued\",\"items\":[],\"thread\":[]}"
+      }
+    ]
+  }
+}
+```
+
+## correct_meal
+
+Add a correction to your meal and queue another analysis.
+
+Input schema:
+
+```json schema
+{
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    }
+  },
+  "required": [
+    "id",
+    "text"
+  ],
+  "additionalProperties": false
+}
+```
+
+Output: An object with id (the meal UUID), comment (the new post_comments record, including id, post_id, author, body and created_at), and status ("queued"). text is trimmed before storage. The original meal remains yours; this operation adds a thread entry rather than replacing the caption. Read the meal again after processing to inspect its updated items and totals.
+
+Example request (UUIDs and timestamps normalized from the local run):
+
+```json request
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "method": "tools/call",
+  "params": {
+    "name": "correct_meal",
+    "arguments": {
+      "id": "00000001-1111-4111-8111-111111111111",
+      "text": "It was black coffee."
+    }
+  }
+}
+```
+
+Example response (the actual JSON-RPC envelope):
+
+```json response
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"id\":\"00000001-1111-4111-8111-111111111111\",\"comment\":{\"id\":\"00000002-1111-4111-8111-111111111111\",\"post_id\":\"00000001-1111-4111-8111-111111111111\",\"author\":\"user\",\"body\":\"It was black coffee.\",\"created_at\":\"2026-11-22T08:00:00.000Z\",\"reverted_at\":null,\"message\":null},\"status\":\"queued\"}"
+      }
+    ]
+  }
+}
+```
+
+## Limits
+
+- 60 calls per minute per token, shared by MCP and the HTTP API. Each MCP batch entry counts; an over-limit batch is refused as a whole before any tool runs. Retry in the next minute after HTTP 429.
+- The whole request body is limited to 65536 bytes, including multibyte text. Exceeding it returns HTTP 413.
+- A token name is nonblank, at most 40 Unicode characters after trimming, and cannot contain NUL.
+- Meal captions are nonblank, at most 2000 UTF-16 code units, and cannot contain NUL. Corrections are nonblank, at most 4000 UTF-16 code units, and cannot contain NUL.
+- eaten_at must be in the past (or equal to now), contain a time-zone offset or Z, and be an ISO date-time. The default is the server's current time. Date ranges accept ISO dates; from must not be after to.
+- list_meals defaults to 20 meals, with an integer limit from 1 through 50.
 
 ## HTTP API
 
-Use the same Bearer header and JSON request bodies:
+Use the same Bearer header. POST bodies are JSON. Successful reads return
+HTTP 200 and successful writes return HTTP 201. HTTP results are the tool data
+objects directly, without the JSON-RPC envelope or text-content wrapper.
 
-| Route | Method | Fields |
-| --- | --- | --- |
-| `/api/agent/meals` | POST | Same as `log_meal` |
-| `/api/agent/meals` | GET | Query fields from `list_meals` |
-| `/api/agent/meals/<id>` | GET | Same as `get_meal` |
-| `/api/agent/meals/<id>` | POST | `{ "text": "the correction" }` |
+- POST /api/agent/meals: log_meal fields caption and optional eaten_at.
+- GET /api/agent/meals: list_meals query parameters from, to and limit.
+- GET /api/agent/meals/<id>: get_meal, with the UUID in the path.
+- POST /api/agent/meals/<id>: correct_meal, with JSON body {"text":"the correction"}.
 
-Both interfaces share a limit of **60 calls per minute per token**. Each entry
-in an MCP batch counts separately. A refused request returns 429 with
-`{"error":"Too many requests"}`; try again in the next minute. A missing,
-invalid or revoked token returns 401 with `{"error":"Token required"}`.
+## Ownership and unsupported operations
 
-## Connect a client
+Tokens can post meals, read their owner's meals and add corrections. Tokens
+cannot delete meals, access other people's meals, change accounts or see
+passwords. There are no read-only tokens. There is no photo-upload tool, batch
+meal mutation tool or subscription API. Do not infer extra tools or access modes
+from HTTP paths. The schemas above are the supported MCP surface.
 
-1. Create a token as the top of this page says.
-2. In the client, add a remote MCP server. Its address is the app's address followed by `/mcp`. Set the request header `Authorization: Bearer <token>`.
-3. Ask the client to list the tools. It shows `log_meal`, `list_meals`, `get_meal` and `correct_meal`.
+Agent posts remain the owner's posts, marked via the agent's name. Profile →
+Agents shows activity and allows revocation. Revocation applies on the next
+request and preserves existing posts and activity. Do not put tokens in public
+URLs, repository files, logs or a shared conversation. The guide endpoints are
+public and contain no personal data. A ready meal's totals reflect consumed
+nutrition: calories (kcal), protein_g, carbs_g, fat_g, fibre_g, sugar_g (grams),
+and sodium_mg (milligrams), each a number or null. null means unavailable rather than zero. A partial total can include
+missing item names. Summary text remains English in the agent interface.
 
-To check the connection without a client, list the tools with curl:
+## Errors
 
-```sh
-curl '<app origin>/mcp' \
-  -H 'Authorization: Bearer <token>' \
-  -H 'Content-Type: application/json' \
-  -d '{"jsonrpc":"2.0","id":3,"method":"tools/list"}'
+There are three distinct response forms. Transport or authentication failures
+return an HTTP error status and {"error":"English message"}. Tool failures
+return HTTP 200 with a result containing isError: true and content entries whose
+type is text and whose text is the plain text message. A JSON-RPC error uses an
+error object with code and message, rather than a tool result. Protocol errors
+normally use HTTP 200 as well. Check both the HTTP status and the result envelope.
+
+The message_code values below identify reference entries; they are internal
+identifiers, not additional fields promised in wire responses. statuses lists
+HTTP statuses from the service/transport path; a service error inside tools/call
+is wrapped as the HTTP 200 tool failure described above. rpcCode is present only
+for protocol errors. No error includes a credential. HTTP 500 can also carry the
+generic failure message; fix the failed operation visibly before trying again.
+
+```json errors
+[
+  {
+    "message_code": "route_5e56bcb7c8d1",
+    "message": "Enter a name up to 40 characters.",
+    "statuses": [
+      400
+    ]
+  },
+  {
+    "message_code": "route_e9844fc0e758",
+    "message": "The token could not be created.",
+    "statuses": [
+      503
+    ]
+  },
+  {
+    "message_code": "route_9ebe5656058e",
+    "message": "Token required",
+    "statuses": [
+      401
+    ]
+  },
+  {
+    "message_code": "route_eae7adbc54c7",
+    "message": "Token could not be checked",
+    "statuses": [
+      503
+    ]
+  },
+  {
+    "message_code": "route_3e6b7ba7b910",
+    "message": "Call limit could not be checked",
+    "statuses": [
+      503
+    ]
+  },
+  {
+    "message_code": "route_802600d12446",
+    "message": "Too many requests",
+    "statuses": [
+      429
+    ]
+  },
+  {
+    "message_code": "route_4441b4b45947",
+    "message": "Token not found",
+    "statuses": [
+      404
+    ]
+  },
+  {
+    "message_code": "route_f60c824125e6",
+    "message": "Invalid JSON",
+    "statuses": [
+      400
+    ]
+  },
+  {
+    "message_code": "route_91d213c5adb6",
+    "message": "The request could not be completed",
+    "statuses": [
+      500
+    ]
+  },
+  {
+    "message_code": "route_c88c8ae8515e",
+    "message": "Enter a meal up to 2000 characters",
+    "statuses": [
+      400
+    ]
+  },
+  {
+    "message_code": "route_9ab6fd52348f",
+    "message": "Use an ISO time with a time-zone offset",
+    "statuses": [
+      400
+    ]
+  },
+  {
+    "message_code": "route_f6ff28f5e782",
+    "message": "Time eaten must be in the past",
+    "statuses": [
+      400
+    ]
+  },
+  {
+    "message_code": "route_e3ebaa16dd9d",
+    "message": "Not found",
+    "statuses": [
+      404
+    ]
+  },
+  {
+    "message_code": "route_1e0443a0f2c1",
+    "message": "The meal could not be read",
+    "statuses": [
+      503
+    ]
+  },
+  {
+    "message_code": "route_a5adf0a4e619",
+    "message": "Agent activity could not be saved",
+    "statuses": [
+      503
+    ]
+  },
+  {
+    "message_code": "route_c31449d6d045",
+    "message": "The meal could not be posted",
+    "statuses": [
+      503
+    ]
+  },
+  {
+    "message_code": "route_644b13e9d68e",
+    "message": "Limit must be between 1 and 50",
+    "statuses": [
+      400
+    ]
+  },
+  {
+    "message_code": "route_9588923e9714",
+    "message": "Invalid date range",
+    "statuses": [
+      400
+    ]
+  },
+  {
+    "message_code": "route_077b160e9e33",
+    "message": "Meals could not be read",
+    "statuses": [
+      503
+    ]
+  },
+  {
+    "message_code": "route_430f651d1ea0",
+    "message": "The meal thread could not be read",
+    "statuses": [
+      503
+    ]
+  },
+  {
+    "message_code": "route_8d4ba958c623",
+    "message": "Enter a correction up to 4000 characters",
+    "statuses": [
+      400
+    ]
+  },
+  {
+    "message_code": "route_57691a365e05",
+    "message": "The correction could not be saved",
+    "statuses": [
+      404,
+      503
+    ]
+  },
+  {
+    "message_code": "route_31ddb0abd2ff",
+    "message": "Unknown tool",
+    "statuses": [
+      400
+    ]
+  },
+  {
+    "message_code": "route_66228a295b6f",
+    "message": "Request too large",
+    "statuses": [
+      413
+    ]
+  },
+  {
+    "message_code": "route_65837ce7a4be",
+    "message": "Parse error",
+    "statuses": [
+      200
+    ],
+    "rpcCode": -32700
+  },
+  {
+    "message_code": "route_97b1d0e9352f",
+    "message": "Invalid Request",
+    "statuses": [
+      200
+    ],
+    "rpcCode": -32600
+  },
+  {
+    "message_code": "route_7a57cdae960d",
+    "message": "Invalid params",
+    "statuses": [
+      200
+    ],
+    "rpcCode": -32602
+  },
+  {
+    "message_code": "route_a362d1ab7712",
+    "message": "Method not found",
+    "statuses": [
+      200
+    ],
+    "rpcCode": -32601
+  }
+]
 ```
-
-The server accepts only this fixed header. It has no sign-in page and no OAuth flow, so a client that cannot send its own `Authorization` header cannot connect. Without a token the server answers 401.
