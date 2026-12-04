@@ -38,7 +38,7 @@ function container(name,image,values){
   const launcher=process.env.TEST_CAPPED_ENTRY,sha=process.env.TEST_CAPPED_ENTRY_SHA256;
   if(!launcher||!path.isAbsolute(launcher)||!sha)throw Error('Pinned container launcher missing');
   const bytes=readFileSync(launcher);if(createHash('sha256').update(bytes).digest('hex')!==sha)throw Error('Container launcher SHA256 mismatch');
-  const copy=path.join(dir,name+'.entry');writeFileSync(copy,bytes,{mode:0o500,flag:'wx'});
+  const copy=path.join(dir,name+'.entry');writeFileSync(copy,bytes,{mode:0o555,flag:'wx'});
   const config=JSON.parse(run('podman',['image','inspect',image,'--format','{{json .Config}}']));
   const original=[...(config.Entrypoint??[]),...(config.Cmd??[])];
   const expected=image==='docker.io/supabase/gotrue:v2.197.0'?['auth']:image==='docker.io/postgrest/postgrest:v14.18'?['postgrest']:image==='docker.io/axllent/mailpit:v1.29.2'?['/mailpit']:null;
