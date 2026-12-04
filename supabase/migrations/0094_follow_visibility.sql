@@ -132,7 +132,8 @@ begin
     from public.profiles p
     where lower(p.handle) like '%'||escaped||'%' escape chr(92)
     order by case when p.handle=query then 0
-      when lower(p.handle) like escaped||'%' escape chr(92) then 1 else 2 end,
+      when lower(p.handle)=lower(query) then 1
+      when lower(p.handle) like escaped||'%' escape chr(92) then 2 else 3 end,
       p.handle collate "C"
     limit 20;
 end $$;
