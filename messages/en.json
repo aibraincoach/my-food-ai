@@ -968,7 +968,9 @@
     "identifyDescription": "Meta's open-weight model, served by Baseten. Built with Muse Spark Open.",
     "on": "On",
     "off": "Off",
-    "settingSaveFailed": "The setting could not be saved."
+    "settingSaveFailed": "The setting could not be saved.",
+    "socialPeople": "People and sharing",
+    "socialMeals": "Meals from people I follow"
   },
   "agents": {
     "loadFailed": "Agents could not be loaded.",
@@ -1414,5 +1416,46 @@
     "nutrient_1292": "Monounsaturated fat",
     "nutrient_1293": "Polyunsaturated fat",
     "nutrient_1190": "Folate (DFE)"
+  },
+  "social": {
+    "settingsTitle": "People and sharing",
+    "feedTitle": "Meals from people I follow",
+    "settings": "Settings",
+    "profile": "Profile",
+    "findTitle": "Find a person by handle",
+    "handle": "Handle",
+    "find": "Find",
+    "notFound": "No person has that handle.",
+    "requested": "Requested · cancel",
+    "requests": "Follow requests",
+    "noRequests": "No pending requests.",
+    "followers": "Followers",
+    "following": "Following",
+    "showSocial": "Show meals from people I follow",
+    "defaultVisibility": "Who can see new meals",
+    "mealVisibility": "Who can see this meal",
+    "applyEarlier": "Also apply to my earlier meals?",
+    "yes": "Yes",
+    "no": "No",
+    "saveFailed": "The change could not be saved. Try again.",
+    "loadFailed": "Meals or people could not be loaded. Try again.",
+    "empty": "No shared meals to show.",
+    "loading": "Loading…",
+    "more": "Show more meals",
+    "sharedMeal": "Shared meal",
+    "levels": {
+      "only_me": "Only me",
+      "followers": "Followers",
+      "everyone": "Everyone"
+    },
+    "actions": {
+      "request": "Follow",
+      "approve": "Approve",
+      "decline": "Decline",
+      "remove": "Remove follower",
+      "cancel": "Cancel request",
+      "unfollow": "Unfollow"
+    },
+    "photoAddressNotice": "Photos already shared can still be opened by anyone with their link."
   }
 }

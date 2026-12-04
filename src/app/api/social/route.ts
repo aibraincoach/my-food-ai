@@ -1,0 +1,15 @@
+import {createClient} from '@/lib/supabase/server';
+import {encodeFeedCursor,parseFeedCursor} from '@/lib/posts/feed-cursor';
+import {readSocialCards} from '@/lib/social/read';
+const headers={'Cache-Control':'private, no-store'};
+const fail=(status:number)=>Response.json({message_code:'unknownFailure'},{status,headers});
+export async function GET(request:Request){
+ const db=await createClient(),{data:{user}}=await db.auth.getUser();if(!user)return fail(401);
+ const before=new URL(request.url).searchParams.get('before');
+ if(before){try{parseFeedCursor(before);}catch{return fail(400);}}
+ try{
+  const rows=await readSocialCards(db,{before:before??undefined,limit:21}),cards=rows.slice(0,20);
+  const last=cards.at(-1);
+  return Response.json({cards,next:rows.length>20&&last?encodeFeedCursor({id:last.id,eaten_at:last.eaten_at}):null},{headers});
+ }catch{return fail(503);}
+}

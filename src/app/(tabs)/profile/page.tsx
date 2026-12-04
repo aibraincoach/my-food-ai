@@ -30,7 +30,7 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
   const user = verified ? {id: verified} : (await supabase.auth.getUser()).data.user;
   if (!user) redirect("/welcome");
   const [{ data: profile, error }, posts] = await Promise.all([
-    supabase.from("profiles").select("handle,avatar_media_id").eq("id", user.id).single(),
+    supabase.from("profiles").select("handle,avatar_media_id,show_social,default_visibility").eq("id", user.id).single(),
     getProfileGrid(supabase, user.id),
   ]);
   if (error) throw new Error(t("loadFailed"));
@@ -49,6 +49,8 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
       </header>
       <div className="desktop:hidden"><ConnectAgentRow userId={user.id} /></div>
       <StrictIntlProvider locale={await getLocale()} timeZone={await getTimeZone()} messages={{language:(await getMessages()).language,support:(await getMessages()).support,postMenu:(await getMessages()).postMenu}}><LanguageSetting/><FreezeReport/></StrictIntlProvider>
+      <Link href="/profile/social" className="flex min-h-tap items-center px-screen-x text-detail desktop:px-0">{t("socialPeople")}</Link>
+      {profile.show_social&&<Link href="/social" className="flex min-h-tap items-center px-screen-x text-detail desktop:px-0">{t("socialMeals")}</Link>}
       <CameraModeSwitch/>
       {openWeightsConfigured()?<IdentifyProviderSwitch initial={preference.data?.identify_provider==='open'?'open':'meta'}/>:null}
       <Link href="/profile/about" className="flex min-h-tap items-center px-screen-x text-detail desktop:px-0">{t("about")}</Link>
