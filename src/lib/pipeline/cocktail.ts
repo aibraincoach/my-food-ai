@@ -7,6 +7,7 @@ import{getFoodById}from'@/lib/fdc/client';
 import{nutritionBasis,scaleNutrition,type ScaledNutrition}from'@/lib/fdc/nutrients';
 import{gramsFromDeclaredPortion}from'@/lib/nutrition/units';
 import type{NutritionResolution}from'@/lib/nutrition/resolution';
+import{recordMetadata}from'@/lib/fdc/record-metadata';
 
 export function cocktailNamedPost(postId:string,userId:string,match:CocktailMatch):NamedPost{
  const ingredients=match.kind==='recipe'?match.recipe.ingredients:null;
@@ -17,11 +18,11 @@ export function cocktailNamedPost(postId:string,userId:string,match:CocktailMatc
 export function recipePortionText(i:RecipeIngredient):string{
  return i.amount===null?'top up, amount not specified':`${i.amount} ${i.unit}${i.unit==='sprig'||i.unit==='wedge'?(i.amount===1?'':'s'):''}`;
 }
-export async function resolveCocktailIngredient(admin:SupabaseClient,i:RecipeIngredient,signal:AbortSignal):Promise<{scaled:ScaledNutrition;grams:number|null;portionText:string;resolution:NutritionResolution|null}>{
+export async function resolveCocktailIngredient(admin:SupabaseClient,i:RecipeIngredient,signal:AbortSignal):Promise<{scaled:ScaledNutrition;grams:number|null;portionText:string;resolution:NutritionResolution|null;metadata:ReturnType<typeof recordMetadata>}>{
  const portionText=recipePortionText(i);
- if(i.amount===null&&i.zeroKcal)return{scaled:{calories:0,proteinG:0,carbsG:0,fatG:0,fibreG:0,sugarG:0,sodiumMg:0,micronutrients:[],sourceRef:'recipe:soda-water',foodCategory:'water'},grams:null,portionText,resolution:null};
+ if(i.amount===null&&i.zeroKcal)return{scaled:{calories:0,proteinG:0,carbsG:0,fatG:0,fibreG:0,sugarG:0,sodiumMg:0,micronutrients:[],sourceRef:'recipe:soda-water',foodCategory:'water'},grams:null,portionText,resolution:null,metadata:recordMetadata(null,'recipe:soda-water')};
  const pin=COCKTAIL_REFERENCES[i.name];
- const unknown=(detail:string)=>({scaled:scaleNutrition(null,null,{code:'no_match',detail,foodCategory:i.alcoholic?'liquor and cocktails':undefined}),grams:null,portionText:i.unit==='sprig'?'amount not specified (mint)':portionText,resolution:null});
+ const unknown=(detail:string)=>({scaled:scaleNutrition(null,null,{code:'no_match',detail,foodCategory:i.alcoholic?'liquor and cocktails':undefined}),grams:null,portionText:i.unit==='sprig'?'amount not specified (mint)':portionText,resolution:null,metadata:recordMetadata(null,null)});
  if(!pin||'unavailable'in pin)return unknown(pin&&'unavailable'in pin?pin.unavailable:'Recipe reference has not been verified.');
  const detail=await getFoodById(admin,pin.fdcId,signal,{requireDeclaredPortions:true});
  if(detail.description!==pin.recordName)return unknown('The pinned USDA record identity changed; nutrition is unavailable.');
@@ -34,5 +35,5 @@ export async function resolveCocktailIngredient(admin:SupabaseClient,i:RecipeIng
  // Record the actual USDA pair used, not an assumed beverage density.
  console.info('Recipe USDA portion',{fdcId:food.fdcId,unit:i.unit,amount:i.amount,portion:quantity.portion,grams:quantity.grams});
  const scaled=i.unit==='ml'&&nutritionBasis(food)==='ml'?scaleNutrition(food,i.amount,null,'ml'):scaleNutrition(food,quantity.grams);
- return{scaled:{...scaled,...(i.alcoholic?{foodCategory:'liquor and cocktails'}:{})},grams:quantity.grams,portionText,resolution:selectedResolution(i.name,String(pin.fdcId))};
+ return{scaled:{...scaled,...(i.alcoholic?{foodCategory:'liquor and cocktails'}:{})},grams:quantity.grams,portionText,resolution:selectedResolution(i.name,String(pin.fdcId)),metadata:recordMetadata(food,scaled.sourceRef)};
 }

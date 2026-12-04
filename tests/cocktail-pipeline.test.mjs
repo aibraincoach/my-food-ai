@@ -24,6 +24,12 @@ test('32 EN/JA actual analyze/persist cases use reviewed ids verbatim, exact dec
   for(const recipe of COCKTAIL_RECIPES)for(const caption of[recipe.name,recipe.ja]){
    calls=[];const db=database(caption);await analyze(db,{id:'job',post_id:'post',payload:{}});assert.equal(db.saved.length,1);
    const rows=db.saved[0].p_items;assert.deepEqual(rows.map(r=>r.name),recipe.ingredients.map(i=>i.name));
+   for(const row of rows){
+    const record=foods.find(food=>String(food.fdcId)===row.nutrition.source_ref);
+    assert.deepEqual({description:row.nutrition.record_description,dataType:row.nutrition.record_data_type},
+     record?{description:record.description,dataType:record.dataType}:{description:null,dataType:null},
+     caption+'/'+row.name+' keeps the actual pinned record pair, or explicit nulls for non-FDC sources');
+   }
    const expectedIds=[...new Set(recipe.ingredients.filter(i=>!i.zeroKcal&&COCKTAIL_REFERENCES[i.name]&&'fdcId'in COCKTAIL_REFERENCES[i.name]).map(i=>COCKTAIL_REFERENCES[i.name].fdcId))];
    assert.deepEqual([...calls].sort((a,b)=>a-b),expectedIds.sort((a,b)=>a-b));
    for(const[row,i]of rows.map((row,n)=>[row,recipe.ingredients[n]])){
@@ -34,18 +40,20 @@ test('32 EN/JA actual analyze/persist cases use reviewed ids verbatim, exact dec
     assert.ok(Math.abs(row.portion_grams-grams)<1e-9,caption+'/'+i.name);
     assert.ok(Math.abs(row.nutrition.calories-grams)<1e-9,'scripted100kcal/100g scaled by the declared pair');
     assert.equal(row.nutrition.source_ref,String(pin.fdcId));
+    assert.equal(row.nutrition.resolution.source,'selected');assert.equal(row.nutrition.resolution.reference,String(pin.fdcId));assert.equal(row.nutrition.resolution.name,i.name);
     if(i.unit==='ml')assert.equal(row.portion_text,`${i.amount} ml`);
-    if(pin.approximation){const approx=row.nutrition.micronutrients.find(n=>n.approximation)?.approximation;assert.equal(approx?.kind,'closest');assert.equal(approx.basis,pin.approximation);}
+    if(pin.approximation){const approx=row.nutrition.micronutrients.find(n=>n.approximation)?.approximation;assert.equal(approx?.kind,'closest');assert.equal(approx.basis,pin.approximation);assert.equal(row.nutrition.record_description,pin.recordName,'approximations retain the actual pinned record, including ginger ale for ginger beer');}
    }
    assert.equal(db.saved[0].p_identify_model,null);cases.push({caption,ids:calls,unknown:rows.filter(r=>r.nutrition.calories===null).map(r=>r.name),searchRequests:0,modelRequests:0});
   }
   for(const caption of['zombie cocktail','謎のカクテル','nebula cocktail']){
-   calls=[];const db=database(caption);await analyze(db,{id:'job',post_id:'post',payload:{}});const rows=db.saved[0].p_items;assert.equal(rows.length,1);assert.match(rows[0].name,/unknown cocktail/);assert.equal(rows[0].nutrition.calories,null);assert.equal(calls.length,0);
+   calls=[];const db=database(caption);await analyze(db,{id:'job',post_id:'post',payload:{}});const rows=db.saved[0].p_items;assert.equal(rows.length,1);assert.match(rows[0].name,/unknown cocktail/);assert.equal(rows[0].nutrition.calories,null);assert.equal(rows[0].nutrition.record_description,null);assert.equal(rows[0].nutrition.record_data_type,null);assert.equal(calls.length,0);
   }
   for(mode of['missing','identity','weight']){
    const db=database('Margarita');await analyze(db,{id:'job',post_id:'post',payload:{}});
    assert.ok(db.saved[0].p_items.every(r=>r.nutrition.calories===null),'missing/drifted pins fail visibly: '+mode);
    assert.ok(db.saved[0].p_items.every(r=>r.portion_grams===null));
+   assert.ok(db.saved[0].p_items.every(r=>r.nutrition.record_description===null&&r.nutrition.record_data_type===null));
   }
   if(process.env.MFA_COCKTAIL_RECEIPT)writeFileSync(process.env.MFA_COCKTAIL_RECEIPT,JSON.stringify({kind:'Actual handler/persist arguments; scripted nutrition, captured USDA portion shapes; no live requests',cases},null,2));
  }finally{globalThis.fetch=original;console.error=log;console.info=info;}
