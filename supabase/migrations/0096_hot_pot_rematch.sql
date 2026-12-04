@@ -28,6 +28,7 @@ returns void language sql set search_path=public,pg_temp as $nutrition$
     ,
    p_nutrition->>'record_description', p_nutrition->>'record_data_type',
    nullif(p_nutrition->'resolution','null'::jsonb))
+ -- Rematch rewrites a row; fresh analysis has a newly inserted item id, so this conflict cannot fire there.
  on conflict(post_item_id) do update set
  calories=excluded.calories,protein_g=excluded.protein_g,carbs_g=excluded.carbs_g,fat_g=excluded.fat_g,
  fibre_g=excluded.fibre_g,sugar_g=excluded.sugar_g,sodium_mg=excluded.sodium_mg,
