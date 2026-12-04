@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
-  outputFileTracingIncludes: {'/agents/guide':['./docs/agents.md'],'/agents/guide.md':['./docs/agents.md']},
+  outputFileTracingIncludes: {'/agents/guide':['./docs/agents.md','./docs/agents.ja.md'],'/agents/guide.md':['./docs/agents.md']},
   cacheComponents: true,
   partialPrefetching: true,
   // Shared by the document and the worker import; changes on every build.
