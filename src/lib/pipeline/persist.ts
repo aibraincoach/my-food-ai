@@ -1,7 +1,7 @@
 import {recordMetadata} from '@/lib/fdc/record-metadata';
 import {copiedResolution,type NutritionResolution} from '@/lib/nutrition/resolution';
-import {excludeSharedItem,sharedPotKind,sharedNutrition,thinPotPortion} from '@/lib/nutrition/hot-pot';
-import {recordCall} from '@/lib/trace/record';
+import {excludeSharedItem} from '@/lib/nutrition/hot-pot';
+import {resolveFreshNutrition} from '@/lib/nutrition/fresh-match';
 import {getCurrentItems} from '@/lib/nutrition/totals';
 import { approximationLabels } from "@/lib/fdc/approximation-metadata";
 import {writePendingNames,writePendingKcal} from './pending-items';
@@ -16,11 +16,8 @@ import { ioError } from "@/lib/worker/errors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveNutritionItems } from "@/lib/fdc/resolve-items";
-import { resolveFoodMatchDetailed, traceNutritionReuse, nutritionResolutionBudget } from "@/lib/fdc/match";
+import { traceNutritionReuse, nutritionResolutionBudget } from "@/lib/fdc/match";
 import { sumNutrition } from "@/lib/nutrition/totals";
-import {
-  scaleNutrition,
-} from "@/lib/fdc/nutrients";
 import { renderResultsCard } from "./results-card";
 import { safeSummary, type ConsumedTotals } from "./wording";
 import type { NamedPost } from "./analyze";
@@ -76,9 +73,7 @@ export async function persistAnalysis(
   const resolved = await resolveNutritionItems(rows,resolutionBudget,async (row,index,signal) => {
     const copied=copiedNutrition?.[index];
     if(copied)await traceNutritionReuse(row.name,copied,"copied",typeof copied.post_item_id==="string"?copied.post_item_id:undefined);
-    const excluded=!copied&&excludeSharedItem(row.name,potContext);
-    const portion=copied?{grams:row.portionGrams,adjusted:false}:thinPotPortion(row,potContext);
-    if(excluded||portion.adjusted)await recordCall("fdc",{event:"hot_pot_policy",name:row.name,modelGrams:row.portionGrams},async()=>({excluded,...portion}),value=>({text:value}));
+    let grams=row.portionGrams;
     let nutrition: typeof items[number]["nutrition"];
     if(copied){
       // A retained item already has portion values and its own provenance.
@@ -90,21 +85,16 @@ export async function persistAnalysis(
         sugar_g:copied.sugar_g as number|null??null,sodium_mg:copied.sodium_mg as number|null??null,
         resolution:copiedResolution(copied.resolution),micronutrients:copied.micronutrients??[],source_ref:copied.source_ref as string|null??null,food_category:copied.food_category as string|null??null,
       };
-    }else if(excluded){
-      const old=priorShared.filter(item=>item.name===row.name);
-      nutrition=sharedNutrition(sharedPotKind(row.name)!,old.length===1?old[0]:null);
     }else{
-      const match=await resolveFoodMatchDetailed(admin,row.name,context.caption??"",signal,{approximate:true,portionText:row.portionText,mealNames:potContext.names});
-      const scaled=scaleNutrition(match.food,portion.grams,match.unavailable);
-      nutrition={calories:scaled.calories,protein_g:scaled.proteinG,carbs_g:scaled.carbsG,
-        fat_g:scaled.fatG,fibre_g:scaled.fibreG,sugar_g:scaled.sugarG,sodium_mg:scaled.sodiumMg,
-        ...recordMetadata(match.food,scaled.sourceRef),resolution:match.resolution??null,micronutrients:scaled.micronutrients,source_ref:scaled.sourceRef,food_category:scaled.foodCategory??null};
+      const old=priorShared.filter(item=>item.name===row.name);
+      const fresh=await resolveFreshNutrition(admin,row,potContext,signal,old.length===1?old[0]:null);
+      nutrition=fresh.nutrition;grams=fresh.grams;
     }
     await writePendingKcal(admin,named.postId,index,typeof nutrition.calories==='number'?nutrition.calories:null,jobId);
     return {
       name: row.name,
       portion_text: row.portionText,
-      portion_grams: portion.grams,
+      portion_grams: grams,
       box: row.box,
       mask_path: row.maskPath,
       confidence: row.confidence,
