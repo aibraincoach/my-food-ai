@@ -1,4 +1,4 @@
-import {readDrinkCorrection} from '../src/lib/intake/meal-drink-correction.ts';
+import {threadVmRequire} from './fixtures/thread-vm-require.mjs';
 import {tabReturnModule} from './fixtures/tab-return-module.mjs';
 import {englishIntl,englishIntlServer} from './fixtures/english-intl.mjs';
 import * as readingFormat from '../src/i18n/format.ts';
@@ -13,8 +13,7 @@ async function renderFailed(initialized){
  let release;const gate=new Promise(resolve=>release=resolve);
  const events=new EventTarget(),document=Object.assign(new EventTarget(),{visibilityState:'visible'}),effects=[],state=[];let hook=0;
  const client={from(){const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:{status:'failed',analysis_initialized_at:initialized?'done':null,fail_reason:null},error:null})};return q;},channel(){const c={on(){return c;},subscribe(){return c;}};return c;},removeChannel(){}};
- const exports={};vm.runInNewContext(compile(source),{exports,window:events,document,Event,CustomEvent,Promise,require(name){
- if(name==='@/lib/intake/meal-drink-correction')return {readDrinkCorrection};
+ const exports={};vm.runInNewContext(compile(source),{exports,window:events,document,Event,CustomEvent,Promise,require:threadVmRequire(name=>{
  if(name==='@/lib/client/tab-return')return tabReturnModule(events,document);
  if(name==='next-intl')return englishIntl;if(name==='next-intl/server')return englishIntlServer;if(name==='@/i18n/format')return readingFormat;
  if(name==='react')return{useEffect:fn=>effects.push(fn),useCallback:fn=>fn,useRef:current=>({current}),useState:initial=>{const i=hook++;if(!(i in state))state[i]=initial;return[state[i],v=>state[i]=typeof v==='function'?v(state[i]):v];}};
@@ -24,7 +23,7 @@ async function renderFailed(initialized){
  if(name==='@/components/DetailSecondary')return{useDetailSecondary:()=>null};
  if(name==='@/components/PostHandle')return{usePostHandle:()=>'owner'};if(name==='@/components/useRemovalMenus')return{useRemovalMenus(){}};
  if(name==='@/lib/worker/failure-message')return{failureMessageKey};if(name==='@/lib/posts/delayed-action')return{delayAction(){throw Error('unused');}};
- if(name.startsWith('@/components/'))return{default:()=>null,LocalTime:()=>null};throw Error(name);}});
+ if(name.startsWith('@/components/'))return{default:()=>null,LocalTime:()=>null};throw Error(name);})});
  const pending=exports.default({postId:'meal',initialComments:[],status:'failed',initialized});const cleanups=effects.map(fn=>fn());await turn();hook=0;const held=exports.default({postId:'meal',initialComments:[],status:'failed',initialized});release();for(let i=0;i<4;i++)await turn();hook=0;const tree=exports.default({postId:'meal',initialComments:[],status:'failed',initialized});for(const fn of cleanups)fn?.();return {pending,held,tree};
 }
 const nodes=node=>!node||typeof node!=='object'?[]:Array.isArray(node)?node.flatMap(nodes):[node,...nodes(node.props?.children)];

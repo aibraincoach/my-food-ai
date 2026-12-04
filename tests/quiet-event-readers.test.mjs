@@ -1,4 +1,4 @@
-import {readDrinkCorrection} from '../src/lib/intake/meal-drink-correction.ts';
+import {threadVmRequire} from './fixtures/thread-vm-require.mjs';
 import {tabReturnModule,returnToTab} from './fixtures/tab-return-module.mjs';
 import {failureMessageKey} from '../src/lib/worker/failure-message.ts';
 import {englishIntl,englishIntlServer} from './fixtures/english-intl.mjs';
@@ -19,12 +19,11 @@ test('an unsettled upload card waits for the tab event or tab return, with no ti
 });
 test('a thread consumes the server readiness snapshot and reads only independent comment events, never on a timer',async()=>{
  const fake=clock(),events=new EventTarget(),document=Object.assign(new EventTarget(),{visibilityState:'visible'}),effects=[],callbacks={};let state=0,loads=0;const client={rpc:async()=>({data:{fingerprint:'same'}}),from(table){const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:table==='post_feedback'?null:{status:'processing',analysis_initialized_at:'done'},error:null})};return q;},channel(){const c={on(_type,filter,fn){callbacks[filter.event]=fn;return c;},subscribe(){return c;}};return c;},removeChannel(){}};const exports={};
- vm.runInNewContext(compile(readFileSync(new URL('../src/components/Thread.tsx',import.meta.url),'utf8')),{exports,window:events,document,Event,CustomEvent,...fake,require(name){if(name==='@/lib/intake/meal-drink-correction')return {readDrinkCorrection};
- if(name==='@/lib/client/tab-return')return tabReturnModule(events,document);
+ vm.runInNewContext(compile(readFileSync(new URL('../src/components/Thread.tsx',import.meta.url),'utf8')),{exports,window:events,document,Event,CustomEvent,...fake,require:threadVmRequire(name=>{if(name==='@/lib/client/tab-return')return tabReturnModule(events,document);
  if(name==='next-intl')return englishIntl;
  if(name==='next-intl/server')return englishIntlServer;
  if(name==='@/i18n/format')return readingFormat;
-if(name==='react')return{useEffect:fn=>effects.push(fn),useCallback:fn=>fn,useRef:current=>({current}),useState:initial=>[state++===3?true:initial,()=>{}]};if(name==='react/jsx-runtime')return jsx;if(name==='next/navigation')return{useRouter:()=>({refresh(){}})};if(name==='@/lib/client/feedback-batch')return{requestFeedback:async()=>{const r=await client.from('post_feedback').select().eq().maybeSingle();if(r.error)throw r.error;return r.data;}};if(name==='@/lib/supabase/client')return{createClient:()=>client};if(name==='@/lib/posts/timeline')return{readPostComments:async()=>{loads++;return[];}};if(name==='@/lib/posts/correction-feedback')return{correctionFeedback};if(name==='@/components/DetailSecondary')return{useDetailSecondary:()=>null};if(name==='@/components/PostHandle')return{usePostHandle:()=> 'owner'};if(name==='@/components/useRemovalMenus')return{useRemovalMenus(){}};if(name==='@/lib/posts/comment-label')return{formatModelCommentLabels:s=>s};if(name==='@/lib/worker/failure-message')return{failureMessageKey};if(name==='@/lib/posts/delayed-action')return{delayAction(){throw Error('not used');}};if(name.startsWith('@/components/'))return{default:()=>null,LocalTime:()=>null};throw Error(name);}});
+if(name==='react')return{useEffect:fn=>effects.push(fn),useCallback:fn=>fn,useRef:current=>({current}),useState:initial=>[state++===3?true:initial,()=>{}]};if(name==='react/jsx-runtime')return jsx;if(name==='next/navigation')return{useRouter:()=>({refresh(){}})};if(name==='@/lib/client/feedback-batch')return{requestFeedback:async()=>{const r=await client.from('post_feedback').select().eq().maybeSingle();if(r.error)throw r.error;return r.data;}};if(name==='@/lib/supabase/client')return{createClient:()=>client};if(name==='@/lib/posts/timeline')return{readPostComments:async()=>{loads++;return[];}};if(name==='@/lib/posts/correction-feedback')return{correctionFeedback};if(name==='@/components/DetailSecondary')return{useDetailSecondary:()=>null};if(name==='@/components/PostHandle')return{usePostHandle:()=> 'owner'};if(name==='@/components/useRemovalMenus')return{useRemovalMenus(){}};if(name==='@/lib/posts/comment-label')return{formatModelCommentLabels:s=>s};if(name==='@/lib/worker/failure-message')return{failureMessageKey};if(name==='@/lib/posts/delayed-action')return{delayAction(){throw Error('not used');}};if(name.startsWith('@/components/'))return{default:()=>null,LocalTime:()=>null};throw Error(name);})});
  exports.default({postId:'meal',initialComments:[],status:'failed',initialized:false});const cleanups=effects.map(fn=>fn());await turn();assert.equal(loads,0);await fake.advance(600000);assert.equal(loads,0);events.dispatchEvent(new CustomEvent('post-readiness',{detail:{id:'other'}}));await turn();assert.equal(loads,0);events.dispatchEvent(new CustomEvent('post-readiness',{detail:{id:'meal'}}));await turn();assert.equal(loads,0);callbacks.INSERT();await turn();assert.equal(loads,1);returnToTab(document);await turn();assert.equal(loads,1);for(const fn of cleanups)fn?.();
 });
 
@@ -37,9 +36,8 @@ async function scenario(src){
  const exports={};
  vm.runInNewContext(compile(src),{exports,window:events,document,Event,CustomEvent,Promise,
   fetch:async url=>{assert.equal(url,'/api/posts/meal/retry');return new Response(null,{status:200});},
-  require(name){
-   if(name==='@/lib/intake/meal-drink-correction')return {readDrinkCorrection};
- if(name==='@/lib/client/tab-return')return tabReturnModule(events,document);
+  require:threadVmRequire(name=>{
+   if(name==='@/lib/client/tab-return')return tabReturnModule(events,document);
    if(name==='next-intl')return englishIntl;if(name==='next-intl/server')return englishIntlServer;if(name==='@/i18n/format')return readingFormat;
    // hook order: 0 accepted, 1 rows, 2 error, 3 waiting, 4 failed (forced true so Try again renders), 5 retrying
    if(name==='react')return{useEffect:fn=>effects.push(fn),useCallback:fn=>fn,useRef:current=>({current}),useState:initial=>{const i=hook++;last[i]=i===4?true:initial;return[last[i],v=>{last[i]=typeof v==='function'?v(last[i]):v;}];}};
@@ -52,7 +50,7 @@ async function scenario(src){
    if(name==='@/components/useRemovalMenus')return{useRemovalMenus(){}};
    if(name==='@/lib/worker/failure-message')return{failureMessageKey};
    if(name==='@/lib/posts/delayed-action')return{delayAction(){throw Error('not used');}};
-   if(name.startsWith('@/components/'))return{default:()=>null,LocalTime:()=>null};throw Error(name);}});
+   if(name.startsWith('@/components/'))return{default:()=>null,LocalTime:()=>null};throw Error(name);})});
  const tree=exports.default({postId:'meal',initialComments:[],status:'failed',initialized:false});const cleanups=effects.map(fn=>fn());startCommentRead();await turn();
  assert.equal(reads,1,'comment event starts one read, held in flight');
  const button=find(tree,n=>n.type==='button'&&n.props?.disabled!==undefined&&typeof n.props.onClick==='function');

@@ -22,7 +22,7 @@ test('all app route response literals omit error fields; codes exist in both dic
   }
   function visit(n){if(ts.isCallExpression(n)&&/^(NextResponse|Response)\.json$/.test(n.expression.getText(ast))&&n.arguments[0])payload(n.arguments[0]);ts.forEachChild(n,visit);}visit(ast);
  }
- assert.ok(coded>=270,'route inventory must remain populated, got '+coded);
+ assert.equal(coded,266,'reviewed app-route inventory after retiring the two composer routes');
 });
 test('no production sentence-to-code classifier survives',()=>{
  assert.equal(fs.existsSync(new URL('src/lib/posts/capture-route-failure.ts',root)),false);
@@ -44,5 +44,5 @@ for(const file of new Set(golden.rows.map(r=>r.file))){const source=fs.readFileS
   direct++;
  }
  else if(JSON.stringify(lines)===JSON.stringify(r.english))direct++;else unknown.push({...r,now:lines,expr:n?.arguments?.[0]?.getText(ast)});}
-}assert.equal(golden.rows.length,271);assert.deepEqual(unknown,[]);assert.equal(direct,271);
+}assert.equal(golden.rows.length,238);assert.deepEqual(unknown,[]);assert.equal(direct,238);
 });
