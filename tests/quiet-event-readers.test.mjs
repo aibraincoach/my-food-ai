@@ -1,3 +1,4 @@
+import {readDrinkCorrection} from '../src/lib/intake/meal-drink-correction.ts';
 import {tabReturnModule,returnToTab} from './fixtures/tab-return-module.mjs';
 import {failureMessageKey} from '../src/lib/worker/failure-message.ts';
 import {englishIntl,englishIntlServer} from './fixtures/english-intl.mjs';
@@ -18,7 +19,8 @@ test('an unsettled upload card waits for the tab event or tab return, with no ti
 });
 test('a thread consumes the server readiness snapshot and reads only independent comment events, never on a timer',async()=>{
  const fake=clock(),events=new EventTarget(),document=Object.assign(new EventTarget(),{visibilityState:'visible'}),effects=[],callbacks={};let state=0,loads=0;const client={rpc:async()=>({data:{fingerprint:'same'}}),from(table){const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:table==='post_feedback'?null:{status:'processing',analysis_initialized_at:'done'},error:null})};return q;},channel(){const c={on(_type,filter,fn){callbacks[filter.event]=fn;return c;},subscribe(){return c;}};return c;},removeChannel(){}};const exports={};
- vm.runInNewContext(compile(readFileSync(new URL('../src/components/Thread.tsx',import.meta.url),'utf8')),{exports,window:events,document,Event,CustomEvent,...fake,require(name){if(name==='@/lib/client/tab-return')return tabReturnModule(events,document);
+ vm.runInNewContext(compile(readFileSync(new URL('../src/components/Thread.tsx',import.meta.url),'utf8')),{exports,window:events,document,Event,CustomEvent,...fake,require(name){if(name==='@/lib/intake/meal-drink-correction')return {readDrinkCorrection};
+ if(name==='@/lib/client/tab-return')return tabReturnModule(events,document);
  if(name==='next-intl')return englishIntl;
  if(name==='next-intl/server')return englishIntlServer;
  if(name==='@/i18n/format')return readingFormat;
@@ -36,7 +38,8 @@ async function scenario(src){
  vm.runInNewContext(compile(src),{exports,window:events,document,Event,CustomEvent,Promise,
   fetch:async url=>{assert.equal(url,'/api/posts/meal/retry');return new Response(null,{status:200});},
   require(name){
-   if(name==='@/lib/client/tab-return')return tabReturnModule(events,document);
+   if(name==='@/lib/intake/meal-drink-correction')return {readDrinkCorrection};
+ if(name==='@/lib/client/tab-return')return tabReturnModule(events,document);
    if(name==='next-intl')return englishIntl;if(name==='next-intl/server')return englishIntlServer;if(name==='@/i18n/format')return readingFormat;
    // hook order: 0 accepted, 1 rows, 2 error, 3 waiting, 4 failed (forced true so Try again renders), 5 retrying
    if(name==='react')return{useEffect:fn=>effects.push(fn),useCallback:fn=>fn,useRef:current=>({current}),useState:initial=>{const i=hook++;last[i]=i===4?true:initial;return[last[i],v=>{last[i]=typeof v==='function'?v(last[i]):v;}];}};

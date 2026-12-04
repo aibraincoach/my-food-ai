@@ -1,3 +1,4 @@
+import {readDrinkCorrection} from '../src/lib/intake/meal-drink-correction.ts';
 import {tabReturnModule} from './fixtures/tab-return-module.mjs';
 import {englishIntl,englishIntlServer} from './fixtures/english-intl.mjs';
 import * as readingFormat from '../src/i18n/format.ts';
@@ -13,6 +14,7 @@ async function renderFailed(initialized){
  const events=new EventTarget(),document=Object.assign(new EventTarget(),{visibilityState:'visible'}),effects=[],state=[];let hook=0;
  const client={from(){const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:{status:'failed',analysis_initialized_at:initialized?'done':null,fail_reason:null},error:null})};return q;},channel(){const c={on(){return c;},subscribe(){return c;}};return c;},removeChannel(){}};
  const exports={};vm.runInNewContext(compile(source),{exports,window:events,document,Event,CustomEvent,Promise,require(name){
+ if(name==='@/lib/intake/meal-drink-correction')return {readDrinkCorrection};
  if(name==='@/lib/client/tab-return')return tabReturnModule(events,document);
  if(name==='next-intl')return englishIntl;if(name==='next-intl/server')return englishIntlServer;if(name==='@/i18n/format')return readingFormat;
  if(name==='react')return{useEffect:fn=>effects.push(fn),useCallback:fn=>fn,useRef:current=>({current}),useState:initial=>{const i=hook++;if(!(i in state))state[i]=initial;return[state[i],v=>state[i]=typeof v==='function'?v(state[i]):v];}};
