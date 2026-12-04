@@ -4,5 +4,5 @@ set -eu
 # Static, no libc: the Alpine image needs no package or dynamic-loader changes.
 test "$(uname -m)" = aarch64
 out=${1:?Pass an output path outside the checkout}
-gcc -Os -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector -fno-pie -nostdlib -static -no-pie -Wl,--build-id=none -Wl,-e,_start scripts/auth-capped-entry.c -o "$out"
+gcc -Os -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector -fno-pie -nostdlib -static -no-pie -Wl,--build-id=none -Wl,-e,_start scripts/container-capped-entry.c -o "$out"
 sha256sum "$out"

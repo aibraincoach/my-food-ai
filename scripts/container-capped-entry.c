@@ -26,10 +26,10 @@ __attribute__((used,noreturn)) void launch(long *stack) {
     if (call(__NR_sched_getaffinity, 0, sizeof(observed), (long)&observed) <= 0 || observed != 3) fail();
     if (call(__NR_getpriority, 0, 0, 0) != 1) fail();
     long argc = stack[0];
-    if (argc < 2) fail();
+    if (argc < 3) fail();
     char **argv = (char **)(stack + 1);
     char **envp = argv + argc + 1;
-    call(__NR_execve, (long)"/usr/local/bin/auth", (long)(argv + 1), (long)envp);
+    call(__NR_execve, (long)argv[1], (long)(argv + 2), (long)envp);
     fail();
 }
 /* Read the original Linux process stack before C creates its own frame. */

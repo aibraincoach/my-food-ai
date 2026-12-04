@@ -30,7 +30,27 @@ const sql=text=>run('psql',['-X','-qAt','--dbname',db,'-v','ON_ERROR_STOP=1'],{i
 const env={MFA_TEST_DISPOSABLE:'1',APP_URL:`http://${confirmationOn?'localhost':'127.0.0.1'}:${basePort}`,NEXT_PUBLIC_SUPABASE_URL:gateway,SUPABASE_DB_URL:db,TEST_SQL_DATABASE_URL:db,MODEL_API_KEY:'local-scripted-key',MODEL_API_BASE_URL:`http://127.0.0.1:${basePort+5}/v1`,FDC_API_KEY:'local-fixture-key',TEST_FDC_FIXTURE_URL:`http://127.0.0.1:${basePort+5}`,TEST_MODEL_PORT:String(basePort+5),TEST_GATEWAY_PORT:String(basePort+6),TEST_REST_PORT:String(basePort+7),TEST_AUTH_PORT:String(basePort+8),TEST_JWT_SECRET:secret,TEST_STORAGE_DIR:path.join(dir,'objects'),ALLOW_SHARED_DB_TESTS:'1'};
 if(emailTemplates)env.TEST_AUTH_TEMPLATES_PORT=String(basePort+11);
 function jwt(role){const b=x=>Buffer.from(JSON.stringify(x)).toString('base64url');const data=b({alg:'HS256',typ:'JWT'})+'.'+b({role,iss:'supabase',iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+86400});return data+'.'+createHmac('sha256',secret).update(data).digest('base64url');}
-function container(name,image,values){if(capped)values={...values,GOMEMLIMIT:'96MiB',GOMAXPROCS:'1'};const file=path.join(dir,name+'.env');writeFileSync(file,Object.entries(values).map(([k,v])=>`${k}=${v}`).join('\n'),{mode:0o600});const entry=[];if(capped&&name===names.auth){const launcher=process.env.TEST_AUTH_CAPPED_ENTRY,sha=process.env.TEST_AUTH_CAPPED_ENTRY_SHA256;if(!launcher||!path.isAbsolute(launcher)||!sha||createHash('sha256').update(readFileSync(launcher)).digest('hex')!==sha)throw Error('Pinned Auth launcher missing or SHA256 mismatch');entry.push('--volume',launcher+':/mfa-auth-capped-entry:ro,Z','--entrypoint','/mfa-auth-capped-entry');}run('podman',['run','-d',...entry,...(capped?['--memory=192m','--pids-limit=96']:[]),'--network','host','--name',name,'--env-file',file,image]);}
+function container(name,image,values){
+ if(capped)values={...values,GOMEMLIMIT:'96MiB',GOMAXPROCS:'1'};
+ const file=path.join(dir,name+'.env');writeFileSync(file,Object.entries(values).map(([k,v])=>`${k}=${v}`).join('\n'),{mode:0o600});
+ const entry=[],command=[];
+ if(capped){
+  const launcher=process.env.TEST_CAPPED_ENTRY,sha=process.env.TEST_CAPPED_ENTRY_SHA256;
+  if(!launcher||!path.isAbsolute(launcher)||!sha)throw Error('Pinned container launcher missing');
+  const bytes=readFileSync(launcher);if(createHash('sha256').update(bytes).digest('hex')!==sha)throw Error('Container launcher SHA256 mismatch');
+  const copy=path.join(dir,name+'.entry');writeFileSync(copy,bytes,{mode:0o500,flag:'wx'});
+  const config=JSON.parse(run('podman',['image','inspect',image,'--format','{{json .Config}}']));
+  const original=[...(config.Entrypoint??[]),...(config.Cmd??[])];
+  const expected=image==='docker.io/supabase/gotrue:v2.197.0'?['auth']:image==='docker.io/postgrest/postgrest:v14.18'?['postgrest']:image==='docker.io/axllent/mailpit:v1.29.2'?['/mailpit']:null;
+  if(!expected||JSON.stringify(original)!==JSON.stringify(expected))throw Error('Image command differs from reviewed command');
+  const executable={auth:'/usr/local/bin/auth',postgrest:'/usr/bin/postgrest','/mailpit':'/mailpit'}[original[0]];
+  command.push(executable,...original);
+  entry.push('--volume',copy+':/mfa-capped-entry:ro,Z','--entrypoint','/mfa-capped-entry');
+ }
+ run('podman',['create',...entry,...(capped?['--memory=192m','--pids-limit=96']:[]),'--network','host','--name',name,'--env-file',file,image,...command]);
+ if(capped){const config=JSON.parse(run('podman',['inspect',name]))[0].Config;if(JSON.stringify(config.Cmd)!==JSON.stringify(command)||JSON.stringify(config.Entrypoint)!==JSON.stringify(['/mfa-capped-entry']))throw Error('Created container command does not match pinned launcher arguments');}
+ run('podman',['start',name]);
+}
 async function ready(url){for(let i=0;i<100;i++){try{const r=await fetch(url);if(r.ok)return;}catch{}await new Promise(resolve=>setTimeout(resolve,100));}throw Error('Local service did not become ready.');}
 function background(script,extra={}){const fd=openSync(path.join(dir,path.basename(script)+'.log'),'a');const child=spawn(process.execPath,[script],{cwd:root,env:{...process.env,...env,...extra},stdio:['ignore',fd,fd],detached:true});closeSync(fd);child.unref();state.pids.push(child.pid);save(state);return child;}
 try{
