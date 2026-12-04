@@ -4,7 +4,7 @@ import{migrationOrder}from'./lib/migration-order.mjs';
 // Requires PostgreSQL 17 CLI tools and Podman; binds only to loopback.
 import{spawn,spawnSync}from'node:child_process';
 import{mkdirSync,existsSync,readFileSync,writeFileSync,readdirSync,openSync,closeSync}from'node:fs';
-import{randomBytes,createHmac}from'node:crypto';
+import{randomBytes,createHmac,createHash}from'node:crypto';
 import path from'node:path';
 const capped=process.env.TEST_STACK_CAPS==='1',postgresOnly=process.env.TEST_STACK_POSTGRES_ONLY==='1';
 if(capped&&process.argv[2]!=='down')assertStackParentCaps();
@@ -30,7 +30,7 @@ const sql=text=>run('psql',['-X','-qAt','--dbname',db,'-v','ON_ERROR_STOP=1'],{i
 const env={MFA_TEST_DISPOSABLE:'1',APP_URL:`http://${confirmationOn?'localhost':'127.0.0.1'}:${basePort}`,NEXT_PUBLIC_SUPABASE_URL:gateway,SUPABASE_DB_URL:db,TEST_SQL_DATABASE_URL:db,MODEL_API_KEY:'local-scripted-key',MODEL_API_BASE_URL:`http://127.0.0.1:${basePort+5}/v1`,FDC_API_KEY:'local-fixture-key',TEST_FDC_FIXTURE_URL:`http://127.0.0.1:${basePort+5}`,TEST_MODEL_PORT:String(basePort+5),TEST_GATEWAY_PORT:String(basePort+6),TEST_REST_PORT:String(basePort+7),TEST_AUTH_PORT:String(basePort+8),TEST_JWT_SECRET:secret,TEST_STORAGE_DIR:path.join(dir,'objects'),ALLOW_SHARED_DB_TESTS:'1'};
 if(emailTemplates)env.TEST_AUTH_TEMPLATES_PORT=String(basePort+11);
 function jwt(role){const b=x=>Buffer.from(JSON.stringify(x)).toString('base64url');const data=b({alg:'HS256',typ:'JWT'})+'.'+b({role,iss:'supabase',iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+86400});return data+'.'+createHmac('sha256',secret).update(data).digest('base64url');}
-function container(name,image,values){if(capped)values={...values,GOMEMLIMIT:'96MiB',GOMAXPROCS:'1'};const file=path.join(dir,name+'.env');writeFileSync(file,Object.entries(values).map(([k,v])=>`${k}=${v}`).join('\n'),{mode:0o600});run('podman',['run','-d',...(capped?['--memory=192m','--pids-limit=96']:[]),'--network','host','--name',name,'--env-file',file,image]);}
+function container(name,image,values){if(capped)values={...values,GOMEMLIMIT:'96MiB',GOMAXPROCS:'1'};const file=path.join(dir,name+'.env');writeFileSync(file,Object.entries(values).map(([k,v])=>`${k}=${v}`).join('\n'),{mode:0o600});const entry=[];if(capped&&name===names.auth){const launcher=process.env.TEST_AUTH_CAPPED_ENTRY,sha=process.env.TEST_AUTH_CAPPED_ENTRY_SHA256;if(!launcher||!path.isAbsolute(launcher)||!sha||createHash('sha256').update(readFileSync(launcher)).digest('hex')!==sha)throw Error('Pinned Auth launcher missing or SHA256 mismatch');entry.push('--volume',launcher+':/mfa-auth-capped-entry:ro,Z','--entrypoint','/mfa-auth-capped-entry');}run('podman',['run','-d',...entry,...(capped?['--memory=192m','--pids-limit=96']:[]),'--network','host','--name',name,'--env-file',file,image]);}
 async function ready(url){for(let i=0;i<100;i++){try{const r=await fetch(url);if(r.ok)return;}catch{}await new Promise(resolve=>setTimeout(resolve,100));}throw Error('Local service did not become ready.');}
 function background(script,extra={}){const fd=openSync(path.join(dir,path.basename(script)+'.log'),'a');const child=spawn(process.execPath,[script],{cwd:root,env:{...process.env,...env,...extra},stdio:['ignore',fd,fd],detached:true});closeSync(fd);child.unref();state.pids.push(child.pid);save(state);return child;}
 try{

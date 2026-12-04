@@ -89,3 +89,17 @@ schema, service, account or REST process. Missing Auth schema stops the replay;
 move tests that require it to the Auth-dependent group. CAP-CHECK.json precedes
 all application migrations, and TEMPLATE-CHECK.json records the bootstrap source.
 The original template is copied, never modified. Use fresh output/env paths.
+
+Capped Auth starts through scripts/auth-capped-entry.c, a static aarch64
+pre-exec launcher. Build with scripts/build-auth-capped-entry.sh /absolute/output
+under the shared lock, load/memory gate, nice 19 and taskset 0,1. Pass the
+absolute output as TEST_AUTH_CAPPED_ENTRY and the printed SHA256 as
+TEST_AUTH_CAPPED_ENTRY_SHA256. Startup verifies the digest and mounts the binary
+read-only as Auth's entrypoint. The launcher sets its own mask to 0-1, lowers
+its priority to nice 19, verifies both, then execs /usr/local/bin/auth with the
+image command arguments and environment intact. It exits 121 on any failure.
+It has no libc, dynamic loader, file or network operations, or loops. crun may
+start the launcher itself with a broad mask; Auth is executed only after
+confinement. PM accepted this pre-exec boundary in qitem-20261204141009-672d8f0fc361ff14.
+The source must receive reviewer review before first use. CAP-CHECK still
+fails closed before migrations and fixtures. No running service is adjusted.
