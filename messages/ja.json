@@ -1005,7 +1005,14 @@
     "canCorrect": "あなたの食事に修正を追加",
     "cannotAccount": "アカウントの変更やパスワードの閲覧はできません",
     "creatingToken": "トークンを作成中…",
-    "createToken": "トークンを作成"
+    "createToken": "トークンを作成",
+    "connectionHeading": "エージェントを接続",
+    "connectionHeader": "Authorization: Bearer {token}",
+    "connectionInstruction": "エージェントの接続手順",
+    "copyConnection": "接続手順をコピー",
+    "guideLink": "エージェントの設定とリファレンス",
+    "guideMarkdown": "Markdownで読む",
+    "connectionLine": "{endpoint} に接続し、Authorization: Bearer {token} を設定してください。ツールと手順は {guide} を参照してください。"
   },
   "deleted": {
     "title": "削除した食事",

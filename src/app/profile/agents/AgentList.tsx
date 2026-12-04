@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useDeviceTimeZone } from '@/components/LocalTime';
 import { Icon } from '@/components/ui/Icon';
 import { TopBar } from '@/components/ui/TopBar';
+import ConnectionInstructions from './ConnectionInstructions';
 import RevokeSheet from './RevokeSheet';
 export type AgentListToken = { id: string; name: string; token_last4: string; created_at: string; last_used_at: string | null; revoked_at: string | null };
 export type AgentActivity = { id: string; token_id: string; action: string; post_id: string | null; caption: string | null; meal_count: number | null; created_at: string };
@@ -23,6 +24,7 @@ export default function AgentList({ tokens, activity }: { tokens: AgentListToken
   return <main className="mx-auto flex min-h-dvh w-full max-w-phone flex-col bg-surface text-text desktop:my-8 desktop:min-h-[640px] desktop:max-w-[480px] desktop:rounded-[24px] desktop:border desktop:border-line desktop:shadow-lg">
     <TopBar title={<h1>{t('title')}</h1>} left={<Link href="/profile" className="flex h-tap items-center text-[15px]"><Icon name="back" size={22}/>{t('profile')}</Link>} right={<span className="w-[70px]"/>} />
     <div className="flex flex-col gap-5 px-inset pt-3 pb-8">
+      <ConnectionInstructions/>
       {tokens.map(token => <section key={token.id} className={`flex flex-col gap-3 ${token.revoked_at ? 'text-muted' : ''}`}>
         <div className="flex flex-col gap-[6px] rounded-[14px] border border-line bg-white p-4">
         <h2 className="flex items-center gap-[10px] break-words text-[16px] font-semibold"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg>{token.name}</h2>
