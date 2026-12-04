@@ -206,6 +206,11 @@
       {
         "file": "src/lib/pipeline/persist.ts",
         "kind": "property",
+        "expression": "n.sourceRef"
+      },
+      {
+        "file": "src/lib/pipeline/persist.ts",
+        "kind": "property",
         "expression": "scaled.sourceRef"
       },
       {
