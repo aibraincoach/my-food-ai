@@ -5,7 +5,8 @@ test('bookmark notice and thread/card retry state have one key-only display path
   const source=fs.readFileSync('src/components/'+file+'.tsx','utf8');assert.equal(source.includes(raw),false);assert.equal(source.includes('{message:string}'),false);
  }
  const thread=fs.readFileSync('src/components/Thread.tsx','utf8');
- assert.match(thread,/failureReason:post.fail_reason\?\?null/);
+ assert.match(thread,/failureReason:failReason/);
+ assert.doesNotMatch(thread,/post\.fail_reason/,'the server-supplied failure reason is authoritative; no obsolete browser post reader');
  assert.match(thread,/tp\(failureMessageKey\(error.failureReason\)\)/,'the reason-specific worker failure key is rendered with the viewer translator');
  const actions=fs.readFileSync('src/components/PostActions.tsx','utf8');
  assert.match(actions,/setNoticeError\(\{key:d.messageKey\?\?'cannotSave'\}\)/);

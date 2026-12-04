@@ -9,6 +9,9 @@ test('feed variant failure has no redirect or immutable success headers', () => 
   );
   assert.doesNotMatch(source, /status:\s*302|Location:|createSignedUrl/);
   assert.match(source, /const headers = \{'Cache-Control': 'private, no-store',/);
-  assert.match(source, /if \(!release\) return fail\(503\)/);
+  assert.match(source, /await storedSharpPhoto\(db, data\.storage_path, box,/);
+  const stored=readFileSync(new URL('../src/lib/posts/stored-photo.ts',import.meta.url),'utf8');
+  assert.match(stored,/const release = await waitForFeedPhoto\(signal\)/);
+  assert.match(stored,/finally\s*\{\s*release\(\);\s*\}/);
   assert.match(source, /catch \{ return fail\(503\); \}/);
 });

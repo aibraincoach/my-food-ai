@@ -12,6 +12,7 @@ function render(body,author){
   if(name==='next-intl')return{useLocale:()=> 'en',useTranslations:()=>t};
   if(name==='next/navigation')return{useRouter:()=>({refresh(){}})};
   if(name==='@/i18n/format')return{formatNumber:(_locale,n)=>String(n)};
+  if(name==='@/components/DetailSecondary')return{useDetailSecondary:()=>null};
   if(name==='@/components/PostHandle')return{usePostHandle:()=> 'Fixture'};
   if(name==='@/components/useRemovalMenus')return{useRemovalMenus(){}};
   if(name==='@/components/LocalTime')return{LocalTime:()=>null};
