@@ -1,3 +1,4 @@
+import {assertStackParentCaps,recordStackCaps} from './lib/stack-caps.mjs';
 import{migrationOrder}from'./lib/migration-order.mjs';
 // A disposable PostgreSQL + GoTrue + PostgREST stack and scripted providers.
 // Requires PostgreSQL 17 CLI tools and Podman; binds only to loopback.
@@ -5,6 +6,8 @@ import{spawn,spawnSync}from'node:child_process';
 import{mkdirSync,existsSync,readFileSync,writeFileSync,readdirSync,openSync,closeSync}from'node:fs';
 import{randomBytes,createHmac}from'node:crypto';
 import path from'node:path';
+const capped=process.env.TEST_STACK_CAPS==='1';
+if(capped)assertStackParentCaps();
 const envOutput=process.env.TEST_ENV_FILE||'.env.test.local';
 const root=process.cwd(),dir=path.resolve(process.env.TEST_STACK_DIR||'uploads/test-stack'),stateFile=path.join(dir,'state.json');
 const pgBin=process.env.PG_BIN||'/usr/pgsql-17/bin',dbPort=Number(process.env.TEST_PG_PORT||55449),basePort=Number(process.env.TEST_PORT_BASE||60260);
@@ -26,12 +29,12 @@ const sql=text=>run('psql',['-X','-qAt','--dbname',db,'-v','ON_ERROR_STOP=1'],{i
 const env={MFA_TEST_DISPOSABLE:'1',APP_URL:`http://${confirmationOn?'localhost':'127.0.0.1'}:${basePort}`,NEXT_PUBLIC_SUPABASE_URL:gateway,SUPABASE_DB_URL:db,TEST_SQL_DATABASE_URL:db,MODEL_API_KEY:'local-scripted-key',MODEL_API_BASE_URL:`http://127.0.0.1:${basePort+5}/v1`,FDC_API_KEY:'local-fixture-key',TEST_FDC_FIXTURE_URL:`http://127.0.0.1:${basePort+5}`,TEST_MODEL_PORT:String(basePort+5),TEST_GATEWAY_PORT:String(basePort+6),TEST_REST_PORT:String(basePort+7),TEST_AUTH_PORT:String(basePort+8),TEST_JWT_SECRET:secret,TEST_STORAGE_DIR:path.join(dir,'objects'),ALLOW_SHARED_DB_TESTS:'1'};
 if(emailTemplates)env.TEST_AUTH_TEMPLATES_PORT=String(basePort+11);
 function jwt(role){const b=x=>Buffer.from(JSON.stringify(x)).toString('base64url');const data=b({alg:'HS256',typ:'JWT'})+'.'+b({role,iss:'supabase',iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+86400});return data+'.'+createHmac('sha256',secret).update(data).digest('base64url');}
-function container(name,image,values){const file=path.join(dir,name+'.env');writeFileSync(file,Object.entries(values).map(([k,v])=>`${k}=${v}`).join('\n'),{mode:0o600});run('podman',['run','-d','--network','host','--name',name,'--env-file',file,image]);}
+function container(name,image,values){if(capped)values={...values,GOMEMLIMIT:'96MiB',GOMAXPROCS:'1'};const file=path.join(dir,name+'.env');writeFileSync(file,Object.entries(values).map(([k,v])=>`${k}=${v}`).join('\n'),{mode:0o600});run('podman',['run','-d',...(capped?['--memory=192m','--cpus=1','--pids-limit=96']:[]),'--network','host','--name',name,'--env-file',file,image]);}
 async function ready(url){for(let i=0;i<100;i++){try{const r=await fetch(url);if(r.ok)return;}catch{}await new Promise(resolve=>setTimeout(resolve,100));}throw Error('Local service did not become ready.');}
 function background(script,extra={}){const fd=openSync(path.join(dir,path.basename(script)+'.log'),'a');const child=spawn(process.execPath,[script],{cwd:root,env:{...process.env,...env,...extra},stdio:['ignore',fd,fd],detached:true});closeSync(fd);child.unref();state.pids.push(child.pid);save(state);return child;}
 try{
 run(path.join(pgBin,'initdb'),['-D',pg,'-U','postgres','-A','trust','--no-locale']);
-run(path.join(pgBin,'pg_ctl'),['-D',pg,'-l',path.join(dir,'postgres.log'),'-o',`-p ${dbPort} -h 127.0.0.1 -k ${dir}`,'start']);
+run(path.join(pgBin,'pg_ctl'),['-D',pg,'-l',path.join(dir,'postgres.log'),'-o',`-p ${dbPort} -h 127.0.0.1 -k ${dir}${capped?' -c shared_buffers=16MB -c max_parallel_workers=0 -c max_worker_processes=0 -c autovacuum=off':''}`,'start']);
 sql('create role anon nologin;create role authenticated nologin;create role service_role nologin bypassrls;create schema auth;');
 // Match Supabase's JWT helper and default grants, before migrations tighten them.
 sql(`create function auth.uid()returns uuid language sql stable as $$select (nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub')::uuid$$;
@@ -56,6 +59,7 @@ if(emailTemplates){
 }
 container(names.auth,'docker.io/supabase/gotrue:v2.197.0',{GOTRUE_API_HOST:'127.0.0.1',GOTRUE_API_PORT:basePort+8,API_EXTERNAL_URL:gateway,GOTRUE_SITE_URL:env.APP_URL,GOTRUE_DB_DRIVER:'postgres',GOTRUE_DB_DATABASE_URL:db+'&search_path=auth,public',GOTRUE_DB_MIGRATIONS_PATH:'/usr/local/etc/auth/migrations',GOTRUE_JWT_SECRET:secret,GOTRUE_JWT_AUD:'authenticated',GOTRUE_JWT_DEFAULT_GROUP_NAME:'authenticated',GOTRUE_JWT_ADMIN_ROLES:'service_role',GOTRUE_EXTERNAL_EMAIL_ENABLED:'true',GOTRUE_MAILER_AUTOCONFIRM:confirmationOn?'false':'true',...templateSettings,...(confirmationOn?{GOTRUE_MAILER_URLPATHS_CONFIRMATION:'/auth/v1/verify',GOTRUE_MAILER_URLPATHS_RECOVERY:'/auth/v1/verify',GOTRUE_SMTP_HOST:'127.0.0.1',GOTRUE_SMTP_PORT:basePort+9,GOTRUE_SMTP_ADMIN_EMAIL:'auth@local.test',GOTRUE_SMTP_SENDER_NAME:'Disposable Auth',GOTRUE_SMTP_MAX_FREQUENCY:'0s',GOTRUE_RATE_LIMIT_EMAIL_SENT:'100',GOTRUE_URI_ALLOW_LIST:env.APP_URL+'/auth/callback,'+env.APP_URL+'/auth/password-reset'}:{}),GOTRUE_DISABLE_SIGNUP:'false',...(securePasswordChange?{GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION:'true'}:{})});
 await ready(`http://127.0.0.1:${basePort+8}/health`);
+if(capped)recordStackCaps(state,{stage:'before-migrations',containers:[...(confirmationOn?[names.mail]:[]),names.auth],output:path.resolve(process.env.TEST_CAP_CHECK||path.join(dir,'CAP-CHECK.json'))});
 for(const name of migrationOrder(readdirSync('supabase/migrations'))){
  if(name==='0024_worker_wake.sql')continue;
  if(name==='0055_approximation_once.sql'){
@@ -68,6 +72,7 @@ for(const name of migrationOrder(readdirSync('supabase/migrations'))){
 container(names.rest,'docker.io/postgrest/postgrest:v14.18',{PGRST_DB_URI:db,PGRST_DB_SCHEMAS:'public',PGRST_DB_ANON_ROLE:'anon',PGRST_JWT_SECRET:secret,PGRST_SERVER_HOST:'127.0.0.1',PGRST_SERVER_PORT:basePort+7});
 env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=jwt('anon');env.SUPABASE_SECRET_KEY=jwt('service_role');
 background('tests/fixtures/local-gateway.mjs');background('tests/fixtures/local-model.mjs');await ready(gateway+'/auth/v1/health');await ready(`http://127.0.0.1:${basePort+7}/`);
+if(capped)recordStackCaps(state,{stage:'before-test-fixtures',containers:Object.values(names),output:path.resolve(process.env.TEST_CAP_CHECK||path.join(dir,'CAP-CHECK.json'))});
 for(const i of[1,2]){const email=`local-test-${i}@example.com`,password=randomBytes(20).toString('hex'),headers={Authorization:'Bearer '+env.SUPABASE_SECRET_KEY,apikey:env.SUPABASE_SECRET_KEY,'Content-Type':'application/json'};const r=await fetch(gateway+'/auth/v1/admin/users',{method:'POST',headers,body:JSON.stringify({email,password,email_confirm:true})});if(!r.ok)throw Error('Disposable user creation failed.');const user=await r.json();const profile=await fetch(gateway+'/rest/v1/profiles',{method:'POST',headers,body:JSON.stringify({id:user.id,handle:'local_test_'+i})});if(!profile.ok)throw Error('Disposable profile creation failed.');const prefix=i===1?'TEST_USER':'TEST_USER2';env[prefix+'_EMAIL']=email;env[prefix+'_PASSWORD']=password;}
 writeFileSync(envOutput,Object.entries(env).map(([k,v])=>`${k}=${v}`).join('\n')+'\n',{mode:0o600});
 console.log('Disposable backend ready. Build/start the app using .env.test.local, then run npm test. See docs/testing.md.');

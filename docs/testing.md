@@ -69,3 +69,12 @@ stack keeps auto-confirm on. Confirmation mail stays inside this local stack;
 no production email or Auth settings are used. Stop that stack with the same
 `TEST_STACK_DIR` and `node scripts/test-stack.mjs down` after deleting synthetic
 users and Mailpit messages and recording zero remaining test rows.
+
+The My Food AI shared-server capped stack uses `TEST_STACK_CAPS=1` under the
+shared heavy lock, `nice -n 19 taskset -c 0,1`, after the start load/memory gate.
+It uses a one-CPU quota and 192 MiB per container, PostgreSQL 16 MiB shared
+buffers, and one worker. Rootless cgroup cpuset flags are unsupported on this
+host and are not used. CAP-CHECK.json records every observed stack process,
+including conmon/container descendants, PostgreSQL and fixture servers, before
+migrations and before test fixtures. Any affinity other than 0-1 or nice value
+other than 19 stops the stack. This does not change host delegation or settings.
