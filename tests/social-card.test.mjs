@@ -6,13 +6,14 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import en from '../messages/en.json' with {type:'json'};
 import {socialCardPost} from '../src/lib/social/card.ts';
 import {toFeedItems} from '../src/lib/posts/feed.ts';
-const require=createRequire(import.meta.url),PostCard=require('../src/components/PostCard.tsx').default,NextIntlClientProvider=require('next-intl').NextIntlClientProvider;
+const require=createRequire(import.meta.url),PostCard=require('../src/components/PostCard.tsx').default,NextIntlClientProvider=require('next-intl').NextIntlClientProvider,SocialSettings=require('../src/components/social/SocialSettings.tsx').default,MealVisibilityControl=require('../src/components/social/MealVisibilityControl.tsx').default;
 const {AppRouterContext}=require('next/dist/shared/lib/app-router-context.shared-runtime.js');
 const id='14660000-0000-4000-8000-000000000010',photo='/p/14660000-0000-4000-8000-000000000011_'+'a'.repeat(32)+'_1080.webp';
 const item={id:'14660000-0000-4000-8000-000000000012',name:'Rice',portion_text:'100 g',portion_grams:100,count_text:null,not_eaten_grams:null,not_eaten_calories:null,not_eaten_count_text:null,calories:130,protein_g:2,carbs_g:28,fat_g:0.3,fibre_g:0.5,sugar_g:0,sodium_mg:0,micronutrients:[]};
 const card={id,handle:'son_fixture',avatar_url:'/a/14660000-0000-4000-8000-000000000013_'+'b'.repeat(32)+'.webp',eaten_at:'2026-11-22T08:00:00Z',caption:'Lunch',visibility:'followers',photos:[{url:photo,width:800,height:800,not_eaten:true}],items:[item]};
 const router={push(){},replace(){},prefetch(){},refresh(){},back(){},forward(){}};
-const render=post=>renderToStaticMarkup(React.createElement(AppRouterContext.Provider,{value:router},React.createElement(NextIntlClientProvider,{locale:'en',timeZone:'UTC',messages:en},React.createElement(PostCard,{post}))));
+const renderComponent=(component,props)=>renderToStaticMarkup(React.createElement(AppRouterContext.Provider,{value:router},React.createElement(NextIntlClientProvider,{locale:'en',timeZone:'UTC',messages:en},React.createElement(component,props))));
+const render=post=>renderComponent(PostCard,{post});
 test('social adapter reuses owner nutrition mapping without inventing owner metadata or a discovery timestamp',()=>{
  const post=socialCardPost(card);assert.deepEqual(post.items,toFeedItems(card.items));assert.equal(post.drink,null);assert.equal(post.sharedAvatarUrl,card.avatar_url);assert.equal(post.photoUrl,photo);
  for(const key of ['created_at','user_id','fail_reason','modelCommentId','analysisFingerprint','agent_token_id','pendingItems'])assert.ok(!Object.hasOwn(post,key),key+' leaked into shared card');
@@ -26,4 +27,14 @@ test('the common card renders a shared author and opaque avatar without mutation
 test('the common card keeps existing owner controls when no shared context is supplied',()=>{
  const own={...socialCardPost(card),created_at:'2026-11-22T08:01:00Z',user_id:'14660000-0000-4000-8000-000000000001'};delete own.sharedAvatarUrl;
  const html=render(own);assert.ok(html.includes(en.postMenu.mealMenu));assert.ok(html.includes(en.postMenu.editCaption));assert.ok(html.includes('aria-pressed='));assert.ok(html.includes('/posts/'+id));
+});
+
+test('server-rendered sharing settings wait for working client handlers before accepting input',()=>{
+ const html=renderComponent(SocialSettings,{handle:'son_fixture',showSocial:true,defaultVisibility:'only_me',connections:[]});
+ assert.match(html,/<select[^>]*id="new-meal-visibility"[^>]*disabled=""/,'Default selector is disabled until client-ready');
+ assert.match(html,/<input[^>]*id="social-handle"[^>]*disabled=""/,'Lookup input is disabled until client-ready');
+});
+test('server-rendered meal visibility waits for a working client change handler',()=>{
+ const html=renderComponent(MealVisibilityControl,{postId:id,visibility:'followers'});
+ assert.match(html,/<select[^>]*disabled=""/,'Per-meal selector is disabled until client-ready');
 });
