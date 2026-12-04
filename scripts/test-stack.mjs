@@ -6,8 +6,9 @@ import{spawn,spawnSync}from'node:child_process';
 import{mkdirSync,existsSync,readFileSync,writeFileSync,readdirSync,openSync,closeSync}from'node:fs';
 import{randomBytes,createHmac}from'node:crypto';
 import path from'node:path';
-const capped=process.env.TEST_STACK_CAPS==='1';
-if(capped)assertStackParentCaps();
+const capped=process.env.TEST_STACK_CAPS==='1',postgresOnly=process.env.TEST_STACK_POSTGRES_ONLY==='1';
+if(capped&&process.argv[2]!=='down')assertStackParentCaps();
+if(postgresOnly&&!capped&&process.argv[2]!=='down')throw Error('Postgres-only proof requires verified inherited caps.');
 const envOutput=process.env.TEST_ENV_FILE||'.env.test.local';
 const root=process.cwd(),dir=path.resolve(process.env.TEST_STACK_DIR||'uploads/test-stack'),stateFile=path.join(dir,'state.json');
 const pgBin=process.env.PG_BIN||'/usr/pgsql-17/bin',dbPort=Number(process.env.TEST_PG_PORT||55449),basePort=Number(process.env.TEST_PORT_BASE||60260);
@@ -15,7 +16,7 @@ const securePasswordChange=process.env.MFA_STACK_SECURE_PW==='1';
 const confirmationOn=process.env.MFA_STACK_CONFIRM==='1';
 const emailTemplates=process.env.MFA_STACK_EMAIL_TEMPLATES==='1';
 if(emailTemplates&&!confirmationOn)throw Error('Email template proof requires MFA_STACK_CONFIRM=1');
-const names={...(confirmationOn?{mail:'mfa-test-mail-'+basePort}:{}),auth:'mfa-test-auth-'+basePort,rest:'mfa-test-rest-'+basePort};
+const names=postgresOnly?{}:{...(confirmationOn?{mail:'mfa-test-mail-'+basePort}:{}),auth:'mfa-test-auth-'+basePort,rest:'mfa-test-rest-'+basePort};
 function run(cmd,args,options={}){const r=spawnSync(cmd,args,{encoding:'utf8',...options});if(r.error||r.status!==0){mkdirSync(dir,{recursive:true});writeFileSync(path.join(dir,'failure.log'),String(r.stderr||r.error));throw Error(`${path.basename(cmd)} failed; inspect ${dir} logs.`);}return r.stdout?.trim();}
 function save(state){writeFileSync(stateFile,JSON.stringify(state,null,2),{mode:0o600});}
 function stop(){if(!existsSync(stateFile))return;const state=JSON.parse(readFileSync(stateFile));if(state.stopped)return;for(const pid of state.pids??[])try{const command=readFileSync(`/proc/${pid}/cmdline`,'utf8'),environment=readFileSync(`/proc/${pid}/environ`,'utf8');if(command.includes('tests/fixtures/local-')&&environment.split('\0').includes('TEST_STORAGE_DIR='+path.join(dir,'objects')))process.kill(pid,'SIGTERM');}catch{}for(const name of Object.values(state.names??{}))spawnSync('podman',['rm','-f',name],{stdio:'ignore'});if(state.pg)spawnSync(path.join(state.pgBin,'pg_ctl'),['-D',state.pg,'-m','fast','stop'],{stdio:'ignore'});state.stopped=true;save(state);console.log('Disposable test stack stopped.');}
@@ -33,6 +34,19 @@ function container(name,image,values){if(capped)values={...values,GOMEMLIMIT:'96
 async function ready(url){for(let i=0;i<100;i++){try{const r=await fetch(url);if(r.ok)return;}catch{}await new Promise(resolve=>setTimeout(resolve,100));}throw Error('Local service did not become ready.');}
 function background(script,extra={}){const fd=openSync(path.join(dir,path.basename(script)+'.log'),'a');const child=spawn(process.execPath,[script],{cwd:root,env:{...process.env,...env,...extra},stdio:['ignore',fd,fd],detached:true});closeSync(fd);child.unref();state.pids.push(child.pid);save(state);return child;}
 try{
+if(postgresOnly){
+ const template=process.env.TEST_STACK_TEMPLATE;
+ if(!template||!path.resolve(template).startsWith('/tmp/mfa-'))throw Error('Postgres-only needs an explicit owned pre-migration template.');
+ const provenance=JSON.parse(readFileSync(path.join(path.dirname(template),'state.json'),'utf8'));
+ if(provenance.pg!==template||!provenance.stopped||existsSync(path.join(template,'postmaster.pid')))throw Error('Template is not a stopped owned stack.');
+ run('cp',['-a',template,pg]);
+run(path.join(pgBin,'pg_ctl'),['-D',pg,'-l',path.join(dir,'postgres.log'),'-o',`-p ${dbPort} -h 127.0.0.1 -k ${dir}${capped?' -c shared_buffers=16MB -c max_parallel_workers=0 -c max_worker_processes=0 -c autovacuum=off':''}`,'start']);
+ if(capped)recordStackCaps(state,{stage:'before-migrations',containers:[],output:path.resolve(process.env.TEST_CAP_CHECK||path.join(dir,'CAP-CHECK.json'))});
+ const preflight=JSON.parse(sql("select json_build_object('authUsers',to_regclass('auth.users') is not null,'authUid',to_regprocedure('auth.uid()') is not null,'applicationEmpty',to_regclass('public.posts') is null and to_regclass('public.profiles') is null and to_regclass('public.item_nutrition') is null);"));
+ if(!preflight.authUsers||!preflight.authUid)throw Error('Auth schema missing: move dependent tests to group B; no schema created.');
+ if(!preflight.applicationEmpty||sql('select count(*) from auth.users;')!=='0')throw Error('Template contains application or account data.');
+ writeFileSync(path.join(dir,'TEMPLATE-CHECK.json'),JSON.stringify({template,...preflight,authUserCount:0},null,2));
+}else{
 run(path.join(pgBin,'initdb'),['-D',pg,'-U','postgres','-A','trust','--no-locale']);
 run(path.join(pgBin,'pg_ctl'),['-D',pg,'-l',path.join(dir,'postgres.log'),'-o',`-p ${dbPort} -h 127.0.0.1 -k ${dir}${capped?' -c shared_buffers=16MB -c max_parallel_workers=0 -c max_worker_processes=0 -c autovacuum=off':''}`,'start']);
 sql('create role anon nologin;create role authenticated nologin;create role service_role nologin bypassrls;create schema auth;');
@@ -43,7 +57,8 @@ create schema storage;create table storage.buckets(id text primary key,name text
 create function storage.foldername(name text)returns text[]language sql immutable as $$select (string_to_array(name,'/'))[:array_length(string_to_array(name,'/'),1)-1]$$;
 grant usage on schema storage to service_role;grant all on all tables in schema storage to service_role;create publication supabase_realtime;
 create schema cron;create table cron.job_run_details(jobid bigint,runid bigint primary key,job_pid integer,database text,username text,command text,status text,return_message text,start_time timestamptz,end_time timestamptz);create function cron.schedule(text,text,text)returns bigint language sql as $$select 1::bigint$$;`);
-if(confirmationOn){
+}
+if(!postgresOnly&&confirmationOn){
  container(names.mail,'docker.io/axllent/mailpit:v1.29.2',{MP_SMTP_BIND_ADDR:`127.0.0.1:${basePort+9}`,MP_UI_BIND_ADDR:`127.0.0.1:${basePort+10}`});
  env.TEST_MAILPIT_URL=`http://127.0.0.1:${basePort+10}`;
  await ready(env.TEST_MAILPIT_URL+'/api/v1/info');
@@ -57,9 +72,11 @@ if(emailTemplates){
  await ready(origin+'/confirmation.html');await ready(origin+'/recovery.html');
  Object.assign(templateSettings,{GOTRUE_MAILER_TEMPLATES_CONFIRMATION:origin+'/confirmation.html',GOTRUE_MAILER_TEMPLATES_RECOVERY:origin+'/recovery.html',GOTRUE_MAILER_SUBJECTS_CONFIRMATION:subjects.confirmation,GOTRUE_MAILER_SUBJECTS_RECOVERY:subjects.recovery});
 }
+if(!postgresOnly){
 container(names.auth,'docker.io/supabase/gotrue:v2.197.0',{GOTRUE_API_HOST:'127.0.0.1',GOTRUE_API_PORT:basePort+8,API_EXTERNAL_URL:gateway,GOTRUE_SITE_URL:env.APP_URL,GOTRUE_DB_DRIVER:'postgres',GOTRUE_DB_DATABASE_URL:db+'&search_path=auth,public',GOTRUE_DB_MIGRATIONS_PATH:'/usr/local/etc/auth/migrations',GOTRUE_JWT_SECRET:secret,GOTRUE_JWT_AUD:'authenticated',GOTRUE_JWT_DEFAULT_GROUP_NAME:'authenticated',GOTRUE_JWT_ADMIN_ROLES:'service_role',GOTRUE_EXTERNAL_EMAIL_ENABLED:'true',GOTRUE_MAILER_AUTOCONFIRM:confirmationOn?'false':'true',...templateSettings,...(confirmationOn?{GOTRUE_MAILER_URLPATHS_CONFIRMATION:'/auth/v1/verify',GOTRUE_MAILER_URLPATHS_RECOVERY:'/auth/v1/verify',GOTRUE_SMTP_HOST:'127.0.0.1',GOTRUE_SMTP_PORT:basePort+9,GOTRUE_SMTP_ADMIN_EMAIL:'auth@local.test',GOTRUE_SMTP_SENDER_NAME:'Disposable Auth',GOTRUE_SMTP_MAX_FREQUENCY:'0s',GOTRUE_RATE_LIMIT_EMAIL_SENT:'100',GOTRUE_URI_ALLOW_LIST:env.APP_URL+'/auth/callback,'+env.APP_URL+'/auth/password-reset'}:{}),GOTRUE_DISABLE_SIGNUP:'false',...(securePasswordChange?{GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION:'true'}:{})});
 await ready(`http://127.0.0.1:${basePort+8}/health`);
 if(capped)recordStackCaps(state,{stage:'before-migrations',containers:[...(confirmationOn?[names.mail]:[]),names.auth],output:path.resolve(process.env.TEST_CAP_CHECK||path.join(dir,'CAP-CHECK.json'))});
+}
 for(const name of migrationOrder(readdirSync('supabase/migrations'))){
  if(name==='0024_worker_wake.sql')continue;
  if(name==='0055_approximation_once.sql'){
@@ -69,11 +86,13 @@ for(const name of migrationOrder(readdirSync('supabase/migrations'))){
  }
  sql(readFileSync('supabase/migrations/'+name,'utf8'));
 }
+if(!postgresOnly){
 container(names.rest,'docker.io/postgrest/postgrest:v14.18',{PGRST_DB_URI:db,PGRST_DB_SCHEMAS:'public',PGRST_DB_ANON_ROLE:'anon',PGRST_JWT_SECRET:secret,PGRST_SERVER_HOST:'127.0.0.1',PGRST_SERVER_PORT:basePort+7});
 env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=jwt('anon');env.SUPABASE_SECRET_KEY=jwt('service_role');
 background('tests/fixtures/local-gateway.mjs');background('tests/fixtures/local-model.mjs');await ready(gateway+'/auth/v1/health');await ready(`http://127.0.0.1:${basePort+7}/`);
 if(capped)recordStackCaps(state,{stage:'before-test-fixtures',containers:Object.values(names),output:path.resolve(process.env.TEST_CAP_CHECK||path.join(dir,'CAP-CHECK.json'))});
 for(const i of[1,2]){const email=`local-test-${i}@example.com`,password=randomBytes(20).toString('hex'),headers={Authorization:'Bearer '+env.SUPABASE_SECRET_KEY,apikey:env.SUPABASE_SECRET_KEY,'Content-Type':'application/json'};const r=await fetch(gateway+'/auth/v1/admin/users',{method:'POST',headers,body:JSON.stringify({email,password,email_confirm:true})});if(!r.ok)throw Error('Disposable user creation failed.');const user=await r.json();const profile=await fetch(gateway+'/rest/v1/profiles',{method:'POST',headers,body:JSON.stringify({id:user.id,handle:'local_test_'+i})});if(!profile.ok)throw Error('Disposable profile creation failed.');const prefix=i===1?'TEST_USER':'TEST_USER2';env[prefix+'_EMAIL']=email;env[prefix+'_PASSWORD']=password;}
+}
 writeFileSync(envOutput,Object.entries(env).map(([k,v])=>`${k}=${v}`).join('\n')+'\n',{mode:0o600});
-console.log('Disposable backend ready. Build/start the app using .env.test.local, then run npm test. See docs/testing.md.');
+console.log(postgresOnly?'Postgres-only migration replay ready; no Auth/REST/fixture service or account started.':'Disposable backend ready. Build/start the app using .env.test.local, then run npm test. See docs/testing.md.');
 }catch(error){console.error(error.message);stop();process.exitCode=1;}

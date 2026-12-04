@@ -79,3 +79,13 @@ affinity and nice 19 are required and verified. CAP-CHECK.json records every obs
 including conmon/container descendants, PostgreSQL and fixture servers, before
 migrations and before test fixtures. Any affinity other than 0-1 or nice value
 other than 19 stops the stack. This does not change host delegation or settings.
+
+`TEST_STACK_POSTGRES_ONLY=1` runs only PostgreSQL and the migration replay.
+It requires the capped launch above and an explicit `TEST_STACK_TEMPLATE` pointing
+to the `pg` directory of a stopped owned disposable stack from before application
+migrations. The script verifies that `auth.users` and `auth.uid()` already exist,
+no application tables exist and the Auth user count is zero. It creates no Auth
+schema, service, account or REST process. Missing Auth schema stops the replay;
+move tests that require it to the Auth-dependent group. CAP-CHECK.json precedes
+all application migrations, and TEMPLATE-CHECK.json records the bootstrap source.
+The original template is copied, never modified. Use fresh output/env paths.
