@@ -245,3 +245,8 @@ Private read-only catalog snapshots and comparison output are retained under `ru
 ## 0092 remove one food photo — NOT APPLIED
 
 Adds the durable uncorrected removal-analysis base and service-only fenced wrappers for removals and known photo additions; extends owner_remove_post_data. Existing nutrition-writer bodies remain unchanged. Local apply/contract/down/reapply PASS on production-shaped disposable DB,188 existing functions unchanged excluding the intentionally replaced removal function. The Dec 4 guard amendment requires the two existing text callees and permits 0084's structured overloads. It preserves all three 0092 function bodies and their grants; text messages remain valid. Fresh replay may apply 0084/0087 first. See docs/1484-remove-food-photo.md. No production authority.
+
+
+## 0095 removal identification facts — UNAPPLIED, source under review
+
+Extends the single removal rebuild entry point after 0090 and 0092. It calls 0090's private shared fact writer under the same post-before-job locks and transaction, requires typed identification on fresh bases, and preserves the 8-argument RPC and service-only grant. It has no dependency on 0094 (follow visibility in a separate PR). The guarded down restores the original 0092 body before 0090 can roll back. Production sequencing and gap checks require the exact planner/PM packet; no reapplication of 0092 is needed.

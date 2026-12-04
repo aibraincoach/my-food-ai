@@ -851,6 +851,27 @@ begin
 end $function$;
 
 
+-- One server-only fact writer shared by initial analysis and removal rebuilds.
+create function public.write_identification_facts(
+ p_post_id uuid,p_job_id uuid,p_identify_model text,p_identify_host text,p_is_label boolean,p_open_identify_failed boolean
+) returns void language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+ -- Match fail_job, discard and correction: acquire the post before the job.
+ perform 1 from public.posts where id=p_post_id for update;
+ if not found then raise exception 'Identification job no longer owns meal' using errcode='PT409';end if;
+ perform 1 from public.jobs where id=p_job_id and post_id=p_post_id and status='running' for update;
+ if not found or not public.post_work_matches(p_post_id,p_job_id) then
+  raise exception 'Identification job no longer owns meal' using errcode='PT409';
+ end if;
+ if p_is_label is null or p_open_identify_failed is null
+ or (p_open_identify_failed and (p_identify_host is distinct from 'meta' or p_is_label))
+ or (p_is_label and (p_identify_model is not null or p_identify_host is not null)) then
+  raise exception 'Invalid identify fallback fact' using errcode='22023';
+ end if;
+ update public.posts set identify_model=p_identify_model,identify_host=p_identify_host,open_identify_failed=p_open_identify_failed where id=p_post_id;
+end $$;
+revoke all on function public.write_identification_facts(uuid,uuid,text,text,boolean,boolean) from public,anon,authenticated,service_role;
+
 -- One atomic entry point for the analysis and its identify fallback fact.
 -- Existing owned RPCs retain job/revision fences; retries never rewrite a committed fact.
 create function public.persist_analysis_with_facts(
@@ -861,15 +882,14 @@ declare initialized timestamptz; published boolean:=true;
 begin
  select analysis_initialized_at into initialized from public.posts where id=p_post_id for update;
  if not found then raise exception 'Post not found' using errcode='42501';end if;
- if p_open_identify_failed and (p_identify_host is distinct from 'meta' or p_is_label) then
-  raise exception 'Invalid identify fallback fact' using errcode='22023';
- end if;
+ perform 1 from public.jobs where id=p_job_id and post_id=p_post_id and status='running' for update;
+ if not found then raise exception 'Analysis job no longer owns meal' using errcode='PT409';end if;
  if p_question is not null then
   published:=public.persist_analysis_with_question(p_post_id,p_job_id,p_items,p_summary,p_question,p_identify_model,p_identify_host,p_is_label);
  else
   perform public.persist_approximated_analysis(p_post_id,p_job_id,p_items,p_summary,p_needs_input,p_identify_model,p_identify_host,p_is_label);
  end if;
- if initialized is null then update public.posts set open_identify_failed=p_open_identify_failed where id=p_post_id;end if;
+ if initialized is null then perform public.write_identification_facts(p_post_id,p_job_id,p_identify_model,p_identify_host,p_is_label,p_open_identify_failed);end if;
  return published;
 end $$;
 revoke all on function public.persist_analysis_with_facts(uuid,uuid,jsonb,text,jsonb,text,text,boolean,boolean,jsonb) from public,anon,authenticated,service_role;

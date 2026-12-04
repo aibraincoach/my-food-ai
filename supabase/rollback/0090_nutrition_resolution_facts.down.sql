@@ -2,6 +2,8 @@
 begin;
 set local lock_timeout='1s';set local statement_timeout='5s';
 do $guard$ declare expected record;actual text;begin
+ if (select md5(prosrc) from pg_proc where oid=to_regprocedure('public.write_identification_facts(uuid,uuid,text,text,boolean,boolean)')) is distinct from 'ea4785046870e18438e5f0edbaa75df7' or (select md5(prosrc) from pg_proc where oid=to_regprocedure('public.persist_analysis_with_facts(uuid,uuid,jsonb,text,jsonb,text,text,boolean,boolean,jsonb)')) is distinct from 'dbe9f3802a824c8435712a68eb2960b4' then raise exception '0090 fact writer changed; review rollback' using errcode='22023';end if;
+ if to_regprocedure('public.persist_food_removal_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,text,jsonb)') is not null and (select md5(prosrc) from pg_proc where oid=to_regprocedure('public.persist_food_removal_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,text,jsonb)')) is distinct from '9ec855cdbd646dd0454608cb579d3af4' then raise exception 'Rollback 0095 before 0090' using errcode='22023';end if;
  for expected in select * from (values
 ('public.edit_post_item_with_nutrition(uuid,uuid,text,uuid,text,numeric,jsonb,jsonb)','69ca222f7225de7da76d79f95ad698b9'),
 ('public.persist_correction(uuid,uuid,uuid[],uuid,jsonb,text)','5f14e78490271d4ba1890d52e582ce51'),
@@ -780,6 +782,7 @@ begin
  return fresh;
 end $function$;
 drop function public.persist_analysis_with_facts(uuid,uuid,jsonb,text,jsonb,text,text,boolean,boolean,jsonb);
+drop function public.write_identification_facts(uuid,uuid,text,text,boolean,boolean);
 alter table public.item_nutrition drop column resolution;
 alter table public.posts drop column open_identify_failed;
 commit;
