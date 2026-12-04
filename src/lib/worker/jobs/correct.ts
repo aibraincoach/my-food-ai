@@ -73,6 +73,7 @@ const correct:JobHandler=async(admin,job)=>{
    const replayed=await replayFoodBase(admin,job.post_id,removalBaseItems(base),comments,photos??[],post.user_id);
    const totals=sumNutrition(replayed.items),labels=approximationLabels(replayed.items);
    const reply=await safeSummary('',totals,labels,replayed.items.map(item=>({name:item.name,sourceRef:item.source_ref})));
+   await flushJobTraces(admin);
    const {error,status}=await admin.rpc('persist_food_photo_correction',{p_post_id:job.post_id,p_job_id:job.id,p_expected:items.map(item=>item.id),p_items:replayed.rows.map(row=>{const same=items.filter(item=>item.name===row.name);return {...row,supersedes:same.length===1?same[0].id:null};}),p_reply:reply,p_base:base,p_comments:comments.map(comment=>comment.id),p_photos:(photos??[]).map(photo=>photo.id)});
    if(error)throw ioError('Added photo and food analysis base could not be saved.',error,status);
    await markReady(job.post_id,admin,job.id);return;
