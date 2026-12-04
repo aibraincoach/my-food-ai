@@ -250,3 +250,19 @@ Adds the durable uncorrected removal-analysis base and service-only fenced wrapp
 ## 0095 removal identification facts — UNAPPLIED, source under review
 
 Extends the single removal rebuild entry point after 0090 and 0092. It calls 0090's private shared fact writer under the same post-before-job locks and transaction, requires typed identification on fresh bases, and preserves the 8-argument RPC and service-only grant. It has no dependency on 0094 (follow visibility in a separate PR). The guarded down restores the original 0092 body before 0090 can roll back. Production sequencing and gap checks require the exact planner/PM packet; no reapplication of 0092 is needed.
+
+## 0096: operator rematch nutrition facts
+
+The unapplied 0078 rematch migration is renumbered to 0096; never apply the old
+0078 file. It follows 0087, 0090 and 0095 in a fresh replay. It requires the
+0090 fact writer, the exact pinned body of persist_analysis_initial(uuid,jsonb,text),
+and absence of persist_operator_rematch. It creates private write_item_nutrition
+(uuid,jsonb) with no grants, replaces only the nutrition INSERT in that fresh
+writer with a helper call, and creates the service-only rematch entry point.
+The other fifteen writers are unchanged; their later consolidation is #1537.
+Both callers retain their existing post/job fencing. Rematch now stores record
+description, type, resolution and nutrient columns through the same decoder.
+Apply only after chain A and the planner's exact-head review, with snapshot,
+read-back and restore. Restore is supabase/rollbacks/0096_hot_pot_rematch.down.sql;
+it checks the replaced bodies before restoring the exact 0090 fresh writer.
+The 24-post production rematch remains skipped; these changes do not authorize it.
