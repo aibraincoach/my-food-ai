@@ -5,9 +5,11 @@ function fixture(slides){
  const jsx=(type,props)=>{if(props?.ref)props.ref.current=element;return{type,props}};
  const code=ts.transpileModule(fs.readFileSync(process.env.POST_ACTIONS_SOURCE??new URL('../src/components/PostActions.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
  vm.runInNewContext(code,{exports,window:{addEventListener(){},removeEventListener(){},dispatchEvent(){}},ResizeObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(target){assert.equal(target,element)}disconnect(){this.disconnected=true}},require:name=>{
+  if(name==='@/components/DetailSecondary')return{useDetailSecondary:()=>null};
   if(name==='react')return{useRef:value=>({current:value}),useState:value=>[value,next=>widths.push(next)],useEffect:fn=>effects.push(fn)};
   if(name==='react/jsx-runtime')return{jsx,jsxs:jsx,Fragment:'fragment'};
   if(name==='next-intl')return{useTranslations:()=>key=>key};
+  if(name==='@/components/DeferredPrefetchLink')return{default:'a'};
   if(name==='next/link')return{default:'link'};
   if(name==='@/lib/theme/tokens')return{tokens:{spacing:{phone:390}}};
   if(name==='@/components/ThumbsFeedback')return{default:'thumbs'};

@@ -25,6 +25,7 @@ import ItemEditSheet from "@/components/ItemEditSheet";
 import NutritionSummary from "@/components/NutritionSummary";
 import NutritionTable from "@/components/NutritionTable";
 import PostActions from "@/components/PostActions";
+import PhotoRemoval from '@/components/PhotoRemoval';
 import PostCaption from "@/components/PostCaption";
 import {usePostHandle} from "@/components/PostHandle";
 import type {ReactNode} from "react";
@@ -77,11 +78,14 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
   const router = useRouter();
   const handle=usePostHandle(providedHandle);
   const [slide,setSlide]=useState(0);
-  const visibleSlides=desktopModal?slides:slides.filter(entry=>entry.kind==='photo');
+  const [removedPhotos,setRemovedPhotos]=useState<string[]>([]);
+  const remainingSlides=slides.filter(entry=>!entry.id||!removedPhotos.includes(entry.id));
+  const visibleSlides=desktopModal?remainingSlides:remainingSlides.filter(entry=>entry.kind==='photo');
+  useEffect(()=>{const removed=(event:Event)=>{const detail=(event as CustomEvent<{id:string;mediaId:string}>).detail;if(detail.id===postId)setRemovedPhotos(old=>[...old,detail.mediaId]);};window.addEventListener('media-removed',removed);return()=>window.removeEventListener('media-removed',removed);},[postId]);
   const selectedIndex=Math.min(slide,Math.max(0,visibleSlides.length-1));
   const selectedSlide=visibleSlides[selectedIndex];
-  const activePhoto:DetailPhoto|null=selectedIndex>0&&selectedSlide?.kind==='photo'
-    ? {id:selectedSlide.id,url:selectedSlide.url,previewUrl:selectedSlide.previewUrl,width:selectedSlide.width??1,height:selectedSlide.height??1,not_eaten:selectedSlide.not_eaten}:photo;
+  const activePhoto:DetailPhoto|null=selectedSlide?.kind==='photo'
+    ? {id:selectedSlide.id,url:selectedSlide.url,previewUrl:selectedSlide.previewUrl,width:selectedSlide.width??1,height:selectedSlide.height??1,not_eaten:selectedSlide.not_eaten}:visibleSlides.length?null:photo;
   useEffect(()=>{if(!desktopModal)return;const key=(event:KeyboardEvent)=>{if(event.defaultPrevented||((event.target as HTMLElement)?.closest('input,textarea,select,[contenteditable="true"]')||((event.target as HTMLElement)?.closest('[role="dialog"]')&&!((event.target as HTMLElement).closest('[role="dialog"]')?.classList.contains('desktop-post-dialog')))))return;const step=event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0;if(step){event.preventDefault();setSlide(value=>Math.max(0,Math.min(Math.max(0,slides.length-1),value+step)));}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[desktopModal,slides.length]);
   const [expandedNutrition,setExpandedNutrition]=useState(false);
   const drink = useDrinkCard(postId, status, eatenAt, initialDrink);
@@ -158,10 +162,10 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
           .sort((a, b) => (a.box!.right - a.box!.left) * (a.box!.bottom - a.box!.top) - (b.box!.right - b.box!.left) * (b.box!.bottom - b.box!.top))[0];
         if (hit) setSelection({ item: hit, key: Date.now() });
       }}>
-      {selectedIndex>0 ? selectedSlide?.kind==='photo'&&activePhoto?<DetailImage key={selectedSlide.id??selectedSlide.url} photo={activePhoto} alt={selectedSlide.not_eaten?t('leftovers'):t('mealPhotoNumber',{number:formatNumber(locale,selectedIndex+1,{useGrouping:false})})} sizes={`${width}px`}/>:<ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime}/> : photo && (!drink || drink.source === 'item') ? <>
-        <DetailImage photo={photo} alt={caption || t('mealPhoto')} sizes={`${width}px`} />
+      {selectedIndex>0 ? selectedSlide?.kind==='photo'&&activePhoto?<DetailImage key={selectedSlide.id??selectedSlide.url} photo={activePhoto} alt={selectedSlide.not_eaten?t('leftovers'):t('mealPhotoNumber',{number:formatNumber(locale,selectedIndex+1,{useGrouping:false})})} sizes={`${width}px`}/>:<ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime}/> : activePhoto && (!drink || drink.source === 'item') ? <>
+        <DetailImage photo={activePhoto!} alt={caption || t('mealPhoto')} sizes={`${width}px`} />
         {outlines && items.map((item, index) => item.box ? <div key={item.id}>
-          <Mask url={outlines ? item.maskUrl : null} photo={photo} color={outlineColor(index)} frame={frame} fallback={boxStyle(item.box)} />
+          <Mask url={outlines ? item.maskUrl : null} photo={activePhoto!} color={outlineColor(index)} frame={frame} fallback={boxStyle(item.box)} />
           <button type="button" disabled={!initialized || readOnly} aria-label={t('editItem',{name:item.name})} className="absolute max-w-full rounded-chip py-grid text-label font-semibold text-white"
             style={{ left: offsetX + item.box.left * scale, top: offsetY + item.box.top * scale, paddingLeft: tokens.detail.chipX, paddingRight: tokens.detail.chipX, background: outlineColor(index) }}
             onClick={(event) => { event.stopPropagation(); setSelection({ item, key: Date.now() }); }}>
@@ -171,6 +175,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
         {drawBox ? <div className="pointer-events-none absolute rounded-field border-2 border-text" style={boxStyle(drawBox)} /> : null}
         <span className="pointer-events-none absolute bottom-3 right-3 rounded-field bg-overlay px-[10px] py-[5px] text-meta text-white">{t('outlinesHint')}</span>
       </> : showNutrition ? <ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime} gutter={visibleSlides.length>1?ARROW_GUTTER:0} /> : status === "failed" ? <div role="status" aria-label={t('loadingMeal')} className="flex h-full flex-col justify-center gap-3 px-inset"><Shimmer width="70%"/><Shimmer width="45%"/><Shimmer width="60%"/></div> : <div role="status" className="flex h-full items-center justify-center px-screen-x text-body text-muted">{status === "needs_input" ? t('quickQuestion') : t('processingLow')}</div>}
+      {!readOnly&&status==='ready'&&selectedSlide?.kind==='photo'&&selectedSlide.id&&<div className="absolute bottom-3 left-3 z-20" onClick={event=>event.stopPropagation()}><PhotoRemoval postId={postId} mediaId={selectedSlide.id} notEaten={Boolean(selectedSlide.not_eaten)} foodCount={remainingSlides.filter(entry=>entry.kind==='photo'&&!entry.not_eaten).length} className="min-h-tap rounded-field bg-surface px-3 text-detail text-text" onRemoved={()=>{setWaiting(true);setOutlines(false);}}/></div>}
       {visibleSlides.length>1&&<><button type="button" aria-label={t('previousSlide')} disabled={selectedIndex===0} onClick={event=>{event.stopPropagation();setSlide(Math.max(0,selectedIndex-1));}} className="absolute left-3 top-1/2 size-9 rounded-circle bg-white/90 text-[24px] text-text disabled:invisible">‹</button><button type="button" aria-label={t('nextSlide')} disabled={selectedIndex>=visibleSlides.length-1} onClick={event=>{event.stopPropagation();setSlide(Math.min(Math.max(0,visibleSlides.length-1),selectedIndex+1));}} className="absolute right-3 top-1/2 size-9 rounded-circle bg-white/90 text-[24px] text-text disabled:invisible">›</button><span className="absolute right-3 top-3 rounded-pill bg-overlay px-2 py-1 text-meta text-white">{t('slideCount',{current:formatNumber(locale,selectedIndex+1,{useGrouping:false}),total:formatNumber(locale,Math.max(1,visibleSlides.length),{useGrouping:false})})}</span></>}
     </div>
     <Container {...(desktopModal?{className:"desktop-post-record"}:{})}>

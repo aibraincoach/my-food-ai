@@ -221,6 +221,11 @@
       {
         "file": "src/lib/worker/jobs/correct.ts",
         "kind": "property",
+        "expression": "item.source_ref"
+      },
+      {
+        "file": "src/lib/worker/jobs/correct.ts",
+        "kind": "property",
         "expression": "row.nutrition.source_ref"
       },
       {
@@ -249,7 +254,12 @@
         "expression": "item.source_ref"
       },
       {
-        "file": "src/lib/worker/jobs/recompute.ts",
+        "file": "src/lib/worker/removal-analysis-base.ts",
+        "kind": "property",
+        "expression": "n.sourceRef"
+      },
+      {
+        "file": "src/lib/worker/replay-food-base.ts",
         "kind": "property",
         "expression": "row.nutrition.source_ref??null"
       }
@@ -384,6 +394,11 @@
         "file": "supabase/migrations/0089_stale_state_pt409.sql",
         "sourceRefLines": 7,
         "sha256": "5cab437fb020881048ebdc7eee46385fd2f6defa62af1b65ae26b9359c101205"
+      },
+      {
+        "file": "supabase/migrations/0092_remove_food_photo.sql",
+        "sourceRefLines": 1,
+        "sha256": "478a231bd2029634e28454d06863cf4bfb4c01070ef574f1e8f3993106df2e7b"
       },
       {
         "file": "scripts/numbers/02-inventory.sql",

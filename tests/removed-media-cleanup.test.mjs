@@ -7,7 +7,7 @@ const cleanup=createRequire(import.meta.url)('../src/lib/worker/jobs/media_clean
 const owner='10000000-0000-4000-8000-000000000001',post='20000000-0000-4000-8000-000000000001',media='30000000-0000-4000-8000-000000000001';
 const sizes=[320,640,1040,1080,1200,1560,1600];
 const paths=[`${owner}/${post}/3.jpg`,`${owner}/${post}/3.feed.jpg`];
-function fixture(claimed=[]){const calls=[];const db=createClient('http://127.0.0.1:1','fixture',{auth:{persistSession:false},global:{fetch:async(input,init)=>{const url=new URL(input);calls.push({path:url.pathname,query:url.searchParams,body:init?.body});if(url.pathname.endsWith('/post_media'))return Response.json(claimed);if(url.pathname.endsWith('/object/media'))return Response.json([]);throw Error(`Unexpected cleanup request ${url.pathname}`);}}});return {db,calls};}
+function fixture(claimed=[],rebuilt=true){const calls=[];const db=createClient('http://127.0.0.1:1','fixture',{auth:{persistSession:false},global:{fetch:async(input,init)=>{const url=new URL(input);calls.push({path:url.pathname,query:url.searchParams,body:init?.body});if(url.pathname.endsWith('/post_media'))return Response.json(claimed);if(url.pathname.endsWith('/jobs'))return Response.json(rebuilt?[{id:'rebuilt'}]:[]);if(url.pathname.endsWith('/object/media'))return Response.json([]);throw Error(`Unexpected cleanup request ${url.pathname}`);}}});return {db,calls};}
 const job=(overrides={})=>({id:'job',post_id:null,payload:{owner_id:owner,deleted_post_id:post,removed_media_id:media,exact:true,paths,...overrides}});
 test('removed-photo cleanup removes exactly its original/feed pair and all versioned derivatives and does not list the meal prefix',async()=>{
  const {db,calls}=fixture();await cleanup(db,job());
@@ -20,4 +20,17 @@ test('foreign, mismatched and traversal paths fail before storage access',async(
  for(const bad of [[paths[0],`${owner}/${post}/4.feed.jpg`],[paths[0],`victim/${post}/3.feed.jpg`],[paths[0],`${owner}/${post}/../3.feed.jpg`]]){
   const {db,calls}=fixture();await assert.rejects(cleanup(db,job({paths:bad})));assert.equal(calls.length,0);
  }
+});
+
+test('removed first food photo includes only its validated snapshotted masks',async()=>{
+ const masks=[`${owner}/${post}/masks/0.png`,`${owner}/${post}/masks/40000000-0000-4000-8000-000000000001/2.png`];
+ const {db,calls}=fixture();await cleanup(db,job({mask_paths:masks}));assert.deepEqual(JSON.parse(calls[3].body).prefixes,masks);
+ for(const bad of [`victim/${post}/masks/0.png`,`${owner}/${post}/masks/../0.png`,`${owner}/${post}/other.jpg`]){const f=fixture();await assert.rejects(cleanup(f.db,job({mask_paths:[bad]})));assert.equal(f.calls.length,1,'validate before storage deletion');}
+});
+
+test('snapshotted masks survive until a removal rebuild has committed',async()=>{
+ const masks=[`${owner}/${post}/masks/0.png`],{db,calls}=fixture([],false);
+ await assert.rejects(cleanup(db,job({mask_paths:masks})),error=>error.status===503);
+ assert.equal(calls.filter(call=>call.path.endsWith('/object/media')).length,1,'only original/feed/width files deleted while waiting');
+ assert.ok(!JSON.parse(calls[1].body).prefixes.includes(masks[0]));
 });

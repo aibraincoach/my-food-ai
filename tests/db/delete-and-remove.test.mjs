@@ -14,7 +14,7 @@ test('correction and leftovers removal enforce ownership and photo type',async()
   const plain=photos.find(row=>!row.not_eaten),leftovers=photos.find(row=>row.not_eaten);
   assert.equal(checked(await two.client.rpc('revert_correction',{p_comment_id:comment.id})),false);
   assert.equal(checked(await two.client.rpc('remove_post_media',{p_media_id:leftovers.id})),false);
-  assert.equal(checked(await one.client.rpc('remove_post_media',{p_media_id:plain.id})),false);
+  assert.equal((await one.client.rpc('remove_post_media',{p_media_id:plain.id})).error?.code,'PT409');
   const forbidden=await one.client.from('post_comments').update({body:'Changed'}).eq('id',comment.id);assert.equal(forbidden.error?.code,'42501');
   assert.equal(checked(await one.client.rpc('remove_post_media',{p_media_id:leftovers.id})),true);
   const cleanup=checked(await db.from('jobs').select('id,payload').eq('kind','media_cleanup').eq('payload->>removed_media_id',leftovers.id).single());exactJob=cleanup.id;

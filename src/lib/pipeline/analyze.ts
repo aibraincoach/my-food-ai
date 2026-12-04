@@ -203,7 +203,8 @@ export async function analyzePost(
   supabase: SupabaseClient,
   postId: string,
   prior = "",
-  progressJobId?:string
+  progressJobId?:string,
+  maskVersion?:string
 ): Promise<NamedPost> {
   const { data: post, error: postError, status: postStatus } = await supabase
     .from("posts")
@@ -277,6 +278,10 @@ export async function analyzePost(
       ...named.captionOnly.map(item => item.name)],
   }, named.needsInput);
   await writePendingNames(supabase,postId,[...named.regions.flatMap(region=>region.item?[region.item.name]:[]),...named.captionOnly.map(item=>item.name)],progressJobId);
+  if(maskVersion){
+    if(!/^[a-f0-9-]{36}$/.test(maskVersion))throw Error('Invalid mask version.');
+    for(const region of named.regions)region.maskPath=`${post.user_id}/${postId}/masks/${maskVersion}/${region.index}.png`;
+  }
   await uploadSelectedMasks(supabase, named.regions, named.photoWidth, named.photoHeight);
   return named;
 }

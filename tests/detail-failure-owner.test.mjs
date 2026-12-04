@@ -19,6 +19,7 @@ async function renderFailed(initialized){
  if(name==='react/jsx-runtime')return jsx;if(name==='next/navigation')return{useRouter:()=>({refresh(){}})};
  if(name==='@/lib/client/feedback-batch')return{requestFeedback:async()=>null};if(name==='@/lib/supabase/client')return{createClient:()=>client};
  if(name==='@/lib/posts/timeline')return{readPostComments:async()=>{await gate;return[];}};if(name==='@/lib/posts/correction-feedback')return{correctionFeedback};
+ if(name==='@/components/DetailSecondary')return{useDetailSecondary:()=>null};
  if(name==='@/components/PostHandle')return{usePostHandle:()=>'owner'};if(name==='@/components/useRemovalMenus')return{useRemovalMenus(){}};
  if(name==='@/lib/worker/failure-message')return{failureMessageKey};if(name==='@/lib/posts/delayed-action')return{delayAction(){throw Error('unused');}};
  if(name.startsWith('@/components/'))return{default:()=>null,LocalTime:()=>null};throw Error(name);}});

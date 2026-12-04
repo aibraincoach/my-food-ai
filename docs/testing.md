@@ -69,3 +69,41 @@ stack keeps auto-confirm on. Confirmation mail stays inside this local stack;
 no production email or Auth settings are used. Stop that stack with the same
 `TEST_STACK_DIR` and `node scripts/test-stack.mjs down` after deleting synthetic
 users and Mailpit messages and recording zero remaining test rows.
+
+The My Food AI shared-server capped stack uses `TEST_STACK_CAPS=1` under the
+shared heavy lock, `nice -n 19 taskset -c 0,1`, after the start load/memory gate.
+It uses 192 MiB per container, PostgreSQL 16 MiB shared
+buffers, and one worker. Rootless cgroup CPU and cpuset controllers are unavailable on this
+host, so optional CPU-quota/cpuset flags are not used. The inherited core 0-1
+affinity and nice 19 are required and verified. CAP-CHECK.json records every observed stack process,
+including conmon/container descendants, PostgreSQL and fixture servers, before
+migrations and before test fixtures. Any affinity other than 0-1 or nice value
+other than 19 stops the stack. This does not change host delegation or settings.
+
+`TEST_STACK_POSTGRES_ONLY=1` runs only PostgreSQL and the migration replay.
+It requires the capped launch above and an explicit `TEST_STACK_TEMPLATE` pointing
+to the `pg` directory of a stopped owned disposable stack from before application
+migrations. The script verifies that `auth.users` and `auth.uid()` already exist,
+no application tables exist and the Auth user count is zero. It creates no Auth
+schema, service, account or REST process. Missing Auth schema stops the replay;
+move tests that require it to the Auth-dependent group. CAP-CHECK.json precedes
+all application migrations, and TEMPLATE-CHECK.json records the bootstrap source.
+The original template is copied, never modified. Use fresh output/env paths.
+
+Capped Auth, REST and optional Mailpit use scripts/container-capped-entry.c,
+a static aarch64 pre-exec launcher. Build scripts/build-container-capped-entry.sh
+/absolute/output under the shared lock, load/memory gate, nice 19 and taskset 0,1.
+Set TEST_CAPPED_ENTRY to that output and TEST_CAPPED_ENTRY_SHA256 to its hash.
+Startup verifies the digest, writes a per-stack executable copy into the owned
+stack directory and mounts it read-only. It reads each image's actual command,
+refuses drift from the reviewed command, and passes the executable path plus
+that original command explicitly after the image. It inspects the created
+container's entrypoint and command before starting it.
+The launcher sets its own mask to 0-1, lowers priority to nice 19, verifies both,
+then execs the specified image executable with its original arguments and
+unchanged environment. It exits 121 on failure and has no libc, dynamic loader,
+file/network operations or loops. PM accepted the pre-exec boundary and all
+three local containers in qitem-20261204141009-672d8f0fc361ff14 and
+qitem-20261204141320-955473b9b622e139. Reviewer source review precedes first use.
+CAP-CHECK still fails closed before migrations and fixtures. No running service
+is adjusted and no host or production setting is changed.

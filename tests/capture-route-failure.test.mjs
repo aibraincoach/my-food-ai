@@ -36,6 +36,13 @@ for(const file of new Set(golden.rows.map(r=>r.file))){const source=fs.readFileS
  function vals(n){if(!n)return[];if(ts.isStringLiteralLike(n))return[en.api[n.text]??en.capture[n.text]??n.text];if(ts.isConditionalExpression(n))return[...vals(n.whenTrue),...vals(n.whenFalse)];if(ts.isObjectLiteralExpression(n))return n.properties.flatMap(p=>ts.isPropertyAssignment(p)&&p.name.getText(ast)==='message_code'?vals(p.initializer):[]);return[];}
  for(const r of golden.rows.filter(r=>r.file===file)){const n=calls[r.site],lines=vals(n?.arguments?.[0]);const diagnosticFallback=(file==='src/app/api/posts/[id]/media/route.ts'&&r.site===7);
  if(diagnosticFallback){assert.deepEqual(lines,['Something went wrong. Try again.',...r.english],file+': unknown SDK exceptions retain the former classifier neutral output');direct++;}
+ else if(file==='src/app/api/posts/[id]/media/route.ts'&&r.site===12){
+  assert.equal(n.arguments[0].getText(ast),"{message_code:error.code==='PT409'?'lastFoodPhotoRemovalRefused':'route_0c82f1c92275'}");
+  assert.deepEqual(lines,[en.api.lastFoodPhotoRemovalRefused,...r.english]);
+  assert.equal(en.api.lastFoodPhotoRemovalRefused,'Keep at least one food photo.');
+  const ja=JSON.parse(fs.readFileSync(new URL('../messages/ja.json',import.meta.url)));assert.equal(ja.api.lastFoodPhotoRemovalRefused,'食事の写真を少なくとも1枚残してください。');
+  direct++;
+ }
  else if(JSON.stringify(lines)===JSON.stringify(r.english))direct++;else unknown.push({...r,now:lines,expr:n?.arguments?.[0]?.getText(ast)});}
 }assert.equal(golden.rows.length,271);assert.deepEqual(unknown,[]);assert.equal(direct,271);
 });

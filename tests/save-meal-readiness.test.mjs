@@ -15,7 +15,7 @@ import {beginBookmark,finishBookmark} from '../src/lib/posts/save-optimistic.ts'
 function mount(status,saved=false){
  const events=new EventTarget(),savedEvents=[],blocked=[];events.addEventListener('save-meal',e=>savedEvents.push(e.detail));events.addEventListener('save-meal-blocked',e=>blocked.push(e.detail));
  const post={id:'post',status,caption:'Meal',eaten_at:'2026-11-04T12:00:00Z',items:[],slides:[],saved_meal_id:saved?'saved-id':null};
- const detail={post,card:post,items:[],slides:[],photo:null,isDrink:false};
+ const detail={post,card:post,items:[],slides:[],photo:null,cardData:{drink:null},hydrated:{drink:null},isDrink:false};
  const names=new Set(['PostActions','PostMenu','PostCard','PostDetailHeader','OutlineOverlay','PostDetail']);
  const modules=new Map(),jsx=(type,props)=>({type,props});
  function load(name){
@@ -41,7 +41,10 @@ function mount(status,saved=false){
    if(id==='next/headers')return{cookies:async()=>({get:()=>({value:'UTC'})})};
    if(id==='@/lib/supabase/server')return{createClient:async()=>({})};
    if(id==='@/lib/auth/verified-user')return{verifiedUserId:async()=>'owner'};
-   if(id==='@/lib/posts/items')return{getPostDetail:async()=>detail,isUuid:()=>true};
+   if(id==='@/lib/posts/items')return{getPostDetailCore:async()=>detail,getPostDetailSecondary:async()=>detail,isUuid:()=>true};
+   if(id==='@/lib/posts/timeline')return{readPostComments:async()=>[]};
+   if(id==='@/components/DetailSecondary')return{useDetailSecondary:()=>({data:detail}),DetailSecondaryProvider:({children})=>children,DetailSecondaryStatus:()=>null,DetailAttribution:()=>null,DetailSecondaryValue:()=>null};
+   if(id==='@/components/DetailRefreshOwner')return{default:({children})=>children};
    if(id==='@/lib/posts/days')return{validZone:x=>x};
    if(id==='@/lib/posts/save-optimistic')return{beginBookmark,finishBookmark};
    if(id==='@/lib/theme/tokens')return{tokens:{spacing:{phone:390},detail:{}}};
@@ -50,7 +53,7 @@ function mount(status,saved=false){
    if(id==='@/components/useDrinkCard')return{useDrinkCard:()=>null};
    if(id==='@/lib/pipeline/pending-items')return{readPendingItems:()=>[]};
    if(id==='@/lib/posts/feed')return{hasUnavailableFields:()=>false};
-   if(id==='@/lib/pipeline/card-data')return{cardDataFromRow:()=>({})};
+   if(id==='@/lib/pipeline/card-data')return{cardDataFromRow:()=>({}),localizeCardData:value=>value};
    if(id==='@/components/Thread')return{default:({desktopActions})=>jsx('thread',{children:desktopActions})};
    return new Proxy({default:()=>null},{get:(object,key)=>key in object?object[key]:()=>null});
   }});
