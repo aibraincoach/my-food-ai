@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createClient} from '@supabase/supabase-js';
 import {getPostDetailCore,getPostDetailSecondary,getPostDetail} from '../src/lib/posts/items.ts';
 const owner='11111111-1111-4111-8111-111111111111',id='22222222-2222-4222-8222-222222222222',item='55555555-5555-4555-8555-555555555555';
-function fixture({hold=false,signError=false,host='baseten'}={}){
+function fixture({hold=false,signError=false,host='baseten',openFailed=false}={}){
  const reads=[],releases=[];let exactPosts=0;
  const release=()=>{for(const resolve of releases.splice(0))resolve();};
  const db=createClient('https://fixture.invalid','offline',{global:{fetch:async(input,init)=>{
   const u=new URL(input instanceof Request?input.url:String(input)),path=u.pathname;reads.push(path);
-  if(path.endsWith('/posts')&&u.searchParams.has('id')){exactPosts++;return Response.json({id,user_id:owner,caption:'Meal',status:'ready',eaten_at:'2026-11-04T01:00:00Z',created_at:'2026-11-04T01:00:00Z',needs_input:null,identify_host:host,identify_model:'fixture'});}
+  if(path.endsWith('/posts')&&u.searchParams.has('id')){exactPosts++;return Response.json({id,user_id:owner,caption:'Meal',status:'ready',eaten_at:'2026-11-04T01:00:00Z',created_at:'2026-11-04T01:00:00Z',needs_input:null,identify_host:host,identify_model:'fixture',open_identify_failed:openFailed});}
   if(path.endsWith('/post_media'))return Response.json([{id:'33333333-3333-4333-8333-333333333333',post_id:id,kind:'photo',storage_path:`${owner}/${id}/0.jpg`,photo_secret:'fixture-secret',not_eaten:false,width:100,height:100}]);
   if(path.endsWith('/current_post_items'))return Response.json([{id:item,name:'Rice',portion_grams:100,portion_text:'100 g',box:{left:0,top:0,right:50,bottom:50},mask_path:`${owner}/${id}/masks/${item}.png`,source:'model',supersedes:null,not_eaten_grams:null}]);
   if(path.endsWith('/item_nutrition'))return Response.json([{post_item_id:item,calories:100,protein_g:2,carbs_g:20,fat_g:1,fibre_g:null,sugar_g:null,sodium_mg:null,micronutrients:[],source_ref:'1'}]);
@@ -35,9 +35,13 @@ test('a secondary failure stays visible instead of inventing successful mask dat
  const f=fixture({signError:true});const core=await getPostDetailCore(f.db,id);assert.ok(core.photo);await assert.rejects(()=>getPostDetailSecondary(f.db,core),/Meal outlines could not be loaded/);assert.equal(f.exactPosts,1);
 });
 
-test('Meta fallback trace stays secondary and uses the core identity without another post read',async()=>{
- const original=globalThis.fetch,url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SECRET_KEY;let calls=0;
- process.env.NEXT_PUBLIC_SUPABASE_URL='https://trace.invalid';process.env.SUPABASE_SECRET_KEY='offline';
- globalThis.fetch=async input=>{const u=new URL(input instanceof Request?input.url:String(input));assert.equal(u.hostname,'trace.invalid');assert.ok(u.pathname.endsWith('/model_calls'));assert.equal(u.searchParams.get('post_id'),'eq.'+id);calls++;return Response.json({id:'failed-open'});};
- try{const f=fixture({host:'meta'}),core=await getPostDetailCore(f.db,id);assert.equal(calls,0);const secondary=await getPostDetailSecondary(f.db,core);assert.equal(calls,1);assert.equal(secondary.openFallback,true);assert.equal(f.exactPosts,1);}finally{globalThis.fetch=original;if(url===undefined)delete process.env.NEXT_PUBLIC_SUPABASE_URL;else process.env.NEXT_PUBLIC_SUPABASE_URL=url;if(key===undefined)delete process.env.SUPABASE_SECRET_KEY;else process.env.SUPABASE_SECRET_KEY=key;}
+test('stored Meta fallback fact stays on the core snapshot with zero trace reads',async()=>{
+ const original=globalThis.fetch;let calls=0;
+ globalThis.fetch=async()=>{calls++;throw Error('Unexpected trace read');};
+ try{
+  for(const [host,openFailed,expected] of [['meta',true,true],['meta',false,false],['baseten',true,false],['baseten',false,false]]){
+   const f=fixture({host,openFailed}),core=await getPostDetailCore(f.db,id);assert.equal(calls,0);
+   const secondary=await getPostDetailSecondary(f.db,core);assert.equal(calls,0);assert.equal(secondary.openFallback,expected);assert.equal(f.exactPosts,1);
+  }
+ }finally{globalThis.fetch=original;}
 });

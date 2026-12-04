@@ -1,3 +1,4 @@
+import {fixtureCache} from './fixtures/fdc-cache-envelope.mjs';
 // node --import tsx --test tests/closest-food-bare-name.test.mjs
 // #572: when the first decision names no base food, the closest step searches the item's own bare name.
 import test from 'node:test';
@@ -17,7 +18,7 @@ test('a first decision with no base food sends the bare item name to the closest
  const original=globalThis.fetch,cacheKeys=[],records=[],schemas=[];
  // Cached search fixture answers any query; every looked-up key is recorded. A cache miss would hit USDA and fail.
  const db={from(table){assert.equal(table,'fdc_cache');let key;return{select(){return this},eq(_c,value){key=value;cacheKeys.push(value);return this},abortSignal(){return this},
-  async maybeSingle(){return{data:{response:{kind:FDC_SEARCH_CACHE_KIND,query:key.slice(FDC_SEARCH_CACHE_KIND.length+1),payload:{foods:[branded,generic]}}},error:null}}}}};
+  async maybeSingle(){return{data:{response:fixtureCache({kind:'fdc-search-v3',query:key.slice(FDC_SEARCH_CACHE_KIND.length+1),payload:{foods:[branded,generic]}})},error:null}}}}};
  globalThis.fetch=async(input,init)=>{
   const url=new URL(input),body=JSON.parse(init?.body||'{}');
   if(url.origin==='https://trace.invalid'){records.push(body);return new Response(null,{status:201});}
@@ -32,7 +33,7 @@ test('a first decision with no base food sends the bare item name to the closest
  try{result=await resolveFoodMatchDetailed(db,name,'',undefined,{approximate:true});}
  finally{globalThis.fetch=original;}
  assert.deepEqual(schemas,['search_query','closest_food']);
- const approx=records.map(r=>JSON.parse(r.request_text)).find(r=>r.event==='food_approximation');
+ const approx=records.filter(r=>r.kind==='fdc').map(r=>JSON.parse(r.request_text)).find(r=>r.event==='food_approximation');
  assert.ok(approx,'closest-record step ran');
  assert.equal(approx.query,bare,'closest step searched the item\'s own bare name');
  const key=`${FDC_SEARCH_CACHE_KIND}:${bare.toLowerCase()}`;

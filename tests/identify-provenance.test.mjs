@@ -31,7 +31,7 @@ test('failed and uncommitted reanalysis cannot relabel a committed open-model me
   openFails=true;metaInvalid=true;await assert.rejects(()=>identifyItems(null,'image/jpeg','rice',[],'',[],'','open'));
   const failedMeta=traces.filter(t=>t.host==='meta').at(-1);assert.ok(failedMeta?.error,'HTTP-200 invalid Meta output is a failed trace');assert.deepEqual((await getPostDetail(db,committed.id)).identification,{model:first.identification.model,host:'baseten'});
   // A later valid identify is still just an attempt if USDA/persistence fails.
-  metaInvalid=false;const attempt=await identifyItems(null,'image/jpeg','rice',[]);assert.equal(attempt.identification.host,'meta');assert.equal(traces.at(-1).error,null);
+  metaInvalid=false;const attempt=await identifyItems(null,'image/jpeg','rice',[],'',[],'','open');assert.equal(attempt.identification.host,'meta');assert.equal(attempt.identification.openFailed,true);assert.equal(traces.at(-1).error,null);
   assert.deepEqual((await getPostDetail(db,committed.id)).identification,{model:first.identification.model,host:'baseten'});assert.ok(!db.tables.includes('model_calls'),'detail never uses latest attempt traces as committed provenance');
  }finally{globalThis.fetch=original;}
 });
@@ -44,9 +44,16 @@ test('incomplete and refused HTTP-200 Meta identification are failed traces',asy
 test('a missing or failing persistence function fails the job, with no older function called',async()=>{
  const {persistAnalysis}=await import('../src/lib/pipeline/persist.ts');
  const named={postId:'post',userId:'owner',photoWidth:0,photoHeight:0,regions:[],captionOnly:[],summary:'Rice',needsInput:{question:'What did you eat?',short:'Clarification needed',options:[]},identification:{model:'muse-spark-1.3',host:'meta'}};
- const make=wrapperError=>{const calls=[];return{calls,from(){return{select(){return{eq(){return this;},order(){return this;},limit(){return this;},abortSignal(){return this;},maybeSingle:async()=>({data:null,error:null}),single:async()=>({data:{caption:'Rice'},error:null})};}};},rpc:async(name,body)=>{calls.push({name,body});const failure=name==='persist_approximated_analysis'?wrapperError:null;return{name,error:failure,status:failure?400:200};}};};
- for(const failure of [{code:'PGRST202',message:'Could not find public.persist_approximated_analysis in the schema cache'},{code:'PT409',message:'Analysis job no longer owns this meal'}]){
-  const db=make(failure);await assert.rejects(()=>persistAnalysis(db,named,undefined,'job'),/persist: analysis transaction failed/);
-  assert.deepEqual(db.calls.filter(c=>c.name.startsWith('persist_')).map(c=>c.name),['persist_approximated_analysis'],failure.code);
+ const make=wrapperError=>{const calls=[];return{calls,from(){return{select(){return{eq(){return this;},order(){return this;},limit(){return this;},abortSignal(){return this;},maybeSingle:async()=>({data:null,error:null}),single:async()=>({data:{caption:'Rice'},error:null})};}};},rpc:async(name,body)=>{calls.push({name,body});const failure=name==='persist_analysis_with_facts'?wrapperError:null;return{name,error:failure,status:failure?400:200};}};};
+ for(const failure of [{code:'PGRST202',message:'Could not find public.persist_analysis_with_facts in the schema cache'},{code:'PT409',message:'Analysis job no longer owns this meal'}]){
+  const db=make(failure);await assert.rejects(()=>persistAnalysis(db,named,undefined,'job'),/persist: analysis facts transaction failed/);
+  assert.deepEqual(db.calls.filter(c=>c.name.startsWith('persist_')).map(c=>c.name),['persist_analysis_with_facts'],failure.code);
+ }
+});
+
+test('the fallback card reads only the committed meal fact, never a trace',async()=>{
+ const base={id:'10000000-0000-4000-8000-000000000001',user_id:'owner',caption:'Rice',status:'ready',eaten_at:new Date().toISOString(),created_at:new Date().toISOString(),needs_input:null,servings:1,identify_model:'muse-spark-1.3',identify_host:'meta'};
+ for(const [patch,expected] of [[{open_identify_failed:true},true],[{open_identify_failed:false},false],[{},false],[{open_identify_failed:true,identify_host:'baseten'},false]]){
+  const db=detailDb({...base,...patch});assert.equal((await getPostDetail(db,base.id)).openFallback,expected);assert.ok(!db.tables.includes('model_calls'));
  }
 });

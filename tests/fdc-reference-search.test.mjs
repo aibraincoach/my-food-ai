@@ -30,11 +30,10 @@ test('gram portions reject volume and unsupported activity units while accepting
  for(const servingSizeUnit of ['g','GRM','oz'])assert.equal(gramBasis({...food,servingSizeUnit}),true);
 });
 
-test('all sixty candidate identities and core values survive long escaped descriptions and aliases',()=>{
+test('all sixty candidate identities survive compact traces without copied descriptions or nutrient payloads',()=>{
  const foods=Array.from({length:60},(_,i)=>({fdcId:i+1,description:'food \"\\'.repeat(1000),additionalDescriptions:'alias \"\\'.repeat(2000),dataType:'Survey (FNDDS)',foodNutrients:Array.from({length:200},(_,j)=>({nutrientId:[1008,2047,2048,1003,1004,1005][j]??(3000+j),value:j,unitName:'MG'}))}));
  const text=traceText(foodSearchTrace(foods));assert.ok(text.length<60000);
- const decoded=JSON.parse(text);assert.equal(decoded.projection,'candidate-identities-and-core-nutrients');assert.deepEqual(decoded.foods.map(f=>f.fdcId),foods.map(f=>f.fdcId));
- assert.deepEqual(decoded.foods.map(f=>f.nutrients),foods.map(food=>food.foodNutrients.slice(0,6).map(n=>({id:n.nutrientId,value:n.value,unit:n.unitName}))));
+ const decoded=JSON.parse(text);assert.deepEqual(decoded,{ids:foods.map(f=>f.fdcId)});
 });
 
 test('refined queries require the translated base food and normalize preparation across dishes',()=>{
@@ -61,8 +60,8 @@ test('strict generic aliases augment all thirty broad identities and replace nei
  globalThis.fetch=async(url,init)=>{if(new URL(url).pathname.endsWith('/model_calls'))return Response.json(null);calls++;const body=JSON.parse(init.body);assert.equal(body.pageSize,30);if(calls===1){assert.equal(body.query,'butternut squash soup');return Response.json({foods:broad})}assert.equal(body.query,'+butternut +squash +soup');assert.deepEqual(body.dataType,FDC_GENERIC_DATA_TYPES);return Response.json({foods:[{...broad[7],description:"Different duplicate",additionalDescriptions:"Duplicate alias",foodNutrients:[{nutrientId:1008,nutrientName:"Energy",unitName:"KCAL",value:999}]},alias]})};
  try{
   const foods=await searchFoods(db,'butternut squash soup');assert.deepEqual(foods.slice(0,30).map(f=>f.fdcId),broad.map(f=>f.fdcId));assert.deepEqual(foods.slice(0,30).map(f=>f.description),broad.map(f=>f.description));assert.equal(foods.length,31);assert.deepEqual(foods[7].foodNutrients,[],'generic duplicate never replaces original nutrition');assert.equal(foods[7].additionalDescriptions,'Duplicate alias');assert.equal(foods[30].fdcId,alias.fdcId);assert.equal(foods[30].additionalDescriptions,alias.additionalDescriptions);
-  assert.equal(foodSearchTrace(foods).foods[30].additionalDescriptions,alias.additionalDescriptions);
-  assert.deepEqual(await searchFoods(db,'butternut squash soup'),foods);assert.equal(calls,2,'v3 merged cache is reused, v2 is ignored');
+  assert.deepEqual(foodSearchTrace(foods),{ids:foods.map(food=>food.fdcId)});
+  assert.deepEqual(JSON.parse(JSON.stringify(await searchFoods(db,'butternut squash soup'))),JSON.parse(JSON.stringify(foods)));assert.equal(calls,2,'v4 merged cache is reused, v2 is ignored');
  }finally{globalThis.fetch=old;if(key===undefined)delete process.env.FDC_API_KEY;else process.env.FDC_API_KEY=key;}
 });
 

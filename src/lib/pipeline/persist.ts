@@ -1,3 +1,5 @@
+import {recordMetadata} from '@/lib/fdc/record-metadata';
+import {copiedResolution,type NutritionResolution} from '@/lib/nutrition/resolution';
 import { approximationLabels } from "@/lib/fdc/approximation-metadata";
 import {writePendingNames,writePendingKcal} from './pending-items';
 import { syncItemDrinks } from "@/lib/intake/drinks-from-items";
@@ -60,7 +62,7 @@ export async function persistAnalysis(
   const items: {
     name: string; portion_text: string | null; portion_grams: number | null;
     box: unknown; mask_path: string | null; confidence: number | null;
-    nutrition: ConsumedTotals & { fibre_g: number | null; sugar_g: number | null; sodium_mg: number | null; micronutrients: unknown; source_ref: string | null; food_category: string | null };
+    nutrition: ConsumedTotals & { fibre_g: number | null; sugar_g: number | null; sodium_mg: number | null; micronutrients: unknown; source_ref: string | null; food_category: string | null; resolution:NutritionResolution|null;record_description?:string|null;record_data_type?:string|null };
   }[] = [];
  await writePendingNames(admin,named.postId,rows.map(row=>row.name),jobId);
  const resolutionBudget=nutritionResolutionBudget();
@@ -74,17 +76,18 @@ export async function persistAnalysis(
       // A retained item already has portion values and its own provenance.
       // Missing historical fields remain unknown, never an invented estimate.
       nutrition={calories:copied.calories as number|null??null,
+        ...recordMetadata({description:copied.record_description,dataType:copied.record_data_type},copied.source_ref as string|null??null),
         protein_g:copied.protein_g as number|null??null,carbs_g:copied.carbs_g as number|null??null,
         fat_g:copied.fat_g as number|null??null,fibre_g:copied.fibre_g as number|null??null,
         sugar_g:copied.sugar_g as number|null??null,sodium_mg:copied.sodium_mg as number|null??null,
-        micronutrients:copied.micronutrients??[],source_ref:copied.source_ref as string|null??null,food_category:copied.food_category as string|null??null,
+        resolution:copiedResolution(copied.resolution),micronutrients:copied.micronutrients??[],source_ref:copied.source_ref as string|null??null,food_category:copied.food_category as string|null??null,
       };
     }else{
       const match=await resolveFoodMatchDetailed(admin,row.name,context.caption??"",signal,{approximate:true});
       const scaled=scaleNutrition(match.food,row.portionGrams,match.unavailable);
       nutrition={calories:scaled.calories,protein_g:scaled.proteinG,carbs_g:scaled.carbsG,
         fat_g:scaled.fatG,fibre_g:scaled.fibreG,sugar_g:scaled.sugarG,sodium_mg:scaled.sodiumMg,
-        micronutrients:scaled.micronutrients,source_ref:scaled.sourceRef,food_category:scaled.foodCategory??null};
+        ...recordMetadata(match.food,scaled.sourceRef),resolution:match.resolution??null,micronutrients:scaled.micronutrients,source_ref:scaled.sourceRef,food_category:scaled.foodCategory??null};
     }
     await writePendingKcal(admin,named.postId,index,typeof nutrition.calories==='number'?nutrition.calories:null,jobId);
     return {
@@ -117,37 +120,20 @@ export async function persistAnalysis(
     p_identify_host:named.labelNutrition?null:named.identification?.host??null,
     p_is_label:Boolean(named.labelNutrition),
   };
-  // #626: a question beside a published meal commits with the items, the ready flip and the question's
-  // comment in one database transaction. A failure leaves none of them, and the job retries cleanly.
-  if (visibleQuestion && named.needsInput) {
-    const question = named.needsInput;
-    const published = await admin.rpc("persist_analysis_with_question", {
-      p_post_id: named.postId,
-      p_job_id: jobId ?? null,
-      p_items: items,
-      p_summary: summary,
-      p_question: question,
-      p_identify_model: identificationArgs.p_identify_model,
-      p_identify_host: identificationArgs.p_identify_host,
-      p_is_label: identificationArgs.p_is_label,
-    });
-    if (published.error) throw ioError(`persist: question transaction failed: ${published.error.message}`, published.error, published.status);
-    named.questionShown = true;
-    // false: a comment arrived first; its queued correction publishes the meal, and no question was written.
-    if (published.data !== true) return;
-    // The card and the saved meal follow the committed ready flip; a retry of this step re-runs them.
-    const ready = await markReady(named.postId, admin, jobId, { notify: false, saveMeal: !named.hasNotEaten });
-    if (ready) await sendPostPush(admin, named.postId, question.question);
+  // Persist the fallback fact with the same fenced analysis transaction.
+  const published=await admin.rpc("persist_analysis_with_facts",{
+    ...identificationArgs,p_question:visibleQuestion?named.needsInput:null,
+    p_open_identify_failed:!named.labelNutrition&&Boolean(named.identification?.openFailed),
+  });
+  if(published.error)throw ioError(`persist: analysis facts transaction failed: ${published.error.message}`,published.error,published.status);
+  if(visibleQuestion&&named.needsInput){
+    named.questionShown=true;
+    if(published.data!==true)return;
+    const ready=await markReady(named.postId,admin,jobId,{notify:false,saveMeal:!named.hasNotEaten});
+    if(ready)await sendPostPush(admin,named.postId,named.needsInput.question);
     return;
   }
-  // The wrapper also clears a prior closest-record disclosure when the new
-  // analysis is exact; its transaction preserves ordinary historical summaries.
-  // #1104, rule 5: one call to the current function (migrations 0051 to 0065). If it is missing or fails, the job
-  // fails visibly and retries as any failed job does; it never falls back to an older persistence function.
-  const {error,status} = await admin.rpc("persist_approximated_analysis",identificationArgs);
-  if (error) {
-    throw ioError(`persist: analysis transaction failed: ${error.message}`, error, status);
-  }
+
   if (!named.needsInput) await markReady(named.postId, admin, jobId,{notify:!named.hasNotEaten,saveMeal:!named.hasNotEaten});
 }
 

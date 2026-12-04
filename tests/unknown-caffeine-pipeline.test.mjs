@@ -22,7 +22,7 @@ test('a no-caffeine coffee estimate publishes visibly once, keeps 240 ml and cop
   const {getPostHydrationData}=await import('../src/lib/intake/hydration.ts');const owner=(await h.user.auth.getUser()).data.user.id;
   const hydrated=(await getPostHydrationData(h.admin,owner,[{id:meal.id,eaten_at:(await h.admin.from('posts').select('eaten_at').eq('id',meal.id).single()).data.eaten_at}],'UTC'))[meal.id];assert.equal(hydrated.kind,'drink');assert.equal(hydrated.dayHydration.drinksMl>=240,true);assert.equal(hydrated.drink.caffeineUnknown,true);
   const {unavailableSentence}=await import('../src/lib/fdc/unavailable.ts');const{nutritionTranslator}=await import('../src/i18n/nutrition.ts');assert.match(unavailableSentence(name,n.source_ref,nutritionTranslator('en'),'en'),/no usable caffeine figure.*not used/);
-  const savedResult=await h.user.rpc('save_meal_from_post',{p_post_id:meal.id,p_name:'Unknown caffeine fixture'});assert.equal(savedResult.error,null);saved=savedResult.data;
+  const {savePost}=await import('../src/lib/posts/saved.ts');saved=(await savePost(h.admin,meal.id,owner)).id;
   const snapshot=await h.user.from('saved_meals').select('drinks').eq('id',saved).single();assert.equal(snapshot.data.drinks[0].amount,null);assert.equal(snapshot.data.drinks[0].ml,240);
   for(const [fn,args]of [['log_post_again',{p_post_id:meal.id,p_eaten_at:new Date().toISOString()}],['log_saved_meal',{p_id:saved,p_eaten_at:new Date().toISOString()}]]){
    const copy=await h.user.rpc(fn,args);assert.equal(copy.error,null);copies.push(copy.data);

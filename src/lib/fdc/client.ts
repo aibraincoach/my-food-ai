@@ -1,3 +1,4 @@
+import {encodeCacheFood,decodeCacheFood} from './cache';
 import { foodCategory } from './food-category';
 export { foodCategory } from './food-category';
 import { recordCall } from "@/lib/trace/record";
@@ -59,7 +60,7 @@ export async function fdcFetch(input: string | URL, init: RequestInit = {}): Pro
 
 const FDC_BASE_URL = "https://api.nal.usda.gov/fdc/v1";
 // Cache the broad plus strict-generic candidate protocol, including USDA aliases.
-export const FDC_SEARCH_CACHE_KIND = "fdc-search-v3";
+export const FDC_SEARCH_CACHE_KIND = "fdc-search-v4";
 export const FDC_SEARCH_PAGE_SIZE = 30;
 export const FDC_SEARCH_DATA_TYPES = ["Foundation", "SR Legacy", "Survey (FNDDS)", "Branded"];
 
@@ -93,24 +94,9 @@ export interface FdcFood {
   approximation?: {kind: "closest" | "estimate"; basis: string};
 }
 
-// Two thirty-hit windows may carry lengthy USDA aliases. Budget descriptive
-// text before traceText's hard limit so the stored trace remains valid JSON
-// with every identity and core value, rather than a truncated candidate list.
-export function foodSearchTrace(foods: FdcFood[]) {
-  const core = new Set([1008,2047,2048,1003,1004,1005]);
-  const projection = {projection:"candidate-identities-and-core-nutrients",foods:foods.map(food=>({
-    fdcId:food.fdcId,description:food.description.slice(0,500),additionalDescriptions:food.additionalDescriptions?.slice(0,2000),dataType:food.dataType.slice(0,80),
-    servingSizeUnit:food.servingSizeUnit?.slice(0,32),
-    nutrients:food.foodNutrients.filter(n=>core.has(n.nutrientId)).slice(0,6).map(n=>({id:n.nutrientId,value:n.value,unit:n.unitName.slice(0,32)})),
-  }))};
-  // Leave room for trace credential redaction; count JSON escaping too.
-  while (JSON.stringify(projection).length > 48000 && projection.foods.some(food=>food.description.length || food.additionalDescriptions?.length)) {
-    for (const food of projection.foods) {
-      food.description = food.description.slice(0,Math.floor(food.description.length/2));
-      if(food.additionalDescriptions) food.additionalDescriptions = food.additionalDescriptions.slice(0,Math.floor(food.additionalDescriptions.length/2));
-    }
-  }
-  return projection;
+// Trace references only: the cache and nutrition rows hold the food data.
+export function foodSearchTrace(foods:FdcFood[]) {
+ return {ids:foods.map(food=>food.fdcId)};
 }
 
 function fdcApiKey(): string {
@@ -197,7 +183,7 @@ export async function searchFoods(
     return data?.response;
   };
   const cached = await readCache(key) as {kind?:unknown;query?:unknown;payload?:{foods?:unknown}} | undefined;
-  if(cached?.kind===FDC_SEARCH_CACHE_KIND&&cached.query===normalized&&Array.isArray(cached.payload?.foods))return recordCall("fdc", {query,source:"cache",catalogVersion:FDC_SEARCH_CACHE_KIND}, async()=>asFoods(cached.payload), foods=>({text:{source:"cache",...foodSearchTrace(foods)}}));
+  if(cached?.kind===FDC_SEARCH_CACHE_KIND&&cached.query===normalized&&Array.isArray(cached.payload?.foods))return recordCall("fdc", {query,source:"cache",catalogVersion:FDC_SEARCH_CACHE_KIND}, async()=>((cached.payload!.foods as unknown[]).map(decodeCacheFood)), foods=>({text:{source:"cache",...foodSearchTrace(foods)}}));
   // Earlier caches lack strict generic candidates and aliases; never reuse them.
   return recordCall("fdc", { query, source:"network" }, async () => {
   const params = new URLSearchParams({ api_key: fdcApiKey() });
@@ -224,7 +210,7 @@ export async function searchFoods(
   }
   const payload = {foods:[...merged.values()]};
   const cacheWrite = admin.from("fdc_cache").upsert(
-    { query: key, response: {kind:FDC_SEARCH_CACHE_KIND,query:normalized,payload} },
+    { query: key, response: {kind:FDC_SEARCH_CACHE_KIND,query:normalized,payload:{foods:payload.foods.map(encodeCacheFood)}} },
     { onConflict: "query" }
   );
   await (signal ? cacheWrite.abortSignal(signal) : cacheWrite);
@@ -257,7 +243,7 @@ export function parseFoodDetail(payload: unknown, expectedId: number): FdcFood {
 
 export async function getFoodById(admin: SupabaseClient, id: number, signal?:AbortSignal): Promise<FdcFood> {
   if (!Number.isSafeInteger(id) || id <= 0) throw new Error("fdc: invalid retained food identity.");
-  const key = `fdc-detail:${id}`;
+  const key = `fdc-detail-v2:${id}`;
   const cacheQuery=admin.from("fdc_cache").select("response").eq("query",key);
   if(signal)cacheQuery.abortSignal(signal);
   const {data:cached,error,status}=await cacheQuery.maybeSingle();
@@ -265,7 +251,7 @@ export async function getFoodById(admin: SupabaseClient, id: number, signal?:Abo
   if (cached) {
     const entry=cached.response as {kind?:unknown;fdcId?:unknown;payload?:unknown};
     try {
-      if(entry?.kind==='fdc-detail-v1'&&entry.fdcId===id)return await recordCall("fdc",{fdcId:id,source:"cache"},async()=>parseFoodDetail(entry.payload,id),food=>({text:{source:"cache",food},fdcId:id}));
+      if(entry?.kind==='fdc-detail-v2'&&entry.fdcId===id)return await recordCall("fdc",{fdcId:id,source:"cache"},async()=>{const food=decodeCacheFood(entry.payload);if(food.fdcId!==id)throw Error("Invalid USDA cache identity");return food},food=>({text:{source:"cache",id:food.fdcId},fdcId:id}));
     } catch { /* An invalid typed cache entry is a miss; fetch and replace it from USDA. */ }
   }
   return recordCall("fdc", { fdcId: id, source:"network" }, async () => {
@@ -274,10 +260,10 @@ export async function getFoodById(admin: SupabaseClient, id: number, signal?:Abo
   if (!response.ok) throw new ApiError(response.status, await response.text(), "fdc: retained food could not be loaded.");
   const payload: unknown = await response.json();
   const food = parseFoodDetail(payload, id);
-  const save=admin.from("fdc_cache").upsert({query:key,response:{kind:"fdc-detail-v1",fdcId:id,payload}},{onConflict:"query"});
+  const save=admin.from("fdc_cache").upsert({query:key,response:{kind:"fdc-detail-v2",fdcId:id,payload:encodeCacheFood(food)}},{onConflict:"query"});
   if(signal)save.abortSignal(signal);
   const {error:saveError,status:saveStatus}=await save;
   if (saveError) throw ioError("Retained food cache could not be saved.", saveError, saveStatus);
   return food;
-  }, (food) => ({ text: food, fdcId: food.fdcId }));
+  }, (food) => ({ text: {id:food.fdcId}, fdcId: food.fdcId }));
 }

@@ -21,7 +21,7 @@ export interface IdentifiedItem {
   confidence: number | null;
 }
 
-export interface Identification {model:string;host:"meta"|"baseten"}
+export interface Identification {model:string;host:"meta"|"baseten";openFailed?:boolean}
 
 export interface IdentifiedMeal {
   identification?: Identification;
@@ -162,12 +162,13 @@ export async function identifyItems(
     return parseIdentifiedMeal(out.outputText,known);
   };
   const validate = (out:import('./client').ResponseOutput) => { parseOutput(out); };
+  let openFailed=false;
   if (provider === "open" && openWeightsConfigured()) {
     try {
       const out = await createOpenResponse(body, validate);
       return {...parseOutput(out),identification:{model:openIdentifyModel(),host:"baseten"}};
-    } catch { console.warn("open identify failed; using Meta"); }
+    } catch { openFailed=true;console.warn("open identify failed; using Meta"); }
   }
   const out = await createResponseRetrying404(body,4,{validate});
-  return {...parseOutput(out),identification:{model:"muse-spark-1.3",host:"meta"}};
+  return {...parseOutput(out),identification:{model:"muse-spark-1.3",host:"meta",openFailed}};
 }

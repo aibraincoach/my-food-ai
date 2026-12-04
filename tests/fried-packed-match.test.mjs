@@ -1,3 +1,4 @@
+import {fixtureCache} from './fixtures/fdc-cache-envelope.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -14,7 +15,7 @@ const target=168190;
 // Worst-case scripted chooser, not a claim about the model used in production.
 async function run(mode){
  const original=globalThis.fetch,offered=[],trace=[];
- const db={from(table){assert.equal(table,'fdc_cache');let key;return{select(){return this;},eq(_column,value){key=value;return this;},abortSignal(){return this;},async maybeSingle(){const query=key.slice(FDC_SEARCH_CACHE_KIND.length+1);assert.ok(query in fixture.results,query);return{data:{response:{kind:FDC_SEARCH_CACHE_KIND,query,payload:{foods:fixture.results[query]}}},error:null};}};}};
+ const db={from(table){assert.equal(table,'fdc_cache');let key;return{select(){return this;},eq(_column,value){key=value;return this;},abortSignal(){return this;},async maybeSingle(){const query=key.slice(FDC_SEARCH_CACHE_KIND.length+1);assert.ok(query in fixture.results,query);return{data:{response:fixtureCache({kind:'fdc-search-v3',query,payload:{foods:fixture.results[query]}})},error:null};}};}};
  globalThis.fetch=async(input,init)=>{
   const url=new URL(input),body=JSON.parse(init?.body||'{}');
   if(url.origin==='https://trace.invalid'){trace.push(body);return new Response(null,{status:201});}

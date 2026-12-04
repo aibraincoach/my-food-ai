@@ -1,3 +1,4 @@
+import {encodeCacheFood} from '../src/lib/fdc/cache.ts';
 // Explicit paid release gate, excluded from the offline node:test suite.
 // Uses a licensed fixture, real SAM regions and the actual identify and food-match services. No database writes.
 import {createRequire} from 'node:module';
@@ -81,9 +82,9 @@ try{
  const fixture=JSON.parse(await readFile(new URL('./fixtures/ham-resolution.json',import.meta.url),'utf8'));
  const searches=[];
  const cache={from(table){if(table!=='fdc_cache')throw Error('Unexpected smoke database table.');return{select(){return{eq(_column,key){const request={abortSignal(){return request;},async maybeSingle(){
-  const query=String(key).replace(/^fdc-search-v3:/,'');searches.push(query);
+  const query=String(key).replace(/^fdc-search-v4:/,'');searches.push(query);
   const foods=query===fixture.name?fixture.initialFoods:fixture.refinedFoods;
-  return{data:{response:{kind:'fdc-search-v3',query,payload:{foods}}},error:null};
+  return{data:{response:{kind:'fdc-search-v4',query,payload:{foods:foods.map(encodeCacheFood)}}},error:null};
  }};return request;}};}};}};
  const matched=await resolveFoodMatch(cache,fixture.name,fixture.caption);
  const validIds=new Set([...fixture.initialFoods,...fixture.refinedFoods].map(food=>food.fdcId));

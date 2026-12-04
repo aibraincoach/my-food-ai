@@ -1,3 +1,4 @@
+import {selectedResolution,type NutritionResolution} from '@/lib/nutrition/resolution';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { searchFoods, type FdcFood } from "./client";
 import { excludedComponents } from "./exclusions";
@@ -5,6 +6,7 @@ import { energyFits, gramBasis, hasNutrition } from "./nutrients";
 import { createResponse, MetaApiError } from "@/lib/meta/client";
 import { recordCall } from "@/lib/trace/record";
 import { nutritionBudgetMs, NUTRITION_MAX_MS } from "@/lib/worker/budget";
+import { readResolution } from "@/lib/nutrition/resolution";
 import { FOOD_MATCH_VERSION } from "./version";
 import { closestGenericFood, composeRiceWithProtein } from "./approximate";
 import { referenceProteinMismatch } from "./protein-reference";
@@ -90,10 +92,10 @@ export async function matchFood(name: string, caption: string, dependencies: Mat
 }
 
 // The food, or why there is none: the reason travels with the item (issue #575).
-export async function resolveFoodMatchDetailed(admin:SupabaseClient,name:string,caption="",signal:AbortSignal=nutritionResolutionBudget(),options:{approximate?:boolean}={}):Promise<{food:FdcFood|null;unavailable:UnavailableReason|null}>{
+export async function resolveFoodMatchDetailed(admin:SupabaseClient,name:string,caption="",signal:AbortSignal=nutritionResolutionBudget(),options:{approximate?:boolean}={}):Promise<{food:FdcFood|null;unavailable:UnavailableReason|null;resolution?:NutritionResolution|null}>{
   try {
     const result=await recordCall("fdc",{event:"food_resolution",name,matcherVersion:FOOD_MATCH_VERSION},()=>matchFood(name,caption,{search:query=>searchFoods(admin,query,signal),choose:(item,context,foods,retry,query,remaining)=>choose(item,context,foods,retry,signal,query,remaining)},signal),r=>({text:{source:r.food?"selected":"unavailable",reason:r.reason,searches:r.searches},fdcId:r.food?.fdcId??null}));
-    if(result.food)return {food:result.food,unavailable:null};
+    if(result.food)return {food:result.food,unavailable:null,resolution:selectedResolution(name,String(result.food.fdcId))};
     if(!options.approximate)return {food:null,unavailable:{code:'no_match',detail:result.reason}};
     const closest=result.baseFood?await closestGenericFood(admin,name,caption,result.baseFood,signal):{food:null,reason:result.reason};
     if(closest.food&&!referenceProteinMismatch(name,closest.food.description))return {food:closest.food,unavailable:null};
@@ -123,6 +125,6 @@ export async function resolveFoodMatch(admin:SupabaseClient,name:string,caption=
   return (await resolveFoodMatchDetailed(admin,name,caption,signal,options)).food;
 }
 
-export async function traceNutritionReuse<T extends {source_ref?:unknown;matcher_version?:unknown}>(name:string,nutrition:T,source:string,sourceItem?:string){
-  await recordCall("fdc",{event:"nutrition_reuse",name,source,sourceItem:sourceItem??null,...(source==="copied"&&nutrition.matcher_version===FOOD_MATCH_VERSION?{matcherVersion:FOOD_MATCH_VERSION}:{})},async()=>nutrition,n=>({text:{source,source_ref:n.source_ref??null},fdcId:Number(n.source_ref)||null}));
+export async function traceNutritionReuse<T extends {source_ref?:unknown;resolution?:unknown}>(name:string,nutrition:T,source:string,sourceItem?:string){
+  await recordCall("fdc",{event:"nutrition_reuse",name,source,sourceItem:sourceItem??null,...(source==="copied"&&readResolution(nutrition.resolution)?.matcherVersion===FOOD_MATCH_VERSION?{matcherVersion:FOOD_MATCH_VERSION}:{})},async()=>nutrition,n=>({text:{source,source_ref:n.source_ref??null},fdcId:Number(n.source_ref)||null}));
 }

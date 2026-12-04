@@ -1,31 +1,18 @@
-import test from 'node:test';import assert from 'node:assert/strict';
-import {priorNutritionTrusted} from '../src/lib/pipeline/prior-nutrition.ts';
-import {FOOD_MATCH_VERSION} from '../src/lib/fdc/version.ts';
-const nutrition={calories:130,protein_g:2,carbs_g:28,fat_g:0,source_ref:'7'};
-const item={name:'Rice',item_nutrition:[nutrition]};
-const trace=(request={},response={},extra={})=>({request_text:JSON.stringify({event:'food_resolution',name:'Rice',matcherVersion:FOOD_MATCH_VERSION,...request}),response_text:JSON.stringify({source:'selected',...response}),fdc_id:7,error:null,started_at:'2026-10-31T00:00:00Z',...extra});
-test('only complete current-version nutrition with selected matching provenance is reusable',()=>{
- assert.equal(priorNutritionTrusted([item],[trace()]),true);
- assert.equal(priorNutritionTrusted([{...item,item_nutrition:JSON.stringify(nutrition)}],[trace()]),false);
- for(const key of ['calories','protein_g','carbs_g','fat_g'])for(const invalid of [null,undefined,NaN,Infinity,-1])assert.equal(priorNutritionTrusted([{...item,item_nutrition:[{...nutrition,[key]:invalid}]}],[trace()]),false);
- assert.equal(priorNutritionTrusted([item],[trace({matcherVersion:'legacy'})]),false);
- assert.equal(priorNutritionTrusted([item],[trace({matcherVersion:'fdc-reference-v2'})]),false,'pre-component-coverage decisions cannot authorize reuse');
- assert.equal(priorNutritionTrusted([item],[trace({name:'Other food'})]),false);
- assert.equal(priorNutritionTrusted([item],[trace({}, {},{fdc_id:8})]),false);
- assert.equal(priorNutritionTrusted([item],[trace({event:undefined,source:'cache'})]),false);
- assert.equal(priorNutritionTrusted([item],[trace({}, {source:'unavailable'})]),false);
- assert.equal(priorNutritionTrusted([item],[]),false);assert.equal(priorNutritionTrusted([],[]),false);
- assert.equal(priorNutritionTrusted([{...item,item_nutrition:[{...nutrition,calories:0,protein_g:0,carbs_g:0,fat_g:0}]}],[trace()]),true);
+import test from'node:test';import assert from'node:assert/strict';
+import{priorNutritionTrusted}from'../src/lib/pipeline/prior-nutrition.ts';
+import{selectedResolution,copiedResolution}from'../src/lib/nutrition/resolution.ts';
+const nutrition={calories:130,protein_g:2,carbs_g:28,fat_g:0,source_ref:'7',resolution:selectedResolution('Rice','7')};
+const trusted=(row=nutrition,name='Rice')=>priorNutritionTrusted([{name,item_nutrition:[row]}]);
+test('selected food-row facts authorize reuse without trace records',()=>{assert.equal(trusted(),true);assert.equal(trusted({...nutrition,resolution:null}),false);assert.equal(priorNutritionTrusted([]),false);assert.equal(trusted({...nutrition,calories:0,protein_g:0,carbs_g:0,fat_g:0}),true);});
+test('unknown/changed provenance and approximations never certify prior nutrition',()=>{
+ for(const resolution of [null,{},JSON.stringify(nutrition.resolution),{...nutrition.resolution,name:'Egg'},{...nutrition.resolution,reference:'8'},{...nutrition.resolution,matcherVersion:'old'},{...nutrition.resolution,source:'cache'}])assert.equal(trusted({...nutrition,resolution}),false);
+ for(const key of ['calories','protein_g','carbs_g','fat_g'])for(const invalid of [null,undefined,NaN,Infinity,-1])assert.equal(trusted({...nutrition,[key]:invalid}),false);
+ assert.equal(trusted(nutrition,'Changed name'),false);
+ for(const source_ref of ['barcode:123','barcode-own:123','estimate:rice'])assert.equal(trusted({...nutrition,source_ref}),false);
 });
-test('validated copied provenance chains retain the exact food source and latest decisions win',()=>{
- const copied=trace({event:'nutrition_reuse',source:'copied',sourceItem:'source-item'},{source:'copied',source_ref:'7'});
- assert.equal(priorNutritionTrusted([item],[copied]),true);
- assert.equal(priorNutritionTrusted([item],[trace({event:'nutrition_reuse',source:'copied',sourceItem:null},{source:'copied',source_ref:'7'})]),false);
- assert.equal(priorNutritionTrusted([item],[trace({event:'nutrition_reuse',source:'retained'},{source:'retained',source_ref:'7'})]),false);
- assert.equal(priorNutritionTrusted([item],[trace({event:'nutrition_reuse',source:'copied'},{source:'copied',source_ref:'8'})]),false);
- const newer=trace({matcherVersion:'legacy'},{},{started_at:'2026-10-31T01:00:00Z'});
- assert.equal(priorNutritionTrusted([item],[trace(),newer]),false);
- assert.equal(priorNutritionTrusted([item,{name:'Egg',item_nutrition:[nutrition]}],[trace()]),false);
+test('copies preserve the certified matcher and reference instead of upgrading old facts',()=>{
+ assert.equal(trusted({...nutrition,resolution:copiedResolution(nutrition.resolution)}),true);
+ assert.equal(copiedResolution(null),null);
+ assert.equal(trusted({...nutrition,resolution:copiedResolution({...nutrition.resolution,matcherVersion:'old'})}),false);
 });
-
-test('old and new personal barcode refs never masquerade as a trusted USDA id',()=>{for(const source_ref of ['barcode:123','barcode-own:123'])assert.equal(priorNutritionTrusted([{...item,item_nutrition:[{...nutrition,source_ref}]}],[trace()]),false);});
+test('typed MEXT reference facts use the same food-row contract',()=>{assert.deepEqual(selectedResolution('Rice','mext:01001'),{...nutrition.resolution,reference:'mext:01001'});assert.equal(trusted({...nutrition,source_ref:'mext:01001',resolution:selectedResolution('Rice','mext:01001')}),true);});

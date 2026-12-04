@@ -50,7 +50,8 @@ for(const [name,response] of malformed)for(const badWindow of [1,2]){
   assert.equal(result[0].fdcId,food.fdcId);
   assert.equal(writes.length,1);
   const before=requests.length;
-  assert.deepEqual(await searchFoods(admin,'rice'),result);
+  // Optional undefined fields are absent in compact JSON; null and all real values remain exact.
+  assert.deepEqual(JSON.parse(JSON.stringify(await searchFoods(admin,'rice'))),JSON.parse(JSON.stringify(result)));
   assert.equal(requests.length,before,'the later valid result is cached');
  });
 }

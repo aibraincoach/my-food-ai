@@ -158,6 +158,7 @@ export function sumMicronutrients(items: {name?:string;micronutrients:StoredNutr
 }
 
 export interface CurrentItem extends NutritionLike {
+  resolution?: import('./resolution').NutritionResolution|null;
   gtin?: string | null;
   not_eaten_grams?: number | null;
   not_eaten_calories?:number|null;
@@ -177,6 +178,7 @@ export interface CurrentItem extends NutritionLike {
 }
 
 export type NutritionRow = NutritionLike & {
+  resolution?: import('./resolution').NutritionResolution|null;
   post_item_id: string;
   micronutrients: StoredNutrient[];
   source_ref: string | null;
@@ -232,7 +234,7 @@ export async function getCurrentItems(supabase: SupabaseClient, postId: string, 
   if(error)throw ioError("Current items could not be read.",error,status);
   if (!data?.length) return [];
   const { data: nutrition, error: nutritionError, status: nutritionStatus } = await supabase.from("item_nutrition")
-    .select("post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category")
+    .select("post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,resolution")
     .in("post_item_id", data.map((item) => item.id));
   if (nutritionError) throw ioError("Nutrition could not be read.", nutritionError, nutritionStatus);
   const byId = new Map((nutrition as NutritionRow[] | null ?? []).map((row) => [row.post_item_id, row]));
@@ -249,7 +251,7 @@ export async function getCurrentItems(supabase: SupabaseClient, postId: string, 
 }
 
 export const CURRENT_ITEM_COLUMNS = "id,post_id,name,portion_text,portion_grams,box,mask_path,source,gtin,supersedes,not_eaten_grams,not_eaten_calories,count_text,not_eaten_count_text";
-export const CURRENT_NUTRITION_COLUMNS = "post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category";
+export const CURRENT_NUTRITION_COLUMNS = "post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,resolution";
 type BatchedItem = Omit<CurrentItem, keyof NutritionLike | 'micronutrients' | 'source_ref'> & {
   post_id: string; item_nutrition?: NutritionRow | NutritionRow[] | null;
 };

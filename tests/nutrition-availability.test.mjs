@@ -16,8 +16,8 @@ test('nutritionUnavailable flags any missing macro', () => {
 });
 
 test('certified prior nutrition rejects unavailable macros', () => {
-  const ok = { matcher_version: FOOD_MATCH_VERSION, calories: 10, protein_g: 1, carbs_g: 1, fat_g: 1 };
-  const bad = { matcher_version: FOOD_MATCH_VERSION, calories: 10, protein_g: null, carbs_g: 1, fat_g: 1 };
+  const ok = { source_ref:'7',resolution:{source:'selected',name:'Rice',reference:'7',matcherVersion:FOOD_MATCH_VERSION}, calories: 10, protein_g: 1, carbs_g: 1, fat_g: 1 };
+  const bad = { source_ref:'7',resolution:{source:'selected',name:'Rice',reference:'7',matcherVersion:FOOD_MATCH_VERSION}, calories: 10, protein_g: null, carbs_g: 1, fat_g: 1 };
   assert.equal(certifiedPriorNutrition([ok]), true);
   assert.equal(certifiedPriorNutrition([bad]), false);
 });

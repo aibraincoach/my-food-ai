@@ -16,14 +16,14 @@ test('rule g1 leaves out a coffee matched to a milk record and keeps a plain one
   const user = randomUUID(), milky = randomUUID(), plain = randomUUID(), milkyItem = randomUUID(), plainItem = randomUUID();
   const milkRecord = '990000171', plainRecord = '990002710';
   t.after(() => sql(`delete from posts where user_id='${user}';delete from profiles where id='${user}';delete from auth.users where id='${user}';
-delete from fdc_cache where query in ('fdc-detail:${milkRecord}','fdc-detail:${plainRecord}');`));
+delete from fdc_cache where query in ('fdc-detail-v2:${milkRecord}','fdc-detail-v2:${plainRecord}');`));
   sql(`insert into auth.users(id)values('${user}');insert into profiles(id,handle)values('${user}','rules-${user.slice(0, 8)}');
 insert into posts(id,user_id,status,analysis_initialized_at)values('${milky}','${user}','ready',now()),('${plain}','${user}','ready',now());
 insert into post_items(id,post_id,name,source,portion_grams)values('${milkyItem}','${milky}','Vietnamese iced coffee','model',100),('${plainItem}','${plain}','black coffee','model',100);
 insert into item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,source_ref)values('${milkyItem}',71,1.98,12.6,1.38,'${milkRecord}'),('${plainItem}',30,0.1,0,0,'${plainRecord}');
 insert into fdc_cache(query,response)values
- ('fdc-detail:${milkRecord}','{"kind":"fdc-detail-v1","fdcId":${milkRecord},"payload":{"fdcId":${milkRecord},"description":"Beverages, coffee, ready to drink, milk based, sweetened"}}'),
- ('fdc-detail:${plainRecord}','{"kind":"fdc-detail-v1","fdcId":${plainRecord},"payload":{"fdcId":${plainRecord},"description":"Beverages, coffee, brewed, prepared with tap water"}}');`);
+ ('fdc-detail-v2:${milkRecord}','{"kind":"fdc-detail-v2","fdcId":${milkRecord},"payload":{"fdcId":${milkRecord},"description":"Beverages, coffee, ready to drink, milk based, sweetened"}}'),
+ ('fdc-detail-v2:${plainRecord}','{"kind":"fdc-detail-v2","fdcId":${plainRecord},"payload":{"fdcId":${plainRecord},"description":"Beverages, coffee, brewed, prepared with tap water"}}');`);
   const failing = run('14-rule-failures.sql', user).trim().split('\n').filter(Boolean).map(line => line.split('|').slice(0, 3).join('|'));
   assert.deepEqual(failing, [`${plain.slice(0, 8)}|1|g1`], '14 lists only the plain coffee');
   const suspicious = run('03-suspicious.sql', user).trim().split('\n').filter(line => line.includes('|g1 '));
