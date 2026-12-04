@@ -1,14 +1,14 @@
+import {fixtureCache} from './fixtures/fdc-cache-envelope.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 process.env.MODEL_API_BASE_URL='http://127.0.0.1:1/v1';process.env.MODEL_API_KEY='offline-meta';
 process.env.NEXT_PUBLIC_SUPABASE_URL='https://trace.invalid';process.env.SUPABASE_SECRET_KEY='offline-trace';
 const {resolveFoodMatchDetailed}=await import('../src/lib/fdc/match.ts');
-const {FDC_SEARCH_CACHE_KIND}=await import('../src/lib/fdc/client.ts');
 
 // Use a real cached search response and real model-response parsers, with no network providers.
 async function resolveFixture({foods=[],closest=null,estimate=null,approximate=true,name='ceramic plate'}){
  const original=globalThis.fetch,records=[],schemas=[];
- const db={from(table){assert.equal(table,'fdc_cache');return{select(){return this},eq(){return this},abortSignal(){return this},async maybeSingle(){return{data:{response:{kind:FDC_SEARCH_CACHE_KIND,query:name.toLowerCase(),payload:{foods}}},error:null}}}}};
+ const db={from(table){assert.equal(table,'fdc_cache');return{select(){return this},eq(){return this},abortSignal(){return this},async maybeSingle(){return{data:{response:fixtureCache({kind:'fdc-search-v3',query:name.toLowerCase(),payload:{foods}})},error:null}}}}};
  globalThis.fetch=async(input,init)=>{
   const url=new URL(input),body=JSON.parse(init?.body||'{}');
   if(url.origin==='https://trace.invalid'){records.push(body);return new Response(null,{status:201});}
@@ -27,9 +27,9 @@ test('one-search rejection enters closest matching and retains the selected gene
  const {result,records,schemas}=await resolveFixture({foods:[food],closest:7});
  assert.equal(result.food.fdcId,7);assert.equal(result.food.approximation.kind,'closest');assert.equal(result.unavailable,null);
  assert.deepEqual(schemas,['search_query','closest_food']);
- const resolution=records.find(r=>JSON.parse(r.request_text).event==='food_resolution');
+ const resolution=records.find(r=>r.kind==='fdc'&&JSON.parse(r.request_text).event==='food_resolution');
  assert.equal(JSON.parse(resolution.response_text).searches,1);
- assert.ok(records.some(r=>JSON.parse(r.request_text).event==='food_approximation'));
+ assert.ok(records.some(r=>r.kind==='fdc'&&JSON.parse(r.request_text).event==='food_approximation'));
 });
 
 test('non-food and unusable estimate outcomes have distinct durable reasons',async()=>{
