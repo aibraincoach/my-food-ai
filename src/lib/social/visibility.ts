@@ -1,3 +1,4 @@
+import {normalizeHandle} from '../auth/handle';
 export const MEAL_VISIBILITIES=['only_me','followers','everyone'] as const;
 export type MealVisibility=typeof MEAL_VISIBILITIES[number];
 export function isMealVisibility(value:unknown):value is MealVisibility{
@@ -9,6 +10,9 @@ export function isFollowAction(value:unknown):value is FollowAction{
  return typeof value==='string'&&FOLLOW_ACTIONS.some(action=>action===value);
 }
 export function socialHandle(value:unknown):string|null{
- if(typeof value!=='string'||!value.trim()||[...value.trim()].length>40||value.includes('\0'))return null;
- return value.trim();
+ return normalizeHandle(value);
+}
+export function socialSearchQuery(value:unknown):string|null{
+ const query=normalizeHandle(value);
+ return query&&[...query].length>=2?query:null;
 }

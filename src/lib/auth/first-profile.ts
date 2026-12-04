@@ -1,9 +1,10 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
+import {normalizeHandle,HANDLE_MAX_LENGTH} from './handle';
 
 // The caller supplies the authenticated user's ID, never a submitted ID.
 export async function saveFirstHandle(db: SupabaseClient, userId: string, value: string): Promise<string | null> {
-  const handle = value.trim();
-  if (!handle || handle.length > 80) return 'Enter a handle of 1 to 80 characters.';
+  const handle = normalizeHandle(value);
+  if (!handle) return `Enter a handle of 1 to ${HANDLE_MAX_LENGTH} characters.`;
   try {
     const {data, error} = await db.from('profiles').select('id').eq('id', userId).maybeSingle();
     if (error) throw error;

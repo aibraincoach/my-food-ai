@@ -82,25 +82,62 @@ create index profiles_social_handle on public.profiles(lower(handle));
 create index posts_social_author on public.posts(user_id,eaten_at desc,id desc)
   where deleted_at is null and visibility in ('followers','everyone');
 
--- An exact lookup exposes only the handle and an opaque avatar address.
--- Ambiguous historical case variants fail visibly rather than choosing a user.
-create function public.find_social_person(p_handle text)
-returns table(handle text,avatar_url text)
-language plpgsql stable security definer set search_path=public,pg_temp as $$
-declare person public.profiles;
+-- Internal resolver: exact case wins, otherwise a unique case-insensitive match.
+-- Not exposed as an authenticated account-id lookup.
+create function public.resolve_social_handle(p_handle text) returns uuid
+language plpgsql stable set search_path=public,pg_temp as $$
+declare person uuid;
 begin
-  if auth.uid() is null then return;end if;
+  select p.id into person from public.profiles p where p.handle=btrim(p_handle);
+  if found then return person;end if;
   begin
-    select p.* into strict person from public.profiles p
+    select p.id into strict person from public.profiles p
       where lower(p.handle)=lower(btrim(p_handle));
-  exception when no_data_found then return;
+  exception when no_data_found or too_many_rows then return null;
   end;
-  return query select person.handle,case when person.avatar_media_id is null then null
-    else '/a/'||person.avatar_media_id::text||'_'||person.avatar_secret||'.webp' end;
+  return person;
+end $$;
+revoke all on function public.resolve_social_handle(text) from public,anon,authenticated;
+
+-- One bounded counter row per person, inaccessible to clients.
+create table public.social_search_hits (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  minute timestamptz not null,
+  hits integer not null check(hits between 1 and 30)
+);
+alter table public.social_search_hits enable row level security;
+revoke all on table public.social_search_hits from public,anon,authenticated;
+
+-- The only people-search path. Returned rows contain no account identifiers.
+create function public.search_social_people(p_query text)
+returns table(handle text,avatar_url text)
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare viewer uuid:=auth.uid(); query text:=btrim(p_query); escaped text;
+  bucket timestamptz:=date_trunc('minute',clock_timestamp());
+begin
+  if viewer is null then return;end if;
+  if query is null or char_length(query) not between 2 and 80 then
+    raise exception 'Search requires 2 to 80 characters' using errcode='22023';
+  end if;
+  insert into public.social_search_hits(user_id,minute,hits) values(viewer,bucket,1)
+    on conflict(user_id) do update set minute=excluded.minute,
+      hits=case when social_search_hits.minute=excluded.minute
+        then social_search_hits.hits+1 else 1 end
+    where social_search_hits.minute<>excluded.minute or social_search_hits.hits<30;
+  if not found then raise exception 'Search limit reached' using errcode='PT429';end if;
+  escaped:=replace(replace(replace(lower(query),chr(92),chr(92)||chr(92)),
+    '%',chr(92)||'%'),'_',chr(92)||'_');
+  return query select p.handle,case when p.avatar_media_id is null then null
+    else '/a/'||p.avatar_media_id::text||'_'||p.avatar_secret||'.webp' end
+    from public.profiles p
+    where lower(p.handle) like '%'||escaped||'%' escape chr(92)
+    order by case when p.handle=query then 0
+      when lower(p.handle) like escaped||'%' escape chr(92) then 1 else 2 end,
+      p.handle collate "C"
+    limit 20;
 end $$;
 
--- Selected author ids come from a visible post or a participant's own follows.
--- No general profile SELECT policy is introduced.
+-- Signed-in people can read handles and opaque avatars, never base profiles.
 create function public.social_profiles(p_ids uuid[])
 returns table(id uuid,handle text,avatar_url text)
 language plpgsql stable security definer set search_path=public,pg_temp as $$
@@ -111,13 +148,39 @@ begin
   end if;
   return query select p.id,p.handle,case when p.avatar_media_id is null then null
     else '/a/'||p.avatar_media_id::text||'_'||p.avatar_secret||'.webp' end
-  from public.profiles p where p.id=any(p_ids) and (
-    p.id=auth.uid() or exists(select 1 from public.follows f
-      where (f.follower_id=auth.uid() and f.followee_id=p.id)
-        or (f.followee_id=auth.uid() and f.follower_id=p.id))
-    or exists(select 1 from public.posts meal
-      where meal.user_id=p.id and public.can_view_post(meal.id))
-  );
+  from public.profiles p where p.id=any(p_ids);
+end $$;
+
+create function public.social_lists(p_handle text)
+returns table(direction text,handle text,avatar_url text)
+language plpgsql stable security definer set search_path=public,pg_temp as $$
+declare person uuid;
+begin
+  if auth.uid() is null then return;end if;
+  person:=public.resolve_social_handle(p_handle);
+  if person is null or not (person=auth.uid() or exists(
+    select 1 from public.follows f where f.follower_id=auth.uid()
+      and f.followee_id=person and f.status='accepted')) then return;end if;
+  return query select case when f.followee_id=person then 'followers' else 'following' end,
+    p.handle,case when p.avatar_media_id is null then null
+      else '/a/'||p.avatar_media_id::text||'_'||p.avatar_secret||'.webp' end
+    from public.follows f join public.profiles p
+      on p.id=case when f.followee_id=person then f.follower_id else f.followee_id end
+    where f.status='accepted' and person in(f.followee_id,f.follower_id)
+    order by 1,p.handle collate "C";
+end $$;
+
+create function public.social_counts(p_handle text)
+returns table(followers bigint,following bigint)
+language plpgsql stable security definer set search_path=public,pg_temp as $$
+declare person uuid;
+begin
+  if auth.uid() is null then return;end if;
+  person:=public.resolve_social_handle(p_handle);
+  if person is null then return;end if;
+  return query select
+    (select count(*) from public.follows f where f.followee_id=person and f.status='accepted'),
+    (select count(*) from public.follows f where f.follower_id=person and f.status='accepted');
 end $$;
 
 create function public.social_connections()
@@ -137,12 +200,8 @@ language plpgsql security definer set search_path=public,pg_temp as $$
 declare person uuid; result text;
 begin
   if auth.uid() is null then raise exception 'Sign in required' using errcode='42501';end if;
-  begin
-    select p.id into strict person from public.profiles p
-      where lower(p.handle)=lower(btrim(p_handle));
-  exception when no_data_found then
-    raise exception 'Person not found' using errcode='P0002';
-  end;
+  person:=public.resolve_social_handle(p_handle);
+  if person is null then raise exception 'Person not found' using errcode='P0002';end if;
   if person=auth.uid() then raise exception 'Cannot follow yourself' using errcode='22023';end if;
   insert into public.follows(follower_id,followee_id)
     values(auth.uid(),person) on conflict(follower_id,followee_id)do nothing;
@@ -156,11 +215,8 @@ language plpgsql security definer set search_path=public,pg_temp as $$
 declare person uuid;
 begin
   if auth.uid() is null then raise exception 'Sign in required' using errcode='42501';end if;
-  begin
-    select p.id into strict person from public.profiles p
-      where lower(p.handle)=lower(btrim(p_handle));
-  exception when no_data_found then return false;
-  end;
+  person:=public.resolve_social_handle(p_handle);
+  if person is null then return false;end if;
   if p_action='approve' then
     update public.follows set status='accepted' where follower_id=person
       and followee_id=auth.uid() and status='pending';
@@ -262,11 +318,13 @@ end $$;
 revoke all on function public.read_social_cards(uuid,timestamptz,uuid,integer) from public,anon;
 grant execute on function public.read_social_cards(uuid,timestamptz,uuid,integer) to authenticated;
 
-revoke all on function public.find_social_person(text),public.social_profiles(uuid[]),
+revoke all on function public.search_social_people(text),public.social_profiles(uuid[]),
+  public.social_lists(text),public.social_counts(text),
   public.social_connections(),public.request_social_follow(text),
   public.act_social_follow(text,text),public.apply_my_meal_visibility(text)
   from public,anon;
-grant execute on function public.find_social_person(text),public.social_profiles(uuid[]),
+grant execute on function public.search_social_people(text),public.social_profiles(uuid[]),
+  public.social_lists(text),public.social_counts(text),
   public.social_connections(),public.request_social_follow(text),
   public.act_social_follow(text,text),public.apply_my_meal_visibility(text)
   to authenticated;
