@@ -1,4 +1,5 @@
 import {recordMetadata} from '@/lib/fdc/record-metadata';
+import { flushJobTraces } from "@/lib/trace/batch";
 import {copiedResolution,type NutritionResolution} from '@/lib/nutrition/resolution';
 import { approximationLabels } from "@/lib/fdc/approximation-metadata";
 import {writePendingNames,writePendingKcal} from './pending-items';
@@ -121,6 +122,7 @@ export async function persistAnalysis(
     p_is_label:Boolean(named.labelNutrition),
   };
   // Persist the fallback fact with the same fenced analysis transaction.
+  await flushJobTraces(admin);
   const published=await admin.rpc("persist_analysis_with_facts",{
     ...identificationArgs,p_question:visibleQuestion?named.needsInput:null,
     p_open_identify_failed:!named.labelNutrition&&Boolean(named.identification?.openFailed),
@@ -149,6 +151,7 @@ export async function refreshOperatorSavedMeal(admin: SupabaseClient, job: { id:
 // a render or upload failure is logged and the meal is marked ready on its nutrition anyway; the live card
 // is the fallback. (An outdated card after a failed regeneration is tracked in the backlog.)
 export async function markReady(postId: string, admin: SupabaseClient = createAdminClient(), jobId?:string, options: { notify?: boolean;saveMeal?:boolean;timeZone?:string } = {}): Promise<boolean> {
+  await flushJobTraces(admin);
   await syncItemDrinks(admin, postId);
   let ready: boolean;
   try {

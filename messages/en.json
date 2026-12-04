@@ -336,7 +336,6 @@
     "retry_selected_photos": "Retry selected photos",
     "posting": "Posting…",
     "post": "Post",
-    "review_drinks": "Review drinks",
     "meal_photo_v0": "Meal photo {v0}",
     "text_post": "Text post",
     "previous_photo": "Previous photo",
@@ -353,7 +352,6 @@
     "save_as_meal": "Save as meal",
     "preparing_selected_photos": "Preparing selected photos…",
     "post_details": "Post details",
-    "photographed_drinks": "Photographed drinks",
     "meal_photo_1": "Meal photo 1",
     "remove_photo_1": "Remove photo 1",
     "selected_meal_photos": "Selected meal photos",
@@ -813,6 +811,7 @@
     "sizeCan": "can",
     "sizeBottle": "bottle",
     "caffeineCorrectionField": "Caffeine (mg)",
+    "drinkCorrectionRequired": "Enter a drink name, a volume from 1 to 5000 ml, and caffeine from 0 to 1000 mg.",
     "caffeineCorrectionHint": "Leave empty if you do not know.",
     "chooseTea": "Choose a tea",
     "teaBlack": "Black tea",
@@ -822,6 +821,7 @@
   "thread": {
     "loadFailed": "Comments could not be loaded.",
     "updateFailed": "The meal could not be updated.",
+    "drinkCorrectionNotExact": "Couldn't apply exactly. Try again.",
     "removeFailedRetry": "The correction could not be removed. Try again.",
     "removeFailed": "The correction could not be removed.",
     "mealComments": "Meal comments",
@@ -839,7 +839,8 @@
     "commentSendFailed": "Comment could not be sent.",
     "commentOrCorrect": "Comment or correct",
     "commentPlaceholder": "Comment or correct…",
-    "sendComment": "Send comment"
+    "sendComment": "Send comment",
+    "drinkChanged": "Changed drink: {name}, {ml} ml, {mg} mg caffeine"
   },
   "hints": {
     "hintCapture": "A caption alone works too",

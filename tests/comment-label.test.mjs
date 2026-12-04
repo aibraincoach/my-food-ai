@@ -1,3 +1,4 @@
+import {threadVmRequire} from './fixtures/thread-vm-require.mjs';
 import{correctionFeedback}from'../src/lib/posts/correction-feedback.ts';
 // node --import ./scripts/lib/server-only.mjs --import tsx --test tests/comment-label.test.mjs
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import ts from 'typescript';import React from 'react';import * as jsx from 'react/jsx-runtime';import {renderToStaticMarkup} from 'react-dom/server';
@@ -6,7 +7,7 @@ function render(body,author){
  const react=React;
  const t=Object.assign(key=>key,{rich:(_key,{count})=>String(count)}),exports={};
  const source=ts.transpileModule(fs.readFileSync(new URL('../src/components/Thread.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
- vm.runInNewContext(source,{exports,require(name){
+ vm.runInNewContext(source,{exports,require:threadVmRequire(name=>{
   if(name==='@/lib/posts/correction-feedback')return{correctionFeedback};
   if(name==='react')return react;if(name==='react/jsx-runtime')return jsx;
   if(name==='next-intl')return{useLocale:()=> 'en',useTranslations:()=>t};
@@ -21,7 +22,7 @@ function render(body,author){
   }
   if(name.startsWith('@/components/'))return{default:()=>null};
   return{};
- }});
+ })});
  return renderToStaticMarkup(React.createElement(exports.default,{postId:'fixture',readOnly:true,initialComments:[row],status:'ready',initialized:true}));
 }
 for(const body of ['Not eaten: 100 g · 157 kcal. Consumed: 0 g · 0 kcal.','Leftovers · not eaten: 100 g','Correction\n  not eaten: 50 g','Leftovers: 100 g','The food was not eaten: it was shared.','Text <not eaten:> & quantity'])for(const author of ['model','user'])test(author+' prose renders verbatim: '+body,()=>{

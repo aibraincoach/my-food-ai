@@ -46,8 +46,8 @@ try{
    }
    if(runKind('drink')){
    await fetch(model+'/__fixture',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'water'})});
-   receipt.phase=locale+' drink';await open(p);const drinkPhoto=out+'/'+engine+'-'+locale+'-drink-fixture.png';await sharp(Buffer.from('<svg width="320" height="240" xmlns="http://www.w3.org/2000/svg"><rect width="320" height="240" fill="#ccffff"/><rect x="100" y="40" width="90" height="150" fill="#2288dd"/><text x="5" y="225">'+randomUUID()+'</text></svg>')).png().toFile(drinkPhoto);await pick(drinkPhoto);await p.getByRole('button',{name:t('review_drinks'),exact:true}).tap();await p.getByRole('button',{name:t('half'),exact:true}).tap();await p.screenshot({path:out+'/'+engine+'-'+locale+'-drink.png'});
-   const drink=await response(p,'/api/drinks/post','POST',()=>p.getByRole('button',{name:t('postDrinkVolume',{amount:'150'}),exact:true}).tap());await saved(p,drink.body.post_id,locale,'drink');
+   receipt.phase=locale+' drink';await open(p);const drinkPhoto=out+'/'+engine+'-'+locale+'-drink-fixture.png';await sharp(Buffer.from('<svg width="320" height="240" xmlns="http://www.w3.org/2000/svg"><rect width="320" height="240" fill="#ccffff"/><rect x="100" y="40" width="90" height="150" fill="#2288dd"/><text x="5" y="225">'+randomUUID()+'</text></svg>')).png().toFile(drinkPhoto);await pick(drinkPhoto);await p.screenshot({path:out+'/'+engine+'-'+locale+'-drink.png'});
+   const drink=await response(p,'/api/posts','PUT',()=>p.getByRole('button',{name:t('post'),exact:true}).tap());await saved(p,drink.response.request().postDataJSON().postId,locale,'drink');
    }
   }catch(e){receipt.screen=await p.locator('body').innerText().catch(()=>'');await p.screenshot({path:out+'/'+engine+'-flow-failure.png',fullPage:true}).catch(()=>{});throw e;}finally{await c.close();}
  }

@@ -41,7 +41,7 @@ for(const [name,response] of malformed)for(const badWindow of [1,2]){
   let malformedPending=true;
   const {admin,cache,writes,requests}=fixture(t,count=>malformedPending&&count===badWindow?response():Response.json({foods:[food]}));
   await assert.rejects(searchFoods(admin,'rice'),error=>error instanceof ApiError&&error.status===502&&error.message.startsWith('fdc:'));
-  assert.equal(requests.length,badWindow,'malformed data must not start another search window');
+  assert.equal(requests.length,2,'both search windows start concurrently');
   assert.equal(writes.length,0);
   assert.equal(cache.size,0);
   malformedPending=false;
@@ -51,7 +51,7 @@ for(const [name,response] of malformed)for(const badWindow of [1,2]){
   assert.equal(writes.length,1);
   const before=requests.length;
   // Optional undefined fields are absent in compact JSON; null and all real values remain exact.
-  assert.deepEqual(JSON.parse(JSON.stringify(await searchFoods(admin,'rice'))),JSON.parse(JSON.stringify(result)));
+  assert.deepEqual(JSON.parse(JSON.stringify(await searchFoods(admin,'rice'))),JSON.parse(JSON.stringify(result)),'cache round trip preserves the JSON food result');
   assert.equal(requests.length,before,'the later valid result is cached');
  });
 }

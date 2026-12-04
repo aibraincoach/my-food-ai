@@ -1,3 +1,4 @@
+import {threadVmRequire} from './fixtures/thread-vm-require.mjs';
 import {tabReturnModule,returnToTab} from './fixtures/tab-return-module.mjs';
 import {failureMessageKey} from '../src/lib/worker/failure-message.ts';
 import * as readingFormat from '../src/i18n/format.ts';
@@ -21,7 +22,7 @@ test('a thread uses the supplied fingerprint and makes no revision RPC on load',
  const effects=[],states=[],stateWrites=[];let revisionReads=0,refreshes=0,feedbackError=false,feedbackFingerprint='same';const comments=[{id:'model',author:'model',body:'Existing reply',created_at:'2026-11-03T00:00:00Z'}];const window=new EventTarget(),document=Object.assign(new EventTarget(),{visibilityState:'visible'});
  const client={rpc(){revisionReads++;return Promise.resolve({data:{fingerprint:'same'}});},from(table){const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:table==='post_feedback'?{verdict:'up',model_comment_id:'model',item_fingerprint:feedbackFingerprint}:{status:'ready',analysis_initialized_at:'done'},error:null})};return q;},channel(){const c={on(){return c;},subscribe(){return c;}};return c;},removeChannel(){}};
  const code=ts.transpileModule(readFileSync(new URL('../src/components/Thread.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
- const exports={};vm.runInNewContext(code,{exports,window,document,Event,CustomEvent,setTimeout,clearTimeout,require(name){if(name==='@/lib/client/tab-return')return tabReturnModule(window,document);
+ const exports={};vm.runInNewContext(code,{exports,window,document,Event,CustomEvent,setTimeout,clearTimeout,require:threadVmRequire(name=>{if(name==='@/lib/client/tab-return')return tabReturnModule(window,document);
  if(name==='next-intl')return englishIntl;
  if(name==='next-intl/server')return englishIntlServer;
  if(name==='@/i18n/format')return readingFormat;
@@ -39,7 +40,7 @@ test('a thread uses the supplied fingerprint and makes no revision RPC on load',
   if(name==='@/lib/posts/delayed-action')return{delayAction(){throw Error('not used');}};
   if(name==='@/components/DetailSecondary')return{useDetailSecondary:()=>null};
   if(name.startsWith('@/components/'))return{default:()=>null,LocalTime:()=>null};throw Error(name);
- }});
+ })});
  exports.default({postId:post.id,fingerprint:'same',initialComments:comments,status:'ready',initialized:true});const cleanup=effects.map(fn=>fn());await new Promise(resolve=>setImmediate(resolve));assert.equal(revisionReads,0);assert.equal(states[0],'model');assert.equal(refreshes,0,'initial comments must not force a second detail revision read');comments.push({id:'new-model',author:'model',body:'New reply',created_at:'2026-11-03T01:00:00Z'});returnToTab(document);await new Promise(resolve=>setImmediate(resolve));assert.equal(refreshes,0,'the detail owner handles return refresh; Thread does not refresh independently');feedbackFingerprint='another revision';returnToTab(document);await new Promise(resolve=>setImmediate(resolve));assert.equal(states[0],null,'a mismatched fingerprint cannot show accepted');feedbackFingerprint='same';returnToTab(document);await new Promise(resolve=>setImmediate(resolve));assert.equal(states[0],'model');feedbackError=true;returnToTab(document);await new Promise(resolve=>setImmediate(resolve));assert.ok(stateWrites.some(([i,value])=>i===2&&value?.key==='loadFailed'),'a rejected batch preserves the feedback loadFailed path');assert.equal(states[0],'model','failed read does not overwrite accepted marker');for(const fn of cleanup)fn?.();
 });
 

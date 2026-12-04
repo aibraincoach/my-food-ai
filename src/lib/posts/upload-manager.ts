@@ -1,6 +1,6 @@
 'use client';
 import {CaptureFailureError,failureFromResponse,type CaptureFailure} from './capture-failure';
-import type {TileDrinkRequest,PhotoDrinksRequest} from './drink-request';
+import type {TileDrinkRequest} from './drink-request';
 import {copyEndpoint,type CopyRequest} from './copy-request';
 
 import type {FoodRequest} from './food-request';
@@ -104,7 +104,7 @@ export class UploadManager {
         const d = entry.data;
         return Boolean(!d.files.length && (d.photoLost || (d.attachment && d.failure?.code === RETAKE_ATTACHMENT_FAILURE.code)));
     }
-    private state(entry: Entry): UploadState { const d = entry.data; const photoLost=this.photoLost(entry); return { operationId: d.operationId, lostNotice: !d.posted && photoLost && !d.lostNoticeSeen, uploadId:d.snapshot?.id, caption: d.caption, eatenAt: d.eatenAt ?? new Date(d.createdAt).toISOString(), previewUrl: entry.previewUrl, sent: d.sent, total: d.total, state: d.state, error: d.error, failure: d.failure, posted: d.posted, ...(d.failureKind==='storage'?{failure:d.failure,failureKind:d.failureKind}:{}), ...(d.attachment?{attachment:d.attachment,failure:d.failure,...(photoLost?{photoLost:true}:{})}:{}), ...((d.food||d.copy||d.drink||d.photoDrinks)?{kind:d.copy?"copy" as const:d.food?"food" as const:"drink" as const,removing:d.cancelRequested,failure:d.failure}:{}), ...(d.drink?{drinkTile:true}:{}), ...(!d.files.length&&!photoLost&&!d.food&&!d.copy&&!d.drink&&!d.photoDrinks&&!d.attachment?{text:true}:{}), ...(photoLost&&!d.attachment?{photoLost:true,failure:PHOTO_NOT_KEPT}:{}), ...(entry.finished ? { postId: d.resultPostId??d.snapshot?.id } : {}) }; }
+    private state(entry: Entry): UploadState { const d = entry.data; const photoLost=this.photoLost(entry); return { operationId: d.operationId, lostNotice: !d.posted && photoLost && !d.lostNoticeSeen, uploadId:d.snapshot?.id, caption: d.caption, eatenAt: d.eatenAt ?? new Date(d.createdAt).toISOString(), previewUrl: entry.previewUrl, sent: d.sent, total: d.total, state: d.state, error: d.error, failure: d.failure, posted: d.posted, ...(d.failureKind==='storage'?{failure:d.failure,failureKind:d.failureKind}:{}), ...(d.attachment?{attachment:d.attachment,failure:d.failure,...(photoLost?{photoLost:true}:{})}:{}), ...((d.food||d.copy||d.drink)?{kind:d.copy?"copy" as const:d.food?"food" as const:"drink" as const,removing:d.cancelRequested,failure:d.failure}:{}), ...(d.drink?{drinkTile:true}:{}), ...(!d.files.length&&!photoLost&&!d.food&&!d.copy&&!d.drink&&!d.attachment?{text:true}:{}), ...(photoLost&&!d.attachment?{photoLost:true,failure:PHOTO_NOT_KEPT}:{}), ...(entry.finished ? { postId: d.resultPostId??d.snapshot?.id } : {}) }; }
     private intentFor(entry: Entry, ownerId: string): PublishIntent { const d=entry.data,attachment=d.attachment; return {operationId:d.operationId,ownerId,createdAt:d.createdAt,postId:attachment?.postId??null,notEaten:attachment?.notEaten??false}; }
     private applyIntent(data: StoredUpload, intent: PublishIntent) { data.posted=true; data.ownerId=intent.ownerId; if(intent.postId&&!data.attachment)data.attachment={postId:intent.postId,notEaten:intent.notEaten}; if(data.attachment&&!data.files.length){data.state='failed';data.failure=RETAKE_ATTACHMENT_FAILURE;data.photoLost=true;} }
     private attachmentFromIntent(intent: PublishIntent): StoredUpload { return {operationId:intent.operationId,ownerId:intent.ownerId,createdAt:intent.createdAt,reservedAt:intent.createdAt,caption:intent.notEaten?'Leftovers':'Added photo',eatenAt:null,location:null,options:{},files:[],snapshot:null,posted:true,attachment:{postId:intent.postId!,notEaten:intent.notEaten},state:'failed',failure:RETAKE_ATTACHMENT_FAILURE,photoLost:true,sent:0,total:0}; }
@@ -266,16 +266,8 @@ export class UploadManager {
         if(entry.deleted||entry.data.ownerId!==this.ownerId)throw new CaptureFailureError({code:'error_9809bfd89146'});
         this.notify(entry,'upload-started');void this.run(entry);return id;
     }
-    async postPhotoDrinks(photoDrinks:PhotoDrinksRequest,label:string,id:string){
-        const entry=this.entries.get(id);
-        if(!entry||entry.deleted||entry.finished||entry.data.posted||entry.data.ownerId!==this.ownerId||entry.data.snapshot?.id!==photoDrinks.upload_id||!entry.data.files.length)throw new CaptureFailureError({code:'error_a8b5df9b34f6'});
-        entry.data.photoDrinks=structuredClone(photoDrinks);entry.data.posted=true;entry.data.caption=label;entry.data.eatenAt=photoDrinks.eaten_at;entry.data.state='uploading';entry.data.failure=undefined;
-        await this.persist(entry);
-        if(entry.deleted||entry.data.ownerId!==this.ownerId)throw new CaptureFailureError({code:'error_3288af35d828'});
-        this.notify(entry,'upload-started');if(entry.active)entry.rerun=true;void this.run(entry);return id;
-    }
     async discardDrink(id:string){
-        const entry=this.entries.get(id);if(!entry||( !entry.data.drink&&!entry.data.photoDrinks)||entry.deleted||entry.finished)return;
+        const entry=this.entries.get(id);if(!entry||( !entry.data.drink)||entry.deleted||entry.finished)return;
         entry.data.cancelRequested=true;entry.data.state='uploading';entry.data.failure=undefined;
         try{await this.persist(entry);}catch{entry.data.state='failed';entry.data.failure={code:'removalStorageFailed'};this.notify(entry,'upload-failed');return;}
         if(entry.deleted||entry.data.ownerId!==this.ownerId)return;
@@ -406,9 +398,9 @@ export class UploadManager {
         return {postId:result.post_id};
     }
     private async submitDrink(entry:Entry):Promise<{postId:string}>{
-        const d=entry.data,photo=d.photoDrinks,tile=d.drink;
-        const endpoint=photo?'/api/drinks/post':'/api/intake/post?tz='+encodeURIComponent(tile!.time_zone);
-        const response=await this.foodRequest(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...photo??tile,time_zone:d.timeZone,operation_id:d.operationId,owner_id:d.ownerId}),signal:AbortSignal.timeout(JSON_REQUEST_LIMIT_MS)});
+        const d=entry.data,tile=d.drink!;
+        const endpoint='/api/intake/post?tz='+encodeURIComponent(tile.time_zone);
+        const response=await this.foodRequest(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...tile,time_zone:d.timeZone,operation_id:d.operationId,owner_id:d.ownerId}),signal:AbortSignal.timeout(JSON_REQUEST_LIMIT_MS)});
         const result=await response.json().catch(()=>null) as {post_id?:string;error?:string}|null;
         if(!response.ok||!result?.post_id){d.failure=failureFromResponse(result);throw new CaptureFailureError(d.failure);}
         return{postId:result.post_id};
@@ -433,8 +425,8 @@ export class UploadManager {
             await this.persist(entry);
             if (entry.deleted || this.ownerId !== owner || entry.data.ownerId !== owner)
                 return;
-            if((entry.data.food||entry.data.copy||entry.data.drink||entry.data.photoDrinks)&&entry.data.cancelRequested){
-                const response=await this.foodRequest(entry.data.copy?copyEndpoint(entry.data.copy):entry.data.photoDrinks?'/api/drinks/post':entry.data.drink?'/api/intake/post':'/api/posts/food',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation_id:entry.data.operationId,owner_id:entry.data.ownerId,...(entry.data.copy?{eaten_at:entry.data.copy.eatenAt}:{}),...(entry.data.photoDrinks?{upload_id:entry.data.photoDrinks.upload_id}:{})}),signal:AbortSignal.timeout(JSON_REQUEST_LIMIT_MS)});
+            if((entry.data.food||entry.data.copy||entry.data.drink)&&entry.data.cancelRequested){
+                const response=await this.foodRequest(entry.data.copy?copyEndpoint(entry.data.copy):entry.data.drink?'/api/intake/post':'/api/posts/food',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation_id:entry.data.operationId,owner_id:entry.data.ownerId,...(entry.data.copy?{eaten_at:entry.data.copy.eatenAt}:{})}),signal:AbortSignal.timeout(JSON_REQUEST_LIMIT_MS)});
 
                 const body=await response.json().catch(()=>null) as {post_id?:string;error?:string}|null;
                 if(!response.ok){entry.data.failure=failureFromResponse(body);throw new CaptureFailureError(entry.data.failure);}
@@ -454,7 +446,7 @@ export class UploadManager {
                         this.attachSnapshot(entry);
                     }
                     const d = entry.data;
-                    if (d.files.length&&!d.attachment&&!d.photoDrinks&&!(d.food&&'photo' in d.food))
+                    if (d.files.length&&!d.attachment&&!(d.food&&'photo' in d.food))
                         await entry.draft.stage(d.caption, d.files, d.location, d.eatenAt, {...d.options,time_zone:d.timeZone});
                     if (entry.deleted)
                         return;
@@ -478,11 +470,11 @@ export class UploadManager {
                     await this.persist(entry);
                     if (entry.deleted)
                         return;
-                    const result = d.attachment?await this.submitAttachment(entry):d.copy?await this.submitCopy(entry):d.food ? await this.submitFood(entry) : (d.drink||d.photoDrinks)?await this.submitDrink(entry):await entry.draft.submit(d.caption, d.files, d.location, d.eatenAt, d.files.length ? 'photo' : 'text', {...d.options,time_zone:d.timeZone});
+                    const result = d.attachment?await this.submitAttachment(entry):d.copy?await this.submitCopy(entry):d.food ? await this.submitFood(entry) : (d.drink)?await this.submitDrink(entry):await entry.draft.submit(d.caption, d.files, d.location, d.eatenAt, d.files.length ? 'photo' : 'text', {...d.options,time_zone:d.timeZone});
 
                     if (entry.deleted)
                         return;
-                    if((d.copy||d.drink||d.photoDrinks)&&d.cancelRequested){d.resultPostId=result.postId;await this.persist(entry);entry.rerun=true;return;}
+                    if((d.copy||d.drink)&&d.cancelRequested){d.resultPostId=result.postId;await this.persist(entry);entry.rerun=true;return;}
                     d.snapshot = await entry.draft.snapshot();
                     entry.finished = true;
                     d.resultPostId=result.postId;
@@ -505,7 +497,7 @@ export class UploadManager {
                     if(error instanceof CaptureFailureError&&error.failure.code==='captureZoneRequired'){entry.data.failure=error.failure;throw error;}
                     if (error instanceof UploadStorageError || this.photoLost(entry) || (error as Error)?.name === 'NotReadableError') throw error;
                     // A selection failure is visible immediately; only an explicit retry may resend its receipt.
-                    if (entry.data.food || entry.data.copy || entry.data.drink || entry.data.photoDrinks) {
+                    if (entry.data.food || entry.data.copy || entry.data.drink) {
                         entry.data.error = 'no_response';
                         throw error;
                     }

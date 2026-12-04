@@ -29,6 +29,7 @@ export function expectsCaffeine(item: { name: string; food_category?: string | n
 }
 // Drinks keep USDA caffeine only when the name or category names a caffeine source.
 export function keepsCaffeine(item: { name: string; food_category?: string | null; micronutrients?: readonly StoredNutrient[] }): boolean {
+  if (item.micronutrients?.some(n=>n.nutrientId===1057&&n.basis==='portion'&&n.userEntered===true)) return true;
   if (!isDrink(item)) return true;
   return namesCaffeineSource(item);
 }
