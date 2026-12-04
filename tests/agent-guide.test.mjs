@@ -1,3 +1,4 @@
+import {AGENT_LIMITS,AGENT_ERROR_STATUS,AGENT_SUCCESS} from '../src/lib/agents/contract.ts';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import test from 'node:test';
@@ -13,7 +14,7 @@ function withoutDescriptions(value){if(Array.isArray(value))return value.map(wit
 const jsonBlock=(text,kind)=>{const match=text.match(new RegExp('^```json '+kind+'\\n([\\s\\S]*?)\\n```$','m'));assert.ok(match,`Missing ${kind} block`);return JSON.parse(match[1]);};
 const section=(text,name)=>{const headings=[...text.matchAll(/^## (.+)$/gm)],at=headings.findIndex(h=>h[1]===name);assert.ok(at>=0,`Missing reference section: ${name}`);return text.slice(headings[at].index+(headings[at][0].length),headings[at+1]?.index??text.length);};
 function literals(node,predicate){const found=[];function visit(n){if(predicate(n))found.push(n);ts.forEachChild(n,visit);}visit(node);return found;}
-function statuses(node){if(!node)return[400];if(ts.isNumericLiteral(node))return[Number(node.text)];if(ts.isConditionalExpression(node))return[...statuses(node.whenTrue),...statuses(node.whenFalse)];throw Error('Unrecognized error status expression: '+node.getText());}
+function statuses(node){if(!node)return[AGENT_ERROR_STATUS.invalid];if(ts.isPropertyAccessExpression(node)&&ts.isIdentifier(node.expression)&&node.expression.text==='AGENT_ERROR_STATUS'){assert.ok(Object.hasOwn(AGENT_ERROR_STATUS,node.name.text));return[AGENT_ERROR_STATUS[node.name.text]];}if(ts.isNumericLiteral(node))return[Number(node.text)];if(ts.isConditionalExpression(node))return[...statuses(node.whenTrue),...statuses(node.whenFalse)];throw Error('Unrecognized error status expression: '+node.getText());}
 test('public guide names the deployed endpoint and contains no token-shaped secret, even partial',()=>{
  assert.ok(guide().includes('https://my-food-ai-ten.vercel.app/mcp'));
  assert.ok(guide().includes('Authorization: Bearer <token>'));
@@ -62,9 +63,9 @@ test('guide distinguishes JSON-RPC protocol errors, tool failures and transport 
 });
 test('guide tracks numeric and semantic limits outside input schemas',()=>{
  const text=section(guide(),'Limits'),tokens=read('../src/lib/agents/tokens.ts'),body=read('../src/lib/agents/request-body.ts');
- const rate=Number(tokens.match(/p_limit:\s*(\d+)/)[1]);
+ const rate=AGENT_LIMITS.callsPerMinute;assert.ok(tokens.includes('p_limit: AGENT_LIMITS.callsPerMinute'));
  const name=Number(tokens.match(/name.trim\(\)\]\.length\s*>\s*(\d+)/)[1]);
- const bytes=Number(body.match(/maxBytes\s*=\s*(\d+)/)[1]);
+ const bytes=AGENT_LIMITS.bodyBytes;assert.ok(body.includes('maxBytes = AGENT_LIMITS.bodyBytes'));
  for(const phrase of [`${rate} calls per minute per token`,'Each MCP batch entry counts',`${name} Unicode characters`,`${bytes} bytes`,'past','time-zone offset','NUL'])assert.ok(text.includes(phrase),phrase);
 });
 test('guide HTTP routes and unsupported operations agree with current public surface',()=>{
@@ -98,5 +99,6 @@ test('the reference tracks protocol version, every implemented method, and respo
  const deleteStatus=deletion.match(/status:\s*(\d+)/);assert.ok(deleteStatus);assert.ok(connection.includes('DELETE /mcp returns\n'+deleteStatus[1])||connection.includes('DELETE /mcp returns '+deleteStatus[1]));
  const notificationStatus=route.match(/if \(!responses.length\)[^\n]*status:\s*(\d+)/);assert.ok(notificationStatus);assert.ok(connection.includes('Notifications return '+notificationStatus[1]));
  const http=section(guide(),'HTTP API');
+ for(const status of Object.values(AGENT_SUCCESS))assert.ok(http.includes('HTTP '+status));
  for(const path of apiFiles)for(const match of read(path).matchAll(/status:\s*(\d+)/g))assert.ok(http.includes('HTTP '+match[1]),path+' undocumented status '+match[1]);
 });

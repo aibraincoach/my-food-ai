@@ -1,3 +1,4 @@
+import {AGENT_SUCCESS} from '@/lib/agents/contract';
 import { readAgentText } from '@/lib/agents/request-body';
 import { authenticateBearer, agentErrorResponse } from '@/lib/agents/tokens';
 import { listMeals, logMeal } from '@/lib/agents/ops';
@@ -7,13 +8,13 @@ export async function POST(request: Request) {
     const identity = await authenticateBearer(request);
     const result = await logMeal(identity, JSON.parse(await readAgentText(request)));
     kickoffAgentWork(request);
-    return Response.json(result, { status: 201, headers: { 'Cache-Control': 'no-store' } });
+    return Response.json(result, { status: AGENT_SUCCESS.log_meal, headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return agentErrorResponse(error); }
 }
 export async function GET(request: Request) {
   try {
     const identity = await authenticateBearer(request);
     const search = new URL(request.url).searchParams;
-    return Response.json(await listMeals(identity, { ...(search.has('from') ? { from: search.get('from') } : {}), ...(search.has('to') ? { to: search.get('to') } : {}), ...(search.has('limit') ? { limit: Number(search.get('limit')) } : {}) }), { headers: { 'Cache-Control': 'no-store' } });
+    return Response.json(await listMeals(identity, { ...(search.has('from') ? { from: search.get('from') } : {}), ...(search.has('to') ? { to: search.get('to') } : {}), ...(search.has('limit') ? { limit: Number(search.get('limit')) } : {}) }), { status:AGENT_SUCCESS.list_meals, headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return agentErrorResponse(error); }
 }
