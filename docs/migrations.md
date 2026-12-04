@@ -276,3 +276,19 @@ without inventing intake. Existing zero-caffeine sheet refusal remains unchanged
 Rollback requires app rollback first, then
 `supabase/rollbacks/0103_saved_copy_repair.down.sql`; dropping the new receipt table
 loses repair acknowledgements. Migration numbering must be rechecked at merge.
+
+## 0096: operator rematch nutrition facts
+
+The unapplied 0078 rematch migration is renumbered to 0096; never apply the old
+0078 file. It follows 0087, 0090 and 0095 in a fresh replay. It requires the
+0090 fact writer, the exact pinned body of persist_analysis_initial(uuid,jsonb,text),
+and absence of persist_operator_rematch. It creates private write_item_nutrition
+(uuid,jsonb) with no grants, replaces only the nutrition INSERT in that fresh
+writer with a helper call, and creates the service-only rematch entry point.
+The other fifteen writers are unchanged; their later consolidation is #1537.
+Both callers retain their existing post/job fencing. Rematch now stores record
+description, type, resolution and nutrient columns through the same decoder.
+Apply only after chain A and the planner's exact-head review, with snapshot,
+read-back and restore. Restore is supabase/rollbacks/0096_hot_pot_rematch.down.sql;
+it checks the replaced bodies before restoring the exact 0090 fresh writer.
+The 24-post production rematch remains skipped; these changes do not authorize it.
