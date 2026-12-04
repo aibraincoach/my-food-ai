@@ -2,7 +2,7 @@
 begin;
 do $$ begin
  if md5((select prosrc from pg_proc where oid='public.owner_remove_post_data(text,uuid,text[])'::regprocedure))<>'b1c54dc69e6edfbf9db7b4de75f117d0' then raise exception 'Removal function changed; review migration again';end if;
- if to_regprocedure('public.persist_removed_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,jsonb)') is not null then raise exception '0084 structured overload requires a reviewed removal-wrapper amendment';end if;
+ if to_regprocedure('public.persist_removed_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,text)') is null or to_regprocedure('public.persist_photo_correction(uuid,uuid,uuid[],jsonb,text,jsonb)') is null then raise exception 'Food removal requires both existing text persistence functions';end if;
 end $$;
 alter table public.posts add column removal_analysis_base jsonb;
 
