@@ -9,7 +9,7 @@ import { recordCall } from "@/lib/trace/record";
 // Server-only: reads FDC_API_KEY from the environment.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError, ioError } from "@/lib/worker/errors";
-import { portionsFromDetail, type FoodPortion } from "@/lib/nutrition/units";
+import { portionsFromDetail, declaredPortionsFromDetail, DECLARED_PORTION_FORMAT, type DeclaredPortion, type FoodPortion } from "@/lib/nutrition/units";
 
 import { workerDeadlineSignal } from "@/lib/worker/budget";
 import { traceContext } from "@/lib/trace/context";
@@ -90,6 +90,7 @@ export interface FdcFood {
   brandOwner?: string;
   // Gram weights the food states for cups and pieces (detail lookups only).
   portions?: FoodPortion[];
+  declaredPortions?:DeclaredPortion[];
   // Set only when the numbers come from a similar food, not an exact reference.
   approximation?: {kind: "closest" | "estimate"; basis: string};
 }
@@ -255,10 +256,10 @@ export function parseFoodDetail(payload: unknown, expectedId: number): FdcFood {
     foodCategory: foodCategory(food),
     servingSize: typeof food.servingSize === "number" ? food.servingSize : undefined,
     servingSizeUnit: typeof food.servingSizeUnit === "string" ? food.servingSizeUnit : undefined,
-    portions: portionsFromDetail(payload)};
+    portions: portionsFromDetail(payload),declaredPortions:declaredPortionsFromDetail(payload)};
 }
 
-export async function getFoodById(admin: SupabaseClient, id: number, signal?:AbortSignal): Promise<FdcFood> {
+export async function getFoodById(admin: SupabaseClient, id: number, signal?:AbortSignal,options:{requireDeclaredPortions?:boolean}={}): Promise<FdcFood> {
   if (!Number.isSafeInteger(id) || id <= 0) throw new Error("fdc: invalid retained food identity.");
   const key = `fdc-detail-v2:${id}`;
   const cacheQuery=admin.from("fdc_cache").select("response").eq("query",key);
@@ -266,9 +267,13 @@ export async function getFoodById(admin: SupabaseClient, id: number, signal?:Abo
   const {data:cached,error,status}=await cacheQuery.maybeSingle();
   if (error) throw ioError("Retained food cache could not be read.", error, status);
   if (cached) {
-    const entry=cached.response as {kind?:unknown;fdcId?:unknown;payload?:unknown};
+    const entry=cached.response as {kind?:unknown;fdcId?:unknown;payload?:unknown;declaredPortionFormat?:unknown};
     try {
-      if(entry?.kind==='fdc-detail-v2'&&entry.fdcId===id)return await recordCall("fdc",{fdcId:id,source:"cache"},async()=>{const food=decodeCacheFood(entry.payload);if(food.fdcId!==id)throw Error("Invalid USDA cache identity");return food},food=>({text:{source:"cache",id:food.fdcId},fdcId:id}));
+      if(entry?.kind==='fdc-detail-v2'&&entry.fdcId===id){
+        const food=decodeCacheFood(entry.payload);
+        if(food.fdcId!==id)throw Error("Invalid USDA cache identity");
+        if(!options.requireDeclaredPortions||(entry.declaredPortionFormat===DECLARED_PORTION_FORMAT&&Array.isArray(food.declaredPortions)))return await recordCall("fdc",{fdcId:id,source:"cache"},async()=>food,food=>({text:{source:"cache",id:food.fdcId},fdcId:id}));
+      }
     } catch { /* An invalid typed cache entry is a miss; fetch and replace it from USDA. */ }
   }
   return recordCall("fdc", { fdcId: id, source:"network" }, async () => {
@@ -277,7 +282,7 @@ export async function getFoodById(admin: SupabaseClient, id: number, signal?:Abo
   if (!response.ok) throw new ApiError(response.status, await response.text(), "fdc: retained food could not be loaded.");
   const payload: unknown = await response.json();
   const food = parseFoodDetail(payload, id);
-  const save=admin.from("fdc_cache").upsert({query:key,response:{kind:"fdc-detail-v2",fdcId:id,payload:encodeCacheFood(food)}},{onConflict:"query"});
+  const save=admin.from("fdc_cache").upsert({query:key,response:{kind:"fdc-detail-v2",fdcId:id,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(food)}},{onConflict:"query"});
   if(signal)save.abortSignal(signal);
   const {error:saveError,status:saveStatus}=await save;
   if (saveError) throw ioError("Retained food cache could not be saved.", saveError, saveStatus);

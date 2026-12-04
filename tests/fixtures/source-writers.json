@@ -84,6 +84,11 @@
       "form": "old null read only",
       "ref": null,
       "key": "sourceUnrecorded"
+    },
+    {
+      "form": "recipe soda water",
+      "ref": "recipe:soda-water",
+      "key": "sourceRecipe"
     }
   ],
   "inventory": {
@@ -179,6 +184,11 @@
         "expression": "item.source_ref"
       },
       {
+        "file": "src/lib/pipeline/cocktail.ts",
+        "kind": "property",
+        "expression": "'recipe:soda-water'"
+      },
+      {
         "file": "src/lib/pipeline/leftovers.ts",
         "kind": "property",
         "expression": "item.source_ref"
@@ -187,6 +197,11 @@
         "file": "src/lib/pipeline/persist.ts",
         "kind": "property",
         "expression": "copied.source_ref as string|null??null"
+      },
+      {
+        "file": "src/lib/pipeline/persist.ts",
+        "kind": "property",
+        "expression": "n.sourceRef"
       },
       {
         "file": "src/lib/pipeline/persist.ts",

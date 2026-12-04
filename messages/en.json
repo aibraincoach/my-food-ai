@@ -164,7 +164,8 @@
     "sourceEntered": "values you entered",
     "sourcePartial": "Source not recorded for some nutrients of {food}",
     "sourceUnrecorded": "Source not recorded for: {foods}",
-    "caffeineUnavailable": "caffeine unavailable"
+    "caffeineUnavailable": "caffeine unavailable",
+    "sourceRecipe": "recipe"
   },
   "metadata": {
     "description": "Record what you eat using a photo, words, or your voice. Review your nutrition without targets or judgment."
@@ -646,7 +647,8 @@
     "itemCaffeineUnavailable": "{name} · caffeine unavailable",
     "confirmPhotoRemoval": "Remove this photo and rebuild the meal from the remaining photos?",
     "confirmPhotoRemovalAction": "Confirm",
-    "lastFoodPhoto": "Keep at least one food photo."
+    "lastFoodPhoto": "Keep at least one food photo.",
+    "alcoholIncomplete": "Alcohol total is incomplete. Drinks with an unknown amount aren't included."
   },
   "postMenu": {
     "captionSaveFailed": "The caption could not be saved.",

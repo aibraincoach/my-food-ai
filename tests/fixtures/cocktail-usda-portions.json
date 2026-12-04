@@ -1,0 +1,1354 @@
+[
+  {
+    "fdcId": 2710705,
+    "description": "Tequila",
+    "dataType": "Survey (FNDDS)",
+    "foodPortions": [
+      {
+        "id": 312212,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "30001",
+        "gramWeight": 28,
+        "portionDescription": "1 fl oz (no ice)",
+        "sequenceNumber": 1
+      },
+      {
+        "id": 312215,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "60699",
+        "gramWeight": 63,
+        "portionDescription": "1 drink",
+        "sequenceNumber": 4
+      },
+      {
+        "id": 312213,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "64508",
+        "gramWeight": 42,
+        "portionDescription": "1 shot",
+        "sequenceNumber": 2
+      },
+      {
+        "id": 312216,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "90000",
+        "gramWeight": 42,
+        "portionDescription": "Quantity not specified",
+        "sequenceNumber": 5
+      },
+      {
+        "id": 312214,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "60905",
+        "gramWeight": 42,
+        "portionDescription": "1 jigger",
+        "sequenceNumber": 3
+      }
+    ],
+    "servingSize": null,
+    "servingSizeUnit": null,
+    "householdServingFullText": null
+  },
+  {
+    "fdcId": 2710702,
+    "description": "Gin",
+    "dataType": "Survey (FNDDS)",
+    "foodPortions": [
+      {
+        "id": 312201,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "90000",
+        "gramWeight": 42,
+        "portionDescription": "Quantity not specified",
+        "sequenceNumber": 5
+      },
+      {
+        "id": 312199,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "60905",
+        "gramWeight": 42,
+        "portionDescription": "1 jigger",
+        "sequenceNumber": 3
+      },
+      {
+        "id": 312200,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "60699",
+        "gramWeight": 63,
+        "portionDescription": "1 drink",
+        "sequenceNumber": 4
+      },
+      {
+        "id": 312197,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "30001",
+        "gramWeight": 28,
+        "portionDescription": "1 fl oz (no ice)",
+        "sequenceNumber": 1
+      },
+      {
+        "id": 312198,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "64508",
+        "gramWeight": 42,
+        "portionDescription": "1 shot",
+        "sequenceNumber": 2
+      }
+    ],
+    "servingSize": null,
+    "servingSizeUnit": null,
+    "householdServingFullText": null
+  },
+  {
+    "fdcId": 2710704,
+    "description": "Vodka",
+    "dataType": "Survey (FNDDS)",
+    "foodPortions": [
+      {
+        "id": 312211,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "90000",
+        "gramWeight": 42,
+        "portionDescription": "Quantity not specified",
+        "sequenceNumber": 5
+      },
+      {
+        "id": 312210,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "60699",
+        "gramWeight": 63,
+        "portionDescription": "1 drink",
+        "sequenceNumber": 4
+      },
+      {
+        "id": 312209,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "60905",
+        "gramWeight": 42,
+        "portionDescription": "1 jigger",
+        "sequenceNumber": 3
+      },
+      {
+        "id": 312208,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "64508",
+        "gramWeight": 42,
+        "portionDescription": "1 shot",
+        "sequenceNumber": 2
+      },
+      {
+        "id": 312207,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "30001",
+        "gramWeight": 28,
+        "portionDescription": "1 fl oz (no ice)",
+        "sequenceNumber": 1
+      }
+    ],
+    "servingSize": null,
+    "servingSizeUnit": null,
+    "householdServingFullText": null
+  },
+  {
+    "fdcId": 174817,
+    "description": "Alcoholic beverage, distilled, rum, 80 proof",
+    "dataType": "SR Legacy",
+    "foodPortions": [
+      {
+        "id": 94948,
+        "gramWeight": 27.8,
+        "sequenceNumber": 1,
+        "amount": 1,
+        "modifier": "fl oz",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 94949,
+        "gramWeight": 42,
+        "sequenceNumber": 2,
+        "amount": 1.5,
+        "modifier": "fl oz",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      }
+    ],
+    "servingSize": null,
+    "servingSizeUnit": null,
+    "householdServingFullText": null
+  },
+  {
+    "fdcId": 2710700,
+    "description": "Whiskey",
+    "dataType": "Survey (FNDDS)",
+    "foodPortions": [
+      {
+        "id": 312190,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "60699",
+        "gramWeight": 63,
+        "portionDescription": "1 drink",
+        "sequenceNumber": 4
+      },
+      {
+        "id": 312191,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "90000",
+        "gramWeight": 42,
+        "portionDescription": "Quantity not specified",
+        "sequenceNumber": 5
+      },
+      {
+        "id": 312189,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "60905",
+        "gramWeight": 42,
+        "portionDescription": "1 jigger",
+        "sequenceNumber": 3
+      },
+      {
+        "id": 312188,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "64508",
+        "gramWeight": 42,
+        "portionDescription": "1 shot",
+        "sequenceNumber": 2
+      },
+      {
+        "id": 312187,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "30001",
+        "gramWeight": 28,
+        "portionDescription": "1 fl oz (no ice)",
+        "sequenceNumber": 1
+      }
+    ],
+    "servingSize": null,
+    "servingSizeUnit": null,
+    "householdServingFullText": null
+  },
+  {
+    "fdcId": 168156,
+    "description": "Lime juice, raw",
+    "dataType": "SR Legacy",
+    "foodPortions": [
+      {
+        "id": 82572,
+        "dataPoints": 4,
+        "gramWeight": 242,
+        "sequenceNumber": 1,
+        "amount": 1,
+        "modifier": "cup",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 82573,
+        "gramWeight": 30.8,
+        "sequenceNumber": 2,
+        "amount": 1,
+        "modifier": "fl oz",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 82574,
+        "dataPoints": 12,
+        "gramWeight": 44,
+        "sequenceNumber": 3,
+        "amount": 1,
+        "modifier": "lime yields",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      }
+    ],
+    "servingSize": null,
+    "servingSizeUnit": null,
+    "householdServingFullText": null
+  },
+  {
+    "fdcId": 167747,
+    "description": "Lemon juice, raw",
+    "dataType": "SR Legacy",
+    "foodPortions": [
+      {
+        "id": 81890,
+        "gramWeight": 5.9,
+        "sequenceNumber": 4,
+        "amount": 1,
+        "modifier": "wedge yields",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 81889,
+        "dataPoints": 70,
+        "gramWeight": 48,
+        "sequenceNumber": 3,
+        "amount": 1,
+        "modifier": "lemon yields",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 81887,
+        "gramWeight": 244,
+        "sequenceNumber": 1,
+        "amount": 1,
+        "modifier": "cup",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 81888,
+        "gramWeight": 30.5,
+        "sequenceNumber": 2,
+        "amount": 1,
+        "modifier": "fl oz",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      }
+    ],
+    "servingSize": null,
+    "servingSizeUnit": null,
+    "householdServingFullText": null
+  },
+  {
+    "fdcId": 2709324,
+    "description": "Cranberry juice, 100%, not a blend",
+    "dataType": "Survey (FNDDS)",
+    "foodPortions": [
+      {
+        "id": 306452,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "30009",
+        "gramWeight": 23,
+        "portionDescription": "1 fl oz (with ice)",
+        "sequenceNumber": 5
+      },
+      {
+        "id": 306450,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "90000",
+        "gramWeight": 248,
+        "portionDescription": "Quantity not specified",
+        "sequenceNumber": 3
+      },
+      {
+        "id": 306451,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "30001",
+        "gramWeight": 31,
+        "portionDescription": "1 fl oz (no ice)",
+        "sequenceNumber": 4
+      },
+      {
+        "id": 306453,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "30008",
+        "gramWeight": 31,
+        "portionDescription": "1 fl oz (NFS)",
+        "sequenceNumber": 6
+      }
+    ],
+    "servingSize": null,
+    "servingSizeUnit": null,
+    "householdServingFullText": null
+  },
+  {
+    "fdcId": 2709186,
+    "description": "Orange juice, 100%, NFS",
+    "dataType": "Survey (FNDDS)",
+    "foodPortions": [
+      {
+        "id": 305956,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "90000",
+        "gramWeight": 248,
+        "portionDescription": "Quantity not specified",
+        "sequenceNumber": 7
+      },
+      {
+        "id": 305953,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "63848",
+        "gramWeight": 131,
+        "portionDescription": "1 fun size box (4.23 fl oz)",
+        "sequenceNumber": 4
+      },
+      {
+        "id": 305952,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "30008",
+        "gramWeight": 31,
+        "portionDescription": "1 fl oz (NFS)",
+        "sequenceNumber": 3
+      },
+      {
+        "id": 305954,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "64075",
+        "gramWeight": 209,
+        "portionDescription": "1 juice box/pouch (6.75 fl oz)",
+        "sequenceNumber": 5
+      },
+      {
+        "id": 305955,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "64294",
+        "gramWeight": 124,
+        "portionDescription": "1 individual school container",
+        "sequenceNumber": 6
+      },
+      {
+        "id": 305951,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "30009",
+        "gramWeight": 23,
+        "portionDescription": "1 fl oz (with ice)",
+        "sequenceNumber": 2
+      },
+      {
+        "id": 305950,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "30001",
+        "gramWeight": 31,
+        "portionDescription": "1 fl oz (no ice)",
+        "sequenceNumber": 1
+      }
+    ],
+    "servingSize": null,
+    "servingSizeUnit": null,
+    "householdServingFullText": null
+  },
+  {
+    "fdcId": 175097,
+    "description": "Alcoholic beverage, liqueur, coffee, 53 proof",
+    "dataType": "SR Legacy",
+    "foodPortions": [
+      {
+        "id": 95612,
+        "gramWeight": 52,
+        "sequenceNumber": 2,
+        "amount": 1,
+        "modifier": "serving 1.5 fl oz",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 95611,
+        "gramWeight": 34.8,
+        "sequenceNumber": 1,
+        "amount": 1,
+        "modifier": "fl oz",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      }
+    ],
+    "servingSize": null,
+    "servingSizeUnit": null,
+    "householdServingFullText": null
+  },
+  {
+    "fdcId": 174837,
+    "description": "Alcoholic beverage, wine, table, white",
+    "dataType": "SR Legacy",
+    "foodPortions": [
+      {
+        "id": 94976,
+        "gramWeight": 29.4,
+        "sequenceNumber": 1,
+        "amount": 1,
+        "modifier": "fl oz",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 94977,
+        "gramWeight": 147,
+        "sequenceNumber": 2,
+        "amount": 1,
+        "modifier": "serving (5 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      }
+    ],
+    "servingSize": null,
+    "servingSizeUnit": null,
+    "householdServingFullText": null
+  },
+  {
+    "fdcId": 171869,
+    "description": "Beverages, carbonated, tonic water",
+    "dataType": "SR Legacy",
+    "foodPortions": [
+      {
+        "id": 89484,
+        "gramWeight": 30.5,
+        "sequenceNumber": 1,
+        "amount": 1,
+        "modifier": "fl oz",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 89487,
+        "gramWeight": 366,
+        "sequenceNumber": 4,
+        "amount": 1,
+        "modifier": "can or bottle (12 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 89486,
+        "gramWeight": 488,
+        "sequenceNumber": 3,
+        "amount": 1,
+        "modifier": "can or bottle (16 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 89485,
+        "gramWeight": 336,
+        "sequenceNumber": 2,
+        "amount": 1,
+        "modifier": "bottle (11 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      }
+    ],
+    "servingSize": null,
+    "servingSizeUnit": null,
+    "householdServingFullText": null
+  },
+  {
+    "fdcId": 746784,
+    "description": "Sugars, granulated",
+    "dataType": "Foundation",
+    "foodPortions": [
+      {
+        "id": 187533,
+        "dataPoints": 19,
+        "gramWeight": 4,
+        "sequenceNumber": 1,
+        "amount": 1,
+        "minDateAcquired": "4/8/2006",
+        "measureUnit": {
+          "id": 1002,
+          "name": "teaspoon",
+          "abbreviation": "tsp"
+        },
+        "minYearAcquired": 2006
+      },
+      {
+        "id": 187534,
+        "dataPoints": 14,
+        "gramWeight": 188,
+        "sequenceNumber": 2,
+        "amount": 1,
+        "minDateAcquired": "4/8/2006",
+        "measureUnit": {
+          "id": 1000,
+          "name": "cup",
+          "abbreviation": "cup"
+        },
+        "minYearAcquired": 2006
+      },
+      {
+        "id": 312748,
+        "dataPoints": 0,
+        "gramWeight": 8,
+        "sequenceNumber": 1,
+        "amount": 1,
+        "measureUnit": {
+          "id": 1121,
+          "name": "RACC",
+          "abbreviation": "RACC"
+        }
+      }
+    ],
+    "servingSize": null,
+    "servingSizeUnit": null,
+    "householdServingFullText": null
+  },
+  {
+    "fdcId": 174842,
+    "description": "Beverages, carbonated, club soda",
+    "dataType": "SR Legacy",
+    "foodPortions": [
+      {
+        "id": 94988,
+        "gramWeight": 355,
+        "sequenceNumber": 3,
+        "amount": 1,
+        "modifier": "can or bottle (12 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 94986,
+        "gramWeight": 29.6,
+        "sequenceNumber": 1,
+        "amount": 1,
+        "modifier": "fl oz",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 94987,
+        "gramWeight": 474,
+        "sequenceNumber": 2,
+        "amount": 1,
+        "modifier": "can or bottle (16 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      }
+    ],
+    "servingSize": null,
+    "servingSizeUnit": null,
+    "householdServingFullText": null
+  },
+  {
+    "fdcId": 168155,
+    "description": "Limes, raw",
+    "dataType": "SR Legacy",
+    "foodPortions": [
+      {
+        "id": 82570,
+        "gramWeight": 67,
+        "sequenceNumber": 1,
+        "amount": 1,
+        "modifier": "fruit (2\" dia)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 82571,
+        "gramWeight": 67,
+        "sequenceNumber": 2,
+        "amount": 1,
+        "modifier": "NLEA serving",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      }
+    ],
+    "servingSize": null,
+    "servingSizeUnit": null,
+    "householdServingFullText": null
+  },
+  {
+    "fdcId": 2710278,
+    "description": "Simple syrup",
+    "dataType": "Survey (FNDDS)",
+    "foodPortions": [
+      {
+        "id": 309965,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "21000",
+        "gramWeight": 20,
+        "portionDescription": "1 tablespoon",
+        "sequenceNumber": 2
+      },
+      {
+        "id": 309966,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "90000",
+        "gramWeight": 40,
+        "portionDescription": "Quantity not specified",
+        "sequenceNumber": 3
+      },
+      {
+        "id": 309964,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "10205",
+        "gramWeight": 320,
+        "portionDescription": "1 cup",
+        "sequenceNumber": 1
+      }
+    ],
+    "servingSize": null,
+    "servingSizeUnit": null,
+    "householdServingFullText": null
+  },
+  {
+    "fdcId": 2710625,
+    "description": "Liqueur, coffee flavored",
+    "dataType": "Survey (FNDDS)",
+    "foodPortions": [
+      {
+        "id": 311958,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "60699",
+        "gramWeight": 68,
+        "portionDescription": "1 drink",
+        "sequenceNumber": 4
+      },
+      {
+        "id": 311955,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "30001",
+        "gramWeight": 30,
+        "portionDescription": "1 fl oz (no ice)",
+        "sequenceNumber": 1
+      },
+      {
+        "id": 311956,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "64508",
+        "gramWeight": 45,
+        "portionDescription": "1 shot",
+        "sequenceNumber": 2
+      },
+      {
+        "id": 311959,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "90000",
+        "gramWeight": 45,
+        "portionDescription": "Quantity not specified",
+        "sequenceNumber": 5
+      },
+      {
+        "id": 311957,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "60905",
+        "gramWeight": 45,
+        "portionDescription": "1 jigger",
+        "sequenceNumber": 3
+      }
+    ],
+    "servingSize": null,
+    "servingSizeUnit": null,
+    "householdServingFullText": null
+  },
+  {
+    "fdcId": 2710538,
+    "description": "Water, tonic",
+    "dataType": "Survey (FNDDS)",
+    "foodPortions": [
+      {
+        "id": 311393,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "64090",
+        "gramWeight": 507,
+        "portionDescription": "1 bottle (16.9 fl oz or 500 ml)",
+        "sequenceNumber": 3
+      },
+      {
+        "id": 311391,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "30000",
+        "gramWeight": 30,
+        "portionDescription": "1 fl oz",
+        "sequenceNumber": 1
+      },
+      {
+        "id": 311392,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "60501",
+        "gramWeight": 360,
+        "portionDescription": "1 can (12 fl oz)",
+        "sequenceNumber": 2
+      },
+      {
+        "id": 311394,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "90000",
+        "gramWeight": 480,
+        "portionDescription": "Quantity not specified",
+        "sequenceNumber": 4
+      }
+    ],
+    "servingSize": null,
+    "servingSizeUnit": null,
+    "householdServingFullText": null
+  },
+  {
+    "fdcId": 2710623,
+    "description": "Liqueur",
+    "dataType": "Survey (FNDDS)",
+    "foodPortions": [
+      {
+        "id": 311948,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "60699",
+        "gramWeight": 68,
+        "portionDescription": "1 drink",
+        "sequenceNumber": 4
+      },
+      {
+        "id": 311945,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "30001",
+        "gramWeight": 30,
+        "portionDescription": "1 fl oz (no ice)",
+        "sequenceNumber": 1
+      },
+      {
+        "id": 311946,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "64508",
+        "gramWeight": 45,
+        "portionDescription": "1 shot",
+        "sequenceNumber": 2
+      },
+      {
+        "id": 311947,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "60905",
+        "gramWeight": 45,
+        "portionDescription": "1 jigger",
+        "sequenceNumber": 3
+      },
+      {
+        "id": 311949,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "90000",
+        "gramWeight": 45,
+        "portionDescription": "Quantity not specified",
+        "sequenceNumber": 5
+      }
+    ]
+  },
+  {
+    "fdcId": 2710687,
+    "description": "Wine, sparkling",
+    "dataType": "Survey (FNDDS)",
+    "foodPortions": [
+      {
+        "id": 312143,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "64510",
+        "gramWeight": 180,
+        "portionDescription": "1 glass",
+        "sequenceNumber": 2
+      },
+      {
+        "id": 312142,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "30000",
+        "gramWeight": 30,
+        "portionDescription": "1 fl oz",
+        "sequenceNumber": 1
+      },
+      {
+        "id": 312144,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "62381",
+        "gramWeight": 375,
+        "portionDescription": "1/2 bottle",
+        "sequenceNumber": 3
+      },
+      {
+        "id": 312145,
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        },
+        "modifier": "90000",
+        "gramWeight": 180,
+        "portionDescription": "Quantity not specified",
+        "sequenceNumber": 4
+      }
+    ]
+  },
+  {
+    "fdcId": 174818,
+    "description": "Alcoholic beverage, distilled, vodka, 80 proof",
+    "dataType": "SR Legacy",
+    "foodPortions": [
+      {
+        "id": 94950,
+        "gramWeight": 27.8,
+        "sequenceNumber": 1,
+        "amount": 1,
+        "modifier": "fl oz",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 94951,
+        "gramWeight": 42,
+        "sequenceNumber": 2,
+        "amount": 1.5,
+        "modifier": "fl oz",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      }
+    ]
+  },
+  {
+    "fdcId": 174815,
+    "description": "Alcoholic beverage, distilled, all (gin, rum, vodka, whiskey) 80 proof",
+    "dataType": "SR Legacy",
+    "foodPortions": [
+      {
+        "id": 94946,
+        "gramWeight": 42,
+        "sequenceNumber": 2,
+        "amount": 1,
+        "modifier": "jigger (1.5 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 94945,
+        "gramWeight": 27.8,
+        "sequenceNumber": 1,
+        "amount": 1,
+        "modifier": "fl oz",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      }
+    ]
+  },
+  {
+    "fdcId": 173176,
+    "description": "Alcoholic beverage, wine, dessert, sweet",
+    "dataType": "SR Legacy",
+    "foodPortions": [
+      {
+        "id": 92052,
+        "gramWeight": 103,
+        "sequenceNumber": 2,
+        "amount": 1,
+        "modifier": "glass (3.5 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 92051,
+        "gramWeight": 29.5,
+        "sequenceNumber": 1,
+        "amount": 1,
+        "modifier": "fl oz",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      }
+    ]
+  },
+  {
+    "fdcId": 174852,
+    "description": "Beverages, carbonated, cola, regular",
+    "dataType": "SR Legacy",
+    "foodPortions": [
+      {
+        "id": 95019,
+        "gramWeight": 492,
+        "sequenceNumber": 4,
+        "amount": 1,
+        "modifier": "drink, small (16 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 95022,
+        "gramWeight": 1353,
+        "sequenceNumber": 7,
+        "amount": 1,
+        "modifier": "drink, extra large (44 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 95016,
+        "gramWeight": 30.7,
+        "sequenceNumber": 1,
+        "amount": 1,
+        "modifier": "fl oz",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 95017,
+        "gramWeight": 370,
+        "sequenceNumber": 2,
+        "amount": 1,
+        "modifier": "can or bottle (12 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 95021,
+        "gramWeight": 984,
+        "sequenceNumber": 6,
+        "amount": 1,
+        "modifier": "drink, large (32 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 95020,
+        "gramWeight": 676,
+        "sequenceNumber": 5,
+        "amount": 1,
+        "modifier": "drink, medium (22 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 95018,
+        "gramWeight": 492,
+        "sequenceNumber": 3,
+        "amount": 1,
+        "modifier": "can or bottle (16 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      }
+    ]
+  },
+  {
+    "fdcId": 174846,
+    "description": "Beverages, carbonated, ginger ale",
+    "dataType": "SR Legacy",
+    "foodPortions": [
+      {
+        "id": 94995,
+        "gramWeight": 30.5,
+        "sequenceNumber": 1,
+        "amount": 1,
+        "modifier": "fl oz",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 94997,
+        "gramWeight": 366,
+        "sequenceNumber": 3,
+        "amount": 1,
+        "modifier": "can or bottle (12 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      },
+      {
+        "id": 94996,
+        "gramWeight": 488,
+        "sequenceNumber": 2,
+        "amount": 1,
+        "modifier": "can or bottle (16 fl oz)",
+        "measureUnit": {
+          "id": 9999,
+          "name": "undetermined",
+          "abbreviation": "undetermined"
+        }
+      }
+    ]
+  }
+]

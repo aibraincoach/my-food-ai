@@ -1,0 +1,114 @@
+{
+  "label": "Reference comparison isolating stand-in error, not a measured drink",
+  "planPin": "516af621",
+  "checkedAt": "2026-12-01",
+  "flOzMl": 29.5735295625,
+  "ethanolGPerMl": 0.789,
+  "nonAlcoholicAssumption": "Juices and simple syrup contribute0g alcohol on both sides.",
+  "standIns": {
+    "Triple sec": {
+      "fdcId": 2710623,
+      "usdaKcalPer100g": 279,
+      "usdaAlcoholGPer100g": 21,
+      "gramsPerFlOz": 30,
+      "publishedKcalPer100ml": 309,
+      "publishedAbvPercent": 40,
+      "source": "https://www.cointreau.com/fr/fr/faq",
+      "checkedAt": "2026-12-01"
+    },
+    "Cointreau": {
+      "fdcId": 2710623,
+      "usdaKcalPer100g": 279,
+      "usdaAlcoholGPer100g": 21,
+      "gramsPerFlOz": 30,
+      "publishedKcalPer100ml": 309,
+      "publishedAbvPercent": 40,
+      "source": "https://www.cointreau.com/fr/fr/faq",
+      "checkedAt": "2026-12-01"
+    },
+    "Crème de cassis": {
+      "fdcId": 2710623,
+      "usdaKcalPer100g": 279,
+      "usdaAlcoholGPer100g": 21,
+      "gramsPerFlOz": 30,
+      "publishedKcalPer100ml": 289,
+      "publishedAbvPercent": 15,
+      "source": "https://www.eurodistribution.fr/eurodis/fiches-techniques/1Y00-35106.pdf",
+      "checkedAt": "2026-12-01"
+    },
+    "Champagne": {
+      "fdcId": 2710687,
+      "usdaKcalPer100g": 75,
+      "usdaAlcoholGPer100g": 9.5,
+      "gramsPerFlOz": 30,
+      "publishedKcalPer100ml": 75,
+      "publishedAbvPercent": 12.5,
+      "source": "https://onlineshop.wedl.com/dta.php/vendfiles/wedl/prodspecs/de/051078.pdf",
+      "checkedAt": "2026-12-01"
+    },
+    "Prosecco": {
+      "fdcId": 2710687,
+      "usdaKcalPer100g": 75,
+      "usdaAlcoholGPer100g": 9.5,
+      "gramsPerFlOz": 30,
+      "publishedKcalPer100ml": 68,
+      "publishedAbvPercent": 11,
+      "source": "https://e-label.henkell-freixenet.com/global/en-en/109481.html",
+      "checkedAt": "2026-12-01",
+      "abvSource": "https://it.mionetto.com/en/products/luxury-collection/prosecco-doc-treviso-extra-dry-3"
+    },
+    "Citron vodka": {
+      "fdcId": 174818,
+      "usdaKcalPer100g": 231,
+      "usdaAlcoholGPer100g": 33.4,
+      "gramsPerFlOz": 27.8,
+      "publishedKcalPer100ml": 221,
+      "publishedAbvPercent": 40,
+      "source": "https://www.pernod-ricard.com/en/brands/absolut",
+      "checkedAt": "2026-12-01"
+    },
+    "Cognac": {
+      "fdcId": 174815,
+      "usdaKcalPer100g": 231,
+      "usdaAlcoholGPer100g": 33.4,
+      "gramsPerFlOz": 27.8,
+      "publishedKcalPer100ml": 224,
+      "publishedAbvPercent": 40,
+      "source": "https://www.remymartin.com/en-uk/collection/vsop/",
+      "checkedAt": "2026-12-01"
+    },
+    "Ginger beer": {
+      "fdcId": 174846,
+      "usdaKcalPer100g": 34,
+      "usdaAlcoholGPer100g": 0,
+      "gramsPerFlOz": 30.5,
+      "publishedKcalPer100ml": 43.49904397705545,
+      "publishedAbvPercent": 0,
+      "alcoholAssumption": "Non-alcoholic recipe mixer contributes0g alcohol on both reference sides, not a label ABV measurement.",
+      "source": "https://www.bundaberg.com/brew/ginger-beer/",
+      "checkedAt": "2026-12-01"
+    }
+  },
+  "commonBaselines": {
+    "Tequila": {
+      "abvPercent": 40,
+      "source": "https://www.patrontequila.com/faqs.html",
+      "representative": "Patrón Silver"
+    },
+    "Gin": {
+      "abvPercent": 40,
+      "source": "https://shop.bombaysapphire.com/collections/summer-collection/products/bombay-sapphire",
+      "representative": "Bombay Sapphire UK"
+    },
+    "Dry white wine": {
+      "abvPercent": 11.5,
+      "source": "https://www.yellowtailwine.com/en-us/faqs/",
+      "representative": "Yellow Tail Sauvignon Blanc"
+    },
+    "Vodka": {
+      "abvPercent": 40,
+      "source": "https://www.pernod-ricard.com/en/brands/absolut",
+      "representative": "Absolut Vodka40%"
+    }
+  }
+}

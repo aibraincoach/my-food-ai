@@ -126,6 +126,7 @@ export interface NamedRegion extends SegmentedRegion {
 }
 
 export interface NamedPost extends SegmentedPost {
+  cocktail?:import('@/lib/intake/cocktail-recipes').CocktailMatch;
   identification?: IdentifiedMeal["identification"];
   hasNotEaten?:boolean;
   // Set by persistAnalysis when the question was kept beside a published meal (#615).

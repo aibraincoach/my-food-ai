@@ -12,6 +12,7 @@ function harness(file,match){
   if(name==='@/lib/intake/drinks-from-items')return{syncItemDrinks:async()=>{}};
   if(name==='./wording')return{safeSummary:async()=>'Rice'};
   if(name==='./results-card')return{renderResultsCard:async()=>false};
+  if(name==='./cocktail')return real('../src/lib/pipeline/cocktail.ts');
   return real(name);
  },exports);
  const admin={from(){return{select(){return this;},eq(){return this;},abortSignal(){return this;},single:async()=>({data:{caption:'Rice'},error:null,status:200})};},async rpc(name,args){writes.push({name,args});return{data:false,error:null};}};

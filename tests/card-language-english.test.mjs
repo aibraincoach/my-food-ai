@@ -3,6 +3,7 @@ import ts from 'typescript';import vm from 'node:vm';
 import * as formats from '../src/i18n/format.ts';
 import * as totals from '../src/lib/nutrition/totals.ts';
 import * as glyphs from '../src/lib/intake/drink-glyph.ts';
+import * as alcohol from '../src/lib/intake/alcohol.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import{readFileSync}from'node:fs';
 import{cardDataFromRow,localizeCardData}from'../src/lib/pipeline/card-data.ts';
 const fixture=JSON.parse(readFileSync(new URL('./fixtures/english-card-sentences.json',import.meta.url),'utf8'));
@@ -23,7 +24,7 @@ for(const locale of ['en','ja'])test(locale+' water and meal-drink numbers keep 
 // argument so a hard-coded English locale cannot pass by output coincidence.
 test('Japanese water and meal-drink formatting forwards the viewer locale',()=>{
  const calls=[],exports={};
- const imports={'@/i18n/format':{...formats,formatNumber:(locale,value,...args)=>{calls.push([locale,value]);return formats.formatNumber(locale,value,...args);}},'@/lib/nutrition/totals':totals,'@/lib/intake/drink-glyph':glyphs};
+ const imports={'@/i18n/format':{...formats,formatNumber:(locale,value,...args)=>{calls.push([locale,value]);return formats.formatNumber(locale,value,...args);}},'@/lib/nutrition/totals':totals,'@/lib/intake/drink-glyph':glyphs,'@/lib/intake/alcohol':alcohol};
  const source=readFileSync('src/lib/pipeline/card-data.ts','utf8');
  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:id=>{assert.ok(imports[id],'unexpected runtime import '+id);return imports[id];}});
  const sourceRow=structuredClone(fixture.cases[0].source);sourceRow.foodWaterMl=1234.5;sourceRow.dayHydration.totalMl=2345.67;sourceRow.itemDrinks[0].ml=1234.5;

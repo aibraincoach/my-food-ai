@@ -35,7 +35,8 @@ test('actual WWEIA categories include waters, juices, milk, diet drinks and alco
     'Diet soft drinks', 'Diet sport and energy drinks', 'Other diet drinks', 'Soft drinks', 'Fruit drinks', 'Sport and energy drinks', 'Smoothies and grain drinks',
     'Citrus juice', 'Apple juice', 'Other fruit juice', 'Vegetable juice', 'Coffee', 'Tea', 'Beer', 'Wine', 'Liquor and cocktails',
     'Milk, whole', 'Milk, reduced fat', 'Milk, lowfat', 'Milk, nonfat', 'Flavored milk, whole', 'Plant-based milk', 'Milk shakes and other dairy drinks']) {
-    assert.equal(drinksFromItems([item({ name: 'Reference beverage', food_category: category })]).length, 1, category);
+    const alcohol=['Beer','Wine','Liquor and cocktails'].includes(category)?[{nutrientId:1018,value:10,unitName:'G',basis:'portion'}]:[];
+    assert.equal(drinksFromItems([item({ name: 'Reference beverage', food_category: category,micronutrients:[{nutrientId:1057,value:34,unitName:'MG',basis:'portion'},...alcohol] })]).length, 1, category);
   }
   assert.equal(isDrinkItem({ name: 'product', food_category: 'Carbonated Soda' }), true);
   assert.equal(isDrinkItem({ name: 'product', food_category: 'Sweetwater candies' }), false);
@@ -166,7 +167,7 @@ test('historical Pepsi Zero and Evian water without categories are drinks; the P
 });
 
 test('alcohol keeps caffeine only when its name contains a caffeine source',()=>{
- const make=(name,category,value)=>({id:'drink',name,food_category:category,portion_text:'220 ml',portion_grams:220,micronutrients:[{nutrientId:1057,nutrientName:'Caffeine',unitName:'MG',basis:'portion',value}]});
+ const make=(name,category,value)=>({id:'drink',name,food_category:category,portion_text:'220 ml',portion_grams:220,micronutrients:[{nutrientId:1057,nutrientName:'Caffeine',unitName:'MG',basis:'portion',value},...(category==='Liquor and cocktails'?[{nutrientId:1018,value:10,unitName:'G',basis:'portion'}]:[])]});
  const [tiki]=drinksFromItems([make('Lime and rum tiki cocktail','Liquor and cocktails',15)]);
  assert.equal(tiki.caffeineMg,0);assert.notEqual(tiki.kind,'caffeine');
  assert.equal(drinksFromItems([make('Rum and coke','Liquor and cocktails',20)])[0].caffeineMg,20);
@@ -177,8 +178,8 @@ test('alcohol keeps caffeine only when its name contains a caffeine source',()=>
 test('alcohol respects caffeine exclusions and zero measurements while capping intake only',()=>{
  const alcoholic=(name,micronutrients)=>item({name,food_category:'Liquor and cocktails',portion_text:'330 ml',micronutrients});
  const caffeine=value=>({nutrientId:1057,unitName:'MG',basis:'portion',value});
- assert.equal(drinksFromItems([alcoholic('herbal tea cocktail',[caffeine(20)])])[0].caffeineMg,0);
- assert.equal(drinksFromItems([alcoholic('rum and cocacola',[caffeine(0)])])[0].caffeineMg,0);
+ assert.equal(drinksFromItems([alcoholic('herbal tea cocktail',[caffeine(20),{nutrientId:1018,value:10,unitName:'G',basis:'portion'}])])[0].caffeineMg,0);
+ assert.equal(drinksFromItems([alcoholic('rum and cocacola',[caffeine(0),{nutrientId:1018,value:10,unitName:'G',basis:'portion'}])])[0].caffeineMg,0);
  const [strong]=drinksFromItems([alcoholic('Strong cocktail',[{nutrientId:1018,unitName:'G',basis:'portion',value:630}])]);
  assert.equal(strong.amount,500);assert.equal(strong.alcoholG,630);
 });

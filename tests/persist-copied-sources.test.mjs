@@ -26,7 +26,7 @@ test('current nullable matcher callers always pass the reason and copies bypass 
  const expected=['src/lib/worker/jobs/recompute.ts','src/lib/worker/jobs/correct.ts','src/lib/pipeline/persist.ts'];
  for(const file of expected){const source=fs.readFileSync(new URL('../'+file,import.meta.url),'utf8');assert.match(source,/scaleNutrition\(match\.food,[^;]*match\.unavailable\)/,file);}
  const persist=fs.readFileSync(new URL('../src/lib/pipeline/persist.ts',import.meta.url),'utf8');
- const copy=persist.slice(persist.indexOf('if(copied){'),persist.indexOf('}else{',persist.indexOf('if(copied){')));
+ const copy=persist.slice(persist.indexOf('if(copied){'),persist.indexOf('}else',persist.indexOf('if(copied){')));
  assert.ok(copy.includes('source_ref:copied.source_ref'));assert.ok(!copy.includes('scaleNutrition('));assert.ok(!copy.includes('unavailable:'));
  assert.ok(!/copied\s*\?\s*\{\s*food\s*:\s*null/.test(persist));
 });

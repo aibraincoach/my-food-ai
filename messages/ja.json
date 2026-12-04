@@ -164,7 +164,8 @@
     "sourceEntered": "入力した値",
     "sourcePartial": "{food}の一部の栄養素：出典が記録されていません",
     "sourceUnrecorded": "出典が記録されていない食品：{foods}",
-    "caffeineUnavailable": "カフェイン量は不明"
+    "caffeineUnavailable": "カフェイン量は不明",
+    "sourceRecipe": "レシピ"
   },
   "metadata": {
     "description": "食べたものを、写真、文章、または音声で記録できます。目標や評価なしで、栄養を確認できます。"
@@ -646,7 +647,8 @@
     "itemCaffeineUnavailable": "{name} · カフェイン量は不明",
     "confirmPhotoRemoval": "この写真を削除し、残りの写真から食事を再解析しますか？",
     "confirmPhotoRemovalAction": "確認",
-    "lastFoodPhoto": "食事の写真を少なくとも1枚残してください。"
+    "lastFoodPhoto": "食事の写真を少なくとも1枚残してください。",
+    "alcoholIncomplete": "アルコールの合計は一部のみです。量が不明な飲み物は含まれていません。"
   },
   "postMenu": {
     "captionSaveFailed": "説明を保存できませんでした。",

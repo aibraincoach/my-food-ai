@@ -250,3 +250,9 @@ Adds the durable uncorrected removal-analysis base and service-only fenced wrapp
 ## 0095 removal identification facts — UNAPPLIED, source under review
 
 Extends the single removal rebuild entry point after 0090 and 0092. It calls 0090's private shared fact writer under the same post-before-job locks and transaction, requires typed identification on fresh bases, and preserves the 8-argument RPC and service-only grant. It has no dependency on 0094 (follow visibility in a separate PR). The guarded down restores the original 0092 body before 0090 can roll back. Production sequencing and gap checks require the exact planner/PM packet; no reapplication of 0092 is needed.
+
+## 0097 unknown item alcohol — NOT APPLIED
+
+Extends the 0088 intake constraint so an item-linked alcohol row may have a null amount, retaining independently measured caffeine without inventing alcohol or counting alcoholic liquid as water. Sheet alcohol still requires 1–500 g; the water and caffeine rules stay the same. No data is rewritten. Migration 0096 is reserved by the rematch PR; authored local replay includes 0097 after it.
+
+Apply before the #1508 app deployment, only after the planner confirms its snapshot/apply/read-back packet and the PM orders production. Snapshot the constraint definition and alcohol/total row counts; read back the new definition, nullable amount column and unchanged counts. Lock timeout is 1 second and statement timeout is 5 seconds. The down step restores the exact 0088 rule and refuses to run while any unknown alcohol row exists; it never deletes rows or invents a gram. Rollback needs its own order.
