@@ -23,7 +23,7 @@ for(const [name,ref,label]of [['Label meal','label','the package label you photo
  }finally{checked(await db.from('posts').delete().eq('id',post.id));}
 });
 test('current nullable matcher callers always pass the reason and copies bypass scaling',()=>{
- const expected=['src/lib/worker/jobs/recompute.ts','src/lib/worker/jobs/correct.ts','src/lib/intake/identify-drinks.ts','src/lib/pipeline/persist.ts'];
+ const expected=['src/lib/worker/jobs/recompute.ts','src/lib/worker/jobs/correct.ts','src/lib/intake/identify-drinks.ts','src/lib/nutrition/fresh-match.ts'];
  for(const file of expected){const source=fs.readFileSync(new URL('../'+file,import.meta.url),'utf8');assert.match(source,/scaleNutrition\(match\.food,[^;]*match\.unavailable\)/,file);}
  const persist=fs.readFileSync(new URL('../src/lib/pipeline/persist.ts',import.meta.url),'utf8');
  const copy=persist.slice(persist.indexOf('if(copied){'),persist.indexOf('}else{',persist.indexOf('if(copied){')));

@@ -224,6 +224,20 @@ Each file below is represented in production's current surviving state; later re
 - `0051_approximation_summary.sql`
 - `0052_estimate_summary.sql`
 
+## 0090 — nutrition resolution facts and diagnostic retention (held)
+
+File-only in PR #1491; not applied by this ledger. Requires the applied 0082/0084/0087 writer chain and a separate exact PM apply order. The migration pins all 16 nutrition writers before adding item_nutrition.resolution, posts.open_identify_failed and the fenced persistence wrapper. No backfill. App merge follows successful apply/read-back; this app calls the text-summary overloads retained by 0084.
+
+Snapshot the existing columns and affected pg_get_functiondef/ACLs, including retention_trace_candidates, before the ordered apply. Read back the columns, wrapper ACL, writer pins, and plain 30-day retention body. Limits remain 5 seconds per statement and 1 second for locks. Constraint validation can time out safely on a large table; stop rather than retry or raise limits without a new order.
+
+Rollback requires a separate order and app rollback first. It is destructive: it drops both new columns and facts written after apply. The down guard pins the changed writers and the new retention function; down restores the 0072 retention definition (45 days, USDA and failed-open exceptions only), never the removed 0086 MEXT exception. The initial rehearsal using the obsolete 0086 snapshot is superseded by corrected-chain proof.
+
+## 0091 — three daily capped retention schedules (held)
+
+File-only in PR #1491; not applied by this ledger. Requires only 0071–0073, so the PM may order it independently before 0090. Stable schedule names are my-food-ai-retention-cron-runs, my-food-ai-retention-model-calls and my-food-ai-retention-jobs; one batch daily, caps 5000/1000/1000. Each command has transaction-local 5-second statement and 1-second lock limits.
+
+Before apply, snapshot cron.job, read the three dry-run counts, and make the required private backup of traces the first runs would delete. Read back exactly these three additional schedules alongside existing jobs. The down file unschedules only these names and preserves audit counts; deleted rows require their separate backup/restore process. Check retention_summary only under a separate subsequent order.
+
 ## Audit evidence
 
 Private read-only catalog snapshots and comparison output are retained under `run15-core/uploads/run15/`: migration-production-catalog.json, migration-local-catalog.json, main-migration-audit.json and migration-extra-production.json. They are excluded from the PM archive. This Markdown records the sanitized results. SQL used read-only transactions and read-only connection defaults; no worker RPC, migration, provider or backfill was invoked. The owned local PostgreSQL process briefly reopened for catalog comparison and was stopped afterward.
@@ -231,3 +245,24 @@ Private read-only catalog snapshots and comparison output are retained under `ru
 ## 0092 remove one food photo — NOT APPLIED
 
 Adds the durable uncorrected removal-analysis base and service-only fenced wrappers for removals and known photo additions; extends owner_remove_post_data. Existing nutrition-writer bodies remain unchanged. Local apply/contract/down/reapply PASS on production-shaped disposable DB,188 existing functions unchanged excluding the intentionally replaced removal function. The Dec 4 guard amendment requires the two existing text callees and permits 0084's structured overloads. It preserves all three 0092 function bodies and their grants; text messages remain valid. Fresh replay may apply 0084/0087 first. See docs/1484-remove-food-photo.md. No production authority.
+
+
+## 0095 removal identification facts — UNAPPLIED, source under review
+
+Extends the single removal rebuild entry point after 0090 and 0092. It calls 0090's private shared fact writer under the same post-before-job locks and transaction, requires typed identification on fresh bases, and preserves the 8-argument RPC and service-only grant. It has no dependency on 0094 (follow visibility in a separate PR). The guarded down restores the original 0092 body before 0090 can roll back. Production sequencing and gap checks require the exact planner/PM packet; no reapplication of 0092 is needed.
+
+## 0096: operator rematch nutrition facts
+
+The unapplied 0078 rematch migration is renumbered to 0096; never apply the old
+0078 file. It follows 0087, 0090 and 0095 in a fresh replay. It requires the
+0090 fact writer, the exact pinned body of persist_analysis_initial(uuid,jsonb,text),
+and absence of persist_operator_rematch. It creates private write_item_nutrition
+(uuid,jsonb) with no grants, replaces only the nutrition INSERT in that fresh
+writer with a helper call, and creates the service-only rematch entry point.
+The other fifteen writers are unchanged; their later consolidation is #1537.
+Both callers retain their existing post/job fencing. Rematch now stores record
+description, type, resolution and nutrient columns through the same decoder.
+Apply only after chain A and the planner's exact-head review, with snapshot,
+read-back and restore. Restore is supabase/rollbacks/0096_hot_pot_rematch.down.sql;
+it checks the replaced bodies before restoring the exact 0090 fresh writer.
+The 24-post production rematch remains skipped; these changes do not authorize it.

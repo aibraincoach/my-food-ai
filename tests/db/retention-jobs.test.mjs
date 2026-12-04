@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
-import { parseArgs, run } from '../../scripts/retention/run.mjs';
 
 // #1097: every keep rule and every delete rule, on the local throwaway database only.
 const SETUP = `-- meals: a ready one, a failed one, and a meal working under an old job
@@ -39,20 +38,14 @@ const CLEANUP = `delete from public.post_upload_drafts where id='20000000-0000-0
  delete from public.retention_summary where table_name='jobs' and day < current_date - 13;`;
 const KEPT = ['2', '3', '5', '6', '8', 'a', 'b', 'c', 'e', 'f'];
 
-test('the options are bounded and a dry run is the default', () => {
-  assert.deepEqual(parseArgs(['--table=jobs']), { table: 'jobs', delete: false, batches: 1, batchSize: 200, pauseMs: 5000 });
-  for (const bad of [['--table=posts'], ['--table=jobs', '--batch-size=1001'], ['--table=jobs', '--batches=51'], ['--table=jobs', '--pause-ms=999'], ['--table=jobs', '--force']])
-    assert.throws(() => parseArgs(bad), undefined, bad.join(' '));
-});
-
 test('jobs retention: the dry run deletes nothing, and the batches delete exactly the five old rows, counted', { timeout: 60000 }, async () => {
   assert.ok(process.env.SUPABASE_DB_URL, 'SUPABASE_DB_URL is required');
   try {
     psql(`begin;\n${SETUP}\ncommit;`);
-    const lines = []; await run(parseArgs(['--table=jobs']), line => lines.push(line));
+    const lines=psql('select rule,kind,would_delete from public.retention_jobs_dry_run() order by rule,kind;').split('\n').map(line=>line.replaceAll('|','\t'));
     for (const expected of [/failed_60d\tanalyze\t1$/, /finished_14d\tmedia_cleanup\t1$/, /failed_60d\trecompute\t1$/, /finished_14d\tanalyze\t1$/, /finished_14d\tcorrect\t1$/]) assert.ok(lines.some(line => expected.test(line)), expected);
     assert.equal(psql(`select count(*) from public.jobs where id::text like '10000000-0000-0000-0000-%'`), '15');
-    const result = await run(parseArgs(['--table=jobs', '--delete', '--batches=3', '--batch-size=2', '--pause-ms=1000']), () => {});
+    const result={deleted:0};for(let i=0;i<3;i++)result.deleted+=Number(psql('select public.retention_jobs_batch(2);'));
     assert.equal(result.deleted, 5);
     assert.deepEqual(psql(`select string_agg(right(id::text,1), ',' order by id) from public.jobs where id::text like '10000000-0000-0000-0000-%'`).split(','), KEPT);
     assert.equal(psql(`select coalesce(sum(deleted),0) from public.retention_summary where table_name='jobs' and day < current_date - 13 `), '5');

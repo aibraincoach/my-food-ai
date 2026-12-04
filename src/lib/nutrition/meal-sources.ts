@@ -1,4 +1,4 @@
-
+import {sharedPotMarker} from './hot-pot';
 export const MEAL_SOURCE_KINDS = ['usda','off','saved','label','estimate','mext','entered','amount','unrecorded','partial'] as const;
 export type MealSourceKind = typeof MEAL_SOURCE_KINDS[number];
 type SourceItem = {name:string;source_ref?:string|null;micronutrients?:unknown};
@@ -12,6 +12,7 @@ export function mealSources(items:readonly SourceItem[]):MealSource[] {
   const ref=item.source_ref;
   let kind:MealSourceKind;
   if(ref==null)kind='unrecorded';
+  else if(sharedPotMarker(ref))continue; // A policy zero is not an external food record.
   else if(/^\d+$/.test(ref))kind='usda';
   else if(/^off:.+/.test(ref))kind='off';
   else if(/^barcode-own:.+/.test(ref))kind='saved';

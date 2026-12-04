@@ -1,12 +1,13 @@
+import {resolveFreshNutrition} from '@/lib/nutrition/fresh-match';
+import type {NutritionResolution} from '@/lib/nutrition/resolution';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {CurrentItem,NutritionLike,StoredNutrient} from '@/lib/nutrition/totals';
 import {analyzePost} from '@/lib/pipeline/analyze';
-import {nutritionResolutionBudget,resolveFoodMatchDetailed} from '@/lib/fdc/match';
+import {nutritionResolutionBudget} from '@/lib/fdc/match';
 import {resolveNutritionItems} from '@/lib/fdc/resolve-items';
-import {scaleNutrition} from '@/lib/fdc/nutrients';
 import {ioError} from '@/lib/worker/errors';
-export type RemovalBaseRow=Pick<CurrentItem,'name'|'portion_text'|'portion_grams'|'box'|'mask_path'> & {nutrition:NutritionLike & {micronutrients:StoredNutrient[];source_ref:string|null;food_category?:string|null}};
-export type RemovalAnalysisBase={food_photo_ids:string[];rows:RemovalBaseRow[]};
+export type RemovalBaseRow=Pick<CurrentItem,'name'|'portion_text'|'portion_grams'|'box'|'mask_path'> & {nutrition:NutritionLike & {micronutrients:StoredNutrient[];source_ref:string|null;food_category?:string|null;resolution?:NutritionResolution|null;record_description?:string|null;record_data_type?:string|null}};
+export type RemovalAnalysisBase={food_photo_ids:string[];rows:RemovalBaseRow[];identification?:{model:string|null;host:string|null;openFailed:boolean;isLabel:boolean}};
 export function readRemovalAnalysisBase(value:unknown,foodIds:string[]):RemovalAnalysisBase|null{
  if(value==null)return null;
  const base=value as Partial<RemovalAnalysisBase>;
@@ -23,12 +24,12 @@ export async function freshRemovalAnalysisBase(admin:SupabaseClient,postId:strin
  const budget=nutritionResolutionBudget();
  const {data:post,error,status}=await admin.from('posts').select('caption').eq('id',postId).abortSignal(budget).single();if(error)throw ioError('Removal context could not be read.',error,status);
  const rows=await resolveNutritionItems(candidates,budget,async(item,_index,signal)=>{
-  let nutrition:RemovalBaseRow['nutrition'];
+  let nutrition:RemovalBaseRow['nutrition'],grams=item.portionGrams;
   if(named.labelNutrition)nutrition=named.labelNutrition as unknown as RemovalBaseRow['nutrition'];
-  else{const match=await resolveFoodMatchDetailed(admin,item.name,post.caption??'',signal,{approximate:true});const n=scaleNutrition(match.food,item.portionGrams,match.unavailable);nutrition={calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients as StoredNutrient[],source_ref:n.sourceRef,food_category:n.foodCategory??null};}
-  return {name:item.name,portion_text:item.portionText,portion_grams:item.portionGrams,box:item.box,mask_path:item.mask_path,nutrition};
+  else{const fresh=await resolveFreshNutrition(admin,item,{caption:post.caption??'',names:candidates.map(row=>row.name),items:candidates},signal);nutrition=fresh.nutrition;grams=fresh.grams;}
+  return {name:item.name,portion_text:item.portionText,portion_grams:grams,box:item.box,mask_path:item.mask_path,nutrition};
  });
- return {food_photo_ids:[...foodIds].sort(),rows};
+ return {food_photo_ids:[...foodIds].sort(),rows,identification:{model:named.labelNutrition?null:named.identification?.model??null,host:named.labelNutrition?null:named.identification?.host??null,openFailed:!named.labelNutrition&&Boolean(named.identification?.openFailed),isLabel:Boolean(named.labelNutrition)}};
 }
 
 export function removalBaseItems(base:RemovalAnalysisBase):CurrentItem[]{

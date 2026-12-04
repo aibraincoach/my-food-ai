@@ -1,3 +1,4 @@
+import {fixtureCache} from './fixtures/fdc-cache-envelope.mjs';
 import {queueStagedPhotoCleanup} from '../src/lib/media/staged-photo.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import{randomUUID}from'node:crypto';import{readFile}from'node:fs/promises';import{createClient}from'@supabase/supabase-js';import{signInAsTestUser,signInTestClient}from'../scripts/lib/session.mjs';
 const checked=r=>{assert.ifError(r.error);return r.data;};
@@ -6,14 +7,14 @@ test('actual food HTTP publishing keeps Auth/caps, resolves nutrition and retrie
  const admin=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false}}),{user}=await signInTestClient(1),{user:other}=await signInTestClient(2),cookie=await signInAsTestUser(1),otherCookie=await signInAsTestUser(2),origin=process.env.APP_URL;
  const hour=new Date();hour.setUTCMinutes(0,0,0);const bucket=hour.toISOString(),owners=[user.id,other.id],operations=[],posts=[],readings=[],paths=[],stages=[];
  const capPrior=checked(await admin.from('user_call_hits').select('*').in('user_id',owners).eq('route','post').eq('hour',bucket));
- const query='croissant',cacheKey='fdc-search-v3:'+query,cachePrior=checked(await admin.from('fdc_cache').select('*').eq('query',cacheKey));
+ const query='croissant',cacheKey='fdc-search-v4:'+query,cachePrior=checked(await admin.from('fdc_cache').select('*').eq('query',cacheKey));
  const food={fdcId:990043,description:'Croissant fixture',foodCategory:'Baked Products',dataType:'SR Legacy',foodNutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:406},{nutrientId:1003,nutrientName:'Protein',unitName:'G',value:8}]};
  const labelGtin='00016000275683',correctionPrior=checked(await admin.from('barcode_corrections').select('*').eq('gtin',labelGtin).eq('user_id',user.id));
  const request=(body,auth=cookie)=>fetch(origin+'/api/posts/food',{method:'POST',headers:{Cookie:auth,'Content-Type':'application/json'},body:JSON.stringify(body)});
  const cancel=(body,auth=cookie)=>fetch(origin+'/api/posts/food',{method:'DELETE',headers:{Cookie:auth,'Content-Type':'application/json'},body:JSON.stringify(body)});
  const base=()=>({time_zone:'UTC',operation_id:randomUUID(),owner_id:user.id,fdc_id:food.fdcId,query,eaten_at:new Date().toISOString()});
  try{
-  checked(await admin.from('fdc_cache').upsert({query:cacheKey,response:{kind:'fdc-search-v3',query,payload:{foods:[food]}}},{onConflict:'query'}));
+  checked(await admin.from('fdc_cache').upsert({query:cacheKey,response:fixtureCache({kind:'fdc-search-v3',query,payload:{foods:[food]}})},{onConflict:'query'}));
   for(const id of owners)checked(await admin.from('user_call_hits').upsert({user_id:id,route:'post',hour:bucket,hits:0},{onConflict:'user_id,route,hour'}));
   assert.equal((await request(base(),'')).status,401);
   const capped=base();operations.push(capped.operation_id);checked(await admin.from('user_call_hits').upsert({user_id:user.id,route:'post',hour:bucket,hits:40},{onConflict:'user_id,route,hour'}));assert.equal((await request(capped)).status,429);assert.equal(checked(await admin.from('food_post_operations').select('operation_id').eq('operation_id',capped.operation_id)).length,0);
@@ -31,7 +32,7 @@ test('actual food HTTP publishing keeps Auth/caps, resolves nutrition and retrie
   const foreign={...body};delete foreign.owner_id;assert.equal((await request(foreign,otherCookie)).status,404);
   assert.equal((await request({...body,fdc_id:990044})).status,409);
   checked(await admin.from('posts').delete().eq('id',id).eq('user_id',user.id));assert.equal((await request(body)).status,410);
-  checked(await admin.from('fdc_cache').upsert({query:cacheKey,response:{kind:'fdc-search-v3',query,payload:{foods:[food]}}},{onConflict:'query'}));
+  checked(await admin.from('fdc_cache').upsert({query:cacheKey,response:fixtureCache({kind:'fdc-search-v3',query,payload:{foods:[food]}})},{onConflict:'query'}));
   const cancelled=base();operations.push(cancelled.operation_id);
   assert.equal((await cancel(cancelled,otherCookie)).status,404);
   assert.equal((await cancel(cancelled)).status,200);

@@ -1,3 +1,4 @@
+import {fixtureCache} from './fixtures/fdc-cache-envelope.mjs';
 // node --import tsx --env-file=.env.local --test tests/drink-post.test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -41,12 +42,12 @@ test("cola tile keeps cola nutrition and server caffeine in the atomic write", a
       return {
         select() { return this; }, eq(_column, value) { key = value; return this; },
         async maybeSingle() {
-          assert.equal(key, "fdc-search-v3:beverages, carbonated, cola, regular");
-          return { data: { response: { kind: "fdc-search-v3", query: "beverages, carbonated, cola, regular", payload: { foods: [{
+          assert.equal(key, "fdc-search-v4:beverages, carbonated, cola, regular");
+          return { data: { response: fixtureCache({ kind: "fdc-search-v3", query: "beverages, carbonated, cola, regular", payload: { foods: [{
             fdcId: 1234, description: "Beverages, carbonated, cola, regular", dataType: "SR Legacy",
             foodNutrients: [{ nutrientId: 1008, nutrientName: "Energy", unitName: "KCAL", value: 42 },
               { nutrientId: 1057, nutrientName: "Caffeine", unitName: "MG", value: 10 }],
-          }] } } }, error: null };
+          }] } }) }, error: null };
         },
       };
     },
@@ -191,7 +192,7 @@ test("real route logs 250 ml water and 240 ml coffee; hydration excludes drink i
   const ids = [];
   const checked=r=>{assert.ifError(r.error);return r.data;};
   const queries=['Coffee, brewed from grounds, prepared with tap water','Beverages, carbonated, cola, regular'];
-  const fixtures=queries.map((description,i)=>{const query=description.toLowerCase();return {query:'fdc-search-v3:'+query,response:{kind:'fdc-search-v3',query,payload:{foods:[{fdcId:9900380+i,description,dataType:'SR Legacy',foodNutrients:[{nutrientId:1008,value:i?42:1},{nutrientId:1003,value:0},{nutrientId:1004,value:0},{nutrientId:1005,value:0}]}]}}};});
+  const fixtures=queries.map((description,i)=>{const query=description.toLowerCase();return {query:'fdc-search-v4:'+query,response:fixtureCache({kind:'fdc-search-v3',query,payload:{foods:[{fdcId:9900380+i,description,dataType:'SR Legacy',foodNutrients:[{nutrientId:1008,value:i?42:1},{nutrientId:1003,value:0},{nutrientId:1004,value:0},{nutrientId:1005,value:0}]}]}})};});
   const prior=checked(await admin.from('fdc_cache').select('*').in('query',fixtures.map(row=>row.query)));
   const read = async (path, second = false) => {
     const response = await fetch(`${origin}${path}`, { headers: { Cookie: second ? secondCookie : cookie }, signal: AbortSignal.timeout(30000) });

@@ -648,7 +648,8 @@
     "itemCaffeineUnavailable": "{name} · カフェイン量は不明",
     "confirmPhotoRemoval": "この写真を削除し、残りの写真から食事を再解析しますか？",
     "confirmPhotoRemovalAction": "確認",
-    "lastFoodPhoto": "食事の写真を少なくとも1枚残してください。"
+    "lastFoodPhoto": "食事の写真を少なくとも1枚残してください。",
+    "sharedNotCounted": "共有のため、摂取量に含めていません"
   },
   "postMenu": {
     "captionSaveFailed": "説明を保存できませんでした。",
@@ -906,7 +907,8 @@
     "postDetail": "投稿の詳細",
     "closePostDetail": "投稿の詳細を閉じる",
     "previousPost": "前の投稿",
-    "nextPost": "次の投稿"
+    "nextPost": "次の投稿",
+    "highTotalNote": "この日の合計がとても高くなっています。一部の食品が二重に数えられている可能性があります。"
   },
   "search": {
     "title": "検索",

@@ -1,6 +1,7 @@
 import type {NutritionTranslator} from '@/i18n/nutrition';
 import {isLocale,type Locale} from '@/i18n/locales';
 import {formatEnergy,formatNutrient} from '@/i18n/format';
+import {sharedPotMarker} from './hot-pot';
 import {unavailableSentence} from "@/lib/fdc/unavailable";
 import {foodApproximation,storedEstimateFood} from "@/lib/fdc/approximation-metadata";
 import { ApiError, ioError } from "@/lib/worker/errors";
@@ -134,7 +135,7 @@ export interface StoredNutrient {
 }
 
 // Sum available micronutrients, distinguishing unavailable values from measured zero.
-export function sumMicronutrients(items: {name?:string;micronutrients:StoredNutrient[]}[], options: {withNutrientIds?:boolean} = {}): {name:string;unit:string;value:number|null;unavailable?:string[];nutrientId?:number}[] {
+export function sumMicronutrients(items: {name?:string;source_ref?:string|null;micronutrients:StoredNutrient[]}[], options: {withNutrientIds?:boolean} = {}): {name:string;unit:string;value:number|null;unavailable?:string[];nutrientId?:number}[] {
   const identities=new Map<string,{name:string;unit:string;nutrientId?:number}>();
   const contributions=items.map(item=>{
     const map=new Map<string,number|null>();
@@ -150,7 +151,7 @@ export function sumMicronutrients(items: {name?:string;micronutrients:StoredNutr
   return [...identities].map(([key,identity])=>{
     let value=0,known=0;const omitted=new Set<string>();
     for(const [index,map] of contributions.entries()){
-      const amount=map.get(key);
+      const amount=sharedPotMarker(items[index].source_ref)?0:map.get(key);
       if(amount==null)omitted.add(items[index].name??UNNAMED_ITEM);else {value+=amount;known++;}
     }
     return {...identity,value:known&&Number.isFinite(value)?value:null,...(omitted.size?{unavailable:[...omitted]}:{})};
@@ -158,6 +159,7 @@ export function sumMicronutrients(items: {name?:string;micronutrients:StoredNutr
 }
 
 export interface CurrentItem extends NutritionLike {
+  resolution?: import('./resolution').NutritionResolution|null;
   gtin?: string | null;
   not_eaten_grams?: number | null;
   not_eaten_calories?:number|null;
@@ -177,6 +179,7 @@ export interface CurrentItem extends NutritionLike {
 }
 
 export type NutritionRow = NutritionLike & {
+  resolution?: import('./resolution').NutritionResolution|null;
   post_item_id: string;
   micronutrients: StoredNutrient[];
   source_ref: string | null;
@@ -232,7 +235,7 @@ export async function getCurrentItems(supabase: SupabaseClient, postId: string, 
   if(error)throw ioError("Current items could not be read.",error,status);
   if (!data?.length) return [];
   const { data: nutrition, error: nutritionError, status: nutritionStatus } = await supabase.from("item_nutrition")
-    .select("post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category")
+    .select("post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,resolution")
     .in("post_item_id", data.map((item) => item.id));
   if (nutritionError) throw ioError("Nutrition could not be read.", nutritionError, nutritionStatus);
   const byId = new Map((nutrition as NutritionRow[] | null ?? []).map((row) => [row.post_item_id, row]));
@@ -249,7 +252,7 @@ export async function getCurrentItems(supabase: SupabaseClient, postId: string, 
 }
 
 export const CURRENT_ITEM_COLUMNS = "id,post_id,name,portion_text,portion_grams,box,mask_path,source,gtin,supersedes,not_eaten_grams,not_eaten_calories,count_text,not_eaten_count_text";
-export const CURRENT_NUTRITION_COLUMNS = "post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category";
+export const CURRENT_NUTRITION_COLUMNS = "post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,resolution";
 type BatchedItem = Omit<CurrentItem, keyof NutritionLike | 'micronutrients' | 'source_ref'> & {
   post_id: string; item_nutrition?: NutritionRow | NutritionRow[] | null;
 };

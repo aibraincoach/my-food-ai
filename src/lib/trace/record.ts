@@ -6,6 +6,7 @@ type Details = { text?: unknown; usage?: { input_tokens?: number; output_tokens?
 
 const SENSITIVE_KEY = /image_url|audio|raster|mask|authorization|api[_-]?key|token$|secret|pass(word|wd|phrase)|pwd|cookie/i;
 export const TRACE_WRITE_TIMEOUT_MS = 3000;
+export const TRACE_TEXT_LIMIT = 512;
 
 // Credentials typed into free text (a caption, a transcript, a model reply) have no key name to filter on.
 function redactCredentials(text: string): string {
@@ -37,7 +38,7 @@ export function traceText(value: unknown): string {
     }
     return entry;
   });
-  return (safe ?? "").slice(0, 60000);
+  return (safe ?? "").slice(0, TRACE_TEXT_LIMIT);
 }
 
 export async function recordCall<T>(kind: CallKind, requestText: unknown, fn: () => Promise<T>, describe: (value: T) => Details = (value) => ({ text: value }), identity?: { model: string | null; host: string }): Promise<T> {

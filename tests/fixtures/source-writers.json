@@ -84,6 +84,16 @@
       "form": "old null read only",
       "ref": null,
       "key": "sourceUnrecorded"
+    },
+    {
+      "form": "shared-pot broth policy marker",
+      "ref": "shared-pot:v1:{\"kind\":\"broth\",\"original\":null}",
+      "key": null
+    },
+    {
+      "form": "shared-pot sauce policy marker with stored MEXT history",
+      "ref": "shared-pot:v1:{\"kind\":\"sauce\",\"original\":{\"source_ref\":\"mext:01088\"}}",
+      "key": null
     }
   ],
   "inventory": {
@@ -174,6 +184,21 @@
         "expression": "\"label\""
       },
       {
+        "file": "src/lib/nutrition/fresh-match.ts",
+        "kind": "property",
+        "expression": "n.sourceRef"
+      },
+      {
+        "file": "src/lib/nutrition/hot-pot.ts",
+        "kind": "property",
+        "expression": "null"
+      },
+      {
+        "file": "src/lib/nutrition/hot-pot.ts",
+        "kind": "property",
+        "expression": "PREFIX+JSON.stringify({kind,original:originalSharedNutrition(original)})"
+      },
+      {
         "file": "src/lib/nutrition/portion.ts",
         "kind": "property",
         "expression": "n.sourceRef"
@@ -202,11 +227,6 @@
         "file": "src/lib/pipeline/persist.ts",
         "kind": "property",
         "expression": "copied.source_ref as string|null??null"
-      },
-      {
-        "file": "src/lib/pipeline/persist.ts",
-        "kind": "property",
-        "expression": "scaled.sourceRef"
       },
       {
         "file": "src/lib/pipeline/persist.ts",
@@ -241,6 +261,11 @@
       {
         "file": "src/lib/worker/jobs/recompute.ts",
         "kind": "property",
+        "expression": "null"
+      },
+      {
+        "file": "src/lib/worker/jobs/recompute.ts",
+        "kind": "property",
         "expression": "n.sourceRef"
       },
       {
@@ -252,11 +277,6 @@
         "file": "src/lib/worker/jobs/recompute.ts",
         "kind": "property",
         "expression": "item.source_ref"
-      },
-      {
-        "file": "src/lib/worker/removal-analysis-base.ts",
-        "kind": "property",
-        "expression": "n.sourceRef"
       },
       {
         "file": "src/lib/worker/replay-food-base.ts",
@@ -381,11 +401,6 @@
         "sha256": "37a703763d703c5361475bf1a4de7bacd2ed6dbb8ce17276010ae179becdf5e8"
       },
       {
-        "file": "supabase/migrations/0086_mext_trace_reference.sql",
-        "sourceRefLines": 2,
-        "sha256": "b9c51fc225dab0572c56044596edb22ad980b160ec055e389f21ea7e4641e2cc"
-      },
-      {
         "file": "supabase/migrations/0087_item_record_description.sql",
         "sourceRefLines": 41,
         "sha256": "01764425a0283c9175003a0aae7a77350ae9dc32f12bcdd159f0927c62e21f7b"
@@ -396,9 +411,19 @@
         "sha256": "5cab437fb020881048ebdc7eee46385fd2f6defa62af1b65ae26b9359c101205"
       },
       {
+        "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+        "sourceRefLines": 40,
+        "sha256": "69648b1460821b01661bdfb0268e8d9c712e83cef29c9799b6c507fa15f2b0dd"
+      },
+      {
         "file": "supabase/migrations/0092_remove_food_photo.sql",
         "sourceRefLines": 1,
         "sha256": "478a231bd2029634e28454d06863cf4bfb4c01070ef574f1e8f3993106df2e7b"
+      },
+      {
+        "file": "supabase/migrations/0096_hot_pot_rematch.sql",
+        "sourceRefLines": 3,
+        "sha256": "3c66a606ae8e0991c3965ef646fe6dd07bc71c6a4d59ae044657ac99ecda48ac"
       },
       {
         "file": "scripts/numbers/02-inventory.sql",
@@ -453,7 +478,7 @@
       {
         "file": "scripts/numbers/26-owner-study.sql",
         "sourceRefLines": 5,
-        "sha256": "0a235282bd1efcf7b88480063663dbbe4cfe12276562a6bd719ddfd48debb983"
+        "sha256": "2378ea755b3fbc591704313279572eacbdf258f52d800557fdb81b1cbbc88618"
       },
       {
         "file": "scripts/numbers/27-set-record.sql",

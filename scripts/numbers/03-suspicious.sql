@@ -18,11 +18,11 @@ with items as (
   select distinct on (fdc_id) fdc_id, description from (
     select (f->>'fdcId') as fdc_id, f->>'description' as description, 'fdc_cache search' as found_in
     from public.fdc_cache c
-    cross join lateral jsonb_array_elements(case when jsonb_typeof(coalesce(c.response->'payload'->'foods', c.response->'foods')) = 'array'
-                                             then coalesce(c.response->'payload'->'foods', c.response->'foods') else '[]'::jsonb end) f
+    cross join lateral jsonb_array_elements(case when c.response->>'kind'='fdc-search-v4' and jsonb_typeof(c.response->'payload'->'foods') = 'array'
+                                             then c.response->'payload'->'foods' else '[]'::jsonb end) f
     union all
-    select coalesce(c.response->'payload'->>'fdcId', c.response->>'fdcId'), coalesce(c.response->'payload'->>'description', c.response->>'description'), 'fdc_cache detail'
-    from public.fdc_cache c where c.query like 'fdc-detail:%'
+    select c.response->'payload'->>'fdcId', c.response->'payload'->>'description', 'fdc_cache detail'
+    from public.fdc_cache c where c.query like 'fdc-detail-v2:%'
   ) d
   where fdc_id in (select source_ref from items where source_ref ~ '^[1-9][0-9]*$') and description is not null
   order by fdc_id, found_in, description

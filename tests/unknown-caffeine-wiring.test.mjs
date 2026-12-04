@@ -66,6 +66,7 @@ for(const locale of ['en','ja']) {
    'next/link':{default:'link'},'@/lib/theme/tokens':{tokens},
    '@/lib/posts/days':{dateInZone:()=> '2026-11-29',shiftDay:(day,delta)=>new Date(Date.parse(day+'T12:00:00Z')+delta*86400000).toISOString().slice(0,10)},
    '@/components/ResultsCard':{ResultsCard:'card'},
+   '@/components/DayTotalReview':{default:'day-total-review'},
   };
   const render=component('src/components/StoryPlayer.tsx',locale,dependencies);
   const day={date:'2026-11-29',posts:[],pending:0,totals:{calories:0,protein_g:0,carbs_g:0,fat_g:0},intake:{water:0,caffeine:95,caffeineUnknown:true}};
