@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
+=======
+import {recordMetadata} from '@/lib/fdc/record-metadata';
+>>>>>>> 8cbfbe47 (Share fresh hot-pot resolution with food-photo rebuilds)
 import {repairSavedCopy} from '@/lib/posts/saved-copy-repair';
 import {replayFoodBase} from '@/lib/worker/replay-food-base';
 import {freshRemovalAnalysisBase,readRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
@@ -83,7 +87,7 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
       const match = await matchFood(item.name,context.caption??"",signal,{approximate:true,portionText:item.portion_text,mealNames:potContext.names});
       const n = scaleNutrition(match.food, portion.grams, match.unavailable);
       return {
-        record_description:match.food?.description??null,record_data_type:match.food?.dataType??null,resolution:match.resolution??null, post_item_id: item.id,...(rematch?{portion_grams:portion.grams}:{}), calories: n.calories, protein_g: n.proteinG,
+        ...recordMetadata(match.food,n.sourceRef),resolution:match.resolution??null, post_item_id: item.id,...(rematch?{portion_grams:portion.grams}:{}), calories: n.calories, protein_g: n.proteinG,
         carbs_g: n.carbsG, fat_g: n.fatG, fibre_g: n.fibreG, sugar_g: n.sugarG,
         sodium_mg: n.sodiumMg, micronutrients: n.micronutrients, source_ref: n.sourceRef, food_category: n.foodCategory ?? null,
       };

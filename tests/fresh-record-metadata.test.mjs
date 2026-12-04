@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import {pendingNames} from '../src/lib/pipeline/pending-items.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import ts from 'typescript';import{createRequire}from'node:module';
 const real=createRequire(import.meta.url);
@@ -20,6 +21,12 @@ function harness(file,match){
  const admin={from(){return{select(){return this;},eq(){return this;},abortSignal(){return this;},single:async()=>({data:{caption:'Rice'},error:null,status:200})};},async rpc(name,args){writes.push({name,args});return{data:false,error:null};}};
  return{named,exports,admin,writes,matches};
 }
+=======
+import{freshAnalysisHarness as harness}from'./fixtures/fresh-analysis-module.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';
+const food={fdcId:7,description:'Rice, white, cooked',dataType:'SR Legacy',foodNutrients:[{nutrientId:1008,nutrientName:'Energy',value:130,unitName:'KCAL'}]};
+const facts={source:'selected',name:'Rice',matcherVersion:'fdc-reference-v9',reference:'7'};
+>>>>>>> 8cbfbe47 (Share fresh hot-pot resolution with food-photo rebuilds)
 for(const unavailable of[false,true])for(const path of['fresh','removal'])test(path+' record metadata pair, non-FDC='+unavailable,async()=>{
  const match=unavailable?{food:{...food,approximation:{kind:'estimate',basis:'Rice'}},unavailable:null,resolution:null}:{food,unavailable:null,resolution:facts};
  const h=harness(path==='fresh'?'src/lib/pipeline/persist.ts':'src/lib/worker/removal-analysis-base.ts',match);
