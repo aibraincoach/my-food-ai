@@ -98,7 +98,7 @@ export async function persistAnalysis(
       const result=await resolveWineNutrition(admin,row.wine,context.caption??null,signal);
       row.name=result.name;row.portionGrams=result.grams;row.portionText=result.portionText;
       const n=result.scaled;
-      nutrition={calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:'wine',resolution:result.resolution};
+      nutrition={...result.metadata,calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:'wine',resolution:result.resolution};
     }else{
       const match=await resolveFoodMatchDetailed(admin,row.name,context.caption??"",signal,{approximate:true});
       const scaled=scaleNutrition(match.food,row.portionGrams,match.unavailable);
