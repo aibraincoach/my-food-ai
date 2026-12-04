@@ -1,3 +1,4 @@
+import {recordMetadata} from '@/lib/fdc/record-metadata';
 import {copiedResolution,type NutritionResolution} from '@/lib/nutrition/resolution';
 import { approximationLabels } from "@/lib/fdc/approximation-metadata";
 import {writePendingNames,writePendingKcal} from './pending-items';
@@ -61,7 +62,7 @@ export async function persistAnalysis(
   const items: {
     name: string; portion_text: string | null; portion_grams: number | null;
     box: unknown; mask_path: string | null; confidence: number | null;
-    nutrition: ConsumedTotals & { fibre_g: number | null; sugar_g: number | null; sodium_mg: number | null; micronutrients: unknown; source_ref: string | null; food_category: string | null; resolution:NutritionResolution|null };
+    nutrition: ConsumedTotals & { fibre_g: number | null; sugar_g: number | null; sodium_mg: number | null; micronutrients: unknown; source_ref: string | null; food_category: string | null; resolution:NutritionResolution|null;record_description?:string|null;record_data_type?:string|null };
   }[] = [];
  await writePendingNames(admin,named.postId,rows.map(row=>row.name),jobId);
  const resolutionBudget=nutritionResolutionBudget();
@@ -85,7 +86,7 @@ export async function persistAnalysis(
       const scaled=scaleNutrition(match.food,row.portionGrams,match.unavailable);
       nutrition={calories:scaled.calories,protein_g:scaled.proteinG,carbs_g:scaled.carbsG,
         fat_g:scaled.fatG,fibre_g:scaled.fibreG,sugar_g:scaled.sugarG,sodium_mg:scaled.sodiumMg,
-        resolution:match.resolution??null,micronutrients:scaled.micronutrients,source_ref:scaled.sourceRef,food_category:scaled.foodCategory??null};
+        ...recordMetadata(match.food,scaled.sourceRef),resolution:match.resolution??null,micronutrients:scaled.micronutrients,source_ref:scaled.sourceRef,food_category:scaled.foodCategory??null};
     }
     await writePendingKcal(admin,named.postId,index,typeof nutrition.calories==='number'?nutrition.calories:null,jobId);
     return {
