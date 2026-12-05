@@ -89,3 +89,30 @@ test('camera reads only its own default audience with no write and no cache',asy
  assert.equal(r.status,200);assert.deepEqual(await r.json(),{default_visibility:'followers'});assert.equal(r.headers.get('Cache-Control'),'private, no-store');
  assert.deepEqual(h.calls.queries[0].filters,[['id',actor]]);assert.equal(h.calls.writes.length,0);
 });
+
+// Stateful VM boundary: real settings handlers and API route, with hook cells
+// retained by the parent JSX key just as React retains component state by key.
+test('saving a default then opening earlier meals survives the server refresh and applies exactly once',async()=>{
+ const messages=JSON.parse(readFileSync(new URL('../messages/en.json',import.meta.url),'utf8')).social;
+ const parent=ts.createSourceFile('profile.tsx',readFileSync(new URL('../src/app/(tabs)/profile/page.tsx',import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let keyed=false,settingsCount=0;
+ function inspect(n){if(ts.isJsxSelfClosingElement(n)&&n.tagName.getText(parent)==='SocialSettings'){settingsCount++;const key=n.attributes.properties.find(p=>ts.isJsxAttribute(p)&&p.name.text==='key');if(key){assert.equal(key.initializer.expression.getText(parent),'profile.default_visibility');keyed=true;}}ts.forEachChild(n,inspect);}inspect(parent);assert.equal(settingsCount,1,'real Profile renders one SocialSettings');
+ const h=load('src/app/api/social/settings/route.ts'),exports={},pending=[],requests=[];let cells=[],index=0,rendering=false,again=false,lastKey,refreshes=0;
+ const state=initial=>{const i=index++;if(!(i in cells))cells[i]=typeof initial==='function'?initial():initial;return[cells[i],v=>{cells[i]=typeof v==='function'?v(cells[i]):v;if(rendering)again=true;}];};
+ const source=readFileSync(new URL('../src/components/social/SocialSettings.tsx',import.meta.url),'utf8'),compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+ vm.runInNewContext(compiled,{exports,fetch:(_url,init)=>{const body=JSON.parse(init.body);requests.push(body);const result=h.api.PATCH(request('/api/social/settings','PATCH',body));pending.push(result);return result;},require(name){
+  if(name==='react')return{useState:state,useSyncExternalStore:()=>true};if(name==='next/navigation')return{useRouter:()=>({refresh(){refreshes++;}})};
+  if(name==='next-intl')return{useTranslations:()=>((key,args={})=>Object.entries(args).reduce((s,[k,v])=>s.replaceAll('{'+k+'}',String(v)),messages[key]))};
+  if(name==='react/jsx-runtime')return{Fragment:'Fragment',jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})};
+  if(name==='@/components/ui/Button')return{Button:'Button'};if(name==='@/components/ui/Sheet')return{Sheet:'Sheet'};if(name==='@/components/ui/Icon')return{Icon:'Icon'};if(name==='./AudienceSheet')return{default:'AudienceSheet',AudienceIcon:'AudienceIcon'};throw Error(name);
+ }});
+ function render(value){const key=keyed?value:'stable';if(key!==lastKey){cells=[];lastKey=key;}let tree,attempts=0;do{again=false;index=0;rendering=true;tree=exports.default({defaultVisibility:value,mealCount:12});rendering=false;assert.ok(++attempts<10,'render-phase updates converge');}while(again);return tree;}
+ function find(node,predicate){if(Array.isArray(node)){for(const child of node){const found=find(child,predicate);if(found)return found;}}else if(node?.props){if(predicate(node))return node;return find(node.props.children,predicate);}return null;}
+ const text=node=>Array.isArray(node)?node.map(text).join(''):node?.props?text(node.props.children):typeof node==='string'?node:'';
+ const button=(tree,label,type='button')=>{const n=find(tree,n=>n.type===type&&text(n).includes(label));assert.ok(n,label);return n;};
+ let tree=render('only_me');button(tree,messages.defaultVisibility).props.onClick();tree=render('only_me');find(tree,n=>n.type==='AudienceSheet'&&n.props.open).props.onSelect('followers');await Promise.all(pending);await new Promise(setImmediate);
+ tree=render('only_me');button(tree,messages.changeEarlier).props.onClick();tree=render('only_me');find(tree,n=>n.type==='AudienceSheet'&&n.props.open).props.onSelect('everyone');
+ // The RSC refresh arrives after the next sheet has already been opened.
+ tree=render('followers');const earlier=find(tree,n=>n.type==='AudienceSheet'&&n.props.open);assert.ok(earlier,'server refresh must not close the earlier-meals sheet');assert.equal(earlier.props.value,'everyone','refresh keeps the active choice');
+ button(earlier,messages.applyCount.replace('{count}','12'),'Button').props.onClick();tree=render('followers');const confirm=find(tree,n=>n.type==='Sheet'&&n.props.open);assert.ok(confirm);button(confirm,messages.changeCount.replace('{count}','12'),'Button').props.onClick();await Promise.all(pending);await new Promise(setImmediate);
+ assert.equal(requests.length,2);assert.equal(refreshes,2);assert.equal(h.calls.writes.length,1);assert.equal(h.calls.writes[0].update.default_visibility,'followers');const applies=h.calls.rpc.filter(c=>c.name==='apply_my_meal_visibility');assert.equal(applies.length,1);assert.equal(applies[0].args.p_visibility,'everyone');
+});

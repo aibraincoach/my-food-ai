@@ -54,7 +54,7 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
         <div className="min-w-0 flex-1"><h2 className="break-words text-[22px] font-semibold tracking-[-0.3px] desktop:text-[24px]">@{profile.handle}</h2><div className="hidden desktop:mt-3 desktop:flex desktop:gap-2"><ConnectAgentRow userId={user.id} desktopButton/><SavedMealsButton/><SignOutButton desktopButton/></div></div>
       </div>
       <div className="flex px-screen-x py-3">{(['meals','followers','following']as const).map(key=>{const value=key==='meals'?counts.meals:counts[key];const content=<><span className="text-[17px] font-semibold">{value}</span><span className="text-[12px] text-muted">{ts(key)}</span></>;return key==='meals'?<div key={key} className="flex flex-1 flex-col items-center">{content}</div>:<Link key={key} href={'/people/'+encodeURIComponent(profile.handle)+'/'+key} className="flex flex-1 flex-col items-center">{content}</Link>;})}</div>
-      <SocialSettings key={profile.default_visibility} defaultVisibility={profile.default_visibility} mealCount={posts.length}/>
+      <SocialSettings defaultVisibility={profile.default_visibility} mealCount={posts.length}/>
       <ProfileGrid posts={posts} />
       <div className="desktop:hidden"><ConnectAgentRow userId={user.id} /></div>
       <StrictIntlProvider locale={await getLocale()} timeZone={await getTimeZone()} messages={{language:(await getMessages()).language,support:(await getMessages()).support,postMenu:(await getMessages()).postMenu}}><LanguageSetting/><FreezeReport/></StrictIntlProvider>
