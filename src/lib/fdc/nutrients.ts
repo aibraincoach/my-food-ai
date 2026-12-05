@@ -134,6 +134,14 @@ export function chooseBestMatch(foods: FdcFood[], query?: string): FdcFood | nul
   return ranked[0]?.score >= 0.66 ? ranked[0].food : null;
 }
 
+export function nutritionSourceRef(food:FdcFood|null,unavailable:UnavailableReason|null=null):string {
+  if(!food){
+    if(!unavailable)throw new Error("An unavailable nutrition reason is required.");
+    return unavailableRef(unavailable);
+  }
+  return food.approximation?.kind === "estimate" ? `estimate:${food.approximation.basis}` : String(food.fdcId);
+}
+
 // Scale one match in its declared basis only; mass and volume never convert. A null portion leaves every column
 // null but still records the source match.
 export function scaleNutrition(
@@ -153,12 +161,12 @@ export function scaleNutrition(
       sugarG: null,
       sodiumMg: null,
       micronutrients: [],
-      sourceRef: unavailableRef(unavailable),
+      sourceRef: nutritionSourceRef(food,unavailable),
       foodCategory: unavailable.foodCategory ?? null,
     };
   }
   // An estimate has no USDA id; its ref names the basis.
-  const sourceRef = food.approximation?.kind === "estimate" ? `estimate:${food.approximation.basis}` : String(food.fdcId);
+  const sourceRef = nutritionSourceRef(food,unavailable);
   const factor = portionAmount !== null && Number.isFinite(portionAmount) && portionAmount > 0 && nutritionBasis(food) === portionUnit
     ? portionAmount / 100 : null;
   // One current format: provenance once, retained density on each estimate entry.
