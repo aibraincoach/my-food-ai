@@ -1,3 +1,8 @@
+import FeedTabs from '@/components/social/FeedTabs';
+import SocialFeed from '@/components/social/SocialFeed';
+import NotificationBell from '@/components/social/NotificationBell';
+import {readSocialCards} from '@/lib/social/read';
+import {encodeFeedCursor} from '@/lib/posts/feed-cursor';
 import {cardMedia} from '@/lib/posts/card-media';
 import {getTranslations} from 'next-intl/server';
 import type { TodayView } from "@/lib/posts/today-view";
@@ -148,10 +153,22 @@ async function HomeToday(){
  return <DesktopToday zone={known ? zone : undefined} initial={initial} placeholder={!initial} />;
 }
 
-export default async function Home({searchParams}:{searchParams:Promise<{post?:string}>}) {
-  const {post}=await searchParams;
+async function HomeBell(){
+ await connection();const{db,user}=await homeReader();if(!user)return null;const {data,error}=await db.rpc('social_connections');if(error)throw Error('Follow requests could not be loaded.');
+ return <NotificationBell count={(data??[]).filter((r:{direction:string;status:string})=>r.direction==='incoming'&&r.status==='pending').length}/>;
+}
+async function HomeFollowing(){
+ await connection();const{db,user}=await homeReader();if(!user)return null;
+ const rows=await readSocialCards(db,{limit:21}),cards=rows.slice(0,20),last=cards.at(-1);
+ return <SocialFeed initial={cards} next={rows.length>20&&last?encodeFeedCursor({id:last.id,eaten_at:last.eaten_at}):null}/>;
+}
+export default async function Home({searchParams}:{searchParams:Promise<{post?:string;view?:string}>}) {
+  const {post,view}=await searchParams;
+  const mine=view==='mine';
   return <DesktopWorkspace width={844} detail={post?<Suspense key={post} fallback={<PostOpenFrame id={post} desktopModal/>}><PostDetail id={post} desktopModal/></Suspense>:undefined}><DesktopHomeFrame today={<Suspense fallback={<DesktopToday placeholder/>}><HomeToday/></Suspense>}><CleanFreshMarker />
-    <header className="desktop:hidden sticky top-0 z-20 flex h-top-safe items-center bg-surface px-inset"><h1 className="flex-1 text-title">My Food AI</h1><SavedMealsButton/></header>
+    <header className="desktop:hidden sticky top-0 z-20 flex h-top-safe items-center bg-surface px-inset"><h1 className="flex-1 text-title">My Food AI</h1><Suspense fallback={null}><HomeBell/></Suspense></header>
+    <FeedTabs view={mine?'mine':'following'}/>
+    {!mine?<Suspense fallback={null}><HomeFollowing/></Suspense>:<>
     <NeedsInputStrip />
     <Suspense fallback={<DayRings pending days={[]} totals={[]} today="1970-01-01" zone="UTC" zoneKnown={false}/>}><HomeDays /></Suspense>
     <div data-home-feed>
@@ -160,7 +177,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{post?:s
       <Suspense fallback={null}><HomeFirstPhoto /></Suspense>
       <Suspense fallback={null}><HomeFeed /></Suspense>
     </div>
-  </DesktopHomeFrame></DesktopWorkspace>;
+  </>}</DesktopHomeFrame></DesktopWorkspace>;
 }
 
 const HOME_FEED_STYLES = `[data-home-feed]:has([data-server-feed-ready], [data-feed-client-ready]) > [data-cached-feed] { display: none; }

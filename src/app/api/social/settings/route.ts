@@ -9,16 +9,18 @@ export async function PATCH(request:Request){
   if(body.apply_earlier){
    const result=await db.rpc('apply_my_meal_visibility',{p_visibility:body.value});
    if(result.error)return fail(503);
-   return Response.json({default_visibility:body.value,changed:result.data},{headers:{'Cache-Control':'private, no-store'}});
+   return Response.json({visibility:body.value,changed:result.data},{headers:{'Cache-Control':'private, no-store'}});
   }
   const result=await db.from('profiles').update({default_visibility:body.value}).eq('id',user.id).select('id').maybeSingle();
   if(result.error)return fail(503);if(!result.data)return fail(404);
   return Response.json({default_visibility:body.value},{headers:{'Cache-Control':'private, no-store'}});
  }
- if(body?.setting==='show_social'&&typeof body.value==='boolean'){
-  const result=await db.from('profiles').update({show_social:body.value}).eq('id',user.id).select('id').maybeSingle();
-  if(result.error)return fail(503);if(!result.data)return fail(404);
-  return Response.json({show_social:body.value},{headers:{'Cache-Control':'private, no-store'}});
- }
  return fail(400);
+}
+
+export async function GET(){
+ const db=await createClient(),{data:{user}}=await db.auth.getUser();if(!user)return fail(401);
+ const result=await db.from('profiles').select('default_visibility').eq('id',user.id).maybeSingle();
+ if(result.error)return fail(503);if(!result.data)return fail(404);
+ return Response.json({default_visibility:result.data.default_visibility},{headers:{'Cache-Control':'private, no-store'}});
 }

@@ -4,6 +4,8 @@ import {useApiFailureText} from '@/i18n/api-error-text';
 import {useTranslations} from 'next-intl';
 import {useRef, useState, useSyncExternalStore, type ChangeEvent} from 'react';
 import Avatar from '@/components/Avatar';
+import {Button} from '@/components/ui/Button';
+import {Icon} from '@/components/ui/Icon';
 import {Sheet} from '@/components/ui/Sheet';
 
 // Do not accept a photo-menu click before its client handler is attached.
@@ -20,7 +22,8 @@ export default function ProfileAvatarControl({
 }) {
   const ready=useSyncExternalStore(subscribeReady,clientReady,serverReady);
   const apiError=useApiFailureText();
- const t=useTranslations('profile');
+ const t=useTranslations('profile'),ts=useTranslations('social');
+ const retry=useRef<(()=>Promise<void>)|null>(null);
   const [mediaId, setMediaId] = useState(initialMediaId);
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -70,7 +73,7 @@ export default function ProfileAvatarControl({
   const onPick = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (file) await upload(file);
+    if (file){retry.current=()=>upload(file);await upload(file);}
   };
 
   return (
@@ -89,27 +92,19 @@ export default function ProfileAvatarControl({
         aria-label={t('picture')}
         disabled={busy||!ready}
         onClick={() => setMenu(true)}
-        className="desktop:hidden disabled:opacity-50"
+        className="relative desktop:hidden disabled:opacity-50"
       >
-        <Avatar userId={userId} mediaId={mediaId} handle={handle} sizePx={64} textClassName="text-avatar" />
+        <Avatar userId={userId} mediaId={mediaId} handle={handle} sizePx={88} textClassName="text-[32px] font-semibold" /><span className="absolute -bottom-0.5 -right-0.5 flex size-[30px] items-center justify-center rounded-circle border-2 border-surface bg-text text-white"><Icon name="camera" size={15}/></span>
       </button>
       <input ref={galleryRef} type="file" accept="image/*" className="hidden" onChange={onPick} />
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPick} />
-      <Sheet open={menu} onClose={() => !busy && setMenu(false)} label={t('picture')}>
-        <div className="flex flex-col gap-2 px-4 pb-6 pt-2">
-          <button type="button" disabled={busy||!ready} className="min-h-tap rounded-field px-3 text-left text-body" onClick={() => cameraRef.current?.click()}>
-            {t('takePhoto')}
-          </button>
-          <button type="button" disabled={busy||!ready} className="min-h-tap rounded-field px-3 text-left text-body" onClick={() => galleryRef.current?.click()}>
-            {t('choosePhoto')}
-          </button>
-          {mediaId ? (
-            <button type="button" disabled={busy||!ready} className="min-h-tap rounded-field px-3 text-left text-body text-muted" onClick={() => void remove()}>
-              {t('remove')}
-            </button>
-          ) : null}
-          {error ? <p role="alert" className="px-3 text-detail text-muted">{error}</p> : null}
-        </div>
+      <Sheet open={menu} onClose={()=>!busy&&setMenu(false)} label={t('picture')} hideClose modal panelStyle={{paddingTop:12,paddingBottom:34}}>
+       <h2 className="text-sheet-head">{t('picture')}</h2>
+       {error?<><p role="alert" className="text-[14px]">{t('photoSaveFailed')}</p><Button variant="secondary" disabled={busy||!ready} onClick={()=>void retry.current?.()}>{t('tryAgain')}</Button></>:<div className="flex flex-col gap-1">
+        <button type="button" disabled={busy||!ready} className="min-h-[52px] border-b border-hairline text-left text-[15px]" onClick={()=>cameraRef.current?.click()}>{t('takePhoto')}</button>
+        <button type="button" disabled={busy||!ready} className="min-h-[52px] border-b border-hairline text-left text-[15px]" onClick={()=>galleryRef.current?.click()}>{t('choosePhoto')}</button>
+        {mediaId&&<button type="button" disabled={busy||!ready} className="min-h-[52px] border-b border-hairline text-left text-[15px] text-accent-deep" onClick={()=>{retry.current=remove;void remove();}}>{t('remove')}</button>}
+        <p className="pt-3 text-[13px] leading-[1.4]">{ts('profilePhotoNotice')}</p></div>}
       </Sheet>
     </>
   );

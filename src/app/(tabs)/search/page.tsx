@@ -4,4 +4,13 @@ import PostOpenFrame from '@/components/PostOpenFrame';
 import SearchBox from "@/components/SearchBox";
 import DesktopWorkspace from "@/components/DesktopWorkspace";
 import PostDetail from "@/components/PostDetail";
-export default async function SearchPage({searchParams}:{searchParams:Promise<{post?:string}>}){const t=await getTranslations("search");const {post}=await searchParams;return <DesktopWorkspace width={720} detail={post?<Suspense key={post} fallback={<PostOpenFrame id={post} desktopModal/>}><PostDetail id={post} desktopModal/></Suspense>:undefined}><main><h1 className="sr-only">{t("title")}</h1><SearchBox/></main></DesktopWorkspace>;}
+import {createClient} from '@/lib/supabase/server';
+import {redirect} from 'next/navigation';
+import PeopleSearch from '@/components/social/PeopleSearch';
+import type {SocialConnection} from '@/components/social/SocialSettings';
+export default async function SearchPage({searchParams}:{searchParams:Promise<{post?:string;tab?:string;q?:string}>}){
+ const t=await getTranslations('search'),{post,tab,q}=await searchParams;let body;
+ if(tab==='people'){const db=await createClient(),{data:{user}}=await db.auth.getUser();if(!user)redirect('/welcome');const [profile,connections]=await Promise.all([db.from('profiles').select('handle').eq('id',user.id).single(),db.rpc('social_connections')]);if(profile.error||connections.error)throw Error(t('failed'));body=<PeopleSearch initialQuery={q?.slice(0,80)} ownHandle={profile.data.handle} connections={connections.data as SocialConnection[]}/>;}
+ else body=<SearchBox initialQuery={q?.slice(0,200)}/>;
+ return <DesktopWorkspace width={720} detail={post?<Suspense key={post} fallback={<PostOpenFrame id={post} desktopModal/>}><PostDetail id={post} desktopModal/></Suspense>:undefined}><main><h1 className="sr-only">{t('title')}</h1>{body}</main></DesktopWorkspace>;
+}

@@ -38,6 +38,7 @@ export interface FeedItem {
 }
 
 export interface FeedPost {
+  visibility?:import('@/lib/social/visibility').MealVisibility;
   itemsUnavailable?: boolean;
   revisionUnavailable?: boolean;
   mediaUnavailable?: boolean;
@@ -147,6 +148,7 @@ function requiredPhotoUrl(owner:string,post:string,media:string,secret?:string|n
 }
 
 export interface PostRow {
+  visibility?:import('@/lib/social/visibility').MealVisibility;
   fail_reason?: string | null;
   agent_token_id?: string | null;
   agent_tokens?: { name: string } | { name: string }[] | null;
@@ -207,7 +209,7 @@ export async function toFeedPost(
     handle: profile.handle,
     avatar_media_id: profile.avatar_media_id,
     id: row.id,
-    caption: row.caption,
+    ...(row.visibility?{visibility:row.visibility}:{}),caption: row.caption,
     eaten_at: row.eaten_at,
     status: row.status,
     photoUrl,
@@ -297,7 +299,7 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
       modelCommentId: revision?.modelCommentId ?? null, analysisFingerprint: revision?.fingerprint ?? null,
       day: dateInZone(row.eaten_at, zone), gtin: items.find(item => item.gtin)?.gtin,
       user_id: row.user_id, handle: profile.handle, avatar_media_id: profile.avatar_media_id,
-      id: row.id, caption: row.caption, eaten_at: row.eaten_at, status: row.status, created_at: row.created_at,
+      id: row.id, ...(row.visibility?{visibility:row.visibility}:{}),caption: row.caption, eaten_at: row.eaten_at, status: row.status, created_at: row.created_at,
       photoUrl: slides[0]?.url ?? null, slides, items, count_text: items[0]?.count_text ?? null };
   });
 }
@@ -324,7 +326,7 @@ export async function getFeed(
   }, undefined as string[]|undefined) : undefined;
   let query = supabase
     .from("posts")
-    .select("id,user_id,caption,eaten_at,status,created_at,fail_reason,agent_token_id,agent_tokens(name)").is("deleted_at", null)
+    .select("id,user_id,caption,eaten_at,visibility,status,created_at,fail_reason,agent_token_id,agent_tokens(name)").is("deleted_at", null)
     .eq("user_id", userId).neq("status","needs_input")
     .order("eaten_at", { ascending: false })
     .order("id", { ascending: false })
@@ -385,7 +387,7 @@ export async function getPostCard(
   if (typeof window !== 'undefined') return queueBrowserCard(supabase, postId, zone);
   const { data, error } = await supabase
     .from("posts")
-    .select("id,user_id,caption,eaten_at,status,created_at,fail_reason,agent_token_id,agent_tokens(name)").is("deleted_at", null)
+    .select("id,user_id,caption,eaten_at,visibility,status,created_at,fail_reason,agent_token_id,agent_tokens(name)").is("deleted_at", null)
     .eq("id", postId).or(VISIBLE_MEAL_FILTER)
     .maybeSingle<PostRow>();
   if (error) {
@@ -401,7 +403,7 @@ export async function getPostCard(
 // every result on a page, just like the Home feed.
 export async function getPostCards(supabase: SupabaseClient, postIds: string[], zone = "UTC"): Promise<FeedPost[]> {
   if (!postIds.length) return [];
-  const { data, error } = await supabase.from("posts").select("id,user_id,caption,eaten_at,status,created_at,fail_reason,agent_token_id,agent_tokens(name)").is("deleted_at", null)
+  const { data, error } = await supabase.from("posts").select("id,user_id,caption,eaten_at,visibility,status,created_at,fail_reason,agent_token_id,agent_tokens(name)").is("deleted_at", null)
     .in("id", postIds).or(VISIBLE_MEAL_FILTER).abortSignal(AbortSignal.timeout(8000));
   if (error) throw new Error("Meals could not be loaded.");
   const rows = (data ?? []) as PostRow[];

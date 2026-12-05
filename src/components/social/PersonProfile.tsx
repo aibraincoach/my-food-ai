@@ -1,0 +1,18 @@
+'use client';
+import {useState} from 'react';
+import Link from 'next/link';
+import {useRouter} from 'next/navigation';
+import {useTranslations} from 'next-intl';
+import Avatar from '@/components/Avatar';
+import {Button} from '@/components/ui/Button';
+import {Sheet} from '@/components/ui/Sheet';
+import type {SocialPerson,SharedCard} from '@/lib/social/read';
+import SocialFeed from './SocialFeed';
+export default function PersonProfile({person,cards,next}:{person:SocialPerson;cards:SharedCard[];next:string|null}){
+ const t=useTranslations('social'),router=useRouter(),[state,setState]=useState(person.follow_state),[confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false);
+ const act=async(action:'request'|'cancel'|'unfollow')=>{setBusy(true);setError(false);try{const r=await fetch('/api/social/follow',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,handle:person.handle})});if(!r.ok)throw Error();const data=await r.json();setState(action==='request'?(data.result==='accepted'?'accepted':'pending'):null);setConfirm(false);router.refresh();}catch{setError(true);}finally{setBusy(false);}};
+ const counts=[['meals',person.meals],['followers',person.followers],['following',person.following]]as const;
+ return <><div className="flex items-center gap-4 px-screen-x pb-5 pt-2"><Avatar handle={person.handle} publicUrl={person.avatar_url} sizePx={88}/><h1 className="min-w-0 break-words text-[22px] font-semibold tracking-[-0.3px]" data-i18n-stored="handle">@{person.handle}</h1></div><div className="flex px-screen-x">{counts.map(([key,value])=>{const content=<><span className="text-[17px] font-semibold">{value}</span><span className="text-[12px] text-muted">{t(key)}</span></>;return state==='accepted'&&key!=='meals'?<Link key={key} href={'/people/'+encodeURIComponent(person.handle)+'/'+key} className="flex flex-1 flex-col items-center">{content}</Link>:<div key={key} className="flex flex-1 flex-col items-center">{content}</div>;})}</div><div className="px-screen-x py-4">{state==='accepted'?<Button variant="secondary" disabled={busy} onClick={()=>setConfirm(true)}>{t('following')}</Button>:state==='pending'?<><div className="flex h-11 items-center justify-center rounded-field border border-line bg-white text-[14px] font-semibold">{t('requested')}</div><p className="py-3 text-[13px] leading-[1.45]">{t('requestPending')}</p><button type="button" disabled={busy} className="min-h-tap text-[14px] font-semibold" onClick={()=>void act('cancel')}>{t('actions.cancel')}</button></>:<Button disabled={busy} onClick={()=>void act('request')}>{t('actions.request')}</Button>}{error&&<p role="alert" className="py-3 text-detail text-muted">{t('saveFailed')}</p>}</div>
+ {state==='accepted'?<SocialFeed key={person.handle+':'+cards.map(c=>c.id).join(',')} initial={cards} next={next} authorHandle={person.handle}/>:state!=='pending'?<div className="px-screen-x pt-16 text-center"><p className="text-[17px] font-semibold">{t('nothingShared')}</p><p className="mt-2 text-[14px] leading-[1.45]">{t('followToSee',{handle:person.handle})}</p></div>:null}
+ <Sheet open={confirm} onClose={()=>{if(!busy)setConfirm(false);}} label={t('unfollowTitle',{handle:person.handle})} hideClose modal panelStyle={{paddingTop:12,paddingBottom:34}}><h2 className="text-sheet-head">{t('unfollowTitle',{handle:person.handle})}</h2><p className="mb-3 text-detail">{t('unfollowBody')}</p><Button variant="secondary" className="text-accent-deep" disabled={busy} onClick={()=>void act('unfollow')}>{t('actions.unfollow')}</Button><Button variant="secondary" disabled={busy} onClick={()=>setConfirm(false)}>{t('keepFollowing')}</Button></Sheet></>;
+}

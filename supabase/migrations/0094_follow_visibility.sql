@@ -5,7 +5,6 @@ begin;
 alter table public.profiles
   add column default_visibility text not null default 'only_me'
     check (default_visibility in ('only_me','followers','everyone')),
-  add column show_social boolean not null default true,
   add column avatar_secret text not null
     default replace(gen_random_uuid()::text,'-','')
     check (avatar_secret ~ '^[a-f0-9]{32}$');
@@ -32,6 +31,58 @@ end $$;
 revoke all on function public.default_meal_visibility() from public,anon,authenticated;
 create trigger posts_default_visibility before insert on public.posts
   for each row execute function public.default_meal_visibility();
+
+-- Capture audience belongs to the draft until publication. Both calls share
+-- the existing operation lock; published retries never overwrite the audience.
+alter table public.post_upload_drafts add column audience text
+  check (audience in ('only_me','followers','everyone'));
+create function public.reserve_post_upload_with_audience(
+  p_operation_id uuid,p_user_id uuid,p_caption text,p_eaten_at timestamptz,
+  p_shots jsonb,p_location jsonb,p_not_eaten_positions integer[],
+  p_save_as_meal boolean,p_render_zone text default null,p_audience text default null
+) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare result jsonb;
+begin
+  if p_audience is not null and p_audience not in ('only_me','followers','everyone') then
+    raise exception 'Invalid meal visibility' using errcode='22023';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_operation_id::text,0));
+  result:=public.reserve_post_upload_with_leftovers(p_operation_id,p_user_id,p_caption,
+    p_eaten_at,p_shots,p_location,p_not_eaten_positions,p_save_as_meal,p_render_zone);
+  if not coalesce((result->>'published')::boolean,false) then
+    update public.post_upload_drafts set audience=p_audience
+      where id=p_operation_id and user_id=p_user_id and not published;
+  end if;
+  return result;
+end $$;
+revoke all on function public.reserve_post_upload_with_audience(uuid,uuid,text,timestamptz,jsonb,jsonb,integer[],boolean,text,text) from public,anon,authenticated;
+grant execute on function public.reserve_post_upload_with_audience(uuid,uuid,text,timestamptz,jsonb,jsonb,integer[],boolean,text,text) to service_role;
+
+-- Keep 0028's live publisher byte-for-byte behind the audience wrapper.
+do $$begin
+  if (select md5(prosrc) from pg_proc where oid='public.publish_uploaded_post(uuid,uuid)'::regprocedure)
+      is distinct from '9c63374c469e567b0eb74f09243dc9b6' then
+    raise exception 'Upload publication body changed';
+  end if;
+end $$;
+alter function public.publish_uploaded_post(uuid,uuid) rename to publish_uploaded_post_before_audience;
+create function public.publish_uploaded_post(p_operation_id uuid,p_user_id uuid) returns uuid
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare draft public.post_upload_drafts; result uuid;
+begin
+  perform pg_advisory_xact_lock(hashtextextended(p_operation_id::text,0));
+  select * into draft from public.post_upload_drafts
+    where id=p_operation_id and user_id=p_user_id for update;
+  if not found then raise exception 'Draft not found' using errcode='42501';end if;
+  result:=public.publish_uploaded_post_before_audience(p_operation_id,p_user_id);
+  if not draft.published and draft.audience is not null then
+    update public.posts set visibility=draft.audience where id=result and user_id=p_user_id;
+    if not found then raise exception 'Published meal not found' using errcode='42501';end if;
+  end if;
+  return result;
+end $$;
+revoke all on function public.publish_uploaded_post(uuid,uuid),public.publish_uploaded_post_before_audience(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.publish_uploaded_post(uuid,uuid) to service_role;
 
 create table public.follows (
   follower_id uuid not null references public.profiles(id) on delete cascade,
@@ -172,7 +223,7 @@ begin
 end $$;
 
 create function public.social_counts(p_handle text)
-returns table(followers bigint,following bigint)
+returns table(followers bigint,following bigint,meals bigint)
 language plpgsql stable security definer set search_path=public,pg_temp as $$
 declare person uuid;
 begin
@@ -181,7 +232,23 @@ begin
   if person is null then return;end if;
   return query select
     (select count(*) from public.follows f where f.followee_id=person and f.status='accepted'),
-    (select count(*) from public.follows f where f.follower_id=person and f.status='accepted');
+    (select count(*) from public.follows f where f.follower_id=person and f.status='accepted'),
+    (select count(*) from public.posts meal where meal.user_id=person and meal.deleted_at is null and meal.status='ready');
+end $$;
+
+-- Bounded public profile by handle, with the same resolver and count rules.
+create function public.social_person(p_handle text)
+returns table(handle text,avatar_url text,followers bigint,following bigint,meals bigint,follow_state text)
+language plpgsql stable security definer set search_path=public,pg_temp as $$
+declare person uuid;
+begin
+ if auth.uid() is null then return;end if;
+ person:=public.resolve_social_handle(p_handle);if person is null then return;end if;
+ return query select p.handle,case when p.avatar_media_id is null then null
+   else '/a/'||p.avatar_media_id::text||'_'||p.avatar_secret||'.webp' end,
+   c.followers,c.following,c.meals,case when person=auth.uid() then 'self'
+   else(select f.status from public.follows f where f.follower_id=auth.uid() and f.followee_id=person)end
+ from public.profiles p cross join public.social_counts(p_handle)c where p.id=person;
 end $$;
 
 create function public.social_connections()
@@ -240,8 +307,8 @@ begin
   if p_visibility is null or p_visibility not in('only_me','followers','everyone') then
     raise exception 'Invalid meal visibility' using errcode='22023';
   end if;
-  update public.profiles set default_visibility=p_visibility where id=auth.uid();
-  if not found then raise exception 'Profile not found' using errcode='P0002';end if;
+  if not exists(select 1 from public.profiles where id=auth.uid()) then
+    raise exception 'Profile not found' using errcode='P0002';end if;
   update public.posts set visibility=p_visibility where user_id=auth.uid() and deleted_at is null;
   get diagnostics changed=row_count;
   return changed;
@@ -251,14 +318,16 @@ end $$;
 -- No private post metadata, account id, path, original, mask or thread escapes.
 create function public.read_social_cards(
   p_post_id uuid default null,p_before_eaten timestamptz default null,
-  p_before_id uuid default null,p_limit integer default 20
+  p_before_id uuid default null,p_limit integer default 20,p_author_handle text default null
 ) returns setof jsonb
 language plpgsql stable security definer set search_path=public,pg_temp as $$
-declare authorized_ids uuid[];
+declare authorized_ids uuid[]; filter_author uuid;
 begin
   if auth.uid() is null then return;end if;
-  if not exists(select 1 from public.profiles viewer
-    where viewer.id=auth.uid() and viewer.show_social) then return;end if;
+  if p_author_handle is not null then
+    if p_post_id is not null then raise exception 'Choose a meal or an author' using errcode='22023';end if;
+    filter_author:=public.resolve_social_handle(p_author_handle);if filter_author is null then return;end if;
+  end if;
   if p_limit is null or p_limit<1 or p_limit>50
     or ((p_before_eaten is null)<>(p_before_id is null)) then
     raise exception 'Invalid social page' using errcode='22023';
@@ -274,6 +343,7 @@ begin
         select meal.id,meal.eaten_at from public.follows f
           join public.posts meal on meal.user_id=f.followee_id
           where p_post_id is null and f.follower_id=auth.uid() and f.status='accepted'
+            and (p_author_handle is null or meal.user_id=filter_author)
             and meal.status='ready' and meal.deleted_at is null
             and meal.visibility in('followers','everyone')
             and public.can_view_post(meal.id)
@@ -298,7 +368,9 @@ begin
     )order by m.position,m.id)from public.post_media m
       where m.post_id=meal.id and m.kind='photo'),'[]'::jsonb),
     'items',coalesce((select jsonb_agg(jsonb_build_object(
-      'id',i.id,'name',i.name,'portion_text',i.portion_text,'portion_grams',i.portion_grams,
+      'id',i.id,'name',i.name,'source_ref',case when starts_with(n.source_ref,'unavailable:unknown_cocktail:') or n.source_ref='unavailable:wine_label_unreadable' or starts_with(n.source_ref,'unavailable:wine_label_unreadable:') then n.source_ref else null end,
+      'resolution',case when n.resolution is null then null else jsonb_build_object(
+        'name',n.resolution->'name','displayName',n.resolution->'displayName') end,'portion_text',i.portion_text,'portion_grams',i.portion_grams,
       'count_text',i.count_text,'not_eaten_grams',i.not_eaten_grams,
       'not_eaten_calories',i.not_eaten_calories,'not_eaten_count_text',i.not_eaten_count_text,
       'calories',n.calories,'protein_g',n.protein_g,'carbs_g',n.carbs_g,
@@ -316,16 +388,16 @@ begin
   )from public.posts meal join public.profiles author on author.id=meal.user_id
     where meal.id=any(authorized_ids) order by meal.eaten_at desc,meal.id desc;
 end $$;
-revoke all on function public.read_social_cards(uuid,timestamptz,uuid,integer) from public,anon;
-grant execute on function public.read_social_cards(uuid,timestamptz,uuid,integer) to authenticated;
+revoke all on function public.read_social_cards(uuid,timestamptz,uuid,integer,text) from public,anon;
+grant execute on function public.read_social_cards(uuid,timestamptz,uuid,integer,text) to authenticated;
 
 revoke all on function public.search_social_people(text),public.social_profiles(uuid[]),
-  public.social_lists(text),public.social_counts(text),
+  public.social_lists(text),public.social_counts(text),public.social_person(text),
   public.social_connections(),public.request_social_follow(text),
   public.act_social_follow(text,text),public.apply_my_meal_visibility(text)
   from public,anon;
 grant execute on function public.search_social_people(text),public.social_profiles(uuid[]),
-  public.social_lists(text),public.social_counts(text),
+  public.social_lists(text),public.social_counts(text),public.social_person(text),
   public.social_connections(),public.request_social_follow(text),
   public.act_social_follow(text,text),public.apply_my_meal_visibility(text)
   to authenticated;

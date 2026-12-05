@@ -7,6 +7,7 @@ import en from '../messages/en.json' with {type:'json'};
 import ja from '../messages/ja.json' with {type:'json'};
 import {displayItemName} from '../src/lib/nutrition/app-name.ts';
 import {nutritionTranslator} from '../src/i18n/nutrition.ts';
+import {readSocialCards} from '../src/lib/social/read.ts';
 import {socialCardPost} from '../src/lib/social/card.ts';
 import {toFeedItems} from '../src/lib/posts/feed.ts';
 const require=createRequire(import.meta.url),PostCard=require('../src/components/PostCard.tsx').default,NextIntlClientProvider=require('next-intl').NextIntlClientProvider,SocialSettings=require('../src/components/social/SocialSettings.tsx').default,MealVisibilityControl=require('../src/components/social/MealVisibilityControl.tsx').default,ProfileAvatarControl=require('../src/components/ProfileAvatarControl.tsx').default;
@@ -33,13 +34,12 @@ test('the common card keeps existing owner controls when no shared context is su
 });
 
 test('server-rendered sharing settings wait for working client handlers before accepting input',()=>{
- const html=renderComponent(SocialSettings,{handle:'son_fixture',showSocial:true,defaultVisibility:'only_me',connections:[]});
- assert.match(html,/<select[^>]*id="new-meal-visibility"[^>]*disabled=""/,'Default selector is disabled until client-ready');
- assert.match(html,/<input[^>]*id="social-handle"[^>]*disabled=""/,'Lookup input is disabled until client-ready');
+ const html=renderComponent(SocialSettings,{defaultVisibility:'only_me',mealCount:3});
+ const buttons=[...html.matchAll(/<button[^>]*>/g)].map(m=>m[0]);assert.equal(buttons.length,2);assert.ok(buttons.every(tag=>tag.includes('disabled=""')),'Audience buttons wait for handlers');
 });
 test('server-rendered meal visibility waits for a working client change handler',()=>{
  const html=renderComponent(MealVisibilityControl,{postId:id,visibility:'followers'});
- assert.match(html,/<select[^>]*disabled=""/,'Per-meal selector is disabled until client-ready');
+ assert.match(html,/<button[^>]*disabled=""/,'Per-meal audience waits for client-ready');
 });
 
 test('profile photo buttons wait for client handlers before accepting a click',()=>{
@@ -55,4 +55,11 @@ test('a Japanese follower card localizes app provenance and preserves an identic
  assert.equal(displayItemName(shared.items[1],tn),name);
  const html=renderToStaticMarkup(React.createElement(AppRouterContext.Provider,{value:router},React.createElement(NextIntlClientProvider,{locale:'ja',timeZone:'UTC',messages:ja},React.createElement(PostCard,{post:shared}))));
  assert.ok(html.includes('Mystery cocktail（不明なカクテル）'));assert.ok(html.includes(name));
+});
+
+test('shared API projection keeps app descriptors but strips raw nutrition provenance',async()=>{
+ const rows=await readSocialCards({rpc:async()=>({data:[{...card,items:[{...item,source_ref:'unavailable:unknown_cocktail:Mystery cocktail',resolution:null},{...item,id:'private',source_ref:'barcode-own:private-fixture-code',resolution:{name:'Rice',private:'omit'}}]}],error:null})});
+ assert.deepEqual(rows[0].items[0].appName,{key:'unknownCocktail',name:'Mystery cocktail'});
+ for(const row of rows[0].items){assert.ok(!Object.hasOwn(row,'source_ref'));assert.ok(!Object.hasOwn(row,'resolution'));}
+ assert.ok(!JSON.stringify(rows).includes('private-fixture-code'));
 });

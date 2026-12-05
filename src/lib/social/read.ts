@@ -1,5 +1,5 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
-import type {CardNutritionItem} from '@/lib/posts/feed';
+import {toFeedItems,type CardNutritionItem} from '@/lib/posts/feed';
 import {parseFeedCursor} from '@/lib/posts/feed-cursor';
 import type {MealVisibility} from './visibility';
 export interface SharedCard {
@@ -13,13 +13,20 @@ export interface SharedCard {
  items:CardNutritionItem[];
 }
 /** The list and detail share one DB projection. No owner-only table is read. */
-export async function readSocialCards(db:SupabaseClient,options:{postId?:string;before?:string;limit?:number}={}):Promise<SharedCard[]>{
+export async function readSocialCards(db:SupabaseClient,options:{postId?:string;before?:string;limit?:number;authorHandle?:string}={}):Promise<SharedCard[]>{
  const cursor=options.before?parseFeedCursor(options.before):null;
  const {data,error}=await db.rpc('read_social_cards',{
   p_post_id:options.postId??null,p_before_eaten:cursor?.eaten_at??null,
   p_before_id:cursor?.id??null,p_limit:options.limit??20,
+  ...(options.authorHandle?{p_author_handle:options.authorHandle}:{}),
  });
  if(error)throw new Error('Shared meals could not be read.');
  if(!Array.isArray(data))throw new Error('Shared meal response is invalid.');
- return data as SharedCard[];
+ // Only the validated descriptor crosses the app boundary, never raw nutrition references.
+ return (data as SharedCard[]).map(card=>({...card,items:toFeedItems(card.items).map(item=>({...item,micronutrients:item.micronutrients??[]}))}));
+}
+
+export type SocialPerson={handle:string;avatar_url:string|null;followers:number;following:number;meals:number;follow_state:'self'|'pending'|'accepted'|null};
+export async function readSocialPerson(db:SupabaseClient,handle:string):Promise<SocialPerson|null>{
+ const {data,error}=await db.rpc('social_person',{p_handle:handle});if(error)throw Error('Person could not be read.');if(!Array.isArray(data)||data.length>1)throw Error('Invalid person response');return data[0]??null;
 }

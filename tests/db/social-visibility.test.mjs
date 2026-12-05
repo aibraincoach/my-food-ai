@@ -73,9 +73,9 @@ test('soft deletion and removing a follower end card access without opening base
  sql+=`reset role;update public.posts set deleted_at=now() where id='${f.posts.everyone}';`+actor(f.owner)+check(`not exists(select 1 from public.read_social_cards('${f.posts.everyone}'))`,'Deleted owner card exposed');
  sql+='reset role;'+actor(f.stranger)+check(`not exists(select 1 from public.read_social_cards('${f.posts.everyone}'))`,'Deleted public card exposed');run(sql);
 });
-test('the social switch hides both the list and detail projection while own meals remain readable',()=>{
- const f=fixture();let sql=f.sql+actor(f.follower)+`update public.profiles set show_social=false where id='${f.follower}';`+check('not exists(select 1 from public.read_social_cards())','Social switch ignored')+check(`not exists(select 1 from public.read_social_cards('${f.posts.followers}'))`,'Social detail ignores switch');
- sql+='reset role;'+actor(f.owner)+`update public.profiles set show_social=false where id='${f.owner}';`+check(`(select count(*)from public.posts where user_id='${f.owner}')=3`,'Social switch hid own log');run(sql);
+test('view tabs have no persisted switch or access gate',()=>{
+ const f=fixture();let sql=f.sql+check(`not exists(select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='show_social')`,'Retired view setting retained');
+ sql+=actor(f.follower)+check(`(select count(*)from public.read_social_cards())=2`,'Following access needs a view preference')+check(`(select count(*)from public.read_social_cards('${f.posts.followers}'))=1`,'Direct authorized meal needs view preference');run(sql);
 });
 test('NULL assertions fail rather than silently accepting a missing row',()=>{
  assert.throws(()=>run(check('null::boolean','NULL assertion regression')),/NULL assertion regression/);
@@ -171,4 +171,42 @@ test('meal counts are the same non-deleted ready total for owner, follower and s
 test('shared-name provenance includes only source_ref and resolution name/displayName',()=>{
  const f=fixture(),id=randomUUID();let sql=f.sql+`insert into public.post_items(id,post_id,name,source)values('${id}','${f.posts.followers}','Mystery cocktail (unknown cocktail)','model');insert into public.item_nutrition(post_item_id,source_ref,resolution)values('${id}','unavailable:unknown_cocktail:Mystery cocktail','{"name":"Mystery cocktail (unknown cocktail)","displayName":{"key":"unknownCocktail","name":"Mystery cocktail"},"source":"copied","matcherVersion":"fdc-reference-v9","reference":"1","private":"omit"}'::jsonb);`+actor(f.follower);
  sql+=check(`(select card->'items'->0->>'source_ref'='unavailable:unknown_cocktail:Mystery cocktail' and card->'items'->0->'resolution'='{"name":"Mystery cocktail (unknown cocktail)","displayName":{"key":"unknownCocktail","name":"Mystery cocktail"}}'::jsonb from public.read_social_cards('${f.posts.followers}')card)`,'Provenance missing or private resolution leaked');run(sql);
+});
+
+test('profile by handle shares counts and follow states without exposing ids, including one-character handles',()=>{
+ const f=fixture();let sql=f.sql+`update public.profiles set handle='Z' where id='${f.owner}';`;
+ for(const [viewer,state]of[[f.owner,'self'],[f.follower,'accepted'],[f.pending,'pending'],[f.stranger,null]]){
+  sql+=actor(viewer)+check(`(select handle='Z' and meals=3 and followers=1 and following=0 and follow_state is not distinct from ${state?"'"+state+"'":'null'} from public.social_person('Z'))`,'Public person state differs');
+  sql+=check(`(select array_agg(key order by key)from public.social_person('Z')p cross join lateral jsonb_object_keys(to_jsonb(p))key)=array['avatar_url','follow_state','followers','following','handle','meals']::text[]`,'Private person fields exposed')+'reset role;';
+ }
+ sql+=actor(f.stranger)+check(`not exists(select 1 from public.social_person('missing_fixture'))`,'Unknown person differs');run(sql);
+});
+test('author filter applies before pagination and never lists an unfollowed Everyone meal',()=>{
+ const f=fixture();let sql=f.sql+`insert into public.follows(follower_id,followee_id,status)values('${f.follower}','${f.stranger}','accepted');insert into public.posts(user_id,visibility,status,eaten_at)select '${f.stranger}','everyone','ready',now()+n*interval '1 minute' from generate_series(1,25)n;`+actor(f.follower);
+ sql+=check(`(select count(*)from public.read_social_cards(null,null,null,2,'social_${f.tag}_0'))=2`,'Author filtered after pagination')+check(`not exists(select 1 from public.read_social_cards(null,null,null,2,'social_${f.tag}_0')card where card->>'handle'<>'social_${f.tag}_0')`,'Wrong author in grid');
+ sql+='reset role;'+actor(f.pending)+check(`not exists(select 1 from public.read_social_cards(null,null,null,20,'social_${f.tag}_0'))`,'Unapproved author grid exposed Everyone');run(sql);
+});
+
+test('capture audience is visible from the first committed publication in another session and replay cannot widen it',()=>{
+ const owner=randomUUID(),id=randomUUID(),other=randomUUID();
+ const raw=body=>execFileSync('/usr/pgsql-17/bin/psql',['-XqAt','--dbname',connection(),'-v','ON_ERROR_STOP=1'],{input:body,encoding:'utf8',timeout:15000}).trim();
+ const reserve=(meal,audience)=>`select public.reserve_post_upload_with_audience('${meal}','${owner}','Camera audience',now(),'[{"position":0,"width":10,"height":10}]',null,'{}',false,'UTC',${audience===null?'null':"'"+audience+"'"});`;
+ try{
+  raw(`begin;set local statement_timeout='10s';insert into auth.users(id)values('${owner}');insert into public.profiles(id,handle,default_visibility)values('${owner}','camera_${owner.slice(0,8)}','everyone');${reserve(id,'only_me')}insert into storage.objects(bucket_id,name,metadata)values('media','${owner}/${id}/0.jpg','{"size":1}'),('media','${owner}/${id}/0.feed.jpg','{"size":1}');select public.publish_uploaded_post('${id}','${owner}');commit;`);
+  // Separate psql connection, immediately after publication commit: no PATCH or worker ran.
+  assert.equal(raw(`begin read only;set local statement_timeout='10s';select visibility from public.posts where id='${id}';rollback;`),'only_me');
+  raw(`begin;set local statement_timeout='10s';${reserve(id,'everyone')}select public.publish_uploaded_post('${id}','${owner}');commit;`);
+  assert.equal(raw(`select visibility from public.posts where id='${id}';`),'only_me');
+  raw(`begin;set local statement_timeout='10s';${reserve(other,null)}insert into storage.objects(bucket_id,name,metadata)values('media','${owner}/${other}/0.jpg','{"size":1}'),('media','${owner}/${other}/0.feed.jpg','{"size":1}');select public.publish_uploaded_post('${other}','${owner}');commit;`);
+  assert.equal(raw(`select visibility from public.posts where id='${other}';`),'everyone');
+  assert.throws(()=>raw(`begin;${reserve(randomUUID(),'private')}commit;`),/Invalid meal visibility/);
+  assert.equal(raw(`select has_function_privilege('authenticated','public.reserve_post_upload_with_audience(uuid,uuid,text,timestamptz,jsonb,jsonb,integer[],boolean,text,text)','EXECUTE');`),'f');
+ }finally{
+  raw(`begin;set local statement_timeout='10s';delete from storage.objects where bucket_id='media' and name like '${owner}/%';delete from auth.users where id='${owner}';commit;`);
+ }
+});
+
+test('direct social RPC redacts private nutrition references for followers',()=>{
+ const f=fixture(),id=randomUUID();let sql=f.sql+`insert into public.post_items(id,post_id,name,source)values('${id}','${f.posts.followers}','Packaged food','model');insert into public.item_nutrition(post_item_id,source_ref)values('${id}','barcode-own:private-fixture-code');`+actor(f.follower);
+ sql+=check(`(select card->'items'->0->'source_ref'='null'::jsonb from public.read_social_cards('${f.posts.followers}')card)`,'Private nutrition ref escaped direct RPC');run(sql);
 });

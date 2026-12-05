@@ -8,11 +8,12 @@ import {Icon} from "@/components/ui/Icon";
 import Link from "next/link";
 import {summaryLine} from "@/lib/posts/summary-line";
 import PostCard from "@/components/PostCard";
+import SearchTabs from '@/components/social/SearchTabs';
 import VoiceButton from "@/components/VoiceButton";
-export default function SearchBox(){
+export default function SearchBox({initialQuery=''}:{initialQuery?:string}){
  const tn=useTranslations('nutrition');
   const t=useTranslations("search"),locale=useLocale();
-  const [query,setQuery]=useState("");const [posts,setPosts]=useState<FeedPost[]>([]);const [status,setStatus]=useState("");const [truncated,setTruncated]=useState(false);const current=useRef(0);
+  const [query,setQuery]=useState(initialQuery);const [posts,setPosts]=useState<FeedPost[]>([]);const [status,setStatus]=useState("");const [truncated,setTruncated]=useState(false);const current=useRef(0);
   const field=useRef<HTMLInputElement>(null);const results=useRef<HTMLDivElement>(null);
   useEffect(()=>{if(new URLSearchParams(window.location.search).has('focus'))field.current?.focus();},[]);
   useEffect(()=>{const refresh=(event:Event)=>{const id=(event as CustomEvent<{id:string}>).detail?.id;current.current++;setPosts(old=>old.filter(post=>post.id!==id));if(!query.trim())return;const request=current.current;const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;void fetch(`/api/search?q=${encodeURIComponent(query)}&tz=${encodeURIComponent(zone)}`,{cache:'no-store'}).then(async response=>{if(!response.ok)return;const data=await response.json();if(request===current.current){setPosts(data.posts);setTruncated(Boolean(data.truncated));setStatus(data.posts.length?'':t("noMeals"));}}).catch(()=>{});};window.addEventListener('post-deleted',refresh);return()=>window.removeEventListener('post-deleted',refresh);},[query,t]);
@@ -21,6 +22,7 @@ export default function SearchBox(){
     try{const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;const response=await fetch(`/api/search?q=${encodeURIComponent(query)}&tz=${encodeURIComponent(zone)}`);if(!response.ok)throw new Error();const data=await response.json();if(request===current.current){setPosts(data.posts);setTruncated(Boolean(data.truncated));setStatus(data.posts.length?"":t("noMeals"));}}
     catch{if(request===current.current)setStatus(t("failed"));}
   }}><div className="flex flex-wrap items-center gap-tooltip-y"><label className="min-w-0 flex-1 desktop:focus-within:ring-2 desktop:focus-within:ring-text desktop:h-12 flex h-tap items-center gap-tooltip-y rounded-field bg-field px-tooltip-x"><Icon name="search" size={tokens.spacing["icon-small"]+tokens.spacing.grid} className="text-muted"/><input ref={field} onKeyDown={event=>{if(!matchMedia("(min-width:1024px)").matches)return;if(event.key==="Escape"){event.preventDefault();if(query){current.current++;setQuery("");setPosts([]);setStatus("");}else field.current?.blur();}if(event.key==="ArrowDown"){event.preventDefault();results.current?.querySelector<HTMLAnchorElement>("a")?.focus();}}} className="h-full min-w-0 flex-1 bg-transparent text-body outline-none" aria-label={t("meals")} placeholder={t("meals")} value={query} onChange={event=>setQuery(event.target.value)}/><kbd className="hidden rounded-chip border border-line bg-white px-[6px] text-[11px] leading-[22px] text-muted desktop:block">Esc</kbd></label><VoiceButton value={query} onChange={setQuery} max={200} className="contents"/></div></form>
+  <SearchTabs tab="meals" query={query}/>
   <p className="px-screen-x text-detail text-muted" role="status">{status}</p>
   <p className="hidden px-screen-x pb-3 desktop:px-0 desktop:pb-4 text-detail text-muted desktop:block">{t("postCount",{count:posts.length})}</p>
   <div className="desktop:hidden flex flex-col gap-card-gap">{posts.map(post=><PostCard key={post.id} post={post} showDate/>)}</div>
