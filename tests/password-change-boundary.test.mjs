@@ -16,7 +16,7 @@ function passwordChanges(text, fileName) {
   const calls = [];
   const aliases = new Set(['updateUser']);
   const isAccess = node => (ts.isPropertyAccessExpression(node) && node.name.text === 'updateUser') ||
-    (ts.isElementAccessExpression(node) && ts.isStringLiteral(node.argumentExpression) && node.argumentExpression.text === 'updateUser');
+    (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression) && node.argumentExpression.text === 'updateUser');
   function collectAliases(node) {
     if (ts.isVariableDeclaration(node)) {
       if (ts.isIdentifier(node.name) && node.initializer && isAccess(node.initializer)) aliases.add(node.name.text);
@@ -67,7 +67,7 @@ test('password boundary recognises update arguments and property, element and al
   }
   assert.equal(passwordChanges('client.auth.updateUser({password, current_password})', 'fixture.ts')[0].currentPassword, true);
   assert.deepEqual(passwordChanges('client.auth.updateUser({data: {name: "fixture"}})', 'fixture.ts'), []);
-  for (const expression of ["auth['updateUser']({password})", 'const {updateUser} = auth; updateUser({password})',
+  for (const expression of ["auth['updateUser']({password})", "auth[`updateUser`]({password})", 'const {updateUser} = auth; updateUser({password})',
     'const {updateUser: change} = auth; change({password})', 'const change = auth.updateUser; change({password})']) {
     const calls = passwordChanges(expression, 'fixture.ts');
     assert.equal(calls.length, 1, expression);
