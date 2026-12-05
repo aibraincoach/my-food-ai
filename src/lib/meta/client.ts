@@ -3,6 +3,15 @@ import OpenAI from "openai";
 import { ApiError, isRetriable } from "@/lib/worker/errors";
 import { workerDeadlineSignal } from "@/lib/worker/budget";
 
+export function abortableDelay(milliseconds:number,signal?:AbortSignal):Promise<void> {
+  return new Promise<void>((resolve,reject)=>{
+    const abort=()=>{clearTimeout(timer);reject(signal?.reason);};
+    const timer=setTimeout(()=>{signal?.removeEventListener("abort",abort);resolve();},milliseconds);
+    if(signal?.aborted)abort();
+    else signal?.addEventListener("abort",abort,{once:true});
+  });
+}
+
 // The one fetch wrapper for the Meta Model API (section 4).
 // Base URL https://api.meta.ai/v1, header Authorization: Bearer $MODEL_API_KEY.
 // Keys stay server-side; nothing here runs in the browser.
@@ -127,12 +136,7 @@ export async function fetchWithRetry(url: string, init: RequestInit, timeoutMs: 
     const wait = retryAfterSeconds(response.headers);
     if (attempt < retries && retryable(response.status) && (wait === null || wait <= MAX_RETRY_AFTER_S)) {
       await response.body?.cancel();
-      await new Promise<void>((resolve, reject) => {
-        const abort = () => { clearTimeout(timer); reject(callerSignal?.reason); };
-        const timer = setTimeout(() => { callerSignal?.removeEventListener("abort", abort); resolve(); }, (wait ?? 0.5) * 1000);
-        if (callerSignal?.aborted) abort();
-        else callerSignal?.addEventListener("abort", abort, { once: true });
-      });
+      await abortableDelay((wait ?? 0.5) * 1000, callerSignal);
       continue;
     }
     const body = await response.text();
