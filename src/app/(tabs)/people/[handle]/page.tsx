@@ -11,5 +11,5 @@ export default async function PersonPage({params}:{params:Promise<{handle:string
  await connection();const handle=socialHandle((await params).handle);if(!handle)notFound();const db=await createClient(),{data:{user}}=await db.auth.getUser();if(!user)redirect('/welcome');
  const t=await getTranslations('social');const person=await readSocialPerson(db,handle);if(!person)notFound();if(person.follow_state==='self')redirect('/profile');
  const rows=person.follow_state==='accepted'?await readSocialCards(db,{authorHandle:person.handle,limit:21}):[],cards=rows.slice(0,20),last=cards.at(-1),next=rows.length>20&&last?encodeFeedCursor({id:last.id,eaten_at:last.eaten_at}):null;
- return <main><SocialHeader title={t('personTitle',{handle:person.handle})} back="/search?tab=people"/><PersonProfile key={person.handle+':'+person.follow_state} person={person} cards={cards} next={next}/></main>;
+ return <main><SocialHeader title="" back="/search?tab=people"/><PersonProfile key={person.handle+':'+person.follow_state} person={person} cards={cards} next={next}/></main>;
 }

@@ -115,14 +115,16 @@ test('retaining an encoded original preserves the prepared operation and acknowl
 import{readFileSync}from'node:fs';
 import vm from'node:vm';
 import ts from'typescript';
-function capturePost({audience,defaultAudience}){
+function capturePost({audience,defaultAudience,photos=true}){
  const sourceFile=new URL('../src/components/CaptureSheet.tsx',import.meta.url),source=readFileSync(sourceFile,'utf8'),ast=ts.createSourceFile(sourceFile.pathname,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let post;
  const visit=node=>{if(ts.isVariableDeclaration(node)&&node.name.getText(ast)==='post'&&node.initializer&&ts.isArrowFunction(node.initializer))post=node.initializer.getText(ast);ts.forEachChild(node,visit);};visit(ast);assert.ok(post);
  const calls={stage:[],post:[],errors:[],close:0,refresh:0},exports={};
- vm.runInNewContext(ts.transpileModule('exports.post=('+post+');',{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,{exports,audience,defaultAudience,effectiveAudience:audience??defaultAudience,voice:{activeRef:{current:false}},postingRef:{current:false},cameraBusy:false,pendingFilesRef:{current:[]},caption:'Fixture meal',shotsRef:{current:[{file}]},locationEnabled:false,location:null,when:null,notEaten:[],saveAsMeal:false,operationRef:{current:'same-operation'},setPosting(){},setOperationId(){},setError:e=>calls.errors.push(e),tsocial:k=>k,uploadManager:{stage:(files,fields,id)=>{calls.stage.push({files,fields,id});return id;},post:async id=>{calls.post.push(id);return true;}},onClose:()=>calls.close++,router:{refresh:()=>calls.refresh++}});
+ vm.runInNewContext(ts.transpileModule('exports.post=('+post+');',{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,{exports,audience,defaultAudience,effectiveAudience:audience??defaultAudience,voice:{activeRef:{current:false}},postingRef:{current:false},cameraBusy:false,pendingFilesRef:{current:[]},caption:'Fixture meal',shotsRef:{current:photos?[{file}]:[]},locationEnabled:false,location:null,when:null,notEaten:[],saveAsMeal:false,operationRef:{current:'same-operation'},setPosting(){},setOperationId(){},setError:e=>calls.errors.push(e),tsocial:k=>k,uploadManager:{stage:(files,fields,id)=>{calls.stage.push({files,fields,id});return id;},post:async id=>{calls.post.push(id);return true;}},onClose:()=>calls.close++,router:{refresh:()=>calls.refresh++}});
  return{post:exports.post,calls};
 }
-for(const [audience,defaultAudience,allowed]of[['only_me',null,true],[null,'followers',true],[null,null,false]])test('real capture post respects known audience '+JSON.stringify({audience,defaultAudience}),async()=>{
+for(const [audience,defaultAudience,allowed]of[['only_me',null,true],[null,'followers',true],[null,null,true]])test('real capture post carries explicit or authoritative-default audience '+JSON.stringify({audience,defaultAudience}),async()=>{
  const h=capturePost({audience,defaultAudience});await h.post();assert.equal(h.calls.stage.length,allowed?1:0);assert.equal(h.calls.post.length,allowed?1:0);assert.equal(h.calls.close,allowed?1:0);
  if(allowed){assert.equal(h.calls.stage[0].fields.options.audience,audience);assert.equal(h.calls.stage[0].id,'same-operation');assert.equal(h.calls.refresh,1);}else assert.deepEqual(h.calls.errors,['loadFailed']);
 });
+
+test('text post with a failed default read sends null to authoritative server publication',async()=>{const h=capturePost({audience:null,defaultAudience:null,photos:false});await h.post();assert.equal(h.calls.post.length,1);assert.equal(h.calls.stage[0].files.length,0);assert.equal(h.calls.stage[0].fields.options.audience,null);});

@@ -75,3 +75,8 @@ test('capture lets the person choose an explicit audience before the default is 
  const tag=html.match(new RegExp('<button[^>]*>[^<]*'+en.social.mealVisibility+'<\\/button>'))?.[0];
  assert.ok(tag,'Unknown default still offers an audience choice');assert.ok(!tag.includes('disabled='));
 });
+
+test('followed profile renders the drawn three-column grid with shared links and no owner metadata',()=>{
+ const SocialFeed=require('../src/components/social/SocialFeed.tsx').default,html=renderComponent(SocialFeed,{initial:[card],next:null,authorHandle:'son_fixture',layout:'grid'});
+ assert.ok(html.includes('data-shared-grid'));assert.ok(html.includes('grid-cols-3'));assert.ok(html.includes('/social/'+id));assert.ok(html.includes(photo));assert.ok(!html.includes('data-post-created'));assert.ok(!html.includes('data-desktop-post'));assert.ok(!html.includes('/posts/'+id));
+});

@@ -573,7 +573,6 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   };
 
   const post = async () => {
-    if(effectiveAudience===null){setError(tsocial('loadFailed'));return;}
     if (voice.activeRef.current || postingRef.current || cameraBusy || pendingFilesRef.current.length > 0 || (!caption.trim() && shotsRef.current.length === 0)) return;
     postingRef.current = true;
     setPosting(true);
