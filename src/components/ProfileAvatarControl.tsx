@@ -82,7 +82,7 @@ export default function ProfileAvatarControl({
         type="button"
         aria-label={t('picture')}
         disabled={busy||!ready}
-        onClick={() => setMenu(true)}
+        onClick={() => {setError('');setMenu(true);}}
         className="hidden desktop:flex desktop:shrink-0 disabled:opacity-50"
       >
         <Avatar userId={userId} mediaId={mediaId} handle={handle} sizePx={88} textClassName="text-[32px] font-semibold" />
@@ -91,16 +91,16 @@ export default function ProfileAvatarControl({
         type="button"
         aria-label={t('picture')}
         disabled={busy||!ready}
-        onClick={() => setMenu(true)}
+        onClick={() => {setError('');setMenu(true);}}
         className="relative desktop:hidden disabled:opacity-50"
       >
         <Avatar userId={userId} mediaId={mediaId} handle={handle} sizePx={88} textClassName="text-[32px] font-semibold" /><span className="absolute -bottom-0.5 -right-0.5 flex size-[30px] items-center justify-center rounded-circle border-2 border-surface bg-text text-white"><Icon name="camera" size={15}/></span>
       </button>
       <input ref={galleryRef} type="file" accept="image/*" className="hidden" onChange={onPick} />
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPick} />
-      <Sheet open={menu} onClose={()=>!busy&&setMenu(false)} label={t('picture')} hideClose modal panelStyle={{paddingTop:12,paddingBottom:34}}>
+      <Sheet open={menu} onClose={()=>{if(!busy){setError('');setMenu(false);}}} label={t('picture')} hideClose modal panelStyle={{paddingTop:12,paddingBottom:34}}>
        <h2 className="text-sheet-head">{t('picture')}</h2>
-       {error?<><p role="alert" className="text-[14px]">{t('photoSaveFailed')}</p><Button variant="secondary" disabled={busy||!ready} onClick={()=>void retry.current?.()}>{t('tryAgain')}</Button></>:<div className="flex flex-col gap-1">
+       {error?<><p role="alert" className="text-[14px]">{error}</p><Button variant="secondary" disabled={busy||!ready} onClick={()=>void retry.current?.()}>{t('tryAgain')}</Button></>:<div className="flex flex-col gap-1">
         <button type="button" disabled={busy||!ready} className="min-h-[52px] border-b border-hairline text-left text-[15px]" onClick={()=>cameraRef.current?.click()}>{t('takePhoto')}</button>
         <button type="button" disabled={busy||!ready} className="min-h-[52px] border-b border-hairline text-left text-[15px]" onClick={()=>galleryRef.current?.click()}>{t('choosePhoto')}</button>
         {mediaId&&<button type="button" disabled={busy||!ready} className="min-h-[52px] border-b border-hairline text-left text-[15px] text-accent-deep" onClick={()=>{retry.current=remove;void remove();}}>{t('remove')}</button>}
