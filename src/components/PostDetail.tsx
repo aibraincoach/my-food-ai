@@ -33,7 +33,7 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
   <span hidden data-post-detail-ready={id}/>
   <LocalTimeZone zone={zone} explicit={Boolean(cookieZone)}/>
   {!desktopModal&&header}
-  <MealVisibilityControl key={id+':'+detail.post.visibility} postId={id} visibility={detail.post.visibility}/>
+  <MealVisibilityControl key={id} postId={id} visibility={detail.post.visibility}/>
   <DetailSecondaryStatus/>
   <OutlineOverlay desktopModal={desktopModal} desktopHeader={header} desktopThread={thread} slides={detail.slides} key={id} initialized={detail.post.analysis_initialized_at!=null} readOnly={true} postId={id} caption={detail.post.caption} eatenAt={detail.post.eaten_at} status={detail.post.status} photo={detail.photo} items={detail.items} cardData={detail.cardData} initialDrink={null} modelCommentId={card?.modelCommentId??null} fingerprint={card?.analysisFingerprint??null} saved={Boolean(row?.saved_meal_id)}>
    <DetailAttribution identification={detail.identification}/>

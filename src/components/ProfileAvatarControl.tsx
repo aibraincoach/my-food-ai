@@ -100,11 +100,12 @@ export default function ProfileAvatarControl({
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPick} />
       <Sheet open={menu} onClose={()=>{if(!busy){setError('');setMenu(false);}}} label={t('picture')} hideClose modal panelStyle={{paddingTop:12,paddingBottom:34}}>
        <h2 className="text-sheet-head">{t('picture')}</h2>
-       {error?<><p role="alert" className="text-[14px]">{error}</p><Button variant="secondary" disabled={busy||!ready} onClick={()=>void retry.current?.()}>{t('tryAgain')}</Button></>:<div className="flex flex-col gap-1">
-        <button type="button" disabled={busy||!ready} className="min-h-[52px] border-b border-hairline text-left text-[15px]" onClick={()=>cameraRef.current?.click()}>{t('takePhoto')}</button>
-        <button type="button" disabled={busy||!ready} className="min-h-[52px] border-b border-hairline text-left text-[15px]" onClick={()=>galleryRef.current?.click()}>{t('choosePhoto')}</button>
-        {mediaId&&<button type="button" disabled={busy||!ready} className="min-h-[52px] border-b border-hairline text-left text-[15px] text-accent-deep" onClick={()=>{retry.current=remove;void remove();}}>{t('remove')}</button>}
-        <p className="pt-3 text-[13px] leading-[1.4]">{ts('profilePhotoNotice')}</p></div>}
+       <div className="my-1 flex justify-center"><Avatar userId={userId} mediaId={mediaId} handle={handle} sizePx={96} textClassName="text-[32px] font-semibold"/></div>
+       {error?<><p role="alert" className="rounded-field bg-accent/10 px-[14px] py-3 text-[14px] text-accent-deep">{error}</p><Button disabled={busy||!ready} onClick={()=>void retry.current?.()}>{t('tryAgain')}</Button></>:<div className="flex flex-col">
+        <button type="button" disabled={busy||!ready} className="flex min-h-[61px] items-center gap-4 border-b border-hairline text-left text-[15px] font-semibold" onClick={()=>cameraRef.current?.click()}><Icon name="camera" size={20}/>{t('takePhoto')}</button>
+        <button type="button" disabled={busy||!ready} className="flex min-h-[61px] items-center gap-4 border-b border-hairline text-left text-[15px] font-semibold" onClick={()=>galleryRef.current?.click()}><Icon name="days" size={20}/>{t('choosePhoto')}</button>
+        {mediaId&&<button type="button" disabled={busy||!ready} className="flex min-h-[61px] items-center gap-4 border-b border-hairline text-left text-[15px] font-semibold text-accent-deep" onClick={()=>{retry.current=remove;void remove();}}><Icon name="close" size={20}/>{t('remove')}</button>}
+        <p className="pt-4 text-[13px] leading-[1.4]">{ts('profilePhotoNotice')}</p></div>}
       </Sheet>
     </>
   );

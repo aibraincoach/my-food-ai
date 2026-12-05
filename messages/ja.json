@@ -1429,7 +1429,7 @@
     "notFound": "そのハンドル名の人は見つかりませんでした。",
     "requested": "リクエスト済み",
     "requests": "フォローリクエスト",
-    "noRequests": "承認待ちの申請はありません。",
+    "noRequests": "承認待ちのリクエストはありません。",
     "followers": "フォロワー",
     "following": "フォロー中",
     "defaultVisibility": "新しい食事の公開範囲",
@@ -1452,9 +1452,9 @@
       "request": "フォローする",
       "approve": "承認",
       "decline": "拒否",
-      "remove": "フォロワーから削除",
-      "cancel": "申請を取り消す",
-      "unfollow": "フォローを解除"
+      "remove": "フォロワーを削除",
+      "cancel": "リクエストを取り消す",
+      "unfollow": "フォロー解除"
     },
     "photoAddressNotice": "一度共有した写真は、リンクを知っている人なら引き続き開けます。",
     "notifications": "通知",
