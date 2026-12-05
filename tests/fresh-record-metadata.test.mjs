@@ -1,3 +1,4 @@
+import {pendingNames} from '../src/lib/pipeline/pending-items.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import ts from 'typescript';import{createRequire}from'node:module';
 const real=createRequire(import.meta.url);
 const food={fdcId:7,description:'Rice, white, cooked',dataType:'SR Legacy',foodNutrients:[{nutrientId:1008,nutrientName:'Energy',value:130,unitName:'KCAL'}]};
@@ -8,7 +9,7 @@ function harness(file,match){
  new Function('require','exports',code)(name=>{
   if(name==='@/lib/pipeline/analyze')return{analyzePost:async()=>named};
   if(name==='@/lib/fdc/match')return{nutritionResolutionBudget:()=>AbortSignal.timeout(1000),resolveFoodMatchDetailed:async()=>{matches.push(true);return match;},traceNutritionReuse:async()=>{}};
-  if(name==='./pending-items')return{writePendingNames:async()=>{},writePendingKcal:async()=>{}};
+  if(name==='./pending-items')return{pendingNames,writePendingNames:async()=>{},writePendingKcal:async()=>{}};
   if(name==='@/lib/intake/drinks-from-items')return{syncItemDrinks:async()=>{}};
   if(name==='./wording')return{safeSummary:async()=>'Rice'};
   if(name==='./results-card')return{renderResultsCard:async()=>false};
