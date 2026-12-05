@@ -130,7 +130,7 @@ test('Meals to People and back searches the carried query once per mount without
    if(name==='@/lib/theme/tokens')return{tokens:{spacing:{'icon-small':16,grid:4}}};
    if(name==='@/lib/auth/handle')return{HANDLE_MAX_LENGTH:80};if(name==='@/lib/posts/summary-line')return{summaryLine:()=> 'meal summary'};
    if(name==='@/i18n/format')return{formatDate:()=> 'date',formatEnergy:String,formatNutrient:String,formatPortion:String};
-   if(name==='@/components/ui/Icon')return{Icon:'Icon'};
+   if(name==='@/components/ui/Icon')return{Icon:'Icon'};if(name==='@/components/ui/Button')return{Button:'button'};
    if(name==='./SearchTabs'||name==='@/components/social/SearchTabs')return{default:'SearchTabs'};
    if(name==='next/link')return{default:'Link'};if(name.startsWith('@/components/'))return{default:name};throw Error(name);
   };
