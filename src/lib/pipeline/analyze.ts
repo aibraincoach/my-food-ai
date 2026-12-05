@@ -1,5 +1,5 @@
 import { loadPhoto } from "@/lib/pipeline/photo-loader";
-import {writePendingNames} from './pending-items';
+import {writePendingNames,pendingNames} from './pending-items';
 import {filterQuestionFromSitting} from './sitting-question-read';
 import { readLabelFromPhotos, labelNutrition } from "@/lib/meta/label";
 import { ApiError, ioError } from "@/lib/worker/errors";
@@ -276,7 +276,7 @@ export async function analyzePost(
     namedFoods: [...named.regions.flatMap(region => region.item ? [region.item.name] : []),
       ...named.captionOnly.map(item => item.name)],
   }, named.needsInput);
-  await writePendingNames(supabase,postId,[...named.regions.flatMap(region=>region.item?[region.item.name]:[]),...named.captionOnly.map(item=>item.name)],progressJobId);
+  await writePendingNames(supabase,postId,pendingNames(named),progressJobId);
   if(maskVersion){
     if(!/^[a-f0-9-]{36}$/.test(maskVersion))throw Error('Invalid mask version.');
     for(const region of named.regions)region.maskPath=`${post.user_id}/${postId}/masks/${maskVersion}/${region.index}.png`;

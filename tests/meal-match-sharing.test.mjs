@@ -1,3 +1,4 @@
+import {pendingNames} from '../src/lib/pipeline/pending-items.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,7 +15,7 @@ function fixture(names){
  const code=ts.transpileModule(fs.readFileSync('src/lib/pipeline/persist.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  new Function('require','exports',code)(id=>{
   if(id==='@/lib/fdc/match')return{nutritionResolutionBudget:()=>AbortSignal.timeout(1000),resolveFoodMatchDetailed:async(...args)=>{calls.push(args);await new Promise(resolve=>setImmediate(resolve));return match;},traceNutritionReuse:async(...args)=>reuses.push(args)};
-  if(id==='./pending-items')return{writePendingNames:async()=>{},writePendingKcal:async(_admin,_post,index,kcal)=>pending.push([index,kcal])};
+  if(id==='./pending-items')return{pendingNames,writePendingNames:async()=>{},writePendingKcal:async(_admin,_post,index,kcal)=>pending.push([index,kcal])};
   if(id==='@/lib/intake/drinks-from-items')return{syncItemDrinks:async()=>{}};
   if(id==='./wording')return{safeSummary:async()=>'Rice'};
   if(id==='./results-card')return{renderResultsCard:async()=>false};

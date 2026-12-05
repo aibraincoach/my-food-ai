@@ -1,3 +1,4 @@
+import {itemAppName,type AppName} from '@/lib/nutrition/app-name';
 import { readPendingItems } from '@/lib/pipeline/pending-items';
 import { getPostHydrationData, type DrinkCardData, type HydrationRecord } from "@/lib/intake/hydration";
 import { dateInZone, getDayTotals, type FeedDayTotal } from "./days";
@@ -23,6 +24,7 @@ export interface FeedItem {
   gtin?: string | null;
   id: string;
   name: string;
+  appName?: AppName | null;
   portion_text: string | null;
   portion_grams: Numeric;
   calories: Numeric;
@@ -269,7 +271,7 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
   const revisionById = new Map(ready.map((row,index) => [row.id, !unstable.has(row.id) ? after?.[index] : null]));
   return rows.map(row => {
     const items: FeedItem[] = (nutrition.get(row.id) ?? []).map(item => ({
-      id: item.id, name: item.name, gtin: item.gtin, portion_text: item.portion_text, portion_grams: item.portion_grams,
+      id: item.id, name: item.name, appName: itemAppName(item), gtin: item.gtin, portion_text: item.portion_text, portion_grams: item.portion_grams,
       not_eaten_grams: item.not_eaten_grams, not_eaten_calories: item.not_eaten_calories, not_eaten_count_text: item.not_eaten_count_text,
       count_text: item.count_text, supersedes: item.supersedes, calories: item.calories, protein_g: item.protein_g, carbs_g: item.carbs_g,
       fat_g: item.fat_g, fibre_g: item.fibre_g, sugar_g: item.sugar_g, sodium_mg: item.sodium_mg,

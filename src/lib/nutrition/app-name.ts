@@ -7,8 +7,10 @@ export function readAppName(value:unknown):AppName|null {
  if(row.key==='wineLabelUnreadable')return{key:row.key};
  return row.key==='unknownCocktail'&&typeof row.name==='string'&&row.name.length>0&&row.name.length<=UNAVAILABLE_DETAIL_MAX_LENGTH?{key:row.key,name:row.name}:null;
 }
-export type ItemNameSource={name:string;source_ref?:unknown;resolution?:unknown};
+export type ItemNameSource={name:string;source_ref?:unknown;resolution?:unknown;appName?:unknown};
 export function itemAppName(item:ItemNameSource):AppName|null {
+ // Feed projection owns this validated descriptor; null means stored/typed text.
+ if(Object.hasOwn(item,'appName'))return readAppName(item.appName);
  const reason=parseUnavailable(item.source_ref);
  if(reason?.code==='unknown_cocktail')return readAppName({key:'unknownCocktail',name:reason.detail});
  if(reason?.code==='wine_label_unreadable')return{key:'wineLabelUnreadable'};
