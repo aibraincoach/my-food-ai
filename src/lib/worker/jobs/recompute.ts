@@ -1,3 +1,4 @@
+import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
 import {repairSavedCopy} from '@/lib/posts/saved-copy-repair';
 import {replayFoodBase} from '@/lib/worker/replay-food-base';
 import {freshRemovalAnalysisBase,readRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
@@ -46,6 +47,7 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
       .select("post_item_id,source_ref,calories,protein_g,carbs_g,fat_g").in("post_item_id", items.map((item) => item.id)).abortSignal(resolutionBudget);
     if (nutritionError) throw ioError(`recompute nutrition: ${nutritionError.message}`, nutritionError, nutritionStatus);
     const complete = new Map((existing ?? []).map((row) => [row.post_item_id,row]));
+    const matchFood=createMealFoodMatcher(admin,resolveFoodMatchDetailed,traceNutritionReuse);
     const resolved = await resolveNutritionItems(items,resolutionBudget,async (item,_index,signal) => {
       const prior = complete.get(item.id);
       if (prior && !nutritionUnavailable(prior)) {
@@ -57,7 +59,7 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
       // #989: a barcode, label or typed row came from the package or the person, not from a USDA search. A search by
       // its name cannot do better (a label's 140 kcal became NULL under the name "Packaged food"), so it is kept as it is.
       if (retained && (!nutritionUnavailable(retained) || itemAppName({...retained,name:item.name})!==null || PACKAGE_SOURCE.test(retained.source_ref ?? ""))) return {...retained,post_item_id:item.id};
-      const match = await resolveFoodMatchDetailed(admin,item.name,context.caption??"",signal,{approximate:true});
+      const match = await matchFood(item.name,context.caption??"",signal,{approximate:true});
       const n = scaleNutrition(match.food, item.portion_grams == null ? null : toNumber(item.portion_grams), match.unavailable);
       return {
         resolution:match.resolution??null, post_item_id: item.id, calories: n.calories, protein_g: n.proteinG,
