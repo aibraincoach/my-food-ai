@@ -71,3 +71,18 @@ test('combined drink headings localize every proven app name beside identical-li
  assert.equal(card.drinkLabel,person+'（不明なカクテル） · ワイン（ラベル読み取り不可） · Wine (label unreadable)');
  assert.equal(localizeCardData(card,'en',cardTranslators('en')).drinkLabel,items.map(i=>i.name).join(' · '));
 });
+
+for(const length of [121,160,200])test('unknown cocktail names stay localized through the supported '+length+' character boundary',()=>{
+ const name='x'.repeat(length);
+ const source_ref=unavailableRef({code:'unknown_cocktail',detail:name});
+ const item={name:name+' (unknown cocktail)',source_ref};
+ assert.equal(displayItemName(item,en),name+' (unknown cocktail)');
+ assert.equal(displayItemName(item,ja),name+'（不明なカクテル）');
+});
+test('unknown cocktail references cap details and keep intentional spaces on one line',()=>{
+ const detail='A  personal\nname\rwith a colon: '+'x'.repeat(250);
+ const bounded=detail.replace(/[\r\n]+/g,' ').slice(0,200);
+ const source_ref=unavailableRef({code:'unknown_cocktail',detail});
+ assert.equal(source_ref,'unavailable:unknown_cocktail:'+bounded);
+ assert.equal(displayItemName({name:'raw English',source_ref},ja),bounded+'（不明なカクテル）');
+});
