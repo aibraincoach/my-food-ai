@@ -1,3 +1,4 @@
+import {userMediaStore} from '@/lib/media/store/supabase';
 import {NextResponse} from 'next/server';
 import {createClient} from '@/lib/supabase/server';
 import {
@@ -14,7 +15,7 @@ async function removeStoredAvatar(
   mediaId: string,
 ) {
   const paths = AVATAR_VARIANTS.map(variant => avatarStoragePath(userId, mediaId, variant));
-  await supabase.storage.from('media').remove(paths);
+  await userMediaStore(supabase,userId).remove(paths);
 }
 
 export async function POST(request: Request) {
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
     for (const variant of AVATAR_VARIANTS) {
       const body = await encodeAvatarWebp(source, variant);
       const path = avatarStoragePath(user.id, mediaId, variant);
-      const {error} = await supabase.storage.from('media').upload(path, body, {
+      const {error} = await userMediaStore(supabase,user.id).put(path, body, {
         contentType: 'image/webp',
         upsert: true,
       });
@@ -78,9 +79,9 @@ export async function DELETE() {
   if (error) return NextResponse.json({message_code: "route_0c82f1c92275"}, {status: 503});
 
   await removeStoredAvatar(supabase, user.id, mediaId);
-  const listed = await supabase.storage.from('media').list(avatarStoragePrefix(user.id, mediaId));
-  if (listed.data?.length) {
-    await supabase.storage.from('media').remove(listed.data.map(row => `${avatarStoragePrefix(user.id, mediaId)}/${row.name}`));
+  const listed = await userMediaStore(supabase,user.id).list(avatarStoragePrefix(user.id, mediaId), {limit: 100});
+  if (listed.data?.entries.length) {
+    await userMediaStore(supabase,user.id).remove(listed.data.entries.map(row => `${avatarStoragePrefix(user.id, mediaId)}/${row.name}`));
   }
 
   return NextResponse.json({ok: true});

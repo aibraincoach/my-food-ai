@@ -1,4 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
+import {serviceMediaStore,streamingUserMediaStore} from '@/lib/media/store/supabase-server';
+import type {MediaPrincipal} from '@/lib/media/store/types';
 import {MAX_ORIGINAL_SOURCE_BYTES, readFeedSource, resizeSharpPhoto, waitForFeedPhoto} from './feed-photo';
 
 import {storedPhotoPath} from './stored-photo-paths';
@@ -25,21 +27,20 @@ async function readStored(response: Response): Promise<Buffer> {
 }
 // Called only after the route's existing ownership/secret/deleted checks.
 // Only a missing derivative may read the original; errors never become misses.
-export async function storedSharpPhoto(db: SupabaseClient, original: string, width: number, headers: Readonly<{apikey: string; Authorization: string}>, signal: AbortSignal): Promise<Buffer> {
+export async function storedSharpPhoto(db: SupabaseClient, original: string, width: number, headers: Readonly<{apikey: string; Authorization: string}>, signal: AbortSignal, principal: MediaPrincipal): Promise<Buffer> {
   const path = storedPhotoPath(original, width);
-  const base = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!);
-  const read = (object: string) => fetch(new URL(`/storage/v1/object/authenticated/media/${object.split('/').map(encodeURIComponent).join('/')}`, base.origin), {
-    headers, signal, cache: 'no-store', redirect: 'error',
-  });
+  const context = {origin: process.env.NEXT_PUBLIC_SUPABASE_URL!, headers, request: fetch};
+  const store = principal.kind === 'service' ? serviceMediaStore(db, context) : streamingUserMediaStore(db, principal.userId, context);
+  const read = async (object: string, maxBytes = 600_000) => {
+    const result = await store.get(object, {maxBytes, signal});
+    if (result.error) throw result.error;
+    return result.data;
+  };
   const copy = async (): Promise<Buffer | null> => {
-    const cached = await read(path);
-    if (cached.status === 400) {
-      // Only Storage's explicit wrapped404 is a miss, never auth/policy errors.
-      const failure = JSON.parse((await readBounded(cached,4096)).toString('utf8')) as {statusCode?:string|number};
-      if (String(failure.statusCode)!=='404') throw Error('Stored photo unavailable');
-    } else if (cached.status !== 404) return readStored(cached);
-    else await cached.body?.cancel();
-    return null;
+    const cached = await store.get(path, {maxBytes: 600_000, signal});
+    if (cached.error?.kind === 'missing') return null;
+    if (cached.error) throw cached.error;
+    return readStored(cached.data);
   };
   // Stored bytes cost no transform slot. Only a verified miss enters the queue.
   const cached = await copy();if(cached) return cached;
@@ -48,14 +49,14 @@ export async function storedSharpPhoto(db: SupabaseClient, original: string, wid
     signal.throwIfAborted();
     // A predecessor may have persisted this same immutable copy while we waited.
     const winner = await copy();if(winner) return winner;
-    const source = await readFeedSource(await read(original), MAX_ORIGINAL_SOURCE_BYTES);
+    const source = await readFeedSource(await read(original, MAX_ORIGINAL_SOURCE_BYTES), MAX_ORIGINAL_SOURCE_BYTES);
     const output = await resizeSharpPhoto(source, width);
     signal.throwIfAborted();
-    const {error} = await db.storage.from('media').upload(path, output, {contentType: 'image/webp', cacheControl: '31536000', upsert: false});
+    const {error} = await store.put(path, output, {contentType: 'image/webp', cacheControl: '31536000', upsert: false});
     if (error) {
       // Concurrent first readers may both render; only one may create the object.
       // Serve the winner's bytes instead of replacing an immutable stored copy.
-      if (String((error as {statusCode?: string | number}).statusCode) === '409') return readStored(await read(path));
+      if (error.kind === 'exists') return readStored(await read(path));
       throw error;
     }
     signal.throwIfAborted();

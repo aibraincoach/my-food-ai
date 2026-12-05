@@ -36,7 +36,7 @@ async function readPhoto(request: Request, context: {params: Promise<{owner: str
   try {
     if (!session.access_token) return fail(401);
     try {
-      const output = await storedSharpPhoto(db, data.storage_path, box, {apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, Authorization: `Bearer ${session.access_token}`}, signal);
+      const output = await storedSharpPhoto(db, data.storage_path, box, {apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, Authorization: `Bearer ${session.access_token}`}, signal, {kind:'user',userId:session.user.id});
       if (signal.aborted) return fail(503);
       return new Response(new Uint8Array(output), {headers: {...cacheHeaders, 'Content-Type': 'image/webp'}});
     } catch {

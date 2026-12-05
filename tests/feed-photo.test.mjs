@@ -1,3 +1,4 @@
+import * as mediaStore from '../src/lib/media/store/supabase-server.ts';
 // node --import tsx --test tests/feed-photo.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -12,6 +13,7 @@ import {getFeed,toFeedPost} from '../src/lib/posts/feed.ts';
 
 const owner='11111111-1111-4111-8111-111111111111',post='22222222-2222-4222-8222-222222222222',media='33333333-3333-4333-8333-333333333333';
 const path=`${owner}/${post}/0.jpg`;
+const ownerToken='h.'+Buffer.from(JSON.stringify({sub:owner})).toString('base64url')+'.s';
 test('camera, staged pack and copied photos use identity URLs; a meal without media retains its live card data',async()=>{
  let signs=0;
  const db={from(){return {select(){return this;},eq(){return this;},async maybeSingle(){return {data:null,error:null};}};},rpc(){return {async abortSignal(){return {data:null,error:null};}};},storage:{from(){return {async createSignedUrl(){signs++;throw Error('photo signing must not run');}};}}};
@@ -30,9 +32,9 @@ const compiled=ts.transpileModule(routeSource,{compilerOptions:{module:ts.Module
 function route({user={id:owner},row={storage_path:path,kind:'photo'},authThrows=false,transform=photo.resizeFeedPhoto,sourceFetch}={}) {
  const filters=[],calls={auth:0,select:0,fetch:0,sign:0};
  const query={select(){calls.select++;return this;},eq(k,v){filters.push([k,v]);return this;},async maybeSingle(){return {data:row,error:null};}};
- const db={auth:{async getUser(){calls.auth++;if(authThrows)throw Error('private diagnostic');return {data:{user},error:null};},async getSession(){if(authThrows)throw Error('private diagnostic');return {data:{session:user?{access_token:'offline-token',user}:null}};}},from(){return query;},storage:{from(){return {async createSignedUrl(){calls.sign++;return {data:{signedUrl:'https://storage.example/storage/v1/object/sign/media/owned'},error:null};}};}}};
+ const db={auth:{async getUser(){calls.auth++;if(authThrows)throw Error('private diagnostic');return {data:{user},error:null};},async getSession(){if(authThrows)throw Error('private diagnostic');return {data:{session:user?{access_token:ownerToken,user}:null}};}},from(){return query;},storage:{from(){return {async createSignedUrl(){calls.sign++;return {data:{signedUrl:'https://storage.example/storage/v1/object/sign/media/owned'},error:null};}};}}};
  const exports={};
- vm.runInNewContext(compiled,{exports,require(name){if(name==='@/lib/supabase/server')return {createClient:async()=>db};if(name==='@/lib/posts/feed-photo')return {...photo,resizeFeedPhoto:transform};throw Error(name);},Response,Request,URL,AbortSignal,Uint8Array,process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://storage.example',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'offline'}},fetch:async(...args)=>{calls.fetch++;return sourceFetch(...args);}});
+ vm.runInNewContext(compiled,{exports,require(name){if(name==='@/lib/media/store/supabase-server')return mediaStore;if(name==='@/lib/supabase/server')return {createClient:async()=>db};if(name==='@/lib/posts/feed-photo')return {...photo,resizeFeedPhoto:transform};throw Error(name);},Response,Request,URL,AbortSignal,Uint8Array,process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://storage.example',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'offline'}},fetch:async(...args)=>{calls.fetch++;return sourceFetch(...args);}});
  return {get:async(params={owner,post,media},search='',requestHeaders={})=>exports.serveFeedPhoto(new Request(`https://app.example${smallFeedPhotoUrl(owner,post,media)}${search}`,{headers:requestHeaders}),{params:Promise.resolve(params)}),calls,filters};
 }
 
@@ -51,7 +53,7 @@ test('route rejects invalid, signed-out, cross-owner, deleted and foreign-path m
 
 test('authorized route binds both media and post, uses fixed storage origin and emits a small private WebP',async()=>{
  const source=await sharp({create:{width:1080,height:1080,channels:3,background:'#a44c32'}}).jpeg().toBuffer();
- const r=route({sourceFetch:async(url,init)=>{assert.equal(url.origin,'https://storage.example');assert.equal(url.pathname,`/storage/v1/object/authenticated/media/${owner}/${post}/0.feed.jpg`);assert.equal(init.redirect,'error');assert.equal(init.headers.Authorization,'Bearer offline-token');return new Response(source);}});
+ const r=route({sourceFetch:async(url,init)=>{assert.equal(url.origin,'https://storage.example');assert.equal(url.pathname,`/storage/v1/object/authenticated/media/${owner}/${post}/0.feed.jpg`);assert.equal(init.redirect,'error');assert.equal(init.headers.Authorization,'Bearer '+ownerToken);return new Response(source);}});
  const response=await r.get(),body=Buffer.from(await response.arrayBuffer());
  assert.equal(response.status,200);assert.equal(response.headers.get('vary'),null);assert.equal(response.headers.get('cache-control'),'private, max-age=31536000, immutable');assert.equal(response.headers.get('content-type'),'image/webp');assert.equal(response.headers.get('x-content-type-options'),'nosniff');
  assert.deepEqual(r.filters,[['id',media],['post_id',post]]);assert.equal(r.calls.fetch,1);assert.equal(r.calls.sign,0);

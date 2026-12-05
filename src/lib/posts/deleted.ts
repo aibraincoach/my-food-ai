@@ -1,3 +1,4 @@
+import {userMediaStore} from '@/lib/media/store/supabase';
 import type {SupabaseClient} from '@supabase/supabase-js';
 export type DeletedPost={id:string;caption:string;eaten_at:string;deleted_at:string;thumbnail_path:string|null;thumbnail:string|null};
 export async function softDeletePost(db:SupabaseClient,userId:string,postId:string){
@@ -19,6 +20,6 @@ export async function listDeleted(db:SupabaseClient,userId:string):Promise<Delet
  const rows=(data??[]) as Omit<DeletedPost,'thumbnail'>[];
  const paths=[...new Set(rows.flatMap(row=>row.thumbnail_path?[row.thumbnail_path.replace(/\.[^/.]+$/,'.feed.jpg')]:[]))];
  const urls=new Map<string,string>();
- if(paths.length){const signed=await db.storage.from('media').createSignedUrls(paths,3600);if(!signed.error)for(const entry of signed.data??[])if(entry.path&&entry.signedUrl&&!entry.error)urls.set(entry.path,entry.signedUrl);}
+ if(paths.length){const signed=await userMediaStore(db,userId).signGetMany(paths,3600);if(!signed.error)for(const entry of signed.data??[])if(entry.path&&entry.signedUrl&&!entry.error)urls.set(entry.path,entry.signedUrl);}
  return rows.map(row=>({...row,thumbnail:row.thumbnail_path?urls.get(row.thumbnail_path.replace(/\.[^/.]+$/,'.feed.jpg'))??null:null}));
 }

@@ -1,5 +1,6 @@
 import {createClient} from '@/lib/supabase/server';
-import {feedPhotoPath, readFeedSource, reserveFeedPhoto, resizeFeedPhoto} from '@/lib/posts/feed-photo';
+import {feedPhotoPath, readFeedSource, reserveFeedPhoto, resizeFeedPhoto, MAX_FEED_SOURCE_BYTES} from '@/lib/posts/feed-photo';
+import {streamingUserMediaStore} from '@/lib/media/store/supabase-server';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const headers = {'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'};
@@ -37,10 +38,10 @@ async function readPhoto(request: Request, context: {params: Promise<{owner: str
   try {
     const {data: {session}} = await db.auth.getSession();
     if (!session?.access_token) return fail(401);
-    const base = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!);
-    const sourceUrl = new URL(`/storage/v1/object/authenticated/media/${path.split('/').map(encodeURIComponent).join('/')}`, base.origin);
-    const response = await fetch(sourceUrl, {headers: {Authorization: `Bearer ${session.access_token}`, apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!}, signal, cache: 'no-store', redirect: 'error'});
-    const source = await readFeedSource(response);
+    const store = streamingUserMediaStore(db, session.user.id, {origin: process.env.NEXT_PUBLIC_SUPABASE_URL!, headers: {Authorization: `Bearer ${session.access_token}`, apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!}, request: fetch});
+    const response = await store.get(path, {maxBytes: MAX_FEED_SOURCE_BYTES, signal});
+    if (response.error) throw response.error;
+    const source = await readFeedSource(response.data);
     try {
       const output = await resizeFeedPhoto(source);
       if (signal.aborted) return fail(503);

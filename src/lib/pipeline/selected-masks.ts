@@ -1,4 +1,4 @@
-import {serviceMediaStore} from '@/lib/media/store/supabase';
+import {serviceMediaStore} from '@/lib/media/store/supabase-server';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { NamedRegion } from "./analyze";
 import { outlinePngFromRegion } from "./masks";

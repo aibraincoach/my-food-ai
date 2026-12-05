@@ -1,3 +1,4 @@
+import {userMediaStore} from '@/lib/media/store/supabase';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
 import {localDateStart} from '@/lib/search/dates';
 import {visibleDrinkRows,withAlcoholNutrition,type DrinkRow} from '@/lib/intake/hydration';
@@ -79,7 +80,7 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
   if (photos.length) {
     try {
       const paths = [...new Set(photos.map(photo => photo.path))];
-      const {data, error} = await supabase.storage.from("media").createSignedUrls(paths, 3600);
+      const {data, error} = await userMediaStore(supabase,userId).signGetMany(paths, 3600);
       if (!error) {
         const urls = new Map((data ?? []).filter(row => !row.error && row.signedUrl).map(row => [row.path, row.signedUrl]));
         for (const photo of photos) photo.post.photoUrl = urls.get(photo.path) ?? null;

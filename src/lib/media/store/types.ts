@@ -20,6 +20,7 @@ export interface MediaStore {
   signPut(path: string, options: {upsert: boolean}): Promise<MediaResult<{signedUrl: string; token: string; path: string}>>;
   list(directory: string, options: {limit: number; cursor?: string}): Promise<MediaResult<MediaPage>>;
 }
+export type MediaObjects = Omit<MediaStore, 'get'>;
 
 export function mediaPathAllowed(principal: MediaPrincipal, path: string): boolean {
   const parts = path.split('/');

@@ -22,7 +22,7 @@ export async function GET(request: Request, context: {params: Promise<{file: str
     const {data: post, error: postError} = await admin.from('posts').select('deleted_at').eq('id', photo.post_id).maybeSingle();
     if (postError) return fail(503);
     if (!post || post.deleted_at) return fail(404);
-    const output=await storedSharpPhoto(admin,photo.storage_path,Number(width),{apikey:process.env.SUPABASE_SECRET_KEY!,Authorization:`Bearer ${process.env.SUPABASE_SECRET_KEY!}`},signal);
+    const output=await storedSharpPhoto(admin,photo.storage_path,Number(width),{apikey:process.env.SUPABASE_SECRET_KEY!,Authorization:`Bearer ${process.env.SUPABASE_SECRET_KEY!}`},signal,{kind:'service'});
     signal.throwIfAborted();
     return new Response(new Uint8Array(output), {headers: {
       'Content-Type': 'image/webp',

@@ -1,4 +1,4 @@
-import {serviceMediaStore} from '@/lib/media/store/supabase';
+import {serviceMediaStore} from '@/lib/media/store/supabase-server';
 import {cardTranslator} from '@/i18n/card';
 import {nutritionTranslator} from '@/i18n/nutrition';
 import { renderTimeZone, readStoredCardData } from "./render-zone";

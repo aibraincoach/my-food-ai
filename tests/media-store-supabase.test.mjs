@@ -5,16 +5,40 @@ import vm from 'node:vm';
 import ts from 'typescript';
 
 const compile = file => ts.transpileModule(readFileSync(new URL(file, import.meta.url), 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText;
-const types = {};
-vm.runInNewContext(compile('../src/lib/media/store/types.ts'), {exports: types});
-const adapterExports = {};
-vm.runInNewContext(compile('../src/lib/media/store/supabase.ts'), {exports: adapterExports,
-  require: name => {if (name === 'server-only') return {}; if (name === './types') return types; throw Error(name);},
-  Buffer, URL, Response, Headers, ReadableStream, fetch});
+const files = new Map();
+function load(name) {
+  if (files.has(name)) return files.get(name);
+  const exports = {}; files.set(name, exports);
+  vm.runInNewContext(compile('../src/lib/media/store/' + name + '.ts'), {exports,
+    require: specifier => {if (specifier === 'server-only') return {}; if (specifier.startsWith('./')) return load(specifier.slice(2)); throw Error(specifier);},
+    URL, Response, Headers, ReadableStream, TextDecoder, TextEncoder, atob, btoa, fetch});
+  return exports;
+}
+const browserExports = load('supabase');
+const adapterExports = {...load('supabase-operations'), ...load('supabase-server')};
 const {storageFailure} = adapterExports;
-const supabaseMediaStore = (client, principal, streaming) => principal.kind === 'user' ? adapterExports.userMediaStore(client, principal.userId, streaming) : adapterExports.serviceMediaStore(client, streaming);
+const streamingContext = userId => ({origin: 'https://storage.invalid', headers: {apikey: 'public', Authorization: 'Bearer h.' + Buffer.from(JSON.stringify({sub: userId})).toString('base64url') + '.s'}});
+const supabaseMediaStore = (client, principal, streaming) => principal.kind === 'user' ? adapterExports.streamingUserMediaStore(client, principal.userId, streaming ?? streamingContext(principal.userId)) : adapterExports.serviceMediaStore(client, streaming);
 const user = {kind: 'user', userId: 'alice'};
 const client = handlers => ({storage: {from: name => {assert.equal(name, 'media'); return handlers;}}});
+
+test('browser entry exports only the user constructor and its complete local import graph has no privileged module', () => {
+  assert.deepEqual(Object.keys(browserExports), ['userMediaStore', 'sessionMediaStore']);
+  const seen = new Set();
+  function check(name) {
+    if (seen.has(name)) return; seen.add(name);
+    const source = readFileSync(new URL('../src/lib/media/store/' + name + '.ts', import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /process\.env|\bBuffer\b|['"]node:|supabase-server|server-only/);
+    const ast = ts.createSourceFile(name + '.ts', source, ts.ScriptTarget.Latest, true);
+    for (const statement of ast.statements) {
+      if (!ts.isImportDeclaration(statement) || statement.importClause?.isTypeOnly) continue;
+      const path = statement.moduleSpecifier.text;
+      if (path.startsWith('./')) check(path.slice(2));
+    }
+  }
+  check('supabase');
+  assert.match(readFileSync(new URL('../src/lib/media/store/supabase-server.ts', import.meta.url), 'utf8'), /^import 'server-only';/);
+});
 
 test('native errors distinguish missing, conflict and denial; unknown errors are failures', () => {
   for (const [status, kind] of [[404,'missing'],[409,'exists'],[401,'denied'],[403,'denied'],[400,'failed'],[503,'failed']]) {
@@ -28,14 +52,15 @@ test('service scope still rejects malformed paths; empty removal makes no reques
   const store = adapterExports.serviceMediaStore({storage: {from() {assert.fail('unexpected storage call');}}});
   for (const path of ['a/../b', 'a/%2e%2e/b', 'a/%2fb', 'a/%5cb', 'a/%', 'a/x\nb', 'a/\u007fb']) assert.equal((await store.download(path)).error.kind, 'denied');
   assert.equal((await store.remove([])).error, null);
+  assert.equal(load('types').mediaPathAllowed({kind: 'service'}, 'a/%252e%252e/b'), true, 'one decode leaves a literal encoded object-key segment');
 });
 test('user streaming credentials must name the same subject; remote cleartext origins are refused', () => {
-  assert.throws(() => adapterExports.userMediaStore(client({}), 'alice', {origin: 'https://storage.invalid', headers: {apikey: 'x', Authorization: 'Bearer h.' + Buffer.from(JSON.stringify({sub: 'bob'})).toString('base64url') + '.s'}}), /does not match/);
+  assert.throws(() => adapterExports.streamingUserMediaStore(client({}), 'alice', {origin: 'https://storage.invalid', headers: {apikey: 'x', Authorization: 'Bearer h.' + Buffer.from(JSON.stringify({sub: 'bob'})).toString('base64url') + '.s'}}), /does not match/);
   assert.throws(() => adapterExports.serviceMediaStore(client({}), {origin: 'http://remote.invalid', headers: {apikey: 'x', Authorization: 'Bearer service'}}), /Unsafe media origin/);
 });
 test('bulk signing keeps one SDK call and ordered per-entry failures; one denied path prevents all signing', async () => {
   const entries = [{path: 'alice/p/a', signedUrl: 'exact', error: null}, {path: 'alice/p/b', signedUrl: '', error: 'missing'}]; let calls = 0;
-  const store = adapterExports.userMediaStore(client({createSignedUrls: async (paths, ttl) => {calls++; assert.deepEqual(paths, entries.map(e => e.path)); assert.equal(ttl, 3600); return {data: entries, error: null};}}), 'alice');
+  const store = browserExports.userMediaStore(client({createSignedUrls: async (paths, ttl) => {calls++; assert.deepEqual(paths, entries.map(e => e.path)); assert.equal(ttl, 3600); return {data: entries, error: null};}}), 'alice');
   assert.equal((await store.signGetMany(entries.map(e => e.path), 3600)).data, entries);
   assert.equal((await store.signGetMany(['alice/p/a', 'bob/p/b'], 3600)).error.kind, 'denied'); assert.equal(calls, 1);
 });

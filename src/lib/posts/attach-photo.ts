@@ -1,4 +1,4 @@
-import {serviceMediaStore} from '@/lib/media/store/supabase';
+import {serviceMediaStore} from '@/lib/media/store/supabase-server';
 import {CaptureFailureError,type CaptureMessageCode} from '@/lib/posts/capture-failure';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {ioError} from '@/lib/worker/errors';

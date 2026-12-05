@@ -1,4 +1,4 @@
-import {serviceMediaStore} from '@/lib/media/store/supabase';
+import {serviceMediaStore} from '@/lib/media/store/supabase-server';
 import {storedPhotoPaths} from '@/lib/posts/stored-photo-paths';
 import type { JobHandler } from "@/lib/worker/handlers";
 import { ApiError, ioError } from "@/lib/worker/errors";
