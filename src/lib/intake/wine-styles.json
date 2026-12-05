@@ -1,0 +1,537 @@
+[
+  {
+    "key": "cabernet-sauvignon",
+    "nameEn": "Cabernet Sauvignon",
+    "nameJa": "カベルネ・ソーヴィニヨン",
+    "notesEn": [
+      "Blackcurrant aromas",
+      "Firm tannins"
+    ],
+    "notesJa": [
+      "黒スグリの香り",
+      "しっかりした渋み"
+    ],
+    "source": "https://winefolly.com/grapes/cabernet-sauvignon/",
+    "checkedAt": "2026-12-01",
+    "colour": "red",
+    "aliases": [
+      "cabernet sauvignon",
+      "Cabernet Sauvignon",
+      "カベルネ・ソーヴィニヨン"
+    ]
+  },
+  {
+    "key": "merlot",
+    "nameEn": "Merlot",
+    "nameJa": "メルロー",
+    "notesEn": [
+      "Plum aromas",
+      "Cherry aromas"
+    ],
+    "notesJa": [
+      "プラムの香り",
+      "チェリーの香り"
+    ],
+    "source": "https://winefolly.com/grapes/merlot/",
+    "checkedAt": "2026-12-01",
+    "colour": "red",
+    "aliases": [
+      "merlot",
+      "Merlot",
+      "メルロー"
+    ]
+  },
+  {
+    "key": "pinot-noir",
+    "nameEn": "Pinot Noir",
+    "nameJa": "ピノ・ノワール",
+    "notesEn": [
+      "Raspberry aromas",
+      "Cherry aromas"
+    ],
+    "notesJa": [
+      "ラズベリーの香り",
+      "チェリーの香り"
+    ],
+    "source": "https://winefolly.com/grapes/pinot-noir/",
+    "checkedAt": "2026-12-01",
+    "colour": "red",
+    "aliases": [
+      "pinot noir",
+      "Pinot Noir",
+      "ピノ・ノワール"
+    ]
+  },
+  {
+    "key": "syrah",
+    "nameEn": "Syrah / Shiraz",
+    "nameJa": "シラー／シラーズ",
+    "notesEn": [
+      "Blueberry aromas",
+      "Dark-plum aromas"
+    ],
+    "notesJa": [
+      "ブルーベリーの香り",
+      "黒いプラムの香り"
+    ],
+    "source": "https://winefolly.com/grapes/syrah/",
+    "checkedAt": "2026-12-01",
+    "colour": "red",
+    "aliases": [
+      "syrah",
+      "Syrah / Shiraz",
+      "シラー／シラーズ",
+      "Shiraz",
+      "シラー",
+      "シラーズ"
+    ]
+  },
+  {
+    "key": "malbec",
+    "nameEn": "Malbec",
+    "nameJa": "マルベック",
+    "notesEn": [
+      "Blackberry aromas",
+      "Cocoa notes"
+    ],
+    "notesJa": [
+      "ブラックベリーの香り",
+      "カカオのニュアンス"
+    ],
+    "source": "https://winefolly.com/grapes/malbec/",
+    "checkedAt": "2026-12-01",
+    "colour": "red",
+    "aliases": [
+      "malbec",
+      "Malbec",
+      "マルベック"
+    ]
+  },
+  {
+    "key": "sangiovese",
+    "nameEn": "Sangiovese",
+    "nameJa": "サンジョヴェーゼ",
+    "notesEn": [
+      "Cherry aromas",
+      "Oregano notes"
+    ],
+    "notesJa": [
+      "チェリーの香り",
+      "オレガノのニュアンス"
+    ],
+    "source": "https://winefolly.com/grapes/sangiovese/",
+    "checkedAt": "2026-12-01",
+    "colour": "red",
+    "aliases": [
+      "sangiovese",
+      "Sangiovese",
+      "サンジョヴェーゼ"
+    ]
+  },
+  {
+    "key": "tempranillo",
+    "nameEn": "Tempranillo",
+    "nameJa": "テンプラニーリョ",
+    "notesEn": [
+      "Cherry aromas",
+      "Cedar notes"
+    ],
+    "notesJa": [
+      "チェリーの香り",
+      "杉のニュアンス"
+    ],
+    "source": "https://winefolly.com/grapes/tempranillo/",
+    "checkedAt": "2026-12-01",
+    "colour": "red",
+    "aliases": [
+      "tempranillo",
+      "Tempranillo",
+      "テンプラニーリョ"
+    ]
+  },
+  {
+    "key": "nebbiolo",
+    "nameEn": "Nebbiolo",
+    "nameJa": "ネッビオーロ",
+    "notesEn": [
+      "Cherry aromas",
+      "Rose aromas"
+    ],
+    "notesJa": [
+      "チェリーの香り",
+      "バラの香り"
+    ],
+    "source": "https://winefolly.com/grapes/nebbiolo/",
+    "checkedAt": "2026-12-01",
+    "colour": "red",
+    "aliases": [
+      "nebbiolo",
+      "Nebbiolo",
+      "ネッビオーロ"
+    ]
+  },
+  {
+    "key": "grenache",
+    "nameEn": "Grenache",
+    "nameJa": "グルナッシュ",
+    "notesEn": [
+      "Cooked-strawberry aromas",
+      "Dried-herb notes"
+    ],
+    "notesJa": [
+      "いちごを煮たような香り",
+      "ドライハーブのニュアンス"
+    ],
+    "source": "https://winefolly.com/grapes/grenache/",
+    "checkedAt": "2026-12-01",
+    "colour": "red",
+    "aliases": [
+      "grenache",
+      "Grenache",
+      "グルナッシュ"
+    ]
+  },
+  {
+    "key": "zinfandel",
+    "nameEn": "Zinfandel",
+    "nameJa": "ジンファンデル",
+    "notesEn": [
+      "Blackberry aromas",
+      "Cinnamon notes"
+    ],
+    "notesJa": [
+      "ブラックベリーの香り",
+      "シナモンのニュアンス"
+    ],
+    "source": "https://winefolly.com/grapes/zinfandel/",
+    "checkedAt": "2026-12-01",
+    "colour": "red",
+    "aliases": [
+      "zinfandel",
+      "Zinfandel",
+      "ジンファンデル"
+    ]
+  },
+  {
+    "key": "gamay",
+    "nameEn": "Gamay",
+    "nameJa": "ガメイ",
+    "notesEn": [
+      "Pomegranate aromas",
+      "Violet aromas"
+    ],
+    "notesJa": [
+      "ザクロの香り",
+      "スミレの香り"
+    ],
+    "source": "https://winefolly.com/grapes/gamay/",
+    "checkedAt": "2026-12-01",
+    "colour": "red",
+    "aliases": [
+      "gamay",
+      "Gamay",
+      "ガメイ"
+    ]
+  },
+  {
+    "key": "cabernet-franc",
+    "nameEn": "Cabernet Franc",
+    "nameJa": "カベルネ・フラン",
+    "notesEn": [
+      "Raspberry aromas",
+      "Bell-pepper notes"
+    ],
+    "notesJa": [
+      "ラズベリーの香り",
+      "ピーマンのニュアンス"
+    ],
+    "source": "https://winefolly.com/grapes/cabernet-franc/",
+    "checkedAt": "2026-12-01",
+    "colour": "red",
+    "aliases": [
+      "cabernet franc",
+      "Cabernet Franc",
+      "カベルネ・フラン"
+    ]
+  },
+  {
+    "key": "chardonnay",
+    "nameEn": "Chardonnay",
+    "nameJa": "シャルドネ",
+    "notesEn": [
+      "Lemon aromas",
+      "Apple aromas"
+    ],
+    "notesJa": [
+      "レモンの香り",
+      "りんごの香り"
+    ],
+    "source": "https://winefolly.com/grapes/chardonnay/",
+    "checkedAt": "2026-12-01",
+    "colour": "white",
+    "aliases": [
+      "chardonnay",
+      "Chardonnay",
+      "シャルドネ"
+    ]
+  },
+  {
+    "key": "sauvignon-blanc",
+    "nameEn": "Sauvignon Blanc",
+    "nameJa": "ソーヴィニヨン・ブラン",
+    "notesEn": [
+      "Grapefruit aromas",
+      "Passion-fruit aromas"
+    ],
+    "notesJa": [
+      "グレープフルーツの香り",
+      "パッションフルーツの香り"
+    ],
+    "source": "https://winefolly.com/grapes/sauvignon-blanc/",
+    "checkedAt": "2026-12-01",
+    "colour": "white",
+    "aliases": [
+      "sauvignon blanc",
+      "Sauvignon Blanc",
+      "ソーヴィニヨン・ブラン"
+    ]
+  },
+  {
+    "key": "riesling",
+    "nameEn": "Riesling",
+    "nameJa": "リースリング",
+    "notesEn": [
+      "Lime aromas",
+      "Green-apple aromas"
+    ],
+    "notesJa": [
+      "ライムの香り",
+      "青りんごの香り"
+    ],
+    "source": "https://winefolly.com/grapes/riesling/",
+    "checkedAt": "2026-12-01",
+    "colour": "white",
+    "aliases": [
+      "riesling",
+      "Riesling",
+      "リースリング"
+    ]
+  },
+  {
+    "key": "pinot-gris",
+    "nameEn": "Pinot Gris / Pinot Grigio",
+    "nameJa": "ピノ・グリ／ピノ・グリージョ",
+    "notesEn": [
+      "White-peach aromas",
+      "Lemon-zest notes"
+    ],
+    "notesJa": [
+      "白桃の香り",
+      "レモンの皮のニュアンス"
+    ],
+    "source": "https://winefolly.com/grapes/pinot-gris/",
+    "checkedAt": "2026-12-01",
+    "colour": "white",
+    "aliases": [
+      "pinot gris",
+      "Pinot Gris / Pinot Grigio",
+      "ピノ・グリ／ピノ・グリージョ",
+      "Pinot Gris",
+      "Pinot Grigio",
+      "ピノ・グリ",
+      "ピノ・グリージョ"
+    ]
+  },
+  {
+    "key": "chenin-blanc",
+    "nameEn": "Chenin Blanc",
+    "nameJa": "シュナン・ブラン",
+    "notesEn": [
+      "Pear aromas",
+      "Chamomile aromas"
+    ],
+    "notesJa": [
+      "洋梨の香り",
+      "カモミールの香り"
+    ],
+    "source": "https://winefolly.com/grapes/chenin-blanc/",
+    "checkedAt": "2026-12-01",
+    "colour": "white",
+    "aliases": [
+      "chenin blanc",
+      "Chenin Blanc",
+      "シュナン・ブラン"
+    ]
+  },
+  {
+    "key": "gewurztraminer",
+    "nameEn": "Gewürztraminer",
+    "nameJa": "ゲヴュルツトラミネール",
+    "notesEn": [
+      "Lychee aromas",
+      "Rose aromas"
+    ],
+    "notesJa": [
+      "ライチの香り",
+      "バラの香り"
+    ],
+    "source": "https://winefolly.com/grapes/gewurztraminer/",
+    "checkedAt": "2026-12-01",
+    "colour": "white",
+    "aliases": [
+      "gewurztraminer",
+      "Gewürztraminer",
+      "ゲヴュルツトラミネール"
+    ]
+  },
+  {
+    "key": "viognier",
+    "nameEn": "Viognier",
+    "nameJa": "ヴィオニエ",
+    "notesEn": [
+      "Peach aromas",
+      "Honeysuckle aromas"
+    ],
+    "notesJa": [
+      "桃の香り",
+      "スイカズラの香り"
+    ],
+    "source": "https://winefolly.com/grapes/viognier/",
+    "checkedAt": "2026-12-01",
+    "colour": "white",
+    "aliases": [
+      "viognier",
+      "Viognier",
+      "ヴィオニエ"
+    ]
+  },
+  {
+    "key": "gruner-veltliner",
+    "nameEn": "Grüner Veltliner",
+    "nameJa": "グリューナー・ヴェルトリーナー",
+    "notesEn": [
+      "White-pepper notes",
+      "Lime aromas"
+    ],
+    "notesJa": [
+      "白胡椒のニュアンス",
+      "ライムの香り"
+    ],
+    "source": "https://winefolly.com/grapes/gruner-veltliner/",
+    "checkedAt": "2026-12-01",
+    "colour": "white",
+    "aliases": [
+      "gruner veltliner",
+      "Grüner Veltliner",
+      "グリューナー・ヴェルトリーナー"
+    ]
+  },
+  {
+    "key": "albarino",
+    "nameEn": "Albariño",
+    "nameJa": "アルバリーニョ",
+    "notesEn": [
+      "Grapefruit aromas",
+      "A hint of salinity"
+    ],
+    "notesJa": [
+      "グレープフルーツの香り",
+      "ほのかな塩味"
+    ],
+    "source": "https://winefolly.com/grapes/albarino/",
+    "checkedAt": "2026-12-01",
+    "colour": "white",
+    "aliases": [
+      "albarino",
+      "Albariño",
+      "アルバリーニョ"
+    ]
+  },
+  {
+    "key": "koshu",
+    "nameEn": "Koshu",
+    "nameJa": "甲州",
+    "notesEn": [
+      "Citrus aromas",
+      "White-peach aromas"
+    ],
+    "notesJa": [
+      "柑橘の香り",
+      "白桃の香り"
+    ],
+    "source": "https://www.koshuofjapan.com/",
+    "checkedAt": "2026-12-01",
+    "colour": "white",
+    "aliases": [
+      "koshu",
+      "Koshu",
+      "甲州",
+      "Koshu"
+    ]
+  },
+  {
+    "key": "champagne",
+    "nameEn": "Champagne",
+    "nameJa": "シャンパーニュ",
+    "notesEn": [
+      "Citrus aromas",
+      "Brioche notes"
+    ],
+    "notesJa": [
+      "柑橘の香り",
+      "ブリオッシュのニュアンス"
+    ],
+    "source": "https://www.champagne.fr/system/files/2022-11/Carte_Des_Aromes_EN_0.pdf",
+    "checkedAt": "2026-12-01",
+    "colour": "sparkling",
+    "aliases": [
+      "champagne",
+      "Champagne",
+      "シャンパーニュ"
+    ]
+  },
+  {
+    "key": "prosecco",
+    "nameEn": "Prosecco",
+    "nameJa": "プロセッコ",
+    "notesEn": [
+      "Green-apple aromas",
+      "Floral aromas"
+    ],
+    "notesJa": [
+      "青りんごの香り",
+      "花の香り"
+    ],
+    "source": "https://www.prosecco.wine/wp-content/uploads/2024/02/Scheda-Sommelier-Tecnici_EN_oro_compressed.pdf",
+    "checkedAt": "2026-12-01",
+    "colour": "sparkling",
+    "aliases": [
+      "prosecco",
+      "Prosecco",
+      "プロセッコ"
+    ]
+  },
+  {
+    "key": "rose",
+    "nameEn": "Rosé",
+    "nameJa": "ロゼ",
+    "notesEn": [
+      "Red-fruit aromas",
+      "Citrus aromas"
+    ],
+    "notesJa": [
+      "赤い果実の香り",
+      "柑橘の香り"
+    ],
+    "source": "https://www.vinsdeprovence.com/en/le-rose/la-degustation-du-rose",
+    "checkedAt": "2026-12-01",
+    "colour": "rose",
+    "aliases": [
+      "rose",
+      "Rosé",
+      "ロゼ",
+      "Rosé",
+      "Rose"
+    ]
+  }
+]

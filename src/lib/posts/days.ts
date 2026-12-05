@@ -4,7 +4,7 @@ import {visibleDrinkRows,withAlcoholNutrition,type DrinkRow} from '@/lib/intake/
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { groupIntakeByDay, emptyIntake, type IntakeTotals } from "@/lib/intake/intake";
 import { smallFeedPhotoUrl, publicPhotoUrl } from "@/lib/posts/feed-photo-url";
-import { CURRENT_ITEM_COLUMNS, CURRENT_NUTRITION_COLUMNS, mapCurrentItems, requireStoredNutrition, nutritionNumber, sumNutrition, type CurrentItem, type MealTotals, type NutritionRow } from "@/lib/nutrition/totals";
+import { CURRENT_ITEM_COLUMNS, CURRENT_NUTRITION_BASE_COLUMNS, mapCurrentItems, requireStoredNutrition, nutritionNumber, sumNutrition, type CurrentItem, type MealTotals, type NutritionRow } from "@/lib/nutrition/totals";
 
 export interface DayPost { id: string; caption: string; eatenAt: string; photoUrl: string | null; items: CurrentItem[]; totals: MealTotals }
 // pending: meals of that day still being analysed or waiting for a reply; they are listed nowhere yet and are counted apart.
@@ -47,7 +47,7 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
   const photos: {post: DayPost; path: string}[] = [];
   for (let offset = 0; ; offset += 100) {
     const { data, error } = await supabase.from("posts")
-      .select(`id,caption,eaten_at,status,post_media(id,storage_path,position,photo_secret),current_post_items(${CURRENT_ITEM_COLUMNS},created_at,item_nutrition(${CURRENT_NUTRITION_COLUMNS}))`).is("deleted_at", null)
+      .select(`id,caption,eaten_at,status,post_media(id,storage_path,position,photo_secret),current_post_items(${CURRENT_ITEM_COLUMNS},created_at,item_nutrition(${CURRENT_NUTRITION_BASE_COLUMNS}))`).is("deleted_at", null)
       .eq("user_id", userId).in("status", LOGGED_STATUSES).gte("eaten_at", lower).lt("eaten_at", upper)
       .eq("post_media.kind", "photo").order("position", { referencedTable: "post_media", ascending: true })
       .limit(1, { referencedTable: "post_media" })
@@ -63,7 +63,7 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
       const items = mapCurrentItems((row.current_post_items ?? []).map(({created_at: _created, ...item}) => {
         void _created;
         return item;
-      }) as Parameters<typeof mapCurrentItems>[0]);
+      }) as Parameters<typeof mapCurrentItems>[0],{withResolution:false});
       const post: DayPost = { id: row.id, caption: row.caption, eatenAt: row.eaten_at, photoUrl: null, items, totals: sumNutrition(items) };
       const shot = row.post_media?.[0] as {id?: string; storage_path?: string; photo_secret?: string | null} | undefined;
       const path = shot?.storage_path;

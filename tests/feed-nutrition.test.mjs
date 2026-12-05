@@ -22,12 +22,15 @@ test('feed and detail read current portion values identically and reject the old
 test('batch nutrition preserves post ownership and current portion values, and reads stored leftover calories in one request',async()=>{
  const {createClient}=await import('@supabase/supabase-js');
  const {getCurrentItemsForPosts}=await import('../src/lib/nutrition/totals.ts');
+ const resolution={source:'selected',name:'Food A',matcherVersion:'fixture',reference:'173190',wine:{styleKey:'merlot',printedStyle:'Merlot',printedAbv:13,printedColour:null,abvSource:'printed',labelReadable:true}};
  const calls=[];const db=createClient('https://fixture.invalid','fixture',{global:{fetch:async input=>{
   const url=new URL(input instanceof Request?input.url:String(input));calls.push(url);
   if(url.pathname.endsWith('/post_items'))throw Error('the original food must not be read');
-  return Response.json([{id:'a',post_id:'post-a',name:'Food A',portion_grams:50,not_eaten_grams:50,not_eaten_calories:100,supersedes:'parent',item_nutrition:{post_item_id:'a',calories:100,micronutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:100,basis:'portion'}]}},{id:'b',post_id:'post-b',name:'Food B',portion_grams:20,item_nutrition:null}]);
+  return Response.json([{id:'a',post_id:'post-a',name:'Food A',portion_grams:50,not_eaten_grams:50,not_eaten_calories:100,supersedes:'parent',item_nutrition:{post_item_id:'a',calories:100,source_ref:'173190',resolution,micronutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:100,basis:'portion'}]}},{id:'b',post_id:'post-b',name:'Food B',portion_grams:20,item_nutrition:null}]);
  }}});
  const result=await getCurrentItemsForPosts(db,['post-a','post-b']);
+ assert.deepEqual(result.get('post-a')[0].resolution,resolution,'full batch readers retain wine resolution');
+ assert.equal(calls[0].searchParams.get('select').split(/[(),]/).includes('resolution'),true,'full readers select resolution');
  assert.equal('item_nutrition' in result.get('post-a')[0],false,'embedded nutrition is not duplicated into the feed payload');assert.equal('post_id' in result.get('post-a')[0],false);
  assert.equal(result.get('post-a')[0].calories,100);assert.equal(result.get('post-a')[0].not_eaten_calories,100);
  assert.equal(result.get('post-b')[0].calories,null);assert.equal(result.get('post-b')[0].name,'Food B');

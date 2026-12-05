@@ -1,3 +1,4 @@
+import {readResolution} from './resolution';
 import type {NutritionTranslator} from '@/i18n/nutrition';
 import {isLocale,type Locale} from '@/i18n/locales';
 import {formatEnergy,formatNutrient} from '@/i18n/format';
@@ -235,7 +236,7 @@ export async function getCurrentItems(supabase: SupabaseClient, postId: string, 
   if(error)throw ioError("Current items could not be read.",error,status);
   if (!data?.length) return [];
   const { data: nutrition, error: nutritionError, status: nutritionStatus } = await supabase.from("item_nutrition")
-    .select("post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,resolution")
+    .select(CURRENT_NUTRITION_COLUMNS)
     .in("post_item_id", data.map((item) => item.id));
   if (nutritionError) throw ioError("Nutrition could not be read.", nutritionError, nutritionStatus);
   const byId = new Map((nutrition as NutritionRow[] | null ?? []).map((row) => [row.post_item_id, row]));
@@ -247,18 +248,19 @@ export async function getCurrentItems(supabase: SupabaseClient, postId: string, 
       protein_g: normalized?.protein_g ?? null, carbs_g: normalized?.carbs_g ?? null,
       fat_g: normalized?.fat_g ?? null, fibre_g: normalized?.fibre_g ?? null,
       sugar_g: normalized?.sugar_g ?? null, sodium_mg: normalized?.sodium_mg ?? null,
-      micronutrients: normalized?.micronutrients ?? [], source_ref: normalized?.source_ref ?? null, food_category: normalized?.food_category ?? null };
+      resolution:readResolution(normalized?.resolution),micronutrients: normalized?.micronutrients ?? [], source_ref: normalized?.source_ref ?? null, food_category: normalized?.food_category ?? null };
   });
 }
 
 export const CURRENT_ITEM_COLUMNS = "id,post_id,name,portion_text,portion_grams,box,mask_path,source,gtin,supersedes,not_eaten_grams,not_eaten_calories,count_text,not_eaten_count_text";
-export const CURRENT_NUTRITION_COLUMNS = "post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,resolution";
+export const CURRENT_NUTRITION_BASE_COLUMNS = "post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category";
+export const CURRENT_NUTRITION_COLUMNS = `${CURRENT_NUTRITION_BASE_COLUMNS},resolution`;
 type BatchedItem = Omit<CurrentItem, keyof NutritionLike | 'micronutrients' | 'source_ref'> & {
   post_id: string; item_nutrition?: NutritionRow | NutritionRow[] | null;
 };
 
 // The same normalization as getCurrentItems, with owner RLS retained on the embedded item_nutrition relationship.
-export function mapCurrentItems(data: BatchedItem[]): CurrentItem[] {
+export function mapCurrentItems(data: BatchedItem[], options: {withResolution:boolean}): CurrentItem[] {
   return data.map(item => {
     const row = Array.isArray(item.item_nutrition) ? item.item_nutrition[0] : item.item_nutrition;
     const normalized = row ? requireStoredNutrition(row) : null;
@@ -267,7 +269,7 @@ export function mapCurrentItems(data: BatchedItem[]): CurrentItem[] {
     return { ...fields, calories: normalized?.calories ?? null,
       protein_g: normalized?.protein_g ?? null, carbs_g: normalized?.carbs_g ?? null, fat_g: normalized?.fat_g ?? null,
       fibre_g: normalized?.fibre_g ?? null, sugar_g: normalized?.sugar_g ?? null, sodium_mg: normalized?.sodium_mg ?? null,
-      micronutrients: normalized?.micronutrients ?? [], source_ref: normalized?.source_ref ?? null, food_category: normalized?.food_category ?? null };
+      ...(options.withResolution?{resolution:readResolution(normalized?.resolution)}:{}),micronutrients: normalized?.micronutrients ?? [], source_ref: normalized?.source_ref ?? null, food_category: normalized?.food_category ?? null };
   });
 }
 
@@ -282,7 +284,7 @@ export async function getCurrentItemsForPosts(db: SupabaseClient, ids: string[])
     items.push(...(snapshot.data ?? []) as unknown as BatchedItem[]);
     if ((snapshot.data?.length ?? 0) < 1000) break;
   }
-  for (const [index, item] of mapCurrentItems(items).entries()) {
+  for (const [index, item] of mapCurrentItems(items,{withResolution:true}).entries()) {
     result.get(items[index].post_id)?.push(item);
   }
   return result;

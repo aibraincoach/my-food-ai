@@ -1,5 +1,7 @@
 import {freshRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
 import {replayFoodBase} from '@/lib/worker/replay-food-base';
+import {readWineCorrection,exactWineCorrections} from '@/lib/intake/wine-correction';
+import {readResolution} from '@/lib/nutrition/resolution';
 import { readDrinkCorrection, exactDrinkCorrections } from "@/lib/intake/meal-drink-correction";
 import { flushJobTraces } from "@/lib/trace/batch";
 import { loadPhoto } from "@/lib/pipeline/photo-loader";
@@ -108,6 +110,11 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
  const expectedByIndex=new Map<number,NonNullable<ReturnType<typeof readDrinkCorrection>>>();
  for(const comment of pending){const value=readDrinkCorrection(comment.body);if(value)expectedByIndex.set(value.index,value);}
  const expectedDrinks=[...expectedByIndex.values()];
+ const wineByIndex=new Map<number,NonNullable<ReturnType<typeof readWineCorrection>>>();
+ for(const comment of pending){const value=readWineCorrection(comment.body);if(value)wineByIndex.set(value.index,value);}
+ const expectedWines=[...wineByIndex.values()];
+ for(const e of expectedWines)if(!readResolution(items[e.index]?.resolution)?.wine)throw Error('drink_correction_not_exact');
+ if(expectedWines.length)content.push({type:'input_text',text:'Apply these exact wine volume edits. Keep each source region_index, exact existing name and portion_text "<ml> ml"; keep must be null. Preserve all other items. '+JSON.stringify(expectedWines)});
  const schema=correctionSchema(items.length);
  const responseSchema=expectedDrinks.length?{...schema,required:[...schema.required,'drink_corrections'],properties:{...schema.properties,drink_corrections:{type:'array',items:{type:'object',additionalProperties:false,required:['index','name','ml','caffeineMg'],properties:{index:{type:'integer'},name:{type:'string'},ml:{type:'number'},caffeineMg:{type:'number'}}}}}}:schema;
  if(expectedDrinks.length)content.push({type:'input_text',text:'These fixed-template drink edits require exact values. Return drink_corrections with index,name,ml,caffeineMg for each requested item; use that source index in items, the exact name and portion_text "<ml> ml". Do not estimate the entered caffeine. For changed drinks, return portion_grams only when the mass can be estimated from the photo or known portion; never assume that millilitres equal grams. Leave mass null when unknown. '+JSON.stringify(expectedDrinks)});
@@ -115,6 +122,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
  if(response.status!=='completed'||!response.outputText||response.refusal)throw new MetaApiError(500,'Correction did not finish.');
  const result=parse(response.outputText);
  exactDrinkCorrections(expectedDrinks,items,JSON.parse(response.outputText).drink_corrections,result.items);
+ exactWineCorrections(expectedWines,items,result.items);
  const resolutionBudget=nutritionResolutionBudget();
  const {data:context,error:contextError,status:contextStatus}=await admin.from("posts").select("caption").eq("id",postId).abortSignal(resolutionBudget).single();
  if(contextError)throw ioError("Correction context could not be read.",contextError,resolutionBudget.aborted?503:contextStatus);
@@ -137,7 +145,12 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
   let nutrition:Omit<NutritionRow,'post_item_id'|'micronutrients'>&{micronutrients:unknown[]};
   const enteredDrink=expectedDrinks.find(value=>value.index===item.region_index);
   const priorVolume=region?.portion_text?.match(/^(\d+(?:\.\d+)?) ml$/);
-  if(enteredDrink&&region?.name===item.name&&!nutritionUnavailable(region)&&priorVolume&&Number(priorVolume[1])>0){
+  const wineMl=readResolution(region?.resolution)?.wine&&region?.name===item.name?item.portion_text?.match(/^(\d+(?:\.\d+)?) ml$/):null;
+  if(wineMl&&priorVolume&&Number(priorVolume[1])>0){
+   nutrition=rescaleStoredAmounts({...retainedNutrition(region!),post_item_id:region!.id},Number(priorVolume[1]),Number(wineMl[1]));
+   item.portion_grams=region!.portion_grams==null?null:toNumber(region!.portion_grams)*Number(wineMl[1])/Number(priorVolume[1]);
+   await traceNutritionReuse(item.name,nutrition,'retained',region!.id);
+  }else if(enteredDrink&&region?.name===item.name&&!nutritionUnavailable(region)&&priorVolume&&Number(priorVolume[1])>0){
    nutrition=rescaleStoredAmounts({...retainedNutrition(region),post_item_id:region.id},Number(priorVolume[1]),enteredDrink.ml);
    await traceNutritionReuse(item.name,nutrition,"retained",region.id);
   } else if(old&&!nutritionUnavailable(old)){

@@ -1,4 +1,6 @@
 import {recordMetadata} from '@/lib/fdc/record-metadata';
+import {resolveWineNutrition} from './wine';
+import type {WineLabel} from '@/lib/intake/wine-label';
 import {resolveCocktailIngredient} from './cocktail';
 import { flushJobTraces } from "@/lib/trace/batch";
 import {copiedResolution,type NutritionResolution} from '@/lib/nutrition/resolution';
@@ -37,10 +39,12 @@ export async function persistAnalysis(
     confidence: number | null;
     box: unknown;
     maskPath: string | null;
+    wine?:WineLabel|null;
   }[] = [];
   for (const region of named.regions) {
     if (!region.item) continue;
     rows.push({
+      wine:region.item.wine,
       name: region.item.name,
       portionText: region.item.portionText,
       portionGrams: region.item.portionGrams,
@@ -51,6 +55,7 @@ export async function persistAnalysis(
   }
   for (const item of named.captionOnly) {
     rows.push({
+      wine:item.wine,
       name: item.name,
       portionText: item.portionText,
       portionGrams: item.portionGrams,
@@ -89,6 +94,11 @@ export async function persistAnalysis(
       row.portionGrams=result.grams;row.portionText=result.portionText;
       const n=result.scaled;
       nutrition={...result.metadata,calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:n.foodCategory??null,resolution:result.resolution};
+    }else if(row.wine){
+      const result=await resolveWineNutrition(admin,row.wine,context.caption??null,signal);
+      row.name=result.name;row.portionGrams=result.grams;row.portionText=result.portionText;
+      const n=result.scaled;
+      nutrition={...result.metadata,calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:'wine',resolution:result.resolution};
     }else{
       const match=await resolveFoodMatchDetailed(admin,row.name,context.caption??"",signal,{approximate:true});
       const scaled=scaleNutrition(match.food,row.portionGrams,match.unavailable);

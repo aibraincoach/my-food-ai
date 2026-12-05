@@ -648,7 +648,13 @@
     "confirmPhotoRemoval": "Remove this photo and rebuild the meal from the remaining photos?",
     "confirmPhotoRemovalAction": "Confirm",
     "lastFoodPhoto": "Keep at least one food photo.",
-    "alcoholIncomplete": "Alcohol total is incomplete. Drinks with an unknown amount aren't included."
+    "alcoholIncomplete": "Alcohol total is incomplete. Drinks with an unknown amount aren't included.",
+    "wineGeneralNotes": "General notes for {style}",
+    "wineLabelUnreadable": "Couldn’t read the label",
+    "winePrintedAbv": "Alcohol on label: {abv}%",
+    "wineTypicalAbv": "{abv}% — typical for {style}",
+    "wineAlcoholUnknown": "Alcohol strength unknown",
+    "wineNotesSource": "Notes source"
   },
   "postMenu": {
     "captionSaveFailed": "The caption could not be saved.",
@@ -842,7 +848,8 @@
     "commentOrCorrect": "Comment or correct",
     "commentPlaceholder": "Comment or correct…",
     "sendComment": "Send comment",
-    "drinkChanged": "Changed drink: {name}, {ml} ml, {mg} mg caffeine"
+    "drinkChanged": "Changed drink: {name}, {ml} ml, {mg} mg caffeine",
+    "wineVolumeChanged": "Changed wine: {name}, {ml} ml"
   },
   "hints": {
     "hintCapture": "A caption alone works too",

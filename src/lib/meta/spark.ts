@@ -1,3 +1,4 @@
+import {readWineLabel,wineName,type WineLabel} from '@/lib/intake/wine-label';
 // Muse Spark 1.3 item naming and portions (item 9). Non-streaming
 // /v1/responses with strict JSON output against the identify schema.
 // Server-only: reads MODEL_API_KEY from the environment.
@@ -14,6 +15,7 @@ export interface IdentifyRegion {
 }
 
 export interface IdentifiedItem {
+  wine?:WineLabel|null;
   regionIndex: number | null;
   name: string;
   portionText: string | null;
@@ -86,9 +88,11 @@ function parseIdentifiedMeal(
       typeof regionIndex === "number" && knownRegions.has(regionIndex)
         ? regionIndex
         : null;
+    const wine=readWineLabel(entry.wine);
     out.push({
+      wine,
       regionIndex: index,
-      name,
+      name: wine?wineName(wine):name,
       portionText:
         typeof portion_text === "string" ? portion_text : null,
       portionGrams:

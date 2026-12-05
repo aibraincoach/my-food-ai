@@ -43,6 +43,7 @@ test('40 meals and 2 meals use the same two reads without photo signing',async()
   const days=await getDays(db,owner,'UTC','2026-11-01','2026-11-30');
   assert.equal(days[0].posts.length,count);
   assert.deepEqual(calls.map(c=>c.path),['/rest/v1/posts','/rest/v1/intake_logs']);
+  assert.equal(calls[0].query.get('select').split(/[(),]/).includes('resolution'),false,'Days does not fetch detail-only resolution');
   assert.equal(days[0].totals.calories,count*100);
   assert.ok(days[0].posts.every(post=>post.photoUrl.startsWith('/api/media/feed/')));
  }
@@ -89,5 +90,6 @@ test('explicit NULL leftover calories match the legacy reader rather than invent
  const legacy=await getCurrentItems(old,'p0');
  const {db}=client(data);const days=await getDays(db,owner,'UTC','2026-11-01','2026-11-30');
  assert.equal(legacy[0].not_eaten_calories,null);
- assert.deepEqual(days[0].posts[0].items,legacy);
+ const legacyValues=legacy.map(({resolution:_detailOnly,...item})=>{void _detailOnly;return item;});
+ assert.deepEqual(days[0].posts[0].items,legacyValues);
 });
