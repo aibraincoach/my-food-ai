@@ -6,7 +6,7 @@ import {resolveCocktailIngredient} from './cocktail';
 import { flushJobTraces } from "@/lib/trace/batch";
 import {copiedResolution,type NutritionResolution} from '@/lib/nutrition/resolution';
 import { approximationLabels } from "@/lib/fdc/approximation-metadata";
-import {writePendingNames,writePendingKcal} from './pending-items';
+import {writePendingNames,writePendingKcal,pendingNames} from './pending-items';
 import { syncItemDrinks } from "@/lib/intake/drinks-from-items";
 import { sendPostPush } from "@/lib/push/send";
 import { ioError } from "@/lib/worker/errors";
@@ -72,7 +72,7 @@ export async function persistAnalysis(
     box: unknown; mask_path: string | null; confidence: number | null;
     nutrition: ConsumedTotals & { fibre_g: number | null; sugar_g: number | null; sodium_mg: number | null; micronutrients: unknown; source_ref: string | null; food_category: string | null; resolution:NutritionResolution|null;record_description?:string|null;record_data_type?:string|null };
   }[] = [];
- await writePendingNames(admin,named.postId,rows.map(row=>row.name),jobId);
+ await writePendingNames(admin,named.postId,pendingNames(named),jobId);
  const resolutionBudget=nutritionResolutionBudget();
   const {data:context,error:contextError,status:contextStatus}=await admin.from("posts").select("caption").eq("id",named.postId).abortSignal(resolutionBudget).single();
   if(contextError)throw ioError("Meal context could not be read.",contextError,resolutionBudget.aborted?503:contextStatus);
