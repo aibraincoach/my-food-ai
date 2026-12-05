@@ -1,4 +1,4 @@
-import {appNamedGaps,displayNamedGaps} from '@/lib/nutrition/app-name';
+import {appNamedGaps,displayNamedGaps} from '@/lib/nutrition/gap-names';
 import type {NutritionTranslator} from '@/i18n/nutrition';
 import type {Locale} from '@/i18n/locales';
 import {sumRecordedAlcohol} from '@/lib/intake/alcohol';

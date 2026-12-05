@@ -121,3 +121,32 @@ for(const locale of ['en','ja'])test(locale+' full feed card localizes multi-dri
  assert.ok(html.includes((locale==='ja'?cases[1].ja:cases[1].name)+' · 150 ml'));
  assert.ok(html.includes(cases[2].name+' · 150 ml'));
 });
+
+for(const completeApp of [false,true])for(const reverse of [false,true])test(`same-name measured item gets no other item's gap: completeApp=${completeApp}, reverse=${reverse}`,async()=>{
+ const app=await project(cases[1]),typed=await project(cases[2]);
+ const measured={calories:100,protein_g:1,carbs_g:2,fat_g:3,fibre_g:1,sugar_g:0,sodium_mg:0};
+ const items=[{...app.items[0],...(completeApp?measured:{})},{...typed.items[0],id:'typed',...(!completeApp?measured:{})}];if(reverse)items.reverse();
+ const post={...app,items},ja=cardDataFromRow(post,'ja',cardTranslators('ja'));
+ const missingName=completeApp?cases[2].name:cases[1].ja,measuredName=completeApp?cases[1].ja:cases[2].name;
+ for(const line of [ja.gap,summaryLine(post,cardTranslators('ja').tn,'ja')]){
+  assert.ok(line.includes(missingName));
+  assert.equal(line.includes(measuredName),false,'complete row must not borrow an unknown row gap');
+ }
+});
+
+const measuredFacts={calories:100,protein_g:1,carbs_g:2,fat_g:3,fibre_g:1,sugar_g:0,sodium_mg:0};
+test('an explicit inherited missing name never borrows the descriptor of a measured namesake',()=>{
+ const items=[{name:cases[1].name,appName:cases[1].appName,portion_grams:100,...measuredFacts},{name:'Blend',portion_grams:100,...measuredFacts,missing:{protein_g:[cases[1].name]}}];
+ const data=cardDataFromRow({items},'ja',cardTranslators('ja'));
+ assert.ok(data.gap.includes(cases[1].name),'unattributed inherited gap stays visible');
+ assert.equal(data.gap.includes(cases[1].ja),false,'a measured namesake does not certify the inherited source');
+});
+test('an explicit missing list replaces implicit own-name attribution and keeps canonical nutrient order',()=>{
+ const items=[{name:cases[1].name,appName:cases[1].appName,portion_grams:100,...measuredFacts,protein_g:null,missing:{protein_g:['Other ingredient']}},{name:cases[2].name,appName:null,portion_grams:100,...measuredFacts,protein_g:null,fat_g:null}];
+ const data=cardDataFromRow({items},'ja',cardTranslators('ja'));
+ assert.ok(data.gap.includes(cases[2].name));assert.ok(data.gap.includes('Other ingredient'));
+ assert.equal(data.gap.includes(cases[1].ja),false);
+ const reverse=cardDataFromRow({items:[...items].reverse()},'ja',cardTranslators('ja'));
+ const byName=rows=>Object.fromEntries(rows.map(row=>[row.name,row.nutrients]));
+ assert.deepEqual(byName(reverse.wording.gaps),byName(data.wording.gaps));
+});

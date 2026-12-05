@@ -1,5 +1,6 @@
+import {appNamedGaps,displayNamedGaps} from '@/lib/nutrition/gap-names';
 import {isAlcoholic,recordedAlcoholGrams,sumRecordedAlcohol} from '@/lib/intake/alcohol';
-import {itemAppName,displayAppName,displayNamedGaps,appNamedGaps,type AppName} from '@/lib/nutrition/app-name';
+import {itemAppName,displayAppName,type AppName} from '@/lib/nutrition/app-name';
 import {formatNumber} from '@/i18n/format';
 import type {NutritionTranslator} from '@/i18n/nutrition';
 import type {CardTranslator} from '@/i18n/card';
