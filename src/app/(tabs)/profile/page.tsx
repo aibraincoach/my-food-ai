@@ -1,3 +1,5 @@
+import NotificationBell from '@/components/social/NotificationBell';
+import SocialSettings from '@/components/social/SocialSettings';
 import FreezeReport from '@/components/support/FreezeReport';
 import LanguageSetting from '@/components/i18n/LanguageSetting';
 import StrictIntlProvider from '@/components/i18n/StrictIntlProvider';
@@ -30,10 +32,14 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
   const user = verified ? {id: verified} : (await supabase.auth.getUser()).data.user;
   if (!user) redirect("/welcome");
   const [{ data: profile, error }, posts] = await Promise.all([
-    supabase.from("profiles").select("handle,avatar_media_id").eq("id", user.id).single(),
+    supabase.from("profiles").select("handle,avatar_media_id,default_visibility").eq("id", user.id).single(),
     getProfileGrid(supabase, user.id),
   ]);
   if (error) throw new Error(t("loadFailed"));
+  const [countResult,connections]=await Promise.all([supabase.rpc('social_counts',{p_handle:profile.handle}),supabase.rpc('social_connections')]);
+  if(countResult.error||connections.error)throw Error(t('loadFailed'));
+  const counts=countResult.data?.[0];if(!counts)throw Error(t('loadFailed'));
+  const ts=await getTranslations('social');const pending=(connections.data??[]).filter((r:{direction:string;status:string})=>r.direction==='incoming'&&r.status==='pending').length;
   // During configuration/rollout the optional preference column may not yet
   // exist. Keep the ordinary Profile usable; the setting endpoint reports a
   // failed save until its migration is present.
@@ -42,18 +48,21 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
     : {data:null};
   return (
     <DesktopWorkspace width={820} detail={post?<Suspense key={post} fallback={<PostOpenFrame id={post} desktopModal/>}><PostDetail id={post} desktopModal/></Suspense>:undefined}><main className="flex flex-1 flex-col desktop:pt-4">
-      <header className="flex h-top-safe shrink-0 items-center justify-between gap-3 px-screen-x desktop:h-[88px] desktop:gap-6 desktop:px-0">
-        <ProfileAvatarControl userId={user.id} handle={profile.handle} initialMediaId={profile.avatar_media_id ?? null} />
-        <div className="min-w-0 desktop:flex-1"><h1 className="truncate text-title desktop:text-[24px]"><span className="desktop:hidden">@</span>{profile.handle}</h1><div className="hidden desktop:mt-3 desktop:flex desktop:gap-2"><ConnectAgentRow userId={user.id} desktopButton/><SavedMealsButton/><SignOutButton desktopButton/></div></div>
-        <div className="desktop:hidden"><SignOutButton /></div>
-      </header>
+      <header className="flex h-top-safe items-center justify-between px-screen-x desktop:hidden"><h1 className="text-title">@{profile.handle}</h1><NotificationBell count={pending}/></header>
+      <div className="flex items-center gap-4 px-screen-x pb-5 pt-2 desktop:gap-6 desktop:px-0 desktop:py-4">
+        <ProfileAvatarControl userId={user.id} handle={profile.handle} initialMediaId={profile.avatar_media_id??null}/>
+        <div className="min-w-0 flex-1"><h2 className="break-words text-[22px] font-semibold tracking-[-0.3px] desktop:text-[24px]">@{profile.handle}</h2><div className="hidden desktop:mt-3 desktop:flex desktop:gap-2"><ConnectAgentRow userId={user.id} desktopButton/><SavedMealsButton/><SignOutButton desktopButton/></div></div>
+      </div>
+      <div className="flex px-screen-x py-3">{(['meals','followers','following']as const).map(key=>{const value=key==='meals'?counts.meals:counts[key];const content=<><span className="text-[17px] font-semibold">{value}</span><span className="text-[12px] text-muted">{ts(key)}</span></>;return key==='meals'?<div key={key} className="flex flex-1 flex-col items-center">{content}</div>:<Link key={key} href={'/people/'+encodeURIComponent(profile.handle)+'/'+key} className="flex flex-1 flex-col items-center">{content}</Link>;})}</div>
+      <SocialSettings defaultVisibility={profile.default_visibility} mealCount={posts.length}/>
+      <ProfileGrid posts={posts} />
       <div className="desktop:hidden"><ConnectAgentRow userId={user.id} /></div>
       <StrictIntlProvider locale={await getLocale()} timeZone={await getTimeZone()} messages={{language:(await getMessages()).language,support:(await getMessages()).support,postMenu:(await getMessages()).postMenu}}><LanguageSetting/><FreezeReport/></StrictIntlProvider>
       <CameraModeSwitch/>
       {openWeightsConfigured()?<IdentifyProviderSwitch initial={preference.data?.identify_provider==='open'?'open':'meta'}/>:null}
       <Link href="/profile/about" className="flex min-h-tap items-center px-screen-x text-detail desktop:px-0">{t("about")}</Link>
       <Link href="/profile/deleted" className="flex min-h-tap items-center px-screen-x text-detail desktop:px-0">{t("recentlyDeleted")}</Link>
-      <ProfileGrid posts={posts} />
+      <div className="px-screen-x desktop:hidden"><SignOutButton/></div>
     </main></DesktopWorkspace>
   );
 }

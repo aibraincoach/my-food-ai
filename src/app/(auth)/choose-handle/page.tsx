@@ -1,3 +1,4 @@
+import {HANDLE_MAX_LENGTH} from '@/lib/auth/handle';
 import {getTranslations} from 'next-intl/server';
 import {AuthShell} from '../_components/AuthShell';
 import {Suspense} from 'react';
@@ -28,7 +29,7 @@ async function ChooseHandleContent({searchParams}:Props){
     <AuthHeader title={t('chooseHandle')} align="start"/>
     <form action={chooseHandle} className="flex flex-1 flex-col gap-4">
       {error&&!handleError?<AuthErrorBanner>{error}</AuthErrorBanner>:null}
-      <AuthField label={t('handle')} name="handle" type="text" defaultValue={handle} required maxLength={80} autoComplete="nickname" placeholder={t('handlePlaceholder')} help={t('handleHelp')} error={handleError}/>
+      <AuthField label={t('handle')} name="handle" type="text" defaultValue={handle} required maxLength={HANDLE_MAX_LENGTH} autoComplete="nickname" placeholder={t('handlePlaceholder')} help={t('handleHelp')} error={handleError}/>
       <Button type="submit">{t('continue')}</Button>
     </form>
   </AuthShell>;

@@ -3,11 +3,11 @@ import type {NutritionTranslator} from '@/i18n/nutrition';
 import type {Locale} from '@/i18n/locales';
 import {sumRecordedAlcohol} from '@/lib/intake/alcohol';
 import { formatCalories, formatNutrition, sumNutrition, nutritionGaps, gapSentence } from '@/lib/nutrition/totals';
-import type { FeedPost } from '@/lib/posts/feed';
+import type { FeedCardPost } from '@/lib/posts/feed';
 import type { DrinkCardData } from '@/lib/intake/hydration';
 
 /** Optional fields allow the independent record services to land in dependency order. */
-export type PostPresentation = FeedPost & {
+export type PostPresentation = FeedCardPost & {
   handle?: string;
   avatar_media_id?: string | null;
   kind?: 'meal' | 'drink';

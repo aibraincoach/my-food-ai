@@ -22,7 +22,7 @@ test('all app route response literals omit error fields; codes exist in both dic
   }
   function visit(n){if(ts.isCallExpression(n)&&/^(NextResponse|Response)\.json$/.test(n.expression.getText(ast))&&n.arguments[0])payload(n.arguments[0]);ts.forEachChild(n,visit);}visit(ast);
  }
- assert.equal(coded,266,'reviewed app-route inventory after retiring the two composer routes');
+ assert.equal(coded,273,'reviewed inventory including seven sharing/audience response literals');
 });
 test('no production sentence-to-code classifier survives',()=>{
  assert.equal(fs.existsSync(new URL('src/lib/posts/capture-route-failure.ts',root)),false);

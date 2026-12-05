@@ -1,3 +1,4 @@
+import {homeVmRequire} from './fixtures/home-vm-require.mjs';
 import * as cardMediaModule from '../src/lib/posts/card-media.ts';
 import {tabReturnModule,returnToTab} from './fixtures/tab-return-module.mjs';
 import * as readingFormat from '../src/i18n/format.ts';
@@ -30,7 +31,7 @@ const days={dateInZone:value=>new Date(value).toISOString().slice(0,10),shiftDay
 async function serverHome(seedRead){
  const exported={};
  const noop=()=>null;
- const require=name=>{if(name==='@/lib/posts/card-media')return cardMediaModule;
+ const require=homeVmRequire(name=>{if(name==='@/lib/posts/card-media')return cardMediaModule;
   if(name==='next-intl/server')return englishIntlServer;
   if(name==='next-intl')return englishIntl;
   if(name==='@/i18n/format')return readingFormat;
@@ -54,7 +55,7 @@ async function serverHome(seedRead){
   if(name==='@/components/Feed')return{default:noop,CachedFeedFallback:noop};
   if(name.startsWith('@/components/'))return{default:noop};
   throw Error('Unexpected page dependency '+name);
- };
+ });
  vm.runInNewContext(compile('../src/app/(tabs)/page.tsx'),{exports:exported,require,AbortSignal,Date,setTimeout,clearTimeout});
  async function render(node){
   if(Array.isArray(node))return Promise.all(node.map(render));
@@ -62,7 +63,7 @@ async function serverHome(seedRead){
   if(typeof node.type==='function')return render(await node.type(node.props));
   return{...node,props:{...node.props,children:await render(node.props.children)}};
  }
- return render(await exported.default({searchParams:Promise.resolve({})}));
+ return render(await exported.default({searchParams:Promise.resolve({view:'mine'})}));
 }
 function attribute(tree,name){
  if(Array.isArray(tree))return tree.some(node=>attribute(node,name));
@@ -72,7 +73,7 @@ function attribute(tree,name){
 }
 function fallbackFor(tree){
  const exported={};
- vm.runInNewContext(compile('../src/components/Feed.tsx'),{exports:exported,document:{querySelector(selector){return selector.split(',').some(part=>{const name=/^\[([^\]]+)\]$/.exec(part.trim())?.[1];return name&&attribute(tree,name);})?{}:null;}},require(name){if(name==='@/lib/posts/card-media')return cardMediaModule;
+ vm.runInNewContext(compile('../src/components/Feed.tsx'),{exports:exported,document:{querySelector(selector){return selector.split(',').some(part=>{const name=/^\[([^\]]+)\]$/.exec(part.trim())?.[1];return name&&attribute(tree,name);})?{}:null;}},require:homeVmRequire((name)=>{if(name==='@/lib/posts/card-media')return cardMediaModule;
  if(name==='next-intl')return englishIntl;
  if(name==='next-intl/server')return englishIntlServer;
  if(name==='@/i18n/format')return readingFormat;
@@ -84,7 +85,7 @@ function fallbackFor(tree){
   if(name==='@/lib/posts/day-total-changes')return{dayTotalRefreshDates};
    if(name==='@/lib/posts/feed')return{retainCompleteItems,hasUnavailableFields,readFeedDiscovery};
   return{};
- }});
+ })});
  return exported.CachedFeedFallback();
 }
 
@@ -121,7 +122,7 @@ async function mountedFeed(initialPosts,{cachedPosts,failPage=false,initialPage,
   document,
   window,
   CustomEvent:class{constructor(type,init){this.type=type;this.detail=init?.detail;}},setInterval:()=>1,clearInterval(){},setTimeout:(fn,ms=0)=>{timers.set(++nextTimer,{fn,at:now+ms});return nextTimer;},clearTimeout:id=>timers.delete(id),
-  require(name){if(name==='@/lib/posts/card-media')return cardMediaModule;
+  require:homeVmRequire((name)=>{if(name==='@/lib/posts/card-media')return cardMediaModule;
  if(name==='@/lib/client/tab-return')return tabReturnModule(window,document);
  if(name==='next-intl')return englishIntl;
  if(name==='next-intl/server')return englishIntlServer;
@@ -148,7 +149,7 @@ async function mountedFeed(initialPosts,{cachedPosts,failPage=false,initialPage,
    if(name==='./FeedConnectionNotice')return{default:()=>null};
    if(name.startsWith('@/components/'))return{default:()=>null};
    throw Error('Unexpected feed dependency '+name);
-  }});
+  })});
  const tree=exported.default({initialPage,initialUserId,initialZone:Intl.DateTimeFormat().resolvedOptions().timeZone});const cleanups=effects.map(fn=>fn());await turn();await turn();
  return{tree,render(){hookIndex=0;return exported.default({initialPage,initialUserId,initialZone:Intl.DateTimeFormat().resolvedOptions().timeZone});},discoveryReads:()=>discoveryReads,failDiscovery:value=>{failDiscovery=value;},async channelStatus(status){channelStatus(status);await turn();await turn();},async advance(ms){for(let elapsed=0;elapsed<ms;elapsed+=1000){now+=Math.min(1000,ms-elapsed);for(const[id,timer]of[...timers])if(timer.at<=now){timers.delete(id);timer.fn();}await turn();}},subscriptions,cardReads,async discover(rows){discovered=rows;returnToTab(document);await turn();await turn();},setCard(value){current=value;},emit(type,id,extra={}){assert.ok(listeners.has(type),'real feed listener must be mounted');listeners.get(type)({detail:{id,...extra}});},pageReads,snapshotFor:id=>readFeedCache(id)?.posts,snapshot:()=>readFeedCache(sessionUserId)?.posts,readyState:()=>states.findLast(state=>state?.kind==='ready'),cleanup(){for(const cleanup of cleanups)cleanup?.();clearFeedCache();if(priorStorage)Object.defineProperty(globalThis,'localStorage',priorStorage);else delete globalThis.localStorage;if(priorWindow)Object.defineProperty(globalThis,'window',priorWindow);else delete globalThis.window;}};
 }

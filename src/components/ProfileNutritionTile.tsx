@@ -4,7 +4,7 @@ import LiveNutritionCard from "@/components/LiveNutritionCard";
 import { useDrinkCard } from "@/components/useDrinkCard";
 import type { GridPost } from "@/lib/posts/grid";
 
-export default function ProfileNutritionTile({ post }: { post: GridPost }) {
+export default function ProfileNutritionTile({ post }: { post: Pick<GridPost,"id"|"status"|"eaten_at"|"items"|"isDrink"> }) {
   const t=useTranslations("profile");
   // The existing hook batches all mounting drinks and resolves the timeline in
   // the browser's zone. Food tiles issue no extra hydration request.

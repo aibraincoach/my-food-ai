@@ -1,3 +1,4 @@
+import {homeVmRequire} from './fixtures/home-vm-require.mjs';
 import * as cardMediaModule from '../src/lib/posts/card-media.ts';
 import {englishIntl,englishIntlServer} from './fixtures/english-intl.mjs';
 import * as readingFormat from '../src/i18n/format.ts';
@@ -19,7 +20,7 @@ test('parallel Home streams share one totals read and pass that snapshot into Fe
   const source=readFileSync(new URL('../src/app/(tabs)/page.tsx',import.meta.url),'utf8')+'\nexport {HomeDays,HomeFeed,HomeToday};';
   const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
   const exports={};
-  vm.runInNewContext(code,{exports,Date,Promise,Array,Boolean,AbortSignal,setTimeout,clearTimeout,console,require(name){if(name==='@/lib/posts/card-media')return cardMediaModule;if(name==='next-intl')return englishIntl;if(name==='next-intl/server')return englishIntlServer;if(name==='@/i18n/format')return readingFormat;
+  vm.runInNewContext(code,{exports,Date,Promise,Array,Boolean,AbortSignal,setTimeout,clearTimeout,console,require:homeVmRequire((name)=>{if(name==='@/lib/posts/card-media')return cardMediaModule;if(name==='next-intl')return englishIntl;if(name==='next-intl/server')return englishIntlServer;if(name==='@/i18n/format')return readingFormat;
     if(name==='react')return {cache(fn){let promise;return()=>promise??=fn();},Suspense:()=>null};
     if(name==='react/jsx-runtime')return{jsx:(component,props)=>({component,props}),jsxs:(component,props)=>({component,props})};
     if(name==='@/lib/posts/feed-photo-url')return{feedPhotoSrcSet:()=>undefined};
@@ -34,7 +35,7 @@ test('parallel Home streams share one totals read and pass that snapshot into Fe
     if(name==='@/lib/posts/feed')return{getFeed:async()=>({posts:[],days:[],nextCursor:null})};
     if(name==='next/link'||name.startsWith('@/components/'))return{default:name};
     throw Error(name);
-  }});
+  })});
   const [rings,feed,todayColumn]=await Promise.all([exports.HomeDays(),exports.HomeFeed(),exports.HomeToday()]);
   assert.equal(totalCalls,1);
   assert.equal(authCalls,0,'verified middleware identity avoids a second server Auth call');
@@ -49,7 +50,7 @@ test('Home feed and Today each perform one read per render',async()=>{
   const source=readFileSync(new URL('../src/app/(tabs)/page.tsx',import.meta.url),'utf8')+'\nexport {HomeFeed,HomeToday};';
   const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
   const exports={};
-  vm.runInNewContext(code,{exports,Date,Promise,Array,Boolean,AbortSignal,setTimeout,clearTimeout,console,require(name){if(name==='@/lib/posts/card-media')return cardMediaModule;if(name==='next-intl')return englishIntl;if(name==='next-intl/server')return englishIntlServer;if(name==='@/i18n/format')return readingFormat;
+  vm.runInNewContext(code,{exports,Date,Promise,Array,Boolean,AbortSignal,setTimeout,clearTimeout,console,require:homeVmRequire((name)=>{if(name==='@/lib/posts/card-media')return cardMediaModule;if(name==='next-intl')return englishIntl;if(name==='next-intl/server')return englishIntlServer;if(name==='@/i18n/format')return readingFormat;
     if(name==='react')return {cache(fn){let promise;return()=>promise??=fn();},Suspense:()=>null};
     if(name==='react/jsx-runtime')return{jsx:(component,props)=>({component,props}),jsxs:(component,props)=>({component,props})};
     if(name==='@/lib/posts/feed-photo-url')return{feedPhotoSrcSet:()=>undefined};
@@ -63,7 +64,7 @@ test('Home feed and Today each perform one read per render',async()=>{
     if(name==='@/lib/posts/feed')return{getFeed:async()=>{feedCalls++;return {posts:[],days:[],nextCursor:null};}};
     if(name==='next/link'||name.startsWith('@/components/'))return{default:name};
     throw Error(name);
-  }});
+  })});
   await Promise.all([exports.HomeFeed(),exports.HomeToday()]);
   assert.equal(feedCalls,1);
   assert.equal(todayCalls,1);
@@ -74,7 +75,7 @@ test('when the shared read of today fails, the circles and the feed still get ev
   const source=readFileSync(new URL('../src/app/(tabs)/page.tsx',import.meta.url),'utf8')+'\nexport {HomeDays,HomeFeed,HomeToday};';
   const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
   const exports={};
-  vm.runInNewContext(code,{exports,Date,Promise,Array,Boolean,AbortSignal,setTimeout,clearTimeout,console,require(name){if(name==='@/lib/posts/card-media')return cardMediaModule;if(name==='next-intl')return englishIntl;if(name==='next-intl/server')return englishIntlServer;if(name==='@/i18n/format')return readingFormat;
+  vm.runInNewContext(code,{exports,Date,Promise,Array,Boolean,AbortSignal,setTimeout,clearTimeout,console,require:homeVmRequire((name)=>{if(name==='@/lib/posts/card-media')return cardMediaModule;if(name==='next-intl')return englishIntl;if(name==='next-intl/server')return englishIntlServer;if(name==='@/i18n/format')return readingFormat;
     if(name==='react')return {cache(fn){let promise;return()=>promise??=fn();},Suspense:()=>null};
     if(name==='react/jsx-runtime')return{jsx:(component,props)=>({component,props}),jsxs:(component,props)=>({component,props})};
     if(name==='@/lib/posts/feed-photo-url')return{feedPhotoSrcSet:()=>undefined};
@@ -88,7 +89,7 @@ test('when the shared read of today fails, the circles and the feed still get ev
     if(name==='@/lib/posts/feed')return{getFeed:async()=>({posts:[],days:[],nextCursor:null})};
     if(name==='next/link'||name.startsWith('@/components/'))return{default:name};
     throw Error(name);
-  }});
+  })});
   const [rings,feed,todayColumn]=await Promise.all([exports.HomeDays(),exports.HomeFeed(),exports.HomeToday()]);
   assert.deepEqual(reads,[['day-1','day-2','day-3','day-4','day-5'],['2026-11-03']],'the five earlier days, then today alone after the shared read failed');
   assert.deepEqual(Array.from(rings.props.totals,day=>day.day),['day-1','day-2','day-3','day-4','day-5','2026-11-03']);
@@ -122,7 +123,7 @@ test('feed API validates the known-date boundary and retains its independent Aut
   const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   let authCalls=0,readCalls=0,options;
   const exports={};
-  vm.runInNewContext(code,{exports,Date,Promise,URL,Set,Number,AbortSignal,setTimeout,clearTimeout,console,require(name){if(name==='@/lib/posts/card-media')return cardMediaModule;if(name==='next-intl')return englishIntl;if(name==='next-intl/server')return englishIntlServer;if(name==='@/i18n/format')return readingFormat;
+  vm.runInNewContext(code,{exports,Date,Promise,URL,Set,Number,AbortSignal,setTimeout,clearTimeout,console,require:homeVmRequire((name)=>{if(name==='@/lib/posts/card-media')return cardMediaModule;if(name==='next-intl')return englishIntl;if(name==='next-intl/server')return englishIntlServer;if(name==='@/i18n/format')return readingFormat;
     if(name==='next/server')return{NextResponse:{json:(body,init)=>Response.json(body,init)}};
     if(name==='next/headers')return{cookies:async()=>({get:()=>({value:'UTC'})}),headers:async()=>({get:()=>null})};
     if(name==='@/lib/posts/home-today')return{homeToday:async()=>({date:'2026-11-03',posts:[],totals:{}})};
@@ -131,7 +132,7 @@ test('feed API validates the known-date boundary and retains its independent Aut
     if(name==='@/lib/posts/feed')return{FEED_PAGE_SIZE:20,getFeed:async(...args)=>{readCalls++;options=args[5];return{posts:[],days:[],nextCursor:null};}};
     if(name==='@/lib/posts/feed-cursor')return{};
     throw Error(name);
-  }});
+  })});
   const valid=await exports.GET(new Request('https://app.invalid/api/feed?known_days=2026-11-03,2026-11-03'));
   assert.equal(valid.status,200);
   assert.deepEqual([...options.knownDays],['2026-11-03']);

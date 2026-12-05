@@ -6,7 +6,7 @@ import { ARROW_GUTTER, ResultsCard } from "@/components/ResultsCard";
 import { type NutritionLike, type Numeric } from "@/lib/nutrition/totals";
 import { tokens } from "@/lib/theme/tokens";
 import { localizeCardData, cardDataFromRow, type CardData } from "@/lib/pipeline/card-data";
-import type { FeedPost } from "@/lib/posts/feed";
+import type { FeedCardPost } from "@/lib/posts/feed";
 import type { DrinkCardData } from "@/lib/intake/hydration";
 
 export type CardNutritionItem = NutritionLike & { name: string; portion_grams: Numeric };
@@ -23,7 +23,7 @@ function subscribeClock(listener: () => void) {
 
 // Both the server and the first hydrated render omit the clock. The browser then
 // formats the actual instant in its own zone; a server's zone never leaks into it.
-export default function LiveNutritionCard({ items, eatenAt, drink, data, post }: { post?: FeedPost; items: CardNutritionItem[]; eatenAt: string; drink?: DrinkCardData | null; data?: CardData }) {
+export default function LiveNutritionCard({ items, eatenAt, drink, data, post }: { post?: FeedCardPost; items: CardNutritionItem[]; eatenAt: string; drink?: DrinkCardData | null; data?: CardData }) {
   const locale=useLocale(),t=useTranslations('card'),tn=useTranslations('nutrition');
   const ref = useRef<HTMLDivElement>(null);
   const desktop = useDesktop();

@@ -8,7 +8,7 @@ import type { SignedUpload } from "@/lib/media/storage";
 
 export interface NewShot { file: File; previewUrl: string }
 export interface CreatedPost { postId: string }
-export interface PostOptions {time_zone?:string;not_eaten_position?:number|null;not_eaten_positions?:number[];save_as_meal?:boolean}
+export interface PostOptions {time_zone?:string;not_eaten_position?:number|null;not_eaten_positions?:number[];save_as_meal?:boolean;audience?:import("@/lib/social/visibility").MealVisibility|null}
 
 // The upload manager can stage this operation before Post. Repeated attempts
 // keep its identifier, encoded bytes and acknowledged uploads, including lost responses.

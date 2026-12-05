@@ -1,3 +1,4 @@
+import {homeVmRequire} from './fixtures/home-vm-require.mjs';
 import * as cardMediaModule from '../src/lib/posts/card-media.ts';
 import {englishIntl,englishIntlServer} from './fixtures/english-intl.mjs';
 import * as readingFormat from '../src/i18n/format.ts';
@@ -19,7 +20,7 @@ test('middleware makes no photo query or HTTP image preload while preserving aut
  for(const [pathname,user] of [['/',{id:owner}],['/search',{id:owner}],['/days',{id:owner}],['/',null]]){
   const response=new Response(null,{headers:{Link:'</existing>; rel=preconnect'}});let photoReads=0;
   const exports={};
-  vm.runInNewContext(compiled,{exports,AbortSignal,console:{info(){}},process:{env:{}},URL,require(name){if(name==='@/lib/posts/card-media')return cardMediaModule;
+  vm.runInNewContext(compiled,{exports,AbortSignal,console:{info(){}},process:{env:{}},URL,require:homeVmRequire((name)=>{if(name==='@/lib/posts/card-media')return cardMediaModule;
  if(name==='next-intl')return englishIntl;
  if(name==='next-intl/server')return englishIntlServer;
  if(name==='@/i18n/format')return readingFormat;
@@ -34,7 +35,7 @@ test('middleware makes no photo query or HTTP image preload while preserving aut
    if(name==='@/lib/auth/post-access')return{};
    if(name==='@/lib/auth/session-cookies')return{sessionCookieBridge:()=>({response,cookies:{setAll(){}},apply:r=>r,refreshRequestHeaders:()=>{}})};
    throw Error(name);
-  }});
+  })});
   const result=await exports.middleware({url:`https://app.example${pathname}`,nextUrl:new URL(`https://app.example${pathname}`),headers:new Headers()});
   assert.equal(photoReads,0);
   if(user){assert.equal(result.headers.get('link'),'</existing>; rel=preconnect');if(pathname==='/')assert.equal(result.headers.get('cache-control'),'private, no-store');}
@@ -45,7 +46,7 @@ test('middleware makes no photo query or HTTP image preload while preserving aut
 test('Home HTML preload and first image expose the same single 320 candidate without a second base-only hint',async()=>{
  const url=smallFeedPhotoUrl(owner,post,media,'a'.repeat(32)),preloads=[],exports={};
  const source=readFileSync(new URL('../src/app/(tabs)/page.tsx',import.meta.url),'utf8')+'\nexport {HomeFirstPhoto,homeSeed};';
- vm.runInNewContext(compile(source),{exports,Date,Promise,Array,AbortSignal,setTimeout,clearTimeout,require(name){if(name==='@/lib/posts/card-media')return cardMediaModule;
+ vm.runInNewContext(compile(source),{exports,Date,Promise,Array,AbortSignal,setTimeout,clearTimeout,require:homeVmRequire((name)=>{if(name==='@/lib/posts/card-media')return cardMediaModule;
  if(name==='next-intl')return englishIntl;
  if(name==='next-intl/server')return englishIntlServer;
  if(name==='@/i18n/format')return readingFormat;
@@ -66,7 +67,7 @@ test('Home HTML preload and first image expose the same single 320 candidate wit
   if(name==='@/lib/posts/today-view')return{};
   if(name==='@/lib/nutrition/totals')return{sumNutrition};
   throw Error(name);
- }});
+ })});
  const tree=await exports.HomeFirstPhoto();
  function findImage(node){if(Array.isArray(node))return node.map(findImage).find(Boolean);if(node?.type==='img')return node.props;return node?.props?findImage(node.props.children):undefined;}
  const image=findImage(tree);assert.ok(image);

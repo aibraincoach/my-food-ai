@@ -33,9 +33,9 @@ test('storage ownership remains checked even after a successful reservation',asy
 });
 test('a missing reservation function fails visibly and no older function is called (#1125)',async()=>{
  for(const notEatenPositions of [[],[0],[1,2]]){
-  const f=fixture(),called=[];const admin={rpc:async name=>{called.push(name);return{data:null,error:{code:'PGRST202',message:'Could not find the function public.reserve_post_upload_with_leftovers'}};}};
+  const f=fixture(),called=[];const admin={rpc:async name=>{called.push(name);return{data:null,error:{code:'PGRST202',message:'Could not find the function public.reserve_post_upload_with_audience'}};}};
   await assert.rejects(reserveUpload(admin,f.client(owner),owner,{...input,notEatenPositions}),error=>error.status===409&&/could not be reserved/.test(captureEnglish(error.failure.code)));
-  assert.deepEqual(called,['reserve_post_upload_with_leftovers'],String(notEatenPositions));assert.equal(f.signs.length,0);
+  assert.deepEqual(called,['reserve_post_upload_with_audience'],String(notEatenPositions));assert.equal(f.signs.length,0);
  }
 });
 test('expired reservations never receive renewed capabilities',async()=>{
@@ -48,4 +48,22 @@ test('actual draft staging then submit can renew existing paths without uploadin
  const f=fixture(),image={width:10,height:10,phash:'1',original:new Blob(['original']),feed:new Blob(['feed'])};let puts=0;
  const request=async(url,options)=>{if(options.method==='POST'){const body=JSON.parse(options.body),result=await reserveUpload(f.admin,f.client(owner),owner,{...input,operationId:body.operation_id,caption:body.caption,shots:body.shots});return new Response(JSON.stringify({postId:result.postId,uploads:result.uploads,completed:result.published}));}if(url==='/api/posts'){f.publish();return new Response('{}');}puts++;f.objects.set(new URL(url).pathname.slice(1),options.body);return new Response('{}');};
  const draft=new PostUploadDraft(async()=>image,request,async()=>false,()=>id),file=new File(['file'],'meal.jpg');await draft.stage('before',[file],null,null);assert.equal(f.objects.size,2);assert.equal(puts,2);await draft.submit('latest',[file],null,null,'photo');assert.equal(puts,2);assert.equal(f.rpcs.at(-1).args.p_caption,'latest');assert.ok(f.signs.every(sign=>sign.upsert));
+});
+
+test('camera audience reaches the service reservation together with leftovers and timezone',async()=>{
+ for(const audience of ['only_me','followers','everyone',null]){
+  const f=fixture();await reserveUpload(f.admin,f.client(owner),owner,{...input,audience});
+  assert.equal(f.rpcs[0].name,'reserve_post_upload_with_audience');
+  assert.equal(f.rpcs[0].args.p_audience,audience);
+  assert.deepEqual(f.rpcs[0].args.p_not_eaten_positions,[]);
+  assert.equal(f.rpcs[0].args.p_render_zone,'UTC');
+ }
+});
+test('camera draft carries the selected audience through staged and final reservation',async()=>{
+ const bodies=[],image={width:10,height:10,original:new Blob(['o']),feed:new Blob(['f'])};
+ const request=async(url,options)=>{if(options.method==='POST'){const b=JSON.parse(options.body);bodies.push(b);return Response.json({postId:b.operation_id,uploads:[],completed:true});}throw Error('Unexpected request');};
+ const draft=new PostUploadDraft(async()=>image,request,async()=>false,()=>id),file=new File(['x'],'camera.jpg');
+ await draft.stage('meal',[file],null,null,{audience:'only_me'});
+ await draft.submit('meal',[file],null,null,'photo',{audience:'followers'});
+ assert.deepEqual(bodies.map(body=>body.audience),['only_me','followers']);
 });

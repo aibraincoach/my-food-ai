@@ -1,3 +1,4 @@
+import {isMealVisibility} from "@/lib/social/visibility";
 import { capUser } from "@/lib/limits/user-cap";
 import {captureZone} from "@/lib/posts/capture-zone";
 import { randomUUID } from "node:crypto";
@@ -22,6 +23,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body.caption !== "string" || body.caption.length > 2000 || body.caption.includes("\u0000")) return NextResponse.json({ message_code: "route_277df75eda6a" }, { status: 400 });
   if(body.save_as_meal!==undefined&&typeof body.save_as_meal!=='boolean')return NextResponse.json({message_code: "route_f4094c5e9670"},{status:400});
+  if(body.audience!=null&&!isMealVisibility(body.audience))return invalidAudienceResponse();
   const timeZone = captureZone(body.time_zone);
   if (!timeZone) return NextResponse.json({message_code: "captureZoneRequired"}, {status: 400});
   const shots = body.shots ?? [];
@@ -48,7 +50,7 @@ export async function POST(request: Request) {
     reservation = await reserveUpload(admin, db, user.id, {
       operationId, caption: body.caption, eatenAt, shots, location,
       notEatenPositions, saveAsMeal: body.save_as_meal === true,
-      renderZone: timeZone,
+      renderZone: timeZone, audience: body.audience ?? null,
     });
   } catch (error) {
     if (error instanceof UploadReservationError) return NextResponse.json({  message_code: error.failure.code }, { status: error.status });
@@ -77,3 +79,5 @@ export async function PUT(request: Request) {
     return NextResponse.json({  message_code: expired ? "uploadExpired" : "route_e1c684489cf3" }, { status: expired ? 410 : 409 });
   }
 }
+
+function invalidAudienceResponse(){return NextResponse.json({message_code:"unknownFailure"},{status:400});}

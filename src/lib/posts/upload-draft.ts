@@ -32,6 +32,7 @@ export interface ReservationInput {
   notEatenPositions: number[];
   saveAsMeal: boolean;
   renderZone: string | null;
+  audience?: import("@/lib/social/visibility").MealVisibility | null;
 }
 
 export class UploadReservationError extends CaptureFailureError {
@@ -53,7 +54,7 @@ export async function reserveUpload(admin: SupabaseClient, ownerDb: SupabaseClie
     p_shots: input.shots, p_location: input.location,
     p_save_as_meal: input.saveAsMeal, p_render_zone: input.renderZone,
   };
-  const { data, error } = await admin.rpc("reserve_post_upload_with_leftovers", { ...options, p_not_eaten_positions: input.notEatenPositions });
+  const { data, error } = await admin.rpc("reserve_post_upload_with_audience", { ...options, p_not_eaten_positions: input.notEatenPositions, p_audience: input.audience ?? null });
   if (error || !data || data.id !== input.operationId || typeof data.published !== "boolean") {
     const expired = /expired/i.test(error?.message ?? "");
     throw new UploadReservationError(expired ? 410 : 409, expired ? "uploadExpired" : "route_efbf3451e49b");

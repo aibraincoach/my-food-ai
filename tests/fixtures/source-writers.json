@@ -421,6 +421,11 @@
         "sha256": "478a231bd2029634e28454d06863cf4bfb4c01070ef574f1e8f3993106df2e7b"
       },
       {
+        "file": "supabase/migrations/0094_follow_visibility.sql",
+        "sourceRefLines": 1,
+        "sha256": "b0f136347351ec999c9c8dec07cab8c0ebc19db1ea36da985db207dca0aaac6c"
+      },
+      {
         "file": "scripts/numbers/02-inventory.sql",
         "sourceRefLines": 14,
         "sha256": "ad7a619777562a48d90b1cac6093acc296bd8f858069e1e7f78944fbed7f49ff"
