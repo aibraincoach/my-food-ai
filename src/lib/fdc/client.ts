@@ -216,7 +216,7 @@ export async function searchFoods(
     return data?.response;
   };
   const cached = await readCache(key) as {kind?:unknown;query?:unknown;payload?:{foods?:unknown}} | undefined;
-  if(cached?.kind===FDC_SEARCH_CACHE_KIND&&cached.query===normalized&&Array.isArray(cached.payload?.foods))return recordCall("fdc", {query,source:"cache",catalogVersion:FDC_SEARCH_CACHE_KIND}, async()=>((cached.payload!.foods as unknown[]).map(decodeCacheFood)), foods=>({text:{source:"cache",...foodSearchTrace(foods)}}));
+  if(cached?.kind===FDC_SEARCH_CACHE_KIND&&cached.query===normalized&&Array.isArray(cached.payload?.foods))return (cached.payload!.foods as unknown[]).map(decodeCacheFood);
   // Earlier caches lack strict generic candidates and aliases; never reuse them.
   return recordCall("fdc", { query, source:"network" }, async () => {
   const [broad, generic] = await sharedSearchCandidates(query, signal);
@@ -272,7 +272,7 @@ export async function getFoodById(admin: SupabaseClient, id: number, signal?:Abo
       if(entry?.kind==='fdc-detail-v2'&&entry.fdcId===id){
         const food=decodeCacheFood(entry.payload);
         if(food.fdcId!==id)throw Error("Invalid USDA cache identity");
-        if(!options.requireDeclaredPortions||(entry.declaredPortionFormat===DECLARED_PORTION_FORMAT&&Array.isArray(food.declaredPortions)))return await recordCall("fdc",{fdcId:id,source:"cache"},async()=>food,food=>({text:{source:"cache",id:food.fdcId},fdcId:id}));
+        if(!options.requireDeclaredPortions||(entry.declaredPortionFormat===DECLARED_PORTION_FORMAT&&Array.isArray(food.declaredPortions)))return food;
       }
     } catch { /* An invalid typed cache entry is a miss; fetch and replace it from USDA. */ }
   }
