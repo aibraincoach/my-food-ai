@@ -1,3 +1,4 @@
+import {threadVmRequire} from './fixtures/thread-vm-require.mjs';
 import {clearSavedCopySheetIntake,repairSavedCopy} from '../src/lib/posts/saved-copy-repair.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import ts from 'typescript';
 import {CaptureFailureError} from '../src/lib/posts/capture-failure.ts';import {CopyOperationError} from '../src/lib/posts/copy-operation.ts';import {validEatenAt} from '../src/lib/posts/eaten-at.ts';
@@ -17,13 +18,13 @@ test('repair failure is visible and marks failed meal for existing resync instea
 });
 test('queued saved-copy resync clears sheet authority before existing markReady and never resolves food again',async()=>{
  const calls=[],exports={},source=fs.readFileSync(new URL('../src/lib/worker/jobs/recompute.ts',import.meta.url),'utf8');
- vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require(name){
+ vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:threadVmRequire(name=>{
   if(name==='@/lib/posts/saved-copy-repair')return{repairSavedCopy:async(_db,p,u,sheets)=>{assert.equal(p,post);assert.equal(u,owner);calls.push('clear')}};
   if(name==='@/i18n/nutrition')return{nutritionTranslator:()=>()=>''};
   if(name==='@/lib/pipeline/persist')return{markReady:async(p,_db,j,options)=>{calls.push('ready');assert.equal(p,post);assert.equal(j,id);assert.equal(options.notify,false);assert.equal(options.saveMeal,false)},refreshOperatorSavedMeal:async()=>calls.push('refresh')};
   if(name==='@/lib/fdc/resolve-items')return{resolveNutritionItems:()=>{throw Error('No new nutrition/model work allowed')}};
   return{};
- }});await exports.default({}, {id,post_id:post,payload:{reason:'drink_sync',saved_copy_repair:true,owner_id:owner,saved_copy_sheets:[]}});assert.deepEqual(calls,['clear','ready','refresh']);
+ })});await exports.default({}, {id,post_id:post,payload:{reason:'drink_sync',saved_copy_repair:true,owner_id:owner,saved_copy_sheets:[]}});assert.deepEqual(calls,['clear','ready','refresh']);
 });
 test('a queued owned source retains the existing still-analysing public code',async()=>{
  const f=fixture(),base=f.db.from;f.db.from=table=>{const q=base(table);if(table==='posts')q.maybeSingle=async()=>({data:{id:post,user_id:owner,caption:'Tea',status:'queued'},error:null});return q};

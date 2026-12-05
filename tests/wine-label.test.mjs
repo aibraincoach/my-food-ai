@@ -34,7 +34,7 @@ test('actual persist uses only reviewed colour detail, retains per-item wine, st
    const row=db.saved[0].p_items[0],n=row.nutrition,ml=wineVolume(caption);assert.deepEqual(calls,[WINE_REFERENCES[colour].id]);
    assert.equal(row.name,wineName(wine));assert.equal(row.portion_text,`${ml} ml`);assert.ok(Math.abs(row.portion_grams-ml/29.5735295625*WINE_REFERENCES[colour].grams)<1e-8);
    assert.ok(n.calories>0);const alcohol=n.micronutrients.find(n=>n.nutrientId===1018);if(abv===null)assert.equal(alcohol,undefined);else assert.ok(Math.abs(alcohol.value-ml*abv/100*.789)<1e-8);
-   const metadata=readResolution(n.resolution).wine;assert.ok(metadata);assert.deepEqual(copiedResolution(n.resolution).wine,metadata);assert.ok(Buffer.byteLength(JSON.stringify(n.resolution))<2048);
+   assert.deepEqual(readResolution(n.resolution).displayName,wine.producer&&wine.wine_name?undefined:{key:"wineLabelUnreadable"});const metadata=readResolution(n.resolution).wine;assert.ok(metadata);assert.deepEqual(copiedResolution(n.resolution).wine,metadata);assert.ok(Buffer.byteLength(JSON.stringify(n.resolution))<2048);
    const rescaled=rescalePortionNutrition({...n,post_item_id:'x'},row.portion_grams,123,`${ml} ml`,`${ml*2} ml`);assert.equal(rescaled.calories,n.calories*2);assert.deepEqual(rescaled.resolution.wine,metadata);
    if(alcohol)assert.equal(rescaled.micronutrients.find(n=>n.nutrientId===1018).value,alcohol.value*2);
   }

@@ -1,3 +1,4 @@
+import {threadVmRequire} from './fixtures/thread-vm-require.mjs';
 import {cardTranslators} from './fixtures/card-translators.mjs';
 import ts from 'typescript';import vm from 'node:vm';
 import * as formats from '../src/i18n/format.ts';
@@ -26,7 +27,7 @@ test('Japanese water and meal-drink formatting forwards the viewer locale',()=>{
  const calls=[],exports={};
  const imports={'@/i18n/format':{...formats,formatNumber:(locale,value,...args)=>{calls.push([locale,value]);return formats.formatNumber(locale,value,...args);}},'@/lib/nutrition/totals':totals,'@/lib/intake/drink-glyph':glyphs,'@/lib/intake/alcohol':alcohol};
  const source=readFileSync('src/lib/pipeline/card-data.ts','utf8');
- vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:id=>{assert.ok(imports[id],'unexpected runtime import '+id);return imports[id];}});
+ vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:threadVmRequire(id=>{assert.ok(imports[id],'unexpected runtime import '+id);return imports[id];})});
  const sourceRow=structuredClone(fixture.cases[0].source);sourceRow.foodWaterMl=1234.5;sourceRow.dayHydration.totalMl=2345.67;sourceRow.itemDrinks[0].ml=1234.5;
  const result=exports.cardDataFromRow(sourceRow,'ja',cardTranslators('ja'));
  assert.ok(result.waterLine&&result.mealDrinkLine);

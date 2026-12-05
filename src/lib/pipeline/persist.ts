@@ -90,7 +90,7 @@ export async function persistAnalysis(
         resolution:copiedResolution(copied.resolution),micronutrients:copied.micronutrients??[],source_ref:copied.source_ref as string|null??null,food_category:copied.food_category as string|null??null,
       };
     }else if(named.cocktail){
-      const result=named.cocktail.kind==='recipe'?await resolveCocktailIngredient(admin,named.cocktail.recipe.ingredients[index],signal):{scaled:scaleNutrition(null,null,{code:'no_match',detail:'Unknown cocktail recipe; no ingredients have been inferred.',foodCategory:'liquor and cocktails'}),grams:null,portionText:row.portionText,resolution:null,metadata:recordMetadata(null,null)};
+      const result=named.cocktail.kind==='recipe'?await resolveCocktailIngredient(admin,named.cocktail.recipe.ingredients[index],signal):{scaled:scaleNutrition(null,null,{code:'unknown_cocktail',detail:named.cocktail.name,foodCategory:'liquor and cocktails'}),grams:null,portionText:row.portionText,resolution:null,metadata:recordMetadata(null,null)};
       row.portionGrams=result.grams;row.portionText=result.portionText;
       const n=result.scaled;
       nutrition={...result.metadata,calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:n.foodCategory??null,resolution:result.resolution};

@@ -1370,7 +1370,9 @@
     "sodium": "sodium",
     "unavailable": "unavailable",
     "caffeineUnavailable": "caffeine unavailable",
-    "modelNoCaffeine": "The estimate for “{name}” gave no usable caffeine figure, so it was not used."
+    "modelNoCaffeine": "The estimate for “{name}” gave no usable caffeine figure, so it was not used.",
+    "appWineLabelUnreadable": "Wine (label unreadable)",
+    "appUnknownCocktail": "{name} (unknown cocktail)"
   },
   "nutrients": {
     "core_calories": "Calories",

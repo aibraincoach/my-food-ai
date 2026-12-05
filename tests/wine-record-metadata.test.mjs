@@ -16,7 +16,7 @@ test('real analyze and persist keep the loaded record pair for all wine colours 
 });
 test('real wine analyze/persist unknown-colour and reference/portion drift keep explicit null pairs',async()=>{
  for(const[input,mode]of[[{...label,producer:null,grape_or_style:null,printed_colour:null},'normal'],[{...label,grape_or_style:'Mystery'},'normal'],[label,'identity'],[label,'portion']]){
-  const{row}=await actual(input,mode);assert.equal(row.nutrition.calories,null);assert.match(row.nutrition.source_ref,/^unavailable:no_match:/);assert.equal(row.nutrition.record_description,null);assert.equal(row.nutrition.record_data_type,null);assert.equal(row.portion_text,'150 ml');
+  const{row}=await actual(input,mode);assert.equal(row.nutrition.calories,null);if(input.producer===null)assert.equal(row.nutrition.source_ref,'unavailable:wine_label_unreadable:');else assert.match(row.nutrition.source_ref,/^unavailable:no_match:/);assert.equal(row.nutrition.record_description,null);assert.equal(row.nutrition.record_data_type,null);assert.equal(row.portion_text,'150 ml');
  }
 });
 test('unknown-alcohol wine from real persistence keeps known volume and the0097 nullable alcohol item shape',async()=>{

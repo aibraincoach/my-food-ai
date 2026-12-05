@@ -89,6 +89,16 @@
       "form": "recipe soda water",
       "ref": "recipe:soda-water",
       "key": "sourceRecipe"
+    },
+    {
+      "form": "unreadable wine app name",
+      "ref": "unavailable:wine_label_unreadable:",
+      "key": null
+    },
+    {
+      "form": "unknown cocktail personal name",
+      "ref": "unavailable:unknown_cocktail:謎:  ABC cocktail",
+      "key": null
     }
   ],
   "inventory": {
