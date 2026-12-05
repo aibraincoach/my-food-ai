@@ -63,3 +63,9 @@ test('shared API projection keeps app descriptors but strips raw nutrition prove
  for(const row of rows[0].items){assert.ok(!Object.hasOwn(row,'source_ref'));assert.ok(!Object.hasOwn(row,'resolution'));}
  assert.ok(!JSON.stringify(rows).includes('private-fixture-code'));
 });
+
+for(const locale of ['en','ja'])test(locale+' followed profile with no shared meals never tells the viewer to follow more people',()=>{
+ const SocialFeed=require('../src/components/social/SocialFeed.tsx').default,messages=locale==='en'?en:ja;
+ const html=renderToStaticMarkup(React.createElement(AppRouterContext.Provider,{value:router},React.createElement(NextIntlClientProvider,{locale,timeZone:'UTC',messages},React.createElement(SocialFeed,{initial:[],next:null,authorHandle:'son_fixture'}))));
+ assert.ok(html.includes(messages.social.nothingShared));assert.ok(!html.includes(messages.social.findPeople));assert.ok(!html.includes(messages.social.followingEmptyTitle));
+});

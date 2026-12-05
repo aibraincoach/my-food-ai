@@ -86,6 +86,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const [saveAsMeal,setSaveAsMeal]=useState(resumed?.options.save_as_meal??false);
   const [audience,setAudience]=useState<MealVisibility|null>(resumed?.options.audience??null);
   const [defaultAudience,setDefaultAudience]=useState<MealVisibility|null>(null);
+  const effectiveAudience=audience??defaultAudience;
   const [audienceOpen,setAudienceOpen]=useState(false);
   const [modesHintVisible, setModesHintVisible] = useState(false);
   const [mode, setMode] = useState<CaptureMode>(initialMode);
@@ -572,7 +573,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   };
 
   const post = async () => {
-    if(defaultAudience===null){setError(tsocial('loadFailed'));return;}
+    if(effectiveAudience===null){setError(tsocial('loadFailed'));return;}
     if (voice.activeRef.current || postingRef.current || cameraBusy || pendingFilesRef.current.length > 0 || (!caption.trim() && shotsRef.current.length === 0)) return;
     postingRef.current = true;
     setPosting(true);
@@ -701,7 +702,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
         {desktop&&!forPost&&<div className="desktop-mode-strip"><ModeStrip mode={mode} onChange={switchMode} disabled={posting||barcodeState!=='idle'||labelState!=='idle'}/></div>}
         <input ref={galleryRef} type="file" accept="image/*" multiple className="hidden" disabled={posting || full} onChange={(event) => { void addFiles(event.target.files); event.target.value = ""; }} />
         <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" disabled={posting || full} onChange={(event) => { void addFiles(event.target.files); event.target.value = ""; }} />
-        {!forPost&&mode==='photo'&&barcodeState==='idle'&&labelState==='idle'&&<div className="flex shrink-0 justify-center pb-[14px]"><button type="button" disabled={posting||defaultAudience===null} onClick={()=>setAudienceOpen(true)} className="inline-flex h-10 items-center gap-2 rounded-pill bg-camera-button px-4 text-[14px] font-semibold text-surface disabled:opacity-50">{defaultAudience===null?tsocial('loading'):<><AudienceIcon size={18} level={audience??defaultAudience}/>{tsocial('captureAudience',{level:tsocial(`levels.${audience??defaultAudience}`)})}</>}</button></div>}
+        {!forPost&&mode==='photo'&&barcodeState==='idle'&&labelState==='idle'&&<div className="flex shrink-0 justify-center pb-[14px]"><button type="button" disabled={posting||effectiveAudience===null} onClick={()=>setAudienceOpen(true)} className="inline-flex h-10 items-center gap-2 rounded-pill bg-camera-button px-4 text-[14px] font-semibold text-surface disabled:opacity-50">{effectiveAudience===null?tsocial('loading'):<><AudienceIcon size={18} level={effectiveAudience}/>{tsocial('captureAudience',{level:tsocial(`levels.${effectiveAudience}`)})}</>}</button></div>}
         {(mode === "photo" || mode === "barcode") && barcodeState === "idle" && labelState === "idle" && <div className="desktop-shutter-row relative flex shrink-0 items-center justify-center" style={{ height: tokens.capture.controlsHeight, gap: tokens.capture.controlsGap }}>
           <button type="button" aria-label={t('choose_from_library')} disabled={posting || full || voice.active} onClick={() => galleryRef.current?.click()} className={`${forPost?"":"desktop:hidden"} flex size-tap items-center justify-center rounded-circle bg-camera-button disabled:opacity-50`}><Icon name="camera" size={tokens.capture.galleryIcon} /></button>
           <button type="button" aria-label={t('take_a_photo')} disabled={posting || full || cameraBusy || voice.active} onClick={takePhoto} className="desktop-shutter flex items-center justify-center rounded-circle border-surface disabled:opacity-50" style={{ width: tokens.capture.shutterSize, height: tokens.capture.shutterSize, borderWidth: tokens.capture.shutterBorder }}>
