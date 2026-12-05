@@ -69,3 +69,9 @@ for(const locale of ['en','ja'])test(locale+' followed profile with no shared me
  const html=renderToStaticMarkup(React.createElement(AppRouterContext.Provider,{value:router},React.createElement(NextIntlClientProvider,{locale,timeZone:'UTC',messages},React.createElement(SocialFeed,{initial:[],next:null,authorHandle:'son_fixture'}))));
  assert.ok(html.includes(messages.social.nothingShared));assert.ok(!html.includes(messages.social.findPeople));assert.ok(!html.includes(messages.social.followingEmptyTitle));
 });
+
+test('capture lets the person choose an explicit audience before the default is known',()=>{
+ const CaptureSheet=require('../src/components/CaptureSheet.tsx').default,html=renderComponent(CaptureSheet,{initialMode:'photo',onClose(){}});
+ const tag=html.match(new RegExp('<button[^>]*>[^<]*'+en.social.mealVisibility+'<\\/button>'))?.[0];
+ assert.ok(tag,'Unknown default still offers an audience choice');assert.ok(!tag.includes('disabled='));
+});
