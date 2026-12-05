@@ -6,8 +6,9 @@ import type {Locale} from '@/i18n/locales';
 export type UnavailableCode = 'not_food' | 'no_match' | 'no_estimate' | 'no_caffeine' | 'unknown_cocktail' | 'wine_label_unreadable';
 export interface UnavailableReason { code: UnavailableCode; detail: string; foodCategory?: string }
 export const UNAVAILABLE_PREFIX = 'unavailable:';
+export const UNAVAILABLE_DETAIL_MAX_LENGTH = 200;
 export function unavailableRef(reason: UnavailableReason): string {
-  return `${UNAVAILABLE_PREFIX}${reason.code}:${reason.code==='unknown_cocktail'?reason.detail:reason.detail.replace(/\s+/g, ' ').trim().slice(0, 200)}`;
+  return `${UNAVAILABLE_PREFIX}${reason.code}:${reason.code==='unknown_cocktail'?reason.detail.replace(/[\r\n]+/g,' ').slice(0,UNAVAILABLE_DETAIL_MAX_LENGTH):reason.detail.replace(/\s+/g, ' ').trim().slice(0, UNAVAILABLE_DETAIL_MAX_LENGTH)}`;
 }
 export function parseUnavailable(sourceRef: unknown): UnavailableReason | null {
   if (typeof sourceRef !== 'string' || !sourceRef.startsWith(UNAVAILABLE_PREFIX)) return null;

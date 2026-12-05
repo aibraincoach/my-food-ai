@@ -1,11 +1,11 @@
 import type {NutritionTranslator} from '@/i18n/nutrition';
-import {parseUnavailable} from '@/lib/fdc/unavailable';
+import {parseUnavailable,UNAVAILABLE_DETAIL_MAX_LENGTH} from '@/lib/fdc/unavailable';
 export type AppName={key:'wineLabelUnreadable'}|{key:'unknownCocktail';name:string};
 export function readAppName(value:unknown):AppName|null {
  if(!value||typeof value!=='object'||Array.isArray(value))return null;
  const row=value as Record<string,unknown>;
  if(row.key==='wineLabelUnreadable')return{key:row.key};
- return row.key==='unknownCocktail'&&typeof row.name==='string'&&row.name.length>0&&row.name.length<=120?{key:row.key,name:row.name}:null;
+ return row.key==='unknownCocktail'&&typeof row.name==='string'&&row.name.length>0&&row.name.length<=UNAVAILABLE_DETAIL_MAX_LENGTH?{key:row.key,name:row.name}:null;
 }
 export type ItemNameSource={name:string;source_ref?:unknown;resolution?:unknown};
 export function itemAppName(item:ItemNameSource):AppName|null {
