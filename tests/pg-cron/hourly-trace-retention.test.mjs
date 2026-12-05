@@ -10,12 +10,12 @@ const migration = transactionBody(read('0098_hourly_model_call_retention.sql'));
 const batch = read('0072_trace_retention.sql').match(/create function public\.retention_traces_batch\(p_limit integer\)[\s\S]*?end \$\$;/)[0]
   .replace('create function', 'create or replace function');
 
-function run(sql) {
+function run(sql, transaction = true) {
   assert.equal(process.env.MFA_TEST_DISPOSABLE, '1');
   const url = new URL(process.env.SUPABASE_DB_URL);
   assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname));
   return spawnSync('psql', ['-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '--dbname', url.href], {
-    input: 'begin; set local lock_timeout=\'1s\'; set local statement_timeout=\'5s\';\n' + sql + '\nrollback;\n',
+    input: transaction ? 'begin; set local lock_timeout=\'1s\'; set local statement_timeout=\'5s\';\n' + sql + '\nrollback;\n' : sql,
     encoding: 'utf8', timeout: 15000,
   });
 }
@@ -66,3 +66,67 @@ for (const [name, change, expected] of [
     assert.match(result.stderr, expected);
   });
 }
+
+
+test('24 hourly stored commands clear a 100-meal day of expired traces while one daily command leaves half', t => {
+  const exec = sql => {
+    const result = run(sql, false);
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  const query = sql => JSON.parse(exec(sql));
+  // A blank disposable database is required: these are the real table definitions
+  // and retention functions, with a minimal meal-key table for their foreign key.
+  const existing = query("select json_build_object('posts',to_regclass('public.posts'),'calls',to_regclass('public.model_calls'),'summary',to_regclass('public.retention_summary'),'batch',to_regprocedure('public.retention_traces_batch(integer)'),'candidates',to_regprocedure('public.retention_trace_candidates(timestamp with time zone)')); ");
+  assert.ok(Object.values(existing).every(value => value === null), 'Capacity test needs a blank disposable pg_cron database');
+  const jobs = () => query("select coalesce(json_agg(to_jsonb(j) order by jobname),'[]'::json) from cron.job j where username=current_user and jobname in ('my-food-ai-retention-cron-runs','my-food-ai-retention-model-calls','my-food-ai-retention-jobs');");
+  const originalJobs = jobs();
+  const modelTable = read('0014_model_calls.sql').match(/create table public\.model_calls \([\s\S]*?\n\);/)[0];
+  const summaryTable = read('0071_job_retention.sql').match(/create table public\.retention_summary \([\s\S]*?\n\);/)[0];
+  const candidates = read('0090_nutrition_resolution_facts.sql').match(/create or replace function public\.retention_trace_candidates\(p_now timestamptz\)[\s\S]*?\$\$;/)[0];
+  const seed = () => exec("truncate public.model_calls,public.retention_summary;insert into public.model_calls(post_id,kind,started_at,duration_ms,request_text)select p.id,'spark_identify',clock_timestamp()-interval '60 days',1,repeat('fixture',73) from public.posts p cross join generate_series(1,20);insert into public.model_calls(post_id,kind,started_at,duration_ms,request_text)select id,'spark_identify',clock_timestamp()-interval '1 day',1,'new fixture'from public.posts;");
+  const counts = () => query("select json_build_object('old',(select count(*)from public.model_calls where started_at<clock_timestamp()-interval '30 days'),'recentIds',(select json_agg(id order by id)from public.model_calls where started_at>=clock_timestamp()-interval '30 days'),'deleted',coalesce((select sum(deleted)from public.retention_summary where table_name='model_calls'),0));");
+  const job = () => query("select json_build_object('id',jobid,'schedule',schedule,'command',command)from cron.job where jobname='my-food-ai-retention-model-calls' and username=current_user;");
+  let owned = false;
+  try {
+    exec(`begin;set local statement_timeout='5s';create table public.posts(id uuid primary key);${modelTable}${summaryTable}${candidates}${batch}create index model_calls_started on public.model_calls(started_at);insert into public.posts(id)select gen_random_uuid()from generate_series(1,100);commit;`);
+    owned = true;
+    exec('begin;' + setup + 'commit;');
+    seed();
+    const daily = job(), dailyBefore = counts();
+    assert.equal(daily.schedule, '20 3 * * *');
+    assert.equal(dailyBefore.old, 2000);
+    assert.equal(dailyBefore.recentIds.length, 100);
+    exec(daily.command); // The actual command read from cron.job, including its transaction and caps.
+    const dailyAfter = counts();
+    assert.equal(dailyAfter.old, 1000, 'One daily batch leaves half a day of expired writes');
+    assert.equal(dailyAfter.deleted, 1000);
+    assert.deepEqual(dailyAfter.recentIds, dailyBefore.recentIds);
+
+    seed();
+    const hourlyBefore = counts();
+    exec('begin;' + migration + 'commit;');
+    const hourly = job();
+    assert.equal(hourly.schedule, '20 * * * *');
+    assert.equal(hourly.command, daily.command, 'Schedule change must not alter the stored command');
+    for (let hour = 0; hour < 24; hour++) exec(hourly.command);
+    const hourlyAfter = counts();
+    assert.equal(hourlyAfter.old, 0, 'A day of hourly batches removes all 2000 expired rows');
+    assert.equal(hourlyAfter.deleted, 2000);
+    assert.deepEqual(hourlyAfter.recentIds, hourlyBefore.recentIds, 'Every newer trace survives unchanged');
+    t.diagnostic(JSON.stringify({expiredSeeded:2000,meals:100,tracesPerMeal:20,dailyRuns:1,dailyRemaining:dailyAfter.old,hourlyRuns:24,hourlyRemaining:hourlyAfter.old,recentRetained:hourlyAfter.recentIds.length,deleted:hourlyAfter.deleted}));
+  } finally {
+    if (owned) {
+      for (const current of jobs()) {
+        const prior = originalJobs.find(row => row.jobid === current.jobid);
+        if (prior) {
+          const literal = value => "'" + String(value).replaceAll("'", "''") + "'";
+          exec(`select cron.alter_job(${current.jobid},schedule := ${literal(prior.schedule)},command := ${literal(prior.command)},database := ${literal(prior.database)},username := ${literal(prior.username)},active := ${prior.active});`);
+        } else exec(`select cron.unschedule(${current.jobid});`);
+      }
+      exec('drop function public.retention_traces_batch(integer);drop function public.retention_trace_candidates(timestamp with time zone);drop table public.model_calls,public.retention_summary,public.posts;');
+      assert.deepEqual(jobs(), originalJobs, 'Capacity fixture restores every scheduler field');
+    }
+  }
+});

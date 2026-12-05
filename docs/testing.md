@@ -26,7 +26,8 @@ The stock stack has a no-op scheduler and cannot exercise cron.job or cron.alter
 The hourly retention regression lives outside tests/db, so npm run test:db does not
 select it. Run it separately against a disposable loopback PostgreSQL database
 with the real pg_cron extension installed, cron.launch_active_jobs=off configured
-at server startup, and an apply role with existing EXECUTE on cron.alter_job:
+at server startup, and an apply role with existing EXECUTE on cron.alter_job.
+The capacity case requires a blank database with no application tables or retention functions:
 
     MFA_TEST_DISPOSABLE=1 SUPABASE_DB_URL=<disposable-loopback-url> \
       node --test --test-concurrency=1 tests/pg-cron/hourly-trace-retention.test.mjs
