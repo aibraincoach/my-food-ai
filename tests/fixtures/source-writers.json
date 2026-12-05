@@ -129,14 +129,19 @@
         "expression": "n.source_ref??null"
       },
       {
+        "file": "src/lib/fdc/meal-match.ts",
+        "kind": "property",
+        "expression": "nutritionSourceRef(match.food,match.unavailable)"
+      },
+      {
         "file": "src/lib/fdc/nutrients.ts",
         "kind": "property",
-        "expression": "unavailableRef(unavailable)"
+        "expression": "nutritionSourceRef(food,unavailable)"
       },
       {
         "file": "src/lib/fdc/nutrients.ts",
         "kind": "variable",
-        "expression": "food.approximation?.kind === \"estimate\" ? `estimate:${food.approximation.basis}` : String(food.fdcId)"
+        "expression": "nutritionSourceRef(food,unavailable)"
       },
       {
         "file": "src/lib/fdc/nutrients.ts",
