@@ -98,7 +98,8 @@ await ready(`http://127.0.0.1:${basePort+8}/health`);
 if(capped)recordStackCaps(state,{stage:'before-migrations',containers:[...(confirmationOn?[names.mail]:[]),names.auth],output:path.resolve(process.env.TEST_CAP_CHECK||path.join(dir,'CAP-CHECK.json'))});
 }
 for(const name of migrationOrder(readdirSync('supabase/migrations'))){
- if(name==='0024_worker_wake.sql')continue;
+ // Managed scheduler operations are rehearsed separately on real pg_cron.
+ if(['0024_worker_wake.sql','0098_hourly_model_call_retention.sql'].includes(name))continue;
  if(name==='0055_approximation_once.sql'){
   // Replay the historical activation on this empty disposable database before
   // 0081 removes its rollout machinery. This is not a deployed-reader claim.

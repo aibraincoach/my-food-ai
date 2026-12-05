@@ -14,11 +14,28 @@ Requires Node 22, PostgreSQL 17 CLI tools, `psql`, Podman and the project depend
 
 `TEST_PORT_BASE` changes the default app port 60260 and backend ports +5 through +8; `TEST_PG_PORT` changes 55449. The app launcher reads the matching port from APP_URL. `TEST_ENV_FILE` selects another test environment for both the stack setup and test runner. Environment files, JWT keys, local account passwords and storage objects must remain ignored.
 
-On deployed main, the SQL schema applies the repository's migrations except external worker-wake scheduling (`0024_worker_wake.sql`). Pending #588 also excludes activation-only0055 from bootstrap; its rollout and rollback tests drive activation explicitly. A no-op `cron.schedule` stands in for the managed scheduler so tests cannot wake external services. PostgreSQL, Auth, PostgREST, RLS and application routes execute for real; Storage is a local HTTP/metadata fixture and Meta/USDA answers are scripted. These tests verify behavior and transport contracts, not provider availability, food accuracy, physical cameras, managed cron delivery or production latency. The adapter includes prefix ownership checks, signed upload capabilities and directory listings required by cleanup tests.
+On deployed main, the SQL schema applies the repository's migrations except managed scheduler operations (`0024_worker_wake.sql` and `0098_hourly_model_call_retention.sql`). Pending #588 also excludes activation-only0055 from bootstrap; its rollout and rollback tests drive activation explicitly. A no-op `cron.schedule` stands in for the managed scheduler so tests cannot wake external services. PostgreSQL, Auth, PostgREST, RLS and application routes execute for real; Storage is a local HTTP/metadata fixture and Meta/USDA answers are scripted. These tests verify behavior and transport contracts, not provider availability, food accuracy, physical cameras, managed cron delivery or production latency. The adapter includes prefix ownership checks, signed upload capabilities and directory listings required by cleanup tests.
 
 `tests/fixtures/local-providers.mjs` redirects only the USDA endpoint to the loopback fixture while retaining the real FDC client/parser code. It refuses activation outside the disposable environment. Barcode fixture results are deliberately named scripted products and are not observations from live USDA. Test doubles for component effects import the actual data helpers and model response/abort races explicitly.
 
 Six existing optional integration cases retain their opt-in or fixed-port gates (servings, food/label HTTP routes, drink edits/HTTP, and leftovers emergency pause). No new skips are used to make the default integration run pass. `npm run test:db` selects the database gate with the same disposable environment checks.
+
+### Real pg_cron retention check
+
+The stock stack has a no-op scheduler and cannot exercise cron.job or cron.alter_job.
+The hourly retention regression lives outside tests/db, so npm run test:db does not
+select it. Run it separately against a disposable loopback PostgreSQL database
+with the real pg_cron extension installed, cron.launch_active_jobs=off configured
+at server startup, and an apply role with existing EXECUTE on cron.alter_job.
+The capacity case requires a blank database with no application tables or retention functions:
+
+    MFA_TEST_DISPOSABLE=1 SUPABASE_DB_URL=<disposable-loopback-url> \
+      node --test --test-concurrency=1 tests/pg-cron/hourly-trace-retention.test.mjs
+
+It tests the schedule-only change, unchanged batch guard, exact restore and the
+missing, duplicated, edited and paused job refusals. It rolls back its test data.
+A no-op cron stub cannot establish that proof. Manual migration replays without
+real pg_cron must exclude 0098, just as the stock stack does.
 
 ### Capture translation acceptance
 
