@@ -43,3 +43,12 @@ test('the model in the answer\'s follow-up box must agree with the request',()=>
  assert.equal(pure.answerModelOf('An answer with no follow-up box'),'');
  assert.equal(pure.sameModel('Best','pplx_pro'),false,'short names cannot collide');
 });
+
+test('Gemini 4 Neon agrees with its exact request slug without accepting other models',()=>{
+ assert.equal(pure.sameModel('Gemini 4 Neon','geminineon'),true);
+ assert.equal(pure.sameModel('geminineon','Gemini 4 Neon'),true);
+ assert.equal(pure.sameModel('Gemini 4 Hydrogen','geminineon'),false);
+ assert.equal(pure.sameModel('Gemini 5 Neon','geminineon'),false);
+ assert.equal(pure.sameModel('GPT-6.1 Sol','geminineon'),false);
+ assert.equal(pure.sameModel('','geminineon'),false);
+});
