@@ -41,7 +41,7 @@ test('shared card fields are exact, and item/nutrition/media/thread base reads a
  sql+=actor(f.follower)+check(`(select array_agg(key order by key)from public.read_social_cards('${f.posts.followers}')card,cross join lateral jsonb_object_keys(card)key)=array[${keys.map(key=>`'${key}'`).join(',')}]::text[]`,'Card fields widened');
  sql=sql.replace('card,cross join lateral','card cross join lateral');
  sql+=check(`(select (card->'items'->0->>'id')='${items[1]}' and (card->'items'->0->>'calories')::numeric=10 from public.read_social_cards('${f.posts.followers}')card)`,'Card item or nutrition missing');
- const itemKeys=['id','name','portion_text','portion_grams','count_text','not_eaten_grams','not_eaten_calories','not_eaten_count_text','calories','protein_g','carbs_g','fat_g','fibre_g','sugar_g','sodium_mg','micronutrients'].sort();
+ const itemKeys=['id','name','portion_text','portion_grams','count_text','not_eaten_grams','not_eaten_calories','not_eaten_count_text','calories','protein_g','carbs_g','fat_g','fibre_g','sugar_g','sodium_mg','micronutrients','source_ref','resolution'].sort();
  const photoKeys=['url','width','height','not_eaten'].sort(),waterKeys=['nutrientId','nutrientName','unitName','value'].sort();
  for(const[path,keys,label]of[["card->'items'->0",itemKeys,'Item'],["card->'photos'->0",photoKeys,'Photo'],["card->'items'->0->'micronutrients'->0",waterKeys,'Water nutrient']])sql+=check(`(select array_agg(key order by key)from public.read_social_cards('${f.posts.followers}')card cross join lateral jsonb_object_keys(${path})key)=array[${keys.map(key=>`'${key}'`).join(',')}]::text[]`,label+' fields widened');
  sql+=check(`(select card->'items'->0->'micronutrients'='[{"nutrientId":1051,"nutrientName":"Water","unitName":"g","value":12}]'::jsonb from public.read_social_cards('${f.posts.followers}')card)`,'Non-water nutrient or private metadata exposed');
@@ -158,4 +158,17 @@ test('public profiles and counts exclude private fields; lists restrict viewer a
  sql+=actor(f.stranger)+check(`(select count(*)from public.social_profiles(array['${f.owner}']::uuid[]))=1`,'Stranger profile missing')+check(`(select avatar_url='/a/${avatar}_${avatarSecret}.webp' from public.social_profiles(array['${f.owner}']::uuid[]))`,'Stranger avatar unavailable')+check(`(select followers=1 and following=0 from public.social_counts('social_${f.tag}_0'))`,'Pending changed count');
  sql+='reset role;'+actor(f.owner)+`select public.act_social_follow('social_${f.tag}_2','approve');reset role;`+actor(f.stranger)+check(`(select followers=2 from public.social_counts('social_${f.tag}_0'))`,'Accepted follower count unchanged')+check(`(select following=1 from public.social_counts('social_${f.tag}_2'))`,'Accepted following count unchanged');
  sql+=`reset role;set local role authenticated;select set_config('request.jwt.claims','{}',true);`+check(`not exists(select 1 from public.social_profiles(array['${f.owner}']::uuid[]))`,'Anonymous profile exposed')+check(`not exists(select 1 from public.social_counts('social_${f.tag}_0'))`,'Anonymous counts exposed')+check(`not exists(select 1 from public.social_lists('social_${f.tag}_0'))`,'Anonymous lists exposed');run(sql);
+});
+
+test('earlier-meal audience leaves the new-meal default unchanged',()=>{
+ const f=fixture();let sql=f.sql+actor(f.owner)+`update public.profiles set default_visibility='followers' where id='${f.owner}';select public.apply_my_meal_visibility('everyone');`;
+ sql+=check(`(select default_visibility='followers' from public.profiles where id='${f.owner}')`,'Earlier-meal apply changed the new-meal default');run(sql);
+});
+test('meal counts are the same non-deleted ready total for owner, follower and stranger',()=>{
+ const f=fixture(),processing=randomUUID(),deleted=randomUUID();let sql=f.sql+`insert into public.posts(id,user_id,status,deleted_at)values('${processing}','${f.owner}','processing',null),('${deleted}','${f.owner}','ready',now());`;
+ for(const viewer of[f.owner,f.follower,f.stranger])sql+=actor(viewer)+check(`(select meals=3 from public.social_counts('social_${f.tag}_0'))`,'Meal count differs or includes unready/deleted')+'reset role;';run(sql);
+});
+test('shared-name provenance includes only source_ref and resolution name/displayName',()=>{
+ const f=fixture(),id=randomUUID();let sql=f.sql+`insert into public.post_items(id,post_id,name,source)values('${id}','${f.posts.followers}','Mystery cocktail (unknown cocktail)','model');insert into public.item_nutrition(post_item_id,source_ref,resolution)values('${id}','unavailable:unknown_cocktail:Mystery cocktail','{"name":"Mystery cocktail (unknown cocktail)","displayName":{"key":"unknownCocktail","name":"Mystery cocktail"},"source":"copied","matcherVersion":"fdc-reference-v9","reference":"1","private":"omit"}'::jsonb);`+actor(f.follower);
+ sql+=check(`(select card->'items'->0->>'source_ref'='unavailable:unknown_cocktail:Mystery cocktail' and card->'items'->0->'resolution'='{"name":"Mystery cocktail (unknown cocktail)","displayName":{"key":"unknownCocktail","name":"Mystery cocktail"}}'::jsonb from public.read_social_cards('${f.posts.followers}')card)`,'Provenance missing or private resolution leaked');run(sql);
 });

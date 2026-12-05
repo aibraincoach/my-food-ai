@@ -4,6 +4,9 @@ import {createRequire} from 'node:module';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import en from '../messages/en.json' with {type:'json'};
+import ja from '../messages/ja.json' with {type:'json'};
+import {displayItemName} from '../src/lib/nutrition/app-name.ts';
+import {nutritionTranslator} from '../src/i18n/nutrition.ts';
 import {socialCardPost} from '../src/lib/social/card.ts';
 import {toFeedItems} from '../src/lib/posts/feed.ts';
 const require=createRequire(import.meta.url),PostCard=require('../src/components/PostCard.tsx').default,NextIntlClientProvider=require('next-intl').NextIntlClientProvider,SocialSettings=require('../src/components/social/SocialSettings.tsx').default,MealVisibilityControl=require('../src/components/social/MealVisibilityControl.tsx').default,ProfileAvatarControl=require('../src/components/ProfileAvatarControl.tsx').default;
@@ -42,4 +45,14 @@ test('server-rendered meal visibility waits for a working client change handler'
 test('profile photo buttons wait for client handlers before accepting a click',()=>{
  const html=renderComponent(ProfileAvatarControl,{userId:'14660000-0000-4000-8000-000000000001',handle:'son_fixture',initialMediaId:null});
  const buttons=[...html.matchAll(/<button[^>]*>/g)].map(match=>match[0]);assert.ok(buttons.length>0);assert.ok(buttons.every(tag=>tag.includes('disabled=""')),'Photo buttons are disabled until client-ready');
+});
+
+test('a Japanese follower card localizes app provenance and preserves an identical typed name',()=>{
+ const name='Mystery cocktail (unknown cocktail)';
+ const shared=socialCardPost({...card,items:[{...item,id:'app',name,source_ref:'unavailable:unknown_cocktail:Mystery cocktail'}, {...item,id:'typed',name,source_ref:null,resolution:null}]});
+ const tn=nutritionTranslator('ja');
+ assert.equal(displayItemName(shared.items[0],tn),'Mystery cocktail（不明なカクテル）');
+ assert.equal(displayItemName(shared.items[1],tn),name);
+ const html=renderToStaticMarkup(React.createElement(AppRouterContext.Provider,{value:router},React.createElement(NextIntlClientProvider,{locale:'ja',timeZone:'UTC',messages:ja},React.createElement(PostCard,{post:shared}))));
+ assert.ok(html.includes('Mystery cocktail（不明なカクテル）'));assert.ok(html.includes(name));
 });
