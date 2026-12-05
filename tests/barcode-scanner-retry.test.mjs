@@ -15,7 +15,7 @@ function fixture(outcomes){
  const shotsRef={current:[]},environment={exports,File,Array,Promise,Event,MAX_SHOTS:8,useEffectEvent:fn=>fn,URL:{createObjectURL:()=> 'blob:synthetic',revokeObjectURL(){}},
  mode:'barcode',stream:{},decoderFailedRef:{current:null},postingRef:{current:false},mountedRef:{current:true},videoRef:{current:new Video()},scanBusy:{current:false},rejectedCode:{current:null},lookupRef:{current:0},barcodeStateRef:state,
  packOperationRef:{current:null},packPhotoRef:{current:null},selectedPhotoRef:{current:false},pendingFilesRef:{current:[]},operationRef:{current:null},shotsRef,
- forPost:null,labelForCode:null,caption:'',when:null,locationEnabled:false,location:null,notEaten:[],saveAsMeal:false,
+ forPost:null,labelForCode:null,caption:'',when:null,locationEnabled:false,location:null,notEaten:[],saveAsMeal:false,audience:null,
  t:key=>JSON.parse(readFileSync(new URL('../messages/en.json',import.meta.url))).capture[key],setBarcodeState:value=>state.current=value,setError:value=>errors.push(value),
  setComposer(){},setProduct(){},setPackPhoto(){},setLabelState(){},setLabelReading(){},setLabelForCode(){},setPendingCount(){},setCameraBusy(){},setOperationId(){},setShots(){},setPhotoIndex(){},
  window:{setInterval:fn=>{intervals.set(++nextTimer,fn);return nextTimer;},clearInterval:id=>intervals.delete(id),dispatchEvent(){}},requestAnimationFrame:fn=>fn(),
