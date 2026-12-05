@@ -118,7 +118,7 @@ test('saving a default then opening earlier meals survives the server refresh an
 });
 
 test('Meals to People and back searches the carried query once per mount without retyping',async()=>{
- const jsx={Fragment:'Fragment',jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})},translations=new Map(),fetches=[];
+ const jsx={Fragment:'Fragment',jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})},translations=new Map(),fetches=[],followRequests=[];
  function mount(kind,initialQuery){
   let index=0,effects=[],cells=[];const changed=(a,b)=>!a||a.length!==b.length||a.some((v,i)=>!Object.is(v,b[i]));
   const hooks={useState(initial){const i=index++;cells[i]??={value:typeof initial==='function'?initial():initial};return[cells[i].value,value=>{cells[i].value=typeof value==='function'?value(cells[i].value):value}];},useRef(value){const i=index++;cells[i]??={current:value};return cells[i];},useCallback(fn,deps){const i=index++;if(changed(cells[i]?.deps,deps))cells[i]={value:fn,deps};return cells[i].value;},useEffect(fn,deps){const i=index++;if(changed(cells[i]?.deps,deps)){effects.push(()=>{cells[i]?.cleanup?.();cells[i]={deps,cleanup:fn()}});}}};
@@ -134,7 +134,7 @@ test('Meals to People and back searches the carried query once per mount without
    if(name==='next/link')return{default:'Link'};if(name.startsWith('@/components/'))return{default:name};throw Error(name);
   };
   const exports={},source=readFileSync(new URL('../src/components/'+(kind==='people'?'social/PeopleSearch':'SearchBox')+'.tsx',import.meta.url),'utf8');
-  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:requireUI,URLSearchParams,AbortController,window:{location:{search:'?q=mo'},addEventListener(){},removeEventListener(){}},fetch:async url=>{fetches.push(String(url));return Response.json(kind==='people'?{people:[{handle:'mother_fixture',avatar_url:null}]}:{posts:[{id:post,caption:'Mocha fixture',eaten_at:'2026-12-05T12:00:00Z',items:[],photoUrl:null}],truncated:false});}});
+  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:requireUI,URLSearchParams,AbortController,window:{location:{search:'?q=mo'},addEventListener(){},removeEventListener(){}},fetch:async url=>{if(String(url)==='/api/social/follow'){followRequests.push(String(url));return Response.json({result:'pending'},{status:followRequests.length===1?500:200});}fetches.push(String(url));return Response.json(kind==='people'?{people:[{handle:'mother_fixture',avatar_url:null}]}:{posts:[{id:post,caption:'Mocha fixture',eaten_at:'2026-12-05T12:00:00Z',items:[],photoUrl:null}],truncated:false});}});
   return{render(){index=0;effects=[];const tree=exports.default({initialQuery,ownHandle:'viewer',connections:[]});for(const effect of effects)effect();return tree;},unmount(){for(const cell of cells)cell?.cleanup?.();}};
  }
  const find=(node,predicate)=>{if(Array.isArray(node)){for(const child of node){const found=find(child,predicate);if(found)return found;}}else if(node?.props){if(predicate(node))return node;return find(node.props.children,predicate);}return null;};
@@ -146,4 +146,7 @@ test('Meals to People and back searches the carried query once per mount without
  }
  assert.equal(fetches.length,3,'one request per mount, no rerender request');assert.equal(new URL(fetches[0],'http://localhost').searchParams.get('q'),'mo');assert.equal(new URL(fetches[1],'http://localhost').searchParams.get('handle'),'mo');assert.equal(new URL(fetches[2],'http://localhost').searchParams.get('q'),'mo');
  for(const kind of ['meals','people']){const empty=mount(kind,'');empty.render();await new Promise(setImmediate);empty.unmount();}assert.equal(fetches.length,3,'blank tabs do not search');
+ const retry=mount('people','mo');retry.render();await new Promise(setImmediate);let tree=retry.render();
+ await find(tree,n=>n.type==='button'&&text(n)==='social.actions.request').props.onClick();tree=retry.render();assert.ok(find(tree,n=>n.props.role==='alert'&&text(n)==='social.saveFailed'),'failed follow is visible');
+ await find(tree,n=>n.type==='button'&&text(n)==='social.actions.request').props.onClick();tree=retry.render();assert.equal(find(tree,n=>n.props.role==='alert'),null,'successful follow retry clears the old failure');assert.ok(text(tree).includes('social.requested'));assert.equal(followRequests.length,2);retry.unmount();
 });
