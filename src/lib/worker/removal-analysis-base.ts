@@ -1,9 +1,10 @@
+import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
 import {recordMetadata} from '@/lib/fdc/record-metadata';
 import type {NutritionResolution} from '@/lib/nutrition/resolution';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {CurrentItem,NutritionLike,StoredNutrient} from '@/lib/nutrition/totals';
 import {analyzePost} from '@/lib/pipeline/analyze';
-import {nutritionResolutionBudget,resolveFoodMatchDetailed} from '@/lib/fdc/match';
+import {nutritionResolutionBudget,resolveFoodMatchDetailed,traceNutritionReuse} from '@/lib/fdc/match';
 import {resolveNutritionItems} from '@/lib/fdc/resolve-items';
 import {scaleNutrition} from '@/lib/fdc/nutrients';
 import {ioError} from '@/lib/worker/errors';
@@ -24,10 +25,11 @@ export async function freshRemovalAnalysisBase(admin:SupabaseClient,postId:strin
  const candidates=[...named.regions.flatMap(region=>region.item?[{...region.item,box:region.box,mask_path:region.maskPath}]:[]),...named.captionOnly.map(item=>({...item,box:null,mask_path:null}))];
  const budget=nutritionResolutionBudget();
  const {data:post,error,status}=await admin.from('posts').select('caption').eq('id',postId).abortSignal(budget).single();if(error)throw ioError('Removal context could not be read.',error,status);
+ const matchFood=createMealFoodMatcher(admin,resolveFoodMatchDetailed,traceNutritionReuse);
  const rows=await resolveNutritionItems(candidates,budget,async(item,_index,signal)=>{
   let nutrition:RemovalBaseRow['nutrition'];
   if(named.labelNutrition)nutrition=named.labelNutrition as unknown as RemovalBaseRow['nutrition'];
-  else{const match=await resolveFoodMatchDetailed(admin,item.name,post.caption??'',signal,{approximate:true});const n=scaleNutrition(match.food,item.portionGrams,match.unavailable);nutrition={...recordMetadata(match.food,n.sourceRef),calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients as StoredNutrient[],source_ref:n.sourceRef,food_category:n.foodCategory??null,resolution:match.resolution??null};}
+  else{const match=await matchFood(item.name,post.caption??'',signal,{approximate:true});const n=scaleNutrition(match.food,item.portionGrams,match.unavailable);nutrition={...recordMetadata(match.food,n.sourceRef),calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients as StoredNutrient[],source_ref:n.sourceRef,food_category:n.foodCategory??null,resolution:match.resolution??null};}
   return {name:item.name,portion_text:item.portionText,portion_grams:item.portionGrams,box:item.box,mask_path:item.mask_path,nutrition};
  });
  return {food_photo_ids:[...foodIds].sort(),rows,identification:{model:named.labelNutrition?null:named.identification?.model??null,host:named.labelNutrition?null:named.identification?.host??null,openFailed:!named.labelNutrition&&Boolean(named.identification?.openFailed),isLabel:Boolean(named.labelNutrition)}};

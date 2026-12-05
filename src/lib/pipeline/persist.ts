@@ -1,3 +1,4 @@
+import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
 import {recordMetadata} from '@/lib/fdc/record-metadata';
 import {resolveWineNutrition} from './wine';
 import type {WineLabel} from '@/lib/intake/wine-label';
@@ -75,6 +76,7 @@ export async function persistAnalysis(
  const resolutionBudget=nutritionResolutionBudget();
   const {data:context,error:contextError,status:contextStatus}=await admin.from("posts").select("caption").eq("id",named.postId).abortSignal(resolutionBudget).single();
   if(contextError)throw ioError("Meal context could not be read.",contextError,resolutionBudget.aborted?503:contextStatus);
+  const matchFood=createMealFoodMatcher(admin,resolveFoodMatchDetailed,traceNutritionReuse);
   const resolved = await resolveNutritionItems(rows,resolutionBudget,async (row,index,signal) => {
     const copied=copiedNutrition?.[index];
     if(copied)await traceNutritionReuse(row.name,copied,"copied",typeof copied.post_item_id==="string"?copied.post_item_id:undefined);
@@ -100,7 +102,7 @@ export async function persistAnalysis(
       const n=result.scaled;
       nutrition={...result.metadata,calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:'wine',resolution:result.resolution};
     }else{
-      const match=await resolveFoodMatchDetailed(admin,row.name,context.caption??"",signal,{approximate:true});
+      const match=await matchFood(row.name,context.caption??"",signal,{approximate:true});
       const scaled=scaleNutrition(match.food,row.portionGrams,match.unavailable);
       nutrition={calories:scaled.calories,protein_g:scaled.proteinG,carbs_g:scaled.carbsG,
         fat_g:scaled.fatG,fibre_g:scaled.fibreG,sugar_g:scaled.sugarG,sodium_mg:scaled.sodiumMg,
