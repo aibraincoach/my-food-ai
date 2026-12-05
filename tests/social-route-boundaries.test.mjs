@@ -72,10 +72,11 @@ test('social lookup accepts the same 80-character handle as signup and refuses81
  const empty=load('src/app/api/social/person/route.ts',{personRows:[]});const response=await empty.api.GET(request('/api/social/person?handle=RAY'));assert.equal(response.status,200);assert.deepEqual(await response.json(),{people:[]});
 });
 
-test('search route rejects short queries and maps actual limiter refusal to429 without another read',async()=>{
+test('search route accepts one-character handles, rejects blank queries and preserves limiter refusal',async()=>{
  const h=load('src/app/api/social/person/route.ts',{rpcError:{code:'PT429'}});
- assert.equal((await h.api.GET(request('/api/social/person?handle=a'))).status,400);assert.equal(h.calls.rpc.length,0);
- assert.equal((await h.api.GET(request('/api/social/person?handle=Ray'))).status,429);assert.equal(h.calls.rpc.length,1);assert.equal(h.calls.rpc[0].name,'search_social_people');
+ assert.equal((await h.api.GET(request('/api/social/person?handle=%20'))).status,400);assert.equal(h.calls.rpc.length,0);
+ assert.equal((await h.api.GET(request('/api/social/person?handle=a'))).status,429);assert.equal(h.calls.rpc.length,1);assert.equal(h.calls.rpc[0].args.p_query,'a');
+ assert.equal((await h.api.GET(request('/api/social/person?handle=Ray'))).status,429);assert.equal(h.calls.rpc.length,2);assert.equal(h.calls.rpc[1].name,'search_social_people');
 });
 
 test('author handle filtering reaches the common projection before pagination',async()=>{
@@ -146,6 +147,7 @@ test('Meals to People and back searches the carried query once per mount without
  }
  assert.equal(fetches.length,3,'one request per mount, no rerender request');assert.equal(new URL(fetches[0],'http://localhost').searchParams.get('q'),'mo');assert.equal(new URL(fetches[1],'http://localhost').searchParams.get('handle'),'mo');assert.equal(new URL(fetches[2],'http://localhost').searchParams.get('q'),'mo');
  for(const kind of ['meals','people']){const empty=mount(kind,'');empty.render();await new Promise(setImmediate);empty.unmount();}assert.equal(fetches.length,3,'blank tabs do not search');
+ const single=mount('people','R');single.render();await new Promise(setImmediate);single.render();await new Promise(setImmediate);single.unmount();assert.equal(fetches.length,4,'one-character carried query searches once');assert.equal(new URL(fetches[3],'http://localhost').searchParams.get('handle'),'R');
  const retry=mount('people','mo');retry.render();await new Promise(setImmediate);let tree=retry.render();
  await find(tree,n=>n.type==='button'&&text(n)==='social.actions.request').props.onClick();tree=retry.render();assert.ok(find(tree,n=>n.props.role==='alert'&&text(n)==='social.saveFailed'),'failed follow is visible');
  await find(tree,n=>n.type==='button'&&text(n)==='social.actions.request').props.onClick();tree=retry.render();assert.equal(find(tree,n=>n.props.role==='alert'),null,'successful follow retry clears the old failure');assert.ok(text(tree).includes('social.requested'));assert.equal(followRequests.length,2);retry.unmount();

@@ -140,12 +140,12 @@ test('internal handle resolver cannot be called as a profile-id oracle',()=>{
 });
 
 test('search ranking, literal wildcards, result cap, validation and per-person30/min refusal',()=>{
- const f=fixture(),handles=['Ray','ray','Raymond','spray','literal%needle','literal_needle','literal\\needle',...Array.from({length:25},(_,i)=>'capped_'+i)];
+ const f=fixture(),handles=['R','Ray','ray','Raymond','spray','literal%needle','literal_needle','literal\\needle',...Array.from({length:25},(_,i)=>'capped_'+i)];
  let sql=f.sql;
  for(const handle of handles){const id=randomUUID();sql+=`insert into auth.users(id)values('${id}');insert into public.profiles(id,handle)values('${id}','${handle}');`;}
- sql+=actor(f.stranger)+check(`(select count(*)from public.search_social_people('ay'))=4`,'Case insensitive substring missing')+check(`(select array_agg(handle order by n)from public.search_social_people('Ray')with ordinality as ranked(handle,avatar_url,n))=array['Ray','ray','Raymond','spray']`,'Ranking wrong')+check(`(select handle from public.search_social_people('RAY')limit 1)='Ray'`,'Case-insensitive exact must precede prefix')+check(`(select count(*)from public.search_social_people('capped'))=20`,'Search cap wrong');
+ sql+=actor(f.stranger)+check(`(select handle from public.search_social_people('R')limit 1)='R'`,'One-character exact must rank first')+check(`(select handle from public.search_social_people('r')limit 1)='R'`,'One-character case-insensitive exact must rank first')+check(`(select count(*)from public.search_social_people('ay'))=4`,'Case insensitive substring missing')+check(`(select array_agg(handle order by n)from public.search_social_people('Ray')with ordinality as ranked(handle,avatar_url,n))=array['Ray','ray','Raymond','spray']`,'Ranking wrong')+check(`(select handle from public.search_social_people('RAY')limit 1)='Ray'`,'Case-insensitive exact must precede prefix')+check(`(select count(*)from public.search_social_people('capped'))=20`,'Search cap wrong');
  for(const query of ['literal%','literal_','literal\\'])sql+=check(`(select count(*)from public.search_social_people('${query}'))=1`,'Wildcard not literal');
- sql+=`do $$begin begin perform * from public.search_social_people('a');raise exception 'Short query allowed';exception when invalid_parameter_value then null;end;end$$;`;
+ sql+=`do $$begin begin perform * from public.search_social_people('');raise exception 'Blank query allowed';exception when invalid_parameter_value then null;end;end$$;`;
  sql+='reset role;'+actor(f.pending)+`do $$begin for n in 1..30 loop perform * from public.search_social_people('Ray');end loop;begin perform * from public.search_social_people('Ray');raise exception 'Search31 allowed';exception when sqlstate 'PT429' then null;end;end$$;`;
  sql+=`reset role;set local role authenticated;select set_config('request.jwt.claims','{}',true);`+check(`not exists(select 1 from public.search_social_people('Ray'))`,'Signed-out search exposed');
  sql+='reset role;'+check(`to_regprocedure('public.find_social_person(text)') is null`,'Old exact lookup retained');run(sql);

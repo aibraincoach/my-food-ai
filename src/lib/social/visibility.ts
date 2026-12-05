@@ -14,5 +14,5 @@ export function socialHandle(value:unknown):string|null{
 }
 export function socialSearchQuery(value:unknown):string|null{
  const query=normalizeHandle(value);
- return query&&[...query].length>=2?query:null;
+ return query;
 }

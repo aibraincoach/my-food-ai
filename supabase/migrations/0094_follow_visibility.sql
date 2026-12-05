@@ -167,8 +167,8 @@ declare viewer uuid:=auth.uid(); query text:=btrim(p_query); escaped text;
   bucket timestamptz:=date_trunc('minute',clock_timestamp());
 begin
   if viewer is null then return;end if;
-  if query is null or char_length(query) not between 2 and 80 then
-    raise exception 'Search requires 2 to 80 characters' using errcode='22023';
+  if query is null or char_length(query) not between 1 and 80 then
+    raise exception 'Search requires 1 to 80 characters' using errcode='22023';
   end if;
   insert into public.social_search_hits(user_id,minute,hits) values(viewer,bucket,1)
     on conflict(user_id) do update set minute=excluded.minute,
