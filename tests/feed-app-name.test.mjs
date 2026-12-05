@@ -12,6 +12,8 @@ import {toFeedPosts} from '../src/lib/posts/feed.ts';
 import {cardDataFromRow,localizeCardData} from '../src/lib/pipeline/card-data.ts';
 import {ResultsCard} from '../src/components/ResultsCard.tsx';
 import {summaryLine} from '../src/lib/posts/summary-line.ts';
+import * as formats from '../src/i18n/format.ts';
+import * as summaries from '../src/lib/posts/summary-line.ts';
 import * as names from '../src/lib/nutrition/app-name.ts';
 import * as pending from '../src/lib/pipeline/pending-items.ts';
 import {cardTranslators} from './fixtures/card-translators.mjs';
@@ -45,7 +47,7 @@ for(const locale of ['en','ja'])for(const row of cases)test(`${locale} real feed
  assert.equal(localizeCardData(data,'en',cardTranslators('en')).items[0].name,row.name);
 });
 // Execute the real pending-row component; hooks/data surfaces are the only seams.
-function statusComponent(locale){
+function cardComponents(locale){
  const messages=JSON.parse(fs.readFileSync(new URL(`../messages/${locale}.json`,import.meta.url),'utf8'));
  const exports={};
  const source=fs.readFileSync('src/components/PostCard.tsx','utf8')+'\nexport {StatusLine};';
@@ -53,6 +55,16 @@ function statusComponent(locale){
   if(id==='react/jsx-runtime')return require(id);
   if(id==='react')return {...React,useState:initial=>[typeof initial==='function'?initial():initial,()=>{}],useEffect:()=>{}};
   if(id==='next-intl')return {useLocale:()=>locale,useTranslations:namespace=>createTranslator({locale,messages,namespace})};
+  if(id==='@/i18n/format')return formats;
+  if(id==='@/lib/posts/summary-line')return summaries;
+  if(id==='@/lib/posts/card-media')return{cardMedia:()=>null,isSheetDrink:()=>false};
+  if(id==='@/i18n/failure-messages')return{useFailureMessages:()=>()=>''};
+  if(id==='@/components/useDrinkCard')return{useDrinkCard:()=>null};
+  if(id==='@/components/PostHandle')return{usePostAuthor:()=>({}),usePostHandle:()=> 'test',AgentAttribution:()=>null};
+  if(id==='@/components/LocalTime')return{useLocalTime:()=>'',useLocalDate:()=>''};
+  if(id==='@/lib/posts/feed')return{hasUnavailableFields:()=>false};
+  if(id==='@/components/DeferredPrefetchLink')return{default:props=>React.createElement('a',props,props.children)};
+  if(['@/components/LiveNutritionCard','@/components/Avatar','@/components/PostMenu','@/components/PostCaption','@/components/PostActions'].includes(id))return{default:()=>null};
   if(id==='@/lib/pipeline/pending-items')return pending;
   if(id==='@/lib/nutrition/app-name')return names;
   if(id==='@/components/QueueTicker')return {currentTraffic:()=> 'low'};
@@ -60,10 +72,10 @@ function statusComponent(locale){
   if(id==='@/components/ui/Shimmer')return {Shimmer:()=>null};
   return {};
  }});
- return exports.StatusLine;
+ return exports;
 }
 for(const locale of ['en','ja'])test(locale+' pending feed rows localize only validated descriptors',()=>{
- const Component=statusComponent(locale);
+ const Component=cardComponents(locale).StatusLine;
  for(const row of cases){
   const html=renderToStaticMarkup(React.createElement(Component,{post:{id:'meal',status:'processing',items:[],pendingItems:[{name:row.name,kcal:null,appName:row.appName}]}}));
   assert.ok(html.includes(locale==='ja'?row.ja:row.name));
@@ -80,4 +92,32 @@ test('both progress writers persist the same validated structured names, not typ
   assert.deepEqual(pending.readPendingItems(saved),saved);
  }
  for(const file of ['analyze','persist'])assert.match(fs.readFileSync(`src/lib/pipeline/${file}.ts`,'utf8'),/writePendingNames\([^;]*pendingNames\(named\)/);
+});
+
+for(const reverse of [false,true])test('mixed identical app-written and typed names keep separate identities, order reversed='+reverse,async()=>{
+ const app=await project(cases[1]),typed=await project(cases[2]);
+ const items=[app.items[0],{...typed.items[0],id:'typed'}];if(reverse)items.reverse();
+ const post={...app,items};
+ const ja=cardDataFromRow(post,'ja',cardTranslators('ja'));
+ assert.deepEqual(ja.items.map(item=>item.name),items.map(item=>item.appName?cases[1].ja:cases[2].name),'each row retains its own identity');
+ for(const line of [ja.gap,summaryLine(post,cardTranslators('ja').tn,'ja')]){
+  assert.ok(line.includes(cases[1].ja),'app-written gap is Japanese');
+  assert.ok(line.includes(cases[2].name),'typed literal gap remains English');
+ }
+ const en=cardDataFromRow(post,'en',cardTranslators('en'));
+ for(const line of [en.gap,summaryLine(post,cardTranslators('en').tn,'en')])assert.equal(line.split(cases[1].name).length-1,1,'same English sentence is deduplicated after localization');
+ assert.equal(localizeCardData(ja,'en',cardTranslators('en')).gap,en.gap);
+ assert.deepEqual(items.map(item=>item.name),[cases[1].name,cases[2].name],'storage keys stay untouched');
+});
+
+for(const locale of ['en','ja'])test(locale+' full feed card localizes multi-drink labels without translating typed controls',async()=>{
+ const app=await project(cases[1]),typed=await project(cases[2]);
+ const items=[app.items[0],{...typed.items[0],id:'typed'}];
+ const post={...app,slides:[],items,itemDrinks:items.map(item=>({post_item_id:item.id,label:item.name,kind:'alcohol',ml:150,alcoholG:null,caffeineMg:0}))};
+ const Component=cardComponents(locale).default;
+ const html=renderToStaticMarkup(React.createElement(Component,{post}));
+ // The real card has both its per-drink rows and its summary; these two anchors
+ // are the rows, while the final link is the summary.
+ assert.ok(html.includes((locale==='ja'?cases[1].ja:cases[1].name)+' · 150 ml'));
+ assert.ok(html.includes(cases[2].name+' · 150 ml'));
 });
