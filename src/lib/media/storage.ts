@@ -1,6 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-
-const BUCKET = "media";
+import {userMediaStore} from './store/supabase';
 
 export interface SignedUpload {
   position: number;
@@ -24,14 +23,14 @@ export async function signShotUploads(
 ): Promise<SignedUpload[]> {
   // Reservations renew the same owned unpublished draft (upsert:true).
   // Pack-photo stages are write-once so a published image cannot be replaced.
-  const signingOptions = options.upsert === true ? { upsert: true } : undefined;
+  const store = userMediaStore(supabase, userId);
   const out: SignedUpload[] = [];
   for (const position of positions) {
     const originalPath = `${userId}/${postId}/${position}.jpg`;
     const feedPath = `${userId}/${postId}/${position}.feed.jpg`;
     const [original, feed] = await Promise.all([
-      supabase.storage.from(BUCKET).createSignedUploadUrl(originalPath, signingOptions),
-      supabase.storage.from(BUCKET).createSignedUploadUrl(feedPath, signingOptions),
+      store.signPut(originalPath, options),
+      store.signPut(feedPath, options),
     ]);
     if (original.error || !original.data) {
       throw new Error(original.error?.message ?? "sign-upload: original URL failed.");

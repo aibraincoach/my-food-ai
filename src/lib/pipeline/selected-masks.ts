@@ -1,3 +1,4 @@
+import {serviceMediaStore} from '@/lib/media/store/supabase';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { NamedRegion } from "./analyze";
 import { outlinePngFromRegion } from "./masks";
@@ -23,7 +24,7 @@ export async function uploadSelectedMasks(
       const region = selected[index];
       try {
         const png = outlinePngFromRegion(region, width, height);
-        const { error } = await admin.storage.from("media").upload(region.maskPath, png, {
+        const { error } = await serviceMediaStore(admin).put(region.maskPath, png, {
           contentType: "image/png", upsert: true,
         });
         if (error) throw new Error(`analyze: mask upload failed: ${error.message}`, { cause: error });

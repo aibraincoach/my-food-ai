@@ -1,0 +1,32 @@
+// Storage never decides who may view a shared meal. The route must first check
+// audience/secret/deletion; service access is an explicit, separate principal.
+export type MediaPrincipal = {kind: 'user'; userId: string} | {kind: 'service'};
+export type MediaFailureKind = 'missing' | 'exists' | 'denied' | 'failed';
+export type MediaFailure = {kind: MediaFailureKind; message: string; statusCode?: string; cause?: unknown};
+export type MediaResult<T> = {data: T; error: null} | {data: null; error: MediaFailure};
+export type MediaWrite = {contentType: string; upsert: boolean; cacheControl?: string};
+export type MediaEntry = {name: string; directory: boolean};
+export type MediaPage = {entries: MediaEntry[]; nextCursor: string | null};
+export type SignedMediaEntry = {path: string | null; signedUrl: string | null; error: string | null};
+export interface MediaStore {
+  readonly principal: MediaPrincipal;
+  get(path: string, options: {maxBytes: number; signal: AbortSignal}): Promise<MediaResult<Response>>;
+  download(path: string, options?: {signal?: AbortSignal}): Promise<MediaResult<Blob>>;
+  put(path: string, body: Blob | ArrayBuffer | Uint8Array, options: MediaWrite): Promise<MediaResult<{path: string}>>;
+  copy(source: string, destination: string): Promise<MediaResult<{path: string}>>;
+  remove(paths: string[]): Promise<MediaResult<null>>;
+  signGet(path: string, expiresIn: number): Promise<MediaResult<{signedUrl: string}>>;
+  signGetMany(paths: string[], expiresIn: number): Promise<MediaResult<SignedMediaEntry[]>>;
+  signPut(path: string, options: {upsert: boolean}): Promise<MediaResult<{signedUrl: string; token: string; path: string}>>;
+  list(directory: string, options: {limit: number; cursor?: string}): Promise<MediaResult<MediaPage>>;
+}
+
+export function mediaPathAllowed(principal: MediaPrincipal, path: string): boolean {
+  const parts = path.split('/');
+  try {
+    return parts.length > 1 && parts.every(part => {
+      const decoded = decodeURIComponent(part);
+      return decoded !== '' && decoded !== '.' && decoded !== '..' && !/[/\\\x00-\x1f\x7f]/.test(decoded);
+    }) && (principal.kind === 'service' || parts[0] === principal.userId);
+  } catch { return false; }
+}

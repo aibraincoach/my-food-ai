@@ -1,3 +1,4 @@
+import {serviceMediaStore} from '@/lib/media/store/supabase';
 import {cardTranslator} from '@/i18n/card';
 import {nutritionTranslator} from '@/i18n/nutrition';
 import { renderTimeZone, readStoredCardData } from "./render-zone";
@@ -57,7 +58,7 @@ export async function renderResultsCard(admin: SupabaseClient, postId: string, j
   // A fixed overwritten card.png can show stale bytes after a correction or
   // racing render. Each generation is immutable; only its DB pointer changes.
   const path = `${snapshot.user_id}/${postId}/cards/${randomUUID()}/card.png`;
-  const upload = await admin.storage.from("media").upload(path, await response.arrayBuffer(), { contentType: "image/png", upsert: false });
+  const upload = await serviceMediaStore(admin).put(path, await response.arrayBuffer(), { contentType: "image/png", upsert: false });
   if (upload.error) throw ioError(`Card upload failed: ${upload.error.message}`, upload.error);
   const published = await admin.rpc("publish_results_card", { p_post_id: postId, p_fingerprint: snapshot.fingerprint, p_storage_path: path, p_size: size, p_job_id: jobId ?? null });
   if (published.error) {
@@ -66,13 +67,13 @@ export async function renderResultsCard(admin: SupabaseClient, postId: string, j
     throw ioError(`Card publication failed: ${published.error.message}`, published.error, published.status);
   }
   if (!published.data?.published) {
-    await admin.storage.from("media").remove([path]);
+    await serviceMediaStore(admin).remove([path]);
     return false;
   }
   // Treat stored metadata as untrusted: historical client-writable rows must
   // never turn service-role cleanup into deletion of another meal's object.
   if (published.data.old_path !== path && isOwnedGeneratedCardPath(published.data.old_path, snapshot.user_id, postId)) {
-    await admin.storage.from("media").remove([published.data.old_path]);
+    await serviceMediaStore(admin).remove([published.data.old_path]);
   }
   return true;
 }

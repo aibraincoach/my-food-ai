@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import ts from 'typescript';
 const OWNER='10000000-0000-4000-8000-000000000001',FIRST='30000000-0000-4000-8000-000000000003',SECOND='40000000-0000-4000-8000-000000000004';
 const pure={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/lib/auth/media-session-epoch.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:pure,Date,atob});
+const urls={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/lib/media/store/signed-url.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:urls});
 const code=ts.transpileModule(fs.readFileSync(new URL('../src/lib/posts/media-session.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const session=(epoch=FIRST,claims={})=>({user:{id:OWNER},access_token:'header.'+Buffer.from(JSON.stringify({sub:OWNER,session_id:epoch,exp:Math.floor(Date.now()/1000)+3600,...claims})).toString('base64url')+'.private-signature'});
 function client({images=[]}={}){
@@ -18,7 +19,7 @@ function client({images=[]}={}){
   localStorage:{getItem:key=>entries.get(key)??null,setItem:(key,value)=>entries.set(key,value)},
   navigator:{serviceWorker:{controller:{postMessage:(data,ports)=>{sent.push(data);if(data.type==='media-session')queueMicrotask(()=>ports?.[0]?.postMessage({type:'media-session-accepted'}));}},addEventListener:(name,fn)=>workerEvents.set(name,fn),removeEventListener:name=>workerEvents.delete(name)}},
   window:{addEventListener:(name,fn)=>windowEvents.set(name,fn),removeEventListener:name=>windowEvents.delete(name)},
-  require(name){if(name==='@/lib/auth/media-session-epoch')return pure;assert.equal(name,'@/lib/supabase/client');return{createClient:()=>({auth:{getSession:async()=>({data:{session:current}}),onAuthStateChange(fn){subscriptions++;receive=fn;return{data:{subscription:{unsubscribe(){unsubscribes++;}}}};}}})};}
+  require(name){if(name==='@/lib/media/store/signed-url')return urls;if(name==='@/lib/auth/media-session-epoch')return pure;assert.equal(name,'@/lib/supabase/client');return{createClient:()=>({auth:{getSession:async()=>({data:{session:current}}),onAuthStateChange(fn){subscriptions++;receive=fn;return{data:{subscription:{unsubscribe(){unsubscribes++;}}}};}}})};}
  });
  return{api:exported,entries,sent,warmFetches,get subscriptions(){return subscriptions;},get unsubscribes(){return unsubscribes;},setSession(value){current=value;},auth(event,value){current=value;receive(event,value);},async turn(){await new Promise(resolve=>setImmediate(resolve));},controller(){workerEvents.get('controllerchange')?.();}};
 }

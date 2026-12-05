@@ -1,3 +1,4 @@
+import {serviceMediaStore} from '@/lib/media/store/supabase';
 import {CaptureFailureError,type CaptureMessageCode} from '@/lib/posts/capture-failure';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {ioError} from '@/lib/worker/errors';
@@ -42,7 +43,7 @@ export async function attachPostPhoto(admin:SupabaseClient,postId:string,userId:
   if(settled.error)throw stageError(settled.error,settled.status);
   return {mediaId:settled.data as string};
  }
- const bucket=admin.storage.from('media');
+ const bucket=serviceMediaStore(admin);
  for(const [source,target]of [[photo.path,stage.target_path],[photo.path.replace(/\.jpg$/,'.feed.jpg'),String(stage.target_path).replace(/\.jpg$/,'.feed.jpg')]]){
   const {error:copyError}=await bucket.copy(source,target);
   if(copyError){
