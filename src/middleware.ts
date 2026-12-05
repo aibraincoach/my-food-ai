@@ -8,7 +8,7 @@ import { adminRequestAllowed, adminNotFoundResponse } from "@/lib/auth/admin-acc
 import { postRequestAllowed } from "@/lib/auth/post-access";
 import { sessionCookieBridge } from "@/lib/auth/session-cookies";
 
-const PROTECTED = ["/", "/search", "/days", "/profile", "/posts", "/social"];
+const PROTECTED = ["/", "/search", "/days", "/profile", "/posts", "/social", "/notifications", "/people"];
 
 export async function middleware(request: NextRequest) {
   request.headers.delete(VERIFIED_USER_HEADER);
@@ -98,5 +98,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/shell", "/welcome", "/", "/search/:path*", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/admin/:path*", "/choose-handle"],
+  matcher: ["/shell", "/welcome", "/", "/search/:path*", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/notifications/:path*", "/people/:path*", "/admin/:path*", "/choose-handle"],
 };

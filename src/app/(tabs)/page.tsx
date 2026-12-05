@@ -154,8 +154,10 @@ async function HomeToday(){
 }
 
 async function HomeBell(){
- await connection();const{db,user}=await homeReader();if(!user)return null;const {data,error}=await db.rpc('social_connections');if(error)throw Error('Follow requests could not be loaded.');
- return <NotificationBell count={(data??[]).filter((r:{direction:string;status:string})=>r.direction==='incoming'&&r.status==='pending').length}/>;
+ await connection();const{db,user}=await homeReader();if(!user)return null;
+ try{const {data,error}=await db.rpc('social_connections');if(error)throw Error();
+  return <NotificationBell count={(data??[]).filter((r:{direction:string;status:string})=>r.direction==='incoming'&&r.status==='pending').length}/>;
+ }catch{const t=await getTranslations('social');return <Link href="/notifications" role="status" className="min-h-tap max-w-[160px] text-meta text-muted">{t('loadFailed')}</Link>;}
 }
 async function HomeFollowing(){
  await connection();const{db,user}=await homeReader();if(!user)return null;
