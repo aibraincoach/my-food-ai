@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import ts from 'typescript';
 import {createRequire} from 'node:module';
+import {MetaApiError} from '../src/lib/meta/client.ts';
 import {scaleNutrition} from '../src/lib/fdc/nutrients.ts';
 const real=createRequire(import.meta.url);
 const food={fdcId:7,description:'Rice, white, cooked',dataType:'SR Legacy',foodNutrients:[{nutrientId:1008,nutrientName:'Energy',value:130,unitName:'KCAL'},{nutrientId:1003,nutrientName:'Protein',value:2.5,unitName:'G'}]};
@@ -57,7 +58,7 @@ test('a shared failure fails the whole meal without a second lookup or a partial
 test('an already aborted meal starts no match',async()=>{
  let calls=0;const controller=new AbortController();controller.abort(Error('cancelled'));
  const matcher=createMealFoodMatcher({},async()=>{calls++;return match;},async()=>{});
- await assert.rejects(matcher('rice','meal',controller.signal,{approximate:true}),/cancelled/);assert.equal(calls,0);
+ await assert.rejects(matcher('rice','meal',controller.signal,{approximate:true}),error=>error instanceof MetaApiError&&error.status===503&&error.message==='Food resolution budget was exhausted.');assert.equal(calls,0);
 });
 
 import {traceContext} from '../src/lib/trace/context.ts';
@@ -70,4 +71,27 @@ test('the real trace records the second item as shared without another provider 
  });
  assert.equal(calls,1);assert.equal(rows.length,1);assert.equal(rows[0].kind,'fdc');
  const request=JSON.parse(rows[0].request_text);assert.equal(request.event,'nutrition_reuse');assert.equal(request.source,'shared');assert.equal(request.name,'rice');
+ const response=JSON.parse(rows[0].response_text);assert.equal(response.source_ref,'7');assert.equal(rows[0].fdc_id,7);
+});
+
+test('shared reuse retains the same estimate or unavailable source reference as scaling',async()=>{
+ for(const current of [
+  {food:{...food,fdcId:0,approximation:{kind:'estimate',basis:'scripted estimate'}},unavailable:null},
+  {food:null,unavailable:{code:'no_match',detail:'No compatible reference'}}
+ ]){
+  const reuses=[];const matcher=createMealFoodMatcher({},async()=>current,async(...args)=>reuses.push(args));
+  const signal=new AbortController().signal;
+  await matcher('rice','meal',signal);await matcher('rice','meal',signal);
+  assert.equal(reuses[0][1].source_ref,scaleNutrition(current.food,null,current.unavailable).sourceRef);
+ }
+});
+test('abort after awaiting a shared match keeps the food-budget API error contract',async()=>{
+ const controller=new AbortController();let finish;
+ const pending=new Promise(resolve=>{finish=resolve;});
+ const matcher=createMealFoodMatcher({},async()=>pending,async()=>{throw Error('No trace after abort');});
+ const first=matcher('rice','meal',controller.signal);
+ const reused=matcher('rice','meal',controller.signal);
+ controller.abort(Error('custom reason'));finish(match);
+ await first;
+ await assert.rejects(reused,error=>error instanceof MetaApiError&&error.status===503&&error.message==='Food resolution budget was exhausted.');
 });
