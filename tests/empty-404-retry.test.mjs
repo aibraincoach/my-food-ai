@@ -48,8 +48,23 @@ test('aborting during an empty-404 backoff cancels the timer before another atte
    return handle;
   };
   try{
-   await assert.rejects(createResponseRetrying404(request,4,{signal:controller.signal}));
+   await assert.rejects(createResponseRetrying404(request,4,{signal:controller.signal}),error=>error.message==='cancelled during backoff');
    assert.equal(backoffFired,false,'abort settles before the backoff callback fires');
+   assert.equal(requests.length,1);
+  }finally{globalThis.setTimeout=timer;}
+ });
+});
+
+test('the worker deadline cancels empty-404 backoff even without a caller signal',async()=>{
+ await scenario(()=>{
+  traceContext.getStore().deadlineAt=Date.now()-1;
+  return new Response('',{status:404});
+ },async({requests})=>{
+  const timer=globalThis.setTimeout;let backoffFired=false;
+  globalThis.setTimeout=(fn,ms,...args)=>ms===1000?timer(()=>{backoffFired=true;fn(...args);},50):timer(fn,ms,...args);
+  try{
+   await assert.rejects(createResponseRetrying404(request));
+   assert.equal(backoffFired,false,'the worker deadline settles before the backoff callback');
    assert.equal(requests.length,1);
   }finally{globalThis.setTimeout=timer;}
  });
