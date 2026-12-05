@@ -1,3 +1,4 @@
+import {homeVmRequire} from './fixtures/home-vm-require.mjs';
 import * as cardMediaModule from '../src/lib/posts/card-media.ts';
 import {englishIntlServer} from './fixtures/english-intl.mjs';
 import assert from 'node:assert/strict';
@@ -10,7 +11,7 @@ function load(file){
  const source=readFileSync(new URL(file,import.meta.url),'utf8');
  const exports={};
  const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
- vm.runInNewContext(code,{exports,Date:class extends Date{constructor(){super();throw Error('shell read unstable current time before request boundary');}},Promise,AbortSignal,setTimeout,clearTimeout,require(name){if(name==='@/lib/posts/card-media')return cardMediaModule;
+ vm.runInNewContext(code,{exports,Date:class extends Date{constructor(){super();throw Error('shell read unstable current time before request boundary');}},Promise,AbortSignal,setTimeout,clearTimeout,require:homeVmRequire((name)=>{if(name==='@/lib/posts/card-media')return cardMediaModule;
   if(name==='next-intl/server')return englishIntlServer;
   if(name==='react')return{cache:fn=>fn,Suspense:'Suspense'};
   if(name==='react/jsx-runtime')return{jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})};
@@ -21,7 +22,7 @@ function load(file){
   if(name.startsWith('@/lib/'))return{};
   if(name.startsWith('@/components/')||name==='next/link')return{default:name};
   throw Error(name);
- }});
+ })});
  return{source,render:exports.default};
 }
 function walk(node,visit,parents=[]){
@@ -46,7 +47,7 @@ test('tab navigation streams outside the data and listener Suspense boundaries',
 
 test('Home renders its header and an empty actionable day ring without any data read',async()=>{
  const {render}=load('../src/app/(tabs)/page.tsx');
- const tree=await render({searchParams:Promise.resolve({})});
+ const tree=await render({searchParams:Promise.resolve({view:'mine'})});
  let header=false,rings;
  walk(tree,node=>{
   if(node.type==='header')header=true;
