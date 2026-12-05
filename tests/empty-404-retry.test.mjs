@@ -36,3 +36,21 @@ test('a 404 whose body cannot be read is not evidence of an empty body and is ne
   await assert.rejects(createResponseRetrying404(request),e=>e instanceof MetaApiError&&e.status===404);assert.equal(requests.length,1);assert.deepEqual(delays,[]);assert.deepEqual(retries(rows),[0]);
  });
 });
+
+test('aborting during an empty-404 backoff cancels the timer before another attempt',async()=>{
+ await scenario(()=>new Response('',{status:404}),async({requests})=>{
+  const controller=new AbortController(),timer=globalThis.setTimeout;
+  let backoffFired=false;
+  globalThis.setTimeout=(fn,ms,...args)=>{
+   if(ms!==1000)return timer(fn,ms,...args);
+   const handle=timer(()=>{backoffFired=true;fn(...args);},50);
+   setImmediate(()=>controller.abort(Error('cancelled during backoff')));
+   return handle;
+  };
+  try{
+   await assert.rejects(createResponseRetrying404(request,4,{signal:controller.signal}));
+   assert.equal(backoffFired,false,'abort settles before the backoff callback fires');
+   assert.equal(requests.length,1);
+  }finally{globalThis.setTimeout=timer;}
+ });
+});
