@@ -1,3 +1,4 @@
+import {threadVmRequire} from './fixtures/thread-vm-require.mjs';
 import * as readingFormat from '../src/i18n/format.ts';
 import {servingsMessageValues} from '../src/i18n/servings.ts';
 import {englishIntl,englishIntlServer} from './fixtures/english-intl.mjs';
@@ -15,7 +16,7 @@ function component(file,name){
  const hooks={useState(initial){const i=cursor++;if(!(i in slots))slots[i]=typeof initial==='function'?initial():initial;return[slots[i],value=>{slots[i]=typeof value==='function'?value(slots[i]):value;}];},useRef(initial){const i=cursor++;return slots[i]??=( {current:initial});},useEffect(run,deps){const i=cursor++,old=slots[i];if(!old||deps.some((value,index)=>!Object.is(value,old.deps[index]))){effects.push(()=>{old?.cleanup?.();slots[i]={deps,cleanup:run()};});}},useLayoutEffect(){cursor++;}};
  const source=readFileSync(new URL('../src/components/'+file,import.meta.url),'utf8')+`\nexport {${name}};`;
  const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,exports={};
- vm.runInNewContext(compiled,{exports,Image:class{constructor(){images.push(this);}},require(dependency){
+ vm.runInNewContext(compiled,{exports,Image:class{constructor(){images.push(this);}},require:threadVmRequire(dependency=>{
  if(dependency==='next-intl')return englishIntl;
  if(dependency==='next-intl/server')return englishIntlServer;
  if(dependency==='@/i18n/format')return readingFormat;
@@ -27,7 +28,7 @@ function component(file,name){
   if(dependency==='@/lib/media/retained-image')return{imageIdentity,retainedImageUrl};
   if(dependency==='@/lib/media/photo-box')return{photoBoxStyle,desktopPhotoVars};
   return{};
- }});
+ })});
  return{images,get tree(){return lastTree;},render(props){cursor=0;effects=[];const tree=exports[name](props);lastTree=tree;for(const effect of effects)effect();const find=node=>!node?undefined:node.type==='img'?node.props:Array.isArray(node)?node.map(find).find(Boolean):find(node.props?.children);return find(tree);}};
 }
 for(const [file,name,props]of[

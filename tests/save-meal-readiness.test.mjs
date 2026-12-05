@@ -1,3 +1,4 @@
+import {threadVmRequire} from './fixtures/thread-vm-require.mjs';
 import {failureMessageKey} from '../src/lib/worker/failure-message.ts';
 import * as displayErrors from '../src/i18n/display-error.ts';
 import * as readingFormat from '../src/i18n/format.ts';
@@ -23,7 +24,7 @@ function mount(status,saved=false){
   const exports={};modules.set(name,exports);
   const source=readFileSync(new URL(`../src/components/${name}.tsx`,import.meta.url),'utf8');
   const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
-  vm.runInNewContext(code,{exports,setTimeout:()=>0,clearTimeout:()=>{},Date,Intl,Boolean,Array,CustomEvent,AbortSignal,window:events,require(id){
+  vm.runInNewContext(code,{exports,setTimeout:()=>0,clearTimeout:()=>{},Date,Intl,Boolean,Array,CustomEvent,AbortSignal,window:events,require:threadVmRequire(id=>{
     if(id==='@/lib/worker/failure-message')return{failureMessageKey};
  if(id==='@/i18n/display-error')return displayErrors;
  if(id==='next-intl')return englishIntl;
@@ -56,7 +57,7 @@ function mount(status,saved=false){
    if(id==='@/lib/pipeline/card-data')return{cardDataFromRow:()=>({}),localizeCardData:value=>value};
    if(id==='@/components/Thread')return{default:({desktopActions})=>jsx('thread',{children:desktopActions})};
    return new Proxy({default:()=>null},{get:(object,key)=>key in object?object[key]:()=>null});
-  }});
+  })});
   return exports;
  }
  function render(node){
