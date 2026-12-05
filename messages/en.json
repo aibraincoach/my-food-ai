@@ -1495,6 +1495,8 @@
       "only_me": "Only you can see it.",
       "followers": "People you have approved as followers.",
       "everyone": "Anyone with the app, including people who do not follow you."
-    }
+    },
+    "personTitle": "@{handle}",
+    "notificationLabel": "{title} · {pending}"
   }
 }

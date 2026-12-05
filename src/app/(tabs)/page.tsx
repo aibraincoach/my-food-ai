@@ -160,7 +160,7 @@ async function HomeBell(){
 async function HomeFollowing(){
  await connection();const{db,user}=await homeReader();if(!user)return null;
  const rows=await readSocialCards(db,{limit:21}),cards=rows.slice(0,20),last=cards.at(-1);
- return <SocialFeed initial={cards} next={rows.length>20&&last?encodeFeedCursor({id:last.id,eaten_at:last.eaten_at}):null}/>;
+ return <SocialFeed key={JSON.stringify(cards)} initial={cards} next={rows.length>20&&last?encodeFeedCursor({id:last.id,eaten_at:last.eaten_at}):null}/>;
 }
 export default async function Home({searchParams}:{searchParams:Promise<{post?:string;view?:string}>}) {
   const {post,view}=await searchParams;

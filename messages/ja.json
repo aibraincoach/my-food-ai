@@ -1495,6 +1495,8 @@
       "only_me": "あなただけが見られます。",
       "followers": "承認したフォロワーが見られます。",
       "everyone": "アプリを使っている人なら誰でも、フォローしていない人も見られます。"
-    }
+    },
+    "personTitle": "@{handle}",
+    "notificationLabel": "{title} · {pending}"
   }
 }
