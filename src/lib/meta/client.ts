@@ -29,11 +29,13 @@ export function metaApiKey(): string {
 
 export class MetaApiError extends ApiError {
   readonly code: string | undefined;
+  readonly responseBodyReceived: boolean;
 
-  constructor(status: number, message: string, code?: string, body = "") {
-    super(status, body, message);
+  constructor(status: number, message: string, code?: string, body?: string) {
+    super(status, body ?? "", message);
     this.name = "MetaApiError";
     this.code = code;
+    this.responseBodyReceived = body !== undefined;
   }
 }
 
@@ -197,13 +199,16 @@ export function readResponseOutput(payload: unknown): ResponseOutput {
   };
 }
 
+export type CreateResponseOptions = {signal?:AbortSignal; validate?:(out:ResponseOutput)=>void; empty404Retries?:number};
+
 export async function createResponse(
   body: Record<string, unknown>,
-  options: {signal?:AbortSignal; validate?:(out:ResponseOutput)=>void} = {}
+  options: CreateResponseOptions = {}
 ): Promise<ResponseOutput> {
   const format = (body.text as { format?: { name?: string } } | undefined)?.format?.name;
   const kind: CallKind = format === "label" ? "spark_label" : format === "remainder" ? "spark_remainder" : format === "correct" ? "spark_correct" : format === "same_meal" ? "spark_same_meal" : (format === "search" || format === "search_query") ? "spark_search" : "spark_identify";
-  return recordCall(kind, body, async () => {
+  // Keep the count first so it survives the bounded request-text trace. Never send it to the provider.
+  return recordCall(kind, {empty404_retries: options.empty404Retries ?? 0, ...body}, async () => {
     const response = await metaFetch("/responses", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal:options.signal,
     }, format === "identify" ? IDENTIFY_TIMEOUT_MS : TIMEOUT_MS);
