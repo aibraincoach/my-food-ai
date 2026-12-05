@@ -116,3 +116,34 @@ test('saving a default then opening earlier meals survives the server refresh an
  button(earlier,messages.applyCount.replace('{count}','12'),'Button').props.onClick();tree=render('followers');const confirm=find(tree,n=>n.type==='Sheet'&&n.props.open);assert.ok(confirm);button(confirm,messages.changeCount.replace('{count}','12'),'Button').props.onClick();await Promise.all(pending);await new Promise(setImmediate);
  assert.equal(requests.length,2);assert.equal(refreshes,2);assert.equal(h.calls.writes.length,1);assert.equal(h.calls.writes[0].update.default_visibility,'followers');const applies=h.calls.rpc.filter(c=>c.name==='apply_my_meal_visibility');assert.equal(applies.length,1);assert.equal(applies[0].args.p_visibility,'everyone');
 });
+
+test('Meals to People and back searches the carried query once per mount without retyping',async()=>{
+ const jsx={Fragment:'Fragment',jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})},translations=new Map(),fetches=[];
+ function mount(kind,initialQuery){
+  let index=0,effects=[],cells=[];const changed=(a,b)=>!a||a.length!==b.length||a.some((v,i)=>!Object.is(v,b[i]));
+  const hooks={useState(initial){const i=index++;cells[i]??={value:typeof initial==='function'?initial():initial};return[cells[i].value,value=>{cells[i].value=typeof value==='function'?value(cells[i].value):value}];},useRef(value){const i=index++;cells[i]??={current:value};return cells[i];},useCallback(fn,deps){const i=index++;if(changed(cells[i]?.deps,deps))cells[i]={value:fn,deps};return cells[i].value;},useEffect(fn,deps){const i=index++;if(changed(cells[i]?.deps,deps)){effects.push(()=>{cells[i]?.cleanup?.();cells[i]={deps,cleanup:fn()}});}}};
+  const requireUI=name=>{
+   if(name==='react')return hooks;if(name==='react/jsx-runtime')return jsx;
+   if(name==='next-intl')return{useLocale:()=> 'en',useTranslations:namespace=>{if(!translations.has(namespace))translations.set(namespace,key=>namespace+'.'+key);return translations.get(namespace)}};
+   if(name==='next/navigation')return{useRouter:()=>({push(){}})};
+   if(name==='@/lib/theme/tokens')return{tokens:{spacing:{'icon-small':16,grid:4}}};
+   if(name==='@/lib/auth/handle')return{HANDLE_MAX_LENGTH:80};if(name==='@/lib/posts/summary-line')return{summaryLine:()=> 'meal summary'};
+   if(name==='@/i18n/format')return{formatDate:()=> 'date',formatEnergy:String,formatNutrient:String,formatPortion:String};
+   if(name==='@/components/ui/Icon')return{Icon:'Icon'};
+   if(name==='./SearchTabs'||name==='@/components/social/SearchTabs')return{default:'SearchTabs'};
+   if(name==='next/link')return{default:'Link'};if(name.startsWith('@/components/'))return{default:name};throw Error(name);
+  };
+  const exports={},source=readFileSync(new URL('../src/components/'+(kind==='people'?'social/PeopleSearch':'SearchBox')+'.tsx',import.meta.url),'utf8');
+  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:requireUI,URLSearchParams,AbortController,window:{location:{search:'?q=mo'},addEventListener(){},removeEventListener(){}},fetch:async url=>{fetches.push(String(url));return Response.json(kind==='people'?{people:[{handle:'mother_fixture',avatar_url:null}]}:{posts:[{id:post,caption:'Mocha fixture',eaten_at:'2026-12-05T12:00:00Z',items:[],photoUrl:null}],truncated:false});}});
+  return{render(){index=0;effects=[];const tree=exports.default({initialQuery,ownHandle:'viewer',connections:[]});for(const effect of effects)effect();return tree;},unmount(){for(const cell of cells)cell?.cleanup?.();}};
+ }
+ const find=(node,predicate)=>{if(Array.isArray(node)){for(const child of node){const found=find(child,predicate);if(found)return found;}}else if(node?.props){if(predicate(node))return node;return find(node.props.children,predicate);}return null;};
+ const text=node=>Array.isArray(node)?node.map(text).join(''):node?.props?text(node.props.children):typeof node==='string'?node:'';
+ const tabsExports={};vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/components/social/SearchTabs.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports:tabsExports,require:name=>name==='react/jsx-runtime'?jsx:name==='next/link'?{default:'Link'}:{useTranslations:()=>key=>key}});
+ let query='mo';for(const kind of ['meals','people','meals']){const app=mount(kind,query);app.render();await new Promise(setImmediate);const tree=app.render();await new Promise(setImmediate);
+  assert.ok(text(tree).includes(kind==='people'?'mother_fixture':'Mocha fixture'),kind+' results load from carried q');
+  const tab=find(tree,n=>n.type==='SearchTabs');assert.equal(tab.props.query,'mo');const nav=tabsExports.default(tab.props),target=kind==='meals'?'people':'meals',link=find(nav,n=>n.type==='Link'&&new URL(n.props.href,'http://localhost').searchParams.get('tab')===target);query=new URL(link.props.href,'http://localhost').searchParams.get('q');app.unmount();
+ }
+ assert.equal(fetches.length,3,'one request per mount, no rerender request');assert.equal(new URL(fetches[0],'http://localhost').searchParams.get('q'),'mo');assert.equal(new URL(fetches[1],'http://localhost').searchParams.get('handle'),'mo');assert.equal(new URL(fetches[2],'http://localhost').searchParams.get('q'),'mo');
+ for(const kind of ['meals','people']){const empty=mount(kind,'');empty.render();await new Promise(setImmediate);empty.unmount();}assert.equal(fetches.length,3,'blank tabs do not search');
+});
