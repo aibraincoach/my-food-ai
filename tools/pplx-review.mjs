@@ -16,6 +16,7 @@
 import { execFileSync } from "node:child_process";
 import { fetchGithubCommitStatus } from "../scripts/github-checks.mjs";
 import { assertMemory } from "./mem-guard.mjs";
+import { sameModel } from "./pplx-model.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -463,12 +464,6 @@ async function pressEnter(tab) {
   return true;
 }
 
-const normModel = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-// Exact normalized match, or containment with the shorter side at least 6 characters.
-function sameModel(a, b) {
-  const x = normModel(a), y = normModel(b), short = Math.min(x.length, y.length);
-  return Boolean(x && y && (x === y || (short >= 6 && (x.includes(y) || y.includes(x)))));
-}
 // The model named after "Ask a follow-up" at the end of the page text, or "" when none is named.
 function answerModelOf(text) {
   const lines = String(text || "").split("\n").map((line) => line.trim()).filter(Boolean);
