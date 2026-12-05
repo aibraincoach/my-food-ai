@@ -17,7 +17,9 @@ export function appNamedGaps(gaps:NutritionGap[],items:GapItem[]):AppNamedGap[]{
    if(prior)prior.nutrients=NUTRIENT_KEYS.filter(key=>prior.nutrients.includes(key)||nutrients.includes(key));
    else identities.set(key,{name:gap.name,nutrients,...(app?{appName:app}:{})});
   }
-  return identities.size?[...identities.values()]:[gap];
+  const attributed=[...identities.values()];
+  const leftover=gap.nutrients.filter(key=>!attributed.some(row=>row.nutrients.includes(key)));
+  return [...attributed,...(leftover.length?[{name:gap.name,nutrients:leftover}]:[])];
  });
 }
 // Merge equivalent display names only after localization, preserving the old

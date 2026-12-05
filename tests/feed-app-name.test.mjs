@@ -150,3 +150,11 @@ test('an explicit missing list replaces implicit own-name attribution and keeps 
  const byName=rows=>Object.fromEntries(rows.map(row=>[row.name,row.nutrients]));
  assert.deepEqual(byName(reverse.wording.gaps),byName(data.wording.gaps));
 });
+
+test('partly attributed gaps retain nutrients contributed by an inherited namesake',()=>{
+ const items=[{name:cases[1].name,appName:cases[1].appName,portion_grams:100,...measuredFacts,calories:null},{name:'Blend',portion_grams:100,...measuredFacts,fat_g:null,missing:{fat_g:[cases[1].name]}}];
+ const data=cardDataFromRow({items},'ja',cardTranslators('ja'));
+ assert.ok(data.gap.includes(cases[1].ja),'own missing calories retain their app identity');
+ assert.ok(data.gap.includes(cases[1].name),'inherited fat gap remains visible without an invented identity');
+ assert.deepEqual([...new Set(data.wording.gaps.flatMap(gap=>gap.nutrients))].sort(),['calories','fat_g']);
+});
