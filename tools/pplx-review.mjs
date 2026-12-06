@@ -463,7 +463,8 @@ async function pressEnter(tab) {
   return true;
 }
 
-const normModel = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+// Perplexity sends geminineon for the Gemini 4 Neon picker and answer label.
+const normModel = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^gemini4neon$/, "geminineon");
 // Exact normalized match, or containment with the shorter side at least 6 characters.
 function sameModel(a, b) {
   const x = normModel(a), y = normModel(b), short = Math.min(x.length, y.length);
