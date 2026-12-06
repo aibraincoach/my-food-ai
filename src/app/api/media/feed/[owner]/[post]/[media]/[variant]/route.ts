@@ -1,3 +1,4 @@
+import {ownerPhotoIdentityMatches} from '@/lib/media/photo-access';
 import {createClient} from '@/lib/supabase/server';
 import {feedPhotoPath, SHARP_FEED_BOXES, type SharpVariant} from '@/lib/posts/feed-photo';
 
@@ -25,7 +26,7 @@ async function readPhoto(request: Request, context: {params: Promise<{owner: str
   // lookup and original object fetch still enforce real session RLS.
   const {data: {session}} = await db.auth.getSession();
   if (!session?.user) return fail(401);
-  if (owner !== session.user.id) return fail(404);
+  if (!ownerPhotoIdentityMatches(owner,session.user.id)) return fail(404);
   const {data, error} = await db.from('post_media').select('storage_path,kind').eq('id', media).eq('post_id', post).maybeSingle();
   if (error || !data || data.kind !== 'photo') return fail(404);
   if (!feedPhotoPath(data.storage_path, owner, post)) return fail(404);

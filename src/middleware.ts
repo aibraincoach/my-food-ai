@@ -1,3 +1,5 @@
+import {readLinkMeal} from '@/lib/sharing/link-read';
+import {LINK_HEADERS,linkFailure,shareSecretHash} from '@/lib/sharing/capability';
 import {isLocale} from '@/i18n/locales';
 import { verifiedUserCookie } from "@/lib/auth/verified-cookie";
 import { VERIFIED_USER_HEADER } from "@/lib/auth/verified-user-header";
@@ -13,6 +15,14 @@ const PROTECTED = ["/", "/search", "/days", "/profile", "/posts", "/social", "/n
 export async function middleware(request: NextRequest) {
   request.headers.delete(VERIFIED_USER_HEADER);
   request.headers.delete('x-mfa-shell-locale');
+  request.headers.delete('x-mfa-link-checked');
+  const capability=request.nextUrl.pathname.match(/^\/s\/([^/]+)\/?$/);
+  if(capability){
+    const secret=capability[1],read=await readLinkMeal(request,secret);
+    if(read.status!==200)return linkFailure(read.status);
+    const forwarded=new Headers(request.headers);forwarded.set('x-mfa-link-checked',await shareSecretHash(secret));forwarded.set('x-mfa-app-path','/');
+    const response=NextResponse.next({request:{headers:forwarded}});for(const[name,value]of Object.entries(LINK_HEADERS))response.headers.set(name,value);return response;
+  }
   // On matched app pages, overwrite any caller-supplied canonical path.
   request.headers.set('x-mfa-app-path', request.nextUrl.pathname);
   // Only the anonymous worker shell accepts this explicit, non-credential
@@ -72,6 +82,23 @@ export async function middleware(request: NextRequest) {
     );
     if(!allowed)return adminNotFoundResponse(session.response);
   }
+  // Public shared-meal documents need a real 404 before the streaming layout.
+  // Do not expose any other social route or owner editing route anonymously.
+  if (!userId && pathname.startsWith('/social/')) {
+    const id=pathname.match(/^\/social\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i)?.[1]?.toLowerCase();
+    if(!id)return adminNotFoundResponse(session.response);
+    try{
+      const {data,error}=await supabase.rpc('read_public_meals',{p_ids:[id]}).abortSignal(AbortSignal.timeout(8000));
+      if(error)throw error;
+      if(!Array.isArray(data))throw new Error('Invalid public meal response');
+      if(data.length===0)return adminNotFoundResponse(session.response);
+      if(data.length!==1||data[0].id!==id||data[0].visibility!=='everyone')throw new Error('Invalid public meal response');
+      session.response.headers.set('Cache-Control','private, no-store');
+      return session.response;
+    }catch{
+      return session.apply(new NextResponse('The meal could not be loaded. Try again.',{status:503,headers:{'Cache-Control':'private, no-store'}}));
+    }
+  }
   if (!userId && PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
     const welcome=new URL("/welcome",request.url);
     if(isLocale(publicLocale))welcome.searchParams.set('lang',publicLocale);
@@ -100,5 +127,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/shell", "/welcome", "/sign-in", "/sign-up", "/reset-password", "/new-password", "/", "/search/:path*", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/notifications/:path*", "/people/:path*", "/admin/:path*", "/choose-handle"],
+  matcher: ["/s/:secret", "/shell", "/welcome", "/sign-in", "/sign-up", "/reset-password", "/new-password", "/", "/search/:path*", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/notifications/:path*", "/people/:path*", "/admin/:path*", "/choose-handle"],
 };
