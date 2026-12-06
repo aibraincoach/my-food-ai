@@ -23,7 +23,7 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
  await connection();const supabase=await createClient(AbortSignal.timeout(8000));const userId=await verifiedUserId()??(await supabase.auth.getUser()).data.user?.id;if(!userId)redirect('/welcome');
  if(!isUuid(id))notFound();
  const cookieZone=(await cookies()).get("time-zone")?.value;const zone=validZone(cookieZone);
- const [detail,comments]=await Promise.all([getPostDetailCore(supabase,id,zone),readPostComments(supabase,id).catch(()=>null)]);if(!detail){if((await headers()).get('rsc')==='1')redirect('/');notFound();}const card=detail.card;
+ const [detail,comments]=await Promise.all([getPostDetailCore(supabase,id,zone,undefined,userId),readPostComments(supabase,id).catch(()=>null)]);if(!detail){if((await headers()).get('rsc')==='1')redirect('/');notFound();}const card=detail.card;
  const row=card as PostPresentation|null;
  // A failed meal's foods and nutrition are incomplete or absent, so it offers no scaling.
  const showServings=detail.post.analysis_initialized_at!=null&&detail.post.status!=='failed';
