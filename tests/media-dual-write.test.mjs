@@ -69,3 +69,8 @@ test('typed source failures remain distinguishable; ambiguous outages enter the 
 test('a missing read-back after acknowledged PUT is a write failure, not a missing source',async()=>{
  const f=fixture();f.mirror.put=async()=>({data:{path},error:null});const result=await f.store.put(path,body('photo'),options);assert.equal(result.error.kind,'failed');assert.equal(result.error.status,503);
 });
+
+test('existing immutable bytes that differ are a permanent conflict, while read outages retry',async()=>{
+ const {isRetriable}=await import('../src/lib/worker/errors.ts');const f=fixture();await f.store.put(path,body('photo'),options);const conflict=await f.store.put(path,body('other'),options);assert.equal(conflict.error.kind,'exists');assert.equal(conflict.error.status,409);assert.equal(isRetriable(conflict.error),false);
+ f.faults.primaryGet=true;const readFailure=await f.store.put(path,body('photo'),options);assert.equal(readFailure.error.status,503);assert.equal(isRetriable(readFailure.error),true);
+});

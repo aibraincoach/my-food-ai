@@ -5,6 +5,9 @@ import {MAX_ORIGINAL_PHOTO_BYTES} from '../photo-limits';
 
 // Expected size/hash come from the server writer's bytes (or an original it
 // already read from Supabase). This checks stored consistency, not provenance.
+export class MediaObjectMismatch extends MediaFailure {
+  constructor(message:string){super('failed',message);}
+}
 export type MediaObjectExpectation = {owner: string; path: string; bytes: number; sha256: string};
 export type MediaObjectVerification = MediaObjectExpectation & {readBytes: number};
 export async function verifyMediaObject(store: MediaStore,expected: MediaObjectExpectation,side: 'primary'|'mirror',signal: AbortSignal): Promise<MediaResult<MediaObjectVerification>> {
@@ -23,10 +26,10 @@ export async function verifyMediaObject(store: MediaStore,expected: MediaObjectE
     try {
       for (;;) {
         signal.throwIfAborted();const part=await reader.read();signal.throwIfAborted();if(part.done)break;
-        size+=part.value.byteLength;if(size>expected.bytes) return fail('media verification exceeds expected bytes');
+        size+=part.value.byteLength;if(size>expected.bytes) return {data:null,error:new MediaObjectMismatch(`${side} media verification exceeds expected bytes`)};
         hash.update(part.value);
       }
-      if(size!==expected.bytes || hash.digest('hex')!==expected.sha256) return fail('media verification bytes differ from server bytes');
+      if(size!==expected.bytes || hash.digest('hex')!==expected.sha256) return {data:null,error:new MediaObjectMismatch(`${side} media verification bytes differ from server bytes`)};
     } finally {signal.removeEventListener('abort',abort);await reader.cancel().catch(()=>{});}
     return {data:{...expected,readBytes:size},error:null};
   } catch(cause) {return {data:null,error:new MediaFailure('failed',`${side} media verification failed`,{cause})};}
