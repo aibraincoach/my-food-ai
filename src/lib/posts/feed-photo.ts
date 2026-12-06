@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+import {MAX_ORIGINAL_PHOTO_PIXELS} from '@/lib/media/photo-limits';
 
 export const MAX_FEED_SOURCE_BYTES = 4 * 1024 * 1024;
 // Chosen limit for original downloads; larger files use the signed-original fallback.
@@ -75,7 +76,7 @@ export async function resizeFeedPhoto(source: Buffer): Promise<Buffer> {
 
 // Density-specific copies read the original, independently of the legacy feed JPEG.
 export async function resizeSharpPhoto(source: Buffer, box: number): Promise<Buffer> {
-  const output = await sharp(source, {limitInputPixels: 16_777_216, failOn: 'error'})
+  const output = await sharp(source, {limitInputPixels: MAX_ORIGINAL_PHOTO_PIXELS, failOn: 'error'})
     .timeout({seconds: 3}).rotate().resize({width: box, height: box, fit: 'inside', withoutEnlargement: true})
     .webp({quality: box === 320 ? 32 : 68, effort: 3}).toBuffer();
   if (output.length > 600_000) throw new Error('Sharp copy too large');

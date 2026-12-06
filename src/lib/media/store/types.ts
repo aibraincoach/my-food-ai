@@ -43,3 +43,8 @@ export function mediaPathAllowed(principal: MediaPrincipal, path: string): boole
 export function validMediaCacheControl(value: string | undefined): boolean {
   return value === undefined || (/^\d+$/.test(value) && Number.isSafeInteger(Number(value)));
 }
+
+export const MAX_MEDIA_REMOVE_BATCH = 1000;
+export function validMediaLifetime(seconds: number): boolean {
+  return Number.isInteger(seconds) && seconds >= 1 && seconds <= 7200;
+}

@@ -1,5 +1,5 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {mediaPathAllowed, validMediaCacheControl, MediaFailure, type MediaPrincipal, type MediaResult, type MediaStore, type SignedMediaEntry} from './types';
+import {mediaPathAllowed, validMediaCacheControl, validMediaLifetime, MAX_MEDIA_REMOVE_BATCH, MediaFailure, type MediaPrincipal, type MediaResult, type MediaStore, type SignedMediaEntry} from './types';
 import {encodeMediaCursor,decodeMediaCursor} from './cursor';
 
 const MAX_LIST_PAGES = 100;
@@ -45,15 +45,18 @@ export function supabaseOperations(client: SupabaseClient, principal: MediaPrinc
     async remove(paths) {
       if (!paths.every(path => allowed(path))) return denied();
       if (!paths.length) return {data: null, error: null};
+      if (paths.length > MAX_MEDIA_REMOVE_BATCH) return failed('Media removal exceeds its batch bound');
       const result = await bucket().remove(paths);
       return result.error ? {data: null, error: storageFailure(result.error)} : {data: null, error: null};
     },
     async signGet(path, expiresIn) {
       if (!allowed(path)) return denied();
+      if (!validMediaLifetime(expiresIn)) return failed('Invalid media capability lifetime');
       const result = await bucket().createSignedUrl(path, expiresIn);
       return outcome(result.data, result.error);
     },
     async signGetMany(paths, expiresIn) {
+      if (!validMediaLifetime(expiresIn)) return failed('Invalid media capability lifetime');
       if (!paths.length) return {data: [], error: null};
       // Keep valid photos visible when one stored path is malformed/foreign.
       // All permitted paths still share one SDK request, in their input order.
@@ -68,6 +71,8 @@ export function supabaseOperations(client: SupabaseClient, principal: MediaPrinc
     },
     async signPut(path, options) {
       if (!allowed(path)) return denied();
+      // Supabase upload capabilities have a fixed 7200-second TTL.
+      if (!validMediaLifetime(options.expiresIn ?? 7200) || (options.expiresIn !== undefined && options.expiresIn !== 7200)) return failed('Unsupported upload capability lifetime');
       const result = await bucket().createSignedUploadUrl(path, options.upsert ? {upsert: true} : undefined);
       return outcome(result.data, result.error);
     },

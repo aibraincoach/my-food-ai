@@ -201,3 +201,21 @@ test('Supabase refuses header-shaped or invalid cacheControl before SDK upload',
   const store=browserExports.userMediaStore(client({upload(){assert.fail('invalid seconds must not reach SDK');}}),'alice');
   for(const cacheControl of ['max-age=10','-1','1.5','Infinity','9007199254740992'])assert.equal((await store.put('alice/p/a',new Uint8Array([1]),{contentType:'image/jpeg',upsert:false,cacheControl})).error.kind,'failed');
 });
+
+
+test('Supabase signing bounds and removal cap refuse invalid input before the SDK',async()=>{
+  let reads=0,bulk=0,uploads=0,removes=0;
+  const store=browserExports.userMediaStore(client({createSignedUrl:async()=>{reads++;return{data:{signedUrl:'signed'},error:null};},createSignedUrls:async paths=>{bulk++;return{data:paths.map(path=>({path,signedUrl:'signed'})),error:null};},createSignedUploadUrl:async()=>{uploads++;return{data:{signedUrl:'put'},error:null};},remove:async()=>{removes++;return{data:[],error:null};}}),'alice');
+  for(const ttl of [0,-1,7201,1.5,NaN,Infinity]){
+    assert.equal((await store.signGet('alice/p/a',ttl)).error.kind,'failed');
+    assert.equal((await store.signGetMany(['alice/p/a'],ttl)).error.kind,'failed');
+    assert.equal((await store.signPut('alice/p/a',{upsert:false,expiresIn:ttl})).error.kind,'failed');
+  }
+  assert.equal((await store.remove(Array(1001).fill('alice/p/a'))).error.kind,'failed');
+  assert.deepEqual([reads,bulk,uploads,removes],[0,0,0,0]);
+  for(const ttl of [1,7200]){assert.equal((await store.signGet('alice/p/a',ttl)).error,null);assert.equal((await store.signGetMany(['alice/p/a'],ttl)).error,null);}
+  assert.equal((await store.signPut('alice/p/a',{upsert:false,expiresIn:7200})).error,null);
+  assert.equal((await store.signPut('alice/p/a',{upsert:false,expiresIn:1})).error.kind,'failed','Supabase fixed upload TTL cannot be shortened by its SDK');
+  assert.equal((await store.remove(Array(1000).fill('alice/p/a'))).error,null);
+  assert.deepEqual([reads,bulk,uploads,removes],[2,2,1,1]);
+});
