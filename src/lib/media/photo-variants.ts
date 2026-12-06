@@ -1,18 +1,12 @@
 import 'server-only';
 import sharp from 'sharp';
 import {createHash} from 'node:crypto';
-import {mediaPathAllowed} from './store/types';
 import {MAX_ORIGINAL_PHOTO_BYTES,MAX_ORIGINAL_PHOTO_PIXELS} from './photo-limits';
 
-export const PHOTO_VARIANT_WIDTHS = [320, 640, 1600] as const;
+import {PHOTO_VARIANT_WIDTHS} from './photo-variant-paths';
+export {PHOTO_VARIANT_WIDTHS,photoVariantPath} from './photo-variant-paths';
 export const PHOTO_VARIANT_QUALITY = 85;
 export type PhotoVariant = {targetWidth: number; width: number; height: number; bytes: Buffer; sha256: string};
-
-// A recipe change requires a new version: these object names are immutable.
-export function photoVariantPath(original: string, width: number): string {
-  if (!PHOTO_VARIANT_WIDTHS.some(value => value === width) || !mediaPathAllowed({kind: 'service'}, original) || !original.endsWith('.jpg')) throw Error('Invalid photo derivative key');
-  return original.slice(0, -4) + `.sharp-v2-${width}.webp`;
-}
 
 export async function buildPhotoVariants(original: Uint8Array): Promise<PhotoVariant[]> {
   if (!original.byteLength || original.byteLength > MAX_ORIGINAL_PHOTO_BYTES || original[0] !== 255 || original[1] !== 216 || original[2] !== 255) throw Error('Invalid photo original');
@@ -27,4 +21,18 @@ export async function buildPhotoVariants(original: Uint8Array): Promise<PhotoVar
     variants.push({targetWidth, width: info.width, height: info.height, bytes: data, sha256: createHash('sha256').update(data).digest('hex')});
   }
   return variants;
+}
+
+// Metadata is read with the same original pixel cap and rotated width contract.
+export async function photoVariantSourceWidth(original:Uint8Array):Promise<number> {
+  const source=await sharp(original,{limitInputPixels:MAX_ORIGINAL_PHOTO_PIXELS,failOn:'error'}).metadata();
+  const width=source.orientation&&source.orientation>=5&&source.orientation<=8?source.height:source.width;
+  if(!width)throw Error('Photo source dimensions are missing');
+  return width;
+}
+export async function validatePhotoVariant(bytes:Uint8Array,targetWidth:number,sourceWidth:number):Promise<void> {
+  const buffer=Buffer.from(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  if(buffer.length<12||buffer.toString('ascii',0,4)!=='RIFF'||buffer.toString('ascii',8,12)!=='WEBP'||buffer.readUInt32LE(4)+8!==buffer.length)throw Error('Existing photo copy is incomplete WebP.');
+  const metadata=await sharp(buffer,{limitInputPixels:MAX_ORIGINAL_PHOTO_PIXELS,failOn:'error'}).metadata();
+  if(metadata.format!=='webp'||metadata.width!==Math.min(targetWidth,sourceWidth))throw Error('Existing photo copy has the wrong dimensions.');
 }

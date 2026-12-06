@@ -6,6 +6,8 @@ import {createClient} from '@/lib/supabase/server';
 import {createAdminClient} from '@/lib/supabase/admin';
 import {isUuid} from '@/lib/posts/items';
 import {attachPostPhoto,AttachmentStageExpired,ATTACH_REFUSALS} from '@/lib/posts/attach-photo';
+export const maxDuration = 300;
+
 export async function POST(request:Request,context:{params:Promise<{id:string}>}){
  const client=await createClient();const {data:{user}}=await client.auth.getUser();
  if(!user)return NextResponse.json({message_code: "route_ac6a88b19530"},{status:401});

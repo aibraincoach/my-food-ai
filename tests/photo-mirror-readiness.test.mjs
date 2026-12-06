@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+import {isOwnedPhotoPath} from '../src/lib/media/paths.ts';
+import {withJobPhotos,loadPhoto,coalescePhotoMirrorWork} from '../src/lib/pipeline/photo-loader.ts';
+const source=ts.transpileModule(readFileSync(new URL('../src/lib/pipeline/photo-mirror.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const owner='11111111-1111-4111-8111-111111111111',post='22222222-2222-4222-8222-222222222222',path=`${owner}/${post}/0.jpg`,sha='a'.repeat(64);
+function fixture({enabled=true,revision=null,failWidth,failMarker=false,foreign=false,existing=false}={}){
+ const events=[],photos=[{id:'photo',storage_path:foreign?'foreign/post/0.jpg':path,mirror_revision:revision}];
+ const admin={from(table){const query={select(){return query;},eq(){return query;},order(){return query;},limit(){return query;},maybeSingle:async()=>({data:{user_id:owner},error:null}),update(value){events.push(['marker',value.mirror_revision]);query.saved=true;return query;},then(resolve){return Promise.resolve(query.saved?{data:failMarker?[]:[{id:'photo'}],error:null}:{data:photos,error:null}).then(resolve);}};return query;}};
+ const exports={};vm.runInNewContext(source,{exports,Uint8Array,Buffer,AbortSignal,Error,require(name){
+  if(name==='@/lib/media/paths')return{isOwnedPhotoPath};
+  if(name==='@/lib/media/store/write-server')return{mediaDualWriteEnabled:()=>enabled,serviceWriteMediaStore:async()=>({get:async()=>existing?{data:new Response('RIFFold-WEBPbytes'),error:null}:{data:null,error:{kind:'missing'}},put:async(key)=>{events.push(['copy',key]);return{error:key.includes(String(failWidth))?Error('mirror unavailable'):null};}}),mirrorLoadedOriginal:async(_db,key,bytes)=>{events.push(['original',key,bytes.length]);return sha;}};
+  if(name==='./photo-loader')return{coalescePhotoMirrorWork,loadPhoto:async()=>{events.push(['load']);return{data:new Blob(['jpeg']),error:null};}};
+  if(name==='@/lib/media/photo-variants')return{photoVariantSourceWidth:async()=>1600,validatePhotoVariant:async()=>{},PHOTO_VARIANT_WIDTHS:[320,640,1600],buildPhotoVariants:async()=>{if(existing)assert.fail('regenerated immutable existing copies');return [320,640,1600].map(targetWidth=>({targetWidth,bytes:new Uint8Array([1])}));},photoVariantPath:(key,width)=>key.replace('.jpg',`.sharp-v2-${width}.webp`)};
+  if(name==='@/lib/worker/errors')return{ioError:(message,cause)=>Error(message,{cause})};
+  throw Error(name);
+ }});
+ return{events,admin,run:()=>exports.ensureMirroredPostPhotos(admin,post)};
+}
+test('readiness is saved only after original and all three mirror copies verify; same job coalesces calls',async()=>{
+ const f=fixture();await withJobPhotos(()=>Promise.all([f.run(),f.run()]));assert.deepEqual(f.events.map(e=>e[0]),['load','original','copy','copy','copy','marker']);assert.equal(f.events.at(-1)[1],`sharp-v2:${sha}`);
+ await withJobPhotos(f.run);assert.equal(f.events.filter(e=>e[0]==='load').length,2,'another job checks new attachments again');
+});
+test('mirror failure cannot save readiness, and a later job can retry',async()=>{
+ const f=fixture({failWidth:640});await assert.rejects(withJobPhotos(f.run),/mirror unavailable/);assert.ok(!f.events.some(e=>e[0]==='marker'));
+});
+test('off mode and already mirrored photos perform no object work',async()=>{
+ for(const options of [{enabled:false},{revision:`sharp-v2:${sha}`}]){const f=fixture(options);await f.run();assert.deepEqual(f.events,[]);}
+});
+test('a foreign key or changed media row cannot be certified',async()=>{
+ const foreign=fixture({foreign:true});await assert.rejects(foreign.run,/does not belong/);assert.deepEqual(foreign.events,[]);
+ const changed=fixture({failMarker:true});await assert.rejects(changed.run,/changed during mirroring/);
+});
+test('the model consumes the same original Blob that the mirror worker loaded',async()=>{
+ let reads=0;const db={storage:{from:()=>({download:async()=>{reads++;return{data:new Blob(['original']),error:null};}})}};
+ await withJobPhotos(async()=>{const first=await loadPhoto(db,path),second=await loadPhoto(db,path);assert.equal(first.data,second.data);assert.equal(reads,1);});
+});
+
+test('partial retry mirrors authoritative primary copies without codec regeneration',async()=>{const f=fixture({existing:true});await f.run();assert.equal(f.events.filter(e=>e[0]==='copy').length,3);assert.equal(f.events.at(-1)[0],'marker');});
+
+test('an active mirror outage blocks model work and markReady before any ready RPC',async()=>{
+ const {runJob}=await import('../src/lib/worker/handlers.ts'),{markReady}=await import('../src/lib/pipeline/persist.ts');
+ const previous=process.env.MEDIA_WRITE_MODE;process.env.MEDIA_WRITE_MODE='dual';
+ let ran=false,rpcs=0;const q={select(){return q;},eq(){return q;},order(){return q;},limit(){return q;},then(resolve){return Promise.resolve({data:null,error:{message:'mirror state unavailable'},status:503}).then(resolve);}};
+ const admin={from(table){assert.equal(table,'post_media');return q;},rpc(){rpcs++;assert.fail('readiness proceeded despite mirror failure');}};
+ try{await assert.rejects(runJob(admin,{id:'job',kind:'analyze',post_id:post,payload:{}},{analyze:async()=>{ran=true;}}),error=>error.status===503);assert.equal(ran,false);await assert.rejects(markReady(post,admin,'job'),error=>error.status===503);assert.equal(rpcs,0);}finally{if(previous===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=previous;}
+});

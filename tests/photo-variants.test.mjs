@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import {createHash} from 'node:crypto';
-import {buildPhotoVariants,photoVariantPath} from '../src/lib/media/photo-variants.ts';
+import {buildPhotoVariants,photoVariantPath,photoVariantSourceWidth,validatePhotoVariant} from '../src/lib/media/photo-variants.ts';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 
 test('portrait derivatives cover horizontal screen width after EXIF rotation and strip metadata',async()=>{
@@ -39,4 +39,12 @@ test('CMYK originals produce plain sRGB and repeated encoding is byte-stable in 
   assert.equal((await sharp(original).metadata()).space,'cmyk');
   const first=await buildPhotoVariants(original),second=await buildPhotoVariants(original);
   for(let i=0;i<first.length;i++){assert.equal((await sharp(first[i].bytes).metadata()).space,'srgb');assert.deepEqual(first[i].bytes,second[i].bytes);}
+});
+
+test('authoritative primary copies must be complete WebP at the rotated target width',async()=>{
+ const original=await sharp({create:{width:120,height:80,channels:3,background:'#777'}}).jpeg().withMetadata({orientation:6}).toBuffer();
+ const width=await photoVariantSourceWidth(original);assert.equal(width,80);
+ const [copy]=await buildPhotoVariants(original);await validatePhotoVariant(copy.bytes,320,width);
+ await assert.rejects(validatePhotoVariant(copy.bytes.subarray(0,-1),320,width),/incomplete/);
+ await assert.rejects(validatePhotoVariant(copy.bytes,320,70),/wrong dimensions/);
 });

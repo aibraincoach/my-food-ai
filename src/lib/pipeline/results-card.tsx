@@ -1,4 +1,4 @@
-import {serviceMediaStore} from '@/lib/media/store/supabase-server';
+import {serviceWriteMediaStore,mediaDualWriteEnabled} from '@/lib/media/store/write-server';
 import {cardTranslator} from '@/i18n/card';
 import {nutritionTranslator} from '@/i18n/nutrition';
 import { readStoredCardData } from "./render-zone";
@@ -33,6 +33,7 @@ function fonts() {
 }
 
 export async function renderResultsCard(admin: SupabaseClient, postId: string, jobId?: string, variant?: DrinkCardData): Promise<boolean> {
+  if(mediaDualWriteEnabled()){const {ensureMirroredPostPhotos}=await import('./photo-mirror');await ensureMirroredPostPhotos(admin,postId);}
   const { data, error, status } = await admin.rpc("results_card_snapshot", { p_post_id: postId });
   if (error) throw ioError(`Card snapshot failed: ${error.message}`, error, status);
   const snapshot = data as Snapshot | null;
@@ -57,7 +58,7 @@ export async function renderResultsCard(admin: SupabaseClient, postId: string, j
   // A fixed overwritten card.png can show stale bytes after a correction or
   // racing render. Each generation is immutable; only its DB pointer changes.
   const path = `${snapshot.user_id}/${postId}/cards/${randomUUID()}/card.png`;
-  const upload = await serviceMediaStore(admin).put(path, await response.arrayBuffer(), { contentType: "image/png", upsert: false });
+  const upload = await (await serviceWriteMediaStore(admin)).put(path, await response.arrayBuffer(), { contentType: "image/png", upsert: false });
   if (upload.error) throw ioError(`Card upload failed: ${upload.error.message}`, upload.error);
   const published = await admin.rpc("publish_results_card", { p_post_id: postId, p_fingerprint: snapshot.fingerprint, p_storage_path: path, p_size: size, p_job_id: jobId ?? null });
   if (published.error) {
@@ -66,13 +67,15 @@ export async function renderResultsCard(admin: SupabaseClient, postId: string, j
     throw ioError(`Card publication failed: ${published.error.message}`, published.error, published.status);
   }
   if (!published.data?.published) {
-    await serviceMediaStore(admin).remove([path]);
+    const removed=await (await serviceWriteMediaStore(admin)).remove([path]);
+    if(removed.error&&mediaDualWriteEnabled())throw removed.error;
     return false;
   }
   // Treat stored metadata as untrusted: historical client-writable rows must
   // never turn service-role cleanup into deletion of another meal's object.
   if (published.data.old_path !== path && isOwnedGeneratedCardPath(published.data.old_path, snapshot.user_id, postId)) {
-    await serviceMediaStore(admin).remove([published.data.old_path]);
+    const removed=await (await serviceWriteMediaStore(admin)).remove([published.data.old_path]);
+    if(removed.error&&mediaDualWriteEnabled())throw removed.error;
   }
   return true;
 }
