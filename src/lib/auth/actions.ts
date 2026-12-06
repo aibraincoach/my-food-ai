@@ -78,7 +78,7 @@ export async function signUp(_previous:SignUpState, formData: FormData): Promise
     // Keep the account and use the existing signed-in profile recovery form.
     fail("/choose-handle",profileMessage);
   }
-  redirect("/");
+  redirect("/?view=mine");
 }
 
 export async function signIn(formData: FormData): Promise<void> {

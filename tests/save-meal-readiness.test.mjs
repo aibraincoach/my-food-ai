@@ -3,6 +3,7 @@ import {failureMessageKey} from '../src/lib/worker/failure-message.ts';
 import * as displayErrors from '../src/i18n/display-error.ts';
 import * as readingFormat from '../src/i18n/format.ts';
 import {servingsMessageValues} from '../src/i18n/servings.ts';
+import {createTranslator} from 'next-intl';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -13,7 +14,9 @@ import {beginBookmark,finishBookmark} from '../src/lib/posts/save-optimistic.ts'
 
 // Render the actual surfaces and their actual menu/action children. Unrelated
 // widgets and browser effects are inert; button handlers dispatch real events.
-function mount(status,saved=false){
+function mount(status,saved=false,locale="en"){
+ const messages=JSON.parse(readFileSync(new URL(`../messages/${locale}.json`,import.meta.url),"utf8"));
+ const intl={...englishIntl,useLocale:()=>locale,useTranslations:namespace=>createTranslator({locale,messages,namespace,onError:error=>{throw error;}})};
  const events=new EventTarget(),savedEvents=[],blocked=[];events.addEventListener('save-meal',e=>savedEvents.push(e.detail));events.addEventListener('save-meal-blocked',e=>blocked.push(e.detail));
  const post={id:'post',status,caption:'Meal',eaten_at:'2026-11-04T12:00:00Z',items:[],slides:[],saved_meal_id:saved?'saved-id':null};
  const detail={post,card:post,items:[],slides:[],photo:null,cardData:{drink:null},hydrated:{drink:null},isDrink:false};
@@ -27,7 +30,7 @@ function mount(status,saved=false){
   vm.runInNewContext(code,{exports,setTimeout:()=>0,clearTimeout:()=>{},Date,Intl,Boolean,Array,CustomEvent,AbortSignal,window:events,require:threadVmRequire(id=>{
     if(id==='@/lib/worker/failure-message')return{failureMessageKey};
  if(id==='@/i18n/display-error')return displayErrors;
- if(id==='next-intl')return englishIntl;
+ if(id==='next-intl')return intl;
  if(id==='next-intl/server')return englishIntlServer;
  if(id==='@/i18n/format')return readingFormat;
  if(id==='@/i18n/servings')return {servingsMessageValues};
@@ -35,7 +38,7 @@ function mount(status,saved=false){
    const component=id.split('/').at(-1);if(names.has(component))return load(component);
    if(id==='react')return{useState:initial=>[typeof initial==='function'?initial():initial,()=>{}],useRef:current=>({current}),useEffect:()=>{},Fragment:'fragment'};
    if(id==='react/jsx-runtime')return{jsx,jsxs:jsx,Fragment:'fragment'};
-   if(id==='next-intl')return englishIntl;
+   if(id==='next-intl')return intl;
    if(id==='next/link')return{default:'a'};
    if(id==='next/navigation')return{useRouter:()=>({refresh(){}}),notFound:()=>{throw Error('not found')},redirect:()=>{throw Error('redirect')}};
    if(id==='next/server')return{connection:async()=>{}};
@@ -104,4 +107,12 @@ test('a saved meal whose analysis failed is unsaved, not refused or marked faile
 test('standalone actions with no known status hold the save until the meal is ready',async()=>{
  const h=mount(undefined),tree=await h.surface('PostActions');const button=h.buttons(tree).find(b=>b.props['aria-label']==='Save meal');assert.equal(Boolean(button.props.disabled),false);button.props.onClick();assert.equal(h.savedEvents.length,0);
  h.events.dispatchEvent(new CustomEvent('post-ready',{detail:{id:'post'}}));assert.equal(h.savedEvents.length,1);
+});
+
+function visibleText(node){if(node==null||node===false)return '';if(Array.isArray(node))return node.map(visibleText).join(' ');return typeof node==='object'?visibleText(node.props?.children):String(node);}
+for(const locale of ['en','ja'])test(`${locale}: actual pending meal card explains nutrition work without a zero estimate`,async()=>{
+ const h=mount('processing',false,locale),tree=await h.surface('PostCard');
+ const messages=JSON.parse(readFileSync(new URL(`../messages/${locale}.json`,import.meta.url),'utf8'));
+ assert.ok(visibleText(tree).includes(messages.post.workingOutNutrition));
+ assert.doesNotMatch(visibleText(tree),/0 kcal/);
 });

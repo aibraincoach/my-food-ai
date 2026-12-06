@@ -39,7 +39,7 @@ export default function NavigationControls() {
     const timer=window.setTimeout(load,1500);
     return()=>{live=false;window.clearTimeout(timer);};
   },[CaptureSheet,capture,loadAttempt]);
-  const closeCapture=useCallback(()=>{window.dispatchEvent(new Event('entry-closed'));closeEntry();router.push('/');},[closeEntry,router]);
+  const closeCapture=useCallback((posted=false)=>{window.dispatchEvent(new Event('entry-closed'));closeEntry();if(posted)router.push('/?view=mine');},[closeEntry,router]);
   useEffect(()=>{
     const open=(event:Event)=>{const detail=(event as CustomEvent<{entry?:PostEntry;forPost?:string;notEaten?:boolean}>).detail;const value=detail?.entry;if(value&&['camera','text','drink','coffee'].includes(value)){setLoadFailed(false);setLoadAttempt(value=>value+1);setMenuOpen(false);setAttachment(value==='camera'&&typeof detail?.forPost==='string'?{postId:detail.forPost,notEaten:detail.notEaten===true}:null);setEntry(value);}};
     const close=()=>{setEntry(null);setAttachment(null);setMenuOpen(false);};

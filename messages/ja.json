@@ -580,6 +580,7 @@
     "noFoodFound": "この写真に食品は見つかりませんでした。",
     "addCaption": "記録するには説明を追加してください",
     "processingLabel": "処理中",
+    "workingOutNutrition": "栄養を計算しています…",
     "databaseBusy": "食品データベースが混み合っていました。自動的に再試行しています。",
     "processingTraffic": "処理中、混雑状況：{traffic}",
     "trafficLow": "低",

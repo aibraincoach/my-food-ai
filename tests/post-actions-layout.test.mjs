@@ -1,5 +1,5 @@
 import test from'node:test';import assert from'node:assert/strict';import fs from'node:fs';import vm from'node:vm';import ts from'typescript';
-function fixture(slides){
+function fixture(slides,status){
  const exports={},effects=[],widths=[],observers=[];let reads=0,width=390;
  const element={getBoundingClientRect(){reads++;return{width}}};
  const jsx=(type,props)=>{if(props?.ref)props.ref.current=element;return{type,props}};
@@ -16,8 +16,13 @@ function fixture(slides){
   if(name==='@/components/ui/Icon')return{Icon:'icon'};
   if(name==='@/lib/posts/save-optimistic')return{beginBookmark:x=>x,finishBookmark:x=>x};throw Error(name);
  }});
- exports.default({postId:'11111111-1111-4111-8111-111111111111',modelCommentId:null,fingerprint:null,slides});const cleanups=effects.map(fn=>fn());
- return{reads:()=>reads,observers,widths,resize:value=>{width=value;for(const o of observers)o.fn()},cleanup:()=>cleanups.forEach(fn=>fn?.())};
+ const tree=exports.default({status,postId:'11111111-1111-4111-8111-111111111111',modelCommentId:null,fingerprint:null,slides});const cleanups=effects.map(fn=>fn());
+ return{tree,reads:()=>reads,observers,widths,resize:value=>{width=value;for(const o of observers)o.fn()},cleanup:()=>cleanups.forEach(fn=>fn?.())};
 }
 test('one-slide post controls do not force layout or subscribe to width changes',()=>{const f=fixture(1);assert.equal(f.reads(),0);assert.equal(f.observers.length,0);f.cleanup()});
 test('multi-slide indicators measure initially, track resizes and disconnect',()=>{const f=fixture(3);assert.equal(f.reads(),1);assert.deepEqual(f.widths,[390]);f.resize(280);assert.equal(f.reads(),2);assert.deepEqual(f.widths,[390,280]);f.cleanup();assert.equal(f.observers[0].disconnected,true)});
+
+function nodes(node){if(!node||typeof node!=='object')return[];if(Array.isArray(node))return node.flatMap(nodes);return[node,...nodes(node.props?.children)];}
+for(const status of ['queued','processing','needs_input','failed','ready',undefined])test(`feedback appears only after ready: ${status}`,()=>{
+ const f=fixture(1,status);assert.equal(nodes(f.tree).some(n=>n.type==='thumbs'),status==='ready');const slot=nodes(f.tree).find(n=>'data-feedback-slot' in (n.props??{}));assert.ok(slot);assert.equal(slot.props.className,'w-[66px] shrink-0');f.cleanup();
+});

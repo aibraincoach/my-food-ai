@@ -580,6 +580,7 @@
     "noFoodFound": "No food found in this photo.",
     "addCaption": "Add a caption to log it",
     "processingLabel": "Processing",
+    "workingOutNutrition": "Working out the nutrition…",
     "databaseBusy": "The food database was busy. Retrying automatically.",
     "processingTraffic": "Processing, traffic {traffic}",
     "trafficLow": "low",
