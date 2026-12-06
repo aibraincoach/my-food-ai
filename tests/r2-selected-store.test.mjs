@@ -1,3 +1,4 @@
+import{boundedMediaResponse}from'../src/lib/media/store/bounded-response.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import ts from 'typescript';
 const path='owner/meal/0.jpg',cert={path,sha256:'a'.repeat(64),bytes:10,verified_at:'2026-12-06T08:00:00Z'};
 function fixture(data,error=null){const reads=[],signs=[];class MediaFailure extends Error{constructor(kind,message){super(message);this.kind=kind;}}const types={MediaFailure,mediaPathAllowed:(_p,path)=>/^owner\/meal\/[0-9]+[.]jpg$/.test(path)};const catalog={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/lib/media/verified-copy.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:catalog,require:n=>n==='server-only'?{}:types});const selected={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/lib/media/selected-store.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:selected,require:n=>n==='server-only'?{}:n==='./verified-copy'?catalog:types});let queries=0;const db={rpc:async(name,{p_paths})=>{assert.equal(name,'read_media_r2_copies');queries++;return{data:(Array.isArray(data)?data:data?[data]:[]).filter(row=>p_paths.includes(row.path)),error};}};const stores=Object.fromEntries(['r2','supabase'].map(kind=>[kind,{get:async()=>{reads.push(kind);return{data:null,error:new MediaFailure('missing',kind+' unavailable')};},signGet:async(_p,ttl)=>{signs.push({kind,ttl});return{data:{signedUrl:'https://example.invalid/signed'},error:null};}}]));const request=selected.selectedMediaForRequest(db,stores);return{db,stores,reads,signs,queryCount:()=>queries,...request};}
@@ -11,3 +12,12 @@ test('read and sign share one in-flight choice even when the catalog changes',as
 });
 
 test('twenty feed paths are resolved by one batch before reads and signing',async()=>{const paths=Array.from({length:20},(_,i)=>'owner/meal/'+i+'.jpg');const f=fixture(paths.map(path=>({...cert,path})));await f.prepare(paths);for(const path of paths){await f.read(path,{maxBytes:20,signal:AbortSignal.timeout(100)});await f.sign(path);}assert.equal(f.queryCount(),1);assert.equal(f.reads.length,20);assert.ok(f.reads.every(kind=>kind==='r2'));});
+
+test('both selected stores enforce real streaming byte bounds',async()=>{
+ for(const [certificate,kind]of[[null,'supabase'],[cert,'r2']]){
+  const f=fixture(certificate);let called=0;
+  f.stores[kind].get=async(_path,options)=>{called++;assert.equal(options.maxBytes,10);return boundedMediaResponse(new Response('a'.repeat(20)),options.maxBytes,options.signal,false);};
+  const result=await f.read(path,{maxBytes:10,signal:AbortSignal.timeout(1000)});
+  assert.equal(result.error,null);await assert.rejects(result.data.text(),/byte bound/);assert.equal(called,1);assert.deepEqual(f.reads,[]);
+ }
+});
