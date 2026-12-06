@@ -40,9 +40,6 @@
     "invalidReset": "That reset link is invalid or has expired. Request a new link.",
     "requestLink": "Request a new link",
     "savePassword": "Save password",
-    "providerContinue": "Continue with {provider}",
-    "lineLogin": "Log in with LINE",
-    "comingSoon": "Coming soon",
     "checkFailure": "The check could not be completed. Try again.",
     "captchaLead": "This site is protected by hCaptcha and its",
     "privacy": "Privacy Policy",
@@ -71,7 +68,6 @@
     "heroTitle": "Know the nutrition in your meals",
     "heroSupport": "Log with a photo, a few words or your voice.",
     "forgotPassword": "Forgot password?",
-    "providersSoon": "Other sign-in methods (coming soon)",
     "signInWithEmail": "Sign in with email"
   },
   "navigation": {

@@ -33,14 +33,9 @@
 .mfaAuth-emailFirst .mfaAuth-emailForm>div>div:has(>input){height:48px}
 .mfaAuth-labelLink{display:inline-flex;align-items:center;min-height:44px;margin:-14px 0;white-space:nowrap}
 .mfaAuth-accountLink{min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px}
-.mfaAuth-emailFirst .mfaAuth-providers{margin-top:auto;padding-top:8px}
-.mfaAuth-providerDivider{display:flex;align-items:center;gap:10px;margin-bottom:2px;white-space:nowrap;font-size:12px;line-height:16px}
-.mfaAuth-providerDivider::before,.mfaAuth-providerDivider::after{content:'';flex:1;height:1px;background:var(--color-line)}
-.mfaAuth-providers button:disabled{cursor:not-allowed}
 @media(min-width:1024px){
  .mfaAuth-mobileBrand{display:none}
  .mfaAuth-emailFirst .mfaAuth-form{padding:0;gap:12px}
- .mfaAuth-emailFirst .mfaAuth-providers{margin-top:12px}
 }
 
 .mfaAuth-form h1{word-break:keep-all;overflow-wrap:normal}

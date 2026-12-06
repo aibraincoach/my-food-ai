@@ -22,14 +22,12 @@ const signIn = read("src/app/(auth)/_components/EmailSignInForm.tsx");
 assert(signIn.includes('type="email"'), "sign-in has an email field");
 assert(signIn.includes('type="password"'), "sign-in has a password field");
 assert(read("src/app/(auth)/welcome/page.tsx").includes("/sign-up"), "sign-in links to sign-up");
-const providers=read('src/components/AuthProviders.tsx');
-const shared=read('src/components/ProviderButton.tsx');
 const welcome=read('src/app/(auth)/welcome/page.tsx');
-assert(welcome.includes('<AuthProviders'), 'Welcome contains the email form and shared provider choices');
-assert(providers.includes('provider="Facebook"'), 'Facebook is present in the shared choices');
-assert(shared.includes("t('comingSoon')") && read('messages/en.json').includes('Coming soon') && shared.includes("'button'") && shared.includes('disabled={!startAction}'), 'unconfigured providers are disabled with a visible coming-soon tag');
+assert(welcome.includes('<EmailSignInForm'), 'Welcome contains the working email form');
+assert(!existsSync(join(root,'src/components/AuthProviders.tsx')), 'dead provider row is deleted');
+assert(!existsSync(join(root,'src/components/ProviderButton.tsx')), 'dead disabled provider button is deleted');
 assert(!existsSync(join(root,'src/components/FacebookButton.tsx')), 'the replaced Facebook path is deleted');
-assert(!providers.includes('signInWithOAuth'), 'placeholder choices never start OAuth');
+assert(!welcome.includes('signInWithOAuth'), 'Welcome has no inactive OAuth action');
 assert(existsSync(join(root, "src/app/auth/callback/route.ts")), "OAuth/PKCE callback exists");
 assert(existsSync(join(root, "src/middleware.ts")), "auth middleware exists");
 

@@ -7,7 +7,7 @@ test('email sign-in is the first screen, with reset on the password label and cr
  const welcome=read('src/app/(auth)/welcome/page.tsx'),form=read('src/app/(auth)/_components/EmailSignInForm.tsx');
  assert.match(welcome,/<EmailSignInForm/);assert.match(welcome,/t\('signInWithEmail'\)/);
  assert.ok(welcome.indexOf('<EmailSignInForm')<welcome.indexOf('href="/sign-up"'));
- assert.ok(welcome.indexOf('href="/sign-up"')<welcome.indexOf('<AuthProviders'));
+ assert.doesNotMatch(welcome,/AuthProviders|providersSoon/);
  assert.match(form,/name="email"[^>]*autoComplete="email"/);assert.match(form,/autoComplete="current-password"/);
  assert.match(form,/labelAction=\{<Link href="\/reset-password"/);assert.match(form,/<HCaptcha/);
  assert.doesNotMatch(read('src/app/(auth)/sign-up/page.tsx'),/AuthProviders/);
