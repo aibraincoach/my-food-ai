@@ -1,4 +1,4 @@
-import {userMediaStore} from '@/lib/media/store/supabase';
+import {userWriteMediaStore,mediaDualWriteEnabled} from '@/lib/media/store/write-server';
 import {NextResponse} from 'next/server';
 import {createClient} from '@/lib/supabase/server';
 import {
@@ -9,13 +9,16 @@ import {
   readAvatarUpload,
 } from '@/lib/profile/avatar';
 
+export const maxDuration = 300;
+
 async function removeStoredAvatar(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string,
   mediaId: string,
 ) {
   const paths = AVATAR_VARIANTS.map(variant => avatarStoragePath(userId, mediaId, variant));
-  await userMediaStore(supabase,userId).remove(paths);
+  const removed=await (await userWriteMediaStore(supabase,userId)).remove(paths);
+  if(removed.error&&mediaDualWriteEnabled())throw removed.error;
 }
 
 export async function POST(request: Request) {
@@ -41,9 +44,9 @@ export async function POST(request: Request) {
     for (const variant of AVATAR_VARIANTS) {
       const body = await encodeAvatarWebp(source, variant);
       const path = avatarStoragePath(user.id, mediaId, variant);
-      const {error} = await userMediaStore(supabase,user.id).put(path, body, {
+      const {error} = await (await userWriteMediaStore(supabase,user.id)).put(path, body, {
         contentType: 'image/webp',
-        upsert: true,
+        upsert: !mediaDualWriteEnabled(),
       });
       if (error) throw error;
     }
@@ -79,9 +82,11 @@ export async function DELETE() {
   if (error) return NextResponse.json({message_code: "route_0c82f1c92275"}, {status: 503});
 
   await removeStoredAvatar(supabase, user.id, mediaId);
-  const listed = await userMediaStore(supabase,user.id).list(avatarStoragePrefix(user.id, mediaId), {limit: 100});
+  const listed = await (await userWriteMediaStore(supabase,user.id)).list(avatarStoragePrefix(user.id, mediaId), {limit: 100});
+  if(listed.error&&mediaDualWriteEnabled())throw listed.error;
   if (listed.data?.entries.length) {
-    await userMediaStore(supabase,user.id).remove(listed.data.entries.map(row => `${avatarStoragePrefix(user.id, mediaId)}/${row.name}`));
+    const removed=await (await userWriteMediaStore(supabase,user.id)).remove(listed.data.entries.map(row => `${avatarStoragePrefix(user.id, mediaId)}/${row.name}`));
+    if(removed.error&&mediaDualWriteEnabled())throw removed.error;
   }
 
   return NextResponse.json({ok: true});

@@ -2,6 +2,8 @@
 // (including GPS) and bakes in orientation. Two JPEGs per shot: the
 // original capped at 4096px on the long side, and a 1920px feed copy.
 
+import {ORIGINAL_PHOTO_LONG_SIDE} from './photo-limits';
+
 export interface ReencodedShot {
   original: Blob;
   feed: Blob;
@@ -10,7 +12,6 @@ export interface ReencodedShot {
   height: number;
 }
 
-const ORIGINAL_LONG_SIDE = 4096;
 const FEED_LONG_SIDE = 1920;
 
 function drawScaled(img: HTMLImageElement, longSide: number): HTMLCanvasElement {
@@ -54,7 +55,7 @@ export async function reencodeShot(file: File): Promise<ReencodedShot> {
       el.onerror = () => reject(new Error("reencode: could not decode image."));
       el.src = url;
     });
-    const originalCanvas = drawScaled(img, ORIGINAL_LONG_SIDE);
+    const originalCanvas = drawScaled(img, ORIGINAL_PHOTO_LONG_SIDE);
     const original = await toJpeg(originalCanvas);
     const feed = Math.max(img.naturalWidth, img.naturalHeight) <= FEED_LONG_SIDE
       ? original : await toJpeg(drawScaled(img, FEED_LONG_SIDE));

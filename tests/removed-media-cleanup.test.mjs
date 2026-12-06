@@ -11,7 +11,7 @@ function fixture(claimed=[],rebuilt=true){const calls=[];const db=createClient('
 const job=(overrides={})=>({id:'job',post_id:null,payload:{owner_id:owner,deleted_post_id:post,removed_media_id:media,exact:true,paths,...overrides}});
 test('removed-photo cleanup removes exactly its original/feed pair and all versioned derivatives and does not list the meal prefix',async()=>{
  const {db,calls}=fixture();await cleanup(db,job());
- assert.equal(calls.length,2);assert.ok(calls[0].query.get('or').includes(`id.eq.${media}`));assert.deepEqual(JSON.parse(calls[1].body).prefixes,[...paths,...sizes.map(w=>paths[0].replace('.jpg',`.sharp-v1-${w}.webp`))]);
+ assert.equal(calls.length,2);assert.ok(calls[0].query.get('or').includes(`id.eq.${media}`));assert.deepEqual(JSON.parse(calls[1].body).prefixes,[...paths,...sizes.map(w=>paths[0].replace('.jpg',`.sharp-v1-${w}.webp`)),...[320,640,1600].map(w=>paths[0].replace('.jpg',`.sharp-v2-${w}.webp`))]);
 });
 test('a path claimed by another media row is never deleted',async()=>{
  const {db,calls}=fixture([{id:'new-claim'}]);await cleanup(db,job());assert.equal(calls.length,1);
