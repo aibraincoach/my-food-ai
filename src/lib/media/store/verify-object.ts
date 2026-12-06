@@ -17,8 +17,15 @@ export async function verifyMediaObject(store: MediaStore,expected: MediaObjectE
     || expected.bytes>MAX_ORIGINAL_PHOTO_BYTES || !/^[a-f0-9]{64}$/.test(expected.sha256)) return fail('invalid media verification expectation');
   try {
     signal.throwIfAborted();
-    const result=await store.get(expected.path,{maxBytes:expected.bytes,signal});
+    const result=await store.get(expected.path,{maxBytes:MAX_ORIGINAL_PHOTO_BYTES,signal});
     if(result.error) return {data:null,error:new MediaFailure(result.error.kind,`${side} media verification read failed`,{statusCode:result.error.statusCode,cause:result.error})};
+    // The transport cap bounds any legitimate original, not the attempted
+    // write's size: otherwise a larger immutable winner looks like I/O failure.
+    const declared=result.data.headers.get('content-length'),encoded=result.data.headers.get('content-encoding');
+    if(!encoded&&declared!==null&&/^\d+$/.test(declared)&&Number.isSafeInteger(Number(declared))&&Number(declared)!==expected.bytes){
+      await result.data.body?.cancel();
+      return {data:null,error:new MediaObjectMismatch(`${side} media verification declared bytes differ from server bytes`)};
+    }
     if(!result.data.body) return fail('media verification has no body');
     const reader=result.data.body.getReader(),hash=createHash('sha256');let size=0;
     const abort=()=>{void reader.cancel(signal.reason).catch(()=>{});};

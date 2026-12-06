@@ -74,3 +74,13 @@ test('existing immutable bytes that differ are a permanent conflict, while read 
  const {isRetriable}=await import('../src/lib/worker/errors.ts');const f=fixture();await f.store.put(path,body('photo'),options);const conflict=await f.store.put(path,body('other'),options);assert.equal(conflict.error.kind,'exists');assert.equal(conflict.error.status,409);assert.equal(isRetriable(conflict.error),false);
  f.faults.primaryGet=true;const readFailure=await f.store.put(path,body('photo'),options);assert.equal(readFailure.error.status,503);assert.equal(isRetriable(readFailure.error),true);
 });
+
+test('bounded backend classifies longer, shorter prefix and same-size different existing bytes as permanent conflicts',async()=>{
+ const {boundedMediaResponse}=await import('../src/lib/media/store/bounded-response.ts');
+ for(const [stored,attempted] of [['original-long','x'],['prefix','prefix-longer'],['photo','other']]){
+  const f=fixture();f.primaryObjects.set(path,Buffer.from(stored));f.mirrorObjects.set(path,Buffer.from(stored));
+  const read=objects=>async(key,{maxBytes,signal})=>boundedMediaResponse(new Response(objects.get(key),{headers:{'content-length':String(objects.get(key).length)}}),maxBytes,signal,false);
+  f.primary.get=read(f.primaryObjects);f.mirror.get=read(f.mirrorObjects);
+  const result=await f.store.put(path,body(attempted),options);assert.equal(result.error.kind,'exists',stored+' / '+attempted);assert.equal(result.error.status,409);assert.equal(f.primaryObjects.get(path).toString(),stored);
+ }
+});
