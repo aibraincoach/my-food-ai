@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "predev": "node scripts/build-tokens.mjs",
-    "prebuild": "node scripts/build-tokens.mjs && npm run check:messages",
+    "prebuild": "node scripts/render-auth-brand.mjs --check && node scripts/build-tokens.mjs && npm run check:messages",
     "test:db": "node scripts/test.mjs --db",
     "check": "node --env-file=.env.local scripts/check.mjs",
     "test": "node scripts/test.mjs",

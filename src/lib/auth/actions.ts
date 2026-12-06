@@ -1,4 +1,5 @@
 "use server";
+import {SITE_URL} from '@/lib/brand';
 import {getTranslations} from 'next-intl/server';
 import {headers} from 'next/headers';
 import {authRedirectOrigin} from '@/lib/auth/redirect-origin';
@@ -30,7 +31,7 @@ export async function signUp(_previous:SignUpState, formData: FormData): Promise
   const failure=(error:string):SignUpState=>({error,email,handle});
   if (!pendingHandle(handle)) return failure(t('handleLength'));
   const origin = authRedirectOrigin((await headers()).get('origin'));
-  if (!origin) return failure(t('signupFailure'));
+  if (!origin) return failure(t('openAppForEmail',{site:SITE_URL}));
   const captchaToken = formData.get("h-captcha-response");
   const options = {
     data: {pending_handle: handle},

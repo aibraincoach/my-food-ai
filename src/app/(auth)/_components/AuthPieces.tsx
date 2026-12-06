@@ -1,3 +1,4 @@
+import {APP_NAME} from '@/lib/brand';
 import {useTranslations} from 'next-intl';
 import Link from 'next/link';
 import type {ReactNode} from 'react';
@@ -19,5 +20,5 @@ export function AuthErrorBanner({children}:{children:ReactNode}){
 }
 
 export function AuthBrand(){
- return <div className="mfaAuth-mobileBrand"><BrandMark size={28}/><span>My Food AI</span></div>;
+ return <div className="mfaAuth-mobileBrand"><BrandMark size={28}/><span>{APP_NAME}</span></div>;
 }

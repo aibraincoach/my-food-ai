@@ -13,12 +13,14 @@ const PROTECTED = ["/", "/search", "/days", "/profile", "/posts", "/social", "/n
 export async function middleware(request: NextRequest) {
   request.headers.delete(VERIFIED_USER_HEADER);
   request.headers.delete('x-mfa-shell-locale');
+  // Never trust a caller-supplied canonical path.
+  request.headers.set('x-mfa-app-path', request.nextUrl.pathname);
   // Only the anonymous worker shell accepts this explicit, non-credential
   // override. Return before constructing Auth or reading account data.
-  if (request.nextUrl.pathname === '/shell' || request.nextUrl.pathname === '/welcome') {
+  if (['/shell', '/welcome', '/sign-in', '/sign-up', '/reset-password', '/new-password'].includes(request.nextUrl.pathname)) {
     const locale = request.nextUrl.searchParams.get('lang');
     const headers = new Headers(request.headers);
-    if (isLocale(locale)) headers.set('x-mfa-shell-locale', locale);
+    if (['/shell', '/welcome'].includes(request.nextUrl.pathname) && isLocale(locale)) headers.set('x-mfa-shell-locale', locale);
     return NextResponse.next({request: {headers}});
   }
   const publicLocale=request.nextUrl.pathname==='/'?request.nextUrl.searchParams.get('lang'):null;
@@ -98,5 +100,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/shell", "/welcome", "/", "/search/:path*", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/notifications/:path*", "/people/:path*", "/admin/:path*", "/choose-handle"],
+  matcher: ["/shell", "/welcome", "/sign-in", "/sign-up", "/reset-password", "/new-password", "/", "/search/:path*", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/notifications/:path*", "/people/:path*", "/admin/:path*", "/choose-handle"],
 };

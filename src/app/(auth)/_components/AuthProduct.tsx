@@ -1,3 +1,4 @@
+import {APP_NAME} from '@/lib/brand';
 import {useLocale,useTranslations} from 'next-intl';
 import {BrandMark} from '@/components/BrandMark';
 import {ResultsCard} from '@/components/ResultsCard';
@@ -6,7 +7,7 @@ import './AuthShell.css';
 export function AuthProduct(){
  const t=useTranslations('auth'),locale=useLocale(),tc=useTranslations('card'),tn=useTranslations('nutrition');
   return <div className="mfaAuth-intro">
-    <div className="mfaAuth-brand"><span className="mfaAuth-mark"><BrandMark size={32}/></span><span>My Food AI</span></div>
+    <div className="mfaAuth-brand"><span className="mfaAuth-mark"><BrandMark size={32}/></span><span>{APP_NAME}</span></div>
     <div className="mfaAuth-content">
       <figure className="mfaAuth-sample">
         <div className="mfaAuth-sampleFrame">
