@@ -31,4 +31,15 @@ create policy media_r2_copy_service_delete on public.media_r2_copy
 drop policy media_owner_update on storage.objects;
 drop policy media_avatar_update on storage.objects;
 comment on table public.media_r2_copy is 'Verified R2 bytes for an immutable media path. Service only. Read access checks precede store selection; absence selects Supabase, errors never fall back.';
+-- POST body lookup avoids placing object paths in a long query URL.
+create function public.read_media_r2_copies(p_paths text[]) returns setof public.media_r2_copy
+language plpgsql stable security invoker set search_path=public,pg_temp as $$
+begin
+ if p_paths is null or cardinality(p_paths)>1000 or array_position(p_paths,null) is not null then
+  raise exception 'Invalid media copy lookup' using errcode='22023';
+ end if;
+ return query select c.* from public.media_r2_copy c where c.path=any(p_paths);
+end $$;
+revoke all on function public.read_media_r2_copies(text[]) from public,anon,authenticated,service_role;
+grant execute on function public.read_media_r2_copies(text[]) to service_role;
 commit;
