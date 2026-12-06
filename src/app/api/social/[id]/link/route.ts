@@ -1,3 +1,4 @@
+import {authRedirectOrigin} from '@/lib/auth/redirect-origin';
 import {createClient} from '@/lib/supabase/server';
 import {createAdminClient} from '@/lib/supabase/admin';
 import {isUuid} from '@/lib/posts/items';
@@ -6,8 +7,10 @@ import {encryptShareSecret,decryptShareSecret} from '@/lib/sharing/link-crypto';
 export const maxDuration=20;
 const fail=(status:number)=>new Response(null,{status,headers:LINK_HEADERS});
 async function context(request:Request,params:Promise<{id:string}>){
+ // Reuse the app's exact trusted-origin list. Framework/proxy URL hosts may
+ // differ from the browser's public host; never trust forwarded host headers.
  const origin=request.headers.get('origin');
- if((request.method!=='GET'&&!origin)||(origin&&origin!==new URL(request.url).origin)||request.headers.get('sec-fetch-site')==='cross-site')return null;
+ if((request.method!=='GET'&&!origin)||(origin&&!authRedirectOrigin(origin))||request.headers.get('sec-fetch-site')==='cross-site')return null;
  const {id}=await params;if(!isUuid(id))return null;
  const db=await createClient(AbortSignal.timeout(8000)),{data:{user},error}=await db.auth.getUser();if(error||!user)return null;
  // Check the verified session and ownership through RLS before constructing a
