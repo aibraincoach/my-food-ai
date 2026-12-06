@@ -1,3 +1,5 @@
+import {createAdminClient} from "@/lib/supabase/admin";
+import {ensureInitialProfile} from "@/lib/auth/initial-profile";
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
@@ -28,7 +30,16 @@ export async function GET(request: NextRequest) {
         new URL(`/welcome?error=${encodeURIComponent("Sign-in failed. Try again.")}`, request.url)
       );
     }
-    const response = NextResponse.redirect(new URL("/", request.url));
+    let destination='/';
+    try {
+      const {data:{user},error:identityError}=await supabase.auth.getUser();
+      if(identityError||!user)throw new Error('Session could not be verified');
+      const profile=await ensureInitialProfile(createAdminClient(),user.id);
+      if(profile.created)destination='/first-meal';
+    }catch{
+      destination='/welcome?error='+encodeURIComponent('Your account could not be prepared. Try signing in again.');
+    }
+    const response = NextResponse.redirect(new URL(destination, request.url));
     for (const { name, value, options } of cookieStore) {
       response.cookies.set(name, value, options);
     }
