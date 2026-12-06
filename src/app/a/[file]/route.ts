@@ -13,6 +13,6 @@ export async function GET(request:Request,{params}:{params:Promise<{file:string}
   if(profile.error)return fail(503);if(!profile.data)return fail(404);
   const image=await serviceMediaStore(db).download(avatarStoragePath(profile.data.id,match[1],256));
   if(image.error||!image.data)return fail(404);
-  return new Response(await image.data.arrayBuffer(),{headers:{'Content-Type':'image/webp','Cache-Control':'public, max-age=86400, immutable','X-Content-Type-Options':'nosniff'}});
+  return new Response(await image.data.arrayBuffer(),{headers:{'Content-Type':'image/webp','X-Robots-Tag':'noindex, nofollow','Cache-Control':'public, max-age=86400, immutable','X-Content-Type-Options':'nosniff'}});
  }catch{return fail(503);}
 }

@@ -48,7 +48,7 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
   const photos: {post: DayPost; path: string}[] = [];
   for (let offset = 0; ; offset += 100) {
     const { data, error } = await supabase.from("posts")
-      .select(`id,caption,eaten_at,status,post_media(id,storage_path,position,photo_secret),current_post_items(${CURRENT_ITEM_COLUMNS},created_at,item_nutrition(${CURRENT_NUTRITION_BASE_COLUMNS}))`).is("deleted_at", null)
+      .select(`id,caption,eaten_at,visibility,status,post_media(id,storage_path,position,photo_secret),current_post_items(${CURRENT_ITEM_COLUMNS},created_at,item_nutrition(${CURRENT_NUTRITION_BASE_COLUMNS}))`).is("deleted_at", null)
       .eq("user_id", userId).in("status", LOGGED_STATUSES).gte("eaten_at", lower).lt("eaten_at", upper)
       .eq("post_media.kind", "photo").order("position", { referencedTable: "post_media", ascending: true })
       .limit(1, { referencedTable: "post_media" })
@@ -69,7 +69,7 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
       const shot = row.post_media?.[0] as {id?: string; storage_path?: string; photo_secret?: string | null} | undefined;
       const path = shot?.storage_path;
       // Photo identities are stable; only legacy result cards need signing.
-      if (shot?.id && path && !path.endsWith("/card.png")) post.photoUrl = shot.photo_secret ? publicPhotoUrl(shot.id, shot.photo_secret, 640) : smallFeedPhotoUrl(userId, row.id, shot.id);
+      if (shot?.id && path && !path.endsWith("/card.png")) post.photoUrl = row.visibility==='everyone'&&shot.photo_secret ? publicPhotoUrl(shot.id, shot.photo_secret, 640) : smallFeedPhotoUrl(userId, row.id, shot.id);
       else if (path?.endsWith("/card.png")) photos.push({post, path});
       const day = groups.get(date);
       if (day) { day.totals = day.posts.length ? sumNutrition([day.totals, post.totals]) : post.totals; day.posts.push(post); }
