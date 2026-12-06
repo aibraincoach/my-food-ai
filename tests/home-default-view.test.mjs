@@ -12,7 +12,7 @@ import {createTranslator} from 'next-intl';
 import * as socialRead from '../src/lib/social/read.ts';
 const compile=file=>ts.transpileModule(readFileSync(new URL(file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
 const homeCode=compile('../src/app/(tabs)/page.tsx'),tabsCode=compile('../src/components/social/FeedTabs.tsx');
-function fixture(locale,meals,{failed=false,real=false,deferred=false}={}){
+function fixture(locale,meals,{failed=false,real=false,deferred=false,headerAfterRead=false}={}){
  const requests=[],messages=JSON.parse(readFileSync(new URL(`../messages/${locale}.json`,import.meta.url),'utf8'));
  const translator=namespace=>createTranslator({locale,messages,namespace,onError:error=>{throw error;}});
  const jsx=(type,props)=>({type,props:props??{}}),runtime=real?realRuntime:{jsx,jsxs:jsx,Fragment:'Fragment'};
@@ -27,7 +27,14 @@ function fixture(locale,meals,{failed=false,real=false,deferred=false}={}){
   assert.equal(url.pathname,'/rest/v1/rpc/read_social_cards');requests.push({url,method,body:JSON.parse(init.body)});
   await pending;if(failed)return Response.json({message:'Unavailable'},{status:503});return Response.json(cards);
  }}});
- const exports={};vm.runInNewContext(homeCode,{exports,Date,Promise,AbortSignal,setTimeout,clearTimeout,console:{info(){}},require(name){
+ let code=homeCode;
+ if(headerAfterRead){
+  const source=readFileSync(new URL('../src/app/(tabs)/page.tsx',import.meta.url),'utf8'),needle='  const {post,view}=await searchParams;';
+  assert.ok(source.includes(needle),'red injection must match the actual Home entry');
+  // In-memory scratch copy: force the header behind the pending database read.
+  code=ts.transpileModule(source.replace(needle,needle+'\n  if(!view)await homeFollowingRead();'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
+ }
+ const exports={};vm.runInNewContext(code,{exports,Date,Promise,AbortSignal,setTimeout,clearTimeout,console:{info(){}},require(name){
   if(name==='react/jsx-runtime')return runtime;if(name==='react')return{cache,Suspense:real?React.Suspense:'Suspense'};
   if(name==='@/lib/brand')return{APP_NAME:'No Excuses Food App'};
   if(name==='@/lib/social/read')return socialRead;
@@ -39,6 +46,7 @@ function fixture(locale,meals,{failed=false,real=false,deferred=false}={}){
   if(name==='next/headers')return{cookies:async()=>({get:()=>undefined}),headers:async()=>({get:()=>null})};
   if(name==='@/lib/posts/days')return{validZone:()=> 'UTC'};
   if(name==='@/lib/posts/home-today')return{readToday:async()=>null};
+  if(name==='@/components/DesktopWorkspace'||name==='@/components/DesktopHomeFrame')return{default:real?({children,today,detail})=>React.createElement(React.Fragment,null,children,today,detail):name};
   if(name.startsWith('@/components/')||name==='next/link'){const component=real?()=>null:name;return{default:component,BrandMark:component,CachedFeedFallback:component};}
   if(name.startsWith('@/lib/'))return{};
   throw Error(name);
@@ -69,15 +77,23 @@ for(const failure of ['error','invalid response'])test(`Home keeps own meals ava
  const f=fixture('en',failure==='error'?0:null,{failed:failure==='error'}),shell=await f.render({searchParams:Promise.resolve({})}),tree=await choose(f,shell);
  assert.equal(find(tree,node=>node.type===f.tabs).props.view,'mine');assert.equal(f.requests.length,1);
 });
-for(const locale of ['en','ja'])test(`${locale}: first streamed HTML has a header and neutral tabs before the read resolves`,async()=>{
- const f=fixture(locale,1,{real:true,deferred:true}),output=new PassThrough();let html='',failure;
+async function assertStreamingChoice(f,timeout=5000){
+ const output=new PassThrough();let html='',failure;
  let shellReady;const firstShell=new Promise(resolve=>{shellReady=resolve;});
  output.on('data',chunk=>{html+=chunk.toString();if(html.includes('data-feed-choice-pending'))shellReady();});
  const ended=new Promise((resolve,reject)=>{output.once('end',resolve);output.once('error',reject);});
  const stream=renderToPipeableStream(React.createElement(f.render,{searchParams:Promise.resolve({})}),{onShellReady(){stream.pipe(output);},onError(error){failure=error;}});
- const timer=setTimeout(()=>{output.destroy(Error('stream timeout'));stream.abort();},5000);
+ const timer=setTimeout(()=>{output.destroy(Error('stream timeout'));stream.abort();},timeout);
  try{
   await Promise.race([firstShell,ended.then(()=>{throw Error('stream ended before neutral fallback');})]);assert.match(html,/<header/);assert.doesNotMatch(html,/aria-current="page"/);assert.match(html,/data-feed-choice-pending/);
   f.release();await ended;assert.equal(failure,undefined);assert.match(html,/aria-current="page"/);assert.equal(f.requests.length,1);
  }finally{clearTimeout(timer);f.release();stream.abort();output.destroy();}
+}
+for(const locale of ['en','ja'])test(`${locale}: first streamed HTML has a header and neutral tabs before the read resolves`,async()=>{
+ await assertStreamingChoice(fixture(locale,1,{real:true,deferred:true}));
+});
+for(const locale of ['en','ja'])test(`${locale}: streaming guard rejects a header moved after the await`,async()=>{
+ const f=fixture(locale,1,{real:true,deferred:true,headerAfterRead:true});
+ await assert.rejects(assertStreamingChoice(f,250),/stream timeout|stream ended before neutral fallback/);
+ assert.equal(f.requests.length,1,'red injection must actually reach the pending read');
 });
