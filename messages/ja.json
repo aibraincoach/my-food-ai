@@ -658,7 +658,6 @@
     "wineAlcoholUnknown": "アルコール度数は不明です",
     "wineNotesSource": "特徴の出典",
     "share": {
-      "followers": "フォロワー",
       "loading": "読み込み中…",
       "sharedMeal": "共有された食事",
       "shareMeal": "食事を共有",
@@ -1538,6 +1537,7 @@
     "personTitle": "@{handle}",
     "notificationLabel": "{title} · {pending}",
     "joinToFollow": "登録してフォローする",
-    "signIn": "ログイン"
+    "signIn": "ログイン",
+    "followers": "フォロワー"
   }
 }

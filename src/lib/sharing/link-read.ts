@@ -1,9 +1,9 @@
 import 'server-only';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {createAdminClient} from '@/lib/supabase/admin';
-import type {CardNutritionItem} from '@/lib/posts/feed';
+import type {CardItem} from '@/lib/pipeline/card-data';
 import {validShareSecret,shareSecretHash,linkLookupKeys} from './capability';
-export type LinkMeal={id:string;caption:string;eaten_at:string;show_name:boolean;handle:string|null;avatar_url:string|null;photos:{media_id:string;width:number|null;height:number|null}[];items:CardNutritionItem[]};
+export type LinkMeal={id:string;caption:string;eaten_at:string;show_name:boolean;handle:string|null;avatar_url:string|null;photos:{media_id:string;width:number|null;height:number|null}[];items:CardItem[]};
 export type LinkRead={status:200;meal:LinkMeal;db:SupabaseClient}|{status:404|429|503};
 /** A separate, service-only capability path. Never calls the Everyone RPC. */
 export async function readLinkMeal(request:Request,secret:string,db?:SupabaseClient,countLookup=true):Promise<LinkRead>{
