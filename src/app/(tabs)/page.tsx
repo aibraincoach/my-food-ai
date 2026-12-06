@@ -161,16 +161,29 @@ async function HomeBell(){
  if(!result||result.error){const t=await getTranslations('social');return <Link href="/notifications" role="status" className="min-h-tap max-w-[160px] text-meta text-muted">{t('loadFailed')}</Link>;}
  return <NotificationBell count={(result.data??[]).filter((r:{direction:string;status:string})=>r.direction==='incoming'&&r.status==='pending').length}/>;
 }
+// The choice and Following body share this one request-scoped projection.
+const homeFollowingRead=cache(async()=>{
+ const{db,user}=await homeReader();if(!user)return [];
+ return readSocialCards(db,{limit:21});
+});
 async function HomeFollowing(){
- await connection();const{db,user}=await homeReader();if(!user)return null;
- const rows=await readSocialCards(db,{limit:21}),cards=rows.slice(0,20),last=cards.at(-1);
+ await connection();const rows=await homeFollowingRead(),cards=rows.slice(0,20),last=cards.at(-1);
  return <SocialFeed key={JSON.stringify(cards)} initial={cards} next={rows.length>20&&last?encodeFeedCursor({id:last.id,eaten_at:last.eaten_at}):null}/>;
 }
+async function HomeDefaultFeed(){
+ await connection();let rows;
+ try{rows=await homeFollowingRead();}catch{return homeFeedView(true);}
+ return homeFeedView(rows.length===0);
+}
+function FeedChoicePending(){return <div aria-busy data-feed-choice-pending className="px-screen-x pb-3 pt-1"><div className="h-[42px] rounded-[13px] bg-card"/></div>;}
 export default async function Home({searchParams}:{searchParams:Promise<{post?:string;view?:string}>}) {
   const {post,view}=await searchParams;
-  const mine=view==='mine';
   return <DesktopWorkspace width={844} detail={post?<Suspense key={post} fallback={<PostOpenFrame id={post} desktopModal/>}><PostDetail id={post} desktopModal/></Suspense>:undefined}><DesktopHomeFrame today={<Suspense fallback={<DesktopToday placeholder/>}><HomeToday/></Suspense>}><CleanFreshMarker />
     <header className="desktop:hidden sticky top-0 z-20 flex h-top-safe items-center bg-surface pl-screen-x pr-3"><div className="flex flex-1 items-center gap-2.5"><BrandMark size={28}/><h1 className="text-[16px] font-semibold tracking-[-0.2px]">{APP_NAME}</h1></div><Suspense fallback={null}><HomeBell/></Suspense></header>
+    {view==='mine'||view==='following'?homeFeedView(view==='mine'):<Suspense fallback={<FeedChoicePending/>}><HomeDefaultFeed/></Suspense>}
+  </DesktopHomeFrame></DesktopWorkspace>;
+}
+function homeFeedView(mine:boolean){return <>
     <FeedTabs view={mine?'mine':'following'}/>
     {!mine?<Suspense fallback={null}><HomeFollowing/></Suspense>:<>
     <NeedsInputStrip />
@@ -181,7 +194,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{post?:s
       <Suspense fallback={null}><HomeFirstPhoto /></Suspense>
       <Suspense fallback={null}><HomeFeed /></Suspense>
     </div>
-  </>}</DesktopHomeFrame></DesktopWorkspace>;
+  </>}</>;
 }
 
 const HOME_FEED_STYLES = `[data-home-feed]:has([data-server-feed-ready], [data-feed-client-ready]) > [data-cached-feed] { display: none; }
