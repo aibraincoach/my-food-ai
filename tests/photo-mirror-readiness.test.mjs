@@ -1,3 +1,5 @@
+import * as workerErrors from '../src/lib/worker/errors.ts';
+import * as uploadWindow from '../src/lib/media/upload-window.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -7,15 +9,16 @@ import {isOwnedPhotoPath} from '../src/lib/media/paths.ts';
 import {withJobPhotos,loadPhoto,coalescePhotoMirrorWork} from '../src/lib/pipeline/photo-loader.ts';
 const source=ts.transpileModule(readFileSync(new URL('../src/lib/pipeline/photo-mirror.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const owner='11111111-1111-4111-8111-111111111111',post='22222222-2222-4222-8222-222222222222',path=`${owner}/${post}/0.jpg`,sha='a'.repeat(64);
-function fixture({enabled=true,revision=null,failWidth,failMarker=false,foreign=false,existing=false}={}){
+function fixture({enabled=true,revision=null,failWidth,failMarker=false,foreign=false,existing=false,missing=false,createdAt=new Date().toISOString()}={}){
  const events=[],photos=[{id:'photo',storage_path:foreign?'foreign/post/0.jpg':path,mirror_revision:revision}];
- const admin={from(table){const query={select(){return query;},eq(){return query;},order(){return query;},limit(){return query;},maybeSingle:async()=>({data:{user_id:owner},error:null}),update(value){events.push(['marker',value.mirror_revision]);query.saved=true;return query;},then(resolve){return Promise.resolve(query.saved?{data:failMarker?[]:[{id:'photo'}],error:null}:{data:photos,error:null}).then(resolve);}};return query;}};
+ const admin={from(table){const query={select(){return query;},eq(){return query;},order(){return query;},limit(){return query;},maybeSingle:async()=>({data:{user_id:owner,created_at:createdAt},error:null}),update(value){events.push(['marker',value.mirror_revision]);query.saved=true;return query;},then(resolve){return Promise.resolve(query.saved?{data:failMarker?[]:[{id:'photo'}],error:null}:{data:photos,error:null}).then(resolve);}};return query;}};
  const exports={};vm.runInNewContext(source,{exports,Uint8Array,Buffer,AbortSignal,Error,require(name){
   if(name==='@/lib/media/paths')return{isOwnedPhotoPath};
   if(name==='@/lib/media/store/write-server')return{mediaDualWriteEnabled:()=>enabled,serviceWriteMediaStore:async()=>({get:async()=>existing?{data:new Response('RIFFold-WEBPbytes'),error:null}:{data:null,error:{kind:'missing'}},put:async(key)=>{events.push(['copy',key]);return{error:key.includes(String(failWidth))?Error('mirror unavailable'):null};}}),mirrorLoadedOriginal:async(_db,key,bytes)=>{events.push(['original',key,bytes.length]);return sha;}};
-  if(name==='./photo-loader')return{coalescePhotoMirrorWork,loadPhoto:async()=>{events.push(['load']);return{data:new Blob(['jpeg']),error:null};}};
+  if(name==='./photo-loader')return{coalescePhotoMirrorWork,loadPhoto:async()=>{events.push(['load']);return missing?{data:null,error:{message:'Object not found',statusCode:'404'}}:{data:new Blob(['jpeg']),error:null};}};
   if(name==='@/lib/media/photo-variants')return{photoVariantSourceWidth:async()=>1600,validatePhotoVariant:async()=>{},PHOTO_VARIANT_WIDTHS:[320,640,1600],buildPhotoVariants:async()=>{if(existing)assert.fail('regenerated immutable existing copies');return [320,640,1600].map(targetWidth=>({targetWidth,bytes:new Uint8Array([1])}));},photoVariantPath:(key,width)=>key.replace('.jpg',`.sharp-v2-${width}.webp`)};
-  if(name==='@/lib/worker/errors')return{ioError:(message,cause)=>Error(message,{cause})};
+  if(name==='@/lib/worker/errors')return workerErrors;
+  if(name==='@/lib/media/upload-window')return uploadWindow;
   throw Error(name);
  }});
  return{events,admin,run:()=>exports.ensureMirroredPostPhotos(admin,post)};
@@ -47,4 +50,9 @@ test('an active mirror outage blocks model work and markReady before any ready R
  let ran=false,rpcs=0;const q={select(){return q;},eq(){return q;},order(){return q;},limit(){return q;},then(resolve){return Promise.resolve({data:null,error:{message:'mirror state unavailable'},status:503}).then(resolve);}};
  const admin={from(table){assert.equal(table,'post_media');return q;},rpc(){rpcs++;assert.fail('readiness proceeded despite mirror failure');}};
  try{await assert.rejects(runJob(admin,{id:'job',kind:'analyze',post_id:post,payload:{}},{analyze:async()=>{ran=true;}}),error=>error.status===503);assert.equal(ran,false);await assert.rejects(markReady(post,admin,'job'),error=>error.status===503);assert.equal(rpcs,0);}finally{if(previous===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=previous;}
+});
+
+test('missing original uses the existing upload grace and never certifies readiness',async()=>{
+ const fresh=fixture({missing:true,createdAt:new Date(Date.now()-1000).toISOString()});await assert.rejects(fresh.run,error=>workerErrors.isRetriable(error));assert.deepEqual(fresh.events.map(e=>e[0]),['load']);
+ const old=fixture({missing:true,createdAt:new Date(Date.now()-uploadWindow.UPLOAD_GRACE_MS-1000).toISOString()});await assert.rejects(old.run,error=>!workerErrors.isRetriable(error));assert.deepEqual(old.events.map(e=>e[0]),['load']);
 });
