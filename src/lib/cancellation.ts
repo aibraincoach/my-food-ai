@@ -11,7 +11,14 @@ function subscribe(source: AbortSignal, callback: Subscription): () => void {
       sources.delete(source);
       const pending = [...callbacks];
       callbacks.clear();
-      for (const notify of pending) notify(source.reason);
+      let failed = false;
+      let firstError: unknown;
+      for (const notify of pending) {
+        try { notify(source.reason); }
+        catch (error) { if (!failed) { failed = true; firstError = error; } }
+      }
+      // A failing consumer must not prevent the rest from receiving cancellation.
+      if (failed) throw firstError;
     };
     entry = {callbacks, listener};
     sources.set(source, entry);
