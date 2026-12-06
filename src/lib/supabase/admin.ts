@@ -1,3 +1,4 @@
+import {fetchWithSignals} from './cancellable-fetch';
 import { createClient } from "@supabase/supabase-js";
 
 // Service-role client for server-only use (profile creation, worker, queue).
@@ -10,6 +11,6 @@ export function createAdminClient(signal?: AbortSignal) {
   }
   return createClient(url, secret, {
     auth: { autoRefreshToken: false, persistSession: false },
-    ...(signal ? {global: {fetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, {...init, signal: AbortSignal.any([signal, ...(init?.signal ? [init.signal] : [])])})}} : {}),
+    ...(signal ? {global: {fetch: (input: RequestInfo | URL, init?: RequestInit) => fetchWithSignals(fetch, input, init, signal)}} : {}),
   });
 }
