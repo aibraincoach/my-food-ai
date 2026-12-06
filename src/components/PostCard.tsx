@@ -83,7 +83,7 @@ function StatusLine({ post }: { post: FeedCardPost }) {
 }
 
 export default function PostCard({ post, showDate = false, upload, priority = false, publicReadOnly=false }: { publicReadOnly?:boolean; priority?: boolean; upload?:UploadState;post: FeedCardPost; analysis?: ReactNode; showDate?: boolean }) {
- const tn=useTranslations('nutrition'),ts=useTranslations('social');
+ const tn=useTranslations('nutrition'),ts=useTranslations('post.share');
   const tf=useFailureMessages();
  const tc=useTranslations('capture'),t=useTranslations('post'),locale=useLocale() as Locale;
   const shared=Object.hasOwn(post,'sharedAvatarUrl');

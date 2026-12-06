@@ -48,4 +48,4 @@ async function SecondaryStream({token,value}:{token:string;value:ReturnType<type
  return <DetailSecondaryValue token={token} data={await value}/>;
 }
 
-async function SharedLinkNotice(){const t=await getTranslations('social');return <p className="px-inset text-detail text-muted">{t('sharedByLink')}</p>;}
+async function SharedLinkNotice(){const t=await getTranslations('post.share');return <p className="px-inset text-detail text-muted">{t('sharedByLink')}</p>;}

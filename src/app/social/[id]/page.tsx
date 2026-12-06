@@ -33,8 +33,11 @@ export default function SharedMealPage({params}:{params:Promise<{id:string}>}){
 }
 async function SharedMealLoaded({params}:{params:Promise<{id:string}>}){
  await connection();const {id}=await params;if(!isUuid(id))notFound();
- const t=await getTranslations('social'),db=await createClient(AbortSignal.timeout(8000)),{data:{user}}=await db.auth.getUser();
+ const db=await createClient(AbortSignal.timeout(8000)),{data:{user}}=await db.auth.getUser();
  const card=user?(await readSocialCards(db,{postId:id,limit:1}))[0]:await publicMeal(id);if(!card)notFound();
- const meal=<main className="flex flex-col"><header className="flex min-h-top-safe items-center gap-4 px-screen-x"><Link href="/" className="flex min-h-tap items-center underline">{t('feedTitle')}</Link><h1 className="text-title">{title(card)}</h1></header><PostCard post={socialCardPost(card)} showDate publicReadOnly={!user}/>{!user&&<><LiveNutritionCard items={card.items} eatenAt={card.eaten_at}/><div className="flex flex-col gap-3 p-screen-x"><Link href="/sign-up" className="flex min-h-tap items-center justify-center rounded-field bg-text px-6 font-semibold text-surface">{t('joinToFollow')}</Link><Link href="/welcome" className="min-h-tap text-center underline">{t('signIn')}</Link></div></>}</main>;
- return user?<TabsLayout>{meal}</TabsLayout>:<CaptureMessages><div className="mx-auto min-h-dvh w-full max-w-phone bg-surface desktop:max-w-[640px]">{meal}</div></CaptureMessages>;
+ return user?<TabsLayout><SharedMealContent card={card} signedIn/></TabsLayout>:<CaptureMessages><div className="mx-auto min-h-dvh w-full max-w-phone bg-surface desktop:max-w-[640px]"><SharedMealContent card={card} signedIn={false}/></div></CaptureMessages>;
+}
+async function SharedMealContent({card,signedIn}:{card:SharedCard;signedIn:boolean}){
+ const t=await getTranslations('social');
+ return <main className="flex flex-col"><header className="flex min-h-top-safe items-center gap-4 px-screen-x"><Link href="/" className="flex min-h-tap items-center underline">{t('feedTitle')}</Link><h1 className="text-title">{title(card)}</h1></header><PostCard post={socialCardPost(card)} showDate publicReadOnly={!signedIn}/>{!signedIn&&<><LiveNutritionCard items={card.items} eatenAt={card.eaten_at}/><div className="flex flex-col gap-3 p-screen-x"><Link href="/sign-up" className="flex min-h-tap items-center justify-center rounded-field bg-text px-6 font-semibold text-surface">{t('joinToFollow')}</Link><Link href="/welcome" className="min-h-tap text-center underline">{t('signIn')}</Link></div></>}</main>;
 }
