@@ -2,7 +2,7 @@ import 'server-only';
 import {createHash} from 'node:crypto';
 import {mediaPathAllowed,MediaFailure,MAX_MEDIA_REMOVE_BATCH,validMediaCacheControl,type MediaStore,type MediaResult,type MediaWrite} from './types';
 import {MAX_ORIGINAL_PHOTO_BYTES} from '../photo-limits';
-import {verifyMediaObject,type MediaObjectExpectation} from './verify-object';
+import {verifyMediaObject,MediaObjectMismatch,type MediaObjectExpectation} from './verify-object';
 import {mediaTransferDeadlineMs} from '../photo-limits';
 
 export class DualMediaWriteFailure extends MediaFailure {
@@ -36,6 +36,7 @@ async function writeAndVerify(store:MediaStore,side:'primary'|'mirror',path:stri
   // Read this same object and compare bytes; denied/missing requests fail.
   if(put.error&&put.error.kind!=='exists'&&put.error.kind!=='failed')return failure(side,'write',put.error);
   const verified=await verifyMediaObject(store,expectation(path,bytes),side,AbortSignal.timeout(mediaTransferDeadlineMs(bytes.byteLength)));
+  if(put.error?.kind==='exists'&&verified.error instanceof MediaObjectMismatch)return failure(side,'conflict',new MediaFailure('exists','Existing immutable media bytes differ',{cause:verified.error}));
   if(verified.error)return failure(side,'verify',verified.error.kind==='denied'?verified.error:new MediaFailure('failed','Written object could not be verified',{cause:verified.error}));
   return{data:{path},error:null};
 }
