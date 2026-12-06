@@ -2,7 +2,8 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {isOwnedPhotoPath} from '@/lib/media/paths';
 import {mediaDualWriteEnabled,serviceWriteMediaStore,mirrorLoadedOriginal} from '@/lib/media/store/write-server';
 import {loadPhoto,coalescePhotoMirrorWork} from './photo-loader';
-import {ioError} from '@/lib/worker/errors';
+import {photoStillUploading} from '@/lib/media/upload-window';
+import {ApiError,ioError} from '@/lib/worker/errors';
 
 export const PHOTO_MIRROR_RECIPE='sharp-v2';
 export async function ensureMirroredPostPhotos(admin:SupabaseClient,postId:string):Promise<void> {
@@ -14,7 +15,7 @@ export async function ensureMirroredPostPhotos(admin:SupabaseClient,postId:strin
     if(photos.length>16)throw Error('Meal photo count exceeds the bounded mirror worker.');
     const pending=photos.filter(photo=>!new RegExp('^'+PHOTO_MIRROR_RECIPE+':[a-f0-9]{64}$').test(photo.mirror_revision??''));
     if(!pending.length)return;
-    const {data:post,error:postError,status:postStatus}=await admin.from('posts').select('user_id').eq('id',postId).maybeSingle();
+    const {data:post,error:postError,status:postStatus}=await admin.from('posts').select('user_id,created_at').eq('id',postId).maybeSingle();
     if(postError)throw ioError('Meal photo mirror owner could not be read.',postError,postStatus);
     if(!post)throw Error('Meal photo mirror owner is missing.');
     const {buildPhotoVariants,photoVariantPath,PHOTO_VARIANT_WIDTHS,photoVariantSourceWidth,validatePhotoVariant}=await import('@/lib/media/photo-variants');
@@ -22,7 +23,10 @@ export async function ensureMirroredPostPhotos(admin:SupabaseClient,postId:strin
     for(const photo of pending){
       if(!isOwnedPhotoPath(photo.storage_path,post.user_id,postId))throw Error('Meal photo mirror path does not belong to this meal.');
       const loaded=await loadPhoto(admin,photo.storage_path);
-      if(loaded.error||!loaded.data)throw Error('Meal photo mirror original could not be read.',{cause:loaded.error});
+      if(loaded.error||!loaded.data){
+        if(photoStillUploading(loaded.error,post.created_at))throw new ApiError(503,'','Meal photo mirror original is not readable yet; retrying.');
+        throw ioError('Meal photo mirror original could not be read.',loaded.error,Number(loaded.error?.statusCode)||undefined);
+      }
       const bytes=new Uint8Array(await loaded.data.arrayBuffer());
       const sha256=await mirrorLoadedOriginal(admin,photo.storage_path,bytes);
       if(!sha256)throw Error('Meal photo mirror mode changed during work.');
