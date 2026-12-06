@@ -21,4 +21,3 @@ export async function chooseMediaStores(admin:SupabaseClient,paths:readonly stri
  }
  return choices;
 }
-export async function chooseMediaStore(admin:SupabaseClient,path:string):Promise<MediaStoreChoice>{return (await chooseMediaStores(admin,[path])).get(path)!;}
