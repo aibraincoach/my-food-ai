@@ -17,6 +17,8 @@ import TabsLayout from '@/app/(tabs)/layout';
 
 // Per-render only. Metadata and HTML share a current read, never a content cache.
 const publicMeal=cache(async(id:string)=>{
+ // Metadata renders separately from SharedMealLoaded: establish request-time first.
+ await connection();
  if(!isUuid(id))return null;
  const db=await createClient(AbortSignal.timeout(8000));
  return (await readPublicMeals(db,[id]))[0]??null;
