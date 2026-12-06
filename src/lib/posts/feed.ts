@@ -1,3 +1,4 @@
+import {optionalRead} from './optional-read';
 import {ownerLinkStatuses} from '@/lib/sharing/owner-status';
 import {userMediaStore,sessionMediaStore} from '@/lib/media/store/supabase';
 import type {MediaObjects} from '@/lib/media/store/types';
@@ -194,7 +195,7 @@ export async function toFeedPost(
     catch { return null; }
   }))).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   const photoUrl = slides[0]?.url ?? null;
-  const linkStatus=await ownerLinkStatuses(supabase,viewerId,[row]);
+  const linkStatus=await optionalRead('link-status',()=>ownerLinkStatuses(supabase,viewerId,[row]),new Map<string,boolean>());
 
   const items: FeedItem[] = row.status === "ready" ? known?.items ?? await getCurrentItems(supabase, row.id) : [];
 
@@ -229,20 +230,10 @@ export async function toFeedPost(
 }
 
 // Batch optional card fields by page; a failed auxiliary read never strands Home.
-async function optionalRead<T>(stage: string, read: () => PromiseLike<T>, fallback: T): Promise<T> {
-  const started = Date.now();
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([Promise.resolve().then(read), new Promise<T>((_, reject) => {
-      timeout = setTimeout(() => reject(new Error('Feed read timed out.')), 8000);
-    })]);
-  } catch { return fallback; }
-  finally { if (timeout) clearTimeout(timeout); if (typeof window === 'undefined') console.info(`feed read ${stage} ${Date.now() - started}`); }
-}
 
 export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "UTC", mediaStore?: MediaObjects, viewerId?: string): Promise<FeedPost[]> {
   if (!rows.length) return [];
-  const linkRead=ownerLinkStatuses(db,viewerId,rows);
+  const linkRead=optionalRead('link-status',()=>ownerLinkStatuses(db,viewerId,rows),new Map<string,boolean>());
   const ids = rows.map(row => row.id), ready = rows.filter(row => row.status === 'ready');
   const revisions = () => optionalRead('revision', async () => {
   if (!ready.length) return ready.map(() => null);

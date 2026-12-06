@@ -1,3 +1,4 @@
+import {optionalRead} from './optional-read';
 import {ownerLinkStatuses} from '@/lib/sharing/owner-status';
 import {smallFeedPhotoUrl} from '@/lib/posts/feed-photo-url';
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -62,7 +63,7 @@ export async function getProfileGrid(db: SupabaseClient, userId: string): Promis
       .eq("user_id", userId).order("eaten_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + 99);
     if (error) throw new Error("Profile posts could not be loaded.");
     const rows = (data ?? []) as unknown as GridRow[];
-    const links=await ownerLinkStatuses(db,userId,rows.map(row=>({id:row.id,user_id:userId})));
+    const links=await optionalRead('link-status',()=>ownerLinkStatuses(db,userId,rows.map(row=>({id:row.id,user_id:userId}))),new Map<string,boolean>());
     const photos = new Map<string, string>();
     for (const row of rows) {
       const photo = [...row.post_media].filter(media => media.kind === "photo").sort((a, b) => a.position - b.position)[0];

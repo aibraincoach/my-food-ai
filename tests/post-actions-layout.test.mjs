@@ -12,6 +12,7 @@ function fixture(slides,status){
   if(name==='@/components/DeferredPrefetchLink')return{default:'a'};
   if(name==='next/link')return{default:'link'};
   if(name==='@/lib/theme/tokens')return{tokens:{spacing:{phone:390}}};
+  if(name==='@/components/MealShare')return{default:'meal-share'};
   if(name==='@/components/ThumbsFeedback')return{default:'thumbs'};
   if(name==='@/components/ui/Icon')return{Icon:'icon'};
   if(name==='@/lib/posts/save-optimistic')return{beginBookmark:x=>x,finishBookmark:x=>x};throw Error(name);
@@ -24,5 +25,5 @@ test('multi-slide indicators measure initially, track resizes and disconnect',()
 
 function nodes(node){if(!node||typeof node!=='object')return[];if(Array.isArray(node))return node.flatMap(nodes);return[node,...nodes(node.props?.children)];}
 for(const status of ['queued','processing','needs_input','failed','ready',undefined])test(`feedback appears only after ready: ${status}`,()=>{
- const f=fixture(1,status);assert.equal(nodes(f.tree).some(n=>n.type==='thumbs'),status==='ready');const slot=nodes(f.tree).find(n=>'data-feedback-slot' in (n.props??{}));assert.ok(slot);assert.equal(slot.props.className,'w-[66px] shrink-0');f.cleanup();
+ const f=fixture(1,status);assert.equal(nodes(f.tree).some(n=>n.type==='thumbs'),status==='ready');const shares=nodes(f.tree).filter(n=>n.type==='meal-share');assert.equal(shares.length,status==='ready'?1:0,'Share is available only after ready');if(status==='ready'){const parent=nodes(f.tree).find(n=>Array.isArray(n.props?.children)&&n.props.children.includes(shares[0]));const children=parent.props.children;const reply=children.findIndex(n=>n?.props?.href?.endsWith('?reply=1'));assert.ok(reply>=0);assert.equal(children.indexOf(shares[0]),reply+1,'Share follows the reply link');}const slot=nodes(f.tree).find(n=>'data-feedback-slot' in (n.props??{}));assert.ok(slot);assert.equal(slot.props.className,'w-[66px] shrink-0');f.cleanup();
 });

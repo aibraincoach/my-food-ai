@@ -25,6 +25,8 @@ test('middleware makes no photo query or HTTP image preload while preserving aut
  if(name==='next-intl/server')return englishIntlServer;
  if(name==='@/i18n/format')return readingFormat;
 
+   if(name==='@/lib/sharing/link-read')return{readLinkMeal:()=>assert.fail('Home middleware must not read sharing')};
+   if(name==='@/lib/sharing/capability')return{LINK_HEADERS:{},shareSecretHash:()=>assert.fail('Home middleware must not hash sharing'),linkFailure:()=>assert.fail('Home middleware must not fail sharing')};
    if(name==='@/i18n/locales')return{isLocale:value=>value==='en'||value==='ja'};
    if(name==='@/lib/auth/verified-cookie')return{verifiedUserCookie};
    if(name==='@/lib/auth/verified-user-header')return{VERIFIED_USER_HEADER:'x-mfa-verified-user'};
