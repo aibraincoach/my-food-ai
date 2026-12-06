@@ -32,7 +32,7 @@ export async function listSaved(db:SupabaseClient,userId:string):Promise<SavedMe
  const paths=[...new Set([...firstMedia.values()].filter(entry=>entry.kind==='card').map(entry=>entry.storage_path))];
  const urls=new Map<string,string>();
  if(paths.length){const signed=await userMediaStore(db,userId).signGetMany(paths,3600);if(signed.error)throw new CaptureFailureError({code:"route_2a211b374d22"});for(const entry of signed.data??[])if(entry.path&&entry.signedUrl)urls.set(entry.path,entry.signedUrl);}
- return rows.map(row=>{const media=firstMedia.get(row.source_post_id);const thumbnail=media?.kind==='photo'?smallFeedPhotoUrl(userId,media.post_id,media.id,media.photo_secret):media?urls.get(media.storage_path)??null:null;return {...row,thumbnail} as SavedMeal;});
+ return rows.map(row=>{const media=firstMedia.get(row.source_post_id);const thumbnail=media?.kind==='photo'?smallFeedPhotoUrl(userId,media.post_id,media.id):media?urls.get(media.storage_path)??null:null;return {...row,thumbnail} as SavedMeal;});
 }
 export async function savePost(admin:SupabaseClient,postId:string,userId:string) {
  const {data:post,error:postError}=await admin.from('posts').select('caption,status').is('deleted_at',null).eq('id',postId).eq('user_id',userId).maybeSingle();

@@ -1,3 +1,4 @@
+import {ownerLinkStatuses} from '@/lib/sharing/owner-status';
 import {userMediaStore,sessionMediaStore} from '@/lib/media/store/supabase';
 import type {MediaObjects} from '@/lib/media/store/types';
 import {itemAppName,type AppName} from '@/lib/nutrition/app-name';
@@ -40,6 +41,7 @@ export interface FeedItem {
 }
 
 export interface FeedPost {
+  shared_by_link?:boolean;
   visibility?:import('@/lib/social/visibility').MealVisibility;
   itemsUnavailable?: boolean;
   revisionUnavailable?: boolean;
@@ -143,8 +145,8 @@ function feedPathFor(storagePath: string): string {
   return `${base}.feed.jpg`;
 }
 
-function requiredPhotoUrl(owner:string,post:string,media:string,secret?:string|null):string {
- const url=smallFeedPhotoUrl(owner,post,media,secret);
+function requiredPhotoUrl(owner:string,post:string,media:string,secret?:string|null,visibility?:string):string {
+ const url=smallFeedPhotoUrl(owner,post,media,visibility==='everyone'?secret:null);
  if(!url)throw new Error('The photo identity is unavailable.');
  return url;
 }
@@ -187,10 +189,11 @@ export async function toFeedPost(
     .select("id,storage_path,kind,not_eaten,width,height,photo_secret").eq("post_id",row.id).order("position");
   if(mediaError) throw new Error(mediaError.message);
   const slides = (await Promise.all((media ?? []).map(async (entry) => {
-    try { return {id:entry.id,url: entry.kind === "photo" ? requiredPhotoUrl(row.user_id,row.id,entry.id,(entry as {photo_secret?:string|null}).photo_secret) : await feedCopyUrl(mediaStore ?? await sessionMediaStore(supabase), entry.storage_path,row.user_id),kind:entry.kind as "photo"|"card",not_eaten:Boolean(entry.not_eaten),width:entry.width??undefined,height:entry.height??undefined}; }
+    try { return {id:entry.id,url: entry.kind === "photo" ? requiredPhotoUrl(row.user_id,row.id,entry.id,(entry as {photo_secret?:string|null}).photo_secret,row.visibility) : await feedCopyUrl(mediaStore ?? await sessionMediaStore(supabase), entry.storage_path,row.user_id),kind:entry.kind as "photo"|"card",not_eaten:Boolean(entry.not_eaten),width:entry.width??undefined,height:entry.height??undefined}; }
     catch { return null; }
   }))).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   const photoUrl = slides[0]?.url ?? null;
+  const linkStatus=await ownerLinkStatuses(supabase,[row.id]);
 
   const items: FeedItem[] = row.status === "ready" ? known?.items ?? await getCurrentItems(supabase, row.id) : [];
 
@@ -198,6 +201,7 @@ export async function toFeedPost(
   if(savedError)throw new Error('Saved meal state could not be read.');
   const revisionAfter=row.status==="ready"?await latestRevision(supabase,row.id):null;
   return {
+    shared_by_link:linkStatus.get(row.id)??false,
     mediaUnavailable: slides.length !== (media?.length??0),expectedMediaIds:media?.map(entry=>entry.id),
     revisionUnavailable: row.status === "ready" && JSON.stringify(revisionBefore) !== JSON.stringify(revisionAfter),
     fail_reason: row.fail_reason ?? null,
@@ -237,6 +241,7 @@ async function optionalRead<T>(stage: string, read: () => PromiseLike<T>, fallba
 
 export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "UTC", mediaStore?: MediaObjects): Promise<FeedPost[]> {
   if (!rows.length) return [];
+  const linkRead=ownerLinkStatuses(db,rows.map(row=>row.id));
   const ids = rows.map(row => row.id), ready = rows.filter(row => row.status === 'ready');
   const revisions = () => optionalRead('revision', async () => {
   if (!ready.length) return ready.map(() => null);
@@ -257,11 +262,11 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
   }, null);
   const urlRead = mediaRead.then(async media => {
     const paths = [...new Set((media ?? []).filter(entry=>entry.kind==='card').map(entry => entry.storage_path))];
-    const owners=new Map(rows.map(row=>[row.id,row.user_id]));
+    const owners=new Map(rows.map(row=>[row.id,row.user_id])),audiences=new Map(rows.map(row=>[row.id,row.visibility]));
     const smallPhotos=new Map<string,string>();
     for(const entry of media??[]){
       const owner=owners.get(entry.post_id);
-      const url=entry.kind==='photo'&&owner?smallFeedPhotoUrl(owner,entry.post_id,entry.id,(entry as {photo_secret?:string|null}).photo_secret):null;
+      const url=entry.kind==='photo'&&owner?smallFeedPhotoUrl(owner,entry.post_id,entry.id,audiences.get(entry.post_id)==='everyone'?(entry as {photo_secret?:string|null}).photo_secret:null):null;
       if(url)smallPhotos.set(feedPathFor(entry.storage_path),url);
     }
     const batchRead = optionalRead('signed-urls', async () => {
@@ -285,7 +290,7 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
   const beforeRead = revisions();
   const nutritionRead = beforeRead.then(() => optionalRead('items', () => getCurrentItemsForPosts(db, ready.map(row => row.id)), new Map<string, CurrentItem[]>()));
   const afterRead = nutritionRead.then(() => revisions());
-  const [media, nutrition, saved, urls, profiles, before, after] = await Promise.all([mediaRead, nutritionRead, savedRead, urlRead, profileRead, beforeRead, afterRead]);
+  const [media, nutrition, saved, urls, profiles, before, after, linkStatus] = await Promise.all([mediaRead, nutritionRead, savedRead, urlRead, profileRead, beforeRead, afterRead, linkRead]);
   const unstable = new Set(ready.filter((_,index) => before === null || after === null || JSON.stringify(before[index]) !== JSON.stringify(after[index])).map(row=>row.id));
   const revisionById = new Map(ready.map((row,index) => [row.id, !unstable.has(row.id) ? after?.[index] : null]));
   return rows.map(row => {
@@ -297,7 +302,7 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
     });
     const revision = revisionById.get(row.id);
     const profile = profiles.get(row.user_id) ?? {handle: '', avatar_media_id: null};
-    return { revisionUnavailable: unstable.has(row.id), mediaUnavailable: media === null || slides.length !== (ownMedia?.length ?? 0), expectedMediaIds: ownMedia?.map(entry=>entry.id), savedStateUnavailable: saved === null, itemsUnavailable: row.status === 'ready' && !nutrition.has(row.id), fail_reason: row.fail_reason ?? null, agentName: (Array.isArray(row.agent_tokens) ? row.agent_tokens[0] : row.agent_tokens)?.name ?? null,
+    return { shared_by_link:linkStatus.get(row.id)??false, revisionUnavailable: unstable.has(row.id), mediaUnavailable: media === null || slides.length !== (ownMedia?.length ?? 0), expectedMediaIds: ownMedia?.map(entry=>entry.id), savedStateUnavailable: saved === null, itemsUnavailable: row.status === 'ready' && !nutrition.has(row.id), fail_reason: row.fail_reason ?? null, agentName: (Array.isArray(row.agent_tokens) ? row.agent_tokens[0] : row.agent_tokens)?.name ?? null,
       agent_token_id: row.agent_token_id ?? null, saved_meal_id: saved?.find(entry => entry.source_post_id === row.id)?.id ?? null,
       modelCommentId: revision?.modelCommentId ?? null, analysisFingerprint: revision?.fingerprint ?? null,
       day: dateInZone(row.eaten_at, zone), gtin: items.find(item => item.gtin)?.gtin,

@@ -1,0 +1,13 @@
+import {linkPhotoPath} from '@/lib/media/photo-access';
+import sharp from 'sharp';
+import {readLinkMeal} from '@/lib/sharing/link-read';
+import {LINK_HEADERS,linkFailure} from '@/lib/sharing/capability';
+import {storedSharpPhoto} from '@/lib/posts/stored-photo';
+export const maxDuration=20;
+export async function GET(request:Request,{params}:{params:Promise<{secret:string}>}){
+ const {secret}=await params,read=await readLinkMeal(request,secret);if(read.status!==200)return linkFailure(read.status);
+ const photo=read.meal.photos[0];if(!photo)return linkFailure(404);
+ try{const path=await linkPhotoPath(read.db,read.meal.id,photo.media_id);if(!path)return linkFailure(404);const signal=AbortSignal.any([request.signal,AbortSignal.timeout(8000)]),webp=await storedSharpPhoto(read.db,path,1200,{apikey:process.env.SUPABASE_SECRET_KEY!,Authorization:'Bearer '+process.env.SUPABASE_SECRET_KEY!},signal,{kind:'service'});
+ const bytes=await sharp(webp,{limitInputPixels:1200*3000}).jpeg({quality:85}).toBuffer();signal.throwIfAborted();return new Response(new Uint8Array(bytes),{headers:{...LINK_HEADERS,'Content-Type':'image/jpeg'}});
+ }catch{return linkFailure(503);}
+}
