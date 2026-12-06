@@ -103,3 +103,11 @@ test('preview image and static assets remain crawlable',async()=>{
  const {default:robots}=await import('../src/app/robots.ts');const rules=robots().rules;
  assert.ok(rules.allow.includes('/icons/'));assert.ok(rules.allow.includes('/_next/static/'));assert.ok(rules.disallow.includes('/profile/'));
 });
+
+test('unmatched-page forged canonical headers cannot make metadata throw',async()=>{
+ for(const value of ['https://evil.invalid','//evil.invalid','/\\evil.invalid','not-a-path','/path?poison']){
+  const exports={},brand={APP_NAME,SITE_URL,publicAppUrl};
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/app/layout.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,URL,require:name=>name==='@/lib/brand'?brand:name==='next/headers'?{headers:async()=>new Headers({'x-mfa-app-path':value})}:name==='next-intl/server'?{getTranslations:async()=>()=> 'Log your meals'}:name==='@/lib/theme/tokens'?{tokens:{colors:{surface:'#fff'}}}:{},process:{env:{}}});
+  const metadata=await exports.generateMetadata();assert.equal(metadata.alternates.canonical,SITE_URL+'/');
+ }
+});

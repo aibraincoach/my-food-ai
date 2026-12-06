@@ -17,7 +17,8 @@ import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
  const t=await getTranslations('metadata');
- const pathname=(await headers()).get('x-mfa-app-path') ?? '/';
+ const pathHeader=(await headers()).get('x-mfa-app-path');
+ const pathname=pathHeader?.startsWith('/') && !pathHeader.startsWith('//') && !pathHeader.includes('\\') && !/[\u0000-\u0020?#]/.test(pathHeader) ? pathHeader : '/';
  const canonical=publicAppUrl(pathname);
  return {
   title: {default: APP_NAME, template: `%s | ${APP_NAME}`},
