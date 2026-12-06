@@ -1,4 +1,5 @@
 'use client';
+import {APP_NAME} from '@/lib/brand';
 import {useEffect,useState,useSyncExternalStore,type CSSProperties} from 'react';
 import DesktopHomeFrame from '@/components/DesktopHomeFrame';
 import DesktopToday from '@/components/DesktopToday';
@@ -36,7 +37,7 @@ export default function ShellHome(){
  },[]);
  useEffect(()=>{if(zone)document.cookie=`time-zone=${encodeURIComponent(zone)}; Path=/; SameSite=Lax; Max-Age=31536000`;},[zone]);
  return <div className="desktop:flex desktop:justify-center desktop:gap-6 desktop:py-6"><div className="min-w-0 desktop:shrink-0" style={{'--workspace-width':'844px'} as CSSProperties} data-desktop-workspace><DesktopHomeFrame shell today={<DesktopToday zone={zone||undefined}/>}>
-  <header className="desktop:hidden sticky top-0 z-20 flex h-top-safe items-center bg-surface px-inset"><h1 className="flex-1 text-title">My Food AI</h1><SavedMealsButton/></header>
+  <header className="desktop:hidden sticky top-0 z-20 flex h-top-safe items-center bg-surface px-inset"><h1 className="flex-1 text-title">{APP_NAME}</h1><SavedMealsButton/></header>
   <NeedsInputStrip/>
   <DayRings key={owner??'unverified'} pending ownerId={owner} days={emptyDays} totals={emptyDays} today={today||'1970-01-01'} zone={zone||'UTC'} zoneKnown={Boolean(zone)}/>
   <div data-home-feed><Feed/></div>

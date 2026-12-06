@@ -1,3 +1,5 @@
+import {headers} from 'next/headers';
+import {APP_NAME, SITE_URL, publicAppUrl} from '@/lib/brand';
 import DiagnosticsRecorder from '@/components/DiagnosticsRecorder';
 import DeferredEffects from '@/components/DeferredEffects';
 import LocaleReporter from '@/components/i18n/LocaleReporter';
@@ -15,11 +17,18 @@ import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
  const t=await getTranslations('metadata');
+ const pathHeader=(await headers()).get('x-mfa-app-path');
+ const pathname=pathHeader?.startsWith('/') && !pathHeader.startsWith('//') && !pathHeader.includes('\\') && !/[\u0000-\u0020?#]/.test(pathHeader) ? pathHeader : '/';
+ const canonical=publicAppUrl(pathname);
  return {
-  title: "My Food AI",
+  title: {default: APP_NAME, template: `%s | ${APP_NAME}`},
+  metadataBase: new URL(SITE_URL),
+  alternates: {canonical},
+  openGraph: {type: "website", siteName: APP_NAME, title: APP_NAME, description: t('description'), url: canonical, images: [{url: publicAppUrl('/icons/icon-512.png'), width: 512, height: 512, alt: APP_NAME}]},
+  twitter: {card: "summary", title: APP_NAME, description: t('description'), images: [publicAppUrl('/icons/icon-512.png')]},
   description: t('description'),
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, statusBarStyle: "default", title: "My Food AI" },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: APP_NAME },
   icons: { apple: "/icons/icon-192.png" },
  };
 }

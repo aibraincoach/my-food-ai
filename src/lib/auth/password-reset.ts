@@ -1,4 +1,5 @@
 "use server";
+import {SITE_URL} from '@/lib/brand';
 import {getTranslations} from 'next-intl/server';
 
 import {headers} from 'next/headers';
@@ -17,7 +18,7 @@ export async function requestPasswordReset(form:FormData):Promise<void>{
   // Next's server-action boundary checks Origin against Host before this runs.
   // Missing/invalid origins fail; no guessed host or alternate redirect route.
   const origin=authRedirectOrigin((await headers()).get('origin'));
-  if(!origin)fail('/reset-password',t('resetFailure'));
+  if(!origin)fail('/reset-password',t('openAppForEmail',{site:SITE_URL}));
   const token=form.get('h-captcha-response');
   let failed=false;
   try{

@@ -2,6 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import vm f
 const jsx=(type,props)=>({type,props:props??{}});
 function helper(){const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/lib/auth/recovery-session.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports,Date});return exports;}
 function fixture(claims){const writes=[],exports={},deps={
+ '@/lib/brand':{SITE_URL:'https://noexcusesfoodapp.tech'},
  'next-intl/server':englishIntlServer,'next/headers':{headers:async()=>({get:()=>null})},'next/navigation':{redirect:url=>{throw Object.assign(Error('redirect'),{url});}},'@/lib/auth/redirect-origin':{authRedirectOrigin:()=>null},
  '@/lib/auth/recovery-session':new Proxy({},{get:(_,key)=>helper()[key]}),
  '@/lib/supabase/server':{createClient:async()=>({auth:{getUser:async()=>({data:{user:{id:'verified'}},error:null}),getClaims:async()=>({data:{claims},error:null}),updateUser:async value=>{writes.push(value);return{error:null}}}})},

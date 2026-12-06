@@ -1,3 +1,4 @@
+import {APP_NAME} from '@/lib/brand';
 import {BrandMark} from '@/components/BrandMark';
 import FeedTabs from '@/components/social/FeedTabs';
 import SocialFeed from '@/components/social/SocialFeed';
@@ -169,7 +170,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{post?:s
   const {post,view}=await searchParams;
   const mine=view==='mine';
   return <DesktopWorkspace width={844} detail={post?<Suspense key={post} fallback={<PostOpenFrame id={post} desktopModal/>}><PostDetail id={post} desktopModal/></Suspense>:undefined}><DesktopHomeFrame today={<Suspense fallback={<DesktopToday placeholder/>}><HomeToday/></Suspense>}><CleanFreshMarker />
-    <header className="desktop:hidden sticky top-0 z-20 flex h-top-safe items-center bg-surface pl-screen-x pr-3"><div className="flex flex-1 items-center gap-2.5"><BrandMark size={28}/><h1 className="text-[16px] font-semibold tracking-[-0.2px]">My Food AI</h1></div><Suspense fallback={null}><HomeBell/></Suspense></header>
+    <header className="desktop:hidden sticky top-0 z-20 flex h-top-safe items-center bg-surface pl-screen-x pr-3"><div className="flex flex-1 items-center gap-2.5"><BrandMark size={28}/><h1 className="text-[16px] font-semibold tracking-[-0.2px]">{APP_NAME}</h1></div><Suspense fallback={null}><HomeBell/></Suspense></header>
     <FeedTabs view={mine?'mine':'following'}/>
     {!mine?<Suspense fallback={null}><HomeFollowing/></Suspense>:<>
     <NeedsInputStrip />

@@ -1,9 +1,10 @@
 'use client';
+import {SITE_URL} from '@/lib/brand';
 import {useState,useSyncExternalStore} from 'react';
 import {useTranslations} from 'next-intl';
 import {Button} from '@/components/ui/Button';
 const subscribe=()=>()=>{};
-const origin=()=>window.location.origin;
+const origin=()=>SITE_URL;
 const serverOrigin=()=>'';
 export default function ConnectionInstructions({token='<token>',onCopied}:{token?:string;onCopied?:()=>void}){
  const t=useTranslations('agents'),base=useSyncExternalStore(subscribe,origin,serverOrigin);
