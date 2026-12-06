@@ -87,3 +87,19 @@ test('public auth pages ignore forged canonical path without doing Auth work',as
   const metadata=await layout.generateMetadata();assert.equal(metadata.alternates.canonical,SITE_URL+pathname);assert.equal(metadata.openGraph.url,SITE_URL+pathname);assert.equal(metadata.openGraph.title,APP_NAME);assert.equal(metadata.openGraph.images[0].url,SITE_URL+'/icons/icon-512.png');
  }
 });
+
+test('configured development and preview origins work only in their own environment',()=>{
+ const names=['NODE_ENV','VERCEL_ENV','APP_URL','VERCEL_URL'],old=Object.fromEntries(names.map(name=>[name,process.env[name]]));
+ try{
+  process.env.NODE_ENV='production';delete process.env.VERCEL_ENV;process.env.APP_URL='http://127.0.0.1:65000';process.env.VERCEL_URL='approved-preview.vercel.app';
+  assert.equal(authRedirectOrigin(process.env.APP_URL),null);assert.equal(authRedirectOrigin('https://approved-preview.vercel.app'),null);
+  process.env.NODE_ENV='development';assert.equal(authRedirectOrigin(process.env.APP_URL),process.env.APP_URL);
+  process.env.NODE_ENV='production';process.env.VERCEL_ENV='preview';assert.equal(authRedirectOrigin('https://approved-preview.vercel.app'),'https://approved-preview.vercel.app');
+  assert.equal(authRedirectOrigin('https://other-preview.vercel.app'),null);
+  process.env.APP_URL='https://user:secret@preview.invalid';assert.equal(authRedirectOrigin(process.env.APP_URL),null);
+ }finally{for(const name of names){if(old[name]===undefined)delete process.env[name];else process.env[name]=old[name];}}
+});
+test('preview image and static assets remain crawlable',async()=>{
+ const {default:robots}=await import('../src/app/robots.ts');const rules=robots().rules;
+ assert.ok(rules.allow.includes('/icons/'));assert.ok(rules.allow.includes('/_next/static/'));assert.ok(rules.disallow.includes('/profile/'));
+});

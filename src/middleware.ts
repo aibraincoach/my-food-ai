@@ -13,7 +13,7 @@ const PROTECTED = ["/", "/search", "/days", "/profile", "/posts", "/social", "/n
 export async function middleware(request: NextRequest) {
   request.headers.delete(VERIFIED_USER_HEADER);
   request.headers.delete('x-mfa-shell-locale');
-  // Never trust a caller-supplied canonical path.
+  // On matched app pages, overwrite any caller-supplied canonical path.
   request.headers.set('x-mfa-app-path', request.nextUrl.pathname);
   // Only the anonymous worker shell accepts this explicit, non-credential
   // override. Return before constructing Auth or reading account data.
