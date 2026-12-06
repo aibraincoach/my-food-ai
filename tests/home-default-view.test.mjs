@@ -2,29 +2,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
-import {PassThrough} from 'node:stream';
 import ts from 'typescript';
-import * as React from 'react';
-import * as realRuntime from 'react/jsx-runtime';
-import {renderToPipeableStream} from 'react-dom/server';
 import {createClient} from '@supabase/supabase-js';
 import {createTranslator} from 'next-intl';
 import * as socialRead from '../src/lib/social/read.ts';
 const compile=file=>ts.transpileModule(readFileSync(new URL(file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
 const homeCode=compile('../src/app/(tabs)/page.tsx'),tabsCode=compile('../src/components/social/FeedTabs.tsx');
-function fixture(locale,meals,{failed=false,real=false,deferred=false,headerAfterRead=false}={}){
+function fixture(locale,meals,{failed=false,deferred=false,headerAfterRead=false}={}){
  const requests=[],messages=JSON.parse(readFileSync(new URL(`../messages/${locale}.json`,import.meta.url),'utf8'));
  const translator=namespace=>createTranslator({locale,messages,namespace,onError:error=>{throw error;}});
- const jsx=(type,props)=>({type,props:props??{}}),runtime=real?realRuntime:{jsx,jsxs:jsx,Fragment:'Fragment'};
+ const jsx=(type,props)=>({type,props:props??{}}),runtime={jsx,jsxs:jsx,Fragment:'Fragment'};
  const cache=fn=>{let called=false,value;return(...args)=>{if(!called){called=true;value=fn(...args);}return value;};};
+ let started;const readStarted=new Promise(resolve=>{started=resolve;});
  let release;const pending=deferred?new Promise(resolve=>{release=resolve;}):Promise.resolve();
- const tabs={};vm.runInNewContext(tabsCode,{exports:tabs,require(name){if(name==='react/jsx-runtime')return runtime;if(name==='next/link')return{default:real?'a':'Link'};if(name==='next-intl')return{useTranslations:translator};throw Error(name);}});
+ const tabs={};vm.runInNewContext(tabsCode,{exports:tabs,require(name){if(name==='react/jsx-runtime')return runtime;if(name==='next/link')return{default:'Link'};if(name==='next-intl')return{useTranslations:translator};throw Error(name);}});
  const cards=meals===null?null:Array.from({length:meals},(_,i)=>({id:'meal-'+i,handle:'friend',caption:'Rice',eaten_at:'2026-12-06T12:00:00Z',visibility:'everyone',photos:[],items:[]}));
  const db=createClient('http://127.0.0.1:59183','unit-key',{auth:{autoRefreshToken:false,persistSession:false,detectSessionInUrl:false},global:{fetch:async(input,init)=>{
   const url=new URL(input instanceof Request?input.url:String(input)),method=init?.method??(input instanceof Request?input.method:'GET');
   assert.equal(url.origin,'http://127.0.0.1:59183');
   if(url.pathname==='/rest/v1/rpc/social_connections')return Response.json([]);
-  assert.equal(url.pathname,'/rest/v1/rpc/read_social_cards');requests.push({url,method,body:JSON.parse(init.body)});
+  assert.equal(url.pathname,'/rest/v1/rpc/read_social_cards');requests.push({url,method,body:JSON.parse(init.body)});started();
   await pending;if(failed)return Response.json({message:'Unavailable'},{status:503});return Response.json(cards);
  }}});
  let code=homeCode;
@@ -35,7 +32,7 @@ function fixture(locale,meals,{failed=false,real=false,deferred=false,headerAfte
   code=ts.transpileModule(source.replace(needle,needle+'\n  if(!view)await homeFollowingRead();'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
  }
  const exports={};vm.runInNewContext(code,{exports,Date,Promise,AbortSignal,setTimeout,clearTimeout,console:{info(){}},require(name){
-  if(name==='react/jsx-runtime')return runtime;if(name==='react')return{cache,Suspense:real?React.Suspense:'Suspense'};
+  if(name==='react/jsx-runtime')return runtime;if(name==='react')return{cache,Suspense:'Suspense'};
   if(name==='@/lib/brand')return{APP_NAME:'No Excuses Food App'};
   if(name==='@/lib/social/read')return socialRead;
   if(name==='@/lib/supabase/server')return{createClient:async()=>db};
@@ -46,12 +43,12 @@ function fixture(locale,meals,{failed=false,real=false,deferred=false,headerAfte
   if(name==='next/headers')return{cookies:async()=>({get:()=>undefined}),headers:async()=>({get:()=>null})};
   if(name==='@/lib/posts/days')return{validZone:()=> 'UTC'};
   if(name==='@/lib/posts/home-today')return{readToday:async()=>null};
-  if(name==='@/components/DesktopWorkspace'||name==='@/components/DesktopHomeFrame')return{default:real?({children,today,detail})=>React.createElement(React.Fragment,null,children,today,detail):name};
-  if(name.startsWith('@/components/')||name==='next/link'){const component=real?()=>null:name;return{default:component,BrandMark:component,CachedFeedFallback:component};}
+  if(name==='@/components/DesktopWorkspace'||name==='@/components/DesktopHomeFrame')return{default:name};
+  if(name.startsWith('@/components/')||name==='next/link'){const component=name;return{default:component,BrandMark:component,CachedFeedFallback:component};}
   if(name.startsWith('@/lib/'))return{};
   throw Error(name);
  }});
- return{render:exports.default,tabs:tabs.default,requests,release};
+ return{render:exports.default,tabs:tabs.default,requests,release,readStarted};
 }
 function find(node,predicate){if(Array.isArray(node)){for(const child of node){const result=find(child,predicate);if(result)return result;}return null;}if(!node?.props)return null;if(predicate(node))return node;return find(node.props.children,predicate);}
 async function choose(f,tree){const choice=find(tree,node=>node.type?.name==='HomeDefaultFeed');return choice?choice.type(choice.props):tree;}
@@ -77,23 +74,38 @@ for(const failure of ['error','invalid response'])test(`Home keeps own meals ava
  const f=fixture('en',failure==='error'?0:null,{failed:failure==='error'}),shell=await f.render({searchParams:Promise.resolve({})}),tree=await choose(f,shell);
  assert.equal(find(tree,node=>node.type===f.tabs).props.view,'mine');assert.equal(f.requests.length,1);
 });
-async function assertStreamingChoice(f,timeout=5000){
- const output=new PassThrough();let html='',failure;
- let shellReady;const firstShell=new Promise(resolve=>{shellReady=resolve;});
- output.on('data',chunk=>{html+=chunk.toString();if(html.includes('data-feed-choice-pending'))shellReady();});
- const ended=new Promise((resolve,reject)=>{output.once('end',resolve);output.once('error',reject);});
- const stream=renderToPipeableStream(React.createElement(f.render,{searchParams:Promise.resolve({})}),{onShellReady(){stream.pipe(output);},onError(error){failure=error;}});
- const timer=setTimeout(()=>{output.destroy(Error('stream timeout'));stream.abort();},timeout);
+// Component-level proof only. Real Next RSC flush order is checked separately;
+// A standalone Fizz harness does not establish Next RSC flush order.
+async function assertImmediateChoice(f,timeout=500){
+ let timer;
+ const delayed=Symbol('entry blocked');
  try{
-  await Promise.race([firstShell,ended.then(()=>{throw Error('stream ended before neutral fallback');})]);assert.match(html,/<header/);assert.doesNotMatch(html,/aria-current="page"/);assert.match(html,/data-feed-choice-pending/);
-  f.release();await ended;assert.equal(failure,undefined);assert.match(html,/aria-current="page"/);assert.equal(f.requests.length,1);
- }finally{clearTimeout(timer);f.release();stream.abort();output.destroy();}
+  const shell=await Promise.race([f.render({searchParams:Promise.resolve({})}),new Promise(resolve=>{timer=setTimeout(()=>resolve(delayed),timeout);})]);
+  assert.notEqual(shell,delayed,'Home must return its header and neutral boundary before the social read resolves');
+  assert.ok(find(shell,node=>node.type==='header'));
+  const boundary=find(shell,node=>node.type==='Suspense'&&node.props.fallback?.type?.name==='FeedChoicePending');
+  assert.ok(boundary,'default decision must sit inside the neutral Suspense boundary');
+  const neutral=boundary.props.fallback.type(boundary.props.fallback.props);
+  assert.ok(find(neutral,node=>node.props['data-feed-choice-pending']!==undefined));
+  assert.equal(find(shell,node=>node.type===f.tabs),null,'no selected tab before the decision');
+  assert.equal(find(shell,node=>node.props['aria-current']==='page'),null);
+  assert.equal(f.requests.length,0,'entry must not issue the social read before the decision child starts');
+  let settled=false;const decision=choose(f,shell).then(tree=>{settled=true;return tree;});
+  await f.readStarted;assert.equal(settled,false,'decision remains pending while the database is held');
+  f.release();const tree=await decision;
+  const tab=find(tree,node=>node.type===f.tabs);assert.equal(tab.props.view,'following');
+  await find(tree,node=>node.type?.name==='HomeFollowing').type({});
+  assert.equal(f.requests.length,1,'choice and body reuse one projection');
+ }finally{clearTimeout(timer);f.release();}
 }
-for(const locale of ['en','ja'])test(`${locale}: first streamed HTML has a header and neutral tabs before the read resolves`,async()=>{
- await assertStreamingChoice(fixture(locale,1,{real:true,deferred:true}));
+for(const locale of ['en','ja'])test(`${locale}: Home returns header and neutral boundary before the read`,async()=>{
+ await assertImmediateChoice(fixture(locale,1,{deferred:true}));
 });
-for(const locale of ['en','ja'])test(`${locale}: streaming guard rejects a header moved after the await`,async()=>{
- const f=fixture(locale,1,{real:true,deferred:true,headerAfterRead:true});
- await assert.rejects(assertStreamingChoice(f,250),/stream timeout|stream ended before neutral fallback/);
+for(const locale of ['en','ja'])test(`${locale}: structural guard rejects a header moved after the await`,async()=>{
+ // Establish the positive control first. The injected copy must fail the exact
+ // immediate-entry assertion, rather than pass on an arbitrary renderer timeout.
+ await assertImmediateChoice(fixture(locale,1,{deferred:true}));
+ const f=fixture(locale,1,{deferred:true,headerAfterRead:true});
+ await assert.rejects(assertImmediateChoice(f,250),error=>error.code==='ERR_ASSERTION'&&error.message.includes('Home must return its header and neutral boundary before the social read resolves'));
  assert.equal(f.requests.length,1,'red injection must actually reach the pending read');
 });
