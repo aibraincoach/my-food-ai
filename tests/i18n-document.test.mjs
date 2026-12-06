@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import {resolveLocale,isLocale} from '../src/i18n/locales.ts';
+import * as brand from '../src/lib/brand.ts';
 
 function load(path,imports,append='') {
  const source=readFileSync(new URL(path,import.meta.url),'utf8')+append;
@@ -19,6 +20,7 @@ function load(path,imports,append='') {
 test('translated front screens enable phone default and keep explicit device choice and public document selection',async()=>{
  for(const [cookie,header,shell,expected] of [[undefined,'ja-JP',null,'ja'],['ja','en',null,'ja'],['en','ja-JP',null,'en'],[undefined,'en','ja','ja']]) {
   const request=load('../src/i18n/request.ts',{
+   '@/lib/brand':brand,
    '@/lib/posts/days':{validZone:value=>value??'UTC'},
    'next/headers':{cookies:async()=>({get:key=>key==='lang'&&cookie?{value:cookie}:undefined}),headers:async()=>({get:key=>key==='accept-language'?header:key==='x-mfa-shell-locale'?shell:null})},
    'next-intl/server':{getRequestConfig:fn=>fn},
@@ -30,6 +32,8 @@ test('translated front screens enable phone default and keep explicit device cho
 test('translated front screens serve the resolved document language',async()=>{
  const jsx=(type,props)=>({type,props});
  const root=load('../src/app/layout.tsx',{
+  '@/lib/brand':brand,
+  'next/headers':{headers:async()=>({get:()=>null})},
   'next-intl/server':{getLocale:async()=> 'ja',getMessages:async()=>({navigation:{},errors:{},card:{}}),getTimeZone:async()=> 'UTC'},
   '@/components/i18n/StrictIntlProvider':{default:'StrictIntlProvider'},
   'react':{Suspense:'Suspense'},'react/jsx-runtime':{jsx,jsxs:jsx},
