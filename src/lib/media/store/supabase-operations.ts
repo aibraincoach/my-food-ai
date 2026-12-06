@@ -1,5 +1,5 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {mediaPathAllowed, MediaFailure, type MediaPrincipal, type MediaResult, type MediaStore, type SignedMediaEntry} from './types';
+import {mediaPathAllowed, validMediaCacheControl, MediaFailure, type MediaPrincipal, type MediaResult, type MediaStore, type SignedMediaEntry} from './types';
 import {encodeMediaCursor,decodeMediaCursor} from './cursor';
 
 const MAX_LIST_PAGES = 100;
@@ -33,6 +33,7 @@ export function supabaseOperations(client: SupabaseClient, principal: MediaPrinc
     },
     async put(path, body, options) {
       if (!allowed(path)) return denied();
+      if (!validMediaCacheControl(options.cacheControl)) return failed('Invalid media cache-control seconds');
       const result = await bucket().upload(path, body, options);
       return result.error ? {data: null, error: storageFailure(result.error)} : {data: {path}, error: null};
     },

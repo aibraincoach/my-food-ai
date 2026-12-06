@@ -30,6 +30,7 @@ function withStreaming(store: Omit<MediaStore, 'get'>, streaming?: StreamingCont
       if (!allowed(path)) return denied();
       if (!streaming) return failed('Streaming media context is required');
       if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) return failed('Invalid media byte bound');
+      try {
       const base = new URL(streaming.origin);
       const url = new URL('/storage/v1/object/authenticated/media/' + path.split('/').map(encodeURIComponent).join('/'), base.origin);
       const response = await (streaming.request ?? fetch)(url, {headers: streaming.headers, signal, cache: 'no-store', redirect: 'error'});
@@ -49,7 +50,8 @@ function withStreaming(store: Omit<MediaStore, 'get'>, streaming?: StreamingCont
         } else await response.body?.cancel();
         return {data: null, error: storageFailure({statusCode: status, message: 'Media read failed'})};
       }
-      return boundedMediaResponse(response, maxBytes, signal, true);
+      return await boundedMediaResponse(response, maxBytes, signal, true);
+      } catch (error) { return {data: null, error: storageFailure(error)}; }
     },
   };
 }

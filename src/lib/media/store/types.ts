@@ -38,3 +38,8 @@ export function mediaPathAllowed(principal: MediaPrincipal, path: string): boole
     }) && (principal.kind === 'service' || parts[0] === principal.userId);
   } catch { return false; }
 }
+
+// Storage SDK cacheControl is a decimal max-age in seconds, not a header.
+export function validMediaCacheControl(value: string | undefined): boolean {
+  return value === undefined || (/^\d+$/.test(value) && Number.isSafeInteger(Number(value)));
+}

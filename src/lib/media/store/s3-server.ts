@@ -1,7 +1,7 @@
 import 'server-only';
 import {S3Client, GetObjectCommand, PutObjectCommand, CopyObjectCommand, DeleteObjectsCommand, ListObjectsV2Command, type S3ClientConfig} from '@aws-sdk/client-s3';
 import {getSignedUrl} from '@aws-sdk/s3-request-presigner';
-import {MediaFailure, mediaPathAllowed, type MediaPrincipal, type MediaStore, type MediaEntry} from './types';
+import {MediaFailure, mediaPathAllowed, validMediaCacheControl, type MediaPrincipal, type MediaStore, type MediaEntry} from './types';
 import {boundedMediaResponse} from './bounded-response';
 import {encodeMediaCursor,decodeMediaCursor} from './cursor';
 
@@ -10,7 +10,7 @@ export type S3MediaConfig = {
   credentials: {accessKeyId: string; secretAccessKey: string};
 };
 const DEFAULT_BYTES = 20 * 1024 * 1024;
-export function mediaPutDeadlineMs(bytes: number): number {
+export function mediaTransferDeadlineMs(bytes: number): number {
   // Give originals at least 256KiB/s of transfer time, within the existing
   // browser upload's two-minute cap. Small derivatives keep the 15s deadline.
   return Math.min(120000,Math.max(15000,Math.ceil(bytes/(256*1024))*1000));
@@ -52,7 +52,7 @@ export function createS3MediaStore(config: S3MediaConfig, principal: MediaPrinci
     async get(path, {maxBytes,signal}) {
       if (!allowed(path)) return denied();
       if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) return failed('Invalid media byte bound');
-      const boundedSignal = deadline(signal);
+      const boundedSignal = deadline(signal,mediaTransferDeadlineMs(maxBytes));
       try {
         const response = await client.send(new GetObjectCommand({Bucket:config.bucket,Key:path}), {abortSignal:boundedSignal});
         if (!response.Body) return failed('S3 media response has no body');
@@ -66,16 +66,17 @@ export function createS3MediaStore(config: S3MediaConfig, principal: MediaPrinci
       } catch (error) {return {data:null,error:s3MediaFailure(error)};}
     },
     async download(path, options) {
-      const result = await store.get(path,{maxBytes:options?.maxBytes??DEFAULT_BYTES,signal:options?.signal??AbortSignal.timeout(15000)});
+      const result = await store.get(path,{maxBytes:options?.maxBytes??DEFAULT_BYTES,signal:options?.signal??AbortSignal.timeout(mediaTransferDeadlineMs(options?.maxBytes??DEFAULT_BYTES))});
       if (result.error) return result;
       try {return {data:await result.data.blob(),error:null};} catch (error) {return {data:null,error:s3MediaFailure(error)};}
     },
     async put(path, body, options) {
       if (!allowed(path)) return denied();
+      if (!validMediaCacheControl(options.cacheControl)) return failed('Invalid media cache-control seconds');
       try {
         const bytes = body instanceof Blob ? new Uint8Array(await body.arrayBuffer()) : body instanceof ArrayBuffer ? new Uint8Array(body) : body;
         await client.send(new PutObjectCommand({Bucket:config.bucket,Key:path,Body:bytes,ContentType:options.contentType,
-          CacheControl:options.cacheControl === undefined ? undefined : 'max-age='+options.cacheControl,IfNoneMatch:options.upsert?undefined:'*'}),{abortSignal:deadline(undefined,mediaPutDeadlineMs(bytes.byteLength))});
+          CacheControl:options.cacheControl === undefined ? undefined : 'max-age='+options.cacheControl,IfNoneMatch:options.upsert?undefined:'*'}),{abortSignal:deadline(undefined,mediaTransferDeadlineMs(bytes.byteLength))});
         return {data:{path},error:null};
       } catch (error) {return {data:null,error:s3MediaFailure(error,options.upsert?'put-overwrite':'put-create')};}
     },

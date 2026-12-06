@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Readable} from 'node:stream';
 import {readFileSync} from 'node:fs';
-import {createS3MediaStore,s3MediaFailure,mediaPutDeadlineMs} from '../src/lib/media/store/s3-server.ts';
+import {createS3MediaStore,s3MediaFailure,mediaTransferDeadlineMs} from '../src/lib/media/store/s3-server.ts';
 import {encodeMediaCursor,decodeMediaCursor} from '../src/lib/media/store/cursor.ts';
 
 const config={mode:'r2',endpoint:'https://'+'a'.repeat(32)+'.r2.cloudflarestorage.com',bucket:'private-media',credentials:{accessKeyId:'LOCAL_SYNTHETIC_ACCESS',secretAccessKey:'local-synthetic-secret-used-only-in-offline-tests'}};
@@ -66,7 +66,7 @@ test('409 conflicts are exists only for a conditional creation; remove/list409 r
   try{assert.equal((await store.remove(['alice/p/a'])).error.kind,'failed');assert.equal((await store.list('alice/p',{limit:2})).error.kind,'failed');}finally{store.close();}
 });
 test('upload deadline grows for a20MiB original and stays within the existing120s cap',()=>{
-  assert.equal(mediaPutDeadlineMs(20*1024*1024),80000);assert.equal(mediaPutDeadlineMs(200*1024*1024),120000);assert.equal(mediaPutDeadlineMs(1024),15000);
+  assert.equal(mediaTransferDeadlineMs(20*1024*1024),80000);assert.equal(mediaTransferDeadlineMs(200*1024*1024),120000);assert.equal(mediaTransferDeadlineMs(1024),15000);
 });
 test('zero-byte folder markers are a visible inventory issue rather than an empty listing',async()=>{
   const store=createS3MediaStore(config,user,{async handle(){return response('<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>alice/p/</Key><Size>0</Size></Contents></ListBucketResult>');}});
@@ -110,4 +110,23 @@ test('local S3 copy uses atomic create-only PUT rather than relying on R2-specif
     assert.equal(request.headers['if-none-match'],'*');assert.deepEqual(Buffer.from(request.body),Buffer.from('original'));return response();
   }});
   try{assert.equal((await store.copy('alice/p/a','alice/p/b')).error,null);assert.deepEqual(methods,['GET','PUT']);}finally{store.close();}
+});
+
+
+test('GET and download derive an80s bound for20MiB while caller abort remains effective', async t => {
+  const deadlines=[];
+  t.mock.method(AbortSignal, 'timeout', ms => {deadlines.push(ms); return new AbortController().signal;});
+  const store=createS3MediaStore(config,user,{async handle(){return response('bytes',200,{'content-length':'5'});}});
+  try {
+    const read=await store.get('alice/p/a',{maxBytes:20*1024*1024,signal:signal()});assert.equal(await read.data.text(),'bytes');
+    assert.equal(await (await store.download('alice/p/a')).data.text(),'bytes');
+    assert.ok(deadlines.length>=3);assert.ok(deadlines.every(ms=>ms===80000));
+    const controller=new AbortController();controller.abort(Error('caller stop'));
+    const cancelled=await store.get('alice/p/a',{maxBytes:20*1024*1024,signal:controller.signal});
+    if(cancelled.error)assert.equal(cancelled.error.kind,'failed');else await assert.rejects(cancelled.data.text(),/caller stop/);
+  }finally{store.close();}
+});
+test('S3 refuses header-shaped or invalid cacheControl before transport', async()=>{
+  let calls=0;const store=createS3MediaStore(config,user,{async handle(){calls++;return response();}});
+  try{for(const cacheControl of ['max-age=10','-1','1.5','Infinity','9007199254740992'])assert.equal((await store.put('alice/p/a',new Uint8Array([1]),{contentType:'image/jpeg',upsert:false,cacheControl})).error.kind,'failed');assert.equal(calls,0);}finally{store.close();}
 });

@@ -188,3 +188,16 @@ test('pack-photo reconciliation keeps exact-byte checks and refuses foreign path
   assert.equal(await exports.uploadedMatches('alice/post/a.jpg', new Blob(['other'])), false);
   assert.equal(downloads, 3);
 });
+
+
+test('streaming fetch and pre-header abort failures return typed failures with their cause',async()=>{
+  for(const cause of [Error('network down'),new DOMException('cancelled','AbortError')]){
+    const store=adapterExports.streamingUserMediaStore(client({}), 'alice', {...streamingContext('alice'),request:async()=>{throw cause;}});
+    const result=await store.get('alice/p/a.jpg',{maxBytes:10,signal:new AbortController().signal});
+    assert.equal(result.error.kind,'failed');assert.equal(result.error.cause,cause);
+  }
+});
+test('Supabase refuses header-shaped or invalid cacheControl before SDK upload',async()=>{
+  const store=browserExports.userMediaStore(client({upload(){assert.fail('invalid seconds must not reach SDK');}}),'alice');
+  for(const cacheControl of ['max-age=10','-1','1.5','Infinity','9007199254740992'])assert.equal((await store.put('alice/p/a',new Uint8Array([1]),{contentType:'image/jpeg',upsert:false,cacheControl})).error.kind,'failed');
+});
