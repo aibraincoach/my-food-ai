@@ -40,7 +40,7 @@ function MealSharePanel({postId}:{postId:string}){
  let fileSharing=false;try{fileSharing=Boolean(photo&&typeof navigator!=='undefined'&&navigator.canShare?.({files:[photo]}));}catch{/* Unsupported file sharing is stated as link-only. */}
  const labels:Record<ShareTarget,string>={messages:t('shareMessages'),whatsapp:'WhatsApp',copy:t('copyLink'),x:'X',facebook:'Facebook',line:'LINE'};
  const ios=typeof navigator!=='undefined'&&(/iPad|iPhone|iPod/.test(navigator.userAgent)||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
- return <><button type="button" className="min-h-tap px-2 text-detail underline" onClick={()=>void inspect()}>{t('shareMeal')}</button><Sheet open={open} onClose={close} label={t('shareMeal')}>
+ return <><button type="button" className="min-h-tap px-2 text-detail underline" onClick={()=>void inspect()}>{t('shareMeal')}</button><Sheet modal open={open} onClose={close} label={t('shareMeal')}>
  <h2 className="text-sheet-head">{t('shareMeal')}</h2>
  {details&&<>
   <div className="mb-3 overflow-hidden rounded-card bg-card">{preview?<img src={preview} alt="" width={640} height={480} className="max-h-[240px] w-full object-contain"/>:photoPending?<p role="status" className="p-3 text-detail">{t('preparingSharePhoto')}</p>:null}<p className="p-3 text-body">{privateMode&&!showName?mealShareTitle(details.caption_no_name,details.food_names_no_name):mealShareTitle(details.caption,details.food_names)}</p></div>
