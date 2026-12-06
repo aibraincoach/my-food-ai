@@ -164,3 +164,27 @@ test('invalid list entries fail instead of ending the listing successfully', asy
   const store = adapterExports.serviceMediaStore(client({list: async () => ({data: [{name: '%2e%2e', id: 'id'}], error: null})}));
   assert.equal((await store.list('alice/post', {limit: 100})).error.kind, 'failed');
 });
+
+
+test('pack-photo reconciliation keeps exact-byte checks and refuses foreign paths before Storage', async () => {
+  let current = 'alice', downloads = 0, stored = new Blob(['photo']);
+  const db = {auth: {getSession: async () => ({data: {session: current ? {user: {id: current}, access_token: 'h.' + Buffer.from(JSON.stringify({sub: current})).toString('base64url') + '.s'} : null}})},
+    storage: {from: name => {assert.equal(name, 'media'); return {download: async (path, options, request) => {downloads++; assert.equal(path, 'alice/post/a.jpg'); assert.ok(request.signal instanceof AbortSignal); return {data: stored, error: null};}}}}};
+  const exports = {};
+  vm.runInNewContext(compile('../src/lib/media/pack-photo-upload.ts'), {exports, Blob, Uint8Array, AbortSignal,
+    require: name => {
+      if (name === '@/lib/supabase/client') return {createClient: () => db};
+      if (name === './store/supabase') return browserExports;
+      if (name === './reencode' || name === '@/lib/posts/capture-failure') return {};
+      throw Error(name);
+    }});
+  assert.equal(await exports.uploadedMatches('alice/post/a.jpg', new Blob(['photo'])), true);
+  stored = new Blob(['other']);
+  assert.equal(await exports.uploadedMatches('alice/post/a.jpg', new Blob(['photo'])), false);
+  stored = new Blob(['larger-photo']);
+  assert.equal(await exports.uploadedMatches('alice/post/a.jpg', new Blob(['photo'])), false);
+  assert.equal(await exports.uploadedMatches('bob/post/a.jpg', new Blob(['other'])), false);
+  current = null;
+  assert.equal(await exports.uploadedMatches('alice/post/a.jpg', new Blob(['other'])), false);
+  assert.equal(downloads, 3);
+});
