@@ -2,6 +2,7 @@ import 'server-only';
 import {S3Client, GetObjectCommand, PutObjectCommand, CopyObjectCommand, DeleteObjectsCommand, ListObjectsV2Command, type S3ClientConfig} from '@aws-sdk/client-s3';
 import {getSignedUrl} from '@aws-sdk/s3-request-presigner';
 import {MediaFailure, mediaPathAllowed, validMediaCacheControl, validMediaLifetime, MAX_MEDIA_REMOVE_BATCH, type MediaPrincipal, type MediaStore, type MediaEntry} from './types';
+import {mediaTransferDeadlineMs} from '../photo-limits';
 import {boundedMediaResponse} from './bounded-response';
 import {encodeMediaCursor,decodeMediaCursor} from './cursor';
 
@@ -10,11 +11,7 @@ export type S3MediaConfig = {
   credentials: {accessKeyId: string; secretAccessKey: string};
 };
 const DEFAULT_BYTES = 20 * 1024 * 1024;
-export function mediaTransferDeadlineMs(bytes: number): number {
-  // Give originals at least 256KiB/s of transfer time, within the existing
-  // browser upload's two-minute cap. Small derivatives keep the 15s deadline.
-  return Math.min(120000,Math.max(15000,Math.ceil(bytes/(256*1024))*1000));
-}
+export {mediaTransferDeadlineMs} from '../photo-limits';
 const denied = (): {data:null;error:MediaFailure} => ({data:null,error:new MediaFailure('denied','Media path is outside this principal',{statusCode:'403'})});
 const failed = (message:string): {data:null;error:MediaFailure} => ({data:null,error:new MediaFailure('failed',message)});
 export function s3MediaFailure(cause: unknown, operation: 'get' | 'put-create' | 'put-overwrite' | 'copy-create' | 'remove' | 'list' | 'sign' = 'get'): MediaFailure {

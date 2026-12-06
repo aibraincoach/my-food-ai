@@ -1,3 +1,5 @@
+import {mediaDualWriteEnabled} from '@/lib/media/store/write-server';
+import {isDualMediaWriteFailure} from '@/lib/media/store/dual-write';
 import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
 import {recordMetadata} from '@/lib/fdc/record-metadata';
 import {resolveWineNutrition} from './wine';
@@ -169,12 +171,14 @@ export async function refreshOperatorSavedMeal(admin: SupabaseClient, job: { id:
 // a render or upload failure is logged and the meal is marked ready on its nutrition anyway; the live card
 // is the fallback. (An outdated card after a failed regeneration is tracked in the backlog.)
 export async function markReady(postId: string, admin: SupabaseClient = createAdminClient(), jobId?:string, options: { notify?: boolean;saveMeal?:boolean;timeZone?:string } = {}): Promise<boolean> {
+  if(mediaDualWriteEnabled()){const {ensureMirroredPostPhotos}=await import('./photo-mirror');await ensureMirroredPostPhotos(admin,postId);}
   await flushJobTraces(admin);
   await syncItemDrinks(admin, postId);
   let ready: boolean;
   try {
     ready = await renderResultsCard(admin, postId, jobId,undefined,options.timeZone);
   } catch (cardError) {
+    if(isDualMediaWriteFailure(cardError))throw cardError;
     console.error("results card failed; marking the meal ready without it", postId, cardError instanceof Error ? cardError.message : cardError);
     const { data, error, status } = await admin.rpc("mark_post_ready", { p_post_id: postId, p_job_id: jobId ?? null });
     if (error) throw ioError("Post readiness could not be saved.", error, status);

@@ -148,3 +148,47 @@ conditional PUT and preserves content-type only; it does not prove R2's native
 CopyObject metadata behavior or its destination-conditional header. Verify
 that R2 operation against an explicitly authorized throwaway bucket before
 wiring R2 into application routes. No versioning or object lock is required.
+
+### Server media mirror (inactive by default)
+
+`MEDIA_WRITE_MODE=supabase` preserves primary-only writes and reads. The PM may
+activate `dual` after the live throwaway R2 checks, with server-only
+`R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`.
+An optional `R2_ENDPOINT` must match that account. Apply 0099 before deploying
+this worker; its readiness guard is rehearsed on the full local schema chain.
+No browser upload or reserve/publish protocol changes.
+
+In dual mode, server writers create the same key in both stores and stream
+read-back SHA-256 verification. An existing immutable object must match; an
+ambiguous acknowledgement is reconciled by reading that exact object. The worker
+mirrors its already-loaded original and creates 320/640/1600 horizontal WebP q85
+copies (`sharp-v2`, no upscale), then records each photo's readiness. Existing
+primary derivatives win on retry, including across codec upgrades. Mask attempts
+use fresh versioned keys; their persisted region references use those same keys.
+A failed mask attempt may leave an unreferenced directory until the existing
+whole-meal cleanup walks the full meal prefix on deletion, or D inventories it.
+Removing one photo never sweeps other photos' active masks.
+Removal visits R2 first so a failed mirror deletion leaves primary listing keys
+available for the cleanup retry. Reads and signed URLs still use Supabase only.
+
+The existing six-second sharp-v1 read-miss path stays primary-only in B. C must
+remove it when serving v2, and catch-up builds v2 from originals rather than
+copying v1. The original remains the stored 4096-long-side JPEG q85; model input
+resizing is a separate change.
+
+Mirror outages fail writes visibly. Transient mirror failures enter the existing
+three-attempt job policy; its final attempt marks the owned meal failed (card
+backfill leaves an already-ready meal unchanged). Read-back adds transfer and
+latency, so activation requires measuring the whole per-photo sequence against
+the real throwaway bucket. Changed request routes explicitly request a 300-second
+runtime, matching the existing worker routes; this is a source declaration, not
+an independently read project setting.
+
+The pure mirror, encoder and readiness tests are in `tests/media-dual-write`,
+`tests/media-write-server`, `tests/photo-variants` and
+`tests/photo-mirror-readiness.test.mjs`. The database guard test is separate:
+`PHOTO_MIRROR_TEST_DB_URL` must name a **blank disposable database with no
+application tables or pre-existing test roles** when running
+`tests/db/photo-mirror-readiness.test.mjs`. It rolls back its minimal fixture and
+exercises actual 0099 plus RLS, not a publication replay. Full migration replay
+and snapshot/readback/restore remain required before the PM's production apply.

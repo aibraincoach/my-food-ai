@@ -1,0 +1,31 @@
+import * as primaryStore from '../src/lib/media/store/supabase-server.ts';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+import {DualMediaWriteFailure,isDualMediaWriteFailure} from '../src/lib/media/store/dual-write.ts';
+const source=ts.transpileModule(readFileSync(new URL('../src/lib/media/store/write-server.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+function factory(env={}){const calls=[],primary={principal:{kind:'service'}},user={principal:{kind:'user',userId:'alice'}},exports={};vm.runInNewContext(source,{exports,process:{env},URL,Error,require(name){
+ if(name==='server-only')return{};
+ if(name==='./supabase')return{userMediaStore:()=>user};
+ if(name==='./supabase-server')return{serviceMediaStore:()=>primary,streamingUserMediaStore:(_client,id,context)=>{calls.push(['session',id,context.headers.Authorization]);return user;}};
+ if(name==='./dual-write')return{DualMediaWriteFailure,isDualMediaWriteFailure,dualWriteMediaStore:(p,m)=>{calls.push(['dual',p.principal.kind,m.principal.kind]);return{...p,dual:true};}};
+ if(name==='./s3-server')return{createS3MediaStore:(config,principal)=>{calls.push(['s3',config.bucket,principal.kind]);return{principal};}};
+ throw Error(name);
+}});return{...exports,calls,primary,user};}
+const settings={MEDIA_WRITE_MODE:'dual',NEXT_PUBLIC_SUPABASE_URL:'https://primary.supabase.co',SUPABASE_SECRET_KEY:'fixture-service',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'fixture-public',R2_ACCOUNT_ID:'a'.repeat(32),R2_BUCKET:'fixture',R2_ACCESS_KEY_ID:'fixture-access',R2_SECRET_ACCESS_KEY:'fixture-secret'};
+test('default mode returns the existing stores without a session or R2 configuration',async()=>{const f=factory(),never={auth:{getSession(){assert.fail('off mode read session');}}};assert.equal(await f.serviceWriteMediaStore(never),f.primary);assert.equal(await f.userWriteMediaStore(never,'alice'),f.user);assert.deepEqual(f.calls,[]);});
+test('unknown mode fails visibly and dual mode requires configured mirror',async()=>{assert.throws(()=>factory({MEDIA_WRITE_MODE:'typo'}).mediaDualWriteEnabled(),/Invalid/);const f=factory({MEDIA_WRITE_MODE:'dual'});await assert.rejects(f.serviceWriteMediaStore({}),isDualMediaWriteFailure);});
+test('dual service writer reuses a configured client and refuses account mismatch',async()=>{const f=factory({...settings});assert.equal((await f.serviceWriteMediaStore({})).dual,true);await f.serviceWriteMediaStore({});assert.equal(f.calls.filter(c=>c[0]==='s3').length,1);await assert.rejects(factory({...settings,R2_ENDPOINT:'https://other.r2.cloudflarestorage.com'}).serviceWriteMediaStore({}),isDualMediaWriteFailure);});
+test('dual user writer binds primary reads to the authenticated viewer, refusing another principal',async()=>{const f=factory({...settings});const client={auth:{getSession:async()=>({data:{session:{user:{id:'alice'},access_token:'fixture-token'}}})}};assert.equal((await f.userWriteMediaStore(client,'alice')).dual,true);assert.deepEqual(f.calls[0],['session','alice','Bearer fixture-token']);await assert.rejects(f.userWriteMediaStore(client,'bob'),isDualMediaWriteFailure);});
+
+test('dual mask attempts persist their fresh immutable keys and never request an upsert',async()=>{
+ const {randomUUID}=await import('node:crypto');
+ const code=ts.transpileModule(readFileSync(new URL('../src/lib/pipeline/selected-masks.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const exports={},writes=[];
+ vm.runInNewContext(code,{exports,Error,require(name){if(name==='node:crypto')return{randomUUID};if(name==='@/lib/media/store/supabase-server')return primaryStore;if(name==='@/lib/media/store/write-server')return{mediaDualWriteEnabled:()=>true,serviceWriteMediaStore:async()=>({put:async(path,_body,options)=>{writes.push(path);assert.equal(options.upsert,false);return{error:null};}})};if(name==='./masks')return{outlinePngFromRegion:()=>new Uint8Array([1])};throw Error(name);}});
+ const regions=[{item:{},maskPath:'alice/meal/masks/0.png'},{item:{},maskPath:'alice/meal/masks/2.png'}];
+ await exports.uploadSelectedMasks({},regions,2,2);const first=regions.map(r=>r.maskPath);assert.deepEqual(writes,first);assert.match(first[0],/^alice\/meal\/masks\/[a-f0-9-]{36}\/0.png$/);assert.equal(first[0].split('/')[3],first[1].split('/')[3]);
+ await exports.uploadSelectedMasks({},regions,2,2);assert.notEqual(regions[0].maskPath,first[0],'a retried SAM attempt may produce different bytes');
+});

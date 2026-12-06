@@ -1,4 +1,6 @@
 import {serviceMediaStore} from '@/lib/media/store/supabase-server';
+import {randomUUID} from 'node:crypto';
+import {serviceWriteMediaStore,mediaDualWriteEnabled} from '@/lib/media/store/write-server';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { NamedRegion } from "./analyze";
 import { outlinePngFromRegion } from "./masks";
@@ -14,6 +16,16 @@ export async function uploadSelectedMasks(
   height: number,
 ): Promise<void> {
   const selected = regions.filter(region => region.item);
+  const dual=mediaDualWriteEnabled();
+  if(dual){
+    const version=randomUUID();
+    for(const region of selected){
+      if(!/\/masks\/(?:[a-f0-9-]{36}\/)?[0-9]+[.]png$/.test(region.maskPath))throw Error('Invalid selected mask path');
+      region.maskPath=region.maskPath.replace(/\/masks\/(?:[a-f0-9-]{36}\/)?([0-9]+[.]png)$/,'/masks/'+version+'/$1');
+    }
+  }
+  // Keep off-mode uploads synchronous up to the SDK's own first await.
+  const store=dual?await serviceWriteMediaStore(admin):serviceMediaStore(admin);
   let cursor = 0;
   let failed = false;
   let failure: unknown;
@@ -24,8 +36,8 @@ export async function uploadSelectedMasks(
       const region = selected[index];
       try {
         const png = outlinePngFromRegion(region, width, height);
-        const { error } = await serviceMediaStore(admin).put(region.maskPath, png, {
-          contentType: "image/png", upsert: true,
+        const { error } = await store.put(region.maskPath, png, {
+          contentType: "image/png", upsert: !dual,
         });
         if (error) throw new Error(`analyze: mask upload failed: ${error.message}`, { cause: error });
       } catch (error) {
