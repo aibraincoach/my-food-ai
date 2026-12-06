@@ -41,6 +41,7 @@ test('getPostDetail signs only masks and uses stable sized photos and keeps shap
       },
     },
   });
+  db.auth.getSession=async()=>({data:{session:{user:{id:owner},access_token:'h.'+Buffer.from(JSON.stringify({sub:owner})).toString('base64url')+'.s'}},error:null});
   const detail = await getPostDetail(db, id);
   assert.equal(detail?.post.id, id);
   assert.equal(detail?.items.length, 1);
