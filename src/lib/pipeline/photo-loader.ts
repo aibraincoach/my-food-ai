@@ -1,4 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import {serviceMediaStore} from '@/lib/media/store/supabase-server';
+import type {MediaStore} from '@/lib/media/store/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 // One scope per claimed job, including prior reads and correction replays.
@@ -6,7 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 const MAX_PHOTOS = 16;
 const MAX_PHOTO_BYTES = 20 * 1024 * 1024;
 const MAX_JOB_BYTES = 160 * 1024 * 1024;
-type Download = Awaited<ReturnType<ReturnType<SupabaseClient['storage']['from']>['download']>>;
+type Download = Awaited<ReturnType<MediaStore['download']>>;
 type Scope = { photos: Map<string, Promise<Download>>; bytes: number };
 const photoScope = new AsyncLocalStorage<Scope>();
 export function withJobPhotos<T>(run: () => Promise<T>): Promise<T> {
@@ -18,7 +20,7 @@ export function loadPhoto(admin: SupabaseClient, path: string): Promise<Download
   if (existing) return existing;
   if (scope && scope.photos.size >= MAX_PHOTOS) throw Error('Job photo count exceeds the bounded photo loader.');
   const pending = (async () => {
-    const result = await admin.storage.from('media').download(path);
+    const result = await serviceMediaStore(admin).download(path);
     if (result.data) {
       if (result.data.size > MAX_PHOTO_BYTES) throw Error('Job photo exceeds the upload size limit.');
       if (scope) {

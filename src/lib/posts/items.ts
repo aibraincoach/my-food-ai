@@ -1,3 +1,5 @@
+import {sessionMediaStore} from '@/lib/media/store/supabase';
+import type {MediaObjects} from '@/lib/media/store/types';
 import {cardTranslator} from '@/i18n/card';
 import {nutritionTranslator} from '@/i18n/nutrition';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
@@ -106,7 +108,7 @@ export async function editPostItem(admin: SupabaseClient, postId: string, userId
   return { error: null, itemId: data as string | null };
 }
 
-export async function getPostDetailCore(supabase: SupabaseClient, postId: string, zone = "UTC") {
+export async function getPostDetailCore(supabase: SupabaseClient, postId: string, zone = "UTC", mediaStore?: MediaObjects) {
   const baseFields = "id,user_id,caption,eaten_at,visibility,status,analysis_initialized_at,servings,source_post_id,created_at,fail_reason,agent_token_id,agent_tokens(name),needs_input,question,active_job_id,deleted_at";
   type PostRow = FeedRow & {visibility:import('@/lib/social/visibility').MealVisibility;analysis_initialized_at:string|null;servings:number;source_post_id:string|null;needs_input:unknown;identify_model:string|null;identify_host:string|null;open_identify_failed:boolean};
   // #1102: one read with the identify columns (migration 0032). A failed read fails the page; it is not retried without them.
@@ -133,7 +135,7 @@ export async function getPostDetailCore(supabase: SupabaseClient, postId: string
   });
   const photo=photos[0]??null;
   const card = post.needs_input == null || post.status === "failed"
-    ? { ...(await toFeedPost(supabase, post, zone, { items: current, revisionBefore, media: mediaRows ?? [] })) } : null;
+    ? { ...(await toFeedPost(supabase, post, zone, { items: current, revisionBefore, media: mediaRows ?? [] }, mediaStore)) } : null;
   const byId=new Map(photos.map(entry=>[entry.id,entry]));
   const slides:DetailSlide[]=(card?.slides??[]).map(slide=>{
     const original=slide.kind==='photo'?byId.get(slide.id):null;
@@ -144,11 +146,11 @@ export async function getPostDetailCore(supabase: SupabaseClient, postId: string
     cardData:cardDataFromRow({...post,items},'en',{t:cardTranslator('en'),tn:nutritionTranslator('en')})};
 }
 
-export async function getPostDetailSecondary(supabase:SupabaseClient,core:NonNullable<Awaited<ReturnType<typeof getPostDetailCore>>>,zone='UTC'){
+export async function getPostDetailSecondary(supabase:SupabaseClient,core:NonNullable<Awaited<ReturnType<typeof getPostDetailCore>>>,zone='UTC',mediaStore?:MediaObjects){
  const {post,items}=core;
  const paths=items.map(item=>item.mask_path).filter((value):value is string=>Boolean(value));
  const [signed,hydration]=await Promise.all([
-  paths.length?supabase.storage.from('media').createSignedUrls(paths,3600):Promise.resolve(null),
+  paths.length?(mediaStore ?? await sessionMediaStore(supabase)).signGetMany(paths,3600):Promise.resolve(null),
   getPostHydrationData(supabase,post.user_id,[{id:post.id,eaten_at:post.eaten_at,items}],zone),
  ]);
  if(signed?.error)throw new Error('Meal outlines could not be loaded.');
@@ -161,9 +163,9 @@ export async function getPostDetailSecondary(supabase:SupabaseClient,core:NonNul
 export type PostDetailSecondaryData=Awaited<ReturnType<typeof getPostDetailSecondary>>;
 
 // API/agent callers compose exactly the same readers as the streaming page.
-export async function getPostDetail(supabase:SupabaseClient,postId:string,zone='UTC'){
- const core=await getPostDetailCore(supabase,postId,zone);if(!core)return null;
- const secondary=await getPostDetailSecondary(supabase,core,zone);
+export async function getPostDetail(supabase:SupabaseClient,postId:string,zone='UTC',mediaStore?:MediaObjects){
+ const core=await getPostDetailCore(supabase,postId,zone,mediaStore);if(!core)return null;
+ const secondary=await getPostDetailSecondary(supabase,core,zone,mediaStore);
  return{...core,...secondary.hydrated,items:secondary.items,openFallback:secondary.openFallback,isDrink:secondary.isDrink,cardData:secondary.cardData,
   card:core.card?{...core.card,...secondary.hydrated}:null};
 }

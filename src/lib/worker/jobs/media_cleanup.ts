@@ -1,3 +1,4 @@
+import {serviceMediaStore} from '@/lib/media/store/supabase-server';
 import {storedPhotoPaths} from '@/lib/posts/stored-photo-paths';
 import type { JobHandler } from "@/lib/worker/handlers";
 import { ApiError, ioError } from "@/lib/worker/errors";
@@ -17,13 +18,13 @@ const cleanup: JobHandler = async (admin, job) => {
       if(claimed?.length)return;
       const masks=job.payload.mask_paths??[];
       if(!Array.isArray(masks)||!masks.every(mask=>typeof mask==='string'&&new RegExp(`^${prefix}/masks/(?:[a-f0-9-]{36}/)?[0-9]+[.]png$`).test(mask)))throw Error('Invalid removed-photo masks.');
-      const {error}=await admin.storage.from('media').remove([...paths, ...storedPhotoPaths(paths.find(path => !path.endsWith('.feed.jpg'))!)]);
+      const {error}=await serviceMediaStore(admin).remove([...paths, ...storedPhotoPaths(paths.find(path => !path.endsWith('.feed.jpg'))!)]);
       if(error)throw ioError('Removed photo could not be deleted.',error);
       if(masks.length){
         const {data:rebuilt,error:readError,status:readStatus}=await admin.from('jobs').select('id').eq('post_id',postId).eq('payload->>removed_media_id',job.payload.removed_media_id).eq('payload->>removal_rebuilt','true').limit(1);
         if(readError)throw ioError('Removed photo rebuild could not be checked.',readError,readStatus);
         if(!rebuilt?.length)throw new ApiError(503,'','Removed-photo masks await committed rebuild.');
-        const {error:maskError}=await admin.storage.from('media').remove(masks);
+        const {error:maskError}=await serviceMediaStore(admin).remove(masks);
         if(maskError)throw ioError('Removed photo masks could not be deleted.',maskError);
       }
       return;
@@ -37,7 +38,7 @@ const cleanup: JobHandler = async (admin, job) => {
     const {data:claimed,error:claimError,status:claimStatus}=await admin.from("post_media").select("storage_path").in("storage_path",paths);
     if(claimError)throw ioError("Attached media could not be checked.",claimError,claimStatus);
     if(claimed?.length)return;
-    const {error}=await admin.storage.from("media").remove(paths);
+    const {error}=await serviceMediaStore(admin).remove(paths);
     if(error)throw ioError("Unattached photo copies could not be removed.",error);
     return;
   }
@@ -47,21 +48,22 @@ const cleanup: JobHandler = async (admin, job) => {
     .select("id").like("storage_path", `${prefix}/%`).limit(1);
   if (claimError) throw ioError("Media references could not be checked.", claimError, claimStatus);
   if (claimed?.length) return;
-  const bucket = admin.storage.from("media");
+  const bucket = serviceMediaStore(admin);
   const pending = new Set<string>(paths);
   // Also discover generated card versions/copies not referenced by post_media.
-  // Finish listing before deleting, so offset pagination cannot skip objects.
+  // Finish listing before deleting, so listing cannot skip removed objects.
   const walk = async (directory: string) => {
-    for (let offset = 0;; offset += 100) {
-      const { data, error } = await bucket.list(directory, { limit: 100, offset, sortBy: { column: "name", order: "asc" } });
+    let cursor: string | undefined;
+    do {
+      const { data, error } = await bucket.list(directory, { limit: 100, cursor });
       if (error) throw ioError("Discarded meal media could not be listed.", error);
-      for (const entry of data ?? []) {
+      for (const entry of data.entries) {
         const path = `${directory}/${entry.name}`;
         if (!validPath(path)) throw new Error("Invalid stored media path.");
-        if (entry.id) pending.add(path); else await walk(path);
+        if (!entry.directory) pending.add(path); else await walk(path);
       }
-      if (!data || data.length < 100) break;
-    }
+      cursor = data.nextCursor ?? undefined;
+    } while (cursor);
   };
   await walk(prefix);
   const all = [...pending];

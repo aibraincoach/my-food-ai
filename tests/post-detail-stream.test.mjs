@@ -18,6 +18,7 @@ function fixture({hold=false,signError=false,host='baseten',openFailed=false}={}
   if(path.endsWith('/posts'))return Response.json([]); // Day-range hydration, not another identity read.
   throw Error('Unexpected read '+path);
  }}});
+ db.auth.getSession=async()=>({data:{session:{user:{id:owner},access_token:'h.'+Buffer.from(JSON.stringify({sub:owner})).toString('base64url')+'.s'}},error:null});
  return{db,reads,release,get exactPosts(){return exactPosts;}};
 }
 test('core returns stored summary/photo without requesting masks or hydration; one secondary resolves the same post snapshot',async()=>{

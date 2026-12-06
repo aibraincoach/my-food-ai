@@ -1,3 +1,5 @@
+import {userMediaStore,sessionMediaStore} from '@/lib/media/store/supabase';
+import type {MediaObjects} from '@/lib/media/store/types';
 import {itemAppName,type AppName} from '@/lib/nutrition/app-name';
 import { readPendingItems } from '@/lib/pipeline/pending-items';
 import { getPostHydrationData, type DrinkCardData, type HydrationRecord } from "@/lib/intake/hydration";
@@ -176,7 +178,8 @@ export async function toFeedPost(
   supabase: SupabaseClient,
   row: PostRow,
   zone?: string,
-  known?: {items: FeedItem[]; revisionBefore: Awaited<ReturnType<typeof latestRevision>>; media?: {id:string;storage_path:string;kind:string;not_eaten:boolean;width?:number|null;height?:number|null}[]; profile?: {handle:string;avatar_media_id:string|null}}
+  known?: {items: FeedItem[]; revisionBefore: Awaited<ReturnType<typeof latestRevision>>; media?: {id:string;storage_path:string;kind:string;not_eaten:boolean;width?:number|null;height?:number|null}[]; profile?: {handle:string;avatar_media_id:string|null}},
+  mediaStore?: MediaObjects
 ): Promise<FeedPost> {
   const revisionBefore=known?known.revisionBefore:row.status==="ready"?await latestRevision(supabase,row.id):null;
   const profile=known?.profile??await profileForOwner(supabase,row.user_id);
@@ -184,7 +187,7 @@ export async function toFeedPost(
     .select("id,storage_path,kind,not_eaten,width,height,photo_secret").eq("post_id",row.id).order("position");
   if(mediaError) throw new Error(mediaError.message);
   const slides = (await Promise.all((media ?? []).map(async (entry) => {
-    try { return {id:entry.id,url: entry.kind === "photo" ? requiredPhotoUrl(row.user_id,row.id,entry.id,(entry as {photo_secret?:string|null}).photo_secret) : await feedCopyUrl(supabase, entry.storage_path,row.user_id),kind:entry.kind as "photo"|"card",not_eaten:Boolean(entry.not_eaten),width:entry.width??undefined,height:entry.height??undefined}; }
+    try { return {id:entry.id,url: entry.kind === "photo" ? requiredPhotoUrl(row.user_id,row.id,entry.id,(entry as {photo_secret?:string|null}).photo_secret) : await feedCopyUrl(mediaStore ?? await sessionMediaStore(supabase), entry.storage_path,row.user_id),kind:entry.kind as "photo"|"card",not_eaten:Boolean(entry.not_eaten),width:entry.width??undefined,height:entry.height??undefined}; }
     catch { return null; }
   }))).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   const photoUrl = slides[0]?.url ?? null;
@@ -232,7 +235,7 @@ async function optionalRead<T>(stage: string, read: () => PromiseLike<T>, fallba
   finally { if (timeout) clearTimeout(timeout); if (typeof window === 'undefined') console.info(`feed read ${stage} ${Date.now() - started}`); }
 }
 
-export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "UTC"): Promise<FeedPost[]> {
+export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "UTC", mediaStore?: MediaObjects): Promise<FeedPost[]> {
   if (!rows.length) return [];
   const ids = rows.map(row => row.id), ready = rows.filter(row => row.status === 'ready');
   const revisions = () => optionalRead('revision', async () => {
@@ -265,7 +268,7 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
       if (!paths.length) return new Map<string, string>();
       const signedPaths = paths.filter(path => !smallPhotos.has(path));
       if (!signedPaths.length) return new Map<string, string>();
-      const result = await db.storage.from('media').createSignedUrls(signedPaths, 3600);
+      const result = await (mediaStore ?? await sessionMediaStore(db)).signGetMany(signedPaths, 3600);
       if (result.error) throw result.error;
       return new Map((result.data ?? []).filter(entry => entry.signedUrl && !entry.error).map(entry => [entry.path!, entry.signedUrl]));
     }, new Map<string, string>());
@@ -340,7 +343,7 @@ export async function getFeed(
   }
   const rows = (data ?? []) as PostRow[];
   const page = rows.slice(0,limit);
-  const posts = await toFeedPosts(supabase,page,zone);
+  const posts = await toFeedPosts(supabase,page,zone,userMediaStore(supabase,userId));
   const knownDays = new Set(options.knownDays ?? []);
   const missingDays = [...new Set(page.map(row => dateInZone(row.eaten_at, zone)))].filter(day => !knownDays.has(day));
   const [hydration, days] = options.summaries === false ? [{}, []] as [Record<string, import('@/lib/intake/hydration').PostHydrationData>, FeedDayTotal[]] : await Promise.all([
@@ -382,7 +385,8 @@ export async function getPostCard(
   postId: string,
   // Realtime refreshes run in the browser and must retain its local-day record.
   // Server entry points pass the request's explicit/cookie zone.
-  zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  zone = Intl.DateTimeFormat().resolvedOptions().timeZone,
+  mediaStore?: MediaObjects
 ): Promise<FeedPost | null> {
   if (typeof window !== 'undefined') return queueBrowserCard(supabase, postId, zone);
   const { data, error } = await supabase
@@ -394,20 +398,20 @@ export async function getPostCard(
     throw new Error(error.message);
   }
   if (!data) return null;
-  const post = await toFeedPost(supabase, data, zone);
+  const post = await toFeedPost(supabase, data, zone, undefined, mediaStore);
   const hydration = await optionalRead('hydration', () => getPostHydrationData(supabase, data.user_id, [{...post,items:post.items.map(item=>({...item,micronutrients:item.micronutrients??[]}))}], zone), {});
   return { ...post, ...hydration[post.id] };
 }
 
 // Search preserves the RPC's relevance order while sharing hydration reads for
 // every result on a page, just like the Home feed.
-export async function getPostCards(supabase: SupabaseClient, postIds: string[], zone = "UTC"): Promise<FeedPost[]> {
+export async function getPostCards(supabase: SupabaseClient, postIds: string[], zone = "UTC", mediaStore?: MediaObjects): Promise<FeedPost[]> {
   if (!postIds.length) return [];
   const { data, error } = await supabase.from("posts").select("id,user_id,caption,eaten_at,visibility,status,created_at,fail_reason,agent_token_id,agent_tokens(name)").is("deleted_at", null)
     .in("id", postIds).or(VISIBLE_MEAL_FILTER).abortSignal(AbortSignal.timeout(8000));
   if (error) throw new Error("Meals could not be loaded.");
   const rows = (data ?? []) as PostRow[];
-  const cards = await toFeedPosts(supabase, rows, zone);
+  const cards = await toFeedPosts(supabase, rows, zone, mediaStore);
   const hydrated = new Map<string, FeedPost>();
   for (const userId of new Set(rows.map(row => row.user_id))) {
     const ids = new Set(rows.filter(row => row.user_id === userId).map(row => row.id));

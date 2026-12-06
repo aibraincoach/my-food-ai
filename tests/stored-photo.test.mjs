@@ -1,3 +1,4 @@
+import * as mediaStore from '../src/lib/media/store/supabase-server.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -7,13 +8,14 @@ import sharp from 'sharp';
 import * as paths from '../src/lib/posts/stored-photo-paths.ts';
 import * as photo from '../src/lib/posts/feed-photo.ts';
 const owner='10000000-0000-4000-8000-000000000001',post='20000000-0000-4000-8000-000000000001',id='30000000-0000-4000-8000-000000000001',secret='a'.repeat(32),original=`${owner}/${post}/0.jpg`;
+const ownerToken='h.'+Buffer.from(JSON.stringify({sub:owner})).toString('base64url')+'.s';
 const compile=p=>ts.transpileModule(readFileSync(new URL(p,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const storedCode=compile('../src/lib/posts/stored-photo.ts');
 function fixture(bytes,{storageStatus=404,storageBody={statusCode:'404'},uploadError=null,wrongSecret=false,deleted=false,transform=photo.resizeSharpPhoto}={}){
  const objects=new Map(),reads=[],writes=[],headers=[],events=[];let transforms=0,conflicts=0;
- const db={auth:{getSession:async()=>({data:{session:{user:{id:owner},access_token:'owner-token'}}})},from(table){return{select(){return this;},eq(){return this;},maybeSingle:async()=>({data:table==='posts'?{deleted_at:deleted?'2026-11-30':null}:{post_id:post,storage_path:original,kind:'photo',photo_secret:wrongSecret?'b'.repeat(32):secret},error:null})}},storage:{from:()=>({async upload(path,output,options){writes.push({path,options});if(uploadError)return{error:uploadError};if(objects.has(path)){conflicts++;events.push({kind:'upload',path,status:409});return{error:{statusCode:'409'}};}objects.set(path,Buffer.from(output));events.push({kind:'upload',path,status:200});return{error:null};}})}};
+ const db={auth:{getSession:async()=>({data:{session:{user:{id:owner},access_token:ownerToken}}})},from(table){return{select(){return this;},eq(){return this;},maybeSingle:async()=>({data:table==='posts'?{deleted_at:deleted?'2026-11-30':null}:{post_id:post,storage_path:original,kind:'photo',photo_secret:wrongSecret?'b'.repeat(32):secret},error:null})}},storage:{from:()=>({async upload(path,output,options){writes.push({path,options});if(uploadError)return{error:uploadError};if(objects.has(path)){conflicts++;events.push({kind:'upload',path,status:409});return{error:{statusCode:'409'}};}objects.set(path,Buffer.from(output));events.push({kind:'upload',path,status:200});return{error:null};}})}};
  const fetch=async(url,options)=>{assert.equal(url.origin,'https://storage.invalid');assert.equal(options.redirect,'error');assert.ok(options.signal);const path=decodeURIComponent(url.pathname.split('/media/')[1]);reads.push(path);events.push({kind:'read',path});headers.push({...options.headers});return path===original?new Response(bytes):objects.has(path)?new Response(objects.get(path)):storageStatus===400?Response.json(storageBody,{status:400}):new Response(null,{status:storageStatus});};
- const helper={};vm.runInNewContext(storedCode,{exports:helper,require:name=>name==='./feed-photo'?{...photo,resizeSharpPhoto:async(...args)=>{transforms++;return transform(...args);}}:paths,Buffer,URL,fetch,process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://storage.invalid',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'fixture'}}});
+ const helper={};vm.runInNewContext(storedCode,{exports:helper,require:name=>name==='@/lib/media/store/supabase-server'?mediaStore:name==='./feed-photo'?{...photo,resizeSharpPhoto:async(...args)=>{transforms++;return transform(...args);}}:paths,Buffer,URL,fetch,process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://storage.invalid',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'fixture'}}});
  const route=(file)=>{const out={};vm.runInNewContext(compile(file),{exports:out,require:name=>name==='@/lib/posts/stored-photo'?helper:name==='@/lib/posts/feed-photo'?photo:name==='@/lib/supabase/server'?{createClient:async()=>db}:{createAdminClient:()=>db},Buffer,Response,Request,URL,Uint8Array,AbortSignal,process:{env:{SUPABASE_SECRET_KEY:'sb_secret_fixture_admin',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture'}}});return out;};
  const publicRoute=route('../src/app/p/[file]/route.ts'),privateRoute=route('../src/app/api/media/feed/[owner]/[post]/[media]/[variant]/route.ts');
  return{objects,reads,writes,headers,events,get conflicts(){return conflicts;},get transforms(){return transforms;},public:width=>publicRoute.GET(new Request(`https://app.invalid/p/${id}_${secret}_${width}.webp`),{params:Promise.resolve({file:`${id}_${secret}_${width}.webp`})}),private:width=>privateRoute.GET(new Request(`https://app.invalid/api/media/feed/${owner}/${post}/${id}/v2-${width}.webp`),{params:Promise.resolve({owner,post,media:id,variant:`v2-${width}.webp`})})};
@@ -51,7 +53,7 @@ test('every public and private Storage fetch preserves its caller header pair, i
  const jpeg=await sharp({create:{width:16,height:16,channels:3,background:'#fff'}}).jpeg().toBuffer();
  for(const kind of ['public','private']){
   const f=fixture(jpeg),width=kind==='public'?1080:1560;
-  const expected=kind==='public'?{apikey:'sb_secret_fixture_admin',Authorization:'Bearer sb_secret_fixture_admin'}:{apikey:'sb_publishable_fixture',Authorization:'Bearer owner-token'};
+  const expected=kind==='public'?{apikey:'sb_secret_fixture_admin',Authorization:'Bearer sb_secret_fixture_admin'}:{apikey:'sb_publishable_fixture',Authorization:'Bearer '+ownerToken};
   const results=await Promise.all([f[kind](width),f[kind](width)]);
   assert.ok(results.every(r=>r.status===200));
   assert.equal(f.reads.filter(p=>p===original).length,2);

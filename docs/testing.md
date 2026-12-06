@@ -124,3 +124,27 @@ three local containers in qitem-20261204141009-672d8f0fc361ff14 and
 qitem-20261204141320-955473b9b622e139. Reviewer source review precedes first use.
 CAP-CHECK still fails closed before migrations and fixtures. No running service
 is adjusted and no host or production setting is changed.
+
+## Disposable object-storage contract
+
+`npm run test:storage` runs the explicit `tests/storage` integration group,
+which the root unit selector does not discover. Start an owned, private local
+S3-compatible store first; never point this group at production. Set
+`MFA_S3_DISPOSABLE=1`, `MFA_S3_TEST_URL` to its loopback endpoint, and
+`MFA_S3_TEST_ACCESS` / `MFA_S3_TEST_SECRET` to disposable credentials through
+private environment configuration. The tests create a random bucket, use only
+synthetic bytes, remove their objects and bucket, then close the SDK clients.
+Stop and remove the owned store after the command, including on failure.
+On the shared server, use the shared heavy lock, load/memory gate, nice 19,
+cores 0-1 and a bounded timeout, as for the database stack.
+
+The recorded local contract uses native arm64 RustFS image digest
+`sha256:cbe0f3db10595b7b5a9020f80b31430e9d92f69db7914e2d11fc5c14add0c25d`.
+It checks atomic create-only PUT, conditional local copy, GET/HEAD bytes,
+ETag and size, signed PUT headers, private GET and expired signatures,
+cursor pagination and deletion. User-prefix refusal proves the adapter's
+principal checks, not backend IAM isolation. The local copy uses GET plus a
+conditional PUT and preserves content-type only; it does not prove R2's native
+CopyObject metadata behavior or its destination-conditional header. Verify
+that R2 operation against an explicitly authorized throwaway bucket before
+wiring R2 into application routes. No versioning or object lock is required.

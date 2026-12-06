@@ -1,4 +1,5 @@
 import type { FeedPost } from "./feed";
+import {isSignedMediaUrl} from '@/lib/media/store/signed-url';
 
 const PREFIX = "mfa-feed:";
 const RESET_KEY = "mfa-feed-reset";
@@ -30,7 +31,7 @@ function validPost(value: unknown): value is FeedPost {
 // Signed card URLs last an hour (feed.ts) but the cache lasts a day; drop slides whose token has expired.
 function withLiveSlides(post: FeedPost, savedAt: number, now: number): FeedPost {
   const slides = post.slides.filter(slide => {
-    if (!slide.url.includes("/storage/v1/object/sign/")) return true;
+    if (!isSignedMediaUrl(slide.url)) return true;
     try {
       const token = new URL(slide.url).searchParams.get("token") ?? "";
       const exp = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).exp;

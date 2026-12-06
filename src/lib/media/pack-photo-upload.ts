@@ -1,5 +1,6 @@
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
 import { createClient } from "@/lib/supabase/client";
+import {sessionMediaStore} from "./store/supabase";
 import { reencodeShot } from "./reencode";
 import type { SignedUpload } from "./storage";
 
@@ -12,7 +13,8 @@ export const PHOTO_PUT_LIMIT_MS = 120_000;
 // through the signed-in owner's storage policy; do not overwrite an attached photo.
 export async function uploadedMatches(path: string, expected: Blob): Promise<boolean> {
   try {
-    const { data, error } = await createClient().storage.from("media").download(path, {}, { signal: AbortSignal.timeout(JSON_REQUEST_LIMIT_MS) });
+    const store = await sessionMediaStore(createClient());
+    const { data, error } = await store.download(path, { maxBytes: expected.size, signal: AbortSignal.timeout(JSON_REQUEST_LIMIT_MS) });
     if (error || !data || data.size !== expected.size) return false;
     const [actual, original] = await Promise.all([data.arrayBuffer(), expected.arrayBuffer()]);
     const bytes = new Uint8Array(original);

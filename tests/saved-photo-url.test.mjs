@@ -9,12 +9,12 @@ test('saved photo thumbnails use stable identities while result cards retain sig
   const db=createClient('https://fixture.invalid','offline',{global:{fetch:async(input,init)=>{
    const url=new URL(input instanceof Request?input.url:String(input));
    if(url.pathname.endsWith('/saved_meals'))return Response.json([{id:'saved',source_post_id:post},{id:'card',source_post_id:'card-post'}]);
-   if(url.pathname.endsWith('/post_media'))return Response.json([{id:media,post_id:post,kind:'photo',photo_secret:secret,storage_path:`${owner}/${post}/0.jpg`},{id:'card',post_id:'card-post',kind:'card',storage_path:'card.png'}]);
+   if(url.pathname.endsWith('/post_media'))return Response.json([{id:media,post_id:post,kind:'photo',photo_secret:secret,storage_path:`${owner}/${post}/0.jpg`},{id:'card',post_id:'card-post',kind:'card',storage_path:`${owner}/card-post/card.png`}]);
    if(url.pathname.endsWith('/object/sign/media')){const paths=JSON.parse(init.body).paths;signed.push(...paths);return Response.json(paths.map(path=>({path,signedURL:'/signed/'+path})));}
    throw Error('Unexpected '+url.pathname);
   }}});
   const rows=await listSaved(db,owner);
   assert.equal(rows[0].thumbnail,secret?`/p/${media}_${secret}_1080.webp`:`/api/media/feed/${owner}/${post}/${media}/v2.webp`);
-  assert.deepEqual(signed,['card.png']);assert.match(rows[1].thumbnail,/signed/);
+  assert.deepEqual(signed,[`${owner}/card-post/card.png`]);assert.match(rows[1].thumbnail,/signed/);
  }
 });

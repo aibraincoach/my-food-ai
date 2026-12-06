@@ -1,4 +1,5 @@
 "use client";
+import {isOwnedSignedFeedUrl} from '@/lib/media/store/signed-url';
 import {mediaSessionEpoch} from "@/lib/auth/media-session-epoch";
 export {mediaSessionEpoch} from "@/lib/auth/media-session-epoch";
 import {createClient} from "@/lib/supabase/client";
@@ -19,10 +20,9 @@ function warmLoadedPhotos(identity: Epoch) {
   for (const image of candidates) {
     try {
       const url = new URL(image.currentSrc || image.src, location.href);
-      const marker = `/storage/v1/object/sign/media/${identity.userId}/`;
       const resized = url.pathname.match(/^\/api\/media\/feed\/([^/]+)\/([^/]+)\/([^/]+)\/v2\.webp$/);
       const ownedResize = resized && url.origin === new URL(location.href).origin && !url.search && resized.slice(1).every(value => UUID.test(value)) && resized[1] === identity.userId;
-      const ownedStorage = url.pathname.includes(marker) && url.pathname.endsWith('.feed.jpg');
+      const ownedStorage = isOwnedSignedFeedUrl(url, identity.userId);
       if (!ownedResize && !ownedStorage) continue;
       const key = `${identity.epoch}:${url.origin}${url.pathname}`;
       if (warmed.has(key)) continue;

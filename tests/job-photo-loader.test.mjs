@@ -8,6 +8,6 @@ test('one download per distinct photo across concurrent stages, with a fresh sco
 });
 test('failed reads are not repeated in a job, and excessive inputs fail visibly',async()=>{
  let calls=0;const db={storage:{from:()=>({download:async()=>{calls++;return{data:null,error:{message:'not found'}};}})}};
- await withJobPhotos(async()=>{assert.equal((await loadPhoto(db,'missing')).error.message,'not found');await loadPhoto(db,'missing');assert.equal(calls,1);for(let n=0;n<15;n++)await loadPhoto(db,'photo'+n);assert.throws(()=>loadPhoto(db,'extra'),/bounded photo loader/);});
- const large={storage:{from:()=>({download:async()=>({data:{size:21*1024*1024},error:null})})}};await assert.rejects(withJobPhotos(()=>loadPhoto(large,'large')),/upload size/);
+ await withJobPhotos(async()=>{assert.equal((await loadPhoto(db,'owner/post/missing.jpg')).error.message,'not found');await loadPhoto(db,'owner/post/missing.jpg');assert.equal(calls,1);for(let n=0;n<15;n++)await loadPhoto(db,'owner/post/photo'+n+'.jpg');assert.throws(()=>loadPhoto(db,'owner/post/extra.jpg'),/bounded photo loader/);});
+ const large={storage:{from:()=>({download:async()=>({data:{size:21*1024*1024},error:null})})}};await assert.rejects(withJobPhotos(()=>loadPhoto(large,'owner/post/large.jpg')),/upload size/);
 });

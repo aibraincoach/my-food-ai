@@ -1,3 +1,4 @@
+import {serviceMediaStore} from '@/lib/media/store/supabase-server';
 import {nutritionTranslator} from '@/i18n/nutrition';
 // #1219 boundary: agent summaries retain their approved English API contract.
 const locale='en',tn=nutritionTranslator(locale);
@@ -53,7 +54,7 @@ export async function listMeals(identity: AgentIdentity, input: AgentArgs, db: S
   if (to) query = query.lt('eaten_at', to);
   const { data, error } = await query;
   if (error) throw new AgentError("route_077b160e9e33", 503);
-  const posts = await getPostCards(db, (data ?? []).map(row => row.id), 'UTC');
+  const posts = await getPostCards(db, (data ?? []).map(row => row.id), 'UTC', serviceMediaStore(db));
   const byId = new Map(posts.map(post => [post.id, post]));
   const meals = (data ?? []).map(row => record(byId.get(row.id) ?? { ...row, items: [] }));
   await activity(db, identity, 'listed', undefined, meals.length);
@@ -61,7 +62,7 @@ export async function listMeals(identity: AgentIdentity, input: AgentArgs, db: S
 }
 export async function getMeal(identity: AgentIdentity, id: unknown, db: SupabaseClient = createAdminClient()) {
   const postId = await owned(db, identity, id);
-  const [post, detail, thread] = await Promise.all([getPostCard(db, postId, 'UTC'), getPostDetail(db, postId, 'UTC'),
+  const [post, detail, thread] = await Promise.all([getPostCard(db, postId, 'UTC', serviceMediaStore(db)), getPostDetail(db, postId, 'UTC', serviceMediaStore(db)),
     db.from('post_comments').select('id,author,body,created_at').eq('post_id', postId).order('created_at')]);
   if (!detail) throw new AgentError("route_e3ebaa16dd9d", 404);
   if (thread.error) throw new AgentError("route_430f651d1ea0", 503);
