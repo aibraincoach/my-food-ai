@@ -3,14 +3,16 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {supabaseOperations, storageFailure, denied, failed} from './supabase-operations';
 import {mediaPathAllowed, type MediaStore} from './types';
 import {userMediaStore} from './supabase';
+import {boundedMediaResponse} from './bounded-response';
+import {mediaTokenSubject} from './identity';
 
 type StreamingContext = {origin: string; headers: Readonly<{apikey: string; Authorization: string}>; request?: typeof fetch};
 export function streamingUserMediaStore(client: SupabaseClient, userId: string, streaming: StreamingContext): MediaStore {
   // Wiring check only: signature/expiry authentication remains with the route
   // and the supplied session client's RLS, never this unverified JWT hint.
   const token = streaming.headers.Authorization.match(/^Bearer (\S+)$/)?.[1];
-  let subject: unknown;
-  try {subject = JSON.parse(atob((token?.split('.')[1] ?? '').replace(/-/g, '+').replace(/_/g, '/'))).sub;} catch {throw Error('Invalid streaming media identity');}
+  const subject = token ? mediaTokenSubject(token) : null;
+  if (!subject) throw Error('Invalid streaming media identity');
   if (subject !== userId) throw Error('Streaming media identity does not match principal');
   return withStreaming(userMediaStore(client, userId), streaming);
 }
@@ -47,27 +49,7 @@ function withStreaming(store: Omit<MediaStore, 'get'>, streaming?: StreamingCont
         } else await response.body?.cancel();
         return {data: null, error: storageFailure({statusCode: status, message: 'Media read failed'})};
       }
-      if (Number(response.headers.get('content-length')) > maxBytes) { await response.body?.cancel(); return failed('Media body exceeds its byte bound'); }
-      if (!response.body) return {data: response, error: null};
-      const reader = response.body.getReader(); let size = 0;
-      let abort: () => void;
-      const detach = () => signal.removeEventListener('abort', abort);
-      const body = new ReadableStream<Uint8Array>({
-        start(controller) {
-          abort = () => {detach(); void reader.cancel(signal.reason).catch(() => {}); controller.error(signal.reason);};
-          if (signal.aborted) abort(); else signal.addEventListener('abort', abort, {once: true});
-        },
-        async pull(controller) {
-          try { signal.throwIfAborted(); const part = await reader.read(); signal.throwIfAborted(); if (part.done) {detach(); controller.close(); return;}
-            size += part.value.byteLength; if (size > maxBytes) {await reader.cancel(); throw Error('Media body exceeds its byte bound');} controller.enqueue(part.value);
-          } catch (error) {detach(); await reader.cancel().catch(() => {}); controller.error(error);}
-        },
-        cancel(reason) {detach(); return reader.cancel(reason);},
-      }, {highWaterMark: 0});
-      const headers = new Headers(response.headers);
-      // Fetch exposes decoded bytes, so encoded length/encoding no longer apply.
-      headers.delete('content-length'); headers.delete('content-encoding');
-      return {data: new Response(body, {status: response.status, statusText: response.statusText, headers}), error: null};
+      return boundedMediaResponse(response, maxBytes, signal, true);
     },
   };
 }

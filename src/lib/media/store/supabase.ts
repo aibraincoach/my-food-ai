@@ -1,6 +1,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {supabaseOperations} from './supabase-operations';
 import type {MediaStore} from './types';
+import {mediaTokenSubject} from './identity';
 
 // Today's browser Feed signs with its existing session client. This entry point
 // cannot construct a service store or accept privileged streaming headers.
@@ -12,5 +13,6 @@ export function userMediaStore(client: SupabaseClient, userId: string): Omit<Med
 export async function sessionMediaStore(client: SupabaseClient): Promise<Omit<MediaStore, 'get'>> {
   const {data: {session}} = await client.auth.getSession();
   if (!session?.user.id) throw Error('Media session is required');
+  if (mediaTokenSubject(session.access_token) !== session.user.id) throw Error('Media session identity does not match token');
   return userMediaStore(client, session.user.id);
 }

@@ -13,11 +13,13 @@ test('a cached owner capability cannot be read by a different viewer, even with 
 
 test('unscoped readers take the viewer from their session, never the requested row owner', async () => {
   let sessionReads = 0;
-  const db = {auth: {getSession: async () => {sessionReads++; return {data: {session: {user: {id: 'viewer'}}}};}},
+  const access_token = 'h.' + Buffer.from(JSON.stringify({sub: 'viewer'})).toString('base64url') + '.s';
+  const db = {auth: {getSession: async () => {sessionReads++; return {data: {session: {user: {id: 'viewer'}, access_token}}};}},
     storage: {from() {assert.fail('foreign path must not reach Storage');}}};
   const store = await sessionMediaStore(db);
   assert.equal(store.principal.userId, 'viewer');
-  assert.equal((await store.signGetMany(['owner/post/card.png'], 3600)).error.kind, 'denied');
+  assert.equal((await store.signGetMany(['owner/post/card.png'], 3600)).data[0].failureKind, 'denied');
   assert.equal(sessionReads, 1);
   await assert.rejects(sessionMediaStore({auth: {getSession: async () => ({data: {session: null}})}}), /session is required/);
+  await assert.rejects(sessionMediaStore({auth: {getSession: async () => ({data: {session: {user: {id: 'owner'}, access_token}}})}}), /identity does not match token/);
 });

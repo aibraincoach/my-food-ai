@@ -11,7 +11,7 @@ function load(name) {
   const exports = {}; files.set(name, exports);
   vm.runInNewContext(compile('../src/lib/media/store/' + name + '.ts'), {exports,
     require: specifier => {if (specifier === 'server-only') return {}; if (specifier.startsWith('./')) return load(specifier.slice(2)); throw Error(specifier);},
-    URL, Response, Headers, ReadableStream, TextDecoder, TextEncoder, atob, btoa, fetch});
+    URL, Response, Headers, ReadableStream, TextDecoder, TextEncoder, atob, btoa, fetch, Error});
   return exports;
 }
 const browserExports = load('supabase');
@@ -28,7 +28,7 @@ test('browser entry exports only the user constructor and its complete local imp
   function check(name) {
     if (seen.has(name)) return; seen.add(name);
     const source = readFileSync(new URL('../src/lib/media/store/' + name + '.ts', import.meta.url), 'utf8');
-    assert.doesNotMatch(source, /process\.env|\bBuffer\b|['"]node:|supabase-server|server-only/);
+    assert.doesNotMatch(source, /process\.env|\bBuffer\b|['"]node:|supabase-server|s3-server|@aws-sdk|server-only/);
     const ast = ts.createSourceFile(name + '.ts', source, ts.ScriptTarget.Latest, true);
     for (const statement of ast.statements) {
       if (!ts.isImportDeclaration(statement) || statement.importClause?.isTypeOnly) continue;
@@ -44,9 +44,15 @@ test('native errors distinguish missing, conflict and denial; unknown errors are
   for (const [status, kind] of [[404,'missing'],[409,'exists'],[401,'denied'],[403,'denied'],[400,'failed'],[503,'failed']]) {
     const cause = {statusCode: String(status), message: 'native'};
     const error = storageFailure(cause); assert.equal(error.kind, kind); assert.equal(error.cause, cause); assert.equal(error.message, 'native');
+    assert.ok(error instanceof Error); assert.match(error.stack, /MediaFailure: native/);
   }
   assert.equal(storageFailure({status: 404}).kind, 'missing');
   assert.equal(storageFailure({code: 'NoSuchBucket', status: 400}).kind, 'failed');
+});
+test('Supabase optional download byte bound is an explicit post-read check',async()=>{
+  let reads=0;
+  const store=browserExports.userMediaStore(client({download:async()=>{reads++;return{data:new Blob(['large']),error:null};}}),'alice');
+  assert.equal((await store.download('alice/p/a',{maxBytes:2})).error.kind,'failed');assert.equal(reads,1);
 });
 test('service scope still rejects malformed paths; empty removal makes no request', async () => {
   const store = adapterExports.serviceMediaStore({storage: {from() {assert.fail('unexpected storage call');}}});
@@ -58,11 +64,12 @@ test('user streaming credentials must name the same subject; remote cleartext or
   assert.throws(() => adapterExports.streamingUserMediaStore(client({}), 'alice', {origin: 'https://storage.invalid', headers: {apikey: 'x', Authorization: 'Bearer h.' + Buffer.from(JSON.stringify({sub: 'bob'})).toString('base64url') + '.s'}}), /does not match/);
   assert.throws(() => adapterExports.serviceMediaStore(client({}), {origin: 'http://remote.invalid', headers: {apikey: 'x', Authorization: 'Bearer service'}}), /Unsafe media origin/);
 });
-test('bulk signing keeps one SDK call and ordered per-entry failures; one denied path prevents all signing', async () => {
+test('bulk signing keeps one SDK call and ordered errors without hiding valid photos beside a denied path', async () => {
   const entries = [{path: 'alice/p/a', signedUrl: 'exact', error: null}, {path: 'alice/p/b', signedUrl: '', error: 'missing'}]; let calls = 0;
-  const store = browserExports.userMediaStore(client({createSignedUrls: async (paths, ttl) => {calls++; assert.deepEqual(paths, entries.map(e => e.path)); assert.equal(ttl, 3600); return {data: entries, error: null};}}), 'alice');
+  const store = browserExports.userMediaStore(client({createSignedUrls: async (paths, ttl) => {calls++; assert.ok(paths.every(path => path.startsWith('alice/'))); assert.equal(ttl, 3600); return {data: paths.length === 2 ? entries : paths.map(path => entries.find(entry => entry.path === path)), error: null};}}), 'alice');
   assert.equal((await store.signGetMany(entries.map(e => e.path), 3600)).data, entries);
-  assert.equal((await store.signGetMany(['alice/p/a', 'bob/p/b'], 3600)).error.kind, 'denied'); assert.equal(calls, 1);
+  const mixed = await store.signGetMany(['alice/p/a', 'bob/p/b'], 3600);
+  assert.equal(mixed.error, null); assert.equal(mixed.data[0].signedUrl, 'exact'); assert.equal(mixed.data[1].failureKind, 'denied'); assert.equal(mixed.data[1].signedUrl, null); assert.equal(calls, 2);
 });
 test('two explicit user principals cannot read, write, copy, delete, sign or list each other’s paths', async () => {
   const db = {storage: {from() {assert.fail('denial must happen before a storage call');}}};

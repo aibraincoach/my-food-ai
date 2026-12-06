@@ -1,17 +1,16 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {mediaPathAllowed, type MediaFailure, type MediaPrincipal, type MediaResult, type MediaStore} from './types';
+import {mediaPathAllowed, MediaFailure, type MediaPrincipal, type MediaResult, type MediaStore, type SignedMediaEntry} from './types';
+import {encodeMediaCursor,decodeMediaCursor} from './cursor';
 
 const MAX_LIST_PAGES = 100;
-const decodeBase64 = (value: string) => new TextDecoder().decode(Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), char => char.charCodeAt(0)));
-const encodeBase64 = (value: string) => btoa(Array.from(new TextEncoder().encode(value), byte => String.fromCharCode(byte)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export function storageFailure(error: unknown): MediaFailure {
   const value = error as {statusCode?: unknown; status?: unknown; message?: unknown} | null;
   const statusCode = String(value?.statusCode ?? value?.status ?? '');
-  return {kind: statusCode === '404' ? 'missing' : statusCode === '409' ? 'exists' : ['401','403'].includes(statusCode) ? 'denied' : 'failed',
-    message: typeof value?.message === 'string' ? value.message : 'Media storage failed', statusCode, cause: error};
+  return new MediaFailure(statusCode === '404' ? 'missing' : statusCode === '409' ? 'exists' : ['401','403'].includes(statusCode) ? 'denied' : 'failed',
+    typeof value?.message === 'string' ? value.message : 'Media storage failed', {statusCode, cause: error});
 }
-export const denied = (): {data: null; error: MediaFailure} => ({data: null, error: {kind: 'denied', statusCode: '403', message: 'Media path is outside this principal'}});
-export const failed = (message: string): {data: null; error: MediaFailure} => ({data: null, error: {kind: 'failed', message}});
+export const denied = (): {data: null; error: MediaFailure} => ({data: null, error: new MediaFailure('denied', 'Media path is outside this principal', {statusCode: '403'})});
+export const failed = (message: string): {data: null; error: MediaFailure} => ({data: null, error: new MediaFailure('failed', message)});
 
 
 // Internal shared SDK operations; no credentials or client creation.
@@ -25,7 +24,11 @@ export function supabaseOperations(client: SupabaseClient, principal: MediaPrinc
     principal: identity,
     async download(path, options) {
       if (!allowed(path)) return denied();
+      if (options?.maxBytes !== undefined && (!Number.isSafeInteger(options.maxBytes) || options.maxBytes < 1)) return failed('Invalid media byte bound');
       const result = options?.signal ? await bucket().download(path, {}, {signal: options.signal}) : await bucket().download(path);
+      // The SDK has already buffered this Blob. Use server get() for a transfer
+      // bound; this optional post-read check does not cap download memory.
+      if (result.data && options?.maxBytes !== undefined && result.data.size > options.maxBytes) return failed('Media body exceeds its post-read byte bound');
       return outcome(result.data, result.error);
     },
     async put(path, body, options) {
@@ -50,11 +53,17 @@ export function supabaseOperations(client: SupabaseClient, principal: MediaPrinc
       return outcome(result.data, result.error);
     },
     async signGetMany(paths, expiresIn) {
-      // Reject the whole request before signing if any path is out of scope.
-      if (!paths.every(path => allowed(path))) return denied();
       if (!paths.length) return {data: [], error: null};
-      const result = await bucket().createSignedUrls(paths, expiresIn);
-      return outcome(result.data, result.error);
+      // Keep valid photos visible when one stored path is malformed/foreign.
+      // All permitted paths still share one SDK request, in their input order.
+      const permitted = paths.filter(path => allowed(path));
+      const result = permitted.length ? await bucket().createSignedUrls(permitted, expiresIn) : {data: [], error: null};
+      if (result.error) return {data: null, error: storageFailure(result.error)};
+      if (!result.data || result.data.length !== permitted.length) return failed('Media signing returned an incomplete batch');
+      if (permitted.length === paths.length) return {data: result.data, error: null};
+      let index = 0;
+      const entries: SignedMediaEntry[] = paths.map(path => allowed(path) ? result.data![index++] : {path, signedUrl: null, error: 'Media path is outside this principal', failureKind: 'denied'});
+      return {data: entries, error: null};
     },
     async signPut(path, options) {
       if (!allowed(path)) return denied();
@@ -67,9 +76,9 @@ export function supabaseOperations(client: SupabaseClient, principal: MediaPrinc
       let page = 0;
       if (options.cursor) {
         try {
-          const cursor = JSON.parse(decodeBase64(options.cursor));
-          if (cursor.directory !== directory || cursor.limit !== options.limit || !Number.isInteger(cursor.page) || cursor.page < 1) return failed('Invalid media cursor');
-          page = cursor.page;
+          const cursor = decodeMediaCursor(options.cursor);
+          if (cursor.directory !== directory || cursor.limit !== options.limit || !Number.isInteger(cursor.page) || Number(cursor.page) < 1) return failed('Invalid media cursor');
+          page = Number(cursor.page);
         } catch { return failed('Invalid media cursor'); }
       }
       if (page >= MAX_LIST_PAGES) return failed('Media listing exceeded its page bound');
@@ -78,7 +87,7 @@ export function supabaseOperations(client: SupabaseClient, principal: MediaPrinc
       if (!result.data) return failed('Media listing returned no data');
       if (result.data.some(entry => !allowed(directory + '/' + entry.name) || entry.name.includes('/'))) return failed('Invalid media entry');
       return {data: {entries: result.data.map(entry => ({name: entry.name, directory: !entry.id})),
-        nextCursor: result.data.length < options.limit ? null : encodeBase64(JSON.stringify({directory, limit: options.limit, page: page + 1}))}, error: null};
+        nextCursor: result.data.length < options.limit ? null : encodeMediaCursor({directory, limit: options.limit, page: page + 1})}, error: null};
     },
   };
 }
