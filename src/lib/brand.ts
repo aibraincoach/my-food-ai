@@ -1,7 +1,7 @@
 import brand from './brand.json';
 
 export const APP_NAME = brand.name;
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? brand.siteUrl;
+export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || brand.siteUrl;
 const site = new URL(SITE_URL);
 if (site.origin !== SITE_URL || site.username || site.password ||
     !(site.protocol === 'https:' || site.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(site.hostname))) {

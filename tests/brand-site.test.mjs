@@ -111,3 +111,13 @@ test('unmatched-page forged canonical headers cannot make metadata throw',async(
   const metadata=await exports.generateMetadata();assert.equal(metadata.alternates.canonical,SITE_URL+'/');
  }
 });
+
+test('an empty site URL uses the canonical brand origin',()=>{
+ const exports={},brand=JSON.parse(fs.readFileSync(new URL('../src/lib/brand.json',import.meta.url),'utf8'));
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/lib/brand.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,{exports,URL,process:{env:{NEXT_PUBLIC_SITE_URL:''}},require:name=>{assert.equal(name,'./brand.json');return brand;}});
+ assert.equal(exports.SITE_URL,brand.siteUrl);
+});
+test('the manifest is generated statically with the shared name',()=>{
+ const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/app/manifest.webmanifest/route.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,Response,require:name=>{assert.equal(name,'@/lib/brand');return{APP_NAME};}});
+ assert.equal(exports.dynamic,'force-static');return exports.GET().json().then(body=>assert.equal(body.name,APP_NAME));
+});
