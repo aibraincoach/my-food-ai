@@ -76,6 +76,7 @@ function StatusLine({ post }: { post: FeedCardPost }) {
   return <div className="flex flex-col gap-2" role="status" aria-label={t('processingLabel')}>
 {pending.length?pending.map((item,index)=><div key={`${post.id}-${item.name}-${index}`} className="flex items-center justify-between gap-3"><span className="text-[15px]">{displayAppName(item.appName,item.name,tn)}</span>{item.kcal===null?<Shimmer width={44}/>:<span className="text-[13px] text-muted">{formatEnergy(locale,item.kcal)} kcal</span>}</div>):<><Shimmer width={tokens.spacing.tap * 5} /><Shimmer width={tokens.spacing['table-row'] * 10} /></>}
     {(post as FeedPost & { fail_reason?: string | null }).fail_reason==='fdc: rate limited'&&<p className="text-detail text-muted">{t('databaseBusy')}</p>}
+    <p className="text-detail text-muted">{t('workingOutNutrition')}</p>
     <p className="text-meta text-faint">{t('processingTraffic',{traffic:traffic==='low'?t('trafficLow'):traffic==='medium'?t('trafficMedium'):traffic==='high'?t('trafficHigh'):traffic})}</p>
   </div>;
 }

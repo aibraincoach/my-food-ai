@@ -10,6 +10,15 @@ const run=body=>execFileSync('/usr/pgsql-17/bin/psql',['-XqAt','--dbname',connec
 const actor=id=>`set local role authenticated;select set_config('request.jwt.claims','{"sub":"${id}","role":"authenticated"}',true);`;
 const fixture=()=>{const owner=randomUUID(),follower=randomUUID(),pending=randomUUID(),stranger=randomUUID(),tag=owner.slice(0,8),ids=[owner,follower,pending,stranger],posts=Object.fromEntries(['only_me','followers','everyone'].map(level=>[level,randomUUID()]));return{owner,follower,pending,stranger,tag,posts,sql:`insert into auth.users(id)values${ids.map(id=>`('${id}')`).join(',')};insert into public.profiles(id,handle)values${ids.map((id,index)=>`('${id}','social_${tag}_${index}')`).join(',')};insert into public.posts(id,user_id,caption,visibility,status)values${Object.entries(posts).map(([level,id])=>`('${id}','${owner}','${level}','${level}','ready')`).join(',')};insert into public.follows(follower_id,followee_id,status)values('${follower}','${owner}','accepted'),('${pending}','${owner}','pending');`};};
 const check=(expression,message)=>`do $$begin if (${expression}) is not true then raise exception '${message}';end if;end$$;`;
+test('the bounded Following projection is empty for no or pending follows and accepted empty people, present for accepted visible meals',()=>{
+ const f=fixture(),emptyOwner=randomUUID(),count=`(select count(*) from public.read_social_cards(p_limit=>1))`;
+ let sql=f.sql+actor(f.stranger)+check(`${count}=0`,'No follows must have no Following meal');
+ sql+=actor(f.pending)+check(`${count}=0`,'Pending follows must have no Following meal');
+ sql+=`reset role;insert into auth.users(id)values('${emptyOwner}');insert into public.profiles(id,handle)values('${emptyOwner}','social_empty_${f.tag}');insert into public.follows(follower_id,followee_id,status)values('${f.pending}','${emptyOwner}','accepted');`;
+ sql+=actor(f.pending)+check(`${count}=0`,'Accepted empty person must have no Following meal');
+ sql+=actor(f.follower)+check(`${count}=1`,'Accepted visible meals must yield one bounded Following row');
+ run(sql);
+});
 test('the card projection returns the exact visibility matrix while all other-owner base reads remain empty',()=>{
  const f=fixture();let sql=f.sql;
  for(const[id,allowed]of[[f.owner,['only_me','followers','everyone']],[f.follower,['followers','everyone']],[f.pending,['everyone']],[f.stranger,['everyone']]]){

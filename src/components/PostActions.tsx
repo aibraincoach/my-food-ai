@@ -47,7 +47,7 @@ export default function PostActions({postId,modelCommentId,fingerprint,drink:giv
   const dotWidth=Math.min(11*slides-5,Math.max(0,width-controlsRight-56));
   const dotCenter=Math.max(controlsRight+8+dotWidth/2,Math.min(width/2,width-48-dotWidth/2));
   return <><div ref={ref} className={`relative flex items-center gap-[18px] px-inset pt-[10px] ${detail?"pb-[6px]":"pb-1"}`}>
-    {!drink && <ThumbsFeedback postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} compact />}
+    {!drink && <div className="w-[66px] shrink-0" data-feedback-slot>{ready?<ThumbsFeedback postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} compact />:<span aria-hidden="true" className="block h-6"/>}</div>}
     <Link prefetch={ready?undefined:false} href={`/posts/${postId}?reply=1`} aria-label={t('commentOrCorrect')} className="-m-[10px] flex size-11 items-center justify-center"><Icon name="comment" /></Link>
     <button type="button" aria-label={tp('eatAgain')} className="-m-[10px] flex size-11 items-center justify-center" onClick={()=>window.dispatchEvent(new CustomEvent('log-again',{detail:{postId,post}}))}><Icon name="log-again" /></button>
     {!detail&&<Link prefetch={ready?undefined:false} href={`/posts/${postId}`} className="-my-[10px] flex h-11 items-center text-detail text-muted">{t('details')}</Link>}
