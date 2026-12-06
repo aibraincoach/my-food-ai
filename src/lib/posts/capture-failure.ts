@@ -4,6 +4,10 @@ export type CaptureMessageCode = keyof typeof messages.capture | keyof typeof me
 export type CaptureFailure = {code:CaptureMessageCode;values?:Record<string,string|number>};
 // No dictionary or locale is loaded by the upload manager.
 export const CAPTURE_FAILURE_CODES = [
+  "photoPreparationFailed",
+  "photoDecodeFailed",
+  "photoExportFailed",
+  "photoCanvasFailed",
   "unknownFailure",
   "route_b57f3ec3ba46",
   "route_90f611283783",
@@ -137,3 +141,5 @@ export class CaptureFailureError extends Error {
 export function captureFailureText(failure:CaptureFailure|undefined,t:(code:CaptureMessageCode,values?:Record<string,string|number>)=>string):string|undefined {
  return failure?t(Object.hasOwn(FAILURE_MESSAGE_NAMESPACES,failure.code)?failure.code:'unknownFailure',Object.hasOwn(FAILURE_MESSAGE_NAMESPACES,failure.code)?failure.values:undefined):undefined;
 }
+
+export function isPhotoPreparationFailure(error:unknown):error is CaptureFailureError {return error instanceof CaptureFailureError&&["photoPreparationFailed","photoDecodeFailed","photoExportFailed","photoCanvasFailed"].includes(error.failure.code);}

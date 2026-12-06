@@ -1,5 +1,5 @@
 'use client';
-import {CaptureFailureError,failureFromResponse,type CaptureFailure} from './capture-failure';
+import {CaptureFailureError,failureFromResponse,isPhotoPreparationFailure,type CaptureFailure} from './capture-failure';
 import type {TileDrinkRequest} from './drink-request';
 import {copyEndpoint,type CopyRequest} from './copy-request';
 
@@ -311,7 +311,8 @@ export class UploadManager {
                 const failure=error as {stage?:UploadFailure['stage'];status?:string;name?:string;message?:string};
                 void this.report({post_id:attachment.postId,kind:'attachment',stage:failure.stage??'encode',status:failure.status??null,detail:`${failure.name??'Error'}: ${failure.message??''}`.slice(0,300),bytes:d.files[0]?.size??null,mime:d.files[0]?.type||null,user_agent:typeof navigator==='undefined'?null:navigator.userAgent.slice(0,300)});
                 // #684: a kept photo that can no longer be read cannot be sent by any retry; ask for it again.
-                if(failure.stage==='encode'){d.files=[];d.photoLost=true;d.failure=RETAKE_ATTACHMENT_FAILURE;await this.persist(entry).catch(()=>{});}
+                if(failure.name==='NotReadableError'){d.files=[];d.photoLost=true;d.failure=RETAKE_ATTACHMENT_FAILURE;await this.persist(entry).catch(()=>{});}
+                else if(isPhotoPreparationFailure(error))d.failure=error.failure;
                 else d.failure=ATTACHMENT_UPLOAD_FAILED;
                 throw error;
             }
@@ -494,6 +495,7 @@ export class UploadManager {
                         entry.rerun = true;
                         return;
                     }
+                    if(isPhotoPreparationFailure(error)){entry.data.failure=error.failure;throw error;}
                     if(error instanceof CaptureFailureError&&error.failure.code==='captureZoneRequired'){entry.data.failure=error.failure;throw error;}
                     if (error instanceof UploadStorageError || this.photoLost(entry) || (error as Error)?.name === 'NotReadableError') throw error;
                     // A selection failure is visible immediately; only an explicit retry may resend its receipt.

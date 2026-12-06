@@ -1,4 +1,7 @@
 'use client';
+import {useFailureMessages} from '@/i18n/failure-messages';
+import {reencodeOriginal} from '@/lib/media/reencode';
+import {CaptureFailureError,captureFailureText} from '@/lib/posts/capture-failure';
 import {DisplayError} from '@/i18n/display-error';
 import {useApiFailureText} from '@/i18n/api-error-text';
 import {useTranslations} from 'next-intl';
@@ -22,7 +25,7 @@ export default function ProfileAvatarControl({
 }) {
   const ready=useSyncExternalStore(subscribeReady,clientReady,serverReady);
   const apiError=useApiFailureText();
- const t=useTranslations('profile'),ts=useTranslations('social');
+ const t=useTranslations('profile'),ts=useTranslations('social'),tf=useFailureMessages();
  const retry=useRef<(()=>Promise<void>)|null>(null);
   const [mediaId, setMediaId] = useState(initialMediaId);
   const [menu, setMenu] = useState(false);
@@ -41,14 +44,15 @@ export default function ProfileAvatarControl({
     setError('');
     try {
       const body = new FormData();
-      body.set('photo', file);
+      const photo=await reencodeOriginal(file,1024);
+      body.set('photo', photo, file.name.replace(/\.[^.]+$/,'')+'.jpg');
       const response = await fetch('/api/profile/avatar', {method: 'POST', body});
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new DisplayError(apiError(payload,"route_b01b8dcc9403"));
       notify(typeof payload.avatar_media_id === 'string' ? payload.avatar_media_id : null);
       setMenu(false);
     } catch (cause) {
-      setError(cause instanceof DisplayError ? cause.message : t('photoSaveFailed'));
+      setError(cause instanceof CaptureFailureError ? captureFailureText(cause.failure,tf)! : cause instanceof DisplayError ? cause.message : t('photoSaveFailed'));
     } finally {
       setBusy(false);
     }
