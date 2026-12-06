@@ -1,5 +1,4 @@
 import {APP_NAME} from '@/lib/brand';
-export const dynamic = 'force-static';
 export function GET() {
   return Response.json({
   "name": APP_NAME,
