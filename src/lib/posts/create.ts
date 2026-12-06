@@ -48,12 +48,12 @@ export class PostUploadDraft {
     if (intent === "photo" && files.length === 0) throw new CaptureFailureError({code:'route_97d26acf361a'});
     if (!this.pending || files.length !== this.pending.files.length || files.some((file, i) => file !== this.pending!.files[i])) {
       const restored=this.restored?.images.length===files.length?this.restored:null;this.restored=null;
-      this.pending = { id: restored?.id??this.uuid(), files: [...files], images: restored?Promise.resolve(restored.images):Promise.all(files.map(file => this.encode(file))), completed: new Set(restored?.completed??[]) };
+      this.pending = { id: restored?.id??this.uuid(), files: [...files], images: restored?Promise.resolve(restored.images):(async()=>{const images:ReencodedShot[]=[];for(const file of files){try{images.push(await this.encode(file));}catch(error){throw error instanceof CaptureFailureError?error:new CaptureFailureError({code:'photoPreparationFailed',values:{name:file.name||'photo'}});}}return images;})(), completed: new Set(restored?.completed??[]) };
     }
     const pending = this.pending;
     let images: Awaited<ReturnType<typeof reencodeShot>>[];
     try { images = await pending.images; }
-    catch { this.pending = null; throw new CaptureFailureError({code:'error_c39425902c8c'}); }
+    catch(error) { this.pending = null; throw error instanceof CaptureFailureError?error:new CaptureFailureError({code:'photoPreparationFailed',values:{name:files[0]?.name||'photo'}}); }
     await this.persistSnapshot();
     const create = await this.request("/api/posts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operation_id: pending.id, capture_intent: intent, ...options, time_zone:options.time_zone, caption, location, eaten_at: eatenAt ?? new Date().toISOString(), shots: images.map((image, position) => ({ position, width: image.width, height: image.height, phash: image.phash })) }), signal: AbortSignal.timeout(JSON_REQUEST_LIMIT_MS) });
     if (!create.ok) {
