@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {machineMessage} from '@/i18n/machine-messages';
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
     await runWorker(admin, holder, async () => {
       const response = await fetch(new URL("/api/jobs/tick", request.url), {
         cache: "no-store",
-        signal: AbortSignal.timeout(10_000),
+        signal: abortSignals.timeout(10_000),
       });
       if (!response.ok) throw new Error(machineMessage("route_5935b5454120",{"v0":response.status}));
     });

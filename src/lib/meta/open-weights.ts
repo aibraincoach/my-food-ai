@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 // Server-only adapter for the optional per-account identify provider.
 import {fetchWithRetry, MetaApiError, type ResponseOutput} from './client';
 import {recordCall} from '@/lib/trace/record';
@@ -32,7 +33,7 @@ export async function createOpenResponse(body:Record<string,unknown>,validate?:(
   const key=process.env.IDENTIFY_OPEN_API_KEY;if(!key)throw Error('Open identify is not configured.');
   let response:Response;
   // Both format attempts share this deadline; a rejection never resets the budget.
-  const deadline=AbortSignal.timeout(OPEN_IDENTIFY_TIMEOUT_MS);
+  const deadline=abortSignals.timeout(OPEN_IDENTIFY_TIMEOUT_MS);
   const send=(jsonObject:boolean)=>fetchWithRetry(`${openBaseUrl()}/chat/completions`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(openRequest(body,jsonObject)),signal:deadline},OPEN_IDENTIFY_TIMEOUT_MS,key,0);
   try {response=await send(false);} catch(error) {
    // Only a structured-format rejection warrants a JSON-object retry.

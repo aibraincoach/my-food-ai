@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type Check = {ok: boolean; ms: number};
@@ -16,7 +17,7 @@ export function createHealthProbe(
     if (cached && now() < expires) return cached;
     const check = async (run: (signal: AbortSignal) => Promise<boolean>): Promise<Check> => {
       const started = now();
-      const signal = AbortSignal.timeout(3000);
+      const signal = abortSignals.timeout(3000);
       let onAbort: (() => void) | undefined;
       try {
         const timeout = new Promise<boolean>(resolve => {onAbort = () => resolve(false); signal.addEventListener("abort", onAbort, {once:true});});

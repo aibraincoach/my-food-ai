@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {after,NextResponse} from 'next/server';
 import {createClient} from '@/lib/supabase/server';
 import {isUuid} from '@/lib/posts/items';
@@ -12,6 +13,6 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string;c
  const {data,error}=await client.rpc('revert_correction',{p_comment_id:commentId});
  if(error)return NextResponse.json({message_code: "route_acd9377bdda4"},{status:503});
  if(!data)return Response.json({message_code:"unknownFailure"},{status:404});
- after(async()=>{try{await fetch(new URL('/api/jobs/tick',request.url),{cache:'no-store',signal:AbortSignal.timeout(10000)});}catch{/* Durable wake retries. */}});
+ after(async()=>{try{await fetch(new URL('/api/jobs/tick',request.url),{cache:'no-store',signal:abortSignals.timeout(10000)});}catch{/* Durable wake retries. */}});
  return new Response(null,{status:204});
 }

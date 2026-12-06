@@ -1,3 +1,4 @@
+import * as cancellationModule from '../src/lib/cancellation.ts';
 import * as shareCapability from '../src/lib/sharing/capability.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,7 +39,7 @@ function actions(file,origin){
    resetPasswordForEmail:async(email,value)=>{calls.push(value.redirectTo);return{error:null};}
   }})}
  };
- vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/lib/auth/'+file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,AbortSignal,require:name=>{assert.ok(name in deps,name);return deps[name];}});
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/lib/auth/'+file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,AbortSignal,require:name=>{if(name==='@/lib/cancellation')return cancellationModule;assert.ok(name in deps,name);return deps[name];}});
  return{calls,exports};
 }
 test('actual signup and reset actions keep production host; forged Origin refuses without email',async()=>{
@@ -82,11 +83,11 @@ test('public auth pages ignore forged canonical path without doing Auth work',as
    '@supabase/ssr':{createServerClient:()=>assert.fail('Public metadata must not construct Auth')},
    'next/server':{NextResponse:{next:({request})=>({forwarded:request.headers})}}
   };
-  vm.runInNewContext(ts.transpileModule(middlewareSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,Headers,URL,require:name=>{assert.ok(name in deps,name);return deps[name];}});
+  vm.runInNewContext(ts.transpileModule(middlewareSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,Headers,URL,require:name=>{if(name==='@/lib/cancellation')return cancellationModule;assert.ok(name in deps,name);return deps[name];}});
   assert.ok(exports.config.matcher.includes(pathname),pathname+' must be matched');
   const response=await exports.middleware(request);assert.equal(response.forwarded.get('x-mfa-app-path'),pathname);assert.equal(response.forwarded.get('x-mfa-shell-locale'),pathname==='/welcome'?'ja':null);
   const layout={};
-  vm.runInNewContext(ts.transpileModule(metadataSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports:layout,URL,require:name=>name==='@/lib/brand'?brand:name==='next/headers'?{headers:async()=>response.forwarded}:name==='next-intl/server'?{getTranslations:async()=>()=> 'Log your meals'}:name==='@/lib/theme/tokens'?{tokens:{colors:{surface:'#fff'}}}:{},process:{env:{}}});
+  vm.runInNewContext(ts.transpileModule(metadataSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports:layout,URL,require:name=>name==='@/lib/cancellation'?cancellationModule:name==='@/lib/brand'?brand:name==='next/headers'?{headers:async()=>response.forwarded}:name==='next-intl/server'?{getTranslations:async()=>()=> 'Log your meals'}:name==='@/lib/theme/tokens'?{tokens:{colors:{surface:'#fff'}}}:{},process:{env:{}}});
   const metadata=await layout.generateMetadata();assert.equal(metadata.alternates.canonical,SITE_URL+pathname);assert.equal(metadata.openGraph.url,SITE_URL+pathname);assert.equal(metadata.openGraph.title,APP_NAME);assert.equal(metadata.openGraph.images[0].url,SITE_URL+'/icons/icon-512.png');
  }
 });
@@ -110,14 +111,14 @@ test('preview image and static assets remain crawlable',async()=>{
 test('unmatched-page forged canonical headers cannot make metadata throw',async()=>{
  for(const value of ['https://evil.invalid','//evil.invalid','/\\evil.invalid','not-a-path','/path?poison']){
   const exports={},brand={APP_NAME,SITE_URL,publicAppUrl};
-  vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/app/layout.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,URL,require:name=>name==='@/lib/brand'?brand:name==='next/headers'?{headers:async()=>new Headers({'x-mfa-app-path':value})}:name==='next-intl/server'?{getTranslations:async()=>()=> 'Log your meals'}:name==='@/lib/theme/tokens'?{tokens:{colors:{surface:'#fff'}}}:{},process:{env:{}}});
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/app/layout.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,URL,require:name=>name==='@/lib/cancellation'?cancellationModule:name==='@/lib/brand'?brand:name==='next/headers'?{headers:async()=>new Headers({'x-mfa-app-path':value})}:name==='next-intl/server'?{getTranslations:async()=>()=> 'Log your meals'}:name==='@/lib/theme/tokens'?{tokens:{colors:{surface:'#fff'}}}:{},process:{env:{}}});
   const metadata=await exports.generateMetadata();assert.equal(metadata.alternates.canonical,SITE_URL+'/');
  }
 });
 
 test('an empty site URL uses the canonical brand origin',()=>{
  const exports={},brand=JSON.parse(fs.readFileSync(new URL('../src/lib/brand.json',import.meta.url),'utf8'));
- vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/lib/brand.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,{exports,URL,process:{env:{NEXT_PUBLIC_SITE_URL:''}},require:name=>{assert.equal(name,'./brand.json');return brand;}});
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/lib/brand.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,{exports,URL,process:{env:{NEXT_PUBLIC_SITE_URL:''}},require:name=>{if(name==='@/lib/cancellation')return cancellationModule;assert.equal(name,'./brand.json');return brand;}});
  assert.equal(exports.SITE_URL,brand.siteUrl);
 });
 
@@ -126,7 +127,7 @@ test('private sharing middleware takes lookup status and forwards only a checked
  for(const status of [404,200]){
   let reads=0;const exports={},request={url:SITE_URL+'/s/'+secret,nextUrl:new URL(SITE_URL+'/s/'+secret),headers:new Headers({'x-mfa-link-checked':'forged','x-mfa-app-path':'/forged'})};
   const next=({request})=>Object.assign(new Response(null),{forwarded:request.headers});
-  vm.runInNewContext(source,{exports,Headers,URL,Response,require(name){
+  vm.runInNewContext(source,{exports,Headers,URL,Response,require(name){if(name==='@/lib/cancellation')return cancellationModule;
    if(name==='@/lib/sharing/link-read')return{readLinkMeal:async(got,value)=>{assert.equal(got,request);assert.equal(value,secret);reads++;return{status,meal:{caption:'PRIVATE_BODY_CANARY'}};}};
    if(name==='@/lib/sharing/capability')return shareCapability;
    if(name==='@/lib/auth/verified-user-header')return{VERIFIED_USER_HEADER:'x-verified'};

@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
 import { capUser } from "@/lib/limits/user-cap";
 import {after,NextResponse} from 'next/server';
@@ -18,7 +19,7 @@ export async function POST(request:Request,context:{params:Promise<{id:string}>}
  if(typeof body?.not_eaten!=='boolean'||!photo||typeof photo.path!=='string'||!new RegExp(`^${user.id}/[0-9a-f-]{36}/0[.]jpg$`).test(photo.path)||!Number.isSafeInteger(photo.width)||!Number.isSafeInteger(photo.height)||photo.width<1||photo.width>4096||photo.height<1||photo.height>4096)return NextResponse.json({message_code: "route_feddb7c47125"},{status:400});
  try{
   const result=await attachPostPhoto(createAdminClient(),id,user.id,photo,body.not_eaten);
-  after(async()=>{try{await fetch(new URL('/api/jobs/tick',request.url),{cache:'no-store',signal:AbortSignal.timeout(10000)});}catch{/* Durable queue is retried by the wake. */}});
+  after(async()=>{try{await fetch(new URL('/api/jobs/tick',request.url),{cache:'no-store',signal:abortSignals.timeout(10000)});}catch{/* Durable queue is retried by the wake. */}});
   return NextResponse.json({media_id:result.mediaId,post_id:id},{status:201});
  }catch(error){
   if(error instanceof AttachmentStageExpired)return NextResponse.json({ message_code: error.failure.code,code:error.code},{status:409});
@@ -40,7 +41,7 @@ export async function DELETE(request:Request,{params}:{params:Promise<{id:string
  const {data,error}=await client.rpc('remove_post_media',{p_media_id:mediaId});
  if(error)return NextResponse.json({message_code:error.code==='PT409'?'lastFoodPhotoRemovalRefused':'route_0c82f1c92275'},{status:error.code==='PT409'?409:503});
  if(!data)return Response.json({message_code:"unknownFailure"},{status:404});
- after(async()=>{try{await fetch(new URL('/api/jobs/tick',request.url),{cache:'no-store',signal:AbortSignal.timeout(10000)});}catch{/* Durable wake retries. */}});
+ after(async()=>{try{await fetch(new URL('/api/jobs/tick',request.url),{cache:'no-store',signal:abortSignals.timeout(10000)});}catch{/* Durable wake retries. */}});
  return new Response(null,{status:204});
 }
 
@@ -57,6 +58,6 @@ export async function PATCH(request:Request,{params}:{params:Promise<{id:string}
  if(!photo)return Response.json({message_code:"unknownFailure"},{status:404});
  const {data:jobId,error}=await client.rpc('unmark_not_eaten',{p_media_id:mediaId});
  if(error)return NextResponse.json({ message_code: error.code==='55000' ? "route_e3e80626edf3" : "route_1841fc578710"},{status:error.code==='42501'?404:error.code==='55000'?409:503});
- after(async()=>{try{await fetch(new URL('/api/jobs/tick',request.url),{cache:'no-store',signal:AbortSignal.timeout(10000)});}catch{/* Durable wake retries. */}});
+ after(async()=>{try{await fetch(new URL('/api/jobs/tick',request.url),{cache:'no-store',signal:abortSignals.timeout(10000)});}catch{/* Durable wake retries. */}});
  return NextResponse.json({job_id:jobId});
 }

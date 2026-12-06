@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {readResolution} from './resolution';
 import type {NutritionTranslator} from '@/i18n/nutrition';
 import {isLocale,type Locale} from '@/i18n/locales';
@@ -279,7 +280,7 @@ export async function getCurrentItemsForPosts(db: SupabaseClient, ids: string[])
   const items: BatchedItem[] = [];
   for (let offset = 0; ; offset += 1000) {
     const snapshot = await db.from('current_post_items').select(`${CURRENT_ITEM_COLUMNS},item_nutrition(${CURRENT_NUTRITION_COLUMNS})`)
-      .in('post_id', ids).order('created_at').order('id').range(offset, offset + 999).abortSignal(AbortSignal.timeout(8000));
+      .in('post_id', ids).order('created_at').order('id').range(offset, offset + 999).abortSignal(abortSignals.timeout(8000));
     if (snapshot.error) throw ioError('Current meal nutrition could not be read.', snapshot.error, snapshot.status);
     items.push(...(snapshot.data ?? []) as unknown as BatchedItem[]);
     if ((snapshot.data?.length ?? 0) < 1000) break;

@@ -1,10 +1,11 @@
+import {abortSignals} from '@/lib/cancellation';
 import {createClient} from '@/lib/supabase/server';
 const headers={'Cache-Control':'private, no-store','Content-Type':'text/plain; charset=utf-8','X-Robots-Tag':'noindex, nofollow'};
 const missing=()=>new Response('Not found',{status:404,headers});
 export async function GET(_request:Request,{params}:{params:Promise<{code:string}>}){
  const {code}=await params;if(!/^[2-9A-HJ-NP-Za-km-z]{8}$/.test(code))return missing();
  try{
-  const db=await createClient(AbortSignal.timeout(8000)),{data,error}=await db.rpc('resolve_meal_share',{p_code:code});
+  const db=await createClient(abortSignals.timeout(8000)),{data,error}=await db.rpc('resolve_meal_share',{p_code:code});
   if(error)throw error;if(!data)return missing();
   if(typeof data!=='string'||!/^[a-f0-9-]{36}$/.test(data))throw new Error('Invalid meal address');
   return new Response(null,{status:307,headers:{'Cache-Control':'private, no-store',Location:'/social/'+data,'X-Robots-Tag':'noindex, nofollow'}});

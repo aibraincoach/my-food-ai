@@ -1,23 +1,4 @@
-function composeSignals(signals: readonly AbortSignal[]) {
-  const controller = new AbortController();
-  const listeners: Array<{signal: AbortSignal; listener: () => void}> = [];
-  let disposed = false;
-  const dispose = () => {
-    if (disposed) return;
-    disposed = true;
-    for (const {signal, listener} of listeners) signal.removeEventListener('abort', listener);
-    listeners.length = 0;
-  };
-  const abort = (source: AbortSignal) => { dispose(); controller.abort(source.reason); };
-  const aborted = signals.find(signal => signal.aborted);
-  if (aborted) abort(aborted);
-  else for (const signal of signals) {
-    const listener = () => abort(signal);
-    listeners.push({signal, listener});
-    signal.addEventListener('abort', listener, {once: true});
-  }
-  return {signal: controller.signal, dispose};
-}
+import {composeSignals} from '@/lib/cancellation';
 
 function releaseAfterBody(body: ReadableStream<Uint8Array>, dispose: () => void) {
   const reader = body.getReader();

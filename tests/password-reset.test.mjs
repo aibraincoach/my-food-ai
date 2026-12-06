@@ -1,3 +1,4 @@
+import * as cancellationModule from '../src/lib/cancellation.ts';
 import {recoverySession} from '../src/lib/auth/recovery-session.ts';
 import {authRedirectOrigin} from '../src/lib/auth/redirect-origin.ts';
 import {englishIntl,englishIntlServer} from './fixtures/english-intl.mjs';
@@ -23,7 +24,7 @@ function fixture({resetError=null,user={id:'verified-user'},updateError=null,ori
       }};
     }},
   };
-  vm.runInNewContext(ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,AbortSignal,URL,require:n=>deps[n]});
+  vm.runInNewContext(ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,AbortSignal,URL,require:n=>n==='@/lib/cancellation'?cancellationModule:deps[n]});
   return{calls,exports};
 }
 const input=values=>{const f=new FormData();for(const[k,v]of Object.entries(values))f.set(k,v);return f;};
@@ -36,7 +37,7 @@ function callbackFixture({redirectType='recovery',error=null,throws=false}={}){
   const path=new URL('../src/app/auth/password-reset/route.ts',import.meta.url),exports={},calls=[];
   if(!existsSync(path))return{exports,calls};
   let notify=()=>{};const deps={'next-intl':englishIntl,'next-intl/server':englishIntlServer,'next/server':{NextResponse},'@supabase/ssr':{createServerClient:(_url,_key,options)=>({auth:{onAuthStateChange:callback=>{notify=callback;return{data:{subscription:{unsubscribe(){}}}};},exchangeCodeForSession:async(code,flow)=>{calls.push([code,flow]);if(throws)throw Error('PRIVATE');options.cookies.setAll([{name:'verified-recovery',value:'token',options:{httpOnly:true}}]);notify(redirectType==='recovery'?'PASSWORD_RECOVERY':'SIGNED_IN');return{data:{user:{id:'verified'}},error};}}})}};
-  vm.runInNewContext(ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,URL,AbortSignal,process:{env:{}},fetch:()=>{throw Error('unexpected direct fetch');},require:n=>deps[n]});
+  vm.runInNewContext(ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,URL,AbortSignal,process:{env:{}},fetch:()=>{throw Error('unexpected direct fetch');},require:n=>n==='@/lib/cancellation'?cancellationModule:deps[n]});
   return{exports,calls};
 }
 test('only a recovered PKCE session reaches the new-password page with its cookies',async()=>{const f=callbackFixture();assert.equal(typeof f.exports.GET,'function');const r=await f.exports.GET(new NextRequest('https://noexcusesfoodapp.tech/auth/password-reset?code=once&sb_flow_id=slot'));assert.equal(new URL(r.headers.get('location')).pathname,'/new-password');assert.equal(r.cookies.get('verified-recovery')?.value,'token');assert.equal(f.calls.length,1);assert.equal(f.calls[0][0],'once');assert.equal(f.calls[0][1].flowId,'slot');});

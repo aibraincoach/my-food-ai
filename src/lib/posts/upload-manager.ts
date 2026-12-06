@@ -1,4 +1,5 @@
 'use client';
+import {abortSignals} from '@/lib/cancellation';
 import {CaptureFailureError,failureFromResponse,isPhotoPreparationFailure,type CaptureFailure} from './capture-failure';
 import type {TileDrinkRequest} from './drink-request';
 import {copyEndpoint,type CopyRequest} from './copy-request';
@@ -320,7 +321,7 @@ export class UploadManager {
         // Persist before attach: the server deduplicates by this stage path, even after a lost response/reload.
         await this.persist(entry);
         if(entry.deleted||d.ownerId!==this.ownerId)throw new CaptureFailureError({code:'error_3288af35d828'});
-        const response=await this.foodRequest(`/api/posts/${attachment.postId}/media`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo:d.attachmentPhoto,not_eaten:attachment.notEaten}),signal:AbortSignal.timeout(JSON_REQUEST_LIMIT_MS)});
+        const response=await this.foodRequest(`/api/posts/${attachment.postId}/media`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo:d.attachmentPhoto,not_eaten:attachment.notEaten}),signal:abortSignals.timeout(JSON_REQUEST_LIMIT_MS)});
         const result=await response.json().catch(()=>null) as {post_id?:string;error?:string;code?:string}|null;
         if(!response.ok&&result?.code==='attachment_stage_expired'){
             // Only the server can prove the old reservation cannot complete.
@@ -390,7 +391,7 @@ export class UploadManager {
         const prepared=Boolean(d.food&&'photo' in d.food);
         const photo=prepared?null:d.files.length?d.snapshot?.images[0]:null;
         if(d.files.length&&!prepared&&(!photo||!d.snapshot))throw new CaptureFailureError({code:'error_65467f9f76fc'});
-        const response=await this.foodRequest('/api/posts/food',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...d.food,time_zone:d.timeZone,operation_id:d.operationId,owner_id:d.ownerId,...(photo&&d.snapshot?{photo:{path:this.ownerId+'/'+d.snapshot.id+'/0.jpg',width:photo.width,height:photo.height}}:{})}),signal:AbortSignal.timeout(JSON_REQUEST_LIMIT_MS)});
+        const response=await this.foodRequest('/api/posts/food',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...d.food,time_zone:d.timeZone,operation_id:d.operationId,owner_id:d.ownerId,...(photo&&d.snapshot?{photo:{path:this.ownerId+'/'+d.snapshot.id+'/0.jpg',width:photo.width,height:photo.height}}:{})}),signal:abortSignals.timeout(JSON_REQUEST_LIMIT_MS)});
         const result=await response.json().catch(()=>null) as {post_id?:string;error?:string}|null;
         if(!response.ok||!result?.post_id){
             d.failure=failureFromResponse(result);
@@ -401,14 +402,14 @@ export class UploadManager {
     private async submitDrink(entry:Entry):Promise<{postId:string}>{
         const d=entry.data,tile=d.drink!;
         const endpoint='/api/intake/post?tz='+encodeURIComponent(tile.time_zone);
-        const response=await this.foodRequest(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...tile,time_zone:d.timeZone,operation_id:d.operationId,owner_id:d.ownerId}),signal:AbortSignal.timeout(JSON_REQUEST_LIMIT_MS)});
+        const response=await this.foodRequest(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...tile,time_zone:d.timeZone,operation_id:d.operationId,owner_id:d.ownerId}),signal:abortSignals.timeout(JSON_REQUEST_LIMIT_MS)});
         const result=await response.json().catch(()=>null) as {post_id?:string;error?:string}|null;
         if(!response.ok||!result?.post_id){d.failure=failureFromResponse(result);throw new CaptureFailureError(d.failure);}
         return{postId:result.post_id};
     }
     private async submitCopy(entry:Entry):Promise<{postId:string}> {
         const d=entry.data,copy=d.copy!;
-        const response=await this.foodRequest(copyEndpoint(copy),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation_id:d.operationId,owner_id:d.ownerId,eaten_at:copy.eatenAt,time_zone:d.timeZone}),signal:AbortSignal.timeout(JSON_REQUEST_LIMIT_MS)});
+        const response=await this.foodRequest(copyEndpoint(copy),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation_id:d.operationId,owner_id:d.ownerId,eaten_at:copy.eatenAt,time_zone:d.timeZone}),signal:abortSignals.timeout(JSON_REQUEST_LIMIT_MS)});
         const result=await response.json().catch(()=>null) as {postId?:string;post_id?:string;error?:string}|null;
         const postId=result?.postId??result?.post_id;
         if(!response.ok||!postId){d.failure=failureFromResponse(result);throw new CaptureFailureError(d.failure);}
@@ -427,7 +428,7 @@ export class UploadManager {
             if (entry.deleted || this.ownerId !== owner || entry.data.ownerId !== owner)
                 return;
             if((entry.data.food||entry.data.copy||entry.data.drink)&&entry.data.cancelRequested){
-                const response=await this.foodRequest(entry.data.copy?copyEndpoint(entry.data.copy):entry.data.drink?'/api/intake/post':'/api/posts/food',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation_id:entry.data.operationId,owner_id:entry.data.ownerId,...(entry.data.copy?{eaten_at:entry.data.copy.eatenAt}:{})}),signal:AbortSignal.timeout(JSON_REQUEST_LIMIT_MS)});
+                const response=await this.foodRequest(entry.data.copy?copyEndpoint(entry.data.copy):entry.data.drink?'/api/intake/post':'/api/posts/food',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation_id:entry.data.operationId,owner_id:entry.data.ownerId,...(entry.data.copy?{eaten_at:entry.data.copy.eatenAt}:{})}),signal:abortSignals.timeout(JSON_REQUEST_LIMIT_MS)});
 
                 const body=await response.json().catch(()=>null) as {post_id?:string;error?:string}|null;
                 if(!response.ok){entry.data.failure=failureFromResponse(body);throw new CaptureFailureError(entry.data.failure);}

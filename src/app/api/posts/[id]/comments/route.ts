@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import { capUser } from "@/lib/limits/user-cap";
 import { after, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
@@ -19,6 +20,6 @@ export async function POST(request: Request,{params}:{params:Promise<{id:string}
  // A comment answers the question beside a published meal (#615); the queued correction applies it.
  const cleared=await createAdminClient().from('posts').update({question:null}).eq('id',id).eq('user_id',user.id).not('question','is',null);
  if(cleared.error)console.warn('question could not be cleared',cleared.error.message);
- after(async()=>{try{await fetch(new URL('/api/jobs/tick',request.url),{signal:AbortSignal.timeout(10000)});}catch{/* Queued job survives tick failure. */}});
+ after(async()=>{try{await fetch(new URL('/api/jobs/tick',request.url),{signal:abortSignals.timeout(10000)});}catch{/* Queued job survives tick failure. */}});
  return NextResponse.json({comment:data},{status:201});
 }

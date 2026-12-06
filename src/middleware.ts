@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {readLinkMeal} from '@/lib/sharing/link-read';
 import {LINK_HEADERS,linkFailure,shareSecretHash} from '@/lib/sharing/capability';
 import {isLocale} from '@/i18n/locales';
@@ -57,7 +58,7 @@ export async function middleware(request: NextRequest) {
   if (userId && (!request.headers.get("RSC") || pathname === "/admin" || pathname.startsWith("/admin/"))) {
     try {
       const {data, error} = await supabase.from("profiles").select("id,role").eq("id", userId)
-        .abortSignal(AbortSignal.timeout(8000)).maybeSingle();
+        .abortSignal(abortSignals.timeout(8000)).maybeSingle();
       if (error) throw error;
       profile = data;
     } catch {
@@ -88,7 +89,7 @@ export async function middleware(request: NextRequest) {
     const id=pathname.match(/^\/social\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i)?.[1]?.toLowerCase();
     if(!id)return adminNotFoundResponse(session.response);
     try{
-      const {data,error}=await supabase.rpc('read_public_meals',{p_ids:[id]}).abortSignal(AbortSignal.timeout(8000));
+      const {data,error}=await supabase.rpc('read_public_meals',{p_ids:[id]}).abortSignal(abortSignals.timeout(8000));
       if(error)throw error;
       if(!Array.isArray(data))throw new Error('Invalid public meal response');
       if(data.length===0)return adminNotFoundResponse(session.response);

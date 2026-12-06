@@ -1,3 +1,4 @@
+import * as cancellationModule from '../src/lib/cancellation.ts';
 import {tabReturnModule,returnToTab} from './fixtures/tab-return-module.mjs';
 import * as readingFormat from '../src/i18n/format.ts';
 import {servingsMessageValues} from '../src/i18n/servings.ts';
@@ -16,7 +17,7 @@ test('a failed optional card read waits for tab return before recovering its nut
  const code=ts.transpileModule(readFileSync(new URL('../src/components/RealtimePost.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
  const document=Object.assign(new EventTarget(),{hidden:false,visibilityState:'visible'});
  const exports={};vm.runInNewContext(code,{exports,Date:{now:()=>now},document,window:events,CustomEvent,setTimeout(fn,ms=0){timers.set(++timerId,{fn,at:now+ms});return timerId;},clearTimeout:id=>timers.delete(id),
- require(name){if(name==='@/lib/client/tab-return')return tabReturnModule(events,document);
+ require(name){if(name==='@/lib/cancellation')return cancellationModule;if(name==='@/lib/client/tab-return')return tabReturnModule(events,document);
  if(name==='next-intl')return englishIntl;
  if(name==='next-intl/server')return englishIntlServer;
  if(name==='@/i18n/format')return readingFormat;

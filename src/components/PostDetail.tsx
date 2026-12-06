@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {getTranslations} from 'next-intl/server';
 import {randomUUID} from 'node:crypto';
 import {Suspense} from 'react';
@@ -20,7 +21,7 @@ import PostDetailHeader from '@/components/PostDetailHeader';
 import MealVisibilityControl from '@/components/social/MealVisibilityControl';
 import type {PostPresentation} from '@/lib/posts/summary-line';
 export default async function PostDetail({id,desktopModal=false}:{id:string;desktopModal?:boolean}) {
- await connection();const supabase=await createClient(AbortSignal.timeout(8000));const userId=await verifiedUserId()??(await supabase.auth.getUser()).data.user?.id;if(!userId)redirect('/welcome');
+ await connection();const supabase=await createClient(abortSignals.timeout(8000));const userId=await verifiedUserId()??(await supabase.auth.getUser()).data.user?.id;if(!userId)redirect('/welcome');
  if(!isUuid(id))notFound();
  const cookieZone=(await cookies()).get("time-zone")?.value;const zone=validZone(cookieZone);
  const [detail,comments]=await Promise.all([getPostDetailCore(supabase,id,zone,undefined,userId),readPostComments(supabase,id).catch(()=>null)]);if(!detail){if((await headers()).get('rsc')==='1')redirect('/');notFound();}const card=detail.card;

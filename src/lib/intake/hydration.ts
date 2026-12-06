@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {drinkGlyph,type DrinkGlyph} from './drink-glyph';
 import {recordedAlcoholGrams,sumRecordedAlcohol,isAlcoholic,keepsCaffeine} from './alcohol';
 import {rowCaffeineMg,rowCaffeineUnknown} from './intake';
@@ -60,7 +61,7 @@ export async function withAlcoholNutrition<T extends Pick<DrinkRow,'kind'|'post_
  const ids=[...new Set(rows.filter(row=>row.kind==='alcohol'&&row.post_item_id).map(row=>row.post_item_id!))];
  const amounts=new Map<string,{alcoholG:number|null;caffeineMg:number}>();
  for(let offset=0;offset<ids.length;offset+=100){
-  const {data,error}=await db.from('current_post_items').select('id,name,portion_grams,item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category)').in('id',ids.slice(offset,offset+100)).abortSignal(AbortSignal.timeout(8000));
+  const {data,error}=await db.from('current_post_items').select('id,name,portion_grams,item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category)').in('id',ids.slice(offset,offset+100)).abortSignal(abortSignals.timeout(8000));
   if(error)throw new Error('Alcohol nutrition could not be read.');
   for(const item of data??[]){
    const stored=Array.isArray(item.item_nutrition)?item.item_nutrition[0]:item.item_nutrition;
@@ -102,14 +103,14 @@ async function hydrationTimelines(db: SupabaseClient, userId: string, latestByDa
   await Promise.all([
     (async () => { for (let offset = 0; ; offset += 1000) {
       const {data, error} = await db.from('intake_logs').select('kind,amount,logged_at,ml,label,post_id,source,post_item_id')
-        .eq('user_id', userId).or(ranges('logged_at')).order('logged_at').order('id').range(offset, offset + 999).abortSignal(AbortSignal.timeout(8000));
+        .eq('user_id', userId).or(ranges('logged_at')).order('logged_at').order('id').range(offset, offset + 999).abortSignal(abortSignals.timeout(8000));
       if (error) throw new Error('Drinks could not be read.');
       requireIntakeSources(data ?? []);
       drinks.push(...(data ?? []) as DrinkRow[]); if ((data?.length ?? 0) < 1000) break;
     } })(),
     (async () => { for (let offset = 0; ; offset += 1000) {
       const {data, error} = await db.from('posts').select('id,eaten_at').is("deleted_at", null).eq('user_id', userId).eq('status', 'ready')
-        .or(ranges('eaten_at')).order('eaten_at').order('id').range(offset, offset + 999).abortSignal(AbortSignal.timeout(8000));
+        .or(ranges('eaten_at')).order('eaten_at').order('id').range(offset, offset + 999).abortSignal(abortSignals.timeout(8000));
       if (error) throw new Error('Food hydration could not be read.');
       posts.push(...(data ?? [])); if ((data?.length ?? 0) < 1000) break;
     } })(),
@@ -121,7 +122,7 @@ async function hydrationTimelines(db: SupabaseClient, userId: string, latestByDa
   });
   if (!candidates.length) return timelines;
   const {data: links, error: linkError} = await db.from('intake_logs').select('post_id,source,post_item_id').eq('user_id', userId)
-    .in('post_id', candidates.map(post => post.id)).abortSignal(AbortSignal.timeout(8000));
+    .in('post_id', candidates.map(post => post.id)).abortSignal(abortSignals.timeout(8000));
   if (linkError) throw new Error('Drink links could not be read.');
   requireIntakeSources(links ?? []);
   const drinkPosts = new Set((links ?? []).filter(row => row.source === 'sheet').map(row => row.post_id));
@@ -129,7 +130,7 @@ async function hydrationTimelines(db: SupabaseClient, userId: string, latestByDa
   const foods = new Map(candidates.filter(post => !drinkPosts.has(post.id)).map(post => [post.id, {postId: post.id, eatenAt: post.eaten_at, waterMl: 0}]));
   if (foods.size) for (let offset = 0; ; offset += 1000) {
     const {data, error} = await db.from('current_post_items').select('id,post_id,portion_grams,portion_text,item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category)')
-      .in('post_id', [...foods.keys()]).order('id').range(offset, offset + 999).abortSignal(AbortSignal.timeout(8000));
+      .in('post_id', [...foods.keys()]).order('id').range(offset, offset + 999).abortSignal(abortSignals.timeout(8000));
     if (error) throw new Error('Food water could not be read.');
     for (const item of data ?? []) {
       const stored = Array.isArray(item.item_nutrition) ? item.item_nutrition[0] : item.item_nutrition;

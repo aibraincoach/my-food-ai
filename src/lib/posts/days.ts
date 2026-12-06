@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {userMediaStore} from '@/lib/media/store/supabase';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
 import {localDateStart} from '@/lib/search/dates';
@@ -199,7 +200,7 @@ export async function getDayTotals(db: SupabaseClient, userId: string, zone: str
     const { data, error } = await db.from('posts')
       .select('id,eaten_at,current_post_items(name,portion_grams,item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref))').is("deleted_at", null)
       .eq('user_id', userId).in('status', LOGGED_STATUSES.filter(countsAsPost))
-      .gte('eaten_at', lower).lt('eaten_at', upper).order('eaten_at').order('id').range(offset, offset + 999).abortSignal(AbortSignal.timeout(8000));
+      .gte('eaten_at', lower).lt('eaten_at', upper).order('eaten_at').order('id').range(offset, offset + 999).abortSignal(abortSignals.timeout(8000));
     if (error) throw new Error('Day totals could not be loaded.');
     for (const row of data ?? []) {
       const group = groups.get(dateInZone(row.eaten_at, zone));

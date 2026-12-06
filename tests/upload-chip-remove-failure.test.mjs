@@ -1,3 +1,4 @@
+import * as cancellationModule from '../src/lib/cancellation.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import vm from 'node:vm';import fs from 'node:fs';import ts from 'typescript';import {createTranslator} from 'next-intl';
 import {UploadManager} from '../src/lib/posts/upload-manager.ts';import * as captureFailure from '../src/lib/posts/capture-failure.ts';import {renderFailureMessage} from '../src/i18n/failure-code.ts';
 const jsx=(type,props)=>({type,props:props??{}}),flush=()=>new Promise(resolve=>setImmediate(resolve));
@@ -16,7 +17,7 @@ for(const locale of ['en','ja'])for(const lost of [false,true])test(`${locale} $
   'react/jsx-runtime':{jsx,jsxs:jsx},'react-dom':{createPortal:x=>x},'next/navigation':{usePathname:()=>'/posts/meal',useRouter:()=>({push(){}})},
   '@/lib/supabase/client':{createClient:()=>{throw Error('Effects are not exercised in this unit');}},'@/lib/posts/upload-manager':{uploadManager:manager},'@/lib/posts/upload-target':{uploadTargetsPost:()=>true},'./useUploads':{useUploads:()=>manager.list()},'./UploadBar':{default:()=>null},
  };
- const code=ts.transpileModule(fs.readFileSync(new URL('../src/components/UploadChip.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,exports={};vm.runInNewContext(code,{exports,require:name=>{assert.ok(name in deps,name);return deps[name];},setTimeout,console});
+ const code=ts.transpileModule(fs.readFileSync(new URL('../src/components/UploadChip.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,exports={};vm.runInNewContext(code,{exports,require:name=>{if(name==='@/lib/cancellation')return cancellationModule;assert.ok(name in deps,name);return deps[name];},setTimeout,console});
  const render=()=>{cursor=0;return exports.default({});};
  try{
   const remove=nodes(render()).find(n=>n.type==='button'&&text(n)===messages.capture.remove);assert.ok(remove);remove.props.onClick();await flush();await flush();const tree=render();

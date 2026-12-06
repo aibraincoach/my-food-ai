@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import 'server-only';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {createAdminClient} from '@/lib/supabase/admin';
@@ -9,7 +10,7 @@ export type LinkRead={status:200;meal:LinkMeal;db:SupabaseClient}|{status:404|42
 export async function readLinkMeal(request:Request,secret:string,db?:SupabaseClient,countLookup=true):Promise<LinkRead>{
  if(!validShareSecret(secret))return {status:404};
  try{
-  const client=db??createAdminClient(AbortSignal.timeout(8000));
+  const client=db??createAdminClient(abortSignals.timeout(8000));
   const read=countLookup?await client.rpc('read_limited_meal_share',{p_sha256:await shareSecretHash(secret),...await linkLookupKeys(request,secret)}):await client.rpc('read_meal_share_link',{p_sha256:await shareSecretHash(secret)});
   if(read.error)throw new Error('Lookup unavailable');
   if(countLookup){if(read.data?.status===429)return {status:429};if(read.data?.status===404)return {status:404};if(read.data?.status!==200)throw new Error('Invalid lookup response');}

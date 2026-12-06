@@ -1,4 +1,5 @@
 "use client";
+import {abortSignals} from '@/lib/cancellation';
 
 import { useEffect } from "react";
 
@@ -16,7 +17,7 @@ export default function QueueTicker() {
       if (running) { requested = true; return; }
       running = true;
       try {
-        const response = await fetch("/api/jobs/tick", {keepalive: true, cache: "no-store", signal: AbortSignal.timeout(10000)});
+        const response = await fetch("/api/jobs/tick", {keepalive: true, cache: "no-store", signal: abortSignals.timeout(10000)});
         if (!response.ok || cancelled) return;
         const {traffic} = await response.json();
         if (cancelled) return;

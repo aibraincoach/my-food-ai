@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import { capUser } from "@/lib/limits/user-cap";
 import { after, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -37,6 +38,6 @@ export async function POST(request: Request, {params}:{params:Promise<{id:string
   const result=await enqueueRetry(admin,{postId:id,userId:user.id,kind,payload:retryPayload});
   if(result==="conflict") return NextResponse.json({message_code: "route_f30eb3fa7754"},{status:409});
   if(result==="error") return NextResponse.json({message_code: "route_4281763f5e8f"},{status:500});
-  after(async()=>{await fetch(new URL("/api/jobs/tick",request.url),{cache:"no-store",signal:AbortSignal.timeout(10000)});});
+  after(async()=>{await fetch(new URL("/api/jobs/tick",request.url),{cache:"no-store",signal:abortSignals.timeout(10000)});});
   return new Response(null,{status:204});
 }

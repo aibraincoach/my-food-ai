@@ -1,4 +1,5 @@
 "use client";
+import {abortSignals} from '@/lib/cancellation';
 import {cardMedia} from '@/lib/posts/card-media';
 import {onTabReturn} from '@/lib/client/tab-return';
 import {useTranslations} from "next-intl";
@@ -278,7 +279,7 @@ export default function Feed({initialPage, initialUserId, initialZone = "UTC", f
       if (before) params.set('cursor', before);
       const knownDays = [...dayTotals.keys()].slice(-120);
       if (knownDays.length) params.set('known_days', knownDays.join(','));
-      const response = await fetch(`/api/feed?${params}`, {signal: AbortSignal.timeout(15000), cache: 'no-store'});
+      const response = await fetch(`/api/feed?${params}`, {signal: abortSignals.timeout(15000), cache: 'no-store'});
       if (response.status === 401) { router.replace('/welcome'); throw new Error('Sign in required.'); }
       if (!response.ok) throw new Error('Feed could not be loaded.');
       return await response.json() as {posts: FeedPost[]; nextCursor: string | null; days: FeedDayTotal[]; discoveryIds?: string[]};

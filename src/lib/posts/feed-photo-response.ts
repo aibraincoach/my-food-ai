@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {createClient} from '@/lib/supabase/server';
 import {feedPhotoPath, readFeedSource, reserveFeedPhoto, resizeFeedPhoto, MAX_FEED_SOURCE_BYTES} from '@/lib/posts/feed-photo';
 import {streamingUserMediaStore} from '@/lib/media/store/supabase-server';
@@ -14,7 +15,7 @@ export async function serveFeedPhoto(request: Request, context: {params: Promise
 async function readPhoto(request: Request, context: {params: Promise<{owner: string; post: string; media: string}>}) {
   const {owner, post, media} = await context.params;
   if (![owner, post, media].every(value => UUID.test(value)) || new URL(request.url).search) return fail(404);
-  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(4000)]);
+  const signal = abortSignals.any([request.signal, abortSignals.timeout(4000)]);
   const db = await createClient(signal);
   // Identity from the cookie avoids a network Auth call per photo. The next
   // lookup and original object fetch still enforce real session RLS.

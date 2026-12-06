@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {authRedirectOrigin} from '@/lib/auth/redirect-origin';
 import {createClient} from '@/lib/supabase/server';
 import {createAdminClient} from '@/lib/supabase/admin';
@@ -12,12 +13,12 @@ async function context(request:Request,params:Promise<{id:string}>){
  const origin=request.headers.get('origin');
  if((request.method!=='GET'&&!origin)||(origin&&!authRedirectOrigin(origin))||request.headers.get('sec-fetch-site')==='cross-site')return null;
  const {id}=await params;if(!isUuid(id))return null;
- const db=await createClient(AbortSignal.timeout(8000)),{data:{user},error}=await db.auth.getUser();if(error||!user)return null;
+ const db=await createClient(abortSignals.timeout(8000)),{data:{user},error}=await db.auth.getUser();if(error||!user)return null;
  // Check the verified session and ownership through RLS before constructing a
  // service client, reading ciphertext or decrypting anything.
  const post=await db.from('posts').select('id,user_id').eq('id',id).eq('user_id',user.id).is('deleted_at',null).maybeSingle();
  if(post.error)throw new Error('Ownership check unavailable');
- return post.data?.user_id===user.id?{id,userId:user.id,admin:createAdminClient(AbortSignal.timeout(8000))}:null;
+ return post.data?.user_id===user.id?{id,userId:user.id,admin:createAdminClient(abortSignals.timeout(8000))}:null;
 }
 export async function GET(request:Request,{params}:{params:Promise<{id:string}>}){
  try{const c=await context(request,params);if(!c)return fail(404);

@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {isMealVisibility} from "@/lib/social/visibility";
 import { capUser } from "@/lib/limits/user-cap";
 import {captureZone} from "@/lib/posts/capture-zone";
@@ -11,7 +12,7 @@ import { publishUpload, validUploadShots, reserveUpload, UploadReservationError 
 
 function kickoff(request: Request) {
   after(async () => {
-    const response = await fetch(new URL("/api/jobs/tick", request.url), { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+    const response = await fetch(new URL("/api/jobs/tick", request.url), { cache: "no-store", signal: abortSignals.timeout(10_000) });
     if (!response.ok) console.error("Published post worker kickoff failed.");
   });
 }

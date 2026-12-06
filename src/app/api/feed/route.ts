@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import { cookies } from "next/headers";
 import { validDate, validZone } from "@/lib/posts/days";
 import { NextResponse } from "next/server";
@@ -9,7 +10,7 @@ export async function GET(request: Request) {
   const started = Date.now();
   const headers = {"Cache-Control":"private, no-store"};
   try {
-    const db = await createClient(AbortSignal.timeout(12000));
+    const db = await createClient(abortSignals.timeout(12000));
     let authTimer: ReturnType<typeof setTimeout> | undefined;
     let auth;
     try { auth = await Promise.race([db.auth.getUser(), new Promise<never>((_,reject)=>{authTimer=setTimeout(()=>reject(new Error('Authentication timed out.')),8000);})]); }

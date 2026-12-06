@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- Owner-authorized thumbnails bypass paid optimization. */
 "use client";
+import {abortSignals} from '@/lib/cancellation';
 import {onTabReturn} from '@/lib/client/tab-return';
 import {useTranslations} from "next-intl";
 import {useEffect,useState} from "react";
@@ -34,7 +35,7 @@ export default function NeedsInputStrip(){
         if(!session){if(live){setPosts([]);}return;}
         const userId = session.user.id;
         if (owner !== userId) { owner = userId; lastQuestions = ''; auxiliaryFailed = false; }
-        const {data,error}=await db.from("posts").select("id,eaten_at,status,needs_input,question").eq("user_id",userId).or("status.eq.needs_input,question.not.is.null").is("deleted_at",null).order("created_at",{ascending:false}).abortSignal(AbortSignal.timeout(8000));
+        const {data,error}=await db.from("posts").select("id,eaten_at,status,needs_input,question").eq("user_id",userId).or("status.eq.needs_input,question.not.is.null").is("deleted_at",null).order("created_at",{ascending:false}).abortSignal(abortSignals.timeout(8000));
         if(!live||generation!==authGeneration||owner!==userId)return;
         if(error)throw error;
         const questions = (data??[]).flatMap(post => {
@@ -46,7 +47,7 @@ export default function NeedsInputStrip(){
         const identity = JSON.stringify(questions);
         setErrorCode("");
         if(identity === lastQuestions && !auxiliaryFailed) return;
-        const media = questions.length ? await db.from('post_media').select('id,post_id,position').in('post_id',questions.map(post=>post.id)).eq('kind','photo').order('position').abortSignal(AbortSignal.timeout(8000)) : {data:[],error:null};
+        const media = questions.length ? await db.from('post_media').select('id,post_id,position').in('post_id',questions.map(post=>post.id)).eq('kind','photo').order('position').abortSignal(abortSignals.timeout(8000)) : {data:[],error:null};
         const first = new Map<string, string>();
         for(const row of media.data??[])if(!first.has(row.post_id)){
           const url = smallFeedPhotoUrl(userId,row.post_id,row.id);

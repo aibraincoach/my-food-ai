@@ -1,3 +1,4 @@
+import * as cancellationModule from '../src/lib/cancellation.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -7,7 +8,7 @@ function fixture(){
  const exports={},calls=[];
  const source=readFileSync(new URL('../src/lib/sharing/owner-status.ts',import.meta.url),'utf8');
  const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- vm.runInNewContext(code,{exports,AbortSignal,require(name){throw Error('Unexpected browser dependency: '+name);}});
+ vm.runInNewContext(code,{exports,AbortSignal,require(name){if(name==='@/lib/cancellation')return cancellationModule;throw Error('Unexpected browser dependency: '+name);}});
  const db={auth:{getSession(){throw Error('No Auth calls');},getUser(){throw Error('No Auth calls');}},rpc(name,args){calls.push({name,args});return{async abortSignal(){return{data:args.p_ids.map(post_id=>({post_id,shared_by_link:true})),error:null};}};}};
  return{...exports,db,calls};
 }

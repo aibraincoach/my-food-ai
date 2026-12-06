@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import { traceContext } from "@/lib/trace/context";
 
 // Production permits 300s; leave 30s for failure/persistence, lease release and handoff.
@@ -15,9 +16,9 @@ export function workerDeadlineSignal(signal?: AbortSignal): AbortSignal | undefi
   const deadlineAt = traceContext.getStore()?.deadlineAt;
   if (deadlineAt === undefined) return signal;
   const remaining = Math.ceil(deadlineAt - Date.now());
-  const deadline = remaining > 0 ? AbortSignal.timeout(remaining)
+  const deadline = remaining > 0 ? abortSignals.timeout(remaining)
     : AbortSignal.abort(new DOMException("Worker execution budget was exhausted.", "TimeoutError"));
-  return signal ? AbortSignal.any([signal, deadline]) : deadline;
+  return signal ? abortSignals.any([signal, deadline]) : deadline;
 }
 
 export function workerHandoffDelay(nextAt: number, startedAt: number, now = Date.now()): number | null {

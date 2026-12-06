@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {encodeCacheFood,decodeCacheFood} from './cache';
 import { foodCategory } from './food-category';
 export { foodCategory } from './food-category';
@@ -278,7 +279,7 @@ export async function getFoodById(admin: SupabaseClient, id: number, signal?:Abo
   }
   return recordCall("fdc", { fdcId: id, source:"network" }, async () => {
   const params = new URLSearchParams({format: "full", api_key: fdcApiKey()});
-  const response = await fdcFetch(`${FDC_BASE_URL}/food/${id}?${params}`, {signal: signal?AbortSignal.any([signal,AbortSignal.timeout(30000)]):AbortSignal.timeout(30000)});
+  const response = await fdcFetch(`${FDC_BASE_URL}/food/${id}?${params}`, {signal: signal?abortSignals.any([signal,abortSignals.timeout(30000)]):abortSignals.timeout(30000)});
   if (!response.ok) throw new ApiError(response.status, await response.text(), "fdc: retained food could not be loaded.");
   const payload: unknown = await response.json();
   const food = parseFoodDetail(payload, id);

@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {getTranslations} from 'next-intl/server';
 import {AuthShell} from '../_components/AuthShell';
 import Link from 'next/link';
@@ -18,7 +19,7 @@ async function NewPasswordContent({searchParams}:Props){
  const t=await getTranslations('auth');
   await connection();
   const {error}=await searchParams;
-  const supabase=await createClient(AbortSignal.timeout(8000));
+  const supabase=await createClient(abortSignals.timeout(8000));
   const {data:{user},error:identityError}=await supabase.auth.getUser();
   const {data:claimsData,error:claimsError}=await supabase.auth.getClaims();
   const validRecovery=user&&!identityError&&!claimsError&&recoverySession(claimsData?.claims);

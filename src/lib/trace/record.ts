@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import { createAdminClient } from "@/lib/supabase/admin";
 import { traceContext } from "./context";
 
@@ -70,7 +71,7 @@ export async function recordCall<T>(kind: CallKind, requestText: unknown, fn: ()
       };
       const batch = traceContext.getStore()?.traceRows;
       if (batch) { batch.push(storedRow); } else {
-      const db=createAdminClient(), deadline=AbortSignal.timeout(TRACE_WRITE_TIMEOUT_MS);
+      const db=createAdminClient(), deadline=abortSignals.timeout(TRACE_WRITE_TIMEOUT_MS);
       // Rule 5: one insert with every column. A failed write is logged with its code and is not retried in another shape.
       const result=await db.from("model_calls").insert(storedRow).abortSignal(deadline);
       if (result.error) console.error(`Model trace could not be stored: ${result.error.code ?? "unknown"}.`);

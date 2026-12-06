@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {APP_NAME} from '@/lib/brand';
 import {BrandMark} from '@/components/BrandMark';
 import FeedTabs from '@/components/social/FeedTabs';
@@ -33,7 +34,7 @@ import { readToday } from "@/lib/posts/home-today";
 // React's server cache is request-scoped: all Home streams share one Auth
 // check and one cancellable owner client, never another visitor's session.
 const homeReader = cache(async () => {
-  const db=await createClient(AbortSignal.timeout(8000));
+  const db=await createClient(abortSignals.timeout(8000));
   const verified = await verifiedUserId();
   if (!verified) console.info("auth verify page /");
   const user = verified ? {id: verified} : (await db.auth.getUser()).data.user;

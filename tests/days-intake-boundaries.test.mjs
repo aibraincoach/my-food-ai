@@ -1,3 +1,4 @@
+import * as cancellationModule from '../src/lib/cancellation.ts';
 import {captureEnglish} from './fixtures/capture-wording.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +12,7 @@ const date='2026-11-02',month=date.slice(0,7);
 const summary={days:[{day:date,posts:1,pending:0,ready:true,kcal:100}],posted:1};
 function module(file,readers){
  const exports={};
- vm.runInNewContext(ts.transpileModule(readFileSync(new URL(`../src/${file}`,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,URL,Date,require(name){
+ vm.runInNewContext(ts.transpileModule(readFileSync(new URL(`../src/${file}`,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,URL,Date,require(name){if(name==='@/lib/cancellation')return cancellationModule;
   if(name==='@/lib/posts/days')return{...days,...readers};
   if(name==='next/headers')return{cookies:async()=>({get:()=>undefined})};
   if(name==='next/server')return{NextResponse:Response};

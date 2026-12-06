@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 // Open Food Facts product lookup by barcode: https://openfoodfacts.github.io/openfoodfacts-server/api/
 // Used only when USDA FDC has no product for the code. Values are per 100 g or 100 ml as printed.
 import { recordCall } from "@/lib/trace/record";
@@ -39,7 +40,7 @@ export async function lookupOpenFoodFacts(raw: string): Promise<BarcodeProduct |
   if (!candidates.length) return null;
   return recordCall("fdc", { event: "open_food_facts", query: `gtin:${candidates[0]}` }, async () => {
     for (const code of [...new Set(candidates.map(c => c.replace(/^0+(?=\d{8,13}$)/, "")))]) {
-      const response = await fetch(`${OFF_URL}/${code}.json?fields=${FIELDS}`, { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(8000), cache: "no-store" });
+      const response = await fetch(`${OFF_URL}/${code}.json?fields=${FIELDS}`, { headers: { "User-Agent": USER_AGENT }, signal: abortSignals.timeout(8000), cache: "no-store" });
       if (response.status === 404) continue;
       if (!response.ok) throw new Error(`open food facts: lookup failed with ${response.status}`);
       const product = productFromOff(await response.json(), candidates[0]);

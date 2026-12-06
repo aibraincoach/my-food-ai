@@ -1,4 +1,5 @@
 "use client";
+import {abortSignals} from '@/lib/cancellation';
 import {onTabReturn} from '@/lib/client/tab-return';
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -47,7 +48,7 @@ export default function RealtimePost({ initial, renderCard }: {
           if(!live)return;
           if(!fresh||fresh.status==="needs_input"){retire(fresh?"needs_input":"deleted");return;}
 if(!isSettled(fresh.status)||fresh.status==='failed'){
-            const {data}=await supabase.from('posts').select('pending_items,fail_reason').eq('id',initial.id).abortSignal(AbortSignal.timeout(8000)).maybeSingle();
+            const {data}=await supabase.from('posts').select('pending_items,fail_reason').eq('id',initial.id).abortSignal(abortSignals.timeout(8000)).maybeSingle();
             if(!live)return;
             (fresh as PendingFeedPost).pendingItems=readPendingItems(data?.pending_items);
             (fresh as PendingFeedPost).fail_reason=data?.fail_reason??null;

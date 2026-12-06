@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import { capUser } from "@/lib/limits/user-cap";
 import { after, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -20,7 +21,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     return NextResponse.json({ message_code: status === 409 ? "route_3b13500a7317" : status === 404 ? "route_9c5ac1fe3dd7" : status === 400 ? "route_45eeb6b96d35" : "route_bbb2ee989003" }, { status });
   }
   after(async () => {
-    try { await fetch(new URL("/api/jobs/tick", request.url), { cache: "no-store", signal: AbortSignal.timeout(10_000) }); } catch { /* the queued job is picked up by the next tick */ }
+    try { await fetch(new URL("/api/jobs/tick", request.url), { cache: "no-store", signal: abortSignals.timeout(10_000) }); } catch { /* the queued job is picked up by the next tick */ }
   });
   return NextResponse.json({ servings: Number(data) });
 }

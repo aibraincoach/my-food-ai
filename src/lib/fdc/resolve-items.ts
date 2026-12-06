@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 export const NUTRITION_RESOLUTION_CONCURRENCY = 4;
 
 // Resolve a meal under one deadline, retaining input order. On a failure, stop
@@ -9,7 +10,7 @@ export async function resolveNutritionItems<T, R>(
   resolve: (item: T, index: number, signal: AbortSignal) => Promise<R>,
 ): Promise<R[]> {
   const cancellation = new AbortController();
-  const signal = AbortSignal.any([budget, cancellation.signal]);
+  const signal = abortSignals.any([budget, cancellation.signal]);
   const results = new Array<R>(items.length);
   let cursor = 0;
   let failed = false;

@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import 'server-only';
 import {S3Client, GetObjectCommand, PutObjectCommand, CopyObjectCommand, DeleteObjectsCommand, ListObjectsV2Command, type S3ClientConfig} from '@aws-sdk/client-s3';
 import {getSignedUrl} from '@aws-sdk/s3-request-presigner';
@@ -44,7 +45,7 @@ export function createS3MediaStore(config: S3MediaConfig, principal: MediaPrinci
     credentials: {...config.credentials}, maxAttempts: 1, followRegionRedirects: false,
     requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED',
     requestHandler: transport ?? {connectionTimeout: 5000, requestTimeout: 120000, throwOnRequestTimeout: true}});
-  const deadline = (signal?:AbortSignal, ms=15000) => signal ? AbortSignal.any([signal,AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms);
+  const deadline = (signal?:AbortSignal, ms=15000) => signal ? abortSignals.any([signal,abortSignals.timeout(ms)]) : abortSignals.timeout(ms);
   const ttl = (seconds:number) => Number.isInteger(seconds) && seconds >= 1 && seconds <= 7200;
   const store: MediaStore & {close():void} = {
     principal: identity,
@@ -66,7 +67,7 @@ export function createS3MediaStore(config: S3MediaConfig, principal: MediaPrinci
       } catch (error) {return {data:null,error:s3MediaFailure(error)};}
     },
     async download(path, options) {
-      const result = await store.get(path,{maxBytes:options?.maxBytes??DEFAULT_BYTES,signal:options?.signal??AbortSignal.timeout(mediaTransferDeadlineMs(options?.maxBytes??DEFAULT_BYTES))});
+      const result = await store.get(path,{maxBytes:options?.maxBytes??DEFAULT_BYTES,signal:options?.signal??abortSignals.timeout(mediaTransferDeadlineMs(options?.maxBytes??DEFAULT_BYTES))});
       if (result.error) return result;
       try {return {data:await result.data.blob(),error:null};} catch (error) {return {data:null,error:s3MediaFailure(error)};}
     },

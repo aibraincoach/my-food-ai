@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {cache,Suspense} from 'react';
 import {connection} from 'next/server';
 import {notFound} from 'next/navigation';
@@ -20,7 +21,7 @@ const publicMeal=cache(async(id:string)=>{
  // Metadata renders separately from SharedMealLoaded: establish request-time first.
  await connection();
  if(!isUuid(id))return null;
- const db=await createClient(AbortSignal.timeout(8000));
+ const db=await createClient(abortSignals.timeout(8000));
  return (await readPublicMeals(db,[id]))[0]??null;
 });
 function title(card:SharedCard){return card.caption.trim()||card.items.map(item=>item.name).join(', ')||APP_NAME;}
@@ -35,7 +36,7 @@ export default function SharedMealPage({params}:{params:Promise<{id:string}>}){
 }
 async function SharedMealLoaded({params}:{params:Promise<{id:string}>}){
  await connection();const {id}=await params;if(!isUuid(id))notFound();
- const db=await createClient(AbortSignal.timeout(8000)),{data:{user}}=await db.auth.getUser();
+ const db=await createClient(abortSignals.timeout(8000)),{data:{user}}=await db.auth.getUser();
  const card=user?(await readSocialCards(db,{postId:id,limit:1}))[0]:await publicMeal(id);if(!card)notFound();
  return user?<TabsLayout><SharedMealContent card={card} signedIn/></TabsLayout>:<CaptureMessages><div className="mx-auto min-h-dvh w-full max-w-phone bg-surface desktop:max-w-[640px]"><SharedMealContent card={card} signedIn={false}/></div></CaptureMessages>;
 }

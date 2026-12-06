@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {NextResponse,type NextRequest} from 'next/server';
 import {createServerClient} from '@supabase/ssr';
 
@@ -11,7 +12,7 @@ export async function GET(request:NextRequest){
   };
   if(!code)return failed();
   const jar:{name:string;value:string;options?:object}[]=[];
-  const signal=AbortSignal.timeout(8000);
+  const signal=abortSignals.timeout(8000);
   const supabase=createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,{
     global:{fetch:(input,init)=>fetch(input,{...init,signal})},
     cookies:{getAll:()=>request.cookies.getAll(),setAll:rows=>{jar.push(...rows);}},

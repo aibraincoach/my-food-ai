@@ -1,3 +1,4 @@
+import * as cancellationModule from '../src/lib/cancellation.ts';
 import {tabReturnModule,returnToTab} from './fixtures/tab-return-module.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -20,7 +21,7 @@ function harness(status, hidden = false, fields = {}) {
   vm.runInNewContext(code, {exports, Date:class extends Date {static now(){return now;}}, document:doc,
     window:events, CustomEvent,
     AbortSignal,setTimeout:(cb,ms=0)=>{timers.set(++timerId,{at:now+ms,cb});return timerId;},clearTimeout:id=>{timers.delete(id);},
-    require(name){
+    require(name){if(name==='@/lib/cancellation')return cancellationModule;
       if(name==='@/lib/client/tab-return')return tabReturnModule(events,doc);
       if(name==='react')return {useState:initial=>[initial,()=>{}],useRef:initial=>{const ref={current:initial};refs.push(ref);return ref;},useEffect:fn=>effects.push(fn)};
       if(name==='react/jsx-runtime')return {jsx:()=>null,Fragment:()=>null};

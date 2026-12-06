@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {optionalRead} from './optional-read';
 import {ownerLinkStatuses} from '@/lib/sharing/owner-status';
 import {userMediaStore,sessionMediaStore} from '@/lib/media/store/supabase';
@@ -129,7 +130,7 @@ export function readFeedDiscovery(db: SupabaseClient, userId: string) {
   return db.from("posts").select("id").is("deleted_at", null)
     .eq("user_id", userId).neq("status", "needs_input").or(VISIBLE_MEAL_FILTER)
     .order("created_at", {ascending:false}).order("id", {ascending:false})
-    .limit(FEED_PAGE_SIZE).abortSignal(AbortSignal.timeout(8000));
+    .limit(FEED_PAGE_SIZE).abortSignal(abortSignals.timeout(8000));
 }
 
 const UNSETTLED: PostStatus[] = ["queued", "processing", "needs_input"];
@@ -167,7 +168,7 @@ export interface PostRow {
 
 
 export async function latestRevision(client:SupabaseClient,postId:string):Promise<{modelCommentId:string|null;fingerprint:string}|null> {
- const {data,error}=await client.rpc('feedback_revision',{p_post_id:postId}).abortSignal(AbortSignal.timeout(8000));
+ const {data,error}=await client.rpc('feedback_revision',{p_post_id:postId}).abortSignal(abortSignals.timeout(8000));
  if(error)throw new Error('Analysis revision could not be read.');
  return data;
 }
@@ -237,7 +238,7 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
   const ids = rows.map(row => row.id), ready = rows.filter(row => row.status === 'ready');
   const revisions = () => optionalRead('revision', async () => {
   if (!ready.length) return ready.map(() => null);
-  const {data, error} = await db.rpc('feedback_revisions', {p_post_ids: ready.map(row => row.id)}).abortSignal(AbortSignal.timeout(8000));
+  const {data, error} = await db.rpc('feedback_revisions', {p_post_ids: ready.map(row => row.id)}).abortSignal(abortSignals.timeout(8000));
   if (error) throw new Error('Analysis revisions could not be read.');
   const byId = new Map((data as {post_id: string; revision: {modelCommentId: string|null; fingerprint: string}|null}[]).map(entry => [entry.post_id, entry.revision]));
   return ready.map(row => byId.get(row.id) ?? null);
@@ -245,11 +246,11 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
   // Start immutable media and its signed URLs immediately. SSR can emit the
   // first-photo preload while the revision-fenced nutrition is still reading.
   const mediaRead = optionalRead<null | {id:string;post_id:string;storage_path:string;kind:string;not_eaten:boolean;position:number;width:number|null;height:number|null}[]>('media', async () => {
-    const result = await db.from('post_media').select('id,post_id,storage_path,kind,not_eaten,position,width,height,photo_secret').in('post_id', ids).order('position').abortSignal(AbortSignal.timeout(8000));
+    const result = await db.from('post_media').select('id,post_id,storage_path,kind,not_eaten,position,width,height,photo_secret').in('post_id', ids).order('position').abortSignal(abortSignals.timeout(8000));
     if (result.error) throw result.error; return result.data ?? [];
   }, null);
   const savedRead = optionalRead<null | {id:string;source_post_id:string}[]>('saved', async () => {
-    const result = await db.from('saved_meals').select('id,source_post_id').in('source_post_id', ids).abortSignal(AbortSignal.timeout(8000));
+    const result = await db.from('saved_meals').select('id,source_post_id').in('source_post_id', ids).abortSignal(abortSignals.timeout(8000));
     if (result.error) throw result.error; return result.data ?? [];
   }, null);
   const urlRead = mediaRead.then(async media => {
@@ -275,7 +276,7 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
   });
   const profileRead = optionalRead('profiles', async () => {
     const userIds = [...new Set(rows.map(row => row.user_id))];
-    const {data, error} = await db.from('profiles').select('id,handle,avatar_media_id').in('id', userIds).abortSignal(AbortSignal.timeout(8000));
+    const {data, error} = await db.from('profiles').select('id,handle,avatar_media_id').in('id', userIds).abortSignal(abortSignals.timeout(8000));
     if (error) throw error;
     return new Map((data ?? []).map(entry => [entry.id, {handle: String(entry.handle ?? ''), avatar_media_id: entry.avatar_media_id ?? null}]));
   }, new Map<string, {handle: string; avatar_media_id: string | null}>());
@@ -333,7 +334,7 @@ export async function getFeed(
     .limit(limit + 1);
   query = cursor ? query.or(`and(or(${VISIBLE_MEAL_FILTER}),or(eaten_at.lt.${cursor.eaten_at},and(eaten_at.eq.${cursor.eaten_at},id.lt.${cursor.id})))`) : query.or(VISIBLE_MEAL_FILTER);
   const postStarted = Date.now();
-  const {data,error,status} = await query.abortSignal(AbortSignal.timeout(8000));
+  const {data,error,status} = await query.abortSignal(abortSignals.timeout(8000));
   if (typeof window === 'undefined') console.info(`feed read posts ${Date.now() - postStarted} status ${status}`);
   if (error) {
     throw new Error(error.message);
@@ -363,7 +364,7 @@ function queueBrowserCard(db: SupabaseClient, postId: string, zone: string): Pro
       setTimeout(() => {
         ownerZones.delete(zone);
         const params = new URLSearchParams({ids: [...group.keys()].join(','), tz: zone});
-        void fetch(`/api/feed?${params}`, {cache:'no-store',signal:AbortSignal.timeout(15000)}).then(async response=>{
+        void fetch(`/api/feed?${params}`, {cache:'no-store',signal:abortSignals.timeout(15000)}).then(async response=>{
           if(!response.ok)throw new Error('Meal details could not be loaded.');
           return (await response.json() as {posts:FeedPost[]}).posts;
         }).then(cards => {
@@ -405,7 +406,7 @@ export async function getPostCard(
 export async function getPostCards(supabase: SupabaseClient, postIds: string[], zone = "UTC", mediaStore?: MediaObjects, viewerId?: string): Promise<FeedPost[]> {
   if (!postIds.length) return [];
   const { data, error } = await supabase.from("posts").select("id,user_id,caption,eaten_at,visibility,status,created_at,fail_reason,agent_token_id,agent_tokens(name)").is("deleted_at", null)
-    .in("id", postIds).or(VISIBLE_MEAL_FILTER).abortSignal(AbortSignal.timeout(8000));
+    .in("id", postIds).or(VISIBLE_MEAL_FILTER).abortSignal(abortSignals.timeout(8000));
   if (error) throw new Error("Meals could not be loaded.");
   const rows = (data ?? []) as PostRow[];
   const cards = await toFeedPosts(supabase, rows, zone, mediaStore, viewerId);
@@ -421,7 +422,7 @@ export async function getPostCards(supabase: SupabaseClient, postIds: string[], 
 
 // Progress names and the failure reason are read separately so the card read stays small.
 export async function getPendingItems(db: SupabaseClient, id: string): Promise<{ pendingItems: ReturnType<typeof readPendingItems>; fail_reason: string | null }> {
-  const { data, error } = await db.from('posts').select('pending_items,fail_reason').eq('id', id).abortSignal(AbortSignal.timeout(8000)).maybeSingle();
+  const { data, error } = await db.from('posts').select('pending_items,fail_reason').eq('id', id).abortSignal(abortSignals.timeout(8000)).maybeSingle();
   if (error) throw error;
   return { pendingItems: readPendingItems(data?.pending_items), fail_reason: (data?.fail_reason as string | null) ?? null };
 }
