@@ -19,6 +19,7 @@ export function inertOutside(portal: HTMLElement): () => void {
   return () => {
     if (released) return;
     released = true;
+    // Retain detached portal siblings until release too; their original state survives removal.
     for (const element of blocked) {
       const lock = locks.get(element)!;
       if (--lock.users === 0) {
