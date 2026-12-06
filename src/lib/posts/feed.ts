@@ -181,7 +181,8 @@ export async function toFeedPost(
   row: PostRow,
   zone?: string,
   known?: {items: FeedItem[]; revisionBefore: Awaited<ReturnType<typeof latestRevision>>; media?: {id:string;storage_path:string;kind:string;not_eaten:boolean;width?:number|null;height?:number|null}[]; profile?: {handle:string;avatar_media_id:string|null}},
-  mediaStore?: MediaObjects
+  mediaStore?: MediaObjects,
+  viewerId?: string
 ): Promise<FeedPost> {
   const revisionBefore=known?known.revisionBefore:row.status==="ready"?await latestRevision(supabase,row.id):null;
   const profile=known?.profile??await profileForOwner(supabase,row.user_id);
@@ -193,7 +194,7 @@ export async function toFeedPost(
     catch { return null; }
   }))).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   const photoUrl = slides[0]?.url ?? null;
-  const linkStatus=await ownerLinkStatuses(supabase,[row.id]);
+  const linkStatus=await ownerLinkStatuses(supabase,viewerId,[row]);
 
   const items: FeedItem[] = row.status === "ready" ? known?.items ?? await getCurrentItems(supabase, row.id) : [];
 
@@ -239,9 +240,9 @@ async function optionalRead<T>(stage: string, read: () => PromiseLike<T>, fallba
   finally { if (timeout) clearTimeout(timeout); if (typeof window === 'undefined') console.info(`feed read ${stage} ${Date.now() - started}`); }
 }
 
-export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "UTC", mediaStore?: MediaObjects): Promise<FeedPost[]> {
+export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "UTC", mediaStore?: MediaObjects, viewerId?: string): Promise<FeedPost[]> {
   if (!rows.length) return [];
-  const linkRead=ownerLinkStatuses(db,rows.map(row=>row.id));
+  const linkRead=ownerLinkStatuses(db,viewerId,rows);
   const ids = rows.map(row => row.id), ready = rows.filter(row => row.status === 'ready');
   const revisions = () => optionalRead('revision', async () => {
   if (!ready.length) return ready.map(() => null);
@@ -348,7 +349,7 @@ export async function getFeed(
   }
   const rows = (data ?? []) as PostRow[];
   const page = rows.slice(0,limit);
-  const posts = await toFeedPosts(supabase,page,zone,userMediaStore(supabase,userId));
+  const posts = await toFeedPosts(supabase,page,zone,userMediaStore(supabase,userId),userId);
   const knownDays = new Set(options.knownDays ?? []);
   const missingDays = [...new Set(page.map(row => dateInZone(row.eaten_at, zone)))].filter(day => !knownDays.has(day));
   const [hydration, days] = options.summaries === false ? [{}, []] as [Record<string, import('@/lib/intake/hydration').PostHydrationData>, FeedDayTotal[]] : await Promise.all([
@@ -410,13 +411,13 @@ export async function getPostCard(
 
 // Search preserves the RPC's relevance order while sharing hydration reads for
 // every result on a page, just like the Home feed.
-export async function getPostCards(supabase: SupabaseClient, postIds: string[], zone = "UTC", mediaStore?: MediaObjects): Promise<FeedPost[]> {
+export async function getPostCards(supabase: SupabaseClient, postIds: string[], zone = "UTC", mediaStore?: MediaObjects, viewerId?: string): Promise<FeedPost[]> {
   if (!postIds.length) return [];
   const { data, error } = await supabase.from("posts").select("id,user_id,caption,eaten_at,visibility,status,created_at,fail_reason,agent_token_id,agent_tokens(name)").is("deleted_at", null)
     .in("id", postIds).or(VISIBLE_MEAL_FILTER).abortSignal(AbortSignal.timeout(8000));
   if (error) throw new Error("Meals could not be loaded.");
   const rows = (data ?? []) as PostRow[];
-  const cards = await toFeedPosts(supabase, rows, zone, mediaStore);
+  const cards = await toFeedPosts(supabase, rows, zone, mediaStore, viewerId);
   const hydrated = new Map<string, FeedPost>();
   for (const userId of new Set(rows.map(row => row.user_id))) {
     const ids = new Set(rows.filter(row => row.user_id === userId).map(row => row.id));

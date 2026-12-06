@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     if(rawIds!==null){
       const ids=[...new Set(rawIds.split(','))];
       if(!ids.length||ids.length>50||ids.some(id=>!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)))return NextResponse.json({message_code: "route_9730da620c61"},{status:400,headers});
-      return NextResponse.json({posts:await getPostCards(db,ids,zone)},{headers});
+      return NextResponse.json({posts:await getPostCards(db,ids,zone,undefined,user.id)},{headers});
     }
     const knownDays = params.has('known_days') ? [...new Set(params.get('known_days')!.split(','))] : [];
     if (knownDays.length > 120 || knownDays.some(day => !validDate(day))) return NextResponse.json({message_code: "route_306c3a6009b6"},{status:400,headers});

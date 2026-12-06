@@ -62,7 +62,7 @@ export async function getProfileGrid(db: SupabaseClient, userId: string): Promis
       .eq("user_id", userId).order("eaten_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + 99);
     if (error) throw new Error("Profile posts could not be loaded.");
     const rows = (data ?? []) as unknown as GridRow[];
-    const links=await ownerLinkStatuses(db,rows.map(row=>row.id));
+    const links=await ownerLinkStatuses(db,userId,rows.map(row=>({id:row.id,user_id:userId})));
     const photos = new Map<string, string>();
     for (const row of rows) {
       const photo = [...row.post_media].filter(media => media.kind === "photo").sort((a, b) => a.position - b.position)[0];
