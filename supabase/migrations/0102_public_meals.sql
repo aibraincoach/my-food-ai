@@ -96,10 +96,42 @@ $$;
 revoke all on function public.resolve_meal_share(text) from public,anon,authenticated,service_role;
 grant execute on function public.resolve_meal_share(text) to anon,authenticated,service_role;
 
+-- Strip whole handle tokens only, not the same letters inside food names.
+-- Latin word boundaries are explicit, independent of the database locale.
+-- Japanese/non-Latin handles are removed wherever they occur: Japanese text
+-- has no reliable spaces, so privacy takes priority over preserving that token.
+create function public.hide_shared_handle(p_text text,p_handle text) returns text
+language plpgsql immutable strict set search_path=public,pg_temp as $$
+declare rest text:=p_text; result text:=''; before_text text; offset_n integer; after_n integer; left_ch text; right_ch text;
+begin
+ if length(p_handle)=0 then return p_text;end if;
+ -- Offset-based matching cannot safely use a length-changing case fold.
+ -- Hide the whole field in that rare locale case rather than expose a name.
+ if length(lower(p_text))<>length(p_text) or length(lower(p_handle))<>length(p_handle) then return '';end if;
+ while length(rest)>0 loop
+  offset_n:=strpos(lower(rest),lower(p_handle));
+  if offset_n=0 then result:=result||rest;exit;end if;
+  after_n:=offset_n+length(p_handle);before_text:=substr(rest,1,offset_n-1);
+  left_ch:=right(case when before_text='' then result else before_text end,1);right_ch:=substr(rest,after_n,1);
+  if p_handle ~ '[^A-Za-z0-9_À-ɏ]' or ((left_ch='' or left_ch !~ '[A-Za-z0-9_À-ɏ]') and (right_ch='' or right_ch !~ '[A-Za-z0-9_À-ɏ]')) then
+    if left_ch='@' and (length(before_text)=1 or substr(before_text,length(before_text)-1,1) !~ '[A-Za-z0-9_À-ɏ]') then before_text:=left(before_text,length(before_text)-1);end if;
+    result:=result||before_text;
+  else result:=result||substr(rest,1,after_n-1);
+  end if;
+  rest:=substr(rest,after_n);
+ end loop;
+ return btrim(result);
+end $$;
+revoke all on function public.hide_shared_handle(text,text) from public,anon,authenticated,service_role;
+
 create function public.meal_share_details(p_id uuid) returns jsonb
 language sql stable security definer set search_path=public,pg_temp as $$
-  select jsonb_build_object('code',p.share_code,'visibility',p.visibility,'owner',p.user_id=auth.uid(),'caption',p.caption,'has_photo',exists(select 1 from public.post_media m where m.post_id=p.id and m.kind='photo'))
-  from public.posts p where p.id=p_id and p.status='ready'
+  select jsonb_build_object('code',p.share_code,'visibility',p.visibility,'owner',p.user_id=auth.uid(),'caption',p.caption,
+    'caption_no_name',public.hide_shared_handle(p.caption,coalesce(pr.handle,'')),
+    'food_names',coalesce((select jsonb_agg(x.name)from(select i.name from public.current_post_items i where i.post_id=p.id order by i.created_at,i.id limit 200)x),'[]'::jsonb),
+    'food_names_no_name',coalesce((select jsonb_agg(public.hide_shared_handle(x.name,coalesce(pr.handle,'')))from(select i.name from public.current_post_items i where i.post_id=p.id order by i.created_at,i.id limit 200)x),'[]'::jsonb),
+    'has_photo',exists(select 1 from public.post_media m where m.post_id=p.id and m.kind='photo'))
+  from public.posts p left join public.profiles pr on pr.id=p.user_id where p.id=p_id and p.status='ready'
     and p.deleted_at is null and public.can_view_post(p.id)
 $$;
 revoke all on function public.meal_share_details(uuid) from public,anon,authenticated,service_role;
@@ -173,34 +205,6 @@ begin
 end $$;
 revoke all on function public.owner_meal_link_status(uuid[]) from public,anon,authenticated,service_role;
 grant execute on function public.owner_meal_link_status(uuid[]) to authenticated;
-
--- Strip whole handle tokens only, not the same letters inside food names.
--- Latin word boundaries are explicit, independent of the database locale.
--- Japanese/non-Latin handles are removed wherever they occur: Japanese text
--- has no reliable spaces, so privacy takes priority over preserving that token.
-create function public.hide_shared_handle(p_text text,p_handle text) returns text
-language plpgsql immutable strict set search_path=public,pg_temp as $$
-declare rest text:=p_text; result text:=''; before_text text; offset_n integer; after_n integer; left_ch text; right_ch text;
-begin
- if length(p_handle)=0 then return p_text;end if;
- -- Offset-based matching cannot safely use a length-changing case fold.
- -- Hide the whole field in that rare locale case rather than expose a name.
- if length(lower(p_text))<>length(p_text) or length(lower(p_handle))<>length(p_handle) then return '';end if;
- while length(rest)>0 loop
-  offset_n:=strpos(lower(rest),lower(p_handle));
-  if offset_n=0 then result:=result||rest;exit;end if;
-  after_n:=offset_n+length(p_handle);before_text:=substr(rest,1,offset_n-1);
-  left_ch:=right(case when before_text='' then result else before_text end,1);right_ch:=substr(rest,after_n,1);
-  if p_handle ~ '[^A-Za-z0-9_À-ɏ]' or ((left_ch='' or left_ch !~ '[A-Za-z0-9_À-ɏ]') and (right_ch='' or right_ch !~ '[A-Za-z0-9_À-ɏ]')) then
-    if left_ch='@' and (length(before_text)=1 or substr(before_text,length(before_text)-1,1) !~ '[A-Za-z0-9_À-ɏ]') then before_text:=left(before_text,length(before_text)-1);end if;
-    result:=result||before_text;
-  else result:=result||substr(rest,1,after_n-1);
-  end if;
-  rest:=substr(rest,after_n);
- end loop;
- return btrim(result);
-end $$;
-revoke all on function public.hide_shared_handle(text,text) from public,anon,authenticated,service_role;
 
 -- Only the server may resolve a hash. Never expose this private descriptor RPC
 -- to anon/authenticated or reuse the Everyone projection for capability access.

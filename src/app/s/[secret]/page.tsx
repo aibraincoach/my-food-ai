@@ -7,11 +7,12 @@ import {getLocale,getTranslations} from 'next-intl/server';
 import {readLinkMeal,type LinkMeal} from '@/lib/sharing/link-read';
 import {shareSecretHash,validShareSecret} from '@/lib/sharing/capability';
 import {APP_NAME,publicAppUrl} from '@/lib/brand';
+import {mealShareTitle} from '@/lib/sharing/share';
 import {ResultsCard} from '@/components/ResultsCard';
 import {cardDataFromRow} from '@/lib/pipeline/card-data';
 import type {Locale} from '@/i18n/locales';
 // Name redaction may intentionally empty both caption and food names.
-const mealTitle=(meal:LinkMeal)=>meal.caption.trim()||meal.items.map(item=>item.name.trim()).filter(Boolean).join(', ')||APP_NAME;
+const mealTitle=(meal:LinkMeal)=>mealShareTitle(meal.caption,meal.items.map(item=>item.name));
 const mealForRender=cache(async(secret:string)=>{
  if(!validShareSecret(secret)||(await headers()).get('x-mfa-link-checked')!==await shareSecretHash(secret))return null;
  // Middleware already counted this HTTP request and established its real404.

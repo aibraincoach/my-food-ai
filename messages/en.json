@@ -1528,6 +1528,12 @@
     "moreLinkOnly": "This browser shares the link only.",
     "sharePhotoUnavailable": "The photo could not be prepared. You can still share the link.",
     "preparingSharePhoto": "Preparing meal photo…",
-    "shareLinkOff": "Link turned off"
+    "shareLinkOff": "Link turned off",
+    "createWithNameNotice": "Your name and avatar will be shown.",
+    "createWithoutNameNotice": "Your name and avatar will not be shown.",
+    "sendPhotoItself": "Send the photo itself",
+    "photoCannotBeRecalled": "This sends a copy of the photo. It cannot be taken back when you turn the link off. Some apps send only the photo, without the link.",
+    "confirmSendPhoto": "Send photo copy",
+    "messagesCopiesLink": "Messages also puts the link on your clipboard so you can paste it if needed."
   }
 }

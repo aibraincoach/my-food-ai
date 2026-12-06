@@ -1,4 +1,5 @@
-import {publicAppUrl} from '@/lib/brand';
+import {APP_NAME,publicAppUrl} from '@/lib/brand';
+export function mealShareTitle(caption:string,names:string[]){return caption.trim()||names.map(name=>name.trim()).filter(Boolean).join(', ')||APP_NAME;}
 export type ShareTarget='messages'|'whatsapp'|'copy'|'x'|'facebook'|'line';
 export function mealShareUrl(code:string){if(!/^[2-9A-HJ-NP-Za-km-z]{8}$/.test(code))throw new Error('Invalid meal');return publicAppUrl('/m/'+code);}
 export function privateMealShareUrl(secret:string){if(!/^[A-Za-z0-9]{22}$/.test(secret))throw new Error('Invalid meal link');return publicAppUrl('/s/'+secret);}
@@ -22,4 +23,13 @@ export async function nativeMealShare(url:string,title:string,file:File|null,pla
   catch(error){if(error&&typeof error==='object'&&'name'in error&&error.name==='AbortError')return 'cancelled';throw error;}
  }
  await platform.clipboard.writeText(url);return 'copied';
+}
+
+/** Both operations begin in the tap gesture. A failed copy must not prevent
+ * opening Messages, and a failed open must not leave a rejected copy unhandled. */
+export async function copyLinkAndOpenMessages(url:string,title:string,privateLink:boolean,ios:boolean,clipboard:Pick<Clipboard,'writeText'>,open:(address:string)=>void){
+ const address=shareTargetUrl('messages',url,title,privateLink,ios);let copyError:unknown,openError:unknown;
+ const copied=(async()=>{try{await clipboard.writeText(url);}catch(error){copyError=error;}})();
+ try{open(address);}catch(error){openError=error;}
+ await copied;if(copyError)throw copyError;if(openError)throw openError;return 'copied' as const;
 }
