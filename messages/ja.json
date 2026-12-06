@@ -40,9 +40,6 @@
     "invalidReset": "このリセットリンクは無効か、期限が切れています。新しいリンクをリクエストしてください。",
     "requestLink": "新しいリンクをリクエスト",
     "savePassword": "パスワードを保存",
-    "providerContinue": "{provider}で続ける",
-    "lineLogin": "LINEでログイン",
-    "comingSoon": "近日公開",
     "checkFailure": "確認を完了できませんでした。もう一度お試しください。",
     "captchaLead": "このサイトは hCaptcha で保護されており、hCaptcha の",
     "privacy": "プライバシーポリシー",
@@ -71,7 +68,6 @@
     "heroTitle": "食事の栄養がわかります",
     "heroSupport": "写真、ひとこと、または音声で記録できます。",
     "forgotPassword": "パスワードをお忘れですか？",
-    "providersSoon": "その他のサインイン方法（近日公開）",
     "signInWithEmail": "メールでサインイン"
   },
   "navigation": {
