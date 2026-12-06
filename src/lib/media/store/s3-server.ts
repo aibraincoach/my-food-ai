@@ -2,7 +2,7 @@ import 'server-only';
 import {abortSignals} from '@/lib/cancellation';
 import {S3Client, GetObjectCommand, PutObjectCommand, CopyObjectCommand, DeleteObjectsCommand, ListObjectsV2Command, type S3ClientConfig} from '@aws-sdk/client-s3';
 import {getSignedUrl} from '@aws-sdk/s3-request-presigner';
-import {MediaFailure, mediaPathAllowed, validMediaCacheControl, type MediaPrincipal, type MediaStore, type MediaEntry} from './types';
+import {MediaFailure, mediaPathAllowed, validMediaCacheControl, validMediaLifetime, MAX_MEDIA_REMOVE_BATCH, type MediaPrincipal, type MediaStore, type MediaEntry} from './types';
 import {boundedMediaResponse} from './bounded-response';
 import {encodeMediaCursor,decodeMediaCursor} from './cursor';
 
@@ -46,7 +46,6 @@ export function createS3MediaStore(config: S3MediaConfig, principal: MediaPrinci
     requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED',
     requestHandler: transport ?? {connectionTimeout: 5000, requestTimeout: 120000, throwOnRequestTimeout: true}});
   const deadline = (signal?:AbortSignal, ms=15000) => signal ? abortSignals.any([signal,abortSignals.timeout(ms)]) : abortSignals.timeout(ms);
-  const ttl = (seconds:number) => Number.isInteger(seconds) && seconds >= 1 && seconds <= 7200;
   const store: MediaStore & {close():void} = {
     principal: identity,
     close() {client.destroy();},
@@ -109,7 +108,7 @@ export function createS3MediaStore(config: S3MediaConfig, principal: MediaPrinci
     async remove(paths) {
       if (!allowed(...paths)) return denied();
       if (!paths.length) return {data:null,error:null};
-      if (paths.length>1000) return failed('Media removal exceeds its batch bound');
+      if (paths.length>MAX_MEDIA_REMOVE_BATCH) return failed('Media removal exceeds its batch bound');
       try {
         const result = await client.send(new DeleteObjectsCommand({Bucket:config.bucket,Delete:{Objects:paths.map(Key=>({Key})),Quiet:true}}),{abortSignal:deadline()});
         if (result.Errors?.length) return failed('S3 media removal returned object errors');
@@ -118,11 +117,12 @@ export function createS3MediaStore(config: S3MediaConfig, principal: MediaPrinci
     },
     async signGet(path, expiresIn) {
       if (!allowed(path)) return denied();
-      if (!ttl(expiresIn)) return failed('Invalid media capability lifetime');
+      if (!validMediaLifetime(expiresIn)) return failed('Invalid media capability lifetime');
       try {return {data:{signedUrl:await getSignedUrl(client,new GetObjectCommand({Bucket:config.bucket,Key:path}),{expiresIn})},error:null};}
       catch (error) {return {data:null,error:s3MediaFailure(error,'sign')};}
     },
     async signGetMany(paths, expiresIn) {
+      if (!validMediaLifetime(expiresIn)) return failed('Invalid media capability lifetime');
       const entries = [];
       for (const path of paths) {
         const result = await store.signGet(path,expiresIn);
@@ -133,7 +133,7 @@ export function createS3MediaStore(config: S3MediaConfig, principal: MediaPrinci
     async signPut(path, options) {
       if (!allowed(path)) return denied();
       const expiresIn=options.expiresIn??7200,contentType=options.contentType??'image/jpeg';
-      if (!ttl(expiresIn)) return failed('Invalid media capability lifetime');
+      if (!validMediaLifetime(expiresIn)) return failed('Invalid media capability lifetime');
       try {
         const command=new PutObjectCommand({Bucket:config.bucket,Key:path,ContentType:contentType,IfNoneMatch:options.upsert?undefined:'*'});
         const signedUrl=await getSignedUrl(client,command,{expiresIn,signableHeaders:new Set(['content-type','if-none-match'])});
