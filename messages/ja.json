@@ -1531,6 +1531,12 @@
     "moreLinkOnly": "このブラウザではリンクのみを共有します。",
     "sharePhotoUnavailable": "写真を準備できませんでした。リンクは共有できます。",
     "preparingSharePhoto": "食事の写真を準備しています…",
-    "shareLinkOff": "リンクを無効にしました"
+    "shareLinkOff": "リンクを無効にしました",
+    "createWithNameNotice": "名前とアバターが表示されます。",
+    "createWithoutNameNotice": "名前とアバターは表示されません。",
+    "sendPhotoItself": "写真そのものを送る",
+    "photoCannotBeRecalled": "写真のコピーを送信します。リンクを無効にしても写真は取り消せません。アプリによってはリンクを含めず写真だけが送られます。",
+    "confirmSendPhoto": "写真のコピーを送る",
+    "messagesCopiesLink": "メッセージを開くとリンクもコピーされます。必要に応じて貼り付けてください。"
   }
 }

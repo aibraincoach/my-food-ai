@@ -1,3 +1,4 @@
+import {mealShareTitle} from '../src/lib/sharing/share.ts';
 import test from'node:test';import assert from'node:assert/strict';import vm from'node:vm';import{readFileSync}from'node:fs';import ts from'typescript';
 const code=ts.transpileModule(readFileSync(new URL('../src/app/s/[secret]/page.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
 function fixture(caption,names){const jsx=(type,props)=>({type,props}),exports={},meal={id:'meal',caption,items:names.map(name=>({name})),photos:[],show_name:false,eaten_at:'2026-12-06T12:00:00Z'};vm.runInNewContext(code,{exports,Request,require(name){
@@ -9,6 +10,7 @@ function fixture(caption,names){const jsx=(type,props)=>({type,props}),exports={
  if(name==='next-intl/server')return{getLocale:async()=> 'en',getTranslations:async()=>key=>key};
  if(name==='@/lib/sharing/link-read')return{readLinkMeal:async()=>({status:200,meal})};
  if(name==='@/lib/sharing/capability')return{validShareSecret:()=>true,shareSecretHash:async()=> 'checked'};
+ if(name==='@/lib/sharing/share')return{mealShareTitle};
  if(name==='@/lib/brand')return{APP_NAME:'No Excuses Food App',publicAppUrl:path=>'https://noexcusesfoodapp.tech'+path};
  if(name==='@/components/ResultsCard')return{ResultsCard:'nutrition-card'};
  if(name==='@/lib/pipeline/card-data')return{cardDataFromRow:()=>({})};
