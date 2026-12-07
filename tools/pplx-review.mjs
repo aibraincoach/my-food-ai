@@ -651,42 +651,25 @@ async function runBatchMode({ urls, outDir }) {
     return;
   }
 
-  const tabs = [];
+  let exitCode = 0;
   let typingLock = Promise.resolve();
-
   const withTypingLock = (fn) => {
     const run = typingLock.then(fn);
     typingLock = run.catch(() => {});
     return run;
   };
-
-  try {
-    const pendingReviews = [];
-    for (const prUrl of urls) {
-      const num = prNumberFromUrl(prUrl);
-      if (!num) {
-        console.error(`not a GitHub PR URL: ${prUrl}`);
-        await shutdownAll(2);
-        return;
-      }
-      const headAt = headShaForUrl(prUrl);
-      requireCurrentHead(prUrl, headAt);
-      const existing = claimReview(prUrl, headAt);
-      if (existing) {
-        writeReusedReceipt(join(outDir, `${captureBasename(prUrl, headAt)}.md`), headAt, existing);
-      } else pendingReviews.push({ prUrl, headAt });
+  const failItem = ({ index, prUrl, headAt }, error) => {
+    exitCode = Math.max(exitCode, error.exitCode ?? 2);
+    console.error(`${prUrl}: ${error}`);
+    try {
+      writeCapture(join(outDir, `mfa-pplx-batch-item-${index + 1}-preflight.md`),
+        `Evidence: PPLX batch preflight failed; no review request submitted\nRequested PR: ${prUrl}\nRequested source head: ${headAt || "unknown"}`,
+        String(error));
+    } catch (captureError) {
+      console.error(`capture write failed: ${captureError}`);
     }
-    if (!pendingReviews.length) { await shutdownAll(0); return; }
-    assertMemory({ tabs: pendingReviews.length });
-    await connectBiDi();
-    for (const { prUrl, headAt } of pendingReviews) {
-      requireCurrentHead(prUrl, headAt);
-      const outPath = join(outDir, `${captureBasename(prUrl, headAt)}.md`);
-      assertMemory({ tabs: 1 });
-      const context = await openTab();
-      tabs.push(makeTabState({ context, prUrl, headAt, outPath }));
-    }
-
+  };
+  const reviewWave = async (tabs) => {
     await Promise.all(
       tabs.map(async (tab) => {
         if (!(await waitAskInput(tab))) {
@@ -753,11 +736,67 @@ async function runBatchMode({ urls, outDir }) {
       }
     }
 
-    const exitCode = tabs.reduce((worst, tab) => Math.max(worst, tab.resultCode ?? 2), 0);
+    exitCode = tabs.reduce((worst, tab) => Math.max(worst, tab.resultCode ?? 2), exitCode);
+  };
+
+  try {
+    const pendingReviews = [];
+    for (const [index, prUrl] of urls.entries()) {
+      const item = { index, prUrl };
+      try {
+        if (!prNumberFromUrl(prUrl)) throw new ReviewPreflightError(`not a GitHub PR URL: ${prUrl}`, 2);
+        item.headAt = headShaForUrl(prUrl);
+        requireCurrentHead(prUrl, item.headAt);
+        const existing = claimReview(prUrl, item.headAt);
+        if (existing) {
+          writeReusedReceipt(join(outDir, `${captureBasename(prUrl, item.headAt)}.md`), item.headAt, existing);
+        } else pendingReviews.push(item);
+      } catch (error) {
+        failItem(item, error);
+      }
+    }
+    if (!pendingReviews.length) { await shutdownAll(exitCode); return; }
+    // Recommendations may fall after GitHub preflight or while opening tabs. Once
+    // pressure is observed, retain the smaller wave size for the rest of this run.
+    let capacity = Math.min(MAX_TABS, schedule.recommendedTabs);
+    const reschedule = (tabs) => {
+      capacity = Math.max(1, Math.min(capacity, assertMemory({ tabs }).recommendedTabs));
+    };
+    reschedule(pendingReviews.length);
+    await connectBiDi();
+    while (pendingReviews.length) {
+      const tabs = [];
+      try {
+        while (pendingReviews.length) {
+          reschedule(pendingReviews.length + tabs.length);
+          if (tabs.length >= capacity) break;
+          const item = pendingReviews.shift();
+          try {
+            requireCurrentHead(item.prUrl, item.headAt);
+            const outPath = join(outDir, `${captureBasename(item.prUrl, item.headAt)}.md`);
+            const context = await openTab();
+            tabs.push({ ...makeTabState({ ...item, context, outPath }), index: item.index });
+          } catch (error) {
+            failItem(item, error);
+          }
+        }
+        reschedule(pendingReviews.length + tabs.length);
+        // No wave tab has submitted yet. Close only this wave's excess owned
+        // contexts, retaining the original claim/head pair for a later wave.
+        while (tabs.length > capacity) {
+          const tab = tabs.pop();
+          await closeTabContext(tab.context);
+          pendingReviews.unshift({ index: tab.index, prUrl: tab.prUrl, headAt: tab.headAt });
+        }
+        if (tabs.length) await reviewWave(tabs);
+      } finally {
+        for (const tab of tabs) await closeTabContext(tab.context);
+      }
+    }
     await shutdownAll(exitCode);
   } catch (e) {
     console.error(String(e));
-    await shutdownAll(e.exitCode ?? 2);
+    await shutdownAll(Math.max(exitCode, e.exitCode ?? 2));
   }
 }
 
