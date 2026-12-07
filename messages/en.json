@@ -676,7 +676,7 @@
       "linkRecopyNotice": "The app can show this link again so you can copy it later.",
       "showMyName": "Show my name",
       "nameHidingNotice": "Hiding your name removes your handle from the caption and food names. Other names you typed may still be visible.",
-      "createShareLink": "Create share link",
+      "createShareLink": "Make a private link",
       "turnLinkOff": "Turn link off",
       "replaceShareLink": "Replace link",
       "replaceLinkWarning": "The old link will stop working. People who kept a copy may still have it.",
@@ -1626,6 +1626,7 @@
     "signIn": "Sign in",
     "followers": "Followers",
     "reviewAudience": "Who can see this: {level}",
-    "changeAudience": "Change"
+    "changeAudience": "Change",
+    "reviewAudienceTitle": "Who can see this"
   }
 }

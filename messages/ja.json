@@ -674,9 +674,9 @@
       "linkAudienceNotice": "このリンクを知っている人は、リンクを無効にするまでこの食事を見られます。公開範囲を変更してもリンクは有効です。",
       "linkRetainedCopyNotice": "すでにリンクを開いた人や、プレビューを作成したアプリには、コピーが残ることがあります。",
       "linkRecopyNotice": "後から同じリンクを表示して、もう一度コピーできます。",
-      "showMyName": "自分の名前を表示する",
+      "showMyName": "名前を表示",
       "nameHidingNotice": "名前を非表示にすると、説明と食品名からあなたのユーザー名を削除します。入力したほかの名前は表示される場合があります。",
-      "createShareLink": "共有リンクを作成",
+      "createShareLink": "非公開リンクを作る",
       "turnLinkOff": "リンクを無効にする",
       "replaceShareLink": "リンクを作り直す",
       "replaceLinkWarning": "以前のリンクは使えなくなります。すでに保存されたコピーは残る場合があります。",
@@ -695,7 +695,7 @@
       "confirmSendPhoto": "写真のコピーを送る",
       "messagesCopiesLink": "メッセージを開くとリンクもコピーされます。必要に応じて貼り付けてください。",
       "shareTitle": "この食事を共有",
-      "audienceLabel": "この食事の公開範囲",
+      "audienceLabel": "見られる人",
       "audience": {
         "only_me": "自分のみ",
         "followers": "フォロワー",
@@ -1625,7 +1625,8 @@
     "joinToFollow": "登録してフォローする",
     "signIn": "ログイン",
     "followers": "フォロワー",
-    "reviewAudience": "この食事の公開範囲：{level}",
-    "changeAudience": "変更"
+    "reviewAudience": "見られる人：{level}",
+    "changeAudience": "変更",
+    "reviewAudienceTitle": "見られる人"
   }
 }
