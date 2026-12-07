@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import ts from 'typescript';
 import {NextRequest} from 'next/server.js';
 import {middleware, config} from '../src/middleware.ts';
@@ -88,5 +88,29 @@ for (const lang of ['en', 'ja']) test(`privacy ${lang} distinguishes audience na
     assert.match(rendered, /食事の共有設定でリンクをオフにするか、新しいリンクに置き換えてください/);
     assert.match(rendered, /食事を削除すると、そのリンクは永久に無効になります。食事を復元しても、リンクは復元されません/);
     assert.doesNotMatch(rendered, /公開範囲を狭めたり、食事を削除したりするとリンクは無効/);
+  }
+});
+
+// Publication copy follows the committed schema default, including a later
+// #1583/#1589 SET DEFAULT; this does not assert any migration is live/applied.
+test('bilingual new-account audience copy matches the actual migration-source default', async () => {
+  const directory=new URL('../supabase/migrations/',import.meta.url);
+  let defaultAudience;
+  for(const file of readdirSync(directory).filter(name=>name.endsWith('.sql')).sort()) {
+    const sql=readFileSync(new URL(file,directory),'utf8').replace(/--[^\n]*/g,'');
+    for(const statement of sql.split(';')) {
+      if(!/\balter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?public\.profiles\b/i.test(statement))continue;
+      const changes=statement.matchAll(/(?:add\s+column\s+default_visibility\s+text\s+not\s+null\s+default|alter\s+column\s+default_visibility\s+set\s+default)\s*'([^']+)'|alter\s+column\s+default_visibility\s+drop\s+default/gi);
+      for(const change of changes)defaultAudience=change[1];
+    }
+  }
+  assert.ok(['only_me','everyone'].includes(defaultAudience),'Publication review must reconcile any new/absent signup default');
+  const sentences={only_me:{en:'New accounts post to Only me by default.',ja:'新しいアカウントでは、食事の公開範囲の初期設定は「自分のみ」です。'},everyone:{en:'New accounts post to Everyone by default.',ja:'新しいアカウントでは、食事の公開範囲の初期設定は「全員」です。'}};
+  for(const lang of ['en','ja']) {
+    const fixture=documentFixture(lang),Page=fixture.load('src/app/privacy/page.tsx').default;
+    const rendered=text(await expand(Page({searchParams:Promise.resolve({lang})})));
+    assert.ok(rendered.includes(sentences[defaultAudience][lang]),`Update ${lang} policy copy in the same #1583/#1589 default-audience release`);
+    const other=defaultAudience==='only_me'?'everyone':'only_me';
+    assert.ok(!rendered.includes(sentences[other][lang]),'Do not retain a contradictory default sentence');
   }
 });
