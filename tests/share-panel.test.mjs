@@ -1,5 +1,7 @@
 import test from'node:test';import assert from'node:assert/strict';import vm from'node:vm';import ts from'typescript';import{readFileSync}from'node:fs';import{createTranslator}from'next-intl';import*as sharing from'../src/lib/sharing/share.ts';import*as audience from'../src/lib/sharing/audience.ts';
-const source=ts.transpileModule(readFileSync(new URL('../src/components/MealShare.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
+const rawPanel=readFileSync(new URL('../src/components/MealShare.tsx',import.meta.url),'utf8'),parsedPanel=ts.createSourceFile('MealShare.tsx',rawPanel,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+assert.deepEqual(parsedPanel.parseDiagnostics.map(d=>d.messageText),[],'Panel fixture must reject invalid TSX before transpilation recovery');
+const source=ts.transpileModule(rawPanel,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
 const cancellationSource=ts.transpileModule(readFileSync(new URL('../src/lib/cancellation.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const oldSecret='A'.repeat(22),newSecret='B'.repeat(22),code='AbCd2345';
 test('panel message keys exist in the root-provided post namespace in both languages',()=>{
