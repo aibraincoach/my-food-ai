@@ -704,7 +704,8 @@
       "audienceSaved": "Saved",
       "audienceFailed": "The audience change could not be confirmed. Reopen sharing to check the saved audience.",
       "makePublicTitle": "Make this meal public?",
-      "makePublic": "Make public"
+      "makePublic": "Make public",
+      "audienceSummary": "Who can see this: {level}"
     },
     "sharedNotCounted": "Shared item, not counted"
   },

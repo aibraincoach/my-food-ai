@@ -83,7 +83,7 @@ function StatusLine({ post }: { post: FeedCardPost }) {
   </div>;
 }
 
-export default function PostCard({ post, showDate = false, upload, priority = false, publicReadOnly=false }: { publicReadOnly?:boolean; priority?: boolean; upload?:UploadState;post: FeedCardPost; analysis?: ReactNode; showDate?: boolean }) {
+export default function PostCard({ post, showDate = false, upload, priority = false }: { publicReadOnly?:boolean; priority?: boolean; upload?:UploadState;post: FeedCardPost; analysis?: ReactNode; showDate?: boolean }) {
  const tn=useTranslations('nutrition'),ts=useTranslations('social'),tshare=useTranslations('post.share');
   const tf=useFailureMessages();
  const tc=useTranslations('capture'),t=useTranslations('post'),locale=useLocale() as Locale;

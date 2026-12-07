@@ -704,7 +704,8 @@
       "audienceSaved": "保存しました",
       "audienceFailed": "公開範囲の変更を確認できませんでした。共有画面を開き直して保存済みの設定を確認してください。",
       "makePublicTitle": "この食事を公開しますか？",
-      "makePublic": "公開する"
+      "makePublic": "公開する",
+      "audienceSummary": "見られる人：{level}"
     },
     "sharedNotCounted": "共有のため、摂取量に含めていません"
   },
