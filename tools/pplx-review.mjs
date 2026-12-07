@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * PPLX review via Firefox WebDriver BiDi. Ported from naval-association-calgary on 2026-10-14 with a Vercel status gate,
- * a memory guard, a tab cap (PPLX_MAX_TABS, default 29) and PR receipt comments.
+ * PPLX review via Firefox WebDriver BiDi. Ported from naval-association-calgary on 2026-10-14 with head identity checking,
+ * resource scheduling, a tab capacity (PPLX_MAX_TABS, default 29) and PR receipt comments.
  * Single: PPLX_BIDI_WS=ws://127.0.0.1:9223/session node tools/pplx-review.mjs <GitHub PR URL> <head sha> <capture file>
  * Batch:  PPLX_BIDI_WS=ws://127.0.0.1:9223/session node tools/pplx-review.mjs --tabs <N> <PR URL>… --out <dir outside the repo>
  * Prerequisite: Firefox headless listening on PPLX_BIDI_WS with signed-in Perplexity profile.
- * Exit 0: success. Exit 2: timeout or error. Exit 3: DEVIATION (Searching the web). Exit 4: the request carried no model_preference or one disagreeing with the selected model, or the answer's follow-up box names a different model. Exit 5: the model could not be selected. Exit 6: head has no successful Vercel status. Exit 7: memory guard refused. Exit 8: the PR already carries a fresh "Review in progress" claim or a receipt for this head (set PPLX_FORCE=1 to override).
+ * Exit 0: success. Exit 2: timeout or error. Exit 3: DEVIATION (Searching the web). Exit 4: the request carried no model_preference or one disagreeing with the selected model, or the answer's follow-up box names a different model. Exit 5: the model could not be selected. Exit 6: requested head moved. Resource pressure or tab capacity serializes instead of refusing. Prior claims warn; exact-head PPLX receipts are reused without a new review (PPLX_FORCE=1 requests a fresh review).
  * On every exit (success, error, timeout) it closes its tab(s) and ends the BiDi session (session.end), so the next run
  * can open a new session on the same Firefox. After the capture is written a 10-second hard-exit timer guards the
  * close, so a hung browsingContext.close or session.end cannot hold the process.
@@ -13,12 +13,14 @@
  * The ask-box wait and the answer polling both use the time left; "Elapsed since Enter" is a diagnostic.
  * Batch mode serializes typing and Enter under a foreground lock so background tabs do not drop keystrokes.
  */
-import { execFileSync } from "node:child_process";
-import { fetchGithubCommitStatus } from "../scripts/github-checks.mjs";
+import { execFileSync, spawnSync } from "node:child_process";
 import { assertMemory } from "./mem-guard.mjs";
+import { sameModel } from "./pplx-model.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+const RUNNER_PATH = fileURLToPath(import.meta.url);
 
 const LIMIT_MS = 120_000;
 const WS_URL = process.env.PPLX_BIDI_WS || "ws://127.0.0.1:9222/session";
@@ -43,10 +45,6 @@ function parseArgs(argv) {
   }
   const tabs = Number.parseInt(args[1], 10);
   if (!Number.isFinite(tabs) || tabs < 1) return { mode: "help" };
-  if (tabs > MAX_TABS) {
-    console.error(`--tabs ${tabs} exceeds PPLX_MAX_TABS=${MAX_TABS}; split the batch`);
-    process.exit(2);
-  }
   const urls = [];
   let i = 2;
   while (i < args.length && args[i] !== "--out") {
@@ -84,17 +82,6 @@ function headShaForUrl(prUrl) {
   }).trim();
 }
 
-const VERCEL_CONTEXT = "Vercel";
-
-function assessVercelStatus(status) {
-  const vercel = (status?.statuses ?? []).filter((s) => s.context === VERCEL_CONTEXT);
-  if (!vercel.length) return { pass: false, reason: "no Vercel status on head SHA" };
-  for (const s of vercel) {
-    if (s.state !== "success") return { pass: false, reason: `${s.context} is ${s.state}` };
-  }
-  return { pass: true };
-}
-
 class ReviewPreflightError extends Error {
   constructor(message, exitCode) {
     super(message);
@@ -102,23 +89,14 @@ class ReviewPreflightError extends Error {
   }
 }
 
-/** Reject undeployed or moved heads without bypassing the caller's browser cleanup. */
-function requireVercelSuccess(prUrl, expectedSha) {
+/** Bind source review to the requested current head; deployment is not a prerequisite. */
+function requireCurrentHead(prUrl, expectedSha) {
   const parsed = parsePrUrl(prUrl);
   if (!parsed) throw new ReviewPreflightError(`not a GitHub PR URL: ${prUrl}`, 2);
   const headNow = headShaForUrl(prUrl);
   const sha = (expectedSha ?? headNow).trim().toLowerCase();
   if (headNow.toLowerCase() !== sha) {
     throw new ReviewPreflightError("head moved since it was read; re-run on the current head", 6);
-  }
-  let assessment;
-  try {
-    assessment = assessVercelStatus(fetchGithubCommitStatus(`${parsed.owner}/${parsed.repo}`, headNow));
-  } catch (e) {
-    throw new ReviewPreflightError(`gh status failed: ${e.message ?? e}`, 2);
-  }
-  if (!assessment.pass) {
-    throw new ReviewPreflightError(`head not deployed (${assessment.reason}); review when Vercel is green`, 6);
   }
 }
 
@@ -127,7 +105,7 @@ function ghJson(args) {
   return out ? JSON.parse(out) : [];
 }
 
-/** Cross-machine lock: refuse a PR that already has a fresh claim or a receipt for this head, then post a claim. */
+/** Prior claims are observations; a completed exact-head PPLX receipt is reusable evidence. */
 function claimReview(prUrl, headAt) {
   const parsed = parsePrUrl(prUrl);
   const force = process.env.PPLX_FORCE === "1";
@@ -135,16 +113,23 @@ function claimReview(prUrl, headAt) {
   const comments = Array.isArray(pages) ? pages.flat() : [];
   const now = Date.now();
   for (const c of comments) {
-    const first = String(c.body ?? "").split("\n")[0];
+    const first = String(c.body ?? "").split(/\r?\n/)[0];
     if (first.startsWith("Review in progress: PPLX") && now - Date.parse(c.created_at) < CLAIM_FRESH_MS && !force) {
-      throw new ReviewPreflightError(`already claimed: ${first} (${c.created_at})`, 8);
+      console.error(`Prior review claim observed (${c.created_at}); it is not an owner work gate.`);
     }
-    if (/^Reviewer: .* version reviewed: /.test(first) && first.includes(headAt) && !force) {
-      throw new ReviewPreflightError(`already reviewed on this head: ${first}`, 8);
+    const completed = first.match(/^Reviewer: .+ via Perplexity \(PPLX\); version reviewed: ([a-f0-9]{40})$/i);
+    if (completed && completed[1].toLowerCase() === headAt.toLowerCase() && !force) {
+      return { body: String(c.body ?? ""), url: c.html_url ?? "" };
     }
   }
   const claim = `Review in progress: PPLX ${hostname()} ${new Date().toISOString()} head ${headAt}`;
   execFileSync("gh", ["pr", "comment", prUrl, "--body", claim], { encoding: "utf8", timeout: 20_000 });
+}
+
+function writeReusedReceipt(out, requestedHead, receipt) {
+  writeCapture(out,
+    `Evidence: reused completed Perplexity receipt; no new request submitted\nRequested source head: ${requestedHead}\nReused receipt: ${receipt.url || "URL not provided"}`,
+    receipt.body);
 }
 
 /** Post the capture as the PR receipt. The first line is the signature the review index reads. */
@@ -239,13 +224,11 @@ async function pointerClick(context, elementExpression) {
 }
 
 async function closeTabContext(context) {
-  if (!context || !ws || ws.readyState !== 1) return;
+  if (!openTabContexts.has(context)) throw new Error("Cannot close a context not owned by this run");
+  if (!ws || ws.readyState !== 1) throw new Error(`Close unconfirmed for owned context ${context}: connection unavailable`);
+  await send("browsingContext.close", { context }, CLOSE_TIMEOUT_MS);
+  // Retain ownership on rejection/timeout so shutdown can retry and report it.
   openTabContexts.delete(context);
-  try {
-    await send("browsingContext.close", { context }, CLOSE_TIMEOUT_MS);
-  } catch {
-    /* ignore */
-  }
 }
 
 async function endSession() {
@@ -261,11 +244,17 @@ async function endSession() {
 async function shutdownAll(code) {
   const hardExit = setTimeout(() => {
     console.error(`hard exit after ${HARD_EXIT_MS / 1000}s: tab close or session end hung`);
-    process.exit(code);
+    process.exit(code || 2);
   }, HARD_EXIT_MS);
   for (const context of [...openTabContexts]) {
-    await closeTabContext(context);
+    try {
+      await closeTabContext(context);
+    } catch (error) {
+      code ||= 2;
+      console.error(`Owned context cleanup unconfirmed (${context}): ${error}`);
+    }
   }
+  if (openTabContexts.size) code ||= 2;
   await endSession();
   try {
     ws?.close();
@@ -463,12 +452,6 @@ async function pressEnter(tab) {
   return true;
 }
 
-const normModel = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-// Exact normalized match, or containment with the shorter side at least 6 characters.
-function sameModel(a, b) {
-  const x = normModel(a), y = normModel(b), short = Math.min(x.length, y.length);
-  return Boolean(x && y && (x === y || (short >= 6 && (x.includes(y) || y.includes(x)))));
-}
 // The model named after "Ask a follow-up" at the end of the page text, or "" when none is named.
 function answerModelOf(text) {
   const lines = String(text || "").split("\n").map((line) => line.trim()).filter(Boolean);
@@ -613,14 +596,30 @@ async function runSingleReview(tab) {
 
 async function runSingleMode({ prUrl, headAt, out }) {
   try {
-    requireVercelSuccess(prUrl, headAt);
-    claimReview(prUrl, headAt);
+    requireCurrentHead(prUrl, headAt);
+    const existing = claimReview(prUrl, headAt);
+    if (existing) {
+      writeReusedReceipt(out, headAt, existing);
+      await shutdownAll(0);
+      return;
+    }
     assertMemory({ tabs: 1 });
     await connectBiDi();
     const context = await openTab();
     const tab = makeTabState({ context, prUrl, headAt, outPath: out });
     const code = await runSingleReview(tab);
-    await closeTabContext(context);
+    try {
+      await closeTabContext(context);
+    } catch (error) {
+      console.error(`Owned context cleanup unconfirmed (${context}): ${error}`);
+      try {
+        writeCapture(`${out}.cleanup.md`, `Evidence: PPLX owned context close unconfirmed\nRequested PR: ${prUrl}\nRequested source head: ${headAt}\nReview result before cleanup: ${code}`, String(error));
+      } catch (captureError) {
+        console.error(`cleanup capture write failed: ${captureError}`);
+      }
+      await shutdownAll(Math.max(code, 2));
+      return;
+    }
     await shutdownAll(code);
   } catch (e) {
     const code = e.exitCode ?? 2;
@@ -638,38 +637,68 @@ async function runSingleMode({ prUrl, headAt, out }) {
 
 async function runBatchMode({ urls, outDir }) {
   mkdirSync(outDir, { recursive: true });
-  const tabs = [];
-  let typingLock = Promise.resolve();
+  const schedule = assertMemory({ tabs: urls.length });
+  if (schedule.recommendedTabs < urls.length || urls.length > MAX_TABS) {
+    let exitCode = 0;
+    for (const [index, prUrl] of urls.entries()) {
+      let headAt;
+      try {
+        if (!prNumberFromUrl(prUrl)) throw new ReviewPreflightError(`not a GitHub PR URL: ${prUrl}`, 2);
+        headAt = headShaForUrl(prUrl);
+        const out = join(outDir, `${captureBasename(prUrl, headAt)}.md`);
+        const result = spawnSync(process.execPath,
+          [RUNNER_PATH, prUrl, headAt, out], { stdio: "inherit", env: process.env });
+        if (result.error) throw result.error;
+        exitCode = Math.max(exitCode, result.status ?? 2);
+      } catch (error) {
+        exitCode = Math.max(exitCode, error.exitCode ?? 2);
+        console.error(`${prUrl}: ${error}`);
+        try {
+          writeCapture(join(outDir, `mfa-pplx-batch-item-${index + 1}-preflight.md`),
+            `Evidence: PPLX batch preflight failed; no review request submitted\nRequested PR: ${prUrl}\nRequested source head: ${headAt || "unknown"}`,
+            String(error));
+        } catch (captureError) {
+          console.error(`capture write failed: ${captureError}`);
+        }
+      }
+    }
+    await shutdownAll(exitCode);
+    return;
+  }
 
+  let exitCode = 0;
+  let typingLock = Promise.resolve();
   const withTypingLock = (fn) => {
     const run = typingLock.then(fn);
     typingLock = run.catch(() => {});
     return run;
   };
-
-  try {
-    for (const prUrl of urls) {
-      const num = prNumberFromUrl(prUrl);
-      if (!num) {
-        console.error(`not a GitHub PR URL: ${prUrl}`);
-        await shutdownAll(2);
-        return;
+  const failItem = ({ index, prUrl, headAt }, error) => {
+    exitCode = Math.max(exitCode, error.exitCode ?? 2);
+    console.error(`${prUrl}: ${error}`);
+    try {
+      writeCapture(join(outDir, `mfa-pplx-batch-item-${index + 1}-preflight.md`),
+        `Evidence: PPLX batch preflight failed; no review request submitted\nRequested PR: ${prUrl}\nRequested source head: ${headAt || "unknown"}`,
+        String(error));
+    } catch (captureError) {
+      console.error(`capture write failed: ${captureError}`);
+    }
+  };
+  const closeOwnedTab = async (tab) => {
+    try {
+      await closeTabContext(tab.context);
+    } catch (error) {
+      try {
+        writeCapture(`${tab.outPath}.cleanup.md`,
+          `Evidence: PPLX owned context close unconfirmed\nRequested PR: ${tab.prUrl}\nRequested source head: ${tab.headAt}\nReview submitted: ${Boolean(tab.submitted)}\nOwned context: ${tab.context}`,
+          String(error));
+      } catch (captureError) {
+        console.error(`cleanup capture write failed: ${captureError}`);
       }
-      const headAt = headShaForUrl(prUrl);
-      requireVercelSuccess(prUrl, headAt);
-      claimReview(prUrl, headAt);
+      throw error; // Do not submit or replace work under an unconfirmed reduction.
     }
-    assertMemory({ tabs: urls.length });
-    await connectBiDi();
-    for (const prUrl of urls) {
-      const headAt = headShaForUrl(prUrl);
-      requireVercelSuccess(prUrl, headAt);
-      const outPath = join(outDir, `${captureBasename(prUrl, headAt)}.md`);
-      assertMemory({ tabs: 1 });
-      const context = await openTab();
-      tabs.push(makeTabState({ context, prUrl, headAt, outPath }));
-    }
-
+  };
+  const reviewWave = async (tabs) => {
     await Promise.all(
       tabs.map(async (tab) => {
         if (!(await waitAskInput(tab))) {
@@ -736,11 +765,81 @@ async function runBatchMode({ urls, outDir }) {
       }
     }
 
-    const exitCode = tabs.reduce((worst, tab) => Math.max(worst, tab.resultCode ?? 2), 0);
+    exitCode = tabs.reduce((worst, tab) => Math.max(worst, tab.resultCode ?? 2), exitCode);
+  };
+
+  try {
+    const pendingReviews = [];
+    for (const [index, prUrl] of urls.entries()) {
+      const item = { index, prUrl };
+      try {
+        if (!prNumberFromUrl(prUrl)) throw new ReviewPreflightError(`not a GitHub PR URL: ${prUrl}`, 2);
+        item.headAt = headShaForUrl(prUrl);
+        requireCurrentHead(prUrl, item.headAt);
+        const existing = claimReview(prUrl, item.headAt);
+        if (existing) {
+          writeReusedReceipt(join(outDir, `${captureBasename(prUrl, item.headAt)}.md`), item.headAt, existing);
+        } else pendingReviews.push(item);
+      } catch (error) {
+        failItem(item, error);
+      }
+    }
+    if (!pendingReviews.length) { await shutdownAll(exitCode); return; }
+    // Recommendations may fall after GitHub preflight or while opening tabs. Once
+    // pressure is observed, retain the smaller wave size for the rest of this run.
+    let capacity = Math.min(MAX_TABS, schedule.recommendedTabs);
+    const reschedule = (tabs) => {
+      capacity = Math.max(1, Math.min(capacity, assertMemory({ tabs }).recommendedTabs));
+    };
+    reschedule(pendingReviews.length);
+    await connectBiDi();
+    while (pendingReviews.length) {
+      const tabs = [], cleanupErrors = [];
+      let waveError;
+      try {
+        while (pendingReviews.length) {
+          reschedule(pendingReviews.length + tabs.length);
+          if (tabs.length >= capacity) break;
+          const item = pendingReviews.shift();
+          try {
+            requireCurrentHead(item.prUrl, item.headAt);
+            const outPath = join(outDir, `${captureBasename(item.prUrl, item.headAt)}.md`);
+            const context = await openTab();
+            tabs.push({ ...makeTabState({ ...item, context, outPath }), index: item.index });
+          } catch (error) {
+            failItem(item, error);
+          }
+        }
+        reschedule(pendingReviews.length + tabs.length);
+        // No wave tab has submitted yet. Close only this wave's excess owned
+        // contexts, retaining the original claim/head pair for a later wave.
+        while (tabs.length > capacity) {
+          const tab = tabs.pop();
+          await closeOwnedTab(tab);
+          pendingReviews.unshift({ index: tab.index, prUrl: tab.prUrl, headAt: tab.headAt });
+        }
+        if (tabs.length) await reviewWave(tabs);
+      } catch (error) {
+        waveError = error;
+      } finally {
+        for (const tab of tabs) {
+          try {
+            await closeOwnedTab(tab);
+          } catch (error) {
+            cleanupErrors.push(error);
+            console.error(`${tab.prUrl}: wave cleanup unconfirmed: ${error}`);
+          }
+        }
+      }
+      // Cleanup failures have their own per-tab captures. Never replace an
+      // active review/shrink error (or its code), and never skip later closes.
+      if (waveError) throw waveError;
+      if (cleanupErrors.length) throw new AggregateError(cleanupErrors, `${cleanupErrors.length} wave-owned context close(s) unconfirmed`);
+    }
     await shutdownAll(exitCode);
   } catch (e) {
     console.error(String(e));
-    await shutdownAll(e.exitCode ?? 2);
+    await shutdownAll(Math.max(exitCode, e.exitCode ?? 2));
   }
 }
 
