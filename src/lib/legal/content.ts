@@ -21,7 +21,7 @@ export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = 
         {title: 'Information we use', paragraphs: [
           'Account information includes your email address, sign-in credentials, handle, profile photo and language settings. Meal records include photos, captions, comments and corrections, foods, portions, nutrition estimates, leftovers, drinks, meal times and time zones. Saved meals and your feedback on estimates are also stored.',
           'If you use the microphone, audio is sent for transcription. The resulting text is used in the field where you spoke. If you allow location access, the app can store a meal’s latitude, longitude and location accuracy. Microphone and location access depend on your browser permission.',
-          'Social information includes follows, follow requests, reactions, audiences and share-link settings. Push notifications use a device subscription endpoint and encryption keys. Error records can include failure codes, upload size and type, job details and model request and response text. A freeze report you choose to send includes recent screen and camera events, browser information, app build and camera permission state.',
+          'Social information includes follows, follow requests, audiences and share-link settings. Push notifications use a device subscription endpoint and encryption keys. Error records can include failure codes, upload size and type, job details and model request and response text. A freeze report you choose to send includes recent screen and camera events, browser information, app build and camera permission state.',
           'Cookies and browser storage keep your sign-in session, language, time zone, local drafts and cached app content. Hosting and delivery services also receive connection information needed to handle your requests, such as your IP address and browser headers.',
         ]},
         {title: 'Meal analysis and other service providers', paragraphs: [
@@ -64,7 +64,7 @@ export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = 
         {title: '使用する情報', paragraphs: [
           'アカウント情報には、メールアドレス、ログイン認証情報、ハンドル、プロフィール写真、言語設定が含まれます。食事には、写真、説明文、コメントと修正、食品、分量、栄養の推定値、食べ残し、飲み物、食事の日時とタイムゾーンが記録されます。保存した食事や推定値への評価も保存されます。',
           'マイクを使用すると、音声が文字起こしのために送信され、そのテキストが入力欄に使用されます。位置情報を許可した場合は、食事の緯度、経度、位置の精度を保存することがあります。マイクと位置情報の使用にはブラウザーの許可が必要です。',
-          '交流に関する情報には、フォロー、フォローリクエスト、リアクション、公開範囲、共有リンクの設定が含まれます。プッシュ通知には端末の購読先と暗号鍵を使用します。エラー記録には、エラーコード、アップロードのサイズと種類、処理の詳細、モデルへのリクエストと応答のテキストが含まれることがあります。送信を選んだフリーズ報告には、最近の画面とカメラの操作、ブラウザー情報、アプリのビルド、カメラの許可状態が含まれます。',
+          '交流に関する情報には、フォロー、フォローリクエスト、公開範囲、共有リンクの設定が含まれます。プッシュ通知には端末の購読先と暗号鍵を使用します。エラー記録には、エラーコード、アップロードのサイズと種類、処理の詳細、モデルへのリクエストと応答のテキストが含まれることがあります。送信を選んだフリーズ報告には、最近の画面とカメラの操作、ブラウザー情報、アプリのビルド、カメラの許可状態が含まれます。',
           'Cookieとブラウザーの保存領域は、ログイン状態、言語、タイムゾーン、下書き、キャッシュに使用します。ホスティングや配信のサービスには、リクエストの処理に必要なIPアドレスやブラウザーのヘッダーなどの接続情報も送られます。',
         ]},
         {title: '分析とサービス提供者', paragraphs: [

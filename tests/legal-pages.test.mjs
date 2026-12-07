@@ -86,11 +86,17 @@ for (const lang of ['en', 'ja']) test(`privacy ${lang} distinguishes audience na
   const Page = fixture.load('src/app/privacy/page.tsx').default;
   const rendered = text(await expand(Page({searchParams: Promise.resolve({lang})})));
   if (lang === 'en') {
+    assert.doesNotMatch(rendered, /\breactions?\b/);
+    assert.match(rendered, /Social information includes follows, follow requests, audiences and share-link settings/);
+    assert.match(rendered, /your feedback on estimates are also stored/);
     assert.match(rendered, /Making a meal’s audience more private does not turn off an active share link/);
     assert.match(rendered, /turn it off or replace it with a new link in the meal’s sharing controls/);
     assert.match(rendered, /Deleting the meal ends that link permanently; restoring the meal does not restore the link/);
     assert.doesNotMatch(rendered, /Making the meal more private or deleting it revokes its link/);
   } else {
+    assert.doesNotMatch(rendered, /リアクション/);
+    assert.match(rendered, /フォロー、フォローリクエスト、公開範囲、共有リンクの設定/);
+    assert.match(rendered, /フィードバック/);
     assert.match(rendered, /食事の公開範囲を狭めても、有効な共有リンクは無効になりません/);
     assert.match(rendered, /食事の共有設定でリンクをオフにするか、新しいリンクに置き換えてください/);
     assert.match(rendered, /食事を削除すると、そのリンクは永久に無効になります。食事を復元しても、リンクは復元されません/);
