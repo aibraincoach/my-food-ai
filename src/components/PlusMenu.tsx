@@ -53,7 +53,7 @@ export default function PlusMenu({ open, onClose }: { open: boolean; onClose: ()
       const size=tokens.spacing.tap+tokens.spacing.grid*2;
       const x=Math.cos(radians)*radius;
       const y=-Math.sin(radians)*radius;
-      return <button key={entry} data-entry={entry} aria-label={label} onClick={()=>{onClose();window.dispatchEvent(new CustomEvent("open-entry",{detail:{entry}}));}}
+      return <button key={entry} data-entry={entry} aria-label={label} onClick={()=>{onClose();window.dispatchEvent(new CustomEvent("open-entry",{detail:{entry,returnFocus:document.getElementById("post-menu-toggle")}}));}}
         className="fixed flex flex-col items-center justify-center rounded-circle"
         style={{left:centre.x+x-size/2,top:centre.y+y-size/2,width:size,height:size}}>
         {/* Keep the hit target fixed; only the pointer-transparent visual moves. */}
