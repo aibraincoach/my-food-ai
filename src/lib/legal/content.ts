@@ -31,7 +31,7 @@ export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = 
           'These services can process information outside your country. Storage locations, email delivery and AI processing locations depend on the service and deployment; this page does not promise that all processing stays in one country.',
         ]},
         {title: 'Who can see a meal', paragraphs: [
-          'Everyone meals can be opened by people who are signed out as well as people using the app. Followers meals are visible to approved followers. Only me meals stay out of other people’s feeds. Check the audience on each meal before posting. Change it from the meal’s audience control, or change the default for future meals in Profile’s sharing settings. The settings also offer a separate choice to apply an audience to earlier meals.',
+          'New accounts post to Only me by default. Everyone meals can be opened by people who are signed out as well as people using the app. Followers meals are visible to approved followers. Only me meals stay out of other people’s feeds. Check the audience on each meal before posting. Change it from the meal’s audience control, or change the default for future meals in Profile’s sharing settings. The settings also offer a separate choice to apply an audience to earlier meals.',
           'A share link is a separate way to give access: anyone holding an active link can open that meal without signing in. You can turn the link off; hiding your name changes the link’s displayed content. Making the meal more private or deleting it revokes its link. Turning off access cannot recall screenshots, downloaded images or copies already shared elsewhere.',
           'Administrators can access meal records, captions, processing activity and reports to operate the service and investigate problems. Only me is an audience control for other app users; it does not prevent operational access by administrators.',
         ]},
@@ -74,7 +74,7 @@ export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = 
           'これらのサービスは、お住まいの国外で情報を処理することがあります。保存先、メール配信先、AIの処理場所はサービスや運用設定によって異なり、すべての処理を一つの国に限定するものではありません。',
         ]},
         {title: '食事を見ることができる人', paragraphs: [
-          '「全員」の食事は、ログインしていない人も見ることができます。「フォロワー」は承認済みのフォロワーに公開されます。「自分のみ」の食事は、他の人のフィードには表示されません。投稿前に食事の公開範囲を確認してください。食事の公開範囲の操作から変更でき、プロフィールの共有設定で今後の食事の初期設定も変更できます。過去の食事にも適用する操作は別に選択できます。',
+          '新しいアカウントでは、食事の公開範囲の初期設定は「自分のみ」です。「全員」の食事は、ログインしていない人も見ることができます。「フォロワー」は承認済みのフォロワーに公開されます。「自分のみ」の食事は、他の人のフィードには表示されません。投稿前に食事の公開範囲を確認してください。食事の公開範囲の操作から変更でき、プロフィールの共有設定で今後の食事の初期設定も変更できます。過去の食事にも適用する操作は別に選択できます。',
           '共有リンクは、公開範囲とは別に食事へのアクセスを許可します。有効なリンクを持つ人は、ログインせずにその食事を見ることができます。リンクを無効にすることも、名前の表示をオフにすることもできます。公開範囲を狭めたり、食事を削除したりするとリンクは無効になります。ただし、すでに撮られたスクリーンショットや保存・共有されたコピーは回収できません。',
           '管理者は、サービスの運用や問題の調査のために、食事、説明文、処理の記録、報告を見ることができます。「自分のみ」は他の利用者に対する公開範囲であり、運用する管理者によるアクセスを防ぐ設定ではありません。',
         ]},
