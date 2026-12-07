@@ -71,3 +71,22 @@ test('Japanese signup agreement names both documents with working app links', as
   assert.match(text(tree), /登録することで/);
   assert.deepEqual(nodes(tree).filter(node => node.type === 'a').map(node => node.props.href), ['/terms?lang=ja', '/privacy?lang=ja']);
 });
+
+// Regression for privacy copy: audience narrowing rotates photo capabilities,
+// while the separate explicit link remains active (0102 rotate_narrowed_meal_photos).
+for (const lang of ['en', 'ja']) test(`privacy ${lang} distinguishes audience narrowing from permanent link deletion`, async () => {
+  const fixture = documentFixture(lang);
+  const Page = fixture.load('src/app/privacy/page.tsx').default;
+  const rendered = text(await expand(Page({searchParams: Promise.resolve({lang})})));
+  if (lang === 'en') {
+    assert.match(rendered, /Making a meal’s audience more private does not turn off an active share link/);
+    assert.match(rendered, /turn it off or replace it with a new link in the meal’s sharing controls/);
+    assert.match(rendered, /Deleting the meal ends that link permanently; restoring the meal does not restore the link/);
+    assert.doesNotMatch(rendered, /Making the meal more private or deleting it revokes its link/);
+  } else {
+    assert.match(rendered, /食事の公開範囲を狭めても、有効な共有リンクは無効になりません/);
+    assert.match(rendered, /食事の共有設定でリンクをオフにするか、新しいリンクに置き換えてください/);
+    assert.match(rendered, /食事を削除すると、そのリンクは永久に無効になります。食事を復元しても、リンクは復元されません/);
+    assert.doesNotMatch(rendered, /公開範囲を狭めたり、食事を削除したりするとリンクは無効/);
+  }
+});

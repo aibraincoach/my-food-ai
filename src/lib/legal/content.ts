@@ -32,7 +32,7 @@ export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = 
         ]},
         {title: 'Who can see a meal', paragraphs: [
           'New accounts post to Only me by default. Everyone meals can be opened by people who are signed out as well as people using the app. Followers meals are visible to approved followers. Only me meals stay out of other people’s feeds. Check the audience on each meal before posting. Change it from the meal’s audience control, or change the default for future meals in Profile’s sharing settings. The settings also offer a separate choice to apply an audience to earlier meals.',
-          'A share link is a separate way to give access: anyone holding an active link can open that meal without signing in. You can turn the link off; hiding your name changes the link’s displayed content. Making the meal more private or deleting it revokes its link. Turning off access cannot recall screenshots, downloaded images or copies already shared elsewhere.',
+          'A share link is a separate way to give access: anyone holding an active link can open that meal without signing in. You can turn the link off; hiding your name changes the link’s displayed content. Making a meal’s audience more private does not turn off an active share link. To end access through that link, turn it off or replace it with a new link in the meal’s sharing controls. Deleting the meal ends that link permanently; restoring the meal does not restore the link. Turning off access cannot recall screenshots, downloaded images or copies already shared elsewhere.',
           'Administrators can access meal records, captions, processing activity and reports to operate the service and investigate problems. Only me is an audience control for other app users; it does not prevent operational access by administrators.',
         ]},
         {title: 'Deleting meals and retaining records', paragraphs: [
@@ -75,7 +75,7 @@ export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = 
         ]},
         {title: '食事を見ることができる人', paragraphs: [
           '新しいアカウントでは、食事の公開範囲の初期設定は「自分のみ」です。「全員」の食事は、ログインしていない人も見ることができます。「フォロワー」は承認済みのフォロワーに公開されます。「自分のみ」の食事は、他の人のフィードには表示されません。投稿前に食事の公開範囲を確認してください。食事の公開範囲の操作から変更でき、プロフィールの共有設定で今後の食事の初期設定も変更できます。過去の食事にも適用する操作は別に選択できます。',
-          '共有リンクは、公開範囲とは別に食事へのアクセスを許可します。有効なリンクを持つ人は、ログインせずにその食事を見ることができます。リンクを無効にすることも、名前の表示をオフにすることもできます。公開範囲を狭めたり、食事を削除したりするとリンクは無効になります。ただし、すでに撮られたスクリーンショットや保存・共有されたコピーは回収できません。',
+          '共有リンクは、公開範囲とは別に食事へのアクセスを許可します。有効なリンクを持つ人は、ログインせずにその食事を見ることができます。リンクを無効にすることも、名前の表示をオフにすることもできます。食事の公開範囲を狭めても、有効な共有リンクは無効になりません。そのリンクによるアクセスを止めるには、食事の共有設定でリンクをオフにするか、新しいリンクに置き換えてください。食事を削除すると、そのリンクは永久に無効になります。食事を復元しても、リンクは復元されません。ただし、すでに撮られたスクリーンショットや保存・共有されたコピーは回収できません。',
           '管理者は、サービスの運用や問題の調査のために、食事、説明文、処理の記録、報告を見ることができます。「自分のみ」は他の利用者に対する公開範囲であり、運用する管理者によるアクセスを防ぐ設定ではありません。',
         ]},
         {title: '食事の削除と記録の保存', paragraphs: [
