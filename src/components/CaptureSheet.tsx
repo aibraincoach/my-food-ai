@@ -172,7 +172,8 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   },[caption,when,notEaten,location,locationEnabled,saveAsMeal,audience,onClose,forPost]);
   const closeDraftRef=useRef(closeDraft);
   useEffect(()=>{closeDraftRef.current=closeDraft;},[closeDraft]);
-  const [captureBackdrop]=useState(()=>backdropDismiss(()=>closeDraftRef.current()));
+  const [backdropGesture]=useState(()=>backdropDismiss());
+  const captureBackdrop={...backdropGesture,onClick:(event:Parameters<typeof backdropGesture.onClick>[0])=>{if(backdropGesture.onClick(event))closeDraft();}};
   const enableLocation=(enabled:boolean)=>{if(!enabled){setLocationEnabled(false);return;}void requestLocation().then(fix=>{setLocation(fix);setLocationEnabled(Boolean(fix));});};
   useEffect(()=>{let live=true;if(!resumed&&!forPost)void requestLocation().then(fix=>{if(live){setLocation(fix);setLocationEnabled(Boolean(fix));}});return()=>{live=false;};},[forPost,resumed]);
   const [viewport, setViewport] = useState<{ height: number; top: number } | null>(null);

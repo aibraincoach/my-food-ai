@@ -32,8 +32,9 @@ for(const route of ['close button','Escape','scrim','Cancel'])test(`Sheet ${rout
 // without starting camera, storage, network or the unrelated upload effects.
 const captureSource=readFileSync(new URL('../src/components/CaptureSheet.tsx',import.meta.url),'utf8');
 const captureAST=ts.createSourceFile('CaptureSheet.tsx',captureSource,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
-let cameraEffect;const cameraScrims=[];let cameraClose,composerClose,cameraRefCallback;
+let cameraEffect;const cameraScrims=[];let cameraClose,composerClose,cameraRefCallback,cameraBackdropInitializer;
 function walk(node){
+ if(ts.isVariableDeclaration(node)&&node.name.getText(captureAST)==='captureBackdrop')cameraBackdropInitializer=node.initializer.getText(captureAST);
  if(ts.isVariableDeclaration(node)&&node.name.getText(captureAST)==='captureDialogRef')cameraRefCallback=node.initializer.arguments[0].getText(captureAST);
  if(ts.isCallExpression(node)&&node.expression.getText(captureAST)==='useEffect'&&node.arguments[0]?.getText(captureAST).includes("record('sheet','capture-open')"))cameraEffect=node.arguments[0].getText(captureAST);
  if(ts.isJsxOpeningElement(node)){
@@ -49,8 +50,9 @@ for(const route of ['close button','composer close button','Escape','scrim'])tes
  const h=page();let released,closed=0,scrollLocks=0;
  const closeDraft=()=>{closed++;released();};
  const context={...h.globals,record(){},focusScopeRef:{current:null},dialogRef:{current:h.panel},closeRef:{current:h.first},initialMode:'photo',returnFocus:{trigger:h.trigger},postingRef:{current:false},closeDraftRef:{current:closeDraft},closeDraft,lockBodyScroll:()=>{scrollLocks++;return()=>scrollLocks--;},openModalFocus:h.lib.openModalFocus};
- context.captureBackdrop=h.lib.backdropDismiss(closeDraft);
+ context.backdropGesture=h.lib.backdropDismiss();
  const expression=text=>vm.runInNewContext(ts.transpileModule(`(${text})`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,context);
+ assert.ok(cameraBackdropInitializer);context.captureBackdrop=expression(cameraBackdropInitializer);
  assert.ok(cameraEffect);released=expression(cameraEffect)();h.frame();assert.equal(h.main.inert,true);
  if(route==='Escape')h.emit('keydown',{key:'Escape'});
  if(route==='close button'||route==='composer close button'){const handler=route==='close button'?cameraClose:composerClose;assert.equal(handler,'closeDraft');expression(handler)();}

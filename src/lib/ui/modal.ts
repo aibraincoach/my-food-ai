@@ -123,7 +123,7 @@ export function openModalFocus(panel: HTMLElement, options: FocusReturn & {
 
 type BackdropEvent={target:EventTarget|null;currentTarget:EventTarget|null};
 /** Dismiss only a complete backdrop tap; drag clicks can target a common ancestor. */
-export function backdropDismiss(onDismiss:()=>void){
+export function backdropDismiss(onDismiss?:()=>void){
   let startedOutside=false,endedOutside=false;
   return{
     onPointerDown(event:BackdropEvent & {button:number;isPrimary?:boolean}){
@@ -137,7 +137,8 @@ export function backdropDismiss(onDismiss:()=>void){
     onClick(event:BackdropEvent){
       const dismiss=startedOutside&&endedOutside&&event.target===event.currentTarget;
       startedOutside=false;endedOutside=false;
-      if(dismiss)onDismiss();
+      if(dismiss)onDismiss?.();
+      return dismiss;
     }
   };
 }

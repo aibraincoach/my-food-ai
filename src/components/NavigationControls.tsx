@@ -1,7 +1,7 @@
 'use client';
 import {useTranslations} from 'next-intl';
 import {useRouter} from 'next/navigation';
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useState} from 'react';
 import UploadChip from './UploadChip';
 import SavedMealListeners from './SavedMealListeners';
 import CorrectProductAction from './CorrectProductAction';
@@ -18,7 +18,7 @@ const loadCaptureSheet=()=>import('@/components/CaptureSheet').then(module=>modu
 export default function NavigationControls() {
   const t=useTranslations('days'),nav=useTranslations('navigation');
   const router=useRouter();
-  const returnFocus=useRef<FocusReturn>({trigger:null});
+  const [returnFocus,setReturnFocus]=useState<FocusReturn>({trigger:null});
   const [initialFiles,setInitialFiles]=useState<File[]|undefined>();
   const [menuOpen,setMenuOpen]=useState(false);
   const [attachment,setAttachment]=useState<{postId:string;notEaten:boolean}|null>(null);
@@ -43,13 +43,13 @@ export default function NavigationControls() {
   },[CaptureSheet,capture,loadAttempt]);
   const closeCapture=useCallback((posted=false)=>{window.dispatchEvent(new Event('entry-closed'));closeEntry();if(posted)router.push('/?view=mine');},[closeEntry,router]);
   useEffect(()=>{
-    const open=(event:Event)=>{const detail=(event as CustomEvent<{entry?:PostEntry;forPost?:string;notEaten?:boolean;returnFocus?:HTMLElement|null}>).detail;const value=detail?.entry;if(value&&['camera','text','drink','coffee'].includes(value)){returnFocus.current=modalReturnTarget(detail.returnFocus??document.activeElement);setLoadFailed(false);setLoadAttempt(value=>value+1);setMenuOpen(false);setAttachment(value==='camera'&&typeof detail?.forPost==='string'?{postId:detail.forPost,notEaten:detail.notEaten===true}:null);setEntry(value);}};
+    const open=(event:Event)=>{const detail=(event as CustomEvent<{entry?:PostEntry;forPost?:string;notEaten?:boolean;returnFocus?:HTMLElement|null}>).detail;const value=detail?.entry;if(value&&['camera','text','drink','coffee'].includes(value)){setReturnFocus(modalReturnTarget(detail.returnFocus??document.activeElement));setLoadFailed(false);setLoadAttempt(value=>value+1);setMenuOpen(false);setAttachment(value==='camera'&&typeof detail?.forPost==='string'?{postId:detail.forPost,notEaten:detail.notEaten===true}:null);setEntry(value);}};
     const close=()=>{setEntry(null);setAttachment(null);setMenuOpen(false);};
     window.addEventListener('open-entry',open);window.addEventListener('close-sheets',close);
     return()=>{window.removeEventListener('open-entry',open);window.removeEventListener('close-sheets',close);};
   },[]);
   useEffect(()=>{
-    const deliver=(files:File[])=>{if(!files.length)return;if(entry==='camera'||entry==='text')window.dispatchEvent(new CustomEvent('capture-files',{detail:{files}}));else {returnFocus.current=modalReturnTarget(document.activeElement);setInitialFiles(files);setEntry('camera');}};
+    const deliver=(files:File[])=>{if(!files.length)return;if(entry==='camera'||entry==='text')window.dispatchEvent(new CustomEvent('capture-files',{detail:{files}}));else {setReturnFocus(modalReturnTarget(document.activeElement));setInitialFiles(files);setEntry('camera');}};
     const drop=(event:DragEvent)=>{if(!matchMedia('(min-width:1024px)').matches||!event.dataTransfer?.types.includes('Files'))return;event.preventDefault();deliver(Array.from(event.dataTransfer.files).filter(file=>file.type.startsWith('image/')));};
     const drag=(event:DragEvent)=>{if(matchMedia('(min-width:1024px)').matches&&event.dataTransfer?.types.includes('Files'))event.preventDefault();};
     const paste=(event:ClipboardEvent)=>{if(!matchMedia('(min-width:1024px)').matches)return;const files=Array.from(event.clipboardData?.files??[]).filter(file=>file.type.startsWith('image/'));if(files.length){event.preventDefault();deliver(files);}};
@@ -60,8 +60,8 @@ export default function NavigationControls() {
     <SavedMealListeners/><CorrectProductAction/><UploadChip/>
     <div className="desktop:hidden"><BottomBar onPlus={()=>setMenuOpen(value=>!value)} menuOpen={menuOpen}/>
     <PlusMenu open={menuOpen} onClose={closeMenu}/></div>
-    {capture&&CaptureSheet?<CaptureSheet returnFocus={returnFocus.current} initialFiles={initialFiles} key={`${entry}:${attachment?.postId??"new"}:${attachment?.notEaten??false}`} forPost={attachment?.postId} attachNotEaten={attachment?.notEaten} initialMode={entry==='camera'?'photo':'text'} onClose={closeCapture}/>:null}
-    <Sheet confirmation returnFocus={returnFocus.current} open={capture&&!CaptureSheet} onClose={closeEntry} label={nav('newPost')}>
+    {capture&&CaptureSheet?<CaptureSheet returnFocus={returnFocus} initialFiles={initialFiles} key={`${entry}:${attachment?.postId??"new"}:${attachment?.notEaten??false}`} forPost={attachment?.postId} attachNotEaten={attachment?.notEaten} initialMode={entry==='camera'?'photo':'text'} onClose={closeCapture}/>:null}
+    <Sheet confirmation returnFocus={returnFocus} open={capture&&!CaptureSheet} onClose={closeEntry} label={nav('newPost')}>
       {loadFailed?<><p role="alert">{t('composerOpenFailed')}</p><button className="min-h-tap text-accent" onClick={()=>{setLoadFailed(false);setLoadAttempt(value=>value+1);}}>{t('tryAgain')}</button><button className="min-h-tap text-accent" onClick={()=>window.location.reload()}>{t('reloadApp')}</button></>:<p role="status">{t('openingComposer')}</p>}
     </Sheet>
     <IntakeSheet onClose={closeEntry}/>
