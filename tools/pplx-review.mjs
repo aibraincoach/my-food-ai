@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
  * PPLX review via Firefox WebDriver BiDi. Ported from naval-association-calgary on 2026-10-14 with a Vercel status gate,
- * a memory guard, a tab cap (PPLX_MAX_TABS, default 29) and PR receipt comments.
+ * resource scheduling, a tab capacity (PPLX_MAX_TABS, default 29) and PR receipt comments.
  * Single: PPLX_BIDI_WS=ws://127.0.0.1:9223/session node tools/pplx-review.mjs <GitHub PR URL> <head sha> <capture file>
  * Batch:  PPLX_BIDI_WS=ws://127.0.0.1:9223/session node tools/pplx-review.mjs --tabs <N> <PR URL>… --out <dir outside the repo>
  * Prerequisite: Firefox headless listening on PPLX_BIDI_WS with signed-in Perplexity profile.
- * Exit 0: success. Exit 2: timeout or error. Exit 3: DEVIATION (Searching the web). Exit 4: the request carried no model_preference or one disagreeing with the selected model, or the answer's follow-up box names a different model. Exit 5: the model could not be selected. Exit 6: head has no successful Vercel status. Exit 7: memory guard refused. Exit 8: the PR already carries a fresh "Review in progress" claim or a receipt for this head (set PPLX_FORCE=1 to override).
+ * Exit 0: success. Exit 2: timeout or error. Exit 3: DEVIATION (Searching the web). Exit 4: the request carried no model_preference or one disagreeing with the selected model, or the answer's follow-up box names a different model. Exit 5: the model could not be selected. Exit 6: head has no successful Vercel status. Resource pressure or tab capacity serializes the batch instead of refusing. Exit 8: the PR already carries a fresh "Review in progress" claim or a receipt for this head (set PPLX_FORCE=1 to override).
  * On every exit (success, error, timeout) it closes its tab(s) and ends the BiDi session (session.end), so the next run
  * can open a new session on the same Firefox. After the capture is written a 10-second hard-exit timer guards the
  * close, so a hung browsingContext.close or session.end cannot hold the process.
@@ -13,13 +13,15 @@
  * The ask-box wait and the answer polling both use the time left; "Elapsed since Enter" is a diagnostic.
  * Batch mode serializes typing and Enter under a foreground lock so background tabs do not drop keystrokes.
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { fetchGithubCommitStatus } from "../scripts/github-checks.mjs";
 import { assertMemory } from "./mem-guard.mjs";
 import { sameModel } from "./pplx-model.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+const RUNNER_PATH = fileURLToPath(import.meta.url);
 
 const LIMIT_MS = 120_000;
 const WS_URL = process.env.PPLX_BIDI_WS || "ws://127.0.0.1:9222/session";
@@ -44,10 +46,6 @@ function parseArgs(argv) {
   }
   const tabs = Number.parseInt(args[1], 10);
   if (!Number.isFinite(tabs) || tabs < 1) return { mode: "help" };
-  if (tabs > MAX_TABS) {
-    console.error(`--tabs ${tabs} exceeds PPLX_MAX_TABS=${MAX_TABS}; split the batch`);
-    process.exit(2);
-  }
   const urls = [];
   let i = 2;
   while (i < args.length && args[i] !== "--out") {
@@ -633,6 +631,20 @@ async function runSingleMode({ prUrl, headAt, out }) {
 
 async function runBatchMode({ urls, outDir }) {
   mkdirSync(outDir, { recursive: true });
+  const schedule = assertMemory({ tabs: urls.length });
+  if (schedule.recommendedTabs < urls.length || urls.length > MAX_TABS) {
+    let exitCode = 0;
+    for (const prUrl of urls) {
+      const headAt = headShaForUrl(prUrl);
+      const out = join(outDir, `${captureBasename(prUrl, headAt)}.md`);
+      const result = spawnSync(process.execPath,
+        [RUNNER_PATH, prUrl, headAt, out], { stdio: "inherit", env: process.env });
+      exitCode = Math.max(exitCode, result.status ?? 2);
+    }
+    await shutdownAll(exitCode);
+    return;
+  }
+
   const tabs = [];
   let typingLock = Promise.resolve();
 
