@@ -70,3 +70,6 @@ test('actual server people entry preserves80 supplementary URL query through ini
 test('actual server people entry preserves81-point query for local refusal instead of searching a truncated identity',async()=>{
  const q='𠮷'.repeat(79)+'田A',initialQuery=await navigationQuery(q);assert.equal(initialQuery,q);const f=fixture({initialQuery,locale:'ja'});assert.equal(f.calls.length,0);assert.equal(f.input().props.value,q);assert.match(f.hint().props.children,/80.*文字/);
 });
+test('actual server people entry ignores ambiguous repeated query values without crashing or fetching',async()=>{
+ const initialQuery=await navigationQuery(['first','second']);assert.equal(initialQuery,undefined);const f=fixture({initialQuery});assert.equal(f.calls.length,0);assert.equal(f.input().props.value,'');assert.equal(f.hint(),null);
+});
