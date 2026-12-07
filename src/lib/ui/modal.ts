@@ -30,7 +30,7 @@ export function inertOutside(portal: HTMLElement): () => void {
   };
 }
 
-const focusScopes: HTMLElement[] = [];
+const focusScopes: {panel:HTMLElement}[] = [];
 const controlSelector = 'button:not(:disabled),a[href],input:not(:disabled):not([type="file"]),textarea:not(:disabled),select:not(:disabled),summary,[tabindex]';
 function available(element: HTMLElement | null): element is HTMLElement {
   return Boolean(element?.isConnected && !element.closest('[inert],[hidden]') &&
@@ -67,11 +67,12 @@ export function modalReturnTarget(active: Element | null): FocusReturn {
 export function openModalFocus(panel: HTMLElement, options: FocusReturn & {
   boundary?: HTMLElement; modal?: boolean; initialFocus?: () => HTMLElement | null;
   onDismiss: () => void;
-}): {release: () => void} {
+}): {release: () => void; updatePanel: (next:HTMLElement,boundary?:HTMLElement) => void} {
   const modal = options.modal !== false;
-  const releaseBackground = modal ? inertOutside(options.boundary ?? panel) : () => {};
-  focusScopes.push(panel);
-  const top = () => focusScopes.at(-1) === panel;
+  let releaseBackground = modal ? inertOutside(options.boundary ?? panel) : () => {};
+  const scope={panel};
+  focusScopes.push(scope);
+  const top = () => focusScopes.at(-1) === scope;
   const controls = () => [
     ...panel.querySelectorAll<HTMLElement>(controlSelector),
     ...(!modal ? document.querySelectorAll<HTMLElement>('nav[data-pill] a,nav[data-pill] button') : [])
@@ -95,10 +96,19 @@ export function openModalFocus(panel: HTMLElement, options: FocusReturn & {
   };
   window.addEventListener('keydown',key,true);document.addEventListener('focusin',contain);
   let released = false;
-  return {release:()=>{
+  return {updatePanel:(next,boundary=next)=>{
+    if(released||next===panel)return;
+    // Acquire the new path before releasing the old one: root swaps keep the
+    // background locked continuously and preserve this scope's nesting order.
+    const releasePrevious=releaseBackground;
+    releaseBackground=modal?inertOutside(boundary):()=>{};
+    panel=next;scope.panel=next;
+    releasePrevious();
+    if(top()&&!panel.contains(document.activeElement))focus();
+  },release:()=>{
     if (released) return;
     released = true;cancelAnimationFrame(frame);
-    const wasTop = top();focusScopes.splice(focusScopes.indexOf(panel),1);
+    const wasTop = top();focusScopes.splice(focusScopes.indexOf(scope),1);
     window.removeEventListener('keydown',key,true);document.removeEventListener('focusin',contain);
     releaseBackground();
     if (!wasTop) return;
@@ -106,7 +116,24 @@ export function openModalFocus(panel: HTMLElement, options: FocusReturn & {
     if (focusElement(options.fallback?.() ?? null,true)) return;
     // An outer dialog must retain focus when a nested opener has disappeared.
     const outer = focusScopes.at(-1);
-    if (outer) {focusElement(outer,true);return;}
+    if (outer) {focusElement(outer.panel,true);return;}
     for (const heading of document.querySelectorAll<HTMLElement>('main h1,main [role="heading"],h1')) if (focusElement(heading,true)) break;
   }};
+}
+
+type BackdropEvent={target:EventTarget|null;currentTarget:EventTarget|null};
+/** A drag beginning inside content must never turn into an outside dismissal. */
+export function backdropDismiss(onDismiss:()=>void){
+  let startedOutside=false;
+  return{
+    onPointerDown(event:BackdropEvent & {button:number;isPrimary?:boolean}){
+      startedOutside=event.button===0&&event.isPrimary!==false&&event.target===event.currentTarget;
+    },
+    onPointerCancel(){startedOutside=false;},
+    onClick(event:BackdropEvent){
+      const dismiss=startedOutside&&event.target===event.currentTarget;
+      startedOutside=false;
+      if(dismiss)onDismiss();
+    }
+  };
 }

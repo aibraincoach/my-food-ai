@@ -32,29 +32,32 @@ for(const route of ['close button','Escape','scrim','Cancel'])test(`Sheet ${rout
 // without starting camera, storage, network or the unrelated upload effects.
 const captureSource=readFileSync(new URL('../src/components/CaptureSheet.tsx',import.meta.url),'utf8');
 const captureAST=ts.createSourceFile('CaptureSheet.tsx',captureSource,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
-let cameraEffect;const cameraScrims=[];let cameraClose;
+let cameraEffect;const cameraScrims=[];let cameraClose,composerClose,cameraRefCallback;
 function walk(node){
+ if(ts.isVariableDeclaration(node)&&node.name.getText(captureAST)==='captureDialogRef')cameraRefCallback=node.initializer.arguments[0].getText(captureAST);
  if(ts.isCallExpression(node)&&node.expression.getText(captureAST)==='useEffect'&&node.arguments[0]?.getText(captureAST).includes("record('sheet','capture-open')"))cameraEffect=node.arguments[0].getText(captureAST);
  if(ts.isJsxOpeningElement(node)){
   const attrs=node.attributes.properties,ref=attrs.find(a=>a.name?.getText(captureAST)==='ref')?.initializer?.expression?.getText(captureAST),click=attrs.find(a=>a.name?.getText(captureAST)==='onClick')?.initializer?.expression?.getText(captureAST);
-  if(ref==='dialogRef')cameraScrims.push(click);
+  if(ref==='captureDialogRef')cameraScrims.push(attrs.find(ts.isJsxSpreadAttribute)?.expression.getText(captureAST));
   if(ref==='closeRef')cameraClose=click;
+  if(node.tagName.getText(captureAST)==='LightComposer')composerClose=attrs.find(a=>a.name?.getText(captureAST)==='onBack')?.initializer?.expression?.getText(captureAST);
  }
  ts.forEachChild(node,walk);
 }
 walk(captureAST);
-for(const route of ['close button','Escape','scrim'])test(`camera ${route} restores the plus opener and unlocks the background`,()=>{
+for(const route of ['close button','composer close button','Escape','scrim'])test(`camera ${route} restores the plus opener and unlocks the background`,()=>{
  const h=page();let released,closed=0,scrollLocks=0;
  const closeDraft=()=>{closed++;released();};
- const context={...h.globals,record(){},dialogRef:{current:h.panel},closeRef:{current:h.first},initialMode:'photo',returnFocus:{trigger:h.trigger},postingRef:{current:false},closeDraftRef:{current:closeDraft},closeDraft,lockBodyScroll:()=>{scrollLocks++;return()=>scrollLocks--;},openModalFocus:h.lib.openModalFocus};
+ const context={...h.globals,record(){},focusScopeRef:{current:null},dialogRef:{current:h.panel},closeRef:{current:h.first},initialMode:'photo',returnFocus:{trigger:h.trigger},postingRef:{current:false},closeDraftRef:{current:closeDraft},closeDraft,lockBodyScroll:()=>{scrollLocks++;return()=>scrollLocks--;},openModalFocus:h.lib.openModalFocus};
+ context.captureBackdrop=h.lib.backdropDismiss(closeDraft);
  const expression=text=>vm.runInNewContext(ts.transpileModule(`(${text})`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,context);
  assert.ok(cameraEffect);released=expression(cameraEffect)();h.frame();assert.equal(h.main.inert,true);
  if(route==='Escape')h.emit('keydown',{key:'Escape'});
- if(route==='close button'){assert.equal(cameraClose,'closeDraft');expression(cameraClose)();}
+ if(route==='close button'||route==='composer close button'){const handler=route==='close button'?cameraClose:composerClose;assert.equal(handler,'closeDraft');expression(handler)();}
  if(route==='scrim'){
   assert.equal(cameraScrims.length,2,'camera and composer roots both dismiss only on outside taps');
-  for(const handler of cameraScrims)expression(handler)({target:h.first,currentTarget:h.panel});
-  assert.equal(closed,0,'a content tap must not dismiss');expression(cameraScrims[0])({target:h.panel,currentTarget:h.panel});
+  for(const name of cameraScrims){const handlers=expression(name);handlers.onPointerDown({target:h.first,currentTarget:h.panel,button:0});handlers.onClick({target:h.first,currentTarget:h.panel});}
+  assert.equal(closed,0,'a content tap must not dismiss');const handlers=expression(cameraScrims[0]);handlers.onPointerDown({target:h.panel,currentTarget:h.panel,button:0});handlers.onClick({target:h.panel,currentTarget:h.panel});
  }
  assert.equal(closed,1);assert.equal(scrollLocks,0);assert.equal(h.main.inert,false);assert.equal(h.document.activeElement,h.trigger);assert.equal(h.trigger.focusCalls.at(-1).preventScroll,true);
 });
@@ -90,4 +93,47 @@ test('a replaced meal card remains the fallback when its original trigger was re
  const h=page(),target=h.lib.modalReturnTarget(h.trigger),session=h.lib.openModalFocus(h.panel,{...target,boundary:h.portal,onDismiss(){}});
  h.card.connected=false;const replacement=new h.Element('article',h.main,{'data-post-id':'meal'});
  session.release();assert.equal(h.document.activeElement,replacement);assert.equal(replacement.focusCalls.at(-1).preventScroll,true);
+});
+
+test('camera text selection ending on the desktop backdrop never dismisses or loses the draft',()=>{
+ const h=page(),textarea=new h.Element('textarea',h.panel);let closed=0;
+ const handlers=h.lib.backdropDismiss(()=>closed++);
+ textarea.focus();handlers.onPointerDown({target:textarea,currentTarget:h.panel,button:0});
+ // Browsers can retarget this click to the common ancestor after a drag.
+ handlers.onClick({target:h.panel,currentTarget:h.panel});
+ assert.equal(closed,0);assert.equal(h.document.activeElement,textarea);
+ handlers.onPointerDown({target:h.panel,currentTarget:h.panel,button:0});handlers.onPointerCancel();handlers.onClick({target:h.panel,currentTarget:h.panel});assert.equal(closed,0);
+ handlers.onPointerDown({target:h.panel,currentTarget:h.panel,button:0});handlers.onClick({target:textarea,currentTarget:h.panel});assert.equal(closed,0);
+ handlers.onPointerDown({target:h.panel,currentTarget:h.panel,button:0});handlers.onClick({target:h.panel,currentTarget:h.panel});assert.equal(closed,1);
+});
+test('capture retains its scroll lock when a missing root prevents focus setup',()=>{
+ let locks=0;const context={record(){},dialogRef:{current:null},lockBodyScroll:()=>{locks++;return()=>locks--;}};
+ const effect=vm.runInNewContext(ts.transpileModule(`(${cameraEffect})`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,context);
+ const release=effect();assert.equal(locks,1);assert.equal(typeof release,'function');release();assert.equal(locks,0);
+});
+test('capture camera/composer/text/barcode/label root replacements retain focus containment and the opener',()=>{
+ const h=page(),focusScopeRef={current:null};let scrollLocks=0;
+ const context={...h.globals,record(){},dialogRef:{current:h.panel},closeRef:{current:h.first},focusScopeRef,initialMode:'photo',returnFocus:{trigger:h.trigger},postingRef:{current:false},closeDraftRef:{current(){}},lockBodyScroll:()=>{scrollLocks++;return()=>scrollLocks--;},openModalFocus:h.lib.openModalFocus};
+ const expression=text=>vm.runInNewContext(ts.transpileModule(`(${text})`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,context);
+ const release=expression(cameraEffect)(),setRoot=expression(cameraRefCallback);h.frame();
+ let oldRoot=h.panel;
+ for(const mode of ['composer','photo','text','barcode','label']){
+  oldRoot.connected=false;setRoot(null);
+  const root=new h.Element('div',h.portal,{tabindex:-1}),first=new h.Element(mode==='text'?'textarea':'button',root),last=new h.Element('button',root);
+  context.closeRef.current=first;setRoot(root);
+  assert.equal(h.main.inert,true,mode+' keeps background inert');assert.equal(scrollLocks,1);
+  assert.equal(h.document.activeElement,first,mode+' focuses the new root');
+  h.emit('keydown',{key:'Tab',shiftKey:true});assert.equal(h.document.activeElement,last,mode);
+  h.emit('keydown',{key:'Tab'});assert.equal(h.document.activeElement,first,mode);
+  h.document.activeElement=h.trigger;h.emitFocus(h.trigger);assert.equal(root.contains(h.document.activeElement),true,mode);
+  oldRoot=root;
+ }
+ release();assert.equal(h.main.inert,false);assert.equal(scrollLocks,0);assert.equal(h.document.activeElement,h.trigger);
+});
+test('a nonmodal Sheet keeps its existing navigation-pill focus path and leaves the background active',()=>{
+ const h=page(),pill=new h.Element('nav',h.main,{'data-pill':''}),pillButton=new h.Element('button',pill);
+ const session=h.lib.openModalFocus(h.panel,{trigger:h.trigger,modal:false,onDismiss(){}});h.frame();assert.equal(h.main.inert,false);
+ h.emit('keydown',{key:'Tab'});assert.equal(h.document.activeElement,h.last);h.emit('keydown',{key:'Tab'});assert.equal(h.document.activeElement,pillButton);
+ h.emitFocus(pillButton);assert.equal(h.document.activeElement,pillButton);
+ session.release();assert.equal(h.document.activeElement,h.trigger);
 });
