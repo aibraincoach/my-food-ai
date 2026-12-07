@@ -693,7 +693,18 @@
       "sendPhotoItself": "Send the photo itself",
       "photoCannotBeRecalled": "This sends a copy of the photo. It cannot be taken back when you turn the link off. Some apps send only the photo, without the link.",
       "confirmSendPhoto": "Send photo copy",
-      "messagesCopiesLink": "Messages also puts the link on your clipboard so you can paste it if needed."
+      "messagesCopiesLink": "Messages also puts the link on your clipboard so you can paste it if needed.",
+      "shareTitle": "Share this meal",
+      "audienceLabel": "Who can see this",
+      "audience": {
+        "only_me": "Only me",
+        "followers": "Followers",
+        "everyone": "Everyone"
+      },
+      "audienceSaved": "Saved",
+      "audienceFailed": "The audience change could not be confirmed. Reopen sharing to check the saved audience.",
+      "makePublicTitle": "Make this meal public?",
+      "makePublic": "Make public"
     },
     "sharedNotCounted": "Shared item, not counted"
   },
@@ -1613,6 +1624,8 @@
     "notificationLabel": "{title} · {pending}",
     "joinToFollow": "Join to follow",
     "signIn": "Sign in",
-    "followers": "Followers"
+    "followers": "Followers",
+    "reviewAudience": "Who can see this: {level}",
+    "changeAudience": "Change"
   }
 }

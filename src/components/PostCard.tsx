@@ -1,5 +1,4 @@
 "use client";
-import MealShare from '@/components/MealShare';
 import {AudienceIcon} from '@/components/social/AudienceSheet';
 
 
@@ -115,7 +114,6 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
       ]}/>)}
     </div>
     {media==='upload'&&upload?<UploadMedia upload={upload} post={post as FeedPost} onIndexChange={setSlide} nutrition={<CaptionCard post={post} drink={drink}/>}/>:media==='drink' ? <Link href={href} aria-label={t('openDrinkDetails')} className="block"><CaptionCard post={post} drink={drink} /></Link> : media==='photo' ? <Carousel readOnly={shared} items={post.items} priority={priority} canAddNotEaten={!shared&&post.status==='ready'&&post.slides.some(s=>s.kind==='photo')} slides={post.slides} caption={post.caption} postId={post.id} href={href} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} onIndexChange={setSlide} nutrition={post.status === "ready" ? <CaptionCard post={post} drink={drink} /> : <div className="flex aspect-square items-center justify-center bg-card text-detail text-muted">{t('processing')}</div>} /> : post.status === "ready" && post.items.length ? <Link href={href} aria-label={t('openMealDetails')} className="block"><CaptionCard post={post} drink={drink} /></Link> : null}
-    {shared&&!publicReadOnly&&<div className="px-inset"><MealShare postId={post.id}/></div>}
     {!shared&&!(upload&&!upload.postId&&upload.state==='failed')&&<div inert={Boolean(upload&&!upload.postId)} className={upload&&!upload.postId?"pointer-events-none opacity-50":undefined}><PostActions post={post as FeedPost} postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} drink={hasDrink} saved={Boolean(record.saved_meal_id)} slides={hasDrink?1:post.slides?.length??1} index={slide}/></div>}
     <div className={`flex flex-col gap-1 px-inset ${upload&&!upload.postId&&upload.state==='failed'?'pt-3':'pt-[10px]'}`}>
       <PostCaption postId={post.id} handle={handle} caption={upload&&!upload.postId?upload.caption:post.caption}/>

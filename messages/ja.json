@@ -693,7 +693,18 @@
       "sendPhotoItself": "写真そのものを送る",
       "photoCannotBeRecalled": "写真のコピーを送信します。リンクを無効にしても写真は取り消せません。アプリによってはリンクを含めず写真だけが送られます。",
       "confirmSendPhoto": "写真のコピーを送る",
-      "messagesCopiesLink": "メッセージを開くとリンクもコピーされます。必要に応じて貼り付けてください。"
+      "messagesCopiesLink": "メッセージを開くとリンクもコピーされます。必要に応じて貼り付けてください。",
+      "shareTitle": "この食事を共有",
+      "audienceLabel": "この食事の公開範囲",
+      "audience": {
+        "only_me": "自分のみ",
+        "followers": "フォロワー",
+        "everyone": "全員"
+      },
+      "audienceSaved": "保存しました",
+      "audienceFailed": "公開範囲の変更を確認できませんでした。共有画面を開き直して保存済みの設定を確認してください。",
+      "makePublicTitle": "この食事を公開しますか？",
+      "makePublic": "公開する"
     },
     "sharedNotCounted": "共有のため、摂取量に含めていません"
   },
@@ -1613,6 +1624,8 @@
     "notificationLabel": "{title} · {pending}",
     "joinToFollow": "登録してフォローする",
     "signIn": "ログイン",
-    "followers": "フォロワー"
+    "followers": "フォロワー",
+    "reviewAudience": "この食事の公開範囲：{level}",
+    "changeAudience": "変更"
   }
 }
