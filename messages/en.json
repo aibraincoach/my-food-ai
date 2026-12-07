@@ -1602,6 +1602,7 @@
     "followingEmptyTitle": "Follow people to see their meals here",
     "followingEmptyBody": "Meals your followed people share with followers or everyone show up in this feed.",
     "findPeople": "Find a person by name or handle",
+    "peopleSearchInvalid": "Use up to {limit} characters to search.",
     "nothingShared": "Nothing shared with you yet",
     "followToSee": "Follow {handle} to see the meals they share.",
     "requestPending": "You will see their follower meals if they approve. They are not told if you cancel.",

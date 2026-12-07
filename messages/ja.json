@@ -1602,6 +1602,7 @@
     "followingEmptyTitle": "人をフォローすると、その人の食事がここに表示されます",
     "followingEmptyBody": "フォロワーまたは全員に公開された食事が、このフィードに表示されます。",
     "findPeople": "名前またはハンドル名で検索",
+    "peopleSearchInvalid": "検索語は{limit}文字以内で入力してください。",
     "nothingShared": "まだ共有されている食事はありません",
     "followToSee": "{handle}さんをフォローすると、共有している食事が見られます。",
     "requestPending": "承認されると、フォロワー向けの食事が見られます。リクエストを取り消しても相手には通知されません。",
