@@ -51,3 +51,22 @@ test('shared API query boundary rejects overlong/invalid input without widening 
  assert.equal(socialSearchQuery('  '+'🍚'.repeat(80)+'  '),'🍚'.repeat(80));
  for(const value of ['🍚'.repeat(81),'a'.repeat(81),'',' ','name\0',null])assert.equal(socialSearchQuery(value),null);
 });
+async function navigationQuery(q){
+ const file='../src/app/(tabs)/search/page.tsx',output=ts.transpileModule(readFileSync(new URL(file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,exports={};
+ const db={auth:{getUser:async()=>({data:{user:{id:'synthetic-owner'}}})},from(name){assert.equal(name,'profiles');return{select(columns){assert.equal(columns,'handle');return{eq(key,id){assert.equal(key,'id');assert.equal(id,'synthetic-owner');return{single:async()=>({data:{handle:'owner'},error:null})};}};}};},rpc:async name=>{assert.equal(name,'social_connections');return{data:[],error:null};}};
+ const jsx=(type,props)=>({type,props});
+ vm.runInNewContext(output,{exports,require(name){
+  if(name==='react/jsx-runtime')return{jsx,jsxs:jsx};if(name==='react')return{Suspense:'suspense'};
+  if(name==='next-intl/server')return{getTranslations:async()=>key=>key};if(name==='next/navigation')return{redirect:()=>{throw Error('unexpected redirect');}};
+  if(name==='@/lib/supabase/server')return{createClient:async()=>db};
+  if(name==='@/components/social/PeopleSearch')return{default:'people-search'};
+  if(name.startsWith('@/components/'))return{default:name};throw Error(name);
+ }});
+ return find(await exports.default({searchParams:Promise.resolve({tab:'people',q})}),'people-search').props.initialQuery;
+}
+test('actual server people entry preserves80 supplementary URL query through initial fetch',async()=>{
+ const q='𠮷'.repeat(80),initialQuery=await navigationQuery(q);assert.equal(initialQuery,q);const f=fixture({initialQuery});assert.equal(f.calls.length,1);assert.equal(new URL(f.calls[0].url,'https://fixture.invalid').searchParams.get('handle'),q);await settle();
+});
+test('actual server people entry preserves81-point query for local refusal instead of searching a truncated identity',async()=>{
+ const q='𠮷'.repeat(79)+'田A',initialQuery=await navigationQuery(q);assert.equal(initialQuery,q);const f=fixture({initialQuery,locale:'ja'});assert.equal(f.calls.length,0);assert.equal(f.input().props.value,q);assert.match(f.hint().props.children,/80.*文字/);
+});
