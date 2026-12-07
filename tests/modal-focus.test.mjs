@@ -56,8 +56,8 @@ for(const route of ['close button','composer close button','Escape','scrim'])tes
  if(route==='close button'||route==='composer close button'){const handler=route==='close button'?cameraClose:composerClose;assert.equal(handler,'closeDraft');expression(handler)();}
  if(route==='scrim'){
   assert.equal(cameraScrims.length,2,'camera and composer roots both dismiss only on outside taps');
-  for(const name of cameraScrims){const handlers=expression(name);handlers.onPointerDown({target:h.first,currentTarget:h.panel,button:0});handlers.onClick({target:h.first,currentTarget:h.panel});}
-  assert.equal(closed,0,'a content tap must not dismiss');const handlers=expression(cameraScrims[0]);handlers.onPointerDown({target:h.panel,currentTarget:h.panel,button:0});handlers.onClick({target:h.panel,currentTarget:h.panel});
+  for(const name of cameraScrims){const handlers=expression(name);handlers.onPointerDown({target:h.first,currentTarget:h.panel,button:0});handlers.onPointerUp({target:h.first,currentTarget:h.panel,button:0});handlers.onClick({target:h.first,currentTarget:h.panel});}
+  assert.equal(closed,0,'a content tap must not dismiss');const handlers=expression(cameraScrims[0]);handlers.onPointerDown({target:h.panel,currentTarget:h.panel,button:0});handlers.onPointerUp({target:h.panel,currentTarget:h.panel,button:0});handlers.onClick({target:h.panel,currentTarget:h.panel});
  }
  assert.equal(closed,1);assert.equal(scrollLocks,0);assert.equal(h.main.inert,false);assert.equal(h.document.activeElement,h.trigger);assert.equal(h.trigger.focusCalls.at(-1).preventScroll,true);
 });
@@ -95,16 +95,27 @@ test('a replaced meal card remains the fallback when its original trigger was re
  session.release();assert.equal(h.document.activeElement,replacement);assert.equal(replacement.focusCalls.at(-1).preventScroll,true);
 });
 
-test('camera text selection ending on the desktop backdrop never dismisses or loses the draft',()=>{
- const h=page(),textarea=new h.Element('textarea',h.panel);let closed=0;
- const handlers=h.lib.backdropDismiss(()=>closed++);
- textarea.focus();handlers.onPointerDown({target:textarea,currentTarget:h.panel,button:0});
- // Browsers can retarget this click to the common ancestor after a drag.
+for(const direction of ['textarea-to-backdrop','backdrop-to-textarea'])test(`camera ${direction} drag preserves the draft; a normal outside tap closes and restores focus`,()=>{
+ const h=page(),textarea=new h.Element('textarea',h.panel);let closed=0,session;
+ const handlers=h.lib.backdropDismiss(()=>{closed++;session.release();});
+ session=h.lib.openModalFocus(h.panel,{trigger:h.trigger,boundary:h.portal,onDismiss(){}});h.frame();textarea.focus();
+ const down=direction==='textarea-to-backdrop'?textarea:h.panel,up=direction==='textarea-to-backdrop'?h.panel:textarea;
+ handlers.onPointerDown({target:down,currentTarget:h.panel,button:0});
+ handlers.onPointerUp({target:up,currentTarget:h.panel,button:0});
+ // Browser click retargeting to the common ancestor must not convert a drag to a tap.
  handlers.onClick({target:h.panel,currentTarget:h.panel});
- assert.equal(closed,0);assert.equal(h.document.activeElement,textarea);
- handlers.onPointerDown({target:h.panel,currentTarget:h.panel,button:0});handlers.onPointerCancel();handlers.onClick({target:h.panel,currentTarget:h.panel});assert.equal(closed,0);
- handlers.onPointerDown({target:h.panel,currentTarget:h.panel,button:0});handlers.onClick({target:textarea,currentTarget:h.panel});assert.equal(closed,0);
- handlers.onPointerDown({target:h.panel,currentTarget:h.panel,button:0});handlers.onClick({target:h.panel,currentTarget:h.panel});assert.equal(closed,1);
+ assert.equal(closed,0);assert.equal(h.main.inert,true);assert.equal(h.document.activeElement,textarea);
+ handlers.onPointerDown({target:h.panel,currentTarget:h.panel,button:0});
+ handlers.onPointerUp({target:h.panel,currentTarget:h.panel,button:0});
+ handlers.onClick({target:h.panel,currentTarget:h.panel});
+ assert.equal(closed,1);assert.equal(h.main.inert,false);assert.equal(h.document.activeElement,h.trigger);assert.equal(h.trigger.focusCalls.at(-1).preventScroll,true);
+});
+test('cancelled, incomplete and content-click backdrop gestures never dismiss',()=>{
+ const h=page();let closed=0;const handlers=h.lib.backdropDismiss(()=>closed++);
+ handlers.onPointerDown({target:h.panel,currentTarget:h.panel,button:0});handlers.onPointerCancel();handlers.onPointerUp({target:h.panel,currentTarget:h.panel,button:0});handlers.onClick({target:h.panel,currentTarget:h.panel});assert.equal(closed,0);
+ handlers.onPointerDown({target:h.panel,currentTarget:h.panel,button:0});handlers.onClick({target:h.panel,currentTarget:h.panel});assert.equal(closed,0,'missing pointerup fails closed');
+ handlers.onPointerDown({target:h.panel,currentTarget:h.panel,button:0});handlers.onPointerUp({target:h.panel,currentTarget:h.panel,button:0});handlers.onClick({target:h.first,currentTarget:h.panel});assert.equal(closed,0);
+ handlers.onClick({target:h.panel,currentTarget:h.panel});assert.equal(closed,0,'the previous click consumed the gesture');
 });
 test('capture retains its scroll lock when a missing root prevents focus setup',()=>{
  let locks=0;const context={record(){},dialogRef:{current:null},lockBodyScroll:()=>{locks++;return()=>locks--;}};

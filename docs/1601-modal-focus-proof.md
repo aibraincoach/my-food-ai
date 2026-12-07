@@ -43,3 +43,9 @@ When the parent schedules a bounded browser job, record both the base and candid
 5. Run existing share-panel tests unchanged and retain existing sharing assertions: modal Tab containment, inertness, close focus restoration and scroll behavior; EN/JA share-panel tests must still pass.
 
 Run the focused tests (`modal-background`, `modal-focus`, `capture-entry-load`, `share-panel`) and the required full/type/build checks only in the parent's allocated slot. Per the latest owner instruction, any hours-long run remains skipped unless PM and owner both confirm necessity in writing.
+
+### Follow-up: backdrop-to-content drag release
+
+Before this source fix, a primary pointer down on the backdrop followed by release inside content could produce a common-ancestor backdrop click and dismiss the draft. The shared backdrop helper now requires pointer down, pointer up AND click on the backdrop. Pointer cancellation and each click reset the gesture. Existing component spreads receive the pointer-up handler; modal focus, nested scopes, inert reference counts and scroll locks are unchanged.
+
+Authored DOM contracts cover both textarea-to-backdrop and backdrop-to-textarea drags with common-ancestor clicks, preserved inertness/draft focus, then a normal outside tap closing and returning focus to the actual trigger with preventScroll. Cancellation, missing pointer-up, content click and stale click reuse also refuse dismissal. Existing camera scrim contracts now include pointer-up. Tests were NOT RUN; only source/syntax checks were allowed. Actual before/after Chromium EN/JA and WebKit preview checks, desktop visible-backdrop cases, fullscreen-mobile outside n/a, and existing unchanged sharing tests remain owed. This source commit does not claim #1601 complete.

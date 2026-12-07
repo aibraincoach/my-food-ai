@@ -122,17 +122,21 @@ export function openModalFocus(panel: HTMLElement, options: FocusReturn & {
 }
 
 type BackdropEvent={target:EventTarget|null;currentTarget:EventTarget|null};
-/** A drag beginning inside content must never turn into an outside dismissal. */
+/** Dismiss only a complete backdrop tap; drag clicks can target a common ancestor. */
 export function backdropDismiss(onDismiss:()=>void){
-  let startedOutside=false;
+  let startedOutside=false,endedOutside=false;
   return{
     onPointerDown(event:BackdropEvent & {button:number;isPrimary?:boolean}){
       startedOutside=event.button===0&&event.isPrimary!==false&&event.target===event.currentTarget;
+      endedOutside=false;
     },
-    onPointerCancel(){startedOutside=false;},
+    onPointerUp(event:BackdropEvent & {button:number;isPrimary?:boolean}){
+      endedOutside=startedOutside&&event.button===0&&event.isPrimary!==false&&event.target===event.currentTarget;
+    },
+    onPointerCancel(){startedOutside=false;endedOutside=false;},
     onClick(event:BackdropEvent){
-      const dismiss=startedOutside&&event.target===event.currentTarget;
-      startedOutside=false;
+      const dismiss=startedOutside&&endedOutside&&event.target===event.currentTarget;
+      startedOutside=false;endedOutside=false;
       if(dismiss)onDismiss();
     }
   };
