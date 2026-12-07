@@ -11,6 +11,7 @@ import {
 } from "@meta-sam/parser";
 import {
   MetaApiError,
+  httpMetaError,
   createMetaClient,
 } from "./client";
 
@@ -39,9 +40,9 @@ function toMetaApiError(error: unknown, fallback: string): MetaApiError {
       : 500;
   const message =
     error instanceof Error ? error.message : fallback;
-  const responseStatus = error instanceof APIError && typeof error.status === "number"
-    && Number.isInteger(error.status) && error.status >= 100 && error.status <= 999 ? error.status : undefined;
-  return new MetaApiError(status, `sam: ${message}`, undefined, "", responseStatus);
+  return error instanceof APIError && typeof error.status === "number"
+    ? httpMetaError(error.status, `sam: ${message}`)
+    : new MetaApiError(status, `sam: ${message}`);
 }
 
 function identityNumber(identity: string): number | null {

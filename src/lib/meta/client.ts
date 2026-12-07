@@ -41,12 +41,23 @@ export class MetaApiError extends ApiError {
   readonly code: string | undefined;
   readonly responseBodyReceived: boolean;
 
-  constructor(status: number, message: string, code?: string, body?: string, readonly responseStatus?: number) {
+  httpStatus?: number;
+
+  // status classifies internal failures; only observed HTTP errors set httpStatus.
+  constructor(status: number, message: string, code?: string, body?: string) {
     super(status, body ?? "", message);
     this.name = "MetaApiError";
     this.code = code;
     this.responseBodyReceived = body !== undefined;
   }
+}
+
+// Only an observed HTTP response or the SDK's actual HTTP error calls this factory.
+// Keep #1523's field/range contract; logical retry statuses remain unmarked.
+export function httpMetaError(status: number, message: string, code?: string, body?: string): MetaApiError {
+  const error = new MetaApiError(status, message, code, body);
+  return Number.isInteger(status) && status >= 400 && status <= 599
+    ? Object.assign(error, {httpStatus: status}) : error;
 }
 
 function errorCode(payload: unknown): string | undefined {
@@ -126,7 +137,7 @@ export async function fetchWithRetry(url: string, init: RequestInit, timeoutMs: 
       if (response && !response.ok) {
         const wait = retryAfterSeconds(response.headers);
         if (!retryable(response.status) || (wait !== null && wait > MAX_RETRY_AFTER_S))
-          throw new MetaApiError(response.status, `meta: ${path} failed with ${response.status}.`, undefined, "", response.status);
+          throw httpMetaError(response.status, `meta: ${path} failed with ${response.status}.`);
       }
       if (!timeout.aborted && !isRetriable(error)) throw error;
       if (attempt < retries) continue;
@@ -143,7 +154,7 @@ export async function fetchWithRetry(url: string, init: RequestInit, timeoutMs: 
     const body = await response.text();
     let code: string | undefined;
     try { code = errorCode(JSON.parse(body)); } catch { /* Non-JSON errors retain their HTTP status. */ }
-    throw new MetaApiError(response.status, `meta: ${path} failed with ${response.status}.`, code, body, response.status);
+    throw httpMetaError(response.status, `meta: ${path} failed with ${response.status}.`, code, body);
   }
   throw new MetaApiError(503, "meta: retry limit reached.");
 }
