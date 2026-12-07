@@ -42,3 +42,8 @@ Suggested focused selection for root: share-edge-diagnostics, share-link-crypto,
 Only syntax-only TypeScript transpilation, MJS syntax checks and diff whitespace checks performed. No typecheck, test execution, build, service, browser, model, network, deployment, push or PR mutation. No proven503 root cause or issue-done verdict.
 
 Source review, planner-approved diagnostic access/deployment, focused then full checks under the shared slot, completed final-head Perplexity and one separately ordered production pass4 remain owed. Root owns production coordination; this branch makes no production request or change.
+
+
+### Framework/crypto fixture realm correction
+
+The first root-run RED controls exposed a fixture brand mismatch: real Node NextResponse.next requires its forwarded headers to be an instance of Node Headers, while the middleware VM had been constructing Edge Headers. The fixture now allows per-module global overrides and gives **only middleware** Node Headers, matching the imported real Node NextRequest/NextResponse. The real framework response path is retained; no response stub or trusted-positive control was removed. Lookup, real SDK wrapper, HKDF/crypto and cancellation modules still receive Edge globals. This hybrid fixture tests that graph; it is not proof of a fully Edge-bundled Next framework or a Vercel deployment. Product source is unchanged by this follow-up. No tests executed for the correction; root will repeat the same RED controls and focused checks.

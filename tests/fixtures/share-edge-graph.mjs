@@ -21,7 +21,7 @@ export function sharingGraph({runtime='Edge',environment={},failure=null,rpcStat
   return new native.Response(JSON.stringify(rpcStatus===200?{status:200,meal}:{status:rpcStatus}),{status:200,headers:{'Content-Type':'application/json'}});
  };
  const globals={...native,crypto,URL,process:{env},fetch:fetcher,console:{error:(...args)=>logs.push(args)},setTimeout(fn,ms){const timer=setTimeout(fn,ms);timer.unref?.();timers.add(timer);return timer;},clearTimeout(timer){timers.delete(timer);clearTimeout(timer);}};
- const load=(path,deps)=>{const exports={};vm.runInNewContext(source(path),{...globals,exports,require(name){if(!(name in deps))throw Error('Unexpected source dependency '+name);return deps[name];}},{filename:path});return exports;};
+ const load=(path,deps,overrides={})=>{const exports={};vm.runInNewContext(source(path),{...globals,...overrides,exports,require(name){if(!(name in deps))throw Error('Unexpected source dependency '+name);return deps[name];}},{filename:path});return exports;};
  // Baseline compatibility makes the RED cases exercise main's old behavior,
  // rather than fail only because the diagnostic module did not exist there.
  const diagnostics=existsSync(new URL('../../src/lib/sharing/diagnostics.ts',import.meta.url))?load('src/lib/sharing/diagnostics.ts',{}):{};
@@ -40,7 +40,10 @@ export function sharingGraph({runtime='Edge',environment={},failure=null,rpcStat
   'next/server':{NextResponse},'@supabase/ssr':{createServerClient:forbidden},
   '@/lib/auth/admin-access':{adminRequestAllowed:forbidden,adminNotFoundResponse:forbidden},
   '@/lib/auth/post-access':{postRequestAllowed:forbidden},'@/lib/auth/session-cookies':{sessionCookieBridge:forbidden},
- });
+ // The real NextResponse/NextRequest imports belong to Node's framework realm.
+ // Keep their forwarded headers in that realm; all earlier lookup/SDK/crypto/
+ // cancellation modules retain the Edge globals installed above.
+ },{Headers:globalThis.Headers});
  return{logs,calls,env,crypt,capability,diagnostics,
   request:(headers={},host='https://synthetic-app.invalid')=>new NextRequest(host+'/s/'+fixtureSecret,{headers}),
   run(request){return middleware.middleware(request);},
