@@ -41,10 +41,10 @@ do $$declare snap jsonb;fn jsonb;begin
  select payload into strict snap from pg_temp.mfa1561_forward_snapshot;
  if jsonb_array_length(snap->'functions')<>2 then raise exception 'MFA1561 missing RPC baseline';end if;
  for fn in select value from jsonb_array_elements(snap->'functions') loop
-  if fn->>'sourceMd5' is distinct from case fn->>'signature'
+  if fn->>'sourceMd5' is distinct from (case fn->>'signature'
    when 'public.search_social_people(text)' then '2afd7e3407044c8e63ccff9edd6f9ab2'
    when 'public.social_person(text)' then '57c0455a37c66d1824ad2292a46bd0dd'
-   else null end then raise exception 'MFA1561 source body changed';end if;
+   else null end) then raise exception 'MFA1561 source body changed';end if;
  end loop;
  if exists(select 1 from jsonb_array_elements(snap->'dependencies') d where (d->>'blocksDrop')::boolean) then
   raise exception 'MFA1561 dependent RPC objects require planner reconciliation' using errcode='2BP01';
