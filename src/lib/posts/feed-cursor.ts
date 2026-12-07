@@ -2,7 +2,7 @@ export interface FeedCursor { eaten_at: string; id: string }
 
 // Keep PostgreSQL's microsecond precision: converting through Date.toISOString()
 // would round the boundary and could skip posts within the same millisecond.
-function validTimestamp(value: unknown): value is string {
+export function validTimestamp(value: unknown): value is string {
   if (typeof value !== "string") return false;
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/.exec(value);
   if (!match) return false;

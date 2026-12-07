@@ -9,5 +9,5 @@ export async function updateCaption(postId: string, caption: string, request: ty
     method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ caption }),
   });
   if (!response.ok) throw new CaptureFailureError({code:"route_b089f161f53a"});
-  events.dispatchEvent(new CustomEvent("post-updated", { detail: { id: postId } }));
+  events.dispatchEvent(new CustomEvent("post-updated", { detail: { id: postId, patch: {caption} } }));
 }

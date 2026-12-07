@@ -1,4 +1,5 @@
 import {userMediaStore} from '@/lib/media/store/supabase';
+import {encodeCollectionCursor,type CollectionCursor} from './collection-cursor';
 import {getCurrentItems} from '@/lib/nutrition/totals';
 import {enqueueRetry} from '@/lib/posts/retry';
 import {repairSavedCopy} from './saved-copy-repair';
@@ -18,10 +19,15 @@ export function savedName(value:unknown):string {
  if(typeof value!=='string'||!value.trim()||value.trim().length>80||value.includes('\0'))throw new CaptureFailureError({code:"route_580d430e99ac"});
  return value.trim();
 }
-export async function listSaved(db:SupabaseClient,userId:string):Promise<SavedMeal[]> {
- const {data,error}=await db.from('saved_meals').select('id,name,source_post_id,items,drinks,last_logged_at').order('created_at',{ascending:false});
+export const SAVED_PAGE_SIZE=12;
+export type SavedPage={meals:SavedMeal[];next:string|null};
+export async function listSaved(db:SupabaseClient,userId:string,cursor?:CollectionCursor,search=''):Promise<SavedPage> {
+ let query=db.from('saved_meals').select('id,name,source_post_id,items,drinks,last_logged_at,created_at').eq('user_id',userId).order('created_at',{ascending:false}).order('id',{ascending:false});
+ if(cursor)query=query.or(`created_at.lt.${cursor.at},and(created_at.eq.${cursor.at},id.lt.${cursor.id})`);
+ if(search)query=query.ilike('name','%'+search.replace(/[\\%_]/g,char=>'\\'+char)+'%');
+ const {data,error}=await query.limit(SAVED_PAGE_SIZE+1);
  if(error)throw new CaptureFailureError({code:"route_f113aa0fb999"});
- const rows=data??[];
+ const all=data??[],rows=all.slice(0,SAVED_PAGE_SIZE);
  const ids=rows.map(row=>row.source_post_id).filter((id):id is string=>typeof id==='string');
  const firstMedia=new Map<string,{id:string;post_id:string;storage_path:string;kind:string;photo_secret?:string|null}>();
  if(ids.length){
@@ -32,7 +38,11 @@ export async function listSaved(db:SupabaseClient,userId:string):Promise<SavedMe
  const paths=[...new Set([...firstMedia.values()].filter(entry=>entry.kind==='card').map(entry=>entry.storage_path))];
  const urls=new Map<string,string>();
  if(paths.length){const signed=await userMediaStore(db,userId).signGetMany(paths,3600);if(signed.error)throw new CaptureFailureError({code:"route_2a211b374d22"});for(const entry of signed.data??[])if(entry.path&&entry.signedUrl)urls.set(entry.path,entry.signedUrl);}
- return rows.map(row=>{const media=firstMedia.get(row.source_post_id);const thumbnail=media?.kind==='photo'?smallFeedPhotoUrl(userId,media.post_id,media.id):media?urls.get(media.storage_path)??null:null;return {...row,thumbnail} as SavedMeal;});
+ const meals=rows.map(row=>{const media=firstMedia.get(row.source_post_id);const thumbnail=media?.kind==='photo'?smallFeedPhotoUrl(userId,media.post_id,media.id):media?urls.get(media.storage_path)??null:null;const{created_at,...meal}=row;void created_at;return {...meal,thumbnail} as SavedMeal;});
+ const last=rows.at(-1);return{meals,next:all.length>SAVED_PAGE_SIZE&&last?encodeCollectionCursor({at:last.created_at,id:last.id}):null};
+}
+export async function savedForSource(db:SupabaseClient,userId:string,postId:string):Promise<string|null>{
+ const{data,error}=await db.from('saved_meals').select('id').eq('user_id',userId).eq('source_post_id',postId).order('created_at',{ascending:false}).limit(1).maybeSingle();if(error)throw new CaptureFailureError({code:'route_f113aa0fb999'});return data?.id??null;
 }
 export async function savePost(admin:SupabaseClient,postId:string,userId:string) {
  const {data:post,error:postError}=await admin.from('posts').select('caption,status').is('deleted_at',null).eq('id',postId).eq('user_id',userId).maybeSingle();

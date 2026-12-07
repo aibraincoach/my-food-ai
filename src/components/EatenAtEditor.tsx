@@ -23,6 +23,7 @@ export default function EatenAtEditor({ postId, eatenAt }: { postId: string; eat
     try {
       const response = await fetch(`/api/posts/${postId}/eaten-at`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eaten_at: iso }) });
       if (!response.ok) throw new DisplayError(apiError((await response.json().catch(() => null)),"route_6f4458352e2c"));
+      window.dispatchEvent(new CustomEvent('post-updated',{detail:{id:postId,patch:{eaten_at:iso}}}));
       router.refresh();
     } catch (e) { setError(e instanceof DisplayError ? e.message : t('timeSaveFailed')); }
     finally { setSaving(false); }
