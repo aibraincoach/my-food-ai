@@ -31,7 +31,7 @@ async function LinkMealLoaded({params}:{params:Promise<{secret:string}>}){
  const card=cardDataFromRow({items:meal.items,eaten_at:meal.eaten_at},locale,{t,tn});
  return <main className="mx-auto flex min-h-dvh w-full max-w-phone flex-col bg-surface desktop:max-w-[640px]">
  <header className="flex min-h-top-safe items-center px-inset text-title">{APP_NAME}</header>
- {meal.show_name&&meal.handle&&<div className="flex min-h-[52px] items-center gap-3 px-inset">{meal.avatar_url&&<img src={meal.avatar_url} alt="" width={32} height={32} className="rounded-circle"/>}<span>{meal.handle}</span></div>}
+ {meal.show_name&&meal.handle&&<div className="flex min-h-[52px] items-center gap-3 px-inset">{meal.avatar_url&&<img src={meal.avatar_url} alt="" width={32} height={32} className="rounded-circle"/>}<span>{social('sharedMealByHandle',{handle:meal.handle})}</span></div>}
  <h1 className="px-inset py-3 text-title">{mealTitle(meal)}</h1>
  {meal.photos.map((photo,index)=><img key={index} src={'/s/'+secret+'/photo/'+index} alt="" width={photo.width??1200} height={photo.height??900} className="h-auto w-full"/>)}
  <ResultsCard data={card} locale={locale} t={t} tn={tn} size={390}/>
