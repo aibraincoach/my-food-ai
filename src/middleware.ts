@@ -26,12 +26,12 @@ export async function middleware(request: NextRequest) {
   }
   // On matched app pages, overwrite any caller-supplied canonical path.
   request.headers.set('x-mfa-app-path', request.nextUrl.pathname);
-  // Only the anonymous worker shell accepts this explicit, non-credential
+  // Public documents accept a validated, non-credential locale
   // override. Return before constructing Auth or reading account data.
-  if (['/shell', '/welcome', '/sign-in', '/sign-up', '/reset-password', '/new-password'].includes(request.nextUrl.pathname)) {
+  if (['/shell', '/welcome', '/sign-in', '/sign-up', '/reset-password', '/new-password', '/privacy', '/terms'].includes(request.nextUrl.pathname)) {
     const locale = request.nextUrl.searchParams.get('lang');
     const headers = new Headers(request.headers);
-    if (['/shell', '/welcome'].includes(request.nextUrl.pathname) && isLocale(locale)) headers.set('x-mfa-shell-locale', locale);
+    if (['/shell', '/welcome', '/privacy', '/terms'].includes(request.nextUrl.pathname) && isLocale(locale)) headers.set('x-mfa-shell-locale', locale);
     return NextResponse.next({request: {headers}});
   }
   const publicLocale=request.nextUrl.pathname==='/'?request.nextUrl.searchParams.get('lang'):null;
@@ -128,5 +128,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/s/:secret", "/shell", "/welcome", "/sign-in", "/sign-up", "/reset-password", "/new-password", "/", "/search/:path*", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/notifications/:path*", "/people/:path*", "/admin/:path*", "/choose-handle"],
+  matcher: ["/privacy", "/terms", "/s/:secret", "/shell", "/welcome", "/sign-in", "/sign-up", "/reset-password", "/new-password", "/", "/search/:path*", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/notifications/:path*", "/people/:path*", "/admin/:path*", "/choose-handle"],
 };

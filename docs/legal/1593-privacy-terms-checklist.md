@@ -1,0 +1,79 @@
+# #1593 privacy and terms: implementation and evidence checklist
+
+Status: code-grounded EN/JA drafts, **not legal approved**, not native-Japanese approved, not reviewer signed off, not ready for an issue-done verdict. PM arranges legal review and records it; designer layout review is separate. No review-status warning or engineering details were added to signup. Source implementation does not establish production state.
+
+Base: `79a07a20d6042735db9c55d2b9ede7959d4001ed` (`origin/main` at start).
+Branch: `feat/1593-privacy-terms`; worktree `/tmp/mfa-1593-legal-pages`.
+Queue: `qitem-20261207045750-c5d211125e768369`.
+Plan: `state/plan/privacy-terms-PLAN.md`, plus `state/plan/backlog-2026-12-07/PLAN.md` P2.
+
+## Data and processor evidence
+
+Every row below was checked in source at the base. Reviewer signoff is deliberately pending, not inferred from builder inspection. No environment files, credentials, live configuration or private records were read.
+
+| Public text / information | Evidence in repository | Review / deployment gap |
+|---|---|---|
+| Email, credentials, handle, profile photo, language | `src/lib/auth/actions.ts`, `(auth)/_components/SignUpForm.tsx`, `src/app/api/profile/avatar/route.ts`, `0001_init.sql`, `src/i18n/request.ts` | Reviewer pending; Auth retains credentials, not a claim of plain-text storage |
+| Photos, captions, comments, corrections, food portions, nutrition and leftovers | `0001_init.sql`, `src/lib/pipeline/analyze.ts`, `src/lib/pipeline/persist.ts`, `src/lib/worker/jobs/correct.ts`, `src/lib/worker/jobs/remainder.ts` | Reviewer pending |
+| Drinks and saved meals, estimate feedback | `0040_composer_drinks.sql`, `src/lib/posts/saved.ts`, `0007c_feedback_revision.sql`, `src/app/api/posts/[id]/feedback/route.ts` | Reviewer pending |
+| Meal time/timezone and optional GPS location | `0082_atomic_capture_zones.sql`, `0006_post_locations.sql`, `src/lib/location/capture.ts` | Reviewer pending; do not imply raw GPS is shared in meals |
+| Follows, requests, reactions, audience settings | `0094_follow_visibility.sql`, `src/components/social/SocialSettings.tsx`, `src/lib/social/read.ts` | Reviewer pending |
+| Push endpoint and keys; provider receives generic readiness/reply payload and post id | `0012_push_subscriptions.sql`, `src/lib/push/send.ts` | Reviewer pending; no meal details claimed in current push payload; #1465 may change this later |
+| Model request/result text, job errors and trace redaction | `0014_model_calls.sql`, `src/lib/trace/record.ts`, `src/lib/admin/stats.ts` | Reviewer pending; image/audio bytes and credentials are filtered from traces, but prompts/results can contain personal meal text |
+| Upload failures | `0069_upload_failures.sql`, `src/lib/posts/upload-manager.ts:31` | Reviewer pending; records carry metadata rather than a copy of the photo |
+| Optional freeze report: last 20 event entries, browser/build/camera permission | `src/lib/diagnostics/schema.ts`, `src/lib/diagnostics/recorder.ts`, `src/components/support/FreezeReport.tsx`, `0077_freeze_reports.sql` | Reviewer pending; report preview before explicit send |
+| Session, language, timezone, local drafts and cached content | `src/lib/auth/session-cookies.ts`, `src/i18n/request.ts`, `src/lib/posts/upload-manager.ts`, `public/sw.js` | Reviewer pending; browser cache is not a server backup |
+| Meta Model API: SAM 3.1, Muse Spark 1.3, Voice Transcribe 1.0 | `src/lib/meta/client.ts`, `sam.ts`, `spark.ts`, `transcribe.ts`, `label.ts`, `same-meal.ts` | Source defaults only; actual server API/model overrides and processing countries require non-secret operator confirmation. No guarantee about provider training or retention invented |
+| Optional Baseten-hosted Meta Muse Spark Open | `src/lib/meta/open-weights.ts`, `src/lib/meta/spark.ts`, `src/app/api/profile/identify-provider/route.ts` | Defaults `meta-models/muse-spark-open-1026`, `inference.baseten.co`; enabled setting/actual model and processing location unverified |
+| USDA FoodData Central | `src/lib/fdc/client.ts`, `src/lib/fdc/barcode.ts` | Food query, record id or barcode; not a claim that a whole meal/photo or account identity is sent |
+| Open Food Facts | `src/lib/fdc/open-food-facts.ts` | Barcode lookup; provider country/processing region unverified |
+| Supabase database, Auth and current media path | `src/lib/supabase/server.ts`, `src/lib/media/store/supabase-server.ts`, `src/lib/media/store/supabase.ts` | Project deployment region and backup retention are not in source; PM/operator must confirm |
+| Vercel web/server hosting | `vercel.json`, `src/app/api/jobs/tick/route.ts`, app route handlers | Source config names `iad1`; actual function/edge/log locations and log retention unverified |
+| Confirmation and recovery email sender | `src/lib/auth/actions.ts` calls Supabase Auth | Exact configured delivery service/location unknown. #1364 config update is separate; do not guess SMTP provider from code |
+| Cloudflare R2 transition | `src/lib/media/store/s3-server.ts`, existing media factory remains Supabase at this base | R2 support exists; cutover is separate ongoing work. Text identifies R2 as intended destination, not live-only storage. Update text after proven cutover; region unknown |
+| Browser push networks: Apple, Google, Mozilla, Microsoft | `src/lib/push/send.ts` endpoint allowlist | Individual provider location/retention unknown |
+| hCaptcha, conditional on configuration | `src/components/HCaptcha.tsx` | hCaptcha script/challenge only when site key is configured; exact enablement/country unverified |
+| External sharing services selected by person | `src/lib/sharing/share.ts`, `src/components/MealShare.tsx` | See follow-up below; recipient services can receive the selected link/card. No claim that all meals are automatically sent to them |
+
+## Visibility, deletion and retention
+
+| Statement | Evidence / limits |
+|---|---|
+| Everyone can be opened signed out; Followers requires approved follow; Only me hidden from other feeds | `src/lib/social/public-read.ts`, `0094_follow_visibility.sql`, `0102_public_meals.sql`, `src/components/social/SocialSettings.tsx` |
+| Per-meal audience and default for future meals; earlier-meal change is separate | `src/components/social/SocialSettings.tsx`, `src/app/api/social/settings/route.ts`, `0094_follow_visibility.sql` |
+| Active capability link works signed out, name setting, revoke on delete/privacy tightening | `src/lib/sharing/link-read.ts`, `src/middleware.ts`, `src/app/s/[secret]/page.tsx`, `0102` migration link invalidation trigger |
+| Admin can see meals/captions/activity/reports | `src/app/admin/posts/[id]/page.tsx`, `src/app/admin/page.tsx`, `src/app/admin/freeze-reports/page.tsx`, `src/lib/admin/stats.ts`, role checks in `src/lib/auth/admin-access.ts` |
+| Delete hides from normal feeds; restore for 30 days; daily purge queues media cleanup | `src/app/api/posts/[id]/route.ts`, `src/lib/posts/deleted.ts`, `0036_soft_delete_posts.sql`, `0074_soft_discard.sql`, `0092_remove_food_photo.sql`; physical removal is eventual, not an exact deadline |
+| Trace eligibility 30 days | Latest owner `0090_nutrition_resolution_facts.sql:899`, not older 45-day rule in `0072_trace_retention.sql` |
+| Finished jobs 14 days, failed 60, with live/replay exceptions | `0071_job_retention.sql`, latest `src/lib/worker/jobs/*` usage |
+| Cron details 7 days; capped batches | `0073_cron_run_retention.sql`; `0091_daily_retention.sql`/`0098_hourly_model_call_retention.sql` source schedules do not establish live apply |
+| Other logs, provider records and backups | No universal erase deadline established. Copy avoids claiming that deleting a meal immediately erases independent logs or backups |
+
+## Gaps requiring completion before publication / done verdict
+
+1. **New-account audience mismatch.** Plan requires “new accounts post to Everyone by default”. At this base `0094_follow_visibility.sql` sets `profiles.default_visibility` to `only_me`; no signup override to Everyone was found. Public draft explains controls and avoids a false default claim. Planner must reconcile with #1589/current live signup; then add the verified exact default sentence in both languages. No audience behavior is changed by this branch.
+2. **Administrator access logging.** Plan says every admin view is recorded and kept one year. No corresponding view-audit writer/table/year-retention rule was established in this base. Draft discloses operational administrator access without inventing auditing. Planner must identify the implementation or route it as separate work before that sentence can be included.
+3. **Whole-account deletion and private contact.** No self-service delete-account route/button or published privacy contact was found. Draft says no account-deletion button; do not disguise meal deletion as account deletion. PM must provide a real private contact and the actual request procedure, deletion scope/response timing, provider/backup handling and controller identity. Add that contact/procedure in EN/JA before publication. No invented mailbox or public-issue channel for private requests.
+4. **Processor locations and identity.** Source names code defaults, not live overrides/regions. PM/operator confirms actual enabled AI providers, Supabase project region, Vercel execution/log locations, Auth email delivery service and location, Cloudflare R2 cutover/location, provider retention/backup details and international processing facts. No credentials need to be disclosed to reviewer. This plan requirement is not complete yet.
+5. **External share destinations.** Public draft discloses that selecting Messages, WhatsApp, LINE, X or Facebook sends the selected link/image to the chosen app; their recipients may save it. Provider countries and policies need PM/legal verification.
+6. **Legal / translation / design review.** English and Japanese are team drafts. PM records legal review, reviewer signs every data/processor row, and Japanese reviewer checks terminology; designer checks layout. Implementation does not claim any of these happened.
+
+## Route and screen coverage
+
+- `/privacy?lang=en`, `/privacy?lang=ja`, `/terms?lang=en`, `/terms?lang=ja`: public route files, shared layout with language switch and policy navigation, explicit article/main language, responsive existing tokens. Middleware returns before Auth construction for both routes. No account or private content is read by these pages.
+- Sign-up: joining agreement links terms and privacy next to the account form.
+- Front-page footer: Home has links; signed-out `/` currently redirects to `/welcome`, which also has links. When #1589 public-front-door rebases/merges, retain the footer on its actual signed-out public feed. This branch does not build that feed.
+- About: footer links on `/profile/about`.
+- Shared meal: footer links on `/s/[secret]` and the public `/social/[id]` meal page (`/m/[code]` destination). Changes are only an import/footer; byline agent owns the author block. Rebase after the byline patch and preserve it verbatim.
+
+## Verification and handoff
+
+**Tests, typecheck, builds, browsers, HTTP, model calls and network/production calls: NOT RUN**, per parent assignment. No credentials/env/private values read. No push, PR, merge, queue mutation or deployment.
+
+Authored `tests/legal-pages.test.mjs`: middleware 200/no Auth/locale sanitization, actual page render in both languages, language/policy navigation and Japanese joining agreement. Updated three existing strict VM dependency maps for the new footer import; no assertions removed. These are authored cases, not passing receipts.
+
+Still owed: actual HTTP 200 signed out for all four page/language combinations, rendered links on signup/front page/About/share (About with disposable account, share with valid synthetic capability), link destinations, EN/JA phone layout and language document checks, final-head focused/full suite, Perplexity, deployment checks as selected by planner. Heavy checks use the shared slot and #1550 B–D is first after sharing production pass. No hours-long operation is proposed or started here.
+
+Reviewer signoff: **PENDING**. Legal review record: **PENDING (PM)**. Planner issue verdict: **NOT REQUESTED / not done** until gaps and required proof are resolved.
+
+Syntax-only verification completed: `node --check` on the three initially changed/authored `.mjs` files; TypeScript `transpileModule` syntax diagnostics on 11 initial `.ts/.tsx` files; `git diff --check` clean. No semantic typecheck or test executed. TypeScript was read from the existing sharing worktree dependency, with no app import or dependency install. Final additional social-footer source is included in the final syntax-only recheck.

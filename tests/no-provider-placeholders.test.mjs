@@ -9,6 +9,7 @@ for(const locale of['en','ja'])test(locale+' Welcome renders the working email f
   'react/jsx-runtime':{jsx,jsxs:jsx},react:{Suspense:({children})=>children},
   'next-intl/server':{getTranslations:async namespace=>createTranslator({locale,namespace,messages,onError:e=>{throw e;},getMessageFallback:({error})=>{throw error;}})},
   'next/server':{connection:async()=>{}},'next/link':{default:props=>({type:'a',props})},
+  '@/components/legal/LegalLinks':{default:()=>null},
   '@/components/HCaptcha':{default:()=>null,HCaptchaNotice:()=>null},
   '@/components/ui/Button':{Button:props=>({type:'button',props})},
   '@/lib/auth/actions':{signIn:async()=>{requests++;}},

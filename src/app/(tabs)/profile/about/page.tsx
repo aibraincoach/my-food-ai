@@ -1,3 +1,4 @@
+import LegalLinks from '@/components/legal/LegalLinks';
 import {getTranslations} from 'next-intl/server';
 import {connection} from 'next/server';
 import {redirect} from 'next/navigation';
@@ -41,5 +42,6 @@ export default async function AboutPage(){
   <h2 className="mt-6 text-sheet-title">{t('mealsTitle')}</h2>
   {posts.length?<MealGrid posts={posts} complete={false}/>:<p data-lists-all className="mt-2 text-detail text-muted">{t('empty')}</p>}
   <div className="mt-6 flex flex-col gap-2"><Link href="/" className="flex min-h-tap items-center text-body font-semibold">{t('photoLink')}</Link></div>
+  <footer className="mt-6 border-t border-hairline"><LegalLinks/></footer>
  </main>;
 }
