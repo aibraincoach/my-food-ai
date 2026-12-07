@@ -31,13 +31,19 @@ export async function GET(request: NextRequest) {
       );
     }
     let destination='/';
+    let verifiedId: string | undefined;
     try {
       const {data:{user},error:identityError}=await supabase.auth.getUser();
       if(identityError||!user)throw new Error('Session could not be verified');
+      verifiedId=user.id;
       const profile=await ensureInitialProfile(createAdminClient(),user.id);
       if(profile.created)destination='/first-meal';
     }catch{
-      destination='/welcome?error='+encodeURIComponent('Your account could not be prepared. Try signing in again.');
+      // Once identity is verified, retain the exchanged session and recover the
+      // missing profile instead of sending the person through sign-in again.
+      destination=verifiedId
+        ? '/choose-handle?error='+encodeURIComponent('Your account could not be prepared. Try again.')
+        : '/welcome?error='+encodeURIComponent('Your account could not be prepared. Try signing in again.');
     }
     const response = NextResponse.redirect(new URL(destination, request.url));
     for (const { name, value, options } of cookieStore) {

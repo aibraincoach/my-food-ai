@@ -68,8 +68,9 @@ export async function signUp(_previous:SignUpState, formData: FormData): Promise
   }
   if (profileMessage) {
     // The returned Auth id is never permission to delete an account (#1302).
-    // Keep the account and use the existing signed-in profile recovery form.
-    return failure(profileMessage);
+    // Keep the verified session and open the existing signed-in recovery form.
+    // Returning signup state here strands an account that Auth already created.
+    fail('/choose-handle',profileMessage);
   }
   redirect("/first-meal");
 }
