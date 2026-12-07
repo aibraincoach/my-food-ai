@@ -244,17 +244,17 @@ async function endSession() {
 async function shutdownAll(code) {
   const hardExit = setTimeout(() => {
     console.error(`hard exit after ${HARD_EXIT_MS / 1000}s: tab close or session end hung`);
-    process.exit(Math.max(code, 2));
+    process.exit(code || 2);
   }, HARD_EXIT_MS);
   for (const context of [...openTabContexts]) {
     try {
       await closeTabContext(context);
     } catch (error) {
-      code = Math.max(code, 2);
+      code ||= 2;
       console.error(`Owned context cleanup unconfirmed (${context}): ${error}`);
     }
   }
-  if (openTabContexts.size) code = Math.max(code, 2);
+  if (openTabContexts.size) code ||= 2;
   await endSession();
   try {
     ws?.close();
@@ -688,7 +688,6 @@ async function runBatchMode({ urls, outDir }) {
     try {
       await closeTabContext(tab.context);
     } catch (error) {
-      exitCode = Math.max(exitCode, 2);
       try {
         writeCapture(`${tab.outPath}.cleanup.md`,
           `Evidence: PPLX owned context close unconfirmed\nRequested PR: ${tab.prUrl}\nRequested source head: ${tab.headAt}\nReview submitted: ${Boolean(tab.submitted)}\nOwned context: ${tab.context}`,
@@ -795,7 +794,8 @@ async function runBatchMode({ urls, outDir }) {
     reschedule(pendingReviews.length);
     await connectBiDi();
     while (pendingReviews.length) {
-      const tabs = [];
+      const tabs = [], cleanupErrors = [];
+      let waveError;
       try {
         while (pendingReviews.length) {
           reschedule(pendingReviews.length + tabs.length);
@@ -819,9 +819,22 @@ async function runBatchMode({ urls, outDir }) {
           pendingReviews.unshift({ index: tab.index, prUrl: tab.prUrl, headAt: tab.headAt });
         }
         if (tabs.length) await reviewWave(tabs);
+      } catch (error) {
+        waveError = error;
       } finally {
-        for (const tab of tabs) await closeOwnedTab(tab);
+        for (const tab of tabs) {
+          try {
+            await closeOwnedTab(tab);
+          } catch (error) {
+            cleanupErrors.push(error);
+            console.error(`${tab.prUrl}: wave cleanup unconfirmed: ${error}`);
+          }
+        }
       }
+      // Cleanup failures have their own per-tab captures. Never replace an
+      // active review/shrink error (or its code), and never skip later closes.
+      if (waveError) throw waveError;
+      if (cleanupErrors.length) throw new AggregateError(cleanupErrors, `${cleanupErrors.length} wave-owned context close(s) unconfirmed`);
     }
     await shutdownAll(exitCode);
   } catch (e) {

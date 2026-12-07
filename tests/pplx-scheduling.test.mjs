@@ -69,15 +69,15 @@ test('parallel batch refuses a head moved after its claim before opening any rev
 
 // Execute the actual batch function with entirely offline IO; each tab carries
 // its own requested URL/head, and owner contexts are deliberately outside ours.
-async function parallelFixture({pressureAt=Infinity,failure,reuse=false,rejectClose=false}={}){
- const urls=['https://github.com/example/repo/pull/1','https://github.com/example/repo/pull/2','https://github.com/example/repo/pull/3'];
+async function parallelFixture({pressureAt=Infinity,failure,reuse=false,rejectClose=false,count=3,reviewError}={}){
+ const urls=['https://github.com/example/repo/pull/1','https://github.com/example/repo/pull/2','https://github.com/example/repo/pull/3'].slice(0,count);
  if(failure==='url')urls[1]='invalid-url';
- const events=[],captures=[],claims=[],lookups=[],submissions=[],receipts=[],reused=[],exits=[],owned=new Set(),checks=new Map();let samples=0,nextContext=0,rejectedContext;const retainedAtShutdown=[];
+ const events=[],captures=[],claims=[],lookups=[],submissions=[],receipts=[],reused=[],exits=[],owned=new Set(),checks=new Map();let samples=0,nextContext=0,rejectedContext;const retainedAtShutdown=[],errors=[];
  const originalReceipt={body:'Head at submission: '+'b'.repeat(40)+'\nModel proof: model_preference = geminineon\nAnswer model: Gemini 4 Neon\nOriginal full receipt',url:'https://github.com/example/repo/pull/2#issuecomment-original'};
  const state=source.slice(source.indexOf('function makeTabState('),source.indexOf('\nfunction submissionExpired('));
  const close=source.slice(source.indexOf('async function closeTabContext('),source.indexOf('\nasync function endSession('));
  class ReviewPreflightError extends Error{constructor(message,exitCode=2){super(message);this.exitCode=exitCode;}}
- const context={ReviewPreflightError,LIMIT_MS:120000,CLOSE_TIMEOUT_MS:5000,ws:{readyState:1},openTabContexts:owned,mkdirSync(){},join,MAX_TABS:29,console:{error(){},log(){}},
+ const context={ReviewPreflightError,LIMIT_MS:120000,CLOSE_TIMEOUT_MS:5000,ws:{readyState:1},openTabContexts:owned,mkdirSync(){},join,MAX_TABS:29,console:{error:message=>errors.push(String(message)),log(){}},
   assertMemory({tabs}){const recommendedTabs=++samples>=pressureAt?1:3;events.push({kind:'schedule',recommendedTabs,tabs});return{recommendedTabs};},
   prNumberFromUrl:url=>url.startsWith('https://github.com/')?url.at(-1):null,
   headShaForUrl(url){lookups.push(url);if(failure==='lookup'&&url===urls[1])throw Error('lookup failed');return String.fromCharCode(96+Number(url.at(-1))).repeat(40);},
@@ -87,11 +87,11 @@ async function parallelFixture({pressureAt=Infinity,failure,reuse=false,rejectCl
   writeReusedReceipt(out,head,receipt){reused.push({out,head,receipt});},
   connectBiDi:async()=>events.push({kind:'connect'}),
   openTab:async()=>{const id='owned-'+(++nextContext);owned.add(id);events.push({kind:'open',id});return id;},
-  waitAskInput:async()=>true,submissionExpired:()=>false,send:async(method,{context:id}={})=>{
+  waitAskInput:async tab=>{if(reviewError&&tab.prUrl===urls[0])throw reviewError;return true;},submissionExpired:()=>false,send:async(method,{context:id}={})=>{
    if(method!=='browsingContext.close')return;
    assert.ok(owned.has(id),'only this run owns the closed context');
    if(rejectClose&&!rejectedContext)rejectedContext=id;
-   if(id===rejectedContext){events.push({kind:'close-rejected',id});throw Error('close acknowledgement rejected');}
+   if(rejectClose==='all'||id===rejectedContext){events.push({kind:'close-rejected',id});throw Error('close acknowledgement rejected');}
    events.push({kind:'close',id});
   },ensureModel:async()=>({ok:true}),installFetchHook:async()=>{},typePrompt:async()=>({ok:true}),
   pressEnter:async tab=>{assert.ok(owned.has(tab.context));events.push({kind:'submit',id:tab.context,ownedCount:owned.size});submissions.push({url:tab.prUrl,head:tab.headAt});tab.submitted=true;return true;},
@@ -100,7 +100,7 @@ async function parallelFixture({pressureAt=Infinity,failure,reuse=false,rejectCl
   shutdownAll:async code=>{retainedAtShutdown.push(...owned);exits.push(code);}};
  vm.runInNewContext(close+'\n'+state+'\n'+batch,context);await context.runBatchMode({urls,outDir:'/captures'});
  if(!rejectClose)assert.equal(owned.size,0,'all newly opened owned contexts close');
- return{urls,events,captures,claims,lookups,submissions,receipts,reused,originalReceipt,exits,retainedAtShutdown};
+ return{urls,events,captures,claims,lookups,submissions,receipts,reused,originalReceipt,exits,retainedAtShutdown,errors};
 }
 for(const [when,pressureAt]of [['after healthy initial preflight',2],['during opening after two owned tabs',5]])test(`later pressure reduces actual review concurrency ${when}`,async()=>{
  const result=await parallelFixture({pressureAt});
@@ -152,14 +152,14 @@ test('actual close helper retains rejected/disconnected ownership and cannot clo
  context.ws.readyState=1;reject=false;await context.close('owned');assert.equal(owned.size,0,'only acknowledgement releases ownership');
 });
 
-test('shutdown retries every owned context and exits nonzero if any close remains unconfirmed',async()=>{
+for(const originalCode of [0,1,6])test(`shutdown retries every owned context and preserves original nonzero code ${originalCode}`,async()=>{
  const cleanup=source.slice(source.indexOf('async function closeTabContext('),source.indexOf('\nfunction writeCapture('));
  const owned=new Set(['rejected','closable']),requests=[],exits=[],errors=[];
  const context={openTabContexts:owned,ws:{readyState:1,close(){}},CLOSE_TIMEOUT_MS:5000,HARD_EXIT_MS:10000,sessionOpen:false,
   setTimeout:()=>1,clearTimeout(){},console:{error:message=>errors.push(message)},process:{exit:code=>exits.push(code)},
   send:async(method,{context:id})=>{requests.push(id);if(id==='rejected')throw Error('close not acknowledged');}};
- vm.runInNewContext(cleanup+'\nthis.shutdown=shutdownAll;',context);await context.shutdown(0);
- assert.deepEqual(requests,['rejected','closable']);assert.deepEqual([...owned],['rejected']);assert.deepEqual(exits,[2]);assert.ok(errors.some(x=>x.includes('cleanup unconfirmed')));
+ vm.runInNewContext(cleanup+'\nthis.shutdown=shutdownAll;',context);await context.shutdown(originalCode);
+ assert.deepEqual(requests,['rejected','closable']);assert.deepEqual([...owned],['rejected']);assert.deepEqual(exits,[originalCode||2]);assert.ok(errors.some(x=>x.includes('cleanup unconfirmed')));
 });
 
 test('single-review close failure keeps the completed head-bound capture and records cleanup separately',async()=>{
@@ -171,4 +171,26 @@ test('single-review close failure keeps the completed head-bound capture and rec
  vm.runInNewContext(single+'\nthis.single=runSingleMode;',context);await context.single({prUrl:url,headAt:head,out:'/captures/result.md'});
  assert.deepEqual(exits,[2]);assert.equal(captures.length,2);assert.deepEqual(captures[0],['/captures/result.md','original full head/model receipt']);
  assert.equal(captures[1][0],'/captures/result.md.cleanup.md');assert.ok(captures[1][1].includes(head));assert.ok(captures[1][2].includes('not acknowledged'));
+});
+
+test('two-tab wave attempts both rejected closes and preserves both original review receipts',async()=>{
+ const result=await parallelFixture({count:2,rejectClose:'all'});
+ assert.deepEqual(result.exits,[2]);assert.equal(result.submissions.length,2);assert.equal(result.receipts.length,2);
+ assert.deepEqual(result.events.filter(x=>x.kind==='close-rejected').map(x=>x.id),['owned-1','owned-2']);
+ assert.deepEqual(result.retainedAtShutdown,['owned-1','owned-2'],'both unacknowledged contexts remain owned for shutdown');
+ const cleanup=result.captures.filter(x=>x[0].endsWith('.cleanup.md'));assert.equal(cleanup.length,2);
+ for(const url of result.urls)assert.ok(cleanup.some(x=>x[1].includes('Requested PR: '+url)));
+ assert.equal(result.captures.filter(x=>!x[0].endsWith('.cleanup.md')).length,2,'cleanup never overwrites completed captures');
+ assert.ok(result.errors.some(x=>x.includes('2 wave-owned context close(s) unconfirmed')));
+});
+test('original review error and exit code survive two cleanup failures, with separate evidence for each close',async()=>{
+ const original=Object.assign(Error('original review failure sentinel'),{exitCode:1});
+ const result=await parallelFixture({count:2,rejectClose:'all',reviewError:original});
+ assert.deepEqual(result.exits,[1],'cleanup default2 must not mask the active review error code');
+ assert.equal(result.submissions.length,0);assert.equal(result.receipts.length,0);
+ assert.deepEqual(result.events.filter(x=>x.kind==='close-rejected').map(x=>x.id),['owned-1','owned-2']);
+ assert.equal(result.captures.filter(x=>x[0].endsWith('.cleanup.md')).length,2);assert.deepEqual(result.retainedAtShutdown,['owned-1','owned-2']);
+ assert.equal(result.errors.filter(x=>x.includes('wave cleanup unconfirmed')).length,2);
+ assert.ok(result.errors.some(x=>x==='Error: original review failure sentinel'),'original error is reported separately');
+ assert.ok(!result.errors.some(x=>x.includes('AggregateError')),'cleanup aggregate cannot replace the active review error');
 });
