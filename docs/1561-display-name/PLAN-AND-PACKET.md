@@ -58,3 +58,8 @@ The rehearsed local restore is not a production command. Production rollback req
 ## Still owed before Done
 
 Current-main integration and final source/release gates; a numbered live-bound schema packet/apply/readback; schema-first deployment; actual EN/JA browser and persisted/reload/privacy evidence; final reviewer/planner verdict. The local proof supports those next steps but does not complete the product outcome by itself.
+
+
+## Search Unicode integration correction
+
+Exactbecfe468 external review found that the search input still used the handle's UTF-16 limit. The affected actual request validator also reused normalizeHandle, so merely raising HTMLmaxLength would still reject a valid80-code-point supplementary name. PeopleSearch now admits160 UTF-16 units and socialSearchQuery validates1–80 Unicode code points. Signup/handle validation is unchanged; an overlong search is still refused. Actual input/form transport and query-boundary regressions cover a full80-character supplementary name and81 refusal. The SQL, owner/ACL/dependency/default/restore contracts and accepted local83/restore proof remain unchanged. Direct RPC whitespace/ranking and potential indexing are separate nonblocking observations; no SQL edit or replay is part of this correction.
