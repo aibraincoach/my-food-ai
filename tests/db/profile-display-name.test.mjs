@@ -5,13 +5,13 @@ import {run,check,actor,anon,fixture} from './sharing-helpers.mjs';
 const draft={skip:process.env.MFA_1561_DRAFT_SCHEMA!=='1'};
 const service="reset role;set local role service_role;select set_config('request.jwt.claims','{}',true);";
 test('owner name trims in database, changes/clears, survives a separate read; foreign writes stay denied',draft,()=>{
- const f=fixture();let sql=f.sql+actor(f.owner)+"select public.set_my_display_name('　Ray Tan　');";
+ const f=fixture();let sql=f.sql+actor(f.owner)+"select public.set_my_display_name(U&'\\00a0\\3000Ray Tan\\3000\\feff');";
  sql+=check(`(select display_name from public.profiles where id='${f.owner}')='Ray Tan'`,'DB did not trim name');
  sql+="select public.set_my_display_name('田中 太郎');"+check(`(select display_name from public.profiles where id='${f.owner}')='田中 太郎'`,'Name did not persist');
  sql+=`update public.profiles set display_name='must not change' where id='${f.follower}';reset role;`+check(`(select display_name from public.profiles where id='${f.follower}') is null`,'Other owner changed');
  sql+=actor(f.owner)+"update public.profiles set display_name=E' \\t\\n ';"+check(`(select display_name from public.profiles where id='${f.owner}') is null`,'Empty did not clear');
  sql+="do $$begin begin perform public.set_my_display_name(repeat('太',81));raise exception 'Length bound missing';exception when check_violation then null;end;begin perform public.set_my_display_name(E'a\\nb');raise exception 'Control character allowed';exception when check_violation then null;end;end$$;";
- sql+="select public.set_my_display_name(repeat('🍚',80));"+check(`(select char_length(display_name) from public.profiles where id='${f.owner}')=80`,'Unicode length differs');run(sql);
+ sql+="do $$begin begin perform public.set_my_display_name('A'||chr(133)||'B');raise exception 'C1 control allowed';exception when check_violation then null;end;end$$;select public.set_my_display_name(repeat('🍚',80));"+check(`(select char_length(display_name) from public.profiles where id='${f.owner}')=80`,'Unicode length differs');run(sql);
 });
 test('English case-insensitive partial and Japanese name matches preserve bounded identity-only search',draft,()=>{
  const f=fixture();let sql=f.sql+`update public.profiles set display_name='Ray Tan' where id='${f.owner}';update public.profiles set display_name='田中 太郎' where id='${f.follower}';`+actor(f.follower);

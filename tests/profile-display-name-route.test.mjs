@@ -15,5 +15,5 @@ test('owner sets, changes and clears with private no-store responses; no target 
  for(const body of [{display_name:'No',user_id:'other'},[],{}, {display_name:42}])assert.equal((await f.api.PATCH(request(body))).status,400);assert.equal(f.calls.length,3);
 });
 test('unapplied schema and rejected DB writes fail closed without retries',async()=>{
- for(const [code,status]of[['42883',503],['42501',403],['P0002',404]]){const f=fixture({rpcError:{code}});assert.equal((await f.api.PATCH(request({display_name:'Name'}))).status,status);assert.equal(f.calls.length,1);}
+ for(const [code,status]of[['23514',400],['42883',503],['42501',403],['P0002',404]]){const f=fixture({rpcError:{code}});assert.equal((await f.api.PATCH(request({display_name:'Name'}))).status,status);assert.equal(f.calls.length,1);}
 });
