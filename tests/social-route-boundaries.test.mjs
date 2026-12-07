@@ -14,7 +14,7 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const visibility=require('../src/lib/social/visibility.ts'),cursor=require('../src/lib/posts/feed-cursor.ts'),{CaptureFailureError}=require('../src/lib/posts/capture-failure.ts');
 const actor='14660000-0000-4000-8000-000000000001',other='14660000-0000-4000-8000-000000000002',post='14660000-0000-4000-8000-000000000003',media='14660000-0000-4000-8000-000000000004',secret='a'.repeat(32);
-function load(path,{user=actor,owner=actor,cardRows=[],profileSecret=secret,profileDefault="only_me",rpcError=null,personRows=[{handle:"fixture",avatar_url:null}]}={}){
+function load(path,{user=actor,owner=actor,cardRows=[],profileSecret=secret,profileDefault="only_me",rpcError=null,personRows=[{handle:"fixture",avatar_url:null,display_name:null}]}={}){
  let mealVisibility='followers';
  const calls={rpc:[],writes:[],queries:[],downloads:[],auth:0};
  const db={auth:{getUser:async()=>{calls.auth++;return{data:{user:user?{id:user}:null}};}},rpc:async(name,args)=>{calls.rpc.push({name,args});return{data:name==='read_social_cards'?cardRows:name==='search_social_people'?personRows:name==='request_social_follow'?'pending':true,error:rpcError};},from(table){const query={table,filters:[]};calls.queries.push(query);const chain={update(value){query.update=value;return chain;},select(){return chain;},eq(key,value){query.filters.push([key,value]);return chain;},is(){return chain;},async maybeSingle(){
@@ -29,6 +29,7 @@ function load(path,{user=actor,owner=actor,cardRows=[],profileSecret=secret,prof
   if(name==='@/lib/media/store/supabase-server')return mediaStore;
   if(name==='next/server')return{NextResponse:Response};if(name==='@/lib/posts/capture-failure')return{CaptureFailureError};if(name==='@/lib/posts/saved')return{savePost:async(_db,_id,userId)=>{if(userId!==owner)throw new CaptureFailureError({code:'route_6798c08ac231'});calls.writes.push({table:'saved_meals'});return{id:post};}};
   if(name==='@/lib/supabase/server')return{createClient:async()=>db};if(name==='@/lib/supabase/admin')return{createAdminClient:()=>db};
+  if(name==='@/lib/social/display-name')return require('../src/lib/social/display-name.ts');
   if(name==='@/lib/social/visibility')return visibility;if(name==='@/lib/posts/feed-cursor')return cursor;
   if(name==='@/lib/posts/items')return{isUuid:value=>typeof value==='string'&&/^[a-f0-9-]{36}$/i.test(value)};
   if(name==='@/lib/profile/avatar-url')return require('../src/lib/profile/avatar-url.ts');
@@ -116,7 +117,7 @@ test('saving a default then opening earlier meals survives the server refresh an
  }});
  function render(value){const key=keyed?value:'stable';if(key!==lastKey){cells=[];lastKey=key;}let tree,attempts=0;do{again=false;index=0;rendering=true;tree=exports.default({defaultVisibility:value,mealCount:12});rendering=false;assert.ok(++attempts<10,'render-phase updates converge');}while(again);return tree;}
  function find(node,predicate){if(Array.isArray(node)){for(const child of node){const found=find(child,predicate);if(found)return found;}}else if(node?.props){if(predicate(node))return node;return find(node.props.children,predicate);}return null;}
- const text=node=>Array.isArray(node)?node.map(text).join(''):node?.props?text(node.props.children):typeof node==='string'?node:'';
+ const text=node=>Array.isArray(node)?node.map(text).join(''):node?.type==='PersonIdentity'?node.props.handle:node?.props?text(node.props.children):typeof node==='string'?node:'';
  const button=(tree,label,type='button')=>{const n=find(tree,n=>n.type===type&&text(n).includes(label));assert.ok(n,label);return n;};
  let tree=render('only_me');button(tree,messages.defaultVisibility).props.onClick();tree=render('only_me');find(tree,n=>n.type==='AudienceSheet'&&n.props.open).props.onSelect('followers');await Promise.all(pending);await new Promise(setImmediate);
  tree=render('only_me');button(tree,messages.changeEarlier).props.onClick();tree=render('only_me');find(tree,n=>n.type==='AudienceSheet'&&n.props.open).props.onSelect('everyone');
@@ -141,7 +142,11 @@ test('Meals to People and back searches the carried query once per mount without
    if(name==='@/lib/auth/handle')return{HANDLE_MAX_LENGTH:80};if(name==='@/lib/posts/summary-line')return{summaryLine:()=> 'meal summary'};
    if(name==='@/i18n/format')return{formatDate:()=> 'date',formatEnergy:String,formatNutrient:String,formatPortion:String};
    if(name==='@/components/ui/Icon')return{Icon:'Icon'};if(name==='@/components/ui/Button')return{Button:'button'};
+<<<<<<< HEAD
    if(name==='./LiveNutritionCard')return{default:'LiveNutritionCard'};
+=======
+   if(name==='./PersonIdentity')return{default:'PersonIdentity'};
+>>>>>>> c27a3a0a (feat(profile): add optional display names and people name search)
    if(name==='./SearchTabs'||name==='@/components/social/SearchTabs')return{default:'SearchTabs'};
    if(name==='next/link')return{default:'Link'};if(name.startsWith('@/components/'))return{default:name};throw Error(name);
   };
@@ -150,7 +155,7 @@ test('Meals to People and back searches the carried query once per mount without
   return{render(){index=0;effects=[];const tree=exports.default({initialQuery,ownHandle:'viewer',connections:[]});for(const effect of effects)effect();return tree;},unmount(){for(const cell of cells)cell?.cleanup?.();}};
  }
  const find=(node,predicate)=>{if(Array.isArray(node)){for(const child of node){const found=find(child,predicate);if(found)return found;}}else if(node?.props){if(predicate(node))return node;return find(node.props.children,predicate);}return null;};
- const text=node=>Array.isArray(node)?node.map(text).join(''):node?.props?text(node.props.children):typeof node==='string'?node:'';
+ const text=node=>Array.isArray(node)?node.map(text).join(''):node?.type==='PersonIdentity'?node.props.handle:node?.props?text(node.props.children):typeof node==='string'?node:'';
  const tabsExports={};vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/components/social/SearchTabs.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports:tabsExports,require:name=>name==='@/lib/cancellation'?cancellationModule:name==='react/jsx-runtime'?jsx:name==='next/link'?{default:'Link'}:{useTranslations:()=>key=>key}});
  let query='mo';for(const kind of ['meals','people','meals']){const app=mount(kind,query);app.render();await new Promise(setImmediate);const tree=app.render();await new Promise(setImmediate);
   assert.ok(text(tree).includes(kind==='people'?'mother_fixture':'Mocha fixture'),kind+' results load from carried q');
@@ -175,4 +180,14 @@ test('per-meal audience survives refresh and clears a failed-save notice on clos
  let tree=render('followers');find(tree,n=>n.type==='button').props.onClick();await Promise.all(pending);await new Promise(setImmediate);tree=render('followers');find(tree,n=>n.type==='AudienceSheet').props.onSelect('only_me');await Promise.all(pending);await new Promise(setImmediate);
  tree=render('followers');find(tree,n=>n.type==='button').props.onClick();await Promise.all(pending);await new Promise(setImmediate);tree=render('only_me');const sheet=find(tree,n=>n.type==='AudienceSheet');assert.equal(sheet.props.open,true,'late visibility refresh must not close a reopened audience sheet');assert.equal(sheet.props.value,'only_me');assert.equal(h.calls.writes.length,1);assert.equal(h.calls.writes[0].update.visibility,'only_me');assert.equal(refreshes,1);
  rejectSave=true;sheet.props.onSelect('followers');await new Promise(setImmediate);tree=render('only_me');assert.ok(find(tree,n=>n.props.role==='alert'),'failed save remains visible while sheet is open');find(tree,n=>n.type==='AudienceSheet').props.onClose();tree=render('only_me');assert.equal(find(tree,n=>n.props.role==='alert'),null,'closing clears the failed-save notice');find(tree,n=>n.type==='button').props.onClick();await Promise.all(pending);await new Promise(setImmediate);tree=render('only_me');assert.equal(find(tree,n=>n.type==='AudienceSheet').props.open,true);assert.equal(find(tree,n=>n.props.role==='alert'),null,'reopening starts without a stale failure');assert.equal(h.calls.writes.length,1);assert.equal(refreshes,1);
+});
+
+test('name search keeps the query and emits only the authorized identity fields',async()=>{
+ for(const query of ['Tan','太郎']){
+  const row={handle:'fixture',avatar_url:null,display_name:query,user_id:'must-not-escape'},h=load('src/app/api/social/person/route.ts',{personRows:[row]});
+  const response=await h.api.GET(request('/api/social/person?handle='+encodeURIComponent(query)));
+  assert.equal(response.status,200);assert.equal(h.calls.rpc[0].args.p_query,query);assert.deepEqual(await response.json(),{people:[{handle:'fixture',avatar_url:null,display_name:query}]});
+ }
+ const oldSchema=load('src/app/api/social/person/route.ts',{personRows:[{handle:'fixture',avatar_url:null}]});
+ assert.equal((await oldSchema.api.GET(request('/api/social/person?handle=Tan'))).status,503,'migration must not silently degrade name search');
 });
