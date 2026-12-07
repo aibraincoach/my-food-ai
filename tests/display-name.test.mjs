@@ -1,7 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';
 import {parseDisplayName,storedDisplayName,saveMyDisplayName} from '../src/lib/social/display-name.ts';
-import PersonIdentity from '../src/components/social/PersonIdentity.tsx';
+import PersonIdentityModule from '../src/components/social/PersonIdentity.tsx';
+// tsx can expose the TSX default through a CJS {default: component} wrapper
+// in this non-ESM package. Resolve the real function; never replace its render.
+const PersonIdentity=typeof PersonIdentityModule==='function'?PersonIdentityModule:PersonIdentityModule.default;
+assert.equal(typeof PersonIdentity,'function','PersonIdentity must resolve to the actual default component');
 test('optional display names trim, clear and count Unicode characters without transliteration',()=>{
  for(const [input,wanted] of [['  Ray Tan  ','Ray Tan'],['　田中 太郎　','田中 太郎'],['\u00a0\u3000Ray Tan\u3000\ufeff','Ray Tan'],['\t\n ',null],[null,null],['🍚'.repeat(80),'🍚'.repeat(80)]])assert.deepEqual(parseDisplayName(input),{ok:true,value:wanted});
  for(const bad of [undefined,42,{},'a'.repeat(81),'太'.repeat(81),'one\nline','name\0','x\u0080y','x\u0085y','x\u009fy'])assert.deepEqual(parseDisplayName(bad),{ok:false});
