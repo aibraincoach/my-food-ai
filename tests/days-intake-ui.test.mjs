@@ -1,3 +1,4 @@
+import * as cancellationModule from '../src/lib/cancellation.ts';
 import * as displayErrors from '../src/i18n/display-error.ts';
 import * as formats from '../src/i18n/format.ts';
 import {englishIntl} from './fixtures/english-intl.mjs';
@@ -16,7 +17,7 @@ function mount(file,{fetch=()=>{throw Error('unexpected read');},desktop=false}=
  const slots=[];let cursor=0;
  const hooks={useState(initial){const index=cursor++;if(!(index in slots))slots[index]=typeof initial==='function'?initial():initial;return[slots[index],value=>{slots[index]=typeof value==='function'?value(slots[index]):value;}];},useRef(current){const index=cursor++;return slots[index]??=( {current});},useCallback:fn=>fn,useEffect(){},useSyncExternalStore:(_s,_r,server)=>server()};
  const exports={};
- vm.runInNewContext(ts.transpileModule(readFileSync(new URL(`../src/components/${file}.tsx`,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,fetch,console,matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>fn(),window:{history:{replaceState(){}},location:{pathname:'/days'}},document:{getElementById:()=>null},require(name){
+ vm.runInNewContext(ts.transpileModule(readFileSync(new URL(`../src/components/${file}.tsx`,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,fetch,console,matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>fn(),window:{history:{replaceState(){}},location:{pathname:'/days'}},document:{getElementById:()=>null},require(name){if(name==='@/lib/cancellation')return cancellationModule;
   if(name==='@/i18n/display-error')return displayErrors;
  if(name==='@/i18n/format')return formats;if(name==='next-intl')return englishIntl;;
   if(name==='react')return hooks;if(name==='react/jsx-runtime')return jsx;

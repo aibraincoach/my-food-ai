@@ -108,7 +108,7 @@ export async function editPostItem(admin: SupabaseClient, postId: string, userId
   return { error: null, itemId: data as string | null };
 }
 
-export async function getPostDetailCore(supabase: SupabaseClient, postId: string, zone = "UTC", mediaStore?: MediaObjects) {
+export async function getPostDetailCore(supabase: SupabaseClient, postId: string, zone = "UTC", mediaStore?: MediaObjects, viewerId?:string) {
   const baseFields = "id,user_id,caption,eaten_at,visibility,status,analysis_initialized_at,servings,source_post_id,created_at,fail_reason,agent_token_id,agent_tokens(name),needs_input,question,active_job_id,deleted_at";
   type PostRow = FeedRow & {visibility:import('@/lib/social/visibility').MealVisibility;analysis_initialized_at:string|null;servings:number;source_post_id:string|null;needs_input:unknown;identify_model:string|null;identify_host:string|null;open_identify_failed:boolean};
   // #1102: one read with the identify columns (migration 0032). A failed read fails the page; it is not retried without them.
@@ -128,14 +128,14 @@ export async function getPostDetailCore(supabase: SupabaseClient, postId: string
   const identification = post.identify_model && post.identify_host ? { model: post.identify_model, host: post.identify_host } : null;
   const items: DetailItem[] = current.map(item => ({...item,box:itemBox(item.box),maskUrl:null}));
   const photos: DetailPhoto[] = photoRows.map(entry=>{
-    const previewUrl=smallFeedPhotoUrl(post.user_id,postId,entry.id,(entry as {photo_secret?:string|null}).photo_secret)??undefined;
+    const previewUrl=smallFeedPhotoUrl(post.user_id,postId,entry.id,post.visibility==='everyone'?(entry as {photo_secret?:string|null}).photo_secret:null)??undefined;
     const url=previewUrl;
     if(!url&&entry===media)throw new Error("Meal photo could not be opened.");
     return{id:entry.id,url:url??previewUrl??'',previewUrl,width:entry.width||1,height:entry.height||1,not_eaten:Boolean(entry.not_eaten)};
   });
   const photo=photos[0]??null;
   const card = post.needs_input == null || post.status === "failed"
-    ? { ...(await toFeedPost(supabase, post, zone, { items: current, revisionBefore, media: mediaRows ?? [] }, mediaStore)) } : null;
+    ? { ...(await toFeedPost(supabase, post, zone, { items: current, revisionBefore, media: mediaRows ?? [] }, mediaStore,viewerId)) } : null;
   const byId=new Map(photos.map(entry=>[entry.id,entry]));
   const slides:DetailSlide[]=(card?.slides??[]).map(slide=>{
     const original=slide.kind==='photo'?byId.get(slide.id):null;

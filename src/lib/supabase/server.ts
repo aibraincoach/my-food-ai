@@ -1,3 +1,4 @@
+import {fetchWithSignals} from './cancellable-fetch';
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 
@@ -7,9 +8,7 @@ export async function createClient(signal?: AbortSignal) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
-      ...(signal ? {global: {fetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, {
-        ...init, signal: init?.signal ? AbortSignal.any([signal, init.signal]) : signal,
-      })}} : {}),
+      ...(signal ? {global: {fetch: (input: RequestInfo | URL, init?: RequestInit) => fetchWithSignals(fetch, input, init, signal)}} : {}),
       cookies: {
         getAll() {
           return cookieStore.getAll();

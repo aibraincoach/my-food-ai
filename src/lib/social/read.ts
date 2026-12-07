@@ -4,6 +4,7 @@ import {parseFeedCursor} from '@/lib/posts/feed-cursor';
 import type {MealVisibility} from './visibility';
 export interface SharedCard {
  id:string;
+ share_code?:string;
  handle:string;
  avatar_url:string|null;
  eaten_at:string;
@@ -23,7 +24,7 @@ export async function readSocialCards(db:SupabaseClient,options:{postId?:string;
  if(error)throw new Error('Shared meals could not be read.');
  if(!Array.isArray(data))throw new Error('Shared meal response is invalid.');
  // Only the validated descriptor crosses the app boundary, never raw nutrition references.
- return (data as SharedCard[]).map(card=>({...card,items:toFeedItems(card.items).map(item=>({...item,micronutrients:item.micronutrients??[]}))}));
+ return (data as SharedCard[]).map(card=>({...card,photos:card.photos.map((photo,index)=>({...photo,url:card.visibility==='everyone'?photo.url:'/api/social/'+card.id+'/photo/'+index})),items:toFeedItems(card.items).map(item=>({...item,micronutrients:item.micronutrients??[]}))}));
 }
 
 export type SocialPerson={handle:string;avatar_url:string|null;followers:number;following:number;meals:number;follow_state:'self'|'pending'|'accepted'|null};

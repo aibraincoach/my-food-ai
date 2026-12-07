@@ -40,7 +40,7 @@ export function auditClientDictionaries(root=project,{overrides={}}={}){
   function walk(file,chain){
    if(seen.has(file))return;seen.add(file);
    const name=relative(file),route=[...chain,name];
-   if(/^messages\/.*\.json$/.test(name)||/^src\/i18n\/(card|nutrition|nutrients)\.ts$/.test(name)){failures.push({entry:relative(entry),chain:route});return;}
+   if(/^messages\/.*\.json$/.test(name)||/^src\/i18n\/(card|nutrition|nutrients)\.ts$/.test(name)||name==='src/lib/supabase/admin.ts'){failures.push({entry:relative(entry),chain:route});return;}
    if(!/\.[cm]?[jt]sx?$/.test(file))return;
    const mod=read(file);if(mod.directives.includes('use server'))return;
    for(const dependency of mod.dependencies){

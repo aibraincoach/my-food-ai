@@ -1,3 +1,6 @@
+import {abortSignals} from '@/lib/cancellation';
+import {optionalRead} from './optional-read';
+import {ownerLinkStatuses} from '@/lib/sharing/owner-status';
 import {userMediaStore,sessionMediaStore} from '@/lib/media/store/supabase';
 import type {MediaObjects} from '@/lib/media/store/types';
 import {itemAppName,type AppName} from '@/lib/nutrition/app-name';
@@ -40,6 +43,7 @@ export interface FeedItem {
 }
 
 export interface FeedPost {
+  shared_by_link?:boolean;
   visibility?:import('@/lib/social/visibility').MealVisibility;
   itemsUnavailable?: boolean;
   revisionUnavailable?: boolean;
@@ -126,7 +130,7 @@ export function readFeedDiscovery(db: SupabaseClient, userId: string) {
   return db.from("posts").select("id").is("deleted_at", null)
     .eq("user_id", userId).neq("status", "needs_input").or(VISIBLE_MEAL_FILTER)
     .order("created_at", {ascending:false}).order("id", {ascending:false})
-    .limit(FEED_PAGE_SIZE).abortSignal(AbortSignal.timeout(8000));
+    .limit(FEED_PAGE_SIZE).abortSignal(abortSignals.timeout(8000));
 }
 
 const UNSETTLED: PostStatus[] = ["queued", "processing", "needs_input"];
@@ -143,8 +147,8 @@ function feedPathFor(storagePath: string): string {
   return `${base}.feed.jpg`;
 }
 
-function requiredPhotoUrl(owner:string,post:string,media:string,secret?:string|null):string {
- const url=smallFeedPhotoUrl(owner,post,media,secret);
+function requiredPhotoUrl(owner:string,post:string,media:string,secret?:string|null,visibility?:string):string {
+ const url=smallFeedPhotoUrl(owner,post,media,visibility==='everyone'?secret:null);
  if(!url)throw new Error('The photo identity is unavailable.');
  return url;
 }
@@ -164,7 +168,7 @@ export interface PostRow {
 
 
 export async function latestRevision(client:SupabaseClient,postId:string):Promise<{modelCommentId:string|null;fingerprint:string}|null> {
- const {data,error}=await client.rpc('feedback_revision',{p_post_id:postId}).abortSignal(AbortSignal.timeout(8000));
+ const {data,error}=await client.rpc('feedback_revision',{p_post_id:postId}).abortSignal(abortSignals.timeout(8000));
  if(error)throw new Error('Analysis revision could not be read.');
  return data;
 }
@@ -179,7 +183,8 @@ export async function toFeedPost(
   row: PostRow,
   zone?: string,
   known?: {items: FeedItem[]; revisionBefore: Awaited<ReturnType<typeof latestRevision>>; media?: {id:string;storage_path:string;kind:string;not_eaten:boolean;width?:number|null;height?:number|null}[]; profile?: {handle:string;avatar_media_id:string|null}},
-  mediaStore?: MediaObjects
+  mediaStore?: MediaObjects,
+  viewerId?: string
 ): Promise<FeedPost> {
   const revisionBefore=known?known.revisionBefore:row.status==="ready"?await latestRevision(supabase,row.id):null;
   const profile=known?.profile??await profileForOwner(supabase,row.user_id);
@@ -187,10 +192,11 @@ export async function toFeedPost(
     .select("id,storage_path,kind,not_eaten,width,height,photo_secret").eq("post_id",row.id).order("position");
   if(mediaError) throw new Error(mediaError.message);
   const slides = (await Promise.all((media ?? []).map(async (entry) => {
-    try { return {id:entry.id,url: entry.kind === "photo" ? requiredPhotoUrl(row.user_id,row.id,entry.id,(entry as {photo_secret?:string|null}).photo_secret) : await feedCopyUrl(mediaStore ?? await sessionMediaStore(supabase), entry.storage_path,row.user_id),kind:entry.kind as "photo"|"card",not_eaten:Boolean(entry.not_eaten),width:entry.width??undefined,height:entry.height??undefined}; }
+    try { return {id:entry.id,url: entry.kind === "photo" ? requiredPhotoUrl(row.user_id,row.id,entry.id,(entry as {photo_secret?:string|null}).photo_secret,row.visibility) : await feedCopyUrl(mediaStore ?? await sessionMediaStore(supabase), entry.storage_path,row.user_id),kind:entry.kind as "photo"|"card",not_eaten:Boolean(entry.not_eaten),width:entry.width??undefined,height:entry.height??undefined}; }
     catch { return null; }
   }))).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   const photoUrl = slides[0]?.url ?? null;
+  const linkStatus=await optionalRead('link-status',()=>ownerLinkStatuses(supabase,viewerId,[row]),new Map<string,boolean>());
 
   const items: FeedItem[] = row.status === "ready" ? known?.items ?? await getCurrentItems(supabase, row.id) : [];
 
@@ -198,6 +204,7 @@ export async function toFeedPost(
   if(savedError)throw new Error('Saved meal state could not be read.');
   const revisionAfter=row.status==="ready"?await latestRevision(supabase,row.id):null;
   return {
+    shared_by_link:linkStatus.get(row.id)??false,
     mediaUnavailable: slides.length !== (media?.length??0),expectedMediaIds:media?.map(entry=>entry.id),
     revisionUnavailable: row.status === "ready" && JSON.stringify(revisionBefore) !== JSON.stringify(revisionAfter),
     fail_reason: row.fail_reason ?? null,
@@ -224,23 +231,14 @@ export async function toFeedPost(
 }
 
 // Batch optional card fields by page; a failed auxiliary read never strands Home.
-async function optionalRead<T>(stage: string, read: () => PromiseLike<T>, fallback: T): Promise<T> {
-  const started = Date.now();
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([Promise.resolve().then(read), new Promise<T>((_, reject) => {
-      timeout = setTimeout(() => reject(new Error('Feed read timed out.')), 8000);
-    })]);
-  } catch { return fallback; }
-  finally { if (timeout) clearTimeout(timeout); if (typeof window === 'undefined') console.info(`feed read ${stage} ${Date.now() - started}`); }
-}
 
-export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "UTC", mediaStore?: MediaObjects): Promise<FeedPost[]> {
+export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "UTC", mediaStore?: MediaObjects, viewerId?: string): Promise<FeedPost[]> {
   if (!rows.length) return [];
+  const linkRead=optionalRead('link-status',()=>ownerLinkStatuses(db,viewerId,rows),new Map<string,boolean>());
   const ids = rows.map(row => row.id), ready = rows.filter(row => row.status === 'ready');
   const revisions = () => optionalRead('revision', async () => {
   if (!ready.length) return ready.map(() => null);
-  const {data, error} = await db.rpc('feedback_revisions', {p_post_ids: ready.map(row => row.id)}).abortSignal(AbortSignal.timeout(8000));
+  const {data, error} = await db.rpc('feedback_revisions', {p_post_ids: ready.map(row => row.id)}).abortSignal(abortSignals.timeout(8000));
   if (error) throw new Error('Analysis revisions could not be read.');
   const byId = new Map((data as {post_id: string; revision: {modelCommentId: string|null; fingerprint: string}|null}[]).map(entry => [entry.post_id, entry.revision]));
   return ready.map(row => byId.get(row.id) ?? null);
@@ -248,20 +246,20 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
   // Start immutable media and its signed URLs immediately. SSR can emit the
   // first-photo preload while the revision-fenced nutrition is still reading.
   const mediaRead = optionalRead<null | {id:string;post_id:string;storage_path:string;kind:string;not_eaten:boolean;position:number;width:number|null;height:number|null}[]>('media', async () => {
-    const result = await db.from('post_media').select('id,post_id,storage_path,kind,not_eaten,position,width,height,photo_secret').in('post_id', ids).order('position').abortSignal(AbortSignal.timeout(8000));
+    const result = await db.from('post_media').select('id,post_id,storage_path,kind,not_eaten,position,width,height,photo_secret').in('post_id', ids).order('position').abortSignal(abortSignals.timeout(8000));
     if (result.error) throw result.error; return result.data ?? [];
   }, null);
   const savedRead = optionalRead<null | {id:string;source_post_id:string}[]>('saved', async () => {
-    const result = await db.from('saved_meals').select('id,source_post_id').in('source_post_id', ids).abortSignal(AbortSignal.timeout(8000));
+    const result = await db.from('saved_meals').select('id,source_post_id').in('source_post_id', ids).abortSignal(abortSignals.timeout(8000));
     if (result.error) throw result.error; return result.data ?? [];
   }, null);
   const urlRead = mediaRead.then(async media => {
     const paths = [...new Set((media ?? []).filter(entry=>entry.kind==='card').map(entry => entry.storage_path))];
-    const owners=new Map(rows.map(row=>[row.id,row.user_id]));
+    const owners=new Map(rows.map(row=>[row.id,row.user_id])),audiences=new Map(rows.map(row=>[row.id,row.visibility]));
     const smallPhotos=new Map<string,string>();
     for(const entry of media??[]){
       const owner=owners.get(entry.post_id);
-      const url=entry.kind==='photo'&&owner?smallFeedPhotoUrl(owner,entry.post_id,entry.id,(entry as {photo_secret?:string|null}).photo_secret):null;
+      const url=entry.kind==='photo'&&owner?smallFeedPhotoUrl(owner,entry.post_id,entry.id,audiences.get(entry.post_id)==='everyone'?(entry as {photo_secret?:string|null}).photo_secret:null):null;
       if(url)smallPhotos.set(feedPathFor(entry.storage_path),url);
     }
     const batchRead = optionalRead('signed-urls', async () => {
@@ -278,14 +276,14 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
   });
   const profileRead = optionalRead('profiles', async () => {
     const userIds = [...new Set(rows.map(row => row.user_id))];
-    const {data, error} = await db.from('profiles').select('id,handle,avatar_media_id').in('id', userIds).abortSignal(AbortSignal.timeout(8000));
+    const {data, error} = await db.from('profiles').select('id,handle,avatar_media_id').in('id', userIds).abortSignal(abortSignals.timeout(8000));
     if (error) throw error;
     return new Map((data ?? []).map(entry => [entry.id, {handle: String(entry.handle ?? ''), avatar_media_id: entry.avatar_media_id ?? null}]));
   }, new Map<string, {handle: string; avatar_media_id: string | null}>());
   const beforeRead = revisions();
   const nutritionRead = beforeRead.then(() => optionalRead('items', () => getCurrentItemsForPosts(db, ready.map(row => row.id)), new Map<string, CurrentItem[]>()));
   const afterRead = nutritionRead.then(() => revisions());
-  const [media, nutrition, saved, urls, profiles, before, after] = await Promise.all([mediaRead, nutritionRead, savedRead, urlRead, profileRead, beforeRead, afterRead]);
+  const [media, nutrition, saved, urls, profiles, before, after, linkStatus] = await Promise.all([mediaRead, nutritionRead, savedRead, urlRead, profileRead, beforeRead, afterRead, linkRead]);
   const unstable = new Set(ready.filter((_,index) => before === null || after === null || JSON.stringify(before[index]) !== JSON.stringify(after[index])).map(row=>row.id));
   const revisionById = new Map(ready.map((row,index) => [row.id, !unstable.has(row.id) ? after?.[index] : null]));
   return rows.map(row => {
@@ -297,7 +295,7 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
     });
     const revision = revisionById.get(row.id);
     const profile = profiles.get(row.user_id) ?? {handle: '', avatar_media_id: null};
-    return { revisionUnavailable: unstable.has(row.id), mediaUnavailable: media === null || slides.length !== (ownMedia?.length ?? 0), expectedMediaIds: ownMedia?.map(entry=>entry.id), savedStateUnavailable: saved === null, itemsUnavailable: row.status === 'ready' && !nutrition.has(row.id), fail_reason: row.fail_reason ?? null, agentName: (Array.isArray(row.agent_tokens) ? row.agent_tokens[0] : row.agent_tokens)?.name ?? null,
+    return { shared_by_link:linkStatus.get(row.id)??false, revisionUnavailable: unstable.has(row.id), mediaUnavailable: media === null || slides.length !== (ownMedia?.length ?? 0), expectedMediaIds: ownMedia?.map(entry=>entry.id), savedStateUnavailable: saved === null, itemsUnavailable: row.status === 'ready' && !nutrition.has(row.id), fail_reason: row.fail_reason ?? null, agentName: (Array.isArray(row.agent_tokens) ? row.agent_tokens[0] : row.agent_tokens)?.name ?? null,
       agent_token_id: row.agent_token_id ?? null, saved_meal_id: saved?.find(entry => entry.source_post_id === row.id)?.id ?? null,
       modelCommentId: revision?.modelCommentId ?? null, analysisFingerprint: revision?.fingerprint ?? null,
       day: dateInZone(row.eaten_at, zone), gtin: items.find(item => item.gtin)?.gtin,
@@ -336,14 +334,14 @@ export async function getFeed(
     .limit(limit + 1);
   query = cursor ? query.or(`and(or(${VISIBLE_MEAL_FILTER}),or(eaten_at.lt.${cursor.eaten_at},and(eaten_at.eq.${cursor.eaten_at},id.lt.${cursor.id})))`) : query.or(VISIBLE_MEAL_FILTER);
   const postStarted = Date.now();
-  const {data,error,status} = await query.abortSignal(AbortSignal.timeout(8000));
+  const {data,error,status} = await query.abortSignal(abortSignals.timeout(8000));
   if (typeof window === 'undefined') console.info(`feed read posts ${Date.now() - postStarted} status ${status}`);
   if (error) {
     throw new Error(error.message);
   }
   const rows = (data ?? []) as PostRow[];
   const page = rows.slice(0,limit);
-  const posts = await toFeedPosts(supabase,page,zone,userMediaStore(supabase,userId));
+  const posts = await toFeedPosts(supabase,page,zone,userMediaStore(supabase,userId),userId);
   const knownDays = new Set(options.knownDays ?? []);
   const missingDays = [...new Set(page.map(row => dateInZone(row.eaten_at, zone)))].filter(day => !knownDays.has(day));
   const [hydration, days] = options.summaries === false ? [{}, []] as [Record<string, import('@/lib/intake/hydration').PostHydrationData>, FeedDayTotal[]] : await Promise.all([
@@ -366,7 +364,7 @@ function queueBrowserCard(db: SupabaseClient, postId: string, zone: string): Pro
       setTimeout(() => {
         ownerZones.delete(zone);
         const params = new URLSearchParams({ids: [...group.keys()].join(','), tz: zone});
-        void fetch(`/api/feed?${params}`, {cache:'no-store',signal:AbortSignal.timeout(15000)}).then(async response=>{
+        void fetch(`/api/feed?${params}`, {cache:'no-store',signal:abortSignals.timeout(15000)}).then(async response=>{
           if(!response.ok)throw new Error('Meal details could not be loaded.');
           return (await response.json() as {posts:FeedPost[]}).posts;
         }).then(cards => {
@@ -405,13 +403,13 @@ export async function getPostCard(
 
 // Search preserves the RPC's relevance order while sharing hydration reads for
 // every result on a page, just like the Home feed.
-export async function getPostCards(supabase: SupabaseClient, postIds: string[], zone = "UTC", mediaStore?: MediaObjects): Promise<FeedPost[]> {
+export async function getPostCards(supabase: SupabaseClient, postIds: string[], zone = "UTC", mediaStore?: MediaObjects, viewerId?: string): Promise<FeedPost[]> {
   if (!postIds.length) return [];
   const { data, error } = await supabase.from("posts").select("id,user_id,caption,eaten_at,visibility,status,created_at,fail_reason,agent_token_id,agent_tokens(name)").is("deleted_at", null)
-    .in("id", postIds).or(VISIBLE_MEAL_FILTER).abortSignal(AbortSignal.timeout(8000));
+    .in("id", postIds).or(VISIBLE_MEAL_FILTER).abortSignal(abortSignals.timeout(8000));
   if (error) throw new Error("Meals could not be loaded.");
   const rows = (data ?? []) as PostRow[];
-  const cards = await toFeedPosts(supabase, rows, zone, mediaStore);
+  const cards = await toFeedPosts(supabase, rows, zone, mediaStore, viewerId);
   const hydrated = new Map<string, FeedPost>();
   for (const userId of new Set(rows.map(row => row.user_id))) {
     const ids = new Set(rows.filter(row => row.user_id === userId).map(row => row.id));
@@ -424,7 +422,7 @@ export async function getPostCards(supabase: SupabaseClient, postIds: string[], 
 
 // Progress names and the failure reason are read separately so the card read stays small.
 export async function getPendingItems(db: SupabaseClient, id: string): Promise<{ pendingItems: ReturnType<typeof readPendingItems>; fail_reason: string | null }> {
-  const { data, error } = await db.from('posts').select('pending_items,fail_reason').eq('id', id).abortSignal(AbortSignal.timeout(8000)).maybeSingle();
+  const { data, error } = await db.from('posts').select('pending_items,fail_reason').eq('id', id).abortSignal(abortSignals.timeout(8000)).maybeSingle();
   if (error) throw error;
   return { pendingItems: readPendingItems(data?.pending_items), fail_reason: (data?.fail_reason as string | null) ?? null };
 }

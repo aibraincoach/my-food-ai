@@ -1,0 +1,40 @@
+import {cache,Suspense} from 'react';
+import type {Metadata} from 'next';
+import {headers} from 'next/headers';
+import {connection} from 'next/server';
+import {notFound} from 'next/navigation';
+import {getLocale,getTranslations} from 'next-intl/server';
+import {readLinkMeal,type LinkMeal} from '@/lib/sharing/link-read';
+import {shareSecretHash,validShareSecret} from '@/lib/sharing/capability';
+import {APP_NAME,publicAppUrl} from '@/lib/brand';
+import {mealShareTitle} from '@/lib/sharing/share';
+import {ResultsCard} from '@/components/ResultsCard';
+import {cardDataFromRow} from '@/lib/pipeline/card-data';
+import type {Locale} from '@/i18n/locales';
+// Name redaction may intentionally empty both caption and food names.
+const mealTitle=(meal:LinkMeal)=>mealShareTitle(meal.caption,meal.items.map(item=>item.name));
+const mealForRender=cache(async(secret:string)=>{
+ if(!validShareSecret(secret)||(await headers()).get('x-mfa-link-checked')!==await shareSecretHash(secret))return null;
+ // Middleware already counted this HTTP request and established its real404.
+ const read=await readLinkMeal(new Request(publicAppUrl('/s/'+secret)),secret,undefined,false);
+ if(read.status===503)throw new Error('Shared meal unavailable');return read.status===200?read.meal:null;
+});
+export async function generateMetadata({params}:{params:Promise<{secret:string}>}):Promise<Metadata>{
+ const {secret}=await params,meal=await mealForRender(secret);if(!meal)return {title:APP_NAME,openGraph:null,twitter:null,robots:{index:false,follow:false},alternates:{canonical:null}};
+ const title=mealTitle(meal),description=meal.items.map(item=>item.name.trim()).filter(Boolean).join(', ')||APP_NAME,image=publicAppUrl('/s/'+secret+'/og.jpg');
+ return {title,robots:{index:false,follow:false},alternates:{canonical:null},openGraph:{title,description,url:publicAppUrl('/'),images:meal.photos.length?[{url:image}]:[]},twitter:{card:'summary_large_image',title,description,images:meal.photos.length?[image]:[]}};
+}
+export default function LinkMealPage({params}:{params:Promise<{secret:string}>}){return <Suspense fallback={null}><LinkMealLoaded params={params}/></Suspense>;}
+async function LinkMealLoaded({params}:{params:Promise<{secret:string}>}){
+ await connection();const {secret}=await params,meal=await mealForRender(secret);if(!meal)notFound();
+ const locale=await getLocale() as Locale,t=await getTranslations('card'),tn=await getTranslations('nutrition'),social=await getTranslations('social');
+ const card=cardDataFromRow({items:meal.items,eaten_at:meal.eaten_at},locale,{t,tn});
+ return <main className="mx-auto flex min-h-dvh w-full max-w-phone flex-col bg-surface desktop:max-w-[640px]">
+ <header className="flex min-h-top-safe items-center px-inset text-title">{APP_NAME}</header>
+ {meal.show_name&&meal.handle&&<div className="flex min-h-[52px] items-center gap-3 px-inset">{meal.avatar_url&&<img src={meal.avatar_url} alt="" width={32} height={32} className="rounded-circle"/>}<span>{meal.handle}</span></div>}
+ <h1 className="px-inset py-3 text-title">{mealTitle(meal)}</h1>
+ {meal.photos.map((photo,index)=><img key={index} src={'/s/'+secret+'/photo/'+index} alt="" width={photo.width??1200} height={photo.height??900} className="h-auto w-full"/>)}
+ <ResultsCard data={card} locale={locale} t={t} tn={tn} size={390}/>
+ <div className="p-screen-x"><a href="/sign-up" className="flex min-h-tap items-center justify-center rounded-field bg-text px-6 font-semibold text-surface">{social('joinToFollow')}</a></div>
+ </main>;
+}

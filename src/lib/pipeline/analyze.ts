@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import { loadPhoto } from "@/lib/pipeline/photo-loader";
 import {writePendingNames,pendingNames} from './pending-items';
 import {filterQuestionFromSitting} from './sitting-question-read';
@@ -257,7 +258,7 @@ export async function analyzePost(
   let provider: "meta" | "open" = "meta";
   try {
     const {data: profile} = await supabase.from("profiles").select("identify_provider").eq("id",post.user_id)
-      .abortSignal(AbortSignal.timeout(3000)).maybeSingle();
+      .abortSignal(abortSignals.timeout(3000)).maybeSingle();
     if(profile?.identify_provider === "open")provider="open";
   } catch { /* An unavailable optional setting retains the normal Meta path. */ }
   const named = await identifyMeal(photo, "image/jpeg", post.caption, segmented, prior,additionalPhotos,additionalRegionHints.join('\n'),provider);

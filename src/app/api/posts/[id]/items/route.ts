@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
 import { capUser } from "@/lib/limits/user-cap";
 import { after, NextResponse } from "next/server";
@@ -35,7 +36,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     if(!amount||unit!==product.basisUnit)return NextResponse.json({message_code: "route_887223813ce1"},{status:422});
     const {data,error}=await admin.rpc("correct_barcode_item",{p_post:id,p_user:user.id,p_gtin:gtin,p_name:product.name,p_amount:amount,p_unit:unit,p_nutrition:barcodeNutrition(product,amount)});
     if(error)return NextResponse.json({message_code: "route_966cabcb23ac"},{status:error.code==="PT409"?409:500});
-    after(async()=>{try{await fetch(new URL("/api/jobs/tick",request.url),{cache:"no-store",signal:AbortSignal.timeout(10000)});}catch{}});
+    after(async()=>{try{await fetch(new URL("/api/jobs/tick",request.url),{cache:"no-store",signal:abortSignals.timeout(10000)});}catch{}});
     return NextResponse.json({item_id:data});
   }
   let edit;
@@ -51,7 +52,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   }
   after(async () => {
     // The committed job remains queued if the best-effort tick fails.
-    try { await fetch(new URL("/api/jobs/tick", request.url), { cache: "no-store", signal: AbortSignal.timeout(10_000) }); } catch { /* picked up by the next tick */ }
+    try { await fetch(new URL("/api/jobs/tick", request.url), { cache: "no-store", signal: abortSignals.timeout(10_000) }); } catch { /* picked up by the next tick */ }
   });
   return NextResponse.json({ item_id: result.itemId });
 }

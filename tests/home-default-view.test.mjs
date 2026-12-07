@@ -1,3 +1,4 @@
+import * as cancellationModule from '../src/lib/cancellation.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -15,7 +16,7 @@ function fixture(locale,meals,{failed=false,deferred=false,headerAfterRead=false
  const cache=fn=>{let called=false,value;return(...args)=>{if(!called){called=true;value=fn(...args);}return value;};};
  let started;const readStarted=new Promise(resolve=>{started=resolve;});
  let release;const pending=deferred?new Promise(resolve=>{release=resolve;}):Promise.resolve();
- const tabs={};vm.runInNewContext(tabsCode,{exports:tabs,require(name){if(name==='react/jsx-runtime')return runtime;if(name==='next/link')return{default:'Link'};if(name==='next-intl')return{useTranslations:translator};throw Error(name);}});
+ const tabs={};vm.runInNewContext(tabsCode,{exports:tabs,require(name){if(name==='@/lib/cancellation')return cancellationModule;if(name==='react/jsx-runtime')return runtime;if(name==='next/link')return{default:'Link'};if(name==='next-intl')return{useTranslations:translator};throw Error(name);}});
  const cards=meals===null?null:Array.from({length:meals},(_,i)=>({id:'meal-'+i,handle:'friend',caption:'Rice',eaten_at:'2026-12-06T12:00:00Z',visibility:'everyone',photos:[],items:[]}));
  const db=createClient('http://127.0.0.1:59183','unit-key',{auth:{autoRefreshToken:false,persistSession:false,detectSessionInUrl:false},global:{fetch:async(input,init)=>{
   const url=new URL(input instanceof Request?input.url:String(input)),method=init?.method??(input instanceof Request?input.method:'GET');
@@ -31,7 +32,7 @@ function fixture(locale,meals,{failed=false,deferred=false,headerAfterRead=false
   // In-memory scratch copy: force the header behind the pending database read.
   code=ts.transpileModule(source.replace(needle,needle+'\n  if(!view)await homeFollowingRead();'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
  }
- const exports={};vm.runInNewContext(code,{exports,Date,Promise,AbortSignal,setTimeout,clearTimeout,console:{info(){}},require(name){
+ const exports={};vm.runInNewContext(code,{exports,Date,Promise,AbortSignal,setTimeout,clearTimeout,console:{info(){}},require(name){if(name==='@/lib/cancellation')return cancellationModule;
   if(name==='react/jsx-runtime')return runtime;if(name==='react')return{cache,Suspense:'Suspense'};
   if(name==='@/lib/brand')return{APP_NAME:'No Excuses Food App'};
   if(name==='@/lib/social/read')return socialRead;

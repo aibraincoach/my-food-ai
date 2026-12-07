@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Readable} from 'node:stream';
+import {abortSignals} from '../src/lib/cancellation.ts';
 import {readFileSync} from 'node:fs';
 import {createS3MediaStore,s3MediaFailure,mediaTransferDeadlineMs} from '../src/lib/media/store/s3-server.ts';
 import {encodeMediaCursor,decodeMediaCursor} from '../src/lib/media/store/cursor.ts';
@@ -115,7 +116,7 @@ test('local S3 copy uses atomic create-only PUT rather than relying on R2-specif
 
 test('GET and download derive an80s bound for20MiB while caller abort remains effective', async t => {
   const deadlines=[];
-  t.mock.method(AbortSignal, 'timeout', ms => {deadlines.push(ms); return new AbortController().signal;});
+  t.mock.method(abortSignals, 'timeout', ms => {deadlines.push(ms); return new AbortController().signal;});
   const store=createS3MediaStore(config,user,{async handle(){return response('bytes',200,{'content-length':'5'});}});
   try {
     const read=await store.get('alice/p/a',{maxBytes:20*1024*1024,signal:signal()});assert.equal(await read.data.text(),'bytes');

@@ -1,4 +1,5 @@
 "use server";
+import {abortSignals} from '@/lib/cancellation';
 import {SITE_URL} from '@/lib/brand';
 import {getTranslations} from 'next-intl/server';
 
@@ -22,7 +23,7 @@ export async function requestPasswordReset(form:FormData):Promise<void>{
   const token=form.get('h-captcha-response');
   let failed=false;
   try{
-    const supabase=await createClient(AbortSignal.timeout(8000));
+    const supabase=await createClient(abortSignals.timeout(8000));
     const {error}=await supabase.auth.resetPasswordForEmail(email,{
       redirectTo:`${origin}/auth/password-reset`,
       ...(typeof token==='string'&&token.trim()?{captchaToken:token.trim()}:{}),
@@ -39,7 +40,7 @@ export async function updatePassword(form:FormData):Promise<void>{
   if(password.length<8)fail('/new-password',t('passwordLength'));
   let failed=false,missingUser=false;
   try{
-    const supabase=await createClient(AbortSignal.timeout(8000));
+    const supabase=await createClient(abortSignals.timeout(8000));
     const {data:{user},error:identityError}=await supabase.auth.getUser();
     if(identityError)throw identityError;
     const {data:claimsData,error:claimsError}=await supabase.auth.getClaims();

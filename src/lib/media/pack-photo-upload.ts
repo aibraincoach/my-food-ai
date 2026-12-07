@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
 import { createClient } from "@/lib/supabase/client";
 import {sessionMediaStore} from "./store/supabase";
@@ -14,7 +15,7 @@ export const PHOTO_PUT_LIMIT_MS = 120_000;
 export async function uploadedMatches(path: string, expected: Blob): Promise<boolean> {
   try {
     const store = await sessionMediaStore(createClient());
-    const { data, error } = await store.download(path, { maxBytes: expected.size, signal: AbortSignal.timeout(JSON_REQUEST_LIMIT_MS) });
+    const { data, error } = await store.download(path, { maxBytes: expected.size, signal: abortSignals.timeout(JSON_REQUEST_LIMIT_MS) });
     if (error || !data || data.size !== expected.size) return false;
     const [actual, original] = await Promise.all([data.arrayBuffer(), expected.arrayBuffer()]);
     const bytes = new Uint8Array(original);
@@ -35,7 +36,7 @@ export class PackPhotoUpload {
       try { image = await this.encode(file); }
       catch (error) { throw Object.assign(error instanceof Error ? error : new Error(String(error)), { stage: "encode" }); }
       let response: Response;
-      try { response = await this.request("/api/media/sign-upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ staged: true }), signal: AbortSignal.timeout(JSON_REQUEST_LIMIT_MS) }); }
+      try { response = await this.request("/api/media/sign-upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ staged: true }), signal: abortSignals.timeout(JSON_REQUEST_LIMIT_MS) }); }
       catch (error) { throw Object.assign(error instanceof Error ? error : new Error(String(error)), { stage: "sign", status: (error as Error)?.name === "TimeoutError" ? "timeout" : "network" }); }
       if (!response.ok) throw Object.assign(new CaptureFailureError({code:'error_6b1129a66ce9'}), { stage: "sign", status: String(response.status) });
       let uploads: SignedUpload[];
@@ -47,7 +48,7 @@ export class PackPhotoUpload {
     for (const [url, path, blob] of [[upload.originalSignedUrl, upload.originalPath, image.original], [upload.feedSignedUrl, upload.feedPath, image.feed]] as const) {
       if (completed.has(url)) continue;
       let confirmed = false, status = "network";
-      try { const put = await this.request(url, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: blob, signal: AbortSignal.timeout(PHOTO_PUT_LIMIT_MS) }); status = String(put.status); confirmed = put.ok; }
+      try { const put = await this.request(url, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: blob, signal: abortSignals.timeout(PHOTO_PUT_LIMIT_MS) }); status = String(put.status); confirmed = put.ok; }
       catch (error) { status = (error as Error)?.name === "TimeoutError" ? "timeout" : "network"; /* Read below reconciles a committed upload whose response was lost. */ }
       if (!confirmed) confirmed = await this.verify(path, blob);
       if (!confirmed) throw Object.assign(new CaptureFailureError({code:'error_6b1129a66ce9'}), { stage: path === upload.originalPath ? "put-original" : "put-feed", status });

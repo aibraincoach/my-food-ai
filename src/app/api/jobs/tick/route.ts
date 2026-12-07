@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {machineMessage} from '@/i18n/machine-messages';
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
     if (status.started) {
       const drainUrl = new URL("/api/jobs/drain", request.url);
       drainUrl.searchParams.set("holder", holder);
-      after(() => fetch(drainUrl, { cache: "no-store", signal: AbortSignal.timeout(290_000) })
+      after(() => fetch(drainUrl, { cache: "no-store", signal: abortSignals.timeout(290_000) })
         .then((response) => { if (!response.ok) throw new Error(machineMessage("route_47313c1f0c16",{"v0":response.status})); }));
     }
     return NextResponse.json({

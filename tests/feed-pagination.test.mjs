@@ -154,3 +154,14 @@ test('the short Home page captures its discovery IDs before the meal snapshot',a
  const page=await getFeed(client,uuid(99),null,'UTC',6,{summaries:false});
  assert.deepEqual(page.discoveryIds,['old-off-page']);assert.deepEqual(reads,['discovery','page'],'an insert committed after the ID read remains unknown and discoverable');
 });
+
+for(const failure of ['error','timeout'])test(`sharing badge ${failure} cannot hide the owner's feed`,async()=>{
+ const row={id:uuid(1),user_id:uuid(99),eaten_at:timestamp,created_at:timestamp,caption:'Meal',status:'queued'};let badgeReads=0;
+ const db=createClient('https://fixture.invalid','fixture',{global:{fetch:async(input,init)=>{
+  const url=new URL(input instanceof Request?input.url:String(input));
+  if(url.pathname.endsWith('/rpc/owner_meal_link_status')){badgeReads++;if(failure==='error')return Response.json({message:'missing optional RPC'},{status:404});return new Promise((resolve,reject)=>{const signal=init?.signal??(input instanceof Request?input.signal:null);assert.ok(signal);if(signal.aborted)reject(signal.reason);else signal.addEventListener('abort',()=>reject(signal.reason),{once:true});});}
+  if(url.pathname.endsWith('/posts'))return Response.json(url.searchParams.get('status')==='neq.needs_input'?[row]:[]);
+  return Response.json([]);
+ }}});
+ const page=await getFeed(db,uuid(99),null,'UTC',6);assert.equal(badgeReads,1);assert.equal(page.posts.length,1);assert.equal(page.posts[0].id,row.id);assert.equal(page.posts[0].shared_by_link,false);
+});

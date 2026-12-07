@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import { recordCall, type CallKind } from "@/lib/trace/record";
 import OpenAI from "openai";
 import { ApiError, isRetriable } from "@/lib/worker/errors";
@@ -109,8 +110,8 @@ export async function fetchWithRetry(url: string, init: RequestInit, timeoutMs: 
   const callerSignal = workerDeadlineSignal(init.signal ?? undefined);
   for (let attempt = 0; attempt <= retries; attempt++) {
     let response: Response | undefined;
-    const timeout = AbortSignal.timeout(timeoutMs);
-    const signal = callerSignal ? AbortSignal.any([callerSignal, timeout]) : timeout;
+    const timeout = abortSignals.timeout(timeoutMs);
+    const signal = callerSignal ? abortSignals.any([callerSignal, timeout]) : timeout;
     try {
       signal.throwIfAborted();
       response = await fetch(url, { ...init, headers, signal });

@@ -426,6 +426,11 @@
         "sha256": "b0f136347351ec999c9c8dec07cab8c0ebc19db1ea36da985db207dca0aaac6c"
       },
       {
+        "file": "supabase/migrations/0102_public_meals.sql",
+        "sourceRefLines": 1,
+        "sha256": "b0f136347351ec999c9c8dec07cab8c0ebc19db1ea36da985db207dca0aaac6c"
+      },
+      {
         "file": "scripts/numbers/02-inventory.sql",
         "sourceRefLines": 14,
         "sha256": "ad7a619777562a48d90b1cac6093acc296bd8f858069e1e7f78944fbed7f49ff"
@@ -486,5 +491,6 @@
         "sha256": "48a90eb48f4bf96852337d872cc7da5e8ae6ae03b733355fa19a99a0c2a4b3fc"
       }
     ]
-  }
+  },
+  "sharingProjectionReview": "0102 is a read-only projection of the existing 0094 unavailable-source allowlist; no new source form or persisted writer. Existing EN/JA real-render corpus remains the contract."
 }

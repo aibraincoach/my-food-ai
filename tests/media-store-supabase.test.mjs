@@ -1,3 +1,4 @@
+import * as cancellationModule from '../src/lib/cancellation.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -10,7 +11,7 @@ function load(name) {
   if (files.has(name)) return files.get(name);
   const exports = {}; files.set(name, exports);
   vm.runInNewContext(compile('../src/lib/media/store/' + name + '.ts'), {exports,
-    require: specifier => {if (specifier === 'server-only') return {}; if (specifier.startsWith('./')) return load(specifier.slice(2)); throw Error(specifier);},
+    require: specifier => {if(specifier==='@/lib/cancellation')return cancellationModule;if (specifier === 'server-only') return {}; if (specifier.startsWith('./')) return load(specifier.slice(2)); throw Error(specifier);},
     URL, Response, Headers, ReadableStream, TextDecoder, TextEncoder, atob, btoa, fetch, Error});
   return exports;
 }
@@ -172,7 +173,7 @@ test('pack-photo reconciliation keeps exact-byte checks and refuses foreign path
     storage: {from: name => {assert.equal(name, 'media'); return {download: async (path, options, request) => {downloads++; assert.equal(path, 'alice/post/a.jpg'); assert.ok(request.signal instanceof AbortSignal); return {data: stored, error: null};}}}}};
   const exports = {};
   vm.runInNewContext(compile('../src/lib/media/pack-photo-upload.ts'), {exports, Blob, Uint8Array, AbortSignal,
-    require: name => {
+    require: name => {if(name==='@/lib/cancellation')return cancellationModule;
       if (name === '@/lib/supabase/client') return {createClient: () => db};
       if (name === './store/supabase') return browserExports;
       if (name === './reencode' || name === '@/lib/posts/capture-failure') return {};

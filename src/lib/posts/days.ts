@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {userMediaStore} from '@/lib/media/store/supabase';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
 import {localDateStart} from '@/lib/search/dates';
@@ -48,7 +49,7 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
   const photos: {post: DayPost; path: string}[] = [];
   for (let offset = 0; ; offset += 100) {
     const { data, error } = await supabase.from("posts")
-      .select(`id,caption,eaten_at,status,post_media(id,storage_path,position,photo_secret),current_post_items(${CURRENT_ITEM_COLUMNS},created_at,item_nutrition(${CURRENT_NUTRITION_BASE_COLUMNS}))`).is("deleted_at", null)
+      .select(`id,caption,eaten_at,visibility,status,post_media(id,storage_path,position,photo_secret),current_post_items(${CURRENT_ITEM_COLUMNS},created_at,item_nutrition(${CURRENT_NUTRITION_BASE_COLUMNS}))`).is("deleted_at", null)
       .eq("user_id", userId).in("status", LOGGED_STATUSES).gte("eaten_at", lower).lt("eaten_at", upper)
       .eq("post_media.kind", "photo").order("position", { referencedTable: "post_media", ascending: true })
       .limit(1, { referencedTable: "post_media" })
@@ -69,7 +70,7 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
       const shot = row.post_media?.[0] as {id?: string; storage_path?: string; photo_secret?: string | null} | undefined;
       const path = shot?.storage_path;
       // Photo identities are stable; only legacy result cards need signing.
-      if (shot?.id && path && !path.endsWith("/card.png")) post.photoUrl = shot.photo_secret ? publicPhotoUrl(shot.id, shot.photo_secret, 640) : smallFeedPhotoUrl(userId, row.id, shot.id);
+      if (shot?.id && path && !path.endsWith("/card.png")) post.photoUrl = row.visibility==='everyone'&&shot.photo_secret ? publicPhotoUrl(shot.id, shot.photo_secret, 640) : smallFeedPhotoUrl(userId, row.id, shot.id);
       else if (path?.endsWith("/card.png")) photos.push({post, path});
       const day = groups.get(date);
       if (day) { day.totals = day.posts.length ? sumNutrition([day.totals, post.totals]) : post.totals; day.posts.push(post); }
@@ -199,7 +200,7 @@ export async function getDayTotals(db: SupabaseClient, userId: string, zone: str
     const { data, error } = await db.from('posts')
       .select('id,eaten_at,current_post_items(name,portion_grams,item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref))').is("deleted_at", null)
       .eq('user_id', userId).in('status', LOGGED_STATUSES.filter(countsAsPost))
-      .gte('eaten_at', lower).lt('eaten_at', upper).order('eaten_at').order('id').range(offset, offset + 999).abortSignal(AbortSignal.timeout(8000));
+      .gte('eaten_at', lower).lt('eaten_at', upper).order('eaten_at').order('id').range(offset, offset + 999).abortSignal(abortSignals.timeout(8000));
     if (error) throw new Error('Day totals could not be loaded.');
     for (const row of data ?? []) {
       const group = groups.get(dateInZone(row.eaten_at, zone));

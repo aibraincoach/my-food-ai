@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import { cookies } from "next/headers";
 import { validDate, validZone } from "@/lib/posts/days";
 import { NextResponse } from "next/server";
@@ -9,7 +10,7 @@ export async function GET(request: Request) {
   const started = Date.now();
   const headers = {"Cache-Control":"private, no-store"};
   try {
-    const db = await createClient(AbortSignal.timeout(12000));
+    const db = await createClient(abortSignals.timeout(12000));
     let authTimer: ReturnType<typeof setTimeout> | undefined;
     let auth;
     try { auth = await Promise.race([db.auth.getUser(), new Promise<never>((_,reject)=>{authTimer=setTimeout(()=>reject(new Error('Authentication timed out.')),8000);})]); }
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
     if(rawIds!==null){
       const ids=[...new Set(rawIds.split(','))];
       if(!ids.length||ids.length>50||ids.some(id=>!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)))return NextResponse.json({message_code: "route_9730da620c61"},{status:400,headers});
-      return NextResponse.json({posts:await getPostCards(db,ids,zone)},{headers});
+      return NextResponse.json({posts:await getPostCards(db,ids,zone,undefined,user.id)},{headers});
     }
     const knownDays = params.has('known_days') ? [...new Set(params.get('known_days')!.split(','))] : [];
     if (knownDays.length > 120 || knownDays.some(day => !validDate(day))) return NextResponse.json({message_code: "route_306c3a6009b6"},{status:400,headers});

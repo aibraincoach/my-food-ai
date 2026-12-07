@@ -14,9 +14,20 @@ for(const [name,file,addition,target] of [
  ['re-export','src/components/ResultsCard.tsx',"export {default as messages} from '../../messages/en.json';",'messages/en.json'],
  ['dynamic JSON','src/components/ResultsCard.tsx',"const load=()=>import('../../messages/ja.json');",'messages/ja.json'],
  ['server reader','src/lib/pipeline/card-data.ts',"export {readCardData} from './read-card-data';",'server-only'],
+ ['owner status accidentally marked server-only','src/lib/sharing/owner-status.ts',"import 'server-only';",'server-only'],
 ])test('guard is red for '+name,()=>{
  const result=auditClientDictionaries(undefined,{overrides:{[file]:addition+'\n'+read(file)}});
  assert.ok(result.failures.some(row=>row.chain.includes(target)),target);
+});
+for(const module of ['link-read','capability','link-crypto'])test('browser graph refuses sharing secret module '+module,()=>{
+ const file='src/lib/sharing/owner-status.ts';
+ const result=auditClientDictionaries(undefined,{overrides:{[file]:`import '@/lib/sharing/${module}';\n`+read(file)}});
+ assert.ok(result.failures.some(row=>row.chain.includes(`src/lib/sharing/${module}.ts`)&&row.chain.includes('server-only')));
+});
+for(const module of ['@/lib/media/photo-access','@/lib/supabase/admin'])test('browser graph refuses privileged module '+module,()=>{
+ const file='src/lib/sharing/owner-status.ts';
+ const result=auditClientDictionaries(undefined,{overrides:{[file]:`import '${module}';\n`+read(file)}});
+ assert.ok(result.failures.length>0,module);
 });
 test('type-only imports are erased and server actions stop the browser walk',()=>{
  const file='src/components/ResultsCard.tsx';

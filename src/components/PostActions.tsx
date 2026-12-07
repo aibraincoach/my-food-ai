@@ -1,4 +1,5 @@
 'use client';
+import MealShare from '@/components/MealShare';
 import {useDetailSecondary} from '@/components/DetailSecondary';
 import {useTranslations} from 'next-intl';
 import Link from '@/components/DeferredPrefetchLink';
@@ -49,6 +50,7 @@ export default function PostActions({postId,modelCommentId,fingerprint,drink:giv
   return <><div ref={ref} className={`relative flex items-center gap-[18px] px-inset pt-[10px] ${detail?"pb-[6px]":"pb-1"}`}>
     {!drink && <div className="w-[66px] shrink-0" data-feedback-slot>{ready?<ThumbsFeedback postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} compact />:<span aria-hidden="true" className="block h-6"/>}</div>}
     <Link prefetch={ready?undefined:false} href={`/posts/${postId}?reply=1`} aria-label={t('commentOrCorrect')} className="-m-[10px] flex size-11 items-center justify-center"><Icon name="comment" /></Link>
+    {ready&&<MealShare postId={postId}/>}
     <button type="button" aria-label={tp('eatAgain')} className="-m-[10px] flex size-11 items-center justify-center" onClick={()=>window.dispatchEvent(new CustomEvent('log-again',{detail:{postId,post}}))}><Icon name="log-again" /></button>
     {!detail&&<Link prefetch={ready?undefined:false} href={`/posts/${postId}`} className="-my-[10px] flex h-11 items-center text-detail text-muted">{t('details')}</Link>}
     {slides>1&&<div className="pointer-events-none absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-[5px] overflow-hidden" style={{left:dotCenter,width:dotWidth}} aria-hidden="true">{Array.from({length:slides},(_,i)=><span key={i} className={`size-[6px] shrink-0 rounded-circle ${i===index?'bg-text':'bg-ring'}`} />)}</div>}

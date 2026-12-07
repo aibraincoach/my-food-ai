@@ -1,3 +1,5 @@
+import {abortSignals} from '@/lib/cancellation';
+import {ownerPhotoIdentityMatches} from '@/lib/media/photo-access';
 import {createClient} from '@/lib/supabase/server';
 import {feedPhotoPath, SHARP_FEED_BOXES, type SharpVariant} from '@/lib/posts/feed-photo';
 
@@ -19,13 +21,13 @@ async function readPhoto(request: Request, context: {params: Promise<{owner: str
   if (![owner, post, media].every(value => UUID.test(value)) || new URL(request.url).search) return fail(404);
   const box = Object.hasOwn(SHARP_FEED_BOXES, variant) ? SHARP_FEED_BOXES[variant as SharpVariant] : null;
   if (!box) return fail(404);
-  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(6000)]);
+  const signal = abortSignals.any([request.signal, abortSignals.timeout(6000)]);
   const db = await createClient(signal);
   // Identity from the cookie avoids a network Auth call per photo. The next
   // lookup and original object fetch still enforce real session RLS.
   const {data: {session}} = await db.auth.getSession();
   if (!session?.user) return fail(401);
-  if (owner !== session.user.id) return fail(404);
+  if (!ownerPhotoIdentityMatches(owner,session.user.id)) return fail(404);
   const {data, error} = await db.from('post_media').select('storage_path,kind').eq('id', media).eq('post_id', post).maybeSingle();
   if (error || !data || data.kind !== 'photo') return fail(404);
   if (!feedPhotoPath(data.storage_path, owner, post)) return fail(404);

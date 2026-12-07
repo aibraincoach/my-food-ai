@@ -14,7 +14,8 @@ test('saved photo thumbnails use stable identities while result cards retain sig
    throw Error('Unexpected '+url.pathname);
   }}});
   const rows=await listSaved(db,owner);
-  assert.equal(rows[0].thumbnail,secret?`/p/${media}_${secret}_1080.webp`:`/api/media/feed/${owner}/${post}/${media}/v2.webp`);
+  assert.equal(rows[0].thumbnail,`/api/media/feed/${owner}/${post}/${media}/v2.webp`);
+  if(secret)assert.equal(rows[0].thumbnail.includes(secret),false,'Saved owner view never publishes a photo capability');
   assert.deepEqual(signed,[`${owner}/card-post/card.png`]);assert.match(rows[1].thumbnail,/signed/);
  }
 });

@@ -1,3 +1,5 @@
+import {abortSignals} from '@/lib/cancellation';
+import {getTranslations} from 'next-intl/server';
 import {randomUUID} from 'node:crypto';
 import {Suspense} from 'react';
 import {DetailSecondaryProvider,DetailSecondaryValue,DetailSecondaryStatus,DetailAttribution} from '@/components/DetailSecondary';
@@ -19,10 +21,10 @@ import PostDetailHeader from '@/components/PostDetailHeader';
 import MealVisibilityControl from '@/components/social/MealVisibilityControl';
 import type {PostPresentation} from '@/lib/posts/summary-line';
 export default async function PostDetail({id,desktopModal=false}:{id:string;desktopModal?:boolean}) {
- await connection();const supabase=await createClient(AbortSignal.timeout(8000));const userId=await verifiedUserId()??(await supabase.auth.getUser()).data.user?.id;if(!userId)redirect('/welcome');
+ await connection();const supabase=await createClient(abortSignals.timeout(8000));const userId=await verifiedUserId()??(await supabase.auth.getUser()).data.user?.id;if(!userId)redirect('/welcome');
  if(!isUuid(id))notFound();
  const cookieZone=(await cookies()).get("time-zone")?.value;const zone=validZone(cookieZone);
- const [detail,comments]=await Promise.all([getPostDetailCore(supabase,id,zone),readPostComments(supabase,id).catch(()=>null)]);if(!detail){if((await headers()).get('rsc')==='1')redirect('/');notFound();}const card=detail.card;
+ const [detail,comments]=await Promise.all([getPostDetailCore(supabase,id,zone,undefined,userId),readPostComments(supabase,id).catch(()=>null)]);if(!detail){if((await headers()).get('rsc')==='1')redirect('/');notFound();}const card=detail.card;
  const row=card as PostPresentation|null;
  // A failed meal's foods and nutrition are incomplete or absent, so it offers no scaling.
  const showServings=detail.post.analysis_initialized_at!=null&&detail.post.status!=='failed';
@@ -33,6 +35,7 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
   <span hidden data-post-detail-ready={id}/>
   <LocalTimeZone zone={zone} explicit={Boolean(cookieZone)}/>
   {!desktopModal&&header}
+  {card?.shared_by_link&&<SharedLinkNotice/>}
   <MealVisibilityControl key={id} postId={id} visibility={detail.post.visibility}/>
   <DetailSecondaryStatus/>
   <OutlineOverlay desktopModal={desktopModal} desktopHeader={header} desktopThread={thread} slides={detail.slides} key={id} initialized={detail.post.analysis_initialized_at!=null} readOnly={true} postId={id} caption={detail.post.caption} eatenAt={detail.post.eaten_at} status={detail.post.status} photo={detail.photo} items={detail.items} cardData={detail.cardData} initialDrink={null} modelCommentId={card?.modelCommentId??null} fingerprint={card?.analysisFingerprint??null} saved={Boolean(row?.saved_meal_id)}>
@@ -45,3 +48,5 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
 async function SecondaryStream({token,value}:{token:string;value:ReturnType<typeof getPostDetailSecondary>}){
  return <DetailSecondaryValue token={token} data={await value}/>;
 }
+
+async function SharedLinkNotice(){const t=await getTranslations('post.share');return <p className="px-inset text-detail text-muted">{t('sharedByLink')}</p>;}

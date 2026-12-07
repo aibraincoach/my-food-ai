@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import {selectedResolution,type NutritionResolution} from '@/lib/nutrition/resolution';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { searchFoods, type FdcFood } from "./client";
@@ -15,7 +16,7 @@ import { estimateFood } from "./estimate";
 import { type UnavailableReason } from "./unavailable";
 
 export const NUTRITION_RESOLUTION_MS = NUTRITION_MAX_MS;
-export const nutritionResolutionBudget = () => AbortSignal.timeout(nutritionBudgetMs());
+export const nutritionResolutionBudget = () => abortSignals.timeout(nutritionBudgetMs());
 
 export type MatchChoice = { id: number | null; query: string | null; query_food?: string | null; reason: string };
 export type MatchDependencies = { allowVolume?:boolean; search: (query: string) => Promise<FdcFood[]>; choose: (name: string, caption: string, foods: FdcFood[], retry: boolean, currentQuery: string, searchesRemaining: number) => Promise<MatchChoice> };

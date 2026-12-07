@@ -1,3 +1,4 @@
+import {abortSignals} from '../src/lib/cancellation.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {UploadManager} from '../src/lib/posts/upload-manager.ts';
@@ -10,7 +11,7 @@ const food={fdc_id:1,grams:100,eaten_at:'2026-11-22T00:00:00Z'},drink={tile:0,ml
 for(const kind of ['food','drink','copy'])for(const removing of [false,true]){
  test(`${kind} ${removing?'removal':'save'} times out once, keeps its selection and explicitly retries the same operation`,async t=>{
   t.mock.timers.enable({apis:['setTimeout']});
-  t.mock.method(AbortSignal,'timeout',ms=>{assert.equal(ms,JSON_REQUEST_LIMIT_MS);const controller=new AbortController();setTimeout(()=>controller.abort(new DOMException('Timed out','TimeoutError')),ms);return controller.signal;});
+  t.mock.method(abortSignals,'timeout',ms=>{assert.equal(ms,JSON_REQUEST_LIMIT_MS);const controller=new AbortController();setTimeout(()=>controller.abort(new DOMException('Timed out','TimeoutError')),ms);return controller.signal;});
   const db=store(),bodies=[],commits=new Map();let hung=false,recover=false,delays=0;
   const request=async(_url,options)=>{
    const body=JSON.parse(options.body);bodies.push({method:options.method,body});

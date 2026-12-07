@@ -1,0 +1,17 @@
+# Share-link key maintenance
+
+The server derives the v1 AES-GCM key once per process from `SUPABASE_SECRET_KEY` with HKDF-SHA256, salt `my-food-ai`, info `my-food-ai/share-link-key/v1`, and 32 output bytes. Stored encrypted copies retain `cipher_key_version=v1`. The address-counter HMAC uses a separate HKDF info label. No additional Vercel variable is required. Sources shorter than 32 characters are rejected; the length check does not establish entropy.
+
+This protects stored copies against database-only disclosure, such as a backup or SQL read. A holder of the Supabase service secret, or anyone who can read the server environment, can derive the key and decrypt stored owner link copies. The source is the same service secret sent to Supabase; it is not an independent encryption credential. Rotating it changes both the AES key and the address-counter HMAC key, resetting the minute counter.
+
+Rotate the Supabase source secret only as a reviewed team maintenance operation:
+
+1. Obtain the PM's operation order and a fresh recovery snapshot. Prepare both old and new source secrets privately; never place them in source control, command arguments, logs or receipts. Keep sharing reads and writes quiesced through the transaction and the server rollout so old processes cannot read new ciphertext. Keep the old server secret live until the database transaction succeeds.
+2. In a directory readable only by the operator, create a mode-600 environment file with `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`, `PGSSLMODE`, `OLD_SUPABASE_SECRET_KEY` and `NEW_SUPABASE_SECRET_KEY`. Use the approved session database connection. For production, require TLS. Do not source or print the file.
+3. Under the shared heavy lock, rule-7 resource gate, nice 19 and cores 0-1, run `node --import ./scripts/lib/server-only.mjs --import tsx scripts/rotate-share-key.mjs /absolute/private/rotation.env`. The script has a 60-second cap, a 1-second lock timeout and a 5-second statement timeout. It locks `meal_share_links`, decrypts every non-null stored copy with the old derived key, checks its hash, re-encrypts with the new key, and verifies every new copy before committing one transaction. More than 10,000 stored copies refuses the operation. Each copy takes a database round trip, so the 60-second cap may permit only a few hundred copies on a slow connection. A larger table needs a reviewed bounded bulk-update plan within one transaction, not a longer cap or a partially committed mixed-key rollout.
+4. Record only the row count, hashes-unchanged verdict and transaction outcome. On a known failure, keep the old source secret live. On an ambiguous client interruption, inspect the saved private recovery evidence and get a reviewed recovery decision before any rerun. Never blindly repeat the rotation: some or all rows may already require the new source.
+5. After success, activate the new Supabase secret and deploy/restart every server process before reopening sharing traffic. Existing URLs continue to open because `secret_sha256` is unchanged. Verify a guarded existing-link open and owner copy, then remove private secret files under the operation order.
+
+A decrypt failure remains an unexpected server state and returns the existing 503; no user rotation interface is provided.
+
+Local acceptance uses the exact CLI against a disposable database: two copies re-encrypt and decrypt under the new source, link hashes and link reads stay unchanged, and corruption after the first update rolls the entire transaction back.

@@ -1,4 +1,5 @@
 "use client";
+import {abortSignals} from '@/lib/cancellation';
 import {DisplayError} from '@/i18n/display-error';
 import {useFailureMessages} from '@/i18n/failure-messages';
 import {useLocale,useTranslations} from 'next-intl';
@@ -63,7 +64,7 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
       const data = await response.json();
       setRows(data.rows); setReadError(false);
     }).catch(() => { if (!controller.signal.aborted) { setRows([]); setReadError(true); } });
-    void fetch("/api/intake/tile-counts", {signal: AbortSignal.any([controller.signal, AbortSignal.timeout(1500)])}).then(async response => {
+    void fetch("/api/intake/tile-counts", {signal: abortSignals.any([controller.signal, abortSignals.timeout(1500)])}).then(async response => {
       if (!response.ok) return;
       const data = await response.json();
       if (Array.isArray(data.counts) && data.counts.length === DRINK_TILES.length && data.counts.every((count: unknown) => typeof count === "number" && Number.isFinite(count) && count >= 0)) setTileCounts(data.counts);

@@ -1,3 +1,5 @@
+import {abortSignals} from '@/lib/cancellation';
+import {photoForAccess} from '@/lib/media/photo-access';
 import {createAdminClient} from '@/lib/supabase/admin';
 
 import {storedSharpPhoto} from '@/lib/posts/stored-photo';
@@ -14,19 +16,15 @@ export async function GET(request: Request, context: {params: Promise<{file: str
     const match = FILE.exec(file.toLowerCase());
     if (!match || new URL(request.url).search) return fail(404);
     const [, media, secret, width] = match;
-    const signal=AbortSignal.any([request.signal,AbortSignal.timeout(6000)]);
+    const signal=abortSignals.any([request.signal,abortSignals.timeout(6000)]);
     const admin = createAdminClient(signal);
-    const {data: photo, error} = await admin.from('post_media').select('post_id,storage_path,kind,photo_secret').eq('id', media).maybeSingle();
-    if (error) return fail(503);
-    if (!photo || photo.kind !== 'photo' || photo.photo_secret !== secret) return fail(404);
-    const {data: post, error: postError} = await admin.from('posts').select('deleted_at').eq('id', photo.post_id).maybeSingle();
-    if (postError) return fail(503);
-    if (!post || post.deleted_at) return fail(404);
+    const photo=await photoForAccess(admin,{kind:'public',mediaId:media,secret});if(!photo)return fail(404);
     const output=await storedSharpPhoto(admin,photo.storage_path,Number(width),{apikey:process.env.SUPABASE_SECRET_KEY!,Authorization:`Bearer ${process.env.SUPABASE_SECRET_KEY!}`},signal,{kind:'service'});
     signal.throwIfAborted();
     return new Response(new Uint8Array(output), {headers: {
       'Content-Type': 'image/webp',
-      'Cache-Control': 'public, max-age=31536000, s-maxage=86400, immutable',
+      'X-Robots-Tag':'noindex, nofollow',
+      'Cache-Control': 'public, max-age=3600, s-maxage=3600',
       'X-Content-Type-Options': 'nosniff',
     }});
   } catch { return fail(503); }

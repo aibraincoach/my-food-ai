@@ -1,9 +1,12 @@
+import {optionalRead} from './optional-read';
+import {ownerLinkStatuses} from '@/lib/sharing/owner-status';
 import {smallFeedPhotoUrl} from '@/lib/posts/feed-photo-url';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireStoredNutrition, sumNutrition, type NutritionRow } from "@/lib/nutrition/totals";
 import type { CardNutritionItem } from "@/components/LiveNutritionCard";
 
 export interface GridPost {
+  shared_by_link?:boolean;
   visibility?:import('@/lib/social/visibility').MealVisibility;
   id: string;
   caption: string;
@@ -60,10 +63,11 @@ export async function getProfileGrid(db: SupabaseClient, userId: string): Promis
       .eq("user_id", userId).order("eaten_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + 99);
     if (error) throw new Error("Profile posts could not be loaded.");
     const rows = (data ?? []) as unknown as GridRow[];
+    const links=await optionalRead('link-status',()=>ownerLinkStatuses(db,userId,rows.map(row=>({id:row.id,user_id:userId}))),new Map<string,boolean>());
     const photos = new Map<string, string>();
     for (const row of rows) {
       const photo = [...row.post_media].filter(media => media.kind === "photo").sort((a, b) => a.position - b.position)[0];
-      const url = photo && smallFeedPhotoUrl(userId, row.id, photo.id, photo.photo_secret);
+      const url = photo && smallFeedPhotoUrl(userId, row.id, photo.id, row.visibility==='everyone'?photo.photo_secret:null);
       if (url) photos.set(row.id, url);
     }
     const needsNutrition = rows.filter(row => row.status === "ready" && !photos.has(row.id)).map(row => row.id);
@@ -76,7 +80,7 @@ export async function getProfileGrid(db: SupabaseClient, userId: string): Promis
     }
     for (const row of rows) {
       const items = nutrition.get(row.id) ?? [];
-      posts.push({ ...(row.visibility?{visibility:row.visibility}:{}),id: row.id, caption: row.caption, status: row.status, eaten_at: row.eaten_at, created_at: row.created_at,
+      posts.push({ shared_by_link:links.get(row.id)??false,...(row.visibility?{visibility:row.visibility}:{}),id: row.id, caption: row.caption, status: row.status, eaten_at: row.eaten_at, created_at: row.created_at,
         photoUrl: photos.get(row.id) ?? null, items, isDrink: drinkIds.has(row.id),
         calories: row.status === "ready" && nutrition.has(row.id) ? sumNutrition(items).calories : null });
     }
