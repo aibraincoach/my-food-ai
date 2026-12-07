@@ -1481,6 +1481,7 @@
     "loading": "Loading…",
     "more": "Show more meals",
     "sharedMeal": "Shared meal",
+    "sharedMealByHandle": "by @{handle}",
     "levels": {
       "only_me": "Only me",
       "followers": "Followers",
