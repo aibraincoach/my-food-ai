@@ -84,3 +84,15 @@ Reviewer 05:30 correction: removed false EN/JA claim that audience narrowing rev
 
 
 Source-facts follow-up: corrected the checklist label to **Muse Voice Transcribe 1.0**, recorded exact request model ids/endpoint and optional Baseten defaults/fallback above. Existing EN/JA public model names already match these source values, so no public text or application behavior changed. No env/config/provider query, legal opinion or vendor-policy claim was added. Reviewer model-row signoff remains pending. The source-derived audience-default copy case is authored, NOT RUN. It must accompany the #1583/#1589 release rather than asserting that those changes are live. Contact/controller, processor regions, real deletion procedure, administrator audit truth, native JA/legal/design review and all runtime/publication gaps remain open.
+
+## Final-review metadata and source-default follow-up
+
+The completed review of `f73d835d` identified missing route metadata and an English-only language navigation label. Both actual page exports now generate localized document title, description and Open Graph/Twitter titles from the same validated locale as the visible document. The EN/JA navigation label is localized. This adds no legal claims or account/API behavior.
+
+The migration-source copy regression now recognizes quoted identifiers and block comments, and refuses unsupported later profile-default mutations instead of silently keeping an older default. It is a deliberately limited publication check, not a SQL parser or a claim about the live database.
+
+Fresh bounded verification for this source follow-up: 24 focused legal cases passed (0 failed/cancelled/skipped); Next route type generation and full TypeScript check exited 0 with a 2048 MiB heap under the shared lock. Exact logs and final source binding are in `state/build/1593-legal-pages-20261207/metadata-followup-1`. Earlier NOT RUN statements above describe their original source-only stages, not this later verification. No broad suite, application build, browser, provider/model call, production HTTP or publication was performed for this follow-up.
+
+The inline joining-agreement layout is unchanged: actual EN/JA phone wrapping, link hit areas and designer review remain owed. Controller/contact, configured processors/regions, real deletion procedure, administrator-audit truth, native Japanese/legal review and publication/runtime signoffs remain open. The historical `f73d835d` Perplexity receipt is preserved; it does not cover this newer source head. Root coordinates the final-head review and release decision.
+
+Targeted lint initially found the pre-existing literal `English`/`日本語` JSX link text in the touched document. Those unchanged native language names now live with the legal content strings; final targeted lint exited 0. The final affected test/type recheck follows that correction. No lint rule was disabled and no layout was inferred from it.

@@ -1,20 +1,20 @@
 import Link from 'next/link';
 import {getLocale} from 'next-intl/server';
 import {APP_NAME} from '@/lib/brand';
-import {legalDocuments, legalLabels, legalLocale, type LegalKind} from '@/lib/legal/content';
+import {legalDocuments, legalLabels, legalLanguageNames, type LegalKind} from '@/lib/legal/content';
 import LegalLinks from './LegalLinks';
+import {legalRequestLocale, type LegalSearchParams} from '@/lib/legal/request';
 
-export type LegalSearchParams = Promise<{lang?: string | string[]}>;
+export type {LegalSearchParams} from '@/lib/legal/request';
 export default async function LegalDocument({kind, searchParams}: {kind: LegalKind; searchParams: LegalSearchParams}) {
-  const requested = (await searchParams).lang;
-  const language = requested === 'en' || requested === 'ja' ? requested : legalLocale(await getLocale());
+  const language = await legalRequestLocale(searchParams, getLocale);
   const document = legalDocuments[language][kind];
   const labels = legalLabels[language];
   return <main lang={language} className="mx-auto w-full max-w-[720px] px-inset py-6 text-text">
     <Link href="/" className="inline-flex min-h-tap items-center text-detail underline underline-offset-4">{APP_NAME} · {labels.home}</Link>
-    <nav aria-label="Language" className="my-4 flex gap-6 text-detail">
-      <Link href={`/${kind}?lang=en`} hrefLang="en" lang="en" aria-current={language === 'en' ? 'page' : undefined} className="inline-flex min-h-tap items-center underline underline-offset-4">English</Link>
-      <Link href={`/${kind}?lang=ja`} hrefLang="ja" lang="ja" aria-current={language === 'ja' ? 'page' : undefined} className="inline-flex min-h-tap items-center underline underline-offset-4">日本語</Link>
+    <nav aria-label={labels.language} className="my-4 flex gap-6 text-detail">
+      <Link href={`/${kind}?lang=en`} hrefLang="en" lang="en" aria-current={language === 'en' ? 'page' : undefined} className="inline-flex min-h-tap items-center underline underline-offset-4">{legalLanguageNames.en}</Link>
+      <Link href={`/${kind}?lang=ja`} hrefLang="ja" lang="ja" aria-current={language === 'ja' ? 'page' : undefined} className="inline-flex min-h-tap items-center underline underline-offset-4">{legalLanguageNames.ja}</Link>
     </nav>
     <article className="break-words">
       <h1 className="text-title">{document.title}</h1>

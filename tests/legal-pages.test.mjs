@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync,readdirSync} from 'node:fs';
 import ts from 'typescript';
+import {profileAudienceDefault} from './fixtures/legal-default.mjs';
 import {NextRequest} from 'next/server.js';
 import {middleware, config} from '../src/middleware.ts';
 
@@ -38,11 +39,15 @@ function documentFixture(locale) {
   const load = path => {
     const exports = {};
     const source = readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+    const parsed=ts.createSourceFile(path,source,ts.ScriptTarget.Latest,true,path.endsWith('tsx')?ts.ScriptKind.TSX:ts.ScriptKind.TS);
+    assert.equal(parsed.parseDiagnostics.length,0,'Actual module must parse: '+path);
     const code = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022}}).outputText;
     vm.runInNewContext(code, {exports, require(name) {assert.ok(name in dependencies, 'Unexpected dependency ' + name); return dependencies[name];}});
     return exports;
   };
   dependencies['@/lib/legal/content'] = load('src/lib/legal/content.ts');
+  dependencies['./content']=dependencies['@/lib/legal/content'];
+  dependencies['@/lib/legal/request']=load('src/lib/legal/request.ts');
   dependencies['./LegalLinks'] = load('src/components/legal/LegalLinks.tsx');
   dependencies['@/components/legal/LegalDocument'] = load('src/components/legal/LegalDocument.tsx');
   return {load, links: dependencies['./LegalLinks']};
@@ -62,6 +67,8 @@ for (const lang of ['en', 'ja']) for (const kind of ['privacy', 'terms']) test(`
   const all = nodes(tree);
   assert.equal(all.find(node => node.type === 'main').props.lang, lang);
   assert.ok(all.some(node => node.type === 'h1' && text(node).includes(lang === 'ja' ? kind === 'privacy' ? 'プライバシーポリシー' : '利用規約' : kind === 'privacy' ? 'Privacy policy' : 'Terms of use')));
+  assert.ok(all.some(node=>node.type==='nav'&&node.props['aria-label']===(lang==='ja'?'言語':'Language')));
+  for(const name of ['English','日本語']) assert.ok(all.some(node=>node.type==='a'&&text(node)===name));
   const hrefs = all.filter(node => node.type === 'a').map(node => node.props.href);
   for (const href of [`/${kind}?lang=en`, `/${kind}?lang=ja`, `/privacy?lang=${lang}`, `/terms?lang=${lang}`]) assert.ok(hrefs.includes(href), href);
 });
@@ -95,15 +102,7 @@ for (const lang of ['en', 'ja']) test(`privacy ${lang} distinguishes audience na
 // #1583/#1589 SET DEFAULT; this does not assert any migration is live/applied.
 test('bilingual new-account audience copy matches the actual migration-source default', async () => {
   const directory=new URL('../supabase/migrations/',import.meta.url);
-  let defaultAudience;
-  for(const file of readdirSync(directory).filter(name=>name.endsWith('.sql')).sort()) {
-    const sql=readFileSync(new URL(file,directory),'utf8').replace(/--[^\n]*/g,'');
-    for(const statement of sql.split(';')) {
-      if(!/\balter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?public\.profiles\b/i.test(statement))continue;
-      const changes=statement.matchAll(/(?:add\s+column\s+default_visibility\s+text\s+not\s+null\s+default|alter\s+column\s+default_visibility\s+set\s+default)\s*'([^']+)'|alter\s+column\s+default_visibility\s+drop\s+default/gi);
-      for(const change of changes)defaultAudience=change[1];
-    }
-  }
+  const defaultAudience=profileAudienceDefault(readdirSync(directory).filter(name=>name.endsWith('.sql')).sort().map(file=>readFileSync(new URL(file,directory),'utf8')));
   assert.ok(['only_me','everyone'].includes(defaultAudience),'Publication review must reconcile any new/absent signup default');
   const sentences={only_me:{en:'New accounts post to Only me by default.',ja:'新しいアカウントでは、食事の公開範囲の初期設定は「自分のみ」です。'},everyone:{en:'New accounts post to Everyone by default.',ja:'新しいアカウントでは、食事の公開範囲の初期設定は「全員」です。'}};
   for(const lang of ['en','ja']) {
@@ -113,4 +112,37 @@ test('bilingual new-account audience copy matches the actual migration-source de
     const other=defaultAudience==='only_me'?'everyone':'only_me';
     assert.ok(!rendered.includes(sentences[other][lang]),'Do not retain a contradictory default sentence');
   }
+});
+
+for(const kind of ['privacy','terms']) for(const lang of ['en','ja']) test(`${kind} actual metadata export follows visible ${lang} query, including link previews`,async()=>{
+  const fixture=documentFixture(lang==='ja'?'en':'ja'),route=fixture.load(`src/app/${kind}/page.tsx`);
+  const metadata=await route.generateMetadata({searchParams:Promise.resolve({lang})});
+  const rendered=await expand(route.default({searchParams:Promise.resolve({lang})}));
+  assert.equal(metadata.title,text(nodes(rendered).find(node=>node.type==='h1')));
+  assert.equal(metadata.description,text(nodes(rendered).find(node=>node.type==='p')));
+  assert.equal(metadata.openGraph.title,metadata.title);
+  assert.equal(metadata.twitter.title,metadata.title);
+  assert.equal(metadata.openGraph.description,metadata.description);
+  assert.equal(metadata.twitter.description,metadata.description);
+});
+for(const [requested,fallback,expected] of [[undefined,'ja','ja'],['invalid','ja','ja'],[['en','ja'],'ja','ja'],[undefined,'fr','en']]) test(`invalid/absent legal query ${JSON.stringify(requested)} uses validated ${fallback} locale`,async()=>{
+  const fixture=documentFixture(fallback),route=fixture.load('src/app/privacy/page.tsx');
+  const metadata=await route.generateMetadata({searchParams:Promise.resolve({lang:requested})});
+  const rendered=await expand(route.default({searchParams:Promise.resolve({lang:requested})}));
+  assert.equal(nodes(rendered).find(node=>node.type==='main').props.lang,expected);
+  assert.equal(metadata.title,text(nodes(rendered).find(node=>node.type==='h1')));
+});
+const priorDefault="alter table public.profiles add column default_visibility text not null default 'only_me';";
+test('later quoted identifiers and block comments override the earlier audience default',()=>{
+ assert.equal(profileAudienceDefault([priorDefault,`/* default 'only_me' */ ALTER /* later */ TABLE "public"."profiles" ALTER COLUMN "default_visibility" SET DEFAULT 'everyone';`]),'everyone');
+});
+test('commented changes do not alter source default',()=>{
+ assert.equal(profileAudienceDefault([priorDefault,`/* ALTER TABLE public.profiles ALTER COLUMN default_visibility SET DEFAULT 'everyone'; */
+-- ALTER TABLE public.profiles ALTER COLUMN default_visibility DROP DEFAULT;`]),'only_me');
+});
+for(const change of ["DROP DEFAULT","SET DEFAULT coalesce('everyone','only_me')","SET DEFAULT 'everyone' || ''","SET DEFAULT 'unsupported'"]) test(`unrecognized later default fails closed: ${change}`,()=>{
+ assert.throws(()=>profileAudienceDefault([priorDefault,`ALTER TABLE "public"."profiles" ALTER COLUMN "default_visibility" ${change};`]),/review|expression/);
+});
+test('dynamic profile DDL requires manual publication review',()=>{
+ assert.throws(()=>profileAudienceDefault([priorDefault,"DO $$ BEGIN ALTER TABLE public.profiles ALTER COLUMN default_visibility SET DEFAULT 'everyone'; END $$;"]),/review/);
 });

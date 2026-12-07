@@ -5,9 +5,10 @@ export type LegalKind = 'privacy' | 'terms';
 type Section = {title: string; paragraphs: string[]};
 type Document = {title: string; introduction: string; sections: Section[]};
 export const legalLocale = (value: string): LegalLocale => value === 'ja' ? 'ja' : 'en';
+export const legalLanguageNames = {en: 'English', ja: '日本語'} as const;
 export const legalLabels = {
-  en: {privacy: 'Privacy policy', terms: 'Terms of use', home: 'Home', navigation: 'Privacy and terms', agreementBefore: 'By joining, you agree to the ', agreementBetween: ' and acknowledge the ', agreementAfter: '.'},
-  ja: {privacy: 'プライバシーポリシー', terms: '利用規約', home: 'ホーム', navigation: 'プライバシーと利用規約', agreementBefore: '登録することで、', agreementBetween: 'に同意し、', agreementAfter: 'を確認したものとします。'},
+  en: {language: 'Language', privacy: 'Privacy policy', terms: 'Terms of use', home: 'Home', navigation: 'Privacy and terms', agreementBefore: 'By joining, you agree to the ', agreementBetween: ' and acknowledge the ', agreementAfter: '.'},
+  ja: {language: '言語', privacy: 'プライバシーポリシー', terms: '利用規約', home: 'ホーム', navigation: 'プライバシーと利用規約', agreementBefore: '登録することで、', agreementBetween: 'に同意し、', agreementAfter: 'を確認したものとします。'},
 } satisfies Record<LegalLocale, Record<string, string>>;
 
 // Code-grounded draft. Publication gaps and review status live in
