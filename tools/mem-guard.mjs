@@ -23,7 +23,8 @@ export function readLoad1() {
 /** Pure assessment for the runner's sequential fallback; no resource IO here. */
 export function resourceSchedule({tabs=1,floorMb,perTabMb,maxLoad,haveMb,load}) {
   const needMb = floorMb + tabs * perTabMb;
-  const overloaded = haveMb == null || load == null || haveMb < needMb || load > maxLoad;
+  const finite = [tabs,floorMb,perTabMb,maxLoad,haveMb,load,needMb].every(Number.isFinite);
+  const overloaded = !finite || haveMb < needMb || load > maxLoad;
   return {needMb,haveMb,load,recommendedTabs:overloaded?1:Math.max(1,tabs),overloaded};
 }
 

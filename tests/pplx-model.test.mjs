@@ -18,3 +18,11 @@ test('missing model proof and short-slug collisions remain failures',()=>{
 test('existing model labels keep normalization and long-slug matching behavior',()=>{
  assert.equal(sameModel('GPT-5.1','gpt51'),true);assert.equal(sameModel('Claude Sonnet 4.5','claudesonnet45'),true);assert.equal(sameModel('Google Gemini 2.5 Pro','gemini25pro'),true);
 });
+test('the exact Neon alias rejects longer request slugs in either direction',()=>{
+ for(const slug of ['geminineonpro','geminineonlite','futuregeminineon','geminineon-v2']){
+  for(const label of ['Gemini 4 Neon','geminineon']){
+   assert.equal(sameModel(label,slug),false,`${label} / ${slug}`);
+   assert.equal(sameModel(slug,label),false,`${slug} / ${label}`);
+  }
+ }
+});

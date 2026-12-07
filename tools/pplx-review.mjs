@@ -113,7 +113,7 @@ function claimReview(prUrl, headAt) {
   const comments = Array.isArray(pages) ? pages.flat() : [];
   const now = Date.now();
   for (const c of comments) {
-    const first = String(c.body ?? "").split("\n")[0];
+    const first = String(c.body ?? "").split(/\r?\n/)[0];
     if (first.startsWith("Review in progress: PPLX") && now - Date.parse(c.created_at) < CLAIM_FRESH_MS && !force) {
       console.error(`Prior review claim observed (${c.created_at}); it is not an owner work gate.`);
     }
@@ -625,12 +625,27 @@ async function runBatchMode({ urls, outDir }) {
   const schedule = assertMemory({ tabs: urls.length });
   if (schedule.recommendedTabs < urls.length || urls.length > MAX_TABS) {
     let exitCode = 0;
-    for (const prUrl of urls) {
-      const headAt = headShaForUrl(prUrl);
-      const out = join(outDir, `${captureBasename(prUrl, headAt)}.md`);
-      const result = spawnSync(process.execPath,
-        [RUNNER_PATH, prUrl, headAt, out], { stdio: "inherit", env: process.env });
-      exitCode = Math.max(exitCode, result.status ?? 2);
+    for (const [index, prUrl] of urls.entries()) {
+      let headAt;
+      try {
+        if (!prNumberFromUrl(prUrl)) throw new ReviewPreflightError(`not a GitHub PR URL: ${prUrl}`, 2);
+        headAt = headShaForUrl(prUrl);
+        const out = join(outDir, `${captureBasename(prUrl, headAt)}.md`);
+        const result = spawnSync(process.execPath,
+          [RUNNER_PATH, prUrl, headAt, out], { stdio: "inherit", env: process.env });
+        if (result.error) throw result.error;
+        exitCode = Math.max(exitCode, result.status ?? 2);
+      } catch (error) {
+        exitCode = Math.max(exitCode, error.exitCode ?? 2);
+        console.error(`${prUrl}: ${error}`);
+        try {
+          writeCapture(join(outDir, `mfa-pplx-batch-item-${index + 1}-preflight.md`),
+            `Evidence: PPLX batch preflight failed; no review request submitted\nRequested PR: ${prUrl}\nRequested source head: ${headAt || "unknown"}`,
+            String(error));
+        } catch (captureError) {
+          console.error(`capture write failed: ${captureError}`);
+        }
+      }
     }
     await shutdownAll(exitCode);
     return;
@@ -646,7 +661,7 @@ async function runBatchMode({ urls, outDir }) {
   };
 
   try {
-    const pendingUrls = [];
+    const pendingReviews = [];
     for (const prUrl of urls) {
       const num = prNumberFromUrl(prUrl);
       if (!num) {
@@ -659,14 +674,12 @@ async function runBatchMode({ urls, outDir }) {
       const existing = claimReview(prUrl, headAt);
       if (existing) {
         writeReusedReceipt(join(outDir, `${captureBasename(prUrl, headAt)}.md`), headAt, existing);
-      } else pendingUrls.push(prUrl);
+      } else pendingReviews.push({ prUrl, headAt });
     }
-    urls = pendingUrls;
-    if (!urls.length) { await shutdownAll(0); return; }
-    assertMemory({ tabs: urls.length });
+    if (!pendingReviews.length) { await shutdownAll(0); return; }
+    assertMemory({ tabs: pendingReviews.length });
     await connectBiDi();
-    for (const prUrl of urls) {
-      const headAt = headShaForUrl(prUrl);
+    for (const { prUrl, headAt } of pendingReviews) {
       requireCurrentHead(prUrl, headAt);
       const outPath = join(outDir, `${captureBasename(prUrl, headAt)}.md`);
       assertMemory({ tabs: 1 });

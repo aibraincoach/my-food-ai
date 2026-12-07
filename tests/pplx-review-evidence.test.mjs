@@ -45,3 +45,10 @@ test('the actual answer-model parser preserves the answering label and mismatche
  const wrong=context.answerModelOf('Complete review\nAsk a follow-up\nGPT-5.1');assert.equal(wrong,'GPT-5.1');assert.equal(sameModel(wrong,'geminineon'),false);
  assert.equal(context.answerModelOf('Complete review without model footer'),'');
 });
+test('CRLF completed receipts are reused with every original byte preserved',()=>{
+ const original=body.replaceAll('\n','\r\n'),f=load([{body:original}]);
+ const receipt=f.context.claimReview(url,head);assert.equal(receipt.body,original);assert.equal(f.posts.length,0);
+ f.context.writeReusedReceipt('/capture',head,receipt);assert.equal(f.captures[0][2],original);
+ assert.ok(f.captures[0][1].includes('no new request submitted'));
+ const stale=load([{body:original.replaceAll(head,other)}]);assert.equal(stale.context.claimReview(url,head),undefined);assert.equal(stale.posts.length,1);
+});
