@@ -1,3 +1,4 @@
+import {reportedShareFailure} from './diagnostics';
 import 'server-only';
 const enc=new TextEncoder();
 const encode=(bytes:Uint8Array)=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
@@ -26,7 +27,11 @@ export function createShareCrypto(source:string){
     const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(iv),additionalData:enc.encode(postId),tagLength:128},aes,decode(data));const secret=new TextDecoder('utf-8',{fatal:true}).decode(bytes);if(!/^[A-Za-z0-9]{22}$/.test(secret))throw new Error();return secret;
    }catch{throw new Error('Shared link could not be decrypted.');}
   },
-  async linkAddressHash(address:string){const key=(await derived()).address;return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(address))),byte=>byte.toString(16).padStart(2,'0')).join('');}
+  async linkAddressHash(address:string){
+   let prepared=false;
+   try{const key=(await derived()).address;prepared=true;return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(address))),byte=>byte.toString(16).padStart(2,'0')).join('');}
+   catch{throw reportedShareFailure('key',typeof source!=='string'||source.length<32?'not_configured':prepared?'AddressHashError':'KeyDerivationError');}
+  }
  };
 }
 let current:ReturnType<typeof createShareCrypto>|undefined;
