@@ -17,3 +17,9 @@ test('owner sets, changes and clears with private no-store responses; no target 
 test('unapplied schema and rejected DB writes fail closed without retries',async()=>{
  for(const [code,status]of[['23514',400],['42883',503],['42501',403],['P0002',404]]){const f=fixture({rpcError:{code}});assert.equal((await f.api.PATCH(request({display_name:'Name'}))).status,status);assert.equal(f.calls.length,1);}
 });
+
+test('all fourteen internal bidi/separator characters return400 before any RPC',async()=>{
+ const f=fixture();
+ for(const point of [0x061c,0x200e,0x200f,0x202a,0x202b,0x202c,0x202d,0x202e,0x2066,0x2067,0x2068,0x2069,0x2028,0x2029])assert.equal((await f.api.PATCH(request({display_name:'A'+String.fromCodePoint(point)+'B'}))).status,400);
+ assert.equal(f.calls.length,0);
+});

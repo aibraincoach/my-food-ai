@@ -53,7 +53,7 @@ end$$;
 
 alter table public.profiles add column display_name text;
 alter table public.profiles add constraint profiles_display_name_valid check (
- display_name is null or (char_length(display_name) between 1 and 80 and display_name collate "C" !~ U&'[\0001-\001f\007f-\009f]')
+ display_name is null or (char_length(display_name) between 1 and 80 and display_name collate "C" !~ U&'[\0001-\001f\007f-\009f\061c\200e-\200f\202a-\202e\2066-\2069\2028\2029]')
 );
 create function public.normalize_profile_display_name() returns trigger
 language plpgsql set search_path=public,pg_temp as $$

@@ -4,7 +4,7 @@ export function parseDisplayName(value:unknown):{ok:true;value:string|null}|{ok:
  if(value===null)return {ok:true,value:null};
  if(typeof value!=='string')return {ok:false};
  const name=value.trim();
- if([...name].length>DISPLAY_NAME_MAX_LENGTH||/[\u0000-\u001f\u007f-\u009f]/.test(name))return {ok:false};
+ if([...name].length>DISPLAY_NAME_MAX_LENGTH||/[\u0000-\u001f\u007f-\u009f\u061c\u200e-\u200f\u202a-\u202e\u2066-\u2069\u2028\u2029]/.test(name))return {ok:false};
  return {ok:true,value:name||null};
 }
 export function storedDisplayName(value:unknown):value is string|null{
