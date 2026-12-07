@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {sameModel} from '../tools/pplx-model.mjs';
 
 const source=readFileSync(new URL('../tools/pplx-review.mjs',import.meta.url),'utf8');
 const MODEL_BUTTON=source.match(/const MODEL_BUTTON = `(.*)`;/)[1];
@@ -31,8 +32,11 @@ test('a generic picker is not changed, and the request names the model in the re
  assert.match(source,/model taken from the request: \$\{modelPref \|\| "MISSING"\}/);
 });
 
-// The runner is a command, so its two pure functions are read from its source rather than imported.
-const pure=new Function(['normModel','sameModel','answerModelOf'].map(name=>source.match(new RegExp(`^(?:const ${name} = .*;|function ${name}\\([^]*?\\n\\})$`,'m'))[0]).join('\n')+'\nreturn {sameModel,answerModelOf};')();
+// Import the comparison helper from its real module; the CLI only imports it.
+// Extract only the remaining pure page parser without executing the command.
+const answerParser=source.match(/^function answerModelOf\([^]*?\n\}/m);
+assert.ok(answerParser,'the CLI must retain its answer-model parser');
+const pure={sameModel,answerModelOf:new Function(answerParser[0]+'\nreturn answerModelOf;')()};
 
 test('the model in the answer\'s follow-up box must agree with the request',()=>{
  const page=model=>`Answer text\nLinks\n\nAsk a follow-up\nSearch\nComputer\n${model}\n`;

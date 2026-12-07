@@ -224,13 +224,11 @@ async function pointerClick(context, elementExpression) {
 }
 
 async function closeTabContext(context) {
-  if (!context || !ws || ws.readyState !== 1) return;
+  if (!openTabContexts.has(context)) throw new Error("Cannot close a context not owned by this run");
+  if (!ws || ws.readyState !== 1) throw new Error(`Close unconfirmed for owned context ${context}: connection unavailable`);
+  await send("browsingContext.close", { context }, CLOSE_TIMEOUT_MS);
+  // Retain ownership on rejection/timeout so shutdown can retry and report it.
   openTabContexts.delete(context);
-  try {
-    await send("browsingContext.close", { context }, CLOSE_TIMEOUT_MS);
-  } catch {
-    /* ignore */
-  }
 }
 
 async function endSession() {
@@ -246,11 +244,17 @@ async function endSession() {
 async function shutdownAll(code) {
   const hardExit = setTimeout(() => {
     console.error(`hard exit after ${HARD_EXIT_MS / 1000}s: tab close or session end hung`);
-    process.exit(code);
+    process.exit(Math.max(code, 2));
   }, HARD_EXIT_MS);
   for (const context of [...openTabContexts]) {
-    await closeTabContext(context);
+    try {
+      await closeTabContext(context);
+    } catch (error) {
+      code = Math.max(code, 2);
+      console.error(`Owned context cleanup unconfirmed (${context}): ${error}`);
+    }
   }
+  if (openTabContexts.size) code = Math.max(code, 2);
   await endSession();
   try {
     ws?.close();
@@ -604,7 +608,18 @@ async function runSingleMode({ prUrl, headAt, out }) {
     const context = await openTab();
     const tab = makeTabState({ context, prUrl, headAt, outPath: out });
     const code = await runSingleReview(tab);
-    await closeTabContext(context);
+    try {
+      await closeTabContext(context);
+    } catch (error) {
+      console.error(`Owned context cleanup unconfirmed (${context}): ${error}`);
+      try {
+        writeCapture(`${out}.cleanup.md`, `Evidence: PPLX owned context close unconfirmed\nRequested PR: ${prUrl}\nRequested source head: ${headAt}\nReview result before cleanup: ${code}`, String(error));
+      } catch (captureError) {
+        console.error(`cleanup capture write failed: ${captureError}`);
+      }
+      await shutdownAll(Math.max(code, 2));
+      return;
+    }
     await shutdownAll(code);
   } catch (e) {
     const code = e.exitCode ?? 2;
@@ -667,6 +682,21 @@ async function runBatchMode({ urls, outDir }) {
         String(error));
     } catch (captureError) {
       console.error(`capture write failed: ${captureError}`);
+    }
+  };
+  const closeOwnedTab = async (tab) => {
+    try {
+      await closeTabContext(tab.context);
+    } catch (error) {
+      exitCode = Math.max(exitCode, 2);
+      try {
+        writeCapture(`${tab.outPath}.cleanup.md`,
+          `Evidence: PPLX owned context close unconfirmed\nRequested PR: ${tab.prUrl}\nRequested source head: ${tab.headAt}\nReview submitted: ${Boolean(tab.submitted)}\nOwned context: ${tab.context}`,
+          String(error));
+      } catch (captureError) {
+        console.error(`cleanup capture write failed: ${captureError}`);
+      }
+      throw error; // Do not submit or replace work under an unconfirmed reduction.
     }
   };
   const reviewWave = async (tabs) => {
@@ -785,12 +815,12 @@ async function runBatchMode({ urls, outDir }) {
         // contexts, retaining the original claim/head pair for a later wave.
         while (tabs.length > capacity) {
           const tab = tabs.pop();
-          await closeTabContext(tab.context);
+          await closeOwnedTab(tab);
           pendingReviews.unshift({ index: tab.index, prUrl: tab.prUrl, headAt: tab.headAt });
         }
         if (tabs.length) await reviewWave(tabs);
       } finally {
-        for (const tab of tabs) await closeTabContext(tab.context);
+        for (const tab of tabs) await closeOwnedTab(tab);
       }
     }
     await shutdownAll(exitCode);
