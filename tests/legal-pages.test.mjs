@@ -96,7 +96,7 @@ for (const lang of ['en', 'ja']) test(`privacy ${lang} distinguishes audience na
   } else {
     assert.doesNotMatch(rendered, /リアクション/);
     assert.match(rendered, /フォロー、フォローリクエスト、公開範囲、共有リンクの設定/);
-    assert.match(rendered, /フィードバック/);
+    assert.match(rendered, /保存した食事や推定値への評価も保存されます/);
     assert.match(rendered, /食事の公開範囲を狭めても、有効な共有リンクは無効になりません/);
     assert.match(rendered, /食事の共有設定でリンクをオフにするか、新しいリンクに置き換えてください/);
     assert.match(rendered, /食事を削除すると、そのリンクは永久に無効になります。食事を復元しても、リンクは復元されません/);
