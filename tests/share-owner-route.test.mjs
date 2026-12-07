@@ -3,7 +3,7 @@ import test from'node:test';import assert from'node:assert/strict';import vm fro
 const postId='11111111-1111-4111-8111-111111111111',ownerId='22222222-2222-4222-8222-222222222222',origin='https://noexcusesfoodapp.tech',secret='A'.repeat(22);
 function compiled(path){return ts.transpileModule(readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;}
 async function fixture({user=ownerId,owns=true,enabled=true,wrongCipher=false,wrongHash=false,writeResult=true,environment={}}={}){
- const events=[],calls=[],env={NODE_ENV:'production',...environment,MEAL_SHARE_KEYS:JSON.stringify({active:'v1',keys:{v1:randomBytes(32).toString('base64url')}})},crypt={},cap={};
+ const events=[],calls=[],env={NODE_ENV:'production',...environment,SUPABASE_SECRET_KEY:randomBytes(32).toString('base64url')},crypt={},cap={};
  const globals={crypto:webcrypto,TextEncoder,TextDecoder,Uint8Array,btoa,atob,process:{env}};
  vm.runInNewContext(compiled('../src/lib/sharing/link-crypto.ts'),{...globals,exports:crypt,require(name){if(name==='@/lib/cancellation')return cancellationModule;if(name==='server-only')return{};throw Error(name);}});
  vm.runInNewContext(compiled('../src/lib/sharing/capability.ts'),{...globals,exports:cap,require(name){if(name==='@/lib/cancellation')return cancellationModule;if(name==='server-only')return{};if(name==='./link-crypto')return crypt;throw Error(name);}});
