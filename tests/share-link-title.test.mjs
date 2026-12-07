@@ -22,13 +22,13 @@ function nodes(node){if(!node||typeof node!=='object')return[];if(Array.isArray(
 for(const [caption,names,wanted]of[['',[],'No Excuses Food App'],[' ',['',' '],'No Excuses Food App'],['',['Rice'],'Rice']])test(`redacted caption yields nonempty page and OG title: ${JSON.stringify(names)}`,async()=>{const page=fixture(caption,names),params=Promise.resolve({secret:'testsecret'}),metadata=await page.generateMetadata({params});assert.equal(metadata.title,wanted);assert.equal(metadata.openGraph.title,wanted);assert.equal(metadata.twitter.title,wanted);const tree=await expand(page.default({params}));assert.equal(nodes(tree).find(n=>n.type==='h1').props.children,wanted);});
 
 for(const locale of ['en','ja'])for(const showName of [false,true])test(`shared-link author follows reader language and name visibility: ${locale}, name ${showName?'shown':'hidden'}`,async()=>{
- for(const caption of ['Lunch','Lunch by the river — by']){
-  const handle='sample_reader',avatarUrl='https://example.test/avatar.png',page=fixture(caption,['Rice'],{locale,showName,handle,avatarUrl}),params=Promise.resolve({secret:'testsecret'});
+ for(const caption of ['Lunch','Lunch by the river — by'])for(const handle of ['sample_reader','@sample_reader']){
+  const avatarUrl='https://example.test/avatar.png',page=fixture(caption,['Rice'],{locale,showName,handle,avatarUrl}),params=Promise.resolve({secret:'testsecret'});
   const metadata=await page.generateMetadata({params}),tree=await expand(page.default({params})),rendered=nodes(tree);
   assert.equal(rendered.find(node=>node.type==='h1').props.children,caption);
   assert.equal(metadata.title,caption);assert.equal(metadata.openGraph.title,caption);assert.equal(metadata.twitter.title,caption);
   const author=rendered.filter(node=>node.type==='span'),avatars=rendered.filter(node=>node.type==='img'&&node.props.src===avatarUrl);
-  assert.deepEqual(author.map(node=>node.props.children),showName?[locale==='en'?'by @sample_reader':'sample_readerさんの食事']:[]);
+  assert.deepEqual(author.map(node=>node.props.children),showName?[locale==='en'?'by '+handle:handle+'さんの食事']:[]);
   assert.equal(avatars.length,showName?1:0);
  }
 });
