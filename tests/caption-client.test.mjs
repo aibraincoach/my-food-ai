@@ -4,13 +4,13 @@ import {captureEnglish} from './fixtures/capture-wording.mjs';
 import {updateCaption} from '../src/lib/posts/caption-client.ts';
 
 test('successful caption update refreshes the existing record without new-post side effects',async()=>{
- const events=new EventTarget();let notificationEnrollments=0,readinessStarts=0;const refreshed=[];const requests=[];
+ const events=new EventTarget();let notificationEnrollments=0,readinessStarts=0;const refreshed=[],patches=[];const requests=[];
  events.addEventListener('post-created',()=>{notificationEnrollments++;readinessStarts++});
- events.addEventListener('post-updated',event=>refreshed.push(event.detail.id));
+ events.addEventListener('post-updated',event=>{refreshed.push(event.detail.id);patches.push(event.detail.patch);});
  const request=async(url,init)=>{requests.push({url,method:init.method,body:JSON.parse(init.body)});return new Response('{}',{status:200})};
  await updateCaption('post-id','two eggs',request,events);
  assert.deepEqual(requests,[{url:'/api/posts/post-id/caption',method:'PATCH',body:{caption:'two eggs'}}]);
- assert.deepEqual(refreshed,['post-id']);assert.equal(notificationEnrollments,0);assert.equal(readinessStarts,0);
+ assert.deepEqual(refreshed,['post-id']);assert.deepEqual(patches,[{caption:'two eggs'}]);assert.equal(notificationEnrollments,0);assert.equal(readinessStarts,0);
 });
 test('failed save and invalid text dispatch no refresh or enrollment event',async()=>{
  const events=new EventTarget();let emitted=0,requests=0;

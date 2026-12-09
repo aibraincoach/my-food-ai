@@ -1,5 +1,6 @@
 import {optionalRead} from './optional-read';
 import {ownerLinkStatuses} from '@/lib/sharing/owner-status';
+import {encodeCollectionCursor,type CollectionCursor} from './collection-cursor';
 import {smallFeedPhotoUrl} from '@/lib/posts/feed-photo-url';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireStoredNutrition, sumNutrition, type NutritionRow } from "@/lib/nutrition/totals";
@@ -54,36 +55,46 @@ async function gridNutrition(db: SupabaseClient, postIds: string[]): Promise<Map
   }
 }
 
-// The session client preserves RLS. Photo thumbnails use stable sized URLs;
-// ready posts without a photo render current calculated nutrition in the client.
-export async function getProfileGrid(db: SupabaseClient, userId: string): Promise<GridPost[]> {
-  const posts: GridPost[] = [];
-  for (let offset = 0;; offset += 100) {
-    const { data, error } = await db.from("posts").select("id,caption,visibility,status,eaten_at,created_at,post_media(id,photo_secret,position,storage_path,kind)").is("deleted_at", null)
-      .eq("user_id", userId).order("eaten_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + 99);
-    if (error) throw new Error("Profile posts could not be loaded.");
-    const rows = (data ?? []) as unknown as GridRow[];
-    const links=await optionalRead('link-status',()=>ownerLinkStatuses(db,userId,rows.map(row=>({id:row.id,user_id:userId}))),new Map<string,boolean>());
-    const photos = new Map<string, string>();
-    for (const row of rows) {
-      const photo = [...row.post_media].filter(media => media.kind === "photo").sort((a, b) => a.position - b.position)[0];
-      const url = photo && smallFeedPhotoUrl(userId, row.id, photo.id, row.visibility==='everyone'?photo.photo_secret:null);
-      if (url) photos.set(row.id, url);
-    }
-    const needsNutrition = rows.filter(row => row.status === "ready" && !photos.has(row.id)).map(row => row.id);
-    const nutrition = await gridNutrition(db, needsNutrition);
-    const drinkIds = new Set<string>();
-    if (needsNutrition.length) {
-      const { data: drinks, error: drinkError } = await db.from("intake_logs").select("post_id").in("post_id", needsNutrition);
-      if (drinkError) throw new Error("Profile drink records could not be read.");
-      for (const drink of drinks ?? []) if (drink.post_id) drinkIds.add(drink.post_id);
-    }
-    for (const row of rows) {
-      const items = nutrition.get(row.id) ?? [];
-      posts.push({ shared_by_link:links.get(row.id)??false,...(row.visibility?{visibility:row.visibility}:{}),id: row.id, caption: row.caption, status: row.status, eaten_at: row.eaten_at, created_at: row.created_at,
-        photoUrl: photos.get(row.id) ?? null, items, isDrink: drinkIds.has(row.id),
-        calories: row.status === "ready" && nutrition.has(row.id) ? sumNutrition(items).calories : null });
-    }
-    if (rows.length < 100) return posts;
-  }
+export const PROFILE_PAGE_SIZE=24;
+export type GridPage={posts:GridPost[];next:string|null};
+function gridQuery(db:SupabaseClient,userId:string,cursor?:CollectionCursor){
+ let query=db.from('posts').select('id,caption,visibility,status,eaten_at,created_at,post_media(id,photo_secret,position,storage_path,kind)').is('deleted_at',null)
+  .eq('user_id',userId).order('eaten_at',{ascending:false}).order('id',{ascending:false});
+ if(cursor)query=query.or(`eaten_at.lt.${cursor.at},and(eaten_at.eq.${cursor.at},id.lt.${cursor.id})`);
+ return query;
+}
+async function gridRows(db:SupabaseClient,userId:string,rows:GridRow[]):Promise<GridPost[]>{
+ const links=await optionalRead('link-status',()=>ownerLinkStatuses(db,userId,rows.map(row=>({id:row.id,user_id:userId}))),new Map<string,boolean>());
+ const photos=new Map<string,string>();
+ for(const row of rows){const photo=[...row.post_media].filter(media=>media.kind==='photo').sort((a,b)=>a.position-b.position)[0];const url=photo&&smallFeedPhotoUrl(userId,row.id,photo.id,row.visibility==='everyone'?photo.photo_secret:null);if(url)photos.set(row.id,url);}
+ const needsNutrition=rows.filter(row=>row.status==='ready'&&!photos.has(row.id)).map(row=>row.id);
+ const nutrition=await gridNutrition(db,needsNutrition),drinkIds=new Set<string>();
+ if(needsNutrition.length){const{data,error}=await db.from('intake_logs').select('post_id').in('post_id',needsNutrition);if(error)throw Error('Profile drink records could not be read.');for(const drink of data??[])if(drink.post_id)drinkIds.add(drink.post_id);}
+ return rows.map(row=>{const items=nutrition.get(row.id)??[];return{shared_by_link:links.get(row.id)??false,...(row.visibility?{visibility:row.visibility}:{}),id:row.id,caption:row.caption,status:row.status,eaten_at:row.eaten_at,created_at:row.created_at,photoUrl:photos.get(row.id)??null,items,isDrink:drinkIds.has(row.id),calories:row.status==='ready'&&nutrition.has(row.id)?sumNutrition(items).calories:null};});
+}
+// One owner-scoped keyset page. The lookahead is never enriched or serialized.
+export async function getProfileGrid(db:SupabaseClient,userId:string,cursor?:CollectionCursor):Promise<GridPage>{
+ const{data,error}=await gridQuery(db,userId,cursor).limit(PROFILE_PAGE_SIZE+1);if(error)throw Error('Profile posts could not be loaded.');
+ const rows=(data??[])as unknown as GridRow[],visible=rows.slice(0,PROFILE_PAGE_SIZE),last=visible.at(-1);
+ return{posts:await gridRows(db,userId,visible),next:rows.length>PROFILE_PAGE_SIZE&&last?encodeCollectionCursor({at:last.eaten_at,id:last.id}):null};
+}
+// About shows one row of recent meals; it does not load the client paginator.
+export async function getProfilePreview(db:SupabaseClient,userId:string):Promise<GridPost[]>{
+ const{data,error}=await gridQuery(db,userId).limit(3);if(error)throw Error('Profile posts could not be loaded.');return gridRows(db,userId,(data??[])as unknown as GridRow[]);
+}
+
+// A readiness row contains only posts columns. Re-enrich one owned tile rather
+// than substituting that row for its joined media and nutrition DTO.
+export async function getProfileGridPost(db:SupabaseClient,userId:string,id:string):Promise<GridPost|null>{
+ const{data,error}=await gridQuery(db,userId).eq('id',id).limit(1);
+ if(error)throw Error('Profile post could not be loaded.');
+ return (await gridRows(db,userId,(data??[])as unknown as GridRow[]))[0]??null;
+}
+
+// SocialSettings applies to every owned undeleted meal, not just this page or
+// social_counts' ready-only subset. Preserve the old full-grid count semantics.
+export async function getProfileGridCount(db:SupabaseClient,userId:string):Promise<number>{
+ const{count,error}=await db.from('posts').select('id',{count:'exact',head:true}).is('deleted_at',null).eq('user_id',userId);
+ if(error||!Number.isSafeInteger(count)||count===null||count<0)throw Error('Profile meal count could not be read.');
+ return count;
 }

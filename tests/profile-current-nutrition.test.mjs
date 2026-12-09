@@ -16,7 +16,7 @@ function fixture({signFails=false}={}){
    const filters=[];let offset=0,upper=199,columns='';
    const chain={
     select(value){columns=value;return chain},is(k,v){filters.push([k,v]);return chain},eq(k,v){filters.push([k,v]);return chain},order(){return chain},
-    in(k,v){filters.push([k,v]);return chain},range(a,b){offset=a;upper=b;return chain},
+    limit(n){upper=n-1;return chain},in(k,v){filters.push([k,v]);return chain},range(a,b){offset=a;upper=b;return chain},
     then(resolve){
      calls.push({table,filters,columns});
      const result=table==='posts'?posts:table==='current_post_items'?items.filter(x=>filters.find(([k])=>k==='post_id')[1].includes(x.post_id)):table==='item_nutrition'?rows.filter(x=>filters.find(([k])=>k==='post_item_id')[1].includes(x.post_item_id)):table==='intake_logs'?[{post_id:'drink'}]:[];
@@ -32,7 +32,7 @@ function fixture({signFails=false}={}){
  return {db,calls};
 }
 test('caption-only grid uses current known nutrition and identifies omissions, never old card pixels',async()=>{
- const {db,calls}=fixture();const posts=await getProfileGrid(db,owner);const meal=posts.find(p=>p.id==='meal');
+ const {db,calls}=fixture();const {posts}=await getProfileGrid(db,owner);const meal=posts.find(p=>p.id==='meal');
  assert.equal(meal.photoUrl,null);assert.equal(meal.calories,257.6);assert.deepEqual(new Set(nutritionGaps(sumNutrition(meal.items)).map(gap=>gap.name)),new Set(['coffee']));
  assert.ok(sumNutrition(meal.items).missing.fibre_g.includes('toast'));
  assert.equal(meal.items.length,2);assert.equal(posts.find(p=>p.id==='drink').isDrink,true);
@@ -42,11 +42,11 @@ test('caption-only grid uses current known nutrition and identifies omissions, n
  assert.deepEqual(calls.find(c=>c.table==='posts').filters,[['deleted_at',null],['user_id',owner]]);
 });
 test('missing media identity uses current nutrition fallback instead of old generated card',async()=>{
- const {db}=fixture({signFails:true});const posts=await getProfileGrid(db,owner);const post=posts.find(p=>p.id===photoPost);assert.equal(post.photoUrl,null);assert.equal(post.calories,130);assert.equal(sumNutrition(post.items).calories,130);
+ const {db}=fixture({signFails:true});const {posts}=await getProfileGrid(db,owner);const post=posts.find(p=>p.id===photoPost);assert.equal(post.photoUrl,null);assert.equal(post.calories,130);assert.equal(sumNutrition(post.items).calories,130);
 });
 
 test('complete Profile rows retain their stored created time for the readiness window cutoff',async()=>{
- const {db,calls}=fixture();const posts=await getProfileGrid(db,owner);
+ const {db,calls}=fixture();const {posts}=await getProfileGrid(db,owner);
  assert.ok(calls.find(call=>call.table==='posts').columns.includes('created_at'));
  assert.ok(posts.every(post=>post.created_at==='2026-10-31T07:00:00Z'));
 });

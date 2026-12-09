@@ -13,9 +13,20 @@ test('saved photo thumbnails use stable identities while result cards retain sig
    if(url.pathname.endsWith('/object/sign/media')){const paths=JSON.parse(init.body).paths;signed.push(...paths);return Response.json(paths.map(path=>({path,signedURL:'/signed/'+path})));}
    throw Error('Unexpected '+url.pathname);
   }}});
-  const rows=await listSaved(db,owner);
+  const {meals:rows}=await listSaved(db,owner);
   assert.equal(rows[0].thumbnail,`/api/media/feed/${owner}/${post}/${media}/v2.webp`);
-  if(secret)assert.equal(rows[0].thumbnail.includes(secret),false,'Saved owner view never publishes a photo capability');
+  if(secret){assert.equal(rows[0].thumbnail.includes(secret),false,'Saved owner view never publishes a photo capability');assert.equal(JSON.stringify(rows).includes(secret),false,'PageDTO exposes no photo capability field');}
   assert.deepEqual(signed,[`${owner}/card-post/card.png`]);assert.match(rows[1].thumbnail,/signed/);
  }
+});
+
+test('paged Saved omits a foreign thumbnail without signing it or hiding the saved meal',async()=>{
+ let signed=0;
+ const db=createClient('https://fixture.invalid','offline',{global:{fetch:async(input)=>{
+  const url=new URL(input instanceof Request?input.url:String(input));
+  if(url.pathname.endsWith('/saved_meals'))return Response.json([{id:'saved',source_post_id:post}]);
+  if(url.pathname.endsWith('/post_media'))return Response.json([{id:media,post_id:post,kind:'card',storage_path:'different-owner/card.png'}]);
+  signed++;throw Error('Foreign media must not be signed');
+ }}});
+ const page=await listSaved(db,owner);assert.equal(page.meals.length,1);assert.equal(page.meals[0].thumbnail,null);assert.equal(JSON.stringify(page).includes('different-owner'),false);assert.equal(signed,0);
 });

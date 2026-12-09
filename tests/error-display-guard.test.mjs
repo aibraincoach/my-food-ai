@@ -1,3 +1,4 @@
+import * as savedReadiness from '../src/lib/posts/saved-readiness.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -63,19 +64,19 @@ for(const locale of['en','ja'])for(const code of['route_ac6a88b19530','route_unk
   if(name==='next-intl')return{useTranslations:tr};
   if(name==='next/navigation')return{useRouter:()=>({}),usePathname:()=> '/'};
   if(name==='@/i18n/failure-messages')return{useFailureMessages:()=>tf};
-  if(name==='@/lib/posts/capture-failure')return failures;
+  if(name==='@/lib/posts/capture-failure')return failures;if(name==='@/lib/posts/saved-readiness')return savedReadiness;
   if(name==='@/i18n/display-error')return displayErrors;
   if(name==='@/lib/posts/upload-manager')return{uploadManager:{}};
   if(name==='./SavedMealsSheet')return{default:sheet};
   return new Proxy({}, {get:()=>()=>null});
  };
- vm.runInNewContext(source,{module:loaded,exports:loaded.exports,require,fetch:async url=>{requested=url;return{ok:false,json:async()=>code===undefined?{}:{message_code:code}};},window:{addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener(){}}});
+ vm.runInNewContext(source,{module:loaded,exports:loaded.exports,require,AbortController,URLSearchParams,fetch:async url=>{requested=url;return{ok:false,json:async()=>code===undefined?{}:{message_code:code}};},window:{addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener(){}}});
  const component=loaded.exports.default;
  component();for(const effect of effects)effect();mounted=true;
  assert.ok(listeners.has('open-saved'));listeners.get('open-saved')();
  await new Promise(resolve=>setImmediate(resolve));index=0;
  const tree=component(),saved=tree.props.children[0];
- assert.equal(requested,'/api/saved');assert.equal(saved.props.open,true);
+ assert.equal(requested,'/api/saved?q=');assert.equal(saved.props.open,true);
  const expected=code==='route_ac6a88b19530'?messages.api[code]:code===undefined?messages.api.error_0795a0b4a0a6:messages.api.unknownFailure;
  assert.equal(saved.props.error,expected);assert.ok(!/route_|error_/.test(saved.props.error));
 });
