@@ -30,7 +30,8 @@ export default function PostCreatedListeners(){
   if(!notice)return;const frame=requestAnimationFrame(()=>{
    const status=root.current?.querySelector<HTMLElement>('[role="status"]'),modal=activeModalPanel();
    const rect=status?.getBoundingClientRect(),hit=rect?document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2):null;
-   const visible=!!status&&!!rect&&!status.closest('[inert],[hidden],[aria-hidden="true"]')&&!!status.getClientRects().length&&(!modal||modal.contains(status))&&getComputedStyle(status).visibility!=='hidden'&&!!hit&&status.contains(hit)&&rect.top>=0&&rect.bottom<=innerHeight;
+   const viewTop=window.visualViewport?.offsetTop??0,viewBottom=viewTop+(window.visualViewport?.height??innerHeight);
+   const visible=!!status&&!!rect&&!status.closest('[inert],[hidden],[aria-hidden="true"]')&&!!status.getClientRects().length&&(!modal||modal.contains(status))&&getComputedStyle(status).visibility!=='hidden'&&!!hit&&status.contains(hit)&&rect.top>=viewTop&&rect.bottom<=viewBottom;
    const pending=[...waiters.current];waiters.current.clear();
    for(const waiter of pending){waiter.release();if(visible)waiter.shown();else waiter.failed();}
   });return()=>cancelAnimationFrame(frame);

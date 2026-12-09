@@ -164,3 +164,14 @@ for(const consume of ['preventDefault','stopPropagation','composition','unhandle
  }finally{release();}
  assert.equal(h.main.inert,false);assert.equal(h.document.activeElement,h.trigger);
 });
+
+test('notice host uses a rendered modal before its focus effect registers without moving focus',()=>{
+ const h=page();h.panel.setAttribute('role','dialog');h.panel.setAttribute('aria-modal',true);
+ assert.equal(h.lib.activeModalPanel(),h.panel);assert.equal(h.document.activeElement,h.trigger);
+ const session=h.lib.openModalFocus(h.panel,{trigger:h.trigger,boundary:h.portal,onDismiss(){}});
+ const inner=new h.Element('div',h.panel,{role:'dialog','aria-modal':true});
+ assert.equal(h.lib.activeModalPanel(),inner,'new inner modal is the announcement boundary before registration');
+ assert.equal(h.document.activeElement,h.trigger,'host lookup does not change focus');
+ inner.visible=false;assert.equal(h.lib.activeModalPanel(),h.panel,'hidden inner dialog is not a notice host');
+ session.release();h.panel.connected=false;assert.equal(h.lib.activeModalPanel(),null);
+});

@@ -32,7 +32,14 @@ export function inertOutside(portal: HTMLElement): () => void {
 
 const focusScopes: {panel:HTMLElement}[] = [];
 /** Current modal surface for an announcement that must remain inside its inert boundary. */
-export function activeModalPanel():HTMLElement|null{return [...focusScopes].reverse().find(scope=>scope.panel.isConnected)?.panel??null;}
+export function activeModalPanel():HTMLElement|null{
+  const registered=[...focusScopes].reverse().find(scope=>available(scope.panel))?.panel??null;
+  // Server-rendered dialogs can be visible before their focus effect registers.
+  // Announcements must already live inside that modal accessibility boundary.
+  const rendered=[...document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]')].filter(available).at(-1)??null;
+  if(rendered&&(!registered||!rendered.contains(registered)))return rendered;
+  return registered??rendered;
+}
 const controlSelector = 'button:not(:disabled),a[href],input:not(:disabled):not([type="file"]),textarea:not(:disabled),select:not(:disabled),summary,[tabindex]';
 function available(element: HTMLElement | null): element is HTMLElement {
   return Boolean(element?.isConnected && !element.closest('[inert],[hidden]') &&
