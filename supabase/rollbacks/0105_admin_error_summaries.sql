@@ -1,15 +1,6 @@
--- Pure projection; no error bodies or paths are returned. 0079 stays unchanged.
--- Apply only as part of the separately authorised 0079/0080 production packet.
-create function public.admin_error_code(p_value text)
-returns text language sql immutable strict set search_path=public,pg_temp as $$
- select case when p_value in ('worker error.','Worker execution expired before completion') then 'worker'
-  else substring(p_value from '^(fdc|meta):') || coalesce(' ' || substring(p_value from E'\\mfailed with ([0-9]{3})[.]?$'),'') end;
-$$;
-revoke all on function public.admin_error_code(text) from public,anon,authenticated;
-grant execute on function public.admin_error_code(text) to service_role;
-
+-- Revert stacked app code before rollback. Restore0104 before removing the helper.
 -- Owner panel metadata only. No new telemetry and no writes.
--- 0078 is reserved by the independent hot-pot change.
+-- Allocated after main0102 and the preceding hot-pot migration.
 create or replace function public.admin_people(p_zone text, p_now timestamptz, p_ids uuid[], p_page integer default 1, p_person uuid default null)
 returns jsonb language plpgsql stable security definer set search_path=public,pg_temp as $$
 declare result jsonb;
@@ -34,9 +25,9 @@ begin
   -- Error text is never returned: posts/jobs use a recognised service/status;
   -- traces use the fixed model_calls kind and its recorded status suffix.
   -- Failed posts have no failure timestamp: their creation time is the only stored time.
-  select id,user_id,id post_id,created_at at,'failedMeal' kind,public.admin_error_code(fail_reason) code from live_posts where status='failed'
-  union all select j.id,p.user_id,p.id,coalesce(j.finished_at,j.started_at,j.created_at),'failedJob',public.admin_error_code(j.error) from public.jobs j join live_posts p on p.id=j.post_id where j.status='error' and coalesce(j.finished_at,j.started_at,j.created_at)<=p_now
-  union all select c.id,p.user_id,p.id,c.started_at,'failedCall',case when c.kind in ('sam','spark_identify','spark_correct','spark_same_meal','spark_search','fdc','transcribe','spark_label','spark_remainder') then c.kind || coalesce(' ' || substring(c.error from E'\\(status ([0-9]{3})\\)$'),'') end from public.model_calls c join live_posts p on p.id=c.post_id where c.error is not null and c.started_at<=p_now
+  select id,user_id,id post_id,created_at at,'failedMeal' kind,substring(fail_reason from '^(fdc|meta):') || coalesce(' ' || substring(fail_reason from E'\\mfailed with ([0-9]{3})[.]?$'),'') code from live_posts where status='failed'
+  union all select j.id,p.user_id,p.id,coalesce(j.finished_at,j.started_at,j.created_at),'failedJob',substring(j.error from '^(fdc|meta):') || coalesce(' ' || substring(j.error from E'\\mfailed with ([0-9]{3})[.]?$'),'') from public.jobs j join live_posts p on p.id=j.post_id where j.status='error' and coalesce(j.finished_at,j.started_at,j.created_at)<=p_now
+  union all select c.id,p.user_id,p.id,c.started_at,'failedCall',case when c.kind in ('sam','spark_identify','spark_correct','spark_same_meal','spark_search','fdc','transcribe','spark_label','spark_remainder','mext') then c.kind || coalesce(' ' || substring(c.error from E'\\(status ([0-9]{3})\\)$'),'') end from public.model_calls c join live_posts p on p.id=c.post_id where c.error is not null and c.started_at<=p_now
   union all select id,user_id,null::uuid,created_at,'freezeReport',null::text from public.freeze_reports where created_at<=p_now
  ), groups as (
   select 'signup' kind,u.id,u.created_at at from auth.users u,bounds b where u.created_at>=b.today_at and u.created_at<=p_now
@@ -85,3 +76,5 @@ begin
 end $$;
 revoke all on function public.admin_people(text,timestamptz,uuid[],integer,uuid) from public,anon,authenticated;
 grant execute on function public.admin_people(text,timestamptz,uuid[],integer,uuid) to service_role;
+
+drop function public.admin_error_code(text);

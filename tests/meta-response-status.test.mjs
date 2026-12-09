@@ -51,3 +51,12 @@ test('generic error and logical model error keep different administrator classif
  assert.equal(adminErrorCode(await stored(new MetaApiError(500,'PRIVATE_LOGICAL'))),'meta');
  assert.equal(adminErrorCode(await stored({private:'PRIVATE_NON_ERROR'})),'worker');
 });
+
+test('HTTP provenance preserves the diagnostic-body boundary used by empty404 retries',()=>{
+ const absent=httpMetaError(404,'diagnostic read failed');
+ const empty=httpMetaError(404,'empty response',undefined,'');
+ const body=httpMetaError(404,'received body',undefined,'private');
+ assert.equal(absent.httpStatus,404);assert.equal(absent.responseBodyReceived,false);
+ assert.equal(empty.responseBodyReceived,true);assert.equal(empty.body,'');
+ assert.equal(body.responseBodyReceived,true);assert.equal(body.body,'private');
+});
