@@ -239,6 +239,7 @@
     "sheetCaptureClose": "Capture sheet closed"
   },
   "capture": {
+    "publicAudienceNoticeUnavailable": "Your meal is saved on this device. We couldn’t show the audience notice. Try posting again.",
     "speak": "Speak",
     "photoPreparing": "Meal photo being prepared",
     "postSave": "Post save",

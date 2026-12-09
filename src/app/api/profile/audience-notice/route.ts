@@ -8,7 +8,7 @@ export async function GET(request:Request){
  const db=await createClient(abortSignals.timeout(8000)),{data:{user},error}=await db.auth.getUser();if(error||!user)return fail(401);
  const [profile,notice]=await Promise.all([db.from('profiles').select('default_visibility').eq('id',user.id).maybeSingle(),db.from('public_audience_notices').select('user_id').eq('user_id',user.id).maybeSingle()]);
  if(profile.error||notice.error||!profile.data||!isMealVisibility(profile.data.default_visibility))return fail(503);
- return Response.json({needed:(audience??profile.data.default_visibility)==='everyone'&&!notice.data},{headers});
+ return Response.json({needed:(audience??profile.data.default_visibility)==='everyone'&&!notice.data,acknowledged:Boolean(notice.data)},{headers});
 }
 export async function POST(request:Request){
  if(!request.headers.get('content-type')?.startsWith('application/json'))return fail(415);

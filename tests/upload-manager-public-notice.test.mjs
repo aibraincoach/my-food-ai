@@ -7,13 +7,20 @@ const draft=()=>({setProgress(){},setSnapshotListener(){},snapshot:async()=>null
 test('actual common food/search publication waits for visible notice and durable acknowledgement',async()=>{
  const events=[],db=store();let release,shown=false;
  const visible=new Promise(resolve=>{release=resolve;});
- const gate=audience=>ensurePublicAudienceNotice(audience,async()=>{shown=true;events.push('render');await visible;events.push('visible');},async(_url,init={})=>{events.push(init.method??'GET');return Response.json(init.method==='POST'?{acknowledged:true}:{needed:true});});
+ const gate=audience=>ensurePublicAudienceNotice(audience,async()=>{shown=true;events.push('render');await visible;events.push('visible');},async(_url,init={})=>{events.push(init.method??'GET');return Response.json(init.method==='POST'?{acknowledged:true}:{needed:true,acknowledged:false});});
  const manager=new UploadManager(db,draft,async()=>{},async()=>{events.push('publish');return Response.json({post_id:'meal'});},async()=> 'owner',undefined,undefined,gate);
- await manager.initialize('owner');const posting=manager.postFood(food,'Meal');for(let i=0;i<10&&!shown;i++)await turn();assert.equal(shown,true);assert.equal(db.rows.size,0);assert.deepEqual(events,['GET','render']);release();await posting;for(let i=0;i<10&&!events.includes('publish');i++)await turn();assert.deepEqual(events,['GET','render','visible','POST','publish']);
+ await manager.initialize('owner');const posting=manager.postFood(food,'Meal');for(let i=0;i<10&&!shown;i++)await turn();assert.equal(shown,true);assert.equal(db.rows.size,1);assert.equal([...db.rows.values()][0].posted,true);assert.deepEqual(events,['GET','render']);release();await posting;for(let i=0;i<10&&!events.includes('publish');i++)await turn();assert.deepEqual(events,['GET','render','visible','POST','publish']);
 });
-test('occluded/unrendered notice refuses the common publication path with no durable posted intent',async()=>{
+test('occluded notice blocks publication but keeps a durable posted intent for retry',async()=>{
  const db=store();let sent=0,acks=0;
- const gate=audience=>ensurePublicAudienceNotice(audience,async()=>{throw Error('Toast behind a modal');},async(_url,init={})=>{if(init.method==='POST')acks++;return Response.json({needed:true});});
+ const gate=audience=>ensurePublicAudienceNotice(audience,async()=>{throw Error('Toast behind a modal');},async(_url,init={})=>{if(init.method==='POST')acks++;return Response.json({needed:true,acknowledged:false});});
  const manager=new UploadManager(db,draft,async()=>{},async()=>{sent++;return Response.json({post_id:'wrong'});},async()=> 'owner',undefined,undefined,gate);
- await manager.initialize('owner');await assert.rejects(manager.postFood(food,'Meal'));assert.equal(sent,0);assert.equal(acks,0);assert.equal(db.rows.size,0);
+ await manager.initialize('owner');const id=await manager.postFood(food,'Meal');for(let i=0;i<20&&manager.list()[0]?.state!=='failed';i++)await turn();assert.equal(sent,0);assert.equal(acks,0);assert.equal(db.rows.size,1);assert.equal(db.rows.get(id).posted,true);assert.equal(manager.list()[0].state,'failed');
+});
+
+test('cancelling while a notice is pending reconciles without waiting or publishing',async()=>{
+ const db=store(),methods=[];let entered=false;
+ const gate=(_audience,signal)=>new Promise((resolve,reject)=>{entered=true;signal.addEventListener('abort',()=>reject(Error('cancelled')),{once:true});});
+ const manager=new UploadManager(db,draft,async()=>{},async(_url,init)=>{methods.push(init.method);return Response.json({});},async()=> 'owner',undefined,undefined,gate);
+ await manager.initialize('owner');const id=await manager.postFood(food,'Meal');for(let i=0;i<20&&!entered;i++)await turn();assert.equal(entered,true);await manager.discardFood(id);for(let i=0;i<20&&manager.list().length;i++)await turn();assert.deepEqual(methods,['DELETE']);assert.equal(manager.list().length,0);
 });

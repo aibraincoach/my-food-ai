@@ -239,6 +239,7 @@
     "sheetCaptureClose": "撮影シートを閉じた"
   },
   "capture": {
+    "publicAudienceNoticeUnavailable": "食事はこの端末に保存されています。公開範囲のお知らせを表示できませんでした。もう一度投稿してください。",
     "speak": "音声入力",
     "photoPreparing": "食事の写真を準備中",
     "postSave": "投稿の保存",

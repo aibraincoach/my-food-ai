@@ -4,6 +4,7 @@ export type CaptureMessageCode = keyof typeof messages.capture | keyof typeof me
 export type CaptureFailure = {code:CaptureMessageCode;values?:Record<string,string|number>};
 // No dictionary or locale is loaded by the upload manager.
 export const CAPTURE_FAILURE_CODES = [
+  "publicAudienceNoticeUnavailable",
   "photoPreparationFailed",
   "photoDecodeFailed",
   "photoExportFailed",
