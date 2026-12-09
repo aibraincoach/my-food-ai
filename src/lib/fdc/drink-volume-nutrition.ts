@@ -30,7 +30,7 @@ export async function resolveMatchedDrinkNutrition(admin:SupabaseClient,food:Fdc
  const deadline=workerDeadlineSignal(signal);deadline?.throwIfAborted();
  if(!isDrinkItem({name,food_category:food?.foodCategory??unavailable?.foodCategory??retainedCategory}))return null;
  const ml=photoDrinkVolume(portionText);
- if(ml!==null)return {...await resolveDrinkVolumeNutrition(admin,food,ml,unavailable,signal),portionText:portionText??null};
+ if(ml!==null)return {...await resolveDrinkVolumeNutrition(admin,food,ml,unavailable,deadline),portionText:portionText??null};
  if(!food||grams===null||!Number.isFinite(grams)||grams<=0||food.approximation?.kind==='estimate'||food.fdcId<=0)return null;
  const tea=Object.values(TEA_REFERENCES).find(r=>r.fdcId===food.fdcId&&r.description===food.description);
  let detail=food;

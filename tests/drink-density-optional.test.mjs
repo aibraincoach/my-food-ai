@@ -105,3 +105,10 @@ test('optional grams enrichment still propagates cancellation and explicit ml ne
  t.mock.method(globalThis,'fetch',async()=>new Response('unavailable',{status:404}));
  await assert.rejects(resolveMatchedDrinkNutrition(db,food,'Coffee','240 ml',240),/food database|retained food|404/i);
 });
+test('unknown alcohol fluid does not erase the known non-alcoholic fluid summary',async()=>{
+ const {summaryLine}=await import('../src/lib/posts/summary-line.ts');const {nutritionTranslator}=await import('../src/i18n/nutrition.ts');
+ const food={id:'rice',name:'Rice',portion_grams:100,calories:130,protein_g:2,carbs_g:28,fat_g:0,micronutrients:[]};
+ const drinks=[{kind:'water',label:'Water',ml:250,caffeineMg:0},{kind:'alcohol',label:'Rum',ml:null,caffeineMg:0,alcoholG:10}];
+ const summary=summaryLine({items:[food],itemDrinks:drinks},nutritionTranslator('en'),'en');assert.match(summary,/250 ml/);assert.doesNotMatch(summary,/unavailable ml/);
+ const unknown=summaryLine({items:[food],itemDrinks:[{kind:'caffeine',label:'Cola',ml:null,caffeineMg:20}]},nutritionTranslator('en'),'en');assert.match(unknown,/unavailable ml/);assert.match(unknown,/20 mg/);
+});
