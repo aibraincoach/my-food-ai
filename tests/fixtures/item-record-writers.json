@@ -45,11 +45,6 @@
     "replacement": "0087_item_record_description.sql"
   },
   {
-    "signature": "persist_analysis_initial(uuid,jsonb,text)",
-    "base": "0029_drinks_from_items.sql",
-    "replacement": "0087_item_record_description.sql"
-  },
-  {
     "signature": "persist_correction(uuid,uuid,uuid[],uuid,jsonb,jsonb)",
     "base": "0084_structured_comment_messages.sql",
     "replacement": "0087_item_record_description.sql"
@@ -78,5 +73,10 @@
     "signature": "persist_removed_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,text)",
     "base": "0030_delete_and_remove.sql",
     "replacement": "0087_item_record_description.sql"
+  },
+  {
+    "signature": "write_item_nutrition(uuid,jsonb)",
+    "base": "0090_nutrition_resolution_facts.sql",
+    "replacement": "0106_hot_pot_rematch.sql"
   }
 ]

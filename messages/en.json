@@ -693,7 +693,8 @@
       "photoCannotBeRecalled": "This sends a copy of the photo. It cannot be taken back when you turn the link off. Some apps send only the photo, without the link.",
       "confirmSendPhoto": "Send photo copy",
       "messagesCopiesLink": "Messages also puts the link on your clipboard so you can paste it if needed."
-    }
+    },
+    "sharedNotCounted": "Shared item, not counted"
   },
   "postMenu": {
     "captionSaveFailed": "The caption could not be saved.",
@@ -955,7 +956,8 @@
     "postDetail": "Post detail",
     "closePostDetail": "Close post detail",
     "previousPost": "Previous post",
-    "nextPost": "Next post"
+    "nextPost": "Next post",
+    "highTotalNote": "This day's total is very high. Some items may be counted more than once."
   },
   "search": {
     "title": "Search",

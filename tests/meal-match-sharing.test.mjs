@@ -96,3 +96,15 @@ test('abort after awaiting a shared match keeps the food-budget API error contra
  await first;
  await assert.rejects(reused,error=>error instanceof MetaApiError&&error.status===503&&error.message==='Food resolution budget was exhausted.');
 });
+
+test('hot-pot portion and meal context keep incompatible matches out of the same cache entry',async()=>{
+ const calls=[],reuse=[];
+ const matcher=createMealFoodMatcher({},async(...args)=>{calls.push(args);return match;},async(...args)=>reuse.push(args));
+ const signal=AbortSignal.timeout(1000);
+ const options={approximate:true,portionText:'2 thin slices',mealNames:['Pork','Broth']};
+ await matcher('Pork','Hot pot',signal,options);
+ await matcher('Pork','Hot pot',signal,{...options,portionText:'100 g'});
+ await matcher('Pork','Hot pot',signal,{...options,mealNames:['Pork']});
+ await matcher('Pork','Hot pot',signal,{...options,mealNames:['Pork','Broth']});
+ assert.equal(calls.length,3);assert.equal(reuse.length,1);
+});

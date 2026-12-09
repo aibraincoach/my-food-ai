@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createClient} from '@supabase/supabase-js';
+import {sharedPotMarker} from '../src/lib/nutrition/hot-pot.ts';
 
 // #989: an operator re-match copied a label row that had no protein or carbs. Recompute then searched USDA for
 // "Packaged food" and stored a row with no calories, so the meal lost its label's 140 kcal. A barcode, label or
@@ -34,6 +35,10 @@ for(const sourceRef of ['label','barcode:0123','barcode-own:0123'])test('recompu
    return reply(init,ids.map(id=>stored.get(id)).filter(Boolean));
   }
   if(path.endsWith('/posts'))return reply(init,[{caption:'',status:'processing'}]);
+  if(path.endsWith('/rpc/persist_operator_rematch')){
+   const body=JSON.parse(init.body);assert.deepEqual(body.p_expected,['copy']);assert.equal(body.p_items[0].portion_grams,null);
+   batch=body.p_items.map(({portion_grams,...row})=>row);for(const row of batch)stored.set(row.post_item_id,row);return new Response(null,{status:204});
+  }
   if(path.endsWith('/rpc/sync_item_drinks'))return new Response(null,{status:204});
   if(path.endsWith('/rpc/refresh_owned_approximation_summary')){summary=JSON.parse(init.body);return new Response(null,{status:204});}
   if(path.endsWith('/rpc/results_card_snapshot'))return Response.json(null);
@@ -50,4 +55,37 @@ for(const sourceRef of ['label','barcode:0123','barcode-own:0123'])test('recompu
  assert.equal(batch[0].fat_g,3.5);
  assert.equal(batch[0].source_ref,sourceRef);
  assert.deepEqual(summary.p_expected,[{id:'copy',source_ref:sourceRef}]);
+});
+
+for(const grams of [null,0,'0','5'])test('shared rematch preserves only historical provenance for the same unknown or measured grams: '+grams,async t=>{
+ const savedFetch=globalThis.fetch;
+ globalThis.fetch=async()=>new Response(null,{status:204});
+ t.after(()=>{globalThis.fetch=savedFetch;});
+ const {default:recompute}=await import('../src/lib/worker/jobs/recompute.ts');
+ const current={id:'copy',name:'Broth',portion_grams:grams,portion_text:'shared bowl',supersedes:null,created_at:'2026-01-02T00:00:00Z'};
+ const historical=[null,0,5].map(value=>({name:'Broth',portion_text:'shared bowl',portion_grams:value,item_nutrition:{source_ref:'history:'+value,calories:10+Number(value),micronutrients:[]}}));
+ let written;
+ const reply=(init,rows)=>(new Headers(init?.headers).get('Accept')??'').includes('vnd.pgrst.object')?Response.json(rows[0]??null):Response.json(rows);
+ const db=createClient('http://127.0.0.1:1','fixture',{auth:{persistSession:false},global:{fetch:async(input,init)=>{
+  const path=new URL(input).pathname;
+  if(path.endsWith('/current_post_items'))return reply(init,[current]);
+  if(path.endsWith('/posts'))return reply(init,[{caption:'Hot pot',status:'processing'}]);
+  if(path.endsWith('/post_items'))return reply(init,historical);
+  if(path.endsWith('/item_nutrition'))return reply(init,written?[written]:[]);
+  if(path.endsWith('/rpc/persist_operator_rematch')){
+   const body=JSON.parse(init.body);assert.deepEqual(body.p_expected,['copy']);
+   assert.equal(body.p_items.length,1);written=body.p_items[0];return new Response(null,{status:204});
+  }
+  if(path.endsWith('/rpc/sync_item_drinks')||path.endsWith('/rpc/refresh_owned_approximation_summary'))return new Response(null,{status:204});
+  if(path.endsWith('/rpc/results_card_snapshot'))return Response.json(null);
+  if(path.endsWith('/rpc/mark_post_ready'))return Response.json(false);
+  if(path.endsWith('/rpc/refresh_operator_saved_meal'))return Response.json(0);
+  throw new Error('Unexpected recompute request: '+path);
+ }}});
+ await recompute(db,{id:'operator-job',post_id:'post',kind:'recompute',status:'running',payload:{operator:'rematch'}});
+ assert.ok(written);assert.equal(written.calories,0,'shared broth remains excluded');
+ assert.equal(written.portion_grams,grams==null?null:Number(grams));
+ const marker=sharedPotMarker(written.source_ref);assert.ok(marker);
+ assert.equal(marker.original.source_ref,'history:'+(grams==null?'null':Number(grams)),'unknown grams must never select measured-zero history, or vice versa');
+ assert.equal(marker.original.candidates,undefined,'unrelated historical rows must not create ambiguity');
 });

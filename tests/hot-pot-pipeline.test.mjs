@@ -1,0 +1,186 @@
+import{createRequire}from'node:module';const real=createRequire(import.meta.url);
+import {correctionSchema} from '../src/lib/prompts/spark/correct-schema.ts';
+import test from'node:test';import assert from'node:assert/strict';import fs from'node:fs';import vm from'node:vm';import ts from'typescript';
+import * as policy from'../src/lib/nutrition/hot-pot.ts';
+import * as totals from'../src/lib/nutrition/totals.ts';
+import * as nutrients from'../src/lib/fdc/nutrients.ts';
+import * as leftovers from'../src/lib/pipeline/leftovers.ts';
+import {resolveNutritionItems}from'../src/lib/fdc/resolve-items.ts';
+import {nutritionUnavailable}from'../src/lib/nutrition/available.ts';
+import {readNeedsInput}from'../src/lib/pipeline/needs-input.ts';
+import {safeSummary}from'../src/lib/pipeline/wording.ts';
+import {approximationLabels}from'../src/lib/fdc/approximation-metadata.ts';
+import {matchFood}from'../src/lib/fdc/match.ts';
+const food={fdcId:777,description:'Pork, loin, raw',dataType:'Foundation',foodNutrients:[{nutrientId:1008,value:100},{nutrientId:1003,value:10},{nutrientId:1004,value:2},{nutrientId:1005,value:0},{nutrientId:1079,value:0},{nutrientId:2000,value:0},{nutrientId:1093,value:5}].map(n=>({...n,nutrientName:'Fixture '+n.nutrientId,unitName:n.nutrientId===1008?'KCAL':'G'}))};
+function harness(file,{caption='Hot pot',original=[],correction,resolveMatch,retain}={}){
+ const traces=[],matches=[],writes=[];
+ const dependencies={
+  '@/lib/prompts/spark/correct-schema':{correctionSchema},
+  '@/lib/nutrition/hot-pot':policy,'@/lib/nutrition/totals':{...totals,getCurrentItems:async()=>original},
+  '@/lib/fdc/nutrients':nutrients,'@/lib/fdc/resolve-items':{resolveNutritionItems},
+  '@/lib/fdc/match':{resolveFoodMatchDetailed:async(_db,name,_caption,_signal,options)=>{matches.push({name,caption:_caption,options});return resolveMatch?resolveMatch({name,caption:_caption,options}):{food,unavailable:null};},traceNutritionReuse:async()=>{},nutritionResolutionBudget:()=>AbortSignal.timeout(5000)},
+  '@/lib/trace/record':{recordCall:async(_kind,request,fn)=>{const value=await fn();traces.push({request,value});return value;}},
+  '@/lib/fdc/approximation-metadata':{approximationLabels},'@/lib/pipeline/leftovers':leftovers,
+  '@/lib/nutrition/available':{nutritionUnavailable},'@/lib/pipeline/needs-input':{readNeedsInput},
+  '@/lib/nutrition/portion':{resolvePortionNutrition:async()=>{if(retain)return retain();throw Error('Shared zero must not be retained when explicitly counted');}},
+  '@/lib/meta/client':{createResponse:async()=>({status:'completed',outputText:JSON.stringify(correction)}),MetaApiError:class extends Error{}},
+  './results-card':{renderResultsCard:async()=>false},'@/lib/intake/drinks-from-items':{syncItemDrinks:async()=>{}},
+  './wording':{safeSummary},'@/lib/pipeline/wording':{safeSummary},
+ };
+ const exports={};
+ const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+ vm.runInNewContext(code,{exports,console,AbortSignal,Number,JSON,Map,Set,require:id=>{
+  if(id==='@/lib/nutrition/fresh-match'){
+   const nested={},code=ts.transpileModule(fs.readFileSync('src/lib/nutrition/fresh-match.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+   new Function('require','exports',code)(name=>dependencies[name]??real(name),nested);return nested;
+  }
+  if(dependencies[id])return dependencies[id];
+  if(id==='@/lib/worker/errors')return{ioError:message=>new Error(message)};
+  if(id==='./pending-items')return{pendingNames:real('../src/lib/pipeline/pending-items.ts').pendingNames,writePendingNames:async()=>{},writePendingKcal:async()=>{}};
+  if(id==='@/lib/pipeline/history-budget')return{boundedHistory:rows=>rows};
+  if(id==='./recompute')return{default:async()=>{throw Error('Correction replay must not recompute');}};
+  if(id==='@/lib/trace/batch')return{flushJobTraces:async()=>{}};
+  if(id==='./wine')return real('../src/lib/pipeline/wine.ts');
+  if(id==='./cocktail')return real('../src/lib/pipeline/cocktail.ts');
+  return real(id);
+ }});
+ const db={from:table=>{const query={select(){return this;},eq(){return this;},abortSignal(){return this;},order(){return this;},single:async()=>({data:{caption},error:null}),then(resolve){return Promise.resolve({data:table==='post_media'?[]:null,error:null}).then(resolve);}};return query;},
+ rpc:async(name,args)=>{writes.push({name,args});return{data:false,error:null};}};
+ return{exports,db,traces,matches,writes};
+}
+test('actual persist pipeline publishes zero shared rows,30g thin pork and one consistent total without sauce lookups',async()=>{
+ const original={...policy.sharedNutrition('broth'),id:'old-broth',name:'Broth',source_ref:'777',calories:25};
+ const h=harness('src/lib/pipeline/persist.ts',{original:[original]});
+ const captionOnly=[{name:'Pork for shabu',portionText:'2 thin slices',portionGrams:70,confidence:1},...['Broth','Shabu sauce','Dipping sauce'].map(name=>({name,portionText:'100 g',portionGrams:100,confidence:1}))];
+ await h.exports.persistAnalysis(h.db,{postId:'fixture',regions:[],captionOnly,summary:'model numbers ignored'});
+ const persisted=h.writes.find(row=>row.name==='persist_analysis_with_facts').args;
+ assert.equal(persisted.p_items.length,4);assert.equal(persisted.p_items[0].portion_grams,30);
+ assert.equal(persisted.p_items[0].nutrition.calories,30);assert.equal(persisted.p_items[0].nutrition.record_description,food.description);assert.equal(persisted.p_items[0].nutrition.record_data_type,food.dataType);assert.match(persisted.p_summary,/Consumed: 30 kcal/);
+ for(const row of persisted.p_items.slice(1)){assert.equal(row.portion_text,'100 g');assert.equal(row.nutrition.calories,0);assert.ok(policy.sharedPotMarker(row.nutrition.source_ref));}
+ assert.equal(policy.sharedPotMarker(persisted.p_items[1].nutrition.source_ref).original.source_ref,'777');
+ assert.deepEqual(h.matches.map(v=>v.name),['Pork for shabu']);
+ assert.equal(h.traces.find(v=>v.request.name==='Pork for shabu').value.modelGrams,70);
+});
+for(const body of ['I drank some of the broth','I drank all of the broth','I had the broth'])test('actual caption '+body+' resolves the model portion without a shared marker',async()=>{
+ const h=harness('src/lib/pipeline/persist.ts',{caption:'Hot pot. '+body});
+ await h.exports.persistAnalysis(h.db,{postId:'fixture',regions:[],captionOnly:[{name:'Broth',portionText:'30 g consumed',portionGrams:30,confidence:1}],summary:'ignored'});
+ const row=h.writes.find(v=>v.name==='persist_analysis_with_facts').args.p_items[0];
+ assert.equal(h.matches.length,1);assert.equal(row.portion_grams,30);assert.equal(row.nutrition.calories,30);assert.equal(policy.sharedPotMarker(row.nutrition.source_ref),null);
+});
+for(const [name,body]of[['Shabu sauce','count the sauce'],['Broth','I drank the broth'],['Broth','I drank some of the broth'],['Broth','I drank all of the broth'],['Shabu sauce','I had some of the sauce']])test('actual correction '+body+' re-resolves and clears marker despite model keep flag',async()=>{
+ const n=policy.sharedNutrition(name==='Broth'?'broth':'sauce',{source_ref:'777',calories:30});
+ const old={...n,id:'kept',name,portion_text:'30 g',portion_grams:30,box:null,mask_path:null,source:'model'};
+ const correction={items:[{name,portion_text:'30 g',portion_grams:30,region_index:0,keep:'kept'}],reply:'counted',needs_input:null};
+ const h=harness('src/lib/worker/jobs/correct.ts',{correction});
+ const result=await h.exports.replayCorrection(h.db,'fixture',[old],[{author:'user',body}]);
+ assert.equal(h.matches.length,1);assert.equal(result.rows[0].nutrition.source_ref,'777');
+ assert.equal(result.rows[0].nutrition.calories,30);assert.equal(policy.sharedPotMarker(result.rows[0].nutrition.source_ref),null);
+ assert.equal(old.calories,0,'prior snapshot remains unchanged');
+});
+test('the actual single matcher filters belly before choosing lean and retains its rejection reason',async()=>{
+ const belly={...food,fdcId:999,description:'Pork, belly, raw'};
+ let candidates;
+ const result=await matchFood('Pork for shabu','',{search:async()=>[belly,food],choose:async(_n,_c,foods)=>{candidates=foods;return{id:777,query:null,reason:'lean reference'};}});
+ assert.deepEqual(candidates.map(f=>f.fdcId),[777]);assert.equal(result.food.fdcId,777);assert.match(result.reason,/hot-pot:/);
+});
+
+test('explicit quantity corrections in English and Japanese replace shared zero with the consumed portion',async t=>{
+ for(const [name,body]of[
+  ['Broth','I drank 100 g of the broth'],['Broth','I drank100g of the broth'],
+  ['Broth','I consumed 100 ml of broth'],['Shabu sauce','I ate 20 g of the dipping sauce'],
+  ['Broth','スープを100g飲んだ'],['Broth','100gのスープを飲みました'],
+  ['Broth','スープ100gを飲みました'],['Broth','スープを１００ｇ飲みました'],['Shabu sauce','つけだれを20g食べた'],
+  ['Shabu sauce','たれを20g摂取しました'],
+ ])await t.test(body,async()=>{
+  const grams=name==='Broth'?100:20,n=policy.sharedNutrition(name==='Broth'?'broth':'sauce');
+  const old={...n,id:'kept',name,portion_text:'30 g',portion_grams:30,box:null,mask_path:null,source:'model'};
+  const correction={items:[{name,portion_text:grams+' g consumed',portion_grams:grams,region_index:0,keep:null}],reply:'counted',needs_input:null};
+  const h=harness('src/lib/worker/jobs/correct.ts',{correction});
+  const result=await h.exports.replayCorrection(h.db,'fixture',[old],[{author:'user',body}]);
+  const row=result.rows[0];
+  assert.equal(h.matches.length,1,body);assert.equal(row.portion_grams,grams,body);
+  assert.equal(row.nutrition.calories,grams,body);assert.equal(policy.sharedPotMarker(row.nutrition.source_ref),null,body);
+  assert.equal(old.calories,0,'previous shared snapshot survives '+body);
+ });
+});
+test('explicit quantity negatives and future intentions in both languages retain shared zero despite model nutrients',async()=>{
+ for(const body of["I didn't drink 100 g of the broth",'I did not consume 100ml of broth','I will drink 100 g of the broth',
+  'I will count 100 g of the broth','スープを100g飲まなかった','スープを100g飲んでいない','スープを100g飲みませんでした',
+  'これからスープを100g飲みます','スープを100g飲む予定です','スープを100g飲みたい','スープを100g飲んだら','スープを100g飲みましたか？',
+ ]){
+  const old={...policy.sharedNutrition('broth'),id:'kept',name:'Broth',portion_text:'100 g',portion_grams:100,box:null,mask_path:null,source:'model'};
+  const correction={items:[{name:'Broth',portion_text:'100 g',portion_grams:100,region_index:0,keep:null}],reply:'corrected',needs_input:null};
+  const h=harness('src/lib/worker/jobs/correct.ts',{correction});
+  const result=await h.exports.replayCorrection(h.db,'fixture',[old],[{author:'user',body}]);
+  assert.equal(h.matches.length,0,body);assert.equal(result.rows[0].nutrition.calories,0,body);
+  assert.ok(policy.sharedPotMarker(result.rows[0].nutrition.source_ref),body);
+ }
+});
+
+for(const name of ['Broth','Shabu sauce'])test('excluding counted '+name+' keeps policy zero through recorded leftovers',async()=>{
+ const old={id:'kept',name,portion_text:'80 g',portion_grams:80,calories:40,protein_g:4,carbs_g:2,fat_g:1,fibre_g:0,sugar_g:0,sodium_mg:20,micronutrients:[],source_ref:'777',not_eaten_grams:20,not_eaten_calories:10,not_eaten_count_text:'20 g',box:null,mask_path:null,source:'model'};
+ const correction={items:[{name,portion_text:'100 g',portion_grams:100,region_index:0,keep:'kept'}],reply:'excluded',needs_input:null};
+ const body=name==='Broth'?"I didn't drink the broth":"Don't count the sauce";
+ const h=harness('src/lib/worker/jobs/correct.ts',{caption:'Hot pot. I drank the broth and I ate the sauce.',correction});
+ const result=await h.exports.replayCorrection(h.db,'fixture',[old],[{author:'user',body}]);
+ const row=result.rows[0];assert.equal(row.nutrition.calories,0);assert.ok(policy.sharedPotMarker(row.nutrition.source_ref));
+ assert.equal(row.portion_grams,80);assert.equal(row.not_eaten_grams,20);assert.equal(row.not_eaten_count_text,'20 g');
+ assert.equal(old.calories,40);assert.equal(h.matches.length,0);
+});
+test('ordinary unchanged counted broth retains exact consumed nutrition and leftovers',async()=>{
+ const old={id:'kept',name:'Broth',portion_text:'80 g',portion_grams:80,calories:40,protein_g:4,carbs_g:2,fat_g:1,fibre_g:0,sugar_g:0,sodium_mg:20,micronutrients:[],source_ref:'777',not_eaten_grams:20,not_eaten_calories:10,not_eaten_count_text:'20 g',box:null,mask_path:null,source:'model'};
+ const correction={items:[{name:'Broth',portion_text:'100 g',portion_grams:100,region_index:0,keep:'kept'}],reply:'unchanged',needs_input:null};
+ const h=harness('src/lib/worker/jobs/correct.ts',{caption:'Hot pot. I drank the broth.',correction});
+ const row=(await h.exports.replayCorrection(h.db,'fixture',[old],[{author:'user',body:'Keep the broth as recorded.'}])).rows[0];
+ assert.equal(row.nutrition.calories,40);assert.equal(row.nutrition.source_ref,'777');assert.equal(row.portion_grams,80);assert.equal(row.not_eaten_grams,20);assert.equal(h.matches.length,0);
+});
+test('explicitly counting shared zero with leftovers resolves fresh then deducts once',async()=>{
+ const old={...policy.sharedNutrition('broth'),id:'kept',name:'Broth',portion_text:'80 g',portion_grams:80,not_eaten_grams:20,not_eaten_calories:0,not_eaten_count_text:'20 g',box:null,mask_path:null,source:'model'};
+ const correction={items:[{name:'Broth',portion_text:'100 g',portion_grams:100,region_index:0,keep:'kept'}],reply:'counted',needs_input:null};
+ const h=harness('src/lib/worker/jobs/correct.ts',{correction});
+ const row=(await h.exports.replayCorrection(h.db,'fixture',[old],[{author:'user',body:'I drank the broth'}])).rows[0];
+ assert.equal(h.matches.length,1);assert.equal(row.portion_grams,80);assert.equal(row.not_eaten_grams,20);assert.equal(row.nutrition.calories,80);assert.equal(policy.sharedPotMarker(row.nutrition.source_ref),null);
+});
+for(const [name,cut,description]of [['Pork for shabu','pork belly','Pork, belly, raw'],['Beef for shabu','beef short plate','Beef, short plate, raw']])test('actual correction forwards explicit '+cut+' clarification to matcher policy',async()=>{
+ const correction={items:[{name,portion_text:'100 g',portion_grams:100,region_index:null,keep:null}],reply:'clarified',needs_input:null};
+ const h=harness('src/lib/worker/jobs/correct.ts',{correction,retain:()=>null,resolveMatch:({name,caption,options})=>{
+  assert.equal(policy.thinPotRecordReason({name,portionText:options.portionText},{caption,names:options.mealNames},description),null,'explicit user cut must reach the actual matcher policy');
+  return{food:{...food,description},unavailable:null};
+ }});
+ const row=(await h.exports.replayCorrection(h.db,'fixture',[],[{author:'user',body:'It was '+cut+'.'}])).rows[0];
+ assert.equal(h.matches.length,1);assert.match(h.matches[0].caption,new RegExp(cut));assert.equal(row.nutrition.calories,100);
+ assert.ok(policy.thinPotRecordReason({name,portionText:'100 g'},{caption:'Hot pot',names:[name]},description),'unnamed belly/plate remains refused');
+});
+for(const alreadyExcluded of [false,true])test('fully uneaten '+(alreadyExcluded?'excluded':'counted')+' broth keeps known policy zero after exclusion',async()=>{
+ const prior={id:'kept',name:'Broth',portion_text:'0 g',portion_grams:0,calories:0,protein_g:0,carbs_g:0,fat_g:0,fibre_g:0,sugar_g:0,sodium_mg:0,micronutrients:[],source_ref:'777',not_eaten_grams:100,not_eaten_calories:50,not_eaten_count_text:'all',box:null,mask_path:null,source:'model',...(alreadyExcluded?policy.sharedNutrition('broth'):{} )};
+ const correction={items:[{name:'Broth',portion_text:'100 g',portion_grams:100,region_index:0,keep:'kept'}],reply:'excluded',needs_input:null};
+ const h=harness('src/lib/worker/jobs/correct.ts',{caption:'Hot pot. I drank the broth.',correction});
+ const row=(await h.exports.replayCorrection(h.db,'fixture',[prior],[{author:'user',body:"I did not drink the broth"}])).rows[0];
+ assert.equal(row.portion_grams,0);assert.equal(row.not_eaten_grams,100);assert.equal(row.nutrition.calories,0);assert.equal(row.nutrition.protein_g,0);assert.ok(policy.sharedPotMarker(row.nutrition.source_ref));assert.equal(h.matches.length,0);
+});
+for(const name of ['Pork for shabu','Beef for shabu'])test('actual correction preserves explicitly entered50g instead of slice estimate: '+name,async()=>{
+ const correction={items:[{name,portion_text:'2 thin slices',portion_grams:50,region_index:null,keep:null}],reply:'weighed',needs_input:null};
+ const h=harness('src/lib/worker/jobs/correct.ts',{correction});
+ const row=(await h.exports.replayCorrection(h.db,'fixture',[],[{author:'user',body:'The '+name+' was 50 g.'}])).rows[0];
+ assert.equal(row.portion_grams,50);assert.equal(row.nutrition.calories,50);
+});
+for(const name of ['Pork for shabu','Beef for shabu'])test('newer correction50g replaces original caption100g for '+name,async()=>{
+ const meat=name.startsWith('Pork')?'pork':'beef';
+ const correction={items:[{name,portion_text:'2 thin slices',portion_grams:50,region_index:null,keep:null}],reply:'weighed',needs_input:null};
+ const h=harness('src/lib/worker/jobs/correct.ts',{caption:'Hot pot. 100 g '+meat,correction});
+ const row=(await h.exports.replayCorrection(h.db,'fixture',[],[{author:'user',body:'The '+meat+' was 75 g.'},{author:'user',body:'The '+meat+' was 50 g.'}])).rows[0];
+ assert.equal(row.portion_grams,50);assert.equal(row.nutrition.calories,50);
+});
+test('unrelated correction mass does not replace scoped original pork mass',async()=>{
+ const correction={items:[{name:'Pork for shabu',portion_text:'2 thin slices',portion_grams:100,region_index:null,keep:null}],reply:'corrected rice',needs_input:null};
+ const h=harness('src/lib/worker/jobs/correct.ts',{caption:'Hot pot. 100 g pork',correction});
+ const row=(await h.exports.replayCorrection(h.db,'fixture',[],[{author:'user',body:'The rice was 200 g.'}])).rows[0];
+ assert.equal(row.portion_grams,100);assert.equal(row.nutrition.calories,100);
+});
+for(const earlierCorrection of [false,true])test('mixed meat mention and rice weight cannot shadow '+(earlierCorrection?'prior correction':'caption')+' meat mass',async()=>{
+ const correction={items:[{name:'Pork for shabu',portion_text:'2 thin slices',portion_grams:70,region_index:null,keep:null}],reply:'corrected rice',needs_input:null};
+ const h=harness('src/lib/worker/jobs/correct.ts',{caption:'Hot pot. 100 g pork',correction});
+ const history=[...(earlierCorrection?[{author:'user',body:'The pork was 50 g.'}]:[]),{author:'user',body:'The pork was lean, and the rice was 200 g.'}];
+ const row=(await h.exports.replayCorrection(h.db,'fixture',[],history)).rows[0];
+ assert.equal(row.portion_grams,earlierCorrection?50:100);assert.equal(row.nutrition.calories,earlierCorrection?50:100);
+});

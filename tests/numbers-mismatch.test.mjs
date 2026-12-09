@@ -17,6 +17,8 @@ test('the detector refuses a write even when a pooler ignores PGOPTIONS', { skip
   try {
     mkdirSync(path.join(root, 'scripts/numbers'), { recursive: true });
     mkdirSync(path.join(root, 'src/lib/fdc'), { recursive: true });
+    mkdirSync(path.join(root, 'src/lib/nutrition'), { recursive: true });
+    cpSync(path.join(source, 'src/lib/nutrition/hot-pot.ts'), path.join(root, 'src/lib/nutrition/hot-pot.ts'));
     mkdirSync(path.join(root, 'bin'));
     for(const file of ['mismatch.mjs','mismatch-reader.mjs','study-io.mjs'])cpSync(path.join(source,'scripts/numbers',file),path.join(root,'scripts/numbers',file));
     cpSync(path.join(source, 'src/lib/fdc/record-kind.ts'), path.join(root, 'src/lib/fdc/record-kind.ts'));

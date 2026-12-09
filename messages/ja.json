@@ -693,7 +693,8 @@
       "photoCannotBeRecalled": "写真のコピーを送信します。リンクを無効にしても写真は取り消せません。アプリによってはリンクを含めず写真だけが送られます。",
       "confirmSendPhoto": "写真のコピーを送る",
       "messagesCopiesLink": "メッセージを開くとリンクもコピーされます。必要に応じて貼り付けてください。"
-    }
+    },
+    "sharedNotCounted": "共有のため、摂取量に含めていません"
   },
   "postMenu": {
     "captionSaveFailed": "説明を保存できませんでした。",
@@ -955,7 +956,8 @@
     "postDetail": "投稿の詳細",
     "closePostDetail": "投稿の詳細を閉じる",
     "previousPost": "前の投稿",
-    "nextPost": "次の投稿"
+    "nextPost": "次の投稿",
+    "highTotalNote": "この日の合計がとても高くなっています。一部の食品が二重に数えられている可能性があります。"
   },
   "search": {
     "title": "検索",

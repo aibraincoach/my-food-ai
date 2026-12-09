@@ -11,7 +11,7 @@ export function createMealFoodMatcher(admin:Parameters<Resolver>[0],resolve:Reso
  const matches=new Map<string,Promise<Match>>();
  return async(name:string,caption:string,signal:AbortSignal,options:Options={}):Promise<Match>=>{
   if(signal.aborted)throw new MetaApiError(503,"Food resolution budget was exhausted.");
-  const key=JSON.stringify([name.trim(),caption,options.approximate??false,options.allowVolume??false]);
+  const key=JSON.stringify([name.trim(),caption,options.approximate??false,options.allowVolume??false,options.portionText??null,options.mealNames??null]);
   const prior=matches.get(key);
   if(prior){
    const match=await prior;if(signal.aborted)throw new MetaApiError(503,"Food resolution budget was exhausted.");
