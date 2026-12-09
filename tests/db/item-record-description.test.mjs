@@ -1,32 +1,20 @@
-import {effectiveFunctions,nutritionWriters} from '../fixtures/sql-functions.mjs';
 import path from 'node:path';
 import {tmpdir} from 'node:os';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import{spawnSync}from'node:child_process';
-const raw=fs.readFileSync(new URL('../../supabase/migrations/0087_item_record_description.sql',import.meta.url),'utf8');
-const migration=raw.replace(/^begin;$/m,'').replace(/^commit;$/m,'');
 const summary=`'{"code":"mealSummary","values":{"kind":"consumed","totals":{"calories":100,"protein_g":5,"carbs_g":10,"fat_g":2},"approximations":[],"unavailable":[]}}'::jsonb`;
-// Exercise the rollout boundary on either a base DB or an already-migrated disposable DB.
-// All temporary body/schema restoration is inside this test's rollback transaction.
-// Restore the actual pre-0087 writers, excluding later migrations as well as0087.
-const migrationDir=new URL('../../supabase/migrations/',import.meta.url).pathname;
-const priorWriters=nutritionWriters(effectiveFunctions(migrationDir,file=>path.basename(file)<'0087_item_record_description.sql'?fs.readFileSync(file,'utf8'):''));
-const restoreBase=`select exists(select 1 from information_schema.columns where table_schema='public' and table_name='item_nutrition' and column_name='record_description') as record_installed \\gset
-\\if :record_installed
-${priorWriters.map(row=>row.sql.replace(/^create(?:\s+or\s+replace)?\s+function/i,'create or replace function')).join('\n')}
-alter table public.item_nutrition drop column record_description,drop column record_data_type;
-\\endif
-`;
-function sql(text,preinstall=false){
+// Exercise current installed-schema behavior. Historical0087 rollout replay was
+// removed once its writers and prerequisites were superseded on main.
+function sql(text){
  const db=process.env.TEST_SQL_DATABASE_URL;
  assert.ok(db&&['127.0.0.1','localhost','[::1]'].includes(new URL(db).hostname),'Disposable local DB required');
  const dir=fs.mkdtempSync(path.join(tmpdir(),'mfa-record-sql-')),file=path.join(dir,'case.sql');
  try {
-  fs.writeFileSync(file,'begin;'+restoreBase+(preinstall?migration+restoreBase:'')+text+'rollback;',{mode:0o600});
+  fs.writeFileSync(file,'begin;'+text+'rollback;',{mode:0o600});
   const r=spawnSync('psql',['-XqAt','--dbname',db,'-v','ON_ERROR_STOP=1','--file',file],{encoding:'utf8',timeout:15000});
   assert.ifError(r.error);return r;
  }finally{fs.unlinkSync(file);fs.rmdirSync(dir);}
 }
-function check(text){const r=sql(migration+text);assert.equal(r.status,0,r.stderr);}
+function check(text){const r=sql(text);assert.equal(r.status,0,r.stderr);}
 const helpers=String.raw`
 create function pg_temp.record_fixture() returns table(owner_id uuid,post_id uuid,item_id uuid) language plpgsql as $f$
 begin
@@ -42,14 +30,7 @@ begin
  if not found or actual.record_description is distinct from d or actual.record_data_type is distinct from t then raise exception 'Record pair mismatch for fixture';end if;
 end $f$;
 `;
-test('0087 rejects missing prerequisites and rerun, without rewriting old rows',()=>{
- const missing=sql("alter function public.require_capture_zone(text) rename to hidden_capture_zone;"+migration);assert.notEqual(missing.status,0);assert.match(missing.stderr,/requires applied 0082/);
- const missingStructured=sql("alter function public.require_meal_summary(jsonb) rename to hidden_meal_summary;"+migration);assert.notEqual(missingStructured.status,0);assert.match(missingStructured.stderr,/requires applied 0084/);
- const rerun=sql(migration+migration);assert.notEqual(rerun.status,0);assert.match(rerun.stderr,/record metadata already exists/);
- const old=`create temporary table record_before as select to_jsonb(n) as row from public.item_nutrition n;`;
- const r=sql(old+migration+`do $test$ begin if exists((select row from record_before except select to_jsonb(n)-'record_description'-'record_data_type' from public.item_nutrition n) union all (select to_jsonb(n)-'record_description'-'record_data_type' from public.item_nutrition n except select row from record_before)) or exists(select 1 from public.item_nutrition where record_description is not null or record_data_type is not null) then raise exception 'Old nutrition rewritten';end if;end $test$;`);assert.equal(r.status,0,r.stderr);
-});
-test('0087 constraints reject invalid pairs, lengths and non-FDC or null refs',()=>check(helpers+String.raw`
+test('current record constraints reject invalid pairs, lengths and non-FDC or null refs',()=>check(helpers+String.raw`
 do $test$ declare f record;candidate jsonb;begin
  select * into f from pg_temp.record_fixture();
  for candidate in select value from jsonb_array_elements(jsonb_build_array(
@@ -112,28 +93,3 @@ do $test$ declare f record;fresh uuid;n jsonb;begin
  fresh:=public.correct_barcode_item(f.post_id,f.owner_id,'00016000275683','Corrected food',100,'g',n`+(structured?`, '{"code":"productCorrected","values":{"name":"Corrected food"}}'::jsonb`:'')+String.raw`);
  perform pg_temp.assert_record(f.post_id,'Correct matched food','Foundation');
 end $test$;`));
-
-test('pre-0087 RPC accepts unknown JSON keys but cannot retain them; app must wait for apply',()=>{
- const r=sql(String.raw`do $test$ declare u uuid:=gen_random_uuid();p uuid;begin
- insert into auth.users(id)values(u);insert into profiles(id,handle)values(u,'before-record-'||u);
- p:=public.create_food_post(u,now(),'Before migration',100,'{"calories":100,"micronutrients":[],"source_ref":"1","record_description":"Ignored before apply","record_data_type":"Foundation"}'::jsonb);
- if exists(select 1 from public.current_post_items i join public.item_nutrition n on n.post_item_id=i.id where i.post_id=p and (to_jsonb(n)?'record_description' or to_jsonb(n)?'record_data_type')) then raise exception 'Pre-migration unexpectedly retained keys';end if;
- end $test$;`);assert.equal(r.status,0,r.stderr);
-});
-test('unexpected writer body fails the guard before DDL; all catalog writers keep their privileges',()=>{
- const base=JSON.parse(fs.readFileSync(new URL('../fixtures/item-record-writers.json',import.meta.url)));
- const sig=base.find(x=>x.signature.startsWith('copy_owned_post(')).signature;
- const tamper="do $change$ declare body text;begin select pg_get_functiondef('public."+sig+"'::regprocedure)into body;execute replace(body,'begin','begin -- unexpected body');end $change$;";
- const failed=sql(tamper+migration);assert.notEqual(failed.status,0);assert.match(failed.stderr,/unexpected writer state/);
- const old="create temporary table record_writer_before as select oid,proowner,proacl,prosecdef,proconfig from pg_proc where pronamespace='public'::regnamespace and prokind='f' and prosrc ~* 'insert[[:space:]]+into[[:space:]]+(public[.])?item_nutrition';";
- const r=sql(old+migration+String.raw`do $test$ declare row record;begin
- for row in select p.prosrc from pg_proc p where p.oid in(select oid from record_writer_before) loop
-  if row.prosrc !~* 'insert[[:space:]]+into[[:space:]]+public.item_nutrition[[:space:]]*\([^)]*record_description[^)]*record_data_type' then raise exception 'Catalog writer omitted pair';end if;
- end loop;
- if exists(select 1 from record_writer_before b join pg_proc p on p.oid=b.oid where (p.proowner,p.proacl,p.prosecdef,p.proconfig) is distinct from (b.proowner,b.proacl,b.prosecdef,b.proconfig))then raise exception 'Writer privileges changed';end if;
- end $test$;`);assert.equal(r.status,0,r.stderr);
-});
-
-test('rollout tests also run when the disposable stack already applied0087',()=>{
- const r=sql(migration+helpers+`do $test$ declare f record;begin select * into f from pg_temp.record_fixture();perform pg_temp.assert_record(f.post_id,'Source food','SR Legacy');end $test$;`,true);assert.equal(r.status,0,r.stderr);
-});

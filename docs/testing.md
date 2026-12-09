@@ -205,3 +205,5 @@ application tables** when running
 `tests/db/photo-mirror-readiness.test.mjs`. It rolls back its minimal fixture and
 exercises actual 0108 plus RLS, not a publication replay. Full migration replay
 and snapshot/readback/restore remain required before the PM's production apply.
+
+The item-record-description DB tests exercise the installed schema directly. The historical0087 precondition/rerun, pre-migration JSON-loss, writer-body/ACL rollout and already-applied rollout-replay tests were removed after0087 and its successor writers shipped. Current pair constraints, copied snapshot compatibility and correction/remainder/barcode record preservation remain covered; the suite does not reconstruct a superseded0087 installation state.
