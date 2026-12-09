@@ -9,11 +9,12 @@ begin
  insert into public.post_items(id,post_id,name,portion_grams,portion_text,source)values(i,p,'Cola',330,'330 ml','model');
  insert into public.item_nutrition(post_item_id,calories,micronutrients,source_ref)values(i,10,'[]','174852');
  e:=jsonb_build_array(jsonb_build_object('id',i,'name','Cola','portion_grams',330,'portion_text','330 ml'));
- n:=jsonb_build_array(jsonb_build_object('post_item_id',i,'calories',mass*42/100,'micronutrients','[]'::jsonb,'source_ref','174852'));
+ n:=jsonb_build_array(jsonb_build_object('post_item_id',i,'calories',mass*42/100,'micronutrients','[]'::jsonb,'source_ref','174852','record_description','Captured cola reference','record_data_type','SR Legacy','food_category','Soft drinks'));
  q:=jsonb_build_array(jsonb_build_object('id',i,'portion_grams',mass,'portion_text','330 ml'));
  perform public.persist_recomputed_quantities(p,j,e,n,q);
  if (select portion_grams from public.post_items where id=i)<>mass
  or (select calories from public.item_nutrition where post_item_id=i)<>mass*42/100 then raise exception 'Quantity and nutrition did not publish together';end if;
+ if not exists(select 1 from public.item_nutrition where post_item_id=i and record_description='Captured cola reference' and record_data_type='SR Legacy' and food_category='Soft drinks' and source_ref='174852') then raise exception 'Shared writer lost record metadata';end if;
  -- A stale pre-resolution snapshot must not rewrite the published quantity.
  begin
   perform public.persist_recomputed_quantities(p,j,e,n,q);

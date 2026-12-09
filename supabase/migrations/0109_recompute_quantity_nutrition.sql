@@ -59,13 +59,11 @@ begin
    where id=item_id and post_id=p_post_id and superseded_at is null;
   if not found then raise exception 'Recompute quantity item changed' using errcode='PT409';end if;
  end loop;
- insert into public.item_nutrition
- select (jsonb_populate_record(null::public.item_nutrition,n)).* from jsonb_array_elements(p_nutrition) as entries(n) where true
- on conflict(post_item_id) do update set
-  calories=excluded.calories,protein_g=excluded.protein_g,carbs_g=excluded.carbs_g,fat_g=excluded.fat_g,
-  fibre_g=excluded.fibre_g,sugar_g=excluded.sugar_g,sodium_mg=excluded.sodium_mg,micronutrients=excluded.micronutrients,
-  source_ref=excluded.source_ref,food_category=excluded.food_category,record_description=excluded.record_description,
-  record_data_type=excluded.record_data_type,resolution=excluded.resolution;
+ -- Use the same private writer as fresh analysis and operator rematch. Its
+ -- explicit column contract preserves both supplier record fields.
+ for row in select value from jsonb_array_elements(p_nutrition) loop
+  perform public.write_item_nutrition((row->>'post_item_id')::uuid,row);
+ end loop;
 end $$;
 revoke all on function public.persist_recomputed_quantities(uuid,uuid,jsonb,jsonb,jsonb) from public,anon,authenticated,service_role;
 grant execute on function public.persist_recomputed_quantities(uuid,uuid,jsonb,jsonb,jsonb) to service_role;
