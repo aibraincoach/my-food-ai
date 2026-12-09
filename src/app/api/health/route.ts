@@ -15,6 +15,10 @@ export async function GET() {
   for (const name of NAMES) {
     result[name] = (process.env[name] ?? "").length > 0;
   }
+  // Presence only. This does not validate credentials or contact the mirror.
+  const r2Configured = Boolean(process.env.R2_ACCOUNT_ID && process.env.R2_BUCKET && process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY);
+  const configuredMode = process.env.MEDIA_WRITE_MODE ?? 'supabase';
+  const writeMode = configuredMode === 'supabase' || configuredMode === 'dual' ? configuredMode : 'invalid';
   const {database, model} = await probeHealth();
-  return NextResponse.json({config:result, database, model}, {status:database.ok && model.ok ? 200 : 503, headers:{"Cache-Control":"no-store"}});
+  return NextResponse.json({config:result, database, model, media:{r2Configured, writeMode}}, {status:database.ok && model.ok ? 200 : 503, headers:{"Cache-Control":"no-store"}});
 }

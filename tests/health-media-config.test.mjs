@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+const code=ts.transpileModule(readFileSync(new URL('../src/app/api/health/route.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const fixture={R2_ACCOUNT_ID:'private-account-fixture',R2_BUCKET:'private-bucket-fixture',R2_ACCESS_KEY_ID:'private-access-fixture',R2_SECRET_ACCESS_KEY:'private-secret-fixture'};
+async function response(env,{ok=true}={}){
+ const exports={},logs=[];
+ const deps={'@/lib/health/probe':{probeHealth:async()=>({database:{ok,ms:1},model:{ok:true,ms:2}})},'next/server':{NextResponse:{json:(body,init)=>({body,...init})}}};
+ vm.runInNewContext(code,{exports,Boolean,process:{env},console:{log:(...args)=>logs.push(args),error:(...args)=>logs.push(args)},require:name=>{assert.ok(name in deps,name);return deps[name];}});
+ const actual=await exports.GET();assert.deepEqual(logs,[]);
+ const serialized=JSON.stringify(actual.body);
+ for(const name of Object.keys(fixture))assert.ok(!serialized.includes(name));
+ for(const value of Object.values(fixture))assert.ok(!serialized.includes(value));
+ return {...actual,body:JSON.parse(serialized)};
+}
+test('all four configured values expose only boolean presence and default primary mode',async()=>{
+ const actual=await response(fixture);assert.deepEqual(actual.body.media,{r2Configured:true,writeMode:'supabase'});assert.equal(actual.status,200);assert.equal(actual.headers['Cache-Control'],'no-store');
+});
+for(const name of Object.keys(fixture))for(const value of [undefined,''])test('each absent or empty setting makes presence false without diagnostics',async()=>{
+ const actual=await response({...fixture,[name]:value});assert.deepEqual(actual.body.media,{r2Configured:false,writeMode:'supabase'});
+});
+test('dual is reported but arbitrary write-mode values cannot be reflected',async()=>{
+ assert.equal((await response({...fixture,MEDIA_WRITE_MODE:'dual'})).body.media.writeMode,'dual');
+ const actual=await response({...fixture,MEDIA_WRITE_MODE:'private-mistaken-secret'});assert.equal(actual.body.media.writeMode,'invalid');assert.ok(!JSON.stringify(actual.body).includes('private-mistaken-secret'));
+});
+test('media presence does not override failed backend health',async()=>{
+ const actual=await response(fixture,{ok:false});assert.equal(actual.status,503);assert.equal(actual.body.database.ok,false);assert.equal(actual.body.media.r2Configured,true);
+});
