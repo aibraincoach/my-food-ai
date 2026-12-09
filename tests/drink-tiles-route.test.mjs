@@ -1,3 +1,6 @@
+import {parseFoodDetail} from '../src/lib/fdc/client.ts';
+import {encodeCacheFood} from '../src/lib/fdc/cache.ts';
+import {DECLARED_PORTION_FORMAT} from '../src/lib/nutrition/units.ts';
 import {fixtureCache} from './fixtures/fdc-cache-envelope.mjs';
 // node --import tsx --env-file=.env.local --test tests/drink-tiles-route.test.mjs
 // Requires a locally served build and disposable database with migration 0037.
@@ -21,34 +24,25 @@ test('actual intake route commits all six server tiles and rejects retired kind-
  let before;
  const otherBefore=await counts(otherCookie);
  const anonymous=await fetch(`${origin}/api/intake/tile-counts`);assert.equal(anonymous.status,401);
- // Explicit synthetic FDC search cache fixtures prevent real USDA traffic.
- const queries=['Coffee, brewed from grounds, prepared with tap water','Coffee, brewed, espresso, restaurant-prepared','Beverages, tea, black, brewed, prepared with tap water','Beverages, carbonated, cola, regular'];
- const fixtures=queries.map((description,i)=>{const query=description.toLowerCase();return{query:`fdc-search-v4:${query}`,response:fixtureCache({kind:'fdc-search-v3',query,payload:{foods:[{fdcId:9900370+i,description,dataType:'SR Legacy',foodNutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:i===3?42:1},{nutrientId:1003,nutrientName:'Protein',unitName:'G',value:0},{nutrientId:1004,nutrientName:'Total lipid (fat)',unitName:'G',value:0},{nutrientId:1005,nutrientName:'Carbohydrate, by difference',unitName:'G',value:0}]}]}})};});
+ // Exact committed detail records exercise the pinned tile route without USDA traffic.
+ const fixtures=JSON.parse(readFileSync(new URL('./fixtures/plain-drink-usda-records.json',import.meta.url),'utf8')).map(payload=>({query:`fdc-detail-v2:${payload.fdcId}`,response:{kind:'fdc-detail-v2',fdcId:payload.fdcId,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(parseFoodDetail(payload,payload.fdcId))}}));
  fixtures.push(...JSON.parse(readFileSync(new URL('./fixtures/tea-usda-records.json',import.meta.url),'utf8')).map(payload=>({query:`fdc-detail-v2:${payload.fdcId}`,response:fixtureCache({kind:'fdc-detail-v1',fdcId:payload.fdcId,payload})})));
  const prior=checked(await db.from('fdc_cache').select('*').in('query',fixtures.map(x=>x.query)));
  try{
   checked(await db.from('fdc_cache').upsert(fixtures,{onConflict:'query'}));
-  await t.test('Coffee accepts USDA 171890 without from grounds and stores 95 mg caffeine',async()=>{
-   const coffeeQuery=fixtures[0].query;
-   const coffee=structuredClone(fixtures[0]);
-   coffee.response.payload.foods[0].fdcId=171890;
-   coffee.response.payload.foods[0].description='Beverages, coffee, brewed, prepared with tap water';
-   checked(await db.from('fdc_cache').upsert(coffee,{onConflict:'query'}));
-   try{
-    const response=await fetch(`${origin}/api/intake/post`,{method:'POST',headers:{Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify(intent({tile:1})),signal:AbortSignal.timeout(90000)});
-    const result=await response.json();if(result.post_id)ids.push(result.post_id);
-    assert.equal(response.status,201,JSON.stringify(result));
-    const intake=checked(await db.from('intake_logs').select('amount,ml').eq('post_id',result.post_id).single());
-    assert.deepEqual(intake,{amount:95,ml:240});
-    const item=checked(await db.from('post_items').select('id').eq('post_id',result.post_id).single());
-    const nutrition=checked(await db.from('item_nutrition').select('micronutrients,source_ref').eq('post_item_id',item.id).single());
-    assert.equal(nutrition.micronutrients.find(row=>row.nutrientId===1057).value,95);
-    assert.equal(nutrition.source_ref,'171890');
-   }finally{
-    checked(await db.from('fdc_cache').upsert(fixtures.find(row=>row.query===coffeeQuery),{onConflict:'query'}));
-   }
+  await t.test('Coffee accepts its captured USDA171890 detail and stores96mg caffeine',async()=>{
+   const response=await fetch(`${origin}/api/intake/post`,{method:'POST',headers:{Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify(intent({tile:1})),signal:AbortSignal.timeout(90000)});
+   const result=await response.json();if(result.post_id)ids.push(result.post_id);
+   assert.equal(response.status,201,JSON.stringify(result));
+   const intake=checked(await db.from('intake_logs').select('amount,ml').eq('post_id',result.post_id).single());
+   assert.deepEqual(intake,{amount:96,ml:240});
+   const item=checked(await db.from('post_items').select('id,portion_grams,portion_text').eq('post_id',result.post_id).single());
+   assert.equal(item.portion_grams,null);assert.equal(item.portion_text,'240 ml');
+   const nutrition=checked(await db.from('item_nutrition').select('micronutrients,source_ref').eq('post_item_id',item.id).single());
+   assert.equal(nutrition.micronutrients.find(row=>row.nutrientId===1057).value,96);
+   assert.equal(nutrition.source_ref,'171890');
   });
-  for(const [body,expected] of [...DRINK_TILES.map((tile,index)=>[{tile:index},{label:`${index===3?'Black tea':tile.name}, ${tile.size}`,kind:tile.kind,ml:tile.ml,caffeineMg:tile.caffeineMg}]),...[['tea-green',36],['tea-oolong',48]].map(([tea_id,caffeineMg])=>[{tile:3,tea_id},{label:`${tea_id==='tea-green'?'Green':'Oolong'} tea, mug`,kind:'caffeine',ml:300,caffeineMg}]),[{tile:1,ml:350},{label:'Coffee, large',kind:'caffeine',ml:350,caffeineMg:138}]]){
+  for(const [body,expected] of [...DRINK_TILES.map((tile,index)=>[{tile:index},{label:`${index===3?'Black tea':tile.name}, ${tile.size}`,kind:tile.kind,ml:tile.ml,caffeineMg:tile.caffeineMg}]),...[['tea-green',36],['tea-oolong',48]].map(([tea_id,caffeineMg])=>[{tile:3,tea_id},{label:`${tea_id==='tea-green'?'Green':'Oolong'} tea, mug`,kind:'caffeine',ml:300,caffeineMg}]),[{tile:1,ml:350},{label:'Coffee, large',kind:'caffeine',ml:350,caffeineMg:140}]]){
    if(body.tile===1&&body.ml===350)before=await counts(cookie);
    const request=intent(body);
    const r=await fetch(`${origin}/api/intake/post`,{method:'POST',headers:{Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify(request),signal:AbortSignal.timeout(90000)});
