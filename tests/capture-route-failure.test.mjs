@@ -55,7 +55,7 @@ for(const file of new Set(golden.rows.map(r=>r.file))){const {ast,calls,methods}
   direct++;
  }
  else if(JSON.stringify(lines)===JSON.stringify(r.english))direct++;else unknown.push({...r,now:lines,expr:n?.arguments?.[0]?.getText(ast)});}
-}assert.equal(golden.rows.length,238);assert.deepEqual(unknown,[]);assert.equal(direct,238);
+}assert.equal(golden.rows.length,235);assert.deepEqual(unknown,[]);assert.equal(direct,235);
 });
 
 

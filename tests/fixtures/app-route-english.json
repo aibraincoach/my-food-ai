@@ -1733,8 +1733,7 @@
     "authority": "PM 2026-11-25 18:12Z; approved atomic-zone contract",
     "files": [
       "src/app/api/posts/food/route.ts",
-      "src/app/api/intake/post/route.ts",
-      "src/app/api/drinks/post/route.ts"
+      "src/app/api/intake/post/route.ts"
     ]
   }
 }

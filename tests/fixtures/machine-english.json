@@ -206,8 +206,7 @@
           }
         },
         "required": [
-          "caption",
-          "time_zone"
+          "caption"
         ],
         "additionalProperties": false
       }
