@@ -451,14 +451,14 @@
         "sha256": "b0f136347351ec999c9c8dec07cab8c0ebc19db1ea36da985db207dca0aaac6c"
       },
       {
-        "file": "supabase/migrations/0103_hot_pot_rematch.sql",
-        "sourceRefLines": 3,
-        "sha256": "3c66a606ae8e0991c3965ef646fe6dd07bc71c6a4d59ae044657ac99ecda48ac"
-      },
-      {
         "file": "supabase/migrations/0103_saved_copy_repair.sql",
         "sourceRefLines": 2,
         "sha256": "2f7a0a97b9191ba4a4ac11dc5e23fb5b7af0c829c711d9ce16ccdfd9172d1fdc"
+      },
+      {
+        "file": "supabase/migrations/0106_hot_pot_rematch.sql",
+        "sourceRefLines": 3,
+        "sha256": "3c66a606ae8e0991c3965ef646fe6dd07bc71c6a4d59ae044657ac99ecda48ac"
       },
       {
         "file": "scripts/numbers/02-inventory.sql",

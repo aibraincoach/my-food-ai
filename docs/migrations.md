@@ -253,7 +253,7 @@ Extends the single removal rebuild entry point after 0090 and 0092. It calls 009
 
 ## 0097 unknown item alcohol — NOT APPLIED
 
-Extends the 0088 intake constraint so an item-linked alcohol row may have a null amount, retaining independently measured caffeine without inventing alcohol or counting alcoholic liquid as water. Sheet alcohol still requires 1–500 g; the water and caffeine rules stay the same. No data is rewritten. The rematch PR now uses 0103; 0097 has no dependency on it.
+Extends the 0088 intake constraint so an item-linked alcohol row may have a null amount, retaining independently measured caffeine without inventing alcohol or counting alcoholic liquid as water. Sheet alcohol still requires 1–500 g; the water and caffeine rules stay the same. No data is rewritten. The rematch PR now uses provisional 0106; 0097 has no dependency on it.
 
 Apply before the #1508 app deployment, only after the planner confirms its snapshot/apply/read-back packet and the PM orders production. Snapshot the constraint definition and alcohol/total row counts; read back the new definition, nullable amount column and unchanged counts. Lock timeout is 1 second and statement timeout is 5 seconds. The down step restores the exact 0088 rule and refuses to run while any unknown alcohol row exists; it never deletes rows or invents a gram. Rollback needs its own order.
 
@@ -277,10 +277,12 @@ Rollback requires app rollback first, then
 `supabase/rollbacks/0103_saved_copy_repair.down.sql`; dropping the new receipt table
 loses repair acknowledgements. Migration numbering must be rechecked at merge.
 
-## 0103: operator rematch nutrition facts
+## 0106: operator rematch nutrition facts
 
-The unapplied 0078/0096 rematch migration is renumbered to 0103 after main
-reached 0102; never apply the old 0078 or 0096 file. It follows 0087, 0090 and 0095 in a fresh replay. It requires the
+The unapplied 0078/0096/0103 rematch migration is provisionally renumbered to 0106.
+Main now owns 0103 saved-copy repair; PR #1372 reserves 0104 and PR #1377
+provisionally reserves 0105. Recheck numbering at merge. Never apply the old
+0078, 0096 or 0103 hot-pot file. It follows 0087, 0090 and 0095 in a fresh replay. It requires the
 0090 fact writer, the exact pinned body of persist_analysis_initial(uuid,jsonb,text),
 and absence of persist_operator_rematch. It creates private write_item_nutrition
 (uuid,jsonb) with no grants, replaces only the nutrition INSERT in that fresh
@@ -289,6 +291,6 @@ The other fifteen writers are unchanged; their later consolidation is #1537.
 Both callers retain their existing post/job fencing. Rematch now stores record
 description, type, resolution and nutrient columns through the same decoder.
 Apply only after chain A and the planner's exact-head review, with snapshot,
-read-back and restore. Restore is supabase/rollbacks/0103_hot_pot_rematch.down.sql;
+read-back and restore. Restore is supabase/rollbacks/0106_hot_pot_rematch.down.sql;
 it checks the replaced bodies before restoring the exact 0090 fresh writer.
 The 24-post production rematch remains skipped; these changes do not authorize it.
