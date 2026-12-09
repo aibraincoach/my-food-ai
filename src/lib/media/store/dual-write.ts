@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import 'server-only';
 import {createHash} from 'node:crypto';
 import {mediaPathAllowed,MediaFailure,MAX_MEDIA_REMOVE_BATCH,validMediaCacheControl,type MediaStore,type MediaResult,type MediaWrite} from './types';
@@ -35,7 +36,7 @@ async function writeAndVerify(store:MediaStore,side:'primary'|'mirror',path:stri
   // A conflict or lost acknowledgement is not proof of a write or a miss.
   // Read this same object and compare bytes; denied/missing requests fail.
   if(put.error&&put.error.kind!=='exists'&&put.error.kind!=='failed')return failure(side,'write',put.error);
-  const verified=await verifyMediaObject(store,expectation(path,bytes),side,AbortSignal.timeout(mediaTransferDeadlineMs(bytes.byteLength)));
+  const verified=await verifyMediaObject(store,expectation(path,bytes),side,abortSignals.timeout(mediaTransferDeadlineMs(bytes.byteLength)));
   if(put.error?.kind==='exists'&&verified.error instanceof MediaObjectMismatch)return failure(side,'conflict',new MediaFailure('exists','Existing immutable media bytes differ',{cause:verified.error}));
   if(verified.error)return failure(side,'verify',verified.error.kind==='denied'?verified.error:new MediaFailure('failed','Written object could not be verified',{cause:verified.error}));
   return{data:{path},error:null};
@@ -68,7 +69,7 @@ export function dualWriteMediaStore(primary:MediaStore,mirror:MediaStore):MediaS
     async copy(source,destination){
       if(!allowed(primary,source)||!allowed(primary,destination)||!allowed(mirror,destination))return failure('primary','scope',Error('Media path outside writer scope'));
       try{
-        const sourceRead=await primary.get(source,{maxBytes:MAX_ORIGINAL_PHOTO_BYTES,signal:AbortSignal.timeout(mediaTransferDeadlineMs(MAX_ORIGINAL_PHOTO_BYTES))});
+        const sourceRead=await primary.get(source,{maxBytes:MAX_ORIGINAL_PHOTO_BYTES,signal:abortSignals.timeout(mediaTransferDeadlineMs(MAX_ORIGINAL_PHOTO_BYTES))});
         if(sourceRead.error)return failure('primary','copy-read',sourceRead.error);
         const cache=sourceRead.data.headers.get('cache-control')?.match(/(?:^|[,\s])max-age=(\d+)(?:$|[,\s])/i)?.[1];
         return await store.put(destination,await sourceRead.data.arrayBuffer(),{contentType:sourceRead.data.headers.get('content-type')??'application/octet-stream',cacheControl:cache,upsert:false});

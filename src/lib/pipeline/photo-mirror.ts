@@ -1,3 +1,5 @@
+import {abortSignals} from '@/lib/cancellation';
+import {MAX_ORIGINAL_PHOTO_BYTES,mediaTransferDeadlineMs} from '@/lib/media/photo-limits';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {isOwnedPhotoPath} from '@/lib/media/paths';
 import {mediaDualWriteEnabled,serviceWriteMediaStore,mirrorLoadedOriginal} from '@/lib/media/store/write-server';
@@ -36,10 +38,10 @@ export async function ensureMirroredPostPhotos(admin:SupabaseClient,postId:strin
         const key=photoVariantPath(photo.storage_path,width);
         // A prior attempt may have written primary copies with an older codec.
         // Those immutable primary bytes win; never regenerate over their key.
-        const existing=await store.get(key,{maxBytes:20*1024*1024,signal:AbortSignal.timeout(120000)});
+        const existing=await store.get(key,{maxBytes:MAX_ORIGINAL_PHOTO_BYTES,signal:abortSignals.timeout(mediaTransferDeadlineMs(MAX_ORIGINAL_PHOTO_BYTES))});
         let output:Uint8Array;
         if(existing.error){
-          if(existing.error.kind!=='missing')throw existing.error;
+          if(existing.error.kind!=='missing')throw ioError('Existing meal photo copy could not be read.',existing.error,Number(existing.error.statusCode)||undefined);
           encoded??=await buildPhotoVariants(bytes);
           output=encoded.find(variant=>variant.targetWidth===width)!.bytes;
         }else{
