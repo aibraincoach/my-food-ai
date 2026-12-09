@@ -1,3 +1,4 @@
+import * as collectionCursor from '../src/lib/posts/collection-cursor.ts';
 import * as cancellationModule from '../src/lib/cancellation.ts';
 import * as mediaStore from '../src/lib/media/store/supabase-server.ts';
 // Unit-level route boundaries. The real two-account DB/browser proof is separate.
@@ -20,7 +21,7 @@ function load(path,{user=actor,owner=actor,cardRows=[],profileSecret=secret,prof
  }};return chain;},storage:{from:()=>({download:async path=>{calls.downloads.push(path);return{data:new Blob(['local avatar bytes']),error:null};}})}};
  const source=readFileSync(new URL('../'+path,import.meta.url),'utf8'),compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},reportDiagnostics:true});
  assert.deepEqual(compiled.diagnostics.filter(d=>d.category===ts.DiagnosticCategory.Error),[]);
- const exports={};vm.runInNewContext(compiled.outputText,{exports,Response,Request,URL,Blob,require(name){if(name==='@/lib/cancellation')return cancellationModule;
+ const exports={};vm.runInNewContext(compiled.outputText,{exports,Response,Request,URL,Blob,require(name){if(name==='@/lib/cancellation')return cancellationModule;if(name==='@/lib/posts/collection-cursor')return collectionCursor;
   if(name==='@/lib/media/store/supabase-server')return mediaStore;
   if(name==='next/server')return{NextResponse:Response};if(name==='@/lib/posts/capture-failure')return{CaptureFailureError};if(name==='@/lib/posts/saved')return{savePost:async(_db,_id,userId)=>{if(userId!==owner)throw new CaptureFailureError({code:'route_6798c08ac231'});calls.writes.push({table:'saved_meals'});return{id:post};}};
   if(name==='@/lib/supabase/server')return{createClient:async()=>db};if(name==='@/lib/supabase/admin')return{createAdminClient:()=>db};
