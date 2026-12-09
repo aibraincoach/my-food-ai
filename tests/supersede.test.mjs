@@ -43,7 +43,9 @@ begin
  begin
   perform edit_post_item(p,current_setting('test.owner')::uuid,'remove',old_id,null,null,null);
   raise exception 'stale edit accepted';
- exception when serialization_failure then null; end;
+ exception when sqlstate 'PT409' then
+  if sqlerrm<>'Item changed; reload before editing' then raise;end if;
+ end;
  begin
   perform edit_post_item(p,current_setting('test.other')::uuid,'remove',new_id,null,null,null);
   raise exception 'wrong owner accepted';
