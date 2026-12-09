@@ -84,7 +84,7 @@ test('signup success still reaches first meal and an unverified session cannot p
 });
 
 function callback({failure = null, existing = false, verified = user, identityError = null, exchangeError = null} = {}) {
-  const profile = profileFixture(failure), adminCalls = [];
+  const profile = profileFixture(failure,existing), adminCalls = [];
   const dependencies = {
     '@/lib/supabase/admin': {createAdminClient() {adminCalls.push(1); return profile.db;}},
     '@/lib/auth/initial-profile': {ensureInitialProfile},
