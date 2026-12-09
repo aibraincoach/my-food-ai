@@ -29,6 +29,7 @@ function render(file,locale,day){
   if(name==='@/components/LocalTime')return {useDeviceTimeZone:()=> 'UTC'};
   if(name==='@/lib/time/local')return {formatLocalTime:()=>''};
   if(name==='@/lib/intake/intake')return {intakeLine:()=>''};
+  if(name==='@/components/DayTotalReview')return {default:()=>null};
   if(name==='@/components/ResultsCard')return {ResultsCard:()=>null};
   if(name==='@/components/ui/Icon')return {Icon:()=>null};
   throw Error(name);
