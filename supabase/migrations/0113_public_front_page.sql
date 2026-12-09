@@ -14,6 +14,7 @@ begin
  with eligible as materialized (
   select p.id,p.user_id,p.eaten_at,row_number()over(partition by p.user_id order by p.eaten_at desc,p.id desc) as person_position
   from public.posts p where p.visibility='everyone' and p.status='ready' and p.deleted_at is null
+   and p.eaten_at<=now()+interval '5 minutes'
    and exists(select 1 from public.post_media m where m.post_id=p.id and m.kind='photo')
  ), selected as (
   select e.id,e.eaten_at from eligible e
@@ -51,6 +52,7 @@ begin
  with candidates as (
   select p.id,p.user_id,p.eaten_at,row_number()over(partition by p.user_id order by p.eaten_at desc,p.id desc) as person_position
   from public.posts p where p.visibility='everyone' and p.status='ready' and p.deleted_at is null
+   and p.eaten_at<=now()+interval '5 minutes'
    and p.eaten_at>=now()-interval '14 days' and p.user_id<>viewer
    and exists(select 1 from public.post_media m where m.post_id=p.id and m.kind='photo')
    and not exists(select 1 from public.follows f where f.follower_id=viewer and f.followee_id=p.user_id)
