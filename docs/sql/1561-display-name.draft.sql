@@ -1,0 +1,2 @@
+-- Canonical assigned migration: supabase/migrations/0112_profile_display_names.sql
+-- Paired preserving-names rollback: supabase/rollbacks/0112_profile_display_names.sql

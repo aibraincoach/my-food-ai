@@ -296,3 +296,7 @@ it checks the replaced bodies before restoring the exact 0090 fresh writer.
 The 24-post production rematch remains skipped; these changes do not authorize it.
 
 PR1392 uses provisional 0107_structured_current_publication.sql after main 0105 and PR1354’s 0106. Recheck the next free number before serialized merge/apply; these additive structured overloads delegate to the installed publication writers and do not replace the hot-pot writer helpers.
+
+## Dec 9 current-main shipment
+
+Migration 0112_profile_display_names.sql is the canonical schema. Apply and read back before app deployment. The matching supabase/rollbacks/0112_profile_display_names.sql restores discovery RPCs and disables the setter while preserving entered names, normalization and constraints. Deploy the compatible old app before rollback. Native rollback tests retain name/ACL/body-drift guards. Historical 0107 assignments are superseded.

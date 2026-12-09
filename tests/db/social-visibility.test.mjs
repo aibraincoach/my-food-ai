@@ -186,7 +186,7 @@ test('profile by handle shares counts and follow states without exposing ids, in
  const f=fixture();let sql=f.sql+`update public.profiles set handle='Z' where id='${f.owner}';`;
  for(const [viewer,state]of[[f.owner,'self'],[f.follower,'accepted'],[f.pending,'pending'],[f.stranger,null]]){
   sql+=actor(viewer)+check(`(select handle='Z' and meals=3 and followers=1 and following=0 and follow_state is not distinct from ${state?"'"+state+"'":'null'} from public.social_person('Z'))`,'Public person state differs');
-  sql+=check(`(select array_agg(key order by key)from public.social_person('Z')p cross join lateral jsonb_object_keys(to_jsonb(p))key)=array['avatar_url','follow_state','followers','following','handle','meals']::text[]`,'Private person fields exposed')+'reset role;';
+  sql+=check(`(select array_agg(key order by key)from public.social_person('Z')p cross join lateral jsonb_object_keys(to_jsonb(p))key)=array['avatar_url','display_name','follow_state','followers','following','handle','meals']::text[]`,'Private person fields exposed')+'reset role;';
  }
  sql+=actor(f.stranger)+check(`not exists(select 1 from public.social_person('missing_fixture'))`,'Unknown person differs');run(sql);
 });

@@ -1,6 +1,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {toFeedItems,type CardNutritionItem} from '@/lib/posts/feed';
 import {parseFeedCursor} from '@/lib/posts/feed-cursor';
+import {storedDisplayName} from './display-name';
 import type {MealVisibility} from './visibility';
 export interface SharedCard {
  id:string;
@@ -27,7 +28,7 @@ export async function readSocialCards(db:SupabaseClient,options:{postId?:string;
  return (data as SharedCard[]).map(card=>({...card,photos:card.photos.map((photo,index)=>({...photo,url:card.visibility==='everyone'?photo.url:'/api/social/'+card.id+'/photo/'+index})),items:toFeedItems(card.items).map(item=>({...item,micronutrients:item.micronutrients??[]}))}));
 }
 
-export type SocialPerson={handle:string;avatar_url:string|null;followers:number;following:number;meals:number;follow_state:'self'|'pending'|'accepted'|null};
+export type SocialPerson={display_name:string|null;handle:string;avatar_url:string|null;followers:number;following:number;meals:number;follow_state:'self'|'pending'|'accepted'|null};
 export async function readSocialPerson(db:SupabaseClient,handle:string):Promise<SocialPerson|null>{
- const {data,error}=await db.rpc('social_person',{p_handle:handle});if(error)throw Error('Person could not be read.');if(!Array.isArray(data)||data.length>1)throw Error('Invalid person response');return data[0]??null;
+ const {data,error}=await db.rpc('social_person',{p_handle:handle});if(error)throw Error('Person could not be read.');if(!Array.isArray(data)||data.length>1)throw Error('Invalid person response');if(data[0]&&!storedDisplayName(data[0].display_name))throw Error('Invalid person response');return data[0]??null;
 }
