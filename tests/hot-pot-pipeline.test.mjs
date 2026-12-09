@@ -83,3 +83,36 @@ test('the actual single matcher filters belly before choosing lean and retains i
  const result=await matchFood('Pork for shabu','',{search:async()=>[belly,food],choose:async(_n,_c,foods)=>{candidates=foods;return{id:777,query:null,reason:'lean reference'};}});
  assert.deepEqual(candidates.map(f=>f.fdcId),[777]);assert.equal(result.food.fdcId,777);assert.match(result.reason,/hot-pot:/);
 });
+
+test('explicit quantity corrections in English and Japanese replace shared zero with the consumed portion',async t=>{
+ for(const [name,body]of[
+  ['Broth','I drank 100 g of the broth'],['Broth','I drank100g of the broth'],
+  ['Broth','I consumed 100 ml of broth'],['Shabu sauce','I ate 20 g of the dipping sauce'],
+  ['Broth','スープを100g飲んだ'],['Broth','100gのスープを飲みました'],
+  ['Broth','スープ100gを飲みました'],['Broth','スープを１００ｇ飲みました'],['Shabu sauce','つけだれを20g食べた'],
+  ['Shabu sauce','たれを20g摂取しました'],
+ ])await t.test(body,async()=>{
+  const grams=name==='Broth'?100:20,n=policy.sharedNutrition(name==='Broth'?'broth':'sauce');
+  const old={...n,id:'kept',name,portion_text:'30 g',portion_grams:30,box:null,mask_path:null,source:'model'};
+  const correction={items:[{name,portion_text:grams+' g consumed',portion_grams:grams,region_index:0,keep:null}],reply:'counted',needs_input:null};
+  const h=harness('src/lib/worker/jobs/correct.ts',{correction});
+  const result=await h.exports.replayCorrection(h.db,'fixture',[old],[{author:'user',body}]);
+  const row=result.rows[0];
+  assert.equal(h.matches.length,1,body);assert.equal(row.portion_grams,grams,body);
+  assert.equal(row.nutrition.calories,grams,body);assert.equal(policy.sharedPotMarker(row.nutrition.source_ref),null,body);
+  assert.equal(old.calories,0,'previous shared snapshot survives '+body);
+ });
+});
+test('explicit quantity negatives and future intentions in both languages retain shared zero despite model nutrients',async()=>{
+ for(const body of["I didn't drink 100 g of the broth",'I did not consume 100ml of broth','I will drink 100 g of the broth',
+  'I will count 100 g of the broth','スープを100g飲まなかった','スープを100g飲んでいない','スープを100g飲みませんでした',
+  'これからスープを100g飲みます','スープを100g飲む予定です','スープを100g飲みたい','スープを100g飲んだら','スープを100g飲みましたか？',
+ ]){
+  const old={...policy.sharedNutrition('broth'),id:'kept',name:'Broth',portion_text:'100 g',portion_grams:100,box:null,mask_path:null,source:'model'};
+  const correction={items:[{name:'Broth',portion_text:'100 g',portion_grams:100,region_index:0,keep:null}],reply:'corrected',needs_input:null};
+  const h=harness('src/lib/worker/jobs/correct.ts',{correction});
+  const result=await h.exports.replayCorrection(h.db,'fixture',[old],[{author:'user',body}]);
+  assert.equal(h.matches.length,0,body);assert.equal(result.rows[0].nutrition.calories,0,body);
+  assert.ok(policy.sharedPotMarker(result.rows[0].nutrition.source_ref),body);
+ }
+});

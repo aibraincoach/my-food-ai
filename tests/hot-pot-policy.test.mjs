@@ -103,3 +103,16 @@ test('repeated ambiguous rematches retain original references once without nesti
  assert.equal(again.source_ref,first.source_ref);
  assert.deepEqual(sharedPotMarker(again.source_ref).original.candidates,[a,b]);
 });
+
+test('explicit quantity admissions are scoped to their target and later bilingual denials win',()=>{
+ for(const [name,other,body,denial]of[
+  ['Broth','Shabu sauce','I drank100g of the broth',"I did not drink100g of the broth"],
+  ['Broth','Shabu sauce','スープを100g飲みました','スープを100g飲んでいない'],
+  ['Shabu sauce','Broth','たれを20g食べた','たれを20g食べていない'],
+ ]){
+  assert.equal(excludeSharedItem(name,{...context,corrections:[body]}),false,body);
+  assert.equal(excludeSharedItem(other,{...context,corrections:[body]}),true,body);
+  assert.equal(excludeSharedItem(name,{...context,corrections:[body,denial]}),true,denial);
+ }
+ for(const body of['I drank 0g of the broth','スープを0g飲んだ','0gのスープを飲んだ'])assert.equal(excludeSharedItem('Broth',{...context,corrections:[body]}),true,body);
+});

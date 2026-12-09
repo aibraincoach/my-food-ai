@@ -23,13 +23,27 @@ export function sharedPotKind(name:string):'broth'|'sauce'|null {
 }
 export function countSharedItem(kind:'broth'|'sauce',context:PotContext):boolean {
  const target=kind==='broth'?'(?:broth|stock|soup base)':'(?:sauce|dipping sauce|shabu sauce|hot[- ]pot sauce)';
- const amount='(?:(?:some|all|any|half)(?:\\s+of)?\\s+)?(?:the\\s+|this\\s+|my\\s+)?';
- const directive=new RegExp('\\b(?:(?:i\\s+)?(?:drank|ate|consumed|had|finished|sipped)|count)\\s+'+amount+target+'\\b','i');
- const excluded=new RegExp("\\b(?:do not|don't|did not|didn't|not)\\s+(?:count|drink|eat|consume|have|finish|sip|drank|ate|consumed|had|finished|sipped)\\s+"+amount+target+'\\b','i');
+ // Amounts are evidence of consumption only beside a completed intake verb.
+ // Keep the model's supplied consumed portion; this reader does not convert units.
+ const positive='(?:[1-9]\\d*(?:\\.\\d+)?|0?\\.\\d*[1-9]\\d*)';
+ const units='(?:kilograms?|kg|grams?|g|millilit(?:er|re)s?|ml|lit(?:er|re)s?|l|ounces?|oz|cups?|bowls?|tablespoons?|tbsp|teaspoons?|tsp)';
+ const amount='(?:(?:(?:some|all|any|half)(?:\\s+of)?\\s+)|(?:'+positive+'\\s*'+units+'\\s*(?:of\\s+)?))?(?:the\\s+|this\\s+|my\\s+)?';
+ const separator='(?:\\s+|(?=\\d))';
+ const directive=new RegExp('\\b(?:(?:i\\s+)?(?:drank|ate|consumed|had|finished|sipped)|count)'+separator+amount+target+'\\b','i');
+ const excluded=new RegExp("\\b(?:do not|don't|did not|didn't|have not|haven't|not)\\s+(?:count|drink|eat|consume|have|finish|sip|drank|ate|consumed|had|finished|sipped)"+separator+amount+target+'\\b','i');
+ const future=new RegExp('\\b(?:will|would|going to|plan to|want to)\\s+count'+separator+amount+target+'\\b','i');
+ const japaneseTarget=kind==='broth'?'(?:スープ|だし汁|出汁|だし|鍋つゆ|つゆ)':'(?:つけだれ|つけダレ|たれ|タレ|ソース|ポン酢|ごまだれ|ごまダレ)';
+ const japaneseUnits='(?:kg|g|ml|l|キログラム|グラム|ミリリットル|リットル|杯|さじ)';
+ const quantity=(group:string)=>'(?<'+group+'>\\d+(?:\\.\\d+)?)\\s*'+japaneseUnits;
+ const japaneseItem='(?:'+quantity('before')+'\\s*の\\s*)?'+japaneseTarget+'\\s*(?:[をは]\\s*)?(?:(?:'+quantity('after')+'|少し|少量|全部|半分)\\s*)?(?:[をは]\\s*)?';
+ const japaneseDirective=new RegExp(japaneseItem+'(?:飲んだ|飲みました|飲み切った|飲みきった|食べた|食べました|摂取した|摂取しました)(?!ら|り|こと|つもり|わけ|か|[?？])','gi');
+ const japaneseExcluded=new RegExp(japaneseItem+'(?:飲まなかった|飲まない|飲んでいない|飲んでません|飲みません|食べなかった|食べない|食べていない|食べてません|食べません|摂取しなかった|摂取しない|摂取していない|摂取してません|摂取しません)','i');
  let counted=false;
  for(const text of[context.caption,...(context.corrections??[])]){
-  if(excluded.test(text))counted=false;
-  else if(directive.test(text))counted=true;
+  const normalized=text.normalize('NFKC');
+  const japaneseConsumed=[...normalized.matchAll(japaneseDirective)].some(match=>[match.groups?.before,match.groups?.after].every(value=>value===undefined||Number(value)>0));
+  if(excluded.test(normalized)||japaneseExcluded.test(normalized))counted=false;
+  else if((!future.test(normalized)&&directive.test(normalized))||japaneseConsumed)counted=true;
  }
  return counted;
 }
