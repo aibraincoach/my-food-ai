@@ -1,8 +1,7 @@
-// Draft-schema cases are deliberately gated: planner must review/assign/apply the
-// docs/sql draft to a disposable stack first. These skips are NOT a Done verdict.
+// Canonical 0112 schema: these native cases run in every fresh DB suite.
 import test from 'node:test';import {randomUUID,createHash} from 'node:crypto';
 import {run,check,actor,anon,fixture} from './sharing-helpers.mjs';
-const draft={skip:process.env.MFA_1561_DRAFT_SCHEMA!=='1'};
+const draft={};
 const service="reset role;set local role service_role;select set_config('request.jwt.claims','{}',true);";
 test('owner name trims in database, changes/clears, survives a separate read; foreign writes stay denied',draft,()=>{
  const f=fixture();let sql=f.sql+actor(f.owner)+"select public.set_my_display_name(U&'\\00a0\\3000Ray Tan\\3000\\feff');";
