@@ -70,6 +70,7 @@ for (const lang of ['en', 'ja']) for (const kind of ['privacy', 'terms']) test(`
   assert.ok(all.some(node=>node.type==='nav'&&node.props['aria-label']===(lang==='ja'?'言語':'Language')));
   for(const name of ['English','日本語']) assert.ok(all.some(node=>node.type==='a'&&text(node)===name));
   const hrefs = all.filter(node => node.type === 'a').map(node => node.props.href);
+  assert.ok(hrefs.includes('mailto:privacy@noexcusesfoodapp.tech'),'published contact address');
   for (const href of [`/${kind}?lang=en`, `/${kind}?lang=ja`, `/privacy?lang=${lang}`, `/terms?lang=${lang}`]) assert.ok(hrefs.includes(href), href);
 });
 test('Japanese signup agreement names both documents with working app links', async () => {

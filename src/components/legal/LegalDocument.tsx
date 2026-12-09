@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import {getLocale} from 'next-intl/server';
 import {APP_NAME} from '@/lib/brand';
-import {legalDocuments, legalLabels, legalLanguageNames, type LegalKind} from '@/lib/legal/content';
+import {legalDocuments, legalLabels, legalLanguageNames, LEGAL_CONTACT_EMAIL, type LegalKind} from '@/lib/legal/content';
 import LegalLinks from './LegalLinks';
 import {legalRequestLocale, type LegalSearchParams} from '@/lib/legal/request';
 
@@ -24,6 +24,6 @@ export default async function LegalDocument({kind, searchParams}: {kind: LegalKi
         {section.paragraphs.map(paragraph => <p key={paragraph} className="mt-3 text-body">{paragraph}</p>)}
       </section>)}
     </article>
-    <footer className="mt-8 border-t border-hairline"><LegalLinks locale={language}/></footer>
+    <footer className="mt-8 border-t border-hairline"><LegalLinks locale={language}/><p className="break-words text-detail"><span>{labels.contact}: </span><a href={`mailto:${LEGAL_CONTACT_EMAIL}`} className="inline-flex min-h-tap items-center underline underline-offset-4">{LEGAL_CONTACT_EMAIL}</a></p></footer>
   </main>;
 }

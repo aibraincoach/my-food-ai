@@ -5,13 +5,14 @@ export type LegalKind = 'privacy' | 'terms';
 type Section = {title: string; paragraphs: string[]};
 type Document = {title: string; introduction: string; sections: Section[]};
 export const legalLocale = (value: string): LegalLocale => value === 'ja' ? 'ja' : 'en';
+export const LEGAL_CONTACT_EMAIL = 'privacy@noexcusesfoodapp.tech';
 export const legalLanguageNames = {en: 'English', ja: '日本語'} as const;
 export const legalLabels = {
-  en: {language: 'Language', privacy: 'Privacy policy', terms: 'Terms of use', home: 'Home', navigation: 'Privacy and terms', agreementBefore: 'By joining, you agree to the ', agreementBetween: ' and acknowledge the ', agreementAfter: '.'},
-  ja: {language: '言語', privacy: 'プライバシーポリシー', terms: '利用規約', home: 'ホーム', navigation: 'プライバシーと利用規約', agreementBefore: '登録することで、', agreementBetween: 'に同意し、', agreementAfter: 'を確認したものとします。'},
+  en: {contact: 'Privacy questions and account deletion requests', language: 'Language', privacy: 'Privacy policy', terms: 'Terms of use', home: 'Home', navigation: 'Privacy and terms', agreementBefore: 'By joining, you agree to the ', agreementBetween: ' and acknowledge the ', agreementAfter: '.'},
+  ja: {contact: 'プライバシーのお問い合わせ・アカウント削除のご依頼', language: '言語', privacy: 'プライバシーポリシー', terms: '利用規約', home: 'ホーム', navigation: 'プライバシーと利用規約', agreementBefore: '登録することで、', agreementBetween: 'に同意し、', agreementAfter: 'を確認したものとします。'},
 } satisfies Record<LegalLocale, Record<string, string>>;
 
-// Code-grounded draft. Publication gaps and review status live in
+// Source-grounded policy copy. Review provenance and factual limits live in
 // docs/legal/1593-privacy-terms-checklist.md, not in the person's signup flow.
 export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = {
   en: {

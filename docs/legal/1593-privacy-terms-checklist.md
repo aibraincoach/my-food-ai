@@ -1,3 +1,11 @@
+# December9 publication scope
+
+The current whole-item ship order authorizes merging and publishing the EN/JA pages with privacy@noexcusesfoodapp.tech for privacy questions and account deletion requests. This replaces the older publication holds below. It does not assert that a lawyer, native-Japanese reviewer or designer approved the copy. Reviewer/source/full-suite/final-head external checks and the named production EN/JA page reads remain required.
+
+The existing page qualifies provider/deployment locations and retention rather than inventing a universal guarantee. It states the source-current Only me default, preserves active-share-link semantics, and does not promise an implemented whole-account deletion button or an unimplemented one-year administrator-view audit. The supplied contact is now visible and actionable on both policy pages in both languages. Future account-deletion/default-audience changes must update the corresponding text when that behavior ships.
+
+The earlier checklist below records source provenance and historical gaps; it is not a new permission or proof-stage requirement under the current order.
+
 # #1593 privacy and terms: implementation and evidence checklist
 
 Status: code-grounded EN/JA drafts, **not legal approved**, not native-Japanese approved, not reviewer signed off, not ready for an issue-done verdict. PM arranges legal review and records it; designer layout review is separate. No review-status warning or engineering details were added to signup. Source implementation does not establish production state.
