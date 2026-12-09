@@ -1,6 +1,6 @@
 /** Identity comes only from the record supplying the stored numbers. */
 export function recordMetadata(food:{description?:unknown;dataType?:unknown}|null,sourceRef:unknown):{record_description:string|null;record_data_type:string|null}{
- if(!food||typeof sourceRef!=='string'||!/^\d+$/.test(sourceRef)||typeof food.description!=='string'||!food.description.trim()||food.description.trim().length>500||typeof food.dataType!=='string'||!food.dataType.trim()||food.dataType.length>80)return{record_description:null,record_data_type:null};
+ if(!food||typeof sourceRef!=='string'||!/^\d+$/.test(sourceRef)||typeof food.description!=='string'||!food.description.trim()||food.description.length>500||typeof food.dataType!=='string'||!food.dataType.trim()||food.dataType.length>80)return{record_description:null,record_data_type:null};
  return{record_description:food.description,record_data_type:food.dataType};
 }
 /** Camel-case boundary used by scaled food and barcode values. */

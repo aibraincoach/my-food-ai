@@ -15,7 +15,7 @@ test('estimate and unavailable always send both nulls',()=>{
  const missing=scaleNutrition(null,100,{code:'no_match',detail:'No reference'});
  assert.deepEqual({recordDescription:missing.recordDescription,recordDataType:missing.recordDataType},empty);
 });
-for(const[description,dataType]of[[' ','SR Legacy'],['', 'Foundation'],['Rice',undefined],['Rice',''],['Rice',' '],['x'.repeat(501),'Foundation'],['Rice','x'.repeat(81)]])test('invalid pair is both null: '+JSON.stringify([description,dataType]),()=>{
+for(const[description,dataType]of[[' ','SR Legacy'],['', 'Foundation'],['Rice',undefined],['Rice',''],['Rice',' '],['x'.repeat(501),'Foundation'],[' '+'x'.repeat(500),'Foundation'],['Rice','x'.repeat(81)]])test('invalid pair is both null: '+JSON.stringify([description,dataType]),()=>{
  const n=scaleNutrition({...food,description,dataType},100);assert.deepEqual({recordDescription:n.recordDescription,recordDataType:n.recordDataType},empty);
 });
 test('exact bounds accepted and non-FDC refs cannot carry a pair',()=>{

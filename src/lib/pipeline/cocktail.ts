@@ -20,7 +20,7 @@ export function recipePortionText(i:RecipeIngredient):string{
 }
 export async function resolveCocktailIngredient(admin:SupabaseClient,i:RecipeIngredient,signal:AbortSignal):Promise<{scaled:ScaledNutrition;grams:number|null;portionText:string;resolution:NutritionResolution|null;metadata:ReturnType<typeof recordMetadata>}>{
  const portionText=recipePortionText(i);
- if(i.amount===null&&i.zeroKcal)return{scaled:{calories:0,proteinG:0,carbsG:0,fatG:0,fibreG:0,sugarG:0,sodiumMg:0,micronutrients:[],sourceRef:'recipe:soda-water',foodCategory:'water'},grams:null,portionText,resolution:null,metadata:recordMetadata(null,'recipe:soda-water')};
+ if(i.amount===null&&i.zeroKcal)return{scaled:{calories:0,proteinG:0,carbsG:0,fatG:0,fibreG:0,sugarG:0,sodiumMg:0,micronutrients:[],sourceRef:'recipe:soda-water',foodCategory:'water',recordDescription:null,recordDataType:null},grams:null,portionText,resolution:null,metadata:recordMetadata(null,'recipe:soda-water')};
  const pin=COCKTAIL_REFERENCES[i.name];
  const unknown=(detail:string)=>({scaled:scaleNutrition(null,null,{code:'no_match',detail,foodCategory:i.alcoholic?'liquor and cocktails':undefined}),grams:null,portionText:i.unit==='sprig'?'amount not specified (mint)':portionText,resolution:null,metadata:recordMetadata(null,null)});
  if(!pin||'unavailable'in pin)return unknown(pin&&'unavailable'in pin?pin.unavailable:'Recipe reference has not been verified.');
