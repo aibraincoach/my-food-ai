@@ -26,6 +26,8 @@ test('edit notes keep existing English punctuation, amount units and person name
  assert.equal(formatCommentMessage({code:'editRenamed',values},en,'en'),'Renamed bread to rice, 2 cups (120 g).');
  assert.equal(formatCommentMessage({code:'editRemoved',values:{name:null}},en,'en'),'Removed an item.');
  assert.equal(formatCommentMessage({code:'editPortion',values:{...values,name:null,unit:'g'}},en,'en'),'An item set to 120 g.');
+ assert.equal(formatCommentMessage({code:'editAdded',values:{...values,name:null,unit:'g'}},en,'en'),'Added an item, 120 g.');
+ assert.equal(formatCommentMessage({code:'editRenamed',values:{...values,name:null,unit:'g'}},en,'en'),'Renamed bread to an item, 120 g.');
  assert.match(formatCommentMessage({code:'editAdded',values},ja,'ja'),/追加/);
 });
 test('removal remains the old brief English form; Japanese has no doubled full stop',()=>{

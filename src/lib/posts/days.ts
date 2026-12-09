@@ -1,5 +1,4 @@
 import {abortSignals} from '@/lib/cancellation';
-import {userMediaStore} from '@/lib/media/store/supabase';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
 import {localDateStart} from '@/lib/search/dates';
 import {visibleDrinkRows,withAlcoholNutrition,type DrinkRow} from '@/lib/intake/hydration';
@@ -46,7 +45,6 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
   // meals must not overlap the preceding-day nutrition query.
   const lower = localDateStart(from, zone);
   const upper = localDateStart(shiftDay(through, 1), zone);
-  const photos: {post: DayPost; path: string}[] = [];
   for (let offset = 0; ; offset += 100) {
     const { data, error } = await supabase.from("posts")
       .select(`id,caption,eaten_at,visibility,status,post_media(id,storage_path,position,photo_secret),current_post_items(${CURRENT_ITEM_COLUMNS},created_at,item_nutrition(${CURRENT_NUTRITION_BASE_COLUMNS}))`).is("deleted_at", null)
@@ -69,7 +67,7 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
       const post: DayPost = { id: row.id, caption: row.caption, eatenAt: row.eaten_at, photoUrl: null, items, totals: sumNutrition(items) };
       const shot = row.post_media?.[0] as {id?: string; storage_path?: string; photo_secret?: string | null} | undefined;
       const path = shot?.storage_path;
-      // Photo identities are stable; only legacy result cards need signing.
+      // Photo identities use stable serving routes; result cards render from facts.
       if (shot?.id && path && !path.endsWith("/card.png")) post.photoUrl = row.visibility==='everyone'&&shot.photo_secret ? publicPhotoUrl(shot.id, shot.photo_secret, 640) : smallFeedPhotoUrl(userId, row.id, shot.id);
       
       const day = groups.get(date);
@@ -77,18 +75,6 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
       else groups.set(date, { date, posts: [post], totals: post.totals, intake: emptyIntake(), pending: 0 });
     }
     if ((data?.length ?? 0) < 100) break;
-  }
-  if (photos.length) {
-    try {
-      const paths = [...new Set(photos.map(photo => photo.path))];
-      const {data, error} = await userMediaStore(supabase,userId).signGetMany(paths, 3600);
-      if (!error) {
-        const urls = new Map((data ?? []).filter(row => !row.error && row.signedUrl).map(row => [row.path, row.signedUrl]));
-        for (const photo of photos) photo.post.photoUrl = urls.get(photo.path) ?? null;
-      }
-    } catch {
-      // Optional missing photos must never hide a meal or its nutrition.
-    }
   }
   // Water and caffeine appear on their day, including a day with no meal (never a target).
   {

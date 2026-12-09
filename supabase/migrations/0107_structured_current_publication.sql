@@ -69,7 +69,7 @@ declare stored jsonb; job public.jobs; actual uuid[]; proposed uuid[]; changed b
 begin
  select removal_analysis_base into stored from public.posts where id=p_post_id for update;
  if not found or stored is null or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Food addition no longer owns meal or base' using errcode='PT409';end if;
- select * into job from public.jobs where id=p_job_id and post_id=p_post_id and status='running' and kind='correct';
+ select * into job from public.jobs where id=p_job_id and post_id=p_post_id and status='running' and kind='correct' for update;
  if not found or job.payload->>'photo_added' is distinct from 'true' or not exists(select 1 from public.post_media where id=(job.payload->>'added_media_id')::uuid and post_id=p_post_id and kind='photo' and not not_eaten) then raise exception 'Known food addition required' using errcode='42501';end if;
  if jsonb_typeof(p_base->'rows') is distinct from 'array' or jsonb_typeof(p_base->'food_photo_ids') is distinct from 'array' then raise exception 'Invalid added food analysis base' using errcode='22023';end if;
  select coalesce(array_agg(id order by id),'{}') into actual from public.post_media where post_id=p_post_id and kind='photo' and not not_eaten;

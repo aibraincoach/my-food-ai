@@ -77,7 +77,7 @@ export function formatCommentMessage(raw:unknown,t:NutritionTranslator,locale:Lo
  const edit=message.values;
  const grams=edit.grams===null?t('unavailable'):formatNumber(locale,edit.grams,{useGrouping:false,maximumFractionDigits:20});
  const amount=edit.unit==='g'?t('editGrams',{grams}):t('editUnitAmount',{grams,amount:formatNumber(locale,edit.amount!,{useGrouping:false,maximumFractionDigits:20}),count:edit.amount!,unit:edit.unit});
- return t(message.code,{name:edit.name??t('itemUnnamed'),before:edit.before??t('anItem'),amount});
+ return t(message.code,{name:edit.name??t(message.code==='editPortion'?'itemUnnamed':'anItem'),before:edit.before??t('anItem'),amount});
 }
 export function commentText(row:{body:string|null;message?:unknown},t:NutritionTranslator,locale:Locale):string {
  if(row.message!=null){if(row.body!==null)throw new Error('Ambiguous meal comment.');return formatCommentMessage(row.message,t,locale);}

@@ -1,4 +1,3 @@
-import {userMediaStore} from '@/lib/media/store/supabase';
 import {encodeCollectionCursor,type CollectionCursor} from './collection-cursor';
 import {getCurrentItems} from '@/lib/nutrition/totals';
 import {enqueueRetry} from '@/lib/posts/retry';
@@ -34,10 +33,7 @@ export async function listSaved(db:SupabaseClient,userId:string,cursor?:Collecti
   if(mediaError)throw new CaptureFailureError({code:"route_31241db47d6f"});
   for(const entry of media??[])if(!firstMedia.has(entry.post_id))firstMedia.set(entry.post_id,entry);
  }
- const paths:string[]=[];
- const urls=new Map<string,string>();
- if(paths.length){const signed=await userMediaStore(db,userId).signGetMany(paths,3600);if(signed.error)throw new CaptureFailureError({code:"route_2a211b374d22"});for(const entry of signed.data??[])if(entry.path&&entry.signedUrl)urls.set(entry.path,entry.signedUrl);}
- const meals=rows.map(row=>{const media=firstMedia.get(row.source_post_id);const thumbnail=media?.kind==='photo'?smallFeedPhotoUrl(userId,media.post_id,media.id):media?urls.get(media.storage_path)??null:null;const{created_at,...meal}=row;void created_at;return {...meal,thumbnail} as SavedMeal;});
+ const meals=rows.map(row=>{const media=firstMedia.get(row.source_post_id);const thumbnail=media?.kind==='photo'?smallFeedPhotoUrl(userId,media.post_id,media.id):null;const{created_at,...meal}=row;void created_at;return {...meal,thumbnail} as SavedMeal;});
  const last=rows.at(-1);return{meals,next:all.length>SAVED_PAGE_SIZE&&last?encodeCollectionCursor({at:last.created_at,id:last.id}):null};
 }
 export async function savedForSource(db:SupabaseClient,userId:string,postId:string):Promise<string|null>{

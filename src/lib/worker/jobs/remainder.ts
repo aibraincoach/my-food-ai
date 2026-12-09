@@ -3,7 +3,7 @@ import {parseCommentMessage,formatCommentMessage} from '@/lib/posts/comment-mess
 import { flushJobTraces } from "@/lib/trace/batch";
 import { loadPhoto } from "@/lib/pipeline/photo-loader";
 import {nutritionTranslator} from '@/i18n/nutrition';
-// Stored English remains unchanged until #1219.
+// English wording checks remain the worker protocol; readers localize messages.
 const locale='en',tn=nutritionTranslator(locale);
 import type {JobHandler} from '@/lib/worker/handlers';
 import {readRemainder} from '@/lib/meta/remainder';
