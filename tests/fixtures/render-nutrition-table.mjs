@@ -22,9 +22,9 @@ export function renderNutritionTable(locale,messages,fixtureItems,componentSourc
   if(name==='@/lib/nutrition/table')return table;
   if(name==='@/lib/nutrition/meal-sources')return sources;
   if(name==='@/lib/fdc/approximation-metadata')return approximation;
-  if(name==='./OpenFoodFactsAttribution'){
+  if(name==='./OpenFoodFactsAttribution'||name==='./MextAttribution'){
    const child={};
-   const code=ts.transpileModule(fs.readFileSync(new URL('../../src/components/OpenFoodFactsAttribution.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+   const code=ts.transpileModule(fs.readFileSync(new URL('../../src/components/'+name.slice(2)+'.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
    vm.runInNewContext(code,{exports:child,require(module){if(module==='react/jsx-runtime')return require(module);if(module==='next-intl')return{useTranslations:namespace=>createTranslator({locale,messages,namespace})};throw Error(module);}});
    return child;
   }

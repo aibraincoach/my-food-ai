@@ -139,6 +139,11 @@
         "expression": "n.source_ref??null"
       },
       {
+        "file": "src/lib/fdc/match.ts",
+        "kind": "property",
+        "expression": "n.source_ref??null"
+      },
+      {
         "file": "src/lib/fdc/meal-match.ts",
         "kind": "property",
         "expression": "nutritionSourceRef(match.food,match.unavailable)"
@@ -187,6 +192,21 @@
         "file": "src/lib/meta/label.ts",
         "kind": "property",
         "expression": "\"label\""
+      },
+      {
+        "file": "src/lib/mext/nutrients.ts",
+        "kind": "variable",
+        "expression": "mextSourceRef(food.foodNumber)"
+      },
+      {
+        "file": "src/lib/mext/nutrients.ts",
+        "kind": "shorthand",
+        "expression": "sourceRef"
+      },
+      {
+        "file": "src/lib/mext/nutrients.ts",
+        "kind": "shorthand",
+        "expression": "sourceRef"
       },
       {
         "file": "src/lib/nutrition/fresh-match.ts",
@@ -257,6 +277,16 @@
         "file": "src/lib/posts/comment-message.ts",
         "kind": "property",
         "expression": "typeof a.sourceRef==='string'?a.sourceRef:null"
+      },
+      {
+        "file": "src/lib/posts/feed.ts",
+        "kind": "property",
+        "expression": "item.source_ref"
+      },
+      {
+        "file": "src/lib/posts/items.ts",
+        "kind": "variable",
+        "expression": "(data as {source_ref?:string|null}|null)?.source_ref"
       },
       {
         "file": "src/lib/posts/items.ts",
@@ -522,8 +552,8 @@
       },
       {
         "file": "scripts/numbers/23-records.sql",
-        "sourceRefLines": 6,
-        "sha256": "7408ab15d9712d4b50e778b7e95d96b584a30a90bdd88cd7f7bac050c65127c8"
+        "sourceRefLines": 9,
+        "sha256": "51403d77f0c631e13eb8502cb93f5cb7e4fbb3d51e7689eb190906111082e9c7"
       },
       {
         "file": "scripts/numbers/26-owner-study.sql",

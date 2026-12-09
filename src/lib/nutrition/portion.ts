@@ -1,4 +1,8 @@
 import {readResolution} from './resolution';
+import {readMextFood} from '../mext/client';
+import {mextFoodNumber} from '../mext/record';
+import {retainedMextFood} from '../mext/match';
+import {scaleMextNutrition} from '../mext/nutrients';
 import {foodApproximation} from "@/lib/fdc/approximation-metadata";
 import {traceNutritionReuse} from "@/lib/fdc/match";
 import type {SupabaseClient} from '@supabase/supabase-js';
@@ -41,6 +45,11 @@ export async function resolvePortionNutrition(admin: SupabaseClient, postId: str
   if(row){
    const nutrition=row as NutritionRow;
    await traceNutritionReuse(name,nutrition,"retained",priorId);
+   if(mextFoodNumber(nutrition.source_ref)!==null){
+    const reference=await readMextFood(admin,nutrition.source_ref!,signal);
+    const food=retainedMextFood(reference,name,nutrition.source_ref!,nutrition.resolution,foodApproximation(nutrition)?.kind==='closest');
+    return {...storedNutrition(scaleMextNutrition(food,grams==null?null:toNumber(grams)),priorId),resolution:nutrition.resolution??null};
+   }
    const hasAmounts=[nutrition.calories,nutrition.protein_g,nutrition.carbs_g,nutrition.fat_g,...(Array.isArray(nutrition.micronutrients)?nutrition.micronutrients:[]).map(n=>n.value)].some(n=>n!=null);
    if(prior.portion_grams==null&&grams==null)return rescalePortionNutrition(nutrition,prior.portion_grams,grams,prior.portion_text,portionText);
    if(nutrition.source_ref && Number.isSafeInteger(Number(nutrition.source_ref)) && Number(nutrition.source_ref)>0 && (toNumber(prior.portion_grams)<=0 || !hasAmounts)) {
