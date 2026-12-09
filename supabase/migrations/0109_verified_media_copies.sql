@@ -26,7 +26,9 @@ create policy media_r2_copy_service_insert on public.media_r2_copy
  for insert to service_role with check (true);
 create policy media_r2_copy_service_delete on public.media_r2_copy
  for delete to service_role using (true);
--- No UPDATE grant, including for the service: changed bytes need a new path.
+-- No UPDATE grant: an issued certificate cannot be edited in place.
+-- Trusted service deletion revokes a retired certificate. Any later issuance
+-- requires fresh byte verification; object writers must use a new path for changed bytes.
 -- Existing storage update policies retire in the chain's final migration,
 -- after the new writer path is verified in production. This catalog is additive.
 comment on table public.media_r2_copy is 'Verified R2 bytes for an immutable media path. Service only. Read access checks precede store selection; absence selects Supabase, errors never fall back.';
