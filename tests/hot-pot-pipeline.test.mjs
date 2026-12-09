@@ -25,7 +25,7 @@ function harness(file,{caption='Hot pot',original=[],correction,resolveMatch,ret
   '@/lib/nutrition/available':{nutritionUnavailable},'@/lib/pipeline/needs-input':{readNeedsInput},
   '@/lib/nutrition/portion':{resolvePortionNutrition:async()=>{if(retain)return retain();throw Error('Shared zero must not be retained when explicitly counted');}},
   '@/lib/meta/client':{createResponse:async()=>({status:'completed',outputText:JSON.stringify(correction)}),MetaApiError:class extends Error{}},
-  './results-card':{renderResultsCard:async()=>false},'@/lib/intake/drinks-from-items':{syncItemDrinks:async()=>{}},
+  './results-card':{renderResultsCard:async()=>false},'@/lib/intake/sync-item-drinks':{syncItemDrinks:async()=>{}},
   '@/lib/posts/comment-message':commentMessages,
  };
  const exports={};

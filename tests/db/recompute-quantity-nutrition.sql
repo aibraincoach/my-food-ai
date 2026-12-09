@@ -1,5 +1,5 @@
 do $test$
-declare u uuid:=gen_random_uuid();p uuid:=gen_random_uuid();j uuid:=gen_random_uuid();i uuid:=gen_random_uuid();
+declare u uuid:=gen_random_uuid();p uuid:=gen_random_uuid();j uuid:=gen_random_uuid();i uuid:=gen_random_uuid();z uuid:=gen_random_uuid();tile uuid;tile_item uuid;tile_operation uuid:=gen_random_uuid();
  e jsonb;n jsonb;q jsonb;mass numeric:=330/29.5735295625*30.7;
 begin
  insert into auth.users(id)values(u);insert into public.profiles(id,handle)values(u,'quantity-'||u);
@@ -28,6 +28,13 @@ begin
  exception when invalid_text_representation then null;end;
  if (select portion_grams from public.post_items where id=i)<>mass
  or (select calories from public.item_nutrition where post_item_id=i)<>mass*42/100 then raise exception 'Partial quantity escaped failed nutrition transaction';end if;
+ -- Mixed rematch: a fully uneaten zero-gram row remains in the valid domain.
+ insert into public.post_items(id,post_id,name,portion_grams,portion_text,source)values(z,p,'Hot-pot broth',0,'0 g','model');
+ e:=e||jsonb_build_array(jsonb_build_object('id',z,'name','Hot-pot broth','portion_grams',0,'portion_text','0 g'));
+ n:=n||jsonb_build_array(jsonb_build_object('post_item_id',z,'calories',0,'micronutrients','[]'::jsonb,'source_ref','user:shared'));
+ q:=q||jsonb_build_array(jsonb_build_object('id',z,'portion_grams',0,'portion_text','0 g'));
+ perform public.persist_recomputed_quantities(p,j,e,n,q);
+ if (select portion_grams from public.post_items where id=z)<>0 or (select calories from public.item_nutrition where post_item_id=z)<>0 then raise exception 'Mixed zero-gram rematch was not preserved';end if;
  -- Native-ml nutrition explicitly clears a guessed mass. A following volume
  -- edit uses the stored330ml basis; it cannot inherit the old330g denominator.
  q:=jsonb_set(q,'{0,portion_grams}','null');
@@ -40,6 +47,16 @@ begin
  perform public.persist_recomputed_quantities(p,j,e,n,q);
  if (select portion_grams is not null from public.post_items where id=i)
  or (select calories is not null from public.item_nutrition where post_item_id=i) then raise exception 'Unknown density acquired mass or nutrition';end if;
+ -- Tile nutrition is portion-scaled but its item is explicitly volume-only.
+ tile:=public.publish_drink_operation(tile_operation,u,repeat('a',64),now(),'caffeine',330,'Cola',31,
+  jsonb_build_object('portion_unit','ml','calories',mass*42/100,'source_ref','174852','micronutrients','[]'::jsonb),'UTC');
+ select id into tile_item from public.current_post_items where post_id=tile;
+ if (select portion_grams is not null or portion_text<>'330 ml' from public.post_items where id=tile_item) then raise exception 'Tile retained ml-as-g denominator';end if;
+ if public.publish_drink_operation(tile_operation,u,repeat('a',64),now(),'caffeine',330,'Cola',31,
+  jsonb_build_object('portion_unit','ml','calories',mass*42/100,'source_ref','174852','micronutrients','[]'::jsonb),'UTC')<>tile then raise exception 'Tile receipt was not idempotent';end if;
+ -- A doubled volume reuses precisely twice the original portion calories;
+ -- a gram edit must resolve a mass because the original mass is unknown.
+ if (select calories from public.item_nutrition where post_item_id=tile_item)<>mass*42/100 then raise exception 'Tile nutrition changed';end if;
  -- New revision and replaced active job both defeat older worker replies.
  update public.post_items set superseded_at=now() where id=i;
  begin

@@ -65,7 +65,7 @@ export async function postDrink(admin: SupabaseClient, userId: string, input: Dr
   const eatenAt = operation.eatenAt;
   const {nutrition,caffeineMg}=await resolveDrinkFacts(admin,input);
   const { data, error } = await admin.rpc("publish_drink_operation", { p_operation_id:operation.id,p_request_key:operation.key,p_user_id: userId, p_eaten_at: eatenAt,
-    p_kind: input.kind, p_ml: input.ml, p_label: input.label, p_caffeine_mg: caffeineMg, p_nutrition: nutrition,p_render_zone:tz });
+    p_kind: input.kind, p_ml: input.ml, p_label: input.label, p_caffeine_mg: caffeineMg, p_nutrition: {...nutrition,portion_unit:"ml"},p_render_zone:tz });
   if(error)throw Object.assign(new Error("The drink could not be saved."),{code:error.code});
   if(typeof data!=="string")throw new Error("The drink could not be confirmed.");
   const postId = data;

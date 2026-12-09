@@ -9,7 +9,7 @@ export function freshAnalysisHarness(file,match,named={postId:'post',regions:[],
   if(name==='@/lib/nutrition/fresh-match')return load('src/lib/nutrition/fresh-match.ts');
   if(name==='@/lib/trace/record')return{recordCall:async(_kind,request,fn)=>{const value=await fn();traces.push({request,value});return value;}};
   if(name==='./pending-items')return{pendingNames:real('../../src/lib/pipeline/pending-items.ts').pendingNames,writePendingNames:async()=>{},writePendingKcal:async()=>{}};
-  if(name==='@/lib/intake/drinks-from-items')return{syncItemDrinks:async()=>{}};
+  if(name==='@/lib/intake/sync-item-drinks')return{syncItemDrinks:async()=>{}};
   if(name==='./wording')return{safeSummary:async()=>'Rice'};
   if(name==='./cocktail')return real('../../src/lib/pipeline/cocktail.ts');
   if(name==='./wine')return real('../../src/lib/pipeline/wine.ts');

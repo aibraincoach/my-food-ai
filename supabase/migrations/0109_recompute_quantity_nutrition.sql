@@ -40,7 +40,7 @@ begin
  for row in select value from jsonb_array_elements(p_quantities) loop
   item_id:=(row->>'id')::uuid;
   if not row ? 'portion_grams' or not row ? 'portion_text'
-   or (row->>'portion_grams')::numeric<=0 or (row->>'portion_grams') in ('NaN','Infinity','-Infinity')
+   or (row->>'portion_grams')::numeric<0 or (row->>'portion_grams') in ('NaN','Infinity','-Infinity')
    or not exists(select 1 from jsonb_array_elements(p_nutrition) n where (n->>'post_item_id')::uuid=item_id) then
    raise exception 'Quantity requires valid matching nutrition' using errcode='22023';
   end if;

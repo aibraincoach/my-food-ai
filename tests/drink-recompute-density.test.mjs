@@ -3,7 +3,7 @@ import {parseFoodDetail} from '../src/lib/fdc/client.ts';import {encodeCacheFood
 import {resolvePortionNutrition,rescalePortionNutrition} from '../src/lib/nutrition/portion.ts';
 const {default:recompute}=await import('../src/lib/worker/jobs/recompute.ts');
 const raw=JSON.parse(readFileSync(new URL('./fixtures/plain-drink-usda-records.json',import.meta.url),'utf8'))[2];
-for(const mode of ['declared','unknown','native-ml'])test(`actual recompute publishes ${mode} quantity with nutrition before a later gram or volume edit`,async(t)=>{
+for(const mode of ['declared','unknown','native-ml','mixed-rematch'])test(`actual recompute publishes ${mode} quantity with nutrition before a later gram or volume edit`,async(t)=>{
  const food=parseFoodDetail(raw,raw.fdcId);
  if(mode==='unknown')food.declaredPortions=[];
  if(mode==='native-ml'){food.dataType='Branded';food.servingSizeUnit='ml';food.servingSize=100;food.declaredPortions=[];}
@@ -13,10 +13,10 @@ for(const mode of ['declared','unknown','native-ml'])test(`actual recompute publ
  const reply=(init,rows)=>(new Headers(init?.headers).get('Accept')??'').includes('vnd.pgrst.object')?Response.json(rows[0]??null):Response.json(rows);
  const db=createClient('http://127.0.0.1:1','fixture',{auth:{persistSession:false},global:{fetch:async(input,init)=>{
   const u=new URL(input),path=u.pathname;
-  if(path.endsWith('/current_post_items'))return reply(init,[{...current,item_nutrition:stored.get(current.id)}]);
+  if(path.endsWith('/current_post_items'))return reply(init,[{...current,item_nutrition:stored.get(current.id)},...(mode==='mixed-rematch'&&!u.searchParams.has('id')?[{id:'broth',name:'Hot-pot broth',portion_grams:0,portion_text:'0 g',source:'model',item_nutrition:stored.get('broth')}]:[])]);
   if(path.endsWith('/post_items'))return reply(init,[current]);
-  if(path.endsWith('/item_nutrition')){assert.notEqual(init?.method,'POST','drink quantity must not use a separate nutrition-only write');return reply(init,[...stored.values()]);}
-  if(path.endsWith('/posts'))return reply(init,[{caption:'Cola',status:'processing'}]);
+  if(path.endsWith('/item_nutrition')){assert.notEqual(init?.method,'POST','drink quantity must not use a separate nutrition-only write');return reply(init,[...stored.values()].filter(row=>!u.searchParams.get('post_item_id')?.startsWith('eq.')||u.searchParams.get('post_item_id')==='eq.'+row.post_item_id));}
+  if(path.endsWith('/posts'))return reply(init,[{caption:mode==='mixed-rematch'?'Hot pot':'Cola',status:'processing'}]);
   if(path.endsWith('/fdc_cache')){
    const key=u.searchParams.get('query');
    if(key==='eq.fdc-search-v4:cola')return reply(init,[{response:{kind:'fdc-search-v4',query:'cola',payload:{foods:[encodeCacheFood(food)]}}}]);
@@ -26,7 +26,7 @@ for(const mode of ['declared','unknown','native-ml'])test(`actual recompute publ
   if(path.endsWith('/rpc/persist_recomputed_quantities')){
    const args=JSON.parse(init.body);assert.equal(args.p_post_id,'post');assert.equal(args.p_job_id,'job');
    assert.equal(args.p_expected[0].portion_grams,330);assert.equal(args.p_expected[0].portion_text,'330 ml');
-   assert.equal(args.p_quantities.length,1);batch=args.p_nutrition;
+   assert.equal(args.p_quantities.length,mode==='mixed-rematch'?2:1);if(mode==='mixed-rematch'){assert.equal(args.p_quantities.find(row=>row.id==='broth').portion_grams,0);assert.equal(args.p_nutrition.find(row=>row.post_item_id==='broth').calories,0);}batch=args.p_nutrition;
    Object.assign(current,args.p_quantities[0]);for(const row of batch)stored.set(row.post_item_id,row);publications++;
    return new Response(null,{status:204});
   }
@@ -35,11 +35,11 @@ for(const mode of ['declared','unknown','native-ml'])test(`actual recompute publ
   if(path.includes('/rpc/'))return new Response(null,{status:204});
   throw Error('Unexpected fake DB path '+path);
  }}});
- await recompute(db,{id:'job',post_id:'post',kind:'recompute',status:'running',payload:{}});
- const grams=mode==='declared'?330/US_FL_OZ_ML*30.7:null,kcal=mode==='unknown'?null:42*((grams??330)/100);
- assert.equal(publications,1);assert.equal(batch.length,1);assert.equal(current.portion_grams,grams);assert.equal(batch[0].calories,kcal);
+ await recompute(db,{id:'job',post_id:'post',kind:'recompute',status:'running',payload:mode==='mixed-rematch'?{operator:'rematch'}:{}});
+ const grams=(mode==='declared'||mode==='mixed-rematch')?330/US_FL_OZ_ML*30.7:null,kcal=mode==='unknown'?null:42*((grams??330)/100);
+ assert.equal(publications,1);assert.equal(batch.length,mode==='mixed-rematch'?2:1);assert.equal(current.portion_grams,grams);assert.equal(batch[0].calories,kcal);
  const byGrams=await resolvePortionNutrition(db,'post','cola','Cola',grams??330,grams===null?'330 g':'342.57 g');
- assert.equal(byGrams.calories,mode==='declared'?kcal:mode==='unknown'?42*3.3:null,'declared mass does not apply density twice; an entered gram amount resolves a gram reference, while native ml without density stays unknown');
+ assert.equal(byGrams.calories,(mode==='declared'||mode==='mixed-rematch')?kcal:mode==='unknown'?42*3.3:null,'declared mass does not apply density twice; an entered gram amount resolves a gram reference, while native ml without density stays unknown');
  const byVolume=await resolvePortionNutrition(db,'post','cola','Cola',null,'660 ml');
  assert.equal(byVolume.calories,kcal===null?null:kcal*2);
  assert.equal(rescalePortionNutrition(stored.get('cola'),current.portion_grams,null,current.portion_text,'660 ml').calories,byVolume.calories,'correction replay shares the same quantity basis');

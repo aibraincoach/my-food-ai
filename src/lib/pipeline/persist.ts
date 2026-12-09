@@ -12,7 +12,7 @@ import {resolveFreshNutrition} from '@/lib/nutrition/fresh-match';
 import {getCurrentItems} from '@/lib/nutrition/totals';
 import { approximationLabels } from "@/lib/fdc/approximation-metadata";
 import {writePendingNames,writePendingKcal,pendingNames} from './pending-items';
-import { syncItemDrinks } from "@/lib/intake/drinks-from-items";
+import { syncItemDrinks } from "@/lib/intake/sync-item-drinks";
 import { sendPostPush } from "@/lib/push/send";
 import { ioError } from "@/lib/worker/errors";
 // One-RPC persist for a finished analysis (item 10). Inserts one

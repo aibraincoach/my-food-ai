@@ -1,8 +1,6 @@
 import {sharedPotMarker} from '../nutrition/hot-pot';
 import {ALCOHOLIC_NAME,alcoholGrams,itemCaffeineUnknown,isAlcoholic,itemAlcoholUnknown,keepsCaffeine} from './alcohol';
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { getCurrentItems, toNumber, type Numeric, type StoredNutrient } from '@/lib/nutrition/totals';
-import { ioError } from '@/lib/worker/errors';
+import { toNumber, type Numeric, type StoredNutrient } from '@/lib/nutrition/totals';
 
 // WWEIA names: https://www.ars.usda.gov/ARSUserFiles/80400530/pdf/2123/Food_Category_List_2021-2023.pdf
 const BEVERAGE_CATEGORIES = new Set(['beverages', 'water', 'soft drinks', 'coffee', 'tea', 'milk', 'milk substitutes', 'fruit juice', 'vegetable juice', 'alcoholic beverages', 'sports and energy drinks', 'nutritional beverages',
@@ -65,23 +63,4 @@ export function drinksFromItems(items: readonly DrinkItem[]): ItemDrink[] {
     return [{ post_item_id: item.id, kind: caffeineMg >= 1 ? 'caffeine' as const : 'water' as const,
       amount: caffeineMg >= 1 ? caffeineMg : ml, ml, label: item.name.trim().slice(0, 40) || 'Drink', caffeineMg, alcoholG:0 }];
   });
-}
-export async function syncItemDrinks(db: SupabaseClient, postId: string): Promise<void> {
-  const items = await getCurrentItems(db, postId, { requireNutrition: true });
-  const projected:typeof items=[];
-  for(const item of items){
-    // Existing copies/retained rows also keep their fluid at regeneration. Read
-    // their exact selected record; a missing pair never becomes a1:1 fallback.
-    if(isDrinkItem(item)&&!/(?:^|[\s(])\d+(?:\.\d+)?\s*ml\b/i.test(item.portion_text??'')
-      &&toNumber(item.portion_grams)>0&&/^[1-9]\d*$/.test(item.source_ref??'')){
-      const {getFoodById}=await import('@/lib/fdc/client');
-      const {resolveMatchedDrinkNutrition}=await import('@/lib/fdc/drink-volume-nutrition');
-      const food=await getFoodById(db,Number(item.source_ref),undefined,{requireDeclaredPortions:true});
-      const resolved=await resolveMatchedDrinkNutrition(db,food,item.name,item.portion_text,toNumber(item.portion_grams));
-      if(resolved){projected.push({...item,portion_text:resolved.portionText});continue;}
-    }
-    projected.push(item);
-  }
-  const { error, status } = await db.rpc('sync_item_drinks', { p_post_id: postId, p_rows: drinksFromItems(projected).map(row => ({ post_item_id: row.post_item_id, kind: row.kind, amount: row.amount, ml: row.ml, label: row.label })) });
-  if (error) throw ioError('Drink records could not be saved.', error, status);
 }

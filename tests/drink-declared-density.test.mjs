@@ -36,6 +36,7 @@ for(const [id,tile,ml,grams,kcal,caffeine] of [['coffee',1,240,29.6,1,40],['espr
   await postDrink(db,'owner',parseDrinkInput({tile,ml}),'UTC',operation);
   assert.equal(db.saved.p_caffeine_mg,Math.round(photo.scaled.micronutrients.find(n=>n.nutrientId===1057).value));
   assert.equal(db.saved.p_nutrition.calories,photo.scaled.calories);
+  assert.equal(db.saved.p_nutrition.portion_unit,"ml","volume-only item never stores ml as grams");
   assert.equal(db.saved.p_nutrition.source_ref,String(food.fdcId));
  }finally{globalThis.fetch=priorFetch;console.error=priorError}
 });
@@ -96,7 +97,7 @@ test('a fresh grams-only drink retains fluid through its own declared mass/volum
 });
 
 for(const hasPortion of [true,false])test(`actual sync of a retained grams-only drink ${hasPortion?'recovers fluid from its selected pair':'keeps fluid unknown without a pair'}`,async()=>{
- const {syncItemDrinks}=await import('../src/lib/intake/drinks-from-items.ts');
+ const {syncItemDrinks}=await import('../src/lib/intake/sync-item-drinks.ts');
  const food={...foods[2],declaredPortions:hasPortion?foods[2].declaredPortions:[]},grams=342.569864;
  const nutrition={post_item_id:'cola',calories:42*(grams/100),protein_g:0,carbs_g:35,fat_g:0,fibre_g:0,sugar_g:35,sodium_mg:0,micronutrients:[{nutrientId:1057,value:31,basis:'portion'}],source_ref:String(food.fdcId),food_category:'Soft drinks'};
  let rows;
