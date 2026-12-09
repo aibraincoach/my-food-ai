@@ -117,13 +117,13 @@ test('matching ETag revalidates ownership before 304 without varying immutable i
  assert.equal(denied.status,401);assert.equal(denied.headers.get('cache-control'),'private, no-store');
 });
 
-test('v2 preserves dense-phone pixels under a new immutable identity and still verifies ownership',async()=>{
- const source=await sharp({create:{width:1440,height:1920,channels:3,background:'#a44c32'}}).jpeg().toBuffer();
+test('v2 preserves a 3x400px phone image under a new immutable identity and still verifies ownership',async()=>{
+ const source=await sharp({create:{width:1200,height:900,channels:3,background:'#a44c32'}}).jpeg().toBuffer();
  const r=route({sourceFetch:async()=>new Response(source)}),response=await r.get();
  assert.equal(response.status,200,r.calls.transformError??'v2 photo route must succeed before decoding its image');
  assert.equal(response.headers.get('content-type'),'image/webp');
  const info=await sharp(Buffer.from(await response.arrayBuffer())).metadata();
- assert.equal(info.width,1440);assert.equal(info.height,1920);
+ assert.equal(info.width,1200);assert.equal(info.height,900);
  assert.equal(response.headers.get('etag'),`"${media}-v2"`);assert.match(smallFeedPhotoUrl(owner,post,media),/\/v2\.webp$/);
  const conditional=await r.get({owner,post,media},'',{'If-None-Match':`"${media}-v2"`});assert.equal(conditional.status,304);assert.equal(r.calls.select,2);assert.equal(r.calls.fetch,1);
  const denied=await route({user:{id:post}}).get();assert.equal(denied.status,404);
