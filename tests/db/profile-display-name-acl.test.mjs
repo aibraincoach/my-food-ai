@@ -3,7 +3,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 import {run,check} from './sharing-helpers.mjs';
 const enabled=process.env.MFA_1561_ACL_REHEARSAL==='1',options={skip:!enabled};
-const source=readFileSync(new URL('../../docs/sql/1561-display-name.draft.sql',import.meta.url),'utf8');
+const source=readFileSync(new URL('../../supabase/migrations/0112_profile_display_names.sql',import.meta.url),'utf8');
 const first=source.indexOf('\nbegin;'),last=source.lastIndexOf('\ncommit;');assert.ok(first>=0&&last>first);
 // Preserve the outer helper's rollback instead of committing its ACL fixtures.
 const apply=source.slice(first+'\nbegin;'.length,last);

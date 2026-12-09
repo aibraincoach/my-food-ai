@@ -30,6 +30,7 @@ function load(path,{user=actor,owner=actor,cardRows=[],profileSecret=secret,prof
   if(name==='next/server')return{NextResponse:Response};if(name==='@/lib/posts/capture-failure')return{CaptureFailureError};if(name==='@/lib/posts/saved')return{savePost:async(_db,_id,userId)=>{if(userId!==owner)throw new CaptureFailureError({code:'route_6798c08ac231'});calls.writes.push({table:'saved_meals'});return{id:post};}};
   if(name==='@/lib/supabase/server')return{createClient:async()=>db};if(name==='@/lib/supabase/admin')return{createAdminClient:()=>db};
   if(name==='@/lib/social/display-name')return require('../src/lib/social/display-name.ts');
+   if(name==='@/lib/social/visibility')return require('../src/lib/social/visibility.ts');
   if(name==='@/lib/social/visibility')return visibility;if(name==='@/lib/posts/feed-cursor')return cursor;
   if(name==='@/lib/posts/items')return{isUuid:value=>typeof value==='string'&&/^[a-f0-9-]{36}$/i.test(value)};
   if(name==='@/lib/profile/avatar-url')return require('../src/lib/profile/avatar-url.ts');
@@ -140,19 +141,17 @@ test('Meals to People and back searches the carried query once per mount without
    if(name==='next/navigation')return{useRouter:()=>({push(){}})};
    if(name==='@/lib/theme/tokens')return{tokens:{spacing:{'icon-small':16,grid:4}}};
    if(name==='@/lib/social/display-name')return require('../src/lib/social/display-name.ts');
+   if(name==='@/lib/social/visibility')return require('../src/lib/social/visibility.ts');
    if(name==='@/lib/auth/handle')return{HANDLE_MAX_LENGTH:80};if(name==='@/lib/posts/summary-line')return{summaryLine:()=> 'meal summary'};
    if(name==='@/i18n/format')return{formatDate:()=> 'date',formatEnergy:String,formatNutrient:String,formatPortion:String};
    if(name==='@/components/ui/Icon')return{Icon:'Icon'};if(name==='@/components/ui/Button')return{Button:'button'};
-<<<<<<< HEAD
    if(name==='./LiveNutritionCard')return{default:'LiveNutritionCard'};
-=======
    if(name==='./PersonIdentity')return{default:'PersonIdentity'};
->>>>>>> c27a3a0a (feat(profile): add optional display names and people name search)
    if(name==='./SearchTabs'||name==='@/components/social/SearchTabs')return{default:'SearchTabs'};
    if(name==='next/link')return{default:'Link'};if(name.startsWith('@/components/'))return{default:name};throw Error(name);
   };
   const exports={},source=readFileSync(new URL('../src/components/'+(kind==='people'?'social/PeopleSearch':'SearchBox')+'.tsx',import.meta.url),'utf8');
-  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:requireUI,URLSearchParams,AbortController,window:{location:{search:'?q=mo'},addEventListener(){},removeEventListener(){}},fetch:async url=>{if(String(url)==='/api/social/follow'){followRequests.push(String(url));return Response.json({result:'pending'},{status:followRequests.length===1?500:200});}fetches.push(String(url));return Response.json(kind==='people'?{people:[{handle:'mother_fixture',avatar_url:null}]}:{posts:[{id:post,caption:'Mocha fixture',eaten_at:'2026-12-05T12:00:00Z',items:[],photoUrl:null}],truncated:false});}});
+  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:requireUI,URLSearchParams,AbortController,queueMicrotask,window:{location:{search:'?q=mo'},addEventListener(){},removeEventListener(){}},fetch:async url=>{if(String(url)==='/api/social/follow'){followRequests.push(String(url));return Response.json({result:'pending'},{status:followRequests.length===1?500:200});}fetches.push(String(url));return Response.json(kind==='people'?{people:[{handle:'mother_fixture',avatar_url:null}]}:{posts:[{id:post,caption:'Mocha fixture',eaten_at:'2026-12-05T12:00:00Z',items:[],photoUrl:null}],truncated:false});}});
   return{render(){index=0;effects=[];const tree=exports.default({initialQuery,ownHandle:'viewer',connections:[]});for(const effect of effects)effect();return tree;},unmount(){for(const cell of cells)cell?.cleanup?.();}};
  }
  const find=(node,predicate)=>{if(Array.isArray(node)){for(const child of node){const found=find(child,predicate);if(found)return found;}}else if(node?.props){if(predicate(node))return node;return find(node.props.children,predicate);}return null;};

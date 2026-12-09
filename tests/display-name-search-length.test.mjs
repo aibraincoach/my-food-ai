@@ -7,7 +7,7 @@ import {socialSearchQuery} from '../src/lib/social/visibility.ts';
 import * as names from '../src/lib/social/display-name.ts';
 function find(node,type){if(Array.isArray(node)){for(const child of node){const found=find(child,type);if(found)return found;}}else if(node?.props){if(node.type===type)return node;return find(node.props.children,type);}return null;}
 const source=ts.transpileModule(readFileSync(new URL('../src/components/social/PeopleSearch.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
-function fixture({initialQuery='',locale='en',fetchImpl=async()=>({ok:true,json:async()=>({people:[]})})}={}){
+function fixture({initialQuery='',locale='en',autoMount=true,fetchImpl=async()=>({ok:true,json:async()=>({people:[]})})}={}){
  const calls=[],exports={},states=[],refs=[],effects=[],microtasks=[];let stateIndex=0,refIndex=0,first=true,tree;
  const messages=JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8'));
  const jsx=(type,props)=>({type,props});
@@ -24,8 +24,11 @@ function fixture({initialQuery='',locale='en',fetchImpl=async()=>({ok:true,json:
   throw Error('Unexpected dependency '+name);
  }});
  const render=()=>{stateIndex=0;refIndex=0;tree=exports.default({initialQuery,ownHandle:'owner',connections:[]});first=false;return tree;};
- render();for(const effect of effects)effect();for(const task of microtasks)task();render();
- return{calls,render,input:()=>find(render(),'input'),hint:()=>find(render(),'p'),type(value){find(render(),'input').props.onChange({target:{value}});render();},submit(){find(render(),'form').props.onSubmit({preventDefault(){}});render();},clear(){find(render(),'button').props.onClick();render();}};
+ const cleanups=[];let mounted=false;
+ const mount=()=>{if(mounted)return;mounted=true;for(const effect of effects){const cleanup=effect();if(cleanup)cleanups.push(cleanup);}};
+ const flush=()=>{for(const task of microtasks.splice(0))task();render();};
+ render();if(autoMount){mount();flush();render();}
+ return{calls,render,mount,flush,unmount:()=>{for(const cleanup of cleanups)cleanup();},input:()=>find(render(),'input'),hint:()=>find(render(),'p'),type(value){find(render(),'input').props.onChange({target:{value}});render();},submit(){find(render(),'form').props.onSubmit({preventDefault(){}});render();},clear(){find(render(),'button').props.onClick();render();}};
 }
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 for(const [name,value]of[['BMP','田'.repeat(80)],['supplementary','𠮷'.repeat(80)],['mixed','𠮷'.repeat(40)+'田'.repeat(40)]])test(`actual submit accepts80 ${name} code points unchanged and rejects81 before fetch`,async()=>{
@@ -72,4 +75,22 @@ test('actual server people entry preserves81-point query for local refusal inste
 });
 test('actual server people entry ignores ambiguous repeated query values without crashing or fetching',async()=>{
  const initialQuery=await navigationQuery(['first','second']);assert.equal(initialQuery,undefined);const f=fixture({initialQuery});assert.equal(f.calls.length,0);assert.equal(f.input().props.value,'');assert.equal(f.hint(),null);
+});
+
+test('PeopleSearch keeps input, clear and submit inactive until its own mount completes',async()=>{
+ const f=fixture({initialQuery:'田中',autoMount:false});
+ assert.equal(f.input().props.disabled,true);
+ assert.equal(find(f.render(),'button').props.disabled,true);
+ f.submit();assert.equal(f.calls.length,0,'pre-mount submit cannot dispatch');
+ f.mount();assert.equal(f.input().props.disabled,true,'effect entry alone is not the mounted UI');
+ f.flush();assert.equal(f.input().props.disabled,false);
+ assert.equal(find(f.render(),'button').props.disabled,false);
+ assert.equal(f.calls.length,1,'initial query dispatches after the local mount');
+ await settle();f.type('Tan');f.submit();assert.equal(f.calls.length,2);await settle();
+});
+test('a previously mounted search cannot make a fresh mount interactive or dispatch after unmount',async()=>{
+ const warm=fixture({initialQuery:'warm'});await settle();assert.equal(warm.input().props.disabled,false);
+ const fresh=fixture({initialQuery:'fresh',autoMount:false});assert.equal(fresh.input().props.disabled,true);
+ fresh.mount();fresh.unmount();fresh.flush();
+ assert.equal(fresh.input().props.disabled,true);assert.equal(fresh.calls.length,0);
 });

@@ -76,3 +76,7 @@ The accepted83 selected executions and attempt8 catalog/restore/two-name-preserv
 The actively reviewed `packet-source` directory is untouched. A separate proposed SQL/validation/pin delta is handed to root/worktree audit for integration after review; old pins/receipts remain immutable and cannot be relabeled current. Schema-first/app-second and preserving-entered-names rollback remain required, along with actual production catalog, migration assignment/custody and EN/JA UI/privacy acceptance.
 
 External review attribution stays exact: the542 answer completed; turbo/generic picker was requested, but the answer's model/footer was not shown. Do not infer the provider/model or call that completed answer unavailable. The earlier maximum-active-sessions failure occurred before submission. No new review/model submission was made for this candidate; root owns final changed-head external review.
+
+## Dec 9 current-main shipment
+
+Migration 0112_profile_display_names.sql is the canonical schema. Apply and read back before app deployment. The matching supabase/rollbacks/0112_profile_display_names.sql restores discovery RPCs and disables the setter while preserving entered names, normalization and constraints. Deploy the compatible old app before rollback. Native rollback tests retain name/ACL/body-drift guards. Historical 0107 assignments are superseded.
