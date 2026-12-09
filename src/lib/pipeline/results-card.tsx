@@ -32,6 +32,17 @@ function fonts() {
   return fontData;
 }
 
+// Publication is authoritative once its RPC returns. Cleanup only handles an
+// unreferenced immutable object; record its owned key for orphan follow-up.
+async function cleanupUnreferencedCard(admin: SupabaseClient,path: string): Promise<void> {
+  try {
+    const removed=await (await serviceWriteMediaStore(admin)).remove([path]);
+    if(removed.error)throw removed.error;
+  } catch {
+    console.warn("Unreferenced generated card cleanup deferred", {path});
+  }
+}
+
 export async function renderResultsCard(admin: SupabaseClient, postId: string, jobId?: string, variant?: DrinkCardData): Promise<boolean> {
   if(mediaDualWriteEnabled()){const {ensureMirroredPostPhotos}=await import('./photo-mirror');await ensureMirroredPostPhotos(admin,postId);}
   const { data, error, status } = await admin.rpc("results_card_snapshot", { p_post_id: postId });
@@ -67,15 +78,13 @@ export async function renderResultsCard(admin: SupabaseClient, postId: string, j
     throw ioError(`Card publication failed: ${published.error.message}`, published.error, published.status);
   }
   if (!published.data?.published) {
-    const removed=await (await serviceWriteMediaStore(admin)).remove([path]);
-    if(removed.error&&mediaDualWriteEnabled())throw removed.error;
+    await cleanupUnreferencedCard(admin,path);
     return false;
   }
   // Treat stored metadata as untrusted: historical client-writable rows must
   // never turn service-role cleanup into deletion of another meal's object.
   if (published.data.old_path !== path && isOwnedGeneratedCardPath(published.data.old_path, snapshot.user_id, postId)) {
-    const removed=await (await serviceWriteMediaStore(admin)).remove([published.data.old_path]);
-    if(removed.error&&mediaDualWriteEnabled())throw removed.error;
+    await cleanupUnreferencedCard(admin,published.data.old_path);
   }
   return true;
 }

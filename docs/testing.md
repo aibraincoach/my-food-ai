@@ -178,7 +178,15 @@ resizing is a separate change.
 
 Mirror outages fail writes visibly. Transient mirror failures enter the existing
 three-attempt job policy; its final attempt marks the owned meal failed (card
-backfill leaves an already-ready meal unchanged). Read-back adds transfer and
+backfill leaves an already-ready meal unchanged). This includes corrections and
+recomputes of previously ready meals, so enabling dual mode requires accepting
+that outage blast radius. After an acknowledged card publication, obsolete-card
+cleanup errors instead log the exact owned key for orphan follow-up and preserve
+the publication result; they do not enter analysis failure. Losing unreferenced
+card cleanup follows the same separate outcome. These log records are not a
+durable cleanup queue. Avatar cleanup removes the two supported owned variants,
+not an arbitrary live-prefix sweep; legacy strays and uncertain-upload orphans
+remain part of the separate inventory/retention work. Read-back adds transfer and
 latency, so activation requires measuring the whole per-photo sequence against
 the real throwaway bucket. Changed request routes explicitly request a 300-second
 runtime, matching the existing worker routes; this is a source declaration, not
@@ -188,7 +196,7 @@ The pure mirror, encoder and readiness tests are in `tests/media-dual-write`,
 `tests/media-write-server`, `tests/photo-variants` and
 `tests/photo-mirror-readiness.test.mjs`. The database guard test is separate:
 `PHOTO_MIRROR_TEST_DB_URL` must name a **blank disposable database with no
-application tables or pre-existing test roles** when running
+application tables** when running
 `tests/db/photo-mirror-readiness.test.mjs`. It rolls back its minimal fixture and
 exercises actual 0108 plus RLS, not a publication replay. Full migration replay
 and snapshot/readback/restore remain required before the PM's production apply.
