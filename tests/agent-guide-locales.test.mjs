@@ -1,9 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs/promises';
 import {createElement} from 'react';import {renderToStaticMarkup} from 'react-dom/server';
 import {agentGuideParts} from '../src/lib/agents/guide.ts';
-import GuideContent from '../src/app/agents/guide/GuideContent.tsx';
-import GuideMarkdown from '../src/app/agents/guide/GuideMarkdown.tsx';
+import GuideContentExport from '../src/app/agents/guide/GuideContent.tsx';
+import GuideMarkdownExport from '../src/app/agents/guide/GuideMarkdown.tsx';
 import {GET} from '../src/app/agents/guide.md/route.ts';
+const GuideContent=typeof GuideContentExport==='function'?GuideContentExport:GuideContentExport.default;
+const GuideMarkdown=typeof GuideMarkdownExport==='function'?GuideMarkdownExport:GuideMarkdownExport.default;
 test('English guide renders its canonical source once, unchanged by localization',async()=>{
  const source=await fs.readFile(new URL('../docs/agents.md',import.meta.url),'utf8'),parts=await agentGuideParts('en');assert.deepEqual(parts,[{language:'en',source}]);
  const html=renderToStaticMarkup(createElement(GuideContent,{parts}));assert.ok(html.includes('lang="en"'));assert.equal(html.match(/>Use with ChatGPT<\/h2>/g)?.length,1);assert.ok(html.includes(renderToStaticMarkup(createElement(GuideMarkdown,{source}))));
