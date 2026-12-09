@@ -1,5 +1,5 @@
 {
-  "base": "d5b86946eba5c4f45077c136db832c6676cfa2f6",
+  "base": "744a77b56d086d95f55b302a9cf6043f679cb063",
   "cases": [
     {
       "name": "water and meal drinks",
@@ -30,8 +30,8 @@
         "waterLine": "Water in this meal: 134 ml · Consumed today: 1,134 ml",
         "mealDrinkLine": "Drinks with this meal: 200 ml Tea · 300 ml Water · 30 mg caffeine"
       },
-      "sha256": "b38ff21cc55d18b486bb057703386fd7d554208ca6deb63bcdeb8dbc3c692127",
-      "bytes": 74801
+      "sha256": "30dbbbcc433f4dfaa5f793cf84df25d6985a08d5137ba9dabd854bf1ec906b34",
+      "bytes": 75319
     },
     {
       "name": "coffee caffeine",
@@ -63,8 +63,8 @@
         ],
         "gap": ""
       },
-      "sha256": "e87a29e039ed81547a3b7fd4c7eb97adbd45d352501cc1a2245399c0858b8e78",
-      "bytes": 63652
+      "sha256": "a569e69f254ccf8fd4b64f9c21b9ee44daa4719bb10373236f7092684c5cfef9",
+      "bytes": 63896
     }
   ]
 }
