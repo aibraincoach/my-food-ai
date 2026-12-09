@@ -150,3 +150,17 @@ test('a nonmodal Sheet keeps its existing navigation-pill focus path and leaves 
  h.emitFocus(pillButton);assert.equal(h.document.activeElement,pillButton);
  session.release();assert.equal(h.document.activeElement,h.trigger);
 });
+
+for(const consume of ['preventDefault','stopPropagation','composition','unhandled'])test(`Capture Escape preserves descendant ${consume} ordering`,()=>{
+ const h=page();let closes=0,descendantCalls=0;
+ const context={...h.globals,record(){},dialogRef:{current:h.panel},closeRef:{current:h.first},focusScopeRef:{current:null},initialMode:'photo',returnFocus:{trigger:h.trigger},postingRef:{current:false},closeDraftRef:{current(){closes++;}},lockBodyScroll:()=>()=>{},openModalFocus:h.lib.openModalFocus};
+ const effect=vm.runInNewContext(ts.transpileModule(`(${cameraEffect})`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,context),release=effect();h.frame();
+ try{
+  h.dispatchKey({key:'Escape',isComposing:consume==='composition'},event=>{descendantCalls++;if(consume==='preventDefault')event.preventDefault();if(consume==='stopPropagation')event.stopPropagation();});
+  assert.equal(descendantCalls,1,'descendant runs before capture dismissal');
+  assert.equal(closes,consume==='unhandled'?1:0);
+  assert.equal(h.main.inert,true,'scope stays locked until caller closes');
+  h.dispatchKey({key:'Tab',shiftKey:true});assert.equal(h.document.activeElement,h.last,'Tab containment remains capture-phase');
+ }finally{release();}
+ assert.equal(h.main.inert,false);assert.equal(h.document.activeElement,h.trigger);
+});

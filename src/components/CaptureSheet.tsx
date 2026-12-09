@@ -315,6 +315,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
       trigger:returnFocus?.trigger??document.getElementById('post-menu-toggle'),
       fallback:returnFocus?.fallback,
       initialFocus:()=>initialMode==='text'?document.getElementById('capture-caption'):closeRef.current,
+      dismissPhase:'bubble',
       onDismiss:()=>{if(!postingRef.current)closeDraftRef.current();}
     });
     focusScopeRef.current=focus;

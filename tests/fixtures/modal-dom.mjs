@@ -4,9 +4,12 @@ import {readFileSync} from 'node:fs';
 export const compile=path=>ts.transpileModule(readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 export function modalDOM(){
  const listeners=new Map(),frames=new Map();let next=0;
- const listen=(target,type,fn)=>{const key=target+type;let set=listeners.get(key);if(!set)listeners.set(key,set=new Set());set.add(fn);};
- const unlisten=(target,type,fn)=>listeners.get(target+type)?.delete(fn);
- const emit=(target,type,event={})=>{event.preventDefault??=()=>{event.defaultPrevented=true;};event.stopPropagation??=()=>{};for(const fn of [...listeners.get(target+type)??[]])fn(event);return event;};
+ const listen=(target,type,fn,capture=false)=>{const key=target+type+Boolean(capture);let set=listeners.get(key);if(!set)listeners.set(key,set=new Set());set.add(fn);};
+ const unlisten=(target,type,fn,capture=false)=>listeners.get(target+type+Boolean(capture))?.delete(fn);
+ const emitPhase=(target,type,event,capture)=>{for(const fn of [...listeners.get(target+type+capture)??[]])fn(event);};
+ const prepare=event=>{event.preventDefault??=()=>{event.defaultPrevented=true;};event.stopPropagation??=()=>{event.propagationStopped=true;};return event;};
+ const emit=(target,type,event={})=>{prepare(event);emitPhase(target,type,event,true);if(!event.propagationStopped)emitPhase(target,type,event,false);return event;};
+ const dispatchKey=(event,descendant=()=>{})=>{prepare(event);emitPhase('window','keydown',event,true);if(!event.propagationStopped){descendant(event);if(!event.propagationStopped)emitPhase('window','keydown',event,false);}return event;};
  class Element {
   constructor(tag='div',parent=null,attrs={}){this.tag=tag;this.parentElement=parent;this.children=[];parent?.children.push(this);this.attrs={...attrs};this.inert=false;this.disabled=false;this.visible=true;this.connected=true;this.focusCalls=[];this.style={};}
   get isConnected(){return this.connected&&(!this.parentElement||this.parentElement.isConnected);}
@@ -29,5 +32,5 @@ export function modalDOM(){
  const window={addEventListener:(...a)=>listen('window',...a),removeEventListener:(...a)=>unlisten('window',...a)};
  const globals={document,window,HTMLElement:Element,getComputedStyle:n=>({visibility:n.visible?'visible':'hidden'}),requestAnimationFrame:fn=>{const id=++next;frames.set(id,fn);return id;},cancelAnimationFrame:id=>frames.delete(id)};
  const exports={};vm.runInNewContext(compile('../../src/lib/ui/modal.ts'),{exports,...globals});
- return{Element,document,window,globals,lib:exports,emit:(type,event)=>emit('window',type,event),emitFocus:target=>emit('document','focusin',{target}),frame(){const pending=[...frames.values()];frames.clear();for(const fn of pending)fn();}};
+ return{Element,document,window,globals,lib:exports,dispatchKey,emit:(type,event)=>emit('window',type,event),emitFocus:target=>emit('document','focusin',{target}),frame(){const pending=[...frames.values()];frames.clear();for(const fn of pending)fn();}};
 }

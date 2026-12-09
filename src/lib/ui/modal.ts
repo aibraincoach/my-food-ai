@@ -66,7 +66,7 @@ export function modalReturnTarget(active: Element | null): FocusReturn {
 /** DOM-only focus policy shared by capture and Sheet; callers own open/close state. */
 export function openModalFocus(panel: HTMLElement, options: FocusReturn & {
   boundary?: HTMLElement; modal?: boolean; initialFocus?: () => HTMLElement | null;
-  onDismiss: () => void;
+  onDismiss: () => void; dismissPhase?: 'capture' | 'bubble';
 }): {release: () => void; updatePanel: (next:HTMLElement,boundary?:HTMLElement) => void} {
   const modal = options.modal !== false;
   let releaseBackground = modal ? inertOutside(options.boundary ?? panel) : () => {};
@@ -83,7 +83,6 @@ export function openModalFocus(panel: HTMLElement, options: FocusReturn & {
   const frame = requestAnimationFrame(()=>{if(top())focus();});
   const key = (event: KeyboardEvent) => {
     if (!top() || event.defaultPrevented) return;
-    if (event.key === 'Escape') {event.preventDefault();event.stopPropagation();options.onDismiss();}
     if (event.key === 'Tab') {
       event.preventDefault();
       const nodes = controls(), current = nodes.indexOf(document.activeElement as HTMLElement);
@@ -94,7 +93,13 @@ export function openModalFocus(panel: HTMLElement, options: FocusReturn & {
   const contain = (event: FocusEvent) => {
     if (top() && !panel.contains(event.target as Node) && (modal || !(event.target as HTMLElement)?.closest('nav[data-pill]'))) focus();
   };
-  window.addEventListener('keydown',key,true);document.addEventListener('focusin',contain);
+  // Capture lets descendant widgets consume Escape; Sheet retains its existing phase.
+  const dismissCapture=options.dismissPhase!=='bubble';
+  const dismiss=(event:KeyboardEvent)=>{
+    if(!top()||event.defaultPrevented||event.isComposing||event.key!=='Escape')return;
+    event.preventDefault();event.stopPropagation();options.onDismiss();
+  };
+  window.addEventListener('keydown',key,true);window.addEventListener('keydown',dismiss,dismissCapture);document.addEventListener('focusin',contain);
   let released = false;
   return {updatePanel:(next,boundary=next)=>{
     if(released||next===panel)return;
@@ -109,7 +114,7 @@ export function openModalFocus(panel: HTMLElement, options: FocusReturn & {
     if (released) return;
     released = true;cancelAnimationFrame(frame);
     const wasTop = top();focusScopes.splice(focusScopes.indexOf(scope),1);
-    window.removeEventListener('keydown',key,true);document.removeEventListener('focusin',contain);
+    window.removeEventListener('keydown',key,true);window.removeEventListener('keydown',dismiss,dismissCapture);document.removeEventListener('focusin',contain);
     releaseBackground();
     if (!wasTop) return;
     if (focusElement(options.trigger)) return;
