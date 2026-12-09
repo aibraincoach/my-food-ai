@@ -5,6 +5,6 @@ import {commentText} from './comment-message';
 import {readPostComments} from './timeline';
 /** Model context is a declared English protocol; human readers format separately. */
 export async function readWorkerComments(client:SupabaseClient,postId:string){
- const t=nutritionTranslator('en');
- return (await readPostComments(client,postId)).map(({message,...row})=>({...row,body:commentText({...row,message},t,'en')}));
+ const locale='en',t=nutritionTranslator(locale);
+ return (await readPostComments(client,postId)).map(({message,...row})=>({...row,body:commentText({...row,message},t,locale)}));
 }

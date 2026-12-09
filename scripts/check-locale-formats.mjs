@@ -13,8 +13,9 @@ const timezoneReaders=new Set([
  'src/components/DayRings.tsx','src/components/ComposerDrinks.tsx',
 ]);
 const englishWriters=new Map([
- ['src/lib/worker/jobs/remainder.ts','Stored remainder text is an English machine contract until #1219.'],
- ['src/lib/worker/jobs/recompute.ts','Stored recompute text is an English machine contract until #1219.'],
+ ['src/lib/posts/worker-comments.ts','Model context uses an explicit English protocol; human readers format separately.'],
+ ['src/lib/worker/jobs/remainder.ts','Model wording checks use an explicit English protocol before structured persistence.'],
+ ['src/lib/worker/jobs/recompute.ts','Model wording checks use an explicit English protocol before structured persistence.'],
  ['src/lib/agents/ops.ts','Agent operation replies are stored English contracts until #1219.'],
  ['src/lib/pipeline/wording.ts','Persisted pipeline wording is English, independent of the viewer.'],
 ]);

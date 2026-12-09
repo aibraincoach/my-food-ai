@@ -8,7 +8,7 @@ import {freshRemovalAnalysisBase,readRemovalAnalysisBase,removalBaseItems} from 
 import {itemAppName} from '@/lib/nutrition/app-name';
 import { flushJobTraces } from "@/lib/trace/batch";
 import {nutritionTranslator} from '@/i18n/nutrition';
-// Stored English remains unchanged until #1219.
+const locale='en',tn=nutritionTranslator(locale);
 import {excludeSharedItem,sharedPotKind,sharedNutrition,thinPotPortion,PINNED_SOURCE as PACKAGE_SOURCE} from '@/lib/nutrition/hot-pot';
 import {recordCall} from '@/lib/trace/record';
 import { approximationLabels } from "@/lib/fdc/approximation-metadata";
@@ -21,7 +21,7 @@ import { resolveNutritionItems } from "@/lib/fdc/resolve-items";
 import { resolveFoodMatchDetailed, traceNutritionReuse, nutritionResolutionBudget } from "@/lib/fdc/match";
 import { scaleNutrition } from "@/lib/fdc/nutrients";
 import { markReady, refreshOperatorSavedMeal } from "@/lib/pipeline/persist";
-import { toNumber, type CurrentItem } from "@/lib/nutrition/totals";
+import { toNumber } from "@/lib/nutrition/totals";
 
 // The nutrition sources that scripts/numbers/11-rematch.sql carries over: a barcode, a label or the person's own numbers.
 export {PACKAGE_SOURCE};
@@ -147,7 +147,6 @@ async function rebuildRemoved(admin:SupabaseClient,job:JobRow){
  // nutrition, while removal replay shares the exact correction implementation.
  const {readWorkerComments}=await import('@/lib/posts/worker-comments');
  const {getCurrentItems,requireStoredNutrition,sumNutrition}=await import('@/lib/nutrition/totals');
- const {checkWording}=await import('@/lib/pipeline/wording-check');
  const current=await getCurrentItems(admin,postId,{requireNutrition:true});
  const {data:post,error:postError}=await admin.from('posts').select('user_id,removal_analysis_base').eq('id',postId).single();
  if(postError)throw ioError('Meal owner and analysis base could not be read.',postError);
@@ -186,7 +185,7 @@ async function rebuildRemoved(admin:SupabaseClient,job:JobRow){
   :{kind:'removedCorrection',text:(removed?.body??'').slice(0,60)}} as MealSummaryMessage['values']};
  const checked=message.values.kind==='removal'&&message.values.removal.kind==='removedCorrection'
   ?{...message,values:{...message.values,removal:{kind:'removedCorrection',text:''}}}:message;
- if(!checkWording(formatCommentMessage(checked,nutritionTranslator('en'),'en'),'en').ok)throw Error('Removal reply contained unsupported wording.');
+ if(!checkWording(formatCommentMessage(checked,tn,locale),'en').ok)throw Error('Removal reply contained unsupported wording.');
  await flushJobTraces(admin);
  const {error,status}=await admin.rpc('persist_food_removal_rebuild',{p_post_id:postId,p_job_id:job.id,p_expected:current.map(item=>item.id),p_comments:comments.map(comment=>comment.id),p_photos:(photos??[]).map(photo=>photo.id),p_items:rows.map(row=>{const matches=current.filter(item=>item.name===row.name);return {...row,supersedes:matches.length===1?matches[0].id:null};}),p_message:message,p_base:freshBase});
  if(error)throw ioError('Rebuilt meal could not be saved.',error,status);

@@ -40,3 +40,10 @@ test('leftover quantities are facts, not an English-string parse',()=>{
  assert.match(formatCommentMessage(message,ja,'ja'),/食べ残し/);
  assert.throws(()=>formatCommentMessage({...message,values:{...message.values,consumed:[{grams:100,count:4,total:3,unit:'pieces'}]}},en,'en'));
 });
+
+test('food-photo removal retains its distinct meaning in English and Japanese',()=>{
+ const message=mealSummaryMessage({calories:100,protein_g:2,carbs_g:4,fat_g:1});
+ message.values={...message.values,kind:'removal',removal:{kind:'removedFoodPhoto'}};
+ assert.equal(formatCommentMessage(message,en,'en'),'Removed the food photo. Consumed: 100 kcal.');
+ assert.match(formatCommentMessage(message,ja,'ja'),/食事の写真を削除しました/);
+});

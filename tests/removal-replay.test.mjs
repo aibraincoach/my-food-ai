@@ -41,7 +41,7 @@ async function fixture({comments=[],photos=[],reason='media_removed',commentId,a
   if(path.endsWith('/persist_food_removal_rebuild')){calls.saved=JSON.parse(init.body);return Response.json({message:'fixture captured atomic save',code:'PT409'},{status:409});}
   throw Error(`Unexpected fixture request ${path}`);
  }}});
- try{await assert.rejects(recompute(db,{id:'job',post_id:'post',payload:{reason,...(commentId?{comment_id:commentId}:{})}}),error=>{calls.failure=error.message;return true;});return calls;}
+ try{await assert.rejects(recompute(db,{id:'job',post_id:'post',payload:{reason,...(commentId?{comment_id:commentId}:{})}}),error=>{calls.failure=error.message;if(expectedError)assert.match(error.message,expectedError);return true;});return calls;}
  finally{globalThis.fetch=priorFetch;if(priorKey===undefined)delete process.env.MODEL_API_KEY;else process.env.MODEL_API_KEY=priorKey;}
 }
 

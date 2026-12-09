@@ -1,8 +1,8 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {CurrentItem,NutritionLike,StoredNutrient} from '@/lib/nutrition/totals';
-import type {TimelineComment} from '@/lib/posts/timeline';
+import type {readWorkerComments} from '@/lib/posts/worker-comments';
 
-export async function replayFoodBase(admin:SupabaseClient,postId:string,initial:CurrentItem[],comments:TimelineComment[],photos:{id:string;storage_path:string}[],ownerId:string){
+export async function replayFoodBase(admin:SupabaseClient,postId:string,initial:CurrentItem[],comments:Awaited<ReturnType<typeof readWorkerComments>>,photos:{id:string;storage_path:string}[],ownerId:string){
  const {replayCorrection}=await import('./jobs/correct');
  const {replayRemainder}=await import('./jobs/remainder');
  let items=initial;

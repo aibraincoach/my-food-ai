@@ -61,7 +61,7 @@ test('transient auxiliary failures retain known fields and recovery still applie
  assert.deepEqual(recovered.slides,[]);assert.equal(recovered.saved_meal_id,null);assert.equal(recovered.dayHydration.totalMl,200);assert.equal(hasUnavailableFields(recovered),false);
 });
 
-test('all feed and refreshed photos use small owner URLs while only card PNGs are signed',async()=>{
+test('feed and refreshed photos keep small owner URLs without signing card bitmaps',async()=>{
  const {createClient}=await import('@supabase/supabase-js');const {toFeedPosts}=await import('../src/lib/posts/feed.ts');
  const uuid=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
  const owner=uuid(99),posts=[1,2].map(n=>({id:uuid(n),user_id:owner,caption:'Food',eaten_at:'2026-11-03T00:00:00Z',created_at:'2026-11-03T00:00:00Z',status:'queued'}));

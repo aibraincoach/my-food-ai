@@ -1,7 +1,7 @@
 import {abortSignals} from '@/lib/cancellation';
 import {optionalRead} from './optional-read';
 import {ownerLinkStatuses} from '@/lib/sharing/owner-status';
-import {userMediaStore,sessionMediaStore} from '@/lib/media/store/supabase';
+import {userMediaStore} from '@/lib/media/store/supabase';
 import type {MediaObjects} from '@/lib/media/store/types';
 import {itemAppName,type AppName} from '@/lib/nutrition/app-name';
 import { readPendingItems } from '@/lib/pipeline/pending-items';
