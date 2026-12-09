@@ -8,7 +8,30 @@ test('invalid descriptors and traversal paths are refused',()=>{for(const [colum
 test('service can remove a retired certificate',()=>{const p=path();assert.equal(run('set local role service_role;'+row(p)+`delete from public.media_r2_copy where path='${p}';select count(*) from public.media_r2_copy where path='${p}';`).trim(),'0');});
 
 test('service grants are exactly SELECT INSERT DELETE',()=>{assert.equal(run("select string_agg(privilege_type,',' order by privilege_type) from information_schema.role_table_grants where table_schema='public' and table_name='media_r2_copy' and grantee='service_role';").trim(),'DELETE,INSERT,SELECT');});
-for(const avatar of [false,true])test('additive catalog preserves existing owner storage access for '+(avatar?'avatar':'meal')+' object',()=>{const owner=randomUUID(),name=avatar?owner+'/avatar/'+randomUUID()+'/96.webp':owner+'/'+randomUUID()+'/0.jpg';run(`set local role authenticated;select set_config('request.jwt.claims','{"sub":"${owner}","role":"authenticated"}',true);insert into storage.objects(bucket_id,name,metadata)values('media','${name}','{"size":10}');do $$declare n int;begin if (select count(*) from storage.objects where bucket_id='media' and name='${name}')<>1 then raise exception 'Owner cannot read';end if;update storage.objects set metadata='{"size":20}' where bucket_id='media' and name='${name}';get diagnostics n=row_count;if n<>1 then raise exception 'Existing owner update unexpectedly revoked';end if;delete from storage.objects where bucket_id='media' and name='${name}';get diagnostics n=row_count;if n<>1 then raise exception 'Owner delete refused';end if;end$$;`);});
+for(const avatar of [false,true])test('additive catalog preserves existing owner storage access for '+(avatar?'avatar':'meal')+' object',()=>{
+ const owner=randomUUID(),other=randomUUID(),name=avatar?owner+'/avatar/'+randomUUID()+'/96.webp':owner+'/'+randomUUID()+'/0.jpg';
+ // The disposable storage schema grants only service access by default. Grant
+ // the client API surface inside this rolled-back transaction to exercise RLS.
+ run(`grant usage on schema storage to authenticated;
+ grant select,insert,update,delete on storage.objects to authenticated;
+ set local role authenticated;
+ select set_config('request.jwt.claims','{"sub":"${owner}","role":"authenticated"}',true);
+ insert into storage.objects(bucket_id,name,metadata)values('media','${name}','{"size":10}');
+ do $$declare n int;begin
+  if (select count(*) from storage.objects where bucket_id='media' and name='${name}')<>1 then raise exception 'Owner cannot read';end if;
+  update storage.objects set metadata='{"size":20}' where bucket_id='media' and name='${name}';get diagnostics n=row_count;
+  if n<>1 then raise exception 'Existing owner update unexpectedly revoked';end if;
+  perform set_config('request.jwt.claims','{"sub":"${other}","role":"authenticated"}',true);
+  if exists(select 1 from storage.objects where bucket_id='media' and name='${name}') then raise exception 'Other owner read object';end if;
+  update storage.objects set metadata='{"size":30}' where bucket_id='media' and name='${name}';get diagnostics n=row_count;
+  if n<>0 then raise exception 'Other owner updated object';end if;
+  delete from storage.objects where bucket_id='media' and name='${name}';get diagnostics n=row_count;
+  if n<>0 then raise exception 'Other owner deleted object';end if;
+  perform set_config('request.jwt.claims','{"sub":"${owner}","role":"authenticated"}',true);
+  delete from storage.objects where bucket_id='media' and name='${name}';get diagnostics n=row_count;
+  if n<>1 then raise exception 'Owner delete refused';end if;
+ end$$;`);
+});
 
 for(const role of ['anon','authenticated'])test(role+' cannot invoke the certificate batch lookup',()=>{run(`set local role ${role};do $$begin begin perform * from public.read_media_r2_copies(array['owner/meal/0.jpg']);raise exception 'Client lookup allowed';exception when insufficient_privilege then null;end;end$$;`);});
 test('service batch lookup returns only requested paths and bounds the body',()=>{const a=path(),b=path();assert.equal(run('set local role service_role;'+row(a)+row(b)+`select count(*) from public.read_media_r2_copies(array['${a}']);do $$begin begin perform * from public.read_media_r2_copies(array_fill('x/y'::text,array[1001]));raise exception 'Oversize lookup allowed';exception when invalid_parameter_value then null;end;end$$;`).trim(),'1');});
