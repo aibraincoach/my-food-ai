@@ -10,10 +10,12 @@ const turn=()=>new Promise(r=>setImmediate(r));
 const compile=s=>ts.transpileModule(s,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 const jsx={jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})};
 const source=readFileSync(new URL('../src/components/Thread.tsx',import.meta.url),'utf8');
-async function renderFailed(initialized){
+async function renderFailed(initialized,reason=null,locale='en'){
+ const messages=JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8'));
+ const intl={...englishIntl,useLocale:()=>locale,useTranslations:namespace=>createTranslator({locale,namespace,messages,onError:e=>{throw e}})};
  let release;const gate=new Promise(resolve=>release=resolve);
  const events=new EventTarget(),document=Object.assign(new EventTarget(),{visibilityState:'visible'}),effects=[],state=[];let hook=0;
- const client={from(){const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:{status:'failed',analysis_initialized_at:initialized?'done':null,fail_reason:null},error:null})};return q;},channel(){const c={on(){return c;},subscribe(){return c;}};return c;},removeChannel(){}};
+ const client={from(){const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:{status:'failed',analysis_initialized_at:initialized?'done':null,fail_reason:reason},error:null})};return q;},channel(){const c={on(){return c;},subscribe(){return c;}};return c;},removeChannel(){}};
  const exports={};vm.runInNewContext(compile(source),{exports,window:events,document,Event,CustomEvent,Promise,require:threadVmRequire(name=>{
  if(name==='@/lib/client/tab-return')return tabReturnModule(events,document);
  if(name==='next-intl')return intl;if(name==='next-intl/server')return englishIntlServer;if(name==='@/i18n/format')return readingFormat;
@@ -25,7 +27,7 @@ async function renderFailed(initialized){
  if(name==='@/components/PostHandle')return{usePostHandle:()=>'owner'};if(name==='@/components/useRemovalMenus')return{useRemovalMenus(){}};
  if(name==='@/lib/worker/failure-message')return{failureMessageKey};if(name==='@/lib/posts/delayed-action')return{delayAction(){throw Error('unused');}};
  if(name.startsWith('@/components/'))return{default:()=>null,LocalTime:()=>null};throw Error(name);})});
- const pending=exports.default({postId:'meal',initialComments:[],status:'failed',initialized});const cleanups=effects.map(fn=>fn());await turn();hook=0;const held=exports.default({postId:'meal',initialComments:[],status:'failed',initialized});release();for(let i=0;i<4;i++)await turn();hook=0;const tree=exports.default({postId:'meal',initialComments:[],status:'failed',initialized});for(const fn of cleanups)fn?.();return {pending,held,tree};
+ const pending=exports.default({postId:'meal',initialComments:[],status:'failed',initialized,failReason:reason});const cleanups=effects.map(fn=>fn());await turn();hook=0;const held=exports.default({postId:'meal',initialComments:[],status:'failed',initialized,failReason:reason});release();for(let i=0;i<4;i++)await turn();hook=0;const tree=exports.default({postId:'meal',initialComments:[],status:'failed',initialized,failReason:reason});for(const fn of cleanups)fn?.();return {pending,held,tree};
 }
 const nodes=node=>!node||typeof node!=='object'?[]:Array.isArray(node)?node.flatMap(nodes):[node,...nodes(node.props?.children)];
 const text=node=>typeof node==='string'?node:typeof node==='number'?String(node):!node?'':Array.isArray(node)?node.map(text).join(''):text(node.props?.children);
@@ -40,7 +42,7 @@ test('the overlay renders no competing failure sentence or key',()=>{
 
 test('a local correction failure uses the adopted existing capture key in initial and initialized failure views',async()=>{
  for(const locale of ['en','ja'])for(const initialized of [false,true]){
-  const tree=await renderFailed(initialized,'correction: Correction snapshot could not be saved.',locale),statuses=nodes(tree).filter(n=>n.props?.role==='status');
+  const {tree}=await renderFailed(initialized,'correction: Correction snapshot could not be saved.',locale),statuses=nodes(tree).filter(n=>n.props?.role==='status');
   assert.equal(statuses.length,1);assert.equal(text(statuses[0]),locale==='en'?'The correction could not be saved.':'修正内容を保存できませんでした。');
   const messages=JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8'));
   assert.equal(nodes(tree).filter(n=>n.type==='button'&&text(n)===messages.post.tryAgain).length,1);
