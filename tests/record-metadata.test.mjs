@@ -39,7 +39,6 @@ test('barcode display-name corrections never replace the supplier record descrip
 });
 test('label writes explicitly clear both record fields',async()=>{
  const{labelNutrition,parseLabelReading}=await import('../src/lib/meta/label.ts');
- const macros={calories:100,protein_g:0,carbs_g:20,fat_g:0,fibre_g:0,sugar_g:10,sodium_mg:0};
  const label=labelNutrition(parseLabelReading({is_label:true,serving:{amount:100,unit:'g'},per_serving:{kcal:100,protein_g:0,carbs_g:20,fat_g:0,fibre_g:0,sugar_g:10,sodium_mg:0},product_name:null,box:null}),1);
  assert.equal(label.record_description,null);assert.equal(label.record_data_type,null);
 
