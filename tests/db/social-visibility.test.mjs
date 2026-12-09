@@ -1,11 +1,11 @@
-// Run only after #1190's heavy checks, against the disposable migrated stack.
+// Run against the owned disposable migrated stack with npm run test:db.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {writeFileSync as requireWritePlanFile} from 'node:fs';
 const requireWritePlan=(path,value)=>requireWritePlanFile(path,JSON.stringify(value,null,2));
-const connection=()=>{const value=process.env.TEST_SQL_DATABASE_URL;assert.ok(value,'Disposable TEST_SQL_DATABASE_URL required');const url=new URL(value);assert.ok(['localhost','127.0.0.1'].includes(url.hostname)&&url.pathname.startsWith('/social1466_'),'Only the owned social1466 disposable database');return value;};
+const connection=()=>{const value=process.env.TEST_SQL_DATABASE_URL;assert.ok(value,'Disposable TEST_SQL_DATABASE_URL required');const url=new URL(value);assert.equal(process.env.MFA_TEST_DISPOSABLE,'1','Disposable test stack marker required');assert.ok(['localhost','127.0.0.1','[::1]'].includes(url.hostname),'Only the owned loopback disposable database');return value;};
 const run=body=>execFileSync('/usr/pgsql-17/bin/psql',['-XqAt','--dbname',connection(),'-v','ON_ERROR_STOP=1'],{input:'begin;set local statement_timeout=\'10s\';\n'+body+'\nrollback;',encoding:'utf8',timeout:15000});
 const actor=id=>`set local role authenticated;select set_config('request.jwt.claims','{"sub":"${id}","role":"authenticated"}',true);`;
 const fixture=()=>{const owner=randomUUID(),follower=randomUUID(),pending=randomUUID(),stranger=randomUUID(),tag=owner.slice(0,8),ids=[owner,follower,pending,stranger],posts=Object.fromEntries(['only_me','followers','everyone'].map(level=>[level,randomUUID()]));return{owner,follower,pending,stranger,tag,posts,sql:`insert into auth.users(id)values${ids.map(id=>`('${id}')`).join(',')};insert into public.profiles(id,handle)values${ids.map((id,index)=>`('${id}','social_${tag}_${index}')`).join(',')};insert into public.posts(id,user_id,caption,visibility,status)values${Object.entries(posts).map(([level,id])=>`('${id}','${owner}','${level}','${level}','ready')`).join(',')};insert into public.follows(follower_id,followee_id,status)values('${follower}','${owner}','accepted'),('${pending}','${owner}','pending');`};};

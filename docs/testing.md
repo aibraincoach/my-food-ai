@@ -18,6 +18,11 @@ On deployed main, the SQL schema applies the repository's migrations except mana
 
 `tests/fixtures/local-providers.mjs` redirects only the USDA endpoint to the loopback fixture while retaining the real FDC client/parser code. It refuses activation outside the disposable environment. Barcode fixture results are deliberately named scripted products and are not observations from live USDA. Test doubles for component effects import the actual data helpers and model response/abort races explicitly.
 
+Fresh PostgreSQL stacks use UTF-8 even with the C locale. SQL_ASCII counts UTF-8
+bytes as characters and cannot exercise Japanese handle redaction correctly.
+PostgreSQL-only templates must also use UTF-8; preserve incompatible old templates
+and create a fresh one rather than changing their encoding in place.
+
 Six existing optional integration cases retain their opt-in or fixed-port gates (servings, food/label HTTP routes, drink edits/HTTP, and leftovers emergency pause). No new skips are used to make the default integration run pass. `npm run test:db` selects the database gate with the same disposable environment checks.
 
 ### Real pg_cron retention check

@@ -10,7 +10,7 @@ test('post response starts analysis without a manual worker call', {timeout:1400
   const cookie = await signInAsTestUser(1);
   let id;
   try {
-    const response = await fetch(new URL('/api/posts',process.env.APP_URL),{method:'POST',headers:{cookie,'content-type':'application/json'},body:JSON.stringify({caption:'One boiled egg, 50 grams',shots:[]}),signal:AbortSignal.timeout(15000)});
+    const response = await fetch(new URL('/api/posts',process.env.APP_URL),{method:'POST',headers:{cookie,'content-type':'application/json'},body:JSON.stringify({caption:'One boiled egg, 50 grams',time_zone:'UTC',shots:[]}),signal:AbortSignal.timeout(15000)});
     assert.equal(response.status,200);
     id = (await response.json()).postId;
     assert.match(id,/^[0-9a-f-]{36}$/i);

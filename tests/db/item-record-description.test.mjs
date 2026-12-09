@@ -7,8 +7,9 @@ const migration=raw.replace(/^begin;$/m,'').replace(/^commit;$/m,'');
 const summary=`'{"code":"mealSummary","values":{"kind":"consumed","totals":{"calories":100,"protein_g":5,"carbs_g":10,"fat_g":2},"approximations":[],"unavailable":[]}}'::jsonb`;
 // Exercise the rollout boundary on either a base DB or an already-migrated disposable DB.
 // All temporary body/schema restoration is inside this test's rollback transaction.
+// Restore the actual pre-0087 writers, excluding later migrations as well as0087.
 const migrationDir=new URL('../../supabase/migrations/',import.meta.url).pathname;
-const priorWriters=nutritionWriters(effectiveFunctions(migrationDir,file=>path.basename(file)==='0087_item_record_description.sql'?'':fs.readFileSync(file,'utf8')));
+const priorWriters=nutritionWriters(effectiveFunctions(migrationDir,file=>path.basename(file)<'0087_item_record_description.sql'?fs.readFileSync(file,'utf8'):''));
 const restoreBase=`select exists(select 1 from information_schema.columns where table_schema='public' and table_name='item_nutrition' and column_name='record_description') as record_installed \\gset
 \\if :record_installed
 ${priorWriters.map(row=>row.sql.replace(/^create(?:\s+or\s+replace)?\s+function/i,'create or replace function')).join('\n')}

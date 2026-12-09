@@ -15,7 +15,7 @@ test('a fresh local scripted-Meta meal commits its model with nutrition and expo
  const cookie=await signInAsTestUser(2),db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
  const caption=`One boiled egg, 50 grams. Identity fixture ${randomUUID()}`;let id,owned=false;
  try{
-  const response=await fetch(new URL('/api/posts',process.env.APP_URL),{method:'POST',headers:{cookie,'Content-Type':'application/json'},body:JSON.stringify({operation_id:randomUUID(),capture_intent:'text',caption,shots:[]}),signal:AbortSignal.timeout(15000)});assert.equal(response.status,200);id=(await response.json()).postId;assert.match(id,/^[0-9a-f-]{36}$/i);
+  const response=await fetch(new URL('/api/posts',process.env.APP_URL),{method:'POST',headers:{cookie,'Content-Type':'application/json'},body:JSON.stringify({operation_id:randomUUID(),capture_intent:'text',caption,time_zone:'UTC',shots:[]}),signal:AbortSignal.timeout(15000)});assert.equal(response.status,200);id=(await response.json()).postId;assert.match(id,/^[0-9a-f-]{36}$/i);
   const fixture=await db.from('posts').select('caption').eq('id',id).single();assert.equal(fixture.error,null);assert.equal(fixture.data.caption,caption);owned=true;
   let row;const deadline=Date.now()+110000;
   while(Date.now()<deadline){const result=await db.from('posts').select('status,identify_model,identify_host').eq('id',id).single();assert.equal(result.error,null);row=result.data;if(['ready','failed','needs_input'].includes(row.status))break;await new Promise(r=>setTimeout(r,250));}
