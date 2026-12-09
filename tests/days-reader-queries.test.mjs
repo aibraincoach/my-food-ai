@@ -52,7 +52,7 @@ test('40 meals and 2 meals use the same two reads without photo signing',async()
 test('fixed fixture preserves the legacy day/post/item values, first-photo URL and totals',async()=>{
  const {db}=client(rows(1),{intake:[{kind:'water',amount:250,logged_at:'2026-11-02T09:00:00Z'}]});
  const days=await getDays(db,owner,'UTC','2026-11-01','2026-11-30');
- assert.deepEqual(days,[{date:'2026-11-02',posts:[{id:postId(0),caption:'Meal 0',eatenAt:'2026-11-02T08:00:00Z',photoUrl:`/api/media/feed/${owner}/${postId(0)}/${mediaId(0)}/v2.webp`,items:[{id:'i0',name:'Rice',portion_text:'100 g',portion_grams:100,box:null,mask_path:null,source:'model',gtin:null,supersedes:null,not_eaten_grams:null,not_eaten_calories:null,count_text:null,not_eaten_count_text:null,...nutrients,micronutrients:[],source_ref:'123',food_category:null}],totals:nutrients}],totals:nutrients,intake:{water:250,caffeine:0},pending:0}]);
+ assert.deepEqual(days,[{date:'2026-11-02',posts:[{id:postId(0),caption:'Meal 0',eatenAt:'2026-11-02T08:00:00Z',photoUrl:`/api/media/feed/${owner}/${postId(0)}/${mediaId(0)}/sharp-v2-1080.webp`,items:[{id:'i0',name:'Rice',portion_text:'100 g',portion_grams:100,box:null,mask_path:null,source:'model',gtin:null,supersedes:null,not_eaten_grams:null,not_eaten_calories:null,count_text:null,not_eaten_count_text:null,...nutrients,micronutrients:[],source_ref:'123',food_category:null}],totals:nutrients}],totals:nutrients,intake:{water:250,caffeine:0},pending:0}]);
 });
 
 test('photo URLs need no signing and unknown nutrition remains unavailable',async()=>{

@@ -79,3 +79,9 @@ test('a cached card-only post never exposes a photograph URL and stays stable wh
  assert.equal(expired.posts[0].photoUrl,null);
  assert.equal(readFeedCache('expiry-later',now+4*60_000),expired);
 });
+
+for(const url of ['/p/11111111-1111-4111-8111-111111111111_0123456789abcdef0123456789abcdef_1080.webp','/api/media/feed/owner/post/media/v2.webp'])test(`obsolete cached photo snapshot is dropped: ${url.startsWith('/p/')?'public':'private'}`,()=>{
+ clearFeedCache();entries.set('mfa-feed:old',JSON.stringify({version:1,userId:'old',savedAt:now,posts:[{...post('meal'),photoUrl:url,slides:[{kind:'photo',url}]}]}));
+ assert.equal(readFeedCache('old',now),null,'no old public or private address reaches a rendered snapshot');
+ writeFeedCache('old',{posts:[post('current')],savedAt:now});assert.equal(readFeedCache('old',now).posts[0].id,'current');
+});

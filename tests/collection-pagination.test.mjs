@@ -61,7 +61,7 @@ test('paged owner enrichment preserves visibility/link badges and capability-onl
  for(const [i,row]of state.rows.entries()){row.visibility=['everyone','followers','only_me'][i];row.shared_by_link=true;row.post_media=[{id:media,kind:'photo',position:0,storage_path:owner+'/photo.jpg',photo_secret:secret}];}
  const page=await getProfileGrid(db,owner);
  assert.deepEqual(page.posts.map(p=>p.visibility),['everyone','followers','only_me']);assert.ok(page.posts.every(p=>p.shared_by_link));
- assert.equal(page.posts[0].photoUrl,`/p/${media}_${secret}_1080.webp`);
+ assert.equal(page.posts[0].photoUrl,`/p/${media}_${secret}_v2_1080.webp`);
  for(const post of page.posts.slice(1)){assert.ok(post.photoUrl.startsWith('/api/media/feed/'));assert.equal(post.photoUrl.includes(secret),false);}
  assert.equal(state.linkCalls.length,1);assert.deepEqual(state.linkCalls[0],page.posts.map(p=>p.id));
 });

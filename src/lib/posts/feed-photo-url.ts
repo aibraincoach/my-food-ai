@@ -3,29 +3,28 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Immutable media identity keeps the private worker cache correct when a
 // photo is removed or replaced. This module is also safe in browser bundles.
 export function publicPhotoUrl(media: string, secret: string, width: 320 | 640 | 1080 | 1200 | 1600): string {
-  return `/p/${media}_${secret}_${width}.webp`;
+  return `/p/${media}_${secret}_v2_${width}.webp`;
 }
 // With the photo's secret the address is the permanent public one; without it, the signed-in route.
 export function smallFeedPhotoUrl(owner: string, post: string, media: string, secret?: string | null): string | null {
   if (secret && /^[0-9a-f]{32}$/.test(secret) && UUID.test(media)) return publicPhotoUrl(media, secret, 1080);
   return [owner, post, media].every(value => UUID.test(value))
-    ? `/api/media/feed/${owner}/${post}/${media}/v2.webp` : null;
+    ? `/api/media/feed/${owner}/${post}/${media}/sharp-v2-1080.webp` : null;
 }
 
 // Later sharp candidates use the immutable media identity.
 export function feedPhotoSrcSet(url: string | null | undefined): string | undefined {
-  const open = url?.match(/^(\/p\/[0-9a-f-]{36}_[0-9a-f]{32})_1080\.webp$/);
-  // #372, #222: a 390-pixel card on a 3x phone needs 1170 pixels; 1200 serves it without the 1600 file's bytes.
+  const open = url?.match(/^(\/p\/[0-9a-f-]{36}_[0-9a-f]{32}_v2)_1080\.webp$/);
   if (open) return `${open[1]}_640.webp 640w, ${open[1]}_1080.webp 1080w, ${open[1]}_1200.webp 1200w, ${open[1]}_1600.webp 1600w`;
-  if (!url || !/\/v2\.webp$/.test(url)) return undefined;
-  const base = url.slice(0, -'/v2.webp'.length);
-  return `${url} 1x, ${base}/v2-1040.webp 2x, ${base}/v2-1560.webp 3x`;
+  const owned = url?.match(/^(\/api\/media\/feed\/[^/]+\/[^/]+\/[^/]+\/sharp-v2)-1080\.webp$/);
+  if (!owned) return undefined;
+  return `${owned[1]}-640.webp 640w, ${owned[1]}-1080.webp 1080w, ${owned[1]}-1200.webp 1200w, ${owned[1]}-1600.webp 1600w`;
 }
 
 // The fast server copy, feed card and initial preload select one fixed file.
 export const FEED_PHOTO_SIZES = '(min-width: 1024px) 520px, 100vw';
 export function firstPhotoSources(url: string): {src: string; srcSet?: string; sizes?: string} {
-  const src = url.replace(/^(\/p\/[0-9a-f-]{36}_[0-9a-f]{32})_1080\.webp$/, '$1_320.webp');
+  const src = url.replace(/^(\/p\/[0-9a-f-]{36}_[0-9a-f]{32}_v2)_1080\.webp$/, '$1_320.webp').replace(/^(\/api\/media\/feed\/[^/]+\/[^/]+\/[^/]+\/sharp-v2)-1080\.webp$/, '$1-320.webp');
   return {src};
 }
 

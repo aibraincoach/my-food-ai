@@ -7,7 +7,8 @@ import {loadPhoto,coalescePhotoMirrorWork} from './photo-loader';
 import {photoStillUploading} from '@/lib/media/upload-window';
 import {ApiError,ioError} from '@/lib/worker/errors';
 
-export const PHOTO_MIRROR_RECIPE='sharp-v2';
+// Revision3 certifies all five widths; old three-width checkpoints are stale.
+export const PHOTO_MIRROR_RECIPE='sharp-v3';
 export async function ensureMirroredPostPhotos(admin:SupabaseClient,postId:string):Promise<void> {
   if(!mediaDualWriteEnabled())return;
   return coalescePhotoMirrorWork(postId,async()=>{

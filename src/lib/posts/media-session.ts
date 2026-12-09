@@ -20,7 +20,7 @@ function warmLoadedPhotos(identity: Epoch) {
   for (const image of candidates) {
     try {
       const url = new URL(image.currentSrc || image.src, location.href);
-      const resized = url.pathname.match(/^\/api\/media\/feed\/([^/]+)\/([^/]+)\/([^/]+)\/v2\.webp$/);
+      const resized = url.pathname.match(/^\/api\/media\/feed\/([^/]+)\/([^/]+)\/([^/]+)\/sharp-v2-(?:320|640|1080|1200|1600)\.webp$/);
       const ownedResize = resized && url.origin === new URL(location.href).origin && !url.search && resized.slice(1).every(value => UUID.test(value)) && resized[1] === identity.userId;
       const ownedStorage = isOwnedSignedFeedUrl(url, identity.userId);
       if (!ownedResize && !ownedStorage) continue;

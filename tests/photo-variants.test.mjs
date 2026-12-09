@@ -1,3 +1,4 @@
+import {resizeSharpPhoto} from '../src/lib/posts/feed-photo.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
@@ -8,7 +9,7 @@ const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 test('portrait derivatives cover horizontal screen width after EXIF rotation and strip metadata',async()=>{
   const original=await sharp({create:{width:2400,height:1600,channels:3,background:'#a44c32'}}).jpeg().withMetadata({orientation:6}).toBuffer();
   const before=sha(original), variants=await buildPhotoVariants(original);
-  assert.deepEqual(variants.map(v=>[v.targetWidth,v.width,v.height]),[[320,320,480],[640,640,960],[1600,1600,2400]]);
+  assert.deepEqual(variants.map(v=>[v.targetWidth,v.width,v.height]),[[320,320,480],[640,640,960],[1080,1080,1620],[1200,1200,1800],[1600,1600,2400]]);
   for(const variant of variants){const metadata=await sharp(variant.bytes).metadata();assert.equal(metadata.format,'webp');assert.equal(metadata.orientation,undefined);assert.equal(metadata.exif,undefined);assert.equal(variant.sha256,sha(variant.bytes));assert.equal(metadata.width,variant.width);}
   assert.equal(sha(original),before,'original bytes remain unchanged');
 });
@@ -48,3 +49,5 @@ test('authoritative primary copies must be complete WebP at the rotated target w
  await assert.rejects(validatePhotoVariant(copy.bytes.subarray(0,-1),320,width),/incomplete/);
  await assert.rejects(validatePhotoVariant(copy.bytes,320,70),/wrong dimensions/);
 });
+
+test('worker and stored-reader encoders produce identical bytes for every shared portrait width',async()=>{const original=await sharp({create:{width:1200,height:800,channels:3,background:'#531a62'}}).jpeg().withMetadata({orientation:6}).toBuffer();const variants=await buildPhotoVariants(original);assert.deepEqual(variants.map(v=>v.targetWidth),[320,640,1080,1200,1600]);for(const variant of variants)assert.deepEqual(await resizeSharpPhoto(original,variant.targetWidth),variant.bytes);});
