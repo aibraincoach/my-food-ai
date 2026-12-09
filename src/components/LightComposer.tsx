@@ -60,7 +60,7 @@ export default function LightComposer(p:Props) {
  // Local blob previews are kept on device.
  if(desktop)return <div className="desktop-composer grid h-[min(620px,calc(100dvh-48px))] grid-cols-[minmax(0,600px)_360px] bg-surface text-text">
   <div className="relative min-h-0 overflow-hidden bg-camera text-surface">
-   {p.cameraPreview?<CameraPreview frame={p.cameraPreview}/>:current?<img src={current.previewUrl} alt={t('meal_photo_v0', {v0: p.index+1})} className="size-full object-contain"/>:<div className="flex h-full items-center justify-center text-muted">{t('text_post')}</div>}
+   {p.cameraPreview?<CameraPreview frame={p.cameraPreview}/>:current?<img src={current.previewUrl} alt={t('meal_photo_v0', {v0: p.index+1})} className="size-full object-contain"/>:<div className="flex h-full items-center justify-center text-camera-muted">{t('text_post')}</div>}
    {p.shots.length>1&&<><button aria-label={t('previous_photo')} disabled={p.index===0} onClick={()=>p.setIndex(p.index-1)} className="absolute left-4 top-1/2 size-10 rounded-circle bg-white text-[24px] text-text disabled:invisible">‹</button><button aria-label={t('next_photo')} disabled={p.index===p.shots.length-1} onClick={()=>p.setIndex(p.index+1)} className="absolute right-4 top-1/2 size-10 rounded-circle bg-white text-[24px] text-text disabled:invisible">›</button></>}
    {current&&<><button aria-label={t('remove_photo_v0', {v0: p.index+1})} onClick={()=>p.onRemove(p.index)} className="absolute left-4 top-4 size-8 rounded-circle bg-overlay text-white">×</button><span className="absolute right-4 top-4 rounded-pill bg-overlay px-3 py-1 text-meta">{p.index+1}/{p.shots.length}</span></>}
    {p.upload&&<UploadBar upload={p.upload}/>}

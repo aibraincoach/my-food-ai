@@ -104,7 +104,7 @@ html[data-effects] nav[data-pill] {
  .desktop-mode-strip { padding-top:8px; height:52px; flex-shrink:0; }
  .desktop-camera-inner[data-round6-capture] .desktop-shutter-row { height:96px !important; }
  .desktop-camera-inner[data-round6-capture] .desktop-shutter-row > span { display:none; }
- .desktop-camera-inner[data-round6-capture] .desktop-shutter-row p { color:var(--color-muted); }
+ .desktop-camera-inner[data-round6-capture] .desktop-shutter-row p { color:var(--color-camera-muted); }
  .desktop-camera-inner[data-round6-capture] .desktop-shutter-row kbd { background:#ffffff22; border:0; color:white; }
  .desktop-camera-inner[data-round6-capture] button[aria-label="Take a photo"] { border-color:var(--color-surface); }
  .desktop-camera-inner[data-round6-capture] button[aria-label="Take a photo"] > span { background:var(--color-surface); }
