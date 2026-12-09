@@ -1,5 +1,4 @@
 import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
-import {recordMetadata} from '@/lib/fdc/record-metadata';
 import {resolveFreshNutrition} from '@/lib/nutrition/fresh-match';
 import type {NutritionResolution} from '@/lib/nutrition/resolution';
 import type {SupabaseClient} from '@supabase/supabase-js';

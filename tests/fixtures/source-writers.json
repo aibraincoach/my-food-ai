@@ -451,7 +451,7 @@
         "sha256": "b0f136347351ec999c9c8dec07cab8c0ebc19db1ea36da985db207dca0aaac6c"
       },
       {
-        "file": "supabase/migrations/0096_hot_pot_rematch.sql",
+        "file": "supabase/migrations/0103_hot_pot_rematch.sql",
         "sourceRefLines": 3,
         "sha256": "3c66a606ae8e0991c3965ef646fe6dd07bc71c6a4d59ae044657ac99ecda48ac"
       },

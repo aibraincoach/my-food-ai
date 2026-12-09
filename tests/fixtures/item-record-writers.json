@@ -77,6 +77,6 @@
   {
     "signature": "write_item_nutrition(uuid,jsonb)",
     "base": "0090_nutrition_resolution_facts.sql",
-    "replacement": "0096_hot_pot_rematch.sql"
+    "replacement": "0103_hot_pot_rematch.sql"
   }
 ]

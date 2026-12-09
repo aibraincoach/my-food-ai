@@ -36,9 +36,13 @@ function harness(file,{caption='Hot pot',original=[],correction}={}){
   }
   if(dependencies[id])return dependencies[id];
   if(id==='@/lib/worker/errors')return{ioError:message=>new Error(message)};
-  if(id==='./pending-items')return{writePendingNames:async()=>{},writePendingKcal:async()=>{}};
+  if(id==='./pending-items')return{pendingNames:real('../src/lib/pipeline/pending-items.ts').pendingNames,writePendingNames:async()=>{},writePendingKcal:async()=>{}};
   if(id==='@/lib/pipeline/history-budget')return{boundedHistory:rows=>rows};
-  return{};
+  if(id==='./recompute')return{default:async()=>{throw Error('Correction replay must not recompute');}};
+  if(id==='@/lib/trace/batch')return{flushJobTraces:async()=>{}};
+  if(id==='./wine')return real('../src/lib/pipeline/wine.ts');
+  if(id==='./cocktail')return real('../src/lib/pipeline/cocktail.ts');
+  return real(id);
  }});
  const db={from:table=>{const query={select(){return this;},eq(){return this;},abortSignal(){return this;},order(){return this;},single:async()=>({data:{caption},error:null}),then(resolve){return Promise.resolve({data:table==='post_media'?[]:null,error:null}).then(resolve);}};return query;},
  rpc:async(name,args)=>{writes.push({name,args});return{data:false,error:null};}};

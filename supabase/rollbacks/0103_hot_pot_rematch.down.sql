@@ -1,7 +1,7 @@
 begin;set local lock_timeout='1s';set local statement_timeout='5s';
 do $guard$ begin
  if (select md5(prosrc) from pg_proc where oid=to_regprocedure('public.persist_analysis_initial(uuid,jsonb,text)')) is distinct from '098b1ad60bc2529b31de043bf023b2d1'
- or (select md5(prosrc) from pg_proc where oid=to_regprocedure('public.persist_operator_rematch(uuid,uuid,uuid[],jsonb)')) is distinct from 'ae56838f664e2d162b679537c5a19564' then raise exception '0096 rollback refuses changed writers';end if;
+ or (select md5(prosrc) from pg_proc where oid=to_regprocedure('public.persist_operator_rematch(uuid,uuid,uuid[],jsonb)')) is distinct from 'ae56838f664e2d162b679537c5a19564' then raise exception '0103 rollback refuses changed writers';end if;
 end $guard$;
 CREATE OR REPLACE FUNCTION public.persist_analysis_initial(p_post_id uuid, p_items jsonb, p_summary text)
  RETURNS void

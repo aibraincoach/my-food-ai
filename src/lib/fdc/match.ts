@@ -79,7 +79,7 @@ export async function matchFood(name: string, caption: string, dependencies: Mat
     searched.add(query.toLowerCase());
     for(const food of await dependencies.search(query)){
       for(const rule of checkRecord(name,{description:food.description,category:food.foodCategory},compatibility).strong)if(rule.startsWith("hot-pot:"))rejected.add(rule);
-      if((gramBasis(food)||(dependencies.allowVolume&&nutritionBasis(food)==='ml')))&&hasNutrition(food)&&energyFits(name,food)&&!eligible.has(food.fdcId)&&!excludedComponents(food.description,`${name} ${caption}`).length&&!referenceProteinMismatch(name,food.description)&&!recordContradicts(name,food,compatibility))eligible.set(food.fdcId,food);
+      if((gramBasis(food)||(dependencies.allowVolume&&nutritionBasis(food)==='ml'))&&hasNutrition(food)&&energyFits(name,food)&&!eligible.has(food.fdcId)&&!excludedComponents(food.description,`${name} ${caption}`).length&&!referenceProteinMismatch(name,food.description)&&!recordContradicts(name,food,compatibility))eligible.set(food.fdcId,food);
     }
     const candidates=[...eligible.values()];
     const decision=await dependencies.choose(name,caption,candidates,attempt>0,query,2-attempt);

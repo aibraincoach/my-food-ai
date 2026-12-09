@@ -1,3 +1,4 @@
+import {scaleNutrition} from '@/lib/fdc/nutrients';
 import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
 import {recordMetadata} from '@/lib/fdc/record-metadata';
 import {resolveWineNutrition} from './wine';
@@ -21,7 +22,7 @@ import { ioError } from "@/lib/worker/errors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveNutritionItems } from "@/lib/fdc/resolve-items";
-import { traceNutritionReuse, nutritionResolutionBudget } from "@/lib/fdc/match";
+import { resolveFoodMatchDetailed, traceNutritionReuse, nutritionResolutionBudget } from "@/lib/fdc/match";
 import { sumNutrition } from "@/lib/nutrition/totals";
 import { renderResultsCard } from "./results-card";
 import { safeSummary, type ConsumedTotals } from "./wording";

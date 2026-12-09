@@ -18,7 +18,7 @@ begin
  select data into strict old_row from nutrition_before;
  select to_jsonb(n)-'post_item_id' into strict fresh_row from nutrition_fixture f join post_items i on i.post_id=f.new_post join item_nutrition n on n.post_item_id=i.id;
  select to_jsonb(n)-'post_item_id' into strict rematched_row from nutrition_fixture f join post_items i on i.post_id=f.rematch_post join item_nutrition n on n.post_item_id=i.id;
- if fresh_row is distinct from old_row then raise exception 'Fresh nutrition changed across 0096';end if;
+ if fresh_row is distinct from old_row then raise exception 'Fresh nutrition changed across 0103';end if;
  if rematched_row is distinct from fresh_row then raise exception 'Rematch nutrition facts differ from fresh analysis';end if;
  if rematched_row->>'record_description' is distinct from 'Rice, white, cooked' or rematched_row->>'record_data_type' is distinct from 'SR Legacy' or rematched_row->'resolution' is distinct from (select nutrition->'resolution' from nutrition_fixture) then raise exception 'Rematch metadata missing';end if;
  foreach role_name in array array['anon','authenticated','service_role'] loop

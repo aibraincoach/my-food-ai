@@ -1,12 +1,12 @@
--- #1336. Unapplied0078 is replaced by0096 so replay follows0087/0090.
+-- #1336. Unapplied0078 is replaced by0103 so replay follows0087/0090.
 -- Only the main fresh writer is extracted; the other writers are a separate backlog.
 begin;
 set local statement_timeout='5s';set local lock_timeout='1s';
 do $guard$ begin
- if to_regprocedure('public.write_identification_facts(uuid,uuid,text,text,boolean,boolean)') is null then raise exception '0096 requires0090' using errcode='22023';end if;
+ if to_regprocedure('public.write_identification_facts(uuid,uuid,text,text,boolean,boolean)') is null then raise exception '0103 requires0090' using errcode='22023';end if;
  if to_regprocedure('public.persist_operator_rematch(uuid,uuid,uuid[],jsonb)') is not null
- or to_regprocedure('public.write_item_nutrition(uuid,jsonb)') is not null then raise exception '0096 rematch/helper already exists' using errcode='22023';end if;
- if (select md5(prosrc) from pg_proc where oid=to_regprocedure('public.persist_analysis_initial(uuid,jsonb,text)')) is distinct from '45f795813f5f1b3030982c0273338378' then raise exception '0096 fresh writer changed' using errcode='22023';end if;
+ or to_regprocedure('public.write_item_nutrition(uuid,jsonb)') is not null then raise exception '0103 rematch/helper already exists' using errcode='22023';end if;
+ if (select md5(prosrc) from pg_proc where oid=to_regprocedure('public.persist_analysis_initial(uuid,jsonb,text)')) is distinct from '45f795813f5f1b3030982c0273338378' then raise exception '0103 fresh writer changed' using errcode='22023';end if;
 end $guard$;
 create function public.write_item_nutrition(p_item_id uuid,p_nutrition jsonb)
 returns void language sql set search_path=public,pg_temp as $nutrition$
