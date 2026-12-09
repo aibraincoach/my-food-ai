@@ -200,10 +200,24 @@ an independently read project setting.
 The pure mirror, encoder and readiness tests are in `tests/media-dual-write`,
 `tests/media-write-server`, `tests/photo-variants` and
 `tests/photo-mirror-readiness.test.mjs`. The database guard test is separate:
-`PHOTO_MIRROR_TEST_DB_URL` must name a **blank disposable database with no
-application tables** when running
-`tests/db/photo-mirror-readiness.test.mjs`. It rolls back its minimal fixture and
-exercises actual 0108 plus RLS, not a publication replay. Full migration replay
+`npm run test:db` creates a fresh, uniquely named loopback PostgreSQL database
+for `tests/db/photo-mirror-readiness.test.mjs`, supplies `PHOTO_MIRROR_TEST_DB_URL`
+to the child, and removes that database when the child closes (including failure
+or termination). It never reuses an inherited photo database URL. The test fails
+if launched without its runner-owned database instead of silently skipping. It
+rolls back its minimal fixture and exercises actual 0108 plus RLS, not a publication
+replay. Full migration replay
 and snapshot/readback/restore remain required before the PM's production apply.
 
 The item-record-description DB tests exercise the installed schema directly. The historical0087 precondition/rerun, pre-migration JSON-loss, writer-body/ACL rollout and already-applied rollout-replay tests were removed after0087 and its successor writers shipped. Current pair constraints, copied snapshot compatibility and correction/remainder/barcode record preservation remain covered; the suite does not reconstruct a superseded0087 installation state.
+
+### Environment-gated DB cases
+
+The launcher supplies the disposable loopback database and application settings.
+The mirror security test has no environment skip. Both capture-zone-name tests
+run because SUPABASE_DB_URL is required before launch. The remaining mode gates
+are the two signup confirmation profiles: signup-confirmation requires the
+confirmation-on stack (MFA_STACK_CONFIRM=1 and its loopback TEST_MAILPIT_URL),
+while signup-confirmation-off requires the default confirmation-off stack.
+Each run must report which profile ran and which incompatible mode was skipped;
+a missing required database variable is an error, not a passing skipped check.

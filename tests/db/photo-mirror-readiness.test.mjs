@@ -5,7 +5,12 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 const migration=readFileSync(new URL('../../supabase/migrations/0108_photo_mirror_readiness.sql',import.meta.url),'utf8');
-test('mirror readiness is certified by the service, never the owner',{skip:!process.env.PHOTO_MIRROR_TEST_DB_URL},()=>{
+test('mirror readiness is certified by the service, never the owner',()=>{
+ assert.ok(process.env.PHOTO_MIRROR_TEST_DB_URL,'Run through npm run test:db to provision a blank photo database');
+ const blank=new URL(process.env.PHOTO_MIRROR_TEST_DB_URL);
+ assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');
+ assert.ok(['localhost','127.0.0.1','[::1]'].includes(blank.hostname),'Disposable loopback database only');
+ assert.match(blank.pathname,/^\/mfa_photo_mirror_[0-9]+_[a-f0-9]{12}$/,'Runner-owned blank database required');
  const sql=`\\set ON_ERROR_STOP on
 begin;
 set local statement_timeout='5s';set local lock_timeout='1s';
