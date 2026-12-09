@@ -5,7 +5,7 @@ const quote=value=>value===null?'null':"'"+value.replaceAll("'","''")+"'";
 test('SQL uses the same real-writer error corpus and exact expected projection as TypeScript',{skip:!enabled},()=>{
  const user=randomUUID(),rows=corpus.map(row=>({...row,post:randomUUID()}));
  const sql=`begin;drop function if exists public.admin_people(text,timestamptz,uuid[],integer,uuid);
- ${fs.readFileSync(process.env.ADMIN_PEOPLE_SQL_SOURCE??'supabase/migrations/0079_admin_people.sql','utf8')}
+ ${fs.readFileSync(process.env.ADMIN_PEOPLE_SQL_SOURCE??'supabase/migrations/0104_admin_people.sql','utf8')}
  insert into auth.users(id,created_at)values('${user}',now());
  insert into public.profiles(id,handle)values('${user}','error_corpus_${user.slice(0,8)}');
  ${rows.map(r=>`insert into public.posts(id,user_id,status,fail_reason)values('${r.post}','${user}','${r.kind===null?'failed':'ready'}',${r.kind===null?quote(r.value):'null'});\n`+(r.kind===null?`insert into public.jobs(post_id,kind,status,error,finished_at)values('${r.post}','correct','error',${quote(r.value)},now());`:`insert into public.model_calls(post_id,kind,started_at,duration_ms,error)values('${r.post}',${quote(r.kind)},now(),1,${quote(r.value)});`)).join('\n')}

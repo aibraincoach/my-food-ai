@@ -5,7 +5,7 @@ test('owner aggregate: local synthetic boundaries, writes only, metadata privacy
  const ids=Array.from({length:5},()=>randomUUID()),post= randomUUID(),token=randomUUID();
  const sql=`begin;
  drop function if exists public.admin_people(text,timestamptz,uuid[],integer,uuid);
- ${fs.readFileSync('supabase/migrations/0079_admin_people.sql','utf8')}
+ ${fs.readFileSync('supabase/migrations/0104_admin_people.sql','utf8')}
  insert into auth.users(id,created_at) values ${ids.map((id,i)=>`('${id}','${i<3?'2026-11-25T00:30:00Z':'2026-11-20T12:00:00Z'}')`).join(',')};
  insert into public.profiles(id,handle) values ${ids.slice(0,4).map(id=>`('${id}','owner_panel_${id.slice(0,8)}')`).join(',')};
  insert into public.posts(id,user_id,caption,status,fail_reason,created_at) values('${post}','${ids[0]}','PRIVATE_CAPTION','failed','meta: /PRIVATE_POST_ERROR failed with 503.','2026-11-24T18:00:00Z');

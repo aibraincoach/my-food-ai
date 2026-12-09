@@ -1,4 +1,4 @@
-const callKinds=new Set(['sam','spark_identify','spark_correct','spark_same_meal','spark_search','fdc','transcribe','spark_label','spark_remainder']);
+const callKinds=new Set(['sam','spark_identify','spark_correct','spark_same_meal','spark_search','fdc','transcribe','spark_label','spark_remainder','mext']);
 /** Project only the recognised service/kind and stored three-digit HTTP status.
  * Actual writer shapes are shared with the SQL tests in admin-error-codes.json.
  * Class names, paths and all other free text never leave this reader. */

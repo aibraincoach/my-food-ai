@@ -112,5 +112,11 @@
     "value": null,
     "kind": null,
     "expected": null
+  },
+  {
+    "source": "current MEXT kind with a recorded HTTP failure",
+    "value": "PRIVATE_REFERENCE_ERROR (status 503)",
+    "kind": "mext",
+    "expected": "mext 503"
   }
 ]
