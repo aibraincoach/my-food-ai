@@ -24,6 +24,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveNutritionItems } from "@/lib/fdc/resolve-items";
 import { resolveFoodMatchDetailed, traceNutritionReuse, nutritionResolutionBudget } from "@/lib/fdc/match";
 import { sumNutrition } from "@/lib/nutrition/totals";
+import {
+  scaleNutrition,
+} from "@/lib/fdc/nutrients";
 import { renderResultsCard } from "./results-card";
 import type {ConsumedTotals} from "./wording";
 import {mealSummaryMessage} from "@/lib/posts/comment-message";

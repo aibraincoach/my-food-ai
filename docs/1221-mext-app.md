@@ -1,23 +1,20 @@
 # MEXT app integration — held behind the locale and schema rollout
 
-This is the #1221 app packet. It composes the held #1392 structured-summary app
-with current main. It must merge after #1392, never before it. The temporary
-local resolution of #1392's two wording guards is not a change to #1392's remote
-reviewed head: #1392 must receive and review its own explicit English/Japanese
-checks. When that rebase lands, rebase this packet onto its exact head, discard
-the temporary resolution and return the resulting #1221-only delta for review.
+This #1221 app packet is rebased onto the prepared #1392 structured-summary
+app at dc13fb891e156f78143bc4f8a35c8bf06668c85d, which includes main's current
+publication and provenance contracts. It must merge after #1392.
 
-0085 and 0086 are canonical files from main and remain UNAPPLIED. Their apply
-requires RT's written database yes and the PM's exact orders, with read-backs;
-the reference import is a separate night-time order. The app merge additionally
-needs those receipts, #1392 deployed green and its own exact-head order. Nothing
-in this packet applies SQL or imports production data. #1221 stays open.
+0085 and 0086 are canonical already-main prerequisites and remain byte-identical
+in this packet. Runtime migration and reference-import receipts belong to the
+parent rollout; this preparation applies no SQL and imports no data. The app
+requires the ordered prerequisite receipts, #1392 green, and its own exact-head
+merge order. #1221 stays open.
 
 ## Source selection
 
 NutritionReference distinguishes USDA FdcFood from a gated MextFood. No synthetic
 USDA id is assigned. SourceContext is required. The current analysis, correction
-and recompute callers explicitly choose usda-only. #1219 slice B will supply the
+and recompute callers retain their current USDA-only matcher paths. #1219 slice B will supply the
 author's Japanese locale and separate display name. Until then MEXT is exercised
 only by scripted local tests; the done line is not claimed.
 
@@ -36,7 +33,10 @@ They fall back to the existing USDA path; its weak gates for Japanese-script
 names are pre-existing behavior. A reference read error throws a visible I/O
 error and writes a MEXT error trace with no invented reference or HTTP status.
 Successful selected/reused MEXT traces carry their real reference_ref and no
-fdc_id. A stored reference missing from jp_foods fails visibly.
+fdc_id. A stored reference missing from jp_foods fails visibly. Reuse trust stays
+on main's durable item resolution facts, independent of trace retention. A MEXT
+trace-only macro is eligible only with a current matching resolution and a
+null-valued trace marker. Portion edits preserve the stored resolution.
 
 The source identities are the proved, unique 2015/2016 English names joined to
 the corrected 2023 facts, as documented in the schema/importer runbook. Generic
@@ -62,7 +62,7 @@ Not-measured remains a gap. Copies preserve the source and markers verbatim.
 Feed projection adds only the MEXT source reference and macro marker entries;
 ordinary USDA-only payload bytes match the frozen main fixture. The same marker
 semantics apply in cards, per-item rows, Search, Saved, post and day summaries,
-calendars and structured mealSummary values. No stored English is parsed.
+calendars and structured mealSummary values. DesktopToday and final-day StoryPlayer macro strips show trace-only values as trace; a measured zero mixed with trace remains 0 g plus the trace note. No stored English is parsed.
 
 Closest MEXT approximations retain the official English basis. Source is derived
 once from source_ref by approximationLabels; structured message values keep
@@ -80,7 +80,7 @@ string, reports the official English identity and raw mext_group. It does not
 invent a USDA category or duplicate the group map. The unchanged mismatch
 program excludes that how value and counts the exclusion. A differential SQL
 test preserves each USDA report row's JSON bytes, and a ranking test preserves
-all USDA results when a MEXT row is added.
+all USDA results when a MEXT row is added. Current bounded pagination and indexed USDA-detail reads remain intact.
 
 Focused tests cover the source boundary, eligibility, scripted resolution,
 real local reference reads and portion editing, copying, markers, summary

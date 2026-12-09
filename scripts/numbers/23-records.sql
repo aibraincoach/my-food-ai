@@ -44,8 +44,8 @@ with meal_page as materialized (
   'how', case when f.source_ref ~ '^mext:[0-9]{5}$' then 'mext' else coalesce((select m->'approximation'->>'kind' from jsonb_array_elements(f.micro) m
                    where m->'approximation'->>'kind' in ('closest', 'estimate') limit 1),
                   case when f.source_ref ~ '^(barcode(-own)?:|off:|label|user:)' then 'own' when f.source_ref ~ '^[1-9][0-9]*$' then 'match' else 'none' end) end,
-  'detail_available', cf.description is not null,
-  'description_source', case when a.basis is not null then 'basis' when cf.description is not null then 'detail' else 'none' end,
+  'detail_available', cf.description is not null or j.name_en is not null,
+  'description_source', case when j.name_en is not null then 'detail' when a.basis is not null then 'basis' when cf.description is not null then 'detail' else 'none' end,
   'description', case when f.source_ref ~ '^mext:[0-9]{5}$' then j.name_en else coalesce(a.basis, cf.description) end) as row
 from foods f
 left join lateral (select m->'approximation'->>'basis' as basis from jsonb_array_elements(f.micro) m

@@ -19,7 +19,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { JobRow } from "@/lib/queue/claim";
 import { resolveNutritionItems } from "@/lib/fdc/resolve-items";
 import { resolveFoodMatchDetailed, traceNutritionReuse, nutritionResolutionBudget } from "@/lib/fdc/match";
-import {scaleNutrition} from "@/lib/fdc/nutrients";
+import { scaleNutrition } from "@/lib/fdc/nutrients";
 import { markReady, refreshOperatorSavedMeal } from "@/lib/pipeline/persist";
 import { toNumber } from "@/lib/nutrition/totals";
 

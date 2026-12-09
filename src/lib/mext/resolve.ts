@@ -1,3 +1,4 @@
+import {selectedResolution,type NutritionResolution} from '../nutrition/resolution';
 import 'server-only';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {createResponse,MetaApiError} from '../meta/client';
@@ -21,16 +22,16 @@ async function chooseMext(name:string,caption:string,candidates:MextRecord[],sig
  if(!choice||typeof choice!=='object'||!('foodNumber'in choice)||!(choice.foodNumber===null||typeof choice.foodNumber==='string')||!('closest'in choice)||typeof choice.closest!=='boolean'||!('reason'in choice)||typeof choice.reason!=='string')throw new MetaApiError(502,'MEXT match decision is invalid.');
  return choice as MextDecision;
 }
-export async function resolveFoodReference(admin:SupabaseClient,name:string,context:SourceContext,caption='',signal:AbortSignal=nutritionResolutionBudget(),options:{approximate?:boolean}={}):Promise<{reference:NutritionReference|null;unavailable:UnavailableReason|null}>{
+export async function resolveFoodReference(admin:SupabaseClient,name:string,context:SourceContext,caption='',signal:AbortSignal=nutritionResolutionBudget(),options:{approximate?:boolean}={}):Promise<{reference:NutritionReference|null;unavailable:UnavailableReason|null;resolution:NutritionResolution|null}>{
  const mext=await matchMext(name,caption,context,{search:(ja,en)=>searchMextFoods(admin,ja,en,signal),choose:(n,c,foods)=>chooseMext(n,c,foods,signal)});
  if(mext.food){
   const food=mext.food;
   await recordCall('mext',{event:'food_resolution',name,matcherVersion:FOOD_MATCH_VERSION},async()=>food,
    selected=>({text:{source:'selected'},referenceRef:mextSourceRef(selected.foodNumber)}),{model:null,host:'postgres'});
-  return {reference:{source:'mext',food},unavailable:null};
+  return {reference:{source:'mext',food},unavailable:null,resolution:selectedResolution(name,mextSourceRef(food.foodNumber))};
  }
  const result=await resolveFoodMatchDetailed(admin,name,caption,signal,{...options,...(mext.step?{sourceSteps:[mext.step]}:{})});
- return {reference:result.food?{source:'usda',food:result.food}:null,unavailable:result.unavailable};
+ return {reference:result.food?{source:'usda',food:result.food}:null,unavailable:result.unavailable,resolution:result.resolution??null};
 }
 export function scaleFoodReference(reference:NutritionReference|null,grams:number|null,unavailable:UnavailableReason|null){
  return reference?.source==='mext'?scaleMextNutrition(reference.food,grams):scaleNutrition(reference?.food??null,grams,unavailable);
