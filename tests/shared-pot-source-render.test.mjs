@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import ts from 'typescript';
 import {sharedNutrition} from '../src/lib/nutrition/hot-pot.ts';
 import {renderNutritionTable} from './fixtures/render-nutrition-table.mjs';
 
@@ -21,3 +22,35 @@ for(const locale of ['en','ja']){
   }
  });
 }
+
+// Render the actual shared-items JSX, including its outer condition, through the
+// existing React renderer. Other overlay controls do not affect this notice.
+const overlay=fs.readFileSync(new URL('../src/components/OutlineOverlay.tsx',import.meta.url),'utf8');
+const overlayAst=ts.createSourceFile('OutlineOverlay.tsx',overlay,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+let notice;
+function findNotice(node){
+ if(ts.isJsxAttribute(node)&&node.name.getText(overlayAst)==='data-shared-items'){
+  let parent=node.parent;
+  while(parent&&!ts.isJsxExpression(parent))parent=parent.parent;
+  notice=parent?.expression?.getText(overlayAst);
+ }
+ ts.forEachChild(node,findNotice);
+}
+findNotice(overlayAst);
+assert.ok(notice,'actual shared-items JSX exists');
+const noticeSource=`import {useTranslations} from 'next-intl';
+export default function SharedNotice({items}){
+ const t=useTranslations('post');
+ const sharedItems=items;
+ return (${notice});
+}`;
+for(const locale of ['en','ja'])test(locale+' shared detail notice omits empty rows and only separates a present portion',()=>{
+ const messages=JSON.parse(fs.readFileSync(new URL('../messages/'+locale+'.json',import.meta.url)));
+ assert.equal(renderNutritionTable(locale,messages,[],noticeSource),'');
+ for(const portion_text of [null,'','   ','100 ml']){
+  const html=renderNutritionTable(locale,messages,[{id:'broth',name:'Broth',portion_text}],noticeSource);
+  assert.ok(html.includes('Broth'));assert.ok(html.includes(messages.post.sharedNotCounted));
+  assert.equal(html.includes(' · '),Boolean(portion_text?.trim()),'no dangling separator without a portion');
+  if(portion_text?.trim())assert.ok(html.includes(portion_text));
+ }
+});

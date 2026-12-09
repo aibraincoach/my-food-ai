@@ -78,6 +78,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
 }) {
   const secondary=useDetailSecondary();
   const items=secondary?.data?.items??coreItems;
+  const sharedItems=items.filter(item=>sharedPotMarker(item.source_ref));
   const cardData=secondary?.data?.cardData??coreCardData;
   const initialDrink=secondary?secondary.data?.hydrated.drink??null:givenInitialDrink;
   const readOnly=secondary?secondary.data?.isDrink??true:givenReadOnly;
@@ -194,7 +195,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
       <NutritionSummary items={items}/>
       <WineDetails items={items}/>
       {items.some(itemAlcoholUnknown)&&<p role="note" className="px-inset py-2 text-detail text-muted">{t('alcoholIncomplete')}</p>}
-      <div data-shared-items className="px-inset text-label text-muted">{items.filter(item=>sharedPotMarker(item.source_ref)).map(item=><p key={item.id}><span data-i18n-stored>{item.name}</span> · <span data-i18n-stored>{item.portion_text}</span><span className="block">{t('sharedNotCounted')}</span></p>)}</div>
+      {sharedItems.length>0&&<div data-shared-items className="px-inset text-label text-muted">{sharedItems.map(item=><p key={item.id}><span data-i18n-stored>{item.name}</span>{item.portion_text?.trim()&&<> · <span data-i18n-stored>{item.portion_text}</span></>}<span className="block">{t('sharedNotCounted')}</span></p>)}</div>}
       {desktopModal&&<ItemRows disabled={!initialized||readOnly} items={items} onSelect={item=>setSelection({item,key:Date.now()})} onAdd={add}/>}
       <button type="button" onClick={()=>setExpandedNutrition(value=>!value)} aria-expanded={expandedNutrition} aria-controls={`all-nutrients-${postId}`} className="flex min-h-tap w-full items-center justify-between gap-2 px-inset pt-[10px] text-detail">
         <span className="text-muted">{t('consumedAll')}</span><span className="flex items-center gap-1 font-medium">{expandedNutrition?t('showLess'):t('showAll',{count:nutritionTableRows(items,tn,labels,locale).length,amount:formatNumber(locale,nutritionTableRows(items,tn,labels,locale).length,{useGrouping:false})})} <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" className={expandedNutrition?'rotate-180':''} aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
