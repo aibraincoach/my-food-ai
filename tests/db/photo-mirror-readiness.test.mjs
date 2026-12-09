@@ -1,10 +1,10 @@
 // Disposable blank PostgreSQL database only. No application tables may exist.
-// This rehearses 0099's guard/RLS and atomic avatar cleanup; it does not replay publication.
+// This rehearses 0108's guard/RLS and atomic avatar cleanup; it does not replay publication.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
-const migration=readFileSync(new URL('../../supabase/migrations/0099_photo_mirror_readiness.sql',import.meta.url),'utf8');
+const migration=readFileSync(new URL('../../supabase/migrations/0108_photo_mirror_readiness.sql',import.meta.url),'utf8');
 test('mirror readiness is certified by the service, never the owner',{skip:!process.env.PHOTO_MIRROR_TEST_DB_URL},()=>{
  const sql=`\\set ON_ERROR_STOP on
 begin;
@@ -90,7 +90,7 @@ rollback;`;
 });
 test('existing publisher definitions never accept or copy mirror readiness from a caller',()=>{
  const dir=new URL('../../supabase/migrations/',import.meta.url);
- for(const name of readdirSync(dir).filter(name=>/^\d{4}_.*\.sql$/.test(name)&&name<'0099_')){
+ for(const name of readdirSync(dir).filter(name=>/^\d{4}_.*\.sql$/.test(name)&&name<'0108_')){
   const sql=readFileSync(new URL(name,dir),'utf8');assert.doesNotMatch(sql,/\bmirror_revision\b/,name);
   for(const match of sql.matchAll(/insert\s+into\s+(?:public\.)?post_media\b/gi)){const columns=sql.slice(match.index+match[0].length).match(/^\s*\(([^)]*)\)/);assert.ok(columns,'Publisher must name columns: '+name);assert.doesNotMatch(columns[1],/mirror_revision/i);}
  }

@@ -154,7 +154,7 @@ wiring R2 into application routes. No versioning or object lock is required.
 `MEDIA_WRITE_MODE=supabase` preserves primary-only writes and reads. The PM may
 activate `dual` after the live throwaway R2 checks, with server-only
 `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`.
-An optional `R2_ENDPOINT` must match that account. Apply 0099 before deploying
+An optional `R2_ENDPOINT` must match that account. Apply 0108 before deploying
 this worker; its readiness guard is rehearsed on the full local schema chain.
 No browser upload or reserve/publish protocol changes.
 
@@ -190,5 +190,5 @@ The pure mirror, encoder and readiness tests are in `tests/media-dual-write`,
 `PHOTO_MIRROR_TEST_DB_URL` must name a **blank disposable database with no
 application tables or pre-existing test roles** when running
 `tests/db/photo-mirror-readiness.test.mjs`. It rolls back its minimal fixture and
-exercises actual 0099 plus RLS, not a publication replay. Full migration replay
+exercises actual 0108 plus RLS, not a publication replay. Full migration replay
 and snapshot/readback/restore remain required before the PM's production apply.
