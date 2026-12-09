@@ -32,7 +32,7 @@ test('an estimated coffee stores caffeine as nutrient 1057 for the portion and k
  assert.deepEqual(foodApproximation(row),{kind:'estimate',basis:coffee.basis});
  assert.match(plainConsumed({calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG},approximationLabels([row])),/Nutrition for black coffee is a model estimate, brewed black coffee\./);
  // The drink row and the nutrition table read it exactly as they read a matched record's caffeine.
- assert.deepEqual(drinksFromItems([row]),[{post_item_id:'item',kind:'caffeine',amount:72,ml:180,label:'black coffee',caffeineMg:72,alcoholG:0}]);
+ assert.deepEqual(drinksFromItems([row]),[{post_item_id:'item',kind:'caffeine',amount:72,ml:null,label:'black coffee',caffeineMg:72,alcoholG:0}]);
  assert.equal(nutritionTableRows([{...row,calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg}],nutritionTranslator('en'),nutrientsTranslator('en'),'en').find(line=>line.name==='Caffeine').value,72);
  // The per-100 g reference survives a later portion change.
  assert.equal(storedEstimateFood(row).foodNutrients.find(entry=>entry.nutrientId===1057).value,40);
@@ -43,7 +43,7 @@ test('an estimated drink with no caffeine source drops the estimated caffeine',a
   const n=scaleNutrition(await estimateFood(name,''),200);
   assert.equal(n.micronutrients.find(entry=>entry.nutrientId===1057).value,24);
   // Only "herbal tea" and "decaf coffee" are drinks by name without a category; orange juice needs a category.
-  const [drink]=drinksFromItems([{...stored(name,n,200),food_category:name==='orange juice'?'citrus juice':null}]);
+  const [drink]=drinksFromItems([{...stored(name,n,200),portion_text:'200 ml',food_category:name==='orange juice'?'citrus juice':null}]);
   assert.equal(drink.caffeineMg,0,name);assert.equal(drink.kind,'water',name);
   assert.equal(nutritionTableRows([{...stored(name,n,200),food_category:name==='orange juice'?'citrus juice':null,calories:1,protein_g:0,carbs_g:0,fat_g:0,fibre_g:0,sugar_g:0,sodium_mg:0}],nutritionTranslator('en'),nutrientsTranslator('en'),'en').some(line=>line.name==='Caffeine'),false,name);
  }
@@ -72,7 +72,7 @@ test('an estimated drink with an unfamiliar name counts as coffee or tea and its
 });
 test('an estimated coffee without a caffeine figure is unknown, not water; a caffeine-free tea is water; a food is no drink',async()=>{
  await withPayload({...coffee,drink:'coffee',caffeine_mg:null},async()=>{await assert.rejects(()=>estimateFood('Kopi talua',''),e=>e.noEstimate===true&&e.reason==='no_caffeine');});
- await withPayload({...coffee,drink:'tea',caffeine_mg:0},async()=>{const n=scaleNutrition(await estimateFood('Herbal tea',''),200);assert.deepEqual(drinksFromItems([stored('Herbal tea',n,200)]).map(d=>[d.kind,d.amount]),[['water',200]]);});
+ await withPayload({...coffee,drink:'tea',caffeine_mg:0},async()=>{const n=scaleNutrition(await estimateFood('Herbal tea',''),200);assert.deepEqual(drinksFromItems([{...stored('Herbal tea',n,200),portion_text:'200 ml'}]).map(d=>[d.kind,d.amount]),[['water',200]]);});
  await withPayload({...coffee,drink:'not a drink',calories:300,caffeine_mg:5},async()=>{const food=await estimateFood('Tiramisu','');assert.equal(food.foodCategory,undefined);assert.deepEqual(drinksFromItems([stored('Tiramisu',scaleNutrition(food,100),100)]),[]);});
  await withPayload({...coffee,drink:'other drink',calories:45,caffeine_mg:0},async()=>{assert.equal((await estimateFood('Es jeruk','')).foodCategory,'beverages');});
 });
@@ -88,7 +88,7 @@ test('a model-stated zero caffeine is measured data for tea, coffee and other dr
   await withPayload({...coffee,drink,caffeine_mg:0},async()=>{
    const food=await estimateFood(name,''),n=scaleNutrition(food,200),caffeine=n.micronutrients.find(entry=>entry.nutrientId===1057);
    assert.equal(caffeine?.value,0,name);assert.equal(caffeine?.basis,'portion',name);
-   assert.deepEqual(drinksFromItems([stored(name,n,200)]).map(d=>[d.kind,d.amount]),[['water',200]],name);
+   assert.deepEqual(drinksFromItems([{...stored(name,n,200),portion_text:'200 ml'}]).map(d=>[d.kind,d.amount]),[['water',200]],name);
   });
  }
 });

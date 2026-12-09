@@ -27,7 +27,7 @@ test('a cocktail whose record has no category keeps its drink row and stays alco
   for (const name of ['Rum cocktail', 'Lime and rum tiki cocktail', 'Peach bicyclette cocktail with Prosecco, peach and bitters', 'Fiore cocktail with chamomile-infused vodka', 'Mojito', 'Frozen margarita', 'Rum punch']) {
     assert.equal(isDrinkItem({ name, food_category: null }), true, name);
     const rows = drinksFromItems([item({ name, portion_text: '1 glass', portion_grams: 220, micronutrients: [caffeine(15.4), alcohol(18.3)] })]);
-    assert.deepEqual(rows, [{ post_item_id: 'drink', kind: 'alcohol', amount: 18, ml: 220, label: name.slice(0, 40), caffeineMg: 0, alcoholG: 18.3 }], name);
+    assert.deepEqual(rows, [{ post_item_id: 'drink', kind: 'alcohol', amount: 18, ml: null, label: name.slice(0, 40), caffeineMg: 0, alcoholG: 18.3 }], name);
   }
 });
 

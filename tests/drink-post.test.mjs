@@ -1,3 +1,6 @@
+import {parseFoodDetail} from '../src/lib/fdc/client.ts';
+import {encodeCacheFood} from '../src/lib/fdc/cache.ts';
+import {DECLARED_PORTION_FORMAT,US_FL_OZ_ML} from '../src/lib/nutrition/units.ts';
 import {fixtureCache} from './fixtures/fdc-cache-envelope.mjs';
 // node --import tsx --env-file=.env.local --test tests/drink-post.test.mjs
 import assert from "node:assert/strict";
@@ -15,7 +18,7 @@ const operation={id:'11111111-1111-4111-8111-111111111111',key:'a'.repeat(64),ea
 const migration = readFileSync(new URL("../supabase/migrations/0019_intake_logs_drink.sql", import.meta.url), "utf8");
 
 test("drink data is bounded and caffeine/labels come from the server", () => {
-  assert.deepEqual(parseDrinkInput({ tile: 4, caffeineMg: 999 }), { id:"cola", kind: "caffeine", label: "Coca-Cola, can", ml: 330, caffeineMg: 32 });
+  assert.deepEqual(parseDrinkInput({ tile: 4, caffeineMg: 999 }), { id:"cola", kind: "caffeine", label: "Coca-Cola, can", ml: 330, caffeineMg: 31 });
   assert.equal(parseDrinkInput({ tile: 4, ml: 1 }), null, "unsupported tile sizes cannot silently become a default");
   assert.equal(parseDrinkInput({ tile: 9 }), null);
   assert.equal(parseDrinkInput({ tile: -1 }), null);
@@ -42,12 +45,9 @@ test("cola tile keeps cola nutrition and server caffeine in the atomic write", a
       return {
         select() { return this; }, eq(_column, value) { key = value; return this; },
         async maybeSingle() {
-          assert.equal(key, "fdc-search-v4:beverages, carbonated, cola, regular");
-          return { data: { response: fixtureCache({ kind: "fdc-search-v3", query: "beverages, carbonated, cola, regular", payload: { foods: [{
-            fdcId: 1234, description: "Beverages, carbonated, cola, regular", dataType: "SR Legacy",
-            foodNutrients: [{ nutrientId: 1008, nutrientName: "Energy", unitName: "KCAL", value: 42 },
-              { nutrientId: 1057, nutrientName: "Caffeine", unitName: "MG", value: 10 }],
-          }] } }) }, error: null };
+          assert.equal(key, "fdc-detail-v2:174852");
+          const payload=JSON.parse(readFileSync(new URL('./fixtures/plain-drink-usda-records.json',import.meta.url),'utf8'))[2];
+          return {data:{response:{kind:'fdc-detail-v2',fdcId:payload.fdcId,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(parseFoodDetail(payload,payload.fdcId))}},error:null};
         },
       };
     },
@@ -57,9 +57,9 @@ test("cola tile keeps cola nutrition and server caffeine in the atomic write", a
   const originalError = console.error; console.error = () => {};
   try { await postDrink(admin, "owner", parseDrinkInput({ tile: 4 }), "UTC",operation); }
   finally { console.error = originalError; }
-  assert.equal(saved.p_ml, 330); assert.equal(saved.p_label, "Coca-Cola, can"); assert.equal(saved.p_caffeine_mg, 32);
-  assert.equal(saved.p_nutrition.calories, 138.6);
-  assert.equal(saved.p_nutrition.micronutrients.find(row => row.nutrientId === 1057).value, 32);
+  assert.equal(saved.p_ml, 330); assert.equal(saved.p_label, "Coca-Cola, can"); assert.equal(saved.p_caffeine_mg, 31);
+  assert.ok(Math.abs(saved.p_nutrition.calories-42*(330/US_FL_OZ_ML*30.7)/100)<1e-9,'cola calories use the selected declared mass');
+  assert.equal(saved.p_nutrition.micronutrients.find(row => row.nutrientId === 1057).value, 31);
 });
 
 test("hydration counts food water once, current unlinked sheet water and local-day cutoff", async () => {
@@ -191,8 +191,7 @@ test("real route logs 250 ml water and 240 ml coffee; hydration excludes drink i
   const secondCookie = await signInAsTestUser(2);
   const ids = [];
   const checked=r=>{assert.ifError(r.error);return r.data;};
-  const queries=['Coffee, brewed from grounds, prepared with tap water','Beverages, carbonated, cola, regular'];
-  const fixtures=queries.map((description,i)=>{const query=description.toLowerCase();return {query:'fdc-search-v4:'+query,response:fixtureCache({kind:'fdc-search-v3',query,payload:{foods:[{fdcId:9900380+i,description,dataType:'SR Legacy',foodNutrients:[{nutrientId:1008,value:i?42:1},{nutrientId:1003,value:0},{nutrientId:1004,value:0},{nutrientId:1005,value:0}]}]}})};});
+  const fixtures=JSON.parse(readFileSync(new URL('./fixtures/plain-drink-usda-records.json',import.meta.url),'utf8')).filter(payload=>[171890,174852].includes(payload.fdcId)).map(payload=>({query:`fdc-detail-v2:${payload.fdcId}`,response:{kind:'fdc-detail-v2',fdcId:payload.fdcId,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(parseFoodDetail(payload,payload.fdcId))}}));
   const prior=checked(await admin.from('fdc_cache').select('*').in('query',fixtures.map(row=>row.query)));
   const read = async (path, second = false) => {
     const response = await fetch(`${origin}${path}`, { headers: { Cookie: second ? secondCookie : cookie }, signal: AbortSignal.timeout(30000) });
@@ -212,7 +211,7 @@ test("real route logs 250 ml water and 240 ml coffee; hydration excludes drink i
       const saved = await response.json(); ids.push(saved.post_id);
       const { data: post } = await admin.from("posts").select("status").eq("id",saved.post_id).single(); assert.equal(post.status,"ready");
       const { data: row } = await admin.from("intake_logs").select("ml,amount,post_id").eq("post_id",saved.post_id).single();
-      assert.equal(row.ml,ml); assert.equal(row.amount, kind === "water" ? 250 : 95);
+      assert.equal(row.ml,ml); assert.equal(row.amount, kind === "water" ? 250 : 96);
       assert.deepEqual(await read(`/api/intake/post?post_id=${saved.post_id}&tz=UTC`,true),{drink:null});
       if (kind === "water") {
         const {data: items} = await admin.from("post_items").select("id").eq("post_id",saved.post_id);
@@ -221,12 +220,12 @@ test("real route logs 250 ml water and 240 ml coffee; hydration excludes drink i
     }
     const after = await hydrationSoFar(admin,userId,dateInZone(new Date(),"UTC"),"UTC",new Date().toISOString());
     assert.equal(after.drinksMl-before.drinksMl,490); assert.equal(after.foodMl,before.foodMl);
-    const card = await read(`/api/intake/post?post_id=${ids[1]}&tz=UTC`); assert.equal(card.drink.caffeineMg,95);
+    const card = await read(`/api/intake/post?post_id=${ids[1]}&tz=UTC`); assert.equal(card.drink.caffeineMg,96);
     const colaResponse = await fetch(`${origin}/api/intake/post`, { method: "POST", headers: { Cookie: cookie, "Content-Type": "application/json" }, body: JSON.stringify({time_zone:'UTC', tile: 4,operation_id:randomUUID() }), signal: AbortSignal.timeout(90000) });
     assert.equal(colaResponse.status, 201);
     const cola = await colaResponse.json(); ids.push(cola.post_id);
     const { data: colaIntake } = await admin.from("intake_logs").select("ml,amount,label").eq("post_id", cola.post_id).single();
-    assert.deepEqual(colaIntake, { ml: 330, amount: 32, label: "Coca-Cola, can" });
+    assert.deepEqual(colaIntake, { ml: 330, amount: 31, label: "Coca-Cola, can" });
     const invalid = await fetch(`${origin}/api/intake/post`, { method: "POST", headers: { Cookie: cookie, "Content-Type": "application/json" }, body: JSON.stringify({time_zone:'UTC', tile: 9,operation_id:randomUUID() }) });
     assert.equal(invalid.status, 400);
   } finally {
