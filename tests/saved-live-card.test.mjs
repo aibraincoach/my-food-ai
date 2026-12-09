@@ -30,7 +30,7 @@ test('a saved meal whose source post is gone renders from its own snapshot witho
   assert.equal(url.pathname,'/rest/v1/saved_meals','only the saved snapshot is needed');
   return Response.json([row]);
  }}});
- const [saved]=await listSaved(db);
+ const page=await listSaved(db,'owner');const [saved]=page.meals;assert.equal(page.next,null);
  assert.equal(saved.thumbnail,null);
  assert.deepEqual(saved.items,items);
  assert.deepEqual(requests,['/rest/v1/saved_meals']);
