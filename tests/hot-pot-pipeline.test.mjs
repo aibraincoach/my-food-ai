@@ -164,3 +164,16 @@ for(const name of ['Pork for shabu','Beef for shabu'])test('actual correction pr
  const row=(await h.exports.replayCorrection(h.db,'fixture',[],[{author:'user',body:'The '+name+' was 50 g.'}])).rows[0];
  assert.equal(row.portion_grams,50);assert.equal(row.nutrition.calories,50);
 });
+for(const name of ['Pork for shabu','Beef for shabu'])test('newer correction50g replaces original caption100g for '+name,async()=>{
+ const meat=name.startsWith('Pork')?'pork':'beef';
+ const correction={items:[{name,portion_text:'2 thin slices',portion_grams:50,region_index:null,keep:null}],reply:'weighed',needs_input:null};
+ const h=harness('src/lib/worker/jobs/correct.ts',{caption:'Hot pot. 100 g '+meat,correction});
+ const row=(await h.exports.replayCorrection(h.db,'fixture',[],[{author:'user',body:'The '+meat+' was 75 g.'},{author:'user',body:'The '+meat+' was 50 g.'}])).rows[0];
+ assert.equal(row.portion_grams,50);assert.equal(row.nutrition.calories,50);
+});
+test('unrelated correction mass does not replace scoped original pork mass',async()=>{
+ const correction={items:[{name:'Pork for shabu',portion_text:'2 thin slices',portion_grams:100,region_index:null,keep:null}],reply:'corrected rice',needs_input:null};
+ const h=harness('src/lib/worker/jobs/correct.ts',{caption:'Hot pot. 100 g pork',correction});
+ const row=(await h.exports.replayCorrection(h.db,'fixture',[],[{author:'user',body:'The rice was 200 g.'}])).rows[0];
+ assert.equal(row.portion_grams,100);assert.equal(row.nutrition.calories,100);
+});
