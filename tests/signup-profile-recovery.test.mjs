@@ -1,3 +1,5 @@
+import {createTranslator} from 'use-intl/core';
+import {resolveLocale} from '../src/i18n/locales.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -6,6 +8,7 @@ import {readFileSync} from 'node:fs';
 import {NextRequest, NextResponse} from 'next/server.js';
 import {ensureInitialProfile} from '../src/lib/auth/initial-profile.ts';
 
+const authMessages=Object.fromEntries(['en','ja'].map(locale=>[locale,JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8'))]));
 const user = {id: '10000000-0000-4000-8000-000000000001'};
 const compile = path => ts.transpileModule(readFileSync(new URL('../' + path, import.meta.url), 'utf8'), {
   compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022},
@@ -83,9 +86,11 @@ test('signup success still reaches first meal and an unverified session cannot p
   assert.equal(confirmation.adminCalls.length, 0);
 });
 
-function callback({failure = null, existing = false, verified = user, identityError = null, exchangeError = null} = {}) {
+function callback({failure = null, existing = false, verified = user, identityError = null, exchangeError = null, locale='en'} = {}) {
   const profile = profileFixture(failure,existing), adminCalls = [];
   const dependencies = {
+    '@/i18n/locales':{resolveLocale},
+    'next-intl/server':{getTranslations:async options=>createTranslator({...options,messages:authMessages[options.locale]})},
     '@/lib/supabase/admin': {createAdminClient() {adminCalls.push(1); return profile.db;}},
     '@/lib/auth/initial-profile': {ensureInitialProfile},
     'next/server': {NextResponse},
@@ -101,13 +106,13 @@ function callback({failure = null, existing = false, verified = user, identityEr
   vm.runInNewContext(compile('src/app/auth/callback/route.ts'), {exports, URL, process: {env: {
     NEXT_PUBLIC_SUPABASE_URL: 'https://fixture.invalid', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'synthetic-public-key',
   }}, require(name) {assert.ok(name in dependencies, name); return dependencies[name];}});
-  return {...profile, adminCalls, run: () => exports.GET(new NextRequest('https://app.invalid/auth/callback?code=synthetic-code'))};
+  return {...profile, adminCalls, run: () => exports.GET(new NextRequest('https://app.invalid/auth/callback?code=synthetic-code',{headers:{cookie:'lang='+locale}}))};
 }
 for (const failure of ['read', 'write', 'throw', 'collision']) test(`callback profile ${failure} preserves exchanged cookies and avoids welcome/sign-in loop`, async () => {
   const fixture = callback({failure}), response = await fixture.run();
   const destination = new URL(response.headers.get('location'));
   assert.equal(destination.pathname, '/choose-handle');
-  assert.equal(destination.searchParams.get('error'), 'Your account could not be prepared. Try again.');
+  assert.equal(destination.searchParams.get('error'), authMessages.en.auth.handleFailure);
   assert.equal(response.cookies.get('synthetic-session')?.value, 'fixture');
   assert.doesNotMatch(destination.href, /PRIVATE|synthetic-code/);
 });
@@ -122,3 +127,9 @@ for (const shape of [{verified: null}, {identityError: {message: 'PRIVATE'}}]) t
   assert.equal(fixture.adminCalls.length, 0);
   assert.equal(fixture.writes.length, 0);
 });
+
+for(const failure of ['read','write','throw','collision'])test('Japanese callback '+failure+' localizes recovery while keeping verified cookies',async()=>{
+ const fixture=callback({failure,locale:'ja'}),response=await fixture.run(),destination=new URL(response.headers.get('location'));
+ assert.equal(destination.pathname,'/choose-handle');assert.equal(destination.searchParams.get('error'),authMessages.ja.auth.handleFailure);assert.doesNotMatch(destination.searchParams.get('error'),/Your|account|PRIVATE/);assert.equal(response.cookies.get('synthetic-session')?.value,'fixture');
+});
+test('Japanese unverified callback stays neutral and cannot provision or enter profile recovery',async()=>{const fixture=callback({verified:null,locale:'ja'}),response=await fixture.run(),destination=new URL(response.headers.get('location'));assert.equal(destination.pathname,'/welcome');assert.equal(destination.searchParams.get('error'),authMessages.ja.auth.signinFailure);assert.equal(fixture.adminCalls.length,0);assert.equal(fixture.writes.length,0);});

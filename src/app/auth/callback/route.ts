@@ -1,3 +1,5 @@
+import {getTranslations} from 'next-intl/server';
+import {resolveLocale} from '@/i18n/locales';
 import {createAdminClient} from "@/lib/supabase/admin";
 import {ensureInitialProfile} from "@/lib/auth/initial-profile";
 import { NextResponse, type NextRequest } from "next/server";
@@ -41,9 +43,11 @@ export async function GET(request: NextRequest) {
     }catch{
       // Once identity is verified, retain the exchanged session and recover the
       // missing profile instead of sending the person through sign-in again.
+      const locale=resolveLocale(request.cookies.get('lang')?.value,request.headers.get('accept-language'));
+      const t=await getTranslations({locale,namespace:'auth'});
       destination=verifiedId
-        ? '/choose-handle?error='+encodeURIComponent('Your account could not be prepared. Try again.')
-        : '/welcome?error='+encodeURIComponent('Your account could not be prepared. Try signing in again.');
+        ? '/choose-handle?error='+encodeURIComponent(t('handleFailure'))
+        : '/welcome?error='+encodeURIComponent(t('signinFailure'));
     }
     const response = NextResponse.redirect(new URL(destination, request.url));
     for (const { name, value, options } of cookieStore) {
