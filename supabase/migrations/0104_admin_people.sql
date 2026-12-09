@@ -1,5 +1,5 @@
 -- Owner panel metadata only. No new telemetry and no writes.
--- Allocated after main0102 and the preceding hot-pot migration.
+-- Allocated after main0103_saved_copy_repair.
 create function public.admin_people(p_zone text, p_now timestamptz, p_ids uuid[], p_page integer default 1, p_person uuid default null)
 returns jsonb language plpgsql stable security definer set search_path=public,pg_temp as $$
 declare result jsonb;

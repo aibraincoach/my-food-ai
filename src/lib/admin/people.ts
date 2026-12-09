@@ -24,6 +24,23 @@ export function peoplePage(value:unknown):number {
  const n=typeof value==='string'&&/^[1-9][0-9]*$/.test(value)?Number(value):1;
  return Number.isSafeInteger(n)&&n<=100000?n:1;
 }
+// Only one explicitly selected summary card may leave its first page.
+export function peopleGroup(value:unknown):GroupKind|null{
+ return typeof value==='string'&&['signup','today','week','error'].includes(value)?value as GroupKind:null;
+}
+export function peopleHref(page:number,group:unknown=null,groupPage=1):string{
+ const kind=peopleGroup(group),accountPage=peoplePage(String(page)),selectedPage=peoplePage(String(groupPage));
+ return `/admin/people?page=${accountPage}${kind?`&group=${kind}&groupPage=${selectedPage}`:''}`;
+}
+export async function readPeopleOverview(zone:string,ids:string[],group:unknown,groupPage:number){
+ const kind=peopleGroup(group),page=peoplePage(String(groupPage)),now=new Date();
+ const base=await readPeopleStats(zone,ids,1,null,now);
+ if(!base.ok||!kind||page===1)return base;
+ const selected=await readPeopleStats(zone,[],page,null,now);
+ if(!selected.ok)return selected;
+ // All counts, daily rows, account metadata and other cards keep the base read.
+ return {ok:true as const,stats:{...base.stats,groups:[...base.stats.groups.filter(row=>row.kind!==kind),...selected.stats.groups.filter(row=>row.kind===kind)]}};
+}
 export async function readPeopleAccounts(page:number){
  await requireOwner();
  const admin=createAdminClient();

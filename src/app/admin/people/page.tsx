@@ -3,16 +3,16 @@ import Link from 'next/link';
 import {connection} from 'next/server';
 import {getLocale,getTimeZone,getTranslations} from 'next-intl/server';
 import {requireOwner} from '@/lib/admin/owner';
-import {readPeopleAccounts,readPeopleStats,peoplePage} from '@/lib/admin/people';
+import {readPeopleAccounts,readPeopleOverview,peoplePage,peopleGroup,peopleHref} from '@/lib/admin/people';
 import {formatDate,formatNumber} from '@/i18n/format';
 import {PersonName,PersonFacts,Pages} from './presentation';
-type Params=Promise<{page?:string;groupPage?:string}>;
+type Params=Promise<{page?:string;group?:string;groupPage?:string}>;
 export default function People({searchParams}:{searchParams:Params}){return <Suspense fallback={null}><PeopleContent searchParams={searchParams}/></Suspense>;}
 async function PeopleContent({searchParams}:{searchParams:Params}){
  await connection();await requireOwner();
- const params=await searchParams,page=peoplePage(params.page),groupPage=peoplePage(params.groupPage);
+ const params=await searchParams,page=peoplePage(params.page),selectedGroup=peopleGroup(params.group),groupPage=selectedGroup?peoplePage(params.groupPage):1;
  const [t,locale,zone,accounts]=await Promise.all([getTranslations('admin'),getLocale(),getTimeZone(),readPeopleAccounts(page)]);
- const result=await readPeopleStats(zone,accounts.ok?accounts.accounts.map(p=>p.id):[],groupPage);
+ const result=await readPeopleOverview(zone,accounts.ok?accounts.accounts.map(p=>p.id):[],selectedGroup,groupPage);
  const number=(n:number)=>formatNumber(locale,n);
  return <main className="mx-auto w-full max-w-5xl space-y-card-gap bg-surface px-screen-x py-card-gap text-detail text-text">
   <Link href="/admin" className="inline-flex min-h-tap items-center underline">{t('backToQueue')}</Link>
@@ -22,7 +22,7 @@ async function PeopleContent({searchParams}:{searchParams:Params}){
     const label={signup:'signedUpToday',today:'activeToday',week:'activeLastSeven',error:'errorsLastSeven'} as const,group=result.stats.groups.filter(p=>p.kind===kind),total=result.stats.counts[kind];
     return <section key={kind} className="min-w-0 border-b border-hairline pb-card-gap"><h2 className="text-sheet-title">{t(label[kind])}<strong className="ml-2">{number(total)}</strong></h2>
      {group.length?<ul>{group.map(p=><li key={p.id}><PersonName id={p.id} handle={p.handle} t={t}/></li>)}</ul>:<p>{t('peopleEmpty')}</p>}
-     <Pages page={groupPage} total={total} href={n=>`/admin/people?page=${page}&groupPage=${n}`} t={t}/>
+     <Pages page={selectedGroup===kind?groupPage:1} total={total} href={n=>peopleHref(page,kind,n)} t={t}/>
     </section>;
    })}</div>
    <section><h2 className="text-sheet-title">{t('activityLastThirty')}</h2><div className="overflow-x-auto"><table className="w-full tabular-nums"><thead><tr>{(['peopleDate','signupCount','mealsPosted','activePeople','peopleAgentReads','peopleAgentLists','peopleAgentWrites'] as const).map(key=><th key={key} className="p-2 text-left" scope="col">{t(key)}</th>)}</tr></thead>
@@ -34,7 +34,7 @@ async function PeopleContent({searchParams}:{searchParams:Params}){
     <ol className="grid gap-card-gap md:grid-cols-2">{accounts.accounts.map(p=>{
      const metadata=result.ok?result.stats.metadata.find(m=>m.id===p.id)??null:null;
      return <li key={p.id} className="min-w-0 space-y-sheet-top border-b border-hairline pb-card-gap"><PersonName id={p.id} handle={result.ok?metadata?.handle??null:t('peopleUnavailable')} t={t}/><PersonFacts person={p} metadata={metadata} t={t} locale={locale} zone={zone}/></li>;
-    })}</ol><Pages page={page} total={accounts.total} href={n=>`/admin/people?page=${n}&groupPage=${groupPage}`} t={t}/>
+    })}</ol><Pages page={page} total={accounts.total} href={n=>peopleHref(n,selectedGroup,groupPage)} t={t}/>
    </>}
   </section>
  </main>;
