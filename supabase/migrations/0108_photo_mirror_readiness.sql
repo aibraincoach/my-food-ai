@@ -1,9 +1,9 @@
--- A worker records this only after the original and all recipe copies have
+-- A worker records this only after the original and sharp-v2 recipe copies have
 -- been written and read-back verified in both stores. No browser/publisher RPC changes.
 alter table public.post_media add column mirror_revision text
   check (mirror_revision is null or mirror_revision ~ '^sharp-v[0-9]+:[a-f0-9]{64}$');
 comment on column public.post_media.mirror_revision is
-  'Recipe version and server SHA256 of primary original; NULL until the worker verifies the original and all copies in both stores.';
+  'Recipe version and server SHA256 of primary original; NULL until the worker verifies the original and sharp-v2 320/640/1600 WebP copies in both stores; excludes feed JPEGs and legacy recipes.';
 
 -- Owners may edit their media rows through existing RLS. Only the worker's
 -- service principal may certify mirror bytes. Changing a path invalidates it.
