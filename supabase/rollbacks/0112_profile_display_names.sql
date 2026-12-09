@@ -36,7 +36,7 @@ select jsonb_build_object(
   from pg_depend d where (d.refclassid='pg_proc'::regclass and d.refobjid in(select oid from f))
     or (d.classid='pg_proc'::regclass and d.objid in(select oid from f)))
 );
--- Refuse anything except the packaged0107 forward RPC bodies.
+-- Refuse anything except the packaged0112 forward RPC bodies.
 do $$declare snap jsonb;fn jsonb;begin
  select payload into strict snap from pg_temp.mfa1561_rollback_snapshot;
  if jsonb_array_length(snap->'functions')<>2 then raise exception 'MFA1561 missing RPC baseline';end if;

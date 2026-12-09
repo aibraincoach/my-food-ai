@@ -33,7 +33,7 @@ test('unexpected stored forbidden text fails closed instead of being removed or 
  assert.deepEqual(result,{ok:false,reason:'unavailable'});
 });
 test('actual SQL constraint source lists exactly the approved set, not a blanket Unicode category',()=>{
- const sql=readFileSync(new URL('../docs/sql/1561-display-name.draft.sql',import.meta.url),'utf8');
+ const sql=readFileSync(new URL('../supabase/migrations/0112_profile_display_names.sql',import.meta.url),'utf8');
  const clause=sql.match(/add constraint profiles_display_name_valid check \(([\s\S]*?)\n\);/)?.[1];assert.ok(clause);
  assert.match(clause,/char_length\(display_name\) between 1 and 80/);
  const characterClass=clause.match(/display_name collate "C" !~ U&'\[([^']+)\]'/)?.[1];assert.ok(characterClass);
