@@ -24,7 +24,7 @@ async function NewPasswordContent({searchParams}:Props){
   const {data:claimsData,error:claimsError}=await supabase.auth.getClaims();
   const validRecovery=user&&!identityError&&!claimsError&&recoverySession(claimsData?.claims);
   return <AuthShell>
-    <AuthBackRow href="/welcome">{t('signIn')}</AuthBackRow>
+    <AuthBackRow href="/sign-in">{t('signIn')}</AuthBackRow>
     <AuthHeader title={t('choosePassword')} align="start"/>
     {!validRecovery?<>
       <AuthErrorBanner>{t('invalidReset')}</AuthErrorBanner>

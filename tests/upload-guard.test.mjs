@@ -1,3 +1,4 @@
+import {acknowledgedAudienceNotice} from './fixtures/acknowledged-audience-notice.mjs';
 import {showFailure} from './fixtures/capture-wording.mjs';
 // node --import tsx --env-file=.env.local --test tests/upload-guard.test.mjs
 import test from 'node:test';
@@ -13,7 +14,7 @@ const fields={caption:'meal',eatenAt:null,location:null,options:{}};
 const pause=()=>new Promise(resolve=>setTimeout(resolve,0));
 async function until(predicate){for(let i=0;i<100;i++){if(predicate())return;await pause();}throw Error('state did not settle');}
 function withIntents(store,rows){const intents=new Map();return Object.assign(store,{intents,allIntents:async()=>[...intents.values()],putIntent:async intent=>{intents.set(intent.operationId,structuredClone(intent));},removeIntent:async id=>intents.delete(id),remove:async id=>{intents.delete(id);rows.delete(id);},clear:async()=>{intents.clear();rows.clear();}});}
-function harness(makeDraft){const rows=new Map();const store=withIntents({all:async()=>[...rows.values()],put:async row=>{rows.set(row.operationId,structuredClone(row));},remove:async id=>{rows.delete(id);},clear:async()=>rows.clear()},rows);const manager=new UploadManager(store,makeDraft,async()=>{});return{manager,store,rows};}
+function harness(makeDraft){const rows=new Map();const store=withIntents({all:async()=>[...rows.values()],put:async row=>{rows.set(row.operationId,structuredClone(row));},remove:async id=>{rows.delete(id);},clear:async()=>rows.clear()},rows);const manager=new UploadManager(store,makeDraft,async()=>{},undefined,undefined,undefined,undefined,acknowledgedAudienceNotice);return{manager,store,rows};}
 test('posting before PUT completion waits; three failures never publish; online retries safely',async()=>{
  let release,attempts=0,published=0,shouldFail=true;const gate=new Promise(resolve=>release=resolve);
  const draft={setProgress(){},snapshot:async()=>null,stage:async()=>{attempts++;await gate;if(shouldFail)throw Error('dropped');},submit:async()=>{published++;return{postId:'post'};}};
@@ -22,12 +23,12 @@ test('posting before PUT completion waits; three failures never publish; online 
 test('a reload restores the persisted photo and failed draft, then explicit retry can publish',async()=>{
  let publishes=0;const bad={setProgress(){},snapshot:async()=>null,stage:async()=>{throw Error('offline')},submit:async()=>{throw Error('must not publish')}};
  const {manager,store}=harness(()=>bad);await manager.initialize('owner');const id=manager.stage([file],fields);manager.post(id);await until(()=>manager.list()[0]?.state==='failed');
- const good={setProgress(){},restore(){},snapshot:async()=>({id:'published',images:[],completed:[]}),stage:async()=>{},submit:async()=>{publishes++;return{postId:'published'}}};const restored=new UploadManager(store,()=>good,async()=>{});await restored.initialize('owner');assert.equal(restored.list()[0].state,'failed');assert.equal(restored.list()[0].posted,true);restored.retry(id);await until(()=>publishes===1);await until(()=>restored.list()[0].postId==='published');assert.equal((await store.all()).length,0);
+ const good={setProgress(){},restore(){},snapshot:async()=>({id:'published',images:[],completed:[]}),stage:async()=>{},submit:async()=>{publishes++;return{postId:'published'}}};const restored=new UploadManager(store,()=>good,async()=>{},undefined,undefined,undefined,undefined,acknowledgedAudienceNotice);await restored.initialize('owner');assert.equal(restored.list()[0].state,'failed');assert.equal(restored.list()[0].posted,true);restored.retry(id);await until(()=>publishes===1);await until(()=>restored.list()[0].postId==='published');assert.equal((await store.all()).length,0);
 });
-test('another signed-in owner cannot restore the first owner\'s photos',async()=>{const{manager,store}=harness(()=>({setProgress(){},snapshot:async()=>null,stage:async()=>{},submit:async()=>({postId:'post'})}));await manager.initialize('owner');manager.stage([file],fields);await pause();const other=new UploadManager(store);await other.initialize('other');assert.deepEqual(other.list(),[]);});
+test('another signed-in owner cannot restore the first owner\'s photos',async()=>{const{manager,store}=harness(()=>({setProgress(){},snapshot:async()=>null,stage:async()=>{},submit:async()=>({postId:'post'})}));await manager.initialize('owner');manager.stage([file],fields);await pause();const other=new UploadManager(store,undefined,undefined,undefined,undefined,undefined,undefined,acknowledgedAudienceNotice);await other.initialize('other');assert.deepEqual(other.list(),[]);});
 test('deleting a draft waits for a pending checkpoint so it cannot reappear after reload',async()=>{
  let release;const gate=new Promise(resolve=>release=resolve),rows=new Map();const store=withIntents({all:async()=>[],put:async row=>{await gate;rows.set(row.operationId,row);},remove:async id=>rows.delete(id),clear:async()=>rows.clear()},rows);
- const draft={setProgress(){},snapshot:async()=>null,stage:async()=>{},submit:async()=>{throw Error('must not publish')}};const manager=new UploadManager(store,()=>draft,async()=>{});await manager.initialize('owner');const id=manager.stage([file],fields);await pause();const removed=manager.remove(id);release();await removed;await pause();assert.equal(rows.size,0);assert.deepEqual(manager.list(),[]);
+ const draft={setProgress(){},snapshot:async()=>null,stage:async()=>{},submit:async()=>{throw Error('must not publish')}};const manager=new UploadManager(store,()=>draft,async()=>{},undefined,undefined,undefined,undefined,acknowledgedAudienceNotice);await manager.initialize('owner');const id=manager.stage([file],fields);await pause();const removed=manager.remove(id);release();await removed;await pause();assert.equal(rows.size,0);assert.deepEqual(manager.list(),[]);
 });
 test('an old ambiguous publication retries the same reservation instead of duplicating the meal',async()=>{
  let factories=0,restored=null;const draft={setProgress(){},restore(value){restored=value;},snapshot:async()=>({id:'original-id',images:[],completed:[]}),stage:async()=>{},submit:async()=>({postId:'original-id'})};
@@ -75,7 +76,7 @@ test('publish intent survives a slow draft write and still publishes after reloa
  await store.putIntent({operationId:id,ownerId:'owner',createdAt:now,postId:null,notEaten:false});
  await store.put({operationId:id,ownerId:'owner',createdAt:now,reservedAt:now,timeZone:'UTC',...fields,files:[file],snapshot:null,posted:false,state:'uploading',sent:0,total:file.size});
  assert.equal(rows.get(id).posted,false);
- const restored=new UploadManager(store,()=>draft,async()=>{});await restored.initialize('owner');assert.equal(restored.list()[0].posted,true);
+ const restored=new UploadManager(store,()=>draft,async()=>{},undefined,undefined,undefined,undefined,acknowledgedAudienceNotice);await restored.initialize('owner');assert.equal(restored.list()[0].posted,true);
  await until(()=>publishes===1);assert.equal(restored.list()[0].postId,'posted');
 });
 test('a draft save delayed beyond 700 ms still acknowledges Post within 1 second and publishes after a rebuild from saved data',async()=>{
@@ -85,7 +86,7 @@ test('a draft save delayed beyond 700 ms still acknowledges Post within 1 second
  const started=Date.now();assert.equal(await manager.post(id),true);assert.ok(Date.now()-started<1000,'Post is acknowledged within 1 second');
  assert.equal(rows.get(id).posted,false,'the saved draft is still marked not posted');assert.equal((await store.allIntents()).length,1);
  store.put=put;
- const restored=new UploadManager(store,()=>({...draft,stage:async()=>{}}),async()=>{});await restored.initialize('owner');assert.equal(restored.list()[0].posted,true);
+ const restored=new UploadManager(store,()=>({...draft,stage:async()=>{}}),async()=>{},undefined,undefined,undefined,undefined,acknowledgedAudienceNotice);await restored.initialize('owner');assert.equal(restored.list()[0].posted,true);
  await until(()=>publishes===1);assert.equal(restored.list()[0].postId,'posted');
 });
 test('posting reports a rejected durable flag without stopping the upload',async()=>{
@@ -102,13 +103,13 @@ test('an uninitialized post waits for its owner-bound checkpoint and can recover
  let authenticate;const auth=new Promise(resolve=>authenticate=resolve),rows=new Map();
  const store=withIntents({all:async()=>[...rows.values()],put:async row=>rows.set(row.operationId,structuredClone(row)),remove:async id=>rows.delete(id),clear:async()=>rows.clear()},rows);
  const makeDraft=()=>({setProgress(){},restore(){},snapshot:async()=>null,stage:async()=>new Promise(()=>{}),submit:async()=>{throw Error('must stay pending')}});
- const manager=new UploadManager(store,makeDraft,async()=>{},fetch,()=>auth);
+ const manager=new UploadManager(store,makeDraft,async()=>{},fetch,()=>auth,undefined,undefined,acknowledgedAudienceNotice);
  const id=manager.stage([file],fields);let resolved=false;
  const ack=manager.post(id).then(result=>{resolved=true;return result;});
  // Even a successful ownerless write is not proof that initialize can recover it.
  manager.update(id,{caption:'kept meal'});await until(()=>rows.has(id));assert.equal(rows.get(id).ownerId,'');assert.equal(resolved,false);
  authenticate('owner');assert.equal(await ack,true);const saved=rows.get(id);assert.equal(saved.ownerId,'owner');assert.equal(saved.posted,true);
- const restored=new UploadManager(store,makeDraft,async()=>{});await restored.initialize('owner');assert.equal(restored.list()[0].operationId,id);assert.equal(restored.list()[0].posted,true);assert.equal(restored.list()[0].caption,'kept meal');
+ const restored=new UploadManager(store,makeDraft,async()=>{},undefined,undefined,undefined,undefined,acknowledgedAudienceNotice);await restored.initialize('owner');assert.equal(restored.list()[0].operationId,id);assert.equal(restored.list()[0].posted,true);assert.equal(restored.list()[0].caption,'kept meal');
 });
 test('a post checkpoint cannot acknowledge an entry deleted or switched to another account while writing',async()=>{
  for(const change of ['remove','account']){
@@ -116,14 +117,14 @@ test('a post checkpoint cannot acknowledge an entry deleted or switched to anoth
   const store=withIntents({all:async()=>[...rows.values()],put:async row=>rows.set(row.operationId,structuredClone(row)),remove:async id=>rows.delete(id),clear:async()=>rows.clear()},rows);
   const originalIntent=store.putIntent;store.putIntent=async intent=>{await gate;return originalIntent(intent);};
   const draft={setProgress(){},snapshot:async()=>null,stage:async()=>new Promise(()=>{}),submit:async()=>{throw Error('must stay pending')}};
-  const manager=new UploadManager(store,()=>draft,async()=>{});await manager.initialize('owner');const id=manager.stage([file],fields);await pause();const ack=manager.post(id);await pause();
+  const manager=new UploadManager(store,()=>draft,async()=>{},undefined,undefined,undefined,undefined,acknowledgedAudienceNotice);await manager.initialize('owner');const id=manager.stage([file],fields);await pause();const ack=manager.post(id);await pause();
   const changed=change==='remove'?manager.remove(id):manager.initialize('other');release();await changed;assert.equal(await ack,false);assert.deepEqual(manager.list(),[]);
  }
 });
 test('a late authentication response cannot revive an operation after its manager was cleared',async()=>{
  let authenticate;const auth=new Promise(resolve=>authenticate=resolve),rows=new Map();const store=withIntents({all:async()=>[...rows.values()],put:async row=>rows.set(row.operationId,row),remove:async id=>rows.delete(id),clear:async()=>rows.clear()},rows);
  const draft={setProgress(){},snapshot:async()=>null,stage:async()=>{throw Error('must not stage')},submit:async()=>{throw Error('must not publish')}};
- const manager=new UploadManager(store,()=>draft,async()=>{},fetch,()=>auth);const id=manager.stage([file],fields);const ack=manager.post(id);await manager.clear();authenticate('owner');assert.equal(await ack,false);await pause();assert.deepEqual(manager.list(),[]);assert.equal(rows.size,0);
+ const manager=new UploadManager(store,()=>draft,async()=>{},fetch,()=>auth,undefined,undefined,acknowledgedAudienceNotice);const id=manager.stage([file],fields);const ack=manager.post(id);await manager.clear();authenticate('owner');assert.equal(await ack,false);await pause();assert.deepEqual(manager.list(),[]);assert.equal(rows.size,0);
 });
 
 function attachHarness(media,{uniqueStages=false}={}){
@@ -138,14 +139,14 @@ function attachHarness(media,{uniqueStages=false}={}){
  };
  const encode=async()=>({original:new Blob(['o']),feed:new Blob(['f']),phash:'1',width:10,height:10});
  const makeDraft=()=>({setProgress(){},restore(){},snapshot:async()=>null,stage:async()=>{throw Error('attachments never stage a draft')},submit:async()=>{throw Error('attachments never submit a draft')}});
- const make=()=>new UploadManager(store,makeDraft,async()=>{},request,async()=>'owner',encode);
+ const make=()=>new UploadManager(store,makeDraft,async()=>{},request,async()=>'owner',encode,undefined,acknowledgedAudienceNotice);
  return{manager:make(),make,store,rows,calls};
 }
 test('an unreadable attachment asks for a retake immediately without retry delays',async()=>{
  const rows=new Map(),failures=[];let delays=0,encodes=0;
  const store=withIntents({all:async()=>[],put:async row=>rows.set(row.operationId,structuredClone(row))},rows);
  const draft=()=>({setProgress(){},snapshot:async()=>null});
- const manager=new UploadManager(store,draft,async()=>{delays++},async()=>assert.fail('unreadable photo must not reach network'),async()=>'owner',async()=>{encodes++;throw new DOMException('Cannot read photo','NotReadableError')},async row=>{failures.push(row)});
+ const manager=new UploadManager(store,draft,async()=>{delays++},async()=>assert.fail('unreadable photo must not reach network'),async()=>'owner',async()=>{encodes++;throw new DOMException('Cannot read photo','NotReadableError')},async row=>{failures.push(row)},acknowledgedAudienceNotice);
  await manager.initialize('owner');await manager.postAttachment(file,{postId:'post-1',notEaten:true});await until(()=>manager.list()[0]?.state==='failed');
  assert.equal(manager.list()[0].photoLost,true);assert.match(showFailure(manager.list()[0].failure),/Take it again/);assert.equal(delays,0);assert.equal(encodes,1);assert.equal(failures.length,1);assert.equal(failures[0].stage,'encode');
 });
@@ -153,7 +154,7 @@ test('a signing network failure remains retryable and records sign rather than e
  const rows=new Map(),failures=[];
  const store=withIntents({all:async()=>[],put:async row=>rows.set(row.operationId,structuredClone(row))},rows);
  const encoded={original:new Blob(['original']),feed:new Blob(['feed']),width:1,height:1};
- const manager=new UploadManager(store,()=>({setProgress(){},snapshot:async()=>null}),async()=>{},async()=>{throw new TypeError('offline')},async()=>'owner',async()=>encoded,async row=>{failures.push(row)});
+ const manager=new UploadManager(store,()=>({setProgress(){},snapshot:async()=>null}),async()=>{},async()=>{throw new TypeError('offline')},async()=>'owner',async()=>encoded,async row=>{failures.push(row)},acknowledgedAudienceNotice);
  await manager.initialize('owner');const id=await manager.postAttachment(file,{postId:'post-1',notEaten:true});await until(()=>manager.list()[0]?.state==='failed');
  assert.equal(manager.list()[0].photoLost,undefined);assert.equal(rows.get(id).files.length,1);assert.equal(showFailure(manager.list()[0].failure),"The photo couldn't be uploaded. Try again, or remove it.");assert.equal(failures.length,3);assert.ok(failures.every(row=>row.stage==='sign'&&row.status==='network'));
 });
@@ -161,7 +162,7 @@ test('an attachment whose bytes cannot be read when they are kept also asks for 
  const rows=new Map(),failures=[];let delays=0;
  rows.set('legacy',{operationId:'legacy',ownerId:'owner',createdAt:Date.now(),reservedAt:Date.now(),...fields,files:[file],snapshot:null,posted:true,state:'failed',sent:0,total:file.size,attachment:{postId:'post-1',notEaten:true}});
  const store=withIntents({all:async()=>[...rows.values()],put:async row=>{if(row.files.length)throw new DOMException('Cannot read stored File','NotReadableError');rows.set(row.operationId,structuredClone(row))}},rows);
- const manager=new UploadManager(store,()=>({setProgress(){},snapshot:async()=>null}),async()=>{delays++},async()=>assert.fail('unreadable legacy photo must not reach network'),async()=>'owner',async()=>assert.fail('checkpoint failure precedes encoding'),async row=>{failures.push(row)});
+ const manager=new UploadManager(store,()=>({setProgress(){},snapshot:async()=>null}),async()=>{delays++},async()=>assert.fail('unreadable legacy photo must not reach network'),async()=>'owner',async()=>assert.fail('checkpoint failure precedes encoding'),async row=>{failures.push(row)},acknowledgedAudienceNotice);
  await manager.initialize('owner');manager.retry('legacy');await until(()=>manager.list()[0]?.state==='failed');
  assert.equal(manager.list()[0].photoLost,true);assert.match(showFailure(manager.list()[0].failure),/Take it again/);assert.equal(delays,0);assert.equal(rows.get('legacy').files.length,0);assert.equal(failures[0]?.stage,'encode');
 });

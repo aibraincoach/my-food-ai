@@ -1,3 +1,4 @@
+import {acknowledgedAudienceNotice} from './fixtures/acknowledged-audience-notice.mjs';
 import * as cancellationModule from '../src/lib/cancellation.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import vm from 'node:vm';import fs from 'node:fs';import ts from 'typescript';import {createTranslator} from 'next-intl';
 import {UploadManager} from '../src/lib/posts/upload-manager.ts';import * as captureFailure from '../src/lib/posts/capture-failure.ts';import {renderFailureMessage} from '../src/i18n/failure-code.ts';
@@ -9,7 +10,7 @@ for(const locale of ['en','ja'])for(const lost of [false,true])test(`${locale} $
  const rows=new Map([[row.operationId,row]]);let removes=0,network=0;
  const store={all:async()=>[...rows.values()],allIntents:async()=>[],putIntent:async()=>{},put:async data=>rows.set(data.operationId,data),remove:async()=>{removes++;throw Error('IndexedDB removal failed');},clear:async()=>rows.clear()};
  const draft={setProgress(){},setSnapshotListener(){},restore(){}};
- const manager=new UploadManager(store,()=>draft,async()=>{},async()=>{network++;throw Error('No network');},async()=>'owner');await manager.initialize('owner');
+ const manager=new UploadManager(store,()=>draft,async()=>{},async()=>{network++;throw Error('No network');},async()=>'owner',undefined,undefined,acknowledgedAudienceNotice);await manager.initialize('owner');
  const messages=JSON.parse(fs.readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8')),translate=namespace=>createTranslator({locale,messages,namespace,onError(error){throw error;}}),failure=(code,values)=>renderFailureMessage(code,values,{api:translate('api'),capture:translate('capture')});
  let cursor=0;const state=[];const deps={
   '@/i18n/failure-messages':{useFailureMessages:()=>failure},'next-intl':{useTranslations:translate},'@/lib/posts/capture-failure':captureFailure,

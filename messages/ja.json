@@ -87,6 +87,8 @@
     "saved": "保存済み"
   },
   "errors": {
+    "frontPage": "ホーム",
+    "getStarted": "はじめる",
     "pageFailure": "このページを読み込めませんでした。",
     "tryAgain": "もう一度試す",
     "backFeed": "フィードに戻る",
@@ -237,6 +239,7 @@
     "sheetCaptureClose": "撮影シートを閉じた"
   },
   "capture": {
+    "publicAudienceNoticeUnavailable": "食事はこの端末に保存されています。公開範囲のお知らせを表示できませんでした。もう一度投稿してください。",
     "speak": "音声入力",
     "photoPreparing": "食事の写真を準備中",
     "postSave": "投稿の保存",
@@ -518,6 +521,10 @@
     "microphoneLevel": "マイクの音量"
   },
   "feed": {
+    "publicAudienceNotice": "食事は全員に公開されます。公開範囲は共有画面で変更できます。",
+    "publicTitle": "みんなの食事",
+    "publicGetStarted": "はじめる",
+    "publicEmpty": "公開された食事がここに表示されます。",
     "loading": "フィードを読み込み中…",
     "loadFailed": "フィードを読み込めませんでした。",
     "tryAgain": "もう一度試す",

@@ -271,6 +271,7 @@ export const API_MESSAGE_CODES = [
 ] as const;
 export type ApiMessageCode = typeof API_MESSAGE_CODES[number];
 export const FAILURE_MESSAGE_NAMESPACES = {
+  "publicAudienceNoticeUnavailable": "capture",
   "speak": "capture",
   "photoPreparing": "capture",
   "postSave": "capture",

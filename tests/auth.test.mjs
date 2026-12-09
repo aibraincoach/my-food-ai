@@ -21,9 +21,9 @@ const assert = (cond, msg) => {
 const signIn = read("src/app/(auth)/_components/EmailSignInForm.tsx");
 assert(signIn.includes('type="email"'), "sign-in has an email field");
 assert(signIn.includes('type="password"'), "sign-in has a password field");
-assert(read("src/app/(auth)/welcome/page.tsx").includes("/sign-up"), "sign-in links to sign-up");
+assert(read("src/app/(auth)/sign-in/page.tsx").includes("/sign-up"), "sign-in links to sign-up");
 const welcome=read('src/app/(auth)/welcome/page.tsx');
-assert(welcome.includes('<EmailSignInForm'), 'Welcome contains the working email form');
+assert(welcome.includes('<PublicFrontPage'), 'Welcome contains the public feed');assert(read('src/app/(auth)/sign-in/page.tsx').includes('<EmailSignInForm'),'Sign-in contains the working email form');
 assert(!existsSync(join(root,'src/components/AuthProviders.tsx')), 'dead provider row is deleted');
 assert(!existsSync(join(root,'src/components/ProviderButton.tsx')), 'dead disabled provider button is deleted');
 assert(!existsSync(join(root,'src/components/FacebookButton.tsx')), 'the replaced Facebook path is deleted');

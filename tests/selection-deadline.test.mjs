@@ -1,3 +1,4 @@
+import {acknowledgedAudienceNotice} from './fixtures/acknowledged-audience-notice.mjs';
 import {abortSignals} from '../src/lib/cancellation.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,7 +21,7 @@ for(const kind of ['food','drink','copy'])for(const removing of [false,true]){
    }
    return Response.json({post_id:'one-meal',postId:'one-meal'});
   };
-  const manager=new UploadManager(db,draft,async()=>{delays++;},request);
+  const manager=new UploadManager(db,draft,async()=>{delays++;},request,undefined,undefined,undefined,acknowledgedAudienceNotice);
   await manager.initialize('owner');
   const id=kind==='food'?await manager.postFood(food,'Rice'):kind==='drink'?await manager.postDrink(drink,'Water'):await manager.postCopy(copy,'Copied rice');
   if(removing){
@@ -28,7 +29,7 @@ for(const kind of ['food','drink','copy'])for(const removing of [false,true]){
    await until(()=>manager.list()[0]?.postId==='one-meal');
    const data={operationId:id,ownerId:'owner',createdAt:Date.now(),reservedAt:Date.now(),caption:'Kept selection',eatenAt:food.eaten_at,location:null,options:{},files:[],snapshot:null,posted:true,state:'failed',sent:0,total:0,[kind]:kind==='food'?food:kind==='drink'?drink:copy};
    await db.put(data);
-   const restored=new UploadManager(db,draft,async()=>{delays++;},request);
+   const restored=new UploadManager(db,draft,async()=>{delays++;},request,undefined,undefined,undefined,acknowledgedAudienceNotice);
    await restored.initialize('owner');
    if(kind==='drink')await restored.discardDrink(id);else await restored.discardFood(id);
    await check(restored);

@@ -1,3 +1,4 @@
+import {acknowledgedAudienceNotice} from './fixtures/acknowledged-audience-notice.mjs';
 import * as cancellationModule from '../src/lib/cancellation.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import vm from 'node:vm';import fs from 'node:fs';import ts from 'typescript';
 import {PostUploadDraft}from'../src/lib/posts/create.ts';
@@ -14,7 +15,7 @@ test('the failing selected filename survives preparation failure before any serv
  const draft=new PostUploadDraft(async f=>{if(f===files[1])throw Error('decode failed');return image;},async()=>{network++;throw Error('no network');});
  await assert.rejects(draft.stage('meal',files,null,null),error=>error instanceof CaptureFailureError&&error.failure.code==='photoPreparationFailed'&&error.failure.values.name==='second.heic');assert.equal(network,0);
 });
-function managerHarness(encode,makeDraft){const rows=new Map(),intents=new Map();const store={all:async()=>[],allIntents:async()=>[],put:async r=>rows.set(r.operationId,r),remove:async id=>rows.delete(id),clear:async()=>rows.clear(),putIntent:async i=>intents.set(i.operationId,i),removeIntent:async id=>intents.delete(id)};const manager=new UploadManager(store,makeDraft??(()=>new PostUploadDraft()),async()=>{},async()=>assert.fail('failed preparation must not request'),async()=>'owner',encode,async()=>{});return{manager,rows};}
+function managerHarness(encode,makeDraft){const rows=new Map(),intents=new Map();const store={all:async()=>[],allIntents:async()=>[],put:async r=>rows.set(r.operationId,r),remove:async id=>rows.delete(id),clear:async()=>rows.clear(),putIntent:async i=>intents.set(i.operationId,i),removeIntent:async id=>intents.delete(id)};const manager=new UploadManager(store,makeDraft??(()=>new PostUploadDraft()),async()=>{},async()=>assert.fail('failed preparation must not request'),async()=>'owner',encode,async()=>{},acknowledgedAudienceNotice);return{manager,rows};}
 test('new-meal preparation failure keeps selected bytes and the actual message',async()=>{
  const failure={code:'photoPreparationFailed',values:{name:'meal.heic'}};
  const draft={setProgress(){},setSnapshotListener(){},snapshot:async()=>null,stage:async()=>{throw new CaptureFailureError(failure);}};

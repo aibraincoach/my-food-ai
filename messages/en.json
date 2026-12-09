@@ -87,6 +87,8 @@
     "saved": "Saved"
   },
   "errors": {
+    "frontPage": "Front page",
+    "getStarted": "Get started",
     "pageFailure": "This page could not be loaded.",
     "tryAgain": "Try again",
     "backFeed": "Back to the feed",
@@ -237,6 +239,7 @@
     "sheetCaptureClose": "Capture sheet closed"
   },
   "capture": {
+    "publicAudienceNoticeUnavailable": "Your meal is saved on this device. We couldn’t show the audience notice. Try posting again.",
     "speak": "Speak",
     "photoPreparing": "Meal photo being prepared",
     "postSave": "Post save",
@@ -518,6 +521,10 @@
     "microphoneLevel": "Microphone level"
   },
   "feed": {
+    "publicAudienceNotice": "Your meals are visible to everyone. You can change who sees each meal in Share.",
+    "publicTitle": "Meals from the community",
+    "publicGetStarted": "Get started",
+    "publicEmpty": "Public meals will appear here.",
     "loading": "Loading feed…",
     "loadFailed": "The feed could not be loaded.",
     "tryAgain": "Try again",

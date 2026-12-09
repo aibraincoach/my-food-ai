@@ -83,11 +83,11 @@ test('public auth pages ignore forged canonical path without doing Auth work',as
    '@/lib/auth/media-session-epoch':{},'@/lib/auth/admin-access':{},'@/lib/auth/post-access':{},
    '@/lib/auth/session-cookies':{sessionCookieBridge:()=>assert.fail('Public metadata must not construct Auth')},
    '@supabase/ssr':{createServerClient:()=>assert.fail('Public metadata must not construct Auth')},
-   'next/server':{NextResponse:{next:({request})=>({forwarded:request.headers})}}
+   'next/server':{NextResponse:{next:({request})=>({forwarded:request.headers,headers:new Headers(),cookies:{set(){}}})}}
   };
   vm.runInNewContext(ts.transpileModule(middlewareSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,Headers,URL,require:name=>{if(name==='@/lib/cancellation')return cancellationModule;if(name in chosenHandleModules)return chosenHandleModules[name];assert.ok(name in deps,name);return deps[name];}});
   assert.ok(exports.config.matcher.includes(pathname),pathname+' must be matched');
-  const response=await exports.middleware(request);assert.equal(response.forwarded.get('x-mfa-app-path'),pathname);assert.equal(response.forwarded.get('x-mfa-shell-locale'),pathname==='/welcome'?'ja':null);
+  const response=await exports.middleware(request);assert.equal(response.forwarded.get('x-mfa-app-path'),pathname);assert.equal(response.forwarded.get('x-mfa-shell-locale'),'ja');
   const layout={};
   vm.runInNewContext(ts.transpileModule(metadataSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports:layout,URL,require:name=>name==='@/lib/cancellation'?cancellationModule:name==='@/lib/brand'?brand:name==='next/headers'?{headers:async()=>response.forwarded}:name==='next-intl/server'?{getTranslations:async()=>()=> 'Log your meals'}:name==='@/lib/theme/tokens'?{tokens:{colors:{surface:'#fff'}}}:{},process:{env:{}}});
   const metadata=await layout.generateMetadata();assert.equal(metadata.alternates.canonical,SITE_URL+pathname);assert.equal(metadata.openGraph.url,SITE_URL+pathname);assert.equal(metadata.openGraph.title,APP_NAME);assert.equal(metadata.openGraph.images[0].url,SITE_URL+'/icons/icon-512.png');

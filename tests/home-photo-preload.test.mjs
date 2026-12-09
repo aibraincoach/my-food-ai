@@ -31,17 +31,18 @@ test('middleware makes no photo query or HTTP image preload while preserving aut
    if(name==='@/lib/auth/verified-cookie')return{verifiedUserCookie};
    if(name==='@/lib/auth/verified-user-header')return{VERIFIED_USER_HEADER:'x-mfa-verified-user'};
    if(name==='@/lib/auth/media-session-epoch')return{mediaSessionEpoch:()=>null};
-   if(name==='next/server')return{NextResponse:{redirect:()=>new Response(null,{status:307})}};
+   if(name==='next/server')return{NextResponse:{redirect:()=>new Response(null,{status:307}),rewrite:target=>{assert.equal(target.pathname,'/welcome');return new Response(null,{headers:{'x-middleware-rewrite':target.toString()}});}}};
    if(name==='@supabase/ssr')return{createServerClient:()=>({auth:{getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:null}}),getClaims:async()=>({data:{claims:user?{sub:user.id}:null}})},from(table){if(table==='profiles')return{select:columns=>{assert.equal(columns,'id,role');return{eq:()=>{const query={abortSignal(signal){assert.ok(signal);return query;},maybeSingle:async()=>({data:{id:user.id,role:'user'},error:null})};return query;}}}};photoReads++;throw Error('No photo read belongs in middleware');}})};
    if(name==='@/lib/auth/admin-access')return{};
    if(name==='@/lib/auth/post-access')return{};
    if(name==='@/lib/auth/session-cookies')return{sessionCookieBridge:()=>({response,cookies:{setAll(){}},apply:r=>r,refreshRequestHeaders:()=>{}})};
    throw Error(name);
   })});
-  const result=await exports.middleware({url:`https://app.example${pathname}`,nextUrl:new URL(`https://app.example${pathname}`),headers:new Headers()});
+  const nextUrl=new URL(`https://app.example${pathname}`);nextUrl.clone=()=>new URL(nextUrl);
+  const result=await exports.middleware({url:nextUrl.toString(),nextUrl,headers:new Headers()});
   assert.equal(photoReads,0);
   if(user){assert.equal(result.headers.get('link'),'</existing>; rel=preconnect');if(pathname==='/')assert.equal(result.headers.get('cache-control'),'private, no-store');}
-  else assert.equal(result.status,307);
+  else{assert.equal(result.status,200);assert.equal(new URL(result.headers.get('x-middleware-rewrite')).pathname,'/welcome');assert.equal(result.headers.get('cache-control'),'private, no-store');}
  }
 });
 

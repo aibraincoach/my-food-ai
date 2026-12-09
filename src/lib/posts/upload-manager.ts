@@ -1,4 +1,6 @@
 'use client';
+import {ensurePublicAudienceNotice,showPublicAudienceNotice} from '@/lib/social/public-audience-notice';
+import type {MealVisibility} from '@/lib/social/visibility';
 import {abortSignals} from '@/lib/cancellation';
 import {CaptureFailureError,failureFromResponse,isPhotoPreparationFailure,type CaptureFailure} from './capture-failure';
 import type {TileDrinkRequest} from './drink-request';
@@ -72,6 +74,7 @@ type Entry = {
     finished: boolean;
     writing: Promise<unknown>;
     attachmentUpload?: PackPhotoUpload;
+    noticeAbort?: AbortController;
 };
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 /** Each mutation is persisted before network work. Only post() permits publication. */
@@ -82,7 +85,7 @@ export class UploadManager {
     private initializing: Promise<void> | null = null;
     private ownerEpoch = 0;
     private ownerPending: Promise<string> | null = null;
-    constructor(private store = uploadStore, private makeDraft = () => new PostUploadDraft(), private delay = pause, private foodRequest: typeof fetch = (...args) => fetch(...args), private readOwner: () => Promise<string | null> = async () => (await createClient().auth.getSession()).data.session?.user.id ?? null, private encodeShot = reencodeShot, private report: (row: UploadFailure) => Promise<void> = reportUploadFailure) { }
+    constructor(private store = uploadStore, private makeDraft = () => new PostUploadDraft(), private delay = pause, private foodRequest: typeof fetch = (...args) => fetch(...args), private readOwner: () => Promise<string | null> = async () => (await createClient().auth.getSession()).data.session?.user.id ?? null, private encodeShot = reencodeShot, private report: (row: UploadFailure) => Promise<void> = reportUploadFailure, private beforePublish:(audience:MealVisibility|null,signal?:AbortSignal)=>Promise<unknown>=(audience,signal)=>ensurePublicAudienceNotice(audience,showPublicAudienceNotice,fetch,signal)) { }
     private resolveOwner(): Promise<string> {
         if (this.ownerId) return Promise.resolve(this.ownerId);
         if (this.ownerPending) return this.ownerPending;
@@ -165,7 +168,7 @@ export class UploadManager {
         })();
     }
     private resetMemory() { for (const entry of this.entries.values()) {
-        entry.deleted = true;
+        entry.noticeAbort?.abort();entry.deleted = true;
         if (entry.previewUrl)
             URL.revokeObjectURL(entry.previewUrl);
     } this.entries.clear(); this.notify(); }
@@ -269,7 +272,7 @@ export class UploadManager {
     }
     async discardDrink(id:string){
         const entry=this.entries.get(id);if(!entry||( !entry.data.drink)||entry.deleted||entry.finished)return;
-        entry.data.cancelRequested=true;entry.data.state='uploading';entry.data.failure=undefined;
+        entry.noticeAbort?.abort();entry.data.cancelRequested=true;entry.data.state='uploading';entry.data.failure=undefined;
         try{await this.persist(entry);}catch{entry.data.state='failed';entry.data.failure={code:'removalStorageFailed'};this.notify(entry,'upload-failed');return;}
         if(entry.deleted||entry.data.ownerId!==this.ownerId)return;
         this.notify(entry,'upload-progress');if(entry.active)entry.rerun=true;void this.run(entry);
@@ -359,7 +362,7 @@ export class UploadManager {
     async discardFood(id:string){
         const entry=this.entries.get(id);
         if((!entry?.data.food&&!entry?.data.copy)||entry.deleted||entry.finished)return;
-        entry.data.cancelRequested=true;entry.data.state='uploading';entry.data.failure=undefined;
+        entry.noticeAbort?.abort();entry.data.cancelRequested=true;entry.data.state='uploading';entry.data.failure=undefined;
         try{await this.persist(entry);}catch{entry.data.state='failed';entry.data.failure={code:'removalStorageFailed'};this.notify(entry,'upload-failed');return;}
         if(entry.deleted||entry.data.ownerId!==this.ownerId)return;
         this.notify(entry,'upload-progress');if(entry.active)entry.rerun=true;void this.run(entry);
@@ -371,7 +374,7 @@ export class UploadManager {
         if (entry.data.state === 'failed' && entry.data.failureKind !== 'storage' && !this.photoLost(entry))
             this.retry(entry.data.operationId); };
     async remove(id: string) { const entry = this.entries.get(id); if (!entry)
-        return; entry.deleted = true; this.entries.delete(id); try { await entry.writing.catch(() => { }); await this.store.remove(id); }
+        return; entry.noticeAbort?.abort();entry.deleted = true; this.entries.delete(id); try { await entry.writing.catch(() => { }); await this.store.remove(id); }
         catch (error) { entry.deleted = false; this.entries.set(id, entry); throw error; }
         if (entry.previewUrl)
         URL.revokeObjectURL(entry.previewUrl); this.notify(); if (typeof window !== 'undefined')
@@ -467,11 +470,34 @@ export class UploadManager {
                         this.notify(entry, 'upload-progress');
                         return;
                     }
+                    // Durable intent is already saved. Gate only a new publication; retries
+                    // reconciling an attempted write and cancellation never wait for a notice.
+                    const publicationAudience = () => d.food||d.copy||d.drink ? null : d.options?.audience??null;
+                    const audience = publicationAudience();
+                    const newPublication = !d.publishStarted || (d.publishAudience!==undefined && d.publishAudience!==audience);
+                    if (!d.attachment && newPublication) {
+                        const cancellation = new AbortController();
+                        entry.noticeAbort = cancellation;
+                        try { await this.beforePublish(audience,cancellation.signal); }
+                        catch {
+                            if(entry.deleted||this.ownerId!==owner||d.ownerId!==owner)return;
+                            if(d.cancelRequested){entry.rerun=true;return;}
+                            d.failure={code:'publicAudienceNoticeUnavailable'};
+                            throw new CaptureFailureError(d.failure);
+                        } finally { if(entry.noticeAbort===cancellation)entry.noticeAbort=undefined; }
+                        if(entry.deleted||entry.finished||this.ownerId!==owner||d.ownerId!==owner)return;
+                        if(d.cancelRequested||entry.version!==version||publicationAudience()!==audience){entry.rerun=true;return;}
+                    }
                     // Re-reserve in submit to commit the latest caption/time/options, but each acknowledged PUT is skipped.
                     d.publishStarted = true;
+                    if(newPublication)d.publishAudience = audience;
                     await this.persist(entry);
-                    if (entry.deleted)
+                    if (entry.deleted || this.ownerId!==owner || d.ownerId!==owner)
                         return;
+                    if(d.cancelRequested || entry.version!==version || publicationAudience()!==audience){
+                        if(newPublication){d.publishStarted=false;await this.persist(entry);}
+                        entry.rerun=true;return;
+                    }
                     const result = d.attachment?await this.submitAttachment(entry):d.copy?await this.submitCopy(entry):d.food ? await this.submitFood(entry) : (d.drink)?await this.submitDrink(entry):await entry.draft.submit(d.caption, d.files, d.location, d.eatenAt, d.files.length ? 'photo' : 'text', {...d.options,time_zone:d.timeZone});
 
                     if (entry.deleted)
@@ -497,7 +523,7 @@ export class UploadManager {
                         return;
                     }
                     if(isPhotoPreparationFailure(error)){entry.data.failure=error.failure;throw error;}
-                    if(error instanceof CaptureFailureError&&error.failure.code==='captureZoneRequired'){entry.data.failure=error.failure;throw error;}
+                    if(error instanceof CaptureFailureError&&(error.failure.code==='captureZoneRequired'||error.failure.code==='publicAudienceNoticeUnavailable')){entry.data.failure=error.failure;throw error;}
                     if (error instanceof UploadStorageError || this.photoLost(entry) || (error as Error)?.name === 'NotReadableError') throw error;
                     // A selection failure is visible immediately; only an explicit retry may resend its receipt.
                     if (entry.data.food || entry.data.copy || entry.data.drink) {

@@ -1,3 +1,4 @@
+import {acknowledgedAudienceNotice} from './fixtures/acknowledged-audience-notice.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -8,7 +9,7 @@ const row=(patch={})=>({operationId:'draft',ownerId:'owner',createdAt:1,reserved
 function fixture(initial=[row()]){
  const rows=new Map(initial.map(r=>[r.operationId,r]));let fail=false,hold=null,writes=0;
  const store={all:async()=>[...rows.values()].map(r=>missingPhotoUpload(structuredClone(r))),allIntents:async()=>[],putIntent:async()=>{},put:async r=>{writes++;if(hold)await hold;if(fail)throw Error('Storage failed');rows.set(r.operationId,structuredClone(r));},remove:async id=>rows.delete(id),clear:async()=>rows.clear()};
- const manager=()=>new UploadManager(store,()=>({setProgress(){},setSnapshotListener(){},restore(){},stage:()=>assert.fail('No staging')}),async()=>{},async()=>assert.fail('No network'),async()=>'owner');
+ const manager=()=>new UploadManager(store,()=>({setProgress(){},setSnapshotListener(){},restore(){},stage:()=>assert.fail('No staging')}),async()=>{},async()=>assert.fail('No network'),async()=>'owner',undefined,undefined,acknowledgedAudienceNotice);
  return {rows,manager,get writes(){return writes;},set fail(v){fail=v;},set hold(v){hold=v;}};
 }
 test('a current unposted photo draft with a missing record reports a notice and keeps its caption without network work',async()=>{

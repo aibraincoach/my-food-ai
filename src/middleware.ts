@@ -31,8 +31,11 @@ export async function middleware(request: NextRequest) {
   if (['/shell', '/welcome', '/sign-in', '/sign-up', '/reset-password', '/new-password', '/privacy', '/terms'].includes(request.nextUrl.pathname)) {
     const locale = request.nextUrl.searchParams.get('lang');
     const headers = new Headers(request.headers);
-    if (['/shell', '/welcome', '/privacy', '/terms'].includes(request.nextUrl.pathname) && isLocale(locale)) headers.set('x-mfa-shell-locale', locale);
-    return NextResponse.next({request: {headers}});
+    if (isLocale(locale)) headers.set('x-mfa-shell-locale', locale);
+    const response=NextResponse.next({request:{headers}});
+    if(isLocale(locale))response.cookies.set('lang',locale,{path:'/',sameSite:'lax',secure:request.nextUrl.protocol==='https:'});
+    response.headers.set('Cache-Control','private, no-store');
+    return response;
   }
   const publicLocale=request.nextUrl.pathname==='/'?request.nextUrl.searchParams.get('lang'):null;
   if(isLocale(publicLocale))request.headers.set('x-mfa-shell-locale',publicLocale);
@@ -99,6 +102,13 @@ export async function middleware(request: NextRequest) {
     }catch{
       return session.apply(new NextResponse('The meal could not be loaded. Try again.',{status:503,headers:{'Cache-Control':'private, no-store'}}));
     }
+  }
+  if(!userId&&pathname==='/'){
+    const target=request.nextUrl.clone();target.pathname='/welcome';
+    const response=NextResponse.rewrite(target,{request:{headers:request.headers}});
+    response.headers.set('Cache-Control','private, no-store');
+    if(isLocale(publicLocale))response.cookies.set('lang',publicLocale,{path:'/',sameSite:'lax',secure:request.nextUrl.protocol==='https:'});
+    return session.apply(response);
   }
   if (!userId && PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
     const welcome=new URL("/welcome",request.url);
