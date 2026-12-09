@@ -151,3 +151,10 @@ for(const [name,cut,description]of [['Pork for shabu','pork belly','Pork, belly,
  assert.equal(h.matches.length,1);assert.match(h.matches[0].caption,new RegExp(cut));assert.equal(row.nutrition.calories,100);
  assert.ok(policy.thinPotRecordReason({name,portionText:'100 g'},{caption:'Hot pot',names:[name]},description),'unnamed belly/plate remains refused');
 });
+for(const alreadyExcluded of [false,true])test('fully uneaten '+(alreadyExcluded?'excluded':'counted')+' broth keeps known policy zero after exclusion',async()=>{
+ const prior={id:'kept',name:'Broth',portion_text:'0 g',portion_grams:0,calories:0,protein_g:0,carbs_g:0,fat_g:0,fibre_g:0,sugar_g:0,sodium_mg:0,micronutrients:[],source_ref:'777',not_eaten_grams:100,not_eaten_calories:50,not_eaten_count_text:'all',box:null,mask_path:null,source:'model',...(alreadyExcluded?policy.sharedNutrition('broth'):{} )};
+ const correction={items:[{name:'Broth',portion_text:'100 g',portion_grams:100,region_index:0,keep:'kept'}],reply:'excluded',needs_input:null};
+ const h=harness('src/lib/worker/jobs/correct.ts',{caption:'Hot pot. I drank the broth.',correction});
+ const row=(await h.exports.replayCorrection(h.db,'fixture',[prior],[{author:'user',body:"I did not drink the broth"}])).rows[0];
+ assert.equal(row.portion_grams,0);assert.equal(row.not_eaten_grams,100);assert.equal(row.nutrition.calories,0);assert.equal(row.nutrition.protein_g,0);assert.ok(policy.sharedPotMarker(row.nutrition.source_ref));assert.equal(h.matches.length,0);
+});

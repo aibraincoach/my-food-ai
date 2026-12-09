@@ -180,7 +180,9 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
   // Never replace a resolved drink with null macros because volume was sent
   // without a usable mass/basis. Keep the prior meal by failing before persist.
   if(enteredDrink&&nutritionUnavailable(nutrition))throw Error('drink_correction_not_exact');
-  return carryLeftovers({name:item.name,portion_text:item.portion_text,portion_grams:wineMl?item.portion_grams:grams,box:old?old.box:region?.box??null,mask_path:old?old.mask_path:region?.mask_path??null,supersedes:old?.id??region?.id??null,nutrition},items.find(prior=>prior.id===(old?.id??region?.id)),{reuseUnchanged:!counting&&!excluded});
+  const carried=carryLeftovers({name:item.name,portion_text:item.portion_text,portion_grams:wineMl?item.portion_grams:grams,box:old?old.box:region?.box??null,mask_path:old?old.mask_path:region?.mask_path??null,supersedes:old?.id??region?.id??null,nutrition},items.find(prior=>prior.id===(old?.id??region?.id)),{reuseUnchanged:!counting&&!excluded});
+  // Shared exclusions are known zeros even when the entire portion is uneaten.
+  return excluded?{...carried,nutrition}:carried;
  });
  // The model confirmed the exact typed values. These nutrients are user input,
  // not an estimated density or USDA caffeine; preserve that provenance.

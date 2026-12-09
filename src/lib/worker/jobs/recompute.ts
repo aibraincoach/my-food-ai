@@ -72,7 +72,7 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
       const retained = await resolvePortionNutrition(admin, job.post_id!, item.supersedes, item.name, item.portion_grams, item.portion_text,signal);
       // #989: a barcode, label or typed row came from the package or the person, not from a USDA search. A search by
       // its name cannot do better (a label's 140 kcal became NULL under the name "Packaged food"), so it is kept as it is.
-      if (retained && (!rematch||item.gtin||PACKAGE_SOURCE.test(retained.source_ref ?? "")) && (!nutritionUnavailable(retained) || itemAppName({...retained,name:item.name})!==null || PACKAGE_SOURCE.test(retained.source_ref ?? ""))) return {...retained,post_item_id:item.id};
+      if (retained && (!rematch||item.gtin||PACKAGE_SOURCE.test(retained.source_ref ?? "")||itemAppName({...retained,name:item.name})!==null) && (!nutritionUnavailable(retained) || itemAppName({...retained,name:item.name})!==null || PACKAGE_SOURCE.test(retained.source_ref ?? ""))) return {...retained,post_item_id:item.id};
       const portion=rematch?thinPotPortion({name:item.name,portionText:item.portion_text,portionGrams:item.portion_grams==null?null:toNumber(item.portion_grams)},potContext):{grams:item.portion_grams==null?null:toNumber(item.portion_grams),adjusted:false};
       const excluded=rematch&&excludeSharedItem(item.name,potContext);
       if(excluded||portion.adjusted)await recordCall("fdc",{event:"hot_pot_rematch_policy",name:item.name,modelGrams:item.portion_grams},async()=>({excluded,...portion}),value=>({text:value}));
