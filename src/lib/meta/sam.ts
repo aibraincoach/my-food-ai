@@ -1,4 +1,3 @@
-import {APIError} from "openai";
 import { recordCall } from "@/lib/trace/record";
 // SAM 3.1 segmentation step (item 8). One streaming request with the
 // single concept "food item"; records parsed with @meta-sam/parser.

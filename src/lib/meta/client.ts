@@ -1,6 +1,6 @@
 import {abortSignals} from '@/lib/cancellation';
 import { recordCall, type CallKind } from "@/lib/trace/record";
-import OpenAI from "openai";
+import OpenAI, {APIError} from "openai";
 import { ApiError, isRetriable } from "@/lib/worker/errors";
 import { workerDeadlineSignal } from "@/lib/worker/budget";
 
@@ -62,8 +62,7 @@ export function httpMetaError(status: number, message: string, code?: string, bo
 // Normalize at the provider boundary. Never copy SDK messages, bodies or causes.
 export function modelBoundaryError(error: unknown): MetaApiError {
   if (error instanceof MetaApiError) return error;
-  const status = typeof error === "object" && error !== null && Object.hasOwn(error, "status")
-    ? (error as {status?: unknown}).status : undefined;
+  const status = error instanceof APIError ? error.status : undefined;
   if (typeof status === "number" && Number.isInteger(status) && status >= 400 && status <= 599)
     return httpMetaError(status, "meta: analysis request failed.");
   return Object.assign(new MetaApiError(undefined, "meta: analysis transport failed."),
@@ -71,7 +70,7 @@ export function modelBoundaryError(error: unknown): MetaApiError {
 }
 
 export function storedModelFailure(error: MetaApiError): string {
-  if (error.httpStatus !== undefined) return `meta: analysis request failed with ${error.httpStatus}.`;
+  if (typeof error.httpStatus === "number" && Number.isInteger(error.httpStatus) && error.httpStatus >= 400 && error.httpStatus <= 599) return `meta: analysis request failed with ${error.httpStatus}.`;
   return error.status === undefined ? "meta: analysis request failed (transport)." : "meta: analysis request failed.";
 }
 
