@@ -26,11 +26,11 @@ create trigger guard_photo_mirror_readiness before insert or update on public.po
 for each row execute function public.guard_photo_mirror_readiness();
 
 -- Dual-mode avatar changes must retain cleanup keys after a committed profile
--- update. The route calls this only in dual mode; ordinary mode is unchanged.
-create function public.set_avatar_with_cleanup(p_media_id uuid) returns void
-language plpgsql security definer set search_path = public as $$
+-- update. Only the authenticated server route may admit this service operation.
+create function public.set_avatar_with_cleanup(p_owner_id uuid,p_media_id uuid) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
 declare
-  owner_id uuid := auth.uid();
+  owner_id uuid := p_owner_id;
   old_media_id uuid;
 begin
   if owner_id is null then
@@ -48,5 +48,5 @@ begin
   update public.profiles set avatar_media_id=p_media_id where id=owner_id;
 end;
 $$;
-revoke all on function public.set_avatar_with_cleanup(uuid) from public,anon;
-grant execute on function public.set_avatar_with_cleanup(uuid) to authenticated;
+revoke all on function public.set_avatar_with_cleanup(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.set_avatar_with_cleanup(uuid,uuid) to service_role;

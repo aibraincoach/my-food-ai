@@ -10,10 +10,7 @@ test('mirror readiness is certified by the service, never the owner',{skip:!proc
 begin;
 set local statement_timeout='5s';set local lock_timeout='1s';
 do $$ begin if to_regclass('public.post_media') is not null then raise exception 'Blank database required'; end if; end $$;
-create role mirror_owner;
-create role authenticated;
-create role anon;
-create role service_role bypassrls;
+do $$ begin if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated;end if;if not exists(select 1 from pg_roles where rolname='anon') then create role anon;end if;if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role bypassrls;end if;end $$;
 create schema auth;
 create function auth.uid() returns uuid language sql as 'select nullif(current_setting(''test.avatar_owner'',true),'''')::uuid';
 create table public.profiles(id uuid primary key,avatar_media_id uuid);
@@ -60,25 +57,37 @@ reset role;
 insert into public.profiles values('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001');
 set local test.avatar_owner='10000000-0000-4000-8000-000000000001';
 set local role authenticated;
-select public.set_avatar_with_cleanup('30000000-0000-4000-8000-000000000001');
+do $$ begin
+ begin perform public.set_avatar_with_cleanup('10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001');raise exception 'Ordinary role admitted privileged cleanup';exception when insufficient_privilege then null;end;
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+ begin perform public.set_avatar_with_cleanup('10000000-0000-4000-8000-000000000001',null);raise exception 'Anonymous role admitted privileged cleanup';exception when insufficient_privilege then null;end;
+end $$;
+reset role;
+do $$ begin if exists(select 1 from public.jobs) or (select avatar_media_id from public.profiles) is distinct from '20000000-0000-4000-8000-000000000001'::uuid then raise exception 'Denied admission changed state';end if;end $$;
+set local role service_role;
+do $$ begin begin perform public.set_avatar_with_cleanup(null,null);raise exception 'Missing owner admitted';exception when insufficient_privilege then null;end;end $$;
+select public.set_avatar_with_cleanup('10000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001');
 reset role;
 do $$ begin
  if (select avatar_media_id from public.profiles) is distinct from '30000000-0000-4000-8000-000000000001'::uuid then raise exception 'Avatar replacement missing';end if;
  if not exists(select 1 from public.jobs where post_id is null and kind='media_cleanup' and payload->>'owner_id'='10000000-0000-4000-8000-000000000001' and payload->>'avatar_media_id'='20000000-0000-4000-8000-000000000001') then raise exception 'Old avatar cleanup missing';end if;
 end $$;
 alter table public.jobs add constraint reject_avatar_job check(kind<>'media_cleanup') not valid;
-set local role authenticated;
+set local role service_role;
 do $$ begin
- begin perform public.set_avatar_with_cleanup(null);raise exception 'Expected queue failure';exception when check_violation then null;end;
+ begin perform public.set_avatar_with_cleanup('10000000-0000-4000-8000-000000000001',null);raise exception 'Expected queue failure';exception when check_violation then null;end;
 end $$;
 reset role;
 do $$ begin
  if (select avatar_media_id from public.profiles) is distinct from '30000000-0000-4000-8000-000000000001'::uuid then raise exception 'Queue failure lost avatar reference';end if;
 end $$;
 alter table public.jobs drop constraint reject_avatar_job;
-set local role authenticated;
-select public.set_avatar_with_cleanup(null);
-select public.set_avatar_with_cleanup(null);
+set local role service_role;
+select public.set_avatar_with_cleanup('10000000-0000-4000-8000-000000000001',null);
+select public.set_avatar_with_cleanup('10000000-0000-4000-8000-000000000001',null);
 reset role;
 do $$ begin
  if (select avatar_media_id from public.profiles) is not null or (select count(*) from public.jobs)<>2 then raise exception 'Avatar delete or idempotence failed';end if;

@@ -1,3 +1,4 @@
+import {createAdminClient} from '@/lib/supabase/admin';
 import {userWriteMediaStore,mediaDualWriteEnabled} from '@/lib/media/store/write-server';
 import {NextResponse} from 'next/server';
 import {createClient} from '@/lib/supabase/server';
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
   if (mediaDualWriteEnabled()) {
     // The RPC commits the old keys to the cleanup queue with the replacement.
     // Storage cleanup must not turn a committed new avatar into a failed POST.
-    const {error} = await supabase.rpc('set_avatar_with_cleanup', {p_media_id: mediaId});
+    const {error} = await createAdminClient().rpc('set_avatar_with_cleanup', {p_owner_id: user.id,p_media_id: mediaId});
     if (error) {
       // A lost RPC acknowledgement may follow a committed replacement. Never
       // delete its new keys on an uncertain transaction outcome.
@@ -85,7 +86,7 @@ export async function DELETE() {
   if (!user) return NextResponse.json({message_code: "route_ac6a88b19530"}, {status: 401});
 
   if (mediaDualWriteEnabled()) {
-    const {error} = await supabase.rpc('set_avatar_with_cleanup', {p_media_id: null});
+    const {error} = await createAdminClient().rpc('set_avatar_with_cleanup', {p_owner_id: user.id,p_media_id: null});
     return error
       ? NextResponse.json({message_code: "route_0c82f1c92275"}, {status: 503})
       : NextResponse.json({ok: true});
