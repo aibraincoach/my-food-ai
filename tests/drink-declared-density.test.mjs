@@ -82,3 +82,26 @@ test('ml tokens in non-drink foods do not replace a usable gram portion',async()
  assert.equal(matchedDrinkVolume('Coffee','240 ml','Coffee'),240);
  assert.equal(matchedDrinkVolume('Whole milk','250 ml','Dairy and Egg Products'),250);
 });
+
+test('a fresh grams-only drink retains fluid through its own declared mass/volume pair',async()=>{
+ const {resolveMatchedDrinkNutrition}=await import('../src/lib/fdc/drink-volume-nutrition.ts');
+ const food=foods.find(f=>f.fdcId===DRINK_REFERENCES.cola.fdcId),grams=342.569864;
+ const result=await resolveMatchedDrinkNutrition({},food,'Cola',`${grams} g`,grams);
+ const expectedMl=grams/30.7*US_FL_OZ_ML;
+ assert.equal(result.grams,grams);assert.equal(result.scaled.calories,42*(grams/100));
+ assert.ok(Math.abs(Number(/\((.+) ml\)/.exec(result.portionText)[1])-expectedMl)<1e-9);
+ assert.equal(drinksFromItems([{id:'cola',name:'Cola',portion_grams:grams,portion_text:result.portionText,micronutrients:result.scaled.micronutrients}])[0].ml,Math.round(expectedMl));
+ assert.equal(await resolveMatchedDrinkNutrition({}, {...food,declaredPortions:[]},'Cola','330 g',330),null,'no declared pair leaves fluid unknown, never1:1');
+ assert.equal(await resolveMatchedDrinkNutrition({}, {...food,foodCategory:'Baked Products'},'Coffee cake','330 g',330),null);
+});
+
+for(const hasPortion of [true,false])test(`actual sync of a retained grams-only drink ${hasPortion?'recovers fluid from its selected pair':'keeps fluid unknown without a pair'}`,async()=>{
+ const {syncItemDrinks}=await import('../src/lib/intake/drinks-from-items.ts');
+ const food={...foods[2],declaredPortions:hasPortion?foods[2].declaredPortions:[]},grams=342.569864;
+ const nutrition={post_item_id:'cola',calories:42*(grams/100),protein_g:0,carbs_g:35,fat_g:0,fibre_g:0,sugar_g:35,sodium_mg:0,micronutrients:[{nutrientId:1057,value:31,basis:'portion'}],source_ref:String(food.fdcId),food_category:'Soft drinks'};
+ let rows;
+ const db={from(table){let key;const q={select(){return q;},eq(_column,value){key=value;return q;},order(){return q;},in(){return q;},abortSignal(){return q;},async maybeSingle(){assert.equal(table,'fdc_cache');assert.equal(key,`fdc-detail-v2:${food.fdcId}`);return{data:{response:{kind:'fdc-detail-v2',fdcId:food.fdcId,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(food)}},error:null};},then(fn){assert.ok(['current_post_items','item_nutrition'].includes(table));return Promise.resolve({data:table==='current_post_items'?[{id:'cola',name:'Cola',portion_grams:grams,portion_text:'one can',source:'model'}]:[nutrition],error:null}).then(fn);}};return q;},async rpc(name,args){assert.equal(name,'sync_item_drinks');rows=args.p_rows;return{error:null};}};
+ await syncItemDrinks(db,'post');
+ if(hasPortion){assert.equal(rows.length,1);assert.equal(rows[0].ml,330);assert.equal(rows[0].amount,31);}else assert.deepEqual(rows,[]);
+ assert.equal(nutrition.calories,42*(grams/100),'stored nutrition stays intact');
+});

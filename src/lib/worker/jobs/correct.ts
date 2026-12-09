@@ -2,7 +2,7 @@ import {storedRecordMetadata} from '@/lib/fdc/record-metadata';
 import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
 import {freshRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
 import {replayFoodBase} from '@/lib/worker/replay-food-base';
-import {resolveDrinkVolumeNutrition,matchedDrinkVolume} from '@/lib/fdc/drink-volume-nutrition';
+import {resolveMatchedDrinkNutrition} from '@/lib/fdc/drink-volume-nutrition';
 import {photoDrinkVolume as drinkVolume} from '@/lib/intake/drink-volume';
 import {itemAppName} from '@/lib/nutrition/app-name';
 import {readWineCorrection,exactWineCorrections} from '@/lib/intake/wine-correction';
@@ -32,7 +32,7 @@ import { correctionSchema } from '@/lib/prompts/spark/correct-schema';
 import { resolveNutritionItems } from "@/lib/fdc/resolve-items";
 import { resolveFoodMatchDetailed, traceNutritionReuse, nutritionResolutionBudget } from '@/lib/fdc/match';
 import { sumNutrition } from '@/lib/nutrition/totals';
-import { nutritionBasis, scaleNutrition } from '@/lib/fdc/nutrients';
+import { scaleNutrition } from '@/lib/fdc/nutrients';
 import {mealSummaryMessage} from '@/lib/posts/comment-message';
 import { correctionWindow } from '@/lib/pipeline/correction-state';
 import { markReady } from '@/lib/pipeline/persist';
@@ -156,7 +156,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
   const excluded=excludeSharedItem(item.name,potContext);
   const counting=Boolean(sharedPotMarker((old??region)?.source_ref))&&!excluded;
   const portion=thinPotPortion({name:item.name,portionText:item.portion_text,portionGrams:item.portion_grams},potContext);
-  const grams=old&&!counting?item.portion_grams:portion.grams;
+  let grams=old&&!counting?item.portion_grams:portion.grams;
   if(portion.adjusted||excluded||counting)await recordCall("fdc",{event:"hot_pot_correction_policy",name:item.name,modelGrams:item.portion_grams},async()=>({excluded,counting,...portion}),value=>({text:value}));
   const enteredDrink=expectedDrinks.find(value=>value.index===item.region_index);
   const priorVolume=region?.portion_text?.match(/^(\d+(?:\.\d+)?) ml$/);
@@ -168,6 +168,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
    await traceNutritionReuse(item.name,nutrition,'retained',region!.id);
   }else if(enteredDrink&&region?.name===item.name&&!nutritionUnavailable(region)&&priorVolume&&Number(priorVolume[1])>0){
    nutrition=rescaleStoredAmounts({...retainedNutrition(region),post_item_id:region.id},Number(priorVolume[1]),enteredDrink.ml);
+   item.portion_grams=region.portion_grams==null?null:toNumber(region.portion_grams)*enteredDrink.ml/Number(priorVolume[1]);
    await traceNutritionReuse(item.name,nutrition,"retained",region.id);
   } else if(old&&!counting&&!nutritionUnavailable(old)){
    nutrition={calories:old.calories,protein_g:old.protein_g,carbs_g:old.carbs_g,fat_g:old.fat_g,fibre_g:old.fibre_g,sugar_g:old.sugar_g,sodium_mg:old.sodium_mg,micronutrients:old.micronutrients,source_ref:old.source_ref,resolution:old.resolution??null,food_category:old.food_category ?? null,...storedRecordMetadata(old)};
@@ -176,14 +177,16 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
    const retained=counting?null:replaying&&region?.name===item.name?rescalePortionNutrition({...retainedNutrition(region),post_item_id:region.id},region.portion_grams,grams,region.portion_text,item.portion_text):region?.name===item.name?await resolvePortionNutrition(admin,postId!,region.id,item.name,grams,item.portion_text,signal):null;
    if(retained&&(!nutritionUnavailable(retained)||itemAppName({...retained,name:item.name})!==null))nutrition=retained;
    else {
-   const match=await matchFood(item.name,[potContext.caption,...potContext.corrections].join('\n'),signal,{approximate:true,allowVolume:!!enteredDrink,portionText:item.portion_text,mealNames:potContext.names});
-   const n=enteredDrink&&match.food&&nutritionBasis(match.food)==='ml'?scaleNutrition(match.food,enteredDrink.ml,match.unavailable,'ml'):scaleNutrition(match.food,grams,match.unavailable);
+   const match=await matchFood(item.name,[potContext.caption,...potContext.corrections].join('\n'),signal,{approximate:true,allowVolume:drinkVolume(item.portion_text)!==null,portionText:item.portion_text,mealNames:potContext.names});
+   const volume=await resolveMatchedDrinkNutrition(admin,match.food,item.name,item.portion_text,grams,match.unavailable,signal);
+   if(volume){grams=volume.grams;item.portion_grams=volume.grams;item.portion_text=volume.portionText;}
+   const n=volume?.scaled??scaleNutrition(match.food,grams,match.unavailable);
    nutrition={calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,resolution:match.resolution??null,micronutrients:n.micronutrients,source_ref:n.sourceRef,record_description:n.recordDescription,record_data_type:n.recordDataType,food_category:n.foodCategory ?? null};
    }
   }
   // Never replace a resolved drink with null macros because volume was sent
   // without a usable mass/basis. Keep the prior meal by failing before persist.
-  if(enteredDrink&&nutritionUnavailable(nutrition))throw Error('drink_correction_not_exact');
+  // Exact user values survive with unknown nutrition when no declared mass exists.
   const carried=carryLeftovers({name:item.name,portion_text:item.portion_text,portion_grams:wineMl?item.portion_grams:grams,box:old?old.box:region?.box??null,mask_path:old?old.mask_path:region?.mask_path??null,supersedes:old?.id??region?.id??null,nutrition},items.find(prior=>prior.id===(old?.id??region?.id)),{reuseUnchanged:!counting&&!excluded});
   // Shared exclusions are known zeros even when the entire portion is uneaten.
   return excluded?{...carried,nutrition}:carried;

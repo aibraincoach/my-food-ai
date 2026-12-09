@@ -22,3 +22,21 @@ export async function resolveDrinkVolumeNutrition(admin:SupabaseClient,food:FdcF
  if(!quantity)return {grams:null,scaled:scaleNutrition(food,null)};
  return {grams:quantity.grams,scaled:scaleNutrition({...detail,...(food.approximation?{approximation:food.approximation}:{})},quantity.grams)};
 }
+
+// Resolve a fresh matched drink quantity as one contract. A grams-only drink
+// keeps its measured mass and gets fluid only from this record's declared pair.
+export async function resolveMatchedDrinkNutrition(admin:SupabaseClient,food:FdcFood|null,name:string,portionText:string|null|undefined,grams:number|null,unavailable:UnavailableReason|null=null,signal?:AbortSignal){
+ if(!isDrinkItem({name,food_category:food?.foodCategory??unavailable?.foodCategory}))return null;
+ const ml=photoDrinkVolume(portionText);
+ if(ml!==null)return {...await resolveDrinkVolumeNutrition(admin,food,ml,unavailable,signal),portionText:portionText??null};
+ if(!food||grams===null||!Number.isFinite(grams)||grams<=0||food.approximation?.kind==='estimate'||food.fdcId<=0)return null;
+ const tea=Object.values(TEA_REFERENCES).find(r=>r.fdcId===food.fdcId&&r.description===food.description);
+ const detail=tea||food.declaredPortions!==undefined?food:await getFoodById(admin,food.fdcId,signal,{requireDeclaredPortions:true});
+ const pair=detail.description===food.description?gramsFromDeclaredPortion(1,'ml',detail.declaredPortions??[]):null;
+ const gramsPerMl=tea?.gramsPerMl??pair?.grams;
+ if(!gramsPerMl)return null;
+ const fluid=grams/gramsPerMl;
+ const matched={...detail,...(food.approximation?{approximation:food.approximation}:{})};
+ const scaled=nutritionBasis(matched)==='ml'?scaleNutrition(matched,fluid,null,'ml'):scaleNutrition(matched,grams);
+ return {grams,portionText:`${portionText?.trim()||grams+' g'} (${fluid} ml)`,scaled};
+}

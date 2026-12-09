@@ -113,6 +113,7 @@ export async function persistAnalysis(
       const old=priorShared.filter(item=>item.name===row.name);
       const fresh=await resolveFreshNutrition(admin,row,potContext,signal,old.length===1?old[0]:null,matchFood);
       nutrition=fresh.nutrition;grams=fresh.grams;
+      if("portionText" in fresh)row.portionText=fresh.portionText??null;
     }
     await writePendingKcal(admin,named.postId,index,typeof nutrition.calories==='number'?nutrition.calories:null,jobId);
     return {

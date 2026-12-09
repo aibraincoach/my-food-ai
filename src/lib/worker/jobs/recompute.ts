@@ -4,7 +4,7 @@ import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
 import {repairSavedCopy} from '@/lib/posts/saved-copy-repair';
 import {replayFoodBase} from '@/lib/worker/replay-food-base';
 import {freshRemovalAnalysisBase,readRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
-import {resolveDrinkVolumeNutrition,matchedDrinkVolume} from '@/lib/fdc/drink-volume-nutrition';
+import {resolveMatchedDrinkNutrition} from '@/lib/fdc/drink-volume-nutrition';
 import {photoDrinkVolume} from '@/lib/intake/drink-volume';
 import {itemAppName} from '@/lib/nutrition/app-name';
 import { flushJobTraces } from "@/lib/trace/batch";
@@ -64,6 +64,7 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
     }
     const complete = new Map((existing ?? []).map((row) => [row.post_item_id,row]));
     const matchFood=createMealFoodMatcher(admin,resolveFoodMatchDetailed,traceNutritionReuse);
+    const quantities:{id:string;portion_grams:number|null;portion_text:string|null}[]=[];
     const resolved = await resolveNutritionItems(items,resolutionBudget,async (item,_index,signal) => {
       const prior = complete.get(item.id);
       if (prior && (!rematch||item.gtin||PACKAGE_SOURCE.test(prior.source_ref??"")) && (!nutritionUnavailable(prior)||rematch)) {
@@ -83,17 +84,20 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
         const original=prior??(candidates.length===1?candidates[0]:candidates.length?{source_ref:null,candidates}:null);
         return{post_item_id:item.id,...sharedNutrition(sharedPotKind(item.name)!,original),portion_grams:portion.grams};
       }
-      const match = await matchFood(item.name,context.caption??"",signal,{approximate:true,portionText:item.portion_text,mealNames:potContext.names});
-      const n = scaleNutrition(match.food, portion.grams, match.unavailable);
+      const match = await matchFood(item.name,context.caption??"",signal,{approximate:true,allowVolume:photoDrinkVolume(item.portion_text)!==null,portionText:item.portion_text,mealNames:potContext.names});
+      const volume=await resolveMatchedDrinkNutrition(admin,match.food,item.name,item.portion_text,portion.grams,match.unavailable,signal);
+      if(volume)quantities.push({id:item.id,portion_grams:volume.grams,portion_text:volume.portionText});
+      const n = volume?.scaled??scaleNutrition(match.food, portion.grams, match.unavailable);
       return {
-        resolution:match.resolution??null, post_item_id: item.id,...(rematch?{portion_grams:portion.grams}:{}), calories: n.calories, protein_g: n.proteinG,
+        resolution:match.resolution??null, post_item_id: item.id,...(rematch?{portion_grams:volume?volume.grams:portion.grams}:{}), calories: n.calories, protein_g: n.proteinG,
         carbs_g: n.carbsG, fat_g: n.fatG, fibre_g: n.fibreG, sugar_g: n.sugarG,
         sodium_mg: n.sodiumMg, micronutrients: n.micronutrients, source_ref: n.sourceRef,record_description:n.recordDescription??null,record_data_type:n.recordDataType??null, food_category: n.foodCategory ?? null,
       };
     });
     const writes=resolved.filter(row=>row!==null);
     if(writes.length){
-      const {error:writeError,status:writeStatus}=rematch?await admin.rpc("persist_operator_rematch",{
+      if(rematch&&quantities.length){for(const row of writes){if(!quantities.some(q=>q.id===row.post_item_id)&&'portion_grams' in row){const item=items.find(i=>i.id===row.post_item_id)!;quantities.push({id:item.id,portion_grams:row.portion_grams as number|null,portion_text:item.portion_text});}}}
+      const {error:writeError,status:writeStatus}=quantities.length?await admin.rpc('persist_recomputed_quantities',{p_post_id:job.post_id,p_job_id:job.id,p_expected:items.map(item=>({id:item.id,name:item.name,portion_grams:item.portion_grams,portion_text:item.portion_text})),p_nutrition:writes,p_quantities:quantities}):rematch?await admin.rpc("persist_operator_rematch",{
         p_post_id:job.post_id,p_job_id:job.id,p_expected:items.map(item=>item.id),
         p_items:writes.map(row=>({...row,portion_grams:"portion_grams" in row?row.portion_grams:items.find(item=>item.id===row.post_item_id)!.portion_grams})),
       }):await admin.from("item_nutrition").upsert(writes,{onConflict:"post_item_id"});
