@@ -1,3 +1,4 @@
+import LegalLinks from '@/components/legal/LegalLinks';
 import {HCaptchaNotice} from '@/components/HCaptcha';
 import {getTranslations} from 'next-intl/server';
 import Link from 'next/link';
@@ -21,5 +22,6 @@ async function WelcomeContent({searchParams}:Props){
     <EmailSignInForm error={error}/>
     <p className="mfaAuth-accountLink text-center text-comment">{t('newHere')} <Link href="/sign-up" className="inline-flex min-h-tap items-center font-semibold underline underline-offset-4">{t('createAnAccount')}</Link></p>
     <HCaptchaNotice/>
+    <footer><LegalLinks/></footer>
   </AuthShell>;
 }

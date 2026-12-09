@@ -3,6 +3,7 @@ import test from'node:test';import assert from'node:assert/strict';import vm fro
 const code=ts.transpileModule(readFileSync(new URL('../src/app/s/[secret]/page.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
 const messages=Object.fromEntries(['en','ja'].map(locale=>[locale,JSON.parse(readFileSync(new URL(`../messages/${locale}.json`,import.meta.url),'utf8'))]));
 function fixture(caption,names,{locale='en',showName=false,handle=null,avatarUrl=null}={}){const jsx=(type,props)=>({type,props}),exports={},meal={id:'meal',caption,items:names.map(name=>({name})),photos:[],show_name:showName,handle,avatar_url:avatarUrl,eaten_at:'2026-12-06T12:00:00Z'};vm.runInNewContext(code,{exports,Request,require(name){
+ if(name==='@/components/legal/LegalLinks')return{default:'legal-links'};
  if(name==='react')return{cache:fn=>fn,Suspense:'suspense'};
  if(name==='react/jsx-runtime')return{jsx,jsxs:jsx};
  if(name==='next/headers')return{headers:async()=>({get:()=> 'checked'})};
