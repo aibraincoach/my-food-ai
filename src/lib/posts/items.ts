@@ -101,10 +101,14 @@ export async function editPostItem(admin: SupabaseClient, postId: string, userId
     p_portion_grams: edit.portion_grams ?? null, p_box: edit.box ?? null, ...(nutrition ? { p_nutrition: nutrition } : {}) });
   if (error) return { error, itemId: null };
   // The thread records what changed; a failed note never undoes the edit.
-  const grams=edit.portion_grams??beforeGrams;
-  const message=parseCommentMessage(edit.action==='remove'?{code:'editRemoved',values:{name:before}}
-    :{code:edit.action==='add'?'editAdded':edit.action==='rename'?'editRenamed':'editPortion',values:{name:edit.name??before,before,grams,amount:edit.portion_amount??null,unit:edit.portion_unit??'g'}});
-  await admin.from('post_comments').insert({ post_id:postId,author:'model',body:null,message });
+  try {
+    const grams=edit.portion_grams??beforeGrams;
+    const message=parseCommentMessage(edit.action==='remove'?{code:'editRemoved',values:{name:before}}
+      :{code:edit.action==='add'?'editAdded':edit.action==='rename'?'editRenamed':'editPortion',values:{name:edit.name??before,before,grams,amount:edit.portion_amount??null,unit:edit.portion_unit??'g'}});
+    await admin.from('post_comments').insert({ post_id:postId,author:'model',body:null,message });
+  } catch {
+    console.error('Item edit note could not be saved.');
+  }
   return { error: null, itemId: data as string | null };
 }
 

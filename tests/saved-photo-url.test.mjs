@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createClient} from '@supabase/supabase-js';
 import {listSaved} from '../src/lib/posts/saved.ts';
 const owner='11111111-1111-4111-8111-111111111111',post='22222222-2222-4222-8222-222222222222',media='33333333-3333-4333-8333-333333333333';
-test('saved photo thumbnails use stable identities while result cards retain signing',async()=>{
+test('saved photo thumbnails use stable identities and omit legacy result cards without signing',async()=>{
  for(const secret of [null,'a'.repeat(32)]){
   const signed=[];
   const db=createClient('https://fixture.invalid','offline',{global:{fetch:async(input,init)=>{
@@ -16,7 +16,7 @@ test('saved photo thumbnails use stable identities while result cards retain sig
   const {meals:rows}=await listSaved(db,owner);
   assert.equal(rows[0].thumbnail,`/api/media/feed/${owner}/${post}/${media}/v2.webp`);
   if(secret){assert.equal(rows[0].thumbnail.includes(secret),false,'Saved owner view never publishes a photo capability');assert.equal(JSON.stringify(rows).includes(secret),false,'PageDTO exposes no photo capability field');}
-  assert.deepEqual(signed,[`${owner}/card-post/card.png`]);assert.match(rows[1].thumbnail,/signed/);
+  assert.deepEqual(signed,[]);assert.equal(rows[1].thumbnail,null,'live nutrition replaces the legacy result-card thumbnail');
  }
 });
 
