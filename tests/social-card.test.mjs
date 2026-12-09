@@ -70,10 +70,10 @@ for(const locale of ['en','ja'])test(locale+' followed profile with no shared me
  assert.ok(html.includes(messages.social.nothingShared));assert.ok(!html.includes(messages.social.findPeople));assert.ok(!html.includes(messages.social.followingEmptyTitle));
 });
 
-test('capture lets the person choose an explicit audience before the default is known',()=>{
+test('camera does not expose the relocated review audience control',()=>{
  const CaptureSheet=require('../src/components/CaptureSheet.tsx').default,html=renderComponent(CaptureSheet,{initialMode:'photo',onClose(){}});
- const tag=html.match(new RegExp('<button[^>]*>[^<]*'+en.social.mealVisibility+'<\\/button>'))?.[0];
- assert.ok(tag,'Unknown default still offers an audience choice');assert.ok(!tag.includes('disabled='));
+ assert.ok(!html.includes(en.social.mealVisibility),'Camera must not offer the removed audience selector');
+ assert.ok(!html.includes(en.social.changeAudience),'Audience changes belong to meal review, not camera controls');
 });
 
 test('followed profile renders the drawn three-column grid with shared links and no owner metadata',()=>{
