@@ -16,5 +16,5 @@ export function scaleMextNutrition(food:MextFood,grams:number|null):ScaledNutrit
   }));
   const value=(id:string)=>factor===null||food.nutrients[id]?.value==null?null:food.nutrients[id].value*factor;
   return {calories:value('1008'),proteinG:value('1003'),carbsG:value('1005'),fatG:value('1004'),
-    fibreG:value('1079'),sugarG:value('2000'),sodiumMg:value('1093'),micronutrients,sourceRef,foodCategory:null};
+    fibreG:value('1079'),sugarG:value('2000'),sodiumMg:value('1093'),micronutrients,sourceRef,foodCategory:null,recordDescription:null,recordDataType:null};
 }

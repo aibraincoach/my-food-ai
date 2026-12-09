@@ -1,7 +1,6 @@
 import {checkWording} from '@/lib/pipeline/wording-check';
 import {mealSummaryMessage,formatCommentMessage,type MealSummaryMessage} from '@/lib/posts/comment-message';
 import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
-import {recordMetadata} from '@/lib/fdc/record-metadata';
 import {repairSavedCopy} from '@/lib/posts/saved-copy-repair';
 import {replayFoodBase} from '@/lib/worker/replay-food-base';
 import {freshRemovalAnalysisBase,readRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
@@ -85,9 +84,9 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
       const match = await matchFood(item.name,context.caption??"",signal,{approximate:true,portionText:item.portion_text,mealNames:potContext.names});
       const n = scaleNutrition(match.food, portion.grams, match.unavailable);
       return {
-        ...recordMetadata(match.food,n.sourceRef),resolution:match.resolution??null, post_item_id: item.id,...(rematch?{portion_grams:portion.grams}:{}), calories: n.calories, protein_g: n.proteinG,
+        resolution:match.resolution??null, post_item_id: item.id,...(rematch?{portion_grams:portion.grams}:{}), calories: n.calories, protein_g: n.proteinG,
         carbs_g: n.carbsG, fat_g: n.fatG, fibre_g: n.fibreG, sugar_g: n.sugarG,
-        sodium_mg: n.sodiumMg, micronutrients: n.micronutrients, source_ref: n.sourceRef, food_category: n.foodCategory ?? null,
+        sodium_mg: n.sodiumMg, micronutrients: n.micronutrients, source_ref: n.sourceRef,record_description:n.recordDescription??null,record_data_type:n.recordDataType??null, food_category: n.foodCategory ?? null,
       };
     });
     const writes=resolved.filter(row=>row!==null);
