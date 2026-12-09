@@ -29,7 +29,7 @@ test('SAM retains SDK response status and does not promote a synthetic or defaul
  for(const [thrown,expected]of [[sdk,503],[Error('PRIVATE_TRANSPORT'),undefined],[Object.assign(Error('PRIVATE_INTERNAL'),{status:503}),undefined]]){
   const mock=t.mock.method(Responses.prototype,'create',async()=>{throw thrown;});
   let error;try{await segmentFoodRegions(new Uint8Array([0]),'image/jpeg',1,1);}catch(e){error=e;}
-  assert.ok(error instanceof MetaApiError);assert.equal(error.httpStatus,expected);assert.equal(await stored(error),expected?'meta: analysis request failed with 503.':'meta: analysis request failed.');mock.mock.restore();
+  assert.ok(error instanceof MetaApiError);assert.equal(error.httpStatus,expected);assert.equal(await stored(error),expected?'meta: analysis request failed with 503.':'meta: analysis request failed (transport).');mock.mock.restore();
  }
 });
 
