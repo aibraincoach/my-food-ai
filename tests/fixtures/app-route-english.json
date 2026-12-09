@@ -102,38 +102,43 @@
     },
     {
       "file": "src/app/api/saved/route.ts",
-      "site": 0,
+      "site": 1,
       "english": [
         "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/saved/route.ts",
-      "site": 2,
-      "english": [
-        "Saved meals could not be loaded."
-      ]
+      ],
+      "method": "GET"
     },
     {
       "file": "src/app/api/saved/route.ts",
       "site": 3,
       "english": [
-        "Sign in required."
-      ]
+        "Saved meals could not be loaded."
+      ],
+      "method": "GET"
     },
     {
       "file": "src/app/api/saved/route.ts",
-      "site": 4,
+      "site": 0,
+      "english": [
+        "Sign in required."
+      ],
+      "method": "POST"
+    },
+    {
+      "file": "src/app/api/saved/route.ts",
+      "site": 1,
       "english": [
         "Invalid meal."
-      ]
+      ],
+      "method": "POST"
     },
     {
       "file": "src/app/api/saved/route.ts",
-      "site": 6,
+      "site": 3,
       "english": [
         "The meal could not be saved."
-      ]
+      ],
+      "method": "POST"
     },
     {
       "file": "src/app/api/saved/[id]/route.ts",
@@ -1700,5 +1705,51 @@
       "src/app/api/saved/[id]/log/route.ts"
     ],
     "reason": "Required capture-zone refusal and approved staged-refusal copy; response English/site indices read from source."
+  },
+  "collectionPaginationUpdate": {
+    "base": "aff41906d185950cac89ad5d8a8f1b6e406a8556",
+    "reason": "Four new collection error sites are admitted explicitly. Saved legacy sites use method-local addresses after insertion of GET validation; their English is unchanged.",
+    "sites": [
+      {
+        "file": "src/app/api/profile/posts/route.ts",
+        "method": "GET",
+        "site": 0,
+        "status": 400,
+        "code": "error_0795a0b4a0a6",
+        "english": [
+          "The meal could not be saved."
+        ]
+      },
+      {
+        "file": "src/app/api/profile/posts/route.ts",
+        "method": "GET",
+        "site": 1,
+        "status": 401,
+        "code": "route_ac6a88b19530",
+        "english": [
+          "Sign in required."
+        ]
+      },
+      {
+        "file": "src/app/api/profile/posts/route.ts",
+        "method": "GET",
+        "site": 3,
+        "status": 503,
+        "code": "error_0795a0b4a0a6",
+        "english": [
+          "The meal could not be saved."
+        ]
+      },
+      {
+        "file": "src/app/api/saved/route.ts",
+        "method": "GET",
+        "site": 0,
+        "status": 400,
+        "code": "error_0795a0b4a0a6",
+        "english": [
+          "The meal could not be saved."
+        ]
+      }
+    ]
   }
 }

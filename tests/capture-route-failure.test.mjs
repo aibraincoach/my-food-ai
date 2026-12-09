@@ -22,19 +22,29 @@ test('all app route response literals omit error fields; codes exist in both dic
   }
   function visit(n){if(ts.isCallExpression(n)&&/^(NextResponse|Response)\.json$/.test(n.expression.getText(ast))&&n.arguments[0])payload(n.arguments[0]);ts.forEachChild(n,visit);}visit(ast);
  }
- assert.equal(coded,273,'reviewed inventory including seven sharing/audience response literals');
+ assert.equal(coded,277,'reviewed inventory including seven sharing/audience and four collection-pagination response literals');
 });
 test('no production sentence-to-code classifier survives',()=>{
  assert.equal(fs.existsSync(new URL('src/lib/posts/capture-route-failure.ts',root)),false);
  for(const file of sourceFiles)assert.equal(fs.readFileSync(file,'utf8').includes('captureRouteMessageCode'),false);
 });
 
+function responseSites(file){
+ const source=fs.readFileSync(file,'utf8'),ast=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true),calls=[],methods=new Map();
+ function visit(n,method=null){
+  if(ts.isFunctionDeclaration(n)&&n.name&&['GET','POST','PATCH','PUT','DELETE'].includes(n.name.text))method=n.name.text;
+  if((ts.isCallExpression(n)&&/^(NextResponse|Response)\.json$/.test(n.expression.getText(ast)))||(ts.isNewExpression(n)&&n.expression.getText(ast)==='Response')){
+   calls.push(n);if(method){if(!methods.has(method))methods.set(method,[]);methods.get(method).push(n);}
+  }
+  ts.forEachChild(n,child=>visit(child,method));
+ }
+ visit(ast);return{ast,calls,methods};
+}
 test('every literal error response from main renders byte-identical English at the same HTTP site',()=>{
 const golden=JSON.parse(fs.readFileSync(new URL('./fixtures/app-route-english.json',import.meta.url))),en=JSON.parse(fs.readFileSync(new URL('../messages/en.json',import.meta.url)));let direct=0,unknown=[];
-for(const file of new Set(golden.rows.map(r=>r.file))){const source=fs.readFileSync(file,'utf8'),ast=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true),calls=[];
- function v(n){if((ts.isCallExpression(n)&&/^(NextResponse|Response)\.json$/.test(n.expression.getText(ast)))||(ts.isNewExpression(n)&&n.expression.getText(ast)==='Response'))calls.push(n);ts.forEachChild(n,v);}v(ast);
+for(const file of new Set(golden.rows.map(r=>r.file))){const {ast,calls,methods}=responseSites(file);
  function vals(n){if(!n)return[];if(ts.isStringLiteralLike(n))return[en.api[n.text]??en.capture[n.text]??n.text];if(ts.isConditionalExpression(n))return[...vals(n.whenTrue),...vals(n.whenFalse)];if(ts.isObjectLiteralExpression(n))return n.properties.flatMap(p=>ts.isPropertyAssignment(p)&&p.name.getText(ast)==='message_code'?vals(p.initializer):[]);return[];}
- for(const r of golden.rows.filter(r=>r.file===file)){const n=calls[r.site],lines=vals(n?.arguments?.[0]);const diagnosticFallback=(file==='src/app/api/posts/[id]/media/route.ts'&&r.site===7);
+ for(const r of golden.rows.filter(r=>r.file===file)){const n=(r.method?methods.get(r.method):calls)?.[r.site],lines=vals(n?.arguments?.[0]);const diagnosticFallback=(file==='src/app/api/posts/[id]/media/route.ts'&&r.site===7);
  if(diagnosticFallback){assert.deepEqual(lines,['Something went wrong. Try again.',...r.english],file+': unknown SDK exceptions retain the former classifier neutral output');direct++;}
  else if(file==='src/app/api/posts/[id]/media/route.ts'&&r.site===12){
   assert.equal(n.arguments[0].getText(ast),"{message_code:error.code==='PT409'?'lastFoodPhotoRemovalRefused':'route_0c82f1c92275'}");
@@ -45,4 +55,18 @@ for(const file of new Set(golden.rows.map(r=>r.file))){const source=fs.readFileS
  }
  else if(JSON.stringify(lines)===JSON.stringify(r.english))direct++;else unknown.push({...r,now:lines,expr:n?.arguments?.[0]?.getText(ast)});}
 }assert.equal(golden.rows.length,238);assert.deepEqual(unknown,[]);assert.equal(direct,238);
+});
+
+
+test('four added collection error sites retain their explicit method, status, code and English contracts',()=>{
+ const admitted=JSON.parse(fs.readFileSync(new URL('./fixtures/app-route-english.json',import.meta.url))).collectionPaginationUpdate.sites;
+ const en=JSON.parse(fs.readFileSync(new URL('../messages/en.json',import.meta.url)));
+ assert.equal(admitted.length,4);assert.equal(new Set(admitted.map(r=>[r.file,r.method,r.site].join(':'))).size,4);
+ for(const r of admitted){
+  const {ast,methods}=responseSites(r.file),call=methods.get(r.method)?.[r.site];assert.ok(call,r.file+': '+r.method+' '+r.site);
+  const code=call.arguments[0].properties.find(p=>ts.isPropertyAssignment(p)&&p.name.getText(ast)==='message_code');
+  assert.ok(code&&ts.isStringLiteralLike(code.initializer));assert.equal(code.initializer.text,r.code);
+  const status=call.arguments[1].properties.find(p=>ts.isPropertyAssignment(p)&&p.name.getText(ast)==='status');assert.equal(Number(status.initializer.getText(ast)),r.status);
+  assert.deepEqual([en.api[r.code]??en.capture[r.code]],r.english);
+ }
 });
