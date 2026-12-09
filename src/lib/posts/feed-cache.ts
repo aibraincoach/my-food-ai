@@ -1,3 +1,4 @@
+import {versionedPublicPhotoUrl} from './versioned-public-photo-url';
 import type { FeedPost } from "./feed";
 import {isSignedMediaUrl} from '@/lib/media/store/signed-url';
 
@@ -31,7 +32,10 @@ function validPost(value: unknown): value is FeedPost {
 // Stored card pixels are never a human image source. Keep only their live-card metadata.
 // Signed photographs from an older cache still respect their expiry.
 function withLiveSlides(post: FeedPost, savedAt: number, now: number): FeedPost {
-  const normalized=post.slides.map(slide=>slide.kind==='card'&&slide.url!==''?{...slide,url:''}:slide);
+  const normalized=post.slides.map(slide=>{
+    const url=slide.kind==='card'?'':versionedPublicPhotoUrl(slide.url);
+    return url===slide.url?slide:{...slide,url};
+  });
   const slides = normalized.filter(slide => {
     if (!isSignedMediaUrl(slide.url)) return true;
     try {

@@ -79,3 +79,13 @@ test('a cached card-only post never exposes a photograph URL and stays stable wh
  assert.equal(expired.posts[0].photoUrl,null);
  assert.equal(readFeedCache('expiry-later',now+4*60_000),expired);
 });
+
+test('cached legacy public photo addresses migrate to the current version without changing secret or identity',()=>{
+ clearFeedCache();
+ const old='/p/11111111-1111-4111-8111-111111111111_0123456789abcdef0123456789abcdef_1080.webp';
+ writeFeedCache('legacy-public',{posts:[{...post('meal'),photoUrl:old,slides:[{id:'photo',kind:'photo',url:old}]}],savedAt:now});
+ const value=readFeedCache('legacy-public',now);
+ assert.equal(value.posts[0].photoUrl,old.replace('_1080.webp','_v2_1080.webp'));
+ assert.equal(value.posts[0].slides[0].id,'photo');
+ assert.equal(value,readFeedCache('legacy-public',now),'normalized snapshot stays stable');
+});

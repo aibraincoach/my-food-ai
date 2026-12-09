@@ -1,4 +1,5 @@
 import 'server-only';
+import {versionedPublicPhotoUrl} from '@/lib/posts/versioned-public-photo-url';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {toFeedItems} from '@/lib/posts/feed';
 import type {SharedCard} from './read';
@@ -15,6 +16,6 @@ export async function readPublicMeals(db:SupabaseClient,ids:readonly string[]):P
  if(!Array.isArray(data)||data.length>ids.length)throw new Error('Invalid public meal response');
  return (data as SharedCard[]).map(card=>{
   if(!requested.includes(card.id)||card.visibility!=='everyone')throw new Error('Invalid public meal response');
-  return {...card,items:toFeedItems(card.items).map(item=>({...item,micronutrients:item.micronutrients??[]}))};
+  return {...card,photos:card.photos.map(photo=>({...photo,url:versionedPublicPhotoUrl(photo.url)})),items:toFeedItems(card.items).map(item=>({...item,micronutrients:item.micronutrients??[]}))};
  });
 }
