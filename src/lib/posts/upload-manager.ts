@@ -1,4 +1,6 @@
 'use client';
+import {ensurePublicAudienceNotice,showPublicAudienceNotice} from '@/lib/social/public-audience-notice';
+import type {MealVisibility} from '@/lib/social/visibility';
 import {abortSignals} from '@/lib/cancellation';
 import {CaptureFailureError,failureFromResponse,isPhotoPreparationFailure,type CaptureFailure} from './capture-failure';
 import type {TileDrinkRequest} from './drink-request';
@@ -82,7 +84,7 @@ export class UploadManager {
     private initializing: Promise<void> | null = null;
     private ownerEpoch = 0;
     private ownerPending: Promise<string> | null = null;
-    constructor(private store = uploadStore, private makeDraft = () => new PostUploadDraft(), private delay = pause, private foodRequest: typeof fetch = (...args) => fetch(...args), private readOwner: () => Promise<string | null> = async () => (await createClient().auth.getSession()).data.session?.user.id ?? null, private encodeShot = reencodeShot, private report: (row: UploadFailure) => Promise<void> = reportUploadFailure) { }
+    constructor(private store = uploadStore, private makeDraft = () => new PostUploadDraft(), private delay = pause, private foodRequest: typeof fetch = (...args) => fetch(...args), private readOwner: () => Promise<string | null> = async () => (await createClient().auth.getSession()).data.session?.user.id ?? null, private encodeShot = reencodeShot, private report: (row: UploadFailure) => Promise<void> = reportUploadFailure, private beforePublish:(audience:MealVisibility|null)=>Promise<void>=async audience=>{try{await ensurePublicAudienceNotice(audience,showPublicAudienceNotice);}catch{throw new CaptureFailureError({code:'serverFailed'});}}) { }
     private resolveOwner(): Promise<string> {
         if (this.ownerId) return Promise.resolve(this.ownerId);
         if (this.ownerPending) return this.ownerPending;
@@ -234,6 +236,7 @@ export class UploadManager {
             if(!user)throw new CaptureFailureError({code:'error_59ce9fa6e753'});
             this.ownerId=user.id;
         }
+        await this.beforePublish(null);
         let entry=stagedId?this.entries.get(stagedId):undefined;
         if(entry&&(entry.finished||entry.data.posted||entry.data.ownerId!==this.ownerId||!this.sameFiles(entry,files)))entry=undefined;
         if(!entry){
@@ -252,6 +255,7 @@ export class UploadManager {
     }
     async postCaption(caption:string,eatenAt:string){
         if(!this.ownerId){const {data:{user}}=await createClient().auth.getUser();if(!user)throw new CaptureFailureError({code:'error_844d05ae458e'});this.ownerId=user.id;}
+        await this.beforePublish(null);
         const now=Date.now(),id=crypto.randomUUID();
         const entry=this.make({operationId:id,ownerId:this.ownerId,createdAt:now,reservedAt:now,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,caption,eatenAt,location:null,options:{},files:[],snapshot:null,posted:true,state:'uploading',sent:0,total:0});
         this.entries.set(id,entry);try{await this.persist(entry);}catch(error){entry.deleted=true;this.entries.delete(id);throw error;}
@@ -261,6 +265,7 @@ export class UploadManager {
     async postDrink(drink:TileDrinkRequest,label:string){
         drink={...drink};
         if(!this.ownerId){const {data:{user}}=await createClient().auth.getUser();if(!user)throw new CaptureFailureError({code:'error_8b51f31b2473'});this.ownerId=user.id;}
+        await this.beforePublish(null);
         const now=Date.now(),id=crypto.randomUUID();
         const entry=this.make({operationId:id,ownerId:this.ownerId,createdAt:now,reservedAt:now,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,caption:label,eatenAt:drink.eaten_at,location:null,options:{},files:[],snapshot:null,posted:true,drink,state:'uploading',sent:0,total:0});
         this.entries.set(id,entry);await this.persist(entry);
@@ -277,6 +282,7 @@ export class UploadManager {
     async postCopy(copy:CopyRequest,label:string) {
         copy={...copy};
         if(!this.ownerId){const {data:{user}}=await createClient().auth.getUser();if(!user)throw new CaptureFailureError({code:'error_2c1ec80621be'});this.ownerId=user.id;}
+        await this.beforePublish(null);
         const now=Date.now(),id=crypto.randomUUID();
         const entry=this.make({operationId:id,ownerId:this.ownerId,createdAt:now,reservedAt:now,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,caption:label,eatenAt:copy.eatenAt,location:null,options:{},files:[],snapshot:null,posted:true,copy,state:'uploading',sent:0,total:0});
         this.entries.set(id,entry);
@@ -339,6 +345,8 @@ export class UploadManager {
         const entry = this.entries.get(id);
         if (!entry || entry.deleted) return false;
         if (entry.finished) return Boolean(entry.data.resultPostId);
+        await this.beforePublish(entry.data.options?.audience??null);
+        if(entry.deleted||entry.finished)return Boolean(entry.data.resultPostId);
         entry.data.posted = true;
         this.notify(entry, 'upload-started');
         if (entry.active)

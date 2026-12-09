@@ -31,6 +31,8 @@ export function inertOutside(portal: HTMLElement): () => void {
 }
 
 const focusScopes: {panel:HTMLElement}[] = [];
+/** Current modal surface for an announcement that must remain inside its inert boundary. */
+export function activeModalPanel():HTMLElement|null{return [...focusScopes].reverse().find(scope=>scope.panel.isConnected)?.panel??null;}
 const controlSelector = 'button:not(:disabled),a[href],input:not(:disabled):not([type="file"]),textarea:not(:disabled),select:not(:disabled),summary,[tabindex]';
 function available(element: HTMLElement | null): element is HTMLElement {
   return Boolean(element?.isConnected && !element.closest('[inert],[hidden]') &&

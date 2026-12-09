@@ -1,0 +1,37 @@
+import 'server-only';
+import type {SupabaseClient} from '@supabase/supabase-js';
+import {parseFeedCursor,validTimestamp} from '@/lib/posts/feed-cursor';
+import {readPublicMeals} from './public-read';
+import type {SharedCard} from './read';
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+type PublicCursor={excluded:string[];before:{id:string;eaten_at:string}|null};
+export function parsePublicCursor(value:string):PublicCursor{
+ try{if(value.length>2048||!/^[A-Za-z0-9_-]+$/.test(value))throw Error();const cursor=JSON.parse(atob(value.replace(/-/g,'+').replace(/_/g,'/'))) as PublicCursor;
+  if(!cursor||!Array.isArray(cursor.excluded)||cursor.excluded.length>12||cursor.excluded.some(id=>typeof id!=='string'||!UUID.test(id))||new Set(cursor.excluded).size!==cursor.excluded.length)throw Error();
+  if(cursor.before!==null)parseFeedCursor(btoa(JSON.stringify(cursor.before)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''));
+  return{excluded:cursor.excluded,before:cursor.before};
+ }catch{throw Error('Invalid public cursor.');}
+}
+const encodePublicCursor=(cursor:PublicCursor)=>btoa(JSON.stringify(cursor)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+export type PublicFeedPage={cards:SharedCard[];next:string|null};
+/** IDs first, then the existing current-visibility public projection. */
+export async function readPublicFeed(db:SupabaseClient,before:string|null=null):Promise<PublicFeedPage>{
+ const cursor=before?parsePublicCursor(before):null;
+ const {data,error}=await db.rpc('public_meal_ids',{p_before_eaten:cursor?.before?.eaten_at??null,p_before_id:cursor?.before?.id??null,p_limit:12,p_excluded_ids:cursor?.excluded??null});
+ if(error)throw Error('Public meals could not be read.');
+ if(!Array.isArray(data)||data.length>12||data.some(row=>!row||!UUID.test(row.id)||!validTimestamp(row.eaten_at)||typeof row.has_more!=='boolean')||new Set(data.map(row=>row.id)).size!==data.length)throw Error('Invalid public meal page');
+ const selected=data as {id:string;eaten_at:string;has_more:boolean}[];
+ const cards=await readPublicMeals(db,selected.map(row=>row.id));
+ const byId=new Map(cards.map(card=>[card.id,card]));
+ const last=selected.at(-1);
+ // A meal hidden between the ID read and projection is omitted, never replaced
+ // by owner data. Cursor progress uses selected IDs even if a card disappeared.
+ return{cards:selected.flatMap(row=>byId.has(row.id)?[byId.get(row.id)!]:[]),next:last&&data[0]?.has_more?encodePublicCursor({excluded:cursor?.excluded??selected.map(row=>row.id),before:cursor?{id:last.id,eaten_at:last.eaten_at}:null}):null};
+}
+export type FollowSuggestion={handle:string;avatar_url:string|null;photo:SharedCard['photos'][number]};
+export async function readFollowSuggestions(db:SupabaseClient,shareCode:string|null=null):Promise<FollowSuggestion[]>{
+ const {data,error}=await db.rpc('public_follow_suggestions',{p_share_code:shareCode});
+ if(error)throw Error('Suggestions could not be read.');
+ if(!Array.isArray(data)||data.length>5||data.some(row=>!row||typeof row.handle!=='string'||!row.photo||typeof row.photo.url!=='string'))throw Error('Invalid suggestion response');
+ return data.map(({handle,avatar_url,photo})=>({handle,avatar_url,photo}));
+}
