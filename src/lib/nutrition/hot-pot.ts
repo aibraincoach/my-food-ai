@@ -37,7 +37,7 @@ export function countSharedItem(kind:'broth'|'sauce',context:PotContext):boolean
  const quantity=(group:string)=>'(?<'+group+'>\\d+(?:\\.\\d+)?)\\s*'+japaneseUnits;
  const japaneseItem='(?:'+quantity('before')+'\\s*の\\s*)?'+japaneseTarget+'\\s*(?:[をは]\\s*)?(?:(?:'+quantity('after')+'|少し|少量|全部|半分)\\s*)?(?:[をは]\\s*)?';
  const japaneseDirective=new RegExp(japaneseItem+'(?:飲んだ|飲みました|飲み切った|飲みきった|食べた|食べました|摂取した|摂取しました)(?!ら|り|こと|つもり|わけ|か|[?？])','gi');
- const japaneseExcluded=new RegExp(japaneseItem+'(?:飲まなかった|飲まない|飲んでいない|飲んでません|飲みません|食べなかった|食べない|食べていない|食べてません|食べません|摂取しなかった|摂取しない|摂取していない|摂取してません|摂取しません)','i');
+ const japaneseExcluded=new RegExp(japaneseItem+'(?:飲まなかった|飲まない|飲んでいない|飲んでいません|飲んでません|飲みません|食べなかった|食べない|食べていない|食べていません|食べてません|食べません|摂取しなかった|摂取しない|摂取していない|摂取していません|摂取してません|摂取しません)','i');
  let counted=false;
  for(const text of[context.caption,...(context.corrections??[])]){
   const normalized=text.normalize('NFKC');

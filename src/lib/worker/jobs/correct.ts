@@ -172,7 +172,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
    const retained=counting?null:replaying&&region?.name===item.name?rescalePortionNutrition({...retainedNutrition(region),post_item_id:region.id},region.portion_grams,grams,region.portion_text,item.portion_text):region?.name===item.name?await resolvePortionNutrition(admin,postId!,region.id,item.name,grams,item.portion_text,signal):null;
    if(retained&&(!nutritionUnavailable(retained)||itemAppName({...retained,name:item.name})!==null))nutrition=retained;
    else {
-   const match=await matchFood(item.name,context.caption??'',signal,{approximate:true,allowVolume:!!enteredDrink,portionText:item.portion_text,mealNames:potContext.names});
+   const match=await matchFood(item.name,[potContext.caption,...potContext.corrections].join('\n'),signal,{approximate:true,allowVolume:!!enteredDrink,portionText:item.portion_text,mealNames:potContext.names});
    const n=enteredDrink&&match.food&&nutritionBasis(match.food)==='ml'?scaleNutrition(match.food,enteredDrink.ml,match.unavailable,'ml'):scaleNutrition(match.food,grams,match.unavailable);
    nutrition={calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,resolution:match.resolution??null,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:n.foodCategory ?? null};
    }
@@ -180,7 +180,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
   // Never replace a resolved drink with null macros because volume was sent
   // without a usable mass/basis. Keep the prior meal by failing before persist.
   if(enteredDrink&&nutritionUnavailable(nutrition))throw Error('drink_correction_not_exact');
-  return carryLeftovers({name:item.name,portion_text:item.portion_text,portion_grams:wineMl?item.portion_grams:grams,box:old?old.box:region?.box??null,mask_path:old?old.mask_path:region?.mask_path??null,supersedes:old?.id??region?.id??null,nutrition},items.find(prior=>prior.id===(old?.id??region?.id)),{reuseUnchanged:!counting});
+  return carryLeftovers({name:item.name,portion_text:item.portion_text,portion_grams:wineMl?item.portion_grams:grams,box:old?old.box:region?.box??null,mask_path:old?old.mask_path:region?.mask_path??null,supersedes:old?.id??region?.id??null,nutrition},items.find(prior=>prior.id===(old?.id??region?.id)),{reuseUnchanged:!counting&&!excluded});
  });
  // The model confirmed the exact typed values. These nutrients are user input,
  // not an estimated density or USDA caffeine; preserve that provenance.

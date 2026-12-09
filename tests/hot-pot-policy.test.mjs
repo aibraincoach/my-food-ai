@@ -4,7 +4,7 @@ import {drinksFromItems} from '../src/lib/intake/drinks-from-items.ts';
 import {itemWaterMl} from '../src/lib/intake/hydration.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {excludeSharedItem,sharedNutrition,sharedPotMarker,thinPotPortion,thinPotRecordReason,SHABU_SLICE_SOURCE} from '../src/lib/nutrition/hot-pot.ts';
+import {countSharedItem,excludeSharedItem,sharedNutrition,sharedPotMarker,thinPotPortion,thinPotRecordReason,SHABU_SLICE_SOURCE} from '../src/lib/nutrition/hot-pot.ts';
 import {sittingGroups} from '../src/lib/posts/sitting-groups.ts';
 import {dayReview} from '../src/lib/nutrition/day-review.ts';
 import {sumNutrition,nutritionGaps,sumMicronutrients} from '../src/lib/nutrition/totals.ts';
@@ -115,4 +115,9 @@ test('explicit quantity admissions are scoped to their target and later bilingua
   assert.equal(excludeSharedItem(name,{...context,corrections:[body,denial]}),true,denial);
  }
  for(const body of['I drank 0g of the broth','スープを0g飲んだ','0gのスープを飲んだ'])assert.equal(excludeSharedItem('Broth',{...context,corrections:[body]}),true,body);
+});
+
+for(const verb of ['飲んで','食べて','摂取して'])test('progressive polite denial clears earlier counted broth: '+verb,()=>{
+ const caption='Hot pot. スープを100g飲みました';
+ for(const suffix of ['いません','いませんでした'])assert.equal(countSharedItem('broth',{caption,names:['Broth'],corrections:['スープを100g'+verb+suffix]}),false);
 });
