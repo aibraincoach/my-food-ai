@@ -17,3 +17,9 @@ export async function saveFirstHandle(db: SupabaseClient, userId: string, value:
     return 'Your handle could not be saved. Try again.';
   }
 }
+
+export function firstHandleFailureKey(message:string):'handleLength'|'takenHandle'|'handleFailure'{
+ if(message===`Enter a handle of 1 to ${HANDLE_MAX_LENGTH} characters.`)return 'handleLength';
+ if(message==='That handle is taken. Choose another.')return 'takenHandle';
+ return 'handleFailure';
+}

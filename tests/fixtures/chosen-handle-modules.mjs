@@ -1,0 +1,10 @@
+import * as handle from '../../src/lib/auth/handle.ts';
+import * as firstProfile from '../../src/lib/auth/first-profile.ts';
+import * as initialProfile from '../../src/lib/auth/initial-profile.ts';
+
+// VM fixtures bind the production validator and profile writer together.
+export const chosenHandleModules = {
+  '@/lib/auth/handle': handle,
+  '@/lib/auth/first-profile': firstProfile,
+  '@/lib/auth/initial-profile': initialProfile,
+};

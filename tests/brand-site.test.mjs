@@ -1,3 +1,4 @@
+import {chosenHandleModules} from './fixtures/chosen-handle-modules.mjs';
 import * as cancellationModule from '../src/lib/cancellation.ts';
 import * as shareCapability from '../src/lib/sharing/capability.ts';
 import test from 'node:test';
@@ -6,6 +7,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import {APP_NAME,SITE_URL,publicAppUrl,brandMessages} from '../src/lib/brand.ts';
+import {ensureInitialProfile} from '../src/lib/auth/initial-profile.ts';
 import {authRedirectOrigin} from '../src/lib/auth/redirect-origin.ts';
 
 test('one brand authority supplies both languages without mutating source messages',()=>{
@@ -30,7 +32,7 @@ function actions(file,origin){
  const deps={
   'next-intl/server':{getTranslations:async()=>(key,values)=>key==='openAppForEmail'?'Open '+values.site+' and try again.':key},
   'next/headers':{headers:async()=>({get:()=>origin})},'next/navigation':{redirect},
-  '@/lib/brand':{SITE_URL},'@/lib/auth/redirect-origin':{authRedirectOrigin},
+  '@/lib/brand':{SITE_URL},'@/lib/auth/initial-profile':{ensureInitialProfile},'@/lib/auth/redirect-origin':{authRedirectOrigin},
   '@/lib/auth/pending-handle':{pendingHandle:()=>true},
   '@/lib/auth/end-session':{},'@/lib/auth/recovery-session':{},
   '@/lib/supabase/admin':{},
@@ -39,7 +41,7 @@ function actions(file,origin){
    resetPasswordForEmail:async(email,value)=>{calls.push(value.redirectTo);return{error:null};}
   }})}
  };
- vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/lib/auth/'+file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,AbortSignal,require:name=>{if(name==='@/lib/cancellation')return cancellationModule;assert.ok(name in deps,name);return deps[name];}});
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/lib/auth/'+file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,AbortSignal,require:name=>{if(name==='@/lib/cancellation')return cancellationModule;if(name in chosenHandleModules)return chosenHandleModules[name];assert.ok(name in deps,name);return deps[name];}});
  return{calls,exports};
 }
 test('actual signup and reset actions keep production host; forged Origin refuses without email',async()=>{
@@ -83,7 +85,7 @@ test('public auth pages ignore forged canonical path without doing Auth work',as
    '@supabase/ssr':{createServerClient:()=>assert.fail('Public metadata must not construct Auth')},
    'next/server':{NextResponse:{next:({request})=>({forwarded:request.headers})}}
   };
-  vm.runInNewContext(ts.transpileModule(middlewareSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,Headers,URL,require:name=>{if(name==='@/lib/cancellation')return cancellationModule;assert.ok(name in deps,name);return deps[name];}});
+  vm.runInNewContext(ts.transpileModule(middlewareSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,Headers,URL,require:name=>{if(name==='@/lib/cancellation')return cancellationModule;if(name in chosenHandleModules)return chosenHandleModules[name];assert.ok(name in deps,name);return deps[name];}});
   assert.ok(exports.config.matcher.includes(pathname),pathname+' must be matched');
   const response=await exports.middleware(request);assert.equal(response.forwarded.get('x-mfa-app-path'),pathname);assert.equal(response.forwarded.get('x-mfa-shell-locale'),pathname==='/welcome'?'ja':null);
   const layout={};

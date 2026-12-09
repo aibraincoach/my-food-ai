@@ -3,7 +3,9 @@ import {SITE_URL} from '@/lib/brand';
 import {getTranslations} from 'next-intl/server';
 import {headers} from 'next/headers';
 import {authRedirectOrigin} from '@/lib/auth/redirect-origin';
-import {pendingHandle} from '@/lib/auth/pending-handle';
+import {ensureInitialProfile,InitialProfileFailure} from '@/lib/auth/initial-profile';
+import {normalizeHandle} from '@/lib/auth/handle';
+import {firstHandleFailureKey} from '@/lib/auth/first-profile';
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -14,7 +16,7 @@ function fail(path: string, message: string): never {
   redirect(`${path}?error=${encodeURIComponent(message)}`);
 }
 
-export type SignUpState = {error:string|null;email:string;handle:string};
+export type SignUpState = {error:string|null;email:string;handle:string;handleError:string|null};
 type AuthMessageKey=keyof typeof import('../../../messages/en.json')['auth'];
 function signUpMessage(t:(key:AuthMessageKey)=>string,error:{code?:string;status?:number;message?:string}|null):string {
   if (error?.code==='captcha_failed' || error?.message?.toLowerCase().includes('captcha')) return t('completeCheck');
@@ -26,16 +28,17 @@ function signUpMessage(t:(key:AuthMessageKey)=>string,error:{code?:string;status
 export async function signUp(_previous:SignUpState, formData: FormData): Promise<SignUpState> {
   const t=await getTranslations('auth');
   const email = String(formData.get("email") ?? "");
-  const handle = String(formData.get("handle") ?? "").trim();
   const password = String(formData.get("password") ?? "");
-  const failure=(error:string):SignUpState=>({error,email,handle});
-  if (!pendingHandle(handle)) return failure(t('handleLength'));
+  const typedHandle = String(formData.get("handle") ?? "");
+  const handle=normalizeHandle(typedHandle);
+  const failure=(error:string,handleError:string|null=null):SignUpState=>({error:handleError?null:error,email,handle:typedHandle,handleError});
+  if(!handle)return failure(t('handleLength'),t('handleLength'));
   const origin = authRedirectOrigin((await headers()).get('origin'));
   if (!origin) return failure(t('openAppForEmail',{site:SITE_URL}));
   const captchaToken = formData.get("h-captcha-response");
   const options = {
-    data: {pending_handle: handle},
     emailRedirectTo: `${origin}/auth/callback`,
+    data: {pending_handle:handle},
     ...(typeof captchaToken === 'string' && captchaToken.trim() ? {captchaToken: captchaToken.trim()} : {}),
   };
   const supabase = await createClient();
@@ -44,7 +47,7 @@ export async function signUp(_previous:SignUpState, formData: FormData): Promise
     console.error("Sign-up failed:",error?.code??"no_user");
     return failure(signUpMessage(t,error));
   }
-  // Only email and handle return on failure. The typed password stays in the
+  // Only safe email and handle fields return on failure. The password stays in the
   // existing client input; it is never echoed, persisted or put in an address.
   if (!data.session) {
     return failure(t('confirmOrSignIn'));
@@ -64,21 +67,18 @@ export async function signUp(_previous:SignUpState, formData: FormData): Promise
   }
   let profileMessage: string | null = null;
   try {
-    const { error: profileError } = await createAdminClient().from("profiles").insert({ id: verifiedId, handle });
-    if (profileError) {
-      console.error("Sign-up profile failed:",profileError.code??"unknown");
-      profileMessage = profileError.code === "23505" ? t('takenHandle') : signUpMessage(t,null);
-    }
-  } catch {
+    await ensureInitialProfile(createAdminClient(),verifiedId,handle);
+  } catch (error) {
     console.error("Sign-up profile failed: request_failure");
-    profileMessage = signUpMessage(t,null);
+    profileMessage = t(firstHandleFailureKey(error instanceof InitialProfileFailure?error.message:''));
   }
   if (profileMessage) {
     // The returned Auth id is never permission to delete an account (#1302).
-    // Keep the account and use the existing signed-in profile recovery form.
-    fail("/choose-handle",profileMessage);
+    // Keep the verified session and open the existing signed-in recovery form.
+    // Returning signup state here strands an account that Auth already created.
+    redirect('/choose-handle?handle='+encodeURIComponent(handle)+'&error='+encodeURIComponent(profileMessage));
   }
-  redirect("/?view=mine");
+  redirect("/first-meal");
 }
 
 export async function signIn(formData: FormData): Promise<void> {
@@ -111,9 +111,7 @@ export async function chooseHandle(formData: FormData): Promise<void> {
   const {saveFirstHandle} = await import('@/lib/auth/first-profile');
   const message = await saveFirstHandle(createAdminClient(), user.id, String(formData.get('handle') ?? ''));
   if (message) {
-    const key=message==="Enter a handle of 1 to 80 characters."?'handleLength':message==="That handle is taken. Choose another."?'takenHandle':message==="Your handle could not be saved. Try again."?'handleFailure':null;
-    if(!key)throw new Error('Unknown handle error message.');
-    fail('/choose-handle',t(key));
+    redirect('/choose-handle?handle='+encodeURIComponent(String(formData.get('handle')??''))+'&error='+encodeURIComponent(t(firstHandleFailureKey(message))));
   }
   redirect('/');
 }

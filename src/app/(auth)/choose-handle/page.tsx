@@ -11,7 +11,7 @@ import {Button} from '@/components/ui/Button';
 import {AuthField} from '../_components/AuthField';
 import {AuthHeader,AuthErrorBanner,AuthBackRow} from '../_components/AuthPieces';
 
-type Props={searchParams:Promise<{error?:string}>};
+type Props={searchParams:Promise<{error?:string;handle?:string}>};
 export default function ChooseHandlePage(props:Props){
   return <Suspense fallback={null}><ChooseHandleContent {...props}/></Suspense>;
 }
@@ -21,8 +21,8 @@ async function ChooseHandleContent({searchParams}:Props){
   const supabase=await createClient();
   const {data:{user},error:identityError}=await supabase.auth.getUser();
   if(identityError||!user)redirect('/welcome');
-  const handle=pendingHandle(user.user_metadata?.pending_handle);
-  const {error}=await searchParams;
+  const {error,handle:typedHandle}=await searchParams;
+  const handle=pendingHandle(typedHandle??user.user_metadata?.pending_handle);
   const handleError=error&&(error===t('takenHandle')||error===t('handleLength'))?error:undefined;
   return <AuthShell>
     <AuthBackRow href="/welcome">{t('welcome')}</AuthBackRow>
