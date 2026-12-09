@@ -77,7 +77,7 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
       const excluded=rematch&&excludeSharedItem(item.name,potContext);
       if(excluded||portion.adjusted)await recordCall("fdc",{event:"hot_pot_rematch_policy",name:item.name,modelGrams:item.portion_grams},async()=>({excluded,...portion}),value=>({text:value}));
       if(excluded){
-        const candidates=historical.filter(row=>row.name===item.name&&row.portion_text===item.portion_text&&Number(row.portion_grams)===Number(item.portion_grams)).flatMap(row=>Array.isArray(row.item_nutrition)?row.item_nutrition:[row.item_nutrition]).filter(Boolean);
+        const candidates=historical.filter(row=>row.name===item.name&&row.portion_text===item.portion_text&&(row.portion_grams==null?item.portion_grams==null:item.portion_grams!=null&&Number(row.portion_grams)===Number(item.portion_grams))).flatMap(row=>Array.isArray(row.item_nutrition)?row.item_nutrition:[row.item_nutrition]).filter(Boolean);
         const original=prior??(candidates.length===1?candidates[0]:candidates.length?{source_ref:null,candidates}:null);
         return{post_item_id:item.id,...sharedNutrition(sharedPotKind(item.name)!,original),portion_grams:portion.grams};
       }
