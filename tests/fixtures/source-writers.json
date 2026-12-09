@@ -431,6 +431,11 @@
         "sha256": "b0f136347351ec999c9c8dec07cab8c0ebc19db1ea36da985db207dca0aaac6c"
       },
       {
+        "file": "supabase/migrations/0103_saved_copy_repair.sql",
+        "sourceRefLines": 2,
+        "sha256": "2f7a0a97b9191ba4a4ac11dc5e23fb5b7af0c829c711d9ce16ccdfd9172d1fdc"
+      },
+      {
         "file": "scripts/numbers/02-inventory.sql",
         "sourceRefLines": 14,
         "sha256": "ad7a619777562a48d90b1cac6093acc296bd8f858069e1e7f78944fbed7f49ff"

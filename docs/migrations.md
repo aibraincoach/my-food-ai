@@ -256,3 +256,23 @@ Extends the single removal rebuild entry point after 0090 and 0092. It calls 009
 Extends the 0088 intake constraint so an item-linked alcohol row may have a null amount, retaining independently measured caffeine without inventing alcohol or counting alcoholic liquid as water. Sheet alcohol still requires 1–500 g; the water and caffeine rules stay the same. No data is rewritten. Migration 0096 is reserved by the rematch PR; authored local replay includes 0097 after it.
 
 Apply before the #1508 app deployment, only after the planner confirms its snapshot/apply/read-back packet and the PM orders production. Snapshot the constraint definition and alcohol/total row counts; read back the new definition, nullable amount column and unchanged counts. Lock timeout is 1 second and statement timeout is 5 seconds. The down step restores the exact 0088 rule and refuses to run while any unknown alcohol row exists; it never deletes rows or invents a gram. Rollback needs its own order.
+
+## 0103 saved-copy repair — additive, pending rollout
+
+The standalone saved-copy repair commits prepared portion/nutrition updates and
+sheet-intake replacement under the copied post lock. Provider resolution remains
+outside SQL. Both new RPCs and the bounded repair receipt table are service-only.
+The complete current-item/nutrition snapshot plus eaten time and servings fences
+same-ID edits through an opaque SQL-issued version, preserving numeric precision
+across the JavaScript JSON roundtrip. An unchanged repaired state and identical original intent allow
+concurrent or lost-ack retries; a later edit, cancellation, or deleted post refuses
+repair. The existing pre-repair publication window remains; this change does not
+make initial saved-copy publication atomic with its provider-backed repair.
+
+Apply 0103 before the app caller switch, with separate production authorization.
+It changes no existing function or intake constraint. The old unknown-intake
+behavior is retained: remove only water/caffeine micros and portion estimates,
+without inventing intake. Existing zero-caffeine sheet refusal remains unchanged.
+Rollback requires app rollback first, then
+`supabase/rollbacks/0103_saved_copy_repair.down.sql`; dropping the new receipt table
+loses repair acknowledgements. Migration numbering must be rechecked at merge.
