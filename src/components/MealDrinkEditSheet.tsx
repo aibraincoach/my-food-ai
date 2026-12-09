@@ -8,7 +8,7 @@ import{drinkCorrectionSentence}from'@/lib/intake/meal-drink-correction';
 import{useApiFailureText}from'@/i18n/api-error-text';
 export default function MealDrinkEditSheet({postId,item,index,open,onClose,onSaved}:{postId:string;item:DetailItem;index:number;open:boolean;onClose:()=>void;onSaved:()=>void}){
  const t=useTranslations('postMenu'),apiError=useApiFailureText(),drink=drinksFromItems([item])[0];
- const[name,setName]=useState(item.name),[ml,setMl]=useState(drink?String(drink.ml):''),[caffeine,setCaffeine]=useState(drink?.caffeineUnknown?'':drink?String(drink.caffeineMg):''),[error,setError]=useState(''),[busy,setBusy]=useState(false),saving=useRef(false);
+ const[name,setName]=useState(item.name),[ml,setMl]=useState(drink?.ml==null?'':String(drink.ml)),[caffeine,setCaffeine]=useState(drink?.caffeineUnknown?'':drink?String(drink.caffeineMg):''),[error,setError]=useState(''),[busy,setBusy]=useState(false),saving=useRef(false);
  async function save(){if(saving.current)return;let text;try{if(caffeine==='')throw Error();text=drinkCorrectionSentence({index,previousName:item.name,name,ml:Number(ml),caffeineMg:Number(caffeine)});}catch{setError(t('drinkCorrectionRequired'));return;}
  saving.current=true;setBusy(true);setError('');try{const response=await fetch(`/api/posts/${postId}/comments`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});const result=await response.json();if(!response.ok){setError(apiError(result,'route_770fa8b158ed'));return;}onSaved();}catch{setError(t('itemSaveFailed'));}finally{saving.current=false;setBusy(false);}}
  return <Sheet modal open={open} onClose={()=>{if(!busy)onClose();}} label={t('editMealItem')}>

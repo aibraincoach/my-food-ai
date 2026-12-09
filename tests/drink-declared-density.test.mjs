@@ -7,7 +7,7 @@ test('coffee, espresso and cola tiles use their own captured volume weights',()=
  for(const [tile,ml,mg] of [[1,240,96],[1,350,140],[2,30,64],[2,60,127],[4,330,31],[4,500,47]])assert.equal(parseDrinkInput({tile,ml}).caffeineMg,mg,`${tile}/${ml}`);
 });
 test('a photo drink mass alone never becomes the same number of millilitres',()=>{
- assert.deepEqual(drinksFromItems([{id:'coffee',name:'Coffee',portion_grams:240,micronutrients:[{nutrientId:1057,value:96,basis:'portion'}]}]),[]);
+ const row=drinksFromItems([{id:'coffee',name:'Coffee',portion_grams:240,micronutrients:[{nutrientId:1057,value:96,basis:'portion'}]}])[0];assert.equal(row.ml,null);assert.equal(row.amount,96);
 });
 test('the separately declared brewed tea convention remains unchanged',()=>{
  for(const [id,mg] of [['tea-black',60],['tea-green',36],['tea-oolong',48]]){
@@ -103,6 +103,6 @@ for(const hasPortion of [true,false])test(`actual sync of a retained grams-only 
  let rows;
  const db={from(table){let key;const q={select(){return q;},eq(_column,value){key=value;return q;},order(){return q;},in(){return q;},abortSignal(){return q;},async maybeSingle(){assert.equal(table,'fdc_cache');assert.equal(key,`fdc-detail-v2:${food.fdcId}`);return{data:{response:{kind:'fdc-detail-v2',fdcId:food.fdcId,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(food)}},error:null};},then(fn){assert.ok(['current_post_items','item_nutrition'].includes(table));return Promise.resolve({data:table==='current_post_items'?[{id:'cola',name:'Cola',portion_grams:grams,portion_text:'one can',source:'model'}]:[nutrition],error:null}).then(fn);}};return q;},async rpc(name,args){assert.equal(name,'sync_item_drinks');rows=args.p_rows;return{error:null};}};
  await syncItemDrinks(db,'post');
- if(hasPortion){assert.equal(rows.length,1);assert.equal(rows[0].ml,330);assert.equal(rows[0].amount,31);}else assert.deepEqual(rows,[]);
+ if(hasPortion){assert.equal(rows.length,1);assert.equal(rows[0].ml,330);assert.equal(rows[0].amount,31);}else{assert.equal(rows.length,1);assert.equal(rows[0].ml,null);assert.equal(rows[0].amount,31);}
  assert.equal(nutrition.calories,42*(grams/100),'stored nutrition stays intact');
 });

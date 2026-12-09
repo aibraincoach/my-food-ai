@@ -1,5 +1,5 @@
 do $test$
-declare u uuid:=gen_random_uuid();p uuid:=gen_random_uuid();j uuid:=gen_random_uuid();i uuid:=gen_random_uuid();z uuid:=gen_random_uuid();tile uuid;tile_item uuid;tile_operation uuid:=gen_random_uuid();
+declare u uuid:=gen_random_uuid();p uuid:=gen_random_uuid();j uuid:=gen_random_uuid();i uuid:=gen_random_uuid();z uuid:=gen_random_uuid();tile uuid;tile_item uuid;tile_operation uuid:=gen_random_uuid();bad jsonb;
  e jsonb;n jsonb;q jsonb;mass numeric:=330/29.5735295625*30.7;
 begin
  insert into auth.users(id)values(u);insert into public.profiles(id,handle)values(u,'quantity-'||u);
@@ -35,6 +35,22 @@ begin
  q:=q||jsonb_build_array(jsonb_build_object('id',z,'portion_grams',0,'portion_text','0 g'));
  perform public.persist_recomputed_quantities(p,j,e,n,q);
  if (select portion_grams from public.post_items where id=z)<>0 or (select calories from public.item_nutrition where post_item_id=z)<>0 then raise exception 'Mixed zero-gram rematch was not preserved';end if;
+ -- Mixed dispatch keeps the original rematch nutrient validation domain.
+ for bad in select value from jsonb_array_elements(jsonb_build_array(
+  jsonb_set(n,'{0,calories}','-1'),jsonb_set(n,'{0,protein_g}','"NaN"'),
+  jsonb_set(n,'{0,micronutrients}','{"bad":true}'),
+  jsonb_set(n,'{0,micronutrients}','[{"nutrientId":1057,"value":-1}]'),
+  jsonb_set(n,'{0,micronutrients}','[{"nutrientId":1057,"amount":"Infinity"}]'))) loop
+  begin
+   perform public.persist_recomputed_quantities(p,j,e,bad,jsonb_set(q,'{0,portion_grams}','660'));
+   raise exception 'Invalid mixed nutrition was accepted';
+  exception when sqlstate '22023' then null;end;
+  if (select portion_grams from public.post_items where id=i)<>mass then raise exception 'Invalid mixed nutrition changed quantity';end if;
+ end loop;
+ begin
+  perform public.persist_recomputed_quantities(p,j,e,n,jsonb_set(q,'{0,portion_grams}','100001'));
+  raise exception 'Excessive mass was accepted';
+ exception when sqlstate '22023' then null;end;
  -- Native-ml nutrition explicitly clears a guessed mass. A following volume
  -- edit uses the stored330ml basis; it cannot inherit the old330g denominator.
  q:=jsonb_set(q,'{0,portion_grams}','null');
