@@ -1,4 +1,3 @@
-import {scaleNutrition} from '@/lib/fdc/nutrients';
 import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
 import {recordMetadata} from '@/lib/fdc/record-metadata';
 import {resolveWineNutrition} from './wine';
