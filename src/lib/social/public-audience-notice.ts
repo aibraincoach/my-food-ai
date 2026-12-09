@@ -2,6 +2,7 @@ import type {MealVisibility} from './visibility';
 import {abortSignals} from '@/lib/cancellation';
 /** A false return is a private audience, never a durable acknowledgement. */
 export async function ensurePublicAudienceNotice(audience:MealVisibility|null,show:(signal?:AbortSignal)=>void|Promise<void>,fetcher:typeof fetch=fetch,signal?:AbortSignal):Promise<boolean>{
+ if(audience!==null&&audience!=='everyone')return false;
  const read=abortSignals.scope(signal?[signal]:[],8000);
  let value:{needed?:unknown;acknowledged?:unknown};
  try{
