@@ -1,14 +1,15 @@
-import {versionedPublicPhotoUrl} from './versioned-public-photo-url';
 import type { FeedPost } from "./feed";
 import {isSignedMediaUrl} from '@/lib/media/store/signed-url';
 
 const PREFIX = "mfa-feed:";
+// Version2 retires public and private photo addresses from older snapshots.
+const CACHE_VERSION = 2;
 const RESET_KEY = "mfa-feed-reset";
 const CHANGE_EVENT = "mfa-feed-cache-changed";
 const MAX_POSTS = 6;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_BYTES = 1024 * 1024;
-type CachedFeed = { version: 1; userId: string; savedAt: number; posts: FeedPost[] };
+type CachedFeed = { version: 2; userId: string; savedAt: number; posts: FeedPost[] };
 const snapshots = new Map<string, { raw: string; value: CachedFeed }>();
 let generation = 0;
 
@@ -32,10 +33,7 @@ function validPost(value: unknown): value is FeedPost {
 // Stored card pixels are never a human image source. Keep only their live-card metadata.
 // Signed photographs from an older cache still respect their expiry.
 function withLiveSlides(post: FeedPost, savedAt: number, now: number): FeedPost {
-  const normalized=post.slides.map(slide=>{
-    const url=slide.kind==='card'?'':versionedPublicPhotoUrl(slide.url);
-    return url===slide.url?slide:{...slide,url};
-  });
+  const normalized=post.slides.map(slide=>slide.kind==='card'&&slide.url!==''?{...slide,url:''}:slide);
   const slides = normalized.filter(slide => {
     if (!isSignedMediaUrl(slide.url)) return true;
     try {
@@ -55,7 +53,7 @@ export function readFeedCache(userId: string, now = Date.now()): CachedFeed | nu
     if (!raw || raw.length > MAX_BYTES) return null;
     const prior = snapshots.get(userId);
     let value: CachedFeed = prior?.raw === raw ? prior.value : JSON.parse(raw);
-    if (value.version !== 1 || value.userId !== userId || !Number.isFinite(value.savedAt) ||
+    if (value.version !== CACHE_VERSION || value.userId !== userId || !Number.isFinite(value.savedAt) ||
       value.savedAt > now + 60_000 || now - value.savedAt > MAX_AGE_MS ||
       !Array.isArray(value.posts) || value.posts.length > MAX_POSTS || !value.posts.every(validPost)) return null;
     const posts = value.posts.map(post => withLiveSlides(post, value.savedAt, now));
@@ -67,7 +65,7 @@ export function readFeedCache(userId: string, now = Date.now()): CachedFeed | nu
 
 export function writeFeedCache(userId: string, { posts, savedAt }: { posts: FeedPost[]; savedAt: number }): void {
   try {
-    const value: CachedFeed = { version: 1, userId, savedAt, posts: posts.slice(0, MAX_POSTS) };
+    const value: CachedFeed = { version: CACHE_VERSION, userId, savedAt, posts: posts.slice(0, MAX_POSTS) };
     if (!value.posts.every(validPost)) return;
     const raw = JSON.stringify(value);
     if (raw.length > MAX_BYTES) return;

@@ -23,6 +23,16 @@ test('a photo address opens only with its secret, and never for a deleted meal',
   checked(await admin.from('posts').update({visibility:'everyone'}).eq('id',post));
   await refused(`${photo.id}_${photo.photo_secret}_640.webp`,'retired version cannot bypass the current route');
   const open=await get(good);assert.equal(open.status,200,'the right secret opens the photo without sign-in');assert.equal(open.headers.get('content-type'),'image/webp');assert.match(open.headers.get('cache-control'),/^public, /);
+  const meal=checked(await admin.from('posts').select('share_code').eq('id',post).single());
+  for(const page of ['/social/'+post,'/m/'+meal.share_code]){
+   const response=await fetch(origin+page,{signal:AbortSignal.timeout(30000)});assert.equal(response.status,200,'meal/share page loads');const html=await response.text();
+   for(const key of ['og:image','twitter:image']){
+    const tag=[...html.matchAll(/<meta\b[^>]*>/g)].map(match=>match[0]).find(tag=>tag.includes(`="${key}"`));assert.ok(tag,`${page} includes ${key}`);
+    const address=tag.match(/content="([^"]+)"/)?.[1];assert.ok(address);
+    const image=new URL(address);assert.equal(image.origin,origin,'local preview uses the configured app origin');assert.match(image.pathname,/_v2_1200\.webp$/);
+    const preview=await fetch(image,{signal:AbortSignal.timeout(30000)});assert.equal(preview.status,200,`${page} ${key} image loads`);assert.equal(preview.headers.get('content-type'),'image/webp');await preview.arrayBuffer();
+   }
+  }
   await refused(`${photo.id}_${'0'.repeat(32)}_v2_640.webp`,'a wrong secret is refused');
   await refused(`${photo.id}_${photo.photo_secret}_v2_700.webp`,'a width that is not offered is refused');
   await refused(good+'?x=1','an address with a query is refused');

@@ -4,8 +4,8 @@ import {createAdminClient} from '@/lib/supabase/admin';
 
 import {storedSharpPhoto} from '@/lib/posts/stored-photo';
 
-// A photo's permanent public address: /p/{photo id}_{secret}_v2_{width}.webp, width 320, 640, 1080, 1200 or 1600.
-// The secret on the photo's row is the only check, so the answer can be kept by the CDN.
+// Current versioned public address (retired forms return404): /p/{photo id}_{secret}_v2_{width}.webp, width 320, 640, 1080, 1200 or 1600.
+// Current Everyone visibility, deletion and the exact photo secret gate each uncached read.
 const FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})_([0-9a-f]{32})_v2_(320|640|1080|1200|1600)\.webp$/;
 const closed = {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'};
 const fail = (status: number) => new Response(null, {status, headers: closed});

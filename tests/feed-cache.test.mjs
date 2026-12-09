@@ -80,12 +80,8 @@ test('a cached card-only post never exposes a photograph URL and stays stable wh
  assert.equal(readFeedCache('expiry-later',now+4*60_000),expired);
 });
 
-test('cached legacy public photo addresses migrate to the current version without changing secret or identity',()=>{
- clearFeedCache();
- const old='/p/11111111-1111-4111-8111-111111111111_0123456789abcdef0123456789abcdef_1080.webp';
- writeFeedCache('legacy-public',{posts:[{...post('meal'),photoUrl:old,slides:[{id:'photo',kind:'photo',url:old}]}],savedAt:now});
- const value=readFeedCache('legacy-public',now);
- assert.equal(value.posts[0].photoUrl,old.replace('_1080.webp','_v2_1080.webp'));
- assert.equal(value.posts[0].slides[0].id,'photo');
- assert.equal(value,readFeedCache('legacy-public',now),'normalized snapshot stays stable');
+for(const url of ['/p/11111111-1111-4111-8111-111111111111_0123456789abcdef0123456789abcdef_1080.webp','/api/media/feed/owner/post/media/v2.webp'])test(`obsolete cached photo snapshot is dropped: ${url.startsWith('/p/')?'public':'private'}`,()=>{
+ clearFeedCache();entries.set('mfa-feed:old',JSON.stringify({version:1,userId:'old',savedAt:now,posts:[{...post('meal'),photoUrl:url,slides:[{kind:'photo',url}]}]}));
+ assert.equal(readFeedCache('old',now),null,'no old public or private address reaches a rendered snapshot');
+ writeFeedCache('old',{posts:[post('current')],savedAt:now});assert.equal(readFeedCache('old',now).posts[0].id,'current');
 });
