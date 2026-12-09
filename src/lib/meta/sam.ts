@@ -1,3 +1,4 @@
+import {APIError} from "openai";
 import { recordCall } from "@/lib/trace/record";
 // SAM 3.1 segmentation step (item 8). One streaming request with the
 // single concept "food item"; records parsed with @meta-sam/parser.
@@ -10,6 +11,7 @@ import {
 } from "@meta-sam/parser";
 import {
   MetaApiError,
+  httpMetaError,
   createMetaClient,
 } from "./client";
 
@@ -38,7 +40,9 @@ function toMetaApiError(error: unknown, fallback: string): MetaApiError {
       : 500;
   const message =
     error instanceof Error ? error.message : fallback;
-  return new MetaApiError(status, `sam: ${message}`);
+  return error instanceof APIError && typeof error.status === "number"
+    ? httpMetaError(error.status, `sam: ${message}`)
+    : new MetaApiError(status, `sam: ${message}`);
 }
 
 function identityNumber(identity: string): number | null {
