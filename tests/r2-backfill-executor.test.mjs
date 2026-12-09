@@ -14,7 +14,7 @@ function setup(entries=[entry(0)]){
  return{entries,options,events,journal,objects,certificates,set sourceBody(v){sourceBody=v;}};
 }
 test('copies exact bytes create-only, verifies and fences again before certification',async()=>{
- const f=setup(),r=await executeR2CopyBatch(f.entries,f.options);assert.deepEqual(r,{complete:true,certified:1,remaining:[]});assert.deepEqual(f.events,['fence:'+entry(0).path,'catalog:'+entry(0).path,'source:'+entry(0).path,'put:'+entry(0).path,'verify:'+entry(0).path,'verify:'+entry(0).path,'fence:'+entry(0).path,'certify:'+entry(0).path]);assert.deepEqual(f.journal.map(x=>x.state),['started','certified']);
+ const f=setup(),r=await executeR2CopyBatch(f.entries,f.options);assert.deepEqual(r,{complete:true,certified:1,remaining:[]});assert.deepEqual(f.events,['fence:'+entry(0).path,'catalog:'+entry(0).path,'source:'+entry(0).path,'put:'+entry(0).path,'verify:'+entry(0).path,'verify:'+entry(0).path,'fence:'+entry(0).path,'certify:'+entry(0).path,'catalog:'+entry(0).path]);assert.deepEqual(f.journal.map(x=>x.state),['started','certified']);
 });
 test('same bytes already in R2 reconcile; changed immutable destination stops before certification',async()=>{
  for(const equal of [true,false]){const f=setup();f.objects.set(entry(0).path,equal?body:new TextEncoder().encode('different'));const r=await executeR2CopyBatch(f.entries,f.options);assert.equal(r.complete,equal);assert.equal(f.certificates.size,equal?1:0);if(!equal)assert.equal(r.failure,'destination-conflict');assert.deepEqual(f.objects.get(entry(0).path),equal?body:new TextEncoder().encode('different'));}
@@ -73,3 +73,11 @@ test('real catalog adapter reconciles lost insert acknowledgement but refuses di
 test('real catalog read failure never becomes a certificate absence',async()=>{const f=dbCatalog(null,{failRead:true});await assert.rejects(f.catalog.read(entry(0).path,new AbortController().signal),/catalog-read-failed/);});
 
 test('matching destination bytes with different content metadata cannot certify',async()=>{const f=setup(),get=f.options.destination.get;let reads=0;f.options.destination.get=async(...args)=>{const r=await get(...args);if(++reads===2)r.data.headers.set('content-type','image/png');return r;};const r=await executeR2CopyBatch(f.entries,f.options);assert.equal(r.failure,'destination-metadata-conflict');assert.equal(f.certificates.size,0);});
+
+test('matching prior certificate revoked, changed or unreadable during final fence never reports certified',async()=>{
+ for(const fault of ['revoked','changed','unavailable']){
+  const f=setup(),e=entry(0);f.certificates.set(e.path,{path:e.path,bytes:e.bytes,sha256:e.sha256});f.objects.set(e.path,body);let fences=0;
+  f.options.fence=async()=>{if(++fences===2){if(fault==='revoked')f.certificates.delete(e.path);if(fault==='changed')f.certificates.set(e.path,{...e,sha256:'f'.repeat(64)});if(fault==='unavailable')f.options.catalog.read=async()=>{throw Error('catalog unavailable');};}};
+  const r=await executeR2CopyBatch(f.entries,f.options);assert.equal(r.complete,false);assert.equal(r.certified,0);assert.equal(f.events.some(x=>x.startsWith('certify:')),false);assert.equal(f.journal.some(x=>x.state==='certified'),false);if(fault==='revoked')assert.equal(f.certificates.has(e.path),false);
+ }
+});

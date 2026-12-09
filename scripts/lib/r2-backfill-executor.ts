@@ -110,6 +110,8 @@ export async function executeR2CopyBatch(entries:readonly CopyEntry[],options:{
    await metadata.data.body?.cancel();if(!metadataMatches)throw new BackfillRefusal('destination-metadata-conflict');
    signal.throwIfAborted();await options.fence(entry,signal);signal.throwIfAborted();
    if(!prior)await options.catalog.insert({path:entry.path,sha256:entry.sha256,bytes:entry.bytes},signal);
+   signal.throwIfAborted();const published=await options.catalog.read(entry.path,signal);
+   if(!published||!same(published,entry))throw new BackfillRefusal('certificate-final-readback-mismatch');
    signal.throwIfAborted();await options.record({path:entry.path,state:'certified'});certified++;
   }catch(error){
    const code=error instanceof BackfillRefusal?error.code:signal.aborted?'aborted':'operation-failed';
