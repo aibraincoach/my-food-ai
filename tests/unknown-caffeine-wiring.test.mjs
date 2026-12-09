@@ -1,3 +1,4 @@
+import * as nutritionTotals from '../src/lib/nutrition/totals.ts';
 import * as cancellationModule from '../src/lib/cancellation.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -62,7 +63,7 @@ for(const locale of ['en','ja']) {
  });
  test('real StoryPlayer passes the localized unknown caffeine word in '+locale,()=>{
   const dependencies={
-   '@/lib/nutrition/totals':{nutritionGaps:()=>[],gapSentence:()=>''},
+   '@/lib/nutrition/totals':nutritionTotals,
    '@/components/LocalTime':{useDeviceTimeZone:()=> 'UTC'},'@/lib/time/local':{formatLocalTime:()=>''},
    'next/link':{default:'link'},'@/lib/theme/tokens':{tokens},
    '@/lib/posts/days':{dateInZone:()=> '2026-11-29',shiftDay:(day,delta)=>new Date(Date.parse(day+'T12:00:00Z')+delta*86400000).toISOString().slice(0,10)},

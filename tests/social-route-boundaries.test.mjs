@@ -1,3 +1,4 @@
+import * as nutritionTotals from '../src/lib/nutrition/totals.ts';
 import * as collectionCursor from '../src/lib/posts/collection-cursor.ts';
 import * as cancellationModule from '../src/lib/cancellation.ts';
 import * as mediaStore from '../src/lib/media/store/supabase-server.ts';
@@ -129,6 +130,7 @@ test('Meals to People and back searches the carried query once per mount without
   const hooks={useState(initial){const i=index++;cells[i]??={value:typeof initial==='function'?initial():initial};return[cells[i].value,value=>{cells[i].value=typeof value==='function'?value(cells[i].value):value}];},useRef(value){const i=index++;cells[i]??={current:value};return cells[i];},useCallback(fn,deps){const i=index++;if(changed(cells[i]?.deps,deps))cells[i]={value:fn,deps};return cells[i].value;},useEffect(fn,deps){const i=index++;if(changed(cells[i]?.deps,deps)){effects.push(()=>{cells[i]?.cleanup?.();cells[i]={deps,cleanup:fn()}});}}};
   const requireUI=name=>{
    if(name==='react')return hooks;if(name==='react/jsx-runtime')return jsx;
+   if(name==='@/lib/nutrition/totals')return nutritionTotals;
    if(name==='next-intl')return{useLocale:()=> 'en',useTranslations:namespace=>{if(!translations.has(namespace))translations.set(namespace,key=>namespace+'.'+key);return translations.get(namespace)}};
    if(name==='next/navigation')return{useRouter:()=>({push(){}})};
    if(name==='@/lib/theme/tokens')return{tokens:{spacing:{'icon-small':16,grid:4}}};
