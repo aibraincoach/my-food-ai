@@ -31,11 +31,11 @@ test('camera, staged pack and copied photos use identity URLs; a meal without me
 const routeSource=readFileSync(new URL('../src/lib/posts/feed-photo-response.ts',import.meta.url),'utf8');
 const compiled=ts.transpileModule(routeSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 function route({user={id:owner},row={storage_path:path,kind:'photo'},authThrows=false,transform=photo.resizeFeedPhoto,sourceFetch}={}) {
- const filters=[],calls={auth:0,select:0,fetch:0,sign:0};
+ const filters=[],calls={auth:0,select:0,fetch:0,sign:0,transformError:null};
  const query={select(){calls.select++;return this;},eq(k,v){filters.push([k,v]);return this;},async maybeSingle(){return {data:row,error:null};}};
  const db={auth:{async getUser(){calls.auth++;if(authThrows)throw Error('private diagnostic');return {data:{user},error:null};},async getSession(){if(authThrows)throw Error('private diagnostic');return {data:{session:user?{access_token:ownerToken,user}:null}};}},from(){return query;},storage:{from(){return {async createSignedUrl(){calls.sign++;return {data:{signedUrl:'https://storage.example/storage/v1/object/sign/media/owned'},error:null};}};}}};
  const exports={};
- vm.runInNewContext(compiled,{exports,require(name){if(name==='@/lib/cancellation')return cancellationModule;if(name==='@/lib/media/store/supabase-server')return mediaStore;if(name==='@/lib/supabase/server')return {createClient:async()=>db};if(name==='@/lib/posts/feed-photo')return {...photo,resizeFeedPhoto:transform};throw Error(name);},Response,Request,URL,AbortSignal,Uint8Array,process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://storage.example',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'offline'}},fetch:async(...args)=>{calls.fetch++;return sourceFetch(...args);}});
+ vm.runInNewContext(compiled,{exports,require(name){if(name==='@/lib/cancellation')return cancellationModule;if(name==='@/lib/media/store/supabase-server')return mediaStore;if(name==='@/lib/supabase/server')return {createClient:async()=>db};if(name==='@/lib/posts/feed-photo')return {...photo,resizeFeedPhoto:async(...args)=>{try{return await transform(...args);}catch(error){calls.transformError=error.message;throw error;}}};throw Error(name);},Response,Request,URL,AbortSignal,Uint8Array,process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://storage.example',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'offline'}},fetch:async(...args)=>{calls.fetch++;return sourceFetch(...args);}});
  return {get:async(params={owner,post,media},search='',requestHeaders={})=>exports.serveFeedPhoto(new Request(`https://app.example${smallFeedPhotoUrl(owner,post,media)}${search}`,{headers:requestHeaders}),{params:Promise.resolve(params)}),calls,filters};
 }
 
@@ -120,8 +120,10 @@ test('matching ETag revalidates ownership before 304 without varying immutable i
 test('v2 preserves dense-phone pixels under a new immutable identity and still verifies ownership',async()=>{
  const source=await sharp({create:{width:1440,height:1920,channels:3,background:'#a44c32'}}).jpeg().toBuffer();
  const r=route({sourceFetch:async()=>new Response(source)}),response=await r.get();
+ assert.equal(response.status,200,r.calls.transformError??'v2 photo route must succeed before decoding its image');
+ assert.equal(response.headers.get('content-type'),'image/webp');
  const info=await sharp(Buffer.from(await response.arrayBuffer())).metadata();
- assert.equal(response.status,200);assert.equal(info.width,1440);assert.equal(info.height,1920);
+ assert.equal(info.width,1440);assert.equal(info.height,1920);
  assert.equal(response.headers.get('etag'),`"${media}-v2"`);assert.match(smallFeedPhotoUrl(owner,post,media),/\/v2\.webp$/);
  const conditional=await r.get({owner,post,media},'',{'If-None-Match':`"${media}-v2"`});assert.equal(conditional.status,304);assert.equal(r.calls.select,2);assert.equal(r.calls.fetch,1);
  const denied=await route({user:{id:post}}).get();assert.equal(denied.status,404);
