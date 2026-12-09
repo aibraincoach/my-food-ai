@@ -30,7 +30,7 @@ function actions(file,origin){
  const deps={
   'next-intl/server':{getTranslations:async()=>(key,values)=>key==='openAppForEmail'?'Open '+values.site+' and try again.':key},
   'next/headers':{headers:async()=>({get:()=>origin})},'next/navigation':{redirect},
-  '@/lib/brand':{SITE_URL:'https://noexcusesfoodapp.tech'},'@/lib/auth/redirect-origin':{authRedirectOrigin},
+  '@/lib/brand':{SITE_URL},'@/lib/auth/redirect-origin':{authRedirectOrigin},
   '@/lib/auth/pending-handle':{pendingHandle:()=>true},
   '@/lib/auth/end-session':{},'@/lib/auth/recovery-session':{},
   '@/lib/supabase/admin':{},
