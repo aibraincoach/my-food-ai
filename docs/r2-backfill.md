@@ -1,6 +1,6 @@
 # Bounded R2 backfill
 
-The planner selects old referenced descriptors without starting a timer or a copy.
+The advisory planner selects old referenced descriptors within the same shared object and byte limits, preserving generation/content metadata. Zero-byte or oversized objects are reported as unsupported; overflow is deferred. It never verifies deployment or source immutability and starts no timer or copy.
 `executeR2CopyBatch` executes one explicit chunk of at most 25 objects, 20 MiB
 per object and 64 MiB total. Objects run serially. A five-minute admission
 budget aborts source reads and catalog operations and prevents another object
@@ -43,3 +43,8 @@ Unavailable inventory is never treated as unreferenced. No production operator
 has been executed, inventory collected, certificate issued or serving route
 activated by this code change. The same #1587 item retains that production work
 after the approved #1497 prerequisites; no extra stage row is needed.
+
+A Node operator imports this server-only module through the existing server resolver:
+`node --import ./scripts/lib/server-only.mjs --import tsx <operator.ts>`.
+Plain Node without that loader is unsupported. Catalog byte counts must be safe
+JSON integers; a stringified bigint is refused instead of silently coerced.

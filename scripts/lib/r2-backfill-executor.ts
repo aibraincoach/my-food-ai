@@ -3,11 +3,9 @@ import {createHash} from 'node:crypto';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {mirrorLoadedMedia} from '../../src/lib/media/store/dual-write';
 import {mediaPathAllowed, validMediaCacheControl, type MediaStore} from '../../src/lib/media/store/types';
-import {MAX_ORIGINAL_PHOTO_BYTES} from '../../src/lib/media/photo-limits';
+import {BACKFILL_OBJECT_LIMIT,BACKFILL_BYTE_LIMIT,BACKFILL_MAX_OBJECT_BYTES,BACKFILL_ADMISSION_MS} from './r2-backfill-limits.mjs';
+export {BACKFILL_OBJECT_LIMIT,BACKFILL_BYTE_LIMIT,BACKFILL_ADMISSION_MS} from './r2-backfill-limits.mjs';
 
-export const BACKFILL_OBJECT_LIMIT=25;
-export const BACKFILL_BYTE_LIMIT=64*1024*1024;
-export const BACKFILL_ADMISSION_MS=5*60*1000;
 export type CopyEntry={path:string;bytes:number;sha256:string;generation:string;contentType:string;cacheControl?:string};
 export type CopyCertificate=Pick<CopyEntry,'path'|'bytes'|'sha256'>;
 export type CopyOutcome={path:string;state:'started'|'certified'|'failed';code?:string};
@@ -29,7 +27,7 @@ export function r2CopyCatalog(db:SupabaseClient):CopyCatalog {
  const read:CopyCatalog['read']=async(path,signal)=>{
   const {data,error}=await db.from('media_r2_copy').select('path,bytes,sha256').eq('path',path).abortSignal(signal).maybeSingle();
   if(error)throw new BackfillRefusal('catalog-read-failed');
-  if(data!==null&&(!same(data,{path,bytes:data.bytes,sha256:data.sha256})||!Number.isSafeInteger(data.bytes)||data.bytes<1||!/^[a-f0-9]{64}$/.test(data.sha256)))throw new BackfillRefusal('invalid-certificate');
+  if(data!==null&&(data.path!==path||!Number.isSafeInteger(data.bytes)||data.bytes<1||!/^[a-f0-9]{64}$/.test(data.sha256)))throw new BackfillRefusal('invalid-certificate');
   return data;
  };
  return{read,async insert(copy,signal){
@@ -82,12 +80,12 @@ export async function executeR2CopyBatch(entries:readonly CopyEntry[],options:{
  record(outcome:CopyOutcome):Promise<void>;signal:AbortSignal;
 }):Promise<{complete:boolean;certified:number;remaining:string[];failure?:string}>{
  refuse(options.source.principal.kind==='service'&&options.destination.principal.kind==='service','service-principals-required');
- refuse(entries.length>0&&entries.length<=BACKFILL_OBJECT_LIMIT,'batch-object-limit');
+ refuse(entries.length<=BACKFILL_OBJECT_LIMIT,'batch-object-limit');
  let total=0;const paths=new Set<string>();
  // Validate the whole selected chunk before any network I/O or writes.
  for(const e of entries){
   refuse(mediaPathAllowed({kind:'service'},e.path)&&!e.path.includes('%')&&e.path.length<=1024&&!paths.has(e.path),'invalid-or-duplicate-path');paths.add(e.path);
-  refuse(Number.isSafeInteger(e.bytes)&&e.bytes>=1&&e.bytes<=MAX_ORIGINAL_PHOTO_BYTES,'unsupported-object-size');
+  refuse(Number.isSafeInteger(e.bytes)&&e.bytes>=1&&e.bytes<=BACKFILL_MAX_OBJECT_BYTES,'unsupported-object-size');
   refuse(/^[a-f0-9]{64}$/.test(e.sha256)&&typeof e.generation==='string'&&e.generation.length>0&&e.generation.length<=1024,'invalid-source-descriptor');
   refuse(typeof e.contentType==='string'&&/^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(e.contentType)&&validMediaCacheControl(e.cacheControl),'unsupported-source-metadata');
   total+=e.bytes;refuse(total<=BACKFILL_BYTE_LIMIT,'batch-byte-limit');

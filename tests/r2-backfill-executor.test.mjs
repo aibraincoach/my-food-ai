@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {executeR2CopyBatch,r2CopyCatalog} from '../scripts/lib/r2-backfill-executor.ts';
+import {planR2CopyBatch} from '../scripts/lib/r2-backfill-batch.mjs';
 import {MediaFailure} from '../src/lib/media/store/types.ts';
 const body=new TextEncoder().encode('original bytes');
 const entry=n=>({path:'owner/meal/'+n+'.jpg',bytes:body.length,sha256:createHash('sha256').update(body).digest('hex'),generation:'generation-1',contentType:'image/jpeg',cacheControl:'3600'});
@@ -38,7 +39,7 @@ test('stop on first failed object preserves completed prefix and remaining paths
  const f=setup([entry(0),entry(1),entry(2)]);f.options.fence=async e=>{if(e.path===entry(1).path)throw Error('conflict');};const r=await executeR2CopyBatch(f.entries,f.options);assert.equal(r.complete,false);assert.equal(r.certified,1);assert.deepEqual(r.remaining,[entry(1).path,entry(2).path]);assert.equal(f.journal.some(x=>x.path===entry(2).path),false);
 });
 test('whole chunk size/path/byte guards run before any I/O',async()=>{
- for(const rows of [[],Array.from({length:26},(_,i)=>entry(i)),[{...entry(0),bytes:0}],[{...entry(0),bytes:21*1024*1024}],[entry(0),entry(0)],[{...entry(0),path:'owner/../x'}],Array.from({length:4},(_,i)=>({...entry(i),bytes:20*1024*1024}))]){const f=setup(rows);await assert.rejects(executeR2CopyBatch(rows,f.options));assert.deepEqual(f.events,[]);}
+ for(const rows of [Array.from({length:26},(_,i)=>entry(i)),[{...entry(0),bytes:0}],[{...entry(0),bytes:21*1024*1024}],[entry(0),entry(0)],[{...entry(0),path:'owner/../x'}],Array.from({length:4},(_,i)=>({...entry(i),bytes:20*1024*1024}))]){const f=setup(rows);await assert.rejects(executeR2CopyBatch(rows,f.options));assert.deepEqual(f.events,[]);}
 });
 test('abort after destination write cannot publish certificate or move to next object',async()=>{
  const f=setup([entry(0),entry(1)]),controller=new AbortController(),put=f.options.destination.put;f.options.signal=controller.signal;f.options.destination.put=async(...args)=>{const r=await put(...args);controller.abort();return r;};const r=await executeR2CopyBatch(f.entries,f.options);assert.equal(r.failure,'aborted');assert.equal(f.certificates.size,0);assert.equal(f.objects.has(entry(1).path),false);
@@ -81,3 +82,11 @@ test('matching prior certificate revoked, changed or unreadable during final fen
   const r=await executeR2CopyBatch(f.entries,f.options);assert.equal(r.complete,false);assert.equal(r.certified,0);assert.equal(f.events.some(x=>x.startsWith('certify:')),false);assert.equal(f.journal.some(x=>x.state==='certified'),false);if(fault==='revoked')assert.equal(f.certificates.has(e.path),false);
  }
 });
+
+test('the actual executor accepts the planner-produced chunk and preserves its source descriptor',async()=>{
+ const f=setup(),now=Date.parse('2026-12-09T12:00Z');const plan=planR2CopyBatch(f.entries.map(e=>({...e,referenced:true,modifiedAt:'2026-12-08T00:00Z'})),{now,createOnlyDeployment:{revision:'a'.repeat(40),liveRevision:'a'.repeat(40),readyAt:'2026-12-08T00:00Z'}});
+ assert.equal((await executeR2CopyBatch(plan.copy,f.options)).complete,true);assert.equal(f.certificates.size,1);
+});
+
+test('empty planner output is a clean no-op with no I/O or journal writes',async()=>{const f=setup([]);assert.deepEqual(await executeR2CopyBatch([],f.options),{complete:true,certified:0,remaining:[]});assert.deepEqual(f.events,[]);assert.deepEqual(f.journal,[]);});
+test('certificate committed before a journal failure remains reconcilable without false completion',async()=>{const f=setup();f.options.record=async row=>{if(row.state==='certified')throw Error('disk full');f.journal.push(row);};const r=await executeR2CopyBatch(f.entries,f.options);assert.equal(r.complete,false);assert.equal(r.certified,0);assert.equal(f.certificates.size,1);assert.equal(f.journal.at(-1).state,'failed');});
