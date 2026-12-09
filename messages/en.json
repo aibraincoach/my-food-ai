@@ -702,6 +702,8 @@
         "everyone": "Everyone"
       },
       "audienceSaved": "Saved",
+      "audienceReadFailed": "Could not load the audience. Close and reopen this audience editor to try again.",
+      "audienceEditorSaveUnconfirmed": "The audience change could not be confirmed. Reopen this audience editor to check the saved audience.",
       "audienceFailed": "The audience change could not be confirmed. Reopen sharing to check the saved audience.",
       "makePublicTitle": "Make this meal public?",
       "makePublic": "Make public",

@@ -702,6 +702,8 @@
         "everyone": "全員"
       },
       "audienceSaved": "保存しました",
+      "audienceReadFailed": "公開範囲を読み込めませんでした。この公開範囲の編集画面を閉じて、開き直してください。",
+      "audienceEditorSaveUnconfirmed": "公開範囲の変更を確認できませんでした。この公開範囲の編集画面を開き直して、保存済みの設定を確認してください。",
       "audienceFailed": "公開範囲の変更を確認できませんでした。共有画面を開き直して保存済みの設定を確認してください。",
       "makePublicTitle": "この食事を公開しますか？",
       "makePublic": "公開する",

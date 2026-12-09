@@ -4,7 +4,7 @@ import * as visibility from '../src/lib/social/visibility.ts';
 import * as cancellation from '../src/lib/cancellation.ts';
 const actor='11111111-1111-4111-8111-111111111111',id='22222222-2222-4222-8222-222222222222';
 const source=path=>ts.transpileModule(readFileSync(new URL('../'+path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
-function fixture({status='queued',owner=actor,start='everyone',mode='normal'}={}){
+function fixture({status='queued',owner=actor,start='everyone',mode='normal',locale=null}={}){
  let value=start,tree,cells=[],index=0,dirty=false;const calls=[],updates=[],effects=[];
  const db={auth:{getUser:async()=>({data:{user:{id:actor}}})},from:table=>{assert.equal(table,'posts');const filters=[];let patch;const query={select:()=>query,eq:(key,v)=>{filters.push([key,v]);return query;},is:(key,v)=>{assert.equal(key,'deleted_at');assert.equal(v,null);return query;},update:v=>{patch=v;return query;},maybeSingle:async()=>{assert.ok(filters.some(([k,v])=>k==='id'&&v===id));assert.ok(filters.some(([k,v])=>k==='user_id'&&v===actor));if(owner!==actor)return{data:null,error:null};if(patch){value=patch.visibility;updates.push({status,value});}return{data:{id,visibility:value},error:null};}};return query;}};
  const route={};vm.runInNewContext(source('src/app/api/posts/[id]/visibility/route.ts'),{exports:route,Response,require:name=>{if(name==='@/lib/supabase/server')return{createClient:async()=>db};if(name==='@/lib/posts/items')return{isUuid:v=>v===id};if(name==='@/lib/social/visibility')return visibility;throw Error(name);}});
@@ -12,7 +12,7 @@ function fixture({status='queued',owner=actor,start='everyone',mode='normal'}={}
  const api={};const jsx=(type,props)=>({type,props});
  vm.runInNewContext(source('src/components/social/MealVisibilityControl.tsx'),{exports:api,fetch:async(url,init={})=>{const method=init.method??'GET';calls.push(method);const request=new Request('https://app.invalid'+url,{...init});const result=await route[method](request,{params:Promise.resolve({id})});if(method==='PATCH'&&mode==='lost')throw Error('lost response after commit');if(method==='PATCH'&&mode==='wrong')return Response.json({id:'other',visibility:value});return result;},require:name=>{
   if(name==='react')return hooks;if(name==='react/jsx-runtime')return{jsx,jsxs:jsx,Fragment:'fragment'};
-  if(name==='next-intl')return{useTranslations:namespace=>key=>namespace+'.'+key};
+  if(name==='next-intl')return{useTranslations:namespace=>key=>locale?namespace.split('.').reduce((v,k)=>v[k],JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8')))[key]:namespace+'.'+key};
   if(name==='next/navigation')return{useRouter:()=>({refresh(){}})};
   if(name==='@/components/ui/Icon')return{Icon:'Icon'};
   if(name==='./AudienceSheet')return{default:'AudienceSheet',AudienceIcon:'AudienceIcon'};
@@ -38,3 +38,10 @@ test('owner-only non-ready editor is mounted in the real detail and ready share 
  const detail=readFileSync(new URL('../src/components/PostDetail.tsx',import.meta.url),'utf8');assert.match(detail,/detail.post.user_id===userId&&detail.post.status!=='ready'&&<MealVisibilityControl/);
  const header=readFileSync(new URL('../src/components/PostDetailHeader.tsx',import.meta.url),'utf8');assert.match(header,/owner&&\(post\?\.status\?\?status\)==='ready'&&<MealShare owner/);
 });
+
+function renderedNodes(node){if(Array.isArray(node))return node.flatMap(renderedNodes);if(!node||typeof node!=='object')return[];if(node.type==='AudienceSheet'&&!node.props.open)return[];return[node,...renderedNodes(node.props?.children)];}
+for(const locale of ['en','ja']){
+ test(locale+' acknowledges only the exact saved receipt outside the closed sheet',async()=>{const f=fixture({locale});await f.open();assert.equal(renderedNodes(f.nodes()[0]).some(n=>n.props?.role==='status'),false);await f.choose('only_me');assert.equal(f.sheet().props.open,false);const status=renderedNodes(f.nodes()[0]).find(n=>n.props?.role==='status');assert.ok(status,'Saved must remain rendered after sheet close');const messages=JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8'));assert.equal(f.text(status),messages.post.share.audienceSaved);});
+ test(locale+' inspection refusal explains a read failure without claiming an uncertain write',async()=>{const f=fixture({locale,owner:'foreign'});await f.open();const alert=f.nodes().find(n=>n.props?.role==='alert');const messages=JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8'));assert.equal(f.text(alert),messages.post.share.audienceReadFailed);assert.deepEqual(f.calls,['GET']);assert.equal(f.sheet().props.disabled,true);});
+ test(locale+' uncertain receipt directs to this editor and never announces Saved',async()=>{const f=fixture({locale,mode:'lost'});await f.open();await f.choose('only_me');const alert=f.nodes().find(n=>n.props?.role==='alert');const messages=JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8'));assert.equal(f.text(alert),messages.post.share.audienceEditorSaveUnconfirmed);assert.equal(f.nodes().some(n=>n.props?.role==='status'),false);assert.equal(f.sheet().props.disabled,true);});
+}
