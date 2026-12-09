@@ -8,7 +8,8 @@ import * as leftovers from'../src/lib/pipeline/leftovers.ts';
 import {resolveNutritionItems}from'../src/lib/fdc/resolve-items.ts';
 import {nutritionUnavailable}from'../src/lib/nutrition/available.ts';
 import {readNeedsInput}from'../src/lib/pipeline/needs-input.ts';
-import {safeSummary}from'../src/lib/pipeline/wording.ts';
+import * as commentMessages from '../src/lib/posts/comment-message.ts';
+import {nutritionTranslator} from '../src/i18n/nutrition.ts';
 import {approximationLabels}from'../src/lib/fdc/approximation-metadata.ts';
 import {matchFood}from'../src/lib/fdc/match.ts';
 const food={fdcId:777,description:'Pork, loin, raw',dataType:'Foundation',foodNutrients:[{nutrientId:1008,value:100},{nutrientId:1003,value:10},{nutrientId:1004,value:2},{nutrientId:1005,value:0},{nutrientId:1079,value:0},{nutrientId:2000,value:0},{nutrientId:1093,value:5}].map(n=>({...n,nutrientName:'Fixture '+n.nutrientId,unitName:n.nutrientId===1008?'KCAL':'G'}))};
@@ -25,7 +26,7 @@ function harness(file,{caption='Hot pot',original=[],correction,resolveMatch,ret
   '@/lib/nutrition/portion':{resolvePortionNutrition:async()=>{if(retain)return retain();throw Error('Shared zero must not be retained when explicitly counted');}},
   '@/lib/meta/client':{createResponse:async()=>({status:'completed',outputText:JSON.stringify(correction)}),MetaApiError:class extends Error{}},
   './results-card':{renderResultsCard:async()=>false},'@/lib/intake/drinks-from-items':{syncItemDrinks:async()=>{}},
-  './wording':{safeSummary},'@/lib/pipeline/wording':{safeSummary},
+  '@/lib/posts/comment-message':commentMessages,
  };
  const exports={};
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
@@ -55,7 +56,7 @@ test('actual persist pipeline publishes zero shared rows,30g thin pork and one c
  await h.exports.persistAnalysis(h.db,{postId:'fixture',regions:[],captionOnly,summary:'model numbers ignored'});
  const persisted=h.writes.find(row=>row.name==='persist_analysis_with_facts').args;
  assert.equal(persisted.p_items.length,4);assert.equal(persisted.p_items[0].portion_grams,30);
- assert.equal(persisted.p_items[0].nutrition.calories,30);assert.equal(persisted.p_items[0].nutrition.record_description,food.description);assert.equal(persisted.p_items[0].nutrition.record_data_type,food.dataType);assert.match(persisted.p_summary,/Consumed: 30 kcal/);
+ assert.equal(persisted.p_items[0].nutrition.calories,30);assert.equal(persisted.p_items[0].nutrition.record_description,food.description);assert.equal(persisted.p_items[0].nutrition.record_data_type,food.dataType);assert.match(commentMessages.formatCommentMessage(persisted.p_message,nutritionTranslator('en'),'en'),/Consumed: 30 kcal/);
  for(const row of persisted.p_items.slice(1)){assert.equal(row.portion_text,'100 g');assert.equal(row.nutrition.calories,0);assert.ok(policy.sharedPotMarker(row.nutrition.source_ref));}
  assert.equal(policy.sharedPotMarker(persisted.p_items[1].nutrition.source_ref).original.source_ref,'777');
  assert.deepEqual(h.matches.map(v=>v.name),['Pork for shabu']);
