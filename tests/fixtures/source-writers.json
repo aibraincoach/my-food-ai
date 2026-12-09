@@ -254,6 +254,11 @@
         "expression": "item.nutrition.source_ref"
       },
       {
+        "file": "src/lib/posts/comment-message.ts",
+        "kind": "property",
+        "expression": "typeof a.sourceRef==='string'?a.sourceRef:null"
+      },
+      {
         "file": "src/lib/posts/items.ts",
         "kind": "property",
         "expression": "n.sourceRef"
@@ -287,6 +292,11 @@
         "file": "src/lib/worker/jobs/recompute.ts",
         "kind": "property",
         "expression": "n.sourceRef"
+      },
+      {
+        "file": "src/lib/worker/jobs/recompute.ts",
+        "kind": "property",
+        "expression": "item.source_ref"
       },
       {
         "file": "src/lib/worker/jobs/recompute.ts",
@@ -459,6 +469,11 @@
         "file": "supabase/migrations/0106_hot_pot_rematch.sql",
         "sourceRefLines": 3,
         "sha256": "3c66a606ae8e0991c3965ef646fe6dd07bc71c6a4d59ae044657ac99ecda48ac"
+      },
+      {
+        "file": "supabase/migrations/0107_structured_current_publication.sql",
+        "sourceRefLines": 1,
+        "sha256": "478a231bd2029634e28454d06863cf4bfb4c01070ef574f1e8f3993106df2e7b"
       },
       {
         "file": "scripts/numbers/02-inventory.sql",

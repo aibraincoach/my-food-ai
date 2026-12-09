@@ -99,7 +99,7 @@ test('card-only and sheet-drink-only pages retain the caption seed without reque
  ]){
   const exports={},imageReads=[];
   const jsx=(type,props)=>typeof type==='function'?type(props):({type,props});
-  vm.runInNewContext(compile(fn.getText(ast)+'\nexports.render=HomeFirstPhoto;'),{exports,require:()=>({jsx,jsxs:jsx}),connection:async()=>{},homeDeadline:read=>read,homeSeed:async()=>({zone:'UTC',page:{posts:[row]}}),cardMedia:cardMediaModule.cardMedia,getTranslations:async()=>key=>key,dateInZone:()=> '2026-11-03',DayHeader:()=>null,Link:({children})=>children,FirstPhoto:({url})=>{imageReads.push(url);return jsx('img',{src:url});}});
+  vm.runInNewContext(compile(fn.getText(ast)+'\nexports.render=HomeFirstPhoto;'),{exports,require:()=>({jsx,jsxs:jsx}),connection:async()=>{},homeDeadline:read=>read,homeSeed:async()=>({zone:'UTC',page:{posts:[row]}}),cardMedia:cardMediaModule.cardMedia,getTranslations:async()=>key=>key,dateInZone:()=> '2026-11-03',DayHeader:()=>null,Link:({children})=>children,LiveNutritionCard:props=>({type:'LiveNutritionCard',props}),FirstPhoto:({url})=>{imageReads.push(url);return jsx('img',{src:url});}});
   const tree=await exports.render(),walk=node=>Array.isArray(node)?node.flatMap(walk):node&&typeof node==='object'?[node,...walk(node.props?.children)]:[];
   assert.equal(tree.props['data-fast-feed-seed'],true);
   assert.equal(walk(tree).filter(node=>node.type==='img').length,0);

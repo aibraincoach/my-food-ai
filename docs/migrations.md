@@ -294,3 +294,5 @@ Apply only after chain A and the planner's exact-head review, with snapshot,
 read-back and restore. Restore is supabase/rollbacks/0106_hot_pot_rematch.down.sql;
 it checks the replaced bodies before restoring the exact 0090 fresh writer.
 The 24-post production rematch remains skipped; these changes do not authorize it.
+
+PR1392 uses provisional 0107_structured_current_publication.sql after main 0105 and PR1354’s 0106. Recheck the next free number before serialized merge/apply; these additive structured overloads delegate to the installed publication writers and do not replace the hot-pot writer helpers.
