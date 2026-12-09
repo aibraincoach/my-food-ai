@@ -66,7 +66,7 @@ begin
  payload:=jsonb_build_array(jsonb_build_object('name','Rice','portion_text','50 g','portion_grams',50,'supersedes',old_id,'nutrition',jsonb_build_object('calories',100)));
  begin
   perform persist_correction(p,j,array[]::uuid[],c.id,payload,'Changed rice.');raise exception 'stale snapshot accepted';
- exception when serialization_failure then null;end;
+ exception when sqlstate 'PT409' then if sqlerrm<>'Items changed during correction' then raise;end if;end;
  if not exists(select 1 from current_post_items where id=old_id)then raise exception 'failed transaction modified items';end if;
  if not persist_correction(p,j,array[old_id],c.id,payload,'Changed rice. Consumed 100 kcal.')then raise exception 'correction not applied';end if;
  if exists(select 1 from current_post_items where id=old_id)
@@ -90,7 +90,7 @@ begin
  update jobs set status='running',payload=jsonb_build_object('correction_from_sequence',1,'correction_pending_ids',jsonb_build_array(c.id)) where id=j3;
  begin
   perform persist_correction(p,j3,array[]::uuid[],c.id,'[]'::jsonb,'Stale');raise exception 'stale empty snapshot accepted';
- exception when serialization_failure then null;end;
+ exception when sqlstate 'PT409' then if sqlerrm<>'Correction progress changed during the model call' then raise;end if;end;
  if (select count(*) from post_comments where post_id=p and author='model')<>2 then raise exception 'stale transaction wrote reply';end if;
 end;$t$;
 do $t$declare p uuid;j uuid;begin
