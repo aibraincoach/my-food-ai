@@ -9,5 +9,5 @@ export function calendarDayValues(locale:Locale,date:string,day:MonthSummary['da
  return {date,hasDay:day?'yes':'no',count:day?.posts??0,
   hasPending:day?.pending?'yes':'no',unfinished:formatNumber(locale,day?.pending??0,{useGrouping:false}),
   hasIntake:day?.intake?'yes':'no',ready:day?.ready?'yes':'no',
-  kcal:formatEnergy(locale,day?.kcal),hasGap:gap?'yes':'no',gap};
+  kcal:day?.traceOnly?tn('trace'):formatEnergy(locale,day?.kcal),hasGap:gap?'yes':'no',gap};
 }

@@ -36,3 +36,10 @@ test('the database day and month projection carries trace-only and mixed-day rec
 test('a mixed contribution receipt clears traceOnly even when its measured contribution is zero',()=>{
  const receipt=dayPostReceipt('mixed',meal.eatenAt,[item,{...zero,name:'Measured zero'}]);assert.equal(receipt.traceOnly,undefined);assert.deepEqual(receipt.trace,['Fixture']);
 });
+
+for(const locale of ['en','ja'])test(locale+' calendar accessibility announces trace-only rather than measured zero',async()=>{
+ const {calendarDayValues}=await import('../src/i18n/days.ts');
+ const tn=nutritionTranslator(locale),values=calendarDayValues(locale,'2026-11-25',{day:'2026-11-25',kcal:0,posts:1,pending:0,intake:false,ready:true,trace:['Rice'],traceOnly:true},tn);
+ assert.equal(values.kcal,tn('trace'));
+ assert.equal(calendarDayValues(locale,'2026-11-25',{day:'2026-11-25',kcal:0,posts:1,ready:true},tn).kcal,'0');
+});

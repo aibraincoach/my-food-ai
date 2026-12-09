@@ -23,11 +23,11 @@ async function chooseMext(name:string,caption:string,candidates:MextRecord[],sig
  return choice as MextDecision;
 }
 export async function resolveFoodReference(admin:SupabaseClient,name:string,context:SourceContext,caption='',signal:AbortSignal=nutritionResolutionBudget(),options:{approximate?:boolean}={}):Promise<{reference:NutritionReference|null;unavailable:UnavailableReason|null;resolution:NutritionResolution|null}>{
- const mext=await matchMext(name,caption,context,{search:(ja,en)=>searchMextFoods(admin,ja,en,signal),choose:(n,c,foods)=>chooseMext(n,c,foods,signal)});
+ const lookup=()=>matchMext(name,caption,context,{search:(ja,en)=>searchMextFoods(admin,ja,en,signal),choose:(n,c,foods)=>chooseMext(n,c,foods,signal)});
+ const mext=context.kind==='usda-only'?await lookup():await recordCall('mext',{event:'food_resolution',name,matcherVersion:FOOD_MATCH_VERSION},lookup,
+  result=>({text:{source:result.food?'selected':'unavailable',step:result.step},referenceRef:result.food?mextSourceRef(result.food.foodNumber):null}),{model:null,host:'postgres'});
  if(mext.food){
   const food=mext.food;
-  await recordCall('mext',{event:'food_resolution',name,matcherVersion:FOOD_MATCH_VERSION},async()=>food,
-   selected=>({text:{source:'selected'},referenceRef:mextSourceRef(selected.foodNumber)}),{model:null,host:'postgres'});
   return {reference:{source:'mext',food},unavailable:null,resolution:selectedResolution(name,mextSourceRef(food.foodNumber))};
  }
  const result=await resolveFoodMatchDetailed(admin,name,caption,signal,{...options,...(mext.step?{sourceSteps:[mext.step]}:{})});

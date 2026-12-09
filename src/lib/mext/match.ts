@@ -1,5 +1,6 @@
 import type {FdcFood} from '../fdc/client';
-import type {MextRecord} from './record';
+import {mextFoodNumber,type MextRecord} from './record';
+import {resolutionTrusted} from '../nutrition/resolution';
 import {mextCandidateEligible} from './gate';
 
 const gated:unique symbol=Symbol('MEXT compatibility gate');
@@ -14,7 +15,7 @@ export type MextMatchDependencies={
   choose:(name:string,caption:string,candidates:MextRecord[])=>Promise<MextDecision>;
 };
 
-// This is the only constructor of a matchable MEXT reference. Search and model
+// Initial selection constructs a matchable MEXT reference after compatibility checks. Search and model
 // I/O are supplied by the server resolver; tests supply local scripted choices.
 export async function matchMext(name:string,caption:string,context:SourceContext,dependencies:MextMatchDependencies):Promise<MextMatch> {
   if(context.kind==='usda-only')return {food:null,step:null};
@@ -29,4 +30,13 @@ export async function matchMext(name:string,caption:string,context:SourceContext
   const selected=candidates.find(food=>food.foodNumber===choice.foodNumber);
   if(!selected?.nameEn)throw new Error('MEXT choice selected an ineligible reference.');
   return {food:{...selected,nameEn:selected.nameEn,[gated]:true,...(choice.closest?{approximation:{kind:'closest',basis:selected.nameEn}}:{})},step:null};
+}
+
+// An unchanged item with an exact current-version receipt already passed the
+// initial compatibility gate. Re-read its current joined catalog identity;
+// quantity edits do not make a new English-name/caption selection.
+export function retainedMextFood(reference:MextRecord,name:string,sourceRef:string,resolution:unknown,closest=false):MextFood {
+ if(reference.identityStatus!=='joined'||!reference.nameEn||reference.foodNumber!==mextFoodNumber(sourceRef)||!resolutionTrusted(resolution,name,sourceRef))
+  throw new Error('Stored MEXT reference is not trusted.');
+ return {...reference,nameEn:reference.nameEn,[gated]:true,...(closest?{approximation:{kind:'closest' as const,basis:reference.nameEn}}:{})};
 }
