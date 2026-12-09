@@ -14,9 +14,9 @@ test('actual copy routes deduplicate concurrent/retried copies, bind owners and 
  const selection=operation_id=>({operation_id,owner_id:user.id,eaten_at:when,time_zone:'Asia/Tokyo'}),postPath=`/api/posts/${source}/log-again`;
  try{
   checked(await admin.from('posts').insert({id:source,user_id:user.id,caption:'Copy route fixture',eaten_at:when,status:'ready',analysis_initialized_at:new Date().toISOString()}));
-  checked(await admin.from('post_items').insert({id:item,post_id:source,name:'Coffee fixture',portion_grams:240,portion_text:'240 ml',source:'user'}));
+  checked(await admin.from('post_items').insert({id:item,post_id:source,name:'Coffee, cup',portion_grams:240,portion_text:'240 ml',source:'user'}));
   checked(await admin.from('item_nutrition').insert({post_item_id:item,calories:2,protein_g:0,carbs_g:0,fat_g:0,micronutrients:[],source_ref:'copy-route-fixture'}));
-  checked(await admin.from('intake_logs').insert({post_id:source,user_id:user.id,kind:'caffeine',amount:95,ml:240,label:'Coffee fixture',logged_at:when}));
+  checked(await admin.from('intake_logs').insert({post_id:source,user_id:user.id,kind:'caffeine',amount:95,ml:240,label:'Coffee, cup',logged_at:when}));
   const snapshot=await request('/api/saved','POST',{post_id:source});assert.equal(snapshot.status,200);saved=snapshot.body.id;
   const duplicates=await Promise.all(Array.from({length:4},()=>request(postPath,'POST',selection(operations[0]))));assert.ok(duplicates.every(row=>row.status===200),JSON.stringify(duplicates));assert.equal(new Set(duplicates.map(row=>row.body.postId)).size,1);
   const first=duplicates[0].body.postId;assert.equal(checked(await admin.from('posts').select('id').eq('user_id',user.id).eq('source_post_id',source)).length,1);
