@@ -1,3 +1,4 @@
+import * as actionRowLayout from '../src/lib/ui/post-action-dots.ts';
 import * as cancellationModule from '../src/lib/cancellation.ts';
 import {threadVmRequire} from './fixtures/thread-vm-require.mjs';
 import {failureMessageKey} from '../src/lib/worker/failure-message.ts';
@@ -28,7 +29,7 @@ function mount(status,saved=false,locale="en"){
   const exports={};modules.set(name,exports);
   const source=readFileSync(new URL(`../src/components/${name}.tsx`,import.meta.url),'utf8');
   const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
-  vm.runInNewContext(code,{exports,setTimeout:()=>0,clearTimeout:()=>{},Date,Intl,Boolean,Array,CustomEvent,AbortSignal,window:events,require:threadVmRequire(id=>{if(id==='@/lib/cancellation')return cancellationModule;
+  vm.runInNewContext(code,{exports,setTimeout:()=>0,clearTimeout:()=>{},Date,Intl,Boolean,Array,CustomEvent,AbortSignal,window:events,require:threadVmRequire(id=>{if(id==='@/lib/ui/post-action-dots')return actionRowLayout;if(id==='@/lib/cancellation')return cancellationModule;
     if(id==='@/lib/worker/failure-message')return{failureMessageKey};
  if(id==='@/i18n/display-error')return displayErrors;
  if(id==='next-intl')return intl;

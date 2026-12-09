@@ -1,4 +1,5 @@
 'use client';
+import MealShare from '@/components/MealShare';
 import {useDetailSecondary} from '@/components/DetailSecondary';
 import {DisplayError} from '@/i18n/display-error';
 import {useApiFailureText} from '@/i18n/api-error-text';
@@ -67,7 +68,7 @@ function HeaderServings({postId,servings}:{postId:string;servings:number}) {
   </div>;
 }
 
-export default function PostDetailHeader({post,postId,caption,eatenAt,handle:providedHandle,gtin,rows,saved=false,status,readOnly:givenReadOnly=false,servings,showServings:givenShowServings=false}:{post?:FeedPost;postId:string;caption:string;eatenAt:string;handle?:string;gtin?:string|null;rows?:PostMenuRow[];saved?:boolean;status?:string;readOnly?:boolean;servings?:number;showServings?:boolean}) {
+export default function PostDetailHeader({owner=false,post,postId,caption,eatenAt,handle:providedHandle,gtin,rows,saved=false,status,readOnly:givenReadOnly=false,servings,showServings:givenShowServings=false}:{owner?:boolean;post?:FeedPost;postId:string;caption:string;eatenAt:string;handle?:string;gtin?:string|null;rows?:PostMenuRow[];saved?:boolean;status?:string;readOnly?:boolean;servings?:number;showServings?:boolean}) {
  const secondary=useDetailSecondary();
  const readOnly=secondary?secondary.data?.isDrink??true:givenReadOnly;
  const showServings=givenShowServings&&(!secondary||Boolean(secondary.data)&&!readOnly);
@@ -80,5 +81,6 @@ export default function PostDetailHeader({post,postId,caption,eatenAt,handle:pro
   <Avatar handle={handle} userId={author.userId} mediaId={author.avatarMediaId} sizePx={32} textClassName="text-avatar"/>
   <div className="min-w-0 flex-1"><div className="flex min-w-0 flex-wrap items-center gap-2"><p data-i18n-stored="handle" className="min-w-0 [overflow-wrap:break-word] text-handle">{handle}</p>{showServings&&servings!=null?<HeaderServings key={`${postId}:${servings}`} postId={postId} servings={servings}/>:null}</div><p className="text-label text-muted">{tm('dateTime',{date,time})}</p></div>
   <PostMenu postId={postId} caption={caption} eatenAt={eatenAt} gtin={gtin} rows={[...(status==='ready'&&!readOnly?[{label:t('addPhoto'),onSelect:()=>window.dispatchEvent(new CustomEvent('open-entry',{detail:{entry:'camera',forPost:postId,notEaten:false}}))}]:[]),{label:t('eatAgain'),onSelect:()=>window.dispatchEvent(new CustomEvent('log-again',{detail:{postId}}))},{label:saved?t('unsave'):t('saveMeal'),disabled:!saved&&(post?.status??status)!=='ready',onSelect:()=>window.dispatchEvent(new CustomEvent('save-meal',{detail:{postId}}))},...(rows??[]),{label:t('delete'),muted:true,onSelect:()=>window.dispatchEvent(new CustomEvent('delete-post',{detail:{id:postId,post}}))}]}/>
+  {owner&&(post?.status??status)==='ready'&&<MealShare owner postId={postId}/>}
  </div>;
 }

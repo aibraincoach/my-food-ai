@@ -1,7 +1,8 @@
 /* eslint-disable @next/next/no-img-element -- Private owner images bypass paid optimization. */
 "use client";
 import {MODAL_LAYER,openModalFocus,backdropDismiss,type FocusReturn} from '@/lib/ui/modal';
-import AudienceSheet,{AudienceIcon} from '@/components/social/AudienceSheet';
+import AudienceSheet from '@/components/social/AudienceSheet';
+import {captureAudience} from '@/lib/sharing/audience';
 import {isMealVisibility,type MealVisibility} from '@/lib/social/visibility';
 import {formatNumber} from '@/i18n/format';
 import {DisplayError} from '@/i18n/display-error';
@@ -87,7 +88,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const [saveAsMeal,setSaveAsMeal]=useState(resumed?.options.save_as_meal??false);
   const [audience,setAudience]=useState<MealVisibility|null>(resumed?.options.audience??null);
   const [defaultAudience,setDefaultAudience]=useState<MealVisibility|null>(null);
-  const effectiveAudience=audience??defaultAudience;
+  const effectiveAudience=captureAudience(audience,defaultAudience);
   const [audienceOpen,setAudienceOpen]=useState(false);
   const [modesHintVisible, setModesHintVisible] = useState(false);
   const [mode, setMode] = useState<CaptureMode>(initialMode);
@@ -633,10 +634,10 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const macros = (amount: number) => t('macroSummary',{calories:value("calories",amount),protein:value("protein_g",amount),carbs:value("carbs_g",amount),fat:value("fat_g",amount)});
 
 
-  const audienceSheet=<AudienceSheet open={audienceOpen} title={tsocial('mealVisibility')} value={audience??defaultAudience??'only_me'} onSelect={level=>{setAudience(level);setAudienceOpen(false);}} onClose={()=>setAudienceOpen(false)}/>;
+  const audienceSheet=<AudienceSheet open={audienceOpen&&effectiveAudience!==null} title={tsocial('reviewAudienceTitle')} value={audience??defaultAudience??'only_me'} onSelect={level=>{setAudience(level);setAudienceOpen(false);}} onClose={()=>setAudienceOpen(false)}/>;
 
   if(!forPost&&composer&&mode!=="barcode"&&barcodeState==="idle"&&labelState==="idle")return <div ref={captureDialogRef} tabIndex={-1} {...captureBackdrop} role="dialog" aria-modal="true" aria-labelledby="capture-title" className={`desktop-capture fixed inset-x-0 top-0 ${MODAL_LAYER} h-dvh overflow-hidden bg-surface`} style={viewport?{height:viewport.height,top:viewport.top}:undefined}>
-    <div className="desktop-capture-inner mx-auto h-full max-w-phone desktop:max-w-[760px]"><LightComposer cameraPreview={cameraPreview} upload={upload} shots={shots} caption={caption} setCaption={setCaption} index={photoIndex} setIndex={setPhotoIndex} notEaten={notEaten} setNotEaten={setNotEaten} when={when} setWhen={setWhen} locationEnabled={locationEnabled} setLocationEnabled={enableLocation} saveAsMeal={saveAsMeal} setSaveAsMeal={setSaveAsMeal} busy={posting||cameraBusy} error={error} pending={pendingCount} onBack={closeDraft} onPhoto={()=>{setSearchingFoods(false);setComposer(false);setMode("photo");setStream(null);}} onSearch={()=>setSearchingFoods(value=>!value)} onPost={()=>{void post();}} onRetryUpload={()=>{if(operationRef.current)uploadManager.retry(operationRef.current);}} storageFailureText={upload?.failureKind==='storage'?captureFailureText(upload.failure,tf)??null:null} onRemove={removeShot} onSavePhoto={phoneCamera?undefined:()=>{void savePhoto();}}
+    <div className="desktop-capture-inner mx-auto h-full max-w-phone desktop:max-w-[760px]"><LightComposer cameraPreview={cameraPreview} upload={upload} shots={shots} caption={caption} setCaption={setCaption} index={photoIndex} setIndex={setPhotoIndex} notEaten={notEaten} setNotEaten={setNotEaten} when={when} setWhen={setWhen} locationEnabled={locationEnabled} setLocationEnabled={enableLocation} saveAsMeal={saveAsMeal} setSaveAsMeal={setSaveAsMeal} busy={posting||cameraBusy} error={error} pending={pendingCount} onBack={closeDraft} onPhoto={()=>{setSearchingFoods(false);setComposer(false);setMode("photo");setStream(null);}} onSearch={()=>setSearchingFoods(value=>!value)} onPost={()=>{void post();}} onRetryUpload={()=>{if(operationRef.current)uploadManager.retry(operationRef.current);}} audienceSummary={<div className="border-b border-hairline py-3"><div className="flex min-h-tap items-center justify-between gap-3"><p className="text-detail">{effectiveAudience===null?tsocial('loading'):tsocial('reviewAudience',{level:tsocial(`levels.${effectiveAudience}`)})}</p><button type="button" disabled={posting||cameraBusy||effectiveAudience===null} onClick={()=>setAudienceOpen(true)} className="min-h-tap underline">{tsocial('changeAudience')}</button></div><p className="text-meta text-muted">{tsocial('defaultBody')}</p></div>} storageFailureText={upload?.failureKind==='storage'?captureFailureText(upload.failure,tf)??null:null} onRemove={removeShot} onSavePhoto={phoneCamera?undefined:()=>{void savePhoto();}}
       searchPanel={searchingFoods?<div className="px-inset"><FoodSearchPanel eatenAt={when===null?null:fromLocalInput(when)} disabled={posting} onQueued={()=>{if(operationRef.current)void uploadManager.remove(operationRef.current);onClose(true);}} onDescribe={text=>{if(text&&!caption.trim())setCaption(text);setSearchingFoods(false);setError(null);}} onError={setError}/></div>:null}>
       <input ref={galleryRef} type="file" accept="image/*" multiple className="hidden" onChange={event=>{void addFiles(event.target.files);event.target.value='';}}/>
     </LightComposer>{audienceSheet}<SavePhotoPrompt open={savePhotoUrl!==null} previewUrl={savePhotoUrl??""} onClose={()=>setSavePhotoUrl(null)}/></div>
@@ -644,7 +645,6 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
 
   return (
     <div ref={captureDialogRef} tabIndex={-1} {...captureBackdrop} role="dialog" aria-modal="true" aria-labelledby="capture-title" className={`desktop-capture fixed inset-x-0 top-0 ${MODAL_LAYER} h-dvh overflow-hidden bg-camera text-surface`} style={viewport ? { height: viewport.height, top: viewport.top } : undefined}>
-      {audienceSheet}
       <div data-round6-capture={!forPost||undefined} className="desktop-capture-inner desktop-camera-inner mx-auto flex h-full w-full max-w-phone flex-col desktop:max-w-[760px] desktop:bg-surface desktop:text-text">
         <div className="desktop-capture-heading shrink-0">
         <TopBar className={desktop&&!forPost?"desktop-capture-header":undefined}
@@ -691,7 +691,6 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
         {desktop&&!forPost&&<div className="desktop-mode-strip"><ModeStrip mode={mode} onChange={switchMode} disabled={posting||barcodeState!=='idle'||labelState!=='idle'}/></div>}
         <input ref={galleryRef} type="file" accept="image/*" multiple className="hidden" disabled={posting || full} onChange={(event) => { void addFiles(event.target.files); event.target.value = ""; }} />
         <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" disabled={posting || full} onChange={(event) => { void addFiles(event.target.files); event.target.value = ""; }} />
-        {!forPost&&mode==='photo'&&barcodeState==='idle'&&labelState==='idle'&&<div className="flex shrink-0 justify-center pb-[14px]"><button type="button" disabled={posting} onClick={()=>setAudienceOpen(true)} className="inline-flex h-10 items-center gap-2 rounded-pill bg-camera-button px-4 text-[14px] font-semibold text-surface disabled:opacity-50">{effectiveAudience===null?tsocial('mealVisibility'):<><AudienceIcon size={18} level={effectiveAudience}/>{tsocial('captureAudience',{level:tsocial(`levels.${effectiveAudience}`)})}</>}</button></div>}
         {(mode === "photo" || mode === "barcode") && barcodeState === "idle" && labelState === "idle" && <div className="desktop-shutter-row relative flex shrink-0 items-center justify-center" style={{ height: tokens.capture.controlsHeight, gap: tokens.capture.controlsGap }}>
           <button type="button" aria-label={t('choose_from_library')} disabled={posting || full || voice.active} onClick={() => galleryRef.current?.click()} className={`${forPost?"":"desktop:hidden"} flex size-tap items-center justify-center rounded-circle bg-camera-button disabled:opacity-50`}><Icon name="camera" size={tokens.capture.galleryIcon} /></button>
           <button type="button" aria-label={t('take_a_photo')} disabled={posting || full || cameraBusy || voice.active} onClick={takePhoto} className="desktop-shutter flex items-center justify-center rounded-circle border-surface disabled:opacity-50" style={{ width: tokens.capture.shutterSize, height: tokens.capture.shutterSize, borderWidth: tokens.capture.shutterBorder }}>

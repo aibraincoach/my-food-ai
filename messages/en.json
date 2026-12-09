@@ -676,7 +676,7 @@
       "linkRecopyNotice": "The app can show this link again so you can copy it later.",
       "showMyName": "Show my name",
       "nameHidingNotice": "Hiding your name removes your handle from the caption and food names. Other names you typed may still be visible.",
-      "createShareLink": "Create share link",
+      "createShareLink": "Make a private link",
       "turnLinkOff": "Turn link off",
       "replaceShareLink": "Replace link",
       "replaceLinkWarning": "The old link will stop working. People who kept a copy may still have it.",
@@ -693,7 +693,21 @@
       "sendPhotoItself": "Send the photo itself",
       "photoCannotBeRecalled": "This sends a copy of the photo. It cannot be taken back when you turn the link off. Some apps send only the photo, without the link.",
       "confirmSendPhoto": "Send photo copy",
-      "messagesCopiesLink": "Messages also puts the link on your clipboard so you can paste it if needed."
+      "messagesCopiesLink": "Messages also puts the link on your clipboard so you can paste it if needed.",
+      "shareTitle": "Share this meal",
+      "audienceLabel": "Who can see this",
+      "audience": {
+        "only_me": "Only me",
+        "followers": "Followers",
+        "everyone": "Everyone"
+      },
+      "audienceSaved": "Saved",
+      "audienceReadFailed": "Could not load the audience. Close and reopen this audience editor to try again.",
+      "audienceEditorSaveUnconfirmed": "The audience change could not be confirmed. Reopen this audience editor to check the saved audience.",
+      "audienceFailed": "The audience change could not be confirmed. Reopen sharing to check the saved audience.",
+      "makePublicTitle": "Make this meal public?",
+      "makePublic": "Make public",
+      "audienceSummary": "Who can see this: {level}"
     },
     "sharedNotCounted": "Shared item, not counted"
   },
@@ -1613,6 +1627,9 @@
     "notificationLabel": "{title} · {pending}",
     "joinToFollow": "Join to follow",
     "signIn": "Sign in",
-    "followers": "Followers"
+    "followers": "Followers",
+    "reviewAudience": "Who can see this: {level}",
+    "changeAudience": "Change",
+    "reviewAudienceTitle": "Who can see this"
   }
 }
