@@ -1,3 +1,4 @@
+import {ApiError} from '@/lib/worker/errors';
 import {workerDeadlineSignal} from '@/lib/worker/budget';
 import {isDrinkItem} from '@/lib/intake/drinks-from-items';
 import {photoDrinkVolume} from '@/lib/intake/drink-volume';
@@ -18,7 +19,15 @@ export async function resolveDrinkVolumeNutrition(admin:SupabaseClient,food:FdcF
  if(tea){const grams=ml*tea.gramsPerMl;return {grams,scaled:scaleNutrition(food,grams)}}
  if(nutritionBasis(food)==='ml')return {grams:null,scaled:scaleNutrition(food,ml,null,'ml')};
  if(food.approximation?.kind==='estimate'||food.fdcId<=0)return {grams:null,scaled:scaleNutrition(food,null)};
- const detail=food.declaredPortions!==undefined?food:await getFoodById(admin,food.fdcId,signal,{requireDeclaredPortions:true});
+ let detail: FdcFood;
+ try{detail=food.declaredPortions!==undefined?food:await getFoodById(admin,food.fdcId,signal,{requireDeclaredPortions:true});}
+ catch(error){
+  signal?.throwIfAborted();
+  // Only the selected detail endpoint's actual missing response means no pair.
+  // Cache I/O, malformed data, transient failures and cancellation still fail.
+  if(error instanceof ApiError&&error.status===404)return {grams:null,scaled:scaleNutrition(food,null)};
+  throw error;
+ }
  const quantity=detail.description===food.description?gramsFromDeclaredPortion(ml,'ml',detail.declaredPortions??[]):null;
  if(!quantity)return {grams:null,scaled:scaleNutrition(food,null)};
  return {grams:quantity.grams,scaled:scaleNutrition({...detail,...(food.approximation?{approximation:food.approximation}:{})},quantity.grams)};

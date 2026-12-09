@@ -103,7 +103,16 @@ test('optional grams enrichment still propagates cancellation and explicit ml ne
  const controller=new AbortController();t.mock.method(globalThis,'fetch',async()=>{controller.abort(new DOMException('cancelled','AbortError'));throw controller.signal.reason;});
  await assert.rejects(resolveMatchedDrinkNutrition(db,food,'Coffee','one cup',240,null,controller.signal),{name:'AbortError'});
  t.mock.method(globalThis,'fetch',async()=>new Response('unavailable',{status:404}));
- await assert.rejects(resolveMatchedDrinkNutrition(db,food,'Coffee','240 ml',240),/food database|retained food|404/i);
+ const missing=await resolveMatchedDrinkNutrition(db,food,'Coffee','240 ml',240);assert.equal(missing.grams,null);assert.equal(missing.scaled.calories,null);assert.equal(missing.portionText,'240 ml');
+ t.mock.method(globalThis,'fetch',async()=>new Response('unavailable',{status:503,headers:{'retry-after':'120'}}));
+ await assert.rejects(resolveMatchedDrinkNutrition(db,food,'Coffee','240 ml',240),/retained food/);
+ t.mock.method(globalThis,'fetch',async()=>{throw new TypeError('offline')});
+ await assert.rejects(resolveMatchedDrinkNutrition(db,food,'Coffee','240 ml',240),error=>error.message==='fdc: food database request failed.'&&error.cause?.message==='offline');
+ await assert.rejects(resolveMatchedDrinkNutrition(db,food,'Coffee','240 ml',240,null,controller.signal),{name:'AbortError'});
+ t.mock.method(globalThis,'fetch',async()=>Response.json({bad:true}));
+ await assert.rejects(resolveMatchedDrinkNutrition(db,food,'Coffee','240 ml',240),error=>error.status===502);
+ const cacheFailure={from(){const q={select(){return q},eq(){return q},abortSignal(){return q},async maybeSingle(){return{data:null,error:{message:'missing cache relation'},status:404}}};return q;}};
+ await assert.rejects(resolveMatchedDrinkNutrition(cacheFailure,food,'Coffee','240 ml',240),error=>error.status===404&&error.message==='Retained food cache could not be read.');
 });
 test('unknown alcohol fluid does not erase the known non-alcoholic fluid summary',async()=>{
  const {summaryLine}=await import('../src/lib/posts/summary-line.ts');const {nutritionTranslator}=await import('../src/i18n/nutrition.ts');
@@ -111,4 +120,14 @@ test('unknown alcohol fluid does not erase the known non-alcoholic fluid summary
  const drinks=[{kind:'water',label:'Water',ml:250,caffeineMg:0},{kind:'alcohol',label:'Rum',ml:null,caffeineMg:0,alcoholG:10}];
  const summary=summaryLine({items:[food],itemDrinks:drinks},nutritionTranslator('en'),'en');assert.match(summary,/250 ml/);assert.doesNotMatch(summary,/unavailable ml/);
  const unknown=summaryLine({items:[food],itemDrinks:[{kind:'caffeine',label:'Cola',ml:null,caffeineMg:20}]},nutritionTranslator('en'),'en');assert.match(unknown,/unavailable ml/);assert.match(unknown,/20 mg/);
+});
+
+test('fresh explicit volume publishes unknown nutrition when its selected detail is missing',async t=>{
+ const {parseFoodDetail}=await import('../src/lib/fdc/client.ts');
+ const {resolveFreshNutrition}=await import('../src/lib/nutrition/fresh-match.ts');
+ const food=parseFoodDetail(JSON.parse(readFileSync('tests/fixtures/plain-drink-usda-records.json','utf8'))[0],171890);food.declaredPortions=undefined;
+ const db={from(){const q={select(){return q},eq(){return q},abortSignal(){return q},async maybeSingle(){return{data:null,error:null}}};return q;}};
+ t.mock.method(globalThis,'fetch',async(input)=>new URL(input).hostname==='trace.invalid'?new Response(null,{status:201}):new Response('missing',{status:404}));
+ const result=await resolveFreshNutrition(db,{name:'Coffee',portionGrams:240,portionText:'240 ml'},{caption:'Coffee',names:['Coffee']},new AbortController().signal,null,async()=>({food,unavailable:null,resolution:null}));
+ assert.equal(result.grams,null);assert.equal(result.portionText,'240 ml');assert.equal(result.nutrition.calories,null);assert.equal(result.nutrition.protein_g,null);
 });

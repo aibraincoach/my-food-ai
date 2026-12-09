@@ -19,7 +19,7 @@ begin
   perform public.persist_recomputed_quantities(p,j,e,n,q);
   raise exception 'Stale quantity unexpectedly succeeded';
  exception when sqlstate 'PT409' then null;end;
- -- A failed nutrition cast rolls back an earlier quantity update in the RPC.
+ -- Invalid nutrition is refused during pre-validation, before quantity writes.
  e:=jsonb_set(e,'{0,portion_grams}',to_jsonb(mass));
  begin
   perform public.persist_recomputed_quantities(p,j,e,jsonb_set(n,'{0,calories}','"broken"'),
@@ -35,6 +35,18 @@ begin
  q:=q||jsonb_build_array(jsonb_build_object('id',z,'portion_grams',0,'portion_text','0 g'));
  perform public.persist_recomputed_quantities(p,j,e,n,q);
  if (select portion_grams from public.post_items where id=z)<>0 or (select calories from public.item_nutrition where post_item_id=z)<>0 then raise exception 'Mixed zero-gram rematch was not preserved';end if;
+ -- A later invalid quantity fails after the first quantity UPDATE. The RPC
+ -- subtransaction must restore that first write and preserve both nutrition rows.
+ begin
+  perform public.persist_recomputed_quantities(p,j,e,jsonb_set(n,'{0,calories}','1'),
+   jsonb_set(jsonb_set(q,'{0,portion_grams}','660'),'{1,portion_grams}','-1'));
+  raise exception 'Later invalid quantity unexpectedly succeeded';
+ exception when sqlstate '22023' then null;end;
+ if (select portion_grams from public.post_items where id=i)<>mass
+ or (select portion_grams from public.post_items where id=z)<>0
+ or (select calories from public.item_nutrition where post_item_id=i)<>mass*42/100
+ or (select calories from public.item_nutrition where post_item_id=z)<>0 then
+  raise exception 'Partial write escaped later quantity failure';end if;
  -- Mixed dispatch keeps the original rematch nutrient validation domain.
  for bad in select value from jsonb_array_elements(jsonb_build_array(
   jsonb_set(n,'{0,calories}','-1'),jsonb_set(n,'{0,protein_g}','"NaN"'),
