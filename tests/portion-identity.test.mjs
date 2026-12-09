@@ -32,3 +32,11 @@ for(const source_ref of ['barcode:123','barcode-own:123'])test(source_ref+' pres
  const admin={from(table){assert.ok(['post_items','item_nutrition'].includes(table));const q={select(){return q;},eq(){return q;},async maybeSingle(){return {data:table==='post_items'?{name:'Drink',portion_grams:null,portion_text:'100 ml',supersedes:null}:row,error:null};}};return q;}};
  const result=await resolvePortionNutrition(admin,'post','original','Drink',null,'200 ml');assert.equal(result.calories,200);assert.equal(result.source_ref,source_ref);
 });
+
+test('derived-volume portion replay scales retained facts without a mass guess',async()=>{
+ const {rescalePortionNutrition}=await import('../src/lib/nutrition/portion.ts');
+ const prior={post_item_id:'cola',calories:140,protein_g:0,carbs_g:35,fat_g:0,fibre_g:0,sugar_g:35,sodium_mg:12,micronutrients:[{nutrientId:1057,value:31,basis:'portion'}],source_ref:'174852',record_description:'Retained cola',record_data_type:'SR Legacy'};
+ const next=rescalePortionNutrition(prior,342,null,'342 g (330 ml)','660 ml');
+ assert.equal(next.calories,280);assert.equal(next.carbs_g,70);assert.equal(next.micronutrients[0].value,62);assert.equal(next.source_ref,prior.source_ref);assert.equal(next.record_description,prior.record_description);
+ assert.equal(rescalePortionNutrition(prior,342,null,'342 g','660 ml').calories,null,'grams alone never establish volume');
+});

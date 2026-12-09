@@ -3,7 +3,7 @@ import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
 import {freshRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
 import {replayFoodBase} from '@/lib/worker/replay-food-base';
 import {resolveMatchedDrinkNutrition} from '@/lib/fdc/drink-volume-nutrition';
-import {photoDrinkVolume as drinkVolume} from '@/lib/intake/drink-volume';
+import {photoDrinkVolume as drinkVolume,retainedDrinkVolume} from '@/lib/intake/drink-volume';
 import {itemAppName} from '@/lib/nutrition/app-name';
 import {readWineCorrection,exactWineCorrections} from '@/lib/intake/wine-correction';
 import {readResolution} from '@/lib/nutrition/resolution';
@@ -159,16 +159,16 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
   let grams=old&&!counting?item.portion_grams:portion.grams;
   if(portion.adjusted||excluded||counting)await recordCall("fdc",{event:"hot_pot_correction_policy",name:item.name,modelGrams:item.portion_grams},async()=>({excluded,counting,...portion}),value=>({text:value}));
   const enteredDrink=expectedDrinks.find(value=>value.index===item.region_index);
-  const priorVolume=region?.portion_text?.match(/^(\d+(?:\.\d+)?) ml$/);
+  const priorVolume=retainedDrinkVolume(region?.portion_text);
   const wineMl=readResolution(region?.resolution)?.wine&&region?.name===item.name?item.portion_text?.match(/^(\d+(?:\.\d+)?) ml$/):null;
   if(excluded){nutrition=sharedNutrition(sharedPotKind(item.name)!,old??region??null);}
-  else if(wineMl&&priorVolume&&Number(priorVolume[1])>0){
-   nutrition=rescaleStoredAmounts({...retainedNutrition(region!),post_item_id:region!.id},Number(priorVolume[1]),Number(wineMl[1]));
-   item.portion_grams=region!.portion_grams==null?null:toNumber(region!.portion_grams)*Number(wineMl[1])/Number(priorVolume[1]);
+  else if(wineMl&&priorVolume&&priorVolume>0){
+   nutrition=rescaleStoredAmounts({...retainedNutrition(region!),post_item_id:region!.id},priorVolume,Number(wineMl[1]));
+   item.portion_grams=region!.portion_grams==null?null:toNumber(region!.portion_grams)*Number(wineMl[1])/priorVolume;
    await traceNutritionReuse(item.name,nutrition,'retained',region!.id);
-  }else if(enteredDrink&&region?.name===item.name&&!nutritionUnavailable(region)&&priorVolume&&Number(priorVolume[1])>0){
-   nutrition=rescaleStoredAmounts({...retainedNutrition(region),post_item_id:region.id},Number(priorVolume[1]),enteredDrink.ml);
-   item.portion_grams=region.portion_grams==null?null:toNumber(region.portion_grams)*enteredDrink.ml/Number(priorVolume[1]);
+  }else if(enteredDrink&&region?.name===item.name&&!nutritionUnavailable(region)&&priorVolume&&priorVolume>0){
+   nutrition=rescaleStoredAmounts({...retainedNutrition(region),post_item_id:region.id},priorVolume,enteredDrink.ml);
+   item.portion_grams=region.portion_grams==null?null:toNumber(region.portion_grams)*enteredDrink.ml/priorVolume;
    grams=item.portion_grams;
    await traceNutritionReuse(item.name,nutrition,"retained",region.id);
   } else if(old&&!counting&&!nutritionUnavailable(old)){

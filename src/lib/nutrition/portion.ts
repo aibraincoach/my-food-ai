@@ -1,3 +1,4 @@
+import {retainedDrinkVolume} from '@/lib/intake/drink-volume';
 import {readResolution} from './resolution';
 import {readMextFood} from '../mext/client';
 import {mextFoodNumber} from '../mext/record';
@@ -14,8 +15,7 @@ import {rescaleStoredAmounts,rescaleStoredNutrition, toNumber, type Numeric, typ
 // One quantity-basis dispatch for ordinary edits and in-memory correction replay.
 export function rescalePortionNutrition(row:NutritionRow,oldGrams:Numeric,newGrams:Numeric,oldText?:string|null,newText?:string|null):NutritionRow{
  if(newGrams==null||readResolution(row.resolution)?.wine){
-  const volume=(text:unknown)=>typeof text==='string'&&/^[0-9]+([.][0-9]+)? ml$/.test(text)?Number(text.split(' ')[0]):null;
-  const oldMl=volume(oldText),newMl=volume(newText);
+  const oldMl=retainedDrinkVolume(oldText),newMl=retainedDrinkVolume(newText);
   if(oldMl!==null&&newMl!==null)return rescaleStoredAmounts(row,oldMl,newMl);
  }
  return rescaleStoredNutrition(row,oldGrams,newGrams);
