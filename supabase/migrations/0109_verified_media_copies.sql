@@ -27,9 +27,8 @@ create policy media_r2_copy_service_insert on public.media_r2_copy
 create policy media_r2_copy_service_delete on public.media_r2_copy
  for delete to service_role using (true);
 -- No UPDATE grant, including for the service: changed bytes need a new path.
--- Deployed only after the app no longer requests overwrites.
-drop policy media_owner_update on storage.objects;
-drop policy media_avatar_update on storage.objects;
+-- Existing storage update policies retire in the chain's final migration,
+-- after the new writer path is verified in production. This catalog is additive.
 comment on table public.media_r2_copy is 'Verified R2 bytes for an immutable media path. Service only. Read access checks precede store selection; absence selects Supabase, errors never fall back.';
 -- POST body lookup avoids placing object paths in a long query URL.
 create function public.read_media_r2_copies(p_paths text[]) returns setof public.media_r2_copy
