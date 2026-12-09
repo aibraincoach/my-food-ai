@@ -1,3 +1,4 @@
+import * as drinkVolume from '../src/lib/intake/drink-volume.ts';
 import * as nutritionTotals from '../src/lib/nutrition/totals.ts';
 import * as collectionCursor from '../src/lib/posts/collection-cursor.ts';
 import * as cancellationModule from '../src/lib/cancellation.ts';
@@ -131,6 +132,7 @@ test('Meals to People and back searches the carried query once per mount without
   const requireUI=name=>{
    if(name==='react')return hooks;if(name==='react/jsx-runtime')return jsx;
    if(name==='@/lib/nutrition/totals')return nutritionTotals;
+   if(name==='@/lib/intake/drink-volume')return drinkVolume;
    if(name==='next-intl')return{useLocale:()=> 'en',useTranslations:namespace=>{if(!translations.has(namespace))translations.set(namespace,key=>namespace+'.'+key);return translations.get(namespace)}};
    if(name==='next/navigation')return{useRouter:()=>({push(){}})};
    if(name==='@/lib/theme/tokens')return{tokens:{spacing:{'icon-small':16,grid:4}}};
