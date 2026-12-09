@@ -1,3 +1,4 @@
+import * as savedReadiness from '../src/lib/posts/saved-readiness.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -63,7 +64,7 @@ for(const locale of['en','ja'])for(const code of['route_ac6a88b19530','route_unk
   if(name==='next-intl')return{useTranslations:tr};
   if(name==='next/navigation')return{useRouter:()=>({}),usePathname:()=> '/'};
   if(name==='@/i18n/failure-messages')return{useFailureMessages:()=>tf};
-  if(name==='@/lib/posts/capture-failure')return failures;
+  if(name==='@/lib/posts/capture-failure')return failures;if(name==='@/lib/posts/saved-readiness')return savedReadiness;
   if(name==='@/i18n/display-error')return displayErrors;
   if(name==='@/lib/posts/upload-manager')return{uploadManager:{}};
   if(name==='./SavedMealsSheet')return{default:sheet};
