@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- Private owner images bypass paid optimization. */
 "use client";
-import {MODAL_LAYER} from '@/lib/ui/modal';
+import {MODAL_LAYER,openModalFocus,backdropDismiss,type FocusReturn} from '@/lib/ui/modal';
 import AudienceSheet,{AudienceIcon} from '@/components/social/AudienceSheet';
 import {isMealVisibility,type MealVisibility} from '@/lib/social/visibility';
 import {formatNumber} from '@/i18n/format';
@@ -53,7 +53,7 @@ const MAX_SHOTS = 8;
 export type CaptureMode = "photo" | "text" | "barcode";
 type BarcodePick = { remaining: number; found: boolean; files: File[]; decoderAttempted?: boolean; failure?: "error" | "decoderSlow" };
 type BarcodeState = "idle" | "looking" | "missing" | "found" | "error" | "unread" | "decoderLoading" | "decoderSlow";
-export default function CaptureSheet({ onClose, initialMode = "photo", forPost, attachNotEaten = false, initialFiles }: { onClose: (posted?: boolean) => void; initialMode?: CaptureMode; forPost?: string; attachNotEaten?: boolean; initialFiles?: File[] }) {
+export default function CaptureSheet({ onClose, initialMode = "photo", forPost, attachNotEaten = false, initialFiles, returnFocus }: { onClose: (posted?: boolean) => void; initialMode?: CaptureMode; forPost?: string; attachNotEaten?: boolean; initialFiles?: File[]; returnFocus?: FocusReturn }) {
  const tsocial=useTranslations('social');
  const tn=useTranslations('nutrition');
  const tf=useFailureMessages();
@@ -118,6 +118,11 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const rejectedCode = useRef<{ code: string; lastSeen: number } | null>(null);
 
   const dialogRef = useRef<HTMLDivElement>(null);
+  const focusScopeRef=useRef<ReturnType<typeof openModalFocus>|null>(null);
+  const captureDialogRef=useCallback((element:HTMLDivElement|null)=>{
+    dialogRef.current=element;
+    if(element)focusScopeRef.current?.updatePanel(element);
+  },[]);
   const closeRef = useRef<HTMLButtonElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
@@ -167,6 +172,8 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   },[caption,when,notEaten,location,locationEnabled,saveAsMeal,audience,onClose,forPost]);
   const closeDraftRef=useRef(closeDraft);
   useEffect(()=>{closeDraftRef.current=closeDraft;},[closeDraft]);
+  const [backdropGesture]=useState(()=>backdropDismiss());
+  const captureBackdrop={...backdropGesture,onClick:(event:Parameters<typeof backdropGesture.onClick>[0])=>{if(backdropGesture.onClick(event))closeDraft();}};
   const enableLocation=(enabled:boolean)=>{if(!enabled){setLocationEnabled(false);return;}void requestLocation().then(fix=>{setLocation(fix);setLocationEnabled(Boolean(fix));});};
   useEffect(()=>{let live=true;if(!resumed&&!forPost)void requestLocation().then(fix=>{if(live){setLocation(fix);setLocationEnabled(Boolean(fix));}});return()=>{live=false;};},[forPost,resumed]);
   const [viewport, setViewport] = useState<{ height: number; top: number } | null>(null);
@@ -302,36 +309,18 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
 
   useEffect(() => {
     void record('sheet','capture-open');
-    const previousFocus = document.activeElement;
     const releaseScroll=lockBodyScroll();
-    if (initialMode === "text") document.getElementById("capture-caption")?.focus();
-    else closeRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if(event.defaultPrevented)return;
-      if (event.key === "Escape" && !postingRef.current) closeDraftRef.current();
-      if (event.key !== "Tab") return;
-      const controls = dialogRef.current?.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), input:not([type="file"]):not([disabled]), a[href], select:not([disabled]), textarea:not([disabled])'
-      );
-      const first = controls?.[0];
-      const last = controls?.[controls.length - 1];
-      if (!first || !last) {
-        event.preventDefault();
-      } else if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      releaseScroll();
-      document.removeEventListener("keydown", onKeyDown);
-      if (previousFocus instanceof HTMLElement) previousFocus.focus();
-    };
-  }, [onClose, initialMode]);
+    const element=dialogRef.current;if(!element)return releaseScroll;
+    const focus=openModalFocus(element,{
+      trigger:returnFocus?.trigger??document.getElementById('post-menu-toggle'),
+      fallback:returnFocus?.fallback,
+      initialFocus:()=>initialMode==='text'?document.getElementById('capture-caption'):closeRef.current,
+      dismissPhase:'bubble',
+      onDismiss:()=>{if(!postingRef.current)closeDraftRef.current();}
+    });
+    focusScopeRef.current=focus;
+    return()=>{focusScopeRef.current=null;releaseScroll();focus.release();};
+  }, [initialMode,returnFocus]);
 
   useEffect(() => () => {
     lookupRef.current += 1;
@@ -646,7 +635,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
 
   const audienceSheet=<AudienceSheet open={audienceOpen} title={tsocial('mealVisibility')} value={audience??defaultAudience??'only_me'} onSelect={level=>{setAudience(level);setAudienceOpen(false);}} onClose={()=>setAudienceOpen(false)}/>;
 
-  if(!forPost&&composer&&mode!=="barcode"&&barcodeState==="idle"&&labelState==="idle")return <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="capture-title" className={`desktop-capture fixed inset-x-0 top-0 ${MODAL_LAYER} h-dvh overflow-hidden bg-surface`} style={viewport?{height:viewport.height,top:viewport.top}:undefined}>
+  if(!forPost&&composer&&mode!=="barcode"&&barcodeState==="idle"&&labelState==="idle")return <div ref={captureDialogRef} tabIndex={-1} {...captureBackdrop} role="dialog" aria-modal="true" aria-labelledby="capture-title" className={`desktop-capture fixed inset-x-0 top-0 ${MODAL_LAYER} h-dvh overflow-hidden bg-surface`} style={viewport?{height:viewport.height,top:viewport.top}:undefined}>
     <div className="desktop-capture-inner mx-auto h-full max-w-phone desktop:max-w-[760px]"><LightComposer cameraPreview={cameraPreview} upload={upload} shots={shots} caption={caption} setCaption={setCaption} index={photoIndex} setIndex={setPhotoIndex} notEaten={notEaten} setNotEaten={setNotEaten} when={when} setWhen={setWhen} locationEnabled={locationEnabled} setLocationEnabled={enableLocation} saveAsMeal={saveAsMeal} setSaveAsMeal={setSaveAsMeal} busy={posting||cameraBusy} error={error} pending={pendingCount} onBack={closeDraft} onPhoto={()=>{setSearchingFoods(false);setComposer(false);setMode("photo");setStream(null);}} onSearch={()=>setSearchingFoods(value=>!value)} onPost={()=>{void post();}} onRetryUpload={()=>{if(operationRef.current)uploadManager.retry(operationRef.current);}} storageFailureText={upload?.failureKind==='storage'?captureFailureText(upload.failure,tf)??null:null} onRemove={removeShot} onSavePhoto={phoneCamera?undefined:()=>{void savePhoto();}}
       searchPanel={searchingFoods?<div className="px-inset"><FoodSearchPanel eatenAt={when===null?null:fromLocalInput(when)} disabled={posting} onQueued={()=>{if(operationRef.current)void uploadManager.remove(operationRef.current);onClose(true);}} onDescribe={text=>{if(text&&!caption.trim())setCaption(text);setSearchingFoods(false);setError(null);}} onError={setError}/></div>:null}>
       <input ref={galleryRef} type="file" accept="image/*" multiple className="hidden" onChange={event=>{void addFiles(event.target.files);event.target.value='';}}/>
@@ -654,7 +643,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   </div>;
 
   return (
-    <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="capture-title" className={`desktop-capture fixed inset-x-0 top-0 ${MODAL_LAYER} h-dvh overflow-hidden bg-camera text-surface`} style={viewport ? { height: viewport.height, top: viewport.top } : undefined}>
+    <div ref={captureDialogRef} tabIndex={-1} {...captureBackdrop} role="dialog" aria-modal="true" aria-labelledby="capture-title" className={`desktop-capture fixed inset-x-0 top-0 ${MODAL_LAYER} h-dvh overflow-hidden bg-camera text-surface`} style={viewport ? { height: viewport.height, top: viewport.top } : undefined}>
       {audienceSheet}
       <div data-round6-capture={!forPost||undefined} className="desktop-capture-inner desktop-camera-inner mx-auto flex h-full w-full max-w-phone flex-col desktop:max-w-[760px] desktop:bg-surface desktop:text-text">
         <div className="desktop-capture-heading shrink-0">
