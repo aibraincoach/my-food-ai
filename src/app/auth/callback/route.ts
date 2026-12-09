@@ -1,7 +1,9 @@
 import {getTranslations} from 'next-intl/server';
 import {resolveLocale} from '@/i18n/locales';
 import {createAdminClient} from "@/lib/supabase/admin";
-import {ensureInitialProfile} from "@/lib/auth/initial-profile";
+import {ensureInitialProfile,InitialProfileFailure} from "@/lib/auth/initial-profile";
+import {firstHandleFailureKey} from "@/lib/auth/first-profile";
+import {pendingHandle} from "@/lib/auth/pending-handle";
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
@@ -34,19 +36,21 @@ export async function GET(request: NextRequest) {
     }
     let destination='/';
     let verifiedId: string | undefined;
+    let handle='';
     try {
       const {data:{user},error:identityError}=await supabase.auth.getUser();
       if(identityError||!user)throw new Error('Session could not be verified');
       verifiedId=user.id;
-      const profile=await ensureInitialProfile(createAdminClient(),user.id);
+      handle=pendingHandle(user.user_metadata?.pending_handle);
+      const profile=await ensureInitialProfile(createAdminClient(),user.id,handle);
       if(profile.created)destination='/first-meal';
-    }catch{
+    }catch(error){
       // Once identity is verified, retain the exchanged session and recover the
       // missing profile instead of sending the person through sign-in again.
       const locale=resolveLocale(request.cookies.get('lang')?.value,request.headers.get('accept-language'));
       const t=await getTranslations({locale,namespace:'auth'});
       destination=verifiedId
-        ? '/choose-handle?error='+encodeURIComponent(t('handleFailure'))
+        ? '/choose-handle?handle='+encodeURIComponent(handle)+'&error='+encodeURIComponent(t(firstHandleFailureKey(error instanceof InitialProfileFailure?error.message:'')))
         : '/welcome?error='+encodeURIComponent(t('signinFailure'));
     }
     const response = NextResponse.redirect(new URL(destination, request.url));

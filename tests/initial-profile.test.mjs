@@ -11,22 +11,22 @@ function fixture({existing=false,collisions=0,readError=false,writeError=false}=
  };}};
  return {db,writes,get reads(){return reads;}};
 }
-test('a new verified account gets an email-independent random handle',async()=>{
- const f=fixture();assert.deepEqual(await ensureInitialProfile(f.db,userId),{created:true});
- assert.equal(f.writes.length,1);assert.equal(f.writes[0].id,userId);assert.match(f.writes[0].handle,/^member_[0-9a-f]{32}$/);assert.deepEqual(Object.keys(f.writes[0]).sort(),['handle','id']);
+test('a new verified account uses exactly the chosen normalized handle',async()=>{
+ const f=fixture();assert.deepEqual(await ensureInitialProfile(f.db,userId,' chosen_name '),{created:true});
+ assert.deepEqual(f.writes,[{id:userId,handle:'chosen_name'}]);
 });
-test('an existing profile keeps its handle and is not written',async()=>{
- const f=fixture({existing:true});assert.deepEqual(await ensureInitialProfile(f.db,userId),{created:false});assert.equal(f.writes.length,0);
+test('an existing profile is never replaced, including a callback without pending handle',async()=>{
+ const f=fixture({existing:true});assert.deepEqual(await ensureInitialProfile(f.db,userId,undefined),{created:false});assert.equal(f.writes.length,0);
 });
-test('a random handle collision creates another random candidate',async()=>{
- const f=fixture({collisions:1});assert.deepEqual(await ensureInitialProfile(f.db,userId),{created:true});assert.equal(f.writes.length,2);assert.notEqual(f.writes[0].handle,f.writes[1].handle);
+test('a chosen handle collision fails visibly without generating or retrying a replacement',async()=>{
+ const f=fixture({collisions:1});await assert.rejects(ensureInitialProfile(f.db,userId,'chosen_name'),/That handle is taken/);assert.deepEqual(f.writes,[{id:userId,handle:'chosen_name'}]);
 });
-test('three collisions fail visibly without an unbounded retry',async()=>{
- const f=fixture({collisions:3});await assert.rejects(ensureInitialProfile(f.db,userId),/unique initial handle/);assert.equal(f.writes.length,3);
+for(const handle of [undefined,'','  ','x'.repeat(81),'bad\0handle'])test('invalid chosen handle has no fallback or write',async()=>{
+ const f=fixture();await assert.rejects(ensureInitialProfile(f.db,userId,handle),/Enter a handle/);assert.deepEqual(f.writes,[]);
 });
 test('profile read failure does not attempt a write',async()=>{
- const f=fixture({readError:true});await assert.rejects(ensureInitialProfile(f.db,userId));assert.equal(f.writes.length,0);
+ const f=fixture({readError:true});await assert.rejects(ensureInitialProfile(f.db,userId,'chosen_name'));assert.equal(f.writes.length,0);
 });
 test('a non-collision profile write failure is not retried',async()=>{
- const f=fixture({writeError:true});await assert.rejects(ensureInitialProfile(f.db,userId));assert.equal(f.writes.length,1);
+ const f=fixture({writeError:true});await assert.rejects(ensureInitialProfile(f.db,userId,'chosen_name'));assert.deepEqual(f.writes,[{id:userId,handle:'chosen_name'}]);
 });

@@ -1,3 +1,4 @@
+import {chosenHandleModules} from './fixtures/chosen-handle-modules.mjs';
 import {ensureInitialProfile} from '../src/lib/auth/initial-profile.ts';
 import {authRedirectOrigin} from '../src/lib/auth/redirect-origin.ts';
 import {pendingHandle} from '../src/lib/auth/pending-handle.ts';
@@ -9,11 +10,11 @@ function actions(error=null,profileError=null){const exports={},removed=[],logs=
  '@/lib/supabase/server':{createClient:async()=>({auth:{signUp:async()=>({data:{user:error?null:{id:'new-user'}},error}),signInWithPassword:async()=>({error}),getUser:async()=>({data:{user:null}})}})},
  '@/lib/supabase/admin':{createAdminClient:()=>({from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:null,error:null})})}),insert:async()=>({error:profileError})}),auth:{admin:{deleteUser:async id=>{removed.push(id);return{error:null}}}}})},
  '@/lib/auth/end-session':{endCurrentSession:async()=>{}}
-};vm.runInNewContext(ts.transpileModule(read('src/lib/auth/actions.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:n=>{assert.ok(n in deps,n);return deps[n]},console:{error:(...args)=>logs.push(args)},FormData});return{exports,removed,logs};}
+};vm.runInNewContext(ts.transpileModule(read('src/lib/auth/actions.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:n=>{assert.ok(n in chosenHandleModules||n in deps,n);return chosenHandleModules[n]??deps[n]},console:{error:(...args)=>logs.push(args)},FormData});return{exports,removed,logs};}
 const form=()=>{const f=new FormData();f.set('email','person@example.com');f.set('handle','taken');f.set('password','PRIVATE password');return f;};
 test('sign-up errors return only safe retained fields, neutral messages and no redirect/password',async()=>{
  for(const [error,message] of [[{code:'weak_password',message:'SECRET'},"Choose a stronger password, then try again."],[{code:'email_address_invalid',message:'SECRET'},"Enter a valid email address."],[{code:'over_email_send_rate_limit',message:'SECRET'},"Too many requests. Wait a moment, then try again."],[{code:'user_already_exists',message:'Account exists SECRET'},"We couldn't finish creating your account. Try again."],[{code:'unexpected',message:'SECRET'},"We couldn't finish creating your account. Try again."]]){
-  const h=actions(error),result=await h.exports.signUp({},form());assert.deepEqual(JSON.parse(JSON.stringify(result)),{email:'person@example.com',error:message});assert.doesNotMatch(JSON.stringify(result)+JSON.stringify(h.logs),/PRIVATE|SECRET|Account exists/);
+  const h=actions(error),result=await h.exports.signUp({},form());assert.deepEqual(JSON.parse(JSON.stringify(result)),{email:'person@example.com',handle:'taken',handleError:null,error:message});assert.doesNotMatch(JSON.stringify(result)+JSON.stringify(h.logs),/PRIVATE|SECRET|Account exists/);
  }
 });
 test('a signup without a session keeps Auth and returns neutral next steps',async()=>{const h=actions(null,{code:'23505',message:'PRIVATE'});const result=await h.exports.signUp({},form());assert.equal(result.error,"If you received a confirmation email, confirm your account, then sign in. Otherwise, sign in.");assert.deepEqual(h.removed,[]);assert.ok(!('password'in result));});
