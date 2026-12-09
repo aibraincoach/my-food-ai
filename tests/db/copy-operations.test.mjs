@@ -83,7 +83,13 @@ reset role;
 ${rollback}
 do $$begin if to_regclass('public.copy_post_operations') is not null then raise exception 'Rollback left receipt table';end if;end $$;
 set local role authenticated;
-do $$begin begin perform public.log_saved_meal(current_setting('copy.saved')::uuid,current_setting('copy.time')::timestamptz);raise exception 'Legacy client snapshot write bypassed0093';exception when insufficient_privilege then null;end;end $$;
+select public.log_saved_meal(current_setting('copy.saved')::uuid,current_setting('copy.time')::timestamptz) as legacy_copy \\gset
+select set_config('copy.legacy',:'legacy_copy',true);
+do $$begin
+ if not exists(select 1 from public.posts where id=current_setting('copy.legacy')::uuid and user_id=auth.uid() and status='ready') then raise exception 'Rollback lost owned legacy copy';end if;
+ if not exists(select 1 from public.post_items i join public.item_nutrition n on n.post_item_id=i.id where i.post_id=current_setting('copy.legacy')::uuid and i.name='Coffee' and n.calories=2) then raise exception 'Rollback lost saved nutrition';end if;
+ if not exists(select 1 from public.intake_logs where post_id=current_setting('copy.legacy')::uuid and ml=240 and amount=95 and source='sheet') then raise exception 'Rollback lost saved drink';end if;
+end $$;
 rollback;`;
  const result=spawnSync('psql',[url,'-X','-q'],{input:sql,encoding:'utf8'});assert.equal(result.status,0,result.stderr);
 });
