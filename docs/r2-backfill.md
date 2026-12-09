@@ -1,0 +1,50 @@
+# Bounded R2 backfill
+
+The advisory planner selects old referenced descriptors within the same shared object and byte limits, preserving generation/content metadata. Zero-byte or oversized objects are reported as unsupported; overflow is deferred. It never verifies deployment or source immutability and starts no timer or copy.
+`executeR2CopyBatch` executes one explicit chunk of at most 25 objects, 20 MiB
+per object and 64 MiB total. Objects run serially. A five-minute admission
+budget aborts source reads and catalog operations and prevents another object
+or certificate from starting. An in-flight PUT finishes under its store adapter
+transfer deadline; the caller signal does not promise to cancel that PUT.
+Use a bounded operator process, retain its journal privately, and reconcile the
+exact selected chunk after an interruption. No automatic retry loop runs here.
+
+The executor uses the actual media store create-only/readback helper, transfers
+exact source bytes with SHA-256 and size checks, preserves declared content type
+and cache max-age, and refuses unsupported metadata rather than changing it.
+Equal existing destination bytes reconcile. Different bytes or content metadata
+stop the batch; neither source nor destination objects are deleted. Catalog
+publication is last, after a second source fence. The service-only catalog
+adapter uses INSERT and exact readback, never UPDATE/upsert. Lost catalog
+acknowledgements reconcile only an exact existing certificate. Per-object
+started/certified/failed outcomes are durably recorded by the operator's journal
+adapter. An incomplete chunk never reports complete. Journal history is not
+permission to skip source, destination or catalog checks on resumption.
+
+## Production order
+
+Planner ruling, 2026-12-09 14:48Z: merge #1587 code, then #1497; verify the writer
+in production; retire media_owner_update and media_avatar_update together in
+the chain's final migration; only then perform #1587's bounded production
+backfill. Serving activation and removal of on-demand resize (#1614) follow.
+No certificate may be issued before the source path/generation is frozen.
+An old timestamp, caller-supplied deployment SHA or successful read does not
+prove immutability while an update policy or old overwrite capability exists.
+Recent or ineligible objects are deferred immediately. No two-hour wait starts.
+
+The operator integration must bind an actual complete private inventory and
+reference classification, selected source generation, backend/account/bucket,
+live writer/policy evidence, and a durable private journal to this executor.
+Its generation fence must check those real sources before transfer and again
+before publication, and fail when source updates remain possible. The internal
+injected fence is an operator interface, not proof by itself or an authenticated
+HTTP endpoint. MediaStore.list cannot supply hash, byte count or reference state.
+Unavailable inventory is never treated as unreferenced. No production operator
+has been executed, inventory collected, certificate issued or serving route
+activated by this code change. The same #1587 item retains that production work
+after the approved #1497 prerequisites; no extra stage row is needed.
+
+A Node operator imports this server-only module through the existing server resolver:
+`node --import ./scripts/lib/server-only.mjs --import tsx <operator.ts>`.
+Plain Node without that loader is unsupported. Catalog byte counts must be safe
+JSON integers; a stringified bigint is refused instead of silently coerced.
