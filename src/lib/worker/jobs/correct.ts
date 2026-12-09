@@ -169,6 +169,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
   }else if(enteredDrink&&region?.name===item.name&&!nutritionUnavailable(region)&&priorVolume&&Number(priorVolume[1])>0){
    nutrition=rescaleStoredAmounts({...retainedNutrition(region),post_item_id:region.id},Number(priorVolume[1]),enteredDrink.ml);
    item.portion_grams=region.portion_grams==null?null:toNumber(region.portion_grams)*enteredDrink.ml/Number(priorVolume[1]);
+   grams=item.portion_grams;
    await traceNutritionReuse(item.name,nutrition,"retained",region.id);
   } else if(old&&!counting&&!nutritionUnavailable(old)){
    nutrition={calories:old.calories,protein_g:old.protein_g,carbs_g:old.carbs_g,fat_g:old.fat_g,fibre_g:old.fibre_g,sugar_g:old.sugar_g,sodium_mg:old.sodium_mg,micronutrients:old.micronutrients,source_ref:old.source_ref,resolution:old.resolution??null,food_category:old.food_category ?? null,...storedRecordMetadata(old)};
@@ -184,8 +185,6 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
    nutrition={calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,resolution:match.resolution??null,micronutrients:n.micronutrients,source_ref:n.sourceRef,record_description:n.recordDescription,record_data_type:n.recordDataType,food_category:n.foodCategory ?? null};
    }
   }
-  // Never replace a resolved drink with null macros because volume was sent
-  // without a usable mass/basis. Keep the prior meal by failing before persist.
   // Exact user values survive with unknown nutrition when no declared mass exists.
   const carried=carryLeftovers({name:item.name,portion_text:item.portion_text,portion_grams:wineMl?item.portion_grams:grams,box:old?old.box:region?.box??null,mask_path:old?old.mask_path:region?.mask_path??null,supersedes:old?.id??region?.id??null,nutrition},items.find(prior=>prior.id===(old?.id??region?.id)),{reuseUnchanged:!counting&&!excluded});
   // Shared exclusions are known zeros even when the entire portion is uneaten.

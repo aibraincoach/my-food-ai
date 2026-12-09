@@ -1,6 +1,6 @@
 # #1401: record-specific drink portions
 
-The four drink-portion feature commits were rebased from the historical PR1513 stack onto main fea49c2cf4e4b87a7b0cb18ae73738a390bfefa3 for the Dec 9 ship order. Historical stacked commits were excluded. This uses #1508's existing declaredPortionsFromDetail/gramsFromDeclaredPortion and getFoodById(requireDeclaredPortions:true), not another density parser. Additive migration0103 publishes recomputed quantities and nutrition in one transaction; no applied migration is edited. No real model/USDA request, production action or measurements.
+The four drink-portion feature commits were rebased from the historical PR1513 stack onto main fea49c2cf4e4b87a7b0cb18ae73738a390bfefa3 for the Dec 9 ship order. Historical stacked commits were excluded. This uses #1508's existing declaredPortionsFromDetail/gramsFromDeclaredPortion and getFoodById(requireDeclaredPortions:true), not another density parser. Additive migration0109 publishes recomputed quantities and nutrition in one transaction; no applied migration is edited. No real model/USDA request, production action or measurements.
 
 ## Step 0 and paths
 
