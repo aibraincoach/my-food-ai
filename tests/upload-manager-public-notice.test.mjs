@@ -24,3 +24,14 @@ test('cancelling while a notice is pending reconciles without waiting or publish
  const manager=new UploadManager(db,draft,async()=>{},async(_url,init)=>{methods.push(init.method);return Response.json({});},async()=> 'owner',undefined,undefined,gate);
  await manager.initialize('owner');const id=await manager.postFood(food,'Meal');for(let i=0;i<20&&!entered;i++)await turn();assert.equal(entered,true);await manager.discardFood(id);for(let i=0;i<20&&manager.list().length;i++)await turn();assert.deepEqual(methods,['DELETE']);assert.equal(manager.list().length,0);
 });
+for(const phase of ['notice','final persistence'])test('explicit audience widening during '+phase+' is inspected again before actual publication',async()=>{
+ const db=store(),checked=[],published=[];let manager,id,changed=false;
+ const change=()=>{changed=true;manager.update(id,{options:{audience:'everyone'}});};
+ const put=db.put;db.put=async row=>{await put(row);if(phase==='final persistence'&&row.publishStarted&&!changed)change();};
+ const gate=async audience=>{checked.push(audience);if(phase==='notice'&&!changed)change();};
+ const make=()=>({...draft(),submit:async(_caption,_files,_location,_time,_kind,options)=>{published.push(options.audience);return{postId:'meal'};}});
+ manager=new UploadManager(db,make,async()=>{},async()=>assert.fail('Text must use its draft'),async()=> 'owner',undefined,undefined,gate);
+ await manager.initialize('owner');id=manager.stage([],{caption:'Meal',eatenAt:food.eaten_at,location:null,options:{audience:'only_me'}});await manager.post(id);
+ for(let i=0;i<40&&!published.length;i++)await turn();
+ assert.deepEqual(checked,['only_me','everyone']);assert.deepEqual(published,['everyone']);
+});

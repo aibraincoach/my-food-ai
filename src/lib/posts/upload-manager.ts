@@ -472,8 +472,10 @@ export class UploadManager {
                     }
                     // Durable intent is already saved. Gate only a new publication; retries
                     // reconciling an attempted write and cancellation never wait for a notice.
-                    if (!d.attachment && !d.publishStarted) {
-                        const audience = d.food||d.copy||d.drink ? null : d.options?.audience??null;
+                    const publicationAudience = () => d.food||d.copy||d.drink ? null : d.options?.audience??null;
+                    const audience = publicationAudience();
+                    const newPublication = !d.publishStarted || (d.publishAudience!==undefined && d.publishAudience!==audience);
+                    if (!d.attachment && newPublication) {
                         const cancellation = new AbortController();
                         entry.noticeAbort = cancellation;
                         try { await this.beforePublish(audience,cancellation.signal); }
@@ -484,14 +486,18 @@ export class UploadManager {
                             throw new CaptureFailureError(d.failure);
                         } finally { if(entry.noticeAbort===cancellation)entry.noticeAbort=undefined; }
                         if(entry.deleted||entry.finished||this.ownerId!==owner||d.ownerId!==owner)return;
-                        if(d.cancelRequested||entry.version!==version){entry.rerun=true;return;}
+                        if(d.cancelRequested||entry.version!==version||publicationAudience()!==audience){entry.rerun=true;return;}
                     }
                     // Re-reserve in submit to commit the latest caption/time/options, but each acknowledged PUT is skipped.
                     d.publishStarted = true;
+                    if(newPublication)d.publishAudience = audience;
                     await this.persist(entry);
                     if (entry.deleted || this.ownerId!==owner || d.ownerId!==owner)
                         return;
-                    if(d.cancelRequested || entry.version!==version){entry.rerun=true;return;}
+                    if(d.cancelRequested || entry.version!==version || publicationAudience()!==audience){
+                        if(newPublication){d.publishStarted=false;await this.persist(entry);}
+                        entry.rerun=true;return;
+                    }
                     const result = d.attachment?await this.submitAttachment(entry):d.copy?await this.submitCopy(entry):d.food ? await this.submitFood(entry) : (d.drink)?await this.submitDrink(entry):await entry.draft.submit(d.caption, d.files, d.location, d.eatenAt, d.files.length ? 'photo' : 'text', {...d.options,time_zone:d.timeZone});
 
                     if (entry.deleted)

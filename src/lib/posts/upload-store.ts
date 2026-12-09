@@ -28,6 +28,8 @@ export interface StoredUpload {
     snapshot: UploadSnapshot | null;
     posted: boolean;
     publishStarted?: boolean;
+    /** Audience bound to the attempted publication, including across queue reloads. */
+    publishAudience?: PostOptions['audience'] | null;
     food?: FoodRequest;
     drink?: TileDrinkRequest;
     copy?: CopyRequest;
