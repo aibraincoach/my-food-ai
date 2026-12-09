@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import {APP_NAME,SITE_URL,publicAppUrl,brandMessages} from '../src/lib/brand.ts';
+import {ensureInitialProfile} from '../src/lib/auth/initial-profile.ts';
 import {authRedirectOrigin} from '../src/lib/auth/redirect-origin.ts';
 
 test('one brand authority supplies both languages without mutating source messages',()=>{
@@ -30,7 +31,7 @@ function actions(file,origin){
  const deps={
   'next-intl/server':{getTranslations:async()=>(key,values)=>key==='openAppForEmail'?'Open '+values.site+' and try again.':key},
   'next/headers':{headers:async()=>({get:()=>origin})},'next/navigation':{redirect},
-  '@/lib/brand':{SITE_URL},'@/lib/auth/redirect-origin':{authRedirectOrigin},
+  '@/lib/brand':{SITE_URL},'@/lib/auth/initial-profile':{ensureInitialProfile},'@/lib/auth/redirect-origin':{authRedirectOrigin},
   '@/lib/auth/pending-handle':{pendingHandle:()=>true},
   '@/lib/auth/end-session':{},'@/lib/auth/recovery-session':{},
   '@/lib/supabase/admin':{},
