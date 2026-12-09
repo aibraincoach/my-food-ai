@@ -12,7 +12,7 @@ import {resolveFreshNutrition} from '@/lib/nutrition/fresh-match';
 import {getCurrentItems} from '@/lib/nutrition/totals';
 import { approximationLabels } from "@/lib/fdc/approximation-metadata";
 import {writePendingNames,writePendingKcal,pendingNames} from './pending-items';
-import { syncItemDrinks } from "@/lib/intake/drinks-from-items";
+import { syncItemDrinks } from "@/lib/intake/sync-item-drinks";
 import { sendPostPush } from "@/lib/push/send";
 import { ioError } from "@/lib/worker/errors";
 // One-RPC persist for a finished analysis (item 10). Inserts one
@@ -113,6 +113,7 @@ export async function persistAnalysis(
       const old=priorShared.filter(item=>item.name===row.name);
       const fresh=await resolveFreshNutrition(admin,row,potContext,signal,old.length===1?old[0]:null,matchFood);
       nutrition=fresh.nutrition;grams=fresh.grams;
+      if("portionText" in fresh)row.portionText=fresh.portionText??null;
     }
     await writePendingKcal(admin,named.postId,index,typeof nutrition.calories==='number'?nutrition.calories:null,jobId);
     return {

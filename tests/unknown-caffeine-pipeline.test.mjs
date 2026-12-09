@@ -26,7 +26,7 @@ test('a no-caffeine coffee estimate publishes visibly once, keeps 240 ml and cop
   const snapshot=await h.user.from('saved_meals').select('drinks').eq('id',saved).single();assert.equal(snapshot.data.drinks[0].amount,null);assert.equal(snapshot.data.drinks[0].ml,240);
   for(const [fn,args]of [['log_post_again',{p_post_id:meal.id,p_eaten_at:new Date().toISOString()}],['log_saved_meal',{p_id:saved,p_eaten_at:new Date().toISOString()}]]){
    const copy=await h.user.rpc(fn,args);assert.equal(copy.error,null);copies.push(copy.data);
-   const {syncItemDrinks}=await import('../src/lib/intake/drinks-from-items.ts');await syncItemDrinks(h.admin,copy.data);
+   const {syncItemDrinks}=await import('../src/lib/intake/sync-item-drinks.ts');await syncItemDrinks(h.admin,copy.data);
    const rows=await h.admin.from('intake_logs').select('kind,amount,ml').eq('post_id',copy.data);assert.deepEqual(rows.data,[{kind:'caffeine',amount:null,ml:240}]);
   }
  }finally{

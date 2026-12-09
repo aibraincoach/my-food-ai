@@ -41,17 +41,16 @@ test('actual WWEIA categories include waters, juices, milk, diet drinks and alco
   assert.equal(isDrinkItem({ name: 'product', food_category: 'Carbonated Soda' }), true);
   assert.equal(isDrinkItem({ name: 'product', food_category: 'Sweetwater candies' }), false);
 });
-test('drink limits, missing caffeine, grams fallback and fully uneaten drinks', () => {
+test('drink limits, missing caffeine, no grams fallback and fully uneaten drinks', () => {
   const large = drinksFromItems([item({ portion_text: '6000 ml', micronutrients: [{ nutrientId: 1057, value: 1300, basis: 'portion' }] })])[0];
   assert.equal(large.ml, 5000); assert.equal(large.amount, 1000);
   // #987: a coffee with no portion caffeine has unknown caffeine: its volume stays logged, never as water.
-  assert.equal(drinksFromItems([item({ name: 'Coffee', portion_text: 'one cup', portion_grams: 240, micronutrients: [{ nutrientId: 1057, value: 95, basis: '100g' }] })])[0].amount,null);
+  const unknown=drinksFromItems([item({ name: 'Coffee', portion_text: 'one cup', portion_grams: 240, micronutrients: [{ nutrientId: 1057, value: 95, basis: '100g' }] })])[0];assert.equal(unknown.amount,null);assert.equal(unknown.ml,null);assert.equal(unknown.caffeineUnknown,true);
   // Rule 5: a cola with no caffeine figure gets no assumed 32 mg per 330 ml; it is unknown, so its amount is null.
   assert.equal(drinksFromItems([item({ micronutrients: [] })])[0].amount,null);
-  const grams = drinksFromItems([item({ name: 'Sparkling water', portion_text: 'one glass', portion_grams: 240, micronutrients: [] })])[0];
-  assert.equal(grams.ml, 240); assert.equal(grams.caffeineMg, 0);
+  assert.deepEqual(drinksFromItems([item({ name: 'Sparkling water', portion_text: 'one glass', portion_grams: 240, micronutrients: [] })]),[]);
   assert.equal(drinksFromItems([item({ portion_text: '0 ml', portion_grams: 0 })]).length, 0);
-  assert.equal(drinksFromItems([item({ portion_text: null, portion_grams: null })]).length, 0);
+  assert.equal(drinksFromItems([item({ portion_text: null, portion_grams: null })])[0].ml,null);
 });
 test('reference category parsing retains FDC search, SR/Foundation, Survey and Branded shapes', () => {
   assert.equal(foodCategory({ foodCategory: 'Bottled water' }), 'bottled water');
@@ -159,8 +158,8 @@ test('rule 5: a cola with no caffeine figure keeps its volume with unknown caffe
 test('historical Pepsi Zero and Evian water without categories are drinks; the Pepsi without caffeine keeps its volume',()=>{
  const base={id:'drink',portion_grams:330,food_category:null,micronutrients:[]};
  assert.equal(isDrinkItem({...base,name:'Pepsi Zero'}),true);
- assert.equal(drinksFromItems([{...base,name:'Pepsi Zero',portion_text:'one can'}])[0].amount,null);
- assert.equal(drinksFromItems([{...base,name:'Pepsi Zero',portion_text:'one can',micronutrients:[{nutrientId:1057,value:20,basis:'portion'}]}])[0].ml,330);
+ assert.deepEqual(drinksFromItems([{...base,name:'Pepsi Zero',portion_text:'one can'}]).map(({amount,ml,caffeineUnknown})=>({amount,ml,caffeineUnknown})),[{amount:null,ml:null,caffeineUnknown:true}]);
+ assert.deepEqual(drinksFromItems([{...base,name:'Pepsi Zero',portion_text:'one can',micronutrients:[{nutrientId:1057,value:20,basis:'portion'}]}]).map(({amount,ml})=>({amount,ml})),[{amount:20,ml:null}]);
  assert.equal(drinksFromItems([{...base,name:'Evian bottled water',portion_grams:500,portion_text:'1 x 500 mL bottle'}])[0].ml,500);
  assert.equal(isDrinkItem({...base,name:'Pepsi Zero cake'}),false);
  assert.equal(isDrinkItem({...base,name:'Evian bottled water biscuit'}),false);

@@ -1,3 +1,4 @@
+import * as drinkReferences from '../src/lib/intake/drink-references.ts';
 import * as nutritionTotals from '../src/lib/nutrition/totals.ts';
 import * as cancellationModule from '../src/lib/cancellation.ts';
 import test from 'node:test';
@@ -21,6 +22,7 @@ function component(file,locale,dependencies={},states={}) {
   'next-intl':{useLocale:()=>locale,useTranslations:namespace=>createTranslator({locale,messages,namespace})},
   '@/i18n/format':format,
   '@/lib/intake/intake':intake,
+  '@/lib/intake/drink-references':drinkReferences,
   '@/components/ui/Icon':{Icon:'icon'},
   ...dependencies,
  };

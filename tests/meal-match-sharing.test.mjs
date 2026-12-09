@@ -16,7 +16,7 @@ function fixture(names){
  new Function('require','exports',code)(id=>{
   if(id==='@/lib/fdc/match')return{nutritionResolutionBudget:()=>AbortSignal.timeout(1000),resolveFoodMatchDetailed:async(...args)=>{calls.push(args);await new Promise(resolve=>setImmediate(resolve));return match;},traceNutritionReuse:async(...args)=>reuses.push(args)};
   if(id==='./pending-items')return{pendingNames,writePendingNames:async()=>{},writePendingKcal:async(_admin,_post,index,kcal)=>pending.push([index,kcal])};
-  if(id==='@/lib/intake/drinks-from-items')return{syncItemDrinks:async()=>{}};
+  if(id==='@/lib/intake/sync-item-drinks')return{syncItemDrinks:async()=>{}};
   if(id==='./wording')return{safeSummary:async()=>'Rice'};
   if(id==='./results-card')return{renderResultsCard:async()=>false};
   if(id==='./cocktail')return real('../src/lib/pipeline/cocktail.ts');

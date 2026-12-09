@@ -20,7 +20,7 @@ export type PostPresentation = FeedCardPost & {
 export function summaryLine(post: PostPresentation, t: NutritionTranslator, locale: Locale, drink: DrinkCardData | null | undefined = post.drink): string {
   const number=(value:number)=>Math.round(value).toLocaleString(locale);
   const drinks = post.itemDrinks ?? [];
-  const drankMl = drinks.reduce((sum, row) => sum + (row.kind==='alcohol'?0:row.ml), 0);
+  const drankMl = drinks.reduce((sum, row) => sum + (row.kind==='alcohol'?0:row.ml??0), 0);
   const caffeineMg = drinks.reduce((sum, row) => sum + row.caffeineMg, 0);
   const caffeineUnknown=drinks.some(row=>row.caffeineUnknown);
   const withCaffeine=(line:string,unknown=caffeineUnknown)=>note(unknown?`${line} · ${t('caffeineUnavailable')}`:line);
@@ -34,7 +34,7 @@ export function summaryLine(post: PostPresentation, t: NutritionTranslator, loca
       const g=drink?.kind==='alcohol'?drink.alcoholG??null:sumRecordedAlcohol(drinks.filter(row=>row.kind==='alcohol').map(row=>row.alcoholG??null));
       return withCaffeine(t('summaryAlcohol',{known:g!==null&&g>0?'yes':'no',grams:g===null?'':number(g),drinks:g===null?'':new Intl.NumberFormat(locale,{minimumFractionDigits:1,maximumFractionDigits:1,useGrouping:false}).format(g/14),calories:energy}));
     }
-    return withCaffeine(t('summaryItemDrinks',{multiple:drinks.length>1?'yes':'no',count:number(drinks.length),ml:number(drankMl),hasCaffeine:!caffeineUnknown&&caffeineMg>0?'yes':'no',caffeine:number(caffeineMg),calories:energy}));
+    return withCaffeine(t('summaryItemDrinks',{multiple:drinks.length>1?'yes':'no',count:number(drinks.length),ml:drinks.some(row=>row.kind!=='alcohol'&&row.ml===null)?t('unavailable'):number(drankMl),hasCaffeine:!caffeineUnknown&&caffeineMg>0?'yes':'no',caffeine:number(caffeineMg),calories:energy}));
   }
   if ((post.kind === 'drink' || drink) && (post.drinkSource ?? drink?.source ?? 'sheet') === 'sheet') {
     const hydration = post.dayHydration;
@@ -43,5 +43,5 @@ export function summaryLine(post: PostPresentation, t: NutritionTranslator, loca
   }
   const leftovers=post.items.filter(item=>item.not_eaten_grams!=null);
   const gap=gapSentence(displayNamedGaps(appNamedGaps(nutritionGaps(totals),post.items),t),t,locale);
-  return withCaffeine(t('summaryMeal',{hasCount:post.count_text?'yes':'no',count:post.count_text??'',calories:energy,hasDrink:drankMl>0?'yes':'no',ml:number(drankMl),hasCaffeine:!caffeineUnknown&&caffeineMg>0?'yes':'no',caffeine:number(caffeineMg),protein:macro('protein_g'),carbs:macro('carbs_g'),fat:macro('fat_g'),hasWater:(post.foodWaterMl??0)>=50?'yes':'no',water:number(post.foodWaterMl??0),hasGap:gap?'yes':'no',gap,hasLeftovers:leftovers.length?'yes':'no',leftovers:number(leftovers.reduce((sum,item)=>sum+(item.not_eaten_grams??0),0))}));
+  return withCaffeine(t('summaryMeal',{hasCount:post.count_text?'yes':'no',count:post.count_text??'',calories:energy,hasDrink:drankMl>0||drinks.some(row=>row.kind!=='alcohol'&&row.ml===null)?'yes':'no',ml:drinks.some(row=>row.kind!=='alcohol'&&row.ml===null)?t('unavailable'):number(drankMl),hasCaffeine:!caffeineUnknown&&caffeineMg>0?'yes':'no',caffeine:number(caffeineMg),protein:macro('protein_g'),carbs:macro('carbs_g'),fat:macro('fat_g'),hasWater:(post.foodWaterMl??0)>=50?'yes':'no',water:number(post.foodWaterMl??0),hasGap:gap?'yes':'no',gap,hasLeftovers:leftovers.length?'yes':'no',leftovers:number(leftovers.reduce((sum,item)=>sum+(item.not_eaten_grams??0),0))}));
 }
