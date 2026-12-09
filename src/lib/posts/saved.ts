@@ -84,9 +84,13 @@ export async function logMeal(db:SupabaseClient,admin:SupabaseClient,id:string,e
  // This interim visibility window is disclosed; #1524 removes it in SQL later.
  if(saved){
   try{await repairSavedCopy(admin,data,userId,sheets);await syncItemDrinks(admin,data);}
-  catch{
-   const failed=await admin.from('posts').update({status:'failed',fail_reason:'Saved meal intake could not be verified.'}).eq('id',data).eq('user_id',userId);
-   if(!failed.error)await enqueueRetry(admin,{postId:data,userId,kind:'recompute',payload:{reason:'drink_sync',saved_copy_repair:true,owner_id:userId,saved_copy_sheets:sheets}});
+  catch(reason){
+   const code=(reason as {code?:string})?.code;
+   if(code==='PT410')throw new CopyOperationError('route_eae035551b2d',410);
+   if(code==='PT409')throw new CopyOperationError('route_4b150ec62015',409);
+   if(code==='42501')throw new CopyOperationError('route_6798c08ac231',404);
+   const failed=await admin.from('posts').update({status:'failed',fail_reason:'Saved meal intake could not be verified.'}).eq('id',data).eq('user_id',userId).is('deleted_at',null).select('id').maybeSingle();
+   if(!failed.error&&failed.data)await enqueueRetry(admin,{postId:data,userId,kind:'recompute',payload:{reason:'drink_sync',saved_copy_repair:true,owner_id:userId,saved_copy_sheets:sheets}});
    throw new CopyOperationError('copySaveFailed',503);
   }
  }else{try{await syncItemDrinks(admin,data);}catch{console.error('Copied meal hydration repair remains queued.');}}

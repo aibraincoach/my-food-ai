@@ -17,37 +17,36 @@ export function savedTileInput(value:unknown):DrinkInput|null{
  }
  return null;
 }
-export async function clearSavedCopySheetIntake(admin:SupabaseClient,postId:string,userId:string):Promise<void>{
- const {error,status}=await admin.from('intake_logs').delete().eq('post_id',postId).eq('user_id',userId).eq('source','sheet');
- if(error)throw ioError('Copied sheet intake could not be cleared.',error,status);
-}
+type RepairItem={id:string;name:string;nutrition:{micronutrients?:unknown}|null};
+type RepairSnapshot={version:string;eaten_at:string;servings:number;items:RepairItem[]};
+function repairError(message:string,error:{code?:string},status?:number){return Object.assign(ioError(message,error,status),{code:error.code});}
 export async function repairSavedCopy(admin:SupabaseClient,postId:string,userId:string,sheets:unknown[]):Promise<void>{
- await clearSavedCopySheetIntake(admin,postId,userId);
- if(!sheets.length)return;
- const post=await admin.from('posts').select('eaten_at').eq('id',postId).eq('user_id',userId).maybeSingle();
- const items=await admin.from('current_post_items').select('id,name,item_nutrition(micronutrients)').eq('post_id',postId);
- if(post.error||!post.data||items.error)throw Error('Copied drink rows could not be verified.');
- const used=new Set<string>(),validated=[];
+ if(sheets.length>1)throw Error('A saved copy can have only one sheet drink.');
+ // Read canonical SQL JSON so every current item/portion/nutrition field is fenced
+ // without timestamp or nested-relation serialization differences.
+ const before=await admin.rpc('saved_copy_repair_snapshot',{p_post_id:postId,p_user_id:userId});
+ if(before.error)throw repairError('Copied drink rows could not be verified.',before.error,before.status);
+ if(!before.data)throw Object.assign(Error('Copied meal was removed.'),{code:'PT410'});
+ const snapshot=before.data as RepairSnapshot,items=snapshot.items;
+ const args={p_post_id:postId,p_user_id:userId,p_before:snapshot,p_intent:sheets};
+ const replay=await admin.rpc('repair_saved_copy',{...args,p_rows:null});
+ if(replay.error)throw repairError('Copied drink repair could not be verified.',replay.error,replay.status);
+ if(replay.data===true)return;
+ const used=new Set<string>(),prepared=[];
  for(const entry of sheets){
   const raw=entry as {label?:unknown};const label=typeof raw?.label==='string'?raw.label:'';const base=label.split(',')[0];
-  const matched=(items.data??[]).filter(item=>item.name===label||item.name===base);
-  const item=matched.length===1?matched[0]:(items.data?.length===1?items.data[0]:null);
+  const matched=items.filter(item=>item.name===label||item.name===base);
+  const item=matched.length===1?matched[0]:(items.length===1?items[0]:null);
   if(!item||used.has(item.id))throw Error('Copied drink identity could not be verified.');used.add(item.id);
   const input=savedTileInput(entry);
-  const portion=await admin.from('post_items').update({portion_text:input?`${input.ml} ml`:null,portion_grams:null}).eq('id',item.id).eq('post_id',postId);
-  if(portion.error)throw ioError('Copied drink portion could not be saved.',portion.error,portion.status);
-  if(!input){
-   // Unknown intake contributes neither a synthetic drink nor food-water fallback.
-   const n=Array.isArray(item.item_nutrition)?item.item_nutrition[0]:item.item_nutrition;
-   const micronutrients=(Array.isArray(n?.micronutrients)?n.micronutrients:[]).filter((row:{nutrientId?:number})=>row.nutrientId!==1051&&row.nutrientId!==1057);
-   const unknown=await admin.from('item_nutrition').update({micronutrients}).eq('post_item_id',item.id);
-   if(unknown.error)throw ioError('Unknown copied intake could not be saved.',unknown.error,unknown.status);
-   continue;
-  }
+  if(!input){prepared.push({post_item_id:item.id,name:item.name,nutrition:null,intake:null});continue;}
+  // Complete every external lookup before any repair write. Unmapped legacy
+  // intake is represented explicitly; SQL strips only water/caffeine and mass.
   const facts=await resolveDrinkFacts(admin,input);
-  const nutrition=await admin.from('item_nutrition').update(facts.nutrition).eq('post_item_id',item.id);
-  if(nutrition.error)throw ioError('Verified copied drink nutrition could not be saved.',nutrition.error,nutrition.status);
-  validated.push({user_id:userId,post_id:postId,source:'sheet',kind:input.kind,ml:input.ml,amount:input.kind==='water'?input.ml:Math.round(facts.caffeineMg),label:input.label,logged_at:post.data.eaten_at});
+  prepared.push({post_item_id:item.id,name:item.name,nutrition:facts.nutrition,
+   intake:{kind:input.kind,ml:input.ml,amount:input.kind==='water'?input.ml:Math.round(facts.caffeineMg),label:input.label}});
  }
- if(validated.length){const result=await admin.from('intake_logs').insert(validated);if(result.error)throw ioError('Verified copied intake could not be saved.',result.error,result.status);}
+ const result=await admin.rpc('repair_saved_copy',{...args,p_rows:prepared});
+ if(result.error)throw repairError('Copied drink repair could not be committed.',result.error,result.status);
+ if(result.data!==true)throw Error('Copied drink repair was not confirmed.');
 }

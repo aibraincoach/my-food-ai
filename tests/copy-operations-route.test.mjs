@@ -14,9 +14,9 @@ test('actual copy routes deduplicate concurrent/retried copies, bind owners and 
  const selection=operation_id=>({operation_id,owner_id:user.id,eaten_at:when,time_zone:'Asia/Tokyo'}),postPath=`/api/posts/${source}/log-again`;
  try{
   checked(await admin.from('posts').insert({id:source,user_id:user.id,caption:'Copy route fixture',eaten_at:when,status:'ready',analysis_initialized_at:new Date().toISOString()}));
-  checked(await admin.from('post_items').insert({id:item,post_id:source,name:'Coffee fixture',portion_grams:240,portion_text:'240 ml',source:'user'}));
+  checked(await admin.from('post_items').insert({id:item,post_id:source,name:'Coffee, cup',portion_grams:240,portion_text:'240 ml',source:'user'}));
   checked(await admin.from('item_nutrition').insert({post_item_id:item,calories:2,protein_g:0,carbs_g:0,fat_g:0,micronutrients:[],source_ref:'copy-route-fixture'}));
-  checked(await admin.from('intake_logs').insert({post_id:source,user_id:user.id,kind:'caffeine',amount:95,ml:240,label:'Coffee fixture',logged_at:when}));
+  checked(await admin.from('intake_logs').insert({post_id:source,user_id:user.id,kind:'caffeine',amount:95,ml:240,label:'Coffee, cup',logged_at:when}));
   const snapshot=await request('/api/saved','POST',{post_id:source});assert.equal(snapshot.status,200);saved=snapshot.body.id;
   const duplicates=await Promise.all(Array.from({length:4},()=>request(postPath,'POST',selection(operations[0]))));assert.ok(duplicates.every(row=>row.status===200),JSON.stringify(duplicates));assert.equal(new Set(duplicates.map(row=>row.body.postId)).size,1);
   const first=duplicates[0].body.postId;assert.equal(checked(await admin.from('posts').select('id').eq('user_id',user.id).eq('source_post_id',source)).length,1);
@@ -29,7 +29,7 @@ test('actual copy routes deduplicate concurrent/retried copies, bind owners and 
   assert.equal((await request(postPath,'POST',selection(operations[0]),null)).status,401);
   checked(await admin.from('posts').delete().eq('user_id',user.id).eq('id',source));
   const retry=await request(postPath,'POST',selection(operations[0]));assert.equal(retry.status,200);assert.equal(retry.body.postId,first,'Lost-response retry does not require the deleted source');
-  const savedPath=`/api/saved/${saved}/log`,savedCopies=await Promise.all([request(savedPath,'POST',selection(operations[1])),request(savedPath,'POST',selection(operations[1]))]);assert.ok(savedCopies.every(row=>row.status===200));assert.equal(savedCopies[0].body.postId,savedCopies[1].body.postId);
+  const savedPath=`/api/saved/${saved}/log`,savedCopies=await Promise.all([request(savedPath,'POST',selection(operations[1])),request(savedPath,'POST',selection(operations[1]))]);assert.ok(savedCopies.every(row=>row.status===200),JSON.stringify(savedCopies));assert.equal(savedCopies[0].body.postId,savedCopies[1].body.postId);
   const savedPost=savedCopies[0].body.postId,intake=checked(await admin.from('intake_logs').select('kind,amount,ml,source').eq('post_id',savedPost));assert.deepEqual(intake,[{kind:'caffeine',amount:95,ml:240,source:'sheet'}]);
   const wrongCancel=await request(savedPath,'DELETE',{...selection(operations[1]),eaten_at:new Date(Date.now()-1800000).toISOString()});assert.equal(wrongCancel.status,409);assert.equal(checked(await admin.from('posts').select('deleted_at').eq('id',savedPost).single()).deleted_at,null);
   const cancelled=await request(savedPath,'DELETE',selection(operations[1]));assert.equal(cancelled.status,200);assert.equal(cancelled.body.post_id,savedPost);assert.ok(checked(await admin.from('posts').select('deleted_at').eq('id',savedPost).single()).deleted_at);

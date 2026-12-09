@@ -57,7 +57,7 @@ end $$;
 update public.jobs set payload=payload-'remainder_applied' where id=:'job_id';
 select set_config('run5.job',:'job_id',true),set_config('run5.photo',:'photo_id',true),set_config('run5.replacement',:'replacement',true);
 do $$ begin
- begin perform public.apply_post_remainder(current_setting('run5.post')::uuid,current_setting('run5.job')::uuid,current_setting('run5.photo')::uuid,array[current_setting('run5.item')::uuid],current_setting('run5.replacement')::jsonb,'Stale revision');raise exception 'Stale revision accepted';exception when serialization_failure then null;end;
+ begin perform public.apply_post_remainder(current_setting('run5.post')::uuid,current_setting('run5.job')::uuid,current_setting('run5.photo')::uuid,array[current_setting('run5.item')::uuid],current_setting('run5.replacement')::jsonb,'Stale revision');raise exception 'Stale revision accepted';exception when sqlstate 'PT409' then if sqlerrm<>'Meal items changed during the not-eaten estimate' then raise;end if;end;
 end $$;
 set local role authenticated;
 select set_config('request.jwt.claims',json_build_object('sub',:'other_id','role','authenticated')::text,true);
