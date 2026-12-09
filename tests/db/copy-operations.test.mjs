@@ -23,9 +23,16 @@ insert into public.intake_logs(user_id,post_id,kind,amount,ml,label,logged_at)va
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"44000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 select set_config('copy.time',(now()-interval '30 minutes')::text,true);
-select public.save_meal_from_post('44000000-0000-4000-8000-000000000101','Saved Coffee') as saved_id \\gset
+--0093 snapshots are server-only; seed the copy-operation fixture with service access.
+reset role;set local role service_role;
+insert into public.saved_meals(user_id,name,source_post_id,items,drinks)
+select '44000000-0000-4000-8000-000000000001','Saved Coffee',p.id,
+ (select jsonb_agg(jsonb_build_object('name',i.name,'portion_grams',i.portion_grams,'portion_text',i.portion_text,'nutrition',to_jsonb(n)-'post_item_id')) from public.current_post_items i join public.item_nutrition n on n.post_item_id=i.id where i.post_id=p.id),
+ (select jsonb_agg(jsonb_build_object('kind',kind,'amount',amount,'ml',ml,'label',label,'source',source)) from public.intake_logs where post_id=p.id)
+from public.posts p where p.id='44000000-0000-4000-8000-000000000101' returning id as saved_id \\gset
 select set_config('copy.saved',:'saved_id',true);
 update public.saved_meals set last_logged_at='2026-10-01T00:00:00Z' where id=:'saved_id';
+set local role authenticated;
 select public.publish_copy_operation('44000000-0000-4000-8000-000000000301','44000000-0000-4000-8000-000000000101',false,current_setting('copy.time')::timestamptz) as post_copy \\gset
 select set_config('copy.post',:'post_copy',true);
 do $$begin
@@ -76,7 +83,13 @@ reset role;
 ${rollback}
 do $$begin if to_regclass('public.copy_post_operations') is not null then raise exception 'Rollback left receipt table';end if;end $$;
 set local role authenticated;
-select public.log_saved_meal(current_setting('copy.saved')::uuid,current_setting('copy.time')::timestamptz);
+select public.log_saved_meal(current_setting('copy.saved')::uuid,current_setting('copy.time')::timestamptz) as legacy_copy \\gset
+select set_config('copy.legacy',:'legacy_copy',true);
+do $$begin
+ if not exists(select 1 from public.posts where id=current_setting('copy.legacy')::uuid and user_id=auth.uid() and status='ready') then raise exception 'Rollback lost owned legacy copy';end if;
+ if not exists(select 1 from public.post_items i join public.item_nutrition n on n.post_item_id=i.id where i.post_id=current_setting('copy.legacy')::uuid and i.name='Coffee' and n.calories=2) then raise exception 'Rollback lost saved nutrition';end if;
+ if not exists(select 1 from public.intake_logs where post_id=current_setting('copy.legacy')::uuid and ml=240 and amount=95 and source='sheet') then raise exception 'Rollback lost saved drink';end if;
+end $$;
 rollback;`;
  const result=spawnSync('psql',[url,'-X','-q'],{input:sql,encoding:'utf8'});assert.equal(result.status,0,result.stderr);
 });

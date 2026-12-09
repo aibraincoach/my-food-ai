@@ -2,6 +2,7 @@
 // its global worker lease, fixture writes or scripted providers reach live data.
 import {existsSync,readdirSync} from 'node:fs';
 import {spawn,spawnSync} from 'node:child_process';
+import {provisionBlankPhotoDatabase} from './lib/test-blank-database.mjs';
 const envFile=process.env.TEST_ENV_FILE||'.env.test.local';
 if(existsSync(envFile))process.loadEnvFile(envFile);
 const loopback=new Set(['localhost','127.0.0.1','[::1]']);
@@ -17,7 +18,14 @@ if(messages.status!==0)process.exit(messages.status??1);
 const directory=process.argv.includes('--db')?'tests/db':'tests';
 const named=process.argv.slice(2).filter(arg=>arg.endsWith('.test.mjs'));
 const files=named.length?named:readdirSync(directory).filter(name=>name.endsWith('.test.mjs')).sort().map(name=>directory+'/'+name);
-const child=spawn(process.execPath,['--import','./scripts/lib/server-only.mjs','--import','./tests/fixtures/local-providers.mjs','--import','tsx','--test','--test-concurrency=1',...files],{stdio:'inherit',env:{...process.env,ALLOW_SHARED_DB_TESTS:'1'}});
+let blankPhoto;
+if(directory==='tests/db'){
+ try{blankPhoto=provisionBlankPhotoDatabase();}
+ catch{console.error('Could not create the disposable blank photo database.');process.exit(1);}
+}
+const cleanup=()=>{try{blankPhoto?.cleanup();}catch{console.error('Could not remove the disposable blank photo database.');process.exitCode=1;}};
+process.once('exit',cleanup);
+const child=spawn(process.execPath,['--import','./scripts/lib/server-only.mjs','--import','./tests/fixtures/local-providers.mjs','--import','tsx','--test','--test-concurrency=1',...files],{stdio:'inherit',env:{...process.env,ALLOW_SHARED_DB_TESTS:'1',...(blankPhoto?{PHOTO_MIRROR_TEST_DB_URL:blankPhoto.url}:{})}});
 child.once('error',()=>{console.error('The test runner could not start.');process.exitCode=1;});
-child.once('exit',(code,signal)=>{process.exitCode=code??(signal?1:0);});
+child.once('close',(code,signal)=>{process.exitCode=code??(signal?1:0);cleanup();});
 for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>child.kill(signal));

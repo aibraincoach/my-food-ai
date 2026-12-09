@@ -7,10 +7,10 @@ const checked=r=>{assert.equal(r.error,null,JSON.stringify(r.error));return r.da
 const answer=needs=>({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({nutrition_label:false,needs_input:needs,summary:'Burger.',items:needs?.short==='No food found'?[]:[{name:'Burger',portion_grams:100,portion_text:'100 g',region_index:null,confidence:1}]})}]}],usage:{input_tokens:1,output_tokens:1}});
 test('real analyze and persist RPCs with scripted identify: five sitting cases and needs-reply push',async()=>{
  const responses={'spark-identify.json':answer(null)},fake=await startFakeMeta(responses),oldFetch=globalThis.fetch,oldPush=webpush.sendNotification,envNames=['MODEL_API_BASE_URL','MODEL_API_KEY','NEXT_PUBLIC_VAPID_PUBLIC_KEY','VAPID_PRIVATE_KEY','VAPID_SUBJECT'],previous=envNames.map(name=>process.env[name]);const pushed=[],posts=[];
+ try{
  process.env.MODEL_API_BASE_URL=fake.baseURL;process.env.MODEL_API_KEY='offline';for(const name of envNames.slice(2))process.env[name]='fixture';
  globalThis.fetch=(input,...args)=>{const u=new URL(typeof input==='string'||input instanceof URL?input:input.url);assert.equal(u.hostname,'127.0.0.1','no external network');return oldFetch(input,...args);};webpush.sendNotification=async(_subscription,payload)=>pushed.push(JSON.parse(payload));
  const admin=createClient(endpoint,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false}});
- try{
   const {analyzePost}=await import('../../src/lib/pipeline/analyze.ts');
   // Exercise real persistence/nutrition/intake/push logic and SQL; only replace
   // card-image rendering with its real readiness RPC (no Storage/browser here).

@@ -28,6 +28,6 @@ test('alcohol sync accepts 16 g, rejects 600 g, and never contributes hydration'
   checked(await db.rpc('sync_item_drinks',{p_post_id:id,p_rows:drinksFromItems([item,rum])}));
   const mixed=(await getPostHydrationData(db,account.user.id,[{id,eaten_at,items:[item,rum]}],'UTC'))[id];
   assert.equal(mixed.dayHydration.drinksMl,0);assert.equal(mixed.dayHydration.caffeineMg,20);assert.equal(mixed.itemDrinks.find(row=>row.post_item_id===rum.id).caffeineMg,20);
-  const unknown=drinksFromItems([{...item,micronutrients:[]}])[0];assert.equal(unknown.amount,1);assert.equal(unknown.alcoholG,0);
+  const unknown=drinksFromItems([{...item,micronutrients:[]}])[0];assert.equal(unknown.amount,null);assert.equal(unknown.alcoholG,null);
  }finally{if(id)checked(await db.from('posts').delete().eq('id',id));await account.client.auth.signOut({scope:'local'});}
 });

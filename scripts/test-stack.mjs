@@ -67,7 +67,7 @@ run(path.join(pgBin,'pg_ctl'),['-D',pg,'-l',path.join(dir,'postgres.log'),'-o',`
  if(!preflight.applicationEmpty||sql('select count(*) from auth.users;')!=='0')throw Error('Template contains application or account data.');
  writeFileSync(path.join(dir,'TEMPLATE-CHECK.json'),JSON.stringify({template,...preflight,authUserCount:0},null,2));
 }else{
-run(path.join(pgBin,'initdb'),['-D',pg,'-U','postgres','-A','trust','--no-locale']);
+run(path.join(pgBin,'initdb'),['-D',pg,'-U','postgres','-A','trust','--no-locale','--encoding=UTF8']);
 run(path.join(pgBin,'pg_ctl'),['-D',pg,'-l',path.join(dir,'postgres.log'),'-o',`-p ${dbPort} -h 127.0.0.1 -k ${dir}${capped?' -c shared_buffers=16MB -c max_parallel_workers=0 -c max_worker_processes=0 -c autovacuum=off':''}`,'start']);
 sql('create role anon nologin;create role authenticated nologin;create role service_role nologin bypassrls;create schema auth;');
 // Match Supabase's JWT helper and default grants, before migrations tighten them.
@@ -78,6 +78,7 @@ create function storage.foldername(name text)returns text[]language sql immutabl
 grant usage on schema storage to service_role;grant all on all tables in schema storage to service_role;create publication supabase_realtime;
 create schema cron;create table cron.job_run_details(jobid bigint,runid bigint primary key,job_pid integer,database text,username text,command text,status text,return_message text,start_time timestamptz,end_time timestamptz);create function cron.schedule(text,text,text)returns bigint language sql as $$select 1::bigint$$;`);
 }
+if(sql('show server_encoding;')!=='UTF8')throw Error('Disposable database must use UTF8; choose a UTF8 template.');
 if(!postgresOnly&&confirmationOn){
  container(names.mail,'docker.io/axllent/mailpit:v1.29.2',{MP_SMTP_BIND_ADDR:`127.0.0.1:${basePort+9}`,MP_UI_BIND_ADDR:`127.0.0.1:${basePort+10}`});
  env.TEST_MAILPIT_URL=`http://127.0.0.1:${basePort+10}`;

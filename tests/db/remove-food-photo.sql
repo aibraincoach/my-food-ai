@@ -20,7 +20,7 @@ begin
  update public.posts set active_job_id=j where id=p;
  select array_agg(id order by id) into food_ids from public.post_media where post_id=p and kind='photo' and not not_eaten;
  item:=jsonb_build_object('name','Retained food','portion_grams',100,'portion_text','100 g','box',null,'mask_path',null,'nutrition',jsonb_build_object('calories',100,'protein_g',5,'carbs_g',10,'fat_g',2,'fibre_g',0,'sugar_g',0,'sodium_mg',0,'micronutrients','[]'::jsonb,'source_ref','123'));
- base:=jsonb_build_object('rows',jsonb_build_array(item),'food_photo_ids',to_jsonb(food_ids));
+ base:=jsonb_build_object('rows',jsonb_build_array(item),'food_photo_ids',to_jsonb(food_ids),'identification',jsonb_build_object('model','muse-spark-1.3','host','meta','isLabel',false,'openFailed',false));
  begin perform public.persist_food_removal_rebuild(p,gen_random_uuid(),'{}','{}',array[leftover],jsonb_build_array(item),'Removed food.',base);raise exception 'Unowned job accepted';exception when sqlstate 'PT409' then null;end;
  result:=public.persist_food_removal_rebuild(p,j,'{}','{}',array[leftover],jsonb_build_array(item),'Removed food.',base);
  if not result or (select removal_analysis_base from public.posts where id=p) is distinct from base then raise exception 'Base not committed with final rows';end if;
@@ -32,7 +32,7 @@ begin
  update public.posts set active_job_id=j2 where id=p;
  select array_agg(id) into expected from public.current_post_items where post_id=p;
  select array_agg(id order by id) into food_ids from public.post_media where post_id=p and kind='photo' and not not_eaten;
- added_base:=jsonb_build_object('rows',jsonb_build_array(item),'food_photo_ids',to_jsonb(food_ids));
+ added_base:=jsonb_build_object('rows',jsonb_build_array(item),'food_photo_ids',to_jsonb(food_ids),'identification',jsonb_build_object('model','muse-spark-1.3','host','meta','isLabel',false,'openFailed',false));
  update public.jobs set payload=jsonb_set(payload,'{correction_from_sequence}','999') where id=j2;
  begin perform public.persist_food_photo_correction(p,j2,expected,jsonb_build_array(item),'Food added.',added_base,'{}',array[leftover]);raise exception 'Wrong sequence accepted';exception when sqlstate 'PT409' then null;end;
  if (select removal_analysis_base from public.posts where id=p) is distinct from base then raise exception 'Failed sequence changed base';end if;
@@ -49,7 +49,7 @@ begin
  update public.posts set active_job_id=j2 where id=p;
  select array_agg(id) into expected from public.current_post_items where post_id=p;
  select array_agg(id order by id) into food_ids from public.post_media where post_id=p and kind='photo' and not not_eaten;
- added_base:=jsonb_build_object('rows',jsonb_build_array(item),'food_photo_ids',to_jsonb(food_ids));
+ added_base:=jsonb_build_object('rows',jsonb_build_array(item),'food_photo_ids',to_jsonb(food_ids),'identification',jsonb_build_object('model','muse-spark-1.3','host','meta','isLabel',false,'openFailed',false));
  if not public.persist_food_removal_rebuild(p,j2,expected,'{}','{}',jsonb_build_array(item),'Unmarked food.',added_base) then raise exception 'Known unmark refresh not published';end if;
  if (select removal_analysis_base from public.posts where id=p) is distinct from added_base then raise exception 'Unmarked food base not committed';end if;
  update public.post_media set not_eaten=true where id=leftover;

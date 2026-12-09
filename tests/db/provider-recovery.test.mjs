@@ -12,7 +12,7 @@ test('scripted Meta refusal fails a post and the owner retry reaches ready; USDA
  for(const key of ['APP_URL','NEXT_PUBLIC_SUPABASE_URL','MODEL_API_BASE_URL','SUPABASE_DB_URL'])assert.ok(['localhost','127.0.0.1','[::1]'].includes(new URL(process.env[key]).hostname),'Disposable local '+key+' only');
  const db=admin(),cookie=await signInAsTestUser(1),account=await user(1),ids=[];
  const headers={cookie,'content-type':'application/json'};
- const create=async()=>{const response=await fetch(new URL('/api/posts',process.env.APP_URL),{method:'POST',headers,body:JSON.stringify({caption:'One boiled egg, 50 grams',shots:[]})});assert.equal(response.status,200);const body=await response.json();ids.push(body.postId);return body.postId;};
+ const create=async()=>{const response=await fetch(new URL('/api/posts',process.env.APP_URL),{method:'POST',headers,body:JSON.stringify({caption:'One boiled egg, 50 grams',time_zone:'UTC',shots:[]})});assert.equal(response.status,200);const body=await response.json();ids.push(body.postId);return body.postId;};
  const post=id=>db.from('posts').select('id,status,fail_reason').eq('id',id).single().then(checked);
  try{
   await mode('meta-refusal');const refused=await create();const failed=await until(()=>post(refused),p=>p.status==='failed');
