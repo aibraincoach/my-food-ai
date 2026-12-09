@@ -99,15 +99,17 @@ export function thinPotPortion(item:PotItem,context:PotContext){
  const explicitMass=[context.caption,...(context.corrections??[])].some(text=>/\b\d+(?:\.\d+)?\s*(?:g|grams?|kg|kilograms?|oz|ounces?)\b/i.test(text));
  if(!meat)return {grams:item.portionGrams??null,adjusted:false};
  const mass='(\\d+(?:\\.\\d+)?)\\s*(kilograms?|kg|grams?|g|ounces?|oz)\\b';
- const correction=[...(context.corrections??[])].reverse().find(text=>new RegExp('\\b'+meat+'\\b','i').test(text)&&new RegExp(mass,'i').test(text));
- const massText=correction??context.caption;
- const after=new RegExp('\\b'+meat+'\\b(?:\\s+(?:for\\s+)?(?:shabu|hot[- ]pot|sukiyaki|thin|slices?|weighed|was|is)|,\\s*weighed){0,5}\\s*'+mass,'i').exec(massText);
- const before=new RegExp('\\b'+mass+'\\s+(?:(?:of|thin|sliced|shabu)\\s+){0,4}'+meat+'\\b','i').exec(massText);
- const stated=after??before;
- if(stated){
-  const multiplier=/^(?:kg|kilogram)/i.test(stated[2])?1000:/^(?:oz|ounce)/i.test(stated[2])?28.349523125:1;
-  const grams=Number(stated[1])*multiplier;
-  if(grams>0&&grams<=100000)return {grams,adjusted:grams!==item.portionGrams,modelGrams:item.portionGrams??null,source:correction===undefined?'caption':'correction'};
+ const evidence=[...(context.corrections??[])].reverse().map(text=>({text,source:'correction'}));
+ evidence.push({text:context.caption,source:'caption'});
+ for(const {text,source} of evidence){
+  const after=new RegExp('\\b'+meat+'\\b(?:\\s+(?:for\\s+)?(?:shabu|hot[- ]pot|sukiyaki|thin|slices?|weighed|was|is)|,\\s*weighed){0,5}\\s*'+mass,'i').exec(text);
+  const before=new RegExp('\\b'+mass+'\\s+(?:(?:of|thin|sliced|shabu)\\s+){0,4}'+meat+'\\b','i').exec(text);
+  const stated=after??before;
+  if(stated){
+   const multiplier=/^(?:kg|kilogram)/i.test(stated[2])?1000:/^(?:oz|ounce)/i.test(stated[2])?28.349523125:1;
+   const grams=Number(stated[1])*multiplier;
+   if(grams>0&&grams<=100000)return {grams,adjusted:grams!==item.portionGrams,modelGrams:item.portionGrams??null,source};
+  }
  }
  if(!count||explicitMass)return {grams:item.portionGrams??null,adjusted:false};
  const slices=Number(count[1]);if(!Number.isFinite(slices)||slices<=0||slices>1000)return{grams:item.portionGrams??null,adjusted:false};

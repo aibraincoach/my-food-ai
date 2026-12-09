@@ -177,3 +177,10 @@ test('unrelated correction mass does not replace scoped original pork mass',asyn
  const row=(await h.exports.replayCorrection(h.db,'fixture',[],[{author:'user',body:'The rice was 200 g.'}])).rows[0];
  assert.equal(row.portion_grams,100);assert.equal(row.nutrition.calories,100);
 });
+for(const earlierCorrection of [false,true])test('mixed meat mention and rice weight cannot shadow '+(earlierCorrection?'prior correction':'caption')+' meat mass',async()=>{
+ const correction={items:[{name:'Pork for shabu',portion_text:'2 thin slices',portion_grams:70,region_index:null,keep:null}],reply:'corrected rice',needs_input:null};
+ const h=harness('src/lib/worker/jobs/correct.ts',{caption:'Hot pot. 100 g pork',correction});
+ const history=[...(earlierCorrection?[{author:'user',body:'The pork was 50 g.'}]:[]),{author:'user',body:'The pork was lean, and the rice was 200 g.'}];
+ const row=(await h.exports.replayCorrection(h.db,'fixture',[],history)).rows[0];
+ assert.equal(row.portion_grams,earlierCorrection?50:100);assert.equal(row.nutrition.calories,earlierCorrection?50:100);
+});
