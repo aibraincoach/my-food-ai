@@ -1,3 +1,4 @@
+import {META_API_BASE_URL} from '../src/lib/meta/client.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {createClient} from '@supabase/supabase-js';
 import {parseFoodDetail} from '../src/lib/fdc/client.ts';import {encodeCacheFood} from '../src/lib/fdc/cache.ts';import {DECLARED_PORTION_FORMAT,US_FL_OZ_ML} from '../src/lib/nutrition/units.ts';
 import {resolvePortionNutrition,rescalePortionNutrition} from '../src/lib/nutrition/portion.ts';
@@ -9,7 +10,7 @@ for(const mode of ['declared','unknown','native-ml','mixed-rematch'])test(`actua
  if(mode==='native-ml'){food.dataType='Branded';food.servingSizeUnit='ml';food.servingSize=100;food.declaredPortions=[];}
  const current={id:'cola',name:'Cola',portion_grams:330,portion_text:'330 ml',supersedes:null,source:'model'},stored=new Map();let batch,publications=0;
  const original=globalThis.fetch;t.after(()=>{globalThis.fetch=original});
- globalThis.fetch=async(input)=>{const u=new URL(input);if(u.hostname==='trace.invalid')return new Response(null,{status:201});assert.equal(u.hostname,'model.invalid','no USDA/provider request');return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({id:food.fdcId,query:null,query_food:null,reason:'scripted captured cola'})}]}],usage:{input_tokens:1,output_tokens:1}})};
+ globalThis.fetch=async(input)=>{const u=new URL(input);if(u.hostname==='trace.invalid')return new Response(null,{status:201});assert.equal(u.href,`${META_API_BASE_URL}/responses`,'only the configured model endpoint is scripted; no USDA/provider request');return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({id:food.fdcId,query:null,query_food:null,reason:'scripted captured cola'})}]}],usage:{input_tokens:1,output_tokens:1}})};
  const reply=(init,rows)=>(new Headers(init?.headers).get('Accept')??'').includes('vnd.pgrst.object')?Response.json(rows[0]??null):Response.json(rows);
  const db=createClient('http://127.0.0.1:1','fixture',{auth:{persistSession:false},global:{fetch:async(input,init)=>{
   const u=new URL(input),path=u.pathname;

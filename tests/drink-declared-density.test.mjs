@@ -1,3 +1,4 @@
+import {META_API_BASE_URL} from '../src/lib/meta/client.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseDrinkInput} from '../src/lib/intake/post-drink.ts';
@@ -59,7 +60,7 @@ for(const hasPortion of [true,false])test(`actual photo persistence ${hasPortion
  const food={...foods[0],declaredPortions:hasPortion?foods[0].declaredPortions:[]},saved=[];
  const admin={from(table){let key;const q={select(){return q},eq(_c,v){key=v;return q},abortSignal(){return q},async single(){return{data:{caption:'Coffee'},error:null}},async maybeSingle(){assert.equal(table,'fdc_cache');assert.equal(key,'fdc-search-v4:coffee');return{data:{response:{kind:'fdc-search-v4',query:'coffee',payload:{foods:[encodeCacheFood(food)]}}},error:null}}};return q},async rpc(name,args){if(name==='persist_analysis_with_facts')saved.push(args);return{data:false,error:null,status:200}}};
  const original=globalThis.fetch;
- globalThis.fetch=async(input,init)=>{const u=new URL(input);if(u.hostname==='trace.invalid')return new Response(null,{status:201});assert.equal(u.hostname,'model.invalid','no USDA/network collection');assert.equal(JSON.parse(init.body).text.format.name,'search_query');return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({id:171890,query:null,query_food:null,reason:'scripted captured match'})}]}],usage:{input_tokens:1,output_tokens:1}})};
+ globalThis.fetch=async(input,init)=>{const u=new URL(input);if(u.hostname==='trace.invalid')return new Response(null,{status:201});assert.equal(u.href,`${META_API_BASE_URL}/responses`,'only the configured model endpoint is scripted; no USDA/network collection');assert.equal(JSON.parse(init.body).text.format.name,'search_query');return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({id:171890,query:null,query_food:null,reason:'scripted captured match'})}]}],usage:{input_tokens:1,output_tokens:1}})};
  try{
   await persistAnalysis(admin,{postId:'post',userId:'owner',regions:[],captionOnly:[{name:'Coffee',portionText:'240 ml',portionGrams:240,confidence:1}],summary:'',needsInput:{short:'Not ready',question:'fixture'},photoWidth:0,photoHeight:0});
   assert.equal(saved.length,1);const row=saved[0].p_items[0];
