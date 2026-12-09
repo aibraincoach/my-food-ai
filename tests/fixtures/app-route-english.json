@@ -401,21 +401,21 @@
     },
     {
       "file": "src/app/api/profile/avatar/route.ts",
-      "site": 4,
+      "site": 5,
       "english": [
         "The photo could not be saved."
       ]
     },
     {
       "file": "src/app/api/profile/avatar/route.ts",
-      "site": 6,
+      "site": 7,
       "english": [
         "Sign in required."
       ]
     },
     {
       "file": "src/app/api/profile/avatar/route.ts",
-      "site": 8,
+      "site": 11,
       "english": [
         "The photo could not be removed."
       ]
@@ -1660,6 +1660,20 @@
       "english": [
         "You have made a lot of requests this hour. Try again later."
       ]
+    },
+    {
+      "file": "src/app/api/profile/avatar/route.ts",
+      "site": 4,
+      "english": [
+        "The photo could not be saved."
+      ]
+    },
+    {
+      "file": "src/app/api/profile/avatar/route.ts",
+      "site": 8,
+      "english": [
+        "The photo could not be removed."
+      ]
     }
   ],
   "packetBUpdate": {
@@ -1734,6 +1748,31 @@
     "files": [
       "src/app/api/posts/food/route.ts",
       "src/app/api/intake/post/route.ts"
+    ]
+  },
+  "avatarDualUpdate": {
+    "reason": "Two new dual-mode atomic avatar RPC refusals; original off-mode routes/English retained.",
+    "sites": [
+      {
+        "file": "src/app/api/profile/avatar/route.ts",
+        "method": "POST",
+        "site": 4,
+        "code": "route_b01b8dcc9403",
+        "status": 503,
+        "english": [
+          "The photo could not be saved."
+        ]
+      },
+      {
+        "file": "src/app/api/profile/avatar/route.ts",
+        "method": "DELETE",
+        "site": 1,
+        "code": "route_0c82f1c92275",
+        "status": 503,
+        "english": [
+          "The photo could not be removed."
+        ]
+      }
     ]
   }
 }

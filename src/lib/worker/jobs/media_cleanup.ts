@@ -1,10 +1,23 @@
-import {serviceMediaStore} from '@/lib/media/store/supabase-server';
+import {serviceWriteMediaStore} from '@/lib/media/store/write-server';
+import {AVATAR_VARIANTS,avatarStoragePath} from '@/lib/profile/avatar-url';
+import {PHOTO_VARIANT_WIDTHS,photoVariantPath} from '@/lib/media/photo-variant-paths';
 import {storedPhotoPaths} from '@/lib/posts/stored-photo-paths';
 import type { JobHandler } from "@/lib/worker/handlers";
 import { ApiError, ioError } from "@/lib/worker/errors";
 import { isUuid } from "@/lib/posts/items";
 
 const cleanup: JobHandler = async (admin, job) => {
+  if (job.payload.avatar_media_id !== undefined) {
+    const owner=job.payload.owner_id,mediaId=job.payload.avatar_media_id;
+    if (job.post_id !== null || !isUuid(owner) || !isUuid(mediaId)) throw Error('Invalid avatar cleanup job.');
+    const {data:profile,error,status}=await admin.from('profiles').select('avatar_media_id').eq('id',owner).maybeSingle();
+    if(error)throw ioError('Avatar reference could not be checked.',error,status);
+    if(profile?.avatar_media_id===mediaId)throw new ApiError(503,'','Avatar is still referenced.');
+    // Derive the exact owned keys; never trust paths supplied by a job payload.
+    const removed=await (await serviceWriteMediaStore(admin)).remove(AVATAR_VARIANTS.map(variant=>avatarStoragePath(owner,mediaId,variant)));
+    if(removed.error)throw removed.error;
+    return;
+  }
   const { owner_id: owner, deleted_post_id: postId, paths } = job.payload;
   if (job.post_id !== null || !isUuid(owner) || !isUuid(postId) || !Array.isArray(paths)) throw new Error("Invalid media cleanup job.");
   const prefix = `${owner}/${postId}`;
@@ -18,13 +31,13 @@ const cleanup: JobHandler = async (admin, job) => {
       if(claimed?.length)return;
       const masks=job.payload.mask_paths??[];
       if(!Array.isArray(masks)||!masks.every(mask=>typeof mask==='string'&&new RegExp(`^${prefix}/masks/(?:[a-f0-9-]{36}/)?[0-9]+[.]png$`).test(mask)))throw Error('Invalid removed-photo masks.');
-      const {error}=await serviceMediaStore(admin).remove([...paths, ...storedPhotoPaths(paths.find(path => !path.endsWith('.feed.jpg'))!)]);
+      const {error}=await (await serviceWriteMediaStore(admin)).remove([...paths, ...storedPhotoPaths(paths.find(path => !path.endsWith('.feed.jpg'))!), ...PHOTO_VARIANT_WIDTHS.map(width=>photoVariantPath(paths.find(path => !path.endsWith('.feed.jpg'))!,width))]);
       if(error)throw ioError('Removed photo could not be deleted.',error);
       if(masks.length){
         const {data:rebuilt,error:readError,status:readStatus}=await admin.from('jobs').select('id').eq('post_id',postId).eq('payload->>removed_media_id',job.payload.removed_media_id).eq('payload->>removal_rebuilt','true').limit(1);
         if(readError)throw ioError('Removed photo rebuild could not be checked.',readError,readStatus);
         if(!rebuilt?.length)throw new ApiError(503,'','Removed-photo masks await committed rebuild.');
-        const {error:maskError}=await serviceMediaStore(admin).remove(masks);
+        const {error:maskError}=await (await serviceWriteMediaStore(admin)).remove(masks);
         if(maskError)throw ioError('Removed photo masks could not be deleted.',maskError);
       }
       return;
@@ -38,7 +51,7 @@ const cleanup: JobHandler = async (admin, job) => {
     const {data:claimed,error:claimError,status:claimStatus}=await admin.from("post_media").select("storage_path").in("storage_path",paths);
     if(claimError)throw ioError("Attached media could not be checked.",claimError,claimStatus);
     if(claimed?.length)return;
-    const {error}=await serviceMediaStore(admin).remove(paths);
+    const {error}=await (await serviceWriteMediaStore(admin)).remove(paths);
     if(error)throw ioError("Unattached photo copies could not be removed.",error);
     return;
   }
@@ -48,7 +61,7 @@ const cleanup: JobHandler = async (admin, job) => {
     .select("id").like("storage_path", `${prefix}/%`).limit(1);
   if (claimError) throw ioError("Media references could not be checked.", claimError, claimStatus);
   if (claimed?.length) return;
-  const bucket = serviceMediaStore(admin);
+  const bucket = await serviceWriteMediaStore(admin);
   const pending = new Set<string>(paths);
   // Also discover generated card versions/copies not referenced by post_media.
   // Finish listing before deleting, so listing cannot skip removed objects.

@@ -22,7 +22,7 @@ test('all app route response literals omit error fields; codes exist in both dic
   }
   function visit(n){if(ts.isCallExpression(n)&&/^(NextResponse|Response)\.json$/.test(n.expression.getText(ast))&&n.arguments[0])payload(n.arguments[0]);ts.forEachChild(n,visit);}visit(ast);
  }
- assert.equal(coded,274,'main277 literals minus three removed late zone-write refusals; sharing/audience and four collection-pagination sites remain pinned');
+ assert.equal(coded,276,'main274 plus two dual-mode atomic avatar RPC refusals; existing sites remain pinned');
 });
 test('no production sentence-to-code classifier survives',()=>{
  assert.equal(fs.existsSync(new URL('src/lib/posts/capture-route-failure.ts',root)),false);
@@ -55,7 +55,7 @@ for(const file of new Set(golden.rows.map(r=>r.file))){const {ast,calls,methods}
   direct++;
  }
  else if(JSON.stringify(lines)===JSON.stringify(r.english))direct++;else unknown.push({...r,now:lines,expr:n?.arguments?.[0]?.getText(ast)});}
-}assert.equal(golden.rows.length,235);assert.deepEqual(unknown,[]);assert.equal(direct,235);
+}assert.equal(golden.rows.length,237);assert.deepEqual(unknown,[]);assert.equal(direct,237);
 });
 
 
@@ -70,4 +70,10 @@ test('four added collection error sites retain their explicit method, status, co
   const status=call.arguments[1].properties.find(p=>ts.isPropertyAssignment(p)&&p.name.getText(ast)==='status');assert.equal(Number(status.initializer.getText(ast)),r.status);
   assert.deepEqual([en.api[r.code]??en.capture[r.code]],r.english);
  }
+});
+
+test('two dual avatar RPC refusals keep explicit method,status,code and English',()=>{
+ const sites=JSON.parse(fs.readFileSync(new URL('./fixtures/app-route-english.json',import.meta.url))).avatarDualUpdate.sites;
+ const en=JSON.parse(fs.readFileSync(new URL('../messages/en.json',import.meta.url)));assert.equal(sites.length,2);
+ for(const site of sites){const {ast,methods}=responseSites(site.file),call=methods.get(site.method)[site.site];const payload=call.arguments[0].properties.find(p=>p.name.getText(ast)==='message_code');assert.equal(payload.initializer.text,site.code);assert.equal(Number(call.arguments[1].properties.find(p=>p.name.getText(ast)==='status').initializer.getText(ast)),site.status);assert.deepEqual([en.api[site.code]],site.english);}
 });

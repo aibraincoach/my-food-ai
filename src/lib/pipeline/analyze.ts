@@ -5,7 +5,7 @@ import {filterQuestionFromSitting} from './sitting-question-read';
 import { readLabelFromPhotos, labelNutrition } from "@/lib/meta/label";
 import { ApiError, ioError } from "@/lib/worker/errors";
 import { isOwnedPhotoPath } from "@/lib/media/paths";
-import { UPLOAD_GRACE_MS } from "@/lib/media/upload-window";
+import { UPLOAD_GRACE_MS, photoStillUploading } from "@/lib/media/upload-window";
 // Analyze pipeline entry (items 8-10 share this boundary).
 // Load/segment once; identify before uploading only the referenced mask PNGs.
 // Item 9: name the regions with Muse Spark (identifyMeal below).
@@ -34,16 +34,7 @@ export interface SegmentedPost {
 }
 
 // First photo (position 0, original) as bytes plus its recorded size.
-export { UPLOAD_GRACE_MS };
-
-// "Object not found" from storage (any status the SDK reports it under), within the grace period after creation.
-export function photoStillUploading(error: unknown, createdAt: string | undefined, now = Date.now()): boolean {
-  const fields = typeof error === "object" && error !== null ? error as { message?: unknown; statusCode?: unknown; error?: unknown } : {};
-  // The SDK reports a missing object by message, by "404" in statusCode, or as error "not_found", depending on version.
-  const missing = /not found/i.test(String(fields.message ?? "")) || String(fields.statusCode ?? "") === "404" || String(fields.error ?? "") === "not_found";
-  const created = createdAt ? Date.parse(createdAt) : NaN;
-  return missing && Number.isFinite(created) && now - created >= 0 && now - created < UPLOAD_GRACE_MS;
-}
+export { UPLOAD_GRACE_MS, photoStillUploading };
 
 export async function loadFirstPhoto(
   supabase: SupabaseClient,

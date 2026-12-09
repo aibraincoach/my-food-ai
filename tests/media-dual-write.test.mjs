@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {dualWriteMediaStore,mirrorLoadedMedia,isDualMediaWriteFailure} from '../src/lib/media/store/dual-write.ts';
+const path='alice/post/0.jpg',body=text=>new TextEncoder().encode(text),options={contentType:'image/jpeg',upsert:false};
+function fixture(){
+ const events=[],primaryObjects=new Map(),mirrorObjects=new Map(),faults={};
+ function backend(side,objects){return{principal:{kind:'user',userId:'alice'},async put(key,bytes,opts){events.push(side+':put');assert.equal(opts.upsert,false);if(faults[side+'PutBefore'])return{data:null,error:{kind:'failed'}};if(objects.has(key))return{data:null,error:{kind:'exists'}};objects.set(key,Buffer.from(bytes));if(faults[side+'PutAfter']){faults[side+'PutAfter']=false;return{data:null,error:{kind:'failed'}};}return{data:{path:key},error:null};},async get(key){events.push(side+':get');if(faults[side+'Get'])throw Error('read aborted');return objects.has(key)?{data:new Response(objects.get(key),{headers:{'content-type':'image/jpeg','cache-control':'max-age=60'}}),error:null}:{data:null,error:{kind:'missing'}};},async remove(keys){events.push(side+':remove');if(faults[side+'Remove'])return{data:null,error:{kind:'failed'}};keys.forEach(key=>objects.delete(key));return{data:null,error:null};},async signGet(){events.push(side+':signGet');return{data:{signedUrl:'primary'},error:null};},async signGetMany(){events.push(side+':signGetMany');return{data:[],error:null};},async signPut(){events.push(side+':signPut');return{data:{signedUrl:'primary'},error:null};},async list(){events.push(side+':list');return{data:{entries:[],nextCursor:null},error:null};}};}
+ const primary=backend('primary',primaryObjects),mirror=backend('mirror',mirrorObjects),store=dualWriteMediaStore(primary,mirror);
+ return{events,primaryObjects,mirrorObjects,faults,primary,mirror,store};
+}
+test('primary is the arbiter; both stored objects are verified before success',async()=>{
+ const f=fixture(),result=await f.store.put(path,body('photo'),options);assert.equal(result.error,null);
+ assert.deepEqual(f.events,['primary:put','primary:get','mirror:put','mirror:get']);assert.deepEqual(f.primaryObjects.get(path),f.mirrorObjects.get(path));
+});
+test('primary failure or denied scope never writes a mirror',async()=>{
+ const f=fixture();f.faults.primaryPutBefore=true;
+ assert.ok(isDualMediaWriteFailure((await f.store.put(path,body('photo'),options)).error));assert.ok(f.events.every(e=>e.startsWith('primary:')));
+ f.events.length=0;assert.ok((await f.store.put('bob/post/0.jpg',body('photo'),options)).error);assert.deepEqual(f.events,[]);
+});
+test('mirror failure is visible and retry reconciles the existing primary without overwrite',async()=>{
+ const f=fixture();f.faults.mirrorPutBefore=true;const failed=await f.store.put(path,body('photo'),options);
+ assert.ok(isDualMediaWriteFailure(failed.error));assert.ok(isDualMediaWriteFailure(Error('outer',{cause:failed.error})));assert.equal(f.primaryObjects.get(path).toString(),'photo');assert.equal(f.mirrorObjects.size,0);
+ f.faults.mirrorPutBefore=false;assert.equal((await f.store.put(path,body('photo'),options)).error,null);assert.equal(f.mirrorObjects.get(path).toString(),'photo');
+});
+test('same existing bytes pass; differing bytes and upsert requests cannot replace either key',async()=>{
+ const f=fixture();await f.store.put(path,body('photo'),options);assert.equal((await f.store.put(path,body('photo'),options)).error,null);
+ assert.ok((await f.store.put(path,body('other'),{...options,upsert:true})).error);assert.equal(f.primaryObjects.get(path).toString(),'photo');assert.equal(f.mirrorObjects.get(path).toString(),'photo');
+ f.mirrorObjects.set(path,Buffer.from('other'));assert.ok((await f.store.put(path,body('photo'),options)).error);assert.equal(f.mirrorObjects.get(path).toString(),'other');
+});
+test('a lost primary or mirror acknowledgement is reconciled against actual bytes',async()=>{
+ for(const side of ['primary','mirror']){const f=fixture();f.faults[side+'PutAfter']=true;assert.equal((await f.store.put(path,body('photo'),options)).error,null);assert.equal(f.primaryObjects.get(path).toString(),'photo');assert.equal(f.mirrorObjects.get(path).toString(),'photo');}
+});
+test('concurrent different creators cannot split the two stores',async()=>{
+ const f=fixture(),results=await Promise.all(['first','other'].map(value=>f.store.put(path,body(value),options)));
+ assert.equal(results.filter(r=>r.error===null).length,1);assert.equal(f.primaryObjects.get(path).toString(),f.mirrorObjects.get(path).toString());assert.equal(f.events.filter(e=>e==='mirror:put').length,1);
+});
+test('copy reads the primary source and creates a mirror destination even when mirror has no source',async()=>{
+ const f=fixture();f.primaryObjects.set(path,Buffer.from('photo'));const destination='alice/post/copy.jpg';
+ assert.equal((await f.store.copy(path,destination)).error,null);assert.equal(f.primaryObjects.get(destination).toString(),'photo');assert.equal(f.mirrorObjects.get(destination).toString(),'photo');assert.equal(f.mirrorObjects.has(path),false);
+});
+test('cleanup deletes mirror first so a failed attempt leaves primary listing available for retry',async()=>{
+ const f=fixture();await f.store.put(path,body('photo'),options);f.events.length=0;f.faults.mirrorRemove=true;
+ assert.ok((await f.store.remove([path])).error);assert.equal(f.primaryObjects.has(path),true);assert.deepEqual(f.events,['mirror:remove']);
+ f.faults.mirrorRemove=false;f.events.length=0;assert.equal((await f.store.remove([path])).error,null);assert.deepEqual(f.events,['mirror:remove','primary:remove']);assert.equal((await f.store.remove([path])).error,null);
+});
+test('empty and 1000-path cleanup are bounded; 1001 is rejected before either backend',async()=>{
+ const f=fixture();assert.equal((await f.store.remove([])).error,null);assert.deepEqual(f.events,[]);
+ assert.equal((await f.store.remove(Array(1000).fill(path))).error,null);f.events.length=0;assert.ok((await f.store.remove(Array(1001).fill(path))).error);assert.deepEqual(f.events,[]);
+});
+test('normal reads, URL signing and listing touch the primary only',async()=>{
+ const f=fixture();f.primaryObjects.set(path,Buffer.from('photo'));await f.store.get(path,{});await f.store.signGet(path,60);await f.store.signGetMany([path],60);await f.store.signPut(path,{upsert:false});await f.store.list('alice/post',{limit:100});assert.ok(f.events.every(e=>e.startsWith('primary:')));
+});
+test('worker mirroring reuses already loaded original bytes without a second primary download',async()=>{
+ const f=fixture();f.primaryObjects.set(path,Buffer.from('photo'));assert.equal((await mirrorLoadedMedia(f.primary,f.mirror,path,body('photo'),options)).error,null);assert.deepEqual(f.events,['mirror:put','mirror:get']);
+});
+test('an aborted verification is a visible failure and never starts mirror writing',async()=>{
+ const f=fixture();f.faults.primaryGet=true;const result=await f.store.put(path,body('photo'),options);assert.ok(result.error);assert.ok(f.events.every(e=>e.startsWith('primary:')));
+});
+
+test('typed source failures remain distinguishable; ambiguous outages enter the existing bounded retry policy',async()=>{
+ const {DualMediaWriteFailure}=await import('../src/lib/media/store/dual-write.ts');
+ const {MediaFailure}=await import('../src/lib/media/store/types.ts');
+ const {isRetriable}=await import('../src/lib/worker/errors.ts');
+ for(const kind of ['missing','denied','exists']){const error=new DualMediaWriteFailure('primary','read',new MediaFailure(kind,'fixture'));assert.equal(error.kind,kind);assert.equal(isRetriable(error),false);}
+ const f=fixture();f.faults.mirrorPutBefore=true;const result=await f.store.put(path,body('photo'),options);assert.equal(result.error.kind,'failed');assert.equal(isRetriable(result.error),true);
+ const {readFileSync}=await import('node:fs');const sql=readFileSync(new URL('../supabase/migrations/0089_stale_state_pt409.sql',import.meta.url),'utf8');assert.match(sql,/if not p_retriable or v_job.attempts>=3 then/);assert.match(sql,/update public.posts set status='failed'/);
+});
+
+test('a missing read-back after acknowledged PUT is a write failure, not a missing source',async()=>{
+ const f=fixture();f.mirror.put=async()=>({data:{path},error:null});const result=await f.store.put(path,body('photo'),options);assert.equal(result.error.kind,'failed');assert.equal(result.error.status,503);
+});
+
+test('existing immutable bytes that differ are a permanent conflict, while read outages retry',async()=>{
+ const {isRetriable}=await import('../src/lib/worker/errors.ts');const f=fixture();await f.store.put(path,body('photo'),options);const conflict=await f.store.put(path,body('other'),options);assert.equal(conflict.error.kind,'exists');assert.equal(conflict.error.status,409);assert.equal(isRetriable(conflict.error),false);
+ f.faults.primaryGet=true;const readFailure=await f.store.put(path,body('photo'),options);assert.equal(readFailure.error.status,503);assert.equal(isRetriable(readFailure.error),true);
+});
+
+test('bounded backend classifies longer, shorter prefix and same-size different existing bytes as permanent conflicts',async()=>{
+ const {boundedMediaResponse}=await import('../src/lib/media/store/bounded-response.ts');
+ for(const [stored,attempted] of [['original-long','x'],['prefix','prefix-longer'],['photo','other']]){
+  const f=fixture();f.primaryObjects.set(path,Buffer.from(stored));f.mirrorObjects.set(path,Buffer.from(stored));
+  const read=objects=>async(key,{maxBytes,signal})=>boundedMediaResponse(new Response(objects.get(key),{headers:{'content-length':String(objects.get(key).length)}}),maxBytes,signal,false);
+  f.primary.get=read(f.primaryObjects);f.mirror.get=read(f.mirrorObjects);
+  const result=await f.store.put(path,body(attempted),options);assert.equal(result.error.kind,'exists',stored+' / '+attempted);assert.equal(result.error.status,409);assert.equal(f.primaryObjects.get(path).toString(),stored);
+ }
+});

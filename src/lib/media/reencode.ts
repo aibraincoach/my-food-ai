@@ -1,5 +1,5 @@
 // Client-side normalization drops EXIF/GPS and bakes orientation into the pixels.
-const ORIGINAL_PHOTO_LONG_SIDE=4096;
+import {ORIGINAL_PHOTO_LONG_SIDE} from './photo-limits';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
 
 export interface ReencodedShot {original:Blob;feed:Blob;phash:string;width:number;height:number}

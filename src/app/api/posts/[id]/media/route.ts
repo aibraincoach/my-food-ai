@@ -1,3 +1,4 @@
+import {DualMediaWriteFailure} from '@/lib/media/store/dual-write';
 import {abortSignals} from '@/lib/cancellation';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
 import { capUser } from "@/lib/limits/user-cap";
@@ -6,6 +7,8 @@ import {createClient} from '@/lib/supabase/server';
 import {createAdminClient} from '@/lib/supabase/admin';
 import {isUuid} from '@/lib/posts/items';
 import {attachPostPhoto,AttachmentStageExpired,ATTACH_REFUSALS} from '@/lib/posts/attach-photo';
+export const maxDuration = 300;
+
 export async function POST(request:Request,context:{params:Promise<{id:string}>}){
  const client=await createClient();const {data:{user}}=await client.auth.getUser();
  if(!user)return NextResponse.json({message_code: "route_ac6a88b19530"},{status:401});
@@ -25,7 +28,7 @@ export async function POST(request:Request,context:{params:Promise<{id:string}>}
   if(error instanceof AttachmentStageExpired)return NextResponse.json({ message_code: error.failure.code,code:error.code},{status:409});
   const code=(error as {code?:string;cause?:{code?:string}})?.cause?.code??(error as {code?:string})?.code;
   const refusal=(error as {refusal?:string})?.refusal;
-  return NextResponse.json({ message_code: error instanceof CaptureFailureError ? error.failure.code : error instanceof Error ? "unknownFailure" : "route_f9138625bc22",...(refusal?{code:refusal}:{})},{status:code==='42501'?404:code==='55000'||code==='PT409'?409:code?.startsWith('22')?400:503});
+  return NextResponse.json({ message_code: error instanceof CaptureFailureError ? error.failure.code : error instanceof Error ? "unknownFailure" : "route_f9138625bc22",...(refusal?{code:refusal}:{})},{status:error instanceof DualMediaWriteFailure&&error.kind==='exists'?409:code==='42501'?404:code==='55000'||code==='PT409'?409:code?.startsWith('22')?400:503});
  }
 }
 
