@@ -26,7 +26,7 @@ test('scripted ja resolution uses the real reference table and a portion edit re
    assert.equal(result.reference.source,'mext');assert.equal(result.reference.food.foodNumber,'01088');
    const n=scaleFoodReference(result.reference,150,result.unavailable);assert.equal(n.calories,234);assert.equal(n.sourceRef,'mext:01088');
    assert.ifError((await admin.from('post_items').insert({id:itemId,post_id:postId,name:'cooked rice',portion_grams:150,source:'model'})).error);
-   assert.ifError((await admin.from('item_nutrition').insert(storedNutrition(n,itemId))).error);
+   assert.ifError((await admin.from('item_nutrition').insert({...storedNutrition(n,itemId),resolution:result.resolution})).error);
    const resized=await resolvePortionNutrition(admin,postId,itemId,'cooked rice',250);
    assert.equal(resized.calories,390);assert.equal(resized.source_ref,'mext:01088');
    const marker=resized.micronutrients.find(n=>n.nutrientId===1109);assert.equal(marker.marker,'trace');assert.equal(marker.value,null);

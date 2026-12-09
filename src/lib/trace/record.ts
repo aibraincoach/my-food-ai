@@ -43,10 +43,11 @@ export function traceText(value: unknown): string {
 }
 
 type CallIdentity={model:string|null;host:string};
-export function recordCall<T>(kind:'mext',requestText:unknown,fn:()=>Promise<T>,describe:(value:T)=>Omit<Details,'fdcId'|'referenceRef'>&{referenceRef:`mext:${string}`},identity?:CallIdentity):Promise<T>;
-export function recordCall<T>(kind:Exclude<CallKind,'mext'>,requestText:unknown,fn:()=>Promise<T>,describe?:(value:T)=>Omit<Details,'referenceRef'>,identity?:CallIdentity):Promise<T>;
-export async function recordCall<T>(kind: CallKind, requestText: unknown, fn: () => Promise<T>, describe: (value: T) => Details = (value) => ({ text: value }), identity?: CallIdentity): Promise<T> {
-  const started = Date.now();
+export function recordCall<T>(kind:'mext',requestText:unknown,fn:()=>Promise<T>,describe:(value:T)=>Omit<Details,'fdcId'|'referenceRef'>&{referenceRef:`mext:${string}`},identity?:CallIdentity,timing?:{startedAtMs:number}):Promise<T>;
+export function recordCall<T>(kind:Exclude<CallKind,'mext'>,requestText:unknown,fn:()=>Promise<T>,describe?:(value:T)=>Omit<Details,'referenceRef'>,identity?:CallIdentity,timing?:{startedAtMs:number}):Promise<T>;
+export async function recordCall<T>(kind: CallKind, requestText: unknown, fn: () => Promise<T>, describe: (value: T) => Details = (value) => ({ text: value }), identity?: CallIdentity, timing?:{startedAtMs:number}): Promise<T> {
+  const now=Date.now();
+  const started=timing&&Number.isFinite(timing.startedAtMs)&&timing.startedAtMs>=0&&timing.startedAtMs<=now?timing.startedAtMs:now;
   const startedAt = new Date(started).toISOString();
   let details: Details = {};
   let failure: string | null = null;
