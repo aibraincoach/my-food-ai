@@ -1,4 +1,5 @@
 import {serviceWriteMediaStore} from '@/lib/media/store/write-server';
+import {AVATAR_VARIANTS,avatarStoragePath} from '@/lib/profile/avatar-url';
 import {PHOTO_VARIANT_WIDTHS,photoVariantPath} from '@/lib/media/photo-variant-paths';
 import {storedPhotoPaths} from '@/lib/posts/stored-photo-paths';
 import type { JobHandler } from "@/lib/worker/handlers";
@@ -6,6 +7,17 @@ import { ApiError, ioError } from "@/lib/worker/errors";
 import { isUuid } from "@/lib/posts/items";
 
 const cleanup: JobHandler = async (admin, job) => {
+  if (job.payload.avatar_media_id !== undefined) {
+    const owner=job.payload.owner_id,mediaId=job.payload.avatar_media_id;
+    if (job.post_id !== null || !isUuid(owner) || !isUuid(mediaId)) throw Error('Invalid avatar cleanup job.');
+    const {data:profile,error,status}=await admin.from('profiles').select('avatar_media_id').eq('id',owner).maybeSingle();
+    if(error)throw ioError('Avatar reference could not be checked.',error,status);
+    if(profile?.avatar_media_id===mediaId)throw new ApiError(503,'','Avatar is still referenced.');
+    // Derive the exact owned keys; never trust paths supplied by a job payload.
+    const removed=await (await serviceWriteMediaStore(admin)).remove(AVATAR_VARIANTS.map(variant=>avatarStoragePath(owner,mediaId,variant)));
+    if(removed.error)throw removed.error;
+    return;
+  }
   const { owner_id: owner, deleted_post_id: postId, paths } = job.payload;
   if (job.post_id !== null || !isUuid(owner) || !isUuid(postId) || !Array.isArray(paths)) throw new Error("Invalid media cleanup job.");
   const prefix = `${owner}/${postId}`;

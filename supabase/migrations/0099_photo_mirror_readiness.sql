@@ -24,3 +24,29 @@ end;
 $$;
 create trigger guard_photo_mirror_readiness before insert or update on public.post_media
 for each row execute function public.guard_photo_mirror_readiness();
+
+-- Dual-mode avatar changes must retain cleanup keys after a committed profile
+-- update. The route calls this only in dual mode; ordinary mode is unchanged.
+create function public.set_avatar_with_cleanup(p_media_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  owner_id uuid := auth.uid();
+  old_media_id uuid;
+begin
+  if owner_id is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+  select avatar_media_id into old_media_id from public.profiles where id=owner_id for update;
+  if not found then
+    raise exception 'Profile missing' using errcode = 'P0002';
+  end if;
+  if old_media_id is not distinct from p_media_id then return; end if;
+  if old_media_id is not null then
+    insert into public.jobs(post_id,kind,priority,status,payload)
+      values(null,'media_cleanup',200,'queued',jsonb_build_object('owner_id',owner_id,'avatar_media_id',old_media_id));
+  end if;
+  update public.profiles set avatar_media_id=p_media_id where id=owner_id;
+end;
+$$;
+revoke all on function public.set_avatar_with_cleanup(uuid) from public,anon;
+grant execute on function public.set_avatar_with_cleanup(uuid) to authenticated;

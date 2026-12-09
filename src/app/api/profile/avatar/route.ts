@@ -55,15 +55,25 @@ export async function POST(request: Request) {
     return NextResponse.json({message_code: "route_b01b8dcc9403"}, {status: 503});
   }
 
-  const {data: prior} = await supabase.from('profiles').select('avatar_media_id').eq('id', user.id).maybeSingle();
-  const {error: profileError} = await supabase.from('profiles').update({avatar_media_id: mediaId}).eq('id', user.id);
-  if (profileError) {
-    await removeStoredAvatar(supabase, user.id, mediaId);
-    return NextResponse.json({message_code: "route_b01b8dcc9403"}, {status: 503});
-  }
-
-  if (prior?.avatar_media_id && prior.avatar_media_id !== mediaId) {
-    await removeStoredAvatar(supabase, user.id, prior.avatar_media_id);
+  if (mediaDualWriteEnabled()) {
+    // The RPC commits the old keys to the cleanup queue with the replacement.
+    // Storage cleanup must not turn a committed new avatar into a failed POST.
+    const {error} = await supabase.rpc('set_avatar_with_cleanup', {p_media_id: mediaId});
+    if (error) {
+      // A lost RPC acknowledgement may follow a committed replacement. Never
+      // delete its new keys on an uncertain transaction outcome.
+      return NextResponse.json({message_code: "route_b01b8dcc9403"}, {status: 503});
+    }
+  } else {
+    const {data: prior} = await supabase.from('profiles').select('avatar_media_id').eq('id', user.id).maybeSingle();
+    const {error: profileError} = await supabase.from('profiles').update({avatar_media_id: mediaId}).eq('id', user.id);
+    if (profileError) {
+      await removeStoredAvatar(supabase, user.id, mediaId);
+      return NextResponse.json({message_code: "route_b01b8dcc9403"}, {status: 503});
+    }
+    if (prior?.avatar_media_id && prior.avatar_media_id !== mediaId) {
+      await removeStoredAvatar(supabase, user.id, prior.avatar_media_id);
+    }
   }
 
   return NextResponse.json({avatar_media_id: mediaId});
@@ -73,6 +83,13 @@ export async function DELETE() {
   const supabase = await createClient();
   const {data: {user}} = await supabase.auth.getUser();
   if (!user) return NextResponse.json({message_code: "route_ac6a88b19530"}, {status: 401});
+
+  if (mediaDualWriteEnabled()) {
+    const {error} = await supabase.rpc('set_avatar_with_cleanup', {p_media_id: null});
+    return error
+      ? NextResponse.json({message_code: "route_0c82f1c92275"}, {status: 503})
+      : NextResponse.json({ok: true});
+  }
 
   const {data: profile} = await supabase.from('profiles').select('avatar_media_id').eq('id', user.id).maybeSingle();
   const mediaId = profile?.avatar_media_id;
