@@ -70,7 +70,7 @@ test('actual helper roundtrip preserves native high-precision SQL state via the 
   assert.equal(typeof rounded.version,'string');
   const admin={async rpc(name,args){
    if(name==='saved_copy_repair_snapshot')return{data:snapshot(f),error:null};
-   assert.equal(name,'repair_saved_copy');return{data:JSON.parse(sql(call(f,args.p_before,args.p_rows,f.owner,args.p_intent))),error:null};
+   assert.equal(name,'repair_saved_copy');const query=call(f,args.p_before,args.p_rows,f.owner,args.p_intent);return{data:JSON.parse(sql('select to_jsonb('+query.slice(7,-1)+');')),error:null};
   }};
   await repairSavedCopy(admin,f.post,f.owner,[]);
   assert.equal(sql(`select calories::text from public.item_nutrition where post_item_id='${f.item}';`),'0.1234567890123456789');
