@@ -40,3 +40,9 @@ test('derived-volume portion replay scales retained facts without a mass guess',
  assert.equal(next.calories,280);assert.equal(next.carbs_g,70);assert.equal(next.micronutrients[0].value,62);assert.equal(next.source_ref,prior.source_ref);assert.equal(next.record_description,prior.record_description);
  assert.equal(rescalePortionNutrition(prior,342,null,'342 g','660 ml').calories,null,'grams alone never establish volume');
 });
+
+test('ambiguous package text never authorizes retained volume ratio',async()=>{
+ const {rescalePortionNutrition}=await import('../src/lib/nutrition/portion.ts');
+ const prior={post_item_id:'cola',calories:280,protein_g:0,carbs_g:70,fat_g:0,fibre_g:0,sugar_g:70,sodium_mg:24,micronutrients:[],source_ref:'174852'};
+ for(const text of ['2 x 330 ml cans','330 ml +330 ml','1 can (330 ml) and330 ml'])assert.equal(rescalePortionNutrition(prior,684,null,text,'660 ml').calories,null,text+' cannot supply total volume');
+});
