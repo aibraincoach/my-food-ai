@@ -1,3 +1,4 @@
+import {failureMessageKey} from '../src/lib/worker/failure-message.ts';
 import * as cancellationModule from '../src/lib/cancellation.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -59,6 +60,7 @@ function cardComponents(locale){
   if(id==='@/i18n/format')return formats;
   if(id==='@/lib/posts/summary-line')return summaries;
   if(id==='@/lib/posts/card-media')return{cardMedia:()=>null,isSheetDrink:()=>false};
+  if(id==='@/lib/worker/failure-message')return{failureMessageKey};
   if(id==='@/i18n/failure-messages')return{useFailureMessages:()=>()=>''};
   if(id==='@/components/useDrinkCard')return{useDrinkCard:()=>null};
   if(id==='@/components/PostHandle')return{usePostAuthor:()=>({}),usePostHandle:()=> 'test',AgentAttribution:()=>null};
