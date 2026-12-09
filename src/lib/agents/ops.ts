@@ -1,4 +1,5 @@
 import {serviceMediaStore} from '@/lib/media/store/supabase-server';
+import {captureZone} from '@/lib/posts/capture-zone';
 import {nutritionTranslator} from '@/i18n/nutrition';
 // #1219 boundary: agent summaries retain their approved English API contract.
 const locale='en',tn=nutritionTranslator(locale);
@@ -15,12 +16,14 @@ type MealRecord = Pick<FeedPost, 'id' | 'caption' | 'eaten_at' | 'status' | 'ite
 const agentTotals=(items:FeedPost['items'])=>{const totals=sumNutrition(items);return {...totals,...(totals.missing?{missing:Object.fromEntries(Object.entries(totals.missing).map(([key,names])=>[key,names?.map(name=>name===UNNAMED_ITEM?tn('anItem'):name)]))}:{})};};
 const record = (post: MealRecord) => ({ id: post.id, caption: post.caption, eaten_at: post.eaten_at, status: post.status,
   ...(post.status === 'ready' ? { totals: agentTotals(post.items), summary: summaryLine(post as FeedPost,tn,locale, post.drink) } : {}) });
-export function mealInput(input: AgentArgs, now = Date.now()): { caption: string; eaten_at: string } {
+export function mealInput(input: AgentArgs, now = Date.now()): { caption: string; eaten_at: string; time_zone?:string } {
   if (!input || typeof input !== 'object' || typeof input.caption !== 'string' || !input.caption.trim() || input.caption.length > 2000 || input.caption.includes('\0')) throw new AgentError("route_c88c8ae8515e");
   if (input.eaten_at !== undefined && (typeof input.eaten_at !== 'string' || !/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(input.eaten_at))) throw new AgentError("route_9ab6fd52348f");
   const eaten_at = input.eaten_at === undefined ? new Date(now).toISOString() : validEatenAt(input.eaten_at, now);
   if (!eaten_at || Date.parse(eaten_at) > now) throw new AgentError("route_f6ff28f5e782");
-  return { caption: input.caption.trim(), eaten_at };
+  const time_zone=input.time_zone===undefined?undefined:captureZone(input.time_zone);
+  if(time_zone===null)throw new AgentError('captureZoneRequired');
+  return { caption: input.caption.trim(), eaten_at,...(time_zone?{time_zone}:{}) };
 }
 async function owned(db: SupabaseClient, identity: AgentIdentity, id: unknown) {
   if (!isUuid(id)) throw new AgentError("route_e3ebaa16dd9d", 404);
@@ -35,9 +38,20 @@ async function activity(db: SupabaseClient, identity: AgentIdentity, action: 're
 }
 export async function logMeal(identity: AgentIdentity, input: AgentArgs, db: SupabaseClient = createAdminClient()) {
   const meal = mealInput(input);
-  const { data: id, error } = await db.rpc('agent_log_meal', { p_user_id: identity.userId, p_token_id: identity.tokenId, p_caption: meal.caption, p_eaten_at: meal.eaten_at });
+  let zone=meal.time_zone;
+  if(zone===undefined){
+    // Inherit the latest recorded capture zone, never the server's local zone.
+    // Null legacy rows and deleted meals cannot supply a capture zone.
+    const prior=await db.from('posts').select('render_time_zone').eq('user_id',identity.userId).is('deleted_at',null).not('render_time_zone','is',null)
+      .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(1).maybeSingle();
+    if(prior.error)throw new AgentError('route_1e0443a0f2c1',503);
+    zone=captureZone(prior.data?.render_time_zone)??undefined;
+    if(!zone)throw new AgentError('captureZoneRequired',400);
+  }
+  const { data: id, error } = await db.rpc('agent_log_meal', { p_user_id: identity.userId, p_token_id: identity.tokenId, p_caption: meal.caption, p_eaten_at: meal.eaten_at,p_render_zone:zone });
+  if(error?.code==='PT400')throw new AgentError('captureZoneRequired',400);
   if (error || typeof id !== 'string') throw new AgentError(error?.code === '42501' ? "route_9ebe5656058e" : "route_c31449d6d045", error?.code === '42501' ? 401 : 503);
-  return { id, ...meal, status: 'queued' };
+  return { id, ...meal,time_zone:zone, status: 'queued' };
 }
 export async function listMeals(identity: AgentIdentity, input: AgentArgs, db: SupabaseClient = createAdminClient()) {
   const limit = input.limit ?? 20;

@@ -40,7 +40,7 @@ test('JSON-RPC batches consume a hit for every call and refuse the whole over-li
 });
 test('meal input preserves a past eaten-at and rejects future times and invalid captions', () => {
   const now = Date.parse('2026-11-02T12:00:00Z'); const eaten = '2026-11-02T11:00:00.000Z';
-  assert.deepEqual(mealInput({ caption: 'coffee', eaten_at: eaten }, now), { caption: 'coffee', eaten_at: eaten });
+  assert.deepEqual(mealInput({ time_zone:'UTC',caption: 'coffee', eaten_at: eaten }, now), { caption: 'coffee', eaten_at: eaten,time_zone:'UTC' });
   for (const data of [null, {}, { caption: '' }, { caption: 'x'.repeat(2001) }, { caption: 'coffee', eaten_at: '2026-11-02T12:00:01Z' }, { caption: 'coffee', eaten_at: '2026-11-02T11:00:00' }]) assert.throws(() => mealInput(data, now));
 });
 test('a second owner cannot get or correct another owner meal through the service', async () => {
@@ -67,4 +67,38 @@ test('agent request limits count bytes and reject a multibyte body above 64 KiB'
   const boundary = '😀'.repeat(16384);
   assert.equal(await readAgentText(request(boundary)), boundary);
   await assert.rejects(readAgentText(request(boundary + '😀')), error => error.status === 413);
+});
+
+test('agent input accepts an optional canonical named zone; DB rejection maps to400',async()=>{
+ const now=Date.parse('2026-11-02T12:00:00Z');
+ for(const time_zone of [null,'+01:00','EST','Bad/Zone'])assert.throws(()=>mealInput({caption:'coffee',time_zone},now),e=>e.status===400&&e.message_code==='captureZoneRequired');
+ assert.equal(mealInput({caption:'coffee'},now).time_zone,undefined);
+ assert.equal(mealInput({caption:'coffee',time_zone:'asia/tokyo'},now).time_zone,'Asia/Tokyo');
+ const {logMeal}=await import('../src/lib/agents/ops.ts');
+ await assert.rejects(logMeal({userId:'owner',tokenId:'token'},{caption:'coffee',time_zone:'Asia/Tokyo'}, {rpc:async(name,args)=>{assert.equal(name,'agent_log_meal');assert.equal(args.p_render_zone,'Asia/Tokyo');return {data:null,error:{code:'PT400'}};}}),e=>e.status===400&&e.message_code==='captureZoneRequired');
+});
+
+function zoneDb(data,error=null){
+ const calls=[],filters=[];
+ const chain={select(value){filters.push(['select',value]);return this;},eq(...args){filters.push(['eq',...args]);return this;},is(...args){filters.push(['is',...args]);return this;},not(...args){filters.push(['not',...args]);return this;},order(...args){filters.push(['order',...args]);return this;},limit(value){filters.push(['limit',value]);return this;},maybeSingle:async()=>({data,error})};
+ return {filters,calls,from(table){assert.equal(table,'posts');return chain;},rpc:async(name,args)=>{calls.push({name,args});return{data:'meal',error:null};}};
+}
+test('omitted agent zone inherits the latest owned stored zone before atomic publication',async()=>{
+ const {logMeal}=await import('../src/lib/agents/ops.ts'),db=zoneDb({render_time_zone:'asia/tokyo'});
+ const meal=await logMeal({userId:'owner',tokenId:'token'},{caption:'coffee'},db);
+ assert.equal(meal.time_zone,'Asia/Tokyo');assert.equal(db.calls.length,1);assert.equal(db.calls[0].name,'agent_log_meal');assert.equal(db.calls[0].args.p_render_zone,'Asia/Tokyo');
+ assert.deepEqual(db.filters,[['select','render_time_zone'],['eq','user_id','owner'],['is','deleted_at',null],['not','render_time_zone','is',null],['order','created_at',{ascending:false}],['order','id',{ascending:false}],['limit',1]]);
+});
+test('an explicit agent zone wins without reading prior meals',async()=>{
+ const {logMeal}=await import('../src/lib/agents/ops.ts');let calls=0;
+ const result=await logMeal({userId:'owner',tokenId:'token'},{caption:'coffee',time_zone:'Asia/Tokyo'},{from(){throw Error('Explicit zone must not read prior meals');},rpc:async(name,args)=>{calls++;assert.equal(name,'agent_log_meal');assert.equal(args.p_render_zone,'Asia/Tokyo');return{data:'meal',error:null};}});
+ assert.equal(calls,1);assert.equal(result.time_zone,'Asia/Tokyo');
+});
+test('missing prior capture zone refuses publication; a failed prior read is a service error',async()=>{
+ const {logMeal}=await import('../src/lib/agents/ops.ts');
+ for(const [data,error,status]of[[null,null,400],[{render_time_zone:null},null,400],[null,{code:'08006'},503]]){
+  const db=zoneDb(data,error);
+  await assert.rejects(logMeal({userId:'owner',tokenId:'token'},{caption:'coffee'},db),e=>e.status===status);
+  assert.equal(db.calls.length,0,'No publish after an unresolved zone');
+ }
 });

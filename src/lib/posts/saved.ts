@@ -8,7 +8,6 @@ import {CaptureFailureError} from '@/lib/posts/capture-failure';
 import {CopyOperationError,copyOperation} from './copy-operation';
 import { syncItemDrinks, drinksFromItems } from '@/lib/intake/drinks-from-items';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {saveCaptureZone,CaptureZoneConflictError} from '@/lib/pipeline/capture-zone';
 import { renderResultsCard } from '@/lib/pipeline/results-card';
 import { validEatenAt } from './eaten-at';
 export type SavedNutrition = {calories:number|null;protein_g:number|null;carbs_g:number|null;fat_g:number|null;food_category?:string|null;micronutrients?:import('@/lib/nutrition/totals').StoredNutrient[]};
@@ -87,9 +86,8 @@ export async function logMeal(db:SupabaseClient,admin:SupabaseClient,id:string,e
   if(snapshot.error||!snapshot.data||!Array.isArray(snapshot.data.drinks))throw new CaptureFailureError({code:'route_6798c08ac231'});
   sheets=snapshot.data.drinks.filter((row:{source?:unknown})=>row?.source==='sheet');
  }
- const data=await copyOperation(db,operationId,id,saved,time);
+ const data=await copyOperation(db,operationId,id,saved,time,timeZone);
  if(typeof data!=='string')throw new CaptureFailureError({code:"route_35d40f66fffa"});
- try{await saveCaptureZone(admin,data,timeZone);}catch(error){if(error instanceof CaptureZoneConflictError)throw new CopyOperationError("route_4b150ec62015",409);throw error;}
  // The existing SQL copy commits before this request can repair sheet rows.
  // This interim visibility window is disclosed; #1524 removes it in SQL later.
  if(saved){
@@ -104,6 +102,6 @@ export async function logMeal(db:SupabaseClient,admin:SupabaseClient,id:string,e
    throw new CopyOperationError('copySaveFailed',503);
   }
  }else{try{await syncItemDrinks(admin,data);}catch{console.error('Copied meal hydration repair remains queued.');}}
- try{await renderResultsCard(admin,data,undefined,undefined,timeZone);}catch{console.error('Copied meal card repair remains queued.');}
+ try{await renderResultsCard(admin,data);}catch{console.error('Copied meal card repair remains queued.');}
  return {postId:data};
 }

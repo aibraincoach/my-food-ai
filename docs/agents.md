@@ -36,12 +36,25 @@ contract, so send only the documented fields.
 
 Post a meal as the token owner. Processing starts asynchronously.
 
+`time_zone` is optional. Supply the current named IANA zone, for example
+`Asia/Tokyo`, when known. When omitted, the server uses the most recently
+created, undeleted meal with a recorded capture zone belonging to the token
+owner. Legacy meals with no recorded zone are ignored. If no prior zone is
+recorded, supply one before posting; otherwise the request returns HTTP 400.
+An invalid explicitly supplied zone also returns HTTP 400. No server-local or
+UTC substitute is invented. The resolved canonical zone commits with the meal.
+
 Input schema:
 
 ```json schema
 {
   "type": "object",
   "properties": {
+    "time_zone": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
     "caption": {
       "type": "string",
       "minLength": 1,
@@ -59,7 +72,7 @@ Input schema:
 }
 ```
 
-Output: An object with id (meal UUID), caption (trimmed string), eaten_at (ISO instant), and status ("queued"). Nutrition is not returned until processing finishes. Supply eaten_at to preserve when the meal was eaten; omit it to use the current time.
+Output: An object with id (meal UUID), caption (trimmed string), eaten_at (ISO instant), time_zone (the resolved canonical capture zone), and status ("queued"). Nutrition is not returned until processing finishes. Supply eaten_at to preserve when the meal was eaten; omit it to use the current time.
 
 Example request (UUIDs and timestamps normalized from the local run):
 
