@@ -129,6 +129,15 @@ test('v2 preserves a 3x400px phone image under a new immutable identity and stil
  const denied=await route({user:{id:post}}).get();assert.equal(denied.status,404);
 });
 
+test('v2 retains the exact 1920px encoder boundary with a thin strip',async()=>{
+ const source=await sharp({create:{width:1920,height:64,channels:3,background:'#a44c32'}}).jpeg().toBuffer();
+ const r=route({sourceFetch:async()=>new Response(source)}),response=await r.get();
+ assert.equal(response.status,200,r.calls.transformError??'the boundary photo route must succeed before decoding its image');
+ assert.equal(response.headers.get('content-type'),'image/webp');
+ const info=await sharp(Buffer.from(await response.arrayBuffer())).metadata();
+ assert.equal(info.width,1920);assert.equal(info.height,64);
+});
+
 test('an overloaded transform slot returns visible no-store failure without a signed original',async()=>{
  const releases=[];let release;while((release=photo.reserveFeedPhoto()))releases.push(release);
  try{const r=route(),response=await r.get();assert.equal(response.status,503);assert.equal(response.headers.get('cache-control'),'private, no-store');assert.equal(response.headers.get('location'),null);assert.equal(response.headers.get('etag'),null);assert.equal(r.calls.sign,0);assert.equal(r.calls.fetch,0);}finally{for(const done of releases)done();}
