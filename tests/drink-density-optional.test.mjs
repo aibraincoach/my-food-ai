@@ -47,3 +47,34 @@ test('unknown fluid stays unknown in summaries and cards while independent facts
  const card=cardDataFromRow({items:[item],itemDrinks,drink},'en',{t,tn});assert.equal(card.drinkDetail,'unavailable');
  const alcohol=drinksFromItems([{...item,name:'Rum cocktail',food_category:'liquor and cocktails',micronutrients:[{nutrientId:1018,value:10,unitName:'G',basis:'portion'}]}])[0];assert.equal(alcohol.kind,'alcohol');assert.equal(alcohol.amount,10);assert.equal(alcohol.ml,null);
 });
+test('zero alcohol preserves known caffeine in a valid intake kind with or without fluid',async()=>{
+ const {drinksFromItems}=await import('../src/lib/intake/drinks-from-items.ts');
+ for(const portion_text of ['one cup','200 ml']){
+  const row=drinksFromItems([{id:'cocktail',name:'Coffee cocktail',food_category:'liquor and cocktails',portion_grams:200,portion_text,micronutrients:[{nutrientId:1018,value:0,unitName:'G',basis:'portion'},{nutrientId:1057,value:20,basis:'portion'}]}])[0];
+  assert.equal(row.kind,'caffeine');assert.equal(row.amount,20);assert.equal(row.alcoholG,0);assert.equal(row.ml,portion_text==='200 ml'?200:null);
+ }
+});
+test('actual desktop search shows unavailable fluid rather than the aggregate zero',async()=>{
+ const {englishIntl}=await import('./fixtures/english-intl.mjs');
+ const totals=await import('../src/lib/nutrition/totals.ts'),format=await import('../src/i18n/format.ts');
+ const {photoDrinkVolume}=await import('../src/lib/intake/drink-volume.ts');
+ const {summaryLine}=await import('../src/lib/posts/summary-line.ts');
+ const {tokens}=await import('../src/lib/theme/tokens.ts');
+ const post={id:'post',caption:'Cola',eaten_at:'2026-12-09T12:00:00Z',kind:'drink',status:'ready',items:[{id:'cola',name:'Cola',portion_grams:330,portion_text:'one can',calories:100,protein_g:0,carbs_g:25,fat_g:0,micronutrients:[]}],itemDrinks:[{post_item_id:'cola',label:'Cola',ml:null,caffeineMg:20}],drink:{source:'item',kind:'caffeine',label:'Cola',ml:0,fluidUnknown:true,caffeineMg:20,totalMl:0,drinksMl:0,foodMl:0}};
+ const out={},jsx={jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})};let state=0;
+ const code=ts.transpileModule(readFileSync('src/components/SearchBox.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+ new Function('require','exports',code)(name=>{
+  if(name==='react')return{useState:value=>[state++===1?[post]:typeof value==='function'?value():value,()=>{}],useEffect(){},useCallback:fn=>fn,useRef:()=>({current:null})};
+  if(name==='react/jsx-runtime')return jsx;
+  if(name==='next-intl')return englishIntl;
+  if(name==='@/i18n/format')return format;
+  if(name==='@/lib/nutrition/totals')return totals;
+  if(name==='@/lib/intake/drink-volume')return{photoDrinkVolume};
+  if(name==='@/lib/posts/summary-line')return{summaryLine};
+  if(name==='@/lib/theme/tokens')return{tokens};
+  if(name==='next/link'||name.startsWith('@/components/')||name==='./LiveNutritionCard')return{default:()=>null,Icon:()=>null};
+  throw Error('Unexpected search dependency '+name);
+ },out);
+ const text=node=>typeof node==='string'?node:typeof node==='number'?String(node):!node?'':Array.isArray(node)?node.map(text).join(''):text(node.props?.children);
+ const rendered=text(out.default({}));assert.match(rendered,/volume unavailable/);assert.doesNotMatch(rendered,/\b0 ml/);
+});

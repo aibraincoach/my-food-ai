@@ -73,6 +73,11 @@ begin
  -- A doubled volume reuses precisely twice the original portion calories;
  -- a gram edit must resolve a mass because the original mass is unknown.
  if (select calories from public.item_nutrition where post_item_id=tile_item)<>mass*42/100 then raise exception 'Tile nutrition changed';end if;
+ -- The installed intake domain accepts independent caffeine with null fluid.
+ perform public.sync_item_drinks(p,jsonb_build_array(jsonb_build_object('post_item_id',i,'kind','caffeine','amount',20,'ml',null,'label','Coffee cocktail')));
+ if not exists(select 1 from public.intake_logs where post_id=p and post_item_id=i and kind='caffeine' and amount=20 and ml is null) then raise exception 'Known caffeine with unknown fluid was lost';end if;
+ perform public.sync_item_drinks(p,jsonb_build_array(jsonb_build_object('post_item_id',i,'kind','caffeine','amount',20,'ml',200,'label','Coffee cocktail')));
+ if not exists(select 1 from public.intake_logs where post_id=p and post_item_id=i and kind='caffeine' and amount=20 and ml=200) then raise exception 'Known caffeine with known fluid was lost';end if;
  -- New revision and replaced active job both defeat older worker replies.
  update public.post_items set superseded_at=now() where id=i;
  begin

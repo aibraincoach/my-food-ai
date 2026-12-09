@@ -59,7 +59,7 @@ export function drinksFromItems(items: readonly DrinkItem[]): ItemDrink[] {
     // 0097 keeps unknown item alcohol explicit without losing its known caffeine.
     if(itemAlcoholUnknown(item))return [{post_item_id:item.id,kind:'alcohol' as const,amount:null,ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg,alcoholG:null}];
     if(isAlcoholic(item)&&alcoholGrams(item.micronutrients)===0&&ml===null&&caffeineMg<1)return [];
-    if(isAlcoholic(item)&&alcoholGrams(item.micronutrients)===0)return [{post_item_id:item.id,kind:'water' as const,amount:ml,ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg,alcoholG:0}];
+    if(isAlcoholic(item)&&alcoholGrams(item.micronutrients)===0)return [{post_item_id:item.id,kind:caffeineMg>=1?'caffeine' as const:'water' as const,amount:caffeineMg>=1?caffeineMg:ml,ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg,alcoholG:0}];
     if(isAlcoholic(item))return [{post_item_id:item.id,kind:'alcohol' as const,amount:Math.min(500,Math.max(1,Math.round(alcoholGrams(item.micronutrients)))),ml,label:item.name.trim().slice(0,40)||'Drink',caffeineMg,alcoholG:alcoholGrams(item.micronutrients)}];
     if(ml===null&&caffeineMg<1)return [];
     return [{ post_item_id: item.id, kind: caffeineMg >= 1 ? 'caffeine' as const : 'water' as const,
