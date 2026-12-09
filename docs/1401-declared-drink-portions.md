@@ -41,7 +41,7 @@ Post-review scope check1401-scope-1:12/12 PASS on the narrowed sources,192MiB (l
 
 Re-review matcher fix: ml-basis candidate eligibility itself now uses the SAME isDrinkItem(name, candidate.foodCategory) classifier in matchFood, before the model can select it. Boolean allowVolume is not sufficient: a soup/sauce/yogurt candidate with ml basis is excluded and its gram-basis peer remains; a record-classified milk drink may still use ml without a name-only guess.1401-match-red-1 reproduced candidates99+100 where only100 was valid.1401-match-green-1:15/15PASS (matcher plus full declared-density cases),192MiB/strictstart0.72/sharedlock/oneworker/cleanuptrue. No measurement, provider request, DB or production.
 
-Nutrition certificate advances from fdc-reference-v9 to v10 because drink resolution semantics changed. Under the no-legacy rule, an old certificate no longer certifies a prior for fresh analysis; the next analysis resolves it under current policy. This is not a backfill or rewrite of stored nutrition or hydration links. Existing own copies retain their original data/provenance, but v9 cannot certify a fresh prior. This version also invalidates other v9 prior certificates (one shared matcher policy), not the raw USDA search/detail cache format.1401-version-red-1 catches the old certificate still being current; version-green-1:4/4PASS,192MiB/strictstart0.84/cleanuptrue.
+Nutrition certificates advance from food-reference-v11-hotpot-mext to food-reference-v12-declared-drink. Older automatic-prior certificates no longer certify fresh resolution; stored historical facts and own copies are not backfilled or rewritten. USDA raw search/detail cache formats are unchanged.
 
 
 ## Dec 9 recompute quantity correction

@@ -1,3 +1,4 @@
+import {workerDeadlineSignal} from '@/lib/worker/budget';
 import {isDrinkItem} from '@/lib/intake/drinks-from-items';
 import {photoDrinkVolume} from '@/lib/intake/drink-volume';
 import {TEA_REFERENCES} from '@/lib/intake/tea-references';
@@ -25,13 +26,19 @@ export async function resolveDrinkVolumeNutrition(admin:SupabaseClient,food:FdcF
 
 // Resolve a fresh matched drink quantity as one contract. A grams-only drink
 // keeps its measured mass and gets fluid only from this record's declared pair.
-export async function resolveMatchedDrinkNutrition(admin:SupabaseClient,food:FdcFood|null,name:string,portionText:string|null|undefined,grams:number|null,unavailable:UnavailableReason|null=null,signal?:AbortSignal){
- if(!isDrinkItem({name,food_category:food?.foodCategory??unavailable?.foodCategory}))return null;
+export async function resolveMatchedDrinkNutrition(admin:SupabaseClient,food:FdcFood|null,name:string,portionText:string|null|undefined,grams:number|null,unavailable:UnavailableReason|null=null,signal?:AbortSignal,retainedCategory?:string|null){
+ const deadline=workerDeadlineSignal(signal);deadline?.throwIfAborted();
+ if(!isDrinkItem({name,food_category:food?.foodCategory??unavailable?.foodCategory??retainedCategory}))return null;
  const ml=photoDrinkVolume(portionText);
  if(ml!==null)return {...await resolveDrinkVolumeNutrition(admin,food,ml,unavailable,signal),portionText:portionText??null};
  if(!food||grams===null||!Number.isFinite(grams)||grams<=0||food.approximation?.kind==='estimate'||food.fdcId<=0)return null;
  const tea=Object.values(TEA_REFERENCES).find(r=>r.fdcId===food.fdcId&&r.description===food.description);
- const detail=tea||food.declaredPortions!==undefined?food:await getFoodById(admin,food.fdcId,signal,{requireDeclaredPortions:true});
+ let detail=food;
+ if(!tea&&food.declaredPortions===undefined){
+  try{detail=await getFoodById(admin,food.fdcId,deadline,{requireDeclaredPortions:true});}
+  catch(error){deadline?.throwIfAborted();if(error instanceof Error&&error.name==='AbortError')throw error;return null;}
+ }
+ deadline?.throwIfAborted();
  const pair=detail.description===food.description?gramsFromDeclaredPortion(1,'ml',detail.declaredPortions??[]):null;
  const gramsPerMl=tea?.gramsPerMl??pair?.grams;
  if(!gramsPerMl)return null;

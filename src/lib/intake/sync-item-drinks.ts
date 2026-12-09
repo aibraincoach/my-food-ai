@@ -19,7 +19,7 @@ export async function syncItemDrinks(db: SupabaseClient, postId: string, signal?
       const {getFoodById}=await import('@/lib/fdc/client');
       const {resolveMatchedDrinkNutrition}=await import('@/lib/fdc/drink-volume-nutrition');
       const food=await getFoodById(db,Number(item.source_ref),deadline,{requireDeclaredPortions:true});
-      const resolved=await resolveMatchedDrinkNutrition(db,food,item.name,item.portion_text,toNumber(item.portion_grams),null,deadline);
+      const resolved=await resolveMatchedDrinkNutrition(db,food,item.name,item.portion_text,toNumber(item.portion_grams),null,deadline,item.food_category);
       if(resolved){projected.push({...item,portion_text:resolved.portionText});continue;}
       }catch(error){
        deadline?.throwIfAborted();

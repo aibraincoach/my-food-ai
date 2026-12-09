@@ -78,3 +78,30 @@ test('actual desktop search shows unavailable fluid rather than the aggregate ze
  const text=node=>typeof node==='string'?node:typeof node==='number'?String(node):!node?'':Array.isArray(node)?node.map(text).join(''):text(node.props?.children);
  const rendered=text(out.default({}));assert.match(rendered,/volume unavailable/);assert.doesNotMatch(rendered,/\b0 ml/);
 });
+for(const status of [404,503])test('fresh measured drink keeps selected nutrition when optional detail returns '+status,async t=>{
+ const {parseFoodDetail}=await import('../src/lib/fdc/client.ts');
+ const {resolveFreshNutrition}=await import('../src/lib/nutrition/fresh-match.ts');
+ const food=parseFoodDetail(JSON.parse(readFileSync('tests/fixtures/plain-drink-usda-records.json','utf8'))[0],171890);food.declaredPortions=undefined;
+ const db={from(){const q={select(){return q},eq(){return q},abortSignal(){return q},async maybeSingle(){return{data:null,error:null}}};return q;}};
+ t.mock.method(globalThis,'fetch',async(input)=>new URL(input).hostname==='trace.invalid'?new Response(null,{status:201}):new Response('unavailable',{status,headers:{'retry-after':'120'}}));
+ const result=await resolveFreshNutrition(db,{name:'Coffee',portionGrams:240,portionText:'one cup'},{caption:'Coffee',names:['Coffee']},new AbortController().signal,null,async()=>({food,unavailable:null,resolution:null}));
+ assert.equal(result.grams,240);assert.equal(result.portionText,'one cup');assert.equal(result.nutrition.calories,2.4);assert.equal(result.nutrition.source_ref,'171890');
+});
+test('retained beverage category survives a category-less detail without rewriting supplier facts',async()=>{
+ const {parseFoodDetail}=await import('../src/lib/fdc/client.ts');
+ const {encodeCacheFood}=await import('../src/lib/fdc/cache.ts');
+ const {DECLARED_PORTION_FORMAT}=await import('../src/lib/nutrition/units.ts');
+ const food=parseFoodDetail(JSON.parse(readFileSync('tests/fixtures/plain-drink-usda-records.json','utf8'))[2],174852);delete food.foodCategory;
+ const nutrition={post_item_id:'sprite',calories:100,protein_g:0,carbs_g:25,fat_g:0,fibre_g:0,sugar_g:25,sodium_mg:0,micronutrients:[{nutrientId:1057,value:20,basis:'portion'}],source_ref:'174852',food_category:'Soft drinks'};let rows;
+ const db={from(table){const q={select(){return q},eq(){return q},in(){return q},order(){return q},abortSignal(){return q},async maybeSingle(){return{data:{response:{kind:'fdc-detail-v2',fdcId:food.fdcId,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(food)}},error:null}},then(fn){return Promise.resolve({data:table==='current_post_items'?[{id:'sprite',name:'Sprite',portion_grams:330,portion_text:'one can'}]:[nutrition],error:null}).then(fn)}};return q},async rpc(name,args){assert.equal(name,'sync_item_drinks');rows=args.p_rows;return{error:null};}};
+ await syncItemDrinks(db,'post');assert.equal(rows.length,1);assert.ok(rows[0].ml>0);assert.equal(rows[0].amount,20);assert.equal(nutrition.food_category,'Soft drinks');assert.equal(food.foodCategory,undefined);
+});
+test('optional grams enrichment still propagates cancellation and explicit ml never falls back to guessed grams',async t=>{
+ const {resolveMatchedDrinkNutrition}=await import('../src/lib/fdc/drink-volume-nutrition.ts');
+ const food={fdcId:77,description:'Coffee',dataType:'Foundation',foodCategory:'Coffee',foodNutrients:[{nutrientId:1008,value:1,unitName:'KCAL'}]};
+ const db={from(){const q={select(){return q},eq(){return q},abortSignal(){return q},async maybeSingle(){return{data:null,error:null}}};return q;}};
+ const controller=new AbortController();t.mock.method(globalThis,'fetch',async()=>{controller.abort(new DOMException('cancelled','AbortError'));throw controller.signal.reason;});
+ await assert.rejects(resolveMatchedDrinkNutrition(db,food,'Coffee','one cup',240,null,controller.signal),{name:'AbortError'});
+ t.mock.method(globalThis,'fetch',async()=>new Response('unavailable',{status:404}));
+ await assert.rejects(resolveMatchedDrinkNutrition(db,food,'Coffee','240 ml',240),/food database|retained food|404/i);
+});
