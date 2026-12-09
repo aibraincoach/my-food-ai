@@ -96,7 +96,7 @@ export function thinPotPortion(item:PotItem,context:PotContext){
  const meat=thinPotMeat(item,context);
  const count=(item.portionText??item.name).match(/\b(\d+(?:\.\d+)?)\s+(?:thin(?:ly)?[- ](?:cut\s+)?|thinly sliced\s+)?slices?\b/i);
  // Explicit user mass wins; do not misattribute a mass from another caption item.
- const explicitMass=/\b\d+(?:\.\d+)?\s*(?:g|grams?|kg|kilograms?|oz|ounces?)\b/i.test(context.caption);
+ const explicitMass=[context.caption,...(context.corrections??[])].some(text=>/\b\d+(?:\.\d+)?\s*(?:g|grams?|kg|kilograms?|oz|ounces?)\b/i.test(text));
  if(!meat)return {grams:item.portionGrams??null,adjusted:false};
  const mass='(\\d+(?:\\.\\d+)?)\\s*(kilograms?|kg|grams?|g|ounces?|oz)\\b';
  const after=new RegExp('\\b'+meat+'\\b(?:\\s+(?:for\\s+)?(?:shabu|hot[- ]pot|sukiyaki|thin|slices?|weighed)|,\\s*weighed){0,5}\\s*'+mass,'i').exec(context.caption);

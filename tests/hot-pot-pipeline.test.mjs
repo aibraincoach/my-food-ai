@@ -158,3 +158,9 @@ for(const alreadyExcluded of [false,true])test('fully uneaten '+(alreadyExcluded
  const row=(await h.exports.replayCorrection(h.db,'fixture',[prior],[{author:'user',body:"I did not drink the broth"}])).rows[0];
  assert.equal(row.portion_grams,0);assert.equal(row.not_eaten_grams,100);assert.equal(row.nutrition.calories,0);assert.equal(row.nutrition.protein_g,0);assert.ok(policy.sharedPotMarker(row.nutrition.source_ref));assert.equal(h.matches.length,0);
 });
+for(const name of ['Pork for shabu','Beef for shabu'])test('actual correction preserves explicitly entered50g instead of slice estimate: '+name,async()=>{
+ const correction={items:[{name,portion_text:'2 thin slices',portion_grams:50,region_index:null,keep:null}],reply:'weighed',needs_input:null};
+ const h=harness('src/lib/worker/jobs/correct.ts',{correction});
+ const row=(await h.exports.replayCorrection(h.db,'fixture',[],[{author:'user',body:'The '+name+' was 50 g.'}])).rows[0];
+ assert.equal(row.portion_grams,50);assert.equal(row.nutrition.calories,50);
+});
