@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{source: '/:path*', headers: [{key: 'x-app-commit', value: appCommit}]}];
   },
-  outputFileTracingIncludes: {'/agents/guide':['./docs/agents.md'],'/agents/guide.md':['./docs/agents.md']},
+  outputFileTracingIncludes: {'/agents/guide':['./docs/agents.md','./docs/agents.ja.md'],'/agents/guide.md':['./docs/agents.md']},
   cacheComponents: true,
   partialPrefetching: true,
   // Shared by the document and the worker import; changes on every build.
