@@ -35,6 +35,7 @@ export function sharingGraph({runtime='Edge',environment={},failure=null,rpcStat
  const forbidden=()=>{throw Error('Capability middleware must not construct Auth or read account data');};
  const middleware=load('src/middleware.ts',{
   '@/lib/cancellation':cancellation,'@/lib/sharing/link-read':read,'@/lib/sharing/capability':capability,
+  '@/lib/auth/person-status':{personStatusResponse:forbidden},
   '@/i18n/locales':{isLocale:()=>false},'@/lib/auth/verified-cookie':{verifiedUserCookie:forbidden},
   '@/lib/auth/verified-user-header':{VERIFIED_USER_HEADER:'x-mfa-verified-user'},'@/lib/auth/media-session-epoch':{mediaSessionEpoch:forbidden},
   'next/server':{NextResponse},'@supabase/ssr':{createServerClient:forbidden},
