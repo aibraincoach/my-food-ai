@@ -21,3 +21,14 @@ test('water tile retains existing explicit water nutrient policy',async()=>{cons
 
 test('canonical cocktail approximation metadata is carried from the verified code pin, never snapshot',async()=>{const x=load(),[name,pin]=Object.entries(x.recipe.COCKTAIL_REFERENCES).find(([,p])=>!('unavailable'in p)&&p.approximation);const food={...fixture(),fdcId:pin.fdcId,description:pin.recordName,declaredPortions:[pin.portion]},s=source(x,food,name);const r=await x.lib.resolveSavedRecord(item({name}),[s],async()=>food);assert.equal(r.item.nutrition.micronutrients[0].approximation.kind,'closest');assert.equal(r.item.nutrition.micronutrients[0].approximation.basis,pin.approximation);});
 test('owned unavailable caffeine stays unknown with explicit volume despite forged saved numbers',async()=>{const x=load(),s={...source(x),source_ref:'unavailable:no_caffeine:no usable caffeine',resolution:null,record_description:null,record_data_type:null,food_category:'coffee'};const r=await x.lib.resolveSavedRecord(item(),[s],()=>assert.fail());assert.equal(r.item.nutrition.calories,null);assert.match(r.item.nutrition.source_ref,/^unavailable:no_caffeine:/);assert.equal(r.intake[0].ml,200);assert.equal(r.intake[0].amount,null);});
+for(const kind of ['unavailable','mext'])test(kind+' explicit cup/fl oz/tbsp/tsp becomes publishable ml; mass-only stays without intake',async()=>{
+ const x=load(),s=source(x),food={foodNumber:'01001',nameEn:'Coffee',identityStatus:'joined',nutrients:{1008:{value:2,unitName:'KCAL',marker:null},1057:{value:0,unitName:'MG',marker:null}}};
+ s.record_description=null;s.record_data_type=null;
+ if(kind==='mext'){s.source_ref='mext:01001';s.resolution=x.resolution.selectedResolution('Coffee',s.source_ref);}
+ else{s.source_ref='unavailable:no_caffeine:no usable caffeine';s.resolution=null;s.food_category='coffee';}
+ const resolve=portion_text=>x.lib.resolveSavedRecord(item({portion_text,portion_grams:240}),[s],()=>assert.fail('No USDA detail for either branch'),async()=>food);
+ for(const [text,ml]of [['1 cup',29.5735295625*8],['2 fl oz',29.5735295625*2],['3 tbsp',29.5735295625*3/2],['4 tsp',29.5735295625*4/6]]){
+  const r=await resolve(text);assert.equal(r.item.portion_text,`${ml} ml`);assert.equal(r.intake.length,1);assert.equal(r.intake[0].ml,Math.round(ml));assert.equal(r.intake[0].amount,kind==='mext'?Math.round(ml):null);assert.equal(r.intake[0].kind,kind==='mext'?'water':'caffeine');
+ }
+ const mass=await resolve(null);assert.equal(mass.item.portion_text,null);assert.equal(mass.item.portion_grams,240);assert.equal(mass.intake.length,0);
+});

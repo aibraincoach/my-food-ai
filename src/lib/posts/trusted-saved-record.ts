@@ -39,8 +39,9 @@ export async function resolveSavedRecord(item:Item,sources:readonly SavedRecordS
  if(unavailable.length===1){
   const source=unavailable[0],reason={...parseUnavailable(source.source_ref)!,...(source.food_category?{foodCategory:source.food_category}:{})};
   const scaled=scaleNutrition(null,null,reason),nutrition=storedResolved(scaled,null);
-  const ml=volume(item.portion_text),intake=ml===null?[]:drinksFromItems([{id:source.id,name:item.name,portion_grams:null,portion_text:item.portion_text,food_category:source.food_category,micronutrients:scaled.micronutrients as Parameters<typeof drinksFromItems>[0][number]['micronutrients']}]);
-  return{item:{...item,nutrition},intake};
+  const ml=volume(item.portion_text),portion_text=ml===null?item.portion_text:`${ml} ml`;
+  const intake=ml===null?[]:drinksFromItems([{id:source.id,name:item.name,portion_grams:null,portion_text,food_category:source.food_category,micronutrients:scaled.micronutrients as Parameters<typeof drinksFromItems>[0][number]['micronutrients']}]);
+  return{item:{...item,portion_text,nutrition},intake};
  }
  const matches=sources.filter(s=>s.name===item.name&&resolutionTrusted(s.resolution,s.name,s.source_ref));
  if(matches.length!==1)throw Error('Trusted item record is missing or ambiguous.');
@@ -51,8 +52,9 @@ export async function resolveSavedRecord(item:Item,sources:readonly SavedRecordS
   const grams=typeof item.portion_grams==='number'&&Number.isFinite(item.portion_grams)&&item.portion_grams>0?item.portion_grams:null;
   const scaled=scaleMextNutrition(food,grams),ml=volume(item.portion_text);
   const nutrition=storedResolved(scaled,null,{...resolution,source:'copied'});
-  const intake=ml===null?[]:drinksFromItems([{id:source.id,name:item.name,portion_grams:null,portion_text:item.portion_text,food_category:source.food_category,micronutrients:scaled.micronutrients as Parameters<typeof drinksFromItems>[0][number]['micronutrients']}]);
-  return{item:{...item,portion_grams:grams,nutrition},intake};
+  const portion_text=ml===null?item.portion_text:`${ml} ml`;
+  const intake=ml===null?[]:drinksFromItems([{id:source.id,name:item.name,portion_grams:null,portion_text,food_category:source.food_category,micronutrients:scaled.micronutrients as Parameters<typeof drinksFromItems>[0][number]['micronutrients']}]);
+  return{item:{...item,portion_grams:grams,portion_text,nutrition},intake};
  }
 
  if(!source.source_ref||! /^[1-9]\d*$/.test(source.source_ref))throw Error('Trusted record kind has no canonical detail reader.');
