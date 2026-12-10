@@ -1,3 +1,4 @@
+import {currentFunctionRestorer} from '../fixtures/current-function-catalog.mjs';
 import {historicalPhotoDrinks} from '../fixtures/historical-photo-drinks.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,6 +29,7 @@ async function heldPosts(args){
 }
 for(const variant of ['lock','statement'])test('0084 '+variant+' timeout under a held posts lock rolls back earlier ALTERs and leaves old text intact',async()=>{
  const{args,query}=context();const user=randomUUID(),post=randomUUID();
+ const restoreCurrent=currentFunctionRestorer(query);
  let release,schemaDown=false,historicalInstalled=false;
  try{
   query('begin;'+historicalPhotoDrinks()+'commit;');historicalInstalled=true;
@@ -60,8 +62,10 @@ for(const variant of ['lock','statement'])test('0084 '+variant+' timeout under a
    // This timed DDL fixture commits between sessions, so restore the actual
    // retirement rather than leaving historical objects for later test files.
    if(historicalInstalled){
-    query(retirement);
-    assert.equal(query("select (to_regclass('public.composer_drink_readings') is null and not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in('publish_photo_drink_operation','publish_composer_drinks','correct_composer_drinks')))"),'t','historical timeout fixture restores the retired catalog');
+    try{
+     query(retirement);
+     assert.equal(query("select (to_regclass('public.composer_drink_readings') is null and not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in('publish_photo_drink_operation','publish_composer_drinks','correct_composer_drinks')))"),'t','historical timeout fixture restores the retired catalog');
+    }finally{restoreCurrent();}
    }
   }
  }
