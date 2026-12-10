@@ -21,7 +21,14 @@ test('fully uneaten food restores retained same-food macros, unknowns and identi
 test('excess and invalid leftovers refuse rather than silently count; accepted grams remain within serving',()=>{
  const estimate={total_count:null,remaining_count:null,unit:null};
  for(const remaining_grams of [-1,101,NaN,Infinity])assert.throws(()=>remainderRule(100,{...estimate,remaining_grams}),/Invalid/);
- const row=remainderRule(.7,{...estimate,remaining_grams:.7});assert.ok(row.notEatenGrams<=.7);assert.equal(row.consumedGrams+row.notEatenGrams,.7);
+ assert.throws(()=>remainderRule(.7,{...estimate,remaining_grams:.7,total_count:1,remaining_count:1,unit:'piece'}),/leftovers_quantity_unrepresentable/);
+ assert.throws(()=>remainderRule(10,{...estimate,remaining_grams:1.4}),/leftovers_quantity_unrepresentable/);
+ const row=remainderRule(.7,{...estimate,remaining_grams:0});assert.equal(row.notEatenGrams,0);assert.equal(row.consumedGrams,.7);
+ assert.throws(()=>remainderRule(2147483648,{...estimate,remaining_grams:2147483648}),/leftovers_quantity_unrepresentable/);
+ assert.throws(()=>remainderRule(10,{...estimate,remaining_grams:1,total_count:1,remaining_count:1,unit:'piece'}),/leftovers_photo_mismatch/);
+ assert.throws(()=>remainderRule(10,{...estimate,remaining_grams:1,total_count:1,remaining_count:0,unit:'piece'}),/leftovers_photo_mismatch/);
+ assert.equal(remainderRule(10,{...estimate,remaining_grams:10,total_count:1,remaining_count:1,unit:'piece'}).consumedGrams,0);
+ assert.equal(failureMessageKey('leftovers_quantity_unrepresentable'),'failureLeftoversQuantity');
  assert.equal(failureMessageKey('leftovers_photo_mismatch'),'failureLeftoversMismatch');
 });
 test('actual leftovers reader requires affirmative same-meal and clear-photo proof before returning estimates',async()=>{
