@@ -1,0 +1,4 @@
+import test from'node:test';import assert from'node:assert/strict';
+import{scopedFixtureClaims}from'./fake-meta/scoped-claims.mjs';
+import{withModelBudget,beforeModelRequest}from'../src/lib/limits/model-budget.ts';
+test('scoped claim transport retains actual RPC abort support for the worker identity read',async()=>{const calls=[];const builder={abortSignal:async signal=>{assert.ok(signal instanceof AbortSignal);return{data:false,error:null}}};const admin={rpc(name,args){calls.push({name,args});return builder;}};const scoped=scopedFixtureClaims(admin,new Set(),[]);assert.equal(scoped.rpc('anonymous_model_identity',{p_post_id:'meal'}),builder);let sends=0;await withModelBudget(scoped,{postId:'meal'},async()=>{await beforeModelRequest();sends++;});assert.equal(sends,1);assert.ok(calls.every(c=>c.name==='anonymous_model_identity'));await assert.rejects(async()=>scoped.rpc('claim_unrecognized',{}),/Unrecognized claim RPC/);});

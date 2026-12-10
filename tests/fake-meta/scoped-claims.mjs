@@ -2,11 +2,12 @@
 // to deployed workers; real claim concurrency is covered by job-ownership.test.
 export function scopedFixtureClaims(admin,fixtureJobs,fixturePosts){
  return new Proxy(admin,{get(target,property){
-  if(property==='rpc')return async(name,args)=>{
+  if(property==='rpc')return(name,args)=>{
    if(name!=='claim_job'&&name!=='claim_owned_job'){
     if(name.startsWith('claim'))throw new Error('Unrecognized claim RPC must never reach the global queue.');
     return target.rpc(name,args);
    }
+   return(async()=>{
    if(!fixtureJobs.size)return {data:null,error:null};
    const {data:rows,error}=await target.from('jobs').select('*').in('id',[...fixtureJobs]).eq('status','queued').order('priority').order('created_at').order('id').limit(1);
    if(error||!rows?.length)return {data:null,error};const row=rows[0];
@@ -17,6 +18,7 @@ export function scopedFixtureClaims(admin,fixtureJobs,fixturePosts){
    const owner=await target.from('posts').update(update).eq('id',row.post_id);
    if(owner.error)return {data:null,error:owner.error,status:owner.status};
    return claimed;
+   })();
   };
   const value=Reflect.get(target,property);return typeof value==='function'?value.bind(target):value;
  }});
