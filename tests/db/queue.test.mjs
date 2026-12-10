@@ -11,7 +11,7 @@ import { testHandlers } from '../fixtures/job-handlers.mjs';
 // A brief table lock excludes concurrent inserts into the reserved fixture
 // range. Existing jobs are neither updated nor claimed, even on an assertion
 // failure: all ten eligible fixtures sort before every existing job.
-test('claim_job orders eligible rows by priority, age and ID', () => {
+test('versioned owned claim orders eligible rows by priority, age and ID', () => {
   assert.ok(process.env.SUPABASE_DB_URL, 'SUPABASE_DB_URL is required');
   const sql = `
 \\set ON_ERROR_STOP on
@@ -48,7 +48,7 @@ begin
   select array_agg(j.id order by j.priority,j.created_at,j.id) into expected
     from public.jobs j join queue_fixture_ids f on f.id=j.id;
   for row_index in 1..10 loop
-    claimed := public.claim_job('-infinity'::timestamptz);
+    claimed := public.claim_owned_job(3,'-infinity'::timestamptz);
     if claimed.id is distinct from expected[row_index] or claimed.status <> 'running'
       or claimed.attempts <> 1 or claimed.started_at is distinct from '-infinity'::timestamptz then
       raise exception 'Claim order/state mismatch at fixture %',row_index;
