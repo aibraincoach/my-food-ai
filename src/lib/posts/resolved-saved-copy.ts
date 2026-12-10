@@ -1,3 +1,4 @@
+import {abortSignals} from '@/lib/cancellation';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {CopyOperationError,copyOperationFailure} from './copy-operation';
 import {isDrinkItem} from '@/lib/intake/drinks-from-items';
@@ -75,12 +76,13 @@ export async function publishResolvedSavedCopy(db:SupabaseClient,admin:SupabaseC
  const data=prepared.data;
  if(!data||data.owner_id!==b.userId||data.operation_id!==b.operationId||data.source_id!==b.sourceId||typeof data.eaten_at!=='string'||Date.parse(data.eaten_at)!==Date.parse(b.eatenAt)||data.render_zone!==b.timeZone)throw new CopyOperationError('copySaveFailed',503);
  if(isUuid(data.post_id))return data.post_id; // Committed response-loss replay: no resolver call.
- let resolved;const signal=AbortSignal.timeout(8000);
+ let resolved;const deadline=abortSignals.scope([],8000),signal=deadline.signal;
  try{
   const sources:SavedRecordSource[]=Array.isArray(data.record_sources)?data.record_sources:[];
   resolved=await resolveSavedCopy(data.snapshot,input=>trustedSavedSheet(admin,input),item=>sources.some(source=>source.name===item.name)?resolveSavedRecord(item,sources,id=>getFoodById(admin,id,signal,{requireDeclaredPortions:true}),ref=>readMextFood(admin,ref,signal)):resolveFreshSavedRecord(admin,item,signal),sources);
  }
  catch{throw new CopyOperationError('copySaveFailed',503);}
+ finally{deadline.dispose();}
  const published=await admin.rpc('publish_resolved_saved_copy_operation',{...args,p_user_id:b.userId,p_snapshot:data.snapshot,p_record_sources:data.record_sources??[],p_version:data.version,p_items:resolved.items,p_intake:resolved.intake});
  if(published.error)copyOperationFailure(published.error.code);
  if(!isUuid(published.data))throw new CopyOperationError('copySaveFailed',503);

@@ -1046,14 +1046,22 @@
     },
     {
       "file": "src/app/api/posts/[id]/retry/route.ts",
+      "method": "POST",
       "site": 5,
+      "english": [
+        "The copy could not be confirmed. Your selection is kept."
+      ]
+    },
+    {
+      "file": "src/app/api/posts/[id]/retry/route.ts",
+      "site": 6,
       "english": [
         "Failed post not found."
       ]
     },
     {
       "file": "src/app/api/posts/[id]/retry/route.ts",
-      "site": 6,
+      "site": 7,
       "english": [
         "Could not queue retry."
       ]
@@ -1771,6 +1779,44 @@
         "status": 503,
         "english": [
           "The photo could not be removed."
+        ]
+      }
+    ]
+  },
+  "savedCopyResolutionUpdate": {
+    "previousRowsSha256": "e258653bede58a4eaf17d42ed02a4789073693f4f1cd943837fd23c921ba7a00",
+    "site": {
+      "file": "src/app/api/posts/[id]/retry/route.ts",
+      "method": "POST",
+      "site": 5,
+      "english": [
+        "The copy could not be confirmed. Your selection is kept."
+      ],
+      "status": 503,
+      "code": "copySaveFailed",
+      "japanese": "コピーを確認できませんでした。選択内容は保持されています。"
+    },
+    "shifted": [
+      {
+        "file": "src/app/api/posts/[id]/retry/route.ts",
+        "method": "POST",
+        "site": 6,
+        "previousSite": 5,
+        "status": 409,
+        "code": "route_f30eb3fa7754",
+        "english": [
+          "Failed post not found."
+        ]
+      },
+      {
+        "file": "src/app/api/posts/[id]/retry/route.ts",
+        "method": "POST",
+        "site": 7,
+        "previousSite": 6,
+        "status": 500,
+        "code": "route_4281763f5e8f",
+        "english": [
+          "Could not queue retry."
         ]
       }
     ]
