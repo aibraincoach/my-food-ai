@@ -19,15 +19,16 @@ export function patchGridPage(page:GridPage,id:string,patch:Partial<GridPost>):G
 export function ProfileGrid({initialPage}:{initialPage:GridPage}){
  const t=useTranslations('profile'),te=useTranslations('errors'),router=useRouter();
  const[page,setPage]=useState(initialPage),[loading,setLoading]=useState(false),[error,setError]=useState(false);
- const sentinel=useRef<HTMLDivElement>(null),inFlight=useRef<AbortController|null>(null),generation=useRef(0),dirty=useRef<'mutation'|'readiness'|null>(null),initial=useRef(initialPage),current=useRef(page),revisions=useRef(new Map<string,number>());
+ const sentinel=useRef<HTMLDivElement>(null),inFlight=useRef<AbortController|null>(null),generation=useRef(0),pageVersion=useRef(0),dirty=useRef<'mutation'|'readiness'|null>(null),initial=useRef(initialPage),current=useRef(page),revisions=useRef(new Map<string,number>());
+ // A tile refresh and a collection page have independent response versions.
  // SSR readiness refreshes patch tiles in place, retaining loaded pages and their
  // cursor. Structural mutations invalidate the collection.
  useEffect(()=>{
-  const mutation=()=>{dirty.current='mutation';generation.current++;inFlight.current?.abort();inFlight.current=null;setLoading(false);};
+  const mutation=()=>{dirty.current='mutation';generation.current++;pageVersion.current++;inFlight.current?.abort();inFlight.current=null;setLoading(false);};
   const patch=(id:string,fields:Partial<GridPost>)=>{
    if(dirty.current==='mutation')return;
    const updated=patchGridPage(current.current,id,fields);if(!updated){mutation();return false;}
-   if(updated.next!==current.current.next){generation.current++;inFlight.current?.abort();inFlight.current=null;setLoading(false);}
+   pageVersion.current++;inFlight.current?.abort();inFlight.current=null;setLoading(false);
    current.current=updated;setPage(updated);dirty.current='readiness';return true;
   };
   const edit=(event:Event)=>{
@@ -38,6 +39,7 @@ export function ProfileGrid({initialPage}:{initialPage:GridPage}){
    patch(detail.id,fields);
   };
   const readiness=(event:Event)=>{
+   pageVersion.current++;inFlight.current?.abort();inFlight.current=null;setLoading(false);
    if(dirty.current!=='mutation')dirty.current='readiness';
    const detail=(event as CustomEvent).detail;
    if(typeof detail?.id!=='string'||!detail.row||!current.current.posts.some(post=>post.id===detail.id)||dirty.current==='mutation')return;
@@ -51,20 +53,21 @@ export function ProfileGrid({initialPage}:{initialPage:GridPage}){
   };
   const listeners:[string,(event:Event)=>void][]=[['post-created',mutation],['post-deleted',mutation],['post-updated',edit],['post-readiness',readiness]];
   for(const[name,listener]of listeners)window.addEventListener(name,listener);
-  return()=>{generation.current++;for(const[name,listener]of listeners)window.removeEventListener(name,listener);inFlight.current?.abort();};
+  return()=>{generation.current++;pageVersion.current++;for(const[name,listener]of listeners)window.removeEventListener(name,listener);inFlight.current?.abort();};
  },[]);
  useEffect(()=>{
   if(initial.current===initialPage)return;initial.current=initialPage;
+  pageVersion.current++;inFlight.current?.abort();inFlight.current=null;setLoading(false);
   const change=dirty.current??'readiness';dirty.current=null;
   if(change==='readiness'){const refreshed=new Map(initialPage.posts.map(post=>[post.id,post]));current.current={posts:current.current.posts.map(post=>refreshed.get(post.id)??post),next:current.current.next};setPage(current.current);}
-  else{generation.current++;inFlight.current?.abort();inFlight.current=null;current.current=initialPage;setPage(initialPage);setLoading(false);}
+  else{generation.current++;current.current=initialPage;setPage(initialPage);}
   setError(false);
  },[initialPage]);
  const more=useCallback(async()=>{
-  if(!page.next||inFlight.current)return;const cursor=page.next,controller=new AbortController(),version=generation.current;inFlight.current=controller;setLoading(true);setError(false);
+  if(dirty.current==='mutation'||!page.next||inFlight.current)return;const cursor=page.next,controller=new AbortController(),version=pageVersion.current;inFlight.current=controller;setLoading(true);setError(false);
   try{const response=await fetch('/api/profile/posts?cursor='+encodeURIComponent(cursor),{signal:controller.signal});if(!response.ok)throw Error('page');const next=await response.json()as GridPage;
-   if(version===generation.current&&!controller.signal.aborted){const prior=current.current,ids=new Set(prior.posts.map(post=>post.id));current.current={posts:[...prior.posts,...next.posts.filter(post=>!ids.has(post.id))],next:next.next};setPage(current.current);}
-  }catch{if(!controller.signal.aborted&&version===generation.current)setError(true);}finally{if(version===generation.current){inFlight.current=null;setLoading(false);}}
+   if(version===pageVersion.current&&!controller.signal.aborted){const prior=current.current,ids=new Set(prior.posts.map(post=>post.id));current.current={posts:[...prior.posts,...next.posts.filter(post=>!ids.has(post.id))],next:next.next};setPage(current.current);}
+  }catch{if(!controller.signal.aborted&&version===pageVersion.current)setError(true);}finally{if(version===pageVersion.current){inFlight.current=null;setLoading(false);}}
  },[page.next]);
  useEffect(()=>{const node=sentinel.current;if(!node||!page.next||loading||error)return;const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))void more();});observer.observe(node);return()=>observer.disconnect();},[page.next,loading,error,more]);
  return <MealGrid posts={page.posts} complete={!page.next}>
