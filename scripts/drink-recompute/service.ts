@@ -66,7 +66,7 @@ export function mutationSql(plan:Plan,restore=false):string{
  return `begin;set local statement_timeout='15s';set local lock_timeout='1s';
 create temporary table recompute_readback(body jsonb) on commit drop;
 create temporary table recompute_days_before as ${dayTotalsSql(data)};
-do ${tag} declare m jsonb; live jsonb; expected jsonb; after_state jsonb; c jsonb; j uuid; pid uuid; quantities jsonb; nutrition jsonb; expected_items jsonb; begin
+do ${tag} declare m jsonb; live jsonb; expected jsonb; after_state jsonb; v_change jsonb; j uuid; pid uuid; quantities jsonb; nutrition jsonb; expected_items jsonb; begin
 for m in select value from jsonb_array_elements(${data}) order by value#>>'{before,post,id}' loop
  pid:=(m#>>'{before,post,id}')::uuid;
  perform 1 from public.posts p where p.id=pid for update;
@@ -79,8 +79,8 @@ for m in select value from jsonb_array_elements(${data}) order by value#>>'{befo
  perform 1 from public.fdc_cache where query in(select 'fdc-detail-v2:'||(v#>>'{nutrition,source_ref}') from jsonb_array_elements(m#>'{before,items}')v) for share;
  select ${snapshotExpression()} into live from public.posts p where p.id=pid;
  after_state:=m->'before';
- for c in select value from jsonb_array_elements(m->'changes') loop
- after_state:=jsonb_set(after_state,'{items}',(select jsonb_agg(case when v#>>'{item,id}'=c->>'id' then jsonb_set(jsonb_set(v,'{item,portion_grams}',c->'grams'),'{nutrition}',c->'after') else v end order by v#>>'{item,id}') from jsonb_array_elements(after_state->'items')v));end loop;
+ for v_change in select value from jsonb_array_elements(m->'changes') loop
+ after_state:=jsonb_set(after_state,'{items}',(select jsonb_agg(case when v#>>'{item,id}'=v_change->>'id' then jsonb_set(jsonb_set(v,'{item,portion_grams}',v_change->'grams'),'{nutrition}',v_change->'after') else v end order by v#>>'{item,id}') from jsonb_array_elements(after_state->'items')v));end loop;
  after_state:=jsonb_set(after_state,'{intake}',(select jsonb_agg(v || coalesce((select jsonb_object_agg(k,d->k) from jsonb_array_elements(m->'drinks') d cross join unnest(array['kind','amount','ml','label']) k where d->>'id'=v->>'id'),'{}'::jsonb) order by v->>'id') from jsonb_array_elements(after_state->'intake')v));
  expected:=${restore?"after_state":"m->'before'"};
  if live is distinct from expected then raise exception 'SNAPSHOT_CONFLICT';end if;
