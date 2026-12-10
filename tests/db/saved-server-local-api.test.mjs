@@ -55,7 +55,7 @@ test('saved routes preserve full nutrition, enforce server writes and repair cra
   const currentNutrition={post_item_id:null,calories:3,protein_g:0,carbs_g:0,fat_g:0,fibre_g:0,sugar_g:0,sodium_mg:0,
    micronutrients:[[1008,'Energy','KCAL',3],[1003,'Protein','G',0],[1005,'Carbohydrate','G',0],[1004,'Fat','G',0],[1079,'Fibre','G',0],[2000,'Sugar','G',0],[1093,'Sodium','MG',0],[1057,'Caffeine','MG',60]]
     .map(([nutrientId,nutrientName,unitName,value])=>({nutrientId,nutrientName,unitName,value,basis:'portion'})),
-   source_ref:'173227',food_category:'Beverages',record_description:nutrition.record_description,record_data_type:'SR Legacy',resolution:{...selectedResolution('Black tea','173227'),source:'copied'}};
+   source_ref:'173227',food_category:'beverages',record_description:nutrition.record_description,record_data_type:'SR Legacy',resolution:{...selectedResolution('Black tea','173227'),source:'copied'}};
   assert.deepEqual(Object.keys(currentNutrition).sort(),Object.keys(nutrition).sort(),'Every original nutrition column remains covered');
 
 
