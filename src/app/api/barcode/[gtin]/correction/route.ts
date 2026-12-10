@@ -6,7 +6,7 @@ import { canonicalGtin, parseBarcodeCorrection } from "@/lib/posts/barcode-corre
 export async function PUT(request:Request,context:{params:Promise<{gtin:string}>}){
  const client=await createClient();const {data:{user}}=await client.auth.getUser();
  if(!user)return NextResponse.json({message_code: "route_ac6a88b19530"},{status:401});
- const capped = await capUser(user.id, "correct"); if (capped) return capped;
+ const capped = await capUser(user.id,"correct",undefined,{anonymous:user.is_anonymous===true}); if (capped) return capped;
  const gtin=canonicalGtin((await context.params).gtin);if(!gtin)return NextResponse.json({message_code: "route_a0bfaf1ff24f"},{status:400});
  try{
   const correction=parseBarcodeCorrection(await request.json());

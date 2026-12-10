@@ -12,7 +12,7 @@ export const maxDuration = 300;
 export async function POST(request:Request,context:{params:Promise<{id:string}>}){
  const client=await createClient();const {data:{user}}=await client.auth.getUser();
  if(!user)return NextResponse.json({message_code: "route_ac6a88b19530"},{status:401});
- const capped = await capUser(user.id, "correct"); if (capped) return capped;
+ const capped = await capUser(user.id,"correct",undefined,{anonymous:user.is_anonymous===true}); if (capped) return capped;
  const {id}=await context.params;if(!isUuid(id))return NextResponse.json({message_code: "route_9c5ac1fe3dd7"},{status:404});
  const {data:post,error:readError}=await client.from('posts').select('id').eq('id',id).maybeSingle();
  if(readError)return NextResponse.json({message_code: "route_b91d61a2bc90"},{status:503});
@@ -35,7 +35,7 @@ export async function POST(request:Request,context:{params:Promise<{id:string}>}
 export async function DELETE(request:Request,{params}:{params:Promise<{id:string}>}){
  const client=await createClient();const {data:{user}}=await client.auth.getUser();
  if(!user)return NextResponse.json({message_code: "route_ac6a88b19530"},{status:401});
- const capped=await capUser(user.id,'correct');if(capped)return capped;
+ const capped=await capUser(user.id,'correct',undefined,{anonymous:user.is_anonymous===true});if(capped)return capped;
  const {id}=await params;const mediaId=new URL(request.url).searchParams.get('media_id');
  if(!isUuid(id)||!isUuid(mediaId))return Response.json({message_code:"unknownFailure"},{status:404});
  const {data:photo,error:readError}=await client.from('post_media').select('id').eq('id',mediaId).eq('post_id',id).maybeSingle();
@@ -51,7 +51,7 @@ export async function DELETE(request:Request,{params}:{params:Promise<{id:string
 export async function PATCH(request:Request,{params}:{params:Promise<{id:string}>}){
  const client=await createClient();const {data:{user}}=await client.auth.getUser();
  if(!user)return NextResponse.json({message_code: "route_ac6a88b19530"},{status:401});
- const capped=await capUser(user.id,'correct');if(capped)return capped;
+ const capped=await capUser(user.id,'correct',undefined,{anonymous:user.is_anonymous===true});if(capped)return capped;
  const {id}=await params;const mediaId=new URL(request.url).searchParams.get('media_id');
  if(!isUuid(id)||!isUuid(mediaId))return Response.json({message_code:"unknownFailure"},{status:404});
  const body=await request.json().catch(()=>null);

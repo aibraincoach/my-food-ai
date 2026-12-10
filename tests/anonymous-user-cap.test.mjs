@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {capUser} from '../src/lib/limits/user-cap.ts';
+const scoped={anonymous:true};
+test('verified guest refusal asks them to join without pretending the lifetime cap resets next hour',async()=>{const r=await capUser('guest','post',{rpc:async()=>({data:false,error:null})},scoped);assert.equal(r.status,403);assert.equal(r.headers.has('Retry-After'),false);assert.deepEqual(await r.json(),{message_code:'anonymousJoinRequired'});});
+test('guest counters refuse unknown state, while joined accounts retain the owner-selected availability contract',async()=>{const prior=console.error;console.error=()=>{};try{for(const rpc of[async()=>({data:null,error:{message:'secret'}}),async()=>({data:null,error:null}),async()=>{throw Error('secret');}]){const r=await capUser('guest','post',{rpc},scoped);assert.equal(r.status,503);assert.doesNotMatch(await r.text(),/secret/);}assert.equal(await capUser('joined','post',{rpc:async()=>({data:null,error:{message:'secret'}})}),null);assert.equal(await capUser('guest','post',{rpc:async()=>({data:true,error:null})},scoped),null);}finally{console.error=prior;}});

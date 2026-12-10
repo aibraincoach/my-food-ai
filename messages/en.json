@@ -1381,6 +1381,7 @@
     "route_e3e80626edf3": "Wait for this meal to be ready.",
     "route_e3ebaa16dd9d": "Not found",
     "route_e431cb5e4a79": "Photo draft not found.",
+    "anonymousJoinRequired": "Save your meal by joining before analyzing another.",
     "route_e4b3b1ea79cb": "You have made a lot of requests this hour. Try again later.",
     "route_e8bc94eebcee": "Choose the drinks and their portions.",
     "route_e9844fc0e758": "The token could not be created.",

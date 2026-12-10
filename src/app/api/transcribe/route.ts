@@ -1,3 +1,5 @@
+import {withModelBudget} from '@/lib/limits/model-budget';
+import {createAdminClient} from '@/lib/supabase/admin';
 import { capUser } from "@/lib/limits/user-cap";
 import {traceContext} from "@/lib/trace/context";
 import {NextResponse} from 'next/server';
@@ -9,7 +11,7 @@ import {MAX_AUDIO_REQUEST_BYTES,MAX_WAV_BYTES} from '@/lib/audio/limits';
 export async function POST(request:Request){
  const client=await createClient();const {data:{user}}=await client.auth.getUser();
  if(!user)return NextResponse.json({message_code: "route_b37446ca6131"},{status:401});
- const capped = await capUser(user.id, "transcribe"); if (capped) return capped;
+ const capped = await capUser(user.id,"transcribe",undefined,{anonymous:user.is_anonymous===true}); if (capped) return capped;
  const max=MAX_AUDIO_REQUEST_BYTES;const reader=request.body?.getReader();if(!reader)return NextResponse.json({message_code: "route_6ea6a8e444f7"},{status:400});
  let form:FormData;
  try{
@@ -28,6 +30,6 @@ export async function POST(request:Request){
 
  const bytes=await audio.arrayBuffer();const v=new DataView(bytes);const ascii=(start:number,n:number)=>new TextDecoder().decode(new Uint8Array(bytes,start,n));
  if(ascii(0,4)!=='RIFF'||ascii(8,4)!=='WAVE'||ascii(12,4)!=='fmt '||v.getUint32(16,true)!==16||v.getUint16(20,true)!==1||v.getUint16(22,true)!==1||v.getUint32(24,true)!==16000||v.getUint32(28,true)!==32000||v.getUint16(32,true)!==2||v.getUint16(34,true)!==16||ascii(36,4)!=='data'||v.getUint32(40,true)!==audio.size-44||v.getUint32(4,true)!==audio.size-8||(audio.size-44)%2!==0)return NextResponse.json({message_code: "route_62ba019bd09f"},{status:400});
- try{return NextResponse.json({transcript:await traceContext.run({postId:typeof postId==='string'?postId:null},()=>transcribe(new Blob([bytes],{type:'audio/wav'}),draftId))});}
+ try{return NextResponse.json({transcript:await traceContext.run({postId:typeof postId==='string'?postId:null},()=>user.is_anonymous?withModelBudget(createAdminClient(),{userId:user.id},()=>transcribe(new Blob([bytes],{type:'audio/wav'}),draftId)):transcribe(new Blob([bytes],{type:'audio/wav'}),draftId))});}
  catch(error){return NextResponse.json({ message_code: error instanceof MetaApiError&&error.status===429 ? "route_ac137d59993d" : "transcriptionFailed"},{status:error instanceof MetaApiError&&error.status===429?429:502});}
 }

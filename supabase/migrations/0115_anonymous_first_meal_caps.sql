@@ -14,7 +14,7 @@ create function public.guard_anonymous_profile()returns trigger
 language plpgsql security definer set search_path=public,pg_temp as $$
 begin
  if public.is_anonymous_user(new.id)then
-  if new.handle is not null or new.role<>'user' or new.default_visibility<>'only_me' then
+  if new.handle is not null or new.display_name is not null or new.role<>'user' or new.default_visibility<>'only_me' then
    raise exception 'Anonymous profile must remain private and unnamed' using errcode='42501';
   end if;
  elsif new.handle is null and (tg_op='INSERT' or old.handle is not null)then
@@ -127,7 +127,8 @@ grant execute on function public.user_hit(uuid,text)to service_role;
 
 create function public.joined_uid()returns uuid
 language sql stable security definer set search_path=public,pg_temp as $$
- select id from auth.users where id=auth.uid()and not is_anonymous
+ select u.id from auth.users u join public.profiles p on p.id=u.id
+ where u.id=auth.uid()and not u.is_anonymous and p.handle is not null
 $$;
 revoke all on function public.joined_uid()from public,anon;
 grant execute on function public.joined_uid()to authenticated,service_role;
@@ -154,7 +155,7 @@ begin
   return query select p.handle,case when p.avatar_media_id is null then null
     else '/a/'||p.avatar_media_id::text||'_'||p.avatar_secret||'.webp' end,p.display_name
     from public.profiles p
-    where (lower(p.handle) like '%'||escaped||'%' escape chr(92)
+    where p.handle is not null and not public.is_anonymous_user(p.id) and (lower(p.handle) like '%'||escaped||'%' escape chr(92)
       or lower(p.display_name) like '%'||escaped||'%' escape chr(92))
     order by case when p.handle=query then 0
       when lower(p.handle)=lower(query) then 1
@@ -174,7 +175,7 @@ begin
   end if;
   return query select p.id,p.handle,case when p.avatar_media_id is null then null
     else '/a/'||p.avatar_media_id::text||'_'||p.avatar_secret||'.webp' end
-  from public.profiles p where p.id=any(p_ids);
+  from public.profiles p where p.id=any(p_ids) and p.handle is not null and not public.is_anonymous_user(p.id);
 end $$;
 
 -- Joined identity gate; public signed-out projection remains available.
@@ -417,4 +418,15 @@ begin
 end $$;
 
 revoke all on function public.guard_anonymous_profile(),public.initialize_anonymous_profile(),public.guard_anonymous_meal(),public.guard_anonymous_follow(),public.guard_anonymous_share()from public,anon,authenticated,service_role;
+-- Worker identity is derived from its committed post, not a browser owner id.
+create function public.consume_anonymous_model_call(p_post_id uuid)returns boolean
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare person uuid;
+begin
+ select user_id into person from public.posts where id=p_post_id and deleted_at is null;
+ if not found then raise exception 'Active meal required' using errcode='42501';end if;
+ return public.user_hit(person,'model');
+end$$;
+revoke all on function public.consume_anonymous_model_call(uuid)from public,anon,authenticated;
+grant execute on function public.consume_anonymous_model_call(uuid)to service_role;
 commit;

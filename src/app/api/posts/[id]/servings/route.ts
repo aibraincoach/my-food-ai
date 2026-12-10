@@ -10,7 +10,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ message_code: "route_ac6a88b19530" }, { status: 401 });
- const capped = await capUser(user.id, "correct"); if (capped) return capped;
+ const capped = await capUser(user.id,"correct",undefined,{anonymous:user.is_anonymous===true}); if (capped) return capped;
   const { id } = await context.params;
   if (!isUuid(id)) return NextResponse.json({ message_code: "route_9c5ac1fe3dd7" }, { status: 404 });
   const body = await request.json().catch(() => null) as { servings?: unknown } | null;

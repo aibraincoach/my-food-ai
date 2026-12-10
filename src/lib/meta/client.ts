@@ -1,3 +1,4 @@
+import {beforeModelRequest} from '@/lib/limits/model-budget';
 import {abortSignals} from '@/lib/cancellation';
 import { recordCall, type CallKind } from "@/lib/trace/record";
 import OpenAI, {APIError} from "openai";
@@ -112,6 +113,7 @@ export function createMetaClient(): OpenAI {
     fetch: async (input, init) => {
       const signal = workerDeadlineSignal(init?.signal ?? undefined);
       signal?.throwIfAborted();
+      await beforeModelRequest();
       const response = await fetch(input, { ...init, signal });
       const wait = retryAfterSeconds(response.headers);
       const headers = new Headers(response.headers);
@@ -139,6 +141,7 @@ export async function fetchWithRetry(url: string, init: RequestInit, timeoutMs: 
     const signal = callerSignal ? abortSignals.any([callerSignal, timeout]) : timeout;
     try {
       signal.throwIfAborted();
+      await beforeModelRequest();
       response = await fetch(url, { ...init, headers, signal });
       const wait = retryAfterSeconds(response.headers);
       // Retryable error responses can be cancelled immediately below; all

@@ -7,7 +7,7 @@ import { isUuid } from '@/lib/posts/items';
 export async function POST(request: Request,{params}:{params:Promise<{id:string}>}) {
  const client=await createClient(); const {data:{user}}=await client.auth.getUser();
  if(!user)return NextResponse.json({message_code: "route_b7c879fec850"},{status:401});
- const capped = await capUser(user.id, "correct"); if (capped) return capped;
+ const capped = await capUser(user.id,"correct",undefined,{anonymous:user.is_anonymous===true}); if (capped) return capped;
  const {id}=await params; if(!isUuid(id))return NextResponse.json({message_code: "route_6798c08ac231"},{status:404});
  const {data:post,error:readError}=await client.from('posts').select('id').eq('id',id).eq('user_id',user.id).maybeSingle();
  if(readError)return NextResponse.json({message_code: "route_2ead7e1dfe1f"},{status:500});
