@@ -3,6 +3,7 @@ import {randomUUID} from 'node:crypto';import {execFileSync,spawn} from 'node:ch
 import {createInterface} from 'node:readline';import {once} from 'node:events';
 import {createClient} from '@supabase/supabase-js';
 import {beginAnonymousJoin,completeJoinedPlaceholder} from '../../src/lib/auth/anonymous-join.ts';
+import {recoverySession} from '../../src/lib/auth/recovery-session.ts';
 import cleanup from '../../src/lib/worker/jobs/media_cleanup.ts';
 const origin=process.env.NEXT_PUBLIC_SUPABASE_URL,mail=process.env.TEST_MAILPIT_URL;
 assert.equal(new URL(origin).hostname,'127.0.0.1');assert.equal(new URL(mail).hostname,'127.0.0.1');assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');
@@ -10,14 +11,14 @@ const client=key=>createClient(origin,key,{auth:{persistSession:false,autoRefres
 const admin=client(process.env.SUPABASE_SECRET_KEY),fresh=()=>client(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 const checked=r=>{if(r.error)throw Error(r.error.message);return r.data;};
 const sql=s=>execFileSync('/usr/pgsql-17/bin/psql',['-XqAt','-v','ON_ERROR_STOP=1','--dbname',process.env.TEST_SQL_DATABASE_URL],{input:s,encoding:'utf8',timeout:10000});
-async function emailLink(email){
+async function emailLink(email,wantedType=null){
  for(let i=0;i<40;i++){
   const list=await(await fetch(mail+'/api/v1/messages')).json(),message=list.messages?.find(m=>m.To.some(t=>t.Address===email));
-  if(message){const detail=await(await fetch(mail+'/api/v1/message/'+message.ID)).json(),link=(detail.HTML??detail.Text).match(/https?:[^"<>\s]+\/verify\?[^"<>\s]+/)?.[0]?.replaceAll('&amp;','&');assert.ok(link);return new URL(link);}
+  if(message){const detail=await(await fetch(mail+'/api/v1/message/'+message.ID)).json(),link=(detail.HTML??detail.Text).match(/https?:[^"<>\s]+\/verify\?[^"<>\s]+/)?.[0]?.replaceAll('&amp;','&');assert.ok(link);const parsed=new URL(link);if(!wantedType||parsed.searchParams.get('type')===wantedType)return parsed;}
   await new Promise(r=>setTimeout(r,100));
  }throw Error('Native email confirmation absent');
 }
-test('native GoTrue conversion verifies email then password without changing UID or private meal',async()=>{
+test('native GoTrue conversion uses verified recovery for password without changing UID or private meal',async()=>{
  const db=fresh(),g=checked(await db.auth.signInAnonymously()).user,post=randomUUID(),email='native_guest_'+randomUUID()+'@example.com',handle='g_'+randomUUID().slice(0,8),password='Local-'+randomUUID()+'!';
  try{
   assert.equal(g.is_anonymous,true);
@@ -27,6 +28,11 @@ test('native GoTrue conversion verifies email then password without changing UID
   const link=await emailLink(email),verified=await db.auth.verifyOtp({token_hash:link.searchParams.get('token'),type:link.searchParams.get('type')});
   checked(verified);assert.equal(verified.data.user.id,g.id);
   assert.equal((await completeJoinedPlaceholder(admin,g.id,handle)).ok,true);
+  assert.equal(recoverySession(checked(await db.auth.getClaims()).claims),false,'Confirmation is not password recovery');
+  checked(await db.auth.resetPasswordForEmail(email,{redirectTo:process.env.APP_URL+'/auth/password-reset'}));
+  const recoveryLink=await emailLink(email,'recovery');
+  const recovered=checked(await db.auth.verifyOtp({token_hash:recoveryLink.searchParams.get('token'),type:'recovery'}));assert.equal(recovered.user.id,g.id);
+  assert.equal(recoverySession(checked(await db.auth.getClaims()).claims),true,'Actual recovery claim admits existing action');
   const updated=checked(await db.auth.updateUser({password}));assert.equal(updated.user.id,g.id);
   const signed=checked(await fresh().auth.signInWithPassword({email,password}));assert.equal(signed.user.id,g.id);assert.equal(signed.user.is_anonymous,false);
   const meal=checked(await admin.from('posts').select('user_id,visibility').eq('id',post).single());assert.deepEqual(meal,{user_id:g.id,visibility:'only_me'});

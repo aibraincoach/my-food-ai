@@ -34,14 +34,13 @@ export async function joinAnonymous(previous:JoinState,form:FormData):Promise<Jo
   return state(null,t('joinConfirmEmail'));
  }
  if(user.is_anonymous!==false||!user.email_confirmed_at||user.email?.toLowerCase()!==email.toLowerCase())return state(t('joinIdentity'));
- const password=String(form.get('password')??'');
- if(!password)return state(t('weakPassword'));
  const completed=await completeJoinedPlaceholder(admin,user.id,handle);
  if(!completed.ok)return state(completed.reason==='taken'?t('takenHandle'):t('joinFailure'),null,completed.reason==='taken'?t('takenHandle'):null);
- const updated=await db.auth.updateUser({password});
- if(updated.error||updated.data.user?.id!==user.id)return state(t('joinFailure'));
  const verified=await db.auth.getUser();
  if(verified.error||verified.data.user?.id!==user.id||verified.data.user.is_anonymous!==false)return state(t('joinIdentity'));
  }catch{return state(t('joinFailure'));}
- redirect('/?view=mine');
+ // Credential setup and later changes both use the existing verified recovery
+ // flow. A surviving meal receipt is ownership evidence, not password authority.
+ // In particular, do not accept or write the join form's password here.
+ redirect('/reset-password');
 }

@@ -39,21 +39,24 @@ test('actual guest join action sends only email and chosen handle, preserves UID
  assert.deepEqual(f.calls,[['authUpdate',{email:'a@example.com',data:{pending_handle:'chosen'}},{emailRedirectTo:'https://noexcusesfoodapp.tech/auth/callback?flow=anonymous-join'}]]);
  assert.equal(f.cookieWrites[0][1],id);assert.equal(f.cookieWrites[0][2].httpOnly,true);assert.doesNotMatch(JSON.stringify(result),/PRIVATE|foreign/);
 });
-test('actual verified conversion completes only its placeholder and password, then opens the same account meals',async()=>{
- const f=fixture({user:confirmed});await assert.rejects(f.run(),e=>e.url==='/?view=mine');assert.equal(f.profile.handle,'chosen');assert.deepEqual(JSON.parse(JSON.stringify(f.calls)),[['profileUpdate',{handle:'chosen'}],['authUpdate',{password:'PRIVATE-PASSWORD'}]]);
+test('actual verified conversion completes only its placeholder and delegates credentials to recovery',async()=>{
+ const f=fixture({user:confirmed});await assert.rejects(f.run(),e=>e.url==='/reset-password');assert.equal(f.profile.handle,'chosen');assert.deepEqual(JSON.parse(JSON.stringify(f.calls)),[['profileUpdate',{handle:'chosen'}]]);
 });
-test('a completed same-handle retry can set password without renaming the account',async()=>{
- const f=fixture({user:confirmed,existingHandle:'chosen'});await assert.rejects(f.run(),e=>e.url==='/?view=mine');assert.equal(f.calls.filter(c=>c[0]==='profileUpdate').length,0);
+test('a completed same-handle retry requires recovery instead of changing its password',async()=>{
+ const f=fixture({user:confirmed,existingHandle:'chosen'});await assert.rejects(f.run(),e=>e.url==='/reset-password');assert.equal(f.calls.length,0);
 });
 test('missing own first-meal receipt, unconfirmed conversion, foreign email and unaccepted origin refuse before writes',async()=>{
  for(const args of [{owned:false},{user:{...confirmed,email_confirmed_at:null}},{user:{...confirmed,email:'other@example.com'}},{origin:'https://evil.invalid'}]){
   const f=fixture(args),result=await f.run();assert.ok(result.error);assert.equal(f.calls.length,0);assert.equal(f.cookieWrites.length,0);
  }
 });
-test('password refusal retains the same account and gives a visible safe retry',async()=>{
- const f=fixture({user:confirmed,passwordError:{message:'PRIVATE'}});const result=await f.run();assert.ok(result.error);assert.equal(f.profile.handle,'chosen');assert.doesNotMatch(JSON.stringify(result),/PRIVATE/);
+test('an already password-bearing converted account cannot change credentials through a surviving receipt',async()=>{
+ const f=fixture({user:confirmed,existingHandle:'chosen'});
+ f.form.set('current_password','SUBMITTED-CURRENT');
+ await assert.rejects(f.run(),e=>e.url==='/reset-password');
+ assert.equal(f.calls.length,0);assert.equal(f.profile.handle,'chosen');
 });
-test('session changing after password write never reports completed joining',async()=>{
+test('session changing after placeholder completion never reports completed joining',async()=>{
  const f=fixture({user:confirmed,after:{...confirmed,id:'other'}});const result=await f.run();assert.ok(result.error);assert.doesNotMatch(JSON.stringify(result),/PRIVATE/);
 });
 test('transport failures become visible safe retries rather than an unhandled action rejection',async()=>{
