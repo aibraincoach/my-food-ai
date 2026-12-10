@@ -54,3 +54,9 @@ test('required declared portions refresh the old extraction once through the exi
   await getFoodById(admin,77,undefined,{requireDeclaredPortions:true});assert.equal(requests,1,'new extraction reused');
  }finally{globalThis.fetch=original;if(old===undefined)delete process.env.FDC_API_KEY;else process.env.FDC_API_KEY=old;}
 });
+test('full-record fixtures use the current declared-portion cache contract without any network read',async()=>{
+ const {fixtureCache}=await import('./fixtures/fdc-cache-envelope.mjs'),{DECLARED_PORTION_FORMAT}=await import('../src/lib/nutrition/units.ts');
+ const payload={fdcId:173227,description:'Beverages, tea, black, brewed, prepared with tap water',dataType:'SR Legacy',foodNutrients:[{nutrient:{id:1057,name:'Caffeine',unitName:'MG'},amount:20}]};
+ const response=fixtureCache({kind:'fdc-detail-v1',fdcId:173227,payload});assert.equal(response.declaredPortionFormat,DECLARED_PORTION_FORMAT);
+ const original=globalThis.fetch;try{globalThis.fetch=()=>assert.fail('Current fixture cache must satisfy full-detail admission');const admin={from(){return{select(){return this},eq(_key,value){assert.equal(value,'fdc-detail-v2:173227');return this},maybeSingle:async()=>({data:{response},error:null})}}};const food=await getFoodById(admin,173227,undefined,{requireDeclaredPortions:true});assert.equal(food.description,payload.description);assert.equal(food.foodNutrients[0].value,20);assert.deepEqual(food.declaredPortions,[]);}finally{globalThis.fetch=original;}
+});

@@ -5,7 +5,8 @@ import {isDrinkItem} from '@/lib/intake/drinks-from-items';
 import {isUuid} from './items';
 import {savedTileInput} from './saved-copy-repair';
 import {resolveFoodReference} from '@/lib/mext/resolve';
-import {unavailableRef} from '@/lib/fdc/unavailable';
+import {resolutionTrusted} from '@/lib/nutrition/resolution';
+import {unavailableRef,parseUnavailable} from '@/lib/fdc/unavailable';
 import {readMextFood} from '@/lib/mext/client';
 import {getFoodById} from '@/lib/fdc/client';
 import {resolveSavedRecord,trustedSavedSheet,unknownSavedDrink,type SavedRecordSource} from './trusted-saved-record';
@@ -79,7 +80,16 @@ export async function publishResolvedSavedCopy(db:SupabaseClient,admin:SupabaseC
  let resolved;const deadline=abortSignals.scope([],8000),signal=deadline.signal;
  try{
   const sources:SavedRecordSource[]=Array.isArray(data.record_sources)?data.record_sources:[];
-  resolved=await resolveSavedCopy(data.snapshot,input=>trustedSavedSheet(admin,input),item=>sources.some(source=>source.name===item.name)?resolveSavedRecord(item,sources,id=>getFoodById(admin,id,signal,{requireDeclaredPortions:true}),ref=>readMextFood(admin,ref,signal)):resolveFreshSavedRecord(admin,item,signal),sources);
+  resolved=await resolveSavedCopy(data.snapshot,input=>trustedSavedSheet(admin,input),item=>{
+   const named=sources.filter(source=>source.name===item.name);
+   if(named.length>1)throw Error('Saved record authority is ambiguous.');
+   const source=named[0];
+   const canonicalPair=source&&typeof source.record_description==='string'&&Boolean(source.record_description.trim())&&typeof source.record_data_type==='string'&&Boolean(source.record_data_type.trim());
+   const usable=source&&(parseUnavailable(source.source_ref)||resolutionTrusted(source.resolution,source.name,source.source_ref)&&(source.source_ref?.startsWith('mext:')||canonicalPair));
+   // An absent/stale certificate is selection intent, never nutrient authority.
+   // Once authority is usable, ambiguity/detail failures refuse; no catch-rematch.
+   return usable?resolveSavedRecord(item,named,id=>getFoodById(admin,id,signal,{requireDeclaredPortions:true}),ref=>readMextFood(admin,ref,signal)):resolveFreshSavedRecord(admin,item,signal);
+  },sources);
  }
  catch{throw new CopyOperationError('copySaveFailed',503);}
  finally{deadline.dispose();}
