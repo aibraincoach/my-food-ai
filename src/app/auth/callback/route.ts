@@ -35,6 +35,9 @@ export async function GET(request: NextRequest) {
       );
     }
     let destination='/';
+    const isAnonymousJoin=url.searchParams.get('flow')==='anonymous-join';
+    const expectedJoinId=isAnonymousJoin?request.cookies.get('mfa-anonymous-join')?.value:undefined;
+    let mayApplyExchange=!expectedJoinId;
     let verifiedId: string | undefined;
     let handle='';
     try {
@@ -42,20 +45,37 @@ export async function GET(request: NextRequest) {
       if(identityError||!user)throw new Error('Session could not be verified');
       verifiedId=user.id;
       handle=pendingHandle(user.user_metadata?.pending_handle);
+      if(url.searchParams.get('flow')==='anonymous-join'){
+        if(expectedJoinId&&expectedJoinId!==user.id)throw new Error('Join session identity changed');
+        mayApplyExchange=true;
+        const owned=await createAdminClient().from('anonymous_meal_reservations').select('user_id').eq('user_id',user.id).maybeSingle();
+        if(owned.error||owned.data?.user_id!==user.id)throw new Error('Join reservation unavailable');
+        // Do not finish a null-handle placeholder or set a password before the
+        // person returns to the explicit join form with this verified session.
+        destination='/join';
+      }else{
       const profile=await ensureInitialProfile(createAdminClient(),user.id,handle);
       if(profile.created)destination='/first-meal';
+      }
     }catch(error){
       // Once identity is verified, retain the exchanged session and recover the
       // missing profile instead of sending the person through sign-in again.
       const locale=resolveLocale(request.cookies.get('lang')?.value,request.headers.get('accept-language'));
       const t=await getTranslations({locale,namespace:'auth'});
-      destination=verifiedId
+      destination=verifiedId&&url.searchParams.get('flow')==='anonymous-join'
+        ? '/join?error=identity'
+        : verifiedId
         ? '/choose-handle?handle='+encodeURIComponent(handle)+'&error='+encodeURIComponent(t(firstHandleFailureKey(error instanceof InitialProfileFailure?error.message:'')))
         : '/welcome?error='+encodeURIComponent(t('signinFailure'));
     }
     const response = NextResponse.redirect(new URL(destination, request.url));
-    for (const { name, value, options } of cookieStore) {
+    // A pending join must positively verify its expected identity before any
+    // exchanged Auth cookies can replace the browser's original meal session.
+    for (const { name, value, options } of (mayApplyExchange?cookieStore:[])) {
       response.cookies.set(name, value, options);
+    }
+    if(mayApplyExchange&&isAnonymousJoin){
+      response.cookies.set('mfa-anonymous-join','',{path:'/auth/callback',httpOnly:true,sameSite:'lax',secure:url.protocol==='https:',maxAge:0});
     }
     return response;
   }
