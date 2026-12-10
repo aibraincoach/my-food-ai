@@ -1,3 +1,4 @@
+import {isAuthSessionMissingError} from '@supabase/supabase-js';
 import {createClient} from '@/lib/supabase/server';
 import {changeMyHandle} from '@/lib/profile/handle';
 const headers={'Cache-Control':'private, no-store'};
@@ -5,7 +6,10 @@ const fail=(status:number,message_code:string)=>Response.json({message_code},{st
 export async function PATCH(request:Request){
  try{
   const db=await createClient(),{data:{user},error}=await db.auth.getUser();
-  if(error)return fail(503,'handleFailure');
+  if(error){
+   if(isAuthSessionMissingError(error)||error.status===401||['bad_jwt','session_not_found','session_expired','refresh_token_not_found'].includes(error.code??''))return fail(401,'handleSignedOut');
+   return fail(503,'handleFailure');
+  }
   if(!user)return fail(401,'handleSignedOut');
   if(user.is_anonymous!==false)return fail(403,'handleForbidden');
   const body=await request.json().catch(()=>null);

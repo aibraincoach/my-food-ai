@@ -4,6 +4,7 @@ assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');assert.equal(new URL(origin).h
 const admin=createClient(origin,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
 const checked=r=>{if(r.error)throw Error(r.error.message);return r.data;};
 test('actual owner rename retires old people URL and preserves UID follows requests meals and share links',async()=>{
+ const signedOut=await fetch(app+'/api/profile/handle',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({handle:'unused'})});assert.equal(signedOut.status,401);assert.equal((await signedOut.json()).message_code,'handleSignedOut');
  const users=[],tag=randomUUID().slice(0,8),handles=['old_'+tag,'follower_'+tag,'pending_'+tag],password='Local-'+randomUUID()+'!',post=randomUUID(),hash=createHash('sha256').update(randomUUID()).digest('hex');
  try{
   for(let i=0;i<3;i++){const email='rename_'+i+'_'+tag+'@example.com',u=checked(await admin.auth.admin.createUser({email,password,email_confirm:true})).user;users.push(u);checked(await admin.from('profiles').insert({id:u.id,handle:handles[i]}));}
