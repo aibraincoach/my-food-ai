@@ -6,7 +6,7 @@ import { jobHandlers, runJob } from "../src/lib/worker/handlers.ts";
 import { testHandlers } from "./fixtures/job-handlers.mjs";
 
 test("the production registry lists exactly the real job kinds, and no fixture kind", () => {
-  assert.deepEqual(Object.keys(jobHandlers).sort(), ["analyze", "card_backfill", "correct", "media_cleanup", "recompute", "remainder"]);
+  assert.deepEqual(Object.keys(jobHandlers).sort(), ["analyze", "card_backfill", "correct", "media_cleanup", "recompute", "remainder", "report_mail"]);
   assert.ok(!("test_throw" in jobHandlers) && !("test_noop" in jobHandlers));
   assert.ok(Object.isFrozen(jobHandlers));
 });
@@ -33,7 +33,7 @@ test("the worker has no caller-selected module imports or production test handle
   assert.ok(!files.some((name) => name.startsWith("test_")), files.join(","));
   const registry = readFileSync(new URL("../src/lib/worker/handlers.ts", import.meta.url), "utf8");
   const imports = [...registry.matchAll(/\bimport\s*\(([^)]*)\)/g)].map(match => match[1]);
-  assert.equal(imports.length, 6);
+  assert.equal(imports.length, 7);
   assert.ok(imports.every(value => /^"@\/lib\/worker\/jobs\/[a-z_]+"$/.test(value)));
   for (const name of ["drain.ts"]) {
     assert.doesNotMatch(readFileSync(new URL(`../src/lib/worker/${name}`, import.meta.url), "utf8"), /\bimport\s*\(/, name);

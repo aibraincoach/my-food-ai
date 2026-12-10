@@ -1,0 +1,1 @@
+{"compilerOptions":{"target":"ES2022","lib":["ES2022","DOM"],"strict":true,"skipLibCheck":true,"module":"ESNext","moduleResolution":"bundler","resolveJsonModule":true,"esModuleInterop":true,"noEmit":true,"baseUrl":".","paths":{"@/*":["./src/*"]},"types":["node"]},"files":["src/lib/worker/report-mail-core.ts","src/lib/worker/jobs/report_mail.ts"]}
