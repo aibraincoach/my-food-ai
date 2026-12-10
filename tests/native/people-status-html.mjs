@@ -35,5 +35,5 @@ test('actual signed-in missing people and lookup failure render existing localiz
    assert.ok(r.headers.getSetCookie().length);assert.ok(html.includes(translations[lang].errors.pageFailure));assert.ok(html.includes(translations[lang].errors.tryAgain));assert.ok(html.includes('<html lang="'+lang+'"'));assert.doesNotMatch(html,/PRIVATE_NATIVE_LOOKUP|The person could not be loaded/);
    if(process.env.MFA_TEST_ARTIFACT_DIR)fs.writeFileSync(process.env.MFA_TEST_ARTIFACT_DIR+'/people-503-'+lang+'.html',html);
   }
- }finally{if(original)sql(original);if(user)checked(await admin.auth.admin.deleteUser(user.id));}
+ }finally{try{if(original)sql(original);}finally{if(user)checked(await admin.auth.admin.deleteUser(user.id));}}
 });

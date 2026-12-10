@@ -1,3 +1,4 @@
+import {personStatusResponse} from '@/lib/auth/person-status';
 import {abortSignals} from '@/lib/cancellation';
 import {readLinkMeal} from '@/lib/sharing/link-read';
 import {LINK_HEADERS,linkFailure,shareSecretHash} from '@/lib/sharing/capability';
@@ -116,15 +117,9 @@ export async function middleware(request: NextRequest) {
     if(isLocale(publicLocale))welcome.searchParams.set('lang',publicLocale);
     return session.apply(NextResponse.redirect(welcome));
   }
-  // Keep the pre-stream status gate: root/tabs Suspense can otherwise send
-  // 200 before the page calls notFound(). Render the existing localized screens.
-  const personFailure=(status:404|503)=>{
-    const target=request.nextUrl.clone();
-    target.pathname=status===404?'/status/not-found':'/status/error';target.search='';
-    const response=NextResponse.rewrite(target,{status,request:{headers:request.headers}});
-    response.headers.set('Cache-Control','private, no-store');
-    return session.apply(response);
-  };
+  // Root/tabs streaming defeated both page-only notFound and rewrite status.
+  // Return the existing rendered screen in a final response with explicit status.
+  const personFailure=(status:404|503)=>personStatusResponse(request,status,session.apply);
   // Resolve people before the layout can stream a successful HTTP status.
   // The page still reads its projection; no handle alias or redirect is added.
   const personPath=pathname.match(/^\/people\/([^/]+)(?:\/[^/]+)?\/?$/);
