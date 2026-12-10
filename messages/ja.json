@@ -977,7 +977,8 @@
     "postDetail": "投稿の詳細",
     "closePostDetail": "投稿の詳細を閉じる",
     "previousPost": "前の投稿",
-    "nextPost": "次の投稿"
+    "nextPost": "次の投稿",
+    "highTotalNote": "この日の合計がとても高くなっています。一部の食品が二重に数えられている可能性があります。"
   },
   "search": {
     "title": "検索",

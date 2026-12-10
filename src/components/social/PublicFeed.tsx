@@ -6,22 +6,43 @@ import {formatDate} from '@/i18n/format';
 import type {PublicFeedPage} from '@/lib/social/public-feed';
 export default function PublicFeed({initial}:{initial:PublicFeedPage}){
  const t=useTranslations('social'),f=useTranslations('feed'),locale=useLocale(),zone=useTimeZone()??'UTC';
- const sentinel=useRef<HTMLDivElement|null>(null);
+ const sentinel=useRef<HTMLDivElement|null>(null),intersecting=useRef(false);
  const [cards,setCards]=useState(initial.cards),[next,setNext]=useState(initial.next),[error,setError]=useState(false);
  const request=useRef<AbortController|null>(null);
  useEffect(()=>()=>request.current?.abort(),[]);
  const more=useCallback(async()=>{
   if(request.current||!next)return;const controller=new AbortController();request.current=controller;setError(false);
-  try{const response=await fetch('/api/public-feed?before='+encodeURIComponent(next),{cache:'no-store',signal:controller.signal});if(!response.ok)throw Error();const result=await response.json() as PublicFeedPage;if(!Array.isArray(result.cards)||result.cards.some(card=>card.visibility!=='everyone')||(result.next!==null&&typeof result.next!=='string'))throw Error();if(!controller.signal.aborted){setCards(old=>[...old,...result.cards.filter(card=>!old.some(existing=>existing.id===card.id))]);setNext(result.next);}}
-  catch{if(!controller.signal.aborted)setError(true);}
-  finally{if(request.current===controller){request.current=null;}}
+  try{
+   for(let attempt=0;attempt<2;attempt++){
+    try{
+     const response=await fetch('/api/public-feed?before='+encodeURIComponent(next),{cache:'no-store',signal:controller.signal});
+     if(!response.ok)throw Error('Public page unavailable');
+     const result=await response.json() as PublicFeedPage;
+     if(!Array.isArray(result.cards)||result.cards.some(card=>card.visibility!=='everyone')||(result.next!==null&&typeof result.next!=='string'))throw Error('Invalid public page');
+     if(!controller.signal.aborted){setCards(old=>[...old,...result.cards.filter(card=>!old.some(existing=>existing.id===card.id))]);setNext(result.next);}
+     return;
+    }catch{
+     if(controller.signal.aborted)return;
+     if(attempt===1){setError(true);return;}
+     // One delayed retry recovers short pages that cannot leave the viewport.
+     // Further attempts require a new intersection, focus or online event.
+     await new Promise<void>(resolve=>{
+      const finish=()=>{clearTimeout(timer);controller.signal.removeEventListener('abort',finish);resolve();};
+      const timer=setTimeout(finish,1000);controller.signal.addEventListener('abort',finish,{once:true});
+     });
+     if(controller.signal.aborted)return;
+    }
+   }
+  }finally{if(request.current===controller)request.current=null;}
  },[next]);
  // Round17c: "edge-to-edge square photos, the person and the time over each photo, and nothing in the way".
  // Pagination is automatic; the undrawn More control is absent.
  useEffect(()=>{
   const node=sentinel.current;if(!node||!next)return;
-  const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))void more();});
-  observer.observe(node);return()=>observer.disconnect();
+  const observer=new IntersectionObserver(entries=>{intersecting.current=entries.some(entry=>entry.isIntersecting);if(intersecting.current)void more();});
+  const resume=()=>{if(intersecting.current)void more();};
+  window.addEventListener('online',resume);window.addEventListener('focus',resume);
+  observer.observe(node);return()=>{observer.disconnect();window.removeEventListener('online',resume);window.removeEventListener('focus',resume);};
  },[next,more]);
  return <div className="flex flex-col">{cards.map((card,index)=>card.photos[0]?<article key={card.id} className="relative aspect-square w-full overflow-hidden">
   <Link href={'/social/'+card.id} className="absolute inset-0 block">

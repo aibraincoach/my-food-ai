@@ -977,7 +977,8 @@
     "postDetail": "Post detail",
     "closePostDetail": "Close post detail",
     "previousPost": "Previous post",
-    "nextPost": "Next post"
+    "nextPost": "Next post",
+    "highTotalNote": "This day's total is very high. Some items may be counted more than once."
   },
   "search": {
     "title": "Search",
