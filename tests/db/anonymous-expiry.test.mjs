@@ -14,10 +14,11 @@ test('expiry counts first and deletes only old unjoined identities and their mea
  check(`(select count(*) from auth.users where id in('${recent}','${converted}'))=2`,'Recent or joined account removed'));
 });
 test('expiry queues owned meal, staged and avatar cleanup before account cascade; upload grace retained',()=>{
- const id=randomUUID(),post=randomUUID(),stage=randomUUID(),avatar=randomUUID(),foreign=randomUUID();
+ const id=randomUUID(),post=randomUUID(),stage=randomUUID(),avatar=randomUUID(),foreign=randomUUID(),otherBucketPost=randomUUID();
  run(guest(id,8)+`insert into public.posts(id,user_id)values('${post}','${id}');
- insert into storage.buckets(id,name)values('media','media')on conflict do nothing;
+ insert into storage.buckets(id,name)values('media','media'),('other','other')on conflict do nothing;
  insert into storage.objects(bucket_id,name)values('media','${id}/${post}/0.jpg'),('media','${id}/${stage}/shot.jpg'),('media','${id}/avatar/${avatar}/96.webp'),('media','${foreign}/${post}/keep.jpg');
+ insert into storage.objects(bucket_id,name)values('other','${id}/${otherBucketPost}/keep.jpg');
  select public.purge_expired_anonymous_users();`+
  check(`(select count(*) from public.jobs where kind='media_cleanup' and payload->>'owner_id'='${id}')=3`,'Owned cleanup prefixes missing')+
  check(`not exists(select 1 from public.jobs where payload->>'owner_id'='${id}' and run_after<now()+interval '3 hours')`,'Outstanding signed upload grace lost')+
@@ -30,4 +31,9 @@ test('expiry is service-only and repeat runs do not duplicate cleanup jobs',()=>
  select public.purge_expired_anonymous_users();select public.purge_expired_anonymous_users();`+
  check(`(select count(*) from public.jobs where payload->>'owner_id'='${id}')=1`,'Repeated expiry duplicated work')+
  check(`not has_function_privilege('authenticated','public.purge_expired_anonymous_users()','execute') and not has_function_privilege('anon','public.count_expired_anonymous_users()','execute')`,'Client expiry access open'));
+});
+
+test('expiry deliberately removes an orphaned anonymous Auth identity with no profile',()=>{
+ const id=randomUUID();run(guest(id,8)+`delete from public.profiles where id='${id}';select public.purge_expired_anonymous_users();`+
+ check(`not exists(select 1 from auth.users where id='${id}')`,'Orphan guest retained'));
 });

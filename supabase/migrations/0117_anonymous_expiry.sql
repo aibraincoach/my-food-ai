@@ -19,7 +19,10 @@ begin
   order by created_at,id limit 10 for update skip locked
  loop
   -- Block new owned posts/drafts while gathering their paths.
-  perform 1 from public.profiles where id=candidate.id for update;
+  perform 1 from public.profiles where id=candidate.id for update skip locked;
+  if not found and exists(select 1 from public.profiles where id=candidate.id) then
+   continue;
+  end if;
   -- Never wait on a running worker while holding its post. Skip this account
   -- if any job row is busy; the next hourly batch can reconsider it.
   select count(*) into expected_jobs from public.jobs
@@ -38,14 +41,14 @@ begin
    union select id from public.post_upload_drafts where user_id=candidate.id
    union select post_id from public.anonymous_meal_reservations where user_id=candidate.id
    union select split_part(name,'/',2)::uuid from storage.objects
-    where name like candidate.id::text||'/%'
+    where bucket_id='media' and name like candidate.id::text||'/%'
      and split_part(name,'/',2)~'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
    union select split_part(path,'/',2)::uuid from public.media_r2_copy
     where path like candidate.id::text||'/%'
      and split_part(path,'/',2)~'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
   loop
    select coalesce(jsonb_agg(path),'[]'::jsonb) into paths from(
-    select name as path from storage.objects where name like candidate.id::text||'/'||prefix_id::text||'/%'
+    select name as path from storage.objects where bucket_id='media' and name like candidate.id::text||'/'||prefix_id::text||'/%'
     union select path from public.media_r2_copy where path like candidate.id::text||'/'||prefix_id::text||'/%'
    ) stored_paths;
    insert into public.jobs(post_id,kind,priority,run_after,payload)
@@ -56,7 +59,7 @@ begin
   for avatar_id in
    select avatar_media_id from public.profiles where id=candidate.id and avatar_media_id is not null
    union select split_part(name,'/',3)::uuid from storage.objects
-    where name like candidate.id::text||'/avatar/%'
+    where bucket_id='media' and name like candidate.id::text||'/avatar/%'
      and split_part(name,'/',3)~'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
    union select split_part(path,'/',3)::uuid from public.media_r2_copy
     where path like candidate.id::text||'/avatar/%'
@@ -75,6 +78,7 @@ begin
 end $$;
 revoke all on function public.count_expired_anonymous_users(),public.purge_expired_anonymous_users() from public,anon,authenticated;
 grant execute on function public.count_expired_anonymous_users(),public.purge_expired_anonymous_users() to service_role;
-select cron.schedule('expire-anonymous-users','17 * * * *','select public.purge_expired_anonymous_users()');
+select cron.schedule('expire-anonymous-users','17 * * * *',
+ $command$begin;set local lock_timeout='1s';set local statement_timeout='10s';select public.purge_expired_anonymous_users();commit;$command$);
 notify pgrst,'reload schema';
 commit;
