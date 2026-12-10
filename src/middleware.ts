@@ -28,11 +28,12 @@ export async function middleware(request: NextRequest) {
   request.headers.set('x-mfa-app-path', request.nextUrl.pathname);
   // Public documents accept a validated, non-credential locale
   // override. Return before constructing Auth or reading account data.
-  if (['/shell', '/welcome', '/sign-in', '/sign-up', '/reset-password', '/new-password', '/privacy', '/terms'].includes(request.nextUrl.pathname)) {
+  if (['/shell', '/welcome', '/sign-in', '/sign-up', '/reset-password', '/new-password', '/privacy', '/terms', '/status/not-found', '/status/error'].includes(request.nextUrl.pathname)) {
     const locale = request.nextUrl.searchParams.get('lang');
     const headers = new Headers(request.headers);
     if (isLocale(locale)) headers.set('x-mfa-shell-locale', locale);
-    const response=NextResponse.next({request:{headers}});
+    const status=request.nextUrl.pathname==='/status/error'?503:request.nextUrl.pathname==='/status/not-found'?404:200;
+    const response=NextResponse.next({status,request:{headers}});
     if(isLocale(locale))response.cookies.set('lang',locale,{path:'/',sameSite:'lax',secure:request.nextUrl.protocol==='https:'});
     response.headers.set('Cache-Control','private, no-store');
     return response;
@@ -115,19 +116,28 @@ export async function middleware(request: NextRequest) {
     if(isLocale(publicLocale))welcome.searchParams.set('lang',publicLocale);
     return session.apply(NextResponse.redirect(welcome));
   }
+  // Keep the pre-stream status gate: root/tabs Suspense can otherwise send
+  // 200 before the page calls notFound(). Render the existing localized screens.
+  const personFailure=(status:404|503)=>{
+    const target=request.nextUrl.clone();
+    target.pathname=status===404?'/status/not-found':'/status/error';target.search='';
+    const response=NextResponse.rewrite(target,{status,request:{headers:request.headers}});
+    response.headers.set('Cache-Control','private, no-store');
+    return session.apply(response);
+  };
   // Resolve people before the layout can stream a successful HTTP status.
   // The page still reads its projection; no handle alias or redirect is added.
   const personPath=pathname.match(/^\/people\/([^/]+)(?:\/[^/]+)?\/?$/);
   if(userId&&personPath){
     let handle:string;
-    try{handle=decodeURIComponent(personPath[1]);}catch{return adminNotFoundResponse(session.response);}
+    try{handle=decodeURIComponent(personPath[1]);}catch{return personFailure(404);}
     try{
       const {data,error}=await supabase.rpc('social_person',{p_handle:handle}).abortSignal(abortSignals.timeout(8000));
       if(error||!Array.isArray(data)||data.length>1||data.some(person=>!person||typeof person.handle!=='string'))throw Error('Invalid person response');
-      if(data.length===0)return adminNotFoundResponse(session.response);
+      if(data.length===0)return personFailure(404);
       session.response.headers.set('Cache-Control','private, no-store');
     }catch{
-      return session.apply(new NextResponse('The person could not be loaded. Try again.',{status:503,headers:{'Cache-Control':'private, no-store'}}));
+      return personFailure(503);
     }
   }
   const postPath = pathname.match(/^\/posts\/([^/]+)\/?$/);
@@ -153,5 +163,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/privacy", "/terms", "/s/:secret", "/first-meal", "/shell", "/welcome", "/sign-in", "/sign-up", "/reset-password", "/new-password", "/", "/search/:path*", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/notifications/:path*", "/people/:path*", "/admin/:path*", "/choose-handle"],
+  matcher: ["/privacy", "/terms", "/s/:secret", "/first-meal", "/shell", "/welcome", "/sign-in", "/sign-up", "/reset-password", "/new-password", "/", "/search/:path*", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/notifications/:path*", "/people/:path*", "/status/:path*", "/admin/:path*", "/choose-handle"],
 };
