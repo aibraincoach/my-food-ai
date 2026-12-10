@@ -115,6 +115,21 @@ export async function middleware(request: NextRequest) {
     if(isLocale(publicLocale))welcome.searchParams.set('lang',publicLocale);
     return session.apply(NextResponse.redirect(welcome));
   }
+  // Resolve people before the layout can stream a successful HTTP status.
+  // The page still reads its projection; no handle alias or redirect is added.
+  const personPath=pathname.match(/^\/people\/([^/]+)(?:\/[^/]+)?\/?$/);
+  if(userId&&personPath){
+    let handle:string;
+    try{handle=decodeURIComponent(personPath[1]);}catch{return adminNotFoundResponse(session.response);}
+    try{
+      const {data,error}=await supabase.rpc('social_person',{p_handle:handle}).abortSignal(abortSignals.timeout(8000));
+      if(error||!Array.isArray(data)||data.length>1||data.some(person=>!person||typeof person.handle!=='string'))throw Error('Invalid person response');
+      if(data.length===0)return adminNotFoundResponse(session.response);
+      session.response.headers.set('Cache-Control','private, no-store');
+    }catch{
+      return session.apply(new NextResponse('The person could not be loaded. Try again.',{status:503,headers:{'Cache-Control':'private, no-store'}}));
+    }
+  }
   const postPath = pathname.match(/^\/posts\/([^/]+)\/?$/);
   if (userId && postPath && !request.headers.get("RSC")) {
     const allowed = await postRequestAllowed(userId, postPath[1], () => supabase.from("posts")
