@@ -1,8 +1,9 @@
+import {historicalPhotoDrinks} from '../fixtures/historical-photo-drinks.mjs';
 import test from'node:test';import assert from'node:assert/strict';import{readFileSync}from'node:fs';import{spawnSync}from'node:child_process';
 test('drink intent receipts preserve owner, two taps, atomic intake/photo publication and cancellation',()=>{
  assert.ok(process.env.SUPABASE_DB_URL);assert.ok(['localhost','127.0.0.1','[::1]'].includes(new URL(process.env.SUPABASE_DB_URL).hostname));
  const migration=readFileSync(new URL('../../supabase/migrations/0045_drink_post_operations.sql',import.meta.url),'utf8'),rollback=readFileSync(new URL('../../supabase/rollback/0045_drink_post_operations.sql',import.meta.url),'utf8');
- const sql='begin;set local statement_timeout=\'20s\';'+rollback+migration+String.raw`
+ const sql='begin;set local statement_timeout=\'20s\';'+historicalPhotoDrinks()+rollback+migration+String.raw`
  do $test$ declare owner_id uuid:=gen_random_uuid();other_id uuid:=gen_random_uuid();op uuid:=gen_random_uuid();op2 uuid:=gen_random_uuid();photo_op uuid:=gen_random_uuid();second_photo_op uuid:=gen_random_uuid();cancel_op uuid:=gen_random_uuid();upload uuid:=gen_random_uuid();cancel_upload uuid:=gen_random_uuid();result uuid;result2 uuid;reading uuid;drinks jsonb;choices jsonb;expected jsonb;items jsonb;key text:=repeat('a',64);before_count bigint;nutrition jsonb:='{"calories":0,"protein_g":0,"carbs_g":0,"fat_g":0,"fibre_g":0,"sugar_g":0,"sodium_mg":0,"micronutrients":[{"nutrientId":1051,"value":300,"basis":"portion","unitName":"G"}]}';
  begin
  insert into auth.users(id)values(owner_id),(other_id);insert into public.profiles(id,handle)values(owner_id,'drink-'||owner_id),(other_id,'drink-'||other_id);
