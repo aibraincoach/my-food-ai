@@ -1,3 +1,8 @@
+begin;
+set local lock_timeout='1s';
+set local statement_timeout='5s';
+-- Exclude old writers before either absence check; retain locks through DDL.
+lock table public.composer_drink_readings, public.freeze_reports in access exclusive mode;
 -- #1368/#1500/#1489: after0082/0084/0087. Production apply needs its
 -- separately ordered snapshot and read-back. Never discard unreviewed rows.
 do $$begin
@@ -45,3 +50,5 @@ end;
 $$;
 
 notify pgrst,'reload schema';
+
+commit;
