@@ -1,8 +1,8 @@
 /** The consumed record is the original quantity minus the photographed quantity. */
 export interface RemainderEstimate { index:number; remaining_grams:number; total_count:number|null; remaining_count:number|null; unit:string|null }
 export function remainderRule(grams:number, estimate:RemainderEstimate) {
- if(!Number.isFinite(grams)||grams<0||!Number.isFinite(estimate.remaining_grams))throw new Error('Invalid photo quantities.');
- const notEaten=Math.min(grams,Math.max(0,Math.round(estimate.remaining_grams)));
+ if(!Number.isFinite(grams)||grams<0||!Number.isFinite(estimate.remaining_grams)||estimate.remaining_grams<0||estimate.remaining_grams>grams)throw new Error('Invalid photo quantities.');
+ const notEaten=Math.min(Math.floor(grams),Math.round(estimate.remaining_grams));
  const consumed=Math.max(0,grams-notEaten);
  const total=estimate.total_count, count=estimate.remaining_count;
  const unit=estimate.unit?.trim();

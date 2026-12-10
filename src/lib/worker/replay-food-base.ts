@@ -15,9 +15,9 @@ export async function replayFoodBase(admin:SupabaseClient,postId:string,initial:
   if(result.result.needs_input)throw Error('The remaining correction needs clarification before the meal can be rebuilt.');
   install(result.rows as unknown as RebuiltRow[]);
  }
- for(const photo of photos??[]){
+ for(const photo of photos.slice(-1)){
   if(!isOwnedPhotoPath(photo.storage_path,ownerId,postId))throw Error('Leftovers photo does not belong to this meal.');
-  install(await replayRemainder(admin,photo.storage_path,items) as unknown as RebuiltRow[]);
+  install(await replayRemainder(admin,photo.storage_path,items,postId) as unknown as RebuiltRow[]);
  }
  return {rows,items};
 }

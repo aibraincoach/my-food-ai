@@ -659,6 +659,7 @@
     "identifiedDefault": "Identified by Muse Spark 1.3",
     "failureDatabaseBusy": "The food database was busy. Try again in a minute.",
     "failureAnalysisRefused": "The analysis service refused this request. Try again.",
+    "failureLeftoversMismatch": "This photo is unclear or does not match the meal. Its leftovers have not been deducted. Remove or replace this photo.",
     "failureMeal": "This meal could not be analysed. Please try again.",
     "itemCaffeineUnavailable": "{name} · caffeine unavailable",
     "confirmPhotoRemoval": "Remove this photo and rebuild the meal from the remaining photos?",
