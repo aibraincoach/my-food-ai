@@ -1,3 +1,4 @@
+import {removeLeftoversPhoto} from '@/lib/posts/remove-leftovers-photo';
 import {DualMediaWriteFailure} from '@/lib/media/store/dual-write';
 import {abortSignals} from '@/lib/cancellation';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
@@ -38,9 +39,20 @@ export async function DELETE(request:Request,{params}:{params:Promise<{id:string
  const capped=await capUser(user.id,'correct',undefined,{anonymous:user.is_anonymous===true});if(capped)return capped;
  const {id}=await params;const mediaId=new URL(request.url).searchParams.get('media_id');
  if(!isUuid(id)||!isUuid(mediaId))return Response.json({message_code:"unknownFailure"},{status:404});
- const {data:photo,error:readError}=await client.from('post_media').select('id').eq('id',mediaId).eq('post_id',id).maybeSingle();
+ const {data:photo,error:readError}=await client.from('post_media').select('id,not_eaten').eq('id',mediaId).eq('post_id',id).maybeSingle();
  if(readError)return NextResponse.json({message_code: "route_ddbbbee9f719"},{status:503});
  if(!photo)return Response.json({message_code:"unknownFailure"},{status:404});
+ if(photo.not_eaten){
+  try{
+   const removed=await removeLeftoversPhoto(createAdminClient(),id,user.id,mediaId);
+   if(!removed)return Response.json({message_code:'unknownFailure'},{status:404});
+   after(async()=>{try{await fetch(new URL('/api/jobs/tick',request.url),{cache:'no-store',signal:abortSignals.timeout(10000)});}catch{/* Cleanup/card-only jobs are durable; nutrition already committed. */}});
+   return new Response(null,{status:204});
+  }catch(error){
+   const cause=(error as {code?:string;cause?:{code?:string}}).cause?.code??(error as {code?:string}).code;
+   return NextResponse.json({message_code:'route_0c82f1c92275'},{status:cause==='PT409'?409:503});
+  }
+ }
  const {data,error}=await client.rpc('remove_post_media',{p_media_id:mediaId});
  if(error)return NextResponse.json({message_code:error.code==='PT409'?'lastFoodPhotoRemovalRefused':'route_0c82f1c92275'},{status:error.code==='PT409'?409:503});
  if(!data)return Response.json({message_code:"unknownFailure"},{status:404});

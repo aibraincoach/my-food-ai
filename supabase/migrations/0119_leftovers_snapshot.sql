@@ -80,4 +80,80 @@ begin
  update public.jobs set payload=payload||jsonb_build_object('remainder_applied',true,'leftover_items',p_items,'leftover_message',p_message) where id=p_job_id;
  return true;
 end $function$;
+
+-- The request prepares retained quantities outside the lock, then compares an
+-- opaque SQL version under the same post/item/nutrition locks as the writers.
+create function public.leftovers_removal_snapshot(p_post_id uuid,p_user_id uuid) returns jsonb
+language sql volatile security definer set search_path=public,pg_temp set timezone='UTC' set statement_timeout='5s' as $$
+ select state||jsonb_build_object('version',md5(state::text)) from (
+ select jsonb_build_object('post',jsonb_build_object('status',p.status,'fail_reason',p.fail_reason,'active_job_id',p.active_job_id),
+ 'items',coalesce((select jsonb_agg(to_jsonb(i)||jsonb_build_object('nutrition',to_jsonb(n)) order by i.id) from public.current_post_items i left join public.item_nutrition n on n.post_item_id=i.id where i.post_id=p.id),'[]'::jsonb),
+ 'photos',coalesce((select jsonb_agg(to_jsonb(m) order by m.position,m.id) from public.post_media m where m.post_id=p.id and m.kind='photo'),'[]'::jsonb),
+ 'receipts',coalesce((select jsonb_agg(to_jsonb(r) order by r.created_at desc,r.id desc) from (
+  select distinct on(j.payload->>'remainder_photo_id') j.id,j.created_at,j.payload from public.jobs j
+  where j.post_id=p.id and j.kind='remainder' and j.payload->>'remainder_applied'='true' and j.payload->>'leftovers_removal' is distinct from 'true'
+   and exists(select 1 from public.post_media m where m.post_id=p.id and m.id::text=j.payload->>'remainder_photo_id' and m.not_eaten and m.kind='photo')
+  order by j.payload->>'remainder_photo_id',j.created_at desc,j.id desc
+ ) r),'[]'::jsonb),
+ 'lineage',coalesce((with recursive chain as (
+  select i.id,i.supersedes,array[i.id] visited,0 depth from public.current_post_items i where i.post_id=p.id
+  union all select old.id,old.supersedes,c.visited||old.id,c.depth+1 from chain c join public.post_items old on old.id=c.supersedes and old.post_id=p.id where c.depth<128 and not old.id=any(c.visited)
+ ) select jsonb_agg(to_jsonb(history) order by history.id) from (
+  select distinct i.id,i.supersedes,i.name,i.portion_grams,to_jsonb(n) nutrition from chain c join public.post_items i on i.id=c.id left join public.item_nutrition n on n.post_item_id=i.id order by i.id limit 513
+ ) history),'[]'::jsonb))
+ from public.posts p where p.id=p_post_id and p.user_id=p_user_id and p.deleted_at is null
+ ) captured(state)
+$$;
+revoke all on function public.leftovers_removal_snapshot(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.leftovers_removal_snapshot(uuid,uuid) to service_role;
+
+create function public.remove_leftovers_snapshot(p_post_id uuid,p_user_id uuid,p_photo_id uuid,p_version text,p_target_job_id uuid,p_items jsonb,p_message jsonb) returns boolean
+language plpgsql security definer set search_path=public,pg_temp set lock_timeout='1s' set statement_timeout='5s' as $$
+declare meal public.posts; photo public.post_media; state jsonb; before_job uuid; after_job uuid; active public.jobs; writer_id uuid; expected uuid[]; changed boolean; prefix text;
+begin
+ select * into meal from public.posts where id=p_post_id and user_id=p_user_id and deleted_at is null for update;
+ if not found then return false;end if;
+ if meal.status not in('ready','failed') then raise exception 'Meal work is still running' using errcode='PT409';end if;
+ if exists(select 1 from public.jobs where post_id=meal.id and status in('queued','running') and kind in('analyze','correct','recompute','remainder')) then raise exception 'Meal work is still running' using errcode='PT409';end if;
+ perform id from public.current_post_items where post_id=meal.id order by id for update;
+ perform n.post_item_id from public.item_nutrition n join public.current_post_items i on i.id=n.post_item_id where i.post_id=meal.id order by n.post_item_id for update of n;
+ state:=public.leftovers_removal_snapshot(meal.id,p_user_id);
+ if state->>'version' is distinct from p_version then raise exception 'Meal changed during leftovers removal' using errcode='PT409';end if;
+ if jsonb_array_length(state->'items')>512 or jsonb_array_length(state->'lineage')>512 then raise exception 'Leftovers history exceeds request bounds' using errcode='22023';end if;
+ select * into photo from public.post_media where id=p_photo_id and post_id=meal.id and kind='photo' and not_eaten for update;
+ if not found then return false;end if;
+ select (r->>'id')::uuid into before_job from jsonb_array_elements(state->'photos') m join jsonb_array_elements(state->'receipts') r on r#>>'{payload,remainder_photo_id}'=m->>'id' where m->>'not_eaten'='true' order by (m->>'position')::integer desc,m->>'id' desc limit 1;
+ select (r->>'id')::uuid into after_job from jsonb_array_elements(state->'photos') m join jsonb_array_elements(state->'receipts') r on r#>>'{payload,remainder_photo_id}'=m->>'id' where m->>'not_eaten'='true' and m->>'id'<>p_photo_id::text order by (m->>'position')::integer desc,m->>'id' desc limit 1;
+ if after_job is distinct from p_target_job_id then raise exception 'Accepted leftovers changed' using errcode='PT409';end if;
+ changed:=before_job is distinct from after_job;
+ if changed then
+  if jsonb_typeof(p_items) is distinct from 'array' or octet_length(p_items::text)>1048576 then raise exception 'Invalid retained leftovers rows' using errcode='22023';end if;
+  select array_agg(id order by id) into expected from public.current_post_items where post_id=meal.id;
+  insert into public.jobs(post_id,kind,status,attempts,started_at,payload) values(meal.id,'remainder','running',1,clock_timestamp(),jsonb_build_object('post_ownership',true,'remainder_photo_id',photo.id,'leftovers_removal',true)) returning id into writer_id;
+  update public.posts set status='processing',active_job_id=writer_id,fail_reason=null where id=meal.id;
+  -- Reuse the one shared snapshot writer; it fences item IDs and stored mass.
+  perform public.apply_post_remainder(meal.id,writer_id,photo.id,expected,p_items,p_message);
+  if not public.mark_post_ready(meal.id,writer_id) then raise exception 'Retained leftovers could not publish' using errcode='PT409';end if;
+  update public.jobs set status='finished',finished_at=clock_timestamp() where id=writer_id;
+  -- Drop stale rendered cards; a card-only job reads the already committed
+  -- numbers. No nutrition rebuild, model call or push is queued.
+  delete from public.post_media where post_id=meal.id and kind='card';
+  insert into public.jobs(post_id,kind,status,priority,payload) values(meal.id,'card_backfill','queued',200,jsonb_build_object('leftovers_removal',true));
+ else
+  -- A never-applied bad photo has no nutritional effect. Preserve every item
+  -- and nutrition byte; clear its failure only when it owns that failure.
+  select * into active from public.jobs where id=meal.active_job_id;
+  if meal.status='failed' and active.kind='remainder' and active.status='error' and active.payload->>'remainder_photo_id'=photo.id::text then
+   update public.posts set status='ready',fail_reason=null where id=meal.id;
+  end if;
+ end if;
+ prefix:=p_user_id::text||'/'||meal.id::text||'/';
+ if left(photo.storage_path,length(prefix))<>prefix or '..'=any(string_to_array(photo.storage_path,'/')) then raise exception 'Invalid cleanup path' using errcode='22023';end if;
+ insert into public.jobs(post_id,kind,priority,status,payload) values(null,'media_cleanup',200,'queued',jsonb_build_object('owner_id',p_user_id,'deleted_post_id',meal.id,'paths',jsonb_build_array(photo.storage_path,regexp_replace(photo.storage_path,'[.]jpg$','.feed.jpg')),'exact',true,'removed_media_id',photo.id));
+ delete from public.post_media where id=photo.id;
+ return true;
+end $$;
+revoke all on function public.remove_leftovers_snapshot(uuid,uuid,uuid,text,uuid,jsonb,jsonb) from public,anon,authenticated;
+grant execute on function public.remove_leftovers_snapshot(uuid,uuid,uuid,text,uuid,jsonb,jsonb) to service_role;
+notify pgrst,'reload schema';
 commit;
