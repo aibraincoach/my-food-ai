@@ -12,7 +12,7 @@ export default function PhotoRemoval({postId,mediaId,notEaten,foodCount,disabled
  const remove=async()=>{if(lock.current)return;lock.current=true;setBusy(true);onBusyChange?.(true);setError('');
   try{
    const response=await fetch(`/api/posts/${postId}/media?media_id=${mediaId}`,{method:'DELETE'});
-   if(!response.ok){setError(response.status===409?t('lastFoodPhoto'):t('removePhotoFailedRetry'));return;}
+   if(!response.ok){setError(response.status===409&&!notEaten?t('lastFoodPhoto'):t('removePhotoFailedRetry'));return;}
    setOpen(false);onRemoved?.(mediaId);window.dispatchEvent(new CustomEvent('media-removed',{detail:{id:postId,mediaId}}));router.refresh();
   }catch{setError(t('removePhotoFailedRetry'));}finally{lock.current=false;setBusy(false);onBusyChange?.(false);}
  };
