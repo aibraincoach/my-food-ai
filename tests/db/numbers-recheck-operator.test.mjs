@@ -30,3 +30,30 @@ test('all-account and saved rule audit publishes/restores justified rows, retain
   nullable.posts[0].items[0].item.portion_grams=null;nullable.posts[0].items[0].item.portion_text=null;nullable.posts[0].items[0].nutrition.calories=100;flags=assess(nullable).flags.filter(f=>f.entity==='meal:'+posts[0]);assert.ok(!flags.some(f=>f.rule==='e'));
  }finally{sql(`begin;delete from public.posts where id in('${posts[0]}','${posts[1]}');delete from public.saved_meals where user_id in('${users[0]}','${users[1]}');delete from public.profiles where id in('${users[0]}','${users[1]}');delete from auth.users where id in('${users[0]}','${users[1]}');delete from public.fdc_cache where query='${key}';commit;`);}
 });
+
+test('beverage upsert preserves identities and timestamps through saved refresh/restore and refuses concurrent link changes',{timeout:45000},()=>{
+ const connection=process.env.TEST_SQL_DATABASE_URL;assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');assert.ok(connection);assert.ok(['127.0.0.1','localhost','[::1]'].includes(new URL(connection).hostname));
+ const sql=body=>execFileSync('psql',['-XqAt','-v','ON_ERROR_STOP=1',connection],{input:body,encoding:'utf8',timeout:15000,stdio:['pipe','pipe','pipe']}).trim();
+ const user=randomUUID(),post=randomUUID(),item=randomUUID(),link=randomUUID(),ref=String(990000000+Math.floor(Math.random()*10000000)),key='fdc-detail-v2:'+ref;
+ const cache={kind:'fdc-detail-v2',fdcId:Number(ref),payload:{fdcId:Number(ref),description:'Coffee fixture',dataType:'SR Legacy',foodCategory:'beverages',nutrients:[[1008,'Energy','KCAL',10],[1003,'Protein','G',0],[1005,'Carbs','G',0],[1004,'Fat','G',0],[1057,'Caffeine','MG',20]]}};
+ const literal=v=>"'"+JSON.stringify(v).replaceAll("'","''")+"'::jsonb";
+ const snapshot=()=>{const s=JSON.parse(sql(snapshotSql));s.posts=s.posts.filter(p=>p.post.id===post);s.saved=s.saved.filter(r=>r.user_id===user);s.counts={posts:s.posts.length,saved:s.saved.length};return s;};
+ const assess=s=>JSON.parse(sql(assessmentSql(s)));
+ try{
+  sql(`begin;insert into auth.users(id)values('${user}');insert into public.profiles(id,handle)values('${user}','beverage-${user.slice(0,8)}');
+  insert into public.posts(id,user_id,status,eaten_at,render_time_zone)values('${post}','${user}','ready','2026-12-01T12:00:00Z','UTC');
+  insert into public.post_items(id,post_id,name,portion_grams,portion_text,source)values('${item}','${post}','Coffee',100,'100 ml','model');
+  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type)values('${item}',-1,0,0,0,0,0,0,'[{"nutrientId":1057,"value":10,"basis":"portion"}]','${ref}','beverages','Coffee fixture','SR Legacy');
+  insert into public.intake_logs(id,user_id,post_id,post_item_id,source,kind,amount,ml,label,logged_at)values('${link}','${user}','${post}','${item}','item','caffeine',10,100,'Coffee','2026-12-01T12:00:00Z');
+  insert into public.fdc_cache(query,response)values('${key}',${literal(cache)});select set_config('request.jwt.claims','{"sub":"${user}","role":"authenticated"}',true);select public.save_meal_from_post('${post}','Coffee saved fixture');commit;`);
+  const before=snapshot(),repairs=buildRepairs(before,assess(before));assert.equal(repairs.length,1);assert.equal(repairs[0].refreshSaved,true);
+  const expected=projectedSnapshot(before,repairs);assert.ok(!assess(expected).flags.length);
+  sql(mutationSql(repairs));const after=snapshot();assert.deepEqual(after,expected);
+  assert.deepEqual(after.posts[0].intake[0],{...before.posts[0].intake[0],amount:20},'Only caffeine amount changes; id/created_at/logged_at and ownership remain exact');
+  assert.deepEqual(after.saved[0],{...before.saved[0],items:expected.saved[0].items,drinks:[{...before.saved[0].drinks[0],amount:20}]},'Saved id/created_at/last_logged_at/name stay exact');
+  assert.ok(after.posts[0].jobs.length===0);
+  sql(mutationSql(repairs,true));assert.deepEqual(snapshot(),before,'Beverage and saved full snapshots restore exactly');
+  sql(`update public.intake_logs set amount=11 where id='${link}';`);const concurrent=snapshot();assert.throws(()=>sql(mutationSql(repairs)),e=>String(e.stderr).includes('SNAPSHOT_CONFLICT'));assert.deepEqual(snapshot(),concurrent);
+  sql(`update public.intake_logs set amount=10 where id='${link}';update public.saved_meals set name='Concurrent rename' where user_id='${user}' and source_post_id='${post}';`);const renamed=snapshot();assert.throws(()=>sql(mutationSql(repairs)),e=>String(e.stderr).includes('SNAPSHOT_CONFLICT'));assert.deepEqual(snapshot(),renamed);assert.ok(renamed.posts[0].jobs.length===0);
+ }finally{sql(`begin;delete from public.posts where id='${post}';delete from public.saved_meals where user_id='${user}';delete from public.profiles where id='${user}';delete from auth.users where id='${user}';delete from public.fdc_cache where query='${key}';commit;`);}
+});

@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {buildRepairs,projectedSnapshot,assessmentSql,mutationSql,digest,report,MODEL_CALL_CAP}from'../scripts/numbers/recheck/service.ts';
+import {buildRepairs,projectedSnapshot,assessmentSql,mutationSql,digest,report,MODEL_CALL_CAP,mergeMicronutrients}from'../scripts/numbers/recheck/service.ts';
 export function fixture(){
  const nutrition={post_item_id:'item',calories:-1,protein_g:1,carbs_g:2,fat_g:1,fibre_g:0,sugar_g:0,sodium_mg:0,micronutrients:[],source_ref:'123',food_category:'cereals',record_description:'Rice',record_data_type:'SR Legacy',resolution:null};
  const post={post:{id:'post',user_id:'owner',status:'ready',deleted_at:null,active_job_id:null,eaten_at:'time'},items:[{item:{id:'item',name:'Rice',portion_grams:100,portion_text:'100 g',source:'model',supersedes:null,gtin:null},nutrition}],comments:[],intake:[],jobs:[],saved:[]};
@@ -24,3 +24,7 @@ test('one scripted CLI run persists the snapshot before transport writes and use
  const result=JSON.parse(await fs.readFile(path.join(out,'RESULT.json'),'utf8'));assert.equal(result.fixed,1);assert.equal(result.modelCalls,0);assert.equal((await fs.stat(out)).mode&0o777,0o700);assert.equal((await fs.stat(path.join(out,'snapshot.private.json'))).mode&0o777,0o600);assert.equal(await fs.readFile(counter,'utf8'),'5');
  }finally{await fs.rm(root,{recursive:true,force:true});}
 });
+
+for(const known of [0,12])test(`fresh null refuses known micronutrient ${known} without mutation`,()=>{const prior=[{nutrientId:1057,value:known,basis:'portion'}],fresh=[{nutrientId:1057,value:null,basis:'portion'}],before=digest({prior,fresh});assert.equal(mergeMicronutrients(prior,fresh),null);assert.equal(digest({prior,fresh}),before);});
+test('unknown-to-unknown and authoritative known replacements retain the allowed merge behavior',()=>{assert.deepEqual(mergeMicronutrients([{nutrientId:1,value:null}],[{nutrientId:1,value:null}]),[{nutrientId:1,value:null}]);assert.deepEqual(mergeMicronutrients([{nutrientId:1,value:2},{nutrientId:2,value:0}],[{nutrientId:1,value:3}]),[{nutrientId:1,value:3},{nutrientId:2,value:0}]);});
+test('a numeric JSON exponent beyond JS range is refused at the planner boundary',()=>{const s=fixture();s.posts[0].items[0].item.portion_grams=JSON.parse('1e999');s.posts[0].items[0].item.portion_text='100 ml';s.posts[0].items[0].nutrition.micronutrients=[{nutrientId:1008,value:10,basis:'portion'}];assert.equal(buildRepairs(s,assessment).length,0);});

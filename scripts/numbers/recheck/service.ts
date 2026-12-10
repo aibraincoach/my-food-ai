@@ -41,6 +41,11 @@ export function assessmentSql(snapshot:Snapshot):string{
 }
 function savedItems(post:Post){return post.items.map(r=>({name:r.item.name,portion_grams:r.item.portion_grams,portion_text:r.item.portion_text,nutrition:r.nutrition?Object.fromEntries(Object.entries(r.nutrition).filter(([k])=>k!=='post_item_id')):null}));}
 function savedDrinks(post:Post){return post.intake.map(r=>({kind:r.kind,amount:r.amount,ml:r.ml,label:r.label,source:r.source,item_name:post.items.find(i=>i.item.id===r.post_item_id)?.item.name??null}));}
+/** A missing fresh value is not authority to erase a known stored value. */
+export function mergeMicronutrients(old:StoredNutrient[],fresh:StoredNutrient[]):StoredNutrient[]|null{
+ if(fresh.some(n=>n.value===null&&old.some(prior=>prior.nutrientId===n.nutrientId&&prior.value!==null)))return null;
+ return [...fresh,...old.filter(prior=>!fresh.some(n=>n.nutrientId===prior.nutrientId))];
+}
 export function buildRepairs(snapshot:Snapshot,assessment:Assessment):Repair[]{
  if(snapshot.counts.posts+snapshot.counts.saved>2000)throw Error('POPULATION_LIMIT');
  const repairs:Repair[]=[];
@@ -52,7 +57,7 @@ export function buildRepairs(snapshot:Snapshot,assessment:Assessment):Repair[]{
   for(const id of new Set(flags.map(f=>f.item))){
    const row=after.items.find(r=>r.item.id===id);if(!row?.nutrition){refused=true;break;}
    const i=row.item,n=row.nutrition,ref=n.source_ref;
-   if(i.source!=='model'||i.supersedes||i.gtin||i.not_eaten_grams!=null||i.not_eaten_calories!=null||i.not_eaten_count_text!=null||typeof i.portion_grams!=='number'||i.portion_grams<=0||!/^\d+$/.test(String(ref))||n.resolution&&(n.resolution as Row).source!=='selected'){refused=true;break;}
+   if(i.source!=='model'||i.supersedes||i.gtin||i.not_eaten_grams!=null||i.not_eaten_calories!=null||i.not_eaten_count_text!=null||typeof i.portion_grams!=='number'||!Number.isFinite(i.portion_grams)||i.portion_grams<=0||!/^\d+$/.test(String(ref))||n.resolution&&(n.resolution as Row).source!=='selected'){refused=true;break;}
    const cache=snapshot.cache.find(c=>c.query==='fdc-detail-v2:'+ref)?.response;
    if(cache?.kind!=='fdc-detail-v2'||cache.fdcId!==Number(ref)){refused=true;break;}
    let food:ReturnType<typeof decodeCacheFood>;
@@ -66,7 +71,8 @@ export function buildRepairs(snapshot:Snapshot,assessment:Assessment):Repair[]{
    if(!Array.isArray(n.micronutrients)||!n.micronutrients.every(validMicro)||!scaled.micronutrients.every(validMicro)||n.micronutrients.some(v=>v.userEntered)){refused=true;break;}
    const oldMicro=n.micronutrients.filter(validMicro);
    const freshMicro=scaled.micronutrients.filter(validMicro);
-   const micro=[...freshMicro,...oldMicro.filter(old=>!freshMicro.some(fresh=>fresh.nutrientId===old.nutrientId))];
+   const micro=mergeMicronutrients(oldMicro,freshMicro);
+   if(micro===null){refused=true;break;}
    row.nutrition={...n,calories:keep(scaled.calories,'calories'),protein_g:keep(scaled.proteinG,'protein_g'),carbs_g:keep(scaled.carbsG,'carbs_g'),fat_g:keep(scaled.fatG,'fat_g'),fibre_g:keep(scaled.fibreG,'fibre_g'),sugar_g:keep(scaled.sugarG,'sugar_g'),sodium_mg:keep(scaled.sodiumMg,'sodium_mg'),micronutrients:micro};
    if(isDrinkItem({name:String(i.name),food_category:n.food_category as string|null,source_ref:String(ref)})){
     const link=after.intake.find(r=>r.post_item_id===id);
