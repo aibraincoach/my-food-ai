@@ -16,12 +16,12 @@ test('actual signed-in missing people and lookup failure render existing localiz
   const jar=new Map(),db=createServerClient(origin,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{cookies:{getAll:()=>[...jar].map(([name,value])=>({name,value})),setAll:rows=>{for(const{name,value}of rows)jar.set(name,value);}}});
   checked(await db.auth.signInWithPassword({email,password}));
   const cookie=[...jar].map(([n,v])=>n+'='+v).join('; ');
-  const request=(lang,list='')=>fetch(app+'/people/missing_'+tag+list,{headers:{cookie:cookie+'; lang='+lang},redirect:'manual',signal:AbortSignal.timeout(10000)});
-  for(const lang of['en','ja'])for(const list of['','/followers']){
-   const r=await request(lang,list),html=await r.text();
+  const request=(lang,list='',rsc=false)=>fetch(app+'/people/missing_'+tag+list,{headers:{cookie:cookie+'; lang='+lang,...(rsc?{RSC:'1'}:{})},redirect:'manual',signal:AbortSignal.timeout(10000)});
+  for(const lang of['en','ja'])for(const list of['','/followers'])for(const rsc of[false,true]){
+   const r=await request(lang,list,rsc),html=await r.text();
    assert.equal(r.status,404);assert.match(r.headers.get('content-type'),/text\/html/);assert.equal(r.headers.get('location'),null);assert.match(r.headers.get('cache-control'),/private.*no-store/);
    assert.ok(r.headers.getSetCookie().length);assert.ok(html.includes(translations[lang].errors.notFound));assert.ok(html.includes(translations[lang].errors.frontPage));assert.ok(html.includes('<html lang="'+lang+'"'));
-   if(!list&&process.env.MFA_TEST_ARTIFACT_DIR)fs.writeFileSync(process.env.MFA_TEST_ARTIFACT_DIR+'/people-404-'+lang+'.html',html);
+   if(!list&&!rsc&&process.env.MFA_TEST_ARTIFACT_DIR)fs.writeFileSync(process.env.MFA_TEST_ARTIFACT_DIR+'/people-404-'+lang+'.html',html);
   }
   // Fault only the owned disposable RPC, retaining its descriptor and restoring
   // it before cleanup/full tests. No production fixture flag or bypass exists.
@@ -29,8 +29,8 @@ test('actual signed-in missing people and lookup failure render existing localiz
   assert.match(original,/LANGUAGE plpgsql/);
   const broken=original.replace(/AS (\$[a-z_]*\$)[\s\S]*?\1/i,()=> "AS $function$BEGIN RAISE EXCEPTION 'PRIVATE_NATIVE_LOOKUP'; END;$function$");
   assert.notEqual(broken,original);sql(broken);
-  for(const lang of['en','ja']){
-   const r=await request(lang),html=await r.text();
+  for(const lang of['en','ja'])for(const rsc of[false,true]){
+   const r=await request(lang,'',rsc),html=await r.text();
    assert.equal(r.status,503);assert.match(r.headers.get('content-type'),/text\/html/);assert.equal(r.headers.get('location'),null);assert.match(r.headers.get('cache-control'),/private.*no-store/);
    assert.ok(r.headers.getSetCookie().length);assert.ok(html.includes(translations[lang].errors.pageFailure));assert.ok(html.includes(translations[lang].errors.tryAgain));assert.ok(html.includes('<html lang="'+lang+'"'));assert.doesNotMatch(html,/PRIVATE_NATIVE_LOOKUP|The person could not be loaded/);
    if(process.env.MFA_TEST_ARTIFACT_DIR)fs.writeFileSync(process.env.MFA_TEST_ARTIFACT_DIR+'/people-503-'+lang+'.html',html);
