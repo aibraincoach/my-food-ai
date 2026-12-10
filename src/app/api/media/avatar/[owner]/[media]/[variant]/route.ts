@@ -2,7 +2,7 @@ import {serviceMediaStore} from '@/lib/media/store/supabase-server';
 import {createClient} from '@/lib/supabase/server';
 import {createAdminClient} from '@/lib/supabase/admin';
 import {adminRequestAllowed} from '@/lib/auth/admin-access';
-import {avatarPathAllowed, avatarStoragePath, parseAvatarVariant} from '@/lib/profile/avatar-url';
+import {avatarPathAllowed, avatarStoragePath, parseAvatarVariant, storedAvatarVariant} from '@/lib/profile/avatar-url';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const privateHeaders = {
@@ -35,15 +35,16 @@ export async function GET(
     if (viewerId !== owner && !adminAllowed) return fail(404);
 
     const profileClient = viewerId === owner ? db : createAdminClient();
-    const {data: profile, error} = await profileClient.from('profiles').select('avatar_media_id').eq('id', owner).maybeSingle();
+    const {data: profile, error} = await profileClient.from('profiles').select('avatar_media_id,avatar_large_px').eq('id', owner).maybeSingle();
     if (error || profile?.avatar_media_id !== media) return fail(404);
 
-    const path = avatarStoragePath(owner, media, variant);
+    const storedVariant=storedAvatarVariant(variant,profile.avatar_large_px);
+    const path = avatarStoragePath(owner, media, storedVariant);
     if (!avatarPathAllowed(path, owner, media)) return fail(404);
 
     const cacheHeaders = {
       ...privateHeaders,
-      ETag: `"${media}-${variant}"`,
+      ETag: `"${media}-${storedVariant}"`,
       'Content-Type': 'image/webp',
     };
     if (request.headers.get('if-none-match') === cacheHeaders.ETag) {
