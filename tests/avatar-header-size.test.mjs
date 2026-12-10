@@ -22,14 +22,15 @@ for(const dual of [false,true])test(`upload publishes only384/96 and size metada
  for(let i=0;i<2;i++){const meta=await sharp(writes[i].body).metadata();assert.equal(meta.width,avatar.AVATAR_VARIANTS[i]);assert.equal(meta.height,avatar.AVATAR_VARIANTS[i]);assert.equal(meta.format,'webp');}
  assert.deepEqual(events.slice(0,2),['put','put']);assert.equal(events.length,3);
  assert.equal(dual?events[2].rpc.p_large_px:events[2].update.avatar_large_px,384);
+ if(!dual)assert.equal(events[2].update.avatar_size_media_id,id,'size certification is published with its media identity');
 });
-for(const largePx of [256,384])for(const publicRoute of [false,true])test(`${publicRoute?'capability':'private'} header selects stored${largePx} without probing or resizing`,async()=>{
- const source=await sharp({create:{width:largePx,height:largePx,channels:3,background:'#2468ab'}}).webp().toBuffer(),paths=[];
- const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:{id:owner,avatar_media_id:media,avatar_large_px:largePx},error:null})};const db={auth:{getClaims:async()=>({data:{claims:{sub:owner}}})},from:()=>q};
+for(const [largePx,binding,expectedSize] of [[256,null,256],[384,media,384],[384,owner,256],[384,null,256]])for(const publicRoute of [false,true])test(`${publicRoute?'capability':'private'} header with size${largePx} binding${binding??'none'} selects${expectedSize} without probing`,async()=>{
+ const source=await sharp({create:{width:expectedSize,height:expectedSize,channels:3,background:'#2468ab'}}).webp().toBuffer(),paths=[];
+ const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:{id:owner,avatar_media_id:media,avatar_large_px:largePx,avatar_size_media_id:binding},error:null})};const db={auth:{getClaims:async()=>({data:{claims:{sub:owner}}})},from:()=>q};
  const store={download:async path=>{paths.push(path);return{data:new Blob([source]),error:null};}};
  const route=load(publicRoute?'app/a/[file]/route.ts':'app/api/media/avatar/[owner]/[media]/[variant]/route.ts',{'@/lib/supabase/server':{createClient:async()=>db},'@/lib/supabase/admin':{createAdminClient:()=>db},'@/lib/auth/admin-access':{adminRequestAllowed:async()=>false},'@/lib/profile/avatar-url':avatar,'@/lib/media/store/supabase-server':{serviceMediaStore:()=>store}});
  const invoke=size=>publicRoute?route.GET(new Request(`https://app.test/a/${media}_${'a'.repeat(32)}.webp?size=${size}`),{params:Promise.resolve({file:`${media}_${'a'.repeat(32)}.webp`})}):route.GET(new Request(`https://app.test/api/media/avatar/${owner}/${media}/${size}.webp`),{params:Promise.resolve({owner,media,variant:size+'.webp'})});
- const response=await invoke(384);assert.equal(response.status,200);assert.deepEqual(Buffer.from(await response.arrayBuffer()),source);assert.deepEqual(paths,[avatar.avatarStoragePath(owner,media,largePx)]);
+ const response=await invoke(384);assert.equal(response.status,200);assert.deepEqual(Buffer.from(await response.arrayBuffer()),source);assert.deepEqual(paths,[avatar.avatarStoragePath(owner,media,expectedSize)]);
  paths.length=0;assert.equal((await invoke(96)).status,200);assert.deepEqual(paths,[avatar.avatarStoragePath(owner,media,96)]);
 });
 test('Avatar renders header384 and small96 requests for private and capability routes',()=>{

@@ -68,7 +68,7 @@ export async function POST(request: Request) {
     }
   } else {
     const {data: prior} = await supabase.from('profiles').select('avatar_media_id').eq('id', user.id).maybeSingle();
-    const {error: profileError} = await supabase.from('profiles').update({avatar_media_id: mediaId,avatar_large_px:AVATAR_VARIANTS[0]}).eq('id', user.id);
+    const {error: profileError} = await supabase.from('profiles').update({avatar_media_id: mediaId,avatar_large_px:AVATAR_VARIANTS[0],avatar_size_media_id:mediaId}).eq('id', user.id);
     if (profileError) {
       await removeStoredAvatar(supabase, user.id, mediaId);
       return NextResponse.json({message_code: "route_b01b8dcc9403"}, {status: 503});

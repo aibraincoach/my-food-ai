@@ -35,10 +35,10 @@ export async function GET(
     if (viewerId !== owner && !adminAllowed) return fail(404);
 
     const profileClient = viewerId === owner ? db : createAdminClient();
-    const {data: profile, error} = await profileClient.from('profiles').select('avatar_media_id,avatar_large_px').eq('id', owner).maybeSingle();
+    const {data: profile, error} = await profileClient.from('profiles').select('avatar_media_id,avatar_large_px,avatar_size_media_id').eq('id', owner).maybeSingle();
     if (error || profile?.avatar_media_id !== media) return fail(404);
 
-    const storedVariant=storedAvatarVariant(variant,profile.avatar_large_px);
+    const storedVariant=storedAvatarVariant(variant,profile.avatar_large_px,media,profile.avatar_size_media_id);
     const path = avatarStoragePath(owner, media, storedVariant);
     if (!avatarPathAllowed(path, owner, media)) return fail(404);
 

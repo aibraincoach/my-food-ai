@@ -3,8 +3,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const AVATAR_VARIANTS = [384, 96] as const;
 export type AvatarVariant = (typeof AVATAR_VARIANTS)[number] | 256;
 export const AVATAR_STORED_VARIANTS = [...AVATAR_VARIANTS, 256] as const;
-export function storedAvatarVariant(requested:AvatarVariant,largePx:unknown):AvatarVariant {
-  return requested===96?96:largePx===384?384:256;
+export function storedAvatarVariant(requested:AvatarVariant,largePx:unknown,mediaId:string,certifiedMediaId:unknown):AvatarVariant {
+  return requested===96?96:largePx===384&&certifiedMediaId===mediaId?384:256;
 }
 
 export function avatarVariantFile(variant: AvatarVariant) {

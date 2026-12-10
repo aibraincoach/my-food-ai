@@ -11,9 +11,9 @@ export async function GET(request:Request,{params}:{params:Promise<{file:string}
   const db=createAdminClient();
   // The address contains a media identity and secret, never an account id.
   // Only the server resolves that capability to a private storage path.
-  const profile=await db.from('profiles').select('id,avatar_large_px').eq('avatar_media_id',match[1]).eq('avatar_secret',match[2]).maybeSingle();
+  const profile=await db.from('profiles').select('id,avatar_large_px,avatar_size_media_id').eq('avatar_media_id',match[1]).eq('avatar_secret',match[2]).maybeSingle();
   if(profile.error)return fail(503);if(!profile.data)return fail(404);
-  const image=await serviceMediaStore(db).download(avatarStoragePath(profile.data.id,match[1],storedAvatarVariant(size==='96'?96:AVATAR_VARIANTS[0],profile.data.avatar_large_px)));
+  const image=await serviceMediaStore(db).download(avatarStoragePath(profile.data.id,match[1],storedAvatarVariant(size==='96'?96:AVATAR_VARIANTS[0],profile.data.avatar_large_px,match[1],profile.data.avatar_size_media_id)));
   if(image.error||!image.data)return fail(404);
   return new Response(await image.data.arrayBuffer(),{headers:{'Content-Type':'image/webp','X-Robots-Tag':'noindex, nofollow','Cache-Control':'public, max-age=86400, immutable','X-Content-Type-Options':'nosniff'}});
  }catch{return fail(503);}
