@@ -29,11 +29,15 @@ test('native GoTrue conversion uses verified recovery for password without chang
   checked(verified);assert.equal(verified.data.user.id,g.id);
   assert.equal((await completeJoinedPlaceholder(admin,g.id,handle)).ok,true);
   assert.equal(recoverySession(checked(await db.auth.getClaims()).claims),false,'Confirmation is not password recovery');
-  checked(await db.auth.resetPasswordForEmail(email,{redirectTo:process.env.APP_URL+'/auth/password-reset'}));
+  const recoveryDb=createClient(origin,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:false,flowType:'pkce'}});
+  checked(await recoveryDb.auth.resetPasswordForEmail(email,{redirectTo:process.env.APP_URL+'/auth/password-reset'}));
   const recoveryLink=await emailLink(email,'recovery');
-  const recovered=checked(await db.auth.verifyOtp({token_hash:recoveryLink.searchParams.get('token'),type:'recovery'}));assert.equal(recovered.user.id,g.id);
-  assert.equal(recoverySession(checked(await db.auth.getClaims()).claims),true,'Actual recovery claim admits existing action');
-  const updated=checked(await db.auth.updateUser({password}));assert.equal(updated.user.id,g.id);
+  const response=await fetch(recoveryLink,{redirect:'manual'});assert.equal(response.status,303);
+  const callback=new URL(response.headers.get('location'));assert.equal(callback.pathname,'/auth/password-reset');assert.ok(callback.searchParams.get('code'));
+  let recoveryEvent=false;const {data:{subscription}}=recoveryDb.auth.onAuthStateChange(event=>{if(event==='PASSWORD_RECOVERY')recoveryEvent=true;});
+  const recovered=checked(await recoveryDb.auth.exchangeCodeForSession(callback.searchParams.get('code')));subscription.unsubscribe();assert.equal(recovered.user.id,g.id);assert.equal(recoveryEvent,true);
+  assert.equal(recoverySession(checked(await recoveryDb.auth.getClaims()).claims),true,'Actual PKCE recovery claim admits existing action');
+  const updated=checked(await recoveryDb.auth.updateUser({password}));assert.equal(updated.user.id,g.id);
   const signed=checked(await fresh().auth.signInWithPassword({email,password}));assert.equal(signed.user.id,g.id);assert.equal(signed.user.is_anonymous,false);
   const meal=checked(await admin.from('posts').select('user_id,visibility').eq('id',post).single());assert.deepEqual(meal,{user_id:g.id,visibility:'only_me'});
  }finally{checked(await admin.auth.admin.deleteUser(g.id));}
