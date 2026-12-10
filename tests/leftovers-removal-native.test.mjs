@@ -29,7 +29,7 @@ select public.apply_post_remainder(:'post',:'j2',:'lastphoto',array[:'middle'::u
 update public.jobs set status='finished' where id=:'j2';
 insert into public.jobs(id,post_id,kind,status,payload,error) values(:'badjob',:'post','remainder','error',jsonb_build_object('post_ownership',true,'remainder_photo_id',:'badphoto'),'leftovers_photo_mismatch');
 update public.posts set status='failed',fail_reason='leftovers_photo_mismatch',active_job_id=:'badjob' where id=:'post';
-select set_config('removal.post',:'post',true),set_config('removal.owner','${owner.user.id}',true),set_config('removal.first',:'firstphoto',true),set_config('removal.last',:'lastphoto',true),set_config('removal.bad',:'badphoto',true),set_config('removal.j1',:'j1',true),set_config('removal.j2',:'j2',true);
+select set_config('removal.post',:'post',true),set_config('removal.owner','${owner.user.id}',true),set_config('removal.first',:'firstphoto',true),set_config('removal.last',:'lastphoto',true),set_config('removal.bad',:'badphoto',true),set_config('removal.j1',:'j1',true),set_config('removal.j2',:'j2',true),set_config('removal.badjob',:'badjob',true);
 do $proof$
 declare p uuid:=current_setting('removal.post')::uuid;owner uuid:=current_setting('removal.owner')::uuid;firstphoto uuid:=current_setting('removal.first')::uuid;lastphoto uuid:=current_setting('removal.last')::uuid;badphoto uuid:=current_setting('removal.bad')::uuid;s jsonb;before_items jsonb;rows jsonb;current_id uuid;message jsonb:='{"code":"mealSummary","values":{"kind":"removal","removal":{"kind":"removedLeftovers"},"totals":{"calories":120,"protein_g":6,"carbs_g":12,"fat_g":3},"approximations":[],"unavailable":[]}}';
 begin
@@ -38,6 +38,23 @@ begin
  if public.remove_leftovers_snapshot(p,gen_random_uuid(),badphoto,'wrong',null,null,null) then raise exception 'Other owner removed photo';end if;
  s:=public.leftovers_removal_snapshot(p,owner);before_items:=s->'items';
  begin perform public.remove_leftovers_snapshot(p,owner,badphoto,'stale',current_setting('removal.j2')::uuid,null,null);raise exception 'Stale version accepted';exception when sqlstate 'PT409' then null;end;
+ select id into current_id from public.current_post_items where post_id=p;
+ rows:=jsonb_build_array(jsonb_build_object('old_id',current_id,'leftovers_snapshot',true,'portion_grams',60,'not_eaten_grams',40,'not_eaten_calories',80,'nutrition',jsonb_build_object('calories',120,'protein_g',6,'carbs_g',12,'fat_g',3,'micronutrients','[]'::jsonb)));
+ begin
+  perform public.remove_leftovers_snapshot(p,owner,lastphoto,s->>'version',current_setting('removal.j1')::uuid,rows,'{}'::jsonb);
+  raise exception 'Invalid summary was accepted after item writes';
+ exception when invalid_parameter_value then
+  if sqlerrm<>'A structured meal summary is required' then raise;end if;
+ end;
+ if (public.leftovers_removal_snapshot(p,owner))->>'version' is distinct from s->>'version' then raise exception 'Post-write summary failure did not roll back state';end if;
+ begin
+  perform public.remove_leftovers_snapshot(p,owner,lastphoto,s->>'version',current_setting('removal.j1')::uuid,rows,message);
+  if not exists(select 1 from public.posts where id=p and status='failed' and fail_reason='leftovers_photo_mismatch' and active_job_id=current_setting('removal.badjob')::uuid) then raise exception 'Unrelated bad-photo failure was dismissed';end if;
+  if not exists(select 1 from public.current_post_items i join public.item_nutrition n on n.post_item_id=i.id where i.post_id=p and i.portion_grams=60 and n.calories=120) then raise exception 'Retained restoration failed with another bad photo';end if;
+  raise exception using errcode='P7701',message='Rollback successful unrelated-failure control';
+ exception when sqlstate 'P7701' then null;
+ end;
+ if (public.leftovers_removal_snapshot(p,owner))->>'version' is distinct from s->>'version' then raise exception 'Successful nested control did not roll back';end if;
  if not public.remove_leftovers_snapshot(p,owner,badphoto,s->>'version',current_setting('removal.j2')::uuid,null,null) then raise exception 'Bad photo removal refused';end if;
  s:=public.leftovers_removal_snapshot(p,owner);
  if s->'items' is distinct from before_items then raise exception 'Never-applied photo changed item or nutrition bytes';end if;

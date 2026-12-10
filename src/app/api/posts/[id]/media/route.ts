@@ -50,7 +50,8 @@ export async function DELETE(request:Request,{params}:{params:Promise<{id:string
    return new Response(null,{status:204});
   }catch(error){
    const cause=(error as {code?:string;cause?:{code?:string}}).cause?.code??(error as {code?:string}).code;
-   return NextResponse.json({message_code:'route_0c82f1c92275'},{status:cause==='PT409'?409:503});
+   const waiting=cause==='PT409'&&(error as {cause?:{message?:string}}).cause?.message==='Meal work is still running';
+   return NextResponse.json({message_code:'route_0c82f1c92275',...(waiting?{code:'leftovers_removal_busy'}:{})},{status:cause==='PT409'?409:503});
   }
  }
  const {data,error}=await client.rpc('remove_post_media',{p_media_id:mediaId});
