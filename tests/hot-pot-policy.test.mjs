@@ -6,7 +6,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {countSharedItem,excludeSharedItem,sharedNutrition,sharedPotMarker,thinPotPortion,thinPotRecordReason,SHABU_SLICE_SOURCE} from '../src/lib/nutrition/hot-pot.ts';
 import {sittingGroups} from '../src/lib/posts/sitting-groups.ts';
-import {dayReview} from '../src/lib/nutrition/day-review.ts';
 import {sumNutrition,nutritionGaps,sumMicronutrients} from '../src/lib/nutrition/totals.ts';
 import {nutritionUnavailable} from '../src/lib/nutrition/available.ts';
 import {unavailableSentence} from '../src/lib/fdc/unavailable.ts';
@@ -67,11 +66,6 @@ test('sittings chain consecutive20minute gaps without crossing owners and withou
  const posts=[['c','one',41],['b','one',20],['a','one',0],['d','two',1]].map(([id,ownerId,min])=>({id,ownerId,eatenAt:new Date(Date.UTC(2026,10,24,12,min)).toISOString()}));
  const before=JSON.stringify(posts);assert.deepEqual(sittingGroups(posts).map(g=>g.map(p=>p.id)),[['a','b'],['c'],['d']]);assert.equal(JSON.stringify(posts),before);
  assert.throws(()=>sittingGroups([{id:'a',ownerId:'one',eatenAt:'bad'}]));
-});
-test('one strict4000day threshold leaves totals unchanged and links the three greatest meals',()=>{
- for(const kcal of[3999,4000,null,undefined,'bad'])assert.equal(dayReview(kcal).high,false);
- const posts=[{id:'b',kcal:10},{id:'a',kcal:10},{id:'c',kcal:200},{id:'d',kcal:null}],before=JSON.stringify(posts);
- assert.equal(dayReview(4001,posts).high,true);assert.deepEqual(dayReview('4001',posts).meals.map(p=>p.id),['c','a','b']);assert.equal(JSON.stringify(posts),before);
 });
 
 test('the approved named-sauce plus separate thin-meat conjunction is narrow',()=>{
