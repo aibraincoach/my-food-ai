@@ -1,5 +1,4 @@
 'use client';
-import DayTotalReview from '@/components/DayTotalReview';
 import {useLocale,useTranslations} from 'next-intl';
 import {formatDate,formatNumber,formatEnergy} from '@/i18n/format';
 import type {Locale} from '@/i18n/locales';
@@ -71,5 +70,5 @@ export default function DayRings({days,totals,today,zone,zoneKnown,ownerId,earli
    const className='flex w-[62px] shrink-0 snap-start flex-col items-center gap-[5px]';
    return index===0?<button key={day} type="button" aria-label={t('photographToday')} title={traceNote} onClick={todayAction} className={className}>{content}</button>:hasDay?<Link key={day} aria-label={traceNote?dayLabel+(locale==='ja'?'':' ')+traceNote:dayLabel} title={traceNote} href={withZone(`/days/${day}`,zone,zoneKnown)} className={className}>{content}</Link>:<span key={day} aria-label={traceNote?dayLabel+(locale==='ja'?'':' ')+traceNote:dayLabel} title={traceNote} className={className}>{content}</span>;
   })}
- </nav>{!waiting?<div className="desktop:hidden">{currentTotals.map(total=><DayTotalReview key={total.day} day={total.day} kcal={total.kcal} posts={total.posts}/>)}</div>:null}</>;
+ </nav></>;
 }

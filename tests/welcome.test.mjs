@@ -14,7 +14,7 @@ test('Welcome renders the public feed while the working email form has its own s
  const page=read('src/app/(auth)/welcome/page.tsx'),signin=read('src/app/(auth)/sign-in/page.tsx'),front=read('src/components/social/PublicFrontPage.tsx');
  assert.match(page,/<PublicFrontPage/);assert.doesNotMatch(page,/EmailSignInForm|AuthShell|AuthProduct/);
  assert.match(signin,/<EmailSignInForm/);assert.match(signin,/<AuthShell emailFirst>/);
- assert.match(front,/publicGetStarted/);assert.match(front,/\/sign-up\?lang=/);assert.doesNotMatch(front,/AuthProduct|ResultsCard/);
+ assert.match(front,/publicIntroTitle/);assert.match(front,/\/sign-in\?lang=/);assert.doesNotMatch(front,/publicGetStarted|publicTitle/);assert.doesNotMatch(front,/AuthProduct|ResultsCard/);
 });
 test('Japanese public-page choice persists through Round12 signup on an English browser',async()=>{const first=await middleware(new NextRequest('https://app.invalid/welcome?lang=ja',{headers:{'accept-language':'en'}}));assert.equal(first.cookies.get('lang').value,'ja');const signup=await middleware(new NextRequest('https://app.invalid/sign-up?lang=ja',{headers:{'accept-language':'en',cookie:'lang='+first.cookies.get('lang').value}}));assert.equal(signup.headers.get('x-middleware-request-x-mfa-shell-locale'),'ja');assert.equal(signup.cookies.get('lang').value,'ja');});
 

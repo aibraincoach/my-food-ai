@@ -49,7 +49,7 @@ for(const locale of ['en','ja'])test(locale+' shared detail notice omits empty r
  assert.equal(renderNutritionTable(locale,messages,[],noticeSource),'');
  for(const portion_text of [null,'','   ','100 ml']){
   const html=renderNutritionTable(locale,messages,[{id:'broth',name:'Broth',portion_text}],noticeSource);
-  assert.ok(html.includes('Broth'));assert.ok(html.includes(messages.post.sharedNotCounted));
+  assert.ok(html.includes('Broth'));assert.ok(!html.includes('sharedNotCounted'));
   assert.equal(html.includes(' · '),Boolean(portion_text?.trim()),'no dangling separator without a portion');
   if(portion_text?.trim())assert.ok(html.includes(portion_text));
  }

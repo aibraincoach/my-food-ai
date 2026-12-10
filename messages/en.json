@@ -522,8 +522,6 @@
   },
   "feed": {
     "publicAudienceNotice": "Your meals are visible to everyone. You can change who sees each meal in Share.",
-    "publicTitle": "Meals from the community",
-    "publicGetStarted": "Get started",
     "publicEmpty": "Public meals will appear here.",
     "loading": "Loading feed…",
     "loadFailed": "The feed could not be loaded.",
@@ -569,7 +567,9 @@
     "noFoodFound": "No food found",
     "offlineNotice": "You're offline. Showing meals stored on this device.",
     "cachedNotice": "Showing meals stored on this device. Check your connection to see the latest.",
-    "daySummariesFailed": "Day summaries could not be loaded. Refresh to try again."
+    "daySummariesFailed": "Day summaries could not be loaded. Refresh to try again.",
+    "publicIntroTitle": "Log a meal any way you like",
+    "publicIntroBody": "Snap a photo, type a few words, or just say it. One is enough."
   },
   "post": {
     "backToFeed": "Back to Feed",
@@ -715,8 +715,7 @@
       "makePublicTitle": "Make this meal public?",
       "makePublic": "Make public",
       "audienceSummary": "Who can see this: {level}"
-    },
-    "sharedNotCounted": "Shared item, not counted"
+    }
   },
   "postMenu": {
     "captionSaveFailed": "The caption could not be saved.",
