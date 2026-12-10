@@ -28,7 +28,7 @@ for(const [message,superseded] of [['Not-eaten job no longer owns this meal',tru
  test('worker calls stale operation once and '+(superseded?'finishes superseded work':'records a visible failure'),async()=>{
   let calls=0;const rpc=[],updates=[];
   const job={id:'old-job',kind:'remainder',post_id:'meal',attempts:1};
-  const admin={rpc:async(name,args)=>{rpc.push({name,args});return name==='claim_owned_job'?{data:job,error:null}:{error:null};},from:table=>({update:values=>({eq:async(key,id)=>{updates.push({table,values,key,id});return{error:null};}})})};
+  const admin={rpc:(name,args)=>{if(name==='anonymous_model_identity')return{abortSignal:async()=>({data:false,error:null})};rpc.push({name,args});return name==='claim_owned_job'?{data:job,error:null}:{error:null};},from:table=>({update:values=>({eq:async(key,id)=>{updates.push({table,values,key,id});return{error:null};}})})};
   const handlers={remainder:async()=>{calls++;throw ioError('Persistence refused',{code:'PT409',message},409);}};
   const result=await drainOnce(admin,handlers);
   assert.equal(calls,1);assert.equal(result.failed,!superseded);assert.equal(result.processed,1);

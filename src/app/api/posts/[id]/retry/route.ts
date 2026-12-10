@@ -9,7 +9,7 @@ export async function POST(request: Request, {params}:{params:Promise<{id:string
   const db=await createClient();
   const {data:{user}}=await db.auth.getUser();
   if(!user) return NextResponse.json({message_code: "route_ac6a88b19530"},{status:401});
- const capped = await capUser(user.id, "correct"); if (capped) return capped;
+ const capped = await capUser(user.id,"correct",undefined,{anonymous:user.is_anonymous===true}); if (capped) return capped;
   const {id}=await params;
   const owned = await db.from("posts").select("id,status,analysis_initialized_at").eq("id",id).eq("user_id",user.id).maybeSingle();
   if(owned.error)return NextResponse.json({message_code: "route_eeb4241e111b"},{status:500});

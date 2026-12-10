@@ -1,3 +1,4 @@
+import {withModelBudget} from '@/lib/limits/model-budget';
 import {mediaDualWriteEnabled} from '@/lib/media/store/write-server';
 import {ensureMirroredPostPhotos} from '@/lib/pipeline/photo-mirror';
 import { withJobTraces } from "@/lib/trace/batch";
@@ -29,6 +30,7 @@ export async function runJob(admin: SupabaseClient, job: JobRow, handlers: JobHa
     if(mediaDualWriteEnabled()&&job.post_id&&['analyze','correct','recompute','remainder','card_backfill'].includes(job.kind)){
       await ensureMirroredPostPhotos(admin,job.post_id);
     }
-    await run(admin,job);
+    if(job.post_id)await withModelBudget(admin,{postId:job.post_id},()=>run(admin,job));
+    else await run(admin,job);
   }));
 }

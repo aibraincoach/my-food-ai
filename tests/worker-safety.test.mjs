@@ -15,7 +15,7 @@ test('renewal checks the dedicated ownership RPC and refuses a lost lease',async
 });
 test('a USDA retry time reaches the durable queue unchanged instead of fail_job',async()=>{
  const limited=new FdcRateLimited(120);let requeued;
- const db={rpc:async(name,args)=>{
+ const db={rpc:(name,args)=>{if(name==='anonymous_model_identity')return{abortSignal:async()=>({data:false,error:null})};
   if(name==='claim_owned_job')return {data:{id:'job',post_id:'post',kind:'fixture'},error:null};
   assert.equal(name,'requeue_rate_limited_job');requeued=args;return {data:null,error:null};
  }};
@@ -24,7 +24,7 @@ test('a USDA retry time reaches the durable queue unchanged instead of fail_job'
 });
 test('a lost lease stops the worker before it claims another job',async()=>{
  const calls=[];
- const db={rpc:async name=>{calls.push(name);
+ const db={rpc:(name)=>{if(name==='anonymous_model_identity')return{abortSignal:async()=>({data:false,error:null})};calls.push(name);
   if(name==='claim_owned_job')return {data:{id:'job',kind:'fixture',post_id:null},error:null};
   if(name==='fail_job')return {data:null,error:null};
   if(name==='renew_worker_lease')return {data:false,error:null};

@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     admin.from("post_upload_drafts").select("id").eq("id", operationId).eq("user_id", user.id).maybeSingle(),
     admin.from("posts").select("id").eq("id", operationId).eq("user_id", user.id).maybeSingle(),
   ]);
-  if (!knownDraft.data && !knownPost.data) { const capped = await capUser(user.id, "post"); if (capped) return capped; }
+  if (!knownDraft.data && !knownPost.data) { const capped = await capUser(user.id,"post",undefined,{anonymous:user.is_anonymous===true}); if (capped) return capped; }
   let reservation: Awaited<ReturnType<typeof reserveUpload>>;
   try {
     reservation = await reserveUpload(admin, db, user.id, {

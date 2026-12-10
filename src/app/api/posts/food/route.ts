@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   if(typeof operationId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(operationId))return NextResponse.json({message_code: "route_836c626dd8b0"},{status:400});
   const timeZone = captureZone(body?.time_zone);
   if (!timeZone) return NextResponse.json({message_code: "captureZoneRequired"}, {status: 400});
-  const capped = await capUser(user.id, "post"); if (capped) return capped;
+  if(!user.is_anonymous){const capped = await capUser(user.id,"post");if(capped)return capped;} // Guest lifetime admission is atomic in the publication RPC, after receipt replay.
   const requestKey=body?foodRequestKey({...body,time_zone:timeZone} as Record<string,unknown>):'';
   const publish=(admin:ReturnType<typeof createAdminClient>,args:Record<string,unknown>)=>
     admin.rpc('publish_food_operation',{...args,p_operation_id:operationId,p_request_key:requestKey,p_render_zone:timeZone});
@@ -129,7 +129,7 @@ export async function POST(request: Request) {
 export async function DELETE(request:Request){
  const db=await createClient();const {data:{user}}=await db.auth.getUser();
  if(!user)return NextResponse.json({message_code: "route_ac6a88b19530"},{status:401});
- const capped=await capUser(user.id,"post");if(capped)return capped;
+ if(!user.is_anonymous){const capped=await capUser(user.id,"post");if(capped)return capped;} // Cancellation never spends guest admission.
  const body=await request.json().catch(()=>null) as {operation_id?:unknown;owner_id?:unknown}|null;
  if(body?.owner_id!==user.id)return NextResponse.json({message_code: "route_bb967e31cbfd"},{status:404});
  if(typeof body.operation_id!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.operation_id))return NextResponse.json({message_code: "route_836c626dd8b0"},{status:400});
