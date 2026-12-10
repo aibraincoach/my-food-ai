@@ -4,7 +4,9 @@ import type {SourceContext} from './match';
 export function readJapaneseName(value:unknown):string|null {
  if(typeof value!=="string")return null;
  const name=value.trim();
- return name.length>0&&name.length<=160&&!name.includes('\0')&&/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(name)?name:null;
+ // Unicode mode matches only unpaired surrogate units, never a valid pair.
+ // PostgreSQL JSONB cannot represent those malformed optional strings.
+ return name.length>0&&name.length<=160&&!name.includes('\0')&&!/[\uD800-\uDFFF]/u.test(name)&&/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(name)?name:null;
 }
 export function foodSourceContext(authorLocale:unknown,nameJa:unknown):SourceContext {
  const displayName=authorLocale==='ja'?readJapaneseName(nameJa):null;

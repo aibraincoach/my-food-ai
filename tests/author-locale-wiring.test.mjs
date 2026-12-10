@@ -23,9 +23,15 @@ test('request locale follows cookie and weighted Accept-Language, ignoring shell
  assert.deepEqual(call,['publish_authored_post',{p_kind:'copy',p_args:{p_user_id:'verified'},p_author_locale:'ja'}]);
 });
 test('localized retrieval requires both Japanese author and Japanese script; missing does not translate',()=>{
- for(const bad of [undefined,null,'','rice','  ','米\0', '米'.repeat(161)])assert.equal(readJapaneseName(bad),null);
+ for(const bad of [undefined,null,'','rice','  ','米\0', '米'.repeat(161),'白\uD800','\uDC00白','白\uD800x\uDC00','白\uDC00\uD800'])assert.equal(readJapaneseName(bad),null);
  for(const locale of ['en',null,undefined,'JA'])assert.deepEqual(foodSourceContext(locale,'白飯'),{kind:'usda-only'});
  assert.deepEqual(foodSourceContext('ja','rice'),{kind:'usda-only'});
+ assert.equal(readJapaneseName('白😀'),'白😀');
+ assert.equal(readJapaneseName('白'.repeat(158)+'😀'),'白'.repeat(158)+'😀');
+ assert.equal(readJapaneseName('白'.repeat(159)+'😀'),null);
+ assert.equal(readJapaneseName('𠀀'.repeat(80)),'𠀀'.repeat(80));
+ assert.equal(readJapaneseName('𠀀'.repeat(81)),null);
+ assert.deepEqual(foodSourceContext('ja','白\uD800'),{kind:'usda-only'});
  assert.deepEqual(foodSourceContext('ja',' 白飯 '),{kind:'localized',locale:'ja',displayName:'白飯'});
 });
 test('actual identify call adds hidden name only to Japanese same-call schema; English/NULL bodies are byte identical',async()=>{
@@ -40,6 +46,7 @@ test('actual identify call adds hidden name only to Japanese same-call schema; E
  assert.deepEqual(bodies[2].text.format.schema.properties.items.items.properties.name_ja,{type:['string','null']});
  payload.items[0].name_ja='rice';assert.equal('name_ja' in (await run('ja')).items[0],false);
  payload.items[0].name_ja=null;assert.equal('name_ja' in (await run('ja')).items[0],false);
+ payload.items[0].name_ja='白\uD800';assert.equal('name_ja' in (await run('ja')).items[0],false,'malformed optional Unicode never reaches JSONB');
 });
 test('schema extension never mutates the English correction/identify contract',()=>{
  const base={properties:{items:{items:{properties:{name:{type:'string'}},required:['name']}}}};
@@ -118,4 +125,41 @@ test('unchanged correction retains stored MEXT identity and hidden name even whe
  const db={from(table){const q={select(){return q;},eq(){return q;},order(){return q;},abortSignal(){return q;},single:async()=>({data:{author_locale:'ja',caption:'rice'},error:null}),then(fn){return Promise.resolve({data:table==='post_media'?[]:null,error:null}).then(fn);}};return q;}};
  const result=await replayCorrection(db,'p',[original],[{id:'c',author:'user',body:'Keep rice',created_at:'2026-12-01'}]);
  assert.equal(matches,0);assert.equal(result.rows[0].nutrition.name_ja,'白飯');assert.equal(result.rows[0].nutrition.source_ref,'mext:01088');assert.equal(result.rows[0].nutrition.calories,null);assert.deepEqual(result.rows[0].nutrition.resolution,original.resolution);
+});
+
+for(const gtin of ['00016000275683',null])test('hidden-only operator bridge does not replace retained package authority, GTIN='+gtin,async()=>{
+ const writes=[],item={id:'new',name:'Packaged rice',gtin,supersedes:'old',portion_grams:100,portion_text:'100 g'};
+ const hidden={post_item_id:'new',name_ja:'白飯',source_ref:null,resolution:null,calories:null,protein_g:null,carbs_g:null,fat_g:null,fibre_g:null,sugar_g:null,sodium_mg:null,micronutrients:[]};
+ const retained={post_item_id:'old',name_ja:'白飯',source_ref:gtin?'label:fixture':'user:manual',resolution:null,calories:120,protein_g:5,carbs_g:10,fat_g:3,fibre_g:4,sugar_g:2,sodium_mg:30,micronutrients:[],record_description:null,record_data_type:null};
+ const {default:recompute}=load('src/lib/worker/jobs/recompute.ts',{
+  '@/lib/mext/meal-match':{createMealReferenceMatcher:()=>async()=>{throw Error('Pinned nutrition must not select again');}},
+  '@/lib/nutrition/portion':{resolvePortionNutrition:async(_db,_post,id)=>{assert.equal(id,'old');return retained;}},
+  '@/lib/pipeline/persist':{markReady:async()=>{},refreshOperatorSavedMeal:async()=>{}},
+  '@/lib/fdc/match':{nutritionResolutionBudget:()=>new AbortController().signal,traceNutritionReuse:async()=>{}},
+  '@/lib/nutrition/totals':{...real('../src/lib/nutrition/totals.ts'),getCurrentItems:async()=>[]},
+  '@/lib/trace/batch':{flushJobTraces:async()=>{}}
+ });
+ const db={from(table){const q={select(){return q;},eq(){return q;},in(){return q;},abortSignal(){return q;},single:async()=>({data:{caption:'rice',author_locale:'ja'},error:null}),then(fn){return Promise.resolve({data:table==='current_post_items'?[item]:table==='item_nutrition'?[hidden]:[],error:null}).then(fn);}};return q;},rpc:async(name,args)=>{writes.push({name,args});return{data:true,error:null};}};
+ await recompute(db,{id:'j',post_id:'p',payload:{operator:'rematch'}});
+ const persisted=writes.find(row=>row.name==='persist_operator_rematch').args.p_items;
+ assert.deepEqual(persisted,[{...retained,post_item_id:'new',portion_grams:100}]);
+});
+
+test('hidden-only rematch key preserves shared-pot historical provenance and is explicitly persisted',async()=>{
+ const writes=[],time='2026-12-10T00:00:00Z',item={id:'new',name:'Broth',gtin:null,supersedes:null,portion_grams:100,portion_text:'100 g',created_at:time};
+ const hidden={post_item_id:'new',name_ja:'だし汁',source_ref:null,resolution:null,calories:null,protein_g:null,carbs_g:null,fat_g:null,fibre_g:null,sugar_g:null,sodium_mg:null,micronutrients:[]};
+ const original={source_ref:'777',name_ja:'だし汁',calories:99,protein_g:5,carbs_g:10,fat_g:3,micronutrients:[]};
+ const {default:recompute}=load('src/lib/worker/jobs/recompute.ts',{
+  '@/lib/mext/meal-match':{createMealReferenceMatcher:()=>async()=>{throw Error('Shared broth must not select');}},
+  '@/lib/nutrition/portion':{resolvePortionNutrition:async()=>null},
+  '@/lib/pipeline/persist':{markReady:async()=>{},refreshOperatorSavedMeal:async()=>{}},
+  '@/lib/fdc/match':{nutritionResolutionBudget:()=>new AbortController().signal,traceNutritionReuse:async()=>{}},
+  '@/lib/nutrition/totals':{...real('../src/lib/nutrition/totals.ts'),getCurrentItems:async()=>[]},
+  '@/lib/trace/batch':{flushJobTraces:async()=>{}}
+ });
+ const db={from(table){const q={select(){return q;},eq(){return q;},in(){return q;},abortSignal(){return q;},single:async()=>({data:{caption:'Shared shabu hot pot',author_locale:'ja'},error:null}),then(fn){return Promise.resolve({data:table==='current_post_items'?[item]:table==='item_nutrition'?[hidden]:table==='post_items'?[{name:'Broth',portion_text:'100 g',portion_grams:100,item_nutrition:original}]:[],error:null}).then(fn);}};return q;},rpc:async(name,args)=>{writes.push({name,args});return{data:true,error:null};}};
+ await recompute(db,{id:'j',post_id:'p',payload:{operator:'rematch'}});
+ const row=writes.find(row=>row.name==='persist_operator_rematch').args.p_items[0];
+ const {sharedPotMarker}=real('../src/lib/nutrition/hot-pot.ts');
+ assert.equal(row.calories,0);assert.equal(row.name_ja,'だし汁');assert.deepEqual(sharedPotMarker(row.source_ref).original,original);
 });

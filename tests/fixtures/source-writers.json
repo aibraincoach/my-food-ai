@@ -557,8 +557,8 @@
       },
       {
         "file": "scripts/numbers/11-rematch.sql",
-        "sourceRefLines": 1,
-        "sha256": "48b4984b73447208ef46dc7ae460bb4d9e46e6cd6eaa3f4e2d9d5b6310fcb456"
+        "sourceRefLines": 2,
+        "sha256": "41ff64ffdf87cc26a693a12e20780fc245f31a3ade6d8ca4608f69bd9aeaaeef"
       },
       {
         "file": "scripts/numbers/14-rule-failures.sql",
