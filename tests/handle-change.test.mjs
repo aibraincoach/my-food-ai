@@ -3,6 +3,7 @@ import {AuthSessionMissingError,isAuthSessionMissingError} from '@supabase/supab
 import {createTranslator} from 'next-intl';
 import {failureFromResponse} from '../src/lib/posts/capture-failure.ts';
 import {renderFailureMessage} from '../src/i18n/failure-code.ts';
+import {firstHandleFailureKey} from '../src/lib/auth/first-profile.ts';
 import * as handles from '../src/lib/auth/handle.ts';
 function load(path,deps){const exports={};vm.runInNewContext(ts.transpileModule(readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:n=>{assert.ok(deps[n],n);return deps[n];},Response,Request,Object});return exports;}
 const helper=load('../src/lib/profile/handle.ts',{'@/lib/auth/handle':handles});
@@ -45,5 +46,15 @@ test('all six handle failure codes survive the actual response decoder and rende
    const failure=failureFromResponse({message_code:code});assert.equal(failure.code,code);
    assert.equal(renderFailureMessage(failure.code,undefined,translators),messages.api[code]);
   }
+ }
+});
+
+test('existing signup handle failure still renders through the auth namespace in both locales',()=>{
+ const key=firstHandleFailureKey('Your handle could not be saved. Try again.');
+ assert.equal(key,'handleFailure');
+ for(const locale of ['en','ja']){
+  const messages=JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url)));
+  const auth=createTranslator({locale,messages,namespace:'auth',onError(error){throw error;}});
+  assert.equal(auth(key),messages.auth.handleFailure);assert.ok(auth(key).length>0);
  }
 });

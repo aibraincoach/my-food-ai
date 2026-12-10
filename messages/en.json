@@ -8,6 +8,7 @@
     "error": "We couldn't save your language. Try again."
   },
   "auth": {
+    "handleFailure": "Your handle could not be saved. Try again.",
     "openAppForEmail": "Open {site} and try again.",
     "welcome": "Welcome",
     "email": "Email",
