@@ -111,7 +111,10 @@ test("classified failures, delayed claims, third-attempt limit and worker-only a
         }};
         return(async()=>{
         let sql;
-        if (name === "claim_owned_job") sql = "select row_to_json(public.claim_owned_job());";
+        if (name === "claim_owned_job") {
+          assert.equal(args.p_reader_format, 3, "use the actual compatible worker format");
+          sql = "select row_to_json(public.claim_owned_job(" + Number(args.p_reader_format) + "));";
+        }
         else if (name === "fail_job") sql = `select public.fail_job(${sqlString(args.p_job_id)},${sqlString(args.p_message)},${args.p_retriable});`;
         else throw new Error("Unexpected RPC " + name);
         const output = await db.query(sql);
