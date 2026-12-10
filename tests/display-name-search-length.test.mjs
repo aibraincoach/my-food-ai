@@ -18,7 +18,7 @@ function fixture({initialQuery='',locale='en',autoMount=true,fetchImpl=async()=>
   if(name==='next/navigation')return{useRouter:()=>({})};
   if(name==='@/lib/social/display-name')return names;
   if(name==='@/lib/social/visibility')return{socialSearchQuery};
-  if(['next/link','@/components/Avatar','./SearchTabs','./PersonIdentity'].includes(name))return{default:name};
+  if(['next/link','@/components/Avatar','./SearchTabs'].includes(name))return{default:name};
   if(name==='@/components/ui/Button')return{Button:'button'};
   if(name==='@/components/ui/Icon')return{Icon:'icon'};
   throw Error('Unexpected dependency '+name);
@@ -93,4 +93,16 @@ test('a previously mounted search cannot make a fresh mount interactive or dispa
  const fresh=fixture({initialQuery:'fresh',autoMount:false});assert.equal(fresh.input().props.disabled,true);
  fresh.mount();fresh.unmount();fresh.flush();
  assert.equal(fresh.input().props.disabled,true);assert.equal(fresh.calls.length,0);
+});
+
+for(const handle of ['reader','@reader'])test(`name query result renders only raw handle: ${handle}`,async()=>{
+ const f=fixture({fetchImpl:async()=>({ok:true,json:async()=>({people:[{handle,display_name:'UNDRAWN NAME',avatar_url:null}]})})});
+ f.type('UNDRAWN NAME');f.submit();await settle();
+ const tree=f.render();
+ const locate=(node,predicate)=>{if(!node||typeof node!=='object')return null;if(Array.isArray(node)){for(const child of node){const found=locate(child,predicate);if(found)return found;}return null;}return predicate(node)?node:locate(node.props?.children,predicate);};
+ const stored=locate(tree,n=>n?.props?.['data-i18n-stored']==='handle');
+ assert.equal(stored.props.children,handle);
+ assert.equal(JSON.stringify(tree).includes('UNDRAWN NAME'),true,'query remains visible in the input');
+ const row=locate(tree,n=>n?.props?.className==='flex min-h-[77px] items-center gap-3 border-b border-hairline');
+ assert.equal(JSON.stringify(row).includes('UNDRAWN NAME'),false);
 });

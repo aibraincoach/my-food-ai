@@ -35,7 +35,7 @@ test('a structural mutation remains authoritative when readiness arrives before 
 
 async function serverGrid(initialPage){
  const component='profile-grid',jsx=(type,props,key)=>({type,props,key}),exports={};
- const defaults=new Set(['@/components/ProfileNameControl','@/components/social/PersonIdentity','@/components/social/SocialSettings','@/components/social/NotificationBell','@/components/support/FreezeReport','@/components/i18n/LanguageSetting','@/components/i18n/StrictIntlProvider','@/components/PostOpenFrame','next/link','@/components/SavedMealsButton','./IdentifyProviderSwitch','./CameraModeSwitch','@/components/DesktopWorkspace','@/components/PostDetail','@/components/ConnectAgentRow','@/components/ProfileAvatarControl']);
+ const defaults=new Set(['@/components/social/SocialSettings','@/components/social/NotificationBell','@/components/support/FreezeReport','@/components/i18n/LanguageSetting','@/components/i18n/StrictIntlProvider','@/components/PostOpenFrame','next/link','@/components/SavedMealsButton','./IdentifyProviderSwitch','./CameraModeSwitch','@/components/DesktopWorkspace','@/components/PostDetail','@/components/ConnectAgentRow','@/components/ProfileAvatarControl']);
  const db={async rpc(name){if(name==='social_counts')return{data:[{meals:42,followers:0,following:0}],error:null};if(name==='social_connections')return{data:[],error:null};throw Error(name);},from(table){assert.equal(table,'profiles');return{select(){return this;},eq(){return this;},async single(){return{data:{handle:'owner',display_name:null},error:null};}};}};
  const deps={
   'react':{Suspense:'suspense'},'react/jsx-runtime':{jsx,jsxs:jsx},
