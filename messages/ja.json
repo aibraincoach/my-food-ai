@@ -744,6 +744,7 @@
     "done": "完了",
     "acceptAnalysis": "解析結果を承認",
     "correctAnalysis": "解析結果を修正",
+    "feedbackAnalysisChanged": "この食事の数値が更新されました。新しい数値を確認して、もう一度評価してください。",
     "feedbackSaveFailed": "フィードバックを保存できませんでした。もう一度お試しください。",
     "savePhotoHint": "写真を長押しして、メニューから写真アプリに保存を選んでください",
     "servingsFailed": "食分の数を変更できませんでした。",
