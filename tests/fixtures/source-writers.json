@@ -299,6 +299,11 @@
         "expression": "n.sourceRef"
       },
       {
+        "file": "src/lib/posts/remove-leftovers-photo.ts",
+        "kind": "property",
+        "expression": "item.source_ref"
+      },
+      {
         "file": "src/lib/worker/jobs/correct.ts",
         "kind": "property",
         "expression": "item.source_ref"
@@ -526,6 +531,11 @@
         "sha256": "37574603c38b8f83f73e50a49f2f59aa68042ad0333c562d1b3f284bef846a5d"
       },
       {
+        "file": "supabase/migrations/0119_leftovers_snapshot.sql",
+        "sourceRefLines": 6,
+        "sha256": "8dd039dd1c300f96b7b1e4598c17adf148073331a689088c50235138868d6caf"
+      },
+      {
         "file": "scripts/numbers/02-inventory.sql",
         "sourceRefLines": 14,
         "sha256": "ad7a619777562a48d90b1cac6093acc296bd8f858069e1e7f78944fbed7f49ff"
@@ -587,5 +597,6 @@
       }
     ]
   },
-  "sharingProjectionReview": "0102 is a read-only projection of the existing 0094 unavailable-source allowlist; no new source form or persisted writer. Existing EN/JA real-render corpus remains the contract. 0111 copies the existing read_social_cards and read_public_meals projection bodies with only the photo URL literal changed. Its two source_ref allowlist projections are unchanged from 0094/0102: no persisted source writer or new form. The existing provenance classifications and EN/JA real-render corpus are retained. 0115 repeats read_social_cards with only the joined identity gate; the source_ref allowlist stays identical, with no new persisted nutrition writer, source form or EN/JA corpus change. 0116 reads the current nutrition source_ref only into an immutable report food-record identity snapshot. It does not write item_nutrition, introduce a nutrition source form or change the EN/JA render corpus."
+  "sharingProjectionReview": "0102 is a read-only projection of the existing 0094 unavailable-source allowlist; no new source form or persisted writer. Existing EN/JA real-render corpus remains the contract. 0111 copies the existing read_social_cards and read_public_meals projection bodies with only the photo URL literal changed. Its two source_ref allowlist projections are unchanged from 0094/0102: no persisted source writer or new form. The existing provenance classifications and EN/JA real-render corpus are retained. 0115 repeats read_social_cards with only the joined identity gate; the source_ref allowlist stays identical, with no new persisted nutrition writer, source form or EN/JA corpus change. 0116 reads the current nutrition source_ref only into an immutable report food-record identity snapshot. It does not write item_nutrition, introduce a nutrition source form or change the EN/JA render corpus.",
+  "leftoversSnapshotReview": "0119 repeats the existing remainder nutrition INSERT source_ref and same-source record metadata expressions from0090 unchanged. remove-leftovers-photo passes each retained source_ref into the existing structured summary only. Neither site constructs a new source reference or changes its classifier. Current retained identity/name/source checks reject mismatched accepted history. The existing EN/JA actual NutritionTable corpus and unknown-form refusal remain unchanged and are rerun with this inventory."
 }
