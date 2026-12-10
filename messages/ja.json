@@ -8,6 +8,13 @@
     "error": "言語の設定を保存できませんでした。もう一度お試しください。"
   },
   "auth": {
+    "handleInvalid": "ハンドル名は1〜80文字で入力してください。",
+    "handleTaken": "このハンドル名は使用されています。別の名前を選んでください。",
+    "handleUnchanged": "別のハンドル名を選んでください。",
+    "handleSignedOut": "ハンドル名を変更するにはログインしてください。",
+    "handleForbidden": "変更できるのは自分の登録済みアカウントのハンドル名だけです。",
+    "handleFailure": "ハンドル名を変更できませんでした。もう一度お試しください。",
+    "handleChanged": "ハンドル名を変更しました。",
     "openAppForEmail": "{site} を開いて、もう一度お試しください。",
     "welcome": "ようこそ",
     "email": "メールアドレス",
