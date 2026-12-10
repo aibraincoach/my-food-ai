@@ -51,7 +51,7 @@ declare actual uuid[]; j public.jobs; v jsonb; old public.post_items; new_id uui
 begin
  perform 1 from public.posts where id=p_post_id for update;
  if not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Not-eaten job no longer owns this meal' using errcode='PT409';end if;
- select * into j from public.jobs where id=p_job_id and post_id=p_post_id and kind='remainder' and status='running' for update;
+ select * into j from public.jobs where id=p_job_id and post_id=p_post_id and status='running' and (kind='remainder' or (kind='recompute' and payload->>'leftovers_removal'='true' and payload->>'reason'='leftovers_snapshot_removed' and payload->>'post_ownership'='true')) for update;
  if not found then raise exception 'Not-eaten job not found' using errcode='42501';end if;
  if coalesce((j.payload->>'remainder_applied')::boolean,false) then return true;end if;
  if j.payload->>'remainder_photo_id' is distinct from p_photo_id::text then raise exception 'Leftovers job photo changed' using errcode='PT409';end if;
@@ -130,9 +130,12 @@ begin
  if changed then
   if jsonb_typeof(p_items) is distinct from 'array' or octet_length(p_items::text)>1048576 then raise exception 'Invalid retained leftovers rows' using errcode='22023';end if;
   select array_agg(id order by id) into expected from public.current_post_items where post_id=meal.id;
-  insert into public.jobs(post_id,kind,status,attempts,started_at,payload) values(meal.id,'remainder','running',1,clock_timestamp(),jsonb_build_object('post_ownership',true,'remainder_photo_id',photo.id,'leftovers_removal',true)) returning id into writer_id;
+  insert into public.jobs(post_id,kind,status,attempts,started_at,payload) values(meal.id,'recompute','running',1,clock_timestamp(),jsonb_build_object('post_ownership',true,'reason','leftovers_snapshot_removed','remainder_photo_id',photo.id,'leftovers_removal',true)) returning id into writer_id;
   update public.posts set status='processing',active_job_id=writer_id,fail_reason=null where id=meal.id;
-  -- Reuse the one shared snapshot writer; it fences item IDs and stored mass.
+  -- This synchronous maintenance job finishes inside this transaction. It is
+  -- not a second analysis receipt for the removed photo: preserve the unique
+  -- remainder-per-photo fence and the original accepted receipts unchanged.
+  -- Reuse the shared snapshot writer and all its item-ID/stored-mass fences.
   perform public.apply_post_remainder(meal.id,writer_id,photo.id,expected,p_items,p_message);
   if not public.mark_post_ready(meal.id,writer_id) then raise exception 'Retained leftovers could not publish' using errcode='PT409';end if;
   update public.jobs set status='finished',finished_at=clock_timestamp() where id=writer_id;

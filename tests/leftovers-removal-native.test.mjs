@@ -41,6 +41,14 @@ begin
  select id into current_id from public.current_post_items where post_id=p;
  rows:=jsonb_build_array(jsonb_build_object('old_id',current_id,'leftovers_snapshot',true,'portion_grams',60,'not_eaten_grams',40,'not_eaten_calories',80,'nutrition',jsonb_build_object('calories',120,'protein_g',6,'carbs_g',12,'fat_g',3,'micronutrients','[]'::jsonb)));
  begin
+  -- An ordinary recompute job must not gain access to the snapshot writer.
+  with inserted as (insert into public.jobs(post_id,kind,status,payload) values(p,'recompute','running',jsonb_build_object('post_ownership',true,'remainder_photo_id',lastphoto)) returning id)
+   update public.posts set active_job_id=(select id from inserted) where id=p;
+  perform public.apply_post_remainder(p,(select active_job_id from public.posts where id=p),lastphoto,array[current_id],rows,message);
+  raise exception 'Ordinary recompute reached snapshot writer';
+ exception when insufficient_privilege then null;
+ end;
+ begin
   perform public.remove_leftovers_snapshot(p,owner,lastphoto,s->>'version',current_setting('removal.j1')::uuid,rows,'{}'::jsonb);
   raise exception 'Invalid summary was accepted after item writes';
  exception when invalid_parameter_value then
@@ -69,6 +77,8 @@ begin
  if not public.remove_leftovers_snapshot(p,owner,firstphoto,s->>'version',null,rows,message) then raise exception 'Only accepted photo removal refused';end if;
  if not exists(select 1 from public.current_post_items i join public.item_nutrition n on n.post_item_id=i.id where i.post_id=p and i.portion_grams=100 and i.not_eaten_grams=0 and n.calories=200) then raise exception 'Full served totals not immediate';end if;
  if (select status from public.posts where id=p)<>'ready' then raise exception 'Transaction left meal processing';end if;
+ if (select count(*) from public.jobs where post_id=p and kind='remainder')<>3 then raise exception 'Removal created or replaced an analysis receipt';end if;
+ if (select count(*) from public.jobs where post_id=p and kind='recompute' and status='finished' and payload->>'leftovers_removal'='true' and payload->>'remainder_applied'='true')<>2 then raise exception 'Removal maintenance did not finish inside transaction';end if;
 end $proof$;
 rollback;
 `;
