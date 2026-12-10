@@ -2,8 +2,17 @@ import {AsyncLocalStorage} from 'node:async_hooks';
 import type {SupabaseClient} from '@supabase/supabase-js';
 type Identity={userId:string}|{postId:string};
 type Budget={db:SupabaseClient;identity:Identity};
-const scope=new AsyncLocalStorage<Budget>();
-export function withModelBudget<T>(db:SupabaseClient,identity:Identity,run:()=>Promise<T>):Promise<T>{
+const scope=new AsyncLocalStorage<Budget|undefined>();
+export async function withModelBudget<T>(db:SupabaseClient,identity:Identity,run:()=>Promise<T>):Promise<T>{
+ if('postId'in identity){
+  // This is an identity read, separate from the counter. Joined model requests
+  // never depend on the guest counter's availability.
+  let state:{data:unknown;error:unknown};
+  try{state=await db.rpc('anonymous_model_identity',{p_post_id:identity.postId}).abortSignal(AbortSignal.timeout(5000));}
+  catch{throw Object.assign(new Error('The meal identity could not be checked.'),{status:503});}
+  if(state.error||typeof state.data!=='boolean')throw Object.assign(new Error('The meal identity could not be checked.'),{status:503});
+  if(!state.data)return scope.run(undefined,run);
+ }
  return scope.run({db,identity},run);
 }
 /** Every provider send (including retries) reserves before the network call. */

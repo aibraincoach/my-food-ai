@@ -429,4 +429,10 @@ begin
 end$$;
 revoke all on function public.consume_anonymous_model_call(uuid)from public,anon,authenticated;
 grant execute on function public.consume_anonymous_model_call(uuid)to service_role;
+create function public.anonymous_model_identity(p_post_id uuid)returns boolean
+language sql stable security definer set search_path=public,pg_temp as $$
+ select public.is_anonymous_user(user_id)from public.posts where id=p_post_id and deleted_at is null
+$$;
+revoke all on function public.anonymous_model_identity(uuid)from public,anon,authenticated;
+grant execute on function public.anonymous_model_identity(uuid)to service_role;
 commit;

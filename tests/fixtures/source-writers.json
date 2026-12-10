@@ -516,6 +516,11 @@
         "sha256": "88612d572af97031b606bb7ea8aae195d1134979a164c349afd12b6ce71c78f2"
       },
       {
+        "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+        "sourceRefLines": 1,
+        "sha256": "b0f136347351ec999c9c8dec07cab8c0ebc19db1ea36da985db207dca0aaac6c"
+      },
+      {
         "file": "scripts/numbers/02-inventory.sql",
         "sourceRefLines": 14,
         "sha256": "ad7a619777562a48d90b1cac6093acc296bd8f858069e1e7f78944fbed7f49ff"
@@ -577,5 +582,5 @@
       }
     ]
   },
-  "sharingProjectionReview": "0102 is a read-only projection of the existing 0094 unavailable-source allowlist; no new source form or persisted writer. Existing EN/JA real-render corpus remains the contract. 0111 copies the existing read_social_cards and read_public_meals projection bodies with only the photo URL literal changed. Its two source_ref allowlist projections are unchanged from 0094/0102: no persisted source writer or new form. The existing provenance classifications and EN/JA real-render corpus are retained."
+  "sharingProjectionReview": "0102 is a read-only projection of the existing 0094 unavailable-source allowlist; no new source form or persisted writer. Existing EN/JA real-render corpus remains the contract. 0111 copies the existing read_social_cards and read_public_meals projection bodies with only the photo URL literal changed. Its two source_ref allowlist projections are unchanged from 0094/0102: no persisted source writer or new form. The existing provenance classifications and EN/JA real-render corpus are retained. 0115 repeats read_social_cards with only the joined identity gate; the source_ref allowlist stays identical, with no new persisted nutrition writer, source form or EN/JA corpus change."
 }
