@@ -103,13 +103,20 @@ test("classified failures, delayed claims, third-attempt limit and worker-only a
     // Only the transport is adapted; claims and failure transitions run the
     // actual production RPCs, and drainOnce runs the fixture test_throw handler passed in explicitly.
     const admin = {
-      async rpc(name, args = {}) {
+      rpc(name, args = {}) {
+        if(name==='anonymous_model_identity')return{abortSignal:async signal=>{
+          signal.throwIfAborted();
+          const output=await db.query(`select to_json(public.anonymous_model_identity(${sqlString(args.p_post_id)}));`);
+          return{data:output?JSON.parse(output):null,error:null};
+        }};
+        return(async()=>{
         let sql;
         if (name === "claim_owned_job") sql = "select row_to_json(public.claim_owned_job());";
         else if (name === "fail_job") sql = `select public.fail_job(${sqlString(args.p_job_id)},${sqlString(args.p_message)},${args.p_retriable});`;
         else throw new Error("Unexpected RPC " + name);
         const output = await db.query(sql);
         return { data: name === "claim_owned_job" && output ? JSON.parse(output) : null, error: null };
+        })();
       },
     };
     async function enqueue(status) {
