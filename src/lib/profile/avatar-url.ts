@@ -38,5 +38,5 @@ export function avatarPathAllowed(path: string, userId: string, mediaId: string)
 }
 
 export function pickAvatarVariant(displayPx: number): AvatarVariant {
-  return displayPx >= 88 ? 384 : 96;
+  return displayPx >= 84 ? 384 : 96;
 }

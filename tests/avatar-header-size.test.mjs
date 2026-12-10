@@ -9,7 +9,7 @@ import * as encoder from '../src/lib/profile/avatar.ts';
 const owner='11111111-1111-4111-8111-111111111111',media='33333333-3333-4333-8333-333333333333';
 function load(file,imports){const exports={};vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/'+file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,Buffer,Blob,crypto,Response,Request,URL,require:name=>{assert.ok(imports[name],name);return imports[name];}});return exports;}
 test('one current size definition stores384/96 while legacy256 remains readable',()=>{
- assert.deepEqual([...avatar.AVATAR_VARIANTS],[384,96]);assert.equal(avatar.pickAvatarVariant(96),384);assert.equal(avatar.pickAvatarVariant(32),96);assert.equal(avatar.pickAvatarVariant(44),96);assert.equal(avatar.pickAvatarVariant(88),384);
+ assert.deepEqual([...avatar.AVATAR_VARIANTS],[384,96]);assert.equal(avatar.pickAvatarVariant(96),384);assert.equal(avatar.pickAvatarVariant(32),96);assert.equal(avatar.pickAvatarVariant(44),96);assert.equal(avatar.pickAvatarVariant(88),384);assert.equal(avatar.pickAvatarVariant(84),384);
  assert.equal(avatar.parseAvatarVariant('384.webp'),384);assert.equal(avatar.parseAvatarVariant('256.webp'),256);assert.equal(avatar.parseAvatarVariant('original.jpg'),null);
 });
 for(const dual of [false,true])test(`upload publishes only384/96 and size metadata after both writes (${dual?'dual':'supabase'})`,async()=>{
@@ -34,5 +34,5 @@ for(const largePx of [256,384])for(const publicRoute of [false,true])test(`${pub
 });
 test('Avatar renders header384 and small96 requests for private and capability routes',()=>{
  const jsx=(type,props)=>({type,props});const Component=load('components/Avatar.tsx',{'react/jsx-runtime':{jsx},'@/lib/profile/avatar-url':avatar}).default;
- for(const sizePx of [96,88,44,32])for(const publicUrl of [undefined,`/a/${media}_${'a'.repeat(32)}.webp`]){const image=Component({userId:owner,mediaId:media,handle:'owner',sizePx,publicUrl}),size=sizePx>=88?384:96;assert.equal(image.props.src,publicUrl?publicUrl+'?size='+size:avatar.avatarMediaUrl(owner,media,size));}
+ for(const sizePx of [96,88,84,44,32])for(const publicUrl of [undefined,`/a/${media}_${'a'.repeat(32)}.webp`]){const image=Component({userId:owner,mediaId:media,handle:'owner',sizePx,publicUrl}),size=sizePx>=84?384:96;assert.equal(image.props.src,publicUrl?publicUrl+'?size='+size:avatar.avatarMediaUrl(owner,media,size));}
 });
