@@ -68,7 +68,13 @@
     "heroTitle": "Know the nutrition in your meals",
     "heroSupport": "Log with a photo, a few words or your voice.",
     "forgotPassword": "Forgot password?",
-    "signInWithEmail": "Sign in with email"
+    "signInWithEmail": "Sign in with email",
+    "saveMealJoin": "Save your meal: join",
+    "joinEmailFirst": "Confirm your email first. Then enter your password again to save your meal. Your meal stays private.",
+    "joinVerifiedPassword": "Your email is confirmed. Choose your handle and password to keep your meal.",
+    "joinConfirmEmail": "Check your email and open the confirmation link. Then enter your password again. Your meal stays here.",
+    "joinIdentity": "Your meal account could not be verified. Open your confirmation link or try again.",
+    "joinFailure": "Your account could not be saved. Your meal is still here. Try again."
   },
   "navigation": {
     "home": "Home",
