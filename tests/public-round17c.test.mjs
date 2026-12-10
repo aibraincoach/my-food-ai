@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import ts from 'typescript';
 import {readFileSync} from 'node:fs';
-const jsx=(type,props)=>({type,props});
+import {formatDate} from '../src/i18n/format.ts';
+import * as localFormats from '../src/lib/time/local.ts';
+const jsx=(type,props)=>typeof type==='function'?type(props):({type,props});
 const code=ts.transpileModule(readFileSync(new URL('../src/components/social/PublicFeed.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
-function render(locale){
- const exports={},deps={'react':{useRef:v=>({current:v}),useState:v=>[v,()=>{}],useEffect:()=>{},useCallback:f=>f},'next/link':{default:'a'},'react/jsx-runtime':{jsx,jsxs:jsx},'next-intl':{useLocale:()=>locale,useTimeZone:()=>'UTC',useTranslations:()=>key=>key},'@/i18n/format':{formatDate:()=> '12:34'}};
+function render(locale,{deviceZone='UTC',server=false}={}){
+ const exports={},deps={'react':{useRef:v=>({current:v}),useState:v=>[v,()=>{}],useEffect:()=>{},useCallback:f=>f,useSyncExternalStore:(_subscribe,snapshot,serverSnapshot)=>server?serverSnapshot():snapshot()},'next/link':{default:'a'},'react/jsx-runtime':{jsx,jsxs:jsx},'next-intl':{useLocale:()=>locale,useTimeZone:()=>'UTC',useTranslations:()=>key=>key},'@/i18n/format':{formatDate},'@/lib/time/local':localFormats};
+ const timeExports={};vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/components/LocalTime.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports:timeExports,Intl:{DateTimeFormat:()=>({resolvedOptions:()=>({timeZone:deviceZone})})},require:name=>{assert.ok(deps[name],name);return deps[name];}});deps['@/components/LocalTime']=timeExports;
  vm.runInNewContext(code,{exports,Date,require:name=>{assert.ok(deps[name],name);return deps[name];}});
  return exports.default({initial:{cards:[{id:'public-meal',handle:'reader',eaten_at:'2026-12-09T12:34:00Z',visibility:'everyone',caption:'UNDRAWN CAPTION',items:[{name:'UNDRAWN NUTRITION',calories:987}],photos:[{url:'/p/public/photo/1080',width:1080,height:720}]}],next:'cursor'}});
 }
@@ -17,4 +20,13 @@ for(const locale of ['en','ja'])test(`17c ${locale}: square edge-to-edge photo w
  assert.equal(all.find(n=>n.props?.['data-i18n-stored']==='handle').props.children,'reader');assert.equal(all.find(n=>n.type==='time').props.dateTime,'2026-12-09T12:34:00Z');
  assert.equal(all.find(n=>n.type==='a').props.href,'/social/public-meal');assert.equal(all.some(n=>n.type==='button'),false);
  assert.doesNotMatch(JSON.stringify(tree),/UNDRAWN|987|more|audience|reaction|Example/);
+});
+
+for(const locale of ['en','ja'])test(`first-time ${locale} public meal uses Tokyo device time without a timezone cookie`,()=>{
+ const tree=render(locale,{deviceZone:'Asia/Tokyo'}),time=nodes(tree).find(n=>n.type==='time');
+ assert.equal(time.props.children,localFormats.formatLocalTime(locale,'2026-12-09T12:34:00Z','Asia/Tokyo'));
+ assert.notEqual(time.props.children,localFormats.formatLocalTime(locale,'2026-12-09T12:34:00Z','UTC'));
+});
+test('server hydration snapshot avoids a misleading UTC time before the device zone is known',()=>{
+ const time=nodes(render('en',{deviceZone:'Asia/Tokyo',server:true})).find(n=>n.type==='time');assert.equal(time.props.children,'—');
 });

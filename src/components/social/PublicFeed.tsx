@@ -1,11 +1,11 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {useLocale,useTimeZone,useTranslations} from 'next-intl';
+import {useTranslations} from 'next-intl';
 import Link from 'next/link';
-import {formatDate} from '@/i18n/format';
+import {LocalTime} from '@/components/LocalTime';
 import type {PublicFeedPage} from '@/lib/social/public-feed';
 export default function PublicFeed({initial}:{initial:PublicFeedPage}){
- const t=useTranslations('social'),f=useTranslations('feed'),locale=useLocale(),zone=useTimeZone()??'UTC';
+ const t=useTranslations('social'),f=useTranslations('feed');
  const sentinel=useRef<HTMLDivElement|null>(null),intersecting=useRef(false);
  const [cards,setCards]=useState(initial.cards),[next,setNext]=useState(initial.next),[error,setError]=useState(false);
  const request=useRef<AbortController|null>(null);
@@ -48,7 +48,7 @@ export default function PublicFeed({initial}:{initial:PublicFeedPage}){
   <Link href={'/social/'+card.id} className="absolute inset-0 block">
    <img src={card.photos[0].url} alt="" width={card.photos[0].width??1080} height={card.photos[0].height??1080} loading={index===0?'eager':'lazy'} decoding="async" className="size-full object-cover"/>
    <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-3 bg-gradient-to-b from-black/60 to-transparent p-screen-x text-detail text-white">
-    <span data-i18n-stored="handle">{card.handle}</span><time dateTime={card.eaten_at}>{formatDate(locale,new Date(card.eaten_at),zone,{hour:'numeric',minute:'2-digit'})}</time>
+    <span data-i18n-stored="handle">{card.handle}</span><LocalTime value={card.eaten_at}/>
    </div>
   </Link>
  </article>:null)}
