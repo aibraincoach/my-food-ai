@@ -9,7 +9,9 @@ create table public.anonymous_expiry_scan (
 insert into public.anonymous_expiry_scan(singleton) values(true);
 alter table public.anonymous_expiry_scan enable row level security;
 revoke all on public.anonymous_expiry_scan from public,anon,authenticated,service_role;
-create index anonymous_expiry_order on auth.users(created_at,id) where is_anonymous;
+-- Auth tables are provider-owned. No Auth-schema DDL is required for this fix.
+-- The existing cron statement timeout bounds lookup work; population scaling
+-- remains an operational limit rather than an unverified index privilege.
 create or replace function public.purge_expired_anonymous_users() returns jsonb
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare
