@@ -126,6 +126,7 @@ begin
  select (r->>'id')::uuid into after_job from jsonb_array_elements(state->'photos') m join jsonb_array_elements(state->'receipts') r on r#>>'{payload,remainder_photo_id}'=m->>'id' where m->>'not_eaten'='true' and m->>'id'<>p_photo_id::text order by (m->>'position')::integer desc,m->>'id' desc limit 1;
  if after_job is distinct from p_target_job_id then raise exception 'Accepted leftovers changed' using errcode='PT409';end if;
  changed:=before_job is distinct from after_job;
+ select * into active from public.jobs where id=meal.active_job_id and post_id=meal.id;
  if changed then
   if jsonb_typeof(p_items) is distinct from 'array' or octet_length(p_items::text)>1048576 then raise exception 'Invalid retained leftovers rows' using errcode='22023';end if;
   select array_agg(id order by id) into expected from public.current_post_items where post_id=meal.id;
@@ -135,6 +136,10 @@ begin
   perform public.apply_post_remainder(meal.id,writer_id,photo.id,expected,p_items,p_message);
   if not public.mark_post_ready(meal.id,writer_id) then raise exception 'Retained leftovers could not publish' using errcode='PT409';end if;
   update public.jobs set status='finished',finished_at=clock_timestamp() where id=writer_id;
+  if meal.status='failed' and not coalesce(active.kind='remainder' and active.status='error' and active.payload->>'remainder_photo_id'=photo.id::text,false) then
+   -- Removing another accepted photo does not dismiss an unrelated failure.
+   update public.posts set status='failed',fail_reason=meal.fail_reason,active_job_id=meal.active_job_id where id=meal.id;
+  end if;
   -- Drop stale rendered cards; a card-only job reads the already committed
   -- numbers. No nutrition rebuild, model call or push is queued.
   delete from public.post_media where post_id=meal.id and kind='card';
@@ -142,7 +147,6 @@ begin
  else
   -- A never-applied bad photo has no nutritional effect. Preserve every item
   -- and nutrition byte; clear its failure only when it owns that failure.
-  select * into active from public.jobs where id=meal.active_job_id;
   if meal.status='failed' and active.kind='remainder' and active.status='error' and active.payload->>'remainder_photo_id'=photo.id::text then
    update public.posts set status='ready',fail_reason=null where id=meal.id;
   end if;
