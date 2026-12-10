@@ -15,15 +15,17 @@ export default function ThumbsFeedback({postId,modelCommentId,fingerprint,compac
  const router=useRouter();const [selection,setSelection]=useState<{revision:string;value:Verdict|null}|null>(null);const [pressed,setPressed]=useState<Verdict|null>(null);const [error,setError]=useState<{revision:string|null;message?:string}|null>(null);const saving=useRef<symbol|null>(null);const revision=JSON.stringify([postId,modelCommentId,fingerprint]);const revisionRef=useRef(revision);const busy=useSyncExternalStore(subscribeFeedbackErrors,()=>feedbackSavePending(revision),()=>false);
  const verdict=selection?.revision===revision?selection.value:null;
  const currentRevision=useRef({revision,modelCommentId,fingerprint});
+ const translator=useRef(t);
+ useLayoutEffect(()=>{translator.current=t;},[t]);
  const storedError=useSyncExternalStore(subscribeFeedbackErrors,()=>hasFeedbackError(revision),()=>false);
  useLayoutEffect(()=>{saving.current=null;revisionRef.current=revision;currentRevision.current={revision,modelCommentId,fingerprint};return()=>{saving.current=null;revisionRef.current='';};},[revision,modelCommentId,fingerprint]);
  useEffect(()=>{let live=true;
   const refresh=()=>{const displayed=currentRevision.current;void requestFeedback(postId).catch(()=>null).then(data=>{if(live&&revisionRef.current===displayed.revision&&!saving.current)setSelection({revision:displayed.revision,value:data?.model_comment_id===displayed.modelCommentId&&data?.item_fingerprint===displayed.fingerprint?data?.verdict??null:null});});};
   const onFeedback=(event:Event)=>{const detail=(event as CustomEvent).detail,current=currentRevision.current;if(detail?.postId===postId&&revisionRef.current===current.revision&&!saving.current&&detail.modelCommentId===current.modelCommentId&&detail.fingerprint===current.fingerprint){setSelection({revision:current.revision,value:detail.verdict});setError(null);}};
-  const onError=(event:Event)=>{const detail=(event as CustomEvent).detail,current=currentRevision.current;if(detail?.postId===postId&&(!detail.revision||detail.revision===current.revision)&&revisionRef.current===current.revision)setError({revision:detail.stale?null:current.revision,message:detail.stale?t('feedbackAnalysisChanged'):undefined});};
+  const onError=(event:Event)=>{const detail=(event as CustomEvent).detail,current=currentRevision.current;if(detail?.postId===postId&&(!detail.revision||detail.revision===current.revision)&&revisionRef.current===current.revision)setError({revision:detail.stale?null:current.revision,message:detail.stale?translator.current('feedbackAnalysisChanged'):undefined});};
   const stopReturn=onTabReturn(refresh);
   window.addEventListener('post-feedback',onFeedback);window.addEventListener('feedback-error',onError);refresh();return()=>{live=false;stopReturn();window.removeEventListener('post-feedback',onFeedback);window.removeEventListener('feedback-error',onError);};
- },[postId,t]);
+ },[postId]);
  const vote=async(value:Verdict)=>{if(!modelCommentId||!fingerprint)return;const token=Symbol();const displayedRevision=revision;
   const isCurrent=()=>saving.current===token&&revisionRef.current===displayedRevision;
   try{await saveFeedbackRevision(displayedRevision,async()=>{
