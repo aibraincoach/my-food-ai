@@ -178,7 +178,7 @@ for(const [event,detail]of [['post-created',{}],['post-deleted',{}],['post-updat
  await p.reply(old,{posts:[{id:'stale'}],next:'stale-cursor'});const node=p.render(first);assert.deepEqual(Array.from(node.props.posts,post=>post.id),['1']);
  if(event==='post-created'||event==='post-deleted'||event==='post-updated'&&!detail.patch){
   const before=p.requests.length;p.intersect();assert.equal(p.requests.length,before,'no old-cursor request may start while structural SSR is pending');
-  const fresh={posts:[{id:'fresh'}],next:'fresh-cursor'};p.render(fresh);p.render(fresh);p.intersect();assert.match(p.requests.at(-1).url,/cursor=fresh-cursor$/);
+  const fresh={posts:[{id:'fresh'}],next:'fresh-cursor'};p.render(fresh);p.intersect();assert.match(p.requests.at(-1).url,/cursor=fresh-cursor$/);
  }
 });
 

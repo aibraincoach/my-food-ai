@@ -64,11 +64,11 @@ export function ProfileGrid({initialPage}:{initialPage:GridPage}){
   setError(false);
  },[initialPage]);
  const more=useCallback(async()=>{
-  if(dirty.current==='mutation'||!page.next||inFlight.current)return;const cursor=page.next,controller=new AbortController(),version=pageVersion.current;inFlight.current=controller;setLoading(true);setError(false);
+  if(dirty.current==='mutation'||!current.current.next||inFlight.current)return;const cursor=current.current.next,controller=new AbortController(),version=pageVersion.current;inFlight.current=controller;setLoading(true);setError(false);
   try{const response=await fetch('/api/profile/posts?cursor='+encodeURIComponent(cursor),{signal:controller.signal});if(!response.ok)throw Error('page');const next=await response.json()as GridPage;
    if(version===pageVersion.current&&!controller.signal.aborted){const prior=current.current,ids=new Set(prior.posts.map(post=>post.id));current.current={posts:[...prior.posts,...next.posts.filter(post=>!ids.has(post.id))],next:next.next};setPage(current.current);}
   }catch{if(!controller.signal.aborted&&version===pageVersion.current)setError(true);}finally{if(version===pageVersion.current){inFlight.current=null;setLoading(false);}}
- },[page.next]);
+ },[]);
  useEffect(()=>{const node=sentinel.current;if(!node||!page.next||loading||error)return;const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))void more();});observer.observe(node);return()=>observer.disconnect();},[page.next,loading,error,more]);
  return <MealGrid posts={page.posts} complete={!page.next}>
   {page.next&&<div className="col-span-3 min-h-px" ref={sentinel}>{loading?<p role="status" className="p-inset text-detail text-muted">{t('loading')}</p>:null}{error?<div role="alert" className="p-inset text-detail"><p>{t('loadFailed')}</p><button className="min-h-tap underline" onClick={()=>void more()}>{te('tryAgain')}</button></div>:null}</div>}
