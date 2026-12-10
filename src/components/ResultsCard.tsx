@@ -57,10 +57,10 @@ export function ResultsCard({ locale, t, tn, data, trace, traceOnly, mext, drink
     <span style={{ fontWeight: tokens.card.emphasisWeight }}>{card.traceOnly?.includes(key)?tn('trace'):`${formatNutrition(value,tn,locale)} g`}</span><span style={{ color: tokens.colors.muted }}>{word}</span>
   </div>;
   const split = (value: number, word: string) => {
-    const suffix=` ${word}`;
-    return <span key={word}>
-    <span style={{ color: tokens.colors.text, fontWeight: tokens.card.emphasisWeight }}>{Math.round(value).toLocaleString(locale)}{word === t('caffeine') ? ' mg' : ' ml'}</span>{suffix}
-  </span>;
+    return <div key={word} style={{ display: 'flex', alignItems: 'baseline', gap: 2 * scale, flexShrink: 0 }}>
+      <span style={{ color: tokens.colors.text, fontWeight: tokens.card.emphasisWeight, whiteSpace: 'nowrap' }}>{Math.round(value).toLocaleString(locale)}{word === t('caffeine') ? ' mg' : ' ml'}</span>
+      <span style={{ whiteSpace: 'nowrap' }}>{word}</span>
+    </div>;
   };
   return <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: size, height: size, padding: tokens.spacing['card-padding'] * scale, ...(gutter ? { paddingLeft: tokens.spacing['card-padding'] * scale + gutter, paddingRight: tokens.spacing['card-padding'] * scale + gutter } : {}), boxSizing: 'border-box', background: tokens.colors.card, color: tokens.colors.text, fontFamily }}>
     <div style={{ display: 'flex', ...text('meta'), color: tokens.colors.muted, letterSpacing: tokens.card.labelTracking * scale, textTransform: 'uppercase' }}>{isDrink ? t('drank') : t('consumed')}{time ? ` · ${time}` : ''}</div>
@@ -81,7 +81,7 @@ export function ResultsCard({ locale, t, tn, data, trace, traceOnly, mext, drink
         <span style={text('day-macro')}>{Math.round(card.hydration?.totalMl ?? 0).toLocaleString(locale)} ml</span>
         <span style={{ ...text('detail'), color: tokens.colors.muted }}>{t('consumedToday')}</span>
       </div>
-      <div style={{ display: 'flex', gap: 24 * scale, ...text('detail'), color: tokens.colors.muted }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 * scale, ...text('detail'), fontSize: 12 * scale, color: tokens.colors.muted }}>
         {split(card.hydration?.drinksMl ?? 0, t('fromDrinks'))}
         {split(card.hydration?.foodMl ?? 0, t('fromFood'))}
         {card.hydration?.caffeineUnknown?<span>{t('caffeineUnavailable')}</span>:(card.caffeineMg ?? 0) > 0 ? split(card.hydration?.caffeineMg ?? 0, t('caffeine')) : null}
