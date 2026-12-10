@@ -220,4 +220,15 @@ begin
 end $$;
 revoke all on function public.meal_report_groups(uuid) from public,anon;
 grant execute on function public.meal_report_groups(uuid) to authenticated;
+
+-- Schema-first cutover: older workers fail before claiming any new job kind.
+-- Existing claimed jobs may finish; queued work waits for the compatible worker.
+create or replace function public.claim_owned_job(p_reader_format integer,p_now timestamptz default now()) returns public.jobs
+language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+ if p_reader_format is distinct from 3 then raise exception 'Report-aware worker required' using errcode='22023';end if;
+ return public.claim_post_job(p_now,true);
+end $$;
+revoke all on function public.claim_owned_job(timestamptz),public.claim_job(timestamptz) from service_role;
+notify pgrst,'reload schema';
 commit;
