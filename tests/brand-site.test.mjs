@@ -76,6 +76,7 @@ test('public auth pages ignore forged canonical path without doing Auth work',as
  for(const pathname of ['/sign-in','/sign-up','/reset-password','/new-password','/welcome']){
   const request={headers:new Headers({'x-mfa-app-path':'/forged','x-mfa-shell-locale':'en'}),nextUrl:new URL(SITE_URL+pathname+'?lang=ja')},exports={};
   const deps={
+   '@/lib/auth/person-status':{personStatusResponse:()=>assert.fail('Public auth must not render person status')},
    '@/lib/sharing/link-read':{readLinkMeal:()=>assert.fail('Public auth must not read sharing')},
    '@/lib/sharing/capability':{shareSecretHash:()=>assert.fail('Public auth must not hash sharing'),linkFailure:()=>assert.fail('Public auth must not fail sharing'),LINK_HEADERS:{}},
    '@/i18n/locales':{isLocale:value=>['en','ja'].includes(value)},
@@ -130,6 +131,7 @@ test('private sharing middleware takes lookup status and forwards only a checked
   let reads=0;const exports={},request={url:SITE_URL+'/s/'+secret,nextUrl:new URL(SITE_URL+'/s/'+secret),headers:new Headers({'x-mfa-link-checked':'forged','x-mfa-app-path':'/forged'})};
   const next=({request})=>Object.assign(new Response(null),{forwarded:request.headers});
   vm.runInNewContext(source,{exports,Headers,URL,Response,require(name){if(name==='@/lib/cancellation')return cancellationModule;
+   if(name==='@/lib/auth/person-status')return{personStatusResponse:()=>assert.fail('Capability lookup must not render person status')};
    if(name==='@/lib/sharing/link-read')return{readLinkMeal:async(got,value)=>{assert.equal(got,request);assert.equal(value,secret);reads++;return{status,meal:{caption:'PRIVATE_BODY_CANARY'}};}};
    if(name==='@/lib/sharing/capability')return shareCapability;
    if(name==='@/lib/auth/verified-user-header')return{VERIFIED_USER_HEADER:'x-verified'};
