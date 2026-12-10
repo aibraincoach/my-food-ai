@@ -299,6 +299,21 @@
         "expression": "n.sourceRef"
       },
       {
+        "file": "src/lib/posts/resolved-saved-copy.ts",
+        "kind": "property",
+        "expression": "unavailableRef(matched.unavailable)"
+      },
+      {
+        "file": "src/lib/posts/resolved-saved-copy.ts",
+        "kind": "property",
+        "expression": "ref"
+      },
+      {
+        "file": "src/lib/posts/trusted-saved-record.ts",
+        "kind": "property",
+        "expression": "n.sourceRef"
+      },
+      {
         "file": "src/lib/worker/jobs/correct.ts",
         "kind": "property",
         "expression": "item.source_ref"
@@ -524,6 +539,11 @@
         "file": "supabase/migrations/0116_meal_reports.sql",
         "sourceRefLines": 1,
         "sha256": "37574603c38b8f83f73e50a49f2f59aa68042ad0333c562d1b3f284bef846a5d"
+      },
+      {
+        "file": "supabase/migrations/0122_shared_nutrition_writer.sql",
+        "sourceRefLines": 28,
+        "sha256": "25b5ea1bb7c62e47d3723bcdb584046d6e43a344066bad210d1978ef4d9aba07"
       },
       {
         "file": "scripts/numbers/02-inventory.sql",
