@@ -8,6 +8,17 @@ characters are stored. The public guide never includes a token.
 
 ## Use with ChatGPT
 
+### Access modes
+
+- Read-write key with a Bearer header: read, post and correct meals. Existing keys and keys created in Profile remain read-write.
+- Read-only key with a Bearer header: read meals. Posting or correcting returns 403.
+- Read-only key in an address: use GET `/agent/<key>/meals` or GET `/agent/<key>/meals/<id>`. The list supports the same `from`, `to` and `limit` as the header API. A read-write key in an address is refused with 403. Address writes are always refused.
+
+Read-only keys are created through the authenticated server integration; the current Profile creation form still creates read-write keys. Revoke either kind from Profile → Agents. Revocation stops subsequent calls immediately. The same 60-call-per-minute key limit applies to address and Bearer reads.
+
+Treat an address key as a password: anyone with the address can read your meals until you revoke the key. Do not share the address publicly. Responses use no-store, noindex and no-referrer. The app redacts secret paths in errors and never records the key in agent activity or analytics. Hosting-provider request logs can still retain the address; those logs are outside the app and accessible to authorized project members.
+
+
 **1.** Create a token in Profile → Connect an agent.
 
 **2.** In the GPT editor, create an Action and import the schema from the address shown below.
@@ -22,7 +33,7 @@ Schema address:
 https://my-food-ai-ten.vercel.app/api/agent/openapi.json
 ```
 
-On a local or preview deployment, use the same website address as this guide. The token goes in the Authorization header. Keep it out of the schema address. Today's token permits reading, posting and correcting; read-only tokens are a separate feature.
+On a local or preview deployment, use the same website address as this guide. The token goes in the Authorization header. Keep it out of the schema address. A read-write token permits reading, posting and correcting; a read-only key permits reading only.
 
 ## Connection
 
@@ -334,9 +345,9 @@ objects directly, without the JSON-RPC envelope or text-content wrapper.
 
 ## Ownership and unsupported operations
 
-Tokens can post meals, read their owner's meals and add corrections. Tokens
+Read-write tokens can post meals, read their owner's meals and add corrections. Agents with read-only tokens can only read meals. Tokens
 cannot delete meals, access other people's meals, change accounts or see
-passwords. There are no read-only tokens. There is no photo-upload tool, batch
+passwords. There is no photo-upload tool, batch
 meal mutation tool or subscription API. Do not infer extra tools or access modes
 from HTTP paths. The schemas above are the supported MCP surface.
 
@@ -350,6 +361,8 @@ and sodium_mg (milligrams), each a number or null. null means unavailable rather
 missing item names. Summary text remains English in the agent interface.
 
 ## Errors
+
+Read-only write attempts return HTTP 403. A read-only MCP batch containing a write is refused before any entry runs. A read-write key in an address also returns HTTP 403.
 
 There are three distinct response forms. Transport or authentication failures
 return an HTTP error status and {"error":"English message"}. Tool failures
@@ -567,6 +580,27 @@ generic failure message; fix the failed operation visibly before trying again.
       200
     ],
     "rpcCode": -32601
+  },
+  {
+    "message_code": "agentReadOnly",
+    "message": "This key is read-only.",
+    "statuses": [
+      403
+    ]
+  },
+  {
+    "message_code": "agentAddressReadOnly",
+    "message": "Only read-only keys can be used in an address.",
+    "statuses": [
+      403
+    ]
+  },
+  {
+    "message_code": "agentModeInvalid",
+    "message": "Choose read-only or read-write.",
+    "statuses": [
+      400
+    ]
   }
 ]
 ```

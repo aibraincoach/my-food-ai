@@ -1469,7 +1469,10 @@
     "captionSaveFailed": "The caption could not be saved.",
     "monthlyDrinksLoadFailed": "Couldn’t load monthly drinks.",
     "captureZoneRequired": "A valid time zone is required to save this meal.",
-    "lastFoodPhotoRemovalRefused": "Keep at least one food photo."
+    "lastFoodPhotoRemovalRefused": "Keep at least one food photo.",
+    "agentReadOnly": "This key is read-only.",
+    "agentAddressReadOnly": "Only read-only keys can be used in an address.",
+    "agentModeInvalid": "Choose read-only or read-write."
   },
   "nutrition": {
     "summaryMeal": "Consumed: {hasCount, select, yes {{count} · } other {}}{calories} kcal{hasDrink, select, yes { · {ml} ml drank{hasCaffeine, select, yes { · {caffeine} mg caffeine} other {}}} other {}} · {protein} g protein · {carbs} g carbs · {fat} g fat{hasWater, select, yes { · {water} ml water} other {}}{hasGap, select, yes { · {gap}} other {}}{hasLeftovers, select, yes { · Leftovers: {leftovers} g} other {}}",

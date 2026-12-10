@@ -23,18 +23,18 @@ function authDb(row, limit = 60) {
   return { from: () => chain, rpc: async (name, args) => { assert.equal(name, 'agent_hit'); assert.equal(args.p_limit, 60); assert.ok(args.p_increment >= 1 && args.p_increment <= 61); calls++; hits += args.p_increment; return { data: hits <= limit, error: null }; }, stats: () => ({ calls, hits, hash }) };
 }
 test('Bearer authentication refuses missing, unknown and revoked tokens and caps the 61st call', async () => {
-  const token = randomToken(); const row = { id: 'token-id', user_id: 'owner', revoked_at: null };
+  const token = randomToken(); const row = { id: 'token-id', user_id: 'owner', revoked_at: null,mode:'read_write' };
   const db = authDb(row);
   await assert.rejects(authenticateBearer(request(), 1, db), e => e.status === 401);
   await assert.rejects(authenticateBearer(request(token), 1, authDb(null)), e => e.status === 401);
   await assert.rejects(authenticateBearer(request(token), 1, authDb({ ...row, revoked_at: new Date().toISOString() })), e => e.status === 401);
-  for (let i = 0; i < 60; i++) assert.deepEqual(await authenticateBearer(request(token), 1, db), { userId: 'owner', tokenId: 'token-id' });
+  for (let i = 0; i < 60; i++) assert.deepEqual(await authenticateBearer(request(token), 1, db), { userId: 'owner', tokenId: 'token-id',mode:'read_write' });
   assert.equal(db.stats().hits, 60);
   await assert.rejects(authenticateBearer(request(token), 1, db), e => e.status === 429);
   assert.equal(db.stats().hits, 61);
 });
 test('JSON-RPC batches consume a hit for every call and refuse the whole over-limit batch', async () => {
-  const token = randomToken(); const db = authDb({ id: 'id', user_id: 'owner', revoked_at: null }, 2);
+  const token = randomToken(); const db = authDb({ id: 'id', user_id: 'owner', revoked_at: null,mode:'read_write' }, 2);
   await assert.rejects(authenticateBearer(request(token), 3, db), e => e.status === 429);
   assert.equal(db.stats().calls, 1); assert.equal(db.stats().hits, 3);
 });
@@ -47,7 +47,7 @@ test('a second owner cannot get or correct another owner meal through the servic
   const constraints = [];
   const chain = { select() { return chain; }, is(key,value){constraints.push([key,value]);return chain;}, eq(key, value) { constraints.push([key, value]); return chain; }, maybeSingle: async () => ({ data: null, error: null }) };
   const db = { from(table) { assert.equal(table, 'posts'); return chain; }, rpc() { throw new Error('No write after an ownership refusal'); } };
-  const identity = { userId: 'second-owner', tokenId: 'second-token' }; const id = '11111111-1111-4111-8111-111111111111';
+  const identity = { userId: 'second-owner', tokenId: 'second-token',mode:'read_write' }; const id = '11111111-1111-4111-8111-111111111111';
   await assert.rejects(getMeal(identity, id, db), e => e.status === 404 && e.message === 'Not found');
   await assert.rejects(correctMeal(identity, id, 'correction', db), e => e.status === 404);
   assert.ok(constraints.some(([key, value]) => key === 'user_id' && value === identity.userId));
@@ -75,7 +75,7 @@ test('agent input accepts an optional canonical named zone; DB rejection maps to
  assert.equal(mealInput({caption:'coffee'},now).time_zone,undefined);
  assert.equal(mealInput({caption:'coffee',time_zone:'asia/tokyo'},now).time_zone,'Asia/Tokyo');
  const {logMeal}=await import('../src/lib/agents/ops.ts');
- await assert.rejects(logMeal({userId:'owner',tokenId:'token'},{caption:'coffee',time_zone:'Asia/Tokyo'}, {rpc:async(name,args)=>{assert.equal(name,'agent_log_meal');assert.equal(args.p_render_zone,'Asia/Tokyo');return {data:null,error:{code:'PT400'}};}}),e=>e.status===400&&e.message_code==='captureZoneRequired');
+ await assert.rejects(logMeal({userId:'owner',tokenId:'token',mode:'read_write'},{caption:'coffee',time_zone:'Asia/Tokyo'}, {rpc:async(name,args)=>{assert.equal(name,'agent_log_meal');assert.equal(args.p_render_zone,'Asia/Tokyo');return {data:null,error:{code:'PT400'}};}}),e=>e.status===400&&e.message_code==='captureZoneRequired');
 });
 
 function zoneDb(data,error=null){
@@ -85,20 +85,20 @@ function zoneDb(data,error=null){
 }
 test('omitted agent zone inherits the latest owned stored zone before atomic publication',async()=>{
  const {logMeal}=await import('../src/lib/agents/ops.ts'),db=zoneDb({render_time_zone:'asia/tokyo'});
- const meal=await logMeal({userId:'owner',tokenId:'token'},{caption:'coffee'},db);
+ const meal=await logMeal({userId:'owner',tokenId:'token',mode:'read_write'},{caption:'coffee'},db);
  assert.equal(meal.time_zone,'Asia/Tokyo');assert.equal(db.calls.length,1);assert.equal(db.calls[0].name,'agent_log_meal');assert.equal(db.calls[0].args.p_render_zone,'Asia/Tokyo');
  assert.deepEqual(db.filters,[['select','render_time_zone'],['eq','user_id','owner'],['is','deleted_at',null],['not','render_time_zone','is',null],['order','created_at',{ascending:false}],['order','id',{ascending:false}],['limit',1]]);
 });
 test('an explicit agent zone wins without reading prior meals',async()=>{
  const {logMeal}=await import('../src/lib/agents/ops.ts');let calls=0;
- const result=await logMeal({userId:'owner',tokenId:'token'},{caption:'coffee',time_zone:'Asia/Tokyo'},{from(){throw Error('Explicit zone must not read prior meals');},rpc:async(name,args)=>{calls++;assert.equal(name,'agent_log_meal');assert.equal(args.p_render_zone,'Asia/Tokyo');return{data:'meal',error:null};}});
+ const result=await logMeal({userId:'owner',tokenId:'token',mode:'read_write'},{caption:'coffee',time_zone:'Asia/Tokyo'},{from(){throw Error('Explicit zone must not read prior meals');},rpc:async(name,args)=>{calls++;assert.equal(name,'agent_log_meal');assert.equal(args.p_render_zone,'Asia/Tokyo');return{data:'meal',error:null};}});
  assert.equal(calls,1);assert.equal(result.time_zone,'Asia/Tokyo');
 });
 test('missing prior capture zone refuses publication; a failed prior read is a service error',async()=>{
  const {logMeal}=await import('../src/lib/agents/ops.ts');
  for(const [data,error,status]of[[null,null,400],[{render_time_zone:null},null,400],[null,{code:'08006'},503]]){
   const db=zoneDb(data,error);
-  await assert.rejects(logMeal({userId:'owner',tokenId:'token'},{caption:'coffee'},db),e=>e.status===status);
+  await assert.rejects(logMeal({userId:'owner',tokenId:'token',mode:'read_write'},{caption:'coffee'},db),e=>e.status===status);
   assert.equal(db.calls.length,0,'No publish after an unresolved zone');
  }
 });

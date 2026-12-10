@@ -1469,7 +1469,10 @@
     "captionSaveFailed": "説明を保存できませんでした。",
     "monthlyDrinksLoadFailed": "月間の飲み物を読み込めませんでした。",
     "captureZoneRequired": "この食事を保存するには、有効なタイムゾーンが必要です。",
-    "lastFoodPhotoRemovalRefused": "食事の写真を少なくとも1枚残してください。"
+    "lastFoodPhotoRemovalRefused": "食事の写真を少なくとも1枚残してください。",
+    "agentReadOnly": "このキーは読み取り専用です。",
+    "agentAddressReadOnly": "アドレスには読み取り専用キーのみ使用できます。",
+    "agentModeInvalid": "読み取り専用または読み書きを選んでください。"
   },
   "nutrition": {
     "summaryMeal": "摂取：{hasCount, select, yes {{count} · } other {}}{calories} kcal{hasDrink, select, yes { · 飲んだ量 {ml} ml{hasCaffeine, select, yes { · カフェイン {caffeine} mg} other {}}} other {}} · たんぱく質 {protein} g · 炭水化物 {carbs} g · 脂質 {fat} g{hasWater, select, yes { · 水分 {water} ml} other {}}{hasGap, select, yes { · {gap}} other {}}{hasLeftovers, select, yes { · 食べ残し：{leftovers} g} other {}}",

@@ -1,11 +1,12 @@
 import {AGENT_SUCCESS} from '@/lib/agents/contract';
 import { readAgentText } from '@/lib/agents/request-body';
-import { authenticateBearer, agentErrorResponse } from '@/lib/agents/tokens';
+import { authenticateBearer, agentErrorResponse, requireAgentWrite } from '@/lib/agents/tokens';
 import { listMeals, logMeal } from '@/lib/agents/ops';
 import { kickoffAgentWork } from '@/lib/agents/kickoff';
 export async function POST(request: Request) {
   try {
     const identity = await authenticateBearer(request);
+    requireAgentWrite(identity);
     const result = await logMeal(identity, JSON.parse(await readAgentText(request)));
     kickoffAgentWork(request);
     return Response.json(result, { status: AGENT_SUCCESS.log_meal, headers: { 'Cache-Control': 'no-store' } });

@@ -1,6 +1,6 @@
 import {machineMessage} from '@/i18n/machine-messages';
 import { readAgentText } from '@/lib/agents/request-body';
-import { authenticateBearer, agentErrorResponse, AgentError } from '@/lib/agents/tokens';
+import { authenticateBearer, agentErrorResponse, AgentError, requireAgentWrite } from '@/lib/agents/tokens';
 import { AGENT_TOOLS } from '@/lib/agents/mcp-tools';
 import { callTool, type AgentArgs } from '@/lib/agents/ops';
 import { kickoffAgentWork } from '@/lib/agents/kickoff';
@@ -16,6 +16,12 @@ export async function POST(request: Request) {
     const batch = Array.isArray(body);
     const requests: unknown[] = Array.isArray(body) ? body : [body];
     const identity = await authenticateBearer(request, requests.length);
+    // Refuse a read-only batch containing writes before any entry can run.
+    if(identity.mode==='read_only')for(const entry of requests){
+      if(!entry||typeof entry!=='object'||Array.isArray(entry))continue;
+      const rpc=entry as {method?:unknown;params?:{name?:unknown}};
+      if(rpc.method==='tools/call'&&(rpc.params?.name==='log_meal'||rpc.params?.name==='correct_meal'))requireAgentWrite(identity);
+    }
     if (!requests.length) return Response.json(rpcError(null, -32600, machineMessage("route_97b1d0e9352f")));
     let work = false;
     const responses = [];

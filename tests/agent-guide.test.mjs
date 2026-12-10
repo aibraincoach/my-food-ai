@@ -102,3 +102,10 @@ test('the reference tracks protocol version, every implemented method, and respo
  for(const status of Object.values(AGENT_SUCCESS))assert.ok(http.includes('HTTP '+status));
  for(const path of apiFiles)for(const match of read(path).matchAll(/status:\s*(\d+)/g))assert.ok(http.includes('HTTP '+match[1]),path+' undocumented status '+match[1]);
 });
+test('guide documents the three supported access combinations and unchanged UI creation without promising a picker',()=>{
+ const text=guide(),ja=read('../docs/agents.ja.md');for(const phrase of ['Read-write key with a Bearer header','Read-only key with a Bearer header','Read-only key in an address','/agent/<key>/meals','403','Treat an address key as a password','Revoke either kind','Profile remain read-write'])assert.ok(text.includes(phrase),phrase);
+ for(const phrase of ['読み書きキー','読み取り専用キー','Bearer','/agent/<key>/meals','403','パスワード','無効化'])assert.ok(ja.includes(phrase),phrase);assert.equal(text.includes('There are no read-only tokens.'),false);
+});
+test('new access-mode errors are explicitly documented with their existing EN/JA catalog entries and statuses',()=>{
+ const rows=jsonBlock(section(guide(),'Errors'),'errors');for(const [code,status]of [['agentReadOnly',403],['agentAddressReadOnly',403],['agentModeInvalid',400]]){const row=rows.find(row=>row.message_code===code);assert.ok(row,code);assert.equal(row.message,en.api[code]);assert.deepEqual(row.statuses,[status]);}
+});

@@ -11,7 +11,7 @@ import { getPostDetail, isUuid } from '@/lib/posts/items';
 import { summaryLine } from '@/lib/posts/summary-line';
 import { sumNutrition, UNNAMED_ITEM } from '@/lib/nutrition/totals';
 import { validEatenAt } from '@/lib/posts/eaten-at';
-import { AgentError, type AgentIdentity } from './tokens';
+import { AgentError, requireAgentWrite, type AgentIdentity } from './tokens';
 import type { SupabaseClient } from '@supabase/supabase-js';
 export type AgentArgs = Record<string, unknown>;
 type MealRecord = Pick<FeedPost, 'id' | 'caption' | 'eaten_at' | 'status' | 'items'> & Partial<FeedPost>;
@@ -39,6 +39,7 @@ async function activity(db: SupabaseClient, identity: AgentIdentity, action: 're
   if (error) throw new AgentError("route_a5adf0a4e619", AGENT_ERROR_STATUS.unavailable);
 }
 export async function logMeal(identity: AgentIdentity, input: AgentArgs, db: SupabaseClient = createAdminClient()) {
+  requireAgentWrite(identity);
   const meal = mealInput(input);
   let zone=meal.time_zone;
   if(zone===undefined){
@@ -51,6 +52,7 @@ export async function logMeal(identity: AgentIdentity, input: AgentArgs, db: Sup
     if(!zone)throw new AgentError('captureZoneRequired',400);
   }
   const { data: id, error } = await db.rpc('agent_log_meal', { p_user_id: identity.userId, p_token_id: identity.tokenId, p_caption: meal.caption, p_eaten_at: meal.eaten_at,p_render_zone:zone });
+  if(error?.code==='PT403')throw new AgentError('agentReadOnly',403);
   if(error?.code==='PT400')throw new AgentError('captureZoneRequired',400);
   if (error || typeof id !== 'string') throw new AgentError(error?.code === '42501' ? "route_9ebe5656058e" : "route_c31449d6d045", error?.code === '42501' ? 401 : 503);
   return { id, ...meal,time_zone:zone, status: 'queued' };
@@ -87,11 +89,13 @@ export async function getMeal(identity: AgentIdentity, id: unknown, db: Supabase
   return { ...record(meal), items: detail.items, thread: thread.data.map(({message,...row})=>({...row,body:commentText({...row,message},tn,locale)})) };
 }
 export async function correctMeal(identity: AgentIdentity, id: unknown, text: unknown, db: SupabaseClient = createAdminClient()) {
+  requireAgentWrite(identity);
   const postId = await owned(db, identity, id);
   if (typeof text !== 'string' || !text.trim() || text.length > AGENT_LIMITS.correction || text.includes('\0')) throw new AgentError("route_8d4ba958c623");
-  const { data, error } = await db.rpc('append_post_comment', { p_post_id: postId, p_user_id: identity.userId, p_text: text.trim() });
+  const { data, error } = await db.rpc('agent_correct_meal', { p_post_id: postId, p_user_id: identity.userId,p_token_id:identity.tokenId, p_text: text.trim() });
+  if(error?.code==='PT403')throw new AgentError('agentReadOnly',403);
   if (error) throw new AgentError("route_57691a365e05", error.code === '42501' ? AGENT_ERROR_STATUS.notFound : AGENT_ERROR_STATUS.unavailable);
-  await activity(db, identity, 'corrected', postId);
+  // The shared comment writer and agent activity commit under one token fence.
   return { id: postId, comment: data, status: 'queued' };
 }
 export async function callTool(identity: AgentIdentity, name: unknown, args: AgentArgs) {
@@ -107,7 +111,7 @@ export async function callTool(identity: AgentIdentity, name: unknown, args: Age
 /** The HTTP routes use these success statuses; the public schema uses the same operation declarations. */
 export const AGENT_HTTP = {
  list_meals:{method:'get',path:'/api/agent/meals',status:AGENT_SUCCESS.list_meals,errors:[AGENT_ERROR_STATUS.invalid,AGENT_ERROR_STATUS.unauthorized,AGENT_ERROR_STATUS.rateLimited,AGENT_ERROR_STATUS.internal,AGENT_ERROR_STATUS.unavailable]},
- log_meal:{method:'post',path:'/api/agent/meals',status:AGENT_SUCCESS.log_meal,errors:[AGENT_ERROR_STATUS.invalid,AGENT_ERROR_STATUS.unauthorized,AGENT_ERROR_STATUS.tooLarge,AGENT_ERROR_STATUS.rateLimited,AGENT_ERROR_STATUS.internal,AGENT_ERROR_STATUS.unavailable]},
+ log_meal:{method:'post',path:'/api/agent/meals',status:AGENT_SUCCESS.log_meal,errors:[AGENT_ERROR_STATUS.forbidden,AGENT_ERROR_STATUS.invalid,AGENT_ERROR_STATUS.unauthorized,AGENT_ERROR_STATUS.tooLarge,AGENT_ERROR_STATUS.rateLimited,AGENT_ERROR_STATUS.internal,AGENT_ERROR_STATUS.unavailable]},
  get_meal:{method:'get',path:'/api/agent/meals/{id}',status:AGENT_SUCCESS.get_meal,errors:[AGENT_ERROR_STATUS.unauthorized,AGENT_ERROR_STATUS.notFound,AGENT_ERROR_STATUS.rateLimited,AGENT_ERROR_STATUS.internal,AGENT_ERROR_STATUS.unavailable]},
- correct_meal:{method:'post',path:'/api/agent/meals/{id}',status:AGENT_SUCCESS.correct_meal,errors:[AGENT_ERROR_STATUS.invalid,AGENT_ERROR_STATUS.unauthorized,AGENT_ERROR_STATUS.notFound,AGENT_ERROR_STATUS.tooLarge,AGENT_ERROR_STATUS.rateLimited,AGENT_ERROR_STATUS.internal,AGENT_ERROR_STATUS.unavailable]},
+ correct_meal:{method:'post',path:'/api/agent/meals/{id}',status:AGENT_SUCCESS.correct_meal,errors:[AGENT_ERROR_STATUS.forbidden,AGENT_ERROR_STATUS.invalid,AGENT_ERROR_STATUS.unauthorized,AGENT_ERROR_STATUS.notFound,AGENT_ERROR_STATUS.tooLarge,AGENT_ERROR_STATUS.rateLimited,AGENT_ERROR_STATUS.internal,AGENT_ERROR_STATUS.unavailable]},
 } as const;
