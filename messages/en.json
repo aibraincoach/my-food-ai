@@ -1007,12 +1007,6 @@
     "searchGridWeeks": "Search results, grid or calendar weeks"
   },
   "profile": {
-    "editDisplayName": "Edit name",
-    "displayName": "Display name (optional)",
-    "displayNameNotice": "Shown on your profile and in people search. Up to {limit} characters; leave empty to clear.",
-    "displayNameInvalid": "Use up to {limit} characters on one line.",
-    "displayNameSaveFailed": "Your name could not be saved. Try again.",
-    "saveDisplayName": "Save name",
     "title": "Profile",
     "loading": "Loading…",
     "loadFailed": "Profile could not be loaded.",

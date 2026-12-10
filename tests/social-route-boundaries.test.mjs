@@ -118,7 +118,7 @@ test('saving a default then opening earlier meals survives the server refresh an
  }});
  function render(value){const key=keyed?value:'stable';if(key!==lastKey){cells=[];lastKey=key;}let tree,attempts=0;do{again=false;index=0;rendering=true;tree=exports.default({defaultVisibility:value,mealCount:12});rendering=false;assert.ok(++attempts<10,'render-phase updates converge');}while(again);return tree;}
  function find(node,predicate){if(Array.isArray(node)){for(const child of node){const found=find(child,predicate);if(found)return found;}}else if(node?.props){if(predicate(node))return node;return find(node.props.children,predicate);}return null;}
- const text=node=>Array.isArray(node)?node.map(text).join(''):node?.type==='PersonIdentity'?node.props.handle:node?.props?text(node.props.children):typeof node==='string'?node:'';
+ const text=node=>Array.isArray(node)?node.map(text).join(''):node?.props?text(node.props.children):typeof node==='string'?node:'';
  const button=(tree,label,type='button')=>{const n=find(tree,n=>n.type===type&&text(n).includes(label));assert.ok(n,label);return n;};
  let tree=render('only_me');button(tree,messages.defaultVisibility).props.onClick();tree=render('only_me');find(tree,n=>n.type==='AudienceSheet'&&n.props.open).props.onSelect('followers');await Promise.all(pending);await new Promise(setImmediate);
  tree=render('only_me');button(tree,messages.changeEarlier).props.onClick();tree=render('only_me');find(tree,n=>n.type==='AudienceSheet'&&n.props.open).props.onSelect('everyone');
@@ -146,7 +146,6 @@ test('Meals to People and back searches the carried query once per mount without
    if(name==='@/i18n/format')return{formatDate:()=> 'date',formatEnergy:String,formatNutrient:String,formatPortion:String};
    if(name==='@/components/ui/Icon')return{Icon:'Icon'};if(name==='@/components/ui/Button')return{Button:'button'};
    if(name==='./LiveNutritionCard')return{default:'LiveNutritionCard'};
-   if(name==='./PersonIdentity')return{default:'PersonIdentity'};
    if(name==='./SearchTabs'||name==='@/components/social/SearchTabs')return{default:'SearchTabs'};
    if(name==='next/link')return{default:'Link'};if(name.startsWith('@/components/'))return{default:name};throw Error(name);
   };
@@ -155,7 +154,7 @@ test('Meals to People and back searches the carried query once per mount without
   return{render(){index=0;effects=[];const tree=exports.default({initialQuery,ownHandle:'viewer',connections:[]});for(const effect of effects)effect();return tree;},unmount(){for(const cell of cells)cell?.cleanup?.();}};
  }
  const find=(node,predicate)=>{if(Array.isArray(node)){for(const child of node){const found=find(child,predicate);if(found)return found;}}else if(node?.props){if(predicate(node))return node;return find(node.props.children,predicate);}return null;};
- const text=node=>Array.isArray(node)?node.map(text).join(''):node?.type==='PersonIdentity'?node.props.handle:node?.props?text(node.props.children):typeof node==='string'?node:'';
+ const text=node=>Array.isArray(node)?node.map(text).join(''):node?.props?text(node.props.children):typeof node==='string'?node:'';
  const tabsExports={};vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/components/social/SearchTabs.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports:tabsExports,require:name=>name==='@/lib/cancellation'?cancellationModule:name==='react/jsx-runtime'?jsx:name==='next/link'?{default:'Link'}:{useTranslations:()=>key=>key}});
  let query='mo';for(const kind of ['meals','people','meals']){const app=mount(kind,query);app.render();await new Promise(setImmediate);const tree=app.render();await new Promise(setImmediate);
   assert.ok(text(tree).includes(kind==='people'?'mother_fixture':'Mocha fixture'),kind+' results load from carried q');
