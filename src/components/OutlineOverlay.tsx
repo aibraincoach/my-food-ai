@@ -14,6 +14,7 @@ import {useDeviceTimeZone} from '@/components/LocalTime';
 import {imageIdentity} from '@/lib/media/retained-image';
 import {feedPhotoSrcSet} from '@/lib/posts/feed-photo-url';
 import {desktopPhotoVars,photoBoxStyle} from '@/lib/media/photo-box';
+import {createPhotoSwipe} from '@/lib/media/photo-swipe';
 import {alcoholGrams,isAlcoholic,itemAlcoholUnknown} from '@/lib/intake/alcohol';
 import { nutritionTableRows } from "@/lib/nutrition/table";
 
@@ -134,18 +135,41 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
     const y = (event.clientY - rect.top - (rect.height - photo.height * ratio) / 2) / ratio;
     return { x: Math.max(0, Math.min(photo.width, x)), y: Math.max(0, Math.min(photo.height, y)) };
   };
+  const [photoOffset,setPhotoOffset]=useState(0),[photoZoomed,setPhotoZoomed]=useState(false);
+  useEffect(()=>{
+    const viewport=window.visualViewport;if(!viewport)return;
+    const update=()=>setPhotoZoomed(viewport.scale>1);
+    const frame=requestAnimationFrame(update);
+    viewport.addEventListener('resize',update);
+    return()=>{cancelAnimationFrame(frame);viewport.removeEventListener('resize',update);};
+  },[]);
+  const swipeSnapshot=useRef({index:selectedIndex,count:visibleSlides.length,width});
+  useEffect(()=>{swipeSnapshot.current={index:selectedIndex,count:visibleSlides.length,width};},[selectedIndex,visibleSlides.length,width]);
+  const photoSwipe=useRef<ReturnType<typeof createPhotoSwipe>|null>(null);
+  useEffect(()=>{
+    photoSwipe.current=createPhotoSwipe({snapshot:()=>swipeSnapshot.current,offset:setPhotoOffset,step:step=>setSlide(value=>Math.max(0,Math.min(swipeSnapshot.current.count-1,value+step)))});
+    return()=>{photoSwipe.current=null;};
+  },[]);
+  const swiped=useRef(false);
+  const swipePoint=(event:PointerEvent<HTMLDivElement>)=>({id:event.pointerId,x:event.clientX,y:event.clientY});
   const pointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (!drawing) return;
+    if (!drawing) {
+      swiped.current=false;
+      if(event.pointerType==='mouse'||selection||(window.visualViewport?.scale??1)>1|| (event.target as HTMLElement).closest('button,input,textarea,select,a'))return;
+      photoSwipe.current?.down(swipePoint(event));return;
+    }
     event.currentTarget.setPointerCapture(event.pointerId);
     start.current = point(event);
     setDrawBox(null);
   };
   const pointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if(!drawing){if(photoSwipe.current?.move(swipePoint(event))){swiped.current=true;event.currentTarget.setPointerCapture(event.pointerId);}return;}
     const p = point(event); const a = start.current;
     if (!drawing || !p || !a) return;
     setDrawBox({ left: Math.min(a.x, p.x), top: Math.min(a.y, p.y), right: Math.max(a.x, p.x), bottom: Math.max(a.y, p.y) });
   };
   const pointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if(!drawing){photoSwipe.current?.up(swipePoint(event));return;}
     const a = start.current; const p = point(event); start.current = null;
     if (!drawing || !a || !p) return;
     const box = { left: Math.min(a.x, p.x), top: Math.min(a.y, p.y), right: Math.max(a.x, p.x), bottom: Math.max(a.y, p.y) };
@@ -158,9 +182,11 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
   const showNutrition = initialized && (items.length > 0 || status === "ready");
   const Container=desktopModal?"div":Fragment;
   return <Container {...(desktopModal?{className:"desktop-post-content",style:desktopPhotoVars(activePhoto)}:{})}>
-    <div ref={ref} data-failed-photo-placeholder={status === "failed" && !photo && !showNutrition ? true : undefined} className="relative w-full overflow-hidden bg-card" style={{ ...(wholePhoto&&activePhoto?photoBoxStyle(activePhoto):{height}), touchAction: drawing ? "none" : "auto" }}
+    <div ref={ref} data-failed-photo-placeholder={status === "failed" && !photo && !showNutrition ? true : undefined} className="relative w-full overflow-hidden bg-card" style={{ ...(wholePhoto&&activePhoto?photoBoxStyle(activePhoto):{height}), touchAction: drawing ? "none" : !photoZoomed&&visibleSlides.length>1 ? "pan-y pinch-zoom" : "auto" }}
       onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}
-      onPointerCancel={() => { start.current = null; setDrawBox(null); }}
+      onPointerCancel={event => { photoSwipe.current?.cancel(event.pointerId);start.current = null; setDrawBox(null); }}
+      onLostPointerCapture={event=>{if(event.target===event.currentTarget)photoSwipe.current?.cancel(event.pointerId);}}
+      onClickCapture={event=>{if(swiped.current&&event.detail!==0){event.preventDefault();event.stopPropagation();}}}
       onClick={(event) => {
         if(selectedIndex>0)return;
         if (drawing || selection) return;
@@ -170,6 +196,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
           .sort((a, b) => (a.box!.right - a.box!.left) * (a.box!.bottom - a.box!.top) - (b.box!.right - b.box!.left) * (b.box!.bottom - b.box!.top))[0];
         if (hit) setSelection({ item: hit, key: Date.now() });
       }}>
+      <div data-photo-swipe-frame className="relative h-full w-full" style={{transform:`translateX(${photoOffset}px)`}}>
       {selectedIndex>0 ? selectedSlide?.kind==='photo'&&activePhoto?<DetailImage key={selectedSlide.id??selectedSlide.url} photo={activePhoto} alt={selectedSlide.not_eaten?t('leftovers'):t('mealPhotoNumber',{number:formatNumber(locale,selectedIndex+1,{useGrouping:false})})} sizes={`${width}px`}/>:<ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime}/> : activePhoto && (!drink || drink.source === 'item') ? <>
         <DetailImage photo={activePhoto!} alt={caption || t('mealPhoto')} sizes={`${width}px`} />
         {outlines && items.map((item, index) => item.box ? <div key={item.id}>
@@ -183,6 +210,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
         {drawBox ? <div className="pointer-events-none absolute rounded-field border-2 border-text" style={boxStyle(drawBox)} /> : null}
         <span className="pointer-events-none absolute bottom-3 right-3 rounded-field bg-overlay px-[10px] py-[5px] text-meta text-white">{t('outlinesHint')}</span>
       </> : showNutrition ? <ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime} gutter={visibleSlides.length>1?ARROW_GUTTER:0} /> : status === "failed" ? <div role="status" aria-label={t('loadingMeal')} className="flex h-full flex-col justify-center gap-3 px-inset"><Shimmer width="70%"/><Shimmer width="45%"/><Shimmer width="60%"/></div> : <div role="status" className="flex h-full items-center justify-center px-screen-x text-body text-muted">{status === "needs_input" ? t('quickQuestion') : t('processingLow')}</div>}
+      </div>
       {!readOnly&&status==='ready'&&selectedSlide?.kind==='photo'&&selectedSlide.id&&<div className="absolute bottom-3 left-3 z-20" onClick={event=>event.stopPropagation()}><PhotoRemoval postId={postId} mediaId={selectedSlide.id} notEaten={Boolean(selectedSlide.not_eaten)} foodCount={remainingSlides.filter(entry=>entry.kind==='photo'&&!entry.not_eaten).length} className="min-h-tap rounded-field bg-surface px-3 text-detail text-text" onRemoved={()=>{setWaiting(true);setOutlines(false);}}/></div>}
       {visibleSlides.length>1&&<><button type="button" aria-label={t('previousSlide')} disabled={selectedIndex===0} onClick={event=>{event.stopPropagation();setSlide(Math.max(0,selectedIndex-1));}} className="absolute left-3 top-1/2 size-9 rounded-circle bg-white/90 text-[24px] text-text disabled:invisible">‹</button><button type="button" aria-label={t('nextSlide')} disabled={selectedIndex>=visibleSlides.length-1} onClick={event=>{event.stopPropagation();setSlide(Math.min(Math.max(0,visibleSlides.length-1),selectedIndex+1));}} className="absolute right-3 top-1/2 size-9 rounded-circle bg-white/90 text-[24px] text-text disabled:invisible">›</button><span className="absolute right-3 top-3 rounded-pill bg-overlay px-2 py-1 text-meta text-white">{t('slideCount',{current:formatNumber(locale,selectedIndex+1,{useGrouping:false}),total:formatNumber(locale,Math.max(1,visibleSlides.length),{useGrouping:false})})}</span></>}
     </div>
