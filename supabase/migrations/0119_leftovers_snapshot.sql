@@ -155,5 +155,59 @@ begin
 end $$;
 revoke all on function public.remove_leftovers_snapshot(uuid,uuid,uuid,text,uuid,jsonb,jsonb) from public,anon,authenticated;
 grant execute on function public.remove_leftovers_snapshot(uuid,uuid,uuid,text,uuid,jsonb,jsonb) to service_role;
+-- Retire the authenticated asynchronous leftovers removal path. Food/correction
+-- behavior remains the same; the verified request uses the service snapshot RPC.
+create or replace function public.owner_remove_post_data(p_action text,p_id uuid,p_paths text[] default '{}') returns boolean
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare post public.posts; photo public.post_media; comment public.post_comments; prefix text; cleanup_id uuid; rebuild_id uuid;
+begin
+ if auth.uid() is null then return false;end if;
+ if p_action='delete' then
+  select * into post from public.posts where id=p_id and user_id=auth.uid() for update;
+ elsif p_action='media' then
+  select * into photo from public.post_media where id=p_id and kind='photo';
+  if not found then return false;end if;
+  select * into post from public.posts where id=photo.post_id and user_id=auth.uid() for update;
+ elsif p_action='correction' then
+  select * into comment from public.post_comments where id=p_id and author='user' and reverted_at is null;
+  if not found then return false;end if;
+  select * into post from public.posts where id=comment.post_id and user_id=auth.uid() for update;
+ else return false;
+ end if;
+ if not found then return false;end if;
+ if post.deleted_at is not null then return false;end if;
+ if p_action='delete' then
+  update public.posts set deleted_at=now() where id=post.id;
+  return true;
+ end if;
+ if post.status<>'ready' then return false;end if;
+ if p_action='media' then
+  -- Re-read under the parent lock used by all attachment/removal operations.
+  select * into photo from public.post_media where id=p_id and post_id=post.id and kind='photo' for update;
+  if not found then return false;end if;
+  if photo.not_eaten then raise exception 'Leftovers removal requires the snapshot route' using errcode='55000';end if;
+  if not photo.not_eaten and (select count(*) from public.post_media where post_id=post.id and kind='photo' and not not_eaten)<=1 then raise exception 'Last food photo cannot be removed' using errcode='PT409';end if;
+  prefix:=auth.uid()::text||'/'||post.id::text||'/';
+  if left(photo.storage_path,length(prefix))<>prefix or '..'=any(string_to_array(photo.storage_path,'/')) then raise exception 'Invalid cleanup path' using errcode='22023';end if;
+  insert into public.jobs(post_id,kind,priority,status,payload) values(null,'media_cleanup',200,'queued',jsonb_build_object('owner_id',auth.uid(),'deleted_post_id',post.id,'paths',jsonb_build_array(photo.storage_path,regexp_replace(photo.storage_path,'[.]jpg$','.feed.jpg')),'exact',true,'removed_media_id',photo.id,'mask_paths',case when not photo.not_eaten and photo.position=(select min(position) from public.post_media where post_id=post.id and kind='photo' and not not_eaten) then coalesce((select jsonb_agg(distinct mask_path) from public.post_items where post_id=post.id and mask_path like prefix||'masks/%'),'[]'::jsonb) else '[]'::jsonb end)) returning id into cleanup_id;
+  delete from public.post_media where id=photo.id;
+  insert into public.jobs(post_id,kind,priority,status,payload) values(post.id,'recompute',100,'queued',jsonb_build_object('reason','media_removed','media_position',photo.position,'food_photo_removed',not photo.not_eaten,'removed_media_id',photo.id)) returning id into rebuild_id;
+  update public.jobs set payload=payload||jsonb_build_object('rebuild_job_id',rebuild_id) where id=cleanup_id;
+ else
+  update public.post_comments set reverted_at=now() where id=p_id and post_id=post.id and author='user' and reverted_at is null;
+  if not found then return false;end if;
+  insert into public.jobs(post_id,kind,priority,status,payload) values(post.id,'recompute',100,'queued',jsonb_build_object('reason','correction_reverted','comment_id',p_id));
+ end if;
+ update public.posts set status='processing',fail_reason=null where id=post.id;
+ return true;
+end $$;
+
+-- Older workers must fail before claiming snapshot-contract work.
+create or replace function public.claim_owned_job(p_reader_format integer,p_now timestamptz default now()) returns public.jobs
+language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+ if p_reader_format is distinct from 4 then raise exception 'Leftovers-snapshot worker required' using errcode='22023';end if;
+ return public.claim_post_job(p_now,true);
+end $$;
 notify pgrst,'reload schema';
 commit;

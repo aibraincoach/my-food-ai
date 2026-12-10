@@ -12,7 +12,7 @@ const food=(id,grams,created_at=t)=>({id,name:'Toast',source:'model',portion_gra
 const comment=(id,body,author='user',reverted_at=null)=>({id,body,author,created_at:t,reverted_at});
 
 async function fixture({comments=[],photos=[],reason='media_removed',commentId,approximation,storedBase,foodIds=[],name='Toast',expectedError}={}){
- const calls={corrections:[],remainders:[],downloads:[],saved:null,modelKinds:[]};let remainderIndex=0;
+ const calls={corrections:[],remainders:[],downloads:[],saved:null,modelKinds:[]};
  const priorFetch=globalThis.fetch,priorKey=process.env.MODEL_API_KEY;process.env.MODEL_API_KEY='fixture';
  globalThis.fetch=async(_input,init)=>{
   let body={};try{body=JSON.parse(init?.body??'{}');}catch{}
@@ -25,7 +25,7 @@ async function fixture({comments=[],photos=[],reason='media_removed',commentId,a
    result={items:[{name:'Toast',portion_text:`${grams} g`,portion_grams:grams,region_index:0,keep:null}],reply:'Updated the meal.',needs_input:null};
   }else{
    calls.remainders.push(body.input[0].content[0].text);
-   result={items:[{index:0,remaining_grams:[20,10][remainderIndex++],total_count:null,remaining_count:null,unit:null}]};
+   result={matches_meal:true,clear_photo:true,items:[{index:0,remaining_grams:calls.downloads.at(-1)?.endsWith('/3.jpg')?10:20,total_count:null,remaining_count:null,unit:null}]};
   }
   return Response.json({id:'fixture-model',status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(result)}]}]});
  };
@@ -45,14 +45,14 @@ async function fixture({comments=[],photos=[],reason='media_removed',commentId,a
  finally{globalThis.fetch=priorFetch;if(priorKey===undefined)delete process.env.MODEL_API_KEY;else process.env.MODEL_API_KEY=priorKey;}
 }
 
-test('removal replays each retained correction once from identify, then retained leftovers in position order',async()=>{
+test('removal replays corrections once then the latest whole-meal leftovers snapshot',async()=>{
  const calls=await fixture({comments:[comment('first','Halve it.'),comment('removed','Double it.','user',t),comment('third','Halve it again.')],photos:[{id:'photo1',storage_path:'owner/post/1.jpg'},{id:'photo3',storage_path:'owner/post/3.jpg'}]});
  assert.equal(calls.corrections.length,2);assert.deepEqual(calls.corrections.map(input=>input.pending_messages.map(row=>row.id)),[['first'],['third']]);
  assert.deepEqual(calls.corrections.map(input=>input.items[0].portion_grams),[400,200],'current 50g snapshot must not become the rebuild base');
- assert.equal(calls.remainders.length,2);assert.match(calls.remainders[0],/100 grams/);assert.match(calls.remainders[1],/80 grams/);
- assert.ok(calls.downloads[0].endsWith('/owner/post/1.jpg'));assert.ok(calls.downloads[1].endsWith('/owner/post/3.jpg'));
+ assert.equal(calls.remainders.length,1);assert.match(calls.remainders[0],/100 grams/);
+ assert.equal(calls.downloads.length,1);assert.ok(calls.downloads[0].endsWith('/owner/post/3.jpg'));
  assert.ok(calls.saved,'one atomic final revision was prepared');assert.deepEqual(calls.saved.p_expected,['current']);assert.deepEqual(calls.saved.p_comments,['first','third']);assert.deepEqual(calls.saved.p_photos,['photo1','photo3']);
- assert.equal(calls.saved.p_items[0].portion_grams,70);assert.equal(calls.saved.p_items[0].not_eaten_grams,30);assert.equal(calls.saved.p_items[0].nutrition.calories,70);assert.equal(calls.saved.p_items[0].nutrition.food_category,'baked products');
+ assert.equal(calls.saved.p_items[0].portion_grams,90);assert.equal(calls.saved.p_items[0].not_eaten_grams,10);assert.equal(calls.saved.p_items[0].nutrition.calories,90);assert.equal(calls.saved.p_items[0].nutrition.food_category,'baked products');
 });
 
 test('removing the only correction restores identify without reusing the corrected current revision',async()=>{
