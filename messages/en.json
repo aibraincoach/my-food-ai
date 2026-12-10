@@ -8,6 +8,7 @@
     "error": "We couldn't save your language. Try again."
   },
   "auth": {
+    "handleFailure": "Your handle could not be saved. Try again.",
     "openAppForEmail": "Open {site} and try again.",
     "welcome": "Welcome",
     "email": "Email",
@@ -62,7 +63,6 @@
     "passwordLength": "Use at least 8 characters for your password.",
     "passwordFailure": "Your password could not be changed. Try again.",
     "handleLength": "Enter a handle of 1 to 80 characters.",
-    "handleFailure": "Your handle could not be saved. Try again.",
     "salmon": "Salmon",
     "rice": "Rice",
     "heroTitle": "Know the nutrition in your meals",
@@ -1195,6 +1195,12 @@
     "mextCallKind": "MEXT food reference"
   },
   "api": {
+    "handleInvalid": "Enter a handle of 1 to 80 characters.",
+    "handleTaken": "That handle is taken. Choose another.",
+    "handleUnchanged": "Choose a different handle.",
+    "handleSignedOut": "Sign in to change your handle.",
+    "handleForbidden": "You can only change your own joined account’s handle.",
+    "handleFailure": "Your handle could not be saved. Try again.",
     "error_0795a0b4a0a6": "The meal could not be saved.",
     "route_077b160e9e33": "Meals could not be read",
     "route_0786ac0ef4c6": "The photo operation could not be confirmed.",
