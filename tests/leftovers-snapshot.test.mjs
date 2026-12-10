@@ -37,10 +37,10 @@ test('actual leftovers reader requires affirmative same-meal and clear-photo pro
  const items=[{index:0,name:'Toast',grams:100}],row={index:0,remaining_grams:30,total_count:null,remaining_count:null,unit:null};
  try{
   for(const verdict of [{matches_meal:false,clear_photo:true},{matches_meal:true,clear_photo:false},{}]){
-   let calls=0;globalThis.fetch=async(_input,init)=>{const body=JSON.parse(init?.body??'{}');if(!body.model)return new Response(null,{status:201});calls++;return Response.json({id:'fixture',status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify({...verdict,items:[row]})}]}]});};
-   await assert.rejects(readRemainder(new Uint8Array([1]),items),error=>error.message==='leftovers_photo_mismatch'&&error.status===422&&!isRetriable(error));assert.equal(calls,1,'mismatch does not retry a model call');
+   let calls=0,traces=0;globalThis.fetch=async(input,init)=>{const path=new URL(input instanceof Request?input.url:input).pathname;const body=JSON.parse(init?.body??'{}');if(path==='/rest/v1/model_calls'){traces++;return new Response(null,{status:201});}assert.equal(path,'/v1/responses');assert.equal(body.model,'muse-spark-1.3');calls++;return Response.json({id:'fixture',status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify({...verdict,items:[row]})}]}]});};
+   await assert.rejects(readRemainder(new Uint8Array([1]),items),error=>error.message==='leftovers_photo_mismatch'&&error.status===422&&!isRetriable(error));assert.equal(calls,1,'mismatch does not retry a model call');assert.equal(traces,1,'the separate audit insert is not a model request');
   }
-  globalThis.fetch=async(_input,init)=>{const body=JSON.parse(init?.body??'{}');if(!body.model)return new Response(null,{status:201});return Response.json({id:'fixture',status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify({matches_meal:true,clear_photo:true,items:[row]})}]}]});};
+  globalThis.fetch=async(input,init)=>{const path=new URL(input instanceof Request?input.url:input).pathname;if(path==='/rest/v1/model_calls')return new Response(null,{status:201});assert.equal(path,'/v1/responses');assert.equal(JSON.parse(init?.body??'{}').model,'muse-spark-1.3');return Response.json({id:'fixture',status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify({matches_meal:true,clear_photo:true,items:[row]})}]}]});};
   assert.deepEqual(await readRemainder(new Uint8Array([1]),items),[row]);
  }finally{globalThis.fetch=priorFetch;if(priorKey===undefined)delete process.env.MODEL_API_KEY;else process.env.MODEL_API_KEY=priorKey;}
 });
