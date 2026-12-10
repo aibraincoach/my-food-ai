@@ -14,6 +14,7 @@ const lazy = (load: () => Promise<{ default: JobHandler }>): JobHandler =>
   async (admin, job) => (await load()).default(admin, job);
 
 export const jobHandlers: JobHandlers = Object.freeze({
+  report_mail: lazy(() => import("@/lib/worker/jobs/report_mail")),
   analyze: lazy(() => import("@/lib/worker/jobs/analyze")),
   correct: lazy(() => import("@/lib/worker/jobs/correct")),
   recompute: lazy(() => import("@/lib/worker/jobs/recompute")),

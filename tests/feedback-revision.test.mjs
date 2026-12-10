@@ -54,19 +54,19 @@ do $t$ begin
  exception when insufficient_privilege then null;end;
 end;$t$;
 reset role;
-insert into post_comments(post_id,author,body)values(:'post','model','Later correction');
+insert into post_comments(post_id,author,body,created_at)values(:'post','model','Later correction',now()+interval '1 second');
 do $t$ begin
  if (select model_comment_id from post_feedback where post_id=current_setting('test.post')::uuid)<>current_setting('test.first')::uuid then raise exception 'Approval moved to new revision';end if;
 end;$t$;
-select set_config('test.fingerprint',feedback_revision(:'post')->>'fingerprint',true);
+select set_config('test.current',feedback_revision(:'post')->>'modelCommentId',true),set_config('test.fingerprint',feedback_revision(:'post')->>'fingerprint',true);
 insert into post_items(post_id,name,source,portion_grams)values(:'post','Manual added food','user',50);
 set local role authenticated;
 do $t$ begin
  begin
-  perform save_revision_feedback(current_setting('test.post')::uuid,current_setting('test.first')::uuid,current_setting('test.fingerprint'),'up');
+  perform save_revision_feedback(current_setting('test.post')::uuid,current_setting('test.current')::uuid,current_setting('test.fingerprint'),'up');
   raise exception 'Stale manual-edit vote accepted';
  exception when sqlstate 'PT409' then null;end;
- perform save_revision_feedback(current_setting('test.post')::uuid,current_setting('test.first')::uuid,feedback_revision(current_setting('test.post')::uuid)->>'fingerprint','up');
+ perform save_revision_feedback(current_setting('test.post')::uuid,current_setting('test.current')::uuid,feedback_revision(current_setting('test.post')::uuid)->>'fingerprint','up');
 end;$t$;
 reset role;
 rollback;
