@@ -1,0 +1,4059 @@
+{
+  "scope": "Offline source projection; assumes successful declared migrations, not a live catalog or PL/pgSQL execution proof. SQL call references are name-based and do not resolve overloads.",
+  "migrationOrder": [
+    "0001_init.sql",
+    "0002_fdc_cache.sql",
+    "0003_pin_search_path.sql",
+    "0004_persist_analysis.sql",
+    "0005_jobs_retry.sql",
+    "0005b_profile_role_guard.sql",
+    "0006_post_locations.sql",
+    "0007_post_items_supersede.sql",
+    "0007b_comment_corrections.sql",
+    "0007c_feedback_revision.sql",
+    "0008_post_media_kind.sql",
+    "0009_posts_search.sql",
+    "0010_post_media_phash.sql",
+    "0011_posts_needs_input.sql",
+    "0012_push_subscriptions.sql",
+    "0013_profiles_hints.sql",
+    "0014_model_calls.sql",
+    "0015_posts_eaten_at_index.sql",
+    "0016_intake_logs.sql",
+    "0017_servings.sql",
+    "0018_food_posts.sql",
+    "0019_intake_logs_drink.sql",
+    "0020_food_post_photo.sql",
+    "0021_known_nutrition.sql",
+    "0023_photo_publication.sql",
+    "0024_worker_wake.sql",
+    "0025_barcode_corrections.sql",
+    "0026_saved_meals.sql",
+    "0027_not_eaten.sql",
+    "0028_multiple_leftovers.sql",
+    "0029_drinks_from_items.sql",
+    "0030_delete_and_remove.sql",
+    "0031_agent_tokens.sql",
+    "0032_identify_provider.sql",
+    "0033_pending_items.sql",
+    "0034_renew_lease.sql",
+    "0035_user_call_caps.sql",
+    "0036_soft_delete_posts.sql",
+    "0037_water_tile_labels.sql",
+    "0038_unmark_not_eaten.sql",
+    "0039_feedback_conflict.sql",
+    "0040_composer_drinks.sql",
+    "0041_saved_drink_snapshots.sql",
+    "0042_modes_hint.sql",
+    "0043_food_post_operations.sql",
+    "0044_copy_post_operations.sql",
+    "0045_drink_post_operations.sql",
+    "0046_drink_identify_cap.sql",
+    "0047_alcohol_intake.sql",
+    "0048_feed_post_indexes.sql",
+    "0049_feedback_revisions.sql",
+    "0050_sugar_total_backfill.sql",
+    "0051_approximation_summary.sql",
+    "0052_estimate_summary.sql",
+    "0053_estimate_reader_rollout.sql",
+    "0054_unavailable_summary.sql",
+    "0055_approximation_once.sql",
+    "0056_visible_question.sql",
+    "0057_today_summary.sql",
+    "0058_avatar.sql",
+    "0059_question_atomic.sql",
+    "0060_label_serving_unit.sql",
+    "0061_servings_floor.sql",
+    "0062_today_summary_nulls.sql",
+    "0063_photo_secret.sql",
+    "0064_drop_today_summary.sql",
+    "0065_operator_revision.sql",
+    "0066_summary_without_comment.sql",
+    "0067_leftovers_with_drinks.sql",
+    "0068_leftovers_again.sql",
+    "0069_upload_failures.sql",
+    "0070_realtime_scope.sql",
+    "0071_job_retention.sql",
+    "0072_trace_retention.sql",
+    "0073_cron_run_retention.sql",
+    "0074_soft_discard.sql",
+    "0075_food_post_gtin.sql",
+    "0076_summary_gap_refresh.sql",
+    "0077_freeze_reports.sql",
+    "0089_stale_state_pt409.sql",
+    "0081_single_nutrition_format.sql",
+    "0082_atomic_capture_zones.sql",
+    "0084_structured_comment_messages.sql",
+    "0085_mext_food_reference.sql",
+    "0086_mext_trace_reference.sql",
+    "0087_item_record_description.sql",
+    "0088_unknown_item_caffeine.sql",
+    "0090_nutrition_resolution_facts.sql",
+    "0091_daily_retention.sql",
+    "0092_remove_food_photo.sql",
+    "0093_saved_meals_server_writes.sql",
+    "0094_follow_visibility.sql",
+    "0095_removal_identification_facts.sql",
+    "0097_unknown_item_alcohol.sql",
+    "0098_hourly_model_call_retention.sql",
+    "0100_profile_owner_role_guard.sql",
+    "0102_public_meals.sql",
+    "0103_saved_copy_repair.sql",
+    "0104_admin_people.sql",
+    "0105_admin_error_summaries.sql",
+    "0106_hot_pot_rematch.sql",
+    "0107_structured_current_publication.sql",
+    "0108_photo_mirror_readiness.sql",
+    "0109_verified_media_copies.sql",
+    "0110_recompute_quantity_nutrition.sql",
+    "0111_version_public_photo_urls.sql",
+    "0112_profile_display_names.sql",
+    "0113_public_front_page.sql",
+    "0114_new_profile_public_default.sql",
+    "0115_anonymous_first_meal_caps.sql",
+    "0116_meal_reports.sql",
+    "0117_anonymous_expiry.sql",
+    "0118_anonymous_expiry_progress.sql"
+  ],
+  "migrationOrderModuleSha256": "cc4246c641ac7dd308cf423a1c774aa0f01f74598af5dfce0a96a50217b58c4a",
+  "migrationSha256": {
+    "0001_init.sql": "7a2b173b290aff568770a6f45f314bd1f195014cc3cd73452d137aa9ea5b07be",
+    "0002_fdc_cache.sql": "b7fc0b7e7455c25b44b0f8628fdb8e5513f0ae005f358333e2b4276e55bbc4a4",
+    "0003_pin_search_path.sql": "f6373ad5975b490b63238a3458621cf5be6befbe10eb3405dde4ad5145079b18",
+    "0004_persist_analysis.sql": "f9ce285eac4dd8a0bc953ed1b4fde1ef7766fb310e2786030c34c0663c0ae884",
+    "0005_jobs_retry.sql": "188f85d37c7ff7011c8df3c7e7db75bae8f0e4dad3999eff6a09b146b51b1872",
+    "0005b_profile_role_guard.sql": "331686472ed162bb37334fb10fdf5a02994464304ddc9f172c6104d42cbba0a2",
+    "0006_post_locations.sql": "436627146a728c6bf0b0725ea791a5aab4d5620d8801932bf55365125b0b17ea",
+    "0007_post_items_supersede.sql": "5a16aa8f85dc68a1eff6a5b561f91a95a2492cc8a83c34198432a7b303f41d47",
+    "0007b_comment_corrections.sql": "25f2f9eed6544ddf019b038841822bf604b23ebdcdaf2255d92c210803093b3a",
+    "0007c_feedback_revision.sql": "d795b34bfe508d8af8a169a50cf29881d3dcedfce4eb6eddcede44bf1dfc54f1",
+    "0008_post_media_kind.sql": "b1627aa423258764147e907991885c291234b33cdf1a1fcec71d632c7aa3c25d",
+    "0009_posts_search.sql": "a75be1dbd8c18cd14f925b551bec387daa2a595f74697da590c152853cc2cc08",
+    "0010_post_media_phash.sql": "81a25e6f6a0db2c213464e7788704ee94d58cff6fd5a1bcce399d0e9d0fcef4a",
+    "0011_posts_needs_input.sql": "aa30245fd544d485ced792f1f29aa2c63ee15747a6df777ab4a017cec2dd266b",
+    "0012_push_subscriptions.sql": "193a70c33c9c29abe1be461a5dccb288a2f5d4ef4d9479216844fb2d8ccb3d4d",
+    "0013_profiles_hints.sql": "bfe99ca6a283871678364aefe418baaf5a2ba04182f70d80af7d069793f4f1aa",
+    "0014_model_calls.sql": "686f15d6ed8be5964c9e6c5cb7457ab450ccfa3e7b7d58d6f78c99910453c500",
+    "0015_posts_eaten_at_index.sql": "d9a81d1164f1a49ebb8a24d0afa5a1e6405d228fda1bbd1af1b9ec429a41452a",
+    "0016_intake_logs.sql": "18289c415e44d2264e6237c799cf1e8351fe1290c99c774c5e140566c6f8fa64",
+    "0017_servings.sql": "923a4615d1a6d5de3927312fe5c07a0d19ba6d8390745ab6d7159cb5057d9d1a",
+    "0018_food_posts.sql": "4264c861c6a6aae69a6bc2d69977029f567d5e85bb1185161960b26539d7c8ad",
+    "0019_intake_logs_drink.sql": "4d69a653de363d3e94a489f52ab69bd921fb957a13fe1b4fc7b1a986bde9188e",
+    "0020_food_post_photo.sql": "d57578025a544e5989ce93cb204d9e1bb5a2da12cc74294b58110af7faa48538",
+    "0021_known_nutrition.sql": "2851f59bb10931d6e31045a127d49c1af5b6f23d35581ee4597594143a6ef4c3",
+    "0023_photo_publication.sql": "7a2c89a72caac76b2ce32749c3d7c8c2b58843c57bda3908292bce13eac90c34",
+    "0024_worker_wake.sql": "483f12066064dc0c04219bd371d5caa5ed0eac264ee845ee6b0edbf95283a89f",
+    "0025_barcode_corrections.sql": "84cd195a3f21c7288e69a8defe9cfea72d1ad5a699e4885999f41f90549388b2",
+    "0026_saved_meals.sql": "e13088965e4a4bec448c234dabc9cf814338fd743976904e245ade91fdca3386",
+    "0027_not_eaten.sql": "bfb8cb30db635dec44e10538dc1c5459fe713443a3cccace88d5efd236efaff5",
+    "0028_multiple_leftovers.sql": "3cf2d9195637d0086e84e5055295a4834d6605610af13596120880b09bf7d21c",
+    "0029_drinks_from_items.sql": "8b002c95f99b4aa1d0c93ae7b2bea19f0d99a1f86ae398435990c5040fd4a0fe",
+    "0030_delete_and_remove.sql": "84b90a98aef805ea73ab0eca02d0655a3b41d7b8cc204cb368f0c37d8878b3af",
+    "0031_agent_tokens.sql": "980a0a790d3d90e67e847a30036fc6d895eb611cde2062e6e8ac4767d8e310b4",
+    "0032_identify_provider.sql": "b8af73df93859f44305500ac1602a8019862bbc97f8ccad2278fa68f774671c6",
+    "0033_pending_items.sql": "8a66b6f6c8cebb3a2e5e93ff655b5e294d2f262d23ae2f6feb0a87e2238bbf53",
+    "0034_renew_lease.sql": "3a8e8df47789bd4b4f28dc8436422f9d32223ea228c1216f731728f7d847c66d",
+    "0035_user_call_caps.sql": "f9b97d780b960d0e9114620b9e3d2c3b2be9f8125ff4648bdaf45fecddc99305",
+    "0036_soft_delete_posts.sql": "0b486cb428d6ea6a352ff2b41c782fc93f6cb52e88e1d0d8dd7d02db123aa67e",
+    "0037_water_tile_labels.sql": "6a58bb41c688743c9d5753b9155665d409065ded0f9d9a3306c3e13ecb3e8ec2",
+    "0038_unmark_not_eaten.sql": "f50011611e512cd678a634596fddeb3c4b61340d1388dee28e5119b342ca8ae4",
+    "0039_feedback_conflict.sql": "2f962e5db47441b0f7a5648b35efc5a459cb2bd673b031ccd2abb395cc567bdb",
+    "0040_composer_drinks.sql": "128a8293152705cc3bcfc0f11a6fe89c0394dca16288e356ef078ea4b273e3ce",
+    "0041_saved_drink_snapshots.sql": "09eb21229eb1bf308905e66e0abf45aa274e3394a6737b0451cfac56e932a284",
+    "0042_modes_hint.sql": "4358a913fa96657236019ce7a8bb68fc6dc68bfa6363f54c29f1bfb33e47a6ff",
+    "0043_food_post_operations.sql": "2376698e547c0ffb245722b5f2474c905017dfba7b0d44bc8ae8009d47a0b1e9",
+    "0044_copy_post_operations.sql": "586a095f2e97b5d220fc043066c7847024a0f4ca2c70333c6a37ab7f9884e12e",
+    "0045_drink_post_operations.sql": "69312d094012941959780c531b0f1052c0d2be76e0515950e46726c035a15384",
+    "0046_drink_identify_cap.sql": "46d628dc01b5485a6f38641468193d2d6b47cb7b7f72f0b95ae1bd1ae01f5cdd",
+    "0047_alcohol_intake.sql": "88f990825700fa142e7e92a2942ef8abacf282ffb677e2db91ba889ebfba03aa",
+    "0048_feed_post_indexes.sql": "8215878f2c315d84d283ea9d782b2d160229aafa53dfe3ce263bfacdafd467d8",
+    "0049_feedback_revisions.sql": "60ba7eebece170857bc47d0f952e6ef99b43224cf2279ce433d7ea90bfeb9aaf",
+    "0050_sugar_total_backfill.sql": "f5586ec821530d0c271d62ba4795cddfce4df04bc75fb4c667ffb69a69eb134a",
+    "0051_approximation_summary.sql": "db333556b52d1c9c243e4e7128e4ea5cd711fa032a5f7a2168b1faf2f2dc1e82",
+    "0052_estimate_summary.sql": "f8eb4ed9cceb6f3e77b35949cf9371aa505e1c3ae72b81229cb70bb34d3d4c36",
+    "0053_estimate_reader_rollout.sql": "73f8df8dfa197c9e6cbd1bea259697f1d261c8ab7c47da6f2234d1c637c2600e",
+    "0054_unavailable_summary.sql": "e5d34c98794df5fefb2b56c1e94705e85e028973e5ceafecbfbeb28ec3d8f9a4",
+    "0055_approximation_once.sql": "c71bce9864e4ca5009fb080f28eca893f8a44e00d6608f2c7ed984ba57da8efc",
+    "0056_visible_question.sql": "8304d7ca4c755f254e835f3e0963fdb60551cd7c72cf5e8cca81ca8b12841133",
+    "0057_today_summary.sql": "4c2053779bf23745d4c441950027515571068930f8b2cd959e2b7a53a8c4036a",
+    "0058_avatar.sql": "1ea477d9b4d5bee61b3e707169d035caac979d9f0f49d3b8ed73b4b023c814fc",
+    "0059_question_atomic.sql": "a619335502528134878c912291e39bacd77205b3a0bd4659b3c1bf67251b8257",
+    "0060_label_serving_unit.sql": "05d42a2f00402a39c1759b97071c4f676f9e14b174ae86cf1d7503ef38de8ec7",
+    "0061_servings_floor.sql": "517866147fe4c84bebbd82fa13d7483311c52c1317a6073e1f617efbb12c3474",
+    "0062_today_summary_nulls.sql": "7e08b8a3366e263412e694c7d0036cb89ad49aba251baf9b09e496ee641279a0",
+    "0063_photo_secret.sql": "d3f98ed08b4e9ade5876c884cc4557dae9d2ca64911f9effc666a8d5ef4191eb",
+    "0064_drop_today_summary.sql": "cda506af3cb5e46591752cd16cec8c638bbf685e44bd3e95b169ae8cc7a9ed4a",
+    "0065_operator_revision.sql": "7a6412b96e599300b97263bfb1653fe4eecbb3df8fe70f253fd91e026421737c",
+    "0066_summary_without_comment.sql": "e213c6b5397935a559ef8ebec8cbd55f9786d7db82062d884b8c34f2e0316f72",
+    "0067_leftovers_with_drinks.sql": "b36523fbc8bfb93109f5b2ef8e3d0d6011fc4c78b910cc49c54c8e34494c6a8e",
+    "0068_leftovers_again.sql": "a0df07d9cf93b9c290b3808764a46887debb68499361df2c247ccba956a99457",
+    "0069_upload_failures.sql": "8db1476aa448b8f91a38db09bf41f4ae58d9cd01a59e40f7c7bc8fed2898deef",
+    "0070_realtime_scope.sql": "69efcf3d99623384e5e1201938e8bf2eb31e9a34abf15e0c66d44cd8f6db1e97",
+    "0071_job_retention.sql": "af1f670c1a45263e8f33b25c9ed45aa0f89142ac326b03bc8cc20fb2e8cceb44",
+    "0072_trace_retention.sql": "2562a84a2aa9c68d7950383eb8767e3cdc25dccc8207a6788de46cdffa3e0d8b",
+    "0073_cron_run_retention.sql": "ee6db7f561efc51aef4f938dc37d3484f79028a2d135a5e00d1f323843acfaf4",
+    "0074_soft_discard.sql": "a1374d47e6b6d48381aec00e09106384629aae3d80b267be40e53c10dd312866",
+    "0075_food_post_gtin.sql": "e3e345ee1aa246d21a58db94a0e54a62a03b9b8d0175ea3468581f1a84b33703",
+    "0076_summary_gap_refresh.sql": "8a61d9c581091d034cd8c6f8f713e14c4e2d1cd0ed3a1f782e5bb9cf6347a821",
+    "0077_freeze_reports.sql": "0a35453917b99c4fcf1fbaca1da1807c9b51911f4fd3d44184a1149e3c30953f",
+    "0089_stale_state_pt409.sql": "c21116adabc7cde3c8d1b6cbd6fd276f2b7ed2b9dcf1d1105d82407c679d9fac",
+    "0081_single_nutrition_format.sql": "951d212deaae9bc7bc414d95919df92e83665251f232c570c5dfbc7386d02f01",
+    "0082_atomic_capture_zones.sql": "ba1432f4e0b79cc10c5311cda7ae37df7d0c54772fcca77b6b51bccd4e8e9e4b",
+    "0084_structured_comment_messages.sql": "7ac09f7c4a52fbe0e7915a444672c8a4d430dd0863489dfde769e4b58510367b",
+    "0085_mext_food_reference.sql": "012d5c52b078615a0dc07e92ce6ccb2149c3be23129b346457bf6786a444612e",
+    "0086_mext_trace_reference.sql": "ea7ca5164a0879028274eb7c762da97d626a8704dff51c228785c8feef2ed2c0",
+    "0087_item_record_description.sql": "0341aa4f457b99964732c1fee9ab9749cc2d6f8f5b95a7e698941736df370954",
+    "0088_unknown_item_caffeine.sql": "ac03d32d8e3ad5287a8c0f9ae2921065a03a5a12a516151309ce11c3cb412370",
+    "0090_nutrition_resolution_facts.sql": "607a395a0bd1b2693094b236e1982327bdcf4f16f5680ed8ec97640ab7f054d6",
+    "0091_daily_retention.sql": "139ab42b264219cd215c9370cea2c46ed89826322482c2029ff57434e3f602d5",
+    "0092_remove_food_photo.sql": "d96604e3db27310cec1c8ca3ceb6ae65d28b75af5b0cb3ac31e18bd1f3f2ca29",
+    "0093_saved_meals_server_writes.sql": "aa1845c6396618cce5c0711b823df1a147791a535603212aac385ff73e9ce55d",
+    "0094_follow_visibility.sql": "cc49450aa7fbb878946f9aa063db9172dc20e3c23bf67413f0b2775f0c35b471",
+    "0095_removal_identification_facts.sql": "088511305074be2d51f6da436a4bcf814e53a81f7f5d5c177844ea30c371806c",
+    "0097_unknown_item_alcohol.sql": "bf28588061bba6c7b3872b0671bc9f6cb74ea4f36e51abbc865cb4835783261c",
+    "0098_hourly_model_call_retention.sql": "1fcd4122f533e1768abf90729e2aa421e5b8bf4e17504dd5783127e6c9cc6860",
+    "0100_profile_owner_role_guard.sql": "3872360442cf7afac158ce8087929322c222050f9dfb3f5a7b0011bae00aa885",
+    "0102_public_meals.sql": "e6bcec0d7139ebc1e0019f9d4c9c80aba238e4a6181e0c680548c967edc43468",
+    "0103_saved_copy_repair.sql": "7e46d096e0267b7a7b2044c72bc60681c5d2a539f95894f5f716c0b13c66c750",
+    "0104_admin_people.sql": "a163720da82b6c78a034e033d291d7910743e138a59ce057d2ccf0813545eaaa",
+    "0105_admin_error_summaries.sql": "8579f8771765d713892d9e38603210a27d6474756ca8f8547c4d908df246e97f",
+    "0106_hot_pot_rematch.sql": "f9d1ec9494dfc608890c0056c73ab30edf53a9b7b8a8846924bfead9b434eb17",
+    "0107_structured_current_publication.sql": "c136230819945e3cd07886fb6cb6cfd0a2f1ebdb252a553b3e6a56dabcaf685d",
+    "0108_photo_mirror_readiness.sql": "4d21e62224ead5ddaf3fa2fff1411ced77680c0a5f70391fa6cab4b51af2f1b8",
+    "0109_verified_media_copies.sql": "3a832677efc5a2c3b59bca85a77cbe08b3eb68de8a55f0f26d2f96d624a65b17",
+    "0110_recompute_quantity_nutrition.sql": "07f685b4a92688fefe154feb58038bb9458c1e2009927f166369b6626ed90fac",
+    "0111_version_public_photo_urls.sql": "032354d72448aee0a6662805d5c80569da985608ba78605e2d9cf444b06b1010",
+    "0112_profile_display_names.sql": "4ddd680b4af6b55b5c5e59fe945717307d128b84107718b8e3f42b6e99d171e5",
+    "0113_public_front_page.sql": "6a0f541234fbd3229cc0d6078303a7bc245ac8a047a6aae30383d2219d3a05b6",
+    "0114_new_profile_public_default.sql": "7accc98becd88d4b5ad96319aa246cdb75479853aca2670ba75a6fad68164a31",
+    "0115_anonymous_first_meal_caps.sql": "76b7b1b076a568986d09a2ddcbe3e0a90bf79db366d5545aaa17d22943245fc0",
+    "0116_meal_reports.sql": "06f122353608fde29bc4b1e2203dc7d224e37a54698c6a008fd103b7278a3849",
+    "0117_anonymous_expiry.sql": "8d0afa939b8e6858d0dc70c946624e47b196c11ff95fb0d62b89129fde95581c",
+    "0118_anonymous_expiry_progress.sql": "673ba1f8af10564cc773874f8fd078e535edadd4594420ee751c0f58c1ce625f"
+  },
+  "effectiveFunctionCount": 217,
+  "effectiveDirectWriterCount": 16,
+  "effectiveDirectInsertSites": 16,
+  "historicalWriterDefinitionCount": 72,
+  "writers": [
+    {
+      "signature": "public.apply_post_remainder(uuid,uuid,uuid,uuid[],jsonb,jsonb)",
+      "name": "public.apply_post_remainder",
+      "arguments": [
+        "uuid",
+        "uuid",
+        "uuid",
+        "uuid[]",
+        "jsonb",
+        "jsonb"
+      ],
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 348,
+      "bodyLine": 353,
+      "bodySha256": "82f8cdfcc5db48d84cb19b49c92f49f14b0eb1c373bdd22e1fe7a00b7d59b9c4",
+      "inserts": [
+        {
+          "line": 375,
+          "columns": [
+            "post_item_id",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fibre_g",
+            "sugar_g",
+            "sodium_mg",
+            "micronutrients",
+            "source_ref",
+            "food_category",
+            "record_description",
+            "record_data_type",
+            "resolution"
+          ],
+          "form": "explicit-columns"
+        }
+      ],
+      "body": "\ndeclare actual uuid[]; j public.jobs; v jsonb; old public.post_items; new_id uuid; n jsonb; old_kcal numeric;\nbegin\n perform 1 from public.posts where id=p_post_id for update;\n if not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Not-eaten job no longer owns this meal' using errcode='PT409';end if;\n select * into j from public.jobs where id=p_job_id and post_id=p_post_id and kind='remainder' and status='running' for update;\n if not found then raise exception 'Not-eaten job not found' using errcode='42501';end if;\n if coalesce((j.payload->>'remainder_applied')::boolean,false) then return true;end if;\n if j.payload->>'remainder_photo_id' is distinct from p_photo_id::text then raise exception 'Leftovers job photo changed' using errcode='PT409';end if;\n if not exists(select 1 from public.post_media where id=p_photo_id and post_id=p_post_id and kind='photo' and not_eaten) then raise exception 'Not-eaten photo changed' using errcode='PT409';end if;\n select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;\n if actual is distinct from (select array_agg(x order by x) from unnest(p_expected) x) then raise exception 'Meal items changed during the not-eaten estimate' using errcode='PT409';end if;\n if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items)<>cardinality(p_expected) or p_message is null or octet_length(p_message::text)>100000 then raise exception 'Invalid not-eaten revision' using errcode='22023';end if;\n if (select count(distinct value->>'old_id') from jsonb_array_elements(p_items))<>cardinality(p_expected) then raise exception 'Duplicate not-eaten item' using errcode='22023';end if;\n for v in select value from jsonb_array_elements(p_items) loop\n  select * into old from public.current_post_items where id=(v->>'old_id')::uuid and post_id=p_post_id;\n  if not found or not (old.id=any(p_expected)) or (v->>'portion_grams')::numeric<0 or (v->>'not_eaten_grams')::numeric<coalesce(old.not_eaten_grams,0) or (v->>'portion_grams')::numeric+(v->>'not_eaten_grams')::numeric is distinct from old.portion_grams+coalesce(old.not_eaten_grams,0) then raise exception 'Invalid consumed difference' using errcode='22023';end if;\n  select calories into old_kcal from public.item_nutrition where post_item_id=old.id;\n  update public.post_items set superseded_at=clock_timestamp() where id=old.id;\n  insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,confidence,source,supersedes,gtin,not_eaten_grams,not_eaten_calories,count_text,not_eaten_count_text)\n   values(p_post_id,old.name,v->>'portion_text',(v->>'portion_grams')::numeric,old.box,old.mask_path,old.confidence,'model',old.id,old.gtin,(v->>'not_eaten_grams')::integer,case when v ? 'not_eaten_calories' then (v->>'not_eaten_calories')::numeric when coalesce(old.not_eaten_grams,0)>0 and old.not_eaten_calories is null then null when old.portion_grams>0 and old_kcal is not null then coalesce(old.not_eaten_calories,0)+old_kcal*((v->>'not_eaten_grams')::numeric-coalesce(old.not_eaten_grams,0))/old.portion_grams else old.not_eaten_calories end,v->>'count_text',v->>'not_eaten_count_text') returning id into new_id;\n  n:=v->'nutrition';\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  select new_id,(n->>'calories')::numeric,(n->>'protein_g')::numeric,(n->>'carbs_g')::numeric,(n->>'fat_g')::numeric,(n->>'fibre_g')::numeric,(n->>'sugar_g')::numeric,(n->>'sodium_mg')::numeric,coalesce(n->'micronutrients','[]'::jsonb),n->>'source_ref',n->>'food_category',\n   case when record_source.post_item_id is not null then record_source.record_description else n->>'record_description' end,\n   case when record_source.post_item_id is not null then record_source.record_data_type else n->>'record_data_type' end,\n   coalesce(nullif(n->'resolution','null'::jsonb),record_source.resolution)\n  from (select 1) as one_row left join public.item_nutrition record_source\n    on record_source.post_item_id=old.id and record_source.source_ref=n->>'source_ref';\n end loop;\n perform public.append_meal_summary(p_post_id,p_message);\n update public.jobs set payload=payload||jsonb_build_object('remainder_applied',true,'leftover_items',p_items,'leftover_message',p_message) where id=p_job_id;\n return true;\nend ",
+      "securityDefiner": true,
+      "searchPathDeclared": true,
+      "factsMode": "prior-record-preserving",
+      "drinkFactColumns": [
+        "food_category",
+        "micronutrients",
+        "resolution"
+      ],
+      "callerOwnedItemFields": [
+        "name",
+        "portion_grams",
+        "portion_text"
+      ],
+      "copiesSnapshotSheetIntake": false,
+      "effectiveSqlCallers": [],
+      "applicationReferences": [
+        {
+          "file": "src/lib/worker/jobs/remainder.ts",
+          "line": 33
+        }
+      ],
+      "nutrientColumns": [
+        "calories",
+        "carbs_g",
+        "fat_g",
+        "fibre_g",
+        "food_category",
+        "micronutrients",
+        "post_item_id",
+        "protein_g",
+        "record_data_type",
+        "record_description",
+        "resolution",
+        "sodium_mg",
+        "source_ref",
+        "sugar_g"
+      ]
+    },
+    {
+      "signature": "public.apply_post_remainder(uuid,uuid,uuid,uuid[],jsonb,text)",
+      "name": "public.apply_post_remainder",
+      "arguments": [
+        "uuid",
+        "uuid",
+        "uuid",
+        "uuid[]",
+        "jsonb",
+        "text"
+      ],
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 259,
+      "bodyLine": 264,
+      "bodySha256": "c69adf9e7ae58f87a8991f91c9977a7f966c106781ba13777e69373ca3617fce",
+      "inserts": [
+        {
+          "line": 286,
+          "columns": [
+            "post_item_id",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fibre_g",
+            "sugar_g",
+            "sodium_mg",
+            "micronutrients",
+            "source_ref",
+            "food_category",
+            "record_description",
+            "record_data_type",
+            "resolution"
+          ],
+          "form": "explicit-columns"
+        }
+      ],
+      "body": "\ndeclare actual uuid[]; j public.jobs; v jsonb; old public.post_items; new_id uuid; n jsonb; old_kcal numeric;\nbegin\n perform 1 from public.posts where id=p_post_id for update;\n if not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Not-eaten job no longer owns this meal' using errcode='PT409';end if;\n select * into j from public.jobs where id=p_job_id and post_id=p_post_id and kind='remainder' and status='running' for update;\n if not found then raise exception 'Not-eaten job not found' using errcode='42501';end if;\n if coalesce((j.payload->>'remainder_applied')::boolean,false) then return true;end if;\n if j.payload->>'remainder_photo_id' is distinct from p_photo_id::text then raise exception 'Leftovers job photo changed' using errcode='PT409';end if;\n if not exists(select 1 from public.post_media where id=p_photo_id and post_id=p_post_id and kind='photo' and not_eaten) then raise exception 'Not-eaten photo changed' using errcode='PT409';end if;\n select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;\n if actual is distinct from (select array_agg(x order by x) from unnest(p_expected) x) then raise exception 'Meal items changed during the not-eaten estimate' using errcode='PT409';end if;\n if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items)<>cardinality(p_expected) or p_reply is null or length(p_reply)>4000 then raise exception 'Invalid not-eaten revision' using errcode='22023';end if;\n if (select count(distinct value->>'old_id') from jsonb_array_elements(p_items))<>cardinality(p_expected) then raise exception 'Duplicate not-eaten item' using errcode='22023';end if;\n for v in select value from jsonb_array_elements(p_items) loop\n  select * into old from public.current_post_items where id=(v->>'old_id')::uuid and post_id=p_post_id;\n  if not found or not (old.id=any(p_expected)) or (v->>'portion_grams')::numeric<0 or (v->>'not_eaten_grams')::numeric<coalesce(old.not_eaten_grams,0) or (v->>'portion_grams')::numeric+(v->>'not_eaten_grams')::numeric is distinct from old.portion_grams+coalesce(old.not_eaten_grams,0) then raise exception 'Invalid consumed difference' using errcode='22023';end if;\n  select calories into old_kcal from public.item_nutrition where post_item_id=old.id;\n  update public.post_items set superseded_at=clock_timestamp() where id=old.id;\n  insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,confidence,source,supersedes,gtin,not_eaten_grams,not_eaten_calories,count_text,not_eaten_count_text)\n   values(p_post_id,old.name,v->>'portion_text',(v->>'portion_grams')::numeric,old.box,old.mask_path,old.confidence,'model',old.id,old.gtin,(v->>'not_eaten_grams')::integer,case when v ? 'not_eaten_calories' then (v->>'not_eaten_calories')::numeric when coalesce(old.not_eaten_grams,0)>0 and old.not_eaten_calories is null then null when old.portion_grams>0 and old_kcal is not null then coalesce(old.not_eaten_calories,0)+old_kcal*((v->>'not_eaten_grams')::numeric-coalesce(old.not_eaten_grams,0))/old.portion_grams else old.not_eaten_calories end,v->>'count_text',v->>'not_eaten_count_text') returning id into new_id;\n  n:=v->'nutrition';\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  select new_id,(n->>'calories')::numeric,(n->>'protein_g')::numeric,(n->>'carbs_g')::numeric,(n->>'fat_g')::numeric,(n->>'fibre_g')::numeric,(n->>'sugar_g')::numeric,(n->>'sodium_mg')::numeric,coalesce(n->'micronutrients','[]'::jsonb),n->>'source_ref',n->>'food_category',\n   case when record_source.post_item_id is not null then record_source.record_description else n->>'record_description' end,\n   case when record_source.post_item_id is not null then record_source.record_data_type else n->>'record_data_type' end,\n   coalesce(nullif(n->'resolution','null'::jsonb),record_source.resolution)\n  from (select 1) as one_row left join public.item_nutrition record_source\n    on record_source.post_item_id=old.id and record_source.source_ref=n->>'source_ref';\n end loop;\n insert into public.post_comments(post_id,author,body) values(p_post_id,'model',p_reply);\n update public.jobs set payload=payload||jsonb_build_object('remainder_applied',true,'leftover_items',p_items,'leftover_reply',p_reply) where id=p_job_id;\n return true;\nend ",
+      "securityDefiner": true,
+      "searchPathDeclared": true,
+      "factsMode": "prior-record-preserving",
+      "drinkFactColumns": [
+        "food_category",
+        "micronutrients",
+        "resolution"
+      ],
+      "callerOwnedItemFields": [
+        "name",
+        "portion_grams",
+        "portion_text"
+      ],
+      "copiesSnapshotSheetIntake": false,
+      "effectiveSqlCallers": [],
+      "applicationReferences": [
+        {
+          "file": "src/lib/worker/jobs/remainder.ts",
+          "line": 33
+        }
+      ],
+      "nutrientColumns": [
+        "calories",
+        "carbs_g",
+        "fat_g",
+        "fibre_g",
+        "food_category",
+        "micronutrients",
+        "post_item_id",
+        "protein_g",
+        "record_data_type",
+        "record_description",
+        "resolution",
+        "sodium_mg",
+        "source_ref",
+        "sugar_g"
+      ]
+    },
+    {
+      "signature": "public.copy_owned_post(uuid,timestamptz)",
+      "name": "public.copy_owned_post",
+      "arguments": [
+        "uuid",
+        "timestamptz"
+      ],
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 224,
+      "bodyLine": 229,
+      "bodySha256": "d4f65a1330fdbfee7fc44bc5b6924ef314c6eb85a484f3590a2db61b3cd80e40",
+      "inserts": [
+        {
+          "line": 240,
+          "columns": [
+            "post_item_id",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fibre_g",
+            "sugar_g",
+            "sodium_mg",
+            "micronutrients",
+            "source_ref",
+            "food_category",
+            "record_description",
+            "record_data_type",
+            "resolution"
+          ],
+          "form": "explicit-columns"
+        }
+      ],
+      "body": "\ndeclare v_source public.posts; v_copy uuid; v_item uuid; v_row record;\nbegin\n if p_eaten_at is null or p_eaten_at>now()+interval '5 minutes' then raise exception 'Invalid time eaten' using errcode='22023'; end if;\n select * into v_source from public.posts where id=p_post_id and user_id=auth.uid() and status='ready' for update;\n if not found then raise exception 'Meal not found' using errcode='42501'; end if;\n if not exists(select 1 from public.current_post_items where post_id=p_post_id) then raise exception 'No meal items to copy' using errcode='22023'; end if;\n insert into public.posts(user_id,caption,eaten_at,status,analysis_initialized_at,source_post_id)\n values(auth.uid(),v_source.caption,p_eaten_at,'ready',clock_timestamp(),p_post_id) returning id into v_copy;\n for v_row in select i.name,i.portion_grams,i.portion_text,n.* from public.current_post_items i left join public.item_nutrition n on n.post_item_id=i.id where i.post_id=p_post_id order by i.created_at,i.id loop\n  insert into public.post_items(post_id,name,portion_grams,portion_text,source) values(v_copy,v_row.name,v_row.portion_grams,v_row.portion_text,'user') returning id into v_item;\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  values (v_item,v_row.calories,v_row.protein_g,v_row.carbs_g,v_row.fat_g,v_row.fibre_g,v_row.sugar_g,v_row.sodium_mg,v_row.micronutrients,v_row.source_ref,v_row.food_category,\n   v_row.record_description, v_row.record_data_type,\n   v_row.resolution || jsonb_build_object('source','copied'));\n end loop;\n insert into public.intake_logs(user_id,kind,amount,ml,label,post_id,logged_at)\n select auth.uid(),kind,amount,ml,label,v_copy,p_eaten_at from public.intake_logs where post_id=p_post_id and user_id=auth.uid() and source='sheet';\n update public.saved_meals set last_logged_at=clock_timestamp() where user_id=auth.uid() and source_post_id=p_post_id;\n -- A retryable hydration/card repair is committed with the copy. Losing the\n -- following HTTP response or sync call cannot strand a successful meal copy.\n if not exists(select 1 from public.intake_logs where post_id=v_copy and source='sheet') then\n  insert into public.jobs(post_id,kind,priority,status,payload)\n  values(v_copy,'recompute',100,'queued','{\"reason\":\"drink_sync\"}'::jsonb);\n end if;\n return v_copy;\nend ",
+      "securityDefiner": true,
+      "searchPathDeclared": true,
+      "factsMode": "copied-current-record",
+      "drinkFactColumns": [
+        "food_category",
+        "micronutrients",
+        "resolution"
+      ],
+      "callerOwnedItemFields": [
+        "name",
+        "portion_grams",
+        "portion_text"
+      ],
+      "copiesSnapshotSheetIntake": false,
+      "effectiveSqlCallers": [
+        {
+          "signature": "public.log_post_again(uuid,timestamptz)",
+          "file": "supabase/migrations/0026_saved_meals.sql",
+          "line": 79
+        },
+        {
+          "signature": "public.publish_copy_operation(uuid,uuid,boolean,timestamptz)",
+          "file": "supabase/migrations/0044_copy_post_operations.sql",
+          "line": 19
+        },
+        {
+          "signature": "public.publish_copy_operation(uuid,uuid,boolean,timestamptz,text)",
+          "file": "supabase/migrations/0082_atomic_capture_zones.sql",
+          "line": 130
+        }
+      ],
+      "applicationReferences": [],
+      "nutrientColumns": [
+        "calories",
+        "carbs_g",
+        "fat_g",
+        "fibre_g",
+        "food_category",
+        "micronutrients",
+        "post_item_id",
+        "protein_g",
+        "record_data_type",
+        "record_description",
+        "resolution",
+        "sodium_mg",
+        "source_ref",
+        "sugar_g"
+      ]
+    },
+    {
+      "signature": "public.copy_owned_saved_meal(uuid,timestamptz)",
+      "name": "public.copy_owned_saved_meal",
+      "arguments": [
+        "uuid",
+        "timestamptz"
+      ],
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 760,
+      "bodyLine": 765,
+      "bodySha256": "c61b6dd0cca9e61f7a7c5565811eb7c7e27b27f127f82c2b0ff2def41bc3129c",
+      "inserts": [
+        {
+          "line": 777,
+          "columns": [
+            "post_item_id",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fibre_g",
+            "sugar_g",
+            "sodium_mg",
+            "micronutrients",
+            "source_ref",
+            "food_category",
+            "record_description",
+            "record_data_type",
+            "resolution"
+          ],
+          "form": "explicit-columns"
+        }
+      ],
+      "body": "\ndeclare v_saved public.saved_meals; v_post uuid; v_item uuid; v_row jsonb; v_n jsonb;\nbegin\n if p_eaten_at is null or p_eaten_at>now()+interval '5 minutes' then raise exception 'Invalid time eaten' using errcode='22023'; end if;\n select * into v_saved from public.saved_meals where id=p_id and user_id=auth.uid() for update;\n if not found then raise exception 'Saved meal not found' using errcode='42501'; end if;\n insert into public.posts(user_id,caption,eaten_at,status,analysis_initialized_at,source_post_id)\n values(auth.uid(),v_saved.name,p_eaten_at,'ready',clock_timestamp(),v_saved.source_post_id) returning id into v_post;\n for v_row in select value from jsonb_array_elements(v_saved.items) loop\n  insert into public.post_items(post_id,name,portion_grams,portion_text,source)\n  values(v_post,v_row->>'name',(v_row->>'portion_grams')::numeric,v_row->>'portion_text','user') returning id into v_item;\n  v_n:=v_row->'nutrition';\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  values (v_item,(v_n->>'calories')::numeric,(v_n->>'protein_g')::numeric,(v_n->>'carbs_g')::numeric,(v_n->>'fat_g')::numeric,(v_n->>'fibre_g')::numeric,(v_n->>'sugar_g')::numeric,(v_n->>'sodium_mg')::numeric,coalesce(v_n->'micronutrients','[]'::jsonb),v_n->>'source_ref',v_n->>'food_category',\n   v_n->>'record_description', v_n->>'record_data_type',\n   nullif(v_n->'resolution','null'::jsonb) || jsonb_build_object('source','copied'));\n end loop;\n -- Restore authoritative sheet intake even after the source post was deleted.\n insert into public.intake_logs(user_id,kind,amount,ml,label,post_id,logged_at)\n select auth.uid(),value->>'kind',(value->>'amount')::integer,(value->>'ml')::integer,value->>'label',v_post,p_eaten_at\n from jsonb_array_elements(v_saved.drinks) where value->>'source'='sheet';\n update public.saved_meals set last_logged_at=clock_timestamp() where id=p_id;\n -- A retryable hydration/card repair is committed with the copy. Losing the\n -- following HTTP response or sync call cannot strand a successful meal copy.\n if not exists(select 1 from public.intake_logs where post_id=v_post and source='sheet') then\n  insert into public.jobs(post_id,kind,priority,status,payload)\n  values(v_post,'recompute',100,'queued','{\"reason\":\"drink_sync\"}'::jsonb);\n end if;\n return v_post;\nend ",
+      "securityDefiner": true,
+      "searchPathDeclared": true,
+      "factsMode": "saved-snapshot",
+      "drinkFactColumns": [
+        "food_category",
+        "micronutrients",
+        "resolution"
+      ],
+      "callerOwnedItemFields": [
+        "name",
+        "portion_grams",
+        "portion_text"
+      ],
+      "copiesSnapshotSheetIntake": true,
+      "effectiveSqlCallers": [
+        {
+          "signature": "public.log_saved_meal(uuid,timestamptz)",
+          "file": "supabase/migrations/0026_saved_meals.sql",
+          "line": 73
+        },
+        {
+          "signature": "public.publish_copy_operation(uuid,uuid,boolean,timestamptz)",
+          "file": "supabase/migrations/0044_copy_post_operations.sql",
+          "line": 19
+        },
+        {
+          "signature": "public.publish_copy_operation(uuid,uuid,boolean,timestamptz,text)",
+          "file": "supabase/migrations/0082_atomic_capture_zones.sql",
+          "line": 130
+        }
+      ],
+      "applicationReferences": [],
+      "nutrientColumns": [
+        "calories",
+        "carbs_g",
+        "fat_g",
+        "fibre_g",
+        "food_category",
+        "micronutrients",
+        "post_item_id",
+        "protein_g",
+        "record_data_type",
+        "record_description",
+        "resolution",
+        "sodium_mg",
+        "source_ref",
+        "sugar_g"
+      ]
+    },
+    {
+      "signature": "public.correct_barcode_item(uuid,uuid,text,text,numeric,text,jsonb)",
+      "name": "public.correct_barcode_item",
+      "arguments": [
+        "uuid",
+        "uuid",
+        "text",
+        "text",
+        "numeric",
+        "text",
+        "jsonb"
+      ],
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 827,
+      "bodyLine": 832,
+      "bodySha256": "0ba28e85112c062af0f5242315fdc48e9fb82f76ee36900b8c2aef50f3fd6cc2",
+      "inserts": [
+        {
+          "line": 843,
+          "columns": [
+            "post_item_id",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fibre_g",
+            "sugar_g",
+            "sodium_mg",
+            "micronutrients",
+            "source_ref",
+            "food_category",
+            "record_description",
+            "record_data_type",
+            "resolution"
+          ],
+          "form": "explicit-columns"
+        }
+      ],
+      "body": "\ndeclare old public.post_items; fresh uuid;\nbegin\n perform 1 from public.posts where id=p_post and user_id=p_user and analysis_initialized_at is not null for update;\n if not found then raise exception 'Post not found' using errcode='42501'; end if;\n select * into old from public.post_items where post_id=p_post and superseded_at is null and gtin=p_gtin for update;\n if not found then raise exception 'Product changed' using errcode='PT409'; end if;\n if p_unit not in ('g','ml') or p_amount is null or p_amount<=0 or p_amount>100000 or char_length(p_name) not between 1 and 80 then raise exception 'Invalid product' using errcode='22023'; end if;\n update public.post_items set superseded_at=now() where id=old.id;\n insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,confidence,source,supersedes,gtin)\n values(p_post,p_name,trim_scale(p_amount)::text||' '||p_unit,case when p_unit='g' then p_amount else null end,old.box,old.mask_path,old.confidence,'user',old.id,p_gtin) returning id into fresh;\n insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  values (fresh,(p_nutrition->>'calories')::numeric,(p_nutrition->>'protein_g')::numeric,(p_nutrition->>'carbs_g')::numeric,(p_nutrition->>'fat_g')::numeric,(p_nutrition->>'fibre_g')::numeric,(p_nutrition->>'sugar_g')::numeric,(p_nutrition->>'sodium_mg')::numeric,coalesce(p_nutrition->'micronutrients','[]'),p_nutrition->>'source_ref',p_nutrition->>'food_category',\n   p_nutrition->>'record_description', p_nutrition->>'record_data_type',\n   nullif(p_nutrition->'resolution','null'::jsonb));\n update public.posts set status='queued',fail_reason=null where id=p_post;\n insert into public.jobs(post_id,kind,priority,status) select p_post,'recompute',100,'queued' where not exists(select 1 from public.jobs where post_id=p_post and kind='recompute' and status='queued');\n insert into public.post_comments(post_id,author,body) values(p_post,'model','Product corrected to '||p_name||'.');\n return fresh;\nend ",
+      "securityDefiner": true,
+      "searchPathDeclared": true,
+      "factsMode": "supplied-nutrition",
+      "drinkFactColumns": [
+        "food_category",
+        "micronutrients",
+        "resolution"
+      ],
+      "callerOwnedItemFields": [
+        "name",
+        "portion_grams",
+        "portion_text"
+      ],
+      "copiesSnapshotSheetIntake": false,
+      "effectiveSqlCallers": [],
+      "applicationReferences": [
+        {
+          "file": "src/app/api/posts/[id]/items/route.ts",
+          "line": 37
+        }
+      ],
+      "nutrientColumns": [
+        "calories",
+        "carbs_g",
+        "fat_g",
+        "fibre_g",
+        "food_category",
+        "micronutrients",
+        "post_item_id",
+        "protein_g",
+        "record_data_type",
+        "record_description",
+        "resolution",
+        "sodium_mg",
+        "source_ref",
+        "sugar_g"
+      ]
+    },
+    {
+      "signature": "public.correct_barcode_item(uuid,uuid,text,text,numeric,text,jsonb,jsonb)",
+      "name": "public.correct_barcode_item",
+      "arguments": [
+        "uuid",
+        "uuid",
+        "text",
+        "text",
+        "numeric",
+        "text",
+        "jsonb",
+        "jsonb"
+      ],
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 798,
+      "bodyLine": 803,
+      "bodySha256": "6e62b8061640da7d44e7966446aa8bc81c8267aa28fb6cc2ff5b490d79795e53",
+      "inserts": [
+        {
+          "line": 814,
+          "columns": [
+            "post_item_id",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fibre_g",
+            "sugar_g",
+            "sodium_mg",
+            "micronutrients",
+            "source_ref",
+            "food_category",
+            "record_description",
+            "record_data_type",
+            "resolution"
+          ],
+          "form": "explicit-columns"
+        }
+      ],
+      "body": "\ndeclare old public.post_items; fresh uuid;\nbegin\n perform 1 from public.posts where id=p_post and user_id=p_user and analysis_initialized_at is not null for update;\n if not found then raise exception 'Post not found' using errcode='42501'; end if;\n select * into old from public.post_items where post_id=p_post and superseded_at is null and gtin=p_gtin for update;\n if not found then raise exception 'Product changed' using errcode='PT409'; end if;\n if p_unit not in ('g','ml') or p_amount is null or p_amount<=0 or p_amount>100000 or char_length(p_name) not between 1 and 80 then raise exception 'Invalid product' using errcode='22023'; end if;\n update public.post_items set superseded_at=now() where id=old.id;\n insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,confidence,source,supersedes,gtin)\n values(p_post,p_name,trim_scale(p_amount)::text||' '||p_unit,case when p_unit='g' then p_amount else null end,old.box,old.mask_path,old.confidence,'user',old.id,p_gtin) returning id into fresh;\n insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  values (fresh,(p_nutrition->>'calories')::numeric,(p_nutrition->>'protein_g')::numeric,(p_nutrition->>'carbs_g')::numeric,(p_nutrition->>'fat_g')::numeric,(p_nutrition->>'fibre_g')::numeric,(p_nutrition->>'sugar_g')::numeric,(p_nutrition->>'sodium_mg')::numeric,coalesce(p_nutrition->'micronutrients','[]'),p_nutrition->>'source_ref',p_nutrition->>'food_category',\n   p_nutrition->>'record_description', p_nutrition->>'record_data_type',\n   nullif(p_nutrition->'resolution','null'::jsonb));\n update public.posts set status='queued',fail_reason=null where id=p_post;\n insert into public.jobs(post_id,kind,priority,status) select p_post,'recompute',100,'queued' where not exists(select 1 from public.jobs where post_id=p_post and kind='recompute' and status='queued');\n if p_message->>'code' is distinct from 'productCorrected' or p_message#>>'{values,name}' is distinct from p_name then raise exception 'Invalid product note' using errcode='22023';end if;\n insert into public.post_comments(post_id,author,message) values(p_post,'model',p_message);\n return fresh;\nend ",
+      "securityDefiner": true,
+      "searchPathDeclared": true,
+      "factsMode": "supplied-nutrition",
+      "drinkFactColumns": [
+        "food_category",
+        "micronutrients",
+        "resolution"
+      ],
+      "callerOwnedItemFields": [
+        "name",
+        "portion_grams",
+        "portion_text"
+      ],
+      "copiesSnapshotSheetIntake": false,
+      "effectiveSqlCallers": [],
+      "applicationReferences": [
+        {
+          "file": "src/app/api/posts/[id]/items/route.ts",
+          "line": 37
+        }
+      ],
+      "nutrientColumns": [
+        "calories",
+        "carbs_g",
+        "fat_g",
+        "fibre_g",
+        "food_category",
+        "micronutrients",
+        "post_item_id",
+        "protein_g",
+        "record_data_type",
+        "record_description",
+        "resolution",
+        "sodium_mg",
+        "source_ref",
+        "sugar_g"
+      ]
+    },
+    {
+      "signature": "public.create_food_post(uuid,timestamptz,text,numeric,jsonb,jsonb)",
+      "name": "public.create_food_post",
+      "arguments": [
+        "uuid",
+        "timestamptz",
+        "text",
+        "numeric",
+        "jsonb",
+        "jsonb"
+      ],
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 151,
+      "bodyLine": 156,
+      "bodySha256": "8fe6d630700cfdb46781fe80fe82e5a6737d06d4fd7c13923bcde557dc8ac40e",
+      "inserts": [
+        {
+          "line": 208,
+          "columns": [
+            "post_item_id",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fibre_g",
+            "sugar_g",
+            "sodium_mg",
+            "micronutrients",
+            "source_ref",
+            "food_category",
+            "record_description",
+            "record_data_type",
+            "resolution"
+          ],
+          "form": "explicit-columns"
+        }
+      ],
+      "body": "\ndeclare\n  v_name text := btrim(coalesce(p_name, ''));\n  v_post uuid;\n  v_item uuid;\n  v_cleanup_status text;\n  v_cleanup_due timestamptz;\n  v_unit text := coalesce(p_nutrition->>'portion_unit', 'g');\n  v_portion_text text;\n  v_gtin text := p_nutrition->>'gtin';\nbegin\n  if length(v_name) = 0 or length(v_name) > 160 then raise exception 'Name must contain 1 to 160 characters' using errcode = '22023'; end if;\n  if p_grams is null or p_grams <= 0 or p_grams > 100000 then raise exception 'Portion must be between 0 and 100000 grams' using errcode = '22023'; end if;\n  if p_nutrition is null or jsonb_typeof(p_nutrition) <> 'object' then raise exception 'Nutrition is required' using errcode = '22023'; end if;\n  if v_gtin is not null and v_gtin !~ '^[0-9]{14}$' then raise exception 'Invalid barcode' using errcode = '22023'; end if;\n  if v_unit not in ('g', 'ml', 'serving') then raise exception 'Invalid portion unit' using errcode = '22023'; end if;\n  if p_eaten_at is null or p_eaten_at > now() + interval '5 minutes' then raise exception 'Invalid time eaten' using errcode = '22023'; end if;\n  if not exists (select 1 from public.profiles where id = p_user_id) then raise exception 'User not found' using errcode = '42501'; end if;\n  if p_photo is not null then\n    if jsonb_typeof(p_photo) <> 'object'\n       or coalesce(p_photo->>'path', '') !~ ('^' || p_user_id::text || '/[0-9a-f-]{36}/0[.]jpg$')\n       or coalesce((p_photo->>'width')::int, 0) not between 1 and 4096\n       or coalesce((p_photo->>'height')::int, 0) not between 1 and 4096 then\n      raise exception 'Invalid pack photo' using errcode = '22023';\n    end if;\n    if not exists (select 1 from storage.objects where bucket_id = 'media' and name = p_photo->>'path')\n       or not exists (select 1 from storage.objects where bucket_id = 'media' and name = regexp_replace(p_photo->>'path', '[.]jpg$', '.feed.jpg')) then\n      raise exception 'Pack photo upload is incomplete' using errcode = '22023';\n    end if;\n  end if;\n  if p_photo is not null then\n    perform pg_advisory_xact_lock(hashtextextended(p_photo->>'path', 0));\n    select m.post_id into v_post from public.post_media m join public.posts p on p.id=m.post_id\n      where m.storage_path=p_photo->>'path' and p.user_id=p_user_id limit 1;\n    if found then return v_post; end if;\n    select status,run_after into v_cleanup_status,v_cleanup_due from public.jobs\n      where kind='media_cleanup' and payload->>'owner_id'=p_user_id::text\n        and payload->>'deleted_post_id'=split_part(p_photo->>'path','/',2)\n      for update;\n    if not found or (v_cleanup_status<>'queued' or v_cleanup_due<=clock_timestamp()) then\n      raise exception 'Pack photo expired; choose the photo again' using errcode='22023';\n    end if;\n  end if;\n  v_portion_text := case\n    when v_unit = 'serving' then trim_scale(p_grams)::text || case when p_grams = 1 then ' serving' else ' servings' end\n    else trim_scale(p_grams)::text || ' ' || v_unit\n  end;\n  v_post:=case when p_photo is null then gen_random_uuid() else split_part(p_photo->>'path','/',2)::uuid end;\n  insert into public.posts (id, user_id, caption, eaten_at, status, analysis_initialized_at)\n  values (v_post, p_user_id, v_name, p_eaten_at, 'ready', clock_timestamp());\n  insert into public.post_items (post_id, name, portion_text, portion_grams, source, gtin)\n  values (v_post, v_name, v_portion_text, case when v_unit = 'g' then p_grams else null end, 'user', v_gtin) returning id into v_item;\n  insert into public.item_nutrition(post_item_id, calories, protein_g, carbs_g, fat_g, fibre_g, sugar_g, sodium_mg, micronutrients, source_ref,food_category,record_description,record_data_type,resolution)\n  values (v_item, (p_nutrition->>'calories')::numeric, (p_nutrition->>'protein_g')::numeric, (p_nutrition->>'carbs_g')::numeric,\n    (p_nutrition->>'fat_g')::numeric, (p_nutrition->>'fibre_g')::numeric, (p_nutrition->>'sugar_g')::numeric,\n    (p_nutrition->>'sodium_mg')::numeric, coalesce(p_nutrition->'micronutrients', '[]'::jsonb), p_nutrition->>'source_ref',p_nutrition->>'food_category',\n   p_nutrition->>'record_description', p_nutrition->>'record_data_type',\n   nullif(p_nutrition->'resolution','null'::jsonb));\n  if p_photo is not null then\n    insert into public.post_media(post_id, storage_path, position, width, height, kind)\n    values (v_post, p_photo->>'path', 0, (p_photo->>'width')::int, (p_photo->>'height')::int, 'photo');\n  end if;\n  return v_post;\nend;\n",
+      "securityDefiner": true,
+      "searchPathDeclared": true,
+      "factsMode": "supplied-nutrition",
+      "drinkFactColumns": [
+        "food_category",
+        "micronutrients",
+        "resolution"
+      ],
+      "callerOwnedItemFields": [
+        "name",
+        "portion_grams",
+        "portion_text"
+      ],
+      "copiesSnapshotSheetIntake": false,
+      "effectiveSqlCallers": [
+        {
+          "signature": "public.create_drink_post(uuid,timestamptz,text,integer,text,integer,jsonb)",
+          "file": "supabase/migrations/0037_water_tile_labels.sql",
+          "line": 4
+        },
+        {
+          "signature": "public.publish_food_operation(uuid,uuid,text,timestamptz,text,numeric,jsonb,jsonb,jsonb)",
+          "file": "supabase/migrations/0043_food_post_operations.sql",
+          "line": 14
+        },
+        {
+          "signature": "public.publish_food_operation(uuid,uuid,text,timestamptz,text,numeric,jsonb,text,jsonb,jsonb)",
+          "file": "supabase/migrations/0082_atomic_capture_zones.sql",
+          "line": 23
+        }
+      ],
+      "applicationReferences": [],
+      "nutrientColumns": [
+        "calories",
+        "carbs_g",
+        "fat_g",
+        "fibre_g",
+        "food_category",
+        "micronutrients",
+        "post_item_id",
+        "protein_g",
+        "record_data_type",
+        "record_description",
+        "resolution",
+        "sodium_mg",
+        "source_ref",
+        "sugar_g"
+      ]
+    },
+    {
+      "signature": "public.edit_post_item_with_nutrition(uuid,uuid,text,uuid,text,numeric,jsonb,jsonb)",
+      "name": "public.edit_post_item_with_nutrition",
+      "arguments": [
+        "uuid",
+        "uuid",
+        "text",
+        "uuid",
+        "text",
+        "numeric",
+        "jsonb",
+        "jsonb"
+      ],
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 49,
+      "bodyLine": 54,
+      "bodySha256": "6efb569547beb58b0c6c2db3c3436ddefaca582ffc0fde1b9e9bb22de340fa4d",
+      "inserts": [
+        {
+          "line": 61,
+          "columns": [
+            "post_item_id",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fibre_g",
+            "sugar_g",
+            "sodium_mg",
+            "micronutrients",
+            "source_ref",
+            "food_category",
+            "record_description",
+            "record_data_type",
+            "resolution"
+          ],
+          "form": "explicit-columns"
+        }
+      ],
+      "body": "\ndeclare v_new uuid;\nbegin\n  if p_action = 'remove' or p_nutrition is null or jsonb_typeof(p_nutrition) <> 'object' then\n    raise exception 'Selected food nutrition is required' using errcode = '22023';\n  end if;\n  v_new := public.edit_post_item(p_post_id, p_user_id, p_action, p_item_id, p_name, p_portion_grams, p_box);\n  insert into public.item_nutrition(post_item_id, calories, protein_g, carbs_g, fat_g,\n    fibre_g, sugar_g, sodium_mg, micronutrients, source_ref,food_category,record_description,record_data_type,resolution)\n  values (v_new, (p_nutrition->>'calories')::numeric, (p_nutrition->>'protein_g')::numeric,\n    (p_nutrition->>'carbs_g')::numeric, (p_nutrition->>'fat_g')::numeric,\n    (p_nutrition->>'fibre_g')::numeric, (p_nutrition->>'sugar_g')::numeric,\n    (p_nutrition->>'sodium_mg')::numeric, coalesce(p_nutrition->'micronutrients','[]'::jsonb), p_nutrition->>'source_ref',p_nutrition->>'food_category',\n   p_nutrition->>'record_description', p_nutrition->>'record_data_type',\n   nullif(p_nutrition->'resolution','null'::jsonb));\n  return v_new;\nend;\n",
+      "securityDefiner": true,
+      "searchPathDeclared": true,
+      "factsMode": "supplied-nutrition",
+      "drinkFactColumns": [
+        "food_category",
+        "micronutrients",
+        "resolution"
+      ],
+      "callerOwnedItemFields": [
+        "name",
+        "portion_grams",
+        "portion_text"
+      ],
+      "copiesSnapshotSheetIntake": false,
+      "effectiveSqlCallers": [],
+      "applicationReferences": [
+        {
+          "file": "src/lib/posts/items.ts",
+          "line": 104
+        }
+      ],
+      "nutrientColumns": [
+        "calories",
+        "carbs_g",
+        "fat_g",
+        "fibre_g",
+        "food_category",
+        "micronutrients",
+        "post_item_id",
+        "protein_g",
+        "record_data_type",
+        "record_description",
+        "resolution",
+        "sodium_mg",
+        "source_ref",
+        "sugar_g"
+      ]
+    },
+    {
+      "signature": "public.persist_analysis_initial(uuid,jsonb,jsonb)",
+      "name": "public.persist_analysis_initial",
+      "arguments": [
+        "uuid",
+        "jsonb",
+        "jsonb"
+      ],
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 688,
+      "bodyLine": 693,
+      "bodySha256": "cb1e3f0daa77120819b3310f9707883b126a10cb7e2f3e0b738d41ebd24d24a2",
+      "inserts": [
+        {
+          "line": 732,
+          "columns": [
+            "post_item_id",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fibre_g",
+            "sugar_g",
+            "sodium_mg",
+            "micronutrients",
+            "source_ref",
+            "food_category",
+            "record_description",
+            "record_data_type",
+            "resolution"
+          ],
+          "form": "explicit-columns"
+        }
+      ],
+      "body": "\ndeclare\n  v_item jsonb;\n  v_item_id uuid;\nbegin\n  if p_items is null or jsonb_typeof(p_items) <> 'array' then\n    raise exception 'persist_analysis: items must be an array';\n  end if;\n  if p_message is null then\n    raise exception 'persist_analysis: summary is required';\n  end if;\n\n  -- Serialize retries for this post, including the first-comment check.\n  perform 1 from public.posts where id = p_post_id for update;\n  if not found then\n    raise exception 'persist_analysis: post not found';\n  end if;\n\n  -- Nutrition is deleted by its ON DELETE CASCADE foreign key. Historical\n  -- versions and user/correction replacements must survive an analysis retry.\n  delete from public.post_items\n  where post_id = p_post_id and source = 'model'\n    and supersedes is null and superseded_at is null;\n\n  for v_item in select value from jsonb_array_elements(p_items)\n  loop\n    if jsonb_typeof(v_item) <> 'object'\n      or jsonb_typeof(v_item -> 'nutrition') is distinct from 'object' then\n      raise exception 'persist_analysis: each item requires nutrition';\n    end if;\n\n    insert into public.post_items (\n      post_id, name, portion_text, portion_grams, box, mask_path, confidence, source\n    ) values (\n      p_post_id, v_item ->> 'name', v_item ->> 'portion_text',\n      (v_item ->> 'portion_grams')::numeric, nullif(v_item -> 'box', 'null'::jsonb),\n      v_item ->> 'mask_path', (v_item ->> 'confidence')::numeric, 'model'\n    ) returning id into v_item_id;\n\n    insert into public.item_nutrition(\n      post_item_id, calories, protein_g, carbs_g, fat_g, fibre_g, sugar_g,\n      sodium_mg, micronutrients, source_ref,food_category\n    ,record_description,record_data_type,resolution)\n  values (\n      v_item_id,\n      (v_item #>> '{nutrition,calories}')::numeric,\n      (v_item #>> '{nutrition,protein_g}')::numeric,\n      (v_item #>> '{nutrition,carbs_g}')::numeric,\n      (v_item #>> '{nutrition,fat_g}')::numeric,\n      (v_item #>> '{nutrition,fibre_g}')::numeric,\n      (v_item #>> '{nutrition,sugar_g}')::numeric,\n      (v_item #>> '{nutrition,sodium_mg}')::numeric,\n      coalesce(nullif(v_item #> '{nutrition,micronutrients}', 'null'::jsonb), '[]'::jsonb),\n      v_item #>> '{nutrition,source_ref}', v_item #>> '{nutrition,food_category}'\n    ,\n   v_item#>>'{nutrition,record_description}', v_item#>>'{nutrition,record_data_type}',\n   nullif(v_item#>'{nutrition,resolution}','null'::jsonb));\n  end loop;\n\n  perform public.append_meal_summary(p_post_id,p_message);\n\n  update public.posts set status = 'ready' where id = p_post_id;\nend;\n",
+      "securityDefiner": true,
+      "searchPathDeclared": true,
+      "factsMode": "supplied-nutrition",
+      "drinkFactColumns": [
+        "food_category",
+        "micronutrients",
+        "resolution"
+      ],
+      "callerOwnedItemFields": [
+        "name",
+        "portion_grams",
+        "portion_text"
+      ],
+      "copiesSnapshotSheetIntake": false,
+      "effectiveSqlCallers": [
+        {
+          "signature": "public.persist_analysis(uuid,jsonb,text)",
+          "file": "supabase/migrations/0007_post_items_supersede.sql",
+          "line": 183
+        },
+        {
+          "signature": "public.persist_analysis(uuid,jsonb,jsonb)",
+          "file": "supabase/migrations/0084_structured_comment_messages.sql",
+          "line": 136
+        }
+      ],
+      "applicationReferences": [],
+      "nutrientColumns": [
+        "calories",
+        "carbs_g",
+        "fat_g",
+        "fibre_g",
+        "food_category",
+        "micronutrients",
+        "post_item_id",
+        "protein_g",
+        "record_data_type",
+        "record_description",
+        "resolution",
+        "sodium_mg",
+        "source_ref",
+        "sugar_g"
+      ]
+    },
+    {
+      "signature": "public.persist_correction(uuid,uuid,uuid[],uuid,jsonb,jsonb)",
+      "name": "public.persist_correction",
+      "arguments": [
+        "uuid",
+        "uuid",
+        "uuid[]",
+        "uuid",
+        "jsonb",
+        "jsonb"
+      ],
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 390,
+      "bodyLine": 395,
+      "bodySha256": "479cd0f67a0b99e08aa5d5594e58ce0f3fc82996167050b2a973df78963bb852",
+      "inserts": [
+        {
+          "line": 440,
+          "columns": [
+            "post_item_id",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fibre_g",
+            "sugar_g",
+            "sodium_mg",
+            "micronutrients",
+            "source_ref",
+            "food_category",
+            "record_description",
+            "record_data_type",
+            "resolution"
+          ],
+          "form": "explicit-columns"
+        }
+      ],
+      "body": "\ndeclare expected uuid[]; actual uuid[]; row jsonb; new_id uuid; prior uuid;\n  v_payload jsonb; v_sequence bigint; v_applied uuid[]; v_pending uuid[];\nbegin\n perform 1 from public.posts where id=p_post_id for update;\n if not found then raise exception 'Post missing' using errcode='42501'; end if;\n if not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Correction job no longer owns this meal' using errcode='PT409';end if;\n if exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and coalesce((payload->>'correction_applied')::boolean,false)) then return false; end if;\n if not exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and kind='correct' and status='running') then raise exception 'Correction job missing' using errcode='22023'; end if;\n select payload into v_payload from public.jobs where id=p_job_id;\n select coalesce(max((payload->>'correction_sequence')::bigint),0) into v_sequence\n   from public.jobs where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true';\n if v_payload ? 'correction_from_sequence' and (v_payload->>'correction_from_sequence')::bigint is distinct from v_sequence then\n   raise exception 'Correction progress changed during the model call' using errcode='PT409';\n end if;\n select coalesce(array_agg(distinct value::uuid),array[]::uuid[]) into v_applied\n   from public.jobs j cross join lateral jsonb_array_elements_text(coalesce(j.payload->'correction_pending_ids','[]'::jsonb))\n   where j.post_id=p_post_id and j.kind='correct' and j.payload->>'correction_applied'='true';\n if v_payload ? 'correction_pending_ids' then\n   select array_agg(value::uuid) into v_pending from jsonb_array_elements_text(v_payload->'correction_pending_ids');\n else\n   -- Backward-compatible callers (including the question wrapper) retain the\n   -- six-argument RPC. New workers always record their exact pending set.\n   select array_agg(c.id order by c.created_at,c.id) into v_pending from public.post_comments c\n     join public.post_comments last_comment on last_comment.id=p_through\n     where c.post_id=p_post_id and c.author='user' and (c.created_at,c.id)<=(last_comment.created_at,last_comment.id)\n       and not(c.id=any(v_applied));\n end if;\n if coalesce(cardinality(v_pending),0)=0 or not(p_through=any(v_pending)) or v_pending && v_applied then\n   raise exception 'Correction message range is stale' using errcode='PT409';\n end if;\n if exists(select 1 from unnest(v_pending) as pending(id) where not exists(select 1 from public.post_comments c where c.id=pending.id and c.post_id=p_post_id and c.author='user')) then\n   raise exception 'Correction message does not belong to post' using errcode='22023';\n end if;\n select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;\n select array_agg(id order by id) into expected from unnest(p_expected) id;\n if actual is distinct from expected then raise exception 'Items changed during correction' using errcode='PT409'; end if;\n if not exists(select 1 from public.post_comments where id=p_through and post_id=p_post_id and author='user') then raise exception 'Comment missing' using errcode='22023'; end if;\n if jsonb_typeof(p_items)<>'array' or p_message is null then raise exception 'Invalid correction' using errcode='22023'; end if;\n update public.post_items set superseded_at=now() where post_id=p_post_id and superseded_at is null;\n for row in select value from jsonb_array_elements(p_items) loop\n  prior := nullif(row->>'supersedes','')::uuid;\n  if prior is not null and not (prior=any(coalesce(p_expected,array[]::uuid[]))) then raise exception 'Invalid prior item' using errcode='22023'; end if;\n  insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,source,supersedes)\n  values(p_post_id,row->>'name',row->>'portion_text',(row->>'portion_grams')::numeric,nullif(row->'box','null'::jsonb),row->>'mask_path','model',prior) returning id into new_id;\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  select new_id,(row#>>'{nutrition,calories}')::numeric,(row#>>'{nutrition,protein_g}')::numeric,(row#>>'{nutrition,carbs_g}')::numeric,(row#>>'{nutrition,fat_g}')::numeric,\n   (row#>>'{nutrition,fibre_g}')::numeric,(row#>>'{nutrition,sugar_g}')::numeric,(row#>>'{nutrition,sodium_mg}')::numeric,coalesce(row#>'{nutrition,micronutrients}','[]'::jsonb),row#>>'{nutrition,source_ref}',row#>>'{nutrition,food_category}',\n   case when record_source.post_item_id is not null then record_source.record_description else row#>>'{nutrition,record_description}' end,\n   case when record_source.post_item_id is not null then record_source.record_data_type else row#>>'{nutrition,record_data_type}' end,\n   coalesce(nullif(row#>'{nutrition,resolution}','null'::jsonb),record_source.resolution)\n  from (select 1) as one_row left join public.item_nutrition record_source\n    on record_source.post_item_id=prior and record_source.source_ref=row#>>'{nutrition,source_ref}';\n end loop;\n perform public.append_meal_summary(p_post_id,p_message);\n update public.jobs set payload=payload||jsonb_build_object('correction_applied',true,'correction_sequence',v_sequence+1,\n   'correction_through',p_through,'correction_pending_ids',to_jsonb(v_pending)) where id=p_job_id;\n -- A newly committed correction supersedes an earlier recompute failure.\n -- Idempotent replays return above, so an old completion cannot clear a newer failure.\n update public.posts set status='processing',fail_reason=null where id=p_post_id;\n if exists(select 1 from public.post_comments where post_id=p_post_id and author='user' and not(id=any(v_applied||v_pending))) then\n  insert into public.jobs(post_id,kind,priority,status) select p_post_id,'correct',100,'queued'\n   where not exists(select 1 from public.jobs where post_id=p_post_id and kind='correct' and status='queued');\n  update public.posts set status='queued' where id=p_post_id;\n end if;\n return true;\nend;\n",
+      "securityDefiner": true,
+      "searchPathDeclared": true,
+      "factsMode": "prior-record-preserving",
+      "drinkFactColumns": [
+        "food_category",
+        "micronutrients",
+        "resolution"
+      ],
+      "callerOwnedItemFields": [
+        "name",
+        "portion_grams",
+        "portion_text"
+      ],
+      "copiesSnapshotSheetIntake": false,
+      "effectiveSqlCallers": [
+        {
+          "signature": "public.persist_correction_question(uuid,uuid,uuid[],uuid,jsonb,text,jsonb)",
+          "file": "supabase/migrations/0011_posts_needs_input.sql",
+          "line": 21
+        },
+        {
+          "signature": "public.persist_correction_question(uuid,uuid,uuid[],uuid,jsonb,jsonb,jsonb)",
+          "file": "supabase/migrations/0084_structured_comment_messages.sql",
+          "line": 463
+        }
+      ],
+      "applicationReferences": [
+        {
+          "file": "src/lib/worker/jobs/correct.ts",
+          "line": 96
+        }
+      ],
+      "nutrientColumns": [
+        "calories",
+        "carbs_g",
+        "fat_g",
+        "fibre_g",
+        "food_category",
+        "micronutrients",
+        "post_item_id",
+        "protein_g",
+        "record_data_type",
+        "record_description",
+        "resolution",
+        "sodium_mg",
+        "source_ref",
+        "sugar_g"
+      ]
+    },
+    {
+      "signature": "public.persist_correction(uuid,uuid,uuid[],uuid,jsonb,text)",
+      "name": "public.persist_correction",
+      "arguments": [
+        "uuid",
+        "uuid",
+        "uuid[]",
+        "uuid",
+        "jsonb",
+        "text"
+      ],
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 75,
+      "bodyLine": 80,
+      "bodySha256": "16d8e923e36fad8da5cd79b0da4c69b4a068de8f172c9292ea258fd97fb32711",
+      "inserts": [
+        {
+          "line": 125,
+          "columns": [
+            "post_item_id",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fibre_g",
+            "sugar_g",
+            "sodium_mg",
+            "micronutrients",
+            "source_ref",
+            "food_category",
+            "record_description",
+            "record_data_type",
+            "resolution"
+          ],
+          "form": "explicit-columns"
+        }
+      ],
+      "body": "\ndeclare expected uuid[]; actual uuid[]; row jsonb; new_id uuid; prior uuid;\n  v_payload jsonb; v_sequence bigint; v_applied uuid[]; v_pending uuid[];\nbegin\n perform 1 from public.posts where id=p_post_id for update;\n if not found then raise exception 'Post missing' using errcode='42501'; end if;\n if not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Correction job no longer owns this meal' using errcode='PT409';end if;\n if exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and coalesce((payload->>'correction_applied')::boolean,false)) then return false; end if;\n if not exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and kind='correct' and status='running') then raise exception 'Correction job missing' using errcode='22023'; end if;\n select payload into v_payload from public.jobs where id=p_job_id;\n select coalesce(max((payload->>'correction_sequence')::bigint),0) into v_sequence\n   from public.jobs where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true';\n if v_payload ? 'correction_from_sequence' and (v_payload->>'correction_from_sequence')::bigint is distinct from v_sequence then\n   raise exception 'Correction progress changed during the model call' using errcode='PT409';\n end if;\n select coalesce(array_agg(distinct value::uuid),array[]::uuid[]) into v_applied\n   from public.jobs j cross join lateral jsonb_array_elements_text(coalesce(j.payload->'correction_pending_ids','[]'::jsonb))\n   where j.post_id=p_post_id and j.kind='correct' and j.payload->>'correction_applied'='true';\n if v_payload ? 'correction_pending_ids' then\n   select array_agg(value::uuid) into v_pending from jsonb_array_elements_text(v_payload->'correction_pending_ids');\n else\n   -- Backward-compatible callers (including the question wrapper) retain the\n   -- six-argument RPC. New workers always record their exact pending set.\n   select array_agg(c.id order by c.created_at,c.id) into v_pending from public.post_comments c\n     join public.post_comments last_comment on last_comment.id=p_through\n     where c.post_id=p_post_id and c.author='user' and (c.created_at,c.id)<=(last_comment.created_at,last_comment.id)\n       and not(c.id=any(v_applied));\n end if;\n if coalesce(cardinality(v_pending),0)=0 or not(p_through=any(v_pending)) or v_pending && v_applied then\n   raise exception 'Correction message range is stale' using errcode='PT409';\n end if;\n if exists(select 1 from unnest(v_pending) as pending(id) where not exists(select 1 from public.post_comments c where c.id=pending.id and c.post_id=p_post_id and c.author='user')) then\n   raise exception 'Correction message does not belong to post' using errcode='22023';\n end if;\n select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;\n select array_agg(id order by id) into expected from unnest(p_expected) id;\n if actual is distinct from expected then raise exception 'Items changed during correction' using errcode='PT409'; end if;\n if not exists(select 1 from public.post_comments where id=p_through and post_id=p_post_id and author='user') then raise exception 'Comment missing' using errcode='22023'; end if;\n if jsonb_typeof(p_items)<>'array' or length(btrim(p_reply))=0 then raise exception 'Invalid correction' using errcode='22023'; end if;\n update public.post_items set superseded_at=now() where post_id=p_post_id and superseded_at is null;\n for row in select value from jsonb_array_elements(p_items) loop\n  prior := nullif(row->>'supersedes','')::uuid;\n  if prior is not null and not (prior=any(coalesce(p_expected,array[]::uuid[]))) then raise exception 'Invalid prior item' using errcode='22023'; end if;\n  insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,source,supersedes)\n  values(p_post_id,row->>'name',row->>'portion_text',(row->>'portion_grams')::numeric,nullif(row->'box','null'::jsonb),row->>'mask_path','model',prior) returning id into new_id;\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  select new_id,(row#>>'{nutrition,calories}')::numeric,(row#>>'{nutrition,protein_g}')::numeric,(row#>>'{nutrition,carbs_g}')::numeric,(row#>>'{nutrition,fat_g}')::numeric,\n   (row#>>'{nutrition,fibre_g}')::numeric,(row#>>'{nutrition,sugar_g}')::numeric,(row#>>'{nutrition,sodium_mg}')::numeric,coalesce(row#>'{nutrition,micronutrients}','[]'::jsonb),row#>>'{nutrition,source_ref}',row#>>'{nutrition,food_category}',\n   case when record_source.post_item_id is not null then record_source.record_description else row#>>'{nutrition,record_description}' end,\n   case when record_source.post_item_id is not null then record_source.record_data_type else row#>>'{nutrition,record_data_type}' end,\n   coalesce(nullif(row#>'{nutrition,resolution}','null'::jsonb),record_source.resolution)\n  from (select 1) as one_row left join public.item_nutrition record_source\n    on record_source.post_item_id=prior and record_source.source_ref=row#>>'{nutrition,source_ref}';\n end loop;\n insert into public.post_comments(post_id,author,body) values(p_post_id,'model',p_reply);\n update public.jobs set payload=payload||jsonb_build_object('correction_applied',true,'correction_sequence',v_sequence+1,\n   'correction_through',p_through,'correction_pending_ids',to_jsonb(v_pending)) where id=p_job_id;\n -- A newly committed correction supersedes an earlier recompute failure.\n -- Idempotent replays return above, so an old completion cannot clear a newer failure.\n update public.posts set status='processing',fail_reason=null where id=p_post_id;\n if exists(select 1 from public.post_comments where post_id=p_post_id and author='user' and not(id=any(v_applied||v_pending))) then\n  insert into public.jobs(post_id,kind,priority,status) select p_post_id,'correct',100,'queued'\n   where not exists(select 1 from public.jobs where post_id=p_post_id and kind='correct' and status='queued');\n  update public.posts set status='queued' where id=p_post_id;\n end if;\n return true;\nend;\n",
+      "securityDefiner": true,
+      "searchPathDeclared": true,
+      "factsMode": "prior-record-preserving",
+      "drinkFactColumns": [
+        "food_category",
+        "micronutrients",
+        "resolution"
+      ],
+      "callerOwnedItemFields": [
+        "name",
+        "portion_grams",
+        "portion_text"
+      ],
+      "copiesSnapshotSheetIntake": false,
+      "effectiveSqlCallers": [
+        {
+          "signature": "public.persist_correction_question(uuid,uuid,uuid[],uuid,jsonb,text,jsonb)",
+          "file": "supabase/migrations/0011_posts_needs_input.sql",
+          "line": 21
+        },
+        {
+          "signature": "public.persist_correction_question(uuid,uuid,uuid[],uuid,jsonb,jsonb,jsonb)",
+          "file": "supabase/migrations/0084_structured_comment_messages.sql",
+          "line": 463
+        }
+      ],
+      "applicationReferences": [
+        {
+          "file": "src/lib/worker/jobs/correct.ts",
+          "line": 96
+        }
+      ],
+      "nutrientColumns": [
+        "calories",
+        "carbs_g",
+        "fat_g",
+        "fibre_g",
+        "food_category",
+        "micronutrients",
+        "post_item_id",
+        "protein_g",
+        "record_data_type",
+        "record_description",
+        "resolution",
+        "sodium_mg",
+        "source_ref",
+        "sugar_g"
+      ]
+    },
+    {
+      "signature": "public.persist_photo_correction(uuid,uuid,uuid[],jsonb,jsonb,jsonb)",
+      "name": "public.persist_photo_correction",
+      "arguments": [
+        "uuid",
+        "uuid",
+        "uuid[]",
+        "jsonb",
+        "jsonb",
+        "jsonb"
+      ],
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 466,
+      "bodyLine": 471,
+      "bodySha256": "280d76aec9f14dcc2530c0d335a47d0f407f1d5690520d7667aa156d66a99313",
+      "inserts": [
+        {
+          "line": 493,
+          "columns": [
+            "post_item_id",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fibre_g",
+            "sugar_g",
+            "sodium_mg",
+            "micronutrients",
+            "source_ref",
+            "food_category",
+            "record_description",
+            "record_data_type",
+            "resolution"
+          ],
+          "form": "explicit-columns"
+        }
+      ],
+      "body": "\ndeclare job public.jobs; actual uuid[]; expected uuid[]; row jsonb; prior uuid; fresh uuid; applied uuid[]; pending uuid[]; seq bigint;\nbegin\n perform 1 from public.posts where id=p_post_id for update;\n if not found or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Photo job no longer owns meal' using errcode='PT409';end if;\n select * into job from public.jobs where id=p_job_id and post_id=p_post_id and kind='correct' and status='running' for update;\n if not found or not coalesce((job.payload->>'photo_added')::boolean,false) then raise exception 'Photo correction missing' using errcode='22023';end if;\n if coalesce((job.payload->>'correction_applied')::boolean,false) then return false;end if;\n select coalesce(max((payload->>'correction_sequence')::bigint),0) into seq from public.jobs where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true';\n if (job.payload->>'correction_from_sequence')::bigint is distinct from seq then raise exception 'Correction progress changed' using errcode='PT409';end if;\n select coalesce(array_agg(distinct value::uuid),array[]::uuid[]) into applied from public.jobs j cross join lateral jsonb_array_elements_text(coalesce(j.payload->'correction_pending_ids','[]')) where j.post_id=p_post_id and j.kind='correct' and j.payload->>'correction_applied'='true';\n select coalesce(array_agg(value::uuid),array[]::uuid[]) into pending from jsonb_array_elements_text(coalesce(job.payload->'correction_pending_ids','[]'));\n if pending && applied or exists(select 1 from unnest(pending) pending_id where not exists(select 1 from public.post_comments where id=pending_id and post_id=p_post_id and author='user')) then raise exception 'Correction messages changed' using errcode='PT409';end if;\n select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;\n select array_agg(id order by id) into expected from unnest(p_expected) id;\n if actual is distinct from expected then raise exception 'Items changed during photo correction' using errcode='PT409';end if;\n if jsonb_typeof(p_items) is distinct from 'array' or p_message is null or octet_length(p_message::text)>100000 then raise exception 'Invalid correction' using errcode='22023';end if;\n update public.post_items set superseded_at=now() where post_id=p_post_id and superseded_at is null;\n for row in select value from jsonb_array_elements(p_items) loop\n  prior:=nullif(row->>'supersedes','')::uuid;\n  if prior is not null and not(prior=any(coalesce(p_expected,array[]::uuid[]))) then raise exception 'Invalid source item' using errcode='22023';end if;\n  insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,source,supersedes) values(p_post_id,row->>'name',row->>'portion_text',(row->>'portion_grams')::numeric,nullif(row->'box','null'::jsonb),row->>'mask_path','model',prior) returning id into fresh;\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  select fresh,(row#>>'{nutrition,calories}')::numeric,(row#>>'{nutrition,protein_g}')::numeric,(row#>>'{nutrition,carbs_g}')::numeric,(row#>>'{nutrition,fat_g}')::numeric,(row#>>'{nutrition,fibre_g}')::numeric,(row#>>'{nutrition,sugar_g}')::numeric,(row#>>'{nutrition,sodium_mg}')::numeric,coalesce(row#>'{nutrition,micronutrients}','[]'),row#>>'{nutrition,source_ref}',row#>>'{nutrition,food_category}',\n   case when record_source.post_item_id is not null then record_source.record_description else row#>>'{nutrition,record_description}' end,\n   case when record_source.post_item_id is not null then record_source.record_data_type else row#>>'{nutrition,record_data_type}' end,\n   coalesce(nullif(row#>'{nutrition,resolution}','null'::jsonb),record_source.resolution)\n  from (select 1) as one_row left join public.item_nutrition record_source\n    on record_source.post_item_id=prior and record_source.source_ref=row#>>'{nutrition,source_ref}';\n end loop;\n perform public.append_meal_summary(p_post_id,p_message);\n if p_question is not null then\n  insert into public.post_comments(post_id,author,body,created_at) values(p_post_id,'model',p_question->>'question',clock_timestamp());\n end if;\n update public.jobs set payload=payload||jsonb_build_object('correction_applied',true,'correction_sequence',seq+1,'correction_pending_ids',to_jsonb(pending)) where id=p_job_id;\n update public.posts set status=case when p_question is null then 'processing' else 'needs_input' end,needs_input=p_question,fail_reason=null where id=p_post_id;\n if exists(select 1 from public.post_comments where post_id=p_post_id and author='user' and not(id=any(applied||pending))) then\n  insert into public.jobs(post_id,kind,priority,status) select p_post_id,'correct',100,'queued' where not exists(select 1 from public.jobs where post_id=p_post_id and kind='correct' and status='queued');\n  update public.posts set status='queued',needs_input=null where id=p_post_id;\n end if;\n return true;\nend ",
+      "securityDefiner": true,
+      "searchPathDeclared": true,
+      "factsMode": "prior-record-preserving",
+      "drinkFactColumns": [
+        "food_category",
+        "micronutrients",
+        "resolution"
+      ],
+      "callerOwnedItemFields": [
+        "name",
+        "portion_grams",
+        "portion_text"
+      ],
+      "copiesSnapshotSheetIntake": false,
+      "effectiveSqlCallers": [
+        {
+          "signature": "public.persist_food_photo_correction(uuid,uuid,uuid[],jsonb,text,jsonb,uuid[],uuid[])",
+          "file": "supabase/migrations/0092_remove_food_photo.sql",
+          "line": 78
+        },
+        {
+          "signature": "public.persist_food_photo_correction(uuid,uuid,uuid[],jsonb,jsonb,jsonb,uuid[],uuid[])",
+          "file": "supabase/migrations/0107_structured_current_publication.sql",
+          "line": 66
+        }
+      ],
+      "applicationReferences": [
+        {
+          "file": "src/lib/worker/jobs/correct.ts",
+          "line": 96
+        }
+      ],
+      "nutrientColumns": [
+        "calories",
+        "carbs_g",
+        "fat_g",
+        "fibre_g",
+        "food_category",
+        "micronutrients",
+        "post_item_id",
+        "protein_g",
+        "record_data_type",
+        "record_description",
+        "resolution",
+        "sodium_mg",
+        "source_ref",
+        "sugar_g"
+      ]
+    },
+    {
+      "signature": "public.persist_photo_correction(uuid,uuid,uuid[],jsonb,text,jsonb)",
+      "name": "public.persist_photo_correction",
+      "arguments": [
+        "uuid",
+        "uuid",
+        "uuid[]",
+        "jsonb",
+        "text",
+        "jsonb"
+      ],
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 301,
+      "bodyLine": 306,
+      "bodySha256": "b65359cbc91accf4eeebf37d23a3ebd5ee43a5894f8b1bc5be9b3022213538c4",
+      "inserts": [
+        {
+          "line": 328,
+          "columns": [
+            "post_item_id",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fibre_g",
+            "sugar_g",
+            "sodium_mg",
+            "micronutrients",
+            "source_ref",
+            "food_category",
+            "record_description",
+            "record_data_type",
+            "resolution"
+          ],
+          "form": "explicit-columns"
+        }
+      ],
+      "body": "\ndeclare job public.jobs; actual uuid[]; expected uuid[]; row jsonb; prior uuid; fresh uuid; applied uuid[]; pending uuid[]; seq bigint;\nbegin\n perform 1 from public.posts where id=p_post_id for update;\n if not found or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Photo job no longer owns meal' using errcode='PT409';end if;\n select * into job from public.jobs where id=p_job_id and post_id=p_post_id and kind='correct' and status='running' for update;\n if not found or not coalesce((job.payload->>'photo_added')::boolean,false) then raise exception 'Photo correction missing' using errcode='22023';end if;\n if coalesce((job.payload->>'correction_applied')::boolean,false) then return false;end if;\n select coalesce(max((payload->>'correction_sequence')::bigint),0) into seq from public.jobs where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true';\n if (job.payload->>'correction_from_sequence')::bigint is distinct from seq then raise exception 'Correction progress changed' using errcode='PT409';end if;\n select coalesce(array_agg(distinct value::uuid),array[]::uuid[]) into applied from public.jobs j cross join lateral jsonb_array_elements_text(coalesce(j.payload->'correction_pending_ids','[]')) where j.post_id=p_post_id and j.kind='correct' and j.payload->>'correction_applied'='true';\n select coalesce(array_agg(value::uuid),array[]::uuid[]) into pending from jsonb_array_elements_text(coalesce(job.payload->'correction_pending_ids','[]'));\n if pending && applied or exists(select 1 from unnest(pending) pending_id where not exists(select 1 from public.post_comments where id=pending_id and post_id=p_post_id and author='user')) then raise exception 'Correction messages changed' using errcode='PT409';end if;\n select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;\n select array_agg(id order by id) into expected from unnest(p_expected) id;\n if actual is distinct from expected then raise exception 'Items changed during photo correction' using errcode='PT409';end if;\n if jsonb_typeof(p_items)<>'array' or char_length(btrim(p_reply))=0 then raise exception 'Invalid correction' using errcode='22023';end if;\n update public.post_items set superseded_at=now() where post_id=p_post_id and superseded_at is null;\n for row in select value from jsonb_array_elements(p_items) loop\n  prior:=nullif(row->>'supersedes','')::uuid;\n  if prior is not null and not(prior=any(coalesce(p_expected,array[]::uuid[]))) then raise exception 'Invalid source item' using errcode='22023';end if;\n  insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,source,supersedes) values(p_post_id,row->>'name',row->>'portion_text',(row->>'portion_grams')::numeric,nullif(row->'box','null'::jsonb),row->>'mask_path','model',prior) returning id into fresh;\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  select fresh,(row#>>'{nutrition,calories}')::numeric,(row#>>'{nutrition,protein_g}')::numeric,(row#>>'{nutrition,carbs_g}')::numeric,(row#>>'{nutrition,fat_g}')::numeric,(row#>>'{nutrition,fibre_g}')::numeric,(row#>>'{nutrition,sugar_g}')::numeric,(row#>>'{nutrition,sodium_mg}')::numeric,coalesce(row#>'{nutrition,micronutrients}','[]'),row#>>'{nutrition,source_ref}',row#>>'{nutrition,food_category}',\n   case when record_source.post_item_id is not null then record_source.record_description else row#>>'{nutrition,record_description}' end,\n   case when record_source.post_item_id is not null then record_source.record_data_type else row#>>'{nutrition,record_data_type}' end,\n   coalesce(nullif(row#>'{nutrition,resolution}','null'::jsonb),record_source.resolution)\n  from (select 1) as one_row left join public.item_nutrition record_source\n    on record_source.post_item_id=prior and record_source.source_ref=row#>>'{nutrition,source_ref}';\n end loop;\n insert into public.post_comments(post_id,author,body) values(p_post_id,'model',coalesce(p_question->>'question',p_reply));\n update public.jobs set payload=payload||jsonb_build_object('correction_applied',true,'correction_sequence',seq+1,'correction_pending_ids',to_jsonb(pending)) where id=p_job_id;\n update public.posts set status=case when p_question is null then 'processing' else 'needs_input' end,needs_input=p_question,fail_reason=null where id=p_post_id;\n if exists(select 1 from public.post_comments where post_id=p_post_id and author='user' and not(id=any(applied||pending))) then\n  insert into public.jobs(post_id,kind,priority,status) select p_post_id,'correct',100,'queued' where not exists(select 1 from public.jobs where post_id=p_post_id and kind='correct' and status='queued');\n  update public.posts set status='queued',needs_input=null where id=p_post_id;\n end if;\n return true;\nend ",
+      "securityDefiner": true,
+      "searchPathDeclared": true,
+      "factsMode": "prior-record-preserving",
+      "drinkFactColumns": [
+        "food_category",
+        "micronutrients",
+        "resolution"
+      ],
+      "callerOwnedItemFields": [
+        "name",
+        "portion_grams",
+        "portion_text"
+      ],
+      "copiesSnapshotSheetIntake": false,
+      "effectiveSqlCallers": [
+        {
+          "signature": "public.persist_food_photo_correction(uuid,uuid,uuid[],jsonb,text,jsonb,uuid[],uuid[])",
+          "file": "supabase/migrations/0092_remove_food_photo.sql",
+          "line": 78
+        },
+        {
+          "signature": "public.persist_food_photo_correction(uuid,uuid,uuid[],jsonb,jsonb,jsonb,uuid[],uuid[])",
+          "file": "supabase/migrations/0107_structured_current_publication.sql",
+          "line": 66
+        }
+      ],
+      "applicationReferences": [
+        {
+          "file": "src/lib/worker/jobs/correct.ts",
+          "line": 96
+        }
+      ],
+      "nutrientColumns": [
+        "calories",
+        "carbs_g",
+        "fat_g",
+        "fibre_g",
+        "food_category",
+        "micronutrients",
+        "post_item_id",
+        "protein_g",
+        "record_data_type",
+        "record_description",
+        "resolution",
+        "sodium_mg",
+        "source_ref",
+        "sugar_g"
+      ]
+    },
+    {
+      "signature": "public.persist_removed_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,jsonb)",
+      "name": "public.persist_removed_rebuild",
+      "arguments": [
+        "uuid",
+        "uuid",
+        "uuid[]",
+        "uuid[]",
+        "uuid[]",
+        "jsonb",
+        "jsonb"
+      ],
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 516,
+      "bodyLine": 521,
+      "bodySha256": "a044d79ad71c58f6d63ce91acaad5552bf6059f67a939e4564e0c9be238a977d",
+      "inserts": [
+        {
+          "line": 545,
+          "columns": [
+            "post_item_id",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fibre_g",
+            "sugar_g",
+            "sodium_mg",
+            "micronutrients",
+            "source_ref",
+            "food_category",
+            "record_description",
+            "record_data_type",
+            "resolution"
+          ],
+          "form": "explicit-columns"
+        }
+      ],
+      "body": "\ndeclare actual uuid[]; row jsonb; n jsonb; new_id uuid; prior uuid;\nbegin\n perform 1 from public.posts where id=p_post_id for update;\n if not found or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Rebuild no longer owns meal' using errcode='PT409';end if;\n if exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and payload->>'removal_rebuilt'='true') then return false;end if;\n if not exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and kind='recompute' and status='running' and payload->>'reason' in ('media_removed','correction_reverted')) then raise exception 'Rebuild job missing' using errcode='42501';end if;\n select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;\n if actual is distinct from (select array_agg(id order by id) from unnest(p_expected) id) then raise exception 'Meal changed during rebuild' using errcode='PT409';end if;\n select coalesce(array_agg(id order by created_at,id),'{}') into actual from public.post_comments where post_id=p_post_id and author='user' and reverted_at is null;\n if actual is distinct from p_comments then raise exception 'Corrections changed during rebuild' using errcode='PT409';end if;\n select coalesce(array_agg(id order by position,id),'{}') into actual from public.post_media where post_id=p_post_id and kind='photo' and not_eaten;\n if actual is distinct from p_photos then raise exception 'Photos changed during rebuild' using errcode='PT409';end if;\n if jsonb_typeof(p_items) is distinct from 'array' or octet_length(p_message::text)>100000 or p_message is null then raise exception 'Invalid rebuilt revision' using errcode='22023';end if;\n perform set_config('mfa.reset_leftovers','on',true);\n update public.post_items set superseded_at=clock_timestamp() where post_id=p_post_id and superseded_at is null;\n for row in select value from jsonb_array_elements(p_items) loop\n  prior:=nullif(row->>'supersedes','')::uuid;\n  if prior is not null and not(prior=any(p_expected)) then raise exception 'Invalid rebuild ancestor' using errcode='22023';end if;\n  insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,source,gtin,not_eaten_grams,not_eaten_calories,count_text,not_eaten_count_text,supersedes)\n   values(p_post_id,row->>'name',row->>'portion_text',(row->>'portion_grams')::numeric,row->'box',row->>'mask_path','model',row->>'gtin',(row->>'not_eaten_grams')::integer,(row->>'not_eaten_calories')::numeric,row->>'count_text',row->>'not_eaten_count_text',prior) returning id into new_id;\n  n:=row->'nutrition';\n  -- Copy additive nutrition fields (including the independent drink category)\n  -- without depending on another Run 6 migration having been applied first.\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  select new_id,(n->>'calories')::numeric,(n->>'protein_g')::numeric,(n->>'carbs_g')::numeric,(n->>'fat_g')::numeric,(n->>'fibre_g')::numeric,(n->>'sugar_g')::numeric,(n->>'sodium_mg')::numeric,coalesce(n->'micronutrients','[]'::jsonb),n->>'source_ref',n->>'food_category',\n   case when record_source.post_item_id is not null then record_source.record_description else n->>'record_description' end,\n   case when record_source.post_item_id is not null then record_source.record_data_type else n->>'record_data_type' end,\n   coalesce(nullif(n->'resolution','null'::jsonb),record_source.resolution)\n  from (select 1) as one_row left join public.item_nutrition record_source\n    on record_source.post_item_id=prior and record_source.source_ref=n->>'source_ref';\n end loop;\n perform public.append_meal_summary(p_post_id,p_message);\n update public.jobs set payload=payload||jsonb_build_object('removal_rebuilt',true) where id=p_job_id;\n -- Include these messages in future correction windows without re-applying them.\n insert into public.jobs(post_id,kind,status,priority,payload,finished_at)\n values(p_post_id,'correct','finished',100,jsonb_build_object('correction_applied',true,'correction_pending_ids',to_jsonb(p_comments),'correction_sequence',coalesce((select max((payload->>'correction_sequence')::bigint) from public.jobs where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true'),0)+1),now());\n perform set_config('mfa.reset_leftovers','off',true);\n return true;\nend ",
+      "securityDefiner": true,
+      "searchPathDeclared": true,
+      "factsMode": "prior-record-preserving",
+      "drinkFactColumns": [
+        "food_category",
+        "micronutrients",
+        "resolution"
+      ],
+      "callerOwnedItemFields": [
+        "name",
+        "portion_grams",
+        "portion_text"
+      ],
+      "copiesSnapshotSheetIntake": false,
+      "effectiveSqlCallers": [
+        {
+          "signature": "public.persist_food_removal_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,text,jsonb)",
+          "file": "supabase/migrations/0095_removal_identification_facts.sql",
+          "line": 11
+        },
+        {
+          "signature": "public.persist_food_removal_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,jsonb,jsonb)",
+          "file": "supabase/migrations/0107_structured_current_publication.sql",
+          "line": 27
+        }
+      ],
+      "applicationReferences": [],
+      "nutrientColumns": [
+        "calories",
+        "carbs_g",
+        "fat_g",
+        "fibre_g",
+        "food_category",
+        "micronutrients",
+        "post_item_id",
+        "protein_g",
+        "record_data_type",
+        "record_description",
+        "resolution",
+        "sodium_mg",
+        "source_ref",
+        "sugar_g"
+      ]
+    },
+    {
+      "signature": "public.persist_removed_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,text)",
+      "name": "public.persist_removed_rebuild",
+      "arguments": [
+        "uuid",
+        "uuid",
+        "uuid[]",
+        "uuid[]",
+        "uuid[]",
+        "jsonb",
+        "text"
+      ],
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 564,
+      "bodyLine": 569,
+      "bodySha256": "12472ba66c8e0ddb383b6393b35fecc5a471152ff48ce8e3138dc99938148c4c",
+      "inserts": [
+        {
+          "line": 593,
+          "columns": [
+            "post_item_id",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fibre_g",
+            "sugar_g",
+            "sodium_mg",
+            "micronutrients",
+            "source_ref",
+            "food_category",
+            "record_description",
+            "record_data_type",
+            "resolution"
+          ],
+          "form": "explicit-columns"
+        }
+      ],
+      "body": "\ndeclare actual uuid[]; row jsonb; n jsonb; new_id uuid; prior uuid;\nbegin\n perform 1 from public.posts where id=p_post_id for update;\n if not found or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Rebuild no longer owns meal' using errcode='PT409';end if;\n if exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and payload->>'removal_rebuilt'='true') then return false;end if;\n if not exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and kind='recompute' and status='running' and payload->>'reason' in ('media_removed','correction_reverted')) then raise exception 'Rebuild job missing' using errcode='42501';end if;\n select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;\n if actual is distinct from (select array_agg(id order by id) from unnest(p_expected) id) then raise exception 'Meal changed during rebuild' using errcode='PT409';end if;\n select coalesce(array_agg(id order by created_at,id),'{}') into actual from public.post_comments where post_id=p_post_id and author='user' and reverted_at is null;\n if actual is distinct from p_comments then raise exception 'Corrections changed during rebuild' using errcode='PT409';end if;\n select coalesce(array_agg(id order by position,id),'{}') into actual from public.post_media where post_id=p_post_id and kind='photo' and not_eaten;\n if actual is distinct from p_photos then raise exception 'Photos changed during rebuild' using errcode='PT409';end if;\n if jsonb_typeof(p_items) is distinct from 'array' or length(p_reply)>4000 or length(btrim(p_reply))=0 then raise exception 'Invalid rebuilt revision' using errcode='22023';end if;\n perform set_config('mfa.reset_leftovers','on',true);\n update public.post_items set superseded_at=clock_timestamp() where post_id=p_post_id and superseded_at is null;\n for row in select value from jsonb_array_elements(p_items) loop\n  prior:=nullif(row->>'supersedes','')::uuid;\n  if prior is not null and not(prior=any(p_expected)) then raise exception 'Invalid rebuild ancestor' using errcode='22023';end if;\n  insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,source,gtin,not_eaten_grams,not_eaten_calories,count_text,not_eaten_count_text,supersedes)\n   values(p_post_id,row->>'name',row->>'portion_text',(row->>'portion_grams')::numeric,row->'box',row->>'mask_path','model',row->>'gtin',(row->>'not_eaten_grams')::integer,(row->>'not_eaten_calories')::numeric,row->>'count_text',row->>'not_eaten_count_text',prior) returning id into new_id;\n  n:=row->'nutrition';\n  -- Copy additive nutrition fields (including the independent drink category)\n  -- without depending on another Run 6 migration having been applied first.\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  select new_id,(n->>'calories')::numeric,(n->>'protein_g')::numeric,(n->>'carbs_g')::numeric,(n->>'fat_g')::numeric,(n->>'fibre_g')::numeric,(n->>'sugar_g')::numeric,(n->>'sodium_mg')::numeric,coalesce(n->'micronutrients','[]'::jsonb),n->>'source_ref',n->>'food_category',\n   case when record_source.post_item_id is not null then record_source.record_description else n->>'record_description' end,\n   case when record_source.post_item_id is not null then record_source.record_data_type else n->>'record_data_type' end,\n   coalesce(nullif(n->'resolution','null'::jsonb),record_source.resolution)\n  from (select 1) as one_row left join public.item_nutrition record_source\n    on record_source.post_item_id=prior and record_source.source_ref=n->>'source_ref';\n end loop;\n insert into public.post_comments(post_id,author,body) values(p_post_id,'model',p_reply);\n update public.jobs set payload=payload||jsonb_build_object('removal_rebuilt',true) where id=p_job_id;\n -- Include these messages in future correction windows without re-applying them.\n insert into public.jobs(post_id,kind,status,priority,payload,finished_at)\n values(p_post_id,'correct','finished',100,jsonb_build_object('correction_applied',true,'correction_pending_ids',to_jsonb(p_comments),'correction_sequence',coalesce((select max((payload->>'correction_sequence')::bigint) from public.jobs where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true'),0)+1),now());\n perform set_config('mfa.reset_leftovers','off',true);\n return true;\nend ",
+      "securityDefiner": true,
+      "searchPathDeclared": true,
+      "factsMode": "prior-record-preserving",
+      "drinkFactColumns": [
+        "food_category",
+        "micronutrients",
+        "resolution"
+      ],
+      "callerOwnedItemFields": [
+        "name",
+        "portion_grams",
+        "portion_text"
+      ],
+      "copiesSnapshotSheetIntake": false,
+      "effectiveSqlCallers": [
+        {
+          "signature": "public.persist_food_removal_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,text,jsonb)",
+          "file": "supabase/migrations/0095_removal_identification_facts.sql",
+          "line": 11
+        },
+        {
+          "signature": "public.persist_food_removal_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,jsonb,jsonb)",
+          "file": "supabase/migrations/0107_structured_current_publication.sql",
+          "line": 27
+        }
+      ],
+      "applicationReferences": [],
+      "nutrientColumns": [
+        "calories",
+        "carbs_g",
+        "fat_g",
+        "fibre_g",
+        "food_category",
+        "micronutrients",
+        "post_item_id",
+        "protein_g",
+        "record_data_type",
+        "record_description",
+        "resolution",
+        "sodium_mg",
+        "source_ref",
+        "sugar_g"
+      ]
+    },
+    {
+      "signature": "public.write_item_nutrition(uuid,jsonb)",
+      "name": "public.write_item_nutrition",
+      "arguments": [
+        "uuid",
+        "jsonb"
+      ],
+      "file": "supabase/migrations/0106_hot_pot_rematch.sql",
+      "line": 11,
+      "bodyLine": 12,
+      "bodySha256": "dcacde7f9591d849ed32e553202e30272a966cc4606196f3822f71dde24d86c7",
+      "inserts": [
+        {
+          "line": 13,
+          "columns": [
+            "post_item_id",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fibre_g",
+            "sugar_g",
+            "sodium_mg",
+            "micronutrients",
+            "source_ref",
+            "food_category",
+            "record_description",
+            "record_data_type",
+            "resolution"
+          ],
+          "form": "explicit-columns"
+        }
+      ],
+      "body": "\n    insert into public.item_nutrition(\n      post_item_id, calories, protein_g, carbs_g, fat_g, fibre_g, sugar_g,\n      sodium_mg, micronutrients, source_ref,food_category\n    ,record_description,record_data_type,resolution)\n  values (\n      p_item_id,\n      (p_nutrition ->> 'calories')::numeric,\n      (p_nutrition ->> 'protein_g')::numeric,\n      (p_nutrition ->> 'carbs_g')::numeric,\n      (p_nutrition ->> 'fat_g')::numeric,\n      (p_nutrition ->> 'fibre_g')::numeric,\n      (p_nutrition ->> 'sugar_g')::numeric,\n      (p_nutrition ->> 'sodium_mg')::numeric,\n      coalesce(nullif(p_nutrition -> 'micronutrients', 'null'::jsonb), '[]'::jsonb),\n      p_nutrition ->> 'source_ref', p_nutrition ->> 'food_category'\n    ,\n   p_nutrition->>'record_description', p_nutrition->>'record_data_type',\n   nullif(p_nutrition->'resolution','null'::jsonb))\n -- Rematch rewrites a row; fresh analysis has a newly inserted item id, so this conflict cannot fire there.\n on conflict(post_item_id) do update set\n calories=excluded.calories,protein_g=excluded.protein_g,carbs_g=excluded.carbs_g,fat_g=excluded.fat_g,\n fibre_g=excluded.fibre_g,sugar_g=excluded.sugar_g,sodium_mg=excluded.sodium_mg,\n micronutrients=excluded.micronutrients,source_ref=excluded.source_ref,food_category=excluded.food_category,\n record_description=excluded.record_description,record_data_type=excluded.record_data_type,resolution=excluded.resolution;\n",
+      "securityDefiner": false,
+      "searchPathDeclared": true,
+      "factsMode": "supplied-nutrition",
+      "drinkFactColumns": [
+        "food_category",
+        "micronutrients",
+        "resolution"
+      ],
+      "callerOwnedItemFields": [
+        "name",
+        "portion_grams",
+        "portion_text"
+      ],
+      "copiesSnapshotSheetIntake": false,
+      "effectiveSqlCallers": [
+        {
+          "signature": "public.persist_analysis_initial(uuid,jsonb,text)",
+          "file": "supabase/migrations/0106_hot_pot_rematch.sql",
+          "line": 40
+        },
+        {
+          "signature": "public.persist_operator_rematch(uuid,uuid,uuid[],jsonb)",
+          "file": "supabase/migrations/0106_hot_pot_rematch.sql",
+          "line": 97
+        },
+        {
+          "signature": "public.persist_recomputed_quantities(uuid,uuid,jsonb,jsonb,jsonb)",
+          "file": "supabase/migrations/0110_recompute_quantity_nutrition.sql",
+          "line": 3
+        }
+      ],
+      "applicationReferences": [],
+      "nutrientColumns": [
+        "calories",
+        "carbs_g",
+        "fat_g",
+        "fibre_g",
+        "food_category",
+        "micronutrients",
+        "post_item_id",
+        "protein_g",
+        "record_data_type",
+        "record_description",
+        "resolution",
+        "sodium_mg",
+        "source_ref",
+        "sugar_g"
+      ]
+    }
+  ],
+  "events": [
+    {
+      "action": "create-or-replace",
+      "signature": "public.try_acquire_worker_lease(text,integer)",
+      "file": "supabase/migrations/0001_init.sql",
+      "line": 143,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.release_worker_lease(text)",
+      "file": "supabase/migrations/0001_init.sql",
+      "line": 158,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.claim_job(timestamptz)",
+      "file": "supabase/migrations/0001_init.sql",
+      "line": 164,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_analysis(uuid,jsonb,text)",
+      "file": "supabase/migrations/0004_persist_analysis.sql",
+      "line": 7,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.claim_job(timestamptz)",
+      "file": "supabase/migrations/0005_jobs_retry.sql",
+      "line": 8,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.fail_job(uuid,text,boolean)",
+      "file": "supabase/migrations/0005_jobs_retry.sql",
+      "line": 27,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.guard_item_history()",
+      "file": "supabase/migrations/0007_post_items_supersede.sql",
+      "line": 37,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.edit_post_item(uuid,uuid,text,uuid,text,numeric,jsonb)",
+      "file": "supabase/migrations/0007_post_items_supersede.sql",
+      "line": 57,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.mark_post_ready(uuid)",
+      "file": "supabase/migrations/0007_post_items_supersede.sql",
+      "line": 126,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.edit_post_item_with_nutrition(uuid,uuid,text,uuid,text,numeric,jsonb,jsonb)",
+      "file": "supabase/migrations/0007_post_items_supersede.sql",
+      "line": 143,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.guard_analysis_marker()",
+      "file": "supabase/migrations/0007_post_items_supersede.sql",
+      "line": 170,
+      "directInsertCount": 0
+    },
+    {
+      "action": "rename",
+      "signature": "public.persist_analysis(uuid,jsonb,text)",
+      "to": "public.persist_analysis_initial(uuid,jsonb,text)",
+      "file": "supabase/migrations/0007_post_items_supersede.sql"
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_analysis(uuid,jsonb,text)",
+      "file": "supabase/migrations/0007_post_items_supersede.sql",
+      "line": 183,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.protect_post_job_owner()",
+      "file": "supabase/migrations/0007b_comment_corrections.sql",
+      "line": 4,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.claim_post_job(timestamptz,boolean)",
+      "file": "supabase/migrations/0007b_comment_corrections.sql",
+      "line": 13,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.claim_job(timestamptz)",
+      "file": "supabase/migrations/0007b_comment_corrections.sql",
+      "line": 43,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.claim_owned_job(timestamptz)",
+      "file": "supabase/migrations/0007b_comment_corrections.sql",
+      "line": 45,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.post_work_matches(uuid,uuid)",
+      "file": "supabase/migrations/0007b_comment_corrections.sql",
+      "line": 50,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.fail_job(uuid,text,boolean)",
+      "file": "supabase/migrations/0007b_comment_corrections.sql",
+      "line": 62,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.recover_abandoned_jobs(timestamptz)",
+      "file": "supabase/migrations/0007b_comment_corrections.sql",
+      "line": 90,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.try_acquire_worker_lease(text,integer)",
+      "file": "supabase/migrations/0007b_comment_corrections.sql",
+      "line": 113,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.next_worker_wake()",
+      "file": "supabase/migrations/0007b_comment_corrections.sql",
+      "line": 136,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_owned_analysis(uuid,uuid,jsonb,text,jsonb)",
+      "file": "supabase/migrations/0007b_comment_corrections.sql",
+      "line": 153,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.append_post_comment(uuid,uuid,text)",
+      "file": "supabase/migrations/0007b_comment_corrections.sql",
+      "line": 170,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_correction(uuid,uuid,uuid[],uuid,jsonb,text)",
+      "file": "supabase/migrations/0007b_comment_corrections.sql",
+      "line": 192,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.resume_initial_comments()",
+      "file": "supabase/migrations/0007b_comment_corrections.sql",
+      "line": 261,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.mark_post_ready(uuid,uuid)",
+      "file": "supabase/migrations/0007b_comment_corrections.sql",
+      "line": 279,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.mark_post_ready(uuid)",
+      "file": "supabase/migrations/0007b_comment_corrections.sql",
+      "line": 294,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.complete_empty_correction(uuid,uuid)",
+      "file": "supabase/migrations/0007b_comment_corrections.sql",
+      "line": 302,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.feedback_revision(uuid)",
+      "file": "supabase/migrations/0007c_feedback_revision.sql",
+      "line": 12,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.lock_feedback_revision()",
+      "file": "supabase/migrations/0007c_feedback_revision.sql",
+      "line": 21,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.save_revision_feedback(uuid,uuid,text,text)",
+      "file": "supabase/migrations/0007c_feedback_revision.sql",
+      "line": 32,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.protect_generated_card_media()",
+      "file": "supabase/migrations/0008_post_media_kind.sql",
+      "line": 7,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.results_card_snapshot(uuid)",
+      "file": "supabase/migrations/0008_post_media_kind.sql",
+      "line": 27,
+      "directInsertCount": 0
+    },
+    {
+      "action": "drop",
+      "signature": "public.publish_results_card(uuid,text,text,integer)",
+      "file": "supabase/migrations/0008_post_media_kind.sql",
+      "line": 43
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.publish_results_card(uuid,text,text,integer,uuid)",
+      "file": "supabase/migrations/0008_post_media_kind.sql",
+      "line": 44,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.enqueue_card_backfill()",
+      "file": "supabase/migrations/0008_post_media_kind.sql",
+      "line": 84,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.rebuild_post_search()",
+      "file": "supabase/migrations/0009_posts_search.sql",
+      "line": 4,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.search_consumed_kcal(numeric,jsonb,numeric)",
+      "file": "supabase/migrations/0009_posts_search.sql",
+      "line": 28,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.search_own_posts(text,timestamptz,timestamptz,text,boolean,boolean,text,text)",
+      "file": "supabase/migrations/0009_posts_search.sql",
+      "line": 44,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.meal_prior_candidates(uuid)",
+      "file": "supabase/migrations/0010_post_media_phash.sql",
+      "line": 5,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_analysis_question(uuid,jsonb,text,jsonb)",
+      "file": "supabase/migrations/0011_posts_needs_input.sql",
+      "line": 3,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_correction_question(uuid,uuid,uuid[],uuid,jsonb,text,jsonb)",
+      "file": "supabase/migrations/0011_posts_needs_input.sql",
+      "line": 21,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.publish_results_card(uuid,text,text,integer,uuid)",
+      "file": "supabase/migrations/0011_posts_needs_input.sql",
+      "line": 40,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.discard_post(uuid,uuid,text[])",
+      "file": "supabase/migrations/0011_posts_needs_input.sql",
+      "line": 93,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.dismiss_hint(text)",
+      "file": "supabase/migrations/0013_profiles_hints.sql",
+      "line": 3,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.set_post_servings(uuid,uuid,numeric)",
+      "file": "supabase/migrations/0017_servings.sql",
+      "line": 6,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.create_food_post(uuid,timestamptz,text,numeric,jsonb)",
+      "file": "supabase/migrations/0018_food_posts.sql",
+      "line": 3,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.keep_drink_record_consistent()",
+      "file": "supabase/migrations/0019_intake_logs_drink.sql",
+      "line": 9,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.protect_drink_items()",
+      "file": "supabase/migrations/0019_intake_logs_drink.sql",
+      "line": 29,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.validate_drink_owner()",
+      "file": "supabase/migrations/0019_intake_logs_drink.sql",
+      "line": 49,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.create_drink_post(uuid,timestamptz,text,integer,text,integer,jsonb)",
+      "file": "supabase/migrations/0019_intake_logs_drink.sql",
+      "line": 63,
+      "directInsertCount": 0
+    },
+    {
+      "action": "drop",
+      "signature": "public.create_food_post(uuid,timestamptz,text,numeric,jsonb)",
+      "file": "supabase/migrations/0020_food_post_photo.sql",
+      "line": 4
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.create_food_post(uuid,timestamptz,text,numeric,jsonb,jsonb)",
+      "file": "supabase/migrations/0020_food_post_photo.sql",
+      "line": 5,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.set_post_servings(uuid,uuid,numeric)",
+      "file": "supabase/migrations/0020_food_post_photo.sql",
+      "line": 71,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.search_own_posts(text,timestamptz,timestamptz,text,boolean,boolean,text,text)",
+      "file": "supabase/migrations/0021_known_nutrition.sql",
+      "line": 2,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.reserve_post_upload(uuid,uuid,text,timestamptz,jsonb,jsonb)",
+      "file": "supabase/migrations/0023_photo_publication.sql",
+      "line": 18,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.publish_uploaded_post(uuid,uuid)",
+      "file": "supabase/migrations/0023_photo_publication.sql",
+      "line": 62,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.configure_worker_wake(text)",
+      "file": "supabase/migrations/0024_worker_wake.sql",
+      "line": 15,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.wake_due_worker()",
+      "file": "supabase/migrations/0024_worker_wake.sql",
+      "line": 29,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.barcode_shared_name(text)",
+      "file": "supabase/migrations/0025_barcode_corrections.sql",
+      "line": 22,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.correct_barcode_item(uuid,uuid,text,text,numeric,text,jsonb)",
+      "file": "supabase/migrations/0025_barcode_corrections.sql",
+      "line": 34,
+      "directInsertCount": 1
+    },
+    {
+      "action": "rename",
+      "signature": "public.create_food_post(uuid,timestamptz,text,numeric,jsonb,jsonb)",
+      "to": "public.create_food_post_without_gtin(uuid,timestamptz,text,numeric,jsonb,jsonb)",
+      "file": "supabase/migrations/0025_barcode_corrections.sql"
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.create_food_post(uuid,timestamptz,text,numeric,jsonb,jsonb)",
+      "file": "supabase/migrations/0025_barcode_corrections.sql",
+      "line": 59,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_owned_label(uuid,uuid,jsonb,text,jsonb)",
+      "file": "supabase/migrations/0025_barcode_corrections.sql",
+      "line": 72,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.inherit_item_gtin()",
+      "file": "supabase/migrations/0025_barcode_corrections.sql",
+      "line": 83,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.consume_label_read(uuid)",
+      "file": "supabase/migrations/0025_barcode_corrections.sql",
+      "line": 101,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.save_meal_from_post(uuid,text)",
+      "file": "supabase/migrations/0026_saved_meals.sql",
+      "line": 14,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.copy_owned_saved_meal(uuid,timestamptz)",
+      "file": "supabase/migrations/0026_saved_meals.sql",
+      "line": 29,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.copy_owned_post(uuid,timestamptz)",
+      "file": "supabase/migrations/0026_saved_meals.sql",
+      "line": 51,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.log_saved_meal(uuid,timestamptz)",
+      "file": "supabase/migrations/0026_saved_meals.sql",
+      "line": 73,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.log_post_again(uuid,timestamptz)",
+      "file": "supabase/migrations/0026_saved_meals.sql",
+      "line": 79,
+      "directInsertCount": 0
+    },
+    {
+      "action": "rename",
+      "signature": "public.publish_uploaded_post(uuid,uuid)",
+      "to": "public.publish_uploaded_post_before_saved(uuid,uuid)",
+      "file": "supabase/migrations/0026_saved_meals.sql"
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.publish_uploaded_post(uuid,uuid)",
+      "file": "supabase/migrations/0026_saved_meals.sql",
+      "line": 93,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.save_ready_meal(uuid)",
+      "file": "supabase/migrations/0026_saved_meals.sql",
+      "line": 106,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.protect_not_eaten_media()",
+      "file": "supabase/migrations/0027_not_eaten.sql",
+      "line": 8,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.guard_render_time_zone()",
+      "file": "supabase/migrations/0027_not_eaten.sql",
+      "line": 24,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.reserve_post_upload_with_options(uuid,uuid,text,timestamptz,jsonb,jsonb,integer,boolean,text)",
+      "file": "supabase/migrations/0027_not_eaten.sql",
+      "line": 36,
+      "directInsertCount": 0
+    },
+    {
+      "action": "rename",
+      "signature": "public.publish_uploaded_post(uuid,uuid)",
+      "to": "public.publish_uploaded_post_before_not_eaten(uuid,uuid)",
+      "file": "supabase/migrations/0027_not_eaten.sql"
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.publish_uploaded_post(uuid,uuid)",
+      "file": "supabase/migrations/0027_not_eaten.sql",
+      "line": 51,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.queue_post_remainder(uuid,uuid)",
+      "file": "supabase/migrations/0027_not_eaten.sql",
+      "line": 71,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.apply_post_remainder(uuid,uuid,uuid,uuid[],jsonb,text)",
+      "file": "supabase/migrations/0027_not_eaten.sql",
+      "line": 87,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.claim_post_job(timestamptz,boolean)",
+      "file": "supabase/migrations/0027_not_eaten.sql",
+      "line": 119,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.post_work_matches(uuid,uuid)",
+      "file": "supabase/migrations/0027_not_eaten.sql",
+      "line": 148,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.prepare_post_photo_attachment(uuid,uuid,text,boolean)",
+      "file": "supabase/migrations/0027_not_eaten.sql",
+      "line": 170,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.complete_post_photo_attachment(uuid,uuid,integer,integer)",
+      "file": "supabase/migrations/0027_not_eaten.sql",
+      "line": 200,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_photo_correction(uuid,uuid,uuid[],jsonb,text,jsonb)",
+      "file": "supabase/migrations/0027_not_eaten.sql",
+      "line": 229,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.carry_item_leftovers()",
+      "file": "supabase/migrations/0028_multiple_leftovers.sql",
+      "line": 14,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.reserve_post_upload_with_leftovers(uuid,uuid,text,timestamptz,jsonb,jsonb,integer[],boolean,text)",
+      "file": "supabase/migrations/0028_multiple_leftovers.sql",
+      "line": 31,
+      "directInsertCount": 0
+    },
+    {
+      "action": "rename",
+      "signature": "public.publish_uploaded_post(uuid,uuid)",
+      "to": "public.publish_uploaded_post_before_multiple_leftovers(uuid,uuid)",
+      "file": "supabase/migrations/0028_multiple_leftovers.sql"
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.publish_uploaded_post(uuid,uuid)",
+      "file": "supabase/migrations/0028_multiple_leftovers.sql",
+      "line": 43,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.queue_post_remainder(uuid,uuid)",
+      "file": "supabase/migrations/0028_multiple_leftovers.sql",
+      "line": 62,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.apply_post_remainder(uuid,uuid,uuid,uuid[],jsonb,text)",
+      "file": "supabase/migrations/0028_multiple_leftovers.sql",
+      "line": 78,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.prepare_post_photo_attachment(uuid,uuid,text,boolean)",
+      "file": "supabase/migrations/0028_multiple_leftovers.sql",
+      "line": 112,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.complete_post_photo_attachment(uuid,uuid,integer,integer)",
+      "file": "supabase/migrations/0028_multiple_leftovers.sql",
+      "line": 142,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.sync_item_drinks(uuid,jsonb)",
+      "file": "supabase/migrations/0029_drinks_from_items.sql",
+      "line": 17,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.keep_drink_record_consistent()",
+      "file": "supabase/migrations/0029_drinks_from_items.sql",
+      "line": 42,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.protect_drink_items()",
+      "file": "supabase/migrations/0029_drinks_from_items.sql",
+      "line": 57,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.edit_post_item_with_nutrition(uuid,uuid,text,uuid,text,numeric,jsonb,jsonb)",
+      "file": "supabase/migrations/0029_drinks_from_items.sql",
+      "line": 71,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_correction(uuid,uuid,uuid[],uuid,jsonb,text)",
+      "file": "supabase/migrations/0029_drinks_from_items.sql",
+      "line": 92,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.correct_barcode_item(uuid,uuid,text,text,numeric,text,jsonb)",
+      "file": "supabase/migrations/0029_drinks_from_items.sql",
+      "line": 158,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.copy_owned_saved_meal(uuid,timestamptz)",
+      "file": "supabase/migrations/0029_drinks_from_items.sql",
+      "line": 179,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.copy_owned_post(uuid,timestamptz)",
+      "file": "supabase/migrations/0029_drinks_from_items.sql",
+      "line": 206,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.apply_post_remainder(uuid,uuid,uuid,uuid[],jsonb,text)",
+      "file": "supabase/migrations/0029_drinks_from_items.sql",
+      "line": 232,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_photo_correction(uuid,uuid,uuid[],jsonb,text,jsonb)",
+      "file": "supabase/migrations/0029_drinks_from_items.sql",
+      "line": 264,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_analysis_initial(uuid,jsonb,text)",
+      "file": "supabase/migrations/0029_drinks_from_items.sql",
+      "line": 300,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.create_food_post_without_gtin(uuid,timestamptz,text,numeric,jsonb,jsonb)",
+      "file": "supabase/migrations/0029_drinks_from_items.sql",
+      "line": 376,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.only_reverted_at_changes()",
+      "file": "supabase/migrations/0030_delete_and_remove.sql",
+      "line": 10,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.owner_remove_post_data(text,uuid,text[])",
+      "file": "supabase/migrations/0030_delete_and_remove.sql",
+      "line": 22,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.delete_post(uuid,text[])",
+      "file": "supabase/migrations/0030_delete_and_remove.sql",
+      "line": 68,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.remove_post_media(uuid)",
+      "file": "supabase/migrations/0030_delete_and_remove.sql",
+      "line": 69,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.revert_correction(uuid)",
+      "file": "supabase/migrations/0030_delete_and_remove.sql",
+      "line": 70,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.carry_item_leftovers()",
+      "file": "supabase/migrations/0030_delete_and_remove.sql",
+      "line": 74,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_removed_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,text)",
+      "file": "supabase/migrations/0030_delete_and_remove.sql",
+      "line": 91,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.only_revoked_at_changes()",
+      "file": "supabase/migrations/0031_agent_tokens.sql",
+      "line": 14,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.agent_hit(uuid,integer,integer)",
+      "file": "supabase/migrations/0031_agent_tokens.sql",
+      "line": 45,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.agent_log_meal(uuid,uuid,text,timestamptz)",
+      "file": "supabase/migrations/0031_agent_tokens.sql",
+      "line": 63,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.protect_agent_attribution()",
+      "file": "supabase/migrations/0031_agent_tokens.sql",
+      "line": 81,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.set_identify_provider(text)",
+      "file": "supabase/migrations/0032_identify_provider.sql",
+      "line": 9,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.protect_identify_identity()",
+      "file": "supabase/migrations/0032_identify_provider.sql",
+      "line": 32,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_identified_analysis(uuid,uuid,jsonb,text,jsonb,text,text,boolean)",
+      "file": "supabase/migrations/0032_identify_provider.sql",
+      "line": 46,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.protect_pending_items()",
+      "file": "supabase/migrations/0033_pending_items.sql",
+      "line": 3,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.write_pending_names(uuid,uuid,jsonb)",
+      "file": "supabase/migrations/0033_pending_items.sql",
+      "line": 15,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.write_pending_kcal(uuid,uuid,integer,numeric)",
+      "file": "supabase/migrations/0033_pending_items.sql",
+      "line": 18,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.renew_worker_lease(text,integer)",
+      "file": "supabase/migrations/0034_renew_lease.sql",
+      "line": 3,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.requeue_rate_limited_job(uuid,timestamptz,text)",
+      "file": "supabase/migrations/0034_renew_lease.sql",
+      "line": 20,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.user_hit(uuid,text)",
+      "file": "supabase/migrations/0035_user_call_caps.sql",
+      "line": 12,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.owner_remove_post_data(text,uuid,text[])",
+      "file": "supabase/migrations/0036_soft_delete_posts.sql",
+      "line": 14,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.delete_post(uuid,text[])",
+      "file": "supabase/migrations/0036_soft_delete_posts.sql",
+      "line": 56,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.restore_post(uuid)",
+      "file": "supabase/migrations/0036_soft_delete_posts.sql",
+      "line": 58,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.list_deleted_posts(uuid)",
+      "file": "supabase/migrations/0036_soft_delete_posts.sql",
+      "line": 64,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.purge_deleted_posts()",
+      "file": "supabase/migrations/0036_soft_delete_posts.sql",
+      "line": 69,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.create_drink_post(uuid,timestamptz,text,integer,text,integer,jsonb)",
+      "file": "supabase/migrations/0037_water_tile_labels.sql",
+      "line": 4,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.unmark_not_eaten(uuid)",
+      "file": "supabase/migrations/0038_unmark_not_eaten.sql",
+      "line": 2,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.save_revision_feedback(uuid,uuid,text,text)",
+      "file": "supabase/migrations/0039_feedback_conflict.sql",
+      "line": 3,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.publish_composer_drinks(uuid,uuid,jsonb,text,timestamptz,jsonb,boolean,jsonb,text,jsonb)",
+      "file": "supabase/migrations/0040_composer_drinks.sql",
+      "line": 21,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.correct_composer_drinks(uuid,uuid,jsonb,jsonb)",
+      "file": "supabase/migrations/0040_composer_drinks.sql",
+      "line": 86,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.save_meal_from_post(uuid,text)",
+      "file": "supabase/migrations/0041_saved_drink_snapshots.sql",
+      "line": 8,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.copy_owned_saved_meal(uuid,timestamptz)",
+      "file": "supabase/migrations/0041_saved_drink_snapshots.sql",
+      "line": 25,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.copy_owned_post(uuid,timestamptz)",
+      "file": "supabase/migrations/0041_saved_drink_snapshots.sql",
+      "line": 55,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.dismiss_hint(text)",
+      "file": "supabase/migrations/0042_modes_hint.sql",
+      "line": 2,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.publish_food_operation(uuid,uuid,text,timestamptz,text,numeric,jsonb,jsonb,jsonb)",
+      "file": "supabase/migrations/0043_food_post_operations.sql",
+      "line": 14,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.cancel_food_operation(uuid,uuid)",
+      "file": "supabase/migrations/0043_food_post_operations.sql",
+      "line": 40,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.publish_copy_operation(uuid,uuid,boolean,timestamptz)",
+      "file": "supabase/migrations/0044_copy_post_operations.sql",
+      "line": 19,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.cancel_copy_operation(uuid,uuid,boolean,timestamptz)",
+      "file": "supabase/migrations/0044_copy_post_operations.sql",
+      "line": 57,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.publish_drink_operation(uuid,uuid,text,timestamptz,text,integer,text,integer,jsonb)",
+      "file": "supabase/migrations/0045_drink_post_operations.sql",
+      "line": 16,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.publish_photo_drink_operation(uuid,uuid,text,uuid,jsonb,text,timestamptz,jsonb,boolean,jsonb,text,jsonb)",
+      "file": "supabase/migrations/0045_drink_post_operations.sql",
+      "line": 35,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.cancel_drink_operation(uuid,uuid,uuid)",
+      "file": "supabase/migrations/0045_drink_post_operations.sql",
+      "line": 63,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.user_hit(uuid,text)",
+      "file": "supabase/migrations/0046_drink_identify_cap.sql",
+      "line": 5,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.feedback_revisions(uuid[])",
+      "file": "supabase/migrations/0049_feedback_revisions.sql",
+      "line": 2,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.invalidate_sugar_total_backfill_0050()",
+      "file": "supabase/migrations/0050_sugar_total_backfill.sql",
+      "line": 39,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_approximated_analysis(uuid,uuid,jsonb,text,jsonb,text,text,boolean)",
+      "file": "supabase/migrations/0051_approximation_summary.sql",
+      "line": 3,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.refresh_owned_approximation_summary(uuid,uuid,text,jsonb)",
+      "file": "supabase/migrations/0051_approximation_summary.sql",
+      "line": 33,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_approximated_analysis(uuid,uuid,jsonb,text,jsonb,text,text,boolean)",
+      "file": "supabase/migrations/0052_estimate_summary.sql",
+      "line": 3,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.refresh_owned_approximation_summary(uuid,uuid,text,jsonb)",
+      "file": "supabase/migrations/0052_estimate_summary.sql",
+      "line": 33,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.nutrient_provenance_format(jsonb,boolean)",
+      "file": "supabase/migrations/0053_estimate_reader_rollout.sql",
+      "line": 15,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.enforce_nutrition_provenance_format()",
+      "file": "supabase/migrations/0053_estimate_reader_rollout.sql",
+      "line": 38,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.claim_owned_job(integer,timestamptz)",
+      "file": "supabase/migrations/0053_estimate_reader_rollout.sql",
+      "line": 55,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_approximated_analysis(uuid,uuid,jsonb,text,jsonb,text,text,boolean)",
+      "file": "supabase/migrations/0054_unavailable_summary.sql",
+      "line": 4,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.refresh_owned_approximation_summary(uuid,uuid,text,jsonb)",
+      "file": "supabase/migrations/0054_unavailable_summary.sql",
+      "line": 34,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.today_summary(text)",
+      "file": "supabase/migrations/0057_today_summary.sql",
+      "line": 2,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_analysis_with_question(uuid,uuid,jsonb,text,jsonb,text,text,boolean)",
+      "file": "supabase/migrations/0059_question_atomic.sql",
+      "line": 4,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.create_food_post(uuid,timestamptz,text,numeric,jsonb,jsonb)",
+      "file": "supabase/migrations/0060_label_serving_unit.sql",
+      "line": 2,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.create_food_post_without_gtin(uuid,timestamptz,text,numeric,jsonb,jsonb)",
+      "file": "supabase/migrations/0060_label_serving_unit.sql",
+      "line": 66,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.set_post_servings(uuid,uuid,numeric)",
+      "file": "supabase/migrations/0061_servings_floor.sql",
+      "line": 4,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.today_summary(text)",
+      "file": "supabase/migrations/0062_today_summary_nulls.sql",
+      "line": 2,
+      "directInsertCount": 0
+    },
+    {
+      "action": "drop",
+      "signature": "public.today_summary(text)",
+      "file": "supabase/migrations/0064_drop_today_summary.sql",
+      "line": 2
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_approximated_analysis(uuid,uuid,jsonb,text,jsonb,text,text,boolean)",
+      "file": "supabase/migrations/0065_operator_revision.sql",
+      "line": 4,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.refresh_owned_approximation_summary(uuid,uuid,text,jsonb)",
+      "file": "supabase/migrations/0065_operator_revision.sql",
+      "line": 34,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.refresh_operator_saved_meal(uuid,uuid)",
+      "file": "supabase/migrations/0065_operator_revision.sql",
+      "line": 71,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.refresh_owned_approximation_summary(uuid,uuid,text,jsonb)",
+      "file": "supabase/migrations/0066_summary_without_comment.sql",
+      "line": 4,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.prepare_post_photo_attachment(uuid,uuid,text,boolean)",
+      "file": "supabase/migrations/0067_leftovers_with_drinks.sql",
+      "line": 4,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.prepare_post_photo_attachment(uuid,uuid,text,boolean)",
+      "file": "supabase/migrations/0068_leftovers_again.sql",
+      "line": 5,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.retention_job_candidates(timestamptz)",
+      "file": "supabase/migrations/0071_job_retention.sql",
+      "line": 29,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.retention_jobs_dry_run(timestamptz)",
+      "file": "supabase/migrations/0071_job_retention.sql",
+      "line": 49,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.retention_jobs_batch(integer)",
+      "file": "supabase/migrations/0071_job_retention.sql",
+      "line": 56,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.create_food_post(uuid,timestamptz,text,numeric,jsonb,jsonb)",
+      "file": "supabase/migrations/0071_job_retention.sql",
+      "line": 81,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.create_food_post_without_gtin(uuid,timestamptz,text,numeric,jsonb,jsonb)",
+      "file": "supabase/migrations/0071_job_retention.sql",
+      "line": 145,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.retention_trace_candidates(timestamptz)",
+      "file": "supabase/migrations/0072_trace_retention.sql",
+      "line": 13,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.retention_traces_dry_run(timestamptz)",
+      "file": "supabase/migrations/0072_trace_retention.sql",
+      "line": 28,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.retention_traces_batch(integer)",
+      "file": "supabase/migrations/0072_trace_retention.sql",
+      "line": 35,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.retention_cron_runs_dry_run(timestamptz)",
+      "file": "supabase/migrations/0073_cron_run_retention.sql",
+      "line": 8,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.retention_cron_runs_batch(integer)",
+      "file": "supabase/migrations/0073_cron_run_retention.sql",
+      "line": 18,
+      "directInsertCount": 0
+    },
+    {
+      "action": "drop",
+      "signature": "public.discard_post(uuid,uuid,text[])",
+      "file": "supabase/migrations/0074_soft_discard.sql",
+      "line": 6
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.discard_post(uuid,uuid)",
+      "file": "supabase/migrations/0074_soft_discard.sql",
+      "line": 7,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.create_food_post(uuid,timestamptz,text,numeric,jsonb,jsonb)",
+      "file": "supabase/migrations/0075_food_post_gtin.sql",
+      "line": 2,
+      "directInsertCount": 1
+    },
+    {
+      "action": "drop",
+      "signature": "public.create_food_post_without_gtin(uuid,timestamptz,text,numeric,jsonb,jsonb)",
+      "file": "supabase/migrations/0075_food_post_gtin.sql",
+      "line": 70
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.refresh_owned_approximation_summary(uuid,uuid,text,jsonb)",
+      "file": "supabase/migrations/0076_summary_gap_refresh.sql",
+      "line": 3,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.freeze_report_events_valid(jsonb)",
+      "file": "supabase/migrations/0077_freeze_reports.sql",
+      "line": 3,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.freeze_reports_limit()",
+      "file": "supabase/migrations/0077_freeze_reports.sql",
+      "line": 51,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.apply_post_remainder(uuid,uuid,uuid,uuid[],jsonb,text)",
+      "file": "supabase/migrations/0089_stale_state_pt409.sql",
+      "line": 25,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.complete_empty_correction(uuid,uuid)",
+      "file": "supabase/migrations/0089_stale_state_pt409.sql",
+      "line": 60,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.correct_barcode_item(uuid,uuid,text,text,numeric,text,jsonb)",
+      "file": "supabase/migrations/0089_stale_state_pt409.sql",
+      "line": 84,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.edit_post_item(uuid,uuid,text,uuid,text,numeric,jsonb)",
+      "file": "supabase/migrations/0089_stale_state_pt409.sql",
+      "line": 108,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.fail_job(uuid,text,boolean)",
+      "file": "supabase/migrations/0089_stale_state_pt409.sql",
+      "line": 175,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_correction(uuid,uuid,uuid[],uuid,jsonb,text)",
+      "file": "supabase/migrations/0089_stale_state_pt409.sql",
+      "line": 204,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_owned_analysis(uuid,uuid,jsonb,text,jsonb)",
+      "file": "supabase/migrations/0089_stale_state_pt409.sql",
+      "line": 273,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_photo_correction(uuid,uuid,uuid[],jsonb,text,jsonb)",
+      "file": "supabase/migrations/0089_stale_state_pt409.sql",
+      "line": 286,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_removed_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,text)",
+      "file": "supabase/migrations/0089_stale_state_pt409.sql",
+      "line": 325,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.requeue_rate_limited_job(uuid,timestamptz,text)",
+      "file": "supabase/migrations/0089_stale_state_pt409.sql",
+      "line": 366,
+      "directInsertCount": 0
+    },
+    {
+      "action": "drop",
+      "signature": "public.enforce_nutrition_provenance_format()",
+      "file": "supabase/migrations/0081_single_nutrition_format.sql",
+      "line": 14
+    },
+    {
+      "action": "drop",
+      "signature": "public.nutrient_provenance_format(jsonb,boolean)",
+      "file": "supabase/migrations/0081_single_nutrition_format.sql",
+      "line": 15
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.require_capture_zone(text)",
+      "file": "supabase/migrations/0082_atomic_capture_zones.sql",
+      "line": 11,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.publish_food_operation(uuid,uuid,text,timestamptz,text,numeric,jsonb,text,jsonb,jsonb)",
+      "file": "supabase/migrations/0082_atomic_capture_zones.sql",
+      "line": 23,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.publish_drink_operation(uuid,uuid,text,timestamptz,text,integer,text,integer,jsonb,text)",
+      "file": "supabase/migrations/0082_atomic_capture_zones.sql",
+      "line": 59,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.publish_photo_drink_operation(uuid,uuid,text,uuid,jsonb,text,timestamptz,jsonb,boolean,jsonb,text,jsonb,text)",
+      "file": "supabase/migrations/0082_atomic_capture_zones.sql",
+      "line": 90,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.publish_copy_operation(uuid,uuid,boolean,timestamptz,text)",
+      "file": "supabase/migrations/0082_atomic_capture_zones.sql",
+      "line": 130,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.agent_log_meal(uuid,uuid,text,timestamptz,text)",
+      "file": "supabase/migrations/0082_atomic_capture_zones.sql",
+      "line": 179,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.protect_summary_pointer()",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 29,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.require_meal_summary(jsonb)",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 43,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.append_meal_summary(uuid,jsonb)",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 52,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_analysis_initial(uuid,jsonb,jsonb)",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 64,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_analysis(uuid,jsonb,jsonb)",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 136,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_analysis_question(uuid,jsonb,jsonb,jsonb)",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 150,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_owned_analysis(uuid,uuid,jsonb,jsonb,jsonb)",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 169,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_owned_label(uuid,uuid,jsonb,jsonb,jsonb)",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 180,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_identified_analysis(uuid,uuid,jsonb,jsonb,jsonb,text,text,boolean)",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 190,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_approximated_analysis(uuid,uuid,jsonb,jsonb,jsonb,text,text,boolean)",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 213,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_analysis_with_question(uuid,uuid,jsonb,jsonb,jsonb,text,text,boolean)",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 233,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.refresh_owned_approximation_summary(uuid,uuid,jsonb,jsonb)",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 252,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_correction(uuid,uuid,uuid[],uuid,jsonb,jsonb)",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 284,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.apply_post_remainder(uuid,uuid,uuid,uuid[],jsonb,jsonb)",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 351,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_photo_correction(uuid,uuid,uuid[],jsonb,jsonb,jsonb)",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 384,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_removed_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,jsonb)",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 424,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_correction_question(uuid,uuid,uuid[],uuid,jsonb,jsonb,jsonb)",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 463,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.publish_composer_drinks(uuid,uuid,jsonb,text,timestamptz,jsonb,boolean,jsonb,jsonb,jsonb,text)",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 482,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.publish_photo_drink_operation(uuid,uuid,text,uuid,jsonb,text,timestamptz,jsonb,boolean,jsonb,jsonb,jsonb,text)",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 553,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.correct_barcode_item(uuid,uuid,text,text,numeric,text,jsonb,jsonb)",
+      "file": "supabase/migrations/0084_structured_comment_messages.sql",
+      "line": 593,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.search_mext_foods(text,text)",
+      "file": "supabase/migrations/0085_mext_food_reference.sql",
+      "line": 41,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.apply_post_remainder(uuid,uuid,uuid,uuid[],jsonb,jsonb)",
+      "file": "supabase/migrations/0087_item_record_description.sql",
+      "line": 58,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.apply_post_remainder(uuid,uuid,uuid,uuid[],jsonb,text)",
+      "file": "supabase/migrations/0087_item_record_description.sql",
+      "line": 94,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.copy_owned_post(uuid,timestamptz)",
+      "file": "supabase/migrations/0087_item_record_description.sql",
+      "line": 130,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.copy_owned_saved_meal(uuid,timestamptz)",
+      "file": "supabase/migrations/0087_item_record_description.sql",
+      "line": 159,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.correct_barcode_item(uuid,uuid,text,text,numeric,text,jsonb,jsonb)",
+      "file": "supabase/migrations/0087_item_record_description.sql",
+      "line": 191,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.correct_barcode_item(uuid,uuid,text,text,numeric,text,jsonb)",
+      "file": "supabase/migrations/0087_item_record_description.sql",
+      "line": 214,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.create_food_post(uuid,timestamptz,text,numeric,jsonb,jsonb)",
+      "file": "supabase/migrations/0087_item_record_description.sql",
+      "line": 236,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.edit_post_item_with_nutrition(uuid,uuid,text,uuid,text,numeric,jsonb,jsonb)",
+      "file": "supabase/migrations/0087_item_record_description.sql",
+      "line": 304,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_analysis_initial(uuid,jsonb,jsonb)",
+      "file": "supabase/migrations/0087_item_record_description.sql",
+      "line": 326,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_analysis_initial(uuid,jsonb,text)",
+      "file": "supabase/migrations/0087_item_record_description.sql",
+      "line": 400,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_correction(uuid,uuid,uuid[],uuid,jsonb,jsonb)",
+      "file": "supabase/migrations/0087_item_record_description.sql",
+      "line": 478,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_correction(uuid,uuid,uuid[],uuid,jsonb,text)",
+      "file": "supabase/migrations/0087_item_record_description.sql",
+      "line": 548,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_photo_correction(uuid,uuid,uuid[],jsonb,jsonb,jsonb)",
+      "file": "supabase/migrations/0087_item_record_description.sql",
+      "line": 618,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_photo_correction(uuid,uuid,uuid[],jsonb,text,jsonb)",
+      "file": "supabase/migrations/0087_item_record_description.sql",
+      "line": 662,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_removed_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,jsonb)",
+      "file": "supabase/migrations/0087_item_record_description.sql",
+      "line": 703,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_removed_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,text)",
+      "file": "supabase/migrations/0087_item_record_description.sql",
+      "line": 745,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.edit_post_item_with_nutrition(uuid,uuid,text,uuid,text,numeric,jsonb,jsonb)",
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 49,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_correction(uuid,uuid,uuid[],uuid,jsonb,text)",
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 75,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.create_food_post(uuid,timestamptz,text,numeric,jsonb,jsonb)",
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 151,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.copy_owned_post(uuid,timestamptz)",
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 224,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.apply_post_remainder(uuid,uuid,uuid,uuid[],jsonb,text)",
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 259,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_photo_correction(uuid,uuid,uuid[],jsonb,text,jsonb)",
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 301,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.apply_post_remainder(uuid,uuid,uuid,uuid[],jsonb,jsonb)",
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 348,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_correction(uuid,uuid,uuid[],uuid,jsonb,jsonb)",
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 390,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_photo_correction(uuid,uuid,uuid[],jsonb,jsonb,jsonb)",
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 466,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_removed_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,jsonb)",
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 516,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_removed_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,text)",
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 564,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_analysis_initial(uuid,jsonb,text)",
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 612,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_analysis_initial(uuid,jsonb,jsonb)",
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 688,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.copy_owned_saved_meal(uuid,timestamptz)",
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 760,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.correct_barcode_item(uuid,uuid,text,text,numeric,text,jsonb,jsonb)",
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 798,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.correct_barcode_item(uuid,uuid,text,text,numeric,text,jsonb)",
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 827,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.write_identification_facts(uuid,uuid,text,text,boolean,boolean)",
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 855,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_analysis_with_facts(uuid,uuid,jsonb,text,jsonb,text,text,boolean,boolean,jsonb)",
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 877,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.retention_trace_candidates(timestamptz)",
+      "file": "supabase/migrations/0090_nutrition_resolution_facts.sql",
+      "line": 899,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.owner_remove_post_data(text,uuid,text[])",
+      "file": "supabase/migrations/0092_remove_food_photo.sql",
+      "line": 9,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_food_removal_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,text,jsonb)",
+      "file": "supabase/migrations/0092_remove_food_photo.sql",
+      "line": 53,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_food_photo_correction(uuid,uuid,uuid[],jsonb,text,jsonb,uuid[],uuid[])",
+      "file": "supabase/migrations/0092_remove_food_photo.sql",
+      "line": 78,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.default_meal_visibility()",
+      "file": "supabase/migrations/0094_follow_visibility.sql",
+      "line": 19,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.reserve_post_upload_with_audience(uuid,uuid,text,timestamptz,jsonb,jsonb,integer[],boolean,text,text)",
+      "file": "supabase/migrations/0094_follow_visibility.sql",
+      "line": 39,
+      "directInsertCount": 0
+    },
+    {
+      "action": "rename",
+      "signature": "public.publish_uploaded_post(uuid,uuid)",
+      "to": "public.publish_uploaded_post_before_audience(uuid,uuid)",
+      "file": "supabase/migrations/0094_follow_visibility.sql"
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.publish_uploaded_post(uuid,uuid)",
+      "file": "supabase/migrations/0094_follow_visibility.sql",
+      "line": 69,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.can_view_post(uuid)",
+      "file": "supabase/migrations/0094_follow_visibility.sql",
+      "line": 116,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.resolve_social_handle(text)",
+      "file": "supabase/migrations/0094_follow_visibility.sql",
+      "line": 138,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.search_social_people(text)",
+      "file": "supabase/migrations/0094_follow_visibility.sql",
+      "line": 163,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.social_profiles(uuid[])",
+      "file": "supabase/migrations/0094_follow_visibility.sql",
+      "line": 193,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.social_lists(text)",
+      "file": "supabase/migrations/0094_follow_visibility.sql",
+      "line": 206,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.social_counts(text)",
+      "file": "supabase/migrations/0094_follow_visibility.sql",
+      "line": 225,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.social_person(text)",
+      "file": "supabase/migrations/0094_follow_visibility.sql",
+      "line": 240,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.social_connections()",
+      "file": "supabase/migrations/0094_follow_visibility.sql",
+      "line": 254,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.request_social_follow(text)",
+      "file": "supabase/migrations/0094_follow_visibility.sql",
+      "line": 266,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.act_social_follow(text,text)",
+      "file": "supabase/migrations/0094_follow_visibility.sql",
+      "line": 281,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.apply_my_meal_visibility(text)",
+      "file": "supabase/migrations/0094_follow_visibility.sql",
+      "line": 302,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.read_social_cards(uuid,timestamptz,uuid,integer,text)",
+      "file": "supabase/migrations/0094_follow_visibility.sql",
+      "line": 319,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_food_removal_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,text,jsonb)",
+      "file": "supabase/migrations/0095_removal_identification_facts.sql",
+      "line": 11,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.guard_profile_role_change()",
+      "file": "supabase/migrations/0100_profile_owner_role_guard.sql",
+      "line": 3,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.new_meal_share_code()",
+      "file": "supabase/migrations/0102_public_meals.sql",
+      "line": 6,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.guard_meal_share_code()",
+      "file": "supabase/migrations/0102_public_meals.sql",
+      "line": 22,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.read_public_meals(uuid[])",
+      "file": "supabase/migrations/0102_public_meals.sql",
+      "line": 43,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.resolve_meal_share(text)",
+      "file": "supabase/migrations/0102_public_meals.sql",
+      "line": 90,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.hide_shared_handle(text,text)",
+      "file": "supabase/migrations/0102_public_meals.sql",
+      "line": 103,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.meal_share_details(uuid)",
+      "file": "supabase/migrations/0102_public_meals.sql",
+      "line": 127,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.replace_meal_share_link(uuid,uuid,text,text,text,boolean)",
+      "file": "supabase/migrations/0102_public_meals.sql",
+      "line": 155,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.configure_meal_share_link(uuid,uuid,boolean,boolean)",
+      "file": "supabase/migrations/0102_public_meals.sql",
+      "line": 173,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.owner_meal_link_cipher(uuid,uuid)",
+      "file": "supabase/migrations/0102_public_meals.sql",
+      "line": 189,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.owner_meal_link_status(uuid[])",
+      "file": "supabase/migrations/0102_public_meals.sql",
+      "line": 198,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.read_meal_share_link(text)",
+      "file": "supabase/migrations/0102_public_meals.sql",
+      "line": 211,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.read_limited_meal_share(text,text)",
+      "file": "supabase/migrations/0102_public_meals.sql",
+      "line": 248,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.rotate_narrowed_meal_photos()",
+      "file": "supabase/migrations/0102_public_meals.sql",
+      "line": 268,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.saved_copy_repair_snapshot(uuid,uuid)",
+      "file": "supabase/migrations/0103_saved_copy_repair.sql",
+      "line": 14,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.repair_saved_copy(uuid,uuid,jsonb,jsonb,jsonb)",
+      "file": "supabase/migrations/0103_saved_copy_repair.sql",
+      "line": 29,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.admin_people(text,timestamptz,uuid[],integer,uuid)",
+      "file": "supabase/migrations/0104_admin_people.sql",
+      "line": 3,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.admin_error_code(text)",
+      "file": "supabase/migrations/0105_admin_error_summaries.sql",
+      "line": 3,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.admin_people(text,timestamptz,uuid[],integer,uuid)",
+      "file": "supabase/migrations/0105_admin_error_summaries.sql",
+      "line": 13,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.write_item_nutrition(uuid,jsonb)",
+      "file": "supabase/migrations/0106_hot_pot_rematch.sql",
+      "line": 11,
+      "directInsertCount": 1
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_analysis_initial(uuid,jsonb,text)",
+      "file": "supabase/migrations/0106_hot_pot_rematch.sql",
+      "line": 40,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_operator_rematch(uuid,uuid,uuid[],jsonb)",
+      "file": "supabase/migrations/0106_hot_pot_rematch.sql",
+      "line": 97,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_analysis_with_facts(uuid,uuid,jsonb,jsonb,jsonb,text,text,boolean,boolean,jsonb)",
+      "file": "supabase/migrations/0107_structured_current_publication.sql",
+      "line": 6,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_food_removal_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,jsonb,jsonb)",
+      "file": "supabase/migrations/0107_structured_current_publication.sql",
+      "line": 27,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_food_photo_correction(uuid,uuid,uuid[],jsonb,jsonb,jsonb,uuid[],uuid[])",
+      "file": "supabase/migrations/0107_structured_current_publication.sql",
+      "line": 66,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.guard_photo_mirror_readiness()",
+      "file": "supabase/migrations/0108_photo_mirror_readiness.sql",
+      "line": 10,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.set_avatar_with_cleanup(uuid,uuid)",
+      "file": "supabase/migrations/0108_photo_mirror_readiness.sql",
+      "line": 30,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.read_media_r2_copies(text[])",
+      "file": "supabase/migrations/0109_verified_media_copies.sql",
+      "line": 36,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.persist_recomputed_quantities(uuid,uuid,jsonb,jsonb,jsonb)",
+      "file": "supabase/migrations/0110_recompute_quantity_nutrition.sql",
+      "line": 3,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.read_social_cards(uuid,timestamptz,uuid,integer,text)",
+      "file": "supabase/migrations/0111_version_public_photo_urls.sql",
+      "line": 5,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.read_public_meals(uuid[])",
+      "file": "supabase/migrations/0111_version_public_photo_urls.sql",
+      "line": 79,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.normalize_profile_display_name()",
+      "file": "supabase/migrations/0112_profile_display_names.sql",
+      "line": 58,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.set_my_display_name(text)",
+      "file": "supabase/migrations/0112_profile_display_names.sql",
+      "line": 67,
+      "directInsertCount": 0
+    },
+    {
+      "action": "drop",
+      "signature": "public.search_social_people(text)",
+      "file": "supabase/migrations/0112_profile_display_names.sql",
+      "line": 114
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.search_social_people(text)",
+      "file": "supabase/migrations/0112_profile_display_names.sql",
+      "line": 115,
+      "directInsertCount": 0
+    },
+    {
+      "action": "drop",
+      "signature": "public.social_person(text)",
+      "file": "supabase/migrations/0112_profile_display_names.sql",
+      "line": 164
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.social_person(text)",
+      "file": "supabase/migrations/0112_profile_display_names.sql",
+      "line": 165,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.public_meal_ids(timestamptz,uuid,integer,uuid[])",
+      "file": "supabase/migrations/0113_public_front_page.sql",
+      "line": 4,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.resolve_public_meal_share(text)",
+      "file": "supabase/migrations/0113_public_front_page.sql",
+      "line": 34,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.public_follow_suggestions(text)",
+      "file": "supabase/migrations/0113_public_front_page.sql",
+      "line": 44,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.acknowledge_public_audience_notice()",
+      "file": "supabase/migrations/0113_public_front_page.sql",
+      "line": 77,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.is_anonymous_user(uuid)",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 4,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.guard_anonymous_profile()",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 13,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.initialize_anonymous_profile()",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 27,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.guard_anonymous_meal()",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 47,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.guard_anonymous_follow()",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 72,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.guard_anonymous_share()",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 82,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.user_hit(uuid,text)",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 97,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.joined_uid()",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 128,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.search_social_people(text)",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 137,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.social_profiles(uuid[])",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 168,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.social_lists(text)",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 182,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.social_counts(text)",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 202,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.social_person(text)",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 217,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.social_connections()",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 232,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.request_social_follow(text)",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 245,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.act_social_follow(text,text)",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 261,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.read_social_cards(uuid,timestamptz,uuid,integer,text)",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 283,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.public_follow_suggestions(text)",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 357,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.replace_meal_share_link(uuid,uuid,text,text,text,boolean)",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 382,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.configure_meal_share_link(uuid,uuid,boolean,boolean)",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 402,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.consume_anonymous_model_call(uuid)",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 422,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.anonymous_model_identity(uuid)",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 432,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.cancel_food_operation(uuid,uuid)",
+      "file": "supabase/migrations/0115_anonymous_first_meal_caps.sql",
+      "line": 440,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.meal_report_food_identity(text,uuid)",
+      "file": "supabase/migrations/0116_meal_reports.sql",
+      "line": 45,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.record_meal_report(uuid,uuid,uuid,text,text,uuid,text,text)",
+      "file": "supabase/migrations/0116_meal_reports.sql",
+      "line": 70,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.save_revision_feedback(uuid,uuid,text,text)",
+      "file": "supabase/migrations/0116_meal_reports.sql",
+      "line": 120,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.begin_meal_report_mail(uuid,uuid,boolean)",
+      "file": "supabase/migrations/0116_meal_reports.sql",
+      "line": 144,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.finish_meal_report_mail(uuid,uuid,text)",
+      "file": "supabase/migrations/0116_meal_reports.sql",
+      "line": 176,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.meal_report_groups(uuid)",
+      "file": "supabase/migrations/0116_meal_reports.sql",
+      "line": 200,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.claim_owned_job(integer,timestamptz)",
+      "file": "supabase/migrations/0116_meal_reports.sql",
+      "line": 226,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.count_expired_anonymous_users()",
+      "file": "supabase/migrations/0117_anonymous_expiry.sql",
+      "line": 4,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.purge_expired_anonymous_users()",
+      "file": "supabase/migrations/0117_anonymous_expiry.sql",
+      "line": 8,
+      "directInsertCount": 0
+    },
+    {
+      "action": "create-or-replace",
+      "signature": "public.purge_expired_anonymous_users()",
+      "file": "supabase/migrations/0118_anonymous_expiry_progress.sql",
+      "line": 15,
+      "directInsertCount": 0
+    }
+  ],
+  "warnings": [
+    {
+      "file": "supabase/migrations/0112_profile_display_names.sql",
+      "line": 80,
+      "code": "DYNAMIC_DO_REQUIRES_REVIEW"
+    },
+    {
+      "file": "supabase/migrations/0112_profile_display_names.sql",
+      "line": 181,
+      "code": "DYNAMIC_DO_REQUIRES_REVIEW"
+    }
+  ]
+}

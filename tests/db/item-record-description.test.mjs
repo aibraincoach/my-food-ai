@@ -9,7 +9,7 @@ function sql(text){
  assert.ok(db&&['127.0.0.1','localhost','[::1]'].includes(new URL(db).hostname),'Disposable local DB required');
  const dir=fs.mkdtempSync(path.join(tmpdir(),'mfa-record-sql-')),file=path.join(dir,'case.sql');
  try {
-  fs.writeFileSync(file,'begin;'+text+'rollback;',{mode:0o600});
+  fs.writeFileSync(file,'begin;'+fs.readFileSync(new URL('../fixtures/shared-writer/saved-publication.sql',import.meta.url),'utf8')+text+'rollback;',{mode:0o600});
   const r=spawnSync('psql',['-XqAt','--dbname',db,'-v','ON_ERROR_STOP=1','--file',file],{encoding:'utf8',timeout:15000});
   assert.ifError(r.error);return r;
  }finally{fs.unlinkSync(file);fs.rmdirSync(dir);}
@@ -56,9 +56,9 @@ do $test$ declare f record;p uuid;s uuid;items jsonb;begin
  perform set_config('request.jwt.claims',jsonb_build_object('sub',f.owner_id,'role','authenticated')::text,true);
  p:=public.copy_owned_post(f.post_id,now());perform pg_temp.assert_record(p,'Source food','SR Legacy');
  s:=public.save_meal_from_post(f.post_id,'Fixture snapshot');
- p:=public.copy_owned_saved_meal(s,now());perform pg_temp.assert_record(p,'Source food','SR Legacy');
+ p:=pg_temp.publish_saved_fixture(s,now());perform pg_temp.assert_record(p,'Source food','SR Legacy');
  update public.saved_meals target set items=jsonb_build_array((target.items->0)||jsonb_build_object('nutrition',(target.items#>'{0,nutrition}')-'record_description'-'record_data_type')) where target.id=s;
- p:=public.copy_owned_saved_meal(s,now());perform pg_temp.assert_record(p,null,null);
+ p:=pg_temp.publish_saved_fixture(s,now());perform pg_temp.assert_record(p,null,null);
  items:='[{"name":"Fresh rice","portion_grams":100,"nutrition":{"calories":100,"protein_g":5,"carbs_g":10,"fat_g":2,"micronutrients":[],"source_ref":"2","record_description":"Fresh matched rice","record_data_type":"Foundation"}}]';
  insert into posts(user_id,status)values(f.owner_id,'processing')returning id into p;
  perform public.persist_analysis_initial(p,items,'Fixture summary'::text);perform pg_temp.assert_record(p,'Fresh matched rice','Foundation');

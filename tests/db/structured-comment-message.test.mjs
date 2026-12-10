@@ -7,7 +7,7 @@ const summary={code:'mealSummary',values:{kind:'consumed',totals:{calories:100,p
 const literal=value=>"'"+JSON.stringify(value).replaceAll("'","''")+"'::jsonb";
 function run(prefix=''){
  assert.ok(url&&['localhost','127.0.0.1','[::1]'].includes(new URL(url).hostname),'Disposable local migrated database required');
- const input=`begin;set local statement_timeout='5s';${prefix}
+ const input=`begin;${readFileSync(new URL('../fixtures/shared-writer/saved-publication.sql',import.meta.url),'utf8')}set local statement_timeout='5s';${prefix}
  do $test$ declare u uuid:=gen_random_uuid();p uuid:=gen_random_uuid();old_post uuid:=gen_random_uuid();j uuid:=gen_random_uuid();s uuid;q uuid;before_message jsonb;expected jsonb;copied uuid;saved uuid;
  message jsonb:=${literal(summary)};
  items jsonb:='[{"name":"Rice","portion_grams":100,"nutrition":{"calories":100,"protein_g":5,"carbs_g":10,"fat_g":2,"micronutrients":[],"source_ref":"1"}}]';
@@ -59,7 +59,7 @@ function run(prefix=''){
  copied:=copy_owned_post(p,now());
  if (select summary_comment_id from posts where id=copied) is not null or exists(select 1 from post_comments where post_id=copied) then raise exception 'Copied source summary pointer/history leaked';end if;
  saved:=save_meal_from_post(p,'Snapshot');
- copied:=copy_owned_saved_meal(saved,now());
+ copied:=pg_temp.publish_saved_fixture(saved,now());
  if (select summary_comment_id from posts where id=copied) is not null or exists(select 1 from post_comments where post_id=copied) then raise exception 'Saved copy summary pointer/history leaked';end if;
  -- Old rows have no pointer; refresh is a no-op, never a prose search or backfill.
  update jobs set status='finished' where id=j;update posts set active_job_id=null,status='ready' where id=p;

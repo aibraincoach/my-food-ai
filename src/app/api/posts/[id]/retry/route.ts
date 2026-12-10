@@ -23,6 +23,7 @@ export async function POST(request: Request, {params}:{params:Promise<{id:string
   // Re-running analyze after an edit would discard the user's corrected items.
   // A fresh correction job reads its durable applied-message cursor itself.
   const previous=failed.data?.payload;
+  if(previous?.saved_copy_repair===true)return NextResponse.json({message_code:"copySaveFailed"},{status:503});
   const retryPayload=kind==='recompute'&&(previous?.reason==='media_removed'||previous?.reason==='correction_reverted')?{
     reason:previous.reason,...(typeof previous.comment_id==='string'?{comment_id:previous.comment_id}:{}),
     ...(typeof previous.media_position==='number'?{media_position:previous.media_position}:{}),
@@ -32,8 +33,6 @@ export async function POST(request: Request, {params}:{params:Promise<{id:string
       ...(previous.media_unmarked===true?{media_unmarked:true}:{}),
       ...(typeof previous.removed_media_id==='string'?{removed_media_id:previous.removed_media_id}:{}),
     }:{}),
-  }:kind==='recompute'&&previous?.reason==='drink_sync'&&previous?.saved_copy_repair===true?{
-    reason:'drink_sync',saved_copy_repair:true,owner_id:user.id,saved_copy_sheets:Array.isArray(previous.saved_copy_sheets)?previous.saved_copy_sheets:[],
   }:undefined;
   const result=await enqueueRetry(admin,{postId:id,userId:user.id,kind,payload:retryPayload});
   if(result==="conflict") return NextResponse.json({message_code: "route_f30eb3fa7754"},{status:409});
