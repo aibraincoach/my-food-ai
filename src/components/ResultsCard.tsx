@@ -81,7 +81,7 @@ export function ResultsCard({ locale, t, tn, data, trace, traceOnly, mext, drink
         <span style={text('day-macro')}>{Math.round(card.hydration?.totalMl ?? 0).toLocaleString(locale)} ml</span>
         <span style={{ ...text('detail'), color: tokens.colors.muted }}>{t('consumedToday')}</span>
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 * scale, ...text('detail'), fontSize: 12 * scale, color: tokens.colors.muted }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24 * scale, ...text('detail'), color: tokens.colors.muted }}>
         {split(card.hydration?.drinksMl ?? 0, t('fromDrinks'))}
         {split(card.hydration?.foodMl ?? 0, t('fromFood'))}
         {card.hydration?.caffeineUnknown?<span>{t('caffeineUnavailable')}</span>:(card.caffeineMg ?? 0) > 0 ? split(card.hydration?.caffeineMg ?? 0, t('caffeine')) : null}
