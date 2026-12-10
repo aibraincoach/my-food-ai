@@ -1,5 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';import vm from 'node:vm';import ts from 'typescript';import{readFileSync}from'node:fs';
 import {AuthSessionMissingError,isAuthSessionMissingError} from '@supabase/supabase-js';
+import {createTranslator} from 'next-intl';
+import {failureFromResponse} from '../src/lib/posts/capture-failure.ts';
+import {renderFailureMessage} from '../src/i18n/failure-code.ts';
 import * as handles from '../src/lib/auth/handle.ts';
 function load(path,deps){const exports={};vm.runInNewContext(ts.transpileModule(readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:n=>{assert.ok(deps[n],n);return deps[n];},Response,Request,Object});return exports;}
 const helper=load('../src/lib/profile/handle.ts',{'@/lib/auth/handle':handles});
@@ -11,12 +14,12 @@ function fixture({old='old',readError=null,writeError=null,result='new',user={id
  return{calls,db,run:body=>route.PATCH(new Request('https://app.test/api/profile/handle',{method:'PATCH',body:JSON.stringify(body)}))};
 }
 test('actual route uses shared trim validator, verified owner RLS client and compare-and-swap',async()=>{
- const f=fixture(),r=await f.run({handle:' new '});assert.equal(r.status,200);assert.deepEqual(await r.json(),{handle:'new',message_code:'handleChanged'});assert.equal(r.headers.get('cache-control'),'private, no-store');
+ const f=fixture(),r=await f.run({handle:' new '});assert.equal(r.status,200);assert.deepEqual(await r.json(),{handle:'new'});assert.equal(r.headers.get('cache-control'),'private, no-store');
  assert.deepEqual(JSON.parse(JSON.stringify(f.calls)),[['eq','id','owner'],['update',{handle:'new'}],['eq','id','owner'],['eq','handle','old']]);
 });
 test('taken invalid unchanged signedout and foreign targets have distinct localized message keys',async()=>{
  const cases=[[{writeError:{code:'23505'}},{handle:'new'},409,'handleTaken'],[{}, {handle:''},400,'handleInvalid'],[{}, {handle:'old'},409,'handleUnchanged'],[{}, {handle:'OLD'},409,'handleUnchanged'],[{user:null},{handle:'new'},401,'handleSignedOut'],[{}, {handle:'new',user_id:'other'},403,'handleForbidden'],[{user:{id:'owner',is_anonymous:true}},{handle:'new'},403,'handleForbidden']];
- for(const[options,body,status,key]of cases){const f=fixture(options),r=await f.run(body);assert.equal(r.status,status);assert.equal((await r.json()).message_code,key);if(key!=='handleTaken')assert.equal(f.calls.some(c=>c[0]==='update'),false);for(const locale of ['en','ja'])assert.equal(typeof JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url))).auth[key],'string');}
+ for(const[options,body,status,key]of cases){const f=fixture(options),r=await f.run(body);assert.equal(r.status,status);assert.equal((await r.json()).message_code,key);if(key!=='handleTaken')assert.equal(f.calls.some(c=>c[0]==='update'),false);for(const locale of ['en','ja'])assert.equal(typeof JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url))).api[key],'string');}
 });
 test('shared UTF16 length and NUL rules match signup, malformed bodies never write',async()=>{
  for(const value of [null,7,'x'.repeat(81),'🍚'.repeat(41),'a\0b']){const f=fixture(),r=await f.run({handle:value});assert.equal(r.status,400);assert.equal(f.calls.some(c=>c[0]==='update'),false);}
@@ -32,4 +35,15 @@ test('actual SDK missing session and invalid tokens are signed out; network outa
   const f=fixture({user:null,identityError:error}),r=await f.run({handle:'new'});assert.equal(r.status,401);assert.equal((await r.json()).message_code,'handleSignedOut');assert.equal(f.calls.length,0);
  }
  const f=fixture({user:null,identityError:{name:'AuthRetryableFetchError',status:503}}),r=await f.run({handle:'new'});assert.equal(r.status,503);assert.equal((await r.json()).message_code,'handleFailure');assert.equal(f.calls.length,0);
+});
+
+test('all six handle failure codes survive the actual response decoder and render localized sentences',()=>{
+ for(const locale of ['en','ja']){
+  const messages=JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url)));
+  const translators=Object.fromEntries(['api','capture'].map(namespace=>[namespace,createTranslator({locale,messages,namespace,onError(error){throw error;}})]));
+  for(const code of ['handleInvalid','handleTaken','handleUnchanged','handleSignedOut','handleForbidden','handleFailure']){
+   const failure=failureFromResponse({message_code:code});assert.equal(failure.code,code);
+   assert.equal(renderFailureMessage(failure.code,undefined,translators),messages.api[code]);
+  }
+ }
 });

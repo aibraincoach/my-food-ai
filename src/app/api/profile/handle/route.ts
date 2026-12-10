@@ -20,6 +20,6 @@ export async function PATCH(request:Request){
    const codes={invalid:['handleInvalid',400],taken:['handleTaken',409],unchanged:['handleUnchanged',409],forbidden:['handleForbidden',403],unavailable:['handleFailure',503]} as const;
    const [code,status]=codes[result.reason];return fail(status,code);
   }
-  return Response.json({handle:result.handle,message_code:'handleChanged'},{headers});
+  return Response.json({handle:result.handle},{headers});
  }catch{return fail(503,'handleFailure');}
 }
