@@ -1,7 +1,6 @@
 import {encodeCollectionCursor,type CollectionCursor} from './collection-cursor';
 import {getCurrentItems} from '@/lib/nutrition/totals';
-import {enqueueRetry} from '@/lib/posts/retry';
-import {repairSavedCopy} from './saved-copy-repair';
+import {publishResolvedSavedCopy} from './resolved-saved-copy';
 import {smallFeedPhotoUrl} from '@/lib/posts/feed-photo-url';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
 import {CopyOperationError,copyOperation} from './copy-operation';
@@ -77,28 +76,9 @@ export async function savePost(admin:SupabaseClient,postId:string,userId:string)
 export async function logMeal(db:SupabaseClient,admin:SupabaseClient,id:string,eatenAt:unknown,saved:boolean,timeZone:string,operationId:string,userId:string) {
  const time=validEatenAt(eatenAt);
  if(!time)throw new CopyOperationError("route_6572182f4064",400);
- let sheets:unknown[]=[];
- if(saved){
-  const snapshot=await admin.from('saved_meals').select('drinks').eq('id',id).eq('user_id',userId).maybeSingle();
-  if(snapshot.error||!snapshot.data||!Array.isArray(snapshot.data.drinks))throw new CaptureFailureError({code:'route_6798c08ac231'});
-  sheets=snapshot.data.drinks.filter((row:{source?:unknown})=>row?.source==='sheet');
- }
- const data=await copyOperation(db,operationId,id,saved,time,timeZone);
+ const data=saved?await publishResolvedSavedCopy(db,admin,{operationId,sourceId:id,userId,eatenAt:time,timeZone}):await copyOperation(db,operationId,id,false,time,timeZone);
  if(typeof data!=='string')throw new CaptureFailureError({code:"route_35d40f66fffa"});
- // The existing SQL copy commits before this request can repair sheet rows.
- // This interim visibility window is disclosed; #1524 removes it in SQL later.
- if(saved){
-  try{await repairSavedCopy(admin,data,userId,sheets);await syncItemDrinks(admin,data);}
-  catch(reason){
-   const code=(reason as {code?:string})?.code;
-   if(code==='PT410')throw new CopyOperationError('route_eae035551b2d',410);
-   if(code==='PT409')throw new CopyOperationError('route_4b150ec62015',409);
-   if(code==='42501')throw new CopyOperationError('route_6798c08ac231',404);
-   const failed=await admin.from('posts').update({status:'failed',fail_reason:'Saved meal intake could not be verified.'}).eq('id',data).eq('user_id',userId).is('deleted_at',null).select('id').maybeSingle();
-   if(!failed.error&&failed.data)await enqueueRetry(admin,{postId:data,userId,kind:'recompute',payload:{reason:'drink_sync',saved_copy_repair:true,owner_id:userId,saved_copy_sheets:sheets}});
-   throw new CopyOperationError('copySaveFailed',503);
-  }
- }else{try{await syncItemDrinks(admin,data);}catch{console.error('Copied meal hydration repair remains queued.');}}
+ if(!saved){try{await syncItemDrinks(admin,data);}catch{console.error('Copied meal hydration repair remains queued.');}}
  try{await renderResultsCard(admin,data);}catch{console.error('Copied meal card repair remains queued.');}
  return {postId:data};
 }

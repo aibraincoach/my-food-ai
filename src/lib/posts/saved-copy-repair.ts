@@ -1,8 +1,6 @@
-import type {SupabaseClient} from '@supabase/supabase-js';
-import {ioError} from '@/lib/worker/errors';
 import {DRINK_TILES,TILE_SIZES} from '@/lib/intake/intake';
 import {TEA_REFERENCES} from '@/lib/intake/tea-references';
-import {parseDrinkInput,resolveDrinkFacts,type DrinkInput} from '@/lib/intake/post-drink';
+import {parseDrinkInput,type DrinkInput} from '@/lib/intake/post-drink';
 
 export function savedTileInput(value:unknown):DrinkInput|null{
  if(!value||typeof value!=='object')return null;
@@ -16,37 +14,4 @@ export function savedTileInput(value:unknown):DrinkInput|null{
   }
  }
  return null;
-}
-type RepairItem={id:string;name:string;nutrition:{micronutrients?:unknown}|null};
-type RepairSnapshot={version:string;eaten_at:string;servings:number;items:RepairItem[]};
-function repairError(message:string,error:{code?:string},status?:number){return Object.assign(ioError(message,error,status),{code:error.code});}
-export async function repairSavedCopy(admin:SupabaseClient,postId:string,userId:string,sheets:unknown[]):Promise<void>{
- if(sheets.length>1)throw Error('A saved copy can have only one sheet drink.');
- // Read canonical SQL JSON so every current item/portion/nutrition field is fenced
- // without timestamp or nested-relation serialization differences.
- const before=await admin.rpc('saved_copy_repair_snapshot',{p_post_id:postId,p_user_id:userId});
- if(before.error)throw repairError('Copied drink rows could not be verified.',before.error,before.status);
- if(!before.data)throw Object.assign(Error('Copied meal was removed.'),{code:'PT410'});
- const snapshot=before.data as RepairSnapshot,items=snapshot.items;
- const args={p_post_id:postId,p_user_id:userId,p_before:snapshot,p_intent:sheets};
- const replay=await admin.rpc('repair_saved_copy',{...args,p_rows:null});
- if(replay.error)throw repairError('Copied drink repair could not be verified.',replay.error,replay.status);
- if(replay.data===true)return;
- const used=new Set<string>(),prepared=[];
- for(const entry of sheets){
-  const raw=entry as {label?:unknown};const label=typeof raw?.label==='string'?raw.label:'';const base=label.split(',')[0];
-  const matched=items.filter(item=>item.name===label||item.name===base);
-  const item=matched.length===1?matched[0]:(items.length===1?items[0]:null);
-  if(!item||used.has(item.id))throw Error('Copied drink identity could not be verified.');used.add(item.id);
-  const input=savedTileInput(entry);
-  if(!input){prepared.push({post_item_id:item.id,name:item.name,nutrition:null,intake:null});continue;}
-  // Complete every external lookup before any repair write. Unmapped legacy
-  // intake is represented explicitly; SQL strips only water/caffeine and mass.
-  const facts=await resolveDrinkFacts(admin,input);
-  prepared.push({post_item_id:item.id,name:item.name,nutrition:facts.nutrition,
-   intake:{kind:input.kind,ml:input.ml,amount:input.kind==='water'?input.ml:Math.round(facts.caffeineMg),label:input.label}});
- }
- const result=await admin.rpc('repair_saved_copy',{...args,p_rows:prepared});
- if(result.error)throw repairError('Copied drink repair could not be committed.',result.error,result.status);
- if(result.data!==true)throw Error('Copied drink repair was not confirmed.');
 }

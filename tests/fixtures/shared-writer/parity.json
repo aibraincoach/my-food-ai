@@ -1,0 +1,3669 @@
+[
+  {
+    "signature": "public.apply_post_remainder(uuid,uuid,uuid,uuid[],jsonb,jsonb)",
+    "arguments": {
+      "p_post_id": "15370000-0000-4000-8000-000000000065",
+      "p_job_id": "15370000-0000-4000-8000-000000000067",
+      "p_photo_id": "15370000-0000-4000-8000-000000000068",
+      "p_expected": [
+        "15370000-0000-4000-8000-000000000066"
+      ],
+      "p_items": [
+        {
+          "name": "Fixture meal",
+          "old_id": "15370000-0000-4000-8000-000000000066",
+          "supersedes": "15370000-0000-4000-8000-000000000066",
+          "portion_grams": 80,
+          "portion_text": "80 g",
+          "not_eaten_grams": 20,
+          "not_eaten_calories": null,
+          "count_text": null,
+          "not_eaten_count_text": null,
+          "box": null,
+          "mask_path": null,
+          "nutrition": {
+            "calories": 123.45,
+            "protein_g": 4.5,
+            "carbs_g": 6.75,
+            "fat_g": 8.25,
+            "fibre_g": 1.125,
+            "sugar_g": 2.25,
+            "sodium_mg": 345.5,
+            "micronutrients": [
+              {
+                "nutrientId": 1051,
+                "nutrientName": "Water",
+                "unitName": "G",
+                "value": 45.625,
+                "basis": "portion"
+              },
+              {
+                "nutrientId": 1057,
+                "nutrientName": "Caffeine",
+                "unitName": "MG",
+                "value": 12.375,
+                "basis": "portion"
+              },
+              {
+                "nutrientId": 1018,
+                "nutrientName": "Alcohol, ethyl",
+                "unitName": "G",
+                "value": 0,
+                "basis": "portion"
+              }
+            ],
+            "source_ref": "123",
+            "food_category": "fixture non-drink",
+            "record_description": "Synthetic canonical reference",
+            "record_data_type": "SR Legacy",
+            "resolution": {
+              "source": "selected",
+              "name": "Fixture meal",
+              "matcherVersion": "fdc-reference-v9",
+              "reference": "123"
+            }
+          }
+        }
+      ],
+      "p_message": {
+        "code": "mealSummary",
+        "values": {
+          "kind": "leftovers"
+        }
+      }
+    },
+    "uuidMap": {
+      "post": "15370000-0000-4000-8000-000000000065",
+      "item": "15370000-0000-4000-8000-000000000066",
+      "job": "15370000-0000-4000-8000-000000000067",
+      "photo": "15370000-0000-4000-8000-000000000068",
+      "comment": "15370000-0000-4000-8000-000000000069",
+      "saved": "15370000-0000-4000-8000-00000000006a",
+      "operation": "15370000-0000-4000-8000-00000000006b"
+    },
+    "seed": {
+      "post": {
+        "id": "15370000-0000-4000-8000-000000000065",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "status": "ready",
+        "active_job_id": "15370000-0000-4000-8000-000000000067"
+      },
+      "item": {
+        "id": "15370000-0000-4000-8000-000000000066",
+        "post_id": "15370000-0000-4000-8000-000000000065",
+        "name": "Fixture meal",
+        "portion_grams": 100,
+        "not_eaten_grams": 0,
+        "nutrition": {
+          "calories": 123.45,
+          "protein_g": 4.5,
+          "carbs_g": 6.75,
+          "fat_g": 8.25,
+          "fibre_g": 1.125,
+          "sugar_g": 2.25,
+          "sodium_mg": 345.5,
+          "micronutrients": [
+            {
+              "nutrientId": 1051,
+              "nutrientName": "Water",
+              "unitName": "G",
+              "value": 45.625,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1057,
+              "nutrientName": "Caffeine",
+              "unitName": "MG",
+              "value": 12.375,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1018,
+              "nutrientName": "Alcohol, ethyl",
+              "unitName": "G",
+              "value": 0,
+              "basis": "portion"
+            }
+          ],
+          "source_ref": "123",
+          "food_category": "fixture non-drink",
+          "record_description": "Synthetic canonical reference",
+          "record_data_type": "SR Legacy",
+          "resolution": {
+            "source": "selected",
+            "name": "Fixture meal",
+            "matcherVersion": "fdc-reference-v9",
+            "reference": "123"
+          }
+        },
+        "source": "model",
+        "supersedes": null,
+        "superseded_at": null
+      },
+      "job": {
+        "id": "15370000-0000-4000-8000-000000000067",
+        "post_id": "15370000-0000-4000-8000-000000000065",
+        "kind": "remainder",
+        "status": "running",
+        "payload": {
+          "post_ownership": true,
+          "remainder_photo_id": "15370000-0000-4000-8000-000000000068",
+          "remainder_applied": false,
+          "photo_added": true,
+          "correction_applied": false,
+          "correction_from_sequence": 0,
+          "correction_pending_ids": [
+            "15370000-0000-4000-8000-000000000069"
+          ],
+          "reason": "media_removed",
+          "removal_rebuilt": false
+        }
+      },
+      "photo": {
+        "id": "15370000-0000-4000-8000-000000000068",
+        "post_id": "15370000-0000-4000-8000-000000000065",
+        "kind": "photo",
+        "not_eaten": true,
+        "position": 1,
+        "storage_path": "$OWNED_LOCAL_SYNTHETIC_PHOTO"
+      },
+      "comment": {
+        "id": "15370000-0000-4000-8000-000000000069",
+        "post_id": "15370000-0000-4000-8000-000000000065",
+        "author": "user",
+        "body": "Synthetic correction",
+        "reverted_at": null
+      },
+      "saved": {
+        "id": "15370000-0000-4000-8000-00000000006a",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "source_post_id": "15370000-0000-4000-8000-000000000065",
+        "name": "Fixture meal",
+        "items": [
+          {
+            "name": "Fixture meal",
+            "old_id": "15370000-0000-4000-8000-000000000066",
+            "supersedes": "15370000-0000-4000-8000-000000000066",
+            "portion_grams": 80,
+            "portion_text": "80 g",
+            "not_eaten_grams": 20,
+            "not_eaten_calories": null,
+            "count_text": null,
+            "not_eaten_count_text": null,
+            "box": null,
+            "mask_path": null,
+            "nutrition": {
+              "calories": 123.45,
+              "protein_g": 4.5,
+              "carbs_g": 6.75,
+              "fat_g": 8.25,
+              "fibre_g": 1.125,
+              "sugar_g": 2.25,
+              "sodium_mg": 345.5,
+              "micronutrients": [
+                {
+                  "nutrientId": 1051,
+                  "nutrientName": "Water",
+                  "unitName": "G",
+                  "value": 45.625,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1057,
+                  "nutrientName": "Caffeine",
+                  "unitName": "MG",
+                  "value": 12.375,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1018,
+                  "nutrientName": "Alcohol, ethyl",
+                  "unitName": "G",
+                  "value": 0,
+                  "basis": "portion"
+                }
+              ],
+              "source_ref": "123",
+              "food_category": "fixture non-drink",
+              "record_description": "Synthetic canonical reference",
+              "record_data_type": "SR Legacy",
+              "resolution": {
+                "source": "selected",
+                "name": "Fixture meal",
+                "matcherVersion": "fdc-reference-v9",
+                "reference": "123"
+              }
+            }
+          }
+        ],
+        "drinks": []
+      }
+    },
+    "originalDefinition": "create or replace function public.apply_post_remainder(p_post_id uuid, p_job_id uuid, p_photo_id uuid, p_expected uuid[], p_items jsonb, p_message jsonb)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare actual uuid[]; j public.jobs; v jsonb; old public.post_items; new_id uuid; n jsonb; old_kcal numeric;\nbegin\n perform 1 from public.posts where id=p_post_id for update;\n if not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Not-eaten job no longer owns this meal' using errcode='PT409';end if;\n select * into j from public.jobs where id=p_job_id and post_id=p_post_id and kind='remainder' and status='running' for update;\n if not found then raise exception 'Not-eaten job not found' using errcode='42501';end if;\n if coalesce((j.payload->>'remainder_applied')::boolean,false) then return true;end if;\n if j.payload->>'remainder_photo_id' is distinct from p_photo_id::text then raise exception 'Leftovers job photo changed' using errcode='PT409';end if;\n if not exists(select 1 from public.post_media where id=p_photo_id and post_id=p_post_id and kind='photo' and not_eaten) then raise exception 'Not-eaten photo changed' using errcode='PT409';end if;\n select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;\n if actual is distinct from (select array_agg(x order by x) from unnest(p_expected) x) then raise exception 'Meal items changed during the not-eaten estimate' using errcode='PT409';end if;\n if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items)<>cardinality(p_expected) or p_message is null or octet_length(p_message::text)>100000 then raise exception 'Invalid not-eaten revision' using errcode='22023';end if;\n if (select count(distinct value->>'old_id') from jsonb_array_elements(p_items))<>cardinality(p_expected) then raise exception 'Duplicate not-eaten item' using errcode='22023';end if;\n for v in select value from jsonb_array_elements(p_items) loop\n  select * into old from public.current_post_items where id=(v->>'old_id')::uuid and post_id=p_post_id;\n  if not found or not (old.id=any(p_expected)) or (v->>'portion_grams')::numeric<0 or (v->>'not_eaten_grams')::numeric<coalesce(old.not_eaten_grams,0) or (v->>'portion_grams')::numeric+(v->>'not_eaten_grams')::numeric is distinct from old.portion_grams+coalesce(old.not_eaten_grams,0) then raise exception 'Invalid consumed difference' using errcode='22023';end if;\n  select calories into old_kcal from public.item_nutrition where post_item_id=old.id;\n  update public.post_items set superseded_at=clock_timestamp() where id=old.id;\n  insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,confidence,source,supersedes,gtin,not_eaten_grams,not_eaten_calories,count_text,not_eaten_count_text)\n   values(p_post_id,old.name,v->>'portion_text',(v->>'portion_grams')::numeric,old.box,old.mask_path,old.confidence,'model',old.id,old.gtin,(v->>'not_eaten_grams')::integer,case when v ? 'not_eaten_calories' then (v->>'not_eaten_calories')::numeric when coalesce(old.not_eaten_grams,0)>0 and old.not_eaten_calories is null then null when old.portion_grams>0 and old_kcal is not null then coalesce(old.not_eaten_calories,0)+old_kcal*((v->>'not_eaten_grams')::numeric-coalesce(old.not_eaten_grams,0))/old.portion_grams else old.not_eaten_calories end,v->>'count_text',v->>'not_eaten_count_text') returning id into new_id;\n  n:=v->'nutrition';\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  select new_id,(n->>'calories')::numeric,(n->>'protein_g')::numeric,(n->>'carbs_g')::numeric,(n->>'fat_g')::numeric,(n->>'fibre_g')::numeric,(n->>'sugar_g')::numeric,(n->>'sodium_mg')::numeric,coalesce(n->'micronutrients','[]'::jsonb),n->>'source_ref',n->>'food_category',\n   case when record_source.post_item_id is not null then record_source.record_description else n->>'record_description' end,\n   case when record_source.post_item_id is not null then record_source.record_data_type else n->>'record_data_type' end,\n   coalesce(nullif(n->'resolution','null'::jsonb),record_source.resolution)\n  from (select 1) as one_row left join public.item_nutrition record_source\n    on record_source.post_item_id=old.id and record_source.source_ref=n->>'source_ref';\n end loop;\n perform public.append_meal_summary(p_post_id,p_message);\n update public.jobs set payload=payload||jsonb_build_object('remainder_applied',true,'leftover_items',p_items,'leftover_message',p_message) where id=p_job_id;\n return true;\nend $function$;",
+    "beforeBodySha256": "82f8cdfcc5db48d84cb19b49c92f49f14b0eb1c373bdd22e1fe7a00b7d59b9c4",
+    "candidateBodySha256": "efba05e29e42902caebdb065b6b560608d4b1ed9ecebd241bc1547b70a0afb24",
+    "candidateBodyMd5": "1478b38a8005647629476a2399cf08be"
+  },
+  {
+    "signature": "public.apply_post_remainder(uuid,uuid,uuid,uuid[],jsonb,text)",
+    "arguments": {
+      "p_post_id": "15370000-0000-4000-8000-0000000000c9",
+      "p_job_id": "15370000-0000-4000-8000-0000000000cb",
+      "p_photo_id": "15370000-0000-4000-8000-0000000000cc",
+      "p_expected": [
+        "15370000-0000-4000-8000-0000000000ca"
+      ],
+      "p_items": [
+        {
+          "name": "Fixture meal",
+          "old_id": "15370000-0000-4000-8000-0000000000ca",
+          "supersedes": "15370000-0000-4000-8000-0000000000ca",
+          "portion_grams": 80,
+          "portion_text": "80 g",
+          "not_eaten_grams": 20,
+          "not_eaten_calories": null,
+          "count_text": null,
+          "not_eaten_count_text": null,
+          "box": null,
+          "mask_path": null,
+          "nutrition": {
+            "calories": 123.45,
+            "protein_g": 4.5,
+            "carbs_g": 6.75,
+            "fat_g": 8.25,
+            "fibre_g": 1.125,
+            "sugar_g": 2.25,
+            "sodium_mg": 345.5,
+            "micronutrients": [
+              {
+                "nutrientId": 1051,
+                "nutrientName": "Water",
+                "unitName": "G",
+                "value": 45.625,
+                "basis": "portion"
+              },
+              {
+                "nutrientId": 1057,
+                "nutrientName": "Caffeine",
+                "unitName": "MG",
+                "value": 12.375,
+                "basis": "portion"
+              },
+              {
+                "nutrientId": 1018,
+                "nutrientName": "Alcohol, ethyl",
+                "unitName": "G",
+                "value": 0,
+                "basis": "portion"
+              }
+            ],
+            "source_ref": "123",
+            "food_category": "fixture non-drink",
+            "record_description": "Synthetic canonical reference",
+            "record_data_type": "SR Legacy",
+            "resolution": {
+              "source": "selected",
+              "name": "Fixture meal",
+              "matcherVersion": "fdc-reference-v9",
+              "reference": "123"
+            }
+          }
+        }
+      ],
+      "p_reply": "Synthetic resolved fixture"
+    },
+    "uuidMap": {
+      "post": "15370000-0000-4000-8000-0000000000c9",
+      "item": "15370000-0000-4000-8000-0000000000ca",
+      "job": "15370000-0000-4000-8000-0000000000cb",
+      "photo": "15370000-0000-4000-8000-0000000000cc",
+      "comment": "15370000-0000-4000-8000-0000000000cd",
+      "saved": "15370000-0000-4000-8000-0000000000ce",
+      "operation": "15370000-0000-4000-8000-0000000000cf"
+    },
+    "seed": {
+      "post": {
+        "id": "15370000-0000-4000-8000-0000000000c9",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "status": "ready",
+        "active_job_id": "15370000-0000-4000-8000-0000000000cb"
+      },
+      "item": {
+        "id": "15370000-0000-4000-8000-0000000000ca",
+        "post_id": "15370000-0000-4000-8000-0000000000c9",
+        "name": "Fixture meal",
+        "portion_grams": 100,
+        "not_eaten_grams": 0,
+        "nutrition": {
+          "calories": 123.45,
+          "protein_g": 4.5,
+          "carbs_g": 6.75,
+          "fat_g": 8.25,
+          "fibre_g": 1.125,
+          "sugar_g": 2.25,
+          "sodium_mg": 345.5,
+          "micronutrients": [
+            {
+              "nutrientId": 1051,
+              "nutrientName": "Water",
+              "unitName": "G",
+              "value": 45.625,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1057,
+              "nutrientName": "Caffeine",
+              "unitName": "MG",
+              "value": 12.375,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1018,
+              "nutrientName": "Alcohol, ethyl",
+              "unitName": "G",
+              "value": 0,
+              "basis": "portion"
+            }
+          ],
+          "source_ref": "123",
+          "food_category": "fixture non-drink",
+          "record_description": "Synthetic canonical reference",
+          "record_data_type": "SR Legacy",
+          "resolution": {
+            "source": "selected",
+            "name": "Fixture meal",
+            "matcherVersion": "fdc-reference-v9",
+            "reference": "123"
+          }
+        },
+        "source": "model",
+        "supersedes": null,
+        "superseded_at": null
+      },
+      "job": {
+        "id": "15370000-0000-4000-8000-0000000000cb",
+        "post_id": "15370000-0000-4000-8000-0000000000c9",
+        "kind": "remainder",
+        "status": "running",
+        "payload": {
+          "post_ownership": true,
+          "remainder_photo_id": "15370000-0000-4000-8000-0000000000cc",
+          "remainder_applied": false,
+          "photo_added": true,
+          "correction_applied": false,
+          "correction_from_sequence": 0,
+          "correction_pending_ids": [
+            "15370000-0000-4000-8000-0000000000cd"
+          ],
+          "reason": "media_removed",
+          "removal_rebuilt": false
+        }
+      },
+      "photo": {
+        "id": "15370000-0000-4000-8000-0000000000cc",
+        "post_id": "15370000-0000-4000-8000-0000000000c9",
+        "kind": "photo",
+        "not_eaten": true,
+        "position": 1,
+        "storage_path": "$OWNED_LOCAL_SYNTHETIC_PHOTO"
+      },
+      "comment": {
+        "id": "15370000-0000-4000-8000-0000000000cd",
+        "post_id": "15370000-0000-4000-8000-0000000000c9",
+        "author": "user",
+        "body": "Synthetic correction",
+        "reverted_at": null
+      },
+      "saved": {
+        "id": "15370000-0000-4000-8000-0000000000ce",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "source_post_id": "15370000-0000-4000-8000-0000000000c9",
+        "name": "Fixture meal",
+        "items": [
+          {
+            "name": "Fixture meal",
+            "old_id": "15370000-0000-4000-8000-0000000000ca",
+            "supersedes": "15370000-0000-4000-8000-0000000000ca",
+            "portion_grams": 80,
+            "portion_text": "80 g",
+            "not_eaten_grams": 20,
+            "not_eaten_calories": null,
+            "count_text": null,
+            "not_eaten_count_text": null,
+            "box": null,
+            "mask_path": null,
+            "nutrition": {
+              "calories": 123.45,
+              "protein_g": 4.5,
+              "carbs_g": 6.75,
+              "fat_g": 8.25,
+              "fibre_g": 1.125,
+              "sugar_g": 2.25,
+              "sodium_mg": 345.5,
+              "micronutrients": [
+                {
+                  "nutrientId": 1051,
+                  "nutrientName": "Water",
+                  "unitName": "G",
+                  "value": 45.625,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1057,
+                  "nutrientName": "Caffeine",
+                  "unitName": "MG",
+                  "value": 12.375,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1018,
+                  "nutrientName": "Alcohol, ethyl",
+                  "unitName": "G",
+                  "value": 0,
+                  "basis": "portion"
+                }
+              ],
+              "source_ref": "123",
+              "food_category": "fixture non-drink",
+              "record_description": "Synthetic canonical reference",
+              "record_data_type": "SR Legacy",
+              "resolution": {
+                "source": "selected",
+                "name": "Fixture meal",
+                "matcherVersion": "fdc-reference-v9",
+                "reference": "123"
+              }
+            }
+          }
+        ],
+        "drinks": []
+      }
+    },
+    "originalDefinition": "create or replace function public.apply_post_remainder(p_post_id uuid, p_job_id uuid, p_photo_id uuid, p_expected uuid[], p_items jsonb, p_reply text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare actual uuid[]; j public.jobs; v jsonb; old public.post_items; new_id uuid; n jsonb; old_kcal numeric;\nbegin\n perform 1 from public.posts where id=p_post_id for update;\n if not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Not-eaten job no longer owns this meal' using errcode='PT409';end if;\n select * into j from public.jobs where id=p_job_id and post_id=p_post_id and kind='remainder' and status='running' for update;\n if not found then raise exception 'Not-eaten job not found' using errcode='42501';end if;\n if coalesce((j.payload->>'remainder_applied')::boolean,false) then return true;end if;\n if j.payload->>'remainder_photo_id' is distinct from p_photo_id::text then raise exception 'Leftovers job photo changed' using errcode='PT409';end if;\n if not exists(select 1 from public.post_media where id=p_photo_id and post_id=p_post_id and kind='photo' and not_eaten) then raise exception 'Not-eaten photo changed' using errcode='PT409';end if;\n select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;\n if actual is distinct from (select array_agg(x order by x) from unnest(p_expected) x) then raise exception 'Meal items changed during the not-eaten estimate' using errcode='PT409';end if;\n if jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items)<>cardinality(p_expected) or p_reply is null or length(p_reply)>4000 then raise exception 'Invalid not-eaten revision' using errcode='22023';end if;\n if (select count(distinct value->>'old_id') from jsonb_array_elements(p_items))<>cardinality(p_expected) then raise exception 'Duplicate not-eaten item' using errcode='22023';end if;\n for v in select value from jsonb_array_elements(p_items) loop\n  select * into old from public.current_post_items where id=(v->>'old_id')::uuid and post_id=p_post_id;\n  if not found or not (old.id=any(p_expected)) or (v->>'portion_grams')::numeric<0 or (v->>'not_eaten_grams')::numeric<coalesce(old.not_eaten_grams,0) or (v->>'portion_grams')::numeric+(v->>'not_eaten_grams')::numeric is distinct from old.portion_grams+coalesce(old.not_eaten_grams,0) then raise exception 'Invalid consumed difference' using errcode='22023';end if;\n  select calories into old_kcal from public.item_nutrition where post_item_id=old.id;\n  update public.post_items set superseded_at=clock_timestamp() where id=old.id;\n  insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,confidence,source,supersedes,gtin,not_eaten_grams,not_eaten_calories,count_text,not_eaten_count_text)\n   values(p_post_id,old.name,v->>'portion_text',(v->>'portion_grams')::numeric,old.box,old.mask_path,old.confidence,'model',old.id,old.gtin,(v->>'not_eaten_grams')::integer,case when v ? 'not_eaten_calories' then (v->>'not_eaten_calories')::numeric when coalesce(old.not_eaten_grams,0)>0 and old.not_eaten_calories is null then null when old.portion_grams>0 and old_kcal is not null then coalesce(old.not_eaten_calories,0)+old_kcal*((v->>'not_eaten_grams')::numeric-coalesce(old.not_eaten_grams,0))/old.portion_grams else old.not_eaten_calories end,v->>'count_text',v->>'not_eaten_count_text') returning id into new_id;\n  n:=v->'nutrition';\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  select new_id,(n->>'calories')::numeric,(n->>'protein_g')::numeric,(n->>'carbs_g')::numeric,(n->>'fat_g')::numeric,(n->>'fibre_g')::numeric,(n->>'sugar_g')::numeric,(n->>'sodium_mg')::numeric,coalesce(n->'micronutrients','[]'::jsonb),n->>'source_ref',n->>'food_category',\n   case when record_source.post_item_id is not null then record_source.record_description else n->>'record_description' end,\n   case when record_source.post_item_id is not null then record_source.record_data_type else n->>'record_data_type' end,\n   coalesce(nullif(n->'resolution','null'::jsonb),record_source.resolution)\n  from (select 1) as one_row left join public.item_nutrition record_source\n    on record_source.post_item_id=old.id and record_source.source_ref=n->>'source_ref';\n end loop;\n insert into public.post_comments(post_id,author,body) values(p_post_id,'model',p_reply);\n update public.jobs set payload=payload||jsonb_build_object('remainder_applied',true,'leftover_items',p_items,'leftover_reply',p_reply) where id=p_job_id;\n return true;\nend $function$;",
+    "beforeBodySha256": "c69adf9e7ae58f87a8991f91c9977a7f966c106781ba13777e69373ca3617fce",
+    "candidateBodySha256": "79c9ecfdac0d08effbc2032fa207230c772d9cd42d12ca2b5c781b7781086462",
+    "candidateBodyMd5": "a27e872f660d6fae176e57d92a8fc82a"
+  },
+  {
+    "signature": "public.copy_owned_post(uuid,timestamptz)",
+    "arguments": {
+      "p_post_id": "15370000-0000-4000-8000-00000000012d",
+      "p_eaten_at": "2026-12-01T12:00:00.000001Z"
+    },
+    "uuidMap": {
+      "post": "15370000-0000-4000-8000-00000000012d",
+      "item": "15370000-0000-4000-8000-00000000012e",
+      "job": "15370000-0000-4000-8000-00000000012f",
+      "photo": "15370000-0000-4000-8000-000000000130",
+      "comment": "15370000-0000-4000-8000-000000000131",
+      "saved": "15370000-0000-4000-8000-000000000132",
+      "operation": "15370000-0000-4000-8000-000000000133"
+    },
+    "seed": {
+      "post": {
+        "id": "15370000-0000-4000-8000-00000000012d",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "status": "ready",
+        "active_job_id": "15370000-0000-4000-8000-00000000012f"
+      },
+      "item": {
+        "id": "15370000-0000-4000-8000-00000000012e",
+        "post_id": "15370000-0000-4000-8000-00000000012d",
+        "name": "Fixture meal",
+        "portion_grams": 100,
+        "not_eaten_grams": 0,
+        "nutrition": {
+          "calories": 123.45,
+          "protein_g": 4.5,
+          "carbs_g": 6.75,
+          "fat_g": 8.25,
+          "fibre_g": 1.125,
+          "sugar_g": 2.25,
+          "sodium_mg": 345.5,
+          "micronutrients": [
+            {
+              "nutrientId": 1051,
+              "nutrientName": "Water",
+              "unitName": "G",
+              "value": 45.625,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1057,
+              "nutrientName": "Caffeine",
+              "unitName": "MG",
+              "value": 12.375,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1018,
+              "nutrientName": "Alcohol, ethyl",
+              "unitName": "G",
+              "value": 0,
+              "basis": "portion"
+            }
+          ],
+          "source_ref": "123",
+          "food_category": "fixture non-drink",
+          "record_description": "Synthetic canonical reference",
+          "record_data_type": "SR Legacy",
+          "resolution": {
+            "source": "selected",
+            "name": "Fixture meal",
+            "matcherVersion": "fdc-reference-v9",
+            "reference": "123"
+          }
+        },
+        "source": "model",
+        "supersedes": null,
+        "superseded_at": null
+      },
+      "job": {
+        "id": "15370000-0000-4000-8000-00000000012f",
+        "post_id": "15370000-0000-4000-8000-00000000012d",
+        "kind": "analyze",
+        "status": "running",
+        "payload": {
+          "post_ownership": true,
+          "remainder_photo_id": "15370000-0000-4000-8000-000000000130",
+          "remainder_applied": false,
+          "photo_added": true,
+          "correction_applied": false,
+          "correction_from_sequence": 0,
+          "correction_pending_ids": [
+            "15370000-0000-4000-8000-000000000131"
+          ],
+          "reason": "media_removed",
+          "removal_rebuilt": false
+        }
+      },
+      "photo": {
+        "id": "15370000-0000-4000-8000-000000000130",
+        "post_id": "15370000-0000-4000-8000-00000000012d",
+        "kind": "photo",
+        "not_eaten": true,
+        "position": 1,
+        "storage_path": "$OWNED_LOCAL_SYNTHETIC_PHOTO"
+      },
+      "comment": {
+        "id": "15370000-0000-4000-8000-000000000131",
+        "post_id": "15370000-0000-4000-8000-00000000012d",
+        "author": "user",
+        "body": "Synthetic correction",
+        "reverted_at": null
+      },
+      "saved": {
+        "id": "15370000-0000-4000-8000-000000000132",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "source_post_id": "15370000-0000-4000-8000-00000000012d",
+        "name": "Fixture meal",
+        "items": [
+          {
+            "name": "Fixture meal",
+            "old_id": "15370000-0000-4000-8000-00000000012e",
+            "supersedes": "15370000-0000-4000-8000-00000000012e",
+            "portion_grams": 80,
+            "portion_text": "80 g",
+            "not_eaten_grams": 20,
+            "not_eaten_calories": null,
+            "count_text": null,
+            "not_eaten_count_text": null,
+            "box": null,
+            "mask_path": null,
+            "nutrition": {
+              "calories": 123.45,
+              "protein_g": 4.5,
+              "carbs_g": 6.75,
+              "fat_g": 8.25,
+              "fibre_g": 1.125,
+              "sugar_g": 2.25,
+              "sodium_mg": 345.5,
+              "micronutrients": [
+                {
+                  "nutrientId": 1051,
+                  "nutrientName": "Water",
+                  "unitName": "G",
+                  "value": 45.625,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1057,
+                  "nutrientName": "Caffeine",
+                  "unitName": "MG",
+                  "value": 12.375,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1018,
+                  "nutrientName": "Alcohol, ethyl",
+                  "unitName": "G",
+                  "value": 0,
+                  "basis": "portion"
+                }
+              ],
+              "source_ref": "123",
+              "food_category": "fixture non-drink",
+              "record_description": "Synthetic canonical reference",
+              "record_data_type": "SR Legacy",
+              "resolution": {
+                "source": "selected",
+                "name": "Fixture meal",
+                "matcherVersion": "fdc-reference-v9",
+                "reference": "123"
+              }
+            }
+          }
+        ],
+        "drinks": []
+      }
+    },
+    "originalDefinition": "create or replace function public.copy_owned_post(p_post_id uuid, p_eaten_at timestamp with time zone)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare v_source public.posts; v_copy uuid; v_item uuid; v_row record;\nbegin\n if p_eaten_at is null or p_eaten_at>now()+interval '5 minutes' then raise exception 'Invalid time eaten' using errcode='22023'; end if;\n select * into v_source from public.posts where id=p_post_id and user_id=auth.uid() and status='ready' for update;\n if not found then raise exception 'Meal not found' using errcode='42501'; end if;\n if not exists(select 1 from public.current_post_items where post_id=p_post_id) then raise exception 'No meal items to copy' using errcode='22023'; end if;\n insert into public.posts(user_id,caption,eaten_at,status,analysis_initialized_at,source_post_id)\n values(auth.uid(),v_source.caption,p_eaten_at,'ready',clock_timestamp(),p_post_id) returning id into v_copy;\n for v_row in select i.name,i.portion_grams,i.portion_text,n.* from public.current_post_items i left join public.item_nutrition n on n.post_item_id=i.id where i.post_id=p_post_id order by i.created_at,i.id loop\n  insert into public.post_items(post_id,name,portion_grams,portion_text,source) values(v_copy,v_row.name,v_row.portion_grams,v_row.portion_text,'user') returning id into v_item;\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  values (v_item,v_row.calories,v_row.protein_g,v_row.carbs_g,v_row.fat_g,v_row.fibre_g,v_row.sugar_g,v_row.sodium_mg,v_row.micronutrients,v_row.source_ref,v_row.food_category,\n   v_row.record_description, v_row.record_data_type,\n   v_row.resolution || jsonb_build_object('source','copied'));\n end loop;\n insert into public.intake_logs(user_id,kind,amount,ml,label,post_id,logged_at)\n select auth.uid(),kind,amount,ml,label,v_copy,p_eaten_at from public.intake_logs where post_id=p_post_id and user_id=auth.uid() and source='sheet';\n update public.saved_meals set last_logged_at=clock_timestamp() where user_id=auth.uid() and source_post_id=p_post_id;\n -- A retryable hydration/card repair is committed with the copy. Losing the\n -- following HTTP response or sync call cannot strand a successful meal copy.\n if not exists(select 1 from public.intake_logs where post_id=v_copy and source='sheet') then\n  insert into public.jobs(post_id,kind,priority,status,payload)\n  values(v_copy,'recompute',100,'queued','{\"reason\":\"drink_sync\"}'::jsonb);\n end if;\n return v_copy;\nend $function$;",
+    "beforeBodySha256": "d4f65a1330fdbfee7fc44bc5b6924ef314c6eb85a484f3590a2db61b3cd80e40",
+    "candidateBodySha256": "7ad6340e5f5f012ebfe2c18b3fa7a78510dae99b41e88367e028df3ea2d1cd95",
+    "candidateBodyMd5": "b9331f2351f40d1b39a156b244193efe"
+  },
+  {
+    "signature": "public.copy_owned_saved_meal(uuid,timestamptz)",
+    "arguments": {
+      "p_id": "15370000-0000-4000-8000-000000000196",
+      "p_eaten_at": "2026-12-01T12:00:00.000001Z"
+    },
+    "uuidMap": {
+      "post": "15370000-0000-4000-8000-000000000191",
+      "item": "15370000-0000-4000-8000-000000000192",
+      "job": "15370000-0000-4000-8000-000000000193",
+      "photo": "15370000-0000-4000-8000-000000000194",
+      "comment": "15370000-0000-4000-8000-000000000195",
+      "saved": "15370000-0000-4000-8000-000000000196",
+      "operation": "15370000-0000-4000-8000-000000000197"
+    },
+    "seed": {
+      "post": {
+        "id": "15370000-0000-4000-8000-000000000191",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "status": "ready",
+        "active_job_id": "15370000-0000-4000-8000-000000000193"
+      },
+      "item": {
+        "id": "15370000-0000-4000-8000-000000000192",
+        "post_id": "15370000-0000-4000-8000-000000000191",
+        "name": "Fixture meal",
+        "portion_grams": 100,
+        "not_eaten_grams": 0,
+        "nutrition": {
+          "calories": 123.45,
+          "protein_g": 4.5,
+          "carbs_g": 6.75,
+          "fat_g": 8.25,
+          "fibre_g": 1.125,
+          "sugar_g": 2.25,
+          "sodium_mg": 345.5,
+          "micronutrients": [
+            {
+              "nutrientId": 1051,
+              "nutrientName": "Water",
+              "unitName": "G",
+              "value": 45.625,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1057,
+              "nutrientName": "Caffeine",
+              "unitName": "MG",
+              "value": 12.375,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1018,
+              "nutrientName": "Alcohol, ethyl",
+              "unitName": "G",
+              "value": 0,
+              "basis": "portion"
+            }
+          ],
+          "source_ref": "123",
+          "food_category": "fixture non-drink",
+          "record_description": "Synthetic canonical reference",
+          "record_data_type": "SR Legacy",
+          "resolution": {
+            "source": "selected",
+            "name": "Fixture meal",
+            "matcherVersion": "fdc-reference-v9",
+            "reference": "123"
+          }
+        },
+        "source": "model",
+        "supersedes": null,
+        "superseded_at": null
+      },
+      "job": {
+        "id": "15370000-0000-4000-8000-000000000193",
+        "post_id": "15370000-0000-4000-8000-000000000191",
+        "kind": "analyze",
+        "status": "running",
+        "payload": {
+          "post_ownership": true,
+          "remainder_photo_id": "15370000-0000-4000-8000-000000000194",
+          "remainder_applied": false,
+          "photo_added": true,
+          "correction_applied": false,
+          "correction_from_sequence": 0,
+          "correction_pending_ids": [
+            "15370000-0000-4000-8000-000000000195"
+          ],
+          "reason": "media_removed",
+          "removal_rebuilt": false
+        }
+      },
+      "photo": {
+        "id": "15370000-0000-4000-8000-000000000194",
+        "post_id": "15370000-0000-4000-8000-000000000191",
+        "kind": "photo",
+        "not_eaten": true,
+        "position": 1,
+        "storage_path": "$OWNED_LOCAL_SYNTHETIC_PHOTO"
+      },
+      "comment": {
+        "id": "15370000-0000-4000-8000-000000000195",
+        "post_id": "15370000-0000-4000-8000-000000000191",
+        "author": "user",
+        "body": "Synthetic correction",
+        "reverted_at": null
+      },
+      "saved": {
+        "id": "15370000-0000-4000-8000-000000000196",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "source_post_id": "15370000-0000-4000-8000-000000000191",
+        "name": "Fixture meal",
+        "items": [
+          {
+            "name": "Fixture meal",
+            "old_id": "15370000-0000-4000-8000-000000000192",
+            "supersedes": "15370000-0000-4000-8000-000000000192",
+            "portion_grams": 80,
+            "portion_text": "80 g",
+            "not_eaten_grams": 20,
+            "not_eaten_calories": null,
+            "count_text": null,
+            "not_eaten_count_text": null,
+            "box": null,
+            "mask_path": null,
+            "nutrition": {
+              "calories": 123.45,
+              "protein_g": 4.5,
+              "carbs_g": 6.75,
+              "fat_g": 8.25,
+              "fibre_g": 1.125,
+              "sugar_g": 2.25,
+              "sodium_mg": 345.5,
+              "micronutrients": [
+                {
+                  "nutrientId": 1051,
+                  "nutrientName": "Water",
+                  "unitName": "G",
+                  "value": 45.625,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1057,
+                  "nutrientName": "Caffeine",
+                  "unitName": "MG",
+                  "value": 12.375,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1018,
+                  "nutrientName": "Alcohol, ethyl",
+                  "unitName": "G",
+                  "value": 0,
+                  "basis": "portion"
+                }
+              ],
+              "source_ref": "123",
+              "food_category": "fixture non-drink",
+              "record_description": "Synthetic canonical reference",
+              "record_data_type": "SR Legacy",
+              "resolution": {
+                "source": "selected",
+                "name": "Fixture meal",
+                "matcherVersion": "fdc-reference-v9",
+                "reference": "123"
+              }
+            }
+          }
+        ],
+        "drinks": []
+      }
+    },
+    "originalDefinition": "create or replace function public.copy_owned_saved_meal(p_id uuid, p_eaten_at timestamp with time zone)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare v_saved public.saved_meals; v_post uuid; v_item uuid; v_row jsonb; v_n jsonb;\nbegin\n if p_eaten_at is null or p_eaten_at>now()+interval '5 minutes' then raise exception 'Invalid time eaten' using errcode='22023'; end if;\n select * into v_saved from public.saved_meals where id=p_id and user_id=auth.uid() for update;\n if not found then raise exception 'Saved meal not found' using errcode='42501'; end if;\n insert into public.posts(user_id,caption,eaten_at,status,analysis_initialized_at,source_post_id)\n values(auth.uid(),v_saved.name,p_eaten_at,'ready',clock_timestamp(),v_saved.source_post_id) returning id into v_post;\n for v_row in select value from jsonb_array_elements(v_saved.items) loop\n  insert into public.post_items(post_id,name,portion_grams,portion_text,source)\n  values(v_post,v_row->>'name',(v_row->>'portion_grams')::numeric,v_row->>'portion_text','user') returning id into v_item;\n  v_n:=v_row->'nutrition';\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  values (v_item,(v_n->>'calories')::numeric,(v_n->>'protein_g')::numeric,(v_n->>'carbs_g')::numeric,(v_n->>'fat_g')::numeric,(v_n->>'fibre_g')::numeric,(v_n->>'sugar_g')::numeric,(v_n->>'sodium_mg')::numeric,coalesce(v_n->'micronutrients','[]'::jsonb),v_n->>'source_ref',v_n->>'food_category',\n   v_n->>'record_description', v_n->>'record_data_type',\n   nullif(v_n->'resolution','null'::jsonb) || jsonb_build_object('source','copied'));\n end loop;\n -- Restore authoritative sheet intake even after the source post was deleted.\n insert into public.intake_logs(user_id,kind,amount,ml,label,post_id,logged_at)\n select auth.uid(),value->>'kind',(value->>'amount')::integer,(value->>'ml')::integer,value->>'label',v_post,p_eaten_at\n from jsonb_array_elements(v_saved.drinks) where value->>'source'='sheet';\n update public.saved_meals set last_logged_at=clock_timestamp() where id=p_id;\n -- A retryable hydration/card repair is committed with the copy. Losing the\n -- following HTTP response or sync call cannot strand a successful meal copy.\n if not exists(select 1 from public.intake_logs where post_id=v_post and source='sheet') then\n  insert into public.jobs(post_id,kind,priority,status,payload)\n  values(v_post,'recompute',100,'queued','{\"reason\":\"drink_sync\"}'::jsonb);\n end if;\n return v_post;\nend $function$;",
+    "beforeBodySha256": "c61b6dd0cca9e61f7a7c5565811eb7c7e27b27f127f82c2b0ff2def41bc3129c",
+    "candidateBodySha256": "3bca932f773f6682019db9697ab83372065aa1cc9d78e155f78dc1ea83d3d828",
+    "candidateBodyMd5": "837e433c3b04487aec5abc87534187bf"
+  },
+  {
+    "signature": "public.correct_barcode_item(uuid,uuid,text,text,numeric,text,jsonb)",
+    "arguments": {
+      "p_post": "15370000-0000-4000-8000-0000000001f5",
+      "p_user": "$LOCAL_AUTH_OWNER",
+      "p_gtin": "4006381333931",
+      "p_name": "Fixture meal",
+      "p_amount": 100,
+      "p_unit": "g",
+      "p_nutrition": {
+        "calories": 123.45,
+        "protein_g": 4.5,
+        "carbs_g": 6.75,
+        "fat_g": 8.25,
+        "fibre_g": 1.125,
+        "sugar_g": 2.25,
+        "sodium_mg": 345.5,
+        "micronutrients": [
+          {
+            "nutrientId": 1051,
+            "nutrientName": "Water",
+            "unitName": "G",
+            "value": 45.625,
+            "basis": "portion"
+          },
+          {
+            "nutrientId": 1057,
+            "nutrientName": "Caffeine",
+            "unitName": "MG",
+            "value": 12.375,
+            "basis": "portion"
+          },
+          {
+            "nutrientId": 1018,
+            "nutrientName": "Alcohol, ethyl",
+            "unitName": "G",
+            "value": 0,
+            "basis": "portion"
+          }
+        ],
+        "source_ref": "123",
+        "food_category": "fixture non-drink",
+        "record_description": "Synthetic canonical reference",
+        "record_data_type": "SR Legacy",
+        "resolution": {
+          "source": "selected",
+          "name": "Fixture meal",
+          "matcherVersion": "fdc-reference-v9",
+          "reference": "123"
+        }
+      }
+    },
+    "uuidMap": {
+      "post": "15370000-0000-4000-8000-0000000001f5",
+      "item": "15370000-0000-4000-8000-0000000001f6",
+      "job": "15370000-0000-4000-8000-0000000001f7",
+      "photo": "15370000-0000-4000-8000-0000000001f8",
+      "comment": "15370000-0000-4000-8000-0000000001f9",
+      "saved": "15370000-0000-4000-8000-0000000001fa",
+      "operation": "15370000-0000-4000-8000-0000000001fb"
+    },
+    "seed": {
+      "post": {
+        "id": "15370000-0000-4000-8000-0000000001f5",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "status": "ready",
+        "active_job_id": "15370000-0000-4000-8000-0000000001f7"
+      },
+      "item": {
+        "id": "15370000-0000-4000-8000-0000000001f6",
+        "post_id": "15370000-0000-4000-8000-0000000001f5",
+        "name": "Fixture meal",
+        "portion_grams": 100,
+        "not_eaten_grams": 0,
+        "nutrition": {
+          "calories": 123.45,
+          "protein_g": 4.5,
+          "carbs_g": 6.75,
+          "fat_g": 8.25,
+          "fibre_g": 1.125,
+          "sugar_g": 2.25,
+          "sodium_mg": 345.5,
+          "micronutrients": [
+            {
+              "nutrientId": 1051,
+              "nutrientName": "Water",
+              "unitName": "G",
+              "value": 45.625,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1057,
+              "nutrientName": "Caffeine",
+              "unitName": "MG",
+              "value": 12.375,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1018,
+              "nutrientName": "Alcohol, ethyl",
+              "unitName": "G",
+              "value": 0,
+              "basis": "portion"
+            }
+          ],
+          "source_ref": "123",
+          "food_category": "fixture non-drink",
+          "record_description": "Synthetic canonical reference",
+          "record_data_type": "SR Legacy",
+          "resolution": {
+            "source": "selected",
+            "name": "Fixture meal",
+            "matcherVersion": "fdc-reference-v9",
+            "reference": "123"
+          }
+        },
+        "source": "model",
+        "supersedes": null,
+        "superseded_at": null
+      },
+      "job": {
+        "id": "15370000-0000-4000-8000-0000000001f7",
+        "post_id": "15370000-0000-4000-8000-0000000001f5",
+        "kind": "analyze",
+        "status": "running",
+        "payload": {
+          "post_ownership": true,
+          "remainder_photo_id": "15370000-0000-4000-8000-0000000001f8",
+          "remainder_applied": false,
+          "photo_added": true,
+          "correction_applied": false,
+          "correction_from_sequence": 0,
+          "correction_pending_ids": [
+            "15370000-0000-4000-8000-0000000001f9"
+          ],
+          "reason": "media_removed",
+          "removal_rebuilt": false
+        }
+      },
+      "photo": {
+        "id": "15370000-0000-4000-8000-0000000001f8",
+        "post_id": "15370000-0000-4000-8000-0000000001f5",
+        "kind": "photo",
+        "not_eaten": true,
+        "position": 1,
+        "storage_path": "$OWNED_LOCAL_SYNTHETIC_PHOTO"
+      },
+      "comment": {
+        "id": "15370000-0000-4000-8000-0000000001f9",
+        "post_id": "15370000-0000-4000-8000-0000000001f5",
+        "author": "user",
+        "body": "Synthetic correction",
+        "reverted_at": null
+      },
+      "saved": {
+        "id": "15370000-0000-4000-8000-0000000001fa",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "source_post_id": "15370000-0000-4000-8000-0000000001f5",
+        "name": "Fixture meal",
+        "items": [
+          {
+            "name": "Fixture meal",
+            "old_id": "15370000-0000-4000-8000-0000000001f6",
+            "supersedes": "15370000-0000-4000-8000-0000000001f6",
+            "portion_grams": 80,
+            "portion_text": "80 g",
+            "not_eaten_grams": 20,
+            "not_eaten_calories": null,
+            "count_text": null,
+            "not_eaten_count_text": null,
+            "box": null,
+            "mask_path": null,
+            "nutrition": {
+              "calories": 123.45,
+              "protein_g": 4.5,
+              "carbs_g": 6.75,
+              "fat_g": 8.25,
+              "fibre_g": 1.125,
+              "sugar_g": 2.25,
+              "sodium_mg": 345.5,
+              "micronutrients": [
+                {
+                  "nutrientId": 1051,
+                  "nutrientName": "Water",
+                  "unitName": "G",
+                  "value": 45.625,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1057,
+                  "nutrientName": "Caffeine",
+                  "unitName": "MG",
+                  "value": 12.375,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1018,
+                  "nutrientName": "Alcohol, ethyl",
+                  "unitName": "G",
+                  "value": 0,
+                  "basis": "portion"
+                }
+              ],
+              "source_ref": "123",
+              "food_category": "fixture non-drink",
+              "record_description": "Synthetic canonical reference",
+              "record_data_type": "SR Legacy",
+              "resolution": {
+                "source": "selected",
+                "name": "Fixture meal",
+                "matcherVersion": "fdc-reference-v9",
+                "reference": "123"
+              }
+            }
+          }
+        ],
+        "drinks": []
+      }
+    },
+    "originalDefinition": "create or replace function public.correct_barcode_item(p_post uuid, p_user uuid, p_gtin text, p_name text, p_amount numeric, p_unit text, p_nutrition jsonb)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare old public.post_items; fresh uuid;\nbegin\n perform 1 from public.posts where id=p_post and user_id=p_user and analysis_initialized_at is not null for update;\n if not found then raise exception 'Post not found' using errcode='42501'; end if;\n select * into old from public.post_items where post_id=p_post and superseded_at is null and gtin=p_gtin for update;\n if not found then raise exception 'Product changed' using errcode='PT409'; end if;\n if p_unit not in ('g','ml') or p_amount is null or p_amount<=0 or p_amount>100000 or char_length(p_name) not between 1 and 80 then raise exception 'Invalid product' using errcode='22023'; end if;\n update public.post_items set superseded_at=now() where id=old.id;\n insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,confidence,source,supersedes,gtin)\n values(p_post,p_name,trim_scale(p_amount)::text||' '||p_unit,case when p_unit='g' then p_amount else null end,old.box,old.mask_path,old.confidence,'user',old.id,p_gtin) returning id into fresh;\n insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  values (fresh,(p_nutrition->>'calories')::numeric,(p_nutrition->>'protein_g')::numeric,(p_nutrition->>'carbs_g')::numeric,(p_nutrition->>'fat_g')::numeric,(p_nutrition->>'fibre_g')::numeric,(p_nutrition->>'sugar_g')::numeric,(p_nutrition->>'sodium_mg')::numeric,coalesce(p_nutrition->'micronutrients','[]'),p_nutrition->>'source_ref',p_nutrition->>'food_category',\n   p_nutrition->>'record_description', p_nutrition->>'record_data_type',\n   nullif(p_nutrition->'resolution','null'::jsonb));\n update public.posts set status='queued',fail_reason=null where id=p_post;\n insert into public.jobs(post_id,kind,priority,status) select p_post,'recompute',100,'queued' where not exists(select 1 from public.jobs where post_id=p_post and kind='recompute' and status='queued');\n insert into public.post_comments(post_id,author,body) values(p_post,'model','Product corrected to '||p_name||'.');\n return fresh;\nend $function$;",
+    "beforeBodySha256": "0ba28e85112c062af0f5242315fdc48e9fb82f76ee36900b8c2aef50f3fd6cc2",
+    "candidateBodySha256": "cd738c2f7c652f1d3c9220a4c28c865f590e4b22b6d4c9f4ad7e43121250c417",
+    "candidateBodyMd5": "a580bd2a071cab7d29853d40c4efbf94"
+  },
+  {
+    "signature": "public.correct_barcode_item(uuid,uuid,text,text,numeric,text,jsonb,jsonb)",
+    "arguments": {
+      "p_post": "15370000-0000-4000-8000-000000000259",
+      "p_user": "$LOCAL_AUTH_OWNER",
+      "p_gtin": "4006381333931",
+      "p_name": "Fixture meal",
+      "p_amount": 100,
+      "p_unit": "g",
+      "p_nutrition": {
+        "calories": 123.45,
+        "protein_g": 4.5,
+        "carbs_g": 6.75,
+        "fat_g": 8.25,
+        "fibre_g": 1.125,
+        "sugar_g": 2.25,
+        "sodium_mg": 345.5,
+        "micronutrients": [
+          {
+            "nutrientId": 1051,
+            "nutrientName": "Water",
+            "unitName": "G",
+            "value": 45.625,
+            "basis": "portion"
+          },
+          {
+            "nutrientId": 1057,
+            "nutrientName": "Caffeine",
+            "unitName": "MG",
+            "value": 12.375,
+            "basis": "portion"
+          },
+          {
+            "nutrientId": 1018,
+            "nutrientName": "Alcohol, ethyl",
+            "unitName": "G",
+            "value": 0,
+            "basis": "portion"
+          }
+        ],
+        "source_ref": "123",
+        "food_category": "fixture non-drink",
+        "record_description": "Synthetic canonical reference",
+        "record_data_type": "SR Legacy",
+        "resolution": {
+          "source": "selected",
+          "name": "Fixture meal",
+          "matcherVersion": "fdc-reference-v9",
+          "reference": "123"
+        }
+      },
+      "p_message": {
+        "code": "productCorrected",
+        "values": {
+          "name": "Fixture meal"
+        }
+      }
+    },
+    "uuidMap": {
+      "post": "15370000-0000-4000-8000-000000000259",
+      "item": "15370000-0000-4000-8000-00000000025a",
+      "job": "15370000-0000-4000-8000-00000000025b",
+      "photo": "15370000-0000-4000-8000-00000000025c",
+      "comment": "15370000-0000-4000-8000-00000000025d",
+      "saved": "15370000-0000-4000-8000-00000000025e",
+      "operation": "15370000-0000-4000-8000-00000000025f"
+    },
+    "seed": {
+      "post": {
+        "id": "15370000-0000-4000-8000-000000000259",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "status": "ready",
+        "active_job_id": "15370000-0000-4000-8000-00000000025b"
+      },
+      "item": {
+        "id": "15370000-0000-4000-8000-00000000025a",
+        "post_id": "15370000-0000-4000-8000-000000000259",
+        "name": "Fixture meal",
+        "portion_grams": 100,
+        "not_eaten_grams": 0,
+        "nutrition": {
+          "calories": 123.45,
+          "protein_g": 4.5,
+          "carbs_g": 6.75,
+          "fat_g": 8.25,
+          "fibre_g": 1.125,
+          "sugar_g": 2.25,
+          "sodium_mg": 345.5,
+          "micronutrients": [
+            {
+              "nutrientId": 1051,
+              "nutrientName": "Water",
+              "unitName": "G",
+              "value": 45.625,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1057,
+              "nutrientName": "Caffeine",
+              "unitName": "MG",
+              "value": 12.375,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1018,
+              "nutrientName": "Alcohol, ethyl",
+              "unitName": "G",
+              "value": 0,
+              "basis": "portion"
+            }
+          ],
+          "source_ref": "123",
+          "food_category": "fixture non-drink",
+          "record_description": "Synthetic canonical reference",
+          "record_data_type": "SR Legacy",
+          "resolution": {
+            "source": "selected",
+            "name": "Fixture meal",
+            "matcherVersion": "fdc-reference-v9",
+            "reference": "123"
+          }
+        },
+        "source": "model",
+        "supersedes": null,
+        "superseded_at": null
+      },
+      "job": {
+        "id": "15370000-0000-4000-8000-00000000025b",
+        "post_id": "15370000-0000-4000-8000-000000000259",
+        "kind": "analyze",
+        "status": "running",
+        "payload": {
+          "post_ownership": true,
+          "remainder_photo_id": "15370000-0000-4000-8000-00000000025c",
+          "remainder_applied": false,
+          "photo_added": true,
+          "correction_applied": false,
+          "correction_from_sequence": 0,
+          "correction_pending_ids": [
+            "15370000-0000-4000-8000-00000000025d"
+          ],
+          "reason": "media_removed",
+          "removal_rebuilt": false
+        }
+      },
+      "photo": {
+        "id": "15370000-0000-4000-8000-00000000025c",
+        "post_id": "15370000-0000-4000-8000-000000000259",
+        "kind": "photo",
+        "not_eaten": true,
+        "position": 1,
+        "storage_path": "$OWNED_LOCAL_SYNTHETIC_PHOTO"
+      },
+      "comment": {
+        "id": "15370000-0000-4000-8000-00000000025d",
+        "post_id": "15370000-0000-4000-8000-000000000259",
+        "author": "user",
+        "body": "Synthetic correction",
+        "reverted_at": null
+      },
+      "saved": {
+        "id": "15370000-0000-4000-8000-00000000025e",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "source_post_id": "15370000-0000-4000-8000-000000000259",
+        "name": "Fixture meal",
+        "items": [
+          {
+            "name": "Fixture meal",
+            "old_id": "15370000-0000-4000-8000-00000000025a",
+            "supersedes": "15370000-0000-4000-8000-00000000025a",
+            "portion_grams": 80,
+            "portion_text": "80 g",
+            "not_eaten_grams": 20,
+            "not_eaten_calories": null,
+            "count_text": null,
+            "not_eaten_count_text": null,
+            "box": null,
+            "mask_path": null,
+            "nutrition": {
+              "calories": 123.45,
+              "protein_g": 4.5,
+              "carbs_g": 6.75,
+              "fat_g": 8.25,
+              "fibre_g": 1.125,
+              "sugar_g": 2.25,
+              "sodium_mg": 345.5,
+              "micronutrients": [
+                {
+                  "nutrientId": 1051,
+                  "nutrientName": "Water",
+                  "unitName": "G",
+                  "value": 45.625,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1057,
+                  "nutrientName": "Caffeine",
+                  "unitName": "MG",
+                  "value": 12.375,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1018,
+                  "nutrientName": "Alcohol, ethyl",
+                  "unitName": "G",
+                  "value": 0,
+                  "basis": "portion"
+                }
+              ],
+              "source_ref": "123",
+              "food_category": "fixture non-drink",
+              "record_description": "Synthetic canonical reference",
+              "record_data_type": "SR Legacy",
+              "resolution": {
+                "source": "selected",
+                "name": "Fixture meal",
+                "matcherVersion": "fdc-reference-v9",
+                "reference": "123"
+              }
+            }
+          }
+        ],
+        "drinks": []
+      }
+    },
+    "originalDefinition": "create or replace function public.correct_barcode_item(p_post uuid, p_user uuid, p_gtin text, p_name text, p_amount numeric, p_unit text, p_nutrition jsonb, p_message jsonb)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare old public.post_items; fresh uuid;\nbegin\n perform 1 from public.posts where id=p_post and user_id=p_user and analysis_initialized_at is not null for update;\n if not found then raise exception 'Post not found' using errcode='42501'; end if;\n select * into old from public.post_items where post_id=p_post and superseded_at is null and gtin=p_gtin for update;\n if not found then raise exception 'Product changed' using errcode='PT409'; end if;\n if p_unit not in ('g','ml') or p_amount is null or p_amount<=0 or p_amount>100000 or char_length(p_name) not between 1 and 80 then raise exception 'Invalid product' using errcode='22023'; end if;\n update public.post_items set superseded_at=now() where id=old.id;\n insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,confidence,source,supersedes,gtin)\n values(p_post,p_name,trim_scale(p_amount)::text||' '||p_unit,case when p_unit='g' then p_amount else null end,old.box,old.mask_path,old.confidence,'user',old.id,p_gtin) returning id into fresh;\n insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  values (fresh,(p_nutrition->>'calories')::numeric,(p_nutrition->>'protein_g')::numeric,(p_nutrition->>'carbs_g')::numeric,(p_nutrition->>'fat_g')::numeric,(p_nutrition->>'fibre_g')::numeric,(p_nutrition->>'sugar_g')::numeric,(p_nutrition->>'sodium_mg')::numeric,coalesce(p_nutrition->'micronutrients','[]'),p_nutrition->>'source_ref',p_nutrition->>'food_category',\n   p_nutrition->>'record_description', p_nutrition->>'record_data_type',\n   nullif(p_nutrition->'resolution','null'::jsonb));\n update public.posts set status='queued',fail_reason=null where id=p_post;\n insert into public.jobs(post_id,kind,priority,status) select p_post,'recompute',100,'queued' where not exists(select 1 from public.jobs where post_id=p_post and kind='recompute' and status='queued');\n if p_message->>'code' is distinct from 'productCorrected' or p_message#>>'{values,name}' is distinct from p_name then raise exception 'Invalid product note' using errcode='22023';end if;\n insert into public.post_comments(post_id,author,message) values(p_post,'model',p_message);\n return fresh;\nend $function$;",
+    "beforeBodySha256": "6e62b8061640da7d44e7966446aa8bc81c8267aa28fb6cc2ff5b490d79795e53",
+    "candidateBodySha256": "45340d2a6e9b16d2dc48d781f8e437cae71ae775026fd3597d54ae58ca711365",
+    "candidateBodyMd5": "b8249d63f2514cf6346875074e1461d8"
+  },
+  {
+    "signature": "public.create_food_post(uuid,timestamptz,text,numeric,jsonb,jsonb)",
+    "arguments": {
+      "p_user_id": "$LOCAL_AUTH_OWNER",
+      "p_eaten_at": "2026-12-01T12:00:00.000001Z",
+      "p_name": "Fixture meal",
+      "p_grams": 100,
+      "p_nutrition": {
+        "calories": 123.45,
+        "protein_g": 4.5,
+        "carbs_g": 6.75,
+        "fat_g": 8.25,
+        "fibre_g": 1.125,
+        "sugar_g": 2.25,
+        "sodium_mg": 345.5,
+        "micronutrients": [
+          {
+            "nutrientId": 1051,
+            "nutrientName": "Water",
+            "unitName": "G",
+            "value": 45.625,
+            "basis": "portion"
+          },
+          {
+            "nutrientId": 1057,
+            "nutrientName": "Caffeine",
+            "unitName": "MG",
+            "value": 12.375,
+            "basis": "portion"
+          },
+          {
+            "nutrientId": 1018,
+            "nutrientName": "Alcohol, ethyl",
+            "unitName": "G",
+            "value": 0,
+            "basis": "portion"
+          }
+        ],
+        "source_ref": "123",
+        "food_category": "fixture non-drink",
+        "record_description": "Synthetic canonical reference",
+        "record_data_type": "SR Legacy",
+        "resolution": {
+          "source": "selected",
+          "name": "Fixture meal",
+          "matcherVersion": "fdc-reference-v9",
+          "reference": "123"
+        }
+      },
+      "p_photo": null
+    },
+    "uuidMap": {
+      "post": "15370000-0000-4000-8000-0000000002bd",
+      "item": "15370000-0000-4000-8000-0000000002be",
+      "job": "15370000-0000-4000-8000-0000000002bf",
+      "photo": "15370000-0000-4000-8000-0000000002c0",
+      "comment": "15370000-0000-4000-8000-0000000002c1",
+      "saved": "15370000-0000-4000-8000-0000000002c2",
+      "operation": "15370000-0000-4000-8000-0000000002c3"
+    },
+    "seed": {
+      "post": {
+        "id": "15370000-0000-4000-8000-0000000002bd",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "status": "ready",
+        "active_job_id": "15370000-0000-4000-8000-0000000002bf"
+      },
+      "item": {
+        "id": "15370000-0000-4000-8000-0000000002be",
+        "post_id": "15370000-0000-4000-8000-0000000002bd",
+        "name": "Fixture meal",
+        "portion_grams": 100,
+        "not_eaten_grams": 0,
+        "nutrition": {
+          "calories": 123.45,
+          "protein_g": 4.5,
+          "carbs_g": 6.75,
+          "fat_g": 8.25,
+          "fibre_g": 1.125,
+          "sugar_g": 2.25,
+          "sodium_mg": 345.5,
+          "micronutrients": [
+            {
+              "nutrientId": 1051,
+              "nutrientName": "Water",
+              "unitName": "G",
+              "value": 45.625,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1057,
+              "nutrientName": "Caffeine",
+              "unitName": "MG",
+              "value": 12.375,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1018,
+              "nutrientName": "Alcohol, ethyl",
+              "unitName": "G",
+              "value": 0,
+              "basis": "portion"
+            }
+          ],
+          "source_ref": "123",
+          "food_category": "fixture non-drink",
+          "record_description": "Synthetic canonical reference",
+          "record_data_type": "SR Legacy",
+          "resolution": {
+            "source": "selected",
+            "name": "Fixture meal",
+            "matcherVersion": "fdc-reference-v9",
+            "reference": "123"
+          }
+        },
+        "source": "model",
+        "supersedes": null,
+        "superseded_at": null
+      },
+      "job": {
+        "id": "15370000-0000-4000-8000-0000000002bf",
+        "post_id": "15370000-0000-4000-8000-0000000002bd",
+        "kind": "analyze",
+        "status": "running",
+        "payload": {
+          "post_ownership": true,
+          "remainder_photo_id": "15370000-0000-4000-8000-0000000002c0",
+          "remainder_applied": false,
+          "photo_added": true,
+          "correction_applied": false,
+          "correction_from_sequence": 0,
+          "correction_pending_ids": [
+            "15370000-0000-4000-8000-0000000002c1"
+          ],
+          "reason": "media_removed",
+          "removal_rebuilt": false
+        }
+      },
+      "photo": {
+        "id": "15370000-0000-4000-8000-0000000002c0",
+        "post_id": "15370000-0000-4000-8000-0000000002bd",
+        "kind": "photo",
+        "not_eaten": true,
+        "position": 1,
+        "storage_path": "$OWNED_LOCAL_SYNTHETIC_PHOTO"
+      },
+      "comment": {
+        "id": "15370000-0000-4000-8000-0000000002c1",
+        "post_id": "15370000-0000-4000-8000-0000000002bd",
+        "author": "user",
+        "body": "Synthetic correction",
+        "reverted_at": null
+      },
+      "saved": {
+        "id": "15370000-0000-4000-8000-0000000002c2",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "source_post_id": "15370000-0000-4000-8000-0000000002bd",
+        "name": "Fixture meal",
+        "items": [
+          {
+            "name": "Fixture meal",
+            "old_id": "15370000-0000-4000-8000-0000000002be",
+            "supersedes": "15370000-0000-4000-8000-0000000002be",
+            "portion_grams": 80,
+            "portion_text": "80 g",
+            "not_eaten_grams": 20,
+            "not_eaten_calories": null,
+            "count_text": null,
+            "not_eaten_count_text": null,
+            "box": null,
+            "mask_path": null,
+            "nutrition": {
+              "calories": 123.45,
+              "protein_g": 4.5,
+              "carbs_g": 6.75,
+              "fat_g": 8.25,
+              "fibre_g": 1.125,
+              "sugar_g": 2.25,
+              "sodium_mg": 345.5,
+              "micronutrients": [
+                {
+                  "nutrientId": 1051,
+                  "nutrientName": "Water",
+                  "unitName": "G",
+                  "value": 45.625,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1057,
+                  "nutrientName": "Caffeine",
+                  "unitName": "MG",
+                  "value": 12.375,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1018,
+                  "nutrientName": "Alcohol, ethyl",
+                  "unitName": "G",
+                  "value": 0,
+                  "basis": "portion"
+                }
+              ],
+              "source_ref": "123",
+              "food_category": "fixture non-drink",
+              "record_description": "Synthetic canonical reference",
+              "record_data_type": "SR Legacy",
+              "resolution": {
+                "source": "selected",
+                "name": "Fixture meal",
+                "matcherVersion": "fdc-reference-v9",
+                "reference": "123"
+              }
+            }
+          }
+        ],
+        "drinks": []
+      }
+    },
+    "originalDefinition": "create or replace function public.create_food_post(p_user_id uuid, p_eaten_at timestamp with time zone, p_name text, p_grams numeric, p_nutrition jsonb, p_photo jsonb DEFAULT NULL::jsonb)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare\n  v_name text := btrim(coalesce(p_name, ''));\n  v_post uuid;\n  v_item uuid;\n  v_cleanup_status text;\n  v_cleanup_due timestamptz;\n  v_unit text := coalesce(p_nutrition->>'portion_unit', 'g');\n  v_portion_text text;\n  v_gtin text := p_nutrition->>'gtin';\nbegin\n  if length(v_name) = 0 or length(v_name) > 160 then raise exception 'Name must contain 1 to 160 characters' using errcode = '22023'; end if;\n  if p_grams is null or p_grams <= 0 or p_grams > 100000 then raise exception 'Portion must be between 0 and 100000 grams' using errcode = '22023'; end if;\n  if p_nutrition is null or jsonb_typeof(p_nutrition) <> 'object' then raise exception 'Nutrition is required' using errcode = '22023'; end if;\n  if v_gtin is not null and v_gtin !~ '^[0-9]{14}$' then raise exception 'Invalid barcode' using errcode = '22023'; end if;\n  if v_unit not in ('g', 'ml', 'serving') then raise exception 'Invalid portion unit' using errcode = '22023'; end if;\n  if p_eaten_at is null or p_eaten_at > now() + interval '5 minutes' then raise exception 'Invalid time eaten' using errcode = '22023'; end if;\n  if not exists (select 1 from public.profiles where id = p_user_id) then raise exception 'User not found' using errcode = '42501'; end if;\n  if p_photo is not null then\n    if jsonb_typeof(p_photo) <> 'object'\n       or coalesce(p_photo->>'path', '') !~ ('^' || p_user_id::text || '/[0-9a-f-]{36}/0[.]jpg$')\n       or coalesce((p_photo->>'width')::int, 0) not between 1 and 4096\n       or coalesce((p_photo->>'height')::int, 0) not between 1 and 4096 then\n      raise exception 'Invalid pack photo' using errcode = '22023';\n    end if;\n    if not exists (select 1 from storage.objects where bucket_id = 'media' and name = p_photo->>'path')\n       or not exists (select 1 from storage.objects where bucket_id = 'media' and name = regexp_replace(p_photo->>'path', '[.]jpg$', '.feed.jpg')) then\n      raise exception 'Pack photo upload is incomplete' using errcode = '22023';\n    end if;\n  end if;\n  if p_photo is not null then\n    perform pg_advisory_xact_lock(hashtextextended(p_photo->>'path', 0));\n    select m.post_id into v_post from public.post_media m join public.posts p on p.id=m.post_id\n      where m.storage_path=p_photo->>'path' and p.user_id=p_user_id limit 1;\n    if found then return v_post; end if;\n    select status,run_after into v_cleanup_status,v_cleanup_due from public.jobs\n      where kind='media_cleanup' and payload->>'owner_id'=p_user_id::text\n        and payload->>'deleted_post_id'=split_part(p_photo->>'path','/',2)\n      for update;\n    if not found or (v_cleanup_status<>'queued' or v_cleanup_due<=clock_timestamp()) then\n      raise exception 'Pack photo expired; choose the photo again' using errcode='22023';\n    end if;\n  end if;\n  v_portion_text := case\n    when v_unit = 'serving' then trim_scale(p_grams)::text || case when p_grams = 1 then ' serving' else ' servings' end\n    else trim_scale(p_grams)::text || ' ' || v_unit\n  end;\n  v_post:=case when p_photo is null then gen_random_uuid() else split_part(p_photo->>'path','/',2)::uuid end;\n  insert into public.posts (id, user_id, caption, eaten_at, status, analysis_initialized_at)\n  values (v_post, p_user_id, v_name, p_eaten_at, 'ready', clock_timestamp());\n  insert into public.post_items (post_id, name, portion_text, portion_grams, source, gtin)\n  values (v_post, v_name, v_portion_text, case when v_unit = 'g' then p_grams else null end, 'user', v_gtin) returning id into v_item;\n  insert into public.item_nutrition(post_item_id, calories, protein_g, carbs_g, fat_g, fibre_g, sugar_g, sodium_mg, micronutrients, source_ref,food_category,record_description,record_data_type,resolution)\n  values (v_item, (p_nutrition->>'calories')::numeric, (p_nutrition->>'protein_g')::numeric, (p_nutrition->>'carbs_g')::numeric,\n    (p_nutrition->>'fat_g')::numeric, (p_nutrition->>'fibre_g')::numeric, (p_nutrition->>'sugar_g')::numeric,\n    (p_nutrition->>'sodium_mg')::numeric, coalesce(p_nutrition->'micronutrients', '[]'::jsonb), p_nutrition->>'source_ref',p_nutrition->>'food_category',\n   p_nutrition->>'record_description', p_nutrition->>'record_data_type',\n   nullif(p_nutrition->'resolution','null'::jsonb));\n  if p_photo is not null then\n    insert into public.post_media(post_id, storage_path, position, width, height, kind)\n    values (v_post, p_photo->>'path', 0, (p_photo->>'width')::int, (p_photo->>'height')::int, 'photo');\n  end if;\n  return v_post;\nend;\n$function$;",
+    "beforeBodySha256": "8fe6d630700cfdb46781fe80fe82e5a6737d06d4fd7c13923bcde557dc8ac40e",
+    "candidateBodySha256": "78a5ce952fecbaf24a4f47d5a691c9033983a8fa48cdefbe4308b00427172bd9",
+    "candidateBodyMd5": "acdb2cfe6f42d4a7591212d6b4fa98c2"
+  },
+  {
+    "signature": "public.edit_post_item_with_nutrition(uuid,uuid,text,uuid,text,numeric,jsonb,jsonb)",
+    "arguments": {
+      "p_post_id": "15370000-0000-4000-8000-000000000321",
+      "p_user_id": "$LOCAL_AUTH_OWNER",
+      "p_action": "rename",
+      "p_item_id": "15370000-0000-4000-8000-000000000322",
+      "p_name": "Fixture meal",
+      "p_portion_grams": 100,
+      "p_box": null,
+      "p_nutrition": {
+        "calories": 123.45,
+        "protein_g": 4.5,
+        "carbs_g": 6.75,
+        "fat_g": 8.25,
+        "fibre_g": 1.125,
+        "sugar_g": 2.25,
+        "sodium_mg": 345.5,
+        "micronutrients": [
+          {
+            "nutrientId": 1051,
+            "nutrientName": "Water",
+            "unitName": "G",
+            "value": 45.625,
+            "basis": "portion"
+          },
+          {
+            "nutrientId": 1057,
+            "nutrientName": "Caffeine",
+            "unitName": "MG",
+            "value": 12.375,
+            "basis": "portion"
+          },
+          {
+            "nutrientId": 1018,
+            "nutrientName": "Alcohol, ethyl",
+            "unitName": "G",
+            "value": 0,
+            "basis": "portion"
+          }
+        ],
+        "source_ref": "123",
+        "food_category": "fixture non-drink",
+        "record_description": "Synthetic canonical reference",
+        "record_data_type": "SR Legacy",
+        "resolution": {
+          "source": "selected",
+          "name": "Fixture meal",
+          "matcherVersion": "fdc-reference-v9",
+          "reference": "123"
+        }
+      }
+    },
+    "uuidMap": {
+      "post": "15370000-0000-4000-8000-000000000321",
+      "item": "15370000-0000-4000-8000-000000000322",
+      "job": "15370000-0000-4000-8000-000000000323",
+      "photo": "15370000-0000-4000-8000-000000000324",
+      "comment": "15370000-0000-4000-8000-000000000325",
+      "saved": "15370000-0000-4000-8000-000000000326",
+      "operation": "15370000-0000-4000-8000-000000000327"
+    },
+    "seed": {
+      "post": {
+        "id": "15370000-0000-4000-8000-000000000321",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "status": "ready",
+        "active_job_id": "15370000-0000-4000-8000-000000000323"
+      },
+      "item": {
+        "id": "15370000-0000-4000-8000-000000000322",
+        "post_id": "15370000-0000-4000-8000-000000000321",
+        "name": "Fixture meal",
+        "portion_grams": 100,
+        "not_eaten_grams": 0,
+        "nutrition": {
+          "calories": 123.45,
+          "protein_g": 4.5,
+          "carbs_g": 6.75,
+          "fat_g": 8.25,
+          "fibre_g": 1.125,
+          "sugar_g": 2.25,
+          "sodium_mg": 345.5,
+          "micronutrients": [
+            {
+              "nutrientId": 1051,
+              "nutrientName": "Water",
+              "unitName": "G",
+              "value": 45.625,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1057,
+              "nutrientName": "Caffeine",
+              "unitName": "MG",
+              "value": 12.375,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1018,
+              "nutrientName": "Alcohol, ethyl",
+              "unitName": "G",
+              "value": 0,
+              "basis": "portion"
+            }
+          ],
+          "source_ref": "123",
+          "food_category": "fixture non-drink",
+          "record_description": "Synthetic canonical reference",
+          "record_data_type": "SR Legacy",
+          "resolution": {
+            "source": "selected",
+            "name": "Fixture meal",
+            "matcherVersion": "fdc-reference-v9",
+            "reference": "123"
+          }
+        },
+        "source": "model",
+        "supersedes": null,
+        "superseded_at": null
+      },
+      "job": {
+        "id": "15370000-0000-4000-8000-000000000323",
+        "post_id": "15370000-0000-4000-8000-000000000321",
+        "kind": "analyze",
+        "status": "running",
+        "payload": {
+          "post_ownership": true,
+          "remainder_photo_id": "15370000-0000-4000-8000-000000000324",
+          "remainder_applied": false,
+          "photo_added": true,
+          "correction_applied": false,
+          "correction_from_sequence": 0,
+          "correction_pending_ids": [
+            "15370000-0000-4000-8000-000000000325"
+          ],
+          "reason": "media_removed",
+          "removal_rebuilt": false
+        }
+      },
+      "photo": {
+        "id": "15370000-0000-4000-8000-000000000324",
+        "post_id": "15370000-0000-4000-8000-000000000321",
+        "kind": "photo",
+        "not_eaten": true,
+        "position": 1,
+        "storage_path": "$OWNED_LOCAL_SYNTHETIC_PHOTO"
+      },
+      "comment": {
+        "id": "15370000-0000-4000-8000-000000000325",
+        "post_id": "15370000-0000-4000-8000-000000000321",
+        "author": "user",
+        "body": "Synthetic correction",
+        "reverted_at": null
+      },
+      "saved": {
+        "id": "15370000-0000-4000-8000-000000000326",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "source_post_id": "15370000-0000-4000-8000-000000000321",
+        "name": "Fixture meal",
+        "items": [
+          {
+            "name": "Fixture meal",
+            "old_id": "15370000-0000-4000-8000-000000000322",
+            "supersedes": "15370000-0000-4000-8000-000000000322",
+            "portion_grams": 80,
+            "portion_text": "80 g",
+            "not_eaten_grams": 20,
+            "not_eaten_calories": null,
+            "count_text": null,
+            "not_eaten_count_text": null,
+            "box": null,
+            "mask_path": null,
+            "nutrition": {
+              "calories": 123.45,
+              "protein_g": 4.5,
+              "carbs_g": 6.75,
+              "fat_g": 8.25,
+              "fibre_g": 1.125,
+              "sugar_g": 2.25,
+              "sodium_mg": 345.5,
+              "micronutrients": [
+                {
+                  "nutrientId": 1051,
+                  "nutrientName": "Water",
+                  "unitName": "G",
+                  "value": 45.625,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1057,
+                  "nutrientName": "Caffeine",
+                  "unitName": "MG",
+                  "value": 12.375,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1018,
+                  "nutrientName": "Alcohol, ethyl",
+                  "unitName": "G",
+                  "value": 0,
+                  "basis": "portion"
+                }
+              ],
+              "source_ref": "123",
+              "food_category": "fixture non-drink",
+              "record_description": "Synthetic canonical reference",
+              "record_data_type": "SR Legacy",
+              "resolution": {
+                "source": "selected",
+                "name": "Fixture meal",
+                "matcherVersion": "fdc-reference-v9",
+                "reference": "123"
+              }
+            }
+          }
+        ],
+        "drinks": []
+      }
+    },
+    "originalDefinition": "create or replace function public.edit_post_item_with_nutrition(p_post_id uuid, p_user_id uuid, p_action text, p_item_id uuid, p_name text, p_portion_grams numeric, p_box jsonb, p_nutrition jsonb)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare v_new uuid;\nbegin\n  if p_action = 'remove' or p_nutrition is null or jsonb_typeof(p_nutrition) <> 'object' then\n    raise exception 'Selected food nutrition is required' using errcode = '22023';\n  end if;\n  v_new := public.edit_post_item(p_post_id, p_user_id, p_action, p_item_id, p_name, p_portion_grams, p_box);\n  insert into public.item_nutrition(post_item_id, calories, protein_g, carbs_g, fat_g,\n    fibre_g, sugar_g, sodium_mg, micronutrients, source_ref,food_category,record_description,record_data_type,resolution)\n  values (v_new, (p_nutrition->>'calories')::numeric, (p_nutrition->>'protein_g')::numeric,\n    (p_nutrition->>'carbs_g')::numeric, (p_nutrition->>'fat_g')::numeric,\n    (p_nutrition->>'fibre_g')::numeric, (p_nutrition->>'sugar_g')::numeric,\n    (p_nutrition->>'sodium_mg')::numeric, coalesce(p_nutrition->'micronutrients','[]'::jsonb), p_nutrition->>'source_ref',p_nutrition->>'food_category',\n   p_nutrition->>'record_description', p_nutrition->>'record_data_type',\n   nullif(p_nutrition->'resolution','null'::jsonb));\n  return v_new;\nend;\n$function$;",
+    "beforeBodySha256": "6efb569547beb58b0c6c2db3c3436ddefaca582ffc0fde1b9e9bb22de340fa4d",
+    "candidateBodySha256": "7830f44d2fd51347c13d431278dd305b54455dfd88f63bd51daf1fc7580c1ded",
+    "candidateBodyMd5": "4c8f228e363894c8037c40730320997e"
+  },
+  {
+    "signature": "public.persist_analysis_initial(uuid,jsonb,jsonb)",
+    "arguments": {
+      "p_post_id": "15370000-0000-4000-8000-000000000385",
+      "p_items": [
+        {
+          "name": "Fixture meal",
+          "old_id": "15370000-0000-4000-8000-000000000386",
+          "supersedes": "15370000-0000-4000-8000-000000000386",
+          "portion_grams": 80,
+          "portion_text": "80 g",
+          "not_eaten_grams": 20,
+          "not_eaten_calories": null,
+          "count_text": null,
+          "not_eaten_count_text": null,
+          "box": null,
+          "mask_path": null,
+          "nutrition": {
+            "calories": 123.45,
+            "protein_g": 4.5,
+            "carbs_g": 6.75,
+            "fat_g": 8.25,
+            "fibre_g": 1.125,
+            "sugar_g": 2.25,
+            "sodium_mg": 345.5,
+            "micronutrients": [
+              {
+                "nutrientId": 1051,
+                "nutrientName": "Water",
+                "unitName": "G",
+                "value": 45.625,
+                "basis": "portion"
+              },
+              {
+                "nutrientId": 1057,
+                "nutrientName": "Caffeine",
+                "unitName": "MG",
+                "value": 12.375,
+                "basis": "portion"
+              },
+              {
+                "nutrientId": 1018,
+                "nutrientName": "Alcohol, ethyl",
+                "unitName": "G",
+                "value": 0,
+                "basis": "portion"
+              }
+            ],
+            "source_ref": "123",
+            "food_category": "fixture non-drink",
+            "record_description": "Synthetic canonical reference",
+            "record_data_type": "SR Legacy",
+            "resolution": {
+              "source": "selected",
+              "name": "Fixture meal",
+              "matcherVersion": "fdc-reference-v9",
+              "reference": "123"
+            }
+          }
+        }
+      ],
+      "p_message": {
+        "code": "mealSummary",
+        "values": {
+          "kind": "consumed"
+        }
+      }
+    },
+    "uuidMap": {
+      "post": "15370000-0000-4000-8000-000000000385",
+      "item": "15370000-0000-4000-8000-000000000386",
+      "job": "15370000-0000-4000-8000-000000000387",
+      "photo": "15370000-0000-4000-8000-000000000388",
+      "comment": "15370000-0000-4000-8000-000000000389",
+      "saved": "15370000-0000-4000-8000-00000000038a",
+      "operation": "15370000-0000-4000-8000-00000000038b"
+    },
+    "seed": {
+      "post": {
+        "id": "15370000-0000-4000-8000-000000000385",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "status": "ready",
+        "active_job_id": "15370000-0000-4000-8000-000000000387"
+      },
+      "item": {
+        "id": "15370000-0000-4000-8000-000000000386",
+        "post_id": "15370000-0000-4000-8000-000000000385",
+        "name": "Fixture meal",
+        "portion_grams": 100,
+        "not_eaten_grams": 0,
+        "nutrition": {
+          "calories": 123.45,
+          "protein_g": 4.5,
+          "carbs_g": 6.75,
+          "fat_g": 8.25,
+          "fibre_g": 1.125,
+          "sugar_g": 2.25,
+          "sodium_mg": 345.5,
+          "micronutrients": [
+            {
+              "nutrientId": 1051,
+              "nutrientName": "Water",
+              "unitName": "G",
+              "value": 45.625,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1057,
+              "nutrientName": "Caffeine",
+              "unitName": "MG",
+              "value": 12.375,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1018,
+              "nutrientName": "Alcohol, ethyl",
+              "unitName": "G",
+              "value": 0,
+              "basis": "portion"
+            }
+          ],
+          "source_ref": "123",
+          "food_category": "fixture non-drink",
+          "record_description": "Synthetic canonical reference",
+          "record_data_type": "SR Legacy",
+          "resolution": {
+            "source": "selected",
+            "name": "Fixture meal",
+            "matcherVersion": "fdc-reference-v9",
+            "reference": "123"
+          }
+        },
+        "source": "model",
+        "supersedes": null,
+        "superseded_at": null
+      },
+      "job": {
+        "id": "15370000-0000-4000-8000-000000000387",
+        "post_id": "15370000-0000-4000-8000-000000000385",
+        "kind": "analyze",
+        "status": "running",
+        "payload": {
+          "post_ownership": true,
+          "remainder_photo_id": "15370000-0000-4000-8000-000000000388",
+          "remainder_applied": false,
+          "photo_added": true,
+          "correction_applied": false,
+          "correction_from_sequence": 0,
+          "correction_pending_ids": [
+            "15370000-0000-4000-8000-000000000389"
+          ],
+          "reason": "media_removed",
+          "removal_rebuilt": false
+        }
+      },
+      "photo": {
+        "id": "15370000-0000-4000-8000-000000000388",
+        "post_id": "15370000-0000-4000-8000-000000000385",
+        "kind": "photo",
+        "not_eaten": true,
+        "position": 1,
+        "storage_path": "$OWNED_LOCAL_SYNTHETIC_PHOTO"
+      },
+      "comment": {
+        "id": "15370000-0000-4000-8000-000000000389",
+        "post_id": "15370000-0000-4000-8000-000000000385",
+        "author": "user",
+        "body": "Synthetic correction",
+        "reverted_at": null
+      },
+      "saved": {
+        "id": "15370000-0000-4000-8000-00000000038a",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "source_post_id": "15370000-0000-4000-8000-000000000385",
+        "name": "Fixture meal",
+        "items": [
+          {
+            "name": "Fixture meal",
+            "old_id": "15370000-0000-4000-8000-000000000386",
+            "supersedes": "15370000-0000-4000-8000-000000000386",
+            "portion_grams": 80,
+            "portion_text": "80 g",
+            "not_eaten_grams": 20,
+            "not_eaten_calories": null,
+            "count_text": null,
+            "not_eaten_count_text": null,
+            "box": null,
+            "mask_path": null,
+            "nutrition": {
+              "calories": 123.45,
+              "protein_g": 4.5,
+              "carbs_g": 6.75,
+              "fat_g": 8.25,
+              "fibre_g": 1.125,
+              "sugar_g": 2.25,
+              "sodium_mg": 345.5,
+              "micronutrients": [
+                {
+                  "nutrientId": 1051,
+                  "nutrientName": "Water",
+                  "unitName": "G",
+                  "value": 45.625,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1057,
+                  "nutrientName": "Caffeine",
+                  "unitName": "MG",
+                  "value": 12.375,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1018,
+                  "nutrientName": "Alcohol, ethyl",
+                  "unitName": "G",
+                  "value": 0,
+                  "basis": "portion"
+                }
+              ],
+              "source_ref": "123",
+              "food_category": "fixture non-drink",
+              "record_description": "Synthetic canonical reference",
+              "record_data_type": "SR Legacy",
+              "resolution": {
+                "source": "selected",
+                "name": "Fixture meal",
+                "matcherVersion": "fdc-reference-v9",
+                "reference": "123"
+              }
+            }
+          }
+        ],
+        "drinks": []
+      }
+    },
+    "originalDefinition": "create or replace function public.persist_analysis_initial(p_post_id uuid, p_items jsonb, p_message jsonb)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare\n  v_item jsonb;\n  v_item_id uuid;\nbegin\n  if p_items is null or jsonb_typeof(p_items) <> 'array' then\n    raise exception 'persist_analysis: items must be an array';\n  end if;\n  if p_message is null then\n    raise exception 'persist_analysis: summary is required';\n  end if;\n\n  -- Serialize retries for this post, including the first-comment check.\n  perform 1 from public.posts where id = p_post_id for update;\n  if not found then\n    raise exception 'persist_analysis: post not found';\n  end if;\n\n  -- Nutrition is deleted by its ON DELETE CASCADE foreign key. Historical\n  -- versions and user/correction replacements must survive an analysis retry.\n  delete from public.post_items\n  where post_id = p_post_id and source = 'model'\n    and supersedes is null and superseded_at is null;\n\n  for v_item in select value from jsonb_array_elements(p_items)\n  loop\n    if jsonb_typeof(v_item) <> 'object'\n      or jsonb_typeof(v_item -> 'nutrition') is distinct from 'object' then\n      raise exception 'persist_analysis: each item requires nutrition';\n    end if;\n\n    insert into public.post_items (\n      post_id, name, portion_text, portion_grams, box, mask_path, confidence, source\n    ) values (\n      p_post_id, v_item ->> 'name', v_item ->> 'portion_text',\n      (v_item ->> 'portion_grams')::numeric, nullif(v_item -> 'box', 'null'::jsonb),\n      v_item ->> 'mask_path', (v_item ->> 'confidence')::numeric, 'model'\n    ) returning id into v_item_id;\n\n    insert into public.item_nutrition(\n      post_item_id, calories, protein_g, carbs_g, fat_g, fibre_g, sugar_g,\n      sodium_mg, micronutrients, source_ref,food_category\n    ,record_description,record_data_type,resolution)\n  values (\n      v_item_id,\n      (v_item #>> '{nutrition,calories}')::numeric,\n      (v_item #>> '{nutrition,protein_g}')::numeric,\n      (v_item #>> '{nutrition,carbs_g}')::numeric,\n      (v_item #>> '{nutrition,fat_g}')::numeric,\n      (v_item #>> '{nutrition,fibre_g}')::numeric,\n      (v_item #>> '{nutrition,sugar_g}')::numeric,\n      (v_item #>> '{nutrition,sodium_mg}')::numeric,\n      coalesce(nullif(v_item #> '{nutrition,micronutrients}', 'null'::jsonb), '[]'::jsonb),\n      v_item #>> '{nutrition,source_ref}', v_item #>> '{nutrition,food_category}'\n    ,\n   v_item#>>'{nutrition,record_description}', v_item#>>'{nutrition,record_data_type}',\n   nullif(v_item#>'{nutrition,resolution}','null'::jsonb));\n  end loop;\n\n  perform public.append_meal_summary(p_post_id,p_message);\n\n  update public.posts set status = 'ready' where id = p_post_id;\nend;\n$function$;",
+    "beforeBodySha256": "cb1e3f0daa77120819b3310f9707883b126a10cb7e2f3e0b738d41ebd24d24a2",
+    "candidateBodySha256": "6bc4d183b649f519c4f88abd8244806547bc73073c79323dc81d068ad7a87981",
+    "candidateBodyMd5": "52a88364f4da6ac079fddd18702fc504"
+  },
+  {
+    "signature": "public.persist_correction(uuid,uuid,uuid[],uuid,jsonb,jsonb)",
+    "arguments": {
+      "p_post_id": "15370000-0000-4000-8000-00000000044d",
+      "p_job_id": "15370000-0000-4000-8000-00000000044f",
+      "p_expected": [
+        "15370000-0000-4000-8000-00000000044e"
+      ],
+      "p_through": "15370000-0000-4000-8000-000000000451",
+      "p_items": [
+        {
+          "name": "Fixture meal",
+          "old_id": "15370000-0000-4000-8000-00000000044e",
+          "supersedes": "15370000-0000-4000-8000-00000000044e",
+          "portion_grams": 80,
+          "portion_text": "80 g",
+          "not_eaten_grams": 20,
+          "not_eaten_calories": null,
+          "count_text": null,
+          "not_eaten_count_text": null,
+          "box": null,
+          "mask_path": null,
+          "nutrition": {
+            "calories": 123.45,
+            "protein_g": 4.5,
+            "carbs_g": 6.75,
+            "fat_g": 8.25,
+            "fibre_g": 1.125,
+            "sugar_g": 2.25,
+            "sodium_mg": 345.5,
+            "micronutrients": [
+              {
+                "nutrientId": 1051,
+                "nutrientName": "Water",
+                "unitName": "G",
+                "value": 45.625,
+                "basis": "portion"
+              },
+              {
+                "nutrientId": 1057,
+                "nutrientName": "Caffeine",
+                "unitName": "MG",
+                "value": 12.375,
+                "basis": "portion"
+              },
+              {
+                "nutrientId": 1018,
+                "nutrientName": "Alcohol, ethyl",
+                "unitName": "G",
+                "value": 0,
+                "basis": "portion"
+              }
+            ],
+            "source_ref": "123",
+            "food_category": "fixture non-drink",
+            "record_description": "Synthetic canonical reference",
+            "record_data_type": "SR Legacy",
+            "resolution": {
+              "source": "selected",
+              "name": "Fixture meal",
+              "matcherVersion": "fdc-reference-v9",
+              "reference": "123"
+            }
+          }
+        }
+      ],
+      "p_message": {
+        "code": "mealSummary",
+        "values": {
+          "kind": "consumed"
+        }
+      }
+    },
+    "uuidMap": {
+      "post": "15370000-0000-4000-8000-00000000044d",
+      "item": "15370000-0000-4000-8000-00000000044e",
+      "job": "15370000-0000-4000-8000-00000000044f",
+      "photo": "15370000-0000-4000-8000-000000000450",
+      "comment": "15370000-0000-4000-8000-000000000451",
+      "saved": "15370000-0000-4000-8000-000000000452",
+      "operation": "15370000-0000-4000-8000-000000000453"
+    },
+    "seed": {
+      "post": {
+        "id": "15370000-0000-4000-8000-00000000044d",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "status": "ready",
+        "active_job_id": "15370000-0000-4000-8000-00000000044f"
+      },
+      "item": {
+        "id": "15370000-0000-4000-8000-00000000044e",
+        "post_id": "15370000-0000-4000-8000-00000000044d",
+        "name": "Fixture meal",
+        "portion_grams": 100,
+        "not_eaten_grams": 0,
+        "nutrition": {
+          "calories": 123.45,
+          "protein_g": 4.5,
+          "carbs_g": 6.75,
+          "fat_g": 8.25,
+          "fibre_g": 1.125,
+          "sugar_g": 2.25,
+          "sodium_mg": 345.5,
+          "micronutrients": [
+            {
+              "nutrientId": 1051,
+              "nutrientName": "Water",
+              "unitName": "G",
+              "value": 45.625,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1057,
+              "nutrientName": "Caffeine",
+              "unitName": "MG",
+              "value": 12.375,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1018,
+              "nutrientName": "Alcohol, ethyl",
+              "unitName": "G",
+              "value": 0,
+              "basis": "portion"
+            }
+          ],
+          "source_ref": "123",
+          "food_category": "fixture non-drink",
+          "record_description": "Synthetic canonical reference",
+          "record_data_type": "SR Legacy",
+          "resolution": {
+            "source": "selected",
+            "name": "Fixture meal",
+            "matcherVersion": "fdc-reference-v9",
+            "reference": "123"
+          }
+        },
+        "source": "model",
+        "supersedes": null,
+        "superseded_at": null
+      },
+      "job": {
+        "id": "15370000-0000-4000-8000-00000000044f",
+        "post_id": "15370000-0000-4000-8000-00000000044d",
+        "kind": "correct",
+        "status": "running",
+        "payload": {
+          "post_ownership": true,
+          "remainder_photo_id": "15370000-0000-4000-8000-000000000450",
+          "remainder_applied": false,
+          "photo_added": true,
+          "correction_applied": false,
+          "correction_from_sequence": 0,
+          "correction_pending_ids": [
+            "15370000-0000-4000-8000-000000000451"
+          ],
+          "reason": "media_removed",
+          "removal_rebuilt": false
+        }
+      },
+      "photo": {
+        "id": "15370000-0000-4000-8000-000000000450",
+        "post_id": "15370000-0000-4000-8000-00000000044d",
+        "kind": "photo",
+        "not_eaten": true,
+        "position": 1,
+        "storage_path": "$OWNED_LOCAL_SYNTHETIC_PHOTO"
+      },
+      "comment": {
+        "id": "15370000-0000-4000-8000-000000000451",
+        "post_id": "15370000-0000-4000-8000-00000000044d",
+        "author": "user",
+        "body": "Synthetic correction",
+        "reverted_at": null
+      },
+      "saved": {
+        "id": "15370000-0000-4000-8000-000000000452",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "source_post_id": "15370000-0000-4000-8000-00000000044d",
+        "name": "Fixture meal",
+        "items": [
+          {
+            "name": "Fixture meal",
+            "old_id": "15370000-0000-4000-8000-00000000044e",
+            "supersedes": "15370000-0000-4000-8000-00000000044e",
+            "portion_grams": 80,
+            "portion_text": "80 g",
+            "not_eaten_grams": 20,
+            "not_eaten_calories": null,
+            "count_text": null,
+            "not_eaten_count_text": null,
+            "box": null,
+            "mask_path": null,
+            "nutrition": {
+              "calories": 123.45,
+              "protein_g": 4.5,
+              "carbs_g": 6.75,
+              "fat_g": 8.25,
+              "fibre_g": 1.125,
+              "sugar_g": 2.25,
+              "sodium_mg": 345.5,
+              "micronutrients": [
+                {
+                  "nutrientId": 1051,
+                  "nutrientName": "Water",
+                  "unitName": "G",
+                  "value": 45.625,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1057,
+                  "nutrientName": "Caffeine",
+                  "unitName": "MG",
+                  "value": 12.375,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1018,
+                  "nutrientName": "Alcohol, ethyl",
+                  "unitName": "G",
+                  "value": 0,
+                  "basis": "portion"
+                }
+              ],
+              "source_ref": "123",
+              "food_category": "fixture non-drink",
+              "record_description": "Synthetic canonical reference",
+              "record_data_type": "SR Legacy",
+              "resolution": {
+                "source": "selected",
+                "name": "Fixture meal",
+                "matcherVersion": "fdc-reference-v9",
+                "reference": "123"
+              }
+            }
+          }
+        ],
+        "drinks": []
+      }
+    },
+    "originalDefinition": "create or replace function public.persist_correction(p_post_id uuid, p_job_id uuid, p_expected uuid[], p_through uuid, p_items jsonb, p_message jsonb)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare expected uuid[]; actual uuid[]; row jsonb; new_id uuid; prior uuid;\n  v_payload jsonb; v_sequence bigint; v_applied uuid[]; v_pending uuid[];\nbegin\n perform 1 from public.posts where id=p_post_id for update;\n if not found then raise exception 'Post missing' using errcode='42501'; end if;\n if not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Correction job no longer owns this meal' using errcode='PT409';end if;\n if exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and coalesce((payload->>'correction_applied')::boolean,false)) then return false; end if;\n if not exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and kind='correct' and status='running') then raise exception 'Correction job missing' using errcode='22023'; end if;\n select payload into v_payload from public.jobs where id=p_job_id;\n select coalesce(max((payload->>'correction_sequence')::bigint),0) into v_sequence\n   from public.jobs where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true';\n if v_payload ? 'correction_from_sequence' and (v_payload->>'correction_from_sequence')::bigint is distinct from v_sequence then\n   raise exception 'Correction progress changed during the model call' using errcode='PT409';\n end if;\n select coalesce(array_agg(distinct value::uuid),array[]::uuid[]) into v_applied\n   from public.jobs j cross join lateral jsonb_array_elements_text(coalesce(j.payload->'correction_pending_ids','[]'::jsonb))\n   where j.post_id=p_post_id and j.kind='correct' and j.payload->>'correction_applied'='true';\n if v_payload ? 'correction_pending_ids' then\n   select array_agg(value::uuid) into v_pending from jsonb_array_elements_text(v_payload->'correction_pending_ids');\n else\n   -- Backward-compatible callers (including the question wrapper) retain the\n   -- six-argument RPC. New workers always record their exact pending set.\n   select array_agg(c.id order by c.created_at,c.id) into v_pending from public.post_comments c\n     join public.post_comments last_comment on last_comment.id=p_through\n     where c.post_id=p_post_id and c.author='user' and (c.created_at,c.id)<=(last_comment.created_at,last_comment.id)\n       and not(c.id=any(v_applied));\n end if;\n if coalesce(cardinality(v_pending),0)=0 or not(p_through=any(v_pending)) or v_pending && v_applied then\n   raise exception 'Correction message range is stale' using errcode='PT409';\n end if;\n if exists(select 1 from unnest(v_pending) as pending(id) where not exists(select 1 from public.post_comments c where c.id=pending.id and c.post_id=p_post_id and c.author='user')) then\n   raise exception 'Correction message does not belong to post' using errcode='22023';\n end if;\n select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;\n select array_agg(id order by id) into expected from unnest(p_expected) id;\n if actual is distinct from expected then raise exception 'Items changed during correction' using errcode='PT409'; end if;\n if not exists(select 1 from public.post_comments where id=p_through and post_id=p_post_id and author='user') then raise exception 'Comment missing' using errcode='22023'; end if;\n if jsonb_typeof(p_items)<>'array' or p_message is null then raise exception 'Invalid correction' using errcode='22023'; end if;\n update public.post_items set superseded_at=now() where post_id=p_post_id and superseded_at is null;\n for row in select value from jsonb_array_elements(p_items) loop\n  prior := nullif(row->>'supersedes','')::uuid;\n  if prior is not null and not (prior=any(coalesce(p_expected,array[]::uuid[]))) then raise exception 'Invalid prior item' using errcode='22023'; end if;\n  insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,source,supersedes)\n  values(p_post_id,row->>'name',row->>'portion_text',(row->>'portion_grams')::numeric,nullif(row->'box','null'::jsonb),row->>'mask_path','model',prior) returning id into new_id;\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  select new_id,(row#>>'{nutrition,calories}')::numeric,(row#>>'{nutrition,protein_g}')::numeric,(row#>>'{nutrition,carbs_g}')::numeric,(row#>>'{nutrition,fat_g}')::numeric,\n   (row#>>'{nutrition,fibre_g}')::numeric,(row#>>'{nutrition,sugar_g}')::numeric,(row#>>'{nutrition,sodium_mg}')::numeric,coalesce(row#>'{nutrition,micronutrients}','[]'::jsonb),row#>>'{nutrition,source_ref}',row#>>'{nutrition,food_category}',\n   case when record_source.post_item_id is not null then record_source.record_description else row#>>'{nutrition,record_description}' end,\n   case when record_source.post_item_id is not null then record_source.record_data_type else row#>>'{nutrition,record_data_type}' end,\n   coalesce(nullif(row#>'{nutrition,resolution}','null'::jsonb),record_source.resolution)\n  from (select 1) as one_row left join public.item_nutrition record_source\n    on record_source.post_item_id=prior and record_source.source_ref=row#>>'{nutrition,source_ref}';\n end loop;\n perform public.append_meal_summary(p_post_id,p_message);\n update public.jobs set payload=payload||jsonb_build_object('correction_applied',true,'correction_sequence',v_sequence+1,\n   'correction_through',p_through,'correction_pending_ids',to_jsonb(v_pending)) where id=p_job_id;\n -- A newly committed correction supersedes an earlier recompute failure.\n -- Idempotent replays return above, so an old completion cannot clear a newer failure.\n update public.posts set status='processing',fail_reason=null where id=p_post_id;\n if exists(select 1 from public.post_comments where post_id=p_post_id and author='user' and not(id=any(v_applied||v_pending))) then\n  insert into public.jobs(post_id,kind,priority,status) select p_post_id,'correct',100,'queued'\n   where not exists(select 1 from public.jobs where post_id=p_post_id and kind='correct' and status='queued');\n  update public.posts set status='queued' where id=p_post_id;\n end if;\n return true;\nend;\n$function$;",
+    "beforeBodySha256": "479cd0f67a0b99e08aa5d5594e58ce0f3fc82996167050b2a973df78963bb852",
+    "candidateBodySha256": "f9bc4a4b3c4ed49a058bab8cc69579857989e778ccb74397b056d0194e5bcd6e",
+    "candidateBodyMd5": "57c358d49ac06c6e9a1d3a999aeb0035"
+  },
+  {
+    "signature": "public.persist_correction(uuid,uuid,uuid[],uuid,jsonb,text)",
+    "arguments": {
+      "p_post_id": "15370000-0000-4000-8000-0000000004b1",
+      "p_job_id": "15370000-0000-4000-8000-0000000004b3",
+      "p_expected": [
+        "15370000-0000-4000-8000-0000000004b2"
+      ],
+      "p_through": "15370000-0000-4000-8000-0000000004b5",
+      "p_items": [
+        {
+          "name": "Fixture meal",
+          "old_id": "15370000-0000-4000-8000-0000000004b2",
+          "supersedes": "15370000-0000-4000-8000-0000000004b2",
+          "portion_grams": 80,
+          "portion_text": "80 g",
+          "not_eaten_grams": 20,
+          "not_eaten_calories": null,
+          "count_text": null,
+          "not_eaten_count_text": null,
+          "box": null,
+          "mask_path": null,
+          "nutrition": {
+            "calories": 123.45,
+            "protein_g": 4.5,
+            "carbs_g": 6.75,
+            "fat_g": 8.25,
+            "fibre_g": 1.125,
+            "sugar_g": 2.25,
+            "sodium_mg": 345.5,
+            "micronutrients": [
+              {
+                "nutrientId": 1051,
+                "nutrientName": "Water",
+                "unitName": "G",
+                "value": 45.625,
+                "basis": "portion"
+              },
+              {
+                "nutrientId": 1057,
+                "nutrientName": "Caffeine",
+                "unitName": "MG",
+                "value": 12.375,
+                "basis": "portion"
+              },
+              {
+                "nutrientId": 1018,
+                "nutrientName": "Alcohol, ethyl",
+                "unitName": "G",
+                "value": 0,
+                "basis": "portion"
+              }
+            ],
+            "source_ref": "123",
+            "food_category": "fixture non-drink",
+            "record_description": "Synthetic canonical reference",
+            "record_data_type": "SR Legacy",
+            "resolution": {
+              "source": "selected",
+              "name": "Fixture meal",
+              "matcherVersion": "fdc-reference-v9",
+              "reference": "123"
+            }
+          }
+        }
+      ],
+      "p_reply": "Synthetic resolved fixture"
+    },
+    "uuidMap": {
+      "post": "15370000-0000-4000-8000-0000000004b1",
+      "item": "15370000-0000-4000-8000-0000000004b2",
+      "job": "15370000-0000-4000-8000-0000000004b3",
+      "photo": "15370000-0000-4000-8000-0000000004b4",
+      "comment": "15370000-0000-4000-8000-0000000004b5",
+      "saved": "15370000-0000-4000-8000-0000000004b6",
+      "operation": "15370000-0000-4000-8000-0000000004b7"
+    },
+    "seed": {
+      "post": {
+        "id": "15370000-0000-4000-8000-0000000004b1",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "status": "ready",
+        "active_job_id": "15370000-0000-4000-8000-0000000004b3"
+      },
+      "item": {
+        "id": "15370000-0000-4000-8000-0000000004b2",
+        "post_id": "15370000-0000-4000-8000-0000000004b1",
+        "name": "Fixture meal",
+        "portion_grams": 100,
+        "not_eaten_grams": 0,
+        "nutrition": {
+          "calories": 123.45,
+          "protein_g": 4.5,
+          "carbs_g": 6.75,
+          "fat_g": 8.25,
+          "fibre_g": 1.125,
+          "sugar_g": 2.25,
+          "sodium_mg": 345.5,
+          "micronutrients": [
+            {
+              "nutrientId": 1051,
+              "nutrientName": "Water",
+              "unitName": "G",
+              "value": 45.625,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1057,
+              "nutrientName": "Caffeine",
+              "unitName": "MG",
+              "value": 12.375,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1018,
+              "nutrientName": "Alcohol, ethyl",
+              "unitName": "G",
+              "value": 0,
+              "basis": "portion"
+            }
+          ],
+          "source_ref": "123",
+          "food_category": "fixture non-drink",
+          "record_description": "Synthetic canonical reference",
+          "record_data_type": "SR Legacy",
+          "resolution": {
+            "source": "selected",
+            "name": "Fixture meal",
+            "matcherVersion": "fdc-reference-v9",
+            "reference": "123"
+          }
+        },
+        "source": "model",
+        "supersedes": null,
+        "superseded_at": null
+      },
+      "job": {
+        "id": "15370000-0000-4000-8000-0000000004b3",
+        "post_id": "15370000-0000-4000-8000-0000000004b1",
+        "kind": "correct",
+        "status": "running",
+        "payload": {
+          "post_ownership": true,
+          "remainder_photo_id": "15370000-0000-4000-8000-0000000004b4",
+          "remainder_applied": false,
+          "photo_added": true,
+          "correction_applied": false,
+          "correction_from_sequence": 0,
+          "correction_pending_ids": [
+            "15370000-0000-4000-8000-0000000004b5"
+          ],
+          "reason": "media_removed",
+          "removal_rebuilt": false
+        }
+      },
+      "photo": {
+        "id": "15370000-0000-4000-8000-0000000004b4",
+        "post_id": "15370000-0000-4000-8000-0000000004b1",
+        "kind": "photo",
+        "not_eaten": true,
+        "position": 1,
+        "storage_path": "$OWNED_LOCAL_SYNTHETIC_PHOTO"
+      },
+      "comment": {
+        "id": "15370000-0000-4000-8000-0000000004b5",
+        "post_id": "15370000-0000-4000-8000-0000000004b1",
+        "author": "user",
+        "body": "Synthetic correction",
+        "reverted_at": null
+      },
+      "saved": {
+        "id": "15370000-0000-4000-8000-0000000004b6",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "source_post_id": "15370000-0000-4000-8000-0000000004b1",
+        "name": "Fixture meal",
+        "items": [
+          {
+            "name": "Fixture meal",
+            "old_id": "15370000-0000-4000-8000-0000000004b2",
+            "supersedes": "15370000-0000-4000-8000-0000000004b2",
+            "portion_grams": 80,
+            "portion_text": "80 g",
+            "not_eaten_grams": 20,
+            "not_eaten_calories": null,
+            "count_text": null,
+            "not_eaten_count_text": null,
+            "box": null,
+            "mask_path": null,
+            "nutrition": {
+              "calories": 123.45,
+              "protein_g": 4.5,
+              "carbs_g": 6.75,
+              "fat_g": 8.25,
+              "fibre_g": 1.125,
+              "sugar_g": 2.25,
+              "sodium_mg": 345.5,
+              "micronutrients": [
+                {
+                  "nutrientId": 1051,
+                  "nutrientName": "Water",
+                  "unitName": "G",
+                  "value": 45.625,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1057,
+                  "nutrientName": "Caffeine",
+                  "unitName": "MG",
+                  "value": 12.375,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1018,
+                  "nutrientName": "Alcohol, ethyl",
+                  "unitName": "G",
+                  "value": 0,
+                  "basis": "portion"
+                }
+              ],
+              "source_ref": "123",
+              "food_category": "fixture non-drink",
+              "record_description": "Synthetic canonical reference",
+              "record_data_type": "SR Legacy",
+              "resolution": {
+                "source": "selected",
+                "name": "Fixture meal",
+                "matcherVersion": "fdc-reference-v9",
+                "reference": "123"
+              }
+            }
+          }
+        ],
+        "drinks": []
+      }
+    },
+    "originalDefinition": "create or replace function public.persist_correction(p_post_id uuid, p_job_id uuid, p_expected uuid[], p_through uuid, p_items jsonb, p_reply text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare expected uuid[]; actual uuid[]; row jsonb; new_id uuid; prior uuid;\n  v_payload jsonb; v_sequence bigint; v_applied uuid[]; v_pending uuid[];\nbegin\n perform 1 from public.posts where id=p_post_id for update;\n if not found then raise exception 'Post missing' using errcode='42501'; end if;\n if not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Correction job no longer owns this meal' using errcode='PT409';end if;\n if exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and coalesce((payload->>'correction_applied')::boolean,false)) then return false; end if;\n if not exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and kind='correct' and status='running') then raise exception 'Correction job missing' using errcode='22023'; end if;\n select payload into v_payload from public.jobs where id=p_job_id;\n select coalesce(max((payload->>'correction_sequence')::bigint),0) into v_sequence\n   from public.jobs where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true';\n if v_payload ? 'correction_from_sequence' and (v_payload->>'correction_from_sequence')::bigint is distinct from v_sequence then\n   raise exception 'Correction progress changed during the model call' using errcode='PT409';\n end if;\n select coalesce(array_agg(distinct value::uuid),array[]::uuid[]) into v_applied\n   from public.jobs j cross join lateral jsonb_array_elements_text(coalesce(j.payload->'correction_pending_ids','[]'::jsonb))\n   where j.post_id=p_post_id and j.kind='correct' and j.payload->>'correction_applied'='true';\n if v_payload ? 'correction_pending_ids' then\n   select array_agg(value::uuid) into v_pending from jsonb_array_elements_text(v_payload->'correction_pending_ids');\n else\n   -- Backward-compatible callers (including the question wrapper) retain the\n   -- six-argument RPC. New workers always record their exact pending set.\n   select array_agg(c.id order by c.created_at,c.id) into v_pending from public.post_comments c\n     join public.post_comments last_comment on last_comment.id=p_through\n     where c.post_id=p_post_id and c.author='user' and (c.created_at,c.id)<=(last_comment.created_at,last_comment.id)\n       and not(c.id=any(v_applied));\n end if;\n if coalesce(cardinality(v_pending),0)=0 or not(p_through=any(v_pending)) or v_pending && v_applied then\n   raise exception 'Correction message range is stale' using errcode='PT409';\n end if;\n if exists(select 1 from unnest(v_pending) as pending(id) where not exists(select 1 from public.post_comments c where c.id=pending.id and c.post_id=p_post_id and c.author='user')) then\n   raise exception 'Correction message does not belong to post' using errcode='22023';\n end if;\n select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;\n select array_agg(id order by id) into expected from unnest(p_expected) id;\n if actual is distinct from expected then raise exception 'Items changed during correction' using errcode='PT409'; end if;\n if not exists(select 1 from public.post_comments where id=p_through and post_id=p_post_id and author='user') then raise exception 'Comment missing' using errcode='22023'; end if;\n if jsonb_typeof(p_items)<>'array' or length(btrim(p_reply))=0 then raise exception 'Invalid correction' using errcode='22023'; end if;\n update public.post_items set superseded_at=now() where post_id=p_post_id and superseded_at is null;\n for row in select value from jsonb_array_elements(p_items) loop\n  prior := nullif(row->>'supersedes','')::uuid;\n  if prior is not null and not (prior=any(coalesce(p_expected,array[]::uuid[]))) then raise exception 'Invalid prior item' using errcode='22023'; end if;\n  insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,source,supersedes)\n  values(p_post_id,row->>'name',row->>'portion_text',(row->>'portion_grams')::numeric,nullif(row->'box','null'::jsonb),row->>'mask_path','model',prior) returning id into new_id;\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  select new_id,(row#>>'{nutrition,calories}')::numeric,(row#>>'{nutrition,protein_g}')::numeric,(row#>>'{nutrition,carbs_g}')::numeric,(row#>>'{nutrition,fat_g}')::numeric,\n   (row#>>'{nutrition,fibre_g}')::numeric,(row#>>'{nutrition,sugar_g}')::numeric,(row#>>'{nutrition,sodium_mg}')::numeric,coalesce(row#>'{nutrition,micronutrients}','[]'::jsonb),row#>>'{nutrition,source_ref}',row#>>'{nutrition,food_category}',\n   case when record_source.post_item_id is not null then record_source.record_description else row#>>'{nutrition,record_description}' end,\n   case when record_source.post_item_id is not null then record_source.record_data_type else row#>>'{nutrition,record_data_type}' end,\n   coalesce(nullif(row#>'{nutrition,resolution}','null'::jsonb),record_source.resolution)\n  from (select 1) as one_row left join public.item_nutrition record_source\n    on record_source.post_item_id=prior and record_source.source_ref=row#>>'{nutrition,source_ref}';\n end loop;\n insert into public.post_comments(post_id,author,body) values(p_post_id,'model',p_reply);\n update public.jobs set payload=payload||jsonb_build_object('correction_applied',true,'correction_sequence',v_sequence+1,\n   'correction_through',p_through,'correction_pending_ids',to_jsonb(v_pending)) where id=p_job_id;\n -- A newly committed correction supersedes an earlier recompute failure.\n -- Idempotent replays return above, so an old completion cannot clear a newer failure.\n update public.posts set status='processing',fail_reason=null where id=p_post_id;\n if exists(select 1 from public.post_comments where post_id=p_post_id and author='user' and not(id=any(v_applied||v_pending))) then\n  insert into public.jobs(post_id,kind,priority,status) select p_post_id,'correct',100,'queued'\n   where not exists(select 1 from public.jobs where post_id=p_post_id and kind='correct' and status='queued');\n  update public.posts set status='queued' where id=p_post_id;\n end if;\n return true;\nend;\n$function$;",
+    "beforeBodySha256": "16d8e923e36fad8da5cd79b0da4c69b4a068de8f172c9292ea258fd97fb32711",
+    "candidateBodySha256": "5677a02789d7c6c9148b8257eb625a54cb69385b2c5078167b73ec743fb76211",
+    "candidateBodyMd5": "fb8b0cb936582ca0561f13c85257732d"
+  },
+  {
+    "signature": "public.persist_photo_correction(uuid,uuid,uuid[],jsonb,jsonb,jsonb)",
+    "arguments": {
+      "p_post_id": "15370000-0000-4000-8000-000000000515",
+      "p_job_id": "15370000-0000-4000-8000-000000000517",
+      "p_expected": [
+        "15370000-0000-4000-8000-000000000516"
+      ],
+      "p_items": [
+        {
+          "name": "Fixture meal",
+          "old_id": "15370000-0000-4000-8000-000000000516",
+          "supersedes": "15370000-0000-4000-8000-000000000516",
+          "portion_grams": 80,
+          "portion_text": "80 g",
+          "not_eaten_grams": 20,
+          "not_eaten_calories": null,
+          "count_text": null,
+          "not_eaten_count_text": null,
+          "box": null,
+          "mask_path": null,
+          "nutrition": {
+            "calories": 123.45,
+            "protein_g": 4.5,
+            "carbs_g": 6.75,
+            "fat_g": 8.25,
+            "fibre_g": 1.125,
+            "sugar_g": 2.25,
+            "sodium_mg": 345.5,
+            "micronutrients": [
+              {
+                "nutrientId": 1051,
+                "nutrientName": "Water",
+                "unitName": "G",
+                "value": 45.625,
+                "basis": "portion"
+              },
+              {
+                "nutrientId": 1057,
+                "nutrientName": "Caffeine",
+                "unitName": "MG",
+                "value": 12.375,
+                "basis": "portion"
+              },
+              {
+                "nutrientId": 1018,
+                "nutrientName": "Alcohol, ethyl",
+                "unitName": "G",
+                "value": 0,
+                "basis": "portion"
+              }
+            ],
+            "source_ref": "123",
+            "food_category": "fixture non-drink",
+            "record_description": "Synthetic canonical reference",
+            "record_data_type": "SR Legacy",
+            "resolution": {
+              "source": "selected",
+              "name": "Fixture meal",
+              "matcherVersion": "fdc-reference-v9",
+              "reference": "123"
+            }
+          }
+        }
+      ],
+      "p_message": {
+        "code": "mealSummary",
+        "values": {
+          "kind": "consumed"
+        }
+      },
+      "p_question": null
+    },
+    "uuidMap": {
+      "post": "15370000-0000-4000-8000-000000000515",
+      "item": "15370000-0000-4000-8000-000000000516",
+      "job": "15370000-0000-4000-8000-000000000517",
+      "photo": "15370000-0000-4000-8000-000000000518",
+      "comment": "15370000-0000-4000-8000-000000000519",
+      "saved": "15370000-0000-4000-8000-00000000051a",
+      "operation": "15370000-0000-4000-8000-00000000051b"
+    },
+    "seed": {
+      "post": {
+        "id": "15370000-0000-4000-8000-000000000515",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "status": "ready",
+        "active_job_id": "15370000-0000-4000-8000-000000000517"
+      },
+      "item": {
+        "id": "15370000-0000-4000-8000-000000000516",
+        "post_id": "15370000-0000-4000-8000-000000000515",
+        "name": "Fixture meal",
+        "portion_grams": 100,
+        "not_eaten_grams": 0,
+        "nutrition": {
+          "calories": 123.45,
+          "protein_g": 4.5,
+          "carbs_g": 6.75,
+          "fat_g": 8.25,
+          "fibre_g": 1.125,
+          "sugar_g": 2.25,
+          "sodium_mg": 345.5,
+          "micronutrients": [
+            {
+              "nutrientId": 1051,
+              "nutrientName": "Water",
+              "unitName": "G",
+              "value": 45.625,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1057,
+              "nutrientName": "Caffeine",
+              "unitName": "MG",
+              "value": 12.375,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1018,
+              "nutrientName": "Alcohol, ethyl",
+              "unitName": "G",
+              "value": 0,
+              "basis": "portion"
+            }
+          ],
+          "source_ref": "123",
+          "food_category": "fixture non-drink",
+          "record_description": "Synthetic canonical reference",
+          "record_data_type": "SR Legacy",
+          "resolution": {
+            "source": "selected",
+            "name": "Fixture meal",
+            "matcherVersion": "fdc-reference-v9",
+            "reference": "123"
+          }
+        },
+        "source": "model",
+        "supersedes": null,
+        "superseded_at": null
+      },
+      "job": {
+        "id": "15370000-0000-4000-8000-000000000517",
+        "post_id": "15370000-0000-4000-8000-000000000515",
+        "kind": "correct",
+        "status": "running",
+        "payload": {
+          "post_ownership": true,
+          "remainder_photo_id": "15370000-0000-4000-8000-000000000518",
+          "remainder_applied": false,
+          "photo_added": true,
+          "correction_applied": false,
+          "correction_from_sequence": 0,
+          "correction_pending_ids": [
+            "15370000-0000-4000-8000-000000000519"
+          ],
+          "reason": "media_removed",
+          "removal_rebuilt": false
+        }
+      },
+      "photo": {
+        "id": "15370000-0000-4000-8000-000000000518",
+        "post_id": "15370000-0000-4000-8000-000000000515",
+        "kind": "photo",
+        "not_eaten": true,
+        "position": 1,
+        "storage_path": "$OWNED_LOCAL_SYNTHETIC_PHOTO"
+      },
+      "comment": {
+        "id": "15370000-0000-4000-8000-000000000519",
+        "post_id": "15370000-0000-4000-8000-000000000515",
+        "author": "user",
+        "body": "Synthetic correction",
+        "reverted_at": null
+      },
+      "saved": {
+        "id": "15370000-0000-4000-8000-00000000051a",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "source_post_id": "15370000-0000-4000-8000-000000000515",
+        "name": "Fixture meal",
+        "items": [
+          {
+            "name": "Fixture meal",
+            "old_id": "15370000-0000-4000-8000-000000000516",
+            "supersedes": "15370000-0000-4000-8000-000000000516",
+            "portion_grams": 80,
+            "portion_text": "80 g",
+            "not_eaten_grams": 20,
+            "not_eaten_calories": null,
+            "count_text": null,
+            "not_eaten_count_text": null,
+            "box": null,
+            "mask_path": null,
+            "nutrition": {
+              "calories": 123.45,
+              "protein_g": 4.5,
+              "carbs_g": 6.75,
+              "fat_g": 8.25,
+              "fibre_g": 1.125,
+              "sugar_g": 2.25,
+              "sodium_mg": 345.5,
+              "micronutrients": [
+                {
+                  "nutrientId": 1051,
+                  "nutrientName": "Water",
+                  "unitName": "G",
+                  "value": 45.625,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1057,
+                  "nutrientName": "Caffeine",
+                  "unitName": "MG",
+                  "value": 12.375,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1018,
+                  "nutrientName": "Alcohol, ethyl",
+                  "unitName": "G",
+                  "value": 0,
+                  "basis": "portion"
+                }
+              ],
+              "source_ref": "123",
+              "food_category": "fixture non-drink",
+              "record_description": "Synthetic canonical reference",
+              "record_data_type": "SR Legacy",
+              "resolution": {
+                "source": "selected",
+                "name": "Fixture meal",
+                "matcherVersion": "fdc-reference-v9",
+                "reference": "123"
+              }
+            }
+          }
+        ],
+        "drinks": []
+      }
+    },
+    "originalDefinition": "create or replace function public.persist_photo_correction(p_post_id uuid, p_job_id uuid, p_expected uuid[], p_items jsonb, p_message jsonb, p_question jsonb DEFAULT NULL::jsonb)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare job public.jobs; actual uuid[]; expected uuid[]; row jsonb; prior uuid; fresh uuid; applied uuid[]; pending uuid[]; seq bigint;\nbegin\n perform 1 from public.posts where id=p_post_id for update;\n if not found or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Photo job no longer owns meal' using errcode='PT409';end if;\n select * into job from public.jobs where id=p_job_id and post_id=p_post_id and kind='correct' and status='running' for update;\n if not found or not coalesce((job.payload->>'photo_added')::boolean,false) then raise exception 'Photo correction missing' using errcode='22023';end if;\n if coalesce((job.payload->>'correction_applied')::boolean,false) then return false;end if;\n select coalesce(max((payload->>'correction_sequence')::bigint),0) into seq from public.jobs where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true';\n if (job.payload->>'correction_from_sequence')::bigint is distinct from seq then raise exception 'Correction progress changed' using errcode='PT409';end if;\n select coalesce(array_agg(distinct value::uuid),array[]::uuid[]) into applied from public.jobs j cross join lateral jsonb_array_elements_text(coalesce(j.payload->'correction_pending_ids','[]')) where j.post_id=p_post_id and j.kind='correct' and j.payload->>'correction_applied'='true';\n select coalesce(array_agg(value::uuid),array[]::uuid[]) into pending from jsonb_array_elements_text(coalesce(job.payload->'correction_pending_ids','[]'));\n if pending && applied or exists(select 1 from unnest(pending) pending_id where not exists(select 1 from public.post_comments where id=pending_id and post_id=p_post_id and author='user')) then raise exception 'Correction messages changed' using errcode='PT409';end if;\n select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;\n select array_agg(id order by id) into expected from unnest(p_expected) id;\n if actual is distinct from expected then raise exception 'Items changed during photo correction' using errcode='PT409';end if;\n if jsonb_typeof(p_items) is distinct from 'array' or p_message is null or octet_length(p_message::text)>100000 then raise exception 'Invalid correction' using errcode='22023';end if;\n update public.post_items set superseded_at=now() where post_id=p_post_id and superseded_at is null;\n for row in select value from jsonb_array_elements(p_items) loop\n  prior:=nullif(row->>'supersedes','')::uuid;\n  if prior is not null and not(prior=any(coalesce(p_expected,array[]::uuid[]))) then raise exception 'Invalid source item' using errcode='22023';end if;\n  insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,source,supersedes) values(p_post_id,row->>'name',row->>'portion_text',(row->>'portion_grams')::numeric,nullif(row->'box','null'::jsonb),row->>'mask_path','model',prior) returning id into fresh;\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  select fresh,(row#>>'{nutrition,calories}')::numeric,(row#>>'{nutrition,protein_g}')::numeric,(row#>>'{nutrition,carbs_g}')::numeric,(row#>>'{nutrition,fat_g}')::numeric,(row#>>'{nutrition,fibre_g}')::numeric,(row#>>'{nutrition,sugar_g}')::numeric,(row#>>'{nutrition,sodium_mg}')::numeric,coalesce(row#>'{nutrition,micronutrients}','[]'),row#>>'{nutrition,source_ref}',row#>>'{nutrition,food_category}',\n   case when record_source.post_item_id is not null then record_source.record_description else row#>>'{nutrition,record_description}' end,\n   case when record_source.post_item_id is not null then record_source.record_data_type else row#>>'{nutrition,record_data_type}' end,\n   coalesce(nullif(row#>'{nutrition,resolution}','null'::jsonb),record_source.resolution)\n  from (select 1) as one_row left join public.item_nutrition record_source\n    on record_source.post_item_id=prior and record_source.source_ref=row#>>'{nutrition,source_ref}';\n end loop;\n perform public.append_meal_summary(p_post_id,p_message);\n if p_question is not null then\n  insert into public.post_comments(post_id,author,body,created_at) values(p_post_id,'model',p_question->>'question',clock_timestamp());\n end if;\n update public.jobs set payload=payload||jsonb_build_object('correction_applied',true,'correction_sequence',seq+1,'correction_pending_ids',to_jsonb(pending)) where id=p_job_id;\n update public.posts set status=case when p_question is null then 'processing' else 'needs_input' end,needs_input=p_question,fail_reason=null where id=p_post_id;\n if exists(select 1 from public.post_comments where post_id=p_post_id and author='user' and not(id=any(applied||pending))) then\n  insert into public.jobs(post_id,kind,priority,status) select p_post_id,'correct',100,'queued' where not exists(select 1 from public.jobs where post_id=p_post_id and kind='correct' and status='queued');\n  update public.posts set status='queued',needs_input=null where id=p_post_id;\n end if;\n return true;\nend $function$;",
+    "beforeBodySha256": "280d76aec9f14dcc2530c0d335a47d0f407f1d5690520d7667aa156d66a99313",
+    "candidateBodySha256": "b0456b81286daf78569d8a48107d27bfe0f374e90f7cac8e6c2cbe3711de46d4",
+    "candidateBodyMd5": "62c9dc983ee3cd1bc1c95185372be884"
+  },
+  {
+    "signature": "public.persist_photo_correction(uuid,uuid,uuid[],jsonb,text,jsonb)",
+    "arguments": {
+      "p_post_id": "15370000-0000-4000-8000-000000000579",
+      "p_job_id": "15370000-0000-4000-8000-00000000057b",
+      "p_expected": [
+        "15370000-0000-4000-8000-00000000057a"
+      ],
+      "p_items": [
+        {
+          "name": "Fixture meal",
+          "old_id": "15370000-0000-4000-8000-00000000057a",
+          "supersedes": "15370000-0000-4000-8000-00000000057a",
+          "portion_grams": 80,
+          "portion_text": "80 g",
+          "not_eaten_grams": 20,
+          "not_eaten_calories": null,
+          "count_text": null,
+          "not_eaten_count_text": null,
+          "box": null,
+          "mask_path": null,
+          "nutrition": {
+            "calories": 123.45,
+            "protein_g": 4.5,
+            "carbs_g": 6.75,
+            "fat_g": 8.25,
+            "fibre_g": 1.125,
+            "sugar_g": 2.25,
+            "sodium_mg": 345.5,
+            "micronutrients": [
+              {
+                "nutrientId": 1051,
+                "nutrientName": "Water",
+                "unitName": "G",
+                "value": 45.625,
+                "basis": "portion"
+              },
+              {
+                "nutrientId": 1057,
+                "nutrientName": "Caffeine",
+                "unitName": "MG",
+                "value": 12.375,
+                "basis": "portion"
+              },
+              {
+                "nutrientId": 1018,
+                "nutrientName": "Alcohol, ethyl",
+                "unitName": "G",
+                "value": 0,
+                "basis": "portion"
+              }
+            ],
+            "source_ref": "123",
+            "food_category": "fixture non-drink",
+            "record_description": "Synthetic canonical reference",
+            "record_data_type": "SR Legacy",
+            "resolution": {
+              "source": "selected",
+              "name": "Fixture meal",
+              "matcherVersion": "fdc-reference-v9",
+              "reference": "123"
+            }
+          }
+        }
+      ],
+      "p_reply": "Synthetic resolved fixture",
+      "p_question": null
+    },
+    "uuidMap": {
+      "post": "15370000-0000-4000-8000-000000000579",
+      "item": "15370000-0000-4000-8000-00000000057a",
+      "job": "15370000-0000-4000-8000-00000000057b",
+      "photo": "15370000-0000-4000-8000-00000000057c",
+      "comment": "15370000-0000-4000-8000-00000000057d",
+      "saved": "15370000-0000-4000-8000-00000000057e",
+      "operation": "15370000-0000-4000-8000-00000000057f"
+    },
+    "seed": {
+      "post": {
+        "id": "15370000-0000-4000-8000-000000000579",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "status": "ready",
+        "active_job_id": "15370000-0000-4000-8000-00000000057b"
+      },
+      "item": {
+        "id": "15370000-0000-4000-8000-00000000057a",
+        "post_id": "15370000-0000-4000-8000-000000000579",
+        "name": "Fixture meal",
+        "portion_grams": 100,
+        "not_eaten_grams": 0,
+        "nutrition": {
+          "calories": 123.45,
+          "protein_g": 4.5,
+          "carbs_g": 6.75,
+          "fat_g": 8.25,
+          "fibre_g": 1.125,
+          "sugar_g": 2.25,
+          "sodium_mg": 345.5,
+          "micronutrients": [
+            {
+              "nutrientId": 1051,
+              "nutrientName": "Water",
+              "unitName": "G",
+              "value": 45.625,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1057,
+              "nutrientName": "Caffeine",
+              "unitName": "MG",
+              "value": 12.375,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1018,
+              "nutrientName": "Alcohol, ethyl",
+              "unitName": "G",
+              "value": 0,
+              "basis": "portion"
+            }
+          ],
+          "source_ref": "123",
+          "food_category": "fixture non-drink",
+          "record_description": "Synthetic canonical reference",
+          "record_data_type": "SR Legacy",
+          "resolution": {
+            "source": "selected",
+            "name": "Fixture meal",
+            "matcherVersion": "fdc-reference-v9",
+            "reference": "123"
+          }
+        },
+        "source": "model",
+        "supersedes": null,
+        "superseded_at": null
+      },
+      "job": {
+        "id": "15370000-0000-4000-8000-00000000057b",
+        "post_id": "15370000-0000-4000-8000-000000000579",
+        "kind": "correct",
+        "status": "running",
+        "payload": {
+          "post_ownership": true,
+          "remainder_photo_id": "15370000-0000-4000-8000-00000000057c",
+          "remainder_applied": false,
+          "photo_added": true,
+          "correction_applied": false,
+          "correction_from_sequence": 0,
+          "correction_pending_ids": [
+            "15370000-0000-4000-8000-00000000057d"
+          ],
+          "reason": "media_removed",
+          "removal_rebuilt": false
+        }
+      },
+      "photo": {
+        "id": "15370000-0000-4000-8000-00000000057c",
+        "post_id": "15370000-0000-4000-8000-000000000579",
+        "kind": "photo",
+        "not_eaten": true,
+        "position": 1,
+        "storage_path": "$OWNED_LOCAL_SYNTHETIC_PHOTO"
+      },
+      "comment": {
+        "id": "15370000-0000-4000-8000-00000000057d",
+        "post_id": "15370000-0000-4000-8000-000000000579",
+        "author": "user",
+        "body": "Synthetic correction",
+        "reverted_at": null
+      },
+      "saved": {
+        "id": "15370000-0000-4000-8000-00000000057e",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "source_post_id": "15370000-0000-4000-8000-000000000579",
+        "name": "Fixture meal",
+        "items": [
+          {
+            "name": "Fixture meal",
+            "old_id": "15370000-0000-4000-8000-00000000057a",
+            "supersedes": "15370000-0000-4000-8000-00000000057a",
+            "portion_grams": 80,
+            "portion_text": "80 g",
+            "not_eaten_grams": 20,
+            "not_eaten_calories": null,
+            "count_text": null,
+            "not_eaten_count_text": null,
+            "box": null,
+            "mask_path": null,
+            "nutrition": {
+              "calories": 123.45,
+              "protein_g": 4.5,
+              "carbs_g": 6.75,
+              "fat_g": 8.25,
+              "fibre_g": 1.125,
+              "sugar_g": 2.25,
+              "sodium_mg": 345.5,
+              "micronutrients": [
+                {
+                  "nutrientId": 1051,
+                  "nutrientName": "Water",
+                  "unitName": "G",
+                  "value": 45.625,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1057,
+                  "nutrientName": "Caffeine",
+                  "unitName": "MG",
+                  "value": 12.375,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1018,
+                  "nutrientName": "Alcohol, ethyl",
+                  "unitName": "G",
+                  "value": 0,
+                  "basis": "portion"
+                }
+              ],
+              "source_ref": "123",
+              "food_category": "fixture non-drink",
+              "record_description": "Synthetic canonical reference",
+              "record_data_type": "SR Legacy",
+              "resolution": {
+                "source": "selected",
+                "name": "Fixture meal",
+                "matcherVersion": "fdc-reference-v9",
+                "reference": "123"
+              }
+            }
+          }
+        ],
+        "drinks": []
+      }
+    },
+    "originalDefinition": "create or replace function public.persist_photo_correction(p_post_id uuid, p_job_id uuid, p_expected uuid[], p_items jsonb, p_reply text, p_question jsonb DEFAULT NULL::jsonb)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare job public.jobs; actual uuid[]; expected uuid[]; row jsonb; prior uuid; fresh uuid; applied uuid[]; pending uuid[]; seq bigint;\nbegin\n perform 1 from public.posts where id=p_post_id for update;\n if not found or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Photo job no longer owns meal' using errcode='PT409';end if;\n select * into job from public.jobs where id=p_job_id and post_id=p_post_id and kind='correct' and status='running' for update;\n if not found or not coalesce((job.payload->>'photo_added')::boolean,false) then raise exception 'Photo correction missing' using errcode='22023';end if;\n if coalesce((job.payload->>'correction_applied')::boolean,false) then return false;end if;\n select coalesce(max((payload->>'correction_sequence')::bigint),0) into seq from public.jobs where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true';\n if (job.payload->>'correction_from_sequence')::bigint is distinct from seq then raise exception 'Correction progress changed' using errcode='PT409';end if;\n select coalesce(array_agg(distinct value::uuid),array[]::uuid[]) into applied from public.jobs j cross join lateral jsonb_array_elements_text(coalesce(j.payload->'correction_pending_ids','[]')) where j.post_id=p_post_id and j.kind='correct' and j.payload->>'correction_applied'='true';\n select coalesce(array_agg(value::uuid),array[]::uuid[]) into pending from jsonb_array_elements_text(coalesce(job.payload->'correction_pending_ids','[]'));\n if pending && applied or exists(select 1 from unnest(pending) pending_id where not exists(select 1 from public.post_comments where id=pending_id and post_id=p_post_id and author='user')) then raise exception 'Correction messages changed' using errcode='PT409';end if;\n select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;\n select array_agg(id order by id) into expected from unnest(p_expected) id;\n if actual is distinct from expected then raise exception 'Items changed during photo correction' using errcode='PT409';end if;\n if jsonb_typeof(p_items)<>'array' or char_length(btrim(p_reply))=0 then raise exception 'Invalid correction' using errcode='22023';end if;\n update public.post_items set superseded_at=now() where post_id=p_post_id and superseded_at is null;\n for row in select value from jsonb_array_elements(p_items) loop\n  prior:=nullif(row->>'supersedes','')::uuid;\n  if prior is not null and not(prior=any(coalesce(p_expected,array[]::uuid[]))) then raise exception 'Invalid source item' using errcode='22023';end if;\n  insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,source,supersedes) values(p_post_id,row->>'name',row->>'portion_text',(row->>'portion_grams')::numeric,nullif(row->'box','null'::jsonb),row->>'mask_path','model',prior) returning id into fresh;\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  select fresh,(row#>>'{nutrition,calories}')::numeric,(row#>>'{nutrition,protein_g}')::numeric,(row#>>'{nutrition,carbs_g}')::numeric,(row#>>'{nutrition,fat_g}')::numeric,(row#>>'{nutrition,fibre_g}')::numeric,(row#>>'{nutrition,sugar_g}')::numeric,(row#>>'{nutrition,sodium_mg}')::numeric,coalesce(row#>'{nutrition,micronutrients}','[]'),row#>>'{nutrition,source_ref}',row#>>'{nutrition,food_category}',\n   case when record_source.post_item_id is not null then record_source.record_description else row#>>'{nutrition,record_description}' end,\n   case when record_source.post_item_id is not null then record_source.record_data_type else row#>>'{nutrition,record_data_type}' end,\n   coalesce(nullif(row#>'{nutrition,resolution}','null'::jsonb),record_source.resolution)\n  from (select 1) as one_row left join public.item_nutrition record_source\n    on record_source.post_item_id=prior and record_source.source_ref=row#>>'{nutrition,source_ref}';\n end loop;\n insert into public.post_comments(post_id,author,body) values(p_post_id,'model',coalesce(p_question->>'question',p_reply));\n update public.jobs set payload=payload||jsonb_build_object('correction_applied',true,'correction_sequence',seq+1,'correction_pending_ids',to_jsonb(pending)) where id=p_job_id;\n update public.posts set status=case when p_question is null then 'processing' else 'needs_input' end,needs_input=p_question,fail_reason=null where id=p_post_id;\n if exists(select 1 from public.post_comments where post_id=p_post_id and author='user' and not(id=any(applied||pending))) then\n  insert into public.jobs(post_id,kind,priority,status) select p_post_id,'correct',100,'queued' where not exists(select 1 from public.jobs where post_id=p_post_id and kind='correct' and status='queued');\n  update public.posts set status='queued',needs_input=null where id=p_post_id;\n end if;\n return true;\nend $function$;",
+    "beforeBodySha256": "b65359cbc91accf4eeebf37d23a3ebd5ee43a5894f8b1bc5be9b3022213538c4",
+    "candidateBodySha256": "79d3a9097e83181ae1f86687866e5e3d9b9f749ae7f514ce1fbfe076721b7f29",
+    "candidateBodyMd5": "32934e116298f39abad837e2a143abc8"
+  },
+  {
+    "signature": "public.persist_removed_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,jsonb)",
+    "arguments": {
+      "p_post_id": "15370000-0000-4000-8000-0000000005dd",
+      "p_job_id": "15370000-0000-4000-8000-0000000005df",
+      "p_expected": [
+        "15370000-0000-4000-8000-0000000005de"
+      ],
+      "p_comments": [
+        "15370000-0000-4000-8000-0000000005e1"
+      ],
+      "p_photos": [
+        "15370000-0000-4000-8000-0000000005e0"
+      ],
+      "p_items": [
+        {
+          "name": "Fixture meal",
+          "old_id": "15370000-0000-4000-8000-0000000005de",
+          "supersedes": "15370000-0000-4000-8000-0000000005de",
+          "portion_grams": 80,
+          "portion_text": "80 g",
+          "not_eaten_grams": 20,
+          "not_eaten_calories": null,
+          "count_text": null,
+          "not_eaten_count_text": null,
+          "box": null,
+          "mask_path": null,
+          "nutrition": {
+            "calories": 123.45,
+            "protein_g": 4.5,
+            "carbs_g": 6.75,
+            "fat_g": 8.25,
+            "fibre_g": 1.125,
+            "sugar_g": 2.25,
+            "sodium_mg": 345.5,
+            "micronutrients": [
+              {
+                "nutrientId": 1051,
+                "nutrientName": "Water",
+                "unitName": "G",
+                "value": 45.625,
+                "basis": "portion"
+              },
+              {
+                "nutrientId": 1057,
+                "nutrientName": "Caffeine",
+                "unitName": "MG",
+                "value": 12.375,
+                "basis": "portion"
+              },
+              {
+                "nutrientId": 1018,
+                "nutrientName": "Alcohol, ethyl",
+                "unitName": "G",
+                "value": 0,
+                "basis": "portion"
+              }
+            ],
+            "source_ref": "123",
+            "food_category": "fixture non-drink",
+            "record_description": "Synthetic canonical reference",
+            "record_data_type": "SR Legacy",
+            "resolution": {
+              "source": "selected",
+              "name": "Fixture meal",
+              "matcherVersion": "fdc-reference-v9",
+              "reference": "123"
+            }
+          }
+        }
+      ],
+      "p_message": {
+        "code": "mealSummary",
+        "values": {
+          "kind": "consumed"
+        }
+      }
+    },
+    "uuidMap": {
+      "post": "15370000-0000-4000-8000-0000000005dd",
+      "item": "15370000-0000-4000-8000-0000000005de",
+      "job": "15370000-0000-4000-8000-0000000005df",
+      "photo": "15370000-0000-4000-8000-0000000005e0",
+      "comment": "15370000-0000-4000-8000-0000000005e1",
+      "saved": "15370000-0000-4000-8000-0000000005e2",
+      "operation": "15370000-0000-4000-8000-0000000005e3"
+    },
+    "seed": {
+      "post": {
+        "id": "15370000-0000-4000-8000-0000000005dd",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "status": "ready",
+        "active_job_id": "15370000-0000-4000-8000-0000000005df"
+      },
+      "item": {
+        "id": "15370000-0000-4000-8000-0000000005de",
+        "post_id": "15370000-0000-4000-8000-0000000005dd",
+        "name": "Fixture meal",
+        "portion_grams": 100,
+        "not_eaten_grams": 0,
+        "nutrition": {
+          "calories": 123.45,
+          "protein_g": 4.5,
+          "carbs_g": 6.75,
+          "fat_g": 8.25,
+          "fibre_g": 1.125,
+          "sugar_g": 2.25,
+          "sodium_mg": 345.5,
+          "micronutrients": [
+            {
+              "nutrientId": 1051,
+              "nutrientName": "Water",
+              "unitName": "G",
+              "value": 45.625,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1057,
+              "nutrientName": "Caffeine",
+              "unitName": "MG",
+              "value": 12.375,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1018,
+              "nutrientName": "Alcohol, ethyl",
+              "unitName": "G",
+              "value": 0,
+              "basis": "portion"
+            }
+          ],
+          "source_ref": "123",
+          "food_category": "fixture non-drink",
+          "record_description": "Synthetic canonical reference",
+          "record_data_type": "SR Legacy",
+          "resolution": {
+            "source": "selected",
+            "name": "Fixture meal",
+            "matcherVersion": "fdc-reference-v9",
+            "reference": "123"
+          }
+        },
+        "source": "model",
+        "supersedes": null,
+        "superseded_at": null
+      },
+      "job": {
+        "id": "15370000-0000-4000-8000-0000000005df",
+        "post_id": "15370000-0000-4000-8000-0000000005dd",
+        "kind": "recompute",
+        "status": "running",
+        "payload": {
+          "post_ownership": true,
+          "remainder_photo_id": "15370000-0000-4000-8000-0000000005e0",
+          "remainder_applied": false,
+          "photo_added": true,
+          "correction_applied": false,
+          "correction_from_sequence": 0,
+          "correction_pending_ids": [
+            "15370000-0000-4000-8000-0000000005e1"
+          ],
+          "reason": "media_removed",
+          "removal_rebuilt": false
+        }
+      },
+      "photo": {
+        "id": "15370000-0000-4000-8000-0000000005e0",
+        "post_id": "15370000-0000-4000-8000-0000000005dd",
+        "kind": "photo",
+        "not_eaten": true,
+        "position": 1,
+        "storage_path": "$OWNED_LOCAL_SYNTHETIC_PHOTO"
+      },
+      "comment": {
+        "id": "15370000-0000-4000-8000-0000000005e1",
+        "post_id": "15370000-0000-4000-8000-0000000005dd",
+        "author": "user",
+        "body": "Synthetic correction",
+        "reverted_at": null
+      },
+      "saved": {
+        "id": "15370000-0000-4000-8000-0000000005e2",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "source_post_id": "15370000-0000-4000-8000-0000000005dd",
+        "name": "Fixture meal",
+        "items": [
+          {
+            "name": "Fixture meal",
+            "old_id": "15370000-0000-4000-8000-0000000005de",
+            "supersedes": "15370000-0000-4000-8000-0000000005de",
+            "portion_grams": 80,
+            "portion_text": "80 g",
+            "not_eaten_grams": 20,
+            "not_eaten_calories": null,
+            "count_text": null,
+            "not_eaten_count_text": null,
+            "box": null,
+            "mask_path": null,
+            "nutrition": {
+              "calories": 123.45,
+              "protein_g": 4.5,
+              "carbs_g": 6.75,
+              "fat_g": 8.25,
+              "fibre_g": 1.125,
+              "sugar_g": 2.25,
+              "sodium_mg": 345.5,
+              "micronutrients": [
+                {
+                  "nutrientId": 1051,
+                  "nutrientName": "Water",
+                  "unitName": "G",
+                  "value": 45.625,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1057,
+                  "nutrientName": "Caffeine",
+                  "unitName": "MG",
+                  "value": 12.375,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1018,
+                  "nutrientName": "Alcohol, ethyl",
+                  "unitName": "G",
+                  "value": 0,
+                  "basis": "portion"
+                }
+              ],
+              "source_ref": "123",
+              "food_category": "fixture non-drink",
+              "record_description": "Synthetic canonical reference",
+              "record_data_type": "SR Legacy",
+              "resolution": {
+                "source": "selected",
+                "name": "Fixture meal",
+                "matcherVersion": "fdc-reference-v9",
+                "reference": "123"
+              }
+            }
+          }
+        ],
+        "drinks": []
+      }
+    },
+    "originalDefinition": "create or replace function public.persist_removed_rebuild(p_post_id uuid, p_job_id uuid, p_expected uuid[], p_comments uuid[], p_photos uuid[], p_items jsonb, p_message jsonb)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare actual uuid[]; row jsonb; n jsonb; new_id uuid; prior uuid;\nbegin\n perform 1 from public.posts where id=p_post_id for update;\n if not found or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Rebuild no longer owns meal' using errcode='PT409';end if;\n if exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and payload->>'removal_rebuilt'='true') then return false;end if;\n if not exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and kind='recompute' and status='running' and payload->>'reason' in ('media_removed','correction_reverted')) then raise exception 'Rebuild job missing' using errcode='42501';end if;\n select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;\n if actual is distinct from (select array_agg(id order by id) from unnest(p_expected) id) then raise exception 'Meal changed during rebuild' using errcode='PT409';end if;\n select coalesce(array_agg(id order by created_at,id),'{}') into actual from public.post_comments where post_id=p_post_id and author='user' and reverted_at is null;\n if actual is distinct from p_comments then raise exception 'Corrections changed during rebuild' using errcode='PT409';end if;\n select coalesce(array_agg(id order by position,id),'{}') into actual from public.post_media where post_id=p_post_id and kind='photo' and not_eaten;\n if actual is distinct from p_photos then raise exception 'Photos changed during rebuild' using errcode='PT409';end if;\n if jsonb_typeof(p_items) is distinct from 'array' or octet_length(p_message::text)>100000 or p_message is null then raise exception 'Invalid rebuilt revision' using errcode='22023';end if;\n perform set_config('mfa.reset_leftovers','on',true);\n update public.post_items set superseded_at=clock_timestamp() where post_id=p_post_id and superseded_at is null;\n for row in select value from jsonb_array_elements(p_items) loop\n  prior:=nullif(row->>'supersedes','')::uuid;\n  if prior is not null and not(prior=any(p_expected)) then raise exception 'Invalid rebuild ancestor' using errcode='22023';end if;\n  insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,source,gtin,not_eaten_grams,not_eaten_calories,count_text,not_eaten_count_text,supersedes)\n   values(p_post_id,row->>'name',row->>'portion_text',(row->>'portion_grams')::numeric,row->'box',row->>'mask_path','model',row->>'gtin',(row->>'not_eaten_grams')::integer,(row->>'not_eaten_calories')::numeric,row->>'count_text',row->>'not_eaten_count_text',prior) returning id into new_id;\n  n:=row->'nutrition';\n  -- Copy additive nutrition fields (including the independent drink category)\n  -- without depending on another Run 6 migration having been applied first.\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  select new_id,(n->>'calories')::numeric,(n->>'protein_g')::numeric,(n->>'carbs_g')::numeric,(n->>'fat_g')::numeric,(n->>'fibre_g')::numeric,(n->>'sugar_g')::numeric,(n->>'sodium_mg')::numeric,coalesce(n->'micronutrients','[]'::jsonb),n->>'source_ref',n->>'food_category',\n   case when record_source.post_item_id is not null then record_source.record_description else n->>'record_description' end,\n   case when record_source.post_item_id is not null then record_source.record_data_type else n->>'record_data_type' end,\n   coalesce(nullif(n->'resolution','null'::jsonb),record_source.resolution)\n  from (select 1) as one_row left join public.item_nutrition record_source\n    on record_source.post_item_id=prior and record_source.source_ref=n->>'source_ref';\n end loop;\n perform public.append_meal_summary(p_post_id,p_message);\n update public.jobs set payload=payload||jsonb_build_object('removal_rebuilt',true) where id=p_job_id;\n -- Include these messages in future correction windows without re-applying them.\n insert into public.jobs(post_id,kind,status,priority,payload,finished_at)\n values(p_post_id,'correct','finished',100,jsonb_build_object('correction_applied',true,'correction_pending_ids',to_jsonb(p_comments),'correction_sequence',coalesce((select max((payload->>'correction_sequence')::bigint) from public.jobs where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true'),0)+1),now());\n perform set_config('mfa.reset_leftovers','off',true);\n return true;\nend $function$;",
+    "beforeBodySha256": "a044d79ad71c58f6d63ce91acaad5552bf6059f67a939e4564e0c9be238a977d",
+    "candidateBodySha256": "31b4645c14c854a39aa91b88fd85e2443d17395f4981938a96aa071017672600",
+    "candidateBodyMd5": "4a3bd63fb1b73a96c287d6cd9b344e1e"
+  },
+  {
+    "signature": "public.persist_removed_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,text)",
+    "arguments": {
+      "p_post_id": "15370000-0000-4000-8000-000000000641",
+      "p_job_id": "15370000-0000-4000-8000-000000000643",
+      "p_expected": [
+        "15370000-0000-4000-8000-000000000642"
+      ],
+      "p_comments": [
+        "15370000-0000-4000-8000-000000000645"
+      ],
+      "p_photos": [
+        "15370000-0000-4000-8000-000000000644"
+      ],
+      "p_items": [
+        {
+          "name": "Fixture meal",
+          "old_id": "15370000-0000-4000-8000-000000000642",
+          "supersedes": "15370000-0000-4000-8000-000000000642",
+          "portion_grams": 80,
+          "portion_text": "80 g",
+          "not_eaten_grams": 20,
+          "not_eaten_calories": null,
+          "count_text": null,
+          "not_eaten_count_text": null,
+          "box": null,
+          "mask_path": null,
+          "nutrition": {
+            "calories": 123.45,
+            "protein_g": 4.5,
+            "carbs_g": 6.75,
+            "fat_g": 8.25,
+            "fibre_g": 1.125,
+            "sugar_g": 2.25,
+            "sodium_mg": 345.5,
+            "micronutrients": [
+              {
+                "nutrientId": 1051,
+                "nutrientName": "Water",
+                "unitName": "G",
+                "value": 45.625,
+                "basis": "portion"
+              },
+              {
+                "nutrientId": 1057,
+                "nutrientName": "Caffeine",
+                "unitName": "MG",
+                "value": 12.375,
+                "basis": "portion"
+              },
+              {
+                "nutrientId": 1018,
+                "nutrientName": "Alcohol, ethyl",
+                "unitName": "G",
+                "value": 0,
+                "basis": "portion"
+              }
+            ],
+            "source_ref": "123",
+            "food_category": "fixture non-drink",
+            "record_description": "Synthetic canonical reference",
+            "record_data_type": "SR Legacy",
+            "resolution": {
+              "source": "selected",
+              "name": "Fixture meal",
+              "matcherVersion": "fdc-reference-v9",
+              "reference": "123"
+            }
+          }
+        }
+      ],
+      "p_reply": "Synthetic resolved fixture"
+    },
+    "uuidMap": {
+      "post": "15370000-0000-4000-8000-000000000641",
+      "item": "15370000-0000-4000-8000-000000000642",
+      "job": "15370000-0000-4000-8000-000000000643",
+      "photo": "15370000-0000-4000-8000-000000000644",
+      "comment": "15370000-0000-4000-8000-000000000645",
+      "saved": "15370000-0000-4000-8000-000000000646",
+      "operation": "15370000-0000-4000-8000-000000000647"
+    },
+    "seed": {
+      "post": {
+        "id": "15370000-0000-4000-8000-000000000641",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "status": "ready",
+        "active_job_id": "15370000-0000-4000-8000-000000000643"
+      },
+      "item": {
+        "id": "15370000-0000-4000-8000-000000000642",
+        "post_id": "15370000-0000-4000-8000-000000000641",
+        "name": "Fixture meal",
+        "portion_grams": 100,
+        "not_eaten_grams": 0,
+        "nutrition": {
+          "calories": 123.45,
+          "protein_g": 4.5,
+          "carbs_g": 6.75,
+          "fat_g": 8.25,
+          "fibre_g": 1.125,
+          "sugar_g": 2.25,
+          "sodium_mg": 345.5,
+          "micronutrients": [
+            {
+              "nutrientId": 1051,
+              "nutrientName": "Water",
+              "unitName": "G",
+              "value": 45.625,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1057,
+              "nutrientName": "Caffeine",
+              "unitName": "MG",
+              "value": 12.375,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1018,
+              "nutrientName": "Alcohol, ethyl",
+              "unitName": "G",
+              "value": 0,
+              "basis": "portion"
+            }
+          ],
+          "source_ref": "123",
+          "food_category": "fixture non-drink",
+          "record_description": "Synthetic canonical reference",
+          "record_data_type": "SR Legacy",
+          "resolution": {
+            "source": "selected",
+            "name": "Fixture meal",
+            "matcherVersion": "fdc-reference-v9",
+            "reference": "123"
+          }
+        },
+        "source": "model",
+        "supersedes": null,
+        "superseded_at": null
+      },
+      "job": {
+        "id": "15370000-0000-4000-8000-000000000643",
+        "post_id": "15370000-0000-4000-8000-000000000641",
+        "kind": "recompute",
+        "status": "running",
+        "payload": {
+          "post_ownership": true,
+          "remainder_photo_id": "15370000-0000-4000-8000-000000000644",
+          "remainder_applied": false,
+          "photo_added": true,
+          "correction_applied": false,
+          "correction_from_sequence": 0,
+          "correction_pending_ids": [
+            "15370000-0000-4000-8000-000000000645"
+          ],
+          "reason": "media_removed",
+          "removal_rebuilt": false
+        }
+      },
+      "photo": {
+        "id": "15370000-0000-4000-8000-000000000644",
+        "post_id": "15370000-0000-4000-8000-000000000641",
+        "kind": "photo",
+        "not_eaten": true,
+        "position": 1,
+        "storage_path": "$OWNED_LOCAL_SYNTHETIC_PHOTO"
+      },
+      "comment": {
+        "id": "15370000-0000-4000-8000-000000000645",
+        "post_id": "15370000-0000-4000-8000-000000000641",
+        "author": "user",
+        "body": "Synthetic correction",
+        "reverted_at": null
+      },
+      "saved": {
+        "id": "15370000-0000-4000-8000-000000000646",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "source_post_id": "15370000-0000-4000-8000-000000000641",
+        "name": "Fixture meal",
+        "items": [
+          {
+            "name": "Fixture meal",
+            "old_id": "15370000-0000-4000-8000-000000000642",
+            "supersedes": "15370000-0000-4000-8000-000000000642",
+            "portion_grams": 80,
+            "portion_text": "80 g",
+            "not_eaten_grams": 20,
+            "not_eaten_calories": null,
+            "count_text": null,
+            "not_eaten_count_text": null,
+            "box": null,
+            "mask_path": null,
+            "nutrition": {
+              "calories": 123.45,
+              "protein_g": 4.5,
+              "carbs_g": 6.75,
+              "fat_g": 8.25,
+              "fibre_g": 1.125,
+              "sugar_g": 2.25,
+              "sodium_mg": 345.5,
+              "micronutrients": [
+                {
+                  "nutrientId": 1051,
+                  "nutrientName": "Water",
+                  "unitName": "G",
+                  "value": 45.625,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1057,
+                  "nutrientName": "Caffeine",
+                  "unitName": "MG",
+                  "value": 12.375,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1018,
+                  "nutrientName": "Alcohol, ethyl",
+                  "unitName": "G",
+                  "value": 0,
+                  "basis": "portion"
+                }
+              ],
+              "source_ref": "123",
+              "food_category": "fixture non-drink",
+              "record_description": "Synthetic canonical reference",
+              "record_data_type": "SR Legacy",
+              "resolution": {
+                "source": "selected",
+                "name": "Fixture meal",
+                "matcherVersion": "fdc-reference-v9",
+                "reference": "123"
+              }
+            }
+          }
+        ],
+        "drinks": []
+      }
+    },
+    "originalDefinition": "create or replace function public.persist_removed_rebuild(p_post_id uuid, p_job_id uuid, p_expected uuid[], p_comments uuid[], p_photos uuid[], p_items jsonb, p_reply text)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare actual uuid[]; row jsonb; n jsonb; new_id uuid; prior uuid;\nbegin\n perform 1 from public.posts where id=p_post_id for update;\n if not found or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Rebuild no longer owns meal' using errcode='PT409';end if;\n if exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and payload->>'removal_rebuilt'='true') then return false;end if;\n if not exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and kind='recompute' and status='running' and payload->>'reason' in ('media_removed','correction_reverted')) then raise exception 'Rebuild job missing' using errcode='42501';end if;\n select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;\n if actual is distinct from (select array_agg(id order by id) from unnest(p_expected) id) then raise exception 'Meal changed during rebuild' using errcode='PT409';end if;\n select coalesce(array_agg(id order by created_at,id),'{}') into actual from public.post_comments where post_id=p_post_id and author='user' and reverted_at is null;\n if actual is distinct from p_comments then raise exception 'Corrections changed during rebuild' using errcode='PT409';end if;\n select coalesce(array_agg(id order by position,id),'{}') into actual from public.post_media where post_id=p_post_id and kind='photo' and not_eaten;\n if actual is distinct from p_photos then raise exception 'Photos changed during rebuild' using errcode='PT409';end if;\n if jsonb_typeof(p_items) is distinct from 'array' or length(p_reply)>4000 or length(btrim(p_reply))=0 then raise exception 'Invalid rebuilt revision' using errcode='22023';end if;\n perform set_config('mfa.reset_leftovers','on',true);\n update public.post_items set superseded_at=clock_timestamp() where post_id=p_post_id and superseded_at is null;\n for row in select value from jsonb_array_elements(p_items) loop\n  prior:=nullif(row->>'supersedes','')::uuid;\n  if prior is not null and not(prior=any(p_expected)) then raise exception 'Invalid rebuild ancestor' using errcode='22023';end if;\n  insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,source,gtin,not_eaten_grams,not_eaten_calories,count_text,not_eaten_count_text,supersedes)\n   values(p_post_id,row->>'name',row->>'portion_text',(row->>'portion_grams')::numeric,row->'box',row->>'mask_path','model',row->>'gtin',(row->>'not_eaten_grams')::integer,(row->>'not_eaten_calories')::numeric,row->>'count_text',row->>'not_eaten_count_text',prior) returning id into new_id;\n  n:=row->'nutrition';\n  -- Copy additive nutrition fields (including the independent drink category)\n  -- without depending on another Run 6 migration having been applied first.\n  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution)\n  select new_id,(n->>'calories')::numeric,(n->>'protein_g')::numeric,(n->>'carbs_g')::numeric,(n->>'fat_g')::numeric,(n->>'fibre_g')::numeric,(n->>'sugar_g')::numeric,(n->>'sodium_mg')::numeric,coalesce(n->'micronutrients','[]'::jsonb),n->>'source_ref',n->>'food_category',\n   case when record_source.post_item_id is not null then record_source.record_description else n->>'record_description' end,\n   case when record_source.post_item_id is not null then record_source.record_data_type else n->>'record_data_type' end,\n   coalesce(nullif(n->'resolution','null'::jsonb),record_source.resolution)\n  from (select 1) as one_row left join public.item_nutrition record_source\n    on record_source.post_item_id=prior and record_source.source_ref=n->>'source_ref';\n end loop;\n insert into public.post_comments(post_id,author,body) values(p_post_id,'model',p_reply);\n update public.jobs set payload=payload||jsonb_build_object('removal_rebuilt',true) where id=p_job_id;\n -- Include these messages in future correction windows without re-applying them.\n insert into public.jobs(post_id,kind,status,priority,payload,finished_at)\n values(p_post_id,'correct','finished',100,jsonb_build_object('correction_applied',true,'correction_pending_ids',to_jsonb(p_comments),'correction_sequence',coalesce((select max((payload->>'correction_sequence')::bigint) from public.jobs where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true'),0)+1),now());\n perform set_config('mfa.reset_leftovers','off',true);\n return true;\nend $function$;",
+    "beforeBodySha256": "12472ba66c8e0ddb383b6393b35fecc5a471152ff48ce8e3138dc99938148c4c",
+    "candidateBodySha256": "7d89f53d97fbb0c7f3c0cfa193ee8e4121f0904431cc284029b11028e282d848",
+    "candidateBodyMd5": "b081989bf81aa6a7f22a797fd3d4f27b"
+  },
+  {
+    "signature": "public.write_item_nutrition(uuid,jsonb)",
+    "arguments": {
+      "p_item_id": "15370000-0000-4000-8000-0000000003ea",
+      "p_nutrition": {
+        "calories": 123.45,
+        "protein_g": 4.5,
+        "carbs_g": 6.75,
+        "fat_g": 8.25,
+        "fibre_g": 1.125,
+        "sugar_g": 2.25,
+        "sodium_mg": 345.5,
+        "micronutrients": [
+          {
+            "nutrientId": 1051,
+            "nutrientName": "Water",
+            "unitName": "G",
+            "value": 45.625,
+            "basis": "portion"
+          },
+          {
+            "nutrientId": 1057,
+            "nutrientName": "Caffeine",
+            "unitName": "MG",
+            "value": 12.375,
+            "basis": "portion"
+          },
+          {
+            "nutrientId": 1018,
+            "nutrientName": "Alcohol, ethyl",
+            "unitName": "G",
+            "value": 0,
+            "basis": "portion"
+          }
+        ],
+        "source_ref": "123",
+        "food_category": "fixture non-drink",
+        "record_description": "Synthetic canonical reference",
+        "record_data_type": "SR Legacy",
+        "resolution": {
+          "source": "selected",
+          "name": "Fixture meal",
+          "matcherVersion": "fdc-reference-v9",
+          "reference": "123"
+        }
+      }
+    },
+    "uuidMap": {
+      "post": "15370000-0000-4000-8000-0000000003e9",
+      "item": "15370000-0000-4000-8000-0000000003ea",
+      "job": "15370000-0000-4000-8000-0000000003eb",
+      "photo": "15370000-0000-4000-8000-0000000003ec",
+      "comment": "15370000-0000-4000-8000-0000000003ed",
+      "saved": "15370000-0000-4000-8000-0000000003ee",
+      "operation": "15370000-0000-4000-8000-0000000003ef"
+    },
+    "seed": {
+      "post": {
+        "id": "15370000-0000-4000-8000-0000000003e9",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "status": "ready",
+        "active_job_id": "15370000-0000-4000-8000-0000000003eb"
+      },
+      "item": {
+        "id": "15370000-0000-4000-8000-0000000003ea",
+        "post_id": "15370000-0000-4000-8000-0000000003e9",
+        "name": "Fixture meal",
+        "portion_grams": 100,
+        "not_eaten_grams": 0,
+        "nutrition": {
+          "calories": 123.45,
+          "protein_g": 4.5,
+          "carbs_g": 6.75,
+          "fat_g": 8.25,
+          "fibre_g": 1.125,
+          "sugar_g": 2.25,
+          "sodium_mg": 345.5,
+          "micronutrients": [
+            {
+              "nutrientId": 1051,
+              "nutrientName": "Water",
+              "unitName": "G",
+              "value": 45.625,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1057,
+              "nutrientName": "Caffeine",
+              "unitName": "MG",
+              "value": 12.375,
+              "basis": "portion"
+            },
+            {
+              "nutrientId": 1018,
+              "nutrientName": "Alcohol, ethyl",
+              "unitName": "G",
+              "value": 0,
+              "basis": "portion"
+            }
+          ],
+          "source_ref": "123",
+          "food_category": "fixture non-drink",
+          "record_description": "Synthetic canonical reference",
+          "record_data_type": "SR Legacy",
+          "resolution": {
+            "source": "selected",
+            "name": "Fixture meal",
+            "matcherVersion": "fdc-reference-v9",
+            "reference": "123"
+          }
+        },
+        "source": "model",
+        "supersedes": null,
+        "superseded_at": null
+      },
+      "job": {
+        "id": "15370000-0000-4000-8000-0000000003eb",
+        "post_id": "15370000-0000-4000-8000-0000000003e9",
+        "kind": "analyze",
+        "status": "running",
+        "payload": {
+          "post_ownership": true,
+          "remainder_photo_id": "15370000-0000-4000-8000-0000000003ec",
+          "remainder_applied": false,
+          "photo_added": true,
+          "correction_applied": false,
+          "correction_from_sequence": 0,
+          "correction_pending_ids": [
+            "15370000-0000-4000-8000-0000000003ed"
+          ],
+          "reason": "media_removed",
+          "removal_rebuilt": false
+        }
+      },
+      "photo": {
+        "id": "15370000-0000-4000-8000-0000000003ec",
+        "post_id": "15370000-0000-4000-8000-0000000003e9",
+        "kind": "photo",
+        "not_eaten": true,
+        "position": 1,
+        "storage_path": "$OWNED_LOCAL_SYNTHETIC_PHOTO"
+      },
+      "comment": {
+        "id": "15370000-0000-4000-8000-0000000003ed",
+        "post_id": "15370000-0000-4000-8000-0000000003e9",
+        "author": "user",
+        "body": "Synthetic correction",
+        "reverted_at": null
+      },
+      "saved": {
+        "id": "15370000-0000-4000-8000-0000000003ee",
+        "user_id": "$LOCAL_AUTH_OWNER",
+        "source_post_id": "15370000-0000-4000-8000-0000000003e9",
+        "name": "Fixture meal",
+        "items": [
+          {
+            "name": "Fixture meal",
+            "old_id": "15370000-0000-4000-8000-0000000003ea",
+            "supersedes": "15370000-0000-4000-8000-0000000003ea",
+            "portion_grams": 80,
+            "portion_text": "80 g",
+            "not_eaten_grams": 20,
+            "not_eaten_calories": null,
+            "count_text": null,
+            "not_eaten_count_text": null,
+            "box": null,
+            "mask_path": null,
+            "nutrition": {
+              "calories": 123.45,
+              "protein_g": 4.5,
+              "carbs_g": 6.75,
+              "fat_g": 8.25,
+              "fibre_g": 1.125,
+              "sugar_g": 2.25,
+              "sodium_mg": 345.5,
+              "micronutrients": [
+                {
+                  "nutrientId": 1051,
+                  "nutrientName": "Water",
+                  "unitName": "G",
+                  "value": 45.625,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1057,
+                  "nutrientName": "Caffeine",
+                  "unitName": "MG",
+                  "value": 12.375,
+                  "basis": "portion"
+                },
+                {
+                  "nutrientId": 1018,
+                  "nutrientName": "Alcohol, ethyl",
+                  "unitName": "G",
+                  "value": 0,
+                  "basis": "portion"
+                }
+              ],
+              "source_ref": "123",
+              "food_category": "fixture non-drink",
+              "record_description": "Synthetic canonical reference",
+              "record_data_type": "SR Legacy",
+              "resolution": {
+                "source": "selected",
+                "name": "Fixture meal",
+                "matcherVersion": "fdc-reference-v9",
+                "reference": "123"
+              }
+            }
+          }
+        ],
+        "drinks": []
+      }
+    },
+    "originalDefinition": "create or replace function public.write_item_nutrition(p_item_id uuid,p_nutrition jsonb)\nreturns void language sql set search_path=public,pg_temp as $nutrition$\n    insert into public.item_nutrition(\n      post_item_id, calories, protein_g, carbs_g, fat_g, fibre_g, sugar_g,\n      sodium_mg, micronutrients, source_ref,food_category\n    ,record_description,record_data_type,resolution)\n  values (\n      p_item_id,\n      (p_nutrition ->> 'calories')::numeric,\n      (p_nutrition ->> 'protein_g')::numeric,\n      (p_nutrition ->> 'carbs_g')::numeric,\n      (p_nutrition ->> 'fat_g')::numeric,\n      (p_nutrition ->> 'fibre_g')::numeric,\n      (p_nutrition ->> 'sugar_g')::numeric,\n      (p_nutrition ->> 'sodium_mg')::numeric,\n      coalesce(nullif(p_nutrition -> 'micronutrients', 'null'::jsonb), '[]'::jsonb),\n      p_nutrition ->> 'source_ref', p_nutrition ->> 'food_category'\n    ,\n   p_nutrition->>'record_description', p_nutrition->>'record_data_type',\n   nullif(p_nutrition->'resolution','null'::jsonb))\n -- Rematch rewrites a row; fresh analysis has a newly inserted item id, so this conflict cannot fire there.\n on conflict(post_item_id) do update set\n calories=excluded.calories,protein_g=excluded.protein_g,carbs_g=excluded.carbs_g,fat_g=excluded.fat_g,\n fibre_g=excluded.fibre_g,sugar_g=excluded.sugar_g,sodium_mg=excluded.sodium_mg,\n micronutrients=excluded.micronutrients,source_ref=excluded.source_ref,food_category=excluded.food_category,\n record_description=excluded.record_description,record_data_type=excluded.record_data_type,resolution=excluded.resolution;\n$nutrition$;",
+    "beforeBodySha256": "dcacde7f9591d849ed32e553202e30272a966cc4606196f3822f71dde24d86c7",
+    "candidateBodySha256": "27bba102fe62a6de94c575c237a52961f59f2a9bb6fa8ea7af51bcdf916f9352",
+    "candidateBodyMd5": "0c871dd713c63c638c9eeb3505762c61"
+  }
+]

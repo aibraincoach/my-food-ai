@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
 import {user} from './db/helpers.mjs';
 test('service snapshots and owner copy RPCs retain exact nutrition, time and access in one transaction',async()=>{
  assert.ok(process.env.SUPABASE_DB_URL,'SUPABASE_DB_URL is required');
@@ -8,6 +9,7 @@ test('service snapshots and owner copy RPCs retain exact nutrition, time and acc
  assert.match(first.user.id,/^[0-9a-f-]{36}$/);assert.match(second.user.id,/^[0-9a-f-]{36}$/);
  const sql=`\\set ON_ERROR_STOP on
 begin;
+${readFileSync(new URL('./fixtures/shared-writer/saved-publication.sql',import.meta.url),'utf8')}
 select '${first.user.id}'::uuid as owner_id \\gset
 select '${second.user.id}'::uuid as other_id \\gset
 select gen_random_uuid() as post_id \\gset
@@ -30,7 +32,7 @@ select set_config('request.jwt.claims',json_build_object('sub',:'owner_id','role
 do $$ begin
  begin perform public.save_meal_from_post(current_setting('run5.post')::uuid,'Coffee');raise exception 'Legacy owner snapshot write allowed';exception when insufficient_privilege then null;end;
 end $$;
-select public.log_saved_meal(:'saved_id',now()-interval '1 day') as copied_id \\gset
+select pg_temp.publish_saved_fixture(:'saved_id',now()-interval '1 day') as copied_id \\gset
 select set_config('run5.copy',:'copied_id',true);
 select public.log_post_again(:'post_id',now()-interval '2 hours') as again_id \\gset
 select set_config('run5.again',:'again_id',true);
@@ -46,9 +48,9 @@ select set_config('run5.saved',:'saved_id',true),set_config('run5.post',:'post_i
 select set_config('request.jwt.claims',json_build_object('sub',:'other_id','role','authenticated')::text,true);
 do $$ begin
  if exists(select 1 from public.saved_meals where id=current_setting('run5.saved')::uuid) then raise exception 'Cross-user saved meal visible';end if;
- begin perform public.log_saved_meal(current_setting('run5.saved')::uuid,now());raise exception 'Cross-user log allowed';exception when insufficient_privilege then null;end;
+ begin perform pg_temp.publish_saved_fixture(current_setting('run5.saved')::uuid,now());raise exception 'Cross-user log allowed';exception when insufficient_privilege then null;end;
  begin perform public.log_post_again(current_setting('run5.post')::uuid,now());raise exception 'Cross-user copy allowed';exception when insufficient_privilege then null;end;
- begin perform public.copy_owned_saved_meal(current_setting('run5.saved')::uuid,now());raise exception 'Helper cross-user log allowed';exception when insufficient_privilege then null;end;
+ begin perform pg_temp.publish_saved_fixture(current_setting('run5.saved')::uuid,now());raise exception 'Helper cross-user log allowed';exception when insufficient_privilege then null;end;
  begin perform public.copy_owned_post(current_setting('run5.post')::uuid,now());raise exception 'Helper cross-user copy allowed';exception when insufficient_privilege then null;end;
 end $$;
 rollback;`;

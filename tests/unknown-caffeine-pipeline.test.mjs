@@ -1,3 +1,4 @@
+import {randomUUID}from'node:crypto';
 import test from'node:test';import assert from'node:assert/strict';import fs from'node:fs';import{spawnSync}from'node:child_process';import{pipelineHarness}from'./fake-meta/harness.mjs';
 const answer=value=>({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(value)}]}],usage:{input_tokens:1,output_tokens:1}});
 test('a no-caffeine coffee estimate publishes visibly once, keeps 240 ml and copies unknown caffeine',{skip:!process.env.SUPABASE_DB_URL?'requires the disposable local stack':false},async()=>{
@@ -24,11 +25,14 @@ test('a no-caffeine coffee estimate publishes visibly once, keeps 240 ml and cop
   const {unavailableSentence}=await import('../src/lib/fdc/unavailable.ts');const{nutritionTranslator}=await import('../src/i18n/nutrition.ts');assert.match(unavailableSentence(name,n.source_ref,nutritionTranslator('en'),'en'),/no usable caffeine figure.*not used/);
   const {savePost}=await import('../src/lib/posts/saved.ts');saved=(await savePost(h.admin,meal.id,owner)).id;
   const snapshot=await h.user.from('saved_meals').select('drinks').eq('id',saved).single();assert.equal(snapshot.data.drinks[0].amount,null);assert.equal(snapshot.data.drinks[0].ml,240);
-  for(const [fn,args]of [['log_post_again',{p_post_id:meal.id,p_eaten_at:new Date().toISOString()}],['log_saved_meal',{p_id:saved,p_eaten_at:new Date().toISOString()}]]){
-   const copy=await h.user.rpc(fn,args);assert.equal(copy.error,null);copies.push(copy.data);
-   const {syncItemDrinks}=await import('../src/lib/intake/sync-item-drinks.ts');await syncItemDrinks(h.admin,copy.data);
-   const rows=await h.admin.from('intake_logs').select('kind,amount,ml').eq('post_id',copy.data);assert.deepEqual(rows.data,[{kind:'caffeine',amount:null,ml:240}]);
+  const {publishResolvedSavedCopy}=await import('../src/lib/posts/resolved-saved-copy.ts');
+  const normal=await h.user.rpc('log_post_again',{p_post_id:meal.id,p_eaten_at:new Date().toISOString()});assert.equal(normal.error,null);copies.push(normal.data);
+  const savedCopy=await publishResolvedSavedCopy(h.user,h.admin,{userId:owner,sourceId:saved,operationId:randomUUID(),eatenAt:new Date().toISOString(),timeZone:'UTC'});copies.push(savedCopy);
+  for(const copied of copies){
+   const {syncItemDrinks}=await import('../src/lib/intake/sync-item-drinks.ts');await syncItemDrinks(h.admin,copied);
+   const rows=await h.admin.from('intake_logs').select('kind,amount,ml').eq('post_id',copied);assert.deepEqual(rows.data,[{kind:'caffeine',amount:null,ml:240}]);
   }
+
  }finally{
   if(h){try{if(saved)assert.equal((await h.admin.from('saved_meals').delete().eq('id',saved)).error,null);if(copies.length)assert.equal((await h.admin.from('posts').delete().in('id',copies)).error,null);}finally{await h.cleanup();}}
   sql('begin;alter table public.intake_logs drop constraint intake_amount_range;alter table public.intake_logs add constraint intake_amount_range '+before.constraint+';alter table public.intake_logs alter column amount '+(before.not_null?'set':'drop')+' not null;commit;');

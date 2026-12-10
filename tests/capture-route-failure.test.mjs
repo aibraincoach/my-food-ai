@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import test from'node:test';import assert from'node:assert/strict';import fs from'node:fs';import ts from'typescript';
 import{failureFromResponse}from'../src/lib/posts/capture-failure.ts';import{captureEnglish}from'./fixtures/capture-wording.mjs';
 const CAPTURE_ROUTE_FAILURES=JSON.parse(fs.readFileSync(new URL('./fixtures/capture-route-codes.json',import.meta.url)));
@@ -22,7 +23,7 @@ test('all app route response literals omit error fields; codes exist in both dic
   }
   function visit(n){if(ts.isCallExpression(n)&&/^(NextResponse|Response)\.json$/.test(n.expression.getText(ast))&&n.arguments[0])payload(n.arguments[0]);ts.forEachChild(n,visit);}visit(ast);
  }
- assert.equal(coded,280,'main277 plus two public-feed refusal sites and the audience-notice neutral failure helper; existing sites remain pinned');
+ assert.equal(coded,281,'previous280 plus explicitly admitted retry saved-copy resolution refusal at POSTsite5; all previous sites remain pinned');
 });
 test('no production sentence-to-code classifier survives',()=>{
  assert.equal(fs.existsSync(new URL('src/lib/posts/capture-route-failure.ts',root)),false);
@@ -55,7 +56,7 @@ for(const file of new Set(golden.rows.map(r=>r.file))){const {ast,calls,methods}
   direct++;
  }
  else if(JSON.stringify(lines)===JSON.stringify(r.english))direct++;else unknown.push({...r,now:lines,expr:n?.arguments?.[0]?.getText(ast)});}
-}assert.equal(golden.rows.length,237);assert.deepEqual(unknown,[]);assert.equal(direct,237);
+}assert.equal(golden.rows.length,238);assert.deepEqual(unknown,[]);assert.equal(direct,238);
 });
 
 
@@ -76,4 +77,16 @@ test('two dual avatar RPC refusals keep explicit method,status,code and English'
  const sites=JSON.parse(fs.readFileSync(new URL('./fixtures/app-route-english.json',import.meta.url))).avatarDualUpdate.sites;
  const en=JSON.parse(fs.readFileSync(new URL('../messages/en.json',import.meta.url)));assert.equal(sites.length,2);
  for(const site of sites){const {ast,methods}=responseSites(site.file),call=methods.get(site.method)[site.site];const payload=call.arguments[0].properties.find(p=>p.name.getText(ast)==='message_code');assert.equal(payload.initializer.text,site.code);assert.equal(Number(call.arguments[1].properties.find(p=>p.name.getText(ast)==='status').initializer.getText(ast)),site.status);assert.deepEqual([en.api[site.code]],site.english);}
+});
+
+test('saved-copy retry admission preserves all237 old sites and pins the sole new code/status and existing EN/JA',()=>{
+ const golden=JSON.parse(fs.readFileSync(new URL('./fixtures/app-route-english.json',import.meta.url))),admitted=golden.savedCopyResolutionUpdate,en=JSON.parse(fs.readFileSync(new URL('../messages/en.json',import.meta.url))),ja=JSON.parse(fs.readFileSync(new URL('../messages/ja.json',import.meta.url)));
+ assert.equal(admitted.previousRowsSha256,'e258653bede58a4eaf17d42ed02a4789073693f4f1cd943837fd23c921ba7a00');
+ assert.equal(admitted.site.file,'src/app/api/posts/[id]/retry/route.ts');assert.equal(admitted.site.method,'POST');assert.equal(admitted.site.site,5);assert.equal(admitted.site.status,503);assert.equal(admitted.site.code,'copySaveFailed');
+ assert.deepEqual(admitted.site.english,['The copy could not be confirmed. Your selection is kept.']);assert.equal(admitted.site.japanese,'コピーを確認できませんでした。選択内容は保持されています。');
+ assert.deepEqual(admitted.shifted.map(r=>[r.previousSite,r.site]),[[5,6],[6,7]]);
+ const previous=golden.rows.filter(r=>!(r.file===admitted.site.file&&r.site===admitted.site.site)).map(row=>{const shifted=admitted.shifted.find(r=>r.file===row.file&&r.site===row.site);return shifted?{...row,site:shifted.previousSite}:row;});
+ assert.equal(previous.length,237);assert.equal(createHash('sha256').update(JSON.stringify(previous)).digest('hex'),admitted.previousRowsSha256,'all preexisting golden rows are retained exactly after undoing the two admitted site shifts');
+ for(const row of [admitted.site,...admitted.shifted]){const {ast,methods}=responseSites(row.file),call=methods.get(row.method)?.[row.site];assert.ok(call);const payload=call.arguments[0].properties.find(p=>ts.isPropertyAssignment(p)&&p.name.getText(ast)==='message_code'),status=call.arguments[1].properties.find(p=>ts.isPropertyAssignment(p)&&p.name.getText(ast)==='status');assert.ok(payload&&ts.isStringLiteralLike(payload.initializer));assert.equal(payload.initializer.text,row.code);assert.equal(Number(status.initializer.getText(ast)),row.status);assert.deepEqual([en.api[row.code]??en.capture[row.code]],row.english);}
+ assert.equal(ja.api.copySaveFailed??ja.capture.copySaveFailed,admitted.site.japanese);
 });

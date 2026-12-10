@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
 import {signInAsTestUser,signInTestClient} from '../../scripts/lib/session.mjs';
+import {selectedResolution} from '../../src/lib/nutrition/resolution.ts';
+import {FDC_SEARCH_CACHE_KIND,parseFoodDetail} from '../../src/lib/fdc/client.ts';
 import {fixtureCache} from '../fixtures/fdc-cache-envelope.mjs';
 import {listFixtureObjects} from '../fake-meta/storage-cleanup.mjs';
 const checked=result=>{assert.ifError(result.error);return result.data;};
@@ -16,8 +18,8 @@ test('saved routes preserve full nutrition, enforce server writes and repair cra
  const admin=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false}});
  const {client:session,user}=await signInTestClient(2),{client:stranger}=await signInTestClient(1),cookie=await signInAsTestUser(2);
  const post=randomUUID(),item=randomUUID(),posts=new Set([post]),savedIds=new Set(),operations=new Set();
- const when=new Date(Date.now()-3600000).toISOString(),cacheKey='fdc-detail-v2:173227';
- let previousCache,cacheRead=false,cacheTouched=false,failure;const cleanupErrors=[];
+ const when=new Date(Date.now()-3600000).toISOString(),cacheKey='fdc-detail-v2:173227',searchCacheKey=FDC_SEARCH_CACHE_KIND+':black tea';
+ let previousCache,previousSearchCache,cacheRead=false,cacheTouched=false,searchCacheRead=false,searchCacheTouched=false,failure;const cleanupErrors=[];
  const request=async(path,body)=>{
   const response=await fetch(process.env.APP_URL+path,{method:'POST',headers:{Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
   const data=await response.json();if(data.postId??data.post_id)posts.add(data.postId??data.post_id);
@@ -44,12 +46,25 @@ test('saved routes preserve full nutrition, enforce server writes and repair cra
    [[1008,'Energy','KCAL',1],[1003,'Protein','G',0],[1005,'Carbohydrate','G',0],[1004,'Fat','G',0],[1079,'Fibre','G',0],[2000,'Sugar','G',0],[1093,'Sodium','MG',0],[1057,'Caffeine','MG',20]]
     .map(([id,name,unitName,amount])=>({nutrient:{id,name,unitName},amount}))};
   cacheTouched=true;checked(await admin.from('fdc_cache').upsert({query:cacheKey,response:fixtureCache({kind:'fdc-detail-v1',fdcId:173227,payload:detail})},{onConflict:'query'}));
+  // Stale and physically detached sources run the real current selector against
+  // this loopback fixture cache and scripted chooser, never a provider.
+  previousSearchCache=checked(await admin.from('fdc_cache').select('*').eq('query',searchCacheKey).maybeSingle());searchCacheRead=true;
+  searchCacheTouched=true;checked(await admin.from('fdc_cache').upsert({query:searchCacheKey,response:fixtureCache({kind:'fdc-search-v3',query:'black tea',payload:{foods:[parseFoodDetail(detail,173227)]}})},{onConflict:'query'}));
+  // Independently pin every current canonical field. The old saved0kcal and
+  // saved-copy-fixture stamp remain unchanged; they cannot certify new facts.
+  const currentNutrition={post_item_id:null,calories:3,protein_g:0,carbs_g:0,fat_g:0,fibre_g:0,sugar_g:0,sodium_mg:0,
+   micronutrients:[[1008,'Energy','KCAL',3],[1003,'Protein','G',0],[1005,'Carbohydrate','G',0],[1004,'Fat','G',0],[1079,'Fibre','G',0],[2000,'Sugar','G',0],[1093,'Sodium','MG',0],[1057,'Caffeine','MG',60]]
+    .map(([nutrientId,nutrientName,unitName,value])=>({nutrientId,nutrientName,unitName,value,basis:'portion'})),
+   source_ref:'173227',food_category:'beverages',record_description:nutrition.record_description,record_data_type:'SR Legacy',resolution:{...selectedResolution('Black tea','173227'),source:'copied'}};
+  assert.deepEqual(Object.keys(currentNutrition).sort(),Object.keys(nutrition).sort(),'Every original nutrition column remains covered');
+
 
   const saved=await save(),snapshot=checked(await session.from('saved_meals').select('*').eq('id',saved).single());
   assert.equal(snapshot.items[0].nutrition.micronutrients[0].value,60);assert.ok(snapshot.drinks.length);assert.ok(snapshot.drinks.every(row=>row.source==='item'));
   for(const key of Object.keys(nutrition).filter(key=>key!=='post_item_id'))assert.deepEqual(snapshot.items[0].nutrition[key],nutrition[key],'Saved nutrition retains '+key);
   const copied=await copy(saved),copiedItem=await current(copied),copiedNutrition=checked(await admin.from('item_nutrition').select('*').eq('post_item_id',copiedItem.id).single());
-  for(const key of Object.keys(nutrition))assert.deepEqual(copiedNutrition[key],key==='post_item_id'?copiedItem.id:key==='resolution'?{...resolution,source:'copied'}:nutrition[key],'Copied nutrition retains '+key);
+  for(const key of Object.keys(currentNutrition))assert.deepEqual(copiedNutrition[key],key==='post_item_id'?copiedItem.id:currentNutrition[key],'Copied nutrition uses current canonical '+key);
+  assert.notEqual(copiedNutrition.calories,nutrition.calories,'Stale saved numbers cannot replace current canonical calories');assert.notEqual(copiedNutrition.resolution.matcherVersion,resolution.matcherVersion,'Stale matching certificate must be renewed');
   assert.deepEqual(await intake(copied),[{kind:'caffeine',amount:60,ml:300,source:'item'}]);
 
   const forged=[{source:'sheet',kind:'caffeine',label:'Black tea, mug',amount:7,ml:300}],deniedId=randomUUID();savedIds.add(deniedId);
@@ -67,7 +82,7 @@ test('saved routes preserve full nutrition, enforce server writes and repair cra
    const result=await copy(saved),own=await current(result),rows=await intake(result),n=checked(await admin.from('item_nutrition').select('*').eq('post_item_id',own.id).single());
    assert.equal(own.portion_grams,null);
    if(known){assert.deepEqual(rows,[{kind:'water',amount:500,ml:500,source:'sheet'}]);assert.equal(own.portion_text,'500 ml');}
-   else{assert.deepEqual(rows,[]);assert.equal(own.portion_text,null);assert.equal(n.calories,0);assert.ok(!n.micronutrients.some(row=>row.nutrientId===1051||row.nutrientId===1057));}
+   else{assert.deepEqual(rows,[]);assert.equal(own.portion_text,null);for(const column of ['calories','protein_g','carbs_g','fat_g','fibre_g','sugar_g','sodium_mg'])assert.equal(n[column],null,'Explicit unavailable drink has no invented '+column);assert.match(n.source_ref,/^unavailable:no_match:/);assert.deepEqual(n.micronutrients,[]);assert.equal(n.record_description,null);assert.equal(n.record_data_type,null);}
   }
   checked(await admin.from('saved_meals').update({items:snapshot.items,drinks:forged}).eq('id',saved));
   assert.deepEqual(await intake(await copy(saved)),[{kind:'caffeine',amount:60,ml:300,source:'sheet'}],'Legacy forged7mg must resolve to the server reference60mg');
@@ -88,12 +103,14 @@ test('saved routes preserve full nutrition, enforce server writes and repair cra
   await clean(async()=>{if(savedIds.size)checked(await admin.from('saved_meals').delete().eq('user_id',user.id).in('id',[...savedIds]));});
   await clean(async()=>{checked(await admin.from('posts').delete().eq('user_id',user.id).in('id',[...posts]));});
   await clean(async()=>{if(cacheTouched){if(previousCache)checked(await admin.from('fdc_cache').upsert(previousCache,{onConflict:'query'}));else checked(await admin.from('fdc_cache').delete().eq('query',cacheKey));}});
+  await clean(async()=>{if(searchCacheTouched){if(previousSearchCache)checked(await admin.from('fdc_cache').upsert(previousSearchCache,{onConflict:'query'}));else checked(await admin.from('fdc_cache').delete().eq('query',searchCacheKey));}});
   await clean(async()=>{
    assert.deepEqual(checked(await admin.from('posts').select('id').eq('user_id',user.id).in('id',[...posts])),[]);
    if(savedIds.size)assert.deepEqual(checked(await admin.from('saved_meals').select('id').eq('user_id',user.id).in('id',[...savedIds])),[]);
    if(operations.size)assert.deepEqual(checked(await admin.from('copy_post_operations').select('operation_id').eq('user_id',user.id).in('operation_id',[...operations])),[]);
    assert.deepEqual(checked(await admin.from('saved_copy_repair_receipts').select('post_id').in('post_id',[...posts])),[]);
    if(cacheRead)assert.deepEqual(checked(await admin.from('fdc_cache').select('*').eq('query',cacheKey).maybeSingle()),previousCache??null);
+   if(searchCacheRead)assert.deepEqual(checked(await admin.from('fdc_cache').select('*').eq('query',searchCacheKey).maybeSingle()),previousSearchCache??null);
   });
   await clean(()=>session.auth.signOut({scope:'local'}));await clean(()=>stranger.auth.signOut({scope:'local'}));
  }

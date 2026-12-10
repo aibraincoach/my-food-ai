@@ -1,3 +1,4 @@
+import {currentFunctionRestorer} from '../fixtures/current-function-catalog.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -26,10 +27,11 @@ async function heldPosts(args){
 }
 for(const variant of ['lock','statement'])test('0084 '+variant+' timeout under a held posts lock rolls back earlier ALTERs and leaves old text intact',async()=>{
  const{args,query}=context();const user=randomUUID(),post=randomUUID();
- query(down);
- query(`begin;insert into auth.users(id)values('${user}');insert into profiles(id,handle)values('${user}','locked-${user}');insert into posts(id,user_id,status)values('${post}','${user}','ready');insert into post_comments(post_id,author,body)values('${post}','model','Historical text');commit;`);
- let release;
+ const restoreCurrent=currentFunctionRestorer(query);
+ let release,schemaDown=false,fixtureSeeded=false;
  try{
+  query(down);schemaDown=true;
+  query(`begin;insert into auth.users(id)values('${user}');insert into profiles(id,handle)values('${user}','locked-${user}');insert into posts(id,user_id,status)values('${post}','${user}','ready');insert into post_comments(post_id,author,body)values('${post}','model','Historical text');commit;`);fixtureSeeded=true;
   release=await heldPosts(args);
   // Removing only the short lock guard proves that the independent 5s
   // statement guard still bounds the same actual DDL. This is local test SQL.
@@ -48,7 +50,13 @@ for(const variant of ['lock','statement'])test('0084 '+variant+' timeout under a
   if(release)await release();
   // Restore this disposable test schema after the failed rehearsal, never
   // an automatic production retry. Every fixture is removed explicitly.
-  query(migration);
-  query(`begin;delete from posts where id='${post}';delete from auth.users where id='${user}';commit;`);
+  try{
+   if(schemaDown)query(migration);
+   if(fixtureSeeded)query(`begin;delete from posts where id='${post}';delete from auth.users where id='${user}';commit;`);
+  }finally{
+   // 0084 is historical: restore the exact captured current catalog, including
+   //0122 shared-writer delegates and every affected owner/config/ACL/signature.
+   restoreCurrent();
+  }
  }
 });

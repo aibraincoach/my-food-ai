@@ -1,44 +1,15 @@
+import * as resolutionTools from '../src/lib/nutrition/resolution.ts';
+import * as unavailableTools from '../src/lib/fdc/unavailable.ts';
+import * as cancellation from '../src/lib/cancellation.ts';
+// The former postcommit repair path is retired. Its replacement is exercised
+// through the actual orchestrator with a pending/failing fact resolver.
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import ts from 'typescript';
-import {DRINK_TILES,TILE_SIZES} from '../src/lib/intake/intake.ts';
-import {TEA_REFERENCES} from '../src/lib/intake/tea-references.ts';
-import {parseDrinkInput} from '../src/lib/intake/post-drink.ts';
-import {ioError} from '../src/lib/worker/errors.ts';
-function fixture(resolve){
- const exported={},calls=[],snapshot={version:'sql-issued-unchanged',eaten_at:'2026-01-01T00:00:00Z',servings:1,items:[{id:'item',name:'Coffee, cup',portion_text:'240 ml',portion_grams:240,nutrition:{micronutrients:[]}}]};
- const mocks={'@/lib/worker/errors':{ioError},'@/lib/intake/intake':{DRINK_TILES,TILE_SIZES},'@/lib/intake/tea-references':{TEA_REFERENCES},'@/lib/intake/post-drink':{parseDrinkInput,resolveDrinkFacts:resolve}};
- const code=ts.transpileModule(fs.readFileSync('src/lib/posts/saved-copy-repair.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- vm.runInNewContext(code,{exports:exported,require(name){assert.ok(name in mocks,name);return mocks[name];}});
- const db={from(){throw Error('Repair must not make independent table writes');},async rpc(name,args){calls.push({name,args});return{data:name==='saved_copy_repair_snapshot'?snapshot:args.p_rows!==null,error:null};}};
- return{repair:exported.repairSavedCopy,calls,snapshot,db};
-}
-test('prepared facts finish before the sole atomic write, with the complete before state and original intent',{timeout:5000},async()=>{
- let finish,entered;const wait=new Promise(resolve=>{finish=resolve;}),started=new Promise(resolve=>{entered=resolve;});
- const f=fixture(async()=>{entered();await wait;return{caffeineMg:95,nutrition:{source_ref:'fixture'}};});
- const intent=[{label:'Coffee, cup',ml:240,amount:7}];const pending=f.repair(f.db,'post','owner',intent);
- await started;assert.deepEqual(f.calls.map(call=>call.name),['saved_copy_repair_snapshot','repair_saved_copy']);
- finish();await pending;assert.equal(f.calls.length,3);const commit=f.calls[2];assert.equal(commit.name,'repair_saved_copy');
- assert.equal(commit.args.p_post_id,'post');assert.equal(commit.args.p_user_id,'owner');assert.equal(commit.args.p_before,f.snapshot);assert.equal(commit.args.p_before.version,'sql-issued-unchanged');assert.equal(commit.args.p_intent,intent);
- assert.deepEqual(JSON.parse(JSON.stringify(commit.args.p_rows)),[{post_item_id:'item',name:'Coffee, cup',nutrition:{source_ref:'fixture'},intake:{kind:'caffeine',ml:240,amount:95,label:'Coffee, cup'}}]);
-});
-test('unknown saved intake requests stripping only; empty intent still uses an atomic clear',async()=>{
- for(const intent of [[{label:'Mystery brew',ml:240}],[]]){
-  const f=fixture(()=>{throw Error('Unknown intake must not resolve a fabricated drink');});await f.repair(f.db,'post','owner',intent);
-  const rows=JSON.parse(JSON.stringify(f.calls[2].args.p_rows));assert.deepEqual(rows,intent.length?[{post_item_id:'item',name:'Coffee, cup',nutrition:null,intake:null}]:[]);
- }
-});
-test('a failed fact lookup makes no repair write; stale and cancelled commit codes survive wrapping',async()=>{
- const f=fixture(async()=>{throw Error('scripted provider failure');});await assert.rejects(f.repair(f.db,'post','owner',[{label:'Coffee, cup',ml:240}]),/scripted provider failure/);assert.equal(f.calls.length,2);
- for(const code of ['PT409','PT410']){const f=fixture(async()=>({nutrition:{},caffeineMg:95})),rpc=f.db.rpc;f.db.rpc=async(name,args)=>name==='repair_saved_copy'?{data:null,error:{code},status:409}:rpc(name,args);await assert.rejects(f.repair(f.db,'post','owner',[]),error=>error.code===code);}
-});
-
-test('zero-caffeine prepared facts retain the existing RPC refusal rather than changing intake policy',async()=>{
- const f=fixture(async()=>({nutrition:{},caffeineMg:0})),rpc=f.db.rpc;
- f.db.rpc=async(name,args)=>{if(name!=='repair_saved_copy'||args.p_rows===null)return rpc(name,args);assert.equal(args.p_rows[0].intake.kind,'caffeine');assert.equal(args.p_rows[0].intake.amount,0);return{data:null,error:{code:'22023'},status:400};};
- await assert.rejects(f.repair(f.db,'post','owner',[{label:'Black tea, mug',ml:300}]),error=>error.code==='22023');
-});
-
-test('an already-applied retry validates its committed state without a provider lookup or new write',async()=>{
- const f=fixture(()=>{throw Error('A committed repair retry must not call the provider');}),rpc=f.db.rpc;
- f.db.rpc=async(name,args)=>name==='repair_saved_copy'?{data:true,error:null}:rpc(name,args);
- await f.repair(f.db,'post','owner',[{label:'Coffee, cup',ml:240}]);assert.equal(f.calls.length,1);
-});
+const owner='15370000-0000-4000-8000-000000000001',operation='15370000-0000-4000-8000-000000000002',source='15370000-0000-4000-8000-000000000003',post='15370000-0000-4000-8000-000000000004',time='2026-12-01T12:00:00.000Z';
+function fixture(resolve){const exports={},calls=[],deadlines=[],binding={userId:owner,operationId:operation,sourceId:source,eatenAt:time,timeZone:'UTC'},prepared={owner_id:owner,operation_id:operation,source_id:source,eaten_at:time,render_zone:'UTC',version:'native-opaque-version',record_sources:[],snapshot:{items:[{name:'Coffee',nutrition:{calories:9999}}],drinks:[{source:'sheet',label:'Coffee, cup',ml:240,amount:9999}]}};
+ const mocks={'@/lib/cancellation':{abortSignals:{scope:(signals,ms)=>{const actual=cancellation.abortSignals.scope(signals,ms),tracked={ms,disposed:0};deadlines.push(tracked);return{signal:actual.signal,dispose:()=>{tracked.disposed++;actual.dispose();}};}}},'./copy-operation':{CopyOperationError:class extends Error{},copyOperationFailure:code=>{throw Object.assign(new Error('refused'),{code});}},'./items':{isUuid:v=>typeof v==='string'&&/^[0-9a-f-]{36}$/.test(v)},'@/lib/intake/drinks-from-items':{isDrinkItem:()=>true},'./saved-copy-repair':{savedTileInput:()=>({id:'coffee',kind:'caffeine',label:'Coffee, cup',ml:240,caffeineMg:9999})},'./trusted-saved-record':{trustedSavedSheet:resolve},'@/lib/mext/resolve':{resolveFoodReference:()=>assert.fail('Unexpected fresh match')},'@/lib/nutrition/resolution':resolutionTools,'@/lib/fdc/unavailable':unavailableTools,'@/lib/mext/client':{readMextFood:()=>assert.fail('Unexpected MEXT read')},'@/lib/fdc/client':{getFoodById:()=>assert.fail('Sheet intent must use approved resolver')}};
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/posts/resolved-saved-copy.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,structuredClone,AbortSignal,require:n=>{assert.ok(n in mocks,n);return mocks[n];}});
+ const db={rpc:async(name,args)=>{calls.push({name,args});return{data:prepared,error:null};}},admin={rpc:async(name,args)=>{calls.push({name,args});return{data:post,error:null};}};return{lib:exports,calls,deadlines,binding,db,admin};}
+test('all fact resolution finishes before the sole publication; no provisional post or repair exists',async()=>{let finish,entered;const wait=new Promise(r=>finish=r),started=new Promise(r=>entered=r),f=fixture(async()=>{entered();await wait;return{nutrition:{calories:2.4},caffeineMg:95};});const pending=f.lib.publishResolvedSavedCopy(f.db,f.admin,f.binding);await started;assert.deepEqual(f.calls.map(c=>c.name),['prepare_saved_copy_operation']);assert.deepEqual(f.deadlines,[{ms:8000,disposed:0}]);finish();assert.equal(await pending,post);assert.deepEqual(f.deadlines,[{ms:8000,disposed:1}]);assert.deepEqual(f.calls.map(c=>c.name),['prepare_saved_copy_operation','publish_resolved_saved_copy_operation']);assert.equal(f.calls[1].args.p_items[0].nutrition.calories,2.4);assert.equal(f.calls[1].args.p_intake[0].amount,95);assert.equal(f.calls[1].args.p_version,'native-opaque-version');});
+test('failed resolution publishes nothing and cannot leave a postcommit repair window',async()=>{const f=fixture(async()=>{throw Error('scripted failure');});await assert.rejects(()=>f.lib.publishResolvedSavedCopy(f.db,f.admin,f.binding));assert.deepEqual(f.calls.map(c=>c.name),['prepare_saved_copy_operation']);assert.deepEqual(f.deadlines,[{ms:8000,disposed:1}]);});
+for(const code of ['PT409','PT410'])test('atomic publication preserves '+code+' race refusal without a second resolution',async()=>{let count=0;const f=fixture(async()=>{count++;return{nutrition:{},caffeineMg:95};});f.admin.rpc=async()=>({data:null,error:{code}});await assert.rejects(()=>f.lib.publishResolvedSavedCopy(f.db,f.admin,f.binding),e=>e.code===code);assert.equal(count,1);});
+test('zero-caffeine approved facts retain current water intake policy',async()=>{const f=fixture(async()=>({nutrition:{},caffeineMg:0}));await f.lib.publishResolvedSavedCopy(f.db,f.admin,f.binding);assert.equal(f.calls[1].args.p_intake[0].kind,'water');assert.equal(f.calls[1].args.p_intake[0].amount,240);});

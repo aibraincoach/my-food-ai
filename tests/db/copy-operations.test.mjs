@@ -9,6 +9,7 @@ test('copy receipts keep one owned drink snapshot across retry, source deletion 
  const rollback=readFileSync(new URL('../../supabase/rollback/0044_copy_post_operations.sql',import.meta.url),'utf8');
  const sql=`\\set ON_ERROR_STOP on
 begin;
+${readFileSync(new URL('../fixtures/shared-writer/saved-publication.sql',import.meta.url),'utf8')}
 select to_regclass('public.copy_post_operations') is not null as installed \\gset
 \\if :installed
 \\else
@@ -54,7 +55,7 @@ set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"44000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 do $$begin if public.publish_copy_operation('44000000-0000-4000-8000-000000000301','44000000-0000-4000-8000-000000000101',false,current_setting('copy.time')::timestamptz)<>current_setting('copy.post')::uuid then raise exception 'Lost response retry required deleted source';end if;end $$;
 select set_config('copy.logged_before',(select last_logged_at::text from public.saved_meals where id=current_setting('copy.saved')::uuid),true);
-select public.publish_copy_operation('44000000-0000-4000-8000-000000000302',current_setting('copy.saved')::uuid,true,current_setting('copy.time')::timestamptz) as saved_copy \\gset
+select pg_temp.publish_saved_fixture(current_setting('copy.saved')::uuid,current_setting('copy.time')::timestamptz,'44000000-0000-4000-8000-000000000302',null,'[{"source":"sheet","item_index":null,"kind":"caffeine","amount":95,"ml":240,"label":"Coffee"}]') as saved_copy \\gset
 select set_config('copy.saved_post',:'saved_copy',true);
 do $$begin
  if not exists(select 1 from public.intake_logs where post_id=current_setting('copy.saved_post')::uuid and ml=240 and amount=95 and source='sheet') then raise exception 'Source-deleted saved drink lost';end if;
@@ -63,7 +64,7 @@ do $$begin
  if (select last_logged_at from public.saved_meals where id=current_setting('copy.saved')::uuid) is distinct from current_setting('copy.logged_before')::timestamptz then raise exception 'Cancelled bookkeeping not restored';end if;
  begin perform public.publish_copy_operation('44000000-0000-4000-8000-000000000302',current_setting('copy.saved')::uuid,true,current_setting('copy.time')::timestamptz);raise exception 'Cancellation resurrected post';exception when sqlstate 'PT410' then null;end;
 end $$;
-select public.publish_copy_operation('44000000-0000-4000-8000-000000000303',current_setting('copy.saved')::uuid,true,current_setting('copy.time')::timestamptz) as later_copy \\gset
+select pg_temp.publish_saved_fixture(current_setting('copy.saved')::uuid,current_setting('copy.time')::timestamptz,'44000000-0000-4000-8000-000000000303',null,'[{"source":"sheet","item_index":null,"kind":"caffeine","amount":95,"ml":240,"label":"Coffee"}]') as later_copy \\gset
 select set_config('copy.later',:'later_copy',true);
 select set_config('copy.logged_later',(select last_logged_at::text from public.saved_meals where id=current_setting('copy.saved')::uuid),true);
 select public.cancel_copy_operation('44000000-0000-4000-8000-000000000301','44000000-0000-4000-8000-000000000101',false,current_setting('copy.time')::timestamptz);
@@ -80,6 +81,8 @@ do $$begin
  begin perform public.publish_copy_operation('44000000-0000-4000-8000-000000000303',current_setting('copy.saved')::uuid,true,current_setting('copy.time')::timestamptz);raise exception 'Deleted receipt target restored';exception when sqlstate 'PT410' then null;end;
 end $$;
 reset role;
+${JSON.parse(readFileSync(new URL('../fixtures/shared-writer/parity.json',import.meta.url),'utf8')).find(c=>c.signature.startsWith('public.copy_owned_saved_meal(')).originalDefinition}
+${readFileSync(new URL('../../supabase/migrations/0026_saved_meals.sql',import.meta.url),'utf8').match(/create (?:or replace )?function public\.log_saved_meal\([\s\S]*?end \$\$;/i)[0]}
 ${rollback}
 do $$begin if to_regclass('public.copy_post_operations') is not null then raise exception 'Rollback left receipt table';end if;end $$;
 set local role authenticated;

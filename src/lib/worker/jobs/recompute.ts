@@ -1,7 +1,6 @@
 import {checkWording} from '@/lib/pipeline/wording-check';
 import {mealSummaryMessage,formatCommentMessage,type MealSummaryMessage} from '@/lib/posts/comment-message';
 import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
-import {repairSavedCopy} from '@/lib/posts/saved-copy-repair';
 import {replayFoodBase} from '@/lib/worker/replay-food-base';
 import {freshRemovalAnalysisBase,readRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
 import {resolveMatchedDrinkNutrition} from '@/lib/fdc/drink-volume-nutrition';
@@ -31,10 +30,7 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
   if (!job.post_id) throw new Error("recompute: post is required.");
   if(job.payload.reason==='media_removed'||job.payload.reason==='correction_reverted'){await rebuildRemoved(admin,job);return;}
   if (job.payload.reason === "drink_sync") {
-    if(job.payload.saved_copy_repair===true){
-      if(typeof job.payload.owner_id!=='string'||!Array.isArray(job.payload.saved_copy_sheets))throw new Error('Saved copy repair owner is missing.');
-      await repairSavedCopy(admin,job.post_id,job.payload.owner_id,job.payload.saved_copy_sheets);
-    }
+    if(job.payload.saved_copy_repair===true)throw new Error("Obsolete saved copy repair requires reconciliation before retry.");
     // Copies already hold exact nutrition. This durable repair must not resolve
     // food again, send another push, or save another meal.
     await markReady(job.post_id, admin, job.id, { notify: false, saveMeal: false });
