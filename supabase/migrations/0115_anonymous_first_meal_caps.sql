@@ -93,7 +93,7 @@ create trigger anonymous_share_guard before insert or update on public.meal_shar
 -- Keep existing hourly behavior for joined accounts. Guest counters never age out.
 alter table public.user_call_hits drop constraint user_call_hits_route_check;
 alter table public.user_call_hits add constraint user_call_hits_route_check
- check(route in('label','transcribe','fdc_search','fdc_barcode','post','correct','drink_identify','model'));
+ check(route in('label','transcribe','fdc_search','fdc_barcode','post','correct','drink_identify','model','cancel'));
 create or replace function public.user_hit(p_user_id uuid,p_route text)returns boolean
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare v_limit integer;v_hits integer;
@@ -101,7 +101,7 @@ begin
  if public.is_anonymous_user(p_user_id)then
   v_limit:=case p_route when 'post'then 1 when 'model'then 8 when 'label'then 1
    when 'transcribe'then 1 when 'fdc_search'then 10 when 'fdc_barcode'then 2
-   when 'correct'then 0 when 'drink_identify'then 0 end;
+   when 'correct'then 0 when 'drink_identify'then 0 when 'cancel'then 8 end;
   if v_limit is null then raise exception 'Unknown call route' using errcode='22023';end if;
   perform pg_advisory_xact_lock(hashtextextended('anonymous-call:'||p_user_id::text||':'||p_route,0));
   select coalesce(sum(hits),0)into v_hits from public.user_call_hits where user_id=p_user_id and route=p_route;
@@ -110,7 +110,7 @@ begin
    on conflict(user_id,route,hour)do update set hits=public.user_call_hits.hits+1;
   return true;
  end if;
- if p_route='model'then return true;end if;
+ if p_route in('model','cancel')then return true;end if;
  v_limit:=case p_route when 'label'then 30 when 'transcribe'then 60
   when 'fdc_search'then 300 when 'fdc_barcode'then 120
   when 'post'then 40 when 'correct'then 100 when 'drink_identify'then 120 end;
@@ -435,4 +435,25 @@ language sql stable security definer set search_path=public,pg_temp as $$
 $$;
 revoke all on function public.anonymous_model_identity(uuid)from public,anon,authenticated;
 grant execute on function public.anonymous_model_identity(uuid)to service_role;
+
+-- Known owned receipts reconcile freely; only new tombstones spend admission.
+create or replace function public.cancel_food_operation(p_operation_id uuid,p_user_id uuid)
+returns uuid language plpgsql security definer set search_path=public,pg_temp as $$
+declare receipt public.food_post_operations;
+begin
+ if p_operation_id is null or p_user_id is null then raise exception 'Invalid food operation' using errcode='22023';end if;
+ perform pg_advisory_xact_lock(hashtextextended('food-operation:'||p_operation_id::text,0));
+ select * into receipt from public.food_post_operations where operation_id=p_operation_id for update;
+ if found then
+  if receipt.user_id<>p_user_id then raise exception 'Food operation not found' using errcode='42501';end if;
+  if receipt.post_id is not null then update public.posts set deleted_at=coalesce(deleted_at,now()) where id=receipt.post_id and user_id=p_user_id;end if;
+  update public.food_post_operations set cancelled=true where operation_id=p_operation_id;
+  return receipt.post_id;
+ end if;
+ if public.is_anonymous_user(p_user_id)and not public.user_hit(p_user_id,'cancel')then
+  raise exception 'Anonymous cancellation limit reached' using errcode='PT403';
+ end if;
+ insert into public.food_post_operations(operation_id,user_id,request_key,cancelled)values(p_operation_id,p_user_id,repeat('0',64),true);
+ return null;
+end $$;
 commit;
