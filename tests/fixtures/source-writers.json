@@ -199,6 +199,11 @@
         "expression": "\"label\""
       },
       {
+        "file": "src/lib/mext/meal-match.ts",
+        "kind": "property",
+        "expression": "match.reference?.source==='mext'?mextSourceRef(match.reference.food.foodNumber):nutritionSourceRef(match.food,match.unavailable)"
+      },
+      {
         "file": "src/lib/mext/nutrients.ts",
         "kind": "variable",
         "expression": "mextSourceRef(food.foodNumber)"

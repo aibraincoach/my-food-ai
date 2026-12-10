@@ -75,7 +75,7 @@ test('agent input accepts an optional canonical named zone; DB rejection maps to
  assert.equal(mealInput({caption:'coffee'},now).time_zone,undefined);
  assert.equal(mealInput({caption:'coffee',time_zone:'asia/tokyo'},now).time_zone,'Asia/Tokyo');
  const {logMeal}=await import('../src/lib/agents/ops.ts');
- await assert.rejects(logMeal({userId:'owner',tokenId:'token'},{caption:'coffee',time_zone:'Asia/Tokyo'}, {rpc:async(name,args)=>{assert.equal(name,'agent_log_meal');assert.equal(args.p_render_zone,'Asia/Tokyo');return {data:null,error:{code:'PT400'}};}}),e=>e.status===400&&e.message_code==='captureZoneRequired');
+ await assert.rejects(logMeal({userId:'owner',tokenId:'token'},{caption:'coffee',time_zone:'Asia/Tokyo'}, {rpc:async(name,args)=>{assert.equal(name,'publish_authored_post');assert.equal(args.p_args.p_render_zone,'Asia/Tokyo');return {data:null,error:{code:'PT400'}};}}),e=>e.status===400&&e.message_code==='captureZoneRequired');
 });
 
 function zoneDb(data,error=null){
@@ -86,12 +86,12 @@ function zoneDb(data,error=null){
 test('omitted agent zone inherits the latest owned stored zone before atomic publication',async()=>{
  const {logMeal}=await import('../src/lib/agents/ops.ts'),db=zoneDb({render_time_zone:'asia/tokyo'});
  const meal=await logMeal({userId:'owner',tokenId:'token'},{caption:'coffee'},db);
- assert.equal(meal.time_zone,'Asia/Tokyo');assert.equal(db.calls.length,1);assert.equal(db.calls[0].name,'agent_log_meal');assert.equal(db.calls[0].args.p_render_zone,'Asia/Tokyo');
+ assert.equal(meal.time_zone,'Asia/Tokyo');assert.equal(db.calls.length,1);assert.equal(db.calls[0].name,'publish_authored_post');assert.equal(db.calls[0].args.p_args.p_render_zone,'Asia/Tokyo');
  assert.deepEqual(db.filters,[['select','render_time_zone'],['eq','user_id','owner'],['is','deleted_at',null],['not','render_time_zone','is',null],['order','created_at',{ascending:false}],['order','id',{ascending:false}],['limit',1]]);
 });
 test('an explicit agent zone wins without reading prior meals',async()=>{
  const {logMeal}=await import('../src/lib/agents/ops.ts');let calls=0;
- const result=await logMeal({userId:'owner',tokenId:'token'},{caption:'coffee',time_zone:'Asia/Tokyo'},{from(){throw Error('Explicit zone must not read prior meals');},rpc:async(name,args)=>{calls++;assert.equal(name,'agent_log_meal');assert.equal(args.p_render_zone,'Asia/Tokyo');return{data:'meal',error:null};}});
+ const result=await logMeal({userId:'owner',tokenId:'token'},{caption:'coffee',time_zone:'Asia/Tokyo'},{from(){throw Error('Explicit zone must not read prior meals');},rpc:async(name,args)=>{calls++;assert.equal(name,'publish_authored_post');assert.equal(args.p_args.p_render_zone,'Asia/Tokyo');return{data:'meal',error:null};}});
  assert.equal(calls,1);assert.equal(result.time_zone,'Asia/Tokyo');
 });
 test('missing prior capture zone refuses publication; a failed prior read is a service error',async()=>{

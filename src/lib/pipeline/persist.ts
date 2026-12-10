@@ -1,6 +1,7 @@
 import {mediaDualWriteEnabled} from '@/lib/media/store/write-server';
 import {isDualMediaWriteFailure} from '@/lib/media/store/dual-write';
-import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
+import {createMealReferenceMatcher} from '@/lib/mext/meal-match';
+import {readJapaneseName} from '@/lib/mext/context';
 import {recordMetadata,storedRecordMetadata} from '@/lib/fdc/record-metadata';
 import {resolveWineNutrition} from './wine';
 import type {WineLabel} from '@/lib/intake/wine-label';
@@ -23,7 +24,7 @@ import { ioError } from "@/lib/worker/errors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveNutritionItems } from "@/lib/fdc/resolve-items";
-import { resolveFoodMatchDetailed, traceNutritionReuse, nutritionResolutionBudget } from "@/lib/fdc/match";
+import { traceNutritionReuse, nutritionResolutionBudget } from "@/lib/fdc/match";
 import { sumNutrition } from "@/lib/nutrition/totals";
 import {
   scaleNutrition,
@@ -41,6 +42,7 @@ export async function persistAnalysis(
 ): Promise<void> {
   const rows: {
     name: string;
+    name_ja?:string;
     portionText: string | null;
     portionGrams: number | null;
     confidence: number | null;
@@ -51,6 +53,7 @@ export async function persistAnalysis(
   for (const region of named.regions) {
     if (!region.item) continue;
     rows.push({
+      ...(region.item.name_ja?{name_ja:region.item.name_ja}:{}),
       wine:region.item.wine,
       name: region.item.name,
       portionText: region.item.portionText,
@@ -62,6 +65,7 @@ export async function persistAnalysis(
   }
   for (const item of named.captionOnly) {
     rows.push({
+      ...(item.name_ja?{name_ja:item.name_ja}:{}),
       wine:item.wine,
       name: item.name,
       portionText: item.portionText,
@@ -76,13 +80,13 @@ export async function persistAnalysis(
   const items: {
     name: string; portion_text: string | null; portion_grams: number | null;
     box: unknown; mask_path: string | null; confidence: number | null;
-    nutrition: ConsumedTotals & { fibre_g: number | null; sugar_g: number | null; sodium_mg: number | null; micronutrients: unknown; source_ref: string | null; food_category: string | null; resolution:NutritionResolution|null;record_description?:string|null;record_data_type?:string|null };
+    nutrition: ConsumedTotals & { fibre_g: number | null; sugar_g: number | null; sodium_mg: number | null; name_ja?:string|null; micronutrients: unknown; source_ref: string | null; food_category: string | null; resolution:NutritionResolution|null;record_description?:string|null;record_data_type?:string|null };
   }[] = [];
  await writePendingNames(admin,named.postId,pendingNames(named),jobId);
  const resolutionBudget=nutritionResolutionBudget();
-  const {data:context,error:contextError,status:contextStatus}=await admin.from("posts").select("caption").eq("id",named.postId).abortSignal(resolutionBudget).single();
+  const {data:context,error:contextError,status:contextStatus}=await admin.from("posts").select("caption,author_locale").eq("id",named.postId).abortSignal(resolutionBudget).single();
   if(contextError)throw ioError("Meal context could not be read.",contextError,resolutionBudget.aborted?503:contextStatus);
-  const matchFood=createMealFoodMatcher(admin,resolveFoodMatchDetailed,traceNutritionReuse);
+  const matchFood=createMealReferenceMatcher(admin);
   const potContext={caption:context.caption??"",names:rows.map(row=>row.name),items:rows};
   const priorShared=rows.some(row=>excludeSharedItem(row.name,potContext))&&!copiedNutrition?await getCurrentItems(admin,named.postId):[];
   const resolved = await resolveNutritionItems(rows,resolutionBudget,async (row,index,signal) => {
@@ -93,7 +97,7 @@ export async function persistAnalysis(
     if(copied){
       // A retained item already has portion values and its own provenance.
       // Missing historical fields remain unknown, never an invented estimate.
-      nutrition={calories:copied.calories as number|null??null,
+      nutrition={...(readJapaneseName(copied.name_ja)?{name_ja:readJapaneseName(copied.name_ja)!}:{}),calories:copied.calories as number|null??null,
         protein_g:copied.protein_g as number|null??null,carbs_g:copied.carbs_g as number|null??null,
         fat_g:copied.fat_g as number|null??null,fibre_g:copied.fibre_g as number|null??null,
         sugar_g:copied.sugar_g as number|null??null,sodium_mg:copied.sodium_mg as number|null??null,
@@ -111,7 +115,7 @@ export async function persistAnalysis(
       nutrition={...result.metadata,calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:'wine',resolution:result.resolution};
     }else{
       const old=priorShared.filter(item=>item.name===row.name);
-      const fresh=await resolveFreshNutrition(admin,row,potContext,signal,old.length===1?old[0]:null,matchFood);
+      const fresh=await resolveFreshNutrition(admin,row,potContext,signal,old.length===1?old[0]:null,matchFood,context.author_locale);
       nutrition=fresh.nutrition;grams=fresh.grams;
       if("portionText" in fresh)row.portionText=fresh.portionText??null;
     }

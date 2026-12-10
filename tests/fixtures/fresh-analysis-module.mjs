@@ -6,6 +6,7 @@ export function freshAnalysisHarness(file,match,named={postId:'post',regions:[],
  function dependency(name){
   if(name==='@/lib/pipeline/analyze')return{analyzePost:async()=>named};
   if(name==='@/lib/fdc/match')return{traceNutritionReuse:async()=>{},nutritionResolutionBudget:()=>AbortSignal.timeout(1000),resolveFoodMatchDetailed:async(_db,name,_caption,_signal,options)=>{matches.push({name,options});return match;}};
+  if(name==='@/lib/mext/meal-match')return load('src/lib/mext/meal-match.ts');
   if(name==='@/lib/nutrition/fresh-match')return load('src/lib/nutrition/fresh-match.ts');
   if(name==='@/lib/trace/record')return{recordCall:async(_kind,request,fn)=>{const value=await fn();traces.push({request,value});return value;}};
   if(name==='./pending-items')return{pendingNames:real('../../src/lib/pipeline/pending-items.ts').pendingNames,writePendingNames:async()=>{},writePendingKcal:async()=>{}};
