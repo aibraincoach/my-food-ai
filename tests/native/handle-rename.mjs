@@ -23,7 +23,7 @@ test('actual owner rename retires old people URL and preserves UID follows reque
   assert.equal(checked(await db.rpc('social_person',{p_handle:'new_'+tag}))[0].handle,'new_'+tag);
   const follows=checked(await admin.from('follows').select('follower_id,followee_id,status').eq('followee_id',users[0].id));assert.equal(follows.length,2);assert.deepEqual(follows.map(x=>x.status).sort(),['accepted','pending']);
   assert.equal(checked(await admin.from('posts').select('user_id').eq('id',post).single()).user_id,users[0].id);
-  assert.ok(checked(await admin.rpc('read_meal_share_link',{p_sha256:hash})),'Existing share capability stopped resolving');
+  const shared=checked(await admin.rpc('read_meal_share_link',{p_sha256:hash}));assert.equal(shared.id,post);assert.equal(shared.handle,'new_'+tag,'Existing share capability did not resolve same meal/current identity');
   const forbidden=await db.from('profiles').update({handle:'foreign_'+tag}).eq('id',users[1].id).select('id');assert.equal(forbidden.error,null);assert.deepEqual(forbidden.data,[]);
   assert.equal(checked(await admin.from('profiles').select('handle').eq('id',users[1].id).single()).handle,handles[1]);
  }finally{for(const u of users)checked(await admin.auth.admin.deleteUser(u.id));}
