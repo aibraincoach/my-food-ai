@@ -1,5 +1,4 @@
-// Legacy sign-in event remains accepted to match the deployed freeze-report whitelist; no route emits it.
-export const SCREENS = ['feed','post','days','search','profile','about','deleted','agents','admin','welcome','sign-in','sign-up','handle','reset','other'] as const;
+export const SCREENS = ['feed','post','days','search','profile','about','deleted','agents','admin','welcome','sign-up','handle','reset','other'] as const;
 export const CAMERA_ERRORS = ['NotAllowedError','NotFoundError','NotReadableError','OverconstrainedError','AbortError','SecurityError','InvalidStateError','NotSupportedError'] as const;
 export const VALUES: Record<string, readonly string[]> = {
   'page-load': [], screen: SCREENS, visibility: ['visible','hidden'], update: ['found','waiting','deferred','reloading'],
@@ -20,14 +19,14 @@ export function validReport(value: unknown): value is FreezeReport {
   return Array.isArray(r.events)&&r.events.length<=20&&r.events.every(validEvent)&&typeof r.user_agent==='string'&&r.user_agent.length<=300&&typeof r.build==='string'&&r.build.length<=80&&['granted','denied','prompt','unknown'].includes(r.camera_permission);
 }
 export function screenForPath(path:string):typeof SCREENS[number] {
-  if(path==='/'||path==='/today')return 'feed';
+  if(path==='/')return 'feed';
   if(/^\/posts\/[^/]+\/?$/.test(path))return 'post';
   if(path.startsWith('/days/'))return 'days';
   if(path==='/profile/about')return 'about';
   if(path==='/profile/deleted')return 'deleted';
   if(path==='/profile/agents'||path.startsWith('/profile/agents/')||path==='/agents'||path.startsWith('/agents/'))return 'agents';
   if(path==='/admin'||path.startsWith('/admin/'))return 'admin';
-  const routes:Record<string,typeof SCREENS[number]>={'/days':'days','/search':'search','/profile':'profile','/welcome':'welcome','/sign-up':'sign-up','/choose-handle':'handle','/reset-password':'reset','/forgot-password':'reset'};
+  const routes:Record<string,typeof SCREENS[number]>={'/days':'days','/search':'search','/profile':'profile','/welcome':'welcome','/sign-up':'sign-up','/choose-handle':'handle','/reset-password':'reset'};
   return routes[path]??'other';
 }
 export function cameraFailure(cause:unknown):string {

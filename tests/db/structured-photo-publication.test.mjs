@@ -1,3 +1,4 @@
+import {historicalPhotoDrinks} from '../fixtures/historical-photo-drinks.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -41,7 +42,7 @@ const input=String.raw`do $test$ declare u uuid:=gen_random_uuid();upload uuid:=
 function run(prefix=''){
  const db=process.env.TEST_SQL_DATABASE_URL;
  assert.ok(db&&new URL(db).hostname==='127.0.0.1'&&process.env.MFA_TEST_DISPOSABLE==='1','Own disposable stack required');
- const r=spawnSync('psql',['-XqAt','--dbname',db,'-v','ON_ERROR_STOP=1'],{input:"begin;set local statement_timeout='8s';"+prefix+input+'rollback;',encoding:'utf8',timeout:15000});assert.ifError(r.error);return r;
+ const r=spawnSync('psql',['-XqAt','--dbname',db,'-v','ON_ERROR_STOP=1'],{input:"begin;set local statement_timeout='8s';"+historicalPhotoDrinks()+prefix+input+'rollback;',encoding:'utf8',timeout:15000});assert.ifError(r.error);return r;
 }
 test('both-parameter photo publication commits zone, message and own pointer atomically and repairs receipt retries',()=>{const r=run();assert.equal(r.status,0,r.stderr);});
 test('removing the structured composer zone write goes red on the shared publication check',()=>{
