@@ -1,3 +1,4 @@
+import * as sharedReturn from '../src/lib/auth/shared-return.ts';
 import {homeVmRequire} from './fixtures/home-vm-require.mjs';
 import * as cardMediaModule from '../src/lib/posts/card-media.ts';
 import {englishIntl,englishIntlServer} from './fixtures/english-intl.mjs';
@@ -20,7 +21,7 @@ test('middleware makes no photo query or HTTP image preload while preserving aut
  for(const [pathname,user] of [['/',{id:owner}],['/search',{id:owner}],['/days',{id:owner}],['/',null]]){
   const response=new Response(null,{headers:{Link:'</existing>; rel=preconnect'}});let photoReads=0;
   const exports={};
-  vm.runInNewContext(compiled,{exports,AbortSignal,console:{info(){}},process:{env:{}},URL,require:homeVmRequire((name)=>{if(name==='@/lib/posts/card-media')return cardMediaModule;
+  vm.runInNewContext(compiled,{exports,AbortSignal,console:{info(){}},process:{env:{}},URL,require:homeVmRequire((name)=>{if(name==='@/lib/auth/shared-return')return sharedReturn;if(name==='@/lib/posts/card-media')return cardMediaModule;
  if(name==='next-intl')return englishIntl;
  if(name==='next-intl/server')return englishIntlServer;
  if(name==='@/i18n/format')return readingFormat;

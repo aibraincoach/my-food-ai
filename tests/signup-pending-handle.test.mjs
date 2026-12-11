@@ -31,3 +31,5 @@ test('signed-out or failed verification never renders a metadata suggestion',asy
 test('missing signup Origin refuses email and never echoes a password',async()=>{const f=signup({origin:null});const result=await f.run();assert.equal(f.calls.length,0);assert.equal(result.error,'Open https://noexcusesfoodapp.tech and try again.');assert.ok(!('password' in result));});
 
 test('verified recovery prefills the typed query handle before prior metadata',async()=>{const f=choose({id:'current',user_metadata:{pending_handle:'prior'}},null,{handle:' chosen '});assert.equal(find(await f.render(),f.AuthField).props.defaultValue,'chosen');});
+
+test('signed-out handle page keeps a validated shared destination through sign-in retry',async()=>{for(const target of ['/people/alice','//evil.invalid','/people/%2e%2e'])await assert.rejects(choose(null,null,{returnTo:target}).render(),e=>{const url=new URL(e.url,'https://app.invalid');assert.equal(url.pathname,'/welcome');assert.equal(url.searchParams.get('returnTo'),target==='/people/alice'?target:null);return true;});});
