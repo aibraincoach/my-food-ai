@@ -119,21 +119,25 @@ export async function middleware(request: NextRequest) {
   }
   // Root/tabs streaming defeated both page-only notFound and rewrite status.
   // Return the existing rendered screen in a final response with explicit status.
-  const personFailure=(status:404|503)=>personStatusResponse(request,status,session.apply);
   // Resolve people before the layout can stream a successful HTTP status.
   // The page still reads its projection; no handle alias or redirect is added.
   const personPath=pathname.match(/^\/people\/([^/]+)(?:\/[^/]+)?\/?$/);
   if(userId&&personPath){
-    let handle:string;
-    try{handle=decodeURIComponent(personPath[1]);}catch{return personFailure(404);}
+    // One deadline covers lookup, screen body and the optional error screen.
+    const personBudget=abortSignals.scope([],8000);
+    const personFailure=(status:404|503)=>personStatusResponse(request,status,session.apply,personBudget.signal);
     try{
-      const {data,error}=await supabase.rpc('social_person',{p_handle:handle}).abortSignal(abortSignals.timeout(8000));
-      if(error||!Array.isArray(data)||data.length>1||data.some(person=>!person||typeof person.handle!=='string'))throw Error('Invalid person response');
-      if(data.length===0)return personFailure(404);
-      session.response.headers.set('Cache-Control','private, no-store');
-    }catch{
-      return personFailure(503);
-    }
+      let handle:string;
+      try{handle=decodeURIComponent(personPath[1]);}catch{return await personFailure(404);}
+      try{
+        const {data,error}=await supabase.rpc('social_person',{p_handle:handle}).abortSignal(personBudget.signal);
+        if(error||!Array.isArray(data)||data.length>1||data.some(person=>!person||typeof person.handle!=='string'))throw Error('Invalid person response');
+        if(data.length===0)return await personFailure(404);
+        session.response.headers.set('Cache-Control','private, no-store');
+      }catch{
+        return await personFailure(503);
+      }
+    }finally{personBudget.dispose();}
   }
   const postPath = pathname.match(/^\/posts\/([^/]+)\/?$/);
   if (userId && postPath && !request.headers.get("RSC")) {
