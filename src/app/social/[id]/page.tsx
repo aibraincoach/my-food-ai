@@ -1,3 +1,4 @@
+import {withSharedReturn} from '@/lib/auth/shared-return';
 import LegalLinks from '@/components/legal/LegalLinks';
 import {abortSignals} from '@/lib/cancellation';
 import {cache,Suspense} from 'react';
@@ -43,5 +44,5 @@ async function SharedMealLoaded({params}:{params:Promise<{id:string}>}){
 }
 async function SharedMealContent({card,signedIn}:{card:SharedCard;signedIn:boolean}){
  const t=await getTranslations('social');
- return <main className="flex flex-col"><header className="flex min-h-top-safe items-center gap-4 px-screen-x"><Link href="/" className="flex min-h-tap items-center underline">{t('feedTitle')}</Link><h1 className="text-title">{title(card)}</h1></header><PostCard post={socialCardPost(card)} showDate publicReadOnly={!signedIn}/>{!signedIn&&<><LiveNutritionCard items={card.items} eatenAt={card.eaten_at}/><div className="flex flex-col gap-3 p-screen-x"><Link href="/sign-up" className="flex min-h-tap items-center justify-center rounded-field bg-text px-6 font-semibold text-surface">{t('joinToFollow')}</Link><Link href="/welcome" className="min-h-tap text-center underline">{t('signIn')}</Link></div></>}<footer><LegalLinks/></footer></main>;
+ return <main className="flex flex-col"><header className="flex min-h-top-safe items-center gap-4 px-screen-x"><Link href="/" className="flex min-h-tap items-center underline">{t('feedTitle')}</Link><h1 className="text-title">{title(card)}</h1></header><PostCard post={socialCardPost(card)} showDate publicReadOnly={!signedIn}/>{!signedIn&&<><LiveNutritionCard items={card.items} eatenAt={card.eaten_at}/><div className="flex flex-col gap-3 p-screen-x"><Link href={withSharedReturn('/sign-up','/social/'+card.id)} className="flex min-h-tap items-center justify-center rounded-field bg-text px-6 font-semibold text-surface">{t('joinToFollow')}</Link><Link href={withSharedReturn('/sign-in','/social/'+card.id)} className="min-h-tap text-center underline">{t('signIn')}</Link></div></>}<footer><LegalLinks/></footer></main>;
 }

@@ -1,3 +1,4 @@
+import {requestAuthorLocale,publishAuthoredPost} from '@/lib/posts/author-locale';
 import {foodRequestKey} from "@/lib/posts/food-operation";
 import { capUser } from "@/lib/limits/user-cap";
 import {captureZone} from "@/lib/posts/capture-zone";
@@ -30,8 +31,9 @@ export async function POST(request: Request) {
   if (!timeZone) return NextResponse.json({message_code: "captureZoneRequired"}, {status: 400});
   if(!user.is_anonymous){const capped = await capUser(user.id,"post");if(capped)return capped;} // Guest lifetime admission is atomic in the publication RPC, after receipt replay.
   const requestKey=body?foodRequestKey({...body,time_zone:timeZone} as Record<string,unknown>):'';
+  const authorLocale=await requestAuthorLocale(request);
   const publish=(admin:ReturnType<typeof createAdminClient>,args:Record<string,unknown>)=>
-    admin.rpc('publish_food_operation',{...args,p_operation_id:operationId,p_request_key:requestKey,p_render_zone:timeZone});
+    publishAuthoredPost(admin,'food',{...args,p_operation_id:operationId,p_request_key:requestKey,p_render_zone:timeZone},authorLocale);
   const finish=async(id:string,admin:ReturnType<typeof createAdminClient>)=>{try{await markReady(id,admin,undefined,{notify:false});}catch{console.error('Food card repair remains queued.');}};
   const receiptAdmin=createAdminClient();
 

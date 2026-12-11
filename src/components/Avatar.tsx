@@ -14,7 +14,7 @@ type Props = {
 export default function Avatar({handle, userId, mediaId, publicUrl, sizePx, className = '', textClassName = ''}: Props) {
   const initial = handle.slice(0, 1).toUpperCase() || '?';
   const variant = pickAvatarVariant(sizePx);
-  const src = publicUrl===undefined?(userId&&mediaId?avatarMediaUrl(userId,mediaId,variant):null):publicUrl;
+  const src = publicUrl===undefined?(userId&&mediaId?avatarMediaUrl(userId,mediaId,variant):null):publicUrl?.startsWith('/a/')?`${publicUrl}?size=${variant}`:publicUrl;
   const style = {width: sizePx, height: sizePx};
   if (src) {
     return (

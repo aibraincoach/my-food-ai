@@ -13,7 +13,8 @@ function fixture(names){
  const calls=[],reuses=[],pending=[],writes=[],exports={};
  const named={postId:'post',regions:[],captionOnly:names.map((name,i)=>({name,portionGrams:i===0?150:80,portionText:'one serving',confidence:0.9})),summary:'Rice',identification:{model:'fixture',host:'meta',openFailed:false}};
  const code=ts.transpileModule(fs.readFileSync('src/lib/pipeline/persist.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- new Function('require','exports',code)(id=>{
+ const dependency=id=>{
+  if(id==='@/lib/mext/meal-match'){const matcherExports={};new Function('require','exports',ts.transpileModule(fs.readFileSync('src/lib/mext/meal-match.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(dependency,matcherExports);return matcherExports;}
   if(id==='@/lib/fdc/match')return{nutritionResolutionBudget:()=>AbortSignal.timeout(1000),resolveFoodMatchDetailed:async(...args)=>{calls.push(args);await new Promise(resolve=>setImmediate(resolve));return match;},traceNutritionReuse:async(...args)=>reuses.push(args)};
   if(id==='./pending-items')return{pendingNames,writePendingNames:async()=>{},writePendingKcal:async(_admin,_post,index,kcal)=>pending.push([index,kcal])};
   if(id==='@/lib/intake/sync-item-drinks')return{syncItemDrinks:async()=>{}};
@@ -22,7 +23,7 @@ function fixture(names){
   if(id==='./cocktail')return real('../src/lib/pipeline/cocktail.ts');
   if(id==='./wine')return real('../src/lib/pipeline/wine.ts');
   return real(id);
- },exports);
+ };new Function('require','exports',code)(dependency,exports);
  const admin={from(){return{select(){return this;},eq(){return this;},abortSignal(){return this;},single:async()=>({data:{caption:'meal caption'},error:null,status:200})};},async rpc(name,args){writes.push({name,args});return{data:false,error:null};}};
  return {named,admin,calls,reuses,pending,writes,persist:exports.persistAnalysis};
 }

@@ -1,3 +1,5 @@
+import {publishAuthoredPost} from '@/lib/posts/author-locale';
+import type {Locale} from '@/i18n/locales';
 import {serviceMediaStore} from '@/lib/media/store/supabase-server';
 import {captureZone} from '@/lib/posts/capture-zone';
 import {commentText} from '@/lib/posts/comment-message';
@@ -38,7 +40,7 @@ async function activity(db: SupabaseClient, identity: AgentIdentity, action: 're
   const { error } = await db.from('agent_activity').insert({ token_id: identity.tokenId, user_id: identity.userId, action, post_id: postId ?? null, meal_count: count ?? null });
   if (error) throw new AgentError("route_a5adf0a4e619", AGENT_ERROR_STATUS.unavailable);
 }
-export async function logMeal(identity: AgentIdentity, input: AgentArgs, db: SupabaseClient = createAdminClient()) {
+export async function logMeal(identity: AgentIdentity, input: AgentArgs, db: SupabaseClient = createAdminClient(),authorLocale:Locale='en') {
   const meal = mealInput(input);
   let zone=meal.time_zone;
   if(zone===undefined){
@@ -50,7 +52,7 @@ export async function logMeal(identity: AgentIdentity, input: AgentArgs, db: Sup
     zone=captureZone(prior.data?.render_time_zone)??undefined;
     if(!zone)throw new AgentError('captureZoneRequired',400);
   }
-  const { data: id, error } = await db.rpc('agent_log_meal', { p_user_id: identity.userId, p_token_id: identity.tokenId, p_caption: meal.caption, p_eaten_at: meal.eaten_at,p_render_zone:zone });
+  const { data: id, error } = await publishAuthoredPost(db,'agent', { p_user_id: identity.userId, p_token_id: identity.tokenId, p_caption: meal.caption, p_eaten_at: meal.eaten_at,p_render_zone:zone },authorLocale);
   if(error?.code==='PT400')throw new AgentError('captureZoneRequired',400);
   if (error || typeof id !== 'string') throw new AgentError(error?.code === '42501' ? "route_9ebe5656058e" : "route_c31449d6d045", error?.code === '42501' ? 401 : 503);
   return { id, ...meal,time_zone:zone, status: 'queued' };
@@ -94,9 +96,9 @@ export async function correctMeal(identity: AgentIdentity, id: unknown, text: un
   await activity(db, identity, 'corrected', postId);
   return { id: postId, comment: data, status: 'queued' };
 }
-export async function callTool(identity: AgentIdentity, name: unknown, args: AgentArgs) {
+export async function callTool(identity: AgentIdentity, name: unknown, args: AgentArgs,authorLocale:Locale='en') {
   switch (name) {
-    case 'log_meal': return logMeal(identity, args);
+    case 'log_meal': return logMeal(identity,args,createAdminClient(),authorLocale);
     case 'list_meals': return listMeals(identity, args);
     case 'get_meal': return getMeal(identity, args.id);
     case 'correct_meal': return correctMeal(identity, args.id, args.text);

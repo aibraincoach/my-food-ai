@@ -1,3 +1,4 @@
+import * as sharedReturn from '../src/lib/auth/shared-return.ts';
 import {chosenHandleModules} from './fixtures/chosen-handle-modules.mjs';
 import * as cancellationModule from '../src/lib/cancellation.ts';
 import * as shareCapability from '../src/lib/sharing/capability.ts';
@@ -129,7 +130,7 @@ test('private sharing middleware takes lookup status and forwards only a checked
  for(const status of [404,200]){
   let reads=0;const exports={},request={url:SITE_URL+'/s/'+secret,nextUrl:new URL(SITE_URL+'/s/'+secret),headers:new Headers({'x-mfa-link-checked':'forged','x-mfa-app-path':'/forged'})};
   const next=({request})=>Object.assign(new Response(null),{forwarded:request.headers});
-  vm.runInNewContext(source,{exports,Headers,URL,Response,require(name){if(name==='@/lib/cancellation')return cancellationModule;
+  vm.runInNewContext(source,{exports,Headers,URL,Response,require(name){if(name==='@/lib/auth/shared-return')return sharedReturn;if(name==='@/lib/cancellation')return cancellationModule;
    if(name==='@/lib/sharing/link-read')return{readLinkMeal:async(got,value)=>{assert.equal(got,request);assert.equal(value,secret);reads++;return{status,meal:{caption:'PRIVATE_BODY_CANARY'}};}};
    if(name==='@/lib/sharing/capability')return shareCapability;
    if(name==='@/lib/auth/verified-user-header')return{VERIFIED_USER_HEADER:'x-verified'};

@@ -66,13 +66,14 @@ test('an SSR readiness refresh without a matching event updates the tile and ret
 });
 
 
-test('a readiness patch leaves an in-flight next page valid',async()=>{
+test('a readiness change discards its older in-flight page and allows a fresh page',async()=>{
  const p=grid(),first={posts:[{id:'1',status:'processing'}],next:'cursor1'};p.render(first);p.intersect();const pending=p.requests.at(-1);
- p.event('post-readiness');const refreshed={posts:[{id:'1',status:'ready'}],next:'cursor1'};p.render(refreshed);p.render(refreshed);
- assert.equal(pending.options.signal.aborted,false);await p.page([{id:'2',status:'ready'}],'cursor2');
+ p.event('post-readiness');assert.equal(pending.options.signal.aborted,true);
+ const refreshed={posts:[{id:'1',status:'ready'}],next:'cursor1'};p.render(refreshed);p.render(refreshed);
+ await p.reply(pending,{posts:[{id:'stale'}],next:'stale-cursor'});assert.deepEqual(Array.from(p.render(refreshed).props.posts,post=>post.id),['1']);
+ p.intersect();await p.page([{id:'2',status:'ready'}],'cursor2');
  assert.deepEqual(Array.from(p.render(refreshed).props.posts,post=>[post.id,post.status]),[['1','ready'],['2','ready']]);
 });
-
 
 test('deep caption and same-position time edits keep every loaded page and tail cursor',async()=>{
  const p=grid(),first={posts:[{id:'1',eaten_at:'2026-12-03T12:00:00Z'}],next:'cursor1'};
@@ -118,13 +119,13 @@ test('an unavailable or absent enriched tile does not blank an existing deep til
  for(const [body,ok]of [[{},false],[{post:null},true]]){p.event('post-readiness',{id:'1',row:{status:'ready'}});await p.reply(p.requests.at(-1),body,ok);assert.equal(p.render(first).props.posts[0].status,'processing');}
 });
 
-test('a newer tail edit retains the traversal frontier and valid pending page',async()=>{
+test('a newer tail edit retains its frontier but discards the pre-edit page',async()=>{
  const p=grid(),first={posts:[{id:'1',eaten_at:'2026-12-03T12:00:00Z'}],next:'cursor1'};
  p.render(first);p.intersect();await p.page([{id:'2',eaten_at:'2026-12-02T12:00:00Z'}],'old-tail');p.render(first);p.intersect();const pending=p.requests.at(-1);
- p.event('post-updated',{id:'2',patch:{eaten_at:'2026-12-02T13:00:00Z'}});assert.equal(pending.options.signal.aborted,false);
- await p.reply(pending,{posts:[{id:'3',eaten_at:'2026-12-01T12:00:00Z'}],next:'next-tail'});
- const node=p.render(first);assert.deepEqual(Array.from(node.props.posts,post=>post.id),['1','2','3']);assert.equal(node.props.posts[1].eaten_at,'2026-12-02T13:00:00Z');
- assert.equal(pending.url,'/api/profile/posts?cursor=old-tail');
+ p.event('post-updated',{id:'2',patch:{eaten_at:'2026-12-02T13:00:00Z'}});assert.equal(pending.options.signal.aborted,true);
+ await p.reply(pending,{posts:[{id:'stale'}],next:'wrong-tail'});let node=p.render(first);assert.deepEqual(Array.from(node.props.posts,post=>post.id),['1','2']);
+ p.intersect();assert.equal(p.requests.at(-1).url,'/api/profile/posts?cursor=old-tail');await p.page([{id:'3',eaten_at:'2026-12-01T12:00:00Z'}],'next-tail');
+ node=p.render(first);assert.deepEqual(Array.from(node.props.posts,post=>post.id),['1','2','3']);assert.equal(node.props.posts[1].eaten_at,'2026-12-02T13:00:00Z');
 });
 
 test('an older tail edit refreshes the traversal so unseen meals are not skipped',async()=>{
@@ -168,4 +169,24 @@ test('integrated Profile renders one paged main grid after settings and keeps fu
  assert.equal(rendered.props.initialPage,page);assert.equal(rendered.settings.props.mealCount,37);
  const siblings=rendered.main.props.children;assert.ok(siblings.indexOf(rendered.settings)<siblings.findIndex(n=>n?.type==='profile-grid'));
  assert.equal(siblings.filter(n=>n?.type==='profile-grid').length,1);
+});
+
+
+for(const [event,detail]of [['post-created',{}],['post-deleted',{}],['post-updated',{id:'1'}],['post-updated',{id:'1',patch:{caption:'new'}}],['post-readiness',{}]])test(event+' change mid-fetch rejects the old cursor response',async()=>{
+ const p=grid(),first={posts:[{id:'1',caption:'old'}],next:'old-cursor'};p.render(first);p.intersect();const old=p.requests.at(-1);
+ p.event(event,detail);assert.equal(old.options.signal.aborted,true);
+ await p.reply(old,{posts:[{id:'stale'}],next:'stale-cursor'});const node=p.render(first);assert.deepEqual(Array.from(node.props.posts,post=>post.id),['1']);
+ if(event==='post-created'||event==='post-deleted'||event==='post-updated'&&!detail.patch){
+  const before=p.requests.length;p.intersect();assert.equal(p.requests.length,before,'no old-cursor request may start while structural SSR is pending');
+  const fresh={posts:[{id:'fresh'}],next:'fresh-cursor'};p.render(fresh);p.intersect();assert.match(p.requests.at(-1).url,/cursor=fresh-cursor$/);
+ }
+});
+
+
+test('discarding a page on an SSR seed change does not strand a valid deep tile refresh',async()=>{
+ const p=grid(),first={posts:[{id:'1',status:'ready'}],next:'first-cursor'};p.render(first);p.intersect();await p.page([{id:'2',status:'processing'}],'tail');p.render(first);
+ p.event('post-readiness',{id:'2',row:{status:'ready'}});const tile=p.requests.at(-1);p.intersect();const oldPage=p.requests.at(-1);
+ const seed={...first,posts:[...first.posts]};p.render(seed);p.render(seed);assert.equal(oldPage.options.signal.aborted,true);
+ await p.reply(tile,{post:{id:'2',status:'ready',items:[{name:'complete'}]}});await p.reply(oldPage,{posts:[{id:'stale'}],next:null});
+ const node=p.render(seed);assert.deepEqual(Array.from(node.props.posts,post=>post.id),['1','2']);assert.equal(node.props.posts[1].items[0].name,'complete');
 });
