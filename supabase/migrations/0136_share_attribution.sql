@@ -88,7 +88,11 @@ begin
  if a.target_private then
   -- Show-my-name OFF is stronger than incidental public activity elsewhere.
   if not exists(select 1 from public.meal_share_links l join public.posts p on p.id=l.post_id where p.id=a.target_id and p.user_id=a.sharer_id and p.deleted_at is null and p.status='ready'and l.enabled and l.show_name and l.secret_sha256=a.link_sha256)then return null;end if;
- elsif not exists(select 1 from public.posts where user_id=a.sharer_id and visibility='everyone'and status='ready'and deleted_at is null)then return null;end if;
+ else
+  if not exists(select 1 from public.posts where user_id=a.sharer_id and visibility='everyone'and status='ready'and deleted_at is null)then return null;end if;
+  if a.target_kind='meal'and not exists(select 1 from public.posts where id=a.target_id and visibility='everyone'and status='ready'and deleted_at is null)then return null;end if;
+  if a.target_kind='profile'and not exists(select 1 from public.profiles p join auth.users u on u.id=p.id where p.id=a.target_id and p.handle is not null and not u.is_anonymous)then return null;end if;
+ end if;
  select jsonb_build_object('id',p.id,'handle',p.handle,'avatar_url',case when p.avatar_media_id is null then null else '/a/'||p.avatar_media_id::text||'_'||p.avatar_secret||'.webp'end,'shared_link',true)into result
  from public.profiles p join auth.users u on u.id=p.id where p.id=a.sharer_id and p.handle is not null and not u.is_anonymous;
  return result;
