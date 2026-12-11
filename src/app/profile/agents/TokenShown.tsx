@@ -23,6 +23,7 @@ export default function TokenShown({token,mode,access_kind,expires_at}:{token:st
   const destination = useRef('/profile/agents');
   const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
+    if (isLink) return () => { clearTimeout(timeout.current); };
     // Keep the token in component memory only. A back navigation gets a chance
     // to show the required sheet before unmounting this one-time secret.
     history.pushState({ ...history.state, agentTokenGuard: true }, '', location.href);
@@ -40,10 +41,10 @@ export default function TokenShown({token,mode,access_kind,expires_at}:{token:st
     };
     window.addEventListener('popstate', pop); window.addEventListener('beforeunload', unload); document.addEventListener('click', click, true);
     return () => { window.removeEventListener('popstate', pop); window.removeEventListener('beforeunload', unload); document.removeEventListener('click', click, true); clearTimeout(timeout.current); };
-  }, []);
+  }, [isLink]);
   const leave = () => { mayLeave.current = true; router.replace(destination.current); };
   return <main className="mx-auto flex min-h-dvh w-full max-w-phone flex-col bg-surface text-text desktop:my-8 desktop:min-h-[640px] desktop:max-w-[480px] desktop:rounded-[24px] desktop:border desktop:border-line desktop:shadow-lg">
-    <TopBar title={<h1>{t(isLink?'linkCreated':'tokenCreated')}</h1>} left={<button type="button" aria-label={t('leave')} className="flex h-tap w-tap items-center" onClick={()=>setLeaving(true)}><Icon name="back" size={22}/></button>} right={<span className="w-tap"/>}/>
+    <TopBar title={<h1>{t(isLink?'linkCreated':'tokenCreated')}</h1>} left={<button type="button" aria-label={t('leave')} className="flex h-tap w-tap items-center" onClick={()=>isLink ? leave() : setLeaving(true)}><Icon name="back" size={22}/></button>} right={<span className="w-tap"/>}/>
     <div className="flex flex-col gap-4 px-screen-x pt-7">
       {isLink?<div className="rounded-[14px] border border-text p-3 text-[14px] leading-[1.5]"><p className="font-semibold">{t('linkPrivacy')}</p><p className="mt-2">{t('linkExpires',{date:expiry})}</p></div>:<><p className="text-[15px] leading-[1.5] text-text">{t('copyInstruction')}</p><span className="w-fit rounded-md bg-field px-2 py-1 text-[12px]">{t(mode==='read_only'?'kindReadOnly':'kindReadWrite')}</span></>}
       <div className="flex flex-col gap-4">
@@ -54,10 +55,10 @@ export default function TokenShown({token,mode,access_kind,expires_at}:{token:st
       {error && <p role="alert" className="text-meta text-muted">{error}</p>}
 
     </div>
-    <div className="mt-auto px-inset pt-6 pb-[calc(34px+env(safe-area-inset-bottom))]"><Button variant="secondary" style={{ borderColor: 'var(--color-text)', borderWidth: 1.5, height: 50, borderRadius: 14 }} onClick={() => copied ? leave() : setLeaving(true)}>{t('done')}</Button><p className="mt-4 text-center text-[13px] font-semibold">{t(isLink?'noLinkAgain':'noTokenAgain')}</p></div>
-    <Sheet hideClose panelStyle={{ maxWidth: desktop ? 480 : undefined, gap: 14, paddingTop: 10, paddingBottom: 'calc(40px + env(safe-area-inset-bottom))' }} open={leaving} onClose={() => setLeaving(false)} label={t(isLink?'noLinkAgain':'noTokenAgain')}>
-      <h2 className="text-sheet-head">{t(isLink?'noLinkAgain':'noTokenAgain')}</h2>
+    <div className="mt-auto px-inset pt-6 pb-[calc(34px+env(safe-area-inset-bottom))]"><Button variant="secondary" style={{ borderColor: 'var(--color-text)', borderWidth: 1.5, height: 50, borderRadius: 14 }} onClick={() => isLink || copied ? leave() : setLeaving(true)}>{t('done')}</Button><p className="mt-4 text-center text-[13px] font-semibold">{t(isLink?'noLinkAgain':'noTokenAgain')}</p></div>
+    {!isLink&&<Sheet hideClose panelStyle={{ maxWidth: desktop ? 480 : undefined, gap: 14, paddingTop: 10, paddingBottom: 'calc(40px + env(safe-area-inset-bottom))' }} open={leaving} onClose={() => setLeaving(false)} label={t('noTokenAgain')}>
+      <h2 className="text-sheet-head">{t('noTokenAgain')}</h2>
       <Button onClick={leave}>{t('leave')}</Button><Button variant="secondary" onClick={() => setLeaving(false)}>{t('stay')}</Button>
-    </Sheet>
+    </Sheet>}
   </main>;
 }
