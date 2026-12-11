@@ -1,3 +1,4 @@
+import {createClient} from '@/lib/supabase/server';
 import {withSharedReturn} from '@/lib/auth/shared-return';
 import LegalLinks from '@/components/legal/LegalLinks';
 import {cache,Suspense} from 'react';
@@ -29,15 +30,18 @@ export async function generateMetadata({params}:{params:Promise<{secret:string}>
 export default function LinkMealPage({params}:{params:Promise<{secret:string}>}){return <Suspense fallback={null}><LinkMealLoaded params={params}/></Suspense>;}
 async function LinkMealLoaded({params}:{params:Promise<{secret:string}>}){
  await connection();const {secret}=await params,meal=await mealForRender(secret);if(!meal)notFound();
+ const viewer=await (await createClient(AbortSignal.timeout(8000))).auth.getUser();
+ if(viewer.error&&viewer.error.name!=='AuthSessionMissingError')throw new Error('Shared viewer unavailable');
+ const joined=Boolean(viewer.data.user&&viewer.data.user.is_anonymous!==true);
  const locale=await getLocale() as Locale,t=await getTranslations('card'),tn=await getTranslations('nutrition'),social=await getTranslations('social');
  const card=cardDataFromRow({items:meal.items,eaten_at:meal.eaten_at},locale,{t,tn});
  return <main className="mx-auto flex min-h-dvh w-full max-w-phone flex-col bg-surface desktop:max-w-[640px]">
  <header className="flex min-h-top-safe items-center px-inset text-title">{APP_NAME}</header>
- {meal.show_name&&meal.handle&&<div className="flex min-h-[52px] items-center gap-3 px-inset">{meal.avatar_url&&<img src={meal.avatar_url} alt="" width={32} height={32} className="rounded-circle"/>}<span>{social('sharedMealByHandle',{handle:meal.handle})}</span></div>}
+ {meal.show_name&&meal.handle&&<div className="flex min-h-[52px] items-center gap-3 px-inset">{meal.avatar_url&&<img src={meal.avatar_url} alt="" width={32} height={32} className="rounded-circle"/>}<a href={'/people/'+encodeURIComponent(meal.handle)} style={{color:'inherit',textDecoration:'none',font:'inherit'}} className="focus-visible:outline-2 focus-visible:outline-offset-2">{social('sharedMealByHandle',{handle:meal.handle})}</a></div>}
  <h1 className="px-inset py-3 text-title">{mealTitle(meal)}</h1>
  {meal.photos.map((photo,index)=><img key={index} src={'/s/'+secret+'/photo/'+index} alt="" width={photo.width??1200} height={photo.height??900} className="h-auto w-full"/>)}
  <ResultsCard data={card} locale={locale} t={t} tn={tn} size={390}/>
- <div className="p-screen-x"><a href={withSharedReturn('/sign-up','/s/'+secret)} className="flex min-h-tap items-center justify-center rounded-field bg-text px-6 font-semibold text-surface">{social('joinToFollow')}</a></div>
+ {!joined&&<div className="p-screen-x"><a href={withSharedReturn('/sign-up','/s/'+secret)} className="flex min-h-tap items-center justify-center rounded-field bg-text px-6 font-semibold text-surface">{social('joinToFollow')}</a></div>}
  <footer><LegalLinks/></footer>
  </main>;
 }
