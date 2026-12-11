@@ -33,10 +33,10 @@ test('a structural mutation remains authoritative when readiness arrives before 
  assert.deepEqual(Array.from(p.render(refreshed).props.posts,post=>post.id),['3']);
 });
 
-async function serverGrid(initialPage){
+async function serverGrid(initialPage,displayName=null){
  const component='profile-grid',jsx=(type,props,key)=>({type,props,key}),exports={};
- const defaults=new Set(['@/components/social/SocialSettings','@/components/social/NotificationBell','@/components/support/FreezeReport','@/components/i18n/LanguageSetting','@/components/i18n/StrictIntlProvider','@/components/PostOpenFrame','next/link','@/components/SavedMealsButton','./IdentifyProviderSwitch','./CameraModeSwitch','@/components/DesktopWorkspace','@/components/PostDetail','@/components/ConnectAgentRow','@/components/ProfileAvatarControl']);
- const db={async rpc(name){if(name==='social_counts')return{data:[{meals:42,followers:0,following:0}],error:null};if(name==='social_connections')return{data:[],error:null};throw Error(name);},from(table){assert.equal(table,'profiles');return{select(){return this;},eq(){return this;},async single(){return{data:{handle:'owner',display_name:null},error:null};}};}};
+ const defaults=new Set(['@/components/social/SocialSettings','@/components/social/NotificationBell','@/components/support/FreezeReport','@/components/i18n/LanguageSetting','@/components/i18n/StrictIntlProvider','@/components/PostOpenFrame','next/link','@/components/SavedMealsButton','./IdentifyProviderSwitch','./CameraModeSwitch','@/components/DesktopWorkspace','@/components/PostDetail','@/components/ConnectAgentRow','@/components/ProfileIdentity']);
+ const db={async rpc(name){if(name==='social_counts')return{data:[{meals:42,followers:0,following:0}],error:null};if(name==='social_connections')return{data:[],error:null};throw Error(name);},from(table){assert.equal(table,'profiles');return{select(){return this;},eq(){return this;},async single(){return{data:{handle:'owner',display_name:displayName},error:null};}};}};
  const deps={
   'react':{Suspense:'suspense'},'react/jsx-runtime':{jsx,jsxs:jsx},
   'next-intl/server':{getLocale:async()=>'en',getTimeZone:async()=>'UTC',getMessages:async()=>({language:{},support:{},postMenu:{}}),getTranslations:async()=>key=>key},
@@ -47,9 +47,9 @@ async function serverGrid(initialPage){
  };
  const code=ts.transpileModule(readFileSync(new URL('../src/app/(tabs)/profile/page.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
  vm.runInNewContext(code,{exports,require(name){if(defaults.has(name))return{default:name};assert.ok(name in deps,name);return deps[name];}});
- const tree=await exports.default({searchParams:Promise.resolve({})}),matches=[],settings=[],mains=[];
- const visit=node=>{if(!node||typeof node!=='object')return;if(Array.isArray(node)){node.forEach(visit);return;}if(node.type===component)matches.push(node);if(node.type==='@/components/social/SocialSettings')settings.push(node);if(node.type==='main')mains.push(node);visit(node.props?.children);};visit(tree);
- assert.equal(matches.length,1);assert.equal(settings.length,1);return{...matches[0],settings:settings[0],main:mains[0]};
+ const tree=await exports.default({searchParams:Promise.resolve({})}),matches=[],settings=[],mains=[],identities=[];let gridInsideIdentity=false,settingsSection;
+ const visit=(node,insideIdentity=false)=>{if(!node||typeof node!=='object')return;if(Array.isArray(node)){node.forEach(child=>visit(child,insideIdentity));return;}if(node.type===component){matches.push(node);gridInsideIdentity=insideIdentity;}if(node.type==='@/components/ProfileIdentity')identities.push(node);if(node.type==='@/components/social/SocialSettings')settings.push(node);if(node.type==='main')mains.push(node);if(node.type==='section'&&node.props.id==='profile-settings')settingsSection=node;visit(node.props?.children,insideIdentity||node.type==='@/components/ProfileIdentity');};visit(tree);
+ assert.equal(matches.length,1);assert.equal(settings.length,1);assert.equal(identities.length,1);return{...matches[0],settings:settings[0],main:mains[0],identity:identities[0],gridInsideIdentity,settingsSection};
 }
 
 test('the server page retains the same ProfileGrid identity when a first-page tile becomes ready',async()=>{
@@ -164,10 +164,10 @@ test('id-only mutation receives its emitter-owned SSR seed and does not leave re
  p.intersect();assert.equal(p.requests.at(-1).url,'/api/profile/posts?cursor=fresh-cursor');assert.equal(p.refreshes,0);
 });
 
-test('integrated Profile renders one paged main grid after settings and keeps full owner count independent from page and ready counts',async()=>{
+test('drawn Profile renders identity then one paged grid then existing settings, with full owner count independent from page and ready counts',async()=>{
  const page={posts:[{id:'first'}],next:'more'},rendered=await serverGrid(page);
  assert.equal(rendered.props.initialPage,page);assert.equal(rendered.settings.props.mealCount,37);
- const siblings=rendered.main.props.children;assert.ok(siblings.indexOf(rendered.settings)<siblings.findIndex(n=>n?.type==='profile-grid'));
+ const siblings=rendered.main.props.children,identityIndex=siblings.indexOf(rendered.identity),gridIndex=siblings.findIndex(n=>n?.type==='profile-grid'),settingsIndex=siblings.indexOf(rendered.settingsSection);assert.ok(identityIndex>=0&&gridIndex>identityIndex&&settingsIndex>gridIndex,'Round19 keeps prompt/edit and grid contiguous, with existing settings below');assert.ok(rendered.settingsSection.props.children.includes(rendered.settings));
  assert.equal(siblings.filter(n=>n?.type==='profile-grid').length,1);
 });
 
@@ -189,4 +189,11 @@ test('discarding a page on an SSR seed change does not strand a valid deep tile 
  const seed={...first,posts:[...first.posts]};p.render(seed);p.render(seed);assert.equal(oldPage.options.signal.aborted,true);
  await p.reply(tile,{post:{id:'2',status:'ready',items:[{name:'complete'}]}});await p.reply(oldPage,{posts:[{id:'stale'}],next:null});
  const node=p.render(seed);assert.deepEqual(Array.from(node.props.posts,post=>post.id),['1','2']);assert.equal(node.props.posts[1].items[0].name,'complete');
+});
+
+test('saving a drawn profile name remounts only identity, preserving loaded grid and settings identities',async()=>{
+ const first={posts:[{id:'1',status:'ready'}],next:'cursor1'};
+ const before=await serverGrid(first),after=await serverGrid(first,'Rajesh Taneja');
+ assert.equal(before.identity.props.initialName,null);assert.equal(after.identity.props.initialName,'Rajesh Taneja');assert.equal(after.identity.props.handle,'owner');assert.notEqual(before.identity.key,after.identity.key);
+ assert.equal(before.gridInsideIdentity,false);assert.equal(after.gridInsideIdentity,false,'a name change must not remount the grid through its keyed parent');assert.equal(before.type,after.type);assert.equal(before.key,after.key);assert.equal(before.settings.type,after.settings.type);assert.equal(before.settings.key,after.settings.key);
 });
