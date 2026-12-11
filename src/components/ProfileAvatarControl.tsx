@@ -18,10 +18,14 @@ export default function ProfileAvatarControl({
   userId,
   handle,
   initialMediaId,
+  variant='header',
+  onIdentityChange,
 }: {
   userId: string;
   handle: string;
   initialMediaId: string | null;
+  variant?: 'header'|'editor';
+  onIdentityChange?: (mediaId:string|null)=>void;
 }) {
   const ready=useSyncExternalStore(subscribeReady,clientReady,serverReady);
   const apiError=useApiFailureText();
@@ -36,6 +40,7 @@ export default function ProfileAvatarControl({
 
   const notify = (next: string | null) => {
     setMediaId(next);
+    onIdentityChange?.(next);
     window.dispatchEvent(new CustomEvent('profile-identity-changed', {detail: {avatarMediaId: next}}));
   };
 
@@ -82,6 +87,7 @@ export default function ProfileAvatarControl({
 
   return (
     <>
+      {variant==='editor'?<button type="button" disabled={busy||!ready} onClick={()=>{setError('');setMenu(true);}} className="flex flex-col items-center gap-4 disabled:opacity-50"><Avatar userId={userId} mediaId={mediaId} handle={handle} sizePx={84} emptyPlaceholder textClassName="text-[32px] font-semibold"/><span className="text-[15px] font-semibold">{t('changePhoto')}</span></button>:<>
       <button
         type="button"
         aria-label={t('picture')}
@@ -100,6 +106,7 @@ export default function ProfileAvatarControl({
       >
         <Avatar userId={userId} mediaId={mediaId} handle={handle} sizePx={88} textClassName="text-[32px] font-semibold" /><span className="absolute -bottom-0.5 -right-0.5 flex size-[30px] items-center justify-center rounded-circle border-2 border-surface bg-text text-white"><Icon name="camera" size={15}/></span>
       </button>
+      </>}
       <input ref={galleryRef} type="file" accept="image/*" className="hidden" onChange={onPick} />
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPick} />
       <Sheet open={menu} onClose={()=>{if(!busy){setError('');setMenu(false);}}} label={t('picture')} hideClose modal panelStyle={{paddingTop:12,paddingBottom:34}}>
