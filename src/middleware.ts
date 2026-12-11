@@ -117,6 +117,11 @@ export async function middleware(request: NextRequest) {
     if(isLocale(publicLocale))response.cookies.set('lang',publicLocale,{path:'/',sameSite:'lax',secure:request.nextUrl.protocol==='https:'});
     return session.apply(response);
   }
+  // Before anonymous admission is released, the existing first-meal CTA joins
+  // through signup. Keep verified signed-in users on the capture route.
+  if(!userId&&pathname==='/first-meal'){
+    return session.apply(NextResponse.redirect(new URL(withSharedReturn('/sign-up',pathname),request.url)));
+  }
   if (!userId && PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
     const welcome=new URL(withSharedReturn("/welcome",pathname),request.url);
     if(isLocale(publicLocale))welcome.searchParams.set('lang',publicLocale);
