@@ -1,0 +1,17 @@
+{
+  "title":"MY FOOD AI /api",
+  "curl":"$ curl",
+  "index":"Reference index",
+  "plainText":"[ plain text ]",
+  "headingPrefix":"## ",
+  "token":"token",
+  "call":"call",
+  "body":"body",
+  "run":"[ run ]",
+  "answer":"answer",
+  "http":" · HTTP ",
+  "tools/list":"tools/list",
+  "list_meals":"list_meals",
+  "get_meal":"get_meal",
+  "failed":"The call could not be completed. Check the token and read-call body."
+}

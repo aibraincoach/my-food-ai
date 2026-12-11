@@ -2,7 +2,7 @@ import {AGENT_TOOLS} from './mcp-tools';
 import {AGENT_HTTP} from './ops';
 import {AGENT_LIMITS} from './contract';
 type Schema={type?:string;properties?:Record<string,unknown>;required?:string[];additionalProperties?:boolean};
-const errorDescriptions:Record<number,string>={400:'Invalid request.',401:'Missing, invalid or revoked token.',404:'Meal not found for this token owner.',413:'Request body exceeds '+AGENT_LIMITS.bodyBytes+' bytes.',429:'Token call limit reached ('+AGENT_LIMITS.callsPerMinute+' calls per minute).',500:'Unexpected server failure.',503:'Service unavailable.'};
+const errorDescriptions:Record<number,string>={400:'Invalid request.',401:'Missing, invalid or revoked token.',403:'Read-only key cannot write meals.',404:'Meal not found for this token owner.',413:'Request body exceeds '+AGENT_LIMITS.bodyBytes+' bytes.',429:'Token call limit reached ('+AGENT_LIMITS.callsPerMinute+' calls per minute).',500:'Unexpected server failure.',503:'Service unavailable.'};
 const response=(description:string,schema:Record<string,unknown>)=>({description,content:{'application/json':{schema}}});
 /** Public metadata only. It reads the same tool fields and HTTP operation contract as the handlers. */
 export function agentOpenApi(origin:string){
