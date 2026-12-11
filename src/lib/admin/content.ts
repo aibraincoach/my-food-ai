@@ -1,4 +1,5 @@
 import 'server-only';
+import {validAdminOpenNonce} from './page-audit';
 import {notFound} from 'next/navigation';
 import {getLocale} from 'next-intl/server';
 import {projectConsolePerson} from './console';
@@ -10,9 +11,10 @@ import {nutritionTranslator} from '@/i18n/nutrition';
 import {serviceMediaStore} from '@/lib/media/store/supabase-server';
 import {adminUuid,record,list,projectAdminPost,projectAdminComment,projectAdminAudit} from './content-projection';
 
-export async function readAdminContent(surface:'person'|'feed'|'meal'|'comments',target:string,before:string|null,signal:AbortSignal){
+export async function readAdminContent(surface:'person'|'feed'|'meal'|'comments',target:string,before:string|null,signal:AbortSignal,pageNonce?:string){
+ if(pageNonce!==undefined&&!validAdminOpenNonce(pageNonce))notFound();
  const {user}=await requireOwner(signal);if(!adminUuid(target))notFound();const cursor=before?parseFeedCursor(before):null,db=createAdminClient(signal);
- const{data,error}=await db.rpc('admin_read_content',{p_actor:user.id,p_surface:surface,p_target:surface==='person'||surface==='feed'?target:null,p_post:surface==='meal'||surface==='comments'?target:null,p_before:cursor?.eaten_at??null,p_before_id:cursor?.id??null,p_limit:12});
+ const{data,error}=await db.rpc('admin_read_content',{p_actor:user.id,p_surface:surface,p_target:surface==='person'||surface==='feed'?target:null,p_post:surface==='meal'||surface==='comments'?target:null,p_before:cursor?.eaten_at??null,p_before_id:cursor?.id??null,p_limit:12,p_request_nonce:pageNonce??null});
  if(error||!data)notFound();const raw=record(data);
  if(surface==='comments'){
   const locale=await getLocale(),t=nutritionTranslator(locale==='ja'?'ja':'en');const rows=list(raw.comments,13),page=rows.slice(0,12).map(c=>projectAdminComment(c,value=>formatCommentMessage(value,t,locale==='ja'?'ja':'en'))),last=page.at(-1);

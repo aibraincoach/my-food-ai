@@ -1,7 +1,7 @@
 import {personStatusResponse} from '@/lib/auth/person-status';
 import {sharedReturnTo,withSharedReturn} from '@/lib/auth/shared-return';
 import {createAdminClient} from '@/lib/supabase/admin';
-import {auditAdminPage} from '@/lib/admin/page-audit';
+import {auditAdminPage,ADMIN_OPEN_HEADER} from '@/lib/admin/page-audit';
 import {abortSignals} from '@/lib/cancellation';
 import {readLinkMeal} from '@/lib/sharing/link-read';
 import {LINK_HEADERS,linkFailure,shareSecretHash} from '@/lib/sharing/capability';
@@ -18,6 +18,7 @@ import { sessionCookieBridge } from "@/lib/auth/session-cookies";
 const PROTECTED = ["/first-meal", "/", "/search", "/days", "/profile", "/posts", "/social", "/notifications", "/people"];
 
 export async function middleware(request: NextRequest) {
+  request.headers.delete(ADMIN_OPEN_HEADER);
   if(request.method==='GET'&&request.nextUrl.searchParams.has('s')){
     const {attributionLanding}=await import('@/lib/sharing/attribution-landing');
     const landing=await attributionLanding(request);if(landing)return landing;
@@ -98,10 +99,13 @@ export async function middleware(request: NextRequest) {
     if(!allowed)return adminNotFoundResponse(session.response);
     const scope=abortSignals.scope([request.signal],8000);
     try{
-      // These pages audit their complete private projection atomically in the serving RPC.
       const personLook=/^\/admin\/people\/[^/]+(?:\/feed)?\/?$/.test(pathname);
       if(personLook&&request.headers.get('Next-Router-Prefetch'))return adminNotFoundResponse(session.response);
-      if(!personLook&&!await auditAdminPage(userId!,pathname,args=>Promise.resolve(createAdminClient(scope.signal).rpc('admin_begin_view',args))))return adminNotFoundResponse(session.response);
+      const openNonce=crypto.randomUUID();
+      if(!await auditAdminPage(userId!,pathname,args=>Promise.resolve(createAdminClient(scope.signal).rpc('admin_record_open',args)),openNonce))return adminNotFoundResponse(session.response);
+      // Bind only the freshly audited request; never forward a caller's nonce.
+      request.headers.set(ADMIN_OPEN_HEADER,openNonce);
+      session.refreshRequestHeaders();
     }finally{scope.abort();scope.dispose();}
     session.response.headers.set('Cache-Control','private, no-store');
     session.response.headers.set('X-Robots-Tag','noindex, nofollow');

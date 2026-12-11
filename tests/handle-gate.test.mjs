@@ -1,3 +1,4 @@
+import{sharedReturnTo,withSharedReturn}from'../src/lib/auth/shared-return.ts';
 import vm from 'node:vm';import ts from 'typescript';import {readFileSync} from 'node:fs';import {NextResponse} from 'next/server.js';import {adminRequestAllowed,adminNotFoundResponse} from '../src/lib/auth/admin-access.ts';
 import {abortSignals} from '../src/lib/cancellation.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import{NextRequest}from'next/server.js';import{middleware,config}from'../src/middleware.ts';import{unstable_doesMiddlewareMatch}from'next/experimental/testing/server.js';
@@ -9,9 +10,11 @@ for(const path of ['/','/search','/days/2026-11-20','/profile','/profile/agents'
 async function deniedAdminVm(profile,path,headers){
  let reads=0;const privileged={admin:0,audit:0},exports={};
  const deps={
+  '@/lib/auth/shared-return':{sharedReturnTo,withSharedReturn},
+  '@/lib/auth/person-status':{personStatusResponse:()=>assert.fail('Denied admin must not enter ordinary status routing')},
   '@/lib/cancellation':{abortSignals},
   '@/lib/supabase/admin':{createAdminClient:()=>{privileged.admin++;assert.fail('Denied admin must not construct privileged client');}},
-  '@/lib/admin/page-audit':{auditAdminPage:()=>{privileged.audit++;assert.fail('Denied admin must not audit a private view');}},
+  '@/lib/admin/page-audit':{ADMIN_OPEN_HEADER:'x-mfa-admin-open',auditAdminPage:()=>{privileged.audit++;assert.fail('Denied admin must not audit a private view');}},
   '@/lib/sharing/link-read':{readLinkMeal:()=>assert.fail('Admin denial must not read sharing')},
   '@/lib/sharing/capability':{},'@/i18n/locales':{isLocale:()=>false},
   '@/lib/auth/verified-cookie':{verifiedUserCookie:()=>({name:'fixture',value:'fixture',options:{}})},

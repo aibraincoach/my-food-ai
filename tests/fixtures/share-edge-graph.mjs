@@ -38,7 +38,7 @@ export function sharingGraph({runtime='Edge',environment={},failure=null,rpcStat
  const middleware=load('src/middleware.ts',{
   '@/lib/auth/shared-return':sharedReturn,
   '@/lib/supabase/admin':{createAdminClient:()=>{middlewarePrivileged.admin++;throw Error('Capability middleware must not construct an admin audit client');}},
-  '@/lib/admin/page-audit':{auditAdminPage:()=>{middlewarePrivileged.audit++;throw Error('Capability middleware must not audit an admin view');}},
+  '@/lib/admin/page-audit':{ADMIN_OPEN_HEADER:'x-mfa-admin-open',auditAdminPage:()=>{middlewarePrivileged.audit++;throw Error('Capability middleware must not audit an admin view');}},
   '@/lib/cancellation':cancellation,'@/lib/sharing/link-read':read,'@/lib/sharing/capability':capability,
   '@/lib/auth/person-status':{personStatusResponse:forbidden},
   '@/i18n/locales':{isLocale:()=>false},'@/lib/auth/verified-cookie':{verifiedUserCookie:forbidden},

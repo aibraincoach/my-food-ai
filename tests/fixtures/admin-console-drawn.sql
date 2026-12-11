@@ -2,7 +2,7 @@
 begin;
 set local lock_timeout='1s';set local statement_timeout='5s';
 do $test$
-declare adm uuid:=gen_random_uuid();person uuid:=gen_random_uuid();other uuid:=gen_random_uuid();meal uuid:=gen_random_uuid();comment uuid:=gen_random_uuid();data jsonb;n bigint;before_state jsonb;after_state jsonb;
+declare adm uuid:=gen_random_uuid();person uuid:=gen_random_uuid();other uuid:=gen_random_uuid();meal uuid:=gen_random_uuid();comment uuid:=gen_random_uuid();data jsonb;n bigint;feed_before bigint;before_state jsonb;after_state jsonb;
 begin
  insert into auth.users(id,email,created_at,last_sign_in_at)values(adm,'admin-'||adm||'@example.invalid',now(),now()),(person,'literal%_'||person||'@example.invalid',now(),now()),(other,'other-'||other||'@example.invalid',now()-interval '2 days',null);
  insert into public.profiles(id,handle,role)values(adm,'adm-'||adm,'admin'),(person,'person-'||person,'user'),(other,'other-'||other,'user');
@@ -43,6 +43,7 @@ begin
  insert into public.follows(follower_id,followee_id,status)values(other,person,'pending');
  select jsonb_build_object('profiles',(select jsonb_agg(to_jsonb(p)order by id)from public.profiles p where id in(person,other)), 'follows',(select jsonb_agg(to_jsonb(f)order by follower_id,followee_id)from public.follows f where follower_id=person or followee_id=person))into before_state;
  select count(*)into n from public.admin_content_audit;
+ select count(*)into feed_before from public.admin_content_audit where actor_id=adm and surface='feed';
  execute 'set local role service_role';
  perform public.admin_read_content(adm,'feed',person);
  data:=public.admin_console_access(adm);
@@ -55,7 +56,8 @@ begin
  begin update public.admin_content_audit set surface='feed';raise exception 'Service audit update allowed';exception when insufficient_privilege then null;end;
  begin delete from public.admin_content_audit;raise exception 'Service audit delete allowed';exception when insufficient_privilege then null;end;
  execute 'reset role';
- if(select count(*)from public.admin_content_audit)<>n+1 then raise exception 'Feed open must audit exactly once';end if;
+ if(select count(*)from public.admin_content_audit)<>n+3 then raise exception 'Feed, Access and Audit must each audit once';end if;
+ if(select count(*)from public.admin_content_audit where actor_id=adm and surface='feed')<>feed_before+1 then raise exception 'Feed open must audit exactly once';end if;
  select jsonb_build_object('profiles',(select jsonb_agg(to_jsonb(p)order by id)from public.profiles p where id in(person,other)), 'follows',(select jsonb_agg(to_jsonb(f)order by follower_id,followee_id)from public.follows f where follower_id=person or followee_id=person))into after_state;
  if before_state is distinct from after_state or(select count(*)from public.follows where followee_id=person and status='pending')<>1 then raise exception 'Feed look changed seen/follow/notification state';end if;
  execute 'set local role authenticated';

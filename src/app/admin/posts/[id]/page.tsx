@@ -1,3 +1,4 @@
+import {requireAdminPageOpen} from '@/lib/admin/page-open';
 import {createAdminClient} from '@/lib/supabase/admin';
 import {getTranslations,getLocale} from 'next-intl/server';
 import {formatNumber} from '@/i18n/format';
@@ -19,7 +20,7 @@ async function PostTraceContent({ params }: { params: Promise<{ id: string }> })
   const t=await getTranslations('admin'),locale=await getLocale();
   const number=(value:number|null)=>value===null?'—':formatNumber(locale,value,{useGrouping:false});
   await connection();
-  await requireOwner();
+  await requireOwner();await requireAdminPageOpen();
   const client=createAdminClient();
   const { id } = await params;
   if (!isUuid(id)) notFound();

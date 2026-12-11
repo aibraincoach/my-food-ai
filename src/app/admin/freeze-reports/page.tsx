@@ -1,3 +1,4 @@
+import {requireAdminPageOpen} from '@/lib/admin/page-open';
 import {Suspense} from 'react';
 import Link from 'next/link';
 import {connection} from 'next/server';
@@ -8,7 +9,7 @@ import {eventLabel,permissionKey} from '@/lib/diagnostics/labels';
 import type {DiagnosticEvent} from '@/lib/diagnostics/schema';
 export default function FreezeReports(){return <Suspense fallback={null}><Reports/></Suspense>;}
 async function Reports(){
- await connection();await requireOwner();
+ await connection();await requireOwner();await requireAdminPageOpen();
  const {data:reports,error:readError}=await createAdminClient().from('freeze_reports').select('id,user_id,created_at,events,user_agent,build,camera_permission').order('created_at',{ascending:false}).limit(50);
  if(readError)throw new Error('Freeze reports could not be read');
  const t=await getTranslations('support'),format=await getFormatter();

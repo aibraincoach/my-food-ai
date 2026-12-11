@@ -80,7 +80,7 @@ test('public auth pages ignore forged canonical path without doing Auth work',as
   const deps={
    '@/lib/auth/person-status':{personStatusResponse:()=>assert.fail('Public auth must not render person status')},
    '@/lib/supabase/admin':{createAdminClient:()=>{privileged.admin++;assert.fail('Public auth must not construct privileged admin');}},
-   '@/lib/admin/page-audit':{auditAdminPage:()=>{privileged.audit++;assert.fail('Public auth must not audit an admin view');}},
+   '@/lib/admin/page-audit':{ADMIN_OPEN_HEADER:'x-mfa-admin-open',auditAdminPage:()=>{privileged.audit++;assert.fail('Public auth must not audit an admin view');}},
    '@/lib/sharing/link-read':{readLinkMeal:()=>assert.fail('Public auth must not read sharing')},
    '@/lib/sharing/capability':{shareSecretHash:()=>assert.fail('Public auth must not hash sharing'),linkFailure:()=>assert.fail('Public auth must not fail sharing'),LINK_HEADERS:{}},
    '@/i18n/locales':{isLocale:value=>['en','ja'].includes(value)},
@@ -137,7 +137,7 @@ test('private sharing middleware takes lookup status and forwards only a checked
   vm.runInNewContext(source,{exports,Headers,URL,Response,require(name){if(name==='@/lib/auth/shared-return')return sharedReturn;if(name==='@/lib/cancellation')return cancellationModule;
    if(name==='@/lib/auth/person-status')return{personStatusResponse:()=>assert.fail('Capability lookup must not render person status')};
    if(name==='@/lib/supabase/admin')return{createAdminClient:()=>{privileged.admin++;assert.fail('Sharing middleware must not construct privileged admin');}};
-   if(name==='@/lib/admin/page-audit')return{auditAdminPage:()=>{privileged.audit++;assert.fail('Sharing middleware must not audit an admin view');}};
+   if(name==='@/lib/admin/page-audit')return{ADMIN_OPEN_HEADER:'x-mfa-admin-open',auditAdminPage:()=>{privileged.audit++;assert.fail('Sharing middleware must not audit an admin view');}};
    if(name==='@/lib/sharing/link-read')return{readLinkMeal:async(got,value)=>{assert.equal(got,request);assert.equal(value,secret);reads++;return{status,meal:{caption:'PRIVATE_BODY_CANARY'}};}};
    if(name==='@/lib/sharing/capability')return shareCapability;
    if(name==='@/lib/auth/verified-user-header')return{VERIFIED_USER_HEADER:'x-verified'};

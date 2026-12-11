@@ -14,6 +14,7 @@ create table public.admin_content_audit(
  surface text not null check(surface in('person','feed','meal','comments','photo','people','trace','errors','overview','reports','access','audit')),
  action text not null check(action in('view','grant','remove','designate_owner')),
  object_id uuid,
+ request_nonce uuid,
  role_before text,
  role_after text,
  viewed_at timestamptz not null default clock_timestamp()
@@ -22,6 +23,7 @@ create table public.admin_content_audit(
 alter table public.admin_content_audit enable row level security;
 revoke all on public.admin_content_audit from public,anon,authenticated,service_role;
 revoke all on sequence public.admin_content_audit_id_seq from public,anon,authenticated,service_role;
+create unique index admin_content_audit_request_nonce on public.admin_content_audit(request_nonce)where request_nonce is not null;
 create index admin_content_audit_time on public.admin_content_audit(viewed_at desc,id desc);
 create index admin_content_audit_target on public.admin_content_audit(target_id,viewed_at desc,id desc);
 create function public.protect_admin_owner()returns trigger language plpgsql set search_path=public,pg_temp as $$
@@ -56,15 +58,50 @@ declare actor_role text;begin
  if actor_role is null or(p_owner and actor_role<>'owner')or(not p_owner and actor_role not in('admin','owner'))then raise exception 'Unavailable'using errcode='42501';end if;
 end$$;
 revoke all on function public.require_admin_actor(uuid,boolean)from public,anon,authenticated,service_role;
+create function public.admin_record_open(p_actor uuid,p_target uuid,p_surface text,p_object uuid,p_request_nonce uuid)
+returns void language plpgsql security definer set search_path=public,pg_temp as $$
+declare recorded public.admin_content_audit;
+begin
+ -- Always live and locked, including the existing-nonce branch; nonce never grants a role.
+ perform public.require_admin_actor(p_actor);
+ if p_surface not in('person','feed','meal','comments','photo','people','trace','errors','overview','reports','access','audit')then
+  raise exception 'Unavailable'using errcode='22023';
+ end if;
+ if p_surface in('meal','comments','photo','trace')or(p_surface='reports'and p_object is not null)then
+  select user_id into p_target from public.posts where id=p_object and(p_surface='reports'or deleted_at is null);
+ end if;
+ if p_surface in('person','feed','meal','comments','photo','trace')and(p_target is null or not exists(select 1 from public.profiles where id=p_target))then
+  raise exception 'Unavailable'using errcode='42501';
+ end if;
+ if p_request_nonce is not null then
+  select *into recorded from public.admin_content_audit where request_nonce=p_request_nonce;
+  if found then
+   if recorded.actor_id is distinct from p_actor or recorded.target_id is distinct from p_target
+    or recorded.surface is distinct from p_surface or recorded.object_id is distinct from p_object
+    or recorded.actor_kind<>'user'or recorded.action<>'view'then
+    raise exception 'Unavailable'using errcode='22023';
+   end if;
+   return;
+  end if;
+ end if;
+ insert into public.admin_content_audit(actor_id,actor_kind,target_id,surface,action,object_id,request_nonce)
+ values(p_actor,'user',p_target,p_surface,'view',p_object,p_request_nonce)
+ on conflict(request_nonce)where request_nonce is not null do nothing;
+ -- Also validate any concurrent same-nonce insertion; never adopt mismatched context.
+ if p_request_nonce is not null then
+  select *into recorded from public.admin_content_audit where request_nonce=p_request_nonce;
+  if not found or recorded.actor_id is distinct from p_actor or recorded.target_id is distinct from p_target
+   or recorded.surface is distinct from p_surface or recorded.object_id is distinct from p_object
+   or recorded.actor_kind<>'user'or recorded.action<>'view'then
+   raise exception 'Unavailable'using errcode='22023';
+  end if;
+ end if;
+end$$;
+revoke all on function public.admin_record_open(uuid,uuid,text,uuid,uuid)from public,anon,authenticated;
+grant execute on function public.admin_record_open(uuid,uuid,text,uuid,uuid)to service_role;
 create function public.admin_begin_view(p_actor uuid,p_target uuid,p_surface text,p_object uuid default null)returns void language plpgsql security definer set search_path=public,pg_temp as $$
 begin
- perform public.require_admin_actor(p_actor);
- if p_surface not in('person','feed','meal','comments','photo','people','trace','errors','overview','reports')then raise exception 'Unavailable'using errcode='22023';end if;
- if p_surface in('meal','comments','photo','trace')or(p_surface='reports'and p_object is not null)then
-  select user_id into p_target from public.posts where id=p_object and (p_surface='reports' or deleted_at is null);
- end if;
- if p_surface in('person','feed','meal','comments','photo','trace')and(p_target is null or not exists(select 1 from public.profiles where id=p_target))then raise exception 'Unavailable'using errcode='42501';end if;
- insert into public.admin_content_audit(actor_id,actor_kind,target_id,surface,action,object_id)values(p_actor,'user',p_target,p_surface,'view',p_object);
+ perform public.admin_record_open(p_actor,p_target,p_surface,p_object,null);
 end$$;
 revoke all on function public.admin_begin_view(uuid,uuid,text,uuid)from public,anon,authenticated;
 grant execute on function public.admin_begin_view(uuid,uuid,text,uuid)to service_role;

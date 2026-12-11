@@ -27,7 +27,7 @@ test('middleware makes no photo query or HTTP image preload while preserving aut
  if(name==='@/i18n/format')return readingFormat;
 
    if(name==='@/lib/supabase/admin')return{createAdminClient:()=>{privileged.admin++;assert.fail('Home middleware must not construct privileged admin');}};
-   if(name==='@/lib/admin/page-audit')return{auditAdminPage:()=>{privileged.audit++;assert.fail('Home middleware must not audit an admin view');}};
+   if(name==='@/lib/admin/page-audit')return{ADMIN_OPEN_HEADER:'x-mfa-admin-open',auditAdminPage:()=>{privileged.audit++;assert.fail('Home middleware must not audit an admin view');}};
    if(name==='@/lib/sharing/link-read')return{readLinkMeal:()=>assert.fail('Home middleware must not read sharing')};
    if(name==='@/lib/sharing/capability')return{LINK_HEADERS:{},shareSecretHash:()=>assert.fail('Home middleware must not hash sharing'),linkFailure:()=>assert.fail('Home middleware must not fail sharing')};
    if(name==='@/i18n/locales')return{isLocale:value=>value==='en'||value==='ja'};
