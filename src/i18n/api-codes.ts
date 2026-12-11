@@ -274,7 +274,10 @@ export const API_MESSAGE_CODES = [
   "captionSaveFailed",
   "monthlyDrinksLoadFailed",
   "captureZoneRequired",
-  "lastFoodPhotoRemovalRefused"
+  "lastFoodPhotoRemovalRefused",
+  "agentReadOnly",
+  "agentAddressReadOnly",
+  "agentModeInvalid"
 ] as const;
 export type ApiMessageCode = typeof API_MESSAGE_CODES[number];
 export const FAILURE_MESSAGE_NAMESPACES = {
@@ -832,5 +835,8 @@ export const FAILURE_MESSAGE_NAMESPACES = {
   "captionSaveFailed": "api",
   "monthlyDrinksLoadFailed": "api",
   "captureZoneRequired": "api",
-  "lastFoodPhotoRemovalRefused": "api"
+  "lastFoodPhotoRemovalRefused": "api",
+  "agentReadOnly": "api",
+  "agentAddressReadOnly": "api",
+  "agentModeInvalid": "api"
 } as const;

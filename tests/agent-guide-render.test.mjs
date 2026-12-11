@@ -1,30 +1,7 @@
-import assert from 'node:assert/strict';
-import test from 'node:test';
-import {createElement} from 'react';
-import {renderToStaticMarkup} from 'react-dom/server';
-import {createRequire} from 'node:module';
-const GuideMarkdown=createRequire(import.meta.url)('../src/app/agents/guide/GuideMarkdown.tsx').default;
-import {GET} from '../src/app/agents/guide.md/route.ts';
-import {readAgentGuide} from '../src/lib/agents/guide.ts';
-test('public Markdown response is the repository source without credentials or account data',async()=>{
- const response=await GET(),source=await readAgentGuide();
- assert.equal(response.status,200);assert.match(response.headers.get('Content-Type'),/^text\/markdown/);
- assert.equal(await response.text(),source);assert.doesNotMatch(source,/mfa_live_[A-Za-z0-9]{8,}/);
-});
-test('guide renders the current Markdown as readable headings and code, with schema metadata hidden',async()=>{
- const html=renderToStaticMarkup(createElement(GuideMarkdown,{source:await readAgentGuide()}));
- for(const name of ['log_meal','list_meals','get_meal','correct_meal'])assert.ok(html.includes('>'+name+'</h2>'));
- assert.match(html,/<h1[^>]*>Connect an agent<\/h1>/);assert.match(html,/<pre[^>]*data-language="json"/);
- assert.ok(!html.includes('```'));assert.ok(!html.includes('json schema'));
- assert.doesNotMatch(html,/mfa_live_[A-Za-z0-9]{8,}/);
-});
-test('the Markdown renderer escapes raw markup and does not execute documentation',()=>{
- const html=renderToStaticMarkup(createElement(GuideMarkdown,{source:'# Safe\n\n<script>alert(1)</script>\n\n```json schema\n{"x":"<img src=x onerror=alert(1)>"}\n```\n'}));
- assert.ok(html.includes('&lt;script&gt;'));assert.ok(!html.includes('<script>'));assert.ok(!html.includes('<img'));
- assert.throws(()=>renderToStaticMarkup(createElement(GuideMarkdown,{source:'```json\nmissing end'})),/Unclosed/);
-});
-test('unsupported guide Markdown fails visibly instead of silently rendering literal syntax',()=>{
- for(const source of ['#### Unsupported heading','| A | B |','1. A numbered item','[A link](https://example.invalid)'])assert.throws(()=>renderToStaticMarkup(createElement(GuideMarkdown,{source})),/Unsupported guide markup/);
- // The same characters are valid literal text inside a fenced code example.
- assert.doesNotThrow(()=>renderToStaticMarkup(createElement(GuideMarkdown,{source:'```text\n| A | B |\n1. Literal text\n```'})));
-});
+import assert from 'node:assert/strict';import test from 'node:test';import fs from'node:fs';import vm from'node:vm';import ts from'typescript';import{createRequire}from'node:module';import{createElement}from'react';import{renderToStaticMarkup}from'react-dom/server';
+import*as reference from'../src/lib/agents/reference.ts';import{GET}from'../src/app/api.txt/route.ts';
+const require=createRequire(import.meta.url);
+function page(){const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/app/api/page.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>{if(name==='@/lib/agents/reference')return reference;if(name==='@/lib/brand')return{publicAppUrl:path=>'https://example.test'+path};if(name==='./Reference.module.css')return{default:new Proxy({},{get:(_,key)=>String(key)})};if(name==='./TryCall')return{default:()=>createElement('div',{'data-try-call':true})};if(name==='@/lib/agents/reference.en.json')return{default:require('../src/lib/agents/reference.en.json')};if(name==='react/jsx-runtime')return require(name);throw Error('Unexpected dependency '+name);}});return exports.default;}
+test('drawn reference renders eight ordered sections and terminal index with labelled phone twins',()=>{const html=renderToStaticMarkup(createElement(page()));assert.match(html,/lang="en"/);assert.match(html,/Reference index/);assert.equal((html.match(/<section /g)??[]).length,8);let at=-1;for(const section of reference.agentReference()){const next=html.indexOf('id="'+section.id+'"');assert.ok(next>at);at=next;}assert.match(html,/<th scope="col">kind/);assert.match(html,/<dt>kind<\/dt><dd>read-only link key/);assert.match(html,/data-try-call/);assert.doesNotMatch(html,/mfa_live_[A-Za-z0-9]{8,}/);});
+test('plain-text twin uses all the same sections and exact body without scripts',async()=>{const response=GET();assert.equal(response.status,200);assert.match(response.headers.get('Content-Type'),/^text\/plain/);const text=await response.text();assert.equal(text,reference.referenceText());for(const section of reference.agentReference())assert.ok(text.includes(section.title));assert.match(text,/read-only link key/);assert.match(text,/time_zone/);assert.match(text,/only list_meals\/get_meal/);assert.doesNotMatch(text,/<script|mfa_live_[A-Za-z0-9]{8,}/);});
+test('API text negotiation respects explicit preference and never treats a wildcard as plain text',()=>{for(const accept of['text/plain','text/plain;q=1,text/html;q=0.5','TEXT/PLAIN'])assert.equal(reference.wantsPlainReference(accept),true);for(const accept of[null,'*/*','text/html','text/plain;q=0','text/plain;q=bogus','text/plain;q=.5,text/html;q=1','text/plain,text/html'])assert.equal(reference.wantsPlainReference(accept),false);});
