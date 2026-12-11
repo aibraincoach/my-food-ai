@@ -1,6 +1,6 @@
 'use client';
 import {useRef,useState,useSyncExternalStore} from 'react';
-import {useTranslations} from 'next-intl';
+import {useLocale,useTranslations} from 'next-intl';
 import Link from 'next/link';
 import Avatar from '@/components/Avatar';
 import {abortSignals} from '@/lib/cancellation';
@@ -9,7 +9,7 @@ import {sharedReturnTo} from '@/lib/auth/shared-return';
 import {useDeviceTimeZone} from '@/components/LocalTime';
 import {relativeMealDays} from '@/lib/social/follow-relative';
 const subscribe=(listener:()=>void)=>{window.addEventListener('focus',listener);document.addEventListener('visibilitychange',listener);return()=>{window.removeEventListener('focus',listener);document.removeEventListener('visibilitychange',listener);};};
-function LastMealReason({value}:{value:string}){const t=useTranslations('social'),zone=useDeviceTimeZone(),days=useSyncExternalStore(subscribe,()=>relativeMealDays(value,Date.now(),zone),()=>null);return <time dateTime={value}>{days===null?'—':days===0?t('lastMealToday'):days===1?t('lastMealYesterday'):t('lastMealDays',{days})}</time>;}
+function LastMealReason({value}:{value:string}){const t=useTranslations('social'),locale=useLocale(),zone=useDeviceTimeZone(),days=useSyncExternalStore(subscribe,()=>relativeMealDays(value,Date.now(),zone,locale),()=>null);return <time dateTime={value}>{days===null?'—':days===0?t('lastMealToday'):days===1?t('lastMealYesterday'):t('lastMealDays',{days})}</time>;}
 
 export default function FollowPeople({people,destination}:{people:OnboardingPerson[];destination:string}){
  const t=useTranslations('social'),[states,setStates]=useState<Record<string,'accepted'|'pending'|null>>({}),[busy,setBusy]=useState<string|null>(null),[error,setError]=useState(false),inflight=useRef(false);
