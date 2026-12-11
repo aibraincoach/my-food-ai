@@ -18,6 +18,10 @@ import { sessionCookieBridge } from "@/lib/auth/session-cookies";
 const PROTECTED = ["/first-meal", "/", "/search", "/days", "/profile", "/posts", "/social", "/notifications", "/people"];
 
 export async function middleware(request: NextRequest) {
+  if(request.method==='GET'&&request.nextUrl.searchParams.has('s')){
+    const {attributionLanding}=await import('@/lib/sharing/attribution-landing');
+    const landing=await attributionLanding(request);if(landing)return landing;
+  }
   request.headers.delete(VERIFIED_USER_HEADER);
   request.headers.delete('x-mfa-shell-locale');
   request.headers.delete('x-mfa-link-checked');
