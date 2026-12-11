@@ -23,3 +23,15 @@ Report observed behavior and timestamps for every failure. A screen recording le
 A read-only production preflight found all three variable names the push code actually uses: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`. No values were copied. This configuration check is not delivery evidence. The wake remained enabled after the production analysis tests.
 
 Apple supports standards-based Web Push for Home Screen web apps on iOS/iPadOS 16.4 or later, with permission requested from a direct user interaction. An ordinary Safari tab is not an equivalent background-push test. [WebKit platform announcement](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
+
+## #1210: leftovers snapshot and removal (#1560)
+
+On a real phone, record a meal and a valid leftovers photo, then add an unrelated
+or unclear photo. Confirm its plain warning and unchanged prior totals. From
+the existing leftovers menu, remove that bad photo in two taps: the warning
+clears and totals stay unchanged. Add a second valid leftovers photo; verify the
+record is served minus that photo's leftovers, rather than two deductions.
+Remove it and verify the prior accepted totals return in the same request;
+remove the remaining accepted photo and verify the served totals return. Record
+EN/JA warning/menu behavior, quantities, phone/OS and timestamps. This checklist
+is pending physical-device acceptance; local fixtures do not prove it.
