@@ -33,14 +33,14 @@ test('a structural mutation remains authoritative when readiness arrives before 
  assert.deepEqual(Array.from(p.render(refreshed).props.posts,post=>post.id),['3']);
 });
 
-async function serverGrid(initialPage,displayName=null){
+async function serverGrid(initialPage,displayName=null,userId='owner'){
  const component='profile-grid',jsx=(type,props,key)=>({type,props,key}),exports={};
  const defaults=new Set(['@/components/social/SocialSettings','@/components/social/NotificationBell','@/components/support/FreezeReport','@/components/i18n/LanguageSetting','@/components/i18n/StrictIntlProvider','@/components/PostOpenFrame','next/link','@/components/SavedMealsButton','./IdentifyProviderSwitch','./CameraModeSwitch','@/components/DesktopWorkspace','@/components/PostDetail','@/components/ConnectAgentRow','@/components/ProfileIdentity']);
  const db={async rpc(name){if(name==='social_counts')return{data:[{meals:42,followers:0,following:0}],error:null};if(name==='social_connections')return{data:[],error:null};throw Error(name);},from(table){assert.equal(table,'profiles');return{select(){return this;},eq(){return this;},async single(){return{data:{handle:'owner',display_name:displayName},error:null};}};}};
  const deps={
   'react':{Suspense:'suspense'},'react/jsx-runtime':{jsx,jsxs:jsx},
   'next-intl/server':{getLocale:async()=>'en',getTimeZone:async()=>'UTC',getMessages:async()=>({language:{},support:{},postMenu:{}}),getTranslations:async()=>key=>key},
-  '@/lib/auth/verified-user':{verifiedUserId:async()=>'owner'},'@/lib/meta/open-weights':{openWeightsConfigured:()=>false},
+  '@/lib/auth/verified-user':{verifiedUserId:async()=>userId},'@/lib/meta/open-weights':{openWeightsConfigured:()=>false},
   'next/server':{connection:async()=>{}},'next/navigation':{redirect(){throw Error('unexpected redirect');}},
   '@/components/ProfileGrid':{ProfileGrid:component},'@/components/SignOutButton':{SignOutButton:'signout'},
   '@/lib/posts/grid':{getProfileGrid:async()=>initialPage,getProfileGridCount:async()=>37,gridPageKey:page=>JSON.stringify(page)},'@/lib/supabase/server':{createClient:async()=>db}
@@ -191,9 +191,16 @@ test('discarding a page on an SSR seed change does not strand a valid deep tile 
  const node=p.render(seed);assert.deepEqual(Array.from(node.props.posts,post=>post.id),['1','2']);assert.equal(node.props.posts[1].items[0].name,'complete');
 });
 
-test('saving a drawn profile name remounts only identity, preserving loaded grid and settings identities',async()=>{
+test('saving a drawn profile name preserves same-account identity, loaded grid and settings identities',async()=>{
  const first={posts:[{id:'1',status:'ready'}],next:'cursor1'};
  const before=await serverGrid(first),after=await serverGrid(first,'Rajesh Taneja');
- assert.equal(before.identity.props.initialName,null);assert.equal(after.identity.props.initialName,'Rajesh Taneja');assert.equal(after.identity.props.handle,'owner');assert.notEqual(before.identity.key,after.identity.key);
+ assert.equal(before.identity.props.initialName,null);assert.equal(after.identity.props.initialName,'Rajesh Taneja');assert.equal(after.identity.props.handle,'owner');assert.equal(before.identity.key,after.identity.key,'same-account name refresh must preserve the open editor and draft');
  assert.equal(before.gridInsideIdentity,false);assert.equal(after.gridInsideIdentity,false,'a name change must not remount the grid through its keyed parent');assert.equal(before.type,after.type);assert.equal(before.key,after.key);assert.equal(before.settings.type,after.settings.type);assert.equal(before.settings.key,after.settings.key);
+});
+
+
+test('switching the verified account changes the profile identity key',async()=>{
+ const first={posts:[{id:'1',status:'ready'}],next:'cursor1'};
+ const before=await serverGrid(first,'Same name','first-account'),after=await serverGrid(first,'Same name','second-account');
+ assert.equal(before.identity.type,after.identity.type);assert.equal(before.identity.props.initialName,after.identity.props.initialName);assert.notEqual(before.identity.key,after.identity.key,'different accounts must not share editor state');
 });
