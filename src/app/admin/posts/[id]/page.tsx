@@ -1,3 +1,5 @@
+import {requireAdminPageOpen} from '@/lib/admin/page-open';
+import {createAdminClient} from '@/lib/supabase/admin';
 import {getTranslations,getLocale} from 'next-intl/server';
 import {formatNumber} from '@/i18n/format';
 import Link from "next/link";
@@ -18,11 +20,12 @@ async function PostTraceContent({ params }: { params: Promise<{ id: string }> })
   const t=await getTranslations('admin'),locale=await getLocale();
   const number=(value:number|null)=>value===null?'—':formatNumber(locale,value,{useGrouping:false});
   await connection();
-  const {client} = await requireOwner();
+  await requireOwner();await requireAdminPageOpen();
+  const client=createAdminClient();
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  // Use the admin-select RLS policy through the session client, never a service
-  // read. Page through every call so long correction histories stay visible.
+  // Middleware recorded this view before streaming; repeat the live role check
+  // before the service read. Page through every call for the full history.
   const calls: Call[] = [];
   for (let offset = 0; ; offset += 100) {
     const { data, error } = await client.from("model_calls").select("*").eq("post_id", id)
@@ -32,7 +35,7 @@ async function PostTraceContent({ params }: { params: Promise<{ id: string }> })
     if (data.length < 100) break;
   }
   return <main className={`${font.className} mx-auto min-h-dvh w-full max-w-phone bg-surface px-screen-x py-card-gap text-detail text-text`}>
-    <Link href="/admin" className="mb-sheet-top inline-flex min-h-tap items-center text-muted">{t('backToQueue')}</Link>
+    <Link prefetch={false} href="/admin" className="mb-sheet-top inline-flex min-h-tap items-center text-muted">{t('backToQueue')}</Link>
     <h1 className="text-title">{t('modelCalls')}</h1><p className="my-sheet-top break-all text-meta text-muted">{id}</p>
     {calls.length === 0 ? <p>{t('noCalls')}</p> : <ol className="space-y-card-gap">{calls.map((call) => <li key={call.id} className="border-b border-hairline pb-card-gap">
       <h2 className="text-sheet-title">{call.kind==='mext'?t('mextCallKind'):call.kind}</h2><time dateTime={call.started_at} className="text-meta text-muted">{call.started_at}</time>

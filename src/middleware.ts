@@ -1,5 +1,7 @@
 import {personStatusResponse} from '@/lib/auth/person-status';
 import {sharedReturnTo,withSharedReturn} from '@/lib/auth/shared-return';
+import {createAdminClient} from '@/lib/supabase/admin';
+import {auditAdminPage,ADMIN_OPEN_HEADER} from '@/lib/admin/page-audit';
 import {abortSignals} from '@/lib/cancellation';
 import {readLinkMeal} from '@/lib/sharing/link-read';
 import {LINK_HEADERS,linkFailure,shareSecretHash} from '@/lib/sharing/capability';
@@ -16,6 +18,7 @@ import { sessionCookieBridge } from "@/lib/auth/session-cookies";
 const PROTECTED = ["/first-meal", "/", "/search", "/days", "/profile", "/posts", "/social", "/notifications", "/people"];
 
 export async function middleware(request: NextRequest) {
+  request.headers.delete(ADMIN_OPEN_HEADER);
   if(request.method==='GET'&&request.nextUrl.searchParams.has('s')){
     const {attributionLanding}=await import('@/lib/sharing/attribution-landing');
     const landing=await attributionLanding(request);if(landing)return landing;
@@ -78,10 +81,12 @@ export async function middleware(request: NextRequest) {
       if (error) throw error;
       profile = data;
     } catch {
+      if(pathname==='/admin'||pathname.startsWith('/admin/'))return adminNotFoundResponse(session.response);
       return session.apply(new NextResponse("Your account could not be loaded. Try again.", {
         status: 503, headers: {"Cache-Control": "private, no-store", "Content-Type": "text/plain; charset=utf-8"},
       }));
     }
+    if(!profile&&(pathname==="/admin"||pathname.startsWith("/admin/")))return adminNotFoundResponse(session.response);
     if (!profile && pathname !== "/choose-handle") {
       return session.apply(NextResponse.redirect(new URL(withSharedReturn("/choose-handle",request.nextUrl.searchParams.get("returnTo")??pathname), request.url)));
     }
@@ -98,6 +103,19 @@ export async function middleware(request: NextRequest) {
       async () => ({data: profile, error: null}),
     );
     if(!allowed)return adminNotFoundResponse(session.response);
+    const scope=abortSignals.scope([request.signal],8000);
+    try{
+      const personLook=/^\/admin\/people\/[^/]+(?:\/feed)?\/?$/.test(pathname);
+      if(personLook&&request.headers.get('Next-Router-Prefetch'))return adminNotFoundResponse(session.response);
+      const openNonce=crypto.randomUUID();
+      if(!await auditAdminPage(userId!,pathname,args=>Promise.resolve(createAdminClient(scope.signal).rpc('admin_record_open',args)),openNonce))return adminNotFoundResponse(session.response);
+      // Bind only the freshly audited request; never forward a caller's nonce.
+      request.headers.set(ADMIN_OPEN_HEADER,openNonce);
+      session.refreshRequestHeaders();
+    }finally{scope.abort();scope.dispose();}
+    session.response.headers.set('Cache-Control','private, no-store');
+    session.response.headers.set('X-Robots-Tag','noindex, nofollow');
+    session.response.headers.set('Content-Security-Policy',"frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'");
   }
   // Public shared-meal documents need a real 404 before the streaming layout.
   // Do not expose any other social route or owner editing route anonymously.

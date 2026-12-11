@@ -3,7 +3,7 @@
 begin;
 set local statement_timeout='5s';set local lock_timeout='1s';set local client_encoding='UTF8';
 do $test$
-declare u uuid:=gen_random_uuid(); manager uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); other uuid:=gen_random_uuid(); i uuid:=gen_random_uuid(); repeated uuid:=gen_random_uuid(); mext uuid:=gen_random_uuid(); missing uuid:=gen_random_uuid(); second_item uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); c2 uuid:=gen_random_uuid(); rev jsonb; rev2 jsonb; r uuid; groups jsonb; key text;
+declare u uuid:=gen_random_uuid(); manager uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); other uuid:=gen_random_uuid(); i uuid:=gen_random_uuid(); repeated uuid:=gen_random_uuid(); mext uuid:=gen_random_uuid(); missing uuid:=gen_random_uuid(); second_item uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); c2 uuid:=gen_random_uuid(); rev jsonb; rev2 jsonb; r uuid; groups jsonb; key text; audit_before bigint;
 begin
  if current_setting('server_encoding')<>'UTF8' then raise exception 'UTF8 required';end if;
  if public.meal_report_food_identity('12345',u)->>'kind'<>'usda'
@@ -36,7 +36,13 @@ begin
  or (select snapshot->>'free_queue' from public.meal_reports where id=r) is not null then raise exception 'Invented timing/queue/portion basis';end if;
  -- Editing the source record after reporting cannot regroup the earlier flag.
  update public.item_nutrition set source_ref='99999',calories=1 where post_item_id=i;
- perform set_config('request.jwt.claim.sub',manager::text,true);execute 'set local role authenticated';groups:=public.meal_report_groups(null);
+ perform set_config('request.jwt.claim.sub',manager::text,true);execute 'set local role authenticated';
+ begin perform public.meal_report_groups(null);raise exception 'Admin legacy grouping bypass';exception when sqlstate '42501' then null;end;
+ execute 'reset role';
+ select count(*) into audit_before from public.admin_content_audit;
+ execute 'set local role service_role';groups:=public.admin_report_groups(manager,null);execute 'reset role';
+ if (select count(*) from public.admin_content_audit)<>audit_before+1
+ or (select count(*) from public.admin_content_audit where actor_id=manager and target_id is null and surface='reports'and action='view'and object_id is null)<>1 then raise exception 'Food grouping projection audit mismatch';end if;
  if not exists(select 1 from jsonb_array_elements(groups) g where g->>'days'='7' and g->>'dimension'='food' and g->>'source_kind'='usda' and g->>'identity_state'='resolved' and g->>'key'='12345' and g->>'count'='3')
  or not exists(select 1 from jsonb_array_elements(groups) g where g->>'days'='30' and g->>'dimension'='food' and g->>'source_kind'='mext' and g->>'key'='12345' and g->>'count'='1')
  or not exists(select 1 from jsonb_array_elements(groups) g where g->>'dimension'='food' and g->>'identity_state'='unresolved' and g->>'key' is null and g->>'count'='1') then raise exception 'Cross-meal/namespace/unresolved grouping wrong';end if;
