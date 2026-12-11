@@ -80,3 +80,9 @@ leftovers removal. A newer rejected photo cannot replace it. Rejected-only
 photos trigger no leftovers provider replay. The complete physical photo list
 still participates in the persistence fence; selection does not hide a changed
 photo set. Receipt read failures abort the rebuild.
+
+### Decimal conservation and model-index validation
+
+The served `portion_grams` column is unconstrained SQL numeric; it has no fixed decimal scale to round to. The remainder rule subtracts the integer stored leftovers amount in base10 using the serialized served quantity, and refuses a difference that cannot round-trip through a JSON number. For example10.3g served minus10g leftover publishes0.3g consumed, not the binary floating result0.3000000000000007. The SQL writer's exact mass-conservation equality is unchanged; no tolerance or numeric truncation is introduced. Values already beyond the reader's JSON-number precision remain subject to that exact SQL fence rather than being guessed.
+
+A malformed, noninteger, unknown or repeated model item index is a retryable model-response error500 before any quantity comparison. Only an identified valid item whose remainder lies outside its served quantity produces the existing nonretryable422 photo-mismatch outcome. Existing localized failure keys and worker retry policy are unchanged. Authored decimal native controls cover both text/jsonb writers, actual unconstrained column metadata, exact decimal acceptance and unchanged rejection/rollback of raw binary drift. These added native controls have not yet run for this successor.

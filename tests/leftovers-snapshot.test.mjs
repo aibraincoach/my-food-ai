@@ -44,3 +44,22 @@ test('actual leftovers reader requires affirmative same-meal and clear-photo pro
   assert.deepEqual(await readRemainder(new Uint8Array([1]),items),[row]);
  }finally{globalThis.fetch=priorFetch;if(priorKey===undefined)delete process.env.MODEL_API_KEY;else process.env.MODEL_API_KEY=priorKey;}
 });
+test('fractional served quantities subtract in decimal without rounding SQL numeric precision',()=>{
+ const estimate={index:0,total_count:null,remaining_count:null,unit:null};
+ for(const [served,left,consumed]of[[10.3,10,.3],[10.1234567890123,10,.1234567890123],[1.0000000000000002,1,2e-16],[1.23e-5,0,1.23e-5],[10,10,0]]){
+  const result=remainderRule(served,{...estimate,remaining_grams:left});assert.equal(result.consumedGrams,consumed);assert.equal(result.consumedQuantity.grams,consumed);assert.equal(result.notEatenGrams,left);
+ }
+ assert.notEqual(10.3-10,.3,'control retains the actual IEEE drift that SQL must reject');
+ assert.throws(()=>remainderRule(1e21,{...estimate,remaining_grams:1}),/leftovers_quantity_unrepresentable/,'never round an exact decimal difference into another SQL quantity');
+});
+test('actual reader rejects malformed target indices as retryable model failures before photo quantity bounds',async()=>{
+ const {readRemainder}=await import('../src/lib/meta/remainder.ts'),{isRetriable}=await import('../src/lib/worker/errors.ts');
+ const priorFetch=globalThis.fetch,priorKey=process.env.MODEL_API_KEY;process.env.MODEL_API_KEY='fixture';
+ const items=[{index:0,name:'Toast',grams:10}],base={remaining_grams:5,total_count:null,remaining_count:null,unit:null};let rows,calls;
+ globalThis.fetch=async(input)=>{const pathname=new URL(input instanceof Request?input.url:input).pathname;if(pathname==='/rest/v1/model_calls')return new Response(null,{status:201});assert.equal(pathname,'/v1/responses');calls++;return Response.json({id:'fixture',status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify({matches_meal:true,clear_photo:true,items:rows})}]}]});};
+ try{
+  for(const index of [1,-1,.5,'0',null]){calls=0;rows=[{...base,index}];await assert.rejects(readRemainder(new Uint8Array([1]),items),error=>error.status===500&&isRetriable(error));assert.equal(calls,1);}
+  calls=0;rows=[{...base,index:0,remaining_grams:11}];await assert.rejects(readRemainder(new Uint8Array([1]),items),error=>error.status===422&&error.message==='leftovers_photo_mismatch'&&!isRetriable(error));assert.equal(calls,1);
+  calls=0;rows=[{...base,index:0,remaining_grams:5},{...base,index:0,remaining_grams:1000}];await assert.rejects(readRemainder(new Uint8Array([1]),[...items,{index:1,name:'Rice',grams:20}]),error=>error.status===500&&isRetriable(error));assert.equal(calls,1,'duplicate malformed index never becomes a photo mismatch');
+ }finally{globalThis.fetch=priorFetch;if(priorKey===undefined)delete process.env.MODEL_API_KEY;else process.env.MODEL_API_KEY=priorKey;}
+});

@@ -15,8 +15,10 @@ export async function readRemainder(photo:Uint8Array,items:RemainderInput[]):Pro
  if(!Array.isArray(rows)||rows.length!==items.length)throw new MetaApiError(500,'Not-eaten photo omitted an item.');
  const seen=new Set<number>();
  for(const row of rows){
-  if(row&&typeof row.remaining_grams==='number'&&Number.isFinite(row.remaining_grams)&&(row.remaining_grams<0||row.remaining_grams>(items.find(item=>item.index===row.index)?.grams??0)))throw new ApiError(422,'','leftovers_photo_mismatch');
-  if(!row||!Number.isInteger(row.index)||!items.some(item=>item.index===row.index)||seen.has(row.index)||typeof row.remaining_grams!=='number'||!Number.isFinite(row.remaining_grams)||row.remaining_grams<0||row.remaining_grams>(items.find(item=>item.index===row.index)?.grams??0)
+  const target=row&&Number.isInteger(row.index)?items.find(item=>item.index===row.index):undefined;
+  if(!target||seen.has(row.index))throw new MetaApiError(500,'Invalid not-eaten photo item.');
+  if(typeof row.remaining_grams==='number'&&Number.isFinite(row.remaining_grams)&&(row.remaining_grams<0||row.remaining_grams>target.grams))throw new ApiError(422,'','leftovers_photo_mismatch');
+  if(typeof row.remaining_grams!=='number'||!Number.isFinite(row.remaining_grams)
    ||!(row.total_count===null||(Number.isInteger(row.total_count)&&row.total_count>0))||!(row.remaining_count===null||(Number.isInteger(row.remaining_count)&&row.remaining_count>=0))||!(row.unit===null||(typeof row.unit==='string'&&row.unit.trim().length>0&&row.unit.length<=32))
    ||(row.total_count!==null&&row.remaining_count!==null&&row.remaining_count>row.total_count))throw new MetaApiError(500,'Invalid not-eaten photo item.');
   requireStorableLeftovers(row.remaining_grams);
