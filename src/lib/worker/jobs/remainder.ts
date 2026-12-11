@@ -1,3 +1,4 @@
+import {servedRemainderItems} from '@/lib/pipeline/served-remainder';
 import {checkWording} from '@/lib/pipeline/wording-check';
 import {parseCommentMessage,formatCommentMessage} from '@/lib/posts/comment-message';
 import { flushJobTraces } from "@/lib/trace/batch";
@@ -24,7 +25,7 @@ const remainder:JobHandler=async(admin,job)=>{
  if(!post||!photo||!isOwnedPhotoPath(photo.storage_path,post.user_id,job.post_id))throw Error('Not-eaten photo does not belong to this meal.');
  if(!post.analysis_initialized_at)throw new ApiError(503,'','The meal estimate is still being prepared.');
  const items=await getCurrentItems(admin,job.post_id,{requireNutrition:true});
- const rows=await replayRemainder(admin,photo.storage_path,items);
+ const rows=await replayRemainder(admin,photo.storage_path,items,job.post_id);
  const kcal=sumNutrition(rows.map(row=>({...row.nutrition,name:row.name}))).calories;
  const omitted=rows.some(row=>row.notEatenKcal===null)?null:rows.reduce((total,row)=>total+(row.notEatenKcal??0),0);
  const message=parseCommentMessage({code:'mealSummary',values:{kind:'leftovers',leftovers:rows.map(row=>row.notEatenQuantity),consumed:rows.map(row=>row.consumedQuantity),omitted,calories:kcal}});
@@ -34,9 +35,10 @@ const remainder:JobHandler=async(admin,job)=>{
  if(error)throw ioError('Not-eaten estimate could not be saved.',error,status);
  await markReady(job.post_id,admin,job.id);
 };
-export async function replayRemainder(admin:import('@supabase/supabase-js').SupabaseClient,storagePath:string,items:import('@/lib/nutrition/totals').CurrentItem[]){
+export async function replayRemainder(admin:import('@supabase/supabase-js').SupabaseClient,storagePath:string,items:import('@/lib/nutrition/totals').CurrentItem[],postId?:string){
  if(!items.length)throw Error('No foods were available for the not-eaten estimate.');
  if(items.some(item=>item.portion_grams==null))throw Error('A meal portion was unavailable for the not-eaten estimate.');
+ if(items.some(item=>(item.not_eaten_grams??0)>0)){if(!postId)throw Error('The served meal identity is unavailable.');items=await servedRemainderItems(admin,postId,items);}
  const {data:blob,error:downloadError}=await loadPhoto(admin, storagePath);
  if(downloadError||!blob)throw ioError('Not-eaten photo could not be opened.',downloadError);
  const estimates=await readRemainder(new Uint8Array(await blob.arrayBuffer()),items.map((item,index)=>({index,name:item.name,grams:toNumber(item.portion_grams)})));
@@ -49,8 +51,8 @@ export async function replayRemainder(admin:import('@supabase/supabase-js').Supa
   if(rule.consumedGrams===0){for(const key of NUTRIENT_KEYS)nutrition[key]=normalized[key]==null?null:0;nutrition.micronutrients=normalized.micronutrients.map(entry=>({...entry,value:entry.value==null?null:0,basis:'portion'}));}
   const ratio=toNumber(item.portion_grams)>0?rule.notEatenGrams/toNumber(item.portion_grams):0;
   const incrementKcal=rule.notEatenGrams===0?0:item.calories==null?null:toNumber(item.calories)*ratio;
-  const cumulativeKcal=((item.not_eaten_grams??0)>0&&item.not_eaten_calories==null)||incrementKcal==null?null:(item.not_eaten_calories??0)+incrementKcal;
-  return {consumedQuantity:rule.consumedQuantity,notEatenQuantity:rule.notEatenQuantity,old_id:item.id,name:item.name,portion_grams:rule.consumedGrams,portion_text:rule.consumedText,box:item.box,mask_path:item.mask_path,gtin:item.gtin??null,not_eaten_grams:(item.not_eaten_grams??0)+rule.notEatenGrams,not_eaten_calories:cumulativeKcal,count_text:item.not_eaten_grams?null:rule.countText,not_eaten_count_text:item.not_eaten_grams?`${(item.not_eaten_grams??0)+rule.notEatenGrams} g`:rule.notEatenCountText,nutrition,notEatenKcal:incrementKcal,notEatenText:rule.notEatenText,consumedText:rule.consumedText};
+  const cumulativeKcal=incrementKcal;
+  return {leftovers_snapshot:true,consumedQuantity:rule.consumedQuantity,notEatenQuantity:rule.notEatenQuantity,old_id:item.id,name:item.name,portion_grams:rule.consumedGrams,portion_text:rule.consumedText,box:item.box,mask_path:item.mask_path,gtin:item.gtin??null,not_eaten_grams:rule.notEatenGrams,not_eaten_calories:cumulativeKcal,count_text:rule.countText,not_eaten_count_text:rule.notEatenCountText,nutrition,notEatenKcal:incrementKcal,notEatenText:rule.notEatenText,consumedText:rule.consumedText};
  });
 
  return rows;

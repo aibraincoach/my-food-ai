@@ -82,6 +82,7 @@ do $test$ declare f record;mode integer;j uuid;c uuid;photo uuid;n jsonb;items j
  perform public.persist_correction(f.post_id,j,array[f.item_id],c,items,`+(structured?summary:"'Fixture summary'::text")+');':kind==='photo'?`perform public.persist_photo_correction(f.post_id,j,array[f.item_id],items,${structured?summary:"'Fixture summary'::text"},null);`:kind==='remainder'?String.raw`
  insert into public.post_media(post_id,storage_path,kind,not_eaten,position)values(f.post_id,f.owner_id||'/'||f.post_id||'/1.jpg','photo',true,1)returning id into photo;
  update public.jobs set payload=payload||jsonb_build_object('remainder_photo_id',photo)where id=j;
+ items:=jsonb_build_array((items->0)||jsonb_build_object('leftovers_snapshot',true));
  perform public.apply_post_remainder(f.post_id,j,photo,array[f.item_id],items,`+(structured?summary:"'Fixture summary'::text")+');':`perform public.persist_removed_rebuild(f.post_id,j,array[f.item_id],'{}'::uuid[],'{}'::uuid[],items,${structured?summary:"'Fixture summary'::text"});`)+String.raw`
  perform pg_temp.assert_record(f.post_id,case when mode=0 then 'Source food' when mode=1 then 'New payload food' else null end,case when mode=0 then 'SR Legacy' when mode=1 then 'Foundation' else null end);
  end loop;
