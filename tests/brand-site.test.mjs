@@ -99,7 +99,7 @@ test('public auth pages ignore forged canonical path without doing Auth work',as
 test('configured development and preview origins work only in their own environment',()=>{
  const names=['NODE_ENV','VERCEL_ENV','APP_URL','VERCEL_URL'],old=Object.fromEntries(names.map(name=>[name,process.env[name]]));
  try{
-  process.env.NODE_ENV='production';delete process.env.VERCEL_ENV;process.env.APP_URL='http://127.0.0.1:65000';process.env.VERCEL_URL='approved-preview.vercel.app';
+  process.env.NODE_ENV='production';delete process.env.VERCEL_ENV;process.env.APP_URL=SITE_URL==='http://127.0.0.1:4312'?'http://127.0.0.1:4313':'http://127.0.0.1:4312';process.env.VERCEL_URL='approved-preview.vercel.app';
   assert.equal(authRedirectOrigin(process.env.APP_URL),null);assert.equal(authRedirectOrigin('https://approved-preview.vercel.app'),null);
   process.env.NODE_ENV='development';assert.equal(authRedirectOrigin(process.env.APP_URL),process.env.APP_URL);
   process.env.NODE_ENV='production';process.env.VERCEL_ENV='preview';assert.equal(authRedirectOrigin('https://approved-preview.vercel.app'),'https://approved-preview.vercel.app');
