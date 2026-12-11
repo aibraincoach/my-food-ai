@@ -63,6 +63,7 @@ begin
  if not exists(select 1 from auth.users u join public.profiles p on p.id=u.id where u.id=p_viewer and not u.is_anonymous and p.handle is not null)then return 'pending';end if;
  select * into token from public.share_tokens where hash=p_hash and created_at>statement_timestamp()-interval '720 hours';
  if not found or token.sharer_id=p_viewer then return 'ignored';end if;
+ if not exists(select 1 from auth.users u join public.profiles p on p.id=u.id where u.id=token.sharer_id and not u.is_anonymous and p.handle is not null)then return 'ignored';end if;
  if token.target_private then
   if p_private_hash is distinct from token.link_sha256 or not exists(select 1 from public.meal_share_links l join public.posts p on p.id=l.post_id where p.id=token.target_id and p.user_id=token.sharer_id and p.deleted_at is null and p.status='ready'and l.enabled and l.show_name and l.secret_sha256=token.link_sha256)then return 'ignored';end if;
  else
