@@ -22,7 +22,7 @@ test('actual built m route handles tagged, malformed and direct unknown code wit
  try{
   for(const query of ['?s='+ 'A'.repeat(22),'?s=bad','?s='+ 'A'.repeat(22)+'&s='+ 'B'.repeat(22)]){
    const response=await fetch(origin+'/m/23456789'+query,{redirect:'manual',signal:AbortSignal.any([scope.signal,AbortSignal.timeout(8000)])});
-   ok(response.status===307,'Tagged m route did not strip before lookup');ok(response.headers.get('location')===origin+'/m/23456789','Tagged m destination changed');
+   ok(response.status===307,'Tagged m route did not strip before lookup');ok(response.headers.get('location')===new NextURL(origin+'/m/23456789').href,'Tagged m destination changed');
    const cookie=response.headers.getSetCookie().find(value=>value.startsWith('__Host-mfa-share='));
    if(query==='?s='+ 'A'.repeat(22)){ok(cookie&&cookie.startsWith('__Host-mfa-share='+hash('A'.repeat(22))+';'),'Tagged m digest missing');ok(/;\s*HttpOnly/i.test(cookie)&&/;\s*Secure/i.test(cookie)&&/;\s*SameSite=Lax/i.test(cookie),'Tagged m cookie privacy changed');}else ok(!cookie,'Malformed m tag supplied a cookie');
    ok((await textBounded(response,4096)).length===0,'Tagged m redirect acquired content');
