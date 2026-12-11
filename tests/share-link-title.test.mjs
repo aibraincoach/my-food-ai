@@ -1,9 +1,11 @@
+import {abortSignals} from '../src/lib/cancellation.ts';
 import * as sharedReturn from '../src/lib/auth/shared-return.ts';
 import {mealShareTitle} from '../src/lib/sharing/share.ts';
 import test from'node:test';import assert from'node:assert/strict';import vm from'node:vm';import{readFileSync}from'node:fs';import ts from'typescript';
 const code=ts.transpileModule(readFileSync(new URL('../src/app/s/[secret]/page.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
 const messages=Object.fromEntries(['en','ja'].map(locale=>[locale,JSON.parse(readFileSync(new URL(`../messages/${locale}.json`,import.meta.url),'utf8'))]));
 function fixture(caption,names,{locale='en',showName=false,handle=null,avatarUrl=null,user=null,authError=null,valid=true}={}){const jsx=(type,props)=>({type,props}),exports={},meal={id:'meal',caption,items:names.map(name=>({name})),photos:[],show_name:showName,handle,avatar_url:avatarUrl,eaten_at:'2026-12-06T12:00:00Z'};vm.runInNewContext(code,{exports,Request,AbortSignal,require(name){
+ if(name==='@/lib/cancellation')return{abortSignals};
  if(name==='@/lib/supabase/server')return{createClient:async signal=>{assert.ok(signal instanceof AbortSignal);return{auth:{getUser:async()=>({data:{user},error:authError})}}}};
  if(name==='@/lib/auth/shared-return')return sharedReturn;
  if(name==='@/components/legal/LegalLinks')return{default:'legal-links'};
