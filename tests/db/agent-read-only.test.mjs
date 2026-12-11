@@ -4,7 +4,7 @@ const url=process.env.TEST_SQL_DATABASE_URL??process.env.SUPABASE_DB_URL;
 function local(){assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');assert.ok(url&&['127.0.0.1','localhost','[::1]'].includes(new URL(url).hostname),'Disposable local DB only');}
 const args=()=>['-XqAt','--dbname',url,'-v','ON_ERROR_STOP=1'];
 function run(input,ok=true){local();const r=spawnSync('psql',args(),{input,encoding:'utf8',timeout:12000});assert.ifError(r.error);if(ok)assert.equal(r.status,0,r.stderr);return r;}
-const rollback=readFileSync(new URL('../../supabase/rollback/0133_agent_access_kinds.down.sql',import.meta.url),'utf8');
+const rollback=readFileSync(new URL('../../supabase/rollback/0134_agent_access_kinds.down.sql',import.meta.url),'utf8');
 const innerRollback=rollback.replace(/^begin;\n/,'').replace(/\ncommit;\n$/,'');
 const seed=String.raw`
 create function pg_temp.agent_fixture()returns table(u uuid,foreign_u uuid,rw uuid,ro uuid,p uuid,foreign_p uuid)language plpgsql as $f$
