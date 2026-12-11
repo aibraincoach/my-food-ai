@@ -116,13 +116,13 @@ test('profile avatar HTTP keeps session scope and blocks cross-account writes', 
     const firstBody = await first.json();
     assert.equal(first.status, 200, JSON.stringify(firstBody));
     assert.ok(firstBody.avatar_media_id);
-    paths.push(`${user.id}/avatar/${firstBody.avatar_media_id}/256.webp`, `${user.id}/avatar/${firstBody.avatar_media_id}/96.webp`);
+    paths.push(`${user.id}/avatar/${firstBody.avatar_media_id}/384.webp`, `${user.id}/avatar/${firstBody.avatar_media_id}/96.webp`);
 
     const beforeOther = (await admin.from('profiles').select('avatar_media_id').eq('id', other.id).single()).data?.avatar_media_id ?? null;
     const cross = await fetch(`${origin}/api/profile/avatar`, {method: 'POST', headers: {Cookie: otherCookie}, body: form()});
     assert.equal(cross.status, 200);
     const crossBody = await cross.json();
-    paths.push(`${other.id}/avatar/${crossBody.avatar_media_id}/256.webp`, `${other.id}/avatar/${crossBody.avatar_media_id}/96.webp`);
+    paths.push(`${other.id}/avatar/${crossBody.avatar_media_id}/384.webp`, `${other.id}/avatar/${crossBody.avatar_media_id}/96.webp`);
     const afterOther = (await admin.from('profiles').select('avatar_media_id').eq('id', other.id).single()).data?.avatar_media_id;
     assert.notEqual(afterOther, firstBody.avatar_media_id);
     assert.equal((await admin.from('profiles').select('avatar_media_id').eq('id', user.id).single()).data?.avatar_media_id, firstBody.avatar_media_id);

@@ -1,6 +1,8 @@
 import {checkWording} from '@/lib/pipeline/wording-check';
 import {mealSummaryMessage,formatCommentMessage,type MealSummaryMessage} from '@/lib/posts/comment-message';
-import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
+import {createMealReferenceMatcher} from '@/lib/mext/meal-match';
+import {foodSourceContext} from '@/lib/mext/context';
+import {scaleFoodReference} from '@/lib/mext/resolve';
 import {repairSavedCopy} from '@/lib/posts/saved-copy-repair';
 import {replayFoodBase} from '@/lib/worker/replay-food-base';
 import {freshRemovalAnalysisBase,readRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
@@ -19,8 +21,7 @@ import { ioError } from "@/lib/worker/errors";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { JobRow } from "@/lib/queue/claim";
 import { resolveNutritionItems } from "@/lib/fdc/resolve-items";
-import { resolveFoodMatchDetailed, traceNutritionReuse, nutritionResolutionBudget } from "@/lib/fdc/match";
-import { scaleNutrition } from "@/lib/fdc/nutrients";
+import { traceNutritionReuse, nutritionResolutionBudget } from "@/lib/fdc/match";
 import { markReady, refreshOperatorSavedMeal } from "@/lib/pipeline/persist";
 import { toNumber } from "@/lib/nutrition/totals";
 
@@ -45,13 +46,13 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
     .select("id,name,portion_grams,portion_text,supersedes,gtin,created_at").eq("post_id", job.post_id);
   if (error) throw ioError(`recompute items: ${error.message}`, error, itemsStatus);
  const resolutionBudget=nutritionResolutionBudget();
-  const {data:context,error:contextError,status:contextStatus}=await admin.from("posts").select("caption").eq("id",job.post_id).abortSignal(resolutionBudget).single();
+  const {data:context,error:contextError,status:contextStatus}=await admin.from("posts").select("caption,author_locale").eq("id",job.post_id).abortSignal(resolutionBudget).single();
   if(contextError)throw ioError("Recompute context could not be read.",contextError,resolutionBudget.aborted?503:contextStatus);
   if (items?.length) {
     const rematch=job.payload.operator==="rematch";
     const potContext={caption:context.caption??"",names:items.map(item=>item.name),items:items.map(item=>({name:item.name,portionText:item.portion_text}))};
     const { data: existing, error: nutritionError, status: nutritionStatus } = await admin.from("item_nutrition")
-      .select("post_item_id,source_ref,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,food_category").in("post_item_id", items.map((item) => item.id)).abortSignal(resolutionBudget);
+      .select("post_item_id,source_ref,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,food_category,resolution,name_ja").in("post_item_id", items.map((item) => item.id)).abortSignal(resolutionBudget);
     if (nutritionError) throw ioError(`recompute nutrition: ${nutritionError.message}`, nutritionError, nutritionStatus);
     // 11-rematch leaves unpinned supersedes null so ordinary repair cannot
     // reuse the rejected reference. Retain its historical provenance only.
@@ -63,11 +64,17 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
       historical.push(...(prior.data??[]));
     }
     const complete = new Map((existing ?? []).map((row) => [row.post_item_id,row]));
-    const matchFood=createMealFoodMatcher(admin,resolveFoodMatchDetailed,traceNutritionReuse);
+    const matchFood=createMealReferenceMatcher(admin);
     const quantities:{id:string;portion_grams:number|null;portion_text:string|null}[]=[];
     const resolved = await resolveNutritionItems(items,resolutionBudget,async (item,_index,signal) => {
-      const prior = complete.get(item.id);
-      if (prior && (!rematch||item.gtin||PACKAGE_SOURCE.test(prior.source_ref??"")) && (!nutritionUnavailable(prior)||rematch)) {
+      const stored = complete.get(item.id);
+      // The operator's UUID bridge carries only a hidden retrieval key. It is
+      // not nutrition authority, including for GTIN rows with a retained parent.
+      const hiddenOnly=rematch&&stored?.name_ja&&stored.source_ref==null&&stored.resolution==null
+        &&[stored.calories,stored.protein_g,stored.carbs_g,stored.fat_g,stored.fibre_g,stored.sugar_g,stored.sodium_mg].every(value=>value==null)
+        &&Array.isArray(stored.micronutrients)&&stored.micronutrients.length===0;
+      const prior = hiddenOnly?undefined:stored;
+      if (prior && (!rematch||item.gtin||PACKAGE_SOURCE.test(prior.source_ref??"")) && (!nutritionUnavailable(prior)||rematch||/^mext:\d{5}$/.test(prior.source_ref??''))) {
         await traceNutritionReuse(item.name,prior,"existing_item",item.id);
         return null;
       }
@@ -82,14 +89,14 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
       if(excluded){
         const candidates=historical.filter(row=>row.name===item.name&&row.portion_text===item.portion_text&&(row.portion_grams==null?item.portion_grams==null:item.portion_grams!=null&&Number(row.portion_grams)===Number(item.portion_grams))).flatMap(row=>Array.isArray(row.item_nutrition)?row.item_nutrition:[row.item_nutrition]).filter(Boolean);
         const original=prior??(candidates.length===1?candidates[0]:candidates.length?{source_ref:null,candidates}:null);
-        return{post_item_id:item.id,...sharedNutrition(sharedPotKind(item.name)!,original),portion_grams:portion.grams};
+        return{post_item_id:item.id,...sharedNutrition(sharedPotKind(item.name)!,original),...(stored?.name_ja?{name_ja:stored.name_ja}:{}),portion_grams:portion.grams};
       }
-      const match = await matchFood(item.name,context.caption??"",signal,{approximate:true,allowVolume:photoDrinkVolume(item.portion_text)!==null,portionText:item.portion_text,mealNames:potContext.names});
-      const volume=await resolveMatchedDrinkNutrition(admin,match.food,item.name,item.portion_text,portion.grams,match.unavailable,signal);
+      const match = await matchFood(item.name,context.caption??"",signal,{approximate:true,allowVolume:photoDrinkVolume(item.portion_text)!==null,portionText:item.portion_text,mealNames:potContext.names},foodSourceContext(context.author_locale,stored?.name_ja));
+      const volume=match.reference?.source==='mext'?null:await resolveMatchedDrinkNutrition(admin,match.food,item.name,item.portion_text,portion.grams,match.unavailable,signal);
       if(volume)quantities.push({id:item.id,portion_grams:volume.grams,portion_text:volume.portionText});
-      const n = volume?.scaled??scaleNutrition(match.food, portion.grams, match.unavailable);
+      const n = volume?.scaled??scaleFoodReference(match.reference??(match.food?{source:'usda',food:match.food}:null), portion.grams, match.unavailable);
       return {
-        resolution:match.resolution??null, post_item_id: item.id,...(rematch?{portion_grams:volume?volume.grams:portion.grams}:{}), calories: n.calories, protein_g: n.proteinG,
+        ...(stored?.name_ja?{name_ja:stored.name_ja}:{}),resolution:match.resolution??null, post_item_id: item.id,...(rematch?{portion_grams:volume?volume.grams:portion.grams}:{}), calories: n.calories, protein_g: n.proteinG,
         carbs_g: n.carbsG, fat_g: n.fatG, fibre_g: n.fibreG, sugar_g: n.sugarG,
         sodium_mg: n.sodiumMg, micronutrients: n.micronutrients, source_ref: n.sourceRef,record_description:n.recordDescription??null,record_data_type:n.recordDataType??null, food_category: n.foodCategory ?? null,
       };

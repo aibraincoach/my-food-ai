@@ -1,3 +1,4 @@
+import * as sharedReturn from '../src/lib/auth/shared-return.ts';
 import {homeVmRequire} from './fixtures/home-vm-require.mjs';
 import * as cardMediaModule from '../src/lib/posts/card-media.ts';
 import {englishIntl,englishIntlServer} from './fixtures/english-intl.mjs';
@@ -20,7 +21,7 @@ test('middleware makes no photo query or HTTP image preload while preserving aut
  for(const [pathname,user] of [['/',{id:owner}],['/search',{id:owner}],['/days',{id:owner}],['/',null]]){
   const response=new Response(null,{headers:{Link:'</existing>; rel=preconnect'}});let photoReads=0;
   const exports={};
-  vm.runInNewContext(compiled,{exports,AbortSignal,console:{info(){}},process:{env:{}},URL,require:homeVmRequire((name)=>{if(name==='@/lib/posts/card-media')return cardMediaModule;
+  vm.runInNewContext(compiled,{exports,AbortSignal,console:{info(){}},process:{env:{}},URL,require:homeVmRequire((name)=>{if(name==='@/lib/auth/shared-return')return sharedReturn;if(name==='@/lib/posts/card-media')return cardMediaModule;
  if(name==='next-intl')return englishIntl;
  if(name==='next-intl/server')return englishIntlServer;
  if(name==='@/i18n/format')return readingFormat;
@@ -33,6 +34,7 @@ test('middleware makes no photo query or HTTP image preload while preserving aut
    if(name==='@/lib/auth/media-session-epoch')return{mediaSessionEpoch:()=>null};
    if(name==='next/server')return{NextResponse:{redirect:()=>new Response(null,{status:307}),rewrite:target=>{assert.equal(target.pathname,'/welcome');return new Response(null,{headers:{'x-middleware-rewrite':target.toString()}});}}};
    if(name==='@supabase/ssr')return{createServerClient:()=>({auth:{getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:null}}),getClaims:async()=>({data:{claims:user?{sub:user.id}:null}})},from(table){if(table==='profiles')return{select:columns=>{assert.equal(columns,'id,role');return{eq:()=>{const query={abortSignal(signal){assert.ok(signal);return query;},maybeSingle:async()=>({data:{id:user.id,role:'user'},error:null})};return query;}}}};photoReads++;throw Error('No photo read belongs in middleware');}})};
+   if(name==='@/lib/auth/person-status')return{personStatusResponse:()=>assert.fail('Home middleware must not render person status')};
    if(name==='@/lib/auth/admin-access')return{};
    if(name==='@/lib/auth/post-access')return{};
    if(name==='@/lib/auth/session-cookies')return{sessionCookieBridge:()=>({response,cookies:{setAll(){}},apply:r=>r,refreshRequestHeaders:()=>{}})};

@@ -1,5 +1,5 @@
 import {serviceWriteMediaStore} from '@/lib/media/store/write-server';
-import {AVATAR_VARIANTS,avatarStoragePath} from '@/lib/profile/avatar-url';
+import {AVATAR_STORED_VARIANTS,avatarStoragePath} from '@/lib/profile/avatar-url';
 import {removedPhotoPaths} from '@/lib/posts/stored-photo-paths';
 import type { JobHandler } from "@/lib/worker/handlers";
 import { ApiError, ioError } from "@/lib/worker/errors";
@@ -13,7 +13,7 @@ const cleanup: JobHandler = async (admin, job) => {
     if(error)throw ioError('Avatar reference could not be checked.',error,status);
     if(profile?.avatar_media_id===mediaId)throw new ApiError(503,'','Avatar is still referenced.');
     // Derive the exact owned keys; never trust paths supplied by a job payload.
-    const removed=await (await serviceWriteMediaStore(admin)).remove(AVATAR_VARIANTS.map(variant=>avatarStoragePath(owner,mediaId,variant)));
+    const removed=await (await serviceWriteMediaStore(admin)).remove(AVATAR_STORED_VARIANTS.map(variant=>avatarStoragePath(owner,mediaId,variant)));
     if(removed.error)throw removed.error;
     return;
   }

@@ -1,3 +1,4 @@
+import * as sharedReturn from '../src/lib/auth/shared-return.ts';
 import {chosenHandleModules} from './fixtures/chosen-handle-modules.mjs';
 import * as cancellationModule from '../src/lib/cancellation.ts';
 import * as shareCapability from '../src/lib/sharing/capability.ts';
@@ -76,6 +77,7 @@ test('public auth pages ignore forged canonical path without doing Auth work',as
  for(const pathname of ['/sign-in','/sign-up','/reset-password','/new-password','/welcome']){
   const request={headers:new Headers({'x-mfa-app-path':'/forged','x-mfa-shell-locale':'en'}),nextUrl:new URL(SITE_URL+pathname+'?lang=ja')},exports={};
   const deps={
+   '@/lib/auth/person-status':{personStatusResponse:()=>assert.fail('Public auth must not render person status')},
    '@/lib/sharing/link-read':{readLinkMeal:()=>assert.fail('Public auth must not read sharing')},
    '@/lib/sharing/capability':{shareSecretHash:()=>assert.fail('Public auth must not hash sharing'),linkFailure:()=>assert.fail('Public auth must not fail sharing'),LINK_HEADERS:{}},
    '@/i18n/locales':{isLocale:value=>['en','ja'].includes(value)},
@@ -97,7 +99,7 @@ test('public auth pages ignore forged canonical path without doing Auth work',as
 test('configured development and preview origins work only in their own environment',()=>{
  const names=['NODE_ENV','VERCEL_ENV','APP_URL','VERCEL_URL'],old=Object.fromEntries(names.map(name=>[name,process.env[name]]));
  try{
-  process.env.NODE_ENV='production';delete process.env.VERCEL_ENV;process.env.APP_URL='http://127.0.0.1:65000';process.env.VERCEL_URL='approved-preview.vercel.app';
+  process.env.NODE_ENV='production';delete process.env.VERCEL_ENV;process.env.APP_URL=SITE_URL==='http://127.0.0.1:4312'?'http://127.0.0.1:4313':'http://127.0.0.1:4312';process.env.VERCEL_URL='approved-preview.vercel.app';
   assert.equal(authRedirectOrigin(process.env.APP_URL),null);assert.equal(authRedirectOrigin('https://approved-preview.vercel.app'),null);
   process.env.NODE_ENV='development';assert.equal(authRedirectOrigin(process.env.APP_URL),process.env.APP_URL);
   process.env.NODE_ENV='production';process.env.VERCEL_ENV='preview';assert.equal(authRedirectOrigin('https://approved-preview.vercel.app'),'https://approved-preview.vercel.app');
@@ -129,7 +131,8 @@ test('private sharing middleware takes lookup status and forwards only a checked
  for(const status of [404,200]){
   let reads=0;const exports={},request={url:SITE_URL+'/s/'+secret,nextUrl:new URL(SITE_URL+'/s/'+secret),headers:new Headers({'x-mfa-link-checked':'forged','x-mfa-app-path':'/forged'})};
   const next=({request})=>Object.assign(new Response(null),{forwarded:request.headers});
-  vm.runInNewContext(source,{exports,Headers,URL,Response,require(name){if(name==='@/lib/cancellation')return cancellationModule;
+  vm.runInNewContext(source,{exports,Headers,URL,Response,require(name){if(name==='@/lib/auth/shared-return')return sharedReturn;if(name==='@/lib/cancellation')return cancellationModule;
+   if(name==='@/lib/auth/person-status')return{personStatusResponse:()=>assert.fail('Capability lookup must not render person status')};
    if(name==='@/lib/sharing/link-read')return{readLinkMeal:async(got,value)=>{assert.equal(got,request);assert.equal(value,secret);reads++;return{status,meal:{caption:'PRIVATE_BODY_CANARY'}};}};
    if(name==='@/lib/sharing/capability')return shareCapability;
    if(name==='@/lib/auth/verified-user-header')return{VERIFIED_USER_HEADER:'x-verified'};

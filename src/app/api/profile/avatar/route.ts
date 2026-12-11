@@ -4,6 +4,7 @@ import {NextResponse} from 'next/server';
 import {createClient} from '@/lib/supabase/server';
 import {
   AVATAR_VARIANTS,
+  AVATAR_STORED_VARIANTS,
   avatarStoragePath,
   avatarStoragePrefix,
   encodeAvatarWebp,
@@ -17,7 +18,7 @@ async function removeStoredAvatar(
   userId: string,
   mediaId: string,
 ) {
-  const paths = AVATAR_VARIANTS.map(variant => avatarStoragePath(userId, mediaId, variant));
+  const paths = AVATAR_STORED_VARIANTS.map(variant => avatarStoragePath(userId, mediaId, variant));
   const removed=await (await userWriteMediaStore(supabase,userId)).remove(paths);
   if(removed.error&&mediaDualWriteEnabled())throw removed.error;
 }
@@ -59,7 +60,7 @@ export async function POST(request: Request) {
   if (mediaDualWriteEnabled()) {
     // The RPC commits the old keys to the cleanup queue with the replacement.
     // Storage cleanup must not turn a committed new avatar into a failed POST.
-    const {error} = await createAdminClient().rpc('set_avatar_with_cleanup', {p_owner_id: user.id,p_media_id: mediaId});
+    const {error} = await createAdminClient().rpc('set_avatar_with_cleanup', {p_owner_id: user.id,p_media_id: mediaId,p_large_px:AVATAR_VARIANTS[0]});
     if (error) {
       // A lost RPC acknowledgement may follow a committed replacement. Never
       // delete its new keys on an uncertain transaction outcome.
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
     }
   } else {
     const {data: prior} = await supabase.from('profiles').select('avatar_media_id').eq('id', user.id).maybeSingle();
-    const {error: profileError} = await supabase.from('profiles').update({avatar_media_id: mediaId}).eq('id', user.id);
+    const {error: profileError} = await supabase.from('profiles').update({avatar_media_id: mediaId,avatar_large_px:AVATAR_VARIANTS[0],avatar_size_media_id:mediaId}).eq('id', user.id);
     if (profileError) {
       await removeStoredAvatar(supabase, user.id, mediaId);
       return NextResponse.json({message_code: "route_b01b8dcc9403"}, {status: 503});

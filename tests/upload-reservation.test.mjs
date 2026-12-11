@@ -3,14 +3,14 @@ import {captureEnglish} from './fixtures/capture-wording.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {signShotUploads} from '../src/lib/media/storage.ts';
-import {reserveUpload} from '../src/lib/posts/upload-draft.ts';
+import {reserveUpload as reserveAuthoredUpload} from '../src/lib/posts/upload-draft.ts';
 import {PostUploadDraft} from '../src/lib/posts/create.ts';
 const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222',id='33333333-3333-4333-8333-333333333333';
 const input={operationId:id,caption:'meal',eatenAt:'2026-01-01T00:00:00.000Z',shots:[{position:0,width:10,height:10,phash:'1'}],location:null,notEatenPositions:[],saveAsMeal:false,renderZone:'UTC'};
 function fixture(){
  const objects=new Map(),signs=[],rpcs=[];let published=false;
  const client=actor=>({storage:{from:bucket=>({createSignedUploadUrl:async(path,options)=>{signs.push({actor,path,upsert:options?.upsert===true});if(bucket!=='media'||path.split('/')[0]!==actor)return{data:null,error:{message:'row-level security'}};if(objects.has(path)&&!options?.upsert)return{data:null,error:{message:'Resource already exists'}};return{data:{signedUrl:`https://storage.invalid/${path}`,token:'fixture'},error:null};}})}});
- const admin={rpc:async(name,args)=>{rpcs.push({name,args});if(args.p_user_id!==owner)return{data:null,error:{code:'42501',message:'Draft not found'}};return{data:{id:args.p_operation_id,published},error:null};}};
+ const admin={rpc:async(name,args)=>{assert.equal(name,'publish_authored_post');assert.equal(args.p_kind,'upload_reserve');assert.equal(args.p_author_locale,'en');args=args.p_args;rpcs.push({name,args});if(args.p_user_id!==owner)return{data:null,error:{code:'42501',message:'Draft not found'}};return{data:{id:args.p_operation_id,published},error:null};}};
  return{objects,signs,rpcs,admin,client,publish:()=>published=true};
 }
 test('current staged pack-photo signing stays write-once',async()=>{
@@ -35,7 +35,7 @@ test('a missing reservation function fails visibly and no older function is call
  for(const notEatenPositions of [[],[0],[1,2]]){
   const f=fixture(),called=[];const admin={rpc:async name=>{called.push(name);return{data:null,error:{code:'PGRST202',message:'Could not find the function public.reserve_post_upload_with_audience'}};}};
   await assert.rejects(reserveUpload(admin,f.client(owner),owner,{...input,notEatenPositions}),error=>error.status===409&&/could not be reserved/.test(captureEnglish(error.failure.code)));
-  assert.deepEqual(called,['reserve_post_upload_with_audience'],String(notEatenPositions));assert.equal(f.signs.length,0);
+  assert.deepEqual(called,['publish_authored_post'],String(notEatenPositions));assert.equal(f.signs.length,0);
  }
 });
 test('expired reservations never receive renewed capabilities',async()=>{
@@ -53,7 +53,7 @@ test('actual draft staging then submit can renew existing paths without uploadin
 test('camera audience reaches the service reservation together with leftovers and timezone',async()=>{
  for(const audience of ['only_me','followers','everyone',null]){
   const f=fixture();await reserveUpload(f.admin,f.client(owner),owner,{...input,audience});
-  assert.equal(f.rpcs[0].name,'reserve_post_upload_with_audience');
+  assert.equal(f.rpcs[0].name,'publish_authored_post');
   assert.equal(f.rpcs[0].args.p_audience,audience);
   assert.deepEqual(f.rpcs[0].args.p_not_eaten_positions,[]);
   assert.equal(f.rpcs[0].args.p_render_zone,'UTC');
@@ -67,3 +67,5 @@ test('camera draft carries the selected audience through staged and final reserv
  await draft.submit('meal',[file],null,null,'photo',{audience:'followers'});
  assert.deepEqual(bodies.map(body=>body.audience),['only_me','followers']);
 });
+
+const reserveUpload=(...args)=>reserveAuthoredUpload(...args,'en');

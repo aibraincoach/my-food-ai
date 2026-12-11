@@ -14,6 +14,8 @@ These five acceptance conditions remain unproven on physical phones. Browser emu
 
 7. **Use a real half-eaten plate.** Photograph the meal before and after eating and verify the consumed estimate. The previous same-image-twice fixture proves mechanics, not real remainder accuracy. If the result is wrong, exclude this flow from the demo script. The latest owner also requests multiple after-meal photos and the wording “leftovers (not eaten)”; those are pending backlog changes, not already shipped behavior.
 
+8. **Check profile photo sharpness on a 3x phone (#1580 / #1210; pending).** Upload a new profile photo and confirm it looks sharp in the large profile header (84/88/96 CSS px, requesting the 384 px copy). Confirm small rows request the 96 px copy. Existing avatars keep their unchanged 256 px large copy until the person re-uploads; no upscaling. Record the phone, deployed version, time and observed result. This physical-phone check has not been performed; automated image-dimension and route tests do not establish visual sharpness.
+
 Report observed behavior and timestamps for every failure. A screen recording lets launch timing, safe areas and the real camera be checked without repeating the whole sequence. Do not include account identifiers in shared evidence.
 
 ## Preflight and platform limits

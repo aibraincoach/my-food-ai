@@ -1,3 +1,5 @@
+import {personStatusResponse} from '@/lib/auth/person-status';
+import {sharedReturnTo,withSharedReturn} from '@/lib/auth/shared-return';
 import {abortSignals} from '@/lib/cancellation';
 import {readLinkMeal} from '@/lib/sharing/link-read';
 import {LINK_HEADERS,linkFailure,shareSecretHash} from '@/lib/sharing/capability';
@@ -28,11 +30,12 @@ export async function middleware(request: NextRequest) {
   request.headers.set('x-mfa-app-path', request.nextUrl.pathname);
   // Public documents accept a validated, non-credential locale
   // override. Return before constructing Auth or reading account data.
-  if (['/shell', '/welcome', '/sign-in', '/sign-up', '/reset-password', '/new-password', '/privacy', '/terms'].includes(request.nextUrl.pathname)) {
+  if (['/shell', '/welcome', '/sign-in', '/sign-up', '/reset-password', '/new-password', '/privacy', '/terms', '/status/not-found', '/status/error'].includes(request.nextUrl.pathname)) {
     const locale = request.nextUrl.searchParams.get('lang');
     const headers = new Headers(request.headers);
     if (isLocale(locale)) headers.set('x-mfa-shell-locale', locale);
-    const response=NextResponse.next({request:{headers}});
+    const status=request.nextUrl.pathname==='/status/error'?503:request.nextUrl.pathname==='/status/not-found'?404:200;
+    const response=NextResponse.next({status,request:{headers}});
     if(isLocale(locale))response.cookies.set('lang',locale,{path:'/',sameSite:'lax',secure:request.nextUrl.protocol==='https:'});
     response.headers.set('Cache-Control','private, no-store');
     return response;
@@ -70,14 +73,14 @@ export async function middleware(request: NextRequest) {
       }));
     }
     if (!profile && pathname !== "/choose-handle") {
-      return session.apply(NextResponse.redirect(new URL("/choose-handle", request.url)));
+      return session.apply(NextResponse.redirect(new URL(withSharedReturn("/choose-handle",request.nextUrl.searchParams.get("returnTo")??pathname), request.url)));
     }
     if (profile && pathname === "/choose-handle") {
-      return session.apply(NextResponse.redirect(new URL("/", request.url)));
+      return session.apply(NextResponse.redirect(new URL(sharedReturnTo(request.nextUrl.searchParams.get("returnTo"))??"/", request.url)));
     }
   }
   if (!userId && pathname === "/choose-handle") {
-    return session.apply(NextResponse.redirect(new URL("/welcome", request.url)));
+    return session.apply(NextResponse.redirect(new URL(withSharedReturn("/welcome",request.nextUrl.searchParams.get("returnTo")), request.url)));
   }
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     const allowed = await adminRequestAllowed(
@@ -111,24 +114,31 @@ export async function middleware(request: NextRequest) {
     return session.apply(response);
   }
   if (!userId && PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
-    const welcome=new URL("/welcome",request.url);
+    const welcome=new URL(withSharedReturn("/welcome",pathname),request.url);
     if(isLocale(publicLocale))welcome.searchParams.set('lang',publicLocale);
     return session.apply(NextResponse.redirect(welcome));
   }
+  // Root/tabs streaming defeated both page-only notFound and rewrite status.
+  // Return the existing rendered screen in a final response with explicit status.
   // Resolve people before the layout can stream a successful HTTP status.
   // The page still reads its projection; no handle alias or redirect is added.
   const personPath=pathname.match(/^\/people\/([^/]+)(?:\/[^/]+)?\/?$/);
   if(userId&&personPath){
-    let handle:string;
-    try{handle=decodeURIComponent(personPath[1]);}catch{return adminNotFoundResponse(session.response);}
+    // One deadline covers lookup, screen body and the optional error screen.
+    const personBudget=abortSignals.scope([],8000);
+    const personFailure=(status:404|503)=>personStatusResponse(request,status,session.apply,personBudget.signal);
     try{
-      const {data,error}=await supabase.rpc('social_person',{p_handle:handle}).abortSignal(abortSignals.timeout(8000));
-      if(error||!Array.isArray(data)||data.length>1||data.some(person=>!person||typeof person.handle!=='string'))throw Error('Invalid person response');
-      if(data.length===0)return adminNotFoundResponse(session.response);
-      session.response.headers.set('Cache-Control','private, no-store');
-    }catch{
-      return session.apply(new NextResponse('The person could not be loaded. Try again.',{status:503,headers:{'Cache-Control':'private, no-store'}}));
-    }
+      let handle:string;
+      try{handle=decodeURIComponent(personPath[1]);}catch{return await personFailure(404);}
+      try{
+        const {data,error}=await supabase.rpc('social_person',{p_handle:handle}).abortSignal(personBudget.signal);
+        if(error||!Array.isArray(data)||data.length>1||data.some(person=>!person||typeof person.handle!=='string'))throw Error('Invalid person response');
+        if(data.length===0)return await personFailure(404);
+        session.response.headers.set('Cache-Control','private, no-store');
+      }catch{
+        return await personFailure(503);
+      }
+    }finally{personBudget.dispose();}
   }
   const postPath = pathname.match(/^\/posts\/([^/]+)\/?$/);
   if (userId && postPath && !request.headers.get("RSC")) {
@@ -153,5 +163,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/privacy", "/terms", "/s/:secret", "/first-meal", "/shell", "/welcome", "/sign-in", "/sign-up", "/reset-password", "/new-password", "/", "/search/:path*", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/notifications/:path*", "/people/:path*", "/admin/:path*", "/choose-handle"],
+  matcher: ["/privacy", "/terms", "/s/:secret", "/first-meal", "/shell", "/welcome", "/sign-in", "/sign-up", "/reset-password", "/new-password", "/", "/search/:path*", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/notifications/:path*", "/people/:path*", "/status/:path*", "/admin/:path*", "/choose-handle"],
 };

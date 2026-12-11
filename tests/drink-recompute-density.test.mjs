@@ -20,9 +20,9 @@ for(const mode of ['declared','unknown','native-ml','mixed-rematch'])test(`actua
   if(path.endsWith('/posts'))return reply(init,[{caption:mode==='mixed-rematch'?'Hot pot':'Cola',status:'processing'}]);
   if(path.endsWith('/fdc_cache')){
    const key=u.searchParams.get('query');
-   if(key==='eq.fdc-search-v4:cola')return reply(init,[{response:{kind:'fdc-search-v4',query:'cola',payload:{foods:[encodeCacheFood(food)]}}}]);
+   if(key==='eq.fdc-search-v4:cola')return reply(init,[{fetched_at:new Date().toISOString(),response:{kind:'fdc-search-v4',query:'cola',payload:{foods:[encodeCacheFood(food)]}}}]);
    assert.equal(key,`eq.fdc-detail-v2:${food.fdcId}`);
-   return reply(init,[{response:{kind:'fdc-detail-v2',fdcId:food.fdcId,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(food)}}]);
+   return reply(init,[{fetched_at:new Date().toISOString(),response:{kind:'fdc-detail-v2',fdcId:food.fdcId,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(food)}}]);
   }
   if(path.endsWith('/rpc/persist_recomputed_quantities')){
    const args=JSON.parse(init.body);assert.equal(args.p_post_id,'post');assert.equal(args.p_job_id,'job');
