@@ -69,9 +69,10 @@ begin
  begin perform public.admin_read_content(person,'meal',null,meal);raise exception 'Removed admin can read next request';exception when insufficient_privilege then null;end;
  begin perform public.change_admin_access(own,own,false);raise exception 'Owner demotion';exception when insufficient_privilege then null;end;
  begin delete from public.profiles where id=own;raise exception 'Owner deletion';exception when insufficient_privilege then null;end;
+ begin delete from public.admin_content_audit;raise exception 'Audit delete allowed';exception when insufficient_privilege then null;end;
  begin update public.admin_content_audit set surface='person';raise exception 'Audit update allowed';exception when insufficient_privilege then null;end;
  begin perform 1 from public.admin_content_audit;raise exception 'Direct audit read allowed';exception when insufficient_privilege then null;end;
- begin perform public.admin_read_audit(adm);raise exception 'Admin can read owner audit';exception when insufficient_privilege then null;end;
+ perform public.admin_read_audit(adm);
  perform public.admin_read_audit(own);
  execute 'reset role';
  -- Force audit insertion failure: data and role change both fail atomically.

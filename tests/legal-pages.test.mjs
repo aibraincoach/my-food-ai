@@ -45,6 +45,7 @@ function documentFixture(locale) {
     vm.runInNewContext(code, {exports, require(name) {assert.ok(name in dependencies, 'Unexpected dependency ' + name); return dependencies[name];}});
     return exports;
   };
+  for(const locale of ['en','ja'])dependencies['../../../messages/'+locale+'.json']={default:JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8'))};
   dependencies['@/lib/legal/content'] = load('src/lib/legal/content.ts');
   dependencies['./content']=dependencies['@/lib/legal/content'];
   dependencies['@/lib/legal/request']=load('src/lib/legal/request.ts');
@@ -153,3 +154,5 @@ for(const change of ["DROP DEFAULT","SET DEFAULT coalesce('everyone','only_me')"
 test('dynamic profile DDL requires manual publication review',()=>{
  assert.throws(()=>profileAudienceDefault([priorDefault,"DO $$ BEGIN ALTER TABLE public.profiles ALTER COLUMN default_visibility SET DEFAULT 'everyone'; END $$;"]),/review/);
 });
+
+for(const lang of ['en','ja'])test('privacy renders exact message-backed admin visibility/audit notice '+lang,async()=>{const fixture=documentFixture(lang),Page=fixture.load('src/app/privacy/page.tsx').default,tree=await expand(Page({searchParams:Promise.resolve({lang})}));const expected=JSON.parse(readFileSync(new URL('../messages/'+lang+'.json',import.meta.url),'utf8')).privacyAdminVisibility;assert.ok(text(tree).includes(expected));});

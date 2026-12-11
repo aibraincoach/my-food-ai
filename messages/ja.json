@@ -1691,6 +1691,25 @@
     "photoUpload": "Photo upload",
     "mealAnalysis": "Meal analysis",
     "photoFailure": "The photo could not be saved",
-    "filters": "People filters"
-  }
+    "filters": "People filters",
+    "access": "Admin access",
+    "accessNote": "Only RT can grant or remove admin access.",
+    "role": "Role",
+    "since": "Since",
+    "note": "Note",
+    "owner": "Owner",
+    "adminRole": "Admin",
+    "addedByOwner": "Added by RT",
+    "audit": "Audit",
+    "auditPageNote": "Every look at a person's page or feed. It cannot be edited or deleted here.",
+    "auditSearch": "Filter by admin or person",
+    "lookedAt": "Looked at",
+    "what": "What",
+    "personLook": "Person page · Meals",
+    "feedLook": "Their feed",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "empty": "—"
+  },
+  "privacyAdminVisibility": "アプリの管理者は、公開範囲にかかわらず、すべての食事を見ることができます。管理者が管理画面で利用者のページやフィードを開くたびに、その閲覧が監査一覧に記録されます。"
 }

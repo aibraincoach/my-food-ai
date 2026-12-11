@@ -13,7 +13,7 @@ async function Reports(){
  if(readError)throw new Error('Freeze reports could not be read');
  const t=await getTranslations('support'),format=await getFormatter();
  return <main className="mx-auto w-full max-w-phone space-y-card-gap px-screen-x py-card-gap text-detail">
-  <Link href="/admin" className="underline">{t('adminBack')}</Link><h1 className="text-title">{t('adminTitle')}</h1>
+  <Link prefetch={false} href="/admin" className="underline">{t('adminBack')}</Link><h1 className="text-title">{t('adminTitle')}</h1>
   {!reports?.length&&<p>{t('adminEmpty')}</p>}
   <ol className="space-y-card-gap">{reports?.map(report=><li key={report.id} className="space-y-sheet-top break-words border-b border-hairline pb-card-gap">
    <dl><dt>{t('timeLabel')}</dt><dd><time dateTime={report.created_at}>{format.dateTime(new Date(report.created_at),{dateStyle:'medium',timeStyle:'medium'})}</time></dd><dt>{t('accountLabel')}</dt><dd>{report.user_id.slice(0,8)}</dd><dt>{t('buildLabel')}</dt><dd>{report.build}</dd><dt>{t('userAgentLabel')}</dt><dd>{report.user_agent}</dd><dt>{t('cameraPermissionLabel')}</dt><dd>{t(permissionKey[report.camera_permission])}</dd></dl>

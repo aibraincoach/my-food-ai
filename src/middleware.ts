@@ -93,7 +93,12 @@ export async function middleware(request: NextRequest) {
     );
     if(!allowed)return adminNotFoundResponse(session.response);
     const scope=abortSignals.scope([request.signal],8000);
-    try{if(!await auditAdminPage(userId!,pathname,args=>Promise.resolve(createAdminClient(scope.signal).rpc('admin_begin_view',args))))return adminNotFoundResponse(session.response);}finally{scope.abort();scope.dispose();}
+    try{
+      // These pages audit their complete private projection atomically in the serving RPC.
+      const personLook=/^\/admin\/people\/[^/]+(?:\/feed)?\/?$/.test(pathname);
+      if(personLook&&request.headers.get('Next-Router-Prefetch'))return adminNotFoundResponse(session.response);
+      if(!personLook&&!await auditAdminPage(userId!,pathname,args=>Promise.resolve(createAdminClient(scope.signal).rpc('admin_begin_view',args))))return adminNotFoundResponse(session.response);
+    }finally{scope.abort();scope.dispose();}
     session.response.headers.set('Cache-Control','private, no-store');
     session.response.headers.set('X-Robots-Tag','noindex, nofollow');
     session.response.headers.set('Content-Security-Policy',"frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'");

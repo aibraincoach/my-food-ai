@@ -1,6 +1,7 @@
 import 'server-only';
 import {notFound} from 'next/navigation';
 import {getLocale} from 'next-intl/server';
+import {projectConsolePerson} from './console';
 import {requireOwner,requireConsoleOwner} from './owner';
 import {createAdminClient} from '@/lib/supabase/admin';
 import {parseFeedCursor,encodeFeedCursor,validTimestamp} from '@/lib/posts/feed-cursor';
@@ -20,12 +21,11 @@ export async function readAdminContent(surface:'person'|'feed'|'meal'|'comments'
  const rows=list(raw.posts,13),posts=rows.slice(0,12).map(projectAdminPost),last=posts.at(-1);
  if(surface==='meal')return{posts,nextCursor:null};
  const person=record(raw.person);if(!adminUuid(person.id)||typeof person.handle!=='string'&&person.handle!==null||typeof person.display_name!=='string'&&person.display_name!==null)notFound();
- let email:string|null=null;
- if(surface==='person'){const result=await db.auth.admin.getUserById(target);if(result.error)notFound();email=result.data.user.email??null;}
- return{person:{id:person.id,handle:person.handle,display_name:person.display_name,...(surface==='person'?{email}:{})},posts,nextCursor:rows.length>12&&last?encodeFeedCursor({eaten_at:last.eaten_at,id:last.id}):null};
+ const email=surface==='person'?person.email:null;if(email!==null&&typeof email!=='string')notFound();
+ return{facts:surface==='person'?projectConsolePerson(raw.facts):null,person:{id:person.id,handle:person.handle,display_name:person.display_name,...(surface==='person'?{email}:{})},posts,nextCursor:rows.length>12&&last?encodeFeedCursor({eaten_at:last.eaten_at,id:last.id}):null};
 }
 export async function changeAdminAccess(target:string,grant:boolean,signal:AbortSignal){const{user}=await requireConsoleOwner(signal);if(!adminUuid(target)||typeof grant!=='boolean')notFound();const{data,error}=await createAdminClient(signal).rpc('change_admin_access',{p_actor:user.id,p_target:target,p_grant:grant});if(error||!data)notFound();const role=record(data).role;if(role!=='admin'&&role!=='user')notFound();return{role};}
-export async function readAdminAudit(before:string|null,beforeId:string|null,signal:AbortSignal){const{user}=await requireConsoleOwner(signal);if((before===null)!==(beforeId===null)||before!==null&&!validTimestamp(before)||beforeId!==null&&!/^[1-9][0-9]{0,18}$/.test(beforeId))notFound();const{data,error}=await createAdminClient(signal).rpc('admin_read_audit',{p_actor:user.id,p_before:before,p_before_id:beforeId,p_limit:50});if(error||!Array.isArray(data))notFound();const rows=list(data,51),entries=rows.slice(0,50).map(projectAdminAudit),last=entries.at(-1);return{entries,next:rows.length>50&&last?{before:last.viewed_at,beforeId:last.id}:null};}
+export async function readAdminAudit(before:string|null,beforeId:string|null,signal:AbortSignal){const{user}=await requireOwner(signal);if((before===null)!==(beforeId===null)||before!==null&&!validTimestamp(before)||beforeId!==null&&!/^[1-9][0-9]{0,18}$/.test(beforeId))notFound();const{data,error}=await createAdminClient(signal).rpc('admin_read_audit',{p_actor:user.id,p_before:before,p_before_id:beforeId,p_limit:50});if(error||!Array.isArray(data))notFound();const rows=list(data,51),entries=rows.slice(0,50).map(projectAdminAudit),last=entries.at(-1);return{entries,next:rows.length>50&&last?{before:last.viewed_at,beforeId:last.id}:null};}
 export async function readAdminPhoto(post:string,media:string,signal:AbortSignal){const{user}=await requireOwner(signal);if(!adminUuid(post)||!adminUuid(media))notFound();const db=createAdminClient(signal),{data,error}=await db.rpc('admin_read_photo',{p_actor:user.id,p_post:post,p_media:media});if(error||!data)notFound();const path=record(data).storage_path;if(typeof path!=='string')notFound();
  // Authenticated private proxy, no reusable public/signed capability in HTML.
  const key=process.env.SUPABASE_SECRET_KEY,origin=process.env.NEXT_PUBLIC_SUPABASE_URL;if(!key||!origin)notFound();const store=serviceMediaStore(db,{origin,headers:{apikey:key,Authorization:'Bearer '+key}}),result=await store.get(path,{maxBytes:8*1024*1024,signal});if(result.error)notFound();const type=result.data.headers.get('content-type')?.split(';')[0];if(!type||!['image/webp','image/jpeg','image/png'].includes(type)){await result.data.body?.cancel();notFound();}return{bytes:new Uint8Array(await result.data.arrayBuffer()),type};}

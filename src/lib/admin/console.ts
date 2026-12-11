@@ -20,3 +20,14 @@ async function read<T>(rpc:string,args:Record<string,unknown>,project:(v:unknown
 export const readConsolePeople=(filter:ConsoleFilter,search:string,page:number,zone:string,signal:AbortSignal)=>read('admin_console_people',{p_filter:filter,p_search:search,p_page:page,p_zone:zone,p_now:new Date().toISOString()},projectConsolePeople,signal);
 export const readConsolePerson=(target:string,posts:string[],signal:AbortSignal)=>read('admin_console_person',{p_target:target,p_posts:posts},projectConsolePerson,signal);
 export const readConsoleErrors=(page:number,signal:AbortSignal)=>read('admin_console_error_page',{p_page:page,p_now:new Date().toISOString()},projectConsoleErrors,signal);
+export function projectConsoleAccess(value:unknown){return list(value,10000).map(value=>{const p=record(value);if(p.role!=='admin'&&p.role!=='owner')throw Error('Invalid role');if(p.added_by_owner!==null&&typeof p.added_by_owner!=='boolean')throw Error('Invalid grant');return{id:uuid(p.id),handle:optional(p.handle),display_name:optional(p.display_name),role:p.role as 'admin'|'owner',since:p.since===null?null:stamp(p.since),added_by_owner:p.added_by_owner===true};});}
+export function projectConsoleAudit(value:unknown){const r=record(value);return{total:count(r.total),entries:list(r.entries,50).map(value=>{const e=record(value);if(typeof e.id!=='string'||!/^\d+$/.test(e.id)||e.surface!=='person'&&e.surface!=='feed')throw Error('Invalid audit');return{id:e.id,at:stamp(e.viewed_at),admin:optional(e.admin),admin_handle:optional(e.admin_handle),person_handle:optional(e.person_handle),surface:e.surface as 'person'|'feed'};})};}
+export const readConsoleAccess=(signal:AbortSignal)=>read('admin_console_access',{},projectConsoleAccess,signal);
+export const readConsoleAudit=(search:string,page:number,signal:AbortSignal)=>read('admin_console_audit',{p_search:search,p_page:page},projectConsoleAudit,signal);
+export function consoleAuditTime(value:string,zone:string,now=new Date()){
+ const day=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}),clock=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),date=new Date(value),today=day.format(now);
+ // Compare civil dates, so a DST boundary does not change Yesterday.
+ const parts=day.formatToParts(now),get=(k:string)=>Number(parts.find(p=>p.type===k)?.value),yesterday=new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Date.UTC(get('year'),get('month')-1,get('day')-1)));
+ const current=day.format(date),label=current===today?'Today':current===yesterday?'Yesterday':new Intl.DateTimeFormat('en',{timeZone:zone,dateStyle:'medium'}).format(date);
+ return label+' '+clock.format(date);
+}
