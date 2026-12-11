@@ -18,3 +18,11 @@ export function adminPageResponseFacts(response,base,expectedPath){
  }
  return {case:'ADMIN_PERSON_RSC_PREFETCH',status,redirect,rscPresent};
 }
+
+// Relative only to the count immediately established after the meal API view.
+export function adminPageAuditDelta(raw,baseline){
+ if(typeof raw!=='string'||!/^\d+$/.test(raw)||!Number.isSafeInteger(baseline)||baseline<0)return 'UNAVAILABLE';
+ const observed=Number(raw);if(!Number.isSafeInteger(observed))return 'UNAVAILABLE';
+ const delta=observed-baseline;
+ return delta===0?'ZERO':delta===1?'ONE':'OTHER';
+}
