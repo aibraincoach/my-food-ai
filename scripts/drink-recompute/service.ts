@@ -5,7 +5,7 @@ import {gramsFromDeclaredPortion,DECLARED_PORTION_FORMAT} from '../../src/lib/nu
 import {isDrinkItem,drinksFromItems} from '../../src/lib/intake/drinks-from-items';
 import {retainedDrinkVolume} from '../../src/lib/intake/drink-volume';
 type Row=Record<string,unknown>;
-export type Meal={missingNutrition?:boolean;post:Row;items:{item:Row;nutrition:Row;cache:Row|null}[];comments:Row[];intake:Row[]};
+export type Meal={activeJob?:Row|null;missingNutrition?:boolean;post:Row;items:{item:Row;nutrition:Row;cache:Row|null}[];comments:Row[];intake:Row[]};
 export type Change={id:string;grams:number;before:Row;after:Row};
 export type Page={after:string|null;limit:number;selected:number;nextCursor:string|null;complete:boolean};
 export type Plan={page?:Page;version:1;meals:{before:Meal;changes:Change[];drinks:Row[]}[];excluded:Record<string,number>};
@@ -29,7 +29,8 @@ export function planRecompute(meals:Meal[]):Plan{
  const result:Plan={version:1,meals:[],excluded:{}};
  const skip=(why:string)=>{result.excluded[why]=(result.excluded[why]??0)+1;};
  for(const meal of meals){
-  if(meal.missingNutrition||meal.post.status!=='ready'||meal.post.deleted_at!==null||meal.post.active_job_id!==null||typeof meal.post.render_time_zone!=='string'||meal.comments.some(c=>c.author==='user'&&!c.reverted_at)||meal.intake.some(r=>r.source!=='item'||r.logged_at!==meal.post.eaten_at)){skip('protected_meal');continue;}
+  if(meal.missingNutrition||meal.post.status!=='ready'||meal.post.deleted_at!==null||meal.post.pending_items!=null||typeof meal.post.render_time_zone!=='string'||meal.comments.some(c=>c.author==='user'&&!c.reverted_at)||meal.intake.some(r=>r.source!=='item'||r.logged_at!==meal.post.eaten_at)){skip('protected_meal');continue;}
+  if(meal.post.active_job_id!=null&&(!meal.activeJob||meal.activeJob.id!==meal.post.active_job_id||meal.activeJob.post_id!==meal.post.id||!['finished','failed'].includes(String(meal.activeJob.status)))){skip('protected_active_job');continue;}
   try{new Intl.DateTimeFormat('en',{timeZone:meal.post.render_time_zone as string}).format();}catch{skip('missing_zone');continue;}
   const changes:Change[]=[];
   for(const {item,nutrition,cache}of meal.items){
@@ -75,7 +76,7 @@ export function planRecompute(meals:Meal[]):Plan{
  return result;
 }
 const literal=(value:unknown)=>"'"+JSON.stringify(value).replaceAll("'","''")+"'::jsonb";
-export const snapshotExpression=(post='p')=>`jsonb_build_object('missingNutrition',exists(select 1 from public.current_post_items i left join public.item_nutrition n on n.post_item_id=i.id where i.post_id=${post}.id and n.post_item_id is null),'post',to_jsonb(${post}),'items',coalesce((select jsonb_agg(jsonb_build_object('item',to_jsonb(i),'nutrition',to_jsonb(n),'cache',c.response) order by i.id) from public.current_post_items i left join public.item_nutrition n on n.post_item_id=i.id left join public.fdc_cache c on c.query='fdc-detail-v2:'||n.source_ref where i.post_id=${post}.id),'[]'::jsonb),'comments',coalesce((select jsonb_agg(to_jsonb(c) order by c.id) from public.post_comments c where c.post_id=${post}.id),'[]'::jsonb),'intake',coalesce((select jsonb_agg(to_jsonb(l) order by l.id) from public.intake_logs l where l.post_id=${post}.id),'[]'::jsonb))`;
+export const snapshotExpression=(post='p')=>`jsonb_build_object('activeJob',(select to_jsonb(owned_job)from public.jobs owned_job where owned_job.id=${post}.active_job_id),'missingNutrition',exists(select 1 from public.current_post_items i left join public.item_nutrition n on n.post_item_id=i.id where i.post_id=${post}.id and n.post_item_id is null),'post',to_jsonb(${post}),'items',coalesce((select jsonb_agg(jsonb_build_object('item',to_jsonb(i),'nutrition',to_jsonb(n),'cache',c.response) order by i.id) from public.current_post_items i left join public.item_nutrition n on n.post_item_id=i.id left join public.fdc_cache c on c.query='fdc-detail-v2:'||n.source_ref where i.post_id=${post}.id),'[]'::jsonb),'comments',coalesce((select jsonb_agg(to_jsonb(c) order by c.id) from public.post_comments c where c.post_id=${post}.id),'[]'::jsonb),'intake',coalesce((select jsonb_agg(to_jsonb(l) order by l.id) from public.intake_logs l where l.post_id=${post}.id),'[]'::jsonb))`;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export function pageSelection(after:string|null=null,limit=500){
  if(after!==null&&!uuid.test(after)||!Number.isInteger(limit)||limit<1||limit>500)throw Error('INVALID_PAGE');
@@ -117,7 +118,8 @@ export function mutationSql(plan:Plan,restore=false):string{
  if(data.includes(tag))throw Error('SQL_DELIMITER_COLLISION');
  return `begin;set local statement_timeout='15s';set local lock_timeout='1s';
 create temporary table recompute_readback(body jsonb) on commit drop;
-create temporary table recompute_days_before as ${dayTotalsSql(data)};
+drop table if exists pg_temp.recompute_days_before;
+create temporary table recompute_days_before on commit drop as ${dayTotalsSql(data)};
 do ${tag} declare m jsonb; live jsonb; expected jsonb; after_state jsonb; v_change jsonb; j uuid; pid uuid; quantities jsonb; nutrition jsonb; expected_items jsonb; begin
 for m in select value from jsonb_array_elements(${data}) order by value#>>'{before,post,id}' loop
  pid:=(m#>>'{before,post,id}')::uuid;
@@ -138,9 +140,11 @@ for m in select value from jsonb_array_elements(${data}) order by value#>>'{befo
  if live is distinct from expected then raise exception 'SNAPSHOT_CONFLICT';end if;
  select jsonb_agg(jsonb_build_object('id',v#>'{item,id}','name',v#>'{item,name}','portion_grams',v#>'{item,portion_grams}','portion_text',v#>'{item,portion_text}')) into expected_items from jsonb_array_elements(live->'items')v;
  select jsonb_agg(c->'${restore?'before':'after'}'),jsonb_agg(jsonb_build_object('id',c->'id','portion_grams',${restore?`(select v#>'{item,portion_grams}' from jsonb_array_elements(m#>'{before,items}')v where v#>>'{item,id}'=c->>'id')`:`c->'grams'`},'portion_text',(select v#>'{item,portion_text}' from jsonb_array_elements(m#>'{before,items}')v where v#>>'{item,id}'=c->>'id'))) into nutrition,quantities from jsonb_array_elements(m->'changes')c;
- insert into public.jobs(post_id,kind,status,payload)values(pid,'recompute','running','{}') returning id into j;
+ insert into public.jobs(post_id,kind,status,payload)values(pid,'recompute','running','{"post_ownership":true}') returning id into j;
+ update public.posts set active_job_id=j where id=pid;
  perform public.persist_recomputed_quantities(pid,j,expected_items,nutrition,quantities);
  perform public.sync_item_drinks(pid,${restore?`m#>'{before,intake}'`:`m->'drinks'`});
+ update public.posts set active_job_id=(m#>>'{before,post,active_job_id}')::uuid where id=pid;
  delete from public.jobs where id=j;
  select ${snapshotExpression()} into live from public.posts p where p.id=pid;
  if live is distinct from ${restore?"m->'before'":"after_state"} then raise exception 'READBACK_MISMATCH';end if;
