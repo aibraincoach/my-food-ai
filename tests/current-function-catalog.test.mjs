@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {effectiveFunctions} from './fixtures/sql-functions.mjs';
+import {hiddenNameBaseFunctions} from '../scripts/lib/hidden-name-writers.mjs';
 import {assertFunctionCatalog,recordWriterKeys,currentEffectiveFunctions} from './fixtures/current-function-catalog.mjs';
 const root=new URL('../supabase/migrations/',import.meta.url).pathname;
 const current=currentEffectiveFunctions(root),old=effectiveFunctions(root,file=>file.endsWith('/0084_structured_comment_messages.sql')?readFileSync(file,'utf8'):'');
@@ -23,11 +24,18 @@ test('omitting restoration of any real0084 record writer fails descriptor parity
 test('all six current writer expectations include the 0125 hidden-name transform',()=>{
  for(const signature of recordWriterKeys){
   const live=current.get(signature);assert.match(live.body,/name_ja/);
-  const base=effectiveFunctions(root,file=>file.includes('/0125_')?'':readFileSync(file,'utf8')).get(signature);
+  const base=hiddenNameBaseFunctions(root).get(signature);
   assert.notEqual(digest(live.body),digest(base.body),signature);
  }
 });
 test('catalog descriptor parity refuses body, definition, owner, config and ACL drift',()=>{
  const before=[{signature:'f()',body_md5:'body',definition_md5:'definition',owner:'postgres',config:['search_path=public'],acl:[{grantee:'service_role',privilege:'EXECUTE'}]}];
  for(const field of ['body_md5','definition_md5','owner','config','acl'])assert.throws(()=>assertFunctionCatalog(before,[{...before[0],[field]:null}]),/restore complete/);
+});
+
+test('later0131 snapshot definitions remain authoritative after historical0125 projection',()=>{
+ const literal=effectiveFunctions(root);
+ for(const signature of ['apply_post_remainder(uuid,uuid,uuid,uuid[],jsonb,jsonb)','apply_post_remainder(uuid,uuid,uuid,uuid[],jsonb,text)']){
+  const final=current.get(signature),later=literal.get(signature);assert.equal(later.file,'0131_leftovers_snapshot.sql');assert.equal(final.file,later.file);assert.equal(final.body,later.body);assert.match(final.body,/leftovers_snapshot/);assert.match(final.body,/name_ja/);
+ }
 });
