@@ -8,3 +8,26 @@ test('seed omits/duplicates/substitutes no prior or own version',()=>{for(const 
 test('comments, quoted strings, nested block comments and dollar function bodies cannot fake executed ledger footer',()=>{const f=files();for(const body of ["-- insert into public.schema_ledger(version,name)values('0127','new_change');\nselect 1;","/* outer /* insert into public.schema_ledger */ end */ select 1;","select 'insert into public.schema_ledger';","do $body$begin insert into public.schema_ledger(version,name)values('0127','new_change');end$body$;"]){f.set('0127_new_change.sql','begin;'+body+'commit;');assert.throws(()=>checkLedgerFiles(f,base()));}assert.equal(statements("select ';';-- ;\ndo $$begin perform ';';end$$;").length,2);});
 
 test('two files cannot claim the same primary-key ledger version',()=>{const f=files();for(const name of['first','second'])f.set('0127_'+name+'.sql',"begin;insert into public.schema_ledger(version,name)values('0127','"+name+"');commit;");assert.throws(()=>checkLedgerFiles(f,base()),/Duplicate migration version/);});
+
+const unsupportedControls=[
+ 'BEGIN','BEGIN WORK','START TRANSACTION','START /*gap*/ TRANSACTION',
+ 'COMMIT','COMMIT WORK','COMMIT TRANSACTION','COMMIT AND CHAIN','COMMIT AND NO CHAIN',
+ 'COMMIT /*gap*/ WORK AND CHAIN','COMMIT PREPARED \'owned\'',
+ 'END','END WORK','END TRANSACTION','END AND CHAIN',
+ 'ROLLBACK','ROLLBACK WORK','ROLLBACK TRANSACTION','ROLLBACK AND CHAIN',
+ 'ROLLBACK TO s','ROLLBACK TO SAVEPOINT s','ROLLBACK PREPARED \'owned\'',
+ 'ABORT','ABORT WORK','ABORT TRANSACTION AND NO CHAIN',
+ 'PREPARE TRANSACTION \'owned\'','PREPARE -- gap\n TRANSACTION \'owned\'',
+ 'SAVEPOINT s','RELEASE s','RELEASE SAVEPOINT s',
+ 'SET TRANSACTION READ ONLY','SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY',
+];
+for(const control of unsupportedControls)test('rejects intermediate top-level transaction control: '+control.replaceAll('\n',' '),()=>{
+ const f=files();f.set('0127_new_change.sql',"BEGIN;CREATE TABLE example(id integer);\n"+control+";SELECT 1;INSERT INTO public.schema_ledger(version,name)VALUES('0127','new_change');COMMIT;");
+ assert.throws(()=>checkLedgerFiles(f,base()),/one explicit transaction/);
+});
+test('outer boundaries are strictly bare while quoted/comment/function-body controls remain inert',()=>{
+ const footer="insert into public.schema_ledger(version,name)values('0127','new_change');";
+ for(const [begin,commit]of[['BEGIN WORK','COMMIT'],['START TRANSACTION','COMMIT'],['BEGIN','COMMIT WORK'],['BEGIN','END'],['BEGIN','COMMIT AND CHAIN']]){const f=files();f.set('0127_new_change.sql',begin+';'+footer+commit+';');assert.throws(()=>checkLedgerFiles(f,base()),/one explicit transaction/);}
+ const f=files();f.set('0127_new_change.sql',"/* lead */ BEGIN;SELECT 'COMMIT WORK; END; ROLLBACK';-- COMMIT AND CHAIN;\n/* outer /* END; */ SAVEPOINT s; */ DO $body$BEGIN PERFORM 'END; COMMIT TRANSACTION'; END$body$;"+footer+"/* gap */ COMMIT;-- trailing END;\n");
+ assert.equal(checkLedgerFiles(f,base()).versions.at(-1),'0127');
+});

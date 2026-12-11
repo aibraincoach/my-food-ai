@@ -18,7 +18,15 @@ export function migrationIdentity(filename){const m=filename.match(/^(\d{4}[a-z]
 export function ledgerMigration(files){const matches=[...files].filter(([,sql])=>statements(sql).some(s=>/^create\s+table\s+public\.schema_ledger\s*\(/i.test(s)));if(matches.length!==1)throw Error('Exactly one schema ledger creation required');return matches[0][0];}
 function inserts(sql){return statements(sql).filter(s=>/^insert\s+into\s+public\.schema_ledger\b/i.test(s));}
 function literalRows(statement){const m=statement.match(/^insert\s+into\s+public\.schema_ledger\s*\(\s*version\s*,\s*name\s*\)\s*values\s*([\s\S]+)$/i);if(!m)throw Error('Ledger insert must have literal version/name rows');const rows=[];let rest=m[1];while(rest.trim()){const row=rest.match(/^\s*\(\s*'([0-9]{4}[a-z]?)'\s*,\s*'([a-z0-9_]+)'\s*\)\s*(,|$)/);if(!row)throw Error('Invalid literal ledger row');rows.push({version:row[1],name:row[2]});rest=rest.slice(row[0].length);if(row[3]===','&&!rest.trim())throw Error('Trailing ledger row comma');}return rows;}
-function atomic(sql){const list=statements(sql);if(!/^begin$/i.test(list[0])||!/^commit$/i.test(list.at(-1))||list.filter(s=>/^(?:begin|commit|rollback)$/i.test(s)).length!==2)throw Error('Ledger must record inside one explicit transaction');return list;}
+function atomic(sql){
+ const list=statements(sql);
+ // Only bare outer BEGIN/final COMMIT are supported. Check leading control
+ // keywords, not complete bare statements: WORK/TRANSACTION/AND CHAIN and
+ // comments must never allow an intermediate transaction to end or restart.
+ const control=/^(?:(?:begin|start|commit|end|rollback|abort|savepoint|release)\b|prepare\s+transaction\b|set\s+(?:transaction\b|session\s+characteristics\s+as\s+transaction\b))/i;
+ if(!/^begin$/i.test(list[0])||!/^commit$/i.test(list.at(-1))||list.slice(1,-1).some(s=>control.test(s)))throw Error('Ledger must record inside one explicit transaction');
+ return list;
+}
 export function checkLedgerFiles(files,base=new Map()){
  const versions=[...files.keys()].map(file=>migrationIdentity(file).version);if(new Set(versions).size!==versions.length)throw Error('Duplicate migration version');
  for(const[name,sql]of base)if(!files.has(name)||files.get(name)!==sql)throw Error('Historical migration modified/deleted: '+name);
