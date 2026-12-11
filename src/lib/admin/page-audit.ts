@@ -3,7 +3,9 @@ export function adminPageSurface(path:string){
  const p=path.replace(/\/$/,'');
  if(p==='/admin')return{surface:'overview',target:null,object:null};
  if(p==='/admin/people')return{surface:'people',target:null,object:null};
+ if(p==='/admin/errors')return{surface:'errors',target:null,object:null};
  if(p==='/admin/freeze-reports')return{surface:'errors',target:null,object:null};
+ const feed=p.match(/^\/admin\/people\/([^/]+)\/feed$/);if(feed&&adminUuid(feed[1]))return{surface:'feed',target:feed[1],object:null};
  const person=p.match(/^\/admin\/people\/([^/]+)$/);if(person&&adminUuid(person[1]))return{surface:'person',target:person[1],object:null};
  const post=p.match(/^\/admin\/posts\/([^/]+)$/);if(post&&adminUuid(post[1]))return{surface:'trace',target:null,object:post[1]};
  return null;

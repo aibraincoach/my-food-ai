@@ -45,6 +45,7 @@ export function inspectLocaleFormats(source, file) {
   (allow?allowed:failures).push({file,line:tree.getLineAndCharacterOfPosition(key).line+1,reason,source:node.getText(tree)});
  };
  const explicit=(node,kind)=>{
+  if(file==='src/app/admin/console-presentation.tsx'&&kind==='format')return 'Round27 screenshot59 header explicitly specifies English-only admin console, including rendered dates.';
   if(file==='src/i18n/format.ts')return 'Central locale formatting boundary; callers supply the active locale.';
   if(kind==='binding'&&englishWriters.has(file))return englishWriters.get(file);
   if(kind==='property'&&file==='src/i18n/machine-messages.ts')return 'API machine-message contract is English; viewer failures use localized keys.';
