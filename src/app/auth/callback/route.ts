@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
         destination='/join';
       }else{
       const profile=await ensureInitialProfile(createAdminClient(),user.id,handle);
-      destination=returnTo??(profile.created?'/first-meal':'/');
+      destination=profile.created?withSharedReturn('/follow-people',returnTo):(returnTo??'/');
       }
     }catch(error){
       // Once identity is verified, retain the exchanged session and recover the

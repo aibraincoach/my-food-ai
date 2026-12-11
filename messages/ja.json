@@ -1653,6 +1653,19 @@
     "followers": "フォロワー",
     "reviewAudience": "見られる人：{level}",
     "changeAudience": "変更",
-    "reviewAudienceTitle": "見られる人"
+    "reviewAudienceTitle": "見られる人",
+    "exampleMark": "Example",
+    "exampleNote": "@{handle} の例の食事です。ユーザーが増えると、本物の食事に置き換わります。",
+    "photoCredit": "写真のクレジットとライセンス",
+    "sourceLink": "出典リンク",
+    "whatWasEaten": "食べたもの",
+    "followFewTitle": "フォローしてみましょう",
+    "followTwoTitle": "まずはこの2人から",
+    "followFewBody": "公開された食事がフィードに表示されます。設定はいつでも変更できます。",
+    "followSkip": "スキップ",
+    "followDone": "完了",
+    "sharedTheLink": "リンクを共有してくれた人",
+    "suggestionsEmptyTitle": "おすすめできる人はまだいません",
+    "suggestionsEmptyBody": "公開で食事を共有する人が増えると、ここに表示されます。フィードの準備はできています。"
   }
 }

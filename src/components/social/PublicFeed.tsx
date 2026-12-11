@@ -1,14 +1,10 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {useLocale,useTranslations} from 'next-intl';
-import Link from 'next/link';
-import {LocalTime} from '@/components/LocalTime';
+import {useTranslations} from 'next-intl';
+import PublicMealPreview from './PublicMealPreview';
 import type {PublicFeedPage} from '@/lib/social/public-feed';
-import Avatar from '@/components/Avatar';
-import {formatNutrition,formatTotalEnergy,sumNutrition} from '@/lib/nutrition/totals';
-import type {Locale} from '@/i18n/locales';
 export default function PublicFeed({initial}:{initial:PublicFeedPage}){
- const t=useTranslations('social'),f=useTranslations('feed'),nutrition=useTranslations('nutrition'),locale=useLocale()as Locale;
+ const t=useTranslations('social'),f=useTranslations('feed');
  const sentinel=useRef<HTMLDivElement|null>(null),intersecting=useRef(false);
  const [cards,setCards]=useState(initial.cards),[next,setNext]=useState(initial.next),[error,setError]=useState(false);
  const request=useRef<AbortController|null>(null);
@@ -47,15 +43,7 @@ export default function PublicFeed({initial}:{initial:PublicFeedPage}){
   window.addEventListener('online',resume);window.addEventListener('focus',resume);
   observer.observe(node);return()=>{observer.disconnect();window.removeEventListener('online',resume);window.removeEventListener('focus',resume);};
  },[next,more]);
- return <div className="flex flex-col">{cards.map((card,index)=>{if(!card.photos[0])return null;const totals=sumNutrition(card.items);return <article key={card.id} className="w-full overflow-hidden">
-  <Link href={'/social/'+card.id} className="block">
-   <div className="flex min-h-[52px] items-center gap-2 px-screen-x text-[14px]"><Avatar handle={card.handle} publicUrl={card.avatar_url} sizePx={32}/><span className="font-semibold" data-i18n-stored="handle">{card.handle}</span><span className="text-muted" aria-hidden="true">·</span><span className="text-[12px] text-muted"><LocalTime value={card.eaten_at}/></span></div>
-   <div className="relative aspect-square w-full overflow-hidden">
-   <img src={card.photos[0].url} alt="" width={card.photos[0].width??1080} height={card.photos[0].height??1080} loading={index===0?'eager':'lazy'} decoding="async" className="size-full object-cover"/>
-   </div>
-   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-screen-x py-3"><p className="whitespace-nowrap"><span className="text-[28px] font-normal tracking-[-1px]">{formatTotalEnergy(totals,nutrition,locale)}</span><span className="ml-1 text-[12px] text-muted">kcal</span></p><p className="text-[12px]">{(['protein_g','carbs_g','fat_g']as const).map((key,i)=><span key={key}>{i>0?' · ':''}{formatNutrition(totals[key],nutrition,locale)} g {nutrition((['protein','carbs','fat']as const)[i])}</span>)}</p></div>
-  </Link>
- </article>;})}
+ return <div className="flex flex-col">{cards.map((card,index)=>card.photos[0]?<article key={card.id} className="w-full overflow-hidden"><PublicMealPreview card={card} priority={index===0}/></article>:null)}
   {!cards.length&&<p role="status" className="px-screen-x py-8 text-detail text-muted">{f('publicEmpty')}</p>}
   {error&&<p role="alert" className="px-screen-x text-detail text-muted">{t('loadFailed')}</p>}
   <div ref={sentinel} className="h-px" aria-hidden="true"/>

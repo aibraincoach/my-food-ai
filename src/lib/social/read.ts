@@ -1,3 +1,4 @@
+import type {PhotoCredit} from './examples';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {toFeedItems,type CardNutritionItem} from '@/lib/posts/feed';
 import {parseFeedCursor} from '@/lib/posts/feed-cursor';
@@ -5,13 +6,14 @@ import {storedDisplayName} from './display-name';
 import type {MealVisibility} from './visibility';
 export interface SharedCard {
  id:string;
+ example?:boolean;
  share_code?:string;
  handle:string;
  avatar_url:string|null;
  eaten_at:string;
  caption:string;
  visibility:MealVisibility;
- photos:{url:string;width:number|null;height:number|null;not_eaten:boolean}[];
+ photos:{url:string;width:number|null;height:number|null;not_eaten:boolean;credit?:PhotoCredit|null}[];
  items:CardNutritionItem[];
 }
 /** The list and detail share one DB projection. No owner-only table is read. */

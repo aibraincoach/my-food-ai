@@ -28,10 +28,10 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
  // by owner data. Cursor progress uses selected IDs even if a card disappeared.
  return{cards:selected.flatMap(row=>byId.has(row.id)?[byId.get(row.id)!]:[]),next:last&&data[0]?.has_more?encodePublicCursor({excluded:cursor?.excluded??selected.map(row=>row.id),before:cursor?{id:last.id,eaten_at:last.eaten_at}:null}):null};
 }
-export type FollowSuggestion={handle:string;avatar_url:string|null;photo:SharedCard['photos'][number]};
+export type FollowSuggestion={handle:string;avatar_url:string|null;photo:SharedCard['photos'][number];last_eaten_at:string|null};
 export async function readFollowSuggestions(db:SupabaseClient,shareCode:string|null=null):Promise<FollowSuggestion[]>{
  const {data,error}=await db.rpc('public_follow_suggestions',{p_share_code:shareCode});
  if(error)throw Error('Suggestions could not be read.');
  if(!Array.isArray(data)||data.length>5||data.some(row=>!row||typeof row.handle!=='string'||!row.photo||typeof row.photo.url!=='string'))throw Error('Invalid suggestion response');
- return data.map(({handle,avatar_url,photo})=>({handle,avatar_url,photo}));
+ return data.map(({handle,avatar_url,photo,last_eaten_at})=>({handle,avatar_url,photo,last_eaten_at:validTimestamp(last_eaten_at)?last_eaten_at:null}));
 }
