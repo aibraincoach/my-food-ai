@@ -1,3 +1,4 @@
+import {captureAuthAttribution} from '@/lib/sharing/attribution-auth';
 import {sharedReturnTo,withSharedReturn} from '@/lib/auth/shared-return';
 import {getTranslations} from 'next-intl/server';
 import {resolveLocale} from '@/i18n/locales';
@@ -70,6 +71,7 @@ export async function GET(request: NextRequest) {
         ? '/choose-handle?handle='+encodeURIComponent(handle)+'&error='+encodeURIComponent(t(firstHandleFailureKey(error instanceof InitialProfileFailure?error.message:'')))
         : '/welcome?error='+encodeURIComponent(t('signinFailure'));
     }
+    if(verifiedId&&!isAnonymousJoin&&mayApplyExchange)await captureAuthAttribution(verifiedId);
     if(destination.startsWith('/choose-handle?')||destination.startsWith('/welcome?'))destination=withSharedReturn(destination,returnTo);
     const response = NextResponse.redirect(new URL(destination, request.url));
     // A pending join must positively verify its expected identity before any

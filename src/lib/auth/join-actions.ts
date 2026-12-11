@@ -1,4 +1,5 @@
 "use server";
+import {captureAuthAttribution} from '@/lib/sharing/attribution-auth';
 import {cookies,headers} from 'next/headers';
 import {getTranslations} from 'next-intl/server';
 import {redirect} from 'next/navigation';
@@ -38,6 +39,7 @@ export async function joinAnonymous(previous:JoinState,form:FormData):Promise<Jo
  if(!completed.ok)return state(completed.reason==='taken'?t('takenHandle'):t('joinFailure'),null,completed.reason==='taken'?t('takenHandle'):null);
  const verified=await db.auth.getUser();
  if(verified.error||verified.data.user?.id!==user.id||verified.data.user.is_anonymous!==false)return state(t('joinIdentity'));
+ await captureAuthAttribution(user.id);
  }catch{return state(t('joinFailure'));}
  // Credential setup and later changes both use the existing verified recovery
  // flow. A surviving meal receipt is ownership evidence, not password authority.
