@@ -51,7 +51,12 @@ test('real CLI distinguishes local refusal from uncertain transport without reve
    await setPsql(body);await failed(name,invoke([operation,planFile,sha,path.join(root,name)]),code,'UNKNOWN_INSPECT_PRIVATE_LOGS_NO_AUTO_RETRY',operation);assert.equal(await fs.readFile(marker,'utf8'),'called');await fs.unlink(marker);
    assert.equal((await fs.stat(path.join(root,name,'stdout.private'))).mode&0o777,0o600);assert.equal((await fs.stat(path.join(root,name,'stderr.private'))).mode&0o777,0o600);
   }
-  await setPsql('console.log(JSON.stringify({readyMealCount:501,meals:[]}));');
-  const count=invoke(['count',path.join(root,'count-limit')]);assert.equal(count.status,1);assert.deepEqual(JSON.parse(await fs.readFile(path.join(root,'count-limit','FAILED.json'),'utf8')),{pass:false,phase:'count',commitState:'READ_ONLY',errorCode:'MEAL_LIMIT_SCOPE_REQUIRED'});assert.deepEqual(JSON.parse(await fs.readFile(path.join(root,'count-limit','count.private.json'),'utf8')),{readyMealCount:501,limit:500});
+  await setPsql('console.log(JSON.stringify({readyMealCount:511,meals:[]}));');
+  const count=invoke(['count',path.join(root,'count-page')]);assert.equal(count.status,0);
+  const counted=JSON.parse(await fs.readFile(path.join(root,'count-page','count.private.json'),'utf8'));
+  assert.equal(counted.readyMealCount,511);assert.equal(counted.page.complete,true);assert.equal(counted.page.selected,0);
+  await fs.unlink(marker);
+  await failed('invalid-cursor',invoke(['count',path.join(root,'invalid-cursor'),"not-a-uuid"]),'INVALID_PAGE','READ_ONLY','count');await absent(marker);
+
  }finally{await fs.rm(root,{recursive:true,force:true});}
 });
