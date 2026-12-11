@@ -1,3 +1,4 @@
+import {adminHttpRequestUrl} from './fixtures/admin-http-rsc-url.mjs';
 import {adminPageResponseFacts} from './fixtures/admin-http-response-facts.mjs';
 import {withAdminHttpCleanup,adminHttpCleanupSql} from './fixtures/admin-content-http-cleanup.mjs';
 // AUTHORED UNRUN: real local app + GoTrue password sessions, no model/provider.
@@ -12,7 +13,7 @@ test('actual local owner/admin/user sessions, HTTP/RSC denial, grant/remove next
  assert.notEqual(first.id,second.id);const prior=JSON.parse(sql(`select jsonb_object_agg(id,role)from public.profiles where id in('${first.id}','${second.id}');`));assert.equal(sql("select count(*)from public.profiles where role='owner';"),'0','Do not adopt an existing owner');assert.ok(['user','admin'].includes(prior[first.id])&&['user','admin'].includes(prior[second.id]));
  const nonce=randomUUID().replaceAll('-',''),email=`admin1369-${nonce}@example.invalid`,password=randomUUID()+'!fixture',post=randomUUID(),media=randomUUID(),marker='PRIVATE_ADMIN_1369_'+nonce,fn='admin1369_reject_'+nonce,trigger='admin1369_reject_'+nonce;
  const start=Number(sql('select coalesce(max(id),0)from public.admin_content_audit;'));let third=null,deleted=false,installed=false,uploaded=false;const object=second.id+'/'+post+'/0.jpg',png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN1cAAAAASUVORK5CYII=','base64');
- const request=(path,actor,options={})=>fetch(base+path,{redirect:'manual',...options,headers:{...(actor?{cookie:actor.cookie}:{}),...(options.headers??{})},signal:scope.signal});
+ const request=async(path,actor,options={})=>{const headers={...(actor?{cookie:actor.cookie}:{}),...(options.headers??{})};return fetch(await adminHttpRequestUrl(base,path,headers),{redirect:'manual',...options,headers,signal:scope.signal});};
  const denial=async response=>{assert.equal(response.status,404);assert.equal(await response.text(),'Not found');assert.equal(response.headers.get('cache-control'),'private, no-store');assert.equal(response.headers.get('x-robots-tag'),'noindex, nofollow');assert.equal(response.headers.get('content-type'),'text/plain; charset=utf-8');};
  const mutate=(actor,grant,target=second.id)=>request('/api/admin/access/'+target,actor,{method:'POST',headers:{origin:new URL(base).origin,'content-type':'application/json'},body:JSON.stringify({grant})});
  await withAdminHttpCleanup(async()=>{
