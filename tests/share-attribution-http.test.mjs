@@ -15,6 +15,22 @@ function absorb(jar,response){for(const line of response.headers.getSetCookie())
 const cookie=jar=>[...jar].map(([name,value])=>name+'='+value).join('; ');
 function client(signal,service=true){return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,service?process.env.SUPABASE_SECRET_KEY:process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:(input,init)=>fetch(input,{...init,signal})}});}
 
+test('actual built m route handles tagged, malformed and direct unknown code without metadata500',{timeout:30000},async t=>{
+ ok(process.env.MFA_TEST_DISPOSABLE==='1'&&process.env.ALLOW_SHARED_DB_TESTS==='1','Owned disposable fixture admission required');
+ const origin=new URL(process.env.APP_URL).origin;ok(['127.0.0.1','localhost','[::1]'].includes(new URL(origin).hostname),'Loopback app required');
+ const scope=abortSignals.scope([t.signal],25000);
+ try{
+  for(const query of ['?s='+ 'A'.repeat(22),'?s=bad','?s='+ 'A'.repeat(22)+'&s='+ 'B'.repeat(22)]){
+   const response=await fetch(origin+'/m/23456789'+query,{redirect:'manual',signal:AbortSignal.any([scope.signal,AbortSignal.timeout(8000)])});
+   ok(response.status===307,'Tagged m route did not strip before lookup');ok(response.headers.get('location')===origin+'/m/23456789','Tagged m destination changed');
+   const cookie=response.headers.getSetCookie().find(value=>value.startsWith('__Host-mfa-share='));
+   if(query==='?s='+ 'A'.repeat(22)){ok(cookie&&cookie.startsWith('__Host-mfa-share='+hash('A'.repeat(22))+';'),'Tagged m digest missing');ok(/;\s*HttpOnly/i.test(cookie)&&/;\s*Secure/i.test(cookie)&&/;\s*SameSite=Lax/i.test(cookie),'Tagged m cookie privacy changed');}else ok(!cookie,'Malformed m tag supplied a cookie');
+   ok((await textBounded(response,4096)).length===0,'Tagged m redirect acquired content');
+  }
+  const invalid=await fetch(origin+'/m/invalid',{redirect:'manual',signal:AbortSignal.any([scope.signal,AbortSignal.timeout(8000)])});ok(invalid.status===404,'Invalid untagged m code contract changed');await textBounded(invalid,4096);
+ }finally{scope.dispose();}
+});
+
 test('actual opaque landing→verified signin→first capture, private consent, quota, retention and owned cleanup',{timeout:120000},async t=>{
  ok(process.env.MFA_TEST_DISPOSABLE==='1'&&process.env.ALLOW_SHARED_DB_TESTS==='1','Owned disposable fixture admission required');
  for(const key of['APP_URL','NEXT_PUBLIC_SUPABASE_URL','SUPABASE_DB_URL']){let admitted=false;try{admitted=['127.0.0.1','localhost','[::1]'].includes(new URL(process.env[key]).hostname);}catch{}ok(admitted,'Loopback fixture endpoints required');}
@@ -34,6 +50,7 @@ test('actual opaque landing→verified signin→first capture, private consent, 
   const publicMeal=await water(owner,ownerJar,'everyone');await water(owner,ownerJar,'everyone');const privateMeal=await water(owner,ownerJar,'only_me');
   const publicTag=await mint(ownerJar,publicMeal),otherTag=await mint(ownerJar,publicMeal),expiredTag=await mint(ownerJar,publicMeal);ok(publicTag!==otherTag&&publicTag!==expiredTag,'Fresh copies reused a token');
   checked(await db.from('share_tokens').update({created_at:new Date(Date.now()-31*86400000).toISOString()}).eq('hash',hash(expiredTag)).eq('sharer_id',owner.id),'Expiry fixture update failed');
+  phase='M_CODE_LANDING';const publicCode=checked(await db.from('posts').select('share_code').eq('id',publicMeal).single(),'Exact public share code read failed').share_code;ok(/^[2-9A-HJ-NP-Za-km-z]{8}$/.test(publicCode),'Public code shape changed');await landing('/m/'+publicCode,publicTag);const resolved=await send('/m/'+publicCode);ok(resolved.status===307&&new URL(resolved.headers.get('location'),origin).href===origin+'/social/'+publicMeal,'Clean m code did not resolve exact owned meal');await textBounded(resolved,4096);
   phase='LANDING_CLASSES';const path='/social/'+publicMeal,known=await landing(path,publicTag),unknown=await landing(path,randomBytes(16).toString('base64url')),expired=await landing(path,expiredTag);ok(JSON.stringify(known.shape)===JSON.stringify(unknown.shape)&&JSON.stringify(known.shape)===JSON.stringify(expired.shape),'Landing validity changed transport class');ok(known.jar.get('__Host-mfa-share')===hash(publicTag),'Pending cookie was not opaque token digest');
   phase='FIRST_AUTH_CAPTURE';await signin(publicViewer,known.jar,path);let first=await receipt(publicViewer);ok(first?.sharer_id===owner.id&&first.token_hash===hash(publicTag)&&first.target_private===false,'Verified first Auth capture mismatch');const again=await landing(path,otherTag);await signin(publicViewer,again.jar,path);first=await receipt(publicViewer);ok(first?.token_hash===hash(publicTag),'Later signin overwrote first attribution');
   phase='INVALID_NO_WRITE';for(const candidate of[unknown,expired]){await signin(invalidViewer,candidate.jar,path);ok(await receipt(invalidViewer)===null,'Invalid/expired capture wrote an attribution');}

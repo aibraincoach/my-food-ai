@@ -1,8 +1,10 @@
+import {connection} from 'next/server';
 import {abortSignals} from '@/lib/cancellation';
 import {createClient} from '@/lib/supabase/server';
 const headers={'Cache-Control':'private, no-store','Content-Type':'text/plain; charset=utf-8','X-Robots-Tag':'noindex, nofollow'};
 const missing=()=>new Response('Not found',{status:404,headers});
 export async function GET(request:Request,{params}:{params:Promise<{code:string}>}){
+ await connection();
  if(new URL(request.url).searchParams.has('s')){const{attributionLanding}=await import('@/lib/sharing/attribution-landing');const{NextRequest}=await import('next/server');const landing=await attributionLanding(new NextRequest(request));if(landing)return landing;}
  const {code}=await params;if(!/^[2-9A-HJ-NP-Za-km-z]{8}$/.test(code))return missing();
  try{
