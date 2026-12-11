@@ -1044,7 +1044,13 @@
     "settingSaveFailed": "設定を保存できませんでした。",
     "socialPeople": "つながりと公開設定",
     "socialMeals": "フォロー中の人の食事",
-    "tryAgain": "もう一度試す"
+    "tryAgain": "もう一度試す",
+    "editProfile": "プロフィールを編集",
+    "addName": "名前を追加",
+    "addNameHelp": "名前で見つけてもらえます。",
+    "changePhoto": "写真を変更",
+    "name": "名前",
+    "nameHelp": "{state, select, empty{空にすると、ハンドル名だけが表示されます。} limit{50文字までです。} other{プロフィールと検索に表示されます。ハンドル名 @{handle} は変わりません。}}"
   },
   "agents": {
     "loadFailed": "エージェントを読み込めませんでした。",
