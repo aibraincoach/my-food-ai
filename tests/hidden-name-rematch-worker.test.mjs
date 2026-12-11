@@ -34,7 +34,9 @@ for(const gtin of ['00016000275683',null])test('actual SQL rematch â†’ worker â†
   const job=JSON.parse(sql(`with picked as(update jobs set status='running',started_at=now() where post_id=${quote(post)} and kind='recompute' and status='queued' returning *) select row_to_json(picked) from picked;`));
   sql(`update posts set status='processing',active_job_id=${quote(job.id)} where id=${quote(post)};`);
   globalThis.fetch=(input,init)=>{const target=new URL(typeof input==='string'||input instanceof URL?input:input.url);if(target.origin===new URL(url).origin||target.protocol==='data:')return originalFetch(input,init);supplierCalls++;throw Error('Pinned rematch must not contact a nutrition/model provider');};
-  await traceContext.run({postId:post,jobId:job.id,deadlineAt:Date.now()+15000},()=>recompute(admin,job));
+  // Leave the real 15s persistence reserve plus 15s for nutrition work.
+  // The independent test timeout remains 20s and external providers stay forbidden.
+  await traceContext.run({postId:post,jobId:job.id,deadlineAt:Date.now()+30000},()=>recompute(admin,job));
   const current=JSON.parse(sql(`select jsonb_build_object('id',i.id,'name',i.name,'gtin',i.gtin,'supersedes',i.supersedes,'grams',i.portion_grams,'nutrition',to_jsonb(n)-'post_item_id') from current_post_items i join item_nutrition n on n.post_item_id=i.id where i.post_id=${quote(post)};`));
   assert.equal(current.id,replacement.id);assert.equal(current.name,'Packaged rice');assert.equal(current.gtin,gtin);assert.equal(current.supersedes,old);assert.equal(current.grams,100);
   const after=current.nutrition;

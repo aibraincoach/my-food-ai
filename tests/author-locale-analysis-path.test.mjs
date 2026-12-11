@@ -4,6 +4,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
@@ -13,6 +16,7 @@ import {traceContext} from '../src/lib/trace/context.ts';
 import {fixtureCache} from './fixtures/fdc-cache-envelope.mjs';
 import {renderNutritionTable} from './fixtures/render-nutrition-table.mjs';
 import {listFixtureObjects} from './fake-meta/storage-cleanup.mjs';
+const require=createRequire(import.meta.url),{NextIntlClientProvider}=require('next-intl'),ItemRows=require('../src/components/ItemRows.tsx').default;
 const checked=result=>{assert.ifError(result.error);return result.data;};
 
 test('owned JA analysis selects real MEXT01088 while EN/NULL retain identical USDA path and hidden key stays out of rendering',{timeout:60000},async()=>{
@@ -45,7 +49,16 @@ test('owned JA analysis selects real MEXT01088 while EN/NULL retain identical US
    await traceContext.run({postId:post,jobId:actualJob.id,deadlineAt:Date.now()+30000,traceRows:[]},async()=>{const named=await analyzePost(admin,post,'',actualJob.id);assert.equal(named.captionOnly[0].name,'cooked rice');assert.equal(named.captionOnly[0].name_ja,locale==='ja'?'精白米':undefined);await persistAnalysis(admin,named,undefined,actualJob.id);});
    const rows=checked(await admin.from('current_post_items').select('id,name,portion_grams,item_nutrition(*)').eq('post_id',post));assert.equal(rows.length,1);const nutrition=Array.isArray(rows[0].item_nutrition)?rows[0].item_nutrition[0]:rows[0].item_nutrition;
    assert.equal(rows[0].name,'cooked rice');assert.equal(Number(rows[0].portion_grams),150);assert.equal(nutrition.source_ref,locale==='ja'?'mext:01088':'99001221');assert.equal(Number(nutrition.calories),locale==='ja'?234:195);assert.equal(nutrition.name_ja,locale==='ja'?'精白米':null);
-   for(const viewer of ['en','ja']){const html=renderNutritionTable(viewer,JSON.parse(fs.readFileSync('messages/'+viewer+'.json','utf8')),[{...rows[0],...nutrition}]);assert.ok(html.includes('cooked rice'));assert.ok(!html.includes('精白米'),'retrieval key never becomes display text');}
+   for(const viewer of ['en','ja']){
+    const messages=JSON.parse(fs.readFileSync('messages/'+viewer+'.json','utf8')),items=[{...rows[0],...nutrition}],energy=locale==='ja'?234:195;
+    const html=renderNutritionTable(viewer,messages,items);
+    assert.ok(html.includes(String(energy)),'actual aggregate table renders the persisted energy');
+    assert.ok(html.includes(messages.card[locale==='ja'?'sourceMext':'sourceUsda']),'actual table renders its source attribution');
+    assert.ok(!html.includes('精白米'),'retrieval key never becomes table text');
+    const itemHtml=renderToStaticMarkup(React.createElement(NextIntlClientProvider,{locale:viewer,messages,timeZone:'UTC'},React.createElement(ItemRows,{items,onSelect:()=>{},onAdd:()=>{}})));
+    assert.ok(itemHtml.includes('cooked rice'),'actual per-food rows keep the English matcher name');
+    assert.ok(itemHtml.includes(String(energy)));assert.ok(!itemHtml.includes('精白米'),'retrieval key never becomes item-row text');
+   }
    const traces=checked(await admin.from('model_calls').select('kind,request_text,response_text,reference_ref,fdc_id').eq('post_id',post).order('started_at').order('id'));
    assert.equal(traces.filter(row=>row.kind==='spark_identify').length,1,'same single analysis call');
    if(locale==='ja'){assert.ok(traces.some(row=>row.kind==='mext'&&row.reference_ref==='mext:01088'));assert.ok(!traces.some(row=>row.kind==='fdc'),'successful MEXT does not run USDA fallback');}
