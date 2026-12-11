@@ -11,6 +11,7 @@ language sql immutable set search_path=public,pg_temp as $$
  and p_author!~('['||chr(1)||'-'||chr(31)||chr(127)||']')
  and (select coalesce(sum(case when ascii(c)>65535 then 2 else 1 end),0)from regexp_split_to_table(p_author,'')c)<=200
  and p_source is not null
+ and p_source!~('['||chr(1)||'-'||chr(31)||chr(127)||']')
  and (select coalesce(sum(case when ascii(c)>65535 then 2 else 1 end),0)from regexp_split_to_table(p_source,'')c)<=2048
  and p_source~'^https://commons[.]wikimedia[.]org/wiki/File:[^[:space:]?#]+$'
  and position(chr(92)in p_source)=0
