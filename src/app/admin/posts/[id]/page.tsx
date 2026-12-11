@@ -1,3 +1,4 @@
+import {createAdminClient} from '@/lib/supabase/admin';
 import {getTranslations,getLocale} from 'next-intl/server';
 import {formatNumber} from '@/i18n/format';
 import Link from "next/link";
@@ -18,11 +19,12 @@ async function PostTraceContent({ params }: { params: Promise<{ id: string }> })
   const t=await getTranslations('admin'),locale=await getLocale();
   const number=(value:number|null)=>value===null?'—':formatNumber(locale,value,{useGrouping:false});
   await connection();
-  const {client} = await requireOwner();
+  await requireOwner();
+  const client=createAdminClient();
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  // Use the admin-select RLS policy through the session client, never a service
-  // read. Page through every call so long correction histories stay visible.
+  // Middleware recorded this view before streaming; repeat the live role check
+  // before the service read. Page through every call for the full history.
   const calls: Call[] = [];
   for (let offset = 0; ; offset += 100) {
     const { data, error } = await client.from("model_calls").select("*").eq("post_id", id)

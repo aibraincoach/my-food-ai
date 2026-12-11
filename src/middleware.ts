@@ -1,5 +1,7 @@
 import {personStatusResponse} from '@/lib/auth/person-status';
 import {sharedReturnTo,withSharedReturn} from '@/lib/auth/shared-return';
+import {createAdminClient} from '@/lib/supabase/admin';
+import {auditAdminPage} from '@/lib/admin/page-audit';
 import {abortSignals} from '@/lib/cancellation';
 import {readLinkMeal} from '@/lib/sharing/link-read';
 import {LINK_HEADERS,linkFailure,shareSecretHash} from '@/lib/sharing/capability';
@@ -68,10 +70,12 @@ export async function middleware(request: NextRequest) {
       if (error) throw error;
       profile = data;
     } catch {
+      if(pathname==='/admin'||pathname.startsWith('/admin/'))return adminNotFoundResponse(session.response);
       return session.apply(new NextResponse("Your account could not be loaded. Try again.", {
         status: 503, headers: {"Cache-Control": "private, no-store", "Content-Type": "text/plain; charset=utf-8"},
       }));
     }
+    if(!profile&&(pathname==="/admin"||pathname.startsWith("/admin/")))return adminNotFoundResponse(session.response);
     if (!profile && pathname !== "/choose-handle") {
       return session.apply(NextResponse.redirect(new URL(withSharedReturn("/choose-handle",request.nextUrl.searchParams.get("returnTo")??pathname), request.url)));
     }
@@ -88,6 +92,11 @@ export async function middleware(request: NextRequest) {
       async () => ({data: profile, error: null}),
     );
     if(!allowed)return adminNotFoundResponse(session.response);
+    const scope=abortSignals.scope([request.signal],8000);
+    try{if(!await auditAdminPage(userId!,pathname,args=>Promise.resolve(createAdminClient(scope.signal).rpc('admin_begin_view',args))))return adminNotFoundResponse(session.response);}finally{scope.abort();scope.dispose();}
+    session.response.headers.set('Cache-Control','private, no-store');
+    session.response.headers.set('X-Robots-Tag','noindex, nofollow');
+    session.response.headers.set('Content-Security-Policy',"frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'");
   }
   // Public shared-meal documents need a real 404 before the streaming layout.
   // Do not expose any other social route or owner editing route anonymously.
