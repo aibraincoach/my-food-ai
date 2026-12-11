@@ -14,7 +14,7 @@ export function currentEffectiveFunctions(dir){
  return effectiveFunctions(dir,file=>{
   const text=readFileSync(file,'utf8');
   if(!file.endsWith('/0125_hidden_japanese_retrieval_name.sql'))return text;
-  return text+'\n'+plans.map(plan=>{const row=base.get(plan.signature.replace(/^public\./,''));assert.ok(row&&row.sql.includes(row.body),'0125 source definition must exist');return row.sql.replace(row.body,plan.after);}).join('\n');
+  return text+'\n'+plans.map(plan=>{const row=base.get(plan.signature.replace(/^public\./,''));assert.ok(row&&row.sql.includes(row.body),'0125 source definition must exist');return row.sql.replace(row.body,()=>plan.after);}).join('\n');
  });
 }
 const literal=value=>"'"+value.replaceAll("'","''")+"'";
