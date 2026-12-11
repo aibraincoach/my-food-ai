@@ -30,7 +30,7 @@ export async function mcpPost(request: Request,authenticate:(request:Request,cal
       const rpc = entry as { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: unknown } | null;
       if (!rpc || typeof rpc !== 'object' || rpc.jsonrpc !== '2.0' || typeof rpc.method !== 'string' ||
         (rpc.id !== undefined && rpc.id !== null && typeof rpc.id !== 'number' && typeof rpc.id !== 'string')) {
-        responses.push(rpcError(null, -32600, machineMessage("route_97b1d0e9352f")),{headers:AGENT_RESPONSE_HEADERS}); continue;
+        responses.push(rpcError(null, -32600, machineMessage("route_97b1d0e9352f"))); continue;
       }
       const notification = !Object.hasOwn(rpc, 'id');
       const params = rpc.params;
