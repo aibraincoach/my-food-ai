@@ -6,4 +6,4 @@ export async function POST(_request:Request,{params}:Context){try{return await r
 export const PUT=POST;
 export const PATCH=POST;
 export const DELETE=POST;
-export const HEAD=POST;
+export const HEAD=GET;

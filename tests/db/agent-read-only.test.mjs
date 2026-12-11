@@ -38,10 +38,10 @@ test('actual RO/RW SQL operation matrix keeps full correction DTO and immutable 
  if(select prorettype from pg_proc where oid='public.agent_correct_meal(uuid,uuid,uuid,text)'::regprocedure)is distinct from(select prorettype from pg_proc where oid='public.append_post_comment(uuid,uuid,text)'::regprocedure)then raise exception 'RPC return shape changed';end if;
  if(select count(*)from public.agent_activity where token_id=f.rw and action='corrected'and post_id=f.p)<>1 then raise exception 'Correction activity not atomic';end if;
  begin perform public.agent_correct_meal(f.u,f.rw,f.foreign_p,'Foreign meal');raise exception 'Foreign meal allowed';exception when insufficient_privilege then null;end;
- begin perform public.agent_correct_meal(f.foreign_u,f.rw,f.p,'Foreign');raise exception 'Foreign token owner allowed';exception when insufficient_privilege then null;end;
+ begin perform public.agent_correct_meal(f.foreign_u,f.rw,f.p,'Foreign');raise exception 'Foreign token owner allowed';exception when sqlstate'PT401' then null;end;
  update public.agent_tokens set revoked_at=now()where id=f.rw;
  if public.agent_hit(f.rw,60)then raise exception 'Revoked token read allowed';end if;
- begin perform public.agent_correct_meal(f.u,f.rw,f.p,'Revoked');raise exception 'Revoked correction allowed';exception when insufficient_privilege then null;end;
+ begin perform public.agent_correct_meal(f.u,f.rw,f.p,'Revoked');raise exception 'Revoked correction allowed';exception when sqlstate'PT401' then null;end;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',f.u,'role','authenticated')::text,true);
  execute 'set local role authenticated';
  begin update public.agent_tokens set mode='read_write'where id=f.ro;raise exception 'Owner escalated RO';exception when insufficient_privilege then null;end;

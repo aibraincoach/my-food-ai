@@ -38,3 +38,21 @@ test('address parameter failures are caught without secret logging or error echo
 for(const mode of ['read_only','read_write'])test('MCP mixed read/write batch admission '+mode,async()=>{
  const exported={};let calls=0,kickoffs=0;const mocks={'@/i18n/machine-messages':{machineMessage:()=>''},'@/lib/agents/request-body':{readAgentText:r=>r.text()},'@/lib/agents/tokens':{...tokens,authenticateBearer:async()=>({userId:'owner',tokenId:'id',mode})},'@/lib/agents/mcp-tools':{AGENT_TOOLS:[]},'@/lib/agents/ops':{callTool:async()=>{calls++;return{}}},'@/lib/agents/kickoff':{kickoffAgentWork:()=>{kickoffs++;}}};vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/app/mcp/route.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:exported,Response,require:n=>{assert.ok(n in mocks,n);return mocks[n]}});const response=await exported.POST(new Request('https://local/mcp',{method:'POST',body:JSON.stringify([{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'list_meals'}},{jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'log_meal',arguments:{caption:'Must be authorized'}}}])}));assert.equal(response.status,mode==='read_only'?403:200);assert.equal(calls,mode==='read_only'?0:2);assert.equal(kickoffs,mode==='read_only'?0:1);
 });
+
+
+test('correction token revocation stays401 while unowned meals stay404',async()=>{
+ const identity={userId:'owner',tokenId:'token-id',mode:'read_write'};
+ for(const [code,status]of [['PT401',401],['PT403',403],['42501',404],['XX000',503]]){
+  let writes=0;const service={from(){return{select(){return this},eq(){return this},is(){return this},maybeSingle:async()=>({data:{id},error:null})}},rpc:async()=>{writes++;return{data:null,error:{code}}}};
+  await assert.rejects(()=>correctMeal(identity,id,'Fixture correction',service),e=>e.status===status);
+  assert.equal(writes,1);
+ }
+});
+test('address HEAD delegates to the private reader and never the write refusal',async()=>{
+ for(const file of ['src/app/agent/[key]/meals/route.ts','src/app/agent/[key]/meals/[id]/route.ts']){
+  const exported={},reads=[];const address={readAgentAddress:async(...args)=>{reads.push(args);return new Response(null,{status:200,headers:tokens.AGENT_RESPONSE_HEADERS})},refuseAgentAddressWrite:()=>assert.fail('HEAD must never be treated as a write')};
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:exported,require:n=>n==='@/lib/agents/tokens'?tokens:address});
+  const request=new Request('https://local/agent/'+key+'/meals',{method:'HEAD'}),response=await exported.HEAD(request,{params:Promise.resolve({key,id})});
+  assert.equal(response.status,200);assert.equal(reads.length,1);assert.equal(reads[0][0],request);assert.equal(response.headers.get('cache-control'),'no-store');assert.equal(response.headers.get('referrer-policy'),'no-referrer');
+ }
+});

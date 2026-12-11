@@ -42,7 +42,7 @@ language plpgsql security definer set search_path=public,pg_temp as $correct$
 declare result public.post_comments;
 begin
  perform 1 from public.agent_tokens where id=p_token_id and user_id=p_user_id and revoked_at is null for share;
- if not found then raise exception 'Token required' using errcode='42501';end if;
+ if not found then raise exception 'Token required' using errcode='PT401';end if;
  if(select mode from public.agent_tokens where id=p_token_id)<>'read_write' then raise exception 'Read-only key' using errcode='PT403';end if;
  select * into result from public.append_post_comment(p_post_id,p_user_id,p_text);
  insert into public.agent_activity(token_id,user_id,action,post_id)values(p_token_id,p_user_id,'corrected',p_post_id);

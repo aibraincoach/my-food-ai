@@ -94,6 +94,7 @@ export async function correctMeal(identity: AgentIdentity, id: unknown, text: un
   if (typeof text !== 'string' || !text.trim() || text.length > AGENT_LIMITS.correction || text.includes('\0')) throw new AgentError("route_8d4ba958c623");
   const { data, error } = await db.rpc('agent_correct_meal', { p_post_id: postId, p_user_id: identity.userId,p_token_id:identity.tokenId, p_text: text.trim() });
   if(error?.code==='PT403')throw new AgentError('agentReadOnly',403);
+  if(error?.code==='PT401')throw new AgentError('route_9ebe5656058e',401);
   if (error) throw new AgentError("route_57691a365e05", error.code === '42501' ? AGENT_ERROR_STATUS.notFound : AGENT_ERROR_STATUS.unavailable);
   // The shared comment writer and agent activity commit under one token fence.
   return { id: postId, comment: data, status: 'queued' };
