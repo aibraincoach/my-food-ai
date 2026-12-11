@@ -26,7 +26,7 @@ export default function DeletePostSheet(){
   const card=document.querySelector<HTMLElement>(`[data-desktop-post="${deletedId}"]`);
   if(card&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const animation=card.animate([{height:`${card.offsetHeight}px`,opacity:1},{height:'0px',opacity:0}],{duration:200,easing:'ease',fill:'forwards'});card.style.overflow='hidden';await animation.finished.catch(()=>{});}
   window.dispatchEvent(new CustomEvent('post-deleted',{detail:{id:deletedId}}));
-  setToast({id:deletedId,post});if(pathname.startsWith('/posts/'))router.replace('/');router.refresh();
+  setToast({id:deletedId,post});if(pathname?.startsWith('/posts/'))router.replace('/');router.refresh();
  }catch(cause){setError(cause instanceof DisplayError?cause.message:t('deleteFailed'));}finally{lock.current=false;setBusy(false);}};
  const undo=async()=>{if(!toast)return;try{const response=await fetch(`/api/posts/${toast.id}/restore`,{method:'POST'});if(!response.ok)throw new DisplayError(t('restoreFailedRecently'));window.dispatchEvent(new CustomEvent('post-restore',{detail:toast}));router.refresh();}catch(cause){setError(cause instanceof DisplayError?cause.message:t('restoreFailed'));}finally{setToast(null);}};
  const post=selectedPost,caption=post?.caption||post?.items[0]?.name||t('meal');
