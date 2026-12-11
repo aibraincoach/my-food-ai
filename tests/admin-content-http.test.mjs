@@ -1,3 +1,4 @@
+import {withAdminHttpCleanup,adminHttpCleanupSql} from './fixtures/admin-content-http-cleanup.mjs';
 // AUTHORED UNRUN: real local app + GoTrue password sessions, no model/provider.
 import test from'node:test';import assert from'node:assert/strict';import{randomUUID}from'node:crypto';import{spawnSync}from'node:child_process';import{createClient}from'@supabase/supabase-js';import{createServerClient}from'@supabase/ssr';import{abortSignals}from'../src/lib/cancellation.ts';
 test('actual local owner/admin/user sessions, HTTP/RSC denial, grant/remove next-request effects and audit fail-closed',{timeout:120000},async()=>{
@@ -13,7 +14,7 @@ test('actual local owner/admin/user sessions, HTTP/RSC denial, grant/remove next
  const request=(path,actor,options={})=>fetch(base+path,{redirect:'manual',...options,headers:{...(actor?{cookie:actor.cookie}:{}),...(options.headers??{})},signal:scope.signal});
  const denial=async response=>{assert.equal(response.status,404);assert.equal(await response.text(),'Not found');assert.equal(response.headers.get('cache-control'),'private, no-store');assert.equal(response.headers.get('x-robots-tag'),'noindex, nofollow');assert.equal(response.headers.get('content-type'),'text/plain; charset=utf-8');};
  const mutate=(actor,grant,target=second.id)=>request('/api/admin/access/'+target,actor,{method:'POST',headers:{origin:new URL(base).origin,'content-type':'application/json'},body:JSON.stringify({grant})});
- try{
+ await withAdminHttpCleanup(async()=>{
   const made=await service.auth.admin.createUser({email,password,email_confirm:true});assert.ifError(made.error);third={id:made.data.user.id};const added=await service.from('profiles').insert({id:third.id,handle:'admin1369_'+nonce,role:'admin'});assert.ifError(added.error);third=await login(email,password);
   sql(`update public.profiles set role=case when id='${first.id}'then 'owner'else 'user'end where id in('${first.id}','${second.id}');insert into public.posts(id,user_id,caption,status,visibility)values('${post}','${second.id}','${marker}','ready','only_me');`);
   const photo=await service.storage.from('media').upload(object,png,{contentType:'image/png',upsert:false});assert.ifError(photo.error);uploaded=true;sql(`insert into public.post_media(id,post_id,storage_path,position,width,height,kind)values('${media}','${post}','${object}',0,1,1,'photo');`);
@@ -32,12 +33,20 @@ test('actual local owner/admin/user sessions, HTTP/RSC denial, grant/remove next
   await denial(await request('/api/admin/meals/'+post,third));await denial(await mutate(first,true));assert.equal(sql(`select role from public.profiles where id='${second.id}';`),'user','Unaudited grant rolled back');
   sql(`drop trigger ${trigger} on public.admin_content_audit;drop function public.${fn}();`);installed=false;
   const auditCount=sql(`select count(*)from public.admin_content_audit where actor_id='${third.id}';`);const gone=await service.auth.admin.deleteUser(third.id);assert.ifError(gone.error);deleted=true;assert.equal(sql(`select count(*)from public.admin_content_audit where actor_id='${third.id}';`),auditCount,'Deleted account audit survives');await denial(await request('/api/admin/meals/'+post,third));await denial(await request('/admin/people/'+second.id,third,{headers:{RSC:'1'}}));
- }finally{
-  scope.abort();scope.dispose();
+ },[
+ ['scope',async()=>{scope.abort();scope.dispose();}],
+ ['database',async()=>{
   const removeHook=installed?`drop trigger ${trigger} on public.admin_content_audit;drop function public.${fn}();`:'';
-  sql(`begin;${removeHook}delete from public.posts where id='${post}'and user_id='${second.id}';update public.profiles set role=case when id='${first.id}'then '${prior[first.id]}'else '${prior[second.id]}'end where id in('${first.id}','${second.id}');delete from public.admin_content_audit where id>${start}and actor_id in('${first.id}','${second.id}'${third?",'"+third.id+"'":''});commit;`);
-  if(uploaded||third&&!deleted){const cleanupScope=abortSignals.scope([],5000);try{const cleanup=createClient(store,secret,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:(input,init)=>fetch(input,{...init,signal:cleanupScope.signal})}});if(uploaded){const gone=await cleanup.storage.from('media').remove([object]);assert.ifError(gone.error);}if(third&&!deleted){const gone=await cleanup.auth.admin.deleteUser(third.id);assert.ifError(gone.error);}}finally{cleanupScope.abort();cleanupScope.dispose();}}
+  sql(adminHttpCleanupSql({removeHook,post,second,first,prior,start,third}));
+ }],
+ ['storage',async()=>{
+  if(uploaded){const cleanupScope=abortSignals.scope([],5000);try{const cleanup=createClient(store,secret,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:(input,init)=>fetch(input,{...init,signal:cleanupScope.signal})}});const gone=await cleanup.storage.from('media').remove([object]);assert.ifError(gone.error);}finally{cleanupScope.abort();cleanupScope.dispose();}}
+ }],
+ ['account',async()=>{
+  if(third&&!deleted){const cleanupScope=abortSignals.scope([],5000);try{const cleanup=createClient(store,secret,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:(input,init)=>fetch(input,{...init,signal:cleanupScope.signal})}});const gone=await cleanup.auth.admin.deleteUser(third.id);assert.ifError(gone.error);}finally{cleanupScope.abort();cleanupScope.dispose();}}
+ }],
+ ['restoration-verification',async()=>{
   const restored=JSON.parse(sql(`select jsonb_build_object('postAbsent',not exists(select 1 from public.posts where id='${post}'),'ownerRole',(select role from public.profiles where id='${first.id}'),'userRole',(select role from public.profiles where id='${second.id}'),'freshAccountAbsent',${third?"not exists(select 1 from auth.users where id='"+third.id+"')":"true"});`));assert.deepEqual(restored,{postAbsent:true,ownerRole:prior[first.id],userRole:prior[second.id],freshAccountAbsent:true});
-
- }
+ }],
+ ]);
 });
