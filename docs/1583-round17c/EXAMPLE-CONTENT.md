@@ -9,7 +9,7 @@ posted meals from an official account stay out of public discovery until
 curated and fully credited; they are never briefly passed off as real-user meals. Turning
 the account flag off hides curated meals; it does not convert them into real-user
 cards. Handle changes never grant another account the mark. No production rows
-are seeded by migration0137.
+are seeded by migration0134.
 
 The existing first-page limit is12 and the existing two-real-meals-per-person
 fairness remains. Real eligible meals fill those slots first; credited examples
