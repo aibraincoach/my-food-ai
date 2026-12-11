@@ -33,7 +33,7 @@ function fixture({initialName=null,locale='en',respond=async body=>({ok:true,jso
 }
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 for(const locale of ['en','ja'])test(locale+' own named/unnamed profile and editor preserve fixed handle',()=>{
- const f=fixture({locale});assert.ok(f.text().includes('@RT'));assert.ok(f.text().includes(locale==='ja'?'名前を追加':'Add your name'));f.open();assert.equal(nodes(f.render()).filter(n=>n.type==='input').length,1);assert.equal(f.input().props.autoComplete,'name');assert.equal(f.find(n=>n.type==='avatar-control').props.variant,'editor');assert.ok(f.text().includes('0/50'));assert.ok(f.text().includes(locale==='ja'?'空にすると、ハンドル名だけが表示されます。':'Your handle stays @RT.'));
+ const f=fixture({locale});assert.ok(f.text().includes('@RT'));assert.ok(f.text().includes(locale==='ja'?'名前を追加':'Add your name'));f.open();assert.equal(nodes(f.render()).filter(n=>n.type==='input').length,1);assert.equal(f.input().props.autoComplete,'name');assert.equal(f.find(n=>n.type==='avatar-control').props.variant,'editor');assert.ok(f.text().includes('0/50'));assert.ok(f.text().includes(locale==='ja'?'空にすると、ハンドル名だけが表示されます。':'Leave it empty to show only your handle.'));
  const named=fixture({locale,initialName:'田中 太郎'});assert.ok(named.text().includes('田中 太郎'));assert.ok(named.text().includes('@RT'));assert.ok(!named.text().includes(locale==='ja'?'名前を追加':'Add your name'));
 });
 test('editor stops at50 Unicode code points and does not truncate existing80-character names on open',()=>{
@@ -50,3 +50,13 @@ test('failed or contradictory save retains unsaved draft and uses existing visib
  }
 });
 test('invalid control characters never reach save transport',()=>{const f=fixture();f.open();f.type('Bad\u0000name');f.submit();assert.equal(f.calls.length,0);assert.equal(f.find(n=>n.type==='button'&&n.props.type==='submit').props.disabled,true);});
+
+for(const [locale,empty,normal,limit]of[
+ ['en','Leave it empty to show only your handle.','Shown on your profile and in search. Your handle stays @RT.','50 characters at most.'],
+ ['ja','空にすると、ハンドル名だけが表示されます。','プロフィールと検索に表示されます。ハンドル名 @RT は変わりません。','50文字までです。'],
+])test(locale+' actual editor selects exact drawn empty, normal and at-limit helper states',()=>{
+ const f=fixture({locale});f.open();assert.equal(text(f.find(n=>n.props.id==='profile-name-help')),empty);assert.ok(f.text().includes('0/50'));
+ f.type('Ray');assert.equal(text(f.find(n=>n.props.id==='profile-name-help')),normal);assert.ok(f.text().includes('3/50'));
+ f.type('A'.repeat(51));assert.equal(f.input().props.value.length,50);assert.equal(text(f.find(n=>n.props.id==='profile-name-help')),limit);assert.ok(f.text().includes('50/50'));
+ f.type('');assert.equal(text(f.find(n=>n.props.id==='profile-name-help')),empty);assert.ok(f.text().includes('0/50'));
+});

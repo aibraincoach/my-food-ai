@@ -1045,7 +1045,7 @@
     "addNameHelp": "So people can find you by name.",
     "changePhoto": "Change photo",
     "name": "Name",
-    "nameHelp": "{state, select, empty{Shown on your profile and in search. Your handle stays @{handle}.} limit{Shown on your profile and in search. Your handle stays @{handle}.} other{Shown on your profile and in search. Your handle stays @{handle}.}}"
+    "nameHelp": "{state, select, empty{Leave it empty to show only your handle.} limit{50 characters at most.} other{Shown on your profile and in search. Your handle stays @{handle}.}}"
   },
   "agents": {
     "loadFailed": "Agents could not be loaded.",
