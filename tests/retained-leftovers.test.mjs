@@ -20,6 +20,16 @@ test('removing the only accepted photo restores full served nutrition without mo
  const rows=await retainedLeftoversRows(forbidden,'post',[item],null,ancestry);
  assert.equal(rows[0].portion_grams,100);assert.equal(rows[0].not_eaten_grams,0);assert.equal(rows[0].nutrition.calories,200);assert.equal(rows[0].nutrition.protein_g,10);
 });
+test('fractional consumed mass survives retained-photo replay and full removal without binary addition drift',async()=>{
+ for(const [eaten,left,total] of [[.14,1,1.14],[.28,2,2.28]]){
+  const current={...item,portion_grams:eaten,not_eaten_grams:left,calories:eaten*2};
+  const target=retainedLeftoversTarget([{id:'first'}],[snapshot('first','first',left)]);
+  const replay=await retainedLeftoversRows(forbidden,'post',[current],target,ancestry);
+  assert.equal(replay[0].portion_grams,eaten);assert.equal(replay[0].not_eaten_grams,left);
+  const removed=await retainedLeftoversRows(forbidden,'post',[current],null,ancestry);
+  assert.equal(removed[0].portion_grams,total);assert.equal(removed[0].not_eaten_grams,0);
+ }
+});
 test('unrecognized legacy receipt and changed food identity refuse instead of guessing',async()=>{
  const legacy=snapshot('job','photo',40);delete legacy.payload.leftover_items[0].leftovers_snapshot;
  assert.throws(()=>retainedLeftoversTarget([{id:'photo'}],[legacy]),/unavailable/);

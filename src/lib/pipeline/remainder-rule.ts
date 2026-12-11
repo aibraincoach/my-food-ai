@@ -14,13 +14,24 @@ function decimalParts(value:number){
  const places=fraction.length-Number(exponent),scale=Math.max(0,places);
  return{coefficient:BigInt(whole+fraction)*BigInt(10)**BigInt(Math.max(0,-places)),scale};
 }
+function decimalQuantity(coefficient:bigint,scale:number):number {
+ const digits=String(coefficient).padStart(scale+1,'0');
+ const decimal=scale?digits.slice(0,-scale)+'.'+digits.slice(-scale):digits;
+ const quantity=Number(decimal);
+ if(!Number.isFinite(quantity))throw Error('leftovers_quantity_unrepresentable');
+ const encoded=decimalParts(quantity);
+ if(encoded.coefficient*BigInt(10)**BigInt(scale)!==coefficient*BigInt(10)**BigInt(encoded.scale))throw Error('leftovers_quantity_unrepresentable');
+ return quantity;
+}
 function consumedDifference(grams:number,notEaten:number):number {
- const served=decimalParts(grams),coefficient=served.coefficient-BigInt(notEaten)*BigInt(10)**BigInt(served.scale);
- const digits=String(coefficient).padStart(served.scale+1,'0');
- const decimal=served.scale?digits.slice(0,-served.scale)+'.'+digits.slice(-served.scale):digits;
- const consumed=Number(decimal),encoded=decimalParts(consumed);
- if(!Number.isFinite(consumed)||encoded.coefficient*BigInt(10)**BigInt(served.scale)!==coefficient*BigInt(10)**BigInt(encoded.scale))throw Error('leftovers_quantity_unrepresentable');
- return consumed;
+ const served=decimalParts(grams);
+ return decimalQuantity(served.coefficient-BigInt(notEaten)*BigInt(10)**BigInt(served.scale),served.scale);
+}
+export function servedQuantity(consumed:number,notEaten:number):number {
+ if(!Number.isFinite(consumed)||consumed<0)throw Error('The served meal quantity is invalid.');
+ requireStorableLeftovers(notEaten);
+ const eaten=decimalParts(consumed);
+ return decimalQuantity(eaten.coefficient+BigInt(notEaten)*BigInt(10)**BigInt(eaten.scale),eaten.scale);
 }
 
 /** The consumed record is the original quantity minus the photographed quantity. */

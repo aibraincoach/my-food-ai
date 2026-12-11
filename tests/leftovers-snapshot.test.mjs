@@ -52,6 +52,18 @@ test('fractional served quantities subtract in decimal without rounding SQL nume
  assert.notEqual(10.3-10,.3,'control retains the actual IEEE drift that SQL must reject');
  assert.throws(()=>remainderRule(1e21,{...estimate,remaining_grams:1}),/leftovers_quantity_unrepresentable/,'never round an exact decimal difference into another SQL quantity');
 });
+test('restoring served grams and replacing leftovers preserves exact decimal conservation',async()=>{
+ assert.notEqual(.14+1,1.14,'control exposes binary addition drift');
+ for(const [eaten,left,total] of [[.14,1,1.14],[.28,2,2.28],[2e-16,1,1.0000000000000002]]){
+  const [served]=await servedRemainderItems(forbidden,'post',[{...food,portion_grams:eaten,not_eaten_grams:left,calories:eaten*2}]);
+  assert.equal(served.portion_grams,total);
+  assert.equal(served.portion_text,`${total} g`);
+  const result=remainderRule(served.portion_grams,{index:0,remaining_grams:left,total_count:null,remaining_count:null,unit:null});
+  assert.equal(result.consumedGrams,eaten);
+  assert.equal(result.notEatenGrams,left);
+ }
+ await assert.rejects(servedRemainderItems(forbidden,'post',[{...food,portion_grams:1e21,not_eaten_grams:1}]),/leftovers_quantity_unrepresentable/,'never round an unrepresentable served sum');
+});
 test('actual reader rejects malformed target indices as retryable model failures before photo quantity bounds',async()=>{
  const {readRemainder}=await import('../src/lib/meta/remainder.ts'),{isRetriable}=await import('../src/lib/worker/errors.ts');
  const priorFetch=globalThis.fetch,priorKey=process.env.MODEL_API_KEY;process.env.MODEL_API_KEY='fixture';

@@ -1,4 +1,4 @@
-import {remainderRule} from '../src/lib/pipeline/remainder-rule.ts';
+import {remainderRule,servedQuantity} from '../src/lib/pipeline/remainder-rule.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
@@ -43,9 +43,10 @@ rollback;
 });
 
 // AUTHORED UNRUN: retain exact numeric conservation for fractional servings.
-for(const messageType of ['text','jsonb'])for(const [served,left,consumed]of[[10.3,10,.3],[1.0000000000000002,1,2e-16]])test(`snapshot ${messageType} writer conserves unconstrained decimal ${served} minus ${left}`,{timeout:15000},async()=>{
+for(const messageType of ['text','jsonb'])for(const [served,left,consumed]of[[10.3,10,.3],[1.0000000000000002,1,2e-16],[1.14,1,.14],[2.28,2,.28]])test(`snapshot ${messageType} writer conserves unconstrained decimal ${served} minus ${left}`,{timeout:15000},async()=>{
  assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');
- const owner=await user(1),rule=remainderRule(served,{index:0,remaining_grams:left,total_count:null,remaining_count:null,unit:null});
+ const reconstructed=servedQuantity(consumed,left);assert.equal(reconstructed,served);
+ const owner=await user(1),rule=remainderRule(reconstructed,{index:0,remaining_grams:left,total_count:null,remaining_count:null,unit:null});
  assert.equal(rule.consumedGrams,consumed);assert.notEqual(served-left,consumed,'raw binary subtraction is the rejected control');
  const message=messageType==='text'?"'Leftovers snapshot'::text":"'"+JSON.stringify({code:'mealSummary',values:{kind:'leftovers',leftovers:[],consumed:[],omitted:1,calories:rule.consumedGrams*2}})+"'::jsonb";
  const sql=`\\set ON_ERROR_STOP on

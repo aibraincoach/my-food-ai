@@ -1,6 +1,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {abortSignals} from '@/lib/cancellation';
 import {ioError} from '@/lib/worker/errors';
+import {servedQuantity} from '@/lib/pipeline/remainder-rule';
 import {requireStoredNutrition,rescaleStoredNutrition,toNumber,NUTRIENT_KEYS,type CurrentItem,type NutritionRow} from '@/lib/nutrition/totals';
 
 // A leftovers photo describes the remainder of the served meal, rather than an
@@ -9,7 +10,7 @@ export async function servedRemainderItems(admin:SupabaseClient,postId:string,it
  const signal=abortSignals.timeout(8000);
  return Promise.all(items.map(async item=>{
   if(item.portion_grams==null)throw Error('The served meal quantity is unavailable.');
-  const eaten=toNumber(item.portion_grams),served=eaten+(item.not_eaten_grams??0);
+  const eaten=toNumber(item.portion_grams),served=servedQuantity(eaten,item.not_eaten_grams??0);
   if(!Number.isFinite(served)||served<0)throw Error('The served meal quantity is invalid.');
   let basis=item;
   // Zero consumed amounts contain no recoverable density. Read the retained
