@@ -46,6 +46,14 @@ export function planRecompute(meals:Meal[]):Plan{
    const n=scaleNutrition(food,quantity.grams);
    const after={...nutrition,calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients};
    if(!finiteNutrition(after))throw Error('INVALID_NUTRITION');
+   // Missing supplier facts cannot erase a known stored amount, including zero.
+   // Keeping the old portion total at the new grams would also be misleading.
+   const scalarKeys=['calories','protein_g','carbs_g','fat_g','fibre_g','sugar_g','sodium_mg']as const;
+   const losesScalar=scalarKeys.some(key=>nutrition[key]!=null&&after[key]==null);
+   const microIdentity=(row:Row)=>typeof row.nutrientId==='number'?JSON.stringify([row.nutrientId,String(row.unitName??row.unit??'').trim().toUpperCase()]):null;
+   const freshKnown=new Set(n.micronutrients.flatMap(value=>{if(!value||typeof value!=='object'||(value as Row).value==null)return[];const id=microIdentity(value as Row);return id===null?[]:[id];}));
+   const losesMicro=Array.isArray(nutrition.micronutrients)&&nutrition.micronutrients.some(value=>value&&typeof value==='object'&&(value as Row).value!=null&&!freshKnown.has(microIdentity(value as Row)??''));
+   if(losesScalar||losesMicro){skip('missing_known_nutrient');continue;}
    if(digest(after)===digest(nutrition)&&Number(item.portion_grams)===quantity.grams)continue;
    const link=meal.intake.filter(r=>r.post_item_id===item.id);
    if(link.length!==1){skip('missing_intake_link');continue;}

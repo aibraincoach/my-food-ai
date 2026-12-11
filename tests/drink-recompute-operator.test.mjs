@@ -35,3 +35,24 @@ test('nested scaled micronutrient overflow refuses the plan without changing ori
  const m=meal();m.items[0].cache.payload.nutrients.push([1106,'Vitamin A','UG',1e308]);const before=digest(m);
  assert.throws(()=>planRecompute([m]),/INVALID_NUTRITION/);assert.equal(digest(m),before);assert.equal(m.items[0].nutrition.calories,138.6);
 });
+
+for(const field of ['fibre_g','sugar_g'])for(const value of [0,12])test(`missing fresh ${field} refuses stored known ${value} without mutation`,()=>{
+ const m=meal();m.items[0].nutrition[field]=value;const before=digest(m),plan=planRecompute([m]);
+ assert.equal(plan.meals.length,0);assert.equal(plan.excluded.missing_known_nutrient,1);assert.equal(digest(m),before);
+});
+for(const value of [0,12])test(`missing fresh micronutrient refuses stored known ${value}`,()=>{
+ const m=meal();m.items[0].nutrition.micronutrients=[{nutrientId:1057,value,basis:'portion'}];const before=digest(m),plan=planRecompute([m]);
+ assert.equal(plan.meals.length,0);assert.equal(plan.excluded.missing_known_nutrient,1);assert.equal(digest(m),before);
+});
+test('complete fresh authority still rescales known totals while unknown-to-unknown remains allowed',()=>{
+ const m=meal();m.items[0].nutrition.fibre_g=12;m.items[0].nutrition.micronutrients=[{nutrientId:1057,value:0,unitName:'MG',basis:'portion'}];
+ m.items[0].cache.payload.nutrients.push([1079,'Fibre','G',5],[1057,'Caffeine','MG',5]);
+ const plan=planRecompute([m]);assert.equal(plan.meals.length,1);const after=plan.meals[0].changes[0].after;
+ assert.equal(after.fibre_g,17.16);assert.equal(after.micronutrients.find(row=>row.nutrientId===1057).value,17.16);assert.equal(after.sugar_g,null);
+});
+
+test('a changed micronutrient unit cannot silently replace the retained known measurement',()=>{
+ const m=meal();m.items[0].nutrition.micronutrients=[{nutrientId:1057,value:12,unitName:'UG',basis:'portion'}];
+ m.items[0].cache.payload.nutrients.push([1057,'Caffeine','MG',5]);const before=digest(m),plan=planRecompute([m]);
+ assert.equal(plan.meals.length,0);assert.equal(plan.excluded.missing_known_nutrient,1);assert.equal(digest(m),before);
+});
