@@ -745,6 +745,7 @@
     "done": "Done",
     "acceptAnalysis": "Accept analysis",
     "correctAnalysis": "Correct analysis",
+    "feedbackAnalysisChanged": "This meal’s numbers just changed. Check the new numbers and vote again.",
     "feedbackSaveFailed": "Feedback could not be saved. Try again.",
     "servingsFailed": "Servings could not be changed.",
     "servingsRange": "Enter a count from 0.1 to 50.",
