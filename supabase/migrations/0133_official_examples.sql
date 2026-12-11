@@ -1,6 +1,27 @@
 -- Round17c: server-curated examples are metadata, never invented nutrition.
 begin;
 set local lock_timeout='1s';set local statement_timeout='5s';
+-- One canonical storage contract shared by CHECK and readiness. A URL parser
+-- is not available in SQL: normalized/noncanonical forms are conservatively
+-- rejected; the public TypeScript URL validator remains unchanged.
+create function public.official_example_credit_valid(p_author text,p_source text,p_licence text,p_url text)returns boolean
+language sql immutable set search_path=public,pg_temp as $$
+ select coalesce(
+ p_author is not null and btrim(p_author,U&' \00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\2028\2029\202F\205F\3000\FEFF')<>''
+ and p_author!~('['||chr(1)||'-'||chr(31)||chr(127)||']')
+ and (select coalesce(sum(case when ascii(c)>65535 then 2 else 1 end),0)from regexp_split_to_table(p_author,'')c)<=200
+ and p_source is not null
+ and (select coalesce(sum(case when ascii(c)>65535 then 2 else 1 end),0)from regexp_split_to_table(p_source,'')c)<=2048
+ and p_source~'^https://commons[.]wikimedia[.]org/wiki/File:[^[:space:]?#]+$'
+ and position(chr(92)in p_source)=0
+ and p_source!~*'/([.]|%2e){1,2}(/|$)'
+ and ((p_licence='CC0 1.0'and p_url='https://creativecommons.org/publicdomain/zero/1.0/')
+ or(p_licence='CC BY 4.0'and p_url='https://creativecommons.org/licenses/by/4.0/')
+ or(p_licence='CC BY-SA 4.0'and p_url='https://creativecommons.org/licenses/by-sa/4.0/')
+ or(p_licence='CC BY 2.0'and p_url='https://creativecommons.org/licenses/by/2.0/')),false)
+$$;
+revoke all on function public.official_example_credit_valid(text,text,text,text)from public,anon,authenticated;
+grant execute on function public.official_example_credit_valid(text,text,text,text)to service_role;
 create table public.official_example_accounts(
  user_id uuid primary key references auth.users(id)on delete cascade,
  enabled boolean not null default false
@@ -11,14 +32,11 @@ create table public.official_example_meals(
 );
 create table public.official_example_photo_credits(
  media_id uuid primary key references public.post_media(id)on delete cascade,
- author text not null check(length(btrim(author))between 1 and 200),
- source_url text not null check(length(source_url)<=2048 and source_url~'^https://commons[.]wikimedia[.]org/wiki/File:[^[:space:]]+$'),
- licence text not null check(licence in('CC0 1.0','CC BY 4.0','CC BY-SA 4.0','CC BY 2.0')),
+ author text not null,
+ source_url text not null,
+ licence text not null,
  licence_url text not null,
- check((licence='CC0 1.0'and licence_url='https://creativecommons.org/publicdomain/zero/1.0/')
- or(licence='CC BY 4.0'and licence_url='https://creativecommons.org/licenses/by/4.0/')
- or(licence='CC BY-SA 4.0'and licence_url='https://creativecommons.org/licenses/by-sa/4.0/')
- or(licence='CC BY 2.0'and licence_url='https://creativecommons.org/licenses/by/2.0/'))
+ constraint official_example_photo_credit_valid check(public.official_example_credit_valid(author,source_url,licence,licence_url))
 );
 alter table public.official_example_accounts enable row level security;
 alter table public.official_example_meals enable row level security;
@@ -35,7 +53,8 @@ language sql stable security definer set search_path=public,pg_temp as $$
  and profile.handle is not null and not public.is_anonymous_user(e.user_id)
  and exists(select 1 from public.post_media m where m.post_id=e.post_id and m.kind='photo')
  and not exists(select 1 from public.post_media m where m.post_id=e.post_id and m.kind='photo'
- and not exists(select 1 from public.official_example_photo_credits c where c.media_id=m.id)))
+ and not exists(select 1 from public.official_example_photo_credits c where c.media_id=m.id
+ and public.official_example_credit_valid(c.author,c.source_url,c.licence,c.licence_url))))
 $$;
 revoke all on function public.official_example_ready(uuid)from public,anon,authenticated;
 -- Owner/security-definer projections below call this predicate; clients cannot probe it.
