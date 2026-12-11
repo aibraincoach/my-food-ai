@@ -18,7 +18,7 @@ test('a first decision with no base food sends the bare item name to the closest
  const original=globalThis.fetch,cacheKeys=[],records=[],schemas=[];
  // Cached search fixture answers any query; every looked-up key is recorded. A cache miss would hit USDA and fail.
  const db={from(table){assert.equal(table,'fdc_cache');let key;return{select(){return this},eq(_c,value){key=value;cacheKeys.push(value);return this},abortSignal(){return this},
-  async maybeSingle(){return{data:{response:fixtureCache({kind:'fdc-search-v3',query:key.slice(FDC_SEARCH_CACHE_KIND.length+1),payload:{foods:[branded,generic]}})},error:null}}}}};
+  async maybeSingle(){return{data:{fetched_at:new Date().toISOString(),response:fixtureCache({kind:'fdc-search-v3',query:key.slice(FDC_SEARCH_CACHE_KIND.length+1),payload:{foods:[branded,generic]}})},error:null}}}}};
  globalThis.fetch=async(input,init)=>{
   const url=new URL(input),body=JSON.parse(init?.body||'{}');
   if(url.origin==='https://trace.invalid'){records.push(body);return new Response(null,{status:201});}
