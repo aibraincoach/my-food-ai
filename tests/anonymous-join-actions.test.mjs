@@ -29,7 +29,7 @@ function fixture({user={id,is_anonymous:true},owned=true,origin='https://noexcus
   };
   return {...query,update(row){updating=row;return query;}};
  }};
- const deps={'next/headers':{headers:async()=>({get:()=>origin}),cookies:async()=>({set:(...args)=>cookieWrites.push(args)})},'next-intl/server':englishIntlServer,'next/navigation':{redirect:url=>{throw Object.assign(Error('redirect'),{url});}},'@/lib/supabase/server':{createClient:async()=>({auth})},'@/lib/supabase/admin':{createAdminClient:()=>admin},'./redirect-origin':{authRedirectOrigin},'./anonymous-join':joinHelpers,'./handle':handles};
+ const deps={'@/lib/sharing/attribution-auth':{captureAuthAttribution:async()=>{}},'next/headers':{headers:async()=>({get:()=>origin}),cookies:async()=>({set:(...args)=>cookieWrites.push(args)})},'next-intl/server':englishIntlServer,'next/navigation':{redirect:url=>{throw Object.assign(Error('redirect'),{url});}},'@/lib/supabase/server':{createClient:async()=>({auth})},'@/lib/supabase/admin':{createAdminClient:()=>admin},'./redirect-origin':{authRedirectOrigin},'./anonymous-join':joinHelpers,'./handle':handles};
  vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/lib/auth/join-actions.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:name=>{assert.ok(deps[name],name);return deps[name];}});
  const form=new FormData();form.set('email','a@example.com');form.set('handle',' chosen ');form.set('password','PRIVATE-PASSWORD');form.set('user_id','foreign');
  return {calls,cookieWrites,form,get profile(){return profile;},run:()=>exports.joinAnonymous({revision:0},form)};

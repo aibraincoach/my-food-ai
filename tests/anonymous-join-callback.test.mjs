@@ -13,7 +13,7 @@ import {englishIntl} from './fixtures/english-intl.mjs';
 const id='10000000-0000-4000-8000-000000000001';
 function fixture({expected=id,owned=true,identityError=null,missingUser=false}={}){
  const exports={},reads=[];
- const deps={
+ const deps={'@/lib/sharing/attribution-auth':{captureAuthAttribution:async()=>{}},
   '@/lib/auth/shared-return':sharedReturn,
   'next-intl/server':{getTranslations:async()=>englishIntl.useTranslations('auth')},
   '@/i18n/locales':{resolveLocale},'next/server':{NextResponse},
