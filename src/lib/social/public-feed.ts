@@ -32,6 +32,6 @@ export type FollowSuggestion={handle:string;avatar_url:string|null;photo:SharedC
 export async function readFollowSuggestions(db:SupabaseClient,shareCode:string|null=null):Promise<FollowSuggestion[]>{
  const {data,error}=await db.rpc('public_follow_suggestions',{p_share_code:shareCode});
  if(error)throw Error('Suggestions could not be read.');
- if(!Array.isArray(data)||data.length>5||data.some(row=>!row||typeof row.handle!=='string'||!row.photo||typeof row.photo.url!=='string'))throw Error('Invalid suggestion response');
+ if(!Array.isArray(data)||data.length>6||data.some(row=>!row||typeof row.handle!=='string'||!row.photo||typeof row.photo.url!=='string'))throw Error('Invalid suggestion response');
  return data.map(({handle,avatar_url,photo,last_eaten_at})=>({handle,avatar_url,photo,last_eaten_at:validTimestamp(last_eaten_at)?last_eaten_at:null}));
 }

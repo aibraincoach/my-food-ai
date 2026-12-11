@@ -5,7 +5,7 @@ import {getTranslations} from 'next-intl/server';
 import {abortSignals} from '@/lib/cancellation';
 import {sharedReturnTo} from '@/lib/auth/shared-return';
 import {createClient} from '@/lib/supabase/server';
-import {readAttributedSharer} from '@/lib/sharing/attribution-server';
+import {readOnboardingSharer} from '@/lib/social/onboarding-read';
 import {readFollowSuggestions} from '@/lib/social/public-feed';
 import {onboardingPeople} from '@/lib/social/follow-onboarding';
 import CaptureMessages from '@/components/i18n/CaptureMessages';
@@ -15,7 +15,7 @@ export default function FollowPeoplePage(props:Props){return <Suspense fallback=
 async function readOnboarding(searchParams:Props['searchParams']){const budget=abortSignals.scope([],8000);try{
  const db=await createClient(budget.signal),{data:{user},error}=await db.auth.getUser();if(error||!user||user.is_anonymous)redirect('/welcome');
  const target=sharedReturnTo((await searchParams).returnTo)??'/';
- const [publicPeople,sharer]=await Promise.all([readFollowSuggestions(db),readAttributedSharer(user.id,budget.signal)]);
+ const [publicPeople,sharer]=await Promise.all([readFollowSuggestions(db),readOnboardingSharer(user.id,budget.signal)]);
  return {people:onboardingPeople(publicPeople,sharer),target};
  }finally{budget.dispose();}}
 async function Loaded({searchParams}:Props){await connection();let result:Awaited<ReturnType<typeof readOnboarding>>|null;

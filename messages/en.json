@@ -1654,7 +1654,6 @@
     "reviewAudience": "Who can see this: {level}",
     "changeAudience": "Change",
     "reviewAudienceTitle": "Who can see this",
-    "exampleMark": "Example",
     "exampleNote": "An example meal from @{handle}. Real meals replace these as people join.",
     "photoCredit": "Photo credit and licence",
     "sourceLink": "source link",
@@ -1666,6 +1665,10 @@
     "followDone": "Done",
     "sharedTheLink": "Shared the link with you",
     "suggestionsEmptyTitle": "No one to suggest yet",
-    "suggestionsEmptyBody": "When more people share public meals, they show here. Your feed is ready."
+    "suggestionsEmptyBody": "When more people share public meals, they show here. Your feed is ready.",
+    "lastMealToday": "Last meal today",
+    "lastMealYesterday": "Last meal yesterday",
+    "lastMealDays": "Last meal {days} days ago",
+    "followDoneCount": "Done · {count} followed"
   }
 }

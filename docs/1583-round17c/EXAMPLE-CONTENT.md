@@ -51,3 +51,24 @@ allows root to create real content and does not retroactively create that proof.
 Existing test fixtures are not this content: plate1 is an empty public-domain
 plate; plate2 is Acabashi lamb underCC BY-SA4.0; plate3 is Auckland Museum under
 CC BY2.0. Their licence records do not make them a503kcal salmon meal.
+
+## Current UI and suggestion composition
+
+PM15:10/20thpass omits the undrawn photo badge entirely; the meal-page example
+note and real photo credit/licence remain. No English fallback label is inserted
+into Japanese. The shared-link person is checked against the server-only
+official UID registry AFTER the existing consent/relationship reader; any
+registered UID, including OFF, is omitted. Lookup failure refuses the suggestion
+read. No browser registry permission or handle-string filter is used.
+
+The visible list is a real attributed sharer, when eligible, PLUS up to5recent
+other people. SQL overfetch is bounded6 to replace a duplicate sharer without
+losing an available fifth other person. Both languages use source-read
+today/yesterday/N-day reasons in the viewing device’s explicit calendar zone,
+with a neutral hydration placeholder until that zone is known. Only actual
+accepted relationships count: EN `Done · {n} followed`, JA
+`完了 · {n}人をフォロー中`; zero uses plain Done/完了. The two-person frame7
+has no bottom button. Pending requests remain Requested and are not counted.
+
+Round17b’s anonymous-entry work is a separate branch/PR. This17c tree retains
+the existing /first-meal route and verified account/credential recovery.

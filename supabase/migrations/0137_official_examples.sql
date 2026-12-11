@@ -121,6 +121,8 @@ begin
  )select s.id,s.eaten_at,m.present from selected s cross join more m order by s.example,s.eaten_at desc,s.id desc;
 end $$;
 
+-- Fetch at most6 so the server can remove a duplicate sharer and retain5
+-- recent other people. The only browser composition is sharer plus those5.
 create or replace function public.public_follow_suggestions(p_share_code text default null) returns setof jsonb
 language plpgsql stable security definer set search_path=public,pg_temp as $$
 declare viewer uuid:=public.joined_uid(); sharer uuid; selected_ids uuid[];
@@ -139,7 +141,7 @@ begin
    and not exists(select 1 from public.follows f where f.follower_id=viewer and f.followee_id=p.user_id)
  ), selected as (
   select c.id,c.eaten_at,c.user_id from candidates c where c.person_position=1
-  order by (c.user_id=sharer) desc nulls last,c.eaten_at desc,c.id desc limit 5
+  order by (c.user_id=sharer) desc nulls last,c.eaten_at desc,c.id desc limit 6
  ) select coalesce(array_agg(s.id order by (s.user_id=sharer) desc nulls last,s.eaten_at desc,s.id desc),array[]::uuid[]) into selected_ids from selected s;
  return query select jsonb_build_object('handle',card->>'handle','avatar_url',card->'avatar_url','photo',card->'photos'->0,'last_eaten_at',card->>'eaten_at')
   from unnest(selected_ids)with ordinality selected(id,position)
