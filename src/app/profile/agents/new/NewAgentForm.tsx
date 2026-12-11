@@ -2,7 +2,7 @@
 import {useApiFailureText} from '@/i18n/api-error-text';
 import {useTranslations} from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { TopBar } from '@/components/ui/TopBar';
 import { Field } from '@/components/ui/Field';
@@ -20,7 +20,8 @@ export default function NewAgentForm() {
   const [error, setError] = useState('');
   const [kind,setKind]=useState<'read_write'|'read_only'|'link'>('read_write');
   const [created, setCreated] = useState<{token:string;name:string;mode:AgentMode;access_kind:AgentAccessKind;expires_at:string|null}|null>(null);
-  if (created) return <TokenShown {...created} />;
+  const discardCreated = useCallback(() => setCreated(null), []);
+  if (created) return <TokenShown {...created} onLeave={discardCreated} />;
   return <main className="mx-auto flex min-h-dvh w-full max-w-phone flex-col bg-surface text-text desktop:my-8 desktop:min-h-[640px] desktop:max-w-[480px] desktop:rounded-[24px] desktop:border desktop:border-line desktop:shadow-lg">
     <TopBar title={<h1>{t('connect')}</h1>} left={<Link href="/profile/agents" className="flex h-tap items-center text-[15px]"><Icon name="back" size={22}/>{t('profile')}</Link>} right={<span className="w-[70px]"/>} />
     <form ref={form} className="flex flex-1 flex-col" onSubmit={async event => {

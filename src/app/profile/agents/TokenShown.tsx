@@ -6,11 +6,12 @@ import {useLocale,useTranslations} from 'next-intl';
 import {useDesktop} from '@/lib/ui/use-desktop';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import {flushSync} from 'react-dom';
 import { TopBar } from '@/components/ui/TopBar';
 import { Button } from '@/components/ui/Button';
 
 import { Sheet } from '@/components/ui/Sheet';
-export default function TokenShown({token,mode,access_kind,expires_at}:{token:string;name:string;mode:'read_only'|'read_write';access_kind:'token'|'link';expires_at:string|null}) {
+export default function TokenShown({token,mode,access_kind,expires_at,onLeave}:{onLeave:()=>void;token:string;name:string;mode:'read_only'|'read_write';access_kind:'token'|'link';expires_at:string|null}) {
   const t=useTranslations('agents'),locale=useLocale(),isLink=access_kind==='link',secret=isLink?SITE_URL+'/mcp/k/'+encodeURIComponent(token):token;
   const expiry=expires_at?formatDate(locale,new Date(expires_at),'UTC',{month:'short',day:'numeric'}):'';
   const desktop=useDesktop();
@@ -23,26 +24,28 @@ export default function TokenShown({token,mode,access_kind,expires_at}:{token:st
   const destination = useRef('/profile/agents');
   const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
-    if (isLink) return () => { clearTimeout(timeout.current); };
-    // Keep the token in component memory only. A back navigation gets a chance
-    // to show the required sheet before unmounting this one-time secret.
-    history.pushState({ ...history.state, agentTokenGuard: true }, '', location.href);
+    const discard = () => { flushSync(onLeave); };
+    // Link navigation stays ordinary. Token navigation keeps its existing
+    // uncopied warning; accepted navigation retires the parent's raw state.
+    if (!isLink) history.pushState({ ...history.state, agentTokenGuard: true }, '', location.href);
     const pop = () => {
-      if (mayLeave.current) return;
+      if (isLink || mayLeave.current) { discard(); return; }
       history.pushState({ ...history.state, agentTokenGuard: true }, '', location.href);
       destination.current = '/profile/agents'; setLeaving(true);
     };
     const unload = (event: BeforeUnloadEvent) => { if (!mayLeave.current) { event.preventDefault(); event.returnValue = ''; } };
     const click = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest('a[href]');
-      if (!mayLeave.current && link instanceof HTMLAnchorElement && link.target !== '_blank' && link.href !== location.href) {
+      if (link instanceof HTMLAnchorElement && link.target !== '_blank' && link.href !== location.href) {
+        if (isLink || mayLeave.current) { discard(); return; }
         event.preventDefault(); destination.current = link.href; setLeaving(true);
       }
     };
-    window.addEventListener('popstate', pop); window.addEventListener('beforeunload', unload); document.addEventListener('click', click, true);
-    return () => { window.removeEventListener('popstate', pop); window.removeEventListener('beforeunload', unload); document.removeEventListener('click', click, true); clearTimeout(timeout.current); };
-  }, [isLink]);
-  const leave = () => { mayLeave.current = true; router.replace(destination.current); };
+    window.addEventListener('popstate', pop); window.addEventListener('pagehide', discard); document.addEventListener('click', click, true);
+    if (!isLink) window.addEventListener('beforeunload', unload);
+    return () => { window.removeEventListener('popstate', pop); window.removeEventListener('pagehide', discard); if (!isLink) window.removeEventListener('beforeunload', unload); document.removeEventListener('click', click, true); clearTimeout(timeout.current); };
+  }, [isLink,onLeave]);
+  const leave = () => { mayLeave.current = true; flushSync(onLeave); router.replace(destination.current); };
   return <main className="mx-auto flex min-h-dvh w-full max-w-phone flex-col bg-surface text-text desktop:my-8 desktop:min-h-[640px] desktop:max-w-[480px] desktop:rounded-[24px] desktop:border desktop:border-line desktop:shadow-lg">
     <TopBar title={<h1>{t(isLink?'linkCreated':'tokenCreated')}</h1>} left={<button type="button" aria-label={t('leave')} className="flex h-tap w-tap items-center" onClick={()=>isLink ? leave() : setLeaving(true)}><Icon name="back" size={22}/></button>} right={<span className="w-tap"/>}/>
     <div className="flex flex-col gap-4 px-screen-x pt-7">
