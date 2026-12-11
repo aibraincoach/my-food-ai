@@ -19,7 +19,7 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { ProfileGrid } from "@/components/ProfileGrid";
 import { SignOutButton } from "@/components/SignOutButton";
-import ProfileAvatarControl from "@/components/ProfileAvatarControl";
+import ProfileIdentity from "@/components/ProfileIdentity";
 import { getProfileGrid,getProfileGridCount } from "@/lib/posts/grid";
 import { createClient } from "@/lib/supabase/server";
 
@@ -32,7 +32,7 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
   const user = verified ? {id: verified} : (await supabase.auth.getUser()).data.user;
   if (!user) redirect("/welcome");
   const [{ data: profile, error }, posts,mealCount] = await Promise.all([
-    supabase.from("profiles").select("handle,avatar_media_id,default_visibility").eq("id", user.id).single(),
+    supabase.from("profiles").select("handle,display_name,avatar_media_id,default_visibility").eq("id", user.id).single(),
     getProfileGrid(supabase, user.id),
     getProfileGridCount(supabase,user.id),
   ]);
@@ -49,21 +49,20 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
     : {data:null};
   return (
     <DesktopWorkspace width={820} detail={post?<Suspense key={post} fallback={<PostOpenFrame id={post} desktopModal/>}><PostDetail id={post} desktopModal/></Suspense>:undefined}><main className="flex flex-1 flex-col desktop:pt-4">
-      <header className="flex h-top-safe items-center justify-between px-screen-x desktop:hidden"><h1 className="text-title">@{profile.handle}</h1><NotificationBell count={pending}/></header>
-      <div className="flex items-center gap-4 px-screen-x pb-5 pt-2 desktop:gap-6 desktop:px-0 desktop:py-4">
-        <ProfileAvatarControl userId={user.id} handle={profile.handle} initialMediaId={profile.avatar_media_id??null}/>
-        <div className="min-w-0 flex-1"><h2 className="break-words text-[22px] font-semibold tracking-[-0.3px] desktop:text-[24px]">@{profile.handle}</h2><div className="hidden desktop:mt-3 desktop:flex desktop:gap-2"><ConnectAgentRow userId={user.id} desktopButton/><SavedMealsButton/><SignOutButton desktopButton/></div></div>
-      </div>
+      <ProfileIdentity key={user.id} userId={user.id} handle={profile.handle} initialName={profile.display_name??null} initialMediaId={profile.avatar_media_id??null}>
       <div className="flex px-screen-x py-3">{(['meals','followers','following']as const).map(key=>{const value=key==='meals'?counts.meals:counts[key];const content=<><span className="text-[17px] font-semibold">{value}</span><span className="text-[12px] text-muted">{ts(key)}</span></>;return key==='meals'?<div key={key} className="flex flex-1 flex-col items-center">{content}</div>:<Link key={key} href={'/people/'+encodeURIComponent(profile.handle)+'/'+key} className="flex flex-1 flex-col items-center">{content}</Link>;})}</div>
-      <SocialSettings defaultVisibility={profile.default_visibility} mealCount={mealCount}/>
+      </ProfileIdentity>
       <ProfileGrid initialPage={posts} />
+      <section id="profile-settings" aria-label={ts('settings')} className="scroll-mt-4"><div className="flex justify-end px-screen-x"><NotificationBell count={pending}/></div>
+      <SocialSettings defaultVisibility={profile.default_visibility} mealCount={mealCount}/>
+      <div className="hidden gap-2 px-screen-x py-3 desktop:flex"><ConnectAgentRow userId={user.id} desktopButton/><SavedMealsButton/><SignOutButton desktopButton/></div>
       <div className="desktop:hidden"><ConnectAgentRow userId={user.id} /></div>
       <StrictIntlProvider locale={await getLocale()} timeZone={await getTimeZone()} messages={{language:(await getMessages()).language,support:(await getMessages()).support,postMenu:(await getMessages()).postMenu}}><LanguageSetting/><FreezeReport/></StrictIntlProvider>
       <CameraModeSwitch/>
       {openWeightsConfigured()?<IdentifyProviderSwitch initial={preference.data?.identify_provider==='open'?'open':'meta'}/>:null}
       <Link href="/profile/about" className="flex min-h-tap items-center px-screen-x text-detail desktop:px-0">{t("about")}</Link>
       <Link href="/profile/deleted" className="flex min-h-tap items-center px-screen-x text-detail desktop:px-0">{t("recentlyDeleted")}</Link>
-      <div className="px-screen-x desktop:hidden"><SignOutButton/></div>
+      <div className="px-screen-x desktop:hidden"><SignOutButton/></div></section>
     </main></DesktopWorkspace>
   );
 }

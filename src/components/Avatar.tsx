@@ -9,9 +9,10 @@ type Props = {
   sizePx: number;
   className?: string;
   textClassName?: string;
+  emptyPlaceholder?: boolean;
 };
 
-export default function Avatar({handle, userId, mediaId, publicUrl, sizePx, className = '', textClassName = ''}: Props) {
+export default function Avatar({handle, userId, mediaId, publicUrl, sizePx, className = '', textClassName = '', emptyPlaceholder=false}: Props) {
   const initial = handle.slice(0, 1).toUpperCase() || '?';
   const variant = pickAvatarVariant(sizePx);
   const src = publicUrl===undefined?(userId&&mediaId?avatarMediaUrl(userId,mediaId,variant):null):publicUrl?.startsWith('/a/')?`${publicUrl}?size=${variant}`:publicUrl;
@@ -30,11 +31,11 @@ export default function Avatar({handle, userId, mediaId, publicUrl, sizePx, clas
   }
   return (
     <span
-      className={`flex shrink-0 items-center justify-center rounded-circle bg-text text-surface ${textClassName} ${className}`}
+      className={`flex shrink-0 items-center justify-center rounded-circle ${emptyPlaceholder?'bg-ring':'bg-text text-surface'} ${textClassName} ${className}`}
       style={style}
       aria-hidden={Boolean(handle)}
     >
-      {initial}
+      {emptyPlaceholder?null:initial}
     </span>
   );
 }
