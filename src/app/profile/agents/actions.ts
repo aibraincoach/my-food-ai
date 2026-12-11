@@ -1,13 +1,13 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
-import { createToken, revokeToken, AgentError } from '@/lib/agents/tokens';
+import { createToken, revokeToken, AgentError, type AgentAccessKind, type AgentMode } from '@/lib/agents/tokens';
 import { isUuid } from '@/lib/posts/items';
-export async function createTokenAction(name: string) {
+export async function createTokenAction(name: string,mode:AgentMode='read_write',kind:AgentAccessKind='token') {
   const db = await createClient();
   const { data: { user } } = await db.auth.getUser();
   if (!user) return { message_code: "route_ac6a88b19530" };
-  try { const result = await createToken(user.id, name); revalidatePath('/profile'); return result; }
+  try { const result = await createToken(user.id, name,undefined,mode,kind); revalidatePath('/profile'); return result; }
   catch (error) { return { message_code: error instanceof AgentError ? error.message_code : "route_e9844fc0e758" }; }
 }
 export async function revokeTokenAction(id: string) {
