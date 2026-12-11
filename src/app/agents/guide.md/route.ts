@@ -1,2 +1,1 @@
-import {readAgentGuide} from '@/lib/agents/guide';
-export async function GET(){return new Response(await readAgentGuide(),{headers:{'Content-Type':'text/markdown; charset=utf-8','Cache-Control':'public, max-age=300'}});}
+export function GET(request:Request){return new Response(null,{status:308,headers:{Location:new URL('/api.txt',request.url).href,'Cache-Control':'public, max-age=300'}});}

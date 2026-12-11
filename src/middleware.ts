@@ -23,6 +23,12 @@ export async function middleware(request: NextRequest) {
   request.headers.delete(VERIFIED_USER_HEADER);
   request.headers.delete('x-mfa-shell-locale');
   request.headers.delete('x-mfa-link-checked');
+  if(request.nextUrl.pathname==='/api'){
+    const {wantsPlainReference}=await import('@/lib/agents/reference');
+    const forwarded=new Headers(request.headers);forwarded.set('x-mfa-app-path','/api');
+    if(wantsPlainReference(request.headers.get('accept'))){const target=request.nextUrl.clone();target.pathname='/api.txt';target.search='';const response=NextResponse.rewrite(target,{request:{headers:forwarded}});response.headers.set('Vary','Accept');return response;}
+    const response=NextResponse.next({request:{headers:forwarded}});response.headers.set('Vary','Accept');return response;
+  }
   const capability=request.nextUrl.pathname.match(/^\/s\/([^/]+)\/?$/);
   if(capability){
     const secret=capability[1],read=await readLinkMeal(request,secret);
@@ -172,5 +178,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/privacy", "/terms", "/s/:secret", "/first-meal", "/shell", "/welcome", "/sign-in", "/sign-up", "/reset-password", "/new-password", "/", "/search/:path*", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/notifications/:path*", "/people/:path*", "/status/:path*", "/admin/:path*", "/choose-handle"],
+  matcher: ["/api", "/privacy", "/terms", "/s/:secret", "/first-meal", "/shell", "/welcome", "/sign-in", "/sign-up", "/reset-password", "/new-password", "/", "/search/:path*", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/notifications/:path*", "/people/:path*", "/status/:path*", "/admin/:path*", "/choose-handle"],
 };
