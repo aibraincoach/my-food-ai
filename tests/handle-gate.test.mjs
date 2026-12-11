@@ -1,8 +1,39 @@
+import vm from 'node:vm';import ts from 'typescript';import {readFileSync} from 'node:fs';import {NextResponse} from 'next/server.js';import {adminRequestAllowed,adminNotFoundResponse} from '../src/lib/auth/admin-access.ts';
 import {abortSignals} from '../src/lib/cancellation.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import{NextRequest}from'next/server.js';import{middleware,config}from'../src/middleware.ts';import{unstable_doesMiddlewareMatch}from'next/experimental/testing/server.js';
 const id='00000000-0000-4000-8000-000000000001',enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url'),exp=Math.floor(Date.now()/1000)+3600,user={id,aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{},created_at:'2026-01-01T00:00:00Z'},session={access_token:enc({alg:'HS256',typ:'JWT'})+'.'+enc({sub:id,exp})+'.fixture',refresh_token:'fixture',expires_at:exp,expires_in:3600,token_type:'bearer',user};
 async function run(profile,body,observed={}){const before={fetch:globalThis.fetch,url:process.env.NEXT_PUBLIC_SUPABASE_URL,key:process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY};process.env.NEXT_PUBLIC_SUPABASE_URL='https://fixture.invalid';process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY='fixture';let reads=0;globalThis.fetch=async (input,init)=>{const url=new URL(input instanceof Request?input.url:String(input));if(url.pathname==='/auth/v1/user')return Response.json(user);if(url.pathname==='/rest/v1/profiles'){reads++;assert.equal(url.searchParams.get('id'),'eq.'+id);if(profile==='hang'){observed.signal=init?.signal;if(!observed.signal)return Response.json({code:'XX000',message:'missing deadline'},{status:500});return new Promise((_,reject)=>{if(observed.signal.aborted)reject(observed.signal.reason);else observed.signal.addEventListener('abort',()=>reject(observed.signal.reason),{once:true});});}return profile==='error'?Response.json({code:'XX000',message:'PRIVATE DATABASE ERROR'},{status:500}):Response.json(profile);}throw Error('unexpected '+url.pathname);};const request=path=>{const r=new NextRequest('https://app.invalid'+path);r.cookies.set('sb-fixture-auth-token','base64-'+enc(session));return r;};try{await body(request,()=>reads);}finally{globalThis.fetch=before.fetch;for(const[k,v]of[['NEXT_PUBLIC_SUPABASE_URL',before.url],['NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',before.key]])if(v===undefined)delete process.env[k];else process.env[k]=v;}}
-for(const path of ['/','/search','/days/2026-11-20','/profile','/profile/agents','/posts/00000000-0000-4000-8000-000000000002','/admin'])test('no profile routes '+path+' to handle step',()=>run(null,async(request,reads)=>{const r=await middleware(request(path));assert.equal(r.status,307);assert.equal(new URL(r.headers.get('location')).pathname,'/choose-handle');assert.equal(reads(),1);}));
+for(const path of ['/','/search','/days/2026-11-20','/profile','/profile/agents','/posts/00000000-0000-4000-8000-000000000002'])test('no profile routes '+path+' to handle step',()=>run(null,async(request,reads)=>{const r=await middleware(request(path));assert.equal(r.status,307);assert.equal(new URL(r.headers.get('location')).pathname,'/choose-handle');assert.equal(reads(),1);}));
+// Actual middleware contract remains exercised above/below. This isolated VM
+// additionally proves denied admin requests never enter privileged imports.
+async function deniedAdminVm(profile,path,headers){
+ let reads=0;const privileged={admin:0,audit:0},exports={};
+ const deps={
+  '@/lib/cancellation':{abortSignals},
+  '@/lib/supabase/admin':{createAdminClient:()=>{privileged.admin++;assert.fail('Denied admin must not construct privileged client');}},
+  '@/lib/admin/page-audit':{auditAdminPage:()=>{privileged.audit++;assert.fail('Denied admin must not audit a private view');}},
+  '@/lib/sharing/link-read':{readLinkMeal:()=>assert.fail('Admin denial must not read sharing')},
+  '@/lib/sharing/capability':{},'@/i18n/locales':{isLocale:()=>false},
+  '@/lib/auth/verified-cookie':{verifiedUserCookie:()=>({name:'fixture',value:'fixture',options:{}})},
+  '@/lib/auth/verified-user-header':{VERIFIED_USER_HEADER:'x-verified'},
+  '@/lib/auth/media-session-epoch':{},'@/lib/auth/post-access':{},
+  '@/lib/auth/admin-access':{adminRequestAllowed,adminNotFoundResponse},
+  '@/lib/auth/session-cookies':{sessionCookieBridge:()=>({response:NextResponse.next(),cookies:{setAll(){}},refreshRequestHeaders(){},apply:value=>value})},
+  '@supabase/ssr':{createServerClient:()=>({auth:{getClaims:async()=>({data:{claims:{sub:id}}})},from:table=>{assert.equal(table,'profiles');return{select:columns=>{assert.equal(columns,'id,role');return{eq:()=>{reads++;const q={abortSignal:()=>q,maybeSingle:async()=>({data:profile,error:null})};return q;}};}};}})},
+  'next/server':{NextResponse},
+ };
+ const code=ts.transpileModule(readFileSync('src/middleware.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ vm.runInNewContext(code,{exports,Headers,URL,process:{env:{}},require:name=>{assert.ok(name in deps,name);return deps[name];}});
+ const response=await exports.middleware({nextUrl:new URL('https://app.invalid'+path),headers:new Headers(headers)});
+ assert.equal(response.status,404);assert.equal(reads,1);assert.deepEqual(privileged,{admin:0,audit:0});
+}
+for(const path of ['/admin','/admin/people/00000000-0000-4000-8000-000000000002'])for(const [mode,headers]of [['document',{}],['RSC',{RSC:'1'}],['prefetch',{RSC:'1','Next-Router-Prefetch':'1'}]])test('missing-profile admin '+mode+' has the ordinary-role not-found contract '+path,async()=>{
+ let missing;
+ const inspect=async response=>{assert.equal(response.status,404);assert.equal(await response.text(),'Not found');assert.equal(response.headers.get('location'),null);assert.equal(response.headers.get('cache-control'),'private, no-store');assert.equal(response.headers.get('x-robots-tag'),'noindex, nofollow');assert.equal(response.headers.get('content-type'),'text/plain; charset=utf-8');return Object.fromEntries(['cache-control','content-type','x-robots-tag','content-security-policy','vary','x-content-type-options'].map(key=>[key,response.headers.get(key)]));};
+ await run(null,async(request,reads)=>{const req=request(path);for(const[key,value]of Object.entries(headers))req.headers.set(key,value);missing=await inspect(await middleware(req));assert.equal(reads(),1);});
+ await run({id,role:'user'},async(request,reads)=>{const req=request(path);for(const[key,value]of Object.entries(headers))req.headers.set(key,value);assert.deepEqual(await inspect(await middleware(req)),missing);assert.equal(reads(),1);});
+ await deniedAdminVm(null,path,headers);await deniedAdminVm({id,role:'user'},path,headers);
+});
 test('handle step matches, has no redirect loop, and completed profile cannot overwrite',async()=>{assert.equal(unstable_doesMiddlewareMatch({config,url:'https://app.invalid/choose-handle'}),true);assert.equal(unstable_doesMiddlewareMatch({config,url:'https://app.invalid/shell'}),true);await run(null,async(request,reads)=>{assert.equal((await middleware(request('/shell?lang=ja'))).status,200);assert.equal(reads(),0,'shell never reads the profile');assert.equal((await middleware(request('/choose-handle'))).status,200);assert.equal(reads(),1);});await run({id,role:'user'},async(request,reads)=>{const r=await middleware(request('/choose-handle'));assert.equal(r.headers.get('location'),'https://app.invalid/');assert.equal(reads(),1);});});
 test('profile read failure is visible and is not retried or treated as a missing profile',()=>run('error',async(request,reads)=>{const r=await middleware(request('/'));assert.equal(r.status,503);assert.equal(await r.text(),'Your account could not be loaded. Try again.');assert.equal(reads(),1);}));
 
