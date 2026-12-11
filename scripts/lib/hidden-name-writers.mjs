@@ -1,5 +1,15 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import{migrationOrder}from'./migration-order.mjs';
 import{createHash}from'node:crypto';
-import{nutritionWriters}from'../../tests/fixtures/sql-functions.mjs';
+import{effectiveFunctions,nutritionWriters}from'../../tests/fixtures/sql-functions.mjs';
+// 0125 is immutable history: later writer replacements are not its input.
+export function hiddenNameBaseFunctions(dir,read=file=>fs.readFileSync(file,'utf8')){
+ const order=migrationOrder(fs.readdirSync(dir)),index=order.indexOf('0125_hidden_japanese_retrieval_name.sql');
+ if(index<0)throw Error('Missing0125 history boundary');
+ const before=new Set(order.slice(0,index));
+ return effectiveFunctions(dir,file=>before.has(path.basename(file))?read(file):'');
+}
 export const bodyMd5=text=>createHash('md5').update(text).digest('hex');
 export function replaceOnce(body,oldText,newText){if(body.split(oldText).length!==2)throw Error('Writer fragment changed: '+oldText);return body.replace(oldText,newText);}
 function inherited(payload,name){return `case when (${payload})?'name_ja' then public.read_item_name_ja((${payload})->'name_ja') when record_source.post_item_id is not null and exists(select 1 from public.post_items lineage where lineage.id=record_source.post_item_id and lineage.name=${name}) then record_source.name_ja else null end`;}
