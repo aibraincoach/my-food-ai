@@ -80,7 +80,7 @@ export async function publishResolvedSavedCopy(db:SupabaseClient,admin:SupabaseC
  let resolved;const deadline=abortSignals.scope([],8000),signal=deadline.signal;
  try{
   const sources:SavedRecordSource[]=Array.isArray(data.record_sources)?data.record_sources:[];
-  resolved=await resolveSavedCopy(data.snapshot,input=>trustedSavedSheet(admin,input),item=>{
+  resolved=await resolveSavedCopy(data.snapshot,input=>trustedSavedSheet(admin,input,signal),item=>{
    const named=sources.filter(source=>source.name===item.name);
    if(named.length>1)throw Error('Saved record authority is ambiguous.');
    const source=named[0];
@@ -90,8 +90,12 @@ export async function publishResolvedSavedCopy(db:SupabaseClient,admin:SupabaseC
    // Once authority is usable, ambiguity/detail failures refuse; no catch-rematch.
    return usable?resolveSavedRecord(item,named,id=>getFoodById(admin,id,signal,{requireDeclaredPortions:true}),ref=>readMextFood(admin,ref,signal)):resolveFreshSavedRecord(admin,item,signal);
   },sources);
+  signal.throwIfAborted();
  }
- catch{throw new CopyOperationError('copySaveFailed',503);}
+ catch{
+  console.error('Saved copy resolution failed.',{reason:signal.aborted?'deadline':'refused'});
+  throw new CopyOperationError('copySaveFailed',503);
+ }
  finally{deadline.dispose();}
  const published=await admin.rpc('publish_resolved_saved_copy_operation',{...args,p_user_id:b.userId,p_snapshot:data.snapshot,p_record_sources:data.record_sources??[],p_version:data.version,p_items:resolved.items,p_intake:resolved.intake});
  if(published.error)copyOperationFailure(published.error.code);

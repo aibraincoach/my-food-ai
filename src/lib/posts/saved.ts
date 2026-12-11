@@ -79,6 +79,6 @@ export async function logMeal(db:SupabaseClient,admin:SupabaseClient,id:string,e
  const data=saved?await publishResolvedSavedCopy(db,admin,{operationId,sourceId:id,userId,eatenAt:time,timeZone}):await copyOperation(db,operationId,id,false,time,timeZone);
  if(typeof data!=='string')throw new CaptureFailureError({code:"route_35d40f66fffa"});
  if(!saved){try{await syncItemDrinks(admin,data);}catch{console.error('Copied meal hydration repair remains queued.');}}
- try{await renderResultsCard(admin,data);}catch{console.error('Copied meal card repair remains queued.');}
+ try{await renderResultsCard(admin,data);}catch{console.error('Copied meal card rendering failed.');}
  return {postId:data};
 }

@@ -32,12 +32,13 @@ export function parseDrinkInput(body: unknown): DrinkInput | null {
   return null;
 }
 
-export async function resolveDrinkFacts(admin:SupabaseClient,input:DrinkInput):Promise<{nutrition:Record<string,unknown>;caffeineMg:number}>{
+export async function resolveDrinkFacts(admin:SupabaseClient,input:DrinkInput,signal?:AbortSignal):Promise<{nutrition:Record<string,unknown>;caffeineMg:number}>{
+  signal?.throwIfAborted();
   let nutrition: Record<string, unknown> = { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fibre_g: 0, sugar_g: 0, sodium_mg: 0,
     micronutrients: [{ nutrientId: 1051, nutrientName: "Water", unitName: "G", value: input.ml, basis: "portion" }], source_ref: "user:drink-tile",record_description:null,record_data_type:null };
   let caffeineMg=input.caffeineMg;
   if(isTeaId(input.id)){
-    const reference=TEA_REFERENCES[input.id],food=await getFoodById(admin,reference.fdcId);
+    const reference=TEA_REFERENCES[input.id],food=await getFoodById(admin,reference.fdcId,signal);
     if(food.description!==reference.description)throw new Error('Tea reference identity changed.');
     const caffeine=food.foodNutrients.find(row=>row.nutrientId===1057);
     if(!caffeine||!Number.isFinite(caffeine.value)||caffeine.value<0)throw new Error('Tea caffeine is not available.');
@@ -47,9 +48,9 @@ export async function resolveDrinkFacts(admin:SupabaseClient,input:DrinkInput):P
   }else if (input.kind === "caffeine") {
     if(!isPlainDrinkId(input.id))throw Error('Unknown drink reference.');
     const reference=DRINK_REFERENCES[input.id];
-    const food=await getFoodById(admin,reference.fdcId,undefined,{requireDeclaredPortions:true});
+    const food=await getFoodById(admin,reference.fdcId,signal,{requireDeclaredPortions:true});
     if(food.description!==reference.description||!food.declaredPortions?.some(p=>p.unit===reference.portion.unit&&p.amount===reference.portion.amount&&p.gramWeight===reference.portion.gramWeight&&p.description===reference.portion.description))throw Error('Drink reference has no verified volume portion.');
-    const result=await resolveDrinkVolumeNutrition(admin,food,input.ml);
+    const result=await resolveDrinkVolumeNutrition(admin,food,input.ml,null,signal);
     if(result.grams===null)throw Error('Drink reference has no verified volume portion.');
     const caffeine=food.foodNutrients.find(n=>n.nutrientId===1057);
     if(caffeine?.value!==reference.caffeinePer100g)throw Error('Drink caffeine reference changed.');
@@ -58,6 +59,7 @@ export async function resolveDrinkFacts(admin:SupabaseClient,input:DrinkInput):P
     nutrition={calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,
       micronutrients:[...n.micronutrients.filter(row=>(row as {nutrientId?:number}).nutrientId!==1057),{nutrientId:1057,nutrientName:'Caffeine',unitName:'MG',value:caffeineMg,basis:'portion'}],source_ref:n.sourceRef,record_description:n.recordDescription,record_data_type:n.recordDataType,food_category:n.foodCategory??null};
   }
+  signal?.throwIfAborted();
   return {nutrition,caffeineMg};
 }
 

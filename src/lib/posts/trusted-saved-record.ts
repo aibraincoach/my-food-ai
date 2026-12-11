@@ -80,7 +80,7 @@ export async function resolveSavedRecord(item:Item,sources:readonly SavedRecordS
  const intake=ml===null?[]:drinksFromItems([{id:source.id,name:item.name,portion_grams:null,portion_text,food_category:scaled.foodCategory,micronutrients:scaled.micronutrients as Parameters<typeof drinksFromItems>[0][number]['micronutrients']}]);
  return{item:{...item,portion_grams:grams,portion_text,nutrition},intake};
 }
-export async function trustedSavedSheet(admin:SupabaseClient,input:DrinkInput){
+export async function trustedSavedSheet(admin:SupabaseClient,input:DrinkInput,signal?:AbortSignal){
  // Use the existing pinned drink/tea policy, never preview or saved amounts.
- return resolveDrinkFacts(admin,input);
+ return resolveDrinkFacts(admin,input,signal);
 }
