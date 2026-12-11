@@ -2,9 +2,17 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
+    "matches_meal",
+    "clear_photo",
     "items"
   ],
   "properties": {
+    "matches_meal": {
+      "type": "boolean"
+    },
+    "clear_photo": {
+      "type": "boolean"
+    },
     "items": {
       "type": "array",
       "items": {
