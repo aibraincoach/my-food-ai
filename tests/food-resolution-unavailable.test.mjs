@@ -8,7 +8,7 @@ const {resolveFoodMatchDetailed}=await import('../src/lib/fdc/match.ts');
 // Use a real cached search response and real model-response parsers, with no network providers.
 async function resolveFixture({foods=[],closest=null,estimate=null,approximate=true,name='ceramic plate'}){
  const original=globalThis.fetch,records=[],schemas=[];
- const db={from(table){assert.equal(table,'fdc_cache');return{select(){return this},eq(){return this},abortSignal(){return this},async maybeSingle(){return{data:{response:fixtureCache({kind:'fdc-search-v3',query:name.toLowerCase(),payload:{foods}})},error:null}}}}};
+ const db={from(table){assert.equal(table,'fdc_cache');return{select(){return this},eq(){return this},abortSignal(){return this},async maybeSingle(){return{data:{fetched_at:new Date().toISOString(),response:fixtureCache({kind:'fdc-search-v3',query:name.toLowerCase(),payload:{foods}})},error:null}}}}};
  globalThis.fetch=async(input,init)=>{
   const url=new URL(input),body=JSON.parse(init?.body||'{}');
   if(url.origin==='https://trace.invalid'){records.push(body);return new Response(null,{status:201});}

@@ -68,7 +68,7 @@ try{
   const {nutritionResolutionBudget}=await import('../src/lib/fdc/match.ts');
   const stored=new Map();
   const cache={from(table){if(table!=='fdc_cache')throw Error('Unexpected full-meal database table.');return{
-   select(){return{eq(_column,key){const query={abortSignal(){return query;},async maybeSingle(){return{data:stored.has(key)?{response:stored.get(key)}:null,error:null};}};return query;}};},
+   select(){return{eq(_column,key){const query={abortSignal(){return query;},async maybeSingle(){return{data:stored.has(key)?{fetched_at:new Date().toISOString(),response:stored.get(key)}:null,error:null};}};return query;}};},
    upsert(row){const query={abortSignal(){return query;},then(resolve){stored.set(row.query,row.response);return Promise.resolve({error:null}).then(resolve);}};return query;}
   };}};
   const resolutionStarted=performance.now();
@@ -84,7 +84,7 @@ try{
  const cache={from(table){if(table!=='fdc_cache')throw Error('Unexpected smoke database table.');return{select(){return{eq(_column,key){const request={abortSignal(){return request;},async maybeSingle(){
   const query=String(key).replace(/^fdc-search-v4:/,'');searches.push(query);
   const foods=query===fixture.name?fixture.initialFoods:fixture.refinedFoods;
-  return{data:{response:{kind:'fdc-search-v4',query,payload:{foods:foods.map(encodeCacheFood)}}},error:null};
+  return{data:{fetched_at:new Date().toISOString(),response:{kind:'fdc-search-v4',query,payload:{foods:foods.map(encodeCacheFood)}}},error:null};
  }};return request;}};}};}};
  const matched=await resolveFoodMatch(cache,fixture.name,fixture.caption);
  const validIds=new Set([...fixture.initialFoods,...fixture.refinedFoods].map(food=>food.fdcId));

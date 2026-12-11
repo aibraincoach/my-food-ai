@@ -1,3 +1,4 @@
+import {freshFdcCache} from './cache-age';
 import {abortSignals} from '@/lib/cancellation';
 import {encodeCacheFood,decodeCacheFood} from './cache';
 import { foodCategory } from './food-category';
@@ -211,10 +212,10 @@ export async function searchFoods(
   const normalized = normalizeQuery(query);
   const key = `${FDC_SEARCH_CACHE_KIND}:${normalized}`;
   const readCache = async (cacheKey: string) => {
-    const request=admin.from("fdc_cache").select("response").eq("query",cacheKey);
-    const {data,error,status}=await (signal?request.abortSignal(signal):request).maybeSingle<{response:unknown}>();
+    const request=admin.from("fdc_cache").select("response,fetched_at").eq("query",cacheKey);
+    const {data,error,status}=await (signal?request.abortSignal(signal):request).maybeSingle<{response:unknown;fetched_at:unknown}>();
     if(error)throw ioError("Food cache could not be read.",error,status);
-    return data?.response;
+    return data&&freshFdcCache(data.fetched_at)?data.response:undefined;
   };
   const cached = await readCache(key) as {kind?:unknown;query?:unknown;payload?:{foods?:unknown}} | undefined;
   if(cached?.kind===FDC_SEARCH_CACHE_KIND&&cached.query===normalized&&Array.isArray(cached.payload?.foods))return (cached.payload!.foods as unknown[]).map(decodeCacheFood);
@@ -229,7 +230,7 @@ export async function searchFoods(
   }
   const payload = {foods:[...merged.values()]};
   const cacheWrite = admin.from("fdc_cache").upsert(
-    { query: key, response: {kind:FDC_SEARCH_CACHE_KIND,query:normalized,payload:{foods:payload.foods.map(encodeCacheFood)}} },
+    { query: key, fetched_at:new Date().toISOString(), response: {kind:FDC_SEARCH_CACHE_KIND,query:normalized,payload:{foods:payload.foods.map(encodeCacheFood)}} },
     { onConflict: "query" }
   );
   await (signal ? cacheWrite.abortSignal(signal) : cacheWrite);
@@ -263,11 +264,11 @@ export function parseFoodDetail(payload: unknown, expectedId: number): FdcFood {
 export async function getFoodById(admin: SupabaseClient, id: number, signal?:AbortSignal,options:{requireDeclaredPortions?:boolean}={}): Promise<FdcFood> {
   if (!Number.isSafeInteger(id) || id <= 0) throw new Error("fdc: invalid retained food identity.");
   const key = `fdc-detail-v2:${id}`;
-  const cacheQuery=admin.from("fdc_cache").select("response").eq("query",key);
+  const cacheQuery=admin.from("fdc_cache").select("response,fetched_at").eq("query",key);
   if(signal)cacheQuery.abortSignal(signal);
   const {data:cached,error,status}=await cacheQuery.maybeSingle();
   if (error) throw ioError("Retained food cache could not be read.", error, status);
-  if (cached) {
+  if (cached&&freshFdcCache(cached.fetched_at)) {
     const entry=cached.response as {kind?:unknown;fdcId?:unknown;payload?:unknown;declaredPortionFormat?:unknown};
     try {
       if(entry?.kind==='fdc-detail-v2'&&entry.fdcId===id){
@@ -283,7 +284,7 @@ export async function getFoodById(admin: SupabaseClient, id: number, signal?:Abo
   if (!response.ok) throw new ApiError(response.status, await response.text(), "fdc: retained food could not be loaded.");
   const payload: unknown = await response.json();
   const food = parseFoodDetail(payload, id);
-  const save=admin.from("fdc_cache").upsert({query:key,response:{kind:"fdc-detail-v2",fdcId:id,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(food)}},{onConflict:"query"});
+  const save=admin.from("fdc_cache").upsert({query:key,fetched_at:new Date().toISOString(),response:{kind:"fdc-detail-v2",fdcId:id,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(food)}},{onConflict:"query"});
   if(signal)save.abortSignal(signal);
   const {error:saveError,status:saveStatus}=await save;
   if (saveError) throw ioError("Retained food cache could not be saved.", saveError, saveStatus);
