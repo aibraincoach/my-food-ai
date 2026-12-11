@@ -34,6 +34,7 @@ test('middleware makes no photo query or HTTP image preload while preserving aut
    if(name==='@/lib/auth/media-session-epoch')return{mediaSessionEpoch:()=>null};
    if(name==='next/server')return{NextResponse:{redirect:()=>new Response(null,{status:307}),rewrite:target=>{assert.equal(target.pathname,'/welcome');return new Response(null,{headers:{'x-middleware-rewrite':target.toString()}});}}};
    if(name==='@supabase/ssr')return{createServerClient:()=>({auth:{getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:null}}),getClaims:async()=>({data:{claims:user?{sub:user.id}:null}})},from(table){if(table==='profiles')return{select:columns=>{assert.equal(columns,'id,role');return{eq:()=>{const query={abortSignal(signal){assert.ok(signal);return query;},maybeSingle:async()=>({data:{id:user.id,role:'user'},error:null})};return query;}}}};photoReads++;throw Error('No photo read belongs in middleware');}})};
+   if(name==='@/lib/auth/person-status')return{personStatusResponse:()=>assert.fail('Home middleware must not render person status')};
    if(name==='@/lib/auth/admin-access')return{};
    if(name==='@/lib/auth/post-access')return{};
    if(name==='@/lib/auth/session-cookies')return{sessionCookieBridge:()=>({response,cookies:{setAll(){}},apply:r=>r,refreshRequestHeaders:()=>{}})};
