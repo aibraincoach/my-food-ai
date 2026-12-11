@@ -23,3 +23,8 @@ export function attributedUrl(base:string,token:string):string{
 }
 export function validAttributionSearch(url:URL):boolean{return !url.search||(url.searchParams.size===1&&url.searchParams.getAll('s').length===1&&validAttributionToken(url.searchParams.get('s')));}
 export const attributionCookieOptions={httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:SHARE_ATTRIBUTION_SECONDS} as const;
+
+export function parseAttributionCookie(value:unknown):{hash:string;privateHash:string|null}|null{
+ if(typeof value!=='string'||value.length>129)return null;const parts=value.split('.');
+ return (parts.length===1||parts.length===2)&&parts.every(validAttributionHash)?{hash:parts[0],privateHash:parts[1]??null}:null;
+}

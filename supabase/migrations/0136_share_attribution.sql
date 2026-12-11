@@ -35,7 +35,7 @@ revoke all on public.share_tokens,public.share_token_issuance,public.share_attri
 grant select,insert,update,delete on public.share_tokens,public.share_token_issuance,public.share_attributions to service_role;
 
 create function public.issue_share_attribution_token(p_sharer uuid,p_hash text,p_kind text,p_target uuid,p_private boolean default false)returns text
-language plpgsql security definer set search_path=public,pg_temp as $$
+language plpgsql security definer set search_path=public,pg_temp set lock_timeout='1s' as $$
 declare link_hash text;bucket timestamptz:=date_trunc('hour',clock_timestamp());used integer;
 begin
  if p_hash is null or p_hash!~'^[a-f0-9]{64}$'or p_kind not in('meal','profile')or p_kind is null or p_private is null or p_target is null then raise exception 'Invalid attribution input'using errcode='22023';end if;
@@ -56,24 +56,20 @@ begin
  return 'issued';
 end$$;
 
--- One lookup for both known and unknown hashes. Target binding prevents moving
--- an attribution tag to an unrelated meal/profile or a replaced private grant.
-create function public.valid_share_attribution_landing(p_hash text,p_path text,p_private_hash text default null)returns boolean
-language sql stable security definer set search_path=public,pg_temp as $$
- select exists(select 1 from public.share_tokens t where t.hash=p_hash and t.created_at>statement_timestamp()-interval '30 days'and(
-  (t.target_kind='meal'and t.target_private and p_path~'^/s/[A-Za-z0-9]{22}$'and t.link_sha256=p_private_hash and exists(select 1 from public.meal_share_links l join public.posts p on p.id=l.post_id where l.post_id=t.target_id and p.user_id=t.sharer_id and p.deleted_at is null and p.status='ready'and l.enabled and l.secret_sha256=t.link_sha256))or
-  (t.target_kind='meal'and not t.target_private and exists(select 1 from public.posts p where p.id=t.target_id and p.deleted_at is null and p.status='ready'and p.visibility='everyone'and(p_path='/social/'||p.id::text or p_path='/m/'||p.share_code)))or
-  (t.target_kind='profile'and not t.target_private and exists(select 1 from public.profiles p where p.id=t.target_id and p.handle is not null and p_path='/people/'||lower(p.handle)))
- ))
-$$;
-
-create function public.capture_share_attribution(p_viewer uuid,p_hash text)returns text
-language plpgsql security definer set search_path=public,pg_temp as $$
+create function public.capture_share_attribution(p_viewer uuid,p_hash text,p_private_hash text default null)returns text
+language plpgsql security definer set search_path=public,pg_temp set lock_timeout='1s' as $$
 declare token public.share_tokens;inserted integer;
 begin
  if not exists(select 1 from auth.users u join public.profiles p on p.id=u.id where u.id=p_viewer and not u.is_anonymous and p.handle is not null)then return 'pending';end if;
  select * into token from public.share_tokens where hash=p_hash and created_at>statement_timestamp()-interval '30 days';
  if not found or token.sharer_id=p_viewer then return 'ignored';end if;
+ if token.target_private then
+  if p_private_hash is distinct from token.link_sha256 or not exists(select 1 from public.meal_share_links l join public.posts p on p.id=l.post_id where p.id=token.target_id and p.user_id=token.sharer_id and p.deleted_at is null and p.status='ready'and l.enabled and l.show_name and l.secret_sha256=token.link_sha256)then return 'ignored';end if;
+ else
+  if p_private_hash is not null or not exists(select 1 from public.posts where user_id=token.sharer_id and visibility='everyone'and status='ready'and deleted_at is null)then return 'ignored';end if;
+  if token.target_kind='meal'and not exists(select 1 from public.posts where id=token.target_id and visibility='everyone'and status='ready'and deleted_at is null)then return 'ignored';end if;
+  if token.target_kind='profile'and not exists(select 1 from public.profiles where id=token.target_id and handle is not null)then return 'ignored';end if;
+ end if;
  insert into public.share_attributions(new_user_id,sharer_id,token_hash,target_kind,target_id,target_private,link_sha256)
  values(p_viewer,token.sharer_id,token.hash,token.target_kind,token.target_id,token.target_private,token.link_sha256)
  on conflict(new_user_id)do nothing;
@@ -82,7 +78,7 @@ begin
 end$$;
 
 create function public.read_attributed_sharer(p_viewer uuid)returns jsonb
-language plpgsql stable security definer set search_path=public,pg_temp as $$
+language plpgsql stable security definer set search_path=public,pg_temp set lock_timeout='1s' as $$
 declare a public.share_attributions;result jsonb;
 begin
  if not exists(select 1 from auth.users u join public.profiles p on p.id=u.id where u.id=p_viewer and not u.is_anonymous and p.handle is not null)then return null;end if;
@@ -98,7 +94,7 @@ begin
 end$$;
 
 create function public.retention_share_attribution_tokens_batch(p_limit integer default 1000)returns jsonb
-language plpgsql security definer set search_path=public,pg_temp as $$
+language plpgsql security definer set search_path=public,pg_temp set lock_timeout='1s' as $$
 declare a integer;b integer;token_limit integer;
 begin
  if p_limit is null or p_limit<1 or p_limit>1000 then raise exception 'Invalid retention batch'using errcode='22023';end if;
@@ -111,8 +107,8 @@ begin
  get diagnostics b=row_count;
  return jsonb_build_object('tokens',a,'buckets',b,'total',a+b);
 end$$;
-revoke all on function public.issue_share_attribution_token(uuid,text,text,uuid,boolean),public.valid_share_attribution_landing(text,text,text),public.capture_share_attribution(uuid,text),public.read_attributed_sharer(uuid),public.retention_share_attribution_tokens_batch(integer)from public,anon,authenticated;
-grant execute on function public.issue_share_attribution_token(uuid,text,text,uuid,boolean),public.valid_share_attribution_landing(text,text,text),public.capture_share_attribution(uuid,text),public.read_attributed_sharer(uuid),public.retention_share_attribution_tokens_batch(integer)to service_role;
+revoke all on function public.issue_share_attribution_token(uuid,text,text,uuid,boolean),public.capture_share_attribution(uuid,text,text),public.read_attributed_sharer(uuid),public.retention_share_attribution_tokens_batch(integer)from public,anon,authenticated;
+grant execute on function public.issue_share_attribution_token(uuid,text,text,uuid,boolean),public.capture_share_attribution(uuid,text,text),public.read_attributed_sharer(uuid),public.retention_share_attribution_tokens_batch(integer)to service_role;
 select cron.schedule('my-food-ai-share-attribution-retention','50 3 * * *','begin;set local lock_timeout=''1s'';set local statement_timeout=''5s'';select public.retention_share_attribution_tokens_batch(1000);commit;');
 notify pgrst,'reload schema';
 commit;
