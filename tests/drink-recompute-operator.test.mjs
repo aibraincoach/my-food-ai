@@ -57,9 +57,10 @@ test('a changed micronutrient unit cannot silently replace the retained known me
  assert.equal(plan.meals.length,0);assert.equal(plan.excluded.missing_known_nutrient,1);assert.equal(digest(m),before);
 });
 
-for(const status of['finished','failed'])test(`ready ${status} pointer is eligible without clearing it`,()=>{
- const m=meal();m.post.active_job_id='prior';m.activeJob={id:'prior',post_id:m.post.id,status};const before=digest(m),plan=planRecompute([m]);assert.equal(plan.meals.length,1);assert.equal(plan.meals[0].before.post.active_job_id,'prior');assert.equal(digest(m),before);
+
+test('ready finished pointer is eligible without clearing it',()=>{
+ const m=meal();m.post.active_job_id='prior';m.activeJob={id:'prior',post_id:m.post.id,status:'finished'};const before=digest(m),plan=planRecompute([m]);assert.equal(plan.meals.length,1);assert.equal(plan.meals[0].before.post.active_job_id,'prior');assert.equal(digest(m),before);
 });
-for(const job of[null,{id:'prior',post_id:'foreign',status:'finished'},{id:'prior',post_id:'p',status:'queued'},{id:'prior',post_id:'p',status:'running'}])test(`uncertain or active pointer remains protected: ${job?.status??'missing'}/${job?.post_id??'missing'}`,()=>{
- const m=meal();m.post.active_job_id='prior';m.activeJob=job;const plan=planRecompute([m]);assert.equal(plan.meals.length,0);assert.equal(plan.excluded.protected_active_job,1);
+for(const state of['missing','foreign','queued','running','error'])test(`uncertain or active pointer remains protected: ${state}`,()=>{
+ const m=meal();m.post.active_job_id='prior';m.activeJob=state==='missing'?null:{id:'prior',post_id:state==='foreign'?'foreign':m.post.id,status:state==='foreign'?'finished':state};const plan=planRecompute([m]);assert.equal(plan.meals.length,0);assert.equal(plan.excluded.protected_active_job,1);
 });

@@ -30,7 +30,7 @@ export function planRecompute(meals:Meal[]):Plan{
  const skip=(why:string)=>{result.excluded[why]=(result.excluded[why]??0)+1;};
  for(const meal of meals){
   if(meal.missingNutrition||meal.post.status!=='ready'||meal.post.deleted_at!==null||meal.post.pending_items!=null||typeof meal.post.render_time_zone!=='string'||meal.comments.some(c=>c.author==='user'&&!c.reverted_at)||meal.intake.some(r=>r.source!=='item'||r.logged_at!==meal.post.eaten_at)){skip('protected_meal');continue;}
-  if(meal.post.active_job_id!=null&&(!meal.activeJob||meal.activeJob.id!==meal.post.active_job_id||meal.activeJob.post_id!==meal.post.id||!['finished','failed'].includes(String(meal.activeJob.status)))){skip('protected_active_job');continue;}
+  if(meal.post.active_job_id!=null&&(!meal.activeJob||meal.activeJob.id!==meal.post.active_job_id||meal.activeJob.post_id!==meal.post.id||meal.activeJob.status!=='finished')){skip('protected_active_job');continue;}
   try{new Intl.DateTimeFormat('en',{timeZone:meal.post.render_time_zone as string}).format();}catch{skip('missing_zone');continue;}
   const changes:Change[]=[];
   for(const {item,nutrition,cache}of meal.items){
