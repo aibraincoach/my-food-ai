@@ -14,7 +14,7 @@ export default function CommentComposer({postId,onPosted}:{postId:string;onPoste
  const [text,setText]=useState(''); const [busy,setBusy]=useState(false); const posting=useRef(false);
  const [voiceBusy,setVoiceBusy]=useState(false);const voicePending=useRef(false);
  const [error,setError]=useState(''); const ref=useRef<HTMLInputElement>(null); const params=useSearchParams();
- useEffect(()=>{if(params.get('reply')==='1')ref.current?.focus();},[params]);
+ useEffect(()=>{if(params?.get('reply')==='1')ref.current?.focus();},[params]);
  return <form className="flex flex-wrap items-center gap-2 py-sheet-top" onSubmit={async(event)=>{
   event.preventDefault(); if(posting.current||voicePending.current||!text.trim())return;
   posting.current=true;setBusy(true);setError('');

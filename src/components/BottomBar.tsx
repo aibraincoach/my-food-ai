@@ -25,7 +25,7 @@ export default function BottomBar({ onPlus, menuOpen = false }: { onPlus: () => 
     return()=>window.removeEventListener('feed-state',state);
   },[]);
   const link=(slot:typeof SLOTS[number])=>{
-    const active=slot.href==='/'?pathname==='/':pathname.startsWith(slot.href);
+    const active=slot.href==='/'?pathname==='/':(pathname?.startsWith(slot.href)??false);
     return <Link prefetchOnPress prefetchOnIdle={slot.href==='/search'} key={slot.href} href={slot.href} onClick={()=>{dismissSheets();if(slot.href==='/'&&pathname==='/'){window.dispatchEvent(new Event('home-reset'));window.scrollTo({top:0,behavior:'smooth'});}}} aria-label={slot.label} aria-current={active?'page':undefined} className={`flex h-[46px] min-w-0 items-center justify-center rounded-[23px] text-text active:opacity-50 ${active?'bg-hairline':''}`}>
       {slot.href==='/profile'?identity.handle?<Avatar handle={identity.handle} userId={identity.userId} mediaId={identity.avatarMediaId} sizePx={26} textClassName="text-avatar-sm"/>:<Icon name="profile" size={18}/>:<Icon name={slot.icon} active={active} size={24}/>}
     </Link>;
