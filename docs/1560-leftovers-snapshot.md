@@ -71,3 +71,12 @@ repaired by tests or by deploying this code. Any repair is a separate bounded,
 count-first, private-snapshot operation through the shared writer, with original
 item/photo fences and before/after readback. Do not infer the correct numbers
 from a previous bad photo.
+
+## Accepted snapshots during food/correction rebuilds
+
+A food-photo removal or correction revert chooses the last remaining leftovers
+photo with an applied remainder receipt, using the same selector as synchronous
+leftovers removal. A newer rejected photo cannot replace it. Rejected-only
+photos trigger no leftovers provider replay. The complete physical photo list
+still participates in the persistence fence; selection does not hide a changed
+photo set. Receipt read failures abort the rebuild.
