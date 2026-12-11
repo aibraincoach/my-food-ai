@@ -47,7 +47,7 @@ test("cola tile keeps cola nutrition and server caffeine in the atomic write", a
         async maybeSingle() {
           assert.equal(key, "fdc-detail-v2:174852");
           const payload=JSON.parse(readFileSync(new URL('./fixtures/plain-drink-usda-records.json',import.meta.url),'utf8'))[2];
-          return {data:{response:{kind:'fdc-detail-v2',fdcId:payload.fdcId,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(parseFoodDetail(payload,payload.fdcId))}},error:null};
+          return {data:{fetched_at:new Date().toISOString(),response:{kind:'fdc-detail-v2',fdcId:payload.fdcId,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(parseFoodDetail(payload,payload.fdcId))}},error:null};
         },
       };
     },
