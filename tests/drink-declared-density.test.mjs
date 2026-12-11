@@ -25,7 +25,7 @@ const {DRINK_REFERENCES}=await import('../src/lib/intake/drink-references.ts');
 const records=JSON.parse(readFileSync(new URL('./fixtures/plain-drink-usda-records.json',import.meta.url),'utf8'));
 const foods=records.map(r=>parseFoodDetail(r,r.fdcId));
 const operation={id:'11111111-1111-4111-8111-111111111111',key:'a'.repeat(64),eatenAt:'2026-01-01T12:00:00Z'};
-function fixture(food){let saved;return {get saved(){return saved},from(table){if(table==='posts')return{update(){return this},eq(){return this},is(){return this},select(){return this},async maybeSingle(){return{data:{render_time_zone:'UTC'},error:null}}};assert.equal(table,'fdc_cache','no other database action before save');let key;return{select(){return this},eq(_c,v){key=v;return this},abortSignal(){return this},async maybeSingle(){assert.equal(key,`fdc-detail-v2:${food.fdcId}`);return{data:{response:{kind:'fdc-detail-v2',fdcId:food.fdcId,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(food)}},error:null}}}},async rpc(name,args){assert.equal(name,'publish_drink_operation');saved=args;return{data:'drink',error:null}}};}
+function fixture(food){let saved;return {get saved(){return saved},from(table){if(table==='posts')return{update(){return this},eq(){return this},is(){return this},select(){return this},async maybeSingle(){return{data:{render_time_zone:'UTC'},error:null}}};assert.equal(table,'fdc_cache','no other database action before save');let key;return{select(){return this},eq(_c,v){key=v;return this},abortSignal(){return this},async maybeSingle(){assert.equal(key,`fdc-detail-v2:${food.fdcId}`);return{data:{response:{kind:'fdc-detail-v2',fdcId:food.fdcId,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(food)}},error:null}}}},async rpc(name,args){assert.equal(name,'publish_authored_post');assert.equal(args.p_kind,'drink');assert.equal(args.p_author_locale,'ja');assert.equal(args.p_args.p_user_id,'owner');assert.equal(args.p_args.p_operation_id,operation.id);assert.equal(args.p_args.p_request_key,operation.key);assert.equal(args.p_args.p_render_zone,'UTC');saved=args.p_args;return{data:'drink',error:null}}};}
 for(const [id,tile,ml,grams,kcal,caffeine] of [['coffee',1,240,29.6,1,40],['espresso',2,60,29.6,9,212],['cola',4,330,30.7,42,9]])test(`${id} tile publication and photo volume use its actual captured record`,async()=>{
  const food=foods.find(f=>f.fdcId===DRINK_REFERENCES[id].fdcId),db=fixture(food),priorFetch=globalThis.fetch,priorError=console.error;
  globalThis.fetch=async()=>{throw Error('No network/USDA/model request permitted')};console.error=()=>{};
@@ -34,7 +34,7 @@ for(const [id,tile,ml,grams,kcal,caffeine] of [['coffee',1,240,29.6,1,40],['espr
   assert.ok(Math.abs(photo.grams-ml/US_FL_OZ_ML*grams)<1e-9);
   assert.ok(Math.abs(photo.scaled.calories-ml/US_FL_OZ_ML*grams*kcal/100)<1e-9);
   assert.ok(Math.abs(photo.scaled.micronutrients.find(n=>n.nutrientId===1057).value-ml/US_FL_OZ_ML*grams*caffeine/100)<1e-9);
-  await postDrink(db,'owner',parseDrinkInput({tile,ml}),'UTC',operation);
+  await postDrink(db,'owner',parseDrinkInput({tile,ml}),'UTC',operation,'ja');
   assert.equal(db.saved.p_caffeine_mg,Math.round(photo.scaled.micronutrients.find(n=>n.nutrientId===1057).value));
   assert.equal(db.saved.p_nutrition.calories,photo.scaled.calories);
   assert.equal(db.saved.p_nutrition.portion_unit,"ml","volume-only item never stores ml as grams");
@@ -46,7 +46,7 @@ test('a reference without its own volume portion stays unknown and cannot back a
  const volume=await resolveDrinkVolumeNutrition(db,food,240);
  assert.equal(volume.grams,null);assert.equal(volume.scaled.calories,null);
  assert.ok(volume.scaled.micronutrients.every(n=>n.value===null));
- await assert.rejects(postDrink(db,'owner',parseDrinkInput({tile:1}),'UTC',operation),/no verified volume portion/);
+ await assert.rejects(postDrink(db,'owner',parseDrinkInput({tile:1}),'UTC',operation,'ja'),/no verified volume portion/);
  assert.equal(db.saved,undefined);
 });
 test('no captured reference or model density is invented for a volume estimate; native ml basis remains valid',async()=>{
