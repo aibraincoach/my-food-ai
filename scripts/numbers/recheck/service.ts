@@ -12,7 +12,17 @@ export type Snapshot={posts:Post[];saved:Row[];cache:{query:string;response:Row}
 export type Assessment={flags:{entity:string;item:string;rule:string}[];unknown:string[]};
 export type Repair={before:Post;after:Post;refreshSaved:boolean;references:{query:string;response:Row}[]};
 export const MODEL_CALL_CAP=100;
-export function canonical(v:unknown):string{if(Array.isArray(v))return '['+v.map(canonical).join(',')+']';if(v&&typeof v==='object')return '{'+Object.entries(v).sort(([a],[b])=>a.localeCompare(b)).map(([k,x])=>JSON.stringify(k)+':'+canonical(x)).join(',')+'}';return JSON.stringify(v);}
+const omitted=(value:unknown)=>value===undefined||typeof value==='function'||typeof value==='symbol';
+export function canonical(value:unknown):string {
+ if(Array.isArray(value))return '['+Array.from(value,v=>omitted(v)?'null':canonical(v)).join(',')+']';
+ if(value&&typeof value==='object')return '{'+Object.entries(value)
+  .filter(([,v])=>!omitted(v))
+  .sort(([a],[b])=>a<b?-1:a>b?1:0)
+  .map(([k,v])=>JSON.stringify(k)+':'+canonical(v)).join(',')+'}';
+ const encoded=JSON.stringify(value);
+ if(encoded===undefined)throw Error('INVALID_CANONICAL_VALUE');
+ return encoded;
+}
 export const digest=(v:unknown)=>createHash('sha256').update(canonical(v)).digest('hex');
 const literal=(v:unknown)=>"'"+JSON.stringify(v).replaceAll("'","''")+"'::jsonb";
 export const postSnapshot=(p='p')=>`jsonb_build_object('post',to_jsonb(${p}),'items',coalesce((select jsonb_agg(jsonb_build_object('item',to_jsonb(i),'nutrition',to_jsonb(n)) order by i.created_at,i.id) from public.current_post_items i left join public.item_nutrition n on n.post_item_id=i.id where i.post_id=${p}.id),'[]'),'comments',coalesce((select jsonb_agg(to_jsonb(c) order by c.id) from public.post_comments c where c.post_id=${p}.id),'[]'),'intake',coalesce((select jsonb_agg(to_jsonb(l) order by l.id) from public.intake_logs l where l.post_id=${p}.id),'[]'),'jobs',coalesce((select jsonb_agg(to_jsonb(j) order by j.id) from public.jobs j where j.post_id=${p}.id),'[]'),'saved',coalesce((select jsonb_agg(to_jsonb(s) order by s.id) from public.saved_meals s where s.source_post_id=${p}.id and s.user_id=${p}.user_id),'[]'))`;
@@ -87,7 +97,7 @@ export function buildRepairs(snapshot:Snapshot,assessment:Assessment):Repair[]{
   // history never gains source authority merely because it has a source id.
   const refreshSaved=before.saved.length>0&&before.saved.every(s=>s.user_id===before.post.user_id&&digest(s.items)===digest(savedItems(before))&&digest(s.drinks)===digest(savedDrinks(before)));
   if(refreshSaved)for(const s of after.saved){s.items=savedItems(after);s.drinks=savedDrinks(after);}
-  repairs.push({before,after,refreshSaved,references:snapshot.cache.filter(c=>after.items.some(r=>r.nutrition&&c.query==='fdc-detail-v2:'+r.nutrition.source_ref)).sort((a,b)=>a.query.localeCompare(b.query))});
+  repairs.push({before,after,refreshSaved,references:snapshot.cache.filter(c=>after.items.some(r=>r.nutrition&&c.query==='fdc-detail-v2:'+r.nutrition.source_ref)).sort((a,b)=>a.query<b.query?-1:a.query>b.query?1:0)});
  }
  if(repairs.length>100)throw Error('REPAIR_LIMIT');return repairs;
 }
