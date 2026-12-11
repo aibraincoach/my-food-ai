@@ -49,7 +49,7 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
     : {data:null};
   return (
     <DesktopWorkspace width={820} detail={post?<Suspense key={post} fallback={<PostOpenFrame id={post} desktopModal/>}><PostDetail id={post} desktopModal/></Suspense>:undefined}><main className="flex flex-1 flex-col desktop:pt-4">
-      <ProfileIdentity key={user.id+':'+(profile.display_name??'')+':'+(profile.avatar_media_id??'')} userId={user.id} handle={profile.handle} initialName={profile.display_name??null} initialMediaId={profile.avatar_media_id??null}>
+      <ProfileIdentity key={user.id} userId={user.id} handle={profile.handle} initialName={profile.display_name??null} initialMediaId={profile.avatar_media_id??null}>
       <div className="flex px-screen-x py-3">{(['meals','followers','following']as const).map(key=>{const value=key==='meals'?counts.meals:counts[key];const content=<><span className="text-[17px] font-semibold">{value}</span><span className="text-[12px] text-muted">{ts(key)}</span></>;return key==='meals'?<div key={key} className="flex flex-1 flex-col items-center">{content}</div>:<Link key={key} href={'/people/'+encodeURIComponent(profile.handle)+'/'+key} className="flex flex-1 flex-col items-center">{content}</Link>;})}</div>
       </ProfileIdentity>
       <ProfileGrid initialPage={posts} />

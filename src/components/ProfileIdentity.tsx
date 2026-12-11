@@ -14,6 +14,14 @@ export default function ProfileIdentity({userId,handle,initialName,initialMediaI
  const t=useTranslations('profile'),ts=useTranslations('social'),tp=useTranslations('postMenu'),router=useRouter();
  const ready=useSyncExternalStore(subscribeReady,()=>true,()=>false);
  const [name,setName]=useState(initialName),[mediaId,setMediaId]=useState(initialMediaId),[open,setOpen]=useState(false),[draft,setDraft]=useState(initialName??''),[busy,setBusy]=useState(false),[error,setError]=useState(false);
+ const [serverIdentity,setServerIdentity]=useState({name:initialName,mediaId:initialMediaId});
+ // Refresh server identity without replacing this account's editor. An open
+ // draft is local work; unchanged stale props also cannot undo an optimistic save.
+ if(serverIdentity.name!==initialName||serverIdentity.mediaId!==initialMediaId){
+  setServerIdentity({name:initialName,mediaId:initialMediaId});
+  if(serverIdentity.name!==initialName){setName(initialName);if(!open)setDraft(initialName??'');}
+  if(serverIdentity.mediaId!==initialMediaId)setMediaId(initialMediaId);
+ }
  const count=[...draft].length,parsed=parseDisplayName(draft);
  const edit=()=>{setDraft(name??'');setError(false);setOpen(true);};
  const close=()=>{if(!busy)setOpen(false);};
@@ -40,7 +48,7 @@ export default function ProfileIdentity({userId,handle,initialName,initialMediaI
   </div>
   <Sheet open={open} onClose={close} label={t('editProfile')} modal hideClose hideHandle panelStyle={{height:'100dvh',maxHeight:'100dvh',paddingTop:0,paddingBottom:32,borderRadius:0}} initialFocus="#profile-name">
    <header className="relative flex min-h-tap items-center justify-center"><button type="button" aria-label={tp('cancel')} disabled={busy} onClick={close} className="absolute left-0 flex size-tap items-center justify-center"><Icon name="back" size={21}/></button><h2 className="text-[17px] font-semibold">{t('editProfile')}</h2></header>
-   <div className="flex justify-center pb-7 pt-5"><ProfileAvatarControl userId={userId} handle={handle} initialMediaId={mediaId} variant="editor" onIdentityChange={setMediaId}/></div>
+   <div className="flex justify-center pb-7 pt-5"><ProfileAvatarControl key={mediaId??''} userId={userId} handle={handle} initialMediaId={mediaId} variant="editor" onIdentityChange={setMediaId}/></div>
    <form onSubmit={event=>{event.preventDefault();void save();}} className="space-y-5">
     <div><label htmlFor="profile-name" className="mb-2 block text-[14px]">{t('name')}</label><div className="flex h-field-h items-center gap-2 rounded-field border border-text px-4 focus-within:ring-1 focus-within:ring-text"><input id="profile-name" autoComplete="name" disabled={busy} value={draft} onChange={event=>setDraft(editedProfileName(draft,event.target.value))} aria-describedby="profile-name-help profile-name-count" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none"/><span id="profile-name-count" className="shrink-0 text-[12px] text-muted" aria-live="polite">{count}/{PROFILE_NAME_EDIT_LIMIT}</span></div><p id="profile-name-help" className="mt-2 text-[13px] leading-[1.4]">{t('nameHelp',{handle,state:count===0?'empty':count>=PROFILE_NAME_EDIT_LIMIT?'limit':'other'})}</p></div>
     {error&&<p role="alert" className="text-detail text-accent-deep">{ts('saveFailed')}</p>}
