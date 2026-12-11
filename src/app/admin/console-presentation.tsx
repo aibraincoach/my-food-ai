@@ -5,3 +5,13 @@ export function ConsoleFrame({children,actor,section='people'}:{children:ReactNo
 export const auditNote=copy.auditNote;
 export function ConsolePages({page,total,href}:{page:number;total:number;href:(page:number)=>string}){return <nav className="flex justify-between py-4" aria-label={copy.pages}>{page>1?<Link prefetch={false} href={href(page-1)} className="inline-flex min-h-tap items-center underline">{copy.previous}</Link>:<span/>}{page*50<total&&<Link prefetch={false} href={href(page+1)} className="inline-flex min-h-tap items-center underline">{copy.next}</Link>}</nav>;}
 export function ConsoleTime({value,zone}:{value:string|null;zone:string}){return value?<time dateTime={value}>{new Intl.DateTimeFormat('en',{dateStyle:'medium',timeStyle:'short',timeZone:zone}).format(new Date(value))}</time>:<span>{copy.notRecorded}</span>;}
+
+export function consoleAuditTime(value:string,zone:string,now=new Date()){
+ const day=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}),clock=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),date=new Date(value),today=day.format(now);
+ // Compare civil dates, so a DST boundary does not change Yesterday.
+ const parts=day.formatToParts(now),get=(k:string)=>Number(parts.find(p=>p.type===k)?.value),yesterday=new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Date.UTC(get('year'),get('month')-1,get('day')-1)));
+ const current=day.format(date),label=current===today?'Today':current===yesterday?'Yesterday':new Intl.DateTimeFormat('en',{timeZone:zone,dateStyle:'medium'}).format(date);
+ return label+' '+clock.format(date);
+}
+
+export function ConsoleDate({value,zone}:{value:string;zone:string}){return <time dateTime={value}>{new Intl.DateTimeFormat('en',{timeZone:zone,month:'short',day:'numeric'}).format(new Date(value))}</time>;}
