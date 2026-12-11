@@ -61,7 +61,7 @@ language plpgsql security definer set search_path=public,pg_temp set lock_timeou
 declare token public.share_tokens;inserted integer;
 begin
  if not exists(select 1 from auth.users u join public.profiles p on p.id=u.id where u.id=p_viewer and not u.is_anonymous and p.handle is not null)then return 'pending';end if;
- select * into token from public.share_tokens where hash=p_hash and created_at>statement_timestamp()-interval '30 days';
+ select * into token from public.share_tokens where hash=p_hash and created_at>statement_timestamp()-interval '720 hours';
  if not found or token.sharer_id=p_viewer then return 'ignored';end if;
  if token.target_private then
   if p_private_hash is distinct from token.link_sha256 or not exists(select 1 from public.meal_share_links l join public.posts p on p.id=l.post_id where p.id=token.target_id and p.user_id=token.sharer_id and p.deleted_at is null and p.status='ready'and l.enabled and l.show_name and l.secret_sha256=token.link_sha256)then return 'ignored';end if;
@@ -99,7 +99,7 @@ declare a integer;b integer;token_limit integer;
 begin
  if p_limit is null or p_limit<1 or p_limit>1000 then raise exception 'Invalid retention batch'using errcode='22023';end if;
  token_limit:=(p_limit*9+9)/10;
- with expired as(select hash from public.share_tokens where created_at<statement_timestamp()-interval '30 days'order by created_at,hash limit token_limit for update skip locked)
+ with expired as(select hash from public.share_tokens where created_at<statement_timestamp()-interval '720 hours'order by created_at,hash limit token_limit for update skip locked)
  delete from public.share_tokens t using expired e where t.hash=e.hash;
  get diagnostics a=row_count;
  with expired as(select sharer_id from public.share_token_issuance where hour<statement_timestamp()-interval '1 day'order by hour,sharer_id limit(p_limit-token_limit)for update skip locked)
