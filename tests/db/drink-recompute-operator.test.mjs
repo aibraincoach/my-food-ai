@@ -11,6 +11,7 @@ test('operator applies and restores actual rows atomically, refusing stale plans
  assert.ok(['127.0.0.1','localhost','[::1]'].includes(new URL(connection).hostname));
  const sql=body=>execFileSync('/usr/pgsql-17/bin/psql',['-XqAt','-v','ON_ERROR_STOP=1',connection],{input:body,encoding:'utf8',timeout:15000,stdio:['pipe','pipe','pipe']}).trim();
  const quote=value=>"'"+JSON.stringify(value).replaceAll("'","''")+"'::jsonb";
+ const oldJob=randomUUID();
  const owner=randomUUID(),post=randomUUID(),secondPost=randomUUID(),ids=[randomUUID(),randomUUID(),randomUUID()];
  const ref=String(990000000+Math.floor(Math.random()*10000000));
  const key='fdc-detail-v2:'+ref;
@@ -32,7 +33,12 @@ test('operator applies and restores actual rows atomically, refusing stale plans
    insert into public.intake_logs(user_id,post_id,post_item_id,source,kind,amount,ml,label,logged_at)
     select '${owner}','${post}',id,'item','water',330,330,'Cola','2026-12-01T12:00:00Z' from public.post_items where post_id='${post}';
    commit;`);
+  sql(`insert into public.jobs(id,post_id,kind,status,run_after)values('${oldJob}','${post}','analyze','queued','2000-01-01');`);
+  assert.equal(sql(`select (public.claim_post_job('2001-01-01',true)).id;`),oldJob);
+  sql(`select public.mark_post_ready('${post}','${oldJob}');update public.jobs set status='finished',finished_at=now(),error=null where id='${oldJob}';`);
   const before=snapshot(),beforeJobs=jobs(),plan=planRecompute([before]);
+  assert.equal(before.post.active_job_id,oldJob);assert.equal(before.activeJob.status,'finished');assert.equal(before.post.pending_items,null);
+
   assert.equal(plan.meals.length,1);
   assert.deepEqual(plan.meals[0].changes.map(c=>c.id),[ids[0]]);
   assert.equal(plan.excluded.mass_only,1);
@@ -75,6 +81,16 @@ test('operator applies and restores actual rows atomically, refusing stale plans
   assert.throws(()=>sql(mutationSql(plan)),error=>String(error.stderr).includes('SNAPSHOT_CONFLICT'));
   assert.deepEqual(snapshot(),concurrent,'Refused publication must preserve concurrent user state');
   assert.deepEqual(jobs(),beforeJobs);
+  sql(`update public.post_items set portion_grams=330 where id='${ids[0]}';`);
+  const lateJob=randomUUID();sql(`insert into public.jobs(id,post_id,kind,status)values('${lateJob}','${post}','recompute','queued');`);
+  assert.throws(()=>sql(mutationSql(plan)),error=>String(error.stderr).includes('ACTIVE_WORK'));
+  assert.deepEqual(snapshot(),before,'Work arriving after snapshot refuses before pointer handoff');
+  sql(`delete from public.jobs where id='${lateJob}';update public.jobs set error='concurrent metadata' where id='${oldJob}';`);
+  assert.throws(()=>sql(mutationSql(plan)),error=>String(error.stderr).includes('SNAPSHOT_CONFLICT'));
+  sql(`update public.jobs set error=null where id='${oldJob}';`);
+  // Simulate the old pooled-session leak; new code may drop only its own pg_temp table.
+  sql(`create temporary table recompute_days_before as select 1;`+mutationSql(plan)+mutationSql(plan,true));
+  assert.deepEqual(snapshot(),before,'Sequential apply/restore on one reused backend drops all transaction temp tables');
  }finally{
   sql(`begin;delete from public.posts where id in('${post}','${secondPost}');delete from public.profiles where id='${owner}';delete from auth.users where id='${owner}';delete from public.fdc_cache where query='${key}';commit;`);
  }
