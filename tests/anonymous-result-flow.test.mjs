@@ -1,0 +1,16 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import ts from 'typescript';import {createTranslator} from 'next-intl';import {pickCaptureMessages} from '../src/i18n/capture-scope.ts';
+const elements=x=>!x||typeof x!=='object'?[]:Array.isArray(x)?x.flatMap(elements):[x,...elements(x.props?.children)];
+const jsx=(type,props)=>typeof type==='function'?type(props):({type,props});
+function compile(file,deps){const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:n=>{assert.ok(n in deps,n);return deps[n];}});return exports;}
+for(const locale of ['en','ja'])test(`drawn result Save opens account sheet; Later leaves meal/auth untouched (${locale})`,()=>{
+ const cells=[];let index=0;const messages=JSON.parse(fs.readFileSync(`messages/${locale}.json`)),t=createTranslator({locale,messages,namespace:'auth'}),deps={'react':{useState:initial=>{const at=index++;if(!(at in cells))cells[at]=initial;return[cells[at],v=>{cells[at]=v;}];}},'react/jsx-runtime':{jsx,jsxs:jsx},'next-intl':{useTranslations:()=>t},'@/components/ui/Sheet':{Sheet:'sheet'},'./AnonymousMealJoinForm':{default:'join-form'}};
+ const component=compile('src/components/social/AnonymousMealSave.tsx',deps).default,render=()=>{index=0;return component();};let tree=render();const buttons=elements(tree).filter(n=>n.type==='button');assert.equal(buttons[0].props.children,locale==='en'?'Save your meal':'食事を保存しましょう');assert.equal(buttons[1].props.children,locale==='en'?'Later':'あとで');assert.equal(elements(tree).find(n=>n.type==='sheet').props.open,false);
+ buttons[0].props.onClick();tree=render();const sheet=elements(tree).find(n=>n.type==='sheet');assert.equal(sheet.props.open,true);assert.equal(sheet.props.label,locale==='en'?'Create your account':'アカウントを作成');assert.ok(elements(sheet).some(n=>n.type==='join-form'));sheet.props.onClose();assert.equal(elements(render()).find(n=>n.type==='sheet').props.open,false);
+ buttons[1].props.onClick();assert.equal(render(),null);
+});
+test('result server prompt requires current verified anonymous owner and supplies actual auth messages',async()=>{
+ for(const user of [null,{id:'foreign',is_anonymous:true},{id:'owner',is_anonymous:false},{id:'owner'},{id:'owner',is_anonymous:true}]){
+  const deps={'react/jsx-runtime':{jsx,jsxs:jsx},'next-intl/server':{getLocale:async()=> 'en',getTimeZone:async()=> 'UTC',getMessages:async()=>({auth:{anonymousSaveMeal:'Save your meal'},postMenu:{},errors:{}})},'@/components/i18n/StrictIntlProvider':{default:'provider'},'@/lib/cancellation':{abortSignals:{timeout:()=>({})}},'@/lib/supabase/server':{createClient:async()=>({auth:{getUser:async()=>({data:{user},error:null})}})},'./AnonymousMealSave':{default:'save-meal'}};
+  const tree=await compile('src/components/social/AnonymousMealResult.tsx',deps).default({ownerId:'owner'});if(user?.id==='owner'&&user.is_anonymous===true){assert.equal(tree.type,'save-meal');const messages=JSON.parse(fs.readFileSync('messages/en.json'));assert.equal(pickCaptureMessages(messages).auth.anonymousSaveMeal,'Save your meal');}else assert.equal(tree,null);
+ }
+});
