@@ -1,3 +1,4 @@
+import {historicalPhotoDrinks} from '../fixtures/historical-photo-drinks.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {spawnSync} from 'node:child_process';
 const db=process.env.TEST_SQL_DATABASE_URL;
 const input=String.raw`do $test$ declare u uuid:=gen_random_uuid(); token uuid:=gen_random_uuid(); operation uuid; source_post uuid; p uuid; replay uuid; upload uuid:=gen_random_uuid();reading uuid; saved uuid; zone text; kind integer; before_count integer; before_receipts integer; before_intake integer; before_corrections integer; choices jsonb; expected jsonb; items jsonb; drinks jsonb;key text:=repeat('a',64);n jsonb:='{"calories":0,"protein_g":0,"carbs_g":0,"fat_g":0,"fibre_g":0,"sugar_g":0,"sodium_mg":0,"micronutrients":[{"nutrientId":1051,"value":300,"basis":"portion","unitName":"G"}]}';
@@ -58,7 +59,7 @@ begin
 end $test$;`;
 function run(prefix=''){
  assert.ok(db&&['localhost','127.0.0.1','[::1]'].includes(new URL(db).hostname),'Disposable migrated database required');
- return spawnSync('psql',['-XqAt','--dbname',db,'-v','ON_ERROR_STOP=1'],{input:"begin;set local statement_timeout='8s';"+prefix+input+'rollback;',encoding:'utf8',timeout:15000});
+ return spawnSync('psql',['-XqAt','--dbname',db,'-v','ON_ERROR_STOP=1'],{input:"begin;set local statement_timeout='8s';"+historicalPhotoDrinks()+prefix+input+'rollback;',encoding:'utf8',timeout:15000});
 }
 test('all atomic zone writers reject invalid values without writes; repair C1 null replays; preserve first real zone',()=>{const r=run();assert.ifError(r.error);assert.equal(r.status,0,r.stderr);});
 test('the replay repair test goes red when WHERE-null repair is removed',()=>{

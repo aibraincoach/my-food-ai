@@ -1,9 +1,12 @@
+import {currentFunctionRestorer} from '../fixtures/current-function-catalog.mjs';
+import {historicalPhotoDrinks} from '../fixtures/historical-photo-drinks.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {spawn,spawnSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 const migration=readFileSync(new URL('../../supabase/migrations/0084_structured_comment_messages.sql',import.meta.url),'utf8');
+const retirement=readFileSync(new URL('../../supabase/migrations/0121_remove_retired_paths.sql',import.meta.url),'utf8');
 const down=readFileSync(new URL('../../supabase/rollback/0084_structured_comment_messages.down.sql',import.meta.url),'utf8');
 function context(){
  const db=process.env.TEST_SQL_DATABASE_URL;
@@ -26,10 +29,12 @@ async function heldPosts(args){
 }
 for(const variant of ['lock','statement'])test('0084 '+variant+' timeout under a held posts lock rolls back earlier ALTERs and leaves old text intact',async()=>{
  const{args,query}=context();const user=randomUUID(),post=randomUUID();
- query(down);
- query(`begin;insert into auth.users(id)values('${user}');insert into profiles(id,handle)values('${user}','locked-${user}');insert into posts(id,user_id,status)values('${post}','${user}','ready');insert into post_comments(post_id,author,body)values('${post}','model','Historical text');commit;`);
- let release;
+ const restoreCurrent=currentFunctionRestorer(query);
+ let release,schemaDown=false,historicalInstalled=false;
  try{
+  query('begin;'+historicalPhotoDrinks()+'commit;');historicalInstalled=true;
+  query(down);schemaDown=true;
+  query(`begin;insert into auth.users(id)values('${user}');insert into profiles(id,handle)values('${user}','locked-${user}');insert into posts(id,user_id,status)values('${post}','${user}','ready');insert into post_comments(post_id,author,body)values('${post}','model','Historical text');commit;`);
   release=await heldPosts(args);
   // Removing only the short lock guard proves that the independent 5s
   // statement guard still bounds the same actual DDL. This is local test SQL.
@@ -48,7 +53,20 @@ for(const variant of ['lock','statement'])test('0084 '+variant+' timeout under a
   if(release)await release();
   // Restore this disposable test schema after the failed rehearsal, never
   // an automatic production retry. Every fixture is removed explicitly.
-  query(migration);
-  query(`begin;delete from posts where id='${post}';delete from auth.users where id='${user}';commit;`);
+  try{
+   if(schemaDown){
+    query(migration);
+    query(`begin;delete from posts where id='${post}';delete from auth.users where id='${user}';commit;`);
+   }
+  }finally{
+   // This timed DDL fixture commits between sessions, so restore the actual
+   // retirement rather than leaving historical objects for later test files.
+   if(historicalInstalled){
+    try{
+     query(retirement);
+     assert.equal(query("select (to_regclass('public.composer_drink_readings') is null and not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in('publish_photo_drink_operation','publish_composer_drinks','correct_composer_drinks')))"),'t','historical timeout fixture restores the retired catalog');
+    }finally{restoreCurrent();}
+   }
+  }
  }
 });
