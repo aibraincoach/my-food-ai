@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import{planRecompute,mutationSql,digest}from'../scripts/drink-recompute/service.ts';
+import{planRecompute,mutationSql,digest,canonical}from'../scripts/drink-recompute/service.ts';
 const nutrient={nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:42};
 function meal(){return{post:{id:'00000000-0000-0000-0000-000000000001',status:'ready',render_time_zone:'UTC',deleted_at:null,active_job_id:null,eaten_at:'2026-12-01T00:00:00+00:00'},comments:[],items:[{item:{id:'00000000-0000-0000-0000-000000000002',post_id:'00000000-0000-0000-0000-000000000001',name:'Cola',portion_text:'330 ml',portion_grams:330,source:'model',supersedes:null,gtin:null},nutrition:{post_item_id:'00000000-0000-0000-0000-000000000002',calories:138.6,protein_g:null,carbs_g:null,fat_g:null,fibre_g:null,sugar_g:null,sodium_mg:null,micronutrients:[],source_ref:'174852',food_category:'soft drinks',record_description:'Cola',record_data_type:'SR Legacy',resolution:null},cache:{kind:'fdc-detail-v2',fdcId:174852,declaredPortionFormat:2,payload:{fdcId:174852,description:'Cola',dataType:'SR Legacy',foodCategory:'soft drinks',nutrients:[[nutrient.nutrientId,nutrient.nutrientName,nutrient.unitName,nutrient.value]],declaredPortions:[{unit:'ml',amount:100,gramWeight:104,description:'100 ml'}]}}}],intake:[{id:'intake',source:'item',post_item_id:'00000000-0000-0000-0000-000000000002',kind:'water',amount:330,ml:330,label:'Cola',logged_at:'2026-12-01T00:00:00+00:00'}]};}
 test('declared density changes grams/nutrients without changing explicit volume or provenance',()=>{const m=meal(),before=digest(m),p=planRecompute([m]),c=p.meals[0].changes[0];assert.equal(c.grams,343.2);assert.equal(c.after.calories,144.144);assert.equal(c.after.source_ref,c.before.source_ref);assert.equal(p.meals[0].drinks[0].ml,330);assert.equal(digest(m),before);});
@@ -19,10 +19,19 @@ test('count CLI uses private exclusive output and wrong reviewed hash refuses be
   assert.equal((await fs.stat(out)).mode&0o777,0o700);const plan=path.join(out,'plan.private.json');assert.equal((await fs.stat(plan)).mode&0o777,0o600);
   await fs.unlink(marker);
   const denied=invoke(['apply',plan,'wrong',path.join(root,'denied')]);assert.equal(denied.status,1);await assert.rejects(fs.stat(marker),{code:'ENOENT'});
-  assert.ok((await fs.readFile(path.join(root,'denied','FAILED.json'),'utf8')).includes('UNKNOWN'));
+  assert.deepEqual(JSON.parse(await fs.readFile(path.join(root,'denied','FAILED.json'),'utf8')),{pass:false,phase:'apply',commitState:'BEFORE_TRANSPORT',errorCode:'APPROVAL_HASH_MISMATCH'});
   const collision=invoke(['count',out]);assert.notEqual(collision.status,0);await assert.rejects(fs.stat(marker),{code:'ENOENT'});
  }finally{await fs.rm(root,{recursive:true,force:true});}
 });
 test('native ml-basis record with a declared pair keeps known nutrition intact',()=>{const m=meal();m.items[0].cache.payload.dataType='Branded';m.items[0].cache.payload.servingSizeUnit='ml';m.items[0].nutrition.record_data_type='Branded';const original=digest(m);const p=planRecompute([m]);assert.equal(p.meals.length,0);assert.equal(p.excluded.native_ml_basis,1);assert.equal(m.items[0].nutrition.calories,138.6);assert.equal(digest(m),original);});
 test('fractional retained total is exact for mass, intake keeps its established integer rounding',()=>{const m=meal();m.items[0].item.portion_text='330.5 ml';m.intake[0].ml=m.intake[0].amount=331;const p=planRecompute([m]);assert.ok(Math.abs(p.meals[0].changes[0].grams-343.72)<1e-10);assert.equal(p.meals[0].drinks[0].ml,331);});
 test('package text is not an unambiguous total volume',()=>{const m=meal();m.items[0].item.portion_text='2 bottles of 330 ml';assert.equal(planRecompute([m]).meals.length,0);});
+
+test('canonical plan digest uses code-unit order and matches its JSON serialization',()=>{
+ const original=String.prototype.localeCompare;String.prototype.localeCompare=()=>{throw Error('Locale collation is not a hash contract');};
+ try{assert.equal(canonical({'ä':3,a:1,Z:2}),'{'+'"Z":2,"a":1,"ä":3}');const value={z:undefined,a:[undefined,,{ignored:undefined,present:null}],nested:{β:1,A:2}};assert.equal(canonical(value),canonical(JSON.parse(JSON.stringify(value))));assert.equal(digest(value),digest(JSON.parse(JSON.stringify(value))));}finally{String.prototype.localeCompare=original;}
+});
+test('nested scaled micronutrient overflow refuses the plan without changing original facts',()=>{
+ const m=meal();m.items[0].cache.payload.nutrients.push([1106,'Vitamin A','UG',1e308]);const before=digest(m);
+ assert.throws(()=>planRecompute([m]),/INVALID_NUTRITION/);assert.equal(digest(m),before);assert.equal(m.items[0].nutrition.calories,138.6);
+});

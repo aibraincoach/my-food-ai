@@ -8,9 +8,21 @@ type Row=Record<string,unknown>;
 export type Meal={missingNutrition?:boolean;post:Row;items:{item:Row;nutrition:Row;cache:Row|null}[];comments:Row[];intake:Row[]};
 export type Change={id:string;grams:number;before:Row;after:Row};
 export type Plan={version:1;meals:{before:Meal;changes:Change[];drinks:Row[]}[];excluded:Record<string,number>};
-export function canonical(value:unknown):string {if(Array.isArray(value))return '['+value.map(canonical).join(',')+']';if(value&&typeof value==='object')return '{'+Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>JSON.stringify(k)+':'+canonical(v)).join(',')+'}';return JSON.stringify(value);}
+const omitted=(value:unknown)=>value===undefined||typeof value==='function'||typeof value==='symbol';
+export function canonical(value:unknown):string {
+ if(Array.isArray(value))return '['+Array.from(value,v=>omitted(v)?'null':canonical(v)).join(',')+']';
+ if(value&&typeof value==='object')return '{'+Object.entries(value)
+  .filter(([,v])=>!omitted(v))
+  .sort(([a],[b])=>a<b?-1:a>b?1:0)
+  .map(([k,v])=>JSON.stringify(k)+':'+canonical(v)).join(',')+'}';
+ const encoded=JSON.stringify(value);
+ if(encoded===undefined)throw Error('INVALID_CANONICAL_VALUE');
+ return encoded;
+}
 export const digest=(value:unknown)=>createHash('sha256').update(canonical(value)).digest('hex');
-const finite=(v:unknown)=>typeof v==='number'&&Number.isFinite(v);
+const finiteNutrition=(value:unknown):boolean=>typeof value==='number'?Number.isFinite(value)
+ :Array.isArray(value)?value.every(finiteNutrition)
+ :value&&typeof value==='object'?Object.values(value).every(finiteNutrition):true;
 export function planRecompute(meals:Meal[]):Plan{
  if(meals.length>500)throw Error('MEAL_LIMIT');
  const result:Plan={version:1,meals:[],excluded:{}};
@@ -33,7 +45,7 @@ export function planRecompute(meals:Meal[]):Plan{
    if(!quantity){skip('missing_pair');continue;}
    const n=scaleNutrition(food,quantity.grams);
    const after={...nutrition,calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients};
-   if(Object.values(after).some(v=>typeof v==='number'&&!finite(v)))throw Error('INVALID_NUTRITION');
+   if(!finiteNutrition(after))throw Error('INVALID_NUTRITION');
    if(digest(after)===digest(nutrition)&&Number(item.portion_grams)===quantity.grams)continue;
    const link=meal.intake.filter(r=>r.post_item_id===item.id);
    if(link.length!==1){skip('missing_intake_link');continue;}
