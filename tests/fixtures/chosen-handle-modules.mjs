@@ -5,9 +5,6 @@ import * as initialProfile from '../../src/lib/auth/initial-profile.ts';
 
 // VM fixtures bind the production validator and profile writer together.
 export const chosenHandleModules = {
-  // These existing fixtures have no attribution cookie; dedicated attribution
-  // tests exercise the actual cookie/RPC helper and verified Auth hook binding.
-  '@/lib/sharing/attribution-auth':{captureAuthAttribution:async()=>{}},
   '@/lib/auth/shared-return':sharedReturn,
   '@/lib/auth/handle': handle,
   '@/lib/auth/first-profile': firstProfile,
