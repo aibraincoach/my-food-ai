@@ -662,6 +662,8 @@
     "identifiedDefault": "Muse Spark 1.3 による識別",
     "failureDatabaseBusy": "食品データベースが混み合っていました。1分ほど待ってから、もう一度お試しください。",
     "failureAnalysisRefused": "解析サービスがこのリクエストを拒否しました。もう一度お試しください。",
+    "failureLeftoversQuantity": "食べ残しの量を正確に記録できませんでした。この写真による食事の合計値の変更はありません。この写真を削除するか、撮り直してください。",
+    "failureLeftoversMismatch": "写真が不鮮明か、この食事と一致しません。食べ残しは差し引いていません。この写真を削除するか、撮り直してください。",
     "failureMeal": "この食事を解析できませんでした。もう一度お試しください。",
     "itemCaffeineUnavailable": "{name} · カフェイン量は不明",
     "confirmPhotoRemoval": "この写真を削除し、残りの写真から食事を再解析しますか？",

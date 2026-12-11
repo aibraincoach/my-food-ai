@@ -11,6 +11,7 @@ function route(error){
  const exports={},db={auth:{getUser:async()=>({data:{user:{id:owner}}})},from:()=>({select(){return this;},eq(){return this;},maybeSingle:async()=>({data:{id:post},error:null})})};
  const dependencies={
   '@/lib/cancellation':cancellation,
+  '@/lib/posts/remove-leftovers-photo':{removeLeftoversPhoto(){assert.fail('Attachment POST must not invoke leftovers DELETE');}},
   '@/lib/media/store/dual-write':{DualMediaWriteFailure},
   '@/lib/posts/capture-failure':{CaptureFailureError:class extends Error{}},
   '@/lib/limits/user-cap':{capUser:async()=>null},
