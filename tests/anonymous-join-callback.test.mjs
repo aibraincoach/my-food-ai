@@ -12,8 +12,8 @@ import {englishIntl} from './fixtures/english-intl.mjs';
 
 const id='10000000-0000-4000-8000-000000000001';
 function fixture({expected=id,owned=true,identityError=null,missingUser=false}={}){
- const exports={},reads=[];
- const deps={
+ const exports={},reads=[],attributions=[];
+ const deps={'@/lib/sharing/attribution-auth':{captureAuthAttribution:async id=>{attributions.push(id);}},
   '@/lib/auth/shared-return':sharedReturn,
   'next-intl/server':{getTranslations:async()=>englishIntl.useTranslations('auth')},
   '@/i18n/locales':{resolveLocale},'next/server':{NextResponse},
@@ -24,10 +24,10 @@ function fixture({expected=id,owned=true,identityError=null,missingUser=false}={
  };
  vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/app/auth/callback/route.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,URL,process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://fixture.invalid',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'synthetic-publishable'}},require:name=>{assert.ok(deps[name],name);return deps[name];}});
  const request=new NextRequest('https://noexcusesfoodapp.tech/auth/callback?code=synthetic&flow=anonymous-join',{headers:{cookie:'lang=en'+(expected?'; mfa-anonymous-join='+expected:'')}});
- return {reads,run:()=>exports.GET(request)};
+ return {reads,attributions,run:()=>exports.GET(request)};
 }
 test('verified join callback retains issued cookies, checks own meal receipt and opens explicit password form',async()=>{
- const f=fixture(),response=await f.run();assert.equal(new URL(response.headers.get('location')).pathname,'/join');assert.deepEqual(f.reads,[id]);
+ const f=fixture(),response=await f.run();assert.deepEqual(f.attributions,[]);assert.equal(new URL(response.headers.get('location')).pathname,'/join');assert.deepEqual(f.reads,[id]);
  assert.equal(response.cookies.get('issued-session')?.value,'preserved');assert.equal(response.cookies.get('mfa-anonymous-join')?.value,'');
 });
 test('cross-device callback without temporary cookie still requires the verified same-account meal receipt',async()=>{
