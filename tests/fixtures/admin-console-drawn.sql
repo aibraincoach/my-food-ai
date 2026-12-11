@@ -10,6 +10,7 @@ begin
  insert into public.post_comments(id,post_id,author,body)values(comment,meal,'user','Private correction');
  insert into public.follows(follower_id,followee_id,status)values(person,other,'accepted');
  insert into public.upload_failures(user_id,post_id,kind,stage,status)values(person,meal,'attachment','attach','503'),(person,meal,'attachment','attach','503');
+ insert into public.jobs(post_id,kind,status,error)values(meal,'analyze','error','worker error.');
  select count(*)into n from public.admin_content_audit;
  execute 'set local role service_role';
  data:=public.admin_console_people(adm,'everyone','literal%_',1,'UTC',now());
@@ -20,6 +21,7 @@ begin
  if data->>'total'is distinct from '1'then raise exception 'Recorded recent active missing';end if;
  data:=public.admin_console_error_page(adm,1,now());
  if not exists(select 1 from jsonb_array_elements(data->'errors')e where e->>'user_id'=person::text and e->>'count'='2' and e->>'code'='upload') then raise exception 'Grouped real upload errors missing';end if;
+ if not exists(select 1 from jsonb_array_elements(data->'errors')e where e->>'user_id'=person::text and e->>'code'='worker')then raise exception 'Safe generic worker code missing';end if;
  data:=public.admin_console_person(adm,person,array[meal]);
  if data->>'comments'is distinct from '1' or data->>'following'is distinct from '1' or data#>>'{meals,0,comments}'is distinct from '1' then raise exception 'Private person actual facts missing';end if;
  if data?'reactions'or data::text like '%after-sign-up%'then raise exception 'Unrecorded metric invented';end if;

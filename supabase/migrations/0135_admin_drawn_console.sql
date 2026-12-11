@@ -5,7 +5,7 @@ set local statement_timeout='5s';
 create function public.admin_console_errors(p_from timestamptz,p_until timestamptz) returns table(id uuid,user_id uuid,post_id uuid,at timestamptz,area text,code text)
 language sql stable security definer set search_path=public,pg_temp as $$
  select j.id,p.user_id,p.id,coalesce(j.finished_at,j.started_at,j.created_at),j.kind,
- case when j.error ~ '^(fdc|meta):' then substring(j.error from '^(fdc|meta):')||coalesce(' '||substring(j.error from E'\\mfailed with ([0-9]{3})[.]?$'),'') end
+ public.admin_error_code(j.error)
  from public.jobs j join public.posts p on p.id=j.post_id where j.status='error' and p.deleted_at is null and coalesce(j.finished_at,j.started_at,j.created_at)>=p_from and coalesce(j.finished_at,j.started_at,j.created_at)<=p_until
  union all select c.id,p.user_id,p.id,c.started_at,c.kind,
  case when c.kind in('sam','spark_identify','spark_correct','spark_same_meal','spark_search','fdc','transcribe','spark_label','spark_remainder','mext') then c.kind||coalesce(' '||substring(c.error from E'\\(status ([0-9]{3})\\)$'),'') end
