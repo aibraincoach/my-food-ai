@@ -81,3 +81,9 @@ test('profile identity retains the account reset boundary while excluding editab
  const source=fs.readFileSync(new URL('../src/app/(tabs)/profile/page.tsx',import.meta.url),'utf8'),ast=ts.createSourceFile('page.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let key;
  const walk=node=>{if(ts.isJsxOpeningElement(node)&&node.tagName.getText(ast)==='ProfileIdentity')key=node.attributes.properties.find(p=>p.name?.getText(ast)==='key')?.initializer?.expression?.getText(ast);ts.forEachChild(node,walk);};walk(ast);assert.equal(key,'user.id');
 });
+
+
+test('full-height profile editor reserves device safe areas without changing zero-inset spacing',()=>{
+ const f=fixture();f.open();const style=f.find(n=>n.type==='sheet').props.panelStyle;
+ assert.deepEqual(JSON.parse(JSON.stringify(style)),{height:'100dvh',maxHeight:'100dvh',paddingTop:'env(safe-area-inset-top)',paddingBottom:'calc(32px + env(safe-area-inset-bottom))',borderRadius:0});
+});
