@@ -1,3 +1,5 @@
+import {retainedLeftoversReceipt} from '@/lib/pipeline/retained-leftovers';
+import {ioError} from '@/lib/worker/io-error';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {CurrentItem,NutritionLike,StoredNutrient} from '@/lib/nutrition/totals';
 import type {readWorkerComments} from '@/lib/posts/worker-comments';
@@ -15,9 +17,16 @@ export async function replayFoodBase(admin:SupabaseClient,postId:string,initial:
   if(result.result.needs_input)throw Error('The remaining correction needs clarification before the meal can be rebuilt.');
   install(result.rows as unknown as RebuiltRow[]);
  }
- for(const photo of photos??[]){
+ // A rejected newer photo has no applied receipt and must never replace the
+ // last accepted snapshot during an unrelated food/correction rebuild.
+ const {data:receipts,error:receiptError,status:receiptStatus}=photos.length
+  ?await admin.from('jobs').select('id,payload').eq('post_id',postId).eq('kind','remainder').contains('payload',{remainder_applied:true})
+  :{data:[],error:null,status:200};
+ if(receiptError)throw ioError('Accepted leftovers receipts could not be read.',receiptError,receiptStatus);
+ const accepted=retainedLeftoversReceipt(photos,receipts??[]);
+ for(const photo of photos.filter(photo=>photo.id===accepted?.photoId)){
   if(!isOwnedPhotoPath(photo.storage_path,ownerId,postId))throw Error('Leftovers photo does not belong to this meal.');
-  install(await replayRemainder(admin,photo.storage_path,items) as unknown as RebuiltRow[]);
+  install(await replayRemainder(admin,photo.storage_path,items,postId) as unknown as RebuiltRow[]);
  }
  return {rows,items};
 }
