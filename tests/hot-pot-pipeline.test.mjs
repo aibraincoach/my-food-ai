@@ -12,10 +12,16 @@ import * as commentMessages from '../src/lib/posts/comment-message.ts';
 import {nutritionTranslator} from '../src/i18n/nutrition.ts';
 import {approximationLabels}from'../src/lib/fdc/approximation-metadata.ts';
 import {matchFood}from'../src/lib/fdc/match.ts';
+import {createMealFoodMatcher}from'../src/lib/fdc/meal-match.ts';
+import * as sourceContext from'../src/lib/mext/context.ts';
+import {scaleFoodReference}from'../src/lib/mext/resolve.ts';
 const food={fdcId:777,description:'Pork, loin, raw',dataType:'Foundation',foodNutrients:[{nutrientId:1008,value:100},{nutrientId:1003,value:10},{nutrientId:1004,value:2},{nutrientId:1005,value:0},{nutrientId:1079,value:0},{nutrientId:2000,value:0},{nutrientId:1093,value:5}].map(n=>({...n,nutrientName:'Fixture '+n.nutrientId,unitName:n.nutrientId===1008?'KCAL':'G'}))};
 function harness(file,{caption='Hot pot',original=[],correction,resolveMatch,retain}={}){
  const traces=[],matches=[],writes=[];
  const dependencies={
+  '@/lib/fdc/meal-match':{createMealFoodMatcher},
+  '@/lib/mext/context':{...sourceContext,foodSourceContext:(...args)=>{const context=sourceContext.foodSourceContext(...args);assert.equal(context.kind,'usda-only','English hot-pot fixtures must retain the USDA path');return context;}},
+  '@/lib/mext/resolve':{scaleFoodReference,resolveFoodReference:()=>{throw Error('USDA-only hot-pot fixture must not resolve a localized reference');}},
   '@/lib/prompts/spark/correct-schema':{correctionSchema},
   '@/lib/nutrition/hot-pot':policy,'@/lib/nutrition/totals':{...totals,getCurrentItems:async()=>original},
   '@/lib/fdc/nutrients':nutrients,'@/lib/fdc/resolve-items':{resolveNutritionItems},
@@ -31,8 +37,8 @@ function harness(file,{caption='Hot pot',original=[],correction,resolveMatch,ret
  const exports={};
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
  vm.runInNewContext(code,{exports,console,AbortSignal,Number,JSON,Map,Set,require:id=>{
-  if(id==='@/lib/nutrition/fresh-match'){
-   const nested={},code=ts.transpileModule(fs.readFileSync('src/lib/nutrition/fresh-match.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+  if(id==='@/lib/nutrition/fresh-match'||id==='@/lib/mext/meal-match'){
+   const nested={},code=ts.transpileModule(fs.readFileSync(id==='@/lib/nutrition/fresh-match'?'src/lib/nutrition/fresh-match.ts':'src/lib/mext/meal-match.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
    new Function('require','exports',code)(name=>dependencies[name]??real(name),nested);return nested;
   }
   if(dependencies[id])return dependencies[id];
