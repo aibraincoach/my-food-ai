@@ -83,7 +83,7 @@ export async function signUp(_previous:SignUpState, formData: FormData): Promise
     redirect(withSharedReturn('/choose-handle?handle='+encodeURIComponent(handle)+'&error='+encodeURIComponent(profileMessage),returnTo));
   }
   await captureAuthAttribution(verifiedId);
-  redirect(returnTo??"/first-meal");
+  redirect(withSharedReturn('/follow-people',returnTo));
 }
 
 export async function signIn(formData: FormData): Promise<void> {
@@ -122,5 +122,5 @@ export async function chooseHandle(formData: FormData): Promise<void> {
     redirect(withSharedReturn('/choose-handle?handle='+encodeURIComponent(String(formData.get('handle')??''))+'&error='+encodeURIComponent(t(firstHandleFailureKey(message))),returnTo));
   }
   await captureAuthAttribution(user.id);
-  redirect(returnTo??'/');
+  redirect(withSharedReturn('/follow-people',returnTo));
 }

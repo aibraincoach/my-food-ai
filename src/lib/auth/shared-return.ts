@@ -1,6 +1,7 @@
-/** Auth may return only to existing shared-content routes, never an arbitrary URL. */
+/** Auth may return to shared content or the fixed first-meal entry, never an arbitrary URL. */
 export function sharedReturnTo(value:unknown):string|null {
  if(typeof value!=='string'||value.length>1024||/[\u0000-\u0020\\?#]/.test(value))return null;
+ if(value==='/first-meal')return value;
  if(/^\/social\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value))return value;
  if(/^\/m\/[2-9A-HJ-NP-Za-km-z]{8}$/.test(value)||/^\/s\/[A-Za-z0-9]{22}$/.test(value))return value;
  const person=value.match(/^\/people\/([^/]+)$/);
