@@ -50,7 +50,8 @@ export default function Carousel({slides,caption,postId,href,modelCommentId,fing
    try{
     // Attaching a photo first sets processing; removal becomes legal at ready.
     const response=await fetch(`/api/posts/${postId}/media?media_id=${pending.id}`,{method:'DELETE'});
-    if(response.status===404&&pending.attempts++<120){retry=setTimeout(()=>{void finish();},2000);return;}
+    const waiting=response.status===409&&(await response.json().catch(()=>null))?.code==='leftovers_removal_busy';
+    if((response.status===404||waiting)&&pending.attempts++<120){retry=setTimeout(()=>{void finish();},2000);return;}
     if(!response.ok)throw new DisplayError(t('replacementRemoveFailed'));
     replacement.current=null;if(live)setRemoved(old=>[...old,pending.id]);window.dispatchEvent(new CustomEvent('media-removed',{detail:{id:postId,mediaId:pending.id}}));router.refresh();
    }catch(cause){replacement.current=null;if(live)setError(cause instanceof DisplayError?cause.message:t('previousPhotoRemoveFailed'));}

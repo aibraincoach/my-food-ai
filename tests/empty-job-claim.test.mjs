@@ -8,7 +8,7 @@ test("empty SQL composite stops the worker after a single claim with no failure 
  const calls=[];let ticks=0;
  const db={rpc:async(name,args)=>{
   calls.push(name);
-  if(name==='claim_owned_job'){assert.deepEqual(args,{p_reader_format:3});return {data:{id:null,post_id:null,kind:null,payload:null,status:null},error:null};}
+  if(name==='claim_owned_job'){assert.deepEqual(args,{p_reader_format:4});return {data:{id:null,post_id:null,kind:null,payload:null,status:null},error:null};}
   if(name==='release_worker_lease')return {data:null,error:null};
   throw Error(`Unexpected RPC ${name}`);
  }};
