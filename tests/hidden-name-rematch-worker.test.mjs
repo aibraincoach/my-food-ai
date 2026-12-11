@@ -6,8 +6,11 @@ import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
-import recompute from '../src/lib/worker/jobs/recompute.ts';
+import recomputeModule from '../src/lib/worker/jobs/recompute.ts';
 import {traceContext} from '../src/lib/trace/context.ts';
+// tsx exposes this TypeScript default through CJS interop in the native runner.
+const recompute=typeof recomputeModule==='function'?recomputeModule:recomputeModule.default;
+assert.equal(typeof recompute,'function','Load the actual recompute handler before any fixture mutation');
 
 for(const gtin of ['00016000275683',null])test('actual SQL rematch → worker → persisted package120kcal/key, GTIN='+gtin,{timeout:20000},async()=>{
  const connection=process.env.TEST_SQL_DATABASE_URL,url=process.env.NEXT_PUBLIC_SUPABASE_URL;

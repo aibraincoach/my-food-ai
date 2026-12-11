@@ -46,7 +46,7 @@ test('owned JA analysis selects real MEXT01088 while EN/NULL retain identical US
    const rows=checked(await admin.from('current_post_items').select('id,name,portion_grams,item_nutrition(*)').eq('post_id',post));assert.equal(rows.length,1);const nutrition=Array.isArray(rows[0].item_nutrition)?rows[0].item_nutrition[0]:rows[0].item_nutrition;
    assert.equal(rows[0].name,'cooked rice');assert.equal(Number(rows[0].portion_grams),150);assert.equal(nutrition.source_ref,locale==='ja'?'mext:01088':'99001221');assert.equal(Number(nutrition.calories),locale==='ja'?234:195);assert.equal(nutrition.name_ja,locale==='ja'?'精白米':null);
    for(const viewer of ['en','ja']){const html=renderNutritionTable(viewer,JSON.parse(fs.readFileSync('messages/'+viewer+'.json','utf8')),[{...rows[0],...nutrition}]);assert.ok(html.includes('cooked rice'));assert.ok(!html.includes('精白米'),'retrieval key never becomes display text');}
-   const traces=checked(await admin.from('model_calls').select('kind,request_text,response_text,reference_ref,fdc_id').eq('post_id',post).order('created_at').order('id'));
+   const traces=checked(await admin.from('model_calls').select('kind,request_text,response_text,reference_ref,fdc_id').eq('post_id',post).order('started_at').order('id'));
    assert.equal(traces.filter(row=>row.kind==='spark_identify').length,1,'same single analysis call');
    if(locale==='ja'){assert.ok(traces.some(row=>row.kind==='mext'&&row.reference_ref==='mext:01088'));assert.ok(!traces.some(row=>row.kind==='fdc'),'successful MEXT does not run USDA fallback');}
    else assert.ok(!traces.some(row=>row.kind==='mext'||row.reference_ref?.startsWith('mext:')));
