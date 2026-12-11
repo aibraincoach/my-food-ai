@@ -574,8 +574,11 @@
     "offlineNotice": "オフラインです。このデバイスに保存された食事を表示しています。",
     "cachedNotice": "このデバイスに保存された食事を表示しています。最新の内容を見るには、接続を確認してください。",
     "daySummariesFailed": "日別の概要を読み込めませんでした。ページを再読み込みして、もう一度お試しください。",
-    "publicIntroTitle": "Log a meal any way you like",
-    "publicIntroBody": "Snap a photo, type a few words, or just say it. One is enough."
+    "publicIntroTitle": "食事の記録は、好きな方法で",
+    "publicIntroBody": "写真を撮る、ひとこと入力する、声で伝える。どれか1つで十分です。",
+    "publicSnap": "撮る",
+    "publicType": "書く",
+    "publicSay": "話す"
   },
   "post": {
     "backToFeed": "フィードに戻る",
