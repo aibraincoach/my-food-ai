@@ -16,13 +16,16 @@ export function adminPageResponseFacts(response,base,expectedPath){
    }catch{/* Unknown remains a fixed code. */}
   }
  }
- return {case:'ADMIN_PERSON_RSC_PREFETCH',status,redirect,rscPresent};
+ const type=response.headers.get('content-type');
+ const media=typeof type==='string'?type.split(';',1)[0].trim().toLowerCase():null;
+ const contentType=media===null?'ABSENT':media==='text/plain'?'TEXT_PLAIN':media==='text/x-component'?'RSC':media==='text/html'?'HTML':'OTHER';
+ return {case:'ADMIN_PERSON_RSC_PREFETCH',status,redirect,rscPresent,contentType};
 }
 
-// Relative only to the count immediately established after the meal API view.
+// Both counts scope the same exact actor, target, person surface and view action.
 export function adminPageAuditDelta(raw,baseline){
- if(typeof raw!=='string'||!/^\d+$/.test(raw)||!Number.isSafeInteger(baseline)||baseline<0)return 'UNAVAILABLE';
- const observed=Number(raw);if(!Number.isSafeInteger(observed))return 'UNAVAILABLE';
+ if(typeof raw!=='string'||!/^\d+$/.test(raw)||typeof baseline!=='string'||!/^\d+$/.test(baseline))return 'READ_ERROR';
+ const observed=Number(raw);baseline=Number(baseline);if(!Number.isSafeInteger(observed)||!Number.isSafeInteger(baseline))return 'READ_ERROR';
  const delta=observed-baseline;
  return delta===0?'ZERO':delta===1?'ONE':'OTHER';
 }
