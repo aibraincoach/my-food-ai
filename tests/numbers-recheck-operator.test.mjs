@@ -28,3 +28,11 @@ test('one scripted CLI run persists the snapshot before transport writes and use
 for(const known of [0,12])test(`fresh null refuses known micronutrient ${known} without mutation`,()=>{const prior=[{nutrientId:1057,value:known,basis:'portion'}],fresh=[{nutrientId:1057,value:null,basis:'portion'}],before=digest({prior,fresh});assert.equal(mergeMicronutrients(prior,fresh),null);assert.equal(digest({prior,fresh}),before);});
 test('unknown-to-unknown and authoritative known replacements retain the allowed merge behavior',()=>{assert.deepEqual(mergeMicronutrients([{nutrientId:1,value:null}],[{nutrientId:1,value:null}]),[{nutrientId:1,value:null}]);assert.deepEqual(mergeMicronutrients([{nutrientId:1,value:2},{nutrientId:2,value:0}],[{nutrientId:1,value:3}]),[{nutrientId:1,value:3},{nutrientId:2,value:0}]);});
 test('a numeric JSON exponent beyond JS range is refused at the planner boundary',()=>{const s=fixture();s.posts[0].items[0].item.portion_grams=JSON.parse('1e999');s.posts[0].items[0].item.portion_text='100 ml';s.posts[0].items[0].nutrition.micronutrients=[{nutrientId:1008,value:10,basis:'portion'}];assert.equal(buildRepairs(s,assessment).length,0);});
+
+test('report never calls an unknown result fixed, and counts each fixed entity once',()=>{
+ const snapshot=fixture(),before={flags:[{entity:'meal:post',item:'item',rule:'f'}],unknown:[]};
+ const unknown=report(snapshot,before,{flags:[],unknown:['meal:post']},['meal:post']);
+ assert.equal(unknown.fixed,0);assert.equal(unknown.cannotTell,1);
+ const fixed=report(snapshot,before,{flags:[],unknown:[]},['meal:post','meal:post']);
+ assert.equal(fixed.fixed,1);assert.equal(fixed.cannotTell,0);
+});

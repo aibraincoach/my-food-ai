@@ -109,7 +109,7 @@ export function projectedSnapshot(snapshot:Snapshot,repairs:Repair[]):Snapshot{
 export function report(snapshot:Snapshot,before:Assessment,after:Assessment,fixed:string[]=[]){
  const keys=[...snapshot.posts.map(p=>'meal:'+p.post.id),...snapshot.saved.map(s=>'saved:'+s.id)];
  const failed=new Set(before.flags.map(f=>f.entity)),remaining=new Set(after.flags.map(f=>f.entity)),unknown=new Set([...before.unknown,...after.unknown,...[...remaining]]);
- return {checked:keys.length,failed:failed.size,fixed:fixed.filter(k=>failed.has(k)&&!remaining.has(k)).length,cannotTell:keys.filter(k=>unknown.has(k)).length,modelCalls:0,modelCallCap:MODEL_CALL_CAP,byKind:Object.fromEntries(['meal','saved'].map(kind=>[kind,{checked:keys.filter(k=>k.startsWith(kind+':')).length,failed:[...failed].filter(k=>k.startsWith(kind+':')).length}]))};
+ return {checked:keys.length,failed:failed.size,fixed:[...new Set(fixed)].filter(k=>failed.has(k)&&!remaining.has(k)&&!after.unknown.includes(k)).length,cannotTell:keys.filter(k=>unknown.has(k)).length,modelCalls:0,modelCallCap:MODEL_CALL_CAP,byKind:Object.fromEntries(['meal','saved'].map(kind=>[kind,{checked:keys.filter(k=>k.startsWith(kind+':')).length,failed:[...failed].filter(k=>k.startsWith(kind+':')).length}]))};
 }
 export function mutationSql(repairs:Repair[],restore=false):string{
  if(repairs.length>100)throw Error('REPAIR_LIMIT');const data=literal(repairs),tag='$numbers_'+digest(repairs).slice(0,24)+'$';if(data.includes(tag))throw Error('SQL_DELIMITER');
