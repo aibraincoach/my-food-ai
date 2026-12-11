@@ -95,7 +95,7 @@ test('a previously mounted search cannot make a fresh mount interactive or dispa
  assert.equal(fresh.input().props.disabled,true);assert.equal(fresh.calls.length,0);
 });
 
-for(const handle of ['reader','@reader'])test(`name query result renders only raw handle: ${handle}`,async()=>{
+for(const handle of ['reader','@reader'])test(`drawn name query result retains raw handle alongside display name: ${handle}`,async()=>{
  const f=fixture({fetchImpl:async()=>({ok:true,json:async()=>({people:[{handle,display_name:'UNDRAWN NAME',avatar_url:null}]})})});
  f.type('UNDRAWN NAME');f.submit();await settle();
  const tree=f.render();
@@ -104,5 +104,6 @@ for(const handle of ['reader','@reader'])test(`name query result renders only ra
  assert.equal(stored.props.children,handle);
  assert.equal(JSON.stringify(tree).includes('UNDRAWN NAME'),true,'query remains visible in the input');
  const row=locate(tree,n=>n?.props?.className==='flex min-h-[77px] items-center gap-3 border-b border-hairline');
- assert.equal(JSON.stringify(row).includes('UNDRAWN NAME'),false);
+ assert.equal(JSON.stringify(row).includes('UNDRAWN NAME'),true,'Round19 now draws the display name in search');
+ assert.equal(locate(row,n=>n?.props?.['data-i18n-stored']==='display_name').props.children,'UNDRAWN NAME');
 });

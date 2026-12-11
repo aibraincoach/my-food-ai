@@ -1039,7 +1039,13 @@
     "settingSaveFailed": "The setting could not be saved.",
     "socialPeople": "People and sharing",
     "socialMeals": "Meals from people I follow",
-    "tryAgain": "Try again"
+    "tryAgain": "Try again",
+    "editProfile": "Edit profile",
+    "addName": "Add your name",
+    "addNameHelp": "So people can find you by name.",
+    "changePhoto": "Change photo",
+    "name": "Name",
+    "nameHelp": "{state, select, empty{Shown on your profile and in search. Your handle stays @{handle}.} limit{Shown on your profile and in search. Your handle stays @{handle}.} other{Shown on your profile and in search. Your handle stays @{handle}.}}"
   },
   "agents": {
     "loadFailed": "Agents could not be loaded.",
