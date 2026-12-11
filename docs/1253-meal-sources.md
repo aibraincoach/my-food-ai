@@ -124,3 +124,12 @@ post/job, and subsequent analysis uses the same constructors. Held 0082 and
 they remain unapplied. SQL retention, summary guards and format triggers do not
 choose a source. CI pins source-reference sites across historical definitions
 too, so a newly introduced SQL writer cannot silently escape this search.
+
+### Leftovers snapshot removal (#1560)
+
+The removal summary passes each retained item's `source_ref` to the existing
+structured meal summary. It does not construct a new source form. The retained
+snapshot must match the current item's name, lineage and source reference before
+quantities can be restored. Migration0119's two nutrition INSERT source-reference
+and record-metadata expressions are unchanged from0090. The existing classifier,
+EN/JA real-table corpus, and rejection of unknown forms remain the contract.
