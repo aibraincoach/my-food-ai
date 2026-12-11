@@ -37,7 +37,10 @@ export default function TokenShown({token,mode,access_kind,expires_at,onLeave}:{
     const click = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest('a[href]');
       if (link instanceof HTMLAnchorElement && link.target !== '_blank' && link.href !== location.href) {
-        if (isLink || mayLeave.current) { discard(); return; }
+        if (isLink || mayLeave.current) {
+          if (event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.hasAttribute('download')) return;
+          discard(); return;
+        }
         event.preventDefault(); destination.current = link.href; setLeaving(true);
       }
     };
