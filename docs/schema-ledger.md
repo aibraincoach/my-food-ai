@@ -1,0 +1,22 @@
+# Schema ledger and trace-store health
+
+Owning plan: qitem-20261211004649-2aa8210d45bc14ac, final version-only contract.0081 cleanup is now independently complete; its original bytes and all other historical migrations stay unchanged. No ledger hashes, historical footers, admin UI or trace-write fallback are added.
+
+Provisional0126 creates public.schema_ledger(version primary key, name not null, applied_at not null default now()) with RLS and only service-role SELECT. The one literal seed contains all113 migrations on the source main through0118, including letter-suffixed versions, and0126 itself, in the same transaction. Versions are filename prefixes; names are suffixes without .sql (0001/init). Production seed is permissible only after root's audited catalog and0081 completion, and native replay/review. Fresh full replay requires no extra seed step. The literal seed asserts history, not a fresh scan of customer data;0055 is accepted by prior activation history, as the planner explicitly specified.
+
+Every subsequent migration must be renumbered above the ledger and end with one exact own version/name INSERT immediately before its final COMMIT, inside one explicit transaction. Existing open0119–0125 candidates that merge afterwards must rebase/renumber and add that statement; do not edit their frozen histories or modify already-main files. Example:
+
+```sql
+begin;
+-- New schema change.
+insert into public.schema_ledger(version,name) values ('0127','new_change');
+commit;
+```
+
+`npm run check:migrations` checks add-only history against local origin/main, validates literal seed/footer/transaction and verifies the embedded current-branch list. It fails on modified/deleted historical bytes, missing base files, backwards new numbering, missing/wrong/duplicate/non-final inserts and incomplete seed. Full test entry invokes the add-only check. Build/dev regenerate schema-versions.json from actual branch files; build also validates structural footer rules. Build's local mode deliberately does not require Git refs in hosted build contexts; it is not the add-only enforcement boundary. Repo checks require origin/main locally available, never silently skip it. No network fetch is performed by the checker. The checked-in generated list is verified in focused tests; update it with `node scripts/build-schema-versions.mjs` when adding migrations.
+
+Public GET /api/health/schema returns exactly `{ok:boolean,traces:'ok'|'stale'}` with Cache-Control:no-store. Schema ok means the service ledger contains every version embedded in this build; later extra versions do not make an older compatible build unhealthy. Traces are stale when at least one analyze/correct job finished in the preceding6h and zero model_calls rows started within that same bounded window. No finished jobs means no stale-store inference. An unavailable/malformed read fails closed to `{ok:false,traces:'stale'}`; this conservative unavailable result does not itself prove a historical trace gap. HTTP is200 only when both fields are healthy, otherwise503. No version/name/ID/count/backend diagnostic is public.
+
+All three service-admin reads share one disposable3s cancellation scope, request only version or existence via limit1 and bounded time filters (ledger limited to this build's expected count), and use existing finished_at/started_at indexes. The scope aborts sibling requests on early failure and disposes timers/listeners on completion. An independent Promise race also bounds a misbehaving pending transport. Both successes and failures are cached60s after completion per warm server instance, including shared in-flight work; separate serverless instances each maintain their own cache. No authenticated session, model probe, account lookup, trace insert or private row content is fetched. Recovery becomes visible on that instance's next expired-cache read; there is no public bypass parameter.
+
+Source validation covers all missing-version/stale/recovery combinations, concurrent/failing/hung reads and shared disposal, actual service query projections/window/signal, and actual GET export privacy/status/cache headers. Native tests are AUTHORED UNRUN for full disposable replay/seed/RLS/service/client grants. Full suite, DB replay, final PPLX, deployment, ledger apply and actual health+real-analysis check remain root-owned release gates. No DB/production or model call was made by the source author.
