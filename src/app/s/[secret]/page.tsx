@@ -1,3 +1,4 @@
+import {withSharedReturn} from '@/lib/auth/shared-return';
 import LegalLinks from '@/components/legal/LegalLinks';
 import {cache,Suspense} from 'react';
 import type {Metadata} from 'next';
@@ -36,7 +37,7 @@ async function LinkMealLoaded({params}:{params:Promise<{secret:string}>}){
  <h1 className="px-inset py-3 text-title">{mealTitle(meal)}</h1>
  {meal.photos.map((photo,index)=><img key={index} src={'/s/'+secret+'/photo/'+index} alt="" width={photo.width??1200} height={photo.height??900} className="h-auto w-full"/>)}
  <ResultsCard data={card} locale={locale} t={t} tn={tn} size={390}/>
- <div className="p-screen-x"><a href="/sign-up" className="flex min-h-tap items-center justify-center rounded-field bg-text px-6 font-semibold text-surface">{social('joinToFollow')}</a></div>
+ <div className="p-screen-x"><a href={withSharedReturn('/sign-up','/s/'+secret)} className="flex min-h-tap items-center justify-center rounded-field bg-text px-6 font-semibold text-surface">{social('joinToFollow')}</a></div>
  <footer><LegalLinks/></footer>
  </main>;
 }

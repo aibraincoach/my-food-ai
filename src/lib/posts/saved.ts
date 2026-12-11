@@ -1,3 +1,4 @@
+import type {Locale} from '@/i18n/locales';
 import {encodeCollectionCursor,type CollectionCursor} from './collection-cursor';
 import {getCurrentItems} from '@/lib/nutrition/totals';
 import {enqueueRetry} from '@/lib/posts/retry';
@@ -74,7 +75,7 @@ export async function savePost(admin:SupabaseClient,postId:string,userId:string)
  if(result.error||!result.data)throw new CaptureFailureError({code:"error_0795a0b4a0a6"});
  return {id:result.data.id,name};
 }
-export async function logMeal(db:SupabaseClient,admin:SupabaseClient,id:string,eatenAt:unknown,saved:boolean,timeZone:string,operationId:string,userId:string) {
+export async function logMeal(db:SupabaseClient,admin:SupabaseClient,id:string,eatenAt:unknown,saved:boolean,timeZone:string,operationId:string,userId:string,authorLocale:Locale) {
  const time=validEatenAt(eatenAt);
  if(!time)throw new CopyOperationError("route_6572182f4064",400);
  let sheets:unknown[]=[];
@@ -83,7 +84,7 @@ export async function logMeal(db:SupabaseClient,admin:SupabaseClient,id:string,e
   if(snapshot.error||!snapshot.data||!Array.isArray(snapshot.data.drinks))throw new CaptureFailureError({code:'route_6798c08ac231'});
   sheets=snapshot.data.drinks.filter((row:{source?:unknown})=>row?.source==='sheet');
  }
- const data=await copyOperation(db,operationId,id,saved,time,timeZone);
+ const data=await copyOperation(db,operationId,id,saved,time,timeZone,false,{admin,userId,locale:authorLocale});
  if(typeof data!=='string')throw new CaptureFailureError({code:"route_35d40f66fffa"});
  // The existing SQL copy commits before this request can repair sheet rows.
  // This interim visibility window is disclosed; #1524 removes it in SQL later.

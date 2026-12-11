@@ -13,7 +13,7 @@ test('network lookups and copied nutrition keep provenance while cache hits writ
   if(url.startsWith('https://api.nal.usda.gov/')){assert.equal(init.method,'POST');requests.push(JSON.parse(init.body));network++;return Response.json({foods});}
   throw Error('Unexpected network destination');
  };
- const db={from(){return{select(){return{eq(_key,value){return{async maybeSingle(){return{data:cache.has(value)?{response:cache.get(value)}:null,error:null}}}}}},async upsert(row){cache.set(row.query,row.response);return{error:null}}}}};
+ const db={from(){return{select(){return{eq(_key,value){return{async maybeSingle(){return{data:cache.has(value)?{fetched_at:new Date().toISOString(),response:cache.get(value)}:null,error:null}}}}}},async upsert(row){cache.set(row.query,row.response);return{error:null}}}}};
  try{
   assert.equal((await searchFoods(db,'raw carrots'))[0].fdcId,7);
   assert.equal(network,2,'network resolution performs broad and strict generic requests');

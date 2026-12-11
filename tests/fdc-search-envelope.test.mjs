@@ -9,7 +9,7 @@ function fixture(t,respond){
  const cache=new Map(),writes=[],requests=[];
  const admin={from(table){assert.equal(table,'fdc_cache');let key;return{
   select(){return this;},eq(_column,value){key=value;return this;},
-  async maybeSingle(){return{data:cache.has(key)?{response:cache.get(key)}:null,error:null};},
+  async maybeSingle(){return{data:cache.has(key)?{fetched_at:new Date().toISOString(),response:cache.get(key)}:null,error:null};},
   async upsert(row){writes.push(row);cache.set(row.query,row.response);return{error:null};},
  };}};
  const originalFetch=globalThis.fetch;

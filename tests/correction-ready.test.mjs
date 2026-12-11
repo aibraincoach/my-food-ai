@@ -55,7 +55,7 @@ test('the real recompute handler repairs an exhausted predecessor without creati
    if(init?.method==='POST'){writes++;batch=JSON.parse(init.body);assert.ok(Array.isArray(batch),'recompute publishes one atomic nutrition batch');nutrition=batch;return new Response(null,{status:201});}
    return Response.json(nutrition);
   }
-  if(path.endsWith('/fdc_cache'))return Response.json({response:fixtureCache({kind:'fdc-search-v3',query:'rice',payload:{foods:[{fdcId:77,description:'rice',dataType:'Foundation',foodNutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:200}]}]}})});
+  if(path.endsWith('/fdc_cache'))return Response.json({fetched_at:new Date().toISOString(),response:fixtureCache({kind:'fdc-search-v3',query:'rice',payload:{foods:[{fdcId:77,description:'rice',dataType:'Foundation',foodNutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:200}]}]}})});
   if(path.endsWith('/posts'))return Response.json({status:'processing'});
   if(path.endsWith('/rpc/sync_item_drinks')){drinkSyncs++;assert.deepEqual(JSON.parse(init.body),{p_post_id:'post',p_rows:[]});return new Response(null,{status:204});}
   if(path.endsWith('/rpc/refresh_owned_approximation_summary')){

@@ -1,3 +1,5 @@
+import {requestAuthorLocale} from '@/lib/posts/author-locale';
+import {createAdminClient} from '@/lib/supabase/admin';
 import {AGENT_SUCCESS} from '@/lib/agents/contract';
 import { readAgentText } from '@/lib/agents/request-body';
 import { authenticateBearer, agentErrorResponse } from '@/lib/agents/tokens';
@@ -6,7 +8,7 @@ import { kickoffAgentWork } from '@/lib/agents/kickoff';
 export async function POST(request: Request) {
   try {
     const identity = await authenticateBearer(request);
-    const result = await logMeal(identity, JSON.parse(await readAgentText(request)));
+    const result = await logMeal(identity, JSON.parse(await readAgentText(request)),createAdminClient(),await requestAuthorLocale(request));
     kickoffAgentWork(request);
     return Response.json(result, { status: AGENT_SUCCESS.log_meal, headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return agentErrorResponse(error); }

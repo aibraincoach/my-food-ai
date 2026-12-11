@@ -22,7 +22,7 @@ async function chooseMext(name:string,caption:string,candidates:MextRecord[],sig
  if(!choice||typeof choice!=='object'||!('foodNumber'in choice)||!(choice.foodNumber===null||typeof choice.foodNumber==='string')||!('closest'in choice)||typeof choice.closest!=='boolean'||!('reason'in choice)||typeof choice.reason!=='string')throw new MetaApiError(502,'MEXT match decision is invalid.');
  return choice as MextDecision;
 }
-export async function resolveFoodReference(admin:SupabaseClient,name:string,context:SourceContext,caption='',signal:AbortSignal=nutritionResolutionBudget(),options:{approximate?:boolean}={}):Promise<{reference:NutritionReference|null;unavailable:UnavailableReason|null;resolution:NutritionResolution|null}>{
+export async function resolveFoodReference(admin:SupabaseClient,name:string,context:SourceContext,caption='',signal:AbortSignal=nutritionResolutionBudget(),options:NonNullable<Parameters<typeof resolveFoodMatchDetailed>[4]>={}):Promise<{reference:NutritionReference|null;unavailable:UnavailableReason|null;resolution:NutritionResolution|null}>{
  const startedAtMs=Date.now();
  const mext=await matchMext(name,caption,context,{search:(ja,en)=>searchMextFoods(admin,ja,en,signal),choose:(n,c,foods)=>chooseMext(n,c,foods,signal)});
  if(mext.food){

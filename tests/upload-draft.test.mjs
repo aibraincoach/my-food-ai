@@ -63,8 +63,8 @@ test('shot manifests are bounded, ordered and valid before reservation',()=>{
 });
 test('publication service delegates only an owner-scoped atomic RPC and propagates failure',async()=>{
  const calls=[];const db={async rpc(name,args){calls.push([name,args]);return {data:id,error:null}}};
- assert.equal(await publishUpload(db,'owner',id),id);assert.deepEqual(calls,[['publish_uploaded_post',{p_operation_id:id,p_user_id:'owner'}]]);
- await assert.rejects(publishUpload({rpc:async()=>({data:null,error:{message:'missing'}})},'owner',id),/could not be completed/);
+ assert.equal(await publishUpload(db,'owner',id,'en'),id);assert.deepEqual(calls,[['publish_authored_post',{p_kind:'upload_publish',p_args:{p_operation_id:id,p_user_id:'owner'},p_author_locale:'en'}]]);
+ await assert.rejects(publishUpload({rpc:async()=>({data:null,error:{message:'missing'}})},'owner',id,'en'),/could not be completed/);
 });
 test('an expired stage keeps the selected file but starts a fresh operation on explicit retry',async()=>{
  let reserves=0,uuids=0;const ids=[];

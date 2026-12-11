@@ -144,7 +144,8 @@ export async function identifyMeal(
   prior = "",
   additionalPhotos:Uint8Array[]=[],
   additionalRegionHints="",
-  provider: "meta" | "open" = "meta"
+  provider: "meta" | "open" = "meta",
+  authorLocale?:string|null
 ): Promise<NamedPost> {
   const meal: IdentifiedMeal = await identifyItems(
     photo,
@@ -158,7 +159,8 @@ export async function identifyMeal(
     prior,
     additionalPhotos,
     additionalRegionHints,
-    provider
+    provider,
+    authorLocale
   );
   const byRegion = new Map<number, IdentifiedItem>();
   const captionOnly: IdentifiedItem[] = [];
@@ -183,6 +185,7 @@ export async function identifyMeal(
 }
 
 interface PostCaptionRow {
+  author_locale: "en"|"ja"|null;
   user_id: string;
   eaten_at: string;
   caption: string | null;
@@ -199,7 +202,7 @@ export async function analyzePost(
 ): Promise<NamedPost> {
   const { data: post, error: postError, status: postStatus } = await supabase
     .from("posts")
-    .select("user_id,caption,eaten_at")
+    .select("user_id,caption,eaten_at,author_locale")
     .eq("id", postId)
     .maybeSingle<PostCaptionRow>();
   if (postError) throw ioError("analyze: post lookup failed.", postError, postStatus);
@@ -252,7 +255,7 @@ export async function analyzePost(
       .abortSignal(abortSignals.timeout(3000)).maybeSingle();
     if(profile?.identify_provider === "open")provider="open";
   } catch { /* An unavailable optional setting retains the normal Meta path. */ }
-  const named = await identifyMeal(photo, "image/jpeg", post.caption, segmented, prior,additionalPhotos,additionalRegionHints.join('\n'),provider);
+  const named = await identifyMeal(photo, "image/jpeg", post.caption, segmented, prior,additionalPhotos,additionalRegionHints.join('\n'),provider,post.author_locale);
   if(named.nutritionLabel && !named.captionOnly.length && !named.regions.some(r=>r.item) && photo){
     const reading=await readLabelFromPhotos([photo,...additionalPhotos]);
     if(reading.is_label&&reading.serving&&reading.per_serving){

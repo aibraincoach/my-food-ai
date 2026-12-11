@@ -3,7 +3,7 @@ import {showFailure} from './fixtures/capture-wording.mjs';
 // node --import tsx --env-file=.env.local --test tests/upload-guard.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {reserveUpload} from '../src/lib/posts/upload-draft.ts';
+import {reserveUpload as reserveAuthoredUpload} from '../src/lib/posts/upload-draft.ts';
 import {signShotUploads} from '../src/lib/media/storage.ts';
 import {PostUploadDraft} from '../src/lib/posts/create.ts';
 import {UploadManager} from '../src/lib/posts/upload-manager.ts';
@@ -253,3 +253,5 @@ test('an added-photo request that never answers is limited, tried three times an
  assert.equal(calls.filter(c=>c.endsWith('/media')).length,3);assert.equal(calls.filter(c=>c==='/api/media/sign-upload').length,1);
  assert.equal(manager.list()[0].postId,undefined);assert.equal(rows.get(id).files[0].size,file.size);
 });
+
+const reserveUpload=(...args)=>reserveAuthoredUpload(...args,'en');
