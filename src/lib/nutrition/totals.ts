@@ -182,6 +182,7 @@ export function sumMicronutrients(items: {name?:string;source_ref?:string|null;m
 }
 
 export interface CurrentItem extends NutritionLike {
+  name_ja?:string|null;
   resolution?: import('./resolution').NutritionResolution|null;
   gtin?: string | null;
   not_eaten_grams?: number | null;
@@ -204,6 +205,7 @@ export interface CurrentItem extends NutritionLike {
 }
 
 export type NutritionRow = NutritionLike & {
+  name_ja?:string|null;
   resolution?: import('./resolution').NutritionResolution|null;
   post_item_id: string;
   micronutrients: StoredNutrient[];
@@ -261,7 +263,7 @@ export async function getCurrentItems(supabase: SupabaseClient, postId: string, 
   const data=snapshot.data as unknown as ItemSnapshot[]|null;
   if(error)throw ioError("Current items could not be read.",error,status);
   if (!data?.length) return [];
-  const nutritionColumns=options.requireNutrition?CURRENT_NUTRITION_COLUMNS+",record_description,record_data_type":CURRENT_NUTRITION_COLUMNS;
+  const nutritionColumns=options.requireNutrition?CURRENT_NUTRITION_COLUMNS+",record_description,record_data_type,name_ja":CURRENT_NUTRITION_COLUMNS;
   const { data: nutrition, error: nutritionError, status: nutritionStatus } = await supabase.from("item_nutrition")
     .select(nutritionColumns)
     .in("post_item_id", data.map((item) => item.id));
@@ -275,7 +277,7 @@ export async function getCurrentItems(supabase: SupabaseClient, postId: string, 
       protein_g: normalized?.protein_g ?? null, carbs_g: normalized?.carbs_g ?? null,
       fat_g: normalized?.fat_g ?? null, fibre_g: normalized?.fibre_g ?? null,
       sugar_g: normalized?.sugar_g ?? null, sodium_mg: normalized?.sodium_mg ?? null,
-      ...(options.requireNutrition?{record_description:normalized?.record_description??null,record_data_type:normalized?.record_data_type??null}:{}),resolution:readResolution(normalized?.resolution),micronutrients: normalized?.micronutrients ?? [], source_ref: normalized?.source_ref ?? null, food_category: normalized?.food_category ?? null };
+      ...(options.requireNutrition?{...(normalized?.name_ja?{name_ja:normalized.name_ja}:{}),record_description:normalized?.record_description??null,record_data_type:normalized?.record_data_type??null}:{}),resolution:readResolution(normalized?.resolution),micronutrients: normalized?.micronutrients ?? [], source_ref: normalized?.source_ref ?? null, food_category: normalized?.food_category ?? null };
   });
 }
 

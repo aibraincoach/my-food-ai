@@ -1,7 +1,6 @@
 import {parseFoodDetail} from '../src/lib/fdc/client.ts';
 import {encodeCacheFood} from '../src/lib/fdc/cache.ts';
 import {DECLARED_PORTION_FORMAT,US_FL_OZ_ML} from '../src/lib/nutrition/units.ts';
-import {fixtureCache} from './fixtures/fdc-cache-envelope.mjs';
 // node --import tsx --env-file=.env.local --test tests/drink-post.test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -26,16 +25,16 @@ test("drink data is bounded and caffeine/labels come from the server", () => {
   for (const body of [{kind:"water",ml:330},{kind:"caffeine",ml:240},null, { kind: "water", ml: 0 }, { kind: "water", ml: 5001 }, { kind: "water", ml: 1.5 }, { kind: "water", ml: "330" }, { kind: "caffeine", ml: 5000 }, { kind: "other", ml: 30 }]) assert.equal(parseDrinkInput(body), null);
 });
 
-test("a failed atomic drink save does not expose or compensate a partially committed post", async () => {
+for(const authorLocale of ["en","ja"])test(authorLocale+" a failed atomic drink save does not expose or compensate a partially committed post", async () => {
   let calls = 0;
-  const admin = { async rpc(name,args) { calls++; assert.equal(name,"publish_drink_operation"); assert.equal(args.p_ml,250);
+  const admin = { async rpc(name,args) { calls++; assert.equal(name,"publish_authored_post");assert.equal(args.p_kind,"drink");assert.equal(args.p_author_locale,authorLocale);args=args.p_args;assert.equal(args.p_user_id,"owner");assert.equal(args.p_operation_id,operation.id);assert.equal(args.p_request_key,operation.key);assert.equal(args.p_ml,250);
     assert.equal(args.p_kind,"water"); return {data:null,error:{message:"write failed"}}; },
     from() { throw new Error("No separate post/intake writes are allowed."); } };
-  await assert.rejects(postDrink(admin,"owner",parseDrinkInput({tile:0}),"UTC",operation),/could not be saved/);
+  await assert.rejects(postDrink(admin,"owner",parseDrinkInput({tile:0}),"UTC",operation,authorLocale),/could not be saved/);
   assert.equal(calls,1);
 });
 
-test("cola tile keeps cola nutrition and server caffeine in the atomic write", async () => {
+for(const authorLocale of ["en","ja"])test(authorLocale+" cola tile keeps cola nutrition and server caffeine in the atomic write", async () => {
   let saved;
   const admin = {
     from(table) {
@@ -47,15 +46,15 @@ test("cola tile keeps cola nutrition and server caffeine in the atomic write", a
         async maybeSingle() {
           assert.equal(key, "fdc-detail-v2:174852");
           const payload=JSON.parse(readFileSync(new URL('./fixtures/plain-drink-usda-records.json',import.meta.url),'utf8'))[2];
-          return {data:{response:{kind:'fdc-detail-v2',fdcId:payload.fdcId,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(parseFoodDetail(payload,payload.fdcId))}},error:null};
+          return {data:{fetched_at:new Date().toISOString(),response:{kind:'fdc-detail-v2',fdcId:payload.fdcId,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(parseFoodDetail(payload,payload.fdcId))}},error:null};
         },
       };
     },
-    async rpc(name, args) { assert.equal(name, "publish_drink_operation"); saved = args; return { data: "cola-post", error: null }; },
+    async rpc(name, args) { assert.equal(name,"publish_authored_post");assert.equal(args.p_kind,"drink");assert.equal(args.p_author_locale,authorLocale);assert.equal(args.p_args.p_user_id,"owner");assert.equal(args.p_args.p_operation_id,operation.id);assert.equal(args.p_args.p_request_key,operation.key);saved=args.p_args; return { data: "cola-post", error: null }; },
   };
   // Optional rendering is best-effort after the committed atomic save.
   const originalError = console.error; console.error = () => {};
-  try { await postDrink(admin, "owner", parseDrinkInput({ tile: 4 }), "UTC",operation); }
+  try { await postDrink(admin, "owner", parseDrinkInput({ tile: 4 }), "UTC",operation,authorLocale); }
   finally { console.error = originalError; }
   assert.equal(saved.p_ml, 330); assert.equal(saved.p_label, "Coca-Cola, can"); assert.equal(saved.p_caffeine_mg, 31);
   assert.ok(Math.abs(saved.p_nutrition.calories-42*(330/US_FL_OZ_ML*30.7)/100)<1e-9,'cola calories use the selected declared mass');

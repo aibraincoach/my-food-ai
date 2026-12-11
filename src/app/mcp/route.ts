@@ -1,3 +1,4 @@
+import {requestAuthorLocale} from '@/lib/posts/author-locale';
 import {machineMessage} from '@/i18n/machine-messages';
 import { readAgentText } from '@/lib/agents/request-body';
 import { authenticateBearer, agentErrorResponse, AgentError } from '@/lib/agents/tokens';
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
           const { name, arguments: args = {} } = params as { name?: unknown; arguments?: unknown };
           if (!args || typeof args !== 'object' || Array.isArray(args)) { error = { code: -32602, message: machineMessage("route_7a57cdae960d") }; break; }
           try {
-            const data = await callTool(identity, name, args as AgentArgs);
+            const data = await callTool(identity, name, args as AgentArgs,await requestAuthorLocale(request));
             work ||= name === 'log_meal' || name === 'correct_meal';
             result = { content: [{ type: 'text', text: JSON.stringify(data) }] };
           } catch (failure) {

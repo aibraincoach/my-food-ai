@@ -1,3 +1,5 @@
+import {publishAuthoredPost} from '@/lib/posts/author-locale';
+import type {Locale} from '@/i18n/locales';
 import {DRINK_REFERENCES,isPlainDrinkId,drinkReferenceCaffeine} from './drink-references';
 import {resolveDrinkVolumeNutrition} from '@/lib/fdc/drink-volume-nutrition';
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -61,11 +63,11 @@ export async function resolveDrinkFacts(admin:SupabaseClient,input:DrinkInput):P
   return {nutrition,caffeineMg};
 }
 
-export async function postDrink(admin: SupabaseClient, userId: string, input: DrinkInput, tz: string, operation:{id:string;key:string;eatenAt:string}): Promise<{ postId: string; drink: DrinkCardData | null }> {
+export async function postDrink(admin: SupabaseClient, userId: string, input: DrinkInput, tz: string, operation:{id:string;key:string;eatenAt:string},authorLocale:Locale): Promise<{ postId: string; drink: DrinkCardData | null }> {
   const eatenAt = operation.eatenAt;
   const {nutrition,caffeineMg}=await resolveDrinkFacts(admin,input);
-  const { data, error } = await admin.rpc("publish_drink_operation", { p_operation_id:operation.id,p_request_key:operation.key,p_user_id: userId, p_eaten_at: eatenAt,
-    p_kind: input.kind, p_ml: input.ml, p_label: input.label, p_caffeine_mg: caffeineMg, p_nutrition: {...nutrition,portion_unit:"ml"},p_render_zone:tz });
+  const { data, error } = await publishAuthoredPost(admin,'drink', { p_operation_id:operation.id,p_request_key:operation.key,p_user_id: userId, p_eaten_at: eatenAt,
+    p_kind: input.kind, p_ml: input.ml, p_label: input.label, p_caffeine_mg: caffeineMg, p_nutrition: {...nutrition,portion_unit:"ml"},p_render_zone:tz },authorLocale);
   if(error)throw Object.assign(new Error("The drink could not be saved."),{code:error.code});
   if(typeof data!=="string")throw new Error("The drink could not be confirmed.");
   const postId = data;

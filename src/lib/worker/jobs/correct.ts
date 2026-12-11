@@ -1,5 +1,7 @@
 import {storedRecordMetadata} from '@/lib/fdc/record-metadata';
-import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
+import {createMealReferenceMatcher} from '@/lib/mext/meal-match';
+import {foodSourceContext,readJapaneseName,withJapaneseNames,japaneseRetrievalInstruction} from '@/lib/mext/context';
+import {scaleFoodReference} from '@/lib/mext/resolve';
 import {freshRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
 import {replayFoodBase} from '@/lib/worker/replay-food-base';
 import {resolveMatchedDrinkNutrition} from '@/lib/fdc/drink-volume-nutrition';
@@ -30,15 +32,14 @@ import { createResponse, MetaApiError } from '@/lib/meta/client';
 import { correctPrompt } from '@/lib/prompts/spark/correct';
 import { correctionSchema } from '@/lib/prompts/spark/correct-schema';
 import { resolveNutritionItems } from "@/lib/fdc/resolve-items";
-import { resolveFoodMatchDetailed, traceNutritionReuse, nutritionResolutionBudget } from '@/lib/fdc/match';
+import { traceNutritionReuse, nutritionResolutionBudget } from '@/lib/fdc/match';
 import { sumNutrition } from '@/lib/nutrition/totals';
-import { scaleNutrition } from '@/lib/fdc/nutrients';
 import {mealSummaryMessage} from '@/lib/posts/comment-message';
 import { correctionWindow } from '@/lib/pipeline/correction-state';
 import { markReady } from '@/lib/pipeline/persist';
 import { boundedHistory } from '@/lib/pipeline/history-budget';
 
-type Correction = {name:string;portion_text:string|null;portion_grams:number|null;region_index:number|null;keep:string|null};
+type Correction = {name_ja?:string;name:string;portion_text:string|null;portion_grams:number|null;region_index:number|null;keep:string|null};
 function parse(text:string):{items:Correction[];reply:string;needs_input:NeedsInput|null} {
  let result;
  try {result=JSON.parse(text);}catch{throw new MetaApiError(500,'Invalid correction JSON.');}
@@ -123,10 +124,12 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
  const expectedWines=[...wineByIndex.values()];
  for(const e of expectedWines)if(!readResolution(items[e.index]?.resolution)?.wine)throw Error('drink_correction_not_exact');
  if(expectedWines.length)content.push({type:'input_text',text:'Apply these exact wine volume edits. Keep each source region_index, exact existing name and portion_text "<ml> ml"; keep must be null. Preserve all other items. '+JSON.stringify(expectedWines)});
- const schema=correctionSchema(items.length);
+ const {data:author,error:authorError,status:authorStatus}=await admin.from('posts').select('author_locale').eq('id',postId).single();
+ if(authorError)throw ioError('Correction author locale could not be read.',authorError,authorStatus);
+ const schema=withJapaneseNames(correctionSchema(items.length),author.author_locale);
  const responseSchema=expectedDrinks.length?{...schema,required:[...schema.required,'drink_corrections'],properties:{...schema.properties,drink_corrections:{type:'array',items:{type:'object',additionalProperties:false,required:['index','name','ml','caffeineMg'],properties:{index:{type:'integer'},name:{type:'string'},ml:{type:'number'},caffeineMg:{type:'number'}}}}}}:schema;
  if(expectedDrinks.length)content.push({type:'input_text',text:'These fixed-template drink edits require exact values. Return drink_corrections with index,name,ml,caffeineMg for each requested item; use that source index in items, the exact name and portion_text "<ml> ml". Do not estimate the entered caffeine. For changed drinks, return portion_grams only when the mass can be estimated from the photo or known portion; never assume that millilitres equal grams. Leave mass null when unknown. '+JSON.stringify(expectedDrinks)});
- const response=await createResponse({model:'muse-spark-1.3',instructions:correctPrompt,input:[{type:'message',role:'user',content}],text:{format:{type:'json_schema',name:'correct',schema:responseSchema,strict:true}},max_output_tokens:4096});
+ const response=await createResponse({model:'muse-spark-1.3',instructions:correctPrompt+(author.author_locale==='ja'?japaneseRetrievalInstruction:''),input:[{type:'message',role:'user',content}],text:{format:{type:'json_schema',name:'correct',schema:responseSchema,strict:true}},max_output_tokens:4096});
  if(response.status!=='completed'||!response.outputText||response.refusal)throw new MetaApiError(500,'Correction did not finish.');
  const result=parse(response.outputText);
  exactDrinkCorrections(expectedDrinks,items,JSON.parse(response.outputText).drink_corrections,result.items);
@@ -150,7 +153,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
  });
  const protectedSources=new Set<string>();
  for(const {old,region:sourceRegion} of resolutionItems){const region=old??sourceRegion;if(region?.not_eaten_grams!=null){if(protectedSources.has(region.id))throw new MetaApiError(500,'Correction duplicated a food with recorded leftovers.');protectedSources.add(region.id);}}
- const matchFood=createMealFoodMatcher(admin,resolveFoodMatchDetailed,traceNutritionReuse);
+ const matchFood=createMealReferenceMatcher(admin);
  const rows=await resolveNutritionItems(resolutionItems,resolutionBudget,async({item,old,region},_index,signal)=>{
   let nutrition:Omit<NutritionRow,'post_item_id'|'micronutrients'>&{micronutrients:unknown[]};
   const excluded=excludeSharedItem(item.name,potContext);
@@ -161,7 +164,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
   const enteredDrink=expectedDrinks.find(value=>value.index===item.region_index);
   const priorVolume=retainedDrinkVolume(region?.portion_text);
   const wineMl=readResolution(region?.resolution)?.wine&&region?.name===item.name?item.portion_text?.match(/^(\d+(?:\.\d+)?) ml$/):null;
-  if(excluded){nutrition=sharedNutrition(sharedPotKind(item.name)!,old??region??null);}
+  if(excluded){nutrition={...sharedNutrition(sharedPotKind(item.name)!,old??region??null),...(author.author_locale==='ja'?{name_ja:readJapaneseName(item.name_ja)}:{})};}
   else if(wineMl&&priorVolume&&priorVolume>0){
    nutrition=rescaleStoredAmounts({...retainedNutrition(region!),post_item_id:region!.id},priorVolume,Number(wineMl[1]));
    item.portion_grams=region!.portion_grams==null?null:toNumber(region!.portion_grams)*Number(wineMl[1])/priorVolume;
@@ -171,18 +174,18 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
    item.portion_grams=region.portion_grams==null?null:toNumber(region.portion_grams)*enteredDrink.ml/priorVolume;
    grams=item.portion_grams;
    await traceNutritionReuse(item.name,nutrition,"retained",region.id);
-  } else if(old&&!counting&&!nutritionUnavailable(old)){
-   nutrition={calories:old.calories,protein_g:old.protein_g,carbs_g:old.carbs_g,fat_g:old.fat_g,fibre_g:old.fibre_g,sugar_g:old.sugar_g,sodium_mg:old.sodium_mg,micronutrients:old.micronutrients,source_ref:old.source_ref,resolution:old.resolution??null,food_category:old.food_category ?? null,...storedRecordMetadata(old)};
+  } else if(old&&!counting&&(!nutritionUnavailable(old)||/^mext:\d{5}$/.test(old.source_ref??''))){
+   nutrition={...(old.name_ja?{name_ja:old.name_ja}:{}),calories:old.calories,protein_g:old.protein_g,carbs_g:old.carbs_g,fat_g:old.fat_g,fibre_g:old.fibre_g,sugar_g:old.sugar_g,sodium_mg:old.sodium_mg,micronutrients:old.micronutrients,source_ref:old.source_ref,resolution:old.resolution??null,food_category:old.food_category ?? null,...storedRecordMetadata(old)};
    await traceNutritionReuse(item.name,nutrition,"unchanged",old.id);
   } else {
    const retained=counting?null:replaying&&region?.name===item.name?rescalePortionNutrition({...retainedNutrition(region),post_item_id:region.id},region.portion_grams,grams,region.portion_text,item.portion_text):region?.name===item.name?await resolvePortionNutrition(admin,postId!,region.id,item.name,grams,item.portion_text,signal):null;
-   if(retained&&(!nutritionUnavailable(retained)||itemAppName({...retained,name:item.name})!==null))nutrition=retained;
+   if(retained&&(!nutritionUnavailable(retained)||/^mext:\d{5}$/.test(retained.source_ref??'')||itemAppName({...retained,name:item.name})!==null))nutrition=retained;
    else {
-   const match=await matchFood(item.name,[potContext.caption,...potContext.corrections].join('\n'),signal,{approximate:true,allowVolume:drinkVolume(item.portion_text)!==null,portionText:item.portion_text,mealNames:potContext.names});
-   const volume=await resolveMatchedDrinkNutrition(admin,match.food,item.name,item.portion_text,grams,match.unavailable,signal);
+   const match=await matchFood(item.name,[potContext.caption,...potContext.corrections].join('\n'),signal,{approximate:true,allowVolume:drinkVolume(item.portion_text)!==null,portionText:item.portion_text,mealNames:potContext.names},foodSourceContext(author.author_locale,item.name_ja));
+   const volume=match.reference?.source==='mext'?null:await resolveMatchedDrinkNutrition(admin,match.food,item.name,item.portion_text,grams,match.unavailable,signal);
    if(volume){grams=volume.grams;item.portion_grams=volume.grams;item.portion_text=volume.portionText;}
-   const n=volume?.scaled??scaleNutrition(match.food,grams,match.unavailable);
-   nutrition={calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,resolution:match.resolution??null,micronutrients:n.micronutrients,source_ref:n.sourceRef,record_description:n.recordDescription,record_data_type:n.recordDataType,food_category:n.foodCategory ?? null};
+   const n=volume?.scaled??scaleFoodReference(match.reference??(match.food?{source:'usda',food:match.food}:null),grams,match.unavailable);
+   nutrition={...(author.author_locale==='ja'?{name_ja:readJapaneseName(item.name_ja)}:{}),calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,resolution:match.resolution??null,micronutrients:n.micronutrients,source_ref:n.sourceRef,record_description:n.recordDescription,record_data_type:n.recordDataType,food_category:n.foodCategory ?? null};
    }
   }
   // Exact user values survive with unknown nutrition when no declared mass exists.

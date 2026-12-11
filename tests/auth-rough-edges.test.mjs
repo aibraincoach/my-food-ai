@@ -23,5 +23,5 @@ test('sign-in distinguishes confirmation and rate limit but never leaks unknown 
 });
 test('sign-out and failed sign-in land on the one email screen',async()=>{await assert.rejects(actions().exports.signOut(),e=>e.url==='/welcome');const s=read('src/lib/auth/actions.ts');assert.match(s,/fail\("\/welcome"/);assert.match(read('src/app/(auth)/sign-in/page.tsx'),/<EmailSignInForm/);});
 test('signup has one stateful submission and no query error or secret persistence path',()=>{
- const page=read('src/app/(auth)/sign-up/page.tsx'),form=read('src/app/(auth)/_components/SignUpForm.tsx');assert.doesNotMatch(page,/searchParams|error\?/);assert.match(form,/startTransition\(\(\)=>submit\(data\)\)/);assert.match(form,/preventDefault/);assert.match(form,/method="post"/);assert.doesNotMatch(form,/\.reset\(|localStorage|sessionStorage|defaultValue=\{[^}]*password/);
+ const page=read('src/app/(auth)/sign-up/page.tsx'),form=read('src/app/(auth)/_components/SignUpForm.tsx');assert.doesNotMatch(page,/error\?/);assert.match(page,/searchParams:Promise<\{returnTo\?:string\}>/);assert.match(form,/startTransition\(\(\)=>submit\(data\)\)/);assert.match(form,/preventDefault/);assert.match(form,/method="post"/);assert.doesNotMatch(form,/\.reset\(|localStorage|sessionStorage|defaultValue=\{[^}]*password/);
 });

@@ -1,3 +1,4 @@
+import * as sharedReturn from '../src/lib/auth/shared-return.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import{readFileSync}from'node:fs';import vm from'node:vm';import ts from'typescript';import{createTranslator}from'next-intl';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const nodes=async tree=>{tree=await tree;if(!tree)return[];if(Array.isArray(tree))return(await Promise.all(tree.map(nodes))).flat();return typeof tree==='object'?[tree,...await nodes(tree.props?.children)]:[];};
@@ -6,6 +7,7 @@ for(const locale of['en','ja'])test(locale+' Sign in renders the working email f
  const messages=JSON.parse(read('messages/'+locale+'.json'));let requests=0;
  const jsx=(type,props)=>typeof type==='function'?type(props):({type,props});
  const dependencies={
+  '@/lib/auth/shared-return':sharedReturn,
   'react/jsx-runtime':{jsx,jsxs:jsx},react:{Suspense:({children})=>children},
   'next-intl/server':{getTranslations:async namespace=>createTranslator({locale,namespace,messages,onError:e=>{throw e;},getMessageFallback:({error})=>{throw error;}})},
   'next/server':{connection:async()=>{}},'next/link':{default:props=>({type:'a',props})},

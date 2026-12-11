@@ -1,3 +1,5 @@
+import {publishAuthoredPost} from './author-locale';
+import type {Locale} from '@/i18n/locales';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
 import type {ApiMessageCode} from '@/i18n/api-codes';
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -13,8 +15,8 @@ export function validUploadShots(value: unknown): value is UploadShot[] {
     return hash >= -(BigInt(1) << BigInt(63)) && hash < (BigInt(1) << BigInt(63));
   });
 }
-export async function publishUpload(db: SupabaseClient, userId: string, operationId: string) {
-  const { data, error } = await db.rpc("publish_uploaded_post", { p_operation_id: operationId, p_user_id: userId });
+export async function publishUpload(db: SupabaseClient, userId: string, operationId: string,authorLocale:Locale) {
+  const { data, error } = await publishAuthoredPost(db,'upload_publish',{p_operation_id:operationId,p_user_id:userId},authorLocale);
   if (error || typeof data !== "string") {
     const failure = new Error("The photo upload could not be completed. Your draft was kept; try again.");
     if (/expired/i.test(error?.message ?? "")) failure.name = "UploadExpiredError";
@@ -47,14 +49,14 @@ export class UploadReservationError extends CaptureFailureError {
  * No URL is signed when the RPC refuses an arbitrary/other-owner operation or
  * reports an already published tombstone. Existing URLs still expire normally.
  */
-export async function reserveUpload(admin: SupabaseClient, ownerDb: SupabaseClient, userId: string, input: ReservationInput): Promise<{ postId: string; published: boolean; uploads: SignedUpload[] }> {
+export async function reserveUpload(admin: SupabaseClient, ownerDb: SupabaseClient, userId: string, input: ReservationInput,authorLocale:Locale): Promise<{ postId: string; published: boolean; uploads: SignedUpload[] }> {
   const options = {
     p_operation_id: input.operationId, p_user_id: userId,
     p_caption: input.caption, p_eaten_at: input.eatenAt,
     p_shots: input.shots, p_location: input.location,
     p_save_as_meal: input.saveAsMeal, p_render_zone: input.renderZone,
   };
-  const { data, error } = await admin.rpc("reserve_post_upload_with_audience", { ...options, p_not_eaten_positions: input.notEatenPositions, p_audience: input.audience ?? null });
+  const { data, error } = await publishAuthoredPost(admin,'upload_reserve',{...options,p_not_eaten_positions:input.notEatenPositions,p_audience:input.audience??null},authorLocale);
   if (error || !data || data.id !== input.operationId || typeof data.published !== "boolean") {
     const expired = /expired/i.test(error?.message ?? "");
     throw new UploadReservationError(expired ? 410 : 409, expired ? "uploadExpired" : "route_efbf3451e49b");

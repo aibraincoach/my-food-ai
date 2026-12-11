@@ -33,7 +33,9 @@ export function sharingGraph({runtime='Edge',environment={},failure=null,rpcStat
  const capability=load('src/lib/sharing/capability.ts',{'server-only':{},'./link-crypto':crypt,'./diagnostics':diagnostics});
  const read=load('src/lib/sharing/link-read.ts',{'server-only':{},'@/lib/cancellation':cancellation,'@/lib/supabase/admin':admin,'./capability':capability,'./diagnostics':diagnostics});
  const forbidden=()=>{throw Error('Capability middleware must not construct Auth or read account data');};
+ const sharedReturn=load('src/lib/auth/shared-return.ts',{});
  const middleware=load('src/middleware.ts',{
+  '@/lib/auth/shared-return':sharedReturn,
   '@/lib/cancellation':cancellation,'@/lib/sharing/link-read':read,'@/lib/sharing/capability':capability,
   '@/lib/auth/person-status':{personStatusResponse:forbidden},
   '@/i18n/locales':{isLocale:()=>false},'@/lib/auth/verified-cookie':{verifiedUserCookie:forbidden},

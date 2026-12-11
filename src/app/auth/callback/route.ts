@@ -1,3 +1,4 @@
+import {sharedReturnTo,withSharedReturn} from '@/lib/auth/shared-return';
 import {getTranslations} from 'next-intl/server';
 import {resolveLocale} from '@/i18n/locales';
 import {createAdminClient} from "@/lib/supabase/admin";
@@ -10,6 +11,7 @@ import { createServerClient } from "@supabase/ssr";
 export async function GET(request: NextRequest) {
   const url = request.nextUrl.clone();
   const code = url.searchParams.get("code");
+  const returnTo=sharedReturnTo(url.searchParams.get("returnTo"));
   if (code) {
     const cookieStore: { name: string; value: string; options?: object }[] = [];
     const supabase = createServerClient(
@@ -31,7 +33,7 @@ export async function GET(request: NextRequest) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (error) {
       return NextResponse.redirect(
-        new URL(`/welcome?error=${encodeURIComponent("Sign-in failed. Try again.")}`, request.url)
+        new URL(withSharedReturn(`/welcome?error=${encodeURIComponent("Sign-in failed. Try again.")}`,returnTo), request.url)
       );
     }
     let destination='/';
@@ -55,7 +57,7 @@ export async function GET(request: NextRequest) {
         destination='/join';
       }else{
       const profile=await ensureInitialProfile(createAdminClient(),user.id,handle);
-      if(profile.created)destination='/first-meal';
+      destination=returnTo??(profile.created?'/first-meal':'/');
       }
     }catch(error){
       // Once identity is verified, retain the exchanged session and recover the
@@ -68,6 +70,7 @@ export async function GET(request: NextRequest) {
         ? '/choose-handle?handle='+encodeURIComponent(handle)+'&error='+encodeURIComponent(t(firstHandleFailureKey(error instanceof InitialProfileFailure?error.message:'')))
         : '/welcome?error='+encodeURIComponent(t('signinFailure'));
     }
+    if(destination.startsWith('/choose-handle?')||destination.startsWith('/welcome?'))destination=withSharedReturn(destination,returnTo);
     const response = NextResponse.redirect(new URL(destination, request.url));
     // A pending join must positively verify its expected identity before any
     // exchanged Auth cookies can replace the browser's original meal session.
@@ -82,5 +85,5 @@ export async function GET(request: NextRequest) {
   const message = url.searchParams.get("error") === "access_denied"
     ? "Sign-in was cancelled."
     : "Sign-in failed. Try again.";
-  return NextResponse.redirect(new URL(`/welcome?error=${encodeURIComponent(message)}`, request.url));
+  return NextResponse.redirect(new URL(withSharedReturn(`/welcome?error=${encodeURIComponent(message)}`,returnTo), request.url));
 }

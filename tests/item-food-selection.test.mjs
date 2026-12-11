@@ -19,7 +19,7 @@ test('selected FDC identity wins over first/ranked food and client nutrient forg
       assert.equal(table, 'fdc_cache');
       return { select: () => ({ eq: (_column, query) => {
         assert.ok(['fdc-search-v4:rice'].includes(query));
-        return { maybeSingle: async () => ({ data: { response: fixtureCache({kind:'fdc-search-v3',query:'rice',payload:{foods}}) }, error: null }) };
+        return { maybeSingle: async () => ({ data: {fetched_at:new Date().toISOString(), response: fixtureCache({kind:'fdc-search-v3',query:'rice',payload:{foods}}) }, error: null }) };
       } }) };
     },
     rpc: async (name, args) => {
