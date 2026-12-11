@@ -14,7 +14,7 @@ export default function DesktopWorkspace({children,detail,width=500}:{children:R
   const backdropStart=useRef(false);
   const router=useRouter(), params=useSearchParams();
   const root=useRef<HTMLDivElement>(null);
-  const selected=params.get('post');
+  const selected=params?.get('post')??null;
   const [focused,setFocused]=useState<string|null>(selected);
   const [outlined,setOutlined]=useState(false);
   // Pending selection paints before the server navigation completes.

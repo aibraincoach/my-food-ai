@@ -12,6 +12,6 @@ export default function DiagnosticsRecorder(){
     document.addEventListener('visibilitychange',visibility);
     return()=>document.removeEventListener('visibilitychange',visibility);
   },[]);
-  useEffect(()=>{void record('screen',screenForPath(pathname));},[pathname]);
+  useEffect(()=>{if(pathname)void record('screen',screenForPath(pathname));},[pathname]);
   return null;
 }
