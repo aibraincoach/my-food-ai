@@ -102,12 +102,11 @@ export async function correctMeal(identity: AgentIdentity, id: unknown, text: un
   return { id: postId, comment: data, status: 'queued' };
 }
 export async function callTool(identity: AgentIdentity, name: unknown, args: AgentArgs,authorLocale:Locale='en') {
-  requireAgentWrite(identity);
   switch (name) {
-    case 'log_meal': return logMeal(identity,args,createAdminClient(),authorLocale);
+    case 'log_meal': requireAgentWrite(identity); return logMeal(identity,args,createAdminClient(),authorLocale);
     case 'list_meals': return listMeals(identity, args);
     case 'get_meal': return getMeal(identity, args.id);
-    case 'correct_meal': return correctMeal(identity, args.id, args.text);
+    case 'correct_meal': requireAgentWrite(identity); return correctMeal(identity, args.id, args.text);
     default: throw new AgentError("route_31ddb0abd2ff");
   }
 }

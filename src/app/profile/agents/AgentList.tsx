@@ -32,7 +32,7 @@ export default function AgentList({ tokens,asOf }: { tokens: AgentListToken[];as
         {token.revoked_at&&<span className="text-[12px] text-muted">{t('revoked',{date:stamp(token.revoked_at,true)})}</span>}</span><Icon name="chevron-right" size={18}/>
       </button>)}</div>
     </div>
-    {selected && <RevokeSheet id={selected.id} name={selected.name} isLink={selected.access_kind==='link'} open onClose={() => setSelected(null)} onRevoked={() => { setSelected(null); setToast(true); router.refresh(); }} />}
+    {selected && <RevokeSheet id={selected.id} name={selected.name} isLink={selected.access_kind==='link'} open onClose={() => setSelected(null)} onRevoked={() => { setToast(selected.access_kind!=='link'); setSelected(null); router.refresh(); }} />}
     {toast && <div role="status" className="fixed inset-x-6 bottom-6 mx-auto flex h-[52px] max-w-phone items-center justify-center rounded-[14px] bg-text text-surface">{t('tokenRevoked')}</div>}
   </main>;
 }

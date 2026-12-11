@@ -1,9 +1,9 @@
 begin;
+set local lock_timeout='1s';set local statement_timeout='5s';
 drop trigger set_agent_link_expiry on public.agent_tokens;
 drop function public.set_agent_link_expiry();
 alter table public.agent_tokens drop constraint agent_token_expiry_kind;
 alter table public.agent_tokens drop column expires_at,drop column access_kind;
-set local lock_timeout='1s';set local statement_timeout='5s';
 lock table public.agent_tokens in access exclusive mode;
 do $guard$begin if exists(select 1 from public.agent_tokens where mode='read_only'and revoked_at is null)then raise exception 'Revoke live read-only keys before rollback'using errcode='55000';end if;end $guard$;
 create or replace function public.agent_log_meal(p_user_id uuid,p_token_id uuid,p_caption text,p_eaten_at timestamptz) returns uuid

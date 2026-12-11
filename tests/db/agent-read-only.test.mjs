@@ -40,7 +40,7 @@ test('actual RO/RW SQL operation matrix keeps full correction DTO and immutable 
  begin perform public.agent_correct_meal(f.u,f.rw,f.foreign_p,'Foreign meal');raise exception 'Foreign meal allowed';exception when insufficient_privilege then null;end;
  begin perform public.agent_correct_meal(f.foreign_u,f.rw,f.p,'Foreign');raise exception 'Foreign token owner allowed';exception when sqlstate'PT401' then null;end;
  update public.agent_tokens set revoked_at=now()where id=f.rw;
- if public.agent_hit(f.rw,60)then raise exception 'Revoked token read allowed';end if;
+ begin perform public.agent_hit(f.rw,60);raise exception 'Revoked token read allowed';exception when sqlstate'PT401'then null;end;
  begin perform public.agent_correct_meal(f.u,f.rw,f.p,'Revoked');raise exception 'Revoked correction allowed';exception when sqlstate'PT401' then null;end;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',f.u,'role','authenticated')::text,true);
  execute 'set local role authenticated';
@@ -73,4 +73,21 @@ test('rollback waits for a pendingRO insert and refuses it after commit',async()
   let waited=false;for(let i=0;i<8;i++){if(run("select exists(select 1 from pg_stat_activity where application_name='mfa1187_rollback'and wait_event_type='Lock');").stdout.trim()==='t'){waited=true;break;}await new Promise(resolve=>setTimeout(resolve,25));}assert.equal(waited,true,'Actual rollback must wait on pending token insert');
   release=writerDone;writer.stdin.end('commit;\n');await release;const result=await rolled;assert.notEqual(result.code,0);assert.match(result.error,/Revoke live read-only keys before rollback/);assert.equal(run(`select mode from public.agent_tokens where id='${token}';`).stdout.trim(),'read_only');
  }finally{if(!release){if(writer.exitCode===null)writer.stdin.end('rollback;\n');await writerDone;}clearTimeout(writerTimer);if(rolled)await rolled;run(`delete from auth.users where id='${u}';`);}
+});
+
+test('real link expiry is30days, tokens have none, expired and revoked locked hits refuse401',()=>{
+ const u=randomUUID(),live=randomUUID(),expired=randomUUID(),ordinary=randomUUID();
+ run(`begin;insert into auth.users(id)values('${u}');
+ insert into public.agent_tokens(id,user_id,name,token_hash,token_last4,mode,access_kind,created_at)values
+ ('${live}','${u}','Live link','${randomUUID()}','link','read_only','link',now()),
+ ('${expired}','${u}','Expired link','${randomUUID()}','old0','read_only','link',now()-interval '31 days'),
+ ('${ordinary}','${u}','Old token','${randomUUID()}','tok0','read_only','token',now()-interval '1000 days');
+ do $expiry_test$begin
+ if not exists(select 1 from public.agent_tokens where id='${live}'and expires_at-created_at=interval '720 hours')then raise exception 'Link expiry differs from30days';end if;
+ if exists(select 1 from public.agent_tokens where id='${ordinary}'and expires_at is not null)then raise exception 'Token acquired expiry';end if;
+ if public.agent_hit('${ordinary}',60,1)is distinct from true then raise exception 'Old token refused';end if;
+ begin perform public.agent_hit('${expired}',60,1);raise exception 'Expired link accepted';exception when sqlstate 'PT401' then null;end;
+ update public.agent_tokens set revoked_at=now()where id='${live}';
+ begin perform public.agent_hit('${live}',60,1);raise exception 'Revoked link accepted';exception when sqlstate 'PT401' then null;end;
+ end $expiry_test$;rollback;`);
 });

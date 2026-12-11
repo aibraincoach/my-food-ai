@@ -92,7 +92,7 @@ test('every tool example equals the normalized request and response captured fro
  assert.doesNotMatch(JSON.stringify(examples),/mfa_live_[A-Za-z0-9]{8,}/);
 });
 test('the reference tracks protocol version, every implemented method, and response statuses',()=>{
- const route=read('../src/app/mcp/route.ts'),connection=section(guide(),'Connection');
+ const route=read('../src/lib/agents/mcp.ts')+'\n'+read('../src/app/mcp/route.ts'),connection=section(guide(),'Connection');
  const version=route.match(/protocolVersion:\s*'([^']+)'/);assert.ok(version);assert.ok(connection.includes(version[1]));
  for(const match of route.matchAll(/case\s+'([^']+)'/g))assert.ok(connection.includes(match[1]),'Missing MCP method '+match[1]);
  const deletion=route.slice(route.indexOf('export async function DELETE'));
@@ -102,8 +102,8 @@ test('the reference tracks protocol version, every implemented method, and respo
  for(const status of Object.values(AGENT_SUCCESS))assert.ok(http.includes('HTTP '+status));
  for(const path of apiFiles)for(const match of read(path).matchAll(/status:\s*(\d+)/g))assert.ok(http.includes('HTTP '+match[1]),path+' undocumented status '+match[1]);
 });
-test('guide documents the three supported access combinations and unchanged UI creation without promising a picker',()=>{
- const text=guide(),ja=read('../docs/agents.ja.md');for(const phrase of ['Read-write key with a Bearer header','Read-only key with a Bearer header','Read-only key in an address','/agent/<key>/meals','403','Treat an address key as a password','Revoke either kind','Profile remain read-write'])assert.ok(text.includes(phrase),phrase);
+test('guide documents the three supported access combinations and the drawn creation picker',()=>{
+ const text=guide(),ja=read('../docs/agents.ja.md');for(const phrase of ['Read-write key with a Bearer header','Read-only key with a Bearer header','Read-only key in an address','/agent/<key>/meals','403','Treat an address key as a password','Revoke either kind','30 days','/mcp/k/<key>'])assert.ok(text.includes(phrase),phrase);
  for(const phrase of ['読み書きキー','読み取り専用キー','Bearer','/agent/<key>/meals','403','パスワード','無効化'])assert.ok(ja.includes(phrase),phrase);assert.equal(text.includes('There are no read-only tokens.'),false);
 });
 test('new access-mode errors are explicitly documented with their existing EN/JA catalog entries and statuses',()=>{

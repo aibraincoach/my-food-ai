@@ -10,11 +10,11 @@ characters are stored. The public guide never includes a token.
 
 ### Access modes
 
-- Read-write key with a Bearer header: read, post and correct meals. Existing keys and keys created in Profile remain read-write.
+- Read-write key with a Bearer header: read, post and correct meals. Existing keys retain read-write access.
 - Read-only key with a Bearer header: read meals. Posting or correcting returns 403.
 - Read-only key in an address: use GET `/agent/<key>/meals` or GET `/agent/<key>/meals/<id>`. The list supports the same `from`, `to` and `limit` as the header API. A read-write key in an address is refused with 403. Address writes are always refused.
 
-Read-only keys are created through the authenticated server integration; the current Profile creation form still creates read-write keys. Revoke either kind from Profile → Agents. Revocation stops subsequent calls immediately. The same 60-call-per-minute key limit applies to address and Bearer reads.
+Profile offers read-and-write tokens, read-only tokens and read-only links. Tokens last until revoked; links expire in 30 days. Paste the shown-once `/mcp/k/<key>` link into ChatGPT as its server address, without a Bearer header. Expired and revoked links return401. Revoke either kind from Profile → Agents. Revocation stops subsequent calls immediately. The same 60-call-per-minute key limit applies to address and Bearer reads.
 
 Treat an address key as a password: anyone with the address can read your meals until you revoke the key. Do not share the address publicly. Responses use no-store, noindex and no-referrer. The app redacts secret paths in errors and never records the key in agent activity or analytics. Hosting-provider request logs can still retain the address; those logs are outside the app and accessible to authorized project members.
 

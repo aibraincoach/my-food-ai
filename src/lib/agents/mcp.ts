@@ -1,7 +1,7 @@
 import {requestAuthorLocale} from '@/lib/posts/author-locale';
 import {machineMessage} from '@/i18n/machine-messages';
 import { readAgentText } from '@/lib/agents/request-body';
-import { authenticateBearer, agentErrorResponse, AgentError, requireAgentWrite, type AgentIdentity, AGENT_RESPONSE_HEADERS } from '@/lib/agents/tokens';
+import { authenticateBearer, agentErrorResponse, AgentError, requireAgentWrite, type AgentIdentity, AGENT_RESPONSE_HEADERS,redactAgentSecrets } from '@/lib/agents/tokens';
 import { AGENT_TOOLS } from '@/lib/agents/mcp-tools';
 import { callTool, type AgentArgs } from '@/lib/agents/ops';
 import { kickoffAgentWork } from '@/lib/agents/kickoff';
@@ -12,7 +12,7 @@ export async function mcpPost(request: Request,authenticate:(request:Request,cal
     let body: unknown;
     try { body = JSON.parse(raw); } catch {
       await authenticate(request);
-      return Response.json(rpcError(null, -32700, machineMessage("route_65837ce7a4be")));
+      return Response.json(rpcError(null, -32700, machineMessage("route_65837ce7a4be")),{headers:AGENT_RESPONSE_HEADERS});
     }
     const batch = Array.isArray(body);
     const requests: unknown[] = Array.isArray(body) ? body : [body];
@@ -23,14 +23,14 @@ export async function mcpPost(request: Request,authenticate:(request:Request,cal
       const rpc=entry as {method?:unknown;params?:{name?:unknown}};
       if(rpc.method==='tools/call'&&(rpc.params?.name==='log_meal'||rpc.params?.name==='correct_meal'))requireAgentWrite(identity);
     }
-    if (!requests.length) return Response.json(rpcError(null, -32600, machineMessage("route_97b1d0e9352f")));
+    if (!requests.length) return Response.json(rpcError(null, -32600, machineMessage("route_97b1d0e9352f")),{headers:AGENT_RESPONSE_HEADERS});
     let work = false;
     const responses = [];
     for (const entry of requests) {
       const rpc = entry as { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: unknown } | null;
       if (!rpc || typeof rpc !== 'object' || rpc.jsonrpc !== '2.0' || typeof rpc.method !== 'string' ||
         (rpc.id !== undefined && rpc.id !== null && typeof rpc.id !== 'number' && typeof rpc.id !== 'string')) {
-        responses.push(rpcError(null, -32600, machineMessage("route_97b1d0e9352f"))); continue;
+        responses.push(rpcError(null, -32600, machineMessage("route_97b1d0e9352f")),{headers:AGENT_RESPONSE_HEADERS}); continue;
       }
       const notification = !Object.hasOwn(rpc, 'id');
       const params = rpc.params;
@@ -50,7 +50,7 @@ export async function mcpPost(request: Request,authenticate:(request:Request,cal
             work ||= name === 'log_meal' || name === 'correct_meal';
             result = { content: [{ type: 'text', text: JSON.stringify(data) }] };
           } catch (failure) {
-            result = { content: [{ type: 'text', text: failure instanceof AgentError ? failure.message : machineMessage("route_91d213c5adb6") }], isError: true };
+            result = { content: [{ type: 'text', text: failure instanceof AgentError ? redactAgentSecrets(failure.message) : machineMessage("route_91d213c5adb6") }], isError: true };
           }
           break;
         }
