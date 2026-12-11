@@ -7,7 +7,8 @@ import {retainedDrinkVolume} from '../../src/lib/intake/drink-volume';
 type Row=Record<string,unknown>;
 export type Meal={missingNutrition?:boolean;post:Row;items:{item:Row;nutrition:Row;cache:Row|null}[];comments:Row[];intake:Row[]};
 export type Change={id:string;grams:number;before:Row;after:Row};
-export type Plan={version:1;meals:{before:Meal;changes:Change[];drinks:Row[]}[];excluded:Record<string,number>};
+export type Page={after:string|null;limit:number;selected:number;nextCursor:string|null;complete:boolean};
+export type Plan={page?:Page;version:1;meals:{before:Meal;changes:Change[];drinks:Row[]}[];excluded:Record<string,number>};
 const omitted=(value:unknown)=>value===undefined||typeof value==='function'||typeof value==='symbol';
 export function canonical(value:unknown):string {
  if(Array.isArray(value))return '['+Array.from(value,v=>omitted(v)?'null':canonical(v)).join(',')+']';
@@ -75,7 +76,38 @@ export function planRecompute(meals:Meal[]):Plan{
 }
 const literal=(value:unknown)=>"'"+JSON.stringify(value).replaceAll("'","''")+"'::jsonb";
 export const snapshotExpression=(post='p')=>`jsonb_build_object('missingNutrition',exists(select 1 from public.current_post_items i left join public.item_nutrition n on n.post_item_id=i.id where i.post_id=${post}.id and n.post_item_id is null),'post',to_jsonb(${post}),'items',coalesce((select jsonb_agg(jsonb_build_object('item',to_jsonb(i),'nutrition',to_jsonb(n),'cache',c.response) order by i.id) from public.current_post_items i left join public.item_nutrition n on n.post_item_id=i.id left join public.fdc_cache c on c.query='fdc-detail-v2:'||n.source_ref where i.post_id=${post}.id),'[]'::jsonb),'comments',coalesce((select jsonb_agg(to_jsonb(c) order by c.id) from public.post_comments c where c.post_id=${post}.id),'[]'::jsonb),'intake',coalesce((select jsonb_agg(to_jsonb(l) order by l.id) from public.intake_logs l where l.post_id=${post}.id),'[]'::jsonb))`;
-export const countSql=`begin isolation level repeatable read read only;set local statement_timeout='15s';select jsonb_build_object('readyMealCount',(select count(*) from public.posts where status='ready' and deleted_at is null),'meals',coalesce((select jsonb_agg(m) from(select ${snapshotExpression()} m from public.posts p where p.status='ready' and p.deleted_at is null and(select count(*) from public.posts where status='ready' and deleted_at is null)<=500 order by p.id limit 501)q),'[]'::jsonb));commit;`;
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export function pageSelection(after:string|null=null,limit=500){
+ if(after!==null&&!uuid.test(after)||!Number.isInteger(limit)||limit<1||limit>500)throw Error('INVALID_PAGE');
+ return {after,limit};
+}
+export function countPageSql(after:string|null=null,limit=500):string{
+ pageSelection(after,limit);
+ return `begin isolation level repeatable read read only;set local statement_timeout='15s';select jsonb_build_object('readyMealCount',(select count(*) from public.posts where status='ready' and deleted_at is null),'meals',coalesce((select jsonb_agg(m order by id) from(select p.id,${snapshotExpression()} m from public.posts p where p.status='ready' and p.deleted_at is null ${after===null?'':"and p.id>'"+after+"'::uuid"} order by p.id limit ${limit})q),'[]'::jsonb));commit;`;
+}
+export const countSql=countPageSql();
+export function pageReceipt(meals:Meal[],after:string|null=null,limit=500):Page{
+ pageSelection(after,limit);
+ if(!Array.isArray(meals)||meals.length>limit)throw Error('INVALID_PAGE_RESPONSE');
+ let previous=after;
+ for(const meal of meals){const id=meal.post.id;if(typeof id!=='string'||!uuid.test(id)||previous!==null&&id<=previous)throw Error('INVALID_PAGE_RESPONSE');previous=id;}
+ return {after,limit,selected:meals.length,nextCursor:previous,complete:meals.length<limit};
+}
+export function summarizePages(pages:{plan:Plan;result:{phase:string;committed:boolean;planSha256:string;page?:Page}}[]){
+ let cursor:string|null=null,complete=false,selected=0,meals=0,items=0;
+ const excluded:Record<string,number>={};
+ for(const {plan,result}of pages){
+  const page=plan.page;
+  if(complete||!page||!result.page||page.after!==cursor||!result.committed||result.phase!=='apply'||result.planSha256!==digest(plan)||digest(result.page)!==digest(page))throw Error('INVALID_PAGE_CHAIN');
+  pageSelection(page.after,page.limit);
+  if(!Number.isInteger(page.selected)||page.selected<0||page.selected>page.limit||page.complete!==(page.selected<page.limit)||page.selected===0&&page.nextCursor!==cursor||page.selected>0&&(typeof page.nextCursor!=='string'||!uuid.test(page.nextCursor)||cursor!==null&&page.nextCursor<=cursor))throw Error('INVALID_PAGE_CHAIN');
+  selected+=page.selected;meals+=plan.meals.length;items+=plan.meals.reduce((n,m)=>n+m.changes.length,0);
+  for(const[k,v]of Object.entries(plan.excluded))excluded[k]=(excluded[k]??0)+v;
+  cursor=page.nextCursor;complete=page.complete;
+ }
+ return {pages:pages.length,selected,meals,items,excluded,nextCursor:cursor,complete};
+}
+
 const dayTotalsSql=(data:string)=>`with days as(select distinct p.user_id,p.render_time_zone zone,(p.eaten_at at time zone p.render_time_zone)::date as meal_day from public.posts p join jsonb_array_elements(${data})m on p.id=(m#>>'{before,post,id}')::uuid) select coalesce(jsonb_agg(jsonb_build_object('owner',d.user_id,'zone',d.zone,'day',d.meal_day,'storedNutrition',(select jsonb_object_agg(k,jsonb_build_object('knownSum',total,'unknownRows',unknowns)) from(select k,sum((to_jsonb(n)->>k)::numeric) total,count(*)filter(where to_jsonb(n)->>k is null) unknowns from public.posts p join public.current_post_items i on i.post_id=p.id join public.item_nutrition n on n.post_item_id=i.id cross join unnest(array['calories','protein_g','carbs_g','fat_g','fibre_g','sugar_g','sodium_mg']) k where p.user_id=d.user_id and p.status='ready' and p.deleted_at is null and(p.eaten_at at time zone d.zone)::date=d.meal_day group by k)q),'intake',(select jsonb_build_object('waterMl',sum(case when l.kind='water' then coalesce(l.ml,l.amount) when l.kind='caffeine' then l.ml else 0 end),'caffeineMg',sum(case when l.kind='caffeine' then l.amount else 0 end),'alcoholG',sum(case when l.kind='alcohol' then l.amount else 0 end),'unknownAmounts',count(*)filter(where l.amount is null)) from public.intake_logs l where l.user_id=d.user_id and(l.post_id is null or exists(select 1 from public.posts visible where visible.id=l.post_id and visible.deleted_at is null and visible.status='ready')) and(l.logged_at at time zone d.zone)::date=d.meal_day))), '[]'::jsonb) from days d`;
 
 export function mutationSql(plan:Plan,restore=false):string{

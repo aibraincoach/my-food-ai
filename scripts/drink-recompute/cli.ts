@@ -1,7 +1,7 @@
 import {spawnSync} from 'node:child_process';
 import {mkdirSync,writeFileSync,readFileSync,lstatSync} from 'node:fs';
 import {isAbsolute,join,resolve} from 'node:path';
-import {planRecompute,digest,countSql,mutationSql,type Plan,type Meal} from './service';
+import {planRecompute,digest,countPageSql,pageReceipt,mutationSql,type Plan,type Meal} from './service';
 
 const [mode,input,approval,output]=process.argv.slice(2);
 if(!['count','apply','restore'].includes(mode)||!input||(mode!=='count'&&(!approval||!output))){
@@ -25,7 +25,7 @@ const write=(name:string,value:string)=>{
 };
 const failureCodes=new Set([
  'EXPLICIT_DATABASE_CUSTODY_REQUIRED','PRIVATE_PLAN_REQUIRED','APPROVAL_HASH_MISMATCH',
- 'CHANGE_LIMIT','MEAL_LIMIT','MEAL_LIMIT_SCOPE_REQUIRED','INVALID_NUTRITION',
+ 'CHANGE_LIMIT','MEAL_LIMIT','MEAL_LIMIT_SCOPE_REQUIRED','INVALID_NUTRITION','INTAKE_MEMBERSHIP_CHANGED','INVALID_PAGE','INVALID_PAGE_RESPONSE',
  'INVALID_PLAN','INVALID_PLAN_JSON','INVALID_CANONICAL_VALUE','SQL_DELIMITER_COLLISION',
  'DATABASE_OPERATION_FAILED','TRANSPORT_START_FAILED','INVALID_DATABASE_RESPONSE','OUTPUT_WRITE_FAILED',
 ]);
@@ -59,18 +59,20 @@ function query(sql:string):unknown{
 }
 try{
  if(mode==='count'){
-  const observed=query(countSql) as {readyMealCount:number;meals:Meal[]};
-  write('count.private.json',JSON.stringify({readyMealCount:observed.readyMealCount,limit:500}));
-  if(observed.readyMealCount>500)throw Error('MEAL_LIMIT_SCOPE_REQUIRED');
+  const after=approval&&approval!=='-'?approval:null;
+  const limit=output===undefined?500:Number(output);
+  const observed=query(countPageSql(after,limit)) as {readyMealCount:number;meals:Meal[]};
   const meals=observed.meals;
-  const plan=planRecompute(meals);const sha=digest(plan);
+  const page=pageReceipt(meals,after,limit);
+  write('count.private.json',JSON.stringify({readyMealCount:observed.readyMealCount,page}));
+  const plan=planRecompute(meals);plan.page=page;const sha=digest(plan);
   write('plan.private.json',JSON.stringify(plan));
   const changes=plan.meals.flatMap(m=>m.changes);
   const table=plan.meals.flatMap(m=>m.changes.map(c=>({item:c.id,name:m.before.items.find(r=>r.item.id===c.id)!.item.name,gramsBefore:m.before.items.find(r=>r.item.id===c.id)!.item.portion_grams,gramsAfter:c.grams,before:c.before,after:c.after,energyDelta:c.after.calories==null||c.before.calories==null?null:Math.abs(Number(c.after.calories)-Number(c.before.calories))})));
   const largest=[...table].sort((a,b)=>(b.energyDelta??-1)-(a.energyDelta??-1)).slice(0,5);
   const samples=[...new Set([/espresso/i,/coffee/i,/cola/i,/wine|beer|whisk|rum|vodka|cocktail/i].flatMap(pattern=>table.filter(r=>pattern.test(String(r.name))).slice(0,1)).concat(largest))].slice(0,5);
-  write('report.private.json',JSON.stringify({sha,meals:plan.meals.length,items:changes.length,excluded:plan.excluded,largest,samples,allChanges:table},null,2));
-  console.log(JSON.stringify({phase:'COUNT_ONLY',planSha256:sha,meals:plan.meals.length,items:changes.length,report:'report.private.json'}));
+  write('report.private.json',JSON.stringify({sha,page,readyMealCount:observed.readyMealCount,meals:plan.meals.length,items:changes.length,excluded:plan.excluded,largest,samples,allChanges:table},null,2));
+  console.log(JSON.stringify({phase:'COUNT_ONLY',planSha256:sha,page,meals:plan.meals.length,items:changes.length,report:'report.private.json'}));
  }else{
   let contents:string;
   try{
@@ -82,10 +84,11 @@ try{
   try{plan=JSON.parse(contents) as Plan;}
   catch{throw Error('INVALID_PLAN_JSON');}
   if(digest(plan)!==approval)throw Error('APPROVAL_HASH_MISMATCH');
+  write('plan.private.json',contents);
   const readback=query(mutationSql(plan,mode==='restore'));
   write('readback.private.json',JSON.stringify(readback));
-  write('RESULT.json',JSON.stringify({phase:mode,planSha256:approval,committed:true,meals:plan.meals.length}));
-  console.log(JSON.stringify({phase:mode,committed:true,meals:plan.meals.length}));
+  write('RESULT.json',JSON.stringify({phase:mode,planSha256:approval,committed:true,meals:plan.meals.length,page:plan.page}));
+  console.log(JSON.stringify({phase:mode,committed:true,meals:plan.meals.length,page:plan.page}));
  }
 }catch(error){
  const code=failureCode(error);
