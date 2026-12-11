@@ -134,3 +134,16 @@ quantities can be restored. Migration 0131 composes with the existing 0125 write
 preserving their source references, record metadata and hidden Japanese-name facts.
 The existing classifier,
 EN/JA real-table corpus, and rejection of unknown forms remain the contract.
+
+### Public official-example projection (#1583, 0133)
+
+Migration 0133 has one source_ref site inside read_public_meals: its JSON
+projection passes an existing unknown-cocktail or unreadable-wine marker
+through unchanged, and emits null for other supplier references. This is a
+reader, not an item_nutrition INSERT/UPDATE, constructor or provenance rewrite.
+The reviewed inventory adds only that one SQL line/hash. The existing
+unknown-cocktail and unreadable-wine forms remain in the EN/JA real-table
+corpus; a named legacy bare unreadable-wine read is added because this
+projection explicitly accepts it as well as the colon/detail form. The
+classifier already accepts it through parseUnavailable. No new writer form,
+classifier change, nutrition value or unknown-form exception is introduced.

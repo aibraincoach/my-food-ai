@@ -96,6 +96,11 @@
       "key": null
     },
     {
+      "form": "unreadable wine legacy bare read",
+      "ref": "unavailable:wine_label_unreadable",
+      "key": null
+    },
+    {
       "form": "unknown cocktail personal name",
       "ref": "unavailable:unknown_cocktail:謎:  ABC cocktail",
       "key": null
@@ -539,6 +544,11 @@
         "file": "supabase/migrations/0131_leftovers_snapshot.sql",
         "sourceRefLines": 6,
         "sha256": "0ff41a4ad60e49811d31353da63f2b41d4f9e287690ee8cc17167c3f5444445d"
+      },
+      {
+        "file": "supabase/migrations/0133_official_examples.sql",
+        "sourceRefLines": 1,
+        "sha256": "b0f136347351ec999c9c8dec07cab8c0ebc19db1ea36da985db207dca0aaac6c"
       },
       {
         "file": "scripts/numbers/02-inventory.sql",
