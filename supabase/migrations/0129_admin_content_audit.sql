@@ -61,7 +61,7 @@ begin
  perform public.require_admin_actor(p_actor);
  if p_surface not in('person','feed','meal','comments','photo','people','trace','errors','overview','reports')then raise exception 'Unavailable'using errcode='22023';end if;
  if p_surface in('meal','comments','photo','trace')or(p_surface='reports'and p_object is not null)then
-  select user_id into p_target from public.posts where id=p_object and deleted_at is null;
+  select user_id into p_target from public.posts where id=p_object and (p_surface='reports' or deleted_at is null);
  end if;
  if p_surface in('person','feed','meal','comments','photo','trace')and(p_target is null or not exists(select 1 from public.profiles where id=p_target))then raise exception 'Unavailable'using errcode='42501';end if;
  insert into public.admin_content_audit(actor_id,actor_kind,target_id,surface,action,object_id)values(p_actor,'user',p_target,p_surface,'view',p_object);

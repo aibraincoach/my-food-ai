@@ -2,7 +2,7 @@
 begin;
 set local lock_timeout='1s';set local statement_timeout='5s';
 do $test$
-declare own uuid:=gen_random_uuid();adm uuid:=gen_random_uuid();person uuid:=gen_random_uuid();author uuid:=gen_random_uuid();meal uuid:=gen_random_uuid();followed uuid:=gen_random_uuid();hidden uuid:=gen_random_uuid();comment_id uuid:=gen_random_uuid();outbox uuid:=gen_random_uuid();report_id uuid:=gen_random_uuid();data jsonb;before_count bigint;before_role text;
+declare own uuid:=gen_random_uuid();adm uuid:=gen_random_uuid();person uuid:=gen_random_uuid();author uuid:=gen_random_uuid();meal uuid:=gen_random_uuid();followed uuid:=gen_random_uuid();hidden uuid:=gen_random_uuid();comment_id uuid:=gen_random_uuid();outbox uuid:=gen_random_uuid();report_id uuid:=gen_random_uuid();data jsonb;before_count bigint;before_role text;surface_name text;
 begin
  if exists(select 1 from public.profiles where role='owner')then raise exception 'Fresh disposable owner fixture required';end if;
  insert into auth.users(id)values(own),(adm),(person),(author);
@@ -44,6 +44,25 @@ begin
  execute 'set local role service_role';
  data:=public.admin_read_reports(adm,meal);if data#>>'{0,note}'is distinct from 'Typed report'then raise exception 'Audited report unavailable';end if;
  data:=public.admin_report_groups(own,meal);if jsonb_array_length(data)=0 then raise exception 'Audited owner groups unavailable';end if;
+ -- Reports retain their original owner after soft deletion; other surfaces
+ -- still refuse the same hidden object. Each projection audits exactly once.
+ execute 'reset role';
+ update public.posts set deleted_at=now()where id=meal;
+ select count(*)into before_count from public.admin_content_audit;
+ execute 'set local role service_role';
+ data:=public.admin_read_reports(adm,meal);
+ if data#>>'{0,note}'is distinct from 'Typed report'then raise exception 'Deleted meal report unavailable';end if;
+ data:=public.admin_report_groups(own,meal);
+ if jsonb_array_length(data)=0 then raise exception 'Deleted meal report groups unavailable';end if;
+ foreach surface_name in array array['meal','comments','photo','trace']loop
+  begin perform public.admin_begin_view(adm,null,surface_name,meal);raise exception 'Deleted private object allowed';exception when insufficient_privilege then null;end;
+ end loop;
+ execute 'reset role';
+ if(select count(*)from public.admin_content_audit)<>before_count+2 then raise exception 'Deleted report projection audit count wrong';end if;
+ if(select count(*)from public.admin_content_audit where object_id=meal and surface='reports' and action='view' and target_id=person and actor_id in(adm,own))<>4 then raise exception 'Deleted report audit owner/object/actor wrong';end if;
+ if exists(select 1 from public.admin_content_audit where object_id=meal and surface='reports' and target_id is distinct from person)then raise exception 'Deleted report lost audit owner';end if;
+ update public.posts set deleted_at=null where id=meal;
+ execute 'set local role service_role';
  begin perform public.change_admin_access(adm,person,true);raise exception 'Admin can grant';exception when insufficient_privilege then null;end;
  perform public.change_admin_access(own,person,true);perform public.admin_read_content(person,'meal',null,meal);
  perform public.change_admin_access(own,person,false);
