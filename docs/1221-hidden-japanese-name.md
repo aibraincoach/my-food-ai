@@ -19,3 +19,16 @@ Combined app integration keeps a hidden-only operator bridge distinct from nutri
 The manual source-reference inventory adjustment is confined to `scripts/numbers/11-rematch.sql`: the old `n.source_ref` pin test now reads `r.source_ref` from the materialized UUID bridge, with one new projection of the same stored reference. No source form, displayed attribution or nutrient authority was added. Migration generation remains unchanged and is checked, rather than regenerated, after combining0124 and0125.
 
 Release gates remain unexecuted by the combined source author. Run `tests/db/author-locale-creation.test.mjs` for service-only immutable creation, upload retries and copier locale/ownership, then `tests/db/hidden-japanese-name-writers.test.mjs` for all17 effective writers, serializer, normalizer and duplicate-name/legacy-NULL bridge. After the owned built-app/local-stack startup gate, run `tests/hidden-name-rematch-worker.test.mjs`: it invokes the actual SQL rematch script and actual recompute worker against disposable SQL/Supabase HTTP, checks every persisted fact for GTIN and non-GTIN package120kcal cases, and refuses any external model/supplier request. Unit seam controls are separate evidence and do not establish these real DB outcomes. Existing creation/copy API authentication, idempotency, locale headers/cookie and English/Japanese response contracts still require the normal HTTP suite. Schema/catalog operator receipts must precede app merge; fail-closed writer pins must be rechecked against any intervening1187/1537 writer changes, never bypassed.
+
+## Historical-test isolation gate
+
+The timed 0084 test now snapshots the complete affected live function catalog before taking the schema down and restores those exact definitions/owners/search-path configuration/effective ACLs in finally. It does not treat replayed 0084 text as the current writer contract. Six actual current writer hashes are checked before and after, with the source expectation including 0125's guarded transform. Existing item_nutrition row count/content digest must also remain identical. Setup failures still enter restoration. The atomic-zone history runs entirely in its existing rollback transaction and checks descriptor/record parity afterwards; its affected set includes both 0082 and 0084, rather than only the six writers.
+
+Required disposable gate order, before any full DB suite:
+
+```sh
+node --test --test-concurrency=1 tests/db/atomic-zone-rollout.test.mjs tests/db/structured-message-lock.test.mjs &&
+node --test --test-concurrency=1 tests/db/hidden-japanese-name-writers.test.mjs tests/db/item-record-description.test.mjs
+```
+
+This sequence is authored, not executed here. It retains all historical red/green, record and writer behavior assertions. Three pure catalog controls and syntax checks are the only new executed checks in the history-restoration successor. Reviewed precursor: 636b224610b648352c615f6f85334ddb7055485b; retired-photo fixture changes from that branch are not copied because this candidate's current catalog still contains those original functions.
