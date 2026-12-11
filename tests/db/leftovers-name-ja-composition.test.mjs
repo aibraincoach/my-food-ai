@@ -48,8 +48,18 @@ for(const structured of [false,true])test(`current0125 facts survive ${structure
   insert into public.jobs(post_id,kind,status,payload)values(p,'remainder','running',jsonb_build_object('post_ownership',true,'remainder_photo_id',next_photo))returning id into j;
   update public.posts set status='processing',active_job_id=j where id=p;
   rows:=jsonb_set(rows,'{0,old_id}',to_jsonb(current_id));rows:=jsonb_set(rows,'{0,nutrition,name_ja}','null'::jsonb);
+  rows:=jsonb_set(rows,'{0,portion_grams}','0');rows:=jsonb_set(rows,'{0,not_eaten_grams}','100');rows:=jsonb_set(rows,'{0,not_eaten_calories}','200');
+  rows:=jsonb_set(rows,'{0,nutrition,calories}','0');rows:=jsonb_set(rows,'{0,nutrition,protein_g}','0');rows:=jsonb_set(rows,'{0,nutrition,carbs_g}','0');rows:=jsonb_set(rows,'{0,nutrition,fat_g}','0');
   perform public.apply_post_remainder(p,j,next_photo,array[current_id],rows,${structured?message:"'Fixture leftovers'::text"});
   if exists(select 1 from public.current_post_items i join public.item_nutrition n on n.post_item_id=i.id where i.post_id=p and n.name_ja is not null)then raise exception 'Explicit null did not clear hidden fact';end if;
+  update public.jobs set status='finished'where id=j;update public.posts set status='ready'where id=p;
+  select i.id into current_id from public.current_post_items i where i.post_id=p;
+  if not exists(select 1 from public.current_post_items where id=current_id and portion_grams=0 and not_eaten_grams=100)then raise exception 'Zero-consumed fixture did not persist';end if;
+  state:=public.leftovers_removal_snapshot(p,owner);
+  rows:=jsonb_set(rows,'{0,old_id}',to_jsonb(current_id));rows:=jsonb_set(rows,'{0,portion_grams}','60');rows:=jsonb_set(rows,'{0,not_eaten_grams}','40');rows:=jsonb_set(rows,'{0,not_eaten_calories}','80');
+  rows:=jsonb_set(rows,'{0,nutrition,calories}','120');rows:=jsonb_set(rows,'{0,nutrition,protein_g}','6');rows:=jsonb_set(rows,'{0,nutrition,carbs_g}','12');rows:=jsonb_set(rows,'{0,nutrition,fat_g}','3');
+  if not public.remove_leftovers_snapshot(p,owner,next_photo,state->>'version',first_job,rows,${message})then raise exception 'Zero-consumed removal refused';end if;
+  if not exists(select 1 from public.current_post_items i join public.item_nutrition n on n.post_item_id=i.id where i.post_id=p and i.portion_grams=60 and i.not_eaten_grams=40 and n.calories=120 and n.source_ref='123'and n.name_ja is null)then raise exception 'Zero-consumed removal resurrected hidden fact or changed retained numbers';end if;
   if(select n.name_ja from public.item_nutrition n where n.post_item_id=original)is distinct from 'トースト'then raise exception 'Original hidden source fact changed';end if;
  end $proof$;rollback;`;
  const result=spawnSync('psql',['-XqAt','-v','ON_ERROR_STOP=1','--dbname',url],{input:sql,encoding:'utf8',timeout:15000});assert.ifError(result.error);assert.equal(result.status,0,result.stderr);

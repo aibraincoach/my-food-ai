@@ -361,66 +361,6 @@
     ],
     "sql": [
       {
-        "file": "scripts/numbers/02-inventory.sql",
-        "sourceRefLines": 14,
-        "sha256": "ad7a619777562a48d90b1cac6093acc296bd8f858069e1e7f78944fbed7f49ff"
-      },
-      {
-        "file": "scripts/numbers/03-suspicious.sql",
-        "sourceRefLines": 4,
-        "sha256": "ed09d2cfd3729f2e9298d09bce0541890b13722b327387f44b2ba6af31c88b33"
-      },
-      {
-        "file": "scripts/numbers/04-summary.sql",
-        "sourceRefLines": 4,
-        "sha256": "ed09d2cfd3729f2e9298d09bce0541890b13722b327387f44b2ba6af31c88b33"
-      },
-      {
-        "file": "scripts/numbers/06-seafood.sql",
-        "sourceRefLines": 10,
-        "sha256": "c9d8bd704cfabece24f3c9727c05a205d13ed9f6581ebeec2147965cd6627345"
-      },
-      {
-        "file": "scripts/numbers/07-four-meals.sql",
-        "sourceRefLines": 1,
-        "sha256": "a26a732d4479db856088d09fda974402d605b58af17769b6c097faa77fa9d691"
-      },
-      {
-        "file": "scripts/numbers/11-rematch.sql",
-        "sourceRefLines": 2,
-        "sha256": "41ff64ffdf87cc26a693a12e20780fc245f31a3ade6d8ca4608f69bd9aeaaeef"
-      },
-      {
-        "file": "scripts/numbers/14-rule-failures.sql",
-        "sourceRefLines": 3,
-        "sha256": "df3e215dadcb1fce8fa753279088b41e983ff64ae30d4472ec7e14e2acffb8ee"
-      },
-      {
-        "file": "scripts/numbers/15-repair-undo.sql",
-        "sourceRefLines": 1,
-        "sha256": "c247b8677019fd0a9ba77fa7541482132f77d92d675e638b380e5ed6d27cf8aa"
-      },
-      {
-        "file": "scripts/numbers/22-items.sql",
-        "sourceRefLines": 4,
-        "sha256": "492def8fa3b051ead9a9169864d6bebc7a07c530ebb966cf1def9df3c1703548"
-      },
-      {
-        "file": "scripts/numbers/23-records.sql",
-        "sourceRefLines": 9,
-        "sha256": "51403d77f0c631e13eb8502cb93f5cb7e4fbb3d51e7689eb190906111082e9c7"
-      },
-      {
-        "file": "scripts/numbers/26-owner-study.sql",
-        "sourceRefLines": 5,
-        "sha256": "2378ea755b3fbc591704313279572eacbdf258f52d800557fdb81b1cbbc88618"
-      },
-      {
-        "file": "scripts/numbers/27-set-record.sql",
-        "sourceRefLines": 2,
-        "sha256": "48a90eb48f4bf96852337d872cc7da5e8ae6ae03b733355fa19a99a0c2a4b3fc"
-      },
-      {
         "file": "supabase/migrations/0001_init.sql",
         "sourceRefLines": 1,
         "sha256": "7e2a2f8b706a753c327ac81d6351b286e6df95845b746279d46eb726de6951dd"
@@ -599,6 +539,66 @@
         "file": "supabase/migrations/0131_leftovers_snapshot.sql",
         "sourceRefLines": 6,
         "sha256": "0ff41a4ad60e49811d31353da63f2b41d4f9e287690ee8cc17167c3f5444445d"
+      },
+      {
+        "file": "scripts/numbers/02-inventory.sql",
+        "sourceRefLines": 14,
+        "sha256": "ad7a619777562a48d90b1cac6093acc296bd8f858069e1e7f78944fbed7f49ff"
+      },
+      {
+        "file": "scripts/numbers/03-suspicious.sql",
+        "sourceRefLines": 4,
+        "sha256": "ed09d2cfd3729f2e9298d09bce0541890b13722b327387f44b2ba6af31c88b33"
+      },
+      {
+        "file": "scripts/numbers/04-summary.sql",
+        "sourceRefLines": 4,
+        "sha256": "ed09d2cfd3729f2e9298d09bce0541890b13722b327387f44b2ba6af31c88b33"
+      },
+      {
+        "file": "scripts/numbers/06-seafood.sql",
+        "sourceRefLines": 10,
+        "sha256": "c9d8bd704cfabece24f3c9727c05a205d13ed9f6581ebeec2147965cd6627345"
+      },
+      {
+        "file": "scripts/numbers/07-four-meals.sql",
+        "sourceRefLines": 1,
+        "sha256": "a26a732d4479db856088d09fda974402d605b58af17769b6c097faa77fa9d691"
+      },
+      {
+        "file": "scripts/numbers/11-rematch.sql",
+        "sourceRefLines": 2,
+        "sha256": "41ff64ffdf87cc26a693a12e20780fc245f31a3ade6d8ca4608f69bd9aeaaeef"
+      },
+      {
+        "file": "scripts/numbers/14-rule-failures.sql",
+        "sourceRefLines": 3,
+        "sha256": "df3e215dadcb1fce8fa753279088b41e983ff64ae30d4472ec7e14e2acffb8ee"
+      },
+      {
+        "file": "scripts/numbers/15-repair-undo.sql",
+        "sourceRefLines": 1,
+        "sha256": "c247b8677019fd0a9ba77fa7541482132f77d92d675e638b380e5ed6d27cf8aa"
+      },
+      {
+        "file": "scripts/numbers/22-items.sql",
+        "sourceRefLines": 4,
+        "sha256": "492def8fa3b051ead9a9169864d6bebc7a07c530ebb966cf1def9df3c1703548"
+      },
+      {
+        "file": "scripts/numbers/23-records.sql",
+        "sourceRefLines": 9,
+        "sha256": "51403d77f0c631e13eb8502cb93f5cb7e4fbb3d51e7689eb190906111082e9c7"
+      },
+      {
+        "file": "scripts/numbers/26-owner-study.sql",
+        "sourceRefLines": 5,
+        "sha256": "2378ea755b3fbc591704313279572eacbdf258f52d800557fdb81b1cbbc88618"
+      },
+      {
+        "file": "scripts/numbers/27-set-record.sql",
+        "sourceRefLines": 2,
+        "sha256": "48a90eb48f4bf96852337d872cc7da5e8ae6ae03b733355fa19a99a0c2a4b3fc"
       }
     ]
   },
