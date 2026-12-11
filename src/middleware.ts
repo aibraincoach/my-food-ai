@@ -78,7 +78,7 @@ export async function middleware(request: NextRequest) {
     }
   }
   if (!userId && pathname === "/choose-handle") {
-    return session.apply(NextResponse.redirect(new URL("/welcome", request.url)));
+    return session.apply(NextResponse.redirect(new URL(withSharedReturn("/welcome",request.nextUrl.searchParams.get("returnTo")), request.url)));
   }
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     const allowed = await adminRequestAllowed(

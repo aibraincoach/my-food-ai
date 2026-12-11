@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
         ? '/choose-handle?handle='+encodeURIComponent(handle)+'&error='+encodeURIComponent(t(firstHandleFailureKey(error instanceof InitialProfileFailure?error.message:'')))
         : '/welcome?error='+encodeURIComponent(t('signinFailure'));
     }
-    if(destination.startsWith('/choose-handle?'))destination=withSharedReturn(destination,returnTo);
+    if(destination.startsWith('/choose-handle?')||destination.startsWith('/welcome?'))destination=withSharedReturn(destination,returnTo);
     const response = NextResponse.redirect(new URL(destination, request.url));
     // A pending join must positively verify its expected identity before any
     // exchanged Auth cookies can replace the browser's original meal session.

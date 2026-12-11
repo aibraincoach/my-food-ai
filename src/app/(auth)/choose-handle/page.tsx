@@ -1,4 +1,4 @@
-import {sharedReturnTo} from '@/lib/auth/shared-return';
+import {sharedReturnTo,withSharedReturn} from '@/lib/auth/shared-return';
 import {HANDLE_MAX_LENGTH} from '@/lib/auth/handle';
 import {getTranslations} from 'next-intl/server';
 import {AuthShell} from '../_components/AuthShell';
@@ -21,9 +21,9 @@ async function ChooseHandleContent({searchParams}:Props){
   await connection();
   const supabase=await createClient();
   const {data:{user},error:identityError}=await supabase.auth.getUser();
-  if(identityError||!user)redirect('/welcome');
   const {error,handle:typedHandle,returnTo:target}=await searchParams;
   const returnTo=sharedReturnTo(target);
+  if(identityError||!user)redirect(withSharedReturn('/welcome',returnTo));
   const handle=pendingHandle(typedHandle??user.user_metadata?.pending_handle);
   const handleError=error&&(error===t('takenHandle')||error===t('handleLength'))?error:undefined;
   return <AuthShell>
