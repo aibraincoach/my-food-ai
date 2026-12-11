@@ -1,3 +1,4 @@
+import {currentFunctionRestorer} from '../fixtures/current-function-catalog.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -26,10 +27,11 @@ async function heldPosts(args){
 }
 for(const variant of ['lock','statement'])test('0084 '+variant+' timeout under a held posts lock rolls back earlier ALTERs and leaves old text intact',async()=>{
  const{args,query}=context();const user=randomUUID(),post=randomUUID();
- query(down);
- query(`begin;insert into auth.users(id)values('${user}');insert into profiles(id,handle)values('${user}','locked-${user}');insert into posts(id,user_id,status)values('${post}','${user}','ready');insert into post_comments(post_id,author,body)values('${post}','model','Historical text');commit;`);
- let release;
+ const restoreCurrent=currentFunctionRestorer(query);
+ let release,schemaDown=false;
  try{
+ query(down);schemaDown=true;
+ query(`begin;insert into auth.users(id)values('${user}');insert into profiles(id,handle)values('${user}','locked-${user}');insert into posts(id,user_id,status)values('${post}','${user}','ready');insert into post_comments(post_id,author,body)values('${post}','model','Historical text');commit;`);
   release=await heldPosts(args);
   // Removing only the short lock guard proves that the independent 5s
   // statement guard still bounds the same actual DDL. This is local test SQL.
@@ -45,10 +47,13 @@ for(const variant of ['lock','statement'])test('0084 '+variant+' timeout under a
   const state=JSON.parse(query(`select json_build_object('message_column',exists(select 1 from information_schema.columns where table_schema='public' and table_name='post_comments' and column_name='message'),'pointer_column',exists(select 1 from information_schema.columns where table_schema='public' and table_name='posts' and column_name='summary_comment_id'),'new_helper',to_regprocedure('public.append_meal_summary(uuid,jsonb)') is not null,'old_text',(select body from post_comments where post_id='${post}'));`));
   assert.deepEqual(state,{message_column:false,pointer_column:false,new_helper:false,old_text:'Historical text'});
  }finally{
-  if(release)await release();
+  try{if(release)await release();}finally{
+  try{
   // Restore this disposable test schema after the failed rehearsal, never
   // an automatic production retry. Every fixture is removed explicitly.
-  query(migration);
+  if(schemaDown)query(migration);
   query(`begin;delete from posts where id='${post}';delete from auth.users where id='${user}';commit;`);
+  }finally{restoreCurrent();}
+  }
  }
 });

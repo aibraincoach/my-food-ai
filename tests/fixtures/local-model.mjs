@@ -20,6 +20,21 @@ if(url.pathname.startsWith('/fdc/v1/')){if(mode==='fdc-429'){res.writeHead(429,{
  const code=query.replace(/\D/g,'').replace(/^0+/,'');const corn=code==='16000275683',pringles=code==='38000138416',croissant=query.replaceAll('+','').toLowerCase()==='croissant';return send(200,{totalPages:1,foods:corn||pringles||croissant?[{fdcId:corn?9900460:croissant?9900462:9900461,description:corn?'Scripted corn puffs':croissant?'Croissant':'Scripted Pringles',dataType:'Branded',brandOwner:'Scripted fixture',gtinUpc:corn?'016000275683':'00038000138416',servingSize:corn?27:28,servingSizeUnit:'g',foodNutrients:[{nutrientId:1008,value:400},{nutrientId:1003,value:3},{nutrientId:1004,value:5},{nutrientId:1005,value:80},{nutrientId:1079,value:1},{nutrientId:2000,value:12},{nutrientId:1093,value:500}]}]:[]});}
 if(url.pathname.endsWith('/__fixture')){mode=json().mode;calls=[];return send(200,{});}if(url.pathname.endsWith('/__calls'))return send(200,calls);
 const body=json(),name=body.text?.format?.name;calls.push({name,path:url.pathname});
+if(mode==='author-locale-mext'){
+ if(name==='identify'){
+  calls.at(-1).hasNameJa=Boolean(body.text?.format?.schema?.properties?.items?.items?.properties?.name_ja);calls.at(-1).inputText=body.input?.[0]?.content?.find(row=>row.type==='input_text')?.text;
+  const response=structuredClone(fixture),meal={items:[{confidence:1,name:'cooked rice',portion_grams:150,portion_text:'150 g',region_index:null,...(calls.at(-1).hasNameJa?{name_ja:'精白米'}:{})}],needs_input:null,summary:'Cooked rice.',nutrition_label:false};
+  for(const output of response.output)for(const text of output.content??[])if(text.type==='output_text')text.text=JSON.stringify(meal);
+  return send(200,response);
+ }
+ if(name==='mext_reference'){
+  const data=JSON.parse(body.input[0].content[0].text),response=structuredClone(fixture),foodNumber=data.candidates?.find(row=>row.foodNumber==='01088')?.foodNumber??null;
+  calls.at(-1).matcherName=data.name;calls.at(-1).selected=foodNumber;calls.at(-1).caption=data.caption;
+  for(const output of response.output)for(const text of output.content??[])if(text.type==='output_text')text.text=JSON.stringify({foodNumber,closest:false,reason:'Owned scripted cooked-rice compatibility control'});
+  return send(200,response);
+ }
+}
+
 // #987: force an unfamiliar coffee through empty local USDA searches to an estimate.
 if(estimateCases[mode]&&(name==='identify'||name==='nutrition_estimate')){
  const [drinkName,drink,caffeine]=estimateCases[mode];

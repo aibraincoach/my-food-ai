@@ -1,10 +1,17 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import ts from 'typescript';import{createRequire}from'node:module';
+import {createMealFoodMatcher} from '../src/lib/fdc/meal-match.ts';
+import * as sourceContext from '../src/lib/mext/context.ts';
+import {scaleFoodReference} from '../src/lib/mext/resolve.ts';
 const real=createRequire(import.meta.url),food={fdcId:7,description:'Pork, loin, raw',dataType:'Foundation',foodNutrients:[{nutrientId:1008,nutrientName:'Energy',value:100,unitName:'KCAL'}]};
 test('removal rebuild shares fresh pot policy: broth excluded and thin pork30g, metadata and resolution retained',async()=>{
  const named={regions:[],captionOnly:[{name:'Broth',portionText:'100 g',portionGrams:100},{name:'Pork for shabu',portionText:'2 thin slices',portionGrams:70}],identification:{model:'fixture',host:'meta',openFailed:false}};
  const matches=[],facts={source:'selected',name:'Pork for shabu',matcherVersion:'fdc-reference-v10',reference:'7'};
  function load(file){const exports={},code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;new Function('require','exports',code)(dependency,exports);return exports;}
  function dependency(name){
+  if(name==='@/lib/mext/meal-match')return load('src/lib/mext/meal-match.ts');
+  if(name==='@/lib/fdc/meal-match')return{createMealFoodMatcher};
+  if(name==='@/lib/mext/context')return{...sourceContext,foodSourceContext:(...args)=>{const context=sourceContext.foodSourceContext(...args);assert.equal(context.kind,'usda-only','English removal fixture must retain the USDA path');return context;}};
+  if(name==='@/lib/mext/resolve')return{scaleFoodReference,resolveFoodReference:()=>{throw Error('USDA-only removal fixture must not resolve a localized reference');}};
   if(name==='@/lib/pipeline/analyze')return{analyzePost:async()=>named};
   if(name==='@/lib/fdc/match')return{nutritionResolutionBudget:()=>AbortSignal.timeout(1000),resolveFoodMatchDetailed:async(_db,name,_caption,_signal,options)=>{matches.push({name,options});return{food,unavailable:null,resolution:facts};}};
   if(name==='@/lib/nutrition/fresh-match')return load('src/lib/nutrition/fresh-match.ts');

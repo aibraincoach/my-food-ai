@@ -1,3 +1,4 @@
+import {readJapaneseName,withJapaneseNames,japaneseRetrievalInstruction} from '@/lib/mext/context';
 import {readWineLabel,wineName,type WineLabel} from '@/lib/intake/wine-label';
 // Muse Spark 1.3 item naming and portions (item 9). Non-streaming
 // /v1/responses with strict JSON output against the identify schema.
@@ -15,6 +16,7 @@ export interface IdentifyRegion {
 }
 
 export interface IdentifiedItem {
+  name_ja?:string;
   wine?:WineLabel|null;
   regionIndex: number | null;
   name: string;
@@ -46,7 +48,8 @@ function invalidIdentify(): MetaApiError {
 // attaches a mask path to a region SAM did not return.
 function parseIdentifiedMeal(
   text: string,
-  knownRegions: Set<number>
+  knownRegions: Set<number>,
+  authorLocale?:string|null
 ): IdentifiedMeal {
   let payload: unknown;
   try {
@@ -90,6 +93,7 @@ function parseIdentifiedMeal(
         : null;
     const wine=readWineLabel(entry.wine);
     out.push({
+      ...(authorLocale==='ja'&&readJapaneseName(entry.name_ja)?{name_ja:readJapaneseName(entry.name_ja)!}:{}),
       wine,
       regionIndex: index,
       name: wine?wineName(wine):name,
@@ -121,7 +125,8 @@ export async function identifyItems(
   prior = "",
   additionalPhotos:Uint8Array[]=[],
   additionalRegionHints="",
-  provider: "meta" | "open" = "meta"
+  provider: "meta" | "open" = "meta",
+  authorLocale?:string|null
 ): Promise<IdentifiedMeal> {
   // Caption-only posts have no photo: the call is text-only and every
   // returned item lands in captionOnly (region_index null).
@@ -142,7 +147,7 @@ export async function identifyItems(
   const body = {
       model: "muse-spark-1.3",
       reasoning: { effort: "low" },
-      instructions: identifyPrompt + (prior ? `\n${prior}` : ""),
+      instructions: identifyPrompt + (prior ? `\n${prior}` : "") + (authorLocale==='ja'?japaneseRetrievalInstruction:''),
       input: [
         {
           type: "message",
@@ -154,7 +159,7 @@ export async function identifyItems(
         format: {
           type: "json_schema",
           name: "identify",
-          schema: identifySchema,
+          schema: withJapaneseNames(identifySchema,authorLocale),
           strict: true,
         },
       },
@@ -163,7 +168,7 @@ export async function identifyItems(
   const parseOutput = (out: import('./client').ResponseOutput):IdentifiedMeal => {
     if(out.refusal)throw new MetaApiError(500,"spark: model refused the identify call.");
     if(out.status!=="completed"||out.outputText===null)throw new MetaApiError(500,`spark: identify ended with status ${out.status}.`);
-    return parseIdentifiedMeal(out.outputText,known);
+    return parseIdentifiedMeal(out.outputText,known,authorLocale);
   };
   const validate = (out:import('./client').ResponseOutput) => { parseOutput(out); };
   let openFailed=false;

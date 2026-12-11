@@ -25,28 +25,30 @@ const {DRINK_REFERENCES}=await import('../src/lib/intake/drink-references.ts');
 const records=JSON.parse(readFileSync(new URL('./fixtures/plain-drink-usda-records.json',import.meta.url),'utf8'));
 const foods=records.map(r=>parseFoodDetail(r,r.fdcId));
 const operation={id:'11111111-1111-4111-8111-111111111111',key:'a'.repeat(64),eatenAt:'2026-01-01T12:00:00Z'};
-function fixture(food){let saved;return {get saved(){return saved},from(table){if(table==='posts')return{update(){return this},eq(){return this},is(){return this},select(){return this},async maybeSingle(){return{data:{render_time_zone:'UTC'},error:null}}};assert.equal(table,'fdc_cache','no other database action before save');let key;return{select(){return this},eq(_c,v){key=v;return this},abortSignal(){return this},async maybeSingle(){assert.equal(key,`fdc-detail-v2:${food.fdcId}`);return{data:{response:{kind:'fdc-detail-v2',fdcId:food.fdcId,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(food)}},error:null}}}},async rpc(name,args){assert.equal(name,'publish_drink_operation');saved=args;return{data:'drink',error:null}}};}
-for(const [id,tile,ml,grams,kcal,caffeine] of [['coffee',1,240,29.6,1,40],['espresso',2,60,29.6,9,212],['cola',4,330,30.7,42,9]])test(`${id} tile publication and photo volume use its actual captured record`,async()=>{
- const food=foods.find(f=>f.fdcId===DRINK_REFERENCES[id].fdcId),db=fixture(food),priorFetch=globalThis.fetch,priorError=console.error;
+function fixture(food,authorLocale){let saved;return {get saved(){return saved},from(table){if(table==='posts')return{update(){return this},eq(){return this},is(){return this},select(){return this},async maybeSingle(){return{data:{render_time_zone:'UTC'},error:null}}};assert.equal(table,'fdc_cache','no other database action before save');let key;return{select(){return this},eq(_c,v){key=v;return this},abortSignal(){return this},async maybeSingle(){assert.equal(key,`fdc-detail-v2:${food.fdcId}`);return{data:{response:{kind:'fdc-detail-v2',fdcId:food.fdcId,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(food)}},error:null}}}},async rpc(name,args){assert.equal(name,'publish_authored_post');assert.equal(args.p_kind,'drink');assert.equal(args.p_author_locale,authorLocale);assert.equal(args.p_args.p_user_id,'owner');assert.equal(args.p_args.p_operation_id,operation.id);assert.equal(args.p_args.p_request_key,operation.key);assert.equal(args.p_args.p_render_zone,'UTC');saved=args.p_args;return{data:'drink',error:null}}};}
+for(const authorLocale of ['en','ja'])for(const [id,tile,ml,grams,kcal,caffeine] of [['coffee',1,240,29.6,1,40],['espresso',2,60,29.6,9,212],['cola',4,330,30.7,42,9]])test(`${authorLocale} ${id} tile publication and photo volume use its actual captured record`,async()=>{
+ const food=foods.find(f=>f.fdcId===DRINK_REFERENCES[id].fdcId),db=fixture(food,authorLocale),priorFetch=globalThis.fetch,priorError=console.error;
  globalThis.fetch=async()=>{throw Error('No network/USDA/model request permitted')};console.error=()=>{};
  try{
   const photo=await resolveDrinkVolumeNutrition(db,{...food,declaredPortions:undefined},ml);
   assert.ok(Math.abs(photo.grams-ml/US_FL_OZ_ML*grams)<1e-9);
   assert.ok(Math.abs(photo.scaled.calories-ml/US_FL_OZ_ML*grams*kcal/100)<1e-9);
   assert.ok(Math.abs(photo.scaled.micronutrients.find(n=>n.nutrientId===1057).value-ml/US_FL_OZ_ML*grams*caffeine/100)<1e-9);
-  await postDrink(db,'owner',parseDrinkInput({tile,ml}),'UTC',operation);
+  await postDrink(db,'owner',parseDrinkInput({tile,ml}),'UTC',operation,authorLocale);
   assert.equal(db.saved.p_caffeine_mg,Math.round(photo.scaled.micronutrients.find(n=>n.nutrientId===1057).value));
   assert.equal(db.saved.p_nutrition.calories,photo.scaled.calories);
   assert.equal(db.saved.p_nutrition.portion_unit,"ml","volume-only item never stores ml as grams");
   assert.equal(db.saved.p_nutrition.source_ref,String(food.fdcId));
+  assert.equal(db.saved.p_ml,ml);assert.equal(db.saved.p_eaten_at,operation.eatenAt);
+  for(const [stored,scaled] of [['calories','calories'],['protein_g','proteinG'],['carbs_g','carbsG'],['fat_g','fatG'],['fibre_g','fibreG'],['sugar_g','sugarG'],['sodium_mg','sodiumMg']])assert.equal(db.saved.p_nutrition[stored],photo.scaled[scaled],stored+' unchanged for '+authorLocale);
  }finally{globalThis.fetch=priorFetch;console.error=priorError}
 });
 test('a reference without its own volume portion stays unknown and cannot back a tile',async()=>{
- const food={...foods[0],declaredPortions:[]},db=fixture(food);
+ const food={...foods[0],declaredPortions:[]},db=fixture(food,'ja');
  const volume=await resolveDrinkVolumeNutrition(db,food,240);
  assert.equal(volume.grams,null);assert.equal(volume.scaled.calories,null);
  assert.ok(volume.scaled.micronutrients.every(n=>n.value===null));
- await assert.rejects(postDrink(db,'owner',parseDrinkInput({tile:1}),'UTC',operation),/no verified volume portion/);
+ await assert.rejects(postDrink(db,'owner',parseDrinkInput({tile:1}),'UTC',operation,'ja'),/no verified volume portion/);
  assert.equal(db.saved,undefined);
 });
 test('no captured reference or model density is invented for a volume estimate; native ml basis remains valid',async()=>{
@@ -106,4 +108,23 @@ for(const hasPortion of [true,false])test(`actual sync of a retained grams-only 
  await syncItemDrinks(db,'post');
  if(hasPortion){assert.equal(rows.length,1);assert.equal(rows[0].ml,330);assert.equal(rows[0].amount,31);}else{assert.equal(rows.length,1);assert.equal(rows[0].ml,null);assert.equal(rows[0].amount,31);}
  assert.equal(nutrition.calories,42*(grams/100),'stored nutrition stays intact');
+});
+
+const {resolvePortionNutrition}=await import('../src/lib/nutrition/portion.ts');
+const {scaleNutrition}=await import('../src/lib/fdc/nutrients.ts');
+const {traceContext}=await import('../src/lib/trace/context.ts');
+for(const food of foods)test('stored NULL-author post retains '+food.fdcId+' without creation or reselection',async()=>{
+ const post={id:'stored-null-post',author_locale:null},grams=100,n=scaleNutrition(food,grams);
+ const old={id:'old',post_id:post.id,name:food.description,portion_grams:grams,portion_text:'100 g',supersedes:null};
+ const original={post_item_id:old.id,calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:n.foodCategory,record_description:n.recordDescription,record_data_type:n.recordDataType,resolution:null,name_ja:null};
+ const tables=[],db={from(table){tables.push(table);assert.ok(['post_items','item_nutrition'].includes(table),'no supplier cache/search');const q={select(){return q;},eq(key,value){if(key==='post_id')assert.equal(value,post.id);return q;},maybeSingle:async()=>({data:table==='post_items'?old:original,error:null})};return q;},rpc(){throw Error('Stored NULL author must not call any creation RPC');}};
+ const fetcher=globalThis.fetch;globalThis.fetch=async()=>{throw Error('No provider or database transport in stored-retention control');};
+ try{
+  assert.equal(post.author_locale,null);
+  const retained=await traceContext.run({postId:post.id,traceRows:[]},()=>resolvePortionNutrition(db,post.id,old.id,old.name,200,'200 g'));
+  assert.equal(retained.source_ref,String(food.fdcId));assert.equal(retained.resolution,null);assert.equal(retained.name_ja,null);
+  for(const key of ['calories','protein_g','carbs_g','fat_g','fibre_g','sugar_g','sodium_mg'])assert.equal(retained[key],original[key]===null?null:original[key]*2,key);
+  assert.deepEqual(retained.micronutrients,original.micronutrients.map(row=>({...row,value:row.value===null?null:row.value*2,basis:'portion'})));
+  assert.deepEqual(tables,['post_items','item_nutrition']);
+ }finally{globalThis.fetch=fetcher;}
 });

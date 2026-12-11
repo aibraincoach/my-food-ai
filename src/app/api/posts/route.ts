@@ -1,3 +1,4 @@
+import {requestAuthorLocale} from '@/lib/posts/author-locale';
 import {abortSignals} from '@/lib/cancellation';
 import {isMealVisibility} from "@/lib/social/visibility";
 import { capUser } from "@/lib/limits/user-cap";
@@ -52,14 +53,14 @@ export async function POST(request: Request) {
       operationId, caption: body.caption, eatenAt, shots, location,
       notEatenPositions, saveAsMeal: body.save_as_meal === true,
       renderZone: timeZone, audience: body.audience ?? null,
-    });
+    },await requestAuthorLocale(request));
   } catch (error) {
     if (error instanceof UploadReservationError) return NextResponse.json({  message_code: error.failure.code }, { status: error.status });
     throw error;
   }
   if (reservation.published) { kickoff(request); return NextResponse.json({ postId: operationId, uploads: [], completed: true }); }
   if (shots.length === 0) {
-    try { await publishUpload(admin, user.id, operationId); kickoff(request); return NextResponse.json({ postId: operationId, uploads: [], completed: true }); }
+    try { await publishUpload(admin, user.id, operationId,await requestAuthorLocale(request)); kickoff(request); return NextResponse.json({ postId: operationId, uploads: [], completed: true }); }
     catch { return NextResponse.json({ message_code: "route_d5d777dc2a65" }, { status: 409 }); }
   }
   return NextResponse.json({ postId: operationId, uploads: reservation.uploads, completed: false });
@@ -72,7 +73,7 @@ export async function PUT(request: Request) {
   const body = await request.json().catch(() => null);
   if (!isUuid(body?.postId)) return NextResponse.json({ message_code: "route_fbbb6b3433e9" }, { status: 400 });
   try {
-    const postId = await publishUpload(createAdminClient(), user.id, body.postId);
+    const postId = await publishUpload(createAdminClient(), user.id, body.postId,await requestAuthorLocale(request));
     kickoff(request);
     return NextResponse.json({ ok: true, postId });
   } catch (error) {

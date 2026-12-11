@@ -3,7 +3,7 @@ import {parseItemEdit} from'../src/lib/posts/items.ts';
 import {parseBarcodeCorrection} from'../src/lib/posts/barcode-correction.ts';
 import {readCopyOperation,copyOperation} from'../src/lib/posts/copy-operation.ts';
 import {readDrinkReceipt} from'../src/lib/intake/drink-operation.ts';
-import {reserveUpload} from'../src/lib/posts/upload-draft.ts';
+import {reserveUpload as reserveAuthoredUpload} from'../src/lib/posts/upload-draft.ts';
 import {captureEnglish} from'./fixtures/capture-wording.mjs';
 const id='00000000-0000-4000-8000-000000000001';
 const shown=e=>captureEnglish(e.failure.code,e.failure.values);
@@ -56,3 +56,5 @@ test('drink receipt failure responses carry a code with unchanged English, never
   assert.equal(result.status,status);assert.equal(captureEnglish(result.message_code),line);assert.equal(Object.hasOwn(result,'error'),false);
  }
 });
+
+const reserveUpload=(...args)=>reserveAuthoredUpload(...args,'en');

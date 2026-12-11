@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {effectiveFunctions} from './fixtures/sql-functions.mjs';
+import {assertFunctionCatalog,recordWriterKeys,currentEffectiveFunctions} from './fixtures/current-function-catalog.mjs';
+const root=new URL('../supabase/migrations/',import.meta.url).pathname;
+const current=currentEffectiveFunctions(root),old=effectiveFunctions(root,file=>file.endsWith('/0084_structured_comment_messages.sql')?readFileSync(file,'utf8'):'');
+const digest=body=>createHash('md5').update(body).digest('hex');
+test('omitting restoration of any real0084 record writer fails descriptor parity',()=>{
+ for(const signature of recordWriterKeys){
+  const live=current.get(signature),historical=old.get(signature);assert.ok(live&&historical,signature);
+  const before=[{signature,body_md5:digest(live.body),owner:'postgres',config:['search_path=public, pg_temp'],acl:[]}];
+  const stale=[{...before[0],body_md5:digest(historical.body)}];
+  assert.notEqual(stale[0].body_md5,before[0].body_md5,signature);
+  assert.throws(()=>assertFunctionCatalog(before,stale),/timed history must restore/);
+  assert.throws(()=>assertFunctionCatalog(before,[]),/timed history must restore/);
+  assert.throws(()=>assertFunctionCatalog(before,[...before,{...before[0],signature:'extra()'}]),/timed history must restore/);
+  assertFunctionCatalog(before,before);
+ }
+});
+
+test('all six current writer expectations include the 0125 hidden-name transform',()=>{
+ for(const signature of recordWriterKeys){
+  const live=current.get(signature);assert.match(live.body,/name_ja/);
+  const base=effectiveFunctions(root,file=>file.includes('/0125_')?'':readFileSync(file,'utf8')).get(signature);
+  assert.notEqual(digest(live.body),digest(base.body),signature);
+ }
+});
+test('catalog descriptor parity refuses body, definition, owner, config and ACL drift',()=>{
+ const before=[{signature:'f()',body_md5:'body',definition_md5:'definition',owner:'postgres',config:['search_path=public'],acl:[{grantee:'service_role',privilege:'EXECUTE'}]}];
+ for(const field of ['body_md5','definition_md5','owner','config','acl'])assert.throws(()=>assertFunctionCatalog(before,[{...before[0],[field]:null}]),/restore complete/);
+});
