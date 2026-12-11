@@ -2,8 +2,7 @@ import {abortSignals} from '@/lib/cancellation';
 import {createClient} from '@/lib/supabase/server';
 const headers={'Cache-Control':'private, no-store','Content-Type':'text/plain; charset=utf-8','X-Robots-Tag':'noindex, nofollow'};
 const missing=()=>new Response('Not found',{status:404,headers});
-export async function GET(request:Request,{params}:{params:Promise<{code:string}>}){
- if(new URL(request.url).searchParams.has('s')){const{attributionLanding}=await import('@/lib/sharing/attribution-landing');const{NextRequest}=await import('next/server');const landing=await attributionLanding(new NextRequest(request));if(landing)return landing;}
+export async function GET(_request:Request,{params}:{params:Promise<{code:string}>}){
  const {code}=await params;if(!/^[2-9A-HJ-NP-Za-km-z]{8}$/.test(code))return missing();
  try{
   const db=await createClient(abortSignals.timeout(8000)),{data,error}=await db.rpc('resolve_meal_share',{p_code:code});

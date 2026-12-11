@@ -1,4 +1,3 @@
-import {validAttributionSearch} from './attribution';
 import {APP_NAME,publicAppUrl} from '@/lib/brand';
 export function mealShareTitle(caption:string,names:string[]){return caption.trim()||names.map(name=>name.trim()).filter(Boolean).join(', ')||APP_NAME;}
 export type ShareTarget='messages'|'whatsapp'|'copy'|'x'|'facebook'|'line';
@@ -6,7 +5,7 @@ export function mealShareUrl(code:string){if(!/^[2-9A-HJ-NP-Za-km-z]{8}$/.test(c
 export function privateMealShareUrl(secret:string){if(!/^[A-Za-z0-9]{22}$/.test(secret))throw new Error('Invalid meal link');return publicAppUrl('/s/'+secret);}
 export function shareTargets(locale:string,privateLink:boolean):ShareTarget[]{const order:ShareTarget[]=locale==='ja'?['line','x','messages','whatsapp','copy']:['messages','whatsapp','copy','x','facebook','line'];return privateLink?order.filter(target=>target!=='x'&&target!=='facebook'):order;}
 export function shareTargetUrl(target:Exclude<ShareTarget,'copy'>,url:string,title:string,privateLink:boolean,ios=false){
- const parsed=new URL(url);if(parsed.origin!==new URL(publicAppUrl('/')).origin||!validAttributionSearch(parsed)||parsed.hash||!/^\/(?:m\/[2-9A-HJ-NP-Za-km-z]{8}|s\/[A-Za-z0-9]{22})$/.test(parsed.pathname))throw new Error('Invalid share address');
+ const parsed=new URL(url);if(parsed.origin!==new URL(publicAppUrl('/')).origin||parsed.search||parsed.hash||!/^\/(?:m\/[2-9A-HJ-NP-Za-km-z]{8}|s\/[A-Za-z0-9]{22})$/.test(parsed.pathname))throw new Error('Invalid share address');
  if(privateLink!==parsed.pathname.startsWith('/s/'))throw new Error('Invalid share channel');
  if(privateLink&&(target==='x'||target==='facebook'))throw new Error('Private links cannot use public channels');
  const text=title.replaceAll(url,'').trim(),message=[text,url].filter(Boolean).join('\n');

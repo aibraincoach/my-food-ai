@@ -1,5 +1,4 @@
 "use server";
-import {captureAuthAttribution} from '@/lib/sharing/attribution-auth';
 import {sharedReturnTo,withSharedReturn} from '@/lib/auth/shared-return';
 
 import {SITE_URL} from '@/lib/brand';
@@ -82,7 +81,6 @@ export async function signUp(_previous:SignUpState, formData: FormData): Promise
     // Returning signup state here strands an account that Auth already created.
     redirect(withSharedReturn('/choose-handle?handle='+encodeURIComponent(handle)+'&error='+encodeURIComponent(profileMessage),returnTo));
   }
-  await captureAuthAttribution(verifiedId);
   redirect(returnTo??"/first-meal");
 }
 
@@ -94,13 +92,12 @@ export async function signIn(formData: FormData): Promise<void> {
   const captchaToken = formData.get("h-captcha-response");
   const options = typeof captchaToken === "string" && captchaToken.trim() ? { captchaToken: captchaToken.trim() } : undefined;
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password, ...(options ? { options } : {}) });
+  const { error } = await supabase.auth.signInWithPassword({ email, password, ...(options ? { options } : {}) });
   if (error) fail("/welcome", error.message.toLowerCase().includes("captcha") ? t('completeCheck')
     : error.code === "invalid_credentials" ? t('credentialsMismatch')
     : error.code === "email_not_confirmed" ? t('confirmEmail')
     : error.code === "over_request_rate_limit" || error.status === 429 ? t('tooManyAttempts')
     : t('signinFailure'),returnTo);
-  if(data?.user?.id)await captureAuthAttribution(data.user.id);
   redirect(returnTo??"/");
 }
 
@@ -121,6 +118,5 @@ export async function chooseHandle(formData: FormData): Promise<void> {
   if (message) {
     redirect(withSharedReturn('/choose-handle?handle='+encodeURIComponent(String(formData.get('handle')??''))+'&error='+encodeURIComponent(t(firstHandleFailureKey(message))),returnTo));
   }
-  await captureAuthAttribution(user.id);
   redirect(returnTo??'/');
 }
