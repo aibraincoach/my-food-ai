@@ -1,13 +1,18 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const AVATAR_VARIANTS = [256, 96] as const;
-export type AvatarVariant = (typeof AVATAR_VARIANTS)[number];
+export const AVATAR_VARIANTS = [384, 96] as const;
+export type AvatarVariant = (typeof AVATAR_VARIANTS)[number] | 256;
+export const AVATAR_STORED_VARIANTS = [...AVATAR_VARIANTS, 256] as const;
+export function storedAvatarVariant(requested:AvatarVariant,largePx:unknown,mediaId:string,certifiedMediaId:unknown):AvatarVariant {
+  return requested===96?96:largePx===384&&certifiedMediaId===mediaId?384:256;
+}
 
 export function avatarVariantFile(variant: AvatarVariant) {
   return `${variant}.webp`;
 }
 
 export function parseAvatarVariant(file: string): AvatarVariant | null {
+  if (file === '384.webp') return 384;
   if (file === '256.webp') return 256;
   if (file === '96.webp') return 96;
   return null;
@@ -33,5 +38,5 @@ export function avatarPathAllowed(path: string, userId: string, mediaId: string)
 }
 
 export function pickAvatarVariant(displayPx: number): AvatarVariant {
-  return displayPx > 40 ? 256 : 96;
+  return displayPx >= 84 ? 384 : 96;
 }

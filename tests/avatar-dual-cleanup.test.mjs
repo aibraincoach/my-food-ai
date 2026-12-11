@@ -73,3 +73,15 @@ test('a lost replacement acknowledgement never removes the committed new avatar'
 });
 
 for(const action of ['POST','DELETE'])test(action+' refuses signed-out callers before service admission',async()=>{const f=fixture({signedIn:false});assert.equal((await f.route[action]({formData:async()=>{assert.fail('must authenticate first')}})).status,401);assert.equal(f.state.jobs.length,0);assert.equal(f.state.mediaId,old);});
+
+test('overlap cleanup removes the retired384/96/256 set but refuses a current avatar',async()=>{
+ const f=fixture();f.state.mirrorFails=false;
+ const retired=avatar.AVATAR_STORED_VARIANTS.map(v=>avatar.avatarStoragePath(owner,old,v));
+ for(const path of retired){f.primary.add(path);f.mirror.add(path);}
+ const job={post_id:null,payload:{owner_id:owner,avatar_media_id:old}};
+ await assert.rejects(f.run(job),error=>error.status===503);
+ assert.deepEqual(f.state.events,[],'live reference prevents every storage removal');
+ f.state.mediaId=next;for(const path of f.keys(next)){f.primary.add(path);f.mirror.add(path);}
+ await f.run(job);assert.ok(retired.every(path=>!f.primary.has(path)&&!f.mirror.has(path)));
+ assert.ok(f.keys(next).every(path=>f.primary.has(path)&&f.mirror.has(path)),'current avatar survives retired-ID cleanup');
+});

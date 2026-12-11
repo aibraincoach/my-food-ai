@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import type {AvatarVariant} from '@/lib/profile/avatar-url';
 
-export {AVATAR_VARIANTS, avatarStoragePath, avatarStoragePrefix} from '@/lib/profile/avatar-url';
+export {AVATAR_VARIANTS, AVATAR_STORED_VARIANTS, avatarStoragePath, avatarStoragePrefix} from '@/lib/profile/avatar-url';
 export type {AvatarVariant} from '@/lib/profile/avatar-url';
 
 export const MAX_AVATAR_UPLOAD_BYTES = 8 * 1024 * 1024;
