@@ -16,11 +16,11 @@ import {createMealFoodMatcher}from'../src/lib/fdc/meal-match.ts';
 import * as sourceContext from'../src/lib/mext/context.ts';
 import {scaleFoodReference}from'../src/lib/mext/resolve.ts';
 const food={fdcId:777,description:'Pork, loin, raw',dataType:'Foundation',foodNutrients:[{nutrientId:1008,value:100},{nutrientId:1003,value:10},{nutrientId:1004,value:2},{nutrientId:1005,value:0},{nutrientId:1079,value:0},{nutrientId:2000,value:0},{nutrientId:1093,value:5}].map(n=>({...n,nutrientName:'Fixture '+n.nutrientId,unitName:n.nutrientId===1008?'KCAL':'G'}))};
-function harness(file,{caption='Hot pot',original=[],correction,resolveMatch,retain}={}){
- const traces=[],matches=[],writes=[];
+function harness(file,{caption='Hot pot',original=[],correction,resolveMatch,retain,author_locale}={}){
+ const traces=[],matches=[],writes=[],sourceContexts=[];
  const dependencies={
   '@/lib/fdc/meal-match':{createMealFoodMatcher},
-  '@/lib/mext/context':{...sourceContext,foodSourceContext:(...args)=>{const context=sourceContext.foodSourceContext(...args);assert.equal(context.kind,'usda-only','English hot-pot fixtures must retain the USDA path');return context;}},
+  '@/lib/mext/context':{...sourceContext,foodSourceContext:(...args)=>{const context=sourceContext.foodSourceContext(...args);sourceContexts.push({authorLocale:args[0],context});assert.equal(context.kind,'usda-only','English hot-pot fixtures must retain the USDA path');return context;}},
   '@/lib/mext/resolve':{scaleFoodReference,resolveFoodReference:()=>{throw Error('USDA-only hot-pot fixture must not resolve a localized reference');}},
   '@/lib/prompts/spark/correct-schema':{correctionSchema},
   '@/lib/nutrition/hot-pot':policy,'@/lib/nutrition/totals':{...totals,getCurrentItems:async()=>original},
@@ -51,9 +51,9 @@ function harness(file,{caption='Hot pot',original=[],correction,resolveMatch,ret
   if(id==='./cocktail')return real('../src/lib/pipeline/cocktail.ts');
   return real(id);
  }});
- const db={from:table=>{const query={select(){return this;},eq(){return this;},abortSignal(){return this;},order(){return this;},single:async()=>({data:{caption},error:null}),then(resolve){return Promise.resolve({data:table==='post_media'?[]:null,error:null}).then(resolve);}};return query;},
+ const db={from:table=>{const query={select(){return this;},eq(){return this;},abortSignal(){return this;},order(){return this;},single:async()=>({data:{caption,...(author_locale===undefined?{}:{author_locale})},error:null}),then(resolve){return Promise.resolve({data:table==='post_media'?[]:null,error:null}).then(resolve);}};return query;},
  rpc:async(name,args)=>{writes.push({name,args});return{data:false,error:null};}};
- return{exports,db,traces,matches,writes};
+ return{exports,db,traces,matches,writes,sourceContexts};
 }
 test('actual persist pipeline publishes zero shared rows,30g thin pork and one consistent total without sauce lookups',async()=>{
  const original={...policy.sharedNutrition('broth'),id:'old-broth',name:'Broth',source_ref:'777',calories:25};
@@ -191,3 +191,37 @@ for(const earlierCorrection of [false,true])test('mixed meat mention and rice we
  const row=(await h.exports.replayCorrection(h.db,'fixture',[],history)).rows[0];
  assert.equal(row.portion_grams,earlierCorrection?50:100);assert.equal(row.nutrition.calories,earlierCorrection?50:100);
 });
+
+// Request locale is required at creation. Stored legacy posts may still have NULL
+// or omit author_locale; neither changes these pre-MEXT USDA numeric contracts.
+// This existing synthetic food declares sodium as 5 G/100g: 30g contains 1500mg.
+for(const [label,author_locale]of[['new English post','en'],['stored NULL post',null],['stored omitted locale post',undefined]]){
+ test(label+': actual persist keeps shared zero and the old thin-pork numeric trace',async()=>{
+  const h=harness('src/lib/pipeline/persist.ts',{author_locale});
+  await h.exports.persistAnalysis(h.db,{postId:'fixture',regions:[],captionOnly:[
+   {name:'Pork for shabu',portionText:'2 thin slices',portionGrams:70,confidence:1},
+   {name:'Broth',portionText:'100 g',portionGrams:100,confidence:1},
+  ],summary:'model numbers ignored'});
+  const saved=h.writes.find(row=>row.name==='persist_analysis_with_facts').args;
+  const pork=saved.p_items[0],broth=saved.p_items[1];
+  assert.equal(pork.portion_grams,30);
+  for(const [key,value]of Object.entries({calories:30,protein_g:3,fat_g:0.6,carbs_g:0,fibre_g:0,sugar_g:0,sodium_mg:1500}))assert.equal(pork.nutrition[key],value,key);
+  assert.equal(pork.nutrition.source_ref,'777');assert.equal(pork.nutrition.record_description,food.description);
+  assert.equal(broth.portion_grams,100);assert.equal(broth.nutrition.calories,0);assert.ok(policy.sharedPotMarker(broth.nutrition.source_ref));
+  assert.deepEqual(h.matches.map(row=>row.name),['Pork for shabu']);
+  const trace=h.traces.find(row=>row.request.name==='Pork for shabu');assert.equal(trace.value.modelGrams,70);assert.equal(trace.value.grams,30);
+  assert.match(commentMessages.formatCommentMessage(saved.p_message,nutritionTranslator('en'),'en'),/Consumed: 30 kcal/);
+  assert.equal(h.sourceContexts.length,1);assert.equal(h.sourceContexts[0].authorLocale,author_locale);assert.equal(h.sourceContexts[0].context.kind,'usda-only');
+ });
+ test(label+': actual consumed broth keeps the old USDA quantity and nutrients',async()=>{
+  const h=harness('src/lib/pipeline/persist.ts',{author_locale,caption:'Hot pot. I drank some of the broth'});
+  await h.exports.persistAnalysis(h.db,{postId:'fixture',regions:[],captionOnly:[{name:'Broth',portionText:'30 g consumed',portionGrams:30,confidence:1}],summary:'ignored'});
+  const saved=h.writes.find(row=>row.name==='persist_analysis_with_facts').args,row=saved.p_items[0];
+  assert.equal(row.portion_grams,30);assert.equal(row.portion_text,'30 g consumed');
+  for(const [key,value]of Object.entries({calories:30,protein_g:3,fat_g:0.6,carbs_g:0,fibre_g:0,sugar_g:0,sodium_mg:1500}))assert.equal(row.nutrition[key],value,key);
+  assert.equal(row.nutrition.source_ref,'777');assert.equal(policy.sharedPotMarker(row.nutrition.source_ref),null);assert.equal(row.nutrition.record_description,food.description);assert.equal(row.nutrition.record_data_type,food.dataType);
+  assert.deepEqual(h.matches.map(row=>row.name),['Broth']);assert.equal(h.traces.length,0,'explicit intake needs no shared-zero or thin-slice adjustment');
+  assert.match(commentMessages.formatCommentMessage(saved.p_message,nutritionTranslator('en'),'en'),/Consumed: 30 kcal/);
+  assert.equal(h.sourceContexts.length,1);assert.equal(h.sourceContexts[0].authorLocale,author_locale);assert.equal(h.sourceContexts[0].context.kind,'usda-only');
+ });
+}
