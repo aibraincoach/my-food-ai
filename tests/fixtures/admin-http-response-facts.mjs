@@ -29,3 +29,8 @@ export function adminPageAuditDelta(raw,baseline){
  const delta=observed-baseline;
  return delta===0?'ZERO':delta===1?'ONE':'OTHER';
 }
+
+// Boolean only; caller must never print the private input or response payload.
+export function hasPrivatePersonFact(rendered,email){
+ return typeof rendered==='string'&&typeof email==='string'&&email.length>0&&rendered.includes(email);
+}
