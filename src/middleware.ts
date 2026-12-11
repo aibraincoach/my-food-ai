@@ -1,3 +1,4 @@
+import {sharedReturnTo,withSharedReturn} from '@/lib/auth/shared-return';
 import {abortSignals} from '@/lib/cancellation';
 import {readLinkMeal} from '@/lib/sharing/link-read';
 import {LINK_HEADERS,linkFailure,shareSecretHash} from '@/lib/sharing/capability';
@@ -70,10 +71,10 @@ export async function middleware(request: NextRequest) {
       }));
     }
     if (!profile && pathname !== "/choose-handle") {
-      return session.apply(NextResponse.redirect(new URL("/choose-handle", request.url)));
+      return session.apply(NextResponse.redirect(new URL(withSharedReturn("/choose-handle",request.nextUrl.searchParams.get("returnTo")??pathname), request.url)));
     }
     if (profile && pathname === "/choose-handle") {
-      return session.apply(NextResponse.redirect(new URL("/", request.url)));
+      return session.apply(NextResponse.redirect(new URL(sharedReturnTo(request.nextUrl.searchParams.get("returnTo"))??"/", request.url)));
     }
   }
   if (!userId && pathname === "/choose-handle") {
@@ -111,7 +112,7 @@ export async function middleware(request: NextRequest) {
     return session.apply(response);
   }
   if (!userId && PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
-    const welcome=new URL("/welcome",request.url);
+    const welcome=new URL(withSharedReturn("/welcome",pathname),request.url);
     if(isLocale(publicLocale))welcome.searchParams.set('lang',publicLocale);
     return session.apply(NextResponse.redirect(welcome));
   }

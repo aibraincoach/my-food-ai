@@ -1,4 +1,6 @@
 "use server";
+import {sharedReturnTo,withSharedReturn} from '@/lib/auth/shared-return';
+
 import {SITE_URL} from '@/lib/brand';
 import {getTranslations} from 'next-intl/server';
 import {headers} from 'next/headers';
@@ -12,8 +14,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { endCurrentSession } from "@/lib/auth/end-session";
 
-function fail(path: string, message: string): never {
-  redirect(`${path}?error=${encodeURIComponent(message)}`);
+function fail(path: string, message: string, returnTo?:string|null): never {
+  redirect(withSharedReturn(`${path}?error=${encodeURIComponent(message)}`,returnTo));
 }
 
 export type SignUpState = {error:string|null;email:string;handle:string;handleError:string|null};
@@ -27,6 +29,7 @@ function signUpMessage(t:(key:AuthMessageKey)=>string,error:{code?:string;status
 }
 export async function signUp(_previous:SignUpState, formData: FormData): Promise<SignUpState> {
   const t=await getTranslations('auth');
+  const returnTo=sharedReturnTo(formData.get('returnTo'));
   const email = String(formData.get("email") ?? "");
   const password = String(formData.get("password") ?? "");
   const typedHandle = String(formData.get("handle") ?? "");
@@ -37,7 +40,7 @@ export async function signUp(_previous:SignUpState, formData: FormData): Promise
   if (!origin) return failure(t('openAppForEmail',{site:SITE_URL}));
   const captchaToken = formData.get("h-captcha-response");
   const options = {
-    emailRedirectTo: `${origin}/auth/callback`,
+    emailRedirectTo: withSharedReturn(`${origin}/auth/callback`,returnTo),
     data: {pending_handle:handle},
     ...(typeof captchaToken === 'string' && captchaToken.trim() ? {captchaToken: captchaToken.trim()} : {}),
   };
@@ -76,13 +79,14 @@ export async function signUp(_previous:SignUpState, formData: FormData): Promise
     // The returned Auth id is never permission to delete an account (#1302).
     // Keep the verified session and open the existing signed-in recovery form.
     // Returning signup state here strands an account that Auth already created.
-    redirect('/choose-handle?handle='+encodeURIComponent(handle)+'&error='+encodeURIComponent(profileMessage));
+    redirect(withSharedReturn('/choose-handle?handle='+encodeURIComponent(handle)+'&error='+encodeURIComponent(profileMessage),returnTo));
   }
-  redirect("/first-meal");
+  redirect(returnTo??"/first-meal");
 }
 
 export async function signIn(formData: FormData): Promise<void> {
   const t=await getTranslations('auth');
+  const returnTo=sharedReturnTo(formData.get('returnTo'));
   const email = String(formData.get("email") ?? "");
   const password = String(formData.get("password") ?? "");
   const captchaToken = formData.get("h-captcha-response");
@@ -93,8 +97,8 @@ export async function signIn(formData: FormData): Promise<void> {
     : error.code === "invalid_credentials" ? t('credentialsMismatch')
     : error.code === "email_not_confirmed" ? t('confirmEmail')
     : error.code === "over_request_rate_limit" || error.status === 429 ? t('tooManyAttempts')
-    : t('signinFailure'));
-  redirect("/");
+    : t('signinFailure'),returnTo);
+  redirect(returnTo??"/");
 }
 
 export async function signOut() {
@@ -105,13 +109,14 @@ export async function signOut() {
 
 export async function chooseHandle(formData: FormData): Promise<void> {
   const t=await getTranslations('auth');
+  const returnTo=sharedReturnTo(formData.get('returnTo'));
   const supabase = await createClient();
   const {data: {user}, error} = await supabase.auth.getUser();
   if (error || !user) redirect('/welcome');
   const {saveFirstHandle} = await import('@/lib/auth/first-profile');
   const message = await saveFirstHandle(createAdminClient(), user.id, String(formData.get('handle') ?? ''));
   if (message) {
-    redirect('/choose-handle?handle='+encodeURIComponent(String(formData.get('handle')??''))+'&error='+encodeURIComponent(t(firstHandleFailureKey(message))));
+    redirect(withSharedReturn('/choose-handle?handle='+encodeURIComponent(String(formData.get('handle')??''))+'&error='+encodeURIComponent(t(firstHandleFailureKey(message))),returnTo));
   }
-  redirect('/');
+  redirect(returnTo??'/');
 }

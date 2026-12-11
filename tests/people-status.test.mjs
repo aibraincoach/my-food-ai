@@ -13,7 +13,7 @@ test('actual people middleware returns404 before streaming for missing handles, 
  };
  const request=(path,rsc=false,auth=true)=>{const r=new NextRequest('https://app.invalid'+path);if(auth)r.cookies.set('sb-fixture-auth-token','base64-'+enc(session));if(rsc)r.headers.set('RSC','1');return r;};
  try{
-  const signedout=await middleware(request('/people/old%20handle',false,false));assert.equal(signedout.status,307);assert.equal(reads,0);
+  const signedout=await middleware(request('/people/old%20handle',false,false));assert.equal(signedout.status,307);const destination=new URL(signedout.headers.get('location'));assert.equal(destination.pathname,'/welcome');assert.equal(destination.searchParams.get('returnTo'),'/people/old%20handle');assert.equal(reads,0);
   for(const path of ['/people/old%20handle','/people/old%20handle/followers'])for(const rsc of [false,true]){const r=await middleware(request(path,rsc));assert.equal(r.status,404);assert.equal(r.headers.get('location'),null);assert.equal(r.headers.get('cache-control'),'private, no-store');assert.equal(r.headers.get('x-middleware-next'),null);assert.ok(r.cookies.getAll().length);}
   rows=[{handle:'old handle'}];const found=await middleware(request('/people/old%20handle'));assert.equal(found.status,200);assert.equal(found.headers.get('x-middleware-next'),'1');
   outage=true;const unavailable=await middleware(request('/people/old%20handle'));assert.equal(unavailable.status,503);assert.doesNotMatch(await unavailable.text(),/PRIVATE/);

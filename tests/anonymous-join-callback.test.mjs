@@ -1,3 +1,4 @@
+import * as sharedReturn from '../src/lib/auth/shared-return.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -13,6 +14,7 @@ const id='10000000-0000-4000-8000-000000000001';
 function fixture({expected=id,owned=true,identityError=null,missingUser=false}={}){
  const exports={},reads=[];
  const deps={
+  '@/lib/auth/shared-return':sharedReturn,
   'next-intl/server':{getTranslations:async()=>englishIntl.useTranslations('auth')},
   '@/i18n/locales':{resolveLocale},'next/server':{NextResponse},
   '@/lib/auth/initial-profile':{ensureInitialProfile:()=>assert.fail('Join cannot call ordinary signup profile creation'),InitialProfileFailure:class extends Error{}},
