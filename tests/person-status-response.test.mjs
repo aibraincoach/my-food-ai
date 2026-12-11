@@ -32,7 +32,15 @@ for(const key of ['', 'abcdefghijklmnop'])test(`local rewrite preserves single R
  const response=personStatusResponse(request,404,r=>r),url=new URL(response.headers.get('x-middleware-rewrite'));
  assert.equal(url.searchParams.get('_rsc'),key);assert.deepEqual([...url.searchParams.keys()],['_rsc']);
 });
-for(const query of ['_rsc=a&_rsc=b','_rsc='+'.'.repeat(65)])test('invalid or duplicated protocol key is not forwarded: '+query.length,()=>{
+for(const query of ['_rsc=a&_rsc=b','_rsc'+'='+'a'.repeat(65)])test('invalid or duplicated protocol key is not forwarded: '+query.length,()=>{
  const response=personStatusResponse(new NextRequest('https://app.invalid/people/missing?'+query),404,r=>r);
  assert.equal(new URL(response.headers.get('x-middleware-rewrite')).search,'');
+});
+
+test('raw framework URL retains loopback identity and the initial protocol key when normalization is disabled',()=>{
+ const prior=process.env.__NEXT_NO_MIDDLEWARE_URL_NORMALIZE;process.env.__NEXT_NO_MIDDLEWARE_URL_NORMALIZE='1';
+ try{const request=new NextRequest('http://127.0.0.1:65160/people/missing?_rsc=');request.headers.set('RSC','1');
+  const response=personStatusResponse(request,404,r=>r),target=new URL(response.headers.get('x-middleware-rewrite'));
+  assert.equal(target.origin,'http://127.0.0.1:65160');assert.equal(target.pathname,'/status/not-found');assert.equal(target.search,'?_rsc=');
+ }finally{if(prior===undefined)delete process.env.__NEXT_NO_MIDDLEWARE_URL_NORMALIZE;else process.env.__NEXT_NO_MIDDLEWARE_URL_NORMALIZE=prior;}
 });
