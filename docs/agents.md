@@ -38,8 +38,10 @@ On a local or preview deployment, use the same website address as this guide. Th
 ## Connection
 
 The deployed MCP address is `https://my-food-ai-ten.vercel.app/mcp`.
-The public reference is `https://my-food-ai-ten.vercel.app/agents/guide`;
-its identical Markdown source is at `/agents/guide.md`.
+The public reference is `/api`; its plain-text twin is `/api.txt`, also
+served from `/api` when Accept prefers text/plain. The legacy `/agents/guide`
+and `/agents/guide.md` addresses redirect to those pages. This repository
+reference retains the detailed schemas and error catalogue.
 Use `Authorization: Bearer <token>` and `Content-Type: application/json`.
 Replace `<token>` with your private token. On a local or preview deployment,
 use that deployment's origin for all addresses.
@@ -47,7 +49,8 @@ use that deployment's origin for all addresses.
 The MCP server accepts JSON-RPC 2.0 over HTTP POST. It implements protocol
 version `2025-06-18`: initialize, notifications/initialized, ping, tools/list
 and tools/call. Responses are JSON; there is no server-initiated event stream
-or resumable session. GET /mcp returns 405. Authenticated DELETE /mcp returns
+or resumable session. GET /mcp returns 405 for programs; explicit Accept: text/html shows the
+public server-address page without authenticating or calling a tool. Authenticated DELETE /mcp returns
 204, ending the stateless session; it does not revoke a token or delete a meal.
 Notifications return 202 with no body. Each batch entry is a separate call.
 

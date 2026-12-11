@@ -1,20 +1,3 @@
-import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs/promises';
-import {createElement} from 'react';import {renderToStaticMarkup} from 'react-dom/server';
-import {agentGuideParts} from '../src/lib/agents/guide.ts';
-import GuideContentExport from '../src/app/agents/guide/GuideContent.tsx';
-import GuideMarkdownExport from '../src/app/agents/guide/GuideMarkdown.tsx';
-import {GET} from '../src/app/agents/guide.md/route.ts';
-const GuideContent=typeof GuideContentExport==='function'?GuideContentExport:GuideContentExport.default;
-const GuideMarkdown=typeof GuideMarkdownExport==='function'?GuideMarkdownExport:GuideMarkdownExport.default;
-test('English guide renders its canonical source once, unchanged by localization',async()=>{
- const source=await fs.readFile(new URL('../docs/agents.md',import.meta.url),'utf8'),parts=await agentGuideParts('en');assert.deepEqual(parts,[{language:'en',source}]);
- const html=renderToStaticMarkup(createElement(GuideContent,{parts}));assert.ok(html.includes('lang="en"'));assert.equal(html.match(/>Use with ChatGPT<\/h2>/g)?.length,1);assert.ok(html.includes(renderToStaticMarkup(createElement(GuideMarkdown,{source}))));
-});
-test('Japanese guide substitutes exactly one Japanese section, with the rest still English',async()=>{
- const parts=await agentGuideParts('ja'),ja=await fs.readFile(new URL('../docs/agents.ja.md',import.meta.url),'utf8');
- assert.equal(parts.filter(p=>p.language==='ja').length,1);assert.equal(parts.find(p=>p.language==='ja').source,ja);
- const html=renderToStaticMarkup(createElement(GuideContent,{parts}));assert.equal(html.match(/>ChatGPT で使う<\/h2>/g)?.length,1);assert.equal(html.includes('>Use with ChatGPT</h2>'),false);assert.ok(html.includes('lang="ja"'));assert.ok(html.includes('>Connection</h2>'));assert.ok(html.includes('Only me'));assert.ok(html.includes('投稿、修正'));assert.doesNotMatch(ja,/mfa_live_[A-Za-z0-9]{8,}/);
-});
-test('Markdown endpoint remains byte-identical to canonical English source',async()=>{
- assert.equal(await(await GET()).text(),await fs.readFile(new URL('../docs/agents.md',import.meta.url),'utf8'));
-});
+import test from'node:test';import assert from'node:assert/strict';import fs from'node:fs';import vm from'node:vm';import ts from'typescript';import{GET}from'../src/app/agents/guide.md/route.ts';import{browserMcpResponse}from'../src/lib/agents/reference-browser.ts';
+test('legacy guide routes redirect to the new public reference without rendering a duplicate',async()=>{const response=GET(new Request('https://example.test/agents/guide.md?secret=not-retained'));assert.equal(response.status,308);assert.equal(response.headers.get('location'),'https://example.test/api.txt');assert.equal(await response.text(),'');const exports={},calls=[];vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/app/agents/guide/page.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:name=>{assert.equal(name,'next/navigation');return{permanentRedirect:path=>calls.push(path)};}});exports.default();assert.deepEqual(calls,['/api']);assert.equal(fs.existsSync('src/app/agents/guide/GuideContent.tsx'),false);});
+test('MCP browser GET is a short English reference, machine GET remains405 and no credential is read',async()=>{for(const accept of['text/html','text/html,application/xhtml+xml,*/*;q=.8']){const response=browserMcpResponse(new Request('https://example.test/mcp?token=not-reflected',{headers:{Accept:accept,Authorization:'Bearer not-reflected'}}));assert.equal(response.status,200);assert.equal(response.headers.get('vary'),'Accept');assert.equal(response.headers.get('Cache-Control'),'no-store');const html=await response.text();assert.match(html,/my-food-ai \/mcp/);assert.match(html,/lang="en"/);assert.match(html,/href="\/api"/);assert.match(html,/Read-only credentials list only list_meals and get_meal/);assert.doesNotMatch(html,/not-reflected|<script/);}for(const accept of[null,'*/*','application/json','text/html;q=0','text/html;q=NaN'])assert.equal(browserMcpResponse(new Request('https://example.test/mcp',{headers:accept?{Accept:accept}:{}})),null);});
