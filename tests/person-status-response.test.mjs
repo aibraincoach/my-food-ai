@@ -16,8 +16,7 @@ for(const status of [404,503])for(const lang of ['en','ja'])test(`local ${status
   assert.equal(response.headers.get('cache-control'),'private, no-store');assert.equal(response.headers.get('location'),null);
   assert.equal(response.cookies.get('refreshed').value,'fixture-session');
   assert.equal(response.headers.get('x-middleware-request-x-mfa-shell-locale'),lang);
-  const forwarded=(response.headers.get('x-middleware-override-headers')??'').split(',');
-  for(const name of ['rsc','next-router-state-tree','next-router-prefetch','next-router-segment-prefetch','next-url'])assert.ok(!forwarded.includes(name));
+  for(const name of ['rsc','next-router-state-tree','next-router-prefetch','next-router-segment-prefetch','next-url'])assert.equal(response.headers.get('x-middleware-request-'+name),'PRIVATE');
  }finally{globalThis.fetch=prior;}
 });
 test('direct status route stays local and preserves public document privacy',async()=>{
@@ -26,4 +25,14 @@ test('direct status route stays local and preserves public document privacy',asy
   const response=await middleware(new NextRequest('https://app.invalid/status/'+path+'?lang=ja'));
   assert.equal(response.status,status);assert.equal(response.headers.get('x-middleware-next'),'1');assert.equal(response.headers.get('cache-control'),'private, no-store');
  }}finally{globalThis.fetch=prior;}
+});
+
+for(const key of ['', 'abcdefghijklmnop'])test(`local rewrite preserves single RSC protocol key ${key?'nonempty':'initial empty'} but no other query`,()=>{
+ const request=new NextRequest('https://app.invalid/people/missing?private=DROP&_rsc='+key);
+ const response=personStatusResponse(request,404,r=>r),url=new URL(response.headers.get('x-middleware-rewrite'));
+ assert.equal(url.searchParams.get('_rsc'),key);assert.deepEqual([...url.searchParams.keys()],['_rsc']);
+});
+for(const query of ['_rsc=a&_rsc=b','_rsc='+'.'.repeat(65)])test('invalid or duplicated protocol key is not forwarded: '+query.length,()=>{
+ const response=personStatusResponse(new NextRequest('https://app.invalid/people/missing?'+query),404,r=>r);
+ assert.equal(new URL(response.headers.get('x-middleware-rewrite')).search,'');
 });
