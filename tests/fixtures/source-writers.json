@@ -553,7 +553,7 @@
       {
         "file": "scripts/fdc/count-prepared-old-matches.sql",
         "sourceRefLines": 3,
-        "sha256": "76240e2862d747cda1b796da6e34cd2d95e23e0181a927486fc4b35ee82556ed"
+        "sha256": "cd5be04c78da6da416afeecc8827f6bb26ac731a7385043f50697189492c5f0a"
       },
       {
         "file": "scripts/numbers/02-inventory.sql",
