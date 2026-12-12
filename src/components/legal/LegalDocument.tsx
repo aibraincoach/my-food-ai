@@ -11,7 +11,7 @@ export default async function LegalDocument({kind, searchParams}: {kind: LegalKi
   const document = legalDocuments[language][kind];
   const labels = legalLabels[language];
   return <main lang={language} className="mx-auto w-full max-w-[720px] px-inset py-6 text-text">
-    <Link href="/" className="inline-flex min-h-tap items-center text-detail underline underline-offset-4">{APP_NAME} · {labels.home}</Link>
+    <Link href="/" prefetch={false} className="inline-flex min-h-tap items-center text-detail underline underline-offset-4">{APP_NAME} · {labels.home}</Link>
     <nav aria-label={labels.language} className="my-4 flex gap-6 text-detail">
       <Link href={`/${kind}?lang=en`} hrefLang="en" lang="en" aria-current={language === 'en' ? 'page' : undefined} className="inline-flex min-h-tap items-center underline underline-offset-4">{legalLanguageNames.en}</Link>
       <Link href={`/${kind}?lang=ja`} hrefLang="ja" lang="ja" aria-current={language === 'ja' ? 'page' : undefined} className="inline-flex min-h-tap items-center underline underline-offset-4">{legalLanguageNames.ja}</Link>

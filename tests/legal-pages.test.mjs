@@ -70,6 +70,11 @@ for (const lang of ['en', 'ja']) for (const kind of ['privacy', 'terms']) test(`
   assert.ok(all.some(node => node.type === 'h1' && text(node).includes(lang === 'ja' ? kind === 'privacy' ? 'プライバシーポリシー' : '利用規約' : kind === 'privacy' ? 'Privacy policy' : 'Terms of use')));
   assert.ok(all.some(node=>node.type==='nav'&&node.props['aria-label']===(lang==='ja'?'言語':'Language')));
   for(const name of ['English','日本語']) assert.ok(all.some(node=>node.type==='a'&&text(node)===name));
+  const home=all.filter(node=>node.type==='a'&&node.props.href==='/');
+  assert.equal(home.length,1,'one ordinary home destination');
+  assert.equal(home[0].props.prefetch,false,'public policies must not schedule the unrelated home projection');
+  assert.ok(text(home[0]).startsWith('Synthetic Food App · '),'visible branded home link retained');
+  assert.equal(typeof home[0].props.onClick,'undefined','no replacement click interception');
   const hrefs = all.filter(node => node.type === 'a').map(node => node.props.href);
   assert.ok(hrefs.includes('mailto:privacy@noexcusesfoodapp.tech'),'published contact address');
   for (const href of [`/${kind}?lang=en`, `/${kind}?lang=ja`, `/privacy?lang=${lang}`, `/terms?lang=${lang}`]) assert.ok(hrefs.includes(href), href);
