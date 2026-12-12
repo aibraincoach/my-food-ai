@@ -69,6 +69,7 @@ test('actual desktop search shows unavailable fluid rather than the aggregate ze
   if(name==='next-intl')return englishIntl;
   if(name==='@/i18n/format')return format;
   if(name==='@/lib/nutrition/totals')return totals;
+  if(name==='@/lib/nutrition/app-name')return real('../src/lib/nutrition/app-name.ts');
   if(name==='@/lib/intake/drink-volume')return{photoDrinkVolume};
   if(name==='@/lib/posts/summary-line')return{summaryLine};
   if(name==='@/lib/theme/tokens')return{tokens};

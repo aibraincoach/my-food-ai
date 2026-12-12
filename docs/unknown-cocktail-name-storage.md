@@ -7,7 +7,7 @@ identity. The current reader already formats that identity with
 and therefore retain their existing localized rendering. No name-literal
 inference, schema change, backfill, new string or production write is added.
 
-The current consumers ItemRows, ItemEditSheet and OutlineOverlay use
+The current consumers ItemRows, ItemEditSheet, desktop SearchBox and OutlineOverlay use
 `displayItemName`; cardDataFromRow stores appName and localizeCardData formats
 it for live cards and stored-card rendering. Tests cover plain new names and
 legacy suffix names in EN/JA, including unchanged typed-literal controls.
@@ -39,3 +39,8 @@ than inventing a translation or rewriting personal text.
 Verification is source tracing and focused formatter/pipeline tests, not a new
 browser/OG screenshot or a production-data observation. Full suite/test:db and
 final-head review remain separate checks before merge.
+
+The desktop SearchBox residual now also uses displayItemName on the feed-projected
+appName descriptor. An actual-component JSX consumer test covers new and legacy
+rows in EN/JA beside an identical typed-literal control. This is not a browser
+screenshot or a new inferred identity rule.
