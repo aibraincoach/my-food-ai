@@ -315,9 +315,6 @@
     "scanned_product": "Scanned product",
     "dismiss_scanned_product": "Dismiss scanned product",
     "camera_unavailable": "Camera unavailable",
-    "looking_for_a_barcode": "Looking for a barcode…",
-    "choose_a_photo_containing_a_barcode": "Choose a photo containing a barcode.",
-    "hold_the_code_steady_in_the_frame": "Hold the code steady in the frame",
     "looking_it_up": "Looking it up…",
     "we_couldn_t_read_a_barcode_from": "We couldn't read a barcode from this photo.",
     "your_photo_is_kept": "Your photo is kept.",
@@ -328,7 +325,7 @@
     "scanned_pack": "Scanned pack",
     "photograph_the_nutrition_label": "Photograph the nutrition label",
     "try_the_code_again": "Try the code again",
-    "the_camera_could_not_be_opened_choose": "The camera could not be opened. Choose a photo from the library.",
+    "the_camera_could_not_be_opened_choose": "The camera could not be opened. Choose a photo containing a barcode.",
     "photo": "photo",
     "found": "Found",
     "correct": "Correct",
@@ -524,7 +521,8 @@
     "decoderLoadFailed": "The scanner could not be loaded. Choose the photo again.",
     "cameraChoiceTemporary": "This camera choice will be lost when the app reloads.",
     "startingMicrophone": "Starting the microphone…",
-    "microphoneLevel": "Microphone level"
+    "microphoneLevel": "Microphone level",
+    "looking_for_a_barcode": "Looking for a barcode…"
   },
   "feed": {
     "publicAudienceNotice": "Your meals are visible to everyone. You can change who sees each meal in Share.",
