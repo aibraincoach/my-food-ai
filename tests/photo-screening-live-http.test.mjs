@@ -10,27 +10,27 @@ test('live owner original receipt/release/replacement/remove and outsider HTTP h
  const imagePath=`/api/admin/meals/${post}/photos/${media}`,decisionPath=imagePath+'/screening';
  const decision=(actor,inspectionId,action)=>get(decisionPath,actor,{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({inspectionId,action})});
  const inspect=async(owner,expected)=>{const response=await get(imagePath,owner);assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'private, no-store');const bytes=Buffer.from(await response.arrayBuffer());assert.deepEqual(bytes,expected);assert.equal(response.headers.get('x-mfa-photo-sha256'),createHash('sha256').update(bytes).digest('hex'));const receipt=response.headers.get('x-mfa-photo-inspection');assert.match(receipt,/^[0-9a-f-]{36}$/);return receipt;};
- // Generated valid PNG; no photographed person, sensitive material or external provider.
- const png=await sharp({create:{width:2,height:2,channels:3,background:'#6a3'}}).png().toBuffer();
+ // Generated normalized JPEG; no photographed person, sensitive material or external provider.
+ const jpeg=await sharp({create:{width:2,height:2,channels:3,background:'#6a3'}}).jpeg().toBuffer();
  assert.equal(sql("select count(*)from public.profiles where role='owner';"),'0','Never adopt an existing owner');
  try{
   const owner=await account('owner'),poster=await account('user'),admin=await account('admin');object=`${poster.id}/${post}/0.jpg`;
   sql(`insert into public.posts(id,user_id,status,visibility)values('${post}','${poster.id}','ready','everyone');`);
-  const upload=await service.storage.from('media').upload(object,png,{contentType:'image/png',upsert:false});assert.ifError(upload.error);
+  const upload=await service.storage.from('media').upload(object,jpeg,{contentType:'image/jpeg',upsert:false});assert.ifError(upload.error);
   sql(`insert into public.post_media(id,post_id,storage_path,position,width,height,kind)values('${media}','${post}','${object}',0,1,1,'photo');`);
   const secret=sql(`select photo_secret from public.post_media where id='${media}';`),publicPath=`/p/${media}_${secret}_v2_640.webp`;
   assert.equal((await get(publicPath)).status,404);assert.equal((await get(imagePath,admin)).status,404);
   const held=await get(`/api/admin/meals/${post}`,owner);assert.equal(held.status,200);assert.equal((await held.json()).posts[0].screening.held,true);
-  const first=await inspect(owner,png);assert.equal((await decision(admin,first,'release')).status,404);
+  const first=await inspect(owner,jpeg);assert.equal((await decision(admin,first,'release')).status,404);
   assert.equal((await decision(owner,first,'release')).status,200);
   const publicPhoto=await get(publicPath);assert.equal(publicPhoto.status,200);assert.match(publicPhoto.headers.get('cache-control'),/no-store/);await publicPhoto.arrayBuffer();
-  const adminPhoto=await get(imagePath,admin);assert.equal(adminPhoto.status,200);assert.equal(adminPhoto.headers.get('x-mfa-photo-inspection'),null);assert.deepEqual(Buffer.from(await adminPhoto.arrayBuffer()),png);
+  const adminPhoto=await get(imagePath,admin);assert.equal(adminPhoto.status,200);assert.equal(adminPhoto.headers.get('x-mfa-photo-inspection'),null);assert.deepEqual(Buffer.from(await adminPhoto.arrayBuffer()),jpeg);
   // Even a same-byte replacement is a new generation; a saved receipt cannot
   // approve that replacement. These are real local Storage metadata events.
-  const replaced=await service.storage.from('media').upload(object,png,{contentType:'image/png',upsert:true});assert.ifError(replaced.error);
+  const replaced=await service.storage.from('media').upload(object,jpeg,{contentType:'image/jpeg',upsert:true});assert.ifError(replaced.error);
   assert.equal((await get(publicPath)).status,404);assert.equal((await decision(owner,first,'release')).status,404);
-  const second=await inspect(owner,png);assert.notEqual(second,first);assert.equal((await decision(owner,second,'release')).status,200);
-  const removal=await inspect(owner,png);assert.equal((await decision(owner,removal,'remove')).status,200);
+  const second=await inspect(owner,jpeg);assert.notEqual(second,first);assert.equal((await decision(owner,second,'release')).status,200);
+  const removal=await inspect(owner,jpeg);assert.equal((await decision(owner,removal,'remove')).status,200);
   assert.equal((await get(publicPath)).status,404);assert.equal(sql(`select deleted_at is not null from public.posts where id='${post}';`),'t');
   assert.equal(sql(`select count(*)from public.photo_screen_decisions where post_id='${post}'and action='release';`),'2');assert.equal(sql(`select count(*)from public.photo_screen_decisions where post_id='${post}'and action='remove';`),'1');
  }finally{
