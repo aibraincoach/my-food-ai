@@ -40,6 +40,46 @@ revoke all on function public.admit_photo_screen() from public,anon,authenticate
 create trigger post_media_photo_screen after insert or update of post_id,storage_path,kind
  on public.post_media for each row execute function public.admit_photo_screen();
 
+-- Storage paths are mutable under the existing owner policies. Invalidate
+-- both the original and its feed rendition on content writes, including a
+-- delete/reinsert at the same path and replacement of a historical photo.
+-- This adds no historical scan; only the affected current media are touched.
+create function public.invalidate_photo_screen_object() returns trigger
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare paths text[]:='{}'; target uuid;
+begin
+ if tg_op<>'INSERT' and old.bucket_id='media' then paths:=array_append(paths,old.name);end if;
+ if tg_op<>'DELETE' and new.bucket_id='media' then paths:=array_append(paths,new.name);end if;
+ if cardinality(paths)>0 then
+  -- Parent locks serialize the generation reset with a worker/owner decision.
+  for target in select distinct m.post_id from public.post_media m
+   where m.kind='photo' and (m.storage_path=any(paths)
+    or regexp_replace(m.storage_path,'[.]jpg$','.feed.jpg')=any(paths))
+   order by m.post_id loop
+   perform 1 from public.posts where id=target for update;
+   insert into public.post_photo_screens(media_id,post_id)
+    select m.id,m.post_id from public.post_media m where m.post_id=target
+     and m.kind='photo' and (m.storage_path=any(paths)
+      or regexp_replace(m.storage_path,'[.]jpg$','.feed.jpg')=any(paths))
+   on conflict(media_id) do update set generation=gen_random_uuid(),
+    verdict='pending',released=false,decided_at=null;
+  end loop;
+ end if;
+ if tg_op='DELETE' then return old;end if;return new;
+end $$;
+revoke all on function public.invalidate_photo_screen_object() from public,anon,authenticated,service_role;
+create trigger storage_photo_screen_create_delete after insert or delete on storage.objects
+ for each row execute function public.invalidate_photo_screen_object();
+-- Watch an object version column when the target catalog provides it. The
+-- disposable fixture has metadata only. Listen to assignment, even if a same-sized replacement
+-- has identical metadata; access timestamps alone do not reset a decision.
+do $$declare columns text:='bucket_id,name,metadata';begin
+ if exists(select 1 from pg_attribute where attrelid='storage.objects'::regclass
+  and attname='version' and not attisdropped) then columns:=columns||',version';end if;
+ execute 'create trigger storage_photo_screen_content_update after update of '
+  ||columns||' on storage.objects for each row execute function public.invalidate_photo_screen_object()';
+end $$;
+
 -- An internal predicate: supplied actors are accepted only inside trusted
 -- audited read functions. It is not a client-callable supplied-identity RPC.
 create function public.photo_screen_allows(p_post uuid,p_actor uuid default null)
