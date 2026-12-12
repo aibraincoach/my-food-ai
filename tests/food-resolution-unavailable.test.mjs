@@ -14,7 +14,7 @@ async function resolveFixture({foods=[],closest=null,estimate=null,approximate=t
   if(url.origin==='https://trace.invalid'){records.push(body);return new Response(null,{status:201});}
   assert.equal(url.port,'1','no USDA or live model calls');
   const schema=body.text.format.name;schemas.push(schema);
-  const value=schema==='search_query'?{id:null,query:null,query_food:null,reason:'No exact match'}:schema==='closest_food'?{id:closest,reason:'Different kind of food'}:estimate;
+  const value=schema==='search_query'?{id:null,query:null,query_food:null,reason:'No exact match'}:schema==='closest_food'?{id:closest,reason:'Different kind of food',main_components:['food']}:estimate;
   assert.ok(value,'unexpected estimation call');
   return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(value)}]}]});
  };

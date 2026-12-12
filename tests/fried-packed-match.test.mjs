@@ -26,7 +26,7 @@ async function run(mode){
   const allowed=request.candidates?.some(food=>food.id===target);
   let answer;
   if(schema==='search_query')answer=allowed&&mode==='exact'?{id:target,query:null,query_food:null,reason:'Script chooses syrup whenever offered'}:{id:null,query:request.current_query==='fried cempedak'?'jackfruit':null,query_food:request.current_query==='fried cempedak'?'jackfruit':null,reason:'Script has no compatible exact record'};
-  else if(schema==='closest_food')answer={id:allowed?target:null,reason:'Script chooses syrup whenever offered'};
+  else if(schema==='closest_food')answer={id:allowed?target:null,reason:'Script chooses syrup whenever offered',main_components:['jackfruit']};
   else{assert.equal(schema,'nutrition_estimate');answer={food:true,drink:'not a drink',basis:'scripted fried fruit and batter',calories:250,protein_g:3,carbs_g:37,fat_g:10,fibre_g:2,sugar_g:12,sodium_mg:50,caffeine_mg:0};}
   return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(answer)}]}]});
  };

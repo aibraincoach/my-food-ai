@@ -16,7 +16,7 @@ import { recordCall } from "@/lib/trace/record";
 import { nutritionBudgetMs, NUTRITION_MAX_MS } from "@/lib/worker/budget";
 import { readResolution } from "@/lib/nutrition/resolution";
 import { FOOD_MATCH_VERSION } from "./version";
-import { closestGenericFood,closestReferenceEligible,isGenericReference } from "./approximate";
+import { closestGenericFood,closestReferenceEligible } from "./approximate";
 import { referenceProteinMismatch } from "./protein-reference";
 import { checkRecord,recordContradicts } from "./record-kind";
 import { type UnavailableReason } from "./unavailable";
@@ -140,7 +140,7 @@ export async function resolveFoodMatchDetailed(admin:SupabaseClient,name:string,
     const refinement=await choose(name,caption,[],true,signal,baseQuery,1,closest.reason);
     const retryQuery=refinement.query?(refinement.query_food?requiredFoodSearchQuery(refinement.query,refinement.query_food):foodSearchQuery(refinement.query)):null;
     if(!retryQuery||searched.has(foodSearchQuery(retryQuery).toLowerCase()))return estimateAfterRefusal(name,caption,closest.reason,signal,options.portionText);
-    const retry=await recordCall('fdc',{event:'food_resolution_retry',name,query:retryQuery,matcherVersion:FOOD_MATCH_VERSION},()=>matchFood(name,caption,{allowVolume:options.allowVolume,search,choose:(item,meal,foods,_again,query,remaining)=>choose(item,meal,foods,true,signal,query,remaining,closest.reason)},signal,context,{initialQuery:retryQuery,maxSearches:1,eligible:food=>isGenericReference(food)&&closestReferenceEligible(name,food,context)}),r=>({text:{source:r.food?'selected':'unavailable',reason:r.reason,searches:r.searches},fdcId:r.food?.fdcId??null}));
+    const retry=await closestGenericFood(admin,name,caption,retryQuery,signal,context);
     if(retry.food)return {food:{...retry.food,approximation:{kind:'closest',basis:retry.food.description}},unavailable:null};
     return estimateAfterRefusal(name,caption,retry.reason,signal,options.portionText);
   } catch(error) {

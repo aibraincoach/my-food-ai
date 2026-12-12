@@ -104,7 +104,7 @@ remain unknown; milliliters are never assumed to be grams.
 
 ## Version and one-meal correction
 
-food-reference-v14-guarded-closest prevents old certificates from authorizing
+food-reference-v15-main-components prevents old certificates from authorizing
 future prior-copy analysis. Ready meals are not automatically rewritten on read.
 Existing recompute work is needed to correct an old meal; no bulk job is added.
 
@@ -132,3 +132,29 @@ atomic writer. Recompute rereads stored current items before its fenced summary
 refresh. The native prepared-summary test compares those stored values inside a
 rollback transaction. Offline fixtures and source review do not replace native
 or production verification.
+
+## Main calorie components (v15)
+
+A soup category alone cannot certify a whole dish: the first live guarded rematch
+selected Soup, rice for laksa and returned331.5kcal. The closest chooser now names
+every target ingredient supplying about a fifth or more of the dish calories,
+with one to three components. Code requires every component as whole words in
+the selected record description or aliases, with narrow plural alternatives.
+Missing/empty/excess components refuse the record. A single-ingredient food may
+name one component. Both closest searches use this gate; the second search cannot
+bypass it through the exact chooser. Failure proceeds to the disclosed estimate.
+
+The estimate prompt and request no longer expose any ceiling. The same silent
+energy checks and one re-ask remain; no number is clipped or tuned to a sample.
+The count script changes only its version literal. No migration, RPC or mutation
+SQL changes; planner waived test:db for this read-only hand-run aggregate edit.
+
+The stored summary field named unavailable is source-reference context used by
+gapSentence, not a list of foods excluded from totals. A numeric FDC reference
+does not generate an unavailable sentence. The real331.5 summary has all four
+core totals and no missing fields; it renders its closest-record note without an
+unavailable-food claim. A regression exercises the actual EN/JA formatter.
+
+The PM-approved next one-meal operator admits only the now-reviewed331.5kcal
+and2709146 state, retaining all other snapshot/portion/owner guards. It remains
+unexecuted for v15; production must serve the reviewed merge first.
