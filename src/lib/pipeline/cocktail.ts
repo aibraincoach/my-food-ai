@@ -12,7 +12,7 @@ import{recordMetadata}from'@/lib/fdc/record-metadata';
 export function cocktailNamedPost(postId:string,userId:string,match:CocktailMatch):NamedPost{
  const ingredients=match.kind==='recipe'?match.recipe.ingredients:null;
  return{postId,userId,photoWidth:0,photoHeight:0,regions:[],cocktail:match,
-  captionOnly:ingredients?ingredients.map(i=>({regionIndex:null,name:i.name,portionText:recipePortionText(i),portionGrams:null,confidence:1})):[{regionIndex:null,name:`${match.kind==='unknown'?match.name:''} (unknown cocktail)`,portionText:'amount not specified',portionGrams:null,confidence:null}],
+  captionOnly:ingredients?ingredients.map(i=>({regionIndex:null,name:i.name,portionText:recipePortionText(i),portionGrams:null,confidence:1})):[{regionIndex:null,name:match.kind==='unknown'?match.name:'',portionText:'amount not specified',portionGrams:null,confidence:null}],
   summary:'',needsInput:null};
 }
 export function recipePortionText(i:RecipeIngredient):string{
