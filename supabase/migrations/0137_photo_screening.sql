@@ -414,5 +414,76 @@ end $$;
 revoke all on function public.decide_photo_screen(uuid,uuid,uuid,uuid,text)from public,anon,authenticated;
 grant execute on function public.decide_photo_screen(uuid,uuid,uuid,uuid,text)to service_role;
 
+-- Historical report records retain their existing deleted-meal contract;
+-- screening holds still apply, including retained owner-removal decisions.
+create function public.photo_screen_report_allows(p_post uuid,p_actor uuid)
+returns boolean language sql stable security definer set search_path=public,pg_temp as $$
+ select exists(select 1 from public.profiles where id=p_actor and role='owner')
+ or exists(select 1 from public.posts where id=p_post and user_id=p_actor)
+ or(not exists(select 1 from public.photo_screen_decisions where post_id=p_post and action='remove')
+  and not exists(select 1 from public.post_photo_screens where post_id=p_post
+   and(source_sha256 is null or(verdict<>'none'and not released))))
+$$;
+revoke all on function public.photo_screen_report_allows(uuid,uuid)from public,anon,authenticated,service_role;
+
+create or replace function public.admin_report_groups(p_actor uuid,p_post_id uuid default null)returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare result jsonb;
+begin
+ perform public.admin_begin_view(p_actor,null,'reports',p_post_id);
+ with periods(days) as (values(7),(30)), entries as (
+ select p.days,r.* from periods p join public.meal_reports r on r.created_at>=now()-make_interval(days=>p.days)
+ where (p_post_id is null or r.post_id=p_post_id) and public.photo_screen_report_allows(r.post_id,p_actor)
+ ), food_entries as (
+ -- A total/down report concerns each recorded food; an item flag concerns only
+ -- that selected item. Repeated occurrences of one record count once/report.
+ select distinct e.days,e.id,coalesce(item->'food_record',jsonb_build_object('state','unresolved','kind','unrecorded','key',null)) as identity
+ from entries e cross join lateral jsonb_array_elements(e.snapshot->'items') item
+ where e.target_item_id is null or item->>'id'=e.target_item_id::text
+ ), grouped as (
+ select days,'reason' as dimension,reason as key,count(*) as count,null::text as source_kind,null::text as identity_state from entries group by days,reason
+ union all select days,'food',identity->>'key',count(*),identity->>'kind',identity->>'state' from food_entries group by days,identity->>'key',identity->>'kind',identity->>'state'
+ union all select days,'person',user_id::text,count(*),null,null from entries group by days,user_id
+ ) select coalesce(jsonb_agg(to_jsonb(grouped) order by days,dimension,count desc,key),'[]'::jsonb) into result from grouped;
+ return result;
+end $$;
+revoke all on function public.admin_report_groups(uuid,uuid)from public,anon,authenticated;
+grant execute on function public.admin_report_groups(uuid,uuid)to service_role;
+create or replace function public.admin_read_reports(p_actor uuid,p_post_id uuid default null,p_before timestamptz default null,p_before_id uuid default null,p_limit integer default 25)returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare result jsonb;begin
+ if p_limit is null or p_limit<1 or p_limit>50 or((p_before is null)<>(p_before_id is null))then raise exception 'Unavailable'using errcode='22023';end if;
+ perform public.admin_begin_view(p_actor,null,'reports',p_post_id);
+ select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'post_id',r.post_id,'user_id',r.user_id,'kind',r.kind,'reason',r.reason,'note',r.note,'target_item_id',r.target_item_id,'created_at',r.created_at,'mail_state',o.state,'mail_attempts',o.attempts,'completed_at',o.completed_at)order by r.created_at desc,r.id desc),'[]')into result from(select *from public.meal_reports where public.photo_screen_report_allows(post_id,p_actor)and(p_post_id is null or post_id=p_post_id)and(p_before is null or(created_at,id)<(p_before,p_before_id))order by created_at desc,id desc limit p_limit+1)r join public.meal_report_outbox o on o.id=r.outbox_id;
+ return result;
+end$$;
+revoke all on function public.admin_read_reports(uuid,uuid,timestamptz,uuid,integer)from public,anon,authenticated;
+grant execute on function public.admin_read_reports(uuid,uuid,timestamptz,uuid,integer)to service_role;
+
+create or replace function public.admin_post_content(p_id uuid)returns jsonb language sql stable security definer set search_path=public,pg_temp as $$
+ select jsonb_build_object('id',p.id,'user_id',p.user_id,'caption',p.caption,'eaten_at',p.eaten_at,'created_at',p.created_at,'status',p.status,'visibility',p.visibility,'servings',p.servings,
+ 'items',(select coalesce(jsonb_agg(jsonb_build_object('id',i.id,'name',i.name,'portion_text',i.portion_text,'portion_grams',i.portion_grams,'calories',n.calories,'protein_g',n.protein_g,'carbs_g',n.carbs_g,'fat_g',n.fat_g,'fibre_g',n.fibre_g,'sugar_g',n.sugar_g,'sodium_mg',n.sodium_mg)order by i.id),'[]')from public.current_post_items i left join public.item_nutrition n on n.post_item_id=i.id where i.post_id=p.id),
+ 'screening',jsonb_build_object('held',not public.photo_screen_allows(p.id,null),'photos',(select coalesce(jsonb_agg(jsonb_build_object('media_id',s.media_id,'generation',s.generation,'verdict',s.verdict,'released',s.released,'missing_digest',s.source_sha256 is null)order by s.media_id),'[]'::jsonb)from public.post_photo_screens s where s.post_id=p.id)),
+ 'photos',(select coalesce(jsonb_agg(jsonb_build_object('id',m.id,'position',m.position,'width',m.width,'height',m.height)order by m.position,m.id),'[]')from public.post_media m where m.post_id=p.id and m.kind='photo'))from public.posts p where p.id=p_id and p.deleted_at is null
+$$;
+revoke all on function public.admin_post_content(uuid)from public,anon,authenticated,service_role;
+
+
+-- Trace content has the same held-meal boundary as audited meal reads. The
+-- nonce shares the existing page-open audit; every page rechecks live access.
+create function public.admin_read_screened_trace(p_actor uuid,p_post uuid,p_before timestamptz,p_before_id uuid,p_request_nonce uuid)
+returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare result jsonb;begin
+ if p_request_nonce is null or (p_before is null)<>(p_before_id is null)then raise exception 'Unavailable'using errcode='22023';end if;
+ perform public.admin_record_open(p_actor,null,'trace',p_post,p_request_nonce);
+ if not public.photo_screen_allows(p_post,p_actor)then raise exception 'Unavailable'using errcode='42501';end if;
+ select coalesce(jsonb_agg(to_jsonb(page)order by page.started_at,page.id),'[]'::jsonb)into result from(
+  select id,kind,started_at,duration_ms,input_tokens,output_tokens,request_text,response_text,fdc_id,reference_ref,error
+  from public.model_calls where post_id=p_post and(p_before is null or(started_at,id)>(p_before,p_before_id))
+  order by started_at,id limit 100
+ )page;
+ return result;
+end $$;
+revoke all on function public.admin_read_screened_trace(uuid,uuid,timestamptz,uuid,uuid)from public,anon,authenticated;
+grant execute on function public.admin_read_screened_trace(uuid,uuid,timestamptz,uuid,uuid)to service_role;
+
 notify pgrst,'reload schema';
 commit;

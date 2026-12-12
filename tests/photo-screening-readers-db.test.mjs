@@ -3,12 +3,16 @@ import {execFileSync} from 'node:child_process';import {randomUUID} from 'node:c
 const database=process.env.TEST_SQL_DATABASE_URL;
 const local=process.env.MFA_TEST_DISPOSABLE==='1'&&database&&['127.0.0.1','localhost'].includes(new URL(database).hostname);
 test('held meals stay out of social, public, capability and non-owner admin projections',{skip:!local},()=>{
- const poster=randomUUID(),viewer=randomUUID(),owner=randomUUID(),admin=randomUUID(),post=randomUUID(),media=randomUUID();
+ const poster=randomUUID(),viewer=randomUUID(),owner=randomUUID(),admin=randomUUID(),post=randomUUID(),media=randomUUID(),comment=randomUUID(),outbox=randomUUID(),report=randomUUID(),trace=randomUUID(),nonce=randomUUID();
  const sql=`begin;set local statement_timeout='10s';set local lock_timeout='1s';
  insert into auth.users(id)values('${poster}'),('${viewer}'),('${owner}'),('${admin}');
  insert into public.profiles(id,handle,role)values('${poster}','screen_${poster.slice(0,8)}','user'),('${viewer}','screen_${viewer.slice(0,8)}','user'),('${owner}','screen_${owner.slice(0,8)}','owner'),('${admin}','screen_${admin.slice(0,8)}','admin');
  insert into public.posts(id,user_id,status,visibility)values('${post}','${poster}','ready','everyone');
  insert into public.post_media(id,post_id,storage_path,kind,position)values('${media}','${post}','${poster}/${post}/0.jpg','photo',0);
+ insert into public.post_comments(id,post_id,author,body)values('${comment}','${post}','user','screened fixture');
+ insert into public.meal_report_outbox(id,post_id)values('${outbox}','${post}');
+ insert into public.meal_reports(id,request_id,post_id,user_id,outbox_id,kind,reason,note,model_comment_id,fingerprint,snapshot)values('${report}',gen_random_uuid(),'${post}','${poster}','${outbox}','down','other','PRIVATE_HELD_REPORT','${comment}','screened-report','{"items":[]}');
+ insert into public.model_calls(id,post_id,kind,started_at,duration_ms,request_text)values('${trace}','${post}','spark_identify',now(),1,'PRIVATE_HELD_TRACE');
  insert into public.follows(follower_id,followee_id,status)values('${viewer}','${poster}','accepted');
  insert into public.meal_share_links(post_id,secret_sha256,encrypted_secret,cipher_key_version)values('${post}',repeat('d',64),repeat('a',16)||'.'||repeat('b',51),'v1');
  do $proof$ declare screen_verdict text;expected integer;payload jsonb;begin
@@ -27,7 +31,18 @@ test('held meals stay out of social, public, capability and non-owner admin proj
   if expected=1 and(payload->>'mode' is distinct from 'screened' or payload->>'sha256' is distinct from repeat('a',64))then raise exception 'Photo byte identity missing';end if;
   payload:=public.read_photo_screen('${post}','${media}','${owner}');
   if payload->>'mode'is distinct from 'inspect'then raise exception 'Owner inspection mode missing';end if;
-  payload:=public.admin_read_content('${admin}','person','${poster}');
+  payload:=public.admin_read_reports('${admin}','${post}');
+  if jsonb_array_length(payload)<>expected then raise exception 'Admin report exposed %',screen_verdict;end if;
+  payload:=public.admin_report_groups('${admin}','${post}');
+  if(jsonb_array_length(payload)>0)is distinct from(expected=1)then raise exception 'Admin report group exposed %',screen_verdict;end if;
+  payload:=public.admin_read_reports('${owner}','${post}');if jsonb_array_length(payload)<>1 then raise exception 'Owner report missing';end if;
+  if expected=0 then
+   begin perform public.admin_read_screened_trace('${admin}','${post}',null,null,'${nonce}');raise exception 'Admin saw held trace';exception when insufficient_privilege then null;end;
+  else
+   payload:=public.admin_read_screened_trace('${admin}','${post}',null,null,'${nonce}');if jsonb_array_length(payload)<>1 then raise exception 'Safe trace missing';end if;
+  end if;
+  payload:=public.admin_read_screened_trace('${owner}','${post}',null,null,'${trace}');if payload#>>'{0,request_text}'is distinct from 'PRIVATE_HELD_TRACE'then raise exception 'Owner trace missing';end if;
+  payload:=public.admin_read_content('${admin}','person' ,'${poster}');
   if jsonb_array_length(payload->'posts')<>expected then raise exception 'Admin person projection ignored %',screen_verdict;end if;
   if expected=0 then
    begin perform public.admin_read_content('${admin}','meal',null,'${post}');raise exception 'Admin saw held meal';exception when insufficient_privilege then null;end;
@@ -35,6 +50,7 @@ test('held meals stay out of social, public, capability and non-owner admin proj
    begin perform public.admin_read_photo('${admin}','${post}','${media}');raise exception 'Admin saw held photo';exception when insufficient_privilege then null;end;
   end if;
   payload:=public.admin_read_content('${owner}','meal',null,'${post}');
+  if(payload#>>'{posts,0,screening,held}')::boolean is distinct from(expected=0)then raise exception 'Owner hold data missing';end if;
   if payload#>>'{posts,0,id}'is distinct from '${post}'then raise exception 'Actual owner lost inspection';end if;
   payload:=public.admin_read_photo('${owner}','${post}','${media}');
   if payload->>'storage_path'is null then raise exception 'Actual owner lost photo inspection';end if;
