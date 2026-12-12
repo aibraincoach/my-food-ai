@@ -4,7 +4,7 @@ import {APP_NAME} from '@/lib/brand';
 
 export type LegalLocale = 'en' | 'ja';
 export type LegalKind = 'privacy' | 'terms';
-type Section = {title: string; paragraphs: string[]};
+type Section = {title: string; paragraphs: string[]; links?: {label:string;href:string}[]};
 type Document = {title: string; introduction: string; sections: Section[]};
 export const legalLocale = (value: string): LegalLocale => value === 'ja' ? 'ja' : 'en';
 export const LEGAL_CONTACT_EMAIL = 'privacy@noexcusesfoodapp.tech';
@@ -21,16 +21,29 @@ export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = 
     privacy: {
       title: 'Privacy policy', introduction: `${APP_NAME} records meals and estimates their nutrition. This page describes the information used to provide that service and the controls available in the app.`,
       sections: [
+        {title: 'What we do with your data', paragraphs: [
+          'We don’t sell your data or share it with advertisers. We don’t use third-party advertising or analytics trackers. A share-link cookie can associate your account with the person whose link you used when signing up or signing in.',
+          'Meal photos and text go to Meta’s Model API: SAM 3.1 and Muse Spark 1.3. Voice entries use Muse Voice Transcribe 1.0. The optional identification setting sends images and text to Muse Spark Open hosted by Baseten; other analysis steps still use Meta.',
+          'Meta’s Model API terms govern how it handles this content. Training use depends on the applicable service terms: some services allow content to be used for training. Meta may also retain content flagged for a possible policy violation. See its current terms and data commitments below.',
+          'Baseten states that it does not use customer content to train models. Its retention rules depend on the product and configuration; this page does not promise zero retention for every provider record.',
+          'Photos, meal records and account data are stored with Supabase. Deleted meals can be restored for 30 days before scheduled purge and photo cleanup. Model-call traces become eligible for deletion after 30 days, ordinary finished jobs after 14 days and failed jobs after 60 days. The exceptions and cleanup limits are explained below.',
+          'There is currently no account-deletion button in the app. To request deletion, email privacy@noexcusesfoodapp.tech. Meal deletion is separate, and no immediate erasure of all backups or provider records is promised.',
+        ], links: [
+          {label:'Meta Model API terms',href:'https://dev.meta.ai/legal/terms-of-service'},
+          {label:'Meta Model API data commitments',href:'https://dev.meta.ai/legal/commitments'},
+          {label:'Baseten security practices',href:'https://www.baseten.co/security-practices/'},
+          {label:'Baseten data processing agreement',href:'https://www.baseten.co/dpa/'},
+        ]},
         {title: 'Information we use', paragraphs: [
-          'Account information includes your email address, sign-in credentials, handle, profile photo and language settings. Meal records include photos, captions, comments and corrections, foods, portions, nutrition estimates, leftovers, drinks, meal times and time zones. Saved meals and your feedback on estimates are also stored.',
+          'Account information includes your email address, sign-in credentials, handle, optional display name, profile photo and language settings. Meal records include photos, captions, comments and corrections, foods, portions, nutrition estimates, leftovers, drinks, meal times and time zones. Saved meals and your feedback on estimates are also stored.',
           'If you use the microphone, audio is sent for transcription. The resulting text is used in the field where you spoke. If you allow location access, the app can store a meal’s latitude, longitude and location accuracy. Microphone and location access depend on your browser permission.',
           'Social information includes follows, follow requests, audiences and share-link settings. Push notifications use a device subscription endpoint and encryption keys. Error records can include failure codes, upload size and type, job details and model request and response text. A freeze report you choose to send includes recent screen and camera events, browser information, app build and camera permission state.',
-          'Cookies and browser storage keep your sign-in session, language, time zone, local drafts and cached app content. Hosting and delivery services also receive connection information needed to handle your requests, such as your IP address and browser headers.',
+          'Cookies and browser storage keep your sign-in session, language, time zone, local drafts and cached app content. The share-link attribution cookie lasts up to 30 days; an attribution attached to your account is stored separately as account information. Hosting and delivery services also receive connection information needed to handle your requests, such as your IP address and browser headers.',
         ]},
         {title: 'Meal analysis and other service providers', paragraphs: [
           'Meta’s Model API processes meal images and text using SAM 3.1 and Muse Spark 1.3, and microphone audio using Muse Voice Transcribe 1.0. An optional identification setting uses Meta’s Muse Spark Open model hosted by Baseten; other analysis steps still use Meta. Which steps run depends on the kind of meal, corrections and enabled features.',
-          'Food names and searches are looked up through USDA FoodData Central. Barcode searches can also use Open Food Facts. Supabase provides the database, sign-in and the current photo-storage path. Vercel hosts the web app and server routes. Account confirmation and password-reset emails go through Supabase Auth’s configured email delivery service.',
-          'Cloudflare R2 is the intended photo-storage destination during the storage migration. The existing Supabase storage path remains relevant until cutover. If you enable push, delivery goes through your browser’s push provider, such as Apple, Google, Mozilla or Microsoft. Where enabled, hCaptcha handles the sign-in anti-abuse challenge.',
+          'Food names and searches are looked up through USDA FoodData Central. Barcode searches can also use Open Food Facts. Supabase stores meal photos and records and provides sign-in. Vercel hosts the web app and server routes. Account confirmation and password-reset emails go through Supabase Auth’s configured email delivery service.',
+          'If you enable push, delivery goes through your browser’s push provider, such as Apple, Google, Mozilla or Microsoft. Where enabled, hCaptcha handles the sign-in anti-abuse challenge.',
           'When you choose a sharing destination, such as Messages, WhatsApp, LINE, X or Facebook, the selected app receives the link or image you share. Its own service and recipients can retain that information.',
           'These services can process information outside your country. Storage locations, email delivery and AI processing locations depend on the service and deployment; this page does not promise that all processing stays in one country.',
         ]},
@@ -65,16 +78,29 @@ export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = 
     privacy: {
       title: 'プライバシーポリシー', introduction: `${APP_NAME}は食事を記録し、栄養を推定するアプリです。このページでは、サービスに使用する情報とアプリ内の設定について説明します。`,
       sections: [
+        {title: 'データの取り扱いについて', paragraphs: [
+          'データを販売したり、広告主と共有したりしません。第三者の広告・アクセス解析用トラッカーは使用していません。登録・ログイン時に、共有リンクのCookieから、そのリンクを共有した人をアカウントに関連付けることがあります。',
+          '食事の写真とテキストは、MetaのModel APIに送信し、SAM 3.1とMuse Spark 1.3で処理します。音声入力にはMuse Voice Transcribe 1.0を使用します。任意の食品識別設定では、BasetenがホストするMuse Spark Openに画像とテキストを送信し、その他の分析工程には引き続きMetaを使用します。',
+          'これらの内容の取り扱いには、MetaのModel APIの利用規約が適用されます。学習への利用はサービスの条件によって異なり、一部のサービスでは内容を学習に使用することが認められています。また、規約違反の可能性があると判定された内容をMetaが保持することがあります。下記の現在の利用規約とデータの取り扱いをご確認ください。',
+          'Basetenは、顧客のコンテンツをモデルの学習に使用しないとしています。保存の扱いは製品や設定によって異なります。このページは、提供者のすべての記録が保存されないことを保証するものではありません。',
+          '写真、食事の記録、アカウント情報はSupabaseに保存します。削除した食事は30日間復元でき、その後、定期処理でデータと写真を削除します。モデル呼び出しの記録は30日、通常の完了した処理は14日、失敗した処理は60日を過ぎると削除対象になります。例外や削除処理の制限は下記で説明します。',
+          '現在、アプリ内にはアカウントを削除するボタンはありません。削除をご希望の場合は、privacy@noexcusesfoodapp.techにメールしてください。食事の削除とは別の手続きです。バックアップや提供者の記録まですべて即時に消去されることは保証していません。',
+        ], links: [
+          {label:'Meta Model APIの利用規約',href:'https://dev.meta.ai/legal/terms-of-service'},
+          {label:'Meta Model APIのデータの取り扱い',href:'https://dev.meta.ai/legal/commitments'},
+          {label:'Basetenのセキュリティ方針',href:'https://www.baseten.co/security-practices/'},
+          {label:'Basetenのデータ処理契約',href:'https://www.baseten.co/dpa/'},
+        ]},
         {title: '使用する情報', paragraphs: [
-          'アカウント情報には、メールアドレス、ログイン認証情報、ハンドル、プロフィール写真、言語設定が含まれます。食事には、写真、説明文、コメントと修正、食品、分量、栄養の推定値、食べ残し、飲み物、食事の日時とタイムゾーンが記録されます。保存した食事や推定値への評価も保存されます。',
+          'アカウント情報には、メールアドレス、ログイン認証情報、ハンドル、任意の表示名、プロフィール写真、言語設定が含まれます。食事には、写真、説明文、コメントと修正、食品、分量、栄養の推定値、食べ残し、飲み物、食事の日時とタイムゾーンが記録されます。保存した食事や推定値への評価も保存されます。',
           'マイクを使用すると、音声が文字起こしのために送信され、そのテキストが入力欄に使用されます。位置情報を許可した場合は、食事の緯度、経度、位置の精度を保存することがあります。マイクと位置情報の使用にはブラウザーの許可が必要です。',
           '交流に関する情報には、フォロー、フォローリクエスト、公開範囲、共有リンクの設定が含まれます。プッシュ通知には端末の購読先と暗号鍵を使用します。エラー記録には、エラーコード、アップロードのサイズと種類、処理の詳細、モデルへのリクエストと応答のテキストが含まれることがあります。送信を選んだフリーズ報告には、最近の画面とカメラの操作、ブラウザー情報、アプリのビルド、カメラの許可状態が含まれます。',
-          'Cookieとブラウザーの保存領域は、ログイン状態、言語、タイムゾーン、下書き、キャッシュに使用します。ホスティングや配信のサービスには、リクエストの処理に必要なIPアドレスやブラウザーのヘッダーなどの接続情報も送られます。',
+          'Cookieとブラウザーの保存領域は、ログイン状態、言語、タイムゾーン、下書き、キャッシュに使用します。共有リンク用Cookieの有効期間は最大30日です。アカウントに関連付けた共有元の記録は、Cookieとは別のアカウント情報として保存します。ホスティングや配信のサービスには、リクエストの処理に必要なIPアドレスやブラウザーのヘッダーなどの接続情報も送られます。',
         ]},
         {title: '分析とサービス提供者', paragraphs: [
           'MetaのModel APIは、SAM 3.1とMuse Spark 1.3で食事の画像やテキストを、Muse Voice Transcribe 1.0で音声を処理します。任意の食品識別設定では、BasetenがホストするMetaのMuse Spark Openを使用します。その場合も他の分析工程にはMetaを使用します。実行する工程は、食事の種類、修正、使用する機能によって異なります。',
-          '食品名や検索語はUSDA FoodData Centralで検索します。バーコード検索にはOpen Food Factsも使用することがあります。Supabaseはデータベース、ログイン、現在の写真保存経路を提供し、Vercelはウェブアプリとサーバー処理をホストします。確認メールやパスワード再設定メールは、Supabase Authに設定されたメール配信サービスを通じて送信します。',
-          '写真の保存先はCloudflare R2への移行を予定しています。切り替えが完了するまでは、既存のSupabaseの保存経路も使用します。プッシュ通知を有効にした場合は、Apple、Google、Mozilla、Microsoftなど、ブラウザーの通知配信サービスを通じて通知します。設定されている場合、ログイン時の不正利用防止にhCaptchaを使用します。',
+          '食品名や検索語はUSDA FoodData Centralで検索します。バーコード検索にはOpen Food Factsも使用することがあります。Supabaseは食事の写真と記録を保存し、ログイン機能を提供します。Vercelはウェブアプリとサーバー処理をホストします。確認メールやパスワード再設定メールは、Supabase Authに設定されたメール配信サービスを通じて送信します。',
+          'プッシュ通知を有効にした場合は、Apple、Google、Mozilla、Microsoftなど、ブラウザーの通知配信サービスを通じて通知します。設定されている場合、ログイン時の不正利用防止にhCaptchaを使用します。',
           'メッセージ、WhatsApp、LINE、X、Facebookなどの共有先を選択すると、共有するリンクや画像が選択したアプリに渡されます。そのサービスや受信者が情報を保持することがあります。',
           'これらのサービスは、お住まいの国外で情報を処理することがあります。保存先、メール配信先、AIの処理場所はサービスや運用設定によって異なり、すべての処理を一つの国に限定するものではありません。',
         ]},
