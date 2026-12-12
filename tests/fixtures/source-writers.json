@@ -551,6 +551,11 @@
         "sha256": "b0f136347351ec999c9c8dec07cab8c0ebc19db1ea36da985db207dca0aaac6c"
       },
       {
+        "file": "scripts/fdc/count-prepared-old-matches.sql",
+        "sourceRefLines": 3,
+        "sha256": "cd5be04c78da6da416afeecc8827f6bb26ac731a7385043f50697189492c5f0a"
+      },
+      {
         "file": "scripts/numbers/02-inventory.sql",
         "sourceRefLines": 14,
         "sha256": "ad7a619777562a48d90b1cac6093acc296bd8f858069e1e7f78944fbed7f49ff"
@@ -613,5 +618,6 @@
     ]
   },
   "sharingProjectionReview": "0102 is a read-only projection of the existing 0094 unavailable-source allowlist; no new source form or persisted writer. Existing EN/JA real-render corpus remains the contract. 0111 copies the existing read_social_cards and read_public_meals projection bodies with only the photo URL literal changed. Its two source_ref allowlist projections are unchanged from 0094/0102: no persisted source writer or new form. The existing provenance classifications and EN/JA real-render corpus are retained. 0115 repeats read_social_cards with only the joined identity gate; the source_ref allowlist stays identical, with no new persisted nutrition writer, source form or EN/JA corpus change. 0116 reads the current nutrition source_ref only into an immutable report food-record identity snapshot. It does not write item_nutrition, introduce a nutrition source form or change the EN/JA render corpus.",
-  "leftoversSnapshotReview": "0131 composes snapshot guards onto the current0125 remainder bodies, preserving source_ref, exact same-source record metadata and name_ja explicit/null/name-identity rules. No source form or classifier is added. The only reviewed SQL inventory change is the historical0119 path becoming0131 and its source line hash reflecting name_ja column composition; source-ref site count, all other assignments, provenance classifications and real EN/JA render corpus remain unchanged. Old0119 operator is not current."
+  "leftoversSnapshotReview": "0131 composes snapshot guards onto the current0125 remainder bodies, preserving source_ref, exact same-source record metadata and name_ja explicit/null/name-identity rules. No source form or classifier is added. The only reviewed SQL inventory change is the historical0119 path becoming0131 and its source line hash reflecting name_ja column composition; source-ref site count, all other assignments, provenance classifications and real EN/JA render corpus remain unchanged. Old0119 operator is not current.",
+  "preparedReferenceCountReview": "Only new scripts/fdc/count-prepared-old-matches.sql is added: a read-only stale-version/known2656858 aggregate. It creates no stored source_ref, source form or nutrition writer. All previous AST assignments and SQL members match byte-identically. Existing EN/JA source render corpus retained; new real NutritionTable no_match rendering separately tested."
 }

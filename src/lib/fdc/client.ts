@@ -86,6 +86,7 @@ export interface FdcFood {
   dataType: string;
   foodNutrients: FdcNutrient[];
   additionalDescriptions?: string;
+  householdServingFullText?:string;
   servingSize?: number;
   servingSizeUnit?: string;
   foodCategory?: string;
@@ -158,6 +159,7 @@ function asFoods(payload: unknown): FdcFood[] {
       foodNutrients: nutrients,
       foodCategory: foodCategory(food),
       brandOwner: typeof food.brandOwner === "string" ? food.brandOwner : undefined,
+      ...(typeof food.householdServingFullText==='string'?{householdServingFullText:food.householdServingFullText}:{}),
       servingSize:
         typeof food.servingSize === "number" ? food.servingSize : undefined,
       servingSizeUnit:
@@ -258,6 +260,7 @@ export function parseFoodDetail(payload: unknown, expectedId: number): FdcFood {
     foodCategory: foodCategory(food),
     servingSize: typeof food.servingSize === "number" ? food.servingSize : undefined,
     servingSizeUnit: typeof food.servingSizeUnit === "string" ? food.servingSizeUnit : undefined,
+    ...(typeof food.householdServingFullText==='string'?{householdServingFullText:food.householdServingFullText}:{}),
     portions: portionsFromDetail(payload),declaredPortions:declaredPortionsFromDetail(payload)};
 }
 

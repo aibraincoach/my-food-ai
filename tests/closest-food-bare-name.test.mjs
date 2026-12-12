@@ -6,12 +6,24 @@ import assert from 'node:assert/strict';
 process.env.MODEL_API_BASE_URL='http://127.0.0.1:1/v1';process.env.MODEL_API_KEY='offline-meta';
 process.env.NEXT_PUBLIC_SUPABASE_URL='https://trace.invalid';process.env.SUPABASE_SECRET_KEY='offline-trace';
 const {resolveFoodMatchDetailed,foodSearchQuery}=await import('../src/lib/fdc/match.ts');
+const {scaleNutrition}=await import('../src/lib/fdc/nutrients.ts');
+const {storedNutrition}=await import('../src/lib/nutrition/portion.ts');
+const {sumNutrition}=await import('../src/lib/nutrition/totals.ts');
+const {approximationLabels}=await import('../src/lib/fdc/approximation-metadata.ts');
+const {nutritionTranslator}=await import('../src/i18n/nutrition.ts');
+const {persistAnalysis}=await import('../src/lib/pipeline/persist.ts');
 const {FDC_SEARCH_CACHE_KIND}=await import('../src/lib/fdc/client.ts');
 
 const kcal=value=>[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value}];
 const branded={fdcId:11,description:'Snack chips, pasta flavour',dataType:'Branded',foodNutrients:kcal(500)};
 const generic={fdcId:22,description:'Pasta, cooked, enriched',dataType:'SR Legacy',foodNutrients:kcal(158)};
 
+async function publication(result,name){
+ let saved;const row=storedNutrition(scaleNutrition(result.food,100,result.unavailable),'synthetic-item');
+ const db={from(table){assert.equal(table,'posts');const q={select(){return q},eq(){return q},abortSignal(){return q},single:async()=>({data:{caption:'Synthetic matcher contract',author_locale:'en'},error:null})};return q;},async rpc(name,args){if(name==='persist_analysis_with_facts'){saved=args;return{data:false,error:null};}assert.ok(['write_pending_names','write_pending_kcal'].includes(name));return{data:true,error:null};}};
+ await persistAnalysis(db,{postId:'synthetic-post',regions:[],captionOnly:[{name,portionText:'100 g',portionGrams:100,confidence:1}],summary:'Untrusted 99999 kcal',needsInput:{short:'clarify',question:'Which?'},hasNotEaten:true},[row],'synthetic-job');
+ assert.ok(saved);return saved;
+}
 test('a first decision with no base food sends the bare item name to the closest-record search',async()=>{
  const name='Fried pasta-snack!',bare=foodSearchQuery(name);
  assert.equal(bare,'Fried pasta snack');
@@ -30,7 +42,7 @@ test('a first decision with no base food sends the bare item name to the closest
   return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(value)}]}]});
  };
  let result;
- try{result=await resolveFoodMatchDetailed(db,name,'',undefined,{approximate:true});}
+ let saved;try{result=await resolveFoodMatchDetailed(db,name,'',undefined,{approximate:true});saved=await publication(result,name);}
  finally{globalThis.fetch=original;}
  assert.deepEqual(schemas,['search_query','closest_food']);
  const approx=records.filter(r=>r.kind==='fdc').map(r=>JSON.parse(r.request_text)).find(r=>r.event==='food_approximation');
@@ -41,4 +53,39 @@ test('a first decision with no base food sends the bare item name to the closest
  assert.equal(result.unavailable,null);
  assert.equal(result.food.fdcId,22);
  assert.deepEqual(result.food.approximation,{kind:'closest',basis:'Pasta, cooked, enriched'});
+ const n=scaleNutrition(result.food,100),row=storedNutrition(n,'synthetic-item');assert.equal(n.calories,158);
+ assert.equal(sumNutrition([{...row,name},{calories:42,name:'Other meal'}]).calories,200,'existing day-total calculator counts closest nutrition');
+ const labels=approximationLabels([{...row,name}]);assert.equal(labels.length,1);
+ for(const locale of['en','ja'])assert.equal(nutritionTranslator(locale)('approxUSDA',labels[0]),locale==='en'?'Nutrition for Fried pasta-snack! is taken from the closest USDA record, Pasta, cooked, enriched.':'Fried pasta-snack!の栄養は、最も近い USDA の記録（Pasta, cooked, enriched）に基づいています。');
+ assert.equal(saved.p_items[0].nutrition.calories,158);assert.equal(saved.p_message.values.totals.calories,158);assert.equal(saved.p_message.values.approximations[0].kind,'closest');
+
+});
+
+for(const [label,bad]of[
+ ['dry',{fdcId:30,description:'Pasta, dry',dataType:'SR Legacy',foodNutrients:kcal(371)}],
+ ['raw',{fdcId:31,description:'Pasta, raw',dataType:'Foundation',foodNutrients:kcal(100)}],
+ ['kind',{fdcId:32,description:'Soup, chicken, cooked',dataType:'Survey (FNDDS)',foodNutrients:kcal(70)}],
+ ['density',{fdcId:33,description:'Pasta, cooked',dataType:'SR Legacy',foodNutrients:kcal(911)}]
+])test('same Fried pasta-snack rejects '+label+', searches once more, publishes unavailable with no guessed number',async()=>{
+ const name='Fried pasta-snack!',bare=foodSearchQuery(name),keys=[],requests=[],trace=[],old=globalThis.fetch;
+ const db={from(table){assert.equal(table,'fdc_cache');let key;const q={select(){return q},eq(_k,value){key=value;keys.push(value);return q},abortSignal(){return q},maybeSingle:async()=>({data:{fetched_at:new Date().toISOString(),response:fixtureCache({kind:'fdc-search-v3',query:key.slice(FDC_SEARCH_CACHE_KIND.length+1),payload:{foods:[bad]}})},error:null})};return q}};
+ globalThis.fetch=async(input,init)=>{const url=new URL(input),body=JSON.parse(init?.body||'{}');if(url.origin==='https://trace.invalid'){trace.push(body);return new Response(null,{status:201});}assert.equal(url.origin,'http://127.0.0.1:1');assert.equal(body.text.format.name,'search_query','no ineligible closest selection, composition or estimate call');const request=JSON.parse(body.input[0].content[0].text);requests.push(request);assert.deepEqual(request.candidates,[]);return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({id:null,query:request.searches_remaining===1?'pasta prepared':null,query_food:request.searches_remaining===1?'pasta':null,reason:'No eligible '+label+' reference'})}]}]});};
+ try{
+  const result=await resolveFoodMatchDetailed(db,name,'',undefined,{approximate:true});assert.equal(result.food,null);assert.equal(result.unavailable.code,'no_match');assert.equal(scaleNutrition(result.food,100,result.unavailable).calories,null);
+  assert.deepEqual(requests.map(r=>r.searches_remaining),[2,1,0]);assert.ok(requests[1].rejected_reasons);assert.equal(requests[2].current_query,'+pasta prepared');
+  const key=FDC_SEARCH_CACHE_KIND+':'+bare.toLowerCase();assert.deepEqual(keys,[key,key,FDC_SEARCH_CACHE_KIND+':+pasta prepared']);
+  const saved=await publication(result,name);assert.equal(saved.p_items[0].nutrition.calories,null);assert.equal(saved.p_message.values.totals.calories,null);assert.deepEqual(saved.p_message.values.approximations,[]);assert.ok(!JSON.stringify(saved.p_message).includes('99999'));
+ }finally{globalThis.fetch=old;}
+});
+
+for(const mode of['recover','duplicate','none','branded'])test('closest refusal '+mode+' keeps one closest decision and at most one distinct final search',async()=>{
+ const name='Fried pasta-snack!',bare=foodSearchQuery(name),keys=[],calls=[],old=globalThis.fetch;
+ const db={from(table){assert.equal(table,'fdc_cache');let key;const q={select(){return q},eq(_k,value){key=value;keys.push(value);return q},abortSignal(){return q},maybeSingle:async()=>({data:{fetched_at:new Date().toISOString(),response:fixtureCache({kind:'fdc-search-v3',query:key.slice(FDC_SEARCH_CACHE_KIND.length+1),payload:{foods:[mode==='branded'&&key.endsWith('+pasta prepared')?{...generic,dataType:'Branded',description:'Pasta, cooked, ready-to-eat'}:generic]}})},error:null})};return q;}};
+ globalThis.fetch=async(input,init)=>{const url=new URL(input),body=JSON.parse(init?.body||'{}');if(url.origin==='https://trace.invalid')return new Response(null,{status:201});assert.equal(url.origin,'http://127.0.0.1:1');const schema=body.text.format.name,request=JSON.parse(body.input[0].content[0].text);calls.push({schema,request});let value;
+ if(schema==='closest_food')value={id:null,reason:'No sufficiently close match in this search'};
+ else{assert.equal(schema,'search_query');const refinement=request.searches_remaining===1,final=request.searches_remaining===0;if(final){assert.equal(request.retry,true);if(mode==='branded')assert.deepEqual(request.candidates,[]);}value={id:final&&mode!=='branded'?22:null,query:refinement?((mode==='recover'||mode==='branded')?'pasta prepared':mode==='duplicate'?bare:null):null,query_food:refinement&&mode!=='none'?'pasta':null,reason:final?'Compatible prepared pasta':'Try one distinct preparation query'};}
+ return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(value)}]}]});};
+ try{const result=await resolveFoodMatchDetailed(db,name,'',undefined,{approximate:true});assert.equal(calls.filter(c=>c.schema==='closest_food').length,1);assert.deepEqual(calls.filter(c=>c.schema==='search_query').map(c=>c.request.searches_remaining),(mode==='recover'||mode==='branded')?[2,1,0]:[2,1]);assert.equal(keys.length,(mode==='recover'||mode==='branded')?3:2);
+ if(mode==='recover'){assert.equal(result.food.fdcId,22);assert.equal(scaleNutrition(result.food,100).calories,158);assert.deepEqual(result.food.approximation,{kind:'closest',basis:generic.description});}else{assert.equal(result.food,null);assert.equal(result.unavailable.code,'no_match');}
+ }finally{globalThis.fetch=old;}
 });

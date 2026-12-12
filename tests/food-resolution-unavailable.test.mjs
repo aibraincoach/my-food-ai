@@ -32,23 +32,22 @@ test('one-search rejection enters closest matching and retains the selected gene
  assert.ok(records.some(r=>r.kind==='fdc'&&JSON.parse(r.request_text).event==='food_approximation'));
 });
 
-test('non-food and unusable estimate outcomes have distinct durable reasons',async()=>{
+test('failed closest resolution has one refinement request and no chained non-food or nutrient estimate',async()=>{
  const base={food:false,drink:'not a drink',caffeine_mg:null,basis:'not food',calories:null,protein_g:null,carbs_g:null,fat_g:null,fibre_g:null,sugar_g:null,sodium_mg:null};
- for(const [estimate,code] of [[base,'not_food'],[{...base,food:true},'no_estimate']]){
-  const {result}=await resolveFixture({estimate});
-  assert.equal(result.food,null);assert.equal(result.unavailable.code,code);assert.ok(result.unavailable.detail);
+ for(const estimate of[base,{...base,food:true}]){
+  const {result,schemas}=await resolveFixture({estimate});
+  assert.equal(result.food,null);assert.equal(result.unavailable.code,'no_match');assert.ok(result.unavailable.detail);
+  assert.deepEqual(schemas,['search_query','search_query'],'no estimate request after the single closest path');
  }
  const {result,schemas}=await resolveFixture({approximate:false});
  assert.deepEqual(result,{food:null,unavailable:{code:'no_match',detail:'No exact match'}});
  assert.deepEqual(schemas,['search_query']);
 });
 
-test('a rejected caffeine estimate is visible, preserves category and returns without retry',async()=>{
+test('a failed drink reference no longer guesses category or caffeine through the removed estimate chain',async()=>{
  const estimate={food:true,drink:'coffee',caffeine_mg:null,basis:'coffee',calories:1,protein_g:0,carbs_g:0,fat_g:0,fibre_g:0,sugar_g:0,sodium_mg:0};
  const {result,schemas}=await resolveFixture({estimate,name:'Kopi talua'});
- assert.equal(result.food,null);assert.equal(result.unavailable.code,'no_caffeine');assert.equal(result.unavailable.foodCategory,'coffee');
- assert.equal(schemas.filter(s=>s==='nutrition_estimate').length,1);
- const {scaleNutrition}=await import('../src/lib/fdc/nutrients.ts');const n=scaleNutrition(result.food,240,result.unavailable);assert.equal(n.foodCategory,'coffee');
- const {unavailableSentence}=await import('../src/lib/fdc/unavailable.ts');const {nutritionTranslator}=await import('../src/i18n/nutrition.ts');
- assert.match(unavailableSentence('Kopi talua',n.sourceRef,nutritionTranslator('en'),'en'),/Kopi talua.*no usable caffeine figure.*not used/);
+ assert.equal(result.food,null);assert.equal(result.unavailable.code,'no_match');assert.equal(result.unavailable.foodCategory,undefined);
+ assert.equal(schemas.filter(s=>s==='nutrition_estimate').length,0);
+ const {scaleNutrition}=await import('../src/lib/fdc/nutrients.ts');const n=scaleNutrition(result.food,240,result.unavailable);assert.equal(n.foodCategory,null);assert.equal(n.calories,null);
 });

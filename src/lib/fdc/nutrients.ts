@@ -86,6 +86,12 @@ function nutrientValue(
   return null;
 }
 
+/** Exact same energy priority/unit conversion as scaleNutrition, for eligibility. */
+export function kcalPer100g(food:Pick<FdcFood,'foodNutrients'>):number|null {
+ const energy=nutrientValue(food,ENERGY_IDS);if(!energy||!Number.isFinite(energy.value)||energy.value<0||!['KCAL','KJ'].includes(energy.unit.trim().toUpperCase()))return null;
+ return energyToKcal(energy.value,energy.unit);
+}
+
 // Rank FDC search hits for an item name. Data-type rank alone picked dressing
 // for salad, soymilk for black coffee, and ketchup for scrambled egg (#189).
 export function scoreFoodMatch(query: string, food: FdcFood): number {
@@ -107,27 +113,6 @@ export function energyFits(name: string, food: Pick<FdcFood,'foodNutrients'>): b
   if (!energy || !Number.isFinite(energy.value) || energy.value < 0) return false;
   if (energy.value > 0) return true;
   return /\b(water|tea|coffee|espresso|americano|diet|zero)\b/i.test(name) && !/\b(milk|latte|cappuccino|sugar|sweet|mocha|bubble|boba)\b/i.test(name);
-}
-
-/** Weighted blend of generic references into one per-100 g food. */
-export function blendFoodsPer100(parts: { food: FdcFood; share: number }[], description: string): FdcFood {
-  const total = parts.reduce((sum, part) => sum + part.share, 0);
-  const merged = new Map<number, { value: number; unitName: string; nutrientName: string }>();
-  for (const { food, share } of parts) {
-    const weight = share / total;
-    for (const nutrient of food.foodNutrients) {
-      const prior = merged.get(nutrient.nutrientId);
-      if (!prior) merged.set(nutrient.nutrientId, { value: nutrient.value * weight, unitName: nutrient.unitName, nutrientName: nutrient.nutrientName });
-      else if (prior.unitName === nutrient.unitName) prior.value += nutrient.value * weight;
-    }
-  }
-  return {
-    fdcId: 0,
-    description,
-    dataType: "Survey (FNDDS)",
-    foodNutrients: [...merged.entries()].map(([nutrientId, nutrient]) => ({ nutrientId, nutrientName: nutrient.nutrientName, unitName: nutrient.unitName, value: nutrient.value })),
-    approximation: { kind: "closest", basis: description },
-  };
 }
 
 export function chooseBestMatch(foods: FdcFood[], query?: string): FdcFood | null {

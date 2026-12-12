@@ -1,0 +1,10 @@
+import test from'node:test';import assert from'node:assert/strict';
+process.env.NEXT_PUBLIC_SUPABASE_URL='https://summary-trace.invalid';process.env.SUPABASE_SECRET_KEY='scripted';
+const{persistAnalysis}=await import('../src/lib/pipeline/persist.ts');
+const{sumNutrition}=await import('../src/lib/nutrition/totals.ts');
+test('actual persistAnalysis derives structured summary kcal from the same nutrition rows sent to storage, never model summary prose',async()=>{
+ const copied=[{calories:123,protein_g:4,carbs_g:20,fat_g:3,fibre_g:null,sugar_g:null,sodium_mg:null,micronutrients:[],source_ref:'123',food_category:null},{calories:222,protein_g:5,carbs_g:30,fat_g:4,fibre_g:null,sugar_g:null,sodium_mg:null,micronutrients:[],source_ref:'456',food_category:null}];let publication;
+ const db={from(table){assert.equal(table,'posts');const q={select(){return q},eq(){return q},abortSignal(){return q},single:async()=>({data:{caption:'Source fixture',author_locale:'en'},error:null})};return q},async rpc(name,args){if(name==='persist_analysis_with_facts'){publication=args;return{data:false,error:null}}assert.ok(['write_pending_names','write_pending_kcal'].includes(name));return{data:true,error:null}}};
+ const old=globalThis.fetch;globalThis.fetch=async url=>{assert.equal(new URL(url).hostname,'summary-trace.invalid');return new Response(null,{status:201})};
+ try{await persistAnalysis(db,{postId:'post',regions:[],captionOnly:[{name:'Soup',portionText:'1 bowl',portionGrams:150,confidence:1},{name:'Rice',portionText:'1 bowl',portionGrams:100,confidence:1}],summary:'Model claims 99999 kcal',needsInput:{short:'Clarification needed',question:'Which serving?'},hasNotEaten:true},copied,'job');assert.ok(publication);assert.equal(publication.p_message.code,'mealSummary');assert.equal(publication.p_message.values.totals.calories,345);assert.equal(publication.p_message.values.totals.calories,sumNutrition(publication.p_items.map(row=>({...row.nutrition,name:row.name}))).calories);assert.ok(!JSON.stringify(publication.p_message).includes('99999'));}finally{globalThis.fetch=old;}
+});

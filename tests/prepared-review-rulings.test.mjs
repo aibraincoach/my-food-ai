@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {preparedKind,preparedReferenceRefusal,sameReferenceState,UNIVERSAL_DENSITY_CEILING} from '../src/lib/fdc/prepared-reference.ts';
+import {closestReferenceEligible} from '../src/lib/fdc/approximate.ts';
+import {mextCandidateEligible} from '../src/lib/mext/gate.ts';
+import {resolveFoodMatchDetailed} from '../src/lib/fdc/match.ts';
+import {traceContext} from '../src/lib/trace/context.ts';
+const food=(description,energy,dataType='SR Legacy')=>({fdcId:171400,description,dataType,foodNutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:energy}]});
+test('SR28 tallow902 remains available; universal910 boundary passes and911 refuses',()=>{
+ assert.equal(UNIVERSAL_DENSITY_CEILING,910);
+ for(const energy of [902,910])assert.equal(preparedReferenceRefusal('beef tallow',food('Fat, beef tallow',energy)),null);
+ assert.equal(preparedReferenceRefusal('beef tallow',food('Fat, beef tallow',911)),'density');
+});
+test('dry snack forms do not inherit cooked-grain ceilings from their ingredients',()=>{
+ for(const name of ['Rice crackers','Rice cakes','Pasta chips','Rice crisps','Rice puffs','Rice cereal bars','Fried pasta-snack!']){
+  assert.equal(preparedKind(name),null,name);
+  assert.equal(preparedReferenceRefusal(name,food(name,450)),null,name);
+  assert.equal(preparedReferenceRefusal(name,food(name,911)),'density',name);
+ }
+});
+test('compound cooked dishes retain a300 ceiling and side crackers do not exempt soup',()=>{
+ for(const [name,description] of [['Curry rice','Rice, curry, cooked'],['Beef stew with rice','Stew, beef']]){
+  assert.ok(['cookedGrain','mixedDish'].includes(preparedKind(name)));
+  assert.equal(preparedReferenceRefusal(name,food(description,300)),null);
+  assert.equal(preparedReferenceRefusal(name,food(description,301)),'density');
+ }
+ for(const name of ['Soup with rice crackers','Soup and crackers','Soup, rice crackers','Soup & crackers','Salt and pepper soup with crackers']){
+  assert.equal(preparedKind(name),'soup',name);
+  for(const energy of [201,350])assert.equal(preparedReferenceRefusal(name,food('Soup, prepared',energy)),'density',name);
+ }
+ assert.equal(preparedKind('Rice crackers and soup'),null);
+});
+test('record prepared-with-water or reconstituted state passes; dry or future-preparation soup stays refused',()=>{
+ for(const type of ['SR Legacy','Branded']){
+  for(const description of ['Soup, dry, prepared with water','Soup, dehydrated, reconstituted','Soup, powder, rehydrated','Soup, cooked, served hot'])assert.equal(preparedReferenceRefusal('Soup',food(description,60,type)),null,type+description);
+  for(const description of ['Soup, dry','Soup, powder','Soup, dry, add water','Soup, requires preparation','Soup, raw, prepared with water','Soup, not prepared','Soup, unprepared','Soup, not cooked'])assert.notEqual(preparedReferenceRefusal('Soup',food(description,60,type)),null,type+description);
+ }
+ assert.equal(preparedReferenceRefusal('Soup',food('Soup, served in a bowl',60,'Branded')),'as_eaten_unproved');
+});
+test('closest raw-produce bowls and salad stay eligible without admitting raw meat for a cooked meal',()=>{
+ for(const [name,description] of [['Strawberries','Strawberries, raw'],['Salad','Salad, tossed'],['Salad without dressing','Salad, tossed, without dressing']])assert.equal(closestReferenceEligible(name,food(description,40),{caption:'',names:[name],portionText:'1 bowl'}),true,name);
+ assert.equal(sameReferenceState('Salad','Salad, tossed, without dressing','1 bowl'),true);
+ assert.equal(closestReferenceEligible('Salad',food('Salad, tossed, without dressing',40),{caption:'',names:['Salad'],portionText:'1 bowl'}),false,'unrequested missing components remain a separate refusal');
+ for(const name of ['Chicken','Chicken salad','Cooked strawberries'])assert.equal(closestReferenceEligible(name,food(name.includes('strawberries')?'Strawberries, raw':'Chicken, raw',40),{caption:'',names:[name],portionText:'1 bowl'}),false,name);
+ for(const state of ['broiled','pan-browned','simmered','smoked','toasted','microwaved'])assert.equal(closestReferenceEligible(state+' chicken',food('Chicken, '+state,150)),true,state);
+});
+test('localized gram references share the universal910 fence outside prepared cohorts',()=>{
+ for(const energy of [902,910,911])assert.equal(mextCandidateEligible('olive oil','',{identityStatus:'joined',nameEn:'Oil, olive',foodGroup:'14',nutrients:{1008:{value:energy,unitName:'KCAL'}}}),energy<=910);
+});
+test('empty searchable name returns unavailable without search or model refinement',async()=>{
+ let calls=0;const old=globalThis.fetch;globalThis.fetch=async()=>{calls++;throw Error('Unexpected request');};
+ try{const result=await traceContext.run({postId:null,traceRows:[]},()=>resolveFoodMatchDetailed({from(){throw Error('Unexpected cache search');}},'!!!','',undefined,{approximate:true}));assert.equal(result.food,null);assert.equal(result.unavailable.code,'no_match');assert.equal(calls,0);}finally{globalThis.fetch=old;}
+});
