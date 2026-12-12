@@ -44,6 +44,16 @@ test('closest raw-produce bowls and salad stay eligible without admitting raw me
  for(const name of ['Chicken','Chicken salad','Cooked strawberries'])assert.equal(closestReferenceEligible(name,food(name.includes('strawberries')?'Strawberries, raw':'Chicken, raw',40),{caption:'',names:[name],portionText:'1 bowl'}),false,name);
  for(const state of ['broiled','pan-browned','simmered','smoked','toasted','microwaved'])assert.equal(closestReferenceEligible(state+' chicken',food('Chicken, '+state,150)),true,state);
 });
+test('target bowl or plate cannot prove an unqualified reference was cooked',()=>{
+ for(const portionText of ['1 bowl','1 plate']){
+  const context={caption:'',names:['Smoked chicken'],portionText};
+  assert.equal(closestReferenceEligible('Smoked chicken',food('Chicken',150),context),false,portionText);
+  assert.equal(closestReferenceEligible('Smoked chicken',food('Chicken, raw',150),context),false,portionText);
+  assert.equal(closestReferenceEligible('Chicken salad',food('Chicken salad',150),{...context,names:['Chicken salad']}),false,portionText);
+  assert.equal(closestReferenceEligible('Smoked chicken',food('Chicken, smoked',150),context),true,portionText);
+  assert.equal(closestReferenceEligible('Strawberries',food('Strawberries, raw',40),{caption:'',names:['Strawberries'],portionText}),true,portionText);
+ }
+});
 test('localized gram references share the universal910 fence outside prepared cohorts',()=>{
  for(const energy of [902,910,911])assert.equal(mextCandidateEligible('olive oil','',{identityStatus:'joined',nameEn:'Oil, olive',foodGroup:'14',nutrients:{1008:{value:energy,unitName:'KCAL'}}}),energy<=910);
 });

@@ -84,8 +84,10 @@ export function preparedReferenceRefusal(name:string,food:FdcFood,portionText?:s
 export function sameReferenceState(name:string,state:string,portionText?:string|null):boolean{
  const material=state.replace(/\bdry[ -]+heat\b/gi,' ');
  if(asEatenTarget(name,portionText)){
-  const kinds=nameKinds(name),rawProduce=!COOKED.test(name)&&preparedKind(name)===null&&kinds.size>0&&[...kinds].every(kind=>kind==='fruit'||kind==='vegetable');
-  return !referenceStateRefusal(name,state)&&(rawProduce||asEatenTarget(state,portionText));
+  // An explicitly absent dressing does not turn a produce salad into a condiment.
+  const kinds=nameKinds(name.split(/\bwithout\b/i)[0]),rawProduce=!COOKED.test(name)&&preparedKind(name)===null&&kinds.size>0&&[...kinds].every(kind=>kind==='fruit'||kind==='vegetable');
+  // The target portion is not evidence about the reference preparation state.
+  return !referenceStateRefusal(name,state)&&(rawProduce||asEatenTarget(state));
  }
  if(/\b(raw|uncooked)\b/i.test(name))return /\b(raw|uncooked)\b/i.test(material)&&!COOKED.test(material);
  if(dryTarget(name))return /\b(dry|dried|powder(?:ed)?|concentrate|cake mix|batter mix|soup mix)\b/i.test(material)&&!COOKED.test(material);
