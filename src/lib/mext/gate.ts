@@ -1,3 +1,4 @@
+import{preparedKind,PREPARED_DENSITY}from'../fdc/prepared-reference';
 import {energyFits} from '../fdc/nutrients';
 import {checkRecord,type FoodKind} from '../fdc/record-kind';
 import {excludedComponents} from '../fdc/exclusions';
@@ -22,6 +23,9 @@ export function mextCandidateEligible(name:string,caption:string,food:MextRecord
   if(food.identityStatus!=='joined'||!food.nameEn)return false;
   const energy={foodNutrients:Object.entries(food.nutrients).flatMap(([key,n])=>n.value===null?[]:[{nutrientId:Number(key),nutrientName:key,unitName:n.unitName,value:n.value}])};
   if(!energyFits(name,energy))return false;
+  // Same edible-gram rejection fence applies to an existing localized reference.
+  const prepared=preparedKind(name),kcal=food.nutrients['1008']?.value;
+  if(prepared&&(kcal==null||kcal>PREPARED_DENSITY[prepared].ceiling))return false;
   const record={description:food.nameEn,category:null,kind:groupKind(food.foodGroup),kcalPer100g:food.nutrients['1008']?.value};
   const check=checkRecord(name,record);
   return check.strong.length===0&&!check.weak.some(signal=>signal.startsWith('part:'))

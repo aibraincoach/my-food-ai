@@ -1,3 +1,4 @@
+import{preparedReferenceRefusal,asEatenTarget}from'./prepared-reference';
 import {abortSignals} from '@/lib/cancellation';
 import {resolutionBudgetError} from "./resolution-budget";
 import {isDrinkItem} from '@/lib/intake/drinks-from-items';
@@ -82,14 +83,17 @@ export async function matchFood(name: string, caption: string, dependencies: Mat
     if(signal?.aborted)throw resolutionBudgetError();
     searched.add(query.toLowerCase());
     for(const food of await dependencies.search(query)){
+      const refusal=preparedReferenceRefusal(name,food,compatibility.portionText);if(refusal){rejected.add('prepared-reference:'+refusal);continue;}
       for(const rule of checkRecord(name,{description:food.description,category:food.foodCategory},compatibility).strong)if(rule.startsWith("hot-pot:"))rejected.add(rule);
       if((gramBasis(food)||(dependencies.allowVolume&&nutritionBasis(food)==='ml'&&isDrinkItem({name,food_category:food.foodCategory})))&&hasNutrition(food)&&energyFits(name,food)&&!eligible.has(food.fdcId)&&!excludedComponents(food.description,`${name} ${caption}`).length&&!referenceProteinMismatch(name,food.description)&&!recordContradicts(name,food,compatibility))eligible.set(food.fdcId,food);
     }
-    const candidates=[...eligible.values()];
+    const allCandidates=[...eligible.values()],ordinary=allCandidates.filter(food=>['Foundation','SR Legacy','Survey (FNDDS)'].includes(food.dataType));
+    // One eligibility/selection policy, no closest/composition/estimate chain.
+    const candidates=asEatenTarget(name,compatibility.portionText)&&ordinary.length?ordinary:allCandidates;
     const decision=await dependencies.choose(name,caption,candidates,attempt>0,query,2-attempt);
     let food=decision.id===null?null:candidates.find(f=>f.fdcId===decision.id)??null;
     if(decision.id!==null&&!food)throw new Error("Food decision selected an ineligible candidate.");
-    if(food&&referenceProteinMismatch(name,food.description))food=null;
+    if(food&&(referenceProteinMismatch(name,food.description)||preparedReferenceRefusal(name,food,compatibility.portionText)))food=null;
     if(food)return {food,reason:reason(decision.reason),searches:attempt+1,baseFood:baseQuery??query};
     const improved=decision.query?(decision.query_food?requiredFoodSearchQuery(decision.query,decision.query_food):foodSearchQuery(decision.query)):null;
     // Retain the first category if the next decision has no distinct refinement.
@@ -106,7 +110,7 @@ export async function resolveFoodMatchDetailed(admin:SupabaseClient,name:string,
   try {
     const result=await recordCall("fdc",{event:"food_resolution",name,matcherVersion:FOOD_MATCH_VERSION},()=>matchFood(name,caption,{allowVolume:options.allowVolume,search:query=>searchFoods(admin,query,signal),choose:(item,context,foods,retry,query,remaining)=>choose(item,context,foods,retry,signal,query,remaining)},signal,{caption,names:options.mealNames??[name],portionText:options.portionText}),r=>({text:{source:r.food?"selected":"unavailable",reason:r.reason,searches:r.searches,...(options.sourceSteps?{mextSteps:options.sourceSteps}:{})},fdcId:r.food?.fdcId??null}));
     if(result.food)return {food:result.food,unavailable:null,resolution:selectedResolution(name,String(result.food.fdcId))};
-    if(!options.approximate)return {food:null,unavailable:{code:'no_match',detail:result.reason}};
+    if(!options.approximate||asEatenTarget(name,options.portionText))return {food:null,unavailable:{code:'no_match',detail:result.reason}};
     const closest=result.baseFood?await closestGenericFood(admin,name,caption,result.baseFood,signal):{food:null,reason:result.reason};
     if(closest.food&&!referenceProteinMismatch(name,closest.food.description)&&!recordContradicts(name,closest.food,{caption,names:options.mealNames??[name],portionText:options.portionText}))return {food:closest.food,unavailable:null};
     const dishSuggestsRice=/\b(rice|sushi|nigiri|donburi)\b/i.test(name);

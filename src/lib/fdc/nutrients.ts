@@ -86,6 +86,12 @@ function nutrientValue(
   return null;
 }
 
+/** Exact same energy priority/unit conversion as scaleNutrition, for eligibility. */
+export function kcalPer100g(food:Pick<FdcFood,'foodNutrients'>):number|null {
+ const energy=nutrientValue(food,ENERGY_IDS);if(!energy||!Number.isFinite(energy.value)||energy.value<0||!['KCAL','KJ'].includes(energy.unit.trim().toUpperCase()))return null;
+ return energyToKcal(energy.value,energy.unit);
+}
+
 // Rank FDC search hits for an item name. Data-type rank alone picked dressing
 // for salad, soymilk for black coffee, and ketchup for scrambled egg (#189).
 export function scoreFoodMatch(query: string, food: FdcFood): number {
