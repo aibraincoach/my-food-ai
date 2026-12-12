@@ -54,6 +54,20 @@ test('target bowl or plate cannot prove an unqualified reference was cooked',()=
   assert.equal(closestReferenceEligible('Strawberries',food('Strawberries, raw',40),{caption:'',names:['Strawberries'],portionText}),true,portionText);
  }
 });
+test('ingredient and condiment product nouns do not inherit a cooked-dish ceiling',()=>{
+ for(const [name,energy] of [['Rice flour',366],['Rice bran oil',884],['Rice cereal',380],['Pasta sauce',50],['Stew meat',150]]){
+  assert.equal(preparedKind(name),null,name);
+  assert.equal(preparedReferenceRefusal(name,food(name,energy)),null,name);
+  assert.equal(preparedReferenceRefusal(name,food(name,911)),'density',name);
+ }
+ for(const [name,kind] of [['Rice soup','soup'],['Cooked rice','cookedGrain'],['Cooked rice cereal','cookedGrain'],['Beef stew','mixedDish']])assert.equal(preparedKind(name),kind,name);
+});
+test('brewed coffee and tea carry their own preparation evidence',()=>{
+ for(const name of ['Coffee','Tea']){
+  assert.equal(preparedReferenceRefusal(name,food(name+', brewed',1,'Branded')),null,name);
+  assert.notEqual(preparedReferenceRefusal(name,food(name+', dry powder',1,'Branded')),null,name);
+ }
+});
 test('localized gram references share the universal910 fence outside prepared cohorts',()=>{
  for(const energy of [902,910,911])assert.equal(mextCandidateEligible('olive oil','',{identityStatus:'joined',nameEn:'Oil, olive',foodGroup:'14',nutrients:{1008:{value:energy,unitName:'KCAL'}}}),energy<=910);
 });

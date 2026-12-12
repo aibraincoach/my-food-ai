@@ -16,7 +16,7 @@ export const PREPARED_DENSITY={
 export type PreparedKind=keyof typeof PREPARED_DENSITY;
 const DRY_TARGET=/\b(raw|uncooked|dry|dried|powder(?:ed)?|concentrate|cake mix|batter mix|soup mix)\b/i;
 const dryTarget=(name:string)=>{const head=name.split(/\bwith\b/i)[0];return DRY_TARGET.test(head)&&!COOKED.test(head);};
-const COOKED=/\b(cooked|prepared|served|grilled|broiled|pan[- ]browned|simmered|smoked|toasted|microwaved|roast(?:ed)?|baked|fried|braised|steamed|boiled|stewed|barbecued?|bbq|sauteed|seared|poached|stir[- ]?fried|reconstituted|rehydrated)\b/i;
+const COOKED=/\b(cooked|prepared|served|brewed|grilled|broiled|pan[- ]browned|simmered|smoked|toasted|microwaved|roast(?:ed)?|baked|fried|braised|steamed|boiled|stewed|barbecued?|bbq|sauteed|seared|poached|stir[- ]?fried|reconstituted|rehydrated)\b/i;
 const SNACK_FORM=/\b(crackers?|chips?|crisps?|puffs?|cereal bars?|snacks?)\b/i;
 const primaryName=(name:string)=>{
  const head=name.split(/\bwith\b/i)[0],parts=head.split(/\b(and|plus)\b|[,&;+]/i).filter(part=>part&&!/^(and|plus)$/i.test(part.trim()));
@@ -26,6 +26,9 @@ const primaryName=(name:string)=>{
 export function preparedKind(name:string):PreparedKind|null{
  if(dryTarget(name))return null;
  const primary=primaryName(name);
+ // Product nouns describe ingredients/condiments rather than cooked grain dishes.
+ const productHead=primary.split(',')[0].trim();
+ if(/\b(flours?|bran(?: oil)?|oils?|sauces?|stew meat)\s*$/i.test(productHead)||(/\bcereals?\s*$/i.test(productHead)&&!COOKED.test(productHead)))return null;
  // Snack forms do not inherit the cooked-grain fence from an ingredient word.
  if(SNACK_FORM.test(primary))return null;
  if(/\b(soup|laksa|ramen|pho|soto|broth|chowder)\b/i.test(primary))return'soup';
