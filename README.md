@@ -39,10 +39,10 @@ Capture by photo, caption, barcode and nutrition label; outlined food detail; ed
 
 - **Agents over MCP and API:** the [API guide](https://noexcusesfoodapp.tech/api), [MCP address](https://noexcusesfoodapp.tech/mcp) and [agent setup](docs/agents.md) use revocable account tokens.
 - **Privacy:** the public [privacy page](https://noexcusesfoodapp.tech/privacy) explains data handling and administrator visibility.
-- **Owner console:** [/admin](https://noexcusesfoodapp.tech/admin) admits the owner and authorized admins, with audited content reads; access changes are owner-only. [Console contract](docs/admin-console.md).
+- **Owner console:** [/admin](https://noexcusesfoodapp.tech/admin) opens only for the owner and authorized admins; anyone else gets Not found. Content reads are audited, and access changes are owner-only. [Console contract](docs/admin-console.md).
 - **Calorie matching:** [guarded closest records and labelled estimates](src/lib/fdc/approximate.ts), including the main-component check, shipped in [#1686](https://github.com/aibraincoach/my-food-ai/pull/1686) and [#1700](https://github.com/aibraincoach/my-food-ai/pull/1700).
 - **Japanese:** [English and Japanese locale selection](src/i18n/locales.ts), translated meal readers and [Japanese agent instructions](docs/agents.ja.md). The admin console has an explicit English-only design boundary.
-- **Days and Search:** [Days](https://noexcusesfoodapp.tech/days) and [Search](https://noexcusesfoodapp.tech/search) find the signed-in account's meals.
+- **Days and Search:** [Days](https://noexcusesfoodapp.tech/days) and [Search](https://noexcusesfoodapp.tech/search) require sign-in to find the account's meals.
 
 ## Tests
 
