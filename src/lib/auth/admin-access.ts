@@ -1,3 +1,4 @@
+import {ADMIN_HEADERS} from '@/lib/admin/headers';
 import { NextResponse } from "next/server";
 
 // This check runs in middleware, before a page can start streaming. The page
@@ -9,7 +10,7 @@ export async function adminRequestAllowed(
   if (!userId) return false;
   try {
     const { data, error } = await readRole();
-    return !error && data?.role === "admin";
+    return !error && (data?.role === "admin" || data?.role === "owner");
   } catch {
     return false;
   }
@@ -18,7 +19,7 @@ export async function adminRequestAllowed(
 export function adminNotFoundResponse(sessionResponse: NextResponse): NextResponse {
   const response = new NextResponse("Not found", {
     status: 404,
-    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "private, no-store" },
+    headers: {...ADMIN_HEADERS, "Content-Type": "text/plain; charset=utf-8" },
   });
   for (const cookie of sessionResponse.cookies.getAll()) response.cookies.set(cookie);
   return response;

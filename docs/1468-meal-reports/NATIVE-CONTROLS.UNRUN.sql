@@ -1,12 +1,12 @@
--- Native transaction control, executed by tests/db/meal-reports.test.mjs. Disposable UTF8 local database through current0115 PLUS
--- canonical0116_meal_reports.sql only. No production binding or apply authority.
+-- Native transaction control, executed by tests/db/meal-reports.test.mjs. Disposable UTF8 local database
+-- through current migrations, including audited admin projections in0129. No production binding or apply authority.
 -- One transaction, no email/worker process. This is not the separate two-session
 -- lock-concurrency proof; that remains an acceptance prerequisite.
 begin;
 set local client_encoding='UTF8';
 set local statement_timeout='5s';set local lock_timeout='1s';
 do $test$
-declare u uuid:=gen_random_uuid(); stranger uuid:=gen_random_uuid(); manager uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); item uuid:=gen_random_uuid(); model uuid:=gen_random_uuid(); revision jsonb; request uuid:=gen_random_uuid(); r uuid; o uuid; j uuid; claim jsonb; second uuid; token uuid; before_count integer;
+declare u uuid:=gen_random_uuid(); stranger uuid:=gen_random_uuid(); manager uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); item uuid:=gen_random_uuid(); model uuid:=gen_random_uuid(); revision jsonb; request uuid:=gen_random_uuid(); r uuid; o uuid; j uuid; claim jsonb; second uuid; token uuid; before_count integer; audit_before bigint; reports jsonb; groups jsonb;
 begin
  if current_setting('server_encoding')<>'UTF8' then raise exception 'UTF8 disposable database required';end if;
  insert into auth.users(id)values(u),(stranger),(manager);
@@ -28,7 +28,7 @@ begin
  begin perform public.record_meal_report(p,gen_random_uuid(),model,revision->>'fingerprint','down',null,'none','');raise exception 'Other owner accepted';exception when sqlstate '42501' then null;end;
  execute 'set local role authenticated';
  if exists(select 1 from public.meal_reports where post_id=p) then raise exception 'Stranger read report';end if;
- if exists(select 1 from public.meal_report_outbox where id=o) then raise exception 'Stranger read outbox';end if;
+ begin perform 1 from public.meal_report_outbox where id=o;raise exception 'Stranger read outbox';exception when sqlstate '42501' then null;end;
  execute 'reset role';perform set_config('request.jwt.claim.sub',u::text,true);
  execute 'set local role authenticated';
  if (select count(*) from public.meal_reports where post_id=p)<>1 then raise exception 'Flagger cannot read own report';end if;
@@ -65,10 +65,25 @@ begin
  if claim is not null or (select state from public.meal_report_outbox where id=second)<>'delivery_unknown' then raise exception 'Lost handoff not unknown';end if;
  if public.finish_meal_report_mail(second,token,'definitely_not_accepted') or public.begin_meal_report_mail(second,j,true) is not null then raise exception 'Unknown automatically retried';end if;
  perform set_config('request.jwt.claim.sub',manager::text,true);execute 'set local role authenticated';
- if (select count(*) from public.meal_reports where post_id=p)<>3 then raise exception 'Admin cannot read reports';end if;
- if not exists(select 1 from jsonb_array_elements(public.meal_report_groups(p)) g where g->>'days'='7' and g->>'dimension'='reason' and g->>'key'='high' and g->>'count'='1')
- or not exists(select 1 from jsonb_array_elements(public.meal_report_groups(p)) g where g->>'days'='30' and g->>'dimension'='person' and g->>'key'=u::text and g->>'count'='3')
- or not exists(select 1 from jsonb_array_elements(public.meal_report_groups(p)) g where g->>'days'='7' and g->>'dimension'='food' and g->>'identity_state'='unresolved' and g->>'source_kind'='unrecorded' and g->>'key' is null and g->>'count'='3') then raise exception 'Admin grouping/count mismatch';end if;
+ if exists(select 1 from public.meal_reports where post_id=p) then raise exception 'Admin raw cross-user report bypass';end if;
+ begin perform 1 from public.meal_report_outbox where id=o;raise exception 'Admin raw outbox bypass';exception when sqlstate '42501' then null;end;
+ begin perform public.meal_report_groups(p);raise exception 'Admin legacy grouping bypass';exception when sqlstate '42501' then null;end;
+ execute 'reset role';
+ select count(*) into audit_before from public.admin_content_audit;
+ execute 'set local role service_role';reports:=public.admin_read_reports(manager,p);execute 'reset role';
+ if jsonb_array_length(reports)<>3 then raise exception 'Admin cannot read reports';end if;
+ if (select array_agg((entry->>'id')::uuid order by (entry->>'id')::uuid) from jsonb_array_elements(reports)entry)
+ is distinct from (select array_agg(id order by id) from public.meal_reports where post_id=p) then raise exception 'Audited report identities differ';end if;
+ if (select count(*) from public.admin_content_audit)<>audit_before+1
+ or (select count(*) from public.admin_content_audit where actor_id=manager and target_id=u and surface='reports'and action='view'and object_id=p)<>1 then raise exception 'Report projection audit mismatch';end if;
+ select count(*) into audit_before from public.admin_content_audit;
+ execute 'set local role service_role';groups:=public.admin_report_groups(manager,p);execute 'reset role';
+ if (select count(*) from public.admin_content_audit)<>audit_before+1
+ or (select count(*) from public.admin_content_audit where actor_id=manager and target_id=u and surface='reports'and action='view'and object_id=p)<>2 then raise exception 'Grouping projection audit mismatch';end if;
+ if not exists(select 1 from jsonb_array_elements(groups) g where g->>'days'='7' and g->>'dimension'='reason' and g->>'key'='high' and g->>'count'='1')
+ or not exists(select 1 from jsonb_array_elements(groups) g where g->>'days'='30' and g->>'dimension'='person' and g->>'key'=u::text and g->>'count'='3')
+ or not exists(select 1 from jsonb_array_elements(groups) g where g->>'days'='7' and g->>'dimension'='food' and g->>'identity_state'='unresolved' and g->>'source_kind'='unrecorded' and g->>'key' is null and g->>'count'='3') then raise exception 'Admin grouping/count mismatch';end if;
+ execute 'set local role authenticated';
  begin perform public.record_meal_report(p,gen_random_uuid(),model,revision->>'fingerprint','down',null,'none','');raise exception 'Admin spoofed reporter';exception when sqlstate '42501' then null;end;
  execute 'reset role';
  if exists(select 1 from public.jobs where kind='report_mail' and payload->>'outboxId' in (o::text,second::text) and post_id is not null) then raise exception 'Mail job can mutate meal analysis';end if;

@@ -1,33 +1,21 @@
+import {consoleCopy as copy} from '@/lib/admin/console-copy';
 import {Suspense} from 'react';
 import Link from 'next/link';
 import {notFound} from 'next/navigation';
 import {connection} from 'next/server';
-import {getLocale,getTimeZone,getTranslations} from 'next-intl/server';
+import {getTimeZone} from 'next-intl/server';
 import {requireOwner} from '@/lib/admin/owner';
-import {readPersonAccount,readPeopleStats,peoplePage} from '@/lib/admin/people';
-import {isUuid} from '@/lib/posts/items';
-import {formatNumber,formatDate} from '@/i18n/format';
-import {PersonFacts,Pages,Stamp} from '../presentation';
-type Props={params:Promise<{id:string}>;searchParams:Promise<{page?:string}>};
+import {readAdminPageContent} from '@/lib/admin/page-content';
+import {adminUuid} from '@/lib/admin/content-projection';
+import {abortSignals} from '@/lib/cancellation';
+import {ConsoleFrame,ConsoleTime,auditNote} from '../../console-presentation';
+import {AdminMealRows} from './rows';
+type Props={params:Promise<{id:string}>;searchParams:Promise<{tab?:string;before?:string}>};
 export default function Person(props:Props){return <Suspense fallback={null}><PersonContent {...props}/></Suspense>;}
 async function PersonContent({params,searchParams}:Props){
- await connection();await requireOwner();
- const {id}=await params;if(!isUuid(id))notFound();
- const page=peoplePage((await searchParams).page);
- const [t,locale,zone,account]=await Promise.all([getTranslations('admin'),getLocale(),getTimeZone(),readPersonAccount(id)]);
- if(account.ok&&!account.person)notFound();
- const result=await readPeopleStats(zone,[id],page,id),metadata=result.ok?result.stats.metadata.find(p=>p.id===id)??null:null;
- const number=(n:number)=>formatNumber(locale,n);
- return <main className="mx-auto w-full max-w-3xl space-y-card-gap bg-surface px-screen-x py-card-gap text-detail text-text">
-  <Link href="/admin/people" className="inline-flex min-h-tap items-center underline">{t('peopleBack')}</Link>
-  <h1 className="break-words text-title">{result.ok?metadata?.handle??t('noHandleYet'):t('peopleUnavailable')}</h1><p className="break-all text-meta">{id}</p><p>{t('peopleTimezone',{zone})}</p><p className="text-muted">{t('activityScope')}</p>
-  {!account.ok?<p role="alert">{t('peopleLoadFailed')}</p>:account.person&&<PersonFacts detail person={account.person} metadata={metadata} t={t} locale={locale} zone={zone}/>}
-  {!result.ok?<p role="alert">{t('peopleLoadFailed')}</p>:<>
-   <section className="space-y-sheet-top"><h2 className="text-sheet-title">{t('peopleErrorsThirty')}{' '}{number(result.stats.person_error_count)}</h2><p className="text-muted">{t('failedTimeScope')}</p>
-    {!result.stats.person_errors.length?<p>{t('noErrors')}</p>:<ol className="space-y-card-gap">{result.stats.person_errors.map(e=><li key={e.kind+e.id} className="space-y-sheet-top border-b border-hairline pb-sheet-top"><h3>{t(e.kind)}</h3><p>{t('peopleErrorTime')}{' '}<Stamp value={e.at} zone={zone} locale={locale} empty={t('peopleNotRecorded')}/></p><p>{t('peopleErrorCode')}{' '}{e.code??t('peopleNotRecorded')}</p>{e.post_id&&<Link href={`/admin/posts/${e.post_id}`} className="inline-flex min-h-tap items-center break-all underline">{e.post_id}</Link>}</li>)}</ol>}
-    <Pages page={page} total={result.stats.person_error_count} href={n=>`/admin/people/${id}?page=${n}`} t={t}/>
-   </section>
-   <section><h2 className="text-sheet-title">{t('peopleAgentUse')}</h2><div className="overflow-x-auto"><table className="w-full tabular-nums"><thead><tr>{(['peopleDate','peopleAgentReads','peopleAgentLists','peopleAgentWrites'] as const).map(key=><th key={key} className="p-2 text-left" scope="col">{t(key)}</th>)}</tr></thead><tbody>{result.stats.person_agent.map(d=><tr key={d.day} className="border-b border-hairline"><th scope="row" className="p-2 text-left font-normal"><time dateTime={d.day}>{formatDate(locale,new Date(d.day+'T12:00:00Z'),'UTC',{dateStyle:'medium'})}</time></th>{[d.reads,d.lists,d.writes].map((n,i)=><td key={i} className="p-2">{number(n)}</td>)}</tr>)}</tbody></table></div></section>
-  </>}
- </main>;
+ await connection();const scope=abortSignals.scope([],8000);try{const{user}=await requireOwner(scope.signal),{id}=await params;if(!adminUuid(id))notFound();const query=await searchParams,activity=query.tab==='activity',zone=await getTimeZone();
+  const content=await readAdminPageContent('person',id,query.before??null,scope.signal);if(!('person'in content)||!content.person)notFound();
+  const facts=content.facts,person=content.person;if(!facts)notFound();
+  return <ConsoleFrame actor={user.email??user.id}><Link prefetch={false} href="/admin/people" className="inline-flex min-h-tap items-center text-meta underline">{copy.people}</Link><div className="grid gap-8 desktop:grid-cols-[minmax(0,1fr)_300px]"><section className="min-w-0"><h1 className="text-title">{person.handle?'@'+person.handle:person.display_name??id}</h1>{person.email&&<p className="text-muted">{person.email}</p>}<nav className="my-5 flex gap-5 border-b border-hairline"><Link prefetch={false} href={`/admin/people/${id}`} aria-current={!activity?'page':undefined} className={`inline-flex min-h-tap items-center ${!activity?'border-b-2 border-text font-semibold':''}`}>{copy.meals}</Link><Link prefetch={false} href={`/admin/people/${id}?tab=activity`} aria-current={activity?'page':undefined} className={`inline-flex min-h-tap items-center ${activity?'border-b-2 border-text font-semibold':''}`}>{copy.activity}</Link></nav>{activity?<ol>{facts.timeline.map(e=><li key={e.kind+e.id} className="border-b border-hairline py-4"><p className="text-meta text-muted"><ConsoleTime value={e.at} zone={zone}/></p><p>{e.kind==='joined'?copy.joined:e.kind==='signin'?copy.signedIn:`${copy.requestedFollow} ${e.handle?'@'+e.handle:''}`}</p></li>)}</ol>:<><AdminMealRows posts={content.posts} metrics={facts.meals} zone={zone}/>{content.nextCursor&&<Link prefetch={false} href={`/admin/people/${id}?before=${encodeURIComponent(content.nextCursor)}`} className="inline-flex min-h-tap items-center underline">{copy.more}</Link>}</>}</section><aside className="space-y-4"><dl>{[[copy.comments,facts.comments],[copy.followers,facts.followers],[copy.following,facts.following]].map(([label,value])=><div key={label} className="flex justify-between border-b border-hairline py-3"><dt>{label}</dt><dd className="font-semibold">{value}</dd></div>)}</dl><p className="rounded-2xl bg-card p-4 text-detail">{auditNote}</p><Link prefetch={false} href={`/admin/people/${id}/feed`} className="flex min-h-tap items-center justify-center rounded-2xl bg-text px-4 py-3 text-surface">{copy.seeFeed}</Link></aside></div></ConsoleFrame>;
+ }finally{scope.abort();scope.dispose();}
 }

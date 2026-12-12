@@ -1,0 +1,6 @@
+import {authRedirectOrigin} from '@/lib/auth/redirect-origin';
+import {adminApi} from '@/lib/admin/api';
+import {requireConsoleOwner} from '@/lib/admin/owner';
+import {changeAdminAccess} from '@/lib/admin/content';
+export async function POST(request:Request,{params}:{params:Promise<{id:string}>}){return adminApi(request,async signal=>{await requireConsoleOwner(signal);// NextRequest canonicalizes loopback hosts; use the app's existing trusted origins.
+if(!authRedirectOrigin(request.headers.get('origin'))||request.headers.get('sec-fetch-site')==='cross-site')throw Error('Unavailable');const reader=request.body?.getReader();if(!reader)throw Error('Invalid input');let text='',size=0;const decoder=new TextDecoder(),abort=()=>{void reader.cancel().catch(()=>{});};signal.addEventListener('abort',abort,{once:true});try{for(;;){const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>4096)throw Error('Invalid input');signal.throwIfAborted();text+=decoder.decode(part.value,{stream:true});}}finally{signal.removeEventListener('abort',abort);void reader.cancel().catch(()=>{});}signal.throwIfAborted();text+=decoder.decode();const body=JSON.parse(text);if(typeof body?.grant!=='boolean'||Object.keys(body).some(k=>k!=='grant'))throw Error('Invalid input');return changeAdminAccess((await params).id,body.grant,signal);});}

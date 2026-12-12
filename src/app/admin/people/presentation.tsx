@@ -5,7 +5,7 @@ import type {getTranslations} from 'next-intl/server';
 import type {Account,PersonMetadata} from '@/lib/admin/people';
 export type AdminT=Awaited<ReturnType<typeof getTranslations<'admin'>>>;
 export function PersonName({id,handle,t}:{id:string;handle:string|null;t:AdminT}){
- return <Link href={`/admin/people/${id}`} className="inline-flex min-h-tap items-center break-all underline">{handle??t('noHandleYet')}<span className="ml-2 text-meta text-muted">{id.slice(0,8)}</span></Link>;
+ return <Link prefetch={false} href={`/admin/people/${id}`} className="inline-flex min-h-tap items-center break-all underline">{handle??t('noHandleYet')}<span className="ml-2 text-meta text-muted">{id.slice(0,8)}</span></Link>;
 }
 export function Stamp({value,zone,locale,empty}:{value:string|null;zone:string;locale:Locale;empty:string}){
  return value?<time dateTime={value}>{formatDate(locale,new Date(value),zone,{dateStyle:'medium',timeStyle:'short'})}</time>:<>{empty}</>;
@@ -25,8 +25,8 @@ export function PersonFacts({person,metadata,t,locale,zone,detail=false}:{person
 }
 export function Pages({page,total,href,t}:{page:number;total:number;href:(page:number)=>string;t:AdminT}){
  return <nav className="flex flex-wrap items-center justify-between gap-grid" aria-label={t('accountsPage',{page})}>
- {page>1&&<Link className="inline-flex min-h-tap items-center underline" href={href(page-1)}>{t('peoplePrevious')}</Link>}
+ {page>1&&<Link prefetch={false} className="inline-flex min-h-tap items-center underline" href={href(page-1)}>{t('peoplePrevious')}</Link>}
  <span>{t('accountsPage',{page})}</span>
- {page*50<total&&<Link className="inline-flex min-h-tap items-center underline" href={href(page+1)}>{t('peopleNext')}</Link>}
+ {page*50<total&&<Link prefetch={false} className="inline-flex min-h-tap items-center underline" href={href(page+1)}>{t('peopleNext')}</Link>}
  </nav>;
 }
