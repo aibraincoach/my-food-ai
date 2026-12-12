@@ -125,7 +125,11 @@ begin
   and s.media_id=(e->>'media_id')::uuid and s.generation=(e->>'generation')::uuid
   -- Owner release has precedence for this exact generation. Media replacement
   -- resets it through admission; a worker never clears an owner's decision.
-  and not s.released;
+  and not s.released
+  -- A later model answer cannot release a confirmed flag, even when the
+  -- generation and input digest are identical. Only the audited owner path
+  -- may release it; admission/content invalidation creates a new generation.
+  and s.verdict not in ('sexual','nudity','minor_sexual_or_abusive','violence');
  return true;
 end $$;
 revoke all on function public.record_photo_screen(uuid,uuid,jsonb,text) from public,anon,authenticated;

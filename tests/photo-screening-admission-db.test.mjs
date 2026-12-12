@@ -34,6 +34,12 @@ test('photo admission is pending, per-generation and fenced; replacements cannot
  perform public.record_photo_screen('${post}','${job}',snapshot,'violence');
  if public.photo_screen_allows('${post}',null) then raise exception 'Flagged decision failed open';end if;
  perform public.record_photo_screen('${post}','${job}',snapshot,'none');
+ if public.photo_screen_allows('${post}',null) or not exists(select 1 from public.post_photo_screens where media_id='${photo}' and verdict='violence' and not released and generation=g) then raise exception 'Later model answer released a confirmed flag';end if;
+ -- A real content generation reset permits a new decision; dimensions do not.
+ update public.post_media set storage_path='${poster}/${post}/new-generation.jpg' where id='${photo}';
+ select jsonb_build_array(jsonb_build_object('media_id',media_id,'generation',generation,'sha256',repeat('a',64))),generation into snapshot,g from public.post_photo_screens where media_id='${photo}';
+ perform public.record_photo_screen('${post}','${job}',snapshot,'none');
+ if not public.photo_screen_allows('${post}',null) then raise exception 'New generation could not be screened';end if;
  update public.post_media set width=100,height=100,photo_secret=replace(gen_random_uuid()::text,'-','') where id='${photo}';
  if not exists(select 1 from public.post_photo_screens where media_id='${photo}' and generation=g and verdict='none') then raise exception 'Metadata/capability update reset screening';end if;
  stale:=snapshot;
