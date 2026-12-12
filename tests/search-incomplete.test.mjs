@@ -6,11 +6,12 @@ import ts from 'typescript';
 import {readFileSync} from 'node:fs';
 import * as dates from '../src/lib/search/dates.ts';
 import {abortSignals} from '../src/lib/cancellation.ts';
+import {SEARCH_SERVER_TIMEOUT_MS} from '../src/lib/search/deadline.ts';
 import * as operators from '../src/lib/search/operators.ts';
 function load(file,modules){const exports={};vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../'+file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:name=>{assert.ok(name in modules,name);return modules[name];},Date,JSON,URL,Response});return exports;}
 function harness(answer,rows=[]){let models=0,reads=0;const db={auth:{getUser:async()=>({data:{user:{id:'owner'}}})},rpc:async()=>{reads++;return{data:rows,error:null};}};
  const query=load('src/lib/search/query.ts',{'server-only':{},'./dates':dates,'./operators':operators,'@/lib/meta/client':{createResponse:async(...args)=>{models++;return typeof answer==='function'?answer(...args):answer;}},'@/lib/prompts/spark/search-query':{searchQueryPrompt:'fixture',searchQuerySchema:{}},'@/lib/posts/feed':{getPostCards:async(_db,ids)=>ids.map(id=>({id}))}});
- const route=load('src/app/api/search/route.ts',{'next/server':{NextResponse:{json:(body,init)=>Response.json(body,init)}},'@/lib/supabase/server':{createClient:async()=>db},'@/lib/search/query':query,'@/lib/cancellation':{abortSignals}});
+ const route=load('src/app/api/search/route.ts',{'next/server':{NextResponse:{json:(body,init)=>Response.json(body,init)}},'@/lib/supabase/server':{createClient:async()=>db},'@/lib/search/query':query,'@/lib/cancellation':{abortSignals},'@/lib/search/deadline':{SEARCH_SERVER_TIMEOUT_MS}});
  return{query,route,db,counts:()=>({models,reads})};}
 for(const [name,answer]of[['unfinished',{status:'incomplete',outputText:'{}'}],['empty',{status:'completed',outputText:''}]]){
  test(`${name} search interpretation returns a visible failure, never an empty success`,async()=>{
@@ -31,7 +32,7 @@ test('a stalled fallback interpretation receives the whole-route deadline and re
  const request=h.route.GET(new Request('http://local/api/search?q=Submission%20demo%202026-12-12&tz=UTC')).then(r=>{settled=true;response=r;});
  for(let i=0;i<8;i++)await new Promise(setImmediate);
  assert.ok(supplied,'fallback receives the API request scope');assert.equal(settled,false);
- t.mock.timers.tick(5000);for(let i=0;i<8;i++)await new Promise(setImmediate);
+ t.mock.timers.tick(SEARCH_SERVER_TIMEOUT_MS);for(let i=0;i<8;i++)await new Promise(setImmediate);
  assert.equal(settled,true,'deadline must settle instead of leaving the page searching');await request;
  assert.equal(response.status,503);assert.equal(captureEnglish((await response.json()).message_code),'Search could not be completed.');
 });

@@ -23,8 +23,8 @@ export default function SearchBox({initialQuery=''}:{initialQuery?:string}){
   const search=useCallback((q:string)=>{
     pending.current?.abort();const controller=new AbortController();pending.current=controller;
     const request=++current.current;
-    void readMealSearch(q,controller.signal).then(data=>{if(request===current.current){setPosts(data.posts);setTruncated(data.truncated);setStatus(data.posts.length?"":t("noMeals"));}}).catch(()=>{if(request===current.current)setStatus(t("failed"));}).finally(()=>{if(pending.current===controller)pending.current=null;});
-  },[t]);
+    void readMealSearch(q,controller.signal,locale).then(data=>{if(request===current.current){setPosts(data.posts);setTruncated(data.truncated);setStatus(data.posts.length?"":t("noMeals"));}}).catch(()=>{if(request===current.current)setStatus(t("failed"));}).finally(()=>{if(pending.current===controller)pending.current=null;});
+  },[t,locale]);
   const cancelSearch=useCallback(()=>{current.current++;pending.current?.abort();pending.current=null;},[]);
   useEffect(()=>{if(initialQuery.trim())void search(initialQuery);return cancelSearch;},[initialQuery,search,cancelSearch]);
   useEffect(()=>{if(new URLSearchParams(window.location.search).has('focus'))field.current?.focus();},[]);

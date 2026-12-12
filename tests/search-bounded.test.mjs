@@ -2,6 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import vm from 'node:vm';import ts from 'typescript';import {readFileSync} from 'node:fs';
 import {createTranslator} from 'next-intl';
 import {readMealSearch} from '../src/lib/search/client.ts';
+import {SEARCH_CLIENT_TIMEOUT_MS,SEARCH_SERVER_TIMEOUT_MS} from '../src/lib/search/deadline.ts';
 const messages=JSON.parse(readFileSync('messages/en.json','utf8'));
 const turn=()=>new Promise(setImmediate);
 function mount(query){
@@ -37,7 +38,7 @@ for(const mode of ['HTTP failure','stalled headers','stalled body'])test('actual
  });
  const app=mount('Submission demo 2026-12-12');app.render();for(let i=0;i<5;i++)await turn();
  if(mode!=='HTTP failure')assert.ok(text(app.render()).includes(messages.search.searching));
- t.mock.timers.tick(8000);for(let i=0;i<5;i++)await turn();const result=text(app.render());assert.ok(result.includes(messages.search.failed));assert.ok(!result.includes(messages.search.searching));app.close();
+ t.mock.timers.tick(SEARCH_CLIENT_TIMEOUT_MS);for(let i=0;i<5;i++)await turn();const result=text(app.render());assert.ok(result.includes(messages.search.failed));assert.ok(!result.includes(messages.search.searching));app.close();
 });
 const find=(node,predicate)=>{if(Array.isArray(node)){for(const child of node){const result=find(child,predicate);if(result)return result;}}else if(node?.props){if(predicate(node))return node;return find(node.props.children,predicate);}return null;};
 test('superseding a stalled query cancels it without replacing the newer result with an error',async t=>{
@@ -50,3 +51,5 @@ test('unmount cancels the current browser query',async t=>{
  let supplied;t.mock.method(globalThis,'fetch',async(_url,{signal})=>{supplied=signal;return new Promise((_resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));});
  const app=mount('first');app.render();await turn();app.close();assert.equal(supplied.aborted,true);await turn();
 });
+
+test('measured policy leaves three seconds between server and browser deadlines',()=>{assert.equal(SEARCH_SERVER_TIMEOUT_MS,37_000);assert.equal(SEARCH_CLIENT_TIMEOUT_MS,40_000);});

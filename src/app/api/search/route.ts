@@ -1,9 +1,10 @@
+import {SEARCH_SERVER_TIMEOUT_MS} from '@/lib/search/deadline';
 import {abortSignals} from '@/lib/cancellation';
 import {NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase/server";
 import {searchPosts} from "@/lib/search/query";
 export async function GET(request:Request) {
-  const scope=abortSignals.scope([request.signal],5000);
+  const scope=abortSignals.scope([request.signal],SEARCH_SERVER_TIMEOUT_MS);
   try{
   const db=await createClient(scope.signal);const {data:{user}}=await db.auth.getUser();
   if(!user) return NextResponse.json({message_code: "route_ac6a88b19530"},{status:401});
