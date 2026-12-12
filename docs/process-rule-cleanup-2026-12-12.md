@@ -58,6 +58,19 @@ supply standing authority. Git history preserves the replaced text.
 | docs/pm-contract.md; docs/planner-contract.md | Customer-contact prohibition paragraph | Restored as a customer safety boundary by explicit PM verdict point1; centrally linked from PM/planner contracts, not attributed as a new owner process rule. |
 | CLAUDE.md | Secret/branch hygiene and startup skills table | Secret/branch/one-PR hygiene restored in CLAUDE under explicit PM verdict point2; useful skill links retained. |
 
+### Additional removed clauses and retained mechanics
+
+| File | Clause | Disposition |
+|---|---|---|
+| AGENTS.md | Shared lock, nice19, CPU affinity, one worker, run cleanup | Removed duplicate startup wording, not the operating constraints: docs/testing.md retains the actual runner controls. This is not a release of resource accounting or cleanup. |
+| AGENTS.md | After a killed job, reduce parallelism and never repeat the same launch unchanged | Attributed to RT #1550 in the old startup text. Retained operational intent through Dec7 rule10: reduce parallelism under pressure; investigate the kill and change the failing launch before repeating it. No automatic work stop is introduced. |
+| REVIEW_POLICY.md; docs/review.md; skills/pplx-review/SKILL.md | Receipt binding, Real/Not real/Cannot tell triage, fix real findings before merge | Retained in docs/review.md and linked from policy; removing duplicated formats does not waive triage or fixes. |
+| Same review documents | Mandatory final Real findings count line and one pass per head | Removed rigid output format and one-attempt wording; existing completed receipts are reconciled before resubmission, and failed automation can be repaired. Changed heads are reviewed. |
+| docs/planner-contract.md | Service-layer architecture prescription | No direct owner quotation established for the removed architecture template; removed as a universal planning requirement, not a product code change. |
+| docs/planner-contract.md | Mandatory blast-radius section | No direct owner quotation established for the required section format; removed that template, not responsibility to assess consequences. |
+| docs/planner-contract.md | Facts-versus-premises section and verification format | Removed the fixed planning format; honest evidence/uncertainty remains in current review mechanics. |
+| docs/planner-contract.md | Clause-by-clause plan coverage and prescribed checklist | Removed the fixed admission checklist; the team loop still checks results against each issue's done condition. |
+
 ## Kept owner words
 
 The kept excerpts and source filenames are in owner-process-rules.md:

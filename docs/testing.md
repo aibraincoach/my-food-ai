@@ -221,3 +221,8 @@ confirmation-on stack (MFA_STACK_CONFIRM=1 and its loopback TEST_MAILPIT_URL),
 while signup-confirmation-off requires the default confirmation-off stack.
 Each run must report which profile ran and which incompatible mode was skipped;
 a missing required database variable is an error, not a passing skipped check.
+
+After a job is killed, investigate the cause and reduce parallelism toward a
+serial, lighter run rather than repeating the same launch unchanged. This
+retains RT's #1550 operational direction quoted in the former startup document;
+server load changes concurrency, not whether work continues.

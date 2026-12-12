@@ -55,3 +55,19 @@ remote branch tip is merged, then removes the worktree and local/remote branch
 with a lease. Inspection/fetch/removal failures stop that cleanup command with
 exit 1; they do not create a project-wide work hold. Do not run it against an
 active owner browser or as a substitute for run-owned browser cleanup.
+
+## Endpoint, batch and model options
+
+scripts/pplx-firefox.sh checks whether the configured team BiDi listener is
+available and prints the PPLX_BIDI_WS export. It does not start Firefox. When a
+restart is authorized, use the same authenticated team profile and port with
+Firefox's --restore-last-session and --remote-debugging-port options; do not copy
+a profile or use the owner's browser. If signed out or challenged, report the
+actual state rather than bypassing it.
+
+The runner reads PPLX_BIDI_WS for its WebSocket connection. For batch syntax and
+model options use node tools/pplx-review.mjs --help; --tabs N accepts exactly N PR URLs followed by --out and an output
+directory. PPLX_MODEL requests an offered picker model;
+selection/request evidence is reported separately from terminal answer evidence.
+Resource recommendations can reduce the batch to one. A failed automation is
+repaired and retried; an existing completed same-head answer is reconciled first.
