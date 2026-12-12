@@ -28,7 +28,7 @@ for(const [name,ceiling] of [['Soup',200],['Cooked rice',300],['Beef stew',300],
  test(name+' estimate uses the same energy ceiling and retries an implausible result once',async()=>{
   await scripted([ceiling+1,ceiling],async requests=>{
    const food=await estimateFood(name,'');assert.equal(food.foodNutrients.find(n=>n.nutrientId===1008).value,ceiling);
-   assert.equal(requests.length,2);assert.equal(requests[0].request.maximum_kcal_per_100g,ceiling);assert.ok(requests[1].request.rejected_reason);
+   assert.equal(requests.length,2);assert.ok(requests.every(({request})=>!('maximum_kcal_per_100g' in request)));assert.ok(requests[1].request.rejected_reason);
   });
   await scripted([ceiling+1],async requests=>{
    await assert.rejects(()=>estimateFood(name,''),error=>error.noEstimate===true);assert.equal(requests.length,2);
@@ -43,7 +43,7 @@ test('a guarded-refusal retry then corrected estimate yields a disclosed585kcal6
   assert.ok(requests.filter(r=>r.schema==='search_query').every(r=>!r.request.candidates.some(food=>food.id===2656858)),'official dry record never enters chooser');
   const n=scaleNutrition(result.food,650);assert.equal(n.calories,585);
   const summary=plainConsumed({calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG},approximationLabels([{name:'curry laksa',source_ref:n.sourceRef,micronutrients:n.micronutrients}]));
-  assert.match(summary,/model estimate/);assert.deepEqual(requests.map(r=>r.schema),['search_query','search_query','search_query','nutrition_estimate','nutrition_estimate']);
+  assert.match(summary,/model estimate/);assert.deepEqual(requests.map(r=>r.schema),['search_query','search_query','nutrition_estimate','nutrition_estimate']);
  });
 });
 

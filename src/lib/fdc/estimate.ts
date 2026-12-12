@@ -1,5 +1,5 @@
 import {energyFits} from './nutrients';
-import {preparedKind,PREPARED_DENSITY,UNIVERSAL_DENSITY_CEILING,preparedEstimateRefusal} from './prepared-reference';
+import {UNIVERSAL_DENSITY_CEILING,preparedEstimateRefusal} from './prepared-reference';
 import {resolutionBudgetError} from "./resolution-budget";
 import type { FdcFood } from "./client";
 import { createResponse, MetaApiError } from "@/lib/meta/client";
@@ -9,7 +9,7 @@ import { recordCall } from "@/lib/trace/record";
 // USDA record is close, the model estimates typical per-100 g nutrition for
 // the food, labelled as an estimate. Non-foods are refused and stay unavailable.
 const OUTPUT_TOKENS = [2048, 4096] as const;
-const ESTIMATE_INSTRUCTIONS = `No USDA record matches this food. Estimate its typical nutrition per 100 g as eaten. The request includes the maximum permitted calories per 100 g; never return a value above it: calories (kcal), protein, carbohydrate, fat, fibre and sugar in grams, sodium in milligrams, and caffeine in milligrams (0 for a food or drink with none). In drink, say what it is: "coffee", "tea", "other drink" or "not a drink". Base the estimate on the closest common foods and preparation and name them in basis, in a few words (for example "fried wheat pasta snack, seasoned"). If the item is not a food or drink (a plate, a napkin, a hand), set food to false and every number to null.`;
+const ESTIMATE_INSTRUCTIONS = `No USDA record matches this food. Estimate its typical nutrition per 100 g as eaten: calories (kcal), protein, carbohydrate, fat, fibre and sugar in grams, sodium in milligrams, and caffeine in milligrams (0 for a food or drink with none). In drink, say what it is: "coffee", "tea", "other drink" or "not a drink". Base the estimate on the closest common foods and preparation and name them in basis, in a few words (for example "fried wheat pasta snack, seasoned"). If the item is not a food or drink (a plate, a napkin, a hand), set food to false and every number to null.`;
 const DRINK_KINDS = ["coffee", "tea", "other drink", "not a drink"];
 const SCHEMA = { type: "object", additionalProperties: false, properties: { food: { type: "boolean" }, basis: { type: "string" }, calories: { type: ["number", "null"] }, protein_g: { type: ["number", "null"] }, carbs_g: { type: ["number", "null"] }, fat_g: { type: ["number", "null"] }, fibre_g: { type: ["number", "null"] }, sugar_g: { type: ["number", "null"] }, sodium_mg: { type: ["number", "null"] }, caffeine_mg: { type: ["number", "null"] }, drink: { type: "string", enum: DRINK_KINDS } }, required: ["food", "basis", "calories", "protein_g", "carbs_g", "fat_g", "fibre_g", "sugar_g", "sodium_mg", "caffeine_mg", "drink"] };
 type Estimate = { food: boolean; basis: string; calories: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null; fibre_g: number | null; sugar_g: number | null; sodium_mg: number | null; caffeine_mg: number | null; drink: string };
@@ -20,14 +20,13 @@ const nutrient = (nutrientId: number, nutrientName: string, unitName: string, va
 const within = (value: number | null, max: number) => value === null || (Number.isFinite(value) && value >= 0 && value <= max);
 
 export async function estimateFood(name: string, caption: string, signal?: AbortSignal,portionText?:string|null): Promise<FdcFood | null> {
-  const kind=preparedKind(name),ceiling=kind?PREPARED_DENSITY[kind].ceiling:UNIVERSAL_DENSITY_CEILING;
   return recordCall("fdc", { event: "food_estimate", name }, async () => {
     for(let estimateAttempt=0;estimateAttempt<2;estimateAttempt++){
     let result: Awaited<ReturnType<typeof createResponse>> | undefined;
     for (const maxOutputTokens of OUTPUT_TOKENS) {
       if (signal?.aborted) throw resolutionBudgetError();
       result = await createResponse({ model: "muse-spark-1.3", reasoning: { effort: "low" }, instructions: ESTIMATE_INSTRUCTIONS,
-        input: [{ role: "user", content: [{ type: "input_text", text: JSON.stringify({ name, caption, maximum_kcal_per_100g:ceiling,...(estimateAttempt?{rejected_reason:"The previous estimate had implausible energy. Return nutrition for the requested food as eaten, with energy within the stated limit."}:{}) }) }] }],
+        input: [{ role: "user", content: [{ type: "input_text", text: JSON.stringify({ name, caption,...(estimateAttempt?{rejected_reason:"The previous estimate had implausible energy. Return nutrition for the requested food as eaten, using a typical, plausible energy value."}:{}) }) }] }],
         text: { format: { type: "json_schema", name: "nutrition_estimate", strict: true, schema: SCHEMA } },
         max_output_tokens: maxOutputTokens }, { signal });
       if (result.status !== "incomplete" || result.refusal) break;
