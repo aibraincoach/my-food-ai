@@ -172,3 +172,15 @@ test('concentrated targets retain packaged state instead of diluted soup nutriti
  assert.equal(sameReferenceState('Soup','Soup, concentrated, reconstituted'),true);
  assert.equal(sameReferenceState('Soup','Soup, concentrate, prepared with water'),true);
 });
+
+
+test('exact concentrated soup choice excludes diluted and unqualified references',async()=>{
+ for(const name of ['Concentrated soup','Soup concentrate','Condensed soup']){
+  const options=['Soup, prepared','Soup','Soup, concentrated','Soup, concentrated, reconstituted'].map((description,i)=>({...food(description,60),fdcId:i+1}));
+  const result=await matchFood(name,'',{search:async()=>options,choose:async(_name,_caption,candidates)=>{
+   assert.deepEqual(candidates.map(row=>row.fdcId),[3],name);
+   return{id:3,query:null,reason:'Own concentrated state'};
+  }});
+  assert.equal(result.food.fdcId,3,name);
+ }
+});

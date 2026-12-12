@@ -73,8 +73,11 @@ export function preparedEstimateRefusal(name:string,food:FdcFood,portionText?:st
 }
 function preparedFoodRefusal(name:string,food:FdcFood,portionText:string|null|undefined,allowEstimate:boolean):PreparedRefusal{
  const energy=kcalPer100g(food);if(energy===null||energy>UNIVERSAL_DENSITY_CEILING)return'density';
- if(!asEatenTarget(name,portionText))return null;
  const state=[food.description,food.householdServingFullText,food.foodCategory].filter(Boolean).join(' ');
+ // A concentrate target cannot use diluted soup, including in the exact chooser.
+ // Keep the existing dry-packet contract for targets without this explicit form.
+ if(dryTarget(name)&&/\b(concentrat(?:e|ed)|condensed)\b/i.test(name)&&!sameReferenceState(name,state,portionText))return'preparation';
+ if(!asEatenTarget(name,portionText))return null;
  if(!['Foundation','SR Legacy','Survey (FNDDS)','Branded'].includes(food.dataType)&&!(allowEstimate&&food.dataType==='Estimate'))return'unsupported_type';
  // An ordinary classification does not certify preparation. Explicit raw/dry
  // records cannot price a cooked target, including seared/poached/rehydrated.
