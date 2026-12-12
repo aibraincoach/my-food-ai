@@ -19,3 +19,20 @@ There is no replacement-review ladder or mandatory model family here. RT's Dec 7
 load instruction changes concurrency, not the required review. The Dec 12
 catch-up order specifies newest first, one at a time alongside new work.
 Completed receipts are evidence to reconcile before another submission.
+
+## Current runner behavior
+
+The head can be read with gh pr view NUMBER --json headRefOid -q .headRefOid.
+At this source revision, requireCurrentHead checks the submitted head, not a
+Vercel deployment status. claimReview observes fresh claims without blocking and
+can reuse an existing receipt. The old “Vercel gate / memory refusal / claimed
+head” exit-code descriptions are obsolete. Resource scheduling reduces concurrent
+jobs; no doc-only change removes executable resource accounting.
+
+The current runner reports 0 for a captured answer, 2 for an automation error,
+3 for a search deviation, 4 for model attestation disagreement, 5 for selection
+failure and 6 for head movement. These describe the tool, not permission to
+replace Perplexity. Even an exit0 capture can be incomplete: inspect the answer.
+Record the actual request/answer identity; a picker label alone does not prove
+which model answered. A mismatch is reported honestly, without an invented
+project-wide model-family restriction.

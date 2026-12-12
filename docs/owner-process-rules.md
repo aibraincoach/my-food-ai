@@ -1,6 +1,6 @@
 # Owner process instructions
 
-RT's words and their recorded sources replace the former seat-written restrictions.
+RT is the project owner. RT's words and their recorded sources replace the former seat-written restrictions.
 Removed text remains in Git history.
 
 ## Authority
