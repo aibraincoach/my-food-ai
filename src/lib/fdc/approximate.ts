@@ -12,6 +12,7 @@ import type{PotContext}from'../nutrition/hot-pot';
 
 // Generic USDA record types only; Branded stays out so a manufacturer is never presented as a plain food.
 const GENERIC = new Set(["Foundation", "SR Legacy", "Survey (FNDDS)"]);
+export const isGenericReference=(food:Pick<FdcFood,'dataType'>):boolean=>GENERIC.has(food.dataType);
 const OUTPUT_TOKENS = [4096, 8192] as const;
 
 const CLOSEST_INSTRUCTIONS = `The exact preparation of a food is not in USDA data. Pick the ONE candidate that is the closest generic version of the target food, only when it is the same kind of food and the same as-eaten state (cooked/prepared versus raw/dry), even if the cooking method or a seasoning differs (for example boiled pasta for a fried pasta snack). Prefer the plain food over a compound recipe. Reject a candidate that is a different kind of food (seafood, vegetable, dessert for a pasta, and so on) or that adds substantial ingredients the target does not have (cheese, meat, sauce). Return id null only when every candidate is a different kind of food. The reason must say how the chosen record differs from the target.`;
@@ -39,7 +40,7 @@ async function choose(name: string, caption: string, found: FdcFood[], signal?: 
 export async function closestGenericFood(admin: SupabaseClient, name: string, caption: string, baseFood: string, signal?: AbortSignal,context?:PotContext & {portionText?:string|null}): Promise<{food: FdcFood | null; reason: string}> {
   const result=await recordCall("fdc", { event: "food_approximation", name, query: baseFood }, async () => {
     const rejected=new Set<string>();
-    const found = (await searchFoods(admin, baseFood, signal)).filter(f => GENERIC.has(f.dataType) && gramBasis(f) && hasNutrition(f) && energyFits(name, f) && !excludedComponents(f.description, `${name} ${caption}`).length && !referenceProteinMismatch(name, f.description) && (()=>{const refusal=closestReferenceRefusal(name,f,context);if(refusal)rejected.add(refusal);return refusal===null;})()).slice(0, 30);
+    const found = (await searchFoods(admin, baseFood, signal)).filter(f => isGenericReference(f) && gramBasis(f) && hasNutrition(f) && energyFits(name, f) && !excludedComponents(f.description, `${name} ${caption}`).length && !referenceProteinMismatch(name, f.description) && (()=>{const refusal=closestReferenceRefusal(name,f,context);if(refusal)rejected.add(refusal);return refusal===null;})()).slice(0, 30);
     if (!found.length) return {food:null,reason:`No eligible generic USDA reference: ${[...rejected].join('; ')||'no candidates'}`};
     const decision = await choose(name, caption, found, signal);
     if (decision.id === null) return {food:null,reason:decision.reason};

@@ -15,7 +15,7 @@ import { recordCall } from "@/lib/trace/record";
 import { nutritionBudgetMs, NUTRITION_MAX_MS } from "@/lib/worker/budget";
 import { readResolution } from "@/lib/nutrition/resolution";
 import { FOOD_MATCH_VERSION } from "./version";
-import { closestGenericFood,closestReferenceEligible } from "./approximate";
+import { closestGenericFood,closestReferenceEligible,isGenericReference } from "./approximate";
 import { referenceProteinMismatch } from "./protein-reference";
 import { checkRecord,recordContradicts } from "./record-kind";
 import { type UnavailableReason } from "./unavailable";
@@ -116,6 +116,7 @@ export async function resolveFoodMatchDetailed(admin:SupabaseClient,name:string,
     if(result.food)return {food:result.food,unavailable:null,resolution:selectedResolution(name,String(result.food.fdcId))};
     if(!options.approximate)return {food:null,unavailable:{code:'no_match',detail:result.reason}};
     const baseQuery=result.baseFood??foodSearchQuery(name);
+    if(!baseQuery)return {food:null,unavailable:{code:'no_match',detail:result.reason}};
     searched.add(foodSearchQuery(baseQuery).toLowerCase());
     const closest=baseQuery?await closestGenericFood(admin,name,caption,baseQuery,signal,context):{food:null,reason:result.reason};
     if(closest.food&&closestReferenceEligible(name,closest.food,context))return {food:closest.food,unavailable:null};
@@ -124,7 +125,7 @@ export async function resolveFoodMatchDetailed(admin:SupabaseClient,name:string,
     const refinement=await choose(name,caption,[],true,signal,baseQuery,1,closest.reason);
     const retryQuery=refinement.query?(refinement.query_food?requiredFoodSearchQuery(refinement.query,refinement.query_food):foodSearchQuery(refinement.query)):null;
     if(!retryQuery||searched.has(foodSearchQuery(retryQuery).toLowerCase()))return {food:null,unavailable:{code:'no_match',detail:closest.reason}};
-    const retry=await recordCall('fdc',{event:'food_resolution_retry',name,query:retryQuery,matcherVersion:FOOD_MATCH_VERSION},()=>matchFood(name,caption,{allowVolume:options.allowVolume,search,choose:(item,meal,foods,again,query,remaining)=>choose(item,meal,foods,again,signal,query,remaining,closest.reason)},signal,context,{initialQuery:retryQuery,maxSearches:1,eligible:food=>closestReferenceEligible(name,food,context)}),r=>({text:{source:r.food?'selected':'unavailable',reason:r.reason,searches:r.searches},fdcId:r.food?.fdcId??null}));
+    const retry=await recordCall('fdc',{event:'food_resolution_retry',name,query:retryQuery,matcherVersion:FOOD_MATCH_VERSION},()=>matchFood(name,caption,{allowVolume:options.allowVolume,search,choose:(item,meal,foods,_again,query,remaining)=>choose(item,meal,foods,true,signal,query,remaining,closest.reason)},signal,context,{initialQuery:retryQuery,maxSearches:1,eligible:food=>isGenericReference(food)&&closestReferenceEligible(name,food,context)}),r=>({text:{source:r.food?'selected':'unavailable',reason:r.reason,searches:r.searches},fdcId:r.food?.fdcId??null}));
     if(retry.food)return {food:{...retry.food,approximation:{kind:'closest',basis:retry.food.description}},unavailable:null};
     return {food:null,unavailable:{code:'no_match',detail:retry.reason}};
   } catch(error) {

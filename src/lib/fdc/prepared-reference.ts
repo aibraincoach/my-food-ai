@@ -16,9 +16,13 @@ export const PREPARED_DENSITY={
 export type PreparedKind=keyof typeof PREPARED_DENSITY;
 const DRY_TARGET=/\b(raw|uncooked|dry|dried|powder(?:ed)?|concentrate|cake mix|batter mix|soup mix)\b/i;
 const dryTarget=(name:string)=>{const head=name.split(/\bwith\b/i)[0];return DRY_TARGET.test(head)&&!COOKED.test(head);};
-const COOKED=/\b(cooked|prepared|served|grilled|roast(?:ed)?|baked|fried|braised|steamed|boiled|stewed|barbecued?|bbq|sauteed|seared|poached|stir[- ]?fried|reconstituted|rehydrated)\b/i;
+const COOKED=/\b(cooked|prepared|served|grilled|broiled|pan[- ]browned|simmered|smoked|toasted|microwaved|roast(?:ed)?|baked|fried|braised|steamed|boiled|stewed|barbecued?|bbq|sauteed|seared|poached|stir[- ]?fried|reconstituted|rehydrated)\b/i;
 const SNACK_FORM=/\b(crackers?|chips?|crisps?|puffs?|cereal bars?|snacks?)\b/i;
-const primaryName=(name:string)=>name.split(/\bwith\b/i)[0];
+const primaryName=(name:string)=>{
+ const head=name.split(/\bwith\b/i)[0],parts=head.split(/\b(and|plus)\b|[,&;+]/i).filter(part=>part&&!/^(and|plus)$/i.test(part.trim()));
+ const side=parts.findIndex((part,index)=>index>0&&SNACK_FORM.test(part));
+ return side>0?parts.slice(0,side).join(' '):head;
+};
 export function preparedKind(name:string):PreparedKind|null{
  if(dryTarget(name))return null;
  const primary=primaryName(name);
@@ -43,7 +47,7 @@ export function referenceStateRefusal(name:string,state:string):boolean {
  const cooked=!dryTarget(name)&&(COOKED.test(name)||preparedKind(name)!==null);
  // These describe the consumed record, unlike instructions to add water later.
  const prepared=/\b(prepared with water|reconstituted|rehydrated)\b/i.test(materialState);
- return (!prepared&&/\b(dry|dried|powder(?:ed)?|concentrat(?:e|ed)|dehydrated)\b/i.test(materialState))||/\b(after (?:preparation|cooking)|add(?:ing)? water|requires? (?:preparation|cooking))\b/i.test(materialState)||(cooked&&/\b(raw|uncooked)\b/i.test(materialState));
+ return (!prepared&&/\b(dry|dried|powder(?:ed)?|concentrat(?:e|ed)|dehydrated)\b/i.test(materialState))||/\b(after (?:preparation|cooking)|add(?:ing)? water|requires? (?:preparation|cooking)|not (?:prepared|cooked)|unprepared)\b/i.test(materialState)||(cooked&&/\b(raw|uncooked)\b/i.test(materialState));
 }
 // USDA SR28 NDB04001 beef tallow is902kcal/100g. Planner14:22 sets910
 // above real pure-fat records; general Atwater9 is not an exact upper bound.
@@ -60,7 +64,8 @@ export function preparedReferenceRefusal(name:string,food:FdcFood,portionText?:s
  if(food.dataType==='Branded'){
   // Serving grams alone never prove preparation: the real60g bowl is a dry pack.
   const nativeDrink=nutritionBasis(food)==='ml'&&isDrinkItem({name:food.description,food_category:food.foodCategory});
-  if(!nativeDrink&&!/\b(prepared|ready[ -]to[ -](?:eat|serve|drink)|fully cooked|cooked|heat[ -]and[ -]serve)\b/i.test(state))return'as_eaten_unproved';
+  const preparationProof=state.replace(/\bserved\b/gi,' ');
+  if(!nativeDrink&&!COOKED.test(preparationProof)&&!/\b(ready[ -]to[ -](?:eat|serve|drink)|heat[ -]and[ -]serve)\b/i.test(state))return'as_eaten_unproved';
  }
  // No density cohort does not waive identity: a fried pasta snack is still
  // grain food, so a soup/meat-only record cannot enter its exact chooser.
@@ -78,7 +83,10 @@ export function preparedReferenceRefusal(name:string,food:FdcFood,portionText?:s
  * ordinary record whose as-eaten state is unproved. Dry heat is a method. */
 export function sameReferenceState(name:string,state:string,portionText?:string|null):boolean{
  const material=state.replace(/\bdry[ -]+heat\b/gi,' ');
- if(asEatenTarget(name,portionText))return !referenceStateRefusal(name,state)&&asEatenTarget(state);
+ if(asEatenTarget(name,portionText)){
+  const kinds=nameKinds(name),rawProduce=!COOKED.test(name)&&preparedKind(name)===null&&kinds.size>0&&[...kinds].every(kind=>kind==='fruit'||kind==='vegetable');
+  return !referenceStateRefusal(name,state)&&(rawProduce||asEatenTarget(state,portionText));
+ }
  if(/\b(raw|uncooked)\b/i.test(name))return /\b(raw|uncooked)\b/i.test(material)&&!COOKED.test(material);
  if(dryTarget(name))return /\b(dry|dried|powder(?:ed)?|concentrate|cake mix|batter mix|soup mix)\b/i.test(material)&&!COOKED.test(material);
  return true;
