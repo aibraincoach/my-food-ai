@@ -1,4 +1,4 @@
-import{preparedKind,PREPARED_DENSITY}from'../fdc/prepared-reference';
+import{preparedKind,PREPARED_DENSITY,asEatenTarget,referenceStateRefusal}from'../fdc/prepared-reference';
 import {energyFits} from '../fdc/nutrients';
 import {checkRecord,type FoodKind} from '../fdc/record-kind';
 import {excludedComponents} from '../fdc/exclusions';
@@ -21,6 +21,7 @@ export function groupKind(group:string):FoodKind|null {
 // for the whole compound; other weak signals remain evidence for the chooser.
 export function mextCandidateEligible(name:string,caption:string,food:MextRecord):boolean {
   if(food.identityStatus!=='joined'||!food.nameEn)return false;
+  if(asEatenTarget(name)&&referenceStateRefusal(name,food.nameEn))return false;
   const energy={foodNutrients:Object.entries(food.nutrients).flatMap(([key,n])=>n.value===null?[]:[{nutrientId:Number(key),nutrientName:key,unitName:n.unitName,value:n.value}])};
   if(!energyFits(name,energy))return false;
   // Same edible-gram rejection fence applies to an existing localized reference.

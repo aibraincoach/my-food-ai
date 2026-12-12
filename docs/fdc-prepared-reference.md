@@ -6,7 +6,10 @@ first. A Branded candidate needs affirmative as-eaten evidence (prepared/cooked/
 ready-to-eat/serve/drink), not merely a small gram serving called a bowl. Native
 ml-basis records classified as real drinks remain liquid references; this does
 not admit ml-basis soup/sauce/yogurt as gram foods. Explicit dry/dehydrated/powder/
-concentrate evidence refuses a Branded candidate. The word "mix" alone is not
+concentrate evidence refuses a candidate for prepared food, including ordinary
+references. Raw/uncooked records refuse explicitly cooked targets, including
+seared/poached/prepared/rehydrated foods. Raw is still a valid as-eaten state for
+uncooked fruit and salad; an ordinary classification alone proves neither state. The word "mix" alone is not
 such evidence: a ready-to-eat salad mix is a prepared food. Ingredients containing
 dried onions do not classify an entire ready soup as dry; ingredient lists are
 not the runtime preparation-state detector. Missing proof stays ineligible.

@@ -28,12 +28,20 @@ export function preparedKind(name:string):PreparedKind|null{
 export function asEatenTarget(name:string,portionText?:string|null):boolean{
  return !dryTarget(name)&&(preparedKind(name)!==null||COOKED.test(name)||/\b(cakes?|pancakes?|waffles?|coffee|tea|drinks?|smoothies?|milkshakes?|juice|cocoa|lemonade)\b/i.test(name)||(nameKinds(name).size>0&&/\b(bowl|plate)\b/i.test(portionText??'')));
 }
-export function preparedReferenceRefusal(name:string,food:FdcFood,portionText?:string|null):'as_packaged'|'as_eaten_unproved'|'density'|'whole_dish'|'unsupported_type'|null{
+/** Raw can be the as-eaten state of fruit/salad. It conflicts with a COOKED
+ * target; dry/as-packaged bases conflict with served/prepared targets. */
+export function referenceStateRefusal(name:string,state:string):boolean {
+ const cooked=!dryTarget(name)&&(COOKED.test(name)||preparedKind(name)!==null);
+ return /\b(dry|dried|powder(?:ed)?|concentrat(?:e|ed)|dehydrated|after (?:preparation|cooking)|add(?:ing)? water|requires? (?:preparation|cooking))\b/i.test(state)||(cooked&&/\b(raw|uncooked)\b/i.test(state));
+}
+export function preparedReferenceRefusal(name:string,food:FdcFood,portionText?:string|null):'as_packaged'|'as_eaten_unproved'|'density'|'whole_dish'|'unsupported_type'|'preparation'|null{
  if(!asEatenTarget(name,portionText))return null;
  if(!['Foundation','SR Legacy','Survey (FNDDS)','Branded'].includes(food.dataType))return'unsupported_type';
+ const state=[food.description,food.householdServingFullText,food.foodCategory].filter(Boolean).join(' ');
+ // An ordinary classification does not certify preparation. Explicit raw/dry
+ // records cannot price a cooked target, including seared/poached/rehydrated.
+ if(referenceStateRefusal(name,state))return food.dataType==='Branded'?'as_packaged':'preparation';
  if(food.dataType==='Branded'){
-  const state=[food.description,food.householdServingFullText,food.foodCategory].filter(Boolean).join(' ');
-  if(/\b(dry|dried|uncooked|powder(?:ed)?|concentrat(?:e|ed)|dehydrated|after (?:preparation|cooking)|add(?:ing)? water|requires? (?:preparation|cooking))\b/i.test(state))return'as_packaged';
   // Serving grams alone never prove preparation: the real60g bowl is a dry pack.
   const nativeDrink=nutritionBasis(food)==='ml'&&isDrinkItem({name:food.description,food_category:food.foodCategory});
   if(!nativeDrink&&!/\b(prepared|ready[ -]to[ -](?:eat|serve|drink)|fully cooked|cooked|heat[ -]and[ -]serve)\b/i.test(state))return'as_eaten_unproved';
