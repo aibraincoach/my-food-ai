@@ -76,6 +76,8 @@ export default function DesktopWorkspace({children,detail,width=500}:{children:R
   useEffect(()=>{
     const key=(event:KeyboardEvent)=>{
       if(!matchMedia('(min-width:1024px)').matches || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || (event.target as HTMLElement)?.closest('input,textarea,select,[contenteditable="true"],[role="dialog"]'))return;
+      // A modal owns its keys even when native touch/zoom leaves focus on BODY.
+      if(Array.from(document.querySelectorAll<HTMLElement>('dialog[open],[role="dialog"]')).some(node=>node.getClientRects().length>0&&(node.tagName!=='DIALOG'||(node as HTMLDialogElement).open)))return;
       if(event.key==='Escape'&&selected){event.preventDefault();open(null);return;}
       const cards=Array.from(root.current?.querySelectorAll<HTMLElement>('[data-desktop-post]')??[]);
       if(!cards.length)return;

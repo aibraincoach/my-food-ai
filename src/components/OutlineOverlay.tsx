@@ -13,13 +13,14 @@ import {useLocale,useTranslations} from 'next-intl';
 import {useDeviceTimeZone} from '@/components/LocalTime';
 import {imageIdentity} from '@/lib/media/retained-image';
 import {feedPhotoSrcSet} from '@/lib/posts/feed-photo-url';
+import {createPhotoSwipe,stepPhotoSlide} from '@/lib/media/photo-swipe';
 import {desktopPhotoVars,photoBoxStyle} from '@/lib/media/photo-box';
 import {alcoholGrams,isAlcoholic,itemAlcoholUnknown} from '@/lib/intake/alcohol';
 import { nutritionTableRows } from "@/lib/nutrition/table";
 
 import {formatDate,formatNumber,formatPortion} from '@/i18n/format';
 import {LocalTime} from "@/components/LocalTime";
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { DetailItem, DetailPhoto, ItemBox } from "@/lib/posts/items";
 import { tokens } from "@/lib/theme/tokens";
@@ -94,7 +95,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
   const selectedSlide=visibleSlides[selectedIndex];
   const activePhoto:DetailPhoto|null=selectedSlide?.kind==='photo'
     ? {id:selectedSlide.id,url:selectedSlide.url,previewUrl:selectedSlide.previewUrl,width:selectedSlide.width??1,height:selectedSlide.height??1,not_eaten:selectedSlide.not_eaten}:visibleSlides.length?null:photo;
-  useEffect(()=>{if(!desktopModal)return;const key=(event:KeyboardEvent)=>{if(event.defaultPrevented||((event.target as HTMLElement)?.closest('input,textarea,select,[contenteditable="true"]')||((event.target as HTMLElement)?.closest('[role="dialog"]')&&!((event.target as HTMLElement).closest('[role="dialog"]')?.classList.contains('desktop-post-dialog')))))return;const step=event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0;if(step){event.preventDefault();setSlide(value=>Math.max(0,Math.min(Math.max(0,slides.length-1),value+step)));}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[desktopModal,slides.length]);
+  useEffect(()=>{const key=(event:KeyboardEvent)=>{if(!desktopModal&&!window.matchMedia('(min-width:1024px)').matches)return;const frame=ref.current,target=event.target as HTMLElement|null,dialog=frame?.closest('dialog');if(!frame||frame.getClientRects().length===0||(dialog&&!dialog.open)||event.defaultPrevented||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey||target?.closest('input,textarea,select,[contenteditable="true"]')||(target?.closest('[role="dialog"]')&&target.closest('[role="dialog"]')!==dialog))return;const step=event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0;if(step&&visibleSlides.length>1){event.preventDefault();setSlide(value=>stepPhotoSlide(value,visibleSlides.length,step));}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[desktopModal,visibleSlides.length]);
   const [expandedNutrition,setExpandedNutrition]=useState(false);
   const drink = useDrinkCard(postId, status, eatenAt, initialDrink);
   const wholePhoto = Boolean(activePhoto) && !desktopModal && (!drink || drink.source === 'item');
@@ -134,18 +135,33 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
     const y = (event.clientY - rect.top - (rect.height - photo.height * ratio) / 2) / ratio;
     return { x: Math.max(0, Math.min(photo.width, x)), y: Math.max(0, Math.min(photo.height, y)) };
   };
+  // Gesture behavior belongs to this existing frame; no second viewer or wrapper.
+  const swipeSnapshot=useRef({index:selectedIndex,count:visibleSlides.length,width});
+  useLayoutEffect(()=>{swipeSnapshot.current={index:selectedIndex,count:visibleSlides.length,width};},[selectedIndex,visibleSlides.length,width]);
+  const photoSwipe=useRef<ReturnType<typeof createPhotoSwipe>|null>(null);
+  useLayoutEffect(()=>{const swipe=createPhotoSwipe({snapshot:()=>swipeSnapshot.current,offset:()=>{},step:step=>setSlide(value=>stepPhotoSlide(value,swipeSnapshot.current.count,step))});photoSwipe.current=swipe;return()=>{swipe.cancelAll();photoSwipe.current=null;};},[]);
+  const [photoZoomed,setPhotoZoomed]=useState(false);
+  useEffect(()=>{const viewport=window.visualViewport;if(!viewport)return;const update=()=>{const zoomed=viewport.scale>1;setPhotoZoomed(zoomed);if(zoomed)photoSwipe.current?.cancelAll();};const frame=requestAnimationFrame(update);viewport.addEventListener('resize',update);return()=>{cancelAnimationFrame(frame);viewport.removeEventListener('resize',update);};},[]);
+  const swiped=useRef(false);
+  const swipePoint=(event:PointerEvent<HTMLDivElement>)=>({id:event.pointerId,x:event.clientX,y:event.clientY});
   const pointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (!drawing) return;
+    if (!drawing) {
+      swiped.current=false;
+      if(event.pointerType==='mouse'||selection||(window.visualViewport?.scale??1)>1||(event.target as HTMLElement).closest('button,input,textarea,select,a')){photoSwipe.current?.cancelAll();return;}
+      photoSwipe.current?.down(swipePoint(event));return;
+    }
     event.currentTarget.setPointerCapture(event.pointerId);
     start.current = point(event);
     setDrawBox(null);
   };
   const pointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if(!drawing){if((window.visualViewport?.scale??1)>1){photoSwipe.current?.cancelAll();return;}if(photoSwipe.current?.move(swipePoint(event))){swiped.current=true;event.currentTarget.setPointerCapture(event.pointerId);}return;}
     const p = point(event); const a = start.current;
     if (!drawing || !p || !a) return;
     setDrawBox({ left: Math.min(a.x, p.x), top: Math.min(a.y, p.y), right: Math.max(a.x, p.x), bottom: Math.max(a.y, p.y) });
   };
   const pointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if(!drawing){photoSwipe.current?.up(swipePoint(event));return;}
     const a = start.current; const p = point(event); start.current = null;
     if (!drawing || !a || !p) return;
     const box = { left: Math.min(a.x, p.x), top: Math.min(a.y, p.y), right: Math.max(a.x, p.x), bottom: Math.max(a.y, p.y) };
@@ -158,9 +174,11 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
   const showNutrition = initialized && (items.length > 0 || status === "ready");
   const Container=desktopModal?"div":Fragment;
   return <Container {...(desktopModal?{className:"desktop-post-content",style:desktopPhotoVars(activePhoto)}:{})}>
-    <div ref={ref} data-failed-photo-placeholder={status === "failed" && !photo && !showNutrition ? true : undefined} className="relative w-full overflow-hidden bg-card" style={{ ...(wholePhoto&&activePhoto?photoBoxStyle(activePhoto):{height}), touchAction: drawing ? "none" : "auto" }}
+    <div ref={ref} data-failed-photo-placeholder={status === "failed" && !photo && !showNutrition ? true : undefined} className="relative w-full overflow-hidden bg-card" style={{ ...(wholePhoto&&activePhoto?photoBoxStyle(activePhoto):{height}), touchAction: drawing ? "none" : !photoZoomed&&visibleSlides.length>1 ? "pan-y pinch-zoom" : "auto" }}
       onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}
-      onPointerCancel={() => { start.current = null; setDrawBox(null); }}
+      onPointerCancel={event => { photoSwipe.current?.cancel(event.pointerId);start.current = null; setDrawBox(null); }}
+      onLostPointerCapture={event=>{if(event.target===event.currentTarget)photoSwipe.current?.cancel(event.pointerId);}}
+      onClickCapture={event=>{if(swiped.current&&event.detail!==0){event.preventDefault();event.stopPropagation();}}}
       onClick={(event) => {
         if(selectedIndex>0)return;
         if (drawing || selection) return;
