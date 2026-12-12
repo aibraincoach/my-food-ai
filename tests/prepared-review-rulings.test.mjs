@@ -4,6 +4,7 @@ import {preparedKind,preparedReferenceRefusal,sameReferenceState,UNIVERSAL_DENSI
 import {closestReferenceEligible} from '../src/lib/fdc/approximate.ts';
 import {mextCandidateEligible} from '../src/lib/mext/gate.ts';
 import {resolveFoodMatchDetailed} from '../src/lib/fdc/match.ts';
+import {traceContext} from '../src/lib/trace/context.ts';
 const food=(description,energy,dataType='SR Legacy')=>({fdcId:171400,description,dataType,foodNutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:energy}]});
 test('SR28 tallow902 remains available; universal910 boundary passes and911 refuses',()=>{
  assert.equal(UNIVERSAL_DENSITY_CEILING,910);
@@ -48,5 +49,5 @@ test('localized gram references share the universal910 fence outside prepared co
 });
 test('empty searchable name returns unavailable without search or model refinement',async()=>{
  let calls=0;const old=globalThis.fetch;globalThis.fetch=async()=>{calls++;throw Error('Unexpected request');};
- try{const result=await resolveFoodMatchDetailed({from(){throw Error('Unexpected cache search');}},'!!!','',undefined,{approximate:true});assert.equal(result.food,null);assert.equal(result.unavailable.code,'no_match');assert.equal(calls,0);}finally{globalThis.fetch=old;}
+ try{const result=await traceContext.run({postId:null,traceRows:[]},()=>resolveFoodMatchDetailed({from(){throw Error('Unexpected cache search');}},'!!!','',undefined,{approximate:true}));assert.equal(result.food,null);assert.equal(result.unavailable.code,'no_match');assert.equal(calls,0);}finally{globalThis.fetch=old;}
 });
