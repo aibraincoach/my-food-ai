@@ -68,3 +68,5 @@ retained as an independent stop/wait/hold rule.
 This change modifies documentation only. Product access controls, local
 disposable-test endpoint checks and credential handling code are unchanged.
 No historical review is counted as completed by this cleanup.
+
+Designer-only screen authority is kept: exact PM source wording and planner09:30 correction are quoted in owner-process-rules.md#screen-design. No undrawn-screen release follows from this cleanup. The old November fleet freeze was removed; no Dec15 freeze release is inferred.

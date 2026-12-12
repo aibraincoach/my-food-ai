@@ -63,3 +63,13 @@ Perplexity instruction supplies the current required review route.
 > a refresh with a code change needs a fresh review first
 
 RT's supplied Nov 2 backlog snapshot, quoted in the previous CLAUDE.md.
+
+## Screen design
+
+> Designs come from the designer: https://claude.ai/artifact/GNYGHp3gZwiLCetTMb5bsB. Only the designer decides screens.
+
+Source: /home/opc/pm/my-food-ai/CLAUDE.md:44–45, confirmed as RT's rule by
+the planner's Dec 12 09:30Z correction. Undrawn screens remain unpushed and
+unmerged; server and backend work continues. That correction supersedes the
+planner's 09:26Z drawing-gate release. The #1218 language question and Dec 15
+freeze remain with the PM's current direction, not an inferred release.
