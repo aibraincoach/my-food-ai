@@ -69,3 +69,11 @@ test('a zero-energy fried food is rejected before a corrected disclosed estimate
   const food=await estimateFood('fried cempedak','');assert.equal(food.foodNutrients.find(n=>n.nutrientId===1008).value,250);assert.equal(requests.length,2);
  },['fried cempedak']);
 });
+
+test('served dry-style dishes can use a compatible estimate after an implausible one',async()=>{
+ for(const [name,basis] of [['Dry curry','Curry, cooked'],['Wantan mee (dry)','Wantan mee, cooked']]){
+  await scripted([350,200],async requests=>{
+   const food=await estimateFood(name,'');assert.equal(food.foodNutrients.find(n=>n.nutrientId===1008).value,200);assert.equal(requests.length,2);
+  },[basis]);
+ }
+});

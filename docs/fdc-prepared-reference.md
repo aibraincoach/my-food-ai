@@ -17,8 +17,12 @@ density is invented for soup, sauce or yogurt.
 Explicit raw, dry, dehydrated, powder, concentrate and future-preparation states
 cannot stand for a prepared target. Ready-to-eat salad mix and records already
 prepared with water, reconstituted or rehydrated can describe consumed food.
-Dry heat and dry roasting are cooking methods; a separate dry-material qualifier
-still refuses. Raw produce can be eaten raw. Explicitly dry/raw targets retain
+Dry heat, dry roasting and dry aging are processes rather than dry-material
+proof. Served dish styles such as dry curry and wantan mee (dry) keep their
+dish cohorts; explicitly instant dry noodles and curry powder remain packaged
+material. Condensed soup must actually be reconstituted for a prepared target;
+an explicitly condensed target keeps its own packaged state. A separate dry
+material qualifier still refuses. Raw produce can be eaten raw. Explicitly dry/raw targets retain
 their own state requirements. Ingredient lists do not classify a whole dish.
 
 ## Density fences
@@ -28,7 +32,7 @@ maxima or calorie estimates. The derivation is median + 6 times median absolute
 deviation, rounded up to 50 kcal per 100 g. Other food kinds do not inherit a
 cohort merely because their names contain an ingredient word. Rice flour, rice
 bran oil, plain cereal, pasta sauce, stew meat, dry snacks, soup dumplings and
-soup buns are not cooked-rice or soup cohorts. Cooked cereal and rice/stew in
+soup buns and rice-cereal confections are not cooked-rice or soup cohorts. Cooked cereal and rice/stew in
 sauce retain their relevant cohorts. Dumpling soup is still soup.
 
 | Kind | Official WWEIA categories | n | median | MAD | fence | observed maximum |
@@ -79,6 +83,8 @@ eligibility gates and cannot start another closest/composition chain.
 If no reference passes, the existing model estimate follows, with the existing
 model-estimate note. Its basis must agree with the food kind, preparation,
 protein and exclusions; the same cohort and universal energy checks apply.
+These constrain the description and energy plausibility; they do not
+independently verify the model’s nutrient values.
 Zero-energy food is refused under the existing energyFits rule. A missing or
 implausible estimate is asked for again once. Numbers are never clipped. Two
 completed estimate attempts may use up to four transport calls because the

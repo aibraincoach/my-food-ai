@@ -14,10 +14,16 @@ export const PREPARED_DENSITY={
  mixedDish:{ceiling:300,median:139,mad:21,count:514,categories:['3002','3004','3006','3506']},
 }as const;
 export type PreparedKind=keyof typeof PREPARED_DENSITY;
-const DRY_TARGET=/\b(raw|uncooked|dry|dried|powder(?:ed)?|concentrate|cake mix|batter mix|soup mix)\b/i;
-const dryTarget=(name:string)=>{const head=name.split(/\bwith\b/i)[0];return DRY_TARGET.test(head)&&!COOKED.test(head);};
+const DRY_TARGET=/\b(raw|uncooked|dry|dried|dehydrated|powder(?:ed)?|concentrate|condensed|cake mix|batter mix|soup mix)\b/i;
+const stripDryMethods=(text:string)=>text.replace(/\bdry[ -]+(?:heat|roast(?:ed)?|aged?)\b/gi,' ');
+const dryDishStyle=(text:string)=>{
+ const primary=text.split(/\bwith\b/i)[0],head=primary.split(',')[0].trim();
+ return /\bdry\b/i.test(primary)&&/\b(curry|kari|w[ao]nt[ao]n\s+mee)\s*(?:\(\s*dry\s*\))?$/i.test(head)
+  &&! /\b(raw|uncooked|dried|dehydrated|powder(?:ed)?|concentrat(?:e|ed)|condensed|instant|mix|packaged)\b/i.test(primary);
+};
+const dryTarget=(name:string)=>{const head=name.split(/\bwith\b/i)[0];return !dryDishStyle(head)&&DRY_TARGET.test(stripDryMethods(head))&&!COOKED.test(head);};
 const COOKED=/\b(cooked|prepared|served|brewed|grilled|broiled|pan[- ]browned|simmered|smoked|toasted|microwaved|roast(?:ed)?|baked|fried|braised|steamed|boiled|stewed|barbecued?|bbq|sauteed|seared|poached|stir[- ]?fried|reconstituted|rehydrated)\b/i;
-const SNACK_FORM=/\b(crackers?|chips?|crisps?|puffs?|cereal bars?|snacks?)\b/i;
+const SNACK_FORM=/\b(crackers?|chips?|crisps?|puffs?|cereal bars?|(?:krispies|crispy|cereal) treats?|snacks?)\b/i;
 const primaryName=(name:string)=>{
  const head=name.split(/\bwith\b/i)[0],parts=head.split(/\b(and|plus)\b|[,&;+]/i).filter(part=>part&&!/^(and|plus)$/i.test(part.trim()));
  const side=parts.findIndex((part,index)=>index>0&&SNACK_FORM.test(part));
@@ -33,7 +39,7 @@ export function preparedKind(name:string):PreparedKind|null{
  // Snack forms do not inherit the cooked-grain fence from an ingredient word.
  if(SNACK_FORM.test(primary))return null;
  if(/\b(soup|laksa|ramen|pho|soto|broth|chowder)\b/i.test(primary))return'soup';
- if(/\b(rice|nasi|noodles?|mie|pasta|spaghetti|macaroni|vermicelli|bihun|congee|porridge)\b/i.test(primary)&&! /\b(cakes?|flakes?|bars?)\b/i.test(primary))return'cookedGrain';
+ if(/\b(rice|nasi|noodles?|mie|mee|pasta|spaghetti|macaroni|vermicelli|bihun|congee|porridge)\b/i.test(primary)&&! /\b(cakes?|flakes?|bars?)\b/i.test(primary))return'cookedGrain';
  if(/\b(curry|kari|stew|casserole|rendang|mixed dish)\b/i.test(primary))return'mixedDish';
  // A bowl/plate is preparation evidence, not permission to guess a food kind.
  return null;
@@ -47,11 +53,11 @@ export function asEatenTarget(name:string,portionText?:string|null):boolean{
 export function referenceStateRefusal(name:string,state:string):boolean {
  // USDA's cooking method dry heat is not dry/as-packaged material. Remove
  // only that complete phrase; a separate dry/powder/concentrate still refuses.
- const materialState=state.replace(/\bdry[ -]+(?:heat|roast(?:ed)?)\b/gi,' ');
+ const methodState=stripDryMethods(state),materialState=dryDishStyle(methodState)?methodState.replace(/\bdry\b/gi,' '):methodState;
  const cooked=!dryTarget(name)&&(COOKED.test(name)||preparedKind(name)!==null||/\bsoup[ -]+(?:dumplings?|buns?)\b/i.test(name));
  // These describe the consumed record, unlike instructions to add water later.
  const prepared=/\b(prepared with water|reconstituted|rehydrated)\b/i.test(materialState);
- return (!prepared&&/\b(dry|dried|powder(?:ed)?|concentrat(?:e|ed)|dehydrated)\b/i.test(materialState))||/\b(after (?:preparation|cooking)|add(?:ing)? water|requires? (?:preparation|cooking)|not (?:prepared|cooked)|unprepared)\b/i.test(materialState)||(cooked&&/\b(raw|uncooked)\b/i.test(materialState));
+ return (!prepared&&/\b(dry|dried|powder(?:ed)?|concentrat(?:e|ed)|dehydrated|condensed)\b/i.test(materialState))||/\b(after (?:preparation|cooking)|add(?:ing)? water|requires? (?:preparation|cooking)|not (?:prepared|cooked)|unprepared)\b/i.test(materialState)||(cooked&&/\b(raw|uncooked)\b/i.test(materialState));
 }
 // USDA SR28 NDB04001 beef tallow is902kcal/100g. Planner14:22 sets910
 // above real pure-fat records; general Atwater9 is not an exact upper bound.
@@ -85,8 +91,11 @@ function preparedFoodRefusal(name:string,food:FdcFood,portionText:string|null|un
  const kind=preparedKind(name);if(kind){
   const energy=kcalPer100g(food);if(energy===null||energy>PREPARED_DENSITY[kind].ceiling)return'density';
   const description=food.description+' '+(food.foodCategory??'');
-  const whole=kind==='soup'?/\b(soups?|broth|ramen|pho|laksa|chowder)\b/i:kind==='cookedGrain'?/\b(rice|pasta|noodles?|grains?|spaghetti|macaroni|porridge|congee|vermicelli)\b/i:/\b(curry|stew|casserole|mixed dish(?:es)?|mixtures?)\b/i;
+  const whole=kind==='soup'?/\b(soups?|broth|ramen|pho|laksa|chowder)\b/i:kind==='cookedGrain'?/\b(rice|pasta|noodles?|mie|mee|grains?|spaghetti|macaroni|porridge|congee|vermicelli)\b/i:/\b(curry|stew|casserole|mixed dish(?:es)?|mixtures?)\b/i;
   if(!whole.test(description))return'whole_dish';
+  // A broth base cannot price a noodle-soup meal; explicit broth targets remain broth.
+  if(kind==='soup'&&/\b(laksa|ramen|pho|soto)\b/i.test(name)&&!/\b(broth|stock|bouillon)\b/i.test(name)
+    &&/\b(broth|stock|bouillon)\b/i.test(description)&&!/\b(noodles?|rice|pasta|coconut|curry|laksa|ramen|pho|soto)\b/i.test(description))return'whole_dish';
  }
  return null;
 }
@@ -94,7 +103,7 @@ function preparedFoodRefusal(name:string,food:FdcFood,portionText:string|null|un
 /** Explicit target states must remain explicit; cooked targets cannot use an
  * ordinary record whose as-eaten state is unproved. Dry heat is a method. */
 export function sameReferenceState(name:string,state:string,portionText?:string|null):boolean{
- const material=state.replace(/\bdry[ -]+(?:heat|roast(?:ed)?)\b/gi,' ');
+ const material=stripDryMethods(state);
  if(asEatenTarget(name,portionText)){
   // An explicitly absent dressing does not turn a produce salad into a condiment.
   const kinds=nameKinds(name.split(/\bwithout\b/i)[0]),rawProduce=!COOKED.test(name)&&preparedKind(name)===null&&kinds.size>0&&[...kinds].every(kind=>kind==='fruit'||kind==='vegetable');
@@ -102,6 +111,6 @@ export function sameReferenceState(name:string,state:string,portionText?:string|
   return !referenceStateRefusal(name,state)&&(rawProduce||asEatenTarget(state));
  }
  if(/\b(raw|uncooked)\b/i.test(name))return /\b(raw|uncooked)\b/i.test(material)&&!COOKED.test(material);
- if(dryTarget(name))return /\b(dry|dried|powder(?:ed)?|concentrate|cake mix|batter mix|soup mix)\b/i.test(material)&&!COOKED.test(material);
+ if(dryTarget(name))return /\b(dry|dried|dehydrated|powder(?:ed)?|concentrate|condensed|cake mix|batter mix|soup mix)\b/i.test(material)&&!COOKED.test(material);
  return true;
 }

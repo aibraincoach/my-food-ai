@@ -120,3 +120,42 @@ test('unusable energy units fail closed even outside prepared cohorts',()=>{
   assert.equal(mextCandidateEligible('Olive oil','',{identityStatus:'joined',nameEn:'Oil, olive',foodGroup:'14',nutrients:{1008:{value:950,unitName}}}),false);
  }
 });
+
+test('dry dish styles and dry aging do not become packaged-material targets',()=>{
+ for(const [name,kind,description,energy] of [
+  ['Dry curry','mixedDish','Curry, beef, cooked',250],
+  ['Wantan mee (dry)','cookedGrain','Egg noodles with pork, cooked',200],
+  ['Wantan mee, dry','cookedGrain','Egg noodles with pork, cooked',200],
+  ['Wonton mee, dry','cookedGrain','Egg noodles with pork, cooked',200],
+  ['Dry-aged ribeye',null,'Beef, ribeye steak, grilled',250],
+ ]){
+  assert.equal(preparedKind(name),kind,name);
+  assert.equal(preparedReferenceRefusal(name,food(description,energy)),null,name);
+  assert.equal(closestReferenceEligible(name,food(description,energy)),true,name);
+ }
+ assert.equal(closestReferenceEligible('Dry curry',food('Curry, dry, cooked',250)),true);
+ for(const name of ['Dry curry powder','Instant wantan mee, dry','Dry pasta','Dry almonds'])assert.equal(preparedKind(name),null,name);
+ assert.notEqual(preparedReferenceRefusal('Wantan mee (dry)',food('Noodles, dry',350)),null);
+});
+test('condensed soup needs actual reconstitution while an explicit condensed target stays packaged',()=>{
+ for(const type of ['SR Legacy','Branded']){
+  assert.notEqual(preparedReferenceRefusal('Soup',food('Soup, condensed',90,type)),null,type);
+  assert.equal(preparedReferenceRefusal('Soup',food('Soup, condensed, prepared with water',60,type)),null,type);
+  assert.equal(preparedReferenceRefusal('Condensed soup',food('Soup, condensed',90,type)),null,type);
+ }
+});
+test('plain broth cannot price a noodle-soup meal but explicit broth remains broth',()=>{
+ for(const name of ['Curry laksa','Ramen','Pho']){
+  assert.equal(preparedReferenceRefusal(name,food('Soup, chicken broth',6)),'whole_dish',name);
+  assert.equal(closestReferenceEligible(name,food('Soup, chicken broth',6)),false,name);
+ }
+ assert.equal(preparedReferenceRefusal('Laksa broth',food('Soup, chicken broth',6)),null);
+ assert.equal(preparedReferenceRefusal('Curry laksa',food('Coconut curry soup with noodles',100)),null);
+});
+test('rice cereal confections do not inherit a cooked-grain ceiling',()=>{
+ for(const name of ['Rice Krispies treat','Rice crispy treats','Rice cereal treats']){
+  assert.equal(preparedKind(name),null,name);
+  assert.equal(preparedReferenceRefusal(name,food(name,400)),null,name);
+  assert.equal(preparedReferenceRefusal(name,food(name,911)),'density',name);
+ }
+});
