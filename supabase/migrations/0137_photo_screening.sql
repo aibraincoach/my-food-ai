@@ -71,7 +71,7 @@ revoke all on function public.invalidate_photo_screen_object() from public,anon,
 create trigger storage_photo_screen_create_delete after insert or delete on storage.objects
  for each row execute function public.invalidate_photo_screen_object();
 -- Watch an object version column when the target catalog provides it. The
--- disposable fixture has metadata only. Listen to assignment, even if a same-sized replacement
+-- disposable fixture exercises metadata and version. Listen to assignment, even if a same-sized replacement
 -- has identical metadata; access timestamps alone do not reset a decision.
 do $$declare columns text:='bucket_id,name,metadata';begin
  if exists(select 1 from pg_attribute where attrelid='storage.objects'::regclass

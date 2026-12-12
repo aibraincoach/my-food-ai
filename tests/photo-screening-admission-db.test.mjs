@@ -23,7 +23,10 @@ test('photo admission is pending, per-generation and fenced; replacements cannot
  if not public.photo_screen_allows('${post}',(select id from public.profiles where role='owner')) and exists(select 1 from public.profiles where role='owner') then raise exception 'Owner denied pending meal';end if;
  if has_table_privilege('authenticated','public.post_photo_screens','update') or has_function_privilege('authenticated','public.record_photo_screen(uuid,uuid,jsonb,text)','execute') or has_function_privilege('service_role','public.photo_screen_allows(uuid,uuid)','execute') then raise exception 'Trusted screening boundary exposed';end if;
  select jsonb_build_array(jsonb_build_object('media_id',media_id,'generation',generation)),generation into snapshot,g from public.post_photo_screens where media_id='${photo}';
- if not public.record_photo_screen('${post}','${job}',snapshot,'none') or not public.photo_screen_allows('${post}',null) then raise exception 'None did not restore ordinary policy';end if;
+ -- Keep the write and STABLE read in separate SQL statements; boolean
+ -- expression evaluation order does not guarantee write-before-read.
+ if not public.record_photo_screen('${post}','${job}',snapshot,'none') then raise exception 'None decision rejected';end if;
+ if not public.photo_screen_allows('${post}',null) then raise exception 'None did not restore ordinary policy';end if;
  perform public.record_photo_screen('${post}','${job}',snapshot,null);
  if public.photo_screen_allows('${post}',null) then raise exception 'Missing decision failed open';end if;
  perform public.record_photo_screen('${post}','${job}',snapshot,'violence');
