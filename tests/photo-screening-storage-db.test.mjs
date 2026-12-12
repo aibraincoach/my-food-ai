@@ -7,7 +7,7 @@ test('local Storage byte replacements reset screening for original and feed obje
  const poster=randomUUID(),post=randomUUID(),job=randomUUID(),media=randomUUID(),original=`${poster}/${post}/0.jpg`,feed=`${poster}/${post}/0.feed.jpg`;
  const sql=input=>execFileSync('psql',['-XqAt','--dbname',database,'-v','ON_ERROR_STOP=1'],{input:`set statement_timeout='10s';set lock_timeout='1s';${input}`,encoding:'utf8',timeout:15000,maxBuffer:1e6}).trim();
  const screen=()=>JSON.parse(sql(`select row_to_json(s) from public.post_photo_screens s where media_id='${media}';`));
- const decide=()=>{const s=screen();assert.equal(sql(`select public.record_photo_screen('${post}','${job}','${JSON.stringify([{media_id:media,generation:s.generation}])}'::jsonb,'none');`),'t');return screen();};
+ const decide=()=>{const s=screen();assert.equal(sql(`select public.record_photo_screen('${post}','${job}','${JSON.stringify([{media_id:media,generation:s.generation,sha256:'b'.repeat(64)}])}'::jsonb,'none');`),'t');return screen();};
  const store=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false}}).storage.from('media');
  const put=async(path,bytes)=>{const r=await store.upload(path,Uint8Array.from(bytes),{contentType:'image/jpeg',upsert:true});assert.equal(r.error,null);const read=await store.download(path);assert.equal(read.error,null);assert.deepEqual([...new Uint8Array(await read.data.arrayBuffer())],bytes,'actual local object bytes changed, not just metadata');};
  try{
@@ -17,7 +17,7 @@ test('local Storage byte replacements reset screening for original and feed obje
    insert into public.post_media(id,post_id,storage_path,kind,position)values('${media}','${post}','${original}','photo',0);`);
   await put(original,[1,2,3]);await put(feed,[4,5,6]);
   for(const [path,bytes]of [[original,[7,8,9]],[feed,[10,11,12]]]){
-   const safe=decide();assert.equal(safe.verdict,'none');await put(path,bytes);const changed=screen();assert.equal(changed.verdict,'pending');assert.notEqual(changed.generation,safe.generation);assert.equal(changed.released,false);
+   const safe=decide();assert.equal(safe.verdict,'none');await put(path,bytes);const changed=screen();assert.equal(changed.verdict,'pending');assert.notEqual(changed.generation,safe.generation);assert.equal(changed.released,false);assert.equal(changed.source_sha256,null);
    assert.equal(sql(`select public.record_photo_screen('${post}','${job}','${JSON.stringify([{media_id:media,generation:safe.generation}])}'::jsonb,'none');`),'f','a stale model decision cannot clear replaced bytes');
   }
   // Content/version writes reset even when size and MIME stay identical.

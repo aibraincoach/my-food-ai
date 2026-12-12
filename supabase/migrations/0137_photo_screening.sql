@@ -13,9 +13,12 @@ create table public.post_photo_screens (
  verdict text not null default 'pending' check(verdict in
   ('pending','none','sexual','nudity','minor_sexual_or_abusive','violence','unknown')),
  released boolean not null default false,
- decided_at timestamptz
+ decided_at timestamptz,
+ source_sha256 text check(source_sha256 is null or source_sha256 ~ '^[a-f0-9]{64}$')
 );
 create index post_photo_screens_post on public.post_photo_screens(post_id);
+create index post_media_photo_source_path on public.post_media(storage_path) where kind='photo';
+create index post_media_photo_feed_path on public.post_media((regexp_replace(storage_path,'[.]jpg$','.feed.jpg'))) where kind='photo';
 alter table public.post_photo_screens enable row level security;
 revoke all on public.post_photo_screens from public,anon,authenticated,service_role;
 grant select on public.post_photo_screens to service_role;
@@ -30,7 +33,7 @@ begin
  if new.kind='photo' then
   insert into public.post_photo_screens(media_id,post_id) values(new.id,new.post_id)
   on conflict(media_id) do update set post_id=excluded.post_id,
-   generation=gen_random_uuid(),verdict='pending',released=false,decided_at=null;
+   generation=gen_random_uuid(),verdict='pending',released=false,decided_at=null,source_sha256=null;
  else
   delete from public.post_photo_screens where media_id=new.id;
  end if;
@@ -62,7 +65,7 @@ begin
      and m.kind='photo' and (m.storage_path=any(paths)
       or regexp_replace(m.storage_path,'[.]jpg$','.feed.jpg')=any(paths))
    on conflict(media_id) do update set generation=gen_random_uuid(),
-    verdict='pending',released=false,decided_at=null;
+    verdict='pending',released=false,decided_at=null,source_sha256=null;
   end loop;
  end if;
  if tg_op='DELETE' then return old;end if;return new;
@@ -87,7 +90,7 @@ returns boolean language sql stable security definer set search_path=public,pg_t
  select exists(select 1 from public.posts p where p.id=p_post and p.deleted_at is null
   and (p.user_id=p_actor or exists(select 1 from public.profiles a where a.id=p_actor and a.role='owner')
    or not exists(select 1 from public.post_photo_screens s where s.post_id=p.id
-    and s.verdict<>'none' and not s.released)))
+    and (s.source_sha256 is null or (s.verdict<>'none' and not s.released)))))
 $$;
 revoke all on function public.photo_screen_allows(uuid,uuid) from public,anon,authenticated,service_role;
 
@@ -116,6 +119,7 @@ begin
  if matched<>proposed then return false;end if;
  update public.post_photo_screens s set verdict=case when p_verdict in
   ('none','sexual','nudity','minor_sexual_or_abusive','violence','unknown') then p_verdict else 'unknown' end,
+  source_sha256=case when e->>'sha256' ~ '^[a-f0-9]{64}$' then e->>'sha256' else null end,
   decided_at=clock_timestamp()
  from jsonb_array_elements(p_expected)e where s.post_id=p_post
   and s.media_id=(e->>'media_id')::uuid and s.generation=(e->>'generation')::uuid

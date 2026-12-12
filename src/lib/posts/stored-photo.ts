@@ -7,6 +7,7 @@ import type {MediaPrincipal} from '@/lib/media/store/types';
 import {MAX_ORIGINAL_SOURCE_BYTES, readFeedSource, resizeSharpPhoto, waitForFeedPhoto} from './feed-photo';
 
 import {storedPhotoPath} from './stored-photo-paths';
+import {screenedPhotoSource, type ScreenedPhotoIdentity} from '@/lib/moderation/screened-photo';
 
 async function readBounded(response: Response, limit: number): Promise<Buffer> {
   if (!response.body) throw Error('Stored photo unavailable');
@@ -30,7 +31,7 @@ async function readStored(response: Response): Promise<Buffer> {
 }
 // Called only after the route's existing ownership/secret/deleted checks.
 // Only a missing derivative may read the original; errors never become misses.
-export async function storedSharpPhoto(db: SupabaseClient, original: string, width: number, headers: Readonly<{apikey: string; Authorization: string}>, signal: AbortSignal, principal: MediaPrincipal): Promise<Buffer> {
+export async function storedSharpPhoto(db: SupabaseClient, original: string, width: number, headers: Readonly<{apikey: string; Authorization: string}>, signal: AbortSignal, principal: MediaPrincipal, screening?: ScreenedPhotoIdentity): Promise<Buffer> {
   const path = storedPhotoPath(original, width);
   const context = {origin: process.env.NEXT_PUBLIC_SUPABASE_URL!, headers, request: fetch};
   const store = principal.kind === 'service' ? serviceMediaStore(db, context) : streamingUserMediaStore(db, principal.userId, context);
@@ -39,6 +40,19 @@ export async function storedSharpPhoto(db: SupabaseClient, original: string, wid
     if (result.error) throw result.error;
     return result.data;
   };
+  if (screening) {
+    // Existing path-based derivatives are not evidence of the screened input.
+    // Neither read nor write them here: even a digest in their key would not
+    // certify bytes replaced at that key. Encode this exact checked buffer.
+    const release = await waitForFeedPhoto(signal);
+    try {
+      signal.throwIfAborted();
+      const source = screenedPhotoSource(await readFeedSource(await read(original, MAX_ORIGINAL_SOURCE_BYTES), MAX_ORIGINAL_SOURCE_BYTES), screening);
+      const output = await resizeSharpPhoto(source, width);
+      signal.throwIfAborted();
+      return output;
+    } finally { release(); }
+  }
   const copy = async (): Promise<Buffer | null> => {
     const cached = await store.get(path, {maxBytes: MAX_ORIGINAL_PHOTO_BYTES, signal});
     if (cached.error?.kind === 'missing') return null;
