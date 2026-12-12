@@ -727,7 +727,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
           {barcodeState === "idle" && pendingCount > 0 && <button type="button" disabled={posting || cameraBusy} onClick={() => { void continueSelected(); }} className="min-h-tap text-detail underline">{t('continueWithPhotos',{count:pendingCount})}</button>}
           {product && <>
             <div className="flex gap-sheet-top pr-tap">
-              <div className="min-w-0 flex-1"><p className="text-meta text-faint">{t('found')}</p><p className="text-month">{product.name}</p><button type="button" onClick={()=>setCorrecting(true)} className="inline-flex min-h-tap items-center text-detail underline">{t('correct')}</button><p className="text-detail text-faint">{t('per100Label',{unit:product.basisUnit})} · {macros(100)}</p></div>
+              <div className="min-w-0 flex-1"><p className="text-meta text-faint">{t('found')}</p><p className="text-month">{product.name}</p><button type="button" onClick={()=>setCorrecting(true)} className="inline-flex min-h-tap min-w-tap items-center text-detail underline">{t('correct')}</button><p className="text-detail text-faint">{t('per100Label',{unit:product.basisUnit})} · {macros(100)}</p></div>
               
               {packPhoto && <img src={packPhoto.previewUrl} alt={t('scanned_pack')} className="shrink-0 rounded-thumb object-cover" style={{ width: tokens.capture.thumbSize, height: tokens.capture.thumbSize }} />}
             </div>
