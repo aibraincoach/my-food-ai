@@ -1,5 +1,6 @@
+import {photoScreenIdentity,samePhotoScreen} from '@/lib/moderation/photo-screen-read';
 import {abortSignals} from '@/lib/cancellation';
-import {linkPhotoPath} from '@/lib/media/photo-access';
+import {linkPhotoDescriptor} from '@/lib/media/photo-access';
 import {readLinkMeal} from '@/lib/sharing/link-read';
 import {LINK_HEADERS,linkFailure} from '@/lib/sharing/capability';
 import {storedSharpPhoto} from '@/lib/posts/stored-photo';
@@ -8,7 +9,8 @@ export async function GET(request:Request,{params}:{params:Promise<{secret:strin
  const {secret,position}=await params;if(!/^(0|[1-9][0-9]?)$/.test(position))return linkFailure(404);
  const read=await readLinkMeal(request,secret);if(read.status!==200)return linkFailure(read.status);
  const photo=read.meal.photos[Number(position)];if(!photo)return linkFailure(404);
- try{const path=await linkPhotoPath(read.db,read.meal.id,photo.media_id);if(!path)return linkFailure(404);const signal=abortSignals.any([request.signal,abortSignals.timeout(8000)]),bytes=await storedSharpPhoto(read.db,path,1200,{apikey:process.env.SUPABASE_SECRET_KEY!,Authorization:'Bearer '+process.env.SUPABASE_SECRET_KEY!},signal,{kind:'service'});
+ try{const access=await linkPhotoDescriptor(read.db,read.meal.id,photo.media_id);if(!access)return linkFailure(404);const signal=abortSignals.any([request.signal,abortSignals.timeout(8000)]),bytes=await storedSharpPhoto(read.db,access.path,1200,{apikey:process.env.SUPABASE_SECRET_KEY!,Authorization:'Bearer '+process.env.SUPABASE_SECRET_KEY!},signal,{kind:'service'},photoScreenIdentity(access.screen));
+ const current=await linkPhotoDescriptor(read.db,read.meal.id,photo.media_id);if(!current||current.path!==access.path||!samePhotoScreen(access.screen,current.screen))return linkFailure(404);signal.throwIfAborted();
  return new Response(new Uint8Array(bytes),{headers:{...LINK_HEADERS,'Content-Type':'image/webp'}});
  }catch{return linkFailure(503);}
 }

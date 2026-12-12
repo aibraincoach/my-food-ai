@@ -316,5 +316,22 @@ declare photo jsonb;begin
  if photo is null then raise exception 'Unavailable'using errcode='42501';end if;return photo;
 end$$;
 
+-- Current photo authorization and byte identity for trusted server readers.
+-- No caller-provided actor is exposed to anon/authenticated RPC clients.
+create function public.read_photo_screen(p_post_id uuid,p_media_id uuid,p_actor uuid default null)
+returns jsonb language sql stable security definer set search_path=public,pg_temp as $$
+ select case when s.media_id is null then jsonb_build_object('mode','legacy')
+  when p.user_id=p_actor or exists(select 1 from public.profiles a where a.id=p_actor and a.role='owner')
+   then jsonb_build_object('mode','inspect','generation',s.generation,'sha256',s.source_sha256)
+  else jsonb_build_object('mode','screened','generation',s.generation,'sha256',s.source_sha256)end
+ from public.post_media m join public.posts p on p.id=m.post_id
+ left join public.post_photo_screens s on s.media_id=m.id
+ where p.id=p_post_id and m.id=p_media_id and m.kind='photo' and p.deleted_at is null
+ and (s.media_id is null or s.post_id=p.id)
+ and public.photo_screen_allows(p.id,p_actor)
+$$;
+revoke all on function public.read_photo_screen(uuid,uuid,uuid) from public,anon,authenticated;
+grant execute on function public.read_photo_screen(uuid,uuid,uuid) to service_role;
+
 notify pgrst,'reload schema';
 commit;

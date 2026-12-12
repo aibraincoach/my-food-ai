@@ -22,6 +22,11 @@ test('held meals stay out of social, public, capability and non-owner admin proj
   if(select count(*)from public.public_meal_ids()where id='${post}')<>expected then raise exception 'Public page ignored %',screen_verdict;end if;
   if(public.resolve_public_meal_share((select share_code from public.posts where id='${post}'))is not null)is distinct from(expected=1)then raise exception 'Public share ignored %',screen_verdict;end if;
   if(public.read_meal_share_link(repeat('d',64))is not null)is distinct from(expected=1)then raise exception 'Capability ignored %',screen_verdict;end if;
+  payload:=public.read_photo_screen('${post}','${media}',null);
+  if(payload is not null)is distinct from(expected=1) then raise exception 'Photo byte gate ignored %',screen_verdict;end if;
+  if expected=1 and(payload->>'mode' is distinct from 'screened' or payload->>'sha256' is distinct from repeat('a',64))then raise exception 'Photo byte identity missing';end if;
+  payload:=public.read_photo_screen('${post}','${media}','${owner}');
+  if payload->>'mode'is distinct from 'inspect'then raise exception 'Owner inspection mode missing';end if;
   payload:=public.admin_read_content('${admin}','person','${poster}');
   if jsonb_array_length(payload->'posts')<>expected then raise exception 'Admin person projection ignored %',screen_verdict;end if;
   if expected=0 then
@@ -36,8 +41,14 @@ test('held meals stay out of social, public, capability and non-owner admin proj
   perform set_config('request.jwt.claims','{"sub":"${poster}","role":"authenticated"}',true);
   if not public.can_view_post('${post}')then raise exception 'Poster lost own meal';end if;
  end loop;
+ if has_function_privilege('authenticated','public.read_photo_screen(uuid,uuid,uuid)','execute') or has_function_privilege('anon','public.read_photo_screen(uuid,uuid,uuid)','execute') then raise exception 'Client can forge screen actor';end if;
+ execute 'set local role authenticated';
+ begin perform public.read_photo_screen('${post}','${media}','${owner}');raise exception 'Client forged owner inspection';exception when insufficient_privilege then null;end;
+ execute 'reset role';
  -- A truly historical photo has no screening row; no backfill or hold is invented.
  delete from public.post_photo_screens where media_id='${media}';
+ payload:=public.read_photo_screen('${post}','${media}',null);
+ if payload->>'mode'is distinct from 'legacy'then raise exception 'Historical byte gate changed';end if;
  if(select count(*)from public.read_public_meals(array['${post}'::uuid]))<>1 then raise exception 'Historical photo changed';end if;
  end $proof$;
  select 'screened-reader-matrix-pass';rollback;`;
