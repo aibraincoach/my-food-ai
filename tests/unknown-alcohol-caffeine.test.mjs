@@ -6,7 +6,9 @@ import {cardDataFromRow} from '../src/lib/pipeline/card-data.ts';
 import {summaryLine} from '../src/lib/posts/summary-line.ts';
 import {nutritionTranslator} from '../src/i18n/nutrition.ts';
 import {cardTranslators} from './fixtures/card-translators.mjs';
-import {sumRecordedAlcohol} from '../src/lib/intake/alcohol.ts';
+import {sumRecordedAlcohol,itemAlcoholUnknown,alcoholGrams} from '../src/lib/intake/alcohol.ts';
+import {createTranslator} from 'next-intl';
+import fs from 'node:fs';
 
 const eaten_at='2026-12-01T12:00:00Z';
 function fixture(alcohol){
@@ -30,7 +32,7 @@ test('unknown alcohol remains an alcohol row with measured caffeine, never an in
 test('mixed measured and unknown alcohol keeps the aggregate unknown, with measured zero preserved',()=>{
  assert.equal(sumRecordedAlcohol([14,null]),null);assert.equal(sumRecordedAlcohol([0]),0);assert.equal(sumRecordedAlcohol([14,6]),20);
 });
-for(const alcohol of [null,14])test('rum and coke day/card preserve caffeine and exclude fluid; alcohol='+alcohol,async()=>{
+for(const alcohol of [null,0,14])test('rum and coke day/card preserve caffeine and exclude fluid; alcohol='+alcohol,async()=>{
  const {item,db}=fixture(alcohol);
  const hydration=(await getPostHydrationData(db,'owner',[{id:'post',eaten_at,items:[item]}],'UTC')).post;
  assert.equal(hydration.dayHydration.caffeineMg,20);assert.equal(hydration.dayHydration.drinksMl,0);assert.equal(hydration.dayHydration.totalMl,0);
@@ -39,6 +41,26 @@ for(const alcohol of [null,14])test('rum and coke day/card preserve caffeine and
   const card=cardDataFromRow({id:'post',eaten_at,items:[item],...hydration},locale,cardTranslators(locale));
   assert.equal(card.wording.alcoholG,alcohol);
   if(alcohol===null){assert.equal(card.drinkDetail,locale==='en'?'alcohol unavailable':'アルコール量は不明');assert.match(summaryLine({id:'post',eaten_at,items:[item],...hydration},nutritionTranslator(locale),locale),locale==='en'?/alcohol unavailable/:/アルコール量は不明/);}
-  else assert.match(card.drinkDetail,/14/);
+  else {assert.equal(card.drinkDetail,locale==='en'?`${alcohol} g alcohol · ${(alcohol/14).toFixed(1)} standard drinks`:`アルコール ${alcohol} g · 標準ドリンク ${(alcohol/14).toFixed(1)}杯`);assert.equal(summaryLine({id:'post',eaten_at,items:[item],...hydration},nutritionTranslator(locale),locale),locale==='en'?`Drank: ${alcohol} g alcohol · ${(alcohol/14).toFixed(1)} standard drinks · 120 kcal`:`飲んだ量：アルコール ${alcohol} g · 標準ドリンク ${(alcohol/14).toFixed(1)}杯 · 120 kcal`);}
+ }
+});
+
+test('overlay alcohol state and existing EN/JA copy distinguish positive, zero and missing or invalid values',()=>{
+ for(const locale of ['en','ja']){
+  const t=createTranslator({locale,messages:JSON.parse(fs.readFileSync(new URL('../messages/'+locale+'.json',import.meta.url))).post});
+  for(const value of [14,0,null,NaN]){
+   const {item}=fixture(value),known=value!==null&&Number.isFinite(value);
+   assert.equal(itemAlcoholUnknown(item),!known);
+   const label=known?t('itemAlcohol',{name:item.name,amount:String(Math.round(alcoholGrams(item.micronutrients)))}):t('itemAlcoholUnavailable',{name:item.name});
+   assert.equal(label,locale==='en'?(known?`Rum and coke · ${value} g alcohol`:'Rum and coke · alcohol unavailable'):(known?`Rum and coke · アルコール ${value} g`:'Rum and coke · アルコール量は不明'));
+  }
+ }
+});
+test('nonfinite alcohol presentation remains unavailable in card and summary',async()=>{
+ const {item,db}=fixture(0),hydration=(await getPostHydrationData(db,'owner',[{id:'post',eaten_at,items:[item]}],'UTC')).post;
+ hydration.drink.alcoholG=NaN;
+ for(const locale of ['en','ja']){
+  assert.equal(cardDataFromRow({items:[item],...hydration},locale,cardTranslators(locale)).drinkDetail,locale==='en'?'alcohol unavailable':'アルコール量は不明');
+  assert.match(summaryLine({items:[item],...hydration},nutritionTranslator(locale),locale),locale==='en'?/alcohol unavailable/:/アルコール量は不明/);
  }
 });
