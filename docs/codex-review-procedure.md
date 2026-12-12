@@ -1,10 +1,6 @@
-# Codex review (My Food AI)
+# Optional Codex review mechanics
 
-Owner-authorized exception, 2026-10-29: Codex was explicitly requested as an additional reviewer on #205 and #206, including again after their real findings are fixed. This narrow instruction overrides the usual third-route/non-OpenAI restriction for those PRs only. First-reviewer receipts remain valid, but do not waive second-reviewer findings. No general waiver or merge authorization follows from it.
-
-Policy: `REVIEW_POLICY.md`. Skill: `skills/codex-review/SKILL.md`. Adapted from naval-association-calgary `docs/review.md`.
-
-Outside the explicit owner-authorized exception above, use only when PPLX and AGY are unavailable and no commit on the PR head was authored by OpenAI.
+[Perplexity remains the required review](../REVIEW_POLICY.md).
 
 ```bash
 N=<PR>
@@ -21,5 +17,3 @@ git clone -q https://github.com/aibraincoach/my-food-ai "$D/repo"
 gh pr comment "$N" --body-file "$D/out.txt"
 rm -rf "$D"
 ```
-
-Triage per `docs/review.md`.
