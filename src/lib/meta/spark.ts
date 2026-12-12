@@ -1,3 +1,4 @@
+import {readPhotoSafety,type PhotoSafety} from '@/lib/moderation/photo-safety';
 import {readJapaneseName,withJapaneseNames,japaneseRetrievalInstruction} from '@/lib/mext/context';
 import {readWineLabel,wineName,type WineLabel} from '@/lib/intake/wine-label';
 // Muse Spark 1.3 item naming and portions (item 9). Non-streaming
@@ -28,6 +29,7 @@ export interface IdentifiedItem {
 export interface Identification {model:string;host:"meta"|"baseten";openFailed?:boolean}
 
 export interface IdentifiedMeal {
+  photoSafety?: PhotoSafety;
   identification?: Identification;
   nutritionLabel?: boolean;
   items: IdentifiedItem[];
@@ -104,7 +106,7 @@ function parseIdentifiedMeal(
       confidence: typeof confidence === "number" ? confidence : null,
     });
   }
-  return { nutritionLabel: payload.nutrition_label === true, items: out, summary, needsInput: readNeedsInput(payload.needs_input) };
+  return { photoSafety: readPhotoSafety(payload.photo_safety), nutritionLabel: payload.nutrition_label === true, items: out, summary, needsInput: readNeedsInput(payload.needs_input) };
 }
 
 function regionLines(regions: IdentifyRegion[]): string {
@@ -168,7 +170,9 @@ export async function identifyItems(
   const parseOutput = (out: import('./client').ResponseOutput):IdentifiedMeal => {
     if(out.refusal)throw new MetaApiError(500,"spark: model refused the identify call.");
     if(out.status!=="completed"||out.outputText===null)throw new MetaApiError(500,`spark: identify ended with status ${out.status}.`);
-    return parseIdentifiedMeal(out.outputText,known,authorLocale);
+    const parsed=parseIdentifiedMeal(out.outputText,known,authorLocale);
+    if(!image&&!additionalPhotos.length)delete parsed.photoSafety;
+    return parsed;
   };
   const validate = (out:import('./client').ResponseOutput) => { parseOutput(out); };
   let openFailed=false;
