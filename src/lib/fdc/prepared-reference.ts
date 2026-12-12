@@ -38,9 +38,13 @@ export function referenceStateRefusal(name:string,state:string):boolean {
  return /\b(dry|dried|powder(?:ed)?|concentrat(?:e|ed)|dehydrated|after (?:preparation|cooking)|add(?:ing)? water|requires? (?:preparation|cooking))\b/i.test(materialState)||(cooked&&/\b(raw|uncooked)\b/i.test(materialState));
 }
 export function preparedReferenceRefusal(name:string,food:FdcFood,portionText?:string|null):'as_packaged'|'as_eaten_unproved'|'density'|'whole_dish'|'unsupported_type'|'preparation'|null{
+ // Planner07:30 universal APP fence. FAO general Atwater factor9kcal/g fat,
+ // https://www.fao.org/4/y5022e/y5022e04.htm ; specific factors can vary.
+ // This900kcal/100g policy is not a published universal physical theorem.
+ const energy=kcalPer100g(food);if(energy!==null&&energy>900)return'density';
  if(!asEatenTarget(name,portionText))return null;
- if(!['Foundation','SR Legacy','Survey (FNDDS)','Branded'].includes(food.dataType))return'unsupported_type';
  const state=[food.description,food.householdServingFullText,food.foodCategory].filter(Boolean).join(' ');
+ if(!['Foundation','SR Legacy','Survey (FNDDS)','Branded'].includes(food.dataType))return'unsupported_type';
  // An ordinary classification does not certify preparation. Explicit raw/dry
  // records cannot price a cooked target, including seared/poached/rehydrated.
  if(referenceStateRefusal(name,state))return food.dataType==='Branded'?'as_packaged':'preparation';
@@ -56,4 +60,14 @@ export function preparedReferenceRefusal(name:string,food:FdcFood,portionText?:s
   if(!whole.test(description))return'whole_dish';
  }
  return null;
+}
+
+/** Explicit target states must remain explicit; cooked targets cannot use an
+ * ordinary record whose as-eaten state is unproved. Dry heat is a method. */
+export function sameReferenceState(name:string,state:string,portionText?:string|null):boolean{
+ const material=state.replace(/\bdry[ -]+heat\b/gi,' ');
+ if(asEatenTarget(name,portionText))return !referenceStateRefusal(name,state)&&asEatenTarget(state);
+ if(/\b(raw|uncooked)\b/i.test(name))return /\b(raw|uncooked)\b/i.test(material)&&!COOKED.test(material);
+ if(dryTarget(name))return /\b(dry|dried|powder(?:ed)?|concentrate|cake mix|batter mix|soup mix)\b/i.test(material)&&!COOKED.test(material);
+ return true;
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createRequire} from 'node:module';
-import {fixture,fixtureQueueStats} from './helpers/analysis-failure-fixture.mjs';import {identifyItems} from '../src/lib/meta/spark.ts';import {resolveFoodMatchDetailed} from '../src/lib/fdc/match.ts';import {closestGenericFood} from '../src/lib/fdc/approximate.ts';import {estimateFood} from '../src/lib/fdc/estimate.ts';import {segmentFoodRegions} from '../src/lib/meta/sam.ts';import {drainOnce} from '../src/lib/worker/drain.ts';import {failureMessageKey} from '../src/lib/worker/failure-message.ts';
+import {fixture,fixtureQueueStats} from './helpers/analysis-failure-fixture.mjs';import {identifyItems} from '../src/lib/meta/spark.ts';import {resolveFoodMatchDetailed} from '../src/lib/fdc/match.ts';import {closestGenericFood} from '../src/lib/fdc/approximate.ts';import {segmentFoodRegions} from '../src/lib/meta/sam.ts';import {drainOnce} from '../src/lib/worker/drain.ts';import {failureMessageKey} from '../src/lib/worker/failure-message.ts';
 const {APIError,APIConnectionTimeoutError,APIConnectionError}=createRequire(import.meta.url)('openai/core/error');
-const boundaries=[['identify',()=>identifyItems(null,'image/jpeg','rice',[])],['choose',db=>resolveFoodMatchDetailed(db,'rice')],['closest',db=>closestGenericFood(db,'rice','','rice')],['estimate',()=>estimateFood('rice','')]];
+const boundaries=[['identify',()=>identifyItems(null,'image/jpeg','rice',[])],['choose',db=>resolveFoodMatchDetailed(db,'rice')],['closest',db=>closestGenericFood(db,'rice','','rice')]];
 for(const [name,run] of boundaries)test(name+': injected actual SDK503 is sanitized at boundary, stored with status and shown by admin',async()=>{
  const f=fixture(),original=fetch;let requests=0;globalThis.fetch=async()=>{requests++;throw new APIError(503,{message:'PRIVATE_PROVIDER_BODY'},'PRIVATE_PROVIDER_BODY',new Headers())};
  try{await drainOnce(f.db,{fixture:()=>run(f.db)})}finally{globalThis.fetch=original}
@@ -18,7 +18,7 @@ for(const [name,make,retry] of [['timeout',()=>new APIConnectionTimeoutError(),t
  assert.equal(f.reason,'meta: analysis request failed (transport).');assert.equal(f.calls.find(([n])=>n==='fail_job')[1].p_retriable,retry);assert.doesNotMatch(f.reason,/status|500|503|PRIVATE/);assert.doesNotMatch(JSON.stringify(f.traces),/PRIVATE_PROVIDER_BODY/);
 });
 for(const status of [400,404,408,409,429,500,503])test('HTTP'+status+' retry decision remains status based',async()=>{
- const f=fixture(),original=fetch;globalThis.fetch=async()=>{throw new APIError(status,{message:'PRIVATE_PROVIDER_BODY'},'PRIVATE_PROVIDER_BODY',new Headers())};try{await drainOnce(f.db,{fixture:()=>estimateFood('rice','')})}finally{globalThis.fetch=original}
+ const f=fixture(),original=fetch;globalThis.fetch=async()=>{throw new APIError(status,{message:'PRIVATE_PROVIDER_BODY'},'PRIVATE_PROVIDER_BODY',new Headers())};try{await drainOnce(f.db,{fixture:()=>identifyItems(null,'image/jpeg','rice',[])})}finally{globalThis.fetch=original}
  assert.equal(f.reason,`meta: analysis request failed with ${status}.`);assert.equal(f.calls.find(([n])=>n==='fail_job')[1].p_retriable,status===429||status>=500);
 });
 
@@ -29,7 +29,7 @@ test('SAM SDK timeout is transport without guessed500 and keeps retry',async()=>
 });
 test('status-like provider message is never parsed as HTTP status',async()=>{
  const f=fixture(),original=fetch;globalThis.fetch=async()=>{throw new APIError(undefined,{message:'503 PRIVATE_PROVIDER_BODY'},'503 PRIVATE_PROVIDER_BODY',new Headers())};
- try{await drainOnce(f.db,{fixture:()=>estimateFood('rice','')})}finally{globalThis.fetch=original}
+ try{await drainOnce(f.db,{fixture:()=>identifyItems(null,'image/jpeg','rice',[])})}finally{globalThis.fetch=original}
  assert.equal(f.reason,'meta: analysis request failed (transport).');assert.equal(f.calls.find(([n])=>n==='fail_job')[1].p_retriable,false);
 });
 
@@ -41,7 +41,7 @@ for(const [name,run] of [['identify',()=>identifyItems(null,'image/jpeg','rice',
  const f=fixture(),original=fetch,key=process.env.MODEL_API_KEY;delete process.env.MODEL_API_KEY;globalThis.fetch=()=>{throw Error('No network allowed')};try{await drainOnce(f.db,{fixture:run})}finally{globalThis.fetch=original;if(key!==undefined)process.env.MODEL_API_KEY=key}
  assert.equal(f.reason,'Model service is not configured.');assert.equal(failureMessageKey(f.reason),'failureMeal');assert.equal(f.calls.find(([n])=>n==='fail_job')[1].p_retriable,false);
 });
-for(const [name,run] of [['refusal',()=>identifyItems(null,'image/jpeg','rice',[])],['invalidJSON',()=>estimateFood('rice','')],['retryLimit',async()=>{const {fetchWithRetry}=await import('../src/lib/meta/client.ts');return fetchWithRetry('https://model.invalid/v1/responses',{},1000,'offline',-1)}]])test(name+': logical retry code is not recorded as a provider HTTP status',async()=>{
+for(const [name,run] of [['refusal',()=>identifyItems(null,'image/jpeg','rice',[])],['invalidJSON',()=>identifyItems(null,'image/jpeg','rice',[])],['retryLimit',async()=>{const {fetchWithRetry}=await import('../src/lib/meta/client.ts');return fetchWithRetry('https://model.invalid/v1/responses',{},1000,'offline',-1)}]])test(name+': logical retry code is not recorded as a provider HTTP status',async()=>{
  const f=fixture(),original=fetch;globalThis.fetch=async()=>name==='refusal'?Response.json({status:'completed',output:[{type:'message',content:[{type:'refusal',refusal:'PRIVATE_PROVIDER_BODY'}]}]}):new Response('PRIVATE_PROVIDER_BODY',{status:200});
  try{await drainOnce(f.db,{fixture:run})}finally{globalThis.fetch=original}
  assert.equal(f.reason,'meta: analysis request failed.');assert.equal(f.calls.find(([n])=>n==='fail_job')[1].p_retriable,true);assert.doesNotMatch(f.reason,/status|500|502|503|PRIVATE/);assert.equal(failureMessageKey(f.reason),'failureAnalysisRefused');

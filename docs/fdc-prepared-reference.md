@@ -55,12 +55,32 @@ recompute median/MAD/fences. Complete workbook/derivation receipts are in
 needed (bounded parse under3s).
 
 For prepared items, rejected/no-fit selection returns existing `no_match` and
-NULL nutrition immediately. There is no closest/composition/estimate chain.
-Search refinements retain the original maximum of three queries under the same
+NULL nutrition if the bounded path below finds no eligible reference. The superseding Planner07:27/07:30 contract retains ONE guarded closest-record
+path: same food kind and as-eaten state, with the source-backed200/300/300
+cohort fences above. Other kinds are not refused solely for lacking a cohort:
+an explicit universal APP rejection fence of900kcal/100g applies to all gram-
+basis references.900 is permitted; values above it are refused, never clamped.
+The planner based this policy on the general Atwater fat factor9kcal/g;
+[FAO documents general and specific factors](https://www.fao.org/4/y5022e/y5022e04.htm)
+and [USDA describes general4/9/4 factors](https://fdc.nal.usda.gov/Foundation_Foods_Documentation/).
+Specific factors vary, so this is an authorized APP policy fence, not a claim
+that FAO publishes an exceptionless physical maximum. Native ml references
+retain their existing dimensional contract; no gram density is invented.
+
+Eligible closest nutrition keeps its USDA reference, numerical values, day-total
+contribution and existing approxUSDA EN/JA line. No new unsure badge is added.
+After a closest refusal the existing search_query mechanism receives rejected
+reasons and one remaining search, and may propose one distinct query. The final
+search has remaining0 and passes the same closest eligibility checks; missing,
+repeated or still-ineligible results stay unavailable. There is no composition
+or model-estimate step after this path. Unknown provider failures still throw;
+they are not converted into an unavailable result.
+The initial exact sequence retains its original maximum of three queries;
+the closest bare-name lookup and at most one distinct final query share the same
 worker deadline; provider failures still propagate as failures. The chooser is
 scripted in pure tests; no actual future laksa record/calorie outcome is claimed.
 
-`food-reference-v13-as-eaten` prevents old receipts certifying future prior-copy
+`food-reference-v14-guarded-closest` prevents old receipts certifying future prior-copy
 analysis. It does NOT rewrite ready meals on read. Existing rematch/recompute
 work is required, bounded to one selected meal after review. No bulk launch.
 See the source-only operator proposal for one count and a guarded single job.
@@ -105,7 +125,7 @@ about every structured message. No new screen, copy or privileged RPC is added.
    operator wall≤300s. A missing/late queue ACK is UNKNOWN; reconcile exact
    registered IDs/state before any further setter. On terminal success, verify
    exactly one current food, same name/650g/portion/media, new source other than
-   2656858, current v13 receipt and≤200kcal/100g OR explicit no_match with NULL
+   2656858, current v14 receipt and≤200kcal/100g OR explicit no_match with NULL
    nutrition. Verify actual stored meal total and structured summary agree, source
    record name/unknown reason visible through existing app readers, saved-meal
    refresh and actual job terminal state. No RT session/browser, no bulk scan or

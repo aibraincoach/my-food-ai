@@ -15,10 +15,9 @@ import { recordCall } from "@/lib/trace/record";
 import { nutritionBudgetMs, NUTRITION_MAX_MS } from "@/lib/worker/budget";
 import { readResolution } from "@/lib/nutrition/resolution";
 import { FOOD_MATCH_VERSION } from "./version";
-import { closestGenericFood, composeRiceWithProtein } from "./approximate";
+import { closestGenericFood,closestReferenceEligible } from "./approximate";
 import { referenceProteinMismatch } from "./protein-reference";
 import { checkRecord,recordContradicts } from "./record-kind";
-import { estimateFood } from "./estimate";
 import { type UnavailableReason } from "./unavailable";
 
 export const NUTRITION_RESOLUTION_MS = NUTRITION_MAX_MS;
@@ -52,11 +51,11 @@ export function requiredFoodSearchQuery(value: string, food: string): string {
 // Start at 4096 to avoid paying for a truncated 2048 call before escalating.
 const MATCH_OUTPUT_TOKENS = [4096, 8192] as const;
 
-async function choose(name: string, caption: string, foods: FdcFood[], retry: boolean, signal?:AbortSignal, currentQuery = name, searchesRemaining = 2): Promise<MatchChoice> {
+async function choose(name: string, caption: string, foods: FdcFood[], retry: boolean, signal?:AbortSignal, currentQuery = name, searchesRemaining = 2,rejectedReasons?:string): Promise<MatchChoice> {
   let result: Awaited<ReturnType<typeof createResponse>> | undefined;
   for (const maxOutputTokens of MATCH_OUTPUT_TOKENS) {
     if (signal?.aborted) throw resolutionBudgetError();
-    result = await createResponse({model:"muse-spark-1.3",reasoning:{effort:"low"},instructions:MATCH_INSTRUCTIONS,input:[{role:"user",content:[{type:"input_text",text:JSON.stringify({name,caption,retry,current_query:currentQuery,searches_remaining:searchesRemaining,candidates:foods.map(f=>({id:f.fdcId,description:f.description,additionalDescriptions:f.additionalDescriptions,dataType:f.dataType,category:f.foodCategory,brand:f.brandOwner,unit:f.servingSizeUnit??"g"}))})}]}],text:{format:{type:"json_schema",name:"search_query",strict:true,schema:{type:"object",additionalProperties:false,properties:{id:{type:["integer","null"]},query:{type:["string","null"]},query_food:{type:["string","null"],description:"Whole-dish category for an assembled or mixed food, otherwise its base food; one English word present in query, or null when query is null"},reason:{type:"string"}},required:["id","query","query_food","reason"]}}},max_output_tokens:maxOutputTokens},{signal});
+    result = await createResponse({model:"muse-spark-1.3",reasoning:{effort:"low"},instructions:MATCH_INSTRUCTIONS,input:[{role:"user",content:[{type:"input_text",text:JSON.stringify({name,caption,retry,...(rejectedReasons?{rejected_reasons:rejectedReasons}:{}),current_query:currentQuery,searches_remaining:searchesRemaining,candidates:foods.map(f=>({id:f.fdcId,description:f.description,additionalDescriptions:f.additionalDescriptions,dataType:f.dataType,category:f.foodCategory,brand:f.brandOwner,unit:f.servingSizeUnit??"g"}))})}]}],text:{format:{type:"json_schema",name:"search_query",strict:true,schema:{type:"object",additionalProperties:false,properties:{id:{type:["integer","null"]},query:{type:["string","null"]},query_food:{type:["string","null"],description:"Whole-dish category for an assembled or mixed food, otherwise its base food; one English word present in query, or null when query is null"},reason:{type:"string"}},required:["id","query","query_food","reason"]}}},max_output_tokens:maxOutputTokens},{signal});
     if (result.status!=="incomplete" || result.refusal) break;
   }
   if(!result||result.status!=="completed"||!result.outputText||result.refusal)throw new MetaApiError(502,"Food match decision did not complete.");
@@ -70,8 +69,10 @@ async function choose(name: string, caption: string, foods: FdcFood[], retry: bo
 }
 
 // At most three searches: the name and distinct refinements, with a base-food fallback. A valid rejection stays unknown; provider errors remain retryable errors.
-export async function matchFood(name: string, caption: string, dependencies: MatchDependencies, signal?:AbortSignal, context?:PotContext & {portionText?:string|null}): Promise<{food:FdcFood|null; reason:string; searches:number; baseFood:string|null}> {
-  let query=foodSearchQuery(name);
+export async function matchFood(name: string, caption: string, dependencies: MatchDependencies, signal?:AbortSignal, context?:PotContext & {portionText?:string|null},control:{initialQuery?:string;maxSearches?:number;eligible?:(food:FdcFood)=>boolean}={}): Promise<{food:FdcFood|null; reason:string; searches:number; baseFood:string|null}> {
+  let query=control.initialQuery??foodSearchQuery(name);
+  const maxSearches=control.maxSearches??3;
+  if(!Number.isInteger(maxSearches)||maxSearches<1||maxSearches>3)throw Error("Invalid food search bound.");
   let baseQuery:string|null=null;
   if(!query)return {food:null,reason:"The item has no searchable food name.",searches:0,baseFood:null};
   const eligible=new Map<number,FdcFood>();
@@ -79,18 +80,19 @@ export async function matchFood(name: string, caption: string, dependencies: Mat
   const rejected=new Set<string>();
   const reason=(text:string)=>rejected.size?text+" "+[...rejected].join("; "):text;
   const searched=new Set<string>();
-  for(let attempt=0;attempt<3;attempt++){
+  for(let attempt=0;attempt<maxSearches;attempt++){
     if(signal?.aborted)throw resolutionBudgetError();
     searched.add(query.toLowerCase());
     for(const food of await dependencies.search(query)){
+      if(control.eligible&&!control.eligible(food))continue;
       const refusal=preparedReferenceRefusal(name,food,compatibility.portionText);if(refusal){rejected.add('prepared-reference:'+refusal);continue;}
       for(const rule of checkRecord(name,{description:food.description,category:food.foodCategory},compatibility).strong)if(rule.startsWith("hot-pot:"))rejected.add(rule);
       if((gramBasis(food)||(dependencies.allowVolume&&nutritionBasis(food)==='ml'&&isDrinkItem({name,food_category:food.foodCategory})))&&hasNutrition(food)&&energyFits(name,food)&&!eligible.has(food.fdcId)&&!excludedComponents(food.description,`${name} ${caption}`).length&&!referenceProteinMismatch(name,food.description)&&!recordContradicts(name,food,compatibility))eligible.set(food.fdcId,food);
     }
     const allCandidates=[...eligible.values()],ordinary=allCandidates.filter(food=>['Foundation','SR Legacy','Survey (FNDDS)'].includes(food.dataType));
-    // One eligibility/selection policy, no closest/composition/estimate chain.
+    // Exact selection prefers compatible ordinary references; one guarded closest path follows only after refusal.
     const candidates=asEatenTarget(name,compatibility.portionText)&&ordinary.length?ordinary:allCandidates;
-    const decision=await dependencies.choose(name,caption,candidates,attempt>0,query,2-attempt);
+    const decision=await dependencies.choose(name,caption,candidates,attempt>0,query,maxSearches-1-attempt);
     let food=decision.id===null?null:candidates.find(f=>f.fdcId===decision.id)??null;
     if(decision.id!==null&&!food)throw new Error("Food decision selected an ineligible candidate.");
     if(food&&(referenceProteinMismatch(name,food.description)||preparedReferenceRefusal(name,food,compatibility.portionText)))food=null;
@@ -99,7 +101,7 @@ export async function matchFood(name: string, caption: string, dependencies: Mat
     // Retain the first category if the next decision has no distinct refinement.
     if(attempt===0&&decision.query_food)baseQuery=foodSearchQuery(decision.query_food);
     const next=[improved,...(attempt>0?[baseQuery]:[])].find(candidate=>candidate&&!searched.has(candidate.toLowerCase()));
-    if(attempt===2||!next)return {food:null,reason:reason(decision.reason),searches:attempt+1,baseFood:baseQuery??query};
+    if(attempt===maxSearches-1||!next)return {food:null,reason:reason(decision.reason),searches:attempt+1,baseFood:baseQuery??query};
     query=next;
   }
   throw new Error("Unreachable match state.");
@@ -108,28 +110,23 @@ export async function matchFood(name: string, caption: string, dependencies: Mat
 // The food, or why there is none: the reason travels with the item (issue #575).
 export async function resolveFoodMatchDetailed(admin:SupabaseClient,name:string,caption="",signal:AbortSignal=nutritionResolutionBudget(),options:{approximate?:boolean;allowVolume?:boolean;portionText?:string|null;mealNames?:readonly string[];sourceSteps?:MextStep[]}={}):Promise<{food:FdcFood|null;unavailable:UnavailableReason|null;resolution?:NutritionResolution|null}>{
   try {
-    const result=await recordCall("fdc",{event:"food_resolution",name,matcherVersion:FOOD_MATCH_VERSION},()=>matchFood(name,caption,{allowVolume:options.allowVolume,search:query=>searchFoods(admin,query,signal),choose:(item,context,foods,retry,query,remaining)=>choose(item,context,foods,retry,signal,query,remaining)},signal,{caption,names:options.mealNames??[name],portionText:options.portionText}),r=>({text:{source:r.food?"selected":"unavailable",reason:r.reason,searches:r.searches,...(options.sourceSteps?{mextSteps:options.sourceSteps}:{})},fdcId:r.food?.fdcId??null}));
+    const searched=new Set<string>(),context={caption,names:options.mealNames??[name],portionText:options.portionText};
+    const search=(query:string)=>{searched.add(foodSearchQuery(query).toLowerCase());return searchFoods(admin,query,signal);};
+    const result=await recordCall("fdc",{event:"food_resolution",name,matcherVersion:FOOD_MATCH_VERSION},()=>matchFood(name,caption,{allowVolume:options.allowVolume,search,choose:(item,context,foods,retry,query,remaining)=>choose(item,context,foods,retry,signal,query,remaining)},signal,{caption,names:options.mealNames??[name],portionText:options.portionText}),r=>({text:{source:r.food?"selected":"unavailable",reason:r.reason,searches:r.searches,...(options.sourceSteps?{mextSteps:options.sourceSteps}:{})},fdcId:r.food?.fdcId??null}));
     if(result.food)return {food:result.food,unavailable:null,resolution:selectedResolution(name,String(result.food.fdcId))};
-    if(!options.approximate||asEatenTarget(name,options.portionText))return {food:null,unavailable:{code:'no_match',detail:result.reason}};
-    const closest=result.baseFood?await closestGenericFood(admin,name,caption,result.baseFood,signal):{food:null,reason:result.reason};
-    if(closest.food&&!referenceProteinMismatch(name,closest.food.description)&&!recordContradicts(name,closest.food,{caption,names:options.mealNames??[name],portionText:options.portionText}))return {food:closest.food,unavailable:null};
-    const dishSuggestsRice=/\b(rice|sushi|nigiri|donburi)\b/i.test(name);
-    if(dishSuggestsRice){
-      const composed=await composeRiceWithProtein(admin,name,caption,signal);
-      if(composed.food)return {food:composed.food,unavailable:null};
-    }
-    let estimate:FdcFood|null=null;
-    try{estimate=await estimateFood(name,caption,signal);}
-    catch(error){
-      const rejected=error as {noEstimate?:boolean;reason?:'no_caffeine';foodCategory?:string};
-      if(!rejected?.noEstimate)throw error;
-      return {food:null,unavailable:rejected.reason==='no_caffeine'
-        ? {code:'no_caffeine',detail:'',foodCategory:rejected.foodCategory}
-        : {code:'no_estimate',detail:closest.reason}};
-    }
-    if(estimate)return {food:estimate,unavailable:null};
-    // estimateFood returns null only for a non-food; the closest step's reason is the last word on the match.
-    return {food:null,unavailable:{code:'not_food',detail:closest.reason}};
+    if(!options.approximate)return {food:null,unavailable:{code:'no_match',detail:result.reason}};
+    const baseQuery=result.baseFood??foodSearchQuery(name);
+    searched.add(foodSearchQuery(baseQuery).toLowerCase());
+    const closest=baseQuery?await closestGenericFood(admin,name,caption,baseQuery,signal,context):{food:null,reason:result.reason};
+    if(closest.food&&closestReferenceEligible(name,closest.food,context))return {food:closest.food,unavailable:null};
+    // The existing search_query mechanism proposes a distinct query, with one
+    // search left. No new schema or fabricated query; a repeat/null stops here.
+    const refinement=await choose(name,caption,[],true,signal,baseQuery,1,closest.reason);
+    const retryQuery=refinement.query?(refinement.query_food?requiredFoodSearchQuery(refinement.query,refinement.query_food):foodSearchQuery(refinement.query)):null;
+    if(!retryQuery||searched.has(foodSearchQuery(retryQuery).toLowerCase()))return {food:null,unavailable:{code:'no_match',detail:closest.reason}};
+    const retry=await recordCall('fdc',{event:'food_resolution_retry',name,query:retryQuery,matcherVersion:FOOD_MATCH_VERSION},()=>matchFood(name,caption,{allowVolume:options.allowVolume,search,choose:(item,meal,foods,again,query,remaining)=>choose(item,meal,foods,again,signal,query,remaining,closest.reason)},signal,context,{initialQuery:retryQuery,maxSearches:1,eligible:food=>closestReferenceEligible(name,food,context)}),r=>({text:{source:r.food?'selected':'unavailable',reason:r.reason,searches:r.searches},fdcId:r.food?.fdcId??null}));
+    if(retry.food)return {food:{...retry.food,approximation:{kind:'closest',basis:retry.food.description}},unavailable:null};
+    return {food:null,unavailable:{code:'no_match',detail:retry.reason}};
   } catch(error) {
     if(signal.aborted)throw resolutionBudgetError();
     throw error;

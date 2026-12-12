@@ -21,7 +21,7 @@ async function run(mode){
   if(url.origin==='https://trace.invalid'){trace.push(body);return new Response(null,{status:201});}
   assert.equal(url.origin,'http://127.0.0.1:1','no live provider request');
   const schema=body.text.format.name,request=JSON.parse(body.input[0].content[0].text);
-  assert.equal(schema,'search_query','prepared-food no-match cannot enter a closest/estimate chain');
+  assert.equal(schema,'search_query','no eligible closest syrup candidate or chained estimate');
   if(request.candidates)offered.push({schema,ids:request.candidates.map(food=>food.id)});
   const allowed=request.candidates?.some(food=>food.id===target);
   let answer;
@@ -38,12 +38,12 @@ async function run(mode){
   return{resolved,summary,offered,trace};
  }finally{globalThis.fetch=original;}
 }
-for(const mode of ['exact','closest'])test(`syrup-packed jackfruit never reaches the ${mode} chooser for fried cempedak; prepared-food rejection stays unknown under the no-fallback policy`,async()=>{
+for(const mode of ['exact','closest'])test(`syrup-packed jackfruit never reaches the ${mode} chooser for fried cempedak; one closest path refuses incompatible syrup and leaves no number`,async()=>{
   const {resolved,summary,offered}=await run(mode);
   if(process.env.PACKED_REPRO_OUT)writeFileSync(process.env.PACKED_REPRO_OUT+'/'+mode+'.json',JSON.stringify({resolved,summary,offered},null,2));
   assert.ok(offered.length>0);
   assert.equal(offered.some(call=>call.ids.includes(target)),false,'syrup record must be refused before either choice');
-  // Planner amendment be69d44d1ab9d309 supersedes the old synthetic estimate.
+  // Planner07:27 keeps one eligible closest path; incompatible syrup still cannot enter it, and no estimate follows.
   assert.equal(resolved.food,null);
   assert.equal(resolved.unavailable.code,'no_match');
   assert.equal(offered.some(call=>call.schema==='closest_food'),false);
