@@ -1,5 +1,5 @@
 import {estimateFood} from './estimate';
-import{preparedReferenceRefusal,asEatenTarget}from'./prepared-reference';
+import{preparedReferenceRefusal,asEatenTarget,sameReferenceState}from'./prepared-reference';
 import {abortSignals} from '@/lib/cancellation';
 import {resolutionBudgetError} from "./resolution-budget";
 import {isDrinkItem} from '@/lib/intake/drinks-from-items';
@@ -87,6 +87,7 @@ export async function matchFood(name: string, caption: string, dependencies: Mat
     for(const food of await dependencies.search(query)){
       if(control.eligible&&!control.eligible(food))continue;
       const refusal=preparedReferenceRefusal(name,food,compatibility.portionText);if(refusal){rejected.add('prepared-reference:'+refusal);continue;}
+      if(asEatenTarget(name,compatibility.portionText)&&!sameReferenceState(name,[food.description,food.householdServingFullText,food.foodCategory].filter(Boolean).join(' '),compatibility.portionText)){rejected.add('prepared-reference:state');continue;}
       for(const rule of checkRecord(name,{description:food.description,category:food.foodCategory},compatibility).strong)if(rule.startsWith("hot-pot:"))rejected.add(rule);
       if((gramBasis(food)||(dependencies.allowVolume&&nutritionBasis(food)==='ml'&&isDrinkItem({name,food_category:food.foodCategory})))&&hasNutrition(food)&&energyFits(name,food)&&!eligible.has(food.fdcId)&&!excludedComponents(food.description,`${name} ${caption}`).length&&!referenceProteinMismatch(name,food.description)&&!recordContradicts(name,food,compatibility))eligible.set(food.fdcId,food);
     }

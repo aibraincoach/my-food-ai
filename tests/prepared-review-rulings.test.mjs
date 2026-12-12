@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {preparedKind,preparedReferenceRefusal,sameReferenceState,UNIVERSAL_DENSITY_CEILING} from '../src/lib/fdc/prepared-reference.ts';
 import {closestReferenceEligible} from '../src/lib/fdc/approximate.ts';
 import {mextCandidateEligible} from '../src/lib/mext/gate.ts';
-import {resolveFoodMatchDetailed} from '../src/lib/fdc/match.ts';
+import {resolveFoodMatchDetailed,matchFood} from '../src/lib/fdc/match.ts';
 import {traceContext} from '../src/lib/trace/context.ts';
 const food=(description,energy,dataType='SR Legacy')=>({fdcId:171400,description,dataType,foodNutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:energy}]});
 test('SR28 tallow902 remains available; universal910 boundary passes and911 refuses',()=>{
@@ -85,4 +85,38 @@ test('localized gram references share the universal910 fence outside prepared co
 test('empty searchable name returns unavailable without search or model refinement',async()=>{
  let calls=0;const old=globalThis.fetch;globalThis.fetch=async()=>{calls++;throw Error('Unexpected request');};
  try{const result=await traceContext.run({postId:null,traceRows:[]},()=>resolveFoodMatchDetailed({from(){throw Error('Unexpected cache search');}},'!!!','',undefined,{approximate:true}));assert.equal(result.food,null);assert.equal(result.unavailable.code,'no_match');assert.equal(calls,0);}finally{globalThis.fetch=old;}
+});
+
+test('dry roasting is a cooking method while separate dry material remains refused',()=>{
+ for(const description of ['Nuts, almonds, dry roasted','Nuts, almonds, dry-roasted']){
+  assert.equal(preparedReferenceRefusal('Roasted almonds',food(description,600)),null,description);
+  assert.equal(closestReferenceEligible('Roasted almonds',food(description,600)),true,description);
+ }
+ assert.notEqual(preparedReferenceRefusal('Roasted almonds',food('Almonds, dry roasted, dried powder',600)),null);
+ assert.equal(mextCandidateEligible('Roasted almonds','',{identityStatus:'joined',nameEn:'Almonds, dry roasted',foodGroup:'05',nutrients:{1008:{value:600,unitName:'KCAL'}}}),true);
+});
+test('soup dumplings and buns are prepared foods outside the soup-density cohort',()=>{
+ for(const name of ['Soup dumplings','Soup bun','Pork soup dumplings with sauce']){
+  assert.equal(preparedKind(name),null,name);
+  assert.equal(preparedReferenceRefusal(name,food('Dumplings, pork, cooked',350)),null,name);
+ }
+ assert.equal(preparedKind('Curry puff'),null,'existing puff exemption retained');
+ assert.equal(preparedKind('Dumpling soup'),'soup');
+ assert.equal(preparedKind('Soup with dumplings'),'soup');
+ assert.notEqual(preparedReferenceRefusal('Soup dumplings',food('Dumplings, pork, raw',350)),null);
+});
+test('exact cooked-food selection requires the same candidate-owned state proof as closest',async()=>{
+ const options=['Chicken','Chicken, raw','Chicken, smoked'].map((name,i)=>({...food(name,150),fdcId:i+1}));
+ const result=await matchFood('Smoked chicken','',{search:async()=>options,choose:async(_name,_caption,candidates)=>{
+  assert.deepEqual(candidates.map(row=>row.fdcId),[3]);return{id:3,query:null,reason:'Own smoked state'};
+ }},undefined,{portionText:'1 bowl',caption:'',names:['Smoked chicken']});
+ assert.equal(result.food.fdcId,3);
+});
+test('unusable energy units fail closed even outside prepared cohorts',()=>{
+ for(const unitName of [undefined,'','unknown']){
+  const candidate={...food('Oil, olive',950),foodNutrients:[{nutrientId:1008,nutrientName:'Energy',unitName,value:950}]};
+  assert.equal(preparedReferenceRefusal('Olive oil',candidate),'density');
+  assert.equal(closestReferenceEligible('Olive oil',candidate),false);
+  assert.equal(mextCandidateEligible('Olive oil','',{identityStatus:'joined',nameEn:'Oil, olive',foodGroup:'14',nutrients:{1008:{value:950,unitName}}}),false);
+ }
 });

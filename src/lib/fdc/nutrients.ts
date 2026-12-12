@@ -88,7 +88,7 @@ function nutrientValue(
 
 /** Exact same energy priority/unit conversion as scaleNutrition, for eligibility. */
 export function kcalPer100g(food:Pick<FdcFood,'foodNutrients'>):number|null {
- const energy=nutrientValue(food,ENERGY_IDS);if(!energy||!Number.isFinite(energy.value)||energy.value<0||!['KCAL','KJ'].includes(energy.unit.trim().toUpperCase()))return null;
+ const energy=nutrientValue(food,ENERGY_IDS);if(!energy||!Number.isFinite(energy.value)||energy.value<0||typeof energy.unit!=='string'||!['KCAL','KJ'].includes(energy.unit.trim().toUpperCase()))return null;
  return energyToKcal(energy.value,energy.unit);
 }
 

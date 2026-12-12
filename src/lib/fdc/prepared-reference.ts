@@ -28,6 +28,7 @@ export function preparedKind(name:string):PreparedKind|null{
  const primary=primaryName(name);
  // Product nouns describe ingredients/condiments rather than cooked grain dishes.
  const productHead=primary.split(/\b(?:in|with)\b|,/i)[0].trim();
+ if(/\bsoup[ -]+(?:dumplings?|buns?)\b/i.test(productHead))return null;
  if(/\b(flours?|bran(?: oil)?|oils?|sauces?|stew meat)\s*$/i.test(productHead)||(/\bcereals?\s*$/i.test(productHead)&&!COOKED.test(primary)))return null;
  // Snack forms do not inherit the cooked-grain fence from an ingredient word.
  if(SNACK_FORM.test(primary))return null;
@@ -39,15 +40,15 @@ export function preparedKind(name:string):PreparedKind|null{
 }
 export function asEatenTarget(name:string,portionText?:string|null):boolean{
  if(SNACK_FORM.test(primaryName(name))&&!COOKED.test(primaryName(name)))return false;
- return !dryTarget(name)&&(preparedKind(name)!==null||COOKED.test(name)||/\b(cakes?|pancakes?|waffles?|coffee|tea|drinks?|smoothies?|milkshakes?|juice|cocoa|lemonade)\b/i.test(name)||(nameKinds(name).size>0&&/\b(bowl|plate)\b/i.test(portionText??'')));
+ return !dryTarget(name)&&(preparedKind(name)!==null||COOKED.test(name)||/\b(cakes?|pancakes?|waffles?|dumplings?|buns?|coffee|tea|drinks?|smoothies?|milkshakes?|juice|cocoa|lemonade)\b/i.test(name)||(nameKinds(name).size>0&&/\b(bowl|plate)\b/i.test(portionText??'')));
 }
 /** Raw can be the as-eaten state of fruit/salad. It conflicts with a COOKED
  * target; dry/as-packaged bases conflict with served/prepared targets. */
 export function referenceStateRefusal(name:string,state:string):boolean {
  // USDA's cooking method dry heat is not dry/as-packaged material. Remove
  // only that complete phrase; a separate dry/powder/concentrate still refuses.
- const materialState=state.replace(/\bdry[ -]+heat\b/gi,' ');
- const cooked=!dryTarget(name)&&(COOKED.test(name)||preparedKind(name)!==null);
+ const materialState=state.replace(/\bdry[ -]+(?:heat|roast(?:ed)?)\b/gi,' ');
+ const cooked=!dryTarget(name)&&(COOKED.test(name)||preparedKind(name)!==null||/\bsoup[ -]+(?:dumplings?|buns?)\b/i.test(name));
  // These describe the consumed record, unlike instructions to add water later.
  const prepared=/\b(prepared with water|reconstituted|rehydrated)\b/i.test(materialState);
  return (!prepared&&/\b(dry|dried|powder(?:ed)?|concentrat(?:e|ed)|dehydrated)\b/i.test(materialState))||/\b(after (?:preparation|cooking)|add(?:ing)? water|requires? (?:preparation|cooking)|not (?:prepared|cooked)|unprepared)\b/i.test(materialState)||(cooked&&/\b(raw|uncooked)\b/i.test(materialState));
@@ -65,7 +66,7 @@ export function preparedEstimateRefusal(name:string,food:FdcFood,portionText?:st
  return preparedFoodRefusal(name,food,portionText,true);
 }
 function preparedFoodRefusal(name:string,food:FdcFood,portionText:string|null|undefined,allowEstimate:boolean):PreparedRefusal{
- const energy=kcalPer100g(food);if(energy!==null&&energy>UNIVERSAL_DENSITY_CEILING)return'density';
+ const energy=kcalPer100g(food);if(energy===null||energy>UNIVERSAL_DENSITY_CEILING)return'density';
  if(!asEatenTarget(name,portionText))return null;
  const state=[food.description,food.householdServingFullText,food.foodCategory].filter(Boolean).join(' ');
  if(!['Foundation','SR Legacy','Survey (FNDDS)','Branded'].includes(food.dataType)&&!(allowEstimate&&food.dataType==='Estimate'))return'unsupported_type';
@@ -93,7 +94,7 @@ function preparedFoodRefusal(name:string,food:FdcFood,portionText:string|null|un
 /** Explicit target states must remain explicit; cooked targets cannot use an
  * ordinary record whose as-eaten state is unproved. Dry heat is a method. */
 export function sameReferenceState(name:string,state:string,portionText?:string|null):boolean{
- const material=state.replace(/\bdry[ -]+heat\b/gi,' ');
+ const material=state.replace(/\bdry[ -]+(?:heat|roast(?:ed)?)\b/gi,' ');
  if(asEatenTarget(name,portionText)){
   // An explicitly absent dressing does not turn a produce salad into a condiment.
   const kinds=nameKinds(name.split(/\bwithout\b/i)[0]),rawProduce=!COOKED.test(name)&&preparedKind(name)===null&&kinds.size>0&&[...kinds].every(kind=>kind==='fruit'||kind==='vegetable');

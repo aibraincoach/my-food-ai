@@ -1,32 +1,35 @@
 # Prepared-food reference eligibility
 
-This is a selector safety rule, not a calorie estimate or a new food database.
-For an as-eaten item, ordinary Foundation/SR Legacy/Survey candidates are offered
-first. A Branded candidate needs affirmative as-eaten evidence (prepared/cooked/
-ready-to-eat/serve/drink), not merely a small gram serving called a bowl. Native
-ml-basis records classified as real drinks remain liquid references; this does
-not admit ml-basis soup/sauce/yogurt as gram foods. Explicit dry/dehydrated/powder/
-concentrate evidence refuses a candidate for prepared food, including ordinary
-references. Raw/uncooked records refuse explicitly cooked targets, including
-seared/poached/prepared/rehydrated foods. The exact cooking-method phrase "dry heat" is not dry material; a separate
-dry/powder signal still refuses. Raw is still a valid as-eaten state for
-uncooked fruit and salad; an ordinary classification alone proves neither state. The word "mix" alone is not
-such evidence: a ready-to-eat salad mix is a prepared food. Ingredients containing
-dried onions do not classify an entire ready soup as dry; ingredient lists are
-not the runtime preparation-state detector. Missing proof stays ineligible.
-Explicit dry/raw targets keep their separate as-packaged eligibility.
+A cooked food must not inherit the energy density of a dry packaged ingredient.
+The selector checks food identity, preparation state, nutrient units and energy
+per edible gram before it offers a reference to the chooser. For prepared targets, exact and closest
+selection use the same positive preparation-state check. A bowl or plate in the
+target portion is not evidence about how the reference was prepared.
 
-Prepared soups, cooked rice/noodle foods and mixed curry/stew dishes also have
-an upper energy-density rejection fence. It is an APP policy derived from
-USDA data, **not a USDA recommendation or published maximum**. For each fixed
-WWEIA cohort: median + 6 * median absolute deviation, rounded UP to50kcal/100g.
-The broad fence allows recipe variation while refusing a dry reference whose
-weight was incorrectly treated as cooked soup. Values above it remain unknown;
-the app never clamps them to the fence or emits a median as the person's food.
-All existing species/component/preparation checks still apply. An isolated meat
-or topping cannot represent an entire soup. Existing MEXT candidates also pass
-the same per100 edible-gram density fence for these three kinds; no data-source
-or Japanese identity changes are introduced.
+Compatible Foundation, Survey (FNDDS) and SR Legacy records are offered before
+Branded records. The current hard ordinary pool can omit a usable Branded record
+when the chooser rejects all ordinary candidates; this is a recall limitation,
+not a guarantee that every eligible record type was tried. Branded foods need
+record-owned preparation evidence, rather than a small gram serving called a
+bowl. A native milliliter reference stays a liquid reference: no mass/volume
+density is invented for soup, sauce or yogurt.
+
+Explicit raw, dry, dehydrated, powder, concentrate and future-preparation states
+cannot stand for a prepared target. Ready-to-eat salad mix and records already
+prepared with water, reconstituted or rehydrated can describe consumed food.
+Dry heat and dry roasting are cooking methods; a separate dry-material qualifier
+still refuses. Raw produce can be eaten raw. Explicitly dry/raw targets retain
+their own state requirements. Ingredient lists do not classify a whole dish.
+
+## Density fences
+
+These are APP rejection fences derived from USDA cohorts, not USDA-published
+maxima or calorie estimates. The derivation is median + 6 times median absolute
+deviation, rounded up to 50 kcal per 100 g. Other food kinds do not inherit a
+cohort merely because their names contain an ingredient word. Rice flour, rice
+bran oil, plain cereal, pasta sauce, stew meat, dry snacks, soup dumplings and
+soup buns are not cooked-rice or soup cohorts. Cooked cereal and rice/stew in
+sauce retain their relevant cohorts. Dumpling soup is still soup.
 
 | Kind | Official WWEIA categories | n | median | MAD | fence | observed maximum |
 |---|---|---:|---:|---:|---:|---:|
@@ -47,101 +50,77 @@ Primary sources:
 - [USDA branded documentation](https://fdc.nal.usda.gov/GBFPD_Documentation/): per100g is standardized from the manufacturer's per-serving label, not automatically a cooked-food basis.
 - One official public [FDC2656858 detail read](https://api.nal.usda.gov/fdc/v1/food/2656858?api_key=DEMO_KEY); raw fixture SHA256 `e94f621e4f9d39dfa907bd73cf324b8492d8a8eaa4eb22e0fe4b1a5b7061040c`.60GRM/1Bowl,350kcal/100g, multiple dry packs. Public fixture retained verbatim. No owner record/photo was read to create it.
 
-`scripts/fdc/read-fndds-source.py` projects the small official workbook using
-stdlib XLSX/XML, no app/database/model calls. `prepared-density-evidence.json`
-retains every cohort's food-code/energy pair and statistics; tests independently
-recompute median/MAD/fences. Complete workbook/derivation receipts are in
-`state/build/laksa-matcher-20261212/source`. No full dataset or hours-long run was
-needed (bounded parse under3s).
+The mixed-dish cohort includes observed records above 300. The conservative
+fence refuses those references; it does not prove the records are incorrect.
+Every gram-based reference also has a universal APP fence of 910 kcal per 100 g.
+This admits USDA SR28 beef tallow (NDB04001) at 902, while refusing values above
+910. The [SR28 fats and oils table](https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR/SR28/reports/sr28fg04.pdf#page=17)
+is the source for that control. The general Atwater fat factor of 9 kcal/g is
+not an exceptionless physical upper bound: see [FAO energy factors](https://www.fao.org/4/y5022e/y5022e04.htm)
+and [USDA Foundation documentation](https://fdc.nal.usda.gov/Foundation_Foods_Documentation/).
+Missing or unsupported energy units cannot certify a reference as below a fence.
+Existing MEXT records use the same converted-energy checks without changing their
+Japanese identity or adding a data source.
 
-For prepared items, rejected/no-fit selection returns existing `no_match` and
-NULL nutrition if the bounded path below finds no eligible reference. The superseding Planner07:27/07:30 contract retains ONE guarded closest-record
-path: same food kind and as-eaten state, with the source-backed200/300/300
-cohort fences above. Other kinds are not refused solely for lacking a cohort:
-an explicit universal APP rejection fence of910kcal/100g applies to all gram-
-basis references.910 is permitted; values above it are refused, never clamped.
-Planner14:22 supersedes the earlier900 policy: USDA SR28 NDB04001 beef tallow is902kcal/100g, so910 admits real pure fats. See [the official SR28 fats/oils table](https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR/SR28/reports/sr28fg04.pdf#page=17). The general Atwater fat factor is9kcal/g;
-[FAO documents general and specific factors](https://www.fao.org/4/y5022e/y5022e04.htm)
-and [USDA describes general4/9/4 factors](https://fdc.nal.usda.gov/Foundation_Foods_Documentation/).
-Specific factors vary, so this is an authorized APP policy fence, not a claim
-that FAO publishes an exceptionless physical maximum. Native ml references
-retain their existing dimensional contract; no gram density is invented.
+The source reader scripts/fdc/read-fndds-source.py parses the official workbooks.
+The checked-in prepared-density-evidence.json retains the exact food-code/energy
+pairs used in the table; tests independently recompute each statistic. Runtime
+selection does not load the workbook or emit a cohort median as a meal estimate.
 
-Eligible closest nutrition keeps its USDA reference, numerical values, day-total
-contribution and existing approxUSDA EN/JA line. No new unsure badge is added.
-After a closest refusal the existing search_query mechanism receives rejected
-reasons and one remaining search, and may propose one distinct query. The final
-search has remaining0 and passes the same closest eligibility checks; missing,
-repeated or still-ineligible results stay unavailable. There is no composition
-or model-estimate step after this path. Unknown provider failures still throw;
-they are not converted into an unavailable result.
-The initial exact sequence retains its original maximum of three queries;
-the closest bare-name lookup and at most one distinct final query share the same
-worker deadline; provider failures still propagate as failures. The chooser is
-scripted in pure tests; no actual future laksa record/calorie outcome is claimed.
+## Search and disclosed estimate
 
-`food-reference-v14-guarded-closest` prevents old receipts certifying future prior-copy
-analysis. It does NOT rewrite ready meals on read. Existing rematch/recompute
-work is required, bounded to one selected meal after review. No bulk launch.
-See the source-only operator proposal for one count and a guarded single job.
+The initial exact sequence permits at most three queries. Its closest USDA path
+retains a compatible same-kind/state record, its numeric nutrition, and the
+existing EN/JA closest-USDA explanation. If that path refuses, the existing
+search-query mechanism can propose one distinct final query. Missing/repeated
+queries do not trigger another search. That final search uses the same closest
+eligibility gates and cannot start another closest/composition chain.
 
-Summary provenance already follows the correct product path: initial
-`persistAnalysis` builds structured totals from the exact p_items it passes to
-the atomic writer, ignoring `named.summary`; recompute re-reads stored current
-items then builds the summary before a job/source-fenced refresh. SQL does not
-independently recompute the message, so the pure actual-persist test and authored
-native readback test check this join. No fake claim that a model-authored summary
-was the source of2,253; the planner's raw text observation is not used as proof
-about every structured message. No new screen, copy or privileged RPC is added.
+If no reference passes, the existing model estimate follows, with the existing
+model-estimate note. Its basis must agree with the food kind, preparation,
+protein and exclusions; the same cohort and universal energy checks apply.
+Zero-energy food is refused under the existing energyFits rule. A missing or
+implausible estimate is asked for again once. Numbers are never clipped. Two
+completed estimate attempts may use up to four transport calls because the
+existing incomplete-output token escalation is retained. All searches and calls
+share the worker's nutrition deadline; there is no promise that an arbitrarily
+slow provider will finish within it. Exhaustion stays a retryable budget error.
 
-## Bounded one-meal correction proposal (not executed)
+The model supplies drink kind and caffeine; names alone do not invent them.
+Non-food returns the existing not_food reason. A coffee/tea estimate without
+usable caffeine retains no_caffeine and its category. Persistent invalid food
+estimates use the existing no_estimate note. Provider and malformed-response
+failures still propagate. No refusal silently publishes zero or loses its note.
+Unknown-portion nutrition keeps its estimate basis while its consumed amounts
+remain unknown; milliliters are never assumed to be grams.
 
-1. After exact-head/source review and actual deployment, root may run
-   `count-prepared-old-matches.sql` ONCE, outer10s/statement5s/lock1s/read-only.
-   It returns only three aggregate counts: old-version matched-meal candidates,
-   known2656858 matched meals and in-flight candidates. Candidate count is not
-   proof every old match is wrong, nor a count of meals already corrected.
-2. Take one exact `scripts/numbers/08-snapshot.sql` for prefix `b404dbc7` through
-   an outer10s read-only connection (5s statement/1s lock). Save exactly one JSON
-   object EXCLUSIVELY0600 in an owned0700 private attempt directory, fsync it;
-   no photo/image bytes or secret URLs are opened. Retain source/head/version,
-   original full metadata and the public2656858 record hash beside the snapshot.
-3. `node scripts/fdc/prepare-one-rematch.mjs SNAPSHOT NEW-PRIVATE-SQL` only
-   generates a SQL file; it never connects or queues a job. It admits exactly
-   this ready original one-item650g/2275kcal/laksa/2656858 case, no manual/pinned
-   nutrient source, active job, active user correction, leftovers or sheet intake.
-   Generated SQL locks the exact post and compares the COMPLETE snapshot shape
-   before embedding the unchanged existing11-rematch.sql. It keeps old rows,
-   queues exactly one existing recompute/operator-rematch job, preserves source
-   history/hidden name bridge and uses the actual fenced existing writer. It
-   does not invent a record, edit nutrition directly or re-run photo identify.
-   Exact before-state drift refuses; repeated/unknown-ACK submission is never
-   blindly repeated. The queued job uses the normal source resolver and existing
-   worker deadline (nutrition cap180s, not90s); the matcher keeps its three
-   searches and bounded chooser token escalation. No physical provider-send count
-   is inferred from trace rows; SDK retry behavior is unchanged by this fix.
-4. Root execution proposal: one generated transaction under outer10s/5s statement/
-   1s lock, then observe only this registered post/job every5s up to240s, entire
-   operator wall≤300s. A missing/late queue ACK is UNKNOWN; reconcile exact
-   registered IDs/state before any further setter. On terminal success, verify
-   exactly one current food, same name/650g/portion/media, new source other than
-   2656858, current v14 receipt and≤200kcal/100g OR explicit no_match with NULL
-   nutrition. Verify actual stored meal total and structured summary agree, source
-   record name/unknown reason visible through existing app readers, saved-meal
-   refresh and actual job terminal state. No RT session/browser, no bulk scan or
-   model resubmission. Count corrected meals only from terminal readback (one or0).
-5. Existing generic `reanalyse.mjs` auto-restores>50% calorie drops/known→unknown;
-   do NOT blindly use that automatic outcome for this scientifically justified
-   rejection of a bad record. Retain the snapshot. If outcomes violate the exact
-   declared replacement/unknown contract, root assesses restoration using the
-   existing13-restore path ONLY once the owned job is terminal/no live writer;
-   no automatic restore/retry against a possibly running job. SQL source and
-   pure generation tests are ready; runtime polling/control/cleanup binding for
-   this eventual production step still requires root review. No execution or
-   production count has happened in this source preparation.
+## Version and one-meal correction
 
-The source-only native test `tests/db/prepared-summary-total.test.mjs` publishes
-synthetic facts through the current real fenced analysis RPC inside a rollback
-transaction and compares the stored current-food sum with the actual structured
-summary. This native gate passed on run8 at exact89d; the full DB suite remains unrun. It uses no real RT account or provider. Full suite,
-DB suite, final PPLX, deployment and light production readback are still owed.
+food-reference-v14-guarded-closest prevents old certificates from authorizing
+future prior-copy analysis. Ready meals are not automatically rewritten on read.
+Existing recompute work is needed to correct an old meal; no bulk job is added.
+
+The bounded operator consists of count-prepared-old-matches.sql and
+prepare-one-rematch.mjs. The count is a single read-only aggregate with an outer
+10-second, statement 5-second and lock 1-second bound. It reports old-version
+candidates, the known bad reference count, and inflight candidates. A candidate
+count is not a count of incorrect or corrected meals.
+
+The generator reads one private snapshot and writes SQL; it never connects or
+submits work. It admits the registered one-item 650 g laksa case only, excludes
+manual/pinned facts and active writers, locks the post, and checks the complete
+snapshot before queuing one existing recompute job. It preserves history and
+does not edit nutrition directly or rerun photo identification. Unknown ACKs
+must be reconciled by registered IDs rather than retried blindly.
+
+A successful correction needs terminal readback of the stored food, source,
+matcher version, portion, meal total and structured summary, with the applicable
+closest/model-estimate note. A note or a fixture outcome alone is not evidence
+that the live meal has changed. Existing rollback is considered only after the
+owned job is terminal; never race a live writer with a restore.
+
+Initial publication builds structured totals from the exact items passed to the
+atomic writer. Recompute rereads stored current items before its fenced summary
+refresh. The native prepared-summary test compares those stored values inside a
+rollback transaction. Offline fixtures and source review do not replace native
+or production verification.
