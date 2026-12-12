@@ -3,7 +3,7 @@ import {ioError} from '@/lib/worker/errors';
 
 // Preserve the planned relative weights, normalized over available signals.
 // Missing caption/photo/location must not penalize supported photo-only meals.
-export const PRIOR = {textWeight:0.5,photoWeight:0.3,placeWeight:0.2,placeMetres:150,copyThreshold:0.85,hintThreshold:0.55} as const;
+export const PRIOR = {textWeight:0.5,photoWeight:0.3,placeWeight:0.2,placeMetres:150,hintThreshold:0.55} as const;
 export function priorScore(row: { text_score: number | null; photo_score: number | null; distance_m: number | null }): number {
   const signals = [[row.text_score, PRIOR.textWeight], [row.photo_score, PRIOR.photoWeight],
     [row.distance_m === null ? null : row.distance_m <= PRIOR.placeMetres ? 1 : 0, PRIOR.placeWeight]];
