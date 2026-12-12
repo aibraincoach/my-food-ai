@@ -31,8 +31,11 @@ export function asEatenTarget(name:string,portionText?:string|null):boolean{
 /** Raw can be the as-eaten state of fruit/salad. It conflicts with a COOKED
  * target; dry/as-packaged bases conflict with served/prepared targets. */
 export function referenceStateRefusal(name:string,state:string):boolean {
+ // USDA's cooking method dry heat is not dry/as-packaged material. Remove
+ // only that complete phrase; a separate dry/powder/concentrate still refuses.
+ const materialState=state.replace(/\bdry[ -]+heat\b/gi,' ');
  const cooked=!dryTarget(name)&&(COOKED.test(name)||preparedKind(name)!==null);
- return /\b(dry|dried|powder(?:ed)?|concentrat(?:e|ed)|dehydrated|after (?:preparation|cooking)|add(?:ing)? water|requires? (?:preparation|cooking))\b/i.test(state)||(cooked&&/\b(raw|uncooked)\b/i.test(state));
+ return /\b(dry|dried|powder(?:ed)?|concentrat(?:e|ed)|dehydrated|after (?:preparation|cooking)|add(?:ing)? water|requires? (?:preparation|cooking))\b/i.test(materialState)||(cooked&&/\b(raw|uncooked)\b/i.test(materialState));
 }
 export function preparedReferenceRefusal(name:string,food:FdcFood,portionText?:string|null):'as_packaged'|'as_eaten_unproved'|'density'|'whole_dish'|'unsupported_type'|'preparation'|null{
  if(!asEatenTarget(name,portionText))return null;
