@@ -125,3 +125,11 @@ skill. Only fleet/publication/waiting restrictions are removed. Optional AGY
 commands remain in docs/agy-review-procedure.md, including run-agy-pr.sh and
 manual agy-review.mjs flags; its skill links there. Transient PR1669 merge
 authorization is recorded in the PR description, not standing owner instructions.
+
+Final comments: production-write check/restore before restart is retained in
+docs/testing.md as data safety. Review capture/triage storage and a head-bound
+PR evidence comment are explicit in docs/review.md. The launcher-specific extra
+first-use admission gate is deliberately removed; normal code review and runtime
+boundaries remain. Short owner quotations are explicitly marked as opening
+sentences of longer instructions. Transient catch-up scheduling is confined to
+this dated cleanup inventory, not the standing review procedure.

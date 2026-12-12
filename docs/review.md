@@ -19,3 +19,8 @@ receipt/triage mechanics, rather than a fixed report format or one-attempt limit
 The owner's standing review scope is code PRs. Documentation-only PRs receive
 review when specifically directed, including this cleanup PR; no new universal
 docs-review mandate or blanket exemption is inferred.
+
+Keep the completed capture and finding-by-finding triage in the item's durable
+team evidence directory; post a PR comment linking that evidence and naming the
+full reviewed head, verdict and remaining uncertainty. Preserve failed attempts
+as failures beside the completed receipt so a successor can audit the result.

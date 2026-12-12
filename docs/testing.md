@@ -226,3 +226,9 @@ After a job is killed, investigate the cause and reduce parallelism toward a
 serial, lighter run rather than repeating the same launch unchanged. This
 retains RT's #1550 operational direction quoted in the former startup document;
 server load changes concurrency, not whether work continues.
+
+Before restarting after a killed operation, check any production write and
+restore it where necessary. A successful disposable test does not prove the
+state of a production write. The removed launcher-specific “source review before
+first use” clause was an extra admission gate; the launcher remains covered by
+the normal code-review/Perplexity loop and its documented runtime boundaries.

@@ -16,9 +16,7 @@ completion state, source-access limitations, failures and saved answer.
 A receipt for another head does not describe changed code.
 
 There is no replacement-review ladder or mandatory model family here. RT's Dec 7
-load instruction changes concurrency, not the required review. The Dec 12
-catch-up order specifies newest first, one at a time alongside new work.
-Completed receipts are evidence to reconcile before another submission.
+load instruction changes concurrency, not the required review. Completed receipts are evidence to reconcile before another submission.
 
 ## Current runner behavior
 

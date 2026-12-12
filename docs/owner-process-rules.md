@@ -33,6 +33,7 @@ also rule 10 of decisions/OWNER-RULINGS-2026-11-16.md.
 
 > Long runs are the PM's decision, including the test run, but be very careful because we have a bot that is monitoring the system.
 
+This is the first sentence of a longer warning about resource enforcement.
 RT, Nov 30 about 21:15 WIB, rule 7 of
 decisions/OWNER-RULINGS-2026-11-16.md. Repository wording that added an extra
 owner-confirmation and automatic-skip condition is removed. Instructions supplied
@@ -48,7 +49,8 @@ decisions/OWNER-RULING-2026-11-30-engineering-and-database.md.
 
 > A plan should run all the way 100% to the end.
 
-RT, Oct 1, quoted in the previous docs/planner-contract.md (available in Git
+This is the opening sentence of a longer instruction about completing the
+plan and doing testing/review at its end. RT, Oct 1, quoted in the previous docs/planner-contract.md (available in Git
 history). The newer Dec 5 instruction supplies the required Perplexity route.
 
 ## Refreshes
