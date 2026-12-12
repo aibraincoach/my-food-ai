@@ -156,3 +156,18 @@ test('dynamic profile DDL requires manual publication review',()=>{
 });
 
 for(const lang of ['en','ja'])test('privacy renders exact message-backed admin visibility/audit notice '+lang,async()=>{const fixture=documentFixture(lang),Page=fixture.load('src/app/privacy/page.tsx').default,tree=await expand(Page({searchParams:Promise.resolve({lang})}));const expected=JSON.parse(readFileSync(new URL('../messages/'+lang+'.json',import.meta.url),'utf8')).privacyAdminVisibility;assert.ok(text(tree).includes(expected));});
+
+for(const lang of['en','ja'])test(`privacy ${lang} starts with plain data answers and current primary-policy links without unconditional training/retention claims`,async()=>{
+ const fixture=documentFixture(lang),Page=fixture.load('src/app/privacy/page.tsx').default,tree=await expand(Page({searchParams:Promise.resolve({lang})}));const all=nodes(tree),sections=all.filter(node=>node.type==='section'),top=text(sections[0]),allText=text(tree);
+ assert.equal(text(all.find(node=>node.type==='h2')),lang==='en'?'What we do with your data':'データの取り扱いについて');
+ for(const value of['Meta','SAM 3.1','Muse Spark 1.3','Muse Voice Transcribe 1.0','Muse Spark Open','Baseten','Supabase','30','14','60','privacy@noexcusesfoodapp.tech','Cookie'])assert.ok(top.toLowerCase().includes(value.toLowerCase()),value);
+ if(lang==='en'){
+  assert.match(top,/don’t sell.*advertisers/);assert.match(top,/third-party advertising or analytics trackers/);assert.match(top,/share-link cookie can associate your account/);assert.match(top,/Training use depends/);assert.match(top,/some services allow content to be used for training/);assert.match(top,/flagged for a possible policy violation/);assert.match(top,/retention rules depend on the product and configuration/);assert.match(top,/no account-deletion button/);assert.match(allText,/cookie lasts up to 30 days/);assert.match(allText,/attribution attached to your account is stored separately/);
+ }else{
+  for(const term of['販売','広告主','第三者','共有リンク','学習への利用はサービスの条件によって異なり','規約違反の可能性','製品や設定によって異なり','アカウントを削除するボタンはありません','最大30日','Cookieとは別のアカウント情報'])assert.ok(allText.includes(term),term);
+ }
+ const links=nodes(sections[0]).filter(node=>node.type==='a').map(node=>node.props.href);
+ assert.deepEqual(links,['https://dev.meta.ai/legal/terms-of-service','https://dev.meta.ai/legal/commitments','https://www.baseten.co/security-practices/','https://www.baseten.co/dpa/']);
+ assert.doesNotMatch(top,/we never use.*train|all requests.*excluded from training|we guarantee zero retention/i);
+});
+for(const kind of['privacy','terms'])for(const lang of['en','ja'])test(`${kind} ${lang} has no internal storage-migration promise and preserves actual safeguards`,async()=>{const fixture=documentFixture(lang),Page=fixture.load(`src/app/${kind}/page.tsx`).default,rendered=text(await expand(Page({searchParams:Promise.resolve({lang})})));assert.doesNotMatch(rendered,/Cloudflare|\bR2\b|cutover|storage migration|移行を予定|保存経路も使用/);if(kind==='privacy')assert.ok(rendered.includes('Supabase'));else assert.match(rendered,lang==='en'?/does not provide medical advice/:/医療上の助言、診断、治療を提供しません/);});
