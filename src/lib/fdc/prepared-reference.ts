@@ -17,15 +17,21 @@ export type PreparedKind=keyof typeof PREPARED_DENSITY;
 const DRY_TARGET=/\b(raw|uncooked|dry|dried|powder(?:ed)?|concentrate|cake mix|batter mix|soup mix)\b/i;
 const dryTarget=(name:string)=>{const head=name.split(/\bwith\b/i)[0];return DRY_TARGET.test(head)&&!COOKED.test(head);};
 const COOKED=/\b(cooked|prepared|served|grilled|roast(?:ed)?|baked|fried|braised|steamed|boiled|stewed|barbecued?|bbq|sauteed|seared|poached|stir[- ]?fried|reconstituted|rehydrated)\b/i;
+const SNACK_FORM=/\b(crackers?|chips?|crisps?|puffs?|cereal bars?|snacks?)\b/i;
+const primaryName=(name:string)=>name.split(/\bwith\b/i)[0];
 export function preparedKind(name:string):PreparedKind|null{
  if(dryTarget(name))return null;
- if(/\b(soup|laksa|ramen|pho|soto|broth|chowder)\b/i.test(name))return'soup';
- if(/\b(rice|nasi|noodles?|mie|pasta|spaghetti|macaroni|vermicelli|bihun|congee|porridge)\b/i.test(name))return'cookedGrain';
- if(/\b(curry|kari|stew|casserole|rendang|mixed dish)\b/i.test(name))return'mixedDish';
+ const primary=primaryName(name);
+ // Snack forms do not inherit the cooked-grain fence from an ingredient word.
+ if(SNACK_FORM.test(primary))return null;
+ if(/\b(soup|laksa|ramen|pho|soto|broth|chowder)\b/i.test(primary))return'soup';
+ if(/\b(rice|nasi|noodles?|mie|pasta|spaghetti|macaroni|vermicelli|bihun|congee|porridge)\b/i.test(primary)&&! /\b(cakes?|flakes?|bars?)\b/i.test(primary))return'cookedGrain';
+ if(/\b(curry|kari|stew|casserole|rendang|mixed dish)\b/i.test(primary))return'mixedDish';
  // A bowl/plate is preparation evidence, not permission to guess a food kind.
  return null;
 }
 export function asEatenTarget(name:string,portionText?:string|null):boolean{
+ if(SNACK_FORM.test(primaryName(name))&&!COOKED.test(primaryName(name)))return false;
  return !dryTarget(name)&&(preparedKind(name)!==null||COOKED.test(name)||/\b(cakes?|pancakes?|waffles?|coffee|tea|drinks?|smoothies?|milkshakes?|juice|cocoa|lemonade)\b/i.test(name)||(nameKinds(name).size>0&&/\b(bowl|plate)\b/i.test(portionText??'')));
 }
 /** Raw can be the as-eaten state of fruit/salad. It conflicts with a COOKED
@@ -35,13 +41,16 @@ export function referenceStateRefusal(name:string,state:string):boolean {
  // only that complete phrase; a separate dry/powder/concentrate still refuses.
  const materialState=state.replace(/\bdry[ -]+heat\b/gi,' ');
  const cooked=!dryTarget(name)&&(COOKED.test(name)||preparedKind(name)!==null);
- return /\b(dry|dried|powder(?:ed)?|concentrat(?:e|ed)|dehydrated|after (?:preparation|cooking)|add(?:ing)? water|requires? (?:preparation|cooking))\b/i.test(materialState)||(cooked&&/\b(raw|uncooked)\b/i.test(materialState));
+ // These describe the consumed record, unlike instructions to add water later.
+ const prepared=/\b(prepared with water|reconstituted|rehydrated)\b/i.test(materialState);
+ return (!prepared&&/\b(dry|dried|powder(?:ed)?|concentrat(?:e|ed)|dehydrated)\b/i.test(materialState))||/\b(after (?:preparation|cooking)|add(?:ing)? water|requires? (?:preparation|cooking))\b/i.test(materialState)||(cooked&&/\b(raw|uncooked)\b/i.test(materialState));
 }
+// USDA SR28 NDB04001 beef tallow is902kcal/100g. Planner14:22 sets910
+// above real pure-fat records; general Atwater9 is not an exact upper bound.
+// https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR/SR28/reports/sr28fg04.pdf#page=17
+export const UNIVERSAL_DENSITY_CEILING=910;
 export function preparedReferenceRefusal(name:string,food:FdcFood,portionText?:string|null):'as_packaged'|'as_eaten_unproved'|'density'|'whole_dish'|'unsupported_type'|'preparation'|null{
- // Planner07:30 universal APP fence. FAO general Atwater factor9kcal/g fat,
- // https://www.fao.org/4/y5022e/y5022e04.htm ; specific factors can vary.
- // This900kcal/100g policy is not a published universal physical theorem.
- const energy=kcalPer100g(food);if(energy!==null&&energy>900)return'density';
+ const energy=kcalPer100g(food);if(energy!==null&&energy>UNIVERSAL_DENSITY_CEILING)return'density';
  if(!asEatenTarget(name,portionText))return null;
  const state=[food.description,food.householdServingFullText,food.foodCategory].filter(Boolean).join(' ');
  if(!['Foundation','SR Legacy','Survey (FNDDS)','Branded'].includes(food.dataType))return'unsupported_type';
@@ -53,6 +62,9 @@ export function preparedReferenceRefusal(name:string,food:FdcFood,portionText?:s
   const nativeDrink=nutritionBasis(food)==='ml'&&isDrinkItem({name:food.description,food_category:food.foodCategory});
   if(!nativeDrink&&!/\b(prepared|ready[ -]to[ -](?:eat|serve|drink)|fully cooked|cooked|heat[ -]and[ -]serve)\b/i.test(state))return'as_eaten_unproved';
  }
+ // No density cohort does not waive identity: a fried pasta snack is still
+ // grain food, so a soup/meat-only record cannot enter its exact chooser.
+ if(preparedKind(name)===null&&nameKinds(name).has('grain')&&!nameKinds(food.description+' '+(food.foodCategory??'')).has('grain'))return'whole_dish';
  const kind=preparedKind(name);if(kind){
   const energy=kcalPer100g(food);if(energy===null||energy>PREPARED_DENSITY[kind].ceiling)return'density';
   const description=food.description+' '+(food.foodCategory??'');

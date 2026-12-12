@@ -58,9 +58,9 @@ For prepared items, rejected/no-fit selection returns existing `no_match` and
 NULL nutrition if the bounded path below finds no eligible reference. The superseding Planner07:27/07:30 contract retains ONE guarded closest-record
 path: same food kind and as-eaten state, with the source-backed200/300/300
 cohort fences above. Other kinds are not refused solely for lacking a cohort:
-an explicit universal APP rejection fence of900kcal/100g applies to all gram-
-basis references.900 is permitted; values above it are refused, never clamped.
-The planner based this policy on the general Atwater fat factor9kcal/g;
+an explicit universal APP rejection fence of910kcal/100g applies to all gram-
+basis references.910 is permitted; values above it are refused, never clamped.
+Planner14:22 supersedes the earlier900 policy: USDA SR28 NDB04001 beef tallow is902kcal/100g, so910 admits real pure fats. See [the official SR28 fats/oils table](https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR/SR28/reports/sr28fg04.pdf#page=17). The general Atwater fat factor is9kcal/g;
 [FAO documents general and specific factors](https://www.fao.org/4/y5022e/y5022e04.htm)
 and [USDA describes general4/9/4 factors](https://fdc.nal.usda.gov/Foundation_Foods_Documentation/).
 Specific factors vary, so this is an authorized APP policy fence, not a claim
@@ -143,5 +143,5 @@ about every structured message. No new screen, copy or privileged RPC is added.
 The source-only native test `tests/db/prepared-summary-total.test.mjs` publishes
 synthetic facts through the current real fenced analysis RPC inside a rollback
 transaction and compares the stored current-food sum with the actual structured
-summary. It is AUTHORED UNRUN. It uses no real RT account or provider. Full suite,
+summary. This native gate passed on run8 at exact89d; the full DB suite remains unrun. It uses no real RT account or provider. Full suite,
 DB suite, final PPLX, deployment and light production readback are still owed.

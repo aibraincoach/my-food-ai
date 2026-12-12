@@ -65,7 +65,7 @@ for(const [label,bad]of[
  ['dry',{fdcId:30,description:'Pasta, dry',dataType:'SR Legacy',foodNutrients:kcal(371)}],
  ['raw',{fdcId:31,description:'Pasta, raw',dataType:'Foundation',foodNutrients:kcal(100)}],
  ['kind',{fdcId:32,description:'Soup, chicken, cooked',dataType:'Survey (FNDDS)',foodNutrients:kcal(70)}],
- ['density',{fdcId:33,description:'Pasta, cooked',dataType:'SR Legacy',foodNutrients:kcal(301)}]
+ ['density',{fdcId:33,description:'Pasta, cooked',dataType:'SR Legacy',foodNutrients:kcal(911)}]
 ])test('same Fried pasta-snack rejects '+label+', searches once more, publishes unavailable with no guessed number',async()=>{
  const name='Fried pasta-snack!',bare=foodSearchQuery(name),keys=[],requests=[],trace=[],old=globalThis.fetch;
  const db={from(table){assert.equal(table,'fdc_cache');let key;const q={select(){return q},eq(_k,value){key=value;keys.push(value);return q},abortSignal(){return q},maybeSingle:async()=>({data:{fetched_at:new Date().toISOString(),response:fixtureCache({kind:'fdc-search-v3',query:key.slice(FDC_SEARCH_CACHE_KIND.length+1),payload:{foods:[bad]}})},error:null})};return q}};
