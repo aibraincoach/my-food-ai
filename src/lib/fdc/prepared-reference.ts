@@ -56,11 +56,19 @@ export function referenceStateRefusal(name:string,state:string):boolean {
 // above real pure-fat records; general Atwater9 is not an exact upper bound.
 // https://www.ars.usda.gov/ARSUserFiles/80400525/Data/SR/SR28/reports/sr28fg04.pdf#page=17
 export const UNIVERSAL_DENSITY_CEILING=910;
-export function preparedReferenceRefusal(name:string,food:FdcFood,portionText?:string|null):'as_packaged'|'as_eaten_unproved'|'density'|'whole_dish'|'unsupported_type'|'preparation'|null{
+type PreparedRefusal='as_packaged'|'as_eaten_unproved'|'density'|'whole_dish'|'unsupported_type'|'preparation'|null;
+export function preparedReferenceRefusal(name:string,food:FdcFood,portionText?:string|null):PreparedRefusal{
+ return preparedFoodRefusal(name,food,portionText,false);
+}
+export function preparedEstimateRefusal(name:string,food:FdcFood,portionText?:string|null):PreparedRefusal{
+ if(food.dataType!=='Estimate')return'unsupported_type';
+ return preparedFoodRefusal(name,food,portionText,true);
+}
+function preparedFoodRefusal(name:string,food:FdcFood,portionText:string|null|undefined,allowEstimate:boolean):PreparedRefusal{
  const energy=kcalPer100g(food);if(energy!==null&&energy>UNIVERSAL_DENSITY_CEILING)return'density';
  if(!asEatenTarget(name,portionText))return null;
  const state=[food.description,food.householdServingFullText,food.foodCategory].filter(Boolean).join(' ');
- if(!['Foundation','SR Legacy','Survey (FNDDS)','Branded'].includes(food.dataType))return'unsupported_type';
+ if(!['Foundation','SR Legacy','Survey (FNDDS)','Branded'].includes(food.dataType)&&!(allowEstimate&&food.dataType==='Estimate'))return'unsupported_type';
  // An ordinary classification does not certify preparation. Explicit raw/dry
  // records cannot price a cooked target, including seared/poached/rehydrated.
  if(referenceStateRefusal(name,state))return food.dataType==='Branded'?'as_packaged':'preparation';

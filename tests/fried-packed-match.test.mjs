@@ -21,7 +21,7 @@ async function run(mode){
   if(url.origin==='https://trace.invalid'){trace.push(body);return new Response(null,{status:201});}
   assert.equal(url.origin,'http://127.0.0.1:1','no live provider request');
   const schema=body.text.format.name,request=JSON.parse(body.input[0].content[0].text);
-  assert.equal(schema,'search_query','no eligible closest syrup candidate or chained estimate');
+  assert.ok(['search_query','nutrition_estimate'].includes(schema),'no eligible closest syrup candidate or composition');
   if(request.candidates)offered.push({schema,ids:request.candidates.map(food=>food.id)});
   const allowed=request.candidates?.some(food=>food.id===target);
   let answer;
@@ -38,15 +38,15 @@ async function run(mode){
   return{resolved,summary,offered,trace};
  }finally{globalThis.fetch=original;}
 }
-for(const mode of ['exact','closest'])test(`syrup-packed jackfruit never reaches the ${mode} chooser for fried cempedak; one closest path refuses incompatible syrup and leaves no number`,async()=>{
+for(const mode of ['exact','closest'])test(`syrup-packed jackfruit never reaches the ${mode} chooser for fried cempedak; incompatible syrup is refused and a disclosed model estimate prevents silent zero`,async()=>{
   const {resolved,summary,offered}=await run(mode);
   if(process.env.PACKED_REPRO_OUT)writeFileSync(process.env.PACKED_REPRO_OUT+'/'+mode+'.json',JSON.stringify({resolved,summary,offered},null,2));
   assert.ok(offered.length>0);
   assert.equal(offered.some(call=>call.ids.includes(target)),false,'syrup record must be refused before either choice');
-  // Planner07:27 keeps one eligible closest path; incompatible syrup still cannot enter it, and no estimate follows.
-  assert.equal(resolved.food,null);
-  assert.equal(resolved.unavailable.code,'no_match');
+  // PM Dec12 restores the bounded disclosed estimate after guarded refusal.
+  assert.equal(resolved.unavailable,null);
+  assert.equal(resolved.food.approximation.kind,'estimate');
   assert.equal(offered.some(call=>call.schema==='closest_food'),false);
-  assert.ok(!summary.includes('model estimate'));
-  assert.equal(scaleNutrition(resolved.food,100,resolved.unavailable).calories,null);
+  assert.match(summary,/model estimate/);
+  assert.equal(scaleNutrition(resolved.food,100,resolved.unavailable).calories,250);
 });

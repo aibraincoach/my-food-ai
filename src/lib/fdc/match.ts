@@ -1,3 +1,4 @@
+import {estimateFood} from './estimate';
 import{preparedReferenceRefusal,asEatenTarget}from'./prepared-reference';
 import {abortSignals} from '@/lib/cancellation';
 import {resolutionBudgetError} from "./resolution-budget";
@@ -107,6 +108,19 @@ export async function matchFood(name: string, caption: string, dependencies: Mat
   throw new Error("Unreachable match state.");
 }
 
+async function estimateAfterRefusal(name:string,caption:string,reason:string,signal:AbortSignal,portionText?:string|null):Promise<{food:FdcFood|null;unavailable:UnavailableReason|null}>{
+ try{
+  const food=await estimateFood(name,caption,signal,portionText);
+  return food?{food,unavailable:null}:{food:null,unavailable:{code:'not_food',detail:reason}};
+ }catch(error){
+  const rejected=error as {noEstimate?:boolean;reason?:'no_caffeine';foodCategory?:string};
+  if(!rejected?.noEstimate)throw error;
+  return {food:null,unavailable:rejected.reason==='no_caffeine'
+   ?{code:'no_caffeine',detail:'',foodCategory:rejected.foodCategory}
+   :{code:'no_estimate',detail:reason}};
+ }
+}
+
 // The food, or why there is none: the reason travels with the item (issue #575).
 export async function resolveFoodMatchDetailed(admin:SupabaseClient,name:string,caption="",signal:AbortSignal=nutritionResolutionBudget(),options:{approximate?:boolean;allowVolume?:boolean;portionText?:string|null;mealNames?:readonly string[];sourceSteps?:MextStep[]}={}):Promise<{food:FdcFood|null;unavailable:UnavailableReason|null;resolution?:NutritionResolution|null}>{
   try {
@@ -121,13 +135,13 @@ export async function resolveFoodMatchDetailed(admin:SupabaseClient,name:string,
     const closest=baseQuery?await closestGenericFood(admin,name,caption,baseQuery,signal,context):{food:null,reason:result.reason};
     if(closest.food&&closestReferenceEligible(name,closest.food,context))return {food:closest.food,unavailable:null};
     // The existing search_query mechanism proposes a distinct query, with one
-    // search left. No new schema or fabricated query; a repeat/null stops here.
+    // search left. A repeat/null ends searching and enters the bounded estimate.
     const refinement=await choose(name,caption,[],true,signal,baseQuery,1,closest.reason);
     const retryQuery=refinement.query?(refinement.query_food?requiredFoodSearchQuery(refinement.query,refinement.query_food):foodSearchQuery(refinement.query)):null;
-    if(!retryQuery||searched.has(foodSearchQuery(retryQuery).toLowerCase()))return {food:null,unavailable:{code:'no_match',detail:closest.reason}};
+    if(!retryQuery||searched.has(foodSearchQuery(retryQuery).toLowerCase()))return estimateAfterRefusal(name,caption,closest.reason,signal,options.portionText);
     const retry=await recordCall('fdc',{event:'food_resolution_retry',name,query:retryQuery,matcherVersion:FOOD_MATCH_VERSION},()=>matchFood(name,caption,{allowVolume:options.allowVolume,search,choose:(item,meal,foods,_again,query,remaining)=>choose(item,meal,foods,true,signal,query,remaining,closest.reason)},signal,context,{initialQuery:retryQuery,maxSearches:1,eligible:food=>isGenericReference(food)&&closestReferenceEligible(name,food,context)}),r=>({text:{source:r.food?'selected':'unavailable',reason:r.reason,searches:r.searches},fdcId:r.food?.fdcId??null}));
     if(retry.food)return {food:{...retry.food,approximation:{kind:'closest',basis:retry.food.description}},unavailable:null};
-    return {food:null,unavailable:{code:'no_match',detail:retry.reason}};
+    return estimateAfterRefusal(name,caption,retry.reason,signal,options.portionText);
   } catch(error) {
     if(signal.aborted)throw resolutionBudgetError();
     throw error;
