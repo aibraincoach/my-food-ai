@@ -159,3 +159,16 @@ test('rice cereal confections do not inherit a cooked-grain ceiling',()=>{
   assert.equal(preparedReferenceRefusal(name,food(name,911)),'density',name);
  }
 });
+
+
+test('concentrated targets retain packaged state instead of diluted soup nutrition',()=>{
+ for(const name of ['Concentrated soup','Soup concentrate','Condensed soup']){
+  assert.equal(preparedKind(name),null,name);
+  assert.equal(sameReferenceState(name,'Soup, prepared'),false,name);
+  assert.equal(sameReferenceState(name,'Soup, concentrated'),true,name);
+  assert.equal(closestReferenceEligible(name,food('Soup, prepared',60)),false,name);
+ }
+ assert.equal(sameReferenceState('Soup','Soup, concentrated'),false);
+ assert.equal(sameReferenceState('Soup','Soup, concentrated, reconstituted'),true);
+ assert.equal(sameReferenceState('Soup','Soup, concentrate, prepared with water'),true);
+});

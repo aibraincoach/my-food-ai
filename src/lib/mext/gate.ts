@@ -1,4 +1,4 @@
-import{preparedKind,PREPARED_DENSITY,UNIVERSAL_DENSITY_CEILING,asEatenTarget,referenceStateRefusal}from'../fdc/prepared-reference';
+import{preparedKind,PREPARED_DENSITY,UNIVERSAL_DENSITY_CEILING,asEatenTarget,referenceStateRefusal,sameReferenceState}from'../fdc/prepared-reference';
 import {energyFits,kcalPer100g} from '../fdc/nutrients';
 import {checkRecord,type FoodKind} from '../fdc/record-kind';
 import {excludedComponents} from '../fdc/exclusions';
@@ -22,6 +22,8 @@ export function groupKind(group:string):FoodKind|null {
 export function mextCandidateEligible(name:string,caption:string,food:MextRecord):boolean {
   if(food.identityStatus!=='joined'||!food.nameEn)return false;
   if(asEatenTarget(name)&&referenceStateRefusal(name,food.nameEn))return false;
+  // Explicit raw or packaged targets must retain their own reference state.
+  if(!asEatenTarget(name)&&!sameReferenceState(name,food.nameEn))return false;
   const energy={foodNutrients:Object.entries(food.nutrients).flatMap(([key,n])=>n.value===null?[]:[{nutrientId:Number(key),nutrientName:key,unitName:n.unitName,value:n.value}])};
   if(!energyFits(name,energy))return false;
   // Same edible-gram rejection fence applies to an existing localized reference.

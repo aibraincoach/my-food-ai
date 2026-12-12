@@ -31,3 +31,23 @@ test('instant miso powder and paste are never substituted for a prepared bowl of
  assert.deepEqual(instant.map(row=>row.food_number),['17049','17050']);
  for(const row of instant){const candidate=parseMextRecord(row);assert.equal(candidate.foodGroup,'17');assert.equal(mextCandidateEligible('miso soup','a prepared bowl',candidate),false);}
 });
+
+
+test('explicit raw and dry targets cannot select the official cooked rice reference',async()=>{
+ const {matchMext}=await import('../src/lib/mext/match.ts');
+ const cooked=food('01088');
+ const context={kind:'localized',locale:'ja',displayName:'精白米'};
+ for(const name of ['Raw rice','Uncooked rice','Dry rice']){
+  const rejected=await matchMext(name,'',context,{search:async()=>[cooked],choose:async()=>{throw Error('Cooked rice must not reach explicit raw/dry chooser');}});
+  assert.equal(rejected.food,null,name);
+  assert.equal(rejected.step.code,'mext_incompatible',name);
+ }
+ // Scripted state labels isolate the gate; these are not additional official records.
+ for(const [name,nameEn] of [['Raw rice','Rice, raw'],['Dry rice','Rice, dry'],['Cooked rice',cooked.nameEn]]){
+  const candidate={...cooked,nameEn};
+  const accepted=await matchMext(name,'',context,{search:async()=>[candidate],choose:async(_name,_caption,candidates)=>{
+   assert.equal(candidates.length,1);return{foodNumber:candidate.foodNumber,closest:false,reason:'Same explicit state'};
+  }});
+  assert.equal(accepted.food.foodNumber,candidate.foodNumber,name);
+ }
+});

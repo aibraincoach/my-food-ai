@@ -14,7 +14,7 @@ export const PREPARED_DENSITY={
  mixedDish:{ceiling:300,median:139,mad:21,count:514,categories:['3002','3004','3006','3506']},
 }as const;
 export type PreparedKind=keyof typeof PREPARED_DENSITY;
-const DRY_TARGET=/\b(raw|uncooked|dry|dried|dehydrated|powder(?:ed)?|concentrate|condensed|cake mix|batter mix|soup mix)\b/i;
+const DRY_TARGET=/\b(raw|uncooked|dry|dried|dehydrated|powder(?:ed)?|concentrat(?:e|ed)|condensed|cake mix|batter mix|soup mix)\b/i;
 const stripDryMethods=(text:string)=>text.replace(/\bdry[ -]+(?:heat|roast(?:ed)?|aged?)\b/gi,' ');
 const dryDishStyle=(text:string)=>{
  const primary=text.split(/\bwith\b/i)[0],head=primary.split(',')[0].trim();
@@ -111,6 +111,6 @@ export function sameReferenceState(name:string,state:string,portionText?:string|
   return !referenceStateRefusal(name,state)&&(rawProduce||asEatenTarget(state));
  }
  if(/\b(raw|uncooked)\b/i.test(name))return /\b(raw|uncooked)\b/i.test(material)&&!COOKED.test(material);
- if(dryTarget(name))return /\b(dry|dried|dehydrated|powder(?:ed)?|concentrate|condensed|cake mix|batter mix|soup mix)\b/i.test(material)&&!COOKED.test(material);
+ if(dryTarget(name))return /\b(dry|dried|dehydrated|powder(?:ed)?|concentrat(?:e|ed)|condensed|cake mix|batter mix|soup mix)\b/i.test(material)&&!COOKED.test(material);
  return true;
 }
