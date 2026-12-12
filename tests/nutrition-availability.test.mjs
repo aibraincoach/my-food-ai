@@ -66,7 +66,7 @@ test('caffeine kept only for named sources on drinks', () => {
 
 const { matchFood } = await import('../src/lib/fdc/match.ts');
 test('the matcher never offers squid nigiri a tuna record, however it is worded (#617)', async () => {
-  const record = (fdcId, description) => ({ fdcId, description, dataType: 'Survey (FNDDS)', foodNutrients: [{ nutrientId: 1008, value: 150 }] });
+  const record = (fdcId, description) => ({ fdcId, description, dataType: 'Survey (FNDDS)', foodNutrients: [{ nutrientId: 1008, unitName: 'KCAL', value: 150 }] });
   const offered = [];
   const result = await matchFood('squid nigiri', '', {
     search: async () => [record(1, 'Sushi roll, tuna'), record(2, 'Tuna, fresh, bluefin, raw'), record(3, 'Mollusks, squid, mixed species, cooked')],

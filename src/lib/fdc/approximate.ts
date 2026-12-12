@@ -5,15 +5,17 @@ import { energyFits, gramBasis, hasNutrition } from "./nutrients";
 import { createResponse, MetaApiError } from "@/lib/meta/client";
 import { recordCall } from "@/lib/trace/record";
 import { excludedComponents } from "./exclusions";
-import { itemProteinTerm, referenceProteinMismatch } from "./protein-reference";
-import { recordContradicts } from "./record-kind";
-import { blendFoodsPer100 } from "./nutrients";
+import { referenceProteinMismatch } from "./protein-reference";
+import { nameKinds,recordKind,recordContradicts } from "./record-kind";
+import {preparedKind,preparedReferenceRefusal,sameReferenceState}from'./prepared-reference';
+import type{PotContext}from'../nutrition/hot-pot';
 
 // Generic USDA record types only; Branded stays out so a manufacturer is never presented as a plain food.
 const GENERIC = new Set(["Foundation", "SR Legacy", "Survey (FNDDS)"]);
+export const isGenericReference=(food:Pick<FdcFood,'dataType'>):boolean=>GENERIC.has(food.dataType);
 const OUTPUT_TOKENS = [4096, 8192] as const;
 
-const CLOSEST_INSTRUCTIONS = `The exact preparation of a food is not in USDA data. Pick the ONE candidate that is the closest generic version of the target food, even if the cooking method or a seasoning differs (for example boiled pasta for a fried pasta snack). Prefer the plain food over a compound recipe. Reject a candidate that is a different kind of food (seafood, vegetable, dessert for a pasta, and so on) or that adds substantial ingredients the target does not have (cheese, meat, sauce). Return id null only when every candidate is a different kind of food. The reason must say how the chosen record differs from the target.`;
+const CLOSEST_INSTRUCTIONS = `The exact preparation of a food is not in USDA data. Pick the ONE candidate that is the closest generic version of the target food, only when it is the same kind of food and the same as-eaten state (cooked/prepared versus raw/dry), even if the cooking method or a seasoning differs (for example boiled pasta for a fried pasta snack). Prefer the plain food over a compound recipe. Reject a candidate that is a different kind of food (seafood, vegetable, dessert for a pasta, and so on) or that adds substantial ingredients the target does not have (cheese, meat, sauce). Return id null only when every candidate is a different kind of food. The reason must say how the chosen record differs from the target.`;
 
 async function choose(name: string, caption: string, found: FdcFood[], signal?: AbortSignal): Promise<{ id: number | null; reason: string }> {
   let result: Awaited<ReturnType<typeof createResponse>> | undefined;
@@ -35,31 +37,33 @@ async function choose(name: string, caption: string, found: FdcFood[], signal?: 
 
 // Searches the bare food noun among generic USDA records and accepts the closest one, labelled with its name.
 // A rejected reference retains its reason for the item and meal comment.
-export async function closestGenericFood(admin: SupabaseClient, name: string, caption: string, baseFood: string, signal?: AbortSignal): Promise<{food: FdcFood | null; reason: string}> {
+export async function closestGenericFood(admin: SupabaseClient, name: string, caption: string, baseFood: string, signal?: AbortSignal,context?:PotContext & {portionText?:string|null}): Promise<{food: FdcFood | null; reason: string}> {
   const result=await recordCall("fdc", { event: "food_approximation", name, query: baseFood }, async () => {
-    const found = (await searchFoods(admin, baseFood, signal)).filter(f => GENERIC.has(f.dataType) && gramBasis(f) && hasNutrition(f) && energyFits(name, f) && !excludedComponents(f.description, `${name} ${caption}`).length && !referenceProteinMismatch(name, f.description) && !recordContradicts(name, f)).slice(0, 30);
-    if (!found.length) return {food:null,reason:"No generic USDA record with nutrition was found for this food."};
+    const rejected=new Set<string>();
+    const found = (await searchFoods(admin, baseFood, signal)).filter(f => isGenericReference(f) && gramBasis(f) && hasNutrition(f) && energyFits(name, f) && !excludedComponents(f.description, `${name} ${caption}`).length && !referenceProteinMismatch(name, f.description) && (()=>{const refusal=closestReferenceRefusal(name,f,context);if(refusal)rejected.add(refusal);return refusal===null;})()).slice(0, 30);
+    if (!found.length) return {food:null,reason:`No eligible generic USDA reference: ${[...rejected].join('; ')||'no candidates'}`};
     const decision = await choose(name, caption, found, signal);
     if (decision.id === null) return {food:null,reason:decision.reason};
     const food = found.find(f => f.fdcId === decision.id);
     if (!food) throw new Error("Closest-food decision selected an ineligible candidate.");
+    // Validate the selected object again, not merely the offered candidate ids.
+    if(!closestReferenceEligible(name,food,context))return{food:null,reason:'Closest reference failed food/state/density checks.'};
     return {food:{ ...food, approximation: { kind: "closest" as const, basis: food.description } },reason:decision.reason};
   }, result => ({ text: { source: result.food ? "closest" : "unavailable", basis: result.food?.description ?? null, reason:result.reason }, fdcId: result.food?.fdcId ?? null }));
   return result;
 }
 
-// When a whole-dish NFS reference names the wrong topping protein, combine a
-// generic cooked rice with a protein-specific generic record.
-export async function composeRiceWithProtein(admin: SupabaseClient, name: string, caption: string, signal?: AbortSignal): Promise<{ food: FdcFood | null; reason: string }> {
-  const proteinTerm = itemProteinTerm(name);
-  if (!proteinTerm) return { food: null, reason: "No protein term to combine with rice." };
-  const eligible = (foods: FdcFood[]) => foods.filter(f => GENERIC.has(f.dataType) && gramBasis(f) && hasNutrition(f) && !excludedComponents(f.description, `${name} ${caption}`).length && !referenceProteinMismatch(name, f.description));
-  const proteins = eligible(await searchFoods(admin, proteinTerm, signal));
-  const rices = eligible(await searchFoods(admin, "rice cooked", signal));
-  if (!proteins.length || !rices.length) return { food: null, reason: "No rice and protein pair could be composed." };
-  const food = blendFoodsPer100([
-    { food: rices[0], share: 0.55 },
-    { food: proteins[0], share: 0.45 },
-  ], `Combined ${rices[0].description} with ${proteins[0].description} for ${name}.`);
-  return { food, reason: food.description };
+// Known kind contradictions are app fences; the unchanged closest chooser must
+// also judge semantic food identity where a culinary noun has no classifier.
+export function closestReferenceRefusal(name:string,food:FdcFood,context?:PotContext & {portionText?:string|null}):string|null{
+ const target=nameKinds(name),candidate=nameKinds(food.description),kind=recordKind(food.description,food.foodCategory);
+ if(kind)candidate.add(kind);
+ const sameKind=preparedKind(name)!==null||!target.size||!candidate.size||[...target].some(value=>candidate.has(value));
+ if(!sameKind)return'kind';
+ if(referenceProteinMismatch(name,food.description))return'protein';
+ if(excludedComponents(food.description,`${name} ${context?.caption??''}`).length)return'excluded-component';
+ const refusal=preparedReferenceRefusal(name,food,context?.portionText);if(refusal)return refusal;
+ if(!sameReferenceState(name,[food.description,food.householdServingFullText,food.foodCategory].filter(Boolean).join(' '),context?.portionText))return'state';
+ return recordContradicts(name,food,context)?'record-contradiction':null;
 }
+export function closestReferenceEligible(name:string,food:FdcFood,context?:PotContext & {portionText?:string|null}):boolean{return closestReferenceRefusal(name,food,context)===null;}
