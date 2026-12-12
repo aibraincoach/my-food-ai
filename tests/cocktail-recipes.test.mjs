@@ -12,5 +12,5 @@ test('katakana ト and ヤ stay in unknown drink names while hiragana conjunctio
   assert.deepEqual(cocktailFromCaption(caption),{kind:'unknown',name:caption});
   assert.equal(cocktailFromCaption(caption,true),null,'photo posts retain ordinary analysis');
  }
- for(const caption of ['ビールとカクテル','ワインやカクテル','ビール と カクテル','gin and tonic and fries'])assert.equal(cocktailFromCaption(caption),null,caption);
+ for(const caption of ['ビールとカクテル','ワインやカクテル','ビール と カクテル','からあげとカクテル','びーるとカクテル','わいんやカクテル','gin and tonic and fries'])assert.equal(cocktailFromCaption(caption),null,caption);
 });
