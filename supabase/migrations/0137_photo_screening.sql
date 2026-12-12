@@ -83,14 +83,41 @@ do $$declare columns text:='bucket_id,name,metadata';begin
   ||columns||' on storage.objects for each row execute function public.invalidate_photo_screen_object()';
 end $$;
 
+-- Receipts bind an owner response's actual original bytes to its generation.
+create table public.photo_screen_inspections (
+ id uuid primary key default gen_random_uuid(), actor_id uuid not null,
+ post_id uuid not null,media_id uuid not null,generation uuid not null,
+ source_sha256 text not null check(source_sha256 ~ '^[a-f0-9]{64}$'),
+ created_at timestamptz not null default clock_timestamp(),
+ expires_at timestamptz not null default(clock_timestamp()+interval '15 minutes'),
+ used_action text check(used_action in('release','remove')),
+ used_at timestamptz
+);
+create index photo_screen_inspections_expiry on public.photo_screen_inspections(expires_at);
+create table public.photo_screen_decisions (
+ id bigint generated always as identity primary key,actor_id uuid not null,
+ post_id uuid not null,media_id uuid not null,generation uuid not null,
+ source_sha256 text not null check(source_sha256 ~ '^[a-f0-9]{64}$'),
+ action text not null check(action in('release','remove')),verdict text not null,
+ inspection_id uuid not null unique,created_at timestamptz not null default clock_timestamp()
+);
+-- No cascading account/post keys: deletion must not erase the decision audit.
+create index photo_screen_decisions_post_action on public.photo_screen_decisions(post_id,action);
+alter table public.photo_screen_inspections enable row level security;
+alter table public.photo_screen_decisions enable row level security;
+revoke all on public.photo_screen_inspections,public.photo_screen_decisions from public,anon,authenticated,service_role;
+revoke all on sequence public.photo_screen_decisions_id_seq from public,anon,authenticated,service_role;
+grant select on public.photo_screen_inspections,public.photo_screen_decisions to service_role;
+
 -- An internal predicate: supplied actors are accepted only inside trusted
 -- audited read functions. It is not a client-callable supplied-identity RPC.
 create function public.photo_screen_allows(p_post uuid,p_actor uuid default null)
 returns boolean language sql stable security definer set search_path=public,pg_temp as $$
  select exists(select 1 from public.posts p where p.id=p_post and p.deleted_at is null
   and (p.user_id=p_actor or exists(select 1 from public.profiles a where a.id=p_actor and a.role='owner')
-   or not exists(select 1 from public.post_photo_screens s where s.post_id=p.id
-    and (s.source_sha256 is null or (s.verdict<>'none' and not s.released)))))
+   or (not exists(select 1 from public.photo_screen_decisions d where d.post_id=p.id and d.action='remove')
+    and not exists(select 1 from public.post_photo_screens s where s.post_id=p.id
+    and (s.source_sha256 is null or (s.verdict<>'none' and not s.released))))))
 $$;
 revoke all on function public.photo_screen_allows(uuid,uuid) from public,anon,authenticated,service_role;
 
@@ -332,6 +359,60 @@ returns jsonb language sql stable security definer set search_path=public,pg_tem
 $$;
 revoke all on function public.read_photo_screen(uuid,uuid,uuid) from public,anon,authenticated;
 grant execute on function public.read_photo_screen(uuid,uuid,uuid) to service_role;
+
+create function public.record_photo_inspection(p_actor uuid,p_post uuid,p_media uuid,p_generation uuid,p_sha256 text)
+returns uuid language plpgsql security definer set search_path=public,pg_temp as $$
+declare receipt uuid;
+begin
+ perform public.require_admin_actor(p_actor,true);
+ if p_sha256 is null or p_sha256!~'^[a-f0-9]{64}$'then raise exception 'Invalid inspection'using errcode='22023';end if;
+ perform 1 from public.posts where id=p_post and deleted_at is null for update;
+ if not found then return null;end if;
+ perform 1 from public.post_photo_screens s join public.post_media m on m.id=s.media_id and m.post_id=s.post_id
+  where s.post_id=p_post and s.media_id=p_media and s.generation=p_generation and m.kind='photo'for update of s;
+ if not found then return null;end if;
+ -- Bounded housekeeping; completed decision audit rows are never removed here.
+ delete from public.photo_screen_inspections where id in(
+  select id from public.photo_screen_inspections where expires_at<clock_timestamp()-interval '1 day'order by expires_at limit 100);
+ insert into public.photo_screen_inspections(actor_id,post_id,media_id,generation,source_sha256)
+ values(p_actor,p_post,p_media,p_generation,p_sha256)returning id into receipt;
+ return receipt;
+end $$;
+revoke all on function public.record_photo_inspection(uuid,uuid,uuid,uuid,text)from public,anon,authenticated;
+grant execute on function public.record_photo_inspection(uuid,uuid,uuid,uuid,text)to service_role;
+
+create function public.decide_photo_screen(p_actor uuid,p_post uuid,p_media uuid,p_inspection uuid,p_action text)
+returns boolean language plpgsql security definer set search_path=public,pg_temp as $$
+declare meal public.posts;screen public.post_photo_screens;receipt public.photo_screen_inspections;
+begin
+ perform public.require_admin_actor(p_actor,true);
+ if p_action is null or p_action not in('release','remove')then raise exception 'Invalid decision'using errcode='22023';end if;
+ select *into meal from public.posts where id=p_post for update;
+ if not found then return false;end if;
+ select *into screen from public.post_photo_screens where post_id=p_post and media_id=p_media for update;
+ if not found then return false;end if;
+ select *into receipt from public.photo_screen_inspections where id=p_inspection and actor_id=p_actor
+  and post_id=p_post and media_id=p_media and generation=screen.generation for update;
+ if not found then return false;end if;
+ if receipt.used_action is not null then return receipt.used_action=p_action;end if;
+ if receipt.expires_at<=clock_timestamp() or meal.deleted_at is not null then return false;end if;
+ -- A poster restoring their trash cannot reverse an owner's moderation removal.
+ if exists(select 1 from public.photo_screen_decisions where post_id=p_post and action='remove')then return false;end if;
+ if p_action='release'then
+  update public.post_photo_screens set released=true,source_sha256=receipt.source_sha256
+   where media_id=p_media and post_id=p_post and generation=receipt.generation;
+ else
+  -- Same locked soft-delete mutation as owner_remove_post_data's delete branch;
+  -- never impersonate the poster or purge storage through this decision path.
+  update public.posts set deleted_at=now()where id=p_post;
+ end if;
+ insert into public.photo_screen_decisions(actor_id,post_id,media_id,generation,source_sha256,action,verdict,inspection_id)
+ values(p_actor,p_post,p_media,receipt.generation,receipt.source_sha256,p_action,screen.verdict,receipt.id);
+ update public.photo_screen_inspections set used_action=p_action,used_at=clock_timestamp()where id=receipt.id;
+ return true;
+end $$;
+revoke all on function public.decide_photo_screen(uuid,uuid,uuid,uuid,text)from public,anon,authenticated;
+grant execute on function public.decide_photo_screen(uuid,uuid,uuid,uuid,text)to service_role;
 
 notify pgrst,'reload schema';
 commit;
