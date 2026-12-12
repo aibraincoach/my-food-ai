@@ -1,7 +1,7 @@
 # Code review
 
-RT: “We do not fucking defer reviews on their system.”
-Source: Dec 5 relay in /home/opc/pm/my-food-ai/decisions/2026-12-05-perplexity-review-rule.md.
+RT prohibits deferring the required Perplexity reviews.
+Source: Dec 5 relay in decisions/2026-12-05-perplexity-review-rule.md.
 
 Every code PR receives Perplexity review at its final pushed head through server
 Firefox over WebDriver BiDi, per RT’s Dec 5 07:40Z correction quoted in

@@ -153,13 +153,19 @@ Specific readbacks:
 |0054_unavailable_summary.sql|Unapplied: production still matches0052 function bodies|Previous PM explicitly reserved the scope decision for the owner; no subsequent ruling is recorded. Apply before the matching new-code deployment if retained|
 |0055_approximation_once.sql|Unapplied: all4 provenance-bearing nutrition rows currently repeat their labels|Historical reader-first activation; completed as recorded in the closeout above|
 
-The historical activation fenced old claim entrypoints and switched the database format barrier atomically. Packet #1368 A prepares0081 to remove that barrier after confirming compact activation; its apply and application deploy are engineering work under the PM’s current direction (see owner-process-rules.md#engineering-decisions). The obsolete activation/expansion scripts and write flag are retired. Current rollback restores compact enforcement before reverting the application; it does not expand owner rows. Historical review/audit records remain evidence, not executable runbooks.
-
-These source files/scripts are on the open #588 branch, not deployed main. Its final reviewed head is `223bf70eb7b682a1a06a7d6bdcf33c79b9d36212`. The final combined disposable gate passed45/45; that is not production application evidence. Deployment and migration application need their applicable authorization; this status document supplies none.
+The historical activation fenced old claim entrypoints and switched the database
+format barrier atomically. Any remaining 0081 barrier-removal work and matching
+application deployment are engineering decisions for the PM under RT's Nov 30
+ruling; they do not require RT's personal approval. See
+[engineering decisions](owner-process-rules.md#engineering-decisions). The old
+packet and branch references are historical, not current deployment instructions.
+Confirm current migration state before applying a reviewed rollout. Rollback
+restores compact enforcement before reverting the application; it does not
+expand owner rows. This documentation change applies no migration.
 
 ## Other historical material and data work
 
-`origin/card-best-effort` retains0015_card_best_effort.sql, from closed/unmerged PR133. Its complete_post_without_card function is absent from production and unused by current main. No open PR delivers it. This is abandoned branch material, not a migration backlog. A scan of all locally fetched origin branches found no other new migration filenames outside main except that file and Fleet15's0053–0055; the fresh open-PR inventory likewise finds migration changes only in #588.
+`origin/card-best-effort` retains0015_card_best_effort.sql, from closed/unmerged PR133. Its complete_post_without_card function is absent from production and unused by current main. No open PR delivers it. This is abandoned branch material, not a migration backlog. The branch and open-PR scan recorded here was a historical observation, not a current inventory.
 
 Fleet10's item-drink backfill was run and retained10 unresolved name-query candidates. The same broad read-only query now returns12 ready/nondeleted current items without an item-linked intake. Coffee/tea/cola-like names are not a drink classifier; existing sheet drinks and foods can match. This is unresolved classification/reconciliation work, not proof of12 missing drink records and not an unapplied schema migration. No backfill was rerun.
 

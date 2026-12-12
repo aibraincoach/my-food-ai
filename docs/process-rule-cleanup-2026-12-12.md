@@ -11,60 +11,60 @@ supply standing authority. Git history preserves the replaced text.
 | AGENTS.md | automatic long-run skip; extra written-confirmation gate; uncertainty means mandatory skip; probe/enforcement wording stronger than quoted owner rule | Superseded: Nov30 says long runs are the PM’s decision; Dec12 removes extra confirmation/automatic skip wording. |
 | CLAUDE.md | expired 2026-Nov fleet freezes and holds; Muse-only override; docs-review exemption; fallback ladder; named owner-order gates and role-access assumptions | Superseded: Dec5 requires Perplexity/Firefox; Dec7 forbids load-based stops; Dec12 removes unsupported restrictions. |
 | REVIEW_POLICY.md | expired Muse/Fleet14/Fleet15 overrides; AGY/Codex substitution ladder; fixed-model and model-family eligibility rules; deployment/memory/fresh-claim gates; mandatory batch/cap policy; owner Chrome/cookie relay; global cleanup requirement; docs no-review exemption | Superseded: Dec5 requires Perplexity/Firefox; Dec7 forbids load-based stops; Dec12 removes unsupported restrictions. |
-| docs/coder-contract.md | no new work within fleet; fixes only in later fleet; owner relay for defects; fixed report phrase; named-head PM merge order gate | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| docs/codex-review-procedure.md | replacement-route eligibility; non-OpenAI author exclusion; retry-count substitution; unsupported session-wide cleanup requirement | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
+| docs/coder-contract.md | no new work within fleet; fixes only in later fleet; owner relay for defects; fixed report phrase; named-head PM merge order gate | Removed the listed historical restriction under the Dec12 cleanup; current Dec5 review route and PM Dec12 baseline remain. No direct owner quote for this additional restriction was established. |
+| docs/codex-review-procedure.md | replacement-route eligibility; non-OpenAI author exclusion; retry-count substitution; unsupported session-wide cleanup requirement | Removed the listed historical restriction under the Dec12 cleanup; current Dec5 review route and PM Dec12 baseline remain. No direct owner quote for this additional restriction was established. |
 | docs/migrations.md | RT written database approval hold on old0081 packet | Superseded: Nov30 delegates production database decisions to PM; Dec12 order explicitly calls for releasing unsupported RT-approval holds. |
-| docs/planner-contract.md | RT-approved-plan gate; exact-head PM merge orders; ascending PR order; no stacking; legal-halts-only list; review substitution/non-OpenAI rule; first-item reviewer prohibition; no new defect work; delete every worktree/cache; no images or Playwright; limited test categories | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| docs/pm-contract.md | dispatch-only fenced blocks; 150-word limit; PM filesystem/GitHub ban; no second order in flight; plan review only after all code; extra dispatch/evaluation/named-head merge gates; handover publication restrictions | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
+| docs/planner-contract.md | RT-approved-plan gate; exact-head PM merge orders; ascending PR order; no stacking; legal-halts-only list; review substitution/non-OpenAI rule; first-item reviewer prohibition; no new defect work; delete every worktree/cache; no images or Playwright; limited test categories | Removed the listed historical restriction under the Dec12 cleanup; current Dec5 review route and PM Dec12 baseline remain. No direct owner quote for this additional restriction was established. |
+| docs/pm-contract.md | dispatch-only fenced blocks; 150-word limit; PM filesystem/GitHub ban; no second order in flight; plan review only after all code; extra dispatch/evaluation/named-head merge gates; handover publication restrictions | Removed the listed historical restriction under the Dec12 cleanup; current Dec5 review route and PM Dec12 baseline remain. No direct owner quote for this additional restriction was established. |
 | docs/pplx-review-procedure.md | expired Muse/Fleet14/Fleet15 overrides; AGY/Codex substitution ladder; fixed-model and model-family eligibility rules; deployment/memory/fresh-claim gates; mandatory batch/cap policy; owner Chrome/cookie relay; global cleanup requirement; docs no-review exemption | Superseded: Dec5 requires Perplexity/Firefox; Dec7 forbids load-based stops; Dec12 removes unsupported restrictions. |
 | docs/review.md | expired Muse/Fleet14/Fleet15 overrides; AGY/Codex substitution ladder; fixed-model and model-family eligibility rules; deployment/memory/fresh-claim gates; mandatory batch/cap policy; owner Chrome/cookie relay; global cleanup requirement; docs no-review exemption | Superseded: Dec5 requires Perplexity/Firefox; Dec7 forbids load-based stops; Dec12 removes unsupported restrictions. |
 | docs/testing.md | load/memory start gate; separate source-review-before-first-use gate | Superseded: Dec7 rule10 reduces concurrency instead of imposing a load/memory start gate; no exact owner words support the extra first-use review hold. |
-| pm-operational-rules.md | The backlog is current every time the owner looks | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | The backlog holds items only | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | "In flight" means the coder has it and it has not merged | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | An item for the owner is one action in numbered steps | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | The PM makes the PM's calls | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | A yes or no question gets "Yes." or "No." first | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | The PM never touches the repository or GitHub | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | What another agent needs goes in a prompt or the backlog Doc | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | One reply, one code block, one prompt, one recipient | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | An order is the problem in plain words | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | One order in flight, and it carries all the known work | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | New work reaches the coder only through the planner's sequence | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | An order names only what the PM can check | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | An order that reads GitHub state says what to do while the state is unsettled | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | A review order names its scope | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | A merge order names one PR and one full head SHA, after an evaluation the coder did not write | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | A merge prompt carries every PR that is ready | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | Each docs PR merges with its fleet | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | The PM's next action is the next prompt, in the same turn | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | The planner evaluates a run once, and the PM owns what comes back | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | Check a plan against both contracts and the clock before it reaches the coder | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | A fleet does not start without a stop time | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | An answer states its point in the first sentence and stops | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | A claim about the coder needs a coder report in hand | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | Hold the deployment facts, and read the documentation first | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | Never reorder a tool the owner has named | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | A handover is prose in the reply | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | Text the owner supplies for commit goes in byte for byte | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | A claim that a tool is out of quota needs a live attempt | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | A check that fails twice on the coder's own driver is reported, and the coder moves on | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | Checks are sized to the time available | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| pm-operational-rules.md | The reviewer reads the review documents first and follows them as written | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| skills/agy-review/SKILL.md | replacement-route eligibility; non-OpenAI author exclusion; retry-count substitution; unsupported session-wide cleanup requirement | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| skills/codex-review/SKILL.md | replacement-route eligibility; non-OpenAI author exclusion; retry-count substitution; unsupported session-wide cleanup requirement | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
-| skills/pm-handover/SKILL.md | fleet-specific docs branch/publication holds; no merge/review action from handover; fixed evidence/packaging gates and access roles | Removed under Dec12 unclear-origin instruction: this entry supplied a paraphrase/incident reference, not RT’s exact words. |
+| pm-operational-rules.md | The backlog is current every time the owner looks | No direct owner quote for mandatory same-turn Doc editing; removed the timing requirement, not the need for accurate status. |
+| pm-operational-rules.md | The backlog holds items only | No direct owner quote for this Doc-only taxonomy or deletion format; removed as a standing restriction. |
+| pm-operational-rules.md | "In flight" means the coder has it and it has not merged | Historical fleet definition; removed rather than applying it to the current queue lifecycle. |
+| pm-operational-rules.md | An item for the owner is one action in numbered steps | No direct owner quote for exactly one numbered action or screenshot-as-universal-proof; removed that format. |
+| pm-operational-rules.md | The PM makes the PM's calls | PM engineering authority retained under the direct Nov30 ruling; removed this broader seat-written formulation. |
+| pm-operational-rules.md | A yes or no question gets "Yes." or "No." first | No direct owner quote for mandatory first-word answer and binary plan format; removed. |
+| pm-operational-rules.md | The PM never touches the repository or GitHub | No direct owner quote establishing current PM access bans; removed the obsolete role assumption. |
+| pm-operational-rules.md | What another agent needs goes in a prompt or the backlog Doc | Historical copy-paste transport restriction; current durable queue is retained, not a ban on shared evidence. |
+| pm-operational-rules.md | One reply, one code block, one prompt, one recipient | No direct owner quote for one fenced block or recipient per reply; removed the fixed format. |
+| pm-operational-rules.md | An order is the problem in plain words | Nov30 PM engineering authority retained; removed commands/numbering/backstory prohibitions without a direct quote. |
+| pm-operational-rules.md | One order in flight, and it carries all the known work | No direct owner quote for silence while an order is active; removed the serialization and correction hold. |
+| pm-operational-rules.md | New work reaches the coder only through the planner's sequence | Team planner-to-builder loop retained; removed the extra backlog-first and merge-prompt content prohibitions. |
+| pm-operational-rules.md | An order names only what the PM can check | Truthful scoped evidence retained in review mechanics; no direct owner quote for the lookup/format bans. |
+| pm-operational-rules.md | An order that reads GitHub state says what to do while the state is unsettled | No direct owner quote for indefinite unsettled-state polling; removed mandatory polling. |
+| pm-operational-rules.md | A review order names its scope | Dec5 final-head code review retained; this docs PR explicitly reviewed by Dec12 order; removed blanket docs exemption. |
+| pm-operational-rules.md | A merge order names one PR and one full head SHA, after an evaluation the coder did not write | No direct RT Nov14 full-SHA quotation found; extra named-order gate removed per PM verdict point3; team loop retained. |
+| pm-operational-rules.md | A merge prompt carries every PR that is ready | No direct owner quote for ascending PR batching or stopping every later merge; removed batch/order restriction. |
+| pm-operational-rules.md | Each docs PR merges with its fleet | Expired fleet-specific docs window; removed rather than holding current docs for historical fleets. |
+| pm-operational-rules.md | The PM's next action is the next prompt, in the same turn | Team result/planner/PM loop retained; no direct owner quote for corrective-prompt-only turns or mandatory same-turn dispatch. |
+| pm-operational-rules.md | The planner evaluates a run once, and the PM owns what comes back | Nov2 changed-code fresh-review rule retained; removed blanket once-only evaluation and lookup bans. |
+| pm-operational-rules.md | Check a plan against both contracts and the clock before it reaches the coder | No direct owner quote for this contract checklist gate; removed it, keeping current owner instructions as authority. |
+| pm-operational-rules.md | A fleet does not start without a stop time | Nov30 delegates long runs to PM; no direct owner quote for mandatory fleet stop-time admission gate. |
+| pm-operational-rules.md | An answer states its point in the first sentence and stops | No direct owner quote for one-sentence reasoning or status-only-on-request; removed fixed communication limits. |
+| pm-operational-rules.md | A claim about the coder needs a coder report in hand | Honest evidence claims retained in review mechanics; removed the report-only source restriction, which excludes direct checks. |
+| pm-operational-rules.md | Hold the deployment facts, and read the documentation first | Current production/migration/deployment pointers restored in CLAUDE; removed report-only and order-only lookup restrictions. |
+| pm-operational-rules.md | Never reorder a tool the owner has named | Dec5 Perplexity and Firefox route retained; removed generic historical tool-order restriction beyond that sourced instruction. |
+| pm-operational-rules.md | A handover is prose in the reply | No direct owner quote for prose-only, no-file handover; retained useful packaging without publication prohibitions. |
+| pm-operational-rules.md | Text the owner supplies for commit goes in byte for byte | No direct owner quote for commit-first even when supplied text is wrong; removed blanket byte-for-byte commit mandate. |
+| pm-operational-rules.md | A claim that a tool is out of quota needs a live attempt | Current route repair used a live failure; removed unsupported same-day/owner-message format as standing policy. |
+| pm-operational-rules.md | A check that fails twice on the coder's own driver is reported, and the coder moves on | No direct owner quote for two-failure abandonment or twenty-minute cap; required checks still complete under current direction. |
+| pm-operational-rules.md | Checks are sized to the time available | Nov30 PM long-run authority retained; removed automatic substitution based solely on deadline. |
+| pm-operational-rules.md | The reviewer reads the review documents first and follows them as written | Dec5 Firefox/BiDi supersedes historical machine/model rules; current procedure describes actual owned-context cleanup. |
+| skills/agy-review/SKILL.md | replacement-route eligibility; non-OpenAI author exclusion; retry-count substitution; unsupported session-wide cleanup requirement | Removed the listed historical restriction under the Dec12 cleanup; current Dec5 review route and PM Dec12 baseline remain. No direct owner quote for this additional restriction was established. |
+| skills/codex-review/SKILL.md | replacement-route eligibility; non-OpenAI author exclusion; retry-count substitution; unsupported session-wide cleanup requirement | Removed the listed historical restriction under the Dec12 cleanup; current Dec5 review route and PM Dec12 baseline remain. No direct owner quote for this additional restriction was established. |
+| skills/pm-handover/SKILL.md | fleet-specific docs branch/publication holds; no merge/review action from handover; fixed evidence/packaging gates and access roles | Removed the listed historical restriction under the Dec12 cleanup; current Dec5 review route and PM Dec12 baseline remain. No direct owner quote for this additional restriction was established. |
 | skills/pplx-review/SKILL.md | expired Muse/Fleet14/Fleet15 overrides; AGY/Codex substitution ladder; fixed-model and model-family eligibility rules; deployment/memory/fresh-claim gates; mandatory batch/cap policy; owner Chrome/cookie relay; global cleanup requirement; docs no-review exemption | Superseded: Dec5 requires Perplexity/Firefox; Dec7 forbids load-based stops; Dec12 removes unsupported restrictions. |
-| docs/pm-contract.md; docs/planner-contract.md | Customer-contact prohibition paragraph | No exact RT quotation established in these paragraphs; Dec12 unclear-origin removal applies. This is not permission for customer contact. |
-| CLAUDE.md | Secret/branch hygiene and startup skills table | No exact RT quotation established for standing policy. Existing harness confidentiality instructions are unchanged; useful skill links restored. |
+| docs/pm-contract.md; docs/planner-contract.md | Customer-contact prohibition paragraph | Restored as a customer safety boundary by explicit PM verdict point1; centrally linked from PM/planner contracts, not attributed as a new owner process rule. |
+| CLAUDE.md | Secret/branch hygiene and startup skills table | Secret/branch/one-PR hygiene restored in CLAUDE under explicit PM verdict point2; useful skill links retained. |
 
 ## Kept owner words
 
-The complete kept quotations and source paths are in owner-process-rules.md:
+The kept excerpts and source filenames are in owner-process-rules.md:
 Dec12 owner-only authority; Dec5 Perplexity/nondeferral and Firefox/BiDi route;
 Dec7 fewer concurrent jobs, never zero; Nov30 long runs decided by PM and
 engineering/database decisions delegated to PM; Oct1 run-to-end plan; Nov2
-main-only refresh versus changed-code review. The quotations carry standing authority; descriptions identify their application
+main-only refresh versus changed-code review. The recorded owner instructions carry authority; descriptions identify their application
 and do not create an additional stop/wait/hold condition.
 
 This change modifies documentation only. Product access controls, local
@@ -75,12 +75,18 @@ Designer-only screen authority is kept: exact PM source wording and planner09:30
 
 ## Scope and review clarification
 
-The removed customer-contact paragraphs and secret/branch hygiene language are
-also included in this inventory: their former text had no verified exact RT
-quotation attached. Removing a repository paragraph is not authorization for
-customer contact or secret disclosure, and changes no higher-priority harness
-instructions or product access control. Cleanup in the actual verification
-runners remains intact; no shared resources were deleted by this docs PR.
+Customer contact protection and secret/branch/one-PR hygiene are restored as
+explicit PM-directed safety and engineering baselines. They are centrally stated
+in owner-process-rules.md and CLAUDE.md and linked from all three contracts.
+The team result and closure loop remains; the unsupported extra per-order
+full-SHA gate does not. Each of the 32 operational entries above was assessed
+separately against the Nov30 authority, Dec5 review, Nov2 refresh and current
+team-loop sources. The table records the distinction between a retained
+principle and an unsupported mandatory format, timing or admission condition.
+
+Cleanup code is unchanged. The current runner, memory scheduler and destructive
+maintenance cleanup were read; their behaviors and limitations are documented
+in pplx-review-procedure.md. No cleanup script was executed by this docs PR.
 
 The 0081 paragraph removes an obsolete RT-personal-approval hold, not the
 engineering task's current prerequisites. The Nov30 engineering/database ruling
@@ -91,3 +97,11 @@ The 174-review scheduling text describes the specific Dec12 task order, not a
 permanent project policy. Exact order: “Review them newest first, one at a time,
 alongside new work (never instead of it).” That PM order is recorded in the
 source path at the top of owner-process-rules.md.
+
+## Public documentation
+
+GitHub reports this repository public. Absolute server paths, internal endpoint
+addresses, the private designer artifact address and profane quotations were
+removed from these replacement policy documents. Source filenames and faithful
+short excerpts preserve provenance. Historical records are not rewritten.
+PM dispositions: orders/PM-1669-PROVENANCE-VERDICTS-2026-12-12.md.

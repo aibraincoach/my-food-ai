@@ -1,60 +1,55 @@
 # Owner process instructions
 
-RT is the project owner. RT's words and their recorded sources replace the former seat-written restrictions.
-Removed text remains in Git history.
+RT is the project owner. These excerpts identify recorded owner instructions;
+removed text remains in Git history. Source filenames refer to the team's
+records, rather than publishing private server locations.
 
 ## Authority
 
-> Unless it fucking comes from the owner and is stamped by me, it doesn't fucking exist.
-
-RT, Dec 12, /home/opc/pm/my-food-ai/orders/BUILDER-REMOVE-INVENTED-RULES-AND-PPLX-CATCHUP-2026-12-12.md.
-Also recorded in the Dec 5 second relay in
-/home/opc/pm/my-food-ai/decisions/2026-12-05-perplexity-review-rule.md.
+RT requires instructions to come from the owner and be stamped by him.
+Source: orders/BUILDER-REMOVE-INVENTED-RULES-AND-PPLX-CATCHUP-2026-12-12.md;
+also decisions/2026-12-05-perplexity-review-rule.md (second relay).
 
 ## Perplexity
 
-> We do not fucking defer reviews on their system.
+Every code PR receives Perplexity review on its final pushed head. RT's Dec 5
+instruction prohibits deferring those reviews. The Dec 12 documentation-cleanup
+PR also receives its own review under the explicit PM order.
 
-RT, Dec 5, /home/opc/pm/my-food-ai/decisions/2026-12-05-perplexity-review-rule.md.
+> use Firefox on your own machine.
 
-Every code PR receives Perplexity review on its final pushed head. The Dec 12
-documentation-cleanup PR also receives its own review, as explicitly ordered
-in the Dec 12 PM order cited above.
-
-> The primary route to fucking anything on the web is not Claude in Chrome ... It is called BiDi. It is called fucking "use Firefox on your own machine." Don't fucking steal from me.
-
-RT's Dec 5 07:40Z second relay, same source. The route here is server Firefox
-through WebDriver BiDi. [Procedure](pplx-review-procedure.md).
+RT, Dec 5 07:40Z second relay, decisions/2026-12-05-perplexity-review-rule.md.
+Use server Firefox through WebDriver BiDi: [procedure](pplx-review-procedure.md).
 
 ## Work under server load
 
 > server load never stops work. When the server is busy, the team runs fewer
 > jobs at once, never zero.
 
-RT, Dec 7, /home/opc/pm/my-food-ai/orders/RT-RULES-AUDIT-2026-12-07.md,
-also rule 10 of /home/opc/pm/my-food-ai/decisions/OWNER-RULINGS-2026-11-16.md.
+RT, Dec 7, orders/RT-RULES-AUDIT-2026-12-07.md;
+also rule 10 of decisions/OWNER-RULINGS-2026-11-16.md.
 
 ## Long runs
 
-> Long runs are the PM's decision, including the test run, but be very careful because we have a bot that is monitoring the system. And if you go too long or burn too much processor, memory, or whatever, we will fucking shut you down in a moment with a goddamn sledgehammer.
+> Long runs are the PM's decision, including the test run, but be very careful because we have a bot that is monitoring the system.
 
-RT, Nov 30 about 21:15 WIB, rule 7 of OWNER-RULINGS-2026-11-16.md above.
-The former extra owner-confirmation and automatic-skip wording is removed.
+RT, Nov 30 about 21:15 WIB, rule 7 of
+decisions/OWNER-RULINGS-2026-11-16.md. Repository wording that added an extra
+owner-confirmation and automatic-skip condition is removed. Instructions supplied
+directly to a running session retain their own precedence.
 
 ## Engineering decisions
 
-> GO AHEAD, WHY THE FUCK DOES AN OWNER NEED TO BE IN THIS?
-
-RT, Nov 30, /home/opc/pm/my-food-ai/decisions/OWNER-RULING-2026-11-30-engineering-and-database.md.
-That source records production database changes and engineering decisions
-as the PM's responsibility.
+RT delegates engineering and production database decisions to the PM; the owner
+is not the engineering approval step. Source:
+decisions/OWNER-RULING-2026-11-30-engineering-and-database.md.
 
 ## Plans
 
-> A plan should run all the way 100% to the end. All testing, all browser testing, all fucking AGY, all fucking everything happens at the very fucking end after all the fucking code is built.
+> A plan should run all the way 100% to the end.
 
-RT, Oct 1, quoted in the previous docs/planner-contract.md. The newer Dec 5
-Perplexity instruction supplies the current required review route.
+RT, Oct 1, quoted in the previous docs/planner-contract.md (available in Git
+history). The newer Dec 5 instruction supplies the required Perplexity route.
 
 ## Refreshes
 
@@ -62,14 +57,38 @@ Perplexity instruction supplies the current required review route.
 
 > a refresh with a code change needs a fresh review first
 
-RT's supplied Nov 2 backlog snapshot, quoted in the previous CLAUDE.md.
+RT's supplied Nov 2 backlog snapshot, quoted in the previous CLAUDE.md
+(available in Git history).
 
 ## Screen design
 
-> Designs come from the designer: https://claude.ai/artifact/GNYGHp3gZwiLCetTMb5bsB. Only the designer decides screens.
+> Only the designer decides screens.
 
-Source: /home/opc/pm/my-food-ai/CLAUDE.md:44–45, confirmed as RT's rule by
-the planner's Dec 12 09:30Z correction. Undrawn screens remain unpushed and
-unmerged; server and backend work continues. That correction supersedes the
-planner's 09:26Z drawing-gate release. The #1218 language question and Dec 15
-freeze remain with the PM's current direction, not an inferred release.
+Source: PM CLAUDE.md, confirmed as RT's rule by the planner's Dec 12 09:30Z
+correction. Undrawn screens remain unpushed and unmerged; server and backend
+work continues. This supersedes the planner's 09:26Z release. The #1218 language
+question and Dec 15 freeze remain with the PM's current direction.
+
+## Team result and closure loop
+
+> When the build is finished, the builder sends its result to the planner, not to the PM.
+
+> The PM closes an issue only when the planner's verdict says it is done
+
+Source: CLAUDE.local.md, “The loop”, steps 4 and 7. Required production checks
+also pass before closure. Every code PR receives final-head Perplexity review.
+No direct RT quotation for the former Nov 14 per-order full-SHA merge gate was
+found in the recorded sources; that extra line is removed under the PM's Dec 12
+provenance verdict, rather than presented as an owner quotation.
+
+## Safety boundaries and baseline hygiene
+
+The PM's Dec 12 provenance verdict restores these as safety and engineering
+baselines, not as newly attributed owner process rules:
+
+- Do not email, SMS, reset passwords, resend verification, send notifications or
+  sign up on a customer's behalf.
+- Never commit secrets; use .env.example for configuration examples.
+- Branch from origin/main; never commit directly on main. Use one PR per change.
+
+Source: orders/PM-1669-PROVENANCE-VERDICTS-2026-12-12.md, points 1–3.

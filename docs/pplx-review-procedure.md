@@ -3,11 +3,11 @@
 [Policy](../REVIEW_POLICY.md). [Owner quotes and sources](owner-process-rules.md#perplexity).
 
 The server Firefox's authenticated Perplexity session exposes WebDriver BiDi.
-The team endpoint is ws://127.0.0.1:9223/session.
+Set PPLX_BIDI_WS to the team Firefox WebDriver BiDi session endpoint.
 The public PR URL is the input; the head argument binds the receipt.
 
 ~~~bash
-PPLX_BIDI_WS=ws://127.0.0.1:9223/session node tools/pplx-review.mjs <PR-URL> <full-head-SHA> /absolute/output/review.txt
+node tools/pplx-review.mjs <PR-URL> <full-head-SHA> <output-file>
 ~~~
 
 The runner captures the answer and reports its exit status. Read the complete
@@ -36,3 +36,22 @@ replace Perplexity. Even an exit0 capture can be incomplete: inspect the answer.
 Record the actual request/answer identity; a picker label alone does not prove
 which model answered. A mismatch is reported honestly, without an invented
 project-wide model-family restriction.
+
+mem-guard reads available memory and load, logs its recommendation and reduces
+batch capacity to one under pressure or unreadable resource metrics. It does not
+refuse work for load. The batch runner rechecks capacity before submission and
+closes excess contexts owned by its current wave before continuing sequentially.
+
+The review runner closes its owned contexts on shutdown; an unconfirmed close
+sets a nonzero result. It attempts session.end, but currently suppresses that
+request's error, so exit 0 alone is not proof of a session-end acknowledgement.
+A ten-second hard-exit timer bounds a hung shutdown.
+
+scripts/cleanup.sh is a separate destructive maintenance command, not a mandatory
+review step. It terminates processes matching its temporary Firefox profile
+pattern and removes temporary profiles owned by the current user. For worktrees
+with its name prefix, it fetches main, skips dirty or unmerged trees, verifies the
+remote branch tip is merged, then removes the worktree and local/remote branch
+with a lease. Inspection/fetch/removal failures stop that cleanup command with
+exit 1; they do not create a project-wide work hold. Do not run it against an
+active owner browser or as a substitute for run-owned browser cleanup.
