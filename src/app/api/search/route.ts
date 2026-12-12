@@ -1,14 +1,19 @@
+import {abortSignals} from '@/lib/cancellation';
 import {NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase/server";
 import {searchPosts} from "@/lib/search/query";
 export async function GET(request:Request) {
-  const db=await createClient();const {data:{user}}=await db.auth.getUser();
+  const scope=abortSignals.scope([request.signal],5000);
+  try{
+  const db=await createClient(scope.signal);const {data:{user}}=await db.auth.getUser();
   if(!user) return NextResponse.json({message_code: "route_ac6a88b19530"},{status:401});
   const params=new URL(request.url).searchParams;
   const query=params.get("q")?.trim();
   const cookieZone=request.headers.get("cookie")?.split(";").map(value=>value.trim()).find(value=>value.startsWith("time-zone="))?.slice("time-zone=".length);
   const zone=params.get("tz")??cookieZone;
   if(!query||query.length>500) return NextResponse.json({message_code: "route_479b6763158f"},{status:400});
-  try{return NextResponse.json(await searchPosts(db,query,zone,user.id),{headers:{"Cache-Control":"private, no-store"}});}
+  return NextResponse.json(await searchPosts(db,query,zone,user.id,scope.signal),{headers:{"Cache-Control":"private, no-store"}});
+  }
   catch{return NextResponse.json({message_code: "route_5009b2086617"},{status:503});}
+  finally{scope.dispose();}
 }

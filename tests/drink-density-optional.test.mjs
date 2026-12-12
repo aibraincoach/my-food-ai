@@ -64,6 +64,7 @@ test('actual desktop search shows unavailable fluid rather than the aggregate ze
  const out={},jsx={jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})};let state=0;
  const code=ts.transpileModule(readFileSync('src/components/SearchBox.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
  new Function('require','exports',code)(name=>{
+  if(name==='@/lib/search/client')return{readMealSearch:async()=>{throw Error('Search effect not used by presentation fixture');}};
   if(name==='react')return{useState:value=>[state++===1?[post]:typeof value==='function'?value():value,()=>{}],useEffect(){},useCallback:fn=>fn,useRef:()=>({current:null})};
   if(name==='react/jsx-runtime')return jsx;
   if(name==='next-intl')return englishIntl;
