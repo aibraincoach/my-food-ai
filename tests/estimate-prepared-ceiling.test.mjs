@@ -47,19 +47,11 @@ test('a guarded-refusal retry then corrected estimate yields a disclosed585kcal6
  });
 });
 
-test('a model estimate with incompatible raw preparation is asked again once',async()=>{
- await scripted([150,150],async requests=>{
-  const food=await estimateFood('Smoked chicken','');assert.equal(food.approximation.basis,'Chicken, smoked');assert.equal(requests.length,2);
- },['Chicken, raw','Chicken, smoked']);
- await scripted([150],async requests=>{
-  await assert.rejects(()=>estimateFood('Smoked chicken',''),error=>error.noEstimate===true);assert.equal(requests.length,2);
- },['Chicken, raw']);
-});
-
-test('wrong-kind or wrong-protein estimate basis is refused and retried once',async()=>{
- for(const [name,basis] of [['Cooked rice','Soup, prepared'],['Chicken curry','Curry, beef, cooked']]){
-  await scripted([150],async requests=>{
-   await assert.rejects(()=>estimateFood(name,''),error=>error.noEstimate===true);assert.equal(requests.length,2);
+test('model estimate basis wording does not decide preparation or food identity',async()=>{
+ for(const [name,basis,energy] of [['grilled cheese sandwich','cheese sandwich',300],['Smoked chicken','Chicken',150],['Coffee','coffee',1]]){
+  await scripted([energy],async requests=>{
+   const food=await estimateFood(name,'');assert.equal(food.foodNutrients.find(n=>n.nutrientId===1008).value,energy);
+   assert.deepEqual(food.approximation,{kind:'estimate',basis});assert.equal(requests.length,1);
   },[basis]);
  }
 });

@@ -67,9 +67,11 @@ type PreparedRefusal='as_packaged'|'as_eaten_unproved'|'density'|'whole_dish'|'u
 export function preparedReferenceRefusal(name:string,food:FdcFood,portionText?:string|null):PreparedRefusal{
  return preparedFoodRefusal(name,food,portionText,false);
 }
-export function preparedEstimateRefusal(name:string,food:FdcFood,portionText?:string|null):PreparedRefusal{
+export function preparedEstimateRefusal(name:string,food:FdcFood,_portionText?:string|null):PreparedRefusal{
  if(food.dataType!=='Estimate')return'unsupported_type';
- return preparedFoodRefusal(name,food,portionText,true);
+ // The estimate prompt defines as-eaten state; basis is disclosure, not a record.
+ const energy=kcalPer100g(food),kind=preparedKind(name);
+ return energy===null||energy>(kind?PREPARED_DENSITY[kind].ceiling:UNIVERSAL_DENSITY_CEILING)?'density':null;
 }
 function preparedFoodRefusal(name:string,food:FdcFood,portionText:string|null|undefined,allowEstimate:boolean):PreparedRefusal{
  const energy=kcalPer100g(food);if(energy===null||energy>UNIVERSAL_DENSITY_CEILING)return'density';

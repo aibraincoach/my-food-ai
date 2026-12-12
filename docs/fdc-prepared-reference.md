@@ -81,10 +81,12 @@ queries do not trigger another search. That final search uses the same closest
 eligibility gates and cannot start another closest/composition chain.
 
 If no reference passes, the existing model estimate follows, with the existing
-model-estimate note. Its basis must agree with the food kind, preparation,
-protein and exclusions; the same cohort and universal energy checks apply.
-These constrain the description and energy plausibility; they do not
-independently verify the model’s nutrient values.
+model-estimate note. The prompt defines its nutrition as per 100 g as eaten.
+Its free-text basis is disclosure, not a database record: missing preparation
+words or different basis wording do not reject the estimate. The target food
+still chooses the cohort energy ceiling, and the universal energy check applies.
+These are plausibility checks, not independent verification of model nutrients.
+USDA records retain all their identity and candidate-owned preparation checks.
 Zero-energy food is refused under the existing energyFits rule. A missing or
 implausible estimate is asked for again once. Numbers are never clipped. Two
 completed estimate attempts may use up to four transport calls because the

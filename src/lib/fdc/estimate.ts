@@ -1,8 +1,5 @@
 import {energyFits} from './nutrients';
-import {recordContradicts} from './record-kind';
-import {referenceProteinMismatch} from './protein-reference';
-import {excludedComponents} from './exclusions';
-import {preparedKind,PREPARED_DENSITY,UNIVERSAL_DENSITY_CEILING,sameReferenceState,preparedEstimateRefusal} from './prepared-reference';
+import {preparedKind,PREPARED_DENSITY,UNIVERSAL_DENSITY_CEILING,preparedEstimateRefusal} from './prepared-reference';
 import {resolutionBudgetError} from "./resolution-budget";
 import type { FdcFood } from "./client";
 import { createResponse, MetaApiError } from "@/lib/meta/client";
@@ -30,7 +27,7 @@ export async function estimateFood(name: string, caption: string, signal?: Abort
     for (const maxOutputTokens of OUTPUT_TOKENS) {
       if (signal?.aborted) throw resolutionBudgetError();
       result = await createResponse({ model: "muse-spark-1.3", reasoning: { effort: "low" }, instructions: ESTIMATE_INSTRUCTIONS,
-        input: [{ role: "user", content: [{ type: "input_text", text: JSON.stringify({ name, caption, maximum_kcal_per_100g:ceiling,...(estimateAttempt?{rejected_reason:"The previous estimate had incompatible food or preparation, or implausible energy. Describe the same as-eaten food and preparation in basis and return energy within the stated limit."}:{}) }) }] }],
+        input: [{ role: "user", content: [{ type: "input_text", text: JSON.stringify({ name, caption, maximum_kcal_per_100g:ceiling,...(estimateAttempt?{rejected_reason:"The previous estimate had implausible energy. Return nutrition for the requested food as eaten, with energy within the stated limit."}:{}) }) }] }],
         text: { format: { type: "json_schema", name: "nutrition_estimate", strict: true, schema: SCHEMA } },
         max_output_tokens: maxOutputTokens }, { signal });
       if (result.status !== "incomplete" || result.refusal) break;
@@ -48,13 +45,9 @@ export async function estimateFood(name: string, caption: string, signal?: Abort
       throw Object.assign(new MetaApiError(502,"Nutrition estimate had no usable numbers."),{noEstimate:true});
     }
     const estimateReference:FdcFood={fdcId:0,dataType:'Estimate',description:parsed.basis,foodNutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:parsed.calories}]};
-    if(!energyFits(name,estimateReference)||preparedEstimateRefusal(name,estimateReference,portionText)||!sameReferenceState(name,parsed.basis,portionText)||recordContradicts(name,{description:parsed.basis})||referenceProteinMismatch(name,parsed.basis)||excludedComponents(parsed.basis,`${name} ${caption}`).length){
+    if(!energyFits(name,estimateReference)||preparedEstimateRefusal(name,estimateReference,portionText)){
       if(estimateAttempt===0)continue;
-      throw Object.assign(new MetaApiError(502,'Nutrition estimate did not match the food kind and preparation.'),{noEstimate:true});
-    }
-    if(typeof parsed.calories==='number'&&Number.isFinite(parsed.calories)&&(parsed.calories<0||parsed.calories>ceiling)){
-      if(estimateAttempt===0)continue;
-      throw Object.assign(new MetaApiError(502,'Nutrition estimate exceeded the prepared-food energy ceiling.'),{noEstimate:true});
+      throw Object.assign(new MetaApiError(502,'Nutrition estimate had implausible energy.'),{noEstimate:true});
     }
     if (![within(parsed.calories, UNIVERSAL_DENSITY_CEILING), within(parsed.protein_g, 100), within(parsed.carbs_g, 100), within(parsed.fat_g, 100), within(parsed.fibre_g, 100), within(parsed.sugar_g, 100), within(parsed.sodium_mg, 40000)].every(Boolean)) throw new MetaApiError(502, "Nutrition estimate was out of range.");
     if ((parsed.drink === 'coffee' || parsed.drink === 'tea') &&
