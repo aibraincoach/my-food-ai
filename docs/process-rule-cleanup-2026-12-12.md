@@ -62,7 +62,7 @@ supply standing authority. Git history preserves the replaced text.
 
 | File | Clause | Disposition |
 |---|---|---|
-| AGENTS.md | Shared lock, nice19, CPU affinity, one worker, run cleanup | Removed duplicate startup wording, not the operating constraints: docs/testing.md retains the actual runner controls. This is not a release of resource accounting or cleanup. |
+| AGENTS.md | Shared lock, nice19, CPU affinity, one worker, run cleanup | Retained in AGENTS.md as general shared-server operating constraints, with detailed runner controls in docs/testing.md; not a resource-accounting or cleanup release. |
 | AGENTS.md | After a killed job, reduce parallelism and never repeat the same launch unchanged | Attributed to RT #1550 in the old startup text. Retained operational intent through Dec7 rule10: reduce parallelism under pressure; investigate the kill and change the failing launch before repeating it. No automatic work stop is introduced. |
 | REVIEW_POLICY.md; docs/review.md; skills/pplx-review/SKILL.md | Receipt binding, Real/Not real/Cannot tell triage, fix real findings before merge | Retained in docs/review.md and linked from policy; removing duplicated formats does not waive triage or fixes. |
 | Same review documents | Mandatory final Real findings count line and one pass per head | Removed rigid output format and one-attempt wording; existing completed receipts are reconciled before resubmission, and failed automation can be repaired. Changed heads are reviewed. |
@@ -118,3 +118,10 @@ addresses, the private designer artifact address and profane quotations were
 removed from these replacement policy documents. Source filenames and faithful
 short excerpts preserve provenance. Historical records are not rewritten.
 PM dispositions: orders/PM-1669-PROVENANCE-VERDICTS-2026-12-12.md.
+
+The non-restrictive handover evidence, reconciliation, commit/package, CRC,
+entry-set/hash verification and manifest steps are retained in the handover
+skill. Only fleet/publication/waiting restrictions are removed. Optional AGY
+commands remain in docs/agy-review-procedure.md, including run-agy-pr.sh and
+manual agy-review.mjs flags; its skill links there. Transient PR1669 merge
+authorization is recorded in the PR description, not standing owner instructions.

@@ -150,7 +150,7 @@ Specific readbacks:
 | File | Current state | Required order |
 |---|---|---|
 |0053_estimate_reader_rollout.sql|Unapplied: format table, normalizer/trigger and versioned claim overload absent|Apply reviewed preparation before deploying #588; existing readers continue to receive legacy format|
-|0054_unavailable_summary.sql|Unapplied: production still matches0052 function bodies|Previous PM explicitly reserved the scope decision for the owner; no subsequent ruling is recorded. Apply before the matching new-code deployment if retained|
+|0054_unavailable_summary.sql|Unapplied: production still matches0052 function bodies|Historical owner reservation is superseded by RT’s Nov30 PM database authority; PM decides any remaining scope and matching deployment|
 |0055_approximation_once.sql|Unapplied: all4 provenance-bearing nutrition rows currently repeat their labels|Historical reader-first activation; completed as recorded in the closeout above|
 
 The historical activation fenced old claim entrypoints and switched the database

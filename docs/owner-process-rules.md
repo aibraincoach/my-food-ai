@@ -97,8 +97,7 @@ Source: orders/PM-1669-PROVENANCE-VERDICTS-2026-12-12.md, points 1–3.
 
 The builder merges work within the PM's current authorized scope after final-head
 Perplexity and correction of real findings; the builder then sends the result to
-the planner. The PM's Dec 12 finish order explicitly authorizes PR1669's merge
-once the new-head answer no longer requests changes. The Nov2 refresh exemption
+the planner. The Nov2 refresh exemption
 removes the need for a new order only when the refresh adds no code of its own.
 This describes the team loop and current PM direction, not a new named-SHA gate.
 
