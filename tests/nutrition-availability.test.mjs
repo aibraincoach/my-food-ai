@@ -6,8 +6,6 @@ process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://trace.invalid';
 process.env.SUPABASE_SECRET_KEY = 'offline-trace';
 
 const { nutritionUnavailable } = await import('../src/lib/nutrition/available.ts');
-const { certifiedPriorNutrition } = await import('../src/lib/pipeline/prior-version.ts');
-const { FOOD_MATCH_VERSION } = await import('../src/lib/fdc/version.ts');
 
 test('nutritionUnavailable flags any missing macro', () => {
   assert.equal(nutritionUnavailable({ calories: 1, protein_g: 1, carbs_g: 1, fat_g: 1 }), false);
@@ -15,12 +13,7 @@ test('nutritionUnavailable flags any missing macro', () => {
   assert.equal(nutritionUnavailable({ calories: 1, protein_g: null, carbs_g: 1, fat_g: 1 }), true);
 });
 
-test('certified prior nutrition rejects unavailable macros', () => {
-  const ok = { source_ref:'7',resolution:{source:'selected',name:'Rice',reference:'7',matcherVersion:FOOD_MATCH_VERSION}, calories: 10, protein_g: 1, carbs_g: 1, fat_g: 1 };
-  const bad = { source_ref:'7',resolution:{source:'selected',name:'Rice',reference:'7',matcherVersion:FOOD_MATCH_VERSION}, calories: 10, protein_g: null, carbs_g: 1, fat_g: 1 };
-  assert.equal(certifiedPriorNutrition([ok]), true);
-  assert.equal(certifiedPriorNutrition([bad]), false);
-});
+
 
 const { referenceProteinMismatch } = await import('../src/lib/fdc/protein-reference.ts');
 test('squid nigiri never matches tuna-topped sushi reference', () => {

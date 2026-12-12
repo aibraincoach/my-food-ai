@@ -9,7 +9,7 @@ function handler({photos=true}={}){
  const prior={hint:'Historical identity hints only: Spaghetti',named:{postId:'old',regions:[],captionOnly:[{portionGrams:100}]},nutrition:[{calories:157}]};
  const modules={
   '@/lib/intake/cocktail-recipes':{cocktailFromCaption:()=>null},'@/lib/pipeline/cocktail':{},'@/lib/push/send':{},
-  '@/lib/pipeline/prior':{findPrior:async()=>prior},'@/lib/pipeline/prior-version':{certifiedPriorNutrition:()=>true},
+  '@/lib/pipeline/prior':{findPrior:async()=>prior},
   '@/lib/pipeline/analyze':{analyzePost:async(...args)=>{calls.analysis.push(args);return named;}},
   '@/lib/worker/errors':{ioError:()=>Error('fixture')},
   '@/lib/pipeline/persist':{persistAnalysis:async(...args)=>calls.persist.push(args),refreshOperatorSavedMeal:async()=>{}}

@@ -3,8 +3,6 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {importRows} from '../scripts/lib/mext-import.mjs';
 import {readMextFood,searchMextFoods} from '../src/lib/mext/client.ts';
-import {priorNutritionTrusted} from '../src/lib/pipeline/prior-nutrition.ts';
-import {selectedResolution} from '../src/lib/nutrition/resolution.ts';
 const rows=importRows(JSON.parse(readFileSync(new URL('./fixtures/mext-source-sample.json',import.meta.url),'utf8')),{});
 const rice=rows.find(row=>row.food_number==='01088');
 const query=result=>({eq(){return this;},abortSignal(){return this;},maybeSingle:async()=>result});
@@ -25,13 +23,4 @@ test('a failed MEXT read throws its I/O error and writes a MEXT error trace with
   await assert.rejects(searchMextFoods({rpc:()=>({then:resolve=>resolve({data:null,error,status:503})})},'精白米','cooked rice'),value=>value.status===503&&value.cause===error);
   assert.equal(calls.length,1);const trace=calls[0];assert.equal(trace.kind,'mext');assert.equal(trace.reference_ref,null);assert.equal(trace.fdc_id,null);assert.ok(trace.error);assert.equal(trace.host,'postgres');
  }finally{globalThis.fetch=oldFetch;if(oldUrl===undefined)delete process.env.NEXT_PUBLIC_SUPABASE_URL;else process.env.NEXT_PUBLIC_SUPABASE_URL=oldUrl;if(oldKey===undefined)delete process.env.SUPABASE_SECRET_KEY;else process.env.SUPABASE_SECRET_KEY=oldKey;}
-});
-test('prior MEXT trust uses durable exact-reference resolution, independent of trace retention',()=>{
- const nutrition={calories:null,protein_g:2,carbs_g:30,fat_g:0,source_ref:'mext:01088',resolution:selectedResolution('Rice','mext:01088'),micronutrients:[{nutrientId:1008,value:null,basis:'portion',marker:'trace'}]};
- const item={name:'Rice',item_nutrition:[nutrition]};
- assert.equal(priorNutritionTrusted([item]),true);
- for(const reference of ['mext:1088','1088','01088',null])assert.equal(priorNutritionTrusted([{...item,item_nutrition:[{...nutrition,resolution:{...nutrition.resolution,reference}}]}]),false);
- assert.equal(priorNutritionTrusted([{...item,item_nutrition:[{...nutrition,resolution:null}]}]),false);
- assert.equal(priorNutritionTrusted([{...item,item_nutrition:[{...nutrition,resolution:{...nutrition.resolution,matcherVersion:'old'}}]}]),false);
- assert.equal(priorNutritionTrusted([{...item,item_nutrition:[{...nutrition,micronutrients:[]}]}]),false);
 });
