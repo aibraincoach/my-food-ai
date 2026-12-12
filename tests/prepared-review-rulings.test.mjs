@@ -62,6 +62,17 @@ test('ingredient and condiment product nouns do not inherit a cooked-dish ceilin
  }
  for(const [name,kind] of [['Rice soup','soup'],['Cooked rice','cookedGrain'],['Cooked rice cereal','cookedGrain'],['Beef stew','mixedDish']])assert.equal(preparedKind(name),kind,name);
 });
+test('sauce accompaniments and post-comma cooking qualifiers retain dish cohorts',()=>{
+ for(const [name,kind,description] of [
+  ['Rice in tomato sauce','cookedGrain','Rice, cooked, in tomato sauce'],
+  ['Beef stew in tomato sauce','mixedDish','Beef stew, cooked, in tomato sauce'],
+  ['Rice cereal, cooked','cookedGrain','Rice cereal, cooked'],
+ ]){
+  assert.equal(preparedKind(name),kind,name);
+  assert.equal(preparedReferenceRefusal(name,food(description,300)),null,name);
+  assert.equal(preparedReferenceRefusal(name,food(description,301)),'density',name);
+ }
+});
 test('brewed coffee and tea carry their own preparation evidence',()=>{
  for(const name of ['Coffee','Tea']){
   assert.equal(preparedReferenceRefusal(name,food(name+', brewed',1,'Branded')),null,name);

@@ -27,8 +27,8 @@ export function preparedKind(name:string):PreparedKind|null{
  if(dryTarget(name))return null;
  const primary=primaryName(name);
  // Product nouns describe ingredients/condiments rather than cooked grain dishes.
- const productHead=primary.split(',')[0].trim();
- if(/\b(flours?|bran(?: oil)?|oils?|sauces?|stew meat)\s*$/i.test(productHead)||(/\bcereals?\s*$/i.test(productHead)&&!COOKED.test(productHead)))return null;
+ const productHead=primary.split(/\b(?:in|with)\b|,/i)[0].trim();
+ if(/\b(flours?|bran(?: oil)?|oils?|sauces?|stew meat)\s*$/i.test(productHead)||(/\bcereals?\s*$/i.test(productHead)&&!COOKED.test(primary)))return null;
  // Snack forms do not inherit the cooked-grain fence from an ingredient word.
  if(SNACK_FORM.test(primary))return null;
  if(/\b(soup|laksa|ramen|pho|soto|broth|chowder)\b/i.test(primary))return'soup';
