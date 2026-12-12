@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {readFileSync} from 'node:fs';import vm from 'node:vm';import ts from 'typescript';
-import {inspectOriginalPhoto} from '../src/lib/admin/photo-inspection.ts';
+import {inspectOriginalPhoto,readOrdinaryAdminPhoto} from '../src/lib/admin/photo-inspection.ts';
 import {readPhotoDecision} from '../src/lib/admin/photo-decision-body.ts';
 import * as adminApi from '../src/lib/admin/api.ts';
 import * as projection from '../src/lib/admin/content-projection.ts';
@@ -53,4 +53,33 @@ for(const mode of ['receipt','legacy','denied'])test('original photo route priva
  assert.equal(result.headers.get('X-MFA-Photo-Generation'),mode==='receipt'?generation:null);
  assert.equal(result.headers.get('X-MFA-Photo-SHA256'),mode==='receipt'?digest:null);
  if(mode!=='denied'){assert.equal(result.headers.get('content-type'),'image/jpeg');assert.deepEqual(new Uint8Array(await result.arrayBuffer()),Uint8Array.of(1,2,3));}
+});
+
+for(const mode of ['safe','mismatched-source','post-read-hold','post-read-role','post-read-path','legacy','poster'])test('ordinary admin original bytes '+mode,async()=>{
+ const raw=Uint8Array.of(1,2,3),digest=createHash('sha256').update(raw).digest('hex');let read=false,loads=0,checks=0;
+ const db={from(table){const q={select(){return q;},eq(){return q;},async maybeSingle(){
+  if(table==='profiles')return{data:{role:mode==='post-read-role'&&read?'user':'admin'},error:null};
+  assert.equal(table,'post_media');return{data:{storage_path:mode==='post-read-path'&&read?path.replace('0.jpg','1.jpg'):path,posts:{user_id:mode==='poster'?actor:poster}},error:null};
+ }};return q;},async rpc(name,args){assert.equal(name,'read_photo_screen');assert.equal(args.p_actor,actor);checks++;
+ return{data:mode==='post-read-hold'&&read?null:mode==='legacy'?{mode:'legacy'}:mode==='poster'?{mode:'inspect',generation,sha256:null}:{mode:'screened',generation,sha256:digest},error:null};}};
+ const actualPath=mode==='poster'?`${actor}/${post}/0.jpg`:path;
+ // Poster fixture uses its own authored path, just as the actual joined row does.
+ if(mode==='poster'){const from=db.from.bind(db);db.from=table=>{const q=from(table);const single=q.maybeSingle;q.maybeSingle=async()=>{const result=await single();if(table==='post_media')result.data.storage_path=actualPath;return result;};return q;};}
+ const run=()=>readOrdinaryAdminPhoto(db,actor,post,media,actualPath,async()=>{loads++;read=true;return{bytes:mode==='mismatched-source'?Uint8Array.of(9,9,9):raw,type:'image/jpeg'};});
+ if(['safe','legacy','poster'].includes(mode)){const result=await run();assert.deepEqual(result.bytes,raw);assert.equal(result.inspection,null);assert.equal(checks,2);}
+ else await assert.rejects(run());
+ assert.equal(loads,1);
+});
+const contentSource=ts.transpileModule(readFileSync('src/lib/admin/content.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+for(const mode of ['safe','mismatched-source','post-read-hold'])test('actual readAdminPhoto ordinary-admin branch '+mode,async()=>{
+ let downloaded=false,audits=0;const original=Uint8Array.of(1,2,3),digest=createHash('sha256').update(original).digest('hex');
+ const db={from(table){const q={select(){return q;},eq(){return q;},async maybeSingle(){return{data:table==='profiles'?{role:'admin'}:{storage_path:path,posts:{user_id:poster}},error:null};}};return q;},async rpc(name){
+  if(name==='admin_read_photo'){audits++;return{data:{storage_path:path},error:null};}
+  assert.equal(name,'read_photo_screen');return{data:mode==='post-read-hold'&&downloaded?null:{mode:'screened',generation,sha256:digest},error:null};
+ }};
+ const exports={},modules={'server-only':{},'./page-audit':{},'next/navigation':{notFound(){throw Error('Unavailable');}},'next-intl/server':{},'./console':{},'./owner':{requireOwner:async()=>({user:{id:actor},role:'admin'})},'@/lib/supabase/admin':{createAdminClient:()=>db},'@/lib/posts/feed-cursor':{},'@/lib/posts/comment-message':{},'@/i18n/nutrition':{},'@/lib/media/store/supabase-server':{serviceMediaStore:()=>({get:async()=>{downloaded=true;return{data:new Response(mode==='mismatched-source'?Uint8Array.of(9,9,9):original,{headers:{'content-type':'image/jpeg'}}),error:null};}})},'@/lib/media/photo-limits':{MAX_ORIGINAL_PHOTO_BYTES:20*1024*1024},'./photo-inspection':{inspectOriginalPhoto,readOrdinaryAdminPhoto},'./content-projection':projection};
+ vm.runInNewContext(contentSource,{exports,Uint8Array,process:{env:{SUPABASE_SECRET_KEY:'offline-fixture',NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:1'}},require:name=>{assert.ok(name in modules,name);return modules[name];}});
+ const run=()=>exports.readAdminPhoto(post,media,new AbortController().signal);
+ if(mode==='safe'){const result=await run();assert.deepEqual(result.bytes,original);assert.equal(result.inspection,null);}else await assert.rejects(run());
+ assert.equal(audits,1,'Revalidation must not duplicate the audited photo open');assert.equal(downloaded,true);
 });
