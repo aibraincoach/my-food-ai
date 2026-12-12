@@ -315,9 +315,6 @@
     "scanned_product": "スキャンした商品",
     "dismiss_scanned_product": "スキャンした商品を閉じる",
     "camera_unavailable": "カメラを使用できません",
-    "looking_for_a_barcode": "バーコードを探しています…",
-    "choose_a_photo_containing_a_barcode": "バーコードが写っている写真を選択してください。",
-    "hold_the_code_steady_in_the_frame": "枠内にコードを合わせて動かさないでください",
     "looking_it_up": "検索中…",
     "we_couldn_t_read_a_barcode_from": "この写真からバーコードを読み取れませんでした。",
     "your_photo_is_kept": "写真はそのまま保持されます。",
@@ -328,7 +325,7 @@
     "scanned_pack": "スキャンしたパッケージ",
     "photograph_the_nutrition_label": "栄養成分表示を撮影",
     "try_the_code_again": "コードを再スキャン",
-    "the_camera_could_not_be_opened_choose": "カメラを起動できませんでした。フォトライブラリから写真を選択してください。",
+    "the_camera_could_not_be_opened_choose": "The camera could not be opened. Choose a photo containing a barcode.",
     "photo": "写真",
     "found": "見つかりました",
     "correct": "修正",
@@ -524,7 +521,8 @@
     "decoderLoadFailed": "スキャナーを読み込めませんでした。写真をもう一度選択してください。",
     "cameraChoiceTemporary": "このカメラの選択は、アプリを再読み込みすると失われます。",
     "startingMicrophone": "マイクを起動しています…",
-    "microphoneLevel": "マイクの音量"
+    "microphoneLevel": "マイクの音量",
+    "looking_for_a_barcode": "Looking for a barcode…"
   },
   "feed": {
     "publicAudienceNotice": "食事は全員に公開されます。公開範囲は共有画面で変更できます。",

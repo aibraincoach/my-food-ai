@@ -352,8 +352,6 @@ export const FAILURE_MESSAGE_NAMESPACES = {
   "dismiss_scanned_product": "capture",
   "camera_unavailable": "capture",
   "looking_for_a_barcode": "capture",
-  "choose_a_photo_containing_a_barcode": "capture",
-  "hold_the_code_steady_in_the_frame": "capture",
   "looking_it_up": "capture",
   "we_couldn_t_read_a_barcode_from": "capture",
   "your_photo_is_kept": "capture",
