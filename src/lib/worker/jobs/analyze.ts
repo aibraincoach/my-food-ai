@@ -6,7 +6,6 @@ import type { JobHandler } from "@/lib/worker/handlers";
 import { analyzePost } from "@/lib/pipeline/analyze";
 import { ioError } from "@/lib/worker/errors";
 import { persistAnalysis, markReady, refreshOperatorSavedMeal } from "@/lib/pipeline/persist";
-import { certifiedPriorNutrition } from "@/lib/pipeline/prior-version";
 
 const analyze: JobHandler = async (admin, job) => {
   if (!job.post_id) throw new Error("analyze: job has no post.");
@@ -24,10 +23,9 @@ const analyze: JobHandler = async (admin, job) => {
   // in doubt, so it takes neither a hint nor a copy from an earlier meal; that meal may be wrong too.
   const cocktail=cocktailFromCaption(post.caption,(photos?.length??0)>0);
   const prior = cocktail||(photoCount??0)>1||"operator" in job.payload?null:await findPrior(admin,job.post_id);
-  const reusable = prior?.named && certifiedPriorNutrition(prior.nutrition) ? prior : null;
-  const named = cocktail?cocktailNamedPost(job.post_id,post.user_id,cocktail):reusable?.named ?? await analyzePost(admin, job.post_id, prior?.hint,job.id);
+  const named = cocktail?cocktailNamedPost(job.post_id,post.user_id,cocktail):await analyzePost(admin, job.post_id, prior?.hint,job.id);
   named.hasNotEaten=hasNotEaten;
-  await persistAnalysis(admin, named, named.labelNutrition?[named.labelNutrition]:reusable?.nutrition, job.id);
+  await persistAnalysis(admin, named, named.labelNutrition?[named.labelNutrition]:undefined, job.id);
   await refreshOperatorSavedMeal(admin, job);
   if (named.needsInput && !named.questionShown) await sendPostPush(admin, job.post_id, named.needsInput.question);
   else await queueRemainder();
