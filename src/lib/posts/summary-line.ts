@@ -32,7 +32,7 @@ export function summaryLine(post: PostPresentation, t: NutritionTranslator, loca
     if(drinks.some(row=>row.kind==='alcohol')){
       // Feed items retain water only; hydration owns the consumed alcohol amount.
       const g=drink?.kind==='alcohol'?drink.alcoholG??null:sumRecordedAlcohol(drinks.filter(row=>row.kind==='alcohol').map(row=>row.alcoholG??null));
-      return withCaffeine(t('summaryAlcohol',{known:g!==null&&g>0?'yes':'no',grams:g===null?'':number(g),drinks:g===null?'':new Intl.NumberFormat(locale,{minimumFractionDigits:1,maximumFractionDigits:1,useGrouping:false}).format(g/14),calories:energy}));
+      return withCaffeine(t('summaryAlcohol',{known:g!==null&&Number.isFinite(g)?'yes':'no',grams:g===null?'':number(g),drinks:g===null?'':new Intl.NumberFormat(locale,{minimumFractionDigits:1,maximumFractionDigits:1,useGrouping:false}).format(g/14),calories:energy}));
     }
     return withCaffeine(t('summaryItemDrinks',{multiple:drinks.length>1?'yes':'no',count:number(drinks.length),ml:drinks.some(row=>row.kind!=='alcohol'&&row.ml===null)?t('unavailable'):number(drankMl),hasCaffeine:!caffeineUnknown&&caffeineMg>0?'yes':'no',caffeine:number(caffeineMg),calories:energy}));
   }

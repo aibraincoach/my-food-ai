@@ -1,3 +1,4 @@
+import * as daySummary from '../src/lib/intake/day-summary.ts';
 import * as drinkReferences from '../src/lib/intake/drink-references.ts';
 import * as nutritionTotals from '../src/lib/nutrition/totals.ts';
 import * as cancellationModule from '../src/lib/cancellation.ts';
@@ -22,6 +23,7 @@ function component(file,locale,dependencies={},states={}) {
   'next-intl':{useLocale:()=>locale,useTranslations:namespace=>createTranslator({locale,messages,namespace})},
   '@/i18n/format':format,
   '@/lib/intake/intake':intake,
+  '@/lib/intake/day-summary':daySummary,
   '@/lib/intake/drink-references':drinkReferences,
   '@/components/ui/Icon':{Icon:'icon'},
   ...dependencies,
@@ -78,3 +80,19 @@ for(const locale of ['en','ja']) {
   assert.equal(leaves.some(text=>/\b0 mg\b|\b95 mg\b/.test(text)),false);
  });
 }
+
+for(const locale of ['en','ja'])test('actual IntakeSheet day line renders known-zero alcohol and keeps invalid amounts unknown: '+locale,()=>{
+ const dependencies={
+  '@/i18n/display-error':{DisplayError:Error},'@/i18n/failure-messages':{useFailureMessages:()=>key=>key},
+  '@/lib/posts/capture-failure':{CaptureFailureError:Error,captureFailureText:()=>''},
+  '@/components/ui/Sheet':{Sheet:'sheet'},'@/components/ui/Field':{Field:'field'},'@/components/ui/Button':{Button:'button'},
+  '@/lib/posts/upload-manager':{uploadManager:{}},'@/lib/intake/tea-references':tea,
+  '@/components/VoiceButton':{default:'voice',useVoiceActivity:()=>({active:false,activeRef:{current:false},onActiveChange(){}})},
+ };
+ for(const amount of [14,0,null,NaN]){
+  const known=amount!==null&&Number.isFinite(amount),rows=[{kind:'alcohol',amount,alcoholG:amount,ml:150,caffeineMg:0}];
+  const render=component('src/components/IntakeSheet.tsx',locale,dependencies,{2:rows});
+  const line=textLeaves(render({embedded:true})).find(text=>text.startsWith(locale==='en'?'Today:':'今日：'));
+  assert.equal(line,locale==='en'?'Today: 0 ml · 0 mg caffeine'+(known?` · ${amount} g alcohol`:' · alcohol unavailable'):'今日：0 ml · カフェイン 0 mg'+(known?` · アルコール ${amount} g`:' · アルコール量は不明'));
+ }
+});
