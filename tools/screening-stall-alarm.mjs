@@ -30,26 +30,29 @@ export function notify(kind, line, { dryRun = false, spawn = spawnSync, now = Da
   return failed;
 }
 
-/** 0 clear, 2 stalled, 1 the check itself is broken. A delivery failure never lowers 2. */
+/** 0 clear, 2 stalled, 1 the check itself is broken. Delivery never changes the code. */
 export function main(argv, { read, spawn, now, out = console.log, err = console.error } = {}) {
   const dryRun = argv.length === 1 && argv[0] === '--dry-run';
+  if (argv.length && !dryRun) { err('Expected no argument or --dry-run'); return 1; }
   const deliver = (kind, line) => {
-    for (const seat of notify(kind, line, { dryRun, spawn, now, out })) err(`Photo screening ${kind} alarm delivery failed for ${seat}`);
+    try {
+      for (const seat of notify(kind, line, { dryRun, spawn, now, out })) err(`Photo screening ${kind} alarm delivery failed for ${seat}`);
+    } catch {
+      err(`Photo screening ${kind} alarm delivery failed`);
+    }
   };
+  let line, code;
   try {
-    if (argv.length && !dryRun) throw Object.assign(new Error('Expected no argument or --dry-run'), { usage: true });
-    let line;
-    const code = run({ ...(dryRun ? { read: () => fixture } : read ? { read } : {}), write: result => { line = result; } });
-    out(line);
-    if (code === 2) deliver('stall', line);
-    return code;
+    code = run({ ...(dryRun ? { read: () => fixture } : read ? { read } : {}), write: result => { line = result; } });
   } catch (error) {
-    if (error.usage) { err(error.message); return 1; }
-    const line = `Photo screening check failed · ${safeMessage(error)}`;
-    err(line);
+    line = `Photo screening check failed · ${safeMessage(error)}`;
+    try { err(line); } catch {}
     deliver('broken', line);
     return 1;
   }
+  try { out(line); } catch {}
+  if (code === 2) deliver('stall', line);
+  return code;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

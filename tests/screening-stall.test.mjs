@@ -96,3 +96,12 @@ test('a rejected argument exits 1 and queues nothing',()=>{
 test('a negative age fails closed',()=>{
  assert.throws(()=>assess({pending:1,stale:0,oldestSeconds:-5,failed:0}),/Invalid screening aggregate/);
 });
+
+test('a throw while delivering never lowers 2 or raises a broken alert',()=>{
+ const {err,io}=quiet(),spawn=()=>{throw Error('spawn exploded')};
+ assert.equal(main([],{read:()=>stalled,spawn,now,...io}),2);
+ assert.deepEqual(err,['Photo screening stall alarm delivery failed']);
+ const q=quiet();
+ assert.equal(main([],{read:()=>{throw Error('x')},spawn,now,...q.io}),1);
+ assert.deepEqual(q.err,['Photo screening check failed · Unexpected error','Photo screening broken alarm delivery failed']);
+});
