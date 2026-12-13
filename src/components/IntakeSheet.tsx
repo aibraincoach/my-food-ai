@@ -25,6 +25,7 @@ type Posted = { id: string; label: string; expires: number };
 // Mounted once alongside capture. The fan and this sheet meet through open-entry.
 /** Drawn in Round 55 for a tea post in progress; not a word. */
 const TEA_POSTING_MARK="…";
+const TEA_TILE=DRINK_TILES.findIndex(tile=>tile.id==='tea-black');
 export default function IntakeSheet({ embedded = false, onClose }: { initialKind?: "water" | "caffeine"; embedded?: boolean; onClose?: () => void } = {}) {
  const tf=useFailureMessages();
  const t=useTranslations('postMenu'),tc=useTranslations('card'),locale=useLocale() as Locale;
@@ -95,7 +96,6 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
       close();
     } catch (reason) { setError(reason instanceof CaptureFailureError ? captureFailureText(reason.failure,tf)! : reason instanceof DisplayError ? reason.message : t('drinkSaveFailed')); }
   };
-  const TEA_TILE=DRINK_TILES.findIndex(tile=>tile.id==='tea-black');
   const chosenTeaMl=teaMl??usualMl[TEA_TILE];
   // One post at a time from the tea panel; a failure keeps the chosen tea and size.
   const postTea=async()=>{
@@ -161,17 +161,17 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
     {sizeTile === TEA_TILE && <div id="drink-tile-sizes" className="flex flex-col gap-2">
       <div role="group" aria-label={t('chooseTea')} className="flex flex-wrap gap-2">
         <p className="w-full text-detail">{t('chooseTea')}</p>
-        {Object.values(TEA_REFERENCES).map(tea=><button key={tea.id} type="button" disabled={busy||teaPosting||voice.active} aria-pressed={teaId===tea.id} onClick={()=>setTeaId(tea.id)} className="min-h-tap rounded-field border border-line px-3 py-2 text-detail aria-pressed:bg-field aria-pressed:font-semibold">{t(tea.messageKey)}</button>)}
+        {Object.values(TEA_REFERENCES).map(tea=><button key={tea.id} type="button" disabled={busy||teaPosting||voice.active} aria-pressed={teaId===tea.id} onClick={()=>{setTeaId(tea.id);setError("");}} className="min-h-tap rounded-field border border-line px-3 py-2 text-detail aria-pressed:bg-field aria-pressed:font-semibold">{t(tea.messageKey)}</button>)}
       </div>
       <div role="group" aria-label={t('drinkSizes',{name:tileName(TEA_TILE)})} className="flex flex-wrap gap-2">
-        {TILE_SIZES[TEA_TILE].map(size => <button key={size.ml} type="button" disabled={busy||teaPosting||voice.active} aria-pressed={chosenTeaMl===size.ml} onClick={() => { held.current = false; setTeaMl(size.ml); }} className="min-h-tap rounded-field border border-line px-3 py-2 text-detail aria-pressed:bg-field aria-pressed:font-semibold">
+        {TILE_SIZES[TEA_TILE].map(size => <button key={size.ml} type="button" disabled={busy||teaPosting||voice.active} aria-pressed={chosenTeaMl===size.ml} onClick={() => { setTeaMl(size.ml); setError(""); }} className="min-h-tap rounded-field border border-line px-3 py-2 text-detail aria-pressed:bg-field aria-pressed:font-semibold">
           {sizeName(TEA_TILE,size.ml)} · {formatNumber(locale,size.ml,{useGrouping:false})} ml
         </button>)}
       </div>
       <p className="text-detail tabular-nums" aria-live="polite">{tc('caffeineDetail',{amount:formatNumber(locale,Math.round(teaCaffeine(teaId,chosenTeaMl)),{useGrouping:false})})}</p>
       <p className="text-[12px] text-muted">{tc('sourceLead',{sources:tc('sourceUsda')})}</p>
       {error && <p role="alert" className="text-detail text-muted">{error}</p>}
-      <Button type="button" disabled={busy||teaPosting||voice.active} aria-busy={teaPosting||undefined} onClick={()=>{void postTea();}}>{teaPosting?TEA_POSTING_MARK:t('postDrink')}</Button>
+      <Button type="button" disabled={busy||teaPosting||voice.active} aria-busy={teaPosting||undefined} aria-label={teaPosting?t('posting'):undefined} onClick={()=>{void postTea();}}>{teaPosting?TEA_POSTING_MARK:t('postDrink')}</Button>
     </div>}
     <p className="-mt-1 text-[12px] text-muted">{t('drinkTapHint')}</p>
     <form onSubmit={event => { event.preventDefault(); void postCaption(); }} className="flex flex-col gap-2">

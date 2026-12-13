@@ -12,11 +12,11 @@ import * as intake from '../src/lib/intake/intake.ts';
 import * as tea from '../src/lib/intake/tea-references.ts';
 
 const jsx=(type,props)=>({type,props});
-function component(file,locale,dependencies={},states={}) {
+function component(file,locale,dependencies={},states={},sets=[]) {
  const messages=JSON.parse(fs.readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8'));
  let cursor=0;
  const modules={
-  react:{useEffect(){},useRef:value=>({current:value}),useSyncExternalStore:()=>390,useState:value=>{const index=cursor++;return[index in states?states[index]:typeof value==='function'?value():value,()=>{}]}},
+  react:{useEffect(){},useRef:value=>({current:value}),useSyncExternalStore:()=>390,useState:value=>{const index=cursor++;return[index in states?states[index]:typeof value==='function'?value():value,next=>{sets.push([index,next]);}]}},
   'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},
   'next-intl':{useLocale:()=>locale,useTranslations:namespace=>createTranslator({locale,messages,namespace})},
   '@/i18n/format':format,
@@ -49,10 +49,11 @@ const dependencies={
  '@/components/VoiceButton':{default:'voice',useVoiceActivity:()=>({active:false,activeRef:{current:false},onActiveChange(){}})},
 };
 const TEA=intake.DRINK_TILES.findIndex(tile=>tile.id==='tea-black');
+test('the drink tiles include black tea, the tile the tea panel opens from',()=>{assert.ok(TEA>=0);});
 function nodes(node,out=[]){if(!node||typeof node!=='object')return out;if(Array.isArray(node)){node.forEach(n=>nodes(n,out));return out;}out.push(node);nodes(node.props?.children,out);return out;}
 const text=node=>textLeaves(node).join('');
-function panel(locale,states){
- const render=component('src/components/IntakeSheet.tsx',locale,dependencies,{12:TEA,...states});
+function panel(locale,states,sets){
+ const render=component('src/components/IntakeSheet.tsx',locale,dependencies,{12:TEA,...states},sets);
  return nodes(render({embedded:true}));
 }
 for(const locale of ['en','ja']){
@@ -86,7 +87,19 @@ for(const locale of ['en','ja']){
   const all=panel(locale,{11:'tea-green',14:true});
   const post=all.find(n=>n.type==='button'&&n.props['aria-busy']);
   assert.equal(text(post),'…');assert.equal(post.props.disabled,true);
+  assert.equal(post.props['aria-label'],m.postMenu.posting,'the drawn mark has a spoken name');
   for(const chip of all.filter(n=>n.type==='button'&&'aria-pressed' in n.props))assert.equal(chip.props.disabled,true);
+ });
+ test(locale+': choosing another tea or size clears a stale drink error',()=>{
+  const sets=[];
+  const all=panel(locale,{4:m.postMenu.drinkSaveFailed,11:'tea-black'},sets);
+  const chip=all.find(n=>n.type==='button'&&'aria-pressed' in n.props&&text(n)===m.postMenu.teaGreen);
+  chip.props.onClick();
+  assert.deepEqual(sets.filter(([index])=>index===4),[[4,'']],'tea chip clears the error');
+  sets.length=0;
+  const sizes=nodes(all.find(n=>n.props?.['aria-label']===m.postMenu.drinkSizes.replace('{name}',m.postMenu.drinkTea))).filter(n=>n.type==='button');
+  sizes[0].props.onClick();
+  assert.deepEqual(sets.filter(([index])=>index===4),[[4,'']],'size clears the error');
  });
  test(locale+': a failed post keeps the chosen tea and size and shows the drink error in the panel',()=>{
   const all=panel(locale,{4:m.postMenu.drinkSaveFailed,11:'tea-oolong',13:intake.TILE_SIZES[TEA][1].ml});
@@ -103,7 +116,7 @@ test('a failed tea post does not close the sheet: postTile closes only after suc
  assert.match(source,/const postTea=async\(\)=>\{[\s\S]*?try\{await postTile\(TEA_TILE,chosenTeaMl\);\}finally\{setTeaPosting\(false\);\}/);
 });
 test('reopening the sheet resets to Black tea at the usual size until the PM rules on remembering (review T1)',()=>{
- const listeners={};const sets={};let cursor=0;let snapshot;
+ const listeners={};const sets={};let cursor=0;
  const messages=JSON.parse(fs.readFileSync(new URL('../messages/en.json',import.meta.url),'utf8'));
  const modules={
   react:{useEffect(fn){fn();},useRef:value=>({current:value}),useSyncExternalStore:()=>390,useState:value=>{const index=cursor++;const initial=typeof value==='function'?value():value;return[initial,next=>{(sets[index]??=[]).push(next);}]}},
