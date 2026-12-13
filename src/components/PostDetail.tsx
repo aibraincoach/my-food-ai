@@ -1,3 +1,4 @@
+import AnonymousMealResult from '@/components/social/AnonymousMealResult';
 import {abortSignals} from '@/lib/cancellation';
 import {getTranslations} from 'next-intl/server';
 import {randomUUID} from 'node:crypto';
@@ -42,6 +43,7 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
    <DetailAttribution identification={detail.identification}/>
   </OutlineOverlay>
   {!desktopModal&&thread}
+  {detail.post.user_id===userId&&detail.post.status==='ready'&&<Suspense fallback={null}><AnonymousMealResult key={id} ownerId={userId}/></Suspense>}
  </div><Suspense fallback={null}><SecondaryStream token={token} value={secondary}/></Suspense></DetailSecondaryProvider></DetailRefreshOwner>;
 }
 
