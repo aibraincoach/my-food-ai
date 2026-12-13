@@ -133,3 +133,15 @@ for(const verb of ['飲んで','食べて','摂取して'])test('progressive pol
  const caption='Hot pot. スープを100g飲みました';
  for(const suffix of ['いません','いませんでした'])assert.equal(countSharedItem('broth',{caption,names:['Broth'],corrections:['スープを100g'+verb+suffix]}),false);
 });
+
+test('Japanese hot-pot spellings recognize the meal without mistaking sauce bottles or cookware for dinner',()=>{
+ const names=['Broth','Shabu sauce'];
+ for(const caption of ['お鍋を食べた。','ｼｬﾌﾞｼｬﾌﾞ。','鍋料理を食べた。']){
+  assert.equal(excludeSharedItem('Broth',{caption,names}),true,caption);
+  assert.equal(excludeSharedItem('Broth',{caption:caption+'ｽｰﾌﾟを飲んだ',names}),false,caption);
+  assert.equal(excludeSharedItem('Shabu sauce',{caption:caption+'ﾀﾚを20g食べた',names}),false,caption);
+ }
+ for(const caption of ['お鍋のタレの瓶','お鍋用ポン酢の瓶','ｼｬﾌﾞｼｬﾌﾞ用ﾀﾚの瓶','土鍋を買った']){
+  assert.equal(excludeSharedItem('Shabu sauce',{caption,names}),false,caption);
+ }
+});
