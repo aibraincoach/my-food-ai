@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import {run} from '../tools/screening-stall.mjs';
+import {assess,readCounts,run} from '../tools/screening-stall.mjs';
+import {main} from '../tools/screening-stall-alarm.mjs';
 
 test('clear and recent-only screening are exit 0',()=>{
  for(const counts of [{pending:0,stale:0,oldestSeconds:null,failed:0},{pending:1,stale:0,oldestSeconds:600,failed:0}]){
@@ -37,8 +38,6 @@ test('a stalled dry run describes both queue deliveries and exits 2', () => {
   assert.ok(notices.every(notice => notice.priority === 'urgent' && notice.body.startsWith(summary)));
 });
 
-import {main} from '../tools/screening-stall-alarm.mjs';
-import {assess,readCounts} from '../tools/screening-stall.mjs';
 
 const stalled={pending:1,stale:1,oldestSeconds:601,failed:0};
 // A fake rig: `show` answers from the set of existing ids, `create` succeeds unless told to fail.
@@ -100,8 +99,22 @@ test('a negative age fails closed',()=>{
 test('a throw while delivering never lowers 2 or raises a broken alert',()=>{
  const {err,io}=quiet(),spawn=()=>{throw Error('spawn exploded')};
  assert.equal(main([],{read:()=>stalled,spawn,now,...io}),2);
- assert.deepEqual(err,['Photo screening stall alarm delivery failed']);
+ assert.deepEqual(err,['Photo screening stall alarm delivery failed for build-builder','Photo screening stall alarm delivery failed for intake-lead']);
  const q=quiet();
  assert.equal(main([],{read:()=>{throw Error('x')},spawn,now,...q.io}),1);
- assert.deepEqual(q.err,['Photo screening check failed · Unexpected error','Photo screening broken alarm delivery failed']);
+ assert.deepEqual(q.err,['Photo screening check failed · Unexpected error','Photo screening broken alarm delivery failed for build-builder','Photo screening broken alarm delivery failed for intake-lead']);
+});
+
+test('one seat failing still pages the other',()=>{
+ const {err,io}=quiet();let creates=0;
+ const spawn=(command,args)=>{if(args[1]==='show')return {status:1};creates++;if(args.includes('build-builder@myfoodai'))throw Error('down');return {status:0};};
+ assert.equal(main([],{read:()=>stalled,spawn,now,...io}),2);
+ assert.equal(creates,2);
+ assert.deepEqual(err,['Photo screening stall alarm delivery failed for build-builder']);
+});
+
+test('a broken alert already queued this half hour is not queued again',()=>{
+ const rig=fakeRig({existing:new Set(['qitem-screening-broken-7-build-builder','qitem-screening-broken-7-intake-lead'])}),{io}=quiet();
+ assert.equal(main([],{read:()=>readCounts({env:{}}),spawn:rig.spawn,now,...io}),1);
+ assert.equal(rig.creates().length,0);
 });

@@ -22,10 +22,17 @@ export function notify(kind, line, { dryRun = false, spawn = spawnSync, now = Da
     const seat = target.split('@')[0];
     const id = `qitem-screening-${kind}-${halfHour}-${seat}`;
     if (dryRun) { out(JSON.stringify({ id, target, priority: 'urgent', summary, body })); continue; }
-    if (spawn('rig', ['queue', 'show', id, '--json'], options).status === 0) continue;
-    const sent = spawn('rig', ['queue', 'create', '--id', id, '--destination', target, '--priority', 'urgent',
-      '--summary', summary, '--body', '-', '--json'], { ...options, input: body });
-    if (sent.status !== 0) failed.push(seat);
+    // Each seat on its own: one seat's failure never stops the other's page.
+    try {
+      // Any non-zero show (including rig being down) counts as "not queued yet":
+      // a duplicate page is safer than a missed one, and the fixed id still dedups.
+      if (spawn('rig', ['queue', 'show', id, '--json'], options).status === 0) continue;
+      const sent = spawn('rig', ['queue', 'create', '--id', id, '--destination', target, '--priority', 'urgent',
+        '--summary', summary, '--body', '-', '--json'], { ...options, input: body });
+      if (sent.status !== 0) failed.push(seat);
+    } catch {
+      failed.push(seat);
+    }
   }
   return failed;
 }
