@@ -126,3 +126,10 @@ test('progress payloads are read defensively',()=>{
  const read=progress.readBackfillProgress({progress:{totals:{screened:-1,none:'2',violence:2},consecutive_failures:2.5,skip:['a',7]}});
  assert.equal(read.totals.screened,0);assert.equal(read.totals.none,0);assert.equal(read.totals.violence,2);assert.equal(read.consecutive_failures,0);assert.deepEqual(read.skip,['a']);
 });
+
+test('a model answer reaches the breaker even when its bytes match no chosen photo (Perplexity, 00048613)',async()=>{
+ const {withBackfillScreening,recordScreenedPhotoInputs}=await import('../src/lib/moderation/photo-screen-context.ts');
+ let rpcs=0;const admin={rpc:async()=>{rpcs++;return {data:true,error:null,status:200};}};
+ const {answers}=await withBackfillScreening(admin,'job','post',[{media_id:'m',generation:'g',path:'u/p/0.jpg'}],async()=>{await recordScreenedPhotoInputs(['f'.repeat(64)],'not json');});
+ assert.deepEqual(answers,['not json']);assert.equal(rpcs,0,'Nothing is recorded for unmatched bytes');
+});

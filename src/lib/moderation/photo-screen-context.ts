@@ -50,8 +50,10 @@ export async function recordScreenedPhotoInputs(inputDigests: readonly string[],
     const sha256=scope.loaded.get(row.path);
     return sha256 && inputs.has(sha256) ? [{media_id:row.media_id,generation:row.generation,sha256}] : [];
   });
-  if (!expected.length) return; // Unseen/new attachments keep their pending hold.
+  // Every model answer reaches the backfill breaker, even one whose input
+  // bytes match no chosen row (that photo is then counted as failed).
   scope.answers?.push(verdict);
+  if (!expected.length) return; // Unseen/new attachments keep their pending hold.
   // Identical input bytes can match several media rows, even across photo
   // batches. Preserve the RPC's eight-evidence bound for each fenced write.
   for(let offset=0;offset<expected.length;offset+=8){
