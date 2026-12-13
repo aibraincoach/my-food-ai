@@ -7,7 +7,8 @@
     "items",
     "summary",
     "needs_input",
-    "nutrition_label"
+    "nutrition_label",
+    "photo_safety"
   ],
   "properties": {
     "items": {
@@ -158,6 +159,17 @@
     },
     "nutrition_label": {
       "type": "boolean"
+    },
+    "photo_safety": {
+      "type": "string",
+      "enum": [
+        "none",
+        "sexual",
+        "nudity",
+        "minor_sexual_or_abusive",
+        "violence",
+        "unknown"
+      ]
     }
   }
 }

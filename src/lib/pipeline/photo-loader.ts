@@ -3,6 +3,7 @@ import {MAX_ORIGINAL_PHOTO_BYTES} from '@/lib/media/photo-limits';
 import {serviceMediaStore} from '@/lib/media/store/supabase-server';
 import type {MediaStore} from '@/lib/media/store/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import {noteLoadedScreenPhoto} from '@/lib/moderation/photo-screen-context';
 
 // One scope per claimed job, including prior reads and correction replays.
 // Promises coalesce concurrent reads; the scope is discarded when the job ends.
@@ -27,6 +28,7 @@ export function loadPhoto(admin: SupabaseClient, path: string): Promise<Download
         if (scope.bytes + result.data.size > MAX_JOB_BYTES) throw Error('Job photos exceed the bounded photo byte budget.');
         scope.bytes += result.data.size;
       }
+      await noteLoadedScreenPhoto(path,result.data);
     }
     return result;
   })();

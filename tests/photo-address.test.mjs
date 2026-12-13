@@ -1,7 +1,8 @@
 // Local built application + disposable DB only. A public meal photo needs its secret, not sign-in.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import {createClient} from '@supabase/supabase-js';
 import {storedPhotoPaths} from '../src/lib/posts/stored-photo-paths.ts';
@@ -15,14 +16,21 @@ test('a photo address opens only with its secret, and never for a deleted meal',
  const refused=async(file,why)=>{const response=await get(file);assert.equal(response.status,404,why);assert.equal(response.headers.get('cache-control'),'no-store',why);};
  try{
   checked(await admin.from('posts').insert({id:post,user_id:user.id,caption:'Photo address fixture',visibility:'only_me',eaten_at:new Date().toISOString(),status:'ready',analysis_initialized_at:new Date().toISOString()}));
-  checked(await admin.storage.from('media').upload(path,await readFile(new URL('../scripts/fixtures/plate2.jpg',import.meta.url)),{contentType:'image/jpeg',upsert:false}));
+  const original=await readFile(new URL('../scripts/fixtures/plate2.jpg',import.meta.url));
+  checked(await admin.storage.from('media').upload(path,original,{contentType:'image/jpeg',upsert:false}));
   const photo=checked(await admin.from('post_media').insert({post_id:post,storage_path:path,position:0,width:390,height:390,kind:'photo'}).select('id,photo_secret').single());
+  // This secret/visibility fixture has a deliberately benign, byte-bound
+  // screening decision. Pending and owner-release behavior is tested separately.
+  assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');
+  const dbUrl=new URL(process.env.TEST_SQL_DATABASE_URL);assert.ok(['localhost','127.0.0.1','[::1]'].includes(dbUrl.hostname));
+  const safe=spawnSync('psql',['-XqAt','-v','ON_ERROR_STOP=1'],{input:`set statement_timeout='5s';set lock_timeout='1s';update public.post_photo_screens set verdict='none',source_sha256='${createHash('sha256').update(original).digest('hex')}',decided_at=clock_timestamp()where media_id='${photo.id}'and post_id='${post}';`,encoding:'utf8',timeout:8000,env:{PATH:process.env.PATH,PGHOST:dbUrl.hostname,PGPORT:dbUrl.port,PGDATABASE:dbUrl.pathname.slice(1),PGUSER:decodeURIComponent(dbUrl.username),PGPASSWORD:decodeURIComponent(dbUrl.password),PGCONNECT_TIMEOUT:'3'}});
+  assert.ifError(safe.error);assert.equal(safe.status,0,safe.stderr);
   assert.match(photo.photo_secret,/^[0-9a-f]{32}$/,'the migration gives every photo a secret');
   const good=`${photo.id}_${photo.photo_secret}_v2_640.webp`;
   await refused(good,'the correct secret cannot expose an only-me meal');
   checked(await admin.from('posts').update({visibility:'everyone'}).eq('id',post));
   await refused(`${photo.id}_${photo.photo_secret}_640.webp`,'retired version cannot bypass the current route');
-  const open=await get(good);assert.equal(open.status,200,'the right secret opens the photo without sign-in');assert.equal(open.headers.get('content-type'),'image/webp');assert.match(open.headers.get('cache-control'),/^public, /);
+  const open=await get(good);assert.equal(open.status,200,'the right secret opens the photo without sign-in');assert.equal(open.headers.get('content-type'),'image/webp');assert.equal(open.headers.get('cache-control'),'no-store');
   const meal=checked(await admin.from('posts').select('share_code').eq('id',post).single());
   for(const page of ['/social/'+post,'/m/'+meal.share_code]){
    const response=await fetch(origin+page,{signal:AbortSignal.timeout(30000)});assert.equal(response.status,200,'meal/share page loads');const html=await response.text();

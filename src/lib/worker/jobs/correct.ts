@@ -1,3 +1,6 @@
+import {PHOTO_SCREEN_PROMPT} from '@/lib/moderation/photo-safety';
+import {photoInputDigest} from '@/lib/moderation/screened-photo';
+import {recordScreenedPhotoInputs} from '@/lib/moderation/photo-screen-context';
 import {storedRecordMetadata} from '@/lib/fdc/record-metadata';
 import {createMealReferenceMatcher} from '@/lib/mext/meal-match';
 import {foodSourceContext,readJapaneseName,withJapaneseNames,japaneseRetrievalInstruction} from '@/lib/mext/context';
@@ -103,6 +106,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
  const grossItems=items.map(beforeLeftovers);
  const {data:media,error:mediaError,status:mediaStatus}=await admin.from('post_media').select('storage_path').eq('post_id',postId).eq('kind','photo').eq('not_eaten',false).order('position');
  if(mediaError)throw ioError('Correction photo could not be read.',mediaError,mediaStatus);
+ const inputDigests:string[]=[];
  const content:Record<string,unknown>[]=[{type:'input_text',text:JSON.stringify({items:grossItems.map((i,index)=>({id:i.id,name:i.name,portion_text:i.portion_text,portion_grams:i.portion_grams,calories:i.calories,recorded_leftovers_grams:i.not_eaten_grams??null,region_index:index,box:i.box})),history:boundedHistory(history),pending_messages:pending,photo_added:photoAdded})}];
  if(media?.length){
   const {data:post,error:ownerError,status:ownerStatus}=await admin.from('posts').select('user_id').eq('id',postId).maybeSingle();
@@ -113,7 +117,8 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
   const {data,error}=await loadPhoto(admin, photo.storage_path);
   if(error)throw ioError('Correction photo could not be opened.',error);
   if(!data)throw new Error('Correction photo could not be opened.');
-  content.push({type:'input_image',image_url:`data:${data.type||'image/jpeg'};base64,${Buffer.from(await data.arrayBuffer()).toString('base64')}`});
+  const input=Buffer.from(await data.arrayBuffer());inputDigests.push(photoInputDigest(input));
+  content.push({type:'input_image',image_url:`data:${data.type||'image/jpeg'};base64,${input.toString('base64')}`});
   }
  }
  const expectedByIndex=new Map<number,NonNullable<ReturnType<typeof readDrinkCorrection>>>();
@@ -129,8 +134,10 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
  const schema=withJapaneseNames(correctionSchema(items.length),author.author_locale);
  const responseSchema=expectedDrinks.length?{...schema,required:[...schema.required,'drink_corrections'],properties:{...schema.properties,drink_corrections:{type:'array',items:{type:'object',additionalProperties:false,required:['index','name','ml','caffeineMg'],properties:{index:{type:'integer'},name:{type:'string'},ml:{type:'number'},caffeineMg:{type:'number'}}}}}}:schema;
  if(expectedDrinks.length)content.push({type:'input_text',text:'These fixed-template drink edits require exact values. Return drink_corrections with index,name,ml,caffeineMg for each requested item; use that source index in items, the exact name and portion_text "<ml> ml". Do not estimate the entered caffeine. For changed drinks, return portion_grams only when the mass can be estimated from the photo or known portion; never assume that millilitres equal grams. Leave mass null when unknown. '+JSON.stringify(expectedDrinks)});
- const response=await createResponse({model:'muse-spark-1.3',instructions:correctPrompt+(author.author_locale==='ja'?japaneseRetrievalInstruction:''),input:[{type:'message',role:'user',content}],text:{format:{type:'json_schema',name:'correct',schema:responseSchema,strict:true}},max_output_tokens:4096});
+ const response=await createResponse({model:'muse-spark-1.3',instructions:correctPrompt+'\n'+PHOTO_SCREEN_PROMPT+(author.author_locale==='ja'?japaneseRetrievalInstruction:''),input:[{type:'message',role:'user',content}],text:{format:{type:'json_schema',name:'correct',schema:responseSchema,strict:true}},max_output_tokens:4096});
  if(response.status!=='completed'||!response.outputText||response.refusal)throw new MetaApiError(500,'Correction did not finish.');
+ let screening:unknown;try{screening=(JSON.parse(response.outputText) as {photo_safety?:unknown})?.photo_safety;}catch{/* The existing parser reports malformed JSON below. */}
+ await recordScreenedPhotoInputs(inputDigests,screening);
  const result=parse(response.outputText);
  exactDrinkCorrections(expectedDrinks,items,JSON.parse(response.outputText).drink_corrections,result.items);
  exactWineCorrections(expectedWines,items,result.items);

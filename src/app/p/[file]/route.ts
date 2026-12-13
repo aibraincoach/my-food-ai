@@ -1,3 +1,4 @@
+import {photoScreenIdentity,samePhotoScreen} from '@/lib/moderation/photo-screen-read';
 import {abortSignals} from '@/lib/cancellation';
 import {photoForAccess} from '@/lib/media/photo-access';
 import {createAdminClient} from '@/lib/supabase/admin';
@@ -19,12 +20,14 @@ export async function GET(request: Request, context: {params: Promise<{file: str
     const signal=abortSignals.any([request.signal,abortSignals.timeout(6000)]);
     const admin = createAdminClient(signal);
     const photo=await photoForAccess(admin,{kind:'public',mediaId:media,secret});if(!photo)return fail(404);
-    const output=await storedSharpPhoto(admin,photo.storage_path,Number(width),{apikey:process.env.SUPABASE_SECRET_KEY!,Authorization:`Bearer ${process.env.SUPABASE_SECRET_KEY!}`},signal,{kind:'service'});
+    const output=await storedSharpPhoto(admin,photo.storage_path,Number(width),{apikey:process.env.SUPABASE_SECRET_KEY!,Authorization:`Bearer ${process.env.SUPABASE_SECRET_KEY!}`},signal,{kind:'service'},photoScreenIdentity(photo.screen));
+    const current=await photoForAccess(admin,{kind:'public',mediaId:media,secret});
+    if(!current||current.storage_path!==photo.storage_path||!samePhotoScreen(photo.screen,current.screen))return fail(404);
     signal.throwIfAborted();
     return new Response(new Uint8Array(output), {headers: {
       'Content-Type': 'image/webp',
       'X-Robots-Tag':'noindex, nofollow',
-      'Cache-Control': 'public, max-age=3600, s-maxage=3600',
+      'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
     }});
   } catch { return fail(503); }

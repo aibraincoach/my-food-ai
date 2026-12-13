@@ -81,12 +81,24 @@
           "additionalProperties": false
         }
       ]
+    },
+    "photo_safety": {
+      "type": "string",
+      "enum": [
+        "none",
+        "sexual",
+        "nudity",
+        "minor_sexual_or_abusive",
+        "violence",
+        "unknown"
+      ]
     }
   },
   "required": [
     "items",
     "reply",
-    "needs_input"
+    "needs_input",
+    "photo_safety"
   ],
   "additionalProperties": false
 }

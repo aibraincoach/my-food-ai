@@ -118,6 +118,7 @@ export interface NamedRegion extends SegmentedRegion {
 }
 
 export interface NamedPost extends SegmentedPost {
+  photoSafety?: IdentifiedMeal["photoSafety"];
   cocktail?:import('@/lib/intake/cocktail-recipes').CocktailMatch;
   identification?: IdentifiedMeal["identification"];
   hasNotEaten?:boolean;
@@ -181,7 +182,7 @@ export async function identifyMeal(
     ...region,
     item: byRegion.get(region.index) ?? null,
   }));
-  return { ...segmented, identification: meal.identification, nutritionLabel: meal.nutritionLabel, regions, captionOnly, summary: meal.summary, needsInput: meal.needsInput };
+  return { ...segmented, ...(meal.photoSafety?{photoSafety:meal.photoSafety}:{}), identification: meal.identification, nutritionLabel: meal.nutritionLabel, regions, captionOnly, summary: meal.summary, needsInput: meal.needsInput };
 }
 
 interface PostCaptionRow {
@@ -276,6 +277,6 @@ export async function analyzePost(
     if(!/^[a-f0-9-]{36}$/.test(maskVersion))throw Error('Invalid mask version.');
     for(const region of named.regions)region.maskPath=`${post.user_id}/${postId}/masks/${maskVersion}/${region.index}.png`;
   }
-  await uploadSelectedMasks(supabase, named.regions, named.photoWidth, named.photoHeight);
+  await uploadSelectedMasks(supabase, named.regions, named.photoWidth, named.photoHeight, maskVersion);
   return named;
 }

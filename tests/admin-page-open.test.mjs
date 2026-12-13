@@ -12,6 +12,7 @@ test('actual shared API reader explicitly uses null; page caller must supply val
   if(name==='next-intl/server')return{getLocale:async()=>'en'};if(name==='./console')return{};if(name==='./owner')return{requireOwner:async()=>({user:{id:nonce}})};
   if(name==='@/lib/supabase/admin')return{createAdminClient:()=>({rpc:async(name,args)=>{calls.push({name,args});return{data:{comments:[]},error:null};}})};
   if(name==='@/lib/posts/feed-cursor')return{parseFeedCursor:()=>null};if(name==='@/lib/posts/comment-message')return{};if(name==='@/i18n/nutrition')return{nutritionTranslator:()=>()=>''};if(name==='@/lib/media/store/supabase-server')return{};
+  if(name==='@/lib/media/photo-limits'||name==='./photo-inspection')return{};
   if(name==='./content-projection')return{adminUuid:value=>value===nonce,record:v=>v,list:v=>v};
   throw Error('Unexpected API dependency '+name); // next/headers is deliberately not admitted.
  }});
