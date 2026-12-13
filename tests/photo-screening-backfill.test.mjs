@@ -16,7 +16,7 @@ const row=(n,post=`post-${n}`)=>({media_id:media(n),post_id:post,generation:`gen
 const plain=value=>JSON.parse(JSON.stringify(value));
 // `answer(meal, attempt)` returns {raw model answer} or {skip} or throws.
 // Like 0143: a backfill photo's first 'unknown' stays pending with one count.
-function fixture({chunk=[],answer=()=>({raw:'none'}),deadlineAt}={}){
+function fixture({chunk=[],answer=()=>({raw:'none'}),deadlineAt,readFails=()=>false}={}){
  const calls={admit:[],enqueue:[],screened:[]},state=new Map(),attempts=new Map();let current=null;
  const admin={
   async rpc(name,args){
@@ -25,7 +25,7 @@ function fixture({chunk=[],answer=()=>({raw:'none'}),deadlineAt}={}){
    throw Error('Unexpected rpc '+name);
   },
   from(table){assert.equal(table,'post_photo_screens');return{select(columns){assert.equal(columns,'media_id,verdict,backfill_unknowns');return this;},
-   async in(key,ids){assert.equal(key,'media_id');return{data:ids.map(id=>({media_id:id,...(state.get(id)??{verdict:'pending',backfill_unknowns:0})})),error:null};}};},
+   async in(key,ids){assert.equal(key,'media_id');if(readFails(ids))return{data:null,error:{message:'down'},status:503};return{data:ids.map(id=>({media_id:id,...(state.get(id)??{verdict:'pending',backfill_unknowns:0})})),error:null};}};},
  };
  const exports={},loaded={exports};
  vm.runInNewContext(source,{exports,module:loaded,console:{error(){}},Date,require(name){
@@ -150,4 +150,26 @@ test('a run stops before its skip list would drop a failed photo, even when fail
  const next=progress.foldBackfillChunk(at200,[ok,fail(201),ok],10);
  assert.equal(next.stopped,'too_many_failed_photos');
  assert.equal(next.skip.length,200);assert.equal(next.skip.includes(id(201)),true);
+});
+test('a failed verdict readback counts the meal as failed and the run goes on',async()=>{
+ const f=fixture({chunk:[row(1),row(2)],readFails:ids=>ids.includes(media(1))});
+ await f.run();
+ const [next]=f.calls.enqueue;
+ assert.equal(next.p_continue,true,'the run keeps its successor');
+ assert.deepEqual(plain(next.p_payload.skip),[media(1)]);assert.equal(next.p_payload.totals.failed,1);assert.equal(next.p_payload.totals.screened,1);
+});
+test('the chunk that fills the skip list still counts its verdicts',()=>{
+ const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+ const before={...progress.emptyBackfillProgress(),skip:Array.from({length:200},(_,i)=>id(i+1))};
+ const next=progress.foldBackfillChunk(before,[{ids:[id(300),id(301)],threw:false,verdicts:['none'],failed:[id(301)],unreadable:false}],10);
+ assert.equal(next.stopped,'too_many_failed_photos');assert.equal(next.totals.screened,1);assert.equal(next.totals.none,1);
+});
+test('start carries the last run\'s skip list; start --retry-failed starts clean',async()=>{
+ const tool=await import('../tools/photo-screen-backfill.mjs');
+ const sql=[];const call=(text,readOnly)=>{sql.push([text,readOnly]);return{queued:'job'};};
+ tool.run('start',call);tool.run('start',call,['--retry-failed']);
+ assert.match(sql[0][0],/jsonb_build_object\('skip',coalesce\(\(select payload->'result'->'skip' from public\.jobs/);
+ assert.equal(sql[0][1],false);
+ assert.match(sql[1][0],/enqueue_photo_screen_backfill\(null,'\{\}'::jsonb,true,0\)/);
+ assert.throws(()=>tool.run('start',call,['--other']),/Usage/);
 });

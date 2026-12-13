@@ -126,20 +126,22 @@ begin
   then p_verdict else 'unknown' end into answer;
  -- These rules follow the row's origin, not the job's kind: a meal job that
  -- screens a still-pending historical photo (a re-analysis) gets the same outcome.
+ -- Both lenient rules apply only while the row is pending: a decided
+ -- historical photo never slips back to pending on a re-screen.
  -- A backfill photo's first 'unknown' leaves it pending (not held) for one
  -- retry; the second holds it. Upload rows hold on the first, as before.
  -- A backfill 'none' without a valid digest is not bound to any bytes, so it
  -- stays pending (unscreened, not held) instead of reading as screened.
  update public.post_photo_screens s set
-  verdict=case when answer='unknown' and s.origin='backfill' and s.backfill_unknowns=0 then 'pending'
-   when answer='none' and s.origin='backfill' and not coalesce(e->>'sha256' ~ '^[a-f0-9]{64}$',false) then 'pending'
+  verdict=case when answer='unknown' and s.origin='backfill' and s.verdict='pending' and s.backfill_unknowns=0 then 'pending'
+   when answer='none' and s.origin='backfill' and s.verdict='pending' and not coalesce(e->>'sha256' ~ '^[a-f0-9]{64}$',false) then 'pending'
    else answer end,
   backfill_unknowns=case when answer='unknown' and s.origin='backfill' then 1 else s.backfill_unknowns end,
-  source_sha256=case when answer='unknown' and s.origin='backfill' and s.backfill_unknowns=0 then null
+  source_sha256=case when answer='unknown' and s.origin='backfill' and s.verdict='pending' and s.backfill_unknowns=0 then null
    when e->>'sha256' ~ '^[a-f0-9]{64}$' then e->>'sha256' else null end,
   -- A row left pending is not decided, so it keeps no decided_at.
-  decided_at=case when answer='unknown' and s.origin='backfill' and s.backfill_unknowns=0 then null
-   when answer='none' and s.origin='backfill' and not coalesce(e->>'sha256' ~ '^[a-f0-9]{64}$',false) then null
+  decided_at=case when answer='unknown' and s.origin='backfill' and s.verdict='pending' and s.backfill_unknowns=0 then null
+   when answer='none' and s.origin='backfill' and s.verdict='pending' and not coalesce(e->>'sha256' ~ '^[a-f0-9]{64}$',false) then null
    else clock_timestamp() end
  from jsonb_array_elements(p_expected)e where s.post_id=p_post
   and s.media_id=(e->>'media_id')::uuid and s.generation=(e->>'generation')::uuid

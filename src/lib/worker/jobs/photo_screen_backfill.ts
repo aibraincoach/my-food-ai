@@ -26,7 +26,12 @@ async function screenMeal(admin: SupabaseClient, jobId: string, postId: string, 
     return {outcome:{ids,threw:true,verdicts:[],failed:[],unreadable:false},retry:[]};
   }
   const read=await admin.from('post_photo_screens').select('media_id,verdict,backfill_unknowns').in('media_id',ids);
-  if (read.error) throw ioError('Backfill verdicts could not be read.',read.error,read.status);
+  // A failed readback is this meal's failure, not the run's end: its photos are
+  // skipped and counted, and repeated failures trip the three-in-a-row stop.
+  if (read.error) {
+    console.error('Backfill verdicts could not be read for a meal.');
+    return {outcome:{ids,threw:true,verdicts:[],failed:[],unreadable:false},retry:[]};
+  }
   const found=new Map((read.data??[]).map(row=>[String(row.media_id),row]));
   const verdicts: string[]=[],failed: string[]=[],retry: BackfillRow[]=[];
   for (const row of rows) {

@@ -58,10 +58,6 @@ export function foldBackfillChunk(before: BackfillProgress, outcomes: readonly M
       next.totals.failed+=failed.length;
       next.skip=[...next.skip,...failed];
       next.consecutive_failures+=1;
-      // Failures that alternate with successes never trip the three-in-a-row
-      // stop, so the skip list is bounded by stopping, never by dropping ids:
-      // a dropped id would be chosen again in the same run.
-      if (next.skip.length>MAX_SKIPPED) {next.skip=next.skip.slice(-MAX_SKIPPED);next.stopped='too_many_failed_photos';return next;}
     } else next.consecutive_failures=0;
     if (!outcome.threw) for (const verdict of outcome.verdicts) {
       next.totals.screened+=1;
@@ -71,6 +67,11 @@ export function foldBackfillChunk(before: BackfillProgress, outcomes: readonly M
     }
     unreadable ||= outcome.unreadable;
     if (next.consecutive_failures>=BACKFILL_STOP_AFTER_FAILURES) {next.stopped='consecutive_model_failures';return next;}
+    // Failures that alternate with successes never trip the three-in-a-row
+    // stop, so the run stops when the skip list is full: dropping an id would
+    // let that photo be chosen again in the same run. The stored list keeps
+    // the newest ids; the run ends here, so none is chosen again.
+    if (next.skip.length>MAX_SKIPPED) {next.skip=next.skip.slice(-MAX_SKIPPED);next.stopped='too_many_failed_photos';return next;}
   }
   if (unreadable) next.stopped='unreadable_model_answer';
   else if (unknown>BACKFILL_MAX_UNKNOWN_PER_CHUNK) next.stopped='unknown_circuit_breaker';

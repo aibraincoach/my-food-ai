@@ -2,15 +2,20 @@ import {spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 
 // #1689 operator: `status` prints counts only (read-only). `start` queues the
-// first backfill chunk; the worker then runs one paced chunk at a time.
+// first backfill chunk (see the skip note below); the worker then runs one paced chunk at a time.
 // Nobody looks at photos: neither command reads a path, caption or image.
 const STATUS = `begin read only;set local statement_timeout='5s';
 select json_build_object('counts',public.photo_screen_backfill_counts(),
  'last',(select payload->'result' from public.jobs where kind='photo_screen_backfill' and payload ? 'result'
   order by finished_at desc nulls first,created_at desc limit 1));
 rollback;`;
-const START = `begin;set local statement_timeout='5s';set local lock_timeout='1s';
-select json_build_object('queued',public.enqueue_photo_screen_backfill(null,'{}'::jsonb,true,0));
+// A new run skips the photos the last run could not screen (a missing or
+// unreadable object fails every time), so it moves past them instead of
+// stopping on them again. --retry-failed starts with an empty skip list.
+const LAST_SKIP = `(select payload->'result'->'skip' from public.jobs where kind='photo_screen_backfill' and payload ? 'result'
+  order by finished_at desc nulls first,created_at desc limit 1)`;
+const start = progress => `begin;set local statement_timeout='5s';set local lock_timeout='1s';
+select json_build_object('queued',public.enqueue_photo_screen_backfill(null,${progress},true,0));
 commit;`;
 
 function psql(sql, readOnly) {
@@ -27,13 +32,15 @@ function psql(sql, readOnly) {
   return JSON.parse(result.stdout.trim().split('\n').at(-1));
 }
 
-export function run(command, call=psql) {
-  if (command==='status') return call(STATUS,true);
-  if (command==='start') return call(START,false);
-  throw Error('Usage: photo-screen-backfill.mjs status|start');
+const USAGE='Usage: photo-screen-backfill.mjs status | start [--retry-failed]';
+export function run(command, call=psql, options=[]) {
+  if (command==='status'&&!options.length) return call(STATUS,true);
+  if (command==='start'&&!options.length) return call(start(`jsonb_build_object('skip',coalesce(${LAST_SKIP},'[]'::jsonb))`),false);
+  if (command==='start'&&options.length===1&&options[0]==='--retry-failed') return call(start(`'{}'::jsonb`),false);
+  throw Error(USAGE);
 }
 
 if (process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
-  try { console.log(JSON.stringify(run(process.argv[2]))); }
+  try { console.log(JSON.stringify(run(process.argv[2],psql,process.argv.slice(3)))); }
   catch (error) { console.error(error instanceof Error?error.message:'Backfill command failed'); process.exitCode=1; }
 }

@@ -45,6 +45,17 @@ test('backfill rows hold only on a flagged verdict while upload rows fail closed
  if not public.record_photo_screen('${clear}','${job}',snapshot,'none')then raise exception 'Backfill job could not record';end if;
  if not public.photo_screen_allows('${clear}',null)then raise exception 'Clear backfill verdict held';end if;
  if public.read_photo_screen('${clear}','${mClear}',null)->>'mode'<>'screened'then raise exception 'Screened backfill photo not digest-bound';end if;
+ -- A decided historical photo never slips back to pending: a later 'unknown'
+ -- or digestless 'none' (a re-screen) follows the normal rule, as for an upload.
+ if not exists(select 1 from public.post_photo_screens where media_id='${mClear}' and verdict='none' and backfill_unknowns=0)then raise exception 'Clear row setup';end if;
+ perform public.record_photo_screen('${clear}','${job}',jsonb_build_array(jsonb_build_object('media_id','${mClear}','generation',gen,'sha256','not-a-digest')),'none');
+ if not exists(select 1 from public.post_photo_screens where media_id='${mClear}' and verdict='none' and decided_at is not null)
+  then raise exception 'Cleared historical photo slipped back to pending on a digestless none';end if;
+ perform public.record_photo_screen('${clear}','${job}',snapshot,'unknown');
+ if not exists(select 1 from public.post_photo_screens where media_id='${mClear}' and verdict='unknown' and source_sha256=repeat('a',64) and decided_at is not null)
+  or public.photo_screen_allows('${clear}',null)
+  then raise exception 'Cleared historical photo slipped back to pending on unknown';end if;
+ perform public.record_photo_screen('${clear}','${job}',snapshot,'none');
  select jsonb_build_array(jsonb_build_object('media_id','${mFlagged}','generation',generation,'sha256',repeat('b',64)))into snapshot
   from public.post_photo_screens where media_id='${mFlagged}';
  perform public.record_photo_screen('${flagged}','${job}',snapshot,'nudity');
