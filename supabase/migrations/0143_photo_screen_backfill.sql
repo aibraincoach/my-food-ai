@@ -13,9 +13,10 @@ alter table public.post_photo_screens add column origin text not null default 'u
 -- One predicate for every hold, shared by meal reads and report reads.
 create function public.photo_screen_holds(p_origin text,p_verdict text,p_released boolean,p_sha256 text)
 returns boolean language sql immutable set search_path=public,pg_temp as $$
- select not p_released and case when p_origin='backfill'
-  then p_verdict not in('pending','none')
-  else p_sha256 is null or p_verdict<>'none' end
+ select case when p_origin='backfill'
+  then not p_released and p_verdict not in('pending','none')
+  -- Uploads: 0137's predicate, word for word.
+  else p_sha256 is null or(p_verdict<>'none' and not p_released) end
 $$;
 revoke all on function public.photo_screen_holds(text,text,boolean,text) from public,anon,authenticated,service_role;
 
