@@ -6,7 +6,7 @@ export type VerifiedMediaCopy = {path:string;sha256:string;bytes:number;verified
 export type MediaStoreChoice = {kind:'supabase'} | {kind:'r2';copy:VerifiedMediaCopy};
 
 /** Call only after the existing owner/audience/capability checks authorize path.
- * Catalog errors fail visibly. A recorded R2 failure must never retry Supabase.
+ * Catalog errors fail visibly. Consumers may recover only an explicit missing R2 object.
  */
 export async function chooseMediaStores(admin:SupabaseClient,paths:readonly string[]):Promise<Map<string,MediaStoreChoice>>{
  const unique=[...new Set(paths)];if(unique.length>1000)throw new Error('Too many media paths');

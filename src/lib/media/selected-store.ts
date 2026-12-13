@@ -21,7 +21,10 @@ export function selectedMediaForRequest(admin:SupabaseClient,stores:MediaReadSto
    if(!Number.isSafeInteger(options.maxBytes)||options.maxBytes<1)return{data:null,error:new MediaFailure('failed','Invalid media byte bound')};
    const choice=await choose(path);
    if(choice.kind==='r2'&&choice.copy.bytes>options.maxBytes)return{data:null,error:new MediaFailure('failed','Media exceeds the requested byte bound')};
-   return stores[choice.kind].get(path,options);
+   const result=await stores[choice.kind].get(path,options);
+   if(choice.kind!=='r2'||result.error?.kind!=='missing'||options.signal.aborted)return result;
+   console.error('Verified R2 media object is missing');
+   return stores.supabase.get(path,options);
   },
   async sign(path:string):Promise<MediaResult<{signedUrl:string}>>{
    const choice=await choose(path);return stores[choice.kind].signGet(path,60);

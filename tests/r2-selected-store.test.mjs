@@ -2,7 +2,25 @@ import{boundedMediaResponse}from'../src/lib/media/store/bounded-response.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import ts from 'typescript';
 const path='owner/meal/0.jpg',cert={path,sha256:'a'.repeat(64),bytes:10,verified_at:'2026-12-06T08:00:00Z'};
 function fixture(data,error=null,rpcRejection=null){const reads=[],signs=[];class MediaFailure extends Error{constructor(kind,message){super(message);this.kind=kind;}}const types={MediaFailure,mediaPathAllowed:(_p,path)=>/^owner\/meal\/[0-9]+[.]jpg$/.test(path)};const catalog={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/lib/media/verified-copy.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:catalog,require:n=>n==='server-only'?{}:types});const selected={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/lib/media/selected-store.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:selected,require:n=>n==='server-only'?{}:n==='./verified-copy'?catalog:types});let queries=0;const db={rpc:async(name,{p_paths})=>{assert.equal(name,'read_media_r2_copies');queries++;if(rpcRejection)throw rpcRejection;return{data:(Array.isArray(data)?data:data?[data]:[]).filter(row=>p_paths.includes(row.path)),error};}};const stores=Object.fromEntries(['r2','supabase'].map(kind=>[kind,{get:async()=>{reads.push(kind);return{data:null,error:new MediaFailure('missing',kind+' unavailable')};},signGet:async(_p,ttl)=>{signs.push({kind,ttl});return{data:{signedUrl:'https://example.invalid/signed'},error:null};}}]));const request=selected.selectedMediaForRequest(db,stores);return{db,stores,reads,signs,queryCount:()=>queries,...request};}
-test('a certificate selects only R2 even if its read fails',async()=>{const f=fixture(cert);const result=await f.read(path,{maxBytes:20,signal:AbortSignal.timeout(100)});assert.equal(result.error.kind,'missing');assert.deepEqual(f.reads,['r2']);});
+test('an explicit R2 miss tries Supabase once using the same limits',async()=>{
+ const f=fixture(cert),options={maxBytes:20,signal:AbortSignal.timeout(100)};
+ f.stores.supabase.get=async(actualPath,actualOptions)=>{
+  f.reads.push('supabase');
+  assert.equal(actualPath,path);assert.equal(actualOptions,options);
+  return {data:new Response('retained'),error:null};
+ };
+ const result=await f.read(path,options);
+ assert.equal(await result.data.text(),'retained');
+ assert.deepEqual(f.reads,['r2','supabase']);
+});
+test('a non-missing R2 error remains an error without consulting Supabase',async()=>{
+ const f=fixture(cert);
+ const error=Object.assign(new Error('unavailable'),{kind:'failed'});
+ f.stores.r2.get=async()=>{f.reads.push('r2');return{data:null,error};};
+ const result=await f.read(path,{maxBytes:20,signal:AbortSignal.timeout(100)});
+ assert.equal(result.error,error);
+ assert.deepEqual(f.reads,['r2']);
+});
 test('absent certificate selects only Supabase',async()=>{const f=fixture(null);await f.read(path,{maxBytes:20,signal:AbortSignal.timeout(100)});assert.deepEqual(f.reads,['supabase']);});
 test('catalog failures and invalid certificates never reach either backend',async()=>{for(const f of[fixture(null,{code:'broken'}),fixture({...cert,sha256:'bad'})]){await assert.rejects(()=>f.read(path,{maxBytes:20,signal:AbortSignal.timeout(100)}));assert.deepEqual(f.reads,[]);}});
 test('two sequential reads rethrow the cached rejected batch without retry or fallback',{timeout:1000},async()=>{
@@ -20,7 +38,7 @@ test('read and sign share one in-flight choice even when the catalog changes',as
  const f=fixture(null);await f.read(path,{maxBytes:20,signal:AbortSignal.timeout(100)});f.db.rpc=()=>{throw Error('A second catalog read changed selection');};await f.sign(path);assert.deepEqual(f.reads,['supabase']);assert.deepEqual(f.signs,[{kind:'supabase',ttl:60}]);
 });
 
-test('twenty feed paths are resolved by one batch before reads and signing',async()=>{const paths=Array.from({length:20},(_,i)=>'owner/meal/'+i+'.jpg');const f=fixture(paths.map(path=>({...cert,path})));await f.prepare(paths);for(const path of paths){await f.read(path,{maxBytes:20,signal:AbortSignal.timeout(100)});await f.sign(path);}assert.equal(f.queryCount(),1);assert.equal(f.reads.length,20);assert.ok(f.reads.every(kind=>kind==='r2'));});
+test('twenty feed paths are resolved by one batch before reads and signing',async()=>{const paths=Array.from({length:20},(_,i)=>'owner/meal/'+i+'.jpg');const f=fixture(paths.map(path=>({...cert,path})));f.stores.r2.get=async()=>{f.reads.push('r2');return{data:new Response('r2'),error:null};};await f.prepare(paths);for(const path of paths){await f.read(path,{maxBytes:20,signal:AbortSignal.timeout(100)});await f.sign(path);}assert.equal(f.queryCount(),1);assert.equal(f.reads.length,20);assert.ok(f.reads.every(kind=>kind==='r2'));});
 
 test('both selected stores enforce real streaming byte bounds',async()=>{
  for(const [certificate,kind]of[[null,'supabase'],[cert,'r2']]){
