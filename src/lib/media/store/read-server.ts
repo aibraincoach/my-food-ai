@@ -5,7 +5,7 @@ import {MAX_AVATAR_UPLOAD_BYTES} from '@/lib/profile/avatar';
 import {createAdminClient} from '@/lib/supabase/admin';
 import {selectedMediaForRequest} from '../selected-store';
 import {MediaFailure, mediaPathAllowed, type MediaResult, type MediaStore} from './types';
-import {serviceMediaStore} from './supabase-server';
+import {serviceMediaStore,streamingUserMediaStore} from './supabase-server';
 import {configuredR2MediaStore} from './write-server';
 
 export function mediaReadsUseR2(): boolean {
@@ -26,6 +26,17 @@ export async function authorizedR2Read(db: SupabaseClient, primary: MediaStore, 
     }
     return selected.read(path, options);
   };
+}
+
+export async function authorizedOwnerR2Read(db: SupabaseClient, owner: string, signal: AbortSignal) {
+  const {data: {session}} = await db.auth.getSession();
+  if (!session?.access_token || session.user.id !== owner) return null;
+  const origin = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const apikey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!origin || !apikey) throw Error('Primary media read configuration is incomplete');
+  const headers = {apikey, Authorization: `Bearer ${session.access_token}`};
+  const primary = streamingUserMediaStore(db, owner, {origin, headers});
+  return authorizedR2Read(db, primary, signal);
 }
 
 export async function downloadAuthorizedAvatar(db: SupabaseClient, path: string, requestSignal: AbortSignal): Promise<MediaResult<Blob>> {

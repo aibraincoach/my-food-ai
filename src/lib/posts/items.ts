@@ -1,3 +1,4 @@
+import {mediaReadsUseR2} from '@/lib/media/store/read-server';
 import {sessionMediaStore} from '@/lib/media/store/supabase';
 import type {MediaObjects} from '@/lib/media/store/types';
 import {mextFoodNumber} from '../mext/record';
@@ -157,14 +158,17 @@ export async function getPostDetailCore(supabase: SupabaseClient, postId: string
 
 export async function getPostDetailSecondary(supabase:SupabaseClient,core:NonNullable<Awaited<ReturnType<typeof getPostDetailCore>>>,zone='UTC',mediaStore?:MediaObjects){
  const {post,items}=core;
+ const useMaskRoute=!mediaStore&&mediaReadsUseR2();
  const paths=items.map(item=>item.mask_path).filter((value):value is string=>Boolean(value));
  const [signed,hydration]=await Promise.all([
-  paths.length?(mediaStore ?? await sessionMediaStore(supabase)).signGetMany(paths,3600):Promise.resolve(null),
+  !useMaskRoute&&paths.length?(mediaStore ?? await sessionMediaStore(supabase)).signGetMany(paths,3600):Promise.resolve(null),
   getPostHydrationData(supabase,post.user_id,[{id:post.id,eaten_at:post.eaten_at,items}],zone),
  ]);
  if(signed?.error)throw new Error('Meal outlines could not be loaded.');
  const urls=new Map((signed?.data??[]).filter(entry=>entry.signedUrl).map(entry=>[entry.path,entry.signedUrl]));
- const masked=items.map(item=>({...item,maskUrl:item.mask_path?urls.get(item.mask_path)??null:null}));
+ const masked=items.map(item=>({...item,maskUrl:item.mask_path
+  ? useMaskRoute ? `/api/media/mask/${post.id}/${item.id}` : urls.get(item.mask_path)??null
+  : null}));
  const hydrated=hydration[post.id];
  return{items:masked,hydrated,openFallback:Boolean(post.open_identify_failed&&core.identification?.host==='meta'),isDrink:hydrated.kind==='drink'&&hydrated.drinkSource!=='item',
   cardData:cardDataFromRow({...post,items:masked,...hydrated},'en',{t:cardTranslator('en'),tn:nutritionTranslator('en')})};
