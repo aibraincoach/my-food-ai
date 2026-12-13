@@ -35,3 +35,18 @@ test('verified link auth accepts only the recipient-to-sharer edge, including a 
  sql+=check(capture(f.viewer,token)+"='already'",'Removed recipient attribution retry failed')+check(`not exists(select 1 from public.follows where follower_id='${f.viewer}' and followee_id='${f.owner}')`,'Link recreated a removed follow')+check(reverse,'Reverse request changed after removal');
  run(sql);
 });
+
+
+test('ordinary follow actions keep their actors and unfollow suppresses later automatic follow',()=>{
+ const f=fixture(),token=digest(f.post),owner='attribution_'+f.owner.slice(0,8),viewer='attribution_'+f.viewer.slice(0,8);
+ const action=(as,handle,verb)=>actor(as)+check(`public.act_social_follow('${handle}','${verb}')`,'Failed '+verb)+'reset role;';
+ const request=()=>actor(f.viewer)+check(`public.request_social_follow('${owner}')='pending'`,'Ordinary request bypassed approval')+'reset role;';
+ let sql=f.sql+check(issue(f,token)+"='issued'",'Issue failed');
+ sql+=request()+action(f.viewer,owner,'cancel')+request()+action(f.owner,viewer,'decline');
+ sql+=request()+action(f.owner,viewer,'approve')+action(f.owner,viewer,'remove');
+ sql+=request()+action(f.owner,viewer,'approve')+action(f.viewer,owner,'unfollow');
+ sql+=check(capture(f.viewer,token)+"='captured'",'Unfollowed viewer attribution failed');
+ sql+=check(`not exists(select 1 from public.follows where follower_id='${f.viewer}' and followee_id='${f.owner}')`,'Link silently followed again');
+ sql+=check(`exists(select 1 from public.share_follow_opt_outs where follower_id='${f.viewer}' and followee_id='${f.owner}')`,'Opt-out missing');
+ run(sql);
+});

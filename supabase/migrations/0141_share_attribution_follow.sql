@@ -49,7 +49,7 @@ end$$;
 
 create or replace function public.act_social_follow(p_handle text,p_action text) returns boolean
 language plpgsql security definer set search_path=public,pg_temp as $$
-declare person uuid; viewer uuid:=viewer;
+declare person uuid; viewer uuid:=public.joined_uid();
 begin
   if viewer is null then raise exception 'Sign in required' using errcode='42501';end if;
   person:=public.resolve_social_handle(p_handle);
@@ -62,13 +62,19 @@ begin
     delete from public.follows where follower_id=person and followee_id=viewer
       and status=case when p_action='decline' then 'pending' else 'accepted' end;
     if not found then return false; end if;
-    -- Keep the sharer's decision even though the relationship row is removed.
+    -- Keep the followee's decision even though the relationship row is removed.
     insert into public.share_follow_opt_outs(follower_id,followee_id) values(person,viewer)
     on conflict(follower_id,followee_id) do nothing;
     return true;
-  elsif p_action in('cancel','unfollow') then
-    delete from public.follows where follower_id=viewer and followee_id=person
-      and status=case when p_action='cancel' then 'pending' else 'accepted' end;
+  elsif p_action='cancel' then
+    delete from public.follows where follower_id=viewer and followee_id=person and status='pending';
+  elsif p_action='unfollow' then
+    perform pg_advisory_xact_lock(hashtextextended('share-follow:'||viewer::text||':'||person::text,0));
+    delete from public.follows where follower_id=viewer and followee_id=person and status='accepted';
+    if not found then return false; end if;
+    insert into public.share_follow_opt_outs(follower_id,followee_id) values(viewer,person)
+    on conflict(follower_id,followee_id) do nothing;
+    return true;
   else raise exception 'Unknown follow action' using errcode='22023';
   end if;
   return found;
