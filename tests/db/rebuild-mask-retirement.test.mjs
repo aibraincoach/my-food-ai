@@ -48,7 +48,7 @@ for (const photo of ['first_photo', 'next_photo']) {
         then raise exception 'Retirement queued before successful commit'; end if;
       update public.jobs set status='finished',payload=payload||'{"removal_rebuilt":true}' where id=rebuild;
       if not exists(select 1 from public.jobs where payload->'retire_mask_paths'=jsonb_build_array(previous,base_only)
-        and payload->>'deleted_post_id'=meal::text)
+        and payload->>'deleted_post_id'=meal::text and payload->>'rebuild_mask_job_id'=rebuild::text)
         then raise exception 'Committed rebuild did not queue retirement'; end if;
     end $$;`);
   });
@@ -59,7 +59,7 @@ test('addition keeps historical and retained-base masks in the reference check',
     insert into public.jobs(post_id,kind,status,payload) values(meal,'correct','running','{"photo_added":true}') returning id into rebuild;
     update public.jobs set status='finished',payload=payload||'{"correction_applied":true}' where id=rebuild;
     if not exists(select 1 from public.jobs where payload->'retire_mask_paths'=jsonb_build_array(previous,base_only)
-      and payload->>'deleted_post_id'=meal::text)
+      and payload->>'deleted_post_id'=meal::text and payload->>'rebuild_mask_job_id'=rebuild::text)
       then raise exception 'Committed addition did not schedule retirement'; end if;
     update public.post_items set superseded_at=now() where post_id=meal;
     if public.referenced_rebuild_masks(array[previous,base_only,prefix||'/masks/2.png']) is distinct from array[previous,base_only]
@@ -74,10 +74,10 @@ test('retries leave masks intact and terminal failure queues only its own namesp
     for attempt in 1..3 loop
       update public.jobs set status='running',attempts=attempt where id=rebuild;
       perform public.fail_job(rebuild,'fixture failed',true);
-      if attempt<3 and exists(select 1 from public.jobs where payload->>'failed_mask_job_id'=rebuild::text)
+      if attempt<3 and exists(select 1 from public.jobs where payload->>'rebuild_mask_job_id'=rebuild::text)
         then raise exception 'Retry queued terminal cleanup'; end if;
     end loop;
-    if (select count(*) from public.jobs where payload->>'failed_mask_job_id'=rebuild::text
+    if (select count(*) from public.jobs where payload->>'rebuild_mask_job_id'=rebuild::text
        and payload->>'deleted_post_id'=meal::text and not payload ? 'retire_mask_paths')<>1
       then raise exception 'Terminal failure did not queue its own mask cleanup'; end if;
     if public.referenced_rebuild_masks(array[previous,base_only]) is distinct from array[previous,base_only]

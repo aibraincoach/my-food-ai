@@ -32,40 +32,41 @@ const cleanup: JobHandler = async (admin, job) => {
     if(removed.error)throw removed.error;
     return;
   }
-  const {owner_id: owner, deleted_post_id: postId, paths, retire_mask_paths: retire, failed_mask_job_id: failed} = job.payload;
+  const {owner_id: owner, deleted_post_id: postId, paths, retire_mask_paths: retire, rebuild_mask_job_id: rebuild} = job.payload;
   if (job.post_id !== null || !isUuid(owner) || !isUuid(postId)) throw Error('Invalid media cleanup job.');
   const prefix = `${owner}/${postId}`;
   const maskPrefix = `${prefix}/masks/`;
   const validMask = (path: unknown): path is string => typeof path === 'string' &&
     path.startsWith(maskPrefix) && maskName.test(path.slice(maskPrefix.length));
 
-  if (retire !== undefined || failed !== undefined) {
-    if (retire !== undefined) {
-      if (failed !== undefined || !Array.isArray(retire) || !retire.every(validMask)) throw Error('Invalid retired masks.');
-      await removeUnreferencedMasks(admin, retire);
+  if (retire !== undefined || rebuild !== undefined) {
+    const candidates = retire === undefined ? [] : retire;
+    if (!Array.isArray(candidates) || !candidates.every(validMask)) throw Error('Invalid retired masks.');
+    if (rebuild === undefined) {
+      await removeUnreferencedMasks(admin, candidates);
       return;
     }
-    if (!isUuid(failed)) throw Error('Invalid failed mask job.');
+    if (!isUuid(rebuild)) throw Error('Invalid rebuild mask job.');
     const store = await serviceWriteMediaStore(admin);
-    const owned = `${maskPrefix}${failed}`;
-    const archived: string[] = [];
+    const owned = `${maskPrefix}${rebuild}`;
+    const archived = new Set<string>(candidates);
     const directories = [owned];
     let pages = 0;
     for (const directory of directories) {
       let cursor: string | undefined;
       do {
-        if (++pages > 100) throw Error('Failed mask listing exceeded its bound.');
+        if (++pages > 100) throw Error('Rebuild mask listing exceeded its bound.');
         const {data,error} = await store.list(directory,{limit:100,cursor});
-        if (error) throw ioError('Failed mask paths could not be listed.',error);
+        if (error) throw ioError('Rebuild mask paths could not be listed.',error);
         for (const entry of data.entries) {
           const path = `${directory}/${entry.name}`;
           if (entry.directory && directory === owned && isUuid(entry.name)) directories.push(path);
-          else if (!entry.directory && validMask(path)) archived.push(path);
+          else if (!entry.directory && validMask(path)) archived.add(path);
         }
         cursor = data.nextCursor ?? undefined;
       } while (cursor);
     }
-    await removeUnreferencedMasks(admin, archived);
+    await removeUnreferencedMasks(admin, [...archived]);
     return;
   }
 

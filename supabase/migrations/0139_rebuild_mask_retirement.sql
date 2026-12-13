@@ -37,10 +37,9 @@ begin
  if new.status='finished' and
    ((new.kind='recompute' and new.payload->>'removal_rebuilt'='true')
     or (new.kind='correct' and new.payload->>'correction_applied'='true')) then
-   if jsonb_array_length(new.payload->'rebuild_mask_paths')=0 then return new; end if;
-   cleanup:=jsonb_build_object('retire_mask_paths',new.payload->'rebuild_mask_paths');
+   cleanup:=jsonb_build_object('retire_mask_paths',new.payload->'rebuild_mask_paths','rebuild_mask_job_id',new.id);
  elsif new.status='error' then
-   cleanup:=jsonb_build_object('failed_mask_job_id',new.id);
+   cleanup:=jsonb_build_object('rebuild_mask_job_id',new.id);
  else return new;
  end if;
  select user_id into owner_id from public.posts where id=new.post_id;
