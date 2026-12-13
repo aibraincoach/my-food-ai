@@ -1,8 +1,9 @@
+import{CORRECTION_VOLUME_ML}from'./correction-volume';
 import{DRINK_CORRECTION_NOT_EXACT}from'./meal-drink-correction';
 export type WineCorrection={index:number;previousName:string;ml:number};
 const pattern=/^For meal item (\d+) \(("(?:[^"\\]|\\.)*")\), set wine volume to (\d+(?:\.\d+)?) ml; keep the printed label and alcohol strength unchanged\.$/;
 export function wineCorrectionSentence(v:WineCorrection):string{
- if(!Number.isInteger(v.index)||v.index<0||v.index>=100||!v.previousName||v.previousName.length>160||!Number.isFinite(v.ml)||v.ml<1||v.ml>5000)throw Error('Invalid wine correction.');
+ if(!Number.isInteger(v.index)||v.index<0||v.index>=100||!v.previousName||v.previousName.length>160||!Number.isFinite(v.ml)||v.ml<CORRECTION_VOLUME_ML.min||v.ml>CORRECTION_VOLUME_ML.max)throw Error('Invalid wine correction.');
  return `For meal item ${v.index+1} (${JSON.stringify(v.previousName)}), set wine volume to ${v.ml} ml; keep the printed label and alcohol strength unchanged.`;
 }
 export function readWineCorrection(text:string):WineCorrection|null{

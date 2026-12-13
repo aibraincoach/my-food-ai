@@ -1,4 +1,5 @@
 'use client';
+import{CORRECTION_VOLUME_ML}from'@/lib/intake/correction-volume';
 import {useRef,useState}from'react';
 import {useTranslations}from'next-intl';
 import {Sheet}from'./ui/Sheet';import{Field}from'./ui/Field';import{Button}from'./ui/Button';
@@ -14,7 +15,7 @@ export default function MealDrinkEditSheet({postId,item,index,open,onClose,onSav
  return <Sheet modal open={open} onClose={()=>{if(!busy)onClose();}} label={t('editMealItem')}>
   <h2 className="text-sheet-title">{t('editMealItem')}</h2>
   <Field label={t('nameField')} value={name} maxLength={160} disabled={busy} onChange={e=>setName(e.target.value)}/>
-  <Field label={t('portionField')} suffix={<span className="whitespace-nowrap">ml</span>} type="number" min="1" max="5000" step="any" value={ml} disabled={busy} onChange={e=>setMl(e.target.value)}/>
+  <Field label={t('portionField')} suffix={<span className="whitespace-nowrap">ml</span>} type="number" min={CORRECTION_VOLUME_ML.min} max={CORRECTION_VOLUME_ML.max} step="any" value={ml} disabled={busy} onChange={e=>setMl(e.target.value)}/>
   <Field label={t('caffeineCorrectionField')} suffix="mg" type="number" min="0" max="1000" step="any" value={caffeine} disabled={busy} onChange={e=>setCaffeine(e.target.value)}/>
   {error&&<p role="alert" className="text-meta text-muted">{error}</p>}
   <Button disabled={busy} onClick={()=>void save()}>{busy?t('saving'):t('save')}</Button>
