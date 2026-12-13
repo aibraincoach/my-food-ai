@@ -14,7 +14,7 @@ export function mediaDualWriteEnabled():boolean {
 }
 let mirror:Promise<MediaStore>|undefined;
 let mirrorConfig:string|undefined;
-async function configuredMirror():Promise<MediaStore> {
+export async function configuredR2MediaStore():Promise<MediaStore> {
   const account=process.env.R2_ACCOUNT_ID,bucket=process.env.R2_BUCKET,accessKeyId=process.env.R2_ACCESS_KEY_ID,secretAccessKey=process.env.R2_SECRET_ACCESS_KEY;
   if(!account||!/^[a-f0-9]{32}$/.test(account)||!bucket||!accessKeyId||!secretAccessKey)throw Error('Dual media configuration is incomplete');
   const endpoint=process.env.R2_ENDPOINT?.trim()||`https://${account}.r2.cloudflarestorage.com`;
@@ -37,7 +37,7 @@ export async function serviceWriteMediaStore(client:SupabaseClient):Promise<Medi
   const key=process.env.SUPABASE_SECRET_KEY;if(!key)throw Error('Primary media service credential is missing');
   const primary=serviceMediaStore(client,{origin:origin(),headers:{apikey:key,Authorization:`Bearer ${key}`}});
   const {dualWriteMediaStore}=await import('./dual-write');
-  return dualWriteMediaStore(primary,await configuredMirror());
+  return dualWriteMediaStore(primary,await configuredR2MediaStore());
   } catch(cause) {if(isDualMediaWriteFailure(cause))throw cause;throw new DualMediaWriteFailure('mirror','configuration',cause);}
 }
 export async function userWriteMediaStore(client:SupabaseClient,userId:string):Promise<Omit<MediaStore,'get'>> {
@@ -48,7 +48,7 @@ export async function userWriteMediaStore(client:SupabaseClient,userId:string):P
   if(!key||!session?.access_token||session.user.id!==userId)throw Error('Primary media writer session is missing');
   const primary=streamingUserMediaStore(client,userId,{origin:origin(),headers:{apikey:key,Authorization:`Bearer ${session.access_token}`}});
   const {dualWriteMediaStore}=await import('./dual-write');
-  return dualWriteMediaStore(primary,await configuredMirror());
+  return dualWriteMediaStore(primary,await configuredR2MediaStore());
   } catch(cause) {if(isDualMediaWriteFailure(cause))throw cause;throw new DualMediaWriteFailure('mirror','configuration',cause);}
 }
 
@@ -57,7 +57,7 @@ export async function mirrorLoadedOriginal(client:SupabaseClient,path:string,byt
   try {
   const {createHash}=await import('node:crypto');
   const {mirrorLoadedMedia}=await import('./dual-write');
-  const result=await mirrorLoadedMedia(serviceMediaStore(client),await configuredMirror(),path,bytes,{contentType:'image/jpeg',upsert:false});
+  const result=await mirrorLoadedMedia(serviceMediaStore(client),await configuredR2MediaStore(),path,bytes,{contentType:'image/jpeg',upsert:false});
   if(result.error)throw result.error;
   return createHash('sha256').update(bytes).digest('hex');
   } catch(cause) {if(isDualMediaWriteFailure(cause))throw cause;throw new DualMediaWriteFailure('mirror','configuration',cause);}

@@ -48,3 +48,31 @@ test('both selected stores enforce real streaming byte bounds',async()=>{
   assert.equal(result.error,null);await assert.rejects(result.data.text(),/byte bound/);assert.equal(called,1);assert.deepEqual(f.reads,[]);
  }
 });
+
+test('authorized R2 reads preserve the user principal before looking up a certificate',async()=>{
+ const mediaTypes=await import('../src/lib/media/store/types.ts');
+ const file=new URL('../src/lib/media/store/read-server.ts',import.meta.url);
+ const source=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const f=fixture(cert);
+ const primary={...f.stores.supabase,principal:{kind:'user',userId:'owner'}};
+ const exports={};
+ const observed=[];
+ vm.runInNewContext(source,{exports,require(name){
+  if(name==='@/lib/supabase/admin')return{createAdminClient:()=>f.db};
+  if(name==='../selected-store')return{selectedMediaForRequest(db,stores){
+   assert.equal(db,f.db);
+   assert.equal(stores.supabase,primary);
+   assert.equal(stores.r2,f.stores.r2);
+   return{read:async(...args)=>{observed.push(args);return{data:new Response('R2 bytes'),error:null};}};
+  }};
+  if(name==='./types')return mediaTypes;
+  if(name==='./write-server')return{configuredR2MediaStore:async()=>f.stores.r2};
+  return {};
+ }});
+ const options={maxBytes:20,signal:new AbortController().signal};
+ const read=await exports.authorizedR2Read({},primary,options.signal);
+ assert.equal((await read('someone-else/meal/0.jpg',options)).error.kind,'denied');
+ assert.deepEqual(observed,[]);
+ assert.equal(await (await read(path,options)).data.text(),'R2 bytes');
+ assert.deepEqual(observed,[[path,options]]);
+});

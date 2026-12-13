@@ -34,13 +34,18 @@ export async function storedSharpPhoto(db: SupabaseClient, original: string, wid
   const path = storedPhotoPath(original, width);
   const context = {origin: process.env.NEXT_PUBLIC_SUPABASE_URL!, headers, request: fetch};
   const store = principal.kind === 'service' ? serviceMediaStore(db, context) : streamingUserMediaStore(db, principal.userId, context);
+  const mode = process.env.MEDIA_READ_MODE ?? 'supabase';
+  if (mode !== 'supabase' && mode !== 'r2') throw Error('Invalid media read mode');
+  const reader = mode === 'r2'
+    ? await (await import('@/lib/media/store/read-server')).authorizedR2Read(db, store, signal)
+    : store.get;
   const read = async (object: string, maxBytes = MAX_ORIGINAL_PHOTO_BYTES) => {
-    const result = await store.get(object, {maxBytes, signal});
+    const result = await reader(object, {maxBytes, signal});
     if (result.error) throw result.error;
     return result.data;
   };
   const copy = async (): Promise<Buffer | null> => {
-    const cached = await store.get(path, {maxBytes: MAX_ORIGINAL_PHOTO_BYTES, signal});
+    const cached = await reader(path, {maxBytes: MAX_ORIGINAL_PHOTO_BYTES, signal});
     if (cached.error?.kind === 'missing') return null;
     if (cached.error) throw cached.error;
     return readStored(cached.data);
@@ -60,7 +65,7 @@ export async function storedSharpPhoto(db: SupabaseClient, original: string, wid
     if (error) {
       // Concurrent first readers may both render; only one may create the object.
       // Serve the winner's bytes instead of replacing an immutable stored copy.
-      if (error.kind === 'exists'&&!isDualMediaWriteFailure(error)) {const winner=await readStored(await read(path));if(!winner.equals(output))throw Error('Immutable photo copy bytes differ');return winner;}
+      if (error.kind === 'exists'&&!isDualMediaWriteFailure(error)) {const persisted=await store.get(path,{maxBytes:MAX_ORIGINAL_PHOTO_BYTES,signal});if(persisted.error)throw persisted.error;const winner=await readStored(persisted.data);if(!winner.equals(output))throw Error('Immutable photo copy bytes differ');return winner;}
       throw error;
     }
     signal.throwIfAborted();

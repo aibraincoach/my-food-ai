@@ -1,4 +1,4 @@
-import {serviceMediaStore} from '@/lib/media/store/supabase-server';
+import {downloadAuthorizedAvatar} from '@/lib/media/store/read-server';
 import {createClient} from '@/lib/supabase/server';
 import {createAdminClient} from '@/lib/supabase/admin';
 import {adminRequestAllowed} from '@/lib/auth/admin-access';
@@ -52,7 +52,7 @@ export async function GET(
     }
 
     const admin = createAdminClient();
-    const {data, error: downloadError} = await serviceMediaStore(admin).download(path);
+    const {data, error: downloadError} = await downloadAuthorizedAvatar(admin,path,request.signal);
     if (downloadError || !data) return fail(404);
     const body = await data.arrayBuffer();
     return new Response(body, {headers: cacheHeaders});

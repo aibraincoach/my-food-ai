@@ -9,6 +9,7 @@ import {createClient} from '@supabase/supabase-js';
 import {signInAsTestUser, signInTestClient} from '../scripts/lib/session.mjs';
 import * as avatar from '../src/lib/profile/avatar-url.ts';
 import * as mediaStore from '../src/lib/media/store/supabase-server.ts';
+import * as readStore from '../src/lib/media/store/read-server.ts';
 
 const owner = '11111111-1111-4111-8111-111111111111';
 const media = '33333333-3333-4333-8333-333333333333';
@@ -47,6 +48,7 @@ function mediaRoute({user = {id: owner}, row = {avatar_media_id: media}, admin =
       if (name === '@/lib/auth/admin-access') return {adminRequestAllowed: async () => admin};
       if (name === '@/lib/profile/avatar-url') return avatar;
       if (name === '@/lib/media/store/supabase-server') return mediaStore;
+      if (name === '@/lib/media/store/read-server') return readStore;
       throw Error(name);
     },
     Response,

@@ -48,3 +48,14 @@ A Node operator imports this server-only module through the existing server reso
 `node --import ./scripts/lib/server-only.mjs --import tsx <operator.ts>`.
 Plain Node without that loader is unsupported. Catalog byte counts must be safe
 JSON integers; a stringified bigint is refused instead of silently coerced.
+
+
+## Serving
+
+`MEDIA_READ_MODE` defaults to `supabase`. Set it to `r2` after backfill
+and deployment checks. The owner feed, public meal photos, social photos,
+share images and current avatar routes resolve their existing authorization
+before selecting a store. A certified path reads R2. An explicit R2 miss
+logs an error and retries Supabase once within the original byte and time
+bounds. Other R2 failures surface to the caller. An uncertified path reads
+Supabase while backfill is incomplete.

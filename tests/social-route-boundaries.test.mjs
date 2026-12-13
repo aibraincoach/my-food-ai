@@ -4,6 +4,7 @@ import * as nutritionTotals from '../src/lib/nutrition/totals.ts';
 import * as collectionCursor from '../src/lib/posts/collection-cursor.ts';
 import * as cancellationModule from '../src/lib/cancellation.ts';
 import * as mediaStore from '../src/lib/media/store/supabase-server.ts';
+import * as readStore from '../src/lib/media/store/read-server.ts';
 // Unit-level route boundaries. The real two-account DB/browser proof is separate.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -27,6 +28,7 @@ function load(path,{user=actor,owner=actor,cardRows=[],profileSecret=secret,prof
  assert.deepEqual(compiled.diagnostics.filter(d=>d.category===ts.DiagnosticCategory.Error),[]);
  const exports={};vm.runInNewContext(compiled.outputText,{exports,Response,Request,URL,Blob,require(name){if(name==='@/lib/cancellation')return cancellationModule;if(name==='@/lib/posts/collection-cursor')return collectionCursor;
   if(name==='@/lib/media/store/supabase-server')return mediaStore;
+  if(name==='@/lib/media/store/read-server')return readStore;
   if(name==='next/server')return{NextResponse:Response};if(name==='@/lib/posts/capture-failure')return{CaptureFailureError};if(name==='@/lib/posts/saved')return{savePost:async(_db,_id,userId)=>{if(userId!==owner)throw new CaptureFailureError({code:'route_6798c08ac231'});calls.writes.push({table:'saved_meals'});return{id:post};}};
   if(name==='@/lib/supabase/server')return{createClient:async()=>db};if(name==='@/lib/supabase/admin')return{createAdminClient:()=>db};
   if(name==='@/lib/social/display-name')return require('../src/lib/social/display-name.ts');

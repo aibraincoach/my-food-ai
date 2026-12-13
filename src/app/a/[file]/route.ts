@@ -1,4 +1,4 @@
-import {serviceMediaStore} from '@/lib/media/store/supabase-server';
+import {downloadAuthorizedAvatar} from '@/lib/media/store/read-server';
 import {createAdminClient} from '@/lib/supabase/admin';
 import {avatarStoragePath,storedAvatarVariant,AVATAR_VARIANTS} from '@/lib/profile/avatar-url';
 const FILE=/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})_([a-f0-9]{32})\.webp$/i;
@@ -13,7 +13,7 @@ export async function GET(request:Request,{params}:{params:Promise<{file:string}
   // Only the server resolves that capability to a private storage path.
   const profile=await db.from('profiles').select('id,avatar_large_px,avatar_size_media_id').eq('avatar_media_id',match[1]).eq('avatar_secret',match[2]).maybeSingle();
   if(profile.error)return fail(503);if(!profile.data)return fail(404);
-  const image=await serviceMediaStore(db).download(avatarStoragePath(profile.data.id,match[1],storedAvatarVariant(size==='96'?96:AVATAR_VARIANTS[0],profile.data.avatar_large_px,match[1],profile.data.avatar_size_media_id)));
+  const image=await downloadAuthorizedAvatar(db,avatarStoragePath(profile.data.id,match[1],storedAvatarVariant(size==='96'?96:AVATAR_VARIANTS[0],profile.data.avatar_large_px,match[1],profile.data.avatar_size_media_id)),request.signal);
   if(image.error||!image.data)return fail(404);
   return new Response(await image.data.arrayBuffer(),{headers:{'Content-Type':'image/webp','X-Robots-Tag':'noindex, nofollow','Cache-Control':'public, max-age=86400, immutable','X-Content-Type-Options':'nosniff'}});
  }catch{return fail(503);}
