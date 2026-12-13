@@ -126,8 +126,12 @@ begin
   then p_verdict else 'unknown' end into answer;
  -- A backfill photo's first 'unknown' leaves it pending (not held) for one
  -- retry; the second holds it. Upload rows hold on the first, as before.
+ -- A backfill 'none' without a valid digest is not bound to any bytes, so it
+ -- stays pending (unscreened, not held) instead of reading as screened.
  update public.post_photo_screens s set
-  verdict=case when answer='unknown' and s.origin='backfill' and s.backfill_unknowns=0 then 'pending' else answer end,
+  verdict=case when answer='unknown' and s.origin='backfill' and s.backfill_unknowns=0 then 'pending'
+   when answer='none' and s.origin='backfill' and not coalesce(e->>'sha256' ~ '^[a-f0-9]{64}$',false) then 'pending'
+   else answer end,
   backfill_unknowns=case when answer='unknown' and s.origin='backfill' then 1 else s.backfill_unknowns end,
   source_sha256=case when answer='unknown' and s.origin='backfill' and s.backfill_unknowns=0 then null
    when e->>'sha256' ~ '^[a-f0-9]{64}$' then e->>'sha256' else null end,
@@ -192,6 +196,13 @@ begin
    where id=p_after and kind='photo_screen_backfill' and status='running' and post_id is null;
   if not found then raise exception 'Backfill job is not running' using errcode='PT409';end if;
  end if;
+ -- Nothing reaps a dead running job, and one would block every restart. A
+ -- chunk has a 90 s deadline, so a backfill job still running after 10 minutes is
+ -- dead: close it as an error so the run can continue.
+ update public.jobs set status='error',finished_at=clock_timestamp(),
+  payload=payload||jsonb_build_object('result',jsonb_build_object('stale',true))
+  where kind='photo_screen_backfill' and status='running' and id is distinct from p_after
+   and started_at<clock_timestamp()-interval '10 minutes';
  if not p_continue or exists(select 1 from public.jobs where kind='photo_screen_backfill'
   and status in('queued','running') and id is distinct from p_after) then return null;end if;
  -- Below every meal job's priority: normal meals are never queued behind it.

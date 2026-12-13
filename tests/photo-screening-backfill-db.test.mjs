@@ -5,20 +5,20 @@ const local=process.env.MFA_TEST_DISPOSABLE==='1'&&database&&['127.0.0.1','local
 // uploads still fail closed, chunks queue one successor and reruns skip verdicts.
 test('backfill rows hold only on a flagged verdict while upload rows fail closed',{skip:!local},()=>{
  const poster=randomUUID(),upload=randomUUID(),clear=randomUUID(),flagged=randomUUID(),gone=randomUUID(),skipped=randomUUID();
- const mUpload=randomUUID(),mClear=randomUUID(),mFlagged=randomUUID(),mGone=randomUUID(),mSkipped=randomUUID(),job=randomUUID(),mealJob=randomUUID(),unsure=randomUUID(),mUnsure=randomUUID();
+ const mUpload=randomUUID(),mClear=randomUUID(),mFlagged=randomUUID(),mGone=randomUUID(),mSkipped=randomUUID(),job=randomUUID(),mealJob=randomUUID(),unsure=randomUUID(),mUnsure=randomUUID(),nodig=randomUUID(),mNodig=randomUUID();
  const sql=`begin;set local statement_timeout='10s';set local lock_timeout='1s';
  insert into auth.users(id)values('${poster}');
  insert into public.profiles(id,handle,role)values('${poster}','backfill_${poster.slice(0,8)}','user');
  insert into public.posts(id,user_id,status,visibility,created_at)values
   ('${upload}','${poster}','ready','everyone','2000-01-01 00:00:00+00'),('${clear}','${poster}','ready','everyone','2000-01-01 00:00:01+00'),
   ('${flagged}','${poster}','ready','everyone','2000-01-01 00:00:02+00'),('${gone}','${poster}','ready','everyone','2000-01-01 00:00:03+00'),
-  ('${skipped}','${poster}','ready','everyone','2000-01-01 00:00:04+00'),('${unsure}','${poster}','ready','everyone','2000-01-01 00:00:05+00');
+  ('${skipped}','${poster}','ready','everyone','2000-01-01 00:00:04+00'),('${unsure}','${poster}','ready','everyone','2000-01-01 00:00:05+00'),('${nodig}','${poster}','ready','everyone','2000-01-01 00:00:06+00');
  insert into public.post_media(id,post_id,storage_path,kind,position)values
   ('${mUpload}','${upload}','${poster}/${upload}/0.jpg','photo',0),('${mClear}','${clear}','${poster}/${clear}/0.jpg','photo',0),
   ('${mFlagged}','${flagged}','${poster}/${flagged}/0.jpg','photo',0),('${mGone}','${gone}','${poster}/${gone}/0.jpg','photo',0),
-  ('${mSkipped}','${skipped}','${poster}/${skipped}/0.jpg','photo',0),('${mUnsure}','${unsure}','${poster}/${unsure}/0.jpg','photo',0);
+  ('${mSkipped}','${skipped}','${poster}/${skipped}/0.jpg','photo',0),('${mUnsure}','${unsure}','${poster}/${unsure}/0.jpg','photo',0),('${mNodig}','${nodig}','${poster}/${nodig}/0.jpg','photo',0);
  -- Photos current before 0137 have no screening row.
- delete from public.post_photo_screens where media_id in('${mClear}','${mFlagged}','${mGone}','${mSkipped}','${mUnsure}');
+ delete from public.post_photo_screens where media_id in('${mClear}','${mFlagged}','${mGone}','${mSkipped}','${mUnsure}','${mNodig}');
  update public.posts set deleted_at=now() where id='${gone}';
  insert into public.jobs(id,post_id,kind,status,payload)values('${job}',null,'photo_screen_backfill','running','{}'),
   ('${mealJob}','${upload}','analyze','running','{"post_ownership":true}');
@@ -75,6 +75,15 @@ test('backfill rows hold only on a flagged verdict while upload rows fail closed
   or not exists(select 1 from public.post_photo_screens where media_id='${mUnsure}' and verdict='unknown' and backfill_unknowns=1 and source_sha256=repeat('d',64))
   then raise exception 'Second backfill unknown did not hold';end if;
  if exists(select 1 from public.admit_photo_screen_backfill('${job}',10,'{}') where media_id='${mUnsure}')then raise exception 'Held unknown chosen again';end if;
+ -- Perplexity (6a71f359): a clean verdict with no valid digest binds no bytes,
+ -- so the photo stays pending: unscreened, not held, served as before.
+ if not exists(select 1 from public.admit_photo_screen_backfill('${job}',10,'{}') where media_id='${mNodig}')then raise exception 'No-digest photo not admitted';end if;
+ select jsonb_build_array(jsonb_build_object('media_id','${mNodig}','generation',generation,'sha256','not-a-digest'))into snapshot
+  from public.post_photo_screens where media_id='${mNodig}';
+ perform public.record_photo_screen('${nodig}','${job}',snapshot,'none');
+ if not exists(select 1 from public.post_photo_screens where media_id='${mNodig}' and verdict='pending' and source_sha256 is null)
+  or not public.photo_screen_allows('${nodig}',null) or public.read_photo_screen('${nodig}','${mNodig}',null)<>'{"mode":"legacy"}'::jsonb
+  then raise exception 'No-digest clear verdict read as screened';end if;
  -- New bytes on a screened historical photo are a new upload again.
  update public.post_media set storage_path='${poster}/${clear}/1.jpg' where id='${mClear}';
  if public.photo_screen_allows('${clear}',null)or not exists(select 1 from public.post_photo_screens where media_id='${mClear}' and origin='upload')
@@ -92,6 +101,16 @@ test('backfill rows hold only on a flagged verdict while upload rows fail closed
  if public.enqueue_photo_screen_backfill('${job}','{"stopped":"consecutive_model_failures"}'::jsonb,false,60) is not null
   or exists(select 1 from public.jobs where kind='photo_screen_backfill' and status='queued')then raise exception 'Stopped run continued';end if;
  if(public.photo_screen_backfill_counts()->'verdicts'->>'nudity')::int<1 then raise exception 'Counts missing flagged verdict';end if;
+ -- Perplexity (6a71f359): a live chunk blocks a restart; a dead one (running
+ -- past 10 minutes, nothing reaps it) is closed as an error and does not.
+ update public.jobs set started_at=now() where id='${job}';
+ if public.enqueue_photo_screen_backfill(null,'{}'::jsonb,true,0) is not null then raise exception 'Restart ran beside a live chunk';end if;
+ update public.jobs set started_at=now()-interval '11 minutes' where id='${job}';
+ queued:=public.enqueue_photo_screen_backfill(null,'{}'::jsonb,true,0);
+ if queued is null then raise exception 'A dead chunk blocked the restart';end if;
+ if not exists(select 1 from public.jobs where id='${job}' and status='error' and finished_at is not null and payload->'result'->>'stale'='true')
+  then raise exception 'Dead chunk not closed';end if;
+ delete from public.jobs where id=queued;
  execute 'set local role authenticated';
  begin perform public.admit_photo_screen_backfill('${job}',10,'{}');raise exception 'Client admitted backfill';exception when insufficient_privilege then null;end;
  begin perform public.enqueue_photo_screen_backfill(null,'{}'::jsonb,true,0);raise exception 'Client started backfill';exception when insufficient_privilege then null;end;
