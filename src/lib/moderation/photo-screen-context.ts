@@ -21,7 +21,7 @@ export async function withPhotoScreening<T>(admin: SupabaseClient, job: {id: str
     const media = row.post_media as unknown as {storage_path?: unknown};
     if (typeof row.media_id!=='string' || typeof row.generation!=='string' || typeof media?.storage_path!=='string') throw Error('Invalid photo screening snapshot');
     return {media_id:row.media_id,generation:row.generation,path:media.storage_path,
-      needsScreen:row.verdict==='pending'||row.verdict==='unknown'||!row.source_sha256};
+      needsScreen:!row.released&&(row.verdict==='pending'||row.verdict==='unknown'||!row.source_sha256)};
   });
   return screening.run({admin,postId:job.post_id,jobId:job.id,snapshots,loaded:new Map(),attempted:new Set()},run);
 }

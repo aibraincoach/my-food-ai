@@ -5,8 +5,8 @@ const {screenRemainingPhotos}=await import('../src/lib/moderation/remaining-phot
 const {photoInputDigest}=await import('../src/lib/moderation/screened-photo.ts');
 const {withJobPhotos}=await import('../src/lib/pipeline/photo-loader.ts');
 const {traceContext}=await import('../src/lib/trace/context.ts');
-function fixture({count=1,verdict='pending',known=false}={}){
- const bytes=Uint8Array.of(1,2,3),writes=[],reads=[],rows=Array.from({length:count},(_,i)=>({media_id:`20000000-0000-4000-8000-${String(i).padStart(12,'0')}`,generation:'10000000-0000-4000-8000-000000000001',verdict,released:false,source_sha256:known?photoInputDigest(bytes):null,post_media:{storage_path:`owner/post/${i}.jpg`}}));
+function fixture({count=1,verdict='pending',known=false,released=false,generation='10000000-0000-4000-8000-000000000001'}={}){
+ const bytes=Uint8Array.of(1,2,3),writes=[],reads=[],rows=Array.from({length:count},(_,i)=>({media_id:`20000000-0000-4000-8000-${String(i).padStart(12,'0')}`,generation,verdict,released,source_sha256:known?photoInputDigest(bytes):null,post_media:{storage_path:`owner/post/${i}.jpg`}}));
  const db={from(table){const q={select(){return q;},eq(){return q;},async limit(){return{data:rows,error:null};},async maybeSingle(){return{data:{user_id:'owner'},error:null};}};return q;},storage:{from(){return{async download(path){reads.push(path);return{data:new Blob([bytes],{type:'image/jpeg'}),error:null};}};}},async rpc(name,args){assert.equal(name,'record_photo_screen');assert.ok(args.p_expected.length<=8);writes.push(args);return{data:true,error:null};}};
  return{db,bytes,writes,reads};
 }
@@ -29,4 +29,14 @@ test('several media with identical observed bytes preserve the eight-entry RPC b
   await recordScreenedPhotoInputs([photoInputDigest(f.bytes)],'none');
  });
  assert.deepEqual(f.writes.map(write=>write.p_expected.length),[8,1]);
+});
+
+test('owner-released pending and unknown photos never call screening on a nutrition shortcut',async()=>{
+ const saved=globalThis.fetch;let calls=0;globalThis.fetch=async()=>{calls++;throw Error('provider unavailable must not fail released nutrition');};
+ try{for(const verdict of ['pending','unknown']){const f=fixture({known:true,verdict,released:true});await withPhotoScreening(f.db,{id:'job',post_id:'post'},()=>screenRemainingPhotos(f.db));assert.equal(f.reads.length,0);assert.equal(f.writes.length,0);}assert.equal(calls,0);}finally{globalThis.fetch=saved;}
+});
+test('a replacement generation after an owner release still requires screening',async()=>{
+ const saved=globalThis.fetch;let calls=0;globalThis.fetch=async()=>{calls++;return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({items:[],summary:'No food',needs_input:null,nutrition_label:false,photo_safety:'none'})}]}]});};
+ try{const released=fixture({known:true,verdict:'unknown',released:true});await withPhotoScreening(released.db,{id:'old-job',post_id:'post'},()=>screenRemainingPhotos(released.db));assert.equal(calls,0);
+ const replaced=fixture({generation:'10000000-0000-4000-8000-000000000002'});await withPhotoScreening(replaced.db,{id:'new-job',post_id:'post'},()=>withJobPhotos(()=>traceContext.run({postId:null,traceRows:[]},()=>screenRemainingPhotos(replaced.db))));assert.equal(calls,1);assert.equal(replaced.reads.length,1);assert.equal(replaced.writes[0].p_verdict,'none');assert.equal(replaced.writes[0].p_expected[0].generation,'10000000-0000-4000-8000-000000000002');}finally{globalThis.fetch=saved;}
 });
