@@ -179,7 +179,7 @@ test('three queued attachments publish in order and leftovers use the committed 
         raise exception 'Leftovers bypassed food corrections';
       end if;
       if public.apply_post_remainder('${meal}',active_job.id,added_photos[4],array[current_food],
-          jsonb_build_array(jsonb_build_object('old_id',current_food,'portion_grams',180,'portion_text','180 g',
+          jsonb_build_array(jsonb_build_object('old_id',current_food,'leftovers_snapshot',true,'portion_grams',180,'portion_text','180 g',
             'not_eaten_grams',20,'not_eaten_calories',20,'nutrition',full_nutrition||'{"calories":180}'::jsonb)),summary)
           is not true then raise exception 'Leftovers did not apply to the latest food revision'; end if;
       if public.mark_post_ready('${meal}',active_job.id) is not true then
