@@ -192,7 +192,7 @@ revoke all on function public.photo_in_attachment_job(uuid,timestamptz) from pub
 
 -- A photo-specific question leaves the existing food base and item revision
 -- available for the next attachment or the owner's reply.
-create function public.persist_food_photo_question(p_post_id uuid,p_job_id uuid,p_expected uuid[],p_question jsonb) returns boolean
+create function public.persist_food_photo_question(p_post_id uuid,p_job_id uuid,p_expected uuid[],p_question jsonb,p_question_photo_ids uuid[]) returns boolean
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare job public.jobs; sequence bigint; actual uuid[]; applied uuid[]; reply_pending boolean;
 begin
@@ -209,6 +209,11 @@ begin
  if jsonb_typeof(p_question) is distinct from 'object' or coalesce(length(btrim(p_question->>'question')),0) not between 1 and 1000 then
   raise exception 'Invalid photo question' using errcode='22023';
  end if;
+ if coalesce(cardinality(p_question_photo_ids),0) not between 1 and 8 or cardinality(p_question_photo_ids) is distinct from (
+  select count(*)::integer from public.post_media where post_id=p_post_id and id=any(p_question_photo_ids)
+    and kind='photo' and not not_eaten and not attachment_analysis_failed
+    and public.photo_in_attachment_job(p_job_id,attachment_added_at)
+ ) then raise exception 'Photo question inputs changed' using errcode='PT409';end if;
  select coalesce(max((payload->>'correction_sequence')::bigint),0) into sequence from public.jobs
  where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true';
  if (job.payload->>'correction_from_sequence')::bigint is distinct from sequence then raise exception 'Correction progress changed' using errcode='PT409';end if;
@@ -223,7 +228,8 @@ begin
   and reverted_at is null and not(id=any(applied))) into reply_pending;
  insert into public.post_comments(post_id,author,body) values(p_post_id,'model',p_question->>'question');
  update public.jobs set payload=payload||jsonb_build_object('correction_applied',true,
-  'needs_input_question',true,'correction_sequence',sequence+1,'correction_pending_ids','[]'::jsonb) where id=p_job_id;
+  'needs_input_question',true,'correction_sequence',sequence+1,'correction_pending_ids','[]'::jsonb,
+  'question_photo_ids',to_jsonb(p_question_photo_ids)) where id=p_job_id;
  if reply_pending then
   insert into public.jobs(post_id,kind,priority,status)
   select p_post_id,'correct',100,'queued' where not exists(select 1 from public.jobs where post_id=p_post_id and kind='correct' and status='queued');
@@ -232,8 +238,8 @@ begin
   needs_input=p_question,fail_reason=null where id=p_post_id;
  return not reply_pending;
 end $$;
-revoke all on function public.persist_food_photo_question(uuid,uuid,uuid[],jsonb) from public,anon,authenticated,service_role;
-grant execute on function public.persist_food_photo_question(uuid,uuid,uuid[],jsonb) to service_role;
+revoke all on function public.persist_food_photo_question(uuid,uuid,uuid[],jsonb,uuid[]) from public,anon,authenticated,service_role;
+grant execute on function public.persist_food_photo_question(uuid,uuid,uuid[],jsonb,uuid[]) to service_role;
 
 create or replace function public.persist_food_photo_correction(p_post_id uuid,p_job_id uuid,p_expected uuid[],p_items jsonb,p_message jsonb,p_base jsonb,p_comments uuid[],p_photos uuid[]) returns boolean
 language plpgsql security definer set search_path=public,pg_temp as $$

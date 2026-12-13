@@ -47,10 +47,12 @@ test('an added-photo question retains the prior meal revision and is not its own
     do $proof$
     declare
       photo uuid;
+      later_photo uuid;
       item uuid;
       job public.jobs;
       answer public.post_comments;
       question jsonb := '{"question":"What is in the new photo?","short":"Clarification needed","options":[]}';
+      later_question jsonb := '{"question":"Is there soup in the first addition?","short":"Clarification needed","options":[]}';
       base jsonb := '{"food_photo_ids":[],"rows":[]}';
       summary jsonb := '{"code":"mealSummary","values":{"kind":"consumed","totals":{"calories":130,"protein_g":3,"carbs_g":23,"fat_g":3},"approximations":[],"unavailable":[]}}';
       reply_items jsonb;
@@ -66,22 +68,37 @@ test('an added-photo question retains the prior meal revision and is not its own
           'attachment_photo_id',photo,'attachment_position',0,'added_media_id',photo,
           'photo_added',true,'correction_from_sequence',0));
       job := public.claim_post_job(clock_timestamp(),true);
-      if not public.persist_food_photo_question('${meal}',job.id,array[item],question) then
+      insert into public.post_media(post_id,storage_path,kind,position)
+        values('${meal}','${owner}/${meal}/1.jpg','photo',1) returning id into later_photo;
+      insert into public.jobs(post_id,kind,status,priority,payload)
+        values('${meal}','correct','queued',100,jsonb_build_object(
+          'attachment_photo_id',later_photo,'attachment_position',1,'added_media_id',later_photo,
+          'photo_added',true,'correction_from_sequence',1));
+      if not public.persist_food_photo_question('${meal}',job.id,array[item],question,array[photo]) then
         raise exception 'Attachment question was not saved';
       end if;
-      if public.persist_food_photo_question('${meal}',job.id,array[item],question) then
+      if public.persist_food_photo_question('${meal}',job.id,array[item],question,array[photo]) then
         raise exception 'Attachment question was saved twice';
       end if;
-      if not exists(select 1 from public.posts where id='${meal}' and status='needs_input'
+      if not exists(select 1 from public.posts where id='${meal}' and status='processing'
           and needs_input=question and removal_analysis_base=base)
         or not exists(select 1 from public.current_post_items where id=item and post_id='${meal}')
-        or not exists(select 1 from public.jobs where id=job.id and payload->>'needs_input_question'='true')
+        or not exists(select 1 from public.jobs where id=job.id and payload->>'needs_input_question'='true'
+          and payload->'question_photo_ids'=to_jsonb(array[photo]))
         or (select count(*) from public.post_comments where post_id='${meal}' and body=(question->>'question'))<>1 then
         raise exception 'Question changed the analyzed food revision or duplicated the thread';
       end if;
 
       update public.jobs set status='finished' where id=job.id;
-      answer := public.append_post_comment('${meal}','${owner}','The new photo shows soup.');
+      job := public.claim_post_job(clock_timestamp(),true);
+      if not public.persist_food_photo_question('${meal}',job.id,array[item],later_question,array[photo,later_photo]) then
+        raise exception 'The later attachment question was not saved';
+      end if;
+      if not exists(select 1 from public.jobs where id=job.id and payload->'question_photo_ids'=to_jsonb(array[photo,later_photo])) then
+        raise exception 'The later question lost its earlier attachment input';
+      end if;
+      update public.jobs set status='finished' where id=job.id;
+      answer := public.append_post_comment('${meal}','${owner}','The first addition shows soup.');
       job := public.claim_post_job(clock_timestamp(),true);
       reply_items := jsonb_build_array(
         jsonb_build_object('name','Toast','portion_grams',100,'supersedes',item,'nutrition',jsonb_build_object('calories',100)),

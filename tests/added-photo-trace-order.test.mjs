@@ -40,7 +40,7 @@ test('an added photo on an existing base saves its question without publishing a
  };
  await correct(admin,job);
  assert.deepEqual(events,['trace',['persist_food_photo_question',{
-  p_post_id:'post',p_job_id:'job',p_expected:['item'],p_question:question,
+  p_post_id:'post',p_job_id:'job',p_expected:['item'],p_question:question,p_question_photo_ids:['added'],
  }],['push',question.question]]);
  assert.deepEqual(base.food_photo_ids,['food']);
 });

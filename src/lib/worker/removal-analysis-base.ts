@@ -46,7 +46,7 @@ export async function freshRemovalAnalysisBase(admin:SupabaseClient,postId:strin
 
 export async function appendRemovalBasePhotos(
  admin:SupabaseClient,postId:string,base:RemovalAnalysisBase,foodIds:string[],extraIds:string[],
-):Promise<{base:RemovalAnalysisBase;question:null}|{base:null;question:NeedsInput}>{
+):Promise<{base:RemovalAnalysisBase;question:null}|{base:null;question:NeedsInput;questionPhotoIds:string[]}>{
  const {replayCorrection}=await import('./jobs/correct');
  let current=base;
  for(let offset=0;offset<extraIds.length;offset+=8){
@@ -55,7 +55,7 @@ export async function appendRemovalBasePhotos(
   const replayed=await replayCorrection(admin,postId,removalBaseItems(current),[],[],true,true,undefined,batch);
   if(replayed.result.needs_input){
    await releaseLoadedPhotos();
-   return {base:null,question:replayed.result.needs_input};
+   return {base:null,question:replayed.result.needs_input,questionPhotoIds:batch};
   }
   const rows:RemovalBaseRow[]=replayed.rows.map(row=>{
    const {post_item_id:_internalId,...nutrition}=requireStoredNutrition({

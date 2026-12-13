@@ -118,7 +118,8 @@ const correct:JobHandler=async(admin,job)=>{
    if(appended.question){
     await flushJobTraces(admin);
     const {data,error,status}=await admin.rpc('persist_food_photo_question',{
-     p_post_id:job.post_id,p_job_id:job.id,p_expected:items.map(item=>item.id),p_question:appended.question,
+     p_post_id:job.post_id,p_job_id:job.id,p_expected:items.map(item=>item.id),
+     p_question:appended.question,p_question_photo_ids:appended.questionPhotoIds,
     });
     if(error)throw ioError('Added photo question could not be saved.',error,status);
     if(data)await sendPostPush(admin,job.post_id,appended.question.question);
@@ -139,8 +140,10 @@ const correct:JobHandler=async(admin,job)=>{
  }
  const priorQuestion=latest&&!photoAdded?completed.find(entry=>
   entry.payload.correction_sequence===window.sequence&&entry.payload.needs_input_question===true):undefined;
- const addedMediaId=photoAdded?payload.added_media_id:priorQuestion?.payload.attachment_photo_id;
- const {rows,result,approximations}=await replayCorrection(admin,job.post_id,items,window.pending,window.history,photoAdded,false,typeof addedMediaId==='string'?addedMediaId:undefined);
+ const questionPhotoIds=priorQuestion?.payload.question_photo_ids;
+ const addedMediaId=photoAdded&&typeof payload.added_media_id==='string'?payload.added_media_id:undefined;
+ const replyPhotos=Array.isArray(questionPhotoIds)?questionPhotoIds.filter((id):id is string=>typeof id==='string'):undefined;
+ const {rows,result,approximations}=await replayCorrection(admin,job.post_id,items,window.pending,window.history,photoAdded,false,addedMediaId,replyPhotos);
  const totals=sumNutrition(rows.map(row=>({...row.nutrition,name:row.name})));
  const reply=mealSummaryMessage(totals,approximations,rows.map(row=>({name:row.name,sourceRef:row.nutrition.source_ref})));
   await flushJobTraces(admin);
@@ -196,7 +199,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
  let screening:unknown;try{screening=(JSON.parse(response.outputText) as {photo_safety?:unknown})?.photo_safety;}catch{/* The existing parser reports malformed JSON below. */}
  await recordScreenedPhotoInputs(inputDigests,screening);
  const result=parse(response.outputText);
- if(onlyMediaIds&&result.needs_input)return {rows:[],result,approximations:[]};
+ if(onlyMediaIds&&replaying&&result.needs_input)return {rows:[],result,approximations:[]};
  exactDrinkCorrections(expectedDrinks,items,JSON.parse(response.outputText).drink_corrections,result.items);
  exactWineCorrections(expectedWines,items,result.items);
  const resolutionBudget=nutritionResolutionBudget();
