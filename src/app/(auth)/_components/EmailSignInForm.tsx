@@ -23,9 +23,10 @@ export default function EmailSignInForm({error,returnTo,busyLabel}:{error?:strin
     setFailure(undefined);
     startTransition(async()=>{
       try{setFailure(await signInWithFeedback(values));}
-      // Success ends in redirect(), which rejects the action promise: let Next navigate.
-      catch(error){unstable_rethrow(error);setFailure(t('signinFailure'));}
-      finally{submitting.current=false;}
+      // Success ends in redirect(), which rejects the action promise: let Next
+      // navigate, and keep the form locked until the page changes.
+      catch(thrown){unstable_rethrow(thrown);setFailure(t('signinFailure'));}
+      submitting.current=false;
     });
   }
   return <form action={signIn} onSubmit={submit} className={`mfaAuth-emailForm flex flex-col gap-3 ${failure?'mfaAuth-emailForm-error':''}`}>

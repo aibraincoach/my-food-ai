@@ -3,7 +3,7 @@
 import {useEffect, useState, type ButtonHTMLAttributes, type ReactNode} from 'react';
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'secondary' | 'icon';
+  variant?: 'primary' | 'secondary';
   pending?: boolean;
   done?: boolean;
   doneLabel?: ReactNode;
@@ -14,7 +14,6 @@ type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
 const variants = {
   primary: 'w-full rounded-field bg-text text-surface active:bg-[#3B3935]',
   secondary: 'rounded-field border border-line bg-white px-4 active:bg-[#EFECE6]',
-  icon: 'rounded-field px-2 active:bg-[#EFECE6]',
 };
 
 export function ActionButton({
