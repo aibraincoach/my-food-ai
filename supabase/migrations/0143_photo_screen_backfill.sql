@@ -197,8 +197,8 @@ begin
   if not found then raise exception 'Backfill job is not running' using errcode='PT409';end if;
  end if;
  -- Nothing reaps a dead running job, and one would block every restart. A
- -- chunk has a 90 s deadline, so a backfill job still running after 10 minutes is
- -- dead: close it as an error so the run can continue.
+ -- chunk ends within the worker's 270 s drain deadline (WORKER_PROCESSING_MS), so a
+ -- backfill job still running after 10 minutes is dead: close it as an error.
  update public.jobs set status='error',finished_at=clock_timestamp(),
   payload=payload||jsonb_build_object('result',jsonb_build_object('stale',true))
   where kind='photo_screen_backfill' and status='running' and id is distinct from p_after
