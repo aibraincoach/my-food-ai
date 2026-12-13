@@ -5,7 +5,7 @@ const SAUCE=/\b(?:dipping sauce|shabu sauce|hot[- ]pot sauce)\b/i;
 const BROTH=/\b(?:broth|stock|soup base)\b/i;
 const JAPANESE_POT_NAME='(?:しゃぶしゃぶ|シャブシャブ|すき焼き|すきやき|水炊き|寄せ鍋|ちゃんこ鍋)';
 const JAPANESE_BARE_POT='お?鍋(?:料理)?';
-const JAPANESE_POT=new RegExp(JAPANESE_POT_NAME+'|(?:^|[\\s。、！？は])'+JAPANESE_BARE_POT+'(?=$|[\\s。、！？でのをは])');
+const JAPANESE_POT=new RegExp(JAPANESE_POT_NAME+'|(?:^|[\\s。、,!?は])'+JAPANESE_BARE_POT+'(?=$|[\\s。、,!?でのをは])');
 const JAPANESE_SAUCE='(?:つけだれ|つけダレ|たれ|タレ|ソース|ポン酢|ごまだれ|ごまダレ)';
 const JAPANESE_POT_SAUCE=new RegExp('(?:'+JAPANESE_POT_NAME+'(?:の|用)?|'+JAPANESE_BARE_POT+'(?:の|用))'+JAPANESE_SAUCE,'g');
 const JAPANESE_BROTH='(?:スープ|だし汁|出汁|だし|鍋つゆ|つゆ|鍋の汁|(?<![\\p{L}\\p{N}])汁)';

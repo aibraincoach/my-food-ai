@@ -145,3 +145,10 @@ test('Japanese hot-pot spellings recognize the meal without mistaking sauce bott
   assert.equal(excludeSharedItem('Shabu sauce',{caption,names}),false,caption);
  }
 });
+
+test('Japanese pot boundaries recognize punctuation before and after NFKC normalization',()=>{
+ const names=['Broth','Shabu sauce'];
+ for(const caption of ['鍋！','鍋？','夕食！鍋。','夕食？鍋。','夕食，お鍋！']){
+  assert.equal(excludeSharedItem('Broth',{caption,names}),true,caption);
+ }
+});
