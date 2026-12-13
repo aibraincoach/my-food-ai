@@ -10,7 +10,9 @@ import * as safety from '../src/lib/moderation/photo-safety.ts';
 // photo-screening-backfill-db; the screening call is the same
 // screenRemainingPhotos path as new uploads (photo-screening-worker).
 const source=ts.transpileModule(fs.readFileSync(new URL('../src/lib/worker/jobs/photo_screen_backfill.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-const row=(n,post=`post-${n}`)=>({media_id:`media-${n}`,post_id:post,generation:`gen-${n}`,storage_path:`user/${post}/0.jpg`});
+// Media ids are uuid-shaped: progress keeps only valid ids in its skip list.
+const media=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+const row=(n,post=`post-${n}`)=>({media_id:media(n),post_id:post,generation:`gen-${n}`,storage_path:`user/${post}/0.jpg`});
 const plain=value=>JSON.parse(JSON.stringify(value));
 // `answer(meal, attempt)` returns {raw model answer} or {skip} or throws.
 // Like 0143: a backfill photo's first 'unknown' stays pending with one count.
@@ -52,16 +54,21 @@ test('a chunk screens each meal once, counts verdicts, and queues one paced succ
  const f=fixture({chunk:[row(1,'a'),row(2,'a'),row(3,'b')],answer:post=>({raw:post==='b'?'violence':'none'})});
  await f.run();
  assert.deepEqual(plain(f.calls.admit),[{p_job:'job',p_limit:10,p_skip:[]}]);
- assert.deepEqual(f.calls.screened.map(m=>[m.postId,m.rows.map(r=>r.media_id)]),[['a',['media-1','media-2']],['b',['media-3']]]);
- assert.deepEqual(plain(f.calls.screened[0].rows[0]),{media_id:'media-1',generation:'gen-1',path:'user/a/0.jpg'});
+ assert.deepEqual(f.calls.screened.map(m=>[m.postId,m.rows.map(r=>r.media_id)]),[['a',['00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002']],['b',['00000000-0000-4000-8000-000000000003']]]);
+ assert.deepEqual(plain(f.calls.screened[0].rows[0]),{media_id:'00000000-0000-4000-8000-000000000001',generation:'gen-1',path:'user/a/0.jpg'});
  const [next]=f.calls.enqueue;
  assert.equal(next.p_after,'job');assert.equal(next.p_continue,true);assert.equal(next.p_delay_seconds,60);
  assert.deepEqual(plain(next.p_payload.totals),{screened:3,failed:0,none:2,sexual:0,nudity:0,minor_sexual_or_abusive:0,violence:1,unknown:0});
 });
+// Perplexity (f1e0b1b6): a malformed id would break the uuid[] cast on every retry.
+test('a malformed skip id is dropped before it reaches the database',async()=>{
+ const f=fixture();await f.run({progress:{totals:{},consecutive_failures:0,skip:[media(9),'media-9',42,'not-a-uuid']}});
+ assert.deepEqual(plain(f.calls.admit[0].p_skip),[media(9)]);
+});
 test('running totals carry over and a rerun passes the failed photos to skip',async()=>{
- const before={progress:{totals:{screened:7,failed:1,none:7},consecutive_failures:1,skip:['media-9']}};
+ const before={progress:{totals:{screened:7,failed:1,none:7},consecutive_failures:1,skip:['00000000-0000-4000-8000-000000000009']}};
  const f=fixture({chunk:[row(1)]});await f.run(before);
- assert.deepEqual(plain(f.calls.admit[0].p_skip),['media-9']);
+ assert.deepEqual(plain(f.calls.admit[0].p_skip),['00000000-0000-4000-8000-000000000009']);
  const {p_payload}=f.calls.enqueue[0];
  assert.equal(p_payload.totals.screened,8);assert.equal(p_payload.totals.none,8);assert.equal(p_payload.totals.failed,1);assert.equal(p_payload.consecutive_failures,0);
 });
@@ -103,14 +110,14 @@ test('three failed calls in a row stop the run without a successor',async()=>{
  assert.equal(f.calls.screened.length,3,'The fourth meal is not attempted');
  const [last]=f.calls.enqueue;
  assert.equal(last.p_continue,false);assert.equal(last.p_payload.stopped,'consecutive_model_failures');
- assert.equal(last.p_payload.totals.failed,3);assert.deepEqual(plain(last.p_payload.skip),['media-1','media-2','media-3']);
+ assert.equal(last.p_payload.totals.failed,3);assert.deepEqual(plain(last.p_payload.skip),['00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000003']);
 });
 test('a success between failures resets the count; a photo the call left undecided counts as failed and is skipped',async()=>{
  const f=fixture({chunk:[row(1),row(2),row(3)],answer:post=>{if(post==='post-1')throw Error('model down');return post==='post-3'?{skip:true}:{raw:'none'};}});
  await f.run({progress:{consecutive_failures:1}});
  const {p_payload,p_continue}=f.calls.enqueue[0];
  assert.equal(p_continue,true);assert.equal(p_payload.consecutive_failures,1);
- assert.deepEqual(plain(p_payload.skip),['media-1','media-3']);assert.equal(p_payload.totals.failed,2);assert.equal(p_payload.totals.screened,1);
+ assert.deepEqual(plain(p_payload.skip),['00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000003']);assert.equal(p_payload.totals.failed,2);assert.equal(p_payload.totals.screened,1);
 });
 test('an empty chunk finishes the run',async()=>{
  const f=fixture();await f.run();
@@ -123,8 +130,8 @@ test('near the worker deadline remaining meals stay pending for the successor',a
 });
 test('progress payloads are read defensively',()=>{
  assert.deepEqual(progress.readBackfillProgress(null),progress.emptyBackfillProgress());
- const read=progress.readBackfillProgress({progress:{totals:{screened:-1,none:'2',violence:2},consecutive_failures:2.5,skip:['a',7]}});
- assert.equal(read.totals.screened,0);assert.equal(read.totals.none,0);assert.equal(read.totals.violence,2);assert.equal(read.consecutive_failures,0);assert.deepEqual(read.skip,['a']);
+ const read=progress.readBackfillProgress({progress:{totals:{screened:-1,none:'2',violence:2},consecutive_failures:2.5,skip:['a',7,media(4)]}});
+ assert.equal(read.totals.screened,0);assert.equal(read.totals.none,0);assert.equal(read.totals.violence,2);assert.equal(read.consecutive_failures,0);assert.deepEqual(read.skip,[media(4)]);
 });
 
 test('a model answer reaches the breaker even when its bytes match no chosen photo (Perplexity, 00048613)',async()=>{

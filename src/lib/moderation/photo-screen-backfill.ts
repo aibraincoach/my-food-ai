@@ -8,6 +8,8 @@ export const BACKFILL_PACE_SECONDS = 60;
 const MAX_SKIPPED = 200;
 
 export type BackfillTotals = {screened: number; failed: number} & Record<PhotoSafety, number>;
+// A malformed id would break the uuid[] cast on every retry of the chunk.
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type BackfillProgress = {totals: BackfillTotals; consecutive_failures: number; skip: string[]; stopped?: string; finished?: boolean};
 export type BackfillRow = {media_id: string; post_id: string; generation: string; storage_path: string};
 
@@ -25,7 +27,7 @@ export function readBackfillProgress(payload: unknown): BackfillProgress {
   const totals=progress.totals as Partial<BackfillTotals>|undefined;
   for (const key of Object.keys(empty.totals) as (keyof BackfillTotals)[]) empty.totals[key]=count(totals?.[key]);
   empty.consecutive_failures=count(progress.consecutive_failures);
-  empty.skip=Array.isArray(progress.skip)?progress.skip.filter((id): id is string=>typeof id==='string').slice(-MAX_SKIPPED):[];
+  empty.skip=Array.isArray(progress.skip)?progress.skip.filter((id): id is string=>typeof id==='string'&&UUID.test(id)).slice(-MAX_SKIPPED):[];
   return empty;
 }
 

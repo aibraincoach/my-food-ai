@@ -135,7 +135,10 @@ begin
   backfill_unknowns=case when answer='unknown' and s.origin='backfill' then 1 else s.backfill_unknowns end,
   source_sha256=case when answer='unknown' and s.origin='backfill' and s.backfill_unknowns=0 then null
    when e->>'sha256' ~ '^[a-f0-9]{64}$' then e->>'sha256' else null end,
-  decided_at=clock_timestamp()
+  -- A row left pending is not decided, so it keeps no decided_at.
+  decided_at=case when answer='unknown' and s.origin='backfill' and s.backfill_unknowns=0 then null
+   when answer='none' and s.origin='backfill' and not coalesce(e->>'sha256' ~ '^[a-f0-9]{64}$',false) then null
+   else clock_timestamp() end
  from jsonb_array_elements(p_expected)e where s.post_id=p_post
   and s.media_id=(e->>'media_id')::uuid and s.generation=(e->>'generation')::uuid
   and not s.released
@@ -151,12 +154,15 @@ grant execute on function public.record_photo_screen(uuid,uuid,jsonb,text) to se
 create function public.admit_photo_screen_backfill(p_job uuid,p_limit integer,p_skip uuid[] default '{}')
 returns table(media_id uuid,post_id uuid,generation uuid,storage_path text)
 language plpgsql security definer set search_path=public,pg_temp as $$
-declare chosen uuid[];target uuid;
+declare chosen uuid[];target uuid;attempt integer;
 begin
  if p_limit is null or p_limit<1 or p_limit>10 or cardinality(p_skip)>200 then
   raise exception 'Invalid backfill chunk' using errcode='22023';end if;
  perform 1 from public.jobs where id=p_job and kind='photo_screen_backfill' and status='running' and post_id is null;
  if not found then raise exception 'Backfill job is not running' using errcode='PT409';end if;
+ -- An empty answer means the run is finished, so it must not come from a race:
+ -- if an upload claims every chosen photo between choosing and locking, choose again.
+ for attempt in 1..3 loop
  select array_agg(c.id order by c.created_at,c.id) into chosen from(
   select m.id,p.created_at from public.post_media m join public.posts p on p.id=m.post_id
    left join public.post_photo_screens s on s.media_id=m.id
@@ -176,6 +182,10 @@ begin
   join public.posts p on p.id=s.post_id and p.deleted_at is null
   where s.media_id=any(chosen) and s.origin='backfill' and s.verdict='pending' and not s.released
   order by p.created_at,s.media_id;
+ if found then return;end if;
+ end loop;
+ -- Three races in a row: fail the chunk rather than report the run finished.
+ raise exception 'Backfill photos kept changing' using errcode='40001';
 end $$;
 revoke all on function public.admit_photo_screen_backfill(uuid,integer,uuid[]) from public,anon,authenticated;
 grant execute on function public.admit_photo_screen_backfill(uuid,integer,uuid[]) to service_role;

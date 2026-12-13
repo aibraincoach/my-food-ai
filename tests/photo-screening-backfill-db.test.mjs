@@ -66,7 +66,7 @@ test('backfill rows hold only on a flagged verdict while upload rows fail closed
   from public.post_photo_screens where media_id='${mUnsure}';
  perform public.record_photo_screen('${unsure}','${job}',snapshot,'not-a-verdict');
  if not public.photo_screen_allows('${unsure}',null)
-  or not exists(select 1 from public.post_photo_screens where media_id='${mUnsure}' and verdict='pending' and backfill_unknowns=1 and source_sha256 is null)
+  or not exists(select 1 from public.post_photo_screens where media_id='${mUnsure}' and verdict='pending' and backfill_unknowns=1 and source_sha256 is null and decided_at is null)
   then raise exception 'First backfill unknown held or was not counted';end if;
  if public.read_photo_screen('${unsure}','${mUnsure}',null)<>'{"mode":"legacy"}'::jsonb then raise exception 'Retry-pending photo not served as before';end if;
  if not exists(select 1 from public.admit_photo_screen_backfill('${job}',10,'{}') where media_id='${mUnsure}')then raise exception 'Retry-pending photo not chosen again';end if;
@@ -81,7 +81,7 @@ test('backfill rows hold only on a flagged verdict while upload rows fail closed
  select jsonb_build_array(jsonb_build_object('media_id','${mNodig}','generation',generation,'sha256','not-a-digest'))into snapshot
   from public.post_photo_screens where media_id='${mNodig}';
  perform public.record_photo_screen('${nodig}','${job}',snapshot,'none');
- if not exists(select 1 from public.post_photo_screens where media_id='${mNodig}' and verdict='pending' and source_sha256 is null)
+ if not exists(select 1 from public.post_photo_screens where media_id='${mNodig}' and verdict='pending' and source_sha256 is null and decided_at is null)
   or not public.photo_screen_allows('${nodig}',null) or public.read_photo_screen('${nodig}','${mNodig}',null)<>'{"mode":"legacy"}'::jsonb
   then raise exception 'No-digest clear verdict read as screened';end if;
  -- New bytes on a screened historical photo are a new upload again.
