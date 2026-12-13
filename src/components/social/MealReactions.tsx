@@ -1,0 +1,250 @@
+'use client';
+
+import Link from 'next/link';
+import {useFormatter, useTranslations} from 'next-intl';
+import {useCallback, useEffect, useRef, useState, type FormEvent} from 'react';
+import {Icon} from '@/components/ui/Icon';
+import {Sheet} from '@/components/ui/Sheet';
+import {withSharedReturn} from '@/lib/auth/shared-return';
+
+type MealComment = {
+  id: string;
+  created_at: string;
+  handle: string | null;
+  body: string | null;
+  screen_status: 'allowed' | 'pending' | 'blocked';
+  can_delete: boolean;
+};
+
+type Reactions = {
+  like_count: number;
+  liked_by_me: boolean;
+  comment_count: number;
+  can_write: boolean;
+  comments: MealComment[];
+  has_more: boolean;
+};
+
+const changeEvent = 'meal-reactions-changed';
+const field = 'min-h-tap rounded-field border border-hairline px-3';
+
+export default function MealReactions({
+  postId, href, discussion = false, showCounts = true, owner = false,
+}: {
+  postId: string; href: string; discussion?: boolean; showCounts?: boolean; owner?: boolean;
+}) {
+  const t = useTranslations('mealReactions');
+  const thread = useTranslations('thread');
+  const format = useFormatter();
+  const endpoint = '/api/social/reactions/' + postId;
+  const anchor = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(discussion);
+  const [data, setData] = useState<Reactions>();
+  const [error, setError] = useState<'like' | 'comment' | 'delete'>();
+  const [deleted, setDeleted] = useState(false);
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const [likeBusy, setLikeBusy] = useState(false);
+  const [join, setJoin] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [pending, setPending] = useState<string>();
+  const [submitting, setSubmitting] = useState(false);
+  const [menu, setMenu] = useState<MealComment>();
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [paging, setPaging] = useState(false);
+
+  useEffect(() => {
+    if (discussion || !anchor.current) return;
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      setVisible(true);
+      observer.disconnect();
+    });
+    observer.observe(anchor.current.parentElement ?? anchor.current);
+    return () => observer.disconnect();
+  }, [discussion]);
+
+  const refresh = useCallback(async (signal?: AbortSignal) => {
+    const reply = await fetch(endpoint + (discussion ? '' : '?summary=1'), {signal});
+    if (reply.ok) setData(await reply.json() as Reactions);
+    else if (reply.status === 404) setData(undefined);
+  }, [endpoint, discussion]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const controller = new AbortController();
+    const load = () => { void refresh(controller.signal).catch(() => {}); };
+    const changed = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === postId) load();
+    };
+    load();
+    window.addEventListener(changeEvent, changed);
+    return () => {
+      controller.abort();
+      window.removeEventListener(changeEvent, changed);
+    };
+  }, [postId, refresh, visible]);
+
+  useEffect(() => {
+    if (!pending) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      try {
+        const reply = await fetch(endpoint + '?status=' + encodeURIComponent(pending), {signal: controller.signal});
+        if (reply.ok && (await reply.json()).status === 'allowed') {
+          setPending(undefined);
+          setDraft('');
+          window.dispatchEvent(new CustomEvent(changeEvent, {detail: postId}));
+          return;
+        }
+        if (reply.status === 422 && (await reply.json()).code === 'moderation_refused') {
+          setPending(undefined);
+          setError('comment');
+          void refresh(controller.signal).catch(() => {});
+          return;
+        }
+        if (reply.status === 404) {
+          setPending(undefined);
+          setError('comment');
+          return;
+        }
+      } catch {}
+      if (!controller.signal.aborted) timer = setTimeout(() => void poll(), 4000);
+    };
+    timer = setTimeout(() => void poll(), 1500);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [endpoint, pending, postId, refresh]);
+
+  async function write(action: object) {
+    const reply = await fetch(endpoint, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(action),
+    });
+    if (!reply.ok) throw Error('Reaction not saved');
+    return reply.json();
+  }
+
+  async function toggleLike() {
+    if (!data || likeBusy) return;
+    if (!data.can_write) { setJoin(true); return; }
+    const liked = !data.liked_by_me;
+    setError(undefined);
+    setLikeBusy(true);
+    setData({...data, liked_by_me: liked, like_count: data.like_count + (liked ? 1 : -1)});
+    try {
+      await write({kind: 'like', liked});
+      window.dispatchEvent(new CustomEvent(changeEvent, {detail: postId}));
+    } catch {
+      setData(previous => previous && {...previous, liked_by_me: data.liked_by_me, like_count: data.like_count});
+      setError('like');
+    } finally { setLikeBusy(false); }
+  }
+
+  async function sendComment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!draft.trim() || pending || submitting) return;
+    setError(undefined);
+    setSubmitting(true);
+    try {
+      const result = await write({kind: 'comment', text: draft});
+      setPending(result.id);
+      void refresh().catch(() => {});
+    } catch { setError('comment'); }
+    finally { setSubmitting(false); }
+  }
+
+  async function deleteComment() {
+    if (!menu || deleting) return;
+    setDeleting(true);
+    setError(undefined);
+    setDeleted(false);
+    try {
+      await write({kind: 'delete', commentId: menu.id});
+      setMenu(undefined);
+      setConfirming(false);
+      setDeleted(true);
+      window.dispatchEvent(new CustomEvent(changeEvent, {detail: postId}));
+    } catch {
+      setMenu(undefined);
+      setConfirming(false);
+      setError('delete');
+    } finally { setDeleting(false); }
+  }
+
+  async function loadMore() {
+    const last = data?.comments.at(-1);
+    if (!last || paging) return;
+    setPaging(true);
+    setError(undefined);
+    try {
+      const params = new URLSearchParams({beforeAt: last.created_at, beforeId: last.id});
+      const response = await fetch(endpoint + '?' + params);
+      if (!response.ok) throw Error('Comments unavailable');
+      const page = await response.json() as Reactions;
+      setData(previous => previous && {
+        ...previous,
+        comments: [...previous.comments, ...page.comments.filter(comment => !previous.comments.some(row => row.id === comment.id))],
+        has_more: page.has_more,
+      });
+    } catch { setError('comment'); }
+    finally { setPaging(false); }
+  }
+
+  return <div ref={anchor} className="px-inset">
+    {showCounts && data && <div className="flex items-center gap-4 text-detail">
+      <button type="button" className="flex min-h-tap items-center gap-2" aria-label={t('like') + ' ' + format.number(data.like_count)} aria-pressed={data.liked_by_me} disabled={likeBusy} onClick={() => void toggleLike()}>
+        <Icon name="heart" size={22} active={data.liked_by_me} className={data.liked_by_me ? 'text-accent' : undefined}/>
+        {format.number(data.like_count)}
+      </button>
+      <Link href={href + '#meal-comments'} prefetch={false} className="flex min-h-tap items-center gap-2" aria-label={t('comments') + ' ' + format.number(data.comment_count)}>
+        <Icon name="comment" size={22}/>{format.number(data.comment_count)}
+      </Link>
+    </div>}
+    {error === 'like' && <p role="alert" className="text-detail text-accent">{thread('commentSendFailed')}</p>}
+    {discussion && <section id="meal-comments" className="flex scroll-mt-20 flex-col gap-3 py-4">
+      <h2 className="text-title">{t('comments')}</h2>
+      {data && <>
+      {data.comments.length === 0 && <div className="py-5 text-center">
+        <p className="font-semibold">{t('empty')}</p>
+        <p className="text-muted">{owner ? t('emptyOwner') : t('emptyVisitor')}</p>
+      </div>}
+      <ul className="divide-y divide-hairline">
+        {data.comments.map(comment => <li key={comment.id} className="flex items-start gap-3 py-3">
+          <div className="min-w-0 flex-1">
+            {comment.handle && <span className="font-semibold" data-i18n-stored="handle">@{comment.handle}</span>}
+            <time dateTime={comment.created_at} className="ml-2 text-meta text-muted">{format.relativeTime(new Date(comment.created_at))}</time>
+            <p className={'whitespace-pre-wrap [overflow-wrap:anywhere] ' + (comment.screen_status === 'allowed' ? '' : 'text-muted')}>
+              {comment.body === null ? thread('commentSendFailed') : comment.body.length > 120 && !expanded.includes(comment.id) ? comment.body.slice(0, 120) + '…' : comment.body}
+            </p>
+            {comment.body && comment.body.length > 120 && !expanded.includes(comment.id) && <button type="button" className="min-h-tap underline" onClick={() => setExpanded(ids => [...ids, comment.id])}>{t('readMore')}</button>}
+          </div>
+          {comment.can_delete && <button type="button" className="min-h-tap px-2" aria-label={t('delete')} onClick={() => setMenu(comment)}><Icon name="more" size={20}/></button>}
+        </li>)}
+      </ul>
+      {data.has_more && <button type="button" className="min-h-tap self-start underline" disabled={paging} onClick={() => void loadMore()}>{t('readMore')}</button>}
+      {error && error !== 'like' && <p role="alert" className="text-detail text-accent">{error === 'delete' ? t('deleteFailed') : thread('commentSendFailed')}</p>}
+      {deleted && <p role="status" className="text-detail">{t('deleted')}</p>}
+      {data.can_write && <form aria-busy={submitting || Boolean(pending)} className="flex items-end gap-2" onSubmit={event => void sendComment(event)}>
+        <textarea className={field + ' min-w-0 flex-1 bg-surface py-2'} rows={2} maxLength={1000} value={draft} readOnly={Boolean(pending) || submitting}
+          aria-label={t('addComment')} placeholder={t('addComment')} onChange={event => setDraft(Array.from(event.target.value).slice(0, 500).join(''))}/>
+        <button type="submit" className={field + ' bg-text font-semibold text-surface disabled:opacity-50'} disabled={!draft.trim() || Boolean(pending) || submitting}>
+          {thread('sendComment')}
+        </button>
+      </form>}
+      </>}
+    </section>}
+    {join && <Sheet open onClose={() => setJoin(false)} label={t('join')} modal>
+      <h2 className="text-title">{t('join')}</h2>
+      <p>{t('joinBody')}</p>
+      <Link href={withSharedReturn('/sign-up', href)} className="flex min-h-tap items-center justify-center rounded-field bg-text text-surface">{t('createAccount')}</Link>
+      <Link href={withSharedReturn('/sign-in', href)} className="text-center underline">{t('signIn')}</Link>
+    </Sheet>}
+    {menu && <Sheet open onClose={() => {setMenu(undefined);setConfirming(false);}} label={t('delete')} confirmation>
+      {confirming && <><h2 className="text-title">{t('deleteQuestion')}</h2><p>{t('deleteBody')}</p></>}
+      <button type="button" className="min-h-tap text-accent" disabled={deleting} onClick={() => confirming ? void deleteComment() : setConfirming(true)}>{t(confirming ? 'confirmDelete' : 'delete')}</button>
+      <button type="button" className="min-h-tap" onClick={() => {setMenu(undefined);setConfirming(false);}}>{t('cancel')}</button>
+    </Sheet>}
+  </div>;
+}

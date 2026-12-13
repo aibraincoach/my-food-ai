@@ -71,3 +71,44 @@ test('meal reaction audiences, screening, deletion and caps', () => {
     ${check(`not exists(select 1 from public.meal_comments where post_id='${posts.only_me}')`, 'Comments survived meal deletion')}
   `);
 });
+
+test('Round 38 author status and grouped bell preserve audience and moderation', () => {
+  const {owner, follower, posts, sql} = fixture();
+  const stranger = randomUUID(), pending = randomUUID(), blocked = randomUUID(), allowed = randomUUID();
+  const bell = 'public.read_my_meal_reaction_bell()';
+  const status = id => `public.read_my_meal_comment_status('${posts.everyone}','${id}')`;
+  run(`
+    ${sql}
+    insert into auth.users(id) values ('${stranger}');
+    insert into public.profiles(id,handle) values ('${stranger}','round38_${stranger.slice(0,8)}');
+    insert into public.meal_likes(post_id,user_id,created_at) values
+      ('${posts.everyone}','${follower}',now()-interval '1 minute'),
+      ('${posts.everyone}','${stranger}',now()),
+      ('${posts.everyone}','${owner}',now());
+    insert into public.meal_comments(id,post_id,author_id,body,screen_status) values
+      ('${pending}','${posts.everyone}','${follower}','Pending','pending'),
+      ('${blocked}','${posts.everyone}','${follower}','Blocked','blocked'),
+      ('${allowed}','${posts.everyone}','${follower}','Allowed','allowed');
+    ${anon}
+    ${check("not has_function_privilege('anon','public.read_my_meal_comment_status(uuid,uuid)','execute')", 'Anonymous visitor can query moderation status')}
+    ${check("not has_function_privilege('anon','public.read_my_meal_reaction_bell()','execute')", 'Anonymous visitor can query bell')}
+    reset role;
+    ${actor(follower)}
+    ${check(`${status(pending)}='pending' and ${status(blocked)}='blocked' and ${status(allowed)}='allowed'`, 'Author cannot distinguish screening outcomes')}
+    ${check(`not exists(select 1 from ${bell})`, 'Non-owner sees meal activity')}
+    reset role;
+    ${actor(stranger)}
+    ${check(`${status(pending)} is null and ${status(blocked)} is null`, 'Another viewer can probe author-only status')}
+    reset role;
+    ${actor(owner)}
+    ${check(`(select count(*)=2 from ${bell})`, 'Bell includes a hidden comment or groups likes incorrectly')}
+    ${check(`exists(select 1 from ${bell} where kind='like' and other_count=1 and handle='round38_${stranger.slice(0,8)}')`, 'Grouped notifications need latest liker and exact other count')}
+    ${check(`exists(select 1 from ${bell} where kind='comment' and comment_id='${allowed}' and comment_body='Allowed')`, 'Allowed activity missing')}
+    select public.delete_meal_comment('${allowed}');
+    ${check(`(select count(*)=1 from ${bell})`, 'Deleted comments survive in notifications')}
+    reset role;
+    update public.posts set visibility='only_me' where id='${posts.everyone}';
+    ${actor(follower)}
+    ${check(`${status(pending)} is null`, 'Status survives loss of meal access')}
+  `);
+});

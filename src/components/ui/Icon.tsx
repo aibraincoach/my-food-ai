@@ -1,7 +1,7 @@
 import type { SVGProps } from 'react';
 import { tokens } from '@/lib/theme/tokens';
 
-export type IconName = 'settings' | 'home' | 'search' | 'plus' | 'days' | 'profile' | 'close' | 'back' | 'chevron-down' | 'camera' | 'thumb' | 'mic' | 'flip' | 'entry-camera' | 'entry-text' | 'entry-drink' | 'entry-coffee' | 'thumb-up' | 'thumb-down' | 'comment' | 'log-again' | 'bookmark' | 'chevron-right' | 'clock' | 'photo-add' | 'pin' | 'person-plus' | 'check';
+export type IconName = 'settings' | 'home' | 'search' | 'plus' | 'days' | 'profile' | 'close' | 'back' | 'chevron-down' | 'camera' | 'thumb' | 'mic' | 'flip' | 'entry-camera' | 'entry-text' | 'entry-drink' | 'entry-coffee' | 'thumb-up' | 'thumb-down' | 'comment' | 'heart' | 'more' | 'log-again' | 'bookmark' | 'chevron-right' | 'clock' | 'photo-add' | 'pin' | 'person-plus' | 'check';
 type Props = SVGProps<SVGSVGElement> & { name: IconName; active?: boolean; down?: boolean; size?: number; label?: string };
 
 export function Icon({ name, active = false, down = false, size, label, style, ...props }: Props) {
@@ -15,6 +15,8 @@ export function Icon({ name, active = false, down = false, size, label, style, .
     check: <path d="m5 12 4 4L19 6"/>,
     'thumb-up': <path d="M7 11v9H4v-9zM7 11l4-7c1.5 0 2.5 1 2.5 2.5V10h5c1 0 2 1 1.8 2l-1.2 6c-.2 1-1 2-2 2H7" />,
     'thumb-down': <path transform="rotate(180 12 12)" d="M7 11v9H4v-9zM7 11l4-7c1.5 0 2.5 1 2.5 2.5V10h5c1 0 2 1 1.8 2l-1.2 6c-.2 1-1 2-2 2H7" />,
+    more: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth={3} />,
+    heart: <path d="M20.8 8.8c0 4.4-8.8 10.2-8.8 10.2S3.2 13.2 3.2 8.8a4.4 4.4 0 0 1 8.8-1.5 4.4 4.4 0 0 1 8.8 1.5Z" fill={active?'currentColor':'none'} />,
     comment: <path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z" />,
     'log-again': <path d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3" />,
     bookmark: <path d="M6 3h12v18l-6-4-6 4z" fill={active?'currentColor':'none'} />,
