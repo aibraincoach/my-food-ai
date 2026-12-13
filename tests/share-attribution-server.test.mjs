@@ -47,9 +47,9 @@ test('capture failures and anonymous sessions preserve the pending cookie and cl
   assert.deepEqual(applied,[true]);
  }
 });
-test('embedded, prefetched and unactivated cross-site requests do not set attribution',async()=>{
+test('embedded and prefetched requests do not set attribution',async()=>{
  for(const headers of [{'sec-fetch-dest':'iframe'},{'sec-fetch-mode':'no-cors'},{'sec-purpose':'prefetch'},{purpose:'prefetch'},
-  {'next-router-prefetch':'1'},{'sec-fetch-site':'cross-site','sec-fetch-mode':'navigate','sec-fetch-dest':'document'}]){
+  {'next-router-prefetch':'1'}]){
   const calls=[];
   const response=await landing(core,{user:{id:viewer},calls}).attributionLanding(
    new NextRequest('https://local/m/AbCd2345?s='+'A'.repeat(22),{headers:{cookie:'test=session',...headers}}));
@@ -57,4 +57,15 @@ test('embedded, prefetched and unactivated cross-site requests do not set attrib
   assert.equal(calls.length,0);
   assert.equal(response.cookies.get(core.SHARE_ATTRIBUTION_COOKIE),undefined);
  }
+});
+
+test('unactivated document navigation preserves pending signup attribution without immediate capture',async()=>{
+ const token='A'.repeat(22),calls=[];
+ const response=await landing(core,{user:{id:viewer},calls}).attributionLanding(
+  new NextRequest('https://local/m/AbCd2345?s='+token,{headers:{
+   cookie:'test=session','sec-fetch-site':'cross-site','sec-fetch-mode':'navigate','sec-fetch-dest':'document',
+  }}));
+ assert.equal(response.status,307);
+ assert.equal(response.cookies.get(core.SHARE_ATTRIBUTION_COOKIE)?.value,await core.attributionHash(token));
+ assert.equal(calls.length,0);
 });

@@ -25,14 +25,13 @@ export async function attributionLanding(request:NextRequest):Promise<NextRespon
   const values=request.nextUrl.searchParams.getAll('s');
   if (values.length!==1 || !validAttributionToken(values[0])) return response;
 
-  // Browser fetch metadata distinguishes a link the user opened from a speculative or scripted load.
+  // Exclude speculative and embedded loads from attribution.
   const mode=request.headers.get('sec-fetch-mode');
   const destination=request.headers.get('sec-fetch-dest');
   const site=request.headers.get('sec-fetch-site');
   const activated=request.headers.get('sec-fetch-user')==='?1';
   const purpose=request.headers.get('sec-purpose')??request.headers.get('purpose')??'';
   if ((mode && mode!=='navigate') || (destination && destination!=='document') ||
-      (site && site!=='none' && !activated) ||
       request.headers.has('next-router-prefetch') || /prefetch/i.test(purpose)) return response;
 
   const budget=abortSignals.scope([request.signal],2000);
@@ -42,7 +41,9 @@ export async function attributionLanding(request:NextRequest):Promise<NextRespon
     const privateHash=path.startsWith('/s/')?'.'+await attributionHash(path.slice(3)):'';
     const pending=hash+privateHash;
     response.cookies.set(SHARE_ATTRIBUTION_COOKIE,pending,attributionCookieOptions);
-    if (!request.cookies.getAll().length) return response;
+    // Webviews and scripted document navigations can continue attribution at auth.
+    // Immediate signed-in capture requires activation when the browser declares a site.
+    if ((site && site!=='none' && !activated) || !request.cookies.getAll().length) return response;
 
     session=sessionCookieBridge(request);
     const db=createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,{
