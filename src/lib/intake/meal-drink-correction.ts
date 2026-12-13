@@ -1,8 +1,9 @@
+import{CORRECTION_VOLUME_ML}from'./correction-volume';
 export const DRINK_CORRECTION_NOT_EXACT = 'drink_correction_not_exact';
 export type MealDrinkCorrection = { index:number; previousName:string; name:string; ml:number; caffeineMg:number };
 const template = /^For meal item (\d+) \(("(?:[^"\\]|\\.)*")\), set the drink name to ("(?:[^"\\]|\\.)*"), volume to (\d+(?:\.\d+)?) ml and caffeine to (\d+(?:\.\d+)?) mg\.$/;
 export function drinkCorrectionSentence(value:MealDrinkCorrection):string {
-  if (!Number.isInteger(value.index) || value.index<0 || value.index>=100 || !value.previousName || !value.name.trim() || value.name.length>160 || !Number.isFinite(value.ml) || value.ml<1 || value.ml>5000 || !Number.isFinite(value.caffeineMg) || value.caffeineMg<0 || value.caffeineMg>1000) throw Error('Invalid drink correction.');
+  if (!Number.isInteger(value.index) || value.index<0 || value.index>=100 || !value.previousName || !value.name.trim() || value.name.length>160 || !Number.isFinite(value.ml) || value.ml<CORRECTION_VOLUME_ML.min || value.ml>CORRECTION_VOLUME_ML.max || !Number.isFinite(value.caffeineMg) || value.caffeineMg<0 || value.caffeineMg>1000) throw Error('Invalid drink correction.');
   return `For meal item ${value.index+1} (${JSON.stringify(value.previousName)}), set the drink name to ${JSON.stringify(value.name.trim())}, volume to ${value.ml} ml and caffeine to ${value.caffeineMg} mg.`;
 }
 export function readDrinkCorrection(text:string):MealDrinkCorrection|null {
