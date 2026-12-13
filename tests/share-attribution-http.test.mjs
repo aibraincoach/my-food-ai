@@ -43,13 +43,29 @@ function navigate(url,signal,jar){
  });
 }
 
-test('built attribution landing Edge chunk has no Node builtin or privileged dependencies',()=>{
- const directory='.next/server/edge/chunks';
- const files=readdirSync(directory).filter(name=>name.includes('attribution-landing')&&name.endsWith('.js'));
- assert.ok(files.length>0,'Built attribution landing chunk missing');
- for(const name of files){
-  assert.doesNotMatch(readFileSync(directory+'/'+name,'utf8'),/['"]node:[^'"]+['"]|SUPABASE_SECRET_KEY|createAdminClient|server-only/);
+test('built Edge landing excludes node:timers/promises and the Node capture graph',()=>{
+ const directory='.next/server/edge';
+ const files=readdirSync(directory,{recursive:true});
+ const scripts=files.filter(name=>name.endsWith('.js'));
+ assert.ok(scripts.length,'Built Edge scripts missing');
+ const supportedBuiltins=new Set(['node:async_hooks','node:buffer','node:events','node:assert','node:util']);
+ let landing=false;
+ for(const name of scripts){
+  const code=readFileSync(directory+'/'+name,'utf8');
+  landing ||= code.includes('/api/share-attribution/land');
+  const unsupported=[...code.matchAll(/['"]((?:node:)[^'"]+)['"]/g)]
+   .map(match=>match[1]).filter(module=>!supportedBuiltins.has(module));
+  assert.deepEqual(unsupported,[], 'Unsupported Node dependency in Edge script '+name);
  }
+ assert.ok(landing,'Built Edge output does not contain the share capture hop');
+ // The existing middleware has unrelated admin paths. Inspect mapped sources
+ // to detect the attribution capture dependency chain regardless of bundling.
+ const sources=[];
+ function addSources(map){sources.push(...(map.sources??[]));for(const section of map.sections??[])if(section.map)addSources(section.map);}
+ for(const name of files.filter(name=>name.endsWith('.js.map')))addSources(JSON.parse(readFileSync(directory+'/'+name,'utf8')));
+ assert.ok(sources.some(source=>source.endsWith('/src/lib/sharing/attribution-landing.ts')),'Edge attribution source map missing');
+ const captureGraph=sources.filter(source=>/\/src\/lib\/(sharing\/attribution-server|posts\/items|fdc\/client)\.ts$/.test(source));
+ assert.deepEqual(captureGraph,[], 'Node capture modules reached the Edge output');
 });
 
 test('actual built m route handles tagged, malformed and direct unknown code without metadata500',{timeout:30000},async t=>{
@@ -103,13 +119,18 @@ test('actual opaque landing→verified signin→first capture, private consent, 
   const signedViewer=await account(),signedJar=await ownerSession(signedViewer);
   async function openWhileSignedIn(jar,address,token){
    const edge=await navigate(origin+address+'?s='+token,main.signal,jar);
-   ok(edge.status===307,'Signed-in landing did not use its Node capture hop');
-   const hop=new URL(edge.headers.get('location'),origin);
-   ok(hop.origin===origin&&hop.pathname==='/api/share-attribution/land'&&hop.searchParams.get('to')===address,'Signed-in landing changed the destination');
+   const location=edge.headers.get('location');
+   const hop=location ? new URL(location,origin) : null;
+   const hideCapability=value=>value?.replace(/^\/s\/[^/?]+/,'/s/[private]');
+   const clean=new NextURL(origin+address);
+   const actual={status:edge.status,origin:hop?.origin,pathname:hideCapability(hop?.pathname),
+    to:hideCapability(hop?.searchParams.get('to')),cookies:[...jar.keys()]};
+   ok(edge.status===307&&hop?.origin===clean.origin&&hop.pathname==='/api/share-attribution/land'&&
+    hop.searchParams.get('to')===address,'Signed-in landing did not take the exact capture hop: '+JSON.stringify(actual));
    absorb(jar,edge);
    await textBounded(edge,4096);
    const response=await navigate(hop,main.signal,jar);
-   ok(response.status===303&&response.headers.get('location')===origin+address,'Signed-in capture did not continue to the clean address');
+   ok(response.status===303&&response.headers.get('location')===clean.href,'Signed-in capture did not continue to the clean address');
    ok(response.headers.getSetCookie().some(line=>line.startsWith('__Host-mfa-share=;')&&/Max-Age=0/i.test(line)),'Signed-in landing did not clear the pending cookie');
    absorb(jar,response);
    await textBounded(response,4096);
