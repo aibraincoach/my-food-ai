@@ -20,7 +20,7 @@ for(const locale of ['en','ja'])test(locale+' handle field sits under Name with 
 test('the page passes auth.handleHelp and the guest flag from verified claims',()=>{
  const page=fs.readFileSync(new URL('../src/app/(tabs)/profile/page.tsx',import.meta.url),'utf8');
  assert.match(page,/getTranslations\('auth'\)/);assert.match(page,/handleHelp=\{ta\('handleHelp'\)\}/);
- assert.match(page,/supabase\.auth\.getClaims\(\)/);assert.match(page,/claims\.data\?\.claims\?\.is_anonymous===true/);assert.match(page,/guest=\{guest\}/);
+ assert.match(page,/supabase\.auth\.getClaims\(\)/);assert.match(page,/guest=Boolean\(claims\.error\)\|\|claims\.data\?\.claims\?\.is_anonymous===true/);assert.match(page,/guest=\{guest\}/);
 });
 
 test('a changed handle is saved through the handle route, then shown everywhere without a reload',async()=>{
@@ -69,6 +69,13 @@ for(const respondHandle of [answer(503,'handleFailure'),answer(500,'somethingEls
   assert.equal(f.handleInput().props.value,'ayu_tanaka');assert.equal(help(f),'HELP:en');assert.equal(f.find(n=>n.type==='sheet').props.open,true);
   assert.equal(f.handleInput().props.disabled,false);
  });
+
+// Perplexity (525712c8): a 200 without a handle may still have changed it, so
+// own links and post headers are told to reload, with no handle to assume.
+test('a 200 without a handle tells own links to reload',async()=>{
+ const f=fixture({respondHandle:async()=>({ok:true,json:async()=>({})})});f.open();f.typeHandle('ayu_tanaka');f.submit();await settle();
+ assert.deepEqual(f.events.map(e=>[e.type,{...e.detail}]),[['profile-identity-changed',{}]]);
+});
 
 test('an empty or over-long handle is refused before sending',async()=>{
  for(const value of ['','   ','x'.repeat(81)]){
