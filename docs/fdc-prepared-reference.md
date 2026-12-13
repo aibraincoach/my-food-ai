@@ -109,15 +109,17 @@ future prior-copy analysis. Ready meals are not automatically rewritten on read.
 Existing recompute work is needed to correct an old meal; no bulk job is added.
 
 The bounded operator consists of count-prepared-old-matches.sql and
-prepare-one-rematch.mjs. The count is a single read-only aggregate with an outer
-10-second, statement 5-second and lock 1-second bound. It reports old-version
+prepare-one-rematch.mjs. The count is a single read-only aggregate with SQL statement and lock
+bounds of 5 seconds and 1 second. Its caller applies the outer 10-second bound. It reports old-version
 candidates, the known bad reference count, and inflight candidates. A candidate
 count is not a count of incorrect or corrected meals.
 
 The generator reads one private snapshot and writes SQL; it never connects or
 submits work. It admits the registered one-item 650 g laksa case only, excludes
 manual/pinned facts and active writers, locks the post, and checks the complete
-snapshot before queuing one existing recompute job. It preserves history and
+snapshot before queuing one existing recompute job. Jobs sort by creation time
+and ID, and saved meals sort by ID in both reads. The CLI embeds the original
+JSON text so large integer fields retain their exact values. It preserves history and
 does not edit nutrition directly or rerun photo identification. Unknown ACKs
 must be reconciled by registered IDs rather than retried blindly.
 
