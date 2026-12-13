@@ -40,11 +40,12 @@ returns boolean language sql stable security definer set search_path=public,pg_t
    and public.photo_screen_holds(s.origin,s.verdict,s.released,s.source_sha256)))
 $$;
 
--- An unscreened backfill photo is served as before screening existed. Once a
--- verdict binds its digest it is served through the screened identity.
+-- An unscreened backfill photo is served as before screening existed. Once it
+-- has any verdict it takes the screened/inspect path, so the owner can inspect
+-- a held one (Perplexity: a flagged row with no digest must not read as legacy).
 create or replace function public.read_photo_screen(p_post_id uuid,p_media_id uuid,p_actor uuid default null)
 returns jsonb language sql stable security definer set search_path=public,pg_temp as $$
- select case when s.media_id is null or(s.origin='backfill' and s.source_sha256 is null and not s.released)
+ select case when s.media_id is null or(s.origin='backfill' and s.verdict='pending' and not s.released)
    then jsonb_build_object('mode','legacy')
   when p.user_id=p_actor or exists(select 1 from public.profiles a where a.id=p_actor and a.role='owner')
    then jsonb_build_object('mode','inspect','generation',s.generation,'sha256',s.source_sha256)
