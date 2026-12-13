@@ -4,10 +4,11 @@ import {actor, check, fixture, run} from './sharing-helpers.mjs';
 
 test('discover excludes invisible, own and followed meals and pages across a held meal', () => {
   const {follower: viewer, sql} = fixture();
-  const prospect = randomUUID(), noHandle = randomUUID();
+  const prospect = randomUUID(), noHandle = randomUUID(), example = randomUUID(), disabledExample = randomUUID();
   const latest = '11000000-0000-4000-8000-000000000011';
   const next = '11000000-0000-4000-8000-000000000009';
   const held = '11000000-0000-4000-8000-000000000010';
+  const exampleMeal = '11000000-0000-4000-8000-000000000012', exampleMedia = randomUUID();
   const sameTime = '2026-01-01T12:00:00Z';
   const newPosts = [
     [latest, prospect, 'everyone', sameTime],
@@ -17,11 +18,14 @@ test('discover excludes invisible, own and followed meals and pages across a hel
     [randomUUID(), prospect, 'only_me', sameTime],
     [randomUUID(), viewer, 'everyone', sameTime],
     [randomUUID(), noHandle, 'everyone', sameTime],
+    [exampleMeal, example, 'everyone', sameTime],
+    [randomUUID(), disabledExample, 'everyone', sameTime],
   ];
   run(`
     ${sql}
-    insert into auth.users(id,is_anonymous) values ('${prospect}',false),('${noHandle}',true);
-    insert into public.profiles(id,handle) values ('${prospect}','discover_${prospect.slice(0,8)}');
+    insert into auth.users(id,is_anonymous) values ('${prospect}',false),('${noHandle}',true),('${example}',false),('${disabledExample}',false);
+    insert into public.profiles(id,handle) values ('${prospect}','discover_${prospect.slice(0,8)}'),('${example}','example_${example.slice(0,8)}'),('${disabledExample}','exoff_${disabledExample.slice(0,8)}');
+    insert into public.official_example_accounts(user_id,enabled) values ('${example}',true),('${disabledExample}',false);
     -- Account upgraded, profile handle selection has not completed.
     update auth.users set is_anonymous=false where id='${noHandle}';
     insert into public.follows(follower_id,followee_id,status) values ('${viewer}','${prospect}','pending');
@@ -29,6 +33,15 @@ test('discover excludes invisible, own and followed meals and pages across a hel
       ${newPosts.map(([id, user, visibility, at])=>`('${id}','${user}','${visibility}','ready','${at}')`).join(',')};
     insert into public.post_media(post_id,storage_path,position,kind)
       values ('${held}','${prospect}/${held}/0.jpg',0,'photo');
+    -- A fully ready, credited and screened official example: the public
+    -- projector would show it, so only the discover rule can keep it out.
+    insert into public.post_media(id,post_id,storage_path,position,kind)
+      values ('${exampleMedia}','${exampleMeal}','${example}/${exampleMeal}/0.jpg',0,'photo');
+    update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64),decided_at=now() where media_id='${exampleMedia}';
+    insert into public.official_example_meals(post_id,user_id) values ('${exampleMeal}','${example}');
+    insert into public.official_example_photo_credits(media_id,author,source_url,licence,licence_url)
+      values ('${exampleMedia}','Synthetic test author','https://commons.wikimedia.org/wiki/File:Test.jpg','CC BY-SA 4.0','https://creativecommons.org/licenses/by-sa/4.0/');
+    ${check(`public.official_example_ready('${exampleMeal}') and exists(select 1 from public.read_public_meals(array['${exampleMeal}'::uuid]))`, 'Example control is not publicly visible')}
     ${check("not has_function_privilege('anon','public.read_discover_meals(timestamptz,uuid,integer)','execute')", 'Anon can discover')}
     ${actor(viewer)}
     ${check(`(select array_agg(value->>'id') from public.read_discover_meals(null,null,50) as d(value))=array['${latest}','${next}']`, 'Discover audience or stable order mismatch')}
