@@ -53,6 +53,7 @@ async function serverHome(seedRead){
   if(name==='@/lib/nutrition/totals')return{sumNutrition:()=>({})};
   if(name==='@/components/DesktopWorkspace'||name==='@/components/DesktopHomeFrame')return{default:({children})=>children};
   if(name==='@/components/Feed')return{default:noop,CachedFeedFallback:noop};
+  if(name==='@/lib/social/discover-read')return{readDiscoverCards:async()=>({cards:[],next:null})};
   if(name.startsWith('@/components/'))return{default:noop};
   throw Error('Unexpected page dependency '+name);
  });

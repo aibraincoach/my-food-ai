@@ -1645,8 +1645,6 @@
     "myMeals": "My meals",
     "people": "People",
     "meals": "Meals",
-    "followingEmptyTitle": "Follow people to see their meals here",
-    "followingEmptyBody": "Meals your followed people share with followers or everyone show up in this feed.",
     "findPeople": "Find a person by name or handle",
     "peopleSearchInvalid": "Use up to {limit} characters to search.",
     "nothingShared": "Nothing shared with you yet",
@@ -1699,7 +1697,12 @@
     "lastMealToday": "Last meal today",
     "lastMealYesterday": "Last meal yesterday",
     "lastMealDays": "Last meal {days} days ago",
-    "followDoneCount": "Done · {count} followed"
+    "followDoneCount": "Done · {count} followed",
+    "caughtUpTitle": "You’re all caught up",
+    "caughtUpBody": "You’ve seen the latest meals from people you follow.",
+    "morePublicMeals": "More public meals",
+    "publicMeals": "Public meals",
+    "publicMealsBody": "Follow people to see their meals first."
   },
   "adminConsole": {
     "admin": "Admin",

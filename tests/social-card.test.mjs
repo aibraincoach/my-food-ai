@@ -67,7 +67,7 @@ test('shared API projection keeps app descriptors but strips raw nutrition prove
 for(const locale of ['en','ja'])test(locale+' followed profile with no shared meals never tells the viewer to follow more people',()=>{
  const SocialFeed=require('../src/components/social/SocialFeed.tsx').default,messages=locale==='en'?en:ja;
  const html=renderToStaticMarkup(React.createElement(AppRouterContext.Provider,{value:router},React.createElement(NextIntlClientProvider,{locale,timeZone:'UTC',messages},React.createElement(SocialFeed,{initial:[],next:null,authorHandle:'son_fixture'}))));
- assert.ok(html.includes(messages.social.nothingShared));assert.ok(!html.includes(messages.social.findPeople));assert.ok(!html.includes(messages.social.followingEmptyTitle));
+ assert.ok(html.includes(messages.social.nothingShared));assert.ok(!html.includes(messages.social.findPeople));assert.ok(!html.includes(messages.social.caughtUpTitle));assert.ok(!html.includes(messages.social.publicMealsBody));
 });
 
 test('camera does not expose the relocated review audience control',()=>{

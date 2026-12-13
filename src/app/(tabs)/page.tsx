@@ -6,6 +6,8 @@ import {APP_NAME} from '@/lib/brand';
 import {BrandMark} from '@/components/BrandMark';
 import FeedTabs from '@/components/social/FeedTabs';
 import SocialFeed from '@/components/social/SocialFeed';
+import DiscoverContinuation from '@/components/social/DiscoverContinuation';
+import {readDiscoverCards,type DiscoverCard} from '@/lib/social/discover-read';
 import NotificationBell from '@/components/social/NotificationBell';
 import {readSocialCards} from '@/lib/social/read';
 import {encodeFeedCursor} from '@/lib/posts/feed-cursor';
@@ -171,8 +173,16 @@ const homeFollowingRead=cache(async()=>{
  return readSocialCards(db,{limit:21});
 });
 async function HomeFollowing(){
- await connection();const rows=await homeFollowingRead(),cards=rows.slice(0,20),last=cards.at(-1);
- return <SocialFeed key={JSON.stringify(cards)} initial={cards} next={rows.length>20&&last?encodeFeedCursor({id:last.id,eaten_at:last.eaten_at}):null}/>;
+ await connection();const rows=await homeFollowingRead(),cards=rows.slice(0,20),last=cards.at(-1),more=rows.length>20;
+ // Round 40: the first public page is read with Home only when the followed
+ // meals end here; otherwise the client reads it after the last followed page.
+ const discover=more?{cards:undefined,next:null}:await homeDiscoverRead();
+ return <SocialFeed key={JSON.stringify(cards)} initial={cards} next={more&&last?encodeFeedCursor({id:last.id,eaten_at:last.eaten_at}):null}
+  continuation={<DiscoverContinuation key={JSON.stringify(discover.cards?.map(card=>card.id)??String(discover.cards))} initial={discover.cards} next={discover.next} caughtUp={cards.length>0}/>}/>;
+}
+async function homeDiscoverRead():Promise<{cards:DiscoverCard[]|null;next:string|null}>{
+ const{db,user}=await homeReader();if(!user)return{cards:[],next:null};
+ try{return await readDiscoverCards(db);}catch{return{cards:null,next:null};}
 }
 async function HomeDefaultFeed(){
  await connection();let rows;
