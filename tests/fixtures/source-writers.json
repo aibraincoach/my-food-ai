@@ -551,6 +551,11 @@
         "sha256": "b0f136347351ec999c9c8dec07cab8c0ebc19db1ea36da985db207dca0aaac6c"
       },
       {
+        "file": "supabase/migrations/0137_photo_screening.sql",
+        "sourceRefLines": 1,
+        "sha256": "b0f136347351ec999c9c8dec07cab8c0ebc19db1ea36da985db207dca0aaac6c"
+      },
+      {
         "file": "scripts/fdc/count-prepared-old-matches.sql",
         "sourceRefLines": 3,
         "sha256": "76240e2862d747cda1b796da6e34cd2d95e23e0181a927486fc4b35ee82556ed"

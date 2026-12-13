@@ -24,21 +24,27 @@ async function PostTraceContent({ params }: { params: Promise<{ id: string }> })
   const t=await getTranslations('admin'),locale=await getLocale();
   const number=(value:number|null)=>value===null?'—':formatNumber(locale,value,{useGrouping:false});
   scope.signal.throwIfAborted();
-  await requireOwner(scope.signal);scope.signal.throwIfAborted();await requireAdminPageOpen();scope.signal.throwIfAborted();
+  const {user}=await requireOwner(scope.signal);scope.signal.throwIfAborted();const pageNonce=await requireAdminPageOpen();scope.signal.throwIfAborted();
   const client=createAdminClient(scope.signal);
   const { id } = await params;
   if (!isUuid(id)) notFound();
   // Middleware recorded this view before streaming; repeat the live role check
   // before the service read. Page through every call for the full history.
   const calls: Call[] = [];
-  for (let offset = 0; ; offset += 100) {
+  const pageEnds=new Set<string>();
+  let cursor:{started_at:string;id:string}|null=null;
+  for (;;) {
     scope.signal.throwIfAborted();
-    const { data, error } = await client.from("model_calls").select("*").eq("post_id", id)
-      .order("started_at").order("id").range(offset, offset + 99).abortSignal(scope.signal);
+    const {data,error}=await client.rpc('admin_read_screened_trace',{p_actor:user.id,p_post:id,p_before:cursor?.started_at??null,p_before_id:cursor?.id??null,p_request_nonce:pageNonce});
     scope.signal.throwIfAborted();
-    if (error) throw new Error(t('modelCallsLoadFailed'));
+    if(error)notFound();
+    if (!Array.isArray(data)||data.length>100) throw new Error(t('modelCallsLoadFailed'));
     calls.push(...data as Call[]);
     if (data.length < 100) break;
+    const last=data.at(-1) as Call;
+    if(!isUuid(last.id)||typeof last.started_at!=='string'||pageEnds.has(last.id))throw new Error(t('modelCallsLoadFailed'));
+    pageEnds.add(last.id);
+    cursor={started_at:last.started_at,id:last.id};
   }
   scope.signal.throwIfAborted();
   return <main className={`${font.className} mx-auto min-h-dvh w-full max-w-phone bg-surface px-screen-x py-card-gap text-detail text-text`}>

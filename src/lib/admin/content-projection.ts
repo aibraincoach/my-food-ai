@@ -5,9 +5,17 @@ const text=(v:unknown):string=>{if(typeof v!=='string')throw Error('Invalid admi
 const id=(v:unknown):string=>{if(!adminUuid(v))throw Error('Invalid admin id');return v;};
 const numeric=(v:unknown):number|string|null=>{if(v===null)return null;if((typeof v==='number'||typeof v==='string')&&v!==''&&Number.isFinite(Number(v)))return v;throw Error('Invalid admin number');};
 export function list(v:unknown,max=101):unknown[]{if(!Array.isArray(v)||v.length>max)throw Error('Invalid admin list');return v;}
+function projectScreening(value:unknown){
+ if(value===undefined)return{held:false,photos:[]}; // Pre-migration legacy data.
+ const r=record(value);if(typeof r.held!=='boolean')throw Error('Invalid photo hold');
+ return{held:r.held,photos:list(r.photos,100).map(value=>{const row=record(value);
+  if(!['pending','none','sexual','nudity','minor_sexual_or_abusive','violence','unknown'].includes(String(row.verdict))||typeof row.verdict!=='string'||typeof row.released!=='boolean'||typeof row.missing_digest!=='boolean')throw Error('Invalid photo hold');
+  return{media_id:id(row.media_id),generation:id(row.generation),verdict:row.verdict,released:row.released,missing_digest:row.missing_digest};
+ })};
+}
 export function projectAdminPost(value:unknown){
  const r=record(value),postId=id(r.id);
- return {id:postId,user_id:id(r.user_id),caption:text(r.caption),eaten_at:text(r.eaten_at),created_at:text(r.created_at),status:text(r.status),visibility:text(r.visibility),servings:numeric(r.servings),
+ return {screening:projectScreening(r.screening),id:postId,user_id:id(r.user_id),caption:text(r.caption),eaten_at:text(r.eaten_at),created_at:text(r.created_at),status:text(r.status),visibility:text(r.visibility),servings:numeric(r.servings),
   items:list(r.items,200).map(value=>{const i=record(value);return{id:id(i.id),name:text(i.name),portion_text:i.portion_text===null?null:text(i.portion_text),portion_grams:numeric(i.portion_grams),calories:numeric(i.calories),protein_g:numeric(i.protein_g),carbs_g:numeric(i.carbs_g),fat_g:numeric(i.fat_g),fibre_g:numeric(i.fibre_g),sugar_g:numeric(i.sugar_g),sodium_mg:numeric(i.sodium_mg)};}),
   photos:list(r.photos,100).map(value=>{const p=record(value),mediaId=id(p.id);return{id:mediaId,position:numeric(p.position),width:numeric(p.width),height:numeric(p.height),url:`/api/admin/meals/${postId}/photos/${mediaId}`};}),
  };

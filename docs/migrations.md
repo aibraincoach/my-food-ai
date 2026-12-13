@@ -306,3 +306,35 @@ PR1392 uses provisional 0107_structured_current_publication.sql after main 0105 
 ## Dec 9 current-main shipment
 
 Migration 0112_profile_display_names.sql is the canonical schema. Apply and read back before app deployment. The matching supabase/rollbacks/0112_profile_display_names.sql restores discovery RPCs and disables the setter while preserving entered names, normalization and constraints. Deploy the compatible old app before rollback. Native rollback tests retain name/ACL/body-drift guards. Historical 0107 assignments are superseded.
+
+## 0137 photo screening — local candidate, not applied to production
+
+Apply `0137_photo_screening.sql` after 0136 and before deploying the matching
+screening app. It adds no historical scan or backfill. New or replaced photo
+media start pending; the matching worker records the generation and digest of
+the exact model-input bytes. Missing answers or digests retain the outside hold.
+Existing photos without a screening row keep their previous access contract.
+
+The migration replaces the current social/public/share/admin read functions and
+adds private screening, inspection-receipt and decision-audit tables. Photo
+responses revalidate current access and render the exact checked original bytes;
+screened responses bypass unbound path caches. Owner release/remove requires an
+original-response receipt for the current generation and commits its audit with
+the decision. Non-owner admins have no screening bypass. The owner review-list
+screen and decision controls are not part of this backend change.
+
+Before production apply, use the PM's migration route: snapshot the replaced
+function bodies, ACLs and relevant trigger definitions; verify the migration
+owner can create the Storage metadata triggers; apply with the file's bounded
+lock/statement timeouts; read back the definitions, private grants and triggers.
+Do not rewrite or inspect historical photos as part of rollout. Local Storage
+metadata-event tests do not establish hosted byte/metadata commit atomicity;
+served screened originals are independently bound to their inspected digest.
+
+For rollback, retain the screening schema, holds and decision audit and deploy
+only an app version compatible with those gates. There is no destructive down
+script in this PR. A later schema removal needs its own reviewed restore plan:
+retire dependent app/worker callers, restore the snapshotted reader definitions
+and ACLs, then retire the new admission/Storage triggers and functions in
+reverse dependency order. Preserve screening and decision evidence rather than
+dropping it or treating held photos as previously approved.
