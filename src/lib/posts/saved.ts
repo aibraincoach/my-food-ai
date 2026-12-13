@@ -75,26 +75,62 @@ export async function savePost(admin:SupabaseClient,postId:string,userId:string)
  if(result.error||!result.data)throw new CaptureFailureError({code:"error_0795a0b4a0a6"});
  return {id:result.data.id,name};
 }
+const copyDiagnosticCodes = new Set([
+ '40001','40P01','55P03','57014','PT409','PGRST003',
+ 'ETIMEDOUT','ECONNRESET','ECONNREFUSED','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_BODY_TIMEOUT',
+]);
+type CopyStage = 'snapshot' | 'publication' | 'repair' | 'intake_sync';
+function reportSavedCopyFailure(stage:CopyStage,started:number,reason:unknown,status?:number) {
+ const root = reason as {code?:unknown;name?:unknown;status?:unknown;cause?:unknown}|null;
+ const cause = root?.cause as typeof root;
+ const detail = cause?.cause as typeof root;
+ const code = [root?.code,cause?.code,detail?.code].find(value=>typeof value==='string'&&copyDiagnosticCodes.has(value));
+ const upstreamStatus = status ?? (typeof cause?.status==='number'?cause.status:root?.status);
+ console.error('Saved meal copy failed', {
+  stage, elapsedMs:Math.max(0,Math.round(performance.now()-started)), status:503,
+  category: code ?? ([root?.name,cause?.name].some(name=>name==='AbortError'||name==='TimeoutError')?'aborted':'unknown'),
+  upstreamStatus:typeof upstreamStatus==='number'&&Number.isInteger(upstreamStatus)&&upstreamStatus>=400&&upstreamStatus<=599
+    ?upstreamStatus:undefined,
+ });
+}
+
 export async function logMeal(db:SupabaseClient,admin:SupabaseClient,id:string,eatenAt:unknown,saved:boolean,timeZone:string,operationId:string,userId:string,authorLocale:Locale) {
  const time=validEatenAt(eatenAt);
  if(!time)throw new CopyOperationError("route_6572182f4064",400);
  let sheets:unknown[]=[];
  if(saved){
+  const started=performance.now();
   const snapshot=await admin.from('saved_meals').select('drinks').eq('id',id).eq('user_id',userId).maybeSingle();
-  if(snapshot.error||!snapshot.data||!Array.isArray(snapshot.data.drinks))throw new CaptureFailureError({code:'route_6798c08ac231'});
+  if(snapshot.error||!snapshot.data||!Array.isArray(snapshot.data.drinks)){
+   reportSavedCopyFailure('snapshot',started,snapshot.error,snapshot.status);
+   throw new CaptureFailureError({code:'route_6798c08ac231'});
+  }
   sheets=snapshot.data.drinks.filter((row:{source?:unknown})=>row?.source==='sheet');
  }
- const data=await copyOperation(db,operationId,id,saved,time,timeZone,false,{admin,userId,locale:authorLocale});
+ const publishedAt=performance.now();
+ let data:string|null;
+ try{data=await copyOperation(db,operationId,id,saved,time,timeZone,false,{admin,userId,locale:authorLocale});}
+ catch(error){
+  if(saved&&(!(error instanceof CopyOperationError)||error.status===503))reportSavedCopyFailure('publication',publishedAt,error);
+  throw error;
+ }
  if(typeof data!=='string')throw new CaptureFailureError({code:"route_35d40f66fffa"});
  // The existing SQL copy commits before this request can repair sheet rows.
  // This interim visibility window is disclosed; #1524 removes it in SQL later.
  if(saved){
-  try{await repairSavedCopy(admin,data,userId,sheets);await syncItemDrinks(admin,data);}
+  let stage:CopyStage='repair',started=performance.now();
+  try{
+   await repairSavedCopy(admin,data,userId,sheets);
+   stage='intake_sync';
+   started=performance.now();
+   await syncItemDrinks(admin,data);
+  }
   catch(reason){
    const code=(reason as {code?:string})?.code;
    if(code==='PT410')throw new CopyOperationError('route_eae035551b2d',410);
    if(code==='PT409')throw new CopyOperationError('route_4b150ec62015',409);
    if(code==='42501')throw new CopyOperationError('route_6798c08ac231',404);
+   reportSavedCopyFailure(stage,started,reason);
    const failed=await admin.from('posts').update({status:'failed',fail_reason:'Saved meal intake could not be verified.'}).eq('id',data).eq('user_id',userId).is('deleted_at',null).select('id').maybeSingle();
    if(!failed.error&&failed.data)await enqueueRetry(admin,{postId:data,userId,kind:'recompute',payload:{reason:'drink_sync',saved_copy_repair:true,owner_id:userId,saved_copy_sheets:sheets}});
    throw new CopyOperationError('copySaveFailed',503);
