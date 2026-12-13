@@ -3,7 +3,7 @@ import {publicAppUrl} from '@/lib/brand';
 import TryCall from './TryCall';
 import './Reference.css';
 import copy from '@/lib/agents/reference.en.json';
-export const metadata={title:'API · My Food AI',description:REFERENCE_INTRO};
+export const metadata={title:'API',description:REFERENCE_INTRO};
 function Block({block}:{block:ReferenceBlock}){
  if(block.type==='text')return <p>{block.text}</p>;
  if(block.type==='code')return <pre className="agent-reference-code"><code>{block.text}</code></pre>;
