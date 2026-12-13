@@ -39,3 +39,13 @@ export function createPhotoSwipe(options:SwipeOptions){
   cancel(id:number){pointers.delete(id);reset();},
  };
 }
+
+export function mealDetailSlides<T extends {kind?: 'photo' | 'card'; url: string}>(
+  slides: T[],
+  showResults: boolean,
+): (T | {kind: 'card'; url: string; id: undefined; previewUrl?: undefined; width?: undefined; height?: undefined; not_eaten?: undefined})[] {
+  const photos = slides.filter(slide => slide.kind === 'photo');
+  if (!photos.length || !showResults) return photos;
+  const card = slides.find(slide => slide.kind === 'card');
+  return [...photos, card ?? {kind: 'card', url: '', id: undefined}];
+}

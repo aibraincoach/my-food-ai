@@ -32,7 +32,9 @@ try{
  const first=await src();await drag(left,right);assert.equal(await src(),first);result.cases.push('first photo ignores swipe back');
  await drag(right,left,{follows:true});await page.waitForFunction(first=>document.querySelector('[data-photo-swipe-frame] img').getAttribute('src')!==first,first);const second=await src();result.cases.push('photo follows finger and advances to second');
  await drag(right,left);await page.waitForFunction(second=>document.querySelector('[data-photo-swipe-frame] img').getAttribute('src')!==second,second);const third=await src();assert.notEqual(third,first);
- await drag(right,left);assert.equal(await src(),third);result.cases.push('third photo ignores swipe forward');
+ await drag(right,left);await frame.locator(':scope[data-slide-kind=card]').waitFor();result.cases.push('third photo advances to results');
+ await drag(right,left);assert.equal(await frame.getAttribute('data-slide-kind'),'card');
+ await drag(left,right);await page.waitForFunction(third=>document.querySelector('[data-photo-swipe-frame] img')?.getAttribute('src')===third,third);
  await drag(left,right);await page.waitForFunction(second=>document.querySelector('[data-photo-swipe-frame] img').getAttribute('src')===second,second);
  await drag(left,right);await page.waitForFunction(first=>document.querySelector('[data-photo-swipe-frame] img').getAttribute('src')===first,first);result.cases.push('back through second to first');
  await drag(right,right-box.width*0.05);assert.equal(await src(),first);result.cases.push('short drag stays on current photo');

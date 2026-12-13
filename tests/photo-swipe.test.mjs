@@ -34,3 +34,13 @@ test('a second finger cancels the swipe until both pointers are released',()=>{
 test('native pointer cancellation returns the photo without navigating',()=>{
  const v=viewer();v.swipe.down(v.point(280));v.swipe.move(v.point(180));v.swipe.cancel(1);v.swipe.up(v.point(100));assert.equal(v.offset,0);assert.equal(v.index,0);
 });
+
+test('meal detail includes one final results slide with or without a stored card', async () => {
+ const {mealDetailSlides}=await import('../src/lib/media/photo-swipe.ts');
+ const photos=['one','two','three'].map(url=>({kind:'photo',url}));
+ const card={kind:'card',url:'result'};
+ assert.deepEqual(mealDetailSlides([...photos,card,card],true),[...photos,card]);
+ assert.deepEqual(mealDetailSlides(photos,true).map(slide=>slide.kind),['photo','photo','photo','card']);
+ assert.deepEqual(mealDetailSlides([...photos,card],false),photos);
+ assert.deepEqual(mealDetailSlides([card],true),[]);
+});
