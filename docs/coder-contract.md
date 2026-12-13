@@ -11,3 +11,23 @@ and WebDriver BiDi: [procedure](pplx-review-procedure.md).
 The [team result and closure loop](owner-process-rules.md#team-result-and-closure-loop)
 remains in force. Customer-contact safety and Git hygiene are
 [baseline boundaries](owner-process-rules.md#safety-boundaries-and-baseline-hygiene).
+
+## Build result template
+
+- Summarize the outcome and give the exact head and PR when applicable.
+- Cite the evidence for each done condition in the plan.
+- Include the verification list with each required check, its result and its evidence or reason. Record skipped and unrun checks by name.
+
+Keep a JSON run record with the required check names from the plan and the observed results.
+
+```json
+{
+  "requiredChecks": ["Focused tests", "Live Firefox check"],
+  "checks": {
+    "Focused tests": { "status": "passed", "evidence": "focused.log records 18 passing tests" },
+    "Live Firefox check": { "status": "not-run", "reason": "Waiting for the scheduled browser session" }
+  }
+}
+```
+
+Run `node scripts/format-verification.mjs <run-record.json>` and include the output in the result sent to the planner. Use `passed` or `failed` with an evidence reference, or `skipped` or `not-run` with the reason. A required check missing from the record is reported as unverified.
