@@ -53,7 +53,7 @@ export default function ProfileIdentity({userId,handle:initialHandle,handleHelp,
     return true;
    }
    // A 200 without a handle may still have changed it: resync from the server.
-   if(response.ok){refreshProfileIdentity();router.refresh();}
+   if(response.ok){refreshProfileIdentity();router.refresh();window.dispatchEvent(new CustomEvent('profile-identity-changed',{detail:{}}));}
    const code=response.ok?'handleFailure':handleCode(payload?.message_code);
    if(code==='handleFailure')setHandleToast(n=>n+1);else setHandleError(code);
   }catch{setHandleToast(n=>n+1);}

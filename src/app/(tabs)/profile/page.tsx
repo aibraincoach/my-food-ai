@@ -43,7 +43,8 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
   const counts=countResult.data?.[0];if(!counts)throw Error(t('loadFailed'));
   const ts=await getTranslations('social'),ta=await getTranslations('auth');
   // Guests see their handle as text; the handle route refuses them anyway.
-  const guest=claims.data?.claims?.is_anonymous===true;const pending=(connections.data??[]).filter((r:{direction:string;status:string})=>r.direction==='incoming'&&r.status==='pending').length;
+  // An unreadable claim fails closed: text, not a field (Perplexity, 525712c8).
+  const guest=Boolean(claims.error)||claims.data?.claims?.is_anonymous===true;const pending=(connections.data??[]).filter((r:{direction:string;status:string})=>r.direction==='incoming'&&r.status==='pending').length;
   // During configuration/rollout the optional preference column may not yet
   // exist. Keep the ordinary Profile usable; the setting endpoint reports a
   // failed save until its migration is present.
