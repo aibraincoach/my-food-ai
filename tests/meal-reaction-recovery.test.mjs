@@ -20,7 +20,7 @@ test('meal reactions retry reads, keep photo likes idempotent, and preserve reje
   const window = new EventTarget(), ref = {current: null};
   const jsx = (type, props) => ({type, props});
   const responses = [503, 200, 200];
-  let cursor = 0, liked = false, rejectNext = false, poll;
+  let cursor = 0, liked = false, rejectNext = false, mealFull = false, poll;
   const hooks = {
     useState(initial) {
       const i = cursor++;
@@ -63,6 +63,7 @@ test('meal reactions retry reads, keep photo likes idempotent, and preserve reje
       if (options.method === 'POST') {
         const action = JSON.parse(options.body);
         writes.push(action);
+        if (mealFull) return Response.json({code: 'meal_comment_limit'}, {status: 409});
         if (rejectNext) return Response.json({code: 'rate_limited'}, {status: 429});
         if (action.kind === 'comment') return Response.json({id: 'pending'});
         liked = action.liked;
@@ -132,4 +133,12 @@ test('meal reactions retry reads, keep photo likes idempotent, and preserve reje
   assert.deepEqual(alerts(panel), ['commentRefused']);
   assert.equal(find(panel, 'textarea').props.value, draft);
   assert.equal(find(panel, 'textarea').props.readOnly, false);
+  mealFull = true;
+  find(panel, 'form').props.onSubmit({preventDefault() {}});
+  await settle();
+  panel = render();
+  assert.equal(find(panel, 'textarea').props.value, draft);
+  assert.equal(find(panel, 'textarea').props.disabled, true);
+  assert.equal(find(panel, 'form').props.children[1].props.disabled, true);
+  assert.ok(panel.some(node => node.props.role === 'status' && node.props.children === 'mealCommentLimit'));
 });

@@ -85,6 +85,17 @@ test('meal reaction audiences, screening, deletion and caps', () => {
     exception when sqlstate 'PT409' then null; end$$;
     reset role;
     ${check(`(select count(*)=500 from public.meal_comments where post_id='${posts.only_me}')`, 'Per-meal cap must allow exactly 500 comments')}
+    ${check(`(select used=500 from public.meal_comment_usage where post_id='${posts.only_me}')`, 'Total usage did not reach 500')}
+    ${actor(owner)}
+    ${check(`(${read(posts.only_me)}->>'comment_full')::boolean`, 'Viewer cannot see a full composer')}
+    reset role;
+    update public.meal_comments set deleted_at=now() where post_id='${posts.only_me}' and body='At cap';
+    ${actor(owner)}
+    do $$begin
+      perform public.add_meal_comment('${posts.only_me}','Delete must not reopen the cap');
+      raise exception 'meal cap reopened after delete';
+    exception when sqlstate 'PT409' then null; end$$;
+    reset role;
     delete from auth.users where id='${follower}';
     ${check(`not exists(select 1 from public.meal_likes where user_id='${follower}') and not exists(select 1 from public.meal_comments where author_id='${follower}')`, 'Account reactions survived deletion')}
     delete from public.posts where id='${posts.only_me}';

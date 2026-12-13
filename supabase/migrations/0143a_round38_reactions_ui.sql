@@ -2,6 +2,60 @@ begin;
 set local lock_timeout = '1s';
 set local statement_timeout = '5s';
 
+-- Count successful submissions across all authors even after deletion or moderation.
+-- Serialize the seed with inserts so a legacy writer cannot slip past the trigger.
+lock table public.meal_comments in share row exclusive mode;
+create table public.meal_comment_usage (
+  post_id uuid primary key references public.posts(id) on delete cascade,
+  used integer not null check (used between 1 and 500)
+);
+alter table public.meal_comment_usage enable row level security;
+revoke all on public.meal_comment_usage from public,anon,authenticated;
+insert into public.meal_comment_usage(post_id,used)
+  select post_id,least(count(*),500)::integer from public.meal_comments group by post_id;
+
+create function public.count_meal_comment_submission() returns trigger
+language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+  insert into public.meal_comment_usage(post_id,used) values(new.post_id,1)
+  on conflict(post_id) do update set used=public.meal_comment_usage.used+1
+  where public.meal_comment_usage.used<500;
+  if not found then raise exception 'Meal comment limit reached' using errcode='PT409'; end if;
+  return new;
+end $$;
+revoke all on function public.count_meal_comment_submission() from public,anon,authenticated;
+create trigger meal_comment_submission after insert on public.meal_comments
+  for each row execute function public.count_meal_comment_submission();
+
+create or replace function public.read_meal_reactions(p_post_id uuid,p_before_at timestamptz default null,p_before_id uuid default null,p_limit integer default 30)
+returns jsonb language plpgsql stable security definer set search_path=public,pg_temp as $$
+declare actor uuid:=public.joined_uid();
+begin
+  if p_limit is null or p_limit not between 1 and 50 or (p_before_at is null)<>(p_before_id is null) then
+    raise exception 'Invalid comment page' using errcode='22023';
+  end if;
+  if not public.meal_reaction_visible(p_post_id) then return null; end if;
+  return jsonb_build_object(
+    'like_count',(select count(*) from public.meal_likes where post_id=p_post_id),
+    'liked_by_me',exists(select 1 from public.meal_likes where post_id=p_post_id and user_id=actor),
+    'comment_full',actor is not null and exists(
+      select 1 from public.meal_comment_usage where post_id=p_post_id and used=500
+    ),
+    'comment_count',(select count(*) from public.meal_comments where post_id=p_post_id and deleted_at is null and screen_status='allowed'),
+    'comments',coalesce((select jsonb_agg(to_jsonb(page) order by page.created_at desc,page.id desc)
+      from (select c.id,c.created_at,author.handle,c.screen_status,
+        case when c.screen_status='blocked' then null else c.body end as body,
+        coalesce(actor in (c.author_id,p.user_id),false) as can_delete
+      from public.meal_comments c
+      join public.posts p on p.id=c.post_id
+      left join public.profiles author on author.id=c.author_id
+      where c.post_id=p_post_id and c.deleted_at is null
+        and (c.screen_status='allowed' or c.author_id=actor or (c.screen_status='pending' and p.user_id=actor))
+        and (p_before_at is null or (c.created_at,c.id)<(p_before_at,p_before_id))
+      order by c.created_at desc,c.id desc limit p_limit) page),'[]'::jsonb)
+  );
+end $$;
+
 -- Check the author's submitted comment independently of its position in the
 -- paged discussion. Never expose its text or another person's pending verdict.
 create function public.read_my_meal_comment_status(p_post_id uuid,p_comment_id uuid)

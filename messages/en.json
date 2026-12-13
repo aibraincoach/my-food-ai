@@ -898,10 +898,11 @@
     "teaOolong": "Oolong tea"
   },
   "mealReactions": {
+    "mealCommentLimit": "This meal has reached its limit of 500 comments.",
     "likeFailed": "The like could not be saved. Try again.",
     "commentRefused": "This comment can’t be posted. Change it and try again.",
-    "commentLimit": "You’ve reached the comment limit for now. Try again later.",
-    "likeLimit": "You’ve reached the like limit for now. Try again later.",
+    "commentLimit": "You’ve reached the comment limit for now. Try again in a minute.",
+    "likeLimit": "You’ve reached the like limit for now. Try again in a minute.",
     "loadFailed": "Comments and likes could not be loaded.",
     "tryAgain": "Try again",
     "like": "Like",

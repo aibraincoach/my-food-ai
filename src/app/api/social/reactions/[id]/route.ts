@@ -9,7 +9,8 @@ const headers = {'Cache-Control': 'private, no-store'};
 const fail = (status: number, code = 'unknownFailure') => Response.json({code}, {status, headers});
 
 function rpcFailure(code: string) {
-  if (code === 'PT429' || code === 'PT409') return fail(429, 'rate_limited');
+  if (code === 'PT429') return fail(429, 'rate_limited');
+  if (code === 'PT409') return fail(409, 'meal_comment_limit');
   if (code === '42501') return fail(404);
   return fail(code === '22023' ? 400 : 503);
 }
@@ -53,9 +54,10 @@ export async function GET(request: Request, {params}: Context) {
   ]);
   if (error) return rpcFailure(error.code);
   if (!data) return fail(404);
-  const {comments, like_count, liked_by_me, comment_count} = data;
+  const {comments, like_count, liked_by_me, comment_count, comment_full} = data;
   return Response.json({
     like_count, liked_by_me, comment_count,
+    comment_full: comment_full === true,
     can_write: typeof auth?.claims.sub === 'string' && auth.claims.is_anonymous !== true,
     comments: summary ? [] : comments.slice(0, 30),
     has_more: !summary && comments.length > 30,

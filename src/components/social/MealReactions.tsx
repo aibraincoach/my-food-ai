@@ -21,6 +21,7 @@ type Reactions = {
   like_count: number;
   liked_by_me: boolean;
   comment_count: number;
+  comment_full: boolean;
   can_write: boolean;
   comments: MealComment[];
   has_more: boolean;
@@ -179,7 +180,7 @@ export default function MealReactions({
 
   async function sendComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!draft.trim() || pending || submitting) return;
+    if (!draft.trim() || data?.comment_full || pending || submitting) return;
     setError(undefined);
     setSubmitting(true);
     try {
@@ -188,6 +189,10 @@ export default function MealReactions({
       void refresh();
     } catch (failure) {
       const code = failure instanceof ReactionWriteError ? failure.code : undefined;
+      if (code === 'meal_comment_limit') {
+        setData(current => current && {...current, comment_full: true});
+        return;
+      }
       setError(code === 'rate_limited' ? reactionError.commentLimit : code === 'moderation_refused' ? reactionError.refused : reactionError.comment);
     }
     finally { setSubmitting(false); }
@@ -275,10 +280,11 @@ export default function MealReactions({
       {data.has_more && <button type="button" className="min-h-tap self-start underline" disabled={paging} onClick={() => void loadMore()}>{t('readMore')}</button>}
       {errorMessage && !likeError && <p role="alert" className="text-detail text-accent">{errorMessage}</p>}
       {deleted && <p role="status" className="text-detail">{t('deleted')}</p>}
+      {data.can_write && data.comment_full && <p role="status" className="text-detail text-muted">{t('mealCommentLimit')}</p>}
       {data.can_write && <form aria-busy={submitting || Boolean(pending)} className="flex items-end gap-2" onSubmit={event => void sendComment(event)}>
-        <textarea className={field + ' min-w-0 flex-1 bg-surface py-2'} rows={2} maxLength={1000} value={draft} readOnly={Boolean(pending) || submitting}
-          aria-label={t('addComment')} placeholder={t('addComment')} onChange={event => setDraft(Array.from(event.target.value).slice(0, 500).join(''))}/>
-        <button type="submit" className={field + ' bg-text font-semibold text-surface disabled:opacity-50'} disabled={!draft.trim() || Boolean(pending) || submitting}>
+        <textarea className={field + ' min-w-0 flex-1 bg-surface py-2 disabled:opacity-40'} rows={2} maxLength={1000} value={draft} readOnly={Boolean(pending) || submitting}
+          disabled={data.comment_full} aria-label={t('addComment')} placeholder={t('addComment')} onChange={event => setDraft(Array.from(event.target.value).slice(0, 500).join(''))}/>
+        <button type="submit" className={field + ' bg-text font-semibold text-surface disabled:opacity-50'} disabled={data.comment_full || !draft.trim() || Boolean(pending) || submitting}>
           {thread('sendComment')}
         </button>
       </form>}

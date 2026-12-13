@@ -50,7 +50,7 @@ test('anonymous opens retain public read-only comments but cannot write', async 
   const api = fixture({rpcResult: () => ({data: counts})});
   const read = await api.GET(new Request(origin), context);
   assert.equal(read.headers.get('Cache-Control'), 'private, no-store');
-  assert.deepEqual(await read.json(), {...counts, can_write: false, has_more: false});
+  assert.deepEqual(await read.json(), {...counts, comment_full: false, can_write: false, has_more: false});
   assert.equal((await api.POST(request({kind: 'like', liked: true}), context)).status, 401);
   assert.deepEqual(api.calls.map(call => call.name), ['read_meal_reactions']);
 });
@@ -73,11 +73,11 @@ test('a queued comment stays pending and a model refusal has its own code', asyn
   assert.deepEqual(api.calls.at(-1).args, {p_post_id: meal, p_comment_id: comment});
 });
 
-test('both reaction quota errors share the rate_limited API code', async () => {
-  for (const code of ['PT429', 'PT409']) {
+test('the minute throttle and permanent meal cap have distinct codes', async () => {
+  for (const [code, status, result] of [['PT429', 429, 'rate_limited'], ['PT409', 409, 'meal_comment_limit']]) {
     const api = fixture({user: {id: 'viewer'}, rpcResult: () => ({error: {code}})});
     const response = await api.POST(request({kind: 'comment', text: 'Looks great'}), context);
-    assert.equal(response.status, 429);
-    assert.deepEqual(await response.json(), {code: 'rate_limited'});
+    assert.equal(response.status, status);
+    assert.deepEqual(await response.json(), {code: result});
   }
 });
