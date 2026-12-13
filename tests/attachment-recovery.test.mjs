@@ -11,8 +11,9 @@ const code=ts.transpileModule(source,{
  compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
 }).outputText;
 
-function recovery(originalCount,{alreadyAnalyzed=false,replyToPhotoQuestion=false}={}){
+function recovery(originalCount,{alreadyAnalyzed=false,replyToPhotoQuestion=false,askAgain=false,completedReply}={}){
  const calls=[];
+ let prepared;
  const added={id:'new',storage_path:'owner/post/99.jpg'};
  const food=[
   ...Array.from({length:originalCount},(_,index)=>({id:String(index),storage_path:`owner/post/${index}.jpg`})),
@@ -39,7 +40,7 @@ function recovery(originalCount,{alreadyAnalyzed=false,replyToPhotoQuestion=fals
     limit(value){limit=value;return query;},
     order(){return query;},
     abortSignal(){return query;},
-    update({payload}){calls.push(['snapshot',payload.photo_in_initial_recovery]);return query;},
+    update({payload}){prepared=payload;calls.push(['snapshot',payload.photo_in_initial_recovery]);return query;},
     single:async()=>({data:row,error:null}),
     maybeSingle:async()=>({data:table==='post_media'?selected()[0]:{...row,id:'job'},error:null}),
     then(resolve){
@@ -73,25 +74,28 @@ function recovery(originalCount,{alreadyAnalyzed=false,replyToPhotoQuestion=fals
     correction_sequence:2,correction_pending_ids:[],needs_input_question:true,
     attachment_photo_id:added.id,question_photo_ids:['asked-first',added.id],
    }},
+   ...(completedReply?[{id:'first-answer',created_at:'2026-12-13T12:02:00Z',payload:completedReply}]:[]),
   ]:[]},
   '@/lib/posts/worker-comments':{readWorkerComments:async()=>replyToPhotoQuestion?[{
    id:'answer',created_at:'2026-12-13T12:02:00Z',author:'user',body:'The new photo is soup.',
   }]:[]},
   '@/lib/pipeline/persist':{markReady:async()=>{calls.push(['ready']);return true;}},
+  '@/lib/push/send':{sendPostPush:async()=>{calls.push(['question-push']);}},
   '@/lib/pipeline/photo-loader':{loadPhoto:async(_admin,path)=>({data:new Blob([path]),error:null}),releaseLoadedPhotos:async()=>{}},
   '@/lib/meta/client':{
    async createResponse(request){
     const images=request.input[0].content.filter(part=>part.type==='input_image')
      .map(part=>Buffer.from(part.image_url.split(',')[1],'base64').toString());
     calls.push(['correction',images]);
-    return {status:'completed',outputText:'{"items":[],"reply":"Done","needs_input":null}'};
+    const question=askAgain?{question:'How much soup?',short:'Clarification needed',options:[]}:null;
+    return {status:'completed',outputText:JSON.stringify({items:[],reply:'Done',needs_input:question})};
    },
   },
   '@/lib/trace/batch':{flushJobTraces:async()=>{}},
  };
  const exports={};
  new Function('require','exports',code)(name=>modules[name]??requireReal(name),exports);
- return {calls,run:()=>exports.default(db,job)};
+ return {calls,run:()=>exports.default(db,job),prepared:()=>prepared};
 }
 
 test('recovery includes the new food in initial analysis when all eligible photos fit',async()=>{
@@ -119,4 +123,17 @@ test('an owner reply views both questioned attachments after eight originals',as
  await run();
  assert.deepEqual(calls.map(([action])=>action),['snapshot','correction','persist_correction','ready']);
  assert.deepEqual(calls[1][1],['owner/post/97.jpg','owner/post/99.jpg']);
+});
+
+test('a follow-up question retains both attachments for the next owner reply',async()=>{
+ const first=recovery(8,{alreadyAnalyzed:true,replyToPhotoQuestion:true,askAgain:true});
+ await first.run();
+ assert.deepEqual(first.calls.map(([action])=>action),['snapshot','correction','persist_correction_question','question-push']);
+ assert.deepEqual(first.prepared().question_photo_ids,['asked-first','new']);
+ const second=recovery(8,{
+  alreadyAnalyzed:true,replyToPhotoQuestion:true,
+  completedReply:{...first.prepared(),correction_sequence:3,correction_pending_ids:[],needs_input_question:true},
+ });
+ await second.run();
+ assert.deepEqual(second.calls[1][1],['owner/post/97.jpg','owner/post/99.jpg']);
 });

@@ -56,6 +56,7 @@ test('an added-photo question retains the prior meal revision and is not its own
       base jsonb := '{"food_photo_ids":[],"rows":[]}';
       summary jsonb := '{"code":"mealSummary","values":{"kind":"consumed","totals":{"calories":130,"protein_g":3,"carbs_g":23,"fat_g":3},"approximations":[],"unavailable":[]}}';
       reply_items jsonb;
+      current_items uuid[];
     begin
       insert into public.post_media(post_id,storage_path,kind,position)
         values('${meal}','${owner}/${meal}/0.jpg','photo',0) returning id into photo;
@@ -101,9 +102,22 @@ test('an added-photo question retains the prior meal revision and is not its own
       answer := public.append_post_comment('${meal}','${owner}','The first addition shows soup.');
       job := public.claim_post_job(clock_timestamp(),true);
       reply_items := jsonb_build_array(
-        jsonb_build_object('name','Toast','portion_grams',100,'supersedes',item,'nutrition',jsonb_build_object('calories',100)),
+        jsonb_build_object('name','Toast','portion_grams',100,'nutrition',jsonb_build_object('calories',100)),
         jsonb_build_object('name','Soup','portion_grams',100,'nutrition',jsonb_build_object('calories',30)));
-      if not public.persist_correction('${meal}',job.id,array[item],answer.id,reply_items,summary) then
+      update public.jobs set payload=payload||jsonb_build_object('correction_from_sequence',2,
+        'correction_pending_ids',to_jsonb(array[answer.id]),'question_photo_ids',to_jsonb(array[photo,later_photo]))
+      where id=job.id;
+      perform public.persist_correction_question('${meal}',job.id,array[item],answer.id,reply_items,summary,
+        '{"question":"How much soup?","short":"Clarification needed","options":[]}');
+      if not exists(select 1 from public.jobs where id=job.id and payload->>'needs_input_question'='true'
+          and payload->'question_photo_ids'=to_jsonb(array[photo,later_photo])) then
+        raise exception 'The follow-up question lost its attachment inputs';
+      end if;
+      update public.jobs set status='finished' where id=job.id;
+      answer := public.append_post_comment('${meal}','${owner}','One small cup of soup.');
+      job := public.claim_post_job(clock_timestamp(),true);
+      select array_agg(id) into current_items from public.current_post_items where post_id='${meal}';
+      if not public.persist_correction('${meal}',job.id,current_items,answer.id,reply_items,summary) then
         raise exception 'Owner reply did not apply after the attachment question';
       end if;
       if not (public.publish_results_card('${meal}',public.results_card_snapshot('${meal}')->>'fingerprint',

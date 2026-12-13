@@ -92,13 +92,20 @@ const correct:JobHandler=async(admin,job)=>{
  try{window=correctionWindow(thread??[],completed??[]);const reverted=new Set(thread.filter(comment=>comment.reverted_at).map(comment=>comment.id));window.pending=window.pending.filter(comment=>!reverted.has(comment.id));window.history=window.history.filter(comment=>!reverted.has(comment.id));}catch{throw ioError('correction: Correction history changed while loading.',undefined,503);}
  const latest=window.pending.at(-1);
  const photoAdded=payload.photo_added===true&&payload.photo_in_initial_recovery!==true;
+ const priorQuestion=latest&&!photoAdded?completed.find(entry=>
+  entry.payload.correction_sequence===window.sequence&&entry.payload.needs_input_question===true):undefined;
+ const questionPhotoIds=priorQuestion?.payload.question_photo_ids;
+ const replyPhotos=Array.isArray(questionPhotoIds)?questionPhotoIds.filter((id):id is string=>typeof id==='string'):undefined;
  if(!latest&&!photoAdded){
   const {data:completed,error,status}=await admin.rpc('complete_empty_correction',{p_post_id:job.post_id,p_job_id:job.id});
   if(error)throw ioError('Correction completion could not be saved.',error,status);
   if(!completed)throw ioError('correction: A correction arrived while completing this attempt.',undefined,503);
   await markReady(job.post_id,admin,job.id);return;
  }
- const {data:prepared,error:prepareError,status:prepareStatus}=await admin.from('jobs').update({payload:{...payload,correction_from_sequence:window.sequence,correction_pending_ids:window.pending.map(comment=>comment.id)}}).eq('id',job.id).eq('status','running').select('id').maybeSingle();
+ const {data:prepared,error:prepareError,status:prepareStatus}=await admin.from('jobs').update({payload:{
+  ...payload,correction_from_sequence:window.sequence,correction_pending_ids:window.pending.map(comment=>comment.id),
+  ...(replyPhotos?{question_photo_ids:replyPhotos}:{}),
+ }}).eq('id',job.id).eq('status','running').select('id').maybeSingle();
  if(prepareError)throw ioError('Correction snapshot could not be saved.',prepareError,prepareStatus);
  if(!prepared)throw ioError('correction: Correction snapshot could not be saved.',undefined,503);
  if(photoAdded){
@@ -138,11 +145,7 @@ const correct:JobHandler=async(admin,job)=>{
    await markReady(job.post_id,admin,job.id);return;
   }
  }
- const priorQuestion=latest&&!photoAdded?completed.find(entry=>
-  entry.payload.correction_sequence===window.sequence&&entry.payload.needs_input_question===true):undefined;
- const questionPhotoIds=priorQuestion?.payload.question_photo_ids;
  const addedMediaId=photoAdded&&typeof payload.added_media_id==='string'?payload.added_media_id:undefined;
- const replyPhotos=Array.isArray(questionPhotoIds)?questionPhotoIds.filter((id):id is string=>typeof id==='string'):undefined;
  const {rows,result,approximations}=await replayCorrection(admin,job.post_id,items,window.pending,window.history,photoAdded,false,addedMediaId,replyPhotos);
  const totals=sumNutrition(rows.map(row=>({...row.nutrition,name:row.name})));
  const reply=mealSummaryMessage(totals,approximations,rows.map(row=>({name:row.name,sourceRef:row.nutrition.source_ref})));
