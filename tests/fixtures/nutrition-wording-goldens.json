@@ -193,7 +193,7 @@
           {"id": "food", "name": "Tofu", "calories": 1234.4, "protein_g": 4, "carbs_g": 5, "fat_g": 6, "fibre_g": 1, "sugar_g": 2, "sodium_mg": 3, "micronutrients": [], "portion_grams": 100}
         ],
         "itemDrinks": [
-          {"post_item_id": "food", "kind": "alcohol", "alcoholG": 0, "ml": 220, "caffeineMg": 0}
+          {"post_item_id": "food", "kind": "alcohol", "alcoholG": null, "ml": 220, "caffeineMg": 0}
         ]
       },
       "output": "Drank: alcohol unavailable · 1,234 kcal",

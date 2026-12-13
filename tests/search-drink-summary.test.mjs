@@ -18,5 +18,11 @@ test('feed alcohol summaries use the same hydrated grams as their result card',(
  assert.equal(summaryLine(post,nutritionTranslator('en'),'en'),'Drank: 15 g alcohol · 1.1 standard drinks · 160 kcal');
  assert.equal(cardDataFromRow(post,'en',cardTranslators('en')).drinkDetail,'15 g alcohol · 1.1 standard drinks');
  assert.equal(summaryLine({...post,drink:null},nutritionTranslator('en'),'en'),'Drank: 15 g alcohol · 1.1 standard drinks · 160 kcal');
- assert.equal(summaryLine({...post,drink:null,itemDrinks:[{...row,alcoholG:0}]},nutritionTranslator('en'),'en'),'Drank: alcohol unavailable · 160 kcal');
+ for(const [locale,known,unknown] of [
+  ['en','Drank: 0 g alcohol · 0.0 standard drinks · 160 kcal','Drank: alcohol unavailable · 160 kcal'],
+  ['ja','飲んだ量：アルコール 0 g · 標準ドリンク 0.0杯 · 160 kcal','飲んだ量：アルコール量は不明 · 160 kcal'],
+ ]) {
+  assert.equal(summaryLine({...post,drink:null,itemDrinks:[{...row,alcoholG:0}]},nutritionTranslator(locale),locale),known);
+  for(const alcoholG of [null,NaN])assert.equal(summaryLine({...post,drink:null,itemDrinks:[{...row,alcoholG}]},nutritionTranslator(locale),locale),unknown);
+ }
 });
