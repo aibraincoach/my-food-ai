@@ -306,3 +306,9 @@ PR1392 uses provisional 0107_structured_current_publication.sql after main 0105 
 ## Dec 9 current-main shipment
 
 Migration 0112_profile_display_names.sql is the canonical schema. Apply and read back before app deployment. The matching supabase/rollbacks/0112_profile_display_names.sql restores discovery RPCs and disables the setter while preserving entered names, normalization and constraints. Deploy the compatible old app before rollback. Native rollback tests retain name/ACL/body-drift guards. Historical 0107 assignments are superseded.
+
+## 0139 rebuild mask retirement
+
+Apply `0139_rebuild_mask_retirement.sql` before deploying the matching worker. The migration records old mask paths when a rebuild is queued and enqueues cleanup when a committed rebuild finishes or an attempt becomes terminal. The worker checks all committed item rows and stored analysis-base rows before deleting an exact mask path.
+
+For rollback, disable the retirement triggers and drain queued retirement jobs with the compatible worker before restoring the previous worker. Retain the reference-check function while any worker that calls it remains deployed. Existing media writes and photo reads do not require a data rollback.
