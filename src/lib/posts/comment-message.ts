@@ -6,6 +6,11 @@ import {formatCalories,formatNutrition,formatConsumed,gapSentence,nutritionGaps,
 export type SummaryTotals=Pick<MealTotals,'calories'|'protein_g'|'carbs_g'|'fat_g'|'missing'|'trace'|'traceOnly'>;
 export type Approximation={name:string;basis:string;kind?:'closest'|'estimate';source?:'mext'};
 type Quantity={grams:number;count:number|null;total:number|null;unit:string|null};
+const JAPANESE_COUNTERS=new Map([
+ ['slice','枚'],['slices','枚'],['piece','個'],['pieces','個'],
+ ['cup','カップ'],['cups','カップ'],['bowl','杯'],['bowls','杯'],
+ ['can','缶'],['cans','缶'],['bottle','本'],['bottles','本'],
+]);
 type SummaryValues={totals:SummaryTotals;approximations:Approximation[];unavailable:{name:string;sourceRef:string|null}[]};
 type Removal={kind:'removedLeftovers'|'unmarkedLeftovers'|'removedFoodPhoto'}|{kind:'removedCorrection';text:string};
 export type MealSummaryMessage={code:'mealSummary';values:
@@ -57,20 +62,26 @@ function consumed(values:SummaryValues,t:NutritionTranslator,locale:Locale):stri
  const {totals}=values;
  const value=(key:'protein_g'|'carbs_g'|'fat_g')=>totals.traceOnly?.includes(key)?t('trace'):totals[key]===null?t('unavailable'):formatNutrition(totals[key],t,locale);
  const gap=gapSentence(nutritionGaps(totals),t,locale,values.unavailable);
- const traceNote=totals.trace&&Object.keys(totals.trace).some(key=>!totals.traceOnly?.includes(key as typeof NUTRIENT_KEYS[number]))?(locale==='ja'?'':' ')+t('includesTraceAmounts'):'';
- const notes=values.approximations.map(a=>' '+t(a.kind==='estimate'?'approxModel':a.source==='mext'?'approxMext':'approxUSDA',{name:a.name,basis:a.basis})).join('');
+ const sentenceLead=locale==='ja'?'':' ';
+ const traceNote=totals.trace&&Object.keys(totals.trace).some(key=>!totals.traceOnly?.includes(key as typeof NUTRIENT_KEYS[number]))?sentenceLead+t('includesTraceAmounts'):'';
+ const notes=values.approximations.map(a=>sentenceLead+t(a.kind==='estimate'?'approxModel':a.source==='mext'?'approxMext':'approxUSDA',{name:a.name,basis:a.basis})).join('');
  return t('consumedStored',{calories:totals.traceOnly?.includes('calories')?t('trace'):totals.calories===null?t('unavailable'):formatCalories(totals.calories,t,locale),protein:value('protein_g'),carbs:value('carbs_g'),fat:value('fat_g'),hasGap:gap?'yes':'no',gap,approximations:notes+traceNote});
 }
 function quantityText(value:Quantity,isConsumed:boolean,t:NutritionTranslator,locale:Locale):string {
- return value.count===null?t('editGrams',{grams:formatNumber(locale,Math.round(value.grams),{useGrouping:false})})
-  :t(isConsumed?'consumedCount':'remainderCount',{count:formatNumber(locale,value.count,{useGrouping:false}),total:formatNumber(locale,value.total!,{useGrouping:false}),unit:value.unit!});
+ if(value.count===null)return t('editGrams',{grams:formatNumber(locale,Math.round(value.grams),{useGrouping:false})});
+ const storedUnit=value.unit!;
+ const unit=locale==='ja'?JAPANESE_COUNTERS.get(storedUnit.trim().toLowerCase())??' '+storedUnit.trim():storedUnit;
+ return t(isConsumed?'consumedCount':'remainderCount',{count:formatNumber(locale,value.count,{useGrouping:false}),total:formatNumber(locale,value.total!,{useGrouping:false}),unit});
 }
 export function formatCommentMessage(raw:unknown,t:NutritionTranslator,locale:Locale):string {
  const message=parseCommentMessage(raw);
  if(message.code==='mealSummary'){
   const s=message.values;
   if(s.kind==='consumed')return consumed(s,t,locale);
-  if(s.kind==='leftovers')return t('remainderReply',{leftovers:s.leftovers.map(q=>quantityText(q,false,t,locale)).join(', '),consumed:s.consumed.map(q=>quantityText(q,true,t,locale)).join(', '),omitted:s.omitted===null?t('unavailable'):formatCalories(s.omitted,t,locale),calories:s.calories===null?t('unavailable'):formatCalories(s.calories,t,locale)});
+  if(s.kind==='leftovers'){
+   const separator=locale==='ja'?'、':', ';
+   return t('remainderReply',{leftovers:s.leftovers.map(q=>quantityText(q,false,t,locale)).join(separator),consumed:s.consumed.map(q=>quantityText(q,true,t,locale)).join(separator),omitted:s.omitted===null?t('unavailable'):formatCalories(s.omitted,t,locale),calories:s.calories===null?t('unavailable'):formatCalories(s.calories,t,locale)});
+  }
   // Keep the old brief removal summary exactly in English. In Japanese remove
   // its final punctuation before the surrounding translated sentence adds it.
   const brief=[formatConsumed({...s.totals,fibre_g:null,sugar_g:null,sodium_mg:null},t,locale),...s.approximations.map(a=>t(a.kind==='estimate'?'approxModel':a.source==='mext'?'approxMext':'approxUSDA',{name:a.name,basis:a.basis}).replace(/[.。]$/u,''))].join(locale==='ja'?'。':'. ').replace(/[。]$/u,'');

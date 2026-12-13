@@ -49,3 +49,27 @@ test('food-photo removal retains its distinct meaning in English and Japanese',(
  assert.equal(formatCommentMessage(message,en,'en'),'Removed the food photo. Consumed: 100 kcal.');
  assert.match(formatCommentMessage(message,ja,'ja'),/食事の写真を削除しました/);
 });
+
+test('Japanese approximation sentences follow the summary without inserted spaces',()=>{
+ const message=mealSummaryMessage({calories:100,protein_g:2,carbs_g:4,fat_g:1},labels);
+ assert.equal(formatCommentMessage(message,ja,'ja'),'摂取：100 kcal · たんぱく質 2 g · 炭水化物 4 g · 脂質 1 g。Aの栄養は、モデルによる推定です（typical recipe）。Bの栄養は、最も近い USDA の記録（nearest record）に基づいています。');
+ assert.equal(formatCommentMessage(message,en,'en'),'Consumed: 100 kcal · 2 g protein · 4 g carbs · 1 g fat. Nutrition for A is a model estimate, typical recipe. Nutrition for B is taken from the closest USDA record, nearest record.');
+});
+
+test('Japanese leftover lists use local commas, counters and separated unknown units',()=>{
+ const message={code:'mealSummary',values:{kind:'leftovers',omitted:50,calories:100,
+  leftovers:[{grams:30,count:1,total:4,unit:'slices'},{grams:20,count:1,total:2,unit:'glass'}],
+  consumed:[{grams:70,count:3,total:4,unit:'slices'},{grams:30,count:1,total:2,unit:'glass'}],
+ }};
+ assert.equal(formatCommentMessage(message,ja,'ja'),'食べ残し：1枚、1 glass · 50 kcal。摂取：4枚のうち3枚、2 glassのうち1 glass · 100 kcal。');
+ assert.equal(formatCommentMessage(message,en,'en'),'Leftovers: 1 slices, 1 glass · 50 kcal. Consumed: 3 of 4 slices, 1 of 2 glass · 100 kcal.');
+ assert.equal(message.values.leftovers[0].unit,'slices');
+});
+
+test('Japanese edit notes use a single set of parentheses for added amounts',()=>{
+ const values={name:'Rice',before:null,grams:240,amount:1.5,unit:'cup'};
+ assert.equal(formatCommentMessage({code:'editAdded',values},ja,'ja'),'Riceを追加しました（1.5カップ・240 g）。');
+ assert.equal(formatCommentMessage({code:'editPortion',values},ja,'ja'),'Riceを1.5カップ・240 gに設定しました。');
+ assert.equal(formatCommentMessage({code:'editAdded',values},en,'en'),'Added Rice, 1.5 cups (240 g).');
+ assert.equal(formatCommentMessage({code:'editPortion',values},en,'en'),'Rice set to 1.5 cups (240 g).');
+});
