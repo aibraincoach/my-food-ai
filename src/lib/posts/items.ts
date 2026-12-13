@@ -127,7 +127,7 @@ export async function getPostDetailCore(supabase: SupabaseClient, postId: string
   if (!post) return null;
   const revisionBefore = post.status === "ready" ? await latestRevision(supabase, postId) : null;
   const [mediaResult, current] = await Promise.all([
-    supabase.from("post_media").select("id,storage_path,kind,not_eaten,width,height,photo_secret").eq("post_id", postId).order("position"),
+    supabase.from("post_media").select("id,storage_path,kind,not_eaten,width,height,photo_secret,attachment_analysis_failed").eq("post_id", postId).order("position"),
     getCurrentItems(supabase, postId),
   ]);
   const { data: mediaRows, error: mediaError } = mediaResult;

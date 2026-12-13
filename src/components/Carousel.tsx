@@ -1,5 +1,6 @@
 "use client";
 import {DisplayError} from '@/i18n/display-error';
+import {MEAL_ATTACHMENT_PHOTO_LIMIT} from '@/lib/posts/attachment-limit';
 import {useLocale,useTranslations} from 'next-intl';
 import type {Locale} from '@/i18n/locales';
 import {formatEnergy,formatNumber} from '@/i18n/format';
@@ -15,7 +16,7 @@ import UndoToast from '@/components/UndoToast';
 import type {FeedItem} from '@/lib/posts/feed';
 import {toNumber,hasNutrientTrace} from '@/lib/nutrition/totals';
 import PhotoRemoval from '@/components/PhotoRemoval';
-export type Slide={id?:string;url:string;kind?:'photo'|'card';not_eaten?:boolean;width?:number;height?:number};
+export type Slide={id?:string;url:string;kind?:'photo'|'card';not_eaten?:boolean;attachmentAnalysisFailed?:boolean;width?:number;height?:number};
 export default function Carousel({slides,caption,postId,href,modelCommentId,fingerprint,nutrition,items=[],onIndexChange,canAddNotEaten=false,priority=false,readOnly=false}:{readOnly?:boolean;priority?:boolean;items?:FeedItem[];slides:Slide[];caption:string;postId:string;href?:string;modelCommentId:string|null;fingerprint:string|null;nutrition:ReactNode;onIndexChange?:(index:number)=>void;canAddNotEaten?:boolean}) {
  const t=useTranslations('post'),tm=useTranslations('postMenu'),tn=useTranslations('nutrition'),locale=useLocale() as Locale;
  const menus=useRef<HTMLDivElement>(null);useRemovalMenus(menus);
@@ -66,7 +67,7 @@ export default function Carousel({slides,caption,postId,href,modelCommentId,fing
   // attached replacement across that client navigation, then release listeners.
   return()=>{live=false;if(!replacement.current?.attached)detach();};
  },[postId,router,t]);
- const shown=slides.filter(slide=>!slide.id||!removed.includes(slide.id));
+ const shown=slides.filter(slide=>!slide.id||!removed.includes(slide.id)).slice(0,MEAL_ATTACHMENT_PHOTO_LIMIT+1);
  useEffect(()=>{const receive=(event:Event)=>{const detail=(event as CustomEvent<{id:string;mediaId:string}>).detail;if(detail.id===postId)setRemoved(old=>[...old,detail.mediaId]);};window.addEventListener('media-removed',receive);return()=>window.removeEventListener('media-removed',receive);},[postId]);
  const rail=useRef<HTMLDivElement>(null);
  const lastSlide=Math.max(0,shown.length+(canAddNotEaten&&!readOnly?1:0)-1);
@@ -78,6 +79,7 @@ export default function Carousel({slides,caption,postId,href,modelCommentId,fing
       <MealPhoto url={slide.url} priority={priority&&i===0} alt={caption||t('mealPhotoNumber',{number:formatNumber(locale,i+1,{useGrouping:false})})} />
      </DoubleTap>):href?<Link href={href} aria-label={t('openMealDetails')} className="block size-full">{nutrition}</Link>:nutrition}
     {!readOnly&&slide.not_eaten&&!unmarked.includes(slide.id??'')&&slide.id&&<details data-removal-menu className="absolute right-3 top-3 z-20"><summary aria-label={t('leftoversPhotoMenu')} className="flex size-7 cursor-pointer list-none items-center justify-center rounded-circle bg-overlay text-surface">···</summary><div className="absolute right-0 w-[230px] rounded-card border border-hairline bg-surface p-[6px] text-[15px] text-text" style={{boxShadow:'var(--color-shadow-pill)'}}><PhotoRemoval postId={postId} mediaId={slide.id} notEaten={true} foodCount={shown.filter(photo=>photo.kind!=='card'&&!photo.not_eaten).length} disabled={removing||unmarking} onBusyChange={setRemoving} className="h-tap w-full border-b border-hairline px-[10px] text-left" onRemoved={id=>setRemoved(old=>[...old,id])}/><button type="button" disabled={removing||unmarking} onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');unmark(slide.id!);}} className="h-tap w-full border-b border-hairline px-[10px] text-left">{t('unmarkLeftovers')}</button><button type="button" disabled={removing||unmarking} onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');replace(slide.id!);}} className="h-tap w-full border-b border-hairline px-[10px] text-left">{t('replacePhoto')}</button><p className="px-[10px] py-2 text-meta text-muted">{t('removePhotoExplanation',{whole})}</p><button type="button" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');}} className="h-tap w-full px-[10px] text-left">{tm('cancel')}</button></div></details>}
+    {!readOnly&&slide.attachmentAnalysisFailed&&<span role="status" className="absolute bottom-12 left-3 rounded-field bg-text px-3 py-[6px] text-slide-label text-surface">{t('failureMeal')}</span>}
     {slide.not_eaten&&!unmarked.includes(slide.id??'')&&<span className="absolute bottom-3 left-3 rounded-field bg-text px-3 py-[6px] text-slide-label text-surface">{t('leftovers')}</span>}
    </div>)}
    {!readOnly&&canAddNotEaten&&<button type="button" onClick={()=>window.dispatchEvent(new CustomEvent('open-entry',{detail:{entry:'camera',forPost:postId,notEaten:true}}))} className="flex aspect-square w-full shrink-0 snap-center flex-col items-center justify-center gap-3 bg-surface text-text" aria-label={t('addLeftoversPhoto')}><span className="flex size-16 items-center justify-center rounded-card border-[1.5px] border-dashed border-ring text-[28px]">+</span><span className="text-body">{t('addAPhoto')}</span><span className="text-detail text-muted">{t('leftovers')}</span></button>}

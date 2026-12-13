@@ -1480,7 +1480,7 @@
     "route_e335f24bae30": "The photo upload expired. Uploading the kept photo again.",
     "route_d3506d4ab3d7": "This meal is still being analysed, so try again a little later.",
     "route_2258222ca39d": "Photos cannot be added to meals with drinks, so log this as a new meal instead.",
-    "route_d631f7faad7e": "This meal already has eight photos, so remove one before trying again.",
+    "route_d631f7faad7e": "This meal has reached its photo limit. Remove one before trying again.",
     "route_b500c36dafe5": "The photo did not finish reaching the app, so try again to send it.",
     "route_e4ffb99177e7": "This meal was deleted, so remove this photo or log it as a new meal.",
     "route_78a690888a81": "The photo could not be reserved.",

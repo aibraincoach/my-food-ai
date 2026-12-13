@@ -1,3 +1,4 @@
+import {photosInAttachmentScope} from './attachment-photo-scope';
 import {abortSignals} from '@/lib/cancellation';
 import { loadPhoto } from "@/lib/pipeline/photo-loader";
 import {writePendingNames,pendingNames} from './pending-items';
@@ -40,12 +41,12 @@ export async function loadFirstPhoto(
   supabase: SupabaseClient,
   postId: string
 ): Promise<{ bytes: Uint8Array; width: number; height: number }> {
-  const { data: media, error, status: mediaStatus } = await supabase
+  const { data: media, error, status: mediaStatus } = await photosInAttachmentScope(supabase
     .from("post_media")
     .select("storage_path,width,height")
     .eq("kind", "photo")
     .eq("not_eaten", false)
-    .eq("post_id", postId)
+    .eq("post_id", postId))
     .order("position", { ascending: true })
     .limit(1)
     .maybeSingle<{
@@ -238,7 +239,7 @@ export async function analyzePost(
   }
   const additionalPhotos:Uint8Array[]=[];
   const additionalRegionHints:string[]=[];
-  const {data:extraMedia,error:extraError,status:extraStatus}=await supabase.from('post_media').select('storage_path,width,height').eq('post_id',postId).eq('kind','photo').eq('not_eaten',false).order('position').range(1,7);
+  const {data:extraMedia,error:extraError,status:extraStatus}=await photosInAttachmentScope(supabase.from('post_media').select('storage_path,width,height').eq('post_id',postId).eq('kind','photo').eq('not_eaten',false)).order('position').range(1,7);
   if(extraError)throw ioError('Additional meal photos could not be read.',extraError,extraStatus);
   for(const [index,entry] of (extraMedia??[]).entries()){
     if(!isOwnedPhotoPath(entry.storage_path,post.user_id,postId))throw Error('Additional photo does not belong to this meal.');

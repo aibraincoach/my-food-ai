@@ -9,7 +9,7 @@ const generation='10000000-0000-4000-8000-000000000001',media='20000000-0000-400
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 function fixture({accepted=true,error=null}={}){
  const events=[],writes=[];
- const db={from(table){assert.equal(table,'post_photo_screens');return{select(){return this;},eq(){return this;},async limit(n){assert.equal(n,33);events.push('snapshot');return{data:[{media_id:media,generation,post_media:{storage_path:'owner/post/0.jpg'}}],error,status:503};}};},async rpc(name,args){assert.equal(name,'record_photo_screen');writes.push(args);return{data:accepted,error:null};}};
+ const db={from(table){assert.equal(table,'post_photo_screens');return{select(){return this;},eq(){return this;},async limit(n){assert.equal(n,101);events.push('snapshot');return{data:[{media_id:media,generation,post_media:{storage_path:'owner/post/0.jpg'}}],error,status:503};}};},async rpc(name,args){assert.equal(name,'record_photo_screen');writes.push(args);return{data:accepted,error:null};}};
  return{db,events,writes};
 }
 test('only a loaded source whose digest is an actual model input is certified',async()=>{

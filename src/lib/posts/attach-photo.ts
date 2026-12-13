@@ -8,11 +8,10 @@ export class AttachmentStageExpired extends CaptureFailureError {
  constructor(){super({code:"route_e335f24bae30"});}
 }
 /** One stable code and one sentence per refusal the attachment functions raise
- * (supabase/migrations/0028_multiple_leftovers.sql), keyed by the raised text. */
+ * (supabase/migrations/0144_queued_photo_attachments.sql), keyed by the raised text. */
 export const ATTACH_REFUSALS=new Map<string,{code:string;message_code:CaptureMessageCode}>([
- ['Wait for this meal to be ready',{code:'attachment_meal_not_ready',message_code:"route_d3506d4ab3d7"}],
  ['Drink amounts were recorded when posted',{code:'attachment_meal_has_drink',message_code:"route_2258222ca39d"}],
- ['A meal has at most eight photos',{code:'attachment_photo_limit',message_code:"route_d631f7faad7e"}],
+ ['Meal photo limit reached',{code:'attachment_photo_limit',message_code:"route_d631f7faad7e"}],
  ['Photo upload incomplete',{code:'attachment_upload_incomplete',message_code:"route_b500c36dafe5"}],
  ['Post not found',{code:'attachment_meal_missing',message_code:"route_e4ffb99177e7"}],
 ]);

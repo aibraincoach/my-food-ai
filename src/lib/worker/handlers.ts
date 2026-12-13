@@ -1,3 +1,4 @@
+import {withAttachmentPhotoCutoff} from '@/lib/pipeline/attachment-photo-scope';
 import {withModelBudget} from '@/lib/limits/model-budget';
 import {mediaDualWriteEnabled} from '@/lib/media/store/write-server';
 import {ensureMirroredPostPhotos} from '@/lib/pipeline/photo-mirror';
@@ -40,6 +41,6 @@ export async function runJob(admin: SupabaseClient, job: JobRow, handlers: JobHa
     });
     else await run(admin,job);
   }));
-  if (screen) await withPhotoScreening(admin,job,execute);
-  else await execute();
+  await withAttachmentPhotoCutoff(job.payload.photo_cutoff_at, () =>
+    screen ? withPhotoScreening(admin,job,execute) : execute());
 }

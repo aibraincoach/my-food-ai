@@ -1,3 +1,5 @@
+import {MEAL_ATTACHMENT_PHOTO_LIMIT} from '@/lib/posts/attachment-limit';
+import {photosInAttachmentScope} from './attachment-photo-scope';
 import {abortSignals} from '@/lib/cancellation';
 import {MAX_ORIGINAL_PHOTO_BYTES,mediaTransferDeadlineMs} from '@/lib/media/photo-limits';
 import type {SupabaseClient} from '@supabase/supabase-js';
@@ -12,10 +14,10 @@ export const PHOTO_MIRROR_RECIPE='sharp-v3';
 export async function ensureMirroredPostPhotos(admin:SupabaseClient,postId:string):Promise<void> {
   if(!mediaDualWriteEnabled())return;
   return coalescePhotoMirrorWork(postId,async()=>{
-    const {data:photos,error,status}=await admin.from('post_media').select('id,storage_path,mirror_revision').eq('post_id',postId).eq('kind','photo').order('position').limit(17);
+    const {data:photos,error,status}=await photosInAttachmentScope(admin.from('post_media').select('id,storage_path,mirror_revision').eq('post_id',postId).eq('kind','photo')).order('position').limit(MEAL_ATTACHMENT_PHOTO_LIMIT+1);
     if(error)throw ioError('Meal photo mirror state could not be read.',error,status);
     if(!photos?.length)return;
-    if(photos.length>16)throw Error('Meal photo count exceeds the bounded mirror worker.');
+    if(photos.length>MEAL_ATTACHMENT_PHOTO_LIMIT)throw Error('Meal photo count exceeds the bounded mirror worker.');
     const pending=photos.filter(photo=>!new RegExp('^'+PHOTO_MIRROR_RECIPE+':[a-f0-9]{64}$').test(photo.mirror_revision??''));
     if(!pending.length)return;
     const {data:post,error:postError,status:postStatus}=await admin.from('posts').select('user_id,created_at').eq('id',postId).maybeSingle();

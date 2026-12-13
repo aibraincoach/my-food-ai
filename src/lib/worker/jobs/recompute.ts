@@ -1,3 +1,4 @@
+import {photosInAttachmentScope} from '@/lib/pipeline/attachment-photo-scope';
 import {checkWording} from '@/lib/pipeline/wording-check';
 import {mealSummaryMessage,formatCommentMessage,type MealSummaryMessage} from '@/lib/posts/comment-message';
 import {createMealReferenceMatcher} from '@/lib/mext/meal-match';
@@ -162,7 +163,7 @@ async function rebuildRemoved(admin:SupabaseClient,job:JobRow){
  const current=await getCurrentItems(admin,postId,{requireNutrition:true});
  const {data:post,error:postError}=await admin.from('posts').select('user_id,removal_analysis_base').eq('id',postId).single();
  if(postError)throw ioError('Meal owner and analysis base could not be read.',postError);
- const {data:foodPhotos,error:foodError,status:foodStatus}=await admin.from('post_media').select('id').eq('post_id',postId).eq('kind','photo').eq('not_eaten',false).order('id');
+ const {data:foodPhotos,error:foodError,status:foodStatus}=await photosInAttachmentScope(admin.from('post_media').select('id').eq('post_id',postId).eq('kind','photo').eq('not_eaten',false)).order('id');
  if(foodError)throw ioError('Food photos could not be read.',foodError,foodStatus);
  const foodIds=(foodPhotos??[]).map(photo=>photo.id);
  const thread=await readWorkerComments(admin,postId);
@@ -185,7 +186,7 @@ async function rebuildRemoved(admin:SupabaseClient,job:JobRow){
  });
  }
  const comments=thread.filter(row=>row.author==='user'&&!row.reverted_at);
- const {data:photos,error:photoError,status:photoStatus}=await admin.from('post_media').select('id,storage_path').eq('post_id',postId).eq('kind','photo').eq('not_eaten',true).order('position').order('id');
+ const {data:photos,error:photoError,status:photoStatus}=await photosInAttachmentScope(admin.from('post_media').select('id,storage_path').eq('post_id',postId).eq('kind','photo').eq('not_eaten',true)).order('position').order('id');
  if(photoError)throw ioError('Leftovers photos could not be read.',photoError,photoStatus);
  const replayed=await replayFoodBase(admin,postId,items,comments,photos??[],post.user_id);
  const rows=replayed.rows;items=replayed.items;

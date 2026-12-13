@@ -1,3 +1,4 @@
+import {photosInAttachmentScope} from '@/lib/pipeline/attachment-photo-scope';
 import {cocktailFromCaption} from '@/lib/intake/cocktail-recipes';
 import {cocktailNamedPost} from '@/lib/pipeline/cocktail';
 import { sendPostPush } from "@/lib/push/send";
@@ -12,7 +13,7 @@ const analyze: JobHandler = async (admin, job) => {
   const {data:post,error,status}=await admin.from("posts").select("analysis_initialized_at,question,user_id,caption").eq("id",job.post_id).maybeSingle();
   if(error)throw ioError("Initial analysis state could not be read.",error,status);
   if(!post)throw new Error("analyze: post not found.");
-  const {data:photos,error:photoCountError,status:photoCountStatus}=await admin.from('post_media').select('id,not_eaten').eq('post_id',job.post_id).eq('kind','photo');
+  const {data:photos,error:photoCountError,status:photoCountStatus}=await photosInAttachmentScope(admin.from('post_media').select('id,not_eaten').eq('post_id',job.post_id).eq('kind','photo'));
   if(photoCountError)throw ioError('Meal photos could not be counted.',photoCountError,photoCountStatus);
   const photoCount=photos?.filter(photo=>!photo.not_eaten).length??0;
   const hasNotEaten=photos?.some(photo=>photo.not_eaten)??false;
