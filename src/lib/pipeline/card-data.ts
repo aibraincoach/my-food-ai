@@ -16,7 +16,7 @@ export interface CardWording {
  alcoholic:boolean; alcoholG:number|null; glyph:DrinkGlyph;drinkNames?:{name:string;appName?:AppName}[];
  drink?:Pick<DrinkCardData,'label'|'caffeineMg'|'source'|'caffeineUnknown'|'fluidUnknown'>;
  foodWaterMl:number;
- itemDrinks:{ml:number|null;label:string;appName?:AppName;caffeineMg:number;caffeineUnknown?:true}[];
+ itemDrinks:{ml:number|null;label:string;appName?:AppName;glyph:DrinkGlyph;caffeineMg:number;caffeineUnknown?:true;alcohol?:{grams:number|null}}[];
  gaps:(NutritionGap&{appName?:AppName})[];
  reasons:{name:string;sourceRef:unknown;appName?:AppName}[];
  leftovers?:{texts:string[];calories:number|null};
@@ -44,7 +44,9 @@ export interface CardData {
   items?: { name: string;appName?:AppName; grams: number | null; portionText?: string }[];
   gap?: string;
   waterLine?: string;
-  mealDrinkLine?: string;
+  /** Round 10/52 #455: a meal that holds drinks shows up to two drink rows. */
+  mealDrinks?: {glyph:DrinkGlyph;name:string;detail:string}[];
+  moreDrinks?: string;
   footer?: string;
 }
 export interface CardSource {
@@ -84,12 +86,21 @@ export function cardDataFromRow(source: CardSource, locale:Locale, translators:C
     footer:source.footer,
     wording:{
       alcoholic,alcoholG,glyph,...(drinkNames?{drinkNames}:{}),drink:drink?{label:drink.label,caffeineMg:drink.caffeineMg,source:drink.source,...(drink.fluidUnknown?{fluidUnknown:true as const}:{}),...(drink.caffeineUnknown?{caffeineUnknown:true as const}:{})}:undefined,
-      foodWaterMl:source.foodWaterMl??0,itemDrinks:(source.itemDrinks??[]).map(row=>({ml:row.ml,label:row.label,...(itemAppName(source.items.find(item=>Boolean(row.post_item_id)&&item.id===row.post_item_id)??{name:row.label})?{appName:itemAppName(source.items.find(item=>Boolean(row.post_item_id)&&item.id===row.post_item_id)??{name:row.label})!}:{}),caffeineMg:row.caffeineMg,...(row.caffeineUnknown?{caffeineUnknown:true as const}:{})})),
+      foodWaterMl:source.foodWaterMl??0,itemDrinks:(source.itemDrinks??[]).map(row=>({ml:row.ml,label:row.label,...(itemAppName(source.items.find(item=>Boolean(row.post_item_id)&&item.id===row.post_item_id)??{name:row.label})?{appName:itemAppName(source.items.find(item=>Boolean(row.post_item_id)&&item.id===row.post_item_id)??{name:row.label})!}:{}),glyph:drinkGlyph(row.label,row.kind==='alcohol'?'alcohol':(row.caffeineMg>0||row.caffeineUnknown)?'caffeine':'water'),caffeineMg:row.caffeineMg,...(row.caffeineUnknown?{caffeineUnknown:true as const}:{}),...(row.kind==='alcohol'?{alcohol:{grams:row.alcoholG??null}}:{})})),
       gaps:appNamedGaps(nutritionGaps(totals),source.items),reasons:source.items.map(item=>{const appName=itemAppName(item);return{name:item.name,sourceRef:item.source_ref,...(appName?{appName}:{})};}),
       leftovers:source.footer===undefined&&omitted.length?{texts:omitted.map(item=>item.not_eaten_count_text??`${Math.round(item.not_eaten_grams!)} g`),calories:remainderCalories.some(value=>value===null)?null:remainderCalories.reduce<number>((sum,value)=>sum+(value??0),0)}:undefined,
     },
   };
   return localizeCardData(card,locale,translators);
+}
+
+/** One drink row's line: millilitres, then caffeine for coffee, then alcohol and standard drinks (US 14 g, as ruled). Water: millilitres only. */
+function drinkRowDetail(row:CardWording['itemDrinks'][number],locale:Locale,{t,tn}:CardTranslators):string {
+ const parts=row.ml===null?[]:[`${formatNumber(locale,Math.round(row.ml))} ml`];
+ if(row.alcohol)parts.push(row.alcohol.grams!==null&&Number.isFinite(row.alcohol.grams)?t('alcoholDetail',{grams:formatNutrition(row.alcohol.grams,tn,locale),drinks:(row.alcohol.grams/14).toFixed(1)}):t('alcoholUnavailable'));
+ else if(row.caffeineUnknown)parts.push(t('caffeineUnavailable'));
+ else if(row.caffeineMg>0)parts.push(t('caffeineDetail',{amount:formatNutrition(row.caffeineMg,tn,locale)}));
+ return parts.join(' · ');
 }
 
 /** The one formatter for initial card building and reader-language changes. */
@@ -98,7 +109,6 @@ export function localizeCardData(card:CardData,locale:Locale,{t,tn}:CardTranslat
  if(!words){if(locale==='en')return card;throw new Error('Card presentation inputs are unavailable for this language.');}
  const drink=words.drink;
  const kcal=card.traceOnly?.includes('calories')?tn('trace'):card.kcal==null?t('unavailable'):formatCalories(card.kcal,tn,locale);
- const caffeineTotal=words.itemDrinks.reduce((sum,row)=>sum+row.caffeineMg,0);
  return {...card,
    items:card.items?.map(item=>({...item,name:displayAppName(item.appName,item.name,tn)})),
    drinkLabel:words.drinkNames?.map(item=>displayAppName(item.appName,item.name,tn)).join(' · ')??card.drinkLabel,
@@ -106,7 +116,8 @@ export function localizeCardData(card:CardData,locale:Locale,{t,tn}:CardTranslat
    drinkLine:drink?`${words.drinkNames?.map(item=>displayAppName(item.appName,item.name,tn)).join(' · ')??drink.label}${drink.caffeineUnknown?` · ${t('caffeineUnavailable')} · ${kcal} kcal`:drink.caffeineMg?` · ${t('caffeineDetail',{amount:formatNutrition(drink.caffeineMg,tn,locale)})} · ${kcal} kcal`:drink.source==='item'?` · ${kcal} kcal`:''}`:undefined,
    gap:gapSentence(displayNamedGaps(words.gaps,tn),tn,locale,words.reasons.map(reason=>({...reason,name:displayAppName(reason.appName,reason.name,tn)})),false),
    waterLine:words.foodWaterMl>=50&&card.hydration?t('waterLine',{meal:formatNumber(locale,Math.round(words.foodWaterMl)),day:formatNumber(locale,card.hydration.totalMl)}):undefined,
-   mealDrinkLine:!drink&&words.itemDrinks.length?t('mealDrinks',{drinks:words.itemDrinks.map(row=>`${row.ml===null?'':formatNumber(locale,Math.round(row.ml))+' ml '}${displayAppName(row.appName,row.label,tn)}`).join(' · ')})+(words.itemDrinks.some(row=>row.caffeineUnknown)?` · ${t('caffeineUnavailable')}`:caffeineTotal>0?t('caffeineSuffix',{amount:Math.round(caffeineTotal)}):''):undefined,
+   mealDrinks:drink||!words.itemDrinks.length?undefined:words.itemDrinks.slice(0,2).map(row=>({glyph:row.glyph,name:displayAppName(row.appName,row.label,tn),detail:drinkRowDetail(row,locale,{t,tn})})),
+   moreDrinks:!drink&&words.itemDrinks.length>2?t('moreDrinks',{count:words.itemDrinks.length-2}):undefined,
    footer:words.leftovers?t('leftovers',{amounts:words.leftovers.texts.join(', '),calories:words.leftovers.calories===null?t('unavailable'):formatCalories(words.leftovers.calories,tn,locale)}):card.footer,
  };
 }

@@ -93,10 +93,19 @@ export function ResultsCard({ locale, t, tn, data, trace, traceOnly, mext, drink
       {card.gap ? <div style={{ display: 'flex', ...text('meta'), color: tokens.colors.muted }}>{card.gap}</div> : null}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 * scale, ...text('detail'), lineHeight: tokens.card.itemLeading, color: tokens.colors.muted }}>
         <div style={{ display: 'flex' }}>{(card.items ?? []).map(item => `${item.name}${item.grams === null ? (item.portionText ? ` ${item.portionText}` : '') : ` ${Math.round(item.grams)} g`}`).join(' · ')}</div>
-        {card.mealDrinkLine ? <div style={{ display: 'flex' }}>{card.mealDrinkLine}</div> : null}
         {card.waterLine ? <div style={{ display: 'flex' }}>{card.waterLine}</div> : null}
         {card.footer ? <div style={{ display: 'flex' }}>{card.footer}</div> : null}
       </div>
+      {card.mealDrinks?.length ? <div style={{ display: 'flex', flexDirection: 'column', borderTop: `1px solid ${tokens.colors.line}`, paddingTop: 12 * scale, gap: 8 * scale }}>
+        {card.mealDrinks.map((row, index) => <div key={index} style={{ display: 'flex', alignItems: 'center', gap: 12 * scale }}>
+          <DrinkPicture glyph={row.glyph} label={t(glyphMessage[row.glyph])} size={36 * scale}/>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 * scale, minWidth: 0 }}>
+            <div style={{ display: 'flex', ...text('detail'), color: tokens.colors.text }}>{row.name}</div>
+            {row.detail ? <div style={{ display: 'flex', ...text('detail'), color: tokens.colors.muted }}>{row.detail}</div> : null}
+          </div>
+        </div>)}
+        {card.moreDrinks ? <div style={{ display: 'flex', ...text('detail'), color: tokens.colors.muted }}>{card.moreDrinks}</div> : null}
+      </div> : null}
     </div>}
       {card.trace&&Object.keys(card.trace).some(key=>!card.traceOnly?.includes(key as import('@/lib/nutrition/totals').NutrientKey))?<div style={{display:'flex',...text('meta'),color:tokens.colors.muted}}>{tn('includesTraceAmounts')}</div>:null}
       {card.mext?<div style={{display:'flex',...text('meta'),color:tokens.colors.muted}}><span>{t.rich('mextAttribution',{mext:chunks=><span>{chunks}</span>})}</span></div>:null}

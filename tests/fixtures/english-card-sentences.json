@@ -39,7 +39,6 @@
       "expected": {
         "glyph": "tumbler",
         "drinkLabel": "Rice",
-        "drinkDetail": "0 ml",
         "kind": "meal",
         "hydration": {
           "totalMl": 1134,
@@ -59,9 +58,21 @@
             "grams": 100
           }
         ],
+        "drinkDetail": "0 ml",
         "gap": "",
         "waterLine": "Water in this meal: 134 ml · Consumed today: 1,134 ml",
-        "mealDrinkLine": "Drinks with this meal: 200 ml Tea · 300 ml Water · 30 mg caffeine"
+        "mealDrinks": [
+          {
+            "glyph": "coffee",
+            "name": "Tea",
+            "detail": "200 ml · 30 mg caffeine"
+          },
+          {
+            "glyph": "water",
+            "name": "Water",
+            "detail": "300 ml"
+          }
+        ]
       }
     },
     {

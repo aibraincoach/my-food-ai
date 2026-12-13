@@ -18,7 +18,7 @@ for(const row of fixture.cases)test('English card sentences unchanged: '+row.nam
 for(const locale of ['en','ja'])test(locale+' water and meal-drink numbers keep their precision and grouping',()=>{
  const source=structuredClone(fixture.cases[0].source);source.foodWaterMl=1234.5;source.dayHydration.totalMl=2345.67;source.itemDrinks[0].ml=1234.5;
  const result=cardDataFromRow(source,locale,cardTranslators(locale));
- assert.ok(result.waterLine.includes('1,235'));assert.ok(result.waterLine.includes('2,345.67'));assert.ok(result.mealDrinkLine.includes('1,235 ml'));
+ assert.ok(result.waterLine.includes('1,235'));assert.ok(result.waterLine.includes('2,345.67'));assert.ok(result.mealDrinks[0].detail.startsWith('1,235 ml'));
 });
 
 // EN and JA happen to format these numbers identically. Observe the boundary
@@ -30,6 +30,6 @@ test('Japanese water and meal-drink formatting forwards the viewer locale',()=>{
  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:threadVmRequire(id=>{assert.ok(imports[id],'unexpected runtime import '+id);return imports[id];})});
  const sourceRow=structuredClone(fixture.cases[0].source);sourceRow.foodWaterMl=1234.5;sourceRow.dayHydration.totalMl=2345.67;sourceRow.itemDrinks[0].ml=1234.5;
  const result=exports.cardDataFromRow(sourceRow,'ja',cardTranslators('ja'));
- assert.ok(result.waterLine&&result.mealDrinkLine);
+ assert.ok(result.waterLine&&result.mealDrinks.length);
  assert.deepEqual(calls,[['ja',1235],['ja',2345.67],['ja',1235],['ja',300]]);
 });
