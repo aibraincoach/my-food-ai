@@ -37,6 +37,8 @@ test('codes are single use and short-lived, PKCE binds them, refresh rotates, re
  rotated:=public.oauth_rotate_refresh('${h('refresh-2')}','${client}',null,'${h('access-3')}','ss-3','${h('refresh-3')}');
  if rotated<>token or not exists(select 1 from public.agent_tokens where id=token and token_hash='${h('access-3')}' and revoked_at is null)then raise exception 'Rotation';end if;
  ${refused('foreign client refresh',`public.oauth_rotate_refresh('${h('refresh-3')}','https://chatgpt.com/oauth/x/client.json',null,'${h('access-z')}','ss-z','${h('refresh-z')}')`)}
+ -- Two generations back still counts as a replay (reviewer N1).
+ if public.oauth_rotate_refresh('${h('refresh-3')}','${client}',null,'${h('access-3b')}','ss3b','${h('refresh-3b')}') is null then raise exception 'Second rotation';end if;
  ${refused('replayed refresh',`public.oauth_rotate_refresh('${h('refresh-2')}','${client}',null,'${h('access-4')}','ss-4','${h('refresh-4')}')`)}
  if not exists(select 1 from public.agent_tokens where id=token and revoked_at is not null)then raise exception 'Replay did not revoke';end if;
  ${refused('refresh after revoke',`public.oauth_rotate_refresh('${h('refresh-3')}','${client}',null,'${h('access-5')}','ss-5','${h('refresh-5')}')`)}
@@ -55,6 +57,12 @@ test('codes are single use and short-lived, PKCE binds them, refresh rotates, re
  -- Revoking on the Agents page (owner sets revoked_at) also ends refresh.
  update public.agent_tokens set revoked_at=now() where id=token;
  ${refused('refresh after Agents-page revoke',`public.oauth_rotate_refresh('${h('refresh-8')}','${client}',null,'${h('access-9')}','ss-9','${h('refresh-9')}')`)}
+ -- Approving again replaces the person's earlier connection to the same client.
+ ${issue(h('fifth-'+person))}${issue(h('sixth-'+person))}
+ token:=${exchange(h('fifth-'+person),'access-10','refresh-10')};
+ rotated:=${exchange(h('sixth-'+person),'access-11','refresh-11')};
+ if not exists(select 1 from public.agent_tokens where id=token and revoked_at is not null)or not exists(select 1 from public.agent_tokens where id=rotated and revoked_at is null)
+  then raise exception 'Re-approval did not replace the old connection';end if;
  -- Clients reach none of it.
  execute 'set local role authenticated';
  begin perform public.oauth_rotate_refresh('${h('refresh-8')}','${client}',null,'x','ssss','y');raise exception 'Client rotated';exception when insufficient_privilege then null;end;

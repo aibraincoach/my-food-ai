@@ -1129,6 +1129,27 @@
     "revokeLinkTitle": "Revoke \"{name}\"?",
     "revokeLinkExplanation": "The link stops working right away. Your meals stay yours."
   },
+  "oauth": {
+    "signInTitle": "Sign in to connect {client}",
+    "signInBack": "You will come back here to approve.",
+    "title": "{client} wants to connect",
+    "signedInAs": "Signed in as @{handle}",
+    "canDo": "{client} can",
+    "revokeAnyTime": "You can revoke it at any time.",
+    "approve": "Approve",
+    "failed": "The connection could not be completed. Try again.",
+    "approvedTitle": "{client} is connected.",
+    "revokeUnderAgents": "You can revoke it any time under Agents.",
+    "returnTo": "Return to {client}",
+    "cancelledTitle": "You did not approve.",
+    "cancelledBody": "{client} was not connected. Nothing was shared.",
+    "backTo": "Back to {client}",
+    "invalidTitle": "This request is invalid or has expired.",
+    "invalidBody": "Go back to {client} and start the connection again.",
+    "alreadyTitle": "{client} is already connected.",
+    "guestTitle": "Join to connect {client}",
+    "guestBody": "Connecting needs an account with an email address."
+  },
   "deleted": {
     "title": "Recently deleted",
     "back": "‹ Profile",

@@ -2,6 +2,11 @@
  * authorization 2025-11-25 and later): client_id is an HTTPS URL we fetch.
  * Only ChatGPT's documents are accepted (the PM's ruling is about ChatGPT), which
  * also keeps the server from fetching arbitrary URLs. */
+/** The only client we accept is ChatGPT; its name for pages drawn before its document is read. */
+export const CHATGPT_NAME='ChatGPT';
+export const CHATGPT_HOME='https://chatgpt.com/';
+/** Drawn marks (Round 51 board): the client badge, can, cannot. Not words. */
+export const OAUTH_MARKS={badge:'GPT',can:'✓',cannot:'×',done:'✓',cancelled:'–',invalid:'!',pending:'…'} as const;
 export type OAuthClient={clientId:string;clientName:string;redirectUris:string[]};
 const CLIENT_ID=/^https:\/\/chatgpt\.com\/oauth\/(?:[A-Za-z0-9_-]{1,128}\/)?client\.json$/;
 const MAX_BYTES=32_768;
@@ -20,5 +25,5 @@ export async function fetchOAuthClient(clientId:unknown,fetcher:typeof fetch=fet
   const redirectUris=Array.isArray(row.redirect_uris)?row.redirect_uris.filter((uri):uri is string=>typeof uri==='string'&&uri.startsWith('https://')&&uri.length<=512):[];
   if(!redirectUris.length)throw new OAuthClientError('Client has no redirect URI');
   const name=typeof row.client_name==='string'?row.client_name.trim():'';
-  return {clientId,clientName:[...(name||'ChatGPT')].slice(0,40).join(''),redirectUris};
+  return {clientId,clientName:[...(name||CHATGPT_NAME)].slice(0,40).join(''),redirectUris};
 }

@@ -1129,6 +1129,27 @@
     "revokeLinkTitle": "「{name}」を取り消しますか？",
     "revokeLinkExplanation": "リンクはすぐに使えなくなります。食事はあなたのものとして残ります。"
   },
+  "oauth": {
+    "signInTitle": "サインインして{client}を接続",
+    "signInBack": "サインインしたあと、この画面に戻って承認します。",
+    "title": "{client}が接続を求めています",
+    "signedInAs": "@{handle} としてサインイン中",
+    "canDo": "{client}にできること",
+    "revokeAnyTime": "いつでも取り消せます。",
+    "approve": "承認する",
+    "failed": "接続を完了できませんでした。もう一度お試しください。",
+    "approvedTitle": "{client}を接続しました。",
+    "revokeUnderAgents": "「エージェント」からいつでも無効化できます。",
+    "returnTo": "{client}に戻る",
+    "cancelledTitle": "承認しませんでした。",
+    "cancelledBody": "{client}は接続されていません。何も共有されていません。",
+    "backTo": "{client}に戻る",
+    "invalidTitle": "このリクエストは無効か、期限が切れています。",
+    "invalidBody": "{client}に戻って、もう一度接続を始めてください。",
+    "alreadyTitle": "{client}はすでに接続されています。",
+    "guestTitle": "登録して{client}を接続する",
+    "guestBody": "接続にはメールアドレスのあるアカウントが必要です。"
+  },
   "deleted": {
     "title": "削除した食事",
     "back": "‹ プロフィール",

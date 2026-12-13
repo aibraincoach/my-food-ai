@@ -61,11 +61,16 @@ create table public.oauth_refresh(
  client_id text not null,
  resource text not null,
  refresh_hash text not null unique check(refresh_hash ~ '^[a-f0-9]{64}$'),
- previous_hash text unique check(previous_hash ~ '^[a-f0-9]{64}$'),
  expires_at timestamptz not null);
+-- Every refresh token ever rotated away, so reuse of any of them is a replay
+-- (OAuth 2.1 / RFC 9700: revoke on reuse, not only of the last one).
+create table public.oauth_refresh_spent(
+ refresh_hash text primary key check(refresh_hash ~ '^[a-f0-9]{64}$'),
+ agent_token_id uuid not null references public.agent_tokens(id) on delete cascade);
+alter table public.oauth_refresh_spent enable row level security;
 alter table public.oauth_codes enable row level security;
 alter table public.oauth_refresh enable row level security;
-revoke all on public.oauth_codes,public.oauth_refresh from public,anon,authenticated;
+revoke all on public.oauth_codes,public.oauth_refresh,public.oauth_refresh_spent from public,anon,authenticated;
 
 create function public.oauth_issue_code(p_user uuid,p_code_hash text,p_client_id text,p_client_name text,p_redirect text,p_challenge text,p_scope text,p_resource text)
 returns void language plpgsql security definer set search_path=public,pg_temp as $$
@@ -92,6 +97,9 @@ begin
  update public.oauth_codes set used_at=now() where code_hash=p_code_hash;
  if c.expires_at<=now() or c.client_id<>p_client_id or c.redirect_uri<>p_redirect or c.code_challenge<>p_challenge or c.resource<>p_resource then
   return null;end if;
+ -- One connection per person and client: approving again replaces the old one.
+ update public.agent_tokens t set revoked_at=now() from public.oauth_refresh r
+  where r.agent_token_id=t.id and t.user_id=c.user_id and r.client_id=c.client_id and t.revoked_at is null;
  insert into public.agent_tokens(user_id,name,mode,access_kind,token_hash,token_last4,expires_at)
  values(c.user_id,c.client_name,'read_add','oauth',p_access_hash,p_access_last4,now()+interval '1 hour') returning id into v_token;
  insert into public.oauth_refresh(agent_token_id,client_id,resource,refresh_hash,expires_at)
@@ -106,16 +114,16 @@ create function public.oauth_rotate_refresh(p_refresh_hash text,p_client_id text
 returns uuid language plpgsql security definer set search_path=public,pg_temp as $$
 declare r public.oauth_refresh;
 begin
- select * into r from public.oauth_refresh where previous_hash=p_refresh_hash for update;
- if found then
-  update public.agent_tokens set revoked_at=now() where id=r.agent_token_id and revoked_at is null;
+ if exists(select 1 from public.oauth_refresh_spent where refresh_hash=p_refresh_hash) then
+  update public.agent_tokens set revoked_at=now() where id=(select agent_token_id from public.oauth_refresh_spent where refresh_hash=p_refresh_hash) and revoked_at is null;
   return null;end if;
  select f.* into r from public.oauth_refresh f join public.agent_tokens t on t.id=f.agent_token_id
   where f.refresh_hash=p_refresh_hash and t.revoked_at is null for update of f,t;
  if not found or r.expires_at<=now() or r.client_id<>p_client_id or (p_resource is not null and r.resource<>p_resource) then
   return null;end if;
  update public.agent_tokens set token_hash=p_access_hash,token_last4=p_access_last4,expires_at=now()+interval '1 hour' where id=r.agent_token_id;
- update public.oauth_refresh set previous_hash=refresh_hash,refresh_hash=p_new_refresh_hash,expires_at=now()+interval '30 days' where agent_token_id=r.agent_token_id;
+ insert into public.oauth_refresh_spent(refresh_hash,agent_token_id) values(r.refresh_hash,r.agent_token_id);
+ update public.oauth_refresh set refresh_hash=p_new_refresh_hash,expires_at=now()+interval '30 days' where agent_token_id=r.agent_token_id;
  return r.agent_token_id;
 end $$;
 

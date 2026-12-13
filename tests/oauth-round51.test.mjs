@@ -143,9 +143,41 @@ test('the waiting request is a short, HttpOnly, Secure cookie scoped to /oauth a
   assert.equal(readPending('other=1'),null);assert.equal(readPending(`${PENDING_COOKIE}=${'a'.repeat(5000)}`),null);
   assert.match(clearedPendingCookie(),/Max-Age=0/);
 });
-test('the decision is same-origin, signed-in, and refuses guests before any code is issued',async()=>{
+test('the decision re-checks the session, the guest rule and the request before any code is issued',async()=>{
   const {readFileSync}=await import('node:fs');
-  const route=readFileSync(new URL('../src/app/oauth/decision/route.ts',import.meta.url),'utf8');
-  const order=['authRedirectOrigin(request.headers.get(\'origin\'))','if(!user)','user.is_anonymous!==false','checkAuthorizeRequest(pending)','approveAuthorization('].map(text=>route.indexOf(text));
+  const action=readFileSync(new URL('../src/app/(auth)/oauth/approve/actions.ts',import.meta.url),'utf8');
+  assert.match(action,/^'use server';/,'a server action: Next refuses cross-origin posts');
+  const order=['if(!user||user.is_anonymous!==false)','checkAuthorizeRequest(','approveAuthorization('].map(text=>action.indexOf(text));
   assert.ok(order.every(at=>at>0),'all checks present');assert.deepEqual([...order].sort((a,b)=>a-b),order,'checks run before the code is issued');
+});
+test('a refused authorize request clears any older waiting request',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const route=readFileSync(new URL('../src/app/oauth/authorize/route.ts',import.meta.url),'utf8');
+  assert.match(route,/if\(!check\.ok\)return refuse\(/);assert.match(route,/const refuse=.*clearedPendingCookie\(\)/);
+});
+
+test('every /oauth page refuses to be framed (reviewer C1, RFC 9700 4.16)',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const config=readFileSync(new URL('../next.config.ts',import.meta.url),'utf8');
+  assert.match(config,/source: '\/oauth\/:path\*', headers: \[\{key: 'Content-Security-Policy', value: "frame-ancestors 'none'"\}, \{key: 'X-Frame-Options', value: 'DENY'\}\]/);
+});
+
+test('the approval form and results render the drawn words in EN and JA',async()=>{
+  const React=(await import('react')).default,{renderToStaticMarkup}=await import('react-dom/server');
+  const {ApproveForm}=await import('../src/app/(auth)/oauth/approve/ApproveForm.tsx');
+  const {OAuthResult}=await import('../src/app/(auth)/oauth/approve/OAuthResult.tsx');
+  const {readFileSync}=await import('node:fs');
+  for(const locale of ['en','ja']){
+    const m=JSON.parse(readFileSync(new URL(`../messages/${locale}.json`,import.meta.url),'utf8'));
+    const words={approve:m.oauth.approve,cancel:m.agents.cancel,failed:m.oauth.failed,approvedTitle:m.oauth.approvedTitle,revokeUnderAgents:m.oauth.revokeUnderAgents,returnTo:m.oauth.returnTo,
+      cancelledTitle:m.oauth.cancelledTitle,cancelledBody:m.oauth.cancelledBody,backTo:m.oauth.backTo,invalidTitle:m.oauth.invalidTitle,invalidBody:m.oauth.invalidBody};
+    const html=renderToStaticMarkup(React.createElement(ApproveForm,{words},React.createElement('p',null,m.agents.canRead)));
+    assert.match(html,new RegExp(`<button[^>]*value="approve" name="decision">${m.oauth.approve}<`));
+    assert.match(html,new RegExp(`<button[^>]*value="deny" name="decision">${m.agents.cancel}<`));
+    assert.ok(html.includes(m.agents.canRead));
+    const done=renderToStaticMarkup(React.createElement(OAuthResult,{mark:'✓',title:m.oauth.approvedTitle,body:m.oauth.revokeUnderAgents,href:'https://chatgpt.com/cb?code=x',link:m.oauth.returnTo}));
+    assert.ok(done.includes('href="https://chatgpt.com/cb?code=x"'));assert.ok(done.includes(m.oauth.revokeUnderAgents));
+  }
+  for(const key of Object.keys(JSON.parse(readFileSync(new URL('../messages/en.json',import.meta.url),'utf8')).oauth))
+    assert.ok(JSON.parse(readFileSync(new URL('../messages/ja.json',import.meta.url),'utf8')).oauth[key],'ja '+key);
 });
