@@ -309,6 +309,8 @@ Migration 0112_profile_display_names.sql is the canonical schema. Apply and read
 
 ## 0139 rebuild mask retirement
 
-Apply `0139_rebuild_mask_retirement.sql` before deploying the matching worker. The migration records old mask paths when a rebuild is queued and enqueues cleanup when a committed rebuild finishes or an attempt becomes terminal. The worker checks all committed item rows and stored analysis-base rows before deleting an exact mask path.
+Coordinate `0139_rebuild_mask_retirement.sql` with the matching worker. The migration records old mask paths when a rebuild is queued and enqueues cleanup when a committed rebuild finishes or an attempt becomes terminal. The worker checks all committed item rows and stored analysis-base rows before deleting an exact mask path.
 
-For rollback, disable the retirement triggers and drain queued retirement jobs with the compatible worker before restoring the previous worker. Retain the reference-check function while any worker that calls it remains deployed. Existing media writes and photo reads do not require a data rollback.
+Before applying the migration, stop new claims by the previous worker and let its in-flight jobs finish. Keep claims paused while applying and verifying 0139 and deploying the matching worker. Resume claims once only the matching worker can claim jobs and the reference-check function is available. Previous workers require a legacy `paths` array, which retirement jobs can omit. The matching worker can also call the new reference-check function while handling a legacy removed-photo job.
+
+For rollback, disable both retirement triggers and drain queued retirement jobs with the compatible worker before restoring the previous worker. Retain the reference-check function until all callers have stopped. Existing media writes and photo reads do not require a data rollback.
