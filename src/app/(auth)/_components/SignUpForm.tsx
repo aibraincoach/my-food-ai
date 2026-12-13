@@ -11,7 +11,7 @@ import {AuthErrorBanner,AuthHeader} from './AuthPieces';
 
 const initial:SignUpState={error:null,email:'',handle:'',handleError:null};
 
-export default function SignUpForm({returnTo,footer}:{returnTo?:string|null;footer?:ReactNode}){
+export default function SignUpForm({returnTo,accountLink,notices}:{returnTo?:string|null;accountLink?:ReactNode;notices?:ReactNode}){
  const t=useTranslations('auth');
  const form=useRef<HTMLFormElement>(null);
  const [chooseHandle,setChooseHandle]=useState(false);
@@ -53,6 +53,8 @@ export default function SignUpForm({returnTo,footer}:{returnTo?:string|null;foot
    {state.error?<AuthErrorBanner>{state.error}</AuthErrorBanner>:null}
    {chooseHandle?<ActionButton type="submit" pending={pending}>{t('createAccount')}</ActionButton>:<ActionButton onClick={advance}>{t('continue')}</ActionButton>}
   </form>
-  {!chooseHandle&&footer}
+  {/* Step 2 creates the account: hCaptcha's notice and the agreement stay on both steps. */}
+  {!chooseHandle&&accountLink}
+  {notices}
  </>;
 }

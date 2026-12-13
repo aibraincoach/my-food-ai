@@ -38,3 +38,13 @@ test('sign-up collects credentials before showing the separate handle step', () 
   assert.equal(second.find(node=>node.type==='input').props.value,'/people/alice');
   assert.equal(second.find(node=>node.type==='button').props.type,'submit');
 });
+
+test('step 2 creates the account, so the hCaptcha notice and joining agreement stay on both steps', () => {
+  const page = readFileSync(new URL('../src/app/(auth)/sign-up/page.tsx', import.meta.url), 'utf8');
+  const form = readFileSync(new URL('../src/app/(auth)/_components/SignUpForm.tsx', import.meta.url), 'utf8');
+  assert.match(page, /notices=\{<footer[^]*<HCaptchaNotice\/>[^]*<JoiningAgreement\/>[^]*<\/footer>\}/);
+  assert.doesNotMatch(page, /accountLink=\{[^}]*HCaptchaNotice/);
+  assert.match(form, /\{!chooseHandle&&accountLink\}/);
+  assert.match(form, /\{notices\}/);
+  assert.doesNotMatch(form, /!chooseHandle&&notices/);
+});

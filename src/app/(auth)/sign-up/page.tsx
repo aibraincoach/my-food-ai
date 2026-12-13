@@ -19,9 +19,8 @@ async function SignUpContent({searchParams}:Props){
   await connection();
   return <AuthShell emailFirst>
     <AuthBrand/>
-    <SignUpForm returnTo={returnTo} footer={<>
-    <p className="mfaAuth-accountLink text-center text-comment">{t('haveAccount')} <Link href={withSharedReturn('/sign-in',returnTo)} className="inline-flex min-h-tap items-center font-semibold underline underline-offset-4">{t('signIn')}</Link></p>
-    <footer className="flex flex-col gap-1"><HCaptchaNotice/><JoiningAgreement/></footer>
-    </>}/>
+    <SignUpForm returnTo={returnTo}
+      accountLink={<p className="mfaAuth-accountLink text-center text-comment">{t('haveAccount')} <Link href={withSharedReturn('/sign-in',returnTo)} className="inline-flex min-h-tap items-center font-semibold underline underline-offset-4">{t('signIn')}</Link></p>}
+      notices={<footer className="flex flex-col gap-1"><HCaptchaNotice/><JoiningAgreement/></footer>}/>
   </AuthShell>;
 }
