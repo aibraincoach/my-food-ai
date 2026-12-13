@@ -93,7 +93,7 @@ test('Follow is the drawn dark 44 px button; only Requested is outlined', () => 
 test('callers pass an existing busy label; the sign-in page passes it from the server', () => {
   const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
   assert.doesNotMatch(read('src/components/ui/ActionButton.tsx'), /next-intl/);
-  for (const path of ['src/components/MealShare.tsx', 'src/components/social/PersonProfile.tsx', 'src/app/(auth)/_components/EmailSignInForm.tsx'])
+  for (const path of ['src/components/MealShare.tsx', 'src/components/social/PersonProfile.tsx', 'src/app/(auth)/_components/EmailSignInForm.tsx', 'src/app/(auth)/_components/SignUpForm.tsx'])
     assert.match(read(path), /<ActionButton[^]*?busyLabel=/, path);
   const page = read('src/app/(auth)/sign-in/page.tsx');
   assert.match(page, /busyLabel=\{[a-zA-Z]+\('loading'\)\}/);

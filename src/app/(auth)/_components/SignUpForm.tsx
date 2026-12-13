@@ -11,7 +11,7 @@ import {AuthErrorBanner,AuthHeader} from './AuthPieces';
 
 const initial:SignUpState={error:null,email:'',handle:'',handleError:null};
 
-export default function SignUpForm({returnTo,accountLink,notices}:{returnTo?:string|null;accountLink?:ReactNode;notices?:ReactNode}){
+export default function SignUpForm({returnTo,accountLink,notices,busyLabel}:{returnTo?:string|null;accountLink?:ReactNode;notices?:ReactNode;busyLabel:string}){
  const t=useTranslations('auth');
  const form=useRef<HTMLFormElement>(null);
  const [chooseHandle,setChooseHandle]=useState(false);
@@ -51,7 +51,7 @@ export default function SignUpForm({returnTo,accountLink,notices}:{returnTo?:str
    {chooseHandle?<AuthField label={t('handle')} name="handle" type="text" required autoComplete="nickname" maxLength={HANDLE_MAX_LENGTH} placeholder={t('handlePlaceholder')} defaultValue={state.handle} help={t('handleHelp')} error={state.handleError??undefined}/>:null}
    <HCaptcha showNotice={false}/>
    {state.error?<AuthErrorBanner>{state.error}</AuthErrorBanner>:null}
-   {chooseHandle?<ActionButton type="submit" pending={pending}>{t('createAccount')}</ActionButton>:<ActionButton onClick={advance}>{t('continue')}</ActionButton>}
+   {chooseHandle?<ActionButton type="submit" busyLabel={busyLabel} pending={pending}>{t('createAccount')}</ActionButton>:<ActionButton busyLabel={busyLabel} onClick={advance}>{t('continue')}</ActionButton>}
   </form>
   {/* Step 2 creates the account: hCaptcha's notice and the agreement stay on both steps. */}
   {!chooseHandle&&accountLink}

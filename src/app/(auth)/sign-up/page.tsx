@@ -15,11 +15,11 @@ export default function SignUpPage(props:Props){
 }
 async function SignUpContent({searchParams}:Props){
  const returnTo=sharedReturnTo((await searchParams).returnTo);
- const t=await getTranslations('auth');
+ const [t,social]=await Promise.all([getTranslations('auth'),getTranslations('social')]);
   await connection();
   return <AuthShell emailFirst>
     <AuthBrand/>
-    <SignUpForm returnTo={returnTo}
+    <SignUpForm returnTo={returnTo} busyLabel={social('loading')}
       accountLink={<p className="mfaAuth-accountLink text-center text-comment">{t('haveAccount')} <Link href={withSharedReturn('/sign-in',returnTo)} className="inline-flex min-h-tap items-center font-semibold underline underline-offset-4">{t('signIn')}</Link></p>}
       notices={<footer className="flex flex-col gap-1"><HCaptchaNotice/><JoiningAgreement/></footer>}/>
   </AuthShell>;
