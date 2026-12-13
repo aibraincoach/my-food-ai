@@ -46,6 +46,7 @@ export class PackPhotoUpload {
     }
     const { image, upload, completed } = this.pending;
     for (const [url, path, blob] of [[upload.originalSignedUrl, upload.originalPath, image.original], [upload.feedSignedUrl, upload.feedPath, image.feed]] as const) {
+      if (!url) throw Object.assign(new CaptureFailureError({code:'error_6b1129a66ce9'}), {stage: "sign"});
       if (completed.has(url)) continue;
       let confirmed = false, status = "network";
       try { const put = await this.request(url, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: blob, signal: abortSignals.timeout(PHOTO_PUT_LIMIT_MS) }); status = String(put.status); confirmed = put.ok; }

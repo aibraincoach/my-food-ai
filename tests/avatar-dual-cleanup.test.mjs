@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import {dualWriteMediaStore} from '../src/lib/media/store/dual-write.ts';
+import * as mediaPaths from '../src/lib/media/paths.ts';
 import * as avatar from '../src/lib/profile/avatar-url.ts';
 import {ApiError} from '../src/lib/worker/errors.ts';
 const owner='10000000-0000-4000-8000-000000000001',old='20000000-0000-4000-8000-000000000001',next='30000000-0000-4000-8000-000000000001';
@@ -34,6 +35,7 @@ function fixture({dual=true,failCommit=false,lostAck=false,signedIn=true}={}) {
   '@/lib/supabase/server':{createClient:async()=>client},'@/lib/supabase/admin':{createAdminClient:()=>{assert.ok(signedIn);return admin;}},'@/lib/profile/avatar':{...avatar,readAvatarUpload:async b=>b,encodeAvatarWebp:async()=>Buffer.from('webp')},
  });
  const worker=load('../src/lib/worker/jobs/media_cleanup.ts',{
+  '@/lib/media/paths':mediaPaths,
   '@/lib/media/store/write-server':writes,'@/lib/profile/avatar-url':avatar,'@/lib/media/photo-variant-paths':{},'@/lib/posts/stored-photo-paths':{},
   '@/lib/posts/items':{isUuid:value=>typeof value==='string'&&/^[a-f0-9-]{36}$/.test(value)},'@/lib/worker/errors':{ApiError,ioError:(message,cause)=>Error(message,{cause})},
  }).default;

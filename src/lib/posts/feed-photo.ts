@@ -1,3 +1,4 @@
+import {isOwnedPhotoPath} from '@/lib/media/paths';
 import {STORED_PHOTO_WIDTHS} from './stored-photo-paths';
 import {encodePhotoVariant} from '@/lib/media/photo-variants';
 import {MAX_ORIGINAL_PHOTO_BYTES} from '@/lib/media/photo-limits';
@@ -43,7 +44,7 @@ export async function waitForFeedPhoto(signal: AbortSignal): Promise<() => void>
 export function feedPhotoPath(path: unknown, owner: string, post: string): string | null {
   if (typeof path !== 'string' || !path.startsWith(`${owner}/${post}/`)) return null;
   const name = path.slice(`${owner}/${post}/`.length);
-  if (!/^[a-zA-Z0-9_-]+\.jpg$/.test(name)) return null;
+  if (!isOwnedPhotoPath(path, owner, post) && !/^[a-zA-Z0-9_-]+\.jpg$/.test(name)) return null;
   return path.replace(/\.jpg$/, '.feed.jpg');
 }
 export async function readFeedSource(response: Response, limit = MAX_FEED_SOURCE_BYTES): Promise<Buffer> {

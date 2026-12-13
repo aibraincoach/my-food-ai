@@ -66,7 +66,7 @@ export class PostUploadDraft {
     if (result.postId !== pending.id || !Array.isArray(result.uploads)) throw new CaptureFailureError({code:'error_70b3cbc9c21c'});
     if (result.completed) return { postId: result.postId };
     if (result.uploads.length !== images.length) throw new CaptureFailureError({code:'error_886df6967e0a'});
-    const tasks: { url: string; path: string; blob: Blob }[] = [];
+    const tasks: { url: string | null; path: string; blob: Blob }[] = [];
     for (const upload of result.uploads) {
       const image = images[upload.position];
       if (!image) throw new CaptureFailureError({code:'error_a28a1468c93f'});
@@ -86,8 +86,8 @@ export class PostUploadDraft {
         try {
           let confirmed = false;let uploadError:unknown;
           try {
-            if(typeof XMLHttpRequest!=="undefined"){await putWithProgress(url,blob,(loaded)=>{sent.set(path,loaded);report();});confirmed=true;}
-            else confirmed = (await this.request(url, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: blob, signal: abortSignals.timeout(PHOTO_PUT_LIMIT_MS) })).ok;
+            if(url && typeof XMLHttpRequest!=="undefined"){await putWithProgress(url,blob,(loaded)=>{sent.set(path,loaded);report();});confirmed=true;}
+            else if(url) confirmed = (await this.request(url, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: blob, signal: abortSignals.timeout(PHOTO_PUT_LIMIT_MS) })).ok;
           }
           catch(error) { uploadError=error; /* Reconcile an ambiguous upload through the owner's read policy. */ }
           if (!confirmed) confirmed = await this.verify(path, blob);

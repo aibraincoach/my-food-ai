@@ -7,10 +7,10 @@ import {reserveUpload as reserveAuthoredUpload} from '../src/lib/posts/upload-dr
 import {PostUploadDraft} from '../src/lib/posts/create.ts';
 const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222',id='33333333-3333-4333-8333-333333333333';
 const input={operationId:id,caption:'meal',eatenAt:'2026-01-01T00:00:00.000Z',shots:[{position:0,width:10,height:10,phash:'1'}],location:null,notEatenPositions:[],saveAsMeal:false,renderZone:'UTC'};
-function fixture(){
+function fixture(generation){
  const objects=new Map(),signs=[],rpcs=[];let published=false;
- const client=actor=>({storage:{from:bucket=>({createSignedUploadUrl:async(path,options)=>{signs.push({actor,path,upsert:options?.upsert===true});if(bucket!=='media'||path.split('/')[0]!==actor)return{data:null,error:{message:'row-level security'}};if(objects.has(path)&&!options?.upsert)return{data:null,error:{message:'Resource already exists'}};return{data:{signedUrl:`https://storage.invalid/${path}`,token:'fixture'},error:null};}})}});
- const admin={rpc:async(name,args)=>{assert.equal(name,'publish_authored_post');assert.equal(args.p_kind,'upload_reserve');assert.equal(args.p_author_locale,'en');args=args.p_args;rpcs.push({name,args});if(args.p_user_id!==owner)return{data:null,error:{code:'42501',message:'Draft not found'}};return{data:{id:args.p_operation_id,published},error:null};}};
+ const client=actor=>({storage:{from:bucket=>({createSignedUploadUrl:async(path,options)=>{signs.push({actor,path,upsert:options?.upsert===true});if(bucket!=='media'||path.split('/')[0]!==actor)return{data:null,error:{message:'row-level security'}};if(objects.has(path)&&!options?.upsert)return{data:null,error:{statusCode:'409',message:'Resource already exists'}};return{data:{signedUrl:`https://storage.invalid/${path}`,token:'fixture'},error:null};}})}});
+ const admin={rpc:async(name,args)=>{assert.equal(name,'publish_authored_post');assert.equal(args.p_kind,'upload_reserve');assert.equal(args.p_author_locale,'en');args=args.p_args;rpcs.push({name,args});if(args.p_user_id!==owner)return{data:null,error:{code:'42501',message:'Draft not found'}};return{data:{id:args.p_operation_id,published,upload_generation:generation},error:null};}};
  return{objects,signs,rpcs,admin,client,publish:()=>published=true};
 }
 test('current staged pack-photo signing stays write-once',async()=>{
@@ -69,3 +69,30 @@ test('camera draft carries the selected audience through staged and final reserv
 });
 
 const reserveUpload=(...args)=>reserveAuthoredUpload(...args,'en');
+
+test('a versioned reservation resumes a committed copy by checking bytes before publication',async()=>{
+ const generation='44444444-4444-4444-8444-444444444444';
+ const f=fixture(generation), directory=`${owner}/${id}/photos/${generation}`;
+ const image={width:10,height:10,phash:'1',original:new Blob(['original']),feed:new Blob(['feed'])};
+ f.objects.set(directory+'/0.jpg',image.original);
+ const verified=[],put=[];
+ const request=async(url,options)=>{
+  if(options.method==='POST'){
+   const result=await reserveUpload(f.admin,f.client(owner),owner,input);
+   assert.equal(result.uploads[0].originalSignedUrl,null);
+   return Response.json({...result,completed:result.published});
+  }
+  if(url==='/api/posts'){f.publish();return Response.json({});}
+  put.push(url);return Response.json({});
+ };
+ const verify=async(path,blob)=>{
+  verified.push(path);
+  return await f.objects.get(path)?.text()===await blob.text();
+ };
+ const draft=new PostUploadDraft(async()=>image,request,verify,()=>id);
+ await draft.submit('meal',[new File(['photo'],'meal.jpg')],null,null,'photo');
+ assert.deepEqual(verified,[directory+'/0.jpg']);
+ assert.deepEqual(put,[`https://storage.invalid/${directory}/0.feed.jpg`]);
+ assert.ok(f.signs.every(sign=>!sign.upsert));
+ assert.equal(f.rpcs[0].args.p_versioned_upload,true);
+});
