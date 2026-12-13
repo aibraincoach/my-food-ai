@@ -25,12 +25,26 @@ export async function readSocialCards(db:SupabaseClient,options:{postId?:string;
   ...(options.authorHandle?{p_author_handle:options.authorHandle}:{}),
  });
  if(error)throw new Error('Shared meals could not be read.');
+ return socialCards(data);
+}
+
+export async function readProfileCards(db:SupabaseClient,authorHandle:string,before?:string):Promise<SharedCard[]>{
+ const cursor=before?parseFeedCursor(before):null;
+ const {data,error}=await db.rpc('read_profile_cards',{
+  p_author_handle:authorHandle,p_before_eaten:cursor?.eaten_at??null,
+  p_before_id:cursor?.id??null,p_limit:21,
+ });
+ if(error)throw new Error('Shared meals could not be read.');
+ return socialCards(data);
+}
+
+function socialCards(data:unknown):SharedCard[]{
  if(!Array.isArray(data))throw new Error('Shared meal response is invalid.');
  // Only the validated descriptor crosses the app boundary, never raw nutrition references.
  return (data as SharedCard[]).map(card=>({...card,photos:card.photos.map((photo,index)=>({...photo,url:card.visibility==='everyone'?photo.url:'/api/social/'+card.id+'/photo/'+index})),items:toFeedItems(card.items).map(item=>({...item,micronutrients:item.micronutrients??[]}))}));
 }
 
 export type SocialPerson={display_name:string|null;handle:string;avatar_url:string|null;followers:number;following:number;meals:number;follow_state:'self'|'pending'|'accepted'|null};
-export async function readSocialPerson(db:SupabaseClient,handle:string):Promise<SocialPerson|null>{
- const {data,error}=await db.rpc('social_person',{p_handle:handle});if(error)throw Error('Person could not be read.');if(!Array.isArray(data)||data.length>1)throw Error('Invalid person response');if(data[0]&&!storedDisplayName(data[0].display_name))throw Error('Invalid person response');return data[0]??null;
+export async function readSocialPerson(db:SupabaseClient,handle:string,signedIn=true):Promise<SocialPerson|null>{
+ const {data,error}=await db.rpc(signedIn?'social_person':'read_public_profile_person',{p_handle:handle});if(error)throw Error('Person could not be read.');if(!Array.isArray(data)||data.length>1)throw Error('Invalid person response');if(data[0]&&!storedDisplayName(data[0].display_name))throw Error('Invalid person response');return data[0]??null;
 }
