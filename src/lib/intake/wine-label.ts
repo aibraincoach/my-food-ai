@@ -17,7 +17,7 @@ export function wineName(label:WineLabel){return label.producer&&label.wine_name
 // Caption amounts describe the whole wine row only when the entire caption is
 // an amount phrase. Names are deliberately short; clauses/counts stay unknown.
 const bottleName=/^[\p{L}][\p{L}'’ -]{0,49}$/u;
-const otherAmountOrClause=/\b(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|half|quarter|glass(?:es)?|bottles?|cups?|ml|cl|litres?|liters?|ounces?|oz|and|or|with|but|not|shared|had|drank|i|we)\b|グラス|杯|半|ボトル/u;
+const otherAmountOrClause=/\b(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|half|quarter|glass(?:es)?|bottles?|cups?|ml|cl|litres?|liters?|ounces?|oz|and|or|with|but|not|shar(?:e|ed|ing)|split|divid(?:e|ed)|among|between|for|from|at|served|consum(?:e|ed)|drinking|sipp(?:ed|ing)|poured|leftover|remaining|had|drank|i|we)\b|グラス|杯|半|ボトル/u;
 export function wineVolume(caption:string|null){
  const phrase=(caption??'').normalize('NFKC').trim().toLowerCase().replace(/[.!。！]$/u,'');
  if(/^(?:ワイン)?ボトル(?:1本|一本)?$/u.test(phrase))return 750;

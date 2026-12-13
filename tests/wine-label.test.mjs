@@ -22,7 +22,7 @@ test('label fields are nullable, short text and out-of-range ABV never become in
 test('bottle amounts require the entire caption to be a short unambiguous amount phrase',()=>{
  for(const caption of ['a bottle of wine','one bottle','whole bottle of red wine','ボトル1本','ワインボトル一本','bottle of Château Margaux.'])assert.equal(wineVolume(caption),750,caption);
  for(const caption of ['half bottle','half a bottle of wine','half-bottle','ハーフボトル'])assert.equal(wineVolume(caption),375,caption);
- for(const caption of ['a bottle of wine, I had two glasses','shared a bottle with 4 friends','bottle of red and 2 glasses of white','we opened a bottle. I had a glass','half a glass, not a half bottle','half bottle with dinner','a bottle of two glasses','bottle of wine and beer','bottle of red; I drank it','bottle of wine 2021','bottle of wine\nI had some',null])assert.equal(wineVolume(caption),150,String(caption));
+ for(const caption of ['a bottle of wine split among friends','half bottle of wine split among friends','a bottle of wine shared between friends','a bottle of wine for dinner','a bottle of wine, I had two glasses','shared a bottle with 4 friends','bottle of red and 2 glasses of white','we opened a bottle. I had a glass','half a glass, not a half bottle','half bottle with dinner','a bottle of two glasses','bottle of wine and beer','bottle of red; I drank it','bottle of wine 2021','bottle of wine\nI had some',null])assert.equal(wineVolume(caption),150,String(caption));
 });
 test('actual persist uses only reviewed colour detail, retains per-item wine, strict ABV and declared weights through volume edits',async()=>{
  const original=fetch;let calls=[],mode='normal';
