@@ -1,0 +1,24 @@
+/** OAuth clients are identified by a Client ID Metadata Document (CIMD, MCP
+ * authorization 2025-11-25 and later): client_id is an HTTPS URL we fetch.
+ * Only ChatGPT's documents are accepted (the PM's ruling is about ChatGPT), which
+ * also keeps the server from fetching arbitrary URLs. */
+export type OAuthClient={clientId:string;clientName:string;redirectUris:string[]};
+const CLIENT_ID=/^https:\/\/chatgpt\.com\/oauth\/(?:[A-Za-z0-9_-]{1,128}\/)?client\.json$/;
+const MAX_BYTES=32_768;
+export class OAuthClientError extends Error {}
+export async function fetchOAuthClient(clientId:unknown,fetcher:typeof fetch=fetch):Promise<OAuthClient>{
+  if(typeof clientId!=='string'||!CLIENT_ID.test(clientId))throw new OAuthClientError('Unknown client');
+  let response:Response;
+  try{response=await fetcher(clientId,{redirect:'error',headers:{Accept:'application/json'},signal:AbortSignal.timeout(5_000)});}
+  catch{throw new OAuthClientError('Client metadata unavailable');}
+  if(!response.ok)throw new OAuthClientError('Client metadata unavailable');
+  const text=await response.text();
+  if(text.length>MAX_BYTES)throw new OAuthClientError('Client metadata too large');
+  let document:unknown;try{document=JSON.parse(text);}catch{throw new OAuthClientError('Client metadata is not JSON');}
+  const row=document as {client_id?:unknown;client_name?:unknown;redirect_uris?:unknown};
+  if(!row||typeof row!=='object'||row.client_id!==clientId)throw new OAuthClientError('Client metadata does not name itself');
+  const redirectUris=Array.isArray(row.redirect_uris)?row.redirect_uris.filter((uri):uri is string=>typeof uri==='string'&&uri.startsWith('https://')&&uri.length<=512):[];
+  if(!redirectUris.length)throw new OAuthClientError('Client has no redirect URI');
+  const name=typeof row.client_name==='string'?row.client_name.trim():'';
+  return {clientId,clientName:[...(name||'ChatGPT')].slice(0,40).join(''),redirectUris};
+}

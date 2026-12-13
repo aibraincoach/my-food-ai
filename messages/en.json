@@ -1110,6 +1110,7 @@
     "kindReadWrite": "Read and write token",
     "kindReadOnly": "Read-only token",
     "kindLink": "Read-only link",
+    "kindOAuth": "ChatGPT connection",
     "readWriteDescription": "Posts meals as you, reads your meals and adds corrections.",
     "readOnlyDescription": "Reads your meals. Cannot post or correct.",
     "linkDescription": "A link to paste into ChatGPT. Reads your meals. Expires in 30 days.",

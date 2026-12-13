@@ -1,9 +1,9 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
-import { createToken, revokeToken, AgentError, type AgentAccessKind, type AgentMode } from '@/lib/agents/tokens';
+import { createToken, revokeToken, AgentError, type KeyKind, type KeyMode } from '@/lib/agents/tokens';
 import { isUuid } from '@/lib/posts/items';
-export async function createTokenAction(name: string,mode:AgentMode='read_write',kind:AgentAccessKind='token') {
+export async function createTokenAction(name: string,mode:KeyMode='read_write',kind:KeyKind='token') {
   const db = await createClient();
   const { data: { user }, error } = await db.auth.getUser();
   if (error || !user || user.is_anonymous !== false) return { message_code: "route_ac6a88b19530" };

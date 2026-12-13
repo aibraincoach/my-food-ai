@@ -1110,6 +1110,7 @@
     "kindReadWrite": "読み書きトークン",
     "kindReadOnly": "読み取り専用トークン",
     "kindLink": "読み取り専用リンク",
+    "kindOAuth": "ChatGPT接続",
     "readWriteDescription": "食事を投稿し、食事を読み取り、修正を追加します。",
     "readOnlyDescription": "食事を読み取ります。投稿や修正はできません。",
     "linkDescription": "ChatGPTに貼り付けるリンクです。食事を読み取ります。30日で期限が切れます。",

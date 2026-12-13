@@ -4,24 +4,34 @@ import {machineMessage} from '@/i18n/machine-messages';
 import { createHash } from 'node:crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { SupabaseClient } from '@supabase/supabase-js';
-export type AgentAccessKind='token'|'link';
-export type AgentMode = 'read_only'|'read_write';
+export type AgentAccessKind='token'|'link'|'oauth';
+/** read_add: an OAuth connection (Round 51) may list, read and log meals, never correct them. */
+export type AgentMode = 'read_only'|'read_write'|'read_add';
+/** What the Agents page can make: OAuth connections come only from the token endpoint. */
+export type KeyMode=Exclude<AgentMode,'read_add'>;
+export type KeyKind=Exclude<AgentAccessKind,'oauth'>;
 export type AgentIdentity = { userId: string; tokenId: string; mode:AgentMode };
 export const AGENT_RESPONSE_HEADERS={'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'} as const;
-export function redactAgentSecrets(value:string):string{return value.replace(/\/mcp\/k\/[^/?#\s]+/g,'/mcp/k/[redacted]').replace(/\/agent\/[^/?#\s]+/g,'/agent/[redacted]').replace(/mfa_(?:live|read)_[A-Za-z0-9]{32}/g,'[redacted]');}
+export function redactAgentSecrets(value:string):string{return value.replace(/\/mcp\/k\/[^/?#\s]+/g,'/mcp/k/[redacted]').replace(/\/agent\/[^/?#\s]+/g,'/agent/[redacted]').replace(/mfa_(?:live|read|oauth)_[A-Za-z0-9]{32}/g,'[redacted]');}
 export function requireAgentWrite(identity:AgentIdentity){if(identity.mode!=='read_write')throw new AgentError('agentReadOnly',403);}
+/** Logging a meal is allowed to full keys and to OAuth connections (meals:read_add). */
+export function requireAgentAdd(identity:AgentIdentity){if(identity.mode!=='read_write'&&identity.mode!=='read_add')throw new AgentError('agentReadOnly',403);}
 export class AgentError extends Error { constructor(readonly message_code: ApiMessageCode, public status:number = AGENT_ERROR_STATUS.invalid) { super(machineMessage(message_code)); } }
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 export function randomToken(mode:AgentMode='read_write'): string {
+  return randomSecret(mode==='read_only'?'mfa_read_':mode==='read_add'?'mfa_oauth_':'mfa_live_');
+}
+/** A prefix plus 32 characters from 62, equally likely (rejection sampling). */
+export function randomSecret(prefix:string):string{
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-  let token = mode==='read_only'?'mfa_read_':'mfa_live_';
-  // Rejection sampling keeps all 62 characters equally likely.
-  while (token.length < 41) for (const byte of crypto.getRandomValues(new Uint8Array(48))) {
-    if (byte < 248 && token.length < 41) token += alphabet[byte % 62];
+  let token = prefix;const length=prefix.length+32;
+  while (token.length < length) for (const byte of crypto.getRandomValues(new Uint8Array(48))) {
+    if (byte < 248 && token.length < length) token += alphabet[byte % 62];
   }
   return token;
 }
-export async function createToken(userId: string, name: string, db: SupabaseClient = createAdminClient(),mode:AgentMode='read_write',kind:AgentAccessKind='token') {
+/** Keys and links made on the Agents page; OAuth connections are made only by the token endpoint. */
+export async function createToken(userId: string, name: string, db: SupabaseClient = createAdminClient(),mode:KeyMode='read_write',kind:KeyKind='token') {
   if((kind!=='token'&&kind!=='link')||(kind==='link'&&mode!=='read_only'))throw new AgentError('agentModeInvalid');
   if(mode!=='read_only'&&mode!=='read_write')throw new AgentError('agentModeInvalid');
   if (typeof name !== 'string' || !name.trim() || [...name.trim()].length > 40 || name.includes('\0')) throw new AgentError("route_5e56bcb7c8d1");
@@ -34,7 +44,17 @@ export async function createToken(userId: string, name: string, db: SupabaseClie
 /** Count each JSON-RPC batch entry, rather than allowing a batch to bypass the
  * same 60-call limit as the HTTP API. No operation runs on a refused batch. */
 export async function authenticateBearer(request: Request, calls = 1, db: SupabaseClient = createAdminClient()): Promise<AgentIdentity> {
-  const match = /^Bearer (mfa_(?:live|read)_[A-Za-z0-9]{32})$/i.exec(request.headers.get('authorization') ?? '');
+  const header=request.headers.get('authorization') ?? '';
+  // An OAuth connection reaches /mcp only (meals:read_add); every other route refuses it.
+  if(/^Bearer mfa_oauth_[A-Za-z0-9]{32}$/i.test(header))throw new AgentError('agentReadOnly',403);
+  const match = /^Bearer (mfa_(?:live|read)_[A-Za-z0-9]{32})$/i.exec(header);
+  if (!match) throw new AgentError("route_9ebe5656058e", AGENT_ERROR_STATUS.unauthorized);
+  return authenticateToken(match[1],calls,db,false);
+}
+/** /mcp only: also accepts an OAuth connection's access token. Every other
+ * route uses authenticateBearer, which refuses it. */
+export async function authenticateMcpBearer(request: Request, calls = 1, db: SupabaseClient = createAdminClient()): Promise<AgentIdentity> {
+  const match = /^Bearer (mfa_(?:live|read|oauth)_[A-Za-z0-9]{32})$/i.exec(request.headers.get('authorization') ?? '');
   if (!match) throw new AgentError("route_9ebe5656058e", AGENT_ERROR_STATUS.unauthorized);
   return authenticateToken(match[1],calls,db,false);
 }
@@ -50,9 +70,9 @@ async function authenticateToken(token:string,calls:number,db:SupabaseClient,add
   const { data, error } = await db.from('agent_tokens').select('id,user_id,revoked_at,mode,access_kind,expires_at').eq('token_hash', hashToken(token)).maybeSingle();
   if (error) throw new AgentError("route_eae7adbc54c7", AGENT_ERROR_STATUS.unavailable);
   if (!data || data.revoked_at || (data.expires_at!==null&&Date.parse(data.expires_at)<=Date.now())) throw new AgentError("route_9ebe5656058e", AGENT_ERROR_STATUS.unauthorized);
-  if((data.access_kind!=='token'&&data.access_kind!=='link')||(data.access_kind==='link'&&(data.mode!=='read_only'||!data.expires_at||!Number.isFinite(Date.parse(data.expires_at))))||(data.access_kind==='token'&&data.expires_at!==null))throw new AgentError('route_eae7adbc54c7',503);
-  if(data.mode!=='read_only'&&data.mode!=='read_write')throw new AgentError('route_eae7adbc54c7',503);
-  if(token.startsWith('mfa_read_')!==(data.mode==='read_only'))throw new AgentError('route_9ebe5656058e',401);
+  if((data.access_kind!=='token'&&data.access_kind!=='link'&&data.access_kind!=='oauth')||(data.access_kind==='link'&&(data.mode!=='read_only'||!data.expires_at||!Number.isFinite(Date.parse(data.expires_at))))||(data.access_kind==='token'&&data.expires_at!==null)||(data.access_kind==='oauth'&&(data.mode!=='read_add'||!data.expires_at||!Number.isFinite(Date.parse(data.expires_at)))))throw new AgentError('route_eae7adbc54c7',503);
+  if(data.mode!=='read_only'&&data.mode!=='read_write'&&data.mode!=='read_add')throw new AgentError('route_eae7adbc54c7',503);
+  if(token.startsWith('mfa_read_')!==(data.mode==='read_only')||token.startsWith('mfa_oauth_')!==(data.access_kind==='oauth'))throw new AgentError('route_9ebe5656058e',401);
   if(linkOnly&&data.access_kind!=='link')throw new AgentError('route_9ebe5656058e',401);
   if(address&&data.mode!=='read_only')throw new AgentError('agentAddressReadOnly',403);
   const increment = Math.min(Math.max(calls, 1), AGENT_LIMITS.callsPerMinute + 1);

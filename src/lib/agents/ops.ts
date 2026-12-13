@@ -13,7 +13,7 @@ import { getPostDetail, isUuid } from '@/lib/posts/items';
 import { summaryLine } from '@/lib/posts/summary-line';
 import { sumNutrition, UNNAMED_ITEM } from '@/lib/nutrition/totals';
 import { validEatenAt } from '@/lib/posts/eaten-at';
-import { AgentError, requireAgentWrite, type AgentIdentity } from './tokens';
+import { AgentError, requireAgentAdd, requireAgentWrite, type AgentIdentity } from './tokens';
 import type { SupabaseClient } from '@supabase/supabase-js';
 export type AgentArgs = Record<string, unknown>;
 type MealRecord = Pick<FeedPost, 'id' | 'caption' | 'eaten_at' | 'status' | 'items'> & Partial<FeedPost>;
@@ -41,7 +41,7 @@ async function activity(db: SupabaseClient, identity: AgentIdentity, action: 're
   if (error) throw new AgentError("route_a5adf0a4e619", AGENT_ERROR_STATUS.unavailable);
 }
 export async function logMeal(identity: AgentIdentity, input: AgentArgs, db: SupabaseClient = createAdminClient(),authorLocale:Locale='en') {
-  requireAgentWrite(identity);
+  requireAgentAdd(identity);
   const meal = mealInput(input);
   let zone=meal.time_zone;
   if(zone===undefined){
@@ -103,7 +103,7 @@ export async function correctMeal(identity: AgentIdentity, id: unknown, text: un
 }
 export async function callTool(identity: AgentIdentity, name: unknown, args: AgentArgs,authorLocale:Locale='en') {
   switch (name) {
-    case 'log_meal': requireAgentWrite(identity); return logMeal(identity,args,createAdminClient(),authorLocale);
+    case 'log_meal': requireAgentAdd(identity); return logMeal(identity,args,createAdminClient(),authorLocale);
     case 'list_meals': return listMeals(identity, args);
     case 'get_meal': return getMeal(identity, args.id);
     case 'correct_meal': requireAgentWrite(identity); return correctMeal(identity, args.id, args.text);

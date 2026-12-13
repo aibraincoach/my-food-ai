@@ -1,10 +1,13 @@
 import {browserMcpResponse} from '@/lib/agents/reference-browser';
 import {mcpPost} from '@/lib/agents/mcp';
-import {authenticateBearer,agentErrorResponse,AGENT_RESPONSE_HEADERS} from '@/lib/agents/tokens';
-export async function POST(request:Request){return mcpPost(request);}
+import {authenticateMcpBearer,agentErrorResponse,AGENT_RESPONSE_HEADERS} from '@/lib/agents/tokens';
+import {mcpChallenge} from '@/lib/oauth/metadata';
+// A 401 on /mcp names the protected-resource metadata, so ChatGPT can start OAuth.
+const challenged=(response:Response)=>{if(response.status===401)response.headers.set('WWW-Authenticate',mcpChallenge());return response;};
+export async function POST(request:Request){return challenged(await mcpPost(request));}
 export function GET(request?:Request) { return browserMcpResponse(request)??new Response(null, { status: 405, headers: { ...AGENT_RESPONSE_HEADERS,Allow: 'POST, DELETE',Vary:'Accept' } }); }
 export function HEAD(){return new Response(null,{status:405,headers:{...AGENT_RESPONSE_HEADERS,Allow:'POST, DELETE',Vary:'Accept'}});}
 export async function DELETE(request: Request) {
-  try { await authenticateBearer(request); return new Response(null, { status: 204,headers:AGENT_RESPONSE_HEADERS }); }
-  catch (error) { return agentErrorResponse(error); }
+  try { await authenticateMcpBearer(request); return new Response(null, { status: 204,headers:AGENT_RESPONSE_HEADERS }); }
+  catch (error) { return challenged(agentErrorResponse(error)); }
 }
