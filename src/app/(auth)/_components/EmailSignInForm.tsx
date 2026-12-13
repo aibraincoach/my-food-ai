@@ -3,13 +3,14 @@
 import {useTranslations} from 'next-intl';
 import {useRef, useState, useTransition, type FormEvent} from 'react';
 import Link from 'next/link';
+import {unstable_rethrow} from 'next/navigation';
 import {signIn, signInWithFeedback} from '@/lib/auth/actions';
 import HCaptcha from '@/components/HCaptcha';
 import {ActionButton} from '@/components/ui/ActionButton';
 import {AuthField} from './AuthField';
 import {AuthErrorBanner} from './AuthPieces';
 
-export default function EmailSignInForm({error,returnTo}:{error?:string;returnTo?:string|null}) {
+export default function EmailSignInForm({error,returnTo,busyLabel}:{error?:string;returnTo?:string|null;busyLabel:string}) {
   const t=useTranslations('auth');
   const [failure,setFailure]=useState(error);
   const [pending,startTransition]=useTransition();
@@ -22,7 +23,8 @@ export default function EmailSignInForm({error,returnTo}:{error?:string;returnTo
     setFailure(undefined);
     startTransition(async()=>{
       try{setFailure(await signInWithFeedback(values));}
-      catch{setFailure(t('signinFailure'));}
+      // Success ends in redirect(), which rejects the action promise: let Next navigate.
+      catch(error){unstable_rethrow(error);setFailure(t('signinFailure'));}
       finally{submitting.current=false;}
     });
   }
@@ -30,6 +32,6 @@ export default function EmailSignInForm({error,returnTo}:{error?:string;returnTo
   {returnTo?<input type="hidden" name="returnTo" value={returnTo}/>:null}
     <AuthField label={t('email')} name="email" type="email" required autoComplete="email" placeholder={t('emailPlaceholder')}/>
     <AuthField label={t('password')} name="password" type="password" required autoComplete="current-password" placeholder={t('password')} labelAction={<Link href="/reset-password" className="mfaAuth-labelLink text-comment underline underline-offset-2">{t('forgotPassword')}</Link>}/>
-    <div className="flex flex-col"><HCaptcha showNotice={false}/>{failure?<AuthErrorBanner>{failure}</AuthErrorBanner>:null}<ActionButton type="submit" pending={pending}>{t('signIn')}</ActionButton></div>
+    <div className="flex flex-col"><HCaptcha showNotice={false}/>{failure?<AuthErrorBanner>{failure}</AuthErrorBanner>:null}<ActionButton type="submit" busyLabel={busyLabel} pending={pending}>{t('signIn')}</ActionButton></div>
   </form>;
 }

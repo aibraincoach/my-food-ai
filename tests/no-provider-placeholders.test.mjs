@@ -11,7 +11,7 @@ for(const locale of['en','ja'])test(locale+' Sign in renders the working email f
   '@/lib/auth/shared-return':sharedReturn,
   'react/jsx-runtime':{jsx,jsxs:jsx},react:{Suspense:({children})=>children,useRef:value=>({current:value}),useState:value=>[value,()=>{}],useTransition:()=>[false,()=>{}]},
   'next-intl':{useTranslations:translate},'next-intl/server':{getTranslations:async namespace=>translate(namespace)},
-  'next/server':{connection:async()=>{}},'next/link':{default:props=>({type:'a',props})},
+  'next/server':{connection:async()=>{}},'next/navigation':{unstable_rethrow(){}},'next/link':{default:props=>({type:'a',props})},
   '@/components/legal/LegalLinks':{default:()=>null},
   '@/components/HCaptcha':{default:()=>null,HCaptchaNotice:()=>null},
   '@/components/ui/ActionButton':{ActionButton:props=>({type:'button',props})},

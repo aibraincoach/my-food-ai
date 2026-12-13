@@ -1,13 +1,14 @@
 'use client';
 
 import {useEffect, useState, type ButtonHTMLAttributes, type ReactNode} from 'react';
-import {useTranslations} from 'next-intl';
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: 'primary' | 'secondary' | 'icon';
   pending?: boolean;
   done?: boolean;
   doneLabel?: ReactNode;
+  // An existing "Loading…" string from the caller's own message scope.
+  busyLabel: string;
 };
 
 const variants = {
@@ -17,9 +18,8 @@ const variants = {
 };
 
 export function ActionButton({
-  variant = 'primary', pending = false, done = false, doneLabel, disabled, className = '', type = 'button', children, onClick, ...props
+  variant = 'primary', pending = false, done = false, doneLabel, busyLabel, disabled, className = '', type = 'button', children, onClick, ...props
 }: Props) {
-  const t = useTranslations('post.share');
   const [previousPending, setPreviousPending] = useState(pending);
   const [showSpinner, setShowSpinner] = useState(false);
   if (pending !== previousPending) {
@@ -52,5 +52,5 @@ export function ActionButton({
       {children}
     </span>
     {doneLabel && <span aria-hidden={!showDone} className={`col-start-1 row-start-1 inline-flex items-center justify-center gap-2 ${showDone ? '' : 'invisible'}`}>{doneLabel}</span>}
-  </button><span role="status" className="sr-only">{pending && showSpinner ? t('loading') : showDone ? doneLabel : null}</span></>;
+  </button><span role="status" className="sr-only">{pending && showSpinner ? busyLabel : showDone ? doneLabel : null}</span></>;
 }

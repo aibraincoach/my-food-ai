@@ -30,14 +30,16 @@ test('action button delays progress, keeps its label, and restores rest or shows
   }}).outputText, {
     exports,
     require: name => ({
-      react, 'react/jsx-runtime': {jsx, jsxs: jsx}, 'next-intl': {useTranslations: () => () => 'Loading…'},
+      // No translations: callers pass the busy label, so the button works in
+      // every client message scope (the auth layout has no post namespace).
+      react, 'react/jsx-runtime': {jsx, jsxs: jsx},
     })[name],
     setTimeout: (invoke, delay) => { timer = {invoke, delay}; return 1; },
     clearTimeout: () => { timer = undefined; },
   });
   const render = props => {
     cursor = 0;
-    const tree = exports.ActionButton({children: 'Copy link', doneLabel: 'Link copied', ...props});
+    const tree = exports.ActionButton({children: 'Copy link', doneLabel: 'Link copied', busyLabel: 'Loading…', ...props});
     for (const effect of effects.splice(0)) effect();
     return tree.props.children.map(node => node.props);
   };
@@ -84,4 +86,20 @@ test('Follow is the drawn dark 44 px button; only Requested is outlined', () => 
   assert.ok(follow, 'Follow ActionButton missing');
   assert.doesNotMatch(follow, /variant=/);
   assert.match(follow, /\bh-11\b/);
+});
+
+test('callers pass an existing busy label; the sign-in page passes it from the server', () => {
+  const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+  assert.doesNotMatch(read('src/components/ui/ActionButton.tsx'), /next-intl/);
+  for (const path of ['src/components/MealShare.tsx', 'src/components/social/PersonProfile.tsx', 'src/app/(auth)/_components/EmailSignInForm.tsx'])
+    assert.match(read(path), /<ActionButton[^]*?busyLabel=/, path);
+  const page = read('src/app/(auth)/sign-in/page.tsx');
+  assert.match(page, /busyLabel=\{[a-zA-Z]+\('loading'\)\}/);
+  assert.match(page, /key=\{error/);
+});
+
+test('a successful sign-in redirect is rethrown, never shown as a failure banner', () => {
+  const form = readFileSync(new URL('../src/app/(auth)/_components/EmailSignInForm.tsx', import.meta.url), 'utf8');
+  assert.match(form, /import \{[^}]*unstable_rethrow[^}]*\} from 'next\/navigation'/);
+  assert.match(form, /catch\((\w+)\)\{unstable_rethrow\(\1\);setFailure\(/);
 });
