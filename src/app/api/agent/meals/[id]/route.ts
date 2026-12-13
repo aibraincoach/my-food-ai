@@ -1,6 +1,6 @@
 import {AGENT_SUCCESS} from '@/lib/agents/contract';
 import { readAgentText } from '@/lib/agents/request-body';
-import { authenticateBearer, agentErrorResponse } from '@/lib/agents/tokens';
+import { authenticateBearer, agentErrorResponse, requireAgentWrite } from '@/lib/agents/tokens';
 import { correctMeal, getMeal } from '@/lib/agents/ops';
 import { kickoffAgentWork } from '@/lib/agents/kickoff';
 type Context = { params: Promise<{ id: string }> };
@@ -11,6 +11,7 @@ export async function GET(request: Request, { params }: Context) {
 export async function POST(request: Request, { params }: Context) {
   try {
     const identity = await authenticateBearer(request);
+    requireAgentWrite(identity);
     const body = JSON.parse(await readAgentText(request));
     const result = await correctMeal(identity, (await params).id, body?.text);
     kickoffAgentWork(request);

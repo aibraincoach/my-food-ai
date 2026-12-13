@@ -19,13 +19,15 @@ const compile=source=>ts.transpileModule(source,{compilerOptions:{module:ts.Modu
 test('middleware makes no photo query or HTTP image preload while preserving auth and cache headers',async()=>{
  const compiled=compile(readFileSync(new URL('../src/middleware.ts',import.meta.url),'utf8'));
  for(const [pathname,user] of [['/',{id:owner}],['/search',{id:owner}],['/days',{id:owner}],['/',null]]){
-  const response=new Response(null,{headers:{Link:'</existing>; rel=preconnect'}});let photoReads=0;
+  const response=new Response(null,{headers:{Link:'</existing>; rel=preconnect'}});let photoReads=0;const privileged={admin:0,audit:0};
   const exports={};
   vm.runInNewContext(compiled,{exports,AbortSignal,console:{info(){}},process:{env:{}},URL,require:homeVmRequire((name)=>{if(name==='@/lib/auth/shared-return')return sharedReturn;if(name==='@/lib/posts/card-media')return cardMediaModule;
  if(name==='next-intl')return englishIntl;
  if(name==='next-intl/server')return englishIntlServer;
  if(name==='@/i18n/format')return readingFormat;
 
+   if(name==='@/lib/supabase/admin')return{createAdminClient:()=>{privileged.admin++;assert.fail('Home middleware must not construct privileged admin');}};
+   if(name==='@/lib/admin/page-audit')return{ADMIN_OPEN_HEADER:'x-mfa-admin-open',auditAdminPage:()=>{privileged.audit++;assert.fail('Home middleware must not audit an admin view');}};
    if(name==='@/lib/sharing/link-read')return{readLinkMeal:()=>assert.fail('Home middleware must not read sharing')};
    if(name==='@/lib/sharing/capability')return{LINK_HEADERS:{},shareSecretHash:()=>assert.fail('Home middleware must not hash sharing'),linkFailure:()=>assert.fail('Home middleware must not fail sharing')};
    if(name==='@/i18n/locales')return{isLocale:value=>value==='en'||value==='ja'};
@@ -42,7 +44,7 @@ test('middleware makes no photo query or HTTP image preload while preserving aut
   })});
   const nextUrl=new URL(`https://app.example${pathname}`);nextUrl.clone=()=>new URL(nextUrl);
   const result=await exports.middleware({url:nextUrl.toString(),nextUrl,headers:new Headers()});
-  assert.equal(photoReads,0);
+  assert.equal(photoReads,0);assert.deepEqual(privileged,{admin:0,audit:0});
   if(user){assert.equal(result.headers.get('link'),'</existing>; rel=preconnect');if(pathname==='/')assert.equal(result.headers.get('cache-control'),'private, no-store');}
   else{assert.equal(result.status,200);assert.equal(new URL(result.headers.get('x-middleware-rewrite')).pathname,'/welcome');assert.equal(result.headers.get('cache-control'),'private, no-store');}
  }

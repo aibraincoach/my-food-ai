@@ -8,7 +8,7 @@ import en from '../messages/en.json' with {type:'json'};
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 const guide=()=>read('../docs/agents.md');
 const apiFiles=readdirSync(new URL('../src/app/api/agent/',import.meta.url),{recursive:true}).filter(path=>path.endsWith('route.ts')).map(path=>'../src/app/api/agent/'+path);
-const sources=['../src/lib/agents/tokens.ts','../src/lib/agents/ops.ts','../src/lib/agents/request-body.ts','../src/app/mcp/route.ts',...apiFiles];
+const sources=['../src/lib/agents/tokens.ts','../src/lib/agents/ops.ts','../src/lib/agents/request-body.ts','../src/lib/agents/mcp.ts','../src/app/mcp/route.ts',...apiFiles];
 const codes=path=>[...read(path).matchAll(/["'](route_[a-z0-9]+)["']/g)].map(match=>match[1]);
 function withoutDescriptions(value){if(Array.isArray(value))return value.map(withoutDescriptions);if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).filter(([key])=>key!=='description').map(([key,item])=>[key,withoutDescriptions(item)]));return value;}
 const jsonBlock=(text,kind)=>{const match=text.match(new RegExp('^```json '+kind+'\\n([\\s\\S]*?)\\n```$','m'));assert.ok(match,`Missing ${kind} block`);return JSON.parse(match[1]);};
@@ -92,7 +92,7 @@ test('every tool example equals the normalized request and response captured fro
  assert.doesNotMatch(JSON.stringify(examples),/mfa_live_[A-Za-z0-9]{8,}/);
 });
 test('the reference tracks protocol version, every implemented method, and response statuses',()=>{
- const route=read('../src/app/mcp/route.ts'),connection=section(guide(),'Connection');
+ const route=read('../src/lib/agents/mcp.ts')+'\n'+read('../src/app/mcp/route.ts'),connection=section(guide(),'Connection');
  const version=route.match(/protocolVersion:\s*'([^']+)'/);assert.ok(version);assert.ok(connection.includes(version[1]));
  for(const match of route.matchAll(/case\s+'([^']+)'/g))assert.ok(connection.includes(match[1]),'Missing MCP method '+match[1]);
  const deletion=route.slice(route.indexOf('export async function DELETE'));
@@ -101,4 +101,11 @@ test('the reference tracks protocol version, every implemented method, and respo
  const http=section(guide(),'HTTP API');
  for(const status of Object.values(AGENT_SUCCESS))assert.ok(http.includes('HTTP '+status));
  for(const path of apiFiles)for(const match of read(path).matchAll(/status:\s*(\d+)/g))assert.ok(http.includes('HTTP '+match[1]),path+' undocumented status '+match[1]);
+});
+test('guide documents the three supported access combinations and the drawn creation picker',()=>{
+ const text=guide(),ja=read('../docs/agents.ja.md');for(const phrase of ['Read-write key with a Bearer header','Read-only key with a Bearer header','Read-only key in an address','/agent/<key>/meals','403','Treat an address key as a password','Revoke either kind','30 days','/mcp/k/<key>'])assert.ok(text.includes(phrase),phrase);
+ for(const phrase of ['読み書きキー','読み取り専用キー','Bearer','/agent/<key>/meals','403','パスワード','無効化'])assert.ok(ja.includes(phrase),phrase);assert.equal(text.includes('There are no read-only tokens.'),false);
+});
+test('new access-mode errors are explicitly documented with their existing EN/JA catalog entries and statuses',()=>{
+ const rows=jsonBlock(section(guide(),'Errors'),'errors');for(const [code,status]of [['agentReadOnly',403],['agentAddressReadOnly',403],['agentModeInvalid',400]]){const row=rows.find(row=>row.message_code===code);assert.ok(row,code);assert.equal(row.message,en.api[code]);assert.deepEqual(row.statuses,[status]);}
 });

@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {admin,user,checked} from './helpers.mjs';
+import {removeLeftoversPhoto} from '../../src/lib/posts/remove-leftovers-photo.ts';
 
 test('correction and leftovers removal enforce ownership and photo type',async()=>{
  const db=admin(),one=await user(1),two=await user(2),id=randomUUID();let exactJob;
@@ -16,12 +17,12 @@ test('correction and leftovers removal enforce ownership and photo type',async()
   assert.equal(checked(await two.client.rpc('remove_post_media',{p_media_id:leftovers.id})),false);
   assert.equal((await one.client.rpc('remove_post_media',{p_media_id:plain.id})).error?.code,'PT409');
   const forbidden=await one.client.from('post_comments').update({body:'Changed'}).eq('id',comment.id);assert.equal(forbidden.error?.code,'42501');
-  assert.equal(checked(await one.client.rpc('remove_post_media',{p_media_id:leftovers.id})),true);
+  assert.equal((await one.client.rpc('remove_post_media',{p_media_id:leftovers.id})).error?.code,'55000','old async leftovers path is retired');
+  assert.equal(await removeLeftoversPhoto(db,id,one.user.id,leftovers.id),true);
   const cleanup=checked(await db.from('jobs').select('id,payload').eq('kind','media_cleanup').eq('payload->>removed_media_id',leftovers.id).single());exactJob=cleanup.id;
   assert.equal(cleanup.payload.exact,true);assert.equal(cleanup.payload.paths.length,2);
-  assert.equal(checked(await db.from('posts').select('status').eq('id',id).single()).status,'processing');
-  assert.equal(checked(await one.client.rpc('revert_correction',{p_comment_id:comment.id})),false);
-  checked(await db.from('posts').update({status:'ready'}).eq('id',id));
+  assert.equal(checked(await db.from('posts').select('status').eq('id',id).single()).status,'ready');
+  assert.deepEqual(checked(await db.from('jobs').select('id').eq('post_id',id).eq('kind','recompute')),[],'leftovers delete queues no nutrition rebuild');
   assert.equal(checked(await one.client.rpc('revert_correction',{p_comment_id:comment.id})),true);
   assert.ok(checked(await db.from('post_comments').select('reverted_at').eq('id',comment.id).single()).reverted_at);
  }finally{await db.from('posts').delete().eq('id',id);if(exactJob)await db.from('jobs').delete().eq('id',exactJob);}

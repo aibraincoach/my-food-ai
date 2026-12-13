@@ -32,7 +32,7 @@ export const tokens = {
 
     'sheet-head': { size: 20, weight: 600, tracking: -0.2, leading: 1.3 },
     month: { size: 17, weight: 600, tracking: -0.2, leading: 1.3 },
-    'cell-kcal': { size: 9, weight: 400, tracking: 0, leading: 1.4 },
+    'cell-kcal': { size: 11, weight: 400, tracking: 0, leading: 1.4 },
     'display-day': { size: 96, weight: 300, tracking: -5, leading: 0.9 },
     'display-card': { size: 72, weight: 300, tracking: -3, leading: 1 },
     title: { size: 22, weight: 600, tracking: -0.3, leading: 1.3 },

@@ -9,6 +9,12 @@ const SENSITIVE_KEY = /image_url|audio|raster|mask|authorization|api[_-]?key|tok
 export const TRACE_WRITE_TIMEOUT_MS = 3000;
 export const TRACE_TEXT_LIMIT = 512;
 
+export function truncateWellFormed(text: string, limit: number): string {
+  const truncated = text.slice(0, limit);
+  const last = truncated.charCodeAt(truncated.length - 1);
+  return (last >= 0xD800 && last <= 0xDBFF ? truncated.slice(0, -1) : truncated).toWellFormed();
+}
+
 // Credentials typed into free text (a caption, a transcript, a model reply) have no key name to filter on.
 function redactCredentials(text: string): string {
   const label = "authorization|api[_-]?key|access[_-]?token|refresh[_-]?token|secret|pass(?:word|wd|phrase)|pwd";
@@ -39,7 +45,7 @@ export function traceText(value: unknown): string {
     }
     return entry;
   });
-  return (safe ?? "").slice(0, TRACE_TEXT_LIMIT);
+  return truncateWellFormed(safe ?? "", TRACE_TEXT_LIMIT);
 }
 
 type CallIdentity={model:string|null;host:string};

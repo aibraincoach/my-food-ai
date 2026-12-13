@@ -59,7 +59,7 @@ begin
  begin perform public.persist_food_removal_rebuild(p,j2,'{}','{}',array[leftover],'[]','Mismatch.',null);raise exception 'Mismatched base accepted';exception when sqlstate 'PT409' then null;end;
  update public.posts set status='ready' where id=p;
  begin perform public.remove_post_media(a);raise exception 'Last food photo removed';exception when sqlstate 'PT409' then null;end;
- if not public.remove_post_media(leftover) then raise exception 'Leftovers removal broken with one food photo';end if;
+ begin perform public.remove_post_media(leftover);raise exception 'Old asynchronous leftovers path remained admitted';exception when sqlstate '55000' then null;end;
  if not exists(select 1 from public.post_media where id=a) then raise exception 'Remaining food vanished';end if;
  if has_function_privilege('authenticated','public.persist_food_removal_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,text,jsonb)','execute') or has_function_privilege('anon','public.persist_food_removal_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,text,jsonb)','execute') or not has_function_privilege('service_role','public.persist_food_removal_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,text,jsonb)','execute') then raise exception 'Wrong wrapper ACL';end if;
 end $test$;

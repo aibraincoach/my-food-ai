@@ -76,8 +76,11 @@ test('public auth pages ignore forged canonical path without doing Auth work',as
  const brand={APP_NAME,SITE_URL,publicAppUrl},noop=()=>{};
  for(const pathname of ['/sign-in','/sign-up','/reset-password','/new-password','/welcome']){
   const request={headers:new Headers({'x-mfa-app-path':'/forged','x-mfa-shell-locale':'en'}),nextUrl:new URL(SITE_URL+pathname+'?lang=ja')},exports={};
+  const privileged={admin:0,audit:0};
   const deps={
    '@/lib/auth/person-status':{personStatusResponse:()=>assert.fail('Public auth must not render person status')},
+   '@/lib/supabase/admin':{createAdminClient:()=>{privileged.admin++;assert.fail('Public auth must not construct privileged admin');}},
+   '@/lib/admin/page-audit':{ADMIN_OPEN_HEADER:'x-mfa-admin-open',auditAdminPage:()=>{privileged.audit++;assert.fail('Public auth must not audit an admin view');}},
    '@/lib/sharing/link-read':{readLinkMeal:()=>assert.fail('Public auth must not read sharing')},
    '@/lib/sharing/capability':{shareSecretHash:()=>assert.fail('Public auth must not hash sharing'),linkFailure:()=>assert.fail('Public auth must not fail sharing'),LINK_HEADERS:{}},
    '@/i18n/locales':{isLocale:value=>['en','ja'].includes(value)},
@@ -89,7 +92,7 @@ test('public auth pages ignore forged canonical path without doing Auth work',as
   };
   vm.runInNewContext(ts.transpileModule(middlewareSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,Headers,URL,require:name=>{if(name==='@/lib/cancellation')return cancellationModule;if(name in chosenHandleModules)return chosenHandleModules[name];assert.ok(name in deps,name);return deps[name];}});
   assert.ok(exports.config.matcher.includes(pathname),pathname+' must be matched');
-  const response=await exports.middleware(request);assert.equal(response.forwarded.get('x-mfa-app-path'),pathname);assert.equal(response.forwarded.get('x-mfa-shell-locale'),'ja');
+  const response=await exports.middleware(request);assert.deepEqual(privileged,{admin:0,audit:0});assert.equal(response.forwarded.get('x-mfa-app-path'),pathname);assert.equal(response.forwarded.get('x-mfa-shell-locale'),'ja');
   const layout={};
   vm.runInNewContext(ts.transpileModule(metadataSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports:layout,URL,require:name=>name==='@/lib/cancellation'?cancellationModule:name==='@/lib/brand'?brand:name==='next/headers'?{headers:async()=>response.forwarded}:name==='next-intl/server'?{getTranslations:async()=>()=> 'Log your meals'}:name==='@/lib/theme/tokens'?{tokens:{colors:{surface:'#fff'}}}:{},process:{env:{}}});
   const metadata=await layout.generateMetadata();assert.equal(metadata.alternates.canonical,SITE_URL+pathname);assert.equal(metadata.openGraph.url,SITE_URL+pathname);assert.equal(metadata.openGraph.title,APP_NAME);assert.equal(metadata.openGraph.images[0].url,SITE_URL+'/icons/icon-512.png');
@@ -129,10 +132,12 @@ test('an empty site URL uses the canonical brand origin',()=>{
 test('private sharing middleware takes lookup status and forwards only a checked hash',async()=>{
  const source=ts.transpileModule(fs.readFileSync(new URL('../src/middleware.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,secret='A'.repeat(22);
  for(const status of [404,200]){
-  let reads=0;const exports={},request={url:SITE_URL+'/s/'+secret,nextUrl:new URL(SITE_URL+'/s/'+secret),headers:new Headers({'x-mfa-link-checked':'forged','x-mfa-app-path':'/forged'})};
+  let reads=0;const privileged={admin:0,audit:0};const exports={},request={url:SITE_URL+'/s/'+secret,nextUrl:new URL(SITE_URL+'/s/'+secret),headers:new Headers({'x-mfa-link-checked':'forged','x-mfa-app-path':'/forged'})};
   const next=({request})=>Object.assign(new Response(null),{forwarded:request.headers});
   vm.runInNewContext(source,{exports,Headers,URL,Response,require(name){if(name==='@/lib/auth/shared-return')return sharedReturn;if(name==='@/lib/cancellation')return cancellationModule;
    if(name==='@/lib/auth/person-status')return{personStatusResponse:()=>assert.fail('Capability lookup must not render person status')};
+   if(name==='@/lib/supabase/admin')return{createAdminClient:()=>{privileged.admin++;assert.fail('Sharing middleware must not construct privileged admin');}};
+   if(name==='@/lib/admin/page-audit')return{ADMIN_OPEN_HEADER:'x-mfa-admin-open',auditAdminPage:()=>{privileged.audit++;assert.fail('Sharing middleware must not audit an admin view');}};
    if(name==='@/lib/sharing/link-read')return{readLinkMeal:async(got,value)=>{assert.equal(got,request);assert.equal(value,secret);reads++;return{status,meal:{caption:'PRIVATE_BODY_CANARY'}};}};
    if(name==='@/lib/sharing/capability')return shareCapability;
    if(name==='@/lib/auth/verified-user-header')return{VERIFIED_USER_HEADER:'x-verified'};
@@ -142,7 +147,7 @@ test('private sharing middleware takes lookup status and forwards only a checked
    if(['@/i18n/locales','@/lib/auth/verified-cookie','@/lib/auth/media-session-epoch','@/lib/auth/admin-access','@/lib/auth/post-access'].includes(name))return{};
    throw Error(name);
   }});
-  const response=await exports.middleware(request);assert.equal(reads,1);assert.equal(response.status,status);const body=await response.text();assert.equal(body,status===404?'Not found':'');
+  const response=await exports.middleware(request);assert.deepEqual(privileged,{admin:0,audit:0});assert.equal(reads,1);assert.equal(response.status,status);const body=await response.text();assert.equal(body,status===404?'Not found':'');
   for(const[name,value]of Object.entries(shareCapability.LINK_HEADERS))assert.equal(response.headers.get(name),value);
   assert.equal(JSON.stringify([...response.headers]).includes(secret),false);assert.equal(body.includes('PRIVATE_BODY_CANARY'),false);
   if(status===200){assert.equal(response.forwarded.get('x-mfa-link-checked'),await shareCapability.shareSecretHash(secret));assert.equal(response.forwarded.get('x-mfa-app-path'),'/');assert.equal(JSON.stringify([...response.forwarded]).includes(secret),false);}

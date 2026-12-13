@@ -1,68 +1,25 @@
-import {FOOD_MATCH_VERSION} from "../src/lib/fdc/version.ts";
-import assert from 'node:assert/strict';
-import test from 'node:test';
-import {createClient} from '@supabase/supabase-js';
-import {findPrior} from '../src/lib/pipeline/prior.ts';
-
-test('a changed caption reaches confirmation before prior nutrition can be copied',async()=>{
-  const savedFetch=globalThis.fetch, savedKey=process.env.MODEL_API_KEY;
-  process.env.MODEL_API_KEY='fixture-key';
-  let confirmation;
-  globalThis.fetch=async(_url,options)=>{
-    const url=new URL(_url instanceof Request?_url.url:String(_url));
-    if(url.pathname.endsWith('/rest/v1/model_calls'))return new Response(null,{status:201});
-    assert.equal(url.pathname,'/v1/responses');
-    const request=JSON.parse(options.body);
-    confirmation=JSON.parse(request.input[0].content[0].text);
-    const same=confirmation.current_caption===confirmation.past_caption;
-    return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({same_meal:same})}]}]});
-  };
-  const db=createClient('https://fixture.invalid','fixture-key',{global:{fetch:async input=>{
-    const url=new URL(input instanceof Request?input.url:String(input));
-    if(url.pathname.endsWith('/rpc/meal_prior_candidates'))return Response.json([{post_id:'past',text_score:1,photo_score:1,distance_m:0}]);
-    if(url.pathname.endsWith('/post_items'))return Response.json([{id:'item',name:'Rice',portion_text:'one bowl',portion_grams:100,confidence:1,item_nutrition:[{post_item_id:'item',calories:130,protein_g:2,carbs_g:28,fat_g:0,source_ref:'7',resolution:{source:'selected',name:'Rice',reference:'7',matcherVersion:FOOD_MATCH_VERSION}}]}]);
-    if(url.pathname.endsWith('/post_media'))return Response.json([{storage_path:`owner/${url.searchParams.get('post_id').slice(3)}/0.jpg`,width:10,height:10}]);
-    if(url.pathname.includes('/storage/'))return new Response(new Uint8Array([1,2,3]),{headers:{'Content-Type':'image/jpeg'}});
-    if(url.pathname.endsWith('/posts'))return Response.json({user_id:'owner',caption:url.searchParams.get('id')==='eq.current'?'Two bowls of rice':'One bowl of rice'});
-    throw Error('Unexpected fixture request');
-  }}});
-  try{
-    const result=await findPrior(db,'current');
-    assert.equal(confirmation.current_caption,'Two bowls of rice');
-    assert.equal(confirmation.past_caption,'One bowl of rice');
-    assert.equal(result.named,undefined,'different portions cannot reuse prior nutrition');
-    assert.equal(result.nutrition,undefined,'unconfirmed quantities cannot receive a certification marker');
-  }finally{globalThis.fetch=savedFetch;if(savedKey===undefined)delete process.env.MODEL_API_KEY;else process.env.MODEL_API_KEY=savedKey;}
-});
-
-test('captionless identical photos reach confirmation but never copy without its approval',async()=>{
-  const {priorScore}=await import('../src/lib/pipeline/prior.ts');
-  assert.equal(priorScore({text_score:null,photo_score:1,distance_m:null}),1);
-  assert.equal(priorScore({text_score:null,photo_score:null,distance_m:null}),0);
-  const savedFetch=globalThis.fetch,savedKey=process.env.MODEL_API_KEY;
-  process.env.MODEL_API_KEY='fixture-key';
-  let approved=false,calls=0,currentVersion=true;
-  globalThis.fetch=async input=>{const url=new URL(input instanceof Request?input.url:String(input));if(url.pathname.endsWith('/rest/v1/model_calls'))return new Response(null,{status:201});assert.equal(url.pathname,'/v1/responses');calls++;return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({same_meal:approved})}]}]});};
-  const db=createClient('https://fixture.invalid','fixture-key',{global:{fetch:async input=>{
-    const url=new URL(input instanceof Request?input.url:String(input));
-    if(url.pathname.endsWith('/rpc/meal_prior_candidates'))return Response.json([{post_id:'past',text_score:null,photo_score:1,distance_m:null}]);
-    if(url.pathname.endsWith('/post_items'))return Response.json([{id:'item',name:'Rice',portion_grams:100,item_nutrition:[{post_item_id:'item',calories:130,protein_g:2,carbs_g:28,fat_g:0,source_ref:'7',resolution:{source:'selected',name:'Rice',reference:'7',matcherVersion:currentVersion?FOOD_MATCH_VERSION:'legacy'}}]}]);
-    if(url.pathname.endsWith('/post_media'))return Response.json([{storage_path:`owner/${url.searchParams.get('post_id').slice(3)}/0.jpg`,width:10,height:10}]);
-    if(url.pathname.includes('/storage/'))return new Response(new Uint8Array([1,2,3]),{headers:{'Content-Type':'image/jpeg'}});
-    if(url.pathname.endsWith('/posts'))return Response.json({user_id:'owner',caption:''});
-    throw Error('Unexpected fixture request');
-  }}});
-  try{
-    assert.equal((await findPrior(db,'current')).named,undefined);
-    approved=true;
-    const accepted=await findPrior(db,'current');
-    assert.equal(calls,2);
-    assert.equal(accepted.named.captionOnly[0].portionGrams,100);
-    assert.equal(accepted.nutrition[0].calories,130);
-    assert.equal(accepted.nutrition[0].post_item_id,'item');
-    assert.equal(accepted.nutrition[0].resolution.matcherVersion,FOOD_MATCH_VERSION);
-    currentVersion=false;
-    assert.equal((await findPrior(db,'current')).named,undefined,'legacy nutrition is reanalyzed even when photos match');
-    assert.equal(calls,2,'untrusted prior cannot reach model approval');
-  }finally{globalThis.fetch=savedFetch;if(savedKey===undefined)delete process.env.MODEL_API_KEY;else process.env.MODEL_API_KEY=savedKey;}
+import test from 'node:test';import assert from 'node:assert/strict';
+import vm from 'node:vm';import ts from 'typescript';import {readFileSync} from 'node:fs';
+// Execute the actual analyze handler. Segmentation/identification and persistence
+// are fixtures here; this proves dispatch and ownership, not a live model result.
+function handler({photos=true}={}){
+ const named={postId:'new',userId:'owner',photoWidth:10,photoHeight:10,regions:photos?[{maskPath:'owner/new/masks/job/0.png',item:{name:'Spaghetti',portionGrams:200}}]:[],captionOnly:photos?[]:[{name:'Spaghetti',portionGrams:200}],summary:'Spaghetti'};
+ const calls={analysis:[],persist:[]};let exported={};
+ const code=ts.transpileModule(readFileSync('src/lib/worker/jobs/analyze.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const prior={hint:'Historical identity hints only: Spaghetti',named:{postId:'old',regions:[],captionOnly:[{portionGrams:100}]},nutrition:[{calories:157}]};
+ const modules={
+  '@/lib/intake/cocktail-recipes':{cocktailFromCaption:()=>null},'@/lib/pipeline/cocktail':{},'@/lib/push/send':{},
+  '@/lib/pipeline/prior':{findPrior:async()=>prior},
+  '@/lib/pipeline/analyze':{analyzePost:async(...args)=>{calls.analysis.push(args);return named;}},
+  '@/lib/worker/errors':{ioError:()=>Error('fixture')},
+  '@/lib/pipeline/persist':{persistAnalysis:async(...args)=>calls.persist.push(args),refreshOperatorSavedMeal:async()=>{}}
+ };
+ vm.runInNewContext(code,{exports:exported,require:name=>{assert.ok(name in modules,name);return modules[name];}});
+ const query=data=>({select(){return this;},eq(){return this;},maybeSingle:async()=>({data,error:null}),then:resolve=>resolve({data,error:null})});
+ const db={from:table=>query(table==='posts'?{analysis_initialized_at:null,caption:'A full plate of spaghetti',user_id:'owner'}:photos?[{id:'photo',not_eaten:false}]:[]),rpc:async()=>({error:null})};
+ return{run:()=>exported.default(db,{id:'job',post_id:'new',payload:{}}),calls,named};
+}
+for(const photos of [true,false])test(`${photos?'photo':'text'} meal always analyzes its own caption; historical corrected portions cannot bypass it`,async()=>{
+ const h=handler({photos});await h.run();assert.equal(h.calls.analysis.length,1);assert.equal(h.calls.analysis[0][1],'new');assert.match(h.calls.analysis[0][2],/identity hints/);assert.equal(h.calls.persist[0][1],h.named);assert.equal(h.calls.persist[0][2],undefined,'no prior nutrition passes into persistence');
+ if(photos){assert.equal(h.named.regions[0].item.portionGrams,200);assert.match(h.named.regions[0].maskPath,/new\/masks/);}
 });

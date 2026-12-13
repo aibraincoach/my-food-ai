@@ -1,3 +1,4 @@
+// Projection fixtures explicitly use SQL-only safe/dummy-digest photos; byte-serving and pending/flagged controls live in screening tests.
 // Run against the owned disposable migrated stack with npm run test:db.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -36,7 +37,7 @@ test('the card projection returns the exact visibility matrix while all other-ow
 });
 test('shared card fields are exact, and item/nutrition/media/thread base reads all stay private',()=>{
  const f=fixture(),items=Object.values(f.posts).map(()=>randomUUID());let sql=f.sql;
- Object.values(f.posts).forEach((id,index)=>{sql+=`insert into public.post_items(id,post_id,name,source)values('${items[index]}','${id}','Fixture food','model');insert into public.item_nutrition(post_item_id,calories,micronutrients)values('${items[index]}',10,'[{"nutrientId":1051,"nutrientName":"Water","unitName":"g","value":12,"source_ref":"private-source"},{"nutrientId":1004,"nutrientName":"Fat","unitName":"g","value":3}]'::jsonb);insert into public.post_media(post_id,storage_path,kind)values('${id}','${f.owner}/${id}/fixture.jpg','photo');insert into public.post_comments(post_id,author,body)values('${id}','user','Private correction');insert into public.post_locations(post_id,lat,lng)values('${id}',12,34);`;});
+ Object.values(f.posts).forEach((id,index)=>{sql+=`insert into public.post_items(id,post_id,name,source)values('${items[index]}','${id}','Fixture food','model');insert into public.item_nutrition(post_item_id,calories,micronutrients)values('${items[index]}',10,'[{"nutrientId":1051,"nutrientName":"Water","unitName":"g","value":12,"source_ref":"private-source"},{"nutrientId":1004,"nutrientName":"Fat","unitName":"g","value":3}]'::jsonb);insert into public.post_media(post_id,storage_path,kind)values('${id}','${f.owner}/${id}/fixture.jpg','photo');update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64),decided_at=now() where media_id in(select id from public.post_media where storage_path='${f.owner}/${id}/fixture.jpg');insert into public.post_comments(post_id,author,body)values('${id}','user','Private correction');insert into public.post_locations(post_id,lat,lng)values('${id}',12,34);`;});
  sql+=actor(f.owner);
  for(const table of ['post_items','post_media','post_comments','post_locations'])sql+=check(`(select count(*)from public.${table} where post_id in(${Object.values(f.posts).map(id=>`'${id}'`).join(',')}))=3`,table+' owner base rows missing');
  sql+=check(`(select count(*)from public.item_nutrition where post_item_id in(${items.map(id=>`'${id}'`).join(',')}))=3`,'Owner nutrition missing')+'reset role;';
@@ -73,7 +74,7 @@ test('handle search returns only handles and opaque avatar addresses',()=>{
  sql+=check(`not exists(select 1 from public.profiles where id='${f.owner}')`,'Profile table opened')+check(`(select count(*)from public.search_social_people('SOCIAL_${f.tag}_0'))=1`,'Case insensitive exact lookup failed')+check(`(select count(*)from public.search_social_people('social_${f.tag}'))=4`,'Prefix search missing')+check(`(select avatar_url from public.search_social_people('social_${f.tag}_0')) not like '%${f.owner}%'`,'Avatar address exposes owner id');run(sql);
 });
 test('a follower cannot change or delete another owner shared meal or media',()=>{
- const f=fixture(),media=randomUUID();let sql=f.sql+`insert into public.post_media(id,post_id,storage_path,kind)values('${media}','${f.posts.followers}','${f.owner}/${f.posts.followers}/fixture.jpg','photo');`+actor(f.follower);
+ const f=fixture(),media=randomUUID();let sql=f.sql+`insert into public.post_media(id,post_id,storage_path,kind)values('${media}','${f.posts.followers}','${f.owner}/${f.posts.followers}/fixture.jpg','photo');update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64),decided_at=now() where media_id in(select id from public.post_media where storage_path='${f.owner}/${f.posts.followers}/fixture.jpg');`+actor(f.follower);
  sql+=`update public.posts set caption='Forbidden change' where id='${f.posts.followers}';delete from public.post_media where id='${media}';delete from public.posts where id='${f.posts.followers}';reset role;`+check(`(select caption from public.posts where id='${f.posts.followers}')='followers'`,'Follower changed or deleted meal')+check(`exists(select 1 from public.post_media where id='${media}')`,'Follower deleted media');run(sql);
 });
 
@@ -123,7 +124,7 @@ test('projection excludes unfinished meals and superseded items, and invalid sec
  const f=fixture(),old=randomUUID(),current=randomUUID(),photo=randomUUID();let sql=f.sql+`update public.posts set status='processing' where id='${f.posts.everyone}';insert into public.post_items(id,post_id,name,source,superseded_at)values('${old}','${f.posts.followers}','Old','model',now()),('${current}','${f.posts.followers}','Current','model',null);`;
  sql+=actor(f.follower)+check(`not exists(select 1 from public.read_social_cards('${f.posts.everyone}'))`,'Processing meal exposed')+check(`(select jsonb_array_length(card->'items')=1 and card->'items'->0->>'id'='${current}' from public.read_social_cards('${f.posts.followers}')card)`,'Superseded item exposed');
  sql+=`reset role;update public.posts set status='needs_input' where id='${f.posts.everyone}';`+actor(f.follower)+check(`not exists(select 1 from public.read_social_cards('${f.posts.everyone}'))`,'Unfinished meal exposed');
- sql+=`reset role;insert into public.post_media(id,post_id,storage_path,kind,photo_secret)values('${photo}','${f.posts.followers}','${f.owner}/${f.posts.followers}/0.jpg','photo','bad');`+actor(f.follower)+`do $$begin begin perform * from public.read_social_cards('${f.posts.followers}');raise exception 'Malformed photo capability accepted';exception when invalid_parameter_value then if sqlerrm<>'Shared photo address unavailable' then raise;end if;end;end$$;`;run(sql);
+ sql+=`reset role;insert into public.post_media(id,post_id,storage_path,kind,photo_secret)values('${photo}','${f.posts.followers}','${f.owner}/${f.posts.followers}/0.jpg','photo','bad');update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64),decided_at=now() where media_id in(select id from public.post_media where storage_path='${f.owner}/${f.posts.followers}/0.jpg');`+actor(f.follower)+`do $$begin begin perform * from public.read_social_cards('${f.posts.followers}');raise exception 'Malformed photo capability accepted';exception when invalid_parameter_value then if sqlerrm<>'Shared photo address unavailable' then raise;end if;end;end$$;`;run(sql);
 });
 test('social cursor pages use the eaten/id tuple without duplicates and reject invalid page inputs',()=>{
  const f=fixture();let sql=f.sql+`update public.posts set eaten_at='2026-11-22T08:00Z' where user_id='${f.owner}';`+actor(f.follower);
@@ -218,4 +219,41 @@ test('capture audience is visible from the first committed publication in anothe
 test('direct social RPC redacts private nutrition references for followers',()=>{
  const f=fixture(),id=randomUUID();let sql=f.sql+`insert into public.post_items(id,post_id,name,source)values('${id}','${f.posts.followers}','Packaged food','model');insert into public.item_nutrition(post_item_id,source_ref)values('${id}','barcode-own:private-fixture-code');`+actor(f.follower);
  sql+=check(`(select card->'items'->0->'source_ref'='null'::jsonb from public.read_social_cards('${f.posts.followers}')card)`,'Private nutrition ref escaped direct RPC');run(sql);
+});
+
+test('profile pages expose ready public meals and preserve accepted-follower visibility across pages',()=>{
+ const f=fixture(),handle='social_'+f.tag+'_0',older=randomUUID(),held=randomUUID(),deleted=randomUUID(),processing=randomUUID();
+ const page=(limit=21,before='null',id='null')=>`public.read_profile_cards('${handle}',${before},${id},${limit})`;
+ const ids=source=>`(select array_agg(card->>'id' order by card->>'id') from ${source} card)`;
+ const expected=(...values)=>`array[${values.sort().map(value=>"'"+value+"'").join(',')}]::text[]`;
+ let sql=f.sql+`update public.posts set eaten_at='2026-01-02T00:00:00Z' where id='${f.posts.everyone}';
+ insert into public.posts(id,user_id,visibility,status,eaten_at,deleted_at) values
+ ('${older}','${f.owner}','everyone','ready','2026-01-01T00:00:00Z',null),
+ ('${held}','${f.owner}','everyone','ready','2026-01-03T00:00:00Z',null),
+ ('${deleted}','${f.owner}','everyone','ready','2026-01-04T00:00:00Z',now()),
+ ('${processing}','${f.owner}','everyone','processing','2026-01-05T00:00:00Z',null);
+ insert into public.post_media(post_id,storage_path,kind) values
+ ('${f.posts.everyone}','${f.owner}/${f.posts.everyone}/public.jpg','photo'),
+ ('${held}','${f.owner}/${held}/held.jpg','photo');
+ update public.posts set deleted_at=now() where id='${held}';`;
+ for(const admission of [actor(f.stranger),actor(f.pending),"set local role anon;select set_config('request.jwt.claims','{}',true);"]){
+  sql+=admission+check(`${ids(page())}=${expected(f.posts.everyone,older)}`,'Outside profile contents differ');
+  sql+=check(`${ids(page(1))}=${expected(f.posts.everyone)}`,'Newest visible page differs');
+  sql+=check(`${ids(page(1,"'2026-01-02T00:00:00Z'","'"+f.posts.everyone+"'"))}=${expected(older)}`,'Cursor page did not preserve public scope');
+  sql+=check(`(select card->'photos'->0->>'url' from ${page(1)} card) like '/p/%.webp'`,'Public photo address missing')+'reset role;';
+ }
+ sql+=actor(f.follower)+check(`${ids(page())}=${expected(f.posts.everyone,f.posts.followers,older)}`,'Accepted profile did not preserve follower-only access')+'reset role;';
+ sql+="set local role anon;select set_config('request.jwt.claims','{}',true);";
+ sql+=check(`(select follow_state is null and meals=2 from public.read_public_profile_person('${handle}'))`,'Signed-out header exposed private state or counts');
+ sql+=check("not exists(select 1 from public.read_public_profile_person('missing_fixture'))",'Unknown handle resolved');
+ run(sql);
+});
+
+test('public profile cards preserve the public projector’s exclusion of disabled official examples',()=>{
+ const f=fixture(),handle='social_'+f.tag+'_0';
+ run(f.sql+
+  `insert into public.official_example_accounts(user_id,enabled) values('${f.owner}',false);
+   insert into public.official_example_meals(post_id,user_id) values('${f.posts.everyone}','${f.owner}');
+   set local role anon;select set_config('request.jwt.claims','{}',true);`+
+  check(`not exists(select 1 from public.read_profile_cards('${handle}'))`,'Disabled public example leaked through profile'));
 });

@@ -38,5 +38,13 @@ Rules:
 
 For a shared hot pot, shabu, sukiyaki or steamboat, identify the broth and named dipping sauces as shared items with their visible amount. Keep each item separate; a deterministic pipeline rule decides whether it counts.
 
+Screen every attached photo in this same call. In photo_safety return sexual, nudity,
+minor_sexual_or_abusive, violence, or none. If any photo possibly shows a minor in
+sexual or abusive circumstances, choose minor_sexual_or_abusive. Any flagged photo
+flags the meal; if unsure or unable to screen, return unknown. Return none only
+when no attached photo has any of these concerns. With no photos, return none.
+This screening answer is separate from food naming and nutrition; never describe
+explicit content in the food names or summary.
+
 Output must follow the identify JSON schema exactly.
 `;

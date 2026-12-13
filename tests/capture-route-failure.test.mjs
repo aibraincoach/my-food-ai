@@ -22,7 +22,7 @@ test('all app route response literals omit error fields; codes exist in both dic
   }
   function visit(n){if(ts.isCallExpression(n)&&/^(NextResponse|Response)\.json$/.test(n.expression.getText(ast))&&n.arguments[0])payload(n.arguments[0]);ts.forEachChild(n,visit);}visit(ast);
  }
- assert.equal(coded,280,'main277 plus two public-feed refusal sites and the audience-notice neutral failure helper; existing sites remain pinned');
+ assert.equal(coded,282,'main280 plus two synchronous leftovers-removal refusal sites; existing sites remain pinned');
 });
 test('no production sentence-to-code classifier survives',()=>{
  assert.equal(fs.existsSync(new URL('src/lib/posts/capture-route-failure.ts',root)),false);
@@ -47,7 +47,7 @@ for(const file of new Set(golden.rows.map(r=>r.file))){const {ast,calls,methods}
  if(golden.atomicZoneApproval.files.includes(file)){const actual=calls.flatMap((call,site)=>vals(call.arguments?.[0]).length?[site]:[]);assert.deepEqual(actual,golden.rows.filter(r=>r.file===file).map(r=>r.site),file+': every current literal error site must be pinned');}
  for(const r of golden.rows.filter(r=>r.file===file)){const n=(r.method?methods.get(r.method):calls)?.[r.site],lines=vals(n?.arguments?.[0]);const diagnosticFallback=(file==='src/app/api/posts/[id]/media/route.ts'&&r.site===7);
  if(diagnosticFallback){assert.deepEqual(lines,['Something went wrong. Try again.',...r.english],file+': unknown SDK exceptions retain the former classifier neutral output');direct++;}
- else if(file==='src/app/api/posts/[id]/media/route.ts'&&r.site===12){
+ else if(file==='src/app/api/posts/[id]/media/route.ts'&&r.site===15){
   assert.equal(n.arguments[0].getText(ast),"{message_code:error.code==='PT409'?'lastFoodPhotoRemovalRefused':'route_0c82f1c92275'}");
   assert.deepEqual(lines,[en.api.lastFoodPhotoRemovalRefused,...r.english]);
   assert.equal(en.api.lastFoodPhotoRemovalRefused,'Keep at least one food photo.');
@@ -76,4 +76,15 @@ test('two dual avatar RPC refusals keep explicit method,status,code and English'
  const sites=JSON.parse(fs.readFileSync(new URL('./fixtures/app-route-english.json',import.meta.url))).avatarDualUpdate.sites;
  const en=JSON.parse(fs.readFileSync(new URL('../messages/en.json',import.meta.url)));assert.equal(sites.length,2);
  for(const site of sites){const {ast,methods}=responseSites(site.file),call=methods.get(site.method)[site.site];const payload=call.arguments[0].properties.find(p=>p.name.getText(ast)==='message_code');assert.equal(payload.initializer.text,site.code);assert.equal(Number(call.arguments[1].properties.find(p=>p.name.getText(ast)==='status').initializer.getText(ast)),site.status);assert.deepEqual([en.api[site.code]],site.english);}
+});
+
+
+test('synchronous leftovers removal pins its missing and conflict/error messages separately from food refusal',()=>{
+ const file='src/app/api/posts/[id]/media/route.ts', {ast,calls}=responseSites(file);
+ const dictionaries=['en','ja'].map(locale=>JSON.parse(fs.readFileSync(new URL('../messages/'+locale+'.json',import.meta.url))));
+ assert.equal(calls[12].arguments[0].getText(ast),"{message_code:'unknownFailure'}");
+ assert.equal(calls[12].arguments[1].getText(ast),"{status:404}");
+ assert.equal(calls[14].arguments[0].getText(ast),"{message_code:'route_0c82f1c92275',...(waiting?{code:'leftovers_removal_busy'}:{})}");
+ assert.equal(calls[14].arguments[1].getText(ast),"{status:cause==='PT409'?409:503}");
+ for(const d of dictionaries){assert.ok(d.api.unknownFailure);assert.ok(d.api.route_0c82f1c92275);assert.notEqual(d.api.route_0c82f1c92275,d.api.lastFoodPhotoRemovalRefused);}
 });

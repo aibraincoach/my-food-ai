@@ -1,6 +1,10 @@
 # Wall of Stupid archive
 
-The history of process failures. One entry per incident. Newest first. The rules these incidents produced are in [pm-operational-rules.md](pm-operational-rules.md). An agent reads that list to learn what gets it fired, and comes here for the incident behind a rule.
+The history of process failures. Entries and their “Rule going forward” column
+are historical incident records, not current standing instructions. The former
+numbered operational rules remain in Git history. Current sourced instructions
+and the disposition of those rules are in [owner instructions](docs/owner-process-rules.md)
+and [the Dec12 cleanup inventory](docs/process-rule-cleanup-2026-12-12.md).
 
 | Date | Who | What happened | Rule going forward |
 |------|-----|---------------|--------------------|

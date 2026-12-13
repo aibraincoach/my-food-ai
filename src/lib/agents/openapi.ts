@@ -1,8 +1,9 @@
+import {APP_NAME} from '@/lib/brand';
 import {AGENT_TOOLS} from './mcp-tools';
 import {AGENT_HTTP} from './ops';
 import {AGENT_LIMITS} from './contract';
 type Schema={type?:string;properties?:Record<string,unknown>;required?:string[];additionalProperties?:boolean};
-const errorDescriptions:Record<number,string>={400:'Invalid request.',401:'Missing, invalid or revoked token.',404:'Meal not found for this token owner.',413:'Request body exceeds '+AGENT_LIMITS.bodyBytes+' bytes.',429:'Token call limit reached ('+AGENT_LIMITS.callsPerMinute+' calls per minute).',500:'Unexpected server failure.',503:'Service unavailable.'};
+const errorDescriptions:Record<number,string>={400:'Invalid request.',401:'Missing, invalid or revoked token.',403:'Read-only key cannot write meals.',404:'Meal not found for this token owner.',413:'Request body exceeds '+AGENT_LIMITS.bodyBytes+' bytes.',429:'Token call limit reached ('+AGENT_LIMITS.callsPerMinute+' calls per minute).',500:'Unexpected server failure.',503:'Service unavailable.'};
 const response=(description:string,schema:Record<string,unknown>)=>({description,content:{'application/json':{schema}}});
 /** Public metadata only. It reads the same tool fields and HTTP operation contract as the handlers. */
 export function agentOpenApi(origin:string){
@@ -24,5 +25,5 @@ export function agentOpenApi(origin:string){
   const operation={operationId:name,description:tool.description,...(parameters.length?{parameters}:{}),...(contract.method==='post'?{requestBody:{required:true,content:{'application/json':{schema:body}}}}:{}),responses};
   (paths[contract.path]??={})[contract.method]=operation;
  }
- return{openapi:'3.1.0',info:{title:'My Food AI agent API',version:'1.0.0'},servers:[{url:url.origin}],security:[{bearer:[]}],paths,components:{securitySchemes:{bearer:{type:'http',scheme:'bearer'}}}};
+ return{openapi:'3.1.0',info:{title:APP_NAME+' agent API',version:'1.0.0'},servers:[{url:url.origin}],security:[{bearer:[]}],paths,components:{securitySchemes:{bearer:{type:'http',scheme:'bearer'}}}};
 }

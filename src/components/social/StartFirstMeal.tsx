@@ -25,7 +25,7 @@ export default function StartFirstMeal({label}:{label:string}){
  }
  return <form action={start}>
   <HCaptcha showNotice={false}/>
-  <button type="submit" disabled={pending} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-field bg-text font-semibold text-surface disabled:opacity-60"><Icon name="camera" size={18}/>{label}</button>
+  <button type="submit" disabled={pending} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-text font-semibold text-surface disabled:opacity-60"><Icon name="camera" size={18}/>{label}</button>
   {error?<p role="alert" className="mt-2 text-detail text-danger">{error}</p>:null}
  </form>;
 }

@@ -48,7 +48,7 @@ begin
   select array_agg(j.id order by j.priority,j.created_at,j.id) into expected
     from public.jobs j join queue_fixture_ids f on f.id=j.id;
   for row_index in 1..10 loop
-    claimed := public.claim_owned_job(3,'-infinity'::timestamptz);
+    claimed := public.claim_owned_job(4,'-infinity'::timestamptz);
     if claimed.id is distinct from expected[row_index] or claimed.status <> 'running'
       or claimed.attempts <> 1 or claimed.started_at is distinct from '-infinity'::timestamptz then
       raise exception 'Claim order/state mismatch at fixture %',row_index;

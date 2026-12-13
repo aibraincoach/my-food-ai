@@ -1,3 +1,4 @@
+import * as appNames from '../src/lib/nutrition/app-name.ts';
 import * as audienceModule from '../src/lib/sharing/audience.ts';
 import * as drinkVolume from '../src/lib/intake/drink-volume.ts';
 import * as nutritionTotals from '../src/lib/nutrition/totals.ts';
@@ -17,7 +18,7 @@ const actor='14660000-0000-4000-8000-000000000001',other='14660000-0000-4000-800
 function load(path,{user=actor,owner=actor,cardRows=[],profileSecret=secret,profileDefault="only_me",rpcError=null,personRows=[{handle:"fixture",avatar_url:null,display_name:null}]}={}){
  let mealVisibility='followers';
  const calls={rpc:[],writes:[],queries:[],downloads:[],auth:0};
- const db={auth:{getUser:async()=>{calls.auth++;return{data:{user:user?{id:user}:null}};}},rpc:async(name,args)=>{calls.rpc.push({name,args});return{data:name==='read_social_cards'?cardRows:name==='search_social_people'?personRows:name==='request_social_follow'?'pending':true,error:rpcError};},from(table){const query={table,filters:[]};calls.queries.push(query);const chain={update(value){query.update=value;return chain;},select(){return chain;},eq(key,value){query.filters.push([key,value]);return chain;},is(){return chain;},async maybeSingle(){
+ const db={auth:{getUser:async()=>{calls.auth++;return{data:{user:user?{id:user}:null}};}},rpc:async(name,args)=>{calls.rpc.push({name,args});return{data:['read_social_cards','read_profile_cards'].includes(name)?cardRows:name==='search_social_people'?personRows:name==='request_social_follow'?'pending':true,error:rpcError};},from(table){const query={table,filters:[]};calls.queries.push(query);const chain={update(value){query.update=value;return chain;},select(){return chain;},eq(key,value){query.filters.push([key,value]);return chain;},is(){return chain;},async maybeSingle(){
   if(table==='profiles'&&query.filters.some(([key])=>key==='avatar_secret')){const mediaFilter=query.filters.find(([key])=>key==='avatar_media_id');return{data:query.filters.some(([key,value])=>key==='avatar_secret'&&value===profileSecret)&&(!mediaFilter||mediaFilter[1]===media)?{id:owner}:null,error:null};}
   const ownerFilter=query.filters.find(([key])=>key===(table==='profiles'?'id':'user_id'));
   if(ownerFilter&&ownerFilter[1]!==owner)return{data:null,error:null};
@@ -34,7 +35,9 @@ function load(path,{user=actor,owner=actor,cardRows=[],profileSecret=secret,prof
   if(name==='@/lib/social/visibility')return visibility;if(name==='@/lib/posts/feed-cursor')return cursor;
   if(name==='@/lib/posts/items')return{isUuid:value=>typeof value==='string'&&/^[a-f0-9-]{36}$/i.test(value)};
   if(name==='@/lib/profile/avatar-url')return require('../src/lib/profile/avatar-url.ts');
-  if(name==='@/lib/social/read')return{readSocialCards:async(client,options={})=>{const parsed=options.before?cursor.parseFeedCursor(options.before):null;const result=await client.rpc('read_social_cards',{p_post_id:options.postId??null,p_before_eaten:parsed?.eaten_at??null,p_before_id:parsed?.id??null,p_limit:options.limit??20,...(options.authorHandle?{p_author_handle:options.authorHandle}:{})});return result.data;}};
+  if(name==='@/lib/social/read')return{
+   readProfileCards:async(client,author,before)=>{const parsed=before?cursor.parseFeedCursor(before):null;return (await client.rpc('read_profile_cards',{p_author_handle:author,p_before_eaten:parsed?.eaten_at??null,p_before_id:parsed?.id??null,p_limit:21})).data;},
+   readSocialCards:async(client,options={})=>{const parsed=options.before?cursor.parseFeedCursor(options.before):null;const result=await client.rpc('read_social_cards',{p_post_id:options.postId??null,p_before_eaten:parsed?.eaten_at??null,p_before_id:parsed?.id??null,p_limit:options.limit??20,...(options.authorHandle?{p_author_handle:options.authorHandle}:{})});return result.data;}};
   throw Error('Unexpected route dependency '+name);
  }});return{api:exports,calls};
 }
@@ -89,10 +92,16 @@ test('search route accepts one-character handles, rejects blank queries and pres
  assert.equal((await h.api.GET(request('/api/social/person?handle=Ray'))).status,429);assert.equal(h.calls.rpc.length,2);assert.equal(h.calls.rpc[1].name,'search_social_people');
 });
 
-test('author handle filtering reaches the common projection before pagination',async()=>{
- const h=load('src/app/api/social/route.ts');
- assert.equal((await h.api.GET(request('/api/social?author=Mother'))).status,200);
+test('signed-out author pagination uses only the profile projection with a private response',async()=>{
+ const h=load('src/app/api/social/route.ts',{user:null});
+ const token=cursor.encodeFeedCursor({id:post,eaten_at:'2026-01-01T00:00:00.000Z'});
+ const result=await h.api.GET(request('/api/social?author=Mother&before='+encodeURIComponent(token)));
+ assert.equal(result.status,200);
+ assert.equal(result.headers.get('cache-control'),'private, no-store');
+ assert.equal(h.calls.auth,0);
+ assert.deepEqual(h.calls.rpc.map(call=>call.name),['read_profile_cards']);
  assert.equal(h.calls.rpc[0].args.p_author_handle,'Mother');
+ assert.equal(h.calls.rpc[0].args.p_before_id,post);
 });
 
 test('camera reads only its own default audience with no write and no cache',async()=>{
@@ -135,7 +144,9 @@ test('Meals to People and back searches the carried query once per mount without
   const hooks={useState(initial){const i=index++;cells[i]??={value:typeof initial==='function'?initial():initial};return[cells[i].value,value=>{cells[i].value=typeof value==='function'?value(cells[i].value):value}];},useRef(value){const i=index++;cells[i]??={current:value};return cells[i];},useCallback(fn,deps){const i=index++;if(changed(cells[i]?.deps,deps))cells[i]={value:fn,deps};return cells[i].value;},useEffect(fn,deps){const i=index++;if(changed(cells[i]?.deps,deps)){effects.push(()=>{cells[i]?.cleanup?.();cells[i]={deps,cleanup:fn()}});}}};
   const requireUI=name=>{
    if(name==='react')return hooks;if(name==='react/jsx-runtime')return jsx;
+   if(name==='@/lib/search/client')return{readMealSearch:async q=>{fetches.push('/api/search?q='+encodeURIComponent(q)+'&tz=UTC');return{posts:[{id:post,caption:'Mocha fixture',eaten_at:'2026-12-05T12:00:00Z',items:[],photoUrl:null}],truncated:false};}};
    if(name==='@/lib/nutrition/totals')return nutritionTotals;
+   if(name==='@/lib/nutrition/app-name')return appNames;
    if(name==='@/lib/intake/drink-volume')return drinkVolume;
    if(name==='next-intl')return{useLocale:()=> 'en',useTranslations:namespace=>{if(!translations.has(namespace))translations.set(namespace,key=>namespace+'.'+key);return translations.get(namespace)}};
    if(name==='next/navigation')return{useRouter:()=>({push(){}})};
@@ -170,7 +181,7 @@ test('Meals to People and back searches the carried query once per mount without
 
 test('per-meal audience survives refresh and clears a failed-save notice on close and reopen',async()=>{
  const messages=JSON.parse(readFileSync(new URL('../messages/en.json',import.meta.url),'utf8')).social,parent=ts.createSourceFile('PostDetail.tsx',readFileSync(new URL('../src/components/PostDetail.tsx',import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let keyed=false,count=0;
- function inspect(n){if(ts.isJsxSelfClosingElement(n)&&n.tagName.getText(parent)==='MealVisibilityControl'){count++;const key=n.attributes.properties.find(p=>ts.isJsxAttribute(p)&&p.name.text==='key');keyed=!!key&&key.initializer.expression.getText(parent).includes('visibility');}ts.forEachChild(n,inspect);}inspect(parent);assert.equal(count,1);
+ function inspect(n){if(ts.isJsxSelfClosingElement(n)&&n.tagName.getText(parent)==='MealVisibilityControl'){count++;const key=n.attributes.properties.find(p=>ts.isJsxAttribute(p)&&p.name.text==='key');const visibilityReference=n=>ts.isIdentifier(n)&&n.text==='visibility'||ts.forEachChild(n,visibilityReference);keyed=!!key&&!!visibilityReference(key.initializer.expression);}ts.forEachChild(n,inspect);}inspect(parent);assert.equal(count,1);
  const h=load('src/app/api/posts/[id]/visibility/route.ts'),exports={},pending=[];let rejectSave=false,cells=[],index=0,rendering=false,again=false,lastKey,refreshes=0;
  const state=initial=>{const i=index++;if(!(i in cells))cells[i]=typeof initial==='function'?initial():initial;return[cells[i],v=>{cells[i]=typeof v==='function'?v(cells[i]):v;if(rendering)again=true}];};
  const source=readFileSync(new URL('../src/components/social/MealVisibilityControl.tsx',import.meta.url),'utf8');vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,fetch:(_url,init={})=>{if(rejectSave&&init.method==='PATCH'){rejectSave=false;return Promise.resolve(new Response('',{status:500}));}const p=init.method==='PATCH'?h.api.PATCH(request('/api/posts/'+post+'/visibility','PATCH',JSON.parse(init.body)),{params:Promise.resolve({id:post})}):h.api.GET(request('/api/posts/'+post+'/visibility'),{params:Promise.resolve({id:post})});pending.push(p);return p},require(name){if(name==='@/lib/sharing/audience')return audienceModule;if(name==='@/lib/cancellation')return cancellationModule;if(name==='react')return{useState:state,useRef:value=>state({current:value})[0],useEffect(){},useSyncExternalStore:()=>true};if(name==='next/navigation')return{useRouter:()=>({refresh(){refreshes++}})};if(name==='next-intl')return{useTranslations:namespace=>key=>namespace==='post.share'?JSON.parse(readFileSync(new URL('../messages/en.json',import.meta.url),'utf8')).post.share[key]:messages[key]};if(name==='react/jsx-runtime')return{Fragment:'Fragment',jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})};if(name==='./AudienceSheet')return{default:'AudienceSheet',AudienceIcon:'AudienceIcon'};if(name==='@/components/ui/Icon')return{Icon:'Icon'};throw Error(name)}});

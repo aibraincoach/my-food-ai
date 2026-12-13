@@ -14,7 +14,7 @@ async function resolveFixture({foods=[],closest=null,estimate=null,approximate=t
   if(url.origin==='https://trace.invalid'){records.push(body);return new Response(null,{status:201});}
   assert.equal(url.port,'1','no USDA or live model calls');
   const schema=body.text.format.name;schemas.push(schema);
-  const value=schema==='search_query'?{id:null,query:null,query_food:null,reason:'No exact match'}:schema==='closest_food'?{id:closest,reason:'Different kind of food'}:estimate;
+  const value=schema==='search_query'?{id:null,query:null,query_food:null,reason:'No exact match'}:schema==='closest_food'?{id:closest,reason:'Different kind of food',main_components:['food']}:estimate;
   assert.ok(value,'unexpected estimation call');
   return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(value)}]}]});
  };
@@ -35,7 +35,8 @@ test('one-search rejection enters closest matching and retains the selected gene
 test('non-food and unusable estimate outcomes have distinct durable reasons',async()=>{
  const base={food:false,drink:'not a drink',caffeine_mg:null,basis:'not food',calories:null,protein_g:null,carbs_g:null,fat_g:null,fibre_g:null,sugar_g:null,sodium_mg:null};
  for(const [estimate,code] of [[base,'not_food'],[{...base,food:true},'no_estimate']]){
-  const {result}=await resolveFixture({estimate});
+  const {result,schemas}=await resolveFixture({estimate});
+  assert.deepEqual(schemas,['search_query','search_query',...Array(estimate.food?2:1).fill('nutrition_estimate')]);
   assert.equal(result.food,null);assert.equal(result.unavailable.code,code);assert.ok(result.unavailable.detail);
  }
  const {result,schemas}=await resolveFixture({approximate:false});

@@ -23,7 +23,6 @@ Most files in this folder are run by `package.json`, by a test or by another scr
 | `real-food-match-smoke.mjs` | Paid check of USDA matching with the real model | As above |
 | `real-correction-smoke.mjs` | Paid check of the correction answer's shape | As above |
 | `real-remainder-smoke.mjs` | Paid check of the leftovers step | As above |
-| `real-same-meal-smoke.mjs` | Paid check of the earlier-meal reuse decision | As above |
 | `real-vision-quality-smoke.mjs` | Paid check on the ten licensed photos | As above |
 
 The paid checks call the real model with the key in `.env.local`. Run one only when a change touches the step it checks.

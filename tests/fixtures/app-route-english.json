@@ -1312,35 +1312,35 @@
     },
     {
       "file": "src/app/api/posts/[id]/media/route.ts",
-      "site": 12,
+      "site": 15,
       "english": [
         "The photo could not be removed."
       ]
     },
     {
       "file": "src/app/api/posts/[id]/media/route.ts",
-      "site": 15,
+      "site": 18,
       "english": [
         "Sign in required."
       ]
     },
     {
       "file": "src/app/api/posts/[id]/media/route.ts",
-      "site": 17,
+      "site": 20,
       "english": [
         "Choose a leftovers photo to unmark."
       ]
     },
     {
       "file": "src/app/api/posts/[id]/media/route.ts",
-      "site": 18,
+      "site": 21,
       "english": [
         "The photo could not be read."
       ]
     },
     {
       "file": "src/app/api/posts/[id]/media/route.ts",
-      "site": 20,
+      "site": 23,
       "english": [
         "Wait for this meal to be ready.",
         "The photo could not be unmarked."

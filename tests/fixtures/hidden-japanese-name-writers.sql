@@ -68,6 +68,7 @@ begin
     elsif kind='photo' then
      if structured then perform public.persist_photo_correction(f.post_id,j,array[f.item_id],items,message,null);else perform public.persist_photo_correction(f.post_id,j,array[f.item_id],items,'Fixture summary'::text,null);end if;
     elsif kind='remainder' then
+     items:=jsonb_set(items,'{0,leftovers_snapshot}','true'::jsonb);
      insert into post_media(post_id,storage_path,kind,not_eaten,position)values(f.post_id,f.owner_id||'/'||f.post_id||'/1.jpg','photo',true,1)returning id into photo;
      update jobs set payload=payload||jsonb_build_object('remainder_photo_id',photo)where id=j;
      if structured then perform public.apply_post_remainder(f.post_id,j,photo,array[f.item_id],items,message);else perform public.apply_post_remainder(f.post_id,j,photo,array[f.item_id],items,'Fixture summary'::text);end if;

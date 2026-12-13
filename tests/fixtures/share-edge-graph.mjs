@@ -34,8 +34,11 @@ export function sharingGraph({runtime='Edge',environment={},failure=null,rpcStat
  const read=load('src/lib/sharing/link-read.ts',{'server-only':{},'@/lib/cancellation':cancellation,'@/lib/supabase/admin':admin,'./capability':capability,'./diagnostics':diagnostics});
  const forbidden=()=>{throw Error('Capability middleware must not construct Auth or read account data');};
  const sharedReturn=load('src/lib/auth/shared-return.ts',{});
+ const middlewarePrivileged={admin:0,audit:0};
  const middleware=load('src/middleware.ts',{
   '@/lib/auth/shared-return':sharedReturn,
+  '@/lib/supabase/admin':{createAdminClient:()=>{middlewarePrivileged.admin++;throw Error('Capability middleware must not construct an admin audit client');}},
+  '@/lib/admin/page-audit':{ADMIN_OPEN_HEADER:'x-mfa-admin-open',auditAdminPage:()=>{middlewarePrivileged.audit++;throw Error('Capability middleware must not audit an admin view');}},
   '@/lib/cancellation':cancellation,'@/lib/sharing/link-read':read,'@/lib/sharing/capability':capability,
   '@/lib/auth/person-status':{personStatusResponse:forbidden},
   '@/i18n/locales':{isLocale:()=>false},'@/lib/auth/verified-cookie':{verifiedUserCookie:forbidden},
@@ -49,7 +52,7 @@ export function sharingGraph({runtime='Edge',environment={},failure=null,rpcStat
  },{Headers:globalThis.Headers});
  return{logs,calls,env,crypt,capability,diagnostics,
   request:(headers={},host='https://synthetic-app.invalid')=>new NextRequest(host+'/s/'+fixtureSecret,{headers}),
-  run(request){return middleware.middleware(request);},
+  async run(request){const result=await middleware.middleware(request);if(middlewarePrivileged.admin||middlewarePrivileged.audit)throw Error('Unexpected middleware admin/audit call');return result;},
   dispose(){for(const timer of timers)clearTimeout(timer);timers.clear();},
  };
 }

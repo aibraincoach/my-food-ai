@@ -77,8 +77,8 @@ for (const failure of ['read', 'write', 'throw', 'collision']) test(`verified si
   if (failure === 'read') assert.equal(fixture.writes.length, 0);
   else assert.equal(fixture.writes.length, 1);
 });
-test('signup success still reaches first meal and an unverified session cannot provision a profile', async () => {
-  await assert.rejects(actions(null).run(), error => error.url === '/first-meal');
+test('new verified signup reaches follow onboarding and an unverified session cannot provision a profile', async () => {
+  await assert.rejects(actions(null).run(), error => error.url === '/follow-people');
   const mismatch = actions(null, {verified: {id: 'different'}});
   assert.equal((await mismatch.run()).error, 'signupFailure');
   assert.equal(mismatch.adminCalls.length, 0);
@@ -120,7 +120,7 @@ for (const failure of ['read', 'write', 'throw', 'collision']) test(`callback pr
 });
 for (const existing of [false, true]) test(`callback profile success keeps planned destination, existing=${existing}`, async () => {
   const response = await callback({existing}).run();
-  assert.equal(new URL(response.headers.get('location')).pathname, existing ? '/' : '/first-meal');
+  assert.equal(new URL(response.headers.get('location')).pathname, existing ? '/' : '/follow-people');
   assert.equal(response.cookies.get('synthetic-session')?.value, 'fixture');
 });
 for (const shape of [{verified: null}, {identityError: {message: 'PRIVATE'}}]) test('unverified callback identity never enters signed-in profile recovery', async () => {

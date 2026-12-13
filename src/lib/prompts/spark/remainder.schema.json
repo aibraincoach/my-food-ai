@@ -2,9 +2,18 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "items"
+    "matches_meal",
+    "clear_photo",
+    "items",
+    "photo_safety"
   ],
   "properties": {
+    "matches_meal": {
+      "type": "boolean"
+    },
+    "clear_photo": {
+      "type": "boolean"
+    },
     "items": {
       "type": "array",
       "items": {
@@ -44,6 +53,17 @@
           "unit"
         ]
       }
+    },
+    "photo_safety": {
+      "type": "string",
+      "enum": [
+        "none",
+        "sexual",
+        "nudity",
+        "minor_sexual_or_abusive",
+        "violence",
+        "unknown"
+      ]
     }
   }
 }

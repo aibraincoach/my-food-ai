@@ -1,3 +1,6 @@
+import {abortSignals} from '@/lib/cancellation';
+import {requireAdminPageOpen} from '@/lib/admin/page-open';
+import {createAdminClient} from '@/lib/supabase/admin';
 import {getTranslations,getLocale} from 'next-intl/server';
 import {formatNumber} from '@/i18n/format';
 import Link from "next/link";
@@ -15,24 +18,37 @@ export default function PostTrace({ params }: { params: Promise<{ id: string }> 
 
 async function PostTraceContent({ params }: { params: Promise<{ id: string }> }) {
   const { connection } = await import("next/server");
+  await connection();
+  const scope=abortSignals.scope([],8000);
+  try{
   const t=await getTranslations('admin'),locale=await getLocale();
   const number=(value:number|null)=>value===null?'—':formatNumber(locale,value,{useGrouping:false});
-  await connection();
-  const {client} = await requireOwner();
+  scope.signal.throwIfAborted();
+  const {user}=await requireOwner(scope.signal);scope.signal.throwIfAborted();const pageNonce=await requireAdminPageOpen();scope.signal.throwIfAborted();
+  const client=createAdminClient(scope.signal);
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  // Use the admin-select RLS policy through the session client, never a service
-  // read. Page through every call so long correction histories stay visible.
+  // Middleware recorded this view before streaming; repeat the live role check
+  // before the service read. Page through every call for the full history.
   const calls: Call[] = [];
-  for (let offset = 0; ; offset += 100) {
-    const { data, error } = await client.from("model_calls").select("*").eq("post_id", id)
-      .order("started_at").order("id").range(offset, offset + 99);
-    if (error) throw new Error(t('modelCallsLoadFailed'));
+  const pageEnds=new Set<string>();
+  let cursor:{started_at:string;id:string}|null=null;
+  for (;;) {
+    scope.signal.throwIfAborted();
+    const {data,error}=await client.rpc('admin_read_screened_trace',{p_actor:user.id,p_post:id,p_before:cursor?.started_at??null,p_before_id:cursor?.id??null,p_request_nonce:pageNonce});
+    scope.signal.throwIfAborted();
+    if(error)notFound();
+    if (!Array.isArray(data)||data.length>100) throw new Error(t('modelCallsLoadFailed'));
     calls.push(...data as Call[]);
     if (data.length < 100) break;
+    const last=data.at(-1) as Call;
+    if(!isUuid(last.id)||typeof last.started_at!=='string'||pageEnds.has(last.id))throw new Error(t('modelCallsLoadFailed'));
+    pageEnds.add(last.id);
+    cursor={started_at:last.started_at,id:last.id};
   }
+  scope.signal.throwIfAborted();
   return <main className={`${font.className} mx-auto min-h-dvh w-full max-w-phone bg-surface px-screen-x py-card-gap text-detail text-text`}>
-    <Link href="/admin" className="mb-sheet-top inline-flex min-h-tap items-center text-muted">{t('backToQueue')}</Link>
+    <Link prefetch={false} href="/admin" className="mb-sheet-top inline-flex min-h-tap items-center text-muted">{t('backToQueue')}</Link>
     <h1 className="text-title">{t('modelCalls')}</h1><p className="my-sheet-top break-all text-meta text-muted">{id}</p>
     {calls.length === 0 ? <p>{t('noCalls')}</p> : <ol className="space-y-card-gap">{calls.map((call) => <li key={call.id} className="border-b border-hairline pb-card-gap">
       <h2 className="text-sheet-title">{call.kind==='mext'?t('mextCallKind'):call.kind}</h2><time dateTime={call.started_at} className="text-meta text-muted">{call.started_at}</time>
@@ -45,4 +61,5 @@ async function PostTraceContent({ params }: { params: Promise<{ id: string }> })
       {call.error && <p className="mt-sheet-top">{t('error',{error:call.error})}</p>}
     </li>)}</ol>}
   </main>;
+  }finally{scope.abort();scope.dispose();}
 }

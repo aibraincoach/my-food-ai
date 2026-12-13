@@ -17,7 +17,7 @@ test('new catalog includes prepared-food references and never reads old five-hit
 });
 
 test('target query is explicit on refinement; punctuation is not USDA search syntax',async()=>{
- const queries=[],decisions=[];const food={fdcId:1,description:'Whole prepared food',dataType:'Survey (FNDDS)',foodNutrients:[{nutrientId:1008,value:100}]};
+ const queries=[],decisions=[];const food={fdcId:1,description:'Whole prepared food',dataType:'Survey (FNDDS)',foodNutrients:[{nutrientId:1008,unitName:'KCAL',value:100}]};
  const result=await matchFood('Regional dish (one portion','Other meal food',{search:async q=>{queries.push(q);return queries.length===1?[]:[food]},choose:async(name,caption,foods,retry,currentQuery)=>{decisions.push({name,caption,retry,currentQuery});return retry?{id:1,query:null,reason:'whole dish'}:{id:null,query:'prepared (whole) food',reason:'translated target'}}});
  assert.deepEqual(queries,['Regional dish one portion','prepared whole food']);assert.deepEqual(decisions.map(d=>d.currentQuery),queries);assert.equal(result.food.fdcId,1);assert.equal(result.searches,2);
  assert.equal(foodSearchQuery('fish: (coated) + fried - sauce'),'fish coated fried sauce');
@@ -68,7 +68,7 @@ test('strict generic aliases augment all thirty broad identities and replace nei
 
 test('a third search tries the base food before declaring nutrition unavailable',async()=>{
  const queries=[];
- const steak={fdcId:42,description:'Beef steak, cooked',dataType:'Survey (FNDDS)',foodNutrients:[{nutrientId:1008,value:200}]};
+ const steak={fdcId:42,description:'Beef steak, cooked',dataType:'Survey (FNDDS)',foodNutrients:[{nutrientId:1008,unitName:'KCAL',value:200}]};
  const result=await matchFood('beef tenderloin steak','',{
   search:async query=>{queries.push(query);return query==='beef'?[steak]:[]},
   choose:async(_name,_caption,foods,retry)=>foods.length?{id:42,query:null,query_food:null,reason:'Compatible steak'}:retry?{id:null,query:null,query_food:null,reason:'No compatible refined result'}:{id:null,query:'beef steak',query_food:'beef',reason:'Try a broader reference'},
@@ -80,11 +80,11 @@ test('a third search tries the base food before declaring nutrition unavailable'
 
 
 test('distinct second refinement retains earlier eligible identities and original nutrients',async()=>{
- const original={fdcId:81,description:'Whole dish, NFS',foodNutrients:[{nutrientId:1008,value:180}]};
- const other={fdcId:82,description:'Other dish',foodNutrients:[{nutrientId:1008,value:220}]};
+ const original={fdcId:81,description:'Whole dish, NFS',foodNutrients:[{nutrientId:1008,unitName:'KCAL',value:180}]};
+ const other={fdcId:82,description:'Other dish',foodNutrients:[{nutrientId:1008,unitName:'KCAL',value:220}]};
  const queries=[],remaining=[];
  const result=await matchFood('assembled dish','',{
-  search:async query=>{queries.push(query);return queries.length===1?[original]:queries.length===2?[{...original,foodNutrients:[{nutrientId:1008,value:999}]},other]:[other]},
+  search:async query=>{queries.push(query);return queries.length===1?[original]:queries.length===2?[{...original,foodNutrients:[{nutrientId:1008,unitName:'KCAL',value:999}]},other]:[other]},
   choose:async(_name,_caption,foods,_retry,_query,left)=>{
    remaining.push(left);
    assert.equal(foods[0],original,'a later duplicate cannot replace original reference values');
@@ -112,7 +112,7 @@ test('a first decision that names no base food still yields the bare name for th
 
 
 test('references cannot silently omit a component such as Caesar dressing',async()=>{
- const nutrient={nutrientId:1008,value:150};
+ const nutrient={nutrientId:1008,unitName:'KCAL',value:150};
  const foods=[{fdcId:1,description:'Chicken caesar salad, no dressing',dataType:'Survey (FNDDS)',foodNutrients:[nutrient]},{fdcId:2,description:'Chicken caesar salad, with dressing',dataType:'Survey (FNDDS)',foodNutrients:[nutrient]}];
  const result=await matchFood('Chicken caesar salad','',{
   search:async()=>foods,
@@ -143,7 +143,7 @@ test('multiword excluded components cannot collide on their first adjective',asy
 });
 
 test('candidate matching rejects a missing multiword component despite a different target exclusion',async()=>{
- const nutrient={nutrientId:1008,value:150};
+ const nutrient={nutrientId:1008,unitName:'KCAL',value:150};
  const foods=[{fdcId:1,description:'Salad, no hot peppers',dataType:'Survey (FNDDS)',foodNutrients:[nutrient]},{fdcId:2,description:'Salad, no hot sauce',dataType:'Survey (FNDDS)',foodNutrients:[nutrient]}];
  const result=await matchFood('Salad','without hot sauce',{
   search:async()=>foods,

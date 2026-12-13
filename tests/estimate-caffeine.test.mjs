@@ -11,7 +11,7 @@ const {foodApproximation,approximationLabels,storedEstimateFood}=await import('.
 const {drinksFromItems}=await import('../src/lib/intake/drinks-from-items.ts');
 const {nutritionTableRows}=await import('../src/lib/nutrition/table.ts');
 const {plainConsumed}=await import('../src/lib/pipeline/wording.ts');
-const coffee={food:true,basis:'brewed black coffee',calories:1,protein_g:0.1,carbs_g:0,fat_g:0,fibre_g:0,sugar_g:0,sodium_mg:2,caffeine_mg:40,drink:'coffee'};
+const coffee={food:true,basis:'coffee',calories:1,protein_g:0.1,carbs_g:0,fat_g:0,fibre_g:0,sugar_g:0,sodium_mg:2,caffeine_mg:40,drink:'coffee'};
 let request,modelCalls=0;
 async function withPayload(payload,fn){const original=globalThis.fetch;modelCalls=0;globalThis.fetch=async(input,init)=>{const url=new URL(input);if(url.origin==='https://trace.invalid')return new Response(null,{status:201});assert.equal(url.port,'1');modelCalls++;request=JSON.parse(init.body);return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(payload)}]}],usage:{input_tokens:1,output_tokens:1}});};try{return await fn();}finally{globalThis.fetch=original;}}
 const stored=(name,n,grams)=>({id:'item',name,portion_text:null,portion_grams:grams,food_category:n.foodCategory,source_ref:n.sourceRef,micronutrients:n.micronutrients});
@@ -30,7 +30,7 @@ test('an estimated coffee stores caffeine as nutrient 1057 for the portion and k
  assert.equal(n.calories,1.8);assert.match(n.sourceRef,/^estimate:/);assert.equal(n.foodCategory,'coffee');
  const row=stored('black coffee',n,180);
  assert.deepEqual(foodApproximation(row),{kind:'estimate',basis:coffee.basis});
- assert.match(plainConsumed({calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG},approximationLabels([row])),/Nutrition for black coffee is a model estimate, brewed black coffee\./);
+ assert.match(plainConsumed({calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG},approximationLabels([row])),/Nutrition for black coffee is a model estimate, coffee\./);
  // The drink row and the nutrition table read it exactly as they read a matched record's caffeine.
  assert.deepEqual(drinksFromItems([row]),[{post_item_id:'item',kind:'caffeine',amount:72,ml:null,label:'black coffee',caffeineMg:72,alcoholG:0}]);
  assert.equal(nutritionTableRows([{...row,calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg}],nutritionTranslator('en'),nutrientsTranslator('en'),'en').find(line=>line.name==='Caffeine').value,72);
@@ -38,16 +38,16 @@ test('an estimated coffee stores caffeine as nutrient 1057 for the portion and k
  assert.equal(storedEstimateFood(row).foodNutrients.find(entry=>entry.nutrientId===1057).value,40);
 }));
 
-test('an estimated drink with no caffeine source drops the estimated caffeine',async()=>withPayload({...coffee,basis:'orange juice',calories:45,carbs_g:10,sugar_g:8,caffeine_mg:12,drink:'other drink'},async()=>{
- for(const name of ['orange juice','herbal tea','decaf coffee']){
+test('an estimated drink with no caffeine source drops the estimated caffeine',async()=>{
+ for(const name of ['orange juice','herbal tea','decaf coffee'])await withPayload({...coffee,basis:'orange juice',calories:45,carbs_g:10,sugar_g:8,caffeine_mg:12,drink:'other drink'},async()=>{
   const n=scaleNutrition(await estimateFood(name,''),200);
   assert.equal(n.micronutrients.find(entry=>entry.nutrientId===1057).value,24);
   // Only "herbal tea" and "decaf coffee" are drinks by name without a category; orange juice needs a category.
   const [drink]=drinksFromItems([{...stored(name,n,200),portion_text:'200 ml',food_category:name==='orange juice'?'citrus juice':null}]);
   assert.equal(drink.caffeineMg,0,name);assert.equal(drink.kind,'water',name);
   assert.equal(nutritionTableRows([{...stored(name,n,200),food_category:name==='orange juice'?'citrus juice':null,calories:1,protein_g:0,carbs_g:0,fat_g:0,fibre_g:0,sugar_g:0,sodium_mg:0}],nutritionTranslator('en'),nutrientsTranslator('en'),'en').some(line=>line.name==='Caffeine'),false,name);
- }
-}));
+ });
+});
 
 test('coffee and tea estimates reject missing, null or invalid caffeine exactly once',async()=>{
  for(const drink of ['coffee','tea'])for(const caffeine_mg of [null,undefined,-1,401,5000,'40',Number.NaN]){

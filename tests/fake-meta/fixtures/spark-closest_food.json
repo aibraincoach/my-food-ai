@@ -7,7 +7,7 @@
       "content": [
         {
           "type": "output_text",
-          "text": "{\"id\":null,\"reason\":\"Scripted offline fixture: no close generic reference selected.\"}"
+          "text": "{\"id\":null,\"reason\":\"Scripted offline fixture: no close generic reference selected.\",\"main_components\":[]}"
         }
       ]
     }

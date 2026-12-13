@@ -196,7 +196,7 @@
           "totalMl": 1250,
           "drinksMl": 1000,
           "foodMl": 250,
-          "alcoholG": 0
+          "alcoholG": null
         }
       },
       "expected": {

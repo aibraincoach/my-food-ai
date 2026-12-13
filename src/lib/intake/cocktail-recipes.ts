@@ -34,8 +34,10 @@ export function cocktailFromCaption(caption:string|null|undefined,hasPhotos=fals
  const recipe=COCKTAIL_RECIPES.find(r=>[r.name,r.ja,...r.aliases].some(alias=>normalizeRecipeCaption(alias)===key));
  if(recipe)return{kind:'recipe',recipe};
  // Unknown knowledge must never discard foods visible in a photo or a mixed caption.
- if(hasPhotos||key.length>60)return null;
- const foodOrMeal=/\b(?:fruit|shrimp|prawn|seafood|crab|lobster|sauce|sausages?|steak|bread|dinner|lunch|breakfast|meal|salad|and|with|or|plus)\b|フルーツ|シーフード|果物|果実|エビ|海老|サラダ|ソース|ソーセージ|食事|夕食|朝食|昼食|料理|ステーキ|パン|ゴハン|ご飯|ト|ヤ|付き|添え/iu;
+ // Read conjunctions before hiragana normalization; katakana ト/ヤ can be part of a drink name.
+ const joinedJapanese=/\S\s*[とや]\s*\S/u.test(caption.normalize('NFKC'));
+ if(hasPhotos||key.length>60||joinedJapanese)return null;
+ const foodOrMeal=/\b(?:fruit|shrimp|prawn|seafood|crab|lobster|sauce|sausages?|steak|bread|dinner|lunch|breakfast|meal|salad|and|with|or|plus)\b|フルーツ|シーフード|果物|果実|エビ|海老|サラダ|ソース|ソーセージ|食事|夕食|朝食|昼食|料理|ステーキ|パン|ゴハン|ご飯|付き|添え/iu;
  const shortName=/^(?:[\p{L}\p{M}][\p{L}\p{M}'’ -]{0,38}) cocktail$/u.test(key)&&key.split(' ').length<=4;
  const japaneseName=/^[\p{Script=Han}\p{Script=Katakana}ー々の]{1,12}カクテル$/u.test(key);
  if(!foodOrMeal.test(key)&&(shortName||japaneseName))return{kind:'unknown',name:caption.trim().slice(0,120)};

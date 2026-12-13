@@ -1,5 +1,7 @@
 import {personStatusResponse} from '@/lib/auth/person-status';
 import {sharedReturnTo,withSharedReturn} from '@/lib/auth/shared-return';
+import {createAdminClient} from '@/lib/supabase/admin';
+import {auditAdminPage,ADMIN_OPEN_HEADER} from '@/lib/admin/page-audit';
 import {abortSignals} from '@/lib/cancellation';
 import {readLinkMeal} from '@/lib/sharing/link-read';
 import {LINK_HEADERS,linkFailure,shareSecretHash} from '@/lib/sharing/capability';
@@ -16,6 +18,7 @@ import { sessionCookieBridge } from "@/lib/auth/session-cookies";
 const PROTECTED = ["/first-meal", "/", "/search", "/days", "/profile", "/posts", "/social", "/notifications", "/people"];
 
 export async function middleware(request: NextRequest) {
+  request.headers.delete(ADMIN_OPEN_HEADER);
   if(request.method==='GET'&&request.nextUrl.searchParams.has('s')){
     const {attributionLanding}=await import('@/lib/sharing/attribution-landing');
     const landing=await attributionLanding(request);if(landing)return landing;
@@ -23,6 +26,12 @@ export async function middleware(request: NextRequest) {
   request.headers.delete(VERIFIED_USER_HEADER);
   request.headers.delete('x-mfa-shell-locale');
   request.headers.delete('x-mfa-link-checked');
+  if(request.nextUrl.pathname==='/api'){
+    const {wantsPlainReference}=await import('@/lib/agents/reference');
+    const forwarded=new Headers(request.headers);forwarded.set('x-mfa-app-path','/api');
+    if(wantsPlainReference(request.headers.get('accept'))){const target=request.nextUrl.clone();target.pathname='/api.txt';target.search='';const response=NextResponse.rewrite(target,{request:{headers:forwarded}});response.headers.set('Vary','Accept');return response;}
+    const response=NextResponse.next({request:{headers:forwarded}});response.headers.set('Vary','Accept');return response;
+  }
   const capability=request.nextUrl.pathname.match(/^\/s\/([^/]+)\/?$/);
   if(capability){
     const secret=capability[1],read=await readLinkMeal(request,secret);
@@ -72,10 +81,12 @@ export async function middleware(request: NextRequest) {
       if (error) throw error;
       profile = data;
     } catch {
+      if(pathname==='/admin'||pathname.startsWith('/admin/'))return adminNotFoundResponse(session.response);
       return session.apply(new NextResponse("Your account could not be loaded. Try again.", {
         status: 503, headers: {"Cache-Control": "private, no-store", "Content-Type": "text/plain; charset=utf-8"},
       }));
     }
+    if(!profile&&(pathname==="/admin"||pathname.startsWith("/admin/")))return adminNotFoundResponse(session.response);
     if (!profile && pathname !== "/choose-handle") {
       return session.apply(NextResponse.redirect(new URL(withSharedReturn("/choose-handle",request.nextUrl.searchParams.get("returnTo")??pathname), request.url)));
     }
@@ -92,6 +103,19 @@ export async function middleware(request: NextRequest) {
       async () => ({data: profile, error: null}),
     );
     if(!allowed)return adminNotFoundResponse(session.response);
+    const scope=abortSignals.scope([request.signal],8000);
+    try{
+      const personLook=/^\/admin\/people\/[^/]+(?:\/feed)?\/?$/.test(pathname);
+      if(personLook&&request.headers.get('Next-Router-Prefetch'))return adminNotFoundResponse(session.response);
+      const openNonce=crypto.randomUUID();
+      if(!await auditAdminPage(userId!,pathname,args=>Promise.resolve(createAdminClient(scope.signal).rpc('admin_record_open',args)),openNonce))return adminNotFoundResponse(session.response);
+      // Bind only the freshly audited request; never forward a caller's nonce.
+      request.headers.set(ADMIN_OPEN_HEADER,openNonce);
+      session.refreshRequestHeaders();
+    }finally{scope.abort();scope.dispose();}
+    session.response.headers.set('Cache-Control','private, no-store');
+    session.response.headers.set('X-Robots-Tag','noindex, nofollow');
+    session.response.headers.set('Content-Security-Policy',"frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'");
   }
   // Public shared-meal documents need a real 404 before the streaming layout.
   // Do not expose any other social route or owner editing route anonymously.
@@ -117,7 +141,14 @@ export async function middleware(request: NextRequest) {
     if(isLocale(publicLocale))response.cookies.set('lang',publicLocale,{path:'/',sameSite:'lax',secure:request.nextUrl.protocol==='https:'});
     return session.apply(response);
   }
-  if (!userId && PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
+  // Before anonymous admission is released, the existing first-meal CTA joins
+  // through signup. Keep verified signed-in users on the capture route.
+  if(!userId&&pathname==='/first-meal'){
+    return session.apply(NextResponse.redirect(new URL(withSharedReturn('/sign-up',pathname),request.url)));
+  }
+  const personPath=pathname.match(/^\/people\/([^/]+)(?:\/([^/]+))?\/?$/);
+  const publicPersonPath=Boolean(personPath&&!personPath[2]);
+  if (!userId && !publicPersonPath && PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
     const welcome=new URL(withSharedReturn("/welcome",pathname),request.url);
     if(isLocale(publicLocale))welcome.searchParams.set('lang',publicLocale);
     return session.apply(NextResponse.redirect(welcome));
@@ -126,8 +157,7 @@ export async function middleware(request: NextRequest) {
   // the existing screen without throwing beneath a streaming boundary.
   // Resolve people before the layout can stream a successful HTTP status.
   // The page still reads its projection; no handle alias or redirect is added.
-  const personPath=pathname.match(/^\/people\/([^/]+)(?:\/[^/]+)?\/?$/);
-  if(userId&&personPath){
+  if(personPath&&(userId||publicPersonPath)){
     // The lookup has one bounded deadline; local screen rendering needs no fetch.
     const personBudget=abortSignals.scope([],8000);
     const personFailure=(status:404|503)=>personStatusResponse(request,status,session.apply);
@@ -135,7 +165,8 @@ export async function middleware(request: NextRequest) {
       let handle:string;
       try{handle=decodeURIComponent(personPath[1]);}catch{return await personFailure(404);}
       try{
-        const {data,error}=await supabase.rpc('social_person',{p_handle:handle}).abortSignal(personBudget.signal);
+        const joined=Boolean(userId&&claimsData?.claims?.is_anonymous!==true);
+        const {data,error}=await supabase.rpc(joined?'social_person':'read_public_profile_person',{p_handle:handle}).abortSignal(personBudget.signal);
         if(error||!Array.isArray(data)||data.length>1||data.some(person=>!person||typeof person.handle!=='string'))throw Error('Invalid person response');
         if(data.length===0)return await personFailure(404);
         session.response.headers.set('Cache-Control','private, no-store');
@@ -167,5 +198,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/privacy", "/terms", "/s/:secret", "/first-meal", "/shell", "/welcome", "/sign-in", "/sign-up", "/reset-password", "/new-password", "/", "/search/:path*", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/notifications/:path*", "/people/:path*", "/status/:path*", "/admin/:path*", "/choose-handle"],
+  matcher: ["/api", "/privacy", "/terms", "/s/:secret", "/first-meal", "/shell", "/welcome", "/sign-in", "/sign-up", "/reset-password", "/new-password", "/", "/search/:path*", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/notifications/:path*", "/people/:path*", "/status/:path*", "/admin/:path*", "/choose-handle"],
 };

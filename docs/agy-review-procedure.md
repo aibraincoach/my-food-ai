@@ -1,6 +1,6 @@
 # AGY review (My Food AI)
 
-Policy: `REVIEW_POLICY.md`. Skill: `skills/agy-review/SKILL.md`. Tooling from burn-centre-translator (`scripts/review/agy-review.mjs`).
+Required review: [Perplexity](../REVIEW_POLICY.md). Skill: `skills/agy-review/SKILL.md`. Tooling from burn-centre-translator (`scripts/review/agy-review.mjs`).
 
 AGY's shell tools clip long diff output; this repo delivers patches as on-disk parts for `view_file` only.
 

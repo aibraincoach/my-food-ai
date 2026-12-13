@@ -1,3 +1,5 @@
+import {energyFits} from './nutrients';
+import {UNIVERSAL_DENSITY_CEILING,preparedEstimateRefusal} from './prepared-reference';
 import {resolutionBudgetError} from "./resolution-budget";
 import type { FdcFood } from "./client";
 import { createResponse, MetaApiError } from "@/lib/meta/client";
@@ -17,13 +19,14 @@ const DRINK_CATEGORY: Record<string, string> = { coffee: "coffee", tea: "tea", "
 const nutrient = (nutrientId: number, nutrientName: string, unitName: string, value: number | null) => value === null ? [] : [{ nutrientId, nutrientName, unitName, value }];
 const within = (value: number | null, max: number) => value === null || (Number.isFinite(value) && value >= 0 && value <= max);
 
-export async function estimateFood(name: string, caption: string, signal?: AbortSignal): Promise<FdcFood | null> {
+export async function estimateFood(name: string, caption: string, signal?: AbortSignal,portionText?:string|null): Promise<FdcFood | null> {
   return recordCall("fdc", { event: "food_estimate", name }, async () => {
+    for(let estimateAttempt=0;estimateAttempt<2;estimateAttempt++){
     let result: Awaited<ReturnType<typeof createResponse>> | undefined;
     for (const maxOutputTokens of OUTPUT_TOKENS) {
       if (signal?.aborted) throw resolutionBudgetError();
       result = await createResponse({ model: "muse-spark-1.3", reasoning: { effort: "low" }, instructions: ESTIMATE_INSTRUCTIONS,
-        input: [{ role: "user", content: [{ type: "input_text", text: JSON.stringify({ name, caption }) }] }],
+        input: [{ role: "user", content: [{ type: "input_text", text: JSON.stringify({ name, caption,...(estimateAttempt?{rejected_reason:"The previous estimate had implausible energy. Return nutrition for the requested food as eaten, using a typical, plausible energy value."}:{}) }) }] }],
         text: { format: { type: "json_schema", name: "nutrition_estimate", strict: true, schema: SCHEMA } },
         max_output_tokens: maxOutputTokens }, { signal });
       if (result.status !== "incomplete" || result.refusal) break;
@@ -36,8 +39,16 @@ export async function estimateFood(name: string, caption: string, signal?: Abort
     if (typeof parsed.drink !== "string" || !DRINK_KINDS.includes(parsed.drink)) throw new MetaApiError(502, "Nutrition estimate was invalid.");
     if (!parsed.food) return null;
     // A food answer without usable numbers is a provider failure, not a non-food.
-    if (parsed.calories === null || parsed.protein_g === null || parsed.carbs_g === null || parsed.fat_g === null || !parsed.basis.trim()) throw Object.assign(new MetaApiError(502, "Nutrition estimate had no usable numbers."), {noEstimate: true});
-    if (![within(parsed.calories, 900), within(parsed.protein_g, 100), within(parsed.carbs_g, 100), within(parsed.fat_g, 100), within(parsed.fibre_g, 100), within(parsed.sugar_g, 100), within(parsed.sodium_mg, 40000)].every(Boolean)) throw new MetaApiError(502, "Nutrition estimate was out of range.");
+    if (parsed.calories === null || parsed.protein_g === null || parsed.carbs_g === null || parsed.fat_g === null || !parsed.basis.trim()) {
+      if(estimateAttempt===0)continue;
+      throw Object.assign(new MetaApiError(502,"Nutrition estimate had no usable numbers."),{noEstimate:true});
+    }
+    const estimateReference:FdcFood={fdcId:0,dataType:'Estimate',description:parsed.basis,foodNutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:parsed.calories}]};
+    if(!energyFits(name,estimateReference)||preparedEstimateRefusal(name,estimateReference,portionText)){
+      if(estimateAttempt===0)continue;
+      throw Object.assign(new MetaApiError(502,'Nutrition estimate had implausible energy.'),{noEstimate:true});
+    }
+    if (![within(parsed.calories, UNIVERSAL_DENSITY_CEILING), within(parsed.protein_g, 100), within(parsed.carbs_g, 100), within(parsed.fat_g, 100), within(parsed.fibre_g, 100), within(parsed.sugar_g, 100), within(parsed.sodium_mg, 40000)].every(Boolean)) throw new MetaApiError(502, "Nutrition estimate was out of range.");
     if ((parsed.drink === 'coffee' || parsed.drink === 'tea') &&
         (typeof parsed.caffeine_mg !== 'number' || !Number.isFinite(parsed.caffeine_mg) || parsed.caffeine_mg < 0 || parsed.caffeine_mg > 400)) {
       throw Object.assign(new MetaApiError(502, 'Nutrition estimate had no usable caffeine figure.'),
@@ -52,5 +63,7 @@ export async function estimateFood(name: string, caption: string, signal?: Abort
       foodNutrients: [...nutrient(1008, "Energy", "KCAL", parsed.calories), ...nutrient(1003, "Protein", "G", parsed.protein_g), ...nutrient(1005, "Carbohydrate, by difference", "G", parsed.carbs_g), ...nutrient(1004, "Total lipid (fat)", "G", parsed.fat_g), ...nutrient(1079, "Fiber, total dietary", "G", parsed.fibre_g), ...nutrient(2000, "Sugars, total including NLEA", "G", parsed.sugar_g), ...nutrient(1093, "Sodium, Na", "MG", parsed.sodium_mg), ...nutrient(1057, "Caffeine", "MG", caffeine)],
       approximation: { kind: "estimate", basis },
     };
+    }
+    throw Object.assign(new MetaApiError(502,"Nutrition estimate had no usable numbers."),{noEstimate:true});
   }, food => ({ text: { source: food ? "estimate" : "unavailable", basis: food?.approximation?.basis ?? null }, fdcId: null }));
 }

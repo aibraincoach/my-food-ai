@@ -8,7 +8,6 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{source: '/:path*', headers: [{key: 'x-app-commit', value: appCommit}]}];
   },
-  outputFileTracingIncludes: {'/agents/guide':['./docs/agents.md','./docs/agents.ja.md'],'/agents/guide.md':['./docs/agents.md']},
   // Status rewrites need the original RSC headers/key, including an empty key.
   // Normalizing before middleware hides them and can turn the rewrite into a redirect.
   skipProxyUrlNormalize: true,

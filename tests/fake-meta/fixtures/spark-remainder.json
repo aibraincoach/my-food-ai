@@ -88,7 +88,7 @@
       "content": [
         {
           "type": "output_text",
-          "text": "{\"items\": [{\"index\": 0, \"remaining_count\": 2, \"remaining_grams\": 80, \"total_count\": 2, \"unit\": \"puddings\"}, {\"index\": 1, \"remaining_count\": 8, \"remaining_grams\": 180, \"total_count\": 8, \"unit\": \"slices\"}, {\"index\": 2, \"remaining_count\": null, \"remaining_grams\": 80, \"total_count\": null, \"unit\": null}, {\"index\": 3, \"remaining_count\": null, \"remaining_grams\": 60, \"total_count\": null, \"unit\": null}]}",
+          "text": "{\"items\": [{\"index\": 0, \"remaining_count\": 2, \"remaining_grams\": 80, \"total_count\": 2, \"unit\": \"puddings\"}, {\"index\": 1, \"remaining_count\": 8, \"remaining_grams\": 180, \"total_count\": 8, \"unit\": \"slices\"}, {\"index\": 2, \"remaining_count\": null, \"remaining_grams\": 75, \"total_count\": null, \"unit\": null}, {\"index\": 3, \"remaining_count\": null, \"remaining_grams\": 60, \"total_count\": null, \"unit\": null}], \"matches_meal\": true, \"clear_photo\": true}",
           "annotations": [],
           "logprobs": []
         }

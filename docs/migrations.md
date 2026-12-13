@@ -150,16 +150,22 @@ Specific readbacks:
 | File | Current state | Required order |
 |---|---|---|
 |0053_estimate_reader_rollout.sql|Unapplied: format table, normalizer/trigger and versioned claim overload absent|Apply reviewed preparation before deploying #588; existing readers continue to receive legacy format|
-|0054_unavailable_summary.sql|Unapplied: production still matches0052 function bodies|Previous PM explicitly reserved the scope decision for the owner; no subsequent ruling is recorded. Apply before the matching new-code deployment if retained|
+|0054_unavailable_summary.sql|Unapplied: production still matches0052 function bodies|Historical owner reservation is superseded by RT’s Nov30 PM database authority; PM decides any remaining scope and matching deployment|
 |0055_approximation_once.sql|Unapplied: all4 provenance-bearing nutrition rows currently repeat their labels|Historical reader-first activation; completed as recorded in the closeout above|
 
-The historical activation fenced old claim entrypoints and switched the database format barrier atomically. Packet #1368 A prepares0081 to remove that barrier after confirming compact activation; its apply and application deploy remain held for RT's written database yes and the PM's exact order. The obsolete activation/expansion scripts and write flag are retired. Current rollback restores compact enforcement before reverting the application; it does not expand owner rows. Historical review/audit records remain evidence, not executable runbooks.
-
-These source files/scripts are on the open #588 branch, not deployed main. Its final reviewed head is `223bf70eb7b682a1a06a7d6bdcf33c79b9d36212`. The final combined disposable gate passed45/45; that is not production application evidence. Deployment and migration application need their applicable authorization; this status document supplies none.
+The historical activation fenced old claim entrypoints and switched the database
+format barrier atomically. Any remaining 0081 barrier-removal work and matching
+application deployment are engineering decisions for the PM under RT's Nov 30
+ruling; they do not require RT's personal approval. See
+[engineering decisions](owner-process-rules.md#engineering-decisions). The old
+packet and branch references are historical, not current deployment instructions.
+Confirm current migration state before applying a reviewed rollout. Rollback
+restores compact enforcement before reverting the application; it does not
+expand owner rows. This documentation change applies no migration.
 
 ## Other historical material and data work
 
-`origin/card-best-effort` retains0015_card_best_effort.sql, from closed/unmerged PR133. Its complete_post_without_card function is absent from production and unused by current main. No open PR delivers it. This is abandoned branch material, not a migration backlog. A scan of all locally fetched origin branches found no other new migration filenames outside main except that file and Fleet15's0053–0055; the fresh open-PR inventory likewise finds migration changes only in #588.
+`origin/card-best-effort` retains0015_card_best_effort.sql, from closed/unmerged PR133. Its complete_post_without_card function is absent from production and unused by current main. No open PR delivers it. This is abandoned branch material, not a migration backlog. The branch and open-PR scan recorded here was a historical observation, not a current inventory.
 
 Fleet10's item-drink backfill was run and retained10 unresolved name-query candidates. The same broad read-only query now returns12 ready/nondeleted current items without an item-linked intake. Coffee/tea/cola-like names are not a drink classifier; existing sheet drinks and foods can match. This is unresolved classification/reconciliation work, not proof of12 missing drink records and not an unapplied schema migration. No backfill was rerun.
 
@@ -300,3 +306,43 @@ PR1392 uses provisional 0107_structured_current_publication.sql after main 0105 
 ## Dec 9 current-main shipment
 
 Migration 0112_profile_display_names.sql is the canonical schema. Apply and read back before app deployment. The matching supabase/rollbacks/0112_profile_display_names.sql restores discovery RPCs and disables the setter while preserving entered names, normalization and constraints. Deploy the compatible old app before rollback. Native rollback tests retain name/ACL/body-drift guards. Historical 0107 assignments are superseded.
+
+## 0137 photo screening — local candidate, not applied to production
+
+Apply `0137_photo_screening.sql` after 0136 and before deploying the matching
+screening app. It adds no historical scan or backfill. New or replaced photo
+media start pending; the matching worker records the generation and digest of
+the exact model-input bytes. Missing answers or digests retain the outside hold.
+Existing photos without a screening row keep their previous access contract.
+
+The migration replaces the current social/public/share/admin read functions and
+adds private screening, inspection-receipt and decision-audit tables. Photo
+responses revalidate current access and render the exact checked original bytes;
+screened responses bypass unbound path caches. Owner release/remove requires an
+original-response receipt for the current generation and commits its audit with
+the decision. Non-owner admins have no screening bypass. The owner review-list
+screen and decision controls are not part of this backend change.
+
+Before production apply, use the PM's migration route: snapshot the replaced
+function bodies, ACLs and relevant trigger definitions; verify the migration
+owner can create the Storage metadata triggers; apply with the file's bounded
+lock/statement timeouts; read back the definitions, private grants and triggers.
+Do not rewrite or inspect historical photos as part of rollout. Local Storage
+metadata-event tests do not establish hosted byte/metadata commit atomicity;
+served screened originals are independently bound to their inspected digest.
+
+For rollback, retain the screening schema, holds and decision audit and deploy
+only an app version compatible with those gates. There is no destructive down
+script in this PR. A later schema removal needs its own reviewed restore plan:
+retire dependent app/worker callers, restore the snapshotted reader definitions
+and ACLs, then retire the new admission/Storage triggers and functions in
+reverse dependency order. Preserve screening and decision evidence rather than
+dropping it or treating held photos as previously approved.
+
+## 0139 rebuild mask retirement
+
+Coordinate `0139_rebuild_mask_retirement.sql` with the matching worker. The migration records old mask paths when a rebuild is queued and enqueues cleanup when a committed rebuild finishes or an attempt becomes terminal. The worker checks all committed item rows and stored analysis-base rows before deleting an exact mask path.
+
+Before applying the migration, stop new claims by the previous worker and let its in-flight jobs finish. Keep claims paused while applying and verifying 0139 and deploying the matching worker. Resume claims once only the matching worker can claim jobs and the reference-check function is available. Previous workers require a legacy `paths` array, which retirement jobs can omit. The matching worker can also call the new reference-check function while handling a legacy removed-photo job.
+
+For rollback, disable both retirement triggers and drain queued retirement jobs with the compatible worker before restoring the previous worker. Retain the reference-check function until all callers have stopped. Existing media writes and photo reads do not require a data rollback.

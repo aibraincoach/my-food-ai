@@ -5,12 +5,17 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {effectiveFunctions} from './sql-functions.mjs';
-import {writerPlan,repairCopyPlan,savedSerializationPlan} from '../../scripts/lib/hidden-name-writers.mjs';
+import {writerPlan,repairCopyPlan,savedSerializationPlan,hiddenNameBaseFunctions} from '../../scripts/lib/hidden-name-writers.mjs';
 export function currentEffectiveFunctions(dir){
- const functions=effectiveFunctions(dir,file=>file.includes('/0125_')?'':readFileSync(file,'utf8'));
- const plans=[...writerPlan(functions),repairCopyPlan(functions),savedSerializationPlan(functions)];
- for(const plan of plans){const signature=plan.signature.replace(/^public\./,'');functions.set(signature,{...functions.get(signature),body:plan.after});}
- return functions;
+ const base=hiddenNameBaseFunctions(dir);
+ const plans=[...writerPlan(base),repairCopyPlan(base),savedSerializationPlan(base)];
+ // Project dynamic 0125 replacements at their historical replay position.
+ // Later literal migrations retain authority over the final body.
+ return effectiveFunctions(dir,file=>{
+  const text=readFileSync(file,'utf8');
+  if(!file.endsWith('/0125_hidden_japanese_retrieval_name.sql'))return text;
+  return text+'\n'+plans.map(plan=>{const row=base.get(plan.signature.replace(/^public\./,''));assert.ok(row&&row.sql.includes(row.body),'0125 source definition must exist');return row.sql.replace(row.body,()=>plan.after);}).join('\n');
+ });
 }
 const literal=value=>"'"+value.replaceAll("'","''")+"'";
 const ident=value=>'"'+value.replaceAll('"','""')+'"';
