@@ -10,15 +10,23 @@ export function sittingWindow(eatenAt: string): {from: string; to: string} | nul
 }
 
 function words(food: string): string[] {
-  return (food.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
-    .map(word => word.replace(/(?:es|s)$/, ''));
+  return food.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 }
 
-// The option must occur as a complete word sequence, never inside another food.
+function singularForms(word: string): string[] {
+  const forms = [word];
+  if (word.length >= 4 && word.endsWith('s') && !/(?:ss|us)$/.test(word)) forms.push(word.slice(0, -1));
+  if (/(?:s|x|z|ch|sh|o)es$/.test(word)) forms.push(word.slice(0, -2));
+  if (word.length >= 5 && word.endsWith('ies')) forms.push(word.slice(0, -3) + 'y');
+  return forms;
+}
+
 export function foodWordsMatch(food: string, other: string): boolean {
   const wanted = words(food), available = words(other);
-  return wanted.length > 0 && wanted.every(Boolean) && available.some((_, start) =>
-    wanted.every((word, offset) => word === available[start + offset]));
+  return wanted.length > 0 && wanted.length === available.length && wanted.every((word, index) => {
+    const forms = singularForms(available[index]);
+    return singularForms(word).some(form => forms.includes(form));
+  });
 }
 
 export function filterSittingQuestion(
