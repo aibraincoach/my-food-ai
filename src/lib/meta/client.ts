@@ -1,3 +1,4 @@
+import {commentVerdict} from '@/lib/moderation/comment-safety';
 import {beforeModelRequest} from '@/lib/limits/model-budget';
 import {abortSignals} from '@/lib/cancellation';
 import { recordCall, type CallKind } from "@/lib/trace/record";
@@ -176,8 +177,8 @@ export async function fetchWithRetry(url: string, init: RequestInit, timeoutMs: 
   throw new MetaApiError(503, "meta: retry limit reached.");
 }
 
-export async function metaFetch(path: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS): Promise<Response> {
-  return fetchWithRetry(`${META_API_BASE_URL}${path}`, init, timeoutMs, metaApiKey());
+export async function metaFetch(path: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS, retries = MAX_RETRIES): Promise<Response> {
+  return fetchWithRetry(`${META_API_BASE_URL}${path}`, init, timeoutMs, metaApiKey(), retries);
 }
 
 export interface ResponseOutput {
@@ -239,16 +240,20 @@ export async function createResponse(
   options: CreateResponseOptions = {}
 ): Promise<ResponseOutput> {
   const format = (body.text as { format?: { name?: string } } | undefined)?.format?.name;
-  const kind: CallKind = format === "label" ? "spark_label" : format === "remainder" ? "spark_remainder" : format === "correct" ? "spark_correct" : format === "same_meal" ? "spark_same_meal" : (format === "search" || format === "search_query" || format === "mext_reference") ? "spark_search" : "spark_identify";
+  const commentScreen = format === "meal_comment_screen";
+  const kind: CallKind = commentScreen ? "meal_comment_screen" : format === "label" ? "spark_label" : format === "remainder" ? "spark_remainder" : format === "correct" ? "spark_correct" : format === "same_meal" ? "spark_same_meal" : (format === "search" || format === "search_query" || format === "mext_reference") ? "spark_search" : "spark_identify";
   // Keep the count first so it survives the bounded request-text trace. Never send it to the provider.
-  return recordCall(kind, {empty404_retries: options.empty404Retries ?? 0, ...body}, async () => {
+  // Social comment text never enters the trace, including echoed model output.
+  const traceRequest = commentScreen ? { model: body.model } : {empty404_retries: options.empty404Retries ?? 0, ...body};
+  return recordCall(kind, traceRequest, async () => {
     // Configuration is ours; keep it outside the provider-error boundary.
     metaApiKey();
     let response: Response;
     try {
       response = await metaFetch("/responses", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal:options.signal,
-      }, format === "identify" ? IDENTIFY_TIMEOUT_MS : TIMEOUT_MS);
+      }, commentScreen ? 12_000 : format === "identify" ? IDENTIFY_TIMEOUT_MS : TIMEOUT_MS,
+      commentScreen ? 0 : MAX_RETRIES);
     } catch (error) { throw modelBoundaryError(error); }
     let payload: unknown;
     try { payload = await response.json(); }
@@ -256,5 +261,8 @@ export async function createResponse(
     const out = readResponseOutput(payload);
     options.validate?.(out);
     return out;
-  }, (out) => ({ text: out.outputText, usage: out.usage }));
+  }, (out) => ({
+    text: commentScreen ? (commentVerdict(out.outputText) ?? undefined) : out.outputText,
+    usage: out.usage,
+  }));
 }

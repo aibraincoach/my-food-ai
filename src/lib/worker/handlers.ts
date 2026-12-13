@@ -22,6 +22,7 @@ export const jobHandlers: JobHandlers = Object.freeze({
   recompute: lazy(() => import("@/lib/worker/jobs/recompute")),
   remainder: lazy(() => import("@/lib/worker/jobs/remainder")),
   card_backfill: lazy(() => import("@/lib/worker/jobs/card_backfill")),
+  screen_meal_comment: lazy(() => import("@/lib/worker/jobs/screen_meal_comment")),
   media_cleanup: lazy(() => import("@/lib/worker/jobs/media_cleanup")),
 });
 
