@@ -37,6 +37,7 @@ export function createPhotoSwipe(options:SwipeOptions){
    if(step)options.step(step);
   },
   cancel(id:number){pointers.delete(id);reset();},
+  reset(){pointers.clear();reset();},
  };
 }
 

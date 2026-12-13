@@ -13,6 +13,7 @@ import ts from 'typescript';
 import {readFileSync} from 'node:fs';
 import {englishIntl,englishIntlServer} from './fixtures/english-intl.mjs';
 import {beginBookmark,finishBookmark} from '../src/lib/posts/save-optimistic.ts';
+import * as photoSwipe from '../src/lib/media/photo-swipe.ts';
 
 // Render the actual surfaces and their actual menu/action children. Unrelated
 // widgets and browser effects are inert; button handlers dispatch real events.
@@ -36,6 +37,7 @@ function mount(status,saved=false,locale="en"){
  if(id==='next-intl/server')return englishIntlServer;
  if(id==='@/i18n/format')return readingFormat;
  if(id==='@/i18n/servings')return {servingsMessageValues};
+ if(id==='@/lib/media/photo-swipe')return photoSwipe;
 
    const component=id.split('/').at(-1);if(names.has(component))return load(component);
    if(id==='react')return{useState:initial=>[typeof initial==='function'?initial():initial,()=>{}],useRef:current=>({current}),useEffect:()=>{},Fragment:'fragment'};

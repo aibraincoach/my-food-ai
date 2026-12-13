@@ -144,12 +144,15 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
     return()=>{cancelAnimationFrame(frame);viewport.removeEventListener('resize',update);};
   },[]);
   const swipeSnapshot=useRef({index:selectedIndex,count:visibleSlides.length,width});
-  useEffect(()=>{swipeSnapshot.current={index:selectedIndex,count:visibleSlides.length,width};},[selectedIndex,visibleSlides.length,width]);
   const photoSwipe=useRef<ReturnType<typeof createPhotoSwipe>|null>(null);
   useEffect(()=>{
     photoSwipe.current=createPhotoSwipe({snapshot:()=>swipeSnapshot.current,offset:setPhotoOffset,step:step=>setSlide(value=>Math.max(0,Math.min(swipeSnapshot.current.count-1,value+step)))});
     return()=>{photoSwipe.current=null;};
   },[]);
+  useEffect(()=>{
+    swipeSnapshot.current={index:selectedIndex,count:visibleSlides.length,width};
+    photoSwipe.current?.reset();
+  },[desktopModal,drawing,photoZoomed,selection,selectedIndex,visibleSlides.length,width]);
   const swiped=useRef(false);
   const swipePoint=(event:PointerEvent<HTMLDivElement>)=>({id:event.pointerId,x:event.clientX,y:event.clientY});
   const pointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -197,7 +200,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
         if (hit) setSelection({ item: hit, key: Date.now() });
       }}>
       <div data-photo-swipe-frame data-slide-kind={selectedSlide?.kind} className="relative h-full w-full" style={{transform:`translateX(${photoOffset}px)`}}>
-      {selectedIndex>0 ? selectedSlide?.kind==='photo'&&activePhoto?<DetailImage key={selectedSlide.id??selectedSlide.url} photo={activePhoto} alt={selectedSlide.not_eaten?t('leftovers'):t('mealPhotoNumber',{number:formatNumber(locale,selectedIndex+1,{useGrouping:false})})} sizes={`${width}px`}/>:<ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime}/> : activePhoto && (!drink || drink.source === 'item') ? <>
+      {selectedIndex>0 ? selectedSlide?.kind==='photo'&&activePhoto?<DetailImage key={selectedSlide.id??selectedSlide.url} photo={activePhoto} alt={selectedSlide.not_eaten?t('leftovers'):t('mealPhotoNumber',{number:formatNumber(locale,selectedIndex+1,{useGrouping:false})})} sizes={`${width}px`}/>:<ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime} gutter={ARROW_GUTTER}/> : activePhoto && (!drink || drink.source === 'item') ? <>
         <DetailImage photo={activePhoto!} alt={caption || t('mealPhoto')} sizes={`${width}px`} />
         {outlines && items.map((item, index) => item.box ? <div key={item.id}>
           <Mask url={outlines ? item.maskUrl : null} photo={activePhoto!} color={outlineColor(index)} frame={frame} fallback={boxStyle(item.box)} />

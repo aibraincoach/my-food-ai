@@ -100,6 +100,9 @@ async function checkView({name,path,width,height,modal}){
  assert.notEqual(third,first);
  await swipe(true);
  await until(`${slide}==='card'`);
+ assert.ok(await evaluate(`(()=>{const style=getComputedStyle(${node}.firstElementChild);
+  return parseFloat(style.paddingLeft)>parseFloat(style.paddingTop)&&parseFloat(style.paddingRight)>parseFloat(style.paddingTop);
+ })()`),'Results reserve space for the overlaid arrows');
  await swipe(true);
  assert.equal(await evaluate(slide),'card');
  for(const src of [third,second,first]){
@@ -135,9 +138,11 @@ try{
  });
  await call('session.new',{capabilities:{alwaysMatch:{}}});
  ({context}=await call('browsingContext.create',{type:'tab'}));
- await call('browsingContext.navigate',{context,url:new URL('/sign-in',app).href,wait:'complete'});
- const localCookies=cookies.map(({name,value,path})=>`${name}=${value}; Path=${path||'/'}; SameSite=Lax`);
- await evaluate(`(()=>{for(const cookie of ${JSON.stringify(localCookies)})document.cookie=cookie;return true;})()`);
+ for(const {name,value,path,httpOnly} of cookies){
+  await call('storage.setCookie',{partition:{type:'context',context},cookie:{
+   name,value:{type:'string',value},domain:app.hostname,path:path||'/',sameSite:'lax',httpOnly:httpOnly===true,
+  }});
+ }
  await checkView({name:'phone detail',path:`/posts/${postId}`,width:390,height:844,modal:false});
  await checkView({name:'expanded desktop view',path:`/?view=mine&post=${postId}`,width:1280,height:900,modal:true});
  receipt.pass=true;

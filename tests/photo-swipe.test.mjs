@@ -44,3 +44,16 @@ test('meal detail includes one final results slide with or without a stored card
  assert.deepEqual(mealDetailSlides([...photos,card],false),photos);
  assert.deepEqual(mealDetailSlides([card],true),[]);
 });
+
+test('leaving swipe mode clears a held pointer and its offset even when drawing handles its release',()=>{
+ const v=viewer();
+ v.swipe.down(v.point(280,120,1));
+ v.swipe.move(v.point(180,120,1));
+ assert.equal(v.offset,-100);
+ v.swipe.reset();
+ assert.equal(v.offset,0);
+ v.swipe.down(v.point(280,120,2));
+ v.swipe.move(v.point(180,120,2));
+ v.swipe.up(v.point(100,120,2));
+ assert.deepEqual(v.steps,[1]);
+});
