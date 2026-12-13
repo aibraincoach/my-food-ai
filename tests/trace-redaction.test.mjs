@@ -1,7 +1,7 @@
 // node --import tsx --test tests/trace-redaction.test.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
-import { traceText } from "../src/lib/trace/record.ts";
+import { traceText, truncateWellFormed } from "../src/lib/trace/record.ts";
 
 test("credentials typed into free text are redacted and ordinary meal text stays readable", () => {
   const out = traceText({ input: [{ content: [{ type: "input_text", text: "Caption: rice and beans. Authorization: Bearer abc123SECRETvalue and api_key=sk-live-999" }] }] });
@@ -63,4 +63,20 @@ test("passwords are redacted as keys, in serialized JSON, in quoted assignments 
 test('every trace field is capped while the readable beginning survives',async()=>{
  const {traceText,TRACE_TEXT_LIMIT}=await import('../src/lib/trace/record.ts');
  const text=traceText({note:'meal '+ 'x'.repeat(10000)});assert.equal(TRACE_TEXT_LIMIT,512);assert.equal(text.length,TRACE_TEXT_LIMIT);assert.ok(text.startsWith('{"note":"meal '));
+});
+
+
+test('Unicode truncation retains a pair at the boundary and drops a split pair', () => {
+  assert.equal(truncateWellFormed('x'.repeat(512), 512), 'x'.repeat(512));
+  assert.equal(truncateWellFormed('x'.repeat(510) + '😀', 512), 'x'.repeat(510) + '😀');
+  assert.equal(truncateWellFormed('x'.repeat(511) + '😀', 512), 'x'.repeat(511));
+});
+
+test('boxed trace text remains well formed and bounded after redaction', () => {
+  const prefix = 'x'.repeat(511 - '{"text":"'.length);
+  assert.equal(traceText({text: prefix + '😀'}), '{"text":"' + prefix);
+  const text = traceText({password: 'sensitive-value', text: 'x'.repeat(470) + '😀'.repeat(30)});
+  assert.ok(text.isWellFormed());
+  assert.ok(text.length <= 512);
+  assert.doesNotMatch(text, /sensitive-value/);
 });
