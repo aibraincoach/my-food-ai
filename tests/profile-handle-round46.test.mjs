@@ -117,3 +117,14 @@ test('a saved handle refreshes the page even if the name then fails (review H2)'
  assert.equal(f.refreshes(),1,'Server links leave the old handle');assert.ok(f.text().includes('@ayu_t'));
  assert.ok(nodes(f.render()).some(n=>n.props.role==='alert'),'The name failure is shown');assert.equal(f.find(n=>n.type==='sheet').props.open,true);
 });
+
+test('a submit with nothing changed sends nothing (Perplexity, final head)',async()=>{
+ const f=fixture({initialName:'Ayu T'});f.open();f.submit();await settle();f.render();
+ assert.equal(f.calls.length,0);
+});
+
+test('the handle help is a live region before any error appears (Perplexity, final head)',()=>{
+ const f=fixture();f.open();
+ const help=f.find(n=>n.props?.id==='profile-handle-help');
+ assert.equal(help.props['aria-live'],'polite');assert.equal(help.props.role,undefined);
+});
