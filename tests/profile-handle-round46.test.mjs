@@ -98,3 +98,23 @@ test('only existing message keys are used',()=>{
  for(const key of ['handleInvalid','handleTaken','handleUnchanged','handleSignedOut','handleForbidden','handleFailure'])
   for(const locale of ['en','ja'])assert.equal(typeof messages(locale).api[key],'string');
 });
+
+test('Save is on only once a value differs (frame)',()=>{
+ const f=fixture({initialName:'Ayu T'});f.open();assert.equal(submit(f).props.disabled,true);
+ f.typeHandle('ayu_tanaka');assert.equal(submit(f).props.disabled,false);
+ f.typeHandle('RT');assert.equal(submit(f).props.disabled,true);
+ f.type('Ayu Tanaka');assert.equal(submit(f).props.disabled,false);
+});
+
+test('a whitespace-only handle edit is no change: a name-only save goes through (review H1)',async()=>{
+ const f=fixture();f.open();f.typeHandle(' RT ');assert.equal(submit(f).props.disabled,true);
+ f.type('Ray');f.submit();await settle();f.render();
+ assert.deepEqual(f.calls.map(c=>c.url),['/api/profile/display-name']);assert.equal(f.find(n=>n.type==='sheet').props.open,false);
+});
+
+test('a saved handle refreshes the page even if the name then fails (review H2)',async()=>{
+ const f=fixture({respond:async()=>({ok:false,json:async()=>({})})});f.open();f.type('Ayu T');f.typeHandle('ayu_t');f.submit();await settle();f.render();
+ assert.deepEqual(f.calls.map(c=>c.url),['/api/profile/handle','/api/profile/display-name']);
+ assert.equal(f.refreshes(),1,'Server links leave the old handle');assert.ok(f.text().includes('@ayu_t'));
+ assert.ok(nodes(f.render()).some(n=>n.props.role==='alert'),'The name failure is shown');assert.equal(f.find(n=>n.type==='sheet').props.open,true);
+});
