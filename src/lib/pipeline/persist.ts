@@ -89,6 +89,8 @@ export async function persistAnalysis(
   const matchFood=createMealReferenceMatcher(admin);
   const potContext={caption:context.caption??"",names:rows.map(row=>row.name),items:rows};
   const priorShared=rows.some(row=>excludeSharedItem(row.name,potContext))&&!copiedNutrition?await getCurrentItems(admin,named.postId):[];
+  // A shared caption cannot attribute its amount to one of several wines.
+  const wineCaption=rows.filter(row=>row.wine).length===1?context.caption??null:null;
   const resolved = await resolveNutritionItems(rows,resolutionBudget,async (row,index,signal) => {
     const copied=copiedNutrition?.[index];
     if(copied)await traceNutritionReuse(row.name,copied,"copied",typeof copied.post_item_id==="string"?copied.post_item_id:undefined);
@@ -109,7 +111,7 @@ export async function persistAnalysis(
       const n=result.scaled;
       nutrition={...result.metadata,calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:n.foodCategory??null,resolution:result.resolution};
     }else if(row.wine){
-      const result=await resolveWineNutrition(admin,row.wine,context.caption??null,signal);
+      const result=await resolveWineNutrition(admin,row.wine,wineCaption,signal);
       row.name=result.name;row.portionGrams=result.grams;row.portionText=result.portionText;
       const n=result.scaled;
       nutrition={...result.metadata,calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,micronutrients:n.micronutrients,source_ref:n.sourceRef,food_category:'wine',resolution:result.resolution};

@@ -14,7 +14,21 @@ const normalize=(v:string)=>v.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCas
 export const WINE_STYLES=styles;
 export function wineStyle(value:string|null){return value?styles.find(s=>s.aliases.some(a=>normalize(a)===normalize(value)))??null:null;}
 export function wineName(label:WineLabel){return label.producer&&label.wine_name?[label.producer,label.wine_name,label.vintage].filter(Boolean).join(' '):'Wine (label unreadable)';}
-export function wineVolume(caption:string|null){return /half[ -]?bottle|ハーフボトル/i.test(caption??'')?375:(/^(?:(?:a|one|whole)\s+)?bottle(?:\s+of\b.*)?[.!。]?$/i.test((caption??'').trim())||/^(?:ワイン)?ボトル(?:1本|一本)?[。！]?$/u.test((caption??'').trim()))?750:150;}
+// Caption amounts describe the whole wine row only when the entire caption is
+// an amount phrase. Names are deliberately short; clauses/counts stay unknown.
+const bottleName=/^[\p{L}][\p{L}'’ -]{0,49}$/u;
+const otherAmountOrClause=/\b(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|half|quarter|glass(?:es)?|bottles?|cups?|ml|cl|litres?|liters?|ounces?|oz|and|or|with|but|not|shared|had|drank|i|we)\b|グラス|杯|半|ボトル/u;
+export function wineVolume(caption:string|null){
+ const phrase=(caption??'').normalize('NFKC').trim().toLowerCase().replace(/[.!。！]$/u,'');
+ if(/^(?:ワイン)?ボトル(?:1本|一本)?$/u.test(phrase))return 750;
+ if(/^ハーフボトル$/u.test(phrase))return 375;
+ const amount=/^(?:(half(?: a)?)[ -]|(?:(?:a|one|whole) )?)bottle(?: of (.+))?$/u.exec(phrase);
+ if(!amount)return 150;
+ const name=amount[2];
+ if(name&&(!bottleName.test(name)||name.split(' ').length>4||otherAmountOrClause.test(name)))return 150;
+ return amount[1]?375:750;
+}
+
 export function wineMetadata(label:WineLabel):WineMetadata{
  const style=wineStyle(label.grape_or_style);
  return{styleKey:style?.key??null,printedStyle:label.grape_or_style,printedAbv:label.abv,printedColour:label.printed_colour,abvSource:label.abv!==null?'printed':style?.key==='champagne'?'typical':'unknown',labelReadable:!!(label.producer&&label.wine_name)};

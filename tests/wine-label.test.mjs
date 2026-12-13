@@ -19,6 +19,11 @@ test('label fields are nullable, short text and out-of-range ABV never become in
  assert.equal(WINE_STYLES.length,25);assert.equal(wineVolume('a glass of red from the bottle'),150);assert.equal(wineVolume('a bottle of wine'),750);
  assert.deepEqual(['glass','bottle','half bottle','ボトル','ハーフボトル'].map(wineVolume),[150,750,375,750,375]);
 });
+test('bottle amounts require the entire caption to be a short unambiguous amount phrase',()=>{
+ for(const caption of ['a bottle of wine','one bottle','whole bottle of red wine','ボトル1本','ワインボトル一本','bottle of Château Margaux.'])assert.equal(wineVolume(caption),750,caption);
+ for(const caption of ['half bottle','half a bottle of wine','half-bottle','ハーフボトル'])assert.equal(wineVolume(caption),375,caption);
+ for(const caption of ['a bottle of wine, I had two glasses','shared a bottle with 4 friends','bottle of red and 2 glasses of white','we opened a bottle. I had a glass','half a glass, not a half bottle','half bottle with dinner','a bottle of two glasses','bottle of wine and beer','bottle of red; I drank it','bottle of wine 2021','bottle of wine\nI had some',null])assert.equal(wineVolume(caption),150,String(caption));
+});
 test('actual persist uses only reviewed colour detail, retains per-item wine, strict ABV and declared weights through volume edits',async()=>{
  const original=fetch;let calls=[],mode='normal';
  globalThis.fetch=async input=>{
@@ -37,6 +42,10 @@ test('actual persist uses only reviewed colour detail, retains per-item wine, st
    assert.deepEqual(readResolution(n.resolution).displayName,wine.producer&&wine.wine_name?undefined:{key:"wineLabelUnreadable"});const metadata=readResolution(n.resolution).wine;assert.ok(metadata);assert.deepEqual(copiedResolution(n.resolution).wine,metadata);assert.ok(Buffer.byteLength(JSON.stringify(n.resolution))<2048);
    const rescaled=rescalePortionNutrition({...n,post_item_id:'x'},row.portion_grams,123,`${ml} ml`,`${ml*2} ml`);assert.equal(rescaled.calories,n.calories*2);assert.deepEqual(rescaled.resolution.wine,metadata);
    if(alcohol)assert.equal(rescaled.micronutrients.find(n=>n.nutrientId===1018).value,alcohol.value*2);
+  }
+  for(const labels of [[base,base],[{...base,grape_or_style:'Chardonnay'},base]]){
+   const db=database('a bottle of wine');await persistAnalysis(db,{postId:'p',userId:'u',regions:[],captionOnly:labels.map(label=>{const wine=readWineLabel(label);return{regionIndex:null,name:wineName(wine),portionGrams:null,portionText:null,confidence:1,wine};}),summary:'',needsInput:null},undefined,'job');
+   assert.equal(db.saved[0].p_items.length,2);for(const row of db.saved[0].p_items){assert.equal(row.portion_text,'150 ml');assert.ok(row.nutrition.calories>0);assert.ok(Math.abs(row.nutrition.micronutrients.find(n=>n.nutrientId===1018).value-150*13/100*.789)<1e-8);}
   }
   calls=[];const unknown=await resolveWineNutrition(database(),readWineLabel({...base,grape_or_style:'Mystery'}),null,new AbortController().signal);assert.equal(unknown.scaled.calories,null);assert.deepEqual(calls,[]);
   for(mode of['identity','portion']){const r=await resolveWineNutrition(database(),readWineLabel(base),null,new AbortController().signal);assert.equal(r.scaled.calories,null);assert.equal(r.grams,null);}
