@@ -102,3 +102,21 @@ test('a failed tea post does not close the sheet: postTile closes only after suc
  assert.match(source,/await uploadManager\.postDrink\([\s\S]*?\);\s*close\(\);\s*\} catch/);
  assert.match(source,/const postTea=async\(\)=>\{[\s\S]*?try\{await postTile\(TEA_TILE,chosenTeaMl\);\}finally\{setTeaPosting\(false\);\}/);
 });
+test('reopening the sheet resets to Black tea at the usual size until the PM rules on remembering (review T1)',()=>{
+ const listeners={};const sets={};let cursor=0;
+ const messages=JSON.parse(fs.readFileSync(new URL('../messages/en.json',import.meta.url),'utf8'));
+ const modules={
+  react:{useEffect(fn){fn();},useRef:value=>({current:value}),useSyncExternalStore:()=>390,useState:value=>{const index=cursor++;return[typeof value==='function'?value():value,next=>{sets[index]=next;}]}},
+  'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},
+  'next-intl':{useLocale:()=>'en',useTranslations:namespace=>createTranslator({locale:'en',messages,namespace})},
+  '@/i18n/format':format,'@/lib/intake/intake':intake,'@/lib/intake/day-summary':daySummary,'@/lib/intake/drink-references':drinkReferences,'@/components/ui/Icon':{Icon:'icon'},...dependencies,
+ };
+ const exports={};
+ const window={addEventListener:(name,fn)=>{listeners[name]=fn;},removeEventListener(){},dispatchEvent(){}};
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/components/IntakeSheet.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,window,fetch:async()=>({ok:false,json:async()=>({})}),require:name=>{if(name==='@/lib/cancellation')return cancellationModule;assert.ok(name in modules,name);return modules[name]}});
+ exports.default({});
+ const open=Object.entries(listeners).find(([name])=>/open|entry/i.test(name));
+ assert.ok(open,'open-entry listener: '+Object.keys(listeners).join(','));
+ open[1](new CustomEvent(open[0],{detail:{entry:'drink'}}));open[1]({detail:'drink'});
+ assert.equal(sets[11],'tea-black');assert.equal(sets[13],null);
+});

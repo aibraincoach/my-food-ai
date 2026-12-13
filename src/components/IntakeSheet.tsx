@@ -56,7 +56,7 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
   useEffect(() => {
     const receive = (event: Event) => {
       const entry = (event as CustomEvent<{ entry?: string }>).detail?.entry;
-      if (entry === "drink" || entry === "coffee") { setError(""); setCaption(""); setSizeTile(null); setOpen(true); }
+      if (entry === "drink" || entry === "coffee") { setError(""); setCaption(""); setSizeTile(null); setTeaId("tea-black"); setTeaMl(null); setOpen(true); }
       else if (entry) setOpen(false);
     };
     window.addEventListener("open-entry", receive);
