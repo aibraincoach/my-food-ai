@@ -154,6 +154,9 @@ grant execute on function public.record_photo_screen(uuid,uuid,jsonb,text) to se
 create function public.admit_photo_screen_backfill(p_job uuid,p_limit integer,p_skip uuid[] default '{}')
 returns table(media_id uuid,post_id uuid,generation uuid,storage_path text)
 language plpgsql security definer set search_path=public,pg_temp as $$
+-- The output columns share names with post_photo_screens columns; without this,
+-- 'on conflict(media_id)' is ambiguous and every call raises (Perplexity, 622b6c07).
+#variable_conflict use_column
 declare chosen uuid[];target uuid;attempt integer;
 begin
  if p_limit is null or p_limit<1 or p_limit>10 or cardinality(p_skip)>200 then
