@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {cardTranslators} from './fixtures/card-translators.mjs';
 import {cardDataFromRow} from '../src/lib/pipeline/card-data.ts';
+import {drinkGlyph} from '../src/lib/intake/drink-glyph.ts';
 
 const meal={items:[{name:'Burger',portion_grams:230,calories:600,protein_g:30,carbs_g:50,fat_g:25}],kind:'meal'};
 const beer={label:'Beer',ml:500,caffeineMg:0,kind:'alcohol',alcoholG:20};
@@ -39,4 +40,14 @@ test('a liquid-only card is unchanged and the old meal-drink sentence is gone',(
  const en=JSON.parse(fs.readFileSync('messages/en.json','utf8')).card;
  assert.equal(en.mealDrinks,undefined);assert.equal(en.caffeineSuffix,undefined);
  assert.equal(fs.readFileSync('src/components/ResultsCard.tsx','utf8').includes('mealDrinkLine'),false);
+});
+
+test('Japanese drink names get their own picture, as on the JA board',()=>{
+ assert.equal(drinkGlyph('ビール','alcohol'),'beer');assert.equal(drinkGlyph('赤ワイン','alcohol'),'wine');
+ assert.equal(drinkGlyph('ウイスキーハイボール','alcohol'),'cocktail');
+ assert.equal(drinkGlyph('コーヒー','caffeine'),'coffee');assert.equal(drinkGlyph('緑茶','caffeine'),'coffee');
+ assert.equal(drinkGlyph('水','water'),'water');assert.equal(drinkGlyph('お水 (500ml)','water'),'water');
+ assert.equal(drinkGlyph('水ようかん','water'),'tumbler');
+ // English unchanged.
+ assert.equal(drinkGlyph('Water','water'),'water');assert.equal(drinkGlyph('Bintang','alcohol'),'beer');assert.equal(drinkGlyph('Cola','caffeine'),'tumbler');
 });
