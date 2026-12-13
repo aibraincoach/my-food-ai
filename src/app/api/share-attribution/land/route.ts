@@ -10,8 +10,6 @@ import {
   SHARE_ATTRIBUTION_HEADERS, attributionCookieOptions,
 } from '@/lib/sharing/attribution';
 
-export const runtime = 'nodejs';
-
 export async function GET(request: NextRequest) {
   const to=request.nextUrl.searchParams.get('to');
   if (!to?.startsWith('/') || to.length>2048 || request.nextUrl.searchParams.size!==1 ||
