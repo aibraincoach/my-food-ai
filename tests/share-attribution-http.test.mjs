@@ -62,6 +62,27 @@ test('actual opaque landing→verified signin→first capture, private consent, 
   ok((await follow(publicViewer,owner))?.status==='accepted'&&await follow(owner,publicViewer)===null,'Verified sign-in must accept exactly the forward follow');
   ok(await projection(publicViewer)===null,'Already followed public sharer stays in onboarding suggestions');
   phase='INVALID_NO_WRITE';for(const candidate of[unknown,expired]){await signin(invalidViewer,candidate.jar,path);ok(await receipt(invalidViewer)===null,'Invalid/expired capture wrote an attribution');}
+  phase='SIGNED_IN_LANDING';
+  const signedViewer=await account(),signedJar=await ownerSession(signedViewer);
+  async function openWhileSignedIn(jar,address,token){
+   const response=await send(address+'?s='+token,{jar});
+   ok(response.status===307&&response.headers.get('location')===origin+address,'Signed-in landing changed redirect');
+   ok(response.headers.getSetCookie().some(line=>line.startsWith('__Host-mfa-share=;')&&/Max-Age=0/i.test(line)),'Signed-in landing did not clear the pending cookie');
+   absorb(jar,response);
+   await textBounded(response,4096);
+  }
+  await openWhileSignedIn(signedJar,path,randomBytes(16).toString('base64url'));
+  ok(await follow(signedViewer,owner)===null&&await receipt(signedViewer)===null,'Unknown tag produced a follow or receipt');
+  await openWhileSignedIn(ownerJar,path,publicTag);
+  ok(await receipt(owner)===null,'Opening your own link produced a receipt');
+  for(const address of ['/m/'+publicCode,path]){
+   await openWhileSignedIn(signedJar,address,publicTag);
+   ok((await follow(signedViewer,owner))?.status==='accepted'&&await follow(owner,signedViewer)===null,'Signed-in landing did not accept only the forward follow');
+  }
+  ok((await receipt(signedViewer))?.token_hash===hash(publicTag),'Repeated landing changed the first receipt');
+  await unfollow(signedJar,owner);
+  await openWhileSignedIn(signedJar,path,otherTag);
+  ok(await follow(signedViewer,owner)===null,'Signed-in landing overrode unfollow opt-out');
   phase='PRIVATE_GRANT';const create=await send('/api/social/'+privateMeal+'/link',{method:'POST',jar:ownerJar,body:{showName:true}});ok(create.status===200,'Private grant creation failed');const grant=await json(create);ok(typeof grant.secret==='string'&&/^[A-Za-z0-9]{22}$/.test(grant.secret),'Private grant shape failed');const privateTag=await mint(ownerJar,privateMeal,true),privatePath='/s/'+grant.secret;
   const transplant=await landing(path,privateTag);await signin(invalidViewer,transplant.jar,path);ok(await receipt(invalidViewer)===null,'Transplanted private tag revealed its owner');const forged=await landing(privatePath,privateTag);forged.jar.set('__Host-mfa-share',hash(privateTag)+'.'+'f'.repeat(64));await signin(invalidViewer,forged.jar,privatePath);ok(await receipt(invalidViewer)===null,'Forged capability digest captured');
   const validPrivate=await landing(privatePath,privateTag);ok(validPrivate.jar.get('__Host-mfa-share')===hash(privateTag)+'.'+hash(grant.secret),'Private landing did not bind the exact capability');await signin(privateViewer,validPrivate.jar,privatePath);ok((await receipt(privateViewer))?.target_private===true,'Private capture not recorded');ok((await follow(privateViewer,owner))?.status==='accepted'&&await follow(owner,privateViewer)===null,'Exact consenting private link must accept only the forward follow');
@@ -86,7 +107,7 @@ test('actual opaque landing→verified signin→first capture, private consent, 
   main.dispose();const cleanup=abortSignals.scope([whole.signal],30000),clean=client(cleanup.signal),failures=[];
   const attempt=async(label,fn)=>{try{await fn();}catch{failures.push(Error(label));}};
   for(const entry of accounts)await attempt('Fresh Auth account cleanup failed',async()=>{const current=checked(await clean.auth.admin.getUserById(entry.id),'Fresh cleanup identity read failed');ok(current.user?.id===entry.id&&current.user.email===entry.email,'Fresh cleanup identity changed');checked(await clean.auth.admin.deleteUser(entry.id),'Fresh Auth delete failed');});
-  const ids=accounts.map(entry=>entry.id);if(ids.length)for(const[table,column]of[['profiles','id'],['posts','user_id'],['share_tokens','sharer_id'],['share_token_issuance','sharer_id'],['share_attributions','new_user_id'],['share_attributions','sharer_id']])await attempt('Owned attribution cleanup readback failed: '+table,async()=>{const result=await clean.from(table).select('*',{count:'exact',head:true}).in(column,ids);ok(!result.error&&result.count===0,'Owned attribution rows remain');});
+  const ids=accounts.map(entry=>entry.id);if(ids.length)for(const[table,column]of[['profiles','id'],['posts','user_id'],['share_tokens','sharer_id'],['share_token_issuance','sharer_id'],['share_attributions','new_user_id'],['share_attributions','sharer_id'],['share_follow_opt_outs','follower_id'],['share_follow_opt_outs','followee_id']])await attempt('Owned attribution cleanup readback failed: '+table,async()=>{const result=await clean.from(table).select('*',{count:'exact',head:true}).in(column,ids);ok(!result.error&&result.count===0,'Owned attribution rows remain');});
   cleanup.dispose();whole.dispose();if(primary||failures.length)throw new AggregateError([...(primary?[primary]:[]),...failures],'Attribution HTTP body/cleanup failed');
  }
 });

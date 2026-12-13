@@ -1,8 +1,19 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import ts from 'typescript';import{NextRequest,NextResponse}from'next/server.js';
 import*as core from'../src/lib/sharing/attribution.ts';import*as cancellation from'../src/lib/cancellation.ts';
 const viewer='15580000-0000-4000-8000-000000000001',other='15580000-0000-4000-8000-000000000002',secret='AbCdEfGhJkMnPqRsTuVwXy',hash='a'.repeat(64);
-const compiled=new Map();function load(file,deps){const exports={};let code=compiled.get(file);if(!code){code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;compiled.set(file,code);}vm.runInNewContext(code,{exports,crypto:globalThis.crypto,TextEncoder,btoa,URL,require:n=>{assert.ok(n in deps,'Unexpected dependency '+n);return deps[n]}});return exports;}
-const landing=(attribution=core)=>load('src/lib/sharing/attribution-landing.ts',{'server-only':{},'next/server':{NextResponse},'./attribution':attribution});
+const compiled=new Map();function load(file,deps){const exports={};let code=compiled.get(file);if(!code){code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;compiled.set(file,code);}vm.runInNewContext(code,{exports,process:{env:{}},crypto:globalThis.crypto,TextEncoder,btoa,URL,require:n=>{assert.ok(n in deps,'Unexpected dependency '+n);return deps[n]}});return exports;}
+function landing(attribution=core,{user=null,outcome='captured',calls=[]}={}){
+ return load('src/lib/sharing/attribution-landing.ts',{
+  'server-only':{},'next/server':{NextResponse},
+  '@supabase/ssr':{createServerClient:()=>({auth:{getUser:async()=>({data:{user},error:null})}})},
+  '@/lib/auth/session-cookies':{sessionCookieBridge:()=>({apply:response=>response,cookies:{}})},
+  '@/lib/cancellation':cancellation,'@/lib/supabase/cancellable-fetch':{},
+  './attribution-server':{captureAttribution:async(id,digest)=>{
+   calls.push([id,digest]);if(outcome==='failure')throw Error('unavailable');return outcome;
+  }},
+  './attribution':attribution,
+ });
+}
 function db(result,error=null){const calls=[];return{calls,rpc(name,args){calls.push({name,args});return{abortSignal:async signal=>{calls.at(-1).signal=signal;return{data:result,error}}}}};}
 function server(store){return load('src/lib/sharing/attribution-server.ts',{'server-only':{},'@/lib/cancellation':cancellation,'@/lib/supabase/admin':{createAdminClient:()=>store},'@/lib/posts/items':{isUuid:value=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9-]{27}$/.test(value)},'./attribution':core});}
 for(const path of ['/m/AbCd2345','/s/'+secret,'/people/'+encodeURIComponent('田中 food')])test('valid-shaped known/unknown/expired tags have identical landing transport classes '+path,async()=>{const subject=landing(),seen=[];for(const token of ['A'.repeat(22),'B'.repeat(22),'C'.repeat(22)]){const response=await subject.attributionLanding(new NextRequest('https://noexcusesfoodapp.tech'+path+'?keep=1&s='+token));assert.equal(response.status,307);const location=new URL(response.headers.get('location'));assert.equal(location.origin,'https://noexcusesfoodapp.tech');assert.equal(location.searchParams.has('s'),false);assert.equal(location.searchParams.get('keep'),'1');assert.equal(await response.text(),'');const cookie=response.cookies.get(core.SHARE_ATTRIBUTION_COOKIE);assert.ok(cookie);assert.equal(cookie.httpOnly,true);assert.equal(cookie.secure,true);assert.equal(cookie.sameSite,'lax');assert.equal(cookie.maxAge,2592000);assert.equal(cookie.path,'/');assert.ok(!cookie.value.includes(token));assert.ok(!cookie.value.includes(viewer));const pending=core.parseAttributionCookie(cookie.value);assert.equal(pending.hash,await core.attributionHash(token));assert.equal(pending.privateHash,path.startsWith('/s/')?await core.attributionHash(secret):null);seen.push({status:response.status,location:location.href,headers:[...response.headers.keys()],attrs:{httpOnly:cookie.httpOnly,secure:cookie.secure,sameSite:cookie.sameSite,maxAge:cookie.maxAge,path:cookie.path},size:cookie.value.length});}assert.deepEqual(seen[0],seen[1]);assert.deepEqual(seen[1],seen[2]);});
@@ -14,3 +25,33 @@ test('visible-sharer helper returns only the allowed DTO, propagates signal and 
 for(const outcome of ['captured','already','ignored','pending','transport'])test('Auth cookie lifecycle preserves first-attribution semantics: '+outcome,async()=>{const writes=[],calls=[],jar={get:()=>({value:hash}),set:(...args)=>writes.push(args)},exports=load('src/lib/sharing/attribution-auth.ts',{'server-only':{},'next/headers':{cookies:async()=>jar},'@/lib/cancellation':cancellation,'./attribution':core,'./attribution-server':{captureAttribution:async(id,value,signal)=>{calls.push({id,value,signal});if(outcome==='transport')throw Error(secret);return outcome;}}});await exports.captureAuthAttribution(viewer);assert.equal(calls[0].id,viewer);assert.equal(calls[0].value,hash);assert.equal(writes.length,['pending','transport'].includes(outcome)?0:1);if(writes.length){assert.equal(writes[0][1],'');assert.equal(writes[0][2].maxAge,0);assert.equal(writes[0][2].secure,true);assert.equal(writes[0][2].httpOnly,true);}});
 
 test('landing hashing failure still strips the tag without raw error or content failure',async()=>{const response=await landing({...core,attributionHash:async()=>{throw Error('PRIVATE')}}).attributionLanding(new NextRequest('https://local/m/AbCd2345?s='+'A'.repeat(22)));assert.equal(response.status,307);assert.equal(new URL(response.headers.get('location')).search,'');assert.equal(response.cookies.get(core.SHARE_ATTRIBUTION_COOKIE),undefined);assert.equal(await response.text(),'');});
+
+test('landing clears the pending cookie after verified capture and keeps the redirect',async()=>{
+ const token='A'.repeat(22),calls=[];
+ const response=await landing(core,{user:{id:viewer},calls}).attributionLanding(
+  new NextRequest('https://local/m/AbCd2345?s='+token,{headers:{cookie:'test=session','sec-fetch-mode':'navigate','sec-fetch-dest':'document'}}));
+ assert.equal(response.status,307);
+ assert.equal(response.headers.get('location'),'https://local/m/AbCd2345');
+ assert.deepEqual(calls,[[viewer,await core.attributionHash(token)]]);
+ assert.equal(response.cookies.get(core.SHARE_ATTRIBUTION_COOKIE).maxAge,0);
+});
+test('capture failures and anonymous sessions preserve the pending cookie and clean redirect',async()=>{
+ const token='A'.repeat(22);
+ for(const fixture of [{user:{id:viewer},outcome:'failure'},{user:{id:viewer,is_anonymous:true}},{user:null}]){
+  const calls=[];
+  const response=await landing(core,{...fixture,calls}).attributionLanding(
+   new NextRequest('https://local/m/AbCd2345?s='+token,{headers:{cookie:'test=session'}}));
+  assert.equal(response.status,307);
+  assert.equal(response.cookies.get(core.SHARE_ATTRIBUTION_COOKIE).value,await core.attributionHash(token));
+  assert.equal(calls.length,fixture.outcome==='failure'?1:0);
+ }
+});
+test('embedded and prefetched requests do not trigger automatic following',async()=>{
+ for(const headers of [{'sec-fetch-dest':'iframe'},{'sec-fetch-mode':'no-cors'},{'sec-purpose':'prefetch'}]){
+  const calls=[];
+  const response=await landing(core,{user:{id:viewer},calls}).attributionLanding(
+   new NextRequest('https://local/m/AbCd2345?s='+'A'.repeat(22),{headers:{cookie:'test=session',...headers}}));
+  assert.equal(response.status,307);
+  assert.equal(calls.length,0);
+ }
+});
