@@ -1,5 +1,8 @@
 // On a stall, check worker claims and diagnose the affected jobs before requeueing.
 // Never release held photos in bulk. Report counts and the recovery outcome.
+// The current schema has no generation start time. Pending age is estimated from
+// the newest post, original, or feed timestamp. A reset without a Storage
+// update can look older, and a newer Storage write can make it look younger.
 import {spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 
