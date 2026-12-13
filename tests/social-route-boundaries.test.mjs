@@ -1,3 +1,4 @@
+import * as appNames from '../src/lib/nutrition/app-name.ts';
 import * as audienceModule from '../src/lib/sharing/audience.ts';
 import * as drinkVolume from '../src/lib/intake/drink-volume.ts';
 import * as nutritionTotals from '../src/lib/nutrition/totals.ts';
@@ -137,6 +138,7 @@ test('Meals to People and back searches the carried query once per mount without
    if(name==='react')return hooks;if(name==='react/jsx-runtime')return jsx;
    if(name==='@/lib/search/client')return{readMealSearch:async q=>{fetches.push('/api/search?q='+encodeURIComponent(q)+'&tz=UTC');return{posts:[{id:post,caption:'Mocha fixture',eaten_at:'2026-12-05T12:00:00Z',items:[],photoUrl:null}],truncated:false};}};
    if(name==='@/lib/nutrition/totals')return nutritionTotals;
+   if(name==='@/lib/nutrition/app-name')return appNames;
    if(name==='@/lib/intake/drink-volume')return drinkVolume;
    if(name==='next-intl')return{useLocale:()=> 'en',useTranslations:namespace=>{if(!translations.has(namespace))translations.set(namespace,key=>namespace+'.'+key);return translations.get(namespace)}};
    if(name==='next/navigation')return{useRouter:()=>({push(){}})};
