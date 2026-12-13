@@ -119,8 +119,12 @@ submits work. It admits the registered one-item 650 g laksa case only, excludes
 manual/pinned facts and active writers, locks the post, and checks the complete
 snapshot before queuing one existing recompute job. Jobs sort by creation time
 and ID, and saved meals sort by ID in both reads. The CLI embeds the original
-JSON text so large integer fields retain their exact values. It preserves history and
-does not edit nutrition directly or rerun photo identification. Unknown ACKs
+JSON text so numeric fields retain their exact values. Programmatic callers
+should also pass the original JSON text if the snapshot contains values that
+JavaScript numbers cannot represent exactly.
+
+The generated transaction preserves history and does not edit nutrition
+directly or rerun photo identification. Unknown ACKs
 must be reconciled by registered IDs rather than retried blindly.
 
 A successful correction needs terminal readback of the stored food, source,

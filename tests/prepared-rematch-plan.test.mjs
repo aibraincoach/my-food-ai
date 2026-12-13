@@ -9,7 +9,12 @@ test('changed meal/quantity/record, manual numbers, active job and user correcti
 
 test('snapshot reads and generated guards use the same total order', () => {
  const capture=fs.readFileSync(new URL('../scripts/numbers/08-snapshot.sql',import.meta.url),'utf8');
- for(const query of [capture,prepareOneRematch(snapshot,sql)]){
+ const guard=prepareOneRematch(snapshot,sql);
+ const snapshotProjection=capture.match(/select (jsonb_build_object[\s\S]+?)\nfrom public\.posts p/)[1];
+ const guardProjection=guard.match(/select (jsonb_build_object[\s\S]+?) into actual from public\.posts p/)[1];
+ const normalize=expression=>expression.replaceAll("::jsonb",'').replace(/\s+/g,'');
+ assert.equal(normalize(guardProjection),normalize(snapshotProjection));
+ for(const query of [capture,guard]){
   assert.match(query,/jsonb_agg\(to_jsonb\(j\)\s*order by j\.created_at,\s*j\.id\)/);
   assert.match(query,/jsonb_agg\(to_jsonb\(s\)\s*order by s\.id\)/);
  }
