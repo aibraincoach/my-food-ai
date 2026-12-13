@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import {useFormatter, useTranslations} from 'next-intl';
 import {useCallback, useEffect, useImperativeHandle, useRef, useState, type FormEvent, type Ref} from 'react';
+import {ActionButton} from '@/components/ui/ActionButton';
 import {Icon} from '@/components/ui/Icon';
 import {Sheet} from '@/components/ui/Sheet';
 import {withSharedReturn} from '@/lib/auth/shared-return';
@@ -53,6 +54,7 @@ export default function MealReactions({
   const readVersion = useRef(0);
   const likeLock = useRef(false);
   const [likeBusy, setLikeBusy] = useState(false);
+  const [likeDone, setLikeDone] = useState(false);
   const [join, setJoin] = useState(false);
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState<string>();
@@ -155,11 +157,13 @@ export default function MealReactions({
       const liked = forceLike || !current.liked_by_me;
       if (liked === current.liked_by_me) return;
       setError(undefined);
+      setLikeDone(false);
       // Ignore reads that started before this local change.
       readVersion.current++;
       setData({...current, liked_by_me: liked, like_count: current.like_count + (liked ? 1 : -1)});
       try {
         await write({kind: 'like', liked});
+        setLikeDone(liked);
         window.dispatchEvent(new CustomEvent(changeEvent, {detail: postId}));
       } catch (failure) {
         setData(previous => previous && {...previous, liked_by_me: current.liked_by_me, like_count: current.like_count});
@@ -230,6 +234,7 @@ export default function MealReactions({
     : error === reactionError.commentLimit ? t('commentLimit')
     : error === reactionError.refused ? t('commentRefused')
     : error === reactionError.delete ? t('deleteFailed')
+    : error === reactionError.like ? t('likeFailed')
     : error ? thread('commentSendFailed') : null;
   const likeError = error === reactionError.like || error === reactionError.likeLimit;
   const retry = <div role="alert" className="flex items-center gap-2 text-detail text-muted">
@@ -239,15 +244,15 @@ export default function MealReactions({
 
   return <div ref={anchor} className="px-inset">
     {showCounts && data && <div className="flex items-center gap-4 text-detail">
-      <button type="button" className="flex min-h-tap items-center gap-2" aria-label={t('like') + ' ' + format.number(data.like_count)} aria-pressed={data.liked_by_me} disabled={likeBusy} onClick={() => void changeLike()}>
-        <Icon name="heart" size={22} active={data.liked_by_me} className={data.liked_by_me ? 'text-accent' : undefined}/>
+      <ActionButton variant="icon" aria-label={t('like') + ' ' + format.number(data.like_count)} aria-pressed={data.liked_by_me} pending={likeBusy} onClick={() => void changeLike()}>
+        <Icon name="heart" size={22} active={data.liked_by_me} className={`motion-safe:transition-transform motion-safe:group-active/action:scale-90 ${data.liked_by_me ? 'text-accent' : ''} ${likeDone && data.liked_by_me ? 'motion-safe:animate-[meal-like-pop_120ms_ease-out]' : ''}`}/>
         {format.number(data.like_count)}
-      </button>
+      </ActionButton>
       <Link href={href + '#meal-comments'} prefetch={false} className="flex min-h-tap items-center gap-2" aria-label={t('comments') + ' ' + format.number(data.comment_count)}>
         <Icon name="comment" size={22}/>{format.number(data.comment_count)}
       </Link>
     </div>}
-    {likeError && <p role="alert" className="text-detail text-accent">{errorMessage}</p>}
+    {likeError && <p role="alert" className="rounded-field bg-text px-3 py-2 text-detail text-surface">{errorMessage}</p>}
     {!discussion && loadFailed && retry}
     {discussion && <section id="meal-comments" className="flex scroll-mt-20 flex-col gap-3 py-4">
       <h2 className="text-title">{t('comments')}</h2>

@@ -44,6 +44,7 @@ test('meal reactions retry reads, keep photo likes idempotent, and preserve reje
     'react/jsx-runtime': {jsx, jsxs: jsx},
     'next/link': {default: 'link'},
     'next-intl': {useTranslations: () => key => key, useFormatter: () => ({number: String})},
+    '@/components/ui/ActionButton': {ActionButton: 'button'},
     '@/components/ui/Icon': {Icon: 'icon'},
     '@/components/ui/Sheet': {Sheet: 'sheet'},
     '@/lib/auth/shared-return': {},
