@@ -19,10 +19,9 @@ async function SignInContent({searchParams}:Props){
   const {error,returnTo:target}=await searchParams;const returnTo=sharedReturnTo(target);
   return <AuthShell emailFirst>
     <AuthBrand/>
-    <AuthHeader title={t('signInWithEmail')} align="start"/>
+    <AuthHeader title={t('signIn')} align="start"/>
     <EmailSignInForm key={error??''} error={error} returnTo={returnTo} busyLabel={social('loading')}/>
     <p className="mfaAuth-accountLink text-center text-comment">{t('newHere')} <Link href={withSharedReturn('/sign-up',returnTo)} className="inline-flex min-h-tap items-center font-semibold underline underline-offset-4">{t('createAnAccount')}</Link></p>
-    <HCaptchaNotice/>
-    <footer><LegalLinks/></footer>
+    <footer className="flex flex-col gap-1"><HCaptchaNotice/><LegalLinks/></footer>
   </AuthShell>;
 }

@@ -1,23 +1,58 @@
 'use client';
-import {useTranslations} from 'next-intl';
-import {HANDLE_MAX_LENGTH} from '@/lib/auth/handle';
 
-import {startTransition,useActionState} from 'react';
+import {useTranslations} from 'next-intl';
+import {startTransition,useActionState,useEffect,useRef,useState,type ReactNode} from 'react';
 import {signUp,type SignUpState} from '@/lib/auth/actions';
+import {HANDLE_MAX_LENGTH} from '@/lib/auth/handle';
 import HCaptcha from '@/components/HCaptcha';
-import {Button} from '@/components/ui/Button';
+import {ActionButton} from '@/components/ui/ActionButton';
 import {AuthField} from './AuthField';
-import {AuthErrorBanner} from './AuthPieces';
+import {AuthErrorBanner,AuthHeader} from './AuthPieces';
+
 const initial:SignUpState={error:null,email:'',handle:'',handleError:null};
-export default function SignUpForm({returnTo}:{returnTo?:string|null}){
+
+export default function SignUpForm({returnTo,footer}:{returnTo?:string|null;footer?:ReactNode}){
  const t=useTranslations('auth');
- const [state,submit,pending]=useActionState(signUp,initial);
- return <form method="post" onSubmit={event=>{event.preventDefault();if(pending)return;const data=new FormData(event.currentTarget);startTransition(()=>submit(data));}} className="flex flex-col gap-3">
-  {returnTo?<input type="hidden" name="returnTo" value={returnTo}/>:null}
-  {state.error?<AuthErrorBanner>{state.error}</AuthErrorBanner>:null}
-  <AuthField label={t('email')} name="email" type="email" required autoComplete="email" placeholder={t('emailPlaceholder')} defaultValue={state.email}/>
-  <AuthField label={t('handle')} name="handle" type="text" required autoComplete="nickname" maxLength={HANDLE_MAX_LENGTH} placeholder={t('handlePlaceholder')} defaultValue={state.handle} help={t('handleHelp')} error={state.handleError??undefined}/>
-  <AuthField label={t('password')} name="password" type="password" required autoComplete="new-password" placeholder={t('password')}/>
-  <div className="flex flex-col"><HCaptcha showNotice={false}/><Button type="submit" disabled={pending}>{t('createAccount')}</Button></div>
- </form>;
+ const form=useRef<HTMLFormElement>(null);
+ const [chooseHandle,setChooseHandle]=useState(false);
+ const [state,submit,pending]=useActionState(async(previous:SignUpState,data:FormData)=>{
+  const next=await signUp(previous,data);
+  if(next.error&&!next.handleError)setChooseHandle(false);
+  return next;
+ },initial);
+
+ useEffect(()=>{
+  if(chooseHandle)form.current?.querySelector<HTMLInputElement>('input[name="handle"]')?.focus();
+ },[chooseHandle]);
+
+ function advance(){
+  if(form.current?.reportValidity())setChooseHandle(true);
+ }
+
+ return <>
+  <AuthHeader title={t(chooseHandle?'chooseHandle':'createYourAccount')} align="start"/>
+  <form ref={form} method="post" onKeyDown={event=>{
+   if(!chooseHandle&&event.key==='Enter'&&event.target instanceof HTMLInputElement){
+    event.preventDefault();
+    advance();
+   }
+  }} onSubmit={event=>{
+   event.preventDefault();
+   if(!chooseHandle){advance();return;}
+   if(pending)return;
+   const data=new FormData(event.currentTarget);
+   startTransition(()=>submit(data));
+  }} className="flex flex-col gap-3">
+   {returnTo?<input type="hidden" name="returnTo" value={returnTo}/>:null}
+   <div className={chooseHandle?'hidden':'flex flex-col gap-3'}>
+    <AuthField label={t('email')} name="email" type="email" required autoComplete="email" placeholder={t('emailPlaceholder')} defaultValue={state.email}/>
+    <AuthField label={t('password')} name="password" type="password" required autoComplete="new-password" placeholder={t('password')}/>
+   </div>
+   {chooseHandle?<AuthField label={t('handle')} name="handle" type="text" required autoComplete="nickname" maxLength={HANDLE_MAX_LENGTH} placeholder={t('handlePlaceholder')} defaultValue={state.handle} help={t('handleHelp')} error={state.handleError??undefined}/>:null}
+   <HCaptcha showNotice={false}/>
+   {state.error?<AuthErrorBanner>{state.error}</AuthErrorBanner>:null}
+   {chooseHandle?<ActionButton type="submit" pending={pending}>{t('createAccount')}</ActionButton>:<ActionButton onClick={advance}>{t('continue')}</ActionButton>}
+  </form>
+  {!chooseHandle&&footer}
+ </>;
 }

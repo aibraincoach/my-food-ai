@@ -7,7 +7,7 @@ import Link from "next/link";
 import {Suspense} from "react";
 import {connection} from "next/server";
 import SignUpForm from "../_components/SignUpForm";
-import {AuthHeader,AuthBrand} from "../_components/AuthPieces";
+import {AuthBrand} from "../_components/AuthPieces";
 
 type Props={searchParams:Promise<{returnTo?:string}>};
 export default function SignUpPage(props:Props){
@@ -19,10 +19,9 @@ async function SignUpContent({searchParams}:Props){
   await connection();
   return <AuthShell emailFirst>
     <AuthBrand/>
-    <AuthHeader title={t('createYourAccount')} align="start"/>
-    <SignUpForm returnTo={returnTo}/>
-    <JoiningAgreement/>
+    <SignUpForm returnTo={returnTo} footer={<>
     <p className="mfaAuth-accountLink text-center text-comment">{t('haveAccount')} <Link href={withSharedReturn('/sign-in',returnTo)} className="inline-flex min-h-tap items-center font-semibold underline underline-offset-4">{t('signIn')}</Link></p>
-    <HCaptchaNotice/>
+    <footer className="flex flex-col gap-1"><HCaptchaNotice/><JoiningAgreement/></footer>
+    </>}/>
   </AuthShell>;
 }
