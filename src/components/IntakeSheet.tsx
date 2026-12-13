@@ -23,9 +23,11 @@ import VoiceButton,{useVoiceActivity} from "@/components/VoiceButton";
 type Posted = { id: string; label: string; expires: number };
 
 // Mounted once alongside capture. The fan and this sheet meet through open-entry.
+/** Drawn in Round 55 for a tea post in progress; not a word. */
+const TEA_POSTING_MARK="…";
 export default function IntakeSheet({ embedded = false, onClose }: { initialKind?: "water" | "caffeine"; embedded?: boolean; onClose?: () => void } = {}) {
  const tf=useFailureMessages();
- const t=useTranslations('postMenu'),locale=useLocale() as Locale;
+ const t=useTranslations('postMenu'),tc=useTranslations('card'),locale=useLocale() as Locale;
  const number=(value:number)=>formatNumber(locale,value);
  const tileName=(index:number)=>t((['drinkWater','drinkCoffee','drinkEspresso','drinkTea','drinkCola','drinkWater']as const)[index]);
  const sizeName=(index:number,ml:number)=>t(([["sizeGlass","sizeGlass","sizeGlass"],["sizeCup","sizeLarge"],["sizeSingle","sizeDouble"],["sizeMug","sizeLarge"],["sizeCan","sizeBottle"],["sizeBottle","sizeBottle"]]as const)[index][TILE_SIZES[index].findIndex(size=>size.ml===ml)]);
@@ -44,6 +46,9 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
   const [usualMl, setUsualMl] = useState<number[]>(DRINK_TILES.map(tile => tile.ml));
   const [teaId,setTeaId]=useState<TeaId>("tea-black");
   const [sizeTile, setSizeTile] = useState<number | null>(null);
+  // Round 55: the tea panel picks a tea and a size, previews the caffeine, then posts.
+  const [teaMl,setTeaMl]=useState<number|null>(null);
+  const [teaPosting,setTeaPosting]=useState(false);
   const hold = useRef<{timer: ReturnType<typeof setTimeout>; x: number; y: number} | null>(null);
   const held = useRef(false);
   const cancelHold = () => { if (hold.current) clearTimeout(hold.current.timer); hold.current = null; };
@@ -90,6 +95,14 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
       close();
     } catch (reason) { setError(reason instanceof CaptureFailureError ? captureFailureText(reason.failure,tf)! : reason instanceof DisplayError ? reason.message : t('drinkSaveFailed')); }
   };
+  const TEA_TILE=DRINK_TILES.findIndex(tile=>tile.id==='tea-black');
+  const chosenTeaMl=teaMl??usualMl[TEA_TILE];
+  // One post at a time from the tea panel; a failure keeps the chosen tea and size.
+  const postTea=async()=>{
+    if(teaPosting)return;
+    setTeaPosting(true);
+    try{await postTile(TEA_TILE,chosenTeaMl);}finally{setTeaPosting(false);}
+  };
   useEffect(()=>{
     const finished=(event:Event)=>{const drink=(event as CustomEvent<UploadState>).detail;if(drink?.drinkTile&&drink.postId)setPosted(previous=>[...previous,{id:drink.postId!,label:drink.caption,expires:Date.now()+4000}]);};
     window.addEventListener('upload-finished',finished);return()=>window.removeEventListener('upload-finished',finished);
@@ -122,7 +135,7 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
     </div>
     <div className={`grid grid-cols-3 gap-2 ${countsReady?'':'invisible'}`} aria-busy={!countsReady}>{tileOrder.map(index => {
       const tile = DRINK_TILES[index];
-      const size = TILE_SIZES[index].find(size => size.ml === usualMl[index])!;
+      const size = TILE_SIZES[index].find(size => size.ml === (index===TEA_TILE?chosenTeaMl:usualMl[index]))!;
       const caffeineMg = tile.id==='tea-black'?teaCaffeine(teaId,size.ml):isPlainDrinkId(tile.id)?drinkReferenceCaffeine(tile.id,size.ml):0;
       return <button key={index} type="button" disabled={busy||voice.active} onClick={() => { if (held.current) { held.current = false; return; } if(tile.id==='tea-black'){setSizeTile(index);return;} void postTile(index); }}
         onPointerDown={event => {
@@ -140,14 +153,25 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
         <span className="flex justify-between gap-1 text-[12px] tabular-nums"><span>{formatNumber(locale,size.ml,{useGrouping:false})} ml</span>{caffeineMg > 0 && <span className="text-muted">{formatNumber(locale,caffeineMg,{useGrouping:false})} mg</span>}</span>
       </button>;
     })}</div>
-    {sizeTile !== null && <div id="drink-tile-sizes" role="group" aria-label={t('drinkSizes',{name:tileName(sizeTile)})} className="flex flex-wrap gap-2">
-      {sizeTile===3&&<div role="group" aria-label={t('chooseTea')} className="flex w-full flex-wrap gap-2">
-        <p className="w-full text-detail">{t('chooseTea')}</p>
-        {Object.values(TEA_REFERENCES).map(tea=><button key={tea.id} type="button" disabled={busy||voice.active} aria-pressed={teaId===tea.id} onClick={()=>setTeaId(tea.id)} className="min-h-tap rounded-field border border-line px-3 py-2 text-detail aria-pressed:bg-field">{t(tea.messageKey)}</button>)}
-      </div>}
+    {sizeTile !== null && sizeTile !== TEA_TILE && <div id="drink-tile-sizes" role="group" aria-label={t('drinkSizes',{name:tileName(sizeTile)})} className="flex flex-wrap gap-2">
       {TILE_SIZES[sizeTile].map(size => <button key={size.ml} type="button" disabled={busy||voice.active} className="min-h-tap rounded-field border border-line px-3 py-2 text-detail active:bg-field" onClick={() => { held.current = false; void postTile(sizeTile, size.ml); }}>
         {sizeName(sizeTile,size.ml)} · {formatNumber(locale,size.ml,{useGrouping:false})} ml
       </button>)}
+    </div>}
+    {sizeTile === TEA_TILE && <div id="drink-tile-sizes" className="flex flex-col gap-2">
+      <div role="group" aria-label={t('chooseTea')} className="flex flex-wrap gap-2">
+        <p className="w-full text-detail">{t('chooseTea')}</p>
+        {Object.values(TEA_REFERENCES).map(tea=><button key={tea.id} type="button" disabled={busy||teaPosting||voice.active} aria-pressed={teaId===tea.id} onClick={()=>setTeaId(tea.id)} className="min-h-tap rounded-field border border-line px-3 py-2 text-detail aria-pressed:bg-field aria-pressed:font-semibold">{t(tea.messageKey)}</button>)}
+      </div>
+      <div role="group" aria-label={t('drinkSizes',{name:tileName(TEA_TILE)})} className="flex flex-wrap gap-2">
+        {TILE_SIZES[TEA_TILE].map(size => <button key={size.ml} type="button" disabled={busy||teaPosting||voice.active} aria-pressed={chosenTeaMl===size.ml} onClick={() => { held.current = false; setTeaMl(size.ml); }} className="min-h-tap rounded-field border border-line px-3 py-2 text-detail aria-pressed:bg-field aria-pressed:font-semibold">
+          {sizeName(TEA_TILE,size.ml)} · {formatNumber(locale,size.ml,{useGrouping:false})} ml
+        </button>)}
+      </div>
+      <p className="text-detail tabular-nums" aria-live="polite">{tc('caffeineDetail',{amount:formatNumber(locale,Math.round(teaCaffeine(teaId,chosenTeaMl)),{useGrouping:false})})}</p>
+      <p className="text-[12px] text-muted">{tc('sourceLead',{sources:tc('sourceUsda')})}</p>
+      {error && <p role="alert" className="text-detail text-muted">{error}</p>}
+      <Button type="button" disabled={busy||teaPosting||voice.active} aria-busy={teaPosting||undefined} onClick={()=>{void postTea();}}>{teaPosting?TEA_POSTING_MARK:t('postDrink')}</Button>
     </div>}
     <p className="-mt-1 text-[12px] text-muted">{t('drinkTapHint')}</p>
     <form onSubmit={event => { event.preventDefault(); void postCaption(); }} className="flex flex-col gap-2">
@@ -156,7 +180,7 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
       </div>
       {caption.trim() && <Button type="submit" disabled={busy||voice.active}>{busy ? t('posting') : t('postDrink')}</Button>}
     </form>
-    {error && <p role="alert" className="text-detail text-muted">{error}</p>}
+    {error && sizeTile !== TEA_TILE && <p role="alert" className="text-detail text-muted">{error}</p>}
   </div>;
   return <>{embedded ? content : <Sheet hideClose open={open} onClose={close} label={t('drinkTitle')}>{content}</Sheet>}
     {posted.length > 0 && <div className="fixed inset-x-inset bottom-[100px] z-[80] mx-auto flex max-w-phone flex-col gap-2">{posted.map(row => <div key={row.id} role="status" className="flex items-center justify-between gap-4 rounded-field bg-text px-4 py-3 text-detail text-surface shadow-lg">
