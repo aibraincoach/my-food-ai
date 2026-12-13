@@ -1,45 +1,57 @@
 import { spawnSync } from 'node:child_process';
-import { run } from './screening-stall.mjs';
+import { pathToFileURL } from 'node:url';
+import { run, safeMessage } from './screening-stall.mjs';
 
 const targets = ['build-builder@myfoodai', 'intake-lead@myfoodai'];
 const fixture = { pending: 1, stale: 1, oldestSeconds: 601, failed: 0 };
+const alerts = {
+  stall: { summary: 'Photo screening stall requires investigation',
+    next: 'Check worker claims, diagnose affected jobs and requeue only the verified stuck screening work. Never bulk-release held photos.' },
+  broken: { summary: 'Photo screening check is broken',
+    next: 'The stall check could not run, so a stall would go unseen. Fix its configuration, psql or database access, then run it once by hand.' },
+};
 
-function notify(line, dryRun) {
-  const halfHour = Math.floor(Date.now() / 1_800_000);
-  const body = line + '\nCheck worker claims, diagnose affected jobs and requeue only the verified stuck screening work. Never bulk-release held photos.';
+/** Queues one urgent row per seat, at most once per half hour per kind. Returns the seats it failed to reach. */
+export function notify(kind, line, { dryRun = false, spawn = spawnSync, now = Date.now, out = console.log } = {}) {
+  const { summary, next } = alerts[kind];
+  const halfHour = Math.floor(now() / 1_800_000);
+  const body = `${line}\n${next}`;
   const options = { encoding: 'utf8', timeout: 10_000, maxBuffer: 16_384 };
-
+  const failed = [];
   for (const target of targets) {
     const seat = target.split('@')[0];
-    const id = `qitem-screening-stall-${halfHour}-${seat}`;
-    if (dryRun) {
-      console.log(JSON.stringify({ id, target, priority: 'urgent', body }));
-      continue;
-    }
+    const id = `qitem-screening-${kind}-${halfHour}-${seat}`;
+    if (dryRun) { out(JSON.stringify({ id, target, priority: 'urgent', summary, body })); continue; }
+    if (spawn('rig', ['queue', 'show', id, '--json'], options).status === 0) continue;
+    const sent = spawn('rig', ['queue', 'create', '--id', id, '--destination', target, '--priority', 'urgent',
+      '--summary', summary, '--body', '-', '--json'], { ...options, input: body });
+    if (sent.status !== 0) failed.push(seat);
+  }
+  return failed;
+}
 
-    const prior = spawnSync('rig', ['queue', 'show', id, '--json'], options);
-    if (prior.status === 0) continue;
-
-    const sent = spawnSync('rig', ['queue', 'create', '--id', id, '--destination', target, '--priority', 'urgent',
-      '--summary', 'Photo screening stall requires investigation', '--body', '-', '--json'], { ...options, input: body });
-    if (sent.status !== 0) {
-      console.error(`Photo screening alarm delivery failed for ${seat}`);
-      process.exitCode = 1;
-    }
+/** 0 clear, 2 stalled, 1 the check itself is broken. A delivery failure never lowers 2. */
+export function main(argv, { read, spawn, now, out = console.log, err = console.error } = {}) {
+  const dryRun = argv.length === 1 && argv[0] === '--dry-run';
+  const deliver = (kind, line) => {
+    for (const seat of notify(kind, line, { dryRun, spawn, now, out })) err(`Photo screening ${kind} alarm delivery failed for ${seat}`);
+  };
+  try {
+    if (argv.length && !dryRun) throw Object.assign(new Error('Expected no argument or --dry-run'), { usage: true });
+    let line;
+    const code = run({ ...(dryRun ? { read: () => fixture } : read ? { read } : {}), write: result => { line = result; } });
+    out(line);
+    if (code === 2) deliver('stall', line);
+    return code;
+  } catch (error) {
+    if (error.usage) { err(error.message); return 1; }
+    const line = `Photo screening check failed · ${safeMessage(error)}`;
+    err(line);
+    deliver('broken', line);
+    return 1;
   }
 }
 
-try {
-  const args = process.argv.slice(2);
-  const dryRun = args.length === 1 && args[0] === '--dry-run';
-  if (args.length && !dryRun) throw Error('Expected no argument or --dry-run');
-
-  let line;
-  const code = run({ ...(dryRun ? { read: () => fixture } : {}), write: result => { line = result; } });
-  console.log(line);
-  process.exitCode = code;
-  if (code === 2) notify(line, dryRun);
-} catch {
-  console.error('Photo screening alarm failed · review runtime or delivery');
-  process.exitCode = 1;
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exitCode = main(process.argv.slice(2));
 }

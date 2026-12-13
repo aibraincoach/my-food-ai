@@ -6,6 +6,10 @@
 import {spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 
+/** A failure whose message is ours and safe to log (no URL, password or psql output). */
+export class CheckError extends Error {}
+export const safeMessage=error=>error instanceof CheckError?error.message:'Unexpected error';
+
 const minuteLimit = 10;
 const query = `
 begin read only;
@@ -17,7 +21,7 @@ with pending as materialized (
   join public.posts p on p.id=s.post_id
   join public.post_media m on m.id=s.media_id and m.post_id=p.id and m.kind='photo'
   left join storage.objects original on original.bucket_id='media' and original.name=m.storage_path
-  left join storage.objects feed on feed.bucket_id='media' and feed.name=regexp_replace(m.storage_path,'[.]jpg$','.feed.jpg')
+  left join storage.objects feed on feed.bucket_id='media' and feed.name=regexp_replace(m.storage_path,'[.]jpg$','.feed.jpg','i')
   where s.verdict='pending' and not s.released and p.deleted_at is null
 ), failed as (
   select count(*) as total from public.jobs j
@@ -37,28 +41,32 @@ rollback;
 export function assess(counts) {
   const {pending,stale,oldestSeconds,failed}=counts;
   if (![pending,stale,failed].every(value=>Number.isSafeInteger(value)&&value>=0) ||
-      stale>pending || (pending===0 ? oldestSeconds!==null : !Number.isSafeInteger(oldestSeconds))) {
-    throw Error('Invalid screening aggregate');
+      stale>pending || (pending===0 ? oldestSeconds!==null : !(Number.isSafeInteger(oldestSeconds)&&oldestSeconds>=0))) {
+    // A negative age (clock skew, a future Storage time) fails closed instead of reading as recent.
+    throw new CheckError('Invalid screening aggregate');
   }
   const stalled=stale>0||failed>0;
   return {exitCode:stalled?2:0,message:`Photo screening ${stalled?'stalled':'clear'} · pending=${pending} stale>${minuteLimit}m=${stale} oldest_estimated_seconds=${oldestSeconds??'none'} failed_1h=${failed}`};
 }
 
-function readCounts() {
+export function readCounts({env=process.env,spawn=spawnSync}={}) {
   let db;
-  try { db=new URL(process.env.SUPABASE_DB_URL); } catch { throw Error('Missing database configuration'); }
+  try { db=new URL(env.SUPABASE_DB_URL); } catch { throw new CheckError('Missing database configuration'); }
+  // The configured URL is the transaction pooler (6543). The read connects to the same
+  // pooler host on 5432, session mode, because PGOPTIONS and SET LOCAL need a session.
   if (!['postgres:','postgresql:'].includes(db.protocol) || !/\.pooler\.supabase\.com$/.test(db.hostname) || db.port!=='6543') {
-    throw Error('Expected configured production pooler');
+    throw new CheckError('Expected configured production pooler');
   }
-  const result=spawnSync('/usr/pgsql-17/bin/psql',['-XqAt','-v','ON_ERROR_STOP=1'],{
-    env:{PATH:process.env.PATH,PGHOST:db.hostname,PGPORT:'5432',PGUSER:decodeURIComponent(db.username),
+  const result=spawn(env.MFA_PSQL||'/usr/pgsql-17/bin/psql',['-XqAt','-v','ON_ERROR_STOP=1'],{
+    env:{PATH:env.PATH,PGHOST:db.hostname,PGPORT:'5432',PGUSER:decodeURIComponent(db.username),
       PGPASSWORD:decodeURIComponent(db.password),PGDATABASE:db.pathname.slice(1),
       PGSSLMODE:'require',PGCONNECT_TIMEOUT:'5',PGOPTIONS:'-c default_transaction_read_only=on',
       PGAPPNAME:'mfa-screening-stall'},
     input:query,encoding:'utf8',timeout:10000,killSignal:'SIGKILL',maxBuffer:4096,
   });
-  if (result.status!==0)throw Error('Screening database read failed');
-  return JSON.parse(result.stdout);
+  if (result.error?.code==='ENOENT')throw new CheckError('psql not found');
+  if (result.status!==0)throw new CheckError(`Screening database read failed (${result.error?.code??'exit '+(result.status??result.signal)})`);
+  try { return JSON.parse(result.stdout); } catch { throw new CheckError('Screening database read was not JSON'); }
 }
 
 export function run({read=readCounts,write=console.log}={}) {
@@ -69,5 +77,5 @@ export function run({read=readCounts,write=console.log}={}) {
 
 if (process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
   try { process.exitCode=run(); }
-  catch { console.error('Photo screening check failed · no result'); process.exitCode=1; }
+  catch (error) { console.error(`Photo screening check failed · ${safeMessage(error)}`); process.exitCode=1; }
 }
