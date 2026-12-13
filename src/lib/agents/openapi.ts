@@ -1,3 +1,4 @@
+import {APP_NAME} from '@/lib/brand';
 import {AGENT_TOOLS} from './mcp-tools';
 import {AGENT_HTTP} from './ops';
 import {AGENT_LIMITS} from './contract';
@@ -24,5 +25,5 @@ export function agentOpenApi(origin:string){
   const operation={operationId:name,description:tool.description,...(parameters.length?{parameters}:{}),...(contract.method==='post'?{requestBody:{required:true,content:{'application/json':{schema:body}}}}:{}),responses};
   (paths[contract.path]??={})[contract.method]=operation;
  }
- return{openapi:'3.1.0',info:{title:'My Food AI agent API',version:'1.0.0'},servers:[{url:url.origin}],security:[{bearer:[]}],paths,components:{securitySchemes:{bearer:{type:'http',scheme:'bearer'}}}};
+ return{openapi:'3.1.0',info:{title:APP_NAME+' agent API',version:'1.0.0'},servers:[{url:url.origin}],security:[{bearer:[]}],paths,components:{securitySchemes:{bearer:{type:'http',scheme:'bearer'}}}};
 }
