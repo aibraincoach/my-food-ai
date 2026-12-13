@@ -1,6 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
-import { run, safeMessage } from './screening-stall.mjs';
+import { isEntry, run, safeMessage } from './screening-stall.mjs';
 
 const targets = ['build-builder@myfoodai', 'intake-lead@myfoodai'];
 const fixture = { pending: 1, stale: 1, oldestSeconds: 601, failed: 0 };
@@ -37,7 +36,7 @@ export function notify(kind, line, { dryRun = false, spawn = spawnSync, now = Da
   return failed;
 }
 
-/** 0 clear, 2 stalled, 1 the check itself is broken. Delivery never changes the code. */
+/** 0 clear, 2 stalled, 1 the check is broken or the argument is wrong (only a broken check pages). Delivery never changes the code. */
 export function main(argv, { read, spawn, now, out = console.log, err = console.error } = {}) {
   const dryRun = argv.length === 1 && argv[0] === '--dry-run';
   if (argv.length && !dryRun) { err('Expected no argument or --dry-run'); return 1; }
@@ -62,6 +61,6 @@ export function main(argv, { read, spawn, now, out = console.log, err = console.
   return code;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isEntry(import.meta.url)) {
   process.exitCode = main(process.argv.slice(2));
 }

@@ -4,10 +4,15 @@
 // the newest post, original, or feed timestamp. A reset without a Storage
 // update can look older, and a newer Storage write can make it look younger.
 import {spawnSync} from 'node:child_process';
-import {pathToFileURL} from 'node:url';
+import {realpathSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
 
 /** A failure whose message is ours and safe to log (no URL, password or psql output). */
 export class CheckError extends Error {}
+/** True when this module is the script being run, also through a symlink (cron often links tools). */
+export const isEntry=moduleUrl=>{
+  try { return Boolean(process.argv[1])&&realpathSync(process.argv[1])===realpathSync(fileURLToPath(moduleUrl)); } catch { return false; }
+};
 export const safeMessage=error=>error instanceof CheckError?error.message:'Unexpected error';
 
 const minuteLimit = 10;
@@ -41,10 +46,11 @@ rollback;
 export function assess(counts) {
   const {pending,stale,oldestSeconds,failed}=counts;
   if (![pending,stale,failed].every(value=>Number.isSafeInteger(value)&&value>=0) ||
-      stale>pending || (pending===0 ? oldestSeconds!==null : !(Number.isSafeInteger(oldestSeconds)&&oldestSeconds>=0))) {
-    // A negative age (clock skew, a future Storage time) fails closed instead of reading as recent.
+      stale>pending || (pending===0 ? oldestSeconds!==null : !Number.isSafeInteger(oldestSeconds))) {
     throw new CheckError('Invalid screening aggregate');
   }
+  // A negative age fails closed instead of reading as recent, and says where to look.
+  if (oldestSeconds!==null&&oldestSeconds<0) throw new CheckError('Negative pending age · check the server clock or a future Storage time');
   const stalled=stale>0||failed>0;
   return {exitCode:stalled?2:0,message:`Photo screening ${stalled?'stalled':'clear'} · pending=${pending} stale>${minuteLimit}m=${stale} oldest_estimated_seconds=${oldestSeconds??'none'} failed_1h=${failed}`};
 }
@@ -75,7 +81,7 @@ export function run({read=readCounts,write=console.log}={}) {
   return outcome.exitCode;
 }
 
-if (process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
+if (isEntry(import.meta.url)) {
   try { process.exitCode=run(); }
   catch (error) { console.error(`Photo screening check failed · ${safeMessage(error)}`); process.exitCode=1; }
 }

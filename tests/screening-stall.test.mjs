@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import {assess,readCounts,run} from '../tools/screening-stall.mjs';
@@ -92,8 +95,8 @@ test('a rejected argument exits 1 and queues nothing',()=>{
  assert.deepEqual(err,['Expected no argument or --dry-run']);
 });
 
-test('a negative age fails closed',()=>{
- assert.throws(()=>assess({pending:1,stale:0,oldestSeconds:-5,failed:0}),/Invalid screening aggregate/);
+test('a negative age fails closed and points at the clock',()=>{
+ assert.throws(()=>assess({pending:1,stale:0,oldestSeconds:-5,failed:0}),/Negative pending age · check the server clock/);
 });
 
 test('a throw while delivering never lowers 2 or raises a broken alert',()=>{
@@ -117,4 +120,11 @@ test('a broken alert already queued this half hour is not queued again',()=>{
  const rig=fakeRig({existing:new Set(['qitem-screening-broken-7-build-builder','qitem-screening-broken-7-intake-lead'])}),{io}=quiet();
  assert.equal(main([],{read:()=>readCounts({env:{}}),spawn:rig.spawn,now,...io}),1);
  assert.equal(rig.creates().length,0);
+});
+
+test('the alarm runs when started through a symlink (Perplexity, 2253f2da)',()=>{
+ const script=fileURLToPath(new URL('../tools/screening-stall-alarm.mjs',import.meta.url));
+ const link=join(mkdtempSync(join(tmpdir(),'stall-')),'alarm.mjs');symlinkSync(script,link);
+ const result=spawnSync(process.execPath,[link,'--dry-run'],{encoding:'utf8',timeout:5_000});
+ assert.equal(result.status,2,result.stderr);assert.match(result.stdout,/stale>10m=1/);
 });
