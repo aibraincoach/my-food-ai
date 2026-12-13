@@ -21,7 +21,7 @@ const screenMealComment: JobHandler = async (admin, job) => {
   }
   const {data, error} = await admin.from('meal_comments').select('body,posts!inner(deleted_at)')
     .eq('id', commentId).eq('screen_status', 'pending').is('deleted_at', null)
-    .is('posts.deleted_at', null).maybeSingle().abortSignal(abortSignals.timeout(5000));
+    .is('posts.deleted_at', null).abortSignal(abortSignals.timeout(5000)).maybeSingle();
   if (error) throw ioError('Pending comment could not be read.', undefined, 503);
   if (!data) return;
 

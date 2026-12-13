@@ -13,18 +13,23 @@ const fixtures = [null, 'allowed', 'blocked', 'malformed', 'refused', 'incomplet
 for (const outcome of fixtures) {
   test(`comment screening: ${outcome ?? 'already decided'}`, async t => {
     const writes = [], traces = [], filters = [];
+    let reading = false, deadline;
     const db = {
       from(table) {
         assert.equal(table, 'meal_comments');
         return {
-          select() {return this;},
+          select() {reading = true; return this;},
           eq(key, value) {filters.push([key, value]); return this;},
           is() {return this;},
-          maybeSingle() {return this;},
-          update(value) {writes.push(value); return this;},
-          async abortSignal(signal) {
-            assert.equal(signal.aborted, false);
+          async maybeSingle() {
+            assert.equal(deadline?.aborted, false);
             return {data: outcome ? {body} : null, error: null};
+          },
+          update(value) {reading = false; writes.push(value); return this;},
+          abortSignal(signal) {
+            assert.equal(signal.aborted, false);
+            deadline = signal;
+            return reading ? this : Promise.resolve({error:null});
           },
         };
       },
