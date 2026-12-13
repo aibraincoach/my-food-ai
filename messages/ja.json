@@ -898,6 +898,8 @@
     "teaOolong": "ウーロン茶"
   },
   "mealReactions": {
+    "loadFailed": "コメントと「いいね」を読み込めませんでした。",
+    "tryAgain": "もう一度試す",
     "like": "いいね",
     "comments": "コメント",
     "addComment": "コメントを追加…",

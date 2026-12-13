@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import {useFormatter, useTranslations} from 'next-intl';
-import {useCallback, useEffect, useRef, useState, type FormEvent} from 'react';
+import {useCallback, useEffect, useImperativeHandle, useRef, useState, type FormEvent, type Ref} from 'react';
 import {Icon} from '@/components/ui/Icon';
 import {Sheet} from '@/components/ui/Sheet';
 import {withSharedReturn} from '@/lib/auth/shared-return';
@@ -25,14 +25,16 @@ type Reactions = {
   has_more: boolean;
 };
 
+export type MealReactionActions = {like: () => void};
+
 const changeEvent = 'meal-reactions-changed';
 const reactionError = {like: 1, comment: 2, delete: 3} as const;
 const field = 'min-h-tap rounded-field border border-hairline px-3';
 
 export default function MealReactions({
-  postId, href, discussion = false, showCounts = true, owner = false,
+  ref, postId, href, discussion = false, showCounts = true, owner = false,
 }: {
-  postId: string; href: string; discussion?: boolean; showCounts?: boolean; owner?: boolean;
+  ref?: Ref<MealReactionActions>; postId: string; href: string; discussion?: boolean; showCounts?: boolean; owner?: boolean;
 }) {
   const t = useTranslations('mealReactions');
   const thread = useTranslations('thread');
@@ -43,7 +45,9 @@ export default function MealReactions({
   const [data, setData] = useState<Reactions>();
   const [error, setError] = useState<typeof reactionError[keyof typeof reactionError]>();
   const [deleted, setDeleted] = useState(false);
-  const [expanded, setExpanded] = useState<string[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const readVersion = useRef(0);
+  const likeLock = useRef(false);
   const [likeBusy, setLikeBusy] = useState(false);
   const [join, setJoin] = useState(false);
   const [draft, setDraft] = useState('');
@@ -66,15 +70,24 @@ export default function MealReactions({
   }, [discussion]);
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
-    const reply = await fetch(endpoint + (discussion ? '' : '?summary=1'), {signal});
-    if (reply.ok) setData(await reply.json() as Reactions);
-    else if (reply.status === 404) setData(undefined);
+    const version = ++readVersion.current;
+    try {
+      const reply = await fetch(endpoint + (discussion ? '' : '?summary=1'), {signal});
+      if (!reply.ok && reply.status !== 404) throw Error('Reactions unavailable');
+      const next = reply.ok ? await reply.json() as Reactions : undefined;
+      if (signal?.aborted || version !== readVersion.current) return;
+      setData(next);
+      setLoadFailed(false);
+      return next;
+    } catch {
+      if (!signal?.aborted && version === readVersion.current) setLoadFailed(true);
+    }
   }, [endpoint, discussion]);
 
   useEffect(() => {
     if (!visible) return;
     const controller = new AbortController();
-    const load = () => { void refresh(controller.signal).catch(() => {}); };
+    const load = () => { void refresh(controller.signal); };
     const changed = (event: Event) => {
       if ((event as CustomEvent<string>).detail === postId) load();
     };
@@ -102,7 +115,7 @@ export default function MealReactions({
         if (reply.status === 422 && (await reply.json()).code === 'moderation_refused') {
           setPending(undefined);
           setError(reactionError.comment);
-          void refresh(controller.signal).catch(() => {});
+          void refresh(controller.signal);
           return;
         }
         if (reply.status === 404) {
@@ -127,21 +140,34 @@ export default function MealReactions({
     return reply.json();
   }
 
-  async function toggleLike() {
-    if (!data || likeBusy) return;
-    if (!data.can_write) { setJoin(true); return; }
-    const liked = !data.liked_by_me;
-    setError(undefined);
+  async function changeLike(forceLike = false) {
+    if (likeLock.current) return;
+    likeLock.current = true;
     setLikeBusy(true);
-    setData({...data, liked_by_me: liked, like_count: data.like_count + (liked ? 1 : -1)});
     try {
-      await write({kind: 'like', liked});
-      window.dispatchEvent(new CustomEvent(changeEvent, {detail: postId}));
-    } catch {
-      setData(previous => previous && {...previous, liked_by_me: data.liked_by_me, like_count: data.like_count});
-      setError(reactionError.like);
-    } finally { setLikeBusy(false); }
+      const current = data ?? await refresh();
+      if (!current) return;
+      if (!current.can_write) { setJoin(true); return; }
+      const liked = forceLike || !current.liked_by_me;
+      if (liked === current.liked_by_me) return;
+      setError(undefined);
+      // Ignore reads that started before this local change.
+      readVersion.current++;
+      setData({...current, liked_by_me: liked, like_count: current.like_count + (liked ? 1 : -1)});
+      try {
+        await write({kind: 'like', liked});
+        window.dispatchEvent(new CustomEvent(changeEvent, {detail: postId}));
+      } catch {
+        setData(previous => previous && {...previous, liked_by_me: current.liked_by_me, like_count: current.like_count});
+        setError(reactionError.like);
+      }
+    } finally {
+      likeLock.current = false;
+      setLikeBusy(false);
+    }
   }
+
+  useImperativeHandle(ref, () => ({like: () => void changeLike(true)}));
 
   async function sendComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -151,7 +177,7 @@ export default function MealReactions({
     try {
       const result = await write({kind: 'comment', text: draft});
       setPending(result.id);
-      void refresh().catch(() => {});
+      void refresh();
     } catch { setError(reactionError.comment); }
     finally { setSubmitting(false); }
   }
@@ -193,9 +219,14 @@ export default function MealReactions({
     finally { setPaging(false); }
   }
 
+  const retry = <div role="alert" className="flex items-center gap-2 text-detail text-muted">
+    <span>{t('loadFailed')}</span>
+    <button type="button" className="min-h-tap underline" onClick={() => void refresh()}>{t('tryAgain')}</button>
+  </div>;
+
   return <div ref={anchor} className="px-inset">
     {showCounts && data && <div className="flex items-center gap-4 text-detail">
-      <button type="button" className="flex min-h-tap items-center gap-2" aria-label={t('like') + ' ' + format.number(data.like_count)} aria-pressed={data.liked_by_me} disabled={likeBusy} onClick={() => void toggleLike()}>
+      <button type="button" className="flex min-h-tap items-center gap-2" aria-label={t('like') + ' ' + format.number(data.like_count)} aria-pressed={data.liked_by_me} disabled={likeBusy} onClick={() => void changeLike()}>
         <Icon name="heart" size={22} active={data.liked_by_me} className={data.liked_by_me ? 'text-accent' : undefined}/>
         {format.number(data.like_count)}
       </button>
@@ -204,8 +235,10 @@ export default function MealReactions({
       </Link>
     </div>}
     {error === reactionError.like && <p role="alert" className="text-detail text-accent">{thread('commentSendFailed')}</p>}
+    {!discussion && loadFailed && retry}
     {discussion && <section id="meal-comments" className="flex scroll-mt-20 flex-col gap-3 py-4">
       <h2 className="text-title">{t('comments')}</h2>
+      {loadFailed && retry}
       {data && <>
       {data.comments.length === 0 && <div className="py-5 text-center">
         <p className="font-semibold">{t('empty')}</p>
@@ -216,10 +249,7 @@ export default function MealReactions({
           <div className="min-w-0 flex-1">
             {comment.handle && <span className="font-semibold" data-i18n-stored="handle">@{comment.handle}</span>}
             <time dateTime={comment.created_at} className="ml-2 text-meta text-muted">{format.relativeTime(new Date(comment.created_at))}</time>
-            <p className={'whitespace-pre-wrap [overflow-wrap:anywhere] ' + (comment.screen_status === 'allowed' ? '' : 'text-muted')}>
-              {comment.body === null ? thread('commentSendFailed') : comment.body.length > 120 && !expanded.includes(comment.id) ? comment.body.slice(0, 120) + '…' : comment.body}
-            </p>
-            {comment.body && comment.body.length > 120 && !expanded.includes(comment.id) && <button type="button" className="min-h-tap underline" onClick={() => setExpanded(ids => [...ids, comment.id])}>{t('readMore')}</button>}
+            <CommentBody body={comment.body ?? thread('commentSendFailed')} muted={comment.screen_status !== 'allowed'} more={t('readMore')}/>
           </div>
           {comment.can_delete && <button type="button" className="min-h-tap px-2" aria-label={t('delete')} onClick={() => setMenu(comment)}><Icon name="more" size={20}/></button>}
         </li>)}
@@ -248,4 +278,26 @@ export default function MealReactions({
       <button type="button" className="min-h-tap" onClick={() => {setMenu(undefined);setConfirming(false);}}>{t('cancel')}</button>
     </Sheet>}
   </div>;
+}
+
+
+function CommentBody({body, muted, more}: {body: string; muted: boolean; more: string}) {
+  const text = useRef<HTMLParagraphElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [overflow, setOverflow] = useState(false);
+
+  useEffect(() => {
+    const node = text.current;
+    if (!node || expanded) return;
+    const measure = () => setOverflow(node.scrollHeight > node.clientHeight);
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    measure();
+    return () => observer.disconnect();
+  }, [body, expanded]);
+
+  return <>
+    <p ref={text} className={'whitespace-pre-wrap [overflow-wrap:anywhere]' + (muted ? ' text-muted' : '') + (expanded ? '' : ' line-clamp-3')}>{body}</p>
+    {overflow && !expanded && <button type="button" className="min-h-tap underline" onClick={() => setExpanded(true)}>{more}</button>}
+  </>;
 }

@@ -898,6 +898,8 @@
     "teaOolong": "Oolong tea"
   },
   "mealReactions": {
+    "loadFailed": "Comments and likes could not be loaded.",
+    "tryAgain": "Try again",
     "like": "Like",
     "comments": "Comments",
     "addComment": "Add a comment…",

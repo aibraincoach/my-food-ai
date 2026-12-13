@@ -8,6 +8,16 @@ test('meal reaction audiences, screening, deletion and caps', () => {
   const allowed = randomUUID(), pending = randomUUID(), blocked = randomUUID();
   const read = post => `public.read_meal_reactions('${post}')`;
   const pub = read(posts.everyone);
+  const deniedWrites = (...ids) => ids.map(id => `
+    begin
+      perform public.set_meal_like('${id}',true);
+      raise exception 'Unauthorized like succeeded for ${id}';
+    exception when sqlstate '42501' then null; end;
+    begin
+      perform public.add_meal_comment('${id}','Unauthorized comment');
+      raise exception 'Unauthorized comment succeeded for ${id}';
+    exception when sqlstate '42501' then null; end;
+  `).join('');
   run(`
     ${sql}
     insert into auth.users(id) values ('${stranger}');
@@ -20,12 +30,20 @@ test('meal reaction audiences, screening, deletion and caps', () => {
     ${anon}
     ${check(`(${pub}->>'comment_count')::int=1 and jsonb_array_length(${pub}->'comments')=1`, 'Anon must see only allowed public comments')}
     ${check(`${read(posts.followers)} is null and ${read(posts.only_me)} is null`, 'Anon audience leak')}
-    ${check("not has_function_privilege('anon','public.add_meal_comment(uuid,text)','execute')", 'Anon can post')}
+    do $$begin
+      ${deniedWrites(posts.everyone, posts.followers, posts.only_me)}
+    end$$;
     reset role;
     ${actor(stranger)}
     ${check(`jsonb_array_length(${pub}->'comments')=1 and ${read(posts.followers)} is null`, 'Stranger audience leak')}
     ${check(`not public.delete_meal_comment('${allowed}')`, 'Stranger deleted a comment')}
+    do $$begin
+      ${deniedWrites(posts.followers, posts.only_me)}
+    end$$;
     reset role;
+    ${check(`not exists(select 1 from public.meal_likes where user_id='${stranger}') and
+      not exists(select 1 from public.meal_comments where body='Unauthorized comment')`, 'Denied write left a reaction')}
+
     ${actor(follower)}
     ${check(`${read(posts.followers)} is not null and ${read(posts.only_me)} is null`, 'Follower audience mismatch')}
     ${check(`jsonb_array_length(${pub}->'comments')=3 and (${pub}->>'comment_count')::int=1`, 'Author count or visibility mismatch')}
@@ -58,13 +76,15 @@ test('meal reaction audiences, screening, deletion and caps', () => {
     end$$;
     reset role;
     insert into public.meal_comments(post_id,author_id,body)
-      select '${posts.only_me}','${owner}','Fixture' from generate_series(1,500);
+      select '${posts.only_me}','${owner}','Fixture' from generate_series(1,499);
     ${actor(owner)}
+    select public.add_meal_comment('${posts.only_me}','At cap');
     do $$begin
       perform public.add_meal_comment('${posts.only_me}','Over cap');
       raise exception 'per-meal cap failed';
     exception when sqlstate 'PT409' then null; end$$;
     reset role;
+    ${check(`(select count(*)=500 from public.meal_comments where post_id='${posts.only_me}')`, 'Per-meal cap must allow exactly 500 comments')}
     delete from auth.users where id='${follower}';
     ${check(`not exists(select 1 from public.meal_likes where user_id='${follower}') and not exists(select 1 from public.meal_comments where author_id='${follower}')`, 'Account reactions survived deletion')}
     delete from public.posts where id='${posts.only_me}';
