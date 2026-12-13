@@ -219,3 +219,40 @@ test('direct social RPC redacts private nutrition references for followers',()=>
  const f=fixture(),id=randomUUID();let sql=f.sql+`insert into public.post_items(id,post_id,name,source)values('${id}','${f.posts.followers}','Packaged food','model');insert into public.item_nutrition(post_item_id,source_ref)values('${id}','barcode-own:private-fixture-code');`+actor(f.follower);
  sql+=check(`(select card->'items'->0->'source_ref'='null'::jsonb from public.read_social_cards('${f.posts.followers}')card)`,'Private nutrition ref escaped direct RPC');run(sql);
 });
+
+test('profile pages expose ready public meals and preserve accepted-follower visibility across pages',()=>{
+ const f=fixture(),handle='social_'+f.tag+'_0',older=randomUUID(),held=randomUUID(),deleted=randomUUID(),processing=randomUUID();
+ const page=(limit=21,before='null',id='null')=>`public.read_profile_cards('${handle}',${before},${id},${limit})`;
+ const ids=source=>`(select array_agg(card->>'id' order by card->>'id') from ${source} card)`;
+ const expected=(...values)=>`array[${values.sort().map(value=>"'"+value+"'").join(',')}]::text[]`;
+ let sql=f.sql+`update public.posts set eaten_at='2026-01-02T00:00:00Z' where id='${f.posts.everyone}';
+ insert into public.posts(id,user_id,visibility,status,eaten_at,deleted_at) values
+ ('${older}','${f.owner}','everyone','ready','2026-01-01T00:00:00Z',null),
+ ('${held}','${f.owner}','everyone','ready','2026-01-03T00:00:00Z',null),
+ ('${deleted}','${f.owner}','everyone','ready','2026-01-04T00:00:00Z',now()),
+ ('${processing}','${f.owner}','everyone','processing','2026-01-05T00:00:00Z',null);
+ insert into public.post_media(post_id,storage_path,kind) values
+ ('${f.posts.everyone}','${f.owner}/${f.posts.everyone}/public.jpg','photo'),
+ ('${held}','${f.owner}/${held}/held.jpg','photo');
+ update public.posts set deleted_at=now() where id='${held}';`;
+ for(const admission of [actor(f.stranger),actor(f.pending),"set local role anon;select set_config('request.jwt.claims','{}',true);"]){
+  sql+=admission+check(`${ids(page())}=${expected(f.posts.everyone,older)}`,'Outside profile contents differ');
+  sql+=check(`${ids(page(1))}=${expected(f.posts.everyone)}`,'Newest visible page differs');
+  sql+=check(`${ids(page(1,"'2026-01-02T00:00:00Z'","'"+f.posts.everyone+"'"))}=${expected(older)}`,'Cursor page did not preserve public scope');
+  sql+=check(`(select card->'photos'->0->>'url' from ${page(1)} card) like '/p/%.webp'`,'Public photo address missing')+'reset role;';
+ }
+ sql+=actor(f.follower)+check(`${ids(page())}=${expected(f.posts.everyone,f.posts.followers,older)}`,'Accepted profile did not preserve follower-only access')+'reset role;';
+ sql+="set local role anon;select set_config('request.jwt.claims','{}',true);";
+ sql+=check(`(select follow_state is null and meals=2 from public.read_public_profile_person('${handle}'))`,'Signed-out header exposed private state or counts');
+ sql+=check("not exists(select 1 from public.read_public_profile_person('missing_fixture'))",'Unknown handle resolved');
+ run(sql);
+});
+
+test('public profile cards preserve the public projector’s exclusion of disabled official examples',()=>{
+ const f=fixture(),handle='social_'+f.tag+'_0';
+ run(f.sql+
+  `insert into public.official_example_accounts(user_id,enabled) values('${f.owner}',false);
+   insert into public.official_example_meals(post_id,user_id) values('${f.posts.everyone}','${f.owner}');
+   set local role anon;select set_config('request.jwt.claims','{}',true);`+
+  check(`not exists(select 1 from public.read_profile_cards('${handle}'))`,'Disabled public example leaked through profile'));
+});
