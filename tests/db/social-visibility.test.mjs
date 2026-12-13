@@ -258,3 +258,31 @@ test('public profile cards preserve the public projector’s exclusion of disabl
    set local role anon;select set_config('request.jwt.claims','{}',true);`+
   check(`not exists(select 1 from public.read_profile_cards('${handle}'))`,'Disabled public example leaked through profile'));
 });
+
+test('follower photo addresses follow media identity through reorder and removal',()=>{
+ const f=fixture(),post=f.posts.followers;
+ const photos=[randomUUID(),randomUUID(),randomUUID()];
+ const addresses=photos.map(id=>'/api/social/photo/'+id+'_v2_1080.webp');
+ const cardURLs=(expected)=>check(
+  `(select array(select value->>'url' from jsonb_array_elements(card->'photos') as photo(value))
+    from public.read_social_cards('${post}') card)=array[${expected.map(url=>"'"+url+"'").join(',')}]::text[]`,
+  'Follower photo addresses differ',
+ );
+ let sql=f.sql+`insert into public.post_media(id,post_id,storage_path,kind,position) values
+ ${photos.map((id,index)=>`('${id}','${post}','${f.owner}/${post}/${id}.jpg','photo',${index})`).join(',')};
+ update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64),decided_at=now()
+ where post_id='${post}';`;
+ sql+=actor(f.follower)+cardURLs(addresses);
+ sql+=check(`public.meal_share_details('${post}')->>'photo_url' is null`,'Follower received the owner preview');
+ sql+='reset role;'+actor(f.owner)+check(
+  `public.meal_share_details('${post}')->>'photo_url'='${addresses[0]}'`,
+  'Owner share preview did not use the versioned identity',
+ );
+ sql+=`reset role;
+ update public.post_media set position=3 where id='${photos[0]}';`
+  +actor(f.follower)+cardURLs([addresses[1],addresses[2],addresses[0]]);
+ sql+=`reset role;
+ delete from public.post_media where id='${photos[1]}';`
+  +actor(f.follower)+cardURLs([addresses[2],addresses[0]]);
+ run(sql);
+});
