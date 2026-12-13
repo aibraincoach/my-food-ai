@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
+import {readdirSync,readFileSync} from 'node:fs';
 import {get} from 'node:http';
 import {createClient} from '@supabase/supabase-js';
 import {createServerClient} from '@supabase/ssr';
@@ -41,6 +42,15 @@ function navigate(url,signal,jar){
   }).on('error',reject);
  });
 }
+
+test('built attribution landing Edge chunk has no Node builtin or privileged dependencies',()=>{
+ const directory='.next/server/edge/chunks';
+ const files=readdirSync(directory).filter(name=>name.includes('attribution-landing')&&name.endsWith('.js'));
+ assert.ok(files.length>0,'Built attribution landing chunk missing');
+ for(const name of files){
+  assert.doesNotMatch(readFileSync(directory+'/'+name,'utf8'),/['"]node:[^'"]+['"]|SUPABASE_SECRET_KEY|createAdminClient|server-only/);
+ }
+});
 
 test('actual built m route handles tagged, malformed and direct unknown code without metadata500',{timeout:30000},async t=>{
  ok(process.env.MFA_TEST_DISPOSABLE==='1'&&process.env.ALLOW_SHARED_DB_TESTS==='1','Owned disposable fixture admission required');
@@ -92,8 +102,14 @@ test('actual opaque landing→verified signin→first capture, private consent, 
   phase='SIGNED_IN_LANDING';
   const signedViewer=await account(),signedJar=await ownerSession(signedViewer);
   async function openWhileSignedIn(jar,address,token){
-   const response=await navigate(origin+address+'?s='+token,main.signal,jar);
-   ok(response.status===307&&response.headers.get('location')===origin+address,'Signed-in landing changed redirect');
+   const edge=await navigate(origin+address+'?s='+token,main.signal,jar);
+   ok(edge.status===307,'Signed-in landing did not use its Node capture hop');
+   const hop=new URL(edge.headers.get('location'),origin);
+   ok(hop.origin===origin&&hop.pathname==='/api/share-attribution/land'&&hop.searchParams.get('to')===address,'Signed-in landing changed the destination');
+   absorb(jar,edge);
+   await textBounded(edge,4096);
+   const response=await navigate(hop,main.signal,jar);
+   ok(response.status===303&&response.headers.get('location')===origin+address,'Signed-in capture did not continue to the clean address');
    ok(response.headers.getSetCookie().some(line=>line.startsWith('__Host-mfa-share=;')&&/Max-Age=0/i.test(line)),'Signed-in landing did not clear the pending cookie');
    absorb(jar,response);
    await textBounded(response,4096);
