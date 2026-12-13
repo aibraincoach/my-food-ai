@@ -19,7 +19,7 @@ const actor='14660000-0000-4000-8000-000000000001',other='14660000-0000-4000-800
 function load(path,{user=actor,owner=actor,cardRows=[],profileSecret=secret,profileDefault="only_me",rpcError=null,personRows=[{handle:"fixture",avatar_url:null,display_name:null}]}={}){
  let mealVisibility='followers';
  const calls={rpc:[],writes:[],queries:[],downloads:[],auth:0};
- const db={auth:{getUser:async()=>{calls.auth++;return{data:{user:user?{id:user}:null}};}},rpc:async(name,args)=>{calls.rpc.push({name,args});return{data:name==='read_social_cards'?cardRows:name==='search_social_people'?personRows:name==='request_social_follow'?'pending':true,error:rpcError};},from(table){const query={table,filters:[]};calls.queries.push(query);const chain={update(value){query.update=value;return chain;},select(){return chain;},eq(key,value){query.filters.push([key,value]);return chain;},is(){return chain;},async maybeSingle(){
+ const db={auth:{getUser:async()=>{calls.auth++;return{data:{user:user?{id:user}:null}};}},rpc:async(name,args)=>{calls.rpc.push({name,args});return{data:['read_social_cards','read_profile_cards'].includes(name)?cardRows:name==='search_social_people'?personRows:name==='request_social_follow'?'pending':true,error:rpcError};},from(table){const query={table,filters:[]};calls.queries.push(query);const chain={update(value){query.update=value;return chain;},select(){return chain;},eq(key,value){query.filters.push([key,value]);return chain;},is(){return chain;},async maybeSingle(){
   if(table==='profiles'&&query.filters.some(([key])=>key==='avatar_secret')){const mediaFilter=query.filters.find(([key])=>key==='avatar_media_id');return{data:query.filters.some(([key,value])=>key==='avatar_secret'&&value===profileSecret)&&(!mediaFilter||mediaFilter[1]===media)?{id:owner}:null,error:null};}
   const ownerFilter=query.filters.find(([key])=>key===(table==='profiles'?'id':'user_id'));
   if(ownerFilter&&ownerFilter[1]!==owner)return{data:null,error:null};
@@ -37,7 +37,9 @@ function load(path,{user=actor,owner=actor,cardRows=[],profileSecret=secret,prof
   if(name==='@/lib/social/visibility')return visibility;if(name==='@/lib/posts/feed-cursor')return cursor;
   if(name==='@/lib/posts/items')return{isUuid:value=>typeof value==='string'&&/^[a-f0-9-]{36}$/i.test(value)};
   if(name==='@/lib/profile/avatar-url')return require('../src/lib/profile/avatar-url.ts');
-  if(name==='@/lib/social/read')return{readSocialCards:async(client,options={})=>{const parsed=options.before?cursor.parseFeedCursor(options.before):null;const result=await client.rpc('read_social_cards',{p_post_id:options.postId??null,p_before_eaten:parsed?.eaten_at??null,p_before_id:parsed?.id??null,p_limit:options.limit??20,...(options.authorHandle?{p_author_handle:options.authorHandle}:{})});return result.data;}};
+  if(name==='@/lib/social/read')return{
+   readProfileCards:async(client,author,before)=>{const parsed=before?cursor.parseFeedCursor(before):null;return (await client.rpc('read_profile_cards',{p_author_handle:author,p_before_eaten:parsed?.eaten_at??null,p_before_id:parsed?.id??null,p_limit:21})).data;},
+   readSocialCards:async(client,options={})=>{const parsed=options.before?cursor.parseFeedCursor(options.before):null;const result=await client.rpc('read_social_cards',{p_post_id:options.postId??null,p_before_eaten:parsed?.eaten_at??null,p_before_id:parsed?.id??null,p_limit:options.limit??20,...(options.authorHandle?{p_author_handle:options.authorHandle}:{})});return result.data;}};
   throw Error('Unexpected route dependency '+name);
  }});return{api:exports,calls};
 }
@@ -92,10 +94,16 @@ test('search route accepts one-character handles, rejects blank queries and pres
  assert.equal((await h.api.GET(request('/api/social/person?handle=Ray'))).status,429);assert.equal(h.calls.rpc.length,2);assert.equal(h.calls.rpc[1].name,'search_social_people');
 });
 
-test('author handle filtering reaches the common projection before pagination',async()=>{
- const h=load('src/app/api/social/route.ts');
- assert.equal((await h.api.GET(request('/api/social?author=Mother'))).status,200);
+test('signed-out author pagination uses only the profile projection with a private response',async()=>{
+ const h=load('src/app/api/social/route.ts',{user:null});
+ const token=cursor.encodeFeedCursor({id:post,eaten_at:'2026-01-01T00:00:00.000Z'});
+ const result=await h.api.GET(request('/api/social?author=Mother&before='+encodeURIComponent(token)));
+ assert.equal(result.status,200);
+ assert.equal(result.headers.get('cache-control'),'private, no-store');
+ assert.equal(h.calls.auth,0);
+ assert.deepEqual(h.calls.rpc.map(call=>call.name),['read_profile_cards']);
  assert.equal(h.calls.rpc[0].args.p_author_handle,'Mother');
+ assert.equal(h.calls.rpc[0].args.p_before_id,post);
 });
 
 test('camera reads only its own default audience with no write and no cache',async()=>{
