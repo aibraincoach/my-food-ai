@@ -6,6 +6,7 @@ import {requireStoredNutrition,type CurrentItem,type NutritionLike,type StoredNu
 import {photosInAttachmentScope} from '@/lib/pipeline/attachment-photo-scope';
 import {releaseLoadedPhotos} from '@/lib/pipeline/photo-loader';
 import {analyzePost} from '@/lib/pipeline/analyze';
+import type {NeedsInput} from '@/lib/pipeline/needs-input';
 import {nutritionResolutionBudget} from '@/lib/fdc/match';
 import {resolveNutritionItems} from '@/lib/fdc/resolve-items';
 import {ioError} from '@/lib/worker/errors';
@@ -38,19 +39,24 @@ export async function freshRemovalAnalysisBase(admin:SupabaseClient,postId:strin
  const extras=await photosInAttachmentScope(admin.from('post_media').select('id').eq('post_id',postId)
    .eq('kind','photo').eq('not_eaten',false).eq('attachment_analysis_failed',false)).order('position').range(8,99);
  if(extras.error||extras.data?.length!==foodIds.length-8)throw ioError('Remaining food photos changed during rebuild.',extras.error,503);
- return appendRemovalBasePhotos(admin,postId,firstBase,foodIds,extras.data.map(row=>row.id));
+ const appended=await appendRemovalBasePhotos(admin,postId,firstBase,foodIds,extras.data.map(row=>row.id));
+ if(appended.question)throw Error('The remaining food photos need clarification before the meal can be rebuilt.');
+ return appended.base;
 }
 
 export async function appendRemovalBasePhotos(
  admin:SupabaseClient,postId:string,base:RemovalAnalysisBase,foodIds:string[],extraIds:string[],
-):Promise<RemovalAnalysisBase>{
+):Promise<{base:RemovalAnalysisBase;question:null}|{base:null;question:NeedsInput}>{
  const {replayCorrection}=await import('./jobs/correct');
  let current=base;
  for(let offset=0;offset<extraIds.length;offset+=8){
   await releaseLoadedPhotos();
   const batch=extraIds.slice(offset,offset+8);
   const replayed=await replayCorrection(admin,postId,removalBaseItems(current),[],[],true,true,undefined,batch);
-  if(replayed.result.needs_input)throw Error('An added food photo needs clarification before the meal can be rebuilt.');
+  if(replayed.result.needs_input){
+   await releaseLoadedPhotos();
+   return {base:null,question:replayed.result.needs_input};
+  }
   const rows:RemovalBaseRow[]=replayed.rows.map(row=>{
    const {post_item_id:_internalId,...nutrition}=requireStoredNutrition({
     ...row.nutrition,post_item_id:'',micronutrients:row.nutrition.micronutrients as StoredNutrient[],
@@ -61,7 +67,7 @@ export async function appendRemovalBasePhotos(
   current={...current,rows};
   await releaseLoadedPhotos();
  }
- return {...current,food_photo_ids:[...foodIds].sort()};
+ return {base:{...current,food_photo_ids:[...foodIds].sort()},question:null};
 }
 
 export function removalBaseItems(base:RemovalAnalysisBase):CurrentItem[]{

@@ -154,6 +154,32 @@ execute function public.flag_failed_attachment();
 revoke all on function public.has_queued_attachments(uuid),public.preserve_attachment_queue_status(),
   public.flag_failed_attachment() from public,anon,authenticated;
 
+create or replace function public.complete_empty_correction(p_post_id uuid,p_job_id uuid) returns boolean
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare applied uuid[]; sequence bigint; recovered_photo boolean;
+begin
+ perform 1 from public.posts where id=p_post_id for update;
+ if not found then raise exception 'Post missing' using errcode='42501';end if;
+ if not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Correction job no longer owns this meal' using errcode='PT409';end if;
+ select payload->>'photo_in_initial_recovery'='true' into recovered_photo
+ from public.jobs where id=p_job_id and post_id=p_post_id and kind='correct' and status='running';
+ if not found then raise exception 'Correction job missing' using errcode='22023';end if;
+ select coalesce(array_agg(distinct value::uuid),array[]::uuid[]) into applied
+ from public.jobs j cross join lateral jsonb_array_elements_text(coalesce(j.payload->'correction_pending_ids','[]'::jsonb))
+ where j.post_id=p_post_id and j.kind='correct' and j.payload->>'correction_applied'='true';
+ if exists(select 1 from public.post_comments where post_id=p_post_id and author='user' and not(id=any(applied))) then return false;end if;
+ select coalesce(max((payload->>'correction_sequence')::bigint),0) into sequence from public.jobs
+ where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true';
+ update public.jobs set payload=payload||jsonb_build_object('correction_applied',true,'correction_sequence',sequence,'correction_pending_ids','[]'::jsonb)
+ where id=p_job_id;
+ -- Initial publication queues the question while this recovery correction is
+ -- running. When the photo was already analyzed and no work remains, expose it.
+ if recovered_photo and not public.has_queued_attachments(p_post_id) then
+  update public.posts set status='needs_input' where id=p_post_id and needs_input is not null;
+ end if;
+ return true;
+end $$;
+
 -- Writers must validate exactly the same photo snapshot as the worker.
 create function public.photo_in_attachment_job(p_job_id uuid,p_added_at timestamptz) returns boolean
 language sql stable security definer set search_path=public,pg_temp as $$
@@ -163,6 +189,51 @@ language sql stable security definer set search_path=public,pg_temp as $$
   )
 $$;
 revoke all on function public.photo_in_attachment_job(uuid,timestamptz) from public,anon,authenticated;
+
+-- A photo-specific question leaves the existing food base and item revision
+-- available for the next attachment or the owner's reply.
+create function public.persist_food_photo_question(p_post_id uuid,p_job_id uuid,p_expected uuid[],p_question jsonb) returns boolean
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare job public.jobs; sequence bigint; actual uuid[]; applied uuid[]; reply_pending boolean;
+begin
+ perform 1 from public.posts where id=p_post_id for update;
+ if not found or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Photo question no longer owns meal' using errcode='PT409';end if;
+ select * into job from public.jobs where id=p_job_id and post_id=p_post_id and status='running' and kind='correct' for update;
+ if not found or job.payload->>'photo_added' is distinct from 'true'
+  or not exists(select 1 from public.post_media where post_id=p_post_id and kind='photo' and not not_eaten
+    and not attachment_analysis_failed and id=(job.payload->>'added_media_id')::uuid
+    and public.photo_in_attachment_job(p_job_id,attachment_added_at)) then
+  raise exception 'Photo question requires an active food attachment' using errcode='PT409';
+ end if;
+ if job.payload->>'correction_applied'='true' then return false;end if;
+ if jsonb_typeof(p_question) is distinct from 'object' or coalesce(length(btrim(p_question->>'question')),0) not between 1 and 1000 then
+  raise exception 'Invalid photo question' using errcode='22023';
+ end if;
+ select coalesce(max((payload->>'correction_sequence')::bigint),0) into sequence from public.jobs
+ where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true';
+ if (job.payload->>'correction_from_sequence')::bigint is distinct from sequence then raise exception 'Correction progress changed' using errcode='PT409';end if;
+ select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;
+ if actual is distinct from (select array_agg(id order by id) from unnest(p_expected) id) then
+  raise exception 'Items changed during photo question' using errcode='PT409';
+ end if;
+ select coalesce(array_agg(distinct value::uuid),array[]::uuid[]) into applied
+ from public.jobs j cross join lateral jsonb_array_elements_text(coalesce(j.payload->'correction_pending_ids','[]'))
+ where j.post_id=p_post_id and j.kind='correct' and j.payload->>'correction_applied'='true';
+ select exists(select 1 from public.post_comments where post_id=p_post_id and author='user'
+  and reverted_at is null and not(id=any(applied))) into reply_pending;
+ insert into public.post_comments(post_id,author,body) values(p_post_id,'model',p_question->>'question');
+ update public.jobs set payload=payload||jsonb_build_object('correction_applied',true,
+  'needs_input_question',true,'correction_sequence',sequence+1,'correction_pending_ids','[]'::jsonb) where id=p_job_id;
+ if reply_pending then
+  insert into public.jobs(post_id,kind,priority,status)
+  select p_post_id,'correct',100,'queued' where not exists(select 1 from public.jobs where post_id=p_post_id and kind='correct' and status='queued');
+ end if;
+ update public.posts set status=case when reply_pending or public.has_queued_attachments(p_post_id) then 'processing' else 'needs_input' end,
+  needs_input=p_question,fail_reason=null where id=p_post_id;
+ return not reply_pending;
+end $$;
+revoke all on function public.persist_food_photo_question(uuid,uuid,uuid[],jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.persist_food_photo_question(uuid,uuid,uuid[],jsonb) to service_role;
 
 create or replace function public.persist_food_photo_correction(p_post_id uuid,p_job_id uuid,p_expected uuid[],p_items jsonb,p_message jsonb,p_base jsonb,p_comments uuid[],p_photos uuid[]) returns boolean
 language plpgsql security definer set search_path=public,pg_temp as $$

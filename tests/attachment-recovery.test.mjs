@@ -11,7 +11,7 @@ const code=ts.transpileModule(source,{
  compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
 }).outputText;
 
-function recovery(originalCount,{alreadyAnalyzed=false}={}){
+function recovery(originalCount,{alreadyAnalyzed=false,replyToPhotoQuestion=false}={}){
  const calls=[];
  const added={id:'new',storage_path:'owner/post/99.jpg'};
  const food=[
@@ -20,7 +20,8 @@ function recovery(originalCount,{alreadyAnalyzed=false}={}){
   added,
  ];
  const row={analysis_initialized_at:alreadyAnalyzed?'2026-12-13T12:00:00Z':null,user_id:'owner',author_locale:'en'};
- const job={id:'job',post_id:'post',payload:{attachment_photo_id:added.id,added_media_id:added.id,photo_added:true,
+ const job={id:'job',post_id:'post',payload:replyToPhotoQuestion?{}:{
+  attachment_photo_id:added.id,added_media_id:added.id,photo_added:true,
   ...(alreadyAnalyzed?{photo_in_initial_recovery:true}:{})}};
  const db={
   from(table){
@@ -60,8 +61,13 @@ function recovery(originalCount,{alreadyAnalyzed=false}={}){
     row.analysis_initialized_at='2026-12-13T12:00:00Z';
    },
   },
-  '@/lib/posts/timeline':{readCorrectionProgress:async()=>[]},
-  '@/lib/posts/worker-comments':{readWorkerComments:async()=>[]},
+  '@/lib/posts/timeline':{readCorrectionProgress:async()=>replyToPhotoQuestion?[{
+   id:'prior',created_at:'2026-12-13T12:01:00Z',
+   payload:{correction_sequence:1,correction_pending_ids:[],needs_input_question:true,attachment_photo_id:added.id},
+  }]:[]},
+  '@/lib/posts/worker-comments':{readWorkerComments:async()=>replyToPhotoQuestion?[{
+   id:'answer',created_at:'2026-12-13T12:02:00Z',author:'user',body:'The new photo is soup.',
+  }]:[]},
   '@/lib/pipeline/persist':{markReady:async()=>{calls.push(['ready']);return true;}},
   '@/lib/pipeline/photo-loader':{loadPhoto:async(_admin,path)=>({data:new Blob([path]),error:null}),releaseLoadedPhotos:async()=>{}},
   '@/lib/meta/client':{
@@ -97,4 +103,11 @@ test('recovery of eight original photos applies the ninth as a separate addition
  assert.deepEqual(calls.map(([action])=>action),['initial','snapshot','correction','persist_photo_correction','ready']);
  assert.equal(calls[0][1],undefined,'initial analysis keeps all eight original inputs');
  assert.deepEqual(calls[2][1],[...Array.from({length:7},(_,index)=>`owner/post/${index}.jpg`),'owner/post/99.jpg']);
+});
+
+test('an owner reply views the photo that prompted a question even beyond the first eight',async()=>{
+ const {run,calls}=recovery(8,{alreadyAnalyzed:true,replyToPhotoQuestion:true});
+ await run();
+ assert.deepEqual(calls.map(([action])=>action),['snapshot','correction','persist_correction','ready']);
+ assert.deepEqual(calls[1][1],[...Array.from({length:7},(_,index)=>`owner/post/${index}.jpg`),'owner/post/99.jpg']);
 });

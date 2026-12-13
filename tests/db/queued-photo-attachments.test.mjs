@@ -6,6 +6,101 @@ import {createInterface} from 'node:readline';
 import {randomUUID} from 'node:crypto';
 import {connection, fixture, run} from './sharing-helpers.mjs';
 
+test('an empty recovery correction does not present an unanswered initial question as ready', () => {
+  const {owner, posts, sql} = fixture();
+  const meal = posts.processing;
+  run(`
+    ${sql}
+    do $proof$
+    declare
+      photo uuid;
+      job public.jobs;
+      question jsonb := '{"question":"What did you eat?","short":"No food found","options":[]}';
+      summary jsonb := '{"code":"mealSummary","values":{"kind":"consumed","totals":{"calories":0,"protein_g":0,"carbs_g":0,"fat_g":0},"approximations":[],"unavailable":[]}}';
+    begin
+      insert into public.post_media(post_id,storage_path,kind,position)
+        values('${meal}','${owner}/${meal}/0.jpg','photo',0) returning id into photo;
+      insert into public.jobs(post_id,kind,status,priority,payload)
+        values('${meal}','correct','queued',100,jsonb_build_object(
+          'attachment_photo_id',photo,'attachment_position',0,
+          'added_media_id',photo,'photo_added',true,'photo_in_initial_recovery',true));
+      job := public.claim_post_job(clock_timestamp(),true);
+      if job.post_id is distinct from '${meal}'::uuid then raise exception 'Expected owned recovery job'; end if;
+      perform public.persist_analysis_with_facts('${meal}',job.id,'[]',summary,question,null,null,false,false,null);
+      if not public.complete_empty_correction('${meal}',job.id) then raise exception 'Empty recovery failed'; end if;
+      if (public.publish_results_card('${meal}','unchanged','unused',1080,job.id)->>'published')::boolean then
+        raise exception 'Card publication hid the question';
+      end if;
+      if public.mark_post_ready('${meal}',job.id) then raise exception 'Card failure fallback hid the question'; end if;
+      if not exists(select 1 from public.posts where id='${meal}' and status='needs_input' and needs_input=question) then
+        raise exception 'Recovery did not leave the question available for the owner';
+      end if;
+    end $proof$;
+  `);
+});
+
+test('an added-photo question retains the prior meal revision and is not its own answer', () => {
+  const {owner, posts, sql} = fixture();
+  const meal = posts.processing;
+  run(`
+    ${sql}
+    do $proof$
+    declare
+      photo uuid;
+      item uuid;
+      job public.jobs;
+      answer public.post_comments;
+      question jsonb := '{"question":"What is in the new photo?","short":"Clarification needed","options":[]}';
+      base jsonb := '{"food_photo_ids":[],"rows":[]}';
+      summary jsonb := '{"code":"mealSummary","values":{"kind":"consumed","totals":{"calories":130,"protein_g":3,"carbs_g":23,"fat_g":3},"approximations":[],"unavailable":[]}}';
+      reply_items jsonb;
+    begin
+      insert into public.post_media(post_id,storage_path,kind,position)
+        values('${meal}','${owner}/${meal}/0.jpg','photo',0) returning id into photo;
+      insert into public.post_items(post_id,name,portion_grams,source)
+        values('${meal}','Toast',100,'model') returning id into item;
+      insert into public.item_nutrition(post_item_id,calories) values(item,100);
+      update public.posts set analysis_initialized_at=clock_timestamp(),removal_analysis_base=base where id='${meal}';
+      insert into public.jobs(post_id,kind,status,priority,payload)
+        values('${meal}','correct','queued',100,jsonb_build_object(
+          'attachment_photo_id',photo,'attachment_position',0,'added_media_id',photo,
+          'photo_added',true,'correction_from_sequence',0));
+      job := public.claim_post_job(clock_timestamp(),true);
+      if not public.persist_food_photo_question('${meal}',job.id,array[item],question) then
+        raise exception 'Attachment question was not saved';
+      end if;
+      if public.persist_food_photo_question('${meal}',job.id,array[item],question) then
+        raise exception 'Attachment question was saved twice';
+      end if;
+      if not exists(select 1 from public.posts where id='${meal}' and status='needs_input'
+          and needs_input=question and removal_analysis_base=base)
+        or not exists(select 1 from public.current_post_items where id=item and post_id='${meal}')
+        or not exists(select 1 from public.jobs where id=job.id and payload->>'needs_input_question'='true')
+        or (select count(*) from public.post_comments where post_id='${meal}' and body=(question->>'question'))<>1 then
+        raise exception 'Question changed the analyzed food revision or duplicated the thread';
+      end if;
+
+      update public.jobs set status='finished' where id=job.id;
+      answer := public.append_post_comment('${meal}','${owner}','The new photo shows soup.');
+      job := public.claim_post_job(clock_timestamp(),true);
+      reply_items := jsonb_build_array(
+        jsonb_build_object('name','Toast','portion_grams',100,'supersedes',item,'nutrition',jsonb_build_object('calories',100)),
+        jsonb_build_object('name','Soup','portion_grams',100,'nutrition',jsonb_build_object('calories',30)));
+      if not public.persist_correction('${meal}',job.id,array[item],answer.id,reply_items,summary) then
+        raise exception 'Owner reply did not apply after the attachment question';
+      end if;
+      if not (public.publish_results_card('${meal}',public.results_card_snapshot('${meal}')->>'fingerprint',
+          '${owner}/${meal}/cards/'||gen_random_uuid()||'/card.png',1080,job.id)->>'published')::boolean then
+        raise exception 'Answered question still held publication';
+      end if;
+      if not exists(select 1 from public.posts where id='${meal}' and status='ready' and needs_input is null)
+        or (select count(*) from public.current_post_items where post_id='${meal}')<>2 then
+        raise exception 'Answer did not publish the new food and clear the question';
+      end if;
+    end $proof$;
+  `);
+});
+
 test('attachments publish during processing, respect cap, and claim in order', () => {
   const {owner, posts, sql} = fixture();
   const meal = posts.processing;

@@ -59,7 +59,10 @@ function parse(text:string):{items:Correction[];reply:string;needs_input:NeedsIn
 }
 const correct:JobHandler=async(admin,job)=>{
  if(!job.post_id)throw new Error('Correction requires a post.');
- if(job.payload.correction_applied===true){await markReady(job.post_id,admin,job.id);return;}
+ if(job.payload.correction_applied===true){
+  if(job.payload.attachment_photo_id&&job.payload.needs_input_question===true)return;
+  await markReady(job.post_id,admin,job.id);return;
+ }
  let payload=job.payload;
  try {
   await waitForInitialAnalysis(admin,job.post_id);
@@ -110,7 +113,18 @@ const correct:JobHandler=async(admin,job)=>{
    const storedIds=(post.removal_analysis_base as {food_photo_ids?:string[]}).food_photo_ids??[];
    const previous=readRemovalAnalysisBase(post.removal_analysis_base,storedIds);
    if(!previous||previous.food_photo_ids.some(id=>!foodIds.includes(id)))throw Error('Stored food base no longer matches the meal.');
-   const base=await appendRemovalBasePhotos(admin,job.post_id,previous,foodIds,[added]);
+   const knownFoodIds=new Set(previous.food_photo_ids);
+   const appended=await appendRemovalBasePhotos(admin,job.post_id,previous,foodIds,foodIds.filter(id=>!knownFoodIds.has(id)));
+   if(appended.question){
+    await flushJobTraces(admin);
+    const {data,error,status}=await admin.rpc('persist_food_photo_question',{
+     p_post_id:job.post_id,p_job_id:job.id,p_expected:items.map(item=>item.id),p_question:appended.question,
+    });
+    if(error)throw ioError('Added photo question could not be saved.',error,status);
+    if(data)await sendPostPush(admin,job.post_id,appended.question.question);
+    return;
+   }
+   const base=appended.base;
    const comments=thread.filter(comment=>comment.author==='user'&&!comment.reverted_at);
    const {data:photos,error:photoError,status:photoStatus}=await photosInAttachmentScope(admin.from('post_media').select('id,storage_path').eq('post_id',job.post_id).eq('kind','photo').eq('not_eaten',true).eq('attachment_analysis_failed',false)).order('position').order('id');
    if(photoError)throw ioError('Leftovers photos could not be read.',photoError,photoStatus);
@@ -123,7 +137,10 @@ const correct:JobHandler=async(admin,job)=>{
    await markReady(job.post_id,admin,job.id);return;
   }
  }
- const {rows,result,approximations}=await replayCorrection(admin,job.post_id,items,window.pending,window.history,photoAdded,false,photoAdded&&typeof payload.added_media_id==='string'?payload.added_media_id:undefined);
+ const priorQuestion=latest&&!photoAdded?completed.find(entry=>
+  entry.payload.correction_sequence===window.sequence&&entry.payload.needs_input_question===true):undefined;
+ const addedMediaId=photoAdded?payload.added_media_id:priorQuestion?.payload.attachment_photo_id;
+ const {rows,result,approximations}=await replayCorrection(admin,job.post_id,items,window.pending,window.history,photoAdded,false,typeof addedMediaId==='string'?addedMediaId:undefined);
  const totals=sumNutrition(rows.map(row=>({...row.nutrition,name:row.name})));
  const reply=mealSummaryMessage(totals,approximations,rows.map(row=>({name:row.name,sourceRef:row.nutrition.source_ref})));
   await flushJobTraces(admin);
@@ -179,6 +196,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
  let screening:unknown;try{screening=(JSON.parse(response.outputText) as {photo_safety?:unknown})?.photo_safety;}catch{/* The existing parser reports malformed JSON below. */}
  await recordScreenedPhotoInputs(inputDigests,screening);
  const result=parse(response.outputText);
+ if(onlyMediaIds&&result.needs_input)return {rows:[],result,approximations:[]};
  exactDrinkCorrections(expectedDrinks,items,JSON.parse(response.outputText).drink_corrections,result.items);
  exactWineCorrections(expectedWines,items,result.items);
  const resolutionBudget=nutritionResolutionBudget();
