@@ -83,7 +83,7 @@ test('unactivated, unsigned and missing metadata requests continue without the i
 });
 test('Node capture refuses external, unrelated and still-tagged destinations before auth',async()=>{
  const calls=[],applied=[],fixture=nodeLanding({user:{id:viewer},calls,applied});
- for(const to of ['//other.example/m/AbCd2345','/admin','/m/AbCd2345?s=bad']){
+ for(const to of ['//','//[::','//other.example/m/AbCd2345','/admin','/m/AbCd2345?s=bad']){
   const response=await fixture.GET(new NextRequest('https://local/api/share-attribution/land?to='+encodeURIComponent(to),{headers:{...active,cookie:pendingCookie}}));
   assert.equal(response.status,400);
  }

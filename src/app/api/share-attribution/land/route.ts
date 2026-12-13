@@ -14,7 +14,8 @@ export const runtime = 'nodejs';
 
 export async function GET(request: NextRequest) {
   const to=request.nextUrl.searchParams.get('to');
-  if (!to?.startsWith('/') || to.length>2048 || request.nextUrl.searchParams.size!==1) {
+  if (!to?.startsWith('/') || to.length>2048 || request.nextUrl.searchParams.size!==1 ||
+      !attributionTargetPath(to.split('?')[0])) {
     return new Response(null,{status:400,headers:SHARE_ATTRIBUTION_HEADERS});
   }
   const target=new URL(to,request.nextUrl.origin);
