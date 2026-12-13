@@ -19,11 +19,11 @@ test('candidate text must contain every target component, with whole phrase and 
  for(const [record,component]of[['bus','bu'],['glass','glas'],['hummus','hummu'],['coconut milk','nut']])assert.equal(hasMainComponents(food(record),[component]),false);
  for(const [record,component]of[['cookies','cookie'],['peaches','peach'],['berries','berry'],['tomatoes','tomato']])assert.equal(hasMainComponents(food(record),[component]),true);
 });
-async function run(components,description='Soup, rice'){
+async function run(components,description='Soup, rice',decisionId=2709146){
  const old=globalThis.fetch,schemas=[],rows=[];let closest=0;
  const db={from(table){assert.equal(table,'fdc_cache');let key;const q={select(){return q},eq(_,v){key=v;return q},abortSignal(){return q},async maybeSingle(){return{data:{fetched_at:new Date().toISOString(),response:{kind:FDC_SEARCH_CACHE_KIND,query:key.slice(FDC_SEARCH_CACHE_KIND.length+1),payload:{foods:[encodeCacheFood(food(description))]}}},error:null}}};return q;}};
  globalThis.fetch=async(input,init)=>{assert.equal(new URL(input).origin,'http://127.0.0.1:1');const request=JSON.parse(init.body),schema=request.text.format.name,body=JSON.parse(request.input[0].content[0].text);schemas.push(schema);let value;
- if(schema==='closest_food'){closest++;value={id:2709146,reason:'Scripted choice',main_components:components};}
+ if(schema==='closest_food'){closest++;value={id:decisionId,reason:'Scripted choice',main_components:components};}
  else if(schema==='search_query')value={id:null,query:body.searches_remaining===1?'soup with noodles':null,query_food:body.searches_remaining===1?'soup':null,reason:'No exact reference'};
  else{assert.equal(schema,'nutrition_estimate');assert.equal('maximum_kcal_per_100g'in body,false);value={food:true,basis:'coconut noodle soup',drink:'not a drink',calories:90,protein_g:4,carbs_g:8,fat_g:5,fibre_g:1,sugar_g:1,sodium_mg:100,caffeine_mg:0};}
  return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(value)}]}]});};
@@ -37,4 +37,16 @@ test('stored source-reference context with known nutrition does not render an un
  const {mealSummaryMessage,formatCommentMessage}=await import('../src/lib/posts/comment-message.ts');const {nutritionTranslator}=await import('../src/i18n/nutrition.ts');
  const message=mealSummaryMessage({calories:331.5,protein_g:23.01,carbs_g:44.07,fat_g:7.475},[{name:'Laksa',kind:'closest',basis:'Soup, rice'}],[{name:'Laksa',sourceRef:'2709146'}]);
  for(const locale of ['en','ja']){const text=formatCommentMessage(message,nutritionTranslator(locale),locale);assert.ok(text.includes('Soup, rice'));assert.doesNotMatch(text,/unavailable|not available|不明|利用でき/u);}
+});
+
+test('empty components retain the model refusal in traces while preserving the estimate fallback', async()=>{
+ const {result,schemas,rows}=await run([],'Soup, rice',null);
+ assert.equal(result.food.approximation.kind,'estimate');
+ assert.deepEqual(schemas,['search_query','closest_food','search_query','closest_food','nutrition_estimate']);
+ const refusals=rows.filter(row=>row.response_text?.includes('components:')).map(row=>JSON.parse(row.response_text));
+ assert.equal(refusals.length,2);
+ for(const refusal of refusals){
+  assert.equal(refusal.reason,'components: target components missing or invalid.');
+  assert.equal(refusal.model_refusal_reason,'Scripted choice');
+ }
 });

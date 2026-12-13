@@ -28,7 +28,7 @@ test('original snapshot JSON keeps large phash, decimal and timestamp text in th
  const generated=prepareOneRematch(exact,sql);
  assert.ok(generated.includes(exact));
  assert.throws(()=>prepareOneRematch(JSON.parse(exact),sql),/Unsafe numeric snapshot/);
- assert.throws(()=>prepareOneRematch(exact.replace('331.5000','331.6000'),sql),/Exact uncorrected/);
+ assert.throws(()=>prepareOneRematch(exact.replace('331.5000','331.6000'),sql),/331\.5 kcal from reference 2709146/);
 });
 
 test('CLI reads a private snapshot and writes the exact guard to private SQL', () => {

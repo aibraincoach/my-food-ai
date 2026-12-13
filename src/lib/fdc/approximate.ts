@@ -44,7 +44,11 @@ export async function closestGenericFood(admin: SupabaseClient, name: string, ca
     const found = (await searchFoods(admin, baseFood, signal)).filter(f => isGenericReference(f) && gramBasis(f) && hasNutrition(f) && energyFits(name, f) && !excludedComponents(f.description, `${name} ${caption}`).length && !referenceProteinMismatch(name, f.description) && (()=>{const refusal=closestReferenceRefusal(name,f,context);if(refusal)rejected.add(refusal);return refusal===null;})()).slice(0, 30);
     if (!found.length) return {food:null,reason:`No eligible generic USDA reference: ${[...rejected].join('; ')||'no candidates'}`};
     const decision = await choose(name, caption, found, signal);
-    if (!validMainComponents(decision.main_components)) return {food:null,reason:'components: target components missing or invalid.'};
+    if (!validMainComponents(decision.main_components)) return {
+      food: null,
+      reason: 'components: target components missing or invalid.',
+      ...(decision.id === null ? {modelRefusalReason: decision.reason} : {}),
+    };
     const mainComponents=decision.main_components;
     if (decision.id === null) return {food:null,reason:decision.reason,mainComponents};
     const food = found.find(f => f.fdcId === decision.id);
@@ -53,7 +57,7 @@ export async function closestGenericFood(admin: SupabaseClient, name: string, ca
     // Validate the selected object again, not merely the offered candidate ids.
     if(!closestReferenceEligible(name,food,context))return{food:null,reason:'Closest reference failed food/state/density checks.'};
     return {food:{ ...food, approximation: { kind: "closest" as const, basis: food.description } },reason:decision.reason,mainComponents};
-  }, result => ({ text: { source: result.food ? "closest" : "unavailable", basis: result.food?.description ?? null, reason:result.reason,main_components:result.mainComponents??[] }, fdcId: result.food?.fdcId ?? null }));
+  }, result => ({ text: { source: result.food ? "closest" : "unavailable", basis: result.food?.description ?? null, reason:result.reason,model_refusal_reason:result.modelRefusalReason,main_components:result.mainComponents??[] }, fdcId: result.food?.fdcId ?? null }));
   return result;
 }
 
