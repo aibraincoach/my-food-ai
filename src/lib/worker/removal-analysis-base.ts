@@ -5,7 +5,8 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {requireStoredNutrition,type CurrentItem,type NutritionLike,type StoredNutrient} from '@/lib/nutrition/totals';
 import {photosInAttachmentScope} from '@/lib/pipeline/attachment-photo-scope';
 import {releaseLoadedPhotos} from '@/lib/pipeline/photo-loader';
-import {analyzePost} from '@/lib/pipeline/analyze';
+import {analyzePost,MAX_ANALYSIS_PHOTOS} from '@/lib/pipeline/analyze';
+import {MEAL_ATTACHMENT_PHOTO_LIMIT} from '@/lib/posts/attachment-limit';
 import type {NeedsInput} from '@/lib/pipeline/needs-input';
 import {nutritionResolutionBudget} from '@/lib/fdc/match';
 import {resolveNutritionItems} from '@/lib/fdc/resolve-items';
@@ -35,10 +36,10 @@ export async function freshRemovalAnalysisBase(admin:SupabaseClient,postId:strin
   return {name:item.name,portion_text:item.portionText,portion_grams:grams,box:item.box,mask_path:item.mask_path,nutrition};
  });
  const firstBase={food_photo_ids:[...foodIds].sort(),rows,identification:{model:named.labelNutrition?null:named.identification?.model??null,host:named.labelNutrition?null:named.identification?.host??null,openFailed:!named.labelNutrition&&Boolean(named.identification?.openFailed),isLabel:Boolean(named.labelNutrition)}};
- if(foodIds.length<=8)return firstBase;
+ if(foodIds.length<=MAX_ANALYSIS_PHOTOS)return firstBase;
  const extras=await photosInAttachmentScope(admin.from('post_media').select('id').eq('post_id',postId)
-   .eq('kind','photo').eq('not_eaten',false).eq('attachment_analysis_failed',false)).order('position').range(8,99);
- if(extras.error||extras.data?.length!==foodIds.length-8)throw ioError('Remaining food photos changed during rebuild.',extras.error,503);
+   .eq('kind','photo').eq('not_eaten',false).eq('attachment_analysis_failed',false)).order('position').range(MAX_ANALYSIS_PHOTOS,MEAL_ATTACHMENT_PHOTO_LIMIT-1);
+ if(extras.error||extras.data?.length!==foodIds.length-MAX_ANALYSIS_PHOTOS)throw ioError('Remaining food photos changed during rebuild.',extras.error,503);
  const appended=await appendRemovalBasePhotos(admin,postId,firstBase,foodIds,extras.data.map(row=>row.id));
  if(appended.question)throw Error('The remaining food photos need clarification before the meal can be rebuilt.');
  return appended.base;
@@ -49,9 +50,9 @@ export async function appendRemovalBasePhotos(
 ):Promise<{base:RemovalAnalysisBase;question:null}|{base:null;question:NeedsInput;questionPhotoIds:string[]}>{
  const {replayCorrection}=await import('./jobs/correct');
  let current=base;
- for(let offset=0;offset<extraIds.length;offset+=8){
+ for(let offset=0;offset<extraIds.length;offset+=MAX_ANALYSIS_PHOTOS){
   await releaseLoadedPhotos();
-  const batch=extraIds.slice(offset,offset+8);
+  const batch=extraIds.slice(offset,offset+MAX_ANALYSIS_PHOTOS);
   const replayed=await replayCorrection(admin,postId,removalBaseItems(current),[],[],true,true,undefined,batch);
   if(replayed.result.needs_input){
    await releaseLoadedPhotos();

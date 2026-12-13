@@ -39,6 +39,44 @@ test('an empty recovery correction does not present an unanswered initial questi
   `);
 });
 
+test('failure of the last attachment restores the initialized meal or its open question', () => {
+  const {owner, posts, sql} = fixture();
+  const meal = posts.processing;
+  run(`
+    ${sql}
+    do $proof$
+    declare
+      photo uuid;
+      job public.jobs;
+      question jsonb := '{"question":"What did you eat?","short":"Clarification needed","options":[]}';
+      pending_question jsonb;
+      expected_status text;
+    begin
+      foreach pending_question in array array[null::jsonb,question] loop
+        expected_status := case when pending_question is null then 'ready' else 'needs_input' end;
+        update public.posts set analysis_initialized_at=clock_timestamp(),status='processing',
+          needs_input=pending_question where id='${meal}';
+        insert into public.post_media(post_id,storage_path,kind,position)
+          values('${meal}','${owner}/${meal}/'||expected_status||'.jpg','photo',
+            case when pending_question is null then 0 else 1 end) returning id into photo;
+        insert into public.jobs(post_id,kind,status,priority,payload)
+          values('${meal}','correct','queued',-30000,jsonb_build_object(
+            'attachment_photo_id',photo,'attachment_position',0,'added_media_id',photo,'photo_added',true));
+        job := public.claim_post_job(clock_timestamp(),true);
+        if job.post_id is distinct from '${meal}'::uuid then raise exception 'Expected the last attachment job'; end if;
+        perform public.fail_job(job.id,'Unrecoverable photo',false);
+        if not exists(select 1 from public.post_media where id=photo and attachment_analysis_failed) then
+          raise exception 'The final failed photo was not flagged';
+        end if;
+        if not exists(select 1 from public.posts where id='${meal}' and status=expected_status
+            and needs_input is not distinct from pending_question and fail_reason is null) then
+          raise exception 'Final attachment failure hid an open question or a committed result';
+        end if;
+      end loop;
+    end $proof$;
+  `);
+});
+
 test('an added-photo question retains the prior meal revision and is not its own answer', () => {
   const {owner, posts, sql} = fixture();
   const meal = posts.processing;

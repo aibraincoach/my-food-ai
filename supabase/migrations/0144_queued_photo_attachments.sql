@@ -128,9 +128,10 @@ begin
     new.status:='processing';
     new.fail_reason:=null;
   elsif new.status='failed' and new.analysis_initialized_at is not null and exists (
-    select 1 from public.jobs where id=new.active_job_id and status='error' and payload ? 'attachment_photo_id'
+    select 1 from public.jobs where id=new.active_job_id and post_id=new.id
+      and status='error' and payload ? 'attachment_photo_id'
   ) then
-    new.status:='ready';
+    new.status:=case when new.needs_input is null then 'ready' else 'needs_input' end;
     new.fail_reason:=null;
   end if;
   return new;
@@ -248,7 +249,11 @@ begin
  select removal_analysis_base into stored from public.posts where id=p_post_id for update;
  if not found or stored is null or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Food addition no longer owns meal or base' using errcode='PT409';end if;
  select * into job from public.jobs where id=p_job_id and post_id=p_post_id and status='running' and kind='correct' for update;
- if not found or job.payload->>'photo_added' is distinct from 'true' or not exists(select 1 from public.post_media where id=(job.payload->>'added_media_id')::uuid and post_id=p_post_id and kind='photo' and not not_eaten) then raise exception 'Known food addition required' using errcode='42501';end if;
+ if not found or job.payload->>'photo_added' is distinct from 'true' or not exists(
+  select 1 from public.post_media where id=(job.payload->>'added_media_id')::uuid and post_id=p_post_id
+    and kind='photo' and not not_eaten and not attachment_analysis_failed
+    and public.photo_in_attachment_job(p_job_id,attachment_added_at)
+ ) then raise exception 'Known food addition required' using errcode='42501';end if;
  if jsonb_typeof(p_base->'rows') is distinct from 'array' or jsonb_typeof(p_base->'food_photo_ids') is distinct from 'array' then raise exception 'Invalid added food analysis base' using errcode='22023';end if;
  select coalesce(array_agg(id order by id),'{}') into actual from public.post_media where post_id=p_post_id and kind='photo' and not not_eaten
   and not attachment_analysis_failed and public.photo_in_attachment_job(p_job_id,attachment_added_at);
@@ -332,19 +337,52 @@ begin
  return changed;
 end $$;
 
--- Keep the installed writer's nutrition and lineage logic. Only narrow its
--- leftovers comparison to the photo snapshot owned by this job.
-do $snapshot$
-declare
-  definition text:=pg_get_functiondef('public.persist_removed_rebuild(uuid,uuid,uuid[],uuid[],uuid[],jsonb,jsonb)'::regprocedure);
-  predicate text:='where post_id=p_post_id and kind=''photo'' and not_eaten;';
+-- Preserve the name and nutrition lineage from 0125. Scope the leftovers
+-- comparison to the photos this job owns.
+create or replace function public.persist_removed_rebuild(
+  p_post_id uuid, p_job_id uuid, p_expected uuid[], p_comments uuid[],
+  p_photos uuid[], p_items jsonb, p_message jsonb
+) returns boolean
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare actual uuid[]; row jsonb; n jsonb; new_id uuid; prior uuid;
 begin
-  if (length(definition)-length(replace(definition,predicate,'')))/length(predicate)<>1 then
-    raise exception 'Removed-food writer photo predicate changed';
-  end if;
-  execute replace(definition,predicate,left(predicate,-1)||
-    ' and not attachment_analysis_failed and public.photo_in_attachment_job(p_job_id,attachment_added_at);');
-end $snapshot$;
+ perform 1 from public.posts where id=p_post_id for update;
+ if not found or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Rebuild no longer owns meal' using errcode='PT409';end if;
+ if exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and payload->>'removal_rebuilt'='true') then return false;end if;
+ if not exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and kind='recompute' and status='running' and payload->>'reason' in ('media_removed','correction_reverted')) then raise exception 'Rebuild job missing' using errcode='42501';end if;
+ select array_agg(id order by id) into actual from public.current_post_items where post_id=p_post_id;
+ if actual is distinct from (select array_agg(id order by id) from unnest(p_expected) id) then raise exception 'Meal changed during rebuild' using errcode='PT409';end if;
+ select coalesce(array_agg(id order by created_at,id),'{}') into actual from public.post_comments where post_id=p_post_id and author='user' and reverted_at is null;
+ if actual is distinct from p_comments then raise exception 'Corrections changed during rebuild' using errcode='PT409';end if;
+ select coalesce(array_agg(id order by position,id),'{}') into actual from public.post_media where post_id=p_post_id and kind='photo' and not_eaten and not attachment_analysis_failed and public.photo_in_attachment_job(p_job_id,attachment_added_at);
+ if actual is distinct from p_photos then raise exception 'Photos changed during rebuild' using errcode='PT409';end if;
+ if jsonb_typeof(p_items) is distinct from 'array' or octet_length(p_message::text)>100000 or p_message is null then raise exception 'Invalid rebuilt revision' using errcode='22023';end if;
+ perform set_config('mfa.reset_leftovers','on',true);
+ update public.post_items set superseded_at=clock_timestamp() where post_id=p_post_id and superseded_at is null;
+ for row in select value from jsonb_array_elements(p_items) loop
+  prior:=nullif(row->>'supersedes','')::uuid;
+  if prior is not null and not(prior=any(p_expected)) then raise exception 'Invalid rebuild ancestor' using errcode='22023';end if;
+  insert into public.post_items(post_id,name,portion_text,portion_grams,box,mask_path,source,gtin,not_eaten_grams,not_eaten_calories,count_text,not_eaten_count_text,supersedes)
+   values(p_post_id,row->>'name',row->>'portion_text',(row->>'portion_grams')::numeric,row->'box',row->>'mask_path','model',row->>'gtin',(row->>'not_eaten_grams')::integer,(row->>'not_eaten_calories')::numeric,row->>'count_text',row->>'not_eaten_count_text',prior) returning id into new_id;
+  n:=row->'nutrition';
+  -- Copy additive nutrition fields (including the independent drink category)
+  -- without depending on another Run 6 migration having been applied first.
+  insert into public.item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref,food_category,record_description,record_data_type,resolution,name_ja)
+  select new_id,(n->>'calories')::numeric,(n->>'protein_g')::numeric,(n->>'carbs_g')::numeric,(n->>'fat_g')::numeric,(n->>'fibre_g')::numeric,(n->>'sugar_g')::numeric,(n->>'sodium_mg')::numeric,coalesce(n->'micronutrients','[]'::jsonb),n->>'source_ref',n->>'food_category',
+   case when record_source.post_item_id is not null then record_source.record_description else n->>'record_description' end,
+   case when record_source.post_item_id is not null then record_source.record_data_type else n->>'record_data_type' end,
+   coalesce(nullif(n->'resolution','null'::jsonb),record_source.resolution), case when (n)?'name_ja' then public.read_item_name_ja((n)->'name_ja') when record_source.post_item_id is not null and exists(select 1 from public.post_items lineage where lineage.id=record_source.post_item_id and lineage.name=row->>'name') then record_source.name_ja else null end
+  from (select 1) as one_row left join public.item_nutrition record_source
+    on record_source.post_item_id=prior and record_source.source_ref=n->>'source_ref';
+ end loop;
+ perform public.append_meal_summary(p_post_id,p_message);
+ update public.jobs set payload=payload||jsonb_build_object('removal_rebuilt',true) where id=p_job_id;
+ -- Include these messages in future correction windows without re-applying them.
+ insert into public.jobs(post_id,kind,status,priority,payload,finished_at)
+ values(p_post_id,'correct','finished',100,jsonb_build_object('correction_applied',true,'correction_pending_ids',to_jsonb(p_comments),'correction_sequence',coalesce((select max((payload->>'correction_sequence')::bigint) from public.jobs where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true'),0)+1),now());
+ perform set_config('mfa.reset_leftovers','off',true);
+ return true;
+end $$;
 
 -- An initial analysis may leave the meal processing because attachments
 -- already exist. Original leftovers still precede those newly queued photos.
