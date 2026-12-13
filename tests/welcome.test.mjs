@@ -27,7 +27,7 @@ test('Round 35 provides the drawn explanations and footer copy in both languages
   createAccount:'Create account',whatItDoes:'What it does',howItWorks:'How it works',
   photo:'Photo',words:'Words',voice:'Voice',assistant:'Connect an AI assistant',
   privacy:'Privacy Policy',terms:'Terms of Service',agentReference:'Agent setup and reference',
-  api:'API',mcp:'MCP',example:'Example',meals:'Public meals',hourAge:'{hours} h',
+  api:'API',mcp:'MCP',example:'Example',hourAge:'{hours} h',
  };
  const japanese={
   headline:'食べたものを、写真、文章、または音声で記録できます。',
@@ -35,7 +35,7 @@ test('Round 35 provides the drawn explanations and footer copy in both languages
   createAccount:'アカウントを作成',whatItDoes:'できること',howItWorks:'しくみ',
   photo:'写真',words:'文章',voice:'音声',assistant:'AIアシスタントを接続',
   privacy:'プライバシーポリシー',terms:'利用規約',agentReference:'エージェントの設定とリファレンス',
-  api:'API',mcp:'MCP',example:'例',meals:'公開された食事',hourAge:'{hours}時間前',
+  api:'API',mcp:'MCP',example:'例',hourAge:'{hours}時間前',
  };
  for(const [locale,expected] of [['en',english],['ja',japanese]]){
   const messages=JSON.parse(readFileSync(new URL(`../messages/${locale}.json`,import.meta.url),'utf8'));
@@ -76,6 +76,7 @@ test('the signed-out hero uses the same signup and public feed in English and Ja
    `/privacy?lang=${locale}`,`/terms?lang=${locale}`,'/agents/guide','/api','/mcp',
   ]);
   assert.equal(tree.find(node=>node.type==='public-feed').props.initial,page);
+  assert.equal(tree.find(node=>node.type==='section'&&node.props['aria-label']===dictionary.publicFront.example)?.props.children.props.initial,page);
   assert.equal(tree.find(node=>node.type==='h1').props.children,dictionary.publicFront.headline);
  }
  const about=await middleware(new NextRequest('https://app.invalid/how-it-works?lang=ja'));
