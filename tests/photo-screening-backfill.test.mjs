@@ -25,8 +25,8 @@ function fixture({chunk=[],answer=()=>({raw:'none'}),deadlineAt}={}){
   from(table){assert.equal(table,'post_photo_screens');return{select(columns){assert.equal(columns,'media_id,verdict,backfill_unknowns');return this;},
    async in(key,ids){assert.equal(key,'media_id');return{data:ids.map(id=>({media_id:id,...(state.get(id)??{verdict:'pending',backfill_unknowns:0})})),error:null};}};},
  };
- const exports={},module={exports};
- vm.runInNewContext(source,{exports,module,console:{error(){}},Date,require(name){
+ const exports={},loaded={exports};
+ vm.runInNewContext(source,{exports,module:loaded,console:{error(){}},Date,require(name){
   if(name==='@/lib/moderation/photo-screen-backfill')return progress;
   if(name==='@/lib/moderation/photo-safety')return safety;
   if(name==='@/lib/worker/errors')return{ioError:(message)=>Error(message)};
@@ -44,7 +44,7 @@ function fixture({chunk=[],answer=()=>({raw:'none'}),deadlineAt}={}){
   }};
   throw Error('Unexpected dependency '+name);
  }});
- const handler=module.exports.default??exports.default;
+ const handler=loaded.exports.default??exports.default;
  return{calls,run:(payload={})=>handler(admin,{id:'job',post_id:null,payload})};
 }
 
