@@ -65,7 +65,7 @@ export default async function PublicFrontPage({returnTo}:{returnTo?:string|null}
             </div>
           </section>
         </div>
-        <section aria-label={t('meals')} className="desktop:min-w-0 desktop:flex-1 desktop:overflow-y-auto desktop:pb-4 desktop:pl-6 desktop:pr-10 desktop:pt-10">
+        <section aria-label={t('example')} className="desktop:min-w-0 desktop:flex-1 desktop:overflow-y-auto desktop:pb-4 desktop:pl-6 desktop:pr-10 desktop:pt-10">
           {page?<PublicFeed initial={page} readAt={Date.now()}/>:<p role="alert" className="p-screen-x text-detail text-muted">{feed('loadFailed')}</p>}
         </section>
       </div>
