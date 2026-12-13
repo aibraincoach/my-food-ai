@@ -11,7 +11,7 @@ alter table public.agent_tokens drop constraint if exists agent_tokens_mode_chec
 alter table public.agent_tokens add constraint agent_tokens_mode_check check(mode in('read_only','read_write','read_add'));
 alter table public.agent_tokens drop constraint if exists agent_tokens_access_kind_check;
 alter table public.agent_tokens add constraint agent_tokens_access_kind_check check(access_kind in('token','link','oauth'));
-alter table public.agent_tokens drop constraint agent_token_expiry_kind;
+alter table public.agent_tokens drop constraint if exists agent_token_expiry_kind;
 alter table public.agent_tokens add constraint agent_token_expiry_kind check(
  (access_kind='token' and mode in('read_only','read_write') and expires_at is null) or
  (access_kind='link' and mode='read_only' and expires_at=created_at+interval '720 hours' and expires_at is not null) or
@@ -31,7 +31,9 @@ language plpgsql security definer set search_path=public,pg_temp as $$
 declare v_post uuid:=gen_random_uuid();
 begin
  perform public.require_capture_zone(p_render_zone);
- perform 1 from public.agent_tokens where id=p_token_id and user_id=p_user_id and revoked_at is null for share;
+ -- An expired OAuth access token is refused here too, not only in the app.
+ perform 1 from public.agent_tokens where id=p_token_id and user_id=p_user_id and revoked_at is null
+  and(expires_at is null or expires_at>clock_timestamp()) for share;
  if not found then raise exception 'Token required' using errcode='42501';end if;
  if (select mode from public.agent_tokens where id=p_token_id) not in('read_write','read_add') then raise exception 'Read-only key' using errcode='PT403';end if;
  if p_caption is null or length(btrim(p_caption))=0 or length(p_caption)>2000 or p_eaten_at is null or p_eaten_at>now() then

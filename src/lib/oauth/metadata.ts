@@ -5,7 +5,9 @@ export const OAUTH_ISSUER=SITE_URL;
 /** The protected resource is /mcp; tokens are bound to it (RFC 8707). */
 export const MCP_RESOURCE=`${SITE_URL}/mcp`;
 export const PROTECTED_RESOURCE_METADATA_URL=`${SITE_URL}/.well-known/oauth-protected-resource`;
-export const mcpChallenge=()=>`Bearer resource_metadata="${PROTECTED_RESOURCE_METADATA_URL}", scope="${OAUTH_SCOPE}"`;
+/** RFC 6750: error="invalid_token" only when a token was presented; 403 asks for the one scope. */
+export const mcpChallenge=(presented=false)=>`Bearer ${presented?'error="invalid_token", ':''}resource_metadata="${PROTECTED_RESOURCE_METADATA_URL}", scope="${OAUTH_SCOPE}"`;
+export const mcpScopeChallenge=()=>`Bearer error="insufficient_scope", resource_metadata="${PROTECTED_RESOURCE_METADATA_URL}", scope="${OAUTH_SCOPE}"`;
 /** RFC 9728. */
 export function protectedResourceMetadata(){
   return {resource:MCP_RESOURCE,authorization_servers:[OAUTH_ISSUER],scopes_supported:[OAUTH_SCOPE],bearer_methods_supported:['header']};

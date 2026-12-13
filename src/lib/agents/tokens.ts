@@ -12,7 +12,7 @@ export type KeyMode=Exclude<AgentMode,'read_add'>;
 export type KeyKind=Exclude<AgentAccessKind,'oauth'>;
 export type AgentIdentity = { userId: string; tokenId: string; mode:AgentMode };
 export const AGENT_RESPONSE_HEADERS={'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'} as const;
-export function redactAgentSecrets(value:string):string{return value.replace(/\/mcp\/k\/[^/?#\s]+/g,'/mcp/k/[redacted]').replace(/\/agent\/[^/?#\s]+/g,'/agent/[redacted]').replace(/mfa_(?:live|read|oauth)_[A-Za-z0-9]{32}/g,'[redacted]');}
+export function redactAgentSecrets(value:string):string{return value.replace(/\/mcp\/k\/[^/?#\s]+/g,'/mcp/k/[redacted]').replace(/\/agent\/[^/?#\s]+/g,'/agent/[redacted]').replace(/mfa_(?:live|read|oauth|refresh|code)_[A-Za-z0-9]{32}/g,'[redacted]');}
 export function requireAgentWrite(identity:AgentIdentity){if(identity.mode!=='read_write')throw new AgentError('agentReadOnly',403);}
 /** Logging a meal is allowed to full keys and to OAuth connections (meals:read_add). */
 export function requireAgentAdd(identity:AgentIdentity){if(identity.mode!=='read_write'&&identity.mode!=='read_add')throw new AgentError('agentReadOnly',403);}

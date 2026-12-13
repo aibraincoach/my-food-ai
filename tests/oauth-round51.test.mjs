@@ -32,8 +32,17 @@ test('discovery: authorization server metadata has what ChatGPT requires (RFC 84
   assert.equal(Object.hasOwn(m,'registration_endpoint'),false,'CIMD only; DCR is deprecated in MCP 2026-07-28');
   for(const key of ['authorization_endpoint','token_endpoint','revocation_endpoint'])assert.ok(m[key].startsWith(metadata.OAUTH_ISSUER+'/oauth/'));
 });
-test('a 401 on /mcp points to the resource metadata',()=>{
+test('a 401 on /mcp points to the resource metadata; a 403 asks for the scope (RFC 6750)',()=>{
   assert.equal(metadata.mcpChallenge(),`Bearer resource_metadata="${metadata.PROTECTED_RESOURCE_METADATA_URL}", scope="meals:read_add"`);
+  assert.equal(metadata.mcpChallenge(true),`Bearer error="invalid_token", resource_metadata="${metadata.PROTECTED_RESOURCE_METADATA_URL}", scope="meals:read_add"`);
+  assert.match(metadata.mcpScopeChallenge(),/^Bearer error="insufficient_scope", resource_metadata="[^"]+", scope="meals:read_add"$/);
+});
+test('refresh tokens and codes are redacted like access tokens',()=>{
+  for(const secret of ['mfa_oauth_','mfa_refresh_','mfa_code_'].map(prefix=>prefix+'Z'.repeat(32)))
+    assert.equal(tokens.redactAgentSecrets('before '+secret+' after'),'before [redacted] after');
+});
+test('a client document that declares more than 32 KB is refused unread',async()=>{
+  await assert.rejects(fetchOAuthClient(CLIENT,async()=>new Response('{}',{headers:{'content-length':'40000'}})),/too large/);
 });
 
 test('client: only ChatGPT metadata documents, and only one that names itself',async()=>{
