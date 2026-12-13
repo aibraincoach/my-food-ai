@@ -23,14 +23,26 @@ test('social adapter reuses owner nutrition mapping without inventing owner meta
  for(const key of ['created_at','user_id','fail_reason','modelCommentId','analysisFingerprint','agent_token_id','pendingItems'])assert.ok(!Object.hasOwn(post,key),key+' leaked into shared card');
  assert.equal(post.status,'ready');assert.ok(post.slides.filter(slide=>slide.kind==='photo').every(slide=>slide.url.startsWith('/p/')));
 });
-test('the common card renders a shared author and opaque avatar without mutation or double-tap controls',()=>{
+test('the common card renders a shared author and opaque avatar with a photo reaction target and without owner controls',()=>{
  const html=render(socialCardPost(card));assert.ok(html.includes('son_fixture'));assert.ok(html.includes('Rice'),'Shared card shows item names alongside photos');assert.ok(html.includes(card.avatar_url));assert.ok(html.includes('/social/'+id));
- assert.ok(!html.includes('/api/media/avatar/'));assert.ok(!html.includes('/api/media/feed/'));assert.ok(!html.includes('data-removal-menu'));assert.ok(!html.includes('data-tap-control'));
+ assert.ok(!html.includes('/api/media/avatar/'));assert.ok(!html.includes('/api/media/feed/'));assert.ok(!html.includes('data-removal-menu'));assert.ok(html.includes('data-tap-control'));
  assert.ok(!html.includes('aria-pressed='),'No feedback/save actions');
 });
 test('the common card keeps existing owner controls when no shared context is supplied',()=>{
  const own={...socialCardPost(card),created_at:'2026-11-22T08:01:00Z',user_id:'14660000-0000-4000-8000-000000000001'};delete own.sharedAvatarUrl;
  const html=render(own);assert.ok(html.includes(en.postMenu.mealMenu));assert.ok(html.includes(en.postMenu.editCaption));assert.ok(html.includes('aria-pressed='));assert.ok(html.includes('/posts/'+id));
+});
+
+test('a ready card keeps the reaction tap target on both the retained upload and the next photo',()=>{
+ const secondPhoto=photo.replace('a'.repeat(32),'c'.repeat(32));
+ const post={...socialCardPost({...card,photos:[card.photos[0],{...card.photos[0],url:secondPhoto}]}),user_id:'owner'};
+ const upload={postId:id,previewUrl:'/fixture-retained.jpg',caption:'Retained',operationId:'fixture',state:'processing'};
+ const html=renderComponent(PostCard,{post,upload});
+ const photoLinks=[...html.matchAll(/<a[^>]*href="[^"]+"[^>]*>.*?<\/a>/g)].map(match=>match[0]);
+ assert.ok(photoLinks.some(link=>link.includes('/posts/'+id)&&link.includes('src="/fixture-retained.jpg"')));
+ assert.ok(photoLinks.some(link=>link.includes('/posts/'+id)&&link.includes('src="'+secondPhoto+'"')));
+ const pending=renderComponent(PostCard,{post:{...post,status:'queued'},upload:{...upload,postId:undefined,state:'uploading'}});
+ assert.match(pending,/<div inert=""[^>]*>.*?<img[^>]*src="\/fixture-retained.jpg"/);
 });
 
 test('server-rendered sharing settings wait for working client handlers before accepting input',()=>{

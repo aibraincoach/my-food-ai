@@ -28,7 +28,11 @@ type Reactions = {
 export type MealReactionActions = {like: () => void};
 
 const changeEvent = 'meal-reactions-changed';
-const reactionError = {like: 1, comment: 2, delete: 3} as const;
+const reactionError = {like: 1, comment: 2, delete: 3, refused: 4, likeLimit: 5, commentLimit: 6} as const;
+
+class ReactionWriteError extends Error {
+  constructor(readonly code: unknown) { super('Reaction not saved'); }
+}
 const field = 'min-h-tap rounded-field border border-hairline px-3';
 
 export default function MealReactions({
@@ -114,7 +118,7 @@ export default function MealReactions({
         }
         if (reply.status === 422 && (await reply.json()).code === 'moderation_refused') {
           setPending(undefined);
-          setError(reactionError.comment);
+          setError(reactionError.refused);
           void refresh(controller.signal);
           return;
         }
@@ -136,7 +140,7 @@ export default function MealReactions({
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(action),
     });
-    if (!reply.ok) throw Error('Reaction not saved');
+    if (!reply.ok) throw new ReactionWriteError((await reply.json().catch(() => null))?.code);
     return reply.json();
   }
 
@@ -157,9 +161,9 @@ export default function MealReactions({
       try {
         await write({kind: 'like', liked});
         window.dispatchEvent(new CustomEvent(changeEvent, {detail: postId}));
-      } catch {
+      } catch (failure) {
         setData(previous => previous && {...previous, liked_by_me: current.liked_by_me, like_count: current.like_count});
-        setError(reactionError.like);
+        setError(failure instanceof ReactionWriteError && failure.code === 'rate_limited' ? reactionError.likeLimit : reactionError.like);
       }
     } finally {
       likeLock.current = false;
@@ -178,7 +182,10 @@ export default function MealReactions({
       const result = await write({kind: 'comment', text: draft});
       setPending(result.id);
       void refresh();
-    } catch { setError(reactionError.comment); }
+    } catch (failure) {
+      const code = failure instanceof ReactionWriteError ? failure.code : undefined;
+      setError(code === 'rate_limited' ? reactionError.commentLimit : code === 'moderation_refused' ? reactionError.refused : reactionError.comment);
+    }
     finally { setSubmitting(false); }
   }
 
@@ -219,6 +226,12 @@ export default function MealReactions({
     finally { setPaging(false); }
   }
 
+  const errorMessage = error === reactionError.likeLimit ? t('likeLimit')
+    : error === reactionError.commentLimit ? t('commentLimit')
+    : error === reactionError.refused ? t('commentRefused')
+    : error === reactionError.delete ? t('deleteFailed')
+    : error ? thread('commentSendFailed') : null;
+  const likeError = error === reactionError.like || error === reactionError.likeLimit;
   const retry = <div role="alert" className="flex items-center gap-2 text-detail text-muted">
     <span>{t('loadFailed')}</span>
     <button type="button" className="min-h-tap underline" onClick={() => void refresh()}>{t('tryAgain')}</button>
@@ -234,7 +247,7 @@ export default function MealReactions({
         <Icon name="comment" size={22}/>{format.number(data.comment_count)}
       </Link>
     </div>}
-    {error === reactionError.like && <p role="alert" className="text-detail text-accent">{thread('commentSendFailed')}</p>}
+    {likeError && <p role="alert" className="text-detail text-accent">{errorMessage}</p>}
     {!discussion && loadFailed && retry}
     {discussion && <section id="meal-comments" className="flex scroll-mt-20 flex-col gap-3 py-4">
       <h2 className="text-title">{t('comments')}</h2>
@@ -255,7 +268,7 @@ export default function MealReactions({
         </li>)}
       </ul>
       {data.has_more && <button type="button" className="min-h-tap self-start underline" disabled={paging} onClick={() => void loadMore()}>{t('readMore')}</button>}
-      {error && error !== reactionError.like && <p role="alert" className="text-detail text-accent">{error === reactionError.delete ? t('deleteFailed') : thread('commentSendFailed')}</p>}
+      {errorMessage && !likeError && <p role="alert" className="text-detail text-accent">{errorMessage}</p>}
       {deleted && <p role="status" className="text-detail">{t('deleted')}</p>}
       {data.can_write && <form aria-busy={submitting || Boolean(pending)} className="flex items-end gap-2" onSubmit={event => void sendComment(event)}>
         <textarea className={field + ' min-w-0 flex-1 bg-surface py-2'} rows={2} maxLength={1000} value={draft} readOnly={Boolean(pending) || submitting}

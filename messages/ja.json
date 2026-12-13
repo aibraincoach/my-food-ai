@@ -898,6 +898,9 @@
     "teaOolong": "ウーロン茶"
   },
   "mealReactions": {
+    "commentRefused": "このコメントは投稿できません。内容を変更してもう一度お試しください。",
+    "commentLimit": "コメントの上限に達しました。しばらくしてからもう一度お試しください。",
+    "likeLimit": "いいねの上限に達しました。しばらくしてからもう一度お試しください。",
     "loadFailed": "コメントと「いいね」を読み込めませんでした。",
     "tryAgain": "もう一度試す",
     "like": "いいね",
@@ -929,9 +932,9 @@
     "drinkCorrectionNotExact": "入力どおりに適用できませんでした。もう一度お試しください。",
     "removeFailedRetry": "修正を取り消せませんでした。もう一度お試しください。",
     "removeFailed": "修正を取り消せませんでした。",
-    "mealComments": "食事のコメント",
+    "mealComments": "食事の修正",
     "loggedAgain": "もう一度記録しました",
-    "commentsCount": "{count, plural, one {コメント} other {コメント}} <number>{amount}</number>",
+    "commentsCount": "{count, plural, one {修正} other {修正}} <number>{amount}</number>",
     "aiAvatar": "AI",
     "removed": "取り消し済み",
     "remove": "取り消す",

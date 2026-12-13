@@ -15,12 +15,12 @@ function children(node) {
   return [node, ...children(node.props?.children)];
 }
 
-test('meal reaction panel retries its initial read and a photo like never toggles off', async () => {
+test('meal reactions retry reads, keep photo likes idempotent, and preserve rejected drafts', async () => {
   const slots = [], effects = [], writes = [];
   const window = new EventTarget(), ref = {current: null};
   const jsx = (type, props) => ({type, props});
   const responses = [503, 200, 200];
-  let cursor = 0, liked = false;
+  let cursor = 0, liked = false, rejectNext = false, poll;
   const hooks = {
     useState(initial) {
       const i = cursor++;
@@ -51,14 +51,19 @@ test('meal reaction panel retries its initial read and a photo like never toggle
   const exports = {};
   vm.runInNewContext(source, {
     exports, window, CustomEvent, AbortController,
+    setTimeout: callback => { poll = callback; return 1; },
+    clearTimeout() {},
     require: name => {
       assert.ok(modules[name], name);
       return modules[name];
     },
-    fetch: async (_url, options) => {
+    fetch: async (url, options) => {
+      if (url.includes('?status=')) return Response.json({code: 'moderation_refused'}, {status: 422});
       if (options.method === 'POST') {
         const action = JSON.parse(options.body);
         writes.push(action);
+        if (rejectNext) return Response.json({code: 'rate_limited'}, {status: 429});
+        if (action.kind === 'comment') return Response.json({id: 'pending'});
         liked = action.liked;
         return Response.json({ok: true});
       }
@@ -97,4 +102,33 @@ test('meal reaction panel retries its initial read and a photo like never toggle
   await settle();
   assert.deepEqual(writes, [{kind: 'like', liked: true}]);
   assert.deepEqual(responses, []);
+
+  const find = (nodes, kind) => nodes.find(node => node.type === kind);
+  const alerts = nodes => nodes.filter(node => node.props.role === 'alert').map(node => node.props.children);
+  rejectNext = true;
+  render().find(node => node.props['aria-pressed'] === true).props.onClick();
+  await settle();
+  let panel = render();
+  assert.ok(panel.some(node => node.props['aria-pressed'] === true));
+  assert.deepEqual(alerts(panel), ['likeLimit']);
+  const draft = 'Keep my comment';
+  find(panel, 'textarea').props.onChange({target: {value: draft}});
+  find(render(), 'form').props.onSubmit({preventDefault() {}});
+  await settle();
+  panel = render();
+  assert.deepEqual(alerts(panel), ['commentLimit']);
+  assert.equal(find(panel, 'textarea').props.value, draft);
+
+  rejectNext = false;
+  responses.push(200, 200);
+  find(panel, 'form').props.onSubmit({preventDefault() {}});
+  await settle();
+  panel = render();
+  assert.equal(find(panel, 'textarea').props.readOnly, true);
+  poll();
+  await settle();
+  panel = render();
+  assert.deepEqual(alerts(panel), ['commentRefused']);
+  assert.equal(find(panel, 'textarea').props.value, draft);
+  assert.equal(find(panel, 'textarea').props.readOnly, false);
 });
