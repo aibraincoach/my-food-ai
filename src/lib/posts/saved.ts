@@ -11,6 +11,7 @@ import {syncItemDrinks} from '@/lib/intake/sync-item-drinks';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { renderResultsCard } from '@/lib/pipeline/results-card';
 import { validEatenAt } from './eaten-at';
+import {pagedRows} from '@/lib/db/paged';
 export type SavedNutrition = {source_ref?:string|null;calories:number|null;protein_g:number|null;carbs_g:number|null;fat_g:number|null;food_category?:string|null;micronutrients?:import('@/lib/nutrition/totals').StoredNutrient[]};
 export type SavedItem = {name:string;portion_grams:number|null;portion_text:string|null;nutrition:SavedNutrition};
 export type SavedDrink = {kind:"water"|"caffeine";amount:number|null;ml:number|null;label:string|null;source?:"sheet"|"item";item_name?:string|null};
@@ -31,8 +32,9 @@ export async function listSaved(db:SupabaseClient,userId:string,cursor?:Collecti
  const ids=rows.map(row=>row.source_post_id).filter((id):id is string=>typeof id==='string');
  const firstMedia=new Map<string,{id:string;post_id:string;storage_path:string;kind:string;photo_secret?:string|null}>();
  if(ids.length){
-  const {data:media,error:mediaError}=await db.from('post_media').select('id,post_id,storage_path,kind,photo_secret').in('post_id',ids).eq('kind','photo').order('position');
-  if(mediaError)throw new CaptureFailureError({code:"route_31241db47d6f"});
+  let media:{id:string;post_id:string;storage_path:string;kind:string;photo_secret?:string|null}[];
+  try{media=await pagedRows((from,to)=>db.from('post_media').select('id,post_id,storage_path,kind,photo_secret').in('post_id',ids).eq('kind','photo').order('position').order('id').range(from,to));}
+  catch{throw new CaptureFailureError({code:"route_31241db47d6f"});}
   for(const entry of media??[])if(!firstMedia.has(entry.post_id))firstMedia.set(entry.post_id,entry);
  }
  const meals=rows.map(row=>{const media=firstMedia.get(row.source_post_id);const thumbnail=media?.kind==='photo'?smallFeedPhotoUrl(userId,media.post_id,media.id):null;const{created_at,...meal}=row;void created_at;return {...meal,thumbnail} as SavedMeal;});

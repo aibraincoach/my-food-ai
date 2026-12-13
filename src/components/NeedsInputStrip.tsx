@@ -9,6 +9,7 @@ import {Icon} from "@/components/ui/Icon";
 import {smallFeedPhotoUrl} from "@/lib/posts/feed-photo-url";
 import {readNeedsInput} from "@/lib/pipeline/needs-input";
 import NeedsInputSheet,{type QuestionPost} from "@/components/NeedsInputSheet";
+import {pagedRows} from "@/lib/db/paged";
 export default function NeedsInputStrip(){
   const t=useTranslations('feed');
   const [posts,setPosts]=useState<QuestionPost[]>([]),[selected,setSelected]=useState<QuestionPost|null>(null),[errorCode,setErrorCode]=useState<''|'questionsLoadFailed'|'discardFailed'|'dismissFailed'>('');
@@ -47,7 +48,7 @@ export default function NeedsInputStrip(){
         const identity = JSON.stringify(questions);
         setErrorCode("");
         if(identity === lastQuestions && !auxiliaryFailed) return;
-        const media = questions.length ? await db.from('post_media').select('id,post_id,position').in('post_id',questions.map(post=>post.id)).eq('kind','photo').order('position').abortSignal(abortSignals.timeout(8000)) : {data:[],error:null};
+        const media = questions.length ? await pagedRows((from,to)=>db.from('post_media').select('id,post_id,position').in('post_id',questions.map(post=>post.id)).eq('kind','photo').order('position').order('id').range(from,to).abortSignal(abortSignals.timeout(8000))).then(data=>({data,error:null}),error=>({data:null,error})) : {data:[],error:null};
         const first = new Map<string, string>();
         for(const row of media.data??[])if(!first.has(row.post_id)){
           const url = smallFeedPhotoUrl(userId,row.post_id,row.id);

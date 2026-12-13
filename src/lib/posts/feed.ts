@@ -12,6 +12,7 @@ import { encodeFeedCursor, parseFeedCursor } from "./feed-cursor";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {smallFeedPhotoUrl} from '@/lib/posts/feed-photo-url';
 import { getCurrentItems, getCurrentItemsForPosts, type Numeric, type CurrentItem } from "@/lib/nutrition/totals";
+import { pagedRows } from "@/lib/db/paged";
 
 export type PostStatus =
   | "queued"
@@ -248,8 +249,8 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
   // Start immutable media and its signed URLs immediately. SSR can emit the
   // first-photo preload while the revision-fenced nutrition is still reading.
   const mediaRead = optionalRead<null | {id:string;post_id:string;storage_path:string;kind:string;not_eaten:boolean;attachment_analysis_failed?:boolean;position:number;width:number|null;height:number|null}[]>('media', async () => {
-    const result = await db.from('post_media').select('id,post_id,storage_path,kind,not_eaten,position,width,height,photo_secret,attachment_analysis_failed').in('post_id', ids).order('position').abortSignal(abortSignals.timeout(8000));
-    if (result.error) throw result.error; return result.data ?? [];
+    // A page of meals with up to 100 photos each can pass the API row cap.
+    return await pagedRows((from, to) => db.from('post_media').select('id,post_id,storage_path,kind,not_eaten,position,width,height,photo_secret,attachment_analysis_failed').in('post_id', ids).order('position').order('id').range(from, to).abortSignal(abortSignals.timeout(8000)));
   }, null);
   const savedRead = optionalRead<null | {id:string;source_post_id:string}[]>('saved', async () => {
     const result = await db.from('saved_meals').select('id,source_post_id').in('source_post_id', ids).abortSignal(abortSignals.timeout(8000));

@@ -16,6 +16,7 @@ import {readResolution} from '@/lib/nutrition/resolution';
 import { readDrinkCorrection, exactDrinkCorrections } from "@/lib/intake/meal-drink-correction";
 import { flushJobTraces } from "@/lib/trace/batch";
 import { MAX_ANALYSIS_PHOTOS } from "@/lib/pipeline/analyze";
+import { chooseCorrectionPhotos } from "@/lib/worker/correction-photos";
 import { loadPhoto, releaseLoadedPhotos } from "@/lib/pipeline/photo-loader";
 import {excludeSharedItem,sharedPotKind,sharedPotMarker,sharedNutrition,thinPotPortion} from '@/lib/nutrition/hot-pot';
 import {recordCall} from '@/lib/trace/record';
@@ -165,15 +166,25 @@ const correct:JobHandler=async(admin,job)=>{
 };
 export async function replayCorrection(admin:import('@supabase/supabase-js').SupabaseClient,postId:string,items:import('@/lib/nutrition/totals').CurrentItem[],pending:Parameters<typeof correctionWindow>[0],history:Parameters<typeof correctionWindow>[0]=[],photoAdded=false,replaying=false,addedMediaId?:string,onlyMediaIds?:readonly string[]){
  const grossItems=items.map(beforeLeftovers);
- const photoQuery=()=>photosInAttachmentScope(admin.from('post_media').select('storage_path')
+ const photoQuery=()=>photosInAttachmentScope(admin.from('post_media').select('id,storage_path,position')
   .eq('post_id',postId).eq('kind','photo').eq('not_eaten',false).eq('attachment_analysis_failed',false));
  if(onlyMediaIds&&(onlyMediaIds.length===0||onlyMediaIds.length>8))throw Error('Invalid food photo batch.');
- const contextQuery=onlyMediaIds?photoQuery().in('id',onlyMediaIds):addedMediaId?photoQuery().neq('id',addedMediaId):photoQuery();
- const [photoContext,added]=await Promise.all([
-  contextQuery.order('position').limit(addedMediaId?7:8),
+ const limit=addedMediaId?7:8;
+ const contextQuery=onlyMediaIds?photoQuery().in('id',onlyMediaIds).order('position').limit(8)
+  :(addedMediaId?photoQuery().neq('id',addedMediaId):photoQuery()).order('position').order('id');
+ const [photoContext,added,carousel]=await Promise.all([
+  contextQuery,
   addedMediaId?photoQuery().eq('id',addedMediaId).maybeSingle():null,
+  // A typed correction may name photos by number ("photo 20"): count the carousel as seen.
+  onlyMediaIds?null:admin.from('post_media').select('id,position').eq('post_id',postId).eq('kind','photo').order('position').order('id'),
  ]);
  if(photoContext.error)throw ioError('Correction photos could not be read.',photoContext.error,photoContext.status);
+ if(carousel?.error)throw ioError('Correction photos could not be read.',carousel.error,carousel.status);
+ if(!onlyMediaIds&&photoContext.data){
+  const eligible=new Map(photoContext.data.map(photo=>[photo.id,photo]));
+  const chosen=chooseCorrectionPhotos((carousel?.data??[]).map(photo=>({id:photo.id,position:photo.position,eligible:eligible.has(photo.id)})),pending.map(comment=>comment.body),limit);
+  photoContext.data=chosen.map(photo=>eligible.get(photo.id)!);
+ }
  if(onlyMediaIds&&photoContext.data?.length!==onlyMediaIds.length)throw ioError('Food photo batch changed.',undefined,503);
  if(added&&(added.error||!added.data))throw ioError('Added correction photo could not be read.',added.error,added.status);
  const media=[...(photoContext.data??[]),...(added?.data?[added.data]:[])];
