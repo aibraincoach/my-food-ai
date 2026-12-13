@@ -2,11 +2,11 @@ import test from 'node:test';import assert from 'node:assert/strict';import fs f
 import*as core from'../src/lib/sharing/attribution.ts';import*as cancellation from'../src/lib/cancellation.ts';
 const viewer='15580000-0000-4000-8000-000000000001',other='15580000-0000-4000-8000-000000000002',secret='AbCdEfGhJkMnPqRsTuVwXy',hash='a'.repeat(64);
 const compiled=new Map();function load(file,deps){const exports={};let code=compiled.get(file);if(!code){code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;compiled.set(file,code);}vm.runInNewContext(code,{exports,process:{env:{}},crypto:globalThis.crypto,TextEncoder,btoa,URL,require:n=>{assert.ok(n in deps,'Unexpected dependency '+n);return deps[n]}});return exports;}
-function landing(attribution=core,{user=null,outcome='captured',calls=[],applied=[]}={}){
+function landing(attribution=core,{user=null,outcome='captured',calls=[],applied=[],applyError=false}={}){
  return load('src/lib/sharing/attribution-landing.ts',{
   'server-only':{},'next/server':{NextResponse},
   '@supabase/ssr':{createServerClient:()=>({auth:{getUser:async()=>({data:{user},error:null})}})},
-  '@/lib/auth/session-cookies':{sessionCookieBridge:()=>({apply:response=>{applied.push(true);return response;},cookies:{}})},
+  '@/lib/auth/session-cookies':{sessionCookieBridge:()=>({apply:response=>{applied.push(true);if(applyError)throw Error('cookie write');return response;},cookies:{}})},
   '@/lib/cancellation':cancellation,'@/lib/supabase/cancellable-fetch':{},
   './attribution-server':{captureAttribution:async(id,digest)=>{
    calls.push([id,digest]);if(outcome==='failure')throw Error('unavailable');return outcome;
@@ -40,7 +40,7 @@ test('capture failures and anonymous sessions preserve the pending cookie and cl
  for(const fixture of [{user:{id:viewer},outcome:'failure'},{user:{id:viewer},outcome:'transport'},{user:{id:viewer,is_anonymous:true}},{user:null}]){
   const calls=[],applied=[];
   const response=await landing(core,{...fixture,calls,applied}).attributionLanding(
-   new NextRequest('https://local/m/AbCd2345?s='+token,{headers:{cookie:'test=session'}}));
+   new NextRequest('https://local/m/AbCd2345?s='+token,{headers:{cookie:'test=session','sec-fetch-user':'?1'}}));
   assert.equal(response.status,307);
   assert.equal(response.cookies.get(core.SHARE_ATTRIBUTION_COOKIE).value,await core.attributionHash(token));
   assert.equal(calls.length,fixture.outcome?1:0);
@@ -68,4 +68,23 @@ test('unactivated document navigation preserves pending signup attribution witho
  assert.equal(response.status,307);
  assert.equal(response.cookies.get(core.SHARE_ATTRIBUTION_COOKIE)?.value,await core.attributionHash(token));
  assert.equal(calls.length,0);
+});
+
+test('missing navigation metadata keeps pending attribution without changing follows',async()=>{
+ const calls=[],token='A'.repeat(22);
+ const response=await landing(core,{user:{id:viewer},calls}).attributionLanding(
+  new NextRequest('https://local/m/AbCd2345?s='+token,{headers:{cookie:'test=session'}}));
+ assert.equal(response.status,307);
+ assert.equal(response.cookies.get(core.SHARE_ATTRIBUTION_COOKIE)?.value,await core.attributionHash(token));
+ assert.deepEqual(calls,[]);
+});
+
+test('a session cookie bridge failure preserves the clean redirect',async()=>{
+ const token='A'.repeat(22),applied=[];
+ const response=await landing(core,{user:{id:viewer},outcome:'pending',applyError:true,applied}).attributionLanding(
+  new NextRequest('https://local/m/AbCd2345?s='+token,{headers:{cookie:'test=session','sec-fetch-user':'?1'}}));
+ assert.equal(response.status,307);
+ assert.equal(response.headers.get('location'),'https://local/m/AbCd2345');
+ assert.equal(response.cookies.get(core.SHARE_ATTRIBUTION_COOKIE)?.value,await core.attributionHash(token));
+ assert.deepEqual(applied,[true]);
 });

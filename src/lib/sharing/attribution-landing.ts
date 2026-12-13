@@ -42,8 +42,8 @@ export async function attributionLanding(request:NextRequest):Promise<NextRespon
     const pending=hash+privateHash;
     response.cookies.set(SHARE_ATTRIBUTION_COOKIE,pending,attributionCookieOptions);
     // Webviews and scripted document navigations can continue attribution at auth.
-    // Immediate signed-in capture requires activation when the browser declares a site.
-    if ((site && site!=='none' && !activated) || !request.cookies.getAll().length) return response;
+    // A browser activation or a direct navigation permits immediate capture.
+    if ((!activated && site!=='none') || !request.cookies.getAll().length) return response;
 
     session=sessionCookieBridge(request);
     const db=createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,{
@@ -61,7 +61,9 @@ export async function attributionLanding(request:NextRequest):Promise<NextRespon
     // Keep pending attribution if optional capture is unavailable.
   } finally {
     budget.dispose();
-    session?.apply(response);
+    try { session?.apply(response); } catch {
+      // A failed refresh cookie write must not prevent the clean redirect.
+    }
   }
   return response;
 }
