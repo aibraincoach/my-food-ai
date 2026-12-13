@@ -97,7 +97,7 @@ test('explicit quantity corrections in English and Japanese replace shared zero 
   ['Broth','I consumed 100 ml of broth'],['Shabu sauce','I ate 20 g of the dipping sauce'],
   ['Broth','スープを100g飲んだ'],['Broth','100gのスープを飲みました'],
   ['Broth','スープ100gを飲みました'],['Broth','スープを１００ｇ飲みました'],['Shabu sauce','つけだれを20g食べた'],
-  ['Shabu sauce','たれを20g摂取しました'],
+  ['Broth','汁を100g飲みました'],['Shabu sauce','たれを20g摂取しました'],
  ])await t.test(body,async()=>{
   const grams=name==='Broth'?100:20,n=policy.sharedNutrition(name==='Broth'?'broth':'sauce');
   const old={...n,id:'kept',name,portion_text:'30 g',portion_grams:30,box:null,mask_path:null,source:'model'};

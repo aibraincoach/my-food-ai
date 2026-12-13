@@ -51,6 +51,22 @@ test('explicit captions and ordered corrections count only the named shared item
  assert.equal(excludeSharedItem('Broth',{...context,corrections:['count the sauce']}),true);
  assert.equal(excludeSharedItem('Shabu sauce',{...context,corrections:['count the sauce',"don't count the sauce"]}),true);
 });
+test('Japanese shared-pot captions count only the stated broth or dipping sauce',()=>{
+ const japanesePot={...context,caption:'しゃぶしゃぶ。'};
+ assert.equal(excludeSharedItem('Broth',japanesePot),true);
+ assert.equal(excludeSharedItem('Shabu sauce',japanesePot),true);
+ for(const caption of ['しゃぶしゃぶ。汁を飲んだ','すき焼き。出汁を半分飲みました','鍋の汁を100ml飲んだ']){
+  assert.equal(excludeSharedItem('Broth',{...context,caption}),false,caption);
+  assert.equal(excludeSharedItem('Shabu sauce',{...context,caption}),true,caption);
+ }
+ assert.equal(excludeSharedItem('Shabu sauce',{...japanesePot,caption:'しゃぶしゃぶ。タレを20g食べた'}),false);
+ for(const caption of ['しゃぶしゃぶ。汁を飲まなかった','しゃぶしゃぶ。これから汁を飲みます','しゃぶしゃぶ。味噌汁を飲んだ']){
+  assert.equal(excludeSharedItem('Broth',{...context,caption}),true,caption);
+ }
+ assert.equal(excludeSharedItem('Broth',{...context,caption:'鍋。',corrections:['汁を飲んだ']}),false);
+ assert.equal(excludeSharedItem('Shabu sauce',{caption:'しゃぶしゃぶ用タレの瓶',names:['Shabu sauce']}),false);
+ assert.equal(excludeSharedItem('Udon noodles in broth',japanesePot),false);
+});
 test('thin shabu meat uses cited15g per counted slice, retaining model guess; explicit mass wins',()=>{
  const item={name:'Pork for shabu',portionText:'2 thin slices',portionGrams:70};
  const n=thinPotPortion(item,context);assert.equal(n.grams,30);assert.equal(n.modelGrams,70);assert.equal(n.source,SHABU_SLICE_SOURCE);
