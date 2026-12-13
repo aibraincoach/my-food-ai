@@ -123,8 +123,11 @@ test('a submit with nothing changed sends nothing (Perplexity, final head)',asyn
  assert.equal(f.calls.length,0);
 });
 
-test('the handle help is a live region before any error appears (Perplexity, final head)',()=>{
+test('the handle help is a polite live region until an error makes it one alert (Perplexity)',async()=>{
  const f=fixture();f.open();
- const help=f.find(n=>n.props?.id==='profile-handle-help');
- assert.equal(help.props['aria-live'],'polite');assert.equal(help.props.role,undefined);
+ const quiet=f.find(n=>n.props?.id==='profile-handle-help');
+ assert.equal(quiet.props['aria-live'],'polite');assert.equal(quiet.props.role,undefined);
+ f.typeHandle('');f.submit();await settle();f.render();
+ const loud=f.find(n=>n.props?.id==='profile-handle-help');
+ assert.equal(loud.props.role,'alert');assert.equal(loud.props['aria-live'],undefined,'One announcement, not two');
 });
