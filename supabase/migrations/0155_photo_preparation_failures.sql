@@ -2,6 +2,8 @@ begin;
 set local lock_timeout = '1s';
 set local statement_timeout = '5s';
 
+-- The previous check guarantees all existing rows are attachments, which this
+-- replacement accepts. PostgreSQL enforces the new check on inserts and updates.
 alter table public.upload_failures
   drop constraint upload_failures_kind_check,
   add constraint upload_failures_kind_check check (
@@ -13,7 +15,6 @@ alter table public.upload_failures
       and detail in ('photoPreparationFailed', 'photoDecodeFailed', 'photoExportFailed', 'photoCanvasFailed')
     )
   ) not valid;
-alter table public.upload_failures validate constraint upload_failures_kind_check;
 
 create or replace function public.admin_console_errors(p_from timestamptz,p_until timestamptz) returns table(id uuid,user_id uuid,post_id uuid,at timestamptz,area text,code text)
 language sql stable security definer set search_path=public,pg_temp as $$
