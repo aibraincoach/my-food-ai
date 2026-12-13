@@ -6,14 +6,15 @@ const content=async tree=>{tree=await tree;if(tree==null)return'';if(Array.isArr
 for(const locale of['en','ja'])test(locale+' Sign in renders the working email form and no inactive provider controls',async()=>{
  const messages=JSON.parse(read('messages/'+locale+'.json'));let requests=0;
  const jsx=(type,props)=>typeof type==='function'?type(props):({type,props});
+ const translate=namespace=>createTranslator({locale,namespace,messages,onError:e=>{throw e;},getMessageFallback:({error})=>{throw error;}});
  const dependencies={
   '@/lib/auth/shared-return':sharedReturn,
-  'react/jsx-runtime':{jsx,jsxs:jsx},react:{Suspense:({children})=>children},
-  'next-intl/server':{getTranslations:async namespace=>createTranslator({locale,namespace,messages,onError:e=>{throw e;},getMessageFallback:({error})=>{throw error;}})},
+  'react/jsx-runtime':{jsx,jsxs:jsx},react:{Suspense:({children})=>children,useRef:value=>({current:value}),useState:value=>[value,()=>{}],useTransition:()=>[false,()=>{}]},
+  'next-intl':{useTranslations:translate},'next-intl/server':{getTranslations:async namespace=>translate(namespace)},
   'next/server':{connection:async()=>{}},'next/link':{default:props=>({type:'a',props})},
   '@/components/legal/LegalLinks':{default:()=>null},
   '@/components/HCaptcha':{default:()=>null,HCaptchaNotice:()=>null},
-  '@/components/ui/Button':{Button:props=>({type:'button',props})},
+  '@/components/ui/ActionButton':{ActionButton:props=>({type:'button',props})},
   '@/lib/auth/actions':{signIn:async()=>{requests++;}},
   './AuthField':{AuthField:props=>({type:'input',props})},
   './AuthPieces':{AuthErrorBanner:props=>({type:'div',props})},

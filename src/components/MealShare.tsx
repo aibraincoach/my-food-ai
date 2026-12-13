@@ -5,6 +5,8 @@ import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {flushSync} from 'react-dom';
 import {useLocale,useTranslations} from 'next-intl';
 import {useRouter} from 'next/navigation';
+import {ActionButton} from '@/components/ui/ActionButton';
+import {Icon} from '@/components/ui/Icon';
 import {Sheet} from '@/components/ui/Sheet';
 import {mealShareTitle,mealShareUrl,privateMealShareUrl,shareTargets,shareTargetUrl,nativeMealShare,copyLinkAndOpenMessages,type ShareTarget} from '@/lib/sharing/share';
 import {saveMealAudience,needsPublicConfirmation} from '@/lib/sharing/audience';
@@ -16,6 +18,8 @@ function MealSharePanel({postId}:{postId:string}){
  const t=useTranslations('post.share'),locale=useLocale(),router=useRouter();
  const [attribution]=useState(()=>createAttributionSequence(fetch)),[prepared,setPrepared]=useState<{base:string;url:string;version:number}|null>(null),[attributionVersion,setAttributionVersion]=useState(0);
  const [open,setOpen]=useState(false),[details,setDetails]=useState<Details|null>(null),[privateMode,setPrivateMode]=useState(false),[secret,setSecret]=useState(''),[showName,setShowName]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState<'copied'|'failed'|'off'|null>(null),[confirmReplace,setConfirmReplace]=useState(false),[confirmPhoto,setConfirmPhoto]=useState(false);
+ const [copyPending,setCopyPending]=useState(false),[copyDone,setCopyDone]=useState(false);
+ const copyTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const [entryTip,setEntryTip]=useState(false),entryTimer=useRef<ReturnType<typeof setTimeout>|null>(null),longPress=useRef(false),completedEntryPointer=useRef<string|null>(null),entryRoot=useRef<HTMLSpanElement>(null),entryPointer=useRef<{id:number;x:number;y:number;kind:string}|null>(null);
  const cancelEntryTimer=()=>{if(entryTimer.current!==null)clearTimeout(entryTimer.current);entryTimer.current=null;};
  const cancelEntryGesture=()=>{cancelEntryTimer();entryPointer.current=null;longPress.current=false;completedEntryPointer.current=null;setEntryTip(false);};
@@ -23,10 +27,11 @@ function MealSharePanel({postId}:{postId:string}){
  const [confirmPublic,setConfirmPublic]=useState(false),[audienceSaved,setAudienceSaved]=useState(false),[audienceFailed,setAudienceFailed]=useState(false);
  const shareBody=useRef<HTMLDivElement>(null),photoLease=useRef('');
  const [photoState,setPhotoState]=useState<{source:string;file:File|null;preview:string;failed:boolean}|null>(null),running=useRef(false),mutationPending=useRef(false),inspecting=useRef(false),generation=useRef(0),audienceUnknown=useRef(false);
- useEffect(()=>{const counter=generation;return()=>{counter.current++;cancelEntryTimer();};},[]);
+ useEffect(()=>{const counter=generation;return()=>{counter.current++;cancelEntryTimer();clearTimeout(copyTimer.current);};},[]);
  // UI retirement must not release custody of a write still awaiting its receipt.
  const retire=useCallback(()=>{
   clearShareDOM(shareBody.current);generation.current++;inspecting.current=false;running.current=mutationPending.current;
+  clearTimeout(copyTimer.current);setCopyDone(false);setCopyPending(false);
   attribution.clear();setPrepared(null);setSecret('');setDetails(null);setOpen(false);setBusy(false);setNotice(null);
   setConfirmReplace(false);setConfirmPhoto(false);setConfirmPublic(false);setPhotoState(null);
   if(photoLease.current){URL.revokeObjectURL(photoLease.current);photoLease.current='';}
@@ -82,7 +87,19 @@ function MealSharePanel({postId}:{postId:string}){
  },[photoSource]);
  const setTransportMode=(privateLink:boolean)=>{if(running.current||audienceUnknown.current)return;setPhotoState(null);setPrivateMode(privateLink);setConfirmReplace(false);setConfirmPhoto(false);};
  const shareAction=async(action:(address:string)=>Promise<'shared'|'copied'|'cancelled'>)=>{if(!url||attributionPending||busy||running.current||audienceUnknown.current)return;const current=generation.current;running.current=true;setBusy(true);setNotice(null);try{const address=consumeAttribution();const result=await action(address);if(generation.current===current&&result==='copied')setNotice('copied');}catch{if(generation.current===current)setNotice('failed');}finally{if(generation.current===current){running.current=false;setBusy(false);}}};
- const copy=()=>shareAction(async address=>{await navigator.clipboard.writeText(address);return 'copied';});
+ const copy=()=>shareAction(async address=>{
+  const current=generation.current;
+  setCopyPending(true);
+  try{
+   await navigator.clipboard.writeText(address);
+   if(generation.current===current){
+    clearTimeout(copyTimer.current);
+    setCopyDone(true);
+    copyTimer.current=setTimeout(()=>setCopyDone(false),1500);
+   }
+   return 'shared';
+  }finally{if(generation.current===current)setCopyPending(false);}
+ });
  const messages=()=>shareAction(address=>copyLinkAndOpenMessages(address,t('sharedMeal'),privateMode,ios,navigator.clipboard,address=>window.location.assign(address)));
  const more=(sendPhoto=!privateMode)=>{if(photoPending)return;return shareAction(address=>nativeMealShare(address,t('sharedMeal'),sendPhoto?photo:null));};
  let fileSharing=false;try{fileSharing=Boolean(photo&&typeof navigator!=='undefined'&&navigator.canShare?.({files:[photo]}));}catch{/* Unsupported file sharing is stated as link-only. */}
@@ -99,7 +116,9 @@ function MealSharePanel({postId}:{postId:string}){
    {!secret?<><p className="text-detail">{t(showName?'createWithNameNotice':'createWithoutNameNotice')}</p><button type="button" disabled={busy||audienceFailed} className="min-h-tap underline" onClick={()=>void modify('replace')}>{t('createShareLink')}</button></>:<div className="flex flex-wrap gap-4"><span className="self-center text-detail">{t('sharedByLink')}</span><button type="button" disabled={busy||audienceFailed} className="min-h-tap underline" onClick={()=>void modify('off')}>{t('turnLinkOff')}</button><button type="button" disabled={busy||audienceFailed} className="min-h-tap underline" onClick={()=>{if(!running.current&&!audienceUnknown.current)setConfirmReplace(true);}}>{t('replaceShareLink')}</button></div>}
    {confirmReplace&&<div className="rounded-card border border-line p-3"><p className="text-detail">{t('replaceLinkWarning')}</p><button type="button" disabled={busy||audienceFailed} className="min-h-tap underline" onClick={()=>void modify('replace')}>{t('confirmReplaceLink')}</button><button type="button" disabled={busy||audienceFailed} className="ml-4 min-h-tap underline" onClick={()=>setConfirmReplace(false)}>{t('cancelShare')}</button></div>}
   </>:privateMode?<p className="text-detail">{t('onlyOwnerCanSharePrivate')}</p>:null}
-  {url&&<><div className="my-3 flex flex-wrap gap-2" aria-label={t('shareMeal')}>{shareTargets(locale,privateMode).map(target=>target==='copy'?<button key={target} type="button" disabled={busy||audienceFailed||attributionPending} className="min-h-tap rounded-field border border-line px-4" onClick={()=>void copy()}>{labels[target]}</button>:target==='messages'?<button key={target} type="button" disabled={busy||audienceFailed||attributionPending} className="min-h-tap rounded-field border border-line px-4" onClick={()=>void messages()}>{labels[target]}</button>:<a key={target} href={shareTargetUrl(target,outbound,t('sharedMeal'),privateMode,ios)} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" aria-disabled={busy||audienceFailed||attributionPending} tabIndex={busy||attributionPending?-1:0} onClick={event=>{if(busy||running.current||audienceUnknown.current||attributionPending)event.preventDefault();else consumeAttribution();}} className={'flex min-h-tap items-center rounded-field border border-line px-4 '+(busy||attributionPending?'pointer-events-none opacity-50':'')}>{labels[target]}</a>)}</div>
+  {url&&<><div className="my-3 flex flex-wrap gap-2" aria-label={t('shareMeal')}>{shareTargets(locale,privateMode).map(target=>target==='copy'?<ActionButton key={target} variant="secondary" pending={copyPending} done={copyDone}
+      doneLabel={<><Icon name="check" size={16}/>{t('linkCopied')}</>} disabled={busy&&!copyPending||audienceFailed||attributionPending}
+      onClick={()=>void copy()}>{labels[target]}</ActionButton>:target==='messages'?<button key={target} type="button" disabled={busy||audienceFailed||attributionPending} className="min-h-tap rounded-field border border-line px-4" onClick={()=>void messages()}>{labels[target]}</button>:<a key={target} href={shareTargetUrl(target,outbound,t('sharedMeal'),privateMode,ios)} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" aria-disabled={busy||audienceFailed||attributionPending} tabIndex={busy||attributionPending?-1:0} onClick={event=>{if(busy||running.current||audienceUnknown.current||attributionPending)event.preventDefault();else consumeAttribution();}} className={'flex min-h-tap items-center rounded-field border border-line px-4 '+(busy||attributionPending?'pointer-events-none opacity-50':'')}>{labels[target]}</a>)}</div>
    <p className="text-meta text-muted">{t('messagesCopiesLink')}</p><button type="button" disabled={busy||audienceFailed||photoPending||attributionPending} className="min-h-tap underline" onClick={()=>void more()}>{t('instagramMore')}</button><p className="text-meta text-muted">{fileSharing&&!privateMode?t('moreSharesPhoto'):t('moreLinkOnly')}</p>{privateMode&&fileSharing&&<button type="button" disabled={busy||audienceFailed||photoPending||attributionPending} className="min-h-tap underline" onClick={()=>{if(!running.current&&!audienceUnknown.current)setConfirmPhoto(true);}}>{t('sendPhotoItself')}</button>}{privateMode&&Boolean(secret)&&confirmPhoto&&<div className="rounded-card border border-line p-3"><p className="text-detail">{t('photoCannotBeRecalled')}</p><button type="button" disabled={busy||audienceFailed||photoPending||!photo||attributionPending} className="min-h-tap underline" onClick={()=>{setConfirmPhoto(false);void more(true);}}>{t('confirmSendPhoto')}</button><button type="button" disabled={busy||audienceFailed||attributionPending} className="ml-4 min-h-tap underline" onClick={()=>setConfirmPhoto(false)}>{t('cancelShare')}</button></div>}{photoFailed&&<p role="status" className="text-detail">{t('sharePhotoUnavailable')}</p>}
   </>}
   {privateMode&&details.owner?<div className="text-detail"><p>{t('linkAudienceNotice')}</p><p className="mt-2">{t('linkRetainedCopyNotice')}</p><p className="mt-2">{t('linkRecopyNotice')}</p></div>:!privateMode?<p className="text-detail">{t('publicMealLinkNotice')}</p>:null}

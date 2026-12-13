@@ -1597,6 +1597,7 @@
     "nutrient_1190": "葉酸（DFE）"
   },
   "social": {
+    "followSendFailed": "フォローを送信できませんでした。もう一度お試しください。",
     "settingsTitle": "つながりと公開設定",
     "feedTitle": "フォロー中の人の食事",
     "settings": "設定",
