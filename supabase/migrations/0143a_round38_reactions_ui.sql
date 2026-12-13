@@ -27,6 +27,30 @@ revoke all on function public.count_meal_comment_submission() from public,anon,a
 create trigger meal_comment_submission after insert on public.meal_comments
   for each row execute function public.count_meal_comment_submission();
 
+-- The permanent counter is now the only per-meal cap: drop 0143's live-row
+-- count, which it always reaches first and which shared its error code.
+create or replace function public.add_meal_comment(p_post_id uuid,p_body text) returns uuid
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare actor uuid:=public.joined_uid();
+  written_id uuid;
+begin
+  if actor is null then raise exception 'Meal unavailable' using errcode='42501'; end if;
+  if p_body is null or char_length(p_body)>500 or p_body !~ '[^[:space:]]' then
+    raise exception 'Invalid comment body' using errcode='22023';
+  end if;
+  -- Exclude a concurrent visibility update; the usage row serializes the cap.
+  perform 1 from public.posts where id=p_post_id for no key update;
+  if not found or not public.can_view_post(p_post_id) then
+    raise exception 'Meal unavailable' using errcode='42501';
+  end if;
+  perform public.hit_meal_reaction_cap(actor,'meal_comment');
+  insert into public.meal_comments(post_id,author_id,body) values(p_post_id,actor,btrim(p_body)) returning id into written_id;
+  -- Null post_id keeps the normal retry/failure path from mutating meal analysis.
+  insert into public.jobs(post_id,kind,payload)
+  values(null,'screen_meal_comment',jsonb_build_object('comment_id',written_id));
+  return written_id;
+end $$;
+
 create or replace function public.read_meal_reactions(p_post_id uuid,p_before_at timestamptz default null,p_before_id uuid default null,p_limit integer default 30)
 returns jsonb language plpgsql stable security definer set search_path=public,pg_temp as $$
 declare actor uuid:=public.joined_uid();
