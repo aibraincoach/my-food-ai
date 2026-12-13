@@ -123,6 +123,6 @@ function MealSharePanel({postId}:{postId:string}){
   </>}
   {privateMode&&details.owner?<div className="text-detail"><p>{t('linkAudienceNotice')}</p><p className="mt-2">{t('linkRetainedCopyNotice')}</p><p className="mt-2">{t('linkRecopyNotice')}</p></div>:!privateMode?<p className="text-detail">{t('publicMealLinkNotice')}</p>:null}
  </>}
- {(busy||attributionPending)&&<p role="status" className="text-detail text-muted">{t('loading')}</p>}{notice&&<p role={notice==='failed'?'alert':'status'} className="text-detail">{t(notice==='copied'?'linkCopied':notice==='off'?'shareLinkOff':'shareFailed')}</p>}
+ {(busy&&!copyPending||attributionPending)&&<p role="status" className="text-detail text-muted">{t('loading')}</p>}{notice&&<p role={notice==='failed'?'alert':'status'} className="text-detail">{t(notice==='copied'?'linkCopied':notice==='off'?'shareLinkOff':'shareFailed')}</p>}
  </div></Sheet></>;
 }
