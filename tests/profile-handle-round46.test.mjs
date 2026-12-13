@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import ts from 'typescript';
 import {fixture,nodes,text} from './fixtures/profile-identity.mjs';
 // Round 46 (#1621): the Handle field in Edit profile, drawn in state/design/round46.
 const settle=async()=>{for(let i=0;i<4;i++)await new Promise(resolve=>setImmediate(resolve));};
@@ -21,7 +20,7 @@ for(const locale of ['en','ja'])test(locale+' handle field sits under Name with 
 test('the page passes auth.handleHelp and the guest flag from verified claims',()=>{
  const page=fs.readFileSync(new URL('../src/app/(tabs)/profile/page.tsx',import.meta.url),'utf8');
  assert.match(page,/getTranslations\('auth'\)/);assert.match(page,/handleHelp=\{ta\('handleHelp'\)\}/);
- assert.match(page,/getClaims\(\)\)\.data\?\.claims\?\.is_anonymous===true/);assert.match(page,/guest=\{guest\}/);
+ assert.match(page,/supabase\.auth\.getClaims\(\)/);assert.match(page,/claims\.data\?\.claims\?\.is_anonymous===true/);assert.match(page,/guest=\{guest\}/);
 });
 
 test('a changed handle is saved through the handle route, then shown everywhere without a reload',async()=>{
@@ -94,7 +93,7 @@ test('reopening resets an abandoned handle draft and its answer',async()=>{
 
 test('only existing message keys are used',()=>{
  const source=fs.readFileSync(new URL('../src/components/ProfileIdentity.tsx',import.meta.url),'utf8');
- assert.equal(ts.createSourceFile('x.tsx',source,ts.ScriptTarget.Latest).statements.length>0,true);
+ assert.doesNotMatch(source,/useTranslations\('auth'\)/,'auth namespace is not sent to the client');
  for(const key of ['handleInvalid','handleTaken','handleUnchanged','handleSignedOut','handleForbidden','handleFailure'])
   for(const locale of ['en','ja'])assert.equal(typeof messages(locale).api[key],'string');
 });

@@ -32,10 +32,11 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
   const verified = await verifiedUserId();
   const user = verified ? {id: verified} : (await supabase.auth.getUser()).data.user;
   if (!user) redirect("/welcome");
-  const [{ data: profile, error }, posts,mealCount] = await Promise.all([
+  const [{ data: profile, error }, posts,mealCount,claims] = await Promise.all([
     supabase.from("profiles").select("handle,display_name,avatar_media_id,default_visibility").eq("id", user.id).single(),
     getProfileGrid(supabase, user.id),
     getProfileGridCount(supabase,user.id),
+    supabase.auth.getClaims(),
   ]);
   if (error) throw new Error(t("loadFailed"));
   const [countResult,connections,joined]=await Promise.all([supabase.rpc('social_counts',{p_handle:profile.handle}),supabase.rpc('social_connections'),supabase.rpc('joined_uid')]);
@@ -43,7 +44,7 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
   const counts=countResult.data?.[0];if(!counts)throw Error(t('loadFailed'));
   const ts=await getTranslations('social'),ta=await getTranslations('auth');
   // Guests see their handle as text; the handle route refuses them anyway.
-  const guest=(await supabase.auth.getClaims()).data?.claims?.is_anonymous===true;const pending=(connections.data??[]).filter((r:{direction:string;status:string})=>r.direction==='incoming'&&r.status==='pending').length;
+  const guest=claims.data?.claims?.is_anonymous===true;const pending=(connections.data??[]).filter((r:{direction:string;status:string})=>r.direction==='incoming'&&r.status==='pending').length;
   // During configuration/rollout the optional preference column may not yet
   // exist. Keep the ordinary Profile usable; the setting endpoint reports a
   // failed save until its migration is present.
