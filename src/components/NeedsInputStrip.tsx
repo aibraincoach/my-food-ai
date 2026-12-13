@@ -7,7 +7,7 @@ import {useEffect,useState} from "react";
 import {createClient} from "@/lib/supabase/client";
 import {Icon} from "@/components/ui/Icon";
 import {smallFeedPhotoUrl} from "@/lib/posts/feed-photo-url";
-import {clarificationFallbackQuestion, readNeedsInput} from "@/lib/pipeline/needs-input";
+import {readNeedsInput} from "@/lib/pipeline/needs-input";
 import NeedsInputSheet,{type QuestionPost} from "@/components/NeedsInputSheet";
 export default function NeedsInputStrip(){
   const t=useTranslations('feed');
@@ -75,7 +75,7 @@ export default function NeedsInputStrip(){
         <span className="block text-body">{post.needs_input.short==="Clarification needed"?t('quickQuestion'):t('noFoodFound')}</span>
         <span className="block truncate text-meta text-muted">
           {post.needs_input.short === "No food found" ? t('captionToLog') :
-            post.needs_input.question === clarificationFallbackQuestion ? tCapture('what_did_you_eat') : post.needs_input.question}
+            post.needs_input.questionFallback ? tCapture('what_did_you_eat') : post.needs_input.question}
         </span>
       </span>
     </button>

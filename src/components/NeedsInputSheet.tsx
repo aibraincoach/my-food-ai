@@ -6,13 +6,13 @@ import {useState} from "react";
 import {Sheet} from "@/components/ui/Sheet";
 import {Button} from "@/components/ui/Button";
 import {Field} from "@/components/ui/Field";
-import {clarificationFallbackQuestion, type NeedsInput} from "@/lib/pipeline/needs-input";
+import type {NeedsInput} from "@/lib/pipeline/needs-input";
 // held: the meal waits for the answer (status needs_input). Otherwise the meal is posted and the question sits beside it.
 export type QuestionPost={id:string;eaten_at:string;needs_input:NeedsInput;photoUrl:string|null;held:boolean};
 export default function NeedsInputSheet({post,onClose,onAnswered}:{post:QuestionPost;onClose:()=>void;onAnswered:()=>void}) {
   const t=useTranslations('postMenu'),clock=useLocalTime(post.eaten_at);
   const tCapture = useTranslations('capture');
-  const question = post.needs_input.question === clarificationFallbackQuestion
+  const question = post.needs_input.questionFallback
     ? tCapture('what_did_you_eat')
     : post.needs_input.question;
   const [answer,setAnswer]=useState("");const [busy,setBusy]=useState(false);const [error,setError]=useState("");
