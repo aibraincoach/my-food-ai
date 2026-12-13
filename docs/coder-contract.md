@@ -30,4 +30,4 @@ Keep a JSON run record with the required check names from the plan and the obser
 }
 ```
 
-Run `node scripts/format-verification.mjs <run-record.json>` and include the output in the result sent to the planner. Use `passed` or `failed` with an evidence reference, or `skipped` or `not-run` with the reason. A required check missing from the record is reported as unverified.
+Run `node scripts/format-verification.mjs <run-record.json>` and include the output in the result sent to the planner. Use `passed` or `failed` with an evidence reference, or `skipped` or `not-run` with the reason. A missing required check appears as unverified. An empty requirement list is stated explicitly. The formatter reports malformed records and exits with status 1.
