@@ -46,7 +46,7 @@ export default async function PublicFrontPage({returnTo}:{returnTo?:string|null}
             <p className="mt-2 text-[14px] leading-[1.45] text-muted desktop:mt-3.5 desktop:text-[17px] desktop:leading-normal">{t('description')}</p>
             <div className="mt-[18px] flex gap-2 desktop:mt-[22px] desktop:w-full desktop:max-w-[360px] desktop:gap-2.5">
               <Link href={signUp} className="flex min-h-12 flex-1 items-center justify-center rounded-field bg-text px-4 text-detail font-semibold text-surface desktop:min-h-[52px]">{t('createAccount')}</Link>
-              <Link href={signIn} className="flex min-h-12 flex-1 items-center justify-center rounded-field border border-hairline bg-white px-4 text-detail font-semibold desktop:min-h-[52px]">{auth('signIn')}</Link>
+              <Link href={signIn} className="flex min-h-12 flex-1 items-center justify-center rounded-field border border-hairline bg-surface px-4 text-detail font-semibold desktop:min-h-[52px]">{auth('signIn')}</Link>
             </div>
           </section>
           <section aria-labelledby="front-capabilities" className="mt-5 flex flex-col gap-2.5 desktop:mt-8">
@@ -55,7 +55,7 @@ export default async function PublicFrontPage({returnTo}:{returnTo?:string|null}
               <Link href={withSharedReturn('/how-it-works?lang='+locale,returnTo)} className="underline underline-offset-[3px]">{t('howItWorks')}</Link>
             </div>
             <ul className="grid grid-cols-3 gap-2">
-              {methods.map(([icon,key])=><li key={key} className="flex flex-col items-center gap-1.5 rounded-field bg-[#F3F1EC] px-1 py-3 text-[13px]">
+              {methods.map(([icon,key])=><li key={key} className="flex flex-col items-center gap-1.5 rounded-field bg-card px-1 py-3 text-[13px]">
                 <Icon name={icon} size={20}/>{t(key)}
               </li>)}
             </ul>
