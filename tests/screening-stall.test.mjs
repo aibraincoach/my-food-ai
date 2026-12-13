@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 // Subprocess runs cannot reach the real rig queue, whatever their arguments.
-const NO_RIG={...process.env,PATH:'/nonexistent'};
-import {assess,readCounts,run} from '../tools/lib/screening-stall.mjs';
+import {assess,readCounts,run,safeMessage} from '../tools/lib/screening-stall.mjs';
 import {main} from '../tools/lib/screening-stall-alarm.mjs';
+
+const NO_RIG={...process.env,PATH:'/nonexistent'};
 
 test('clear and recent-only screening are exit 0',()=>{
  for(const counts of [{pending:0,stale:0,oldestSeconds:null,failed:0},{pending:1,stale:0,oldestSeconds:600,failed:0}]){
@@ -86,7 +87,7 @@ test('a check that cannot run queues one urgent broken alert per seat, with our 
  assert.deepEqual(q2.err,['Photo screening check failed · Missing database configuration']);
  const third=fakeRig(),q3=quiet();
  assert.equal(main([],{read:()=>{throw Error('postgresql://u:secret@host failed')},spawn:third.spawn,now,...q3.io}),1);
- assert.deepEqual(q3.err,['Photo screening check failed · Unexpected error']);
+ assert.deepEqual(q3.err,['Photo screening check failed · Unexpected error (Error)']);
  assert.equal(third.creates().length,2);
 });
 
@@ -107,7 +108,7 @@ test('a throw while delivering never lowers 2 or raises a broken alert',()=>{
  assert.deepEqual(err,['Photo screening stall alarm delivery failed for build-builder','Photo screening stall alarm delivery failed for intake-lead']);
  const q=quiet();
  assert.equal(main([],{read:()=>{throw Error('x')},spawn,now,...q.io}),1);
- assert.deepEqual(q.err,['Photo screening check failed · Unexpected error','Photo screening broken alarm delivery failed for build-builder','Photo screening broken alarm delivery failed for intake-lead']);
+ assert.deepEqual(q.err,['Photo screening check failed · Unexpected error (Error)','Photo screening broken alarm delivery failed for build-builder','Photo screening broken alarm delivery failed for intake-lead']);
 });
 
 test('one seat failing still pages the other',()=>{
@@ -124,17 +125,31 @@ test('a broken alert already queued this half hour is not queued again',()=>{
  assert.equal(rig.creates().length,0);
 });
 
-test('the alarm runs when started through a symlink',()=>{
+test('the alarm runs when started through a symlink',t=>{
  const script=fileURLToPath(new URL('../tools/screening-stall-alarm.mjs',import.meta.url));
- const link=join(mkdtempSync(join(tmpdir(),'stall-')),'alarm.mjs');symlinkSync(script,link);
+ const dir=mkdtempSync(join(tmpdir(),'stall-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const link=join(dir,'alarm.mjs');symlinkSync(script,link);
  const result=spawnSync(process.execPath,[link,'--dry-run'],{encoding:'utf8',timeout:5_000,env:NO_RIG});
  assert.equal(result.status,2,result.stderr);assert.match(result.stdout,/stale>10m=1/);
 });
 
-// Perplexity (f6a5a969): an entry test can fail open. The bin has none, so a
+// The bin has no "am I the main module" check that could fail open, so a
 // wrapper that imports it (here node -e) still runs the alarm and exits 2.
 test('the alarm runs when a wrapper imports it',()=>{
  const script=new URL('../tools/screening-stall-alarm.mjs',import.meta.url).href;
  const result=spawnSync(process.execPath,['--input-type=module','-e',`process.argv.splice(1,process.argv.length-1,'wrapper','--dry-run');await import(${JSON.stringify(script)});`],{encoding:'utf8',timeout:5_000,env:NO_RIG});
  assert.equal(result.status,2,result.stderr);assert.match(result.stdout,/stale>10m=1/);
+});
+
+test('a database read that parses to something other than an object is a clear check error',()=>{
+ for(const stdout of ['null','[]','7','"x"']){
+  const spawn=()=>({status:0,stdout});
+  assert.throws(()=>readCounts({env:{SUPABASE_DB_URL:'postgresql://u:p@aws-0-x.pooler.supabase.com:6543/postgres'},spawn}),{message:'Screening aggregate was not an object'},stdout);
+ }
+});
+test('an unexpected error logs its class name and nothing it carries',()=>{
+ assert.equal(safeMessage(new TypeError('postgresql://u:secret@host/db')),'Unexpected error (TypeError)');
+ const odd=new Error('x');odd.name='postgresql://u:secret@host';
+ assert.equal(safeMessage(odd),'Unexpected error');
+ assert.equal(safeMessage('postgresql://u:secret@host'),'Unexpected error');
 });

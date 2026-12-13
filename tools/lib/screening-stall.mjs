@@ -7,7 +7,10 @@ import {spawnSync} from 'node:child_process';
 
 /** A failure whose message is ours and safe to log (no URL, password or psql output). */
 export class CheckError extends Error {}
-export const safeMessage=error=>error instanceof CheckError?error.message:'Unexpected error';
+// Anything else logs only its class name, and only when that name is a plain
+// identifier, so an operator still sees TypeError vs Error without a URL leaking.
+export const safeMessage=error=>error instanceof CheckError?error.message
+  :error instanceof Error&&/^[A-Za-z]{1,40}$/.test(error.name)?`Unexpected error (${error.name})`:'Unexpected error';
 
 const minuteLimit = 10;
 const query = `
@@ -66,7 +69,10 @@ export function readCounts({env=process.env,spawn=spawnSync}={}) {
   });
   if (result.error?.code==='ENOENT')throw new CheckError('psql not found');
   if (result.status!==0)throw new CheckError(`Screening database read failed (${result.error?.code??'exit '+(result.status??result.signal)})`);
-  try { return JSON.parse(result.stdout); } catch { throw new CheckError('Screening database read was not JSON'); }
+  let parsed;
+  try { parsed=JSON.parse(result.stdout); } catch { throw new CheckError('Screening database read was not JSON'); }
+  if (!parsed||typeof parsed!=='object'||Array.isArray(parsed)) throw new CheckError('Screening aggregate was not an object');
+  return parsed;
 }
 
 export function run({read=readCounts,write=console.log}={}) {

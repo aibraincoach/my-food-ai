@@ -10,6 +10,10 @@ const alerts = {
     next: 'The stall check could not run, so a stall would go unseen. Fix its configuration, psql or database access, then run it once by hand.' },
 };
 
+// While a stall or a broken check persists, each run pages again in the next
+// half hour (the row id carries the half hour), once per seat: deliberate.
+// --dry-run always uses the stalled fixture; the broken path has no dry run and
+// is covered by the injected-read tests instead.
 /** Queues one urgent row per seat, at most once per half hour per kind. Returns the seats it failed to reach. */
 export function notify(kind, line, { dryRun = false, spawn = spawnSync, now = Date.now, out = console.log } = {}) {
   const { summary, next } = alerts[kind];
