@@ -121,7 +121,7 @@ const correct:JobHandler=async(admin,job)=>{
    const previous=readRemovalAnalysisBase(post.removal_analysis_base,storedIds);
    if(!previous||previous.food_photo_ids.some(id=>!foodIds.includes(id)))throw Error('Stored food base no longer matches the meal.');
    const knownFoodIds=new Set(previous.food_photo_ids);
-   const appended=await appendRemovalBasePhotos(admin,job.post_id,previous,foodIds,foodIds.filter(id=>!knownFoodIds.has(id)));
+   const appended=await appendRemovalBasePhotos(admin,job.post_id,previous,foodIds,foodIds.filter(id=>!knownFoodIds.has(id)),job);
    if(appended.question){
     await flushJobTraces(admin);
     const {data,error,status}=await admin.rpc('persist_food_photo_question',{

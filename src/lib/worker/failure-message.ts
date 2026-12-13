@@ -3,7 +3,7 @@ export function failureMessageKey(reason?: string | null): 'failureLeftoversQuan
   if (reason==='leftovers_quantity_unrepresentable') return 'failureLeftoversQuantity';
   if (reason==='leftovers_photo_mismatch') return 'failureLeftoversMismatch';
   if (reason?.startsWith('correction:')) return 'capture.error_addfb9998f48';
-  if (reason?.startsWith('fdc:')) return 'failureDatabaseBusy';
+  if (reason==='quota_exhausted' || reason?.startsWith('fdc:')) return 'failureDatabaseBusy';
   if (reason?.startsWith('meta:')) return 'failureAnalysisRefused';
   return 'failureMeal';
 }

@@ -167,7 +167,7 @@ async function rebuildRemoved(admin:SupabaseClient,job:JobRow){
  if(foodError)throw ioError('Food photos could not be read.',foodError,foodStatus);
  const foodIds=(foodPhotos??[]).map(photo=>photo.id);
  const thread=await readWorkerComments(admin,postId);
- const freshBase=(job.payload.food_photo_removed===true||(job.payload.media_unmarked===true&&post.removal_analysis_base!=null))?await freshRemovalAnalysisBase(admin,postId,job.id,foodIds):null;
+ const freshBase=(job.payload.food_photo_removed===true||(job.payload.media_unmarked===true&&post.removal_analysis_base!=null))?await freshRemovalAnalysisBase(admin,postId,job,foodIds):null;
  const baseRows=freshBase??readRemovalAnalysisBase(post.removal_analysis_base,foodIds);
  let items:import('@/lib/nutrition/totals').CurrentItem[];
  if(baseRows){items=removalBaseItems(baseRows);}

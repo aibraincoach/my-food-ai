@@ -110,8 +110,50 @@ begin
   end if;
   update public.jobs set status='running',started_at=p_now,finished_at=null,attempts=attempts+1,
    payload=payload||jsonb_build_object('post_ownership',p_owned)||case when photo_cutoff is null then '{}'::jsonb else jsonb_build_object('photo_cutoff_at',photo_cutoff) end where id=candidate.id returning * into candidate;
+  if candidate.payload ? 'attachment_quota_since' and
+      p_now >= (candidate.payload->>'attachment_quota_since')::timestamptz + interval '60 minutes' then
+   perform public.fail_job(candidate.id,'quota_exhausted',false);
+   continue;
+  end if;
   return candidate;
  end loop;
+end $$;
+
+create or replace function public.requeue_rate_limited_job(p_job_id uuid,p_retry_at timestamptz,p_message text) returns void
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare current_job public.jobs; initial_post_id uuid; owns boolean;
+ quota_since timestamptz; defer_until timestamptz; current_time_at timestamptz;
+begin
+ if p_retry_at is null then raise exception 'A retry time is required';end if;
+ select post_id into initial_post_id from public.jobs where id=p_job_id;
+ if not found then return;end if;
+ if initial_post_id is not null then perform 1 from public.posts where id=initial_post_id for update;end if;
+ select * into current_job from public.jobs where id=p_job_id for update;
+ if not found then return;end if;
+ if current_job.post_id is distinct from initial_post_id then raise exception 'Job post changed' using errcode='PT409';end if;
+ if current_job.status<>'running' then raise exception 'Requeue requires a running job';end if;
+ owns:=public.post_work_matches(current_job.post_id,case when coalesce((current_job.payload->>'post_ownership')::boolean,false) then current_job.id else null end);
+ if current_job.post_id is not null and not owns then
+  update public.jobs set status='finished',finished_at=clock_timestamp(),error='Superseded rate-limited job' where id=p_job_id;
+  return;
+ end if;
+ current_time_at:=clock_timestamp();
+ defer_until:=greatest(p_retry_at,current_time_at+interval '1 second');
+ if current_job.payload ? 'attachment_photo_id' then
+  quota_since:=coalesce((current_job.payload->>'attachment_quota_since')::timestamptz,current_time_at);
+  if current_time_at >= quota_since+interval '60 minutes' then
+   perform public.fail_job(p_job_id,'quota_exhausted',false);
+   return;
+  end if;
+  -- Reaching this time before Retry-After expires ends the job without a provider call.
+  defer_until:=least(defer_until,quota_since+interval '60 minutes');
+  current_job.payload:=current_job.payload||jsonb_build_object('attachment_quota_since',quota_since);
+ end if;
+ if owns and current_job.kind<>'card_backfill' then
+  update public.posts set fail_reason='fdc: rate limited' where id=current_job.post_id;
+ end if;
+ update public.jobs set status='queued',started_at=null,finished_at=null,error=p_message,
+  attempts=greatest(attempts-1,0),run_after=defer_until,payload=current_job.payload where id=p_job_id;
 end $$;
 
 
@@ -154,6 +196,52 @@ execute function public.flag_failed_attachment();
 
 revoke all on function public.has_queued_attachments(uuid),public.preserve_attachment_queue_status(),
   public.flag_failed_attachment() from public,anon,authenticated;
+
+-- Checkpoints are job-private working data. Publish through the final revision
+-- writer only after every batch completes and the meal snapshot matches.
+create function public.save_food_photo_checkpoint(p_job_id uuid,p_started_at timestamptz,p_checkpoint jsonb) returns boolean
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare target_post uuid; job public.jobs; prior jsonb; next_offset integer;
+begin
+ if jsonb_typeof(p_checkpoint) is distinct from 'object'
+    or coalesce(p_checkpoint->>'scope','') !~ '^[a-f0-9]{64}$'
+    or coalesce(p_checkpoint->>'next','') !~ '^[0-9]{1,3}$'
+    or jsonb_typeof(p_checkpoint->'base') is distinct from 'object' then
+  raise exception 'Invalid photo batch checkpoint' using errcode='22023';
+ end if;
+ next_offset:=(p_checkpoint->>'next')::integer;
+ if next_offset>public.meal_attachment_photo_limit() then
+  raise exception 'Photo batch checkpoint exceeds photo limit' using errcode='22023';
+ end if;
+ select post_id into target_post from public.jobs where id=p_job_id;
+ perform 1 from public.posts where id=target_post and deleted_at is null for update;
+ if not found then return false;end if;
+ select * into job from public.jobs where id=p_job_id and post_id=target_post and status='running'
+   and kind in ('correct','recompute') and started_at=p_started_at for update;
+ if not found or not public.post_work_matches(target_post,p_job_id) then return false;end if;
+ prior:=job.payload->'food_photo_checkpoint';
+ if prior->>'scope'=p_checkpoint->>'scope' and next_offset<=(prior->>'next')::integer then
+  return prior=p_checkpoint;
+ end if;
+ -- A newly committed batch gives the next batch normal retry capacity. A
+ -- repeated acknowledgement or a failed batch earns no fresh attempts.
+ update public.jobs set attempts=least(attempts,1),
+   payload=payload||jsonb_build_object('food_photo_checkpoint',p_checkpoint) where id=p_job_id;
+ return true;
+end $$;
+revoke all on function public.save_food_photo_checkpoint(uuid,timestamptz,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.save_food_photo_checkpoint(uuid,timestamptz,jsonb) to service_role;
+
+create function public.clear_terminal_food_photo_checkpoint() returns trigger
+language plpgsql set search_path=public,pg_temp as $$
+begin
+ new.payload:=new.payload-'food_photo_checkpoint';
+ return new;
+end $$;
+create trigger clear_terminal_food_photo_checkpoint before update of status on public.jobs
+for each row when (new.status in ('finished','error') and new.payload ? 'food_photo_checkpoint')
+execute function public.clear_terminal_food_photo_checkpoint();
+revoke all on function public.clear_terminal_food_photo_checkpoint() from public,anon,authenticated;
 
 create or replace function public.complete_empty_correction(p_post_id uuid,p_job_id uuid) returns boolean
 language plpgsql security definer set search_path=public,pg_temp as $$

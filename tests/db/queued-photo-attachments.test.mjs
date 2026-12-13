@@ -391,3 +391,81 @@ test('separate workers cannot claim two jobs for the same meal at once',{timeout
     query(`delete from auth.users where id='${owner}';`);
   }
 });
+
+for (const providerRecovers of [false, true]) {
+  test(providerRecovers
+    ? 'an attachment can finish when quota clears a minute before expiry'
+    : 'persistent attachment quota expires after an hour and the next photo can finish', () => {
+    const {owner, posts, sql} = fixture();
+    const meal = posts.processing;
+    run(`
+      ${sql}
+      do $proof$
+      declare
+        photo uuid;
+        next_photo uuid;
+        first_job uuid;
+        next_job uuid;
+        claimed public.jobs;
+        now_at timestamptz := clock_timestamp();
+        first_wait timestamptz := now_at - interval '59 minutes';
+      begin
+        update public.posts set analysis_initialized_at=now_at where id='${meal}';
+        insert into public.post_media(post_id,storage_path,kind,position)
+          values('${meal}','${owner}/${meal}/0.jpg','photo',0) returning id into photo;
+        insert into public.post_media(post_id,storage_path,kind,position)
+          values('${meal}','${owner}/${meal}/1.jpg','photo',1) returning id into next_photo;
+        insert into public.jobs(post_id,kind,status,priority,payload,created_at,run_after)
+          values('${meal}','correct','queued',-30000,jsonb_build_object(
+            'attachment_photo_id',photo,'attachment_position',0),now_at,now_at) returning id into first_job;
+        insert into public.jobs(post_id,kind,status,priority,payload,created_at,run_after)
+          values('${meal}','correct','queued',-30000,jsonb_build_object(
+            'attachment_photo_id',next_photo,'attachment_position',1),now_at+interval '1 microsecond',now_at) returning id into next_job;
+
+        claimed := public.claim_post_job(now_at,true);
+        if claimed.id is distinct from first_job then raise exception 'First attachment did not claim'; end if;
+        perform public.requeue_rate_limited_job(first_job,now_at+interval '20 seconds','fdc: rate limited');
+        if not exists(select 1 from public.jobs where id=first_job and status='queued'
+            and payload ? 'attachment_quota_since' and run_after=now_at+interval '20 seconds') then
+          raise exception 'First quota deferral did not retain its start and provider retry time';
+        end if;
+
+        update public.jobs set payload=payload||jsonb_build_object('attachment_quota_since',first_wait)
+          where id=first_job;
+        if (public.claim_post_job(now_at+interval '10 seconds',true)).id is not null then
+          raise exception 'A later attachment bypassed the provider Retry-After';
+        end if;
+        claimed := public.claim_post_job(now_at+interval '20 seconds',true);
+        if claimed.id is distinct from first_job then raise exception 'First attachment lost its retry'; end if;
+
+        if ${providerRecovers} then
+          perform public.mark_post_ready('${meal}',first_job);
+          update public.jobs set status='finished' where id=first_job;
+          if exists(select 1 from public.post_media where id=photo and attachment_analysis_failed) then
+            raise exception 'A recovery before the deadline failed a valid photo';
+          end if;
+        else
+          perform public.requeue_rate_limited_job(first_job,now_at+interval '2 hours','fdc: rate limited');
+          if not exists(select 1 from public.jobs where id=first_job and status='queued'
+              and run_after=first_wait+interval '60 minutes'
+              and (payload->>'attachment_quota_since')::timestamptz=first_wait) then
+            raise exception 'Long Retry-After hid the quota deadline or reset its start';
+          end if;
+        end if;
+
+        claimed := public.claim_post_job(now_at+interval '61 seconds',true);
+        if claimed.id is distinct from next_job then raise exception 'Next attachment did not start'; end if;
+        if not ${providerRecovers} and (not exists(select 1 from public.jobs where id=first_job
+              and status='error' and error='quota_exhausted')
+            or not exists(select 1 from public.post_media where id=photo and attachment_analysis_failed)) then
+          raise exception 'Expired quota did not use terminal photo failure';
+        end if;
+        perform public.mark_post_ready('${meal}',next_job);
+        update public.jobs set status='finished' where id=next_job;
+        if not exists(select 1 from public.posts where id='${meal}' and status='ready') then
+          raise exception 'Meal did not become ready after the attachment queue drained';
+        end if;
+      end $proof$;
+    `);
+  });
+}
