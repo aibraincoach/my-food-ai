@@ -1,3 +1,5 @@
+import * as attachmentScope from '../src/lib/pipeline/attachment-photo-scope.ts';
+import * as attachmentLimit from '../src/lib/posts/attachment-limit.ts';
 import {PHOTO_VARIANT_WIDTHS} from '../src/lib/media/photo-variant-paths.ts';
 import * as cancellation from '../src/lib/cancellation.ts';
 import * as photoLimits from '../src/lib/media/photo-limits.ts';
@@ -9,18 +11,20 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import {isOwnedPhotoPath} from '../src/lib/media/paths.ts';
-import {withJobPhotos,loadPhoto,coalescePhotoMirrorWork} from '../src/lib/pipeline/photo-loader.ts';
+import {withJobPhotos,loadPhoto,coalescePhotoMirrorWork,releaseLoadedPhoto} from '../src/lib/pipeline/photo-loader.ts';
 const source=ts.transpileModule(readFileSync(new URL('../src/lib/pipeline/photo-mirror.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const owner='11111111-1111-4111-8111-111111111111',post='22222222-2222-4222-8222-222222222222',path=`${owner}/${post}/0.jpg`,sha='a'.repeat(64);
 function fixture({enabled=true,revision=null,failWidth,readError,failMarker=false,foreign=false,existing=false,missing=false,createdAt=new Date().toISOString()}={}){
  const events=[],photos=[{id:'photo',storage_path:foreign?'foreign/post/0.jpg':path,mirror_revision:revision}];
  const admin={from(table){const query={select(){return query;},eq(){return query;},order(){return query;},limit(){return query;},maybeSingle:async()=>({data:{user_id:owner,created_at:createdAt},error:null}),update(value){events.push(['marker',value.mirror_revision]);query.saved=true;return query;},then(resolve){return Promise.resolve(query.saved?{data:failMarker?[]:[{id:'photo'}],error:null}:{data:photos,error:null}).then(resolve);}};return query;}};
  const exports={};vm.runInNewContext(source,{exports,Uint8Array,Buffer,AbortSignal,Error,require(name){
+  if(name==='@/lib/posts/attachment-limit')return attachmentLimit;
+  if(name==='./attachment-photo-scope')return attachmentScope;
   if(name==='@/lib/cancellation')return cancellation;
   if(name==='@/lib/media/photo-limits')return photoLimits;
   if(name==='@/lib/media/paths')return{isOwnedPhotoPath};
   if(name==='@/lib/media/store/write-server')return{mediaDualWriteEnabled:()=>enabled,serviceWriteMediaStore:async()=>({get:async()=>readError?{data:null,error:readError}:existing?{data:new Response('RIFFold-WEBPbytes'),error:null}:{data:null,error:{kind:'missing'}},put:async(key)=>{events.push(['copy',key]);return{error:key.includes(String(failWidth))?Error('mirror unavailable'):null};}}),mirrorLoadedOriginal:async(_db,key,bytes)=>{events.push(['original',key,bytes.length]);return sha;}};
-  if(name==='./photo-loader')return{coalescePhotoMirrorWork,loadPhoto:async()=>{events.push(['load']);return missing?{data:null,error:{message:'Object not found',statusCode:'404'}}:{data:new Blob(['jpeg']),error:null};}};
+  if(name==='./photo-loader')return{coalescePhotoMirrorWork,releaseLoadedPhoto,loadPhoto:async()=>{events.push(['load']);return missing?{data:null,error:{message:'Object not found',statusCode:'404'}}:{data:new Blob(['jpeg']),error:null};}};
   if(name==='@/lib/media/photo-variants')return{photoVariantSourceWidth:async()=>1600,validatePhotoVariant:async()=>{},PHOTO_VARIANT_WIDTHS,buildPhotoVariants:async()=>{if(existing)assert.fail('regenerated immutable existing copies');return PHOTO_VARIANT_WIDTHS.map(targetWidth=>({targetWidth,bytes:new Uint8Array([1])}));},photoVariantPath:(key,width)=>key.replace('.jpg',`.sharp-v2-${width}.webp`)};
   if(name==='@/lib/worker/errors')return workerErrors;
   if(name==='@/lib/media/upload-window')return uploadWindow;

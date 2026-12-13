@@ -1,6 +1,10 @@
 import test from 'node:test';
+import assert from 'node:assert/strict';
+import {execFileSync,spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {createInterface} from 'node:readline';
 import {randomUUID} from 'node:crypto';
-import {fixture, run} from './sharing-helpers.mjs';
+import {connection, fixture, run} from './sharing-helpers.mjs';
 
 test('attachments publish during processing, respect cap, and claim in order', () => {
   const {owner, posts, sql} = fixture();
@@ -188,4 +192,38 @@ test('three queued attachments publish in order and leftovers use the committed 
       end if;
     end $proof$;
   `);
+});
+
+test('separate workers cannot claim two jobs for the same meal at once',{timeout:15000},async()=>{
+  assert.equal(process.env.MFA_TEST_DISPOSABLE,'1','An owned disposable stack is required');
+  const owner=randomUUID(),meal=randomUUID(),first=randomUUID(),second=randomUUID();
+  const psql='/usr/pgsql-17/bin/psql';
+  const args=['-XqAt','--dbname',connection(),'-v','ON_ERROR_STOP=1'];
+  const query=input=>execFileSync(psql,args,{input,encoding:'utf8',timeout:5000}).trim();
+  let worker,closed;
+  try{
+    query(`begin;
+      insert into auth.users(id) values('${owner}');
+      insert into public.profiles(id,handle) values('${owner}','worker_${owner.slice(0,8)}');
+      insert into public.posts(id,user_id,status) values('${meal}','${owner}','processing');
+      insert into public.jobs(id,post_id,kind,priority,created_at,payload) values
+        ('${first}','${meal}','analyze',-30000,now(), '{}'),
+        ('${second}','${meal}','correct',-30000,now()+interval '1 microsecond','{"attachment_position":1}');
+      commit;`);
+    worker=spawn(psql,args,{stdio:['pipe','pipe','pipe'],timeout:10000});
+    closed=new Promise(resolve=>worker.once('close',resolve));
+    const lines=createInterface({input:worker.stdout});
+    const claimed=once(lines,'line',{signal:AbortSignal.timeout(4000)});
+    worker.stdin.write("begin;select (public.claim_post_job(clock_timestamp(),true)).id;\n");
+    assert.equal((await claimed)[0],first);
+    const other=query("begin;select (public.claim_post_job(clock_timestamp(),true)).id;rollback;");
+    assert.notEqual(other,second,'another connection started the queued attachment before the first claim committed');
+    worker.stdin.end('commit;\n');
+    assert.equal(await closed,0);
+    assert.notEqual(query("begin;select (public.claim_post_job(clock_timestamp(),true)).id;rollback;"),second,
+      'another connection started the attachment while the first job was still running');
+  }finally{
+    if(worker?.exitCode===null){worker.kill();await closed.catch(()=>{});}
+    query(`delete from auth.users where id='${owner}';`);
+  }
 });

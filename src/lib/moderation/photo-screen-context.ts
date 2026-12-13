@@ -16,7 +16,8 @@ const screening = new AsyncLocalStorage<Scope>();
 export async function withPhotoScreening<T>(admin: SupabaseClient, job: {id: string;post_id: string|null}, run: () => Promise<T>): Promise<T> {
   if (!job.post_id) return run();
   const {data,error,status} = await photosInAttachmentScope(admin.from('post_photo_screens')
-    .select('media_id,generation,verdict,released,source_sha256,post_media!inner(storage_path)').eq('post_id',job.post_id),'post_media').limit(MEAL_ATTACHMENT_PHOTO_LIMIT+1);
+    .select('media_id,generation,verdict,released,source_sha256,post_media!inner(storage_path)').eq('post_id',job.post_id)
+    .eq('post_media.attachment_analysis_failed',false),'post_media').limit(MEAL_ATTACHMENT_PHOTO_LIMIT+1);
   if (error) throw ioError('Photo screening snapshot could not be read.',error,status);
   if ((data?.length ?? 0)>MEAL_ATTACHMENT_PHOTO_LIMIT) throw Error('Photo screening snapshot exceeds photo limit');
   const snapshots: Snapshot[] = (data ?? []).map(row => {

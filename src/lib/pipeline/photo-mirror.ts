@@ -14,7 +14,8 @@ export const PHOTO_MIRROR_RECIPE='sharp-v3';
 export async function ensureMirroredPostPhotos(admin:SupabaseClient,postId:string):Promise<void> {
   if(!mediaDualWriteEnabled())return;
   return coalescePhotoMirrorWork(postId,async()=>{
-    const {data:photos,error,status}=await photosInAttachmentScope(admin.from('post_media').select('id,storage_path,mirror_revision').eq('post_id',postId).eq('kind','photo')).order('position').limit(MEAL_ATTACHMENT_PHOTO_LIMIT+1);
+    const {data:photos,error,status}=await photosInAttachmentScope(admin.from('post_media').select('id,storage_path,mirror_revision').eq('post_id',postId).eq('kind','photo')
+      .eq('attachment_analysis_failed',false)).order('position').limit(MEAL_ATTACHMENT_PHOTO_LIMIT+1);
     if(error)throw ioError('Meal photo mirror state could not be read.',error,status);
     if(!photos?.length)return;
     if(photos.length>MEAL_ATTACHMENT_PHOTO_LIMIT)throw Error('Meal photo count exceeds the bounded mirror worker.');
@@ -56,7 +57,7 @@ export async function ensureMirroredPostPhotos(admin:SupabaseClient,postId:strin
           if(result.error)throw result.error;
         }
         // Each photo is a resumable checkpoint, after original and every copy
-        // verified. A later job skips it, while model reads reuse loadPhoto's Blob.
+        // verified. A later job skips a completed photo.
         const saved=await admin.from('post_media').update({mirror_revision:PHOTO_MIRROR_RECIPE+':'+sha256}).eq('id',photo.id).eq('post_id',postId).eq('storage_path',photo.storage_path).select('id');
         if(saved.error)throw ioError('Meal photo mirror readiness could not be saved.',saved.error,saved.status);
         if(saved.data?.length!==1)throw Error('Meal photo changed during mirroring.');
