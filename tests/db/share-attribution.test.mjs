@@ -43,6 +43,8 @@ test('ordinary follow actions keep their actors and unfollow suppresses later au
  const request=()=>actor(f.viewer)+check(`public.request_social_follow('${owner}')='pending'`,'Ordinary request bypassed approval')+'reset role;';
  let sql=f.sql+check(issue(f,token)+"='issued'",'Issue failed');
  sql+=request()+action(f.viewer,owner,'cancel')+request()+action(f.owner,viewer,'decline');
+ sql+=check(capture(f.viewer,token)+"='captured'",'Declined recipient attribution was not retained');
+ sql+=check(`not exists(select 1 from public.follows where follower_id='${f.viewer}' and followee_id='${f.owner}')`,'Link recreated a declined follow');
  sql+=request()+action(f.owner,viewer,'approve')+action(f.owner,viewer,'remove');
  sql+=check(capture(f.other,token)+"='captured'",'Fresh recipient did not follow');
  sql+=action(f.other,owner,'unfollow');

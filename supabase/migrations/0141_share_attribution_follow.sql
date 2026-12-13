@@ -9,6 +9,7 @@ create table public.share_follow_opt_outs (
   primary key(follower_id,followee_id),
   check(follower_id<>followee_id)
 );
+create index share_follow_opt_outs_followee_idx on public.share_follow_opt_outs(followee_id);
 alter table public.share_follow_opt_outs enable row level security;
 revoke all on public.share_follow_opt_outs from public,anon,authenticated;
 
