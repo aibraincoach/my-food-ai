@@ -73,16 +73,19 @@ export function cardDataFromRow(source: CardSource, locale:Locale, translators:C
   const label=drink?.label??source.items.map(item=>item.name).join(' · ');
   const drinkNames=label===source.items.map(item=>item.name).join(' · ')?source.items.map(item=>({name:item.name,...(itemAppName(item)?{appName:itemAppName(item)!}:{})})):undefined;
   const glyph=drinkGlyph(label,alcoholic?'alcohol':((drink?.caffeineMg??0)>0||drink?.caffeineUnknown)?'caffeine':'water');
+  const kind:CardData['kind']=drink || source.kind === "drink" || (source.items.length>0&&source.items.every(item=>item.id&&source.itemDrinks?.some(row=>row.post_item_id===item.id))) ? "drink" : "meal";
+  // Round 52 #455: on a meal, a linked drink leaves the food line and is named once, in its drink row.
+  const linkedDrinkItems=new Set(kind==='meal'?(source.itemDrinks??[]).flatMap(row=>row.post_item_id?[row.post_item_id]:[]):[]);
   const omitted=source.items.filter(item=>item.not_eaten_grams!=null);
   const remainderCalories=omitted.map(item=>item.not_eaten_calories??null);
   const card:CardData={
     glyph,drinkLabel:label,dayDrinks:drink?.dayDrinks??source.dayDrinks,
-    kind: drink || source.kind === "drink" || (source.items.length>0&&source.items.every(item=>item.id&&source.itemDrinks?.some(row=>row.post_item_id===item.id))) ? "drink" : "meal",
+    kind,
     time:source.eaten_at??source.eatenAt,amountMl:drink?.ml,caffeineMg:drink?.caffeineMg,...(drink?.caffeineUnknown?{caffeineUnknown:true as const}:{}),hydration,
     ...(totals.trace?{trace:totals.trace}:{}),...(totals.traceOnly?{traceOnly:totals.traceOnly}:{}),
     ...(source.items.some(item=>item.source_ref?.startsWith('mext:'))?{mext:true}:{}),
     kcal:totals.calories,macros:{protein:totals.protein_g,carbs:totals.carbs_g,fat:totals.fat_g},
-    items:source.items.map(item=>({name:item.name,...(itemAppName(item)?{appName:itemAppName(item)!}:{}),grams:item.portion_grams==null?null:toNumber(item.portion_grams),...(item.portion_grams==null&&/^\d+(?:\.\d+)? ml$/i.test(item.portion_text??'')?{portionText:item.portion_text!}:{})})),
+    items:source.items.filter(item=>!(item.id&&linkedDrinkItems.has(item.id))).map(item=>({name:item.name,...(itemAppName(item)?{appName:itemAppName(item)!}:{}),grams:item.portion_grams==null?null:toNumber(item.portion_grams),...(item.portion_grams==null&&/^\d+(?:\.\d+)? ml$/i.test(item.portion_text??'')?{portionText:item.portion_text!}:{})})),
     footer:source.footer,
     wording:{
       alcoholic,alcoholG,glyph,...(drinkNames?{drinkNames}:{}),drink:drink?{label:drink.label,caffeineMg:drink.caffeineMg,source:drink.source,...(drink.fluidUnknown?{fluidUnknown:true as const}:{}),...(drink.caffeineUnknown?{caffeineUnknown:true as const}:{})}:undefined,

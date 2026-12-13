@@ -51,3 +51,13 @@ test('Japanese drink names get their own picture, as on the JA board',()=>{
  // English unchanged.
  assert.equal(drinkGlyph('Water','water'),'water');assert.equal(drinkGlyph('Bintang','alcohol'),'beer');assert.equal(drinkGlyph('Cola','caffeine'),'tumbler');
 });
+
+test('the drink leaves the food line and is named once (review D1)',()=>{
+ const source={kind:'meal',items:[{id:'chips',name:'Potato chips',portion_grams:40,calories:210,protein_g:2,carbs_g:20,fat_g:14},{id:'hb',name:'Whisky highball',portion_grams:240,calories:120,protein_g:0,carbs_g:0,fat_g:0}],
+  itemDrinks:[{post_item_id:'hb',label:'Whisky highball',ml:240,caffeineMg:0,kind:'alcohol',alcoholG:14}]};
+ const result=cardDataFromRow(source,'en',cardTranslators('en'));
+ assert.equal(result.kind,'meal');
+ assert.deepEqual(result.items.map(item=>item.name),['Potato chips']);
+ assert.deepEqual(result.mealDrinks.map(row=>row.name),['Whisky highball']);
+ assert.equal(result.kcal,330,'kcal still counts the drink');
+});
