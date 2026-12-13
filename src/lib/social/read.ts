@@ -41,7 +41,7 @@ export async function readProfileCards(db:SupabaseClient,authorHandle:string,bef
 function socialCards(data:unknown):SharedCard[]{
  if(!Array.isArray(data))throw new Error('Shared meal response is invalid.');
  // Only the validated descriptor crosses the app boundary, never raw nutrition references.
- return (data as SharedCard[]).map(card=>({...card,photos:card.photos.map((photo,index)=>({...photo,url:card.visibility==='everyone'?photo.url:'/api/social/'+card.id+'/photo/'+index})),items:toFeedItems(card.items).map(item=>({...item,micronutrients:item.micronutrients??[]}))}));
+ return (data as SharedCard[]).map(card=>({...card,items:toFeedItems(card.items).map(item=>({...item,micronutrients:item.micronutrients??[]}))}));
 }
 
 export type SocialPerson={display_name:string|null;handle:string;avatar_url:string|null;followers:number;following:number;meals:number;follow_state:'self'|'pending'|'accepted'|null};

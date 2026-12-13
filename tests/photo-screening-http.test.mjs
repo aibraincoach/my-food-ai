@@ -8,7 +8,7 @@ import {LINK_HEADERS,linkFailure} from '../src/lib/sharing/capability.ts';
 const owner='10000000-0000-4000-8000-000000000001',post='20000000-0000-4000-8000-000000000001',media='30000000-0000-4000-8000-000000000001',generation='40000000-0000-4000-8000-000000000001',secret='a'.repeat(32),path=`${owner}/${post}/0.jpg`;
 const source=await sharp({create:{width:16,height:16,channels:3,background:'#75a934'}}).jpeg().toBuffer(),changed=await sharp({create:{width:16,height:16,channels:3,background:'#f22'}}).jpeg().toBuffer();
 const digest=photoInputDigest(source);
-const cases={public:['src/app/p/[file]/route.ts',{file:`${media}_${secret}_v2_640.webp`}],social:['src/app/api/social/[id]/photo/[position]/route.ts',{id:post,position:'0'}],link:['src/app/s/[secret]/photo/[position]/route.ts',{secret:'a'.repeat(22),position:'0'}],og:['src/app/s/[secret]/og.jpg/route.ts',{secret:'a'.repeat(22)}]};
+const cases={public:['src/app/p/[file]/route.ts',{file:`${media}_${secret}_v2_640.webp`}],social:['src/app/api/social/photo/[file]/route.ts',{file:`${media}_v2_1080.webp`}],link:['src/app/s/[secret]/photo/[position]/route.ts',{secret:'a'.repeat(22),position:'0'}],og:['src/app/s/[secret]/og.jpg/route.ts',{secret:'a'.repeat(22)}]};
 for(const [kind,[file,params]]of Object.entries(cases))for(const mode of ['safe','held','missing-digest','changed','replaced',...(['link','og'].includes(kind)?['revoked']:[])])test(`${kind} screened HTTP: ${mode}`,async()=>{
  const oldFetch=globalThis.fetch,saved=Object.fromEntries(['NEXT_PUBLIC_SUPABASE_URL','SUPABASE_SECRET_KEY'].map(k=>[k,process.env[k]]));
  process.env.NEXT_PUBLIC_SUPABASE_URL='http://127.0.0.1:1';process.env.SUPABASE_SECRET_KEY='offline-screening';let reads=0,checks=0,capChecks=0;

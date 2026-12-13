@@ -10,7 +10,7 @@ import {mealShareTitle,mealShareUrl,privateMealShareUrl,shareTargets,shareTarget
 import {saveMealAudience,needsPublicConfirmation} from '@/lib/sharing/audience';
 import type {MealVisibility} from '@/lib/social/visibility';
 const clearShareDOM=(body:HTMLDivElement|null)=>{for(const link of body?.querySelectorAll('a[href]')??[])link.removeAttribute('href');for(const image of body?.querySelectorAll('img[src]')??[]){image.removeAttribute('src');image.removeAttribute('srcset');}};
-type Details={visibility:MealVisibility;code:string;owner:boolean;caption:string;caption_no_name:string;food_names:string[];food_names_no_name:string[];has_photo:boolean};
+type Details={visibility:MealVisibility;code:string;owner:boolean;caption:string;caption_no_name:string;food_names:string[];food_names_no_name:string[];photo_url:string|null};
 export default function MealShare({postId,owner=false}:{postId:string;owner?:boolean}){return owner?<MealSharePanel key={postId} postId={postId}/>:null;}
 function MealSharePanel({postId}:{postId:string}){
  const t=useTranslations('post.share'),locale=useLocale(),router=useRouter();
@@ -48,7 +48,7 @@ function MealSharePanel({postId}:{postId:string}){
  const close=()=>{if(busy&&!inspecting.current)return;retire();};
  const request=async(method:'GET'|'POST'|'PATCH',body?:object)=>{const response=await fetch('/api/social/'+postId+'/link',{method,cache:'no-store',signal:abortSignals.timeout(8000),...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});if(!response.ok)throw Error('Share request failed');const value=await response.json();if(typeof value.enabled!=='boolean'||(value.enabled&&((method!=='PATCH'&&!/^[A-Za-z0-9]{22}$/.test(value.secret))||typeof value.showName!=='boolean')))throw Error('Invalid share response');return value;};
  const inspect=async()=>{if(running.current||mutationPending.current)return;running.current=true;inspecting.current=true;const current=++generation.current;setOpen(true);setPhotoState(null);setDetails(null);setSecret('');setNotice(null);setConfirmReplace(false);setConfirmPhoto(false);setConfirmPublic(false);setAudienceSaved(false);setAudienceFailed(false);setBusy(true);try{
-  const response=await fetch('/api/social/'+postId+'/share',{cache:'no-store',signal:abortSignals.timeout(8000)});if(!response.ok)throw Error('Share unavailable');const value=await response.json();if(!['only_me','followers','everyone'].includes(value?.visibility)||!/^[2-9A-HJ-NP-Za-km-z]{8}$/.test(value.code)||typeof value.owner!=='boolean'||typeof value.caption!=='string'||typeof value.caption_no_name!=='string'||!Array.isArray(value.food_names)||!value.food_names.every((name:unknown)=>typeof name==='string')||!Array.isArray(value.food_names_no_name)||!value.food_names_no_name.every((name:unknown)=>typeof name==='string')||typeof value.has_photo!=='boolean')throw Error('Invalid meal');
+  const response=await fetch('/api/social/'+postId+'/share',{cache:'no-store',signal:abortSignals.timeout(8000)});if(!response.ok)throw Error('Share unavailable');const value=await response.json();if(!['only_me','followers','everyone'].includes(value?.visibility)||!/^[2-9A-HJ-NP-Za-km-z]{8}$/.test(value.code)||typeof value.owner!=='boolean'||typeof value.caption!=='string'||typeof value.caption_no_name!=='string'||!Array.isArray(value.food_names)||!value.food_names.every((name:unknown)=>typeof name==='string')||!Array.isArray(value.food_names_no_name)||!value.food_names_no_name.every((name:unknown)=>typeof name==='string')||(value.photo_url!==null&&typeof value.photo_url!=='string'))throw Error('Invalid meal');
   if(generation.current!==current)return;if(!value.owner)throw Error('Owner required');setDetails(value);setPrivateMode(value.visibility!=='everyone');setShowName(value.showName!==false);
   if(value.owner){const link=await request('GET');if(generation.current!==current)return;setSecret(link.enabled?link.secret:'');setShowName(link.showName!==false);}audienceUnknown.current=false;setAudienceFailed(false);
  }catch{if(generation.current===current){setDetails(null);setSecret('');setNotice('failed');}}finally{if(generation.current===current){inspecting.current=false;running.current=false;setBusy(false);}}};
@@ -71,7 +71,7 @@ function MealSharePanel({postId}:{postId:string}){
   return()=>{live=false;scope.abort();scope.dispose();};
  },[attribution,attributionVersion,open,postId,privateMode,url]);
  const consumeAttribution=()=>{const current=outbound;setPrepared(null);setAttributionVersion(version=>version+1);return current;};
- const photoSource=open&&details?.has_photo?(privateMode&&secret?'/s/'+secret+'/photo/0':'/api/social/'+postId+'/photo/0'):'';
+ const photoSource=open&&details?.photo_url?(privateMode&&secret?'/s/'+secret+'/photo/0':details.photo_url):'';
  const currentPhoto=photoSource&&photoState?.source===photoSource?photoState:null;
  const photo=currentPhoto?.file??null,preview=currentPhoto?.preview??'',photoFailed=currentPhoto?.failed??false,photoPending=Boolean(photoSource&&!currentPhoto);
  // Synchronize the external photo request; its result owns resource state.
