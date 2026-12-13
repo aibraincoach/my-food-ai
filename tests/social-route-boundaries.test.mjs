@@ -38,11 +38,12 @@ function load(path,{user=actor,owner=actor,cardRows=[],profileSecret=secret,prof
   if(name==='@/lib/social/read')return{
    readProfileCards:async(client,author,before)=>{const parsed=before?cursor.parseFeedCursor(before):null;return (await client.rpc('read_profile_cards',{p_author_handle:author,p_before_eaten:parsed?.eaten_at??null,p_before_id:parsed?.id??null,p_limit:21})).data;},
    readSocialCards:async(client,options={})=>{const parsed=options.before?cursor.parseFeedCursor(options.before):null;const result=await client.rpc('read_social_cards',{p_post_id:options.postId??null,p_before_eaten:parsed?.eaten_at??null,p_before_id:parsed?.id??null,p_limit:options.limit??20,...(options.authorHandle?{p_author_handle:options.authorHandle}:{})});return result.data;}};
+  if(name==='@/lib/social/discover-read')return{readDiscoverCards:async(client,before)=>{const parsed=before?cursor.parseFeedCursor(before):null;await client.rpc('read_discover_meals',{p_before_eaten:parsed?.eaten_at??null,p_before_id:parsed?.id??null,p_limit:21});return{cards:[],next:null};}};
   throw Error('Unexpected route dependency '+name);
  }});return{api:exports,calls};
 }
 const request=(path,method='GET',body)=>new Request('http://localhost:3000'+path,{method,...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
-for(const path of ['src/app/api/social/route.ts','src/app/api/social/[id]/route.ts','src/app/api/social/follow/route.ts','src/app/api/social/settings/route.ts','src/app/api/posts/[id]/visibility/route.ts'])test('anonymous request cannot reach data or writes: '+path,async()=>{
+for(const path of ['src/app/api/social/route.ts','src/app/api/social/discover/route.ts','src/app/api/social/[id]/route.ts','src/app/api/social/follow/route.ts','src/app/api/social/settings/route.ts','src/app/api/posts/[id]/visibility/route.ts'])test('anonymous request cannot reach data or writes: '+path,async()=>{
  const h=load(path,{user:null}),method=h.api.GET?'GET':h.api.PATCH?'PATCH':'POST';const response=await h.api[method](request('/api/social',method,method==='GET'?undefined:{}),{params:Promise.resolve({id:post})});assert.equal(response.status,401);assert.equal(h.calls.rpc.length,0);assert.equal(h.calls.writes.length,0);
 });
 test('meal visibility write binds the verified owner and refuses another owner post',async()=>{
@@ -200,4 +201,13 @@ test('name search keeps the query and emits only the authorized identity fields'
  }
  const oldSchema=load('src/app/api/social/person/route.ts',{personRows:[{handle:'fixture',avatar_url:null}]});
  assert.equal((await oldSchema.api.GET(request('/api/social/person?handle=Tan'))).status,503,'migration must not silently degrade name search');
+});
+
+test('Discover pages only for a joined viewer, refuses a malformed cursor before reading, and stays private',async()=>{
+ const bad=load('src/app/api/social/discover/route.ts');assert.equal((await bad.api.GET(request('/api/social/discover?before=invalid'))).status,400);assert.equal(bad.calls.rpc.length,0);
+ const h=load('src/app/api/social/discover/route.ts');const token=cursor.encodeFeedCursor({id:post,eaten_at:'2026-01-01T00:00:00.000Z'});
+ const result=await h.api.GET(request('/api/social/discover?before='+encodeURIComponent(token)));
+ assert.equal(result.headers.get('cache-control'),'private, no-store');
+ assert.deepEqual(h.calls.rpc.map(call=>call.name),['read_discover_meals']);
+ assert.equal(h.calls.rpc[0].args.p_before_id,post);assert.equal(h.calls.rpc[0].args.p_limit,21);
 });
