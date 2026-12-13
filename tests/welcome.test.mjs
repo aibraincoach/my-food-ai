@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {NextRequest} from 'next/server.js';
 import {middleware} from '../src/middleware.ts';
 import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+import vm from 'node:vm';
+import * as sharedReturn from '../src/lib/auth/shared-return.ts';
 test('signed-out protected user pages land on Welcome; admin keeps404 and shell stays anonymous',async()=>{
  const prior={url:process.env.NEXT_PUBLIC_SUPABASE_URL,key:process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,fetch:globalThis.fetch};
  process.env.NEXT_PUBLIC_SUPABASE_URL='https://fixture.invalid';process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY='fixture-public-key';let calls=0;globalThis.fetch=async()=>{calls++;throw Error('anonymous requests need no database read');};
@@ -14,7 +17,70 @@ test('Welcome renders the public feed while the working email form has its own s
  const page=read('src/app/(auth)/welcome/page.tsx'),signin=read('src/app/(auth)/sign-in/page.tsx'),front=read('src/components/social/PublicFrontPage.tsx');
  assert.match(page,/<PublicFrontPage/);assert.doesNotMatch(page,/EmailSignInForm|AuthShell|AuthProduct/);
  assert.match(signin,/<EmailSignInForm/);assert.match(signin,/<AuthShell emailFirst>/);
- assert.match(front,/publicIntroTitle/);assert.match(front,/\/sign-in\?lang=/);assert.doesNotMatch(front,/publicGetStarted|publicTitle/);assert.doesNotMatch(front,/AuthProduct|ResultsCard/);
+ assert.match(front,/PublicFeed/);assert.match(front,/\/sign-in\?lang=/);assert.doesNotMatch(front,/AuthProduct|ResultsCard/);
+});
+
+test('Round 35 provides the drawn explanations and footer copy in both languages',()=>{
+ const english={
+  headline:'Record what you eat using a photo, words, or your voice.',
+  description:'Review your nutrition without targets or judgment.',
+  createAccount:'Create account',whatItDoes:'What it does',howItWorks:'How it works',
+  photo:'Photo',words:'Words',voice:'Voice',assistant:'Connect an AI assistant',
+  privacy:'Privacy Policy',terms:'Terms of Service',agentReference:'Agent setup and reference',
+  api:'API',mcp:'MCP',example:'Example',meals:'Public meals',hourAge:'{hours} h',
+ };
+ const japanese={
+  headline:'食べたものを、写真、文章、または音声で記録できます。',
+  description:'目標や評価なしで、栄養を確認できます。',
+  createAccount:'アカウントを作成',whatItDoes:'できること',howItWorks:'しくみ',
+  photo:'写真',words:'文章',voice:'音声',assistant:'AIアシスタントを接続',
+  privacy:'プライバシーポリシー',terms:'利用規約',agentReference:'エージェントの設定とリファレンス',
+  api:'API',mcp:'MCP',example:'例',meals:'公開された食事',hourAge:'{hours}時間前',
+ };
+ for(const [locale,expected] of [['en',english],['ja',japanese]]){
+  const messages=JSON.parse(readFileSync(new URL(`../messages/${locale}.json`,import.meta.url),'utf8'));
+  assert.deepEqual(messages.publicFront,expected);
+ }
+});
+
+test('the signed-out hero uses the same signup and public feed in English and Japanese',async()=>{
+ const file=new URL('../src/components/social/PublicFrontPage.tsx',import.meta.url);
+ const code=ts.transpileModule(readFileSync(file,'utf8'),{
+  compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX},
+ }).outputText;
+ const jsx=(type,props)=>({type,props});
+ const nodes=value=>Array.isArray(value)?value.flatMap(nodes):value?.props?[value,...nodes(value.props.children)]:[];
+ for(const locale of ['en','ja']){
+  const dictionary=JSON.parse(readFileSync(new URL(`../messages/${locale}.json`,import.meta.url),'utf8'));
+  const exports={},page={cards:[],next:null},reader={};
+  const deps={
+   'react/jsx-runtime':{jsx,jsxs:jsx},'next/server':{connection:async()=>{}},'next/link':{default:'link'},
+   'next-intl/server':{getLocale:async()=>locale,getTranslations:async namespace=>key=>{
+    assert.equal(typeof dictionary[namespace][key],'string',namespace+'.'+key);
+    return dictionary[namespace][key];
+   }},
+   '@/lib/auth/shared-return':sharedReturn,'@/lib/supabase/server':{createClient:async()=>reader},
+   '@/lib/cancellation':{abortSignals:{timeout:()=>new AbortController().signal}},
+   '@/lib/social/public-feed':{readPublicFeed:async db=>{assert.equal(db,reader);return page;}},
+   '@/components/i18n/CaptureMessages':{default:'capture-messages'},
+   '@/components/BrandMark':{BrandMark:'brand'},'@/lib/brand':{APP_NAME:'No Excuses Food App'},
+   '@/components/ui/Icon':{Icon:'icon'},'./PublicFeed':{default:'public-feed'},
+  };
+  vm.runInNewContext(code,{exports,require:name=>{assert.ok(deps[name],name);return deps[name];}});
+  const tree=nodes(await exports.default({returnTo:'/m/23456789'}));
+  const links=tree.filter(node=>node.type==='link');
+  const join=links.find(link=>link.props.children===dictionary.publicFront.createAccount);
+  assert.equal(join.props.href,`/sign-up?lang=${locale}&returnTo=%2Fm%2F23456789`);
+  assert.equal(links.find(link=>link.props.children===dictionary.publicFront.howItWorks).props.href,`/how-it-works?lang=${locale}&returnTo=%2Fm%2F23456789`);
+  assert.deepEqual(links.slice(-5).map(link=>link.props.href),[
+   `/privacy?lang=${locale}`,`/terms?lang=${locale}`,'/agents/guide','/api','/mcp',
+  ]);
+  assert.equal(tree.find(node=>node.type==='public-feed').props.initial,page);
+  assert.equal(tree.find(node=>node.type==='h1').props.children,dictionary.publicFront.headline);
+ }
+ const about=await middleware(new NextRequest('https://app.invalid/how-it-works?lang=ja'));
+ assert.equal(about.status,200);
+ assert.equal(about.headers.get('x-middleware-request-x-mfa-shell-locale'),'ja');
 });
 test('Japanese public-page choice persists through Round12 signup on an English browser',async()=>{const first=await middleware(new NextRequest('https://app.invalid/welcome?lang=ja',{headers:{'accept-language':'en'}}));assert.equal(first.cookies.get('lang').value,'ja');const signup=await middleware(new NextRequest('https://app.invalid/sign-up?lang=ja',{headers:{'accept-language':'en',cookie:'lang='+first.cookies.get('lang').value}}));assert.equal(signup.headers.get('x-middleware-request-x-mfa-shell-locale'),'ja');assert.equal(signup.cookies.get('lang').value,'ja');});
 
