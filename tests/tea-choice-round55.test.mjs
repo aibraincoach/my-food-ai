@@ -103,10 +103,10 @@ test('a failed tea post does not close the sheet: postTile closes only after suc
  assert.match(source,/const postTea=async\(\)=>\{[\s\S]*?try\{await postTile\(TEA_TILE,chosenTeaMl\);\}finally\{setTeaPosting\(false\);\}/);
 });
 test('reopening the sheet resets to Black tea at the usual size until the PM rules on remembering (review T1)',()=>{
- const listeners={};const sets={};let cursor=0;
+ const listeners={};const sets={};let cursor=0;let snapshot;
  const messages=JSON.parse(fs.readFileSync(new URL('../messages/en.json',import.meta.url),'utf8'));
  const modules={
-  react:{useEffect(fn){fn();},useRef:value=>({current:value}),useSyncExternalStore:()=>390,useState:value=>{const index=cursor++;return[typeof value==='function'?value():value,next=>{sets[index]=next;}]}},
+  react:{useEffect(fn){fn();},useRef:value=>({current:value}),useSyncExternalStore:()=>390,useState:value=>{const index=cursor++;const initial=typeof value==='function'?value():value;return[initial,next=>{(sets[index]??=[]).push(next);}]}},
   'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},
   'next-intl':{useLocale:()=>'en',useTranslations:namespace=>createTranslator({locale:'en',messages,namespace})},
   '@/i18n/format':format,'@/lib/intake/intake':intake,'@/lib/intake/day-summary':daySummary,'@/lib/intake/drink-references':drinkReferences,'@/components/ui/Icon':{Icon:'icon'},...dependencies,
@@ -115,8 +115,17 @@ test('reopening the sheet resets to Black tea at the usual size until the PM rul
  const window={addEventListener:(name,fn)=>{listeners[name]=fn;},removeEventListener(){},dispatchEvent(){}};
  vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../src/components/IntakeSheet.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,window,fetch:async()=>({ok:false,json:async()=>({})}),require:name=>{if(name==='@/lib/cancellation')return cancellationModule;assert.ok(name in modules,name);return modules[name]}});
  exports.default({});
+ for(const k of Object.keys(sets))delete sets[k];
  const open=Object.entries(listeners).find(([name])=>/open|entry/i.test(name));
  assert.ok(open,'open-entry listener: '+Object.keys(listeners).join(','));
  open[1](new CustomEvent(open[0],{detail:{entry:'drink'}}));open[1]({detail:'drink'});
- assert.equal(sets[11],'tea-black');assert.equal(sets[13],null);
+ // Match the setters by what they hold, not by position: the tea id setter is the
+ // only one that receives a TeaId, and the tea size setter is the one the panel's
+ // size buttons call with a millilitre value.
+ const teaSetter=Object.values(sets).filter(v=>v.some(x=>typeof x==='string'&&x in tea.TEA_REFERENCES));
+ assert.equal(teaSetter.length,1,'one setter resets the tea');assert.deepEqual(teaSetter[0],['tea-black']);
+ const source=fs.readFileSync(new URL('../src/components/IntakeSheet.tsx',import.meta.url),'utf8');
+ const order=[...source.matchAll(/const \[(\w+),\s*(set\w+)\]\s*=\s*useState/g)].map(m=>m[2]);
+ const sizeIndex=order.indexOf('setTeaMl');assert.ok(sizeIndex>=0,'setTeaMl exists');
+ assert.deepEqual(sets[sizeIndex],[null],'the tea size goes back to the usual size');
 });
