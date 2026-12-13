@@ -26,6 +26,7 @@ type Reactions = {
 };
 
 const changeEvent = 'meal-reactions-changed';
+const reactionError = {like: 1, comment: 2, delete: 3} as const;
 const field = 'min-h-tap rounded-field border border-hairline px-3';
 
 export default function MealReactions({
@@ -40,7 +41,7 @@ export default function MealReactions({
   const anchor = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(discussion);
   const [data, setData] = useState<Reactions>();
-  const [error, setError] = useState<'like' | 'comment' | 'delete'>();
+  const [error, setError] = useState<typeof reactionError[keyof typeof reactionError]>();
   const [deleted, setDeleted] = useState(false);
   const [expanded, setExpanded] = useState<string[]>([]);
   const [likeBusy, setLikeBusy] = useState(false);
@@ -100,13 +101,13 @@ export default function MealReactions({
         }
         if (reply.status === 422 && (await reply.json()).code === 'moderation_refused') {
           setPending(undefined);
-          setError('comment');
+          setError(reactionError.comment);
           void refresh(controller.signal).catch(() => {});
           return;
         }
         if (reply.status === 404) {
           setPending(undefined);
-          setError('comment');
+          setError(reactionError.comment);
           return;
         }
       } catch {}
@@ -138,7 +139,7 @@ export default function MealReactions({
       window.dispatchEvent(new CustomEvent(changeEvent, {detail: postId}));
     } catch {
       setData(previous => previous && {...previous, liked_by_me: data.liked_by_me, like_count: data.like_count});
-      setError('like');
+      setError(reactionError.like);
     } finally { setLikeBusy(false); }
   }
 
@@ -151,7 +152,7 @@ export default function MealReactions({
       const result = await write({kind: 'comment', text: draft});
       setPending(result.id);
       void refresh().catch(() => {});
-    } catch { setError('comment'); }
+    } catch { setError(reactionError.comment); }
     finally { setSubmitting(false); }
   }
 
@@ -169,7 +170,7 @@ export default function MealReactions({
     } catch {
       setMenu(undefined);
       setConfirming(false);
-      setError('delete');
+      setError(reactionError.delete);
     } finally { setDeleting(false); }
   }
 
@@ -188,7 +189,7 @@ export default function MealReactions({
         comments: [...previous.comments, ...page.comments.filter(comment => !previous.comments.some(row => row.id === comment.id))],
         has_more: page.has_more,
       });
-    } catch { setError('comment'); }
+    } catch { setError(reactionError.comment); }
     finally { setPaging(false); }
   }
 
@@ -202,7 +203,7 @@ export default function MealReactions({
         <Icon name="comment" size={22}/>{format.number(data.comment_count)}
       </Link>
     </div>}
-    {error === 'like' && <p role="alert" className="text-detail text-accent">{thread('commentSendFailed')}</p>}
+    {error === reactionError.like && <p role="alert" className="text-detail text-accent">{thread('commentSendFailed')}</p>}
     {discussion && <section id="meal-comments" className="flex scroll-mt-20 flex-col gap-3 py-4">
       <h2 className="text-title">{t('comments')}</h2>
       {data && <>
@@ -224,7 +225,7 @@ export default function MealReactions({
         </li>)}
       </ul>
       {data.has_more && <button type="button" className="min-h-tap self-start underline" disabled={paging} onClick={() => void loadMore()}>{t('readMore')}</button>}
-      {error && error !== 'like' && <p role="alert" className="text-detail text-accent">{error === 'delete' ? t('deleteFailed') : thread('commentSendFailed')}</p>}
+      {error && error !== reactionError.like && <p role="alert" className="text-detail text-accent">{error === reactionError.delete ? t('deleteFailed') : thread('commentSendFailed')}</p>}
       {deleted && <p role="status" className="text-detail">{t('deleted')}</p>}
       {data.can_write && <form aria-busy={submitting || Boolean(pending)} className="flex items-end gap-2" onSubmit={event => void sendComment(event)}>
         <textarea className={field + ' min-w-0 flex-1 bg-surface py-2'} rows={2} maxLength={1000} value={draft} readOnly={Boolean(pending) || submitting}
