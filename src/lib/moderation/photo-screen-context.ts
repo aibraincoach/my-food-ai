@@ -63,3 +63,11 @@ export async function recordScreenedPhotoInputs(inputDigests: readonly string[],
     for (const row of batch) scope.attempted.add(row.media_id);
   }
 }
+
+/** The #1689 backfill screens chosen photos of one meal under its own job.
+ * Every chosen row needs a verdict; the record RPC accepts only backfill rows. */
+export function withBackfillScreening<T>(admin: SupabaseClient, jobId: string, postId: string,
+  rows: readonly {media_id: string; generation: string; path: string}[], run: () => Promise<T>): Promise<T> {
+  const snapshots=rows.map(row=>({media_id:row.media_id,generation:row.generation,path:row.path,needsScreen:true}));
+  return screening.run({admin,postId,jobId,snapshots,loaded:new Map(),attempted:new Set()},run);
+}
