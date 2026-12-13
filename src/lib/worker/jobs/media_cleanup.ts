@@ -5,6 +5,21 @@ import type { JobHandler } from "@/lib/worker/handlers";
 import { ApiError, ioError } from "@/lib/worker/errors";
 import { isUuid } from "@/lib/posts/items";
 
+const maskName = /^(?:[a-f0-9-]{36}\/){0,2}[0-9]+[.]png$/;
+
+async function removeUnreferencedMasks(admin: Parameters<JobHandler>[0], paths: string[]) {
+  for (let index = 0; index < paths.length; index += 100) {
+    const batch = paths.slice(index, index + 100);
+    const {data, error, status} = await admin.rpc('referenced_rebuild_masks', {p_paths: batch});
+    if (error) throw ioError('Mask references could not be checked.', error, status);
+    if (!Array.isArray(data) || data.some(path => !batch.includes(path))) throw Error('Invalid mask reference result.');
+    const unused = batch.filter(path => !data.includes(path));
+    if (!unused.length) continue;
+    const result = await (await serviceWriteMediaStore(admin)).remove(unused);
+    if (result.error) throw ioError('Retired masks could not be deleted.', result.error);
+  }
+}
+
 const cleanup: JobHandler = async (admin, job) => {
   if (job.payload.avatar_media_id !== undefined) {
     const owner=job.payload.owner_id,mediaId=job.payload.avatar_media_id;
@@ -17,9 +32,45 @@ const cleanup: JobHandler = async (admin, job) => {
     if(removed.error)throw removed.error;
     return;
   }
-  const { owner_id: owner, deleted_post_id: postId, paths } = job.payload;
-  if (job.post_id !== null || !isUuid(owner) || !isUuid(postId) || !Array.isArray(paths)) throw new Error("Invalid media cleanup job.");
+  const {owner_id: owner, deleted_post_id: postId, paths, retire_mask_paths: retire, rebuild_mask_job_id: rebuild} = job.payload;
+  if (job.post_id !== null || !isUuid(owner) || !isUuid(postId)) throw Error('Invalid media cleanup job.');
   const prefix = `${owner}/${postId}`;
+  const maskPrefix = `${prefix}/masks/`;
+  const validMask = (path: unknown): path is string => typeof path === 'string' &&
+    path.startsWith(maskPrefix) && maskName.test(path.slice(maskPrefix.length));
+
+  if (retire !== undefined || rebuild !== undefined) {
+    const candidates = retire === undefined ? [] : retire;
+    if (!Array.isArray(candidates) || !candidates.every(validMask)) throw Error('Invalid retired masks.');
+    if (rebuild === undefined) {
+      await removeUnreferencedMasks(admin, candidates);
+      return;
+    }
+    if (!isUuid(rebuild)) throw Error('Invalid rebuild mask job.');
+    const store = await serviceWriteMediaStore(admin);
+    const owned = `${maskPrefix}${rebuild}`;
+    const archived = new Set<string>(candidates);
+    const directories = [owned];
+    let pages = 0;
+    for (const directory of directories) {
+      let cursor: string | undefined;
+      do {
+        if (++pages > 100) throw Error('Rebuild mask listing exceeded its bound.');
+        const {data,error} = await store.list(directory,{limit:100,cursor});
+        if (error) throw ioError('Rebuild mask paths could not be listed.',error);
+        for (const entry of data.entries) {
+          const path = `${directory}/${entry.name}`;
+          if (entry.directory && directory === owned && isUuid(entry.name)) directories.push(path);
+          else if (!entry.directory && validMask(path)) archived.add(path);
+        }
+        cursor = data.nextCursor ?? undefined;
+      } while (cursor);
+    }
+    await removeUnreferencedMasks(admin, [...archived]);
+    return;
+  }
+
+  if (!Array.isArray(paths)) throw Error('Invalid media cleanup paths.');
   const validPath = (path: unknown): path is string => typeof path === "string" && path.startsWith(`${prefix}/`) && !path.split("/").includes("..");
   if (!paths.every(validPath)) throw new Error("Invalid media cleanup paths.");
   if(job.payload.exact===true){
@@ -29,15 +80,14 @@ const cleanup: JobHandler = async (admin, job) => {
       if(claimError)throw ioError('Removed photo references could not be checked.',claimError,claimStatus);
       if(claimed?.length)return;
       const masks=job.payload.mask_paths??[];
-      if(!Array.isArray(masks)||!masks.every(mask=>typeof mask==='string'&&new RegExp(`^${prefix}/masks/(?:[a-f0-9-]{36}/)?[0-9]+[.]png$`).test(mask)))throw Error('Invalid removed-photo masks.');
+      if(!Array.isArray(masks)||!masks.every(validMask))throw Error('Invalid removed-photo masks.');
       const {error}=await (await serviceWriteMediaStore(admin)).remove([...paths, ...removedPhotoPaths(paths.find(path => !path.endsWith('.feed.jpg'))!)]);
       if(error)throw ioError('Removed photo could not be deleted.',error);
       if(masks.length){
         const {data:rebuilt,error:readError,status:readStatus}=await admin.from('jobs').select('id').eq('post_id',postId).eq('payload->>removed_media_id',job.payload.removed_media_id).eq('payload->>removal_rebuilt','true').limit(1);
         if(readError)throw ioError('Removed photo rebuild could not be checked.',readError,readStatus);
         if(!rebuilt?.length)throw new ApiError(503,'','Removed-photo masks await committed rebuild.');
-        const {error:maskError}=await (await serviceWriteMediaStore(admin)).remove(masks);
-        if(maskError)throw ioError('Removed photo masks could not be deleted.',maskError);
+        await removeUnreferencedMasks(admin,masks);
       }
       return;
     }

@@ -277,6 +277,6 @@ export async function analyzePost(
     if(!/^[a-f0-9-]{36}$/.test(maskVersion))throw Error('Invalid mask version.');
     for(const region of named.regions)region.maskPath=`${post.user_id}/${postId}/masks/${maskVersion}/${region.index}.png`;
   }
-  await uploadSelectedMasks(supabase, named.regions, named.photoWidth, named.photoHeight);
+  await uploadSelectedMasks(supabase, named.regions, named.photoWidth, named.photoHeight, maskVersion);
   return named;
 }
