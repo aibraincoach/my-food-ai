@@ -5,8 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import {assess,readCounts,run} from '../tools/screening-stall.mjs';
-import {main} from '../tools/screening-stall-alarm.mjs';
+// Subprocess runs cannot reach the real rig queue, whatever their arguments.
+const NO_RIG={...process.env,PATH:'/nonexistent'};
+import {assess,readCounts,run} from '../tools/lib/screening-stall.mjs';
+import {main} from '../tools/lib/screening-stall-alarm.mjs';
 
 test('clear and recent-only screening are exit 0',()=>{
  for(const counts of [{pending:0,stale:0,oldestSeconds:null,failed:0},{pending:1,stale:0,oldestSeconds:600,failed:0}]){
@@ -32,7 +34,7 @@ test('an invalid read cannot report clear',()=>{
 
 test('a stalled dry run describes both queue deliveries and exits 2', () => {
   const script = fileURLToPath(new URL('../tools/screening-stall-alarm.mjs', import.meta.url));
-  const result = spawnSync(process.execPath, [script, '--dry-run'], { encoding: 'utf8', timeout: 5_000 });
+  const result = spawnSync(process.execPath, [script, '--dry-run'], { encoding: 'utf8', timeout: 5_000, env: NO_RIG });
   assert.equal(result.status, 2, result.stderr);
   const [summary, ...deliveries] = result.stdout.trim().split('\n');
   assert.match(summary, /stale>10m=1/);
@@ -122,9 +124,17 @@ test('a broken alert already queued this half hour is not queued again',()=>{
  assert.equal(rig.creates().length,0);
 });
 
-test('the alarm runs when started through a symlink (Perplexity, 2253f2da)',()=>{
+test('the alarm runs when started through a symlink',()=>{
  const script=fileURLToPath(new URL('../tools/screening-stall-alarm.mjs',import.meta.url));
  const link=join(mkdtempSync(join(tmpdir(),'stall-')),'alarm.mjs');symlinkSync(script,link);
- const result=spawnSync(process.execPath,[link,'--dry-run'],{encoding:'utf8',timeout:5_000});
+ const result=spawnSync(process.execPath,[link,'--dry-run'],{encoding:'utf8',timeout:5_000,env:NO_RIG});
+ assert.equal(result.status,2,result.stderr);assert.match(result.stdout,/stale>10m=1/);
+});
+
+// Perplexity (f6a5a969): an entry test can fail open. The bin has none, so a
+// wrapper that imports it (here node -e) still runs the alarm and exits 2.
+test('the alarm runs when a wrapper imports it',()=>{
+ const script=new URL('../tools/screening-stall-alarm.mjs',import.meta.url).href;
+ const result=spawnSync(process.execPath,['--input-type=module','-e',`process.argv.splice(1,process.argv.length-1,'wrapper','--dry-run');await import(${JSON.stringify(script)});`],{encoding:'utf8',timeout:5_000,env:NO_RIG});
  assert.equal(result.status,2,result.stderr);assert.match(result.stdout,/stale>10m=1/);
 });
