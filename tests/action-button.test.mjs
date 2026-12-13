@@ -47,9 +47,16 @@ test('action button delays progress, keeps its label, and restores rest or shows
   assert.equal(button.children[0].props.children[1], 'Copy link');
   assert.equal(status.children, null);
   assert.match(button.className, /active:bg-/);
-  [button, status] = render({pending: true});
-  assert.equal(button.disabled, true);
+  let clicks = 0;
+  [button, status] = render({pending: true, onClick: () => clicks++});
+  // Working keeps focus (no native disabled) but can't be tapped twice.
+  assert.equal(button.disabled, false);
+  assert.equal(button['aria-disabled'], true);
   assert.equal(button['aria-busy'], true);
+  let prevented = false;
+  button.onClick({preventDefault: () => { prevented = true; }});
+  assert.equal(clicks, 0);
+  assert.equal(prevented, true);
   assert.equal(status.children, null);
   assert.equal(timer.delay, 400);
   timer.invoke();
@@ -65,4 +72,16 @@ test('action button delays progress, keeps its label, and restores rest or shows
   assert.equal(status.children, 'Link copied');
   [button] = render({disabled: true});
   assert.match(button.className, /opacity-40/);
+  assert.equal(button.disabled, true);
+  [button] = render({onClick: () => clicks++});
+  button.onClick({preventDefault() {}});
+  assert.equal(clicks, 1);
+});
+
+test('Follow is the drawn dark 44 px button; only Requested is outlined', () => {
+  const source = readFileSync(new URL('../src/components/social/PersonProfile.tsx', import.meta.url), 'utf8');
+  const follow = source.match(/<ActionButton(?:(?!<\/ActionButton>).)*?\{t\('actions\.request'\)\}<\/ActionButton>/s)?.[0];
+  assert.ok(follow, 'Follow ActionButton missing');
+  assert.doesNotMatch(follow, /variant=/);
+  assert.match(follow, /\bh-11\b/);
 });

@@ -17,7 +17,7 @@ const variants = {
 };
 
 export function ActionButton({
-  variant = 'primary', pending = false, done = false, doneLabel, disabled, className = '', type = 'button', children, ...props
+  variant = 'primary', pending = false, done = false, doneLabel, disabled, className = '', type = 'button', children, onClick, ...props
 }: Props) {
   const t = useTranslations('post.share');
   const [previousPending, setPreviousPending] = useState(pending);
@@ -36,8 +36,15 @@ export function ActionButton({
   return <><button
     {...props}
     type={type}
-    disabled={disabled || pending}
+    // Working is not tappable but keeps focus: native disabled would drop a
+    // keyboard or screen-reader user's place mid-action.
+    disabled={Boolean(disabled)}
+    aria-disabled={pending || undefined}
     aria-busy={pending || undefined}
+    onClick={event => {
+      if (pending) { event.preventDefault(); return; }
+      onClick?.(event);
+    }}
     className={`group/action inline-grid min-h-[48px] min-w-[44px] place-items-center font-semibold transition-colors duration-100 motion-reduce:transition-none ${variants[variant]} ${disabled ? 'opacity-40' : ''} ${className}`}
   >
     <span className={`relative col-start-1 row-start-1 inline-flex items-center justify-center gap-2 ${showDone && doneLabel ? 'invisible' : ''}`}>

@@ -86,7 +86,7 @@ function MealSharePanel({postId}:{postId:string}){
   return()=>{live=false;pending.abort();if(objectUrl&&photoLease.current===objectUrl){URL.revokeObjectURL(objectUrl);photoLease.current='';}};
  },[photoSource]);
  const setTransportMode=(privateLink:boolean)=>{if(running.current||audienceUnknown.current)return;setPhotoState(null);setPrivateMode(privateLink);setConfirmReplace(false);setConfirmPhoto(false);};
- const shareAction=async(action:(address:string)=>Promise<'shared'|'copied'|'cancelled'>)=>{if(!url||attributionPending||busy||running.current||audienceUnknown.current)return;const current=generation.current;running.current=true;setBusy(true);setNotice(null);try{const address=consumeAttribution();const result=await action(address);if(generation.current===current&&result==='copied')setNotice('copied');}catch{if(generation.current===current)setNotice('failed');}finally{if(generation.current===current){running.current=false;setBusy(false);}}};
+ const shareAction=async(action:(address:string)=>Promise<'shared'|'copied'|'copied-inline'|'cancelled'>)=>{if(!url||attributionPending||busy||running.current||audienceUnknown.current)return;const current=generation.current;running.current=true;setBusy(true);setNotice(null);try{const address=consumeAttribution();const result=await action(address);if(generation.current===current&&result==='copied')setNotice('copied');}catch{if(generation.current===current)setNotice('failed');}finally{if(generation.current===current){running.current=false;setBusy(false);}}};
  const copy=()=>shareAction(async address=>{
   const current=generation.current;
   setCopyPending(true);
@@ -97,7 +97,8 @@ function MealSharePanel({postId}:{postId:string}){
     setCopyDone(true);
     copyTimer.current=setTimeout(()=>setCopyDone(false),1500);
    }
-   return 'shared';
+   // Copy link shows its own "Link copied" state, so no separate notice.
+   return 'copied-inline';
   }finally{if(generation.current===current)setCopyPending(false);}
  });
  const messages=()=>shareAction(address=>copyLinkAndOpenMessages(address,t('sharedMeal'),privateMode,ios,navigator.clipboard,address=>window.location.assign(address)));
