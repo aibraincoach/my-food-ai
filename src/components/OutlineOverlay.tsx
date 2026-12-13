@@ -156,8 +156,8 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
   const swiped=useRef(false);
   const swipePoint=(event:PointerEvent<HTMLDivElement>)=>({id:event.pointerId,x:event.clientX,y:event.clientY});
   const pointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    swiped.current=false;
     if (!drawing) {
-      swiped.current=false;
       if(event.pointerType==='mouse'||selection||(window.visualViewport?.scale??1)>1|| (event.target as HTMLElement).closest('button,input,textarea,select,a'))return;
       photoSwipe.current?.down(swipePoint(event));return;
     }
@@ -166,9 +166,15 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
     setDrawBox(null);
   };
   const pointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if(!drawing){if(photoSwipe.current?.move(swipePoint(event))){swiped.current=true;event.currentTarget.setPointerCapture(event.pointerId);}return;}
+    if(!drawing){
+      if(photoSwipe.current?.move(swipePoint(event))&&!swiped.current){
+        swiped.current=true;
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }
+      return;
+    }
     const p = point(event); const a = start.current;
-    if (!drawing || !p || !a) return;
+    if (!p || !a) return;
     setDrawBox({ left: Math.min(a.x, p.x), top: Math.min(a.y, p.y), right: Math.max(a.x, p.x), bottom: Math.max(a.y, p.y) });
   };
   const pointerUp = (event: PointerEvent<HTMLDivElement>) => {

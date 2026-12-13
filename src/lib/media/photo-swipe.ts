@@ -30,13 +30,14 @@ export function createPhotoSwipe(options:SwipeOptions){
   },
   move,
   up(point:Point){
+   if(!pointers.has(point.id))return;
    move(point);
    const threshold=Math.max(40,Math.min(80,options.snapshot().width*0.18));
    const step=start?.horizontal&&Math.abs(offset)>=threshold?(offset<0?1:-1):0;
    pointers.delete(point.id);reset();
    if(step)options.step(step);
   },
-  cancel(id:number){pointers.delete(id);reset();},
+  cancel(id:number){if(pointers.delete(id))reset();},
   reset(){pointers.clear();reset();},
  };
 }

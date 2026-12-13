@@ -57,3 +57,14 @@ test('leaving swipe mode clears a held pointer and its offset even when drawing 
  v.swipe.up(v.point(100,120,2));
  assert.deepEqual(v.steps,[1]);
 });
+
+test('a release from an untracked pointer cannot commit the active swipe',()=>{
+ const v=viewer();
+ v.swipe.down(v.point(280,120,1));
+ v.swipe.move(v.point(140,120,1));
+ v.swipe.up(v.point(150,120,2));
+ assert.equal(v.index,0);
+ assert.equal(v.offset,-140);
+ v.swipe.up(v.point(100,120,1));
+ assert.deepEqual(v.steps,[1]);
+});
