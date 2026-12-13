@@ -8,7 +8,9 @@ set local lock_timeout='1s';
 set local statement_timeout='5s';
 
 alter table public.post_photo_screens add column origin text not null default 'upload'
- check(origin in('upload','backfill'));
+ check(origin in('upload','backfill')),
+ -- A historical photo's first 'unknown' is retried once before it holds (planner, 21:50Z).
+ add column backfill_unknowns smallint not null default 0 check(backfill_unknowns between 0 and 1);
 
 -- One predicate for every hold, shared by meal reads and report reads.
 create function public.photo_screen_holds(p_origin text,p_verdict text,p_released boolean,p_sha256 text)
@@ -64,7 +66,7 @@ begin
  perform 1 from public.posts where id=new.post_id for update;
  if new.kind='photo' then
   insert into public.post_photo_screens(media_id,post_id) values(new.id,new.post_id)
-  on conflict(media_id) do update set post_id=excluded.post_id,origin='upload',
+  on conflict(media_id) do update set post_id=excluded.post_id,origin='upload',backfill_unknowns=0,
    generation=gen_random_uuid(),verdict='pending',released=false,decided_at=null,source_sha256=null;
  else
   delete from public.post_photo_screens where media_id=new.id;
@@ -88,7 +90,7 @@ begin
     select m.id,m.post_id from public.post_media m where m.post_id=target
      and m.kind='photo' and (m.storage_path=any(paths)
       or regexp_replace(m.storage_path,'[.]jpg$','.feed.jpg')=any(paths))
-   on conflict(media_id) do update set origin='upload',generation=gen_random_uuid(),
+   on conflict(media_id) do update set origin='upload',backfill_unknowns=0,generation=gen_random_uuid(),
     verdict='pending',released=false,decided_at=null,source_sha256=null;
   end loop;
  end if;
@@ -100,7 +102,7 @@ end $$;
 -- precedence as a meal job.
 create or replace function public.record_photo_screen(p_post uuid,p_job uuid,p_expected jsonb,p_verdict text)
 returns boolean language plpgsql security definer set search_path=public,pg_temp as $$
-declare proposed integer;matched integer;backfill boolean;
+declare proposed integer;matched integer;backfill boolean;answer text;
 begin
  perform 1 from public.posts where id=p_post and deleted_at is null for update;
  if not found then return false;end if;
@@ -119,9 +121,15 @@ begin
  join jsonb_array_elements(p_expected)e on s.media_id=(e->>'media_id')::uuid
   and s.generation=(e->>'generation')::uuid where s.post_id=p_post and(not backfill or s.origin='backfill');
  if matched<>proposed then return false;end if;
- update public.post_photo_screens s set verdict=case when p_verdict in
-  ('none','sexual','nudity','minor_sexual_or_abusive','violence','unknown') then p_verdict else 'unknown' end,
-  source_sha256=case when e->>'sha256' ~ '^[a-f0-9]{64}$' then e->>'sha256' else null end,
+ select case when p_verdict in('none','sexual','nudity','minor_sexual_or_abusive','violence','unknown')
+  then p_verdict else 'unknown' end into answer;
+ -- A backfill photo's first 'unknown' leaves it pending (not held) for one
+ -- retry; the second holds it. Upload rows hold on the first, as before.
+ update public.post_photo_screens s set
+  verdict=case when answer='unknown' and s.origin='backfill' and s.backfill_unknowns=0 then 'pending' else answer end,
+  backfill_unknowns=case when answer='unknown' and s.origin='backfill' then 1 else s.backfill_unknowns end,
+  source_sha256=case when answer='unknown' and s.origin='backfill' and s.backfill_unknowns=0 then null
+   when e->>'sha256' ~ '^[a-f0-9]{64}$' then e->>'sha256' else null end,
   decided_at=clock_timestamp()
  from jsonb_array_elements(p_expected)e where s.post_id=p_post
   and s.media_id=(e->>'media_id')::uuid and s.generation=(e->>'generation')::uuid

@@ -5,22 +5,24 @@ const local=process.env.MFA_TEST_DISPOSABLE==='1'&&database&&['127.0.0.1','local
 // uploads still fail closed, chunks queue one successor and reruns skip verdicts.
 test('backfill rows hold only on a flagged verdict while upload rows fail closed',{skip:!local},()=>{
  const poster=randomUUID(),upload=randomUUID(),clear=randomUUID(),flagged=randomUUID(),gone=randomUUID(),skipped=randomUUID();
- const mUpload=randomUUID(),mClear=randomUUID(),mFlagged=randomUUID(),mGone=randomUUID(),mSkipped=randomUUID(),job=randomUUID();
+ const mUpload=randomUUID(),mClear=randomUUID(),mFlagged=randomUUID(),mGone=randomUUID(),mSkipped=randomUUID(),job=randomUUID(),mealJob=randomUUID(),unsure=randomUUID(),mUnsure=randomUUID();
  const sql=`begin;set local statement_timeout='10s';set local lock_timeout='1s';
  insert into auth.users(id)values('${poster}');
  insert into public.profiles(id,handle,role)values('${poster}','backfill_${poster.slice(0,8)}','user');
  insert into public.posts(id,user_id,status,visibility,created_at)values
   ('${upload}','${poster}','ready','everyone','2000-01-01 00:00:00+00'),('${clear}','${poster}','ready','everyone','2000-01-01 00:00:01+00'),
   ('${flagged}','${poster}','ready','everyone','2000-01-01 00:00:02+00'),('${gone}','${poster}','ready','everyone','2000-01-01 00:00:03+00'),
-  ('${skipped}','${poster}','ready','everyone','2000-01-01 00:00:04+00');
+  ('${skipped}','${poster}','ready','everyone','2000-01-01 00:00:04+00'),('${unsure}','${poster}','ready','everyone','2000-01-01 00:00:05+00');
  insert into public.post_media(id,post_id,storage_path,kind,position)values
   ('${mUpload}','${upload}','${poster}/${upload}/0.jpg','photo',0),('${mClear}','${clear}','${poster}/${clear}/0.jpg','photo',0),
   ('${mFlagged}','${flagged}','${poster}/${flagged}/0.jpg','photo',0),('${mGone}','${gone}','${poster}/${gone}/0.jpg','photo',0),
-  ('${mSkipped}','${skipped}','${poster}/${skipped}/0.jpg','photo',0);
+  ('${mSkipped}','${skipped}','${poster}/${skipped}/0.jpg','photo',0),('${mUnsure}','${unsure}','${poster}/${unsure}/0.jpg','photo',0);
  -- Photos current before 0137 have no screening row.
- delete from public.post_photo_screens where media_id in('${mClear}','${mFlagged}','${mGone}','${mSkipped}');
+ delete from public.post_photo_screens where media_id in('${mClear}','${mFlagged}','${mGone}','${mSkipped}','${mUnsure}');
  update public.posts set deleted_at=now() where id='${gone}';
- insert into public.jobs(id,post_id,kind,status,payload)values('${job}',null,'photo_screen_backfill','running','{}');
+ insert into public.jobs(id,post_id,kind,status,payload)values('${job}',null,'photo_screen_backfill','running','{}'),
+  ('${mealJob}','${upload}','analyze','running','{"post_ownership":true}');
+ update public.posts set active_job_id='${mealJob}' where id='${upload}';
  do $proof$declare chunk uuid[];again uuid[];gen uuid;genAgain uuid;snapshot jsonb;queued uuid;payload jsonb;begin
  if public.photo_screen_allows('${upload}',null)then raise exception 'Upload row without a verdict did not hold';end if;
  select array_agg(media_id order by media_id) into chunk from public.admit_photo_screen_backfill('${job}',10,array['${mSkipped}']::uuid[])
@@ -54,6 +56,25 @@ test('backfill rows hold only on a flagged verdict while upload rows fail closed
   from public.post_photo_screens where media_id='${mUpload}';
  if public.record_photo_screen('${upload}','${job}',snapshot,'none')then raise exception 'Backfill job decided an upload row';end if;
  if public.photo_screen_allows('${upload}',null)then raise exception 'Upload released by backfill job';end if;
+ -- Planner 21:50Z: a new upload's first 'unknown' holds; a historical photo's
+ -- first 'unknown' stays pending (not held) for one retry, the second holds.
+ if not public.record_photo_screen('${upload}','${mealJob}',snapshot,'unknown')then raise exception 'Meal job could not record';end if;
+ if public.photo_screen_allows('${upload}',null)or not exists(select 1 from public.post_photo_screens where media_id='${mUpload}' and verdict='unknown' and backfill_unknowns=0)
+  then raise exception 'Upload first unknown did not hold';end if;
+ if not exists(select 1 from public.admit_photo_screen_backfill('${job}',10,'{}') where media_id='${mUnsure}')then raise exception 'Unsure photo not admitted';end if;
+ select jsonb_build_array(jsonb_build_object('media_id','${mUnsure}','generation',generation,'sha256',repeat('d',64)))into snapshot
+  from public.post_photo_screens where media_id='${mUnsure}';
+ perform public.record_photo_screen('${unsure}','${job}',snapshot,'not-a-verdict');
+ if not public.photo_screen_allows('${unsure}',null)
+  or not exists(select 1 from public.post_photo_screens where media_id='${mUnsure}' and verdict='pending' and backfill_unknowns=1 and source_sha256 is null)
+  then raise exception 'First backfill unknown held or was not counted';end if;
+ if public.read_photo_screen('${unsure}','${mUnsure}',null)<>'{"mode":"legacy"}'::jsonb then raise exception 'Retry-pending photo not served as before';end if;
+ if not exists(select 1 from public.admit_photo_screen_backfill('${job}',10,'{}') where media_id='${mUnsure}')then raise exception 'Retry-pending photo not chosen again';end if;
+ perform public.record_photo_screen('${unsure}','${job}',snapshot,'unknown');
+ if public.photo_screen_allows('${unsure}',null)
+  or not exists(select 1 from public.post_photo_screens where media_id='${mUnsure}' and verdict='unknown' and backfill_unknowns=1 and source_sha256=repeat('d',64))
+  then raise exception 'Second backfill unknown did not hold';end if;
+ if exists(select 1 from public.admit_photo_screen_backfill('${job}',10,'{}') where media_id='${mUnsure}')then raise exception 'Held unknown chosen again';end if;
  -- New bytes on a screened historical photo are a new upload again.
  update public.post_media set storage_path='${poster}/${clear}/1.jpg' where id='${mClear}';
  if public.photo_screen_allows('${clear}',null)or not exists(select 1 from public.post_photo_screens where media_id='${mClear}' and origin='upload')

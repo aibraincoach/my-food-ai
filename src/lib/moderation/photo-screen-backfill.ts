@@ -36,28 +36,37 @@ export function groupBackfillRows(rows: readonly BackfillRow[]): {postId: string
   return [...groups].map(([postId,group])=>({postId,rows:group}));
 }
 
-export type MealOutcome = {ok: true; verdicts: string[]} | {ok: false; mediaIds: string[]};
+// One screening call for one meal's photos. `threw`: the call failed and
+// none of `ids` was decided. `failed`: photos still undecided after the call.
+// `unreadable`: the model's answer was coerced to 'unknown'.
+export type MealOutcome = {ids: string[]; threw: boolean; verdicts: string[]; failed: string[]; unreadable: boolean};
+// Planner, 21:50Z: more than this many held-'unknown' photos in one chunk, or
+// any unreadable answer, signals a model or parser fault: stop and report.
+export const BACKFILL_MAX_UNKNOWN_PER_CHUNK = 2;
 
-/** Fold one chunk into the run. A meal whose call failed is skipped for the
- * rest of this run and counted; three failed meals in a row stop the run. */
+/** Fold one chunk into the run. Failed photos are skipped for the rest of this
+ * run and counted; three failed calls in a row stop it, as does the breaker. */
 export function foldBackfillChunk(before: BackfillProgress, outcomes: readonly MealOutcome[], chosen: number): BackfillProgress {
   const next: BackfillProgress = {totals:{...before.totals},consecutive_failures:before.consecutive_failures,skip:[...before.skip]};
+  let unknown=0,unreadable=false;
   for (const outcome of outcomes) {
-    if (!outcome.ok) {
-      next.totals.failed+=outcome.mediaIds.length;
-      next.skip=[...next.skip,...outcome.mediaIds].slice(-MAX_SKIPPED);
+    const failed=outcome.threw?outcome.ids:outcome.failed;
+    if (failed.length) {
+      next.totals.failed+=failed.length;
+      next.skip=[...next.skip,...failed].slice(-MAX_SKIPPED);
       next.consecutive_failures+=1;
-      if (next.consecutive_failures>=BACKFILL_STOP_AFTER_FAILURES) {next.stopped='consecutive_model_failures';return next;}
-      continue;
-    }
-    next.consecutive_failures=0;
-    for (const verdict of outcome.verdicts) {
-      if (verdict==='pending') continue;
+    } else next.consecutive_failures=0;
+    if (!outcome.threw) for (const verdict of outcome.verdicts) {
       next.totals.screened+=1;
       const key=(PHOTO_SAFETY_VALUES as readonly string[]).includes(verdict)?verdict as PhotoSafety:'unknown';
       next.totals[key]+=1;
+      if (key==='unknown') unknown+=1;
     }
+    unreadable ||= outcome.unreadable;
+    if (next.consecutive_failures>=BACKFILL_STOP_AFTER_FAILURES) {next.stopped='consecutive_model_failures';return next;}
   }
-  if (chosen===0) next.finished=true;
+  if (unreadable) next.stopped='unreadable_model_answer';
+  else if (unknown>BACKFILL_MAX_UNKNOWN_PER_CHUNK) next.stopped='unknown_circuit_breaker';
+  else if (chosen===0) next.finished=true;
   return next;
 }
