@@ -41,7 +41,10 @@ export async function fdcFetch(input: string | URL, init: RequestInit = {}): Pro
   for (let attempt = 0; ; attempt++) {
     let response: Response;
     try { response = await fetch(input, { ...init, signal }); }
-    catch (error) { throw ioError("fdc: food database request failed.", error); }
+    catch (error) {
+      init.signal?.throwIfAborted();
+      throw ioError("fdc: food database request failed.", error);
+    }
     if (response.status !== 429) return response;
     const seconds = fdcRetryAfter(response.headers.get("retry-after"));
     if (seconds === null) {
@@ -220,9 +223,16 @@ export async function searchFoods(
     return data&&freshFdcCache(data.fetched_at)?data.response:undefined;
   };
   const cached = await readCache(key) as {kind?:unknown;query?:unknown;payload?:{foods?:unknown}} | undefined;
-  if(cached?.kind===FDC_SEARCH_CACHE_KIND&&cached.query===normalized&&Array.isArray(cached.payload?.foods))return (cached.payload!.foods as unknown[]).map(decodeCacheFood);
+  let cacheDecodeMiss = false;
+  if (cached?.kind === FDC_SEARCH_CACHE_KIND && cached.query === normalized && Array.isArray(cached.payload?.foods)) {
+    try {
+      return cached.payload.foods.map(decodeCacheFood);
+    } catch {
+      cacheDecodeMiss = true;
+    }
+  }
   // Earlier caches lack strict generic candidates and aliases; never reuse them.
-  return recordCall("fdc", { query, source:"network" }, async () => {
+  return recordCall("fdc", { source:"network", ...(cacheDecodeMiss ? {reason:"cache_decode_miss"} : {}), query }, async () => {
   const [broad, generic] = await sharedSearchCandidates(query, signal);
   // Broad ordering and every broad identity survive; strict generic hits add coverage.
   const merged = new Map(broad.map(food => [food.fdcId, food]));
