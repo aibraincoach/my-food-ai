@@ -23,10 +23,10 @@ export function createPhotoSwipe(options:SwipeOptions){
   return true;
  };
  return {
-  down(point:Point){
+  down(point:Point,canStart=true){
    pointers.add(point.id);reset();
    const {index,count}=options.snapshot();
-   if(pointers.size===1&&count>1)start={...point,index,horizontal:false};
+   if(canStart&&pointers.size===1&&count>1)start={...point,index,horizontal:false};
   },
   move,
   up(point:Point){

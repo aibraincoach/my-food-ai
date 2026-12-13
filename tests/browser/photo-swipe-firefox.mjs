@@ -51,9 +51,10 @@ async function until(expression){
 }
 const pointerMove=(x,y,duration=0)=>({type:'pointerMove',origin:'viewport',x,y,duration});
 const down={type:'pointerDown',button:0},up={type:'pointerUp',button:0};
-const touch=(...actions)=>call('input.performActions',{context,actions:[
- {type:'pointer',id:'meal-photo-test',parameters:{pointerType:'touch'},actions},
+const touchSource=(id,...actions)=>call('input.performActions',{context,actions:[
+ {type:'pointer',id,parameters:{pointerType:'touch'},actions},
 ]});
+const touch=(...actions)=>touchSource('meal-photo-test',...actions);
 async function coordinates(selector){
  return until(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)return null;
   e.scrollIntoView({block:'center'});const {x,y,width,height}=e.getBoundingClientRect();
@@ -93,6 +94,17 @@ async function checkView({name,path,width,height,modal}){
  assert.equal(await evaluate(`Boolean(${node}.closest('.desktop-post-dialog'))`),modal);
  await swipe(false);
  assert.equal(await evaluate(image),first);
+ const {left,right,y}=await coordinates(frame);
+ const arrow=await until(`(()=>{const next=${node}.parentElement.querySelector('button[aria-label="Next slide"]');
+  if(!next)return null;const r=next.getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)};})()`);
+ await touch(pointerMove(right,y),down,pointerMove(left,y,160));
+ await until(`${offset}<0`);
+ await touchSource('meal-photo-second-finger',pointerMove(arrow.x,arrow.y),down);
+ await until(`${offset}===0`);
+ await touch(up);
+ await touchSource('meal-photo-second-finger',pointerMove(arrow.x-70,arrow.y,160),up);
+ assert.equal(await evaluate(image),first);
+ receipt.cases.push(`${name}: a second touch on the next arrow cancels horizontal drag`);
  await swipe(true,true);
  const second=await nextPhoto(first);
  await swipe(true);
@@ -121,8 +133,8 @@ async function checkView({name,path,width,height,modal}){
  }
  await tapButton('Add another item');
  await tapButton('Draw a box on the photo (optional)');
- const {left,right,y}=await coordinates(frame);
- await touch(pointerMove(left,y-30),down,pointerMove(right,y+30,240));
+ const drawingFrame=await coordinates(frame);
+ await touch(pointerMove(drawingFrame.left,drawingFrame.y-30),down,pointerMove(drawingFrame.right,drawingFrame.y+30,240));
  await until(`Boolean(${node}.querySelector('.pointer-events-none.absolute.rounded-field.border-2.border-text'))`);
  await touch(up);
  assert.equal(await evaluate(image),first);

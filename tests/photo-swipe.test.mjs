@@ -68,3 +68,21 @@ test('a release from an untracked pointer cannot commit the active swipe',()=>{
  v.swipe.up(v.point(100,120,1));
  assert.deepEqual(v.steps,[1]);
 });
+
+test('a touch on a control never starts a swipe and cancels a drag already in progress',()=>{
+ const v=viewer();
+ v.swipe.down(v.point(280),false);
+ assert.equal(v.swipe.move(v.point(140)),false);
+ v.swipe.up(v.point(100));
+ assert.deepEqual(v.steps,[]);
+ v.swipe.down(v.point(280));
+ v.swipe.move(v.point(140));
+ assert.equal(v.offset,-140);
+ v.swipe.down(v.point(370,120,2),false);
+ assert.equal(v.offset,0);
+ v.swipe.up(v.point(100));
+ v.swipe.up(v.point(350,120,2));
+ assert.deepEqual(v.steps,[]);
+ v.drag(280,100);
+ assert.deepEqual(v.steps,[1]);
+});

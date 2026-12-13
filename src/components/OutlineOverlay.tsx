@@ -156,10 +156,12 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
   const swiped=useRef(false);
   const swipePoint=(event:PointerEvent<HTMLDivElement>)=>({id:event.pointerId,x:event.clientX,y:event.clientY});
   const pointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    swiped.current=false;
+    if(event.isPrimary)swiped.current=false;
     if (!drawing) {
-      if(event.pointerType==='mouse'||selection||(window.visualViewport?.scale??1)>1|| (event.target as HTMLElement).closest('button,input,textarea,select,a'))return;
-      photoSwipe.current?.down(swipePoint(event));return;
+      if(event.pointerType==='mouse'||selection||(window.visualViewport?.scale??1)>1)return;
+      const hitControl=(event.target as HTMLElement).closest('button,input,textarea,select,a');
+      photoSwipe.current?.down(swipePoint(event),event.isPrimary&&!hitControl);
+      return;
     }
     event.currentTarget.setPointerCapture(event.pointerId);
     start.current = point(event);
