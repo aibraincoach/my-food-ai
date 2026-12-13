@@ -25,6 +25,14 @@ Playwright cookies, `MFA_PLAYWRIGHT_MODULE`, and optionally
 forward/back, both ends, a short drag, and a vertical gesture. Preparing this
 change does not establish browser or physical phone acceptance.
 
+The Firefox check in `tests/browser/photo-swipe-firefox.mjs` uses the same
+disposable meal and session at `APP_URL`. Set `PHOTO_SWIPE_BIDI` to the
+loopback WebDriver BiDi endpoint for the dedicated test Firefox on the RDP
+display. It checks touch swipes in the phone detail and expanded desktop
+view, native vertical scrolling on the phone layout, and drawing a box
+in both views. `PHOTO_SWIPE_OUT` writes the result and
+`PHOTO_SWIPE_SCREENSHOT` saves the last view on failure.
+
 #1210 real-phone check to retain: On a three-photo meal, swipe left twice and
 right twice in the enlarged photo view; confirm the photo tracks the finger,
 first/last outward swipes stay put, vertical scrolling and pinch zoom/pan still
