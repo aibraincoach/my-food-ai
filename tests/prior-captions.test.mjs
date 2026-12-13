@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
+import {photosInAttachmentScope} from '../src/lib/pipeline/attachment-photo-scope.ts';
 import vm from 'node:vm';import ts from 'typescript';import {readFileSync} from 'node:fs';
 // Execute the actual analyze handler. Segmentation/identification and persistence
 // are fixtures here; this proves dispatch and ownership, not a live model result.
@@ -8,6 +9,7 @@ function handler({photos=true}={}){
  const code=ts.transpileModule(readFileSync('src/lib/worker/jobs/analyze.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const prior={hint:'Historical identity hints only: Spaghetti',named:{postId:'old',regions:[],captionOnly:[{portionGrams:100}]},nutrition:[{calories:157}]};
  const modules={
+  '@/lib/pipeline/attachment-photo-scope':{photosInAttachmentScope},
   '@/lib/intake/cocktail-recipes':{cocktailFromCaption:()=>null},'@/lib/pipeline/cocktail':{},'@/lib/push/send':{},
   '@/lib/pipeline/prior':{findPrior:async()=>prior},
   '@/lib/pipeline/analyze':{analyzePost:async(...args)=>{calls.analysis.push(args);return named;}},

@@ -1,10 +1,12 @@
 import {retainedLeftoversReceipt} from '@/lib/pipeline/retained-leftovers';
+import {releaseLoadedPhotos} from '@/lib/pipeline/photo-loader';
 import {ioError} from '@/lib/worker/io-error';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {CurrentItem,NutritionLike,StoredNutrient} from '@/lib/nutrition/totals';
 import type {readWorkerComments} from '@/lib/posts/worker-comments';
 
 export async function replayFoodBase(admin:SupabaseClient,postId:string,initial:CurrentItem[],comments:Awaited<ReturnType<typeof readWorkerComments>>,photos:{id:string;storage_path:string}[],ownerId:string){
+ await releaseLoadedPhotos();
  const {replayCorrection}=await import('./jobs/correct');
  const {replayRemainder}=await import('./jobs/remainder');
  let items=initial;
@@ -24,6 +26,7 @@ export async function replayFoodBase(admin:SupabaseClient,postId:string,initial:
   :{data:[],error:null,status:200};
  if(receiptError)throw ioError('Accepted leftovers receipts could not be read.',receiptError,receiptStatus);
  const accepted=retainedLeftoversReceipt(photos,receipts??[]);
+ if(accepted)await releaseLoadedPhotos();
  for(const photo of photos.filter(photo=>photo.id===accepted?.photoId)){
   if(!isOwnedPhotoPath(photo.storage_path,ownerId,postId))throw Error('Leftovers photo does not belong to this meal.');
   install(await replayRemainder(admin,photo.storage_path,items,postId) as unknown as RebuiltRow[]);

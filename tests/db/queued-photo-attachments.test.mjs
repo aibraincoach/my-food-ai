@@ -84,3 +84,108 @@ test('attachments publish during processing, respect cap, and claim in order', (
     end $proof$;
   `);
 });
+
+test('three queued attachments publish in order and leftovers use the committed food revision', () => {
+  const {owner, posts, sql} = fixture();
+  const meal = posts.processing;
+  const stages = Array.from({length: 4}, randomUUID);
+  run(`
+    ${sql}
+    do $proof$
+    declare
+      source text;
+      reservation public.post_photo_attachments;
+      initial_job public.jobs;
+      active_job public.jobs;
+      original_photo uuid;
+      added_photos uuid[] := '{}';
+      current_food uuid;
+      foods uuid[];
+      base jsonb;
+      revision jsonb;
+      summary jsonb := '{"code":"mealSummary","values":{"kind":"consumed","totals":{"calories":100,"protein_g":5,"carbs_g":10,"fat_g":2},"approximations":[],"unavailable":[]}}';
+      full_nutrition jsonb := '{"calories":100,"protein_g":5,"carbs_g":10,"fat_g":2,"micronutrients":[]}';
+    begin
+      insert into public.post_media(post_id,storage_path,kind,position)
+        values('${meal}','${owner}/${meal}/0.jpg','photo',0) returning id into original_photo;
+      insert into public.jobs(post_id,kind,status,priority) values('${meal}','analyze','queued',100);
+      initial_job := public.claim_post_job(clock_timestamp(),true);
+      if initial_job.kind is distinct from 'analyze' then raise exception 'Expected initial analysis'; end if;
+
+      foreach source in array array[${stages.map(id => `'${owner}/${id}/0.jpg'`).join(',')}] loop
+        insert into storage.objects(bucket_id,name) values('media',source),('media',replace(source,'.jpg','.feed.jpg'));
+        insert into public.jobs(kind,priority,run_after,payload)
+          values('media_cleanup',200,now()+interval '3 hours',
+            jsonb_build_object('owner_id','${owner}','deleted_post_id',split_part(source,'/',2)));
+        reservation := public.prepare_post_photo_attachment('${meal}','${owner}',source,cardinality(added_photos)=3);
+        insert into storage.objects(bucket_id,name)
+          values('media',reservation.target_path),('media',replace(reservation.target_path,'.jpg','.feed.jpg'));
+        added_photos := array_append(added_photos,public.complete_post_photo_attachment(reservation.id,'${owner}',400,400));
+      end loop;
+
+      if (select count(*) from public.post_media where post_id='${meal}')<>5 then
+        raise exception 'Queued photos did not publish before analysis completed';
+      end if;
+      if (public.claim_post_job(clock_timestamp(),true)).id is not null then
+        raise exception 'An attachment ran concurrently with the initial analysis';
+      end if;
+
+      revision := jsonb_build_object('name','Toast','portion_text','100 g','portion_grams',100,'nutrition',full_nutrition);
+      insert into public.post_items(post_id,name,portion_text,portion_grams,source)
+        values('${meal}','Toast','100 g',100,'model') returning id into current_food;
+      insert into public.item_nutrition(post_item_id,calories) values(current_food,100);
+      update public.posts set analysis_initialized_at=clock_timestamp(),
+        removal_analysis_base=jsonb_build_object('food_photo_ids',array[original_photo],'rows',jsonb_build_array(revision)),
+        status='ready' where id='${meal}';
+      update public.jobs set status='finished' where id=initial_job.id;
+
+      active_job := public.claim_post_job(clock_timestamp(),true);
+      if active_job.payload->>'attachment_photo_id' is distinct from added_photos[1]::text then
+        raise exception 'Expected the first queued photo to own its failed attempt';
+      end if;
+      perform public.fail_job(active_job.id,'fixture analysis failure',false);
+      if not exists(select 1 from public.post_media where id=added_photos[1] and attachment_analysis_failed) then
+        raise exception 'Failed food photo lost its failure flag';
+      end if;
+
+      for n in 1..2 loop
+        active_job := public.claim_post_job(clock_timestamp(),true);
+        if active_job.payload->>'attachment_photo_id' is distinct from added_photos[n+1]::text then
+          raise exception 'Food attachments did not claim in upload order';
+        end if;
+        update public.jobs set payload=payload||jsonb_build_object('correction_from_sequence',n-1,'correction_pending_ids','[]'::jsonb)
+          where id=active_job.id;
+        foods := array[original_photo]||added_photos[2:n+1];
+        revision := revision||jsonb_build_object('supersedes',current_food,'portion_grams',100+n*50,'portion_text',(100+n*50)||' g',
+          'nutrition',full_nutrition||jsonb_build_object('calories',100+n*50));
+        base := jsonb_build_object('food_photo_ids',foods,'rows',jsonb_build_array(revision));
+        if public.persist_food_photo_correction('${meal}',active_job.id,array[current_food],jsonb_build_array(revision),summary,base,'{}','{}')
+            is not true then raise exception 'Food correction did not publish'; end if;
+        perform public.mark_post_ready('${meal}',active_job.id);
+        if (select status from public.posts where id='${meal}') is distinct from 'processing' then
+          raise exception 'Meal became ready before the attachment queue drained';
+        end if;
+        select id into strict current_food from public.current_post_items where post_id='${meal}';
+        update public.jobs set status='finished' where id=active_job.id;
+      end loop;
+
+      active_job := public.claim_post_job(clock_timestamp(),true);
+      if active_job.kind is distinct from 'remainder' or
+         active_job.payload->>'attachment_photo_id' is distinct from added_photos[4]::text then
+        raise exception 'Leftovers bypassed food corrections';
+      end if;
+      if public.apply_post_remainder('${meal}',active_job.id,added_photos[4],array[current_food],
+          jsonb_build_array(jsonb_build_object('old_id',current_food,'portion_grams',180,'portion_text','180 g',
+            'not_eaten_grams',20,'not_eaten_calories',20,'nutrition',full_nutrition||'{"calories":180}'::jsonb)),summary)
+          is not true then raise exception 'Leftovers did not apply to the latest food revision'; end if;
+      if public.mark_post_ready('${meal}',active_job.id) is not true then
+        raise exception 'Final attachment did not make the meal ready';
+      end if;
+      update public.jobs set status='finished' where id=active_job.id;
+      if not exists(select 1 from public.current_post_items i join public.item_nutrition n on n.post_item_id=i.id
+                    where i.post_id='${meal}' and i.not_eaten_grams=20 and n.calories=180) then
+        raise exception 'The final meal did not include both food additions and the leftovers';
+      end if;
+    end $proof$;
+  `);
+});

@@ -1,0 +1,100 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import ts from 'typescript';
+import {ApiError} from '../src/lib/worker/errors.ts';
+
+const requireReal=createRequire(import.meta.url);
+const source=readFileSync(new URL('../src/lib/worker/jobs/correct.ts',import.meta.url),'utf8');
+const code=ts.transpileModule(source,{
+ compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
+}).outputText;
+
+function recovery(originalCount,{alreadyAnalyzed=false}={}){
+ const calls=[];
+ const added={id:'new',storage_path:'owner/post/99.jpg'};
+ const food=[
+  ...Array.from({length:originalCount},(_,index)=>({id:String(index),storage_path:`owner/post/${index}.jpg`})),
+  {id:'failed',storage_path:'owner/post/98.jpg',failed:true},
+  added,
+ ];
+ const row={analysis_initialized_at:alreadyAnalyzed?'2026-12-13T12:00:00Z':null,user_id:'owner',author_locale:'en'};
+ const job={id:'job',post_id:'post',payload:{attachment_photo_id:added.id,added_media_id:added.id,photo_added:true,
+  ...(alreadyAnalyzed?{photo_in_initial_recovery:true}:{})}};
+ const db={
+  from(table){
+   const filters={};let exclude,limit,head;
+   const selected=()=>food.filter(photo=>
+    (filters.attachment_analysis_failed!==false||!photo.failed)&&
+    (filters.id===undefined||filters.id===photo.id)&&photo.id!==exclude);
+   const query={
+    select(_columns,options){head=options?.head;return query;},
+    eq(key,value){filters[key]=value;return query;},
+    neq(_key,value){exclude=value;return query;},
+    limit(value){limit=value;return query;},
+    order(){return query;},
+    abortSignal(){return query;},
+    update({payload}){calls.push(['snapshot',payload.photo_in_initial_recovery]);return query;},
+    single:async()=>({data:row,error:null}),
+    maybeSingle:async()=>({data:table==='post_media'?selected()[0]:{...row,id:'job'},error:null}),
+    then(resolve){
+     assert.equal(table,'post_media');
+     const data=selected();
+     return Promise.resolve({count:head?data.length:null,data:head?null:data.slice(0,limit),error:null}).then(resolve);
+    },
+   };
+   return query;
+  },
+  async rpc(name){calls.push([name]);return {data:true,error:null};},
+ };
+ const modules={
+  './recompute':{default:()=>assert.fail('Recovery already has an initialized item set')},
+  '@/lib/pipeline/correction-ready':{
+   async waitForInitialAnalysis(){if(!row.analysis_initialized_at)throw new ApiError(409,'','Failed initial analysis');},
+   async loadCorrectionItems(){assert.ok(row.analysis_initialized_at);return [];},
+  },
+  './analyze':{
+   async analyzeMeal(_admin,_job,requiredPhotoId){
+    calls.push(['initial',requiredPhotoId]);
+    row.analysis_initialized_at='2026-12-13T12:00:00Z';
+   },
+  },
+  '@/lib/posts/timeline':{readCorrectionProgress:async()=>[]},
+  '@/lib/posts/worker-comments':{readWorkerComments:async()=>[]},
+  '@/lib/pipeline/persist':{markReady:async()=>{calls.push(['ready']);return true;}},
+  '@/lib/pipeline/photo-loader':{loadPhoto:async(_admin,path)=>({data:new Blob([path]),error:null}),releaseLoadedPhotos:async()=>{}},
+  '@/lib/meta/client':{
+   async createResponse(request){
+    const images=request.input[0].content.filter(part=>part.type==='input_image')
+     .map(part=>Buffer.from(part.image_url.split(',')[1],'base64').toString());
+    calls.push(['correction',images]);
+    return {status:'completed',outputText:'{"items":[],"reply":"Done","needs_input":null}'};
+   },
+  },
+  '@/lib/trace/batch':{flushJobTraces:async()=>{}},
+ };
+ const exports={};
+ new Function('require','exports',code)(name=>modules[name]??requireReal(name),exports);
+ return {calls,run:()=>exports.default(db,job)};
+}
+
+test('recovery includes the new food in initial analysis when all eligible photos fit',async()=>{
+ const {run,calls}=recovery(7);
+ await run();
+ assert.deepEqual(calls,[['snapshot',true],['initial','new'],['complete_empty_correction'],['ready']]);
+});
+
+test('a recovered meal can finish on retry without a second analysis or addition',async()=>{
+ const {run,calls}=recovery(7,{alreadyAnalyzed:true});
+ await run();
+ assert.deepEqual(calls,[['complete_empty_correction'],['ready']]);
+});
+
+test('recovery of eight original photos applies the ninth as a separate addition',async()=>{
+ const {run,calls}=recovery(8);
+ await run();
+ assert.deepEqual(calls.map(([action])=>action),['initial','snapshot','correction','persist_photo_correction','ready']);
+ assert.equal(calls[0][1],undefined,'initial analysis keeps all eight original inputs');
+ assert.deepEqual(calls[2][1],[...Array.from({length:7},(_,index)=>`owner/post/${index}.jpg`),'owner/post/99.jpg']);
+});

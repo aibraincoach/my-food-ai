@@ -13,12 +13,12 @@ export default function DetailRefreshOwner({postId,snapshot,desktopModal=false,c
   let last=seedSnapshot;
   const changed=(event:Event)=>{const detail=(event as CustomEvent<{id?:string;row?:Record<string,unknown>}>).detail;if(detail?.id!==postId)return;event.preventDefault();if(detail.row){const update=detailReadinessUpdate(last,detail.row);last=update.snapshot;if(!update.changed)return;}router.refresh();};
   const deleted=(event:Event)=>{if((event as CustomEvent<{id?:string}>).detail?.id===postId)router.replace('/');};
-  window.addEventListener('post-readiness',changed);window.addEventListener('post-deleted',deleted);
+  window.addEventListener('post-readiness',changed);window.addEventListener('post-created',changed);window.addEventListener('post-deleted',deleted);
   const stopReturn=onTabReturn(()=>router.refresh());
   const db=desktopModal?null:createClient();
   let connected=false,disconnected=false;
   const channel=db?.channel(`detail-readiness-${postId}`).on('postgres_changes',{event:'UPDATE',schema:'public',table:'posts',filter:`id=eq.${postId}`},payload=>window.dispatchEvent(new CustomEvent('post-readiness',{cancelable:true,detail:{id:postId,row:payload.new}}))).subscribe(connection=>{if(connection!=='SUBSCRIBED'){if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(connection))disconnected=true;return;}if(!connected){connected=true;disconnected=false;if(!['ready','failed','needs_input'].includes(String(seedSnapshot.status)))router.refresh();}else if(disconnected){disconnected=false;router.refresh();}});
-  return()=>{stopReturn();window.removeEventListener('post-readiness',changed);window.removeEventListener('post-deleted',deleted);if(db&&channel)void db.removeChannel(channel);};
+  return()=>{stopReturn();window.removeEventListener('post-readiness',changed);window.removeEventListener('post-created',changed);window.removeEventListener('post-deleted',deleted);if(db&&channel)void db.removeChannel(channel);};
  },[postId,desktopModal,router,seedSnapshot]);
  return <>{children}</>;
 }

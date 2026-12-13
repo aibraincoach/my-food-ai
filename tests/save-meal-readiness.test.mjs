@@ -1,3 +1,4 @@
+import * as cardMedia from '../src/lib/posts/card-media.ts';
 import * as actionRowLayout from '../src/lib/ui/post-action-dots.ts';
 import * as cancellationModule from '../src/lib/cancellation.ts';
 import {threadVmRequire} from './fixtures/thread-vm-require.mjs';
@@ -16,12 +17,12 @@ import {beginBookmark,finishBookmark} from '../src/lib/posts/save-optimistic.ts'
 
 // Render the actual surfaces and their actual menu/action children. Unrelated
 // widgets and browser effects are inert; button handlers dispatch real events.
-function mount(status,saved=false,locale="en"){
+function mount(status,saved=false,locale="en",isDrink=false){
  const messages=JSON.parse(readFileSync(new URL(`../messages/${locale}.json`,import.meta.url),"utf8"));
  const intl={...englishIntl,useLocale:()=>locale,useTranslations:namespace=>createTranslator({locale,messages,namespace,onError:error=>{throw error;}})};
  const events=new EventTarget(),savedEvents=[],blocked=[];events.addEventListener('save-meal',e=>savedEvents.push(e.detail));events.addEventListener('save-meal-blocked',e=>blocked.push(e.detail));
- const post={id:'post',status,caption:'Meal',eaten_at:'2026-11-04T12:00:00Z',items:[],slides:[],saved_meal_id:saved?'saved-id':null};
- const detail={post,card:post,items:[],slides:[],photo:null,cardData:{drink:null},hydrated:{drink:null},isDrink:false};
+ const post={id:'post',status,kind:isDrink?'drink':'meal',caption:'Meal',eaten_at:'2026-11-04T12:00:00Z',items:[],slides:[],saved_meal_id:saved?'saved-id':null};
+ const detail={post,card:post,items:[],slides:[],photo:null,cardData:{drink:null},hydrated:{drink:null},isDrink};
  const names=new Set(['PostActions','PostMenu','PostCard','PostDetailHeader','OutlineOverlay','PostDetail']);
  const modules=new Map(),jsx=(type,props)=>({type,props});
  function load(name){
@@ -58,6 +59,7 @@ function mount(status,saved=false,locale="en"){
    if(id==='@/components/PostHandle')return{usePostHandle:()=> 'test',usePostAuthor:()=>({handle:'test',userId:'owner',avatarMediaId:null}),AgentAttribution:()=>null};
    if(id==='@/components/useDrinkCard')return{useDrinkCard:()=>null};
    if(id==='@/lib/pipeline/pending-items')return{readPendingItems:()=>[]};
+   if(id==='@/lib/posts/card-media')return cardMedia;
    if(id==='@/lib/posts/feed')return{hasUnavailableFields:()=>false};
    if(id==='@/lib/pipeline/card-data')return{cardDataFromRow:()=>({}),localizeCardData:value=>value};
    if(id==='@/components/Thread')return{default:({desktopActions})=>jsx('thread',{children:desktopActions})};
@@ -72,7 +74,7 @@ function mount(status,saved=false,locale="en"){
   return{...node,props:{...node.props,children:render(node.props?.children)}};
  }
  function buttons(node){if(node==null||typeof node!=='object')return[];if(Array.isArray(node))return node.flatMap(buttons);return[...(node.type==='button'?[node]:[]),...buttons(node.props?.children)];}
- const surface=async(name)=>render(await load(name).default(name==='PostCard'?{post}:name==='PostDetail'?{id:'post',desktopModal:true}:name==='OutlineOverlay'?{postId:'post',status,initialized:false,items:[],slides:[],photo:null,caption:'Meal',eatenAt:post.eaten_at,saved}:name==='PostDetailHeader'?{postId:'post',caption:'Meal',eatenAt:post.eaten_at,status,saved}:{postId:'post',status,saved,modelCommentId:null,fingerprint:null}));
+ const surface=async(name)=>render(await load(name).default(name==='PostCard'?{post}:name==='PostDetail'?{id:'post',desktopModal:true}:name==='OutlineOverlay'?{postId:'post',status,initialized:false,items:[],slides:[],photo:null,caption:'Meal',eatenAt:post.eaten_at,saved}:name==='PostDetailHeader'?{owner:true,postId:'post',caption:'Meal',eatenAt:post.eaten_at,status,saved}:{postId:'post',status,saved,modelCommentId:null,fingerprint:null}));
  return{surface,buttons,savedEvents,events,blocked};
 }
 for(const surface of ['PostCard','PostDetailHeader','OutlineOverlay','PostDetail']){
@@ -118,3 +120,24 @@ for(const locale of ['en','ja'])test(`${locale}: actual pending meal card explai
  assert.ok(visibleText(tree).includes(messages.post.workingOutNutrition));
  assert.doesNotMatch(visibleText(tree),/0 kcal/);
 });
+
+
+for(const surface of ['PostCard','PostDetailHeader']){
+ test(`${surface}: a processing or failed food meal can open Add photo, while drinks cannot`,async()=>{
+  for(const status of ['processing','failed']){
+   for(const isDrink of [false,true]){
+    const h=mount(status,false,'en',isDrink),tree=await h.surface(surface);
+    const add=h.buttons(tree).find(button=>visibleText(button).trim()==='Add photo');
+    assert.equal(Boolean(add),!isDrink);
+    if(add){
+     const entries=[];
+     h.events.addEventListener('open-entry',event=>entries.push(event.detail));
+     add.props.onClick();
+     assert.equal(entries.length,1);
+     assert.equal(entries[0].entry,'camera');
+     assert.equal(entries[0].forPost,'post');
+    }
+   }
+  }
+ });
+}

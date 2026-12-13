@@ -2,7 +2,9 @@ import {createMealReferenceMatcher} from '@/lib/mext/meal-match';
 import {resolveFreshNutrition} from '@/lib/nutrition/fresh-match';
 import type {NutritionResolution} from '@/lib/nutrition/resolution';
 import type {SupabaseClient} from '@supabase/supabase-js';
-import type {CurrentItem,NutritionLike,StoredNutrient} from '@/lib/nutrition/totals';
+import {requireStoredNutrition,type CurrentItem,type NutritionLike,type StoredNutrient} from '@/lib/nutrition/totals';
+import {photosInAttachmentScope} from '@/lib/pipeline/attachment-photo-scope';
+import {releaseLoadedPhotos} from '@/lib/pipeline/photo-loader';
 import {analyzePost} from '@/lib/pipeline/analyze';
 import {nutritionResolutionBudget} from '@/lib/fdc/match';
 import {resolveNutritionItems} from '@/lib/fdc/resolve-items';
@@ -31,7 +33,35 @@ export async function freshRemovalAnalysisBase(admin:SupabaseClient,postId:strin
   else{const fresh=await resolveFreshNutrition(admin,item,{caption:post.caption??'',names:candidates.map(row=>row.name),items:candidates},signal,null,matchFood,post.author_locale);nutrition=fresh.nutrition;grams=fresh.grams;}
   return {name:item.name,portion_text:item.portionText,portion_grams:grams,box:item.box,mask_path:item.mask_path,nutrition};
  });
- return {food_photo_ids:[...foodIds].sort(),rows,identification:{model:named.labelNutrition?null:named.identification?.model??null,host:named.labelNutrition?null:named.identification?.host??null,openFailed:!named.labelNutrition&&Boolean(named.identification?.openFailed),isLabel:Boolean(named.labelNutrition)}};
+ const firstBase={food_photo_ids:[...foodIds].sort(),rows,identification:{model:named.labelNutrition?null:named.identification?.model??null,host:named.labelNutrition?null:named.identification?.host??null,openFailed:!named.labelNutrition&&Boolean(named.identification?.openFailed),isLabel:Boolean(named.labelNutrition)}};
+ if(foodIds.length<=8)return firstBase;
+ const extras=await photosInAttachmentScope(admin.from('post_media').select('id').eq('post_id',postId)
+   .eq('kind','photo').eq('not_eaten',false).eq('attachment_analysis_failed',false)).order('position').range(8,99);
+ if(extras.error||extras.data?.length!==foodIds.length-8)throw ioError('Remaining food photos changed during rebuild.',extras.error,503);
+ return appendRemovalBasePhotos(admin,postId,firstBase,foodIds,extras.data.map(row=>row.id));
+}
+
+export async function appendRemovalBasePhotos(
+ admin:SupabaseClient,postId:string,base:RemovalAnalysisBase,foodIds:string[],extraIds:string[],
+):Promise<RemovalAnalysisBase>{
+ const {replayCorrection}=await import('./jobs/correct');
+ let current=base;
+ for(let offset=0;offset<extraIds.length;offset+=8){
+  await releaseLoadedPhotos();
+  const batch=extraIds.slice(offset,offset+8);
+  const replayed=await replayCorrection(admin,postId,removalBaseItems(current),[],[],true,true,undefined,batch);
+  if(replayed.result.needs_input)throw Error('An added food photo needs clarification before the meal can be rebuilt.');
+  const rows:RemovalBaseRow[]=replayed.rows.map(row=>{
+   const {post_item_id:_internalId,...nutrition}=requireStoredNutrition({
+    ...row.nutrition,post_item_id:'',micronutrients:row.nutrition.micronutrients as StoredNutrient[],
+   });
+   return {name:row.name,portion_text:row.portion_text,portion_grams:row.portion_grams,
+    box:row.box,mask_path:row.mask_path,nutrition};
+  });
+  current={...current,rows};
+  await releaseLoadedPhotos();
+ }
+ return {...current,food_photo_ids:[...foodIds].sort()};
 }
 
 export function removalBaseItems(base:RemovalAnalysisBase):CurrentItem[]{

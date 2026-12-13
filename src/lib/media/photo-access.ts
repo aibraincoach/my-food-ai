@@ -1,3 +1,4 @@
+import {MEAL_ATTACHMENT_PHOTO_LIMIT} from '@/lib/posts/attachment-limit';
 import 'server-only';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {readPhotoScreen,type PhotoScreenAccess} from '@/lib/moderation/photo-screen-read';
@@ -8,7 +9,7 @@ export type PhotoDescriptor={id:string;storage_path:string;kind:string;post_id:s
 export async function photoForAccess(admin:SupabaseClient,access:{kind:'public';mediaId:string;secret:string}|{kind:'viewer';postId:string;position:number;db:SupabaseClient;actorId:string}):Promise<PhotoDescriptor|null>{
  if(access.kind==='public'&&!UUID.test(access.mediaId))return null;
  if(access.kind==='viewer'){
-  if(!UUID.test(access.postId)||!Number.isSafeInteger(access.position)||access.position<0||access.position>31)return null;
+  if(!UUID.test(access.postId)||!Number.isSafeInteger(access.position)||access.position<0||access.position>=MEAL_ATTACHMENT_PHOTO_LIMIT)return null;
   const permission=await access.db.rpc('can_view_post',{p_post_id:access.postId});if(permission.error)throw new Error('Photo access unavailable');if(permission.data!==true)return null;
  }
  let query=admin.from('post_media').select('id,storage_path,kind,post_id,photo_secret,posts!inner(visibility,deleted_at)').eq('kind','photo');

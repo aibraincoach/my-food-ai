@@ -6,7 +6,7 @@ import {storedRecordMetadata} from '@/lib/fdc/record-metadata';
 import {createMealReferenceMatcher} from '@/lib/mext/meal-match';
 import {foodSourceContext,readJapaneseName,withJapaneseNames,japaneseRetrievalInstruction} from '@/lib/mext/context';
 import {scaleFoodReference} from '@/lib/mext/resolve';
-import {freshRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
+import {appendRemovalBasePhotos,readRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
 import {replayFoodBase} from '@/lib/worker/replay-food-base';
 import {resolveMatchedDrinkNutrition} from '@/lib/fdc/drink-volume-nutrition';
 import {photoDrinkVolume as drinkVolume,retainedDrinkVolume} from '@/lib/intake/drink-volume';
@@ -15,7 +15,8 @@ import {readWineCorrection,exactWineCorrections} from '@/lib/intake/wine-correct
 import {readResolution} from '@/lib/nutrition/resolution';
 import { readDrinkCorrection, exactDrinkCorrections } from "@/lib/intake/meal-drink-correction";
 import { flushJobTraces } from "@/lib/trace/batch";
-import { loadPhoto } from "@/lib/pipeline/photo-loader";
+import { MAX_ANALYSIS_PHOTOS } from "@/lib/pipeline/analyze";
+import { loadPhoto, releaseLoadedPhotos } from "@/lib/pipeline/photo-loader";
 import {excludeSharedItem,sharedPotKind,sharedPotMarker,sharedNutrition,thinPotPortion} from '@/lib/nutrition/hot-pot';
 import {recordCall} from '@/lib/trace/record';
 import { approximationLabels } from "@/lib/fdc/approximation-metadata";
@@ -58,40 +59,60 @@ function parse(text:string):{items:Correction[];reply:string;needs_input:NeedsIn
 }
 const correct:JobHandler=async(admin,job)=>{
  if(!job.post_id)throw new Error('Correction requires a post.');
+ if(job.payload.correction_applied===true){await markReady(job.post_id,admin,job.id);return;}
+ let payload=job.payload;
  try {
   await waitForInitialAnalysis(admin,job.post_id);
  } catch (error) {
-  if (!job.payload.attachment_photo_id || !(error instanceof ApiError) || error.status!==409) throw error;
-  // A new food photo may recover a meal whose first analysis ended in failure.
-  const {default:analyze}=await import('./analyze');
-  await analyze(admin,job);
-  return;
+  if (typeof payload.attachment_photo_id!=='string'||typeof payload.added_media_id!=='string'||
+      !(error instanceof ApiError)||error.status!==409) throw error;
+  const {count,error:countError,status}=await photosInAttachmentScope(admin.from('post_media')
+   .select('id',{head:true,count:'exact'}).eq('post_id',job.post_id).eq('kind','photo')
+   .eq('not_eaten',false).eq('attachment_analysis_failed',false));
+  if(countError||count===null)throw ioError('Recovery photos could not be counted.',countError,status);
+  const addedPhotoId=payload.added_media_id;
+  const fitsInitialAnalysis=count<=MAX_ANALYSIS_PHOTOS;
+  if(fitsInitialAnalysis){
+   // Keep retries from adding a photo already included in recovered initial items.
+   payload={...payload,photo_in_initial_recovery:true};
+   const {data,error,status}=await admin.from('jobs').update({payload}).eq('id',job.id)
+    .eq('status','running').select('id').maybeSingle();
+   if(error||!data)throw ioError('Recovery snapshot could not be saved.',error,status);
+  }
+  const {analyzeMeal}=await import('./analyze');
+  await analyzeMeal(admin,job,fitsInitialAnalysis?addedPhotoId:undefined);
+  await releaseLoadedPhotos();
  }
- if(job.payload.correction_applied===true){await markReady(job.post_id,admin,job.id);return;}
  const items=await loadCorrectionItems(admin,job.post_id,()=>recompute(admin,job));
  const [thread,completed]=await Promise.all([readWorkerComments(admin,job.post_id),readCorrectionProgress(admin,job.post_id)]);
  let window;
  try{window=correctionWindow(thread??[],completed??[]);const reverted=new Set(thread.filter(comment=>comment.reverted_at).map(comment=>comment.id));window.pending=window.pending.filter(comment=>!reverted.has(comment.id));window.history=window.history.filter(comment=>!reverted.has(comment.id));}catch{throw ioError('correction: Correction history changed while loading.',undefined,503);}
  const latest=window.pending.at(-1);
- const photoAdded=job.payload.photo_added===true;
+ const photoAdded=payload.photo_added===true&&payload.photo_in_initial_recovery!==true;
  if(!latest&&!photoAdded){
   const {data:completed,error,status}=await admin.rpc('complete_empty_correction',{p_post_id:job.post_id,p_job_id:job.id});
   if(error)throw ioError('Correction completion could not be saved.',error,status);
   if(!completed)throw ioError('correction: A correction arrived while completing this attempt.',undefined,503);
   await markReady(job.post_id,admin,job.id);return;
  }
- const {data:prepared,error:prepareError,status:prepareStatus}=await admin.from('jobs').update({payload:{...job.payload,correction_from_sequence:window.sequence,correction_pending_ids:window.pending.map(comment=>comment.id)}}).eq('id',job.id).eq('status','running').select('id').maybeSingle();
+ const {data:prepared,error:prepareError,status:prepareStatus}=await admin.from('jobs').update({payload:{...payload,correction_from_sequence:window.sequence,correction_pending_ids:window.pending.map(comment=>comment.id)}}).eq('id',job.id).eq('status','running').select('id').maybeSingle();
  if(prepareError)throw ioError('Correction snapshot could not be saved.',prepareError,prepareStatus);
  if(!prepared)throw ioError('correction: Correction snapshot could not be saved.',undefined,503);
  if(photoAdded){
   const {data:post,error:baseError,status:baseStatus}=await admin.from('posts').select('user_id,removal_analysis_base').eq('id',job.post_id).single();
   if(baseError)throw ioError('Food analysis base could not be read.',baseError,baseStatus);
   if(post.removal_analysis_base!=null){
-   const {data:food,error:foodError,status:foodStatus}=await photosInAttachmentScope(admin.from('post_media').select('id').eq('post_id',job.post_id).eq('kind','photo').eq('not_eaten',false)).order('id');
+   const {data:food,error:foodError,status:foodStatus}=await photosInAttachmentScope(admin.from('post_media').select('id').eq('post_id',job.post_id).eq('kind','photo').eq('not_eaten',false).eq('attachment_analysis_failed',false)).order('id');
    if(foodError)throw ioError('Added food photos could not be read.',foodError,foodStatus);
-   const base=await freshRemovalAnalysisBase(admin,job.post_id,job.id,(food??[]).map(photo=>photo.id));
+   const foodIds=(food??[]).map(photo=>photo.id);
+   const added=job.payload.added_media_id;
+   if(typeof added!=='string'||!foodIds.includes(added))throw Error('Added photo is missing from the meal snapshot.');
+   const storedIds=(post.removal_analysis_base as {food_photo_ids?:string[]}).food_photo_ids??[];
+   const previous=readRemovalAnalysisBase(post.removal_analysis_base,storedIds);
+   if(!previous||previous.food_photo_ids.some(id=>!foodIds.includes(id)))throw Error('Stored food base no longer matches the meal.');
+   const base=await appendRemovalBasePhotos(admin,job.post_id,previous,foodIds,[added]);
    const comments=thread.filter(comment=>comment.author==='user'&&!comment.reverted_at);
-   const {data:photos,error:photoError,status:photoStatus}=await photosInAttachmentScope(admin.from('post_media').select('id,storage_path').eq('post_id',job.post_id).eq('kind','photo').eq('not_eaten',true)).order('position').order('id');
+   const {data:photos,error:photoError,status:photoStatus}=await photosInAttachmentScope(admin.from('post_media').select('id,storage_path').eq('post_id',job.post_id).eq('kind','photo').eq('not_eaten',true).eq('attachment_analysis_failed',false)).order('position').order('id');
    if(photoError)throw ioError('Leftovers photos could not be read.',photoError,photoStatus);
    const replayed=await replayFoodBase(admin,job.post_id,removalBaseItems(base),comments,photos??[],post.user_id);
    const totals=sumNutrition(replayed.items),labels=approximationLabels(replayed.items);
@@ -102,7 +123,7 @@ const correct:JobHandler=async(admin,job)=>{
    await markReady(job.post_id,admin,job.id);return;
   }
  }
- const {rows,result,approximations}=await replayCorrection(admin,job.post_id,items,window.pending,window.history,photoAdded,false,typeof job.payload.added_media_id==='string'?job.payload.added_media_id:undefined);
+ const {rows,result,approximations}=await replayCorrection(admin,job.post_id,items,window.pending,window.history,photoAdded,false,photoAdded&&typeof payload.added_media_id==='string'?payload.added_media_id:undefined);
  const totals=sumNutrition(rows.map(row=>({...row.nutrition,name:row.name})));
  const reply=mealSummaryMessage(totals,approximations,rows.map(row=>({name:row.name,sourceRef:row.nutrition.source_ref})));
   await flushJobTraces(admin);
@@ -111,15 +132,18 @@ const correct:JobHandler=async(admin,job)=>{
  if(!result.needs_input)await markReady(job.post_id,admin,job.id);
  else await sendPostPush(admin,job.post_id,result.needs_input.question);
 };
-export async function replayCorrection(admin:import('@supabase/supabase-js').SupabaseClient,postId:string,items:import('@/lib/nutrition/totals').CurrentItem[],pending:Parameters<typeof correctionWindow>[0],history:Parameters<typeof correctionWindow>[0]=[],photoAdded=false,replaying=false,addedMediaId?:string){
+export async function replayCorrection(admin:import('@supabase/supabase-js').SupabaseClient,postId:string,items:import('@/lib/nutrition/totals').CurrentItem[],pending:Parameters<typeof correctionWindow>[0],history:Parameters<typeof correctionWindow>[0]=[],photoAdded=false,replaying=false,addedMediaId?:string,onlyMediaIds?:readonly string[]){
  const grossItems=items.map(beforeLeftovers);
  const photoQuery=()=>photosInAttachmentScope(admin.from('post_media').select('storage_path')
-  .eq('post_id',postId).eq('kind','photo').eq('not_eaten',false));
+  .eq('post_id',postId).eq('kind','photo').eq('not_eaten',false).eq('attachment_analysis_failed',false));
+ if(onlyMediaIds&&(onlyMediaIds.length===0||onlyMediaIds.length>8))throw Error('Invalid food photo batch.');
+ const contextQuery=onlyMediaIds?photoQuery().in('id',onlyMediaIds):addedMediaId?photoQuery().neq('id',addedMediaId):photoQuery();
  const [photoContext,added]=await Promise.all([
-  (addedMediaId?photoQuery().neq('id',addedMediaId):photoQuery()).order('position').limit(addedMediaId?7:8),
+  contextQuery.order('position').limit(addedMediaId?7:8),
   addedMediaId?photoQuery().eq('id',addedMediaId).maybeSingle():null,
  ]);
  if(photoContext.error)throw ioError('Correction photos could not be read.',photoContext.error,photoContext.status);
+ if(onlyMediaIds&&photoContext.data?.length!==onlyMediaIds.length)throw ioError('Food photo batch changed.',undefined,503);
  if(added&&(added.error||!added.data))throw ioError('Added correction photo could not be read.',added.error,added.status);
  const media=[...(photoContext.data??[]),...(added?.data?[added.data]:[])];
  const inputDigests:string[]=[];

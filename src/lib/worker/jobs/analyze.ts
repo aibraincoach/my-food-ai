@@ -8,12 +8,14 @@ import { analyzePost } from "@/lib/pipeline/analyze";
 import { ioError } from "@/lib/worker/errors";
 import { persistAnalysis, markReady, refreshOperatorSavedMeal } from "@/lib/pipeline/persist";
 
-const analyze: JobHandler = async (admin, job) => {
+export async function analyzeMeal(
+  admin: Parameters<JobHandler>[0], job: Parameters<JobHandler>[1], requiredPhotoId?: string,
+): Promise<void> {
   if (!job.post_id) throw new Error("analyze: job has no post.");
   const {data:post,error,status}=await admin.from("posts").select("analysis_initialized_at,question,user_id,caption").eq("id",job.post_id).maybeSingle();
   if(error)throw ioError("Initial analysis state could not be read.",error,status);
   if(!post)throw new Error("analyze: post not found.");
-  const {data:photos,error:photoCountError,status:photoCountStatus}=await photosInAttachmentScope(admin.from('post_media').select('id,not_eaten').eq('post_id',job.post_id).eq('kind','photo'));
+  const {data:photos,error:photoCountError,status:photoCountStatus}=await photosInAttachmentScope(admin.from('post_media').select('id,not_eaten').eq('post_id',job.post_id).eq('kind','photo').eq('attachment_analysis_failed',false));
   if(photoCountError)throw ioError('Meal photos could not be counted.',photoCountError,photoCountStatus);
   const photoCount=photos?.filter(photo=>!photo.not_eaten).length??0;
   const hasNotEaten=photos?.some(photo=>photo.not_eaten)??false;
@@ -24,12 +26,12 @@ const analyze: JobHandler = async (admin, job) => {
   // in doubt, so it takes neither a hint nor a copy from an earlier meal; that meal may be wrong too.
   const cocktail=cocktailFromCaption(post.caption,(photos?.length??0)>0);
   const prior = cocktail||(photoCount??0)>1||"operator" in job.payload?null:await findPrior(admin,job.post_id);
-  const named = cocktail?cocktailNamedPost(job.post_id,post.user_id,cocktail):await analyzePost(admin, job.post_id, prior?.hint,job.id);
+  const named = cocktail?cocktailNamedPost(job.post_id,post.user_id,cocktail):await analyzePost(admin, job.post_id, prior?.hint,job.id,undefined,requiredPhotoId);
   named.hasNotEaten=hasNotEaten;
   await persistAnalysis(admin, named, named.labelNutrition?[named.labelNutrition]:undefined, job.id);
   await refreshOperatorSavedMeal(admin, job);
   if (named.needsInput && !named.questionShown) await sendPostPush(admin, job.post_id, named.needsInput.question);
   else await queueRemainder();
-};
+}
 
-export default analyze;
+export default analyzeMeal;

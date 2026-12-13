@@ -1,7 +1,7 @@
 import 'server-only';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {remainingScreenPhotos} from './photo-screen-context';
-import {loadPhoto} from '@/lib/pipeline/photo-loader';
+import {loadPhoto,releaseLoadedPhotos} from '@/lib/pipeline/photo-loader';
 import {identifyItems} from '@/lib/meta/spark';
 import {isOwnedPhotoPath} from '@/lib/media/paths';
 import {ioError} from '@/lib/worker/errors';
@@ -15,6 +15,7 @@ export async function screenRemainingPhotos(admin: SupabaseClient): Promise<void
   if (error) throw ioError('Pending photo owner could not be read.',error,status);
   if (!post) throw Error('Pending photo meal is unavailable');
   for (let offset=0;offset<pending.paths.length;offset+=8) {
+    await releaseLoadedPhotos();
     const photos: Uint8Array[]=[];
     for (const path of pending.paths.slice(offset,offset+8)) {
       if (!isOwnedPhotoPath(path,post.user_id,pending.postId)) throw Error('Pending photo does not belong to this meal');
