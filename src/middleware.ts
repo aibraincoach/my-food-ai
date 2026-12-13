@@ -43,7 +43,7 @@ export async function middleware(request: NextRequest) {
   request.headers.set('x-mfa-app-path', request.nextUrl.pathname);
   // Public documents accept a validated, non-credential locale
   // override. Return before constructing Auth or reading account data.
-  if (['/shell', '/welcome', '/sign-in', '/sign-up', '/reset-password', '/new-password', '/privacy', '/terms', '/status/not-found', '/status/error'].includes(request.nextUrl.pathname)) {
+  if (['/shell', '/welcome', '/how-it-works', '/sign-in', '/sign-up', '/reset-password', '/new-password', '/privacy', '/terms', '/status/not-found', '/status/error'].includes(request.nextUrl.pathname)) {
     const locale = request.nextUrl.searchParams.get('lang');
     const headers = new Headers(request.headers);
     if (isLocale(locale)) headers.set('x-mfa-shell-locale', locale);
@@ -198,5 +198,6 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/api", "/privacy", "/terms", "/s/:secret", "/first-meal", "/shell", "/welcome", "/sign-in", "/sign-up", "/reset-password", "/new-password", "/", "/search/:path*", "/discover", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/notifications/:path*", "/people/:path*", "/status/:path*", "/admin/:path*", "/choose-handle"],
+  matcher: ["/api", "/privacy", "/terms", "/s/:secret", "/first-meal", "/shell", "/welcome", "/how-it-works", "/sign-in", "/sign-up", "/reset-password", "/new-password", "/", "/search/:path*", "/discover", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/notifications/:path*", "/people/:path*", "/status/:path*", "/admin/:path*", "/choose-handle"],
+
 };
