@@ -36,6 +36,9 @@ export default function ProfileIdentity({userId,handle:initialHandle,handleHelp,
  const count=[...draft].length,parsed=parseDisplayName(draft);
  // The route trims: a whitespace-only edit is no change (review H1).
  const handleChanged=!guest&&(normalizeHandle(handleDraft)??handleDraft)!==handle,nameChanged=parsed.ok&&parsed.value!==name;
+ // Only an edited name is held to the 50-character editor limit: an older
+ // 51-80 character name left as it is must not block a handle-only save.
+ const nameBlocked=draft!==(name??'')&&(count>PROFILE_NAME_EDIT_LIMIT||!parsed.ok);
  const edit=()=>{setDraft(name??'');setHandleDraft(handle);setError(false);setHandleError(null);setOpen(true);};
  const close=()=>{if(!busy)setOpen(false);};
  // The handle is saved first: a refused handle keeps the sheet open with both
@@ -43,7 +46,7 @@ export default function ProfileIdentity({userId,handle:initialHandle,handleHelp,
  const saveHandle=async():Promise<boolean>=>{
   if(!normalizeHandle(handleDraft)){setHandleError('handleInvalid');return false;}
   try{
-   const response=await fetch('/api/profile/handle',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({handle:handleDraft})});
+   const response=await fetch('/api/profile/handle',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({handle:normalizeHandle(handleDraft)})});
    const payload=await response.json().catch(()=>null);
    if(response.ok&&typeof payload?.handle==='string'&&payload.handle){
     // Refresh now: server-rendered links must leave the old handle even if
@@ -60,11 +63,11 @@ export default function ProfileIdentity({userId,handle:initialHandle,handleHelp,
   return false;
  };
  const save=async()=>{
-  if(busy||count>PROFILE_NAME_EDIT_LIMIT||!parsed.ok||!(handleChanged||nameChanged))return;
+  if(busy||nameBlocked||!(handleChanged||nameChanged))return;
   setBusy(true);setError(false);setHandleError(null);
   try{
    if(handleChanged&&!await saveHandle())return;
-   if(handleChanged&&!nameChanged){setOpen(false);return;}
+   if(!nameChanged||!parsed.ok){setOpen(false);return;}
    const response=await fetch('/api/profile/display-name',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({display_name:parsed.value})});
    const payload=await response.json();
    if(!response.ok||payload.display_name!==parsed.value)throw Error('Profile name save failed');
@@ -90,7 +93,7 @@ export default function ProfileIdentity({userId,handle:initialHandle,handleHelp,
     <div><label htmlFor="profile-name" className="mb-2 block text-[14px]">{t('name')}</label><div className="flex h-field-h items-center gap-2 rounded-field border border-text px-4 focus-within:ring-1 focus-within:ring-text"><input id="profile-name" autoComplete="name" disabled={busy} value={draft} onChange={event=>setDraft(editedProfileName(draft,event.target.value))} aria-describedby="profile-name-help profile-name-count" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none"/><span id="profile-name-count" className="shrink-0 text-[12px] text-muted" aria-live="polite">{count}/{PROFILE_NAME_EDIT_LIMIT}</span></div><p id="profile-name-help" className="mt-2 text-[13px] leading-[1.4]">{t('nameHelp',{handle,state:count===0?'empty':count>=PROFILE_NAME_EDIT_LIMIT?'limit':'other'})}</p></div>
     {guest?<p className="flex gap-2 text-[14px]"><span>{ts('handle')}</span><span data-i18n-stored="handle">{'@'+handle}</span></p>:<div><label htmlFor="profile-handle" className="mb-2 block text-[14px]">{ts('handle')}</label><div className={`flex h-field-h items-center rounded-field border px-4 focus-within:ring-1 ${fieldError?'border-accent-deep focus-within:ring-accent-deep':'border-text focus-within:ring-text'}`}><input id="profile-handle" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={HANDLE_MAX_LENGTH} disabled={busy} value={handleDraft} onChange={event=>{setHandleDraft(event.target.value);setHandleError(null);}} aria-invalid={fieldError?true:undefined} aria-describedby="profile-handle-help" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none"/></div><p id="profile-handle-help" aria-live={fieldError?undefined:'polite'} role={fieldError?'alert':undefined} className={`mt-2 text-[13px] leading-[1.4] ${fieldError?'text-accent-deep':''}`}>{fieldError?ta(fieldError):handleHelp}</p></div>}
     {error&&<p role="alert" className="text-detail text-accent-deep">{ts('saveFailed')}</p>}
-    <Button type="submit" disabled={!ready||busy||count>PROFILE_NAME_EDIT_LIMIT||!parsed.ok||!(handleChanged||nameChanged)}>{busy?tp('saving'):tp('save')}</Button>
+    <Button type="submit" disabled={!ready||busy||nameBlocked||!(handleChanged||nameChanged)}>{busy?tp('saving'):tp('save')}</Button>
     {accountError&&<p role="alert" className="text-detail text-accent-deep">{ta(accountError)}</p>}
    </form>
   </Sheet>

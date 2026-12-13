@@ -138,3 +138,17 @@ test('the handle help is a polite live region until an error makes it one alert 
  const loud=f.find(n=>n.props?.id==='profile-handle-help');
  assert.equal(loud.props.role,'alert');assert.equal(loud.props['aria-live'],undefined,'One announcement, not two');
 });
+
+test('an older 51-80 character name left as it is does not block a handle-only save',async()=>{
+ const long='L'.repeat(60);
+ const f=fixture({initialName:long});f.open();assert.equal(submit(f).props.disabled,true,'nothing changed yet');
+ f.typeHandle('ayu_tanaka');assert.equal(submit(f).props.disabled,false);
+ f.submit();await settle();f.render();
+ assert.deepEqual(f.calls.map(c=>[c.url,JSON.parse(c.init.body)]),[['/api/profile/handle',{handle:'ayu_tanaka'}]],'the long name is not resent');
+ const g=fixture({initialName:long});g.open();g.typeHandle('ayu_tanaka');g.type('M'.repeat(55));
+ assert.equal(submit(g).props.disabled,true,'an edited name over the limit still blocks');
+});
+test('the handle is sent trimmed, as compared',async()=>{
+ const f=fixture();f.open();f.typeHandle('  ayu_tanaka ');f.submit();await settle();
+ assert.deepEqual(JSON.parse(f.calls[0].init.body),{handle:'ayu_tanaka'});
+});
