@@ -136,20 +136,25 @@ export async function getPostDetailCore(supabase: SupabaseClient, postId: string
   const media = photoRows[0];
   const identification = post.identify_model && post.identify_host ? { model: post.identify_model, host: post.identify_host } : null;
   const items: DetailItem[] = current.map(item => ({...item,box:itemBox(item.box),maskUrl:null}));
-  const photos: DetailPhoto[] = photoRows.map(entry=>{
-    const previewUrl=smallFeedPhotoUrl(post.user_id,postId,entry.id,post.visibility==='everyone'?(entry as {photo_secret?:string|null}).photo_secret:null)??undefined;
+  const isOwner = viewerId === post.user_id;
+  const heldForOwner = isOwner && (post.status !== 'ready' || photoRows.some(entry => entry.attachment_analysis_failed));
+  const photos = photoRows.map(entry=>{
+    const secret = post.visibility === 'everyone' && !heldForOwner ? entry.photo_secret : null;
+    const previewUrl=smallFeedPhotoUrl(post.user_id,postId,entry.id,secret)??undefined;
     const url=previewUrl;
     if(!url&&entry===media)throw new Error("Meal photo could not be opened.");
-    return{id:entry.id,url:url??previewUrl??'',previewUrl,width:entry.width||1,height:entry.height||1,not_eaten:Boolean(entry.not_eaten)};
+    return{id:entry.id,url:url??'',previewUrl,width:entry.width||1,height:entry.height||1,not_eaten:Boolean(entry.not_eaten),
+      attachmentAnalysisFailed:isOwner && entry.attachment_analysis_failed===true};
   });
   const photo=photos[0]??null;
   const card = post.needs_input == null || post.status === "failed"
     ? { ...(await toFeedPost(supabase, post, zone, { items: current, revisionBefore, media: mediaRows ?? [] }, mediaStore,viewerId)) } : null;
   const byId=new Map(photos.map(entry=>[entry.id,entry]));
-  const slides:DetailSlide[]=(card?.slides??[]).map(slide=>{
+  const photoSlides = photos.filter(entry => entry.url).map(entry => ({...entry,kind:'photo' as const}));
+  const slides:DetailSlide[]=card ? card.slides.map(slide=>{
     const original=slide.kind==='photo'?byId.get(slide.id):null;
-    return original?{...slide,url:original.url,previewUrl:original.previewUrl,width:original.width,height:original.height}:slide;
-  });
+    return original?{...slide,...original}:slide;
+  }) : photoSlides;
   return {post,photo,photos,slides,items,identification,card,
     // Stored/transport wording remains English until #1219; no hydration is invented while it streams.
     cardData:cardDataFromRow({...post,items},'en',{t:cardTranslator('en'),tn:nutritionTranslator('en')})};

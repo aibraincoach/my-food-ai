@@ -30,6 +30,10 @@ export const jobHandlers: JobHandlers = Object.freeze({
 export async function runJob(admin: SupabaseClient, job: JobRow, handlers: JobHandlers = jobHandlers): Promise<void> {
   const run = Object.hasOwn(handlers, job.kind) ? handlers[job.kind] : undefined;
   if (!run) throw new Error("worker: unknown job kind.");
+  const cutoff=job.payload.photo_cutoff_at;
+  if (cutoff === undefined && Object.hasOwn(job.payload,'attachment_position')) {
+    throw new Error('Missing attachment photo cutoff.');
+  }
   const screen=handlers===jobHandlers && ['analyze','correct','recompute','remainder'].includes(job.kind);
   const execute = () => withJobPhotos(() => withJobTraces(admin, job, async () => {
     if(mediaDualWriteEnabled()&&job.post_id&&['analyze','correct','recompute','remainder','card_backfill'].includes(job.kind)){
@@ -41,6 +45,6 @@ export async function runJob(admin: SupabaseClient, job: JobRow, handlers: JobHa
     });
     else await run(admin,job);
   }));
-  await withAttachmentPhotoCutoff(job.payload.photo_cutoff_at, () =>
+  await withAttachmentPhotoCutoff(cutoff, () =>
     screen ? withPhotoScreening(admin,job,execute) : execute());
 }
