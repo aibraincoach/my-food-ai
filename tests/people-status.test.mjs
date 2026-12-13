@@ -11,12 +11,16 @@ test('actual people middleware returns404 before streaming for missing handles, 
   if(url.pathname.startsWith('/status/')){screenReads++;assert.equal(init.signal,lookupSignal,'lookup and renderer share one deadline');await Promise.resolve();if(budgetDisposed)assert.equal(budgetDisposed.value,false,'budget remains live through awaited HTML render');return new Response('<html lang="en"><body>Existing screen</body></html>',{headers:{'content-type':'text/html'}});}
   if(url.pathname==='/auth/v1/user')return Response.json(user);
   if(url.pathname==='/rest/v1/profiles')return Response.json({id,role:'user'});
-  if(url.pathname==='/rest/v1/rpc/social_person'){lookupSignal=init.signal;if(spentBudget)spentBudget.abort(Error('deadline spent by lookup'));reads++;assert.equal(JSON.parse(init.body).p_handle,'old handle');return outage?Response.json({code:'XX000',message:'PRIVATE'},{status:500}):Response.json(rows);}
+  if(['/rest/v1/rpc/social_person','/rest/v1/rpc/read_public_profile_person'].includes(url.pathname)){lookupSignal=init.signal;if(spentBudget)spentBudget.abort(Error('deadline spent by lookup'));reads++;assert.equal(JSON.parse(init.body).p_handle,'old handle');return outage?Response.json({code:'XX000',message:'PRIVATE'},{status:500}):Response.json(rows);}
   throw Error('unexpected '+url.pathname);
  };
  const request=(path,rsc=false,auth=true)=>{const r=new NextRequest('https://app.invalid'+path);if(auth)r.cookies.set('sb-fixture-auth-token','base64-'+enc(session));if(rsc)r.headers.set('RSC','1');return r;};
  try{
-  const signedout=await middleware(request('/people/old%20handle',false,false));assert.equal(signedout.status,307);const destination=new URL(signedout.headers.get('location'));assert.equal(destination.pathname,'/welcome');assert.equal(destination.searchParams.get('returnTo'),'/people/old%20handle');assert.equal(reads,0);
+  const signedout=await middleware(request('/people/old%20handle',false,false));assert.equal(signedout.status,404);assert.equal(signedout.headers.get('cache-control'),'private, no-store');assert.equal(reads,1);
+  const signedoutList=await middleware(request('/people/old%20handle/followers',false,false));assert.equal(signedoutList.status,307);assert.equal(new URL(signedoutList.headers.get('location')).pathname,'/welcome');assert.equal(reads,1);
+  rows=[{handle:'old handle'}];const signedoutFound=await middleware(request('/people/old%20handle',false,false));assert.equal(signedoutFound.status,200);assert.equal(signedoutFound.headers.get('cache-control'),'private, no-store');assert.equal(signedoutFound.cookies.getAll().some(c=>c.name==='sb-fixture-auth-token'),false);
+  outage=true;const signedoutOutage=await middleware(request('/people/old%20handle',false,false));assert.equal(signedoutOutage.status,503);assert.equal(signedoutOutage.headers.get('cache-control'),'private, no-store');rows=[];outage=false;
+
   for(const path of ['/people/old%20handle','/people/old%20handle/followers'])for(const rsc of [false,true]){const r=await middleware(request(path,rsc));assert.equal(r.status,404);assert.equal(r.headers.get('location'),null);assert.equal(r.headers.get('cache-control'),'private, no-store');assert.equal(r.headers.get('x-middleware-next'),null);assert.ok(r.cookies.getAll().length);assert.equal(new URL(r.headers.get('x-middleware-rewrite')).pathname,'/status/not-found');}
 
   rows=[{handle:'old handle'}];const found=await middleware(request('/people/old%20handle'));assert.equal(found.status,200);assert.equal(found.headers.get('x-middleware-next'),'1');
