@@ -146,7 +146,9 @@ export async function middleware(request: NextRequest) {
   if(!userId&&pathname==='/first-meal'){
     return session.apply(NextResponse.redirect(new URL(withSharedReturn('/sign-up',pathname),request.url)));
   }
-  if (!userId && PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
+  const personPath=pathname.match(/^\/people\/([^/]+)(?:\/([^/]+))?\/?$/);
+  const publicPersonPath=Boolean(personPath&&!personPath[2]);
+  if (!userId && !publicPersonPath && PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
     const welcome=new URL(withSharedReturn("/welcome",pathname),request.url);
     if(isLocale(publicLocale))welcome.searchParams.set('lang',publicLocale);
     return session.apply(NextResponse.redirect(welcome));
@@ -155,8 +157,7 @@ export async function middleware(request: NextRequest) {
   // the existing screen without throwing beneath a streaming boundary.
   // Resolve people before the layout can stream a successful HTTP status.
   // The page still reads its projection; no handle alias or redirect is added.
-  const personPath=pathname.match(/^\/people\/([^/]+)(?:\/[^/]+)?\/?$/);
-  if(userId&&personPath){
+  if(personPath&&(userId||publicPersonPath)){
     // The lookup has one bounded deadline; local screen rendering needs no fetch.
     const personBudget=abortSignals.scope([],8000);
     const personFailure=(status:404|503)=>personStatusResponse(request,status,session.apply);
@@ -164,7 +165,8 @@ export async function middleware(request: NextRequest) {
       let handle:string;
       try{handle=decodeURIComponent(personPath[1]);}catch{return await personFailure(404);}
       try{
-        const {data,error}=await supabase.rpc('social_person',{p_handle:handle}).abortSignal(personBudget.signal);
+        const joined=Boolean(userId&&claimsData?.claims?.is_anonymous!==true);
+        const {data,error}=await supabase.rpc(joined?'social_person':'read_public_profile_person',{p_handle:handle}).abortSignal(personBudget.signal);
         if(error||!Array.isArray(data)||data.length>1||data.some(person=>!person||typeof person.handle!=='string'))throw Error('Invalid person response');
         if(data.length===0)return await personFailure(404);
         session.response.headers.set('Cache-Control','private, no-store');
