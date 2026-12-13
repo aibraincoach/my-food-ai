@@ -85,7 +85,7 @@ function reportSavedCopyFailure(stage:CopyStage,started:number,reason:unknown,st
  const cause = root?.cause as typeof root;
  const detail = cause?.cause as typeof root;
  const code = [root?.code,cause?.code,detail?.code].find(value=>typeof value==='string'&&copyDiagnosticCodes.has(value));
- const upstreamStatus = status ?? (typeof cause?.status==='number'?cause.status:root?.status);
+ const upstreamStatus = status ?? (reason instanceof CopyOperationError ? cause?.status : root?.status ?? cause?.status);
  console.error('Saved meal copy failed', {
   stage, elapsedMs:Math.max(0,Math.round(performance.now()-started)), status:503,
   category: code ?? ([root?.name,cause?.name].some(name=>name==='AbortError'||name==='TimeoutError')?'aborted':'unknown'),
@@ -102,7 +102,7 @@ export async function logMeal(db:SupabaseClient,admin:SupabaseClient,id:string,e
   const started=performance.now();
   const snapshot=await admin.from('saved_meals').select('drinks').eq('id',id).eq('user_id',userId).maybeSingle();
   if(snapshot.error||!snapshot.data||!Array.isArray(snapshot.data.drinks)){
-   reportSavedCopyFailure('snapshot',started,snapshot.error,snapshot.status);
+   if(snapshot.error||snapshot.data)reportSavedCopyFailure('snapshot',started,snapshot.error,snapshot.status);
    throw new CaptureFailureError({code:'route_6798c08ac231'});
   }
   sheets=snapshot.data.drinks.filter((row:{source?:unknown})=>row?.source==='sheet');
