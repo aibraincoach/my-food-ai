@@ -47,7 +47,8 @@ export type MealOutcome = {ids: string[]; threw: boolean; verdicts: string[]; fa
 export const BACKFILL_MAX_UNKNOWN_PER_CHUNK = 2;
 
 /** Fold one chunk into the run. Failed photos are skipped for the rest of this
- * run and counted; three failed calls in a row stop it, as does the breaker. */
+ * run and counted; three failed calls in a row stop it, as do the breaker and
+ * more failed photos than the skip list holds. */
 export function foldBackfillChunk(before: BackfillProgress, outcomes: readonly MealOutcome[], chosen: number): BackfillProgress {
   const next: BackfillProgress = {totals:{...before.totals},consecutive_failures:before.consecutive_failures,skip:[...before.skip]};
   let unknown=0,unreadable=false;
@@ -55,8 +56,12 @@ export function foldBackfillChunk(before: BackfillProgress, outcomes: readonly M
     const failed=outcome.threw?outcome.ids:outcome.failed;
     if (failed.length) {
       next.totals.failed+=failed.length;
-      next.skip=[...next.skip,...failed].slice(-MAX_SKIPPED);
+      next.skip=[...next.skip,...failed];
       next.consecutive_failures+=1;
+      // Failures that alternate with successes never trip the three-in-a-row
+      // stop, so the skip list is bounded by stopping, never by dropping ids:
+      // a dropped id would be chosen again in the same run.
+      if (next.skip.length>MAX_SKIPPED) {next.skip=next.skip.slice(-MAX_SKIPPED);next.stopped='too_many_failed_photos';return next;}
     } else next.consecutive_failures=0;
     if (!outcome.threw) for (const verdict of outcome.verdicts) {
       next.totals.screened+=1;

@@ -124,6 +124,8 @@ begin
  if matched<>proposed then return false;end if;
  select case when p_verdict in('none','sexual','nudity','minor_sexual_or_abusive','violence','unknown')
   then p_verdict else 'unknown' end into answer;
+ -- These rules follow the row's origin, not the job's kind: a meal job that
+ -- screens a still-pending historical photo (a re-analysis) gets the same outcome.
  -- A backfill photo's first 'unknown' leaves it pending (not held) for one
  -- retry; the second holds it. Upload rows hold on the first, as before.
  -- A backfill 'none' without a valid digest is not bound to any bytes, so it

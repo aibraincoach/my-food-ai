@@ -140,3 +140,14 @@ test('a model answer reaches the breaker even when its bytes match no chosen pho
  const {answers}=await withBackfillScreening(admin,'job','post',[{media_id:'m',generation:'g',path:'u/p/0.jpg'}],async()=>{await recordScreenedPhotoInputs(['f'.repeat(64)],'not json');});
  assert.deepEqual(answers,['not json']);assert.equal(rpcs,0,'Nothing is recorded for unmatched bytes');
 });
+test('a run stops before its skip list would drop a failed photo, even when failures alternate with successes',()=>{
+ const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+ const before={...progress.emptyBackfillProgress(),skip:Array.from({length:199},(_,i)=>id(i+1))};
+ const ok={ids:[id(900)],threw:false,verdicts:['none'],failed:[],unreadable:false};
+ const fail=n=>({ids:[id(n)],threw:true,verdicts:[],failed:[],unreadable:false});
+ const at200=progress.foldBackfillChunk(before,[fail(200),ok],10);
+ assert.equal(at200.stopped,undefined);assert.equal(at200.skip.length,200);
+ const next=progress.foldBackfillChunk(at200,[ok,fail(201),ok],10);
+ assert.equal(next.stopped,'too_many_failed_photos');
+ assert.equal(next.skip.length,200);assert.equal(next.skip.includes(id(201)),true);
+});
