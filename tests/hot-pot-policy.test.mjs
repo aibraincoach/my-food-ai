@@ -64,7 +64,9 @@ test('Japanese shared-pot captions count only the stated broth or dipping sauce'
   assert.equal(excludeSharedItem('Broth',{...context,caption}),true,caption);
  }
  assert.equal(excludeSharedItem('Broth',{...context,caption:'鍋。',corrections:['汁を飲んだ']}),false);
- assert.equal(excludeSharedItem('Shabu sauce',{caption:'しゃぶしゃぶ用タレの瓶',names:['Shabu sauce']}),false);
+ for(const caption of ['しゃぶしゃぶ用タレの瓶','鍋のタレの瓶','鍋のつけだれの瓶','鍋用ポン酢の瓶']){
+  assert.equal(excludeSharedItem('Shabu sauce',{caption,names:['Shabu sauce']}),false,caption);
+ }
  assert.equal(excludeSharedItem('Udon noodles in broth',japanesePot),false);
 });
 test('thin shabu meat uses cited15g per counted slice, retaining model guess; explicit mass wins',()=>{
