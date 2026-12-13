@@ -6,7 +6,7 @@ import {foodSourceContext} from '@/lib/mext/context';
 import {scaleFoodReference} from '@/lib/mext/resolve';
 import {repairSavedCopy} from '@/lib/posts/saved-copy-repair';
 import {replayFoodBase} from '@/lib/worker/replay-food-base';
-import {freshRemovalAnalysisBase,readRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
+import {freshRemovalAnalysisBase,readRemovalAnalysisBase,removalBaseItems,type RemovalAnalysisBase} from '@/lib/worker/removal-analysis-base';
 import {resolveMatchedDrinkNutrition} from '@/lib/fdc/drink-volume-nutrition';
 import {photoDrinkVolume} from '@/lib/intake/drink-volume';
 import {itemAppName} from '@/lib/nutrition/app-name';
@@ -167,7 +167,11 @@ async function rebuildRemoved(admin:SupabaseClient,job:JobRow){
  if(foodError)throw ioError('Food photos could not be read.',foodError,foodStatus);
  const foodIds=(foodPhotos??[]).map(photo=>photo.id);
  const thread=await readWorkerComments(admin,postId);
- const freshBase=(job.payload.food_photo_removed===true||(job.payload.media_unmarked===true&&post.removal_analysis_base!=null))?await freshRemovalAnalysisBase(admin,postId,job,foodIds):null;
+ const storedBase=post.removal_analysis_base as RemovalAnalysisBase|null;
+ const revertedPhotoAnswer=job.payload.reason==='correction_reverted'&&typeof job.payload.comment_id==='string'
+  &&Array.isArray(storedBase?.photo_answer_ids)&&storedBase.photo_answer_ids.includes(job.payload.comment_id);
+ const freshBase=(job.payload.food_photo_removed===true||(job.payload.media_unmarked===true&&storedBase!=null)||revertedPhotoAnswer)
+  ?await freshRemovalAnalysisBase(admin,postId,job,foodIds):null;
  const baseRows=freshBase??readRemovalAnalysisBase(post.removal_analysis_base,foodIds);
  let items:import('@/lib/nutrition/totals').CurrentItem[];
  if(baseRows){items=removalBaseItems(baseRows);}
@@ -188,7 +192,7 @@ async function rebuildRemoved(admin:SupabaseClient,job:JobRow){
  const comments=thread.filter(row=>row.author==='user'&&!row.reverted_at);
  const {data:photos,error:photoError,status:photoStatus}=await photosInAttachmentScope(admin.from('post_media').select('id,storage_path').eq('post_id',postId).eq('kind','photo').eq('not_eaten',true).eq('attachment_analysis_failed',false)).order('position').order('id');
  if(photoError)throw ioError('Leftovers photos could not be read.',photoError,photoStatus);
- const replayed=await replayFoodBase(admin,postId,items,comments,photos??[],post.user_id);
+ const replayed=await replayFoodBase(admin,postId,items,comments.filter(comment=>!baseRows?.photo_answer_ids?.includes(comment.id)),photos??[],post.user_id);
  const rows=replayed.rows;items=replayed.items;
  const labels=approximationLabels(items);
  const summary=mealSummaryMessage(sumNutrition(items),labels,items.map(item=>({name:item.name,sourceRef:item.source_ref})));

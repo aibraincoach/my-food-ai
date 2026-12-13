@@ -17,7 +17,7 @@ export const foodForPhoto = id => ({
   name:id,portion_text:'1 g',portion_grams:1,box:null,mask_path:null,nutrition,
 });
 
-export function photoCheckpointHarness(photos,initial) {
+export function photoCheckpointHarness(photos,initial,{askAbout}={}) {
   const seen = new Set(initial.food_photo_ids);
   let now = 0;
   const deps = {
@@ -26,12 +26,15 @@ export function photoCheckpointHarness(photos,initial) {
     './jobs/correct': {
       replayCorrection: async (_db, _post, items, _pending, _history, _added, _rebuild, _single, batch) => {
         assert.ok(batch.length <= 8);
+        now += 30_000;
+        if (now >= traceContext.getStore().deadlineAt) throw new DOMException('Worker deadline', 'TimeoutError');
+        if(askAbout&&batch.includes(askAbout)&&!_pending.length){
+          return{result:{needs_input:{question:'What is in this batch?',short:'Clarify',options:[]}},rows:[]};
+        }
         for (const photo of batch) {
           assert.ok(!seen.has(photo), photo + ' would be analyzed twice');
           seen.add(photo);
         }
-        now += 30_000;
-        if (now >= traceContext.getStore().deadlineAt) throw new DOMException('Worker deadline', 'TimeoutError');
         return {result:{needs_input:null}, rows:[
           ...items.map(item=>({...item,nutrition})),
           ...batch.map(foodForPhoto),
@@ -45,6 +48,14 @@ export function photoCheckpointHarness(photos,initial) {
   });
   return {
     seen,
+    append(db,postId,job){
+      return traceContext.run({postId,deadlineAt:now+270_000}, () =>
+        exports.appendRemovalBasePhotos(db,postId,initial,photos,photos.slice(8),job));
+    },
+    answer(db,postId,job,question){
+      return traceContext.run({postId,deadlineAt:now+270_000}, () =>
+        exports.answerRemovalBaseQuestion(db,postId,job,question));
+    },
     async run(db,postId,claim,requeue) {
       const elapsedByAttempt=[];
       let result;

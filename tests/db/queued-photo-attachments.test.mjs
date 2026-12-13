@@ -469,3 +469,93 @@ for (const providerRecovers of [false, true]) {
     `);
   });
 }
+
+test('a completed photo batch survives terminal question custody and its owner reply',()=>{
+ const {owner,posts,sql}=fixture();
+ const meal=posts.processing;
+ run(`
+   ${sql}
+   do $proof$
+   declare
+     original uuid;
+     completed_photo uuid;
+     questioned uuid;
+     original_item uuid;
+     question_job public.jobs;
+     answer_job public.jobs;
+     reply public.post_comments;
+     second_reply public.post_comments;
+     progress jsonb;
+     initial jsonb;
+     final_base jsonb;
+     final_rows jsonb;
+     original_row jsonb := '{"name":"Rice","portion_grams":1,"nutrition":{"calories":1}}';
+     completed_row jsonb := '{"name":"Bread","portion_grams":2,"nutrition":{"calories":2}}';
+     answered_row jsonb := '{"name":"Soup","portion_grams":3,"nutrition":{"calories":3}}';
+     question jsonb := '{"question":"Which soup?","short":"Clarification needed","options":[]}';
+     summary jsonb := '{"code":"mealSummary","values":{"kind":"consumed","totals":{"calories":6,"protein_g":0,"carbs_g":0,"fat_g":0},"approximations":[],"unavailable":[]}}';
+   begin
+     insert into public.post_media(post_id,storage_path,kind,position)
+       values('${meal}','${owner}/${meal}/0.jpg','photo',0) returning id into original;
+     insert into public.post_media(post_id,storage_path,kind,position)
+       values('${meal}','${owner}/${meal}/1.jpg','photo',1) returning id into completed_photo;
+     insert into public.post_media(post_id,storage_path,kind,position)
+       values('${meal}','${owner}/${meal}/2.jpg','photo',2) returning id into questioned;
+     insert into public.post_items(post_id,name,portion_grams,source)
+       values('${meal}','Rice',1,'model') returning id into original_item;
+     insert into public.item_nutrition(post_item_id,calories) values(original_item,1);
+     initial:=jsonb_build_object('food_photo_ids',array[original],'rows',jsonb_build_array(original_row));
+     progress:=jsonb_build_object('food_photo_ids',array[original,completed_photo],
+       'rows',jsonb_build_array(original_row,completed_row));
+     update public.posts set analysis_initialized_at=clock_timestamp(),removal_analysis_base=initial where id='${meal}';
+     insert into public.jobs(post_id,kind,status,priority,payload)
+       values('${meal}','correct','queued',-30000,jsonb_build_object('attachment_position',2,
+         'attachment_photo_id',questioned,'added_media_id',questioned,'photo_added',true,'correction_from_sequence',0));
+     question_job:=public.claim_post_job(clock_timestamp(),true);
+     if question_job.post_id is distinct from '${meal}'::uuid then raise exception 'Claimed the wrong attachment'; end if;
+     if not public.save_food_photo_checkpoint(question_job.id,question_job.started_at,jsonb_build_object(
+       'scope',repeat('a',64),'next',1,'base',progress)) then raise exception 'Completed batch did not checkpoint';end if;
+     if not public.persist_food_photo_question('${meal}',question_job.id,array[original_item],question,array[questioned],progress) then
+       raise exception 'Attachment question did not persist';
+     end if;
+     update public.jobs set status='finished' where id=question_job.id;
+     if not exists(select 1 from public.posts where id='${meal}' and status='needs_input' and removal_analysis_base=initial)
+       or (select count(*) from public.current_post_items where post_id='${meal}')<>1 then
+       raise exception 'Question published a partial revision';
+     end if;
+     if not exists(select 1 from public.jobs where id=question_job.id and payload->'question_food_base'=progress
+          and not(payload ? 'food_photo_checkpoint')) then
+       raise exception 'Provisional batch lost its question custody on completion';
+     end if;
+
+     reply:=public.append_post_comment('${meal}','${owner}','It was vegetable soup.');
+     answer_job:=public.claim_post_job(clock_timestamp(),true);
+     if answer_job.post_id is distinct from '${meal}'::uuid then raise exception 'Claimed the wrong owner reply'; end if;
+     update public.jobs set payload=payload||jsonb_build_object('correction_from_sequence',1,
+       'correction_pending_ids',to_jsonb(array[reply.id]),'photo_question_job_id',question_job.id,'photo_question_through',reply.id)
+       where id=answer_job.id;
+     if not public.persist_food_photo_question('${meal}',answer_job.id,array[original_item],question,array[questioned],progress) then
+       raise exception 'Follow-up photo question did not retain the completed batch';
+     end if;
+     update public.jobs set status='finished' where id=answer_job.id;
+     question_job:=answer_job;
+     second_reply:=public.append_post_comment('${meal}','${owner}','A small bowl of vegetable soup.');
+     answer_job:=public.claim_post_job(clock_timestamp(),true);
+     update public.jobs set payload=payload||jsonb_build_object('correction_from_sequence',2,
+       'correction_pending_ids',to_jsonb(array[second_reply.id]),'photo_question_job_id',question_job.id,'photo_question_through',second_reply.id)
+       where id=answer_job.id;
+     final_rows:=progress->'rows'||jsonb_build_array(answered_row);
+     final_base:=jsonb_build_object('food_photo_ids',array[original,completed_photo,questioned],
+       'rows',final_rows,'photo_answer_ids',array[reply.id,second_reply.id]);
+     if not public.persist_food_photo_correction('${meal}',answer_job.id,array[original_item],final_rows,summary,final_base,array[reply.id,second_reply.id],'{}') then
+       raise exception 'Photo answer did not publish all batches';
+     end if;
+     perform public.mark_post_ready('${meal}',answer_job.id);
+     if not exists(select 1 from public.posts where id='${meal}' and status='ready' and needs_input is null and removal_analysis_base=final_base)
+       or (select sum(n.calories) from public.current_post_items i join public.item_nutrition n on n.post_item_id=i.id
+         where i.post_id='${meal}') is distinct from 6::numeric then
+       raise exception 'Final meal lost original, completed, or answered food';
+     end if;
+   end $proof$;
+ `);
+});

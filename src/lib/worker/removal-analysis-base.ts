@@ -16,9 +16,21 @@ import type {JobRow} from '@/lib/queue/claim';
 import {traceContext} from '@/lib/trace/context';
 import {NUTRITION_PERSIST_MS} from '@/lib/worker/budget';
 export type RemovalBaseRow=Pick<CurrentItem,'name'|'portion_text'|'portion_grams'|'box'|'mask_path'> & {nutrition:NutritionLike & {micronutrients:StoredNutrient[];source_ref:string|null;food_category?:string|null;resolution?:NutritionResolution|null;name_ja?:string|null;record_description?:string|null;record_data_type?:string|null}};
-export type RemovalAnalysisBase={food_photo_ids:string[];rows:RemovalBaseRow[];identification?:{model:string|null;host:string|null;openFailed:boolean;isLabel:boolean}};
+export type RemovalAnalysisBase={food_photo_ids:string[];rows:RemovalBaseRow[];photo_answer_ids?:string[];identification?:{model:string|null;host:string|null;openFailed:boolean;isLabel:boolean}};
 type FoodBatchJob=Pick<JobRow,'id'|'started_at'|'payload'>;
 type FoodBatchCheckpoint={scope:string;next:number;maxBatchMs:number;base:RemovalAnalysisBase};
+type FoodBatchResult={base:RemovalAnalysisBase;question:null}|{base:null;question:NeedsInput;questionPhotoIds:string[];questionBase:RemovalAnalysisBase};
+type MealComments=Parameters<typeof import('./jobs/correct').replayCorrection>[3];
+
+function rowsFromBatch(rows:Awaited<ReturnType<typeof import('./jobs/correct').replayCorrection>>['rows']):RemovalBaseRow[]{
+ return rows.map(row=>{
+  const {post_item_id:_internalId,...nutrition}=requireStoredNutrition({
+   ...row.nutrition,post_item_id:'',micronutrients:row.nutrition.micronutrients as StoredNutrient[],
+  });
+  return {name:row.name,portion_text:row.portion_text,portion_grams:row.portion_grams,
+   box:row.box,mask_path:row.mask_path,nutrition};
+ });
+}
 
 function batchScope(inputs:unknown[]):string {
  return createHash('sha256').update(JSON.stringify(inputs)).digest('hex');
@@ -47,6 +59,9 @@ export function readRemovalAnalysisBase(value:unknown,foodIds:string[]):RemovalA
  if(value==null)return null;
  const base=value as Partial<RemovalAnalysisBase>;
  if(!Array.isArray(base.food_photo_ids)||!Array.isArray(base.rows)||base.food_photo_ids.some(id=>typeof id!=='string')||base.rows.some(row=>!row||typeof row.name!=='string'||!row.nutrition||!Array.isArray(row.nutrition.micronutrients)))throw Error('Stored food analysis base is invalid.');
+ if(base.photo_answer_ids!==undefined&&(!Array.isArray(base.photo_answer_ids)||base.photo_answer_ids.some(id=>typeof id!=='string'))){
+  throw Error('Stored photo answer history is invalid.');
+ }
  if(JSON.stringify([...base.food_photo_ids].sort())!==JSON.stringify([...foodIds].sort()))throw Error('Stored food analysis base photos do not match the meal.');
  return base as RemovalAnalysisBase;
 }
@@ -95,7 +110,7 @@ async function finishRemovalBatches(admin:SupabaseClient,postId:string,job:FoodB
 export async function appendRemovalBasePhotos(
  admin:SupabaseClient,postId:string,base:RemovalAnalysisBase,foodIds:string[],extraIds:string[],job:FoodBatchJob,
  scope=batchScope(['addition',base,foodIds,extraIds]),saved=savedFoodBatch(job,scope,base.food_photo_ids,extraIds),
-):Promise<{base:RemovalAnalysisBase;question:null}|{base:null;question:NeedsInput;questionPhotoIds:string[]}>{
+):Promise<FoodBatchResult>{
  const {replayCorrection}=await import('./jobs/correct');
  let current=saved?.base??base,maxBatchMs=saved?.maxBatchMs??0;
  let completedThisRun=false;
@@ -111,22 +126,39 @@ export async function appendRemovalBasePhotos(
   const replayed=await replayCorrection(admin,postId,removalBaseItems(current),[],[],true,true,undefined,batch);
   if(replayed.result.needs_input){
    await releaseLoadedPhotos();
-   return {base:null,question:replayed.result.needs_input,questionPhotoIds:batch};
+   return {base:null,question:replayed.result.needs_input,questionPhotoIds:batch,questionBase:current};
   }
-  const rows:RemovalBaseRow[]=replayed.rows.map(row=>{
-   const {post_item_id:_internalId,...nutrition}=requireStoredNutrition({
-    ...row.nutrition,post_item_id:'',micronutrients:row.nutrition.micronutrients as StoredNutrient[],
-   });
-   return {name:row.name,portion_text:row.portion_text,portion_grams:row.portion_grams,
-    box:row.box,mask_path:row.mask_path,nutrition};
-  });
-  current={...current,rows,food_photo_ids:[...current.food_photo_ids,...batch].sort()};
+  current={...current,rows:rowsFromBatch(replayed.rows),food_photo_ids:[...current.food_photo_ids,...batch].sort()};
   maxBatchMs=Math.max(maxBatchMs,Date.now()-started);
   await saveFoodBatch(admin,job,{scope,next:offset+batch.length,maxBatchMs,base:current});
   completedThisRun=true;
   await releaseLoadedPhotos();
  }
  return {base:{...current,food_photo_ids:[...foodIds].sort()},question:null};
+}
+
+export async function answerRemovalBaseQuestion(admin:SupabaseClient,postId:string,job:FoodBatchJob,question:{
+ base:RemovalAnalysisBase; foodIds:string[]; questionPhotoIds:string[]; pending:MealComments; history:MealComments; priorAnswers:string[];
+}):Promise<FoodBatchResult>{
+ const {base,foodIds,questionPhotoIds,pending,history,priorAnswers}=question;
+ const seedIds=[...new Set([...base.food_photo_ids,...questionPhotoIds])].sort();
+ const covered=new Set(seedIds);
+ if(seedIds.some(id=>!foodIds.includes(id)))throw ioError('Photo question inputs changed.',undefined,503);
+ const remaining=foodIds.filter(id=>!covered.has(id));
+ const answerIds=[...new Set([...(base.photo_answer_ids??[]),...priorAnswers,...pending.map(row=>row.id)])];
+ const scope=batchScope(['photo answer',base,questionPhotoIds,foodIds,answerIds]);
+ const saved=savedFoodBatch(job,scope,seedIds,remaining);
+ if(saved)return appendRemovalBasePhotos(admin,postId,saved.base,foodIds,remaining,job,scope,saved);
+ const {replayCorrection}=await import('./jobs/correct');
+ const result=await replayCorrection(admin,postId,removalBaseItems(base),pending,history,true,true,undefined,questionPhotoIds);
+ if(result.result.needs_input){
+  return{base:null,question:result.result.needs_input,questionPhotoIds,questionBase:base};
+ }
+ const answered={...base,food_photo_ids:seedIds,rows:rowsFromBatch(result.rows),photo_answer_ids:answerIds};
+ const checkpoint={scope,next:0,maxBatchMs:0,base:answered};
+ await saveFoodBatch(admin,job,checkpoint);
+ await releaseLoadedPhotos();
+ return appendRemovalBasePhotos(admin,postId,answered,foodIds,remaining,job,scope,checkpoint);
 }
 
 export function removalBaseItems(base:RemovalAnalysisBase):CurrentItem[]{

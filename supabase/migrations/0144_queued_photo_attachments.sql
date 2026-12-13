@@ -281,14 +281,29 @@ revoke all on function public.photo_in_attachment_job(uuid,timestamptz) from pub
 
 -- A photo-specific question leaves the existing food base and item revision
 -- available for the next attachment or the owner's reply.
-create function public.persist_food_photo_question(p_post_id uuid,p_job_id uuid,p_expected uuid[],p_question jsonb,p_question_photo_ids uuid[]) returns boolean
+create function public.persist_food_photo_question(p_post_id uuid,p_job_id uuid,p_expected uuid[],p_question jsonb,
+ p_question_photo_ids uuid[],p_progress jsonb default null) returns boolean
 language plpgsql security definer set search_path=public,pg_temp as $$
-declare job public.jobs; sequence bigint; actual uuid[]; applied uuid[]; reply_pending boolean;
+declare job public.jobs; parent public.jobs; sequence bigint; actual uuid[]; applied uuid[]; reply_pending boolean;
+ consumed uuid[]:='{}'; progress_ids uuid[]; through uuid; prior_answers jsonb:='[]';
 begin
  perform 1 from public.posts where id=p_post_id for update;
  if not found or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Photo question no longer owns meal' using errcode='PT409';end if;
  select * into job from public.jobs where id=p_job_id and post_id=p_post_id and status='running' and kind='correct' for update;
- if not found or job.payload->>'photo_added' is distinct from 'true'
+ if not found then raise exception 'Photo question requires a claimed correction' using errcode='PT409';end if;
+ through:=(job.payload->>'photo_question_through')::uuid;
+ if through is not null then
+  select * into parent from public.jobs where id=(job.payload->>'photo_question_job_id')::uuid and post_id=p_post_id
+    and payload->>'correction_sequence'=job.payload->>'correction_from_sequence'
+    and payload->>'correction_applied'='true' and payload->>'needs_input_question'='true'
+    and jsonb_typeof(payload->'question_food_base')='object';
+  if not found then raise exception 'Photo question history changed' using errcode='PT409';end if;
+  prior_answers:=coalesce(parent.payload->'photo_question_answer_ids','[]'::jsonb);
+  select coalesce(array_agg(value::uuid),'{}') into consumed from jsonb_array_elements_text(job.payload->'correction_pending_ids');
+  if not(through=any(consumed)) or exists(select 1 from unnest(consumed) pending(id) where not exists(
+    select 1 from public.post_comments c where c.id=pending.id and c.post_id=p_post_id and c.author='user' and c.reverted_at is null
+  )) then raise exception 'Photo answer messages changed' using errcode='PT409';end if;
+ elsif job.payload->>'photo_added' is distinct from 'true'
   or not exists(select 1 from public.post_media where post_id=p_post_id and kind='photo' and not not_eaten
     and not attachment_analysis_failed and id=(job.payload->>'added_media_id')::uuid
     and public.photo_in_attachment_job(p_job_id,attachment_added_at)) then
@@ -303,6 +318,15 @@ begin
     and kind='photo' and not not_eaten and not attachment_analysis_failed
     and public.photo_in_attachment_job(p_job_id,attachment_added_at)
  ) then raise exception 'Photo question inputs changed' using errcode='PT409';end if;
+ if p_progress is not null then
+  if jsonb_typeof(p_progress->'food_photo_ids') is distinct from 'array' or jsonb_typeof(p_progress->'rows') is distinct from 'array' then
+   raise exception 'Invalid provisional food analysis' using errcode='22023';end if;
+  select coalesce(array_agg(value::uuid),'{}') into progress_ids from jsonb_array_elements_text(p_progress->'food_photo_ids');
+  if progress_ids && p_question_photo_ids or cardinality(progress_ids) is distinct from (
+   select count(*)::integer from public.post_media where post_id=p_post_id and id=any(progress_ids)
+    and kind='photo' and not not_eaten and not attachment_analysis_failed and public.photo_in_attachment_job(p_job_id,attachment_added_at)
+  ) then raise exception 'Provisional photo inputs changed' using errcode='PT409';end if;
+ end if;
  select coalesce(max((payload->>'correction_sequence')::bigint),0) into sequence from public.jobs
  where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true';
  if (job.payload->>'correction_from_sequence')::bigint is distinct from sequence then raise exception 'Correction progress changed' using errcode='PT409';end if;
@@ -313,12 +337,14 @@ begin
  select coalesce(array_agg(distinct value::uuid),array[]::uuid[]) into applied
  from public.jobs j cross join lateral jsonb_array_elements_text(coalesce(j.payload->'correction_pending_ids','[]'))
  where j.post_id=p_post_id and j.kind='correct' and j.payload->>'correction_applied'='true';
+ if consumed&&applied then raise exception 'Photo answer was already applied' using errcode='PT409';end if;
  select exists(select 1 from public.post_comments where post_id=p_post_id and author='user'
-  and reverted_at is null and not(id=any(applied))) into reply_pending;
+  and reverted_at is null and not(id=any(applied||consumed))) into reply_pending;
  insert into public.post_comments(post_id,author,body) values(p_post_id,'model',p_question->>'question');
  update public.jobs set payload=payload||jsonb_build_object('correction_applied',true,
-  'needs_input_question',true,'correction_sequence',sequence+1,'correction_pending_ids','[]'::jsonb,
-  'question_photo_ids',to_jsonb(p_question_photo_ids)) where id=p_job_id;
+  'needs_input_question',true,'correction_sequence',sequence+1,'correction_pending_ids',to_jsonb(consumed),
+  'question_photo_ids',to_jsonb(p_question_photo_ids),'question_food_base',p_progress,
+  'photo_question_answer_ids',prior_answers||to_jsonb(consumed)) where id=p_job_id;
  if reply_pending then
   insert into public.jobs(post_id,kind,priority,status)
   select p_post_id,'correct',100,'queued' where not exists(select 1 from public.jobs where post_id=p_post_id and kind='correct' and status='queued');
@@ -327,17 +353,25 @@ begin
   needs_input=p_question,fail_reason=null where id=p_post_id;
  return not reply_pending;
 end $$;
-revoke all on function public.persist_food_photo_question(uuid,uuid,uuid[],jsonb,uuid[]) from public,anon,authenticated,service_role;
-grant execute on function public.persist_food_photo_question(uuid,uuid,uuid[],jsonb,uuid[]) to service_role;
+revoke all on function public.persist_food_photo_question(uuid,uuid,uuid[],jsonb,uuid[],jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.persist_food_photo_question(uuid,uuid,uuid[],jsonb,uuid[],jsonb) to service_role;
 
 create or replace function public.persist_food_photo_correction(p_post_id uuid,p_job_id uuid,p_expected uuid[],p_items jsonb,p_message jsonb,p_base jsonb,p_comments uuid[],p_photos uuid[]) returns boolean
 language plpgsql security definer set search_path=public,pg_temp as $$
-declare stored jsonb; job public.jobs; actual uuid[]; proposed uuid[]; changed boolean; row jsonb; fresh uuid; assigned uuid[]:='{}';
+declare stored jsonb; job public.jobs; actual uuid[]; proposed uuid[]; changed boolean; row jsonb; fresh uuid; assigned uuid[]:='{}'; through uuid;
 begin
  select removal_analysis_base into stored from public.posts where id=p_post_id for update;
  if not found or stored is null or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Food addition no longer owns meal or base' using errcode='PT409';end if;
  select * into job from public.jobs where id=p_job_id and post_id=p_post_id and status='running' and kind='correct' for update;
- if not found or job.payload->>'photo_added' is distinct from 'true' or not exists(
+ if not found then raise exception 'Food correction job missing' using errcode='PT409';end if;
+ through:=(job.payload->>'photo_question_through')::uuid;
+ if through is not null then
+  if not exists(select 1 from public.jobs parent where parent.id=(job.payload->>'photo_question_job_id')::uuid
+    and parent.post_id=p_post_id and parent.payload->>'correction_applied'='true' and parent.payload->>'needs_input_question'='true'
+    and parent.payload->>'correction_sequence'=job.payload->>'correction_from_sequence'
+    and jsonb_typeof(parent.payload->'question_food_base')='object') then
+   raise exception 'Photo question history changed' using errcode='PT409';end if;
+ elsif job.payload->>'photo_added' is distinct from 'true' or not exists(
   select 1 from public.post_media where id=(job.payload->>'added_media_id')::uuid and post_id=p_post_id
     and kind='photo' and not not_eaten and not attachment_analysis_failed
     and public.photo_in_attachment_job(p_job_id,attachment_added_at)
@@ -353,7 +387,11 @@ begin
   and not attachment_analysis_failed and public.photo_in_attachment_job(p_job_id,attachment_added_at);
  if actual is distinct from p_photos then raise exception 'Leftovers changed during addition' using errcode='PT409';end if;
  -- Its correction sequence and pending-id checks remain the existing writer's.
- changed:=public.persist_photo_correction(p_post_id,p_job_id,p_expected,p_items,p_message,null::jsonb);
+ if through is null then
+  changed:=public.persist_photo_correction(p_post_id,p_job_id,p_expected,p_items,p_message,null::jsonb);
+ else
+  changed:=public.persist_correction(p_post_id,p_job_id,p_expected,through,p_items,p_message);
+ end if;
  if changed then
   -- The unchanged photo writer carries prior leftovers through supersedes, but
   -- a fresh replay can also assign leftovers to a newly named food. Match each
@@ -382,7 +420,8 @@ begin
    assigned:=array_append(assigned,fresh);
   end loop;
   perform set_config('mfa.reset_leftovers','off',true);
-  update public.posts set removal_analysis_base=p_base where id=p_post_id;
+  update public.posts set removal_analysis_base=p_base,
+    needs_input=case when through is null then needs_input else null end where id=p_post_id;
  end if;
  return changed;
 end $$;
@@ -399,7 +438,10 @@ begin
  select coalesce(array_agg(id order by id),'{}') into actual from public.post_media where post_id=p_post_id and kind='photo' and not not_eaten
   and not attachment_analysis_failed and public.photo_in_attachment_job(p_job_id,attachment_added_at);
  if p_base is not null then
-  if not exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and status='running' and kind='recompute' and (payload->>'food_photo_removed'='true' or (payload->>'media_unmarked'='true' and stored is not null))) then raise exception 'New food analysis requires food removal' using errcode='42501';end if;
+  if not exists(select 1 from public.jobs where id=p_job_id and post_id=p_post_id and status='running' and kind='recompute'
+    and (payload->>'food_photo_removed'='true' or (payload->>'media_unmarked'='true' and stored is not null)
+      or (payload->>'reason'='correction_reverted' and (stored->'photo_answer_ids') ? (payload->>'comment_id')))
+  ) then raise exception 'New food analysis requires photo removal or a reverted photo answer' using errcode='42501';end if;
   if jsonb_typeof(p_base->'rows') is distinct from 'array' or jsonb_typeof(p_base->'food_photo_ids') is distinct from 'array' then raise exception 'Invalid food analysis base' using errcode='22023';end if;
   identification:=p_base->'identification';
   if jsonb_typeof(identification) is distinct from 'object'

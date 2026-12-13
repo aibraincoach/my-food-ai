@@ -6,7 +6,7 @@ import {storedRecordMetadata} from '@/lib/fdc/record-metadata';
 import {createMealReferenceMatcher} from '@/lib/mext/meal-match';
 import {foodSourceContext,readJapaneseName,withJapaneseNames,japaneseRetrievalInstruction} from '@/lib/mext/context';
 import {scaleFoodReference} from '@/lib/mext/resolve';
-import {appendRemovalBasePhotos,readRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
+import {answerRemovalBaseQuestion,appendRemovalBasePhotos,readRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
 import {replayFoodBase} from '@/lib/worker/replay-food-base';
 import {resolveMatchedDrinkNutrition} from '@/lib/fdc/drink-volume-nutrition';
 import {photoDrinkVolume as drinkVolume,retainedDrinkVolume} from '@/lib/intake/drink-volume';
@@ -92,10 +92,12 @@ const correct:JobHandler=async(admin,job)=>{
  try{window=correctionWindow(thread??[],completed??[]);const reverted=new Set(thread.filter(comment=>comment.reverted_at).map(comment=>comment.id));window.pending=window.pending.filter(comment=>!reverted.has(comment.id));window.history=window.history.filter(comment=>!reverted.has(comment.id));}catch{throw ioError('correction: Correction history changed while loading.',undefined,503);}
  const latest=window.pending.at(-1);
  const photoAdded=payload.photo_added===true&&payload.photo_in_initial_recovery!==true;
- const priorQuestion=latest&&!photoAdded?completed.find(entry=>
-  entry.payload.correction_sequence===window.sequence&&entry.payload.needs_input_question===true):undefined;
+ const priorQuestion=completed.find(entry=>
+  entry.payload.correction_sequence===window.sequence&&entry.payload.needs_input_question===true);
  const questionPhotoIds=priorQuestion?.payload.question_photo_ids;
- const replyPhotos=Array.isArray(questionPhotoIds)?questionPhotoIds.filter((id):id is string=>typeof id==='string'):undefined;
+ const replyPhotos=latest&&!photoAdded&&Array.isArray(questionPhotoIds)?questionPhotoIds.filter((id):id is string=>typeof id==='string'):undefined;
+ const questionBase=priorQuestion?.payload.question_food_base as {food_photo_ids?:string[]}|undefined;
+ const answeringPhotoQuestion=Boolean(latest&&replyPhotos?.length&&questionBase);
  if(!latest&&!photoAdded){
   const {data:completed,error,status}=await admin.rpc('complete_empty_correction',{p_post_id:job.post_id,p_job_id:job.id});
   if(error)throw ioError('Correction completion could not be saved.',error,status);
@@ -105,10 +107,11 @@ const correct:JobHandler=async(admin,job)=>{
  const {data:prepared,error:prepareError,status:prepareStatus}=await admin.from('jobs').update({payload:{
   ...payload,correction_from_sequence:window.sequence,correction_pending_ids:window.pending.map(comment=>comment.id),
   ...(replyPhotos?{question_photo_ids:replyPhotos}:{}),
+  ...(answeringPhotoQuestion?{photo_question_job_id:priorQuestion!.id,photo_question_through:latest!.id}:{}),
  }}).eq('id',job.id).eq('status','running').select('id').maybeSingle();
  if(prepareError)throw ioError('Correction snapshot could not be saved.',prepareError,prepareStatus);
  if(!prepared)throw ioError('correction: Correction snapshot could not be saved.',undefined,503);
- if(photoAdded){
+ if(photoAdded||answeringPhotoQuestion){
   const {data:post,error:baseError,status:baseStatus}=await admin.from('posts').select('user_id,removal_analysis_base').eq('id',job.post_id).single();
   if(baseError)throw ioError('Food analysis base could not be read.',baseError,baseStatus);
   if(post.removal_analysis_base!=null){
@@ -116,17 +119,22 @@ const correct:JobHandler=async(admin,job)=>{
    if(foodError)throw ioError('Added food photos could not be read.',foodError,foodStatus);
    const foodIds=(food??[]).map(photo=>photo.id);
    const added=job.payload.added_media_id;
-   if(typeof added!=='string'||!foodIds.includes(added))throw Error('Added photo is missing from the meal snapshot.');
-   const storedIds=(post.removal_analysis_base as {food_photo_ids?:string[]}).food_photo_ids??[];
-   const previous=readRemovalAnalysisBase(post.removal_analysis_base,storedIds);
+   if(photoAdded&&(typeof added!=='string'||!foodIds.includes(added)))throw Error('Added photo is missing from the meal snapshot.');
+   const stored=questionBase??post.removal_analysis_base;
+   const storedIds=(stored as {food_photo_ids?:string[]}).food_photo_ids??[];
+   const previous=readRemovalAnalysisBase(stored,storedIds);
    if(!previous||previous.food_photo_ids.some(id=>!foodIds.includes(id)))throw Error('Stored food base no longer matches the meal.');
    const knownFoodIds=new Set(previous.food_photo_ids);
-   const appended=await appendRemovalBasePhotos(admin,job.post_id,previous,foodIds,foodIds.filter(id=>!knownFoodIds.has(id)),job);
+   const priorAnswers=priorQuestion?.payload.photo_question_answer_ids;
+   const appended=answeringPhotoQuestion
+    ?await answerRemovalBaseQuestion(admin,job.post_id,job,{base:previous,foodIds,questionPhotoIds:replyPhotos!,pending:window.pending,history:window.history,
+      priorAnswers:Array.isArray(priorAnswers)?priorAnswers.filter((id):id is string=>typeof id==='string'):[]})
+    :await appendRemovalBasePhotos(admin,job.post_id,previous,foodIds,foodIds.filter(id=>!knownFoodIds.has(id)),job);
    if(appended.question){
     await flushJobTraces(admin);
     const {data,error,status}=await admin.rpc('persist_food_photo_question',{
      p_post_id:job.post_id,p_job_id:job.id,p_expected:items.map(item=>item.id),
-     p_question:appended.question,p_question_photo_ids:appended.questionPhotoIds,
+     p_question:appended.question,p_question_photo_ids:appended.questionPhotoIds,p_progress:appended.questionBase,
     });
     if(error)throw ioError('Added photo question could not be saved.',error,status);
     if(data)await sendPostPush(admin,job.post_id,appended.question.question);
@@ -136,7 +144,7 @@ const correct:JobHandler=async(admin,job)=>{
    const comments=thread.filter(comment=>comment.author==='user'&&!comment.reverted_at);
    const {data:photos,error:photoError,status:photoStatus}=await photosInAttachmentScope(admin.from('post_media').select('id,storage_path').eq('post_id',job.post_id).eq('kind','photo').eq('not_eaten',true).eq('attachment_analysis_failed',false)).order('position').order('id');
    if(photoError)throw ioError('Leftovers photos could not be read.',photoError,photoStatus);
-   const replayed=await replayFoodBase(admin,job.post_id,removalBaseItems(base),comments,photos??[],post.user_id);
+   const replayed=await replayFoodBase(admin,job.post_id,removalBaseItems(base),comments.filter(comment=>!base.photo_answer_ids?.includes(comment.id)),photos??[],post.user_id);
    const totals=sumNutrition(replayed.items),labels=approximationLabels(replayed.items);
    const reply=mealSummaryMessage(totals,labels,replayed.items.map(item=>({name:item.name,sourceRef:item.source_ref})));
    await flushJobTraces(admin);
