@@ -44,9 +44,12 @@ test('ordinary follow actions keep their actors and unfollow suppresses later au
  let sql=f.sql+check(issue(f,token)+"='issued'",'Issue failed');
  sql+=request()+action(f.viewer,owner,'cancel')+request()+action(f.owner,viewer,'decline');
  sql+=request()+action(f.owner,viewer,'approve')+action(f.owner,viewer,'remove');
- sql+=request()+action(f.owner,viewer,'approve')+action(f.viewer,owner,'unfollow');
- sql+=check(capture(f.viewer,token)+"='captured'",'Unfollowed viewer attribution failed');
- sql+=check(`not exists(select 1 from public.follows where follower_id='${f.viewer}' and followee_id='${f.owner}')`,'Link silently followed again');
- sql+=check(`exists(select 1 from public.share_follow_opt_outs where follower_id='${f.viewer}' and followee_id='${f.owner}')`,'Opt-out missing');
+ sql+=check(capture(f.other,token)+"='captured'",'Fresh recipient did not follow');
+ sql+=action(f.other,owner,'unfollow');
+ const later=digest(f.post+'later');
+ sql+=check(issue(f,later)+"='issued'",'New share token not issued');
+ sql+=check(capture(f.other,later)+"='already'",'Unfollowed viewer repeat capture failed');
+ sql+=check(`not exists(select 1 from public.follows where follower_id='${f.other}' and followee_id='${f.owner}')`,'Link silently followed again');
+ sql+=check(`exists(select 1 from public.share_follow_opt_outs where follower_id='${f.other}' and followee_id='${f.owner}')`,'Unfollow opt-out missing');
  run(sql);
 });
