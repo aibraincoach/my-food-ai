@@ -19,6 +19,7 @@ for(const dual of [false,true])test(`upload publishes only384/96 and size metada
  const source=await sharp({create:{width:1024,height:768,channels:3,background:'#2468ab'}}).jpeg().toBuffer(),form=new FormData();form.set('photo',new Blob([source]),'avatar.jpg');
  const response=await route.POST(new Request('https://app.test/api/profile/avatar',{method:'POST',body:form}));assert.equal(response.status,200);const {avatar_media_id:id}=await response.json();
  assert.deepEqual(writes.map(row=>row.path),avatar.AVATAR_VARIANTS.map(size=>avatar.avatarStoragePath(owner,id,size)));
+ assert.ok(writes.every(row=>row.options.upsert===false),'fresh avatar paths use create-only writes');
  for(let i=0;i<2;i++){const meta=await sharp(writes[i].body).metadata();assert.equal(meta.width,avatar.AVATAR_VARIANTS[i]);assert.equal(meta.height,avatar.AVATAR_VARIANTS[i]);assert.equal(meta.format,'webp');}
  assert.deepEqual(events.slice(0,2),['put','put']);assert.equal(events.length,3);
  assert.equal(dual?events[2].rpc.p_large_px:events[2].update.avatar_large_px,384);
