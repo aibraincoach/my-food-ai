@@ -2,7 +2,7 @@ import {adminHttpRequestUrl,ADMIN_STATIC_PREFETCH_HEADERS,adminPersonNavigationH
 import {hasPrivatePersonFact} from './fixtures/admin-http-response-facts.mjs';
 import {withAdminHttpCleanup,adminHttpCleanupSql} from './fixtures/admin-content-http-cleanup.mjs';
 // AUTHORED UNRUN: real local app + GoTrue password sessions, no model/provider.
-import test from'node:test';import assert from'node:assert/strict';import{randomUUID}from'node:crypto';import{spawnSync}from'node:child_process';import{createClient}from'@supabase/supabase-js';import{createServerClient}from'@supabase/ssr';import{abortSignals}from'../src/lib/cancellation.ts';
+import test from'node:test';import assert from'node:assert/strict';import{randomUUID,createHash}from'node:crypto';import{spawnSync}from'node:child_process';import{createClient}from'@supabase/supabase-js';import{createServerClient}from'@supabase/ssr';import{abortSignals}from'../src/lib/cancellation.ts';
 test('actual local owner/admin/user sessions, HTTP/RSC denial, grant/remove next-request effects and audit fail-closed',{timeout:120000},async()=>{
  assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');for(const key of['APP_URL','NEXT_PUBLIC_SUPABASE_URL','TEST_SQL_DATABASE_URL'])assert.ok(process.env[key]&&['127.0.0.1','localhost','[::1]'].includes(new URL(process.env[key]).hostname),'Explicit owned loopback stack required');
  const base=process.env.APP_URL,store=process.env.NEXT_PUBLIC_SUPABASE_URL,scope=abortSignals.scope([],90000),secret=process.env.SUPABASE_SECRET_KEY,anon=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -20,6 +20,10 @@ test('actual local owner/admin/user sessions, HTTP/RSC denial, grant/remove next
   const made=await service.auth.admin.createUser({email,password,email_confirm:true});assert.ifError(made.error);third={id:made.data.user.id};const added=await service.from('profiles').insert({id:third.id,handle:'admin1369_'+nonce,role:'admin'});assert.ifError(added.error);third=await login(email,password);
   sql(`update public.profiles set role=case when id='${first.id}'then 'owner'else 'user'end where id in('${first.id}','${second.id}');insert into public.posts(id,user_id,caption,status,visibility)values('${post}','${second.id}','${marker}','ready','only_me');`);
   const photo=await service.storage.from('media').upload(object,png,{contentType:'image/png',upsert:false});assert.ifError(photo.error);uploaded=true;sql(`insert into public.post_media(id,post_id,storage_path,position,width,height,kind)values('${media}','${post}','${object}',0,1,1,'photo');`);
+  // This existing role/audit fixture uses a deliberately benign, byte-bound
+  // screened photo. Pending/release behavior has its own actual HTTP fixture.
+  const safeDigest=createHash('sha256').update(png).digest('hex');
+  sql(`update public.post_photo_screens set verdict='none',source_sha256='${safeDigest}',decided_at=clock_timestamp()where media_id='${media}'and post_id='${post}';`);
   const paths=['/admin','/admin/people','/admin/people/'+second.id,'/admin/people/'+second.id+'/feed','/admin/errors','/admin/access','/admin/audit','/admin/posts/'+post,'/admin/freeze-reports','/api/admin/people/'+second.id+'/meals','/api/admin/people/'+second.id+'/feed','/api/admin/meals/'+post,'/api/admin/meals/'+post+'/comments','/api/admin/reports','/api/admin/audit','/api/admin/meals/'+post+'/photos/'+media];
   for(const path of paths){await denial(await request(path,null,{headers:{'x-owner':'true','x-admin-role':'owner'}}));await denial(await request(path,second));}
   for(const headers of[{RSC:'1'},ADMIN_STATIC_PREFETCH_HEADERS])await denial(await request('/admin/people/'+second.id,second,{headers}));

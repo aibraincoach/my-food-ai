@@ -86,3 +86,16 @@ test('unknown cocktail references cap details and keep intentional spaces on one
  assert.equal(source_ref,'unavailable:unknown_cocktail:'+bounded);
  assert.equal(displayItemName({name:'raw English',source_ref},ja),bounded+'（不明なカクテル）');
 });
+
+test('new plain-name and legacy English-suffix unknown cocktails share existing localized identity',()=>{
+ const personal='謎のカクテル',source_ref=unavailableRef({code:'unknown_cocktail',detail:personal});
+ for(const name of [personal,personal+' (unknown cocktail)']){
+  const item={...facts,name,source_ref,resolution:null,portion_grams:null};
+  assert.equal(displayItemName(item,en),personal+' (unknown cocktail)');
+  assert.equal(displayItemName(item,ja),personal+'（不明なカクテル）');
+  const card=cardDataFromRow({items:[item]},'en',cardTranslators('en'));
+  assert.equal(card.items[0].name,personal+' (unknown cocktail)');
+  assert.equal(localizeCardData(card,'ja',cardTranslators('ja')).items[0].name,personal+'（不明なカクテル）');
+ }
+ assert.equal(displayItemName({name:personal+' (unknown cocktail)',source_ref:null},ja),personal+' (unknown cocktail)','typed literals without proven unknown identity remain personal text');
+});

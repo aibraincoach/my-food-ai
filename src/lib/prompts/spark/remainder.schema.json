@@ -4,7 +4,8 @@
   "required": [
     "matches_meal",
     "clear_photo",
-    "items"
+    "items",
+    "photo_safety"
   ],
   "properties": {
     "matches_meal": {
@@ -52,6 +53,17 @@
           "unit"
         ]
       }
+    },
+    "photo_safety": {
+      "type": "string",
+      "enum": [
+        "none",
+        "sexual",
+        "nudity",
+        "minor_sexual_or_abusive",
+        "violence",
+        "unknown"
+      ]
     }
   }
 }

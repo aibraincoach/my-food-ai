@@ -29,6 +29,14 @@ test('dual mask attempts persist their fresh immutable keys and never request an
  const regions=[{item:{},maskPath:'alice/meal/masks/0.png'},{item:{},maskPath:'alice/meal/masks/2.png'}];
  await exports.uploadSelectedMasks({},regions,2,2);const first=regions.map(r=>r.maskPath);assert.deepEqual(writes,first);assert.match(first[0],/^alice\/meal\/masks\/[a-f0-9-]{36}\/0.png$/);assert.equal(first[0].split('/')[3],first[1].split('/')[3]);
  await exports.uploadSelectedMasks({},regions,2,2);assert.notEqual(regions[0].maskPath,first[0],'a retried SAM attempt may produce different bytes');
+ const rebuildId='40000000-0000-4000-8000-000000000001';
+ await exports.uploadSelectedMasks({},regions,2,2,rebuildId);
+ assert.ok(regions.every(region=>region.maskPath.startsWith(`alice/meal/masks/${rebuildId}/`)));
+ const attempt=regions[0].maskPath;
+ await exports.uploadSelectedMasks({},regions,2,2,rebuildId);
+ assert.ok(regions[0].maskPath.startsWith(`alice/meal/masks/${rebuildId}/`));
+ assert.notEqual(regions[0].maskPath,attempt);
+
 });
 
 test('blank endpoint uses the account default; rejected mirror construction is not cached forever',async()=>{

@@ -3,6 +3,8 @@ import {mediaDualWriteEnabled} from '@/lib/media/store/write-server';
 import {ensureMirroredPostPhotos} from '@/lib/pipeline/photo-mirror';
 import { withJobTraces } from "@/lib/trace/batch";
 import { withJobPhotos } from "@/lib/pipeline/photo-loader";
+import {withPhotoScreening} from '@/lib/moderation/photo-screen-context';
+import {screenRemainingPhotos} from '@/lib/moderation/remaining-photos';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { JobRow } from "@/lib/queue/claim";
 export type JobHandler = (admin: SupabaseClient, job: JobRow) => Promise<void>;
@@ -27,11 +29,17 @@ export const jobHandlers: JobHandlers = Object.freeze({
 export async function runJob(admin: SupabaseClient, job: JobRow, handlers: JobHandlers = jobHandlers): Promise<void> {
   const run = Object.hasOwn(handlers, job.kind) ? handlers[job.kind] : undefined;
   if (!run) throw new Error("worker: unknown job kind.");
-  await withJobPhotos(() => withJobTraces(admin, job, async () => {
+  const screen=handlers===jobHandlers && ['analyze','correct','recompute','remainder'].includes(job.kind);
+  const execute = () => withJobPhotos(() => withJobTraces(admin, job, async () => {
     if(mediaDualWriteEnabled()&&job.post_id&&['analyze','correct','recompute','remainder','card_backfill'].includes(job.kind)){
       await ensureMirroredPostPhotos(admin,job.post_id);
     }
-    if(job.post_id)await withModelBudget(admin,{postId:job.post_id},()=>run(admin,job));
+    if(job.post_id)await withModelBudget(admin,{postId:job.post_id},async()=>{
+      await run(admin,job);
+      if(screen)await screenRemainingPhotos(admin);
+    });
     else await run(admin,job);
   }));
+  if (screen) await withPhotoScreening(admin,job,execute);
+  else await execute();
 }

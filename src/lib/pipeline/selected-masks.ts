@@ -14,14 +14,16 @@ export async function uploadSelectedMasks(
   regions: NamedRegion[],
   width: number,
   height: number,
+  maskJobId?: string,
 ): Promise<void> {
   const selected = regions.filter(region => region.item);
   const dual=mediaDualWriteEnabled();
   const version = randomUUID();
+  const directory = maskJobId ? `${maskJobId}/${version}` : version;
   for (const region of selected) {
-    const match = /\/masks\/(?:[a-f0-9-]{36}\/)?([0-9]+[.]png)$/.exec(region.maskPath);
+    const match = /\/masks\/(?:[a-f0-9-]{36}\/){0,2}([0-9]+[.]png)$/.exec(region.maskPath);
     if (!match) throw Error('Invalid selected mask path');
-    region.maskPath = region.maskPath.slice(0, match.index) + `/masks/${version}/${match[1]}`;
+    region.maskPath = region.maskPath.slice(0, match.index) + `/masks/${directory}/${match[1]}`;
   }
   // Keep off-mode uploads synchronous up to the SDK's own first await.
   const store=dual?await serviceWriteMediaStore(admin):serviceMediaStore(admin);
