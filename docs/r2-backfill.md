@@ -52,8 +52,10 @@ JSON integers; a stringified bigint is refused instead of silently coerced.
 
 ## Serving
 
-`MEDIA_READ_MODE` defaults to `supabase`. Set it to `r2` after backfill
-and deployment checks. The owner feed, public meal photos, social photos,
+`MEDIA_READ_MODE` defaults to `supabase`. Set it to `r2` only after the
+backfill count check exits 0: inventory = verified + source-gone (unreferenced),
+failed = 0, missing = 0, copied-uncertified = 0 and referencedNotCopied = 0.
+A nonzero exit blocks the serving switch. Then perform deployment checks. The owner feed, public meal photos, social photos,
 share images and current avatar routes resolve their existing authorization
 before reading. In `r2` mode every serving read goes to R2 through one
 wrapper, `withR2Reads` (src/lib/media/store/read-server.ts), under the
