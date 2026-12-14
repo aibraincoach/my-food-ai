@@ -25,7 +25,7 @@ test('sign-up collects credentials before showing the separate handle step', () 
     module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,
   }}).outputText,{exports,require:name=>modules[name]});
   const nodes=node=>Array.isArray(node)?node.flatMap(nodes):node?.props?[node,...nodes(node.props.children)]:[];
-  const render=()=>nodes(exports.default({returnTo:'/people/alice',footer:'legal and account footer'}));
+  const render=()=>nodes(exports.default({returnTo:'/people/alice'}));
   const first=render();
   assert.deepEqual(first.filter(node=>node.type==='field').map(node=>node.props.name),['email','password']);
   assert.equal(first.find(node=>node.type==='heading').props.title,'createYourAccount');
@@ -47,4 +47,9 @@ test('step 2 creates the account, so the hCaptcha notice and joining agreement s
   assert.match(form, /\{!chooseHandle&&accountLink\}/);
   assert.match(form, /\{notices\}/);
   assert.doesNotMatch(form, /!chooseHandle&&notices/);
+});
+
+test('the reset page keeps its way back to sign-in (kept from main; a home-screen app has no browser back)', () => {
+  const page = readFileSync(new URL('../src/app/(auth)/reset-password/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /<AuthBackRow href="\/sign-in">\{t\('signIn'\)\}<\/AuthBackRow>/);
 });

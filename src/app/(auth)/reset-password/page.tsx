@@ -7,7 +7,7 @@ import {requestPasswordReset} from '@/lib/auth/password-reset';
 import {Button} from '@/components/ui/Button';
 import HCaptcha from '@/components/HCaptcha';
 import {AuthField} from '../_components/AuthField';
-import {AuthBrand,AuthHeader,AuthErrorBanner} from '../_components/AuthPieces';
+import {AuthBackRow,AuthBrand,AuthHeader,AuthErrorBanner} from '../_components/AuthPieces';
 
 type Props={searchParams:Promise<{error?:string;sent?:string}>};
 export default function ResetPasswordPage(props:Props){
@@ -18,6 +18,8 @@ async function ResetPasswordContent({searchParams}:Props){
   await connection();
   const {error,sent}=await searchParams;
   return <AuthShell emailFirst>
+    {/* Kept from main, not on the Round 42 frame: a home-screen app has no browser back. */}
+    <AuthBackRow href="/sign-in">{t('signIn')}</AuthBackRow>
     <AuthBrand/>
     <AuthHeader title={sent==='1'?t('checkEmail'):t('resetPassword')} align="start"/>
     {sent==='1'?<p className="text-body">{t('resetSent')}</p>:<form action={requestPasswordReset} className="flex flex-1 flex-col gap-4">
