@@ -6,7 +6,7 @@ try{run(`insert into auth.users(id)values('${owner}');insert into public.profile
 finally{run(`delete from public.posts where id='${post}';delete from auth.users where id='${owner}';`);}};
 test('real outline transaction changes only box/mask and refuses a stale revision',()=>withMeal(({owner,post,item})=>{
  const before=readOutlineSnapshot(post),patch={itemId:item,box:{left:1,top:1,right:10,bottom:10},maskPath:owner+'/'+post+'/masks/'+randomUUID()+'/0.png'};
- const after=commitOutlinePatches(before,[patch]);assert.equal(after.foodFingerprint,before.foodFingerprint);assert.notEqual(after.revisionFingerprint,before.revisionFingerprint);assert.equal(after.items[0].mask_path,patch.maskPath);assert.deepEqual(after.items[0].box,patch.box);assert.equal(after.items[0].portion_grams,100);assert.throws(()=>commitOutlinePatches(before,[patch]),/refused/);
+ const after=commitOutlinePatches(before,[patch]);assert.equal(after.foodFingerprint,before.foodFingerprint);assert.notEqual(after.revisionFingerprint,before.revisionFingerprint);assert.equal(after.items[0].mask_path,patch.maskPath);assert.deepEqual(after.items[0].box,patch.box);assert.equal(after.items[0].portion_grams,100);assert.throws(()=>commitOutlinePatches(before,[patch]),/Outline revision changed/);assert.throws(()=>commitOutlinePatches(after,[patch]),/Outline patch refused/);
 }));
 test('a nutrition mutation triggered during outline UPDATE rolls back the whole transaction',()=>withMeal(({owner,post,item})=>{
  const name='outline_test_'+post.replaceAll('-','');
@@ -14,3 +14,5 @@ test('a nutrition mutation triggered during outline UPDATE rolls back the whole 
  const before=readOutlineSnapshot(post);assert.throws(()=>commitOutlinePatches(before,[{itemId:item,box:{left:1,top:1,right:10,bottom:10},maskPath:owner+'/'+post+'/masks/'+randomUUID()+'/0.png'}]),/refused/);const after=readOutlineSnapshot(post);assert.equal(after.foodFingerprint,before.foodFingerprint);assert.equal(after.items[0].mask_path,null);assert.equal(run(`select calories from public.item_nutrition where post_item_id='${item}';`).trim(),'41');
  }finally{run(`drop trigger if exists ${name} on public.post_items;drop function if exists public.${name}();`);}
 }));
+
+test('a foreign mask prefix is refused with no outline or nutrition writes',()=>withMeal(({post,item})=>{const before=readOutlineSnapshot(post);assert.throws(()=>commitOutlinePatches(before,[{itemId:item,box:{left:1,top:1,right:10,bottom:10},maskPath:randomUUID()+'/'+post+'/masks/'+randomUUID()+'/0.png'}]),/Outline patch refused/);assert.deepEqual(readOutlineSnapshot(post),before);}));

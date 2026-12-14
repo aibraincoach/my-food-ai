@@ -49,6 +49,15 @@ export function commitOutlineSql(before,patches){
 }
 export function commitOutlinePatches(before,patches,{execute=execFileSync}={}){
  const db=new URL(process.env.SUPABASE_DB_URL),env={PATH:process.env.PATH,PGHOST:db.hostname,PGPORT:db.port||'5432',PGDATABASE:decodeURIComponent(db.pathname.slice(1)),PGUSER:decodeURIComponent(db.username),PGPASSWORD:decodeURIComponent(db.password),PGSSLMODE:db.searchParams.get('sslmode')||'require',PGCONNECT_TIMEOUT:'5'};
- let output;try{output=execute('psql',['-XqAt','-v','ON_ERROR_STOP=1','-f','-'],{input:commitOutlineSql(before,patches),env,encoding:'utf8',timeout:20000,maxBuffer:4<<20,stdio:['pipe','pipe','pipe']});}catch(error){throw new Error('Atomic outline transaction refused (psql exit '+(error.status??'unavailable')+')');}
+ let output;try{output=execute('psql',['-XqAt','-v','ON_ERROR_STOP=1','-f','-'],{input:commitOutlineSql(before,patches),env,encoding:'utf8',timeout:20000,maxBuffer:4<<20,stdio:['pipe','pipe','pipe']});}catch(error){const line=String(error.stderr??'').split('\n').find(line=>/\bERROR:/.test(line));const reason=line?line.slice(line.indexOf('ERROR:')+6).trim():'No SQL ERROR received; commit outcome may be unknown';throw new Error('Atomic outline transaction refused (psql exit '+(error.status??'unavailable')+'): '+safeOutlineErrorText(reason));}
  return JSON.parse(output.trim().split('\n').at(-1));
 }
+
+/** Diagnostics are private but still must never retain connection URLs or keys. */
+export function safeOutlineErrorText(text){
+ let safe=String(text).replace(/(?:postgres(?:ql)?|https?):\/\/[^\s]+/gi,'[redacted-url]');
+ const values=[process.env.SUPABASE_SECRET_KEY,process.env.MODEL_API_KEY,process.env.R2_SECRET_ACCESS_KEY];
+ try{values.push(decodeURIComponent(new URL(process.env.SUPABASE_DB_URL).password));}catch{}
+ for(const value of values)if(value)safe=safe.split(value).join('[redacted-secret]');return safe.slice(0,2000);
+}
+export function outlineErrorEvidence(error,depth=0){return{name:error instanceof Error?error.name:'UnknownError',message:safeOutlineErrorText(error instanceof Error?error.message:String(error)),...(error instanceof AggregateError&&depth<3?{errors:error.errors.map(part=>outlineErrorEvidence(part,depth+1))}:{})};}

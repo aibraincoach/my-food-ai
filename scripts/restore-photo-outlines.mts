@@ -7,7 +7,7 @@ import{uploadSelectedMasks}from'../src/lib/pipeline/selected-masks';
 import{traceContext}from'../src/lib/trace/context';
 import{serviceWriteMediaStore}from'../src/lib/media/store/write-server';
 import{matchOutlineRegions,executeOutlinePlan}from'./lib/outline-only';
-import{readOutlineSnapshot,commitOutlinePatches}from'./lib/outline-sql.mjs';
+import{readOutlineSnapshot,commitOutlinePatches,outlineErrorEvidence}from'./lib/outline-sql.mjs';
 import{disposalTarget}from'./lib/r2-disposal-target.mjs';
 const sha=(bytes:Uint8Array|string)=>createHash('sha256').update(bytes).digest('hex');
 const [mode,...args]=process.argv.slice(2),target=disposalTarget(process.env),admin=createAdminClient();
@@ -33,6 +33,7 @@ if(mode==='plan'){
  const operationId=randomUUID(),operationFile=path.join(directory,'execute-'+operationId+'.private.json');
  const state={operationId,planSHA256:approved,postId:plan.before.postId,maskPrefix:plan.before.ownerId+'/'+plan.before.postId+'/masks/'+operationId+'/',startedAt:new Date().toISOString(),phase:'before-upload'};
  save(operationFile,state);const record=(patch:object)=>{Object.assign(state,patch);fs.writeFileSync(operationFile,JSON.stringify(state,null,1),{mode:0o600});};
+ const pending=await admin.from('jobs').select('id',{count:'exact',head:true}).eq('post_id',plan.before.postId).in('status',['queued','running']);assert.equal(pending.error,null);assert.equal(pending.count,0,'Wait for active meal jobs');
  const photo=await loadFirstPhoto(admin,plan.before.postId);assert.equal(sha(photo.bytes),plan.photoSHA256,'Photo changed');
  plan.regions=plan.regions.map((r:any)=>({...r,raster:new Uint8Array(Buffer.from(r.raster,'base64'))}));
  try{
@@ -41,5 +42,5 @@ if(mode==='plan'){
  commit:async(before,updates)=>{record({phase:'committing',updates});return commitOutlinePatches(before,updates);},
  cleanup:async paths=>{const{data,error}=await admin.rpc('referenced_rebuild_masks',{p_paths:paths});assert.equal(error,null);assert.ok(Array.isArray(data)&&data.every(p=>paths.includes(p)));const unused=paths.filter(p=>!data.includes(p));if(unused.length){const removed=await(await serviceWriteMediaStore(admin,true)).remove(unused);assert.equal(removed.error,null);}record({cleanup:{unreferencedRemoved:unused,retainedReferenced:data}});}});
  record({phase:'done',finishedAt:new Date().toISOString(),result});console.log(JSON.stringify({postId:plan.before.postId,changed:result.changed,foodUnchanged:result.before.foodFingerprint===result.after.foodFingerprint,operationFile}));
- }catch(error){record({phase:'refused',finishedAt:new Date().toISOString()});throw error;}
+ }catch(error){record({phase:'needs-inspection',finishedAt:new Date().toISOString(),error:outlineErrorEvidence(error)});throw error;}
 }

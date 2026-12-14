@@ -15,6 +15,7 @@ export function matchOutlineRegions(items:readonly OutlineItem[],regions:readonl
   for(const region of regions){
    if(!region.item||usedRegions.has(region.index))continue;
    const name=mode==='exact'?region.item.name:key(region.item.name);if(!name)continue;
+   if(items.filter(i=>key(i.name)===key(region.item!.name)).length!==1)continue;
    const candidates=eligible.filter(i=>!usedItems.has(i.id)&&(mode==='exact'?i.name:key(i.name))===name);
    const alternatives=regions.filter(r=>r.item&&!usedRegions.has(r.index)&&(mode==='exact'?r.item.name:key(r.item.name))===name);
    if(candidates.length!==1||alternatives.length!==1)continue;

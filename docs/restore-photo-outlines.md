@@ -4,7 +4,8 @@ This #1486 one-off targets the five reviewed OpenAI-era photo meals only. It
 never calls persistAnalysis or recompute. Planning loads the stored first photo,
 runs the existing SAM segmentation and Meta identify in memory, and matches
 unambiguous existing item names (exact first, then NFKC/case/space normalization).
-Ambiguous, caption-only and unmatched items remain unchanged and are listed.
+Name uniqueness includes already-masked items, so duplicate portions are never
+guessed. Ambiguous, caption-only and unmatched items remain unchanged and are listed.
 Model traces stay in the private evidence directory; planning writes no database
 rows or media. It does incur the two model calls. Inspect the matches before any
 execution; the planner approves each plan SHA-256.
@@ -32,7 +33,9 @@ unreferenced mask paths, checking persisted historical references first; a lost
 COMMIT acknowledgement can therefore never delete a committed outline. The
 operation evidence records its fresh prefix before upload so an interrupted
 process can be inspected and recovered without guessing or repeating a write.
-Do not blindly rerun an interrupted execute; inspect its operation record, meal
+Execution re-checks active queued/running jobs. Error evidence retains sanitized
+SQL refusal reasons and both commit/cleanup failures; needs-inspection also covers
+an uncertain commit acknowledgement. Do not blindly rerun an interrupted execute; inspect its operation record, meal
 revision and reference query first.
 
 After each meal, retain the before/after fingerprints and actual owner mask GET
