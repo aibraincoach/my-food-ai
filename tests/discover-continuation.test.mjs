@@ -49,6 +49,12 @@ test('following nobody: no caught-up line, the Public meals heading and its line
  assert.ok(!words.includes('social.caughtUpTitle'));
 });
 
+test('an unknown follow state (failed connections read): only the neutral More public meals heading', () => {
+ const words=text(mount({initial:[card('a','sora.eats')],next:null,caughtUp:null})());
+ assert.ok(words.includes('social.morePublicMeals'));
+ for(const key of ['social.caughtUpTitle','social.publicMeals','social.publicMealsBody'])assert.ok(!words.includes(key),key);
+});
+
 test('nothing public, a failed first read, and a page one still to read each show their drawn state', () => {
  assert.ok(text(mount({initial:[],next:null,caughtUp:true})()).includes('feed.publicEmpty'));
  const failed=text(mount({initial:null,next:null,caughtUp:true})());

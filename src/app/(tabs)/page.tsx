@@ -180,7 +180,7 @@ async function HomeFollowing(){
  const cards=rows.slice(0,20),last=cards.at(-1),more=rows.length>20,next=more&&last?encodeFeedCursor({id:last.id,eaten_at:last.eaten_at}):null;
  // Round 40 is drawn for joined people; anyone else keeps the Following empty state.
  if(!joined)return <SocialFeed key={JSON.stringify(cards)} initial={cards} next={next}/>;
- const followsAnyone=(connections?.data??[]).some((r:{direction:string;status:string})=>r.direction==='outgoing'&&r.status==='accepted');
+ const followsAnyone=!connections||connections.error?null:(connections.data??[]).some((r:{direction:string;status:string})=>r.direction==='outgoing'&&r.status==='accepted');
  // The first public page is read with Home only when the followed meals end
  // here; otherwise the client reads it after the last followed page.
  const discover=more?{cards:undefined,next:null}:await homeDiscoverRead(db);

@@ -13,10 +13,10 @@ const FIRST_PAGE='';
 type FollowState=DiscoverCard['follow_state']|'accepted';
 
 /** Home after the people you follow (Round 40): public meals from people you
- * don't follow, newest first, loading more as the last card comes into view. */
-/** initial: the server's first page, null when that read failed, or undefined
+ * don't follow, newest first, loading more as the last card comes into view.
+ * initial: the server's first page, null when that read failed, or undefined
  * when the followed meals had more pages and page one is read on arrival. */
-export default function DiscoverContinuation({initial,next:initialNext,caughtUp}:{initial?:DiscoverCard[]|null;next:string|null;caughtUp:boolean}){
+export default function DiscoverContinuation({initial,next:initialNext,caughtUp}:{initial?:DiscoverCard[]|null;next:string|null;caughtUp:boolean|null}){
  const t=useTranslations('social'),tf=useTranslations('feed');
  const [cards,setCards]=useState(initial??[]),[next,setNext]=useState<string|null>(initial===undefined?FIRST_PAGE:initialNext);
  // A failed first read starts in the drawn failure state; Try again reads page one.
@@ -55,6 +55,7 @@ export default function DiscoverContinuation({initial,next:initialNext,caughtUp}
   finally{followInflight.current=false;setPendingFollow(null);}
  };
  const stateOf=(card:DiscoverCard):FollowState=>follows[card.handle]??card.follow_state;
+ // caughtUp is null when the follow read failed: the neutral heading, no claim either way.
  return <section aria-labelledby="discover-heading" className="flex flex-col">
   {caughtUp?<>
    <div className="flex flex-col items-center gap-1 px-screen-x pb-3 pt-[14px] text-center">
@@ -63,7 +64,8 @@ export default function DiscoverContinuation({initial,next:initialNext,caughtUp}
     <p className="max-w-[300px] text-[13px] leading-[1.45] text-muted">{t('caughtUpBody')}</p>
    </div>
    <h2 id="discover-heading" className="px-screen-x pb-[6px] pt-2 text-[15px] font-semibold">{t('morePublicMeals')}</h2>
-  </>:<div className="flex flex-col gap-[2px] px-screen-x pb-1 pt-[6px]">
+  </>:caughtUp===null?<h2 id="discover-heading" className="px-screen-x pb-[6px] pt-[6px] text-[15px] font-semibold">{t('morePublicMeals')}</h2>
+  :<div className="flex flex-col gap-[2px] px-screen-x pb-1 pt-[6px]">
    <h2 id="discover-heading" className="text-[15px] font-semibold">{t('publicMeals')}</h2>
    <p className="text-[13px] leading-[1.45] text-muted">{t('publicMealsBody')}</p>
   </div>}
