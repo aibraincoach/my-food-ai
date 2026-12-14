@@ -4,6 +4,9 @@ import {createAdminClient} from '../../src/lib/supabase/admin.ts';
 test('both documented Node24 operator CLIs complete a real local-stack dry run without deleting source bytes',async()=>{
  assert.equal(Number(process.versions.node.split('.')[0]),24);assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');
  for(const key of ['NEXT_PUBLIC_SUPABASE_URL','SUPABASE_DB_URL'])assert.ok(['localhost','127.0.0.1','[::1]'].includes(new URL(process.env[key]).hostname));
+ const dbUrl=new URL(process.env.SUPABASE_DB_URL);
+ const inventoryProbe=spawnSync('psql',['-XqAt','-v','ON_ERROR_STOP=1'],{input:readFileSync(new URL('../../scripts/r2-inventory.sql',import.meta.url),'utf8'),encoding:'utf8',timeout:20000,env:{...process.env,PGHOST:dbUrl.hostname,PGPORT:dbUrl.port,PGDATABASE:dbUrl.pathname.slice(1),PGUSER:decodeURIComponent(dbUrl.username),PGPASSWORD:decodeURIComponent(dbUrl.password),PGSSLMODE:'disable'}});
+ assert.equal(inventoryProbe.status,0,inventoryProbe.stderr);
  assert.ok(process.env.TEST_ENV_FILE);const admin=createAdminClient(),dir=mkdtempSync(join(tmpdir(),'mfa-r2-cli-')),post=randomUUID(),bytes=new TextEncoder().encode('cli-photo');let path;
  const runtime=['--env-file='+process.env.TEST_ENV_FILE,'--import','./scripts/lib/server-only.mjs','--import','tsx'];
  // Dry-run creates a client but must make no R2 request; these invalid service
@@ -24,7 +27,8 @@ test('both documented Node24 operator CLIs complete a real local-stack dry run w
   const source=await admin.storage.from('media').download(path);assert.equal(source.error,null);assert.equal(await source.data.text(),'cli-photo');
  }finally{
   let removed;if(path)removed=await admin.storage.from('media').remove([path]);
-  await admin.from('posts').delete().eq('id',post);if(path)await admin.from('media_r2_copy').delete().eq('path',path);
-  if(removed)assert.equal(removed.error,null);
+  const deleted=await admin.from('posts').delete().eq('id',post);
+  const certificate=path?await admin.from('media_r2_copy').delete().eq('path',path):null;
+  if(removed)assert.equal(removed.error,null);assert.equal(deleted.error,null);if(certificate)assert.equal(certificate.error,null);
  }
 });
