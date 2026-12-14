@@ -33,6 +33,13 @@ test('discover excludes invisible, own and followed meals and pages across a hel
       ${newPosts.map(([id, user, visibility, at])=>`('${id}','${user}','${visibility}','ready','${at}')`).join(',')};
     insert into public.post_media(post_id,storage_path,position,kind)
       values ('${held}','${prospect}/${held}/0.jpg',0,'photo');
+    -- Invisible for their own reasons: deleted, still processing, and an
+    -- ordinary person's meal registered as an official example.
+    insert into public.posts(id,user_id,visibility,status,eaten_at,deleted_at) values
+      ('11000000-0000-4000-8000-000000000013','${prospect}','everyone','ready','${sameTime}',now()),
+      ('11000000-0000-4000-8000-000000000014','${prospect}','everyone','processing','${sameTime}',null),
+      ('11000000-0000-4000-8000-000000000015','${prospect}','everyone','ready','${sameTime}',null);
+    insert into public.official_example_meals(post_id,user_id) values ('11000000-0000-4000-8000-000000000015','${example}');
     -- A fully ready, credited and screened official example: the public
     -- projector would show it, so only the discover rule can keep it out.
     insert into public.post_media(id,post_id,storage_path,position,kind)

@@ -25,14 +25,16 @@ begin
   from public.posts meal
   join public.profiles author on author.id=meal.user_id and author.handle is not null
   left join public.follows edge on edge.follower_id=viewer and edge.followee_id=meal.user_id
+  -- The projector's admission rules apply before the page size, so a meal it
+  -- drops never shortens a page.
   cross join lateral public.read_public_meals(array[meal.id]) as card(value)
   where meal.user_id<>viewer and edge.status is distinct from 'accepted'
     and meal.visibility='everyone' and meal.status='ready' and meal.deleted_at is null
-    -- #1730: official example meals never fill a signed-in Home.
+    -- #1730: official examples never fill Discover. Every example account is
+    -- left out, enabled or not, and so is any meal registered as an example.
     and not exists(select 1 from public.official_example_accounts ex where ex.user_id=meal.user_id)
     and not exists(select 1 from public.official_example_meals ex where ex.post_id=meal.id)
     and (p_before_eaten is null or (meal.eaten_at,meal.id)<(p_before_eaten,p_before_id))
-  -- Apply the page size after the admission and example rules in the projector.
   order by meal.eaten_at desc,meal.id desc
   limit p_limit;
 end $$;
