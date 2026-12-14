@@ -11,6 +11,10 @@ import {referencedPathsSql} from './lib/r2-references.mjs';
 import {reconcileR2,r2CountExitCode} from './lib/r2-count-service.mjs';
 export {r2CountExitCode};
 
+// Reviewed private manifest of pre-existing absent references. There is no
+// operator-supplied digest override and no exception for a primary object.
+const knownMissingSHA256='2ee429ea7e41bc4bf6f3df868b362fb724d4cc3714027a7f8a2f2210ff321193';
+
 export async function countR2Copies(inventoryFile,rest=[]) {
  const opt=k=>{const i=rest.indexOf(k);return i<0?undefined:rest[i+1];};
  const out=opt('--out')??mkdtempSync(join(tmpdir(),'mfa-r2-count-'));
@@ -24,6 +28,11 @@ export async function countR2Copies(inventoryFile,rest=[]) {
  const tabular=sql=>query(sql).split('\n').filter(Boolean).map(line=>line.split('\t'));
  const inventory=JSON.parse(readFileSync(inventoryFile,'utf8'));
  const live=JSON.parse(query(readFileSync(new URL('./r2-inventory.sql',import.meta.url),'utf8')));
+ if(!Array.isArray(live.canonicalPaths))throw Error('Live canonical reference snapshot is missing');
+ const manifestFile=process.env.MEDIA_R2_KNOWN_MISSING_FILE;
+ const manifest=manifestFile?readFileSync(manifestFile):null;
+ if(manifest&&createHash('sha256').update(manifest).digest('hex')!==knownMissingSHA256)throw Error('Known-missing manifest does not match the reviewed SHA-256');
+ const knownMissing=manifest?JSON.parse(manifest.toString('utf8')):[];
  const certificates=new Map(tabular('select path,bytes,sha256 from public.media_r2_copy').map(([path,bytes,sha256])=>[path,{bytes:Number(bytes),sha256}]));
  const journal=new Map();
  if(opt('--journal')&&existsSync(opt('--journal')))for(const line of readFileSync(opt('--journal'),'utf8').split('\n').filter(Boolean)){const item=JSON.parse(line);journal.set(item.path,item);}
@@ -34,7 +43,7 @@ export async function countR2Copies(inventoryFile,rest=[]) {
  const draftPaths=[];
  for(const [id,user,generation,positions] of drafts)for(const position of positions.split(',').filter(Boolean))for(const suffix of ['.jpg','.feed.jpg']){const path=`${user}/${id}/`+(generation?`photos/${generation}/`:'')+position+suffix;if(uploaded.has(path))draftPaths.push(path);}
  const io={
-  async head(path){try{const result=await s3.send(new HeadObjectCommand({Bucket,Key:path}),{abortSignal:AbortSignal.timeout(15000)});return{bytes:result.ContentLength,type:result.ContentType};}catch(error){throw{status:error?.$metadata?.httpStatusCode};}},
+  async head(path){try{const result=await s3.send(new HeadObjectCommand({Bucket,Key:path}),{abortSignal:AbortSignal.timeout(15000)});return{bytes:result.ContentLength,type:result.ContentType,lastModified:result.LastModified?.toISOString()};}catch(error){throw{status:error?.$metadata?.httpStatusCode};}},
   async hash(path,bytes){
    if(!Number.isSafeInteger(bytes)||bytes<1||bytes>20*1024*1024)throw Error('Unsupported hash size');
    const signal=AbortSignal.timeout(60000),result=await s3.send(new GetObjectCommand({Bucket,Key:path}),{abortSignal:signal}),hash=createHash('sha256');let size=0;
@@ -59,8 +68,9 @@ export async function countR2Copies(inventoryFile,rest=[]) {
   },
  };
  try{
-  const result=await reconcileR2({inventory,live,certificates,journal,draftPaths,hashAll:opt('--sha')==='all'},io);
-  const summary={checkedAt:new Date().toISOString(),inventoryFile,inventoryCapturedAt:inventory.snapshot.capturedAt,liveCapturedAt:live.capturedAt,liveDrafts:drafts.length,...result.summary};
+  const r2OnlySince=process.env.MEDIA_R2_ONLY_SINCE;
+  const result=await reconcileR2({inventory,live,certificates,journal,draftPaths,hashAll:opt('--sha')==='all',r2OnlySince,knownMissing},io);
+  const summary={checkedAt:new Date().toISOString(),inventoryFile,inventoryCapturedAt:inventory.snapshot.capturedAt,liveCapturedAt:live.capturedAt,liveDrafts:drafts.length,r2OnlySince,knownMissingSHA256:manifest?knownMissingSHA256:undefined,...result.summary};
   writeFileSync(join(out,'summary.json'),JSON.stringify(summary,null,1)+'\n',{mode:0o600});
   writeFileSync(join(out,'paths.private.json'),JSON.stringify({rows:result.rows,liveRows:result.liveRows}),{mode:0o600});
   console.log(JSON.stringify(summary,null,1));return summary;

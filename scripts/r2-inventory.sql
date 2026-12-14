@@ -3,7 +3,7 @@ set local statement_timeout = '8s';
 set local lock_timeout = '2s';
 
 with meals as materialized (
-  select id, user_id::text || '/' || id::text as prefix,
+  select id, user_id::text || '/' || id::text as prefix, removal_analysis_base,
     case when deleted_at is null then 'live'
          when deleted_at > transaction_timestamp() - interval '30 days' then 'restorable'
          else 'expired_meal' end as class
@@ -28,12 +28,21 @@ with meals as materialized (
   select regexp_replace(storage_path, '[.]jpg$', '.sharp-v2-' || width || '.webp'), class, 'width'
   from media cross join (values (320), (640), (1080), (1200), (1600)) widths(width)
   where kind = 'photo' and storage_path like '%.jpg'
+), mask_paths as (
+  select i.mask_path as path, p.class from public.post_items i join meals p on p.id=i.post_id
+  where i.mask_path is not null
+  union
+  select item->>'mask_path', p.class from meals p
+  cross join lateral jsonb_array_elements(
+    case when jsonb_typeof(p.removal_analysis_base->'rows')='array'
+      then p.removal_analysis_base->'rows' else '[]'::jsonb end
+  ) as retained(item)
+  where item->>'mask_path' is not null
 ), references_to_copy as (
   select path, class, family from photo_paths
   union all
   -- Revert can restore a superseded item, so keep its mask too.
-  select i.mask_path, p.class, 'mask'
-  from public.post_items i join meals p on p.id = i.post_id where i.mask_path is not null
+  select path, class, 'mask' from mask_paths
   union all
   select p.id || '/avatar/' || p.avatar_media_id || '/' || size || '.webp', 'live', 'avatar'
   from public.profiles p cross join (values (96), (256), (384)) variants(size)
@@ -58,6 +67,18 @@ with meals as materialized (
   select path, array_agg(distinct family order by family) as families,
     (array_agg(class order by case class when 'live' then 1 when 'restorable' then 2 when 'draft' then 3 else 4 end, class))[1] as class
   from references_to_copy group by path
+), canonical_paths as (
+  select path from photo_paths where family in ('post_media','feed') and class <> 'expired_meal'
+  union
+  select path from mask_paths where class <> 'expired_meal'
+  union
+  select photo_path from public.label_readings where photo_path is not null
+  union
+  select p.id || '/avatar/' || p.avatar_media_id || '/' || v.size || '.webp'
+  from public.profiles p cross join lateral (
+    values (96), (case when p.avatar_large_px=384 and p.avatar_size_media_id=p.avatar_media_id then 384 else 256 end)
+  ) as v(size)
+  where p.avatar_media_id is not null
 ), objects as materialized (
   select id, name as path, metadata, created_at, updated_at,
     split_part(name, '/', 1) || '/' || split_part(name, '/', 2) as prefix
@@ -85,6 +106,7 @@ with meals as materialized (
 )
 select json_build_object(
   'capturedAt', transaction_timestamp(),
+  'canonicalPaths', coalesce((select json_agg(path order by path) from canonical_paths), '[]'::json),
   'overwritePolicies', coalesce((
     select json_agg(policyname order by policyname) from pg_policies
     where schemaname='storage' and tablename='objects' and cmd in ('UPDATE','ALL')
