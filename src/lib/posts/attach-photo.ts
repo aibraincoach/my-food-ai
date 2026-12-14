@@ -43,6 +43,7 @@ export async function attachPostPhoto(admin:SupabaseClient,postId:string,userId:
   // may have committed after prepare returned; in that case it returns that media.
   const settled=await admin.rpc('complete_post_photo_attachment',{p_id:stage.id,p_user_id:userId,p_width:photo.width,p_height:photo.height});
   if(settled.error)throw stageError(settled.error,settled.status);
+  await retirePrimaryCopies(admin,stagingPaths);
   return {mediaId:settled.data as string};
  }
  const bucket=await serviceWriteMediaStore(admin,true);

@@ -1,0 +1,45 @@
+// Explicit integration: disposable local Supabase + a generated private R2 prefix.
+// TEST_R2_FLOW=1 node scripts/test.mjs --db tests/db/r2-upload-publication.test.mjs
+// Supply R2_* service credentials; only this test's random owner/post paths are removed.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID,createHash} from 'node:crypto';
+import {createClient} from '@supabase/supabase-js';
+import {createAdminClient} from '../../src/lib/supabase/admin.ts';
+import {reserveUpload,publishUpload} from '../../src/lib/posts/upload-draft.ts';
+import {configuredR2MediaStore} from '../../src/lib/media/store/write-server.ts';
+import {serviceMediaStore} from '../../src/lib/media/store/supabase-server.ts';
+
+test('reserve, upload and publish copies real draft bytes to R2 and retires Supabase staging',{skip:process.env.TEST_R2_FLOW!=='1'},async()=>{
+ assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');
+ assert.ok(['localhost','127.0.0.1','[::1]'].includes(new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname));
+ const prior=process.env.MEDIA_WRITE_MODE;process.env.MEDIA_WRITE_MODE='r2-only';
+ const admin=createAdminClient(),owner=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+ const auth=await owner.auth.signInWithPassword({email:process.env.TEST_USER_EMAIL,password:process.env.TEST_USER_PASSWORD});
+ assert.equal(auth.error,null);const user=auth.data.user.id,id=randomUUID();let paths=[],r2;
+ try{
+  r2=await configuredR2MediaStore();
+  const reserved=await reserveUpload(admin,owner,user,{operationId:id,caption:'R2 publication integration',eatenAt:new Date().toISOString(),shots:[{position:0,width:1,height:1}],location:null,notEatenPositions:[],saveAsMeal:false,renderZone:'UTC'},'en');
+  assert.equal(reserved.published,false);assert.equal(reserved.uploads.length,1);
+  const before=await admin.from('post_media').select('id').eq('post_id',id);assert.equal(before.error,null);assert.deepEqual(before.data,[],'no fake post_media rows before publish');
+  const draft=await admin.from('post_upload_drafts').select('shots,upload_generation').eq('id',id).single();assert.equal(draft.error,null);assert.equal(draft.data.shots.length,1);assert.ok(draft.data.upload_generation);
+  const upload=reserved.uploads[0];paths=[upload.originalPath,upload.feedPath];
+  const bytes=new TextEncoder().encode('r2-real-draft-'+id),sha=createHash('sha256').update(bytes).digest('hex');
+  for(const url of [upload.originalSignedUrl,upload.feedSignedUrl]){
+   const result=await fetch(url,{method:'PUT',headers:{'Content-Type':'image/jpeg'},body:bytes,signal:AbortSignal.timeout(15000)});
+   await result.arrayBuffer();assert.ok(result.ok,'signed upload succeeds');
+  }
+  assert.equal(await publishUpload(admin,user,id,'en'),id);
+  r2=await configuredR2MediaStore();
+  for(const path of paths){
+   const copy=await r2.download(path);assert.equal(copy.error,null);assert.equal(copy.data.size,bytes.length);
+   assert.equal(createHash('sha256').update(new Uint8Array(await copy.data.arrayBuffer())).digest('hex'),sha);
+   assert.equal((await serviceMediaStore(admin).download(path)).error?.kind,'missing','Supabase staging is deleted before success');
+  }
+  assert.equal(await publishUpload(admin,user,id,'en'),id,'a published retry succeeds after staging deletion');
+ }finally{
+  if(paths.length){await serviceMediaStore(admin).remove(paths);if(r2)assert.equal((await r2.remove(paths)).error,null);}
+  await admin.from('posts').delete().eq('id',id);await admin.from('post_upload_drafts').delete().eq('id',id).eq('user_id',user);
+  await owner.auth.signOut();if(prior===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=prior;
+ }
+});

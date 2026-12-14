@@ -131,7 +131,7 @@ test('text post with a failed default read sends null to authoritative server pu
 
 // #1486: a published meal's photos are in R2 before it becomes visible.
 const owner='00000000-0000-4000-8000-0000000000aa';
-const mediaDb=paths=>({from(table){assert.equal(table,'post_media');const q={select:()=>q,eq:()=>q,order:async()=>({data:paths.map(storage_path=>({storage_path})),error:null})};return q;}});
+const mediaDb=(paths,generation=null)=>({from(table){assert.equal(table,'post_upload_drafts');const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{published:false,upload_generation:generation,shots:paths.map((_,position)=>({position,width:10,height:10}))},error:null})};return q;}});
 test('publish copies every draft photo and its feed preview to R2 before the publish RPC, and a failed copy publishes nothing',async()=>{
  const order=[];const db={async rpc(name){order.push(name);return{data:id,error:null};}};
  assert.equal(await publishUpload(db,'owner',id,'en',async(...args)=>{order.push('mirror:'+args[2]);}),id);
@@ -144,5 +144,12 @@ test('draft photo mirror: originals and .feed.jpg, byte caps and deadlines; noth
  await mirrorDraftPhotos(mediaDb(paths),owner,id,{dualWrite:()=>true,copy:async(_db,path,read)=>{copies.push([path,read.maxBytes,read.signal instanceof AbortSignal]);}});
  assert.deepEqual(copies,[[paths[0],20*1024*1024,true],[paths[0].replace(/\.jpg$/,'.feed.jpg'),4*1024*1024,true],[paths[1],20*1024*1024,true],[paths[1].replace(/\.jpg$/,'.feed.jpg'),4*1024*1024,true]]);
  const off=[];await mirrorDraftPhotos({from(){throw Error('must not read');}},owner,id,{dualWrite:()=>false,copy:async p=>{off.push(p);}});assert.deepEqual(off,[]);
- await assert.rejects(mirrorDraftPhotos(mediaDb([`someone-else/${id}/0.jpg`]),owner,id,{dualWrite:()=>true,copy:async()=>{}}),/does not belong/);
+ await assert.rejects(mirrorDraftPhotos(mediaDb(paths,'invalid/generation'),owner,id,{dualWrite:()=>true,copy:async()=>{}}),/does not belong/);
+});
+
+test('a fresh generation draft is mirrored from its reservation before any post_media rows exist',async()=>{
+ const generation='30000000-0000-4000-8000-000000000001',copies=[];
+ const result=await mirrorDraftPhotos(mediaDb(['photo'],generation),owner,id,{dualWrite:()=>true,copy:async(_db,path)=>{copies.push(path);}});
+ assert.deepEqual(copies,[`${owner}/${id}/photos/${generation}/0.jpg`,`${owner}/${id}/photos/${generation}/0.feed.jpg`]);
+ assert.deepEqual(result,copies);
 });

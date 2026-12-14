@@ -109,3 +109,28 @@ test('publish retires staging in the same request after RPC commit; an RPC failu
   }
  }finally{if(previous===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=previous;}
 });
+
+test('attach and leftovers remove source and destination staging only after the completion RPC',async()=>{
+ const {readFileSync}=await import('node:fs'),{runInNewContext}=await import('node:vm'),{default:ts}=await import('typescript');
+ const {retirePrimaryCopies}=await import('../src/lib/media/store/write-server.ts');
+ const capture=await import('../src/lib/posts/capture-failure.ts');
+ const code=ts.transpileModule(readFileSync(new URL('../src/lib/posts/attach-photo.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const previous=process.env.MEDIA_WRITE_MODE;process.env.MEDIA_WRITE_MODE='r2-only';
+ try{for(const notEaten of [false,true]){
+  const f=fixture(),source='alice/stage/0.jpg',target='alice/post/1.jpg';
+  for(const key of [source,source.replace('.jpg','.feed.jpg')])f.primaryObjects.set(key,Buffer.from('photo'));
+  const db={storage:{from:()=>({remove:async keys=>f.primary.remove(keys)})},
+   from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{status:'queued',run_after:'2999-01-01'},error:null})})})}),
+   async rpc(name){if(name==='prepare_post_photo_attachment')return{data:{id:'attachment',cleanup_job_id:'lease',target_path:target},error:null};
+    assert.equal(f.primaryObjects.size,4,'all staging survives until completion');return{data:'media',error:null};}};
+  const exports={};runInNewContext(code,{exports,Date,Map,Error,Uint8Array,require(name){
+   if(name==='@/lib/media/store/dual-write')return{isDualMediaWriteFailure};
+   if(name==='@/lib/media/store/write-server')return{serviceWriteMediaStore:async()=>f.store,retirePrimaryCopies};
+   if(name==='@/lib/posts/capture-failure')return capture;
+   if(name==='@/lib/worker/errors')return{ioError:()=>Error('io')};throw Error(name);
+  }});
+  await exports.attachPostPhoto(db,'post','alice',{path:source,width:10,height:10},notEaten);
+  assert.equal(f.primaryObjects.size,0);assert.equal(f.mirrorObjects.size,2);
+  assert.equal(f.mirrorObjects.get(target).toString(),'photo');
+ }}finally{if(previous===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=previous;}
+});

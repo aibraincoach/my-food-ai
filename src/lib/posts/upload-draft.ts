@@ -1,3 +1,4 @@
+import {photoUploadDirectory} from '@/lib/media/paths';
 import {publishAuthoredPost} from './author-locale';
 import type {Locale} from '@/i18n/locales';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
@@ -28,11 +29,21 @@ export async function mirrorDraftPhotos(db: SupabaseClient, userId: string, post
   else { const writer = await import('@/lib/media/store/write-server'); dualWrite = writer.mediaDualWriteEnabled; copy = writer.mirrorPrimaryCopy; }
   if (!dualWrite()) return [];
   const copied:string[]=[];
-  const {data, error} = await db.from('post_media').select('storage_path').eq('post_id', postId).eq('kind', 'photo').order('position');
-  if (error || !data) throw new Error('Draft photos could not be read.');
+  const {data:draft,error:draftError}=await db.from('post_upload_drafts').select('shots,published,upload_generation').eq('id',postId).eq('user_id',userId).maybeSingle();
+  if(draftError||!draft)throw new Error('Draft photos could not be read.');
+  let paths:string[];
+  if(draft.published){
+    const {data,error}=await db.from('post_media').select('storage_path').eq('post_id',postId).eq('kind','photo').order('position');
+    if(error||!data)throw new Error('Published photos could not be read.');
+    paths=data.map((row:{storage_path:string})=>row.storage_path);
+  }else{
+    if(!validUploadShots(draft.shots))throw new Error('Draft photo metadata is invalid.');
+    const directory=photoUploadDirectory(userId,postId,draft.upload_generation)+'/';
+    paths=draft.shots.map((shot:UploadShot)=>directory+shot.position+'.jpg');
+  }
   const [{isOwnedPhotoPath}, {feedPhotoPath, MAX_FEED_SOURCE_BYTES}, {MAX_ORIGINAL_PHOTO_BYTES, mediaTransferDeadlineMs}, {abortSignals}] = await Promise.all([
     import('@/lib/media/paths'), import('@/lib/posts/feed-photo'), import('@/lib/media/photo-limits'), import('@/lib/cancellation')]);
-  for (const {storage_path: path} of data as {storage_path: string}[]) {
+  for (const path of paths) {
     if (!isOwnedPhotoPath(path, userId, postId)) throw new Error('Draft photo path does not belong to this meal.');
     await copy(db, path, {maxBytes: MAX_ORIGINAL_PHOTO_BYTES, signal: abortSignals.timeout(mediaTransferDeadlineMs(MAX_ORIGINAL_PHOTO_BYTES)), required: true});
     const feed = feedPhotoPath(path, userId, postId);
