@@ -37,7 +37,7 @@ export default async function ApprovePage(){
   if(user.is_anonymous!==false)return shell(<OAuthResult mark={OAUTH_MARKS.cancelled} title={t('guestTitle',{client})} body={t('guestBody')} href={withSharedReturn('/sign-up',APPROVE)} link={t('guestTitle',{client})}/>);
   const {data:profile}=await db.from('profiles').select('handle').eq('id',user.id).maybeSingle();
   const already=await hasLiveConnection(user.id,check.request.client.clientId).catch(error=>{console.error('OAuth connection check failed:',logCode(error));return false;});
-  return shell(<ApproveForm words={words} approveLabel={already?words.returnTo:undefined}>
+  return shell(<ApproveForm words={words} approveLabel={already?t('reconnect',{client}):undefined}>
     <ClientBadge/>
     <h1 className="text-center text-[22px] font-semibold">{already?t('alreadyTitle',{client}):t('title',{client})}</h1>
     {profile?.handle?<p className="text-center text-[13px] text-muted">{t('signedInAs',{handle:profile.handle})}</p>:null}

@@ -1137,6 +1137,7 @@
     "unavailableTitle": "{client} can't be reached right now.",
     "unavailableBody": "Your request is still here. Try again in a moment.",
     "tryAgain": "Try again",
+    "reconnect": "Reconnect {client}",
     "title": "{client} wants to connect",
     "signedInAs": "Signed in as @{handle}",
     "canDo": "{client} can",

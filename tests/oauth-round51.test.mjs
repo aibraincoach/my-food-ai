@@ -156,7 +156,7 @@ const nextCookie=async(setCookie,name)=>{const {RequestCookies}=await import('ne
 test('the waiting request is a short, HttpOnly, Secure cookie scoped to /oauth and Next reads it back whole',async()=>{
   const {pendingCookie,readPendingQuery,clearedPendingCookie,PENDING_COOKIE}=await import('../src/lib/oauth/pending.ts');
   const query=params().toString()+'&extra='+encodeURIComponent('a&b=c:d%e'),cookie=pendingCookie(query);
-  for(const flag of ['Path=/oauth','Max-Age=600','HttpOnly','Secure','SameSite=Lax'])assert.ok(cookie.includes(flag),flag);
+  for(const flag of ['Path=/oauth','Max-Age=1800','HttpOnly','Secure','SameSite=Lax'])assert.ok(cookie.includes(flag),flag);
   const read=readPendingQuery(await nextCookie(cookie,PENDING_COOKIE));
   assert.equal(read.toString(),query);assert.equal(read.get('extra'),'a&b=c:d%e','an encoded & or = inside a value survives');
   assert.equal(readPendingQuery(undefined),null);assert.equal(readPendingQuery('a'.repeat(5000)),null);
@@ -172,7 +172,7 @@ test('the decision re-checks the session, the guest rule and the request before 
 test('a refused authorize request clears any older waiting request',async()=>{
   const {readFileSync}=await import('node:fs');
   const route=readFileSync(new URL('../src/app/oauth/authorize/route.ts',import.meta.url),'utf8');
-  assert.match(route,/if\(!check\.ok\)return refuse\(/);assert.match(route,/const refuse=.*clearedPendingCookie\(\)/);
+  assert.match(route,/if\(!check\.ok&&check\.error!=='temporarily_unavailable'\)return refuse\(/);assert.match(route,/const refuse=.*clearedPendingCookie\(\)/);
 });
 
 test('every /oauth page refuses to be framed (reviewer C1, RFC 9700 4.16)',async()=>{
@@ -351,4 +351,24 @@ test('over the cap, the last good document is served for up to a day, not longer
     const result=fetchOAuthClient(real,ok,age,cache);
     if(served)assert.equal((await result).clientName,'ChatGPT');else await assert.rejects(result,e=>e.transient);
   }
+});
+test('authorize keeps the request when chatgpt.com is unreachable, so approve can offer Try again (reviewer cff11af0)',async()=>{
+  const ts=(await import('typescript')).default,vm=await import('node:vm');
+  const pending=await import('../src/lib/oauth/pending.ts');
+  assert.equal(pending.PENDING_SECONDS,30*60,'30 minutes (planner 02:58Z)');
+  const load=check=>{const exports={};
+    vm.runInNewContext(ts.transpileModule(readFileSync('src/app/oauth/authorize/route.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,
+      {exports,URL,Response,require:n=>({'@/lib/oauth/service':{checkAuthorizeRequest:async()=>check},'@/lib/oauth/pending':pending})[n]??assert.fail(n)});return exports;};
+  const req=new Request('https://app.test/oauth/authorize?client_id=x&state=s');
+  const busy=await load({ok:false,redirect:null,error:'temporarily_unavailable'}).GET(req);
+  assert.equal(busy.status,303);assert.equal(new URL(busy.headers.get('location')).pathname,'/oauth/approve');
+  assert.match(busy.headers.get('set-cookie'),new RegExp('^'+pending.PENDING_COOKIE+'=[^;]+; Path=/oauth; Max-Age=1800;'),'request kept for 30 minutes');
+  const bad=await load({ok:false,redirect:null,error:'invalid_client'}).GET(req);
+  assert.match(bad.headers.get('set-cookie'),/Max-Age=0/,'a definitive refusal still clears it');
+});
+test('already connected: the button says Reconnect ChatGPT (PM 02:59Z), and still approves',()=>{
+  const page=readFileSync('src/app/(auth)/oauth/approve/page.tsx','utf8');
+  assert.match(page,/approveLabel=\{already\?t\('reconnect',\{client\}\):undefined\}/);
+  assert.equal(JSON.parse(readFileSync('messages/en.json','utf8')).oauth.reconnect,'Reconnect {client}');
+  assert.equal(JSON.parse(readFileSync('messages/ja.json','utf8')).oauth.reconnect,'{client}に再接続');
 });

@@ -2,7 +2,9 @@
  * signs in and decides; every use checks it again from scratch, so the cookie
  * carries nothing that is trusted. */
 export const PENDING_COOKIE='mfa_oauth_request';
-export const PENDING_SECONDS=600;
+/** 30 minutes, so a sign-up that waits for its confirmation email still finds
+ * the request (planner 02:58Z; was 10). */
+export const PENDING_SECONDS=30*60;
 export const APPROVE_PATH='/oauth/approve';
 /** Longest stored query: the whole Set-Cookie then fits a browser's 4096-byte
  * cookie limit. A longer one would be dropped silently and the person would see
