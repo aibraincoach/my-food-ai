@@ -1,4 +1,5 @@
 import 'server-only';
+import {abortSignals} from '@/lib/cancellation';
 import {cookies} from 'next/headers';
 import {resolveLocale,type Locale} from '@/i18n/locales';
 import type {SupabaseClient} from '@supabase/supabase-js';
@@ -16,7 +17,7 @@ export async function publishAuthoredPost(admin:SupabaseClient,kind:'upload_rese
   const writer=await import('@/lib/media/store/write-server');
   if(writer.mediaDualWriteEnabled()){
    staged=[photo.path,photo.path.replace(/\.jpg$/,'.feed.jpg')];
-   for(const path of staged)await writer.mirrorPrimaryCopy(admin,path,{maxBytes:20*1024*1024,signal:AbortSignal.timeout(120000),required:true});
+   for(const path of staged)await writer.mirrorPrimaryCopy(admin,path,{maxBytes:20*1024*1024,signal:abortSignals.timeout(120000),required:true});
   }
  }
  const result=await admin.rpc('publish_authored_post',{p_kind:kind,p_args:args,p_author_locale:locale});
