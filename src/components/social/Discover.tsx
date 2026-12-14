@@ -179,7 +179,7 @@ function DiscoverCard({meal,signedIn,onJoin}:{meal:DiscoverMeal;signedIn:boolean
     <Link href={'/social/'+meal.id} aria-label={t('openMeal',{handle:meal.handle})} className="block aspect-[5/3] overflow-hidden rounded-field bg-card">
       <img src={meal.photos[0].url} alt="" className="size-full object-cover" loading="lazy" decoding="async"/>
     </Link>
-    <MealReactions postId={meal.id} signedIn={signedIn} likes={meal.like_count} comments={meal.comment_count} liked={meal.liked_by_me} onJoin={onJoin}/>
+    {!meal.example&&<MealReactions postId={meal.id} signedIn={signedIn} likes={meal.like_count} comments={meal.comment_count} liked={meal.liked_by_me} onJoin={onJoin}/>}
     <div className="flex items-baseline gap-1.5">
       <span className="text-[24px] font-light">{formatTotalEnergy(sumNutrition(meal.items),nutrition,locale)}</span>
       <span className="text-[13px] text-muted">kcal</span>
