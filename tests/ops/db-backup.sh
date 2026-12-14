@@ -40,11 +40,13 @@ PATH=${PATH#*:} exec pg_dump "$@"
 SHIM
 chmod 700 "$root/bin/pg_dump"
 PATH="$root/bin:$PATH" node scripts/db-backup.mjs capture "$root/archive.age"
-age -d -i "$root/identity" "$root/archive.age" | tar -x -C "$root"
-jq -e '.posts==1 and ."auth.users"==1 and .post_media==0 and .jobs==0' "$root/counts.json" >/dev/null
-test "$(psql -XAtc 'select count(*) from public.posts')" = 2
 createdb restored
-pg_restore --exit-on-error --dbname=restored "$root/database.dump"
+age -d -i "$root/identity" "$root/archive.age" | (
+  IFS= read -r manifest
+  jq -e '.format==1 and .counts.posts==1 and .counts."auth.users"==1 and .counts.post_media==0 and .counts.jobs==0' <<< "$manifest" >/dev/null
+  pg_restore --exit-on-error --dbname=restored
+)
+test "$(psql -XAtc 'select count(*) from public.posts')" = 2
 test "$(psql -XAtd restored -c 'select count(*) from public.posts')" = 1
 test "$(psql -XAtd restored -c 'select count(*) from cron.job')" = 1
 test "$(psql -XAtd restored -c 'select count(*) from auth.users')" = 1

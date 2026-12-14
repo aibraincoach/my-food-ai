@@ -1,12 +1,13 @@
 import {spawn} from 'node:child_process';
 import {createHash, randomUUID} from 'node:crypto';
 import {createReadStream, createWriteStream} from 'node:fs';
-import {link, mkdtemp, rm, stat, writeFile} from 'node:fs/promises';
+import {link, mkdtemp, rm, stat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {createInterface} from 'node:readline';
+import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
-import {backupPrefix, expiredBackupKeys, isBackupKey} from './lib/db-backup-retention.mjs';
+import {backupPrefix, expiredBackupKeys, hasFreshBackup, isBackupKey} from './lib/db-backup-retention.mjs';
 
 const countSql = `select json_build_object(
   'posts', (select count(*) from public.posts),
@@ -74,6 +75,7 @@ async function capture(output, scratch) {
   phase = 'database configuration';
   const env = postgresEnv(process.env.SUPABASE_DB_URL);
   const databaseDeadline = timeout('DB_BACKUP_DUMP_TIMEOUT_SECONDS', 300);
+  const encryptionDeadline = timeout('DB_BACKUP_ENCRYPT_TIMEOUT_SECONDS', 300);
   phase = 'client version';
   const tool = subprocess('pg_dump', ['--version'], {env, stdio: ['ignore', 'pipe', 'ignore']});
   let versionText = '';
@@ -84,7 +86,7 @@ async function capture(output, scratch) {
   const recipient = process.env.DB_BACKUP_AGE_RECIPIENT;
   if (!recipient || !/^age1[a-z0-9]+$/.test(recipient)) fail('Invalid age recipient');
   const {child, done} = subprocess('psql', ['-XqAt', '-v', 'ON_ERROR_STOP=1'], {
-    env, timeoutMs: databaseDeadline+30_000, stdio: ['pipe', 'pipe', 'ignore']
+    env, timeoutMs: Math.max(databaseDeadline,encryptionDeadline)+30_000, stdio: ['pipe', 'pipe', 'ignore']
   });
   child.stdin.on('error', () => {});
   const lines = createInterface({input: child.stdout});
@@ -104,35 +106,32 @@ async function capture(output, scratch) {
       fail('Invalid PostgreSQL 17 snapshot');
     }
     phase = 'database dump';
-    const dump = join(scratch, 'database.dump');
-    const resultDump = subprocess('pg_dump', [
-      '--snapshot='+snapshot, '--format=custom', '--lock-wait-timeout=10s', '--file='+dump
-    ], {env, timeoutMs: databaseDeadline});
-    requireSuccess(await resultDump.done, 'Database dump failed');
-    if ((await stat(dump)).size === 0) fail('Database dump is empty');
-    await writeFile(join(scratch, 'counts.json'), JSON.stringify(counts)+'\n', {mode: 0o600});
+    const encrypted = join(scratch, 'archive.age');
+    const dump = subprocess('pg_dump', [
+      '--snapshot='+snapshot, '--format=custom', '--lock-wait-timeout=10s'
+    ], {env, timeoutMs: databaseDeadline, stdio: ['ignore', 'pipe', 'ignore']});
+    const age = subprocess('age', ['--encrypt', '--recipient', recipient, '--output', encrypted], {
+      timeoutMs: encryptionDeadline, stdio: ['pipe', 'ignore', 'ignore']
+    });
+    // Keep the manifest and the binary dump inside one age stream. The newline
+    // ends only the JSON header. No plaintext database archive is staged.
+    const source = Readable.from((async function* () {
+      yield Buffer.from(JSON.stringify({format: 1, counts})+'\n');
+      yield* dump.child.stdout;
+    })());
+    const [piped, dumped, encryptedOk] = await Promise.all([
+      pipeline(source, age.child.stdin).then(() => true, () => false), dump.done, age.done
+    ]);
+    requireSuccess(dumped, 'Database dump failed');
+    phase = 'archive encryption';
+    requireSuccess(encryptedOk, 'Age encryption failed');
+    if (!piped || (await stat(encrypted)).size === 0) fail('Encrypted archive is incomplete');
+    await publishFile(encrypted, output);
   } finally {
     child.stdin.end('rollback;\n');
     lines.close();
     await done;
   }
-
-  phase = 'archive encryption';
-  const encryptionDeadline = timeout('DB_BACKUP_ENCRYPT_TIMEOUT_SECONDS', 300);
-  const tar = subprocess('tar', ['-C', scratch, '-cf', '-', 'database.dump', 'counts.json'], {
-    timeoutMs: encryptionDeadline, stdio: ['ignore', 'pipe', 'ignore']
-  });
-  const encrypted = join(scratch, 'archive.age');
-  const age = subprocess('age', ['--encrypt', '--recipient', recipient, '--output', encrypted], {
-    timeoutMs: encryptionDeadline, stdio: ['pipe', 'ignore', 'ignore']
-  });
-  const [piped, tarOk, encryptedOk] = await Promise.all([
-    pipeline(tar.child.stdout, age.child.stdin).then(() => true, () => false), tar.done, age.done
-  ]);
-  requireSuccess(encryptedOk, 'Age encryption failed');
-  requireSuccess(tarOk, 'Could not pack archive');
-  if (!piped || (await stat(encrypted)).size === 0) fail('Encrypted archive is incomplete');
-  await publishFile(encrypted, output);
 }
 
 async function sha256(path) {
@@ -156,9 +155,25 @@ async function transfer(mode, scratch, requested) {
   const transferDeadline = timeout('DB_BACKUP_TRANSFER_TIMEOUT_SECONDS', 90);
   const send = command => client.send(command, {abortSignal: AbortSignal.timeout(transferDeadline)});
   const date = new Date().toISOString().slice(0, 10);
-  const key = backupPrefix+date+'-'+randomUUID().replaceAll('-', '')+'.tar.age';
+  const key = backupPrefix+date+'-'+randomUUID().replaceAll('-', '')+'.pgdump.age';
   const archive = join(scratch, 'upload.age');
+  const list = async () => {
+    const entries = [];
+    let cursor;
+    do {
+      const page = await send(new ListObjectsV2Command({Bucket: R2_BUCKET, Prefix: backupPrefix, ContinuationToken: cursor}));
+      entries.push(...(page.Contents ?? []));
+      cursor = page.IsTruncated ? page.NextContinuationToken : undefined;
+      if (page.IsTruncated && !cursor) fail('Incomplete backup listing');
+    } while (cursor);
+    return entries;
+  };
   try {
+    if (mode === 'check') {
+      phase = 'R2 freshness';
+      if (!hasFreshBackup(await list(), Date.now())) fail('No backup in the last 26 hours');
+      return;
+    }
     if (mode === 'download') {
       phase = 'R2 download';
       const [key, output] = requested;
@@ -195,19 +210,12 @@ async function transfer(mode, scratch, requested) {
       catch { fail('Read-back failed and the new unverified archive could not be removed'); }
       throw error;
     }
+    console.log(JSON.stringify({key, bytes, sha256: checksum}));
     phase = 'R2 retention';
-    const older = [];
-    let cursor;
-    do {
-      const page = await send(new ListObjectsV2Command({Bucket: R2_BUCKET, Prefix: backupPrefix, ContinuationToken: cursor}));
-      older.push(...(page.Contents ?? []).map(item => item.Key));
-      cursor = page.IsTruncated ? page.NextContinuationToken : undefined;
-      if (page.IsTruncated && !cursor) fail('Incomplete backup listing');
-    } while (cursor);
-    for (const prior of expiredBackupKeys(older, key)) {
+    const keys = (await list()).map(item => item.Key);
+    for (const prior of expiredBackupKeys(keys, key)) {
       await send(new DeleteObjectCommand({Bucket: R2_BUCKET, Key: prior}));
     }
-    console.log(JSON.stringify({key, bytes, sha256: checksum}));
   } finally {
     client.destroy();
   }
@@ -217,7 +225,7 @@ process.umask(0o077);
 const [mode, first, second, extra] = process.argv.slice(2);
 let scratch;
 try {
-  if (extra || !(mode === 'capture' && first && !second || mode === 'upload' && !first ||
+  if (extra || !(mode === 'capture' && first && !second || ['upload','check'].includes(mode) && !first ||
       mode === 'download' && first && second)) fail('Invalid backup command');
   const output = mode === 'capture' ? resolve(first) : mode === 'download' ? resolve(second) : undefined;
   scratch = await mkdtemp(join(output ? dirname(output) : tmpdir(), '.myfoodai-db-backup-'));

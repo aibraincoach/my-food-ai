@@ -1,5 +1,5 @@
 export const backupPrefix = 'db-backups/';
-const pattern = /^db-backups\/\d{4}-\d{2}-\d{2}-[a-f0-9]{32}\.tar\.age$/;
+const pattern = /^db-backups\/\d{4}-\d{2}-\d{2}-[a-f0-9]{32}\.pgdump\.age$/;
 export const isBackupKey = key => pattern.test(key);
 
 export function expiredBackupKeys(keys, verified) {
@@ -13,4 +13,11 @@ export function expiredBackupKeys(keys, verified) {
     else expired.push(key);
   }
   return expired;
+}
+
+export function hasFreshBackup(entries, now) {
+  return entries.some(({Key, LastModified, Size}) => {
+    const age = now - new Date(LastModified).getTime();
+    return isBackupKey(Key) && Number.isFinite(age) && age >= 0 && age <= 26*60*60*1000 && Size > 0;
+  });
 }
