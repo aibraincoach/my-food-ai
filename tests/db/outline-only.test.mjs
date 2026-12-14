@@ -1,0 +1,16 @@
+import test from 'node:test';import assert from 'node:assert/strict';import{execFileSync}from'node:child_process';import{randomUUID}from'node:crypto';
+import{readOutlineSnapshot,commitOutlinePatches}from'../../scripts/lib/outline-sql.mjs';
+const raw=process.env.TEST_SQL_DATABASE_URL;const run=sql=>{assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');const u=new URL(raw);assert.ok(['127.0.0.1','localhost'].includes(u.hostname)&&u.pathname==='/postgres');return execFileSync('psql',['-XqAt','-v','ON_ERROR_STOP=1','-f','-'],{input:sql,env:{...process.env,PGHOST:u.hostname,PGPORT:u.port,PGUSER:decodeURIComponent(u.username),PGPASSWORD:decodeURIComponent(u.password),PGDATABASE:'postgres',PGSSLMODE:'disable'},encoding:'utf8',timeout:15000});};
+const withMeal=async fn=>{const owner=randomUUID(),post=randomUUID(),item=randomUUID();
+try{run(`insert into auth.users(id)values('${owner}');insert into public.profiles(id,handle)values('${owner}','outline-${owner}');insert into public.posts(id,user_id,status,identify_host,identify_model,caption)values('${post}','${owner}','ready','openai','gpt-5.4-mini','Outline repair proof');insert into public.post_items(id,post_id,name,portion_grams)values('${item}','${post}','Carrot sticks',100);insert into public.item_nutrition(post_item_id,calories,protein_g)values('${item}',41,1);`);await fn({owner,post,item});}
+finally{run(`delete from public.posts where id='${post}';delete from auth.users where id='${owner}';`);}};
+test('real outline transaction changes only box/mask and refuses a stale revision',()=>withMeal(({owner,post,item})=>{
+ const before=readOutlineSnapshot(post),patch={itemId:item,box:{left:1,top:1,right:10,bottom:10},maskPath:owner+'/'+post+'/masks/'+randomUUID()+'/0.png'};
+ const after=commitOutlinePatches(before,[patch]);assert.equal(after.foodFingerprint,before.foodFingerprint);assert.notEqual(after.revisionFingerprint,before.revisionFingerprint);assert.equal(after.items[0].mask_path,patch.maskPath);assert.deepEqual(after.items[0].box,patch.box);assert.equal(after.items[0].portion_grams,100);assert.throws(()=>commitOutlinePatches(before,[patch]),/refused/);
+}));
+test('a nutrition mutation triggered during outline UPDATE rolls back the whole transaction',()=>withMeal(({owner,post,item})=>{
+ const name='outline_test_'+post.replaceAll('-','');
+ try{run(`create function public.${name}()returns trigger language plpgsql as $$begin update public.item_nutrition set calories=999 where post_item_id=new.id;return new;end$$;create trigger ${name} after update of mask_path on public.post_items for each row when(new.id='${item}')execute function public.${name}();`);
+ const before=readOutlineSnapshot(post);assert.throws(()=>commitOutlinePatches(before,[{itemId:item,box:{left:1,top:1,right:10,bottom:10},maskPath:owner+'/'+post+'/masks/'+randomUUID()+'/0.png'}]),/refused/);const after=readOutlineSnapshot(post);assert.equal(after.foodFingerprint,before.foodFingerprint);assert.equal(after.items[0].mask_path,null);assert.equal(run(`select calories from public.item_nutrition where post_item_id='${item}';`).trim(),'41');
+ }finally{run(`drop trigger if exists ${name} on public.post_items;drop function if exists public.${name}();`);}
+}));
