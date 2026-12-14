@@ -134,7 +134,10 @@ begin
    payload=payload||jsonb_build_object('post_ownership',p_owned)||case when photo_cutoff is null then '{}'::jsonb else jsonb_build_object('photo_cutoff_at',photo_cutoff) end where id=candidate.id returning * into candidate;
   if candidate.payload ? 'attachment_quota_since' and
       p_now >= (candidate.payload->>'attachment_quota_since')::timestamptz + interval '60 minutes' then
-   perform public.fail_job(candidate.id,'quota_exhausted',false);
+   -- The quota window was this job's retry budget: spend it, so fail_job ends
+   -- the job now and records the failure as retriable (the photo stays pending).
+   update public.jobs set attempts=greatest(attempts,3) where id=candidate.id;
+   perform public.fail_job(candidate.id,'quota_exhausted',true);
    continue;
   end if;
   return candidate;
@@ -164,7 +167,8 @@ begin
  if current_job.payload ? 'attachment_photo_id' then
   quota_since:=coalesce((current_job.payload->>'attachment_quota_since')::timestamptz,current_time_at);
   if current_time_at >= quota_since+interval '60 minutes' then
-   perform public.fail_job(p_job_id,'quota_exhausted',false);
+   update public.jobs set attempts=greatest(attempts,3) where id=p_job_id;
+   perform public.fail_job(p_job_id,'quota_exhausted',true);
    return;
   end if;
   -- Reaching this time before Retry-After expires ends the job without a provider call.
@@ -232,6 +236,40 @@ end $$;
 create trigger preserve_attachment_queue_status before update of status on public.posts
 for each row execute function public.preserve_attachment_queue_status();
 
+-- Retriable is decided in one place: the worker's isRetriable() (timeouts,
+-- transport errors, provider 429/5xx, deadlocks), passed here as p_retriable,
+-- plus an attachment's expired quota window (claim_post_job and
+-- requeue_rate_limited_job). A terminal job records that flag, so an
+-- attachment photo is flagged failed only for a non-retriable failure; a
+-- retriable one leaves the photo pending for the screening path to retry.
+create or replace function public.fail_job(p_job_id uuid,p_message text,p_retriable boolean) returns void
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare v_job public.jobs; owns boolean; initial_post_id uuid;
+begin
+ -- Match discard/edit/publication lock order: post before job. A discard may
+ -- delete the job while this waits; that is already a terminal outcome.
+ select post_id into initial_post_id from public.jobs where id=p_job_id;
+ if not found then return;end if;
+ if initial_post_id is not null then perform 1 from public.posts where id=initial_post_id for update;end if;
+ select * into v_job from public.jobs where id=p_job_id for update;
+ if not found then return;end if;
+ if v_job.post_id is distinct from initial_post_id then raise exception 'Job post changed' using errcode='PT409';end if;
+ if v_job.status<>'running' then raise exception 'fail_job requires a running job';end if;
+ owns:=public.post_work_matches(v_job.post_id,case when coalesce((v_job.payload->>'post_ownership')::boolean,false) then v_job.id else null end);
+ if not p_retriable or v_job.attempts>=3 then
+  update public.jobs set status='error',finished_at=clock_timestamp(),error=p_message,
+   payload=payload||jsonb_build_object('failure_retriable',p_retriable) where id=p_job_id;
+  if owns and v_job.kind<>'card_backfill' then
+   update public.posts set status='failed',fail_reason=split_part(p_message,E'\n',1) where id=v_job.post_id;
+  end if;
+ else
+  update public.jobs set status='queued',finished_at=null,error=p_message,
+   run_after=clock_timestamp()+interval '30 seconds'*power(2,v_job.attempts-1) where id=p_job_id;
+ end if;
+end $$;
+revoke all on function public.fail_job(uuid,text,boolean) from public,anon,authenticated;
+grant execute on function public.fail_job(uuid,text,boolean) to service_role;
+
 create function public.flag_failed_attachment() returns trigger
 language plpgsql security definer set search_path=public,pg_temp as $$
 begin
@@ -241,6 +279,7 @@ begin
 end $$;
 create trigger flag_failed_attachment after update of status on public.jobs
 for each row when (old.status is distinct from new.status and new.status='error' and new.payload ? 'attachment_photo_id'
+  and new.payload->>'failure_retriable' is distinct from 'true'
   and new.payload->>'correction_applied' is distinct from 'true'
   and new.payload->>'remainder_applied' is distinct from 'true')
 execute function public.flag_failed_attachment();

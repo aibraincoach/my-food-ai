@@ -455,10 +455,19 @@ for (const providerRecovers of [false, true]) {
 
         claimed := public.claim_post_job(now_at+interval '61 seconds',true);
         if claimed.id is distinct from next_job then raise exception 'Next attachment did not start'; end if;
-        if not ${providerRecovers} and (not exists(select 1 from public.jobs where id=first_job
-              and status='error' and error='quota_exhausted')
-            or not exists(select 1 from public.post_media where id=photo and attachment_analysis_failed)) then
-          raise exception 'Expired quota did not use terminal photo failure';
+        if not ${providerRecovers} then
+          if not exists(select 1 from public.jobs where id=first_job and status='error' and error='quota_exhausted'
+              and payload->>'failure_retriable'='true') then
+            raise exception 'Expired quota did not end the job as a retriable failure';
+          end if;
+          -- A quota blip is retriable: the photo stays pending, not failed, and
+          -- stays hidden from followers until a later screen releases it.
+          if exists(select 1 from public.post_media where id=photo and attachment_analysis_failed) then
+            raise exception 'Expired quota flagged the photo failed';
+          end if;
+          if public.photo_screen_allows('${meal}',null) then raise exception 'A pending photo was shown to followers'; end if;
+          update public.post_photo_screens set verdict='none',source_sha256=repeat('b',64),decided_at=now() where post_id='${meal}';
+          if not public.photo_screen_allows('${meal}',null) then raise exception 'A later screen did not release the photo'; end if;
         end if;
         perform public.mark_post_ready('${meal}',next_job);
         update public.jobs set status='finished' where id=next_job;
@@ -629,6 +638,42 @@ test('a reply that arrives while an attachment runs still gets its own job', () 
     do $proof$ begin
       if not exists(select 1 from public.jobs where post_id='${meal}' and kind='correct' and status='queued'
         and not(payload ? 'attachment_position')) then raise exception 'Reply job missing beside the running attachment'; end if;
+    end $proof$;
+  `);
+});
+
+test('only a non-retriable failure flags an attachment photo failed', () => {
+  const {owner, posts, sql} = fixture();
+  const meal = posts.processing;
+  run(`
+    ${sql}
+    do $proof$
+    declare photo uuid; job uuid; retried uuid; claimed public.jobs; now_at timestamptz := clock_timestamp();
+    begin
+      update public.posts set analysis_initialized_at=now_at where id='${meal}';
+      update public.jobs set status='finished' where status='queued';
+      insert into public.post_media(post_id,storage_path,kind,position)
+        values('${meal}','${owner}/${meal}/0.jpg','photo',0) returning id into photo;
+      -- A retriable failure that used its last attempt (timeouts, 5xx, 429).
+      insert into public.jobs(post_id,kind,status,priority,payload,created_at,run_after,attempts)
+        values('${meal}','correct','queued',-30000,jsonb_build_object('attachment_photo_id',photo,'attachment_position',0),now_at,now_at,2)
+        returning id into retried;
+      claimed := public.claim_post_job(now_at,true);
+      if claimed.id is distinct from retried then raise exception 'Retriable attachment did not claim'; end if;
+      perform public.fail_job(retried,'meta: provider timed out',true);
+      if not exists(select 1 from public.jobs where id=retried and status='error' and payload->>'failure_retriable'='true') then
+        raise exception 'Out-of-retries failure did not end as retriable'; end if;
+      if exists(select 1 from public.post_media where id=photo and attachment_analysis_failed) then
+        raise exception 'A retriable failure flagged the photo'; end if;
+      -- The same photo's next attempt fails for good.
+      insert into public.jobs(post_id,kind,status,priority,payload,created_at,run_after)
+        values('${meal}','correct','queued',-30000,jsonb_build_object('attachment_photo_id',photo,'attachment_position',0),now_at,now_at)
+        returning id into job;
+      claimed := public.claim_post_job(now_at+interval '1 second',true);
+      if claimed.id is distinct from job then raise exception 'Second attachment did not claim'; end if;
+      perform public.fail_job(job,'Unrecoverable photo',false);
+      if not exists(select 1 from public.post_media where id=photo and attachment_analysis_failed) then
+        raise exception 'A non-retriable failure did not flag the photo'; end if;
     end $proof$;
   `);
 });
