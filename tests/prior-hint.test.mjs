@@ -6,7 +6,7 @@ function fixture({deleted=false,otherOwner=false,deleteDuringRead=false,names=['
  let sourceReads=0,itemReads=0;const paths=[];
  const db=createClient('http://127.0.0.1:1','fixture',{auth:{persistSession:false},global:{fetch:async input=>{
   const url=new URL(input instanceof Request?input.url:String(input));paths.push(url.pathname);const q=url.searchParams;
-  if(url.pathname.endsWith('/rpc/meal_prior_candidates'))return Response.json(Array.from({length:candidateCount},(_,i)=>({post_id:'past'+i,text_score:1,photo_score:1,distance_m:null})));
+  if(url.pathname.endsWith('/rpc/meal_prior_candidates'))return Response.json(Array.from({length:candidateCount},(_,i)=>({post_id:'past'+i,text_score:1,photo_score:1,same_place:null})));
   if(url.pathname.endsWith('/posts')){
    assert.equal(q.get('deleted_at'),'is.null');
    if(q.get('id')==='eq.current')return Response.json({user_id:'owner'});

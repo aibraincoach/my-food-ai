@@ -21,7 +21,7 @@ insert into posts(user_id,caption,status)values(u,'','queued')returning id into 
 insert into posts(user_id,caption,status)values(u,'','ready')returning id into p;
 insert into post_media(post_id,storage_path,phash)values(c,'fixture-current',42),(p,'fixture-past',42);
 select * into r from meal_prior_candidates(c);
-if r.text_score is not null or r.photo_score<>1 or r.distance_m is not null then raise exception 'captionless signal availability wrong';end if;
+if r.text_score is not null or r.photo_score<>1 or r.same_place is not null then raise exception 'captionless signal availability wrong';end if;
 update post_media set phash=null where post_id=c;
 select * into r from meal_prior_candidates(c);
 if r.photo_score is not null then raise exception 'absent photo interpreted as mismatch';end if;

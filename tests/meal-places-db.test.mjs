@@ -1,0 +1,76 @@
+// Round 56 (#1592): the place rules that live in SQL, against the disposable stack.
+import test from 'node:test';import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';import {execFileSync} from 'node:child_process';
+const database=process.env.TEST_SQL_DATABASE_URL??process.env.SUPABASE_DB_URL;
+const local=process.env.MFA_TEST_DISPOSABLE==='1'&&database&&['127.0.0.1','localhost'].includes(new URL(database).hostname);
+const psql=sql=>execFileSync('psql',['-XqAt','--dbname',database,'-v','ON_ERROR_STOP=1'],{input:sql,encoding:'utf8',timeout:30000,maxBuffer:1e6});
+
+test('places: one same-place rule, matching, counts, move in one step, unlink, rename, owner only',{skip:!local},()=>{
+ const owner=randomUUID(),other=randomUUID();
+ // Home and Work are ~1.1 km apart; "near home" is ~100 m from Home (inside the rule), "far" ~200 m (outside).
+ const sql=`begin;set local statement_timeout='20s';set local lock_timeout='2s';
+ insert into auth.users(id)values('${owner}'),('${other}');
+ insert into profiles(id,handle)values('${owner}','place-'||'${owner}'),('${other}','place-'||'${other}');
+ do $proof$ declare a uuid;b uuid;c uuid;d uuid;e uuid;theirs uuid;home uuid;work uuid;n int;r record;begin
+ if not public.same_place(35.0,139.0,35.0009,139.0) then raise exception 'rule: 100 m is the same place';end if;
+ if public.same_place(35.0,139.0,35.0018,139.0) then raise exception 'rule: 200 m is not the same place';end if;
+ insert into posts(user_id,caption,status)values('${owner}','a','ready')returning id into a;
+ insert into posts(user_id,caption,status)values('${owner}','b','ready')returning id into b;
+ insert into posts(user_id,caption,status)values('${owner}','c','ready')returning id into c;
+ insert into posts(user_id,caption,status)values('${owner}','d','ready')returning id into d;
+ insert into posts(user_id,caption,status)values('${owner}','e','ready')returning id into e;
+ insert into posts(user_id,caption,status)values('${other}','x','ready')returning id into theirs;
+ insert into post_locations(post_id,lat,lng,accuracy_m)values(a,35.0,139.0,10),(d,35.01,139.0,12),(theirs,35.0,139.0,5);
+ perform set_config('request.jwt.claims',json_build_object('sub','${owner}','role','authenticated')::text,true);
+ execute 'set local role authenticated';
+ -- Name this place at meal a's point.
+ home:=public.save_meal_place(a,' Home ');
+ if (select name from owner_places where id=home)<>'Home' then raise exception 'name trimmed';end if;
+ -- The next meal near Home is already Home; one farther away is not.
+ execute 'reset role';
+ insert into post_locations(post_id,lat,lng,accuracy_m)values(b,35.0009,139.0,8),(c,35.0018,139.0,8);
+ execute 'set local role authenticated';
+ if (select place_id from post_locations where post_id=b) is distinct from home then raise exception 'near meal not matched';end if;
+ if (select place_id from post_locations where post_id=c) is not null then raise exception 'far meal matched';end if;
+ -- Another person's meal at the same point never joins my place.
+ if (select place_id from post_locations where post_id=theirs) is not null then raise exception 'cross-owner match';end if;
+ -- Count: a and b (same place), not c, not theirs.
+ if public.place_meal_count(home)<>2 then raise exception 'count %',public.place_meal_count(home);end if;
+ -- Where I am now: a new place at a fresh point for meal d, which moves there.
+ work:=public.save_meal_place(d,'Work',35.01,139.0,20);
+ if public.place_meal_count(work)<>1 then raise exception 'work count';end if;
+ -- Move a from Home to Work: Home -1, Work +1, a takes Work's point.
+ perform public.move_meal_to_place(a,work);
+ if public.place_meal_count(home)<>1 or public.place_meal_count(work)<>2 then raise exception 'move counts % %',public.place_meal_count(home),public.place_meal_count(work);end if;
+ select * into r from post_locations where post_id=a;
+ if r.lat<>35.01 or r.lng<>139.0 or r.accuracy_m<>20 or r.place_id<>work then raise exception 'moved point';end if;
+ -- A failed move changes nothing.
+ begin perform public.move_meal_to_place(b,gen_random_uuid());raise exception 'moved to a missing place';exception when no_data_found then null;end;
+ if (select place_id from post_locations where post_id=b)<>home or (select lat from post_locations where post_id=b)<>35.0009 then raise exception 'failed move changed the meal';end if;
+ -- Add a place to a meal with no point: it takes the place's point.
+ perform public.move_meal_to_place(e,home);
+ if (select place_id from post_locations where post_id=e)<>home then raise exception 'add a place';end if;
+ -- Remove the place: meal and point stay, only the link goes.
+ perform public.unlink_meal_place(b);
+ select * into r from post_locations where post_id=b;
+ if r.place_id is not null or r.lat<>35.0009 then raise exception 'unlink';end if;
+ -- Rename: every meal at the place shows the new name.
+ perform public.rename_place(work,'Office');
+ if (select count(*) from public.meal_place(a) where name='Office')<>1 or (select count(*) from public.meal_place(d) where name='Office')<>1 then raise exception 'rename';end if;
+ -- Name rules: 40 code points pass, 41 fail; a meal without a point can't be named.
+ perform public.rename_place(work,repeat('寿',40));
+ begin perform public.rename_place(work,repeat('寿',41));raise exception '41 accepted';exception when check_violation then null;end;
+ begin perform public.save_meal_place(c,'');raise exception 'empty name';exception when check_violation then null;end;
+ -- Owner only: another person sees and changes nothing of mine.
+ perform set_config('request.jwt.claims',json_build_object('sub','${other}','role','authenticated')::text,true);
+ if exists(select 1 from owner_places) then raise exception 'other reads my places';end if;
+ if exists(select 1 from public.my_places()) or exists(select 1 from public.meal_place(a)) then raise exception 'other reads my place functions';end if;
+ if public.place_meal_count(home)<>0 then raise exception 'other counts my place';end if;
+ begin perform public.move_meal_to_place(theirs,home);raise exception 'moved to my place';exception when no_data_found then null;end;
+ begin perform public.rename_place(home,'Mine now');raise exception 'renamed my place';exception when no_data_found then null;end;
+ begin perform public.unlink_meal_place(a);raise exception 'unlinked my meal';exception when no_data_found then null;end;
+ begin insert into owner_places(user_id,name,lat,lng)values('${other}','x',0,0);raise exception 'client insert';exception when insufficient_privilege then null;end;
+ execute 'reset role';
+ if (select name from owner_places where id=home)<>'Home' then raise exception 'other changed my place';end if;
+ end $proof$;select 'places-db-pass';rollback;`;
+ assert.match(psql(sql),/places-db-pass/);
+});

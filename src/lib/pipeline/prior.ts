@@ -3,10 +3,11 @@ import {ioError} from '@/lib/worker/errors';
 
 // Preserve the planned relative weights, normalized over available signals.
 // Missing caption/photo/location must not penalize supported photo-only meals.
-export const PRIOR = {textWeight:0.5,photoWeight:0.3,placeWeight:0.2,placeMetres:150,hintThreshold:0.55} as const;
-export function priorScore(row: { text_score: number | null; photo_score: number | null; distance_m: number | null }): number {
+// The same-place rule lives in SQL (public.same_place, 0147); the row carries its answer.
+export const PRIOR = {textWeight:0.5,photoWeight:0.3,placeWeight:0.2,hintThreshold:0.55} as const;
+export function priorScore(row: { text_score: number | null; photo_score: number | null; same_place: boolean | null }): number {
   const signals = [[row.text_score, PRIOR.textWeight], [row.photo_score, PRIOR.photoWeight],
-    [row.distance_m === null ? null : row.distance_m <= PRIOR.placeMetres ? 1 : 0, PRIOR.placeWeight]];
+    [row.same_place === null ? null : row.same_place ? 1 : 0, PRIOR.placeWeight]];
   let score = 0, weight = 0;
   for (const [value, importance] of signals) {
     if (value === null || importance === null) continue;
@@ -17,7 +18,7 @@ export function priorScore(row: { text_score: number | null; photo_score: number
 export async function findPrior(admin:SupabaseClient,postId:string):Promise<{hint:string}|null> {
  const {data,error,status}=await admin.rpc('meal_prior_candidates',{p_post_id:postId});
  if(error)throw ioError('Meal prior lookup failed.',error,status);
- const candidates=(data??[]).map((row:{post_id:string;text_score:number|null;photo_score:number|null;distance_m:number|null})=>({...row,score:priorScore(row)}))
+ const candidates=(data??[]).map((row:{post_id:string;text_score:number|null;photo_score:number|null;same_place:boolean|null})=>({...row,score:priorScore(row)}))
   .filter((row:{score:number})=>row.score>=PRIOR.hintThreshold).sort((a:{score:number},b:{score:number})=>b.score-a.score).slice(0,3);
  if(!candidates.length)return null;
  const {data:post,error:postError,status:postStatus}=await admin.from('posts').select('user_id').eq('id',postId).is('deleted_at',null).maybeSingle();
