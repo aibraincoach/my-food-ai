@@ -3,6 +3,7 @@ import {ensurePublicAudienceNotice,showPublicAudienceNotice} from '@/lib/social/
 import type {MealVisibility} from '@/lib/social/visibility';
 import {abortSignals} from '@/lib/cancellation';
 import {CaptureFailureError,failureFromResponse,isPhotoPreparationFailure,type CaptureFailure} from './capture-failure';
+import {PERMANENT_ATTACH_REFUSALS} from './attach-permanent';
 import type {TileDrinkRequest} from './drink-request';
 import {copyEndpoint,type CopyRequest} from './copy-request';
 
@@ -42,6 +43,7 @@ export interface UploadState {
     text?: boolean;
     attachment?: {postId: string; notEaten: boolean};
     photoLost?: boolean;
+    refused?: boolean;
     lostNotice: boolean;
     failureKind?: 'storage';
     failure?: CaptureFailure;
@@ -108,7 +110,7 @@ export class UploadManager {
         const d = entry.data;
         return Boolean(!d.files.length && (d.photoLost || (d.attachment && d.failure?.code === RETAKE_ATTACHMENT_FAILURE.code)));
     }
-    private state(entry: Entry): UploadState { const d = entry.data; const photoLost=this.photoLost(entry); return { operationId: d.operationId, lostNotice: !d.posted && photoLost && !d.lostNoticeSeen, uploadId:d.snapshot?.id, caption: d.caption, eatenAt: d.eatenAt ?? new Date(d.createdAt).toISOString(), previewUrl: entry.previewUrl, sent: d.sent, total: d.total, state: d.state, error: d.error, failure: d.failure, posted: d.posted, ...(d.failureKind==='storage'?{failure:d.failure,failureKind:d.failureKind}:{}), ...(d.attachment?{attachment:d.attachment,failure:d.failure,...(photoLost?{photoLost:true}:{})}:{}), ...((d.food||d.copy||d.drink)?{kind:d.copy?"copy" as const:d.food?"food" as const:"drink" as const,removing:d.cancelRequested,failure:d.failure}:{}), ...(d.drink?{drinkTile:true}:{}), ...(!d.files.length&&!photoLost&&!d.food&&!d.copy&&!d.drink&&!d.attachment?{text:true}:{}), ...(photoLost&&!d.attachment?{photoLost:true,failure:PHOTO_NOT_KEPT}:{}), ...(entry.finished ? { postId: d.resultPostId??d.snapshot?.id } : {}) }; }
+    private state(entry: Entry): UploadState { const d = entry.data; const photoLost=this.photoLost(entry); return { operationId: d.operationId, lostNotice: !d.posted && photoLost && !d.lostNoticeSeen, uploadId:d.snapshot?.id, caption: d.caption, eatenAt: d.eatenAt ?? new Date(d.createdAt).toISOString(), previewUrl: entry.previewUrl, sent: d.sent, total: d.total, state: d.state, error: d.error, failure: d.failure, posted: d.posted, ...(d.failureKind==='storage'?{failure:d.failure,failureKind:d.failureKind}:{}), ...(d.attachment?{attachment:d.attachment,failure:d.failure,...(photoLost?{photoLost:true}:{}),...(d.attachRefused?{refused:true}:{})}:{}), ...((d.food||d.copy||d.drink)?{kind:d.copy?"copy" as const:d.food?"food" as const:"drink" as const,removing:d.cancelRequested,failure:d.failure}:{}), ...(d.drink?{drinkTile:true}:{}), ...(!d.files.length&&!photoLost&&!d.food&&!d.copy&&!d.drink&&!d.attachment?{text:true}:{}), ...(photoLost&&!d.attachment?{photoLost:true,failure:PHOTO_NOT_KEPT}:{}), ...(entry.finished ? { postId: d.resultPostId??d.snapshot?.id } : {}) }; }
     private intentFor(entry: Entry, ownerId: string): PublishIntent { const d=entry.data,attachment=d.attachment; return {operationId:d.operationId,ownerId,createdAt:d.createdAt,postId:attachment?.postId??null,notEaten:attachment?.notEaten??false}; }
     private applyIntent(data: StoredUpload, intent: PublishIntent) { data.posted=true; data.ownerId=intent.ownerId; if(intent.postId&&!data.attachment)data.attachment={postId:intent.postId,notEaten:intent.notEaten}; if(data.attachment&&!data.files.length){data.state='failed';data.failure=RETAKE_ATTACHMENT_FAILURE;data.photoLost=true;} }
     private attachmentFromIntent(intent: PublishIntent): StoredUpload { return {operationId:intent.operationId,ownerId:intent.ownerId,createdAt:intent.createdAt,reservedAt:intent.createdAt,caption:intent.notEaten?'Leftovers':'Added photo',eatenAt:null,location:null,options:{},files:[],snapshot:null,posted:true,attachment:{postId:intent.postId!,notEaten:intent.notEaten},state:'failed',failure:RETAKE_ATTACHMENT_FAILURE,photoLost:true,sent:0,total:0}; }
@@ -332,7 +334,7 @@ export class UploadManager {
             d.attachmentPhoto=undefined;entry.attachmentUpload=undefined;
             await this.persist(entry);
         }
-        if(!response.ok||!result?.post_id){d.failure=failureFromResponse(result);void this.report({post_id:attachment.postId,kind:'attachment',stage:'attach',status:String(response.status),detail:String(result?.code??d.failure.code).slice(0,300),bytes:d.files[0]?.size??null,mime:d.files[0]?.type||null,user_agent:typeof navigator==='undefined'?null:navigator.userAgent.slice(0,300)});throw new CaptureFailureError(d.failure);}
+        if(!response.ok||!result?.post_id){d.failure=failureFromResponse(result);if(PERMANENT_ATTACH_REFUSALS.has(result?.code??''))d.attachRefused=true;void this.report({post_id:attachment.postId,kind:'attachment',stage:'attach',status:String(response.status),detail:String(result?.code??d.failure.code).slice(0,300),bytes:d.files[0]?.size??null,mime:d.files[0]?.type||null,user_agent:typeof navigator==='undefined'?null:navigator.userAgent.slice(0,300)});throw new CaptureFailureError(d.failure);}
         return {postId:result.post_id};
     }
 
@@ -368,10 +370,10 @@ export class UploadManager {
         this.notify(entry,'upload-progress');if(entry.active)entry.rerun=true;void this.run(entry);
     }
     discardCopy(id:string){return this.discardFood(id);}
-    retry(id: string) { const entry = this.entries.get(id); if (!entry || entry.deleted || entry.finished || this.photoLost(entry))
+    retry(id: string) { const entry = this.entries.get(id); if (!entry || entry.deleted || entry.finished || this.photoLost(entry) || entry.data.attachRefused)
         return; entry.data.state = 'uploading'; entry.data.error = undefined; entry.data.failure=undefined; entry.data.failureKind=undefined; this.notify(entry, 'upload-progress'); if(entry.active)entry.rerun=true; void this.run(entry); }
     online = () => { for (const entry of this.entries.values())
-        if (entry.data.state === 'failed' && entry.data.failureKind !== 'storage' && !this.photoLost(entry))
+        if (entry.data.state === 'failed' && entry.data.failureKind !== 'storage' && !this.photoLost(entry) && !entry.data.attachRefused)
             this.retry(entry.data.operationId); };
     async remove(id: string) { const entry = this.entries.get(id); if (!entry)
         return; entry.noticeAbort?.abort();entry.deleted = true; this.entries.delete(id); try { await entry.writing.catch(() => { }); await this.store.remove(id); }
@@ -524,7 +526,7 @@ export class UploadManager {
                     }
                     if(isPhotoPreparationFailure(error)){entry.data.failure=error.failure;throw error;}
                     if(error instanceof CaptureFailureError&&(error.failure.code==='captureZoneRequired'||error.failure.code==='publicAudienceNoticeUnavailable')){entry.data.failure=error.failure;throw error;}
-                    if (error instanceof UploadStorageError || this.photoLost(entry) || (error as Error)?.name === 'NotReadableError') throw error;
+                    if (error instanceof UploadStorageError || this.photoLost(entry) || entry.data.attachRefused || (error as Error)?.name === 'NotReadableError') throw error;
                     // A selection failure is visible immediately; only an explicit retry may resend its receipt.
                     if (entry.data.food || entry.data.copy || entry.data.drink) {
                         entry.data.error = 'no_response';

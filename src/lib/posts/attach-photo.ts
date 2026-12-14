@@ -15,6 +15,7 @@ export const ATTACH_REFUSALS=new Map<string,{code:string;message_code:CaptureMes
  ['A meal has at most eight photos',{code:'attachment_photo_limit',message_code:"route_d631f7faad7e"}],
  ['Photo upload incomplete',{code:'attachment_upload_incomplete',message_code:"route_b500c36dafe5"}],
  ['Post not found',{code:'attachment_meal_missing',message_code:"route_e4ffb99177e7"}],
+ ['Leftovers need a meal photo',{code:'attachment_needs_food_photo',message_code:"route_f9138625bc22"}],
 ]);
 function attachmentFailure(code:CaptureMessageCode,cause:unknown,status?:number):CaptureFailureError {
  return Object.assign(new CaptureFailureError({code},{cause}),ioError(code,cause,status));
@@ -22,7 +23,10 @@ function attachmentFailure(code:CaptureMessageCode,cause:unknown,status?:number)
 function stageError(error:{code?:string;message?:string},status?:number):Error {
  if(error.code==='22023'&&error.message==='Photo stage expired')return new AttachmentStageExpired();
  const refusal=ATTACH_REFUSALS.get(error.message??'');
- return refusal?Object.assign(attachmentFailure(refusal.message_code,error,status),{refusal:refusal.code}):attachmentFailure("route_f9138625bc22",error,status);
+ if(refusal)return Object.assign(attachmentFailure(refusal.message_code,error,status),{refusal:refusal.code});
+ // #1771: a check constraint refuses the same rows on every try; say so instead of inviting a retry.
+ if(error.code==='23514')return Object.assign(attachmentFailure("route_f9138625bc22",error,status),{refusal:'attachment_refused'});
+ return attachmentFailure("route_f9138625bc22",error,status);
 }
 export interface AttachedPhoto {path:string;width:number;height:number}
 /** A reservation is durable before any copy is made. Its delayed cleanup checks

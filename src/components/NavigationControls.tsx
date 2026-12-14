@@ -21,7 +21,7 @@ export default function NavigationControls() {
   const [returnFocus,setReturnFocus]=useState<FocusReturn>({trigger:null});
   const [initialFiles,setInitialFiles]=useState<File[]|undefined>();
   const [menuOpen,setMenuOpen]=useState(false);
-  const [attachment,setAttachment]=useState<{postId:string;notEaten:boolean}|null>(null);
+  const [attachment,setAttachment]=useState<{postId:string;notEaten:boolean;leftovers:boolean}|null>(null);
   const [entry,setEntry]=useState<PostEntry|null>(null);
   const [loadFailed,setLoadFailed]=useState(false);
   const [loadAttempt,setLoadAttempt]=useState(0);
@@ -43,7 +43,7 @@ export default function NavigationControls() {
   },[CaptureSheet,capture,loadAttempt]);
   const closeCapture=useCallback((posted=false)=>{window.dispatchEvent(new Event('entry-closed'));closeEntry();if(posted)router.push('/?view=mine');},[closeEntry,router]);
   useEffect(()=>{
-    const open=(event:Event)=>{const detail=(event as CustomEvent<{entry?:PostEntry;forPost?:string;notEaten?:boolean;returnFocus?:HTMLElement|null}>).detail;const value=detail?.entry;if(value&&['camera','text','drink','coffee'].includes(value)){setReturnFocus(modalReturnTarget(detail.returnFocus??document.activeElement));setLoadFailed(false);setLoadAttempt(value=>value+1);setMenuOpen(false);setAttachment(value==='camera'&&typeof detail?.forPost==='string'?{postId:detail.forPost,notEaten:detail.notEaten===true}:null);setEntry(value);}};
+    const open=(event:Event)=>{const detail=(event as CustomEvent<{entry?:PostEntry;forPost?:string;notEaten?:boolean;leftovers?:boolean;returnFocus?:HTMLElement|null}>).detail;const value=detail?.entry;if(value&&['camera','text','drink','coffee'].includes(value)){setReturnFocus(modalReturnTarget(detail.returnFocus??document.activeElement));setLoadFailed(false);setLoadAttempt(value=>value+1);setMenuOpen(false);setAttachment(value==='camera'&&typeof detail?.forPost==='string'?{postId:detail.forPost,notEaten:detail.notEaten===true&&detail.leftovers===true,leftovers:detail.leftovers===true}:null);setEntry(value);}};
     const close=()=>{setEntry(null);setAttachment(null);setMenuOpen(false);};
     window.addEventListener('open-entry',open);window.addEventListener('close-sheets',close);
     return()=>{window.removeEventListener('open-entry',open);window.removeEventListener('close-sheets',close);};
@@ -60,7 +60,7 @@ export default function NavigationControls() {
     <SavedMealListeners/><CorrectProductAction/><UploadChip/>
     <div className="desktop:hidden"><BottomBar onPlus={()=>setMenuOpen(value=>!value)} menuOpen={menuOpen}/>
     <PlusMenu open={menuOpen} onClose={closeMenu}/></div>
-    {capture&&CaptureSheet?<CaptureSheet returnFocus={returnFocus} initialFiles={initialFiles} key={`${entry}:${attachment?.postId??"new"}:${attachment?.notEaten??false}`} forPost={attachment?.postId} attachNotEaten={attachment?.notEaten} initialMode={entry==='camera'?'photo':'text'} onClose={closeCapture}/>:null}
+    {capture&&CaptureSheet?<CaptureSheet returnFocus={returnFocus} initialFiles={initialFiles} key={`${entry}:${attachment?.postId??"new"}:${attachment?.notEaten??false}`} forPost={attachment?.postId} attachNotEaten={attachment?.notEaten} leftoversAllowed={attachment?.leftovers===true} initialMode={entry==='camera'?'photo':'text'} onClose={closeCapture}/>:null}
     <Sheet confirmation returnFocus={returnFocus} open={capture&&!CaptureSheet} onClose={closeEntry} label={nav('newPost')}>
       {loadFailed?<><p role="alert">{t('composerOpenFailed')}</p><button className="min-h-tap text-accent" onClick={()=>{setLoadFailed(false);setLoadAttempt(value=>value+1);}}>{t('tryAgain')}</button><button className="min-h-tap text-accent" onClick={()=>window.location.reload()}>{t('reloadApp')}</button></>:<p role="status">{t('openingComposer')}</p>}
     </Sheet>

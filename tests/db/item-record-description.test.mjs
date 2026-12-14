@@ -80,6 +80,8 @@ do $test$ declare f record;mode integer;j uuid;c uuid;photo uuid;n jsonb;items j
  insert into public.post_comments(post_id,author,body)values(f.post_id,'user','Fixture correction')returning id into c;
  update public.jobs set payload=payload||jsonb_build_object('correction_pending_ids',jsonb_build_array(c)) where id=j;
  perform public.persist_correction(f.post_id,j,array[f.item_id],c,items,`+(structured?summary:"'Fixture summary'::text")+');':kind==='photo'?`perform public.persist_photo_correction(f.post_id,j,array[f.item_id],items,${structured?summary:"'Fixture summary'::text"},null);`:kind==='remainder'?String.raw`
+ -- #1771: a leftovers photo needs the meal's own food photo first.
+ insert into public.post_media(post_id,storage_path,kind,not_eaten,position)values(f.post_id,f.owner_id||'/'||f.post_id||'/0.jpg','photo',false,0);
  insert into public.post_media(post_id,storage_path,kind,not_eaten,position)values(f.post_id,f.owner_id||'/'||f.post_id||'/1.jpg','photo',true,1)returning id into photo;
  update public.jobs set payload=payload||jsonb_build_object('remainder_photo_id',photo)where id=j;
  items:=jsonb_build_array((items->0)||jsonb_build_object('leftovers_snapshot',true));

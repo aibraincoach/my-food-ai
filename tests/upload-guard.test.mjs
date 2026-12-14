@@ -255,3 +255,17 @@ test('an added-photo request that never answers is limited, tried three times an
 });
 
 const reserveUpload=(...args)=>reserveAuthoredUpload(...args,'en');
+test('#1771: a permanently refused attachment shows Remove only and is never resent',async()=>{
+ let attaches=0;
+ const {manager}=attachHarness(()=>{attaches++;return Response.json({message_code:'route_f9138625bc22',code:'attachment_needs_food_photo'},{status:400});});
+ await manager.initialize('owner');const id=await manager.postAttachment(file,{postId:'post-1',notEaten:true});await until(()=>manager.list()[0]?.state==='failed');
+ assert.equal(attaches,1,'no automatic retry');assert.equal(manager.list()[0].refused,true);assert.equal(showFailure(manager.list()[0].failure),'The photo could not be attached.');
+ manager.retry(id);manager.online();await pause();await pause();
+ assert.equal(attaches,1,'neither Try again nor coming online resends it');assert.equal(manager.list()[0].state,'failed');
+});
+test('#1771: a transient attachment failure keeps its retries',async()=>{
+ let attaches=0;
+ const {manager}=attachHarness(()=>{attaches++;return Response.json({message_code:'route_f9138625bc22'},{status:503});});
+ await manager.initialize('owner');await manager.postAttachment(file,{postId:'post-1',notEaten:true});await until(()=>manager.list()[0]?.state==='failed');
+ assert.equal(attaches,3);assert.equal(manager.list()[0].refused,undefined);
+});

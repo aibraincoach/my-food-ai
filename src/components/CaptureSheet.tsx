@@ -55,7 +55,7 @@ const MAX_SHOTS = 8;
 export type CaptureMode = "photo" | "text" | "barcode";
 type BarcodePick = { remaining: number; found: boolean; files: File[]; decoderAttempted?: boolean; failure?: "error" | "decoderSlow" };
 type BarcodeState = "idle" | "looking" | "missing" | "found" | "error" | "unread" | "decoderLoading" | "decoderSlow";
-export default function CaptureSheet({ onClose, initialMode = "photo", forPost, attachNotEaten = false, initialFiles, returnFocus }: { onClose: (posted?: boolean) => void; initialMode?: CaptureMode; forPost?: string; attachNotEaten?: boolean; initialFiles?: File[]; returnFocus?: FocusReturn }) {
+export default function CaptureSheet({ onClose, initialMode = "photo", forPost, attachNotEaten = false, leftoversAllowed = false, initialFiles, returnFocus }: { onClose: (posted?: boolean) => void; initialMode?: CaptureMode; forPost?: string; attachNotEaten?: boolean; leftoversAllowed?: boolean; initialFiles?: File[]; returnFocus?: FocusReturn }) {
  const tsocial=useTranslations('social');
  const tn=useTranslations('nutrition');
  const tf=useFailureMessages();
@@ -83,7 +83,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const [photoIndex,setPhotoIndex]=useState(0);
   const [cameraPreview,setCameraPreview]=useState<HTMLCanvasElement|null>(null);
   const [notEaten,setNotEaten]=useState<number[]>(resumed?.options.not_eaten_positions??[]);
-  const [attachmentIsLeftovers,setAttachmentIsLeftovers]=useState(attachNotEaten);
+  const [attachmentIsLeftovers,setAttachmentIsLeftovers]=useState(attachNotEaten&&leftoversAllowed);
   const [location,setLocation]=useState<CapturedLocation|null>(resumed?.location??null);
   const [locationEnabled,setLocationEnabled]=useState(Boolean(resumed?.location));
   const [saveAsMeal,setSaveAsMeal]=useState(resumed?.options.save_as_meal??false);
@@ -657,7 +657,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
         {desktop&&!forPost&&<div className={`desktop-drop-side ${dragging?'bg-field':''}`} onDragEnter={()=>setDragging(true)} onDragLeave={()=>setDragging(false)} onDrop={()=>setDragging(false)}><div className="flex flex-1 flex-col items-center justify-center gap-[14px] rounded-card border border-dashed border-ring"><Icon name="photo-add" size={28}/><p className="text-[14px] font-semibold">{t('or_drop_photos_here')}</p><p className="text-[13px] text-muted">{t('paste_one_with_v')}</p><button className="h-tap rounded-field border border-text px-[18px] text-[14px] font-semibold" onClick={()=>galleryRef.current?.click()}>{t('choose_files')}</button></div><p className="pt-4 text-[12px] leading-5 text-muted">{t('several_photos_become_slides_in_one_post')}</p></div>}
         <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain ${forPost?"desktop:!flex-auto":""}`} aria-label={t('capture_content')}>
         <div className="capture-hint px-screen-x"><FirstRunHint hint="capture" /></div>
-        {forPost&&<div className="flex items-center justify-between gap-3 px-screen-x py-3"><span className="text-detail">{t('leftovers')}</span><button type="button" role="switch" aria-label={t('leftovers')} aria-checked={attachmentIsLeftovers} disabled={posting} onClick={()=>setAttachmentIsLeftovers(value=>!value)} className="min-h-11 rounded-pill bg-camera-field px-4 text-detail">{attachmentIsLeftovers?t('on'):t('off')}</button></div>}
+        {forPost&&leftoversAllowed&&<div className="flex items-center justify-between gap-3 px-screen-x py-3"><span className="text-detail">{t('leftovers')}</span><button type="button" role="switch" aria-label={t('leftovers')} aria-checked={attachmentIsLeftovers} disabled={posting} onClick={()=>setAttachmentIsLeftovers(value=>!value)} className="min-h-11 rounded-pill bg-camera-field px-4 text-detail">{attachmentIsLeftovers?t('on'):t('off')}</button></div>}
         {mode !== "text" && <><div {...(!desktop?modeSwipe:{})} className={`desktop-viewfinder relative flex touch-pan-y items-center justify-center overflow-hidden bg-camera text-camera-muted ${labelState==="read"?"min-h-[180px] shrink":"shrink-0"} desktop:mx-6 desktop:!mt-0 ${labelState==="read"?"":forPost?"desktop:!h-[min(400px,calc(100dvh-300px))] desktop:shrink desktop:min-h-0":"desktop:h-auto desktop:min-h-[240px] desktop:flex-1 desktop:shrink"} desktop:rounded-card`} style={{ height: labelState==="read"?300:tokens.capture.previewHeight, marginTop: tokens.capture.previewTop }}>
           {labelState!=="idle"&&packPhoto ? <img src={packPhoto.previewUrl} alt={t('photographed_nutrition_label')} className="h-full w-full object-contain"/> : stream && !(phoneCamera && mode === "photo") ? <video ref={videoRef} muted playsInline autoPlay aria-label={t('live_camera_viewfinder')} className="h-full w-full object-cover" /> : latest ? (
             // Local blob previews require no remote image transformation.
