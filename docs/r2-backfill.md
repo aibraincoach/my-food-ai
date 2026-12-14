@@ -375,3 +375,11 @@ unsupported original with path, post ID and status. Preserve the original bytes
 on both stores. Any certificate mismatch, network/timeout, fence or other error
 still stops the batch. Unsupported is never a retirement exemption: removing its
 primary copy still requires the certified R2 bytes with the same SHA.
+
+For the #1486 historical screening recovery, run
+`scripts/r2-restore-historical-screens.mjs <manifest> <approved SHA-256> <post ID>`
+with the verified production environment. The default previews one meal. Use
+`--execute` for an approved meal only after reviewing its frozen provenance.
+The tool checks the R2 certificate bytes, current media path, screen generation,
+and pending fields, and reports any rows that changed. Screens with a human
+decision or an active meal job stay protected.
