@@ -228,7 +228,9 @@ local stack. Helper-only tests did not exercise the old entrypoint module
 format and therefore missed the startup error.
 
 Existing R2 objects with equal SHA-256, size and content type can be certified
-when only Cache-Control differs. The backfill reports `cacheControlDiffered`
+when only Cache-Control differs, the R2 object existed before this attempt,
+and its Cache-Control is absent. Fresh writes losing the expected header and
+pre-existing objects with any unexpected present value still fail. The backfill reports `cacheControlDiffered`
 and journals `cache-control-differs`; it never rewrites the existing object.
 Content encoding/type or byte differences still refuse certification. Older dual
 writes could omit R2 cache metadata while Supabase defaulted to max-age=3600.

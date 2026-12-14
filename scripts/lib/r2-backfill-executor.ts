@@ -100,6 +100,9 @@ export async function executeR2CopyBatch(entries:readonly CopyEntry[],options:{
    const prior=await options.catalog.read(entry.path,signal);
    if(prior&&!same(prior,entry))throw new BackfillRefusal('certificate-conflict');
    const bytes=await sourceBytes(options.source,entry,signal);signal.throwIfAborted();
+   const before=await options.destination.get(entry.path,{maxBytes:entry.bytes,signal});
+   if(before.error&&before.error.kind!=='missing')throw new BackfillRefusal('destination-preflight-unavailable');
+   const preExisting=!before.error;if(!before.error)await before.data.body?.cancel();
    // The exact source bytes are sent once; create-only reconciliation verifies
    // equal pre-existing bytes and rejects a different immutable winner.
    if(prior){
@@ -117,8 +120,10 @@ export async function executeR2CopyBatch(entries:readonly CopyEntry[],options:{
    signal.throwIfAborted();const metadata=await options.destination.get(entry.path,{maxBytes:entry.bytes,signal});
    if(metadata.error)throw new BackfillRefusal('destination-metadata-unavailable');
    const metadataMatches=metadata.data.headers.get('content-type')===entry.contentType&&!metadata.data.headers.get('content-encoding');
-   const cacheDiffers=metadata.data.headers.get('cache-control')!==(entry.cacheControl===undefined?null:'max-age='+entry.cacheControl);
-   await metadata.data.body?.cancel();if(!metadataMatches)throw new BackfillRefusal('destination-metadata-conflict');
+   const actualCache=metadata.data.headers.get('cache-control');
+   const cacheDiffers=actualCache!==(entry.cacheControl===undefined?null:'max-age='+entry.cacheControl);
+   const cacheAcceptable=!cacheDiffers||(preExisting&&actualCache===null);
+   await metadata.data.body?.cancel();if(!metadataMatches||!cacheAcceptable)throw new BackfillRefusal('destination-metadata-conflict');
    signal.throwIfAborted();await options.fence(entry,signal);signal.throwIfAborted();
    if(!prior)await options.catalog.insert({path:entry.path,sha256:entry.sha256,bytes:entry.bytes},signal);
    signal.throwIfAborted();const published=await options.catalog.read(entry.path,signal);

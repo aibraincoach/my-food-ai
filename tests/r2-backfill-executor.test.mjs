@@ -15,7 +15,7 @@ function setup(entries=[entry(0)]){
  return{entries,options,events,journal,objects,certificates,set sourceBody(v){sourceBody=v;}};
 }
 test('copies exact bytes create-only, verifies and fences again before certification',async()=>{
- const f=setup(),r=await executeR2CopyBatch(f.entries,f.options);assert.deepEqual(r,{complete:true,certified:1,remaining:[]});assert.deepEqual(f.events,['fence:'+entry(0).path,'catalog:'+entry(0).path,'source:'+entry(0).path,'put:'+entry(0).path,'verify:'+entry(0).path,'verify:'+entry(0).path,'fence:'+entry(0).path,'certify:'+entry(0).path,'catalog:'+entry(0).path]);assert.deepEqual(f.journal.map(x=>x.state),['started','certified']);
+ const f=setup(),r=await executeR2CopyBatch(f.entries,f.options);assert.deepEqual(r,{complete:true,certified:1,remaining:[]});assert.deepEqual(f.events,['fence:'+entry(0).path,'catalog:'+entry(0).path,'source:'+entry(0).path,'verify:'+entry(0).path,'put:'+entry(0).path,'verify:'+entry(0).path,'verify:'+entry(0).path,'fence:'+entry(0).path,'certify:'+entry(0).path,'catalog:'+entry(0).path]);assert.deepEqual(f.journal.map(x=>x.state),['started','certified']);
 });
 test('same bytes already in R2 reconcile; changed immutable destination stops before certification',async()=>{
  for(const equal of [true,false]){const f=setup();f.objects.set(entry(0).path,equal?body:new TextEncoder().encode('different'));const r=await executeR2CopyBatch(f.entries,f.options);assert.equal(r.complete,equal);assert.equal(f.certificates.size,equal?1:0);if(!equal)assert.equal(r.failure,'destination-conflict');assert.deepEqual(f.objects.get(entry(0).path),equal?body:new TextEncoder().encode('different'));}
@@ -73,7 +73,7 @@ test('real catalog adapter reconciles lost insert acknowledgement but refuses di
 });
 test('real catalog read failure never becomes a certificate absence',async()=>{const f=dbCatalog(null,{failRead:true});await assert.rejects(f.catalog.read(entry(0).path,new AbortController().signal),/catalog-read-failed/);});
 
-test('matching destination bytes with different content metadata cannot certify',async()=>{const f=setup(),get=f.options.destination.get;let reads=0;f.options.destination.get=async(...args)=>{const r=await get(...args);if(++reads===2)r.data.headers.set('content-type','image/png');return r;};const r=await executeR2CopyBatch(f.entries,f.options);assert.equal(r.failure,'destination-metadata-conflict');assert.equal(f.certificates.size,0);});
+test('matching destination bytes with different content metadata cannot certify',async()=>{const f=setup(),get=f.options.destination.get;let reads=0;f.options.destination.get=async(...args)=>{const r=await get(...args);if(++reads===3)r.data.headers.set('content-type','image/png');return r;};const r=await executeR2CopyBatch(f.entries,f.options);assert.equal(r.failure,'destination-metadata-conflict');assert.equal(f.certificates.size,0);});
 
 test('matching prior certificate revoked, changed or unreadable during final fence never reports certified',async()=>{
  for(const fault of ['revoked','changed','unavailable']){
@@ -118,5 +118,7 @@ test('equal existing bytes with only cache metadata different certify without re
  const r=await executeR2CopyBatch(f.entries,f.options);assert.equal(r.complete,true);assert.equal(r.certified,1);assert.equal(r.cacheControlDiffered,1);assert.equal(f.journal.at(-1).code,'cache-control-differs');assert.equal(f.certificates.size,1);assert.deepEqual(f.objects.get(entry(0).path),body);
 });
 test('equal existing bytes with a content encoding mismatch never certify',async()=>{
- const f=setup();f.objects.set(entry(0).path,body);const get=f.options.destination.get;f.options.destination.get=async(...args)=>{const r=await get(...args);r.data.headers.set('content-encoding','gzip');return r;};const r=await executeR2CopyBatch(f.entries,f.options);assert.equal(r.complete,false);assert.equal(f.certificates.size,0);
+ const f=setup();f.objects.set(entry(0).path,body);const get=f.options.destination.get;f.options.destination.get=async(...args)=>{const r=await get(...args);r.data.headers.set('content-encoding','gzip');return r;};const r=await executeR2CopyBatch(f.entries,f.options);assert.equal(r.complete,false);assert.equal(r.failure,'destination-metadata-conflict');assert.equal(f.certificates.size,0);
 });
+
+test('fresh R2 writes losing cache metadata and pre-existing unexpected cache values both fail',async()=>{for(const fresh of [true,false]){const f=setup();if(!fresh)f.objects.set(entry(0).path,body);const get=f.options.destination.get;f.options.destination.get=async(...args)=>{const r=await get(...args);if(r.data){if(fresh)r.data.headers.delete('cache-control');else r.data.headers.set('cache-control','public, max-age=31536000');}return r;};const r=await executeR2CopyBatch(f.entries,f.options);assert.equal(r.complete,false);assert.equal(r.failure,'destination-metadata-conflict');assert.equal(f.certificates.size,0);}});
