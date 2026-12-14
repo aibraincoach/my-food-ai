@@ -22,15 +22,18 @@ export function copyCacheControl(stored: string | null): string | undefined {
 
 /** Builds the executor's entry from the live row and one full read of the
  * source bytes (the executor re-reads and must see the same SHA-256). */
-export async function describeSource(source: Pick<MediaStore, 'download'>, row: StoredObject, signal: AbortSignal): Promise<CopyEntry> {
+export function sourceMetadata(row: StoredObject) {
   const bytes = row.size !== null && /^\d+$/.test(row.size) ? Number(row.size) : NaN;
   if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > BACKFILL_MAX_OBJECT_BYTES) throw new BackfillRefusal('unsupported-object-size');
   if (!row.mimetype) throw new BackfillRefusal('unsupported-source-metadata');
+  return {bytes, cacheControl: copyCacheControl(row.cacheControl)};
+}
+export async function describeSource(source: Pick<MediaStore, 'download'>, row: StoredObject, signal: AbortSignal): Promise<CopyEntry> {
+  const {bytes, cacheControl} = sourceMetadata(row);
   const read = await source.download(row.path, {maxBytes: bytes, signal});
   if (read.error) throw new BackfillRefusal(read.error.kind === 'missing' ? 'source-missing' : 'source-read-failed');
   const body = new Uint8Array(await read.data.arrayBuffer());
   if (body.byteLength !== bytes) throw new BackfillRefusal('source-size-changed');
-  const cacheControl = copyCacheControl(row.cacheControl);
   return {path: row.path, bytes, sha256: createHash('sha256').update(body).digest('hex'), generation: row.version,
     contentType: row.mimetype, ...(cacheControl === undefined ? {} : {cacheControl})};
 }
@@ -47,43 +50,50 @@ export function versionFence(read: ReadObjects) {
 }
 
 /** Appends one JSON line per outcome and fsyncs it before the copy goes on. */
+export type JournalOutcome = CopyOutcome | {path: string; state: 'skipped'; code: 'source-gone'};
 export function fsyncJournal(file: string) {
-  return async (outcome: CopyOutcome & Record<string, unknown>) => {
+  return async (outcome: JournalOutcome) => {
     const fd = openSync(file, 'a', 0o600);
     try { writeSync(fd, JSON.stringify({...outcome, at: new Date().toISOString()}) + '\n'); fsyncSync(fd); }
     finally { closeSync(fd); }
   };
 }
 
-export type ChunkReport = {chunk: number; planned: number; certified: number; failed: string[]; failure?: string};
+export type ChunkReport = {chunk: number; planned: number; certified: number; skipped: string[]; failed: string[]; failure?: string};
 
 /** Runs the planned chunks one after another, one object at a time. A chunk
  * that does not complete stops the run: no automatic retry. A rerun
  * reconciles: the executor re-verifies bytes and existing certificates. */
 export async function runBackfill(chunks: readonly {paths: string[]}[], deps: {
-  read: ReadObjects; source: MediaStore; destination: MediaStore; catalog: CopyCatalog;
-  record(outcome: CopyOutcome & Record<string, unknown>): Promise<void>; signal: AbortSignal; log?(report: ChunkReport): void;
+  read: ReadObjects; referenced(paths: readonly string[]): Promise<string[]>; source: MediaStore; destination: MediaStore; catalog: CopyCatalog;
+  record(outcome: JournalOutcome): Promise<void>; signal: AbortSignal; log?(report: ChunkReport): void;
 }): Promise<{complete: boolean; reports: ChunkReport[]}> {
   const reports: ChunkReport[] = [];
   for (const [index, chunk] of chunks.entries()) {
     deps.signal.throwIfAborted();
     const rows = new Map((await deps.read(chunk.paths)).map(row => [row.path, row]));
-    const entries: CopyEntry[] = [];
-    let described: string | undefined;
-    for (const path of chunk.paths) {
+    const entries: CopyEntry[] = [], skipped: string[] = [];
+    let described: string | undefined, stoppedAt = 0;
+    for (const [position, path] of chunk.paths.entries()) {
       const row = rows.get(path);
       try {
-        if (!row) throw new BackfillRefusal('source-missing');
+        if (!row) {
+          const read = await deps.source.download(path, {maxBytes: BACKFILL_MAX_OBJECT_BYTES, signal: deps.signal});
+          if (!read.error || read.error.kind !== 'missing') throw new BackfillRefusal(read.error ? 'source-read-failed' : 'source-row-missing');
+          if ((await deps.referenced([path])).includes(path)) throw new BackfillRefusal('referenced-source-gone');
+          skipped.push(path); await deps.record({path, state: 'skipped', code: 'source-gone'}); continue;
+        }
         entries.push(await describeSource(deps.source, row, deps.signal));
       } catch (error) {
         described = error instanceof BackfillRefusal ? error.code : 'describe-failed';
         await deps.record({path, state: 'failed', code: described});
+        stoppedAt = position;
         break;
       }
     }
-    const report: ChunkReport = {chunk: index, planned: chunk.paths.length, certified: 0, failed: []};
+    const report: ChunkReport = {chunk: index, planned: chunk.paths.length, certified: 0, skipped, failed: []};
     if (described) {
-      report.failure = described; report.failed = chunk.paths.slice(entries.length);
+      report.failure = described; report.failed = chunk.paths.slice(stoppedAt);
     } else {
       const result = await executeR2CopyBatch(entries, {source: deps.source, destination: deps.destination, catalog: deps.catalog,
         fence: versionFence(deps.read), record: deps.record, signal: deps.signal});

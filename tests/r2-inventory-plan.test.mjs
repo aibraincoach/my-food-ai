@@ -85,3 +85,8 @@ test('the inventory SQL marks only live drafts for copying',async()=>{
   assert.match(sql,/left join public\.jobs j on j\.id = d\.cleanup_job_id\s+where not d\.published/);
   assert.match(sql,/coalesce\(i\.families, case when d\.live then array\['live_draft'\] end\) as families/);
 });
+
+test('referenced objects omitted for invalid sizes block R2-only readiness',()=>{
+ const {summary}=planInventory({objects:[row('zero',{bytes:'0'}),row('huge',{bytes:String(BACKFILL_MAX_OBJECT_BYTES+1)}),row('bad',{bytes:null}),row('orphan',{bytes:'0',references:[]})]});
+ assert.equal(summary.referencedNotCopied,3);
+});

@@ -15,7 +15,7 @@ export function planInventory(snapshot, frozenAt) {
   const cutoff = frozenAt === undefined ? null : Date.parse(frozenAt);
   assert.ok(cutoff === null || Number.isFinite(cutoff), 'Invalid freeze time');
   const summary = {objects: 0, bytes: 0, referenced: 0, unknown: 0, oversized: 0, zero: 0, invalidSize: 0,
-    updatedAfterFreeze: cutoff === null ? null : 0, chunks: 0, plannedObjects: 0, plannedBytes: 0, notCopied: 0};
+    updatedAfterFreeze: cutoff === null ? null : 0, chunks: 0, plannedObjects: 0, plannedBytes: 0, notCopied: 0, referencedNotCopied: 0};
   const classes = {};
   const chunks = [];
   let current;
@@ -31,6 +31,7 @@ export function planInventory(snapshot, frozenAt) {
     const bytes = row.bytes === null ? NaN : Number(row.bytes);
     if (!Number.isSafeInteger(bytes) || bytes < 0 || !/^\d+$/.test(row.bytes)) {
       summary.invalidSize++;
+      if (row.references.length && row.class !== 'expired_meal') summary.referencedNotCopied++;
       summary.notCopied++;
       continue;
     }
@@ -40,6 +41,7 @@ export function planInventory(snapshot, frozenAt) {
     if (bytes > BACKFILL_MAX_OBJECT_BYTES) summary.oversized++;
     if (!row.references.length || row.class === 'expired_meal' || bytes === 0 || bytes > BACKFILL_MAX_OBJECT_BYTES) {
       summary.notCopied++;
+      if (row.references.length && row.class !== 'expired_meal') summary.referencedNotCopied++;
       continue;
     }
     if (!current || current.paths.length === BACKFILL_OBJECT_LIMIT || current.bytes + bytes > BACKFILL_BYTE_LIMIT) {

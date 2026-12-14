@@ -10,13 +10,16 @@ import {join} from 'node:path';
 import {createAdminClient} from '../src/lib/supabase/admin';
 import {serviceMediaStore} from '../src/lib/media/store/supabase-server';
 import {configuredR2MediaStore} from '../src/lib/media/store/write-server';
+import {referencedPathsSql} from './lib/r2-references.mjs';
 import {psqlRead} from './lib/psql-read.mjs';
 import {r2CopyCatalog} from './lib/r2-backfill-executor';
-import {copyCacheControl, fsyncJournal, runBackfill, type StoredObject} from './lib/r2-backfill-operator';
+import {sourceMetadata, fsyncJournal, runBackfill, type StoredObject} from './lib/r2-backfill-operator';
 
 const OBJECTS_SQL = `select coalesce(json_agg(json_build_object('path', name, 'version', version,
   'size', metadata->>'size', 'mimetype', metadata->>'mimetype', 'cacheControl', metadata->>'cacheControl')), '[]'::json)
 from storage.objects where bucket_id = 'media' and name in (select jsonb_array_elements_text(:'paths'::jsonb));`;
+const referenced = async (paths: readonly string[]): Promise<string[]> =>
+  psqlRead(referencedPathsSql(), {variables: {paths: JSON.stringify(paths)}}).trim().split('\n').filter(Boolean);
 const readObjects = async (paths: readonly string[]): Promise<StoredObject[]> =>
   JSON.parse(psqlRead(OBJECTS_SQL, {variables: {paths: JSON.stringify(paths)}}));
 
@@ -31,7 +34,7 @@ async function main() {
     const rows: StoredObject[] = [];
     for (let i = 0; i < paths.length; i += 200) rows.push(...await readObjects(paths.slice(i, i + 200)));
     const live = new Set(rows.map(row => row.path));
-    const unsupported = rows.filter(row => { try { copyCacheControl(row.cacheControl); return !row.mimetype; } catch { return true; } });
+    const unsupported = rows.filter(row => { try { sourceMetadata(row); return false; } catch { return true; } });
     console.log(JSON.stringify({mode: 'dry-run', chunks: chunks.length, planned: paths.length,
       plannedBytes: chunks.reduce((sum, chunk) => sum + chunk.bytes, 0), missingNow: paths.filter(path => !live.has(path)).length,
       unsupportedMetadata: unsupported.length, writes: 0}));
@@ -42,11 +45,12 @@ async function main() {
   const source = serviceMediaStore(db, {origin: process.env.NEXT_PUBLIC_SUPABASE_URL!, headers: {apikey: key, Authorization: 'Bearer ' + key}});
   const controller = new AbortController();
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => controller.abort(new Error(signal)));
-  const result = await runBackfill(chunks, {read: readObjects, source, destination: await configuredR2MediaStore(),
+  const result = await runBackfill(chunks, {read: readObjects, referenced, source, destination: await configuredR2MediaStore(),
     catalog: r2CopyCatalog(db), record: fsyncJournal(join(journalDir, 'journal.jsonl')), signal: controller.signal,
     log: report => console.log(JSON.stringify(report))});
   const certified = result.reports.reduce((sum, report) => sum + report.certified, 0);
-  console.log(JSON.stringify({mode: 'copy', complete: result.complete, planned: paths.length, certifiedThisRun: certified,
+  const skipped = result.reports.reduce((sum, report) => sum + report.skipped.length, 0);
+  console.log(JSON.stringify({mode: 'copy', complete: result.complete, planned: paths.length, certifiedThisRun: certified, skippedSourceGone: skipped,
     chunksRun: result.reports.length, failure: result.reports.at(-1)?.failure ?? null}));
   if (!result.complete) process.exitCode = 1;
 }
