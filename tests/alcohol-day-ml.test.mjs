@@ -36,6 +36,17 @@ test('a wine with unknown volume marks the day incomplete, never 0 ml', () => {
   assert.equal(line('ja', mixed), '今日：飲み物から 250 ml · 容量は不明 · カフェイン 0 mg · アルコール 16 g');
 });
 
+test('a coffee with unknown volume reads volume unavailable too, while its caffeine still counts (planner 02:56Z)', () => {
+  const coffee = {kind: 'caffeine', ml: null, amount: 95};
+  const alone = intakeDaySummary([coffee]);
+  assert.equal(alone.mlState, 'unknown');
+  assert.equal(alone.caffeine, 95);
+  assert.equal(line('en', alone), 'Today: volume unavailable · 95 mg caffeine');
+  assert.equal(line('ja', alone), '今日：容量は不明 · カフェイン 95 mg');
+  assert.equal(intakeDaySummary([coffee, water(250)]).mlState, 'partial');
+  assert.equal(intakeDaySummary([{kind: 'water', ml: null, amount: 250}]).ml, 250, 'water without ml keeps its amount, which is its ml');
+});
+
 test('the drinks sheet reads the day line from the shared summary, with no second copy of the rule', () => {
   const sheet = fs.readFileSync('src/components/IntakeSheet.tsx', 'utf8');
   assert.match(sheet, /intakeDaySummary\(rows\)/);
