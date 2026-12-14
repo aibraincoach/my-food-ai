@@ -40,3 +40,33 @@ test('a replacement generation after an owner release still requires screening',
  try{const released=fixture({known:true,verdict:'unknown',released:true});await withPhotoScreening(released.db,{id:'old-job',post_id:'post'},()=>screenRemainingPhotos(released.db));assert.equal(calls,0);
  const replaced=fixture({generation:'10000000-0000-4000-8000-000000000002'});await withPhotoScreening(replaced.db,{id:'new-job',post_id:'post'},()=>withJobPhotos(()=>traceContext.run({postId:null,traceRows:[]},()=>screenRemainingPhotos(replaced.db))));assert.equal(calls,1);assert.equal(replaced.reads.length,1);assert.equal(replaced.writes[0].p_verdict,'none');assert.equal(replaced.writes[0].p_expected[0].generation,'10000000-0000-4000-8000-000000000002');}finally{globalThis.fetch=saved;}
 });
+
+
+test('screen recovery sends only the selected generation through the regular identify policy',async()=>{
+ const f=fixture({count:2}),saved=globalThis.fetch;
+ const media='20000000-0000-4000-8000-000000000001',generation='10000000-0000-4000-8000-000000000001';
+ const sha256=photoInputDigest(f.bytes),recovery=[{media_id:media,generation,sha256}];
+ let calls=0;
+ globalThis.fetch=async()=>{
+  calls++;
+  return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({
+   items:[],summary:'No food',needs_input:null,nutrition_label:false,photo_safety:'none'
+  })}]}]});
+ };
+ const run=(fixture,selection)=>withPhotoScreening(fixture.db,{id:'repair',post_id:'post'},
+  ()=>withJobPhotos(()=>traceContext.run({postId:null,traceRows:[]},()=>screenRemainingPhotos(fixture.db))),selection);
+ try{
+  await run(f,recovery);
+  assert.deepEqual(f.reads,['owner/post/1.jpg']);
+  assert.deepEqual(f.writes[0].p_expected,recovery);
+  assert.equal(calls,1);
+  await assert.rejects(run(f,[{...recovery[0],sha256:'b'.repeat(64)}]),/differ from the approved certificate/);
+  assert.equal(calls,1,'Invalid bytes reached the model');
+  const recorded=fixture({count:2,known:true,verdict:'none'});
+  await run(recorded,recovery);
+  assert.equal(recorded.reads.length,0);
+  assert.equal(calls,1,'Already-recorded bytes were re-screened');
+ }finally{
+  globalThis.fetch=saved;
+ }
+});

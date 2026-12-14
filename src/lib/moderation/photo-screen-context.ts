@@ -5,13 +5,14 @@ import {ioError} from '@/lib/worker/errors';
 import {photoInputDigest} from './screened-photo';
 import {readPhotoSafety} from './photo-safety';
 
-type Snapshot = {media_id: string; generation: string; path: string; needsScreen: boolean};
+export type RecoveryPhoto = {media_id: string; generation: string; sha256: string};
+type Snapshot = {media_id: string; generation: string; path: string; needsScreen: boolean; recordedSha: string|null; expectedSha?: string};
 type Scope = {admin: SupabaseClient; postId: string; jobId: string; snapshots: Snapshot[]; loaded: Map<string,string>; attempted: Set<string>};
 const screening = new AsyncLocalStorage<Scope>();
 
 /** Capture generation before any photo load in this claimed job. An absent
  * historical screening row is not backfilled by an unrelated worker read. */
-export async function withPhotoScreening<T>(admin: SupabaseClient, job: {id: string;post_id: string|null}, run: () => Promise<T>): Promise<T> {
+export async function withPhotoScreening<T>(admin: SupabaseClient, job: {id: string;post_id: string|null}, run: () => Promise<T>, recovery?: RecoveryPhoto[]): Promise<T> {
   if (!job.post_id) return run();
   const {data,error,status} = await admin.from('post_photo_screens')
     .select('media_id,generation,verdict,released,source_sha256,post_media!inner(storage_path)').eq('post_id',job.post_id).limit(33);
@@ -20,10 +21,17 @@ export async function withPhotoScreening<T>(admin: SupabaseClient, job: {id: str
   const snapshots: Snapshot[] = (data ?? []).map(row => {
     const media = row.post_media as unknown as {storage_path?: unknown};
     if (typeof row.media_id!=='string' || typeof row.generation!=='string' || typeof media?.storage_path!=='string') throw Error('Invalid photo screening snapshot');
-    return {media_id:row.media_id,generation:row.generation,path:media.storage_path,
+    return {media_id:row.media_id,generation:row.generation,path:media.storage_path,recordedSha:row.source_sha256??null,
       needsScreen:!row.released&&(row.verdict==='pending'||row.verdict==='unknown'||!row.source_sha256)};
   });
-  return screening.run({admin,postId:job.post_id,jobId:job.id,snapshots,loaded:new Map(),attempted:new Set()},run);
+  const selected=recovery?.flatMap(photo=>{
+    const row=snapshots.find(snapshot=>snapshot.media_id===photo.media_id);
+    if (!row || row.generation!==photo.generation) throw Error('Screen recovery generation changed');
+    if (row.recordedSha===photo.sha256) return [];
+    if (!row.needsScreen || row.recordedSha!==null) throw Error('Screen recovery state changed');
+    return [{...row,expectedSha:photo.sha256}];
+  })??snapshots;
+  return screening.run({admin,postId:job.post_id,jobId:job.id,snapshots:selected,loaded:new Map(),attempted:new Set()},run);
 }
 
 /** A completed nutrition shortcut cannot certify pending photo bytes. Flagged
@@ -39,7 +47,11 @@ export function remainingScreenPhotos(): {postId: string; paths: string[]} | nul
 export async function noteLoadedScreenPhoto(path: string, blob: Blob): Promise<void> {
   const scope=screening.getStore();
   if (!scope?.snapshots.some(row=>row.path===path)) return;
-  scope.loaded.set(path,photoInputDigest(new Uint8Array(await blob.arrayBuffer())));
+  const sha=photoInputDigest(new Uint8Array(await blob.arrayBuffer()));
+  if (scope.snapshots.some(row=>row.path===path && row.expectedSha && row.expectedSha!==sha)) {
+    throw Error('Screen recovery R2 bytes differ from the approved certificate');
+  }
+  scope.loaded.set(path,sha);
 }
 
 export async function recordScreenedPhotoInputs(inputDigests: readonly string[], verdict: unknown): Promise<void> {
