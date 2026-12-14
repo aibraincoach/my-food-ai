@@ -4,11 +4,12 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-test('sign-up collects credentials before showing the separate handle step', () => {
+function harness(){
   const source=readFileSync(new URL('../src/app/(auth)/_components/SignUpForm.tsx',import.meta.url),'utf8');
   const exports={};
   class Input{}
-  let requests=0, cursor=0, actionState=null, pending=false;
+  let requests=0, cursor=0, pending=false;
+  const h={actionState:null,action:null,get requests(){return requests;},setPending(v){pending=v;}};
   const slots=[];
   const inputs={email:{value:'a@b.c'},password:{value:'secret-typed'},handle:{value:''}};
   const jsx=(type,props)=>({type,props});
@@ -17,11 +18,11 @@ test('sign-up collects credentials before showing the separate handle step', () 
     react:{
       useState:value=>{const i=cursor++;if(!(i in slots))slots[i]=value;return [slots[i],next=>{slots[i]=next;}];},
       useRef:()=>({current:{reportValidity:()=>true,querySelector:selector=>inputs[selector.match(/name="(\w+)"/)?.[1]]}}),useEffect(){},
-      useActionState:(_action,initial)=>[actionState??initial,()=>{requests++;},pending],
+      useActionState:(action,initial)=>{h.action=action;return [h.actionState??initial,()=>{requests++;},pending];},
       startTransition:run=>run(),
     },
     'next-intl':{useTranslations:()=>key=>key},
-    '@/lib/auth/actions':{},'@/lib/auth/handle':{HANDLE_MAX_LENGTH:30},
+    '@/lib/auth/actions':{signUp:(...args)=>h.signUp(...args)},'@/lib/auth/handle':{HANDLE_MAX_LENGTH:30},
     '@/components/HCaptcha':{default:'captcha'},'@/components/ui/ActionButton':{ActionButton:'button'},
     './AuthField':{AuthField:'field'},'./AuthPieces':{AuthHeader:'heading',AuthErrorBanner:'alert',AuthBackRow:'back'},
   };
@@ -30,12 +31,17 @@ test('sign-up collects credentials before showing the separate handle step', () 
   }}).outputText,{exports,require:name=>modules[name],HTMLInputElement:Input});
   const nodes=node=>Array.isArray(node)?node.flatMap(nodes):node?.props?[node,...nodes(node.props.children)]:[];
   const render=()=>{cursor=0;return nodes(exports.default({returnTo:'/people/alice',notices:{type:'notices',props:{}}}));};
+  return Object.assign(h,{exports,inputs,slots,Input,render,nodes});
+}
+
+test('sign-up collects credentials before showing the separate handle step', () => {
+  const h=harness(),{inputs,slots,Input,render}=h;
   const first=render();
   assert.equal(first.some(node=>node.type==='back'),false,'step 1 has no back row');
   assert.deepEqual(first.filter(node=>node.type==='field').map(node=>node.props.name),['email','password']);
   assert.equal(first.find(node=>node.type==='heading').props.title,'createYourAccount');
   first.find(node=>node.type==='button').props.onClick();
-  assert.equal(requests,0);
+  assert.equal(h.requests,0);
   const second=render();
   assert.equal(second.find(node=>node.type==='heading').props.title,'chooseHandle');
   assert.equal(second.find(node=>node.type==='field'&&node.props.name==='handle').props.help,'handleHelp');
@@ -50,7 +56,7 @@ test('sign-up collects credentials before showing the separate handle step', () 
   assert.equal(inputs.email.value,'a@b.c');
   assert.equal(inputs.password.value,'');
   const again=render();
-  assert.equal(requests,0);
+  assert.equal(h.requests,0);
   assert.equal(again.find(node=>node.type==='heading').props.title,'createYourAccount');
   assert.deepEqual(again.filter(node=>node.type==='field').map(node=>node.props.name),['email','password']);
   assert.notEqual(again.find(node=>node.type==='div').props.className,'hidden');
@@ -72,11 +78,11 @@ test('sign-up collects credentials before showing the separate handle step', () 
   render().find(node=>node.type==='button').props.onClick();
   assert.equal(render().find(node=>node.type==='field'&&node.props.name==='handle').props.defaultValue,'sora');
   // While the account is being created, back does nothing.
-  pending=true;render().find(node=>node.type==='back').props.onClick();pending=false;
+  h.setPending(true);render().find(node=>node.type==='back').props.onClick();h.setPending(false);
   assert.equal(render().find(node=>node.type==='heading').props.title,'chooseHandle');
   // A non-handle error shows on the step it returns to, and is gone after moving on.
   render().find(node=>node.type==='back').props.onClick();
-  actionState={error:'Email in use',email:'a@b.c',handle:'sora',handleError:null};
+  h.actionState={error:'Email in use',email:'a@b.c',handle:'sora',handleError:null};
   assert.ok(render().some(node=>node.type==='alert'),'the error shows where it was returned');
   render().find(node=>node.type==='button').props.onClick();
   assert.equal(render().some(node=>node.type==='alert'),false,'an old error does not follow onto step 2');
@@ -95,4 +101,21 @@ test('step 2 creates the account, so the hCaptcha notice and joining agreement s
 test('the reset page keeps its way back to sign-in (kept from main; a home-screen app has no browser back)', () => {
   const page = readFileSync(new URL('../src/app/(auth)/reset-password/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /<AuthBackRow href="\/sign-in">\{t\('signIn'\)\}<\/AuthBackRow>/);
+});
+
+test('a returned error takes the person back to the step whose field it names', async () => {
+  const h=harness();
+  const results=[{error:'Email in use',email:'a@b.c',handle:'sora',handleError:null},{error:null,email:'a@b.c',handle:'sora',handleError:'Handle taken'}];
+  h.signUp=async()=>results.shift();
+  const title=()=>h.render().find(node=>node.type==='heading').props.title;
+  h.render().find(node=>node.type==='button').props.onClick();
+  assert.equal(title(),'chooseHandle');
+  // An email or password error returns to step 1, where that field is.
+  await h.action({},new FormData());
+  assert.equal(title(),'createYourAccount');
+  h.render().find(node=>node.type==='button').props.onClick();
+  assert.equal(title(),'chooseHandle');
+  // A handle error stays on step 2.
+  await h.action({},new FormData());
+  assert.equal(title(),'chooseHandle');
 });
