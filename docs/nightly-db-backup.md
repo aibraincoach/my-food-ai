@@ -1,0 +1,30 @@
+# Nightly database backup
+
+The operations host runs the backup at 00:43 UTC with low CPU priority and a local lock. PostgreSQL 17 exports a repeatable-read snapshot for the custom archive and six reference row counts. The dump includes the full database, including application data, auth, storage metadata and cron. The archive and counts are encrypted together before upload. The S3 key lives in the host's restricted environment file. The backup script uses only the age recipient. The private identity belongs in the owner's secret storage and an off-host recovery copy.
+
+The host stores encrypted archives under `db-backups/` in the R2 photos bucket. Names combine the UTC date and a random suffix. The job checks a fresh download against the uploaded size and SHA-256 before pruning. It keeps one archive for each of the latest 14 successful UTC backup dates. The application media store rejects the backup namespace. Cloudflare's public-domain settings require separate dashboard verification.
+
+## Run and inspect
+
+Install the reviewed scripts on a persistent path with Node, PostgreSQL 17 tools, age and `@aws-sdk/client-s3` at the repository lockfile version. The wrapper receives a mode-0600 environment file containing `SUPABASE_DB_URL`, `DB_BACKUP_AGE_RECIPIENT` and the existing R2 configuration. The cron entry runs `run-nightly-db-backup.sh` with the absolute environment-file path under `CRON_TZ=UTC`. The same command is used for a manual run.
+
+The private host log records the archive key, encrypted size and checksum. Failures go to the system journal and open or update the repository's **Nightly database backup failed** issue with a timestamp and generic diagnosis. Check the host log locally. Keep row counts, account data, restore SQL and credentials in private evidence only.
+
+## Restore rehearsal
+
+1. From a private directory, run `node --env-file=ENV scripts/db-backup.mjs download KEY recovered.tar.age`. This verifies encrypted size and SHA-256. Retrieve the age identity from the owner's recovery copy.
+2. Pipe `age --decrypt -i IDENTITY recovered.tar.age` into the disposable restore command below. Use a fresh container with networking disabled. The restore harness disables cron execution, retains SQL ownership and grants, and fails on any restore error.
+3. Compare the two JSON rows in the private output. The first comes from the restored database and the second from the dump-time snapshot.
+
+```bash
+umask 077
+set -o pipefail
+age --decrypt -i IDENTITY recovered.tar.age |
+  podman run --rm -i --network none --user 100:101 --entrypoint /bin/sh \
+    docker.io/supabase/postgres:17.12.0.008 \
+    -c "$(cat tests/ops/restore-db-backup-container.sh)" \
+  > restore-counts.private.jsonl 2> restore-errors.private.log
+jq -es 'length == 2 and .[0] == .[1]' restore-counts.private.jsonl
+```
+
+The restore harness precreates the current managed role names for a disposable database. Review those roles and extension versions before restoring a later archive. Managed project configuration, extension encryption keys and R2 photo bytes require their own recovery procedures.

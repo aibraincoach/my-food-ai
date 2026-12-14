@@ -38,7 +38,7 @@ export type MediaObjects = Omit<MediaStore, 'get'>;
 export function mediaPathAllowed(principal: MediaPrincipal, path: string): boolean {
   const parts = path.split('/');
   try {
-    return parts.length > 1 && parts.every(part => {
+    return parts.length > 1 && decodeURIComponent(parts[0]) !== 'db-backups' && parts.every(part => {
       const decoded = decodeURIComponent(part);
       return decoded !== '' && decoded !== '.' && decoded !== '..' && !/[/\\\x00-\x1f\x7f]/.test(decoded);
     }) && (principal.kind === 'service' || parts[0] === principal.userId);
