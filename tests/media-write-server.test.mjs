@@ -14,7 +14,7 @@ function factory(env={},failCreationOnce=false,mirrorStore={}){const calls=[],pr
  if(name==='./supabase')return{userMediaStore:()=>user};
  if(name==='./supabase-server')return{serviceMediaStore:()=>primary,streamingUserMediaStore:(_client,id,context)=>{calls.push(['session',id,context.headers.Authorization]);return user;}};
  if(name==='./dual-write')return{...dualWrites,DualMediaWriteFailure,isDualMediaWriteFailure,dualWriteMediaStore:(p,m)=>{calls.push(['dual',p.principal.kind,m.principal.kind]);return{...p,dual:true};}};
- if(name==='./s3-server')return{createS3MediaStore:(config,principal)=>{if(failCreationOnce){failCreationOnce=false;throw Error('creation unavailable');}calls.push(['s3',config.bucket,principal.kind]);return{principal,...mirrorStore};}};
+ if(name==='./s3-server')return{createS3MediaStore:(config,principal)=>{if(failCreationOnce){failCreationOnce=false;throw Error('creation unavailable');}calls.push(['s3',config.bucket,principal.kind]);return{principal,...mirrorStore,scoped:next=>({principal:next,...mirrorStore})};}};
  throw Error(name);
 }});return{...exports,calls,primary,user};}
 const settings={MEDIA_WRITE_MODE:'dual',NEXT_PUBLIC_SUPABASE_URL:'https://primary.supabase.co',SUPABASE_SECRET_KEY:'fixture-service',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'fixture-public',R2_ACCOUNT_ID:'a'.repeat(32),R2_BUCKET:'fixture',R2_ACCESS_KEY_ID:'fixture-access',R2_SECRET_ACCESS_KEY:'fixture-secret'};
@@ -64,4 +64,10 @@ test('r2-only primary-copy uses metadata HEAD for an existing mirror and never d
  const f=factory({...settings,MEDIA_WRITE_MODE:'r2-only',MEDIA_READ_MODE:'r2'},false,{head:async()=>({data:{bytes:3},error:null}),download:()=>assert.fail('no image download on existence check')});
  f.primary.download=()=>assert.fail('existing R2 object needs no staging read');
  await f.mirrorPrimaryCopy({},'alice/post/0.jpg',{maxBytes:100,signal:new AbortController().signal,required:true});
+});
+
+test('configured user views share one process S3 client without a per-user client cache',async()=>{
+ const f=factory({...settings});
+ const alice=await f.configuredR2MediaStore({kind:'user',userId:'alice'}),bob=await f.configuredR2MediaStore({kind:'user',userId:'bob'});
+ assert.equal(alice.principal.userId,'alice');assert.equal(bob.principal.userId,'bob');assert.equal(f.calls.filter(c=>c[0]==='s3').length,1);
 });

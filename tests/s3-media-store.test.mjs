@@ -81,7 +81,7 @@ test('S3 GET preserves bytes and metadata, reports missing/denied, and enforces 
   try{
     const read=await store.get('alice/p/a',{maxBytes:11,signal:signal()});assert.equal(read.error,null);assert.equal(await read.data.text(),'photo-bytes');assert.equal(read.data.headers.get('etag'),'"exact"');
     assert.equal((await store.get('alice/p/a',{maxBytes:3,signal:signal()})).error.kind,'failed');
-    mode='missing';assert.equal((await store.download('alice/p/a')).error.kind,'missing');mode='denied';assert.equal((await store.download('alice/p/a')).error.kind,'denied');
+    mode='missing';assert.equal((await store.download('alice/p/a')).error.kind,'missing');mode='denied';assert.equal((await store.download('alice/p/a')).error.kind,'failed');
   }finally{store.close();}
 });
 test('S3 failures retain Error stacks/causes and an outage makes only one request',async()=>{
@@ -142,5 +142,24 @@ test('object existence and bucket health use HEAD without downloading image byte
 });
 test('HEAD keeps a missing object distinct from rejected bucket credentials',async()=>{
  const store=createS3MediaStore(config,{kind:'service'},{async handle(request){return xmlError(request.path.endsWith('.jpg')?'NoSuchKey':'AccessDenied',request.path.endsWith('.jpg')?404:403);}});
- try{assert.equal((await store.head('alice/p/0.jpg')).error.kind,'missing');assert.equal((await store.probe()).error.kind,'denied');}finally{store.close();}
+ try{assert.equal((await store.head('alice/p/0.jpg')).error.kind,'missing');assert.equal((await store.probe()).error.kind,'failed');}finally{store.close();}
+});
+
+test('an authenticated R2 AccessDenied is HTTP503 while an out-of-scope principal stays HTTP404',async()=>{
+ const {mediaReadFailureStatus}=await import('../src/lib/media/store/types.ts');
+ const store=createS3MediaStore(config,user,{async handle(){return xmlError('AccessDenied',403);}});
+ try{
+  const backend=await store.get('alice/p/0.jpg',{maxBytes:10,signal:signal()});assert.equal(backend.error.kind,'failed');assert.equal(mediaReadFailureStatus(backend.error),503);
+  const outside=await store.get('bob/p/0.jpg',{maxBytes:10,signal:signal()});assert.equal(outside.error.kind,'denied');assert.equal(mediaReadFailureStatus(outside.error),404);
+ }finally{store.close();}
+});
+
+test('scoped user views share the service transport and cannot escalate or close it',async()=>{
+ let destroyed=0,calls=0;const store=createS3MediaStore(config,{kind:'service'},{async handle(){calls++;return response('',200,{'content-length':'3'});},destroy(){destroyed++;}});
+ const alice=store.scoped(user),bob=store.scoped({kind:'user',userId:'bob'});
+ assert.throws(()=>alice.scoped({kind:'service'}),/Only a service/);
+ alice.close();assert.equal(destroyed,0);
+ assert.equal((await bob.head('alice/p/0.jpg')).error.kind,'denied');assert.equal(calls,0);
+ assert.equal((await alice.head('alice/p/0.jpg')).data.bytes,3);assert.equal(calls,1);
+ store.close();assert.equal(destroyed,1);
 });

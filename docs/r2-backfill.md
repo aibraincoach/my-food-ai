@@ -106,3 +106,26 @@ The bounded five-minute worker sweep retries verified published staging left
 behind by a post-commit deletion failure. It is inactive before r2-only writes;
 its service-only inspector also refuses if the overwrite policies reappear.
 Report final Supabase media bytes and the per-meal/R2 totals after deletion.
+
+## Recovery and rollback order
+
+If a certified R2 object disappears while its Supabase source still exists,
+rerun the bounded backfill for that path. It compares the source SHA-256/size
+with the existing certificate and recreates only a missing R2 key, create-only.
+A conflicting object, changed source or outage stops recovery. The original
+certificate stays unchanged. Re-run the complete count gate after repair.
+After primary retirement, recovery requires byte-identical backup bytes; hashes
+and sizes cannot reconstruct a photo. Stop retirement and report the missing
+object, restore an available backup, and verify it against the certificate.
+Without such bytes, report the data loss; preserve the failure visibly.
+
+R2-only writes are one-way with respect to deleting staging. To roll back,
+first deploy `MEDIA_WRITE_MODE=dual` while retaining `MEDIA_READ_MODE=r2`.
+Restore and verify all missing Supabase originals/derivatives from R2 or backups
+before enabling Supabase reads. Changing reads to Supabase while primary copies
+are absent breaks media. Keep R2 reads active throughout that restoration.
+
+A zero-shot reservation cannot gain shots on re-reservation: the original
+reserve RPC refuses changed shot metadata. The DB guard tests this through
+`publish_authored_post`, so an existing zero-shot legacy reservation cannot
+silently become an unversioned photo reservation.

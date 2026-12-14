@@ -7,7 +7,7 @@ import {mediaTransferDeadlineMs} from '../photo-limits';
 import {boundedMediaResponse} from './bounded-response';
 import {encodeMediaCursor,decodeMediaCursor} from './cursor';
 
-export type S3MediaStore=MediaStore&{close():void;head(path:string,options?:{signal?:AbortSignal}):Promise<MediaResult<{bytes:number}>>;probe():Promise<MediaResult<{ok:true}>>};
+export type S3MediaStore=MediaStore&{scoped(principal:MediaPrincipal):S3MediaStore;close():void;head(path:string,options?:{signal?:AbortSignal}):Promise<MediaResult<{bytes:number}>>;probe():Promise<MediaResult<{ok:true}>>};
 
 export type S3MediaConfig = {
   mode: 'r2' | 'local'; endpoint: string; bucket: string;
@@ -22,7 +22,7 @@ export function s3MediaFailure(cause: unknown, operation: 'get' | 'put-create' |
   const status = error?.$metadata?.httpStatusCode;
   const createOnly=operation==='put-create'||operation==='copy-create';
   const kind = error?.name === 'NoSuchBucket' ? 'failed' : error?.name === 'NoSuchKey' || status === 404 ? 'missing'
-    : createOnly&&(status===412||(status===409&&error?.name==='ConditionalRequestConflict')) ? 'exists' : status === 401 || status === 403 ? 'denied' : 'failed';
+    : createOnly&&(status===412||(status===409&&error?.name==='ConditionalRequestConflict')) ? 'exists' : 'failed';
   return new MediaFailure(kind, 'S3 media operation failed', {statusCode: status === undefined ? undefined : String(status), cause});
 }
 
@@ -37,17 +37,22 @@ export function createS3MediaStore(config: S3MediaConfig, principal: MediaPrinci
   } else if (config.mode !== 'local' || !['http:','https:'].includes(endpoint.protocol) || !['127.0.0.1','localhost','[::1]'].includes(endpoint.hostname)) throw Error('Local S3 endpoint must be loopback');
   if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(config.bucket)) throw Error('Invalid media bucket');
   if (!config.credentials.accessKeyId || !config.credentials.secretAccessKey) throw Error('Explicit media credentials are required');
-  const identity = Object.freeze({...principal});
-  if (identity.kind === 'user' && (!identity.userId || /[/\\\0]/.test(identity.userId))) throw Error('Invalid media principal');
-  const allowed = (...paths:string[]) => paths.every(path => mediaPathAllowed(identity,path));
+  const checkedPrincipal=(value:MediaPrincipal)=>{
+    if(value.kind==='user'&&(!value.userId||/[/\\\0]/.test(value.userId)))throw Error('Invalid media principal');
+    return Object.freeze({...value});
+  };
+  checkedPrincipal(principal);
   const client = new S3Client({region: config.mode === 'r2' ? 'auto' : 'us-east-1', endpoint: endpoint.href, forcePathStyle: true,
     credentials: {...config.credentials}, maxAttempts: 1, followRegionRedirects: false,
     requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED',
     requestHandler: transport ?? {connectionTimeout: 5000, requestTimeout: 120000, throwOnRequestTimeout: true}});
   const deadline = (signal?:AbortSignal, ms=15000) => signal ? abortSignals.any([signal,abortSignals.timeout(ms)]) : abortSignals.timeout(ms);
+  function scopeStore(principal:MediaPrincipal,ownsClient:boolean):S3MediaStore {
+  const identity=checkedPrincipal(principal),allowed=(...paths:string[])=>paths.every(path=>mediaPathAllowed(identity,path));
   const store:S3MediaStore = {
     principal: identity,
-    close() {client.destroy();},
+    scoped(next){if(identity.kind!=='service')throw Error('Only a service store may create scoped views');return scopeStore(next,false);},
+    close() {if(ownsClient)client.destroy();},
     async probe(){
       if(identity.kind!=='service')return denied();
       try{await client.send(new HeadBucketCommand({Bucket:config.bucket}),{abortSignal:deadline(undefined,5000)});return {data:{ok:true},error:null};}
@@ -191,4 +196,6 @@ export function createS3MediaStore(config: S3MediaConfig, principal: MediaPrinci
     },
   };
   return store;
+  }
+  return scopeStore(principal,true);
 }
