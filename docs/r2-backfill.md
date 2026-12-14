@@ -226,3 +226,32 @@ node --env-file=<private env> --import ./scripts/lib/server-only.mjs --import ts
 Tests start both entrypoints as actual Node24 child processes against the
 local stack. Helper-only tests did not exercise the old entrypoint module
 format and therefore missed the startup error.
+
+### Audited obsolete-object disposal (#1486)
+
+The generic retirement command preserves uncertified objects. The separate
+`scripts/r2-dispose-obsolete.mts` command is for the planner-approved, exact
+1,483-path obsolete/orphan manifest only, after the SHA count gate, production
+R2-only checks and explicit operator go. It never runs in the cron worker.
+Save the manifest's SHA-256 in the approval evidence. Each manifest row must
+exactly match its original inventory row, have no references, and match an
+approved class and narrow path shape. Re-run the historical mask/card reference
+audit immediately before execution. The script independently checks live media,
+live drafts, historical items, removal-analysis snapshots and job payloads; a
+changed or referenced candidate refuses the chunk before deletion. It refuses
+original orphan deletion while the account exists.
+
+```sh
+node --env-file=<private env> --import ./scripts/lib/server-only.mjs --import tsx \
+  scripts/r2-dispose-obsolete.mts <inventory.json> <approved-manifest.json> \
+  <approved-manifest-sha256> <private-journal-dir> --dry-run
+```
+
+After approval of those exact bytes, use the same command with `--execute`.
+Execution runs a fresh full SHA count gate and requires healthy R2-only reads
+and writes. It removes at most 25 paths per chunk with a one-second pause,
+fsyncs per-path journal records, and requires a zero-row primary read-back.
+Any failure stops the run. Reconcile the journal and live storage before an
+explicit resume; already absent paths are recorded without another delete.
+No R2 object is removed by this command. Rollback cannot restore deleted obsolete
+bytes; only the audited obsolete paths are admitted.
