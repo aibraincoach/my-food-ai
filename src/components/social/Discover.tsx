@@ -17,6 +17,9 @@ import type {Locale} from '@/i18n/locales';
 import MealReactions from './MealReactions';
 
 type Tab = 'meals' | 'people';
+type FollowResult = 'accepted' | 'pending';
+type FollowState = DiscoverMeal['follow_state'] | DiscoverPerson['follow_state'];
+type FollowActions = {signedIn:boolean;onJoin:()=>void;onFollow:(handle:string,state:FollowResult)=>void};
 type PageState<T> = DiscoverPage<T> & {loading: boolean; failed: boolean; loaded: boolean};
 
 function useDiscoverPage<T>(tab: Tab, enabled: boolean, identify: (item: T) => string) {
@@ -55,10 +58,12 @@ export default function Discover({initialTab,signedIn,awaitingSession=false}:{in
   const social=useTranslations('social');
   const [tab,setTab]=useState<Tab>(initialTab);
   const [join,setJoin]=useState(false);
+  const [followRequests,setFollowRequests]=useState(()=>new Map<string,FollowResult>());
   const desktop=useDesktop();
   const meals=useDiscoverPage('meals',!awaitingSession&&(desktop||tab==='meals'),mealId);
   const people=useDiscoverPage('people',!awaitingSession&&(desktop||tab==='people'),personId);
   const openJoin=useCallback(()=>setJoin(true),[]);
+  const onFollow=(handle:string,state:FollowResult)=>setFollowRequests(previous=>new Map(previous).set(handle,state));
   return <main className="mx-auto w-full desktop:max-w-[1280px]">
     <header className="flex h-14 items-center px-5">
       <h1 className="text-[24px] font-semibold tracking-[-.3px]">{t('title')}</h1>
@@ -81,14 +86,16 @@ export default function Discover({initialTab,signedIn,awaitingSession=false}:{in
       <div className={tab==='meals'?'':'hidden desktop:block'}>
         <DiscoverSection state={meals} tab="meals">
           <div className="grid gap-x-5 px-5 desktop:grid-cols-2">
-            {meals.items.map(meal=><DiscoverCard key={meal.id} meal={meal} signedIn={signedIn} onJoin={openJoin}/>)}
+            {meals.items.map(meal=><DiscoverCard key={meal.id} meal={meal}
+              followState={followRequests.get(meal.handle)??meal.follow_state} signedIn={signedIn} onJoin={openJoin} onFollow={onFollow}/>)}
           </div>
           {!signedIn&&meals.items.length>0&&<p className="px-5 py-2 text-[13px] text-muted">{t('signInToFollow')}</p>}
         </DiscoverSection>
       </div>
       <div className={tab==='people'?'desktop:border-l desktop:border-hairline':'hidden desktop:block desktop:border-l desktop:border-hairline'}>
         <DiscoverSection state={people} tab="people">
-          {people.items.map(person=><PersonRow key={person.handle} person={person} signedIn={signedIn} onJoin={openJoin}/>)}
+          {people.items.map(person=><PersonRow key={person.handle} person={person}
+            followState={followRequests.get(person.handle)??person.follow_state} signedIn={signedIn} onJoin={openJoin} onFollow={onFollow}/>)}
         </DiscoverSection>
       </div>
     </div>
@@ -133,10 +140,9 @@ function DiscoverSection<T>({state,tab,children}:{state:PageState<T>&{retry:()=>
   </section>;
 }
 
-function Follow({handle,state:initial,example,signedIn,onJoin}:{handle:string;state:'accepted'|'pending'|'none'|'self'|null|undefined;example?:boolean;signedIn:boolean;onJoin:()=>void}) {
+function Follow({handle,state,example,signedIn,onJoin,onFollow}:{handle:string;state:FollowState;example?:boolean}&FollowActions) {
   const t=useTranslations('social');
   const discover=useTranslations('discover');
-  const [state,setState]=useState(initial);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState(false);
   const fixed=state==='accepted'||state==='pending';
@@ -148,7 +154,7 @@ function Follow({handle,state:initial,example,signedIn,onJoin}:{handle:string;st
     try{
       const r=await fetch('/api/social/follow',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'request',handle}),signal:abortSignals.timeout(8000)});
       if(!r.ok)throw Error();
-      setState(followResult((await r.json()).result));
+      onFollow(handle,followResult((await r.json()).result));
     }catch{setError(true);}
     finally{setBusy(false);}
   }
@@ -162,7 +168,7 @@ function Follow({handle,state:initial,example,signedIn,onJoin}:{handle:string;st
   </div>;
 }
 
-function DiscoverCard({meal,signedIn,onJoin}:{meal:DiscoverMeal;signedIn:boolean;onJoin:()=>void}) {
+function DiscoverCard({meal,followState,signedIn,onJoin,onFollow}:{meal:DiscoverMeal;followState:FollowState}&FollowActions) {
   const locale=useLocale() as Locale;
   const nutrition=useTranslations('nutrition');
   const t=useTranslations('discover');
@@ -174,7 +180,7 @@ function DiscoverCard({meal,signedIn,onJoin}:{meal:DiscoverMeal;signedIn:boolean
       </Link>
       <span className="shrink-0 text-[12px] text-muted"><LocalTime value={meal.eaten_at}/></span>
       <div className="flex-1"/>
-      <Follow handle={meal.handle} state={meal.follow_state} example={meal.example} signedIn={signedIn} onJoin={onJoin}/>
+      <Follow handle={meal.handle} state={followState} example={meal.example} signedIn={signedIn} onJoin={onJoin} onFollow={onFollow}/>
     </div>
     <Link href={'/social/'+meal.id} aria-label={t('openMeal',{handle:meal.handle})} className="block aspect-[5/3] overflow-hidden rounded-field bg-card">
       <img src={meal.photos[0].url} alt="" className="size-full object-cover" loading="lazy" decoding="async"/>
@@ -187,7 +193,7 @@ function DiscoverCard({meal,signedIn,onJoin}:{meal:DiscoverMeal;signedIn:boolean
   </article>;
 }
 
-function PersonRow({person,signedIn,onJoin}:{person:DiscoverPerson;signedIn:boolean;onJoin:()=>void}) {
+function PersonRow({person,followState,signedIn,onJoin,onFollow}:{person:DiscoverPerson;followState:FollowState}&FollowActions) {
   const t=useTranslations('discover');
   const href='/people/'+encodeURIComponent(person.handle);
   return <article className="border-b border-hairline px-5 pb-3.5 pt-2.5">
@@ -199,7 +205,7 @@ function PersonRow({person,signedIn,onJoin}:{person:DiscoverPerson;signedIn:bool
           <span className="block text-[13px] text-muted">{t('sharedMeals',{count:person.meal_count})}</span>
         </span>
       </Link>
-      <Follow handle={person.handle} state={person.follow_state} example={person.example} signedIn={signedIn} onJoin={onJoin}/>
+      <Follow handle={person.handle} state={followState} example={person.example} signedIn={signedIn} onJoin={onJoin} onFollow={onFollow}/>
     </div>
     {!!person.photos.length&&<Link href={href} aria-label={t('viewPerson',{handle:person.handle})} className="grid grid-cols-3 gap-1.5 pt-1.5">
       {person.photos.map(url=><img key={url} src={url} alt="" loading="lazy" decoding="async"
