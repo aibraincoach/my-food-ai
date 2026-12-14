@@ -29,6 +29,7 @@ export async function POST(request:Request,context:{params:Promise<{id:string}>}
   if(error instanceof AttachmentStageExpired)return NextResponse.json({ message_code: error.failure.code,code:error.code},{status:409});
   const code=(error as {code?:string;cause?:{code?:string}})?.cause?.code??(error as {code?:string})?.code;
   const refusal=(error as {refusal?:string})?.refusal;
+  // The client decides retry from the body code (PERMANENT_ATTACH_REFUSALS), not the status: a 22023 refusal is 400 and a 23514 is 422.
   return NextResponse.json({ message_code: error instanceof CaptureFailureError ? error.failure.code : error instanceof Error ? "unknownFailure" : "route_f9138625bc22",...(refusal?{code:refusal}:{})},{status:error instanceof DualMediaWriteFailure&&error.kind==='exists'?409:code==='42501'?404:code==='55000'||code==='PT409'?409:code?.startsWith('22')?400:code==='23514'?422:503});
  }
 }

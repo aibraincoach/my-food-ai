@@ -56,11 +56,12 @@ rollback;`);
 
 test('completion refuses a leftovers photo whose meal lost its food photo after the reservation', () => {
   const f = fixture([[0, 'photo', false]]);
-  const result = psql(`${f.sql}select id as attachment from public.prepare_post_photo_attachment('${f.post}','${f.user}','${f.stagePath}',true) \\gset
-insert into storage.objects(bucket_id,name) select 'media',target_path from public.post_photo_attachments where id=:'attachment';
-insert into storage.objects(bucket_id,name) select 'media',replace(target_path,'.jpg','.feed.jpg') from public.post_photo_attachments where id=:'attachment';
+  // psql variables are not substituted inside $$ blocks, so the attachment id travels in a session setting.
+  const result = psql(`${f.sql}select set_config('r1771.attachment',id::text,true) from public.prepare_post_photo_attachment('${f.post}','${f.user}','${f.stagePath}',true);
+insert into storage.objects(bucket_id,name) select 'media',target_path from public.post_photo_attachments where id=current_setting('r1771.attachment')::uuid;
+insert into storage.objects(bucket_id,name) select 'media',replace(target_path,'.jpg','.feed.jpg') from public.post_photo_attachments where id=current_setting('r1771.attachment')::uuid;
 delete from public.post_media where post_id='${f.post}' and kind='photo' and not not_eaten;
-${refusedAt(`select public.complete_post_photo_attachment(:'attachment','${f.user}',10,10);`, 'Completion without a food photo')}
+${refusedAt(`select public.complete_post_photo_attachment(current_setting('r1771.attachment')::uuid,'${f.user}',10,10);`, 'Completion without a food photo')}
 select 'media:'||count(*) from public.post_media where post_id='${f.post}';
 rollback;`);
   assert.equal(result.status, 0, result.stderr);
@@ -89,4 +90,15 @@ select 'reserved:'||count(*) from public.post_photo_attachments where post_id='$
 rollback;`);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /reserved:0/);
+});
+
+test('marking photos as leftovers keeps working while the meal has a food photo, and is refused without one', () => {
+  const f = fixture([[0, 'photo', false], [1, 'photo', false], [2, 'card', false]]);
+  const result = psql(`${f.sql}update public.post_media set not_eaten=true where post_id='${f.post}' and position=1;
+select 'marked:'||count(*) from public.post_media where post_id='${f.post}' and not_eaten;
+update public.post_media set position=3 where post_id='${f.post}' and position=0;
+${refusedAt(`update public.post_media set not_eaten=true where post_id='${f.post}' and position=3;`, 'Marking the last food photo as leftovers')}
+rollback;`);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /marked:1/);
 });
