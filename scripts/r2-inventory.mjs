@@ -3,12 +3,19 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {BACKFILL_BYTE_LIMIT, BACKFILL_MAX_OBJECT_BYTES, BACKFILL_OBJECT_LIMIT} from './lib/r2-backfill-limits.mjs';
 
+/** Plans the R2 copy from one read-only snapshot. Only referenced objects are
+ * copied (plan step 3: "Unreferenced is reported, not copied"), and not those of
+ * meals deleted more than 30 days ago, which can no longer be restored. Every
+ * other object is counted by class in `classes` and in `notCopied`.
+ * The snapshot holds at most 25,000 objects (the SQL reads 25,001 to tell a
+ * full bucket from a complete one); past that the dry run stops rather than
+ * plan from a partial list, and needs paging. */
 export function planInventory(snapshot, frozenAt) {
   assert.ok(Array.isArray(snapshot.objects) && snapshot.objects.length <= 25000, 'Incomplete inventory');
   const cutoff = frozenAt === undefined ? null : Date.parse(frozenAt);
   assert.ok(cutoff === null || Number.isFinite(cutoff), 'Invalid freeze time');
   const summary = {objects: 0, bytes: 0, referenced: 0, unknown: 0, oversized: 0, zero: 0, invalidSize: 0,
-    updatedAfterFreeze: cutoff === null ? null : 0, chunks: 0, plannedObjects: 0, plannedBytes: 0};
+    updatedAfterFreeze: cutoff === null ? null : 0, chunks: 0, plannedObjects: 0, plannedBytes: 0, notCopied: 0};
   const classes = {};
   const chunks = [];
   let current;
@@ -30,7 +37,10 @@ export function planInventory(snapshot, frozenAt) {
     totals.bytes += bytes;
     if (bytes === 0) summary.zero++;
     if (bytes > BACKFILL_MAX_OBJECT_BYTES) summary.oversized++;
-    if (['obsolete_derivative', 'orphan_candidate'].includes(row.class) || bytes === 0 || bytes > BACKFILL_MAX_OBJECT_BYTES) continue;
+    if (!row.references.length || row.class === 'expired_meal' || bytes === 0 || bytes > BACKFILL_MAX_OBJECT_BYTES) {
+      summary.notCopied++;
+      continue;
+    }
     if (!current || current.paths.length === BACKFILL_OBJECT_LIMIT || current.bytes + bytes > BACKFILL_BYTE_LIMIT) {
       current = {paths: [], bytes: 0};
       chunks.push(current);
@@ -66,7 +76,8 @@ function main() {
       env, input: sql, timeout: 15000, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'],
     });
   } catch (error) {
-    throw new Error(`Read-only inventory failed (psql exit ${error.status ?? 'unavailable'})`);
+    // The code (ENOENT, ETIMEDOUT, ENOBUFS) or exit status, never psql's stderr.
+    throw new Error(`Read-only inventory failed (${error.code ? `psql ${error.code}` : `psql exit ${error.status ?? 'unavailable'}`})`);
   }
   const snapshot = JSON.parse(raw);
   const {summary, classes, chunks} = planInventory(snapshot, frozenAt);
