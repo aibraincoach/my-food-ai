@@ -708,3 +708,27 @@ test('only a non-retriable failure flags an attachment photo failed', () => {
     end $proof$;
   `);
 });
+
+test('a meal with a running job is skipped once, and later work on another meal is claimed', () => {
+  const {posts, sql} = fixture();
+  const busy = posts.processing, other = posts.everyone;
+  run(`
+    ${sql}
+    do $proof$
+    declare job public.jobs; n int;
+    begin
+      update public.jobs set status='finished' where status='queued';
+      insert into public.jobs(post_id,kind,status,priority,started_at) values('${busy}','analyze','running',0,clock_timestamp());
+      for n in 1..5 loop
+        insert into public.jobs(post_id,kind,status,priority,payload)
+          values('${busy}','correct','queued',0,jsonb_build_object('attachment_position',n));
+      end loop;
+      insert into public.jobs(post_id,kind,status,priority) values('${other}','test_noop','queued',100);
+      job := public.claim_post_job(clock_timestamp(),true);
+      if job.post_id is distinct from '${other}'::uuid then raise exception 'Expected the other meal, got %', job.post_id; end if;
+      if (select count(*) from public.jobs where post_id='${busy}' and status='queued') <> 5 then
+        raise exception 'Queued attachments behind the running job changed'; end if;
+      if (public.claim_post_job(clock_timestamp(),true)).id is not null then raise exception 'A blocked meal job was claimed'; end if;
+    end $proof$;
+  `);
+});

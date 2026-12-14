@@ -86,16 +86,20 @@ revoke all on function public.photo_question_open(uuid) from public,anon,authent
 
 create or replace function public.claim_post_job(p_now timestamptz,p_owned boolean) returns public.jobs
 language plpgsql security definer set search_path=public,pg_temp as $$
-declare candidate public.jobs; skipped uuid[]:=array[]::uuid[]; post_found uuid; photo_cutoff timestamptz; reply_first boolean;
+declare candidate public.jobs; skipped uuid[]:=array[]::uuid[]; blocked_posts uuid[]:=array[]::uuid[]; post_found uuid; photo_cutoff timestamptz; reply_first boolean;
 begin
  loop
+  -- A post that is locked or already running blocks all of its jobs: skip the
+  -- post once, not each of its (up to 100) queued attachments.
   select * into candidate from public.jobs j where j.status='queued' and j.run_after<=p_now and not(j.id=any(skipped))
+   and not(j.kind in ('analyze','correct','recompute','remainder','card_backfill','test_noop','test_throw')
+     and coalesce(j.post_id=any(blocked_posts),false))
    order by j.priority,j.created_at,j.id limit 1 for update skip locked;
   if not found then return null;end if;
   photo_cutoff:=null;
   if candidate.post_id is not null and candidate.kind in ('analyze','correct','recompute','remainder','card_backfill','test_noop','test_throw') then
    select id into post_found from public.posts where id=candidate.post_id for update skip locked;
-   if not found then skipped:=array_append(skipped,candidate.id);continue;end if;
+   if not found then blocked_posts:=array_append(blocked_posts,candidate.post_id);continue;end if;
    -- Primary work regenerates its card on completion. Retire obsolete backfill
    -- instead of leaving a due, permanently ineligible job waking the worker.
    if candidate.kind='card_backfill' and (not exists(select 1 from public.posts where id=candidate.post_id and status='ready') or exists(select 1 from public.jobs where post_id=candidate.post_id and kind in ('analyze','correct','recompute','remainder') and status in ('queued','running')
@@ -105,7 +109,7 @@ begin
     continue;end if;
    -- Recheck after locking the post: two lanes may have seen no running job.
    if exists(select 1 from public.jobs where post_id=candidate.post_id and status='running' and kind in ('analyze','correct','recompute','remainder','card_backfill','test_noop','test_throw')) then
-    skipped:=array_append(skipped,candidate.id);continue;end if;
+    blocked_posts:=array_append(blocked_posts,candidate.post_id);continue;end if;
    if candidate.kind in ('analyze','correct','recompute','remainder') then
     -- A delayed earlier attachment retains its place in this meal's queue,
     -- except that a reply to an open photo question goes ahead of queued
