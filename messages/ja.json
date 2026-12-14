@@ -1060,6 +1060,7 @@
     "todayLower": "今日",
     "stampWithTime": "{date} {time}",
     "connectedStamp": "接続日 {date} · トークン末尾 {last4}",
+    "connectedDateStamp": "接続日 {date}",
     "lastUsed": "最終使用 {date}",
     "revoked": "無効化日 {date}",
     "activity": "アクティビティ",

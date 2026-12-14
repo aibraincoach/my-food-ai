@@ -63,7 +63,11 @@ create table public.oauth_refresh(
  client_id text not null,
  resource text not null,
  refresh_hash text not null unique check(refresh_hash ~ '^[a-f0-9]{64}$'),
- expires_at timestamptz not null);
+ expires_at timestamptz not null,
+ -- The token this one replaced, and when: a retry with it is honoured for the
+ -- grace window the caller passes (a lost rotation response), then revokes.
+ previous_hash text check(previous_hash ~ '^[a-f0-9]{64}$'),
+ rotated_at timestamptz);
 -- Every refresh token rotated away and not yet expired, so reuse of any of
 -- them is a replay (OAuth 2.1 / RFC 9700: revoke on reuse, not only of the
 -- last one). A spent token past its own expiry could not be used anyway, so
@@ -123,7 +127,7 @@ end $$;
 
 -- Rotation: each refresh replaces both tokens. Presenting the previous refresh
 -- token again is a replay, so it revokes the connection.
-create function public.oauth_rotate_refresh(p_refresh_hash text,p_client_id text,p_resource text,p_access_hash text,p_access_last4 text,p_new_refresh_hash text)
+create function public.oauth_rotate_refresh(p_refresh_hash text,p_client_id text,p_resource text,p_access_hash text,p_access_last4 text,p_new_refresh_hash text,p_grace_seconds integer)
 returns uuid language plpgsql security definer set search_path=public,pg_temp as $$
 declare r public.oauth_refresh;
 begin
@@ -133,14 +137,21 @@ begin
  -- on a concurrent rotation of the same token sees its committed spent row here
  -- and revokes, instead of only being refused.
  if not found then
+  -- The token just replaced, presented again within the grace window (a retry
+  -- after a lost response, or a parallel retry): rotate again, don't revoke.
+  select f.* into r from public.oauth_refresh f join public.agent_tokens t on t.id=f.agent_token_id
+   where f.previous_hash=p_refresh_hash and f.rotated_at>now()-make_interval(secs=>greatest(p_grace_seconds,0))
+    and t.revoked_at is null for update of f,t;
+ end if;
+ if not found then
   update public.agent_tokens set revoked_at=now() where id=(select agent_token_id from public.oauth_refresh_spent where refresh_hash=p_refresh_hash) and revoked_at is null;
   return null;end if;
  if r.expires_at<=now() or r.client_id<>p_client_id or (p_resource is not null and r.resource<>p_resource) then
   return null;end if;
  update public.agent_tokens set token_hash=p_access_hash,token_last4=p_access_last4,expires_at=now()+interval '1 hour' where id=r.agent_token_id;
- insert into public.oauth_refresh_spent(refresh_hash,agent_token_id,expires_at) values(r.refresh_hash,r.agent_token_id,r.expires_at);
+ insert into public.oauth_refresh_spent(refresh_hash,agent_token_id,expires_at) values(r.refresh_hash,r.agent_token_id,r.expires_at) on conflict(refresh_hash) do nothing;
  delete from public.oauth_refresh_spent where agent_token_id=r.agent_token_id and expires_at<=now();
- update public.oauth_refresh set refresh_hash=p_new_refresh_hash,expires_at=now()+interval '30 days' where agent_token_id=r.agent_token_id;
+ update public.oauth_refresh set refresh_hash=p_new_refresh_hash,expires_at=now()+interval '30 days',previous_hash=r.refresh_hash,rotated_at=now() where agent_token_id=r.agent_token_id;
  return r.agent_token_id;
 end $$;
 
@@ -155,10 +166,10 @@ end $$;
 
 revoke all on function public.oauth_issue_code(uuid,text,text,text,text,text,text,text),
  public.oauth_exchange_code(text,text,text,text,text,text,text,text),
- public.oauth_rotate_refresh(text,text,text,text,text,text),public.oauth_revoke(text,text) from public,anon,authenticated;
+ public.oauth_rotate_refresh(text,text,text,text,text,text,integer),public.oauth_revoke(text,text) from public,anon,authenticated;
 grant execute on function public.oauth_issue_code(uuid,text,text,text,text,text,text,text),
  public.oauth_exchange_code(text,text,text,text,text,text,text,text),
- public.oauth_rotate_refresh(text,text,text,text,text,text),public.oauth_revoke(text,text) to service_role;
+ public.oauth_rotate_refresh(text,text,text,text,text,text,integer),public.oauth_revoke(text,text) to service_role;
 
 notify pgrst,'reload schema';
 commit;

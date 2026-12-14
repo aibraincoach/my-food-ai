@@ -270,3 +270,35 @@ test('only a short identifier code reaches the log (reviewer 396edea8)',async()=
   assert.equal(logCode({code:'PGRST301'}),'PGRST301');assert.equal(logCode({code:'42501'}),'42501');
   for(const value of [null,undefined,'x',{},{code:7},{code:'has space'},{code:'user@example.com'},{code:'a'.repeat(33)}])assert.equal(logCode(value),'request_failure');
 });
+for(const locale of ['en','ja'])test(locale+': sign-in and sign-up share one ChatGPT heading rule (planner 01:26Z)',async()=>{
+  const {readFileSync}=await import('node:fs');const ts=(await import('typescript')).default;const vm=await import('node:vm');const {createTranslator}=await import('next-intl');
+  const messages=JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8'));
+  const exports={};const pending=await import('../src/lib/oauth/pending.ts');const client=await import('../src/lib/oauth/client.ts');
+  const mods={'next-intl/server':{getTranslations:async namespace=>createTranslator({locale,messages,namespace})},'@/lib/oauth/client':client,'@/lib/oauth/pending':pending};
+  vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/lib/oauth/auth-heading.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:n=>{assert.ok(n in mods,n);return mods[n];}});
+  const fill=key=>messages.oauth[key].replace('{client}',client.CHATGPT_NAME);
+  assert.deepEqual(JSON.parse(JSON.stringify(await exports.oauthAuthHeading('/oauth/approve','signIn'))),{title:fill('signInTitle'),description:messages.oauth.signInBack});
+  assert.deepEqual(JSON.parse(JSON.stringify(await exports.oauthAuthHeading('/oauth/approve','join'))),{title:fill('guestTitle'),description:messages.oauth.signInBack});
+  for(const other of [null,'/first-meal','/oauth/approve/x'])assert.equal(await exports.oauthAuthHeading(other,'join'),null);
+  for(const page of ['sign-in','sign-up']){const source=readFileSync(new URL('../src/app/(auth)/'+page+'/page.tsx',import.meta.url),'utf8');assert.ok(source.includes('oauthAuthHeading('),page);assert.ok(!source.includes('APPROVE_PATH'),page+': no own copy of the rule');}
+});
+test('outbound client fetches are capped per minute: 30 go out, the 31st does not, and the minute after allows again (planner 01:26Z)',async()=>{
+  const {fetchOAuthClient,createClientCache,MAX_CLIENT_FETCHES_PER_MINUTE}=await import('../src/lib/oauth/client.ts');
+  assert.equal(MAX_CLIENT_FETCHES_PER_MINUTE,30);
+  const cache=createClientCache();let fetched=0;
+  const fetcher=async()=>{fetched++;return new Response('nope',{status:404});};
+  const id=i=>'https://chatgpt.com/oauth/flood'+i+'/client.json';
+  for(let i=0;i<30;i++)await assert.rejects(fetchOAuthClient(id(i),fetcher,1_000,cache),e=>!e.transient);
+  assert.equal(fetched,30,'30 distinct ids: 30 fetches');
+  await assert.rejects(fetchOAuthClient(id(30),fetcher,1_500,cache),e=>e.transient);
+  assert.equal(fetched,30,'the 31st in the same minute is refused without a fetch');
+  await assert.rejects(fetchOAuthClient(id(30),fetcher,2_000,cache),e=>e.transient);
+  assert.equal(fetched,30,'and the refusal is not cached as definitive');
+  await assert.rejects(fetchOAuthClient(id(31),fetcher,61_001,cache),e=>!e.transient);
+  assert.equal(fetched,31,'a minute later the budget is back');
+  // Cache hits never spend the budget.
+  const good=createClientCache({fetchesPerMinute:1});let goodFetches=0;
+  const ok=async()=>{goodFetches++;return Response.json({client_id:id(99),client_name:'ChatGPT',redirect_uris:['https://chatgpt.com/cb']});};
+  for(let i=0;i<5;i++)await fetchOAuthClient(id(99),ok,1_000+i,good);
+  assert.equal(goodFetches,1);
+});

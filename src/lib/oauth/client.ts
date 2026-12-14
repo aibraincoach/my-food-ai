@@ -21,10 +21,19 @@ export class OAuthClientError extends Error {
 // remembered for seconds: one chatgpt.com blip must not refuse every authorize
 // for a minute. The map is bounded.
 const CACHE_MS=5*60_000,FAILURE_MS=60_000,TRANSIENT_MS=5_000;
+/** Outbound client-document fetches per instance per rolling minute. ChatGPT
+ * uses one stable document per connector, so real traffic is a few fetches an
+ * hour; 30 lets a burst of real people through while a flood of made-up client
+ * ids (each a cache miss) cannot become a flood of requests to chatgpt.com.
+ * Cache hits don't count. Over the cap: a transient refusal, not cached. */
+export const MAX_CLIENT_FETCHES_PER_MINUTE=30;
 type Entry={at:number;client?:OAuthClient;error?:OAuthClientError};
-export function createClientCache({max=256}:{max?:number}={}){
+export function createClientCache({max=256,fetchesPerMinute=MAX_CLIENT_FETCHES_PER_MINUTE}:{max?:number;fetchesPerMinute?:number}={}){
   const entries=new Map<string,Entry>();
+  let fetches:number[]=[];
   return {
+    /** Spends one fetch from this minute's budget, or false when it's used up. */
+    allowFetch(now:number){fetches=fetches.filter(at=>now-at<60_000);if(fetches.length>=fetchesPerMinute)return false;fetches.push(now);return true;},
     get(clientId:string,now:number){const hit=entries.get(clientId);return hit&&now-hit.at<(hit.client?CACHE_MS:hit.error?.transient?TRANSIENT_MS:FAILURE_MS)?hit:undefined;},
     set(clientId:string,entry:Entry){entries.delete(clientId);entries.set(clientId,entry);while(entries.size>max)entries.delete(entries.keys().next().value!);},
     size:()=>entries.size,
@@ -38,6 +47,7 @@ export async function fetchOAuthClient(clientId:unknown,fetcher:typeof fetch=fet
   const hit=cache?.get(clientId,now);
   if(hit?.client)return hit.client;
   if(hit?.error)throw hit.error;
+  if(cache&&!cache.allowFetch(now))throw new OAuthClientError('Client metadata unavailable',true);
   try{
     const client=await readOAuthClient(clientId,fetcher);
     cache?.set(clientId,{at:now,client});

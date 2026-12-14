@@ -1060,6 +1060,7 @@
     "todayLower": "today",
     "stampWithTime": "{date}, {time}",
     "connectedStamp": "Connected {date} · token ending {last4}",
+    "connectedDateStamp": "Connected {date}",
     "lastUsed": "Last used {date}",
     "revoked": "Revoked {date}",
     "activity": "Activity",

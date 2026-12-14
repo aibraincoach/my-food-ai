@@ -3,6 +3,11 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {createAdminClient} from '@/lib/supabase/admin';
 import {hashToken,randomSecret} from '@/lib/agents/tokens';
 import {fetchOAuthClient,OAuthClientError,type OAuthClient} from './client';
+/** A refresh token just rotated away stays usable this long, so a ChatGPT
+ * retry after a lost or parallel response gets a fresh pair instead of a
+ * revoked connection. 30 s covers a retry with backoff; past it a replay still
+ * revokes (RFC 9700 allows a short window). */
+export const REFRESH_GRACE_SECONDS=30;
 import {MCP_RESOURCE,OAUTH_ISSUER,OAUTH_SCOPE} from './metadata';
 
 /** A checked authorization request. Only a valid client and an exact redirect
@@ -76,7 +81,7 @@ export async function exchangeToken(form:URLSearchParams,db:SupabaseClient=creat
     const presented=form.get('refresh_token')??'';
     if(!presented)return tokenError('invalid_request');
     const {data,error}=await db.rpc('oauth_rotate_refresh',{p_refresh_hash:hashToken(presented),p_client_id:clientId,p_resource:resource,
-      p_access_hash:hashToken(access),p_access_last4:access.slice(-4),p_new_refresh_hash:hashToken(refresh)});
+      p_access_hash:hashToken(access),p_access_last4:access.slice(-4),p_new_refresh_hash:hashToken(refresh),p_grace_seconds:REFRESH_GRACE_SECONDS});
     if(error)return tokenError('temporarily_unavailable',503);
     // null: refused (unknown, used, expired or mismatched); the database keeps any revocation.
     if(typeof data!=='string')return tokenError('invalid_grant');

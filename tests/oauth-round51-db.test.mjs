@@ -34,25 +34,25 @@ test('codes are single use and short-lived, PKCE binds them, refresh rotates, re
  -- Refresh rotation; replaying the old refresh token revokes the connection.
  ${issue(h('second-'+person))}
  token:=${exchange(h('second-'+person),'access-2','refresh-2')};
- rotated:=public.oauth_rotate_refresh('${h('refresh-2')}','${client}',null,'${h('access-3')}','ss-3','${h('refresh-3')}');
+ rotated:=public.oauth_rotate_refresh('${h('refresh-2')}','${client}',null,'${h('access-3')}','ss-3','${h('refresh-3')}',0);
  if rotated<>token or not exists(select 1 from public.agent_tokens where id=token and token_hash='${h('access-3')}' and revoked_at is null)then raise exception 'Rotation';end if;
- ${refused('foreign client refresh',`public.oauth_rotate_refresh('${h('refresh-3')}','https://chatgpt.com/oauth/x/client.json',null,'${h('access-z')}','ss-z','${h('refresh-z')}')`)}
+ ${refused('foreign client refresh',`public.oauth_rotate_refresh('${h('refresh-3')}','https://chatgpt.com/oauth/x/client.json',null,'${h('access-z')}','ss-z','${h('refresh-z')}',0)`)}
  -- Two generations back still counts as a replay (reviewer N1).
  -- A spent token past its own expiry is pruned at the next rotation; a live one stays.
  insert into public.oauth_refresh_spent(refresh_hash,agent_token_id,expires_at) values('${h('long-gone')}',token,now()-interval '1 second');
- if public.oauth_rotate_refresh('${h('refresh-3')}','${client}',null,'${h('access-3b')}','ss3b','${h('refresh-3b')}') is null then raise exception 'Second rotation';end if;
+ if public.oauth_rotate_refresh('${h('refresh-3')}','${client}',null,'${h('access-3b')}','ss3b','${h('refresh-3b')}',0) is null then raise exception 'Second rotation';end if;
  if exists(select 1 from public.oauth_refresh_spent where refresh_hash='${h('long-gone')}')then raise exception 'Expired spent row kept';end if;
  if not exists(select 1 from public.oauth_refresh_spent where refresh_hash='${h('refresh-2')}' and expires_at>now())
   or not exists(select 1 from public.oauth_refresh_spent where refresh_hash='${h('refresh-3')}' and expires_at>now())then raise exception 'Live spent rows not kept with their expiry';end if;
- ${refused('replayed refresh',`public.oauth_rotate_refresh('${h('refresh-2')}','${client}',null,'${h('access-4')}','ss-4','${h('refresh-4')}')`)}
+ ${refused('replayed refresh',`public.oauth_rotate_refresh('${h('refresh-2')}','${client}',null,'${h('access-4')}','ss-4','${h('refresh-4')}',0)`)}
  if not exists(select 1 from public.agent_tokens where id=token and revoked_at is not null)then raise exception 'Replay did not revoke';end if;
- ${refused('refresh after revoke',`public.oauth_rotate_refresh('${h('refresh-3')}','${client}',null,'${h('access-5')}','ss-5','${h('refresh-5')}')`)}
+ ${refused('refresh after revoke',`public.oauth_rotate_refresh('${h('refresh-3')}','${client}',null,'${h('access-5')}','ss-5','${h('refresh-5')}',0)`)}
  -- RFC 7009: the refresh token revokes the connection, so the access token dies too.
  ${issue(h('third-'+person))}
  token:=${exchange(h('third-'+person),'access-6','refresh-6')};
  perform public.oauth_revoke('${h('refresh-6')}','${client}');
  if not exists(select 1 from public.agent_tokens where id=token and revoked_at is not null)then raise exception 'Revoke';end if;
- ${refused('refresh of a revoked connection',`public.oauth_rotate_refresh('${h('refresh-6')}','${client}',null,'${h('access-7')}','ss-7','${h('refresh-7')}')`)}
+ ${refused('refresh of a revoked connection',`public.oauth_rotate_refresh('${h('refresh-6')}','${client}',null,'${h('access-7')}','ss-7','${h('refresh-7')}',0)`)}
  -- An OAuth connection may log a meal (read_add) but agent_correct_meal refuses it.
  ${issue(h('fourth-'+person))}
  token:=${exchange(h('fourth-'+person),'access-8','refresh-8')};
@@ -61,7 +61,7 @@ test('codes are single use and short-lived, PKCE binds them, refresh rotates, re
  begin perform public.agent_log_meal('${other}',token,'Fixture','2000-01-01','UTC');raise exception 'Cross-person log allowed';exception when sqlstate '42501' then null;end;
  -- Revoking on the Agents page (owner sets revoked_at) also ends refresh.
  update public.agent_tokens set revoked_at=now() where id=token;
- ${refused('refresh after Agents-page revoke',`public.oauth_rotate_refresh('${h('refresh-8')}','${client}',null,'${h('access-9')}','ss-9','${h('refresh-9')}')`)}
+ ${refused('refresh after Agents-page revoke',`public.oauth_rotate_refresh('${h('refresh-8')}','${client}',null,'${h('access-9')}','ss-9','${h('refresh-9')}',0)`)}
  -- Approving again replaces the person's earlier connection to the same client.
  ${issue(h('fifth-'+person))}${issue(h('sixth-'+person))}
  token:=${exchange(h('fifth-'+person),'access-10','refresh-10')};
@@ -70,33 +70,48 @@ test('codes are single use and short-lived, PKCE binds them, refresh rotates, re
   then raise exception 'Re-approval did not replace the old connection';end if;
  -- Clients reach none of it.
  execute 'set local role authenticated';
- begin perform public.oauth_rotate_refresh('${h('refresh-8')}','${client}',null,'x','ssss','y');raise exception 'Client rotated';exception when insufficient_privilege then null;end;
+ begin perform public.oauth_rotate_refresh('${h('refresh-8')}','${client}',null,'x','ssss','y',0);raise exception 'Client rotated';exception when insufficient_privilege then null;end;
  begin perform 1 from public.oauth_codes;raise exception 'Client read codes';exception when insufficient_privilege then null;end;
  execute 'reset role';
  end $proof$;select 'oauth-db-pass';rollback;`;
  const output=execFileSync('psql',['-XqAt','--dbname',database,'-v','ON_ERROR_STOP=1'],{input:sql,encoding:'utf8',timeout:20000,maxBuffer:1e6});
  assert.match(output,/oauth-db-pass/);
 });
-// Two requests with the same refresh token at once (Perplexity 28c43b31): the one
-// that waited on the row lock must still be seen as a replay and revoke the
-// connection, not only be refused. Needs committed rows and two sessions.
-test('a concurrent replay of one refresh token revokes the connection',{skip:!local},async()=>{
+// The refresh grace window (planner 01:26Z): REFRESH_GRACE_SECONDS from the
+// service, both edges. A parallel retry inside it gets a fresh pair; a replay
+// of the token just replaced after it revokes, as does any older token.
+test('refresh grace window: a parallel retry rotates again; 29 s in is honoured, 31 s revokes',{skip:!local},async()=>{
  const {spawn}=await import('node:child_process');
- const person=randomUUID(),client='https://chatgpt.com/oauth/client.json',redirect='https://chatgpt.com/connector_platform_oauth_redirect',resource='http://127.0.0.1:3000/mcp';
+ const {REFRESH_GRACE_SECONDS}=await import('../src/lib/oauth/service.ts');assert.equal(REFRESH_GRACE_SECONDS,30);
+ const client='https://chatgpt.com/oauth/client.json',redirect='https://chatgpt.com/connector_platform_oauth_redirect',resource='http://127.0.0.1:3000/mcp';
  const psql=sql=>execFileSync('psql',['-XqAt','--dbname',database,'-v','ON_ERROR_STOP=1'],{input:sql,encoding:'utf8',timeout:20000});
  const later=sql=>new Promise((resolve,reject)=>{const child=spawn('psql',['-XqAt','--dbname',database,'-v','ON_ERROR_STOP=1']);let out='',err='';child.stdout.on('data',d=>out+=d);child.stderr.on('data',d=>err+=d);child.on('close',code=>code===0?resolve(out.trim()):reject(new Error(err)));child.stdin.end(sql);});
- const rotate=(access,refresh)=>`select coalesce(public.oauth_rotate_refresh('${h('c-refresh-1'+person)}','${client}',null,'${h(access+person)}','${access.slice(-4)}','${h(refresh+person)}')::text,'refused');`;
+ const people=[];
+ const connect=()=>{const person=randomUUID();people.push(person);return {person,token:psql(`insert into auth.users(id)values('${person}');
+ select public.oauth_issue_code('${person}','${h('g-code'+person)}','${client}','ChatGPT','${redirect}','${'c'.repeat(43)}','meals:read_add','${resource}');
+ select public.oauth_exchange_code('${h('g-code'+person)}','${client}','${redirect}','${'c'.repeat(43)}','${resource}','${h('g-access-1'+person)}','ss-1','${h('g-refresh-1'+person)}');`).split('\n').filter(Boolean).pop()};};
+ const rotate=(person,from,to)=>`select coalesce(public.oauth_rotate_refresh('${h(from+person)}','${client}',null,'${h('a-'+to+person)}','ss-x','${h(to+person)}',${REFRESH_GRACE_SECONDS})::text,'refused');`;
+ const revoked=token=>psql(`select revoked_at is not null from public.agent_tokens where id='${token}';`).trim()==='t';
  try{
-  const token=psql(`insert into auth.users(id)values('${person}');
- select public.oauth_issue_code('${person}','${h('c-code'+person)}','${client}','ChatGPT','${redirect}','${'c'.repeat(43)}','meals:read_add','${resource}');
- select public.oauth_exchange_code('${h('c-code'+person)}','${client}','${redirect}','${'c'.repeat(43)}','${resource}','${h('c-access-1'+person)}','ss-1','${h('c-refresh-1'+person)}');`).split('\n').filter(Boolean).pop();
-  assert.match(token,/^[0-9a-f-]{36}$/);
-  // The first rotation holds its row lock for a moment before committing.
-  const first=later(`begin;set local statement_timeout='10s';${rotate('c-access-2','c-refresh-2')}select pg_sleep(1.5);commit;`);
+  // 1. Two requests with the same token at once: the waiter gets a fresh pair.
+  const a=connect();assert.match(a.token,/^[0-9a-f-]{36}$/);
+  const first=later(`begin;set local statement_timeout='10s';${rotate(a.person,'g-refresh-1','g-refresh-2')}select pg_sleep(1.5);commit;`);
   await new Promise(resolve=>setTimeout(resolve,500));
-  const second=later(`set statement_timeout='10s';${rotate('c-access-3','c-refresh-3')}`);
-  const [won,lost]=await Promise.all([first,second]);
-  assert.equal(won.split('\n')[0],token,'the first rotation wins');assert.equal(lost,'refused');
-  assert.equal(psql(`select revoked_at is not null from public.agent_tokens where id='${token}';`).trim(),'t','the waiting replay revoked the connection');
- }finally{psql(`delete from auth.users where id='${person}';`);}
+  const second=later(`set statement_timeout='10s';${rotate(a.person,'g-refresh-1','g-refresh-3')}`);
+  const [won,retried]=await Promise.all([first,second]);
+  assert.equal(won.split('\n')[0],a.token);assert.equal(retried,a.token,'the parallel retry rotated again');
+  assert.equal(revoked(a.token),false,'still connected');
+  // ...and the newest refresh token is the one that works next.
+  assert.equal(psql(rotate(a.person,'g-refresh-3','g-refresh-4')).trim(),a.token);
+  // 2. Edges: the token just replaced, presented 29 s later, is honoured...
+  const b=connect();assert.equal(psql(rotate(b.person,'g-refresh-1','g-refresh-2')).trim(),b.token);
+  psql(`update public.oauth_refresh set rotated_at=now()-interval '29 seconds' where agent_token_id='${b.token}';`);
+  assert.equal(psql(rotate(b.person,'g-refresh-1','g-refresh-3')).trim(),b.token,'29 s: honoured');assert.equal(revoked(b.token),false);
+  // ...but one replaced two rotations ago is a replay even inside the window.
+  assert.equal(psql(rotate(b.person,'g-refresh-1','g-refresh-5')).trim(),'refused');assert.equal(revoked(b.token),true,'older token: revoked');
+  // 3. 31 s later the token just replaced is a replay and revokes.
+  const c=connect();assert.equal(psql(rotate(c.person,'g-refresh-1','g-refresh-2')).trim(),c.token);
+  psql(`update public.oauth_refresh set rotated_at=now()-interval '31 seconds' where agent_token_id='${c.token}';`);
+  assert.equal(psql(rotate(c.person,'g-refresh-1','g-refresh-3')).trim(),'refused','31 s: refused');assert.equal(revoked(c.token),true,'31 s: revoked');
+ }finally{if(people.length)psql(`delete from auth.users where id in(${people.map(p=>`'${p}'`).join(',')});`);}
 });
