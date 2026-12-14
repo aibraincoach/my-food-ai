@@ -8,8 +8,10 @@ export async function GET(request:Request){
   const url=new URL(request.url),approve=new URL(APPROVE_PATH,url).href;
   // An old waiting request must never be approved in place of a refused one.
   const refuse=(location:string)=>new Response(null,{status:303,headers:{...NO_STORE,Location:location,'Set-Cookie':clearedPendingCookie()}});
-  if(url.search.length>4096)return refuse(approve);
+  // Too long to wait in a cookie: refused before the client document is fetched.
+  const cookie=pendingCookie(url.searchParams.toString());
+  if(!cookie)return refuse(approve);
   const check=await checkAuthorizeRequest(url.searchParams);
   if(!check.ok)return refuse(check.redirect??approve);
-  return new Response(null,{status:303,headers:{...NO_STORE,Location:approve,'Set-Cookie':pendingCookie(url.searchParams.toString())}});
+  return new Response(null,{status:303,headers:{...NO_STORE,Location:approve,'Set-Cookie':cookie}});
 }

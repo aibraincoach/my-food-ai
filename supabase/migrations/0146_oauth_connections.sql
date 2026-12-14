@@ -72,6 +72,13 @@ create table public.oauth_refresh_spent(
  refresh_hash text primary key check(refresh_hash ~ '^[a-f0-9]{64}$'),
  agent_token_id uuid not null references public.agent_tokens(id) on delete cascade,
  expires_at timestamptz not null);
+-- Rotation prunes by connection, code issue prunes by expiry, and cascades
+-- follow the foreign keys: none of them scans a whole table.
+create index oauth_refresh_spent_token_idx on public.oauth_refresh_spent(agent_token_id);
+create index oauth_refresh_spent_expires_idx on public.oauth_refresh_spent(expires_at);
+create index oauth_codes_user_idx on public.oauth_codes(user_id);
+create index oauth_codes_token_idx on public.oauth_codes(agent_token_id) where agent_token_id is not null;
+create index oauth_codes_expires_idx on public.oauth_codes(expires_at);
 alter table public.oauth_refresh_spent enable row level security;
 alter table public.oauth_codes enable row level security;
 alter table public.oauth_refresh enable row level security;

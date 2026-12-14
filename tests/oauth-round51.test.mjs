@@ -150,12 +150,15 @@ test('an OAuth token row must be an oauth read_add row; a key row cannot pose as
   await assert.rejects(tokens.authenticateMcpBearer(key,1,store({id:'t',user_id:'u',revoked_at:null,mode:'read_add',access_kind:'oauth',expires_at:future})),e=>e.status===401);
 });
 
-test('the waiting request is a short, HttpOnly, Secure cookie scoped to /oauth and is read back whole',async()=>{
-  const {pendingCookie,readPending,clearedPendingCookie,PENDING_COOKIE}=await import('../src/lib/oauth/pending.ts');
-  const query=params().toString(),cookie=pendingCookie(query);
+// What the page and the decision actually read: Next's own cookie parser, which URI-decodes.
+const nextCookie=async(setCookie,name)=>{const {RequestCookies}=await import('next/dist/compiled/@edge-runtime/cookies/index.js');return new RequestCookies(new Headers({cookie:'other=1; '+setCookie.split(';')[0]+'; x=2'})).get(name)?.value;};
+test('the waiting request is a short, HttpOnly, Secure cookie scoped to /oauth and Next reads it back whole',async()=>{
+  const {pendingCookie,readPendingQuery,clearedPendingCookie,PENDING_COOKIE}=await import('../src/lib/oauth/pending.ts');
+  const query=params().toString()+'&extra='+encodeURIComponent('a&b=c:d%e'),cookie=pendingCookie(query);
   for(const flag of ['Path=/oauth','Max-Age=600','HttpOnly','Secure','SameSite=Lax'])assert.ok(cookie.includes(flag),flag);
-  assert.equal(readPending(`other=1; ${cookie.split(';')[0]}; x=2`).toString(),query);
-  assert.equal(readPending('other=1'),null);assert.equal(readPending(`${PENDING_COOKIE}=${'a'.repeat(5000)}`),null);
+  const read=readPendingQuery(await nextCookie(cookie,PENDING_COOKIE));
+  assert.equal(read.toString(),query);assert.equal(read.get('extra'),'a&b=c:d%e','an encoded & or = inside a value survives');
+  assert.equal(readPendingQuery(undefined),null);assert.equal(readPendingQuery('a'.repeat(5000)),null);
   assert.match(clearedPendingCookie(),/Max-Age=0/);
 });
 test('the decision re-checks the session, the guest rule and the request before any code is issued',async()=>{
@@ -240,4 +243,17 @@ test('client metadata: a transient failure is cached for seconds, a definitive o
     await assert.rejects(fetchOAuthClient(CLIENT,counted,ms,cache));
     assert.equal(calls,2,label+': retried at '+ms+' ms');
   }
+});
+test('the waiting request fits one browser cookie, or is refused (Perplexity dce084f0)',async()=>{
+  const {pendingCookie,readPendingQuery,PENDING_MAX,PENDING_COOKIE}=await import('../src/lib/oauth/pending.ts');
+  // The stored form is encoded once more, so '%' costs 3 bytes: a 4096-character
+  // search used to become a cookie the browser drops.
+  const grown=params().toString()+'&state='+'%3A'.repeat(1000);
+  assert.ok(grown.length<4096&&encodeURIComponent(grown).length>PENDING_MAX);
+  assert.equal(pendingCookie(grown),null,'too long once stored: refused, never a dropped cookie');
+  const base=params().toString()+'&state=';const fits=base+'s'.repeat(PENDING_MAX-encodeURIComponent(base).length);
+  const cookie=pendingCookie(fits);
+  assert.ok(cookie,'the longest that fits is kept');assert.equal(pendingCookie(fits+'s'),null);
+  assert.ok(new TextEncoder().encode(cookie).length<=4096,'whole Set-Cookie within 4096 bytes: '+cookie.length);
+  assert.equal(readPendingQuery(await nextCookie(cookie,PENDING_COOKIE)).toString(),fits);
 });

@@ -17,7 +17,7 @@ export function ApproveForm({words,children,approveLabel}:{words:ApproveWords;ch
   return <form action={action} className="flex flex-col gap-[14px]">
     {children}
     {result.state==='failed'?<p role="alert" className="text-comment text-accent-deep">{words.failed}</p>:null}
-    <Button type="submit" name="decision" value="approve" disabled={pending} aria-busy={pending||undefined}>{pending?OAUTH_MARKS.pending:approveLabel??words.approve}</Button>
+    <Button type="submit" name="decision" value="approve" disabled={pending} aria-busy={pending||undefined} aria-label={pending?approveLabel??words.approve:undefined}>{pending?OAUTH_MARKS.pending:approveLabel??words.approve}</Button>
     <Button type="submit" name="decision" value="deny" variant="secondary" disabled={pending}>{words.cancel}</Button>
   </form>;
 }

@@ -4,7 +4,7 @@ import {connection} from 'next/server';
 import {getTranslations} from 'next-intl/server';
 import {createClient} from '@/lib/supabase/server';
 import {checkAuthorizeRequest} from '@/lib/oauth/service';
-import {PENDING_COOKIE} from '@/lib/oauth/pending';
+import {PENDING_COOKIE,readPendingQuery} from '@/lib/oauth/pending';
 import {CHATGPT_HOME,CHATGPT_NAME,OAUTH_MARKS} from '@/lib/oauth/client';
 import {hasLiveConnection} from '@/lib/oauth/connection';
 import {withSharedReturn} from '@/lib/auth/shared-return';
@@ -20,8 +20,8 @@ function ClientBadge(){return <div className="flex justify-center"><span aria-hi
 export default async function ApprovePage(){
   await connection();
   const [t,ta,store]=await Promise.all([getTranslations('oauth'),getTranslations('agents'),cookies()]);
-  const raw=store.get(PENDING_COOKIE)?.value;
-  const check=raw&&raw.length<=4096?await checkAuthorizeRequest(new URLSearchParams(raw)):null;
+  const pending=readPendingQuery(store.get(PENDING_COOKIE)?.value);
+  const check=pending?await checkAuthorizeRequest(pending):null;
   const client=check?.ok?check.request.client.clientName:CHATGPT_NAME;
   const words:ApproveWords={approve:t('approve'),cancel:ta('cancel'),failed:t('failed'),approvedTitle:t('approvedTitle',{client}),revokeUnderAgents:t('revokeUnderAgents'),
     returnTo:t('returnTo',{client}),cancelledTitle:t('cancelledTitle'),cancelledBody:t('cancelledBody',{client}),backTo:t('backTo',{client}),
