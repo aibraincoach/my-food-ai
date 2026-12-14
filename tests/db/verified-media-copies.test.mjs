@@ -22,6 +22,8 @@ for(const avatar of [false,true])test('overwrite retirement preserves owner INSE
   update storage.objects set metadata='{"size":20}' where bucket_id='media' and name='${name}';get diagnostics n=row_count;
   if n<>0 then raise exception 'Owner overwrite is still allowed';end if;
   if (select metadata->>'size' from storage.objects where bucket_id='media' and name='${name}')<>'10' then raise exception 'Denied overwrite changed bytes metadata';end if;
+  insert into storage.objects(bucket_id,name,metadata)values('media','${name}.new','{"size":11}');
+  if not exists(select 1 from storage.objects where bucket_id='media' and name='${name}.new') then raise exception 'New path INSERT after overwrite refusal failed';end if;
   perform set_config('request.jwt.claims','{"sub":"${other}","role":"authenticated"}',true);
   if exists(select 1 from storage.objects where bucket_id='media' and name='${name}') then raise exception 'Other owner read object';end if;
   update storage.objects set metadata='{"size":30}' where bucket_id='media' and name='${name}';get diagnostics n=row_count;
