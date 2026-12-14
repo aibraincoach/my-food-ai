@@ -89,6 +89,17 @@ DB test. Apply 0160 only after the new serving deployment is live.
 
 After backfill, run the SHA-256 count command immediately before the R2 read
 switch. Check production photo access, then enable `MEDIA_WRITE_MODE=r2-only`.
+Record the start of the first verified production R2-only write interval,
+including an earlier attempt if it accepted writes. For count, retirement and
+disposal commands after cutover, set `MEDIA_R2_ONLY_SINCE` to that UTC timestamp.
+The gate checks canonical references independently of the Supabase listing:
+originals, feed images, cards, current outlines and the avatar variants the app
+serves. An R2-only reference without a backfill certificate passes only when
+R2 reports an image with nonzero length and a Last-Modified time at or after
+the recorded cutover. Missing references appear in the per-path report and
+fail the gate; lazy widths without a primary copy remain optional. This does
+not make an uncertified Supabase object eligible for retirement.
+
 First list deletion counts with:
 
 ```

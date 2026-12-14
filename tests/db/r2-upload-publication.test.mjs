@@ -56,3 +56,41 @@ test('reserve, upload and publish copies real draft bytes to R2 and retires Supa
   await owner.auth.signOut();if(prior===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=prior;if(priorRead===undefined)delete process.env.MEDIA_READ_MODE;else process.env.MEDIA_READ_MODE=priorRead;
  }
 });
+
+test('expired versioned draft cleanup finds staging under its prefix despite legacy job paths',{skip:process.env.TEST_R2_FLOW!=='1'},async()=>{
+ assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');
+ assert.ok(['localhost','127.0.0.1','[::1]'].includes(new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname));
+ const prior=process.env.MEDIA_WRITE_MODE,priorRead=process.env.MEDIA_READ_MODE;
+ process.env.MEDIA_WRITE_MODE='r2-only';process.env.MEDIA_READ_MODE='r2';
+ const admin=createAdminClient(),primary=serviceMediaStore(admin),id=randomUUID();
+ const owner=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+ const auth=await owner.auth.signInWithPassword({email:process.env.TEST_USER_EMAIL,password:process.env.TEST_USER_PASSWORD});
+ assert.equal(auth.error,null);
+ const user=auth.data.user.id;
+ let paths=[],jobId;
+ try{
+  const draft=await reserveUpload(admin,owner,user,{operationId:id,caption:'Abandoned versioned draft',eatenAt:new Date().toISOString(),shots:[{position:0,width:1,height:1}],location:null,notEatenPositions:[],saveAsMeal:false,renderZone:'UTC'},'en');
+  const upload=draft.uploads[0];paths=[upload.originalPath,upload.feedPath];
+  assert.ok(paths.every(path=>path.startsWith(`${user}/${id}/photos/`)));
+  const job=await admin.from('jobs').select('*').eq('kind','media_cleanup').eq('payload->>deleted_post_id',id).single();
+  assert.equal(job.error,null);jobId=job.data.id;
+  assert.ok(job.data.payload.paths.every(path=>!paths.includes(path)));
+  const bytes=new TextEncoder().encode('abandoned-versioned-draft-'+id);
+  for(const url of [upload.originalSignedUrl,upload.feedSignedUrl]){
+   const response=await fetch(url,{method:'PUT',headers:{'Content-Type':'image/jpeg'},body:bytes,signal:AbortSignal.timeout(15000)});
+   await response.arrayBuffer();assert.ok(response.ok);
+  }
+  for(const path of paths)assert.equal((await primary.download(path)).error,null);
+  await cleanupMedia(admin,job.data);
+  for(const path of paths)assert.equal((await primary.download(path)).error?.kind,'missing');
+  const removed=await admin.from('post_upload_drafts').select('id').eq('id',id).maybeSingle();
+  assert.equal(removed.error,null);assert.equal(removed.data,null);
+ }finally{
+  if(paths.length)await primary.remove(paths);
+  await admin.from('post_upload_drafts').delete().eq('id',id).eq('user_id',user);
+  if(jobId)await admin.from('jobs').delete().eq('id',jobId);
+  await owner.auth.signOut();
+  if(prior===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=prior;
+  if(priorRead===undefined)delete process.env.MEDIA_READ_MODE;else process.env.MEDIA_READ_MODE=priorRead;
+ }
+});

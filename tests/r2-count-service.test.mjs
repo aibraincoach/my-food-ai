@@ -42,3 +42,37 @@ test('uploaded live drafts stay primary-only while unuploaded reservations add n
  const f=fixture();f.input.draftPaths=[path];f.io.sourcePresent=async()=>true;f.io.head=()=>assert.fail('live staging must not require R2');
  const result=await reconcileR2(f.input,f.io);assert.equal(result.summary.primaryDrafts,1);assert.equal(result.summary.r2OnlyReady,true);
 });
+
+test('an R2-only canonical reference missing on R2 blocks the gate', async () => {
+ const native='owner/new/0.jpg';
+ const {summary,liveRows}=await run(f=>{
+  f.input.live={...f.input.live,canonicalPaths:[path,native]};
+  f.input.r2OnlySince='2026-12-14T12:00:00Z';
+  f.io.head=async p=>{
+   if(p===native)throw {status:404};
+   return {bytes:10,type:'image/jpeg'};
+  };
+ });
+ assert.equal(summary.liveReferencedOutsideInventory,1);
+ assert.equal(summary.liveUnverified,1);
+ assert.equal(summary.r2OnlyReady,false);
+ assert.equal(liveRows[0].path,native);
+});
+
+test('only a nonempty image created on R2 after cutover can replace a missing certificate', async () => {
+ const native='owner/new/card.png',cutover='2026-12-14T12:00:00Z';
+ for(const [head,ready] of [
+  [{bytes:12,type:'image/png',lastModified:'2026-12-14T13:00:00Z'},true],
+  [{bytes:12,type:'image/png',lastModified:'2026-12-14T11:00:00Z'},false],
+  [{bytes:0,type:'image/png',lastModified:'2026-12-14T13:00:00Z'},false],
+  [{bytes:12,type:'application/json',lastModified:'2026-12-14T13:00:00Z'},false],
+ ]){
+  const {summary}=await run(f=>{
+   f.input.live={...f.input.live,canonicalPaths:[path,native]};
+   f.input.r2OnlySince=cutover;
+   f.io.head=async p=>p===native?head:{bytes:10,type:'image/jpeg'};
+  });
+  assert.equal(summary.r2OnlyReady,ready);
+  assert.equal(summary.liveR2Only,Number(ready));
+ }
+});

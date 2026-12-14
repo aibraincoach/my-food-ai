@@ -24,6 +24,7 @@ export async function countR2Copies(inventoryFile,rest=[]) {
  const tabular=sql=>query(sql).split('\n').filter(Boolean).map(line=>line.split('\t'));
  const inventory=JSON.parse(readFileSync(inventoryFile,'utf8'));
  const live=JSON.parse(query(readFileSync(new URL('./r2-inventory.sql',import.meta.url),'utf8')));
+ if(!Array.isArray(live.canonicalPaths))throw Error('Live canonical reference snapshot is missing');
  const certificates=new Map(tabular('select path,bytes,sha256 from public.media_r2_copy').map(([path,bytes,sha256])=>[path,{bytes:Number(bytes),sha256}]));
  const journal=new Map();
  if(opt('--journal')&&existsSync(opt('--journal')))for(const line of readFileSync(opt('--journal'),'utf8').split('\n').filter(Boolean)){const item=JSON.parse(line);journal.set(item.path,item);}
@@ -34,7 +35,7 @@ export async function countR2Copies(inventoryFile,rest=[]) {
  const draftPaths=[];
  for(const [id,user,generation,positions] of drafts)for(const position of positions.split(',').filter(Boolean))for(const suffix of ['.jpg','.feed.jpg']){const path=`${user}/${id}/`+(generation?`photos/${generation}/`:'')+position+suffix;if(uploaded.has(path))draftPaths.push(path);}
  const io={
-  async head(path){try{const result=await s3.send(new HeadObjectCommand({Bucket,Key:path}),{abortSignal:AbortSignal.timeout(15000)});return{bytes:result.ContentLength,type:result.ContentType};}catch(error){throw{status:error?.$metadata?.httpStatusCode};}},
+  async head(path){try{const result=await s3.send(new HeadObjectCommand({Bucket,Key:path}),{abortSignal:AbortSignal.timeout(15000)});return{bytes:result.ContentLength,type:result.ContentType,lastModified:result.LastModified?.toISOString()};}catch(error){throw{status:error?.$metadata?.httpStatusCode};}},
   async hash(path,bytes){
    if(!Number.isSafeInteger(bytes)||bytes<1||bytes>20*1024*1024)throw Error('Unsupported hash size');
    const signal=AbortSignal.timeout(60000),result=await s3.send(new GetObjectCommand({Bucket,Key:path}),{abortSignal:signal}),hash=createHash('sha256');let size=0;
@@ -59,8 +60,9 @@ export async function countR2Copies(inventoryFile,rest=[]) {
   },
  };
  try{
-  const result=await reconcileR2({inventory,live,certificates,journal,draftPaths,hashAll:opt('--sha')==='all'},io);
-  const summary={checkedAt:new Date().toISOString(),inventoryFile,inventoryCapturedAt:inventory.snapshot.capturedAt,liveCapturedAt:live.capturedAt,liveDrafts:drafts.length,...result.summary};
+  const r2OnlySince=process.env.MEDIA_R2_ONLY_SINCE;
+  const result=await reconcileR2({inventory,live,certificates,journal,draftPaths,hashAll:opt('--sha')==='all',r2OnlySince},io);
+  const summary={checkedAt:new Date().toISOString(),inventoryFile,inventoryCapturedAt:inventory.snapshot.capturedAt,liveCapturedAt:live.capturedAt,liveDrafts:drafts.length,r2OnlySince,...result.summary};
   writeFileSync(join(out,'summary.json'),JSON.stringify(summary,null,1)+'\n',{mode:0o600});
   writeFileSync(join(out,'paths.private.json'),JSON.stringify({rows:result.rows,liveRows:result.liveRows}),{mode:0o600});
   console.log(JSON.stringify(summary,null,1));return summary;

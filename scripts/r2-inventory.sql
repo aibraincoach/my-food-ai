@@ -58,6 +58,17 @@ with meals as materialized (
   select path, array_agg(distinct family order by family) as families,
     (array_agg(class order by case class when 'live' then 1 when 'restorable' then 2 when 'draft' then 3 else 4 end, class))[1] as class
   from references_to_copy group by path
+), canonical_paths as (
+  select path from photo_paths where family in ('post_media','feed') and class <> 'expired_meal'
+  union
+  select i.mask_path from public.current_post_items i join meals p on p.id=i.post_id
+    where i.mask_path is not null and p.class <> 'expired_meal'
+  union
+  select p.id || '/avatar/' || p.avatar_media_id || '/' || v.size || '.webp'
+  from public.profiles p cross join lateral (
+    values (96), (case when p.avatar_large_px=384 and p.avatar_size_media_id=p.avatar_media_id then 384 else 256 end)
+  ) as v(size)
+  where p.avatar_media_id is not null
 ), objects as materialized (
   select id, name as path, metadata, created_at, updated_at,
     split_part(name, '/', 1) || '/' || split_part(name, '/', 2) as prefix
@@ -85,6 +96,7 @@ with meals as materialized (
 )
 select json_build_object(
   'capturedAt', transaction_timestamp(),
+  'canonicalPaths', coalesce((select json_agg(path order by path) from canonical_paths), '[]'::json),
   'overwritePolicies', coalesce((
     select json_agg(policyname order by policyname) from pg_policies
     where schemaname='storage' and tablename='objects' and cmd in ('UPDATE','ALL')
