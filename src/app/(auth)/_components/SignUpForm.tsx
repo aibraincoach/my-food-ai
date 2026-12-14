@@ -15,6 +15,10 @@ export default function SignUpForm({returnTo,accountLink,notices,busyLabel}:{ret
  const t=useTranslations('auth');
  const form=useRef<HTMLFormElement>(null);
  const [chooseHandle,setChooseHandle]=useState(false);
+ // The handle typed so far survives going back to fix the email.
+ const [handleDraft,setHandleDraft]=useState<string|null>(null);
+ // An error belongs to the attempt that produced it: hidden once the person moves between steps.
+ const [dismissed,setDismissed]=useState<SignUpState|null>(null);
  const [state,submit,pending]=useActionState(async(previous:SignUpState,data:FormData)=>{
   const next=await signUp(previous,data);
   if(next.error&&!next.handleError)setChooseHandle(false);
@@ -28,16 +32,20 @@ export default function SignUpForm({returnTo,accountLink,notices,busyLabel}:{ret
  },[chooseHandle]);
 
  function advance(){
-  if(form.current?.reportValidity())setChooseHandle(true);
+  if(form.current?.reportValidity()){setDismissed(state);setChooseHandle(true);}
+ }
+ function back(){
+  if(pending)return;
+  wentBack.current=true;setDismissed(state);setChooseHandle(false);
  }
 
  // Step 2 keeps a way back to fix the email (the reset pages' back row, reused).
  // Email, password and the agreement stay mounted, so they are kept.
  return <>
-  {chooseHandle?<AuthBackRow onClick={()=>{wentBack.current=true;setChooseHandle(false);}}>{t('createYourAccount')}</AuthBackRow>:null}
+  {chooseHandle?<AuthBackRow onClick={back}>{t('createYourAccount')}</AuthBackRow>:null}
   <AuthHeader title={t(chooseHandle?'chooseHandle':'createYourAccount')} align="start"/>
   <form ref={form} method="post" onKeyDown={event=>{
-   if(!chooseHandle&&event.key==='Enter'&&event.target instanceof HTMLInputElement){
+   if(!chooseHandle&&event.key==='Enter'&&!event.nativeEvent.isComposing&&event.target instanceof HTMLInputElement){
     event.preventDefault();
     advance();
    }
@@ -53,9 +61,9 @@ export default function SignUpForm({returnTo,accountLink,notices,busyLabel}:{ret
     <AuthField label={t('email')} name="email" type="email" required autoComplete="email" placeholder={t('emailPlaceholder')} defaultValue={state.email}/>
     <AuthField label={t('password')} name="password" type="password" required autoComplete="new-password" placeholder={t('password')}/>
    </div>
-   {chooseHandle?<AuthField label={t('handle')} name="handle" type="text" required autoComplete="nickname" maxLength={HANDLE_MAX_LENGTH} placeholder={t('handlePlaceholder')} defaultValue={state.handle} help={t('handleHelp')} error={state.handleError??undefined}/>:null}
+   {chooseHandle?<AuthField label={t('handle')} name="handle" type="text" required autoComplete="nickname" maxLength={HANDLE_MAX_LENGTH} placeholder={t('handlePlaceholder')} defaultValue={handleDraft??state.handle} onChange={event=>setHandleDraft(event.currentTarget.value)} help={t('handleHelp')} error={state.handleError??undefined}/>:null}
    <HCaptcha showNotice={false}/>
-   {state.error?<AuthErrorBanner>{state.error}</AuthErrorBanner>:null}
+   {state.error&&state!==dismissed?<AuthErrorBanner>{state.error}</AuthErrorBanner>:null}
    {chooseHandle?<ActionButton type="submit" busyLabel={busyLabel} pending={pending}>{t('createAccount')}</ActionButton>:<ActionButton busyLabel={busyLabel} onClick={advance}>{t('continue')}</ActionButton>}
   </form>
   {/* Step 2 creates the account: hCaptcha's notice and the agreement stay on both steps. */}

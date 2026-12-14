@@ -7,14 +7,17 @@ import ts from 'typescript';
 test('sign-up collects credentials before showing the separate handle step', () => {
   const source=readFileSync(new URL('../src/app/(auth)/_components/SignUpForm.tsx',import.meta.url),'utf8');
   const exports={};
-  let handleStep=false, requests=0;
+  class Input{}
+  let requests=0, cursor=0, actionState=null, pending=false;
+  const slots=[];
   const jsx=(type,props)=>({type,props});
   const modules={
     'react/jsx-runtime':{jsx,jsxs:jsx},
     react:{
-      useState:()=>[handleStep,value=>{handleStep=value;}],
+      useState:value=>{const i=cursor++;if(!(i in slots))slots[i]=value;return [slots[i],next=>{slots[i]=next;}];},
       useRef:()=>({current:{reportValidity:()=>true}}),useEffect(){},
-      useActionState:(_action,initial)=>[initial,()=>{requests++;},false],
+      useActionState:(_action,initial)=>[actionState??initial,()=>{requests++;},pending],
+      startTransition:run=>run(),
     },
     'next-intl':{useTranslations:()=>key=>key},
     '@/lib/auth/actions':{},'@/lib/auth/handle':{HANDLE_MAX_LENGTH:30},
@@ -23,9 +26,9 @@ test('sign-up collects credentials before showing the separate handle step', () 
   };
   vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{
     module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,
-  }}).outputText,{exports,require:name=>modules[name]});
+  }}).outputText,{exports,require:name=>modules[name],HTMLInputElement:Input});
   const nodes=node=>Array.isArray(node)?node.flatMap(nodes):node?.props?[node,...nodes(node.props.children)]:[];
-  const render=()=>nodes(exports.default({returnTo:'/people/alice',notices:{type:'notices',props:{}}}));
+  const render=()=>{cursor=0;return nodes(exports.default({returnTo:'/people/alice',notices:{type:'notices',props:{}}}));};
   const first=render();
   assert.equal(first.some(node=>node.type==='back'),false,'step 1 has no back row');
   assert.deepEqual(first.filter(node=>node.type==='field').map(node=>node.props.name),['email','password']);
@@ -50,6 +53,28 @@ test('sign-up collects credentials before showing the separate handle step', () 
   assert.notEqual(again.find(node=>node.type==='div').props.className,'hidden');
   assert.ok(again.some(node=>node.type==='notices'),'the agreement stays');
   assert.equal(again.some(node=>node.type==='back'),false);
+  const form=()=>render().find(node=>node.type==='form');
+  // Enter that confirms a Japanese IME candidate does not advance.
+  let prevented=0;const enter=composing=>({key:'Enter',nativeEvent:{isComposing:composing},target:new Input(),preventDefault(){prevented++;}});
+  form().props.onKeyDown(enter(true));
+  assert.equal(render().find(node=>node.type==='heading').props.title,'createYourAccount');
+  assert.equal(prevented,0);
+  form().props.onKeyDown(enter(false));
+  assert.equal(render().find(node=>node.type==='heading').props.title,'chooseHandle');
+  // A typed handle survives going back and returning.
+  render().find(node=>node.type==='field'&&node.props.name==='handle').props.onChange({currentTarget:{value:'sora'}});
+  render().find(node=>node.type==='back').props.onClick();
+  render().find(node=>node.type==='button').props.onClick();
+  assert.equal(render().find(node=>node.type==='field'&&node.props.name==='handle').props.defaultValue,'sora');
+  // While the account is being created, back does nothing.
+  pending=true;render().find(node=>node.type==='back').props.onClick();pending=false;
+  assert.equal(render().find(node=>node.type==='heading').props.title,'chooseHandle');
+  // A non-handle error shows on the step it returns to, and is gone after moving on.
+  render().find(node=>node.type==='back').props.onClick();
+  actionState={error:'Email in use',email:'a@b.c',handle:'sora',handleError:null};
+  assert.ok(render().some(node=>node.type==='alert'),'the error shows where it was returned');
+  render().find(node=>node.type==='button').props.onClick();
+  assert.equal(render().some(node=>node.type==='alert'),false,'an old error does not follow onto step 2');
 });
 
 test('step 2 creates the account, so the hCaptcha notice and joining agreement stay on both steps', () => {
