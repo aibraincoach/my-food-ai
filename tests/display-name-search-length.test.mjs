@@ -62,6 +62,8 @@ async function navigationQuery(q){
   if(name==='react/jsx-runtime')return{jsx,jsxs:jsx};if(name==='react')return{Suspense:'suspense'};
   if(name==='next-intl/server')return{getTranslations:async()=>key=>key};if(name==='next/navigation')return{redirect:()=>{throw Error('unexpected redirect');}};
   if(name==='@/lib/supabase/server')return{createClient:async()=>db};
+  if(name==='next/link')return{default:'link'};
+  if(name==='@/components/ui/Icon')return{Icon:'icon'};
   if(name==='@/components/social/PeopleSearch')return{default:'people-search'};
   if(name.startsWith('@/components/'))return{default:name};throw Error(name);
  }});

@@ -8,7 +8,6 @@ import {createClient} from '@/lib/supabase/server';
 import {redirect} from 'next/navigation';
 import Link from 'next/link';
 import {Icon} from '@/components/ui/Icon';
-import SearchTabs from '@/components/social/SearchTabs';
 import PeopleSearch from '@/components/social/PeopleSearch';
 import type {SocialConnection} from '@/components/social/SocialSettings';
 export default async function SearchPage({searchParams}:{searchParams:Promise<{post?:string;tab?:string;q?:string|string[]}>}){
@@ -18,5 +17,5 @@ export default async function SearchPage({searchParams}:{searchParams:Promise<{p
  return <DesktopWorkspace width={720} detail={post?<Suspense key={post} fallback={<PostOpenFrame id={post} desktopModal/>}><PostDetail id={post} desktopModal/></Suspense>:undefined}><main data-discover-search><header className="flex min-h-top-safe items-center gap-2 px-screen-x">
   <Link href="/discover" aria-label={t('backToDiscover')} className="flex size-tap items-center justify-center"><Icon name="back"/></Link>
   <h1 className="text-[22px] font-semibold tracking-[-0.4px]">{t('title')}</h1>
- </header><SearchTabs tab={tab==='people'?'people':'meals'} query={query}/>{body}</main></DesktopWorkspace>;
+ </header>{body}</main></DesktopWorkspace>;
 }
