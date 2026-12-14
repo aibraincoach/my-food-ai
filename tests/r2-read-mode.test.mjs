@@ -84,6 +84,8 @@ test('guard: serving call sites never read a Supabase store without withR2Reads'
     ['lib/admin/content.ts',/const store=await withR2Reads\(serviceMediaStore\(/],
     ['lib/media/store/read-server.ts',/const store = await withR2Reads\(serviceMediaStore\(db\)\);/],
   ])assert.match(src(f),re,f);
+  // Every read in stored-photo uses the wrapped store, the write-conflict re-read too (reviewer R1, e658b0df).
+  assert.doesNotMatch(src('lib/posts/stored-photo.ts'),/\bstore\.get\(/);
   // Only the wrapper decides; the old per-path selection and fallback are gone.
   assert.doesNotMatch(src('lib/media/store/read-server.ts'),/selectedMediaForRequest|chooseMediaStores/);
   assert.doesNotMatch(src('lib/agents/ops.ts'),/getPostCards?\([^)]*serviceMediaStore/);

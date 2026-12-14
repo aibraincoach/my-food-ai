@@ -77,7 +77,7 @@ export async function storedSharpPhoto(db: SupabaseClient, original: string, wid
     if (error) {
       // Concurrent first readers may both render; only one may create the object.
       // Serve the winner's bytes instead of replacing an immutable stored copy.
-      if (error.kind === 'exists'&&!isDualMediaWriteFailure(error)) {const persisted=await store.get(path,{maxBytes:MAX_ORIGINAL_PHOTO_BYTES,signal});if(persisted.error)throw persisted.error;const winner=await readStored(persisted.data);if(!winner.equals(output))throw Error('Immutable photo copy bytes differ');return winner;}
+      if (error.kind === 'exists'&&!isDualMediaWriteFailure(error)) {const persisted=await served.get(path,{maxBytes:MAX_ORIGINAL_PHOTO_BYTES,signal});if(persisted.error)throw persisted.error;const winner=await readStored(persisted.data);if(!winner.equals(output))throw Error('Immutable photo copy bytes differ');return winner;}
       throw error;
     }
     signal.throwIfAborted();

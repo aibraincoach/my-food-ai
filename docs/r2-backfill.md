@@ -55,7 +55,9 @@ JSON integers; a stringified bigint is refused instead of silently coerced.
 `MEDIA_READ_MODE` defaults to `supabase`. Set it to `r2` after backfill
 and deployment checks. The owner feed, public meal photos, social photos,
 share images and current avatar routes resolve their existing authorization
-before selecting a store. A certified path reads R2. An explicit R2 miss
-logs an error and retries Supabase once within the original byte and time
-bounds. Other R2 failures surface to the caller. An uncertified path reads
-Supabase while backfill is incomplete.
+before reading. In `r2` mode every serving read goes to R2 through one
+wrapper, `withR2Reads` (src/lib/media/store/read-server.ts), under the
+caller's own principal. There is no Supabase fallback: a missing R2 object is
+an error. So `r2` is set only after the backfill has copied and verified every
+inventoried path. Write-path reads of a fresh upload (photo loader, attach
+photo, label read) stay on Supabase until writes leave it (plan step 7).
