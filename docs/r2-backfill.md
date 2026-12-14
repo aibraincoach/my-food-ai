@@ -80,8 +80,9 @@ refused; `/api/health` reports the invalid media configuration with HTTP 503.
 
 ## Retire Supabase primary copies
 
-After the generation writers and R2 serving code are deployed, deploy the
-primary-retirement code and apply 0161. Read back `pg_policies`: neither
+After 0137a and the generation writers are live and the legacy-null draft
+count below is 0, apply 0161 first, then merge/deploy the retirement code, then
+activate its cron after the worker deployment is verified. Read back `pg_policies`: neither
 `media_owner_update` nor `media_avatar_update` may remain. Inventory and
 backfill start only after this read-back and the authenticated UPDATE-denial
 DB test. Apply 0160 only after the new serving deployment is live.
@@ -150,10 +151,10 @@ Other rows continue in the same sweep. After five failures a row is excluded
 from automatic selection and remains visible in r2_primary_staging_retry for
 operator repair/reconciliation; it is never silently discarded.
 
-Rollout0161 before merging/deploying1784: the versioned writers must already be
-live.0161 creates the retry table and functions and retires overwrite policies,
+Roll out 0161 before merging/deploying 1784: the versioned writers must already be
+live. 0161 creates the retry table and functions and retires overwrite policies,
 but deliberately starts no cron, so the old worker cannot receive a new payload.
-Keep dual writes/Supabase reads. After the1784 worker deployment is live, enable
+Keep dual writes/Supabase reads. After the 1784 worker deployment is live, enable
 its sweep with:
 
 ```sql
@@ -166,8 +167,8 @@ Retry-row clearing after a successful primary removal is best effort, without
 an inspector scan; a stale row cannot be selected because listing joins existing
 storage objects.
 
-Immediately before0161, verify0137a is applied and its versioned writers are live.
-Count live unpublished legacy reservations read-only; proceed only at0 (otherwise
+Immediately before 0161, verify 0137a is applied and its versioned writers are live.
+Count live unpublished legacy reservations read-only; proceed only at 0 (otherwise
 wait for expiry and count again), because their upsert retry still needs UPDATE:
 
 ```sql
@@ -186,3 +187,6 @@ necessary for an application rollback, stop backfill and retirement first,
 restore only the snapshotted policies and invalidate/recompute the copy gate
 before any future R2-only switch. R2-only write rollback still follows the
 restore-primary order above.
+
+Only integrity refusals consume staging retry attempts. Timeouts, aborts and
+R2/Supabase unavailability stop the sweep without incrementing attempts.

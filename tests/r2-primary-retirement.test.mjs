@@ -39,3 +39,9 @@ test('one damaged retry is recorded while a good unrelated path retires',async()
  const result=await sweepR2PrimaryBatch([bad,path],{...f.deps,failRetry:async(p,e)=>failures.push({path:p,error:e})});
  assert.deepEqual(result,{removed:1,failed:1});assert.equal(failures[0].path,bad);assert.match(failures[0].error,/not verified/);assert.ok(f.stored.has(bad));assert.equal(f.stored.has(path),false);
 });
+
+test('an R2 outage stops the sweep without consuming attempts',async()=>{
+ const f=fixture(),failures=[];f.deps.destination.get=async()=>({data:null,error:{kind:'failed',statusCode:'503'}});
+ const result=await sweepR2PrimaryBatch([path],{...f.deps,failRetry:async(...args)=>failures.push(args)});
+ assert.deepEqual(result,{removed:0,failed:0});assert.deepEqual(failures,[]);assert.equal(f.removes,0);
+});

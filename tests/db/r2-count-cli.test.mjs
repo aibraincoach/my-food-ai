@@ -15,6 +15,7 @@ import {configuredR2MediaStore} from '../../src/lib/media/store/write-server.ts'
 test('real count CLI passes balanced SQL certificates and rejects a newly referenced uncopied object',{skip:process.env.TEST_R2_FLOW!=='1'},async()=>{
  assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');
  assert.ok(['localhost','127.0.0.1','[::1]'].includes(new URL(process.env.SUPABASE_DB_URL).hostname));
+ assert.ok(['localhost','127.0.0.1','[::1]'].includes(new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname),'Primary storage must be disposable loopback before any write or cleanup');
  const blank=provisionBlankPhotoDatabase();
  const primary=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false}}).storage.from('media');
  const draft=randomUUID();
@@ -65,8 +66,8 @@ test('real count CLI passes balanced SQL certificates and rejects a newly refere
   const negative=run('negative');assert.equal(negative.status,1,negative.stderr+'\n'+negative.stdout);
   const refused=JSON.parse(negative.stdout);assert.equal(refused.liveReferencedOutsideInventory,1);assert.equal(refused.liveUnverified,1);assert.equal(refused.r2OnlyReady,false);
  }finally{
-  assert.equal((await primary.remove([draftPath])).error,null);
   if(r2){assert.equal((await r2.remove([path])).error,null);const left=await r2.list(user,{limit:1});assert.equal(left.error,null);assert.deepEqual(left.data.entries,[]);console.log(JSON.stringify({bucket:process.env.R2_BUCKET,testOnlyPrefix:user+'/',remainingAfterCleanup:0,proof:'real-count-cli'}));}
   blank.cleanup();
+  assert.equal((await primary.remove([draftPath])).error,null);
  }
 });

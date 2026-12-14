@@ -2,7 +2,8 @@ import 'server-only';
 import {createHash} from 'node:crypto';
 import type {MediaStore} from './types';
 import {mediaPathAllowed} from './types';
-import {verifyMediaObject} from './verify-object';
+import {verifyMediaObject,MediaObjectMismatch} from './verify-object';
+export class RetirementIntegrityError extends Error {}
 
 export type RetirementRow={path:string;version:string;size:string|null;mimetype:string|null;cacheControl:string|null;referenced:boolean;protected:boolean};
 export type RetirementRecord={path:string;state:'protected'|'uncertified'|'already-gone'|'retiring'|'removed'};
@@ -36,9 +37,9 @@ export async function retireR2PrimaryBatch(paths:readonly string[],deps:{
    const body=new Uint8Array(await source.data.arrayBuffer());
    if(body.byteLength!==bytes)throw Error('Primary retirement source size changed');
    const expected={bytes,sha256:createHash('sha256').update(body).digest('hex')};
-   if(certificate.bytes!==bytes||certificate.sha256!==expected.sha256)throw Error('Certified primary bytes changed');
+   if(certificate.bytes!==bytes||certificate.sha256!==expected.sha256)throw new RetirementIntegrityError('Certified primary bytes changed');
    const result=await verifyMediaObject(deps.destination,{owner:path.split('/')[0],path,bytes:expected.bytes,sha256:expected.sha256},'mirror',deps.signal);
-   if(result.error)throw Error('Certified R2 bytes are not verified');
+   if(result.error){if(result.error instanceof MediaObjectMismatch||result.error.kind==='missing')throw new RetirementIntegrityError('Certified R2 bytes are not verified');throw Error('R2 verification unavailable');}
   }
   selected.push(row);
  }
@@ -68,9 +69,10 @@ export async function sweepR2PrimaryBatch(paths:readonly string[],deps:Parameter
   if(deps.signal.aborted)break;
   try{
    const result=await retireR2PrimaryBatch([path],deps);
-   if(result.uncertified)throw Error('Staging certificate is missing');
+   if(result.uncertified)throw new RetirementIntegrityError('Staging certificate is missing');
    total.removed+=result.removed;
   }catch(error){
+   if(!(error instanceof RetirementIntegrityError))break;
    await deps.failRetry(path,error instanceof Error?error.message:'Staging retirement failed');total.failed++;
   }
  }
