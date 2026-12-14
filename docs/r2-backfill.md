@@ -261,3 +261,20 @@ within 24 hours and every candidate whose post has a queued/running job. Deferre
 objects remain intact for a later explicitly approved run; this does not weaken
 the reference checks. Execution rechecks production health every ten chunks and
 stops if R2-only reads/writes are no longer healthy.
+Existing R2 objects with equal SHA-256, size and content type can be certified
+when only Cache-Control differs, the R2 object existed before this attempt,
+and its Cache-Control is absent. Fresh writes losing the expected header and
+pre-existing objects with any unexpected present value still fail. The backfill reports `cacheControlDiffered`
+and journals `cache-control-differs`; it never rewrites the existing object.
+Content encoding/type or byte differences still refuse certification. Older dual
+writes could omit R2 cache metadata while Supabase defaulted to max-age=3600.
+Cards signed via the R2 read store inherit R2 response metadata, so an absent
+Cache-Control means no explicit one-hour browser-cache lifetime for that card;
+its PNG content and display are unchanged. New cards explicitly set 3600 seconds
+on both stores.
+
+A retry after a failed fresh write can see that object as pre-existing. The
+planner accepts certification if its bytes/type still match and only the cache
+header is absent. After copying, report all paths whose journal contains a failed
+entry followed by a `cache-control-differs` certification; do not silently erase
+the earlier failure.

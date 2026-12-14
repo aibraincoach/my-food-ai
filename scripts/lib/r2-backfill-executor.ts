@@ -80,7 +80,7 @@ export async function executeR2CopyBatch(entries:readonly CopyEntry[],options:{
  source:MediaStore;destination:MediaStore;catalog:CopyCatalog;
  fence(entry:CopyEntry,signal:AbortSignal):Promise<void>;
  record(outcome:CopyOutcome):Promise<void>;signal:AbortSignal;
-}):Promise<{complete:boolean;certified:number;remaining:string[];failure?:string}>{
+}):Promise<{complete:boolean;certified:number;remaining:string[];failure?:string;cacheControlDiffered?:number}>{
  refuse(options.source.principal.kind==='service'&&options.destination.principal.kind==='service','service-principals-required');
  refuse(entries.length<=BACKFILL_OBJECT_LIMIT,'batch-object-limit');
  let total=0;const paths=new Set<string>();
@@ -92,7 +92,7 @@ export async function executeR2CopyBatch(entries:readonly CopyEntry[],options:{
   refuse(typeof e.contentType==='string'&&/^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i.test(e.contentType)&&validMediaCacheControl(e.cacheControl),'unsupported-source-metadata');
   total+=e.bytes;refuse(total<=BACKFILL_BYTE_LIMIT,'batch-byte-limit');
  }
- const signal=AbortSignal.any([options.signal,AbortSignal.timeout(BACKFILL_ADMISSION_MS)]);let certified=0;
+ const signal=AbortSignal.any([options.signal,AbortSignal.timeout(BACKFILL_ADMISSION_MS)]);let certified=0,cacheControlDiffered=0;
  for(const entry of entries){
   try{
    signal.throwIfAborted();await options.record({path:entry.path,state:'started'});
@@ -100,6 +100,9 @@ export async function executeR2CopyBatch(entries:readonly CopyEntry[],options:{
    const prior=await options.catalog.read(entry.path,signal);
    if(prior&&!same(prior,entry))throw new BackfillRefusal('certificate-conflict');
    const bytes=await sourceBytes(options.source,entry,signal);signal.throwIfAborted();
+   const before=await options.destination.get(entry.path,{maxBytes:entry.bytes,signal});
+   if(before.error&&before.error.kind!=='missing')throw new BackfillRefusal('destination-preflight-unavailable');
+   const preExisting=!before.error;if(!before.error)await before.data.body?.cancel();
    // The exact source bytes are sent once; create-only reconciliation verifies
    // equal pre-existing bytes and rejects a different immutable winner.
    if(prior){
@@ -116,20 +119,23 @@ export async function executeR2CopyBatch(entries:readonly CopyEntry[],options:{
    }
    signal.throwIfAborted();const metadata=await options.destination.get(entry.path,{maxBytes:entry.bytes,signal});
    if(metadata.error)throw new BackfillRefusal('destination-metadata-unavailable');
-   const metadataMatches=metadata.data.headers.get('content-type')===entry.contentType&&metadata.data.headers.get('cache-control')===(entry.cacheControl===undefined?null:'max-age='+entry.cacheControl)&&!metadata.data.headers.get('content-encoding');
-   await metadata.data.body?.cancel();if(!metadataMatches)throw new BackfillRefusal('destination-metadata-conflict');
+   const metadataMatches=metadata.data.headers.get('content-type')===entry.contentType&&!metadata.data.headers.get('content-encoding');
+   const actualCache=metadata.data.headers.get('cache-control');
+   const cacheDiffers=actualCache!==(entry.cacheControl===undefined?null:'max-age='+entry.cacheControl);
+   const cacheAcceptable=!cacheDiffers||(preExisting&&actualCache===null);
+   await metadata.data.body?.cancel();if(!metadataMatches||!cacheAcceptable)throw new BackfillRefusal('destination-metadata-conflict');
    signal.throwIfAborted();await options.fence(entry,signal);signal.throwIfAborted();
    if(!prior)await options.catalog.insert({path:entry.path,sha256:entry.sha256,bytes:entry.bytes},signal);
    signal.throwIfAborted();const published=await options.catalog.read(entry.path,signal);
    if(!published||!same(published,entry))throw new BackfillRefusal('certificate-final-readback-mismatch');
-   signal.throwIfAborted();await options.record({path:entry.path,state:'certified'});certified++;
+   signal.throwIfAborted();await options.record({path:entry.path,state:'certified',...(cacheDiffers?{code:'cache-control-differs'}:{})});certified++;if(cacheDiffers)cacheControlDiffered++;
   }catch(error){
    const code=error instanceof BackfillRefusal?error.code:signal.aborted?'aborted':'operation-failed';
    // Failure to persist the journal itself rejects the operation. It cannot be
    // reported as a completed batch even if the last certificate committed.
    await options.record({path:entry.path,state:'failed',code});
-   return{complete:false,certified,remaining:entries.slice(certified).map(e=>e.path),failure:code};
+   return{complete:false,certified,remaining:entries.slice(certified).map(e=>e.path),failure:code,...(cacheControlDiffered?{cacheControlDiffered}:{})};
   }
  }
- return{complete:true,certified,remaining:[]};
+ return{complete:true,certified,remaining:[],...(cacheControlDiffered?{cacheControlDiffered}:{})};
 }
