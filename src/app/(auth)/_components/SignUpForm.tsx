@@ -7,7 +7,7 @@ import {HANDLE_MAX_LENGTH} from '@/lib/auth/handle';
 import HCaptcha from '@/components/HCaptcha';
 import {ActionButton} from '@/components/ui/ActionButton';
 import {AuthField} from './AuthField';
-import {AuthErrorBanner,AuthHeader} from './AuthPieces';
+import {AuthBackRow,AuthErrorBanner,AuthHeader} from './AuthPieces';
 
 const initial:SignUpState={error:null,email:'',handle:'',handleError:null};
 
@@ -21,15 +21,20 @@ export default function SignUpForm({returnTo,accountLink,notices,busyLabel}:{ret
   return next;
  },initial);
 
+ const wentBack=useRef(false);
  useEffect(()=>{
   if(chooseHandle)form.current?.querySelector<HTMLInputElement>('input[name="handle"]')?.focus();
+  else if(wentBack.current){wentBack.current=false;form.current?.querySelector<HTMLInputElement>('input[name="email"]')?.focus();}
  },[chooseHandle]);
 
  function advance(){
   if(form.current?.reportValidity())setChooseHandle(true);
  }
 
+ // Step 2 keeps a way back to fix the email (the reset pages' back row, reused).
+ // Email, password and the agreement stay mounted, so they are kept.
  return <>
+  {chooseHandle?<AuthBackRow onClick={()=>{wentBack.current=true;setChooseHandle(false);}}>{t('createYourAccount')}</AuthBackRow>:null}
   <AuthHeader title={t(chooseHandle?'chooseHandle':'createYourAccount')} align="start"/>
   <form ref={form} method="post" onKeyDown={event=>{
    if(!chooseHandle&&event.key==='Enter'&&event.target instanceof HTMLInputElement){

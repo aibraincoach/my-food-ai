@@ -19,14 +19,15 @@ test('sign-up collects credentials before showing the separate handle step', () 
     'next-intl':{useTranslations:()=>key=>key},
     '@/lib/auth/actions':{},'@/lib/auth/handle':{HANDLE_MAX_LENGTH:30},
     '@/components/HCaptcha':{default:'captcha'},'@/components/ui/ActionButton':{ActionButton:'button'},
-    './AuthField':{AuthField:'field'},'./AuthPieces':{AuthHeader:'heading',AuthErrorBanner:'alert'},
+    './AuthField':{AuthField:'field'},'./AuthPieces':{AuthHeader:'heading',AuthErrorBanner:'alert',AuthBackRow:'back'},
   };
   vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{
     module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,
   }}).outputText,{exports,require:name=>modules[name]});
   const nodes=node=>Array.isArray(node)?node.flatMap(nodes):node?.props?[node,...nodes(node.props.children)]:[];
-  const render=()=>nodes(exports.default({returnTo:'/people/alice'}));
+  const render=()=>nodes(exports.default({returnTo:'/people/alice',notices:{type:'notices',props:{}}}));
   const first=render();
+  assert.equal(first.some(node=>node.type==='back'),false,'step 1 has no back row');
   assert.deepEqual(first.filter(node=>node.type==='field').map(node=>node.props.name),['email','password']);
   assert.equal(first.find(node=>node.type==='heading').props.title,'createYourAccount');
   first.find(node=>node.type==='button').props.onClick();
@@ -37,6 +38,18 @@ test('sign-up collects credentials before showing the separate handle step', () 
   assert.equal(second.find(node=>node.type==='div').props.className,'hidden');
   assert.equal(second.find(node=>node.type==='input').props.value,'/people/alice');
   assert.equal(second.find(node=>node.type==='button').props.type,'submit');
+  // Step 2 has the reset pages' back row; it returns to step 1 with the email,
+  // password and agreement still there, and sends nothing.
+  const back=second.find(node=>node.type==='back');
+  assert.equal(back.props.children,'createYourAccount');
+  back.props.onClick();
+  const again=render();
+  assert.equal(requests,0);
+  assert.equal(again.find(node=>node.type==='heading').props.title,'createYourAccount');
+  assert.deepEqual(again.filter(node=>node.type==='field').map(node=>node.props.name),['email','password']);
+  assert.notEqual(again.find(node=>node.type==='div').props.className,'hidden');
+  assert.ok(again.some(node=>node.type==='notices'),'the agreement stays');
+  assert.equal(again.some(node=>node.type==='back'),false);
 });
 
 test('step 2 creates the account, so the hCaptcha notice and joining agreement stay on both steps', () => {
