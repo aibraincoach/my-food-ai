@@ -50,6 +50,9 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
   // Round 55: the tea panel picks a tea and a size, previews the caffeine, then posts.
   const [teaMl,setTeaMl]=useState<number|null>(null);
   const [teaPosting,setTeaPosting]=useState(false);
+  // Where the current error came from: a tea post shows it in the tea panel,
+  // anything else under the form that failed.
+  const [errorFromTea,setErrorFromTea]=useState(false);
   const hold = useRef<{timer: ReturnType<typeof setTimeout>; x: number; y: number} | null>(null);
   const held = useRef(false);
   const cancelHold = () => { if (hold.current) clearTimeout(hold.current.timer); hold.current = null; };
@@ -85,6 +88,10 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
     const timeout = window.setTimeout(() => setPosted(previous => previous.filter(row => row.expires > Date.now())), Math.max(0, Math.min(...posted.map(row => row.expires)) - Date.now()));
     return () => window.clearTimeout(timeout);
   }, [posted]);
+  const fail=(reason:unknown,fallback:string,fromTea=false)=>{
+    setError(reason instanceof CaptureFailureError ? captureFailureText(reason.failure,tf)! : reason instanceof DisplayError ? reason.message : fallback);
+    setErrorFromTea(fromTea);
+  };
   const close = () => { cancelHold(); setSizeTile(null); setOpen(false); onClose?.(); window.dispatchEvent(new Event("entry-closed")); };
   // Each tap is a separate request, including two taps before the first settles.
   const postTile = async (tile: number, ml = usualMl[tile]) => {
@@ -94,7 +101,7 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
       const choice=DRINK_TILES[tile],size=TILE_SIZES[tile].find(size=>size.ml===ml);
       await uploadManager.postDrink({tile,ml,...(choice.id==='tea-black'?{tea_id:teaId}:{}),eaten_at:new Date().toISOString(),time_zone:Intl.DateTimeFormat().resolvedOptions().timeZone},(choice.id==='tea-black'?TEA_REFERENCES[teaId].name:choice.name)+', '+(size?.word??choice.size)+' · '+ml+' ml');
       close();
-    } catch (reason) { setError(reason instanceof CaptureFailureError ? captureFailureText(reason.failure,tf)! : reason instanceof DisplayError ? reason.message : t('drinkSaveFailed')); }
+    } catch (reason) { fail(reason,t('drinkSaveFailed'),tile===TEA_TILE); }
   };
   const chosenTeaMl=teaMl??usualMl[TEA_TILE];
   // One post at a time from the tea panel; a failure keeps the chosen tea and size.
@@ -113,7 +120,7 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
     try {
       await uploadManager.postCaption(caption.trim(),new Date().toISOString());
       setCaption(""); close();
-    } catch (reason) { setError(reason instanceof CaptureFailureError ? captureFailureText(reason.failure,tf)! : reason instanceof DisplayError ? reason.message : t('drinkSaveFailed')); }
+    } catch (reason) { fail(reason,t('drinkSaveFailed')); }
     finally { captionPending.current = false; setBusy(false); }
   };
   const undo = async (id: string) => {
@@ -124,7 +131,7 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
       if (!response.ok) throw new DisplayError(t('drinkRemoveFailed'));
       window.dispatchEvent(new CustomEvent("post-deleted", { detail: { id } }));
       setPosted(previous => previous.filter(row => row.id !== id));
-    } catch (reason) { setError(reason instanceof CaptureFailureError ? captureFailureText(reason.failure,tf)! : reason instanceof DisplayError ? reason.message : t('drinkRemoveFailed')); }
+    } catch (reason) { fail(reason,t('drinkRemoveFailed')); }
     finally { setUndoing(null); }
   };
   const {ml,caffeine,alcohol,alcoholKnown,alcoholUnavailable,caffeineUnknown}=intakeDaySummary(rows);
@@ -170,7 +177,7 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
       </div>
       <p className="text-detail tabular-nums" aria-live="polite">{tc('caffeineDetail',{amount:formatNumber(locale,Math.round(teaCaffeine(teaId,chosenTeaMl)),{useGrouping:false})})}</p>
       <p className="text-[12px] text-muted">{tc('sourceLead',{sources:tc('sourceUsda')})}</p>
-      {error && <p role="alert" className="text-detail text-muted">{error}</p>}
+      {error && errorFromTea && <p role="alert" className="text-detail text-muted">{error}</p>}
       <Button type="button" disabled={busy||teaPosting||voice.active} aria-busy={teaPosting||undefined} aria-label={teaPosting?t('posting'):undefined} onClick={()=>{void postTea();}}>{teaPosting?TEA_POSTING_MARK:t('postDrink')}</Button>
     </div>}
     <p className="-mt-1 text-[12px] text-muted">{t('drinkTapHint')}</p>
@@ -180,7 +187,7 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
       </div>
       {caption.trim() && <Button type="submit" disabled={busy||voice.active}>{busy ? t('posting') : t('postDrink')}</Button>}
     </form>
-    {error && sizeTile !== TEA_TILE && <p role="alert" className="text-detail text-muted">{error}</p>}
+    {error && !(sizeTile === TEA_TILE && errorFromTea) && <p role="alert" className="text-detail text-muted">{error}</p>}
   </div>;
   return <>{embedded ? content : <Sheet hideClose open={open} onClose={close} label={t('drinkTitle')}>{content}</Sheet>}
     {posted.length > 0 && <div className="fixed inset-x-inset bottom-[100px] z-[80] mx-auto flex max-w-phone flex-col gap-2">{posted.map(row => <div key={row.id} role="status" className="flex items-center justify-between gap-4 rounded-field bg-text px-4 py-3 text-detail text-surface shadow-lg">
