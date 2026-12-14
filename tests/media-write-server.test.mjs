@@ -84,7 +84,7 @@ test('successful staging retirement clears its exact retry records',async()=>{
  await f.retirePrimaryCopies({},['alice/stage/0.jpg']);assert.deepEqual(f.calls,[['clear-staging','alice/stage/0.jpg']]);
 });
 
-test('a failed best-effort clear after successful removal resolves even for more than25 paths',async()=>{
+test('a failed best-effort clear after successful removal resolves even for more than 25 paths',async()=>{
  const f=factory({...settings,MEDIA_WRITE_MODE:'r2-only',MEDIA_READ_MODE:'r2'},false,{},false,true);f.primary.remove=async()=>({error:null});
  const paths=Array.from({length:30},(_,i)=>`alice/stage/${i}.jpg`);await f.retirePrimaryCopies({},paths);
  assert.equal(f.calls[0][0],'clear-staging');assert.equal(f.calls[0].length,31);

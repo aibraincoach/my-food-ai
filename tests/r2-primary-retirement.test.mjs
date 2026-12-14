@@ -57,3 +57,10 @@ test('a null-size poison row consumes one attempt while a good row retires',asyn
  const result=await sweepR2PrimaryBatch([bad,path],{...f.deps,failRetry:async(p,error)=>failures.push({path:p,error})});
  assert.deepEqual(result,{removed:1,failed:1});assert.equal(failures[0].path,bad);assert.match(failures[0].error,/Unsupported/);assert.ok(f.stored.has(bad));assert.equal(f.stored.has(path),false);
 });
+
+for(const kind of ['missing','failed'])test('source '+kind+' is '+(kind==='missing'?'per-path integrity':'a transient batch stop'),async()=>{
+ const f=fixture(),bad='owner/post/unreadable.jpg',failures=[];f.stored.set(bad,{...f.stored.get(path),path:bad});
+ const get=f.deps.source.get;f.deps.source.get=async p=>p===bad?{data:null,error:{kind}}:get(p);
+ const result=await sweepR2PrimaryBatch([bad,path],{...f.deps,failRetry:async(p,e)=>failures.push({path:p,error:e})});
+ assert.equal(result.removed,kind==='missing'?1:0);assert.equal(failures.length,kind==='missing'?1:0);assert.ok(f.stored.has(bad));
+});

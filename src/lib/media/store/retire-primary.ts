@@ -33,7 +33,7 @@ export async function retireR2PrimaryBatch(paths:readonly string[],deps:{
    const bytes=row.size!==null&&/^\d+$/.test(row.size)?Number(row.size):NaN;
    if(!Number.isSafeInteger(bytes)||bytes<1||bytes>20*1024*1024)throw new RetirementIntegrityError('Unsupported retirement source size');
    const source=await deps.source.get(path,{maxBytes:bytes,signal:deps.signal});
-   if(source.error)throw Error('Primary retirement source is unreadable');
+   if(source.error){if(source.error.kind==='missing')throw new RetirementIntegrityError('Primary retirement source is missing');throw Error('Primary retirement source is unreadable');}
    const body=new Uint8Array(await source.data.arrayBuffer());
    if(body.byteLength!==bytes)throw new RetirementIntegrityError('Primary retirement source size changed');
    const expected={bytes,sha256:createHash('sha256').update(body).digest('hex')};
