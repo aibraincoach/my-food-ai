@@ -1,3 +1,5 @@
+// No 'server-only' import: the Edge middleware loads this module, and that
+// guard is for the Node server graph. It holds no secrets.
 import {NextResponse,type NextRequest} from 'next/server';
 import {attributionActiveNavigation, attributionDocumentNavigation} from './attribution-navigation';
 import {

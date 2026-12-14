@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import ts from 'typescript';import{NextRequest,NextResponse}from'next/server.js';
 import * as navigation from '../src/lib/sharing/attribution-navigation.ts';
-import * as verified from '../src/lib/auth/confirmed-account.ts';
+import * as confirmedAccount from '../src/lib/auth/confirmed-account.ts';
 import*as core from'../src/lib/sharing/attribution.ts';import*as cancellation from'../src/lib/cancellation.ts';
 const viewer='15580000-0000-4000-8000-000000000001',other='15580000-0000-4000-8000-000000000002',secret='AbCdEfGhJkMnPqRsTuVwXy',hash='a'.repeat(64);
 const compiled=new Map();function load(file,deps){const exports={};let code=compiled.get(file);if(!code){code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;compiled.set(file,code);}vm.runInNewContext(code,{exports,process:{env:{}},crypto:globalThis.crypto,TextEncoder,btoa,URL,Response,require:n=>{assert.ok(n in deps,'Unexpected dependency '+n);return deps[n]}});return exports;}
@@ -14,7 +14,7 @@ function nodeLanding({user=null,outcome='captured',calls=[],applied=[],applyErro
   'next/server':{NextResponse},
   '@supabase/ssr':{createServerClient:()=>({auth:{getUser:getUser??(async()=>({data:{user},error:null}))}})},
   '@/lib/auth/session-cookies':{sessionCookieBridge:()=>({apply:response=>{applied.push(true);if(applyError)throw Error('cookie write');response.cookies.set('sb-test-auth-token.0','refreshed');return response;},cookies:{}})},
-  '@/lib/auth/confirmed-account':verified,
+  '@/lib/auth/confirmed-account':confirmedAccount,
   '@/lib/cancellation':cancellation,'@/lib/supabase/cancellable-fetch':{},
   '@/lib/sharing/attribution-navigation':navigation,'@/lib/sharing/attribution':core,
   '@/lib/sharing/attribution-server':{captureAttribution:capture??(async(id,digest,signal)=>{
@@ -113,9 +113,9 @@ test('a target too long for the capture hop goes straight to the clean address, 
 const verifiedViewer={id:viewer,is_anonymous:false,email_confirmed_at:'2026-12-01T00:00:00Z'};
 const hop=fixture=>fixture.GET(new NextRequest(nodeUrl,{headers:{...active,cookie:session+'; '+pendingCookie}}));
 test('one confirmed-account rule: not anonymous and email confirmed (planner item 3)',()=>{
- assert.equal(verified.isConfirmedAccount(verifiedViewer),true);
+ assert.equal(confirmedAccount.isConfirmedAccount(verifiedViewer),true);
  for(const user of [null,undefined,{...verifiedViewer,is_anonymous:true},{...verifiedViewer,is_anonymous:undefined},{...verifiedViewer,email_confirmed_at:null},{...verifiedViewer,email_confirmed_at:undefined}])
-  assert.equal(verified.isConfirmedAccount(user),false,JSON.stringify(user));
+  assert.equal(confirmedAccount.isConfirmedAccount(user),false,JSON.stringify(user));
  for(const file of ['src/lib/auth/join-actions.ts','src/lib/auth/anonymous-join.ts','src/app/api/share-attribution/land/route.ts']){
   const source=fs.readFileSync(file,'utf8');
   assert.match(source,/isConfirmedAccount\(/,file+' uses the shared rule');
