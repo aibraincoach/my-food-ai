@@ -117,6 +117,24 @@ test('the signed-out front page still selects and projects public meals after th
   +check(`(select like_count=1 and not liked_by_me from public.read_meal_engagement(array['${posts.everyone}'::uuid]))`,'Signed-out card count or viewer flag was wrong'));
 });
 
+test('the guest engagement batch accepts a full profile page and its pagination lookahead',()=>{
+ const {owner,posts,sql}=mealFixture(),guest=randomUUID();
+ const ids=Array.from({length:21},()=>randomUUID());
+ const batch=`array[${ids.map(id=>`'${id}'`).join(',')}]::uuid[]`;
+ run(sql+`insert into auth.users(id,is_anonymous) values ('${guest}',true);
+   insert into public.posts(id,user_id,caption,visibility,status) values
+   ${ids.map(id=>`('${id}','${owner}','Public card','everyone','ready')`).join(',')};`
+  +actor(guest)
+  +check('public.joined_uid() is null','Guest fixture unexpectedly joined')
+  +check(`(select count(*) from public.read_meal_engagement(${batch}))=21`,'Guest lost engagement on a full profile page')
+  +`do $$begin
+   begin
+    perform public.read_meal_engagement(${batch}||'${posts.everyone}'::uuid);
+    raise exception 'Guest batch exceeded the page bound';
+   exception when invalid_parameter_value then null;end;
+  end$$;`);
+});
+
 test('raw likes are visible only to the liker and other viewers use the aggregate count',()=>{
  const {owner,follower,stranger,posts,sql}=mealFixture(),post=posts.everyone;
  run(sql+actor(follower)+`select public.set_meal_like('${post}',true);`

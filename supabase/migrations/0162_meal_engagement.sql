@@ -142,8 +142,9 @@ returns table(post_id uuid,like_count bigint,comment_count bigint,liked_by_me bo
 language plpgsql stable security definer set search_path=public,pg_temp as $$
 declare actor uuid:=public.joined_uid();
 begin
+ -- A profile page includes one lookahead card for pagination.
  if p_post_ids is null or cardinality(p_post_ids)>50 or array_position(p_post_ids,null) is not null
-    or (actor is null and cardinality(p_post_ids)>20) then
+    or (actor is null and cardinality(p_post_ids)>21) then
   raise exception 'Invalid meal page' using errcode='22023';
  end if;
  return query with visible as materialized (
