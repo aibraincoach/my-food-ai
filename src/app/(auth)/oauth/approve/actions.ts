@@ -23,5 +23,9 @@ export async function decide(_previous:DecisionState,form:FormData):Promise<Deci
     const to=await approveAuthorization(user.id,check.request);
     store.delete({name:PENDING_COOKIE,path:'/oauth'});
     return {state:'approved',to};
-  }catch{return {state:'failed'};}
+  }catch(error){
+    // A fixed line and the code only: the error may carry the request.
+    console.error('OAuth approval failed:',(error as {code?:unknown})?.code??'request_failure');
+    return {state:'failed'};
+  }
 }

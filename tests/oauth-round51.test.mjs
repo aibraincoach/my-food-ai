@@ -257,3 +257,11 @@ test('the waiting request fits one browser cookie, or is refused (Perplexity dce
   assert.ok(new TextEncoder().encode(cookie).length<=4096,'whole Set-Cookie within 4096 bytes: '+cookie.length);
   assert.equal(readPendingQuery(await nextCookie(cookie,PENDING_COOKIE)).toString(),fits);
 });
+test('a failed approval or connection check is logged by code only, never swallowed (Perplexity 3219727f)',async()=>{
+  const {readFileSync}=await import('node:fs');
+  for(const [file,line] of [['actions.ts',"console.error('OAuth approval failed:'"],['page.tsx',"console.error('OAuth connection check failed:'"]]){
+    const source=readFileSync(new URL('../src/app/(auth)/oauth/approve/'+file,import.meta.url),'utf8');
+    assert.ok(source.includes(line),file);assert.doesNotMatch(source,/catch\{return|\.catch\(\(\)=>/,file+': no silent catch');
+    assert.doesNotMatch(source,/console\.error\([^)]*,\s*error\s*\)/,file+': never the error object');
+  }
+});
