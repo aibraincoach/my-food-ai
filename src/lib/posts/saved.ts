@@ -33,7 +33,7 @@ export async function listSaved(db:SupabaseClient,userId:string,cursor?:Collecti
  const firstMedia=new Map<string,{id:string;post_id:string;storage_path:string;kind:string;photo_secret?:string|null}>();
  if(ids.length){
   let media:{id:string;post_id:string;storage_path:string;kind:string;photo_secret?:string|null}[];
-  try{media=await pagedRows((from,to)=>db.from('post_media').select('id,post_id,storage_path,kind,photo_secret').in('post_id',ids).eq('kind','photo').order('position').order('id').range(from,to));}
+  try{media=await pagedRows((after,limit)=>{const page=db.from('post_media').select('id,post_id,storage_path,kind,photo_secret,position').in('post_id',ids).eq('kind','photo').order('position').order('id').limit(limit);return after?page.or(after):page;});}
   catch{throw new CaptureFailureError({code:"route_31241db47d6f"});}
   for(const entry of media??[])if(!firstMedia.has(entry.post_id))firstMedia.set(entry.post_id,entry);
  }

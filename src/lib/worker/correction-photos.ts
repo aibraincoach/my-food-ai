@@ -8,8 +8,8 @@ export function namedPhotoNumbers(texts:readonly string[]):number[]{
  texts.forEach((text,index)=>{for(const pattern of PATTERNS)for(const match of text.matchAll(pattern))found.push({at:index*1e6+(match.index??0),value:Number(match[1])});});
  return [...new Set(found.sort((a,b)=>a.at-b.at).map(entry=>entry.value).filter(value=>value>=1&&value<=MEAL_ATTACHMENT_PHOTO_LIMIT))];
 }
-/** Planner Dec 13 21:52Z: keep the bound, choose which photos. Photos the
- * correction names by number go first, then the rest in meal order. */
+/** The bound stays; this chooses which photos fill it. Photos the correction
+ * names by number go first, then the rest in meal order. */
 export function chooseCorrectionPhotos<T extends {position:number;eligible:boolean}>(photos:readonly T[],texts:readonly string[],limit:number):T[]{
  const ordered=[...photos].sort((a,b)=>a.position-b.position);
  const named=namedPhotoNumbers(texts).map(number=>ordered[number-1]).filter((photo):photo is T=>Boolean(photo?.eligible));

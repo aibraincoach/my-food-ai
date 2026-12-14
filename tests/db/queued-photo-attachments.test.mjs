@@ -559,3 +559,76 @@ test('a completed photo batch survives terminal question custody and its owner r
    end $proof$;
  `);
 });
+
+test('the attachment photo fence fails closed without a job or an attachment cutoff', () => {
+  const {posts, sql} = fixture();
+  const meal = posts.processing;
+  const out = run(`
+    ${sql}
+    with jobs as (
+      insert into public.jobs(post_id,kind,status,priority,payload) values
+        ('${meal}','correct','running',100,jsonb_build_object('attachment_position',1)),
+        ('${meal}','correct','running',100,jsonb_build_object('attachment_position',1,'photo_cutoff_at','2026-12-13T10:00:00Z')),
+        ('${meal}','correct','running',100,'{}'::jsonb)
+      returning id,payload)
+    select string_agg(format('%s:%s:%s',
+      case when payload ? 'photo_cutoff_at' then 'cut' when payload ? 'attachment_position' then 'nocut' else 'old' end,
+      public.photo_in_attachment_job(id,'2026-12-13T09:00:00Z'),
+      public.photo_in_attachment_job(id,'2026-12-13T11:00:00Z')),',' order by payload::text)
+    from jobs
+    union all select public.photo_in_attachment_job('${'0'.repeat(8)}-0000-4000-8000-000000000000',now())::text
+    union all select public.photo_in_attachment_job('${'0'.repeat(8)}-0000-4000-8000-000000000000',null)::text;
+  `);
+  const [jobs, missing, undated] = out.trim().split('\n').map(line => line.trim()).filter(Boolean).slice(-3);
+  assert.deepEqual(jobs.split(',').sort(), ['cut:true:false', 'nocut:false:false', 'old:true:true']);
+  assert.equal(missing, 'false', 'a missing job sees no dated photo');
+  assert.equal(undated, 'true', 'an undated photo is always in scope');
+});
+
+// A meal whose latest applied correction asked about photo 1, with photo 2 attached after it.
+const photoQuestionSetup = (owner, meal, attachmentStatus) => `
+  insert into public.post_media(id,post_id,storage_path,kind,position) values
+    ('${meal.slice(0, 24)}000000000001','${meal}','${owner}/${meal}/0.jpg','photo',0),
+    ('${meal.slice(0, 24)}000000000002','${meal}','${owner}/${meal}/1.jpg','photo',1);
+  insert into public.jobs(post_id,kind,status,priority,payload,created_at,finished_at) values
+    ('${meal}','correct','finished',100,jsonb_build_object('correction_applied',true,'correction_sequence',1,
+      'needs_input_question',true,'question_photo_ids',jsonb_build_array('${meal.slice(0, 24)}000000000001'),
+      'correction_pending_ids','[]'::jsonb),now()-interval '2 minutes',now()-interval '2 minutes');
+  insert into public.jobs(post_id,kind,status,priority,payload,created_at) values
+    ('${meal}','correct','${attachmentStatus}',100,jsonb_build_object('attachment_photo_id','${meal.slice(0, 24)}000000000002',
+      'attachment_position',1,'added_media_id','${meal.slice(0, 24)}000000000002','photo_added',true),now()-interval '1 minute');
+  select public.append_post_comment('${meal}','${owner}','yes, that is the same bowl');
+`;
+
+test('a reply to an open photo question gets its own job, claimed ahead of a queued attachment', () => {
+  const {owner, posts, sql} = fixture();
+  const meal = posts.processing;
+  run(`
+    ${sql}
+    ${photoQuestionSetup(owner, meal, 'queued')}
+    do $proof$
+    declare job public.jobs;
+    begin
+      if not public.photo_question_open('${meal}') then raise exception 'Expected an open photo question'; end if;
+      if not exists(select 1 from public.jobs where post_id='${meal}' and kind='correct' and status='queued'
+        and not(payload ? 'attachment_position')) then raise exception 'Reply job missing beside the queued attachment'; end if;
+      update public.jobs set status='finished' where status='queued' and post_id is distinct from '${meal}';
+      job := public.claim_post_job(clock_timestamp(),true);
+      if job.post_id is distinct from '${meal}'::uuid or job.payload ? 'attachment_position' then
+        raise exception 'Expected the reply job first, got %', job.payload; end if;
+    end $proof$;
+  `);
+});
+
+test('a reply that arrives while an attachment runs still gets its own job', () => {
+  const {owner, posts, sql} = fixture();
+  const meal = posts.processing;
+  run(`
+    ${sql}
+    ${photoQuestionSetup(owner, meal, 'running')}
+    do $proof$ begin
+      if not exists(select 1 from public.jobs where post_id='${meal}' and kind='correct' and status='queued'
+        and not(payload ? 'attachment_position')) then raise exception 'Reply job missing beside the running attachment'; end if;
+    end $proof$;
+  `);
+});

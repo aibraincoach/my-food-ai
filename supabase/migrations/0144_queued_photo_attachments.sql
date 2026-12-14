@@ -73,9 +73,20 @@ begin
  return photo;
 end $$;
 
+-- True while the meal's latest applied correction is a question about specific
+-- photos: a reply to it is read with those photos, ahead of queued attachments.
+create function public.photo_question_open(p_post_id uuid) returns boolean
+language sql stable security definer set search_path=public,pg_temp as $$
+  select coalesce((select payload->>'needs_input_question'='true'
+      and jsonb_array_length(coalesce(payload->'question_photo_ids','[]'::jsonb))>0
+    from public.jobs where post_id=p_post_id and kind='correct' and payload->>'correction_applied'='true'
+    order by (payload->>'correction_sequence')::bigint desc,finished_at desc nulls last limit 1),false)
+$$;
+revoke all on function public.photo_question_open(uuid) from public,anon,authenticated;
+
 create or replace function public.claim_post_job(p_now timestamptz,p_owned boolean) returns public.jobs
 language plpgsql security definer set search_path=public,pg_temp as $$
-declare candidate public.jobs; skipped uuid[]:=array[]::uuid[]; post_found uuid; photo_cutoff timestamptz;
+declare candidate public.jobs; skipped uuid[]:=array[]::uuid[]; post_found uuid; photo_cutoff timestamptz; reply_first boolean;
 begin
  loop
   select * into candidate from public.jobs j where j.status='queued' and j.run_after<=p_now and not(j.id=any(skipped))
@@ -95,11 +106,22 @@ begin
    if exists(select 1 from public.jobs where post_id=candidate.post_id and status='running' and kind in ('analyze','correct','recompute','remainder','card_backfill','test_noop','test_throw')) then
     skipped:=array_append(skipped,candidate.id);continue;end if;
    if candidate.kind in ('analyze','correct','recompute','remainder') then
-    -- A delayed earlier attachment retains its place in this meal's queue.
+    -- A delayed earlier attachment retains its place in this meal's queue,
+    -- except that a reply to an open photo question goes ahead of queued
+    -- attachments (never ahead of earlier primary work) and is read against
+    -- the meal the question was asked about.
+    reply_first:=candidate.kind='correct' and not(candidate.payload ? 'attachment_position')
+      and public.photo_question_open(candidate.post_id);
     if exists(select 1 from public.jobs earlier
       where earlier.post_id=candidate.post_id and earlier.kind in ('analyze','correct','recompute','remainder')
         and earlier.status='queued' and (earlier.created_at,earlier.id)<(candidate.created_at,candidate.id)
-        and (earlier.payload ? 'attachment_position' or candidate.payload ? 'attachment_position')) then
+        and (earlier.payload ? 'attachment_position' or candidate.payload ? 'attachment_position')
+        and not(reply_first and earlier.payload ? 'attachment_position')) then
+      skipped:=array_append(skipped,candidate.id);continue;
+    end if;
+    if candidate.payload ? 'attachment_position' and public.photo_question_open(candidate.post_id)
+      and exists(select 1 from public.jobs reply where reply.post_id=candidate.post_id and reply.kind='correct'
+        and reply.status='queued' and not(reply.payload ? 'attachment_position')) then
       skipped:=array_append(skipped,candidate.id);continue;
     end if;
     photo_cutoff:=candidate.created_at;
@@ -156,6 +178,33 @@ begin
   attempts=greatest(attempts-1,0),run_after=defer_until,payload=current_job.payload where id=p_job_id;
 end $$;
 
+
+-- An owner's message always has a correct job of its own to read it: queued or
+-- claimed attachment jobs don't count, because a reply to a photo question must
+-- be read with the questioned photos (claim_post_job runs it ahead of queued attachments).
+create or replace function public.append_post_comment(p_post_id uuid,p_user_id uuid,p_text text)
+returns public.post_comments language plpgsql security definer set search_path=public,pg_temp as $$
+declare result public.post_comments;
+begin
+ perform 1 from public.posts where id=p_post_id and user_id=p_user_id for update;
+ if not found then raise exception 'Post not found' using errcode='42501'; end if;
+ if p_text is null or length(btrim(p_text))=0 or length(p_text)>4000 then raise exception 'Invalid comment' using errcode='22023'; end if;
+ insert into public.post_comments(post_id,author,body) values(p_post_id,'user',btrim(p_text)) returning * into result;
+ insert into public.jobs(post_id,kind,priority,status)
+ select p_post_id,'correct',100,'queued' where not exists (
+  select 1 from public.jobs where post_id=p_post_id and kind='correct' and not(payload ? 'attachment_position') and
+   (status='queued' or (status='running' and not coalesce((payload->>'correction_applied')::boolean,false)))
+ );
+ update public.posts set status='queued',fail_reason=null where id=p_post_id;
+ return result;
+end;
+$$;
+revoke all on function public.append_post_comment(uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.append_post_comment(uuid,uuid,text) to service_role;
+
+-- Queued work per meal: has_queued_attachments on every post status change,
+-- and claim_post_job's check for an earlier queued job, in (created_at, id) order.
+create index jobs_queued_post on public.jobs (post_id, created_at, id) where status = 'queued';
 
 create function public.has_queued_attachments(p_post_id uuid) returns boolean
 language sql stable security definer set search_path=public,pg_temp as $$
@@ -270,12 +319,17 @@ begin
 end $$;
 
 -- Writers must validate exactly the same photo snapshot as the worker.
+-- Fails closed like the worker: a missing job, or an attachment job claimed
+-- without its cutoff, sees no later photo. A job claimed before this
+-- migration has no cutoff and keeps every photo, as before.
 create function public.photo_in_attachment_job(p_job_id uuid,p_added_at timestamptz) returns boolean
 language sql stable security definer set search_path=public,pg_temp as $$
-  select p_added_at is null or coalesce(
-    p_added_at <= (select (payload->>'photo_cutoff_at')::timestamptz from public.jobs where id=p_job_id),
-    true
-  )
+  select p_added_at is null or coalesce((
+    select case
+      when job.payload ? 'photo_cutoff_at' then p_added_at <= (job.payload->>'photo_cutoff_at')::timestamptz
+      when job.payload ? 'attachment_position' then false
+      else true
+    end from public.jobs job where job.id=p_job_id),false)
 $$;
 revoke all on function public.photo_in_attachment_job(uuid,timestamptz) from public,anon,authenticated;
 
@@ -285,7 +339,7 @@ create function public.persist_food_photo_question(p_post_id uuid,p_job_id uuid,
  p_question_photo_ids uuid[],p_progress jsonb default null) returns boolean
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare job public.jobs; parent public.jobs; sequence bigint; actual uuid[]; applied uuid[]; reply_pending boolean;
- consumed uuid[]:='{}'; progress_ids uuid[]; through uuid; prior_answers jsonb:='[]';
+ consumed uuid[]:='{}'; progress_ids uuid[]; through uuid; prior_answers jsonb:='[]'; question_comment uuid;
 begin
  perform 1 from public.posts where id=p_post_id for update;
  if not found or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Photo question no longer owns meal' using errcode='PT409';end if;
@@ -340,14 +394,16 @@ begin
  if consumed&&applied then raise exception 'Photo answer was already applied' using errcode='PT409';end if;
  select exists(select 1 from public.post_comments where post_id=p_post_id and author='user'
   and reverted_at is null and not(id=any(applied||consumed))) into reply_pending;
- insert into public.post_comments(post_id,author,body) values(p_post_id,'model',p_question->>'question');
+ insert into public.post_comments(post_id,author,body) values(p_post_id,'model',p_question->>'question') returning id into question_comment;
  update public.jobs set payload=payload||jsonb_build_object('correction_applied',true,
-  'needs_input_question',true,'correction_sequence',sequence+1,'correction_pending_ids',to_jsonb(consumed),
+  'needs_input_question',true,'question_comment_id',question_comment,'correction_sequence',sequence+1,'correction_pending_ids',to_jsonb(consumed),
   'question_photo_ids',to_jsonb(p_question_photo_ids),'question_food_base',p_progress,
   'photo_question_answer_ids',prior_answers||to_jsonb(consumed)) where id=p_job_id;
  if reply_pending then
+  -- A queued attachment never carries a reply to this question; the reply job claims ahead of it.
   insert into public.jobs(post_id,kind,priority,status)
-  select p_post_id,'correct',100,'queued' where not exists(select 1 from public.jobs where post_id=p_post_id and kind='correct' and status='queued');
+  select p_post_id,'correct',100,'queued' where not exists(select 1 from public.jobs where post_id=p_post_id and kind='correct'
+    and status='queued' and not(payload ? 'attachment_position'));
  end if;
  update public.posts set status=case when reply_pending or public.has_queued_attachments(p_post_id) then 'processing' else 'needs_input' end,
   needs_input=p_question,fail_reason=null where id=p_post_id;

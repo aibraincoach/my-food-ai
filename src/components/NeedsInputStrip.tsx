@@ -48,7 +48,7 @@ export default function NeedsInputStrip(){
         const identity = JSON.stringify(questions);
         setErrorCode("");
         if(identity === lastQuestions && !auxiliaryFailed) return;
-        const media = questions.length ? await pagedRows((from,to)=>db.from('post_media').select('id,post_id,position').in('post_id',questions.map(post=>post.id)).eq('kind','photo').order('position').order('id').range(from,to).abortSignal(abortSignals.timeout(8000))).then(data=>({data,error:null}),error=>({data:null,error})) : {data:[],error:null};
+        const media = questions.length ? await pagedRows((after,limit)=>{const page=db.from('post_media').select('id,post_id,position').in('post_id',questions.map(post=>post.id)).eq('kind','photo').order('position').order('id').limit(limit);return (after?page.or(after):page).abortSignal(abortSignals.timeout(8000));}).then(data=>({data,error:null}),error=>({data:null,error})) : {data:[],error:null};
         const first = new Map<string, string>();
         for(const row of media.data??[])if(!first.has(row.post_id)){
           const url = smallFeedPhotoUrl(userId,row.post_id,row.id);

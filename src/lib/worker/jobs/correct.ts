@@ -58,6 +58,17 @@ function parse(text:string):{items:Correction[];reply:string;needs_input:NeedsIn
  result.needs_input=readNeedsInput(result.needs_input);
  return result;
 }
+/** The photo question a reply answers: the latest one asked before the reply. */
+export function photoQuestionAnswered<T extends {payload:Record<string,unknown>}>(thread:readonly {id:string}[],completed:readonly T[],replyId:string):T|undefined{
+ const at=new Map(thread.map((comment,index)=>[comment.id,index])),reply=at.get(replyId);
+ if(reply===undefined)return undefined;
+ let found:T|undefined,foundAt=-1;
+ for(const entry of completed){
+  const asked=typeof entry.payload.question_comment_id==='string'?at.get(entry.payload.question_comment_id):undefined;
+  if(entry.payload.needs_input_question===true&&Array.isArray(entry.payload.question_photo_ids)&&entry.payload.question_photo_ids.length&&asked!==undefined&&asked<reply&&asked>foundAt){found=entry;foundAt=asked;}
+ }
+ return found;
+}
 const correct:JobHandler=async(admin,job)=>{
  if(!job.post_id)throw new Error('Correction requires a post.');
  if(job.payload.correction_applied===true){
@@ -89,15 +100,23 @@ const correct:JobHandler=async(admin,job)=>{
  }
  const items=await loadCorrectionItems(admin,job.post_id,()=>recompute(admin,job));
  const [thread,completed]=await Promise.all([readWorkerComments(admin,job.post_id),readCorrectionProgress(admin,job.post_id)]);
- let window;
+ let window:ReturnType<typeof correctionWindow>;
  try{window=correctionWindow(thread??[],completed??[]);const reverted=new Set(thread.filter(comment=>comment.reverted_at).map(comment=>comment.id));window.pending=window.pending.filter(comment=>!reverted.has(comment.id));window.history=window.history.filter(comment=>!reverted.has(comment.id));}catch{throw ioError('correction: Correction history changed while loading.',undefined,503);}
- const latest=window.pending.at(-1);
  const photoAdded=payload.photo_added===true&&payload.photo_in_initial_recovery!==true;
  const priorQuestion=completed.find(entry=>
   entry.payload.correction_sequence===window.sequence&&entry.payload.needs_input_question===true);
- const questionPhotoIds=priorQuestion?.payload.question_photo_ids;
- const replyPhotos=latest&&!photoAdded&&Array.isArray(questionPhotoIds)?questionPhotoIds.filter((id):id is string=>typeof id==='string'):undefined;
- const questionBase=priorQuestion?.payload.question_food_base as {food_photo_ids?:string[]}|undefined;
+ const photosOf=(entry:typeof priorQuestion)=>Array.isArray(entry?.payload.question_photo_ids)?entry.payload.question_photo_ids.filter((id):id is string=>typeof id==='string'):[];
+ // An attachment leaves a reply to an open photo question for its own job,
+ // which claims ahead of queued attachments and reads it with those photos.
+ if(photoAdded&&photosOf(priorQuestion).length)window={...window,pending:[]};
+ const latest=window.pending.at(-1);
+ const target=latest&&!photoAdded?photoQuestionAnswered(thread??[],completed??[],window.pending[0]!.id)??(photosOf(priorQuestion).length?priorQuestion:undefined):undefined;
+ // The question was asked before an attachment that has since completed: its
+ // saved base is stale, so the reply is read as a correction of the current
+ // meal beside the questioned photos (never the stale base, never dropped).
+ const staleQuestion=Boolean(target&&target!==priorQuestion);
+ const replyPhotos=target?photosOf(target):latest&&!photoAdded&&Array.isArray(priorQuestion?.payload.question_photo_ids)?photosOf(priorQuestion):undefined;
+ const questionBase=staleQuestion?undefined:priorQuestion?.payload.question_food_base as {food_photo_ids?:string[]}|undefined;
  const answeringPhotoQuestion=Boolean(latest&&replyPhotos?.length&&questionBase);
  if(!latest&&!photoAdded){
   const {data:completed,error,status}=await admin.rpc('complete_empty_correction',{p_post_id:job.post_id,p_job_id:job.id});
@@ -175,7 +194,9 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
  const [photoContext,added,carousel]=await Promise.all([
   contextQuery,
   addedMediaId?photoQuery().eq('id',addedMediaId).maybeSingle():null,
-  // A typed correction may name photos by number ("photo 20"): count the carousel as seen.
+  // A typed correction may name photos by number ("photo 20"): count the carousel as
+  // the owner sees it now, including photos added after this job's cutoff, so the
+  // number matches the screen; only photos in this job's scope can be sent.
   onlyMediaIds?null:admin.from('post_media').select('id,position').eq('post_id',postId).eq('kind','photo').order('position').order('id'),
  ]);
  if(photoContext.error)throw ioError('Correction photos could not be read.',photoContext.error,photoContext.status);
