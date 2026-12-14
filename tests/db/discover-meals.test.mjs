@@ -54,8 +54,18 @@ test('discover excludes invisible, own and followed meals and pages across a hel
       exception when sqlstate '22023' then null; end;
     end$$;
     reset role;
+    update public.follows set status='accepted' where follower_id='${viewer}' and followee_id='${prospect}';
+    ${actor(viewer)}
+    ${check(`not exists(select 1 from public.read_discover_meals(null,null,50) as d(value) where value->>'id' in ('${latest}','${next}'))`, 'Accepted follow still in Discover')}
+    reset role;
     delete from public.follows where follower_id='${viewer}' and followee_id='${prospect}';
     ${actor(viewer)}
     ${check("(select value->>'follow_state' from public.read_discover_meals(null,null,1) as d(value))='none'", 'Missing none state')}
+    reset role;
+    ${actor(noHandle)}
+    do $$begin
+      begin perform public.read_discover_meals(null,null,1); raise exception 'viewer without a handle read Discover';
+      exception when sqlstate '42501' then null; end;
+    end$$;
   `);
 });
