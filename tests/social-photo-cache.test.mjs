@@ -9,7 +9,7 @@ const source=ts.transpileModule(readFileSync(new URL('../src/app/api/social/[id]
 const id='11111111-1111-4111-8111-111111111111';
 for(const mode of ['invalid-position','signed-out','hidden','read-failure','success'])test(`social photo ${mode} uses the correct browser cache policy`,async()=>{
  const exports={},calls=[];
- vm.runInNewContext(source,{exports,Response,Request,AbortSignal,Uint8Array,process:{env:{SUPABASE_SECRET_KEY:'synthetic-offline'}},require(name){if(name==='@/lib/moderation/photo-screen-read')return screenRead;if(name==='@/lib/cancellation')return cancellationModule;
+ vm.runInNewContext(source,{exports,Response,Request,AbortSignal,Uint8Array,process:{env:{SUPABASE_SECRET_KEY:'synthetic-offline'}},require(name){if(name==='next/server')return{after:()=>{}};if(name==='@/lib/moderation/photo-screen-read')return screenRead;if(name==='@/lib/cancellation')return cancellationModule;
   if(name==='@/lib/supabase/server')return{createClient:async()=>({auth:{getUser:async()=>({data:{user:mode==='signed-out'?null:{id}}})}})};
   if(name==='@/lib/supabase/admin')return{createAdminClient:()=>({})};
   if(name==='@/lib/media/photo-access')return{photoForAccess:async()=>{calls.push('permission');return mode==='hidden'?null:{storage_path:'fixture/photo.jpg',screen:{mode:'legacy'}};}};

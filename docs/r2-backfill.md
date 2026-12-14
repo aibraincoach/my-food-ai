@@ -329,3 +329,16 @@ after the other invocations finish. Never overwrite or bypass a refusal.
 After completion, a fresh global dry run must show zero missing at every width
 and zero toCertify. Run the fresh full SHA count gate before the Stage A retry.
 The cold-path fix and its preview latency proof are also required before retry.
+
+### Cold width creation after the response
+
+Image routes return an authorized, freshly encoded image before cache writes.
+Next after() then persists the immutable width with a fresh database client and
+a separate transfer deadline. The writer still verifies both stores in dual
+mode; r2-only verifies the R2 write. A removed photo reference prevents the late
+write. No source error, authorization error or R2 read failure is hidden.
+
+Cache persistence is best-effort and logs a failure without truncating an
+already-served image. A later view can regenerate a missing width; this is not
+a certificate or a fallback to primary reads. Pre-generation and the count gate
+remain the durable proof for the existing library.
