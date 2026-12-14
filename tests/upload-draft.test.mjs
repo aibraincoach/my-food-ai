@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CaptureFailureError} from '../src/lib/posts/capture-failure.ts';
 import {PostUploadDraft} from '../src/lib/posts/create.ts';
-import {publishUpload,validUploadShots} from '../src/lib/posts/upload-draft.ts';
+import {publishUpload,mirrorDraftPhotos,validUploadShots} from '../src/lib/posts/upload-draft.ts';
 const id='11111111-1111-4111-8111-111111111111';
 const file=new File(['photo'],'photo.jpg',{type:'image/jpeg'});
 const image={width:10,height:10,phash:'1',original:new Blob(['original']),feed:new Blob(['feed'])};
@@ -128,3 +128,21 @@ for(const [audience,defaultAudience,allowed]of[['only_me',null,true],[null,'foll
 });
 
 test('text post with a failed default read sends null to authoritative server publication',async()=>{const h=capturePost({audience:null,defaultAudience:null,photos:false});await h.post();assert.equal(h.calls.post.length,1);assert.equal(h.calls.stage[0].files.length,0);assert.equal(h.calls.stage[0].fields.options.audience,null);});
+
+// #1486: a published meal's photos are in R2 before it becomes visible.
+const owner='00000000-0000-4000-8000-0000000000aa';
+const mediaDb=paths=>({from(table){assert.equal(table,'post_media');const q={select:()=>q,eq:()=>q,order:async()=>({data:paths.map(storage_path=>({storage_path})),error:null})};return q;}});
+test('publish copies every draft photo and its feed preview to R2 before the publish RPC, and a failed copy publishes nothing',async()=>{
+ const order=[];const db={async rpc(name){order.push(name);return{data:id,error:null};}};
+ assert.equal(await publishUpload(db,'owner',id,'en',async(...args)=>{order.push('mirror:'+args[2]);}),id);
+ assert.deepEqual(order,['mirror:'+id,'publish_authored_post']);
+ const calls=[];await assert.rejects(publishUpload({async rpc(name){calls.push(name);return{data:id,error:null};}},'owner',id,'en',async()=>{throw Object.assign(Error('R2 down'),{name:'DualMediaWriteFailure'});}),/R2 down/);
+ assert.deepEqual(calls,[],'no publication without the R2 copy');
+});
+test('draft photo mirror: originals and .feed.jpg, byte caps and deadlines; nothing when dual write is off',async()=>{
+ const paths=[`${owner}/${id}/0.jpg`,`${owner}/${id}/1.jpg`];const copies=[];
+ await mirrorDraftPhotos(mediaDb(paths),owner,id,{dualWrite:()=>true,copy:async(_db,path,read)=>{copies.push([path,read.maxBytes,read.signal instanceof AbortSignal]);}});
+ assert.deepEqual(copies,[[paths[0],20*1024*1024,true],[paths[0].replace(/\.jpg$/,'.feed.jpg'),4*1024*1024,true],[paths[1],20*1024*1024,true],[paths[1].replace(/\.jpg$/,'.feed.jpg'),4*1024*1024,true]]);
+ const off=[];await mirrorDraftPhotos({from(){throw Error('must not read');}},owner,id,{dualWrite:()=>false,copy:async p=>{off.push(p);}});assert.deepEqual(off,[]);
+ await assert.rejects(mirrorDraftPhotos(mediaDb([`someone-else/${id}/0.jpg`]),owner,id,{dualWrite:()=>true,copy:async()=>{}}),/does not belong/);
+});
