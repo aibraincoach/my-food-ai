@@ -18,7 +18,7 @@ const modules={
  'next-intl/server':`export const getTranslations=async()=>key=>key;`,
  '@/lib/cancellation':`export const abortSignals={timeout:()=>undefined};`,
  '@/lib/auth/verified-user':`export const verifiedUserId=async()=> 'owner';`,
- '@/lib/supabase/server':`export const createClient=async()=>({});`,
+ '@/lib/supabase/server':`export const createClient=async()=>({auth:{getUser:async()=>({data:{user:{id:'owner',is_anonymous:false}}})}});`,
  '@/lib/posts/days':`export const validZone=()=> 'UTC';`,
  '@/lib/posts/timeline':`export const readPostComments=async()=>[];`,
  '@/lib/posts/detail-readiness':`export const detailReadinessSnapshot=row=>row;`,

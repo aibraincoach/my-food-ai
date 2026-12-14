@@ -22,13 +22,19 @@ import PostDetailHeader from '@/components/PostDetailHeader';
 import MealVisibilityControl from '@/components/social/MealVisibilityControl';
 import type {PostPresentation} from '@/lib/posts/summary-line';
 export default async function PostDetail({id,desktopModal=false}:{id:string;desktopModal?:boolean}) {
- await connection();const supabase=await createClient(abortSignals.timeout(8000));const userId=await verifiedUserId()??(await supabase.auth.getUser()).data.user?.id;if(!userId)redirect('/welcome');
+ await connection();const supabase=await createClient(abortSignals.timeout(8000));
+ const verifiedId=await verifiedUserId();
+ const user=verifiedId?null:(await supabase.auth.getUser()).data.user;
+ const userId=verifiedId??user?.id;if(!userId)redirect('/welcome');
  if(!isUuid(id))notFound();
  const cookieZone=(await cookies()).get("time-zone")?.value;const zone=validZone(cookieZone);
  const detail=await getPostDetailCore(supabase,id,zone,userId);if(!detail){if((await headers()).get('rsc')==='1')redirect('/');notFound();}const card=detail.card;
  const owner=detail.post.user_id===userId;
  const secondary=getPostDetailSecondary(supabase,detail,zone,undefined,userId);
- const comments=owner?await readPostComments(supabase,id).catch(()=>null):null;
+ const [comments,replyViewer]=await Promise.all([
+  owner?readPostComments(supabase,id).catch(()=>null):null,
+  detail.post.status==='ready'?user??supabase.auth.getUser().then(result=>result.data.user):null,
+ ]);
  const row=card as PostPresentation|null;
  // A failed meal's foods and nutrition are incomplete or absent, so it offers no scaling.
  const showServings=detail.post.analysis_initialized_at!=null&&detail.post.status!=='failed';
@@ -46,7 +52,7 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
    <DetailAttribution identification={detail.identification}/>
   </OutlineOverlay>
   {owner&&!desktopModal&&thread}
-  {detail.post.status==='ready'&&<MealReplies postId={id} signedIn/>}
+  {replyViewer?.id===userId&&!replyViewer.is_anonymous&&<MealReplies postId={id} signedIn/>}
  </div><Suspense fallback={null}><SecondaryStream token={token} value={secondary}/></Suspense></DetailSecondaryProvider></DetailRefreshOwner>;
 }
 
