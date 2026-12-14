@@ -64,11 +64,14 @@ create table public.oauth_refresh(
  resource text not null,
  refresh_hash text not null unique check(refresh_hash ~ '^[a-f0-9]{64}$'),
  expires_at timestamptz not null);
--- Every refresh token ever rotated away, so reuse of any of them is a replay
--- (OAuth 2.1 / RFC 9700: revoke on reuse, not only of the last one).
+-- Every refresh token rotated away and not yet expired, so reuse of any of
+-- them is a replay (OAuth 2.1 / RFC 9700: revoke on reuse, not only of the
+-- last one). A spent token past its own expiry could not be used anyway, so
+-- its row is pruned: the table holds at most one connection-lifetime of rows.
 create table public.oauth_refresh_spent(
  refresh_hash text primary key check(refresh_hash ~ '^[a-f0-9]{64}$'),
- agent_token_id uuid not null references public.agent_tokens(id) on delete cascade);
+ agent_token_id uuid not null references public.agent_tokens(id) on delete cascade,
+ expires_at timestamptz not null);
 alter table public.oauth_refresh_spent enable row level security;
 alter table public.oauth_codes enable row level security;
 alter table public.oauth_refresh enable row level security;
@@ -78,6 +81,7 @@ create function public.oauth_issue_code(p_user uuid,p_code_hash text,p_client_id
 returns void language plpgsql security definer set search_path=public,pg_temp as $$
 begin
  delete from public.oauth_codes where expires_at<now()-interval '1 day';
+ delete from public.oauth_refresh_spent where expires_at<=now();
  insert into public.oauth_codes(code_hash,user_id,client_id,client_name,redirect_uri,code_challenge,scope,resource)
  values(p_code_hash,p_user,p_client_id,left(btrim(p_client_name),40),p_redirect,p_challenge,p_scope,p_resource);
 end $$;
@@ -124,7 +128,8 @@ begin
  if not found or r.expires_at<=now() or r.client_id<>p_client_id or (p_resource is not null and r.resource<>p_resource) then
   return null;end if;
  update public.agent_tokens set token_hash=p_access_hash,token_last4=p_access_last4,expires_at=now()+interval '1 hour' where id=r.agent_token_id;
- insert into public.oauth_refresh_spent(refresh_hash,agent_token_id) values(r.refresh_hash,r.agent_token_id);
+ insert into public.oauth_refresh_spent(refresh_hash,agent_token_id,expires_at) values(r.refresh_hash,r.agent_token_id,r.expires_at);
+ delete from public.oauth_refresh_spent where agent_token_id=r.agent_token_id and expires_at<=now();
  update public.oauth_refresh set refresh_hash=p_new_refresh_hash,expires_at=now()+interval '30 days' where agent_token_id=r.agent_token_id;
  return r.agent_token_id;
 end $$;

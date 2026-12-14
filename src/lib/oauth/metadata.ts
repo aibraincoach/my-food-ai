@@ -5,9 +5,16 @@ export const OAUTH_ISSUER=SITE_URL;
 /** The protected resource is /mcp; tokens are bound to it (RFC 8707). */
 export const MCP_RESOURCE=`${SITE_URL}/mcp`;
 export const PROTECTED_RESOURCE_METADATA_URL=`${SITE_URL}/.well-known/oauth-protected-resource`;
-/** RFC 6750: error="invalid_token" only when a token was presented; 403 asks for the one scope. */
+/** RFC 6750: error="invalid_token" only when a token was presented. */
 export const mcpChallenge=(presented=false)=>`Bearer ${presented?'error="invalid_token", ':''}resource_metadata="${PROTECTED_RESOURCE_METADATA_URL}", scope="${OAUTH_SCOPE}"`;
-export const mcpScopeChallenge=()=>`Bearer error="insufficient_scope", resource_metadata="${PROTECTED_RESOURCE_METADATA_URL}", scope="${OAUTH_SCOPE}"`;
+/** A 401 on /mcp names the protected-resource metadata, so ChatGPT can start
+ * OAuth. A 403 gets no challenge: OAUTH_SCOPE is the only scope a grant can
+ * carry, so there is nothing to step up to, and an insufficient_scope
+ * challenge would send a client round the consent loop. */
+export function withMcpChallenge(request:Request,response:Response):Response{
+  if(response.status===401)response.headers.set('WWW-Authenticate',mcpChallenge(request.headers.has('authorization')));
+  return response;
+}
 /** RFC 9728. */
 export function protectedResourceMetadata(){
   return {resource:MCP_RESOURCE,authorization_servers:[OAUTH_ISSUER],scopes_supported:[OAUTH_SCOPE],bearer_methods_supported:['header']};

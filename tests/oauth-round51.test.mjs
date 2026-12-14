@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import * as metadata from '../src/lib/oauth/metadata.ts';
-import {fetchOAuthClient} from '../src/lib/oauth/client.ts';
+import {fetchOAuthClient,createClientCache} from '../src/lib/oauth/client.ts';
 import {checkAuthorizeRequest,exchangeToken,revokeOAuthToken,s256,authorizationRedirect} from '../src/lib/oauth/service.ts';
 import * as tokens from '../src/lib/agents/tokens.ts';
 import {toolAllowed} from '../src/lib/agents/mcp.ts';
@@ -32,10 +32,16 @@ test('discovery: authorization server metadata has what ChatGPT requires (RFC 84
   assert.equal(Object.hasOwn(m,'registration_endpoint'),false,'CIMD only; DCR is deprecated in MCP 2026-07-28');
   for(const key of ['authorization_endpoint','token_endpoint','revocation_endpoint'])assert.ok(m[key].startsWith(metadata.OAUTH_ISSUER+'/oauth/'));
 });
-test('a 401 on /mcp points to the resource metadata; a 403 asks for the scope (RFC 6750)',()=>{
+test('a 401 on /mcp points to the resource metadata; a 403 carries no scope challenge',()=>{
   assert.equal(metadata.mcpChallenge(),`Bearer resource_metadata="${metadata.PROTECTED_RESOURCE_METADATA_URL}", scope="meals:read_add"`);
   assert.equal(metadata.mcpChallenge(true),`Bearer error="invalid_token", resource_metadata="${metadata.PROTECTED_RESOURCE_METADATA_URL}", scope="meals:read_add"`);
-  assert.match(metadata.mcpScopeChallenge(),/^Bearer error="insufficient_scope", resource_metadata="[^"]+", scope="meals:read_add"$/);
+  const ask=(status,auth)=>metadata.withMcpChallenge(new Request('https://x/mcp',{method:'POST',headers:auth?{authorization:'Bearer t'}:{}}),new Response(null,{status})).headers.get('WWW-Authenticate');
+  assert.equal(ask(401,false),metadata.mcpChallenge());assert.equal(ask(401,true),metadata.mcpChallenge(true));
+  // meals:read_add is the only scope a grant can carry, so a 403 (an OAuth token
+  // calling correct_meal, or a read-only key) has nothing to step up to: an
+  // insufficient_scope challenge would send a client round the consent loop.
+  assert.equal(ask(403,true),null);assert.equal(ask(200,true),null);
+  assert.equal('mcpScopeChallenge' in metadata,false);
 });
 test('refresh tokens and codes are redacted like access tokens',()=>{
   for(const secret of ['mfa_oauth_','mfa_refresh_','mfa_code_'].map(prefix=>prefix+'Z'.repeat(32)))
@@ -189,4 +195,32 @@ test('the approval form and results render the drawn words in EN and JA',async()
   }
   for(const key of Object.keys(JSON.parse(readFileSync(new URL('../messages/en.json',import.meta.url),'utf8')).oauth))
     assert.ok(JSON.parse(readFileSync(new URL('../messages/ja.json',import.meta.url),'utf8')).oauth[key],'ja '+key);
+});
+test('a connection whose refresh token has expired is not "already connected"',async()=>{
+  const {hasLiveConnection}=await import('../src/lib/oauth/connection.ts');
+  const filters=[];const before=Date.now();
+  const chain={select(cols){filters.push(['select',cols]);return chain;},eq(k,v){filters.push(['eq',k,v]);return chain;},is(k,v){filters.push(['is',k,v]);return chain;},
+    gt(k,v){filters.push(['gt',k,v]);return chain;},limit(){return Promise.resolve({data:[],error:null});}};
+  assert.equal(await hasLiveConnection('user','client',{from(table){assert.equal(table,'oauth_refresh');return chain;}}),false);
+  const expiry=filters.find(f=>f[0]==='gt'&&f[1]==='expires_at');
+  assert.ok(expiry,'filters on refresh expiry: '+JSON.stringify(filters));
+  assert.ok(Date.parse(expiry[2])>=before-1000&&Date.parse(expiry[2])<=Date.now()+1000,'compared with now');
+  assert.deepEqual(filters.filter(f=>f[0]==='is'),[['is','agent_tokens.revoked_at',null]]);
+});
+test('client metadata: a failure is cached briefly, the cache is bounded, and a chunked body is capped while read',async()=>{
+  const CLIENT='https://chatgpt.com/oauth/client.json',REDIRECT='https://chatgpt.com/connector/oauth/cb';
+  let fetches=0;const good=async()=>{fetches++;return new Response(JSON.stringify({client_id:CLIENT,redirect_uris:[REDIRECT]}));};
+  const missing=async()=>{fetches++;return new Response('nope',{status:404});};
+  const cache=createClientCache({max:2});
+  await assert.rejects(fetchOAuthClient(CLIENT,missing,1_000,cache));
+  await assert.rejects(fetchOAuthClient(CLIENT,missing,30_000,cache),/unavailable/);
+  assert.equal(fetches,1,'a failed lookup is not repeated within a minute');
+  await fetchOAuthClient(CLIENT,good,62_000,cache);assert.equal(fetches,2,'and is retried after it');
+  await fetchOAuthClient(CLIENT,good,63_000,cache);assert.equal(fetches,2,'a success is cached');
+  for(const id of ['a','b','c'])await assert.rejects(fetchOAuthClient(`https://chatgpt.com/oauth/${id}/client.json`,missing,64_000,cache));
+  assert.ok(cache.size()<=2,'bounded: '+cache.size());
+  // No content-length, a stream past the cap: refused without reading it all.
+  let pulled=0;const body=new ReadableStream({pull(controller){pulled++;controller.enqueue(new TextEncoder().encode('x'.repeat(16_384)));if(pulled>100)controller.close();}});
+  await assert.rejects(fetchOAuthClient(CLIENT,async()=>new Response(body),0,createClientCache()),/too large/);
+  assert.ok(pulled<10,'stopped reading at the cap: '+pulled);
 });

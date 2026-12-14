@@ -38,7 +38,12 @@ test('codes are single use and short-lived, PKCE binds them, refresh rotates, re
  if rotated<>token or not exists(select 1 from public.agent_tokens where id=token and token_hash='${h('access-3')}' and revoked_at is null)then raise exception 'Rotation';end if;
  ${refused('foreign client refresh',`public.oauth_rotate_refresh('${h('refresh-3')}','https://chatgpt.com/oauth/x/client.json',null,'${h('access-z')}','ss-z','${h('refresh-z')}')`)}
  -- Two generations back still counts as a replay (reviewer N1).
+ -- A spent token past its own expiry is pruned at the next rotation; a live one stays.
+ insert into public.oauth_refresh_spent(refresh_hash,agent_token_id,expires_at) values('${h('long-gone')}',token,now()-interval '1 second');
  if public.oauth_rotate_refresh('${h('refresh-3')}','${client}',null,'${h('access-3b')}','ss3b','${h('refresh-3b')}') is null then raise exception 'Second rotation';end if;
+ if exists(select 1 from public.oauth_refresh_spent where refresh_hash='${h('long-gone')}')then raise exception 'Expired spent row kept';end if;
+ if not exists(select 1 from public.oauth_refresh_spent where refresh_hash='${h('refresh-2')}' and expires_at>now())
+  or not exists(select 1 from public.oauth_refresh_spent where refresh_hash='${h('refresh-3')}' and expires_at>now())then raise exception 'Live spent rows not kept with their expiry';end if;
  ${refused('replayed refresh',`public.oauth_rotate_refresh('${h('refresh-2')}','${client}',null,'${h('access-4')}','ss-4','${h('refresh-4')}')`)}
  if not exists(select 1 from public.agent_tokens where id=token and revoked_at is not null)then raise exception 'Replay did not revoke';end if;
  ${refused('refresh after revoke',`public.oauth_rotate_refresh('${h('refresh-3')}','${client}',null,'${h('access-5')}','ss-5','${h('refresh-5')}')`)}

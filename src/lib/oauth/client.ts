@@ -12,14 +12,54 @@ const CLIENT_ID=/^https:\/\/chatgpt\.com\/oauth\/(?:[A-Za-z0-9_-]{1,128}\/)?clie
 const MAX_BYTES=32_768;
 export class OAuthClientError extends Error {}
 // A short cache: authorize and the decision need not each reach chatgpt.com.
-const CACHE_MS=5*60_000,cache=new Map<string,{at:number;client:OAuthClient}>();
-export async function fetchOAuthClient(clientId:unknown,fetcher:typeof fetch=fetch,now=Date.now()):Promise<OAuthClient>{
+// A failed lookup is remembered for a minute, so a stream of requests naming a
+// missing client can't turn each one into a fetch. The map is bounded.
+const CACHE_MS=5*60_000,FAILURE_MS=60_000;
+type Entry={at:number;client?:OAuthClient;error?:OAuthClientError};
+export function createClientCache({max=256}:{max?:number}={}){
+  const entries=new Map<string,Entry>();
+  return {
+    get(clientId:string,now:number){const hit=entries.get(clientId);return hit&&now-hit.at<(hit.client?CACHE_MS:FAILURE_MS)?hit:undefined;},
+    set(clientId:string,entry:Entry){entries.delete(clientId);entries.set(clientId,entry);while(entries.size>max)entries.delete(entries.keys().next().value!);},
+    size:()=>entries.size,
+  };
+}
+export type ClientCache=ReturnType<typeof createClientCache>;
+const sharedCache=createClientCache();
+/** Tests that inject a fetcher get no cache unless they pass one. */
+export async function fetchOAuthClient(clientId:unknown,fetcher:typeof fetch=fetch,now=Date.now(),cache:ClientCache|null=fetcher===fetch?sharedCache:null):Promise<OAuthClient>{
   if(typeof clientId!=='string'||!CLIENT_ID.test(clientId))throw new OAuthClientError('Unknown client');
-  const hit=fetcher===fetch?cache.get(clientId):undefined;
-  if(hit&&now-hit.at<CACHE_MS)return hit.client;
-  const client=await readOAuthClient(clientId,fetcher);
-  if(fetcher===fetch)cache.set(clientId,{at:now,client});
-  return client;
+  const hit=cache?.get(clientId,now);
+  if(hit?.client)return hit.client;
+  if(hit?.error)throw hit.error;
+  try{
+    const client=await readOAuthClient(clientId,fetcher);
+    cache?.set(clientId,{at:now,client});
+    return client;
+  }catch(error){
+    if(error instanceof OAuthClientError)cache?.set(clientId,{at:now,error});
+    throw error;
+  }
+}
+/** Reads at most MAX_BYTES, even from a chunked body with no content-length. */
+async function readCapped(response:Response):Promise<string>{
+  if(!response.body)return '';
+  const reader=response.body.getReader(),chunks:Uint8Array[]=[];let size=0;
+  try{
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      size+=value.byteLength;
+      if(size>MAX_BYTES)throw new OAuthClientError('Client metadata too large');
+      chunks.push(value);
+    }
+  }catch(error){
+    await reader.cancel().catch(()=>{});
+    if(error instanceof OAuthClientError)throw error;
+    throw new OAuthClientError('Client metadata unavailable');
+  }
+  const all=new Uint8Array(size);let offset=0;for(const chunk of chunks){all.set(chunk,offset);offset+=chunk.byteLength;}
+  return new TextDecoder().decode(all);
 }
 async function readOAuthClient(clientId:string,fetcher:typeof fetch):Promise<OAuthClient>{
   let response:Response;
@@ -27,8 +67,7 @@ async function readOAuthClient(clientId:string,fetcher:typeof fetch):Promise<OAu
   catch{throw new OAuthClientError('Client metadata unavailable');}
   if(!response.ok)throw new OAuthClientError('Client metadata unavailable');
   if(Number(response.headers.get('content-length')??0)>MAX_BYTES)throw new OAuthClientError('Client metadata too large');
-  const text=await response.text();
-  if(text.length>MAX_BYTES)throw new OAuthClientError('Client metadata too large');
+  const text=await readCapped(response);
   let document:unknown;try{document=JSON.parse(text);}catch{throw new OAuthClientError('Client metadata is not JSON');}
   const row=document as {client_id?:unknown;client_name?:unknown;redirect_uris?:unknown};
   if(!row||typeof row!=='object'||row.client_id!==clientId)throw new OAuthClientError('Client metadata does not name itself');
