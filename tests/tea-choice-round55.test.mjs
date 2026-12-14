@@ -13,6 +13,8 @@ import * as tea from '../src/lib/intake/tea-references.ts';
 import * as lastTea from '../src/lib/intake/last-tea.ts';
 // This device's storage, for the remembered tea (PM 23:00Z).
 const store=new Map();
+// The account the app reports as signed in on this device.
+let account='user-a';const accountA='user-a',accountB='user-b';
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>{store.set(k,String(v));},removeItem:k=>{store.delete(k);}}});
 
 const jsx=(type,props)=>({type,props});
@@ -56,7 +58,7 @@ const dependencies={
  '@/i18n/failure-messages':{useFailureMessages:()=>key=>key},
  '@/lib/posts/capture-failure':{CaptureFailureError:Error,captureFailureText:()=>''},
  '@/components/ui/Sheet':{Sheet:'sheet'},'@/components/ui/Field':{Field:'field'},'@/components/ui/Button':{Button:'button'},
- '@/lib/posts/upload-manager':{uploadManager:{}},'@/lib/intake/tea-references':tea,'@/lib/intake/last-tea':lastTea,
+ '@/lib/posts/upload-manager':{uploadManager:{}},'@/lib/intake/tea-references':tea,'@/lib/intake/last-tea':lastTea,'@/lib/posts/media-session':{activeMediaUserId:()=>account},
  '@/components/VoiceButton':{default:'voice',useVoiceActivity:()=>({active:false,activeRef:{current:false},onActiveChange(){}})},
 };
 const TEA=intake.DRINK_TILES.findIndex(tile=>tile.id==='tea-black');
@@ -138,7 +140,7 @@ test('a failed tea post does not close the sheet: postTile closes only after suc
  assert.match(source,/const postTea=async\(\)=>\{[\s\S]*?try\{await postTile\(TEA_TILE,chosenTeaMl\);\}finally\{setTeaPosting\(false\);\}/);
 });
 for(const [stored,expected] of [['tea-green','tea-green'],['tea-oolong','tea-oolong'],['not-a-tea','tea-black'],[null,'tea-black']])test('reopening opens on the last tea posted on this device ('+stored+' -> '+expected+'), at the usual size (PM 23:00Z, review T1)',()=>{
- store.clear();if(stored)store.set(lastTea.LAST_TEA_KEY,stored);
+ store.clear();account=accountA;if(stored)store.set(lastTea.lastTeaKey(accountA),stored);
  const listeners={};const sets={};let cursor=0;
  const messages=JSON.parse(fs.readFileSync(new URL('../messages/en.json',import.meta.url),'utf8'));
  const modules={
@@ -168,20 +170,32 @@ for(const [stored,expected] of [['tea-green','tea-green'],['tea-oolong','tea-ool
 
 for(const [outcome,postDrink,remembered] of [['posted',async()=>{},'tea-green'],['failed',async()=>{throw new Error('offline');},'tea-oolong']])
 test('only a posted tea is remembered: '+outcome+' Green after Oolong leaves '+remembered+'; tapping a chip changes nothing (PM 23:00Z)',async()=>{
- store.clear();store.set(lastTea.LAST_TEA_KEY,'tea-oolong');
+ store.clear();account=accountA;store.set(lastTea.lastTeaKey(accountA),'tea-oolong');
  const m=JSON.parse(fs.readFileSync(new URL('../messages/en.json',import.meta.url),'utf8'));
  const render=component('src/components/IntakeSheet.tsx','en',{...dependencies,'@/lib/posts/upload-manager':{uploadManager:{postDrink}}},{[S.sizeTile]:TEA,[S.teaId]:'tea-green'},[]);
  const all=nodes(render({embedded:true}));
  all.find(n=>n.type==='button'&&text(n)===m.postMenu.teaGreen).props.onClick();
- assert.equal(store.get(lastTea.LAST_TEA_KEY),'tea-oolong','a chip tap is not a post');
+ assert.equal(store.get(lastTea.lastTeaKey(accountA)),'tea-oolong','a chip tap is not a post');
  all.find(n=>n.type==='button'&&text(n)===m.postMenu.postDrink).props.onClick();
  await new Promise(resolve=>setTimeout(resolve,20)); // onClick is void postTea()
- assert.equal(store.get(lastTea.LAST_TEA_KEY),remembered);
+ assert.equal(store.get(lastTea.lastTeaKey(accountA)),remembered);
 });
-test('the remembered tea: a missing, garbage or unreadable value reads as Black tea',()=>{
- store.clear();assert.equal(lastTea.readLastTea(),'tea-black');
- store.set(lastTea.LAST_TEA_KEY,'__proto__');assert.equal(lastTea.readLastTea(),'tea-black');
- lastTea.rememberTea('tea-green');assert.equal(lastTea.readLastTea(),'tea-green');
+test('the remembered tea: a missing, garbage or unreadable value reads as Black tea; no account remembers nothing',()=>{
+ store.clear();assert.equal(lastTea.readLastTea(accountA),'tea-black');
+ store.set(lastTea.lastTeaKey(accountA),'__proto__');assert.equal(lastTea.readLastTea(accountA),'tea-black');
+ lastTea.rememberTea(accountA,'tea-green');assert.equal(lastTea.readLastTea(accountA),'tea-green');
+ lastTea.rememberTea(null,'tea-oolong');assert.equal(lastTea.readLastTea(null),'tea-black');assert.equal(store.size,1,'nothing stored without an account');
  const real=globalThis.localStorage;Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){throw new Error('denied');}});
- try{assert.equal(lastTea.readLastTea(),'tea-black');lastTea.rememberTea('tea-oolong');}finally{Object.defineProperty(globalThis,'localStorage',{configurable:true,value:real});}
+ try{assert.equal(lastTea.readLastTea(accountA),'tea-black');lastTea.rememberTea(accountA,'tea-oolong');}finally{Object.defineProperty(globalThis,'localStorage',{configurable:true,value:real});}
+});
+test('per account on one device: A posts Green, then B opens on Black and A still opens on Green (planner 01:00Z)',async()=>{
+ store.clear();account=accountA;
+ const m=JSON.parse(fs.readFileSync(new URL('../messages/en.json',import.meta.url),'utf8'));
+ const render=component('src/components/IntakeSheet.tsx','en',{...dependencies,'@/lib/posts/upload-manager':{uploadManager:{postDrink:async()=>{}}}},{[S.sizeTile]:TEA,[S.teaId]:'tea-green'},[]);
+ nodes(render({embedded:true})).find(n=>n.type==='button'&&text(n)===m.postMenu.postDrink).props.onClick();
+ await new Promise(resolve=>setTimeout(resolve,20));
+ assert.equal(lastTea.readLastTea(accountA),'tea-green');
+ account=accountB;assert.equal(lastTea.readLastTea(accountB),'tea-black','B starts on Black');
+ assert.equal(lastTea.readLastTea(accountA),'tea-green','A keeps their own');
+ account=accountA;
 });
