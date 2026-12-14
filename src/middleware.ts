@@ -198,5 +198,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/api", "/privacy", "/terms", "/s/:secret", "/first-meal", "/shell", "/welcome", "/sign-in", "/sign-up", "/reset-password", "/new-password", "/", "/search/:path*", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/notifications/:path*", "/people/:path*", "/status/:path*", "/admin/:path*", "/choose-handle"],
+  matcher: ["/api", "/privacy", "/terms", "/s/:secret", "/first-meal", "/shell", "/welcome", "/sign-in", "/sign-up", "/reset-password", "/new-password", "/", "/search/:path*", "/discover", "/days/:path*", "/profile/:path*", "/posts/:path*", "/social/:path*", "/notifications/:path*", "/people/:path*", "/status/:path*", "/admin/:path*", "/choose-handle"],
 };

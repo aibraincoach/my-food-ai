@@ -1,3 +1,5 @@
+import MealReplies from '@/components/social/MealReplies';
+import MealReactions from '@/components/social/MealReactions';
 import ExampleMeal from '@/components/social/ExampleMeal';
 import {withSharedReturn} from '@/lib/auth/shared-return';
 import LegalLinks from '@/components/legal/LegalLinks';
@@ -44,10 +46,14 @@ async function SharedMealLoaded({params}:{params:Promise<{id:string}>}){
  const social=user&&!currentPublic?(await readSocialCards(db,{postId:id,limit:1}))[0]:null;
  // A hidden/uncredited official example must never fall back to an ordinary public card.
  const card=currentPublic??(social?.visibility!=='everyone'?social:null);if(!card)notFound();
- return user?<TabsLayout><SharedMealContent card={card} signedIn/></TabsLayout>:<CaptureMessages><div className="mx-auto min-h-dvh w-full max-w-phone bg-surface desktop:max-w-[640px]"><SharedMealContent card={card} signedIn={false}/></div></CaptureMessages>;
+ const joined=Boolean(user&&!user.is_anonymous);
+ return joined?<TabsLayout><SharedMealContent card={card} signedIn/></TabsLayout>:<CaptureMessages><div className="mx-auto min-h-dvh w-full max-w-phone bg-surface desktop:max-w-[640px]"><SharedMealContent card={card} signedIn={false}/></div></CaptureMessages>;
 }
 async function SharedMealContent({card,signedIn}:{card:SharedCard;signedIn:boolean}){
  const t=await getTranslations('social');
  if(card.example){const errors=await getTranslations('errors');return <ExampleMeal card={card} getStarted={errors('getStarted')} signedIn={signedIn}/>;}
- return <main className="flex flex-col"><header className="flex min-h-top-safe items-center gap-4 px-screen-x"><Link href="/" className="flex min-h-tap items-center underline">{t('feedTitle')}</Link><h1 className="text-title">{title(card)}</h1></header><PostCard post={socialCardPost(card)} showDate publicReadOnly={!signedIn}/>{!signedIn&&<><LiveNutritionCard items={card.items} eatenAt={card.eaten_at}/><div className="flex flex-col gap-3 p-screen-x"><Link href={withSharedReturn('/sign-up','/social/'+card.id)} className="flex min-h-tap items-center justify-center rounded-field bg-text px-6 font-semibold text-surface">{t('joinToFollow')}</Link><Link href={withSharedReturn('/sign-in','/social/'+card.id)} className="min-h-tap text-center underline">{t('signIn')}</Link></div></>}<footer><LegalLinks/></footer></main>;
+ return <main className="flex flex-col"><header className="flex min-h-top-safe items-center gap-4 px-screen-x"><Link href="/" className="flex min-h-tap items-center underline">{t('feedTitle')}</Link><h1 className="text-title">{title(card)}</h1></header><PostCard post={socialCardPost(card)} showDate publicReadOnly={!signedIn}/>
+ <div className="px-screen-x"><MealReactions postId={card.id} signedIn={signedIn} likes={card.like_count} comments={card.comment_count} liked={card.liked_by_me}/></div>
+ <MealReplies postId={card.id} signedIn={signedIn}/>
+ {!signedIn&&<><LiveNutritionCard items={card.items} eatenAt={card.eaten_at}/><div className="flex flex-col gap-3 p-screen-x"><Link href={withSharedReturn('/sign-up','/social/'+card.id)} className="flex min-h-tap items-center justify-center rounded-field bg-text px-6 font-semibold text-surface">{t('joinToFollow')}</Link><Link href={withSharedReturn('/sign-in','/social/'+card.id)} className="min-h-tap text-center underline">{t('signIn')}</Link></div></>}<footer><LegalLinks/></footer></main>;
 }

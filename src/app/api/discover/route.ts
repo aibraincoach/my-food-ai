@@ -1,16 +1,22 @@
-import {engagementClient, engagementError, engagementHeaders} from '@/lib/social/engagement-route';
-import {parsePublicCursor, readPublicFeed} from '@/lib/social/public-feed';
+import {abortSignals} from '@/lib/cancellation';
+import {createClient} from '@/lib/supabase/server';
+import {engagementError, engagementHeaders} from '@/lib/social/engagement-route';
+import {parseFeedCursor} from '@/lib/posts/feed-cursor';
+import {readDiscoverMeals, readDiscoverPeople} from '@/lib/social/discover';
 
 export async function GET(request: Request) {
-  const db = await engagementClient(request);
-  if (db instanceof Response) return db;
-  const before = new URL(request.url).searchParams.get('before');
-  if (before) {
-    try { parsePublicCursor(before); }
+  const params = new URL(request.url).searchParams;
+  const tab = params.get('tab') ?? 'meals';
+  const before = params.get('before');
+  if (tab !== 'meals' && tab !== 'people') return engagementError(400);
+  if (before !== null) {
+    try { parseFeedCursor(before); }
     catch { return engagementError(400); }
   }
   try {
-    return Response.json(await readPublicFeed(db, before, 'discover'), {headers: engagementHeaders});
+    const db = await createClient(abortSignals.any([request.signal, abortSignals.timeout(8000)]));
+    const data = tab === 'people' ? await readDiscoverPeople(db, before) : await readDiscoverMeals(db, before);
+    return Response.json(data, {headers: engagementHeaders});
   } catch {
     return engagementError(503);
   }
