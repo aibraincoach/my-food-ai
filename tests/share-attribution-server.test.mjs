@@ -92,3 +92,18 @@ test('Node capture refuses external, unrelated and still-tagged destinations bef
  assert.deepEqual(calls,[]);
  assert.deepEqual(applied,[]);
 });
+test('a target too long for the capture hop goes straight to the clean address, never a dead-end 400 (Perplexity 39043a22)',async()=>{
+ const max=core.ATTRIBUTION_TARGET_MAX;assert.equal(max,2048);
+ const target=n=>'/m/AbCd2345?q='+'x'.repeat(n-'/m/AbCd2345?q='.length);
+ for(const [to,hops] of [[target(max),true],[target(max+1),false]]){
+  const response=await landing().attributionLanding(new NextRequest('https://local'+to+'&s='+'A'.repeat(22),{headers:{...active,cookie:session}}));
+  assert.equal(response.status,307);
+  const location=new URL(response.headers.get('location'));
+  if(hops){
+   assert.equal(location.pathname,'/api/share-attribution/land');assert.equal(location.searchParams.get('to'),to);
+   const hop=await nodeLanding().GET(new NextRequest(location.href,{headers:{...active,cookie:session}}));
+   assert.equal(hop.status,303,'the route accepts every target the Edge sends it');
+  }else assert.equal(location.pathname+location.search,to,'too long: clean address, no hop');
+  assert.equal(response.cookies.get(core.SHARE_ATTRIBUTION_COOKIE).value,await core.attributionHash('A'.repeat(22)),'pending attribution kept for the auth flow');
+ }
+});

@@ -2,6 +2,8 @@ import {publicAppUrl} from '@/lib/brand';
 /** Attribution carries no content grant and contains no account-derived bytes. */
 export const SHARE_ATTRIBUTION_COOKIE='__Host-mfa-share';
 export const SHARE_ATTRIBUTION_SECONDS=30*24*60*60;
+/** Longest clean target (path and query) the signed-in capture hop carries in ?to=. */
+export const ATTRIBUTION_TARGET_MAX=2048;
 export const SHARE_ATTRIBUTION_HEADERS={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow'};
 export const validAttributionToken=(value:unknown):value is string=>typeof value==='string'&&/^[A-Za-z0-9_-]{22}$/.test(value);
 export const validAttributionHash=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);

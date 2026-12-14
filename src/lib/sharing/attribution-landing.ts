@@ -1,7 +1,7 @@
 import {NextResponse,type NextRequest} from 'next/server';
 import {attributionActiveNavigation, attributionDocumentNavigation} from './attribution-navigation';
 import {
-  attributionTargetPath, validAttributionToken, attributionHash,
+  attributionTargetPath, validAttributionToken, attributionHash, ATTRIBUTION_TARGET_MAX,
   SHARE_ATTRIBUTION_COOKIE, SHARE_ATTRIBUTION_HEADERS, attributionCookieOptions,
 } from './attribution';
 
@@ -28,9 +28,12 @@ export async function attributionLanding(request:NextRequest):Promise<NextRespon
   }
 
   const sessionPresent=request.cookies.getAll().some(({name})=>/^sb-.+-auth-token(?:\.\d+)?$/.test(name));
-  const capture=pending && sessionPresent && attributionActiveNavigation(request.headers);
+  // A target too long for the hop goes straight to the content; the pending
+  // cookie stays for the auth flow, so the link never dead-ends.
+  const to=clean.pathname+clean.search;
+  const capture=pending && sessionPresent && to.length<=ATTRIBUTION_TARGET_MAX && attributionActiveNavigation(request.headers);
   const target=capture ? new URL('/api/share-attribution/land',clean.origin) : clean;
-  if (capture) target.searchParams.set('to',clean.pathname+clean.search);
+  if (capture) target.searchParams.set('to',to);
   const response=NextResponse.redirect(target,307);
   for (const [name,value] of Object.entries(SHARE_ATTRIBUTION_HEADERS)) response.headers.set(name,value);
   if (pending) response.cookies.set(SHARE_ATTRIBUTION_COOKIE,pending,attributionCookieOptions);

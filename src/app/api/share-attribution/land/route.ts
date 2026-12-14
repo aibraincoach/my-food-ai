@@ -6,13 +6,13 @@ import {fetchWithSignals} from '@/lib/supabase/cancellable-fetch';
 import {attributionActiveNavigation} from '@/lib/sharing/attribution-navigation';
 import {captureAttribution} from '@/lib/sharing/attribution-server';
 import {
-  attributionTargetPath, parseAttributionCookie, SHARE_ATTRIBUTION_COOKIE,
+  attributionTargetPath, ATTRIBUTION_TARGET_MAX, parseAttributionCookie, SHARE_ATTRIBUTION_COOKIE,
   SHARE_ATTRIBUTION_HEADERS, attributionCookieOptions,
 } from '@/lib/sharing/attribution';
 
 export async function GET(request: NextRequest) {
   const to=request.nextUrl.searchParams.get('to');
-  if (!to?.startsWith('/') || to.length>2048 || request.nextUrl.searchParams.size!==1 ||
+  if (!to?.startsWith('/') || to.length>ATTRIBUTION_TARGET_MAX || request.nextUrl.searchParams.size!==1 ||
       !attributionTargetPath(to.split('?')[0])) {
     return new Response(null,{status:400,headers:SHARE_ATTRIBUTION_HEADERS});
   }
