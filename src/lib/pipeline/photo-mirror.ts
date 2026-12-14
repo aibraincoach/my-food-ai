@@ -2,7 +2,8 @@ import {abortSignals} from '@/lib/cancellation';
 import {MAX_ORIGINAL_PHOTO_BYTES,mediaTransferDeadlineMs} from '@/lib/media/photo-limits';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {isOwnedPhotoPath} from '@/lib/media/paths';
-import {mediaDualWriteEnabled,serviceWriteMediaStore,mirrorLoadedOriginal} from '@/lib/media/store/write-server';
+import {mediaDualWriteEnabled,serviceWriteMediaStore,mirrorLoadedOriginal,mirrorPrimaryCopy} from '@/lib/media/store/write-server';
+import {feedPhotoPath} from '@/lib/posts/feed-photo';
 import {loadPhoto,coalescePhotoMirrorWork} from './photo-loader';
 import {photoStillUploading} from '@/lib/media/upload-window';
 import {ApiError,ioError} from '@/lib/worker/errors';
@@ -33,6 +34,10 @@ export async function ensureMirroredPostPhotos(admin:SupabaseClient,postId:strin
       const bytes=new Uint8Array(await loaded.data.arrayBuffer());
       const sha256=await mirrorLoadedOriginal(admin,photo.storage_path,bytes);
       if(!sha256)throw Error('Meal photo mirror mode changed during work.');
+      // The browser uploads a .feed.jpg beside the original (the deleted-meals
+      // list reads it); R2 needs it too before the checkpoint below.
+      const feed=feedPhotoPath(photo.storage_path,post.user_id,postId);
+      if(feed)await mirrorPrimaryCopy(admin,feed);
       const sourceWidth=await photoVariantSourceWidth(bytes);
       let encoded:Awaited<ReturnType<typeof buildPhotoVariants>>|undefined;
       for(const width of PHOTO_VARIANT_WIDTHS){

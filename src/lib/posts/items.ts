@@ -118,7 +118,7 @@ export async function editPostItem(admin: SupabaseClient, postId: string, userId
   return { error: null, itemId: data as string | null };
 }
 
-export async function getPostDetailCore(supabase: SupabaseClient, postId: string, zone = "UTC", mediaStore?: MediaObjects, viewerId?:string) {
+export async function getPostDetailCore(supabase: SupabaseClient, postId: string, zone = "UTC", viewerId?:string) {
   const baseFields = "id,user_id,caption,eaten_at,visibility,status,analysis_initialized_at,servings,source_post_id,created_at,fail_reason,agent_token_id,agent_tokens(name),needs_input,question,active_job_id,deleted_at";
   type PostRow = FeedRow & {visibility:import('@/lib/social/visibility').MealVisibility;analysis_initialized_at:string|null;servings:number;source_post_id:string|null;needs_input:unknown;identify_model:string|null;identify_host:string|null;open_identify_failed:boolean};
   // #1102: one read with the identify columns (migration 0032). A failed read fails the page; it is not retried without them.
@@ -145,7 +145,7 @@ export async function getPostDetailCore(supabase: SupabaseClient, postId: string
   });
   const photo=photos[0]??null;
   const card = post.needs_input == null || post.status === "failed"
-    ? { ...(await toFeedPost(supabase, post, zone, { items: current, revisionBefore, media: mediaRows ?? [] }, mediaStore,viewerId)) } : null;
+    ? { ...(await toFeedPost(supabase, post, zone, { items: current, revisionBefore, media: mediaRows ?? [] }, viewerId)) } : null;
   const byId=new Map(photos.map(entry=>[entry.id,entry]));
   const slides:DetailSlide[]=(card?.slides??[]).map(slide=>{
     const original=slide.kind==='photo'?byId.get(slide.id):null;
@@ -158,12 +158,15 @@ export async function getPostDetailCore(supabase: SupabaseClient, postId: string
 
 export async function getPostDetailSecondary(supabase:SupabaseClient,core:NonNullable<Awaited<ReturnType<typeof getPostDetailCore>>>,zone='UTC',mediaStore?:MediaObjects,viewerId?:string){
  const {post,items}=core;
- // The mask route serves only the meal's owner; anyone else who may see the meal
- // keeps signed outline URLs (Perplexity 47c973f5).
- const useMaskRoute=!mediaStore&&viewerId===post.user_id&&mediaReadsUseR2();
+ // Outlines belong to the meal's owner. Another viewer's principal cannot sign
+ // the owner's paths, so they get none (as on Supabase). In r2 read mode the
+ // owner reads them through the same-origin mask route and nobody signs here;
+ // a caller that passes its own store (agents) passes one wrapped by withR2Reads.
+ const r2=mediaReadsUseR2(),useMaskRoute=!mediaStore&&viewerId===post.user_id&&r2;
  const paths=items.map(item=>item.mask_path).filter((value):value is string=>Boolean(value));
+ const sign=paths.length>0&&!useMaskRoute&&(Boolean(mediaStore)||!r2);
  const [signed,hydration]=await Promise.all([
-  !useMaskRoute&&paths.length?(mediaStore ?? await sessionMediaStore(supabase)).signGetMany(paths,3600):Promise.resolve(null),
+  sign?(mediaStore ?? await sessionMediaStore(supabase)).signGetMany(paths,3600):Promise.resolve(null),
   getPostHydrationData(supabase,post.user_id,[{id:post.id,eaten_at:post.eaten_at,items}],zone),
  ]);
  if(signed?.error)throw new Error('Meal outlines could not be loaded.');
@@ -179,7 +182,7 @@ export type PostDetailSecondaryData=Awaited<ReturnType<typeof getPostDetailSecon
 
 // API/agent callers compose exactly the same readers as the streaming page.
 export async function getPostDetail(supabase:SupabaseClient,postId:string,zone='UTC',mediaStore?:MediaObjects){
- const core=await getPostDetailCore(supabase,postId,zone,mediaStore);if(!core)return null;
+ const core=await getPostDetailCore(supabase,postId,zone);if(!core)return null;
  const secondary=await getPostDetailSecondary(supabase,core,zone,mediaStore);
  return{...core,...secondary.hydrated,items:secondary.items,openFallback:secondary.openFallback,isDrink:secondary.isDrink,cardData:secondary.cardData,
   card:core.card?{...core.card,...secondary.hydrated}:null};

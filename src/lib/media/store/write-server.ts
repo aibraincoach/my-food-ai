@@ -62,3 +62,18 @@ export async function mirrorLoadedOriginal(client:SupabaseClient,path:string,byt
   return createHash('sha256').update(bytes).digest('hex');
   } catch(cause) {if(isDualMediaWriteFailure(cause))throw cause;throw new DualMediaWriteFailure('mirror','configuration',cause);}
 }
+
+/** Mirrors an object the browser uploaded straight to the primary (the meal's
+ * .feed.jpg). Create-only and byte-verified; an absent primary object is skipped. */
+export async function mirrorPrimaryCopy(client:SupabaseClient,path:string):Promise<void> {
+  if(!mediaDualWriteEnabled())return;
+  const primary=serviceMediaStore(client);
+  const read=await primary.download(path);
+  if(read.error?.kind==='missing')return;
+  if(read.error)throw new DualMediaWriteFailure('primary','read',read.error);
+  try {
+  const {mirrorLoadedMedia}=await import('./dual-write');
+  const result=await mirrorLoadedMedia(primary,await configuredR2MediaStore(),path,new Uint8Array(await read.data.arrayBuffer()),{contentType:'image/jpeg',upsert:false});
+  if(result.error)throw result.error;
+  } catch(cause) {if(isDualMediaWriteFailure(cause))throw cause;throw new DualMediaWriteFailure('mirror','configuration',cause);}
+}

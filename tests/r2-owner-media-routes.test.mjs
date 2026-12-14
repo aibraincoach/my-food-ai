@@ -63,14 +63,14 @@ for (const [kind, route, type, storagePath] of [
       '@/lib/media/store/read-mode':{mediaReadsUseR2:()=>enabled},
       '@/lib/media/store/types':mediaTypes,
       '@/lib/media/store/read-server':{
-        authorizedOwnerR2Read:async (actualDb, id)=>(path, options)=>{
+        ownerMediaReader:async (actualDb, id)=>({get:async (path, options)=>{
           assert.equal(actualDb,db);
           assert.equal(id,owner);
           assert.equal(options.maxBytes,MAX_ORIGINAL_PHOTO_BYTES);
           assert.ok(options.signal);
           reads.push(path);
           return missing?{error:{kind:'missing'}}:{data:new Response('test bytes')};
-        },
+        }}),
       },
     };
     const exports = {};

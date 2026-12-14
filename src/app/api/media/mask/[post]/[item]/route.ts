@@ -1,5 +1,5 @@
 import {abortSignals} from '@/lib/cancellation';
-import {authorizedOwnerR2Read} from '@/lib/media/store/read-server';
+import {ownerMediaReader} from '@/lib/media/store/read-server';
 import {mediaReadsUseR2} from '@/lib/media/store/read-mode';
 import {mediaReadFailureStatus} from '@/lib/media/store/types';
 import {MAX_ORIGINAL_PHOTO_BYTES} from '@/lib/media/photo-limits';
@@ -27,9 +27,9 @@ export async function GET(request: Request, {params}: {params: Promise<{post: st
     const path = mask.data?.mask_path;
     if (!path?.startsWith(`${user.id}/${post}/masks/`) || !path.endsWith('.png')) return empty(404);
 
-    const read = await authorizedOwnerR2Read(db, user.id, signal);
-    if (!read) return empty(401);
-    const result = await read(path, {maxBytes: MAX_ORIGINAL_PHOTO_BYTES, signal});
+    const reader = await ownerMediaReader(db, user.id);
+    if (!reader) return empty(401);
+    const result = await reader.get(path, {maxBytes: MAX_ORIGINAL_PHOTO_BYTES, signal});
     if (result.error) return empty(mediaReadFailureStatus(result.error));
     return new Response(result.data.body, {headers: {...headers, 'Content-Type': 'image/png'}});
   } catch {

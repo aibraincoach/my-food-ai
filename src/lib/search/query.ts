@@ -14,7 +14,7 @@ async function run(db:SupabaseClient,query:Query,zone:string,viewerId?:string) {
   if(error) throw new Error("Search is unavailable.");
   const rows=(data??[]) as {id:string}[];
   const page=rows.slice(0,SEARCH_PAGE_SIZE);
-  const posts = await getPostCards(db,page.map(row=>row.id),zone,undefined,viewerId);
+  const posts = await getPostCards(db,page.map(row=>row.id),zone,viewerId);
   return {posts,truncated:rows.length>SEARCH_PAGE_SIZE};
 }
 export async function searchPosts(db:SupabaseClient,text:string,timeZone?:string,viewerId?:string,signal?:AbortSignal):Promise<SearchResult> {
