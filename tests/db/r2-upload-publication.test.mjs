@@ -40,7 +40,35 @@ test('reserve, upload and publish copies real draft bytes to R2 and retires Supa
    assert.equal(createHash('sha256').update(new Uint8Array(await copy.data.arrayBuffer())).digest('hex'),sha);
    assert.equal((await serviceMediaStore(admin).download(path)).error?.kind,'missing','Supabase staging is deleted before success');
   }
+  // A normal claim happens after the successful publish returns with staging gone.
+  const queued=await admin.from('jobs').select('id').eq('post_id',id).eq('kind','analyze').single();
+  assert.equal(queued.error,null);
+  assert.equal((await admin.from('jobs').update({priority:-32768}).eq('id',queued.data.id)).error,null);
+  const claimed=await admin.rpc('claim_owned_job',{p_reader_format:4});
+  assert.equal(claimed.error,null);
+  assert.equal(claimed.data.id,queued.data.id);
+  const screenBefore=await admin.from('post_photo_screens').select('media_id,generation,verdict').eq('post_id',id).single();
+  assert.equal(screenBefore.error,null);
+  assert.equal(screenBefore.data.verdict,'pending');
+  const screened=await admin.rpc('record_photo_screen',{
+   p_post:id,p_job:queued.data.id,p_verdict:'none',p_expected:[{
+    media_id:screenBefore.data.media_id,generation:screenBefore.data.generation,sha256:sha,
+   }],
+  });
+  assert.equal(screened.error,null);
+  assert.equal(screened.data,true);
+  const screenQuery=()=>admin.from('post_photo_screens').select('generation,verdict,source_sha256,decided_at').eq('post_id',id).single();
+  const decided=await screenQuery();
+  assert.equal(decided.error,null);
+  assert.equal(decided.data.verdict,'none');
+  assert.equal(decided.data.source_sha256,sha);
+  assert.ok(decided.data.decided_at);
+  assert.equal(decided.data.generation,screenBefore.data.generation);
   assert.equal(await publishUpload(admin,user,id,'en'),id,'a published retry succeeds after staging deletion');
+  const afterRetry=await screenQuery();
+  assert.equal(afterRetry.error,null);
+  assert.deepEqual(afterRetry.data,decided.data,'published retry and absent staging keep the exact screening decision');
+  assert.equal((await admin.from('jobs').update({status:'finished',finished_at:new Date().toISOString()}).eq('id',queued.data.id)).error,null);
   const derivatives=[paths[0].replace('.jpg','.sharp-v2-320.webp'),`${user}/${id}/cards/${randomUUID()}/card.png`,`${user}/${id}/masks/${randomUUID()}/0.png`];
   for(const path of derivatives){paths.push(path);assert.equal((await r2.put(path,bytes,{contentType:'image/jpeg',upsert:false})).error,null);}
   assert.equal((await owner.rpc('delete_post',{p_post_id:id,p_paths:[]})).error,null);
