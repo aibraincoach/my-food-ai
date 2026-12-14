@@ -51,7 +51,7 @@ const cleanup: JobHandler = async (admin, job) => {
     const store = await serviceWriteMediaStore(admin,true);
     const owned = `${maskPrefix}${rebuild}`;
     const archived = new Set<string>(candidates);
-    const directories = [owned];
+    const directories = [owned],seenDirectories=new Set([owned]);
     let pages = 0;
     for (const directory of directories) {
       let cursor: string | undefined;
@@ -61,7 +61,7 @@ const cleanup: JobHandler = async (admin, job) => {
         if (error) throw ioError('Rebuild mask paths could not be listed.',error);
         for (const entry of data.entries) {
           const path = `${directory}/${entry.name}`;
-          if (entry.directory && directory === owned && isUuid(entry.name)) directories.push(path);
+          if (entry.directory && directory === owned && isUuid(entry.name)){if(!seenDirectories.has(path)){seenDirectories.add(path);directories.push(path);}}
           else if (!entry.directory && validMask(path)) archived.add(path);
         }
         cursor = data.nextCursor ?? undefined;
@@ -117,7 +117,9 @@ const cleanup: JobHandler = async (admin, job) => {
   const pending = new Set<string>(paths);
   // Also discover generated card versions/copies not referenced by post_media.
   // Finish listing before deleting, so listing cannot skip removed objects.
+  const walked=new Set<string>();
   const walk = async (directory: string) => {
+    if(walked.has(directory))return;walked.add(directory);
     let cursor: string | undefined;
     do {
       const { data, error } = await bucket.list(directory, { limit: 100, cursor });

@@ -59,3 +59,9 @@ test('real primary-copy rejects a missing required original and reconciles an ex
  f.primary.download=async()=>({data:new Blob([body]),error:null});
  await f.mirrorPrimaryCopy({},path,options);assert.equal(puts,1,'create-only conflict reconciles through a real byte read');
 });
+
+test('r2-only primary-copy uses metadata HEAD for an existing mirror and never downloads it',async()=>{
+ const f=factory({...settings,MEDIA_WRITE_MODE:'r2-only',MEDIA_READ_MODE:'r2'},false,{head:async()=>({data:{bytes:3},error:null}),download:()=>assert.fail('no image download on existence check')});
+ f.primary.download=()=>assert.fail('existing R2 object needs no staging read');
+ await f.mirrorPrimaryCopy({},'alice/post/0.jpg',{maxBytes:100,signal:new AbortController().signal,required:true});
+});
