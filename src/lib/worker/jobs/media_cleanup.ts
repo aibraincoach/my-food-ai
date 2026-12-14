@@ -22,8 +22,10 @@ async function removeUnreferencedMasks(admin: Parameters<JobHandler>[0], paths: 
 }
 
 const cleanup: JobHandler = async (admin, job) => {
-  if(job.payload.r2_primary_sweep===true){
-    if(job.post_id!==null||Object.keys(job.payload).length!==1)throw Error('Invalid primary staging sweep');
+  if(job.payload.r2_primary_sweep!==undefined){
+    if(job.post_id!==null||job.payload.r2_primary_sweep!==true
+      ||Object.keys(job.payload).some(key=>key!=='r2_primary_sweep'&&key!=='post_ownership')
+      ||('post_ownership' in job.payload&&typeof job.payload.post_ownership!=='boolean'))throw Error('Invalid primary staging sweep');
     await (await import('@/lib/media/store/retire-primary-server')).sweepPrimaryStaging(admin);return;
   }
   if (job.payload.avatar_media_id !== undefined) {
