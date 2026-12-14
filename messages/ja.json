@@ -1133,6 +1133,7 @@
   "oauth": {
     "signInTitle": "サインインして{client}を接続",
     "signInBack": "サインインしたあと、この画面に戻って承認します。",
+    "joinBack": "登録したあと、この画面に戻って承認します。",
     "title": "{client}が接続を求めています",
     "signedInAs": "@{handle} としてサインイン中",
     "canDo": "{client}にできること",

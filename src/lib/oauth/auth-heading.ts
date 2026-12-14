@@ -7,5 +7,5 @@ import {APPROVE_PATH} from '@/lib/oauth/pending';
 export async function oauthAuthHeading(returnTo:string|null,page:'signIn'|'join'):Promise<{title:string;description:string}|null>{
   if(returnTo!==APPROVE_PATH)return null;
   const t=await getTranslations('oauth');
-  return {title:t(page==='signIn'?'signInTitle':'guestTitle',{client:CHATGPT_NAME}),description:t('signInBack')};
+  return {title:t(page==='signIn'?'signInTitle':'guestTitle',{client:CHATGPT_NAME}),description:t(page==='signIn'?'signInBack':'joinBack')};
 }

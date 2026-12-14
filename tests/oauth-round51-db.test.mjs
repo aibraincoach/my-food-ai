@@ -115,3 +115,25 @@ test('refresh grace window: a parallel retry rotates again; 29 s in is honoured,
   assert.equal(psql(rotate(c.person,'g-refresh-1','g-refresh-3')).trim(),'refused','31 s: refused');assert.equal(revoked(c.token),true,'31 s: revoked');
  }finally{if(people.length)psql(`delete from auth.users where id in(${people.map(p=>`'${p}'`).join(',')});`);}
 });
+
+// Perplexity 3ebe0900: two approvals for the same person and client exchanged at
+// once must still leave one live connection (one waits for the other's lock).
+test('two exchanges at once for one person and client leave exactly one live connection',{skip:!local},async()=>{
+ const {spawn}=await import('node:child_process');
+ const client='https://chatgpt.com/oauth/client.json',redirect='https://chatgpt.com/connector_platform_oauth_redirect',resource='http://127.0.0.1:3000/mcp';
+ const psql=sql=>execFileSync('psql',['-XqAt','--dbname',database,'-v','ON_ERROR_STOP=1'],{input:sql,encoding:'utf8',timeout:20000});
+ const later=sql=>new Promise((resolve,reject)=>{const child=spawn('psql',['-XqAt','--dbname',database,'-v','ON_ERROR_STOP=1']);let out='',err='';child.stdout.on('data',d=>out+=d);child.stderr.on('data',d=>err+=d);child.on('close',code=>code===0?resolve(out.trim()):reject(Error(err)));child.stdin.end(sql);});
+ const person=randomUUID();
+ const issue=name=>`select public.oauth_issue_code('${person}','${h(name+person)}','${client}','ChatGPT','${redirect}','${'c'.repeat(43)}','meals:read_add','${resource}');`;
+ const exchange=name=>`select public.oauth_exchange_code('${h(name+person)}','${client}','${redirect}','${'c'.repeat(43)}','${resource}','${h('acc-'+name+person)}','ss-1','${h('ref-'+name+person)}');`;
+ try{
+  psql(`insert into auth.users(id)values('${person}');${issue('x-code-a')}${issue('x-code-b')}`);
+  const first=later(`begin;set local statement_timeout='10s';${exchange('x-code-a')}select pg_sleep(1.5);commit;`);
+  await new Promise(resolve=>setTimeout(resolve,500));
+  const second=later(`set statement_timeout='10s';${exchange('x-code-b')}`);
+  const [a,b]=await Promise.all([first,second]);
+  assert.match(a.split('\n')[0],/^[0-9a-f-]{36}$/);assert.match(b,/^[0-9a-f-]{36}$/);
+  const live=psql(`select t.id from public.agent_tokens t join public.oauth_refresh r on r.agent_token_id=t.id where t.user_id='${person}' and r.client_id='${client}' and t.revoked_at is null;`).trim().split('\n').filter(Boolean);
+  assert.deepEqual(live,[b],'only the later exchange is live');
+ }finally{psql(`delete from auth.users where id='${person}';`);}
+});

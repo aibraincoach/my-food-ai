@@ -1133,6 +1133,7 @@
   "oauth": {
     "signInTitle": "Sign in to connect {client}",
     "signInBack": "You will come back here to approve.",
+    "joinBack": "You will come back here to approve.",
     "title": "{client} wants to connect",
     "signedInAs": "Signed in as @{handle}",
     "canDo": "{client} can",

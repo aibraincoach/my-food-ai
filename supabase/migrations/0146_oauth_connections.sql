@@ -115,6 +115,9 @@ begin
  if c.expires_at<=now() or c.client_id<>p_client_id or c.redirect_uri<>p_redirect or c.code_challenge<>p_challenge or c.resource<>p_resource then
   return null;end if;
  -- One connection per person and client: approving again replaces the old one.
+ -- Two exchanges for the same person and client wait here in turn, so the
+ -- second one's revoke sees (and replaces) the first one's new connection.
+ perform pg_advisory_xact_lock(hashtextextended('oauth-connection:'||c.user_id||':'||c.client_id,0));
  update public.agent_tokens t set revoked_at=now() from public.oauth_refresh r
   where r.agent_token_id=t.id and t.user_id=c.user_id and r.client_id=c.client_id and t.revoked_at is null;
  insert into public.agent_tokens(user_id,name,mode,access_kind,token_hash,token_last4,expires_at)

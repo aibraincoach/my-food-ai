@@ -19,24 +19,36 @@ export class OAuthClientError extends Error {
 // A definitive failure is remembered for a minute, so a stream of requests
 // naming a missing client can't turn each one into a fetch. A transient one is
 // remembered for seconds: one chatgpt.com blip must not refuse every authorize
-// for a minute. The map is bounded.
+// for a minute. Documents that loaded and failures live in separate bounded
+// maps, so a stream of made-up ids can't push the real client out.
 const CACHE_MS=5*60_000,FAILURE_MS=60_000,TRANSIENT_MS=5_000;
 /** Outbound client-document fetches per instance per rolling minute. ChatGPT
  * uses one stable document per connector, so real traffic is a few fetches an
  * hour; 30 lets a burst of real people through while a flood of made-up client
  * ids (each a cache miss) cannot become a flood of requests to chatgpt.com.
- * Cache hits don't count. Over the cap: a transient refusal, not cached. */
+ * Cache hits don't count. Over the cap, a client that loaded before is served
+ * from its last good document, however old; anything else is a transient
+ * refusal, not cached. */
 export const MAX_CLIENT_FETCHES_PER_MINUTE=30;
 type Entry={at:number;client?:OAuthClient;error?:OAuthClientError};
+function bounded<V>(max:number){
+  const map=new Map<string,V>();
+  return {map,put(key:string,value:V){map.delete(key);map.set(key,value);while(map.size>max)map.delete(map.keys().next().value!);}};
+}
 export function createClientCache({max=256,fetchesPerMinute=MAX_CLIENT_FETCHES_PER_MINUTE}:{max?:number;fetchesPerMinute?:number}={}){
-  const entries=new Map<string,Entry>();
+  const good=bounded<{at:number;client:OAuthClient}>(max),bad=bounded<{at:number;error:OAuthClientError}>(max);
   let fetches:number[]=[];
   return {
     /** Spends one fetch from this minute's budget, or false when it's used up. */
     allowFetch(now:number){fetches=fetches.filter(at=>now-at<60_000);if(fetches.length>=fetchesPerMinute)return false;fetches.push(now);return true;},
-    get(clientId:string,now:number){const hit=entries.get(clientId);return hit&&now-hit.at<(hit.client?CACHE_MS:hit.error?.transient?TRANSIENT_MS:FAILURE_MS)?hit:undefined;},
-    set(clientId:string,entry:Entry){entries.delete(clientId);entries.set(clientId,entry);while(entries.size>max)entries.delete(entries.keys().next().value!);},
-    size:()=>entries.size,
+    get(clientId:string,now:number):Entry|undefined{
+      const ok=good.map.get(clientId);if(ok&&now-ok.at<CACHE_MS)return ok;
+      const failed=bad.map.get(clientId);return failed&&now-failed.at<(failed.error.transient?TRANSIENT_MS:FAILURE_MS)?failed:undefined;
+    },
+    /** The last document that loaded, however old: served only over the cap. */
+    lastGood:(clientId:string)=>good.map.get(clientId)?.client,
+    set(clientId:string,entry:Entry){if(entry.client){bad.map.delete(clientId);good.put(clientId,{at:entry.at,client:entry.client});}else if(entry.error)bad.put(clientId,{at:entry.at,error:entry.error});},
+    size:()=>good.map.size+bad.map.size,
   };
 }
 export type ClientCache=ReturnType<typeof createClientCache>;
@@ -47,7 +59,7 @@ export async function fetchOAuthClient(clientId:unknown,fetcher:typeof fetch=fet
   const hit=cache?.get(clientId,now);
   if(hit?.client)return hit.client;
   if(hit?.error)throw hit.error;
-  if(cache&&!cache.allowFetch(now))throw new OAuthClientError('Client metadata unavailable',true);
+  if(cache&&!cache.allowFetch(now)){const last=cache.lastGood(clientId);if(last)return last;throw new OAuthClientError('Client metadata unavailable',true);}
   try{
     const client=await readOAuthClient(clientId,fetcher);
     cache?.set(clientId,{at:now,client});

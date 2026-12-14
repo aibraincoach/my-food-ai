@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 // Round 51 (#1450): our own OAuth 2.1 layer for ChatGPT over agent tokens.
 // Database rules (single use, expiry, rotation, revocation) are proven in
 // tests/oauth-round51-db.test.mjs; this file covers the HTTP-free logic.
@@ -221,7 +222,8 @@ test('client metadata: a failure is cached briefly, the cache is bounded, and a 
   await fetchOAuthClient(CLIENT,good,62_000,cache);assert.equal(fetches,2,'and is retried after it');
   await fetchOAuthClient(CLIENT,good,63_000,cache);assert.equal(fetches,2,'a success is cached');
   for(const id of ['a','b','c'])await assert.rejects(fetchOAuthClient(`https://chatgpt.com/oauth/${id}/client.json`,missing,64_000,cache));
-  assert.ok(cache.size()<=2,'bounded: '+cache.size());
+  assert.ok(cache.size()<=3,'bounded: 2 failures + 1 good, was '+cache.size());
+  await fetchOAuthClient(CLIENT,good,65_000,cache);assert.equal(fetches,5,'failures never push the good document out');
   // No content-length, a stream past the cap: refused without reading it all.
   let pulled=0;const body=new ReadableStream({pull(controller){pulled++;controller.enqueue(new TextEncoder().encode('x'.repeat(16_384)));if(pulled>100)controller.close();}});
   await assert.rejects(fetchOAuthClient(CLIENT,async()=>new Response(body),0,createClientCache()),/too large/);
@@ -278,7 +280,7 @@ for(const locale of ['en','ja'])test(locale+': sign-in and sign-up share one Cha
   vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/lib/oauth/auth-heading.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:n=>{assert.ok(n in mods,n);return mods[n];}});
   const fill=key=>messages.oauth[key].replace('{client}',client.CHATGPT_NAME);
   assert.deepEqual(JSON.parse(JSON.stringify(await exports.oauthAuthHeading('/oauth/approve','signIn'))),{title:fill('signInTitle'),description:messages.oauth.signInBack});
-  assert.deepEqual(JSON.parse(JSON.stringify(await exports.oauthAuthHeading('/oauth/approve','join'))),{title:fill('guestTitle'),description:messages.oauth.signInBack});
+  assert.deepEqual(JSON.parse(JSON.stringify(await exports.oauthAuthHeading('/oauth/approve','join'))),{title:fill('guestTitle'),description:messages.oauth.joinBack});
   for(const other of [null,'/first-meal','/oauth/approve/x'])assert.equal(await exports.oauthAuthHeading(other,'join'),null);
   for(const page of ['sign-in','sign-up']){const source=readFileSync(new URL('../src/app/(auth)/'+page+'/page.tsx',import.meta.url),'utf8');assert.ok(source.includes('oauthAuthHeading('),page);assert.ok(!source.includes('APPROVE_PATH'),page+': no own copy of the rule');}
 });
@@ -301,4 +303,26 @@ test('outbound client fetches are capped per minute: 30 go out, the 31st does no
   const ok=async()=>{goodFetches++;return Response.json({client_id:id(99),client_name:'ChatGPT',redirect_uris:['https://chatgpt.com/cb']});};
   for(let i=0;i<5;i++)await fetchOAuthClient(id(99),ok,1_000+i,good);
   assert.equal(goodFetches,1);
+});
+test('a flood of made-up ids can neither evict nor starve the real client: over the cap its last good document is served (reviewer F1, Perplexity 3ebe0900)',async()=>{
+  const {fetchOAuthClient,createClientCache}=await import('../src/lib/oauth/client.ts');
+  const real='https://chatgpt.com/oauth/real/client.json',fake=i=>'https://chatgpt.com/oauth/fake'+i+'/client.json';
+  const cache=createClientCache({max:4,fetchesPerMinute:3});let realFetches=0;
+  const ok=async()=>{realFetches++;return Response.json({client_id:real,client_name:'ChatGPT',redirect_uris:['https://chatgpt.com/cb']});};
+  const missing=async()=>new Response('nope',{status:404});
+  assert.equal((await fetchOAuthClient(real,ok,0,cache)).clientName,'ChatGPT');
+  // Six minutes later the document is stale and a flood has spent the budget.
+  for(let i=0;i<3;i++)await assert.rejects(fetchOAuthClient(fake(i),missing,360_000,cache),e=>!e.transient);
+  await assert.rejects(fetchOAuthClient(fake(3),missing,360_001,cache),e=>e.transient);
+  // The real client is still served, from its last good document, with no fetch.
+  assert.equal((await fetchOAuthClient(real,ok,360_002,cache)).clientName,'ChatGPT');assert.equal(realFetches,1);
+  // A client never seen before gets the transient refusal.
+  await assert.rejects(fetchOAuthClient(fake(10),missing,360_004,cache),e=>e.transient);
+  // A minute on, the budget is back and the real document is refreshed.
+  await fetchOAuthClient(real,ok,420_001,cache);assert.equal(realFetches,2);
+});
+test('the join page says "after joining" in Japanese; sign-in keeps "after signing in" (reviewer J1)',async()=>{
+  const ja=JSON.parse(readFileSync('messages/ja.json','utf8')).oauth,en=JSON.parse(readFileSync('messages/en.json','utf8')).oauth;
+  assert.match(ja.joinBack,/^登録したあと/);assert.match(ja.signInBack,/^サインインしたあと/);assert.ok(en.joinBack);
+  assert.match(readFileSync('src/lib/oauth/auth-heading.ts','utf8'),/page==='signIn'\?'signInBack':'joinBack'/);
 });
