@@ -1,3 +1,4 @@
+import {mediaReadsUseR2} from '@/lib/media/store/read-mode';
 import {userMediaStore} from '@/lib/media/store/supabase';
 import type {SupabaseClient} from '@supabase/supabase-js';
 export type DeletedPost={id:string;caption:string;eaten_at:string;deleted_at:string;thumbnail_path:string|null;thumbnail:string|null};
@@ -14,12 +15,16 @@ export async function restorePost(db:SupabaseClient,userId:string,postId:string)
  const {data,error}=await db.rpc('restore_post',{p_post_id:postId});
  return {ok:data===true,error:error?.message};
 }
+export function deletedThumbnailPath(path:string|null):string|null {
+ return path?.replace(/\.[^/.]+$/,'.feed.jpg')??null;
+}
 export async function listDeleted(db:SupabaseClient,userId:string):Promise<DeletedPost[]>{
  const {data,error}=await db.rpc('list_deleted_posts',{p_user_id:userId});
  if(error)throw new Error('Deleted posts could not be loaded.');
  const rows=(data??[]) as Omit<DeletedPost,'thumbnail'>[];
- const paths=[...new Set(rows.flatMap(row=>row.thumbnail_path?[row.thumbnail_path.replace(/\.[^/.]+$/,'.feed.jpg')]:[]))];
+ if(mediaReadsUseR2())return rows.map(row=>({...row,thumbnail:row.thumbnail_path?`/api/media/deleted-preview/${row.id}`:null}));
+ const paths=[...new Set(rows.map(row=>deletedThumbnailPath(row.thumbnail_path)).filter((path):path is string=>path!==null))];
  const urls=new Map<string,string>();
  if(paths.length){const signed=await userMediaStore(db,userId).signGetMany(paths,3600);if(!signed.error)for(const entry of signed.data??[])if(entry.path&&entry.signedUrl&&!entry.error)urls.set(entry.path,entry.signedUrl);}
- return rows.map(row=>({...row,thumbnail:row.thumbnail_path?urls.get(row.thumbnail_path.replace(/\.[^/.]+$/,'.feed.jpg'))??null:null}));
+ return rows.map(row=>({...row,thumbnail:row.thumbnail_path?urls.get(deletedThumbnailPath(row.thumbnail_path)!)??null:null}));
 }

@@ -84,3 +84,53 @@ test('bounded backend classifies longer, shorter prefix and same-size different 
   const result=await f.store.put(path,body(attempted),options);assert.equal(result.error.kind,'exists',stored+' / '+attempted);assert.equal(result.error.status,409);assert.equal(f.primaryObjects.get(path).toString(),stored);
  }
 });
+
+test('R2-only avatar and generated-photo writes leave no primary object and verify the R2 bytes',async()=>{
+ const {r2OnlyMediaStore}=await import('../src/lib/media/store/r2-only.ts');
+ for(const key of ['alice/avatar/id/96.webp','alice/post/0.sharp-v2-320.webp']){
+  const f=fixture(),store=r2OnlyMediaStore(f.primary,f.mirror);
+  assert.equal((await store.put(key,body('photo'),options)).error,null);
+  assert.equal(f.primaryObjects.size,0);assert.equal(f.mirrorObjects.get(key).toString(),'photo');
+  assert.ok(!f.events.includes('primary:put'));
+ }
+});
+
+test('publish retires staging in the same request after RPC commit; an RPC failure keeps the source',async()=>{
+ const {publishUpload}=await import('../src/lib/posts/upload-draft.ts');
+ const previous=process.env.MEDIA_WRITE_MODE;process.env.MEDIA_WRITE_MODE='r2-only';
+ try{
+  for(const fail of [false,true]){
+   const f=fixture();f.primaryObjects.set(path,Buffer.from('photo'));
+   const db={storage:{from:()=>({remove:async keys=>f.primary.remove(keys)})},async rpc(){assert.equal(f.primaryObjects.size,1,'source survives until commit');return fail?{data:null,error:{message:'failed'}}:{data:'post',error:null};}};
+   const mirror=async()=>{const result=await mirrorLoadedMedia(f.primary,f.mirror,path,body('photo'),options);assert.equal(result.error,null);return[path];};
+   if(fail)await assert.rejects(publishUpload(db,'alice','post','en',mirror));
+   else assert.equal(await publishUpload(db,'alice','post','en',mirror),'post');
+   assert.equal(f.primaryObjects.size,fail?1:0);assert.equal(f.mirrorObjects.size,1);
+  }
+ }finally{if(previous===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=previous;}
+});
+
+test('attach and leftovers remove source and destination staging only after the completion RPC',async()=>{
+ const {readFileSync}=await import('node:fs'),{runInNewContext}=await import('node:vm'),{default:ts}=await import('typescript');
+ const {retirePrimaryCopies}=await import('../src/lib/media/store/write-server.ts');
+ const capture=await import('../src/lib/posts/capture-failure.ts');
+ const code=ts.transpileModule(readFileSync(new URL('../src/lib/posts/attach-photo.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const previous=process.env.MEDIA_WRITE_MODE;process.env.MEDIA_WRITE_MODE='r2-only';
+ try{for(const notEaten of [false,true]){
+  const f=fixture(),source='alice/stage/0.jpg',target='alice/post/1.jpg';
+  for(const key of [source,source.replace('.jpg','.feed.jpg')])f.primaryObjects.set(key,Buffer.from('photo'));
+  const db={storage:{from:()=>({remove:async keys=>f.primary.remove(keys)})},
+   from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:{status:'queued',run_after:'2999-01-01'},error:null})})})}),
+   async rpc(name){if(name==='prepare_post_photo_attachment')return{data:{id:'attachment',cleanup_job_id:'lease',target_path:target},error:null};
+    assert.equal(f.primaryObjects.size,4,'all staging survives until completion');return{data:'media',error:null};}};
+  const exports={};runInNewContext(code,{exports,Date,Map,Error,Uint8Array,require(name){
+   if(name==='@/lib/media/store/dual-write')return{isDualMediaWriteFailure};
+   if(name==='@/lib/media/store/write-server')return{serviceWriteMediaStore:async()=>f.store,retirePrimaryCopies};
+   if(name==='@/lib/posts/capture-failure')return capture;
+   if(name==='@/lib/worker/errors')return{ioError:()=>Error('io')};throw Error(name);
+  }});
+  await exports.attachPostPhoto(db,'post','alice',{path:source,width:10,height:10},notEaten);
+  assert.equal(f.primaryObjects.size,0);assert.equal(f.mirrorObjects.size,2);
+  assert.equal(f.mirrorObjects.get(target).toString(),'photo');
+ }}finally{if(previous===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=previous;}
+});

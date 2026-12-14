@@ -48,7 +48,7 @@ export async function POST(request: Request) {
       const path = avatarStoragePath(user.id, mediaId, variant);
       const {error} = await (await userWriteMediaStore(supabase,user.id)).put(path, body, {
         contentType: 'image/webp',
-        upsert: !mediaDualWriteEnabled(),
+        upsert: false,
       });
       if (error) throw error;
     }

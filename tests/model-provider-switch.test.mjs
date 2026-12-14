@@ -8,19 +8,22 @@ const env=(values)=>{const old={};for(const [k,v] of Object.entries(values)){old
  return()=>{for(const [k,v] of Object.entries(old)){if(v===undefined)delete process.env[k];else process.env[k]=v;}};};
 const completed=JSON.stringify({status:'completed',output:[{type:'message',content:[{type:'output_text',text:'{"ok":true}'}]}],usage:{input_tokens:3,output_tokens:2}});
 async function capture(run){
- const calls=[];const real=globalThis.fetch;
- globalThis.fetch=async(url,init)=>{calls.push({url:String(url),auth:new Headers(init?.headers).get('authorization'),body:init?.body?JSON.parse(init.body):null});return new Response(completed,{status:200,headers:{'content-type':'application/json'}});};
+ const calls=[];calls.traceRequests=[];const real=globalThis.fetch;
+ // In a configured stack recordCall also inserts its trace; that is not a second model send.
+ globalThis.fetch=async(url,init)=>{if(new URL(String(url)).pathname==='/rest/v1/model_calls'){calls.traceRequests.push({url:String(url),method:init?.method});return Response.json(null,{status:201});}calls.push({url:String(url),auth:new Headers(init?.headers).get('authorization'),body:init?.body?JSON.parse(init.body):null});return new Response(completed,{status:200,headers:{'content-type':'application/json'}});};
  try{await run();}finally{globalThis.fetch=real;}
  return calls;
 }
 const body={model:'muse-spark-1.3',reasoning:{effort:'low'},instructions:'x',input:'y',text:{format:{type:'json_schema',name:'closest_food',strict:true,schema:{type:'object'}}}};
 
 test('openai sends every /responses call to OpenAI with its key and model and store:false',async()=>{
- const restore=env({MODEL_PROVIDER:'openai',OPENAI_API_KEY:'openai-fixture',OPENAI_MODEL:undefined,MODEL_API_KEY:'meta-fixture'});
+ const restore=env({MODEL_PROVIDER:'openai',OPENAI_API_KEY:'openai-fixture',OPENAI_MODEL:undefined,MODEL_API_KEY:'meta-fixture',NEXT_PUBLIC_SUPABASE_URL:'https://trace-fixture.supabase.co',SUPABASE_SECRET_KEY:'trace-fixture'});
  try{
   const {createResponse}=await tsImport('../src/lib/meta/client.ts',import.meta.url);
   const calls=await capture(()=>createResponse(body));
+  assert.equal(calls.filter(call=>call.url==='https://api.openai.com/v1/responses').length,1);
   assert.equal(calls.length,1);
+  assert.deepEqual(calls.traceRequests,[{url:'https://trace-fixture.supabase.co/rest/v1/model_calls',method:'POST'}]);
   assert.equal(calls[0].url,'https://api.openai.com/v1/responses');
   assert.equal(calls[0].auth,'Bearer openai-fixture');
   assert.equal(calls[0].body.model,'gpt-5.4-mini');

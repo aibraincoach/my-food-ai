@@ -48,3 +48,16 @@ A Node operator imports this server-only module through the existing server reso
 `node --import ./scripts/lib/server-only.mjs --import tsx <operator.ts>`.
 Plain Node without that loader is unsupported. Catalog byte counts must be safe
 JSON integers; a stringified bigint is refused instead of silently coerced.
+
+
+## Serving
+
+`MEDIA_READ_MODE` defaults to `supabase`. Set it to `r2` after backfill
+and deployment checks. The owner feed, public meal photos, social photos,
+share images and current avatar routes resolve their existing authorization
+before reading. In `r2` mode every serving read goes to R2 through one
+wrapper, `withR2Reads` (src/lib/media/store/read-server.ts), under the
+caller's own principal. There is no Supabase fallback: a missing R2 object is
+an error. So `r2` is set only after the backfill has copied and verified every
+inventoried path. Write-path reads of a fresh upload (photo loader, attach
+photo, label read) stay on Supabase until writes leave it (plan step 7).

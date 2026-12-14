@@ -1,3 +1,4 @@
+import {isOwnedPhotoPath} from '@/lib/media/paths';
 import {serviceWriteMediaStore} from '@/lib/media/store/write-server';
 import {AVATAR_STORED_VARIANTS,avatarStoragePath} from '@/lib/profile/avatar-url';
 import {removedPhotoPaths} from '@/lib/posts/stored-photo-paths';
@@ -15,7 +16,7 @@ async function removeUnreferencedMasks(admin: Parameters<JobHandler>[0], paths: 
     if (!Array.isArray(data) || data.some(path => !batch.includes(path))) throw Error('Invalid mask reference result.');
     const unused = batch.filter(path => !data.includes(path));
     if (!unused.length) continue;
-    const result = await (await serviceWriteMediaStore(admin)).remove(unused);
+    const result = await (await serviceWriteMediaStore(admin,true)).remove(unused);
     if (result.error) throw ioError('Retired masks could not be deleted.', result.error);
   }
 }
@@ -28,7 +29,7 @@ const cleanup: JobHandler = async (admin, job) => {
     if(error)throw ioError('Avatar reference could not be checked.',error,status);
     if(profile?.avatar_media_id===mediaId)throw new ApiError(503,'','Avatar is still referenced.');
     // Derive the exact owned keys; never trust paths supplied by a job payload.
-    const removed=await (await serviceWriteMediaStore(admin)).remove(AVATAR_STORED_VARIANTS.map(variant=>avatarStoragePath(owner,mediaId,variant)));
+    const removed=await (await serviceWriteMediaStore(admin,true)).remove(AVATAR_STORED_VARIANTS.map(variant=>avatarStoragePath(owner,mediaId,variant)));
     if(removed.error)throw removed.error;
     return;
   }
@@ -47,7 +48,7 @@ const cleanup: JobHandler = async (admin, job) => {
       return;
     }
     if (!isUuid(rebuild)) throw Error('Invalid rebuild mask job.');
-    const store = await serviceWriteMediaStore(admin);
+    const store = await serviceWriteMediaStore(admin,true);
     const owned = `${maskPrefix}${rebuild}`;
     const archived = new Set<string>(candidates);
     const directories = [owned];
@@ -74,14 +75,16 @@ const cleanup: JobHandler = async (admin, job) => {
   const validPath = (path: unknown): path is string => typeof path === "string" && path.startsWith(`${prefix}/`) && !path.split("/").includes("..");
   if (!paths.every(validPath)) throw new Error("Invalid media cleanup paths.");
   if(job.payload.exact===true){
+    const original = paths.find(path => isOwnedPhotoPath(path,owner,postId));
+    const paired = paths.length === 2 && original && paths.includes(original.replace(/\.jpg$/,'.feed.jpg'));
     if(isUuid(job.payload.removed_media_id)){
-      if(paths.length!==2||!paths.every(path=>new RegExp(`^${prefix}/[0-9]+(?:[.]feed)?[.]jpg$`).test(path))||!paths.some(path=>!path.endsWith('.feed.jpg')&&paths.includes(path.replace(/\.jpg$/,'.feed.jpg'))))throw Error('Invalid removed-photo cleanup.');
+      if(!paired)throw Error('Invalid removed-photo cleanup.');
       const {data:claimed,error:claimError,status:claimStatus}=await admin.from('post_media').select('id').or(`id.eq.${job.payload.removed_media_id},storage_path.in.(${paths.join(',')})`).limit(1);
       if(claimError)throw ioError('Removed photo references could not be checked.',claimError,claimStatus);
       if(claimed?.length)return;
       const masks=job.payload.mask_paths??[];
       if(!Array.isArray(masks)||!masks.every(validMask))throw Error('Invalid removed-photo masks.');
-      const {error}=await (await serviceWriteMediaStore(admin)).remove([...paths, ...removedPhotoPaths(paths.find(path => !path.endsWith('.feed.jpg'))!)]);
+      const {error}=await (await serviceWriteMediaStore(admin,true)).remove([...paths, ...removedPhotoPaths(original)]);
       if(error)throw ioError('Removed photo could not be deleted.',error);
       if(masks.length){
         const {data:rebuilt,error:readError,status:readStatus}=await admin.from('jobs').select('id').eq('post_id',postId).eq('payload->>removed_media_id',job.payload.removed_media_id).eq('payload->>removal_rebuilt','true').limit(1);
@@ -93,14 +96,14 @@ const cleanup: JobHandler = async (admin, job) => {
     }
     // Added photos reserve only these two destinations before copying. Never
     // list or remove the rest of an existing meal's directory.
-    if(!isUuid(job.payload.attachment_id)||paths.length!==2||!paths.every(path=>new RegExp(`^${prefix}/[0-9]+(?:[.]feed)?[.]jpg$`).test(path)))throw Error("Invalid attachment cleanup.");
+    if(!isUuid(job.payload.attachment_id)||!paired)throw Error("Invalid attachment cleanup.");
     const {data:reservation,error:reservationError,status:reservationStatus}=await admin.from("post_photo_attachments").select("target_path,cleanup_job_id").eq("id",job.payload.attachment_id).eq("post_id",postId).eq("user_id",owner).maybeSingle();
     if(reservationError)throw ioError("Attachment cleanup could not be checked.",reservationError,reservationStatus);
     if(!reservation||reservation.cleanup_job_id!==job.id||!paths.includes(reservation.target_path)||!paths.includes(reservation.target_path.replace(/\.jpg$/,'.feed.jpg')))throw Error("Attachment cleanup does not match its reservation.");
     const {data:claimed,error:claimError,status:claimStatus}=await admin.from("post_media").select("storage_path").in("storage_path",paths);
     if(claimError)throw ioError("Attached media could not be checked.",claimError,claimStatus);
     if(claimed?.length)return;
-    const {error}=await (await serviceWriteMediaStore(admin)).remove(paths);
+    const {error}=await (await serviceWriteMediaStore(admin,true)).remove(paths);
     if(error)throw ioError("Unattached photo copies could not be removed.",error);
     return;
   }
@@ -110,7 +113,7 @@ const cleanup: JobHandler = async (admin, job) => {
     .select("id").like("storage_path", `${prefix}/%`).limit(1);
   if (claimError) throw ioError("Media references could not be checked.", claimError, claimStatus);
   if (claimed?.length) return;
-  const bucket = await serviceWriteMediaStore(admin);
+  const bucket = await serviceWriteMediaStore(admin,true);
   const pending = new Set<string>(paths);
   // Also discover generated card versions/copies not referenced by post_media.
   // Finish listing before deleting, so listing cannot skip removed objects.

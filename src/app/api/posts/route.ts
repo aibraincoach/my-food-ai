@@ -10,6 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { validEatenAt } from "@/lib/posts/eaten-at";
 import { isUuid } from "@/lib/posts/items";
 import { publishUpload, validUploadShots, reserveUpload, UploadReservationError } from "@/lib/posts/upload-draft";
+import { isDualMediaWriteFailure } from "@/lib/media/store/dual-write";
 
 function kickoff(request: Request) {
   after(async () => {
@@ -78,6 +79,8 @@ export async function PUT(request: Request) {
     return NextResponse.json({ ok: true, postId });
   } catch (error) {
     const expired = error instanceof Error && error.name === "UploadExpiredError";
+    // #1486: the R2 copy failed before publication; the draft is kept and a retry reconciles.
+    if (isDualMediaWriteFailure(error)) return NextResponse.json({ message_code: "route_e1c684489cf3" }, { status: 503 });
     return NextResponse.json({  message_code: expired ? "uploadExpired" : "route_e1c684489cf3" }, { status: expired ? 410 : 409 });
   }
 }
