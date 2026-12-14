@@ -300,6 +300,36 @@ reference lock. Re-run the explicit audit immediately before the operator go.
 Reruns remain safe because already-absent paths are inspected and recorded without
 another removal; the live guards run again for every remaining candidate.
 
+## Pre-generate immutable photo widths before R2 reads
+
+A cold width miss can exceed the six-second serving deadline while its dual
+write is verified. Keep reads on Supabase and writes on dual during this step.
+The pre-generation tool uses the same resizeSharpPhoto encoder as serving.
+It never overwrites an object: an existing byte mismatch stops the chunk.
+Only exact SHA/size-verified dual copies receive a media_r2_copy certificate.
+Originals must already have verified R2 certificates, including new photos
+created since the first inventory (run a bounded backfill catch-up first).
+
+Run the dry run and send its counts to the planner before execution:
+
+    node --env-file=<private env> --import ./scripts/lib/server-only.mjs --import tsx scripts/r2-pregen-variants.mts <private journal dir>
+
+Use four disjoint original-path slices, with a separate private journal for
+each. Each invocation executes at most 25 variants/64 MiB, one original and
+encoder at a time per slice, then pauses one second. Repeat only after checking
+the chunk result; --resume permits a non-empty journal but certificates and
+live objects, not journal entries, determine the next chunk.
+
+    node --env-file=<private env> --import ./scripts/lib/server-only.mjs --import tsx scripts/r2-pregen-variants.mts <slice-0-journal> --slice 0 --execute --resume
+
+Run the same command with slices 1, 2 and 3 in their own journal directories.
+Any failure stops admission in all slices at the current chunk boundary;
+report it. On any 429, 5xx or timeout, resume with one slice only (omit --slice)
+after the other invocations finish. Never overwrite or bypass a refusal.
+After completion, a fresh global dry run must show zero missing at every width
+and zero toCertify. Run the fresh full SHA count gate before the Stage A retry.
+The cold-path fix and its preview latency proof are also required before retry.
+
 ### Cold width creation after the response
 
 Image routes return an authorized, freshly encoded image before cache writes.
