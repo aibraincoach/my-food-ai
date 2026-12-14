@@ -16,7 +16,7 @@ async function removeUnreferencedMasks(admin: Parameters<JobHandler>[0], paths: 
     if (!Array.isArray(data) || data.some(path => !batch.includes(path))) throw Error('Invalid mask reference result.');
     const unused = batch.filter(path => !data.includes(path));
     if (!unused.length) continue;
-    const result = await (await serviceWriteMediaStore(admin)).remove(unused);
+    const result = await (await serviceWriteMediaStore(admin,true)).remove(unused);
     if (result.error) throw ioError('Retired masks could not be deleted.', result.error);
   }
 }
@@ -29,7 +29,7 @@ const cleanup: JobHandler = async (admin, job) => {
     if(error)throw ioError('Avatar reference could not be checked.',error,status);
     if(profile?.avatar_media_id===mediaId)throw new ApiError(503,'','Avatar is still referenced.');
     // Derive the exact owned keys; never trust paths supplied by a job payload.
-    const removed=await (await serviceWriteMediaStore(admin)).remove(AVATAR_STORED_VARIANTS.map(variant=>avatarStoragePath(owner,mediaId,variant)));
+    const removed=await (await serviceWriteMediaStore(admin,true)).remove(AVATAR_STORED_VARIANTS.map(variant=>avatarStoragePath(owner,mediaId,variant)));
     if(removed.error)throw removed.error;
     return;
   }
@@ -48,10 +48,10 @@ const cleanup: JobHandler = async (admin, job) => {
       return;
     }
     if (!isUuid(rebuild)) throw Error('Invalid rebuild mask job.');
-    const store = await serviceWriteMediaStore(admin);
+    const store = await serviceWriteMediaStore(admin,true);
     const owned = `${maskPrefix}${rebuild}`;
     const archived = new Set<string>(candidates);
-    const directories = [owned];
+    const directories = [owned],seenDirectories=new Set([owned]);
     let pages = 0;
     for (const directory of directories) {
       let cursor: string | undefined;
@@ -61,7 +61,7 @@ const cleanup: JobHandler = async (admin, job) => {
         if (error) throw ioError('Rebuild mask paths could not be listed.',error);
         for (const entry of data.entries) {
           const path = `${directory}/${entry.name}`;
-          if (entry.directory && directory === owned && isUuid(entry.name)) directories.push(path);
+          if (entry.directory && directory === owned && isUuid(entry.name)){if(!seenDirectories.has(path)){seenDirectories.add(path);directories.push(path);}}
           else if (!entry.directory && validMask(path)) archived.add(path);
         }
         cursor = data.nextCursor ?? undefined;
@@ -84,7 +84,7 @@ const cleanup: JobHandler = async (admin, job) => {
       if(claimed?.length)return;
       const masks=job.payload.mask_paths??[];
       if(!Array.isArray(masks)||!masks.every(validMask))throw Error('Invalid removed-photo masks.');
-      const {error}=await (await serviceWriteMediaStore(admin)).remove([...paths, ...removedPhotoPaths(original)]);
+      const {error}=await (await serviceWriteMediaStore(admin,true)).remove([...paths, ...removedPhotoPaths(original)]);
       if(error)throw ioError('Removed photo could not be deleted.',error);
       if(masks.length){
         const {data:rebuilt,error:readError,status:readStatus}=await admin.from('jobs').select('id').eq('post_id',postId).eq('payload->>removed_media_id',job.payload.removed_media_id).eq('payload->>removal_rebuilt','true').limit(1);
@@ -103,7 +103,7 @@ const cleanup: JobHandler = async (admin, job) => {
     const {data:claimed,error:claimError,status:claimStatus}=await admin.from("post_media").select("storage_path").in("storage_path",paths);
     if(claimError)throw ioError("Attached media could not be checked.",claimError,claimStatus);
     if(claimed?.length)return;
-    const {error}=await (await serviceWriteMediaStore(admin)).remove(paths);
+    const {error}=await (await serviceWriteMediaStore(admin,true)).remove(paths);
     if(error)throw ioError("Unattached photo copies could not be removed.",error);
     return;
   }
@@ -113,11 +113,13 @@ const cleanup: JobHandler = async (admin, job) => {
     .select("id").like("storage_path", `${prefix}/%`).limit(1);
   if (claimError) throw ioError("Media references could not be checked.", claimError, claimStatus);
   if (claimed?.length) return;
-  const bucket = await serviceWriteMediaStore(admin);
+  const bucket = await serviceWriteMediaStore(admin,true);
   const pending = new Set<string>(paths);
   // Also discover generated card versions/copies not referenced by post_media.
   // Finish listing before deleting, so listing cannot skip removed objects.
+  const walked=new Set<string>();
   const walk = async (directory: string) => {
+    if(walked.has(directory))return;walked.add(directory);
     let cursor: string | undefined;
     do {
       const { data, error } = await bucket.list(directory, { limit: 100, cursor });

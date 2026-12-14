@@ -3,7 +3,8 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {serviceMediaStore,streamingUserMediaStore} from '@/lib/media/store/supabase-server';
 import {serviceWriteMediaStore,userWriteMediaStore} from '@/lib/media/store/write-server';
 import {MAX_ORIGINAL_PHOTO_BYTES} from '@/lib/media/photo-limits';
-import type {MediaPrincipal} from '@/lib/media/store/types';
+import type {MediaPrincipal, MediaStore} from '@/lib/media/store/types';
+import {withR2Reads} from '@/lib/media/store/read-server';
 import {MAX_ORIGINAL_SOURCE_BYTES, readFeedSource, resizeSharpPhoto, waitForFeedPhoto} from './feed-photo';
 
 import {storedPhotoPath} from './stored-photo-paths';
@@ -35,8 +36,10 @@ export async function storedSharpPhoto(db: SupabaseClient, original: string, wid
   const path = storedPhotoPath(original, width);
   const context = {origin: process.env.NEXT_PUBLIC_SUPABASE_URL!, headers, request: fetch};
   const store = principal.kind === 'service' ? serviceMediaStore(db, context) : streamingUserMediaStore(db, principal.userId, context);
+  const served = await withR2Reads(store);
+  const reader: MediaStore['get'] = (object, options) => served.get(object, options);
   const read = async (object: string, maxBytes = MAX_ORIGINAL_PHOTO_BYTES) => {
-    const result = await store.get(object, {maxBytes, signal});
+    const result = await reader(object, {maxBytes, signal});
     if (result.error) throw result.error;
     return result.data;
   };
@@ -54,7 +57,7 @@ export async function storedSharpPhoto(db: SupabaseClient, original: string, wid
     } finally { release(); }
   }
   const copy = async (): Promise<Buffer | null> => {
-    const cached = await store.get(path, {maxBytes: MAX_ORIGINAL_PHOTO_BYTES, signal});
+    const cached = await reader(path, {maxBytes: MAX_ORIGINAL_PHOTO_BYTES, signal});
     if (cached.error?.kind === 'missing') return null;
     if (cached.error) throw cached.error;
     return readStored(cached.data);
@@ -74,7 +77,7 @@ export async function storedSharpPhoto(db: SupabaseClient, original: string, wid
     if (error) {
       // Concurrent first readers may both render; only one may create the object.
       // Serve the winner's bytes instead of replacing an immutable stored copy.
-      if (error.kind === 'exists'&&!isDualMediaWriteFailure(error)) {const winner=await readStored(await read(path));if(!winner.equals(output))throw Error('Immutable photo copy bytes differ');return winner;}
+      if (error.kind === 'exists'&&!isDualMediaWriteFailure(error)) {const persisted=await served.get(path,{maxBytes:MAX_ORIGINAL_PHOTO_BYTES,signal});if(persisted.error)throw persisted.error;const winner=await readStored(persisted.data);if(!winner.equals(output))throw Error('Immutable photo copy bytes differ');return winner;}
       throw error;
     }
     signal.throwIfAborted();

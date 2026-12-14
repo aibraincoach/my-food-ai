@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {photoUploadDirectory} from './paths';
 import {userMediaStore} from './store/supabase';
 
 export interface SignedUpload {
@@ -22,9 +23,7 @@ export async function signShotUploads(
   options: { upsert: boolean; generation?: string }
 ): Promise<SignedUpload[]> {
   const store = userMediaStore(supabase, userId);
-  const directory = options.generation
-    ? `${userId}/${postId}/photos/${options.generation}`
-    : `${userId}/${postId}`;
+  const directory = photoUploadDirectory(userId,postId,options.generation);
   const sign = async (path: string) => {
     const {data, error} = await store.signPut(path, {upsert: options.upsert});
     if (data) return data;

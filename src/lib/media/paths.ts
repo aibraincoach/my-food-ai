@@ -1,3 +1,8 @@
+/** Reservation signing and publish mirroring share the same directory. */
+export function photoUploadDirectory(userId:string,postId:string,generation?:string|null):string {
+ return `${userId}/${postId}`+(generation?`/photos/${generation}`:'');
+}
+
 export function isOwnedPhotoPath(path: unknown, userId: string, postId: string): path is string {
   const prefix = `${userId}/${postId}/`;
   return typeof path === "string" && path.startsWith(prefix)

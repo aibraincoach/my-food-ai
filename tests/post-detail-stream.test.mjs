@@ -46,3 +46,17 @@ test('stored Meta fallback fact stays on the core snapshot with zero trace reads
   }
  }finally{globalThis.fetch=original;}
 });
+// #1744 (Perplexity 47c973f5): in R2 mode only the owner gets the owner-only
+// mask route; another viewer gets none, as on main (their principal cannot sign
+// the owner's paths), and nothing is asked of Supabase.
+test('R2 reads: the owner gets the mask route, another viewer no outline and no Supabase signing (#1486, no fallback)',async()=>{
+ const before=process.env.MEDIA_READ_MODE,writeBefore=process.env.MEDIA_WRITE_MODE;process.env.MEDIA_READ_MODE='r2';process.env.MEDIA_WRITE_MODE='dual';
+ try{
+  const f=fixture();const core=await getPostDetailCore(f.db,id);
+  const mine=await getPostDetailSecondary(f.db,core,'UTC',undefined,owner);
+  assert.equal(mine.items[0].maskUrl,`/api/media/mask/${id}/${item}`);
+  const theirs=await getPostDetailSecondary(f.db,core,'UTC',undefined,'99999999-9999-4999-8999-999999999999');
+  assert.equal(theirs.items[0].maskUrl,null);
+  assert.ok(!f.reads.some(p=>p.includes('/object/sign/')),'no Supabase signing request in r2 mode');
+ }finally{if(before===undefined)delete process.env.MEDIA_READ_MODE;else process.env.MEDIA_READ_MODE=before;if(writeBefore===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=writeBefore;}
+});

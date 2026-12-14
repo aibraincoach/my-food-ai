@@ -33,8 +33,6 @@ for(const avatar of [false,true])test('additive catalog preserves existing owner
  end$$;`);
 });
 
-for(const role of ['anon','authenticated'])test(role+' cannot invoke the certificate batch lookup',()=>{run(`set local role ${role};do $$begin begin perform * from public.read_media_r2_copies(array['owner/meal/0.jpg']);raise exception 'Client lookup allowed';exception when insufficient_privilege then null;end;end$$;`);});
-test('service batch lookup returns only requested paths and bounds the body',()=>{const a=path(),b=path();assert.equal(run('set local role service_role;'+row(a)+row(b)+`select count(*) from public.read_media_r2_copies(array['${a}']);do $$begin begin perform * from public.read_media_r2_copies(array_fill('x/y'::text,array[1001]));raise exception 'Oversize lookup allowed';exception when invalid_parameter_value then null;end;end$$;`).trim(),'1');});
-
-test('batch lookup function ACL grants no client or PUBLIC execution',()=>{assert.equal(run("select has_function_privilege('anon','public.read_media_r2_copies(text[])','EXECUTE')::int,has_function_privilege('authenticated','public.read_media_r2_copies(text[])','EXECUTE')::int,has_function_privilege('service_role','public.read_media_r2_copies(text[])','EXECUTE')::int;").trim(),'0|0|1');});
-test('batch lookup accepts empty array and rejects NULL argument or elements',()=>{assert.equal(run("set local role service_role;select count(*) from public.read_media_r2_copies(array[]::text[]);").trim(),'0');for(const arg of['null::text[]','array[null::text]'])run(`set local role service_role;do $$begin begin perform * from public.read_media_r2_copies(${arg});raise exception 'Null lookup allowed';exception when invalid_parameter_value then null;end;end$$;`);});
+test('the unused certificate batch lookup is removed',()=>{
+ assert.equal(run("select to_regprocedure('public.read_media_r2_copies(text[])') is null;").trim(),'t');
+});
