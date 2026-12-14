@@ -17,7 +17,7 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const visibility=require('../src/lib/social/visibility.ts'),cursor=require('../src/lib/posts/feed-cursor.ts'),{CaptureFailureError}=require('../src/lib/posts/capture-failure.ts');
 const actor='14660000-0000-4000-8000-000000000001',other='14660000-0000-4000-8000-000000000002',post='14660000-0000-4000-8000-000000000003',media='14660000-0000-4000-8000-000000000004',secret='a'.repeat(32);
-function load(path,{user=actor,owner=actor,cardRows=[],profileSecret=secret,profileDefault="only_me",rpcError=null,personRows=[{handle:"fixture",avatar_url:null,display_name:null}]}={}){
+function load(path,{user=actor,owner=actor,cardRows=[],profileSecret=secret,profileDefault="only_me",rpcError=null,personRows=[{handle:"fixture",avatar_url:null,display_name:null,example:false}]}={}){
  let mealVisibility='followers';
  const calls={rpc:[],writes:[],queries:[],downloads:[],auth:0};
  const db={auth:{getUser:async()=>{calls.auth++;return{data:{user:user?{id:user}:null}};}},rpc:async(name,args)=>{calls.rpc.push({name,args});return{data:['read_social_cards','read_profile_cards'].includes(name)?cardRows:name==='search_social_people'?personRows:name==='request_social_follow'?'pending':true,error:rpcError};},from(table){const query={table,filters:[]};calls.queries.push(query);const chain={update(value){query.update=value;return chain;},select(){return chain;},eq(key,value){query.filters.push([key,value]);return chain;},is(){return chain;},async maybeSingle(){
@@ -163,6 +163,7 @@ test('Meals to People and back searches the carried query once per mount without
    if(name==='@/components/ui/Icon')return{Icon:'Icon'};if(name==='@/components/ui/Button')return{Button:'button'};if(name==='@/components/UndoToast')return{default:'toast'};if(name==='@/components/ui/ActionButton')return{ActionButton:'button'};
    if(name==='./LiveNutritionCard')return{default:'LiveNutritionCard'};
    if(name==='./SearchTabs'||name==='@/components/social/SearchTabs')return{default:'SearchTabs'};
+   if(name==='./ExampleMark')return{default:'ExampleMark'};
    if(name==='next/link')return{default:'Link'};if(name.startsWith('@/components/'))return{default:name};throw Error(name);
   };
   const exports={},source=readFileSync(new URL('../src/components/'+(kind==='people'?'social/PeopleSearch':'SearchBox')+'.tsx',import.meta.url),'utf8');
@@ -199,10 +200,15 @@ test('per-meal audience survives refresh and clears a failed-save notice on clos
 
 test('name search keeps the query and emits only the authorized identity fields',async()=>{
  for(const query of ['Tan','太郎']){
-  const row={handle:'fixture',avatar_url:null,display_name:query,user_id:'must-not-escape'},h=load('src/app/api/social/person/route.ts',{personRows:[row]});
+  const row={handle:'fixture',avatar_url:null,display_name:query,example:false,user_id:'must-not-escape'},h=load('src/app/api/social/person/route.ts',{personRows:[row]});
   const response=await h.api.GET(request('/api/social/person?handle='+encodeURIComponent(query)));
-  assert.equal(response.status,200);assert.equal(h.calls.rpc[0].args.p_query,query);assert.deepEqual(await response.json(),{people:[{handle:'fixture',avatar_url:null,display_name:query}]});
+  assert.equal(response.status,200);assert.equal(h.calls.rpc[0].args.p_query,query);assert.deepEqual(await response.json(),{people:[{handle:'fixture',avatar_url:null,display_name:query,example:false}]});
  }
  const oldSchema=load('src/app/api/social/person/route.ts',{personRows:[{handle:'fixture',avatar_url:null}]});
  assert.equal((await oldSchema.api.GET(request('/api/social/person?handle=Tan'))).status,503,'migration must not silently degrade name search');
+ // Round 49: a row without the example flag (pre-0156) fails closed; an example row passes it through.
+ const noExample=load('src/app/api/social/person/route.ts',{personRows:[{handle:'fixture',avatar_url:null,display_name:null}]});
+ assert.equal((await noExample.api.GET(request('/api/social/person?handle=Tan'))).status,503);
+ const example=load('src/app/api/social/person/route.ts',{personRows:[{handle:'sora.eats',avatar_url:null,display_name:null,example:true}]});
+ assert.deepEqual(await (await example.api.GET(request('/api/social/person?handle=sora'))).json(),{people:[{handle:'sora.eats',avatar_url:null,display_name:null,example:true}]});
 });

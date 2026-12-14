@@ -1734,6 +1734,8 @@
     "changeAudience": "Change",
     "reviewAudienceTitle": "Who can see this",
     "exampleNote": "An example meal from @{handle}. Real meals replace these as people join.",
+    "exampleMark": "Example",
+    "exampleMarkLabel": "Example meal",
     "photoCredit": "Photo credit and licence",
     "sourceLink": "source link",
     "whatWasEaten": "What was eaten",

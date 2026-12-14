@@ -20,7 +20,7 @@ function fixture({initialQuery='',locale='en',autoMount=true,connections=[],fetc
   if(name==='@/lib/social/display-name')return names;
   if(name==='@/lib/social/follow-name')return{followNameKey};
   if(name==='@/lib/social/visibility')return{socialSearchQuery};
-  if(['next/link','@/components/Avatar','./SearchTabs'].includes(name))return{default:name};
+  if(['next/link','@/components/Avatar','./SearchTabs','./ExampleMark'].includes(name))return{default:name};
   if(name==='@/components/ui/Button')return{Button:'button'};if(name==='@/components/UndoToast')return{default:({text,role})=>({type:'p',props:{role,children:text}})};if(name==='@/components/ui/ActionButton')return{ActionButton:'button'};
   if(name==='@/components/ui/Icon')return{Icon:'icon'};
   throw Error('Unexpected dependency '+name);
