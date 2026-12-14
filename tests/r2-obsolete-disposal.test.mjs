@@ -16,3 +16,5 @@ test('successful deletion requires an empty primary read-back and records every 
  let calls=0;const events=[];await disposeObsoleteChunk([candidate],{inspect:async()=>++calls===1?[{...candidate,referenced:false}]:[],remove:async paths=>assert.deepEqual(paths,[candidate.path]),record:async row=>events.push(row)});assert.deepEqual(events.map(r=>r.state),['started','removed']);
  await assert.rejects(disposeObsoleteChunk([candidate],{inspect:async()=>[{...candidate,referenced:false}],remove:async()=>{},record:async()=>{}}),/read-back/);
 });
+
+test('recent objects and active-post jobs defer without touching storage',async()=>{let removed=false;const records=[];const result=await disposeObsoleteChunk([candidate],{inspect:async paths=>paths.length?[{...candidate,referenced:false,deferredRecent:true}]:[],remove:async()=>{removed=true;},record:async r=>records.push(r)});assert.equal(result.deferredRecent,1);assert.equal(removed,false);assert.equal(records[0].state,'deferred-recent');});

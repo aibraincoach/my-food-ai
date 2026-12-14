@@ -12,7 +12,8 @@ export function disposalShapeAllowed(row){
 export function disposalInspectSql(){
  const refs=referencedPathsSql().trim().replace(/;$/,'');
  return `with referenced as (${refs}), selected as (select jsonb_array_elements_text(:'paths'::jsonb) path)
- select coalesce(json_agg(json_build_object('path',o.name,'id',o.id,'updatedAt',o.updated_at,'bytes',o.metadata->>'size',
+ select coalesce(json_agg(json_build_object('path',o.name,'id',o.id,'createdAt',o.created_at,'updatedAt',o.updated_at,'bytes',o.metadata->>'size',
+ 'deferredRecent',o.created_at is null or o.updated_at is null or greatest(o.created_at,o.updated_at)>now()-interval '24 hours' or exists(select 1 from public.jobs active where active.post_id::text=split_part(o.name,'/',2) and active.status in ('queued','running')),
  'referenced',exists(select 1 from referenced r where r.path=o.name)
  or exists(select 1 from public.posts p where strpos(to_jsonb(p)::text,o.name)>0 or (o.name like '%/cards/%' and strpos(to_jsonb(p)::text,split_part(o.name,'/',4))>0))
  or exists(select 1 from public.post_items i where strpos(to_jsonb(i)::text,o.name)>0)
@@ -24,11 +25,14 @@ export async function disposeObsoleteChunk(rows,{inspect,remove,record}){
  assert.ok(rows.length>0&&rows.length<=25);assert.equal(new Set(rows.map(r=>r.path)).size,rows.length);
  for(const row of rows)assert.ok(disposalShapeAllowed(row),'Unapproved disposal shape');
  const paths=rows.map(r=>r.path),live=new Map((await inspect(paths)).map(r=>[r.path,r]));
- for(const expected of rows){const actual=live.get(expected.path);if(!actual)continue;assert.equal(actual.referenced,false,'Referenced disposal candidate');for(const key of ['id','updatedAt','bytes'])assert.equal(String(actual[key]),String(expected[key]),'Changed disposal candidate: '+key);}
- const existing=rows.filter(r=>live.has(r.path));
+ for(const expected of rows){const actual=live.get(expected.path);if(!actual||actual.deferredRecent)continue;assert.equal(actual.referenced,false,'Referenced disposal candidate');for(const key of ['id','createdAt','updatedAt','bytes'])assert.equal(String(actual[key]),String(expected[key]),'Changed disposal candidate: '+key);}
+ const deferred=rows.filter(r=>live.get(r.path)?.deferredRecent);
+ const admitted=rows.filter(r=>!live.get(r.path)?.deferredRecent);
+ const existing=admitted.filter(r=>live.has(r.path));
+ for(const row of deferred)await record({path:row.path,state:'deferred-recent'});
  for(const row of existing)await record({path:row.path,state:'started'});
  if(existing.length)await remove(existing.map(r=>r.path));
- assert.equal((await inspect(paths)).length,0,'Primary disposal read-back is not empty');
- for(const row of rows)await record({path:row.path,state:live.has(row.path)?'removed':'already-absent'});
- return {removed:existing.length,alreadyAbsent:rows.length-existing.length};
+ assert.equal((await inspect(admitted.map(r=>r.path))).length,0,'Primary disposal read-back is not empty');
+ for(const row of admitted)await record({path:row.path,state:live.has(row.path)?'removed':'already-absent'});
+ return {removed:existing.length,alreadyAbsent:admitted.length-existing.length,deferredRecent:deferred.length};
 }

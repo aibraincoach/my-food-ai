@@ -255,3 +255,9 @@ Any failure stops the run. Reconcile the journal and live storage before an
 explicit resume; already absent paths are recorded without another delete.
 No R2 object is removed by this command. Rollback cannot restore deleted obsolete
 bytes; only the audited obsolete paths are admitted.
+
+Disposal additionally defers (`deferred-recent`) every object created or updated
+within 24 hours and every candidate whose post has a queued/running job. Deferred
+objects remain intact for a later explicitly approved run; this does not weaken
+the reference checks. Execution rechecks production health every ten chunks and
+stops if R2-only reads/writes are no longer healthy.
