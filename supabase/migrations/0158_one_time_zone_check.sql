@@ -4,7 +4,10 @@
 -- from this database's own tzdata, and checked by primary key. The accepted
 -- set is exactly pg_timezone_names at migration time, so abbreviations ('JST')
 -- and POSIX strings ('UTC+5'), which `at time zone` alone would accept, stay
--- rejected. After a Postgres upgrade that changes tzdata, re-run the insert.
+-- rejected. After a Postgres upgrade that changes tzdata, re-sync in one
+-- transaction: delete from public.time_zone_names where name not in (select name
+-- from pg_timezone_names); insert into public.time_zone_names select name from
+-- pg_timezone_names on conflict do nothing; (PR #1779 has the read-back check.)
 begin;
 set local lock_timeout='1s';
 -- Reading pg_timezone_names once can take seconds on a loaded host.
