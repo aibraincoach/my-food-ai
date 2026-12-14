@@ -1,3 +1,4 @@
+import {photosInAttachmentScope} from './attachment-photo-scope';
 import {abortSignals} from '@/lib/cancellation';
 import { loadPhoto } from "@/lib/pipeline/photo-loader";
 import {writePendingNames,pendingNames} from './pending-items';
@@ -39,13 +40,14 @@ export { UPLOAD_GRACE_MS, photoStillUploading };
 export async function loadFirstPhoto(
   supabase: SupabaseClient,
   postId: string
-): Promise<{ bytes: Uint8Array; width: number; height: number }> {
-  const { data: media, error, status: mediaStatus } = await supabase
+): Promise<{ bytes: Uint8Array; width: number; height: number; storagePath:string }> {
+  const { data: media, error, status: mediaStatus } = await photosInAttachmentScope(supabase
     .from("post_media")
     .select("storage_path,width,height")
     .eq("kind", "photo")
     .eq("not_eaten", false)
-    .eq("post_id", postId)
+    .eq("attachment_analysis_failed", false)
+    .eq("post_id", postId))
     .order("position", { ascending: true })
     .limit(1)
     .maybeSingle<{
@@ -77,6 +79,7 @@ export async function loadFirstPhoto(
   }
   return {
     bytes: new Uint8Array(await blob.arrayBuffer()),
+    storagePath: media.storage_path,
     width: media.width ?? 0,
     height: media.height ?? 0,
   };
@@ -194,12 +197,15 @@ interface PostCaptionRow {
 
 // Item 10: full analyze pass for one post — caption, segment (mask PNGs),
 // identify. The caller persists with persistAnalysis.
+export const MAX_ANALYSIS_PHOTOS = 8;
+
 export async function analyzePost(
   supabase: SupabaseClient,
   postId: string,
   prior = "",
   progressJobId?:string,
-  maskVersion?:string
+  maskVersion?:string,
+  requiredPhotoId?:string
 ): Promise<NamedPost> {
   const { data: post, error: postError, status: postStatus } = await supabase
     .from("posts")
@@ -215,10 +221,12 @@ export async function analyzePost(
   // every item persists with a null box and mask path (item 10).
   let segmented: SegmentedPost;
   let photo: Uint8Array | null;
+  let firstPath:string|null=null;
   try {
     const loaded = await loadFirstPhoto(supabase, postId);
     segmented = await segmentPost(supabase, postId, post.user_id, loaded);
     photo = loaded.bytes;
+    firstPath = loaded.storagePath;
   } catch (error) {
     if (
       error instanceof Error &&
@@ -238,9 +246,20 @@ export async function analyzePost(
   }
   const additionalPhotos:Uint8Array[]=[];
   const additionalRegionHints:string[]=[];
-  const {data:extraMedia,error:extraError,status:extraStatus}=await supabase.from('post_media').select('storage_path,width,height').eq('post_id',postId).eq('kind','photo').eq('not_eaten',false).order('position').range(1,7);
+  const photos=()=>photosInAttachmentScope(supabase.from('post_media').select('id,storage_path,width,height')
+    .eq('post_id',postId).eq('kind','photo').eq('not_eaten',false).eq('attachment_analysis_failed',false));
+  const {data:extraMedia,error:extraError,status:extraStatus}=await photos().order('position').range(1,MAX_ANALYSIS_PHOTOS-1);
   if(extraError)throw ioError('Additional meal photos could not be read.',extraError,extraStatus);
-  for(const [index,entry] of (extraMedia??[]).entries()){
+  const extras=extraMedia??[];
+  if(requiredPhotoId&&!extras.some(entry=>entry.id===requiredPhotoId)){
+    const target=await photos().eq('id',requiredPhotoId).maybeSingle();
+    if(target.error||!target.data)throw ioError('The new food photo could not be read.',target.error,target.status);
+    if(target.data.storage_path!==firstPath){
+      if(extras.length>=MAX_ANALYSIS_PHOTOS-1)extras.pop();
+      extras.push(target.data);
+    }
+  }
+  for(const [index,entry] of extras.entries()){
     if(!isOwnedPhotoPath(entry.storage_path,post.user_id,postId))throw Error('Additional photo does not belong to this meal.');
     const {data:blob,error}=await loadPhoto(supabase, entry.storage_path);
     if(error||!blob)throw ioError('Additional meal photo could not be opened.',error);

@@ -12,6 +12,7 @@ import { encodeFeedCursor, parseFeedCursor } from "./feed-cursor";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {smallFeedPhotoUrl} from '@/lib/posts/feed-photo-url';
 import { getCurrentItems, getCurrentItemsForPosts, type Numeric, type CurrentItem } from "@/lib/nutrition/totals";
+import { pagedRows } from "@/lib/db/paged";
 
 export type PostStatus =
   | "queued"
@@ -77,7 +78,7 @@ export interface FeedPost {
   eaten_at: string;
   status: PostStatus;
   photoUrl: string | null;
-  slides: {id?:string;url:string;kind?:"photo"|"card";not_eaten?:boolean;width?:number;height?:number}[];
+  slides: {id?:string;url:string;kind?:"photo"|"card";not_eaten?:boolean;attachmentAnalysisFailed?:boolean;width?:number;height?:number}[];
   count_text?: string | null;
   created_at: string;
   items: FeedItem[];
@@ -184,17 +185,17 @@ export async function toFeedPost(
   supabase: SupabaseClient,
   row: PostRow,
   zone?: string,
-  known?: {items: FeedItem[]; revisionBefore: Awaited<ReturnType<typeof latestRevision>>; media?: {id:string;storage_path:string;kind:string;not_eaten:boolean;width?:number|null;height?:number|null}[]; profile?: {handle:string;avatar_media_id:string|null}},
+  known?: {items: FeedItem[]; revisionBefore: Awaited<ReturnType<typeof latestRevision>>; media?: {id:string;storage_path:string;kind:string;not_eaten:boolean;attachment_analysis_failed?:boolean;width?:number|null;height?:number|null}[]; profile?: {handle:string;avatar_media_id:string|null}},
   mediaStore?: MediaObjects,
   viewerId?: string
 ): Promise<FeedPost> {
   const revisionBefore=known?known.revisionBefore:row.status==="ready"?await latestRevision(supabase,row.id):null;
   const profile=known?.profile??await profileForOwner(supabase,row.user_id);
   const { data: media, error: mediaError } = known?.media ? {data:known.media,error:null} : await supabase.from("post_media")
-    .select("id,storage_path,kind,not_eaten,width,height,photo_secret").eq("post_id",row.id).order("position");
+    .select("id,storage_path,kind,not_eaten,width,height,photo_secret,attachment_analysis_failed").eq("post_id",row.id).order("position");
   if(mediaError) throw new Error(mediaError.message);
   const slides = (await Promise.all((media ?? []).map(async (entry) => {
-    try { return {id:entry.id,url: entry.kind === "photo" ? requiredPhotoUrl(row.user_id,row.id,entry.id,(entry as {photo_secret?:string|null}).photo_secret,row.visibility) : '',kind:entry.kind as "photo"|"card",not_eaten:Boolean(entry.not_eaten),width:entry.width??undefined,height:entry.height??undefined}; }
+    try { return {id:entry.id,url: entry.kind === "photo" ? requiredPhotoUrl(row.user_id,row.id,entry.id,(entry as {photo_secret?:string|null}).photo_secret,row.visibility) : '',kind:entry.kind as "photo"|"card",not_eaten:Boolean(entry.not_eaten),attachmentAnalysisFailed:entry.attachment_analysis_failed===true,width:entry.width??undefined,height:entry.height??undefined}; }
     catch { return null; }
   }))).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   const photoUrl = slides.find(slide=>slide.kind==='photo')?.url ?? null;
@@ -247,9 +248,9 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
 }, null as ({modelCommentId: string|null; fingerprint: string}|null)[]|null);
   // Start immutable media and its signed URLs immediately. SSR can emit the
   // first-photo preload while the revision-fenced nutrition is still reading.
-  const mediaRead = optionalRead<null | {id:string;post_id:string;storage_path:string;kind:string;not_eaten:boolean;position:number;width:number|null;height:number|null}[]>('media', async () => {
-    const result = await db.from('post_media').select('id,post_id,storage_path,kind,not_eaten,position,width,height,photo_secret').in('post_id', ids).order('position').abortSignal(abortSignals.timeout(8000));
-    if (result.error) throw result.error; return result.data ?? [];
+  const mediaRead = optionalRead<null | {id:string;post_id:string;storage_path:string;kind:string;not_eaten:boolean;attachment_analysis_failed?:boolean;position:number;width:number|null;height:number|null}[]>('media', async () => {
+    // A page of meals with up to 100 photos each can pass the API row cap.
+    return await pagedRows((after, limit) => { const page = db.from('post_media').select('id,post_id,storage_path,kind,not_eaten,position,width,height,photo_secret,attachment_analysis_failed').in('post_id', ids).order('position').order('id').limit(limit); return (after ? page.or(after) : page).abortSignal(abortSignals.timeout(8000)); });
   }, null);
   const savedRead = optionalRead<null | {id:string;source_post_id:string}[]>('saved', async () => {
     const result = await db.from('saved_meals').select('id,source_post_id').in('source_post_id', ids).abortSignal(abortSignals.timeout(8000));
@@ -283,7 +284,7 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
     const ownMedia = media?.filter(entry => entry.post_id === row.id);
     const slides = (ownMedia ?? []).flatMap(entry => {
       const url = entry.kind==='card'?'':urls.get(feedPathFor(entry.storage_path));
-      return url!==undefined ? [{ id: entry.id, url, kind: entry.kind as 'photo' | 'card', not_eaten: Boolean(entry.not_eaten), width: entry.width ?? undefined, height: entry.height ?? undefined }] : [];
+      return url!==undefined ? [{ id: entry.id, url, kind: entry.kind as 'photo' | 'card', not_eaten: Boolean(entry.not_eaten), attachmentAnalysisFailed: entry.attachment_analysis_failed===true, width: entry.width ?? undefined, height: entry.height ?? undefined }] : [];
     });
     const revision = revisionById.get(row.id);
     const profile = profiles.get(row.user_id) ?? {handle: '', avatar_media_id: null};

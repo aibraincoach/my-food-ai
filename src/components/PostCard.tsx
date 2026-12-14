@@ -107,7 +107,7 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
       {!shared&&post.shared_by_link&&<span className="text-label text-muted">{tshare('sharedByLink')}</span>}
       {!shared&&post.visibility&&<span aria-label={ts(`levels.${post.visibility}`)} title={ts(`levels.${post.visibility}`)} className="flex h-6 min-w-8 items-center justify-center rounded-circle bg-card px-2"><AudienceIcon level={post.visibility} size={12}/></span>}
       {!shared&&(upload&&!upload.postId?(upload.state==='failed'&&!upload.kind?<UploadMenu upload={upload}/>:<span aria-hidden="true" className="flex size-tap items-center justify-center text-xl">···</span>):<PostMenu postId={post.id} caption={post.caption} eatenAt={post.eaten_at} gtin={record.gtin} rows={[
-        ...(post.status==='ready'&&!hasDrink?[{label:t('addPhoto'),onSelect:()=>window.dispatchEvent(new CustomEvent('open-entry',{detail:{entry:'camera',forPost:post.id,notEaten:false}}))}]:[]),
+        ...(!hasDrink?[{label:t('addPhoto'),onSelect:()=>window.dispatchEvent(new CustomEvent('open-entry',{detail:{entry:'camera',forPost:post.id,notEaten:false}}))}]:[]),
         {label:t('eatAgain'),onSelect:()=>window.dispatchEvent(new CustomEvent('log-again',{detail:{postId:post.id,post,savedMealId:record.saved_meal_id??null}}))},
         {label:record.saved_meal_id?t('unsave'):t('saveMeal'),disabled:!record.saved_meal_id&&post.status!=='ready',onSelect:()=>window.dispatchEvent(new CustomEvent('save-meal',{detail:{postId:post.id,post,savedMealId:record.saved_meal_id??null}}))},
         {label:t('delete'),muted:true,onSelect:()=>window.dispatchEvent(new CustomEvent('delete-post',{detail:{id:post.id,post}}))},

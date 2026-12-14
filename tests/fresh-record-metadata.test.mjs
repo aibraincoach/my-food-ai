@@ -6,7 +6,7 @@ for(const unavailable of[false,true])for(const path of['fresh','removal'])test(p
  const match=unavailable?{food:{...food,approximation:{kind:'estimate',basis:'Rice'}},unavailable:null,resolution:null}:{food,unavailable:null,resolution:facts};
  const h=harness(path==='fresh'?'src/lib/pipeline/persist.ts':'src/lib/worker/removal-analysis-base.ts',match);
  let row;if(path==='fresh'){await h.exports.persistAnalysis(h.admin,h.named,undefined,'job');row=h.writes.find(w=>w.name==='persist_analysis_with_facts').args.p_items[0].nutrition;}
- else row=(await h.exports.freshRemovalAnalysisBase(h.admin,'post','job',['food'])).rows[0].nutrition;
+ else row=(await h.exports.freshRemovalAnalysisBase(h.admin,'post',{id:'job',started_at:null,payload:{}},['food'])).rows[0].nutrition;
  assert.equal(row.record_description,unavailable?null:food.description);assert.equal(row.record_data_type,unavailable?null:food.dataType);assert.deepEqual(row.resolution,match.resolution);
  assert.equal(row.record_description===null,row.record_data_type===null);if(row.record_description!==null)assert.match(row.source_ref,/^[0-9]+$/);
 });

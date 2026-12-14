@@ -24,16 +24,33 @@ export function loadPhoto(admin: SupabaseClient, path: string): Promise<Download
     const result = await serviceMediaStore(admin).download(path);
     if (result.data) {
       if (result.data.size > MAX_ORIGINAL_PHOTO_BYTES) throw Error('Job photo exceeds the upload size limit.');
+      await noteLoadedScreenPhoto(path,result.data);
       if (scope) {
         if (scope.bytes + result.data.size > MAX_JOB_BYTES) throw Error('Job photos exceed the bounded photo byte budget.');
         scope.bytes += result.data.size;
       }
-      await noteLoadedScreenPhoto(path,result.data);
     }
     return result;
   })();
   scope?.photos.set(path, pending);
   return pending;
+}
+
+// Release cache custody between bounded batches. The caller has finished
+// using these blobs; generation/digest evidence is held separately.
+export async function releaseLoadedPhoto(path: string): Promise<void> {
+  const scope=photoScope.getStore();
+  const pending=scope?.photos.get(path);
+  if (!scope || !pending) return;
+  const bytes=await pending.then(result=>result.data?.size??0,()=>0);
+  if (scope.photos.get(path)!==pending) return;
+  scope.photos.delete(path);
+  scope.bytes-=bytes;
+}
+
+export async function releaseLoadedPhotos(): Promise<void> {
+  const scope=photoScope.getStore();
+  if (scope) await Promise.all([...scope.photos.keys()].map(releaseLoadedPhoto));
 }
 
 // A checkpoint is coalesced only inside one claimed job, never across jobs

@@ -3,6 +3,8 @@ import {AsyncLocalStorage} from 'node:async_hooks';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {ioError} from '@/lib/worker/errors';
 import {photoInputDigest} from './screened-photo';
+import {MEAL_ATTACHMENT_PHOTO_LIMIT} from '@/lib/posts/attachment-limit';
+import {photosInAttachmentScope} from '@/lib/pipeline/attachment-photo-scope';
 import {readPhotoSafety} from './photo-safety';
 
 type Snapshot = {media_id: string; generation: string; path: string; needsScreen: boolean};
@@ -13,10 +15,11 @@ const screening = new AsyncLocalStorage<Scope>();
  * historical screening row is not backfilled by an unrelated worker read. */
 export async function withPhotoScreening<T>(admin: SupabaseClient, job: {id: string;post_id: string|null}, run: () => Promise<T>): Promise<T> {
   if (!job.post_id) return run();
-  const {data,error,status} = await admin.from('post_photo_screens')
-    .select('media_id,generation,verdict,released,source_sha256,post_media!inner(storage_path)').eq('post_id',job.post_id).limit(33);
+  const {data,error,status} = await photosInAttachmentScope(admin.from('post_photo_screens')
+    .select('media_id,generation,verdict,released,source_sha256,post_media!inner(storage_path)').eq('post_id',job.post_id)
+    .eq('post_media.attachment_analysis_failed',false),'post_media').limit(MEAL_ATTACHMENT_PHOTO_LIMIT+1);
   if (error) throw ioError('Photo screening snapshot could not be read.',error,status);
-  if ((data?.length ?? 0)>32) throw Error('Photo screening snapshot exceeds photo limit');
+  if ((data?.length ?? 0)>MEAL_ATTACHMENT_PHOTO_LIMIT) throw Error('Photo screening snapshot exceeds photo limit');
   const snapshots: Snapshot[] = (data ?? []).map(row => {
     const media = row.post_media as unknown as {storage_path?: unknown};
     if (typeof row.media_id!=='string' || typeof row.generation!=='string' || typeof media?.storage_path!=='string') throw Error('Invalid photo screening snapshot');

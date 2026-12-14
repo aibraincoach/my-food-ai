@@ -49,3 +49,31 @@ test('getPostDetail signs only masks and uses stable sized photos and keeps shap
   assert.equal(signed.length, 1);
   assert.deepEqual(signed[0].sort(), [maskPath]);
 });
+
+test('the owner can inspect every photo and identify the failed attachment while answering a question', async () => {
+  const owner = '11111111-1111-4111-8111-111111111111';
+  const id = '22222222-2222-4222-8222-222222222222';
+  const first = '33333333-3333-4333-8333-333333333333';
+  const failed = '44444444-4444-4444-8444-444444444444';
+  const db = createClient('https://fixture.invalid', 'offline', {
+    global: {
+      fetch: async input => {
+        const path = new URL(input instanceof Request ? input.url : String(input)).pathname;
+        if (path.endsWith('/posts')) return Response.json({
+          id, user_id: owner, visibility: 'everyone', caption: 'Meal', status: 'needs_input',
+          eaten_at: '2026-11-04T01:00:00Z', created_at: '2026-11-04T01:00:00Z', needs_input: {question: 'Which food?'},
+        });
+        if (path.endsWith('/post_media')) return Response.json([first,failed].map(media => ({
+          id: media, kind: 'photo', width: 100, height: 100, photo_secret: 'a'.repeat(32),
+          attachment_analysis_failed: media === failed,
+        })));
+        return Response.json([]);
+      },
+    },
+  });
+  const {getPostDetailCore} = await import('../src/lib/posts/items.ts');
+  const detail = await getPostDetailCore(db, id, 'UTC', undefined, owner);
+  assert.equal(detail.card, null);
+  assert.deepEqual(detail.slides.map(slide => [slide.id, slide.attachmentAnalysisFailed]), [[first,false],[failed,true]]);
+  for (const slide of detail.slides) assert.match(slide.url, /^\/api\/media\/feed\//);
+});

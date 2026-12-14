@@ -9,3 +9,16 @@ test('desktop modal reuses tab observer, claims only its post, and releases hand
 test('ready opens add zero reconciliation; processing opens add one, duplicate subscribe adds none; real reconnect reconciles once',()=>{for(const status of ['ready','processing']){const app=mount(false,status);app.channel.status('SUBSCRIBED');assert.equal(app.refreshes(),status==='ready'?0:1);app.channel.status('SUBSCRIBED');assert.equal(app.refreshes(),status==='ready'?0:1);app.channel.status('CHANNEL_ERROR');app.channel.status('SUBSCRIBED');assert.equal(app.refreshes(),status==='ready'?1:2);app.channel.status('SUBSCRIBED');assert.equal(app.refreshes(),status==='ready'?1:2);app.cleanup();}});
 
 test('six-item names/kcal progress writes cause zero RSC, while terminal and meaningful edits refresh once for standalone and modal',()=>{for(const modal of[false,true]){const app=mount(modal,'processing');const send=row=>modal?app.events.dispatchEvent(new CustomEvent('post-readiness',{cancelable:true,detail:{id:'meal',row}})):app.channel.receive({new:row});for(let i=0;i<7;i++)send({id:'meal',status:'processing',pending_items:Array.from({length:6},(_,n)=>({name:'Food '+n,kcal:n<i?100:null})),updated_at:String(i)});assert.equal(app.refreshes(),0);send({id:'meal',status:'ready',pending_items:null});assert.equal(app.refreshes(),1);send({id:'meal',status:'ready',pending_items:null});assert.equal(app.refreshes(),1);send({id:'meal',status:'ready',servings:2});assert.equal(app.refreshes(),2);app.cleanup();}});
+
+test('an attachment refreshes its open detail while the meal is still processing',()=>{
+ for(const desktopModal of [false,true]){
+  const view=mount(desktopModal,'processing');
+  view.events.dispatchEvent(new CustomEvent('post-created',{detail:{id:'other-meal'}}));
+  assert.equal(view.refreshes(),0);
+  view.events.dispatchEvent(new CustomEvent('post-created',{detail:{id:'meal'}}));
+  assert.equal(view.refreshes(),1);
+  view.events.dispatchEvent(new CustomEvent('post-created',{detail:{id:'meal'}}));
+  assert.equal(view.refreshes(),2);
+  view.cleanup();
+ }
+});

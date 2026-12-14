@@ -39,3 +39,13 @@ test("the worker has no caller-selected module imports or production test handle
     assert.doesNotMatch(readFileSync(new URL(`../src/lib/worker/${name}`, import.meta.url), "utf8"), /\bimport\s*\(/, name);
   }
 });
+
+test('an attachment cannot start without its claimed photo cutoff', async () => {
+  let ran = false;
+  await assert.rejects(runJob({}, {
+    id: 'j', kind: 'test_noop', payload: {attachment_position: 0},
+  }, {
+    test_noop: async () => { ran = true; },
+  }), /Missing attachment photo cutoff/);
+  assert.equal(ran, false);
+});

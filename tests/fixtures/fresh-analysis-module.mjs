@@ -4,7 +4,7 @@ export function freshAnalysisHarness(file,match,named={postId:'post',regions:[],
  const writes=[],matches=[],traces=[];
  function load(file){const exports={},code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;new Function('require','exports',code)(dependency,exports);return exports;}
  function dependency(name){
-  if(name==='@/lib/pipeline/analyze')return{analyzePost:async()=>named};
+  if(name==='@/lib/pipeline/analyze')return{analyzePost:async()=>named,MAX_ANALYSIS_PHOTOS:8};
   if(name==='@/lib/fdc/match')return{traceNutritionReuse:async()=>{},nutritionResolutionBudget:()=>AbortSignal.timeout(1000),resolveFoodMatchDetailed:async(_db,name,_caption,_signal,options)=>{matches.push({name,options});return match;}};
   if(name==='@/lib/mext/meal-match')return load('src/lib/mext/meal-match.ts');
   if(name==='@/lib/nutrition/fresh-match')return load('src/lib/nutrition/fresh-match.ts');

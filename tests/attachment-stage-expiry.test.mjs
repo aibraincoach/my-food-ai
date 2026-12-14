@@ -27,7 +27,7 @@ test('expiry while copying is reported as renewable by the locked completion res
  const {db,calls}=harness({lease:{status:'queued',run_after:'2999-01-01T00:00:00Z'}});await assert.rejects(()=>attachPostPhoto(db,'post','owner',photo,true),AttachmentStageExpired);assert.equal(calls.filter(c=>c==='copy').length,2);
 });
 test('each database refusal keeps its own stable code, sentence and status source',async()=>{
- const raised=[['Wait for this meal to be ready','55000','attachment_meal_not_ready'],['Drink amounts were recorded when posted','55000','attachment_meal_has_drink'],['A meal has at most eight photos','22023','attachment_photo_limit'],['Photo upload incomplete','22023','attachment_upload_incomplete'],['Post not found','42501','attachment_meal_missing']];
+ const raised=[['Drink amounts were recorded when posted','55000','attachment_meal_has_drink'],['Meal photo limit reached','22023','attachment_photo_limit'],['Photo upload incomplete','22023','attachment_upload_incomplete'],['Post not found','42501','attachment_meal_missing']];
  assert.equal(ATTACH_REFUSALS.size,raised.length);assert.equal(new Set([...ATTACH_REFUSALS.values()].map(r=>captureEnglish(r.message_code))).size,raised.length);
  for(const [message,sqlstate,code]of raised){
   const {db}=harness({prepareError:{code:sqlstate,message}});

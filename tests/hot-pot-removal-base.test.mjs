@@ -12,13 +12,13 @@ test('removal rebuild shares fresh pot policy: broth excluded and thin pork30g, 
   if(name==='@/lib/fdc/meal-match')return{createMealFoodMatcher};
   if(name==='@/lib/mext/context')return{...sourceContext,foodSourceContext:(...args)=>{const context=sourceContext.foodSourceContext(...args);assert.equal(context.kind,'usda-only','English removal fixture must retain the USDA path');return context;}};
   if(name==='@/lib/mext/resolve')return{scaleFoodReference,resolveFoodReference:()=>{throw Error('USDA-only removal fixture must not resolve a localized reference');}};
-  if(name==='@/lib/pipeline/analyze')return{analyzePost:async()=>named};
+ if(name==='@/lib/pipeline/analyze')return{analyzePost:async()=>named,MAX_ANALYSIS_PHOTOS:8};
   if(name==='@/lib/fdc/match')return{nutritionResolutionBudget:()=>AbortSignal.timeout(1000),resolveFoodMatchDetailed:async(_db,name,_caption,_signal,options)=>{matches.push({name,options});return{food,unavailable:null,resolution:facts};}};
   if(name==='@/lib/nutrition/fresh-match')return load('src/lib/nutrition/fresh-match.ts');
   if(name==='@/lib/trace/record')return{recordCall:async(_kind,_args,fn)=>fn()};return real(name);
  }
  const admin={from(){return{select(){return this;},eq(){return this;},abortSignal(){return this;},single:async()=>({data:{caption:'Hot pot'},error:null,status:200})};}};
- const base=await load('src/lib/worker/removal-analysis-base.ts').freshRemovalAnalysisBase(admin,'post','job',['food']);
+ const base=await load('src/lib/worker/removal-analysis-base.ts').freshRemovalAnalysisBase(admin,'post',{id:'job',started_at:null,payload:{}},['food']);
  assert.deepEqual(matches.map(m=>m.name),['Pork for shabu']);assert.equal(base.rows[0].nutrition.calories,0);assert.match(base.rows[0].nutrition.source_ref,/^shared-pot:v1:/);assert.equal(base.rows[0].nutrition.record_description,null);
  const pork=base.rows[1];assert.equal(pork.portion_grams,30);assert.equal(pork.nutrition.calories,30);assert.equal(pork.nutrition.record_description,food.description);assert.equal(pork.nutrition.record_data_type,food.dataType);assert.deepEqual(pork.nutrition.resolution,facts);
  assert.deepEqual(matches[0].options.mealNames,['Broth','Pork for shabu']);assert.equal(matches[0].options.portionText,'2 thin slices');

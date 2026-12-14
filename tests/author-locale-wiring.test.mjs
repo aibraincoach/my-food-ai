@@ -86,7 +86,7 @@ test('actual correction uses its same-call Japanese name on fresh matching, and 
   '@/lib/mext/meal-match':{createMealReferenceMatcher:()=>async(...args)=>{calls.push(args);return{food,unavailable:null,resolution:null};}}
  });
  let locale='ja';
- const db={from(table){const q={select(){return q;},eq(){return q;},order(){return q;},abortSignal(){return q;},single:async()=>({data:{author_locale:locale,caption:'rice'},error:null}),then(fn){return Promise.resolve({data:table==='post_media'?[]:null,error:null}).then(fn);}};return q;}};
+ const db={from(table){const q={select(){return q;},eq(){return q;},order(){return q;},limit(n){assert.equal(n,8);return q;},abortSignal(){return q;},single:async()=>({data:{author_locale:locale,caption:'rice'},error:null}),then(fn){return Promise.resolve({data:table==='post_media'?[]:null,error:null}).then(fn);}};return q;}};
  const run=()=>replayCorrection(db,'p',[],[{id:'c',author:'user',body:'rice',created_at:'2026-12-01'}]);
  const ja=await run();assert.equal(ja.rows[0].nutrition.name_ja,'白飯');assert.equal(ja.rows[0].name,'cooked rice');assert.deepEqual(calls[0][4],{kind:'localized',locale:'ja',displayName:'白飯'});
  delete payload.items[0].name_ja;const missing=await run();assert.equal(missing.rows[0].nutrition.name_ja,null,'fresh missing key explicitly clears old retrieval input');assert.deepEqual(calls[1][4],{kind:'usda-only'});
@@ -122,7 +122,7 @@ test('unchanged correction retains stored MEXT identity and hidden name even whe
   '@/lib/mext/meal-match':{createMealReferenceMatcher:()=>async()=>{matches++;throw Error('must retain');}},
   '@/lib/fdc/match':{nutritionResolutionBudget:()=>new AbortController().signal,traceNutritionReuse:async()=>{}}
  });
- const db={from(table){const q={select(){return q;},eq(){return q;},order(){return q;},abortSignal(){return q;},single:async()=>({data:{author_locale:'ja',caption:'rice'},error:null}),then(fn){return Promise.resolve({data:table==='post_media'?[]:null,error:null}).then(fn);}};return q;}};
+ const db={from(table){const q={select(){return q;},eq(){return q;},order(){return q;},limit(n){assert.equal(n,8);return q;},abortSignal(){return q;},single:async()=>({data:{author_locale:'ja',caption:'rice'},error:null}),then(fn){return Promise.resolve({data:table==='post_media'?[]:null,error:null}).then(fn);}};return q;}};
  const result=await replayCorrection(db,'p',[original],[{id:'c',author:'user',body:'Keep rice',created_at:'2026-12-01'}]);
  assert.equal(matches,0);assert.equal(result.rows[0].nutrition.name_ja,'白飯');assert.equal(result.rows[0].nutrition.source_ref,'mext:01088');assert.equal(result.rows[0].nutrition.calories,null);assert.deepEqual(result.rows[0].nutrition.resolution,original.resolution);
 });
