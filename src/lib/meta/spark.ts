@@ -1,10 +1,13 @@
+import {readPhotoSafety,type PhotoSafety} from '@/lib/moderation/photo-safety';
+import {photoInputDigest} from '@/lib/moderation/screened-photo';
+import {recordScreenedPhotoInputs} from '@/lib/moderation/photo-screen-context';
 import {readJapaneseName,withJapaneseNames,japaneseRetrievalInstruction} from '@/lib/mext/context';
 import {readWineLabel,wineName,type WineLabel} from '@/lib/intake/wine-label';
 // Muse Spark 1.3 item naming and portions (item 9). Non-streaming
 // /v1/responses with strict JSON output against the identify schema.
 // Server-only: reads MODEL_API_KEY from the environment.
 import { readNeedsInput, type NeedsInput } from "@/lib/pipeline/needs-input";
-import { MetaApiError } from "./client";
+import { MetaApiError, modelProvider, openAiModel } from "./client";
 import { createOpenResponse, openIdentifyModel, openWeightsConfigured } from "./open-weights";
 import { createResponseRetrying404 } from "./retry404";
 import { identifyPrompt, identifySchema } from "@/lib/prompts";
@@ -25,9 +28,10 @@ export interface IdentifiedItem {
   confidence: number | null;
 }
 
-export interface Identification {model:string;host:"meta"|"baseten";openFailed?:boolean}
+export interface Identification {model:string;host:"meta"|"baseten"|"openai";openFailed?:boolean}
 
 export interface IdentifiedMeal {
+  photoSafety?: PhotoSafety;
   identification?: Identification;
   nutritionLabel?: boolean;
   items: IdentifiedItem[];
@@ -104,7 +108,7 @@ function parseIdentifiedMeal(
       confidence: typeof confidence === "number" ? confidence : null,
     });
   }
-  return { nutritionLabel: payload.nutrition_label === true, items: out, summary, needsInput: readNeedsInput(payload.needs_input) };
+  return { photoSafety: readPhotoSafety(payload.photo_safety), nutritionLabel: payload.nutrition_label === true, items: out, summary, needsInput: readNeedsInput(payload.needs_input) };
 }
 
 function regionLines(regions: IdentifyRegion[]): string {
@@ -131,13 +135,19 @@ export async function identifyItems(
   // Caption-only posts have no photo: the call is text-only and every
   // returned item lands in captionOnly (region_index null).
   const content: Record<string, unknown>[] = [];
+  const inputDigests: string[]=[];
+  const encodedPhoto=(photo:Uint8Array)=>{
+    const input=Buffer.from(photo);
+    inputDigests.push(photoInputDigest(input));
+    return `data:${mime};base64,${input.toString('base64')}`;
+  };
   if (image) {
     content.push({
       type: "input_image",
-      image_url: `data:${mime};base64,${Buffer.from(image).toString("base64")}`,
+      image_url: encodedPhoto(image),
     });
   }
-  for(const photo of additionalPhotos)content.push({type:"input_image",image_url:`data:${mime};base64,${Buffer.from(photo).toString("base64")}`});
+  for(const photo of additionalPhotos)content.push({type:"input_image",image_url:encodedPhoto(photo)});
   const text =
     `Caption: ${caption && caption.trim() ? caption.trim() : "(none)"}\n` +
     `Regions (index, box left/top/right/bottom in source pixels, area fraction):\n${regionLines(regions)}` + (additionalPhotos.length ? `\nThe attached photos are views of one meal. Name each distinct food once across all views. Return a null region_index for food only visible in additional photos. Additional photo region guidance:\n${additionalRegionHints}` : "");
@@ -168,16 +178,26 @@ export async function identifyItems(
   const parseOutput = (out: import('./client').ResponseOutput):IdentifiedMeal => {
     if(out.refusal)throw new MetaApiError(500,"spark: model refused the identify call.");
     if(out.status!=="completed"||out.outputText===null)throw new MetaApiError(500,`spark: identify ended with status ${out.status}.`);
-    return parseIdentifiedMeal(out.outputText,known,authorLocale);
+    const parsed=parseIdentifiedMeal(out.outputText,known,authorLocale);
+    if(!image&&!additionalPhotos.length)delete parsed.photoSafety;
+    return parsed;
   };
   const validate = (out:import('./client').ResponseOutput) => { parseOutput(out); };
   let openFailed=false;
-  if (provider === "open" && openWeightsConfigured()) {
+  let identified:IdentifiedMeal|undefined;
+  // Under MODEL_PROVIDER=openai every identify uses that one path (RT: no fallback chain).
+  if (provider === "open" && openWeightsConfigured() && modelProvider() === "meta") {
     try {
       const out = await createOpenResponse(body, validate);
-      return {...parseOutput(out),identification:{model:openIdentifyModel(),host:"baseten"}};
+      identified={...parseOutput(out),identification:{model:openIdentifyModel(),host:"baseten"}};
     } catch { openFailed=true;console.warn("open identify failed; using Meta"); }
   }
-  const out = await createResponseRetrying404(body,4,{validate});
-  return {...parseOutput(out),identification:{model:"muse-spark-1.3",host:"meta",openFailed}};
+  if(!identified){
+    const out = await createResponseRetrying404(body,4,{validate});
+    identified={...parseOutput(out),identification:modelProvider()==="openai"?{model:openAiModel(),host:"openai",openFailed}:{model:"muse-spark-1.3",host:"meta",openFailed}};
+  }
+  // Outside the provider fallback catch: a stale DB decision must not cause a
+  // second paid identify call or silently turn into successful publication.
+  await recordScreenedPhotoInputs(inputDigests,identified.photoSafety);
+  return identified;
 }

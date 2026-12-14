@@ -2,6 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import vm from 'node:vm';import ts from 'typescript';import {readFileSync} from 'node:fs';
 import {createTranslator} from 'next-intl';
 import {readMealSearch} from '../src/lib/search/client.ts';
+import {displayItemName} from '../src/lib/nutrition/app-name.ts';
 import {SEARCH_CLIENT_TIMEOUT_MS,SEARCH_SERVER_TIMEOUT_MS} from '../src/lib/search/deadline.ts';
 const messages=JSON.parse(readFileSync('messages/en.json','utf8'));
 const turn=()=>new Promise(setImmediate);
@@ -14,6 +15,7 @@ function mount(query){
  vm.runInNewContext(code,{exports,window:events,AbortController,URLSearchParams,require(name){
   if(name==='react')return hooks;if(name==='react/jsx-runtime')return jsx;
   if(name==='@/lib/search/client')return{readMealSearch};
+  if(name==='@/lib/nutrition/app-name')return{displayItemName};
   if(name==='next-intl')return{useLocale:()=> 'en',useTranslations:namespace=>{if(!translations.has(namespace))translations.set(namespace,createTranslator({locale:'en',namespace,messages}));return translations.get(namespace);}};
   if(name==='@/lib/theme/tokens')return{tokens:{spacing:{'icon-small':16,grid:4}}};
   if(name==='@/lib/nutrition/totals')return{hasNutrientTrace:()=>false};
