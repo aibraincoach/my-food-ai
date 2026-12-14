@@ -51,6 +51,8 @@ create table public.post_replies (
   created_at timestamptz not null default now(),
   deleted_at timestamptz
 );
+create index post_likes_user on public.post_likes(user_id);
+create index post_replies_user on public.post_replies(user_id);
 create index post_replies_post_order on public.post_replies(post_id,created_at,id);
 
 alter table public.post_likes enable row level security;
@@ -63,12 +65,13 @@ create policy post_replies_visible on public.post_replies for select to authenti
  using (deleted_at is null and public.can_view_post(post_id));
 
 -- Only the functions write, so clients cannot bypass the account limiter or
--- create rows as a different account. Both paths use the deployed audience rule.
+-- create rows as a different account. Authors can undo their own interactions
+-- even after they lose access to the meal.
 create function public.set_meal_like(p_post_id uuid,p_liked boolean) returns boolean
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare actor uuid:=public.joined_uid();
 begin
- if actor is null or not public.can_view_post(p_post_id) then
+ if actor is null or (p_liked and not public.can_view_post(p_post_id)) then
   raise exception 'Meal unavailable' using errcode='42501';
  end if;
  if p_liked is null then raise exception 'Invalid like' using errcode='22023';end if;
@@ -163,7 +166,7 @@ begin
 end $$;
 
 -- Bell rows are projected from owner-scoped live engagement, grouping likes
--- per meal and excluding the owner's own interactions.
+-- per meal within the last 90 days and excluding the owner's own interactions.
 create function public.read_meal_activity()
 returns table(kind text,post_id uuid,reply_id uuid,actor_handle text,occurred_at timestamptz,other_likes bigint,reply_body text)
 language sql stable security definer set search_path=public,pg_temp as $$
@@ -174,7 +177,7 @@ language sql stable security definer set search_path=public,pg_temp as $$
     row_number() over(partition by l.post_id order by l.created_at desc,l.user_id) as rank,
     count(*) over(partition by l.post_id)-1 as others
   from public.post_likes l join own p on p.id=l.post_id join public.profiles pr on pr.id=l.user_id
-  where l.user_id<>p.user_id
+  where l.user_id<>p.user_id and l.created_at>=now()-interval '90 days'
  ), activity as (
   select 'like'::text kind,l.post_id,null::uuid reply_id,l.handle actor_handle,l.created_at occurred_at,l.others other_likes,null::text reply_body
   from ranked_likes l where l.rank=1
@@ -182,6 +185,7 @@ language sql stable security definer set search_path=public,pg_temp as $$
   select 'reply',r.post_id,r.id,pr.handle,r.created_at,0::bigint,r.body
   from public.post_replies r join own p on p.id=r.post_id join public.profiles pr on pr.id=r.user_id
   where r.user_id<>p.user_id and r.deleted_at is null
+    and r.created_at>=now()-interval '90 days'
  )
  select * from activity order by occurred_at desc,post_id,reply_id limit 50;
 $$;

@@ -37,6 +37,10 @@ test('likes and replies use the live audience rule and refuse direct write bypas
   +check(`not exists(select 1 from public.post_replies where post_id='${posts.followers}')`,'Reply leaked after audience changed')
   +check(`not exists(select 1 from public.read_meal_engagement(array['${posts.followers}'::uuid]))`,'Counts leaked after audience changed')
   +denied(`public.read_meal_replies('${posts.followers}',null,null,30)`)
+  +denied(`public.set_meal_like('${posts.followers}',true)`)
+  +check(`not public.set_meal_like('${posts.followers}',false)`,'Liker cannot unlike after audience changed')
+  +actor(owner)
+  +check(`(select like_count=0 from public.read_meal_engagement(array['${posts.followers}'::uuid]))`,'Hidden unlike did not remove the like')
   +'reset role;'+anon+denied(`public.set_meal_like('${posts.everyone}',true)`));
 });
 
@@ -65,6 +69,12 @@ test('bell rows belong only to the meal owner and group likes without self activ
   +actor(follower)
   +`select public.set_meal_like('${post}',true);select public.add_meal_reply('${post}','Other comment');`
   +actor(stranger)+`select public.set_meal_like('${post}',true);`
+  +`reset role;
+    insert into public.post_likes (post_id,user_id,created_at)
+      values ('${posts.followers}','${follower}',now()-interval '91 days');
+    insert into public.post_replies (post_id,user_id,body,created_at)
+      values ('${post}','${follower}','Old comment',now()-interval '91 days');`
+  +actor(stranger)
   +check('not exists(select 1 from public.read_meal_activity())','Non-owner bell leaks activity')
   +actor(owner)
   +check('(select count(*) from public.read_meal_activity())=2','Owner bell missing or includes owner activity')
