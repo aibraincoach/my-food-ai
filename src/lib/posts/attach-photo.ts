@@ -1,5 +1,5 @@
 import {isDualMediaWriteFailure} from '@/lib/media/store/dual-write';
-import {serviceWriteMediaStore} from '@/lib/media/store/write-server';
+import {serviceWriteMediaStore,retirePrimaryCopies} from '@/lib/media/store/write-server';
 import {CaptureFailureError,type CaptureMessageCode} from '@/lib/posts/capture-failure';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {ioError} from '@/lib/worker/errors';
@@ -31,7 +31,8 @@ export async function attachPostPhoto(admin:SupabaseClient,postId:string,userId:
  const {data:stage,error,status}=await admin.rpc('prepare_post_photo_attachment',{p_post_id:postId,p_user_id:userId,p_stage_path:photo.path,p_not_eaten:notEaten});
  if(error)throw stageError(error,status);
  if(!stage)throw new CaptureFailureError({code:"route_78a690888a81"});
- if(stage.media_id)return {mediaId:stage.media_id as string};
+ const stagingPaths=[photo.path,photo.path.replace(/\.jpg$/,'.feed.jpg'),String(stage.target_path),String(stage.target_path).replace(/\.jpg$/,'.feed.jpg')];
+ if(stage.media_id){await retirePrimaryCopies(admin,stagingPaths);return {mediaId:stage.media_id as string};}
  // An old pending reservation outlives its source objects. Check the same lease
  // complete_post_photo_attachment enforces before copying, so an expired source
  // can be renewed without mistaking an ambiguous successful attach for failure.
@@ -44,7 +45,7 @@ export async function attachPostPhoto(admin:SupabaseClient,postId:string,userId:
   if(settled.error)throw stageError(settled.error,settled.status);
   return {mediaId:settled.data as string};
  }
- const bucket=await serviceWriteMediaStore(admin);
+ const bucket=await serviceWriteMediaStore(admin,true);
  for(const [source,target]of [[photo.path,stage.target_path],[photo.path.replace(/\.jpg$/,'.feed.jpg'),String(stage.target_path).replace(/\.jpg$/,'.feed.jpg')]]){
   const {error:copyError}=await bucket.copy(source,target);
   if(copyError){
@@ -60,5 +61,6 @@ export async function attachPostPhoto(admin:SupabaseClient,postId:string,userId:
  }
  const complete=await admin.rpc('complete_post_photo_attachment',{p_id:stage.id,p_user_id:userId,p_width:photo.width,p_height:photo.height});
  if(complete.error)throw stageError(complete.error,complete.status);
+ await retirePrimaryCopies(admin,stagingPaths);
  return {mediaId:complete.data as string};
 }

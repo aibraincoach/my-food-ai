@@ -5,14 +5,15 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import * as dualWrites from '../src/lib/media/store/dual-write.ts';
 import {DualMediaWriteFailure,isDualMediaWriteFailure} from '../src/lib/media/store/dual-write.ts';
 const source=ts.transpileModule(readFileSync(new URL('../src/lib/media/store/write-server.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-function factory(env={},failCreationOnce=false){const calls=[],primary={principal:{kind:'service'}},user={principal:{kind:'user',userId:'alice'}},exports={};vm.runInNewContext(source,{exports,process:{env},URL,Error,require(name){
+function factory(env={},failCreationOnce=false,mirrorStore={}){const calls=[],primary={principal:{kind:'service'}},user={principal:{kind:'user',userId:'alice'}},exports={};vm.runInNewContext(source,{exports,process:{env},URL,Error,Uint8Array,ArrayBuffer,Blob,require(name){
  if(name==='server-only')return{};if(name==='node:crypto')return nodeCrypto;
  if(name==='./supabase')return{userMediaStore:()=>user};
  if(name==='./supabase-server')return{serviceMediaStore:()=>primary,streamingUserMediaStore:(_client,id,context)=>{calls.push(['session',id,context.headers.Authorization]);return user;}};
- if(name==='./dual-write')return{DualMediaWriteFailure,isDualMediaWriteFailure,dualWriteMediaStore:(p,m)=>{calls.push(['dual',p.principal.kind,m.principal.kind]);return{...p,dual:true};}};
- if(name==='./s3-server')return{createS3MediaStore:(config,principal)=>{if(failCreationOnce){failCreationOnce=false;throw Error('creation unavailable');}calls.push(['s3',config.bucket,principal.kind]);return{principal};}};
+ if(name==='./dual-write')return{...dualWrites,DualMediaWriteFailure,isDualMediaWriteFailure,dualWriteMediaStore:(p,m)=>{calls.push(['dual',p.principal.kind,m.principal.kind]);return{...p,dual:true};}};
+ if(name==='./s3-server')return{createS3MediaStore:(config,principal)=>{if(failCreationOnce){failCreationOnce=false;throw Error('creation unavailable');}calls.push(['s3',config.bucket,principal.kind]);return{principal,...mirrorStore};}};
  throw Error(name);
 }});return{...exports,calls,primary,user};}
 const settings={MEDIA_WRITE_MODE:'dual',NEXT_PUBLIC_SUPABASE_URL:'https://primary.supabase.co',SUPABASE_SECRET_KEY:'fixture-service',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'fixture-public',R2_ACCOUNT_ID:'a'.repeat(32),R2_BUCKET:'fixture',R2_ACCESS_KEY_ID:'fixture-access',R2_SECRET_ACCESS_KEY:'fixture-secret'};
@@ -44,4 +45,16 @@ test('blank endpoint uses the account default; rejected mirror construction is n
 });
 test('already-loaded original mirroring exposes a typed configuration failure',async()=>{
  const f=factory({MEDIA_WRITE_MODE:'dual'});await assert.rejects(f.mirrorLoadedOriginal({},'alice/post/0.jpg',new Uint8Array([1])),error=>isDualMediaWriteFailure(error)&&error.cause.message==='Dual media configuration is incomplete');
+});
+
+test('real primary-copy rejects a missing required original and reconciles an existing R2 copy',async()=>{
+ const path='10000000-0000-4000-8000-000000000001/meal/0.jpg',body=new Uint8Array([1,2,3]);let puts=0;
+ const mirror={async put(){puts++;return{data:null,error:{kind:'exists'}};},async get(){return{data:new Response(body),error:null};}};
+ const f=factory({...settings},false,mirror);
+ f.primary.download=async()=>({data:null,error:{kind:'missing'}});
+ const options={maxBytes:100,signal:new AbortController().signal,required:true};
+ await assert.rejects(f.mirrorPrimaryCopy({},path,options),isDualMediaWriteFailure);
+ assert.equal(puts,0);
+ f.primary.download=async()=>({data:new Blob([body]),error:null});
+ await f.mirrorPrimaryCopy({},path,options);assert.equal(puts,1,'create-only conflict reconciles through a real byte read');
 });

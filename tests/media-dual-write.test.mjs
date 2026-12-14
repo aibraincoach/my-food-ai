@@ -84,3 +84,28 @@ test('bounded backend classifies longer, shorter prefix and same-size different 
   const result=await f.store.put(path,body(attempted),options);assert.equal(result.error.kind,'exists',stored+' / '+attempted);assert.equal(result.error.status,409);assert.equal(f.primaryObjects.get(path).toString(),stored);
  }
 });
+
+test('R2-only avatar and generated-photo writes leave no primary object and verify the R2 bytes',async()=>{
+ const {r2OnlyMediaStore}=await import('../src/lib/media/store/r2-only.ts');
+ for(const key of ['alice/avatar/id/96.webp','alice/post/0.sharp-v2-320.webp']){
+  const f=fixture(),store=r2OnlyMediaStore(f.primary,f.mirror);
+  assert.equal((await store.put(key,body('photo'),options)).error,null);
+  assert.equal(f.primaryObjects.size,0);assert.equal(f.mirrorObjects.get(key).toString(),'photo');
+  assert.ok(!f.events.includes('primary:put'));
+ }
+});
+
+test('publish retires staging in the same request after RPC commit; an RPC failure keeps the source',async()=>{
+ const {publishUpload}=await import('../src/lib/posts/upload-draft.ts');
+ const previous=process.env.MEDIA_WRITE_MODE;process.env.MEDIA_WRITE_MODE='r2-only';
+ try{
+  for(const fail of [false,true]){
+   const f=fixture();f.primaryObjects.set(path,Buffer.from('photo'));
+   const db={storage:{from:()=>({remove:async keys=>f.primary.remove(keys)})},async rpc(){assert.equal(f.primaryObjects.size,1,'source survives until commit');return fail?{data:null,error:{message:'failed'}}:{data:'post',error:null};}};
+   const mirror=async()=>{const result=await mirrorLoadedMedia(f.primary,f.mirror,path,body('photo'),options);assert.equal(result.error,null);return[path];};
+   if(fail)await assert.rejects(publishUpload(db,'alice','post','en',mirror));
+   else assert.equal(await publishUpload(db,'alice','post','en',mirror),'post');
+   assert.equal(f.primaryObjects.size,fail?1:0);assert.equal(f.mirrorObjects.size,1);
+  }
+ }finally{if(previous===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=previous;}
+});

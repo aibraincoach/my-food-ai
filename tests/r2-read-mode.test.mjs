@@ -13,12 +13,12 @@ const owner='10000000-0000-4000-8000-000000000001',other='20000000-0000-4000-800
 const mine=`${owner}/p/0.jpg`,theirs=`${other}/p/0.jpg`;
 
 test('read mode: supabase by default, r2 when set, anything else throws',()=>{
-  const before=process.env.MEDIA_READ_MODE;
+  const before=process.env.MEDIA_READ_MODE,writeBefore=process.env.MEDIA_WRITE_MODE;
   try{
     delete process.env.MEDIA_READ_MODE;assert.equal(mediaReadsUseR2(),false);
-    process.env.MEDIA_READ_MODE='r2';assert.equal(mediaReadsUseR2(),true);
+    process.env.MEDIA_WRITE_MODE='dual';process.env.MEDIA_READ_MODE='r2';assert.equal(mediaReadsUseR2(),true);
     process.env.MEDIA_READ_MODE='R2';assert.throws(mediaReadsUseR2,/Invalid media read mode/);
-  }finally{if(before===undefined)delete process.env.MEDIA_READ_MODE;else process.env.MEDIA_READ_MODE=before;}
+  }finally{if(before===undefined)delete process.env.MEDIA_READ_MODE;else process.env.MEDIA_READ_MODE=before;if(writeBefore===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=writeBefore;}
 });
 
 function harness(r2Mode){
@@ -89,4 +89,10 @@ test('guard: serving call sites never read a Supabase store without withR2Reads'
   // Only the wrapper decides; the old per-path selection and fallback are gone.
   assert.doesNotMatch(src('lib/media/store/read-server.ts'),/selectedMediaForRequest|chooseMediaStores/);
   assert.doesNotMatch(src('lib/agents/ops.ts'),/getPostCards?\([^)]*serviceMediaStore/);
+});
+
+test('R2-only serving refuses a deployment that no longer mirrors new uploads',()=>{
+ const read=process.env.MEDIA_READ_MODE,write=process.env.MEDIA_WRITE_MODE;
+ try{process.env.MEDIA_READ_MODE='r2';delete process.env.MEDIA_WRITE_MODE;assert.throws(mediaReadsUseR2,/requires dual/);process.env.MEDIA_WRITE_MODE='supabase';assert.throws(mediaReadsUseR2,/requires dual/);}
+ finally{if(read===undefined)delete process.env.MEDIA_READ_MODE;else process.env.MEDIA_READ_MODE=read;if(write===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=write;}
 });

@@ -21,7 +21,8 @@ export function loadPhoto(admin: SupabaseClient, path: string): Promise<Download
   if (existing) return existing;
   if (scope && scope.photos.size >= MAX_PHOTOS) throw Error('Job photo count exceeds the bounded photo loader.');
   const pending = (async () => {
-    const result = await serviceMediaStore(admin).download(path);
+    const store=process.env.MEDIA_WRITE_MODE==='r2-only'?await (await import('@/lib/media/store/write-server')).configuredR2MediaStore():serviceMediaStore(admin);
+    const result = await store.download(path);
     if (result.data) {
       if (result.data.size > MAX_ORIGINAL_PHOTO_BYTES) throw Error('Job photo exceeds the upload size limit.');
       if (scope) {

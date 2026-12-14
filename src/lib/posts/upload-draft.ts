@@ -20,33 +20,37 @@ export function validUploadShots(value: unknown): value is UploadShot[] {
  * create-only and byte-verified to R2, so R2-only reads serve it from the first
  * render. A failed copy fails the publish (the draft is kept for a retry); a
  * retry where R2 already holds the same bytes reconciles. No fallback. */
-type MirrorCopy = (db: SupabaseClient, path: string, read: {maxBytes: number; signal: AbortSignal}) => Promise<void>;
+type MirrorCopy = (db: SupabaseClient, path: string, read: {maxBytes: number; signal: AbortSignal; required?: boolean}) => Promise<void>;
 export async function mirrorDraftPhotos(db: SupabaseClient, userId: string, postId: string,
-  deps?: {dualWrite: () => boolean; copy: MirrorCopy}): Promise<void> {
+  deps?: {dualWrite: () => boolean; copy: MirrorCopy}): Promise<string[]> {
   let dualWrite: () => boolean, copy: MirrorCopy;
   if (deps) ({dualWrite, copy} = deps);
   else { const writer = await import('@/lib/media/store/write-server'); dualWrite = writer.mediaDualWriteEnabled; copy = writer.mirrorPrimaryCopy; }
-  if (!dualWrite()) return;
+  if (!dualWrite()) return [];
+  const copied:string[]=[];
   const {data, error} = await db.from('post_media').select('storage_path').eq('post_id', postId).eq('kind', 'photo').order('position');
   if (error || !data) throw new Error('Draft photos could not be read.');
   const [{isOwnedPhotoPath}, {feedPhotoPath, MAX_FEED_SOURCE_BYTES}, {MAX_ORIGINAL_PHOTO_BYTES, mediaTransferDeadlineMs}, {abortSignals}] = await Promise.all([
     import('@/lib/media/paths'), import('@/lib/posts/feed-photo'), import('@/lib/media/photo-limits'), import('@/lib/cancellation')]);
   for (const {storage_path: path} of data as {storage_path: string}[]) {
     if (!isOwnedPhotoPath(path, userId, postId)) throw new Error('Draft photo path does not belong to this meal.');
-    await copy(db, path, {maxBytes: MAX_ORIGINAL_PHOTO_BYTES, signal: abortSignals.timeout(mediaTransferDeadlineMs(MAX_ORIGINAL_PHOTO_BYTES))});
+    await copy(db, path, {maxBytes: MAX_ORIGINAL_PHOTO_BYTES, signal: abortSignals.timeout(mediaTransferDeadlineMs(MAX_ORIGINAL_PHOTO_BYTES)), required: true});
     const feed = feedPhotoPath(path, userId, postId);
     if (feed) await copy(db, feed, {maxBytes: MAX_FEED_SOURCE_BYTES, signal: abortSignals.timeout(mediaTransferDeadlineMs(MAX_FEED_SOURCE_BYTES))});
+    copied.push(path,...(feed?[feed]:[]));
   }
+  return copied;
 }
 
-export async function publishUpload(db: SupabaseClient, userId: string, operationId: string,authorLocale:Locale, mirror = mirrorDraftPhotos) {
-  await mirror(db, userId, operationId);
+export async function publishUpload(db: SupabaseClient, userId: string, operationId: string,authorLocale:Locale, mirror: (db:SupabaseClient,userId:string,operationId:string)=>Promise<string[]|void> = mirrorDraftPhotos) {
+  const copied=await mirror(db, userId, operationId);
   const { data, error } = await publishAuthoredPost(db,'upload_publish',{p_operation_id:operationId,p_user_id:userId},authorLocale);
   if (error || typeof data !== "string") {
     const failure = new Error("The photo upload could not be completed. Your draft was kept; try again.");
     if (/expired/i.test(error?.message ?? "")) failure.name = "UploadExpiredError";
     throw failure;
   }
+  if(copied?.length)await (await import('@/lib/media/store/write-server')).retirePrimaryCopies(db,copied);
   return data;
 }
 
