@@ -220,3 +220,10 @@ test('Supabase signing bounds and removal cap refuse invalid input before the SD
   assert.equal((await store.remove(Array(1000).fill('alice/p/a'))).error,null);
   assert.deepEqual([reads,bulk,uploads,removes],[2,2,1,1]);
 });
+
+test('the database backup namespace is unavailable even to the service media store', () => {
+  const {mediaPathAllowed} = load('types');
+  for (const path of ['db-backups/archive.tar.age', '%64b-backups/archive.tar.age']) {
+    assert.equal(mediaPathAllowed({kind: 'service'}, path), false);
+  }
+});
