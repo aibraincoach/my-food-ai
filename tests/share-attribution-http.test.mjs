@@ -147,6 +147,18 @@ test('actual opaque landing→verified signin→first capture, private consent, 
   await unfollow(signedJar,owner);
   await openWhileSignedIn(signedJar,path,otherTag);
   ok(await follow(signedViewer,owner)===null,'Signed-in landing overrode unfollow opt-out');
+  // Perplexity (62337e71): the viewer above already holds a first receipt, so
+  // "already attributed" would hide a missing opt-out check. A fresh account
+  // follows and unfollows before any receipt exists; only the opt-out can stop the follow.
+  const optOutViewer=await account(),optOutJar=await ownerSession(optOutViewer);
+  const requested=await send('/api/social/follow',{method:'POST',jar:optOutJar,body:{handle:owner.handle,action:'request'}});
+  ok(requested.status===200,'Opt-out fixture follow failed');await json(requested);
+  ok((await follow(optOutViewer,owner))?.status==='accepted','Opt-out fixture did not follow the public sharer');
+  await unfollow(optOutJar,owner);
+  ok(await follow(optOutViewer,owner)===null&&await receipt(optOutViewer)===null,'Opt-out fixture must start unfollowed with no receipt');
+  await openWhileSignedIn(optOutJar,path,publicTag);
+  ok((await receipt(optOutViewer))?.token_hash===hash(publicTag),'Landing after the opt-out recorded no first receipt');
+  ok(await follow(optOutViewer,owner)===null,'Signed-in landing overrode an unfollow made before any attribution');
   phase='PRIVATE_GRANT';const create=await send('/api/social/'+privateMeal+'/link',{method:'POST',jar:ownerJar,body:{showName:true}});ok(create.status===200,'Private grant creation failed');const grant=await json(create);ok(typeof grant.secret==='string'&&/^[A-Za-z0-9]{22}$/.test(grant.secret),'Private grant shape failed');const privateTag=await mint(ownerJar,privateMeal,true),privatePath='/s/'+grant.secret;
   const transplant=await landing(path,privateTag);await signin(invalidViewer,transplant.jar,path);ok(await receipt(invalidViewer)===null,'Transplanted private tag revealed its owner');const forged=await landing(privatePath,privateTag);forged.jar.set('__Host-mfa-share',hash(privateTag)+'.'+'f'.repeat(64));await signin(invalidViewer,forged.jar,privatePath);ok(await receipt(invalidViewer)===null,'Forged capability digest captured');
   const validPrivate=await landing(privatePath,privateTag);ok(validPrivate.jar.get('__Host-mfa-share')===hash(privateTag)+'.'+hash(grant.secret),'Private landing did not bind the exact capability');await signin(privateViewer,validPrivate.jar,privatePath);ok((await receipt(privateViewer))?.target_private===true,'Private capture not recorded');ok((await follow(privateViewer,owner))?.status==='accepted'&&await follow(owner,privateViewer)===null,'Exact consenting private link must accept only the forward follow');
