@@ -30,6 +30,27 @@ export const MAX_RETRY_AFTER_S = 10;
 
 export const META_API_BASE_URL = process.env.MODEL_API_BASE_URL || "https://api.meta.ai/v1";
 
+// RT 12-14: one central switch for the analysis model, never an automatic
+// fallback. MODEL_PROVIDER=meta (default) or openai picks the host, key and model
+// for every /responses call; SAM outline boxes exist only under meta.
+export type ModelProvider = "meta" | "openai";
+export function modelProvider(): ModelProvider {
+  const value = process.env.MODEL_PROVIDER ?? "meta";
+  if (value === "meta" || value === "openai") return value;
+  throw new Error("Invalid model provider.");
+}
+export const OPENAI_API_BASE_URL = "https://api.openai.com/v1";
+export const openAiModel = () => process.env.OPENAI_MODEL || "gpt-5.4-mini";
+/** The active provider's endpoint, key and model; model null keeps the caller's Meta model. */
+export function activeModel(): {provider: ModelProvider; base: string; key: string; model: string | null} {
+  if (modelProvider() === "openai") {
+    const key = process.env.OPENAI_API_KEY;
+    if (!key) throw new Error("Model service is not configured.");
+    return {provider: "openai", base: OPENAI_API_BASE_URL, key, model: openAiModel()};
+  }
+  return {provider: "meta", base: META_API_BASE_URL, key: metaApiKey(), model: null};
+}
+
 export function metaApiKey(): string {
   const key = process.env.MODEL_API_KEY;
   if (!key) {
@@ -240,15 +261,17 @@ export async function createResponse(
 ): Promise<ResponseOutput> {
   const format = (body.text as { format?: { name?: string } } | undefined)?.format?.name;
   const kind: CallKind = format === "label" ? "spark_label" : format === "remainder" ? "spark_remainder" : format === "correct" ? "spark_correct" : format === "same_meal" ? "spark_same_meal" : (format === "search" || format === "search_query" || format === "mext_reference") ? "spark_search" : "spark_identify";
+  // Configuration is ours; keep it outside the provider-error boundary.
+  const active = activeModel();
+  // OpenAI keeps Responses objects unless told not to; meal content must not be stored there.
+  const sent = active.model ? {...body, model: active.model, store: false} : body;
   // Keep the count first so it survives the bounded request-text trace. Never send it to the provider.
-  return recordCall(kind, {empty404_retries: options.empty404Retries ?? 0, ...body}, async () => {
-    // Configuration is ours; keep it outside the provider-error boundary.
-    metaApiKey();
+  return recordCall(kind, {empty404_retries: options.empty404Retries ?? 0, ...sent}, async () => {
     let response: Response;
     try {
-      response = await metaFetch("/responses", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal:options.signal,
-      }, format === "identify" ? IDENTIFY_TIMEOUT_MS : TIMEOUT_MS);
+      response = await fetchWithRetry(`${active.base}/responses`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sent), signal:options.signal,
+      }, format === "identify" ? IDENTIFY_TIMEOUT_MS : TIMEOUT_MS, active.key);
     } catch (error) { throw modelBoundaryError(error); }
     let payload: unknown;
     try { payload = await response.json(); }
@@ -256,5 +279,5 @@ export async function createResponse(
     const out = readResponseOutput(payload);
     options.validate?.(out);
     return out;
-  }, (out) => ({ text: out.outputText, usage: out.usage }));
+  }, (out) => ({ text: out.outputText, usage: out.usage }), {model: typeof sent.model === "string" ? sent.model : null, host: active.provider});
 }

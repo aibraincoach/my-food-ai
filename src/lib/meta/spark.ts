@@ -7,7 +7,7 @@ import {readWineLabel,wineName,type WineLabel} from '@/lib/intake/wine-label';
 // /v1/responses with strict JSON output against the identify schema.
 // Server-only: reads MODEL_API_KEY from the environment.
 import { readNeedsInput, type NeedsInput } from "@/lib/pipeline/needs-input";
-import { MetaApiError } from "./client";
+import { MetaApiError, modelProvider, openAiModel } from "./client";
 import { createOpenResponse, openIdentifyModel, openWeightsConfigured } from "./open-weights";
 import { createResponseRetrying404 } from "./retry404";
 import { identifyPrompt, identifySchema } from "@/lib/prompts";
@@ -28,7 +28,7 @@ export interface IdentifiedItem {
   confidence: number | null;
 }
 
-export interface Identification {model:string;host:"meta"|"baseten";openFailed?:boolean}
+export interface Identification {model:string;host:"meta"|"baseten"|"openai";openFailed?:boolean}
 
 export interface IdentifiedMeal {
   photoSafety?: PhotoSafety;
@@ -185,7 +185,8 @@ export async function identifyItems(
   const validate = (out:import('./client').ResponseOutput) => { parseOutput(out); };
   let openFailed=false;
   let identified:IdentifiedMeal|undefined;
-  if (provider === "open" && openWeightsConfigured()) {
+  // Under MODEL_PROVIDER=openai every identify uses that one path (RT: no fallback chain).
+  if (provider === "open" && openWeightsConfigured() && modelProvider() === "meta") {
     try {
       const out = await createOpenResponse(body, validate);
       identified={...parseOutput(out),identification:{model:openIdentifyModel(),host:"baseten"}};
@@ -193,7 +194,7 @@ export async function identifyItems(
   }
   if(!identified){
     const out = await createResponseRetrying404(body,4,{validate});
-    identified={...parseOutput(out),identification:{model:"muse-spark-1.3",host:"meta",openFailed}};
+    identified={...parseOutput(out),identification:modelProvider()==="openai"?{model:openAiModel(),host:"openai",openFailed}:{model:"muse-spark-1.3",host:"meta",openFailed}};
   }
   // Outside the provider fallback catch: a stale DB decision must not cause a
   // second paid identify call or silently turn into successful publication.
