@@ -5,6 +5,11 @@
 -- set is exactly pg_timezone_names at migration time, so abbreviations ('JST')
 -- and POSIX strings ('UTC+5'), which `at time zone` alone would accept, stay
 -- rejected. After a Postgres upgrade that changes tzdata, re-run the insert.
+begin;
+set local lock_timeout='1s';
+-- Reading pg_timezone_names once can take seconds on a loaded host.
+set local statement_timeout='15s';
+
 create table public.time_zone_names(name text primary key);
 alter table public.time_zone_names enable row level security;
 revoke all on table public.time_zone_names from public,anon,authenticated;
@@ -42,3 +47,6 @@ begin
   execute after;
  end loop;
 end $$;
+
+notify pgrst, 'reload schema';
+commit;
