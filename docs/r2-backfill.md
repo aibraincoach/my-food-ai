@@ -398,3 +398,11 @@ upload still screens and is visible to the other team account, then prove one
 recovery job before the batch. Record every photo's clear, flagged, or unknown
 verdict from SQL. An unknown remains held and must be listed for an approved
 new screening attempt. Partial queue admission leaves the whole meal untouched.
+
+Removing a Supabase original or feed still referenced by `post_media` runs the
+0137 storage trigger, which resets its screening generation to pending and
+hides it from share and social reads. Certified byte equality alone does not
+preserve that state. #1486 retired the last primary copies and recovered the
+affected screen rows. Keep the trigger for ordinary storage changes. A normal
+R2-only publish removes staging before the worker records its decision, and
+a publish retry after staging is gone must preserve that decision.
