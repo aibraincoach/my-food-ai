@@ -93,6 +93,7 @@ for(const locale of ['en','ja'])test('actual IntakeSheet day line renders known-
   const known=amount!==null&&Number.isFinite(amount),rows=[{kind:'alcohol',amount,alcoholG:amount,ml:150,caffeineMg:0}];
   const render=component('src/components/IntakeSheet.tsx',locale,dependencies,{2:rows});
   const line=textLeaves(render({embedded:true})).find(text=>text.startsWith(locale==='en'?'Today:':'今日：'));
-  assert.equal(line,locale==='en'?'Today: 0 ml · 0 mg caffeine'+(known?` · ${amount} g alcohol`:' · alcohol unavailable'):'今日：0 ml · カフェイン 0 mg'+(known?` · アルコール ${amount} g`:' · アルコール量は不明'));
+  // #1768: the wine's 150 ml now counts in the drinks day line.
+  assert.equal(line,locale==='en'?'Today: 150 ml from drinks · 0 mg caffeine'+(known?` · ${amount} g alcohol`:' · alcohol unavailable'):'今日：飲み物から 150 ml · カフェイン 0 mg'+(known?` · アルコール ${amount} g`:' · アルコール量は不明'));
  }
 });

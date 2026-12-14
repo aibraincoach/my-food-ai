@@ -114,11 +114,11 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
     } catch (reason) { setError(reason instanceof CaptureFailureError ? captureFailureText(reason.failure,tf)! : reason instanceof DisplayError ? reason.message : t('drinkRemoveFailed')); }
     finally { setUndoing(null); }
   };
-  const {ml,caffeine,alcohol,alcoholKnown,alcoholUnavailable,caffeineUnknown}=intakeDaySummary(rows);
+  const {ml,mlState,caffeine,alcohol,alcoholKnown,alcoholUnavailable,caffeineUnknown}=intakeDaySummary(rows);
   const tileOrder = DRINK_TILES.map((_, index) => index).sort((a, b) => tileCounts[b] - tileCounts[a] || a - b);
   const content = <div className="flex flex-col gap-[14px] pb-2">
     <div className="flex items-center justify-between gap-2"><h2 className="text-sheet-head">{t('drinkTitle')}</h2>
-      <span className="text-[13px] text-muted tabular-nums">{readError ? t('drinkReadFailed') : t('drinkTodaySummary',{ml:number(ml),caffeine:number(caffeine),caffeineState:caffeineUnknown?'unknown':'known',alcohol:number(alcohol),alcoholState:alcoholKnown?'present':'other',unavailableState:alcoholUnavailable?'yes':'other'})}</span>
+      <span className="text-[13px] text-muted tabular-nums">{readError ? t('drinkReadFailed') : t('drinkTodaySummary',{ml:number(ml),mlState,caffeine:number(caffeine),caffeineState:caffeineUnknown?'unknown':'known',alcohol:number(alcohol),alcoholState:alcoholKnown?'present':'other',unavailableState:alcoholUnavailable?'yes':'other'})}</span>
     </div>
     <div className={`grid grid-cols-3 gap-2 ${countsReady?'':'invisible'}`} aria-busy={!countsReady}>{tileOrder.map(index => {
       const tile = DRINK_TILES[index];
