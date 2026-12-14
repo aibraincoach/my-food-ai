@@ -12,7 +12,10 @@ rollback;`;
 // A new run skips the photos the last run could not screen (a missing or
 // unreadable object fails every time), so it moves past them instead of
 // stopping on them again. --retry-failed starts with an empty skip list.
-const LAST_SKIP = `(select payload->'result'->'skip' from public.jobs where kind='photo_screen_backfill' and payload ? 'result'
+// The newest result that has a skip list: a stale-closed job's result
+// ({stale:true}) has none and must not wipe the list.
+export const LAST_SKIP = `(select payload->'result'->'skip' from public.jobs where kind='photo_screen_backfill'
+  and jsonb_typeof(payload->'result'->'skip')='array'
   order by finished_at desc nulls first,created_at desc limit 1)`;
 const start = progress => `begin;set local statement_timeout='5s';set local lock_timeout='1s';
 select json_build_object('queued',public.enqueue_photo_screen_backfill(null,${progress},true,0));
@@ -34,7 +37,13 @@ function psql(sql, readOnly) {
 
 const USAGE='Usage: photo-screen-backfill.mjs status | start [--retry-failed]';
 export function run(command, call=psql, options=[]) {
-  if (command==='status'&&!options.length) return call(STATUS,true);
+  if (command==='status'&&!options.length) {
+    const status=call(STATUS,true);
+    // A plain start carries the full list and stops again at the first new failure.
+    if (status?.last?.stopped==='too_many_failed_photos')
+      status.next='The skip list is full (200 photos). A plain start stops again at the first new failure: run start --retry-failed to begin with an empty list.';
+    return status;
+  }
   if (command==='start'&&!options.length) return call(start(`jsonb_build_object('skip',coalesce(${LAST_SKIP},'[]'::jsonb))`),false);
   if (command==='start'&&options.length===1&&options[0]==='--retry-failed') return call(start(`'{}'::jsonb`),false);
   throw Error(USAGE);

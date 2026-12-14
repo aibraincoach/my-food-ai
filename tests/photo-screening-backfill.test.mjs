@@ -169,7 +169,14 @@ test('start carries the last run\'s skip list; start --retry-failed starts clean
  const sql=[];const call=(text,readOnly)=>{sql.push([text,readOnly]);return{queued:'job'};};
  tool.run('start',call);tool.run('start',call,['--retry-failed']);
  assert.match(sql[0][0],/jsonb_build_object\('skip',coalesce\(\(select payload->'result'->'skip' from public\.jobs/);
+ assert.match(sql[0][0],/jsonb_typeof\(payload->'result'->'skip'\)='array'/,'a stale-closed result without skip is passed over');
  assert.equal(sql[0][1],false);
  assert.match(sql[1][0],/enqueue_photo_screen_backfill\(null,'\{\}'::jsonb,true,0\)/);
  assert.throws(()=>tool.run('start',call,['--other']),/Usage/);
+});
+test('status tells the operator a full skip list needs start --retry-failed (Perplexity item 4)',async()=>{
+ const tool=await import('../tools/photo-screen-backfill.mjs');
+ const status=last=>tool.run('status',()=>({counts:{remaining:3},last}));
+ assert.match(status({stopped:'too_many_failed_photos',skip:[]}).next,/start --retry-failed/);
+ for(const last of [null,{stopped:'consecutive_model_failures'},{finished:true}])assert.equal(Object.hasOwn(status(last),'next'),false);
 });

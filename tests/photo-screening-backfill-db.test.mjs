@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';import {execFileSync} from 'node:child_process';
+import {LAST_SKIP} from '../tools/photo-screen-backfill.mjs';
 const database=process.env.TEST_SQL_DATABASE_URL;
 const local=process.env.MFA_TEST_DISPOSABLE==='1'&&database&&['127.0.0.1','localhost'].includes(new URL(database).hostname);
 // #1689 backfill: historical photos stay visible until a verdict exists, new
@@ -132,6 +133,12 @@ test('backfill rows hold only on a flagged verdict while upload rows fail closed
  if not exists(select 1 from public.jobs where id='${job}' and status='error' and finished_at is not null and payload->'result'->>'stale'='true')
   then raise exception 'Dead chunk not closed';end if;
  delete from public.jobs where id=queued;
+ -- Perplexity (e976b23f) item 3: the stale close writes result {stale:true} with no
+ -- skip list. A plain start must still carry the newest real list, using the
+ -- tool's own subquery.
+ insert into public.jobs(post_id,kind,priority,status,payload,finished_at)
+  values(null,'photo_screen_backfill',300,'finished',jsonb_build_object('result',jsonb_build_object('skip',jsonb_build_array('${mHist}'))),now());
+ if ${LAST_SKIP} is distinct from jsonb_build_array('${mHist}') then raise exception 'A stale-closed job wiped the skip list';end if;
  execute 'set local role authenticated';
  begin perform public.admit_photo_screen_backfill('${job}',10,'{}');raise exception 'Client admitted backfill';exception when insufficient_privilege then null;end;
  begin perform public.enqueue_photo_screen_backfill(null,'{}'::jsonb,true,0);raise exception 'Client started backfill';exception when insufficient_privilege then null;end;
