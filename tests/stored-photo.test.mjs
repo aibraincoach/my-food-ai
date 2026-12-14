@@ -156,3 +156,13 @@ test('deferred failures report only non-secret kind, side and width',async()=>{
  const jpeg=await sharp({create:{width:80,height:60,channels:3,background:'orange'}}).jpeg().toBuffer(),tasks=[],writerAdapter={...writeStore,async userWriteMediaStore(){return{async put(){return{data:null,error:new dualWrite.DualMediaWriteFailure('mirror','write',new MediaFailure('failed','Authorization Bearer sensitive-example-secret'))};}};}},f=fixture(jpeg,{writerAdapter});
  await f.generate(640,task=>tasks.push(task));await tasks[0]();assert.equal(f.persistErrors.length,1);assert.deepEqual(JSON.parse(JSON.stringify(f.persistErrors[0][1])),{width:640,kind:'failed',side:'mirror'});assert.ok(!JSON.stringify(f.persistErrors).includes('sensitive-example-secret'));
 });
+test('an immediately available transform slot does not repeat a just-missed cache read',async()=>{
+ const jpeg=await sharp({create:{width:80,height:60,channels:3,background:'orange'}}).jpeg().toBuffer(),f=fixture(jpeg);
+ const bytes=await f.generate(640);assert.ok(bytes.length>0);assert.equal(f.reads.filter(p=>p===paths.storedPhotoPath(original,640)).length,1);
+});
+test('a queued transform slot still rechecks the cache after waiting',async()=>{
+ const held=Array.from({length:4},()=>photo.reserveFeedPhoto());assert.ok(held.every(Boolean));
+ const controller=new AbortController(),jpeg=await sharp({create:{width:80,height:60,channels:3,background:'orange'}}).jpeg().toBuffer(),f=fixture(jpeg),pending=f.generate(640,undefined,controller.signal);
+ try{await new Promise(r=>setTimeout(r,10));assert.equal(f.reads.filter(p=>p===paths.storedPhotoPath(original,640)).length,1);held.shift()();const result=await pending;assert.ok(result.length>0);assert.equal(f.reads.filter(p=>p===paths.storedPhotoPath(original,640)).length,2);}
+ finally{controller.abort();for(const release of held)release();await pending.catch(()=>{});}
+});

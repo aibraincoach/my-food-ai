@@ -6,7 +6,7 @@ import {serviceWriteMediaStore,userWriteMediaStore} from '@/lib/media/store/writ
 import {MAX_ORIGINAL_PHOTO_BYTES,mediaTransferDeadlineMs} from '@/lib/media/photo-limits';
 import type {MediaPrincipal, MediaStore} from '@/lib/media/store/types';
 import {withR2Reads} from '@/lib/media/store/read-server';
-import {MAX_ORIGINAL_SOURCE_BYTES, readFeedSource, resizeSharpPhoto, waitForFeedPhoto} from './feed-photo';
+import {MAX_ORIGINAL_SOURCE_BYTES, readFeedSource, resizeSharpPhoto, reserveFeedPhoto, waitForFeedPhoto} from './feed-photo';
 
 import {storedPhotoPath} from './stored-photo-paths';
 import {screenedPhotoSource, type ScreenedPhotoIdentity} from '@/lib/moderation/screened-photo';
@@ -65,11 +65,13 @@ export async function storedSharpPhoto(db: SupabaseClient, original: string, wid
   };
   // Stored bytes cost no transform slot. Only a verified miss enters the queue.
   const cached = await copy();if(cached) return cached;
-  const release = await waitForFeedPhoto(signal);
+  const immediate = reserveFeedPhoto();
+  const release = immediate ?? await waitForFeedPhoto(signal);
   try {
     signal.throwIfAborted();
-    // A predecessor may have persisted this same immutable copy while we waited.
-    const winner = await copy();if(winner) return winner;
+    // Recheck only after a queue wait. An immediate slot just saw the miss;
+    // any later concurrent writer is still protected by create-only writes.
+    if(!immediate){const winner=await copy();if(winner)return winner;}
     const source = await readFeedSource(await read(original, MAX_ORIGINAL_SOURCE_BYTES), MAX_ORIGINAL_SOURCE_BYTES);
     const output = await resizeSharpPhoto(source, width);
     signal.throwIfAborted();
