@@ -7,6 +7,6 @@ export async function hasLiveConnection(userId:string,clientId:string,db:Supabas
     .eq('client_id',clientId).eq('agent_tokens.user_id',userId).is('agent_tokens.revoked_at',null)
     // A refresh token past its expiry can't be used: that connection is dead.
     .gt('expires_at',new Date().toISOString()).limit(1);
-  if(error)throw new Error('Connection lookup failed');
+  if(error)throw Object.assign(new Error('Connection lookup failed'),{code:error.code});
   return Boolean(data?.length);
 }

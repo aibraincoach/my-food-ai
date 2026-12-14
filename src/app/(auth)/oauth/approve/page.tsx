@@ -1,4 +1,5 @@
 import {cookies} from 'next/headers';
+import {logCode} from '@/lib/oauth/log-code';
 import {redirect} from 'next/navigation';
 import {connection} from 'next/server';
 import {getTranslations} from 'next-intl/server';
@@ -33,7 +34,7 @@ export default async function ApprovePage(){
   if(!user)redirect(withSharedReturn('/sign-in',APPROVE));
   if(user.is_anonymous!==false)return shell(<OAuthResult mark={OAUTH_MARKS.cancelled} title={t('guestTitle',{client})} body={t('guestBody')} href={withSharedReturn('/sign-up',APPROVE)} link={t('guestTitle',{client})}/>);
   const {data:profile}=await db.from('profiles').select('handle').eq('id',user.id).maybeSingle();
-  const already=await hasLiveConnection(user.id,check.request.client.clientId).catch(error=>{console.error('OAuth connection check failed:',(error as {code?:unknown})?.code??'request_failure');return false;});
+  const already=await hasLiveConnection(user.id,check.request.client.clientId).catch(error=>{console.error('OAuth connection check failed:',logCode(error));return false;});
   return shell(<ApproveForm words={words} approveLabel={already?words.returnTo:undefined}>
     <ClientBadge/>
     <h1 className="text-center text-[22px] font-semibold">{already?t('alreadyTitle',{client}):t('title',{client})}</h1>

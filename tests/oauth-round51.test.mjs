@@ -261,7 +261,12 @@ test('a failed approval or connection check is logged by code only, never swallo
   const {readFileSync}=await import('node:fs');
   for(const [file,line] of [['actions.ts',"console.error('OAuth approval failed:'"],['page.tsx',"console.error('OAuth connection check failed:'"]]){
     const source=readFileSync(new URL('../src/app/(auth)/oauth/approve/'+file,import.meta.url),'utf8');
-    assert.ok(source.includes(line),file);assert.doesNotMatch(source,/catch\{return|\.catch\(\(\)=>/,file+': no silent catch');
+    assert.ok(source.includes(line+',logCode(error)'),file);assert.doesNotMatch(source,/catch\{return|\.catch\(\(\)=>/,file+': no silent catch');
     assert.doesNotMatch(source,/console\.error\([^)]*,\s*error\s*\)/,file+': never the error object');
   }
+});
+test('only a short identifier code reaches the log (reviewer 396edea8)',async()=>{
+  const {logCode}=await import('../src/lib/oauth/log-code.ts');
+  assert.equal(logCode({code:'PGRST301'}),'PGRST301');assert.equal(logCode({code:'42501'}),'42501');
+  for(const value of [null,undefined,'x',{},{code:7},{code:'has space'},{code:'user@example.com'},{code:'a'.repeat(33)}])assert.equal(logCode(value),'request_failure');
 });

@@ -1,4 +1,5 @@
 'use server';
+import {logCode} from '@/lib/oauth/log-code';
 import {cookies} from 'next/headers';
 import {createClient} from '@/lib/supabase/server';
 import {approveAuthorization,checkAuthorizeRequest,denyAuthorization} from '@/lib/oauth/service';
@@ -25,7 +26,7 @@ export async function decide(_previous:DecisionState,form:FormData):Promise<Deci
     return {state:'approved',to};
   }catch(error){
     // A fixed line and the code only: the error may carry the request.
-    console.error('OAuth approval failed:',(error as {code?:unknown})?.code??'request_failure');
+    console.error('OAuth approval failed:',logCode(error));
     return {state:'failed'};
   }
 }

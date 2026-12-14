@@ -56,3 +56,13 @@ test('address HEAD delegates to the private reader and never the write refusal',
   assert.equal(response.status,200);assert.equal(reads.length,1);assert.equal(reads[0][0],request);assert.equal(response.headers.get('cache-control'),'no-store');assert.equal(response.headers.get('referrer-policy'),'no-referrer');
  }
 });
+
+// An OAuth connection (read_add) may read and log but never correct: a batch
+// holding correct_meal is refused whole, before any entry runs (Perplexity 396edea8).
+for(const [tools,status,expectCalls] of [[['list_meals','correct_meal'],403,0],[['list_meals','log_meal'],200,2]])test('MCP batch admission read_add: '+tools.join('+'),async()=>{
+ const exported={};let calls=0,kickoffs=0;const mocks={'@/lib/posts/author-locale':{requestAuthorLocale:async()=>'en'},'@/i18n/machine-messages':{machineMessage:()=>''},'@/lib/agents/request-body':{readAgentText:r=>r.text()},'@/lib/agents/tokens':{...tokens,authenticateMcpBearer:async()=>({userId:'owner',tokenId:'id',mode:'read_add'})},'@/lib/agents/mcp-tools':{AGENT_TOOLS:[]},'@/lib/agents/ops':{callTool:async()=>{calls++;return{}}},'@/lib/agents/kickoff':{kickoffAgentWork:()=>{kickoffs++;}}};
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/agents/mcp.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:exported,Response,require:n=>{assert.ok(n in mocks,n);return mocks[n]}});
+ const body=tools.map((name,i)=>({jsonrpc:'2.0',id:i+1,method:'tools/call',params:{name,arguments:name==='log_meal'?{caption:'Tea'}:name==='correct_meal'?{meal_id:'m',caption:'x'}:{}}}));
+ const response=await exported.mcpPost(new Request('https://local/mcp',{method:'POST',body:JSON.stringify(body)}));
+ assert.equal(response.status,status);assert.equal(calls,expectCalls,'no entry runs when refused');assert.equal(kickoffs,status===403?0:1);
+});
