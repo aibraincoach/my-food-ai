@@ -7,7 +7,7 @@ import{uploadSelectedMasks}from'../src/lib/pipeline/selected-masks';
 import{traceContext}from'../src/lib/trace/context';
 import{serviceWriteMediaStore}from'../src/lib/media/store/write-server';
 import{matchOutlineRegions,executeOutlinePlan}from'./lib/outline-only';
-import{readOutlineSnapshot,commitOutlinePatches,outlineErrorEvidence}from'./lib/outline-sql.mjs';
+import{readOutlineSnapshot,commitOutlinePatches,outlineErrorEvidence,isOutlineCommitOutcomeUnknown}from'./lib/outline-sql.mjs';
 import{disposalTarget}from'./lib/r2-disposal-target.mjs';
 const sha=(bytes:Uint8Array|string)=>createHash('sha256').update(bytes).digest('hex');
 const [mode,...args]=process.argv.slice(2),target=disposalTarget(process.env),admin=createAdminClient();
@@ -42,5 +42,9 @@ if(mode==='plan'){
  commit:async(before,updates)=>{record({phase:'committing',updates});return commitOutlinePatches(before,updates);},
  cleanup:async paths=>{const{data,error}=await admin.rpc('referenced_rebuild_masks',{p_paths:paths});assert.equal(error,null);assert.ok(Array.isArray(data)&&data.every(p=>paths.includes(p)));const unused=paths.filter(p=>!data.includes(p));if(unused.length){const removed=await(await serviceWriteMediaStore(admin,true)).remove(unused);assert.equal(removed.error,null);}record({cleanup:{unreferencedRemoved:unused,retainedReferenced:data}});}});
  record({phase:'done',finishedAt:new Date().toISOString(),result});console.log(JSON.stringify({postId:plan.before.postId,changed:result.changed,foodUnchanged:result.before.foodFingerprint===result.after.foodFingerprint,operationFile}));
- }catch(error){record({phase:'needs-inspection',finishedAt:new Date().toISOString(),error:outlineErrorEvidence(error)});throw error;}
+ }catch(error){
+ const unknown=isOutlineCommitOutcomeUnknown(error);record({phase:unknown?'outcome-unknown':'needs-inspection',finishedAt:new Date().toISOString(),error:outlineErrorEvidence(error)});
+ if(unknown){try{const observed=readOutlineSnapshot(plan.before.postId);record({observation:{at:new Date().toISOString(),referencedPaths:observed.items.map((i:any)=>i.mask_path).filter((p:string|null)=>p?.startsWith(state.maskPrefix)),note:'Read-only observation; no masks removed. Settle the original transaction before later cleanup.'}});}catch(observationError){record({observationError:outlineErrorEvidence(observationError)});}}
+ throw error;}
+
 }

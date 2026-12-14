@@ -49,7 +49,7 @@ export function commitOutlineSql(before,patches){
 }
 export function commitOutlinePatches(before,patches,{execute=execFileSync}={}){
  const db=new URL(process.env.SUPABASE_DB_URL),env={PATH:process.env.PATH,PGHOST:db.hostname,PGPORT:db.port||'5432',PGDATABASE:decodeURIComponent(db.pathname.slice(1)),PGUSER:decodeURIComponent(db.username),PGPASSWORD:decodeURIComponent(db.password),PGSSLMODE:db.searchParams.get('sslmode')||'require',PGCONNECT_TIMEOUT:'5'};
- let output;try{output=execute('psql',['-XqAt','-v','ON_ERROR_STOP=1','-f','-'],{input:commitOutlineSql(before,patches),env,encoding:'utf8',timeout:20000,maxBuffer:4<<20,stdio:['pipe','pipe','pipe']});}catch(error){const line=String(error.stderr??'').split('\n').find(line=>/\bERROR:/.test(line));const reason=line?line.slice(line.indexOf('ERROR:')+6).trim():'No SQL ERROR received; commit outcome may be unknown';throw new Error('Atomic outline transaction refused (psql exit '+(error.status??'unavailable')+'): '+safeOutlineErrorText(reason));}
+ let output;try{output=execute('psql',['-XqAt','-v','ON_ERROR_STOP=1','-f','-'],{input:commitOutlineSql(before,patches),env,encoding:'utf8',timeout:20000,maxBuffer:4<<20,stdio:['pipe','pipe','pipe']});}catch(error){const line=String(error.stderr??'').split('\n').find(line=>/\bERROR:/.test(line));const reason=line?line.slice(line.indexOf('ERROR:')+6).trim():'No SQL ERROR received; commit outcome may be unknown';const message='Atomic outline transaction refused (psql exit '+(error.status??'unavailable')+'): '+safeOutlineErrorText(reason);throw line?new Error(message):new OutlineCommitOutcomeUnknown(message);}
  return JSON.parse(output.trim().split('\n').at(-1));
 }
 
@@ -61,3 +61,7 @@ export function safeOutlineErrorText(text){
  for(const value of values)if(value)safe=safe.split(value).join('[redacted-secret]');return safe.slice(0,2000);
 }
 export function outlineErrorEvidence(error,depth=0){return{name:error instanceof Error?error.name:'UnknownError',message:safeOutlineErrorText(error instanceof Error?error.message:String(error)),...(error instanceof AggregateError&&depth<3?{errors:error.errors.map(part=>outlineErrorEvidence(part,depth+1))}:{})};}
+
+export class OutlineCommitOutcomeUnknown extends Error{constructor(message){super(message);this.name="OutlineCommitOutcomeUnknown";this.outcomeUnknown=true;}}
+
+export function isOutlineCommitOutcomeUnknown(error){return error instanceof Error&&error.name==='OutlineCommitOutcomeUnknown'&&error.outcomeUnknown===true;}

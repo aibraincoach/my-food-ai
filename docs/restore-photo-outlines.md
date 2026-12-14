@@ -28,9 +28,12 @@ The serializable PostgreSQL transaction locks the meal, checks its entire revisi
 and compares every food/history/nutrition row and post field before committing.
 Only outlines and derived search/update metadata may change. Any nutrition,
 name, grams, item count, status or other food change aborts the transaction.
-No primary or R2 object is overwritten. A failed transaction removes only fresh
-unreferenced mask paths, checking persisted historical references first; a lost
-COMMIT acknowledgement can therefore never delete a committed outline. The
+No primary or R2 object is overwritten. An explicit SQL transaction refusal removes only fresh unreferenced mask paths,
+checking persisted historical references first. A missing COMMIT acknowledgement
+NEVER triggers cleanup: the server may still commit after psql was killed. The
+operation records outcome-unknown, retains every uploaded path, and saves a
+read-only reference observation. Wait for the transaction to settle before any
+later cleanup; an early read showing no reference does not prove it cannot commit. The
 operation evidence records its fresh prefix before upload so an interrupted
 process can be inspected and recovered without guessing or repeating a write.
 Execution re-checks active queued/running jobs. Error evidence retains sanitized

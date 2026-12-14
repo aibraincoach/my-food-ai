@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {isOutlineCommitOutcomeUnknown} from './outline-sql.mjs';
 import {isUuid,itemBox} from '../../src/lib/posts/items';
 import type {NamedRegion} from '../../src/lib/pipeline/analyze';
 
@@ -47,6 +48,9 @@ export async function executeOutlinePlan(plan:{before:OutlineSnapshot;regions:Na
   assert.equal(after.foodFingerprint,before.foodFingerprint,'Atomic outline write changed nutrition');assert.equal(after.itemCount,before.itemCount);assert.equal(after.storedCalories,before.storedCalories);assert.equal(after.status,before.status);
   return{changed:updates.length,before,after,unmatched:plan.unmatched};
  }catch(error){
+  // A killed psql can leave COMMIT in flight. A plain reference read could
+  // race that commit, so never delete anything on an unknown acknowledgement.
+  if(isOutlineCommitOutcomeUnknown(error))throw error;
   const fresh=selected.map(r=>r.maskPath).filter(p=>!originalPaths.has(p));
   if(fresh.length)try{await deps.cleanup(fresh);}catch(cleanupError){throw new AggregateError([error,cleanupError],'Outline operation needs reference-safe cleanup verification');}
   throw error;
