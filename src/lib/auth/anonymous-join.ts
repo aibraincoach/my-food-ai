@@ -1,6 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {normalizeHandle} from './handle';
-import {isVerifiedUser} from '@/lib/auth/verified-user';
+import {isVerifiedUser} from '@/lib/auth/is-verified-user';
 
 export type AnonymousJoinResult =
   | {ok:true;userId:string}

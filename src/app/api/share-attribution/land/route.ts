@@ -1,7 +1,7 @@
 import {NextResponse,type NextRequest} from 'next/server';
 import {createServerClient} from '@supabase/ssr';
 import {sessionCookieBridge} from '@/lib/auth/session-cookies';
-import {isVerifiedUser} from '@/lib/auth/verified-user';
+import {isVerifiedUser} from '@/lib/auth/is-verified-user';
 import {abortSignals} from '@/lib/cancellation';
 import {fetchWithSignals} from '@/lib/supabase/cancellable-fetch';
 import {attributionActiveNavigation} from '@/lib/sharing/attribution-navigation';

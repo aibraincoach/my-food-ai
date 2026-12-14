@@ -8,7 +8,7 @@ import {createAdminClient} from '@/lib/supabase/admin';
 import {authRedirectOrigin} from './redirect-origin';
 import {beginAnonymousJoin,completeJoinedPlaceholder} from './anonymous-join';
 import {normalizeHandle} from './handle';
-import {isVerifiedUser} from '@/lib/auth/verified-user';
+import {isVerifiedUser} from '@/lib/auth/is-verified-user';
 
 export type JoinState={error:string|null;notice:string|null;email:string;handle:string;handleError:string|null;revision:number};
 export async function joinAnonymous(previous:JoinState,form:FormData):Promise<JoinState>{
