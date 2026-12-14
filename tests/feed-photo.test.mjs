@@ -36,7 +36,7 @@ function route({user={id:owner},row={storage_path:path,kind:'photo'},authThrows=
  const query={select(){calls.select++;return this;},eq(k,v){filters.push([k,v]);return this;},async maybeSingle(){return {data:row,error:null};}};
  const db={auth:{async getUser(){calls.auth++;if(authThrows)throw Error('private diagnostic');return {data:{user},error:null};},async getSession(){if(authThrows)throw Error('private diagnostic');return {data:{session:user?{access_token:ownerToken,user}:null}};}},from(){return query;},storage:{from(){return {async createSignedUrl(){calls.sign++;return {data:{signedUrl:'https://storage.example/storage/v1/object/sign/media/owned'},error:null};}};}}};
  const exports={};
- vm.runInNewContext(compiled,{exports,require(name){
+ vm.runInNewContext(compiled,{exports,require(name){if(name==='next/server')return{after:()=>{}};
   if(name==='@/lib/cancellation')return cancellationModule;
   if(name==='@/lib/media/photo-access')return photoAccess;
   if(name==='@/lib/supabase/server')return{createClient:async()=>db};

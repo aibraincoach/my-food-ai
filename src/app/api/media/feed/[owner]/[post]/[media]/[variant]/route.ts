@@ -1,3 +1,4 @@
+import {after} from 'next/server';
 import {abortSignals} from '@/lib/cancellation';
 import {ownerPhotoIdentityMatches} from '@/lib/media/photo-access';
 import {createClient} from '@/lib/supabase/server';
@@ -37,7 +38,7 @@ async function readPhoto(request: Request, context: {params: Promise<{owner: str
   try {
     if (!session.access_token) return fail(401);
     try {
-      const output = await storedSharpPhoto(db, data.storage_path, box, {apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, Authorization: `Bearer ${session.access_token}`}, signal, {kind:'user',userId:session.user.id});
+      const output = await storedSharpPhoto(db, data.storage_path, box, {apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, Authorization: `Bearer ${session.access_token}`}, signal, {kind:'user',userId:session.user.id},undefined,{defer:after,client:()=>createClient()});
       if (signal.aborted) return fail(503);
       return new Response(new Uint8Array(output), {headers: {...cacheHeaders, 'Content-Type': 'image/webp'}});
     } catch {
@@ -45,3 +46,5 @@ async function readPhoto(request: Request, context: {params: Promise<{owner: str
     }
   } catch { return fail(503); }
 }
+
+export const maxDuration=30;

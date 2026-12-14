@@ -299,3 +299,16 @@ reference lock. Re-run the explicit audit immediately before the operator go.
 `--resume` is a guard against an accidental journal reuse, not a replay engine.
 Reruns remain safe because already-absent paths are inspected and recorded without
 another removal; the live guards run again for every remaining candidate.
+
+### Cold width creation after the response
+
+Image routes return an authorized, freshly encoded image before cache writes.
+Next after() then persists the immutable width with a fresh database client and
+a separate transfer deadline. The writer still verifies both stores in dual
+mode; r2-only verifies the R2 write. A removed photo reference prevents the late
+write. No source error, authorization error or R2 read failure is hidden.
+
+Cache persistence is best-effort and logs a failure without truncating an
+already-served image. A later view can regenerate a missing width; this is not
+a certificate or a fallback to primary reads. Pre-generation and the count gate
+remain the durable proof for the existing library.
