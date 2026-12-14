@@ -24,7 +24,7 @@ export async function GET() {
   catch{media={r2Configured,ok:false,reason:'Invalid media read/write configuration',readMode:['supabase','r2'].includes(process.env.MEDIA_READ_MODE??'supabase')?(process.env.MEDIA_READ_MODE??'supabase'):'invalid',writeMode:'invalid',configurationError:'Invalid media read/write configuration'};}
   if(media.ok&&(media.readMode==='r2'||media.writeMode!=='supabase')){
     if(!r2Configured){media.ok=false;media.reason='R2 credentials are missing';}
-    else try{const result=await (await configuredR2MediaStore()).probe();if(result.error){media.ok=false;media.reason=result.error.kind==='denied'?'R2 credentials rejected':'R2 bucket unavailable';}}
+    else try{const result=await (await configuredR2MediaStore()).probe();if(result.error){media.ok=false;media.reason=(result.error.kind==='denied'||['401','403'].includes(result.error.statusCode??''))?'R2 credentials rejected':'R2 bucket unavailable';}}
     catch{media.ok=false;media.reason='Invalid R2 configuration';}
   }
   const {database, model} = await probeHealth();

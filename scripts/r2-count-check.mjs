@@ -30,8 +30,9 @@ export async function countR2Copies(inventoryFile,rest=[]) {
  const drafts=tabular(`select d.id,d.user_id,coalesce(to_jsonb(d)->>'upload_generation',''),coalesce((select string_agg(s->>'position',',') from jsonb_array_elements(d.shots) s),'')
  from public.post_upload_drafts d left join public.jobs j on j.id=d.cleanup_job_id
  where not d.published and (j.id is null or j.status in ('queued','running'))`);
+ const uploaded=new Set([...live.objects,...inventory.snapshot.objects].map(row=>row.path));
  const draftPaths=[];
- for(const [id,user,generation,positions] of drafts)for(const position of positions.split(',').filter(Boolean))for(const suffix of ['.jpg','.feed.jpg'])draftPaths.push(`${user}/${id}/`+(generation?`photos/${generation}/`:'')+position+suffix);
+ for(const [id,user,generation,positions] of drafts)for(const position of positions.split(',').filter(Boolean))for(const suffix of ['.jpg','.feed.jpg']){const path=`${user}/${id}/`+(generation?`photos/${generation}/`:'')+position+suffix;if(uploaded.has(path))draftPaths.push(path);}
  const io={
   async head(path){try{const result=await s3.send(new HeadObjectCommand({Bucket,Key:path}),{abortSignal:AbortSignal.timeout(15000)});return{bytes:result.ContentLength,type:result.ContentType};}catch(error){throw{status:error?.$metadata?.httpStatusCode};}},
   async hash(path,bytes){
@@ -41,6 +42,11 @@ export async function countR2Copies(inventoryFile,rest=[]) {
    if(size!==bytes)throw Error('R2 size changed');return hash.digest('hex');
   },
   async references(paths){const found=[];for(let i=0;i<paths.length;i+=200)found.push(...psqlRead(referencedPathsSql(),{variables:{paths:JSON.stringify(paths.slice(i,i+200))}}).trim().split('\n').filter(Boolean));return found;},
+  async sourcePresent(path){
+   const url=new URL('/storage/v1/object/authenticated/media/'+path.split('/').map(encodeURIComponent).join('/'),process.env.NEXT_PUBLIC_SUPABASE_URL);
+   const response=await fetch(url,{headers:{apikey:process.env.SUPABASE_SECRET_KEY,Authorization:'Bearer '+process.env.SUPABASE_SECRET_KEY},signal:AbortSignal.timeout(15000),redirect:'error'});
+   await response.body?.cancel();return response.status===200;
+  },
   async sourceMissing(path){
    const url=new URL('/storage/v1/object/authenticated/media/'+path.split('/').map(encodeURIComponent).join('/'),process.env.NEXT_PUBLIC_SUPABASE_URL);
    const response=await fetch(url,{headers:{apikey:process.env.SUPABASE_SECRET_KEY,Authorization:'Bearer '+process.env.SUPABASE_SECRET_KEY},signal:AbortSignal.timeout(15000),redirect:'error'});

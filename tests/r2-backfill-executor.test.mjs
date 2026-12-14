@@ -99,3 +99,15 @@ test('Supabase\'s own authenticated-read cache header is not object metadata: an
  const r=await executeR2CopyBatch(f.entries,f.options);
  assert.deepEqual(r,{complete:true,certified:1,remaining:[]});assert.equal(put.cacheControl,undefined);
 });
+
+test('a missing certified R2 object is restored create-only from matching primary bytes without replacing its certificate',async()=>{
+ const f=setup();await executeR2CopyBatch(f.entries,f.options);const certificate=f.certificates.get(entry(0).path);f.objects.clear();f.events.length=0;
+ assert.equal((await executeR2CopyBatch(f.entries,f.options)).complete,true);
+ assert.deepEqual(f.objects.get(entry(0).path),body);assert.equal(f.certificates.get(entry(0).path),certificate);
+ assert.equal(f.events.filter(e=>e.startsWith('put:')).length,1);assert.equal(f.events.filter(e=>e.startsWith('certify:')).length,0);
+});
+test('a missing certified R2 object cannot be reconstructed after the primary bytes are gone',async()=>{
+ const f=setup();await executeR2CopyBatch(f.entries,f.options);f.objects.clear();f.events.length=0;
+ f.options.source.get=async()=>({data:null,error:new MediaFailure('missing','gone')});
+ const result=await executeR2CopyBatch(f.entries,f.options);assert.equal(result.complete,false);assert.equal(result.failure,'source-read-failed');assert.equal(f.events.filter(e=>e.startsWith('put:')).length,0);
+});

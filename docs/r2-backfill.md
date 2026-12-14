@@ -76,3 +76,137 @@ staging until their publication RPC commits, then delete it in that request.
 Retries reconcile existing immutable R2 copies. Cleanup lists R2 and Supabase
 sequentially and removes from both. R2-only writes with Supabase reads are
 refused; `/api/health` reports the invalid media configuration with HTTP 503.
+
+
+## Retire Supabase primary copies
+
+After 0137a and the generation writers are live and the legacy-null draft
+count below is 0, apply 0161 first, then merge/deploy the retirement code, then
+activate its cron after the worker deployment is verified. Read back `pg_policies`: neither
+`media_owner_update` nor `media_avatar_update` may remain. Inventory and
+backfill start only after this read-back and the authenticated UPDATE-denial
+DB test. Apply 0160 only after the new serving deployment is live.
+
+After backfill, run the SHA-256 count command immediately before the R2 read
+switch. Check production photo access, then enable `MEDIA_WRITE_MODE=r2-only`.
+First list deletion counts with:
+
+```
+node --env-file=<private env> --import ./scripts/lib/server-only.mjs --import tsx scripts/r2-retire-primary.ts <inventory.json> <count-summary.json> <private-journal-dir> --dry-run
+```
+
+Review that report, then use `--execute` for the same inputs. The command
+checks live production media health/modes, re-reads current references and live
+upload protection, and verifies a catalog certificate and R2 SHA-256 against each source before
+removing only Supabase objects. It handles at most 25 objects per batch, journals
+before and after removal, and reads back that the primary rows are gone. R2 is
+never deleted by this command. Live drafts and pending attachment uploads stay
+protected. Interrupted runs reconcile missing primary rows on the next run.
+
+The bounded five-minute worker sweep retries explicitly recorded staging left
+behind by a post-commit deletion failure, excluding published originals/feed
+copies and active avatars. It is inactive before r2-only writes;
+its service-only inspector also refuses if the overwrite policies reappear.
+Report final Supabase media bytes and the per-meal/R2 totals after deletion.
+
+## Recovery and rollback order
+
+If a certified R2 object disappears while its Supabase source still exists,
+rerun the bounded backfill for that path. It compares the source SHA-256/size
+with the existing certificate and recreates only a missing R2 key, create-only.
+A conflicting object, changed source or outage stops recovery. The original
+certificate stays unchanged. Re-run the complete count gate after repair.
+After primary retirement, recovery requires byte-identical backup bytes; hashes
+and sizes cannot reconstruct a photo. Stop retirement and report the missing
+object, restore an available backup, and verify it against the certificate.
+Without such bytes, report the data loss; preserve the failure visibly.
+
+R2-only writes are one-way with respect to deleting staging. To roll back,
+first deploy `MEDIA_WRITE_MODE=dual` while retaining `MEDIA_READ_MODE=r2`.
+Restore and verify all missing Supabase originals/derivatives from R2 or backups
+before enabling Supabase reads. Changing reads to Supabase while primary copies
+are absent breaks media. Keep R2 reads active throughout that restoration.
+
+A zero-shot reservation cannot gain shots on re-reservation: the original
+reserve RPC refuses changed shot metadata. The DB guard tests this through
+`publish_authored_post`, so an existing zero-shot legacy reservation cannot
+silently become an unversioned photo reservation.
+
+The retirement tool leaves every uncertified object in Supabase, referenced or
+not, and records it as uncertified. Deletion requires a catalog certificate plus
+equal source and R2 hashes. Report those retained counts separately; unreferenced
+uncertified deletion requires its own explicit decision and dry-run evidence.
+The sweep reads only exact failed post-commit staging records. It excludes
+published post_media originals/feed copies and active avatars; those primaries
+are retired only by the operator after the count and health checks.
+
+Live draft uploads remain on Supabase until publish. The gate ignores shot
+reservations with no uploaded bytes, verifies that uploaded live stages whose storage rows remain still
+exist on the primary, and never requires their R2 copies. If in-flight misses
+occur, retry the gate with a bounded attempt and report remaining failures;
+never force the switch. The retirement inspector protects those live stages.
+
+Each failed staging retry records its attempts, last error and attempt time.
+Other rows continue in the same sweep. After five failures a row is excluded
+from automatic selection and remains visible in r2_primary_staging_retry for
+operator repair/reconciliation; it is never silently discarded.
+
+Roll out 0161 before merging/deploying 1784: the versioned writers must already be
+live. 0161 creates the retry table and functions and retires overwrite policies,
+but deliberately starts no cron, so the old worker cannot receive a new payload.
+Keep dual writes/Supabase reads. After the 1784 worker deployment is live, enable
+its sweep with:
+
+```sql
+select cron.schedule('r2-primary-staging-sweep','*/5 * * * *','select public.queue_r2_primary_sweep()');
+```
+
+Read back the cron definition. The old worker sees no sweep jobs before this
+activation; the new code has its table before any r2-only publish can use it.
+Retry-row clearing after a successful primary removal is best effort, without
+an inspector scan; a stale row cannot be selected because listing joins existing
+storage objects.
+
+Immediately before 0161, verify 0137a is applied and its versioned writers are live.
+Save the pg_policies rows for media_owner_update and media_avatar_update
+before applying: schemaname, tablename, policyname, permissive, qual, with_check,
+roles and cmd. Keep that private snapshot in the deployment evidence. Rollback
+restores exactly those predicates/roles/commands from the snapshot.
+
+Count usable unpublished legacy reservations: cleanup_job_id is null, OR its
+job is queued and not yet due. The count must be 0, regardless of reservation
+age or stored objects. Also save the separate no-job count below; it must be 0.
+Save each query with its raw result immediately before applying 0161. If any
+no-job legacy draft exists, stop and report its id. No draft rows or bytes are
+changed by this preflight. Expired job-backed drafts remain excluded because
+publish refuses a missing, finished or due cleanup job.
+
+```sql
+select count(*) from public.post_upload_drafts d
+left join public.jobs j on j.id=d.cleanup_job_id
+where not d.published and d.upload_generation is null
+and (d.cleanup_job_id is null or (j.status='queued' and j.run_after>now()));
+
+select count(*) from public.post_upload_drafts
+where not published and upload_generation is null and cleanup_job_id is null;
+```
+
+After cron activation, read cron.job to confirm its exact schedule/command,
+queue one sweep and read back its job id. Let the deployed worker handle it;
+read back its terminal status/result before calling payload activation proven.
+In dual mode this proves worker payload acceptance only. Actual sweep deletions
+are proven later during the R2-only retirement step.
+Rollback: unschedule r2-primary-staging-sweep before rolling back the worker.
+Keep 0161's additive table/functions. If restoring overwrite policies becomes
+necessary for an application rollback, stop backfill and retirement first,
+restore only the snapshotted policies and invalidate/recompute the copy gate
+before any future R2-only switch. R2-only write rollback still follows the
+restore-primary order above.
+
+Only integrity refusals consume staging retry attempts. Timeouts, aborts and
+R2/Supabase unavailability stop the sweep without incrementing attempts.
+
+Existing expired reservations cannot obtain fresh upload URLs: reserve_post_upload
+(0023_photo_publication.sql:46) refuses an existing draft older than one hour.
+reserveUpload (upload-draft.ts:99) throws on that RPC refusal before calling
+signShotUploads. Existing capabilities expire before the three-hour cleanup.

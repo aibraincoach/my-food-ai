@@ -35,3 +35,19 @@ test('upload publication keeps the version wrapper, revokes the old entrypoint, 
  assert.match(guard,/new\.storage_path = old\.storage_path/);
  assert.match(guard,/tg_op = 'UPDATE'/);
 });
+
+test('a zero-shot reservation cannot acquire photos under its legacy path on re-reservation',()=>{
+ ok(sql(`do $$declare owner uuid:=gen_random_uuid();operation uuid:=gen_random_uuid();args jsonb;result jsonb;
+ begin
+ insert into auth.users(id)values(owner);insert into public.profiles(id,handle)values(owner,'zero_shot_'||owner);
+ args:=jsonb_build_object('p_operation_id',operation,'p_user_id',owner,'p_caption','text draft','p_eaten_at',now(),'p_shots','[]'::jsonb,'p_not_eaten_positions','[]'::jsonb,'p_save_as_meal',false,'p_render_zone','UTC','p_versioned_upload',true);
+ result:=public.publish_authored_post('upload_reserve',args,'en');
+ begin
+  perform public.publish_authored_post('upload_reserve',args||jsonb_build_object('p_shots',jsonb_build_array(jsonb_build_object('position',0,'width',1,'height',1))),'en');
+  raise exception 'Zero-shot draft upgraded to a legacy photo path';
+ exception when invalid_parameter_value then
+  if sqlerrm<>'Selected photos changed; start a new draft' then raise;end if;
+ end;
+ if (select shots from public.post_upload_drafts where id=operation)<>'[]'::jsonb or (select upload_generation from public.post_upload_drafts where id=operation)is not null then raise exception 'Refused upgrade mutated the reservation';end if;
+ end$$;`));
+});

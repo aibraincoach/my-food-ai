@@ -23,9 +23,9 @@ export async function configuredR2MediaStore(principal:MediaPrincipal={kind:'ser
   // for a different bucket/key, or close one that an in-flight write is using.
   const key=JSON.stringify(config);
   if(mirrorConfig!==undefined&&mirrorConfig!==key)throw Error('Media configuration changed; deploy a new process');
-  if(principal.kind==='user')return (await import('./s3-server')).createS3MediaStore(config,principal);
   if(!mirror){mirrorConfig=key;mirror=import('./s3-server').then(({createS3MediaStore})=>createS3MediaStore(config,{kind:'service'})).catch(cause=>{mirror=undefined;throw cause;});}
-  return mirror;
+  const base=await mirror;
+  return principal.kind==='service'?base:base.scoped(principal);
 }
 function origin():string {
   const value=process.env.NEXT_PUBLIC_SUPABASE_URL;if(!value)throw Error('Primary media origin is missing');return value;
@@ -91,5 +91,11 @@ export async function mirrorPrimaryCopy(client:SupabaseClient,path:string,read_o
 export async function retirePrimaryCopies(client:SupabaseClient,paths:string[]):Promise<void> {
  if(process.env.MEDIA_WRITE_MODE!=='r2-only'||!paths.length)return;
  const removed=await serviceMediaStore(client).remove([...new Set(paths)]);
- if(removed.error)throw new DualMediaWriteFailure('primary','staging-delete',removed.error);
+ if(removed.error){
+  try{await (await import('./retire-primary-server')).recordFailedPrimaryStaging(client,[...new Set(paths)]);}
+  catch{console.error('Failed primary staging retry could not be recorded');}
+  throw new DualMediaWriteFailure('primary','staging-delete',removed.error);
+ }
+ try{await (await import('./retire-primary-server')).clearRemovedPrimaryRetries(client,[...new Set(paths)]);}
+ catch{console.error('Removed primary staging retry could not be cleared');}
 }

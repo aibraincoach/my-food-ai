@@ -1,11 +1,11 @@
 import {planInventory} from '../r2-inventory.mjs';
 
 export function r2CountExitCode(s) {
- const fields=['inventory','verified','sourceGone','failed','missing','copiedUncertified','referencedNotCopied','liveDraftPathsNotInInventory','liveUnverified','sourceOverwritePolicies'];
+ const fields=['inventory','verified','primaryDrafts','sourceGone','failed','missing','copiedUncertified','referencedNotCopied','liveDraftPathsNotInInventory','liveUnverified','sourceOverwritePolicies'];
  if(fields.some(k=>!Number.isSafeInteger(s[k])||s[k]<0))return 1;
  return s.shaComplete===true&&s.failed===0&&s.missing===0&&s.copiedUncertified===0
   &&s.referencedNotCopied===0&&s.liveDraftPathsNotInInventory===0&&s.liveUnverified===0
-  &&s.sourceOverwritePolicies===0&&s.inventory===s.verified+s.sourceGone?0:1;
+  &&s.sourceOverwritePolicies===0&&s.inventory===s.verified+s.sourceGone+s.primaryDrafts?0:1;
 }
 
 /** Read-only reconciliation. Transports are injected so every classification,
@@ -16,7 +16,12 @@ export async function reconcileR2({inventory,live,certificates,journal=new Map()
  const current=new Map(live.objects.map(o=>[o.path,o]));
  const livePlan=planInventory(live),initial=planInventory(inventory.snapshot);
  const livePaths=livePlan.chunks.flatMap(c=>c.paths),extras=[...new Set(livePaths.filter(p=>!plannedSet.has(p)))];
+ const draftSet=new Set(draftPaths);
  const inspect=async(path,meta)=>{
+  if(draftSet.has(path)){
+   let present=false;try{present=await io.sourcePresent(path);}catch{}
+   return {path,reasons:present?[]:['live-draft-primary-missing'],outcome:present?'primary-draft':'failed',r2Bytes:null};
+  }
   const cert=certificates.get(path)??null,invBytes=Number(meta?.bytes),reasons=[];
   const row={path,invBytes,cert,journal:journal.get(path)?.state??null,r2Bytes:null,reasons};
   try{const head=await io.head(path);row.r2Bytes=head.bytes;row.r2Type=head.type;}
@@ -37,7 +42,7 @@ export async function reconcileR2({inventory,live,certificates,journal=new Map()
  };
  const rows=[],liveRows=[],queue=planned.map(path=>({path,extra:false})).concat(extras.map(path=>({path,extra:true})));
  await Promise.all(Array.from({length:4},async()=>{while(queue.length){const {path,extra}=queue.shift();const row=await inspect(path,extra?current.get(path):metadata.get(path));(extra?liveRows:rows).push(row);}}));
- const missingSource=rows.filter(r=>r.r2Bytes===null&&!r.r2Error&&!current.has(r.path));
+ const missingSource=rows.filter(r=>!draftSet.has(r.path)&&r.r2Bytes===null&&!r.r2Error&&!current.has(r.path));
  const references=new Set(missingSource.length?await io.references(missingSource.map(r=>r.path)):[]);
  for(const row of missingSource){
   try{
@@ -48,13 +53,12 @@ export async function reconcileR2({inventory,live,certificates,journal=new Map()
   }catch{row.reasons.push('source-check-failed');row.outcome='failed';}
  }
  const count=state=>rows.filter(r=>r.outcome===state).length;
- const extraVerified=new Set(liveRows.filter(r=>r.outcome==='verified').map(r=>r.path));
  const summary={inventory:planned.length,copied:rows.filter(r=>r.r2Bytes!==null).length,verified:count('verified'),
-  sourceGone:count('source-gone'),failed:count('failed'),missing:count('missing'),copiedUncertified:count('copied-uncertified'),
+  sourceGone:count('source-gone'),primaryDrafts:count('primary-draft'),failed:count('failed'),missing:count('missing'),copiedUncertified:count('copied-uncertified'),
   referencedNotCopied:Math.max(initial.summary.referencedNotCopied,livePlan.summary.referencedNotCopied),
-  liveReferencedOutsideInventory:extras.length,liveUnverified:liveRows.filter(r=>r.outcome!=='verified').length,
-  liveDraftPathsNotInInventory:draftPaths.filter(p=>!plannedSet.has(p)&&!extraVerified.has(p)).length,
-  balanced:['verified','source-gone','failed','missing','copied-uncertified'].reduce((n,state)=>n+count(state),0)===planned.length,
+  liveReferencedOutsideInventory:extras.length,liveUnverified:liveRows.filter(r=>!['verified','primary-draft'].includes(r.outcome)).length,
+  liveDraftPathsNotInInventory:[...rows,...liveRows].filter(r=>draftSet.has(r.path)&&r.outcome!=='primary-draft').length,
+  balanced:['verified','source-gone','primary-draft','failed','missing','copied-uncertified'].reduce((n,state)=>n+count(state),0)===planned.length,
   sourceOverwritePolicies:(live.overwritePolicies??[]).filter(name=>['media_owner_update','media_avatar_update'].includes(name)).length,
   shaComplete:hashAll===true,shaRehashed:[...rows,...liveRows].filter(r=>r.r2Sha!==undefined).length,
   failedReasons:Object.fromEntries([...new Set([...rows,...liveRows].flatMap(r=>r.reasons))].map(k=>[k,[...rows,...liveRows].filter(r=>r.reasons.includes(k)).length]))};

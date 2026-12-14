@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {r2CountExitCode} from '../scripts/r2-count-check.mjs';
-const good={inventory:3,verified:2,sourceGone:1,failed:0,missing:0,copiedUncertified:0,referencedNotCopied:0,liveDraftPathsNotInInventory:0,liveUnverified:0,sourceOverwritePolicies:0,shaComplete:true};
+const good={inventory:3,verified:2,primaryDrafts:0,sourceGone:1,failed:0,missing:0,copiedUncertified:0,referencedNotCopied:0,liveDraftPathsNotInInventory:0,liveUnverified:0,sourceOverwritePolicies:0,shaComplete:true};
 const exitFor=summary=>spawnSync(process.execPath,['--input-type=module','-e',`import {r2CountExitCode} from './scripts/r2-count-check.mjs';process.exitCode=r2CountExitCode(${JSON.stringify(summary)});`],{encoding:'utf8'});
 test('the count gate exits zero only when verified plus unreferenced source-gone balances inventory',()=>{
  assert.equal(exitFor(good).status,0);assert.equal(r2CountExitCode({...good,verified:1}),1);assert.equal(r2CountExitCode({...good,sourceGone:2}),1);

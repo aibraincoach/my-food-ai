@@ -104,7 +104,12 @@ export async function executeR2CopyBatch(entries:readonly CopyEntry[],options:{
    // equal pre-existing bytes and rejects a different immutable winner.
    if(prior){
     const verified=await verifyMediaObject(options.destination,{owner:entry.path.split('/')[0],...prior},'mirror',signal);
-    if(verified.error)throw new BackfillRefusal('destination-unverified');
+    if(verified.error){
+     if(verified.error.kind!=='missing')throw new BackfillRefusal('destination-unverified');
+     // A certificate proves which bytes to restore, while the primary still exists.
+     const repaired=await mirrorLoadedMedia(options.source,options.destination,entry.path,bytes,{contentType:entry.contentType,cacheControl:entry.cacheControl,upsert:false});
+     if(repaired.error)throw new BackfillRefusal('destination-repair-failed');
+    }
    }else{
     const copied=await mirrorLoadedMedia(options.source,options.destination,entry.path,bytes,{contentType:entry.contentType,cacheControl:entry.cacheControl,upsert:false});
     if(copied.error)throw new BackfillRefusal(copied.error.kind==='exists'?'destination-conflict':'destination-unverified');
