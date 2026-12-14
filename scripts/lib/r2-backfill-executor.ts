@@ -44,9 +44,10 @@ async function sourceBytes(source:MediaStore,entry:CopyEntry,signal:AbortSignal)
  if(result.error)throw new BackfillRefusal('source-read-failed');
  const response=result.data;
  // The operator snapshot supplies this metadata; do not silently substitute it.
- const cache=response.headers.get('cache-control');
- const expectedCache=entry.cacheControl===undefined?null:'max-age='+entry.cacheControl;
- if(response.headers.get('content-type')!==entry.contentType||cache!==expectedCache||response.headers.get('content-encoding')){
+ // Cache metadata comes from storage.objects: Supabase's authenticated read
+ // answers with its own cache-control header ('private, no-cache',
+ // 'private, max-age=898, must-revalidate'), never the object's stored value.
+ if(response.headers.get('content-type')!==entry.contentType||response.headers.get('content-encoding')){
   await response.body?.cancel();throw new BackfillRefusal('source-metadata-changed');
  }
  const reader=response.body?.getReader();if(!reader)throw new BackfillRefusal('source-body-missing');
