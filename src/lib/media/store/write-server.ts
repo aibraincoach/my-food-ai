@@ -96,5 +96,6 @@ export async function retirePrimaryCopies(client:SupabaseClient,paths:string[]):
   catch{console.error('Failed primary staging retry could not be recorded');}
   throw new DualMediaWriteFailure('primary','staging-delete',removed.error);
  }
- await (await import('./retire-primary-server')).clearRemovedPrimaryRetries(client,[...new Set(paths)]);
+ try{await (await import('./retire-primary-server')).clearRemovedPrimaryRetries(client,[...new Set(paths)]);}
+ catch{console.error('Removed primary staging retry could not be cleared');}
 }

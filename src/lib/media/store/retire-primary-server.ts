@@ -56,7 +56,6 @@ export async function recordFailedPrimaryStaging(db:SupabaseClient,paths:string[
 }
 
 export async function clearRemovedPrimaryRetries(db:SupabaseClient,paths:string[]) {
- const stores=await primaryRetirementStores(db);
- if((await stores.inspect(paths)).length)throw Error('Primary staging removal read-back failed');
- await stores.clearRetries(paths);
+ const {error}=await db.from('r2_primary_staging_retry').delete().in('path',paths).abortSignal(abortSignals.timeout(15000));
+ if(error)throw Error('Removed primary staging retry could not be cleared');
 }

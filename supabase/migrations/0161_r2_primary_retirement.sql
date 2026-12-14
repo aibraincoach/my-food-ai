@@ -115,6 +115,6 @@ language sql security definer set search_path=public,pg_temp as $$
 $$;
 revoke all on function public.queue_r2_primary_sweep() from public,anon,authenticated;
 grant execute on function public.queue_r2_primary_sweep() to service_role;
-select cron.schedule('r2-primary-staging-sweep','*/5 * * * *','select public.queue_r2_primary_sweep()');
+-- Enable the cron separately only after the deployed worker understands this payload.
 notify pgrst,'reload schema';
 commit;

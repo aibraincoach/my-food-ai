@@ -149,3 +149,19 @@ Each failed staging retry records its attempts, last error and attempt time.
 Other rows continue in the same sweep. After five failures a row is excluded
 from automatic selection and remains visible in r2_primary_staging_retry for
 operator repair/reconciliation; it is never silently discarded.
+
+Rollout0161 before merging/deploying1784: the versioned writers must already be
+live.0161 creates the retry table and functions and retires overwrite policies,
+but deliberately starts no cron, so the old worker cannot receive a new payload.
+Keep dual writes/Supabase reads. After the1784 worker deployment is live, enable
+its sweep with:
+
+```sql
+select cron.schedule('r2-primary-staging-sweep','*/5 * * * *','select public.queue_r2_primary_sweep()');
+```
+
+Read back the cron definition. The old worker sees no sweep jobs before this
+activation; the new code has its table before any r2-only publish can use it.
+Retry-row clearing after a successful primary removal is best effort, without
+an inspector scan; a stale row cannot be selected because listing joins existing
+storage objects.
