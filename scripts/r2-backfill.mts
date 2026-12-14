@@ -1,6 +1,6 @@
 // #1486 operator entrypoint: copy the planned media objects to R2 and certify them.
 //   node --env-file=<private env> --import ./scripts/lib/server-only.mjs --import tsx \
-//     scripts/r2-backfill.ts <inventory.json from r2-inventory.mjs> <private journal dir> [--dry-run]
+//     scripts/r2-backfill.mts <inventory.json from r2-inventory.mjs> <private journal dir> [--dry-run]
 // One process, one object at a time; it stops at the first chunk that does not
 // complete. A rerun reconciles. The journal (journal.jsonl, mode 600) records
 // started/certified/failed per object with its code; it is an audit record.
@@ -25,7 +25,7 @@ const readObjects = async (paths: readonly string[]): Promise<StoredObject[]> =>
 
 async function main() {
   const [inventory, journalDir, flag] = process.argv.slice(2);
-  assert.ok(inventory && journalDir && (flag === undefined || flag === '--dry-run'), 'Usage: scripts/r2-backfill.ts <inventory.json> <journal dir> [--dry-run]');
+  assert.ok(inventory && journalDir && (flag === undefined || flag === '--dry-run'), 'Usage: scripts/r2-backfill.mts <inventory.json> <journal dir> [--dry-run]');
   const {chunks} = JSON.parse(readFileSync(inventory, 'utf8')) as {chunks: {paths: string[]; bytes: number}[]};
   assert.ok(Array.isArray(chunks), 'Inventory has no chunks');
   const paths = chunks.flatMap(chunk => chunk.paths);

@@ -92,7 +92,7 @@ switch. Check production photo access, then enable `MEDIA_WRITE_MODE=r2-only`.
 First list deletion counts with:
 
 ```
-node --env-file=<private env> --import ./scripts/lib/server-only.mjs --import tsx scripts/r2-retire-primary.ts <inventory.json> <count-summary.json> <private-journal-dir> --dry-run
+node --env-file=<private env> --import ./scripts/lib/server-only.mjs --import tsx scripts/r2-retire-primary.mts <inventory.json> <count-summary.json> <private-journal-dir> --dry-run
 ```
 
 Review that report, then use `--execute` for the same inputs. The command
@@ -210,3 +210,19 @@ Existing expired reservations cannot obtain fresh upload URLs: reserve_post_uplo
 (0023_photo_publication.sql:46) refuses an existing draft older than one hour.
 reserveUpload (upload-draft.ts:99) throws on that RPC refusal before calling
 signShotUploads. Existing capabilities expire before the three-hour cleanup.
+
+## Operator runtime
+
+Use Node24 for production operations, with the server-only and tsx loaders.
+Both executable TypeScript entrypoints use .mts so top-level await and their
+ESM dependencies load as modules in this CommonJS package. The exact copy
+commands are:
+
+```
+node --env-file=<private env> --import ./scripts/lib/server-only.mjs --import tsx scripts/r2-backfill.mts <inventory.json> <private-journal-dir> --dry-run
+node --env-file=<private env> --import ./scripts/lib/server-only.mjs --import tsx scripts/r2-retire-primary.mts <inventory.json> <count-summary.json> <private-journal-dir> --dry-run
+```
+
+Tests start both entrypoints as actual Node24 child processes against the
+local stack. Helper-only tests did not exercise the old entrypoint module
+format and therefore missed the startup error.
