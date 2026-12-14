@@ -29,3 +29,8 @@ test('discovery accepts normal/skew/boundary dates but excludes invalid future r
  sql+='reset role;'+actor(far.person)+check(`exists(select 1 from public.posts where id='${far.post}' and eaten_at>now()+interval '300000 milliseconds')`,'Discovery guard changed owner timeline access');
  run(sql);
 });
+
+// Round 50: an official example account is never offered on the follow-a-few screen, whether enabled or off.
+for(const enabled of[true,false])test('an official example account is never suggested (enabled='+enabled+')',()=>{const f=fixture();const viewer=randomUUID();let sql=f.sql+`insert into auth.users(id)values('${viewer}');insert into public.profiles(id,handle)values('${viewer}','viewer_${viewer.slice(0,8)}');`+`insert into public.post_media(post_id,storage_path,kind)values('${f.posts.everyone}','${f.owner}/${f.posts.everyone}/photo.jpg','photo');update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64),decided_at=now() where media_id in(select id from public.post_media where storage_path='${f.owner}/${f.posts.everyone}/photo.jpg');`+actor(viewer)+check(`(select count(*)from public.public_follow_suggestions())=1`,'Control: the public person is suggested before registration')+'reset role;'+`insert into public.official_example_accounts(user_id,enabled)values('${f.owner}',${enabled});`+actor(viewer)+check(`not exists(select 1 from public.public_follow_suggestions())`,'Example account suggested');
+ run(sql);
+});
