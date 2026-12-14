@@ -39,6 +39,6 @@ test('retirement sees published references, protects live uploads and queues one
  if (select count(*) from public.jobs where kind='media_cleanup' and payload->>'r2_primary_sweep'='true' and status='queued')<>1 then raise exception 'Duplicate sweep queue';end if;
  for counter in 1..5 loop perform public.fail_r2_primary_staging(leftover,'Certified R2 bytes are not verified');end loop;
  if exists(select 1 from public.list_r2_primary_staging() as s(candidate_path) where s.candidate_path=leftover)then raise exception 'Poison row still admitted';end if;
- if not exists(select 1 from public.r2_primary_staging_retry r where r.path=leftover and attempts=5 and last_error='Certified R2 bytes are not verified')then raise exception 'Poison row is not visible with failure metadata';end if;
+ if not exists(select 1 from public.r2_primary_staging_retry retry where retry.path=leftover and attempts=5 and last_error='Certified R2 bytes are not verified')then raise exception 'Poison row is not visible with failure metadata';end if;
  end$$;`);
 });

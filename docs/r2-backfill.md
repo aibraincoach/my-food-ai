@@ -168,21 +168,24 @@ an inspector scan; a stale row cannot be selected because listing joins existing
 storage objects.
 
 Immediately before 0161, verify 0137a is applied and its versioned writers are live.
-Count live unpublished legacy reservations read-only; proceed only at 0 (otherwise
-wait for expiry and count again), because their upsert retry still needs UPDATE:
+Count unpublished legacy reservations created within three hours OR with any
+storage object under their prefix. Proceed only at 0; otherwise wait for expiry
+and cleanup and count again. These are the retry paths that still need UPDATE.
+An older reservation with no object does not block; leave that row untouched:
 
 ```sql
 select count(*) from public.post_upload_drafts d
-left join public.jobs j on j.id=d.cleanup_job_id
 where not d.published and d.upload_generation is null
-and (j.id is null or j.status='running' or (j.status='queued' and j.run_after>now()));
+and (d.created_at>now()-interval '3 hours' or exists(
+ select 1 from storage.objects o where o.bucket_id='media'
+ and split_part(o.name,'/',1)||'/'||split_part(o.name,'/',2)=d.user_id::text||'/'||d.id::text));
 ```
 
 After cron activation, read cron.job to confirm its exact schedule/command,
 queue one sweep and read back its job id. Let the deployed worker handle it;
 read back its terminal status/result before calling activation proven.
 Rollback: unschedule r2-primary-staging-sweep before rolling back the worker.
-Keep0161's additive table/functions. If restoring overwrite policies becomes
+Keep 0161's additive table/functions. If restoring overwrite policies becomes
 necessary for an application rollback, stop backfill and retirement first,
 restore only the snapshotted policies and invalidate/recompute the copy gate
 before any future R2-only switch. R2-only write rollback still follows the

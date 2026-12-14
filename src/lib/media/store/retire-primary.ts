@@ -26,16 +26,16 @@ export async function retireR2PrimaryBatch(paths:readonly string[],deps:{
   if(!row){await deps.clearRetries([path]);await deps.record({path,state:'already-gone'});alreadyGone++;continue;}
   if(typeof row.protected!=='boolean'||typeof row.referenced!=='boolean')throw Error('Invalid retirement reference state');
   if(row.protected){await deps.record({path,state:'protected'});protectedCount++;continue;}
-  if(!row.version)throw Error('Storage generation is missing');
+  if(!row.version)throw new RetirementIntegrityError('Storage generation is missing');
   const certificate=await deps.certificate(path);
   if(!certificate){await deps.record({path,state:'uncertified'});uncertified++;continue;}
   {
    const bytes=row.size!==null&&/^\d+$/.test(row.size)?Number(row.size):NaN;
-   if(!Number.isSafeInteger(bytes)||bytes<1||bytes>20*1024*1024)throw Error('Unsupported retirement source size');
+   if(!Number.isSafeInteger(bytes)||bytes<1||bytes>20*1024*1024)throw new RetirementIntegrityError('Unsupported retirement source size');
    const source=await deps.source.get(path,{maxBytes:bytes,signal:deps.signal});
    if(source.error)throw Error('Primary retirement source is unreadable');
    const body=new Uint8Array(await source.data.arrayBuffer());
-   if(body.byteLength!==bytes)throw Error('Primary retirement source size changed');
+   if(body.byteLength!==bytes)throw new RetirementIntegrityError('Primary retirement source size changed');
    const expected={bytes,sha256:createHash('sha256').update(body).digest('hex')};
    if(certificate.bytes!==bytes||certificate.sha256!==expected.sha256)throw new RetirementIntegrityError('Certified primary bytes changed');
    const result=await verifyMediaObject(deps.destination,{owner:path.split('/')[0],path,bytes:expected.bytes,sha256:expected.sha256},'mirror',deps.signal);
