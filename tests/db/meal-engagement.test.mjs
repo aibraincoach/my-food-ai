@@ -131,3 +131,19 @@ test('the shared social write quota is enforced by the RPC for both mutations',(
   +throttled(`public.add_meal_reply('${posts.everyone}','Over quota')`)
   +check(`(select like_count=0 and comment_count=0 from public.read_meal_engagement(array['${posts.everyone}'::uuid]))`,'A rejected mutation wrote engagement'));
 });
+
+test('a soft-deleted meal refuses likes, replies and reads even for its owner',()=>{
+ const {owner,follower,posts,sql}=mealFixture(),post=posts.everyone;
+ const hidden=denied(`public.set_meal_like('${post}',true)`)
+  +denied(`public.add_meal_reply('${post}','Hidden')`)
+  +denied(`public.read_meal_replies('${post}',null,null,30)`)
+  +check(`not exists(select 1 from public.post_replies where post_id='${post}')`,'Soft-deleted meal leaked a reply')
+  +check(`not exists(select 1 from public.post_likes where post_id='${post}')`,'Soft-deleted meal leaked a like')
+  +check(`not exists(select 1 from public.read_meal_engagement(array['${post}'::uuid]))`,'Soft-deleted meal leaked engagement counts');
+ run(sql+actor(follower)
+  +`select public.set_meal_like('${post}',true);
+    select public.add_meal_reply('${post}','Reply before deletion');
+    reset role;
+    update public.posts set deleted_at=now() where id='${post}';`
+  +actor(follower)+hidden+actor(owner)+hidden);
+});

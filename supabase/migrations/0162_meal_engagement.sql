@@ -137,7 +137,7 @@ end $$;
 create function public.read_meal_engagement(p_post_ids uuid[])
 returns table(post_id uuid,like_count bigint,comment_count bigint,liked_by_me boolean,follow_state text)
 language plpgsql stable security definer set search_path=public,pg_temp as $$
-declare actor uuid:=auth.uid();
+declare actor uuid:=public.joined_uid();
 begin
  if p_post_ids is null or cardinality(p_post_ids)>50 or array_position(p_post_ids,null) is not null
     or (actor is null and cardinality(p_post_ids)>20) then

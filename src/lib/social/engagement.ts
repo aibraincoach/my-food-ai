@@ -1,5 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {optionalRead} from '@/lib/posts/optional-read';
+import {encodeFeedCursor, parseFeedCursor} from '@/lib/posts/feed-cursor';
 
 export type MealEngagement = {
   like_count: number;
@@ -9,6 +10,17 @@ export type MealEngagement = {
 };
 
 const followStates = new Set<string>(['none', 'pending', 'accepted', 'self']);
+const replyCursorPrefix = 'r1_';
+
+export function encodeReplyCursor(reply: {id: string; created_at: string}): string {
+  return replyCursorPrefix + encodeFeedCursor({id: reply.id, eaten_at: reply.created_at});
+}
+
+export function parseReplyCursor(value: string): {id: string; created_at: string} {
+  if (!value.startsWith(replyCursorPrefix)) throw new Error('Invalid reply cursor.');
+  const {id, eaten_at} = parseFeedCursor(value.slice(replyCursorPrefix.length));
+  return {id, created_at: eaten_at};
+}
 
 export function parseReplyBody(input: unknown): string | null {
   if (!input || typeof input !== 'object' || !('body' in input) || typeof input.body !== 'string') return null;
