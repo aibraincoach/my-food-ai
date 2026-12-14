@@ -11,6 +11,7 @@ import type CaptureSheetComponent from '@/components/CaptureSheet';
 import IntakeSheet from '@/components/IntakeSheet';
 import {Sheet} from '@/components/ui/Sheet';
 import {modalReturnTarget,type FocusReturn} from '@/lib/ui/modal';
+import {takeEarlyPlusTap} from '@/lib/ui/early-plus';
 
 // Fetched after the page is up, not with it. public/sw.js keeps the file for offline opens.
 const loadCaptureSheet=()=>import('@/components/CaptureSheet').then(module=>module.default);
@@ -26,6 +27,8 @@ export default function NavigationControls() {
   const [loadFailed,setLoadFailed]=useState(false);
   const [loadAttempt,setLoadAttempt]=useState(0);
   const closeMenu=useCallback(()=>setMenuOpen(false),[]);
+  // A + tap that landed before hydration (#1772) opens the menu now.
+  useEffect(()=>{if(takeEarlyPlusTap())setMenuOpen(true);},[]);
   useEffect(()=>{
     window.addEventListener('pagehide',closeMenu);
     return()=>window.removeEventListener('pagehide',closeMenu);

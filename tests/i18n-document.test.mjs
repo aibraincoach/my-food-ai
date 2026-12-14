@@ -38,6 +38,7 @@ test('translated front screens serve the resolved document language',async()=>{
   '@/components/i18n/StrictIntlProvider':{default:'StrictIntlProvider'},
   'react':{Suspense:'Suspense'},'react/jsx-runtime':{jsx,jsxs:jsx},
   '@/lib/theme/font':{font:{className:'font',variable:'font-variable'}},
+  '@/lib/ui/early-plus':{EARLY_PLUS_SCRIPT:'/* early plus */'},
   '@/lib/theme/tokens':{tokens:{colors:{surface:'white'}}},
   '@/components/i18n/LocaleReporter':{default:'LocaleReporter'},
   '@/components/DiagnosticsRecorder':{default:'DiagnosticsRecorder'},

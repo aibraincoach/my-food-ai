@@ -1,4 +1,5 @@
 import {headers} from 'next/headers';
+import {EARLY_PLUS_SCRIPT} from '@/lib/ui/early-plus';
 import {APP_NAME, SITE_URL, publicAppUrl} from '@/lib/brand';
 import DiagnosticsRecorder from '@/components/DiagnosticsRecorder';
 import DeferredEffects from '@/components/DeferredEffects';
@@ -45,6 +46,7 @@ async function LocaleDocument({children}: {children: React.ReactNode}) {
   return (
     <html lang={locale} className="h-full antialiased" data-build={process.env.NEXT_PUBLIC_BUILD}>
       <body className={`${font.className} ${font.variable} flex min-h-dvh flex-col`}>
+        <script dangerouslySetInnerHTML={{__html:EARLY_PLUS_SCRIPT}}/>
         <DeferredEffects />
         <Suspense fallback={null}><ServiceWorkerRegistration /><DiagnosticsRecorder/></Suspense>
         <LocaleReporter locale={locale}/>
