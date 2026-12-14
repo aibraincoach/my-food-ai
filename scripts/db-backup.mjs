@@ -18,24 +18,48 @@ const countSql = `select json_build_object(
 )`;
 
 
+class BackupFailure extends Error {}
+
+let phase = 'configuration';
+const fail = message => { throw new BackupFailure(message); };
+const timeout = (name, fallback) => {
+  const seconds = Number(process.env[name] ?? fallback);
+  if (!Number.isInteger(seconds) || seconds < 1 || seconds > 3600) fail('Invalid backup timeout');
+  return seconds*1000;
+};
+
 function subprocess(command, args, options = {}) {
-  const child = spawn(command, args, {stdio: 'ignore', signal: AbortSignal.timeout(300_000), ...options});
-  const done = new Promise((resolve) => {
-    child.once('error', () => resolve(false));
-    child.once('close', code => resolve(code === 0));
+  const {timeoutMs = 30_000, ...spawnOptions} = options;
+  const child = spawn(command, args, {stdio: 'ignore', signal: AbortSignal.timeout(timeoutMs), ...spawnOptions});
+  let interrupted = false;
+  const done = new Promise(resolve => {
+    child.once('error', () => { interrupted = true; });
+    child.once('close', code => resolve({ok: code === 0 && !interrupted, code}));
   });
   return {child, done};
+}
+
+function requireSuccess(result, message) {
+  if (!result.ok) fail(message+' (exit '+(result.code ?? 'unavailable')+')');
+}
+
+async function publishFile(source, destination) {
+  try { await link(source, destination); }
+  catch (error) {
+    if (error.code === 'EEXIST') fail('Output file already exists');
+    throw error;
+  }
 }
 
 function postgresEnv(connection) {
   const url = new URL(connection);
   if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname || !url.username || !url.pathname.slice(1)) {
-    throw Error('Invalid database configuration');
+    fail('Invalid database configuration');
   }
   const ssl = url.searchParams.get('sslmode') ?? 'require';
   if (!['require', 'verify-ca', 'verify-full'].includes(ssl) &&
       !(ssl === 'disable' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname))) {
-    throw Error('Production backup requires TLS');
+    fail('Production backup requires TLS');
   }
   return {
     PATH: process.env.PATH, LC_ALL: 'C.UTF-8',
@@ -47,15 +71,20 @@ function postgresEnv(connection) {
 }
 
 async function capture(output, scratch) {
+  phase = 'database configuration';
   const env = postgresEnv(process.env.SUPABASE_DB_URL);
+  const databaseDeadline = timeout('DB_BACKUP_DUMP_TIMEOUT_SECONDS', 300);
+  phase = 'client version';
   const tool = subprocess('pg_dump', ['--version'], {env, stdio: ['ignore', 'pipe', 'ignore']});
   let versionText = '';
   for await (const chunk of tool.child.stdout) versionText += chunk;
-  if (!await tool.done || !/^pg_dump \(PostgreSQL\) 17\./.test(versionText)) throw Error('PostgreSQL dump tool version mismatch');
+  requireSuccess(await tool.done, 'Could not check pg_dump version');
+  if (!/^pg_dump \(PostgreSQL\) 17\./.test(versionText)) fail('PostgreSQL dump tool version mismatch');
+  phase = 'snapshot';
   const recipient = process.env.DB_BACKUP_AGE_RECIPIENT;
-  if (!recipient || !/^age1[a-z0-9]+$/.test(recipient)) throw Error('Invalid age recipient');
+  if (!recipient || !/^age1[a-z0-9]+$/.test(recipient)) fail('Invalid age recipient');
   const {child, done} = subprocess('psql', ['-XqAt', '-v', 'ON_ERROR_STOP=1'], {
-    env, stdio: ['pipe', 'pipe', 'ignore']
+    env, timeoutMs: databaseDeadline+30_000, stdio: ['pipe', 'pipe', 'ignore']
   });
   child.stdin.on('error', () => {});
   const lines = createInterface({input: child.stdout});
@@ -65,17 +94,22 @@ async function capture(output, scratch) {
       select json_build_object('snapshot',pg_export_snapshot(),
         'version',current_setting('server_version_num')::int/10000,'counts',(${countSql}));\n`);
     const result = await lines[Symbol.asyncIterator]().next();
-    if (result.done) throw Error('Could not export database snapshot');
+    if (result.done) {
+      requireSuccess(await done, 'Could not export database snapshot');
+      fail('Database returned no snapshot');
+    }
     const {snapshot, version, counts} = JSON.parse(result.value);
     if (version !== 17 || !/^[0-9A-F-]+$/.test(snapshot) ||
         Object.values(counts).some(count => !Number.isSafeInteger(count) || count < 0)) {
-      throw Error('Invalid PostgreSQL 17 snapshot');
+      fail('Invalid PostgreSQL 17 snapshot');
     }
+    phase = 'database dump';
     const dump = join(scratch, 'database.dump');
     const resultDump = subprocess('pg_dump', [
       '--snapshot='+snapshot, '--format=custom', '--lock-wait-timeout=10s', '--file='+dump
-    ], {env});
-    if (!await resultDump.done || (await stat(dump)).size === 0) throw Error('Database dump failed');
+    ], {env, timeoutMs: databaseDeadline});
+    requireSuccess(await resultDump.done, 'Database dump failed');
+    if ((await stat(dump)).size === 0) fail('Database dump is empty');
     await writeFile(join(scratch, 'counts.json'), JSON.stringify(counts)+'\n', {mode: 0o600});
   } finally {
     child.stdin.end('rollback;\n');
@@ -83,18 +117,22 @@ async function capture(output, scratch) {
     await done;
   }
 
+  phase = 'archive encryption';
+  const encryptionDeadline = timeout('DB_BACKUP_ENCRYPT_TIMEOUT_SECONDS', 300);
   const tar = subprocess('tar', ['-C', scratch, '-cf', '-', 'database.dump', 'counts.json'], {
-    stdio: ['ignore', 'pipe', 'ignore']
+    timeoutMs: encryptionDeadline, stdio: ['ignore', 'pipe', 'ignore']
   });
   const encrypted = join(scratch, 'archive.age');
   const age = subprocess('age', ['--encrypt', '--recipient', recipient, '--output', encrypted], {
-    stdio: ['pipe', 'ignore', 'ignore']
+    timeoutMs: encryptionDeadline, stdio: ['pipe', 'ignore', 'ignore']
   });
   const [piped, tarOk, encryptedOk] = await Promise.all([
     pipeline(tar.child.stdout, age.child.stdin).then(() => true, () => false), tar.done, age.done
   ]);
-  if (!piped || !tarOk || !encryptedOk || (await stat(encrypted)).size === 0) throw Error('Archive encryption failed');
-  await link(encrypted, output);
+  requireSuccess(encryptedOk, 'Age encryption failed');
+  requireSuccess(tarOk, 'Could not pack archive');
+  if (!piped || (await stat(encrypted)).size === 0) fail('Encrypted archive is incomplete');
+  await publishFile(encrypted, output);
 }
 
 async function sha256(path) {
@@ -109,49 +147,62 @@ async function transfer(mode, scratch, requested) {
   } = await import('@aws-sdk/client-s3');
   const {R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY} = process.env;
   if (!/^[a-f0-9]{32}$/.test(R2_ACCOUNT_ID ?? '') || !R2_BUCKET || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY) {
-    throw Error('Invalid backup R2 configuration');
+    fail('Invalid backup R2 configuration');
   }
   const client = new S3Client({
     endpoint: 'https://'+R2_ACCOUNT_ID+'.r2.cloudflarestorage.com', region: 'auto', maxAttempts: 2,
     credentials: {accessKeyId: R2_ACCESS_KEY_ID, secretAccessKey: R2_SECRET_ACCESS_KEY}
   });
-  const send = command => client.send(command, {abortSignal: AbortSignal.timeout(90_000)});
+  const transferDeadline = timeout('DB_BACKUP_TRANSFER_TIMEOUT_SECONDS', 90);
+  const send = command => client.send(command, {abortSignal: AbortSignal.timeout(transferDeadline)});
   const date = new Date().toISOString().slice(0, 10);
   const key = backupPrefix+date+'-'+randomUUID().replaceAll('-', '')+'.tar.age';
   const archive = join(scratch, 'upload.age');
   try {
     if (mode === 'download') {
+      phase = 'R2 download';
       const [key, output] = requested;
-      if (!isBackupKey(key)) throw Error('Invalid archive key');
+      if (!isBackupKey(key)) fail('Invalid archive key');
       const response = await send(new GetObjectCommand({Bucket: R2_BUCKET, Key: key}));
-      await pipeline(response.Body, createWriteStream(archive, {mode: 0o600}), {signal: AbortSignal.timeout(90_000)});
+      await pipeline(response.Body, createWriteStream(archive, {mode: 0o600}), {signal: AbortSignal.timeout(transferDeadline)});
       const checksum = await sha256(archive);
       if ((await stat(archive)).size !== response.ContentLength || checksum !== response.Metadata?.sha256) {
-        throw Error('Downloaded archive failed verification');
+        fail('Downloaded archive failed verification');
       }
-      await link(archive, output);
+      await publishFile(archive, output);
       return;
     }
     await capture(archive, scratch);
     const bytes = (await stat(archive)).size;
     const checksum = await sha256(archive);
+    phase = 'R2 upload';
     await send(new PutObjectCommand({
       Bucket: R2_BUCKET, Key: key, Body: createReadStream(archive), ContentLength: bytes,
       IfNoneMatch: '*', ContentType: 'application/octet-stream', Metadata: {sha256: checksum}
     }));
-    const returned = await send(new GetObjectCommand({Bucket: R2_BUCKET, Key: key}));
-    const readback = join(scratch, 'readback.age');
-    await pipeline(returned.Body, createWriteStream(readback, {mode: 0o600}), {signal: AbortSignal.timeout(90_000)});
-    if ((await stat(readback)).size !== bytes || await sha256(readback) !== checksum) {
-      throw Error('Uploaded archive failed verification');
+    phase = 'R2 read-back';
+    try {
+      const returned = await send(new GetObjectCommand({Bucket: R2_BUCKET, Key: key}));
+      const readback = join(scratch, 'readback.age');
+      await pipeline(returned.Body, createWriteStream(readback, {mode: 0o600}), {
+        signal: AbortSignal.timeout(transferDeadline)
+      });
+      if ((await stat(readback)).size !== bytes || await sha256(readback) !== checksum) {
+        fail('Uploaded archive failed verification');
+      }
+    } catch (error) {
+      try { await send(new DeleteObjectCommand({Bucket: R2_BUCKET, Key: key})); }
+      catch { fail('Read-back failed and the new unverified archive could not be removed'); }
+      throw error;
     }
+    phase = 'R2 retention';
     const older = [];
     let cursor;
     do {
       const page = await send(new ListObjectsV2Command({Bucket: R2_BUCKET, Prefix: backupPrefix, ContinuationToken: cursor}));
       older.push(...(page.Contents ?? []).map(item => item.Key));
       cursor = page.IsTruncated ? page.NextContinuationToken : undefined;
-      if (page.IsTruncated && !cursor) throw Error('Incomplete backup listing');
+      if (page.IsTruncated && !cursor) fail('Incomplete backup listing');
     } while (cursor);
     for (const prior of expiredBackupKeys(older, key)) {
       await send(new DeleteObjectCommand({Bucket: R2_BUCKET, Key: prior}));
@@ -167,13 +218,16 @@ const [mode, first, second, extra] = process.argv.slice(2);
 let scratch;
 try {
   if (extra || !(mode === 'capture' && first && !second || mode === 'upload' && !first ||
-      mode === 'download' && first && second)) throw Error('Invalid backup command');
+      mode === 'download' && first && second)) fail('Invalid backup command');
   const output = mode === 'capture' ? resolve(first) : mode === 'download' ? resolve(second) : undefined;
   scratch = await mkdtemp(join(output ? dirname(output) : tmpdir(), '.myfoodai-db-backup-'));
   if (mode === 'capture') await capture(output, scratch);
   else await transfer(mode, scratch, [first, output]);
-} catch {
-  console.error('Nightly database backup failed.');
+} catch (error) {
+  const status = error?.$metadata?.httpStatusCode;
+  const reason = error instanceof BackupFailure ? error.message : 'Operation did not complete';
+  console.error('Nightly database backup failed ['+phase+']: '+reason+
+    (Number.isInteger(status) ? ' (HTTP '+status+')' : ''));
   process.exitCode = 1;
 } finally {
   if (scratch) await rm(scratch, {recursive: true, force: true});

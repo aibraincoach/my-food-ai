@@ -13,6 +13,7 @@ title='Nightly database backup failed'
 script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 export PATH="/usr/pgsql-17/bin:$HOME/.local/bin:/usr/bin:/bin:$PATH"
 if [[ -r "$env_file" ]] && nice -n 19 /usr/bin/node --env-file="$env_file" "$script_dir/db-backup.mjs" upload >>"$log" 2>&1; then
+  find "$state_dir" -maxdepth 1 -type f -name '????-??-??.log' -mtime +30 -delete
   exit 0
 fi
 message="The database backup job failed at $(date -u +%FT%TZ). Check its private host log. The alert contains no database output."
