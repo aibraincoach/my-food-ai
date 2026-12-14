@@ -63,3 +63,23 @@ test('fails closed: a full bucket, a bad freeze time, a missing time or class',(
   assert.throws(()=>planInventory({objects:[row('a',{updatedAt:null})]}),/modification time/);
   assert.throws(()=>planInventory({objects:[row('a',{class:''})]}),/classification/);
 });
+
+// Planner 12-14 04:13Z (no fallback): R2 serves alone after cutover, so a live
+// draft's uploads are copied; an expired draft's are not. r2-inventory.sql marks
+// objects under an unpublished draft whose cleanup job has not run as 'live_draft'.
+test('copies a live draft upload, not an expired one',()=>{
+  const {summary,chunks}=planInventory({objects:[
+    row('u/d1/0.jpg',{class:'draft',references:['live_draft']}),
+    row('u/d1/0.feed.jpg',{class:'draft',references:['live_draft']}),
+    row('u/d2/0.jpg',{class:'draft',references:[]}),
+  ]});
+  assert.deepEqual(chunks.flatMap(c=>c.paths),['u/d1/0.jpg','u/d1/0.feed.jpg']);
+  assert.equal(summary.plannedObjects,2);assert.equal(summary.notCopied,1);
+});
+
+test('the inventory SQL marks only live drafts for copying',async()=>{
+  const sql=(await import('node:fs')).readFileSync(new URL('../scripts/r2-inventory.sql',import.meta.url),'utf8');
+  assert.match(sql,/\(j\.id is null or j\.status in \('queued','running'\)\) as live/);
+  assert.match(sql,/left join public\.jobs j on j\.id = d\.cleanup_job_id\s+where not d\.published/);
+  assert.match(sql,/coalesce\(i\.families, case when d\.live then array\['live_draft'\] end\) as families/);
+});

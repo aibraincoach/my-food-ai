@@ -12,8 +12,13 @@ with meals as materialized (
   select m.storage_path, m.kind, p.class
   from public.post_media m join meals p on p.id = m.post_id
 ), drafts as materialized (
-  select user_id::text || '/' || id::text as prefix
-  from public.post_upload_drafts where not published
+  -- A draft's reservation is live while it is unpublished and its cleanup job
+  -- has not run. R2 serves alone after cutover (no fallback), so a live draft's
+  -- objects are copied; an expired one's are not (planner 12-14 04:13Z).
+  select d.user_id::text || '/' || d.id::text as prefix,
+    (j.id is null or j.status in ('queued','running')) as live
+  from public.post_upload_drafts d left join public.jobs j on j.id = d.cleanup_job_id
+  where not d.published
 ), photo_paths as (
   select storage_path as path, class, 'post_media' as family from media
   union all
@@ -59,7 +64,7 @@ with meals as materialized (
   from storage.objects where bucket_id = 'media'
   order by name limit 25001
 ), classified as (
-  select o.*, i.families,
+  select o.*, coalesce(i.families, case when d.live then array['live_draft'] end) as families,
     coalesce(i.class,
       case when d.prefix is not null then 'draft'
            when p.class = 'restorable' then 'restorable'
