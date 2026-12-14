@@ -19,6 +19,7 @@ test('reserve, upload and publish copies real draft bytes to R2 and retires Supa
  assert.equal(auth.error,null);const user=auth.data.user.id,id=randomUUID();let paths=[],r2;
  try{
   r2=await configuredR2MediaStore();
+  const empty=await r2.list(user,{limit:1});assert.equal(empty.error,null);assert.deepEqual(empty.data.entries,[],'dedicated disposable-local owner prefix is test-only and empty');
   const reserved=await reserveUpload(admin,owner,user,{operationId:id,caption:'R2 publication integration',eatenAt:new Date().toISOString(),shots:[{position:0,width:1,height:1}],location:null,notEatenPositions:[],saveAsMeal:false,renderZone:'UTC'},'en');
   assert.equal(reserved.published,false);assert.equal(reserved.uploads.length,1);
   const before=await admin.from('post_media').select('id').eq('post_id',id);assert.equal(before.error,null);assert.deepEqual(before.data,[],'no fake post_media rows before publish');
@@ -31,6 +32,7 @@ test('reserve, upload and publish copies real draft bytes to R2 and retires Supa
   }
   assert.equal(await publishUpload(admin,user,id,'en'),id);
   r2=await configuredR2MediaStore();
+  const empty=await r2.list(user,{limit:1});assert.equal(empty.error,null);assert.deepEqual(empty.data.entries,[],'dedicated disposable-local owner prefix is test-only and empty');
   for(const path of paths){
    const copy=await r2.download(path);assert.equal(copy.error,null);assert.equal(copy.data.size,bytes.length);
    assert.equal(createHash('sha256').update(new Uint8Array(await copy.data.arrayBuffer())).digest('hex'),sha);
@@ -38,7 +40,7 @@ test('reserve, upload and publish copies real draft bytes to R2 and retires Supa
   }
   assert.equal(await publishUpload(admin,user,id,'en'),id,'a published retry succeeds after staging deletion');
  }finally{
-  if(paths.length){await serviceMediaStore(admin).remove(paths);if(r2)assert.equal((await r2.remove(paths)).error,null);}
+  if(paths.length){await serviceMediaStore(admin).remove(paths);if(r2){assert.equal((await r2.remove(paths)).error,null);const left=await r2.list(`${user}/${id}`,{limit:10});assert.equal(left.error,null);assert.deepEqual(left.data.entries,[]);console.log(JSON.stringify({bucket:process.env.R2_BUCKET,testOnlyPrefix:user+'/',randomPostPrefix:user+'/'+id+'/',remainingAfterCleanup:0}));}}
   await admin.from('posts').delete().eq('id',id);await admin.from('post_upload_drafts').delete().eq('id',id).eq('user_id',user);
   await owner.auth.signOut();if(prior===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=prior;
  }
