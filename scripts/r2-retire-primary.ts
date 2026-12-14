@@ -20,18 +20,20 @@ const snapshot=JSON.parse(psqlRead(readFileSync(new URL('./r2-inventory.sql',imp
 planInventory(snapshot); // Refuse an incomplete inventory before any mutation.
 const paths=snapshot.objects.map((row:{path:string})=>row.path),db=createAdminClient(),stores=await primaryRetirementStores(db);
 mkdirSync(journalDir,{recursive:true,mode:0o700});
-const dry={mode:'dry-run',objects:paths.length,protectedLiveUploads:0,eligible:0,knownBytes:0,unknownSize:0};
-const eligible:string[]=[];
+const dry={mode:'dry-run',objects:paths.length,protectedLiveUploads:0,uncertified:0,eligible:0,knownBytes:0,unknownSize:0};
+const eligible:string[]=[],uncertified:string[]=[];
 for(let i=0;i<paths.length;i+=25){
  const rows=await stores.inspect(paths.slice(i,i+25));
  for(const row of rows){
   if(row.protected){dry.protectedLiveUploads++;continue;}
+  if(!await stores.certificate(row.path)){dry.uncertified++;uncertified.push(row.path);continue;}
   eligible.push(row.path);dry.eligible++;
   if(row.size!==null&&/^\d+$/.test(row.size)&&Number.isSafeInteger(Number(row.size)))dry.knownBytes+=Number(row.size);else dry.unknownSize++;
  }
 }
 writeFileSync(join(journalDir,'dry-run.json'),JSON.stringify(dry,null,1)+'\n',{mode:0o600});
 writeFileSync(join(journalDir,'planned-paths.private.json'),JSON.stringify(eligible),{mode:0o600});
+writeFileSync(join(journalDir,'uncertified-paths.private.json'),JSON.stringify(uncertified),{mode:0o600});
 console.log(JSON.stringify(dry));
 if(flag==='--execute'){
  assert.equal(r2CountExitCode(count),0,'A fresh complete SHA-256 reconciliation is required');

@@ -12,6 +12,10 @@ export async function primaryRetirementStores(db:SupabaseClient) {
  return {
   source:serviceMediaStore(db,{origin,headers:{apikey:key,Authorization:'Bearer '+key}}),
   destination:await configuredR2MediaStore(),
+  async certificate(path:string){
+   const {data,error}=await db.from('media_r2_copy').select('bytes,sha256').eq('path',path).abortSignal(abortSignals.timeout(15000)).maybeSingle();
+   if(error)throw Error('Retirement certificate could not be read');return data;
+  },
   async inspect(paths:readonly string[]):Promise<RetirementRow[]>{
    const {data,error}=await db.rpc('inspect_r2_primary_retirement',{p_paths:[...paths]}).abortSignal(abortSignals.timeout(15000));
    if(error||!Array.isArray(data))throw Error('Primary retirement state could not be read');return data;
@@ -25,4 +29,25 @@ export async function sweepPrimaryStaging(db:SupabaseClient) {
  if(error||!Array.isArray(data)||data.some(path=>typeof path!=='string')||data.length>25)throw Error('Primary staging sweep could not be planned');
  if(!data.length)return;
  return retireR2PrimaryBatch(data,{...await primaryRetirementStores(db),signal:abortSignals.timeout(120000),record:async()=>{}});
+}
+
+/** Only called after a committed publication's primary deletion failed. */
+export async function recordFailedPrimaryStaging(db:SupabaseClient,paths:string[]) {
+ const {createHash}=await import('node:crypto');
+ const {verifyMediaObject}=await import('./verify-object');
+ const stores=await primaryRetirementStores(db),signal=abortSignals.timeout(120000);
+ for(const path of paths){
+  const source=await stores.source.get(path,{maxBytes:20*1024*1024,signal});
+  if(source.error?.kind==='missing')continue;
+  if(source.error)throw Error('Failed staging could not be certified');
+  const body=new Uint8Array(await source.data.arrayBuffer());
+  const copy={path,bytes:body.length,sha256:createHash('sha256').update(body).digest('hex')};
+  const verified=await verifyMediaObject(stores.destination,{owner:path.split('/')[0],...copy},'mirror',signal);
+  if(verified.error)throw Error('Failed staging R2 copy could not be verified');
+  await db.from('media_r2_copy').insert(copy).abortSignal(signal);
+  const certificate=await stores.certificate(path);
+  if(!certificate||certificate.bytes!==copy.bytes||certificate.sha256!==copy.sha256)throw Error('Failed staging certificate differs');
+  const pending=await db.from('r2_primary_staging_retry').upsert({path},{onConflict:'path',ignoreDuplicates:true}).abortSignal(signal);
+  if(pending.error)throw Error('Failed staging retry could not be recorded');
+ }
 }

@@ -16,7 +16,7 @@ for(const [name,edit,field] of [
  ['size mismatch',f=>f.io.head=async()=>({bytes:11}),'failed'],
  ['hash mismatch',f=>f.io.hash=async()=>'b'.repeat(64),'failed'],
  ['R2 error',f=>f.io.head=async()=>{throw{status:503};},'failed'],
- ['live draft gap',f=>f.input.draftPaths=['owner/new/0.jpg'],'liveDraftPathsNotInInventory'],
+ ['live draft primary gap',f=>{f.input.draftPaths=[path];f.io.sourcePresent=async()=>false;},'liveDraftPathsNotInInventory'],
  ['referenced zero-size live object',f=>f.input.live={objects:[object(path,{bytes:'0'})]},'referencedNotCopied'],
 ])test(name+' blocks the switch',async()=>{const {summary}=await run(edit);assert.equal(summary[field],1);assert.equal(summary.r2OnlyReady,false);});
 for(const referenced of [false,true])test('source-gone requires a confirmed 404 and current unreferenced state: '+referenced,async()=>{
@@ -36,4 +36,9 @@ test('an object referenced after the inventory blocks unless it is certified and
 test('a source confirmation outage fails closed',async()=>{
  const {summary}=await run(f=>{f.input.live={objects:[]};f.io.head=async()=>{throw{status:404};};f.io.sourceMissing=async()=>{throw Error('offline');};});
  assert.equal(summary.failedReasons['source-check-failed'],1);assert.equal(summary.r2OnlyReady,false);
+});
+
+test('uploaded live drafts stay primary-only while unuploaded reservations add no paths',async()=>{
+ const f=fixture();f.input.draftPaths=[path];f.io.sourcePresent=async()=>true;f.io.head=()=>assert.fail('live staging must not require R2');
+ const result=await reconcileR2(f.input,f.io);assert.equal(result.summary.primaryDrafts,1);assert.equal(result.summary.r2OnlyReady,true);
 });

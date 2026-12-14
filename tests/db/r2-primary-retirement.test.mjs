@@ -14,10 +14,11 @@ test('both overwrite policies are gone and only service may inspect or queue pri
   assert.equal(run(`select has_function_privilege('${role}','public.${fn}','execute');`),'f');
 });
 test('retirement sees published references, protects live uploads and queues one bounded sweep',()=>{
- run(`do $$declare owner uuid:=gen_random_uuid();post uuid:=gen_random_uuid();draft uuid:=gen_random_uuid();lease uuid:=gen_random_uuid();path text;draft_path text;r record;
+ run(`do $$declare owner uuid:=gen_random_uuid();post uuid:=gen_random_uuid();draft uuid:=gen_random_uuid();lease uuid:=gen_random_uuid();path text;draft_path text;leftover text;r record;
  begin
  insert into auth.users(id)values(owner);insert into public.profiles(id,handle)values(owner,'r2retire_'||owner);
  insert into public.posts(id,user_id,caption,status)values(post,owner,'retire fixture','ready');
+ leftover:=owner::text||'/'||gen_random_uuid()::text||'/0.jpg';
  path:=owner::text||'/'||post::text||'/0.jpg';draft_path:=owner::text||'/'||draft::text||'/0.jpg';
  insert into public.post_media(post_id,storage_path,kind)values(post,path,'photo');
  insert into storage.objects(bucket_id,name,metadata)values('media',path,'{"size":5,"mimetype":"image/jpeg"}'),('media',draft_path,'{"size":5,"mimetype":"image/jpeg"}');
@@ -27,7 +28,12 @@ test('retirement sees published references, protects live uploads and queues one
  if r.path<>path or not r.referenced or r.protected then raise exception 'Published reference classification is wrong';end if;
  select * into r from public.inspect_r2_primary_retirement(array[draft_path]);
  if not r.protected then raise exception 'Live upload is not protected';end if;
- if not exists(select 1 from public.list_r2_primary_staging() as s(candidate_path) where s.candidate_path=path) then raise exception 'Published leftover missing from sweep';end if;
+ insert into public.media_r2_copy(path,bytes,sha256)values(path,5,repeat('a',64)),(draft_path,5,repeat('b',64));
+ insert into storage.objects(bucket_id,name,metadata)values('media',leftover,'{"size":5,"mimetype":"image/jpeg"}');
+ insert into public.media_r2_copy(path,bytes,sha256)values(leftover,5,repeat('c',64));
+ insert into public.r2_primary_staging_retry(path)values(path),(draft_path),(leftover);
+ if not exists(select 1 from public.list_r2_primary_staging() as s(candidate_path) where s.candidate_path=leftover) then raise exception 'Explicit staging retry not listed';end if;
+ if exists(select 1 from public.list_r2_primary_staging() as s(candidate_path) where s.candidate_path=path) then raise exception 'Sweep admitted a referenced original';end if;
  if exists(select 1 from public.list_r2_primary_staging() as s(candidate_path) where s.candidate_path=draft_path) then raise exception 'Live draft admitted to sweep';end if;
  perform public.queue_r2_primary_sweep();perform public.queue_r2_primary_sweep();
  if (select count(*) from public.jobs where kind='media_cleanup' and payload->>'r2_primary_sweep'='true' and status='queued')<>1 then raise exception 'Duplicate sweep queue';end if;

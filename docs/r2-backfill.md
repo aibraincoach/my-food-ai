@@ -96,14 +96,15 @@ node --env-file=<private env> --import ./scripts/lib/server-only.mjs --import ts
 
 Review that report, then use `--execute` for the same inputs. The command
 checks live production media health/modes, re-reads current references and live
-upload protection, and verifies R2 SHA-256 against each referenced source before
+upload protection, and verifies a catalog certificate and R2 SHA-256 against each source before
 removing only Supabase objects. It handles at most 25 objects per batch, journals
 before and after removal, and reads back that the primary rows are gone. R2 is
 never deleted by this command. Live drafts and pending attachment uploads stay
 protected. Interrupted runs reconcile missing primary rows on the next run.
 
-The bounded five-minute worker sweep retries verified published staging left
-behind by a post-commit deletion failure. It is inactive before r2-only writes;
+The bounded five-minute worker sweep retries explicitly recorded staging left
+behind by a post-commit deletion failure, excluding published originals/feed
+copies and active avatars. It is inactive before r2-only writes;
 its service-only inspector also refuses if the overwrite policies reappear.
 Report final Supabase media bytes and the per-meal/R2 totals after deletion.
 
@@ -129,3 +130,17 @@ A zero-shot reservation cannot gain shots on re-reservation: the original
 reserve RPC refuses changed shot metadata. The DB guard tests this through
 `publish_authored_post`, so an existing zero-shot legacy reservation cannot
 silently become an unversioned photo reservation.
+
+The retirement tool leaves every uncertified object in Supabase, referenced or
+not, and records it as uncertified. Deletion requires a catalog certificate plus
+equal source and R2 hashes. Report those retained counts separately; unreferenced
+uncertified deletion requires its own explicit decision and dry-run evidence.
+The sweep reads only exact failed post-commit staging records. It excludes
+published post_media originals/feed copies and active avatars; those primaries
+are retired only by the operator after the count and health checks.
+
+Live draft uploads remain on Supabase until publish. The gate ignores shot
+reservations with no uploaded bytes, verifies that uploaded live stages still
+exist on the primary, and never requires their R2 copies. If in-flight misses
+occur, retry the gate with a bounded attempt and report remaining failures;
+never force the switch. The retirement inspector protects those live stages.

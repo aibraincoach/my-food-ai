@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID,createHash} from 'node:crypto';
+import {createClient} from '@supabase/supabase-js';
 import {mkdtempSync,writeFileSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -15,8 +16,10 @@ test('real count CLI passes balanced SQL certificates and rejects a newly refere
  assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');
  assert.ok(['localhost','127.0.0.1','[::1]'].includes(new URL(process.env.SUPABASE_DB_URL).hostname));
  const blank=provisionBlankPhotoDatabase();
+ const primary=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false}}).storage.from('media');
+ const draft=randomUUID();
  const user=randomUUID(),post=randomUUID(),path=`${user}/${post}/0.jpg`,extra=`${user}/${post}/1.jpg`;
- const dir=mkdtempSync(join(tmpdir(),'mfa-r2-count-cli-')),inventoryFile=join(dir,'inventory.json');let r2;
+ const dir=mkdtempSync(join(tmpdir(),'mfa-r2-count-cli-')),inventoryFile=join(dir,'inventory.json');let r2;const draftPath=`${user}/${draft}/0.jpg`;
  // Separate local-only setup helper: no password or URL is placed in argv.
  const url=new URL(blank.url),sql=input=>{
   const result=spawnSync('psql',['-XqAt','-v','ON_ERROR_STOP=1'],{input,encoding:'utf8',timeout:20000,env:{...process.env,PGHOST:url.hostname,PGPORT:url.port,PGDATABASE:url.pathname.slice(1),PGUSER:decodeURIComponent(url.username),PGPASSWORD:decodeURIComponent(url.password),PGSSLMODE:'disable'}});
@@ -48,10 +51,21 @@ test('real count CLI passes balanced SQL certificates and rejects a newly refere
   const run=out=>spawnSync(process.execPath,['scripts/r2-count-check.mjs',inventoryFile,'--sha','all','--out',join(dir,out)],{encoding:'utf8',timeout:60000,env:{...process.env,SUPABASE_DB_URL:blank.url}});
   const positive=run('positive');assert.equal(positive.status,0,positive.stderr+'\n'+positive.stdout);
   const summary=JSON.parse(positive.stdout);assert.equal(summary.verified,1);assert.equal(summary.liveDrafts,1);assert.equal(summary.r2OnlyReady,true);
+  sql(`insert into public.post_upload_drafts values('${draft}','${user}',null,false,'[{"position":0}]',null);`);
+  assert.equal(run('reserved-no-bytes').status,0,'unuploaded reservation does not block');
+  assert.equal((await primary.upload(draftPath,bytes,{contentType:'image/jpeg'})).error,null);
+  sql(`insert into storage.objects values(gen_random_uuid(),'media','${draftPath}',jsonb_build_object('size','${bytes.length}','mimetype','image/jpeg'),now(),now());`);
+  const staged=run('primary-only-draft');assert.equal(staged.status,0,staged.stderr+'\n'+staged.stdout);
+  assert.equal(JSON.parse(staged.stdout).liveUnverified,0,'a live primary stage requires no R2 copy');
+  assert.equal((await primary.remove([draftPath])).error,null);
+  const lost=run('missing-primary-draft');assert.equal(lost.status,1,lost.stdout);
+  assert.equal(JSON.parse(lost.stdout).failedReasons['live-draft-primary-missing'],1);
+  sql(`delete from storage.objects where name='${draftPath}';`);
   sql(`insert into public.post_media values('${post}','${extra}','photo');insert into storage.objects values(gen_random_uuid(),'media','${extra}',jsonb_build_object('size','${bytes.length}','mimetype','image/jpeg'),now(),now());`);
   const negative=run('negative');assert.equal(negative.status,1,negative.stderr+'\n'+negative.stdout);
   const refused=JSON.parse(negative.stdout);assert.equal(refused.liveReferencedOutsideInventory,1);assert.equal(refused.liveUnverified,1);assert.equal(refused.r2OnlyReady,false);
  }finally{
+  assert.equal((await primary.remove([draftPath])).error,null);
   if(r2){assert.equal((await r2.remove([path])).error,null);const left=await r2.list(user,{limit:1});assert.equal(left.error,null);assert.deepEqual(left.data.entries,[]);console.log(JSON.stringify({bucket:process.env.R2_BUCKET,testOnlyPrefix:user+'/',remainingAfterCleanup:0,proof:'real-count-cli'}));}
   blank.cleanup();
  }

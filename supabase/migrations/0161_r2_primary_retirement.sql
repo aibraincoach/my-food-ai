@@ -87,16 +87,23 @@ end $$;
 revoke all on function public.inspect_r2_primary_retirement(text[]) from public,anon,authenticated;
 grant execute on function public.inspect_r2_primary_retirement(text[]) to service_role;
 
--- A post-commit storage deletion may fail. The sweep keeps those staging bytes
--- from becoming permanent; each worker invocation handles at most 25 objects.
+-- Exact post-commit failures only; this is never a scan of the meal library.
+create table public.r2_primary_staging_retry(
+ path text primary key references public.media_r2_copy(path),
+ created_at timestamptz not null default now()
+);
+alter table public.r2_primary_staging_retry enable row level security;
+revoke all on public.r2_primary_staging_retry from public,anon,authenticated;
+grant select,insert,delete on public.r2_primary_staging_retry to service_role;
 create function public.list_r2_primary_staging() returns setof text
 language sql stable security definer set search_path=public,pg_temp as $$
- select o.name from storage.objects o where o.bucket_id='media'
- and (exists(select 1 from public.posts p where p.user_id::text||'/'||p.id::text=split_part(o.name,'/',1)||'/'||split_part(o.name,'/',2))
-   or exists(select 1 from public.post_media m where o.name=m.storage_path or o.name=regexp_replace(m.storage_path,'[.]jpg$','.feed.jpg')))
- and not exists(select 1 from public.post_photo_attachments a where a.media_id is null
-   and o.name in(a.target_path,regexp_replace(a.target_path,'[.]jpg$','.feed.jpg')))
- order by o.created_at,o.name limit 25;
+ select r.path from public.r2_primary_staging_retry r
+ join storage.objects o on o.bucket_id='media' and o.name=r.path
+ cross join lateral public.inspect_r2_primary_retirement(array[r.path]) inspected
+ where not inspected.protected and not exists(select 1 from public.post_media m where r.path=m.storage_path or r.path=regexp_replace(m.storage_path,'[.]jpg$','.feed.jpg'))
+ and not exists(select 1 from public.profiles p where p.avatar_media_id is not null
+   and r.path like p.id::text||'/avatar/'||p.avatar_media_id::text||'/%')
+ order by r.created_at,r.path limit 25;
 $$;
 revoke all on function public.list_r2_primary_staging() from public,anon,authenticated;
 grant execute on function public.list_r2_primary_staging() to service_role;
