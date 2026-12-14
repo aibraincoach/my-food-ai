@@ -168,25 +168,34 @@ an inspector scan; a stale row cannot be selected because listing joins existing
 storage objects.
 
 Immediately before 0161, verify 0137a is applied and its versioned writers are live.
-Count usable unpublished legacy reservations (no cleanup job, or a queued job
-not yet due) that were created within three hours OR have a storage object under
-their prefix. Proceed only at 0. Expired job-backed drafts and old empty
-reservations do not block; leave their rows untouched. A usable no-job draft
-with objects blocks the apply and must be reported:
+Save the pg_policies rows for media_owner_update and media_avatar_update
+before applying: schemaname, tablename, policyname, permissive, qual, with_check,
+roles and cmd. Keep that private snapshot in the deployment evidence. Rollback
+restores exactly those predicates/roles/commands from the snapshot.
+
+Count usable unpublished legacy reservations: cleanup_job_id is null, OR its
+job is queued and not yet due. The count must be 0, regardless of reservation
+age or stored objects. Also save the separate no-job count below; it must be 0.
+Save each query with its raw result immediately before applying 0161. If any
+no-job legacy draft exists, stop and report its id. No draft rows or bytes are
+changed by this preflight. Expired job-backed drafts remain excluded because
+publish refuses a missing, finished or due cleanup job.
 
 ```sql
 select count(*) from public.post_upload_drafts d
 left join public.jobs j on j.id=d.cleanup_job_id
 where not d.published and d.upload_generation is null
-and (d.cleanup_job_id is null or (j.status='queued' and j.run_after>now()))
-and (d.created_at>now()-interval '3 hours' or exists(
- select 1 from storage.objects o where o.bucket_id='media'
- and split_part(o.name,'/',1)||'/'||split_part(o.name,'/',2)=d.user_id::text||'/'||d.id::text));
+and (d.cleanup_job_id is null or (j.status='queued' and j.run_after>now()));
+
+select count(*) from public.post_upload_drafts
+where not published and upload_generation is null and cleanup_job_id is null;
 ```
 
 After cron activation, read cron.job to confirm its exact schedule/command,
 queue one sweep and read back its job id. Let the deployed worker handle it;
-read back its terminal status/result before calling activation proven.
+read back its terminal status/result before calling payload activation proven.
+In dual mode this proves worker payload acceptance only. Actual sweep deletions
+are proven later during the R2-only retirement step.
 Rollback: unschedule r2-primary-staging-sweep before rolling back the worker.
 Keep 0161's additive table/functions. If restoring overwrite policies becomes
 necessary for an application rollback, stop backfill and retirement first,
