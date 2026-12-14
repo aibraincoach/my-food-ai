@@ -11,7 +11,7 @@ const wine = (ml, alcoholG = 16) => ({kind: 'alcohol', ml, amount: alcoholG, alc
 const water = ml => ({kind: 'water', ml, amount: ml});
 const line = (locale, summary) => createTranslator({locale, namespace: 'postMenu', messages: JSON.parse(fs.readFileSync(`messages/${locale}.json`, 'utf8'))})('drinkTodaySummary', {
   ml: String(summary.ml), mlState: summary.mlState, caffeine: String(summary.caffeine), caffeineState: summary.caffeineUnknown ? 'unknown' : 'known',
-  alcohol: String(summary.alcohol), alcoholState: summary.alcoholKnown ? 'present' : 'other', unavailableState: summary.alcoholUnavailable ? 'yes' : 'no'});
+  alcohol: String(summary.alcohol), alcoholState: summary.alcoholKnown ? 'present' : 'other', unavailableState: summary.alcoholUnavailable ? 'yes' : 'other'});
 
 test('a label-photo wine (150 ml) and a 250 ml water make 400 ml, with alcohol grams and caffeine unchanged', () => {
   const summary = intakeDaySummary([wine(150), water(250), {kind: 'caffeine', ml: 240, amount: 95}]);
@@ -45,6 +45,14 @@ test('a coffee with unknown volume reads volume unavailable too, while its caffe
   assert.equal(line('ja', alone), '今日：容量は不明 · カフェイン 95 mg');
   assert.equal(intakeDaySummary([coffee, water(250)]).mlState, 'partial');
   assert.equal(intakeDaySummary([{kind: 'water', ml: null, amount: 250}]).ml, 250, 'water without ml keeps its amount, which is its ml');
+});
+
+test('a row with no usable volume is unknown, never NaN or a silent 0', () => {
+  for (const row of [{kind: 'water', ml: null, amount: null}, {kind: 'water', ml: 'abc', amount: 250}, {kind: 'alcohol', ml: -5, amount: 14}, {kind: 'caffeine', ml: Infinity, amount: 80}]) {
+    const summary = intakeDaySummary([row, water(250)]);
+    assert.equal(summary.ml, 250, JSON.stringify(row));
+    assert.equal(summary.mlState, 'partial', JSON.stringify(row));
+  }
 });
 
 test('the drinks sheet reads the day line from the shared summary, with no second copy of the rule', () => {
