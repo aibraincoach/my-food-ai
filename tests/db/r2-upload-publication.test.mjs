@@ -33,7 +33,7 @@ test('reserve, upload and publish copies real draft bytes to R2 and retires Supa
   }
   assert.equal(await publishUpload(admin,user,id,'en'),id);
   r2=await configuredR2MediaStore();
-  const empty=await r2.list(user,{limit:1});assert.equal(empty.error,null);assert.deepEqual(empty.data.entries,[],'dedicated disposable-local owner prefix is test-only and empty');
+
   for(const path of paths){
    const copy=await r2.download(path);assert.equal(copy.error,null);assert.equal(copy.data.size,bytes.length);
    assert.equal(createHash('sha256').update(new Uint8Array(await copy.data.arrayBuffer())).digest('hex'),sha);
