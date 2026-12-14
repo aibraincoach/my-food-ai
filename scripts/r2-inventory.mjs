@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
 import {readFileSync, writeFileSync} from 'node:fs';
+import {psqlRead} from './lib/psql-read.mjs';
 import {BACKFILL_BYTE_LIMIT, BACKFILL_MAX_OBJECT_BYTES, BACKFILL_OBJECT_LIMIT} from './lib/r2-backfill-limits.mjs';
 
 /** Plans the R2 copy from one read-only snapshot. Only referenced objects are
@@ -58,28 +58,8 @@ export function planInventory(snapshot, frozenAt) {
 function main() {
   const [output, frozenAt] = process.argv.slice(2);
   assert.ok(output, 'Usage: node --env-file=<local-env> scripts/r2-inventory.mjs <private-output.json> [freeze-time]');
-  const db = new URL(process.env.SUPABASE_DB_URL);
-  assert.ok(['postgres:', 'postgresql:'].includes(db.protocol), 'Expected a PostgreSQL connection URL');
   const sql = readFileSync(new URL('./r2-inventory.sql', import.meta.url), 'utf8');
-  const env = {
-    PATH: process.env.PATH,
-    PGHOST: db.hostname,
-    PGPORT: db.port || '5432',
-    PGDATABASE: decodeURIComponent(db.pathname.slice(1)),
-    PGUSER: decodeURIComponent(db.username),
-    PGPASSWORD: decodeURIComponent(db.password),
-    PGSSLMODE: db.searchParams.get('sslmode') || 'require',
-    PGCONNECT_TIMEOUT: '5',
-  };
-  let raw;
-  try {
-    raw = execFileSync('psql', ['-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-f', '-'], {
-      env, input: sql, timeout: 15000, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'],
-    });
-  } catch (error) {
-    // The code (ENOENT, ETIMEDOUT, ENOBUFS) or exit status, never psql's stderr.
-    throw new Error(`Read-only inventory failed (${error.code ? `psql ${error.code}` : `psql exit ${error.status ?? 'unavailable'}`})`);
-  }
+  const raw = psqlRead(sql);
   const snapshot = JSON.parse(raw);
   const {summary, classes, chunks} = planInventory(snapshot, frozenAt);
   writeFileSync(output, JSON.stringify({snapshot, chunks}), {mode: 0o600, flag: 'wx'});
