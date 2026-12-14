@@ -28,6 +28,8 @@ export async function disposeObsoleteChunk(rows,{inspect,remove,record}){
  for(const expected of rows){const actual=live.get(expected.path);if(!actual||actual.deferredRecent)continue;assert.equal(actual.referenced,false,'Referenced disposal candidate');for(const key of ['id','createdAt','updatedAt','bytes'])assert.equal(String(actual[key]),String(expected[key]),'Changed disposal candidate: '+key);}
  const deferred=rows.filter(r=>live.get(r.path)?.deferredRecent);
  const admitted=rows.filter(r=>!live.get(r.path)?.deferredRecent);
+ // Inspection and storage removal are separate requests. The age floor, active-job
+ // deferral and immutable row fence mitigate the window; there is no atomic reference lock.
  const existing=admitted.filter(r=>live.has(r.path));
  for(const row of deferred)await record({path:row.path,state:'deferred-recent'});
  for(const row of existing)await record({path:row.path,state:'started'});

@@ -238,7 +238,7 @@ exactly match its original inventory row, have no references, and match an
 approved class and narrow path shape. Re-run the historical mask/card reference
 audit immediately before execution. The script independently checks live media,
 live drafts, historical items, removal-analysis snapshots and job payloads; a
-changed or referenced candidate refuses the chunk before deletion. It refuses
+changed candidate or one referenced at inspection refuses the chunk before deletion. It refuses
 original orphan deletion while the account exists.
 
 ```sh
@@ -259,7 +259,7 @@ bytes; only the audited obsolete paths are admitted.
 Disposal additionally defers (`deferred-recent`) every object created or updated
 within 24 hours and every candidate whose post has a queued/running job. Deferred
 objects remain intact for a later explicitly approved run; this does not weaken
-the reference checks. Execution rechecks production health every ten chunks and
+the checks for references at inspection. Execution rechecks production health every ten chunks and
 stops if R2-only reads/writes are no longer healthy.
 Existing R2 objects with equal SHA-256, size and content type can be certified
 when only Cache-Control differs, the R2 object existed before this attempt,
@@ -284,3 +284,11 @@ The dry-run byte total includes only currently present, admitted objects; deferr
 and already absent paths do not inflate it. A final health check runs after the
 last chunk. Deferrals may require a later approved follow-up after the24h age floor
 or active job clears, using the same manifest and `--resume` with fresh guards.
+
+The one-off is bound to production project `ukudowbsfmofisekahqb` and health origin
+`https://noexcusesfoodapp.tech`. Dry-run and execution print only the DB host,
+project reference and health origin, then refuse a SQL/API/site mismatch before
+any mutation. Local DB tests require all endpoints to be loopback. Inspection
+and storage removal are separate requests: the24h floor, active-job deferral
+and immutable-row fence mitigate the intervening window; they are not an atomic
+reference lock. Re-run the explicit audit immediately before the operator go.
