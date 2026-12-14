@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import {DisplayError} from '../src/i18n/display-error.ts';
+import * as foodPhoto from '../src/lib/posts/food-photo.ts';
 
 test('a valid replacement waits through the existing busy period then removes the old photo once',async()=>{
  const window=new EventTarget(),slots=[],effects=[],timers=new Map();let cursor=0,requests=0,refreshes=0,nextTimer=0;
@@ -33,7 +34,7 @@ test('#1771: the Leftovers tile follows the photos still shown, so removing the 
  const noop = () => null;
  const imports = {react: hooks, 'react/jsx-runtime': {jsx, jsxs: jsx}, 'next-intl': {useTranslations: () => translator, useLocale: () => 'en'}, 'next/navigation': {useRouter: () => ({refresh() {}})}, '@/i18n/display-error': {DisplayError}, '@/i18n/format': {formatEnergy: String, formatNumber: (_locale, value) => String(value)}, '@/lib/nutrition/totals': {toNumber: Number, hasNutrientTrace: () => false}};
  const exports = {};
- vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/components/Carousel.tsx', import.meta.url), 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022}}).outputText, {exports, require: name => name === '@/lib/posts/food-photo' ? {hasFoodPhoto: media => Boolean(media?.some(item => item.kind === 'photo' && item.not_eaten !== true))} : imports[name] ?? new Proxy({default: noop}, {get: (obj, key) => obj[key] ?? noop}), window, CustomEvent});
+ vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/components/Carousel.tsx', import.meta.url), 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022}}).outputText, {exports, require: name => name === '@/lib/posts/food-photo' ? foodPhoto : imports[name] ?? new Proxy({default: noop}, {get: (obj, key) => obj[key] ?? noop}), window, CustomEvent});
  const props = {slides: [{id: 'food', url: '/food', kind: 'photo'}, {id: 'card', url: '/card', kind: 'card'}], caption: 'Meal', postId: 'post', modelCommentId: null, fingerprint: null, nutrition: null, items: [], canAddNotEaten: true};
  const render = () => {cursor = 0; effects.length = 0; return exports.default(props);};
  const nodes = node => !node ? [] : Array.isArray(node) ? node.flatMap(nodes) : typeof node === 'object' ? [node, ...nodes(node.props?.children)] : [];

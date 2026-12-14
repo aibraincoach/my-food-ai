@@ -98,7 +98,14 @@ test('marking photos as leftovers keeps working while the meal has a food photo,
 select 'marked:'||count(*) from public.post_media where post_id='${f.post}' and not_eaten;
 update public.post_media set position=3 where post_id='${f.post}' and position=0;
 ${refusedAt(`update public.post_media set not_eaten=true where post_id='${f.post}' and position=3;`, 'Marking the last food photo as leftovers')}
+-- A legacy leftovers-only meal (written before 0157, so with triggers off here): an update that leaves not_eaten as it was passes.
+set session_replication_role=replica;
+update public.post_media set not_eaten=true where post_id='${f.post}' and position=3;
+set session_replication_role=origin;
+update public.post_media set not_eaten=true,width=width where post_id='${f.post}' and position=3;
+select 'legacy:'||count(*) from public.post_media where post_id='${f.post}' and kind='photo' and not not_eaten;
 rollback;`);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /marked:1/);
+  assert.match(result.stdout, /legacy:0/);
 });

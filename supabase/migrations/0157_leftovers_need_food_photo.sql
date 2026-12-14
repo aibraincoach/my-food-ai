@@ -19,6 +19,8 @@ revoke all on function public.meal_has_food_photo(uuid,uuid) from public,anon,au
 create function public.require_food_photo_for_leftovers() returns trigger
 language plpgsql security definer set search_path=public,pg_temp as $$
 begin
+  -- An UPDATE that leaves not_eaten as it was (already leftovers) changes nothing here.
+  if tg_op='UPDATE' and old.not_eaten is not distinct from new.not_eaten then return new; end if;
   if new.not_eaten and not public.meal_has_food_photo(new.post_id,case when tg_table_name='post_media' then new.id end) then
     raise exception 'Leftovers need a meal photo' using errcode='22023';
   end if;
