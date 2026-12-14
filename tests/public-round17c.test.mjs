@@ -9,7 +9,7 @@ import * as localFormats from '../src/lib/time/local.ts';
 const jsx=(type,props)=>typeof type==='function'?type(props):({type,props});
 const code=ts.transpileModule(readFileSync(new URL('../src/components/social/PublicFeed.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 function render(locale,{deviceZone='UTC',server=false,example=false}={}){
- const exports={},deps={'react':{useRef:v=>({current:v}),useState:v=>[v,()=>{}],useEffect:()=>{},useCallback:f=>f,useSyncExternalStore:(_subscribe,snapshot,serverSnapshot)=>server?serverSnapshot():snapshot()},'next/link':{default:'a'},'react/jsx-runtime':{jsx,jsxs:jsx},'next-intl':{useLocale:()=>locale,useTimeZone:()=>'UTC',useTranslations:()=>key=>key},'@/i18n/format':{formatDate},'@/lib/time/local':localFormats,'@/components/Avatar':{default:'avatar'},'@/components/Carousel':{default:'carousel'},'@/lib/nutrition/totals':totals};
+ const exports={},deps={'react':{useRef:v=>({current:v}),useState:v=>[v,()=>{}],useEffect:()=>{},useCallback:f=>f,useSyncExternalStore:(_subscribe,snapshot,serverSnapshot)=>server?serverSnapshot():snapshot()},'next/link':{default:'a'},'react/jsx-runtime':{jsx,jsxs:jsx},'next-intl':{useLocale:()=>locale,useTimeZone:()=>'UTC',useTranslations:()=>key=>key},'@/i18n/format':{formatDate},'@/lib/time/local':localFormats,'@/components/Avatar':{default:'avatar'},'./ExampleMark':{default:'ExampleMark'},'@/components/Carousel':{default:'carousel'},'@/lib/nutrition/totals':totals};
  const timeExports={};vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/components/LocalTime.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports:timeExports,Intl:{DateTimeFormat:()=>({resolvedOptions:()=>({timeZone:deviceZone})})},require:name=>{assert.ok(deps[name],name);return deps[name];}});deps['@/components/LocalTime']=timeExports;const preview={};vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/components/social/PublicMealPreview.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports:preview,Date,require:name=>{assert.ok(deps[name],name);return deps[name];}});deps['./PublicMealPreview']=preview;
  vm.runInNewContext(code,{exports,Date,require:name=>{assert.ok(deps[name],name);return deps[name];}});
  return exports.default({initial:{cards:[{id:'public-meal',example,handle:'reader',eaten_at:'2026-12-09T12:34:00Z',visibility:'everyone',caption:'UNDRAWN CAPTION',items:[{name:'UNDRAWN NUTRITION',calories:987}],photos:[{url:'/p/public/photo/1080',width:1080,height:720}]}],next:'cursor'}});
@@ -32,4 +32,11 @@ test('server hydration snapshot avoids a misleading UTC time before the device z
  const time=nodes(render('en',{deviceZone:'Asia/Tokyo',server:true})).find(n=>n.type==='time');assert.equal(time.props.children,'—');
 });
 
-for(const locale of['en','ja'])test(locale+' current PM instruction omits the undrawn photo badge even on a registered example',()=>{const tree=render(locale,{example:true});assert.ok(nodes(tree).some(node=>node.type==='img'));assert.doesNotMatch(JSON.stringify(tree),/exampleMark|Example|bottom-3 left-3/);});
+// Round 49 draws one Example mark by the handle; the undrawn photo badge stays out.
+for(const locale of['en','ja'])test(locale+' an example meal shows the Round 49 mark by the handle and no photo badge; a real meal shows none',()=>{
+ const tree=render(locale,{example:true}),all=nodes(tree);
+ assert.ok(all.some(node=>node.type==='img'));
+ assert.equal(all.filter(node=>node.type==='ExampleMark').length,1);
+ assert.doesNotMatch(JSON.stringify(tree),/bottom-3 left-3/);
+ assert.equal(nodes(render(locale,{example:false})).some(node=>node.type==='ExampleMark'),false);
+});

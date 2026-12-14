@@ -10,7 +10,7 @@ export async function POST(request:Request){
  const result=body.action==='request'
   ?await db.rpc('request_social_follow',{p_handle:handle})
   :await db.rpc('act_social_follow',{p_handle:handle,p_action:body.action});
- if(result.error)return fail(result.error.code==='22023'?400:result.error.code==='P0002'?404:503);
+ if(result.error)return fail(result.error.code==='22023'?400:result.error.code==='P0002'?404:result.error.code==='42501'?403:503);
  if(result.data===false)return fail(404);
  return Response.json({result:result.data},{headers:{'Cache-Control':'private, no-store'}});
 }

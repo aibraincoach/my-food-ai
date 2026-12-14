@@ -85,7 +85,7 @@ export interface FeedPost {
 
 // Card rendering does not need an owner's discovery timestamp. Shared cards
 // carry only their explicit projection and never enter the owner feed cache.
-export type FeedCardPost = Omit<FeedPost,'created_at'> & {created_at?:string;sharedAvatarUrl?:string|null};
+export type FeedCardPost = Omit<FeedPost,'created_at'> & {created_at?:string;sharedAvatarUrl?:string|null;example?:boolean};
 export type CardNutritionItem = FeedItem & {source_ref?:unknown;resolution?:unknown;micronutrients:import('@/lib/nutrition/totals').StoredNutrient[]};
 export function toFeedItems(items:readonly CardNutritionItem[]):FeedItem[]{
  return items.map(item=>({
