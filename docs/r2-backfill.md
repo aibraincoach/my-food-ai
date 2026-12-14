@@ -168,14 +168,17 @@ an inspector scan; a stale row cannot be selected because listing joins existing
 storage objects.
 
 Immediately before 0161, verify 0137a is applied and its versioned writers are live.
-Count unpublished legacy reservations created within three hours OR with any
-storage object under their prefix. Proceed only at 0; otherwise wait for expiry
-and cleanup and count again. These are the retry paths that still need UPDATE.
-An older reservation with no object does not block; leave that row untouched:
+Count usable unpublished legacy reservations (no cleanup job, or a queued job
+not yet due) that were created within three hours OR have a storage object under
+their prefix. Proceed only at 0. Expired job-backed drafts and old empty
+reservations do not block; leave their rows untouched. A usable no-job draft
+with objects blocks the apply and must be reported:
 
 ```sql
 select count(*) from public.post_upload_drafts d
+left join public.jobs j on j.id=d.cleanup_job_id
 where not d.published and d.upload_generation is null
+and (d.cleanup_job_id is null or (j.status='queued' and j.run_after>now()))
 and (d.created_at>now()-interval '3 hours' or exists(
  select 1 from storage.objects o where o.bucket_id='media'
  and split_part(o.name,'/',1)||'/'||split_part(o.name,'/',2)=d.user_id::text||'/'||d.id::text));
@@ -193,3 +196,8 @@ restore-primary order above.
 
 Only integrity refusals consume staging retry attempts. Timeouts, aborts and
 R2/Supabase unavailability stop the sweep without incrementing attempts.
+
+Existing expired reservations cannot obtain fresh upload URLs: reserve_post_upload
+(0023_photo_publication.sql:46) refuses an existing draft older than one hour.
+reserveUpload (upload-draft.ts:99) throws on that RPC refusal before calling
+signShotUploads. Existing capabilities expire before the three-hour cleanup.
