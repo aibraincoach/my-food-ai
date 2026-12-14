@@ -41,3 +41,15 @@ test('person reads say which accounts are examples',()=>{
  sql+='reset role;';
  run(sql);
 });
+
+test('registering an account as an example removes its follows, accepted and pending, and nobody else\'s', () => {
+ const person = randomUUID(), follower = randomUUID(), requester = randomUUID(), other = randomUUID();
+ let sql = `insert into auth.users(id)values('${person}'),('${follower}'),('${requester}'),('${other}');`+
+  `insert into public.profiles(id,handle)values('${person}','late49_${person.slice(0,8)}'),('${follower}','late49_${follower.slice(0,8)}'),('${requester}','late49_${requester.slice(0,8)}'),('${other}','late49_${other.slice(0,8)}');`+
+  `insert into public.follows(follower_id,followee_id,status)values('${follower}','${person}','accepted'),('${requester}','${person}','pending'),('${follower}','${other}','accepted');`;
+ sql += check(`(select count(*) from public.follows where followee_id='${person}')=2`, 'Control: both follows exist before registration');
+ sql += `insert into public.official_example_accounts(user_id,enabled)values('${person}',false);`;
+ sql += check(`not exists(select 1 from public.follows where followee_id='${person}')`, 'A follow of the new example account survived');
+ sql += check(`exists(select 1 from public.follows where follower_id='${follower}' and followee_id='${other}')`, 'An unrelated follow was removed');
+ run(sql);
+});
