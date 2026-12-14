@@ -46,7 +46,9 @@ export async function GET(request: NextRequest) {
       }
     }
   } catch {
-    // Pending attribution remains available to the existing auth flow.
+    // Pending attribution remains available to the existing auth flow. A fixed
+    // line only: the error may carry the target or the session.
+    console.error('Share attribution landing failed.');
   } finally {
     budget?.dispose();
     // Always, so cookies a getUser() refresh set reach the redirect.

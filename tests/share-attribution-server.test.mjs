@@ -3,7 +3,7 @@ import * as navigation from '../src/lib/sharing/attribution-navigation.ts';
 import * as confirmedAccount from '../src/lib/auth/confirmed-account.ts';
 import*as core from'../src/lib/sharing/attribution.ts';import*as cancellation from'../src/lib/cancellation.ts';
 const viewer='15580000-0000-4000-8000-000000000001',other='15580000-0000-4000-8000-000000000002',secret='AbCdEfGhJkMnPqRsTuVwXy',hash='a'.repeat(64);
-const compiled=new Map();function load(file,deps){const exports={};let code=compiled.get(file);if(!code){code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;compiled.set(file,code);}vm.runInNewContext(code,{exports,process:{env:{}},crypto:globalThis.crypto,TextEncoder,btoa,URL,Response,require:n=>{assert.ok(n in deps,'Unexpected dependency '+n);return deps[n]}});return exports;}
+const compiled=new Map();function load(file,deps){const exports={};let code=compiled.get(file);if(!code){code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;compiled.set(file,code);}vm.runInNewContext(code,{exports,process:{env:{}},console:{error:(...args)=>console.error(...args)},crypto:globalThis.crypto,TextEncoder,btoa,URL,Response,require:n=>{assert.ok(n in deps,'Unexpected dependency '+n);return deps[n]}});return exports;}
 function landing(attribution=core){
  return load('src/lib/sharing/attribution-landing.ts',{
   'next/server':{NextResponse},'./attribution-navigation':navigation,'./attribution':attribution,
@@ -163,4 +163,11 @@ test('sec-fetch-site none without sec-fetch-user (address bar, bookmark) is stil
  const response=await landing().attributionLanding(new NextRequest(tagged,{headers}));
  assert.equal(response.status,307);
  assert.equal(response.headers.get('location'),nodeUrl);
+});
+test('a failed landing capture logs one fixed line, never the error (Perplexity b3a3e11b)',async()=>{
+ const real=console.error,lines=[];console.error=(...args)=>{lines.push(args);};
+ try{
+  const calls=[],applied=[];await hop(nodeLanding({calls,applied,getUser:async()=>{throw Error('network https://secret.example/s/abc');}}));
+ }finally{console.error=real;}
+ assert.deepEqual(lines,[['Share attribution landing failed.']]);
 });
