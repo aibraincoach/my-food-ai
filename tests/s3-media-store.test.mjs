@@ -131,3 +131,16 @@ test('S3 refuses header-shaped or invalid cacheControl before transport', async(
   let calls=0;const store=createS3MediaStore(config,user,{async handle(){calls++;return response();}});
   try{for(const cacheControl of ['max-age=10','-1','1.5','Infinity','9007199254740992'])assert.equal((await store.put('alice/p/a',new Uint8Array([1]),{contentType:'image/jpeg',upsert:false,cacheControl})).error.kind,'failed');assert.equal(calls,0);}finally{store.close();}
 });
+
+test('object existence and bucket health use HEAD without downloading image bytes',async()=>{
+ const requests=[],store=createS3MediaStore(config,{kind:'service'},{async handle(request){requests.push(request);return response('',200,{'content-length':'3'});}});
+ try{
+  assert.equal((await store.head('alice/p/0.jpg')).data.bytes,3);
+  assert.equal((await store.probe()).error,null);
+  assert.deepEqual(requests.map(r=>r.method),['HEAD','HEAD']);
+ }finally{store.close();}
+});
+test('HEAD keeps a missing object distinct from rejected bucket credentials',async()=>{
+ const store=createS3MediaStore(config,{kind:'service'},{async handle(request){return xmlError(request.path.endsWith('.jpg')?'NoSuchKey':'AccessDenied',request.path.endsWith('.jpg')?404:403);}});
+ try{assert.equal((await store.head('alice/p/0.jpg')).error.kind,'missing');assert.equal((await store.probe()).error.kind,'denied');}finally{store.close();}
+});

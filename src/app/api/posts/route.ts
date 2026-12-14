@@ -83,8 +83,7 @@ export async function PUT(request: Request) {
   } catch (error) {
     const expired = error instanceof Error && error.name === "UploadExpiredError";
     // #1486: the R2 copy failed before publication; the draft is kept and a retry reconciles.
-    if (isDualMediaWriteFailure(error)) return NextResponse.json({ message_code: "route_e1c684489cf3" }, { status: 503 });
-    return NextResponse.json({  message_code: expired ? "uploadExpired" : "route_e1c684489cf3" }, { status: expired ? 410 : 409 });
+    return NextResponse.json({  message_code: expired ? "uploadExpired" : "route_e1c684489cf3" }, { status: isDualMediaWriteFailure(error) ? 503 : expired ? 410 : 409 });
   }
 }
 

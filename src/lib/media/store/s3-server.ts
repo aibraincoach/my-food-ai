@@ -1,11 +1,13 @@
 import 'server-only';
 import {abortSignals} from '@/lib/cancellation';
-import {S3Client, GetObjectCommand, PutObjectCommand, CopyObjectCommand, DeleteObjectsCommand, ListObjectsV2Command, type S3ClientConfig} from '@aws-sdk/client-s3';
+import {S3Client, HeadBucketCommand, HeadObjectCommand, GetObjectCommand, PutObjectCommand, CopyObjectCommand, DeleteObjectsCommand, ListObjectsV2Command, type S3ClientConfig} from '@aws-sdk/client-s3';
 import {getSignedUrl} from '@aws-sdk/s3-request-presigner';
-import {MediaFailure, mediaPathAllowed, validMediaCacheControl, validMediaLifetime, MAX_MEDIA_REMOVE_BATCH, type MediaPrincipal, type MediaStore, type MediaEntry} from './types';
+import {MediaFailure, mediaPathAllowed, validMediaCacheControl, validMediaLifetime, MAX_MEDIA_REMOVE_BATCH, type MediaPrincipal, type MediaStore, type MediaResult, type MediaEntry} from './types';
 import {mediaTransferDeadlineMs} from '../photo-limits';
 import {boundedMediaResponse} from './bounded-response';
 import {encodeMediaCursor,decodeMediaCursor} from './cursor';
+
+export type S3MediaStore=MediaStore&{close():void;head(path:string,options?:{signal?:AbortSignal}):Promise<MediaResult<{bytes:number}>>;probe():Promise<MediaResult<{ok:true}>>};
 
 export type S3MediaConfig = {
   mode: 'r2' | 'local'; endpoint: string; bucket: string;
@@ -26,7 +28,7 @@ export function s3MediaFailure(cause: unknown, operation: 'get' | 'put-create' |
 
 // Explicit config only: no environment, metadata credential chain or public
 // bucket endpoint. This factory is never imported by the browser adapter.
-export function createS3MediaStore(config: S3MediaConfig, principal: MediaPrincipal, transport?: S3ClientConfig['requestHandler']): MediaStore & {close():void} {
+export function createS3MediaStore(config: S3MediaConfig, principal: MediaPrincipal, transport?: S3ClientConfig['requestHandler']): S3MediaStore {
   config = Object.freeze({...config,credentials:Object.freeze({...config.credentials})});
   const endpoint = new URL(config.endpoint);
   if (endpoint.username || endpoint.password || endpoint.search || endpoint.hash || endpoint.pathname !== '/') throw Error('Invalid S3 endpoint');
@@ -43,9 +45,22 @@ export function createS3MediaStore(config: S3MediaConfig, principal: MediaPrinci
     requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED',
     requestHandler: transport ?? {connectionTimeout: 5000, requestTimeout: 120000, throwOnRequestTimeout: true}});
   const deadline = (signal?:AbortSignal, ms=15000) => signal ? abortSignals.any([signal,abortSignals.timeout(ms)]) : abortSignals.timeout(ms);
-  const store: MediaStore & {close():void} = {
+  const store:S3MediaStore = {
     principal: identity,
     close() {client.destroy();},
+    async probe(){
+      if(identity.kind!=='service')return denied();
+      try{await client.send(new HeadBucketCommand({Bucket:config.bucket}),{abortSignal:deadline(undefined,5000)});return {data:{ok:true},error:null};}
+      catch(error){return {data:null,error:s3MediaFailure(error)};}
+    },
+    async head(path,options){
+      if(!allowed(path))return denied();
+      try{
+        const result=await client.send(new HeadObjectCommand({Bucket:config.bucket,Key:path}),{abortSignal:deadline(options?.signal,8000)});
+        if(!Number.isSafeInteger(result.ContentLength)||result.ContentLength!<0)return failed('Invalid S3 metadata size');
+        return {data:{bytes:result.ContentLength!},error:null};
+      }catch(error){return {data:null,error:s3MediaFailure(error)};}
+    },
     async get(path, {maxBytes,signal}) {
       if (!allowed(path)) return denied();
       if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) return failed('Invalid media byte bound');

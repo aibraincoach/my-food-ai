@@ -5,14 +5,14 @@ import {userMediaStore} from './supabase';
 import {serviceMediaStore,streamingUserMediaStore} from './supabase-server';
 import {DualMediaWriteFailure,isDualMediaWriteFailure} from './dual-write';
 import {validateMediaModes} from './read-mode';
-import type {S3MediaConfig} from './s3-server';
+import type {S3MediaConfig,S3MediaStore} from './s3-server';
 
 export function mediaDualWriteEnabled():boolean {
   return validateMediaModes(process.env.MEDIA_READ_MODE,process.env.MEDIA_WRITE_MODE).writeMode!=='supabase';
 }
-let mirror:Promise<MediaStore>|undefined;
+let mirror:Promise<S3MediaStore>|undefined;
 let mirrorConfig:string|undefined;
-export async function configuredR2MediaStore(principal:MediaPrincipal={kind:'service'}):Promise<MediaStore> {
+export async function configuredR2MediaStore(principal:MediaPrincipal={kind:'service'}):Promise<S3MediaStore> {
   const account=process.env.R2_ACCOUNT_ID,bucket=process.env.R2_BUCKET,accessKeyId=process.env.R2_ACCESS_KEY_ID,secretAccessKey=process.env.R2_SECRET_ACCESS_KEY;
   if(!account||!/^[a-f0-9]{32}$/.test(account)||!bucket||!accessKeyId||!secretAccessKey)throw Error('Dual media configuration is incomplete');
   const endpoint=process.env.R2_ENDPOINT?.trim()||`https://${account}.r2.cloudflarestorage.com`;
@@ -73,8 +73,8 @@ export async function mirrorPrimaryCopy(client:SupabaseClient,path:string,read_o
   const primary=serviceMediaStore(client);
   if(process.env.MEDIA_WRITE_MODE==='r2-only'){
     // Published/retried paths already live on R2; only a new browser stage needs primary bytes.
-    const existing=await (await configuredR2MediaStore()).download(path,read_options);
-    if(!existing.error)return;
+    const existing=await (await configuredR2MediaStore()).head(path,{signal:read_options.signal});
+    if(!existing.error){if(existing.data.bytes<1||existing.data.bytes>read_options.maxBytes)throw new DualMediaWriteFailure('mirror','metadata',Error('Invalid mirror size'));return;}
     if(existing.error.kind!=='missing')throw new DualMediaWriteFailure('mirror','read',existing.error);
   }
   const read=await primary.download(path,read_options);
