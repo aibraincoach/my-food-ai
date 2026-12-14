@@ -8,12 +8,13 @@ import {createClient} from '@supabase/supabase-js';
 import {createAdminClient} from '../../src/lib/supabase/admin.ts';
 import {reserveUpload,publishUpload} from '../../src/lib/posts/upload-draft.ts';
 import {configuredR2MediaStore} from '../../src/lib/media/store/write-server.ts';
+import cleanupMedia from '../../src/lib/worker/jobs/media_cleanup.ts';
 import {serviceMediaStore} from '../../src/lib/media/store/supabase-server.ts';
 
 test('reserve, upload and publish copies real draft bytes to R2 and retires Supabase staging',{skip:process.env.TEST_R2_FLOW!=='1'},async()=>{
  assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');
  assert.ok(['localhost','127.0.0.1','[::1]'].includes(new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname));
- const prior=process.env.MEDIA_WRITE_MODE;process.env.MEDIA_WRITE_MODE='r2-only';
+ const prior=process.env.MEDIA_WRITE_MODE,priorRead=process.env.MEDIA_READ_MODE;process.env.MEDIA_WRITE_MODE='r2-only';process.env.MEDIA_READ_MODE='r2';
  const admin=createAdminClient(),owner=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
  const auth=await owner.auth.signInWithPassword({email:process.env.TEST_USER_EMAIL,password:process.env.TEST_USER_PASSWORD});
  assert.equal(auth.error,null);const user=auth.data.user.id,id=randomUUID();let paths=[],r2;
@@ -39,9 +40,18 @@ test('reserve, upload and publish copies real draft bytes to R2 and retires Supa
    assert.equal((await serviceMediaStore(admin).download(path)).error?.kind,'missing','Supabase staging is deleted before success');
   }
   assert.equal(await publishUpload(admin,user,id,'en'),id,'a published retry succeeds after staging deletion');
+  const derivatives=[paths[0].replace('.jpg','.sharp-v2-320.webp'),`${user}/${id}/cards/${randomUUID()}/card.png`,`${user}/${id}/masks/${randomUUID()}/0.png`];
+  for(const path of derivatives){paths.push(path);assert.equal((await r2.put(path,bytes,{contentType:'image/jpeg',upsert:false})).error,null);}
+  assert.equal((await owner.rpc('delete_post',{p_post_id:id,p_paths:[]})).error,null);
+  assert.equal((await admin.from('posts').update({deleted_at:new Date(Date.now()-31*86400000).toISOString()}).eq('id',id)).error,null);
+  assert.equal((await admin.rpc('purge_deleted_posts')).error,null);
+  const job=await admin.from('jobs').select('*').eq('kind','media_cleanup').eq('payload->>deleted_post_id',id).single();assert.equal(job.error,null);
+  await cleanupMedia(admin,job.data);
+  const gone=await r2.list(`${user}/${id}`,{limit:10});assert.equal(gone.error,null);assert.deepEqual(gone.data.entries,[],'purged meal cleanup discovers and removes R2-only originals, widths, cards and masks');
+  assert.equal((await admin.from('jobs').delete().eq('id',job.data.id)).error,null);
  }finally{
   if(paths.length){await serviceMediaStore(admin).remove(paths);if(r2){assert.equal((await r2.remove(paths)).error,null);const left=await r2.list(`${user}/${id}`,{limit:10});assert.equal(left.error,null);assert.deepEqual(left.data.entries,[]);console.log(JSON.stringify({bucket:process.env.R2_BUCKET,testOnlyPrefix:user+'/',randomPostPrefix:user+'/'+id+'/',remainingAfterCleanup:0}));}}
   await admin.from('posts').delete().eq('id',id);await admin.from('post_upload_drafts').delete().eq('id',id).eq('user_id',user);
-  await owner.auth.signOut();if(prior===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=prior;
+  await owner.auth.signOut();if(prior===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=prior;if(priorRead===undefined)delete process.env.MEDIA_READ_MODE;else process.env.MEDIA_READ_MODE=priorRead;
  }
 });

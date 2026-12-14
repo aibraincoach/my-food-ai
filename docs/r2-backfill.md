@@ -60,4 +60,10 @@ wrapper, `withR2Reads` (src/lib/media/store/read-server.ts), under the
 caller's own principal. There is no Supabase fallback: a missing R2 object is
 an error. So `r2` is set only after the backfill has copied and verified every
 inventoried path. Write-path reads of a fresh upload (photo loader, attach
-photo, label read) stay on Supabase until writes leave it (plan step 7).
+photo, label read) use the browser's staging objects until publication. After
+backfill and the read switch, set `MEDIA_WRITE_MODE=r2-only`. Worker originals,
+variants, cards, masks and avatars then use R2. Publish/attach/food requests keep
+staging until their publication RPC commits, then delete it in that request.
+Retries reconcile existing immutable R2 copies. Cleanup lists R2 and Supabase
+sequentially and removes from both. R2-only writes with Supabase reads are
+refused; `/api/health` reports the invalid media configuration with HTTP 503.

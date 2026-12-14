@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import {validateMediaModes} from '../src/lib/media/store/read-mode.ts';
 import * as dualWrites from '../src/lib/media/store/dual-write.ts';
 import {DualMediaWriteFailure,isDualMediaWriteFailure} from '../src/lib/media/store/dual-write.ts';
 const source=ts.transpileModule(readFileSync(new URL('../src/lib/media/store/write-server.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 function factory(env={},failCreationOnce=false,mirrorStore={}){const calls=[],primary={principal:{kind:'service'}},user={principal:{kind:'user',userId:'alice'}},exports={};vm.runInNewContext(source,{exports,process:{env},URL,Error,Uint8Array,ArrayBuffer,Blob,require(name){
- if(name==='server-only')return{};if(name==='node:crypto')return nodeCrypto;
+ if(name==='server-only')return{};if(name==='./read-mode')return{validateMediaModes};if(name==='node:crypto')return nodeCrypto;
  if(name==='./supabase')return{userMediaStore:()=>user};
  if(name==='./supabase-server')return{serviceMediaStore:()=>primary,streamingUserMediaStore:(_client,id,context)=>{calls.push(['session',id,context.headers.Authorization]);return user;}};
  if(name==='./dual-write')return{...dualWrites,DualMediaWriteFailure,isDualMediaWriteFailure,dualWriteMediaStore:(p,m)=>{calls.push(['dual',p.principal.kind,m.principal.kind]);return{...p,dual:true};}};
