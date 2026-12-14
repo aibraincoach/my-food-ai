@@ -278,3 +278,9 @@ planner accepts certification if its bytes/type still match and only the cache
 header is absent. After copying, report all paths whose journal contains a failed
 entry followed by a `cache-control-differs` certification; do not silently erase
 the earlier failure.
+
+A non-empty disposal journal requires explicit `--resume`, including for dry-run.
+The dry-run byte total includes only currently present, admitted objects; deferred
+and already absent paths do not inflate it. A final health check runs after the
+last chunk. Deferrals may require a later approved follow-up after the24h age floor
+or active job clears, using the same manifest and `--resume` with fresh guards.
