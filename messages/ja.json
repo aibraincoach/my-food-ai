@@ -1698,6 +1698,8 @@
     "lastMealYesterday": "昨日食べました",
     "lastMealDays": "{days}日前に食べました",
     "followDoneCount": "完了 · {count}人をフォロー中",
+    "followingEmptyTitle": "人をフォローすると、その人の食事がここに表示されます",
+    "followingEmptyBody": "フォロワーまたは全員に公開された食事が、このフィードに表示されます。",
     "caughtUpTitle": "すべて見ました",
     "caughtUpBody": "フォロー中の人の最新の食事はすべて見ました。",
     "morePublicMeals": "ほかの公開された食事",

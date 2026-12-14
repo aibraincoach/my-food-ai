@@ -1698,6 +1698,8 @@
     "lastMealYesterday": "Last meal yesterday",
     "lastMealDays": "Last meal {days} days ago",
     "followDoneCount": "Done · {count} followed",
+    "followingEmptyTitle": "Follow people to see their meals here",
+    "followingEmptyBody": "Meals your followed people share with followers or everyone show up in this feed.",
     "caughtUpTitle": "You’re all caught up",
     "caughtUpBody": "You’ve seen the latest meals from people you follow.",
     "morePublicMeals": "More public meals",

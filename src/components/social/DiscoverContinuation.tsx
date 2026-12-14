@@ -32,7 +32,7 @@ export default function DiscoverContinuation({initial,next:initialNext,caughtUp}
    const response=await fetch('/api/social/discover'+(cursor?'?before='+encodeURIComponent(cursor):''),{signal:controller.signal});
    if(!response.ok)throw Error();
    const result=await response.json() as {cards:DiscoverCard[];next:string|null};
-   if(!controller.signal.aborted){setCards(old=>[...old,...result.cards.filter(card=>!old.some(existing=>existing.id===card.id))]);setNext(result.next);}
+   if(!controller.signal.aborted){setCards(old=>[...old,...result.cards.filter(card=>!old.some(existing=>existing.id===card.id))]);setNext(result.cards.length?result.next:null);}
   }catch{if(!controller.signal.aborted)setFailed(true);}
   finally{if(request.current===controller){request.current=null;setLoading(false);}}
  };
@@ -49,7 +49,8 @@ export default function DiscoverContinuation({initial,next:initialNext,caughtUp}
    const response=await fetch('/api/social/follow',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'request',handle})});
    if(!response.ok)throw Error();
    const data=await response.json() as {result?:string};
-   setFollows(old=>({...old,[handle]:data.result==='accepted'?'accepted':'pending'}));
+   if(data.result!=='accepted'&&data.result!=='pending')throw Error();
+   setFollows(old=>({...old,[handle]:data.result as 'accepted'|'pending'}));
   }catch{setFollowFailure(count=>count+1);}
   finally{followInflight.current=false;setPendingFollow(null);}
  };

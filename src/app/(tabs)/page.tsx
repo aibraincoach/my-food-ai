@@ -161,9 +161,11 @@ async function HomeToday(){
  return <DesktopToday zone={known ? zone : undefined} initial={initial} placeholder={!initial} />;
 }
 
+// The bell and Home's continuation share one request-scoped connections read.
+const homeConnections=cache(async()=>{const{db}=await homeReader();return Promise.resolve().then(()=>db.rpc('social_connections')).catch(()=>null);});
 async function HomeBell(){
- await connection();const{db,user}=await homeReader();if(!user)return null;
- const result=await Promise.resolve().then(()=>db.rpc('social_connections')).catch(()=>null);
+ await connection();const{user}=await homeReader();if(!user)return null;
+ const result=await homeConnections();
  if(!result||result.error){const t=await getTranslations('social');return <Link href="/notifications" role="status" className="min-h-tap max-w-[160px] text-meta text-muted">{t('loadFailed')}</Link>;}
  return <NotificationBell count={(result.data??[]).filter((r:{direction:string;status:string})=>r.direction==='incoming'&&r.status==='pending').length}/>;
 }
@@ -173,16 +175,20 @@ const homeFollowingRead=cache(async()=>{
  return readSocialCards(db,{limit:21});
 });
 async function HomeFollowing(){
- await connection();const rows=await homeFollowingRead(),cards=rows.slice(0,20),last=cards.at(-1),more=rows.length>20;
- // Round 40: the first public page is read with Home only when the followed
- // meals end here; otherwise the client reads it after the last followed page.
- const discover=more?{cards:undefined,next:null}:await homeDiscoverRead();
- return <SocialFeed key={JSON.stringify(cards)} initial={cards} next={more&&last?encodeFeedCursor({id:last.id,eaten_at:last.eaten_at}):null}
-  continuation={<DiscoverContinuation key={JSON.stringify(discover.cards?.map(card=>card.id)??String(discover.cards))} initial={discover.cards} next={discover.next} caughtUp={cards.length>0}/>}/>;
+ await connection();const{db}=await homeReader();
+ const [rows,joined,connections]=await Promise.all([homeFollowingRead(),db.rpc('joined_uid').then(r=>!r.error&&typeof r.data==='string',()=>false),homeConnections()]);
+ const cards=rows.slice(0,20),last=cards.at(-1),more=rows.length>20,next=more&&last?encodeFeedCursor({id:last.id,eaten_at:last.eaten_at}):null;
+ // Round 40 is drawn for joined people; anyone else keeps the Following empty state.
+ if(!joined)return <SocialFeed key={JSON.stringify(cards)} initial={cards} next={next}/>;
+ const followsAnyone=(connections?.data??[]).some((r:{direction:string;status:string})=>r.direction==='outgoing'&&r.status==='accepted');
+ // The first public page is read with Home only when the followed meals end
+ // here; otherwise the client reads it after the last followed page.
+ const discover=more?{cards:undefined,next:null}:await homeDiscoverRead(db);
+ return <SocialFeed key={JSON.stringify(cards)} initial={cards} next={next}
+  continuation={<DiscoverContinuation key={JSON.stringify(discover.cards?.map(card=>card.id)??String(discover.cards))} initial={discover.cards} next={discover.next} caughtUp={followsAnyone}/>}/>;
 }
-async function homeDiscoverRead():Promise<{cards:DiscoverCard[]|null;next:string|null}>{
- const{db,user}=await homeReader();if(!user)return{cards:[],next:null};
- try{return await readDiscoverCards(db);}catch{return{cards:null,next:null};}
+async function homeDiscoverRead(db:Awaited<ReturnType<typeof homeReader>>['db']):Promise<{cards:DiscoverCard[]|null;next:string|null}>{
+ try{return await readDiscoverCards(db);}catch(error){console.error('home discover read failed',error instanceof Error?error.message:'unknown');return{cards:null,next:null};}
 }
 async function HomeDefaultFeed(){
  await connection();let rows;

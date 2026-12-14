@@ -73,3 +73,13 @@ test('Follow turns to Requested for every card by that person, or back with a wr
  const toast=nodes(after).find(n=>n.type===UndoToast);
  assert.equal(toast.props.text,'social.followSendFailed');assert.equal(toast.props.tone,'error');
 });
+
+test('an unexpected follow result is a failure, not Requested', async () => {
+ const odd=mount({initial:[card('a','sora.eats')],next:null,caughtUp:true},async()=>({ok:true,json:async()=>({result:'blocked'})}));
+ nodes(odd()).find(n=>n.type===ActionButton).props.onClick();
+ await new Promise(resolve=>setImmediate(resolve));
+ const after=odd();
+ assert.equal(nodes(after).find(n=>n.type===ActionButton).props.children,'social.actions.request');
+ assert.equal(nodes(after).find(n=>n.type===UndoToast).props.text,'social.followSendFailed');
+
+});

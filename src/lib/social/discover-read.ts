@@ -12,7 +12,7 @@ const PAGE=20;
 export async function readDiscoverCards(db:SupabaseClient,before?:string):Promise<{cards:DiscoverCard[];next:string|null}>{
  const cursor=before?parseFeedCursor(before):null;
  const {data,error}=await db.rpc('read_discover_meals',{p_before_eaten:cursor?.eaten_at??null,p_before_id:cursor?.id??null,p_limit:PAGE+1});
- if(error)throw new Error('Discover meals could not be read.');
+ if(error)throw Object.assign(new Error('Discover meals could not be read.'),{code:error.code});
  if(!Array.isArray(data)||data.length>PAGE+1)throw new Error('Invalid discover response');
  const rows=(data as DiscoverCard[]).map(card=>{
   if(card.visibility!=='everyone'||card.example===true||(card.follow_state!=='none'&&card.follow_state!=='pending'))throw new Error('Invalid discover response');

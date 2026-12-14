@@ -38,7 +38,7 @@ function load(path,{user=actor,owner=actor,cardRows=[],profileSecret=secret,prof
   if(name==='@/lib/social/read')return{
    readProfileCards:async(client,author,before)=>{const parsed=before?cursor.parseFeedCursor(before):null;return (await client.rpc('read_profile_cards',{p_author_handle:author,p_before_eaten:parsed?.eaten_at??null,p_before_id:parsed?.id??null,p_limit:21})).data;},
    readSocialCards:async(client,options={})=>{const parsed=options.before?cursor.parseFeedCursor(options.before):null;const result=await client.rpc('read_social_cards',{p_post_id:options.postId??null,p_before_eaten:parsed?.eaten_at??null,p_before_id:parsed?.id??null,p_limit:options.limit??20,...(options.authorHandle?{p_author_handle:options.authorHandle}:{})});return result.data;}};
-  if(name==='@/lib/social/discover-read')return{readDiscoverCards:async(client,before)=>{const parsed=before?cursor.parseFeedCursor(before):null;await client.rpc('read_discover_meals',{p_before_eaten:parsed?.eaten_at??null,p_before_id:parsed?.id??null,p_limit:21});return{cards:[],next:null};}};
+  if(name==='@/lib/social/discover-read')return{readDiscoverCards:async(client,before)=>{if(globalThis.discoverRefusal)throw Object.assign(new Error('refused'),{code:globalThis.discoverRefusal});const parsed=before?cursor.parseFeedCursor(before):null;await client.rpc('read_discover_meals',{p_before_eaten:parsed?.eaten_at??null,p_before_id:parsed?.id??null,p_limit:21});return{cards:[],next:null};}};
   throw Error('Unexpected route dependency '+name);
  }});return{api:exports,calls};
 }
@@ -210,4 +210,13 @@ test('Discover pages only for a joined viewer, refuses a malformed cursor before
  assert.equal(result.headers.get('cache-control'),'private, no-store');
  assert.deepEqual(h.calls.rpc.map(call=>call.name),['read_discover_meals']);
  assert.equal(h.calls.rpc[0].args.p_before_id,post);assert.equal(h.calls.rpc[0].args.p_limit,21);
+});
+
+test('a signed-in viewer without a handle is refused with 403, not shown an outage',async()=>{
+ globalThis.discoverRefusal='42501';
+ try{const h=load('src/app/api/social/discover/route.ts');assert.equal((await h.api.GET(request('/api/social/discover'))).status,403);}
+ finally{delete globalThis.discoverRefusal;}
+ globalThis.discoverRefusal='XX000';
+ try{const h=load('src/app/api/social/discover/route.ts');assert.equal((await h.api.GET(request('/api/social/discover'))).status,503);}
+ finally{delete globalThis.discoverRefusal;}
 });
