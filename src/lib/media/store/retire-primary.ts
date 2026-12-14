@@ -78,3 +78,8 @@ export async function sweepR2PrimaryBatch(paths:readonly string[],deps:Parameter
  }
  return total;
 }
+
+export function retirementSizeClass(size:string|null):'eligible'|'unknown-size'|'unsupported-size' {
+ if(size===null||!/^\d+$/.test(size)||!Number.isSafeInteger(Number(size)))return 'unknown-size';
+ return Number(size)<1||Number(size)>20*1024*1024?'unsupported-size':'eligible';
+}

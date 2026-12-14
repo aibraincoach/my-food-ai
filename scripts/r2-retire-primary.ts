@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,mkdirSync,openSync,writeSync,fsyncSync,closeSync,writeFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {createAdminClient} from '../src/lib/supabase/admin';
-import {retireR2PrimaryBatch,type RetirementRecord} from '../src/lib/media/store/retire-primary';
+import {retireR2PrimaryBatch,retirementSizeClass,type RetirementRecord} from '../src/lib/media/store/retire-primary';
 import {primaryRetirementStores} from '../src/lib/media/store/retire-primary-server';
 import {psqlRead} from './lib/psql-read.mjs';
 import {planInventory} from './r2-inventory.mjs';
@@ -21,15 +21,18 @@ const snapshot=JSON.parse(psqlRead(readFileSync(new URL('./r2-inventory.sql',imp
 planInventory(snapshot); // Refuse an incomplete inventory before any mutation.
 const paths=snapshot.objects.map((row:{path:string})=>row.path),db=createAdminClient(),stores=await primaryRetirementStores(db);
 mkdirSync(journalDir,{recursive:true,mode:0o700});
-const dry={mode:'dry-run',objects:paths.length,protectedLiveUploads:0,uncertified:0,eligible:0,knownBytes:0,unknownSize:0};
+const dry={mode:'dry-run',objects:paths.length,protectedLiveUploads:0,uncertified:0,eligible:0,knownBytes:0,unknownSize:0,unsupportedSize:0};
 const eligible:string[]=[],uncertified:string[]=[];
 for(let i=0;i<paths.length;i+=25){
  const rows=await stores.inspect(paths.slice(i,i+25));
  for(const row of rows){
   if(row.protected){dry.protectedLiveUploads++;continue;}
+  const admission=retirementSizeClass(row.size);
+  if(admission==='unknown-size'){dry.unknownSize++;continue;}
+  if(admission==='unsupported-size'){dry.unsupportedSize++;continue;}
   if(!await stores.certificate(row.path)){dry.uncertified++;uncertified.push(row.path);continue;}
   eligible.push(row.path);dry.eligible++;
-  if(row.size!==null&&/^\d+$/.test(row.size)&&Number.isSafeInteger(Number(row.size)))dry.knownBytes+=Number(row.size);else dry.unknownSize++;
+  dry.knownBytes+=Number(row.size);
  }
 }
 writeFileSync(join(journalDir,'dry-run.json'),JSON.stringify(dry,null,1)+'\n',{mode:0o600});

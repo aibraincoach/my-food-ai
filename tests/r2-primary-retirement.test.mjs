@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {retireR2PrimaryBatch,sweepR2PrimaryBatch} from '../src/lib/media/store/retire-primary.ts';
+import {retireR2PrimaryBatch,sweepR2PrimaryBatch,retirementSizeClass} from '../src/lib/media/store/retire-primary.ts';
 const path='owner/post/0.jpg',body=new TextEncoder().encode('photo');
 function fixture({referenced=true,protected:protect=false,r2='photo',certified=true}={}){
  const row={path,version:'v1',size:'5',mimetype:'image/jpeg',cacheControl:'no-cache',referenced,protected:protect};
@@ -44,4 +44,10 @@ test('an R2 outage stops the sweep without consuming attempts',async()=>{
  const f=fixture(),failures=[];f.deps.destination.get=async()=>({data:null,error:{kind:'failed',statusCode:'503'}});
  const result=await sweepR2PrimaryBatch([path],{...f.deps,failRetry:async(...args)=>failures.push(args)});
  assert.deepEqual(result,{removed:0,failed:0});assert.deepEqual(failures,[]);assert.equal(f.removes,0);
+});
+
+test('dry-run admission excludes unknown and unsupported sizes from eligible objects',()=>{
+ for(const size of [null,'unknown','1.5','9007199254740992'])assert.equal(retirementSizeClass(size),'unknown-size');
+ for(const size of ['0',String(21*1024*1024)])assert.equal(retirementSizeClass(size),'unsupported-size');
+ assert.equal(retirementSizeClass('5'),'eligible');
 });
