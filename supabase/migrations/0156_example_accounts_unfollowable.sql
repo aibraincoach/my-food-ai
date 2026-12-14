@@ -10,6 +10,20 @@ language sql stable security definer set search_path=public,pg_temp as $$
 $$;
 revoke all on function public.is_official_example_account(uuid) from public,anon,authenticated;
 
+-- Follows of an example account, accepted or still pending, are removed: those that exist now, and any of an
+-- account registered as an example later. A follow left behind would keep example meals in the Following feed
+-- and in follower counts, and the guard below would leave a pending request stuck.
+create function public.drop_example_follows() returns trigger
+language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+  delete from public.follows where followee_id=new.user_id;
+  return null;
+end $$;
+revoke all on function public.drop_example_follows() from public,anon,authenticated;
+create trigger example_drops_follows after insert or update of user_id on public.official_example_accounts
+  for each row execute function public.drop_example_follows();
+delete from public.follows f using public.official_example_accounts a where f.followee_id=a.user_id;
+
 -- Every follow write (the follow RPC, share attribution, any later path) passes here.
 create function public.guard_example_follow() returns trigger
 language plpgsql security definer set search_path=public,pg_temp as $$
