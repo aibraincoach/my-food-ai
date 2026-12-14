@@ -12,7 +12,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string;po
   const {id,position}=await params;if(!/^(0|[1-9][0-9]?)$/.test(position))return new Response(null,{status:404,headers:closed});
   const signal=abortSignals.any([request.signal,abortSignals.timeout(8000)]),db=await createClient(signal),{data:{user}}=await db.auth.getUser();if(!user)return new Response(null,{status:404,headers:closed});
   const admin=createAdminClient(signal),photo=await photoForAccess(admin,{kind:'viewer',postId:id,position:Number(position),db,actorId:user.id});if(!photo)return new Response(null,{status:404,headers:closed});
-  const bytes=await storedSharpPhoto(admin,photo.storage_path,1080,{apikey:process.env.SUPABASE_SECRET_KEY!,Authorization:'Bearer '+process.env.SUPABASE_SECRET_KEY!},signal,{kind:'service'},photoScreenIdentity(photo.screen),{defer:after,client:()=>createAdminClient()});
+  const bytes=await storedSharpPhoto(admin,photo.storage_path,1080,{apikey:process.env.SUPABASE_SECRET_KEY!,Authorization:'Bearer '+process.env.SUPABASE_SECRET_KEY!},signal,{kind:'service'},photoScreenIdentity(photo.screen),{defer:after,client:signal=>createAdminClient(signal)});
   const current=await photoForAccess(admin,{kind:'viewer',postId:id,position:Number(position),db,actorId:user.id});
   if(!current||current.storage_path!==photo.storage_path||!samePhotoScreen(photo.screen,current.screen))return new Response(null,{status:404,headers:closed});
   signal.throwIfAborted();

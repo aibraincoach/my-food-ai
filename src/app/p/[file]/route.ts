@@ -21,7 +21,7 @@ export async function GET(request: Request, context: {params: Promise<{file: str
     const signal=abortSignals.any([request.signal,abortSignals.timeout(6000)]);
     const admin = createAdminClient(signal);
     const photo=await photoForAccess(admin,{kind:'public',mediaId:media,secret});if(!photo)return fail(404);
-    const output=await storedSharpPhoto(admin,photo.storage_path,Number(width),{apikey:process.env.SUPABASE_SECRET_KEY!,Authorization:`Bearer ${process.env.SUPABASE_SECRET_KEY!}`},signal,{kind:'service'},photoScreenIdentity(photo.screen),{defer:after,client:()=>createAdminClient()});
+    const output=await storedSharpPhoto(admin,photo.storage_path,Number(width),{apikey:process.env.SUPABASE_SECRET_KEY!,Authorization:`Bearer ${process.env.SUPABASE_SECRET_KEY!}`},signal,{kind:'service'},photoScreenIdentity(photo.screen),{defer:after,client:signal=>createAdminClient(signal)});
     const current=await photoForAccess(admin,{kind:'public',mediaId:media,secret});
     if(!current||current.storage_path!==photo.storage_path||!samePhotoScreen(photo.screen,current.screen))return fail(404);
     signal.throwIfAborted();

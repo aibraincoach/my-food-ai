@@ -33,7 +33,7 @@ async function readStored(response: Response): Promise<Buffer> {
 }
 // Called only after the route's existing ownership/secret/deleted checks.
 // Only a missing derivative may read the original; errors never become misses.
-export async function storedSharpPhoto(db: SupabaseClient, original: string, width: number, headers: Readonly<{apikey: string; Authorization: string}>, signal: AbortSignal, principal: MediaPrincipal, screening?: ScreenedPhotoIdentity, background?:{defer(task:()=>Promise<void>):void;client():SupabaseClient|Promise<SupabaseClient>}): Promise<Buffer> {
+export async function storedSharpPhoto(db: SupabaseClient, original: string, width: number, headers: Readonly<{apikey: string; Authorization: string}>, signal: AbortSignal, principal: MediaPrincipal, screening?: ScreenedPhotoIdentity, background?:{defer(task:()=>Promise<void>):void;client(signal:AbortSignal):SupabaseClient|Promise<SupabaseClient>}): Promise<Buffer> {
   const path = storedPhotoPath(original, width);
   const context = {origin: process.env.NEXT_PUBLIC_SUPABASE_URL!, headers, request: fetch};
   const store = principal.kind === 'service' ? serviceMediaStore(db, context) : streamingUserMediaStore(db, principal.userId, context);
@@ -76,7 +76,7 @@ export async function storedSharpPhoto(db: SupabaseClient, original: string, wid
     const persist=async()=>{
       // The response's auth client/deadline may already be aborted in after().
       const workSignal=background?abortSignals.timeout(mediaTransferDeadlineMs(output.length)):signal;
-      const writerDb=background?await background.client():db;
+      const writerDb=background?await background.client(workSignal):db;
       if(background){
         const reference=await writerDb.from('post_media').select('id').eq('storage_path',original).limit(1).abortSignal(workSignal).maybeSingle();
         if(reference.error)throw reference.error;
@@ -86,7 +86,15 @@ export async function storedSharpPhoto(db: SupabaseClient, original: string, wid
       const {error}=await writer.put(path,output,{contentType:'image/webp',cacheControl:'31536000',upsert:false});
       if(error){
         if(error.kind==='exists'&&!isDualMediaWriteFailure(error)){
-          const persisted=await served.get(path,{maxBytes:MAX_ORIGINAL_PHOTO_BYTES,signal:workSignal});
+          let winnerReader=served;
+          if(background){
+            const auth=principal.kind==='user'?await writerDb.auth.getSession():null;
+            if(principal.kind==='user'&&auth&&(!auth.data.session||auth.data.session.user.id!==principal.userId))throw Error('Photo writer session changed');
+            const currentHeaders=auth?{...headers,Authorization:'Bearer '+auth.data.session!.access_token}:headers;
+            const context={origin:process.env.NEXT_PUBLIC_SUPABASE_URL!,headers:currentHeaders,request:fetch};
+            winnerReader=await withR2Reads(principal.kind==='service'?serviceMediaStore(writerDb,context):streamingUserMediaStore(writerDb,principal.userId,context));
+          }
+          const persisted=await winnerReader.get(path,{maxBytes:MAX_ORIGINAL_PHOTO_BYTES,signal:workSignal});
           if(persisted.error)throw persisted.error;
           const winner=await readStored(persisted.data);
           if(!winner.equals(output))throw Error('Immutable photo copy bytes differ');
@@ -96,7 +104,12 @@ export async function storedSharpPhoto(db: SupabaseClient, original: string, wid
     };
     // Rendering is complete; cache persistence never gates the first image.
     // Every stored copy still passes the writer's full SHA/size verification.
-    if(background)background.defer(async()=>{try{await persist();}catch{console.error('Generated photo variant could not be persisted.');}});
+    if(background)background.defer(async()=>{try{await persist();}catch(error){
+      const failure=error as {kind?:unknown;side?:unknown};
+      console.error('Generated photo variant could not be persisted.',{width,
+        kind:['missing','exists','denied','failed'].includes(String(failure?.kind))?failure.kind:'failed',
+        side:['primary','mirror'].includes(String(failure?.side))?failure.side:'unknown'});
+    }});
     else await persist();
     return output;
   } finally {release();}
