@@ -86,6 +86,38 @@ test('Discover filters own and follower-only posts before public pagination',()=
   +'reset role;'+anon+denied('public.public_meal_ids(null,null,12,null,true)'));
 });
 
+test('the signed-out front page still selects and projects public meals after the Discover overload',()=>{
+ const {owner,follower,posts,sql}=mealFixture();
+ run(sql+`insert into public.post_media(post_id,storage_path,kind)values
+    ('${posts.everyone}','${owner}/${posts.everyone}/photo.jpg','photo'),
+    ('${posts.followers}','${owner}/${posts.followers}/photo.jpg','photo');
+   update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64),decided_at=now()
+   where post_id in ('${posts.everyone}','${posts.followers}');`
+  +actor(follower)+`select public.set_meal_like('${posts.everyone}',true);`
+  +'reset role;'+anon
+  +check(`exists(select 1 from public.public_meal_ids(null,null,12,null) where id='${posts.everyone}')`,'Signed-out public ranking omitted the public meal')
+  +check(`not exists(select 1 from public.public_meal_ids(null,null,12,null) where id='${posts.followers}')`,'Signed-out public ranking exposed a follower meal')
+  +check(`exists(
+    select 1 from public.read_public_meals(array(
+      select id from public.public_meal_ids(null,null,12,null)
+    )) as card where card->>'id'='${posts.everyone}'
+   )`,'Signed-out ranking result did not survive the public card projection')
+  +check(`(select like_count=1 and not liked_by_me from public.read_meal_engagement(array['${posts.everyone}'::uuid]))`,'Signed-out card count or viewer flag was wrong'));
+});
+
+test('raw likes are visible only to the liker and other viewers use the aggregate count',()=>{
+ const {owner,follower,stranger,posts,sql}=mealFixture(),post=posts.everyone;
+ run(sql+actor(follower)+`select public.set_meal_like('${post}',true);`
+  +actor(stranger)+`select public.set_meal_like('${post}',true);`
+  +check(`(select array_agg(user_id) from public.post_likes where post_id='${post}')=array['${stranger}'::uuid]`,'Liker can read another liker row')
+  +check(`(select like_count=2 and liked_by_me from public.read_meal_engagement(array['${post}'::uuid]))`,'Liker aggregate does not include both likes')
+  +actor(owner)
+  +check(`not exists(select 1 from public.post_likes where post_id='${post}')`,'Meal owner can read a like they did not write')
+  +check(`(select like_count=2 and not liked_by_me from public.read_meal_engagement(array['${post}'::uuid]))`,'Owner aggregate incorrectly depends on raw like visibility')
+  +'reset role;'+anon
+  +denied(`(select count(*) from public.post_likes where post_id='${post}')`));
+});
+
 test('the shared social write quota is enforced by the RPC for both mutations',()=>{
  const {follower,posts,sql}=mealFixture();
  const throttled=expression=>`do $$begin

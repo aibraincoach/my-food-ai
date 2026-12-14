@@ -27,3 +27,24 @@ test('signed-in Discover uses the shared ID and public card readers with batched
   assert.equal(page.cards[0].liked_by_me,true);
   assert.equal(page.cards[0].follow_state,'accepted');
 });
+
+test('signed-out front page keeps the four-argument ranking call and gets public counts', async () => {
+  const calls=[];
+  const page=await readPublicFeed({rpc:async(name,args)=>{
+    calls.push({name,args});
+    if(name==='public_meal_ids')return {data:[descriptor(1)]};
+    if(name==='read_public_meals')return {data:[card(1)]};
+    return {data:[{post_id:id(1),like_count:2,comment_count:1,liked_by_me:false,follow_state:'none'}]};
+  }});
+  assert.deepEqual(calls,[{
+    name:'public_meal_ids',
+    args:{p_before_eaten:null,p_before_id:null,p_limit:12,p_excluded_ids:null},
+  },{
+    name:'read_public_meals',args:{p_ids:[id(1)]},
+  },{
+    name:'read_meal_engagement',args:{p_post_ids:[id(1)]},
+  }]);
+  assert.equal(page.cards[0].id,id(1));
+  assert.equal(page.cards[0].like_count,2);
+  assert.equal(page.cards[0].liked_by_me,false);
+});
