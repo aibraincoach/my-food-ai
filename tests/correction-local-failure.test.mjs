@@ -24,3 +24,12 @@ test('genuine model refusal keeps the analysis-refused reason and public message
 test('a superseded-job fence is still finished without fail_job or losing successor ownership',async()=>{
  const f=fixture('fenced');assert.deepEqual(await drainOnce(f.db,{correct}),{processed:1,failed:false});assert.ok(!f.rpcs.some(([n])=>n==='fail_job'));assert.ok(f.updates.some(([table,value])=>table==='jobs'&&value.status==='finished'&&value.error==='Superseded by newer meal work'));
 });
+
+test('a screen-only recompute does no meal work; runJob screens the pending photos after it',async()=>{
+ const {default:recompute}=await import('../src/lib/worker/jobs/recompute.ts');
+ const calls=[];const db=new Proxy({},{get:(_,name)=>(...args)=>{calls.push(name);throw Error('no meal work expected');}});
+ await recompute(db,{id:'job',post_id:'post',kind:'recompute',payload:{reason:'photo_screen'}});
+ assert.deepEqual(calls,[]);
+ const source=(await import('node:fs')).readFileSync(new URL('../src/lib/worker/handlers.ts',import.meta.url),'utf8');
+ assert.match(source,/\['analyze','correct','recompute','remainder'\]\.includes\(job\.kind\)/,'recompute jobs run under photo screening');
+});

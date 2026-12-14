@@ -127,8 +127,8 @@ begin
     photo_cutoff:=candidate.created_at;
    end if;
    update public.posts set active_job_id=case when p_owned then candidate.id else null end,
-    status=case when candidate.kind='card_backfill' then status else 'processing' end,
-    fail_reason=case when candidate.kind='card_backfill' then fail_reason else null end where id=candidate.post_id;
+    status=case when candidate.kind='card_backfill' or candidate.payload->>'reason'='photo_screen' then status else 'processing' end,
+    fail_reason=case when candidate.kind='card_backfill' or candidate.payload->>'reason'='photo_screen' then fail_reason else null end where id=candidate.post_id;
   end if;
   update public.jobs set status='running',started_at=p_now,finished_at=null,attempts=attempts+1,
    payload=payload||jsonb_build_object('post_ownership',p_owned)||case when photo_cutoff is null then '{}'::jsonb else jsonb_build_object('photo_cutoff_at',photo_cutoff) end where id=candidate.id returning * into candidate;
@@ -241,7 +241,7 @@ for each row execute function public.preserve_attachment_queue_status();
 -- plus an attachment's expired quota window (claim_post_job and
 -- requeue_rate_limited_job). A terminal job records that flag, so an
 -- attachment photo is flagged failed only for a non-retriable failure; a
--- retriable one leaves the photo pending for the screening path to retry.
+-- retriable one leaves the photo pending and enqueues a screen (below).
 create or replace function public.fail_job(p_job_id uuid,p_message text,p_retriable boolean) returns void
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare v_job public.jobs; owns boolean; initial_post_id uuid;
@@ -259,7 +259,17 @@ begin
  if not p_retriable or v_job.attempts>=3 then
   update public.jobs set status='error',finished_at=clock_timestamp(),error=p_message,
    payload=payload||jsonb_build_object('failure_retriable',p_retriable) where id=p_job_id;
-  if owns and v_job.kind<>'card_backfill' then
+  -- A retriable attachment failure leaves its photo pending. A screen-only
+  -- recompute picks it up after 5 minutes without the owner doing anything:
+  -- runJob screens every pending photo of the meal. One per meal; it never
+  -- enqueues another, so a failing screen ends at the stall check, not a loop.
+  if p_retriable and v_job.payload ? 'attachment_photo_id' then
+   insert into public.jobs(post_id,kind,priority,status,payload,run_after)
+   select v_job.post_id,'recompute',100,'queued',jsonb_build_object('reason','photo_screen'),clock_timestamp()+interval '5 minutes'
+   where not exists(select 1 from public.jobs where post_id=v_job.post_id and kind='recompute'
+     and status in ('queued','running') and payload->>'reason'='photo_screen');
+  end if;
+  if owns and v_job.kind<>'card_backfill' and v_job.payload->>'reason' is distinct from 'photo_screen' then
    update public.posts set status='failed',fail_reason=split_part(p_message,E'\n',1) where id=v_job.post_id;
   end if;
  else

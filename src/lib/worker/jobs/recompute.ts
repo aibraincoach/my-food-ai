@@ -31,6 +31,9 @@ export {PACKAGE_SOURCE};
 
 export default async function recompute(admin: SupabaseClient, job: JobRow): Promise<void> {
   if (!job.post_id) throw new Error("recompute: post is required.");
+  // Screen-only (fail_job, after a retriable attachment failure): no meal work.
+  // runJob screens the meal's pending photos after this returns.
+  if (job.payload.reason === "photo_screen") return;
   if(job.payload.reason==='media_removed'||job.payload.reason==='correction_reverted'){await rebuildRemoved(admin,job);return;}
   if (job.payload.reason === "drink_sync") {
     if(job.payload.saved_copy_repair===true){

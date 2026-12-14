@@ -466,13 +466,32 @@ for (const providerRecovers of [false, true]) {
             raise exception 'Expired quota flagged the photo failed';
           end if;
           if public.photo_screen_allows('${meal}',null) then raise exception 'A pending photo was shown to followers'; end if;
-          update public.post_photo_screens set verdict='none',source_sha256=repeat('b',64),decided_at=now() where post_id='${meal}';
-          if not public.photo_screen_allows('${meal}',null) then raise exception 'A later screen did not release the photo'; end if;
+          if not exists(select 1 from public.jobs where post_id='${meal}' and kind='recompute' and status='queued'
+              and payload->>'reason'='photo_screen' and run_after>clock_timestamp()+interval '4 minutes') then
+            raise exception 'No screen was enqueued for the pending photo';
+          end if;
         end if;
         perform public.mark_post_ready('${meal}',next_job);
         update public.jobs set status='finished' where id=next_job;
         if not exists(select 1 from public.posts where id='${meal}' and status='ready') then
           raise exception 'Meal did not become ready after the attachment queue drained';
+        end if;
+        if not ${providerRecovers} then
+          -- The enqueued screen runs on its own: claimed after its backoff,
+          -- the meal stays ready, and its screen releases the photo.
+          if (public.claim_post_job(clock_timestamp()+interval '1 minute',true)).id is not null then
+            raise exception 'The screen ran before its backoff'; end if;
+          claimed := public.claim_post_job(clock_timestamp()+interval '6 minutes',true);
+          if claimed.kind is distinct from 'recompute' or claimed.payload->>'reason' is distinct from 'photo_screen' then
+            raise exception 'The screen job did not claim, got %', claimed.payload; end if;
+          if not exists(select 1 from public.posts where id='${meal}' and status='ready') then
+            raise exception 'Claiming the screen changed the meal status'; end if;
+          if not public.record_photo_screen('${meal}',claimed.id,(select jsonb_agg(jsonb_build_object(
+              'media_id',media_id,'generation',generation,'sha256',repeat('b',64))) from public.post_photo_screens
+              where post_id='${meal}'),'none') then
+            raise exception 'The screen job could not record its screen'; end if;
+          update public.jobs set status='finished' where id=claimed.id;
+          if not public.photo_screen_allows('${meal}',null) then raise exception 'The screen did not release the photo'; end if;
         end if;
       end $proof$;
     `);
