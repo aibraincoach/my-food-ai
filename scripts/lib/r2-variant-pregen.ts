@@ -43,7 +43,16 @@ export async function generateVariantBatch(entries:readonly VariantEntry[],deps:
     assert.equal(source.length,original.bytes,'Original size changed');assert.equal(createHash('sha256').update(source).digest('hex'),original.sha256,'Original SHA changed');
     cachedOriginal=entry.original;
    }
-   const output=await resizeSharpPhoto(source!,entry.width);total+=output.length;
+   // An existing primary object is the immutable serving winner. Keep its
+   // bytes instead of requiring today's encoder to reproduce an older build.
+   const existing=await deps.primary.get(path,{maxBytes:MAX_ORIGINAL_SOURCE_BYTES,signal:deps.signal});
+   let output:Buffer;
+   if(existing.error){if(existing.error.kind!=='missing')throw new Error('Primary variant read failed',{cause:existing.error});output=await resizeSharpPhoto(source!,entry.width);}
+   else{const response=existing.data;assert.ok(Number(response.headers.get('content-length'))<=MAX_ORIGINAL_SOURCE_BYTES,'Primary variant too large');const reader=response.body?.getReader();assert.ok(reader,'Primary variant has no body');const chunks:Uint8Array[]=[];let bytes=0;
+    try{for(;;){deps.signal.throwIfAborted();const part=await reader.read();if(part.done)break;bytes+=part.value.length;assert.ok(bytes<=MAX_ORIGINAL_SOURCE_BYTES,'Primary variant too large');chunks.push(part.value);}}finally{await reader.cancel().catch(()=>{});}
+    output=Buffer.concat(chunks);assert.equal(output.toString('ascii',0,4),'RIFF','Primary variant is not WebP');assert.equal(output.toString('ascii',8,12),'WEBP','Primary variant is not WebP');
+   }
+   total+=output.length;
    assert.ok(total<=BACKFILL_BYTE_LIMIT,'Variant chunk exceeds 64 MiB');
    deps.signal.throwIfAborted();await deps.fence(entry.original,deps.signal);
    const write=await writer.put(path,output,{contentType:'image/webp',cacheControl:'31536000',upsert:false});

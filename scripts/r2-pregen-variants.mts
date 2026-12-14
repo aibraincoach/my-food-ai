@@ -17,7 +17,7 @@ import {disposalTarget as operatorTarget} from './lib/r2-disposal-target.mjs';
 
 const [directory,...flags]=process.argv.slice(2);
 const sliceIndex=flags.indexOf('--slice');let slice:number|undefined;
-if(sliceIndex!==-1){slice=Number(flags[sliceIndex+1]);assert.ok(Number.isInteger(slice)&&slice>=0&&slice<4,'Slice must be 0,1,2,3');flags.splice(sliceIndex,2);}
+if(sliceIndex!==-1){assert.match(flags[sliceIndex+1]??'',/^[0-3]$/,'Slice must be 0,1,2,3');slice=Number(flags[sliceIndex+1]);flags.splice(sliceIndex,2);}
 assert.ok(directory&&flags.every(f=>['--execute','--resume'].includes(f))&&new Set(flags).size===flags.length,'Usage: r2-pregen-variants.mts <private journal dir> [--execute] [--resume] [--slice 0|1|2|3]');
 const target=operatorTarget(process.env),journal=join(directory,'journal.jsonl');
 assert.ok(flags.includes('--resume')||!existsSync(journal)||!readFileSync(journal,'utf8').trim(),'Non-empty journal requires --resume');
