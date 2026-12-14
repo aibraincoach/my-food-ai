@@ -5,6 +5,7 @@ export function socialCardPost(card:SharedCard):FeedCardPost{
  const items=toFeedItems(card.items);
  return{
   id:card.id,visibility:card.visibility,handle:card.handle,eaten_at:card.eaten_at,caption:card.caption,status:'ready',
+  like_count:card.like_count,comment_count:card.comment_count,liked_by_me:card.liked_by_me,follow_state:card.follow_state,
   sharedAvatarUrl:card.avatar_url,drink:null,
   photoUrl:card.photos[0]?.url??null,
   slides:[...card.photos.map(photo=>({url:photo.url,kind:'photo' as const,not_eaten:photo.not_eaten,

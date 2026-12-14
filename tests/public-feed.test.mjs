@@ -3,7 +3,7 @@ import {readPublicFeed,readFollowSuggestions,parsePublicCursor} from '../src/lib
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const descriptor=n=>({id:id(n),eaten_at:'2026-12-09T12:00:00Z',has_more:false});
 const card=n=>({id:id(n),share_code:'AbCd2345',visibility:'everyone',handle:'public',avatar_url:null,eaten_at:'2026-12-09T12:00:00Z',caption:'Meal',photos:[{url:'/p/photo_v2_1080.webp',width:10,height:10,not_eaten:false}],items:[]});
-test('one bounded ID query precedes current public projection and preserves ranking order',async()=>{const calls=[];const page=await readPublicFeed({rpc:async(name,args)=>{calls.push({name,args});return name==='public_meal_ids'?{data:[descriptor(2),descriptor(1)]}:{data:[card(1),card(2)]};}});assert.deepEqual(page.cards.map(c=>c.id),[id(2),id(1)]);assert.deepEqual(calls.map(c=>c.name),['public_meal_ids','read_public_meals']);assert.equal(calls[0].args.p_limit,12);assert.equal(page.next,null);});
+test('one bounded ID query precedes current public projection and preserves ranking order',async()=>{const calls=[];const page=await readPublicFeed({rpc:async(name,args)=>{calls.push({name,args});return name==='public_meal_ids'?{data:[descriptor(2),descriptor(1)]}:name==='read_public_meals'?{data:[card(1),card(2)]}:{data:[]};}});assert.deepEqual(page.cards.map(c=>c.id),[id(2),id(1)]);assert.deepEqual(calls.map(c=>c.name),['public_meal_ids','read_public_meals','read_meal_engagement']);assert.equal(calls[0].args.p_limit,12);assert.equal(page.next,null);});
 test('a meal hidden between selection and projection never returns its old content',async()=>{const page=await readPublicFeed({rpc:async name=>name==='public_meal_ids'?{data:[descriptor(1),descriptor(2)]}:{data:[card(2)]}});assert.deepEqual(page.cards.map(c=>c.id),[id(2)]);assert.doesNotMatch(JSON.stringify(page),new RegExp(id(1)));});
 test('pagination progresses at the selected boundary even when all twelve cards became hidden',async()=>{const rows=Array.from({length:12},(_,i)=>({...descriptor(i+1),has_more:true}));const page=await readPublicFeed({rpc:async name=>name==='public_meal_ids'?{data:rows}:{data:[]}});assert.deepEqual(page.cards,[]);assert.deepEqual(parsePublicCursor(page.next),{excluded:rows.map(r=>r.id),before:null});});
 test('invalid cursor never reaches the database and invalid ID descriptors refuse projection',async()=>{let calls=0;await assert.rejects(readPublicFeed({rpc:async()=>{calls++;}},'bad'));assert.equal(calls,0);await assert.rejects(readPublicFeed({rpc:async()=>({data:[{id:'PRIVATE',eaten_at:'bad'}]})}));});
@@ -11,3 +11,40 @@ test('an over-broad or hidden public response is refused',async()=>{await assert
 test('follow suggestions retain only the approved descriptor, never internal account fields',async()=>{const rows=await readFollowSuggestions({rpc:async(name,args)=>{assert.equal(name,'public_follow_suggestions');assert.equal(args.p_share_code,'AbCd2345');return{data:[{handle:'a',avatar_url:null,photo:card(1).photos[0],user_id:'PRIVATE'}]};}},'AbCd2345');assert.deepEqual(Object.keys(rows[0]).sort(),['avatar_url','handle','last_eaten_at','photo']);assert.doesNotMatch(JSON.stringify(rows),/PRIVATE/);});
 
 test('suggestion transport permits bounded six-row overfetch and refuses a seventh',async()=>{const rows=Array.from({length:6},(_,i)=>({handle:'person'+i,avatar_url:null,photo:card(i+1).photos[0],last_eaten_at:'2026-12-09T12:00:00Z'}));assert.equal((await readFollowSuggestions({rpc:async()=>({data:rows})})).length,6);await assert.rejects(readFollowSuggestions({rpc:async()=>({data:[...rows,rows[0]]})}));});
+
+test('signed-in Discover uses the shared ID and public card readers with batched engagement', async () => {
+  const calls=[];
+  const page=await readPublicFeed({rpc:async(name,args)=>{
+    calls.push({name,args});
+    if(name==='public_meal_ids')return {data:[descriptor(2)]};
+    if(name==='read_public_meals')return {data:[card(2)]};
+    return {data:[{post_id:id(2),like_count:4,comment_count:3,liked_by_me:true,follow_state:'accepted'}]};
+  }},null,'discover');
+  assert.equal(calls[0].args.p_discover,true);
+  assert.deepEqual(calls[2].args.p_post_ids,[id(2)]);
+  assert.equal(page.cards[0].like_count,4);
+  assert.equal(page.cards[0].comment_count,3);
+  assert.equal(page.cards[0].liked_by_me,true);
+  assert.equal(page.cards[0].follow_state,'accepted');
+});
+
+test('signed-out front page keeps the four-argument ranking call and gets public counts', async () => {
+  const calls=[];
+  const page=await readPublicFeed({rpc:async(name,args)=>{
+    calls.push({name,args});
+    if(name==='public_meal_ids')return {data:[descriptor(1)]};
+    if(name==='read_public_meals')return {data:[card(1)]};
+    return {data:[{post_id:id(1),like_count:2,comment_count:1,liked_by_me:false,follow_state:'none'}]};
+  }});
+  assert.deepEqual(calls,[{
+    name:'public_meal_ids',
+    args:{p_before_eaten:null,p_before_id:null,p_limit:12,p_excluded_ids:null},
+  },{
+    name:'read_public_meals',args:{p_ids:[id(1)]},
+  },{
+    name:'read_meal_engagement',args:{p_post_ids:[id(1)]},
+  }]);
+  assert.equal(page.cards[0].id,id(1));
+  assert.equal(page.cards[0].like_count,2);
+  assert.equal(page.cards[0].liked_by_me,false);
+});

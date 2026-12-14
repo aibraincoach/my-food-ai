@@ -10,6 +10,7 @@ import { encodeFeedCursor, parseFeedCursor } from "./feed-cursor";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {smallFeedPhotoUrl} from '@/lib/posts/feed-photo-url';
 import { getCurrentItems, getCurrentItemsForPosts, type Numeric, type CurrentItem } from "@/lib/nutrition/totals";
+import {optionalMealEngagement,type MealEngagement} from '@/lib/social/engagement';
 
 export type PostStatus =
   | "queued"
@@ -41,7 +42,7 @@ export interface FeedItem {
   micronutrients?: import("@/lib/nutrition/totals").StoredNutrient[];
 }
 
-export interface FeedPost {
+export interface FeedPost extends Partial<MealEngagement> {
   shared_by_link?:boolean;
   visibility?:import('@/lib/social/visibility').MealVisibility;
   itemsUnavailable?: boolean;
@@ -195,7 +196,10 @@ export async function toFeedPost(
     catch { return null; }
   }))).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   const photoUrl = slides.find(slide=>slide.kind==='photo')?.url ?? null;
-  const linkStatus=await optionalRead('link-status',()=>ownerLinkStatuses(supabase,viewerId,[row]),new Map<string,boolean>());
+  const [linkStatus, engagement] = await Promise.all([
+    optionalRead('link-status',()=>ownerLinkStatuses(supabase,viewerId,[row]),new Map<string,boolean>()),
+    optionalMealEngagement(supabase,[row.id]),
+  ]);
 
   const items: FeedItem[] = row.status === "ready" ? known?.items ?? await getCurrentItems(supabase, row.id) : [];
 
@@ -203,6 +207,7 @@ export async function toFeedPost(
   if(savedError)throw new Error('Saved meal state could not be read.');
   const revisionAfter=row.status==="ready"?await latestRevision(supabase,row.id):null;
   return {
+    ...engagement.get(row.id),
     shared_by_link:linkStatus.get(row.id)??false,
     mediaUnavailable: slides.length !== (media?.length??0),expectedMediaIds:media?.map(entry=>entry.id),
     revisionUnavailable: row.status === "ready" && JSON.stringify(revisionBefore) !== JSON.stringify(revisionAfter),
@@ -272,7 +277,7 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
   const beforeRead = revisions();
   const nutritionRead = beforeRead.then(() => optionalRead('items', () => getCurrentItemsForPosts(db, ready.map(row => row.id)), new Map<string, CurrentItem[]>()));
   const afterRead = nutritionRead.then(() => revisions());
-  const [media, nutrition, saved, urls, profiles, before, after, linkStatus] = await Promise.all([mediaRead, nutritionRead, savedRead, urlRead, profileRead, beforeRead, afterRead, linkRead]);
+  const [media, nutrition, saved, urls, profiles, before, after, linkStatus, engagement] = await Promise.all([mediaRead, nutritionRead, savedRead, urlRead, profileRead, beforeRead, afterRead, linkRead, optionalMealEngagement(db,ids)]);
   const unstable = new Set(ready.filter((_,index) => before === null || after === null || JSON.stringify(before[index]) !== JSON.stringify(after[index])).map(row=>row.id));
   const revisionById = new Map(ready.map((row,index) => [row.id, !unstable.has(row.id) ? after?.[index] : null]));
   return rows.map(row => {
@@ -284,7 +289,7 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
     });
     const revision = revisionById.get(row.id);
     const profile = profiles.get(row.user_id) ?? {handle: '', avatar_media_id: null};
-    return { shared_by_link:linkStatus.get(row.id)??false, revisionUnavailable: unstable.has(row.id), mediaUnavailable: media === null || slides.length !== (ownMedia?.length ?? 0), expectedMediaIds: ownMedia?.map(entry=>entry.id), savedStateUnavailable: saved === null, itemsUnavailable: row.status === 'ready' && !nutrition.has(row.id), fail_reason: row.fail_reason ?? null, agentName: (Array.isArray(row.agent_tokens) ? row.agent_tokens[0] : row.agent_tokens)?.name ?? null,
+    return { ...engagement.get(row.id), shared_by_link:linkStatus.get(row.id)??false, revisionUnavailable: unstable.has(row.id), mediaUnavailable: media === null || slides.length !== (ownMedia?.length ?? 0), expectedMediaIds: ownMedia?.map(entry=>entry.id), savedStateUnavailable: saved === null, itemsUnavailable: row.status === 'ready' && !nutrition.has(row.id), fail_reason: row.fail_reason ?? null, agentName: (Array.isArray(row.agent_tokens) ? row.agent_tokens[0] : row.agent_tokens)?.name ?? null,
       agent_token_id: row.agent_token_id ?? null, saved_meal_id: saved?.find(entry => entry.source_post_id === row.id)?.id ?? null,
       modelCommentId: revision?.modelCommentId ?? null, analysisFingerprint: revision?.fingerprint ?? null,
       day: dateInZone(row.eaten_at, zone), gtin: items.find(item => item.gtin)?.gtin,
