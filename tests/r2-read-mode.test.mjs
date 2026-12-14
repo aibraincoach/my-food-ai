@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
-import {mediaReadsUseR2} from '../src/lib/media/store/read-mode.ts';
+import {validateMediaModes,mediaReadsUseR2} from '../src/lib/media/store/read-mode.ts';
 import * as mediaTypes from '../src/lib/media/store/types.ts';
 const src=f=>readFileSync(new URL('../src/'+f,import.meta.url),'utf8');
 const owner='10000000-0000-4000-8000-000000000001',other='20000000-0000-4000-8000-000000000002';
@@ -95,4 +95,9 @@ test('R2-only serving refuses a deployment that no longer mirrors new uploads',(
  const read=process.env.MEDIA_READ_MODE,write=process.env.MEDIA_WRITE_MODE;
  try{process.env.MEDIA_READ_MODE='r2';delete process.env.MEDIA_WRITE_MODE;assert.throws(mediaReadsUseR2,/requires dual/);process.env.MEDIA_WRITE_MODE='supabase';assert.throws(mediaReadsUseR2,/requires dual/);}
  finally{if(read===undefined)delete process.env.MEDIA_READ_MODE;else process.env.MEDIA_READ_MODE=read;if(write===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=write;}
+});
+
+test('r2-only writes cannot retire staging while serving still reads Supabase',()=>{
+ assert.throws(()=>validateMediaModes('supabase','r2-only'),/require R2 reads/);
+ assert.equal(validateMediaModes('r2','r2-only').writeMode,'r2-only');
 });

@@ -4,13 +4,11 @@ import type {MediaStore,MediaPrincipal} from './types';
 import {userMediaStore} from './supabase';
 import {serviceMediaStore,streamingUserMediaStore} from './supabase-server';
 import {DualMediaWriteFailure,isDualMediaWriteFailure} from './dual-write';
+import {validateMediaModes} from './read-mode';
 import type {S3MediaConfig} from './s3-server';
 
 export function mediaDualWriteEnabled():boolean {
-  const mode=process.env.MEDIA_WRITE_MODE??'supabase';
-  if(mode==='supabase')return false;
-  if(mode==='dual'||mode==='r2-only')return true;
-  throw Error('Invalid media write mode');
+  return validateMediaModes(process.env.MEDIA_READ_MODE,process.env.MEDIA_WRITE_MODE).writeMode!=='supabase';
 }
 let mirror:Promise<MediaStore>|undefined;
 let mirrorConfig:string|undefined;
@@ -39,7 +37,7 @@ export async function serviceWriteMediaStore(client:SupabaseClient,staging=false
   const primary=serviceMediaStore(client,{origin:origin(),headers:{apikey:key,Authorization:`Bearer ${key}`}});
   const {dualWriteMediaStore}=await import('./dual-write');
   const r2=await configuredR2MediaStore();
-  if(process.env.MEDIA_WRITE_MODE==='r2-only'&&!staging)return (await import('./r2-only')).r2OnlyMediaStore(primary,r2);
+  if(process.env.MEDIA_WRITE_MODE==='r2-only'){const modes=await import('./r2-only');return staging?modes.r2CleanupMediaStore(primary,r2):modes.r2OnlyMediaStore(primary,r2);}
   return dualWriteMediaStore(primary,r2);
   } catch(cause) {if(isDualMediaWriteFailure(cause))throw cause;throw new DualMediaWriteFailure('mirror','configuration',cause);}
 }

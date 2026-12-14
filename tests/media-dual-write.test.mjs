@@ -97,7 +97,7 @@ test('R2-only avatar and generated-photo writes leave no primary object and veri
 
 test('publish retires staging in the same request after RPC commit; an RPC failure keeps the source',async()=>{
  const {publishUpload}=await import('../src/lib/posts/upload-draft.ts');
- const previous=process.env.MEDIA_WRITE_MODE;process.env.MEDIA_WRITE_MODE='r2-only';
+ const previous=process.env.MEDIA_WRITE_MODE;process.env.MEDIA_WRITE_MODE='r2-only';const oldRead=process.env.MEDIA_READ_MODE;process.env.MEDIA_READ_MODE='r2';
  try{
   for(const fail of [false,true]){
    const f=fixture();f.primaryObjects.set(path,Buffer.from('photo'));
@@ -107,7 +107,7 @@ test('publish retires staging in the same request after RPC commit; an RPC failu
    else assert.equal(await publishUpload(db,'alice','post','en',mirror),'post');
    assert.equal(f.primaryObjects.size,fail?1:0);assert.equal(f.mirrorObjects.size,1);
   }
- }finally{if(previous===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=previous;}
+ }finally{if(previous===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=previous;if(oldRead===undefined)delete process.env.MEDIA_READ_MODE;else process.env.MEDIA_READ_MODE=oldRead;}
 });
 
 test('attach and leftovers remove source and destination staging only after the completion RPC',async()=>{
@@ -115,7 +115,7 @@ test('attach and leftovers remove source and destination staging only after the 
  const {retirePrimaryCopies}=await import('../src/lib/media/store/write-server.ts');
  const capture=await import('../src/lib/posts/capture-failure.ts');
  const code=ts.transpileModule(readFileSync(new URL('../src/lib/posts/attach-photo.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- const previous=process.env.MEDIA_WRITE_MODE;process.env.MEDIA_WRITE_MODE='r2-only';
+ const previous=process.env.MEDIA_WRITE_MODE;process.env.MEDIA_WRITE_MODE='r2-only';const oldRead=process.env.MEDIA_READ_MODE;process.env.MEDIA_READ_MODE='r2';
  try{for(const notEaten of [false,true]){
   const f=fixture(),source='alice/stage/0.jpg',target='alice/post/1.jpg';
   for(const key of [source,source.replace('.jpg','.feed.jpg')])f.primaryObjects.set(key,Buffer.from('photo'));
@@ -132,5 +132,15 @@ test('attach and leftovers remove source and destination staging only after the 
   await exports.attachPostPhoto(db,'post','alice',{path:source,width:10,height:10},notEaten);
   assert.equal(f.primaryObjects.size,0);assert.equal(f.mirrorObjects.size,2);
   assert.equal(f.mirrorObjects.get(target).toString(),'photo');
- }}finally{if(previous===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=previous;}
+ }}finally{if(previous===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=previous;if(oldRead===undefined)delete process.env.MEDIA_READ_MODE;else process.env.MEDIA_READ_MODE=oldRead;}
+});
+
+test('R2 cleanup pages through R2-only derivatives and primary-only staging',async()=>{
+ const {r2CleanupMediaStore}=await import('../src/lib/media/store/r2-only.ts');
+ const f=fixture();
+ f.primary.list=async()=>({data:{entries:[{name:'stage.jpg',directory:false}],nextCursor:null},error:null});
+ f.mirror.list=async(_dir,{cursor})=>({data:{entries:[{name:cursor?'card.png':'0.sharp-v2-320.webp',directory:false}],nextCursor:cursor?null:'second'},error:null});
+ const store=r2CleanupMediaStore(f.primary,f.mirror),entries=[];let cursor;
+ do{const result=await store.list('alice/post',{limit:1,cursor});assert.equal(result.error,null);entries.push(...result.data.entries.map(e=>e.name));cursor=result.data.nextCursor;}while(cursor);
+ assert.deepEqual(entries,['0.sharp-v2-320.webp','card.png','stage.jpg']);
 });
