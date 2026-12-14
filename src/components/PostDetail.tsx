@@ -25,14 +25,16 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
  await connection();const supabase=await createClient(abortSignals.timeout(8000));const userId=await verifiedUserId()??(await supabase.auth.getUser()).data.user?.id;if(!userId)redirect('/welcome');
  if(!isUuid(id))notFound();
  const cookieZone=(await cookies()).get("time-zone")?.value;const zone=validZone(cookieZone);
- const [detail,comments]=await Promise.all([getPostDetailCore(supabase,id,zone,userId),readPostComments(supabase,id).catch(()=>null)]);if(!detail){if((await headers()).get('rsc')==='1')redirect('/');notFound();}const card=detail.card;
+ const detail=await getPostDetailCore(supabase,id,zone,userId);if(!detail){if((await headers()).get('rsc')==='1')redirect('/');notFound();}const card=detail.card;
  const owner=detail.post.user_id===userId;
+ const secondary=getPostDetailSecondary(supabase,detail,zone,undefined,userId);
+ const comments=owner?await readPostComments(supabase,id).catch(()=>null):null;
  const row=card as PostPresentation|null;
  // A failed meal's foods and nutrition are incomplete or absent, so it offers no scaling.
  const showServings=detail.post.analysis_initialized_at!=null&&detail.post.status!=='failed';
  const header=<PostDetailHeader owner={detail.post.user_id===userId} post={card??undefined} readOnly={true} status={detail.post.status} postId={id} caption={detail.post.caption} eatenAt={detail.post.eaten_at} gtin={row?.gtin} saved={Boolean(row?.saved_meal_id)} servings={Number(detail.post.servings)} showServings={showServings}/>;
  const thread=<Thread initialComments={comments??[]} commentsError={comments===null} status={detail.post.status} initialized={detail.post.analysis_initialized_at!=null} failReason={detail.post.fail_reason??null} fingerprint={card?.analysisFingerprint??null} desktopActions={desktopModal&&owner?<PostActions detail status={detail.post.status} postId={id} modelCommentId={card?.modelCommentId??null} fingerprint={card?.analysisFingerprint??null} drink={true} saved={Boolean(row?.saved_meal_id)}/>:undefined} sourcePostId={detail.post.source_post_id} key={`thread:${id}`} postId={id} readOnly={true}/>;
- const token=randomUUID(),secondary=getPostDetailSecondary(supabase,detail,zone,undefined,userId);
+ const token=randomUUID();
  return <DetailRefreshOwner key={id} postId={id} snapshot={detailReadinessSnapshot(detail.post as unknown as Record<string,unknown>)} desktopModal={desktopModal}><DetailSecondaryProvider key={id} token={token}><div data-post-detail={id}>
   <span hidden data-post-detail-ready={id}/>
   <LocalTimeZone zone={zone} explicit={Boolean(cookieZone)}/>

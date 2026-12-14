@@ -1,4 +1,6 @@
 begin;
+set local lock_timeout='1s';
+set local statement_timeout='5s';
 
 -- Both tabs use the same public-photo eligibility filter. This helper is not
 -- callable through PostgREST. The two bounded reads expose public fields only.

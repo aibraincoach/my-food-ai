@@ -5,6 +5,7 @@ import {useRef, useState} from 'react';
 import {useTranslations} from 'next-intl';
 import {Icon} from '@/components/ui/Icon';
 import {abortSignals} from '@/lib/cancellation';
+import {withSharedReturn} from '@/lib/auth/shared-return';
 
 type Props = {
   postId: string;
@@ -50,11 +51,16 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
 
   return <>
     <div className="flex min-h-11 items-center gap-5 text-[15px]">
-      <button type="button" onClick={()=>void like()} disabled={busy || (!signedIn && !onJoin)}
-        aria-label={current.liked ? t('liked') : t('like')} aria-pressed={current.liked}
-        className={'flex min-h-11 items-center gap-1.5 '+(current.liked ? 'text-accent' : '')}>
-        <Icon name="heart" active={current.liked} size={22}/><span>{current.count}</span>
-      </button>
+      {!signedIn&&!onJoin
+        ? <Link href={withSharedReturn('/sign-up','/social/'+postId)} aria-label={t('joinToComment')}
+            className="flex min-h-11 items-center gap-1.5">
+            <Icon name="heart" size={22}/><span>{current.count}</span>
+          </Link>
+        : <button type="button" onClick={()=>void like()} disabled={busy}
+            aria-label={current.liked ? t('liked') : t('like')} aria-pressed={current.liked}
+            className={'flex min-h-11 items-center gap-1.5 '+(current.liked ? 'text-accent' : '')}>
+            <Icon name="heart" active={current.liked} size={22}/><span>{current.count}</span>
+          </button>}
       <Link href={'/social/'+postId+'#meal-comments'} aria-label={t('commentCount',{count:comments})}
         className="flex min-h-11 items-center gap-1.5">
         <Icon name="comment" size={21}/><span>{comments}</span>
