@@ -342,3 +342,17 @@ Cache persistence is best-effort and logs a failure without truncating an
 already-served image. A later view can regenerate a missing width; this is not
 a certificate or a fallback to primary reads. Pre-generation and the count gate
 remain the durable proof for the existing library.
+
+
+### Unsupported originals during variant pre-generation
+
+The live width gate requires zero missing sharp-v2 widths for every **decodable**
+referenced original. Non-JPEG bytes are also unsupported by the serving path
+(readFeedSource requires JPEG), even if another decoder recognizes their format.
+A certificate-verified original that Sharp cannot decode is
+recorded in the fsynced journal as skipped/unsupported-original, with its original
+path and SHA-256. Its widths are excluded on resume; the dry-run report lists each
+unsupported original with path, post ID and status. Preserve the original bytes
+on both stores. Any certificate mismatch, network/timeout, fence or other error
+still stops the batch. Unsupported is never a retirement exemption: removing its
+primary copy still requires the certified R2 bytes with the same SHA.

@@ -50,7 +50,7 @@ export function versionFence(read: ReadObjects) {
 }
 
 /** Appends one JSON line per outcome and fsyncs it before the copy goes on. */
-export type JournalOutcome = CopyOutcome | {path: string; state: 'skipped'; code: 'source-gone'};
+export type JournalOutcome = CopyOutcome | {path: string; state: 'skipped'; code: 'source-gone'} | {path:string;state:'skipped';code:'unsupported-original';original:string;sha256:string};
 export function fsyncJournal(file: string) {
   return async (outcome: JournalOutcome) => {
     const fd = openSync(file, 'a', 0o600);
