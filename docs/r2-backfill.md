@@ -226,3 +226,13 @@ node --env-file=<private env> --import ./scripts/lib/server-only.mjs --import ts
 Tests start both entrypoints as actual Node24 child processes against the
 local stack. Helper-only tests did not exercise the old entrypoint module
 format and therefore missed the startup error.
+
+Existing R2 objects with equal SHA-256, size and content type can be certified
+when only Cache-Control differs. The backfill reports `cacheControlDiffered`
+and journals `cache-control-differs`; it never rewrites the existing object.
+Content encoding/type or byte differences still refuse certification. Older dual
+writes could omit R2 cache metadata while Supabase defaulted to max-age=3600.
+Cards signed via the R2 read store inherit R2 response metadata, so an absent
+Cache-Control means no explicit one-hour browser-cache lifetime for that card;
+its PNG content and display are unchanged. New cards explicitly set 3600 seconds
+on both stores.

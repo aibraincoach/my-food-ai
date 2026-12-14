@@ -111,3 +111,12 @@ test('a missing certified R2 object cannot be reconstructed after the primary by
  f.options.source.get=async()=>({data:null,error:new MediaFailure('missing','gone')});
  const result=await executeR2CopyBatch(f.entries,f.options);assert.equal(result.complete,false);assert.equal(result.failure,'source-read-failed');assert.equal(f.events.filter(e=>e.startsWith('put:')).length,0);
 });
+
+test('equal existing bytes with only cache metadata different certify without rewriting and report the difference',async()=>{
+ const f=setup();f.objects.set(entry(0).path,body);const get=f.options.destination.get;
+ f.options.destination.get=async(...args)=>{const r=await get(...args);r.data.headers.delete('cache-control');return r;};
+ const r=await executeR2CopyBatch(f.entries,f.options);assert.equal(r.complete,true);assert.equal(r.certified,1);assert.equal(r.cacheControlDiffered,1);assert.equal(f.journal.at(-1).code,'cache-control-differs');assert.equal(f.certificates.size,1);assert.deepEqual(f.objects.get(entry(0).path),body);
+});
+test('equal existing bytes with a content encoding mismatch never certify',async()=>{
+ const f=setup();f.objects.set(entry(0).path,body);const get=f.options.destination.get;f.options.destination.get=async(...args)=>{const r=await get(...args);r.data.headers.set('content-encoding','gzip');return r;};const r=await executeR2CopyBatch(f.entries,f.options);assert.equal(r.complete,false);assert.equal(f.certificates.size,0);
+});
