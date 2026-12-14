@@ -23,6 +23,7 @@ export const jobHandlers: JobHandlers = Object.freeze({
   remainder: lazy(() => import("@/lib/worker/jobs/remainder")),
   card_backfill: lazy(() => import("@/lib/worker/jobs/card_backfill")),
   media_cleanup: lazy(() => import("@/lib/worker/jobs/media_cleanup")),
+  photo_screen_backfill: lazy(() => import("@/lib/worker/jobs/photo_screen_backfill")),
 });
 
 // Tests pass their own table (including fixture kinds); production always uses the one above.
