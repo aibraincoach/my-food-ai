@@ -85,7 +85,9 @@ test('Follow is the drawn dark 44 px button; only Requested is outlined', () => 
   const follow = source.match(/<ActionButton(?:(?!<\/ActionButton>).)*?\{t\('actions\.request'\)\}<\/ActionButton>/s)?.[0];
   assert.ok(follow, 'Follow ActionButton missing');
   assert.doesNotMatch(follow, /variant=/);
-  assert.match(follow, /\bh-11\b/);
+  // 44 px: its own h-11, and min-h-11! (Tailwind v4 important) to beat ActionButton's 48 px minimum.
+  assert.match(follow, /className=\{?[`'"][^`'"]*(?<![\w-])h-11(?![\w-])/);
+  assert.match(follow, /(?<![\w-])min-h-11!/);
 });
 
 test('callers pass an existing busy label; the sign-in page passes it from the server', () => {
