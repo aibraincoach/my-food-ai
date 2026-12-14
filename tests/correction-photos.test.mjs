@@ -25,3 +25,8 @@ test('numbers count the carousel as the person sees it; ineligible photos are ne
   assert.ok(!chosen.includes('p20') && !chosen.includes('p1'));
   assert.deepEqual(namedPhotoNumbers(['photo 0', 'photo 999', 'Photo #3', 'the 4th photo', '5枚目']), [3, 4, 5]);
 });
+
+test('a Japanese number longer than three digits names no photo, not its first three digits', () => {
+  assert.deepEqual(namedPhotoNumbers(['写真1000は違う', '1000枚目']), []);
+  assert.deepEqual(namedPhotoNumbers(['写真12', '3枚目']), [12, 3]);
+});

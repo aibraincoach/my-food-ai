@@ -190,8 +190,10 @@ begin
  if not found then raise exception 'Post not found' using errcode='42501'; end if;
  if p_text is null or length(btrim(p_text))=0 or length(p_text)>4000 then raise exception 'Invalid comment' using errcode='22023'; end if;
  insert into public.post_comments(post_id,author,body) values(p_post_id,'user',btrim(p_text)) returning * into result;
- insert into public.jobs(post_id,kind,priority,status)
- select p_post_id,'correct',100,'queued' where not exists (
+ -- clock_timestamp(), as attachment jobs use: a reply that waited on the meal
+ -- lock never sorts before an attachment that committed first.
+ insert into public.jobs(post_id,kind,priority,status,created_at)
+ select p_post_id,'correct',100,'queued',clock_timestamp() where not exists (
   select 1 from public.jobs where post_id=p_post_id and kind='correct' and not(payload ? 'attachment_position') and
    (status='queued' or (status='running' and not coalesce((payload->>'correction_applied')::boolean,false)))
  );
@@ -401,8 +403,8 @@ begin
   'photo_question_answer_ids',prior_answers||to_jsonb(consumed)) where id=p_job_id;
  if reply_pending then
   -- A queued attachment never carries a reply to this question; the reply job claims ahead of it.
-  insert into public.jobs(post_id,kind,priority,status)
-  select p_post_id,'correct',100,'queued' where not exists(select 1 from public.jobs where post_id=p_post_id and kind='correct'
+  insert into public.jobs(post_id,kind,priority,status,created_at)
+  select p_post_id,'correct',100,'queued',clock_timestamp() where not exists(select 1 from public.jobs where post_id=p_post_id and kind='correct'
     and status='queued' and not(payload ? 'attachment_position'));
  end if;
  update public.posts set status=case when reply_pending or public.has_queued_attachments(p_post_id) then 'processing' else 'needs_input' end,
