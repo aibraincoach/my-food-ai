@@ -1,12 +1,12 @@
 // node --env-file=<private env> --import ./scripts/lib/server-only.mjs --import tsx scripts/restore-photo-outlines.mts plan <post UUID> <new private directory>
-// execute <directory> --approve <plan SHA256> requires planner-approved matches.
+// execute <directory> --approve <plan SHA256> --mapping <file> --approve-mapping <SHA256>
 import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import{createHash,randomUUID}from'node:crypto';
 import{createAdminClient}from'../src/lib/supabase/admin';
 import{loadFirstPhoto,segmentPost,identifyMeal}from'../src/lib/pipeline/analyze';
 import{uploadSelectedMasks}from'../src/lib/pipeline/selected-masks';
 import{traceContext}from'../src/lib/trace/context';
 import{serviceWriteMediaStore}from'../src/lib/media/store/write-server';
-import{matchOutlineRegions,executeOutlinePlan}from'./lib/outline-only';
+import{matchOutlineRegions,executeOutlinePlan,readApprovedOutlineExecution}from'./lib/outline-only';
 import{readOutlineSnapshot,commitOutlinePatches,outlineErrorEvidence,isOutlineCommitOutcomeUnknown}from'./lib/outline-sql.mjs';
 import{disposalTarget}from'./lib/r2-disposal-target.mjs';
 const sha=(bytes:Uint8Array|string)=>createHash('sha256').update(bytes).digest('hex');
@@ -28,16 +28,16 @@ if(mode==='plan'){
  const content=JSON.stringify(plan);fs.writeFileSync(path.join(directory,'plan.private.json'),content,{mode:0o600,flag:'wx'});save(path.join(directory,'model-traces.private.json'),traceRows);
  console.log(JSON.stringify({mode,postId,target,planSHA256:sha(content),matches:plan.matches,unmatched:plan.unmatched,writes:0}));
 }else{
- assert.equal(args.length,3);const[directory,flag,approved]=args;assert.equal(flag,'--approve');assert.match(approved,/^[a-f0-9]{64}$/);
- const content=fs.readFileSync(path.join(directory,'plan.private.json'),'utf8');assert.equal(sha(content),approved,'Approved plan changed');const plan=JSON.parse(content);assert.equal(plan.version,1);assert.deepEqual(plan.target,target);assert.ok(plannedIds.has(plan.before.postId)||process.env.MFA_TEST_DISPOSABLE==='1');
+ assert.equal(args.length,7);const[directory,flag,approved,mappingFlag,mappingFile,approvalFlag,mappingSHA]=args;assert.equal(flag,'--approve');assert.equal(mappingFlag,'--mapping');assert.equal(approvalFlag,'--approve-mapping');
+ const content=fs.readFileSync(path.join(directory,'plan.private.json'),'utf8'),mappingText=fs.readFileSync(mappingFile,'utf8'),{plan,mapping}=readApprovedOutlineExecution(content,approved,mappingText,mappingSHA);assert.equal(plan.version,1);assert.deepEqual(plan.target,target);assert.ok(plannedIds.has(plan.before.postId)||process.env.MFA_TEST_DISPOSABLE==='1');
  const operationId=randomUUID(),operationFile=path.join(directory,'execute-'+operationId+'.private.json');
- const state={operationId,planSHA256:approved,postId:plan.before.postId,maskPrefix:plan.before.ownerId+'/'+plan.before.postId+'/masks/'+operationId+'/',startedAt:new Date().toISOString(),phase:'before-upload'};
+ const state={operationId,planSHA256:approved,mappingSHA256:mappingSHA,postId:plan.before.postId,maskPrefix:plan.before.ownerId+'/'+plan.before.postId+'/masks/'+operationId+'/',startedAt:new Date().toISOString(),phase:'before-upload'};
  save(operationFile,state);const record=(patch:object)=>{Object.assign(state,patch);fs.writeFileSync(operationFile,JSON.stringify(state,null,1),{mode:0o600});};
  const pending=await admin.from('jobs').select('id',{count:'exact',head:true}).eq('post_id',plan.before.postId).in('status',['queued','running']);assert.equal(pending.error,null);assert.equal(pending.count,0,'Wait for active meal jobs');
  const photo=await loadFirstPhoto(admin,plan.before.postId);assert.equal(sha(photo.bytes),plan.photoSHA256,'Photo changed');
  plan.regions=plan.regions.map((r:any)=>({...r,raster:new Uint8Array(Buffer.from(r.raster,'base64'))}));
  try{
- const result=await executeOutlinePlan(plan,{read:async()=>readOutlineSnapshot(plan.before.postId),
+ const result=await executeOutlinePlan(plan,mapping,{read:async()=>readOutlineSnapshot(plan.before.postId),
  upload:async regions=>{await uploadSelectedMasks(admin,regions,plan.width,plan.height,operationId);record({phase:'uploaded',paths:regions.map(r=>r.maskPath)});},
  commit:async(before,updates)=>{record({phase:'committing',updates});return commitOutlinePatches(before,updates);},
  cleanup:async paths=>{const{data,error}=await admin.rpc('referenced_rebuild_masks',{p_paths:paths});assert.equal(error,null);assert.ok(Array.isArray(data)&&data.every(p=>paths.includes(p)));const unused=paths.filter(p=>!data.includes(p));if(unused.length){const removed=await(await serviceWriteMediaStore(admin,true)).remove(unused);assert.equal(removed.error,null);}record({cleanup:{unreferencedRemoved:unused,retainedReferenced:data}});}});

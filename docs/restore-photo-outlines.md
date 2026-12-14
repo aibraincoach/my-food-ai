@@ -14,10 +14,17 @@ With Node 24, private production environment and the reviewed checkout:
 
 ```sh
 node --env-file=<private-env> --import ./scripts/lib/server-only.mjs --import tsx scripts/restore-photo-outlines.mts plan <post-uuid> <new-private-directory>
-node --env-file=<private-env> --import ./scripts/lib/server-only.mjs --import tsx scripts/restore-photo-outlines.mts execute <private-directory> --approve <approved-plan-sha256>
+node --env-file=<private-env> --import ./scripts/lib/server-only.mjs --import tsx scripts/restore-photo-outlines.mts execute <private-directory> --approve <approved-plan-sha256> --mapping <planner-mapping.json> --approve-mapping <mapping-sha256>
 ```
 
 Plan all five; send their match/unmatched summaries and hashes to the planner.
+The planner may approve explicit (postId, itemId, regionIndex) pairs for the same
+physical food under different wording. Execute ONLY those pairs from the approved
+mapping file; automatic name matches never add an extra item. The mapping SHA
+binds the exact approval bytes and the original plan SHA binds every region name,
+box and index, so a second SAM result cannot silently renumber the mapping. Each
+pair must name an existing unmasked item and a named region of that frozen plan;
+one item or region cannot be assigned twice. Rejected/unlisted items stay bare.
 After approval, execute one meal at a time. The execute command uses the approved
 SAM rasters rather than making new guesses. It checks the source photo SHA and
 meal revision again, uploads only matched masks via uploadSelectedMasks with a
