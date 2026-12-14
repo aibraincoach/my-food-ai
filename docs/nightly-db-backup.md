@@ -21,7 +21,7 @@ umask 077
 set -o pipefail
 age --decrypt -i IDENTITY recovered.tar.age |
   podman run --rm -i --network none --user 100:101 --entrypoint /bin/sh \
-    docker.io/supabase/postgres:17.12.0.008 \
+    docker.io/supabase/postgres@sha256:27eab298e4a1f4dd75be033a88d047f29e611a4232d8bdae42e1a5d87557cc76 \
     -c "$(cat tests/ops/restore-db-backup-container.sh)" \
   > restore-counts.private.jsonl 2> restore-errors.private.log
 jq -es 'length == 2 and .[0] == .[1]' restore-counts.private.jsonl

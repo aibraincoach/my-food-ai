@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
-[[ $# == 1 && -r "$1" ]]
+[[ $# == 1 ]]
 env_file=$1
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/my-food-ai-db-backup"
 mkdir -p "$state_dir"
@@ -12,7 +12,7 @@ repo=aibraincoach/my-food-ai
 title='Nightly database backup failed'
 script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 export PATH="/usr/pgsql-17/bin:$HOME/.local/bin:/usr/bin:/bin:$PATH"
-if nice -n 19 /usr/bin/node --env-file="$env_file" "$script_dir/db-backup.mjs" upload >>"$log" 2>&1; then
+if [[ -r "$env_file" ]] && nice -n 19 /usr/bin/node --env-file="$env_file" "$script_dir/db-backup.mjs" upload >>"$log" 2>&1; then
   exit 0
 fi
 message="The database backup job failed at $(date -u +%FT%TZ). Check its private host log. The alert contains no database output."
