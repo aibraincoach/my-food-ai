@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {retireR2PrimaryBatch} from '../src/lib/media/store/retire-primary.ts';
+import {retireR2PrimaryBatch,sweepR2PrimaryBatch} from '../src/lib/media/store/retire-primary.ts';
 const path='owner/post/0.jpg',body=new TextEncoder().encode('photo');
 function fixture({referenced=true,protected:protect=false,r2='photo',certified=true}={}){
  const row={path,version:'v1',size:'5',mimetype:'image/jpeg',cacheControl:'no-cache',referenced,protected:protect};
  const stored=new Map([[path,row]]),records=[];let removes=0;
- const deps={certificate:async()=>certified?{bytes:5,sha256:createHash('sha256').update(body).digest('hex')}:null,inspect:async paths=>paths.flatMap(p=>stored.has(p)?[{...stored.get(p)}]:[]),signal:new AbortController().signal,record:async r=>records.push(r),
+ const deps={clearRetries:async()=>{},certificate:async()=>certified?{bytes:5,sha256:createHash('sha256').update(body).digest('hex')}:null,inspect:async paths=>paths.flatMap(p=>stored.has(p)?[{...stored.get(p)}]:[]),signal:new AbortController().signal,record:async r=>records.push(r),
   source:{principal:{kind:'service'},get:async()=>({data:new Response(body),error:null}),remove:async paths=>{removes++;paths.forEach(p=>stored.delete(p));return{data:null,error:null};}},
   destination:{principal:{kind:'service'},get:async()=>r2===null?{data:null,error:{kind:'missing'}}:{data:new Response(r2),error:null},remove:async()=>assert.fail('R2 must never be removed')}};
  return{deps,stored,records,get removes(){return removes;}};
@@ -32,3 +32,10 @@ test('path and chunk bounds refuse before storage access',async()=>{
 });
 
 test('unreferenced certified objects still require matching R2 bytes',async()=>{const f=fixture({referenced:false,r2:null});await assert.rejects(retireR2PrimaryBatch([path],f.deps),/not verified/);assert.equal(f.removes,0);});
+
+test('one damaged retry is recorded while a good unrelated path retires',async()=>{
+ const f=fixture(),bad='owner/post/bad.jpg',failures=[];f.stored.set(bad,{...f.stored.get(path),path:bad});
+ const get=f.deps.destination.get;f.deps.destination.get=async p=>p===bad?{data:new Response('other'),error:null}:get(p);
+ const result=await sweepR2PrimaryBatch([bad,path],{...f.deps,failRetry:async(p,e)=>failures.push({path:p,error:e})});
+ assert.deepEqual(result,{removed:1,failed:1});assert.equal(failures[0].path,bad);assert.match(failures[0].error,/not verified/);assert.ok(f.stored.has(bad));assert.equal(f.stored.has(path),false);
+});

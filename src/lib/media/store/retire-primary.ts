@@ -11,6 +11,7 @@ export type RetirementRecord={path:string;state:'protected'|'uncertified'|'alrea
 export async function retireR2PrimaryBatch(paths:readonly string[],deps:{
  inspect(paths:readonly string[]):Promise<RetirementRow[]>;
  certificate(path:string):Promise<{bytes:number;sha256:string}|null>;
+ clearRetries(paths:readonly string[]):Promise<void>;
  source:MediaStore;destination:MediaStore;signal:AbortSignal;
  record(record:RetirementRecord):Promise<void>;
 }):Promise<{removed:number;protected:number;alreadyGone:number;uncertified:number}>{
@@ -21,7 +22,7 @@ export async function retireR2PrimaryBatch(paths:readonly string[],deps:{
  const selected:RetirementRow[]=[];let protectedCount=0,alreadyGone=0,uncertified=0;
  for(const path of paths){
   const row=rows.get(path);
-  if(!row){await deps.record({path,state:'already-gone'});alreadyGone++;continue;}
+  if(!row){await deps.clearRetries([path]);await deps.record({path,state:'already-gone'});alreadyGone++;continue;}
   if(typeof row.protected!=='boolean'||typeof row.referenced!=='boolean')throw Error('Invalid retirement reference state');
   if(row.protected){await deps.record({path,state:'protected'});protectedCount++;continue;}
   if(!row.version)throw Error('Storage generation is missing');
@@ -52,6 +53,26 @@ export async function retireR2PrimaryBatch(paths:readonly string[],deps:{
  const result=await deps.source.remove(selected.map(row=>row.path));
  if(result.error)throw Error('Primary retirement failed');
  if((await deps.inspect(selected.map(row=>row.path))).length)throw Error('Primary retirement read-back failed');
+ await deps.clearRetries(selected.map(row=>row.path));
  for(const row of selected)await deps.record({path:row.path,state:'removed'});
  return{removed:selected.length,protected:protectedCount,alreadyGone,uncertified};
+}
+
+/** One damaged retry must not prevent unrelated staging from retiring. */
+export async function sweepR2PrimaryBatch(paths:readonly string[],deps:Parameters<typeof retireR2PrimaryBatch>[1]&{
+ failRetry(path:string,error:string):Promise<void>;
+}) {
+ if(paths.length>25)throw Error('Invalid sweep batch');
+ const total={removed:0,failed:0};
+ for(const path of paths){
+  if(deps.signal.aborted)break;
+  try{
+   const result=await retireR2PrimaryBatch([path],deps);
+   if(result.uncertified)throw Error('Staging certificate is missing');
+   total.removed+=result.removed;
+  }catch(error){
+   await deps.failRetry(path,error instanceof Error?error.message:'Staging retirement failed');total.failed++;
+  }
+ }
+ return total;
 }

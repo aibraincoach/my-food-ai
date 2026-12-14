@@ -140,7 +140,12 @@ published post_media originals/feed copies and active avatars; those primaries
 are retired only by the operator after the count and health checks.
 
 Live draft uploads remain on Supabase until publish. The gate ignores shot
-reservations with no uploaded bytes, verifies that uploaded live stages still
+reservations with no uploaded bytes, verifies that uploaded live stages whose storage rows remain still
 exist on the primary, and never requires their R2 copies. If in-flight misses
 occur, retry the gate with a bounded attempt and report remaining failures;
 never force the switch. The retirement inspector protects those live stages.
+
+Each failed staging retry records its attempts, last error and attempt time.
+Other rows continue in the same sweep. After five failures a row is excluded
+from automatic selection and remains visible in r2_primary_staging_retry for
+operator repair/reconciliation; it is never silently discarded.

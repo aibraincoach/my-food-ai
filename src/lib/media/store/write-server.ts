@@ -92,7 +92,9 @@ export async function retirePrimaryCopies(client:SupabaseClient,paths:string[]):
  if(process.env.MEDIA_WRITE_MODE!=='r2-only'||!paths.length)return;
  const removed=await serviceMediaStore(client).remove([...new Set(paths)]);
  if(removed.error){
-  await (await import('./retire-primary-server')).recordFailedPrimaryStaging(client,[...new Set(paths)]);
+  try{await (await import('./retire-primary-server')).recordFailedPrimaryStaging(client,[...new Set(paths)]);}
+  catch{console.error('Failed primary staging retry could not be recorded');}
   throw new DualMediaWriteFailure('primary','staging-delete',removed.error);
  }
+ await (await import('./retire-primary-server')).clearRemovedPrimaryRetries(client,[...new Set(paths)]);
 }

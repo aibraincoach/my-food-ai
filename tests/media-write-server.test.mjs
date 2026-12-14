@@ -9,8 +9,9 @@ import {validateMediaModes} from '../src/lib/media/store/read-mode.ts';
 import * as dualWrites from '../src/lib/media/store/dual-write.ts';
 import {DualMediaWriteFailure,isDualMediaWriteFailure} from '../src/lib/media/store/dual-write.ts';
 const source=ts.transpileModule(readFileSync(new URL('../src/lib/media/store/write-server.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-function factory(env={},failCreationOnce=false,mirrorStore={}){const calls=[],primary={principal:{kind:'service'}},user={principal:{kind:'user',userId:'alice'}},exports={};vm.runInNewContext(source,{exports,process:{env},URL,Error,Uint8Array,ArrayBuffer,Blob,require(name){
+function factory(env={},failCreationOnce=false,mirrorStore={},recorderFails=false){const calls=[],primary={principal:{kind:'service'}},user={principal:{kind:'user',userId:'alice'}},exports={};vm.runInNewContext(source,{exports,process:{env},URL,Error,Uint8Array,ArrayBuffer,Blob,console:{error(){}},require(name){
  if(name==='server-only')return{};if(name==='./read-mode')return{validateMediaModes};if(name==='node:crypto')return nodeCrypto;
+ if(name==='./retire-primary-server')return{recordFailedPrimaryStaging:async(_db,paths)=>{calls.push(['record-staging',...paths]);if(recorderFails)throw Error('record failure');},clearRemovedPrimaryRetries:async(_db,paths)=>calls.push(['clear-staging',...paths])};
  if(name==='./supabase')return{userMediaStore:()=>user};
  if(name==='./supabase-server')return{serviceMediaStore:()=>primary,streamingUserMediaStore:(_client,id,context)=>{calls.push(['session',id,context.headers.Authorization]);return user;}};
  if(name==='./dual-write')return{...dualWrites,DualMediaWriteFailure,isDualMediaWriteFailure,dualWriteMediaStore:(p,m)=>{calls.push(['dual',p.principal.kind,m.principal.kind]);return{...p,dual:true};}};
@@ -70,4 +71,15 @@ test('configured user views share one process S3 client without a per-user clien
  const f=factory({...settings});
  const alice=await f.configuredR2MediaStore({kind:'user',userId:'alice'}),bob=await f.configuredR2MediaStore({kind:'user',userId:'bob'});
  assert.equal(alice.principal.userId,'alice');assert.equal(bob.principal.userId,'bob');assert.equal(f.calls.filter(c=>c[0]==='s3').length,1);
+});
+
+for(const recorderFails of [false,true])test('staging removal failure keeps typed 503 even when recording fails: '+recorderFails,async()=>{
+ const f=factory({...settings,MEDIA_WRITE_MODE:'r2-only',MEDIA_READ_MODE:'r2'},false,{},recorderFails);
+ f.primary.remove=async()=>({error:{kind:'failed'}});
+ await assert.rejects(f.retirePrimaryCopies({},['alice/stage/0.jpg']),e=>e.status===503&&e.operation==='staging-delete');
+ assert.equal(f.calls.filter(c=>c[0]==='record-staging').length,1);
+});
+test('successful staging retirement clears its exact retry records',async()=>{
+ const f=factory({...settings,MEDIA_WRITE_MODE:'r2-only',MEDIA_READ_MODE:'r2'});f.primary.remove=async()=>({error:null});
+ await f.retirePrimaryCopies({},['alice/stage/0.jpg']);assert.deepEqual(f.calls,[['clear-staging','alice/stage/0.jpg']]);
 });

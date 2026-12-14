@@ -14,7 +14,7 @@ begin
  if exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname in('media_owner_update','media_avatar_update'))then raise exception 'Primary overwrites are not retired' using errcode='55000';end if;
  return query
 with meals as materialized (
-  select id, user_id::text || '/' || id::text as prefix,
+  select id,
     case when deleted_at is null then 'live'
          when deleted_at > transaction_timestamp() - interval '30 days' then 'restorable'
          else 'expired_meal' end as class
@@ -22,14 +22,6 @@ with meals as materialized (
 ), media as materialized (
   select m.storage_path, m.kind, p.class
   from public.post_media m join meals p on p.id = m.post_id
-), drafts as materialized (
-  -- A draft's reservation is live while it is unpublished and its cleanup job
-  -- has not run. R2 serves alone after cutover (no fallback), so a live draft's
-  -- objects are copied; an expired one's are not (planner 12-14 04:13Z).
-  select d.user_id::text || '/' || d.id::text as prefix,
-    (j.id is null or j.status in ('queued','running')) as live
-  from public.post_upload_drafts d left join public.jobs j on j.id = d.cleanup_job_id
-  where not d.published
 ), photo_paths as (
   select storage_path as path, class, 'post_media' as family from media
   union all
@@ -90,7 +82,9 @@ grant execute on function public.inspect_r2_primary_retirement(text[]) to servic
 -- Exact post-commit failures only; this is never a scan of the meal library.
 create table public.r2_primary_staging_retry(
  path text primary key references public.media_r2_copy(path),
- created_at timestamptz not null default now()
+ created_at timestamptz not null default now(),
+ attempts integer not null default 0 check(attempts>=0),
+ last_error text,last_attempt_at timestamptz
 );
 alter table public.r2_primary_staging_retry enable row level security;
 revoke all on public.r2_primary_staging_retry from public,anon,authenticated;
@@ -100,13 +94,19 @@ language sql stable security definer set search_path=public,pg_temp as $$
  select r.path from public.r2_primary_staging_retry r
  join storage.objects o on o.bucket_id='media' and o.name=r.path
  cross join lateral public.inspect_r2_primary_retirement(array[r.path]) inspected
- where not inspected.protected and not exists(select 1 from public.post_media m where r.path=m.storage_path or r.path=regexp_replace(m.storage_path,'[.]jpg$','.feed.jpg'))
+ where r.attempts<5 and not inspected.protected and not exists(select 1 from public.post_media m where r.path=m.storage_path or r.path=regexp_replace(m.storage_path,'[.]jpg$','.feed.jpg'))
  and not exists(select 1 from public.profiles p where p.avatar_media_id is not null
    and r.path like p.id::text||'/avatar/'||p.avatar_media_id::text||'/%')
  order by r.created_at,r.path limit 25;
 $$;
 revoke all on function public.list_r2_primary_staging() from public,anon,authenticated;
 grant execute on function public.list_r2_primary_staging() to service_role;
+create function public.fail_r2_primary_staging(p_path text,p_error text) returns void
+language sql security definer set search_path=public,pg_temp as $$
+ update public.r2_primary_staging_retry set attempts=attempts+1,last_error=left(p_error,200),last_attempt_at=now() where path=p_path;
+$$;
+revoke all on function public.fail_r2_primary_staging(text,text) from public,anon,authenticated;
+grant execute on function public.fail_r2_primary_staging(text,text) to service_role;
 create function public.queue_r2_primary_sweep() returns void
 language sql security definer set search_path=public,pg_temp as $$
  insert into public.jobs(post_id,kind,priority,status,payload)

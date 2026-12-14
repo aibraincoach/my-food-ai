@@ -10,7 +10,7 @@ const run=sql=>{
 };
 test('both overwrite policies are gone and only service may inspect or queue primary retirement',()=>{
  assert.equal(run("select count(*) from pg_policies where schemaname='storage' and tablename='objects' and policyname in('media_owner_update','media_avatar_update');"),'0');
- for(const role of ['anon','authenticated'])for(const fn of ['inspect_r2_primary_retirement(text[])','list_r2_primary_staging()','queue_r2_primary_sweep()'])
+ for(const role of ['anon','authenticated'])for(const fn of ['inspect_r2_primary_retirement(text[])','list_r2_primary_staging()','queue_r2_primary_sweep()','fail_r2_primary_staging(text,text)'])
   assert.equal(run(`select has_function_privilege('${role}','public.${fn}','execute');`),'f');
 });
 test('retirement sees published references, protects live uploads and queues one bounded sweep',()=>{
@@ -37,5 +37,8 @@ test('retirement sees published references, protects live uploads and queues one
  if exists(select 1 from public.list_r2_primary_staging() as s(candidate_path) where s.candidate_path=draft_path) then raise exception 'Live draft admitted to sweep';end if;
  perform public.queue_r2_primary_sweep();perform public.queue_r2_primary_sweep();
  if (select count(*) from public.jobs where kind='media_cleanup' and payload->>'r2_primary_sweep'='true' and status='queued')<>1 then raise exception 'Duplicate sweep queue';end if;
+ for counter in 1..5 loop perform public.fail_r2_primary_staging(leftover,'Certified R2 bytes are not verified');end loop;
+ if exists(select 1 from public.list_r2_primary_staging() as s(candidate_path) where s.candidate_path=leftover)then raise exception 'Poison row still admitted';end if;
+ if not exists(select 1 from public.r2_primary_staging_retry r where r.path=leftover and attempts=5 and last_error='Certified R2 bytes are not verified')then raise exception 'Poison row is not visible with failure metadata';end if;
  end$$;`);
 });

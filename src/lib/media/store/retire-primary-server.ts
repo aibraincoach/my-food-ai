@@ -4,7 +4,7 @@ import {abortSignals} from '@/lib/cancellation';
 import {serviceMediaStore} from './supabase-server';
 import {configuredR2MediaStore} from './write-server';
 import {validateMediaModes} from './read-mode';
-import {retireR2PrimaryBatch,type RetirementRow} from './retire-primary';
+import {sweepR2PrimaryBatch,type RetirementRow} from './retire-primary';
 
 export async function primaryRetirementStores(db:SupabaseClient) {
  const origin=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SECRET_KEY;
@@ -12,6 +12,7 @@ export async function primaryRetirementStores(db:SupabaseClient) {
  return {
   source:serviceMediaStore(db,{origin,headers:{apikey:key,Authorization:'Bearer '+key}}),
   destination:await configuredR2MediaStore(),
+  clearRetries:async(paths:readonly string[])=>{const {error}=await db.from('r2_primary_staging_retry').delete().in('path',[...paths]).abortSignal(abortSignals.timeout(15000));if(error)throw Error('Primary staging retry could not be cleared');},
   async certificate(path:string){
    const {data,error}=await db.from('media_r2_copy').select('bytes,sha256').eq('path',path).abortSignal(abortSignals.timeout(15000)).maybeSingle();
    if(error)throw Error('Retirement certificate could not be read');return data;
@@ -28,7 +29,9 @@ export async function sweepPrimaryStaging(db:SupabaseClient) {
  const {data,error}=await db.rpc('list_r2_primary_staging').abortSignal(abortSignals.timeout(15000));
  if(error||!Array.isArray(data)||data.some(path=>typeof path!=='string')||data.length>25)throw Error('Primary staging sweep could not be planned');
  if(!data.length)return;
- return retireR2PrimaryBatch(data,{...await primaryRetirementStores(db),signal:abortSignals.timeout(120000),record:async()=>{}});
+ return sweepR2PrimaryBatch(data,{...await primaryRetirementStores(db),signal:abortSignals.timeout(120000),record:async()=>{},
+  failRetry:async(path,error)=>{const result=await db.rpc('fail_r2_primary_staging',{p_path:path,p_error:error}).abortSignal(abortSignals.timeout(15000));if(result.error)throw Error('Staging failure could not be recorded');},
+ });
 }
 
 /** Only called after a committed publication's primary deletion failed. */
@@ -50,4 +53,10 @@ export async function recordFailedPrimaryStaging(db:SupabaseClient,paths:string[
   const pending=await db.from('r2_primary_staging_retry').upsert({path},{onConflict:'path',ignoreDuplicates:true}).abortSignal(signal);
   if(pending.error)throw Error('Failed staging retry could not be recorded');
  }
+}
+
+export async function clearRemovedPrimaryRetries(db:SupabaseClient,paths:string[]) {
+ const stores=await primaryRetirementStores(db);
+ if((await stores.inspect(paths)).length)throw Error('Primary staging removal read-back failed');
+ await stores.clearRetries(paths);
 }
