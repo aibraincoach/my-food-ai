@@ -1,0 +1,58 @@
+// Real PostgreSQL/psql + private R2 I/O. The local-only blank DB owns this UUID root.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID,createHash} from 'node:crypto';
+import {mkdtempSync,writeFileSync,readFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {provisionBlankPhotoDatabase} from '../../scripts/lib/test-blank-database.mjs';
+import {psqlRead} from '../../scripts/lib/psql-read.mjs';
+import {planInventory} from '../../scripts/r2-inventory.mjs';
+import {configuredR2MediaStore} from '../../src/lib/media/store/write-server.ts';
+
+test('real count CLI passes balanced SQL certificates and rejects a newly referenced uncopied object',{skip:process.env.TEST_R2_FLOW!=='1'},async()=>{
+ assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');
+ assert.ok(['localhost','127.0.0.1','[::1]'].includes(new URL(process.env.SUPABASE_DB_URL).hostname));
+ const blank=provisionBlankPhotoDatabase();
+ const user=randomUUID(),post=randomUUID(),path=`${user}/${post}/0.jpg`,extra=`${user}/${post}/1.jpg`;
+ const dir=mkdtempSync(join(tmpdir(),'mfa-r2-count-cli-')),inventoryFile=join(dir,'inventory.json');let r2;
+ // Separate local-only setup helper: no password or URL is placed in argv.
+ const url=new URL(blank.url),sql=input=>{
+  const result=spawnSync('psql',['-XqAt','-v','ON_ERROR_STOP=1'],{input,encoding:'utf8',timeout:20000,env:{...process.env,PGHOST:url.hostname,PGPORT:url.port,PGDATABASE:url.pathname.slice(1),PGUSER:decodeURIComponent(url.username),PGPASSWORD:decodeURIComponent(url.password),PGSSLMODE:'disable'}});
+  assert.equal(result.status,0,result.stderr);return result.stdout;
+ };
+ try{
+  sql(`create schema storage;
+   create table public.posts(id uuid,user_id uuid,deleted_at timestamptz);
+   create table public.post_media(post_id uuid,storage_path text,kind text);
+   create table public.post_upload_drafts(id uuid,user_id uuid,cleanup_job_id uuid,published boolean,shots jsonb,upload_generation uuid);
+   create table public.jobs(id uuid,post_id uuid,kind text,status text,run_after timestamptz,payload jsonb);
+   create table public.post_items(post_id uuid,mask_path text);
+   create table public.profiles(id uuid,avatar_media_id uuid);
+   create table public.label_readings(photo_path text);
+   create table public.post_photo_attachments(stage_path text,target_path text,media_id uuid);
+   create table storage.objects(id uuid,bucket_id text,name text,metadata jsonb,created_at timestamptz,updated_at timestamptz);
+   create table public.media_r2_copy(path text,bytes bigint,sha256 text);`);
+  r2=await configuredR2MediaStore();const empty=await r2.list(user,{limit:1});assert.equal(empty.error,null);assert.deepEqual(empty.data.entries,[]);
+  const bytes=new TextEncoder().encode('count-cli-'+post),sha=createHash('sha256').update(bytes).digest('hex');
+  assert.equal((await r2.put(path,bytes,{contentType:'image/jpeg',upsert:false})).error,null);
+  sql(`insert into public.posts values('${post}','${user}',null);
+   insert into public.post_media values('${post}','${path}','photo');
+   insert into public.post_upload_drafts values('${randomUUID()}','${user}',null,false,'[]',null);
+   insert into storage.objects values(gen_random_uuid(),'media','${path}',jsonb_build_object('size','${bytes.length}','mimetype','image/jpeg'),now(),now());
+   insert into public.media_r2_copy values('${path}',${bytes.length},'${sha}');`);
+  const old=process.env.SUPABASE_DB_URL;process.env.SUPABASE_DB_URL=blank.url;
+  let snapshot;try{snapshot=JSON.parse(psqlRead(readFileSync(new URL('../../scripts/r2-inventory.sql',import.meta.url),'utf8')));}finally{process.env.SUPABASE_DB_URL=old;}
+  writeFileSync(inventoryFile,JSON.stringify({snapshot,chunks:planInventory(snapshot).chunks}),{mode:0o600});
+  const run=out=>spawnSync(process.execPath,['scripts/r2-count-check.mjs',inventoryFile,'--sha','all','--out',join(dir,out)],{encoding:'utf8',timeout:60000,env:{...process.env,SUPABASE_DB_URL:blank.url}});
+  const positive=run('positive');assert.equal(positive.status,0,positive.stderr+'\n'+positive.stdout);
+  const summary=JSON.parse(positive.stdout);assert.equal(summary.verified,1);assert.equal(summary.liveDrafts,1);assert.equal(summary.r2OnlyReady,true);
+  sql(`insert into public.post_media values('${post}','${extra}','photo');insert into storage.objects values(gen_random_uuid(),'media','${extra}',jsonb_build_object('size','${bytes.length}','mimetype','image/jpeg'),now(),now());`);
+  const negative=run('negative');assert.equal(negative.status,1,negative.stderr+'\n'+negative.stdout);
+  const refused=JSON.parse(negative.stdout);assert.equal(refused.liveReferencedOutsideInventory,1);assert.equal(refused.liveUnverified,1);assert.equal(refused.r2OnlyReady,false);
+ }finally{
+  if(r2){assert.equal((await r2.remove([path])).error,null);const left=await r2.list(user,{limit:1});assert.equal(left.error,null);assert.deepEqual(left.data.entries,[]);console.log(JSON.stringify({bucket:process.env.R2_BUCKET,testOnlyPrefix:user+'/',remainingAfterCleanup:0,proof:'real-count-cli'}));}
+  blank.cleanup();
+ }
+});

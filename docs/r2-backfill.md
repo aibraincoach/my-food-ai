@@ -52,15 +52,24 @@ JSON integers; a stringified bigint is refused instead of silently coerced.
 
 ## Serving
 
-`MEDIA_READ_MODE` defaults to `supabase`. Set it to `r2` after backfill
-and deployment checks. The owner feed, public meal photos, social photos,
+`MEDIA_READ_MODE` defaults to `supabase`. Set it to `r2` only after the
+`node --env-file=<private env> scripts/r2-count-check.mjs <inventory.json> --sha all --out <private-dir>` exits 0: inventory = verified + source-gone (unreferenced),
+failed = 0, missing = 0, copied-uncertified = 0 and referencedNotCopied = 0.
+A nonzero exit blocks the serving switch. Run the check immediately before
+the switch, against the same inventory, with `--sha all`. If a later dual-written
+upload lacks a certificate, capture a fresh inventory, rerun the create-only
+backfill to reconcile and certify the equal R2 bytes, then recheck. It re-reads live
+references and refuses newly referenced objects outside the inventory unless
+they have matching R2 bytes and a certificate. `MEDIA_WRITE_MODE=dual` must be
+live before inventory capture so concurrent uploads reach R2 too. Then perform
+deployment checks. The owner feed, public meal photos, social photos,
 share images and current avatar routes resolve their existing authorization
 before reading. In `r2` mode every serving read goes to R2 through one
 wrapper, `withR2Reads` (src/lib/media/store/read-server.ts), under the
 caller's own principal. There is no Supabase fallback: a missing R2 object is
 an error. So `r2` is set only after the backfill has copied and verified every
-inventoried path. Write-path reads of a fresh upload (photo loader, attach
-photo, label read) use the browser's staging objects until publication. After
+inventoried path. Reads of fresh browser uploads (publish, attach and label read) use staging
+objects until publication. The worker photo loader reads R2 in r2-only mode. After
 backfill and the read switch, set `MEDIA_WRITE_MODE=r2-only`. Worker originals,
 variants, cards, masks and avatars then use R2. Publish/attach/food requests keep
 staging until their publication RPC commits, then delete it in that request.

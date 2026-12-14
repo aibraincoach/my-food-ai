@@ -1,6 +1,7 @@
 import 'server-only';
 import {createHash} from 'node:crypto';
 import type {SupabaseClient} from '@supabase/supabase-js';
+import {verifyMediaObject} from '../../src/lib/media/store/verify-object';
 import {mirrorLoadedMedia} from '../../src/lib/media/store/dual-write';
 import {mediaPathAllowed, validMediaCacheControl, type MediaStore} from '../../src/lib/media/store/types';
 import {BACKFILL_OBJECT_LIMIT,BACKFILL_BYTE_LIMIT,BACKFILL_MAX_OBJECT_BYTES,BACKFILL_ADMISSION_MS} from './r2-backfill-limits.mjs';
@@ -44,9 +45,10 @@ async function sourceBytes(source:MediaStore,entry:CopyEntry,signal:AbortSignal)
  if(result.error)throw new BackfillRefusal('source-read-failed');
  const response=result.data;
  // The operator snapshot supplies this metadata; do not silently substitute it.
- const cache=response.headers.get('cache-control');
- const expectedCache=entry.cacheControl===undefined?null:'max-age='+entry.cacheControl;
- if(response.headers.get('content-type')!==entry.contentType||cache!==expectedCache||response.headers.get('content-encoding')){
+ // Cache metadata comes from storage.objects: Supabase's authenticated read
+ // answers with its own cache-control header ('private, no-cache',
+ // 'private, max-age=898, must-revalidate'), never the object's stored value.
+ if(response.headers.get('content-type')!==entry.contentType||response.headers.get('content-encoding')){
   await response.body?.cancel();throw new BackfillRefusal('source-metadata-changed');
  }
  const reader=response.body?.getReader();if(!reader)throw new BackfillRefusal('source-body-missing');
@@ -100,8 +102,13 @@ export async function executeR2CopyBatch(entries:readonly CopyEntry[],options:{
    const bytes=await sourceBytes(options.source,entry,signal);signal.throwIfAborted();
    // The exact source bytes are sent once; create-only reconciliation verifies
    // equal pre-existing bytes and rejects a different immutable winner.
-   const copied=await mirrorLoadedMedia(options.source,options.destination,entry.path,bytes,{contentType:entry.contentType,cacheControl:entry.cacheControl,upsert:false});
-   if(copied.error)throw new BackfillRefusal(copied.error.kind==='exists'?'destination-conflict':'destination-unverified');
+   if(prior){
+    const verified=await verifyMediaObject(options.destination,{owner:entry.path.split('/')[0],...prior},'mirror',signal);
+    if(verified.error)throw new BackfillRefusal('destination-unverified');
+   }else{
+    const copied=await mirrorLoadedMedia(options.source,options.destination,entry.path,bytes,{contentType:entry.contentType,cacheControl:entry.cacheControl,upsert:false});
+    if(copied.error)throw new BackfillRefusal(copied.error.kind==='exists'?'destination-conflict':'destination-unverified');
+   }
    signal.throwIfAborted();const metadata=await options.destination.get(entry.path,{maxBytes:entry.bytes,signal});
    if(metadata.error)throw new BackfillRefusal('destination-metadata-unavailable');
    const metadataMatches=metadata.data.headers.get('content-type')===entry.contentType&&metadata.data.headers.get('cache-control')===(entry.cacheControl===undefined?null:'max-age='+entry.cacheControl)&&!metadata.data.headers.get('content-encoding');

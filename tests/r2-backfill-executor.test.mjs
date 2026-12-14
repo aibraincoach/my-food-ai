@@ -8,7 +8,7 @@ const body=new TextEncoder().encode('original bytes');
 const entry=n=>({path:'owner/meal/'+n+'.jpg',bytes:body.length,sha256:createHash('sha256').update(body).digest('hex'),generation:'generation-1',contentType:'image/jpeg',cacheControl:'3600'});
 function setup(entries=[entry(0)]){
  const events=[],journal=[],objects=new Map(),certificates=new Map();let sourceBody=body;
- const source={principal:{kind:'service'},async get(path,{signal,maxBytes}){signal.throwIfAborted();events.push('source:'+path);assert.ok(maxBytes<=20*1024*1024);return{data:new Response(sourceBody,{headers:{'content-type':'image/jpeg','cache-control':'max-age=3600'}}),error:null};}};
+ const source={principal:{kind:'service'},async get(path,{signal,maxBytes}){signal.throwIfAborted();events.push('source:'+path);assert.ok(maxBytes<=20*1024*1024);return{data:new Response(sourceBody,{headers:{'content-type':'image/jpeg','cache-control':'private, max-age=898, must-revalidate'}}),error:null};}};
  const destination={principal:{kind:'service'},async put(path,bytes,options){events.push('put:'+path);assert.equal(options.upsert,false);assert.deepEqual(bytes,body);assert.equal(options.contentType,'image/jpeg');assert.equal(options.cacheControl,'3600');if(objects.has(path))return{data:null,error:new MediaFailure('exists','exists')};objects.set(path,new Uint8Array(bytes));return{data:{path},error:null};},async get(path){events.push('verify:'+path);return objects.has(path)?{data:new Response(objects.get(path),{headers:{'content-type':'image/jpeg','cache-control':'max-age=3600'}}),error:null}:{data:null,error:new MediaFailure('missing','missing')};},async remove(){throw Error('Deletion forbidden');}};
  const catalog={async read(path){events.push('catalog:'+path);return certificates.get(path)??null;},async insert(row){events.push('certify:'+row.path);certificates.set(row.path,{...row});}};
  const options={source,destination,catalog,async fence(row){events.push('fence:'+row.path);},async record(row){journal.push(row);},signal:new AbortController().signal};
@@ -90,3 +90,12 @@ test('the actual executor accepts the planner-produced chunk and preserves its s
 
 test('empty planner output is a clean no-op with no I/O or journal writes',async()=>{const f=setup([]);assert.deepEqual(await executeR2CopyBatch([],f.options),{complete:true,certified:0,remaining:[]});assert.deepEqual(f.events,[]);assert.deepEqual(f.journal,[]);});
 test('certificate committed before a journal failure remains reconcilable without false completion',async()=>{const f=setup();f.options.record=async row=>{if(row.state==='certified')throw Error('disk full');f.journal.push(row);};const r=await executeR2CopyBatch(f.entries,f.options);assert.equal(r.complete,false);assert.equal(r.certified,0);assert.equal(f.certificates.size,1);assert.equal(f.journal.at(-1).state,'failed');});
+
+test('Supabase\'s own authenticated-read cache header is not object metadata: an uncached original copies with none',async()=>{
+ const plain={...entry(0)};delete plain.cacheControl;const f=setup([plain]);
+ f.options.source.get=async(path,{signal})=>{signal.throwIfAborted();return{data:new Response(body,{headers:{'content-type':'image/jpeg','cache-control':'private, no-cache'}}),error:null};};
+ let put;const original=f.options.destination.put;f.options.destination.put=async(path,bytes,options)=>{put=options;return original(path,bytes,{...options,cacheControl:'3600'});};
+ const verify=f.options.destination.get;f.options.destination.get=async(...args)=>{const r=await verify(...args);if(r.data){const h=new Headers(r.data.headers);h.delete('cache-control');return{...r,data:new Response(r.data.body,{headers:h})};}return r;};
+ const r=await executeR2CopyBatch(f.entries,f.options);
+ assert.deepEqual(r,{complete:true,certified:1,remaining:[]});assert.equal(put.cacheControl,undefined);
+});
