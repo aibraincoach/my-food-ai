@@ -59,6 +59,10 @@ test('discover excludes invisible, own and followed meals and pages across a hel
       exception when sqlstate '22023' then null; end;
       begin perform public.read_discover_meals(null,null,51); raise exception 'invalid limit accepted';
       exception when sqlstate '22023' then null; end;
+      begin perform public.read_discover_meals(null,null,0); raise exception 'zero limit accepted';
+      exception when sqlstate '22023' then null; end;
+      begin perform public.read_discover_meals(null,null,null); raise exception 'null limit accepted';
+      exception when sqlstate '22023' then null; end;
     end$$;
     reset role;
     update public.follows set status='accepted' where follower_id='${viewer}' and followee_id='${prospect}';
@@ -74,5 +78,12 @@ test('discover excludes invisible, own and followed meals and pages across a hel
       begin perform public.read_discover_meals(null,null,1); raise exception 'viewer without a handle read Discover';
       exception when sqlstate '42501' then null; end;
     end$$;
+    reset role;
+    set local role anon;
+    do $$begin
+      begin perform public.read_discover_meals(null,null,1); raise exception 'anon read Discover';
+      exception when sqlstate '42501' then null; end;
+    end$$;
+    reset role;
   `);
 });
