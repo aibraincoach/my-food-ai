@@ -137,7 +137,6 @@ for(const locale of ['en','ja'])test(locale+': with the tea panel open, an error
 test('a failed tea post does not close the sheet: postTile closes only after success',()=>{
  const source=fs.readFileSync(new URL('../src/components/IntakeSheet.tsx',import.meta.url),'utf8');
  assert.match(source,/await uploadManager\.postDrink\([\s\S]*?\);\s*close\(\);\s*\} catch/);
- assert.match(source,/const postTea=async\(\)=>\{[\s\S]*?try\{await postTile\(TEA_TILE,chosenTeaMl\);\}finally\{setTeaPosting\(false\);\}/);
 });
 for(const [stored,expected] of [['tea-green','tea-green'],['tea-oolong','tea-oolong'],['not-a-tea','tea-black'],[null,'tea-black']])test('reopening opens on the last tea posted on this device ('+stored+' -> '+expected+'), at the usual size (PM 23:00Z, review T1)',()=>{
  store.clear();account=accountA;if(stored)store.set(lastTea.lastTeaKey(accountA),stored);
@@ -198,4 +197,16 @@ test('per account on one device: A posts Green, then B opens on Black and A stil
  account=accountB;assert.equal(lastTea.readLastTea(accountB),'tea-black','B starts on Black');
  assert.equal(lastTea.readLastTea(accountA),'tea-green','A keeps their own');
  account=accountA;
+});
+test('two taps on Post drink in one frame post once (Perplexity 7a62a4c8)',async()=>{
+ store.clear();account=accountA;let posts=0,release;
+ const m=JSON.parse(fs.readFileSync(new URL('../messages/en.json',import.meta.url),'utf8'));
+ const render=component('src/components/IntakeSheet.tsx','en',{...dependencies,'@/lib/posts/upload-manager':{uploadManager:{postDrink:()=>{posts++;return new Promise(resolve=>{release=resolve;});}}}},{[S.sizeTile]:TEA,[S.teaId]:'tea-green'},[]);
+ const post=nodes(render({embedded:true})).find(n=>n.type==='button'&&text(n)===m.postMenu.postDrink);
+ post.props.onClick();post.props.onClick();
+ await new Promise(resolve=>setTimeout(resolve,20));
+ assert.equal(posts,1,'the second tap, before any re-render, is refused');
+ release();await new Promise(resolve=>setTimeout(resolve,20));
+ post.props.onClick();await new Promise(resolve=>setTimeout(resolve,20));
+ assert.equal(posts,2,'after the first post settles, a new tap posts again');release();
 });

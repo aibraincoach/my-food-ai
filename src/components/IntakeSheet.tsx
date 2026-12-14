@@ -44,6 +44,8 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
   const [posted, setPosted] = useState<Posted[]>([]);
   const [undoing, setUndoing] = useState<string | null>(null);
   const captionPending = useRef(false);
+  // Set before the first await: two taps in one frame see the same state.
+  const teaPostingRef = useRef(false);
   const [tileCounts, setTileCounts] = useState<number[]>(DRINK_TILES.map(() => 0));
   const [countsReady, setCountsReady] = useState(false);
   const [usualMl, setUsualMl] = useState<number[]>(DRINK_TILES.map(tile => tile.ml));
@@ -55,6 +57,7 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
   // Where the current error came from: a tea post shows it in the tea panel,
   // anything else under the form that failed.
   const [errorFromTea,setErrorFromTea]=useState(false);
+  const clearError=()=>{setError("");setErrorFromTea(false);};
   const hold = useRef<{timer: ReturnType<typeof setTimeout>; x: number; y: number} | null>(null);
   const held = useRef(false);
   const cancelHold = () => { if (hold.current) clearTimeout(hold.current.timer); hold.current = null; };
@@ -62,7 +65,7 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
   useEffect(() => {
     const receive = (event: Event) => {
       const entry = (event as CustomEvent<{ entry?: string }>).detail?.entry;
-      if (entry === "drink" || entry === "coffee") { setError(""); setCaption(""); setSizeTile(null); setTeaId(readLastTea(activeMediaUserId())); setTeaMl(null); setOpen(true); }
+      if (entry === "drink" || entry === "coffee") { clearError(); setCaption(""); setSizeTile(null); setTeaId(readLastTea(activeMediaUserId())); setTeaMl(null); setOpen(true); }
       else if (entry) setOpen(false);
     };
     window.addEventListener("open-entry", receive);
@@ -98,7 +101,7 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
   // Each tap is a separate request, including two taps before the first settles.
   const postTile = async (tile: number, ml = usualMl[tile]) => {
     if(voice.activeRef.current)return;
-    setError("");
+    clearError();
     try {
       const choice=DRINK_TILES[tile],size=TILE_SIZES[tile].find(size=>size.ml===ml);
       await uploadManager.postDrink({tile,ml,...(choice.id==='tea-black'?{tea_id:teaId}:{}),eaten_at:new Date().toISOString(),time_zone:Intl.DateTimeFormat().resolvedOptions().timeZone},(choice.id==='tea-black'?TEA_REFERENCES[teaId].name:choice.name)+', '+(size?.word??choice.size)+' · '+ml+' ml');
@@ -109,9 +112,9 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
   const chosenTeaMl=teaMl??usualMl[TEA_TILE];
   // One post at a time from the tea panel; a failure keeps the chosen tea and size.
   const postTea=async()=>{
-    if(teaPosting)return;
-    setTeaPosting(true);
-    try{await postTile(TEA_TILE,chosenTeaMl);}finally{setTeaPosting(false);}
+    if(teaPostingRef.current)return;
+    teaPostingRef.current=true;setTeaPosting(true);
+    try{await postTile(TEA_TILE,chosenTeaMl);}finally{teaPostingRef.current=false;setTeaPosting(false);}
   };
   useEffect(()=>{
     const finished=(event:Event)=>{const drink=(event as CustomEvent<UploadState>).detail;if(drink?.drinkTile&&drink.postId)setPosted(previous=>[...previous,{id:drink.postId!,label:drink.caption,expires:Date.now()+4000}]);};
@@ -119,7 +122,7 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
   },[]);
   const postCaption = async () => {
     if (voice.activeRef.current || !caption.trim() || captionPending.current) return;
-    captionPending.current = true; setBusy(true); setError("");
+    captionPending.current = true; setBusy(true); clearError();
     try {
       await uploadManager.postCaption(caption.trim(),new Date().toISOString());
       setCaption(""); close();
@@ -128,7 +131,7 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
   };
   const undo = async (id: string) => {
     if (undoing) return;
-    setUndoing(id); setError("");
+    setUndoing(id); clearError();
     try {
       const response = await fetch(`/api/posts/${id}`, { method: "DELETE" });
       if (!response.ok) throw new DisplayError(t('drinkRemoveFailed'));
@@ -171,10 +174,10 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
     {sizeTile === TEA_TILE && <div id="drink-tile-sizes" className="flex flex-col gap-2">
       <div role="group" aria-label={t('chooseTea')} className="flex flex-wrap gap-2">
         <p className="w-full text-detail">{t('chooseTea')}</p>
-        {Object.values(TEA_REFERENCES).map(tea=><button key={tea.id} type="button" disabled={busy||teaPosting||voice.active} aria-pressed={teaId===tea.id} onClick={()=>{setTeaId(tea.id);setError("");}} className="min-h-tap rounded-field border border-line px-3 py-2 text-detail aria-pressed:bg-field aria-pressed:font-semibold">{t(tea.messageKey)}</button>)}
+        {Object.values(TEA_REFERENCES).map(tea=><button key={tea.id} type="button" disabled={busy||teaPosting||voice.active} aria-pressed={teaId===tea.id} onClick={()=>{setTeaId(tea.id);clearError();}} className="min-h-tap rounded-field border border-line px-3 py-2 text-detail aria-pressed:bg-field aria-pressed:font-semibold">{t(tea.messageKey)}</button>)}
       </div>
       <div role="group" aria-label={t('drinkSizes',{name:tileName(TEA_TILE)})} className="flex flex-wrap gap-2">
-        {TILE_SIZES[TEA_TILE].map(size => <button key={size.ml} type="button" disabled={busy||teaPosting||voice.active} aria-pressed={chosenTeaMl===size.ml} onClick={() => { setTeaMl(size.ml); setError(""); }} className="min-h-tap rounded-field border border-line px-3 py-2 text-detail aria-pressed:bg-field aria-pressed:font-semibold">
+        {TILE_SIZES[TEA_TILE].map(size => <button key={size.ml} type="button" disabled={busy||teaPosting||voice.active} aria-pressed={chosenTeaMl===size.ml} onClick={() => { setTeaMl(size.ml); clearError(); }} className="min-h-tap rounded-field border border-line px-3 py-2 text-detail aria-pressed:bg-field aria-pressed:font-semibold">
           {sizeName(TEA_TILE,size.ml)} · {formatNumber(locale,size.ml,{useGrouping:false})} ml
         </button>)}
       </div>
