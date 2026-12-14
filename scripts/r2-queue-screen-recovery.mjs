@@ -22,7 +22,10 @@ for(const row of rows){
  assert.match(row.generation,uuid);
  assert.match(row.certificate.sha256,/^[a-f0-9]{64}$/);
  assert.ok(Number.isSafeInteger(row.certificate.bytes)&&row.certificate.bytes>0);
- assert.ok(row.storage_path.startsWith(row.user_id+'/'+postId+'/')&&row.storage_path.endsWith('.jpg'));
+ assert.match(row.user_id,uuid);
+ const prefix=row.user_id+'/'+postId+'/';
+ assert.ok(row.storage_path.startsWith(prefix));
+ assert.match(row.storage_path.slice(prefix.length),/^(?:photos\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/)?(?:0|[1-9][0-9]*)[.]jpg$/);
 }
 assert.equal(new Set(rows.map(row=>row.media_id)).size,rows.length);
 const items=JSON.stringify(rows.map(row=>({
@@ -33,7 +36,7 @@ const enqueue=flag==='--execute';
 const result=enqueue?`insert into public.jobs(post_id,kind,status,priority,payload)
  select '${postId}','screen_recovery','queued',200,
  jsonb_build_object('photos',jsonb_agg(jsonb_build_object('media_id',media_id,'generation',generation,'sha256',sha256) order by media_id))
- from eligible having count(*)>0 returning id`:'select null::uuid id';
+ from eligible having count(*)=(select count(*) from desired) returning id`:'select null::uuid id';
 const sql=`with desired as materialized (
  select * from jsonb_to_recordset($repair$${items}$repair$::jsonb) as x(media_id uuid,generation uuid,path text,sha256 text,bytes bigint)
 ), eligible as materialized (
@@ -52,7 +55,9 @@ select json_build_object('postId','${postId}','jobId',(select id from queued),'e
 if(!enqueue){
  console.log(psqlRead(sql).trim());
 }else{
- const health=await fetch(new URL('/api/health',target.healthOrigin),{cache:'no-store',signal:AbortSignal.timeout(10000)}).then(r=>r.json());
+ const response=await fetch(new URL('/api/health',target.healthOrigin),{cache:'no-store',signal:AbortSignal.timeout(10000)});
+ assert.equal(response.ok,true,'Production health is not OK');
+ const health=await response.json();
  assert.ok(health.media?.ok&&health.media.readMode==='r2'&&health.media.writeMode==='r2-only');
  const db=new URL(process.env.SUPABASE_DB_URL);
  const env={

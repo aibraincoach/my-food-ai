@@ -18,7 +18,9 @@ function recoveryPhotos(payload: Record<string,unknown>): RecoveryPhoto[] {
 }
 
 const screen:JobHandler=async(admin,job)=>{
-  if (!job.post_id || process.env.MEDIA_WRITE_MODE!=='r2-only') throw Error('Screen recovery requires an R2-only meal');
+  if (!job.post_id || process.env.MEDIA_READ_MODE!=='r2' || process.env.MEDIA_WRITE_MODE!=='r2-only') {
+    throw Error('Screen recovery requires R2 reads and R2-only writes');
+  }
   const photos=recoveryPhotos(job.payload);
   await withPhotoScreening(admin,job,()=>screenRemainingPhotos(admin),photos);
 };

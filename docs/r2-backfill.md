@@ -391,3 +391,10 @@ after its screening SQL has been applied. Check each job and its saved screening
 results before queueing the next. The job screens only the frozen R2 photos with
 the approved source digests. It leaves meal status, nutrition, cards, deleted
 meals and human decisions alone.
+
+Apply the reviewed screening RPC migration with a one-second lock timeout and
+verify its body and grants before merging the worker. Prove a fresh normal team
+upload still screens and is visible to the other team account, then prove one
+recovery job before the batch. Record every photo's clear, flagged, or unknown
+verdict from SQL. An unknown remains held and must be listed for an approved
+new screening attempt. Partial queue admission leaves the whole meal untouched.

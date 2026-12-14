@@ -24,6 +24,7 @@ begin
   and s.generation=(e->>'generation')::uuid where s.post_id=p_post;
  if matched<>proposed then return false;end if;
  if job_kind='screen_recovery' then
+  if proposed=0 then raise exception 'Empty screen recovery snapshot' using errcode='22023';end if;
   if exists(select 1 from public.posts p join public.jobs j on j.id=p.active_job_id
       where p.id=p_post and j.status in ('queued','running'))
     or exists(select 1 from public.jobs j where j.post_id=p_post and j.id<>p_job and j.status in ('queued','running'))
