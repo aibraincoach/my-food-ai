@@ -127,12 +127,15 @@ create function public.oauth_rotate_refresh(p_refresh_hash text,p_client_id text
 returns uuid language plpgsql security definer set search_path=public,pg_temp as $$
 declare r public.oauth_refresh;
 begin
- if exists(select 1 from public.oauth_refresh_spent where refresh_hash=p_refresh_hash) then
-  update public.agent_tokens set revoked_at=now() where id=(select agent_token_id from public.oauth_refresh_spent where refresh_hash=p_refresh_hash) and revoked_at is null;
-  return null;end if;
  select f.* into r from public.oauth_refresh f join public.agent_tokens t on t.id=f.agent_token_id
   where f.refresh_hash=p_refresh_hash and t.revoked_at is null for update of f,t;
- if not found or r.expires_at<=now() or r.client_id<>p_client_id or (p_resource is not null and r.resource<>p_resource) then
+ -- Replay is checked after the lock, in a new statement: a request that waited
+ -- on a concurrent rotation of the same token sees its committed spent row here
+ -- and revokes, instead of only being refused.
+ if not found then
+  update public.agent_tokens set revoked_at=now() where id=(select agent_token_id from public.oauth_refresh_spent where refresh_hash=p_refresh_hash) and revoked_at is null;
+  return null;end if;
+ if r.expires_at<=now() or r.client_id<>p_client_id or (p_resource is not null and r.resource<>p_resource) then
   return null;end if;
  update public.agent_tokens set token_hash=p_access_hash,token_last4=p_access_last4,expires_at=now()+interval '1 hour' where id=r.agent_token_id;
  insert into public.oauth_refresh_spent(refresh_hash,agent_token_id,expires_at) values(r.refresh_hash,r.agent_token_id,r.expires_at);

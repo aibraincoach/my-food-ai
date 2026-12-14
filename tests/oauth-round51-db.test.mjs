@@ -77,3 +77,26 @@ test('codes are single use and short-lived, PKCE binds them, refresh rotates, re
  const output=execFileSync('psql',['-XqAt','--dbname',database,'-v','ON_ERROR_STOP=1'],{input:sql,encoding:'utf8',timeout:20000,maxBuffer:1e6});
  assert.match(output,/oauth-db-pass/);
 });
+// Two requests with the same refresh token at once (Perplexity 28c43b31): the one
+// that waited on the row lock must still be seen as a replay and revoke the
+// connection, not only be refused. Needs committed rows and two sessions.
+test('a concurrent replay of one refresh token revokes the connection',{skip:!local},async()=>{
+ const {spawn}=await import('node:child_process');
+ const person=randomUUID(),client='https://chatgpt.com/oauth/client.json',redirect='https://chatgpt.com/connector_platform_oauth_redirect',resource='http://127.0.0.1:3000/mcp';
+ const psql=sql=>execFileSync('psql',['-XqAt','--dbname',database,'-v','ON_ERROR_STOP=1'],{input:sql,encoding:'utf8',timeout:20000});
+ const later=sql=>new Promise((resolve,reject)=>{const child=spawn('psql',['-XqAt','--dbname',database,'-v','ON_ERROR_STOP=1']);let out='',err='';child.stdout.on('data',d=>out+=d);child.stderr.on('data',d=>err+=d);child.on('close',code=>code===0?resolve(out.trim()):reject(new Error(err)));child.stdin.end(sql);});
+ const rotate=(access,refresh)=>`select coalesce(public.oauth_rotate_refresh('${h('c-refresh-1'+person)}','${client}',null,'${h(access+person)}','${access.slice(-4)}','${h(refresh+person)}')::text,'refused');`;
+ try{
+  const token=psql(`insert into auth.users(id)values('${person}');
+ select public.oauth_issue_code('${person}','${h('c-code'+person)}','${client}','ChatGPT','${redirect}','${'c'.repeat(43)}','meals:read_add','${resource}');
+ select public.oauth_exchange_code('${h('c-code'+person)}','${client}','${redirect}','${'c'.repeat(43)}','${resource}','${h('c-access-1'+person)}','ss-1','${h('c-refresh-1'+person)}');`).split('\n').filter(Boolean).pop();
+  assert.match(token,/^[0-9a-f-]{36}$/);
+  // The first rotation holds its row lock for a moment before committing.
+  const first=later(`begin;set local statement_timeout='10s';${rotate('c-access-2','c-refresh-2')}select pg_sleep(1.5);commit;`);
+  await new Promise(resolve=>setTimeout(resolve,500));
+  const second=later(`set statement_timeout='10s';${rotate('c-access-3','c-refresh-3')}`);
+  const [won,lost]=await Promise.all([first,second]);
+  assert.equal(won.split('\n')[0],token,'the first rotation wins');assert.equal(lost,'refused');
+  assert.equal(psql(`select revoked_at is not null from public.agent_tokens where id='${token}';`).trim(),'t','the waiting replay revoked the connection');
+ }finally{psql(`delete from auth.users where id='${person}';`);}
+});
