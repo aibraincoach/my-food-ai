@@ -53,7 +53,7 @@ JSON integers; a stringified bigint is refused instead of silently coerced.
 ## Serving
 
 `MEDIA_READ_MODE` defaults to `supabase`. Set it to `r2` only after the
-backfill count check exits 0: inventory = verified + source-gone (unreferenced),
+`node --env-file=<private env> scripts/r2-count-check.mjs <inventory.json> --sha all --out <private-dir>` exits 0: inventory = verified + source-gone (unreferenced),
 failed = 0, missing = 0, copied-uncertified = 0 and referencedNotCopied = 0.
 A nonzero exit blocks the serving switch. Then perform deployment checks. The owner feed, public meal photos, social photos,
 share images and current avatar routes resolve their existing authorization
