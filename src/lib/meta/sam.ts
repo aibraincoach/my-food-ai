@@ -12,6 +12,7 @@ import {
   MetaApiError,
   modelBoundaryError,
   createMetaClient,
+  modelProvider,
 } from "./client";
 
 export interface RegionBox {
@@ -117,6 +118,9 @@ async function segmentFoodRegionsRaw(
 }
 
 export async function segmentFoodRegions(image: Uint8Array, mime: string, photoWidth: number, photoHeight: number): Promise<FoodRegion[]> {
+  // SAM outline boxes exist only on Meta. Under MODEL_PROVIDER=openai a meal is
+  // identified without regions and ships without boxes (RT 12-14).
+  if (modelProvider() === "openai") return [];
   return recordCall("sam", { prompt: "food item", mime, photoWidth, photoHeight },
     () => segmentFoodRegionsRaw(image, mime, photoWidth, photoHeight),
     (regions) => ({ text: regions.map(({ index, box, areaFraction, confidence }) => ({ index, box, areaFraction, confidence })) }));
