@@ -10,6 +10,7 @@ import {primaryRetirementStores} from '../src/lib/media/store/retire-primary-ser
 import {psqlRead} from './lib/psql-read.mjs';
 import {planInventory} from './r2-inventory.mjs';
 import {r2CountExitCode} from './lib/r2-count-service.mjs';
+import {countR2Copies} from './r2-count-check.mjs';
 
 const [inventoryFile,countFile,journalDir,flag]=process.argv.slice(2);
 assert.ok(inventoryFile&&countFile&&journalDir&&(flag===undefined||flag==='--execute'||flag==='--dry-run'),'Usage: r2-retire-primary.ts <inventory> <count-summary> <journal dir> [--execute]');
@@ -36,7 +37,9 @@ writeFileSync(join(journalDir,'planned-paths.private.json'),JSON.stringify(eligi
 writeFileSync(join(journalDir,'uncertified-paths.private.json'),JSON.stringify(uncertified),{mode:0o600});
 console.log(JSON.stringify(dry));
 if(flag==='--execute'){
- assert.equal(r2CountExitCode(count),0,'A fresh complete SHA-256 reconciliation is required');
+ assert.equal(r2CountExitCode(count),0,'A complete SHA-256 reconciliation is required');
+ const fresh=await countR2Copies(inventoryFile,['--sha','all','--out',join(journalDir,'pre-delete-count')]);
+ assert.equal(r2CountExitCode(fresh),0,'The live pre-delete reconciliation refused retirement');
  const site=process.env.NEXT_PUBLIC_SITE_URL;assert.ok(site,'Production site URL is required');
  const health=await fetch(new URL('/api/health',site),{signal:AbortSignal.timeout(15000),cache:'no-store'}).then(r=>r.json());
  assert.equal(health.media?.readMode,'r2','Production must serve R2');
