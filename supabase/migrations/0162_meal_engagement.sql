@@ -48,8 +48,7 @@ create table public.post_replies (
   post_id uuid not null references public.posts(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
   body text not null check (char_length(body) between 1 and 1000 and body ~ '[^[:space:]]'),
-  created_at timestamptz not null default now(),
-  deleted_at timestamptz
+  created_at timestamptz not null default now()
 );
 create index post_likes_user on public.post_likes(user_id);
 create index post_replies_user on public.post_replies(user_id);
@@ -58,11 +57,9 @@ create index post_replies_post_order on public.post_replies(post_id,created_at,i
 alter table public.post_likes enable row level security;
 alter table public.post_replies enable row level security;
 revoke all on public.post_likes,public.post_replies from public,anon,authenticated;
-grant select on public.post_likes,public.post_replies to authenticated;
+grant select on public.post_likes to authenticated;
 create policy post_likes_own_visible on public.post_likes for select to authenticated
  using (user_id=auth.uid() and public.can_view_post(post_id));
-create policy post_replies_visible on public.post_replies for select to authenticated
- using (deleted_at is null and public.can_view_post(post_id));
 
 -- Only the functions write, so clients cannot bypass the account limiter or
 -- create rows as a different account. Authors can undo their own interactions
@@ -75,7 +72,7 @@ begin
   raise exception 'Meal unavailable' using errcode='42501';
  end if;
  if p_liked is null then raise exception 'Invalid like' using errcode='22023';end if;
- if not public.user_hit(actor,'social_write') then
+ if p_liked and not public.user_hit(actor,'social_write') then
   raise exception 'Too many social writes' using errcode='PT429';
  end if;
  if p_liked then
@@ -109,11 +106,8 @@ language plpgsql security definer set search_path=public,pg_temp as $$
 declare actor uuid:=public.joined_uid();
 begin
  if actor is null then raise exception 'Authentication required' using errcode='42501';end if;
- if not public.user_hit(actor,'social_write') then
-  raise exception 'Too many social writes' using errcode='PT429';
- end if;
- update public.post_replies r set deleted_at=now()
- where r.id=p_reply_id and r.post_id=p_post_id and r.deleted_at is null
+ delete from public.post_replies r
+ where r.id=p_reply_id and r.post_id=p_post_id
    and (r.user_id=actor or exists(select 1 from public.posts p where p.id=r.post_id and p.user_id=actor));
  return found;
 end $$;
@@ -132,7 +126,7 @@ begin
  return query select r.id,profile.handle,r.body,r.created_at,(r.user_id=actor or p.user_id=actor)
  from public.post_replies r join public.posts p on p.id=r.post_id
  join public.profiles profile on profile.id=r.user_id
- where r.post_id=p_post_id and r.deleted_at is null
+ where r.post_id=p_post_id
    and (p_after_at is null or (r.created_at,r.id)>(p_after_at,p_after_id))
  order by r.created_at,r.id limit p_limit;
 end $$;
@@ -142,9 +136,8 @@ returns table(post_id uuid,like_count bigint,comment_count bigint,liked_by_me bo
 language plpgsql stable security definer set search_path=public,pg_temp as $$
 declare actor uuid:=public.joined_uid();
 begin
- -- A profile page includes one lookahead card for pagination.
  if p_post_ids is null or cardinality(p_post_ids)>50 or array_position(p_post_ids,null) is not null
-    or (actor is null and cardinality(p_post_ids)>21) then
+    or (actor is null and cardinality(p_post_ids)>20) then
   raise exception 'Invalid meal page' using errcode='22023';
  end if;
  return query with visible as materialized (
@@ -158,7 +151,7 @@ begin
   from public.post_likes l join visible v on v.id=l.post_id group by l.post_id
  ), replies as (
   select r.post_id,count(*) as total
-  from public.post_replies r join visible v on v.id=r.post_id where r.deleted_at is null group by r.post_id
+  from public.post_replies r join visible v on v.id=r.post_id group by r.post_id
  )
  select v.id,coalesce(l.total,0),coalesce(r.total,0),coalesce(l.mine,false),
    case when v.user_id=actor then 'self' else coalesce(f.status,'none') end
@@ -185,7 +178,7 @@ language sql stable security definer set search_path=public,pg_temp as $$
   union all
   select 'reply',r.post_id,r.id,pr.handle,r.created_at,0::bigint,r.body
   from public.post_replies r join own p on p.id=r.post_id join public.profiles pr on pr.id=r.user_id
-  where r.user_id<>p.user_id and r.deleted_at is null
+  where r.user_id<>p.user_id
  )
  select * from activity order by occurred_at desc,post_id,reply_id limit 50;
 $$;

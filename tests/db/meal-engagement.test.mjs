@@ -26,6 +26,8 @@ test('likes and replies use the live audience rule and refuse direct write bypas
   +actor(follower)
   +check(`public.set_meal_like('${posts.followers}',true)`,'Accepted follower cannot like')
   +check(`public.add_meal_reply('${posts.followers}','Visible reply') is not null`,'Accepted follower cannot reply')
+  +denied(`(select count(user_id) from public.post_replies where post_id='${posts.followers}')`)
+  +check(`(select count(*) from public.read_meal_replies('${posts.followers}',null,null,30))=1`,'Authorized reply projection is missing')
   +`do $$begin
       begin insert into public.post_likes(post_id,user_id)values('${posts.everyone}','${owner}');raise exception 'Raw likes bypass';
       exception when insufficient_privilege then null;end;
@@ -34,7 +36,6 @@ test('likes and replies use the live audience rule and refuse direct write bypas
     update public.posts set visibility='only_me' where id='${posts.followers}';`
   +actor(follower)
   +check(`not exists(select 1 from public.post_likes where post_id='${posts.followers}')`,'Like leaked after audience changed')
-  +check(`not exists(select 1 from public.post_replies where post_id='${posts.followers}')`,'Reply leaked after audience changed')
   +check(`not exists(select 1 from public.read_meal_engagement(array['${posts.followers}'::uuid]))`,'Counts leaked after audience changed')
   +denied(`public.read_meal_replies('${posts.followers}',null,null,30)`)
   +denied(`public.set_meal_like('${posts.followers}',true)`)
@@ -59,7 +60,10 @@ test('duplicates do not inflate counts and only author or meal owner can delete 
   +check(`(select like_count=0 and comment_count=1 and not liked_by_me from public.read_meal_engagement(array['${post}'::uuid]))`,'Delete/unlike counts did not update')
   +actor(owner)
   +check(`public.delete_meal_reply('${post}',current_setting('tests.reply_two')::uuid)`,'Meal owner cannot delete another user comment')
-  +check(`(select comment_count=0 from public.read_meal_engagement(array['${post}'::uuid]))`,'Owner comment deletion did not update count'));
+  +check(`(select comment_count=0 from public.read_meal_engagement(array['${post}'::uuid]))`,'Owner comment deletion did not update count')
+  +check(`not exists(select 1 from public.read_meal_activity() where kind='reply' and post_id='${post}')`,'Deleted comments remained in the bell')
+  +'reset role;'
+  +check(`not exists(select 1 from public.post_replies where post_id='${post}')`,'Deleted comment text remained in the table'));
 });
 
 test('bell rows belong only to the meal owner and group likes without self activity',()=>{
@@ -117,16 +121,16 @@ test('the signed-out front page still selects and projects public meals after th
   +check(`(select like_count=1 and not liked_by_me from public.read_meal_engagement(array['${posts.everyone}'::uuid]))`,'Signed-out card count or viewer flag was wrong'));
 });
 
-test('the guest engagement batch accepts a full profile page and its pagination lookahead',()=>{
+test('the guest engagement batch accepts a full profile page and refuses a lookahead',()=>{
  const {owner,posts,sql}=mealFixture(),guest=randomUUID();
- const ids=Array.from({length:21},()=>randomUUID());
+ const ids=Array.from({length:20},()=>randomUUID());
  const batch=`array[${ids.map(id=>`'${id}'`).join(',')}]::uuid[]`;
  run(sql+`insert into auth.users(id,is_anonymous) values ('${guest}',true);
    insert into public.posts(id,user_id,caption,visibility,status) values
    ${ids.map(id=>`('${id}','${owner}','Public card','everyone','ready')`).join(',')};`
   +actor(guest)
   +check('public.joined_uid() is null','Guest fixture unexpectedly joined')
-  +check(`(select count(*) from public.read_meal_engagement(${batch}))=21`,'Guest lost engagement on a full profile page')
+  +check(`(select count(*) from public.read_meal_engagement(${batch}))=20`,'Guest lost engagement on a full profile page')
   +`do $$begin
    begin
     perform public.read_meal_engagement(${batch}||'${posts.everyone}'::uuid);
@@ -148,17 +152,22 @@ test('raw likes are visible only to the liker and other viewers use the aggregat
   +denied(`(select count(*) from public.post_likes where post_id='${post}')`));
 });
 
-test('the shared social write quota is enforced by the RPC for both mutations',()=>{
+test('the shared social write quota limits additions and leaves undo available',()=>{
  const {follower,posts,sql}=mealFixture();
  const throttled=expression=>`do $$begin
   begin perform ${expression};raise exception 'Quota bypass';
   exception when sqlstate 'PT429' then null;end;
  end$$;`;
- run(sql+`insert into public.user_call_hits(user_id,route,hour,hits)values(
-   '${follower}','social_write',date_trunc('hour',clock_timestamp()),100);`
+ run(sql+actor(follower)
+  +`select public.set_meal_like('${posts.everyone}',true);
+    select set_config('tests.undo_reply',public.add_meal_reply('${posts.everyone}','Undo me')::text,true);
+    reset role;
+    update public.user_call_hits set hits=100 where user_id='${follower}' and route='social_write';`
   +actor(follower)
   +throttled(`public.set_meal_like('${posts.everyone}',true)`)
   +throttled(`public.add_meal_reply('${posts.everyone}','Over quota')`)
+  +check(`not public.set_meal_like('${posts.everyone}',false)`,'Full quota prevented unlike')
+  +check(`public.delete_meal_reply('${posts.everyone}',current_setting('tests.undo_reply')::uuid)`,'Full quota prevented reply removal')
   +check(`(select like_count=0 and comment_count=0 from public.read_meal_engagement(array['${posts.everyone}'::uuid]))`,'A rejected mutation wrote engagement'));
 });
 
@@ -167,7 +176,6 @@ test('a soft-deleted meal refuses likes, replies and reads even for its owner',(
  const hidden=denied(`public.set_meal_like('${post}',true)`)
   +denied(`public.add_meal_reply('${post}','Hidden')`)
   +denied(`public.read_meal_replies('${post}',null,null,30)`)
-  +check(`not exists(select 1 from public.post_replies where post_id='${post}')`,'Soft-deleted meal leaked a reply')
   +check(`not exists(select 1 from public.post_likes where post_id='${post}')`,'Soft-deleted meal leaked a like')
   +check(`not exists(select 1 from public.read_meal_engagement(array['${post}'::uuid]))`,'Soft-deleted meal leaked engagement counts');
  run(sql+actor(follower)

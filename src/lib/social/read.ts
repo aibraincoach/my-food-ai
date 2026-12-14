@@ -5,6 +5,8 @@ import {parseFeedCursor} from '@/lib/posts/feed-cursor';
 import {storedDisplayName} from './display-name';
 import type {MealVisibility} from './visibility';
 import {withMealEngagement,type MealEngagement} from './engagement';
+const socialPageSize = 20;
+
 export interface SharedCard extends Partial<MealEngagement> {
  id:string;
  example?:boolean;
@@ -22,21 +24,27 @@ export async function readSocialCards(db:SupabaseClient,options:{postId?:string;
  const cursor=options.before?parseFeedCursor(options.before):null;
  const {data,error}=await db.rpc('read_social_cards',{
   p_post_id:options.postId??null,p_before_eaten:cursor?.eaten_at??null,
-  p_before_id:cursor?.id??null,p_limit:options.limit??20,
+  p_before_id:cursor?.id??null,p_limit:options.limit??socialPageSize,
   ...(options.authorHandle?{p_author_handle:options.authorHandle}:{}),
  });
  if(error)throw new Error('Shared meals could not be read.');
- return withMealEngagement(db,socialCards(data));
+ return enrichSocialPage(db,socialCards(data));
 }
 
 export async function readProfileCards(db:SupabaseClient,authorHandle:string,before?:string):Promise<SharedCard[]>{
  const cursor=before?parseFeedCursor(before):null;
  const {data,error}=await db.rpc('read_profile_cards',{
   p_author_handle:authorHandle,p_before_eaten:cursor?.eaten_at??null,
-  p_before_id:cursor?.id??null,p_limit:21,
+  p_before_id:cursor?.id??null,p_limit:socialPageSize+1,
  });
  if(error)throw new Error('Shared meals could not be read.');
- return withMealEngagement(db,socialCards(data));
+ return enrichSocialPage(db,socialCards(data));
+}
+
+async function enrichSocialPage(db:SupabaseClient,cards:SharedCard[]):Promise<SharedCard[]>{
+ // Keep the lookahead for pagination and enrich only the displayed cards.
+ const page=await withMealEngagement(db,cards.slice(0,socialPageSize));
+ return [...page,...cards.slice(socialPageSize)];
 }
 
 function socialCards(data:unknown):SharedCard[]{
