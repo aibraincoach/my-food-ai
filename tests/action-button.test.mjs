@@ -98,8 +98,42 @@ test('callers pass an existing busy label; the sign-in page passes it from the s
   assert.match(page, /key=\{error/);
 });
 
-test('a successful sign-in redirect is rethrown, never shown as a failure banner', () => {
-  const form = readFileSync(new URL('../src/app/(auth)/_components/EmailSignInForm.tsx', import.meta.url), 'utf8');
-  assert.match(form, /import \{[^}]*unstable_rethrow[^}]*\} from 'next\/navigation'/);
-  assert.match(form, /catch\((\w+)\)\{unstable_rethrow\(\1\);setFailure\(/);
+test('sign-in stays locked through a redirect, however Next settles it, and only a failure unlocks it', async () => {
+  const source = readFileSync(new URL('../src/app/(auth)/_components/EmailSignInForm.tsx', import.meta.url), 'utf8');
+  const REDIRECT = Symbol('redirect');
+  let outcome, calls = 0, cursor = 0, banner;
+  const slots = [], refs = [];
+  const jsx = (type, props) => ({type, props});
+  const modules = {
+    'react/jsx-runtime': {jsx, jsxs: jsx},
+    react: {
+      useState: value => {const i = cursor++; if (!(i in slots)) slots[i] = value; return [slots[i], next => {slots[i] = next; banner = next;}];},
+      useRef: value => {const i = cursor++; return refs[i] ??= {current: value};},
+      // React's transition receives the rethrown redirect; Next turns it into navigation.
+      useTransition: () => [false, run => {run().catch(thrown => {if (thrown !== REDIRECT) throw thrown;});}],
+    },
+    'next-intl': {useTranslations: () => key => key},
+    'next/link': {default: 'a'},
+    'next/navigation': {unstable_rethrow: thrown => {if (thrown === REDIRECT) throw thrown;}},
+    '@/lib/auth/actions': {signIn: 'signIn', signInWithFeedback: async () => {calls++; return outcome();}},
+    '@/components/HCaptcha': {default: 'captcha'}, '@/components/ui/ActionButton': {ActionButton: 'button'},
+    './AuthField': {AuthField: 'field'}, './AuthPieces': {AuthErrorBanner: 'alert'},
+  };
+  const exports = {};
+  vm.runInNewContext(ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022}}).outputText,
+    {exports, require: name => modules[name], FormData: class {}});
+  const submit = async () => {cursor = 0; const form = exports.default({busyLabel: 'busy'}); form.props.onSubmit({preventDefault() {}, currentTarget: {}}); await new Promise(resolve => setTimeout(resolve, 0));};
+  const fresh = () => {slots.length = 0; refs.length = 0; calls = 0; banner = undefined;};
+  for (const [label, settle] of [['resolves', () => undefined], ['rejects with the redirect', () => {throw REDIRECT;}]]) {
+    fresh(); outcome = settle;
+    await submit().catch(() => {}); await submit().catch(() => {});
+    assert.equal(calls, 1, `a redirect that ${label} keeps the form locked`);
+    assert.equal(banner, undefined, `a redirect that ${label} shows no failure`);
+  }
+  fresh(); outcome = () => 'Wrong email or password';
+  await submit(); assert.equal(banner, 'Wrong email or password'); await submit();
+  assert.equal(calls, 2, 'a returned failure unlocks the form');
+  fresh(); outcome = () => {throw Error('network');};
+  await submit(); assert.equal(banner, 'signinFailure'); await submit();
+  assert.equal(calls, 2, 'a thrown failure unlocks the form');
 });

@@ -22,11 +22,10 @@ export default function EmailSignInForm({error,returnTo,busyLabel}:{error?:strin
     submitting.current=true;
     setFailure(undefined);
     startTransition(async()=>{
-      try{setFailure(await signInWithFeedback(values));}
-      // Success ends in redirect(), which rejects the action promise: let Next
-      // navigate, and keep the form locked until the page changes.
-      catch(thrown){unstable_rethrow(thrown);setFailure(t('signinFailure'));}
-      submitting.current=false;
+      // Success ends in redirect(). Whether Next rejects or resolves that promise,
+      // the form stays locked until the page changes; only a failure unlocks it.
+      try{const failed=await signInWithFeedback(values);if(failed){setFailure(failed);submitting.current=false;}}
+      catch(thrown){unstable_rethrow(thrown);setFailure(t('signinFailure'));submitting.current=false;}
     });
   }
   return <form action={signIn} onSubmit={submit} className={`mfaAuth-emailForm flex flex-col gap-3 ${failure?'mfaAuth-emailForm-error':''}`}>
