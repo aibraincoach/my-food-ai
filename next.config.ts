@@ -6,7 +6,9 @@ const appCommit = process.env.VERCEL_GIT_COMMIT_SHA || "local";
 
 const nextConfig: NextConfig = {
   async headers() {
-    return [{source: '/:path*', headers: [{key: 'x-app-commit', value: appCommit}]}];
+    return [{source: '/:path*', headers: [{key: 'x-app-commit', value: appCommit}]},
+      // Round 51: the OAuth approval must never be framed, so it cannot be clickjacked (RFC 9700 4.16).
+      {source: '/oauth/:path*', headers: [{key: 'Content-Security-Policy', value: "frame-ancestors 'none'"}, {key: 'X-Frame-Options', value: 'DENY'}]}];
   },
   // Status rewrites need the original RSC headers/key, including an empty key.
   // Normalizing before middleware hides them and can turn the rewrite into a redirect.

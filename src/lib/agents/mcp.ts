@@ -1,12 +1,19 @@
 import {requestAuthorLocale} from '@/lib/posts/author-locale';
 import {machineMessage} from '@/i18n/machine-messages';
 import { readAgentText } from '@/lib/agents/request-body';
-import { authenticateBearer, agentErrorResponse, AgentError, requireAgentWrite, type AgentIdentity, AGENT_RESPONSE_HEADERS,redactAgentSecrets } from '@/lib/agents/tokens';
+import { authenticateMcpBearer, agentErrorResponse, AgentError, type AgentIdentity, AGENT_RESPONSE_HEADERS,redactAgentSecrets } from '@/lib/agents/tokens';
 import { AGENT_TOOLS } from '@/lib/agents/mcp-tools';
 import { callTool, type AgentArgs } from '@/lib/agents/ops';
 import { kickoffAgentWork } from '@/lib/agents/kickoff';
+/** Which tools a key or connection may see and call. */
+export function toolAllowed(identity:AgentIdentity,name:string):boolean{
+  if(name==='list_meals'||name==='get_meal')return true;
+  if(name==='log_meal')return identity.mode==='read_write'||identity.mode==='read_add';
+  return identity.mode==='read_write';
+}
+const insufficientScope=()=>new AgentError('agentReadOnly',403);
 const rpcError = (id: unknown, code: number, message: string) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
-export async function mcpPost(request: Request,authenticate:(request:Request,calls?:number)=>Promise<AgentIdentity>=authenticateBearer) {
+export async function mcpPost(request: Request,authenticate:(request:Request,calls?:number)=>Promise<AgentIdentity>=authenticateMcpBearer) {
   try {
     const raw = await readAgentText(request);
     let body: unknown;
@@ -18,10 +25,11 @@ export async function mcpPost(request: Request,authenticate:(request:Request,cal
     const requests: unknown[] = Array.isArray(body) ? body : [body];
     const identity = await authenticate(request, requests.length);
     // Refuse a read-only batch containing writes before any entry can run.
-    if(identity.mode==='read_only')for(const entry of requests){
+    // An OAuth connection (meals:read_add) may log but never correct.
+    if(identity.mode!=='read_write')for(const entry of requests){
       if(!entry||typeof entry!=='object'||Array.isArray(entry))continue;
       const rpc=entry as {method?:unknown;params?:{name?:unknown}};
-      if(rpc.method==='tools/call'&&(rpc.params?.name==='log_meal'||rpc.params?.name==='correct_meal'))requireAgentWrite(identity);
+      if(rpc.method==='tools/call'&&((identity.mode==='read_only'&&rpc.params?.name==='log_meal')||rpc.params?.name==='correct_meal'))throw insufficientScope();
     }
     if (!requests.length) return Response.json(rpcError(null, -32600, machineMessage("route_97b1d0e9352f")),{headers:AGENT_RESPONSE_HEADERS});
     let work = false;
@@ -40,7 +48,7 @@ export async function mcpPost(request: Request,authenticate:(request:Request,cal
         case 'initialize': result = { protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'my-food-ai', version: '1.0.0' } }; break;
         case 'notifications/initialized': break;
         case 'ping': result = {}; break;
-        case 'tools/list': result = { tools: identity.mode==='read_only'?AGENT_TOOLS.filter(tool=>['list_meals','get_meal'].includes(tool.name)):AGENT_TOOLS }; break;
+        case 'tools/list': result = { tools: AGENT_TOOLS.filter(tool=>toolAllowed(identity,tool.name)) }; break;
         case 'tools/call': {
           if (!params || typeof params !== 'object' || Array.isArray(params)) { error = { code: -32602, message: machineMessage("route_7a57cdae960d") }; break; }
           const { name, arguments: args = {} } = params as { name?: unknown; arguments?: unknown };

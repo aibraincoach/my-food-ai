@@ -8,7 +8,7 @@ import { TopBar } from '@/components/ui/TopBar';
 import { Field } from '@/components/ui/Field';
 import { Button } from '@/components/ui/Button';
 import { createTokenAction } from '../actions';
-import type {AgentMode,AgentAccessKind} from '@/lib/agents/tokens';
+import type {KeyMode,KeyKind} from '@/lib/agents/tokens';
 import TokenShown from '../TokenShown';
 export default function NewAgentForm() {
   const apiError=useApiFailureText();
@@ -19,7 +19,7 @@ export default function NewAgentForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [kind,setKind]=useState<'read_write'|'read_only'|'link'>('read_write');
-  const [created, setCreated] = useState<{token:string;name:string;mode:AgentMode;access_kind:AgentAccessKind;expires_at:string|null}|null>(null);
+  const [created, setCreated] = useState<{token:string;name:string;mode:KeyMode;access_kind:KeyKind;expires_at:string|null}|null>(null);
   const discardCreated = useCallback(() => setCreated(null), []);
   if (created) return <TokenShown {...created} onLeave={discardCreated} />;
   return <main className="mx-auto flex min-h-dvh w-full max-w-phone flex-col bg-surface text-text desktop:my-8 desktop:min-h-[640px] desktop:max-w-[480px] desktop:rounded-[24px] desktop:border desktop:border-line desktop:shadow-lg">
