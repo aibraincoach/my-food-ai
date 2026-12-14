@@ -31,6 +31,7 @@ export function planInventory(snapshot, frozenAt) {
     const bytes = row.bytes === null ? NaN : Number(row.bytes);
     if (!Number.isSafeInteger(bytes) || bytes < 0 || !/^\d+$/.test(row.bytes)) {
       summary.invalidSize++;
+      summary.notCopied++;
       continue;
     }
     summary.bytes += bytes;

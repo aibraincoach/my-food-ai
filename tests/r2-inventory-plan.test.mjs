@@ -48,6 +48,8 @@ test('a chunk holds exactly the byte limit, and one byte more starts a new one',
 test('invalid sizes are counted and skipped',()=>{
   const {summary,chunks}=planInventory({objects:[row('a.jpg',{bytes:null}),row('b.jpg',{bytes:'-1'}),row('c.jpg',{bytes:'1.5'}),row('d.jpg')]});
   assert.equal(summary.invalidSize,3);assert.deepEqual(chunks.flatMap(c=>c.paths),['d.jpg']);
+  assert.equal(summary.notCopied,3,'an invalid-size object is not copied, and the report says so');
+  assert.equal(summary.plannedObjects+summary.notCopied,summary.objects,'every object is either planned or not copied');
 });
 
 test('objects changed after the freeze are counted; without a freeze time the count is null',()=>{
