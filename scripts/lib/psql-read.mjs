@@ -18,7 +18,7 @@ export function psqlRead(sql, {variables = {}, timeout = 15000, maxBuffer = 16 *
     PGCONNECT_TIMEOUT: '5',
     PGOPTIONS: '-c default_transaction_read_only=on',
   };
-  const args = ['-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1'];
+  const args = ['-X', '-q', '-A', '-t', '-F', '\t', '-v', 'ON_ERROR_STOP=1'];
   for (const [name, value] of Object.entries(variables)) args.push('-v', `${name}=${value}`);
   try {
     return execute('psql', [...args, '-f', '-'], {env, input: sql, timeout, maxBuffer, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe']});

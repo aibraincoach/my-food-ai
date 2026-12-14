@@ -1,11 +1,11 @@
 import {planInventory} from '../r2-inventory.mjs';
 
 export function r2CountExitCode(s) {
- const fields=['inventory','verified','sourceGone','failed','missing','copiedUncertified','referencedNotCopied','liveDraftPathsNotInInventory','liveUnverified'];
+ const fields=['inventory','verified','sourceGone','failed','missing','copiedUncertified','referencedNotCopied','liveDraftPathsNotInInventory','liveUnverified','sourceOverwritePolicies'];
  if(fields.some(k=>!Number.isSafeInteger(s[k])||s[k]<0))return 1;
  return s.shaComplete===true&&s.failed===0&&s.missing===0&&s.copiedUncertified===0
   &&s.referencedNotCopied===0&&s.liveDraftPathsNotInInventory===0&&s.liveUnverified===0
-  &&s.inventory===s.verified+s.sourceGone?0:1;
+  &&s.sourceOverwritePolicies===0&&s.inventory===s.verified+s.sourceGone?0:1;
 }
 
 /** Read-only reconciliation. Transports are injected so every classification,
@@ -55,6 +55,7 @@ export async function reconcileR2({inventory,live,certificates,journal=new Map()
   liveReferencedOutsideInventory:extras.length,liveUnverified:liveRows.filter(r=>r.outcome!=='verified').length,
   liveDraftPathsNotInInventory:draftPaths.filter(p=>!plannedSet.has(p)&&!extraVerified.has(p)).length,
   balanced:['verified','source-gone','failed','missing','copied-uncertified'].reduce((n,state)=>n+count(state),0)===planned.length,
+  sourceOverwritePolicies:(live.overwritePolicies??[]).filter(name=>['media_owner_update','media_avatar_update'].includes(name)).length,
   shaComplete:hashAll===true,shaRehashed:[...rows,...liveRows].filter(r=>r.r2Sha!==undefined).length,
   failedReasons:Object.fromEntries([...new Set([...rows,...liveRows].flatMap(r=>r.reasons))].map(k=>[k,[...rows,...liveRows].filter(r=>r.reasons.includes(k)).length]))};
  summary.r2OnlyReady=r2CountExitCode(summary)===0;

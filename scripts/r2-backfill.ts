@@ -40,6 +40,7 @@ async function main() {
       unsupportedMetadata: unsupported.length, writes: 0}));
     return;
   }
+  assert.equal(psqlRead("select count(*) from pg_policies where schemaname='storage' and tablename='objects' and policyname in ('media_owner_update','media_avatar_update');").trim(),'0','Primary overwrite policies must retire before backfill');
   mkdirSync(journalDir, {recursive: true, mode: 0o700});
   const db = createAdminClient(), key = process.env.SUPABASE_SECRET_KEY!;
   const source = serviceMediaStore(db, {origin: process.env.NEXT_PUBLIC_SUPABASE_URL!, headers: {apikey: key, Authorization: 'Bearer ' + key}});

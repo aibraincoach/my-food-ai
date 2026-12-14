@@ -21,7 +21,7 @@ export async function countR2Copies(inventoryFile,rest=[]) {
  const Bucket=process.env.R2_BUCKET;
  // psqlRead passes the password through PGPASSWORD, never a process argument.
  const query=sql=>psqlRead(sql,{maxBuffer:64<<20,timeout:25000});
- const tabular=sql=>query(sql).trim().split('\n').filter(Boolean).map(line=>line.split('\t'));
+ const tabular=sql=>query(sql).split('\n').filter(Boolean).map(line=>line.split('\t'));
  const inventory=JSON.parse(readFileSync(inventoryFile,'utf8'));
  const live=JSON.parse(query(readFileSync(new URL('./r2-inventory.sql',import.meta.url),'utf8')));
  const certificates=new Map(tabular('select path,bytes,sha256 from public.media_r2_copy').map(([path,bytes,sha256])=>[path,{bytes:Number(bytes),sha256}]));
@@ -40,7 +40,7 @@ export async function countR2Copies(inventoryFile,rest=[]) {
    for await(const chunk of result.Body){signal.throwIfAborted();size+=chunk.byteLength;if(size>bytes)throw Error('R2 size changed');hash.update(chunk);}
    if(size!==bytes)throw Error('R2 size changed');return hash.digest('hex');
   },
-  async references(paths){return psqlRead(referencedPathsSql(),{variables:{paths:JSON.stringify(paths)}}).trim().split('\n').filter(Boolean);},
+  async references(paths){const found=[];for(let i=0;i<paths.length;i+=200)found.push(...psqlRead(referencedPathsSql(),{variables:{paths:JSON.stringify(paths.slice(i,i+200))}}).trim().split('\n').filter(Boolean));return found;},
   async sourceMissing(path){
    const url=new URL('/storage/v1/object/authenticated/media/'+path.split('/').map(encodeURIComponent).join('/'),process.env.NEXT_PUBLIC_SUPABASE_URL);
    const response=await fetch(url,{headers:{apikey:process.env.SUPABASE_SECRET_KEY,Authorization:'Bearer '+process.env.SUPABASE_SECRET_KEY},signal:AbortSignal.timeout(15000),redirect:'error'});
