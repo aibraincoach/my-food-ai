@@ -8,7 +8,7 @@ import {attributionActiveNavigation} from '@/lib/sharing/attribution-navigation'
 import {captureAttribution} from '@/lib/sharing/attribution-server';
 import {
   attributionTargetPath, ATTRIBUTION_TARGET_MAX, parseAttributionCookie, SHARE_ATTRIBUTION_COOKIE,
-  SHARE_ATTRIBUTION_HEADERS, attributionCookieOptions,
+  SHARE_ATTRIBUTION_HEADERS, attributionCookieOptions, SHARE_ATTRIBUTION_HOP_COOKIE, attributionHopCookieOptions,
 } from '@/lib/sharing/attribution';
 
 export async function GET(request: NextRequest) {
@@ -24,7 +24,10 @@ export async function GET(request: NextRequest) {
   const response=NextResponse.redirect(target,303);
   for (const [name,value] of Object.entries(SHARE_ATTRIBUTION_HEADERS)) response.headers.set(name,value);
   const pending=request.cookies.get(SHARE_ATTRIBUTION_COOKIE)?.value;
-  if (!parseAttributionCookie(pending) || !attributionActiveNavigation(request.headers)) return response;
+  const hop=request.cookies.get(SHARE_ATTRIBUTION_HOP_COOKIE)?.value;
+  // Single use, whatever happens next.
+  if (hop!==undefined) response.cookies.set(SHARE_ATTRIBUTION_HOP_COOKIE,'',{...attributionHopCookieOptions,maxAge:0});
+  if (!parseAttributionCookie(pending) || hop!==pending || !attributionActiveNavigation(request.headers)) return response;
 
   // The budget covers only the capture. Aborting getUser() could drop a
   // session Auth has already rotated, signing the person out; a missed follow

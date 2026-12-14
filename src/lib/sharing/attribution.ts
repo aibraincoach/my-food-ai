@@ -25,6 +25,12 @@ export function attributedUrl(base:string,token:string):string{
 }
 export function validAttributionSearch(url:URL):boolean{return !url.search||(url.searchParams.size===1&&url.searchParams.getAll('s').length===1&&validAttributionToken(url.searchParams.get('s')));}
 export const attributionCookieOptions={httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:SHARE_ATTRIBUTION_SECONDS} as const;
+/** Set by the Edge step only when a signed-in, user-activated click on a tagged
+ * link is sent to the capture route; it holds the pending value and lives a
+ * minute. The route captures only when it matches, and always clears it, so a
+ * page that links straight to the route can't turn a click into a follow. */
+export const SHARE_ATTRIBUTION_HOP_COOKIE='__Host-mfa-share-hop';
+export const attributionHopCookieOptions={httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:60} as const;
 
 export function parseAttributionCookie(value:unknown):{hash:string;privateHash:string|null}|null{
  if(typeof value!=='string'||value.length>129)return null;const parts=value.split('.');

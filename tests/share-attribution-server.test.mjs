@@ -38,7 +38,9 @@ const tagged='https://local/m/AbCd2345?s='+'A'.repeat(22);
 const active={'sec-fetch-mode':'navigate','sec-fetch-dest':'document','sec-fetch-site':'cross-site','sec-fetch-user':'?1'};
 const session='sb-test-auth-token.0=session';
 const nodeUrl='https://local/api/share-attribution/land?to=%2Fm%2FAbCd2345';
-const pendingCookie=core.SHARE_ATTRIBUTION_COOKIE+'='+hash;
+// What the browser sends after the Edge step: the pending value and the one-minute hop marker.
+const pendingOnly=core.SHARE_ATTRIBUTION_COOKIE+'='+hash;
+const pendingCookie=pendingOnly+'; '+core.SHARE_ATTRIBUTION_HOP_COOKIE+'='+hash;
 test('Edge routes signed-in activation through the Node capture and carries only pending attribution',async()=>{
  const response=await landing().attributionLanding(new NextRequest(tagged,{headers:{...active,cookie:session}}));
  assert.equal(response.status,307);
@@ -170,4 +172,24 @@ test('a failed landing capture logs one fixed line, never the error (Perplexity 
   const calls=[],applied=[];await hop(nodeLanding({calls,applied,getUser:async()=>{throw Error('network https://secret.example/s/abc');}}));
  }finally{console.error=real;}
  assert.deepEqual(lines,[['Share attribution landing failed.']]);
+});
+test('a page linking straight to the capture route cannot make a click a follow: no or another hop marker, no capture (Perplexity 154d072a)',async()=>{
+ for(const cookie of [session+'; '+pendingOnly,session+'; '+pendingOnly+'; '+core.SHARE_ATTRIBUTION_HOP_COOKIE+'=other']){
+  const calls=[],applied=[];const response=await nodeLanding({user:verifiedViewer,calls,applied}).GET(new NextRequest(nodeUrl,{headers:{...active,cookie}}));
+  assert.equal(response.status,303);assert.equal(new URL(response.headers.get('location')).pathname,'/m/AbCd2345');
+  assert.deepEqual(calls,[],'no capture');assert.equal(response.cookies.get(core.SHARE_ATTRIBUTION_COOKIE),undefined,'pending kept');
+ }
+ // With the marker the capture runs, and the marker is spent either way.
+ const calls=[];const response=await nodeLanding({user:verifiedViewer,calls}).GET(new NextRequest(nodeUrl,{headers:{...active,cookie:session+'; '+pendingCookie}}));
+ assert.equal(calls.length,1);const spent=response.cookies.get(core.SHARE_ATTRIBUTION_HOP_COOKIE);assert.equal(spent?.value,'');assert.equal(spent?.maxAge,0);
+});
+test('Edge sets the hop marker only when it hops, for a minute, matching the pending value',async()=>{
+ const hopped=await landing().attributionLanding(new NextRequest(tagged,{headers:{...active,cookie:session}}));
+ const marker=hopped.cookies.get(core.SHARE_ATTRIBUTION_HOP_COOKIE);
+ assert.equal(new URL(hopped.headers.get('location')).pathname,'/api/share-attribution/land');
+ assert.equal(marker?.value,hopped.cookies.get(core.SHARE_ATTRIBUTION_COOKIE)?.value);assert.equal(marker?.maxAge,60);assert.equal(marker?.httpOnly,true);
+ for(const headers of [{...active,cookie:'lang=en'},{cookie:session,'sec-fetch-site':'cross-site'}]){
+  const direct=await landing().attributionLanding(new NextRequest(tagged,{headers}));
+  assert.equal(direct.cookies.get(core.SHARE_ATTRIBUTION_HOP_COOKIE),undefined,JSON.stringify(headers));
+ }
 });

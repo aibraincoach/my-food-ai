@@ -4,7 +4,7 @@ import {NextResponse,type NextRequest} from 'next/server';
 import {attributionActiveNavigation, attributionDocumentNavigation} from './attribution-navigation';
 import {
   attributionTargetPath, validAttributionToken, attributionHash, ATTRIBUTION_TARGET_MAX,
-  SHARE_ATTRIBUTION_COOKIE, SHARE_ATTRIBUTION_HEADERS, attributionCookieOptions,
+  SHARE_ATTRIBUTION_COOKIE, SHARE_ATTRIBUTION_HOP_COOKIE, attributionHopCookieOptions, SHARE_ATTRIBUTION_HEADERS, attributionCookieOptions,
 } from './attribution';
 
 /** A pending digest is deliberately not a validity signal. Known, unknown and
@@ -39,5 +39,6 @@ export async function attributionLanding(request:NextRequest):Promise<NextRespon
   const response=NextResponse.redirect(target,307);
   for (const [name,value] of Object.entries(SHARE_ATTRIBUTION_HEADERS)) response.headers.set(name,value);
   if (pending) response.cookies.set(SHARE_ATTRIBUTION_COOKIE,pending,attributionCookieOptions);
+  if (capture && pending) response.cookies.set(SHARE_ATTRIBUTION_HOP_COOKIE,pending,attributionHopCookieOptions);
   return response;
 }
