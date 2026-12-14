@@ -4,7 +4,8 @@ import {toFeedItems,type CardNutritionItem} from '@/lib/posts/feed';
 import {parseFeedCursor} from '@/lib/posts/feed-cursor';
 import {storedDisplayName} from './display-name';
 import type {MealVisibility} from './visibility';
-export interface SharedCard {
+import {withMealEngagement,type MealEngagement} from './engagement';
+export interface SharedCard extends Partial<MealEngagement> {
  id:string;
  example?:boolean;
  share_code?:string;
@@ -25,7 +26,7 @@ export async function readSocialCards(db:SupabaseClient,options:{postId?:string;
   ...(options.authorHandle?{p_author_handle:options.authorHandle}:{}),
  });
  if(error)throw new Error('Shared meals could not be read.');
- return socialCards(data);
+ return withMealEngagement(db,socialCards(data));
 }
 
 export async function readProfileCards(db:SupabaseClient,authorHandle:string,before?:string):Promise<SharedCard[]>{
@@ -35,7 +36,7 @@ export async function readProfileCards(db:SupabaseClient,authorHandle:string,bef
   p_before_id:cursor?.id??null,p_limit:21,
  });
  if(error)throw new Error('Shared meals could not be read.');
- return socialCards(data);
+ return withMealEngagement(db,socialCards(data));
 }
 
 function socialCards(data:unknown):SharedCard[]{

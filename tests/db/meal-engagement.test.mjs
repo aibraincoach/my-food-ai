@@ -1,0 +1,101 @@
+import test from 'node:test';
+import {randomUUID} from 'node:crypto';
+import {actor, anon, check, fixture, run} from './sharing-helpers.mjs';
+
+const denied = expression => `do $$begin
+ begin perform ${expression}; raise exception 'Unexpected permission';
+ exception when insufficient_privilege then null;end;
+end$$;`;
+
+function mealFixture() {
+ const f=fixture(),stranger=randomUUID();
+ return {
+  ...f,stranger,sql:f.sql+`insert into auth.users(id)values('${stranger}');
+   insert into public.profiles(id,handle)values('${stranger}','eng_${stranger.slice(0,8)}');`,
+ };
+}
+
+test('likes and replies use the live audience rule and refuse direct write bypass',()=>{
+ const {owner,follower,stranger,posts,sql}=mealFixture();
+ run(sql+actor(stranger)
+  +denied(`public.set_meal_like('${posts.followers}',true)`)
+  +denied(`public.add_meal_reply('${posts.followers}','no')`)
+  +denied(`public.set_meal_like('${posts.only_me}',true)`)
+  +denied(`public.add_meal_reply('${posts.only_me}','no')`)
+  +denied(`public.set_meal_like('${posts.deleted}',true)`)
+  +actor(follower)
+  +check(`public.set_meal_like('${posts.followers}',true)`,'Accepted follower cannot like')
+  +check(`public.add_meal_reply('${posts.followers}','Visible reply') is not null`,'Accepted follower cannot reply')
+  +`do $$begin
+      begin insert into public.post_likes(post_id,user_id)values('${posts.everyone}','${owner}');raise exception 'Raw likes bypass';
+      exception when insufficient_privilege then null;end;
+    end$$;
+    reset role;
+    update public.posts set visibility='only_me' where id='${posts.followers}';`
+  +actor(follower)
+  +check(`not exists(select 1 from public.post_likes where post_id='${posts.followers}')`,'Like leaked after audience changed')
+  +check(`not exists(select 1 from public.post_replies where post_id='${posts.followers}')`,'Reply leaked after audience changed')
+  +check(`not exists(select 1 from public.read_meal_engagement(array['${posts.followers}'::uuid]))`,'Counts leaked after audience changed')
+  +denied(`public.read_meal_replies('${posts.followers}',null,null,30)`)
+  +'reset role;'+anon+denied(`public.set_meal_like('${posts.everyone}',true)`));
+});
+
+test('duplicates do not inflate counts and only author or meal owner can delete a reply',()=>{
+ const {owner,follower,stranger,posts,sql}=mealFixture(),post=posts.everyone;
+ run(sql+actor(follower)
+  +`select public.set_meal_like('${post}',true); select public.set_meal_like('${post}',true);
+     select set_config('tests.reply_one',public.add_meal_reply('${post}','One')::text,true);
+     select set_config('tests.reply_two',public.add_meal_reply('${post}','Two')::text,true);`
+  +check(`(select like_count=1 and comment_count=2 and liked_by_me from public.read_meal_engagement(array['${post}'::uuid]))`,'Initial counts do not match')
+  +actor(stranger)
+  +check(`not public.delete_meal_reply('${post}',current_setting('tests.reply_one')::uuid)`,'Unrelated viewer deleted comment')
+  +actor(follower)
+  +check(`public.delete_meal_reply('${post}',current_setting('tests.reply_one')::uuid)`,'Writer cannot delete own comment')
+  +check(`not public.set_meal_like('${post}',false)`,'Unlike did not report state')
+  +check(`(select like_count=0 and comment_count=1 and not liked_by_me from public.read_meal_engagement(array['${post}'::uuid]))`,'Delete/unlike counts did not update')
+  +actor(owner)
+  +check(`public.delete_meal_reply('${post}',current_setting('tests.reply_two')::uuid)`,'Meal owner cannot delete another user comment')
+  +check(`(select comment_count=0 from public.read_meal_engagement(array['${post}'::uuid]))`,'Owner comment deletion did not update count'));
+});
+
+test('bell rows belong only to the meal owner and group likes without self activity',()=>{
+ const {owner,follower,stranger,posts,sql}=mealFixture(),post=posts.everyone;
+ run(sql+actor(owner)
+  +`select public.set_meal_like('${post}',true);select public.add_meal_reply('${post}','Owner note');`
+  +actor(follower)
+  +`select public.set_meal_like('${post}',true);select public.add_meal_reply('${post}','Other comment');`
+  +actor(stranger)+`select public.set_meal_like('${post}',true);`
+  +check('not exists(select 1 from public.read_meal_activity())','Non-owner bell leaks activity')
+  +actor(owner)
+  +check('(select count(*) from public.read_meal_activity())=2','Owner bell missing or includes owner activity')
+  +check(`(select other_likes from public.read_meal_activity() where kind='like')=1`,'Like group does not count the second actor')
+  +check(`(select reply_body from public.read_meal_activity() where kind='reply')='Other comment'`,'Wrong reply in owner bell'));
+});
+
+test('Discover filters own and follower-only posts before public pagination',()=>{
+ const {owner,follower,posts,sql}=mealFixture(),own=randomUUID();
+ run(sql+`insert into public.posts(id,user_id,status,visibility)values('${own}','${follower}','ready','everyone');
+   insert into public.post_media(post_id,storage_path,kind)values
+    ('${posts.everyone}','${owner}/${posts.everyone}/photo.jpg','photo'),
+    ('${posts.followers}','${owner}/${posts.followers}/photo.jpg','photo'),
+    ('${own}','${follower}/${own}/photo.jpg','photo');
+   update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64),decided_at=now()
+   where post_id in ('${posts.everyone}','${posts.followers}','${own}');`
+  +actor(follower)
+  +check(`(select array_agg(id) from public.public_meal_ids(null,null,12,null,true))=array['${posts.everyone}'::uuid]`,'Discover included own or follower-only meal')
+  +'reset role;'+anon+denied('public.public_meal_ids(null,null,12,null,true)'));
+});
+
+test('the shared social write quota is enforced by the RPC for both mutations',()=>{
+ const {follower,posts,sql}=mealFixture();
+ const throttled=expression=>`do $$begin
+  begin perform ${expression};raise exception 'Quota bypass';
+  exception when sqlstate 'PT429' then null;end;
+ end$$;`;
+ run(sql+`insert into public.user_call_hits(user_id,route,hour,hits)values(
+   '${follower}','social_write',date_trunc('hour',clock_timestamp()),100);`
+  +actor(follower)
+  +throttled(`public.set_meal_like('${posts.everyone}',true)`)
+  +throttled(`public.add_meal_reply('${posts.everyone}','Over quota')`)
+  +check(`(select like_count=0 and comment_count=0 from public.read_meal_engagement(array['${posts.everyone}'::uuid]))`,'A rejected mutation wrote engagement'));
+});

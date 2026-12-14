@@ -15,9 +15,9 @@ export function parsePublicCursor(value:string):PublicCursor{
 const encodePublicCursor=(cursor:PublicCursor)=>btoa(JSON.stringify(cursor)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 export type PublicFeedPage={cards:SharedCard[];next:string|null};
 /** IDs first, then the existing current-visibility public projection. */
-export async function readPublicFeed(db:SupabaseClient,before:string|null=null):Promise<PublicFeedPage>{
+export async function readPublicFeed(db:SupabaseClient,before:string|null=null,mode:'public'|'discover'='public'):Promise<PublicFeedPage>{
  const cursor=before?parsePublicCursor(before):null;
- const {data,error}=await db.rpc('public_meal_ids',{p_before_eaten:cursor?.before?.eaten_at??null,p_before_id:cursor?.before?.id??null,p_limit:12,p_excluded_ids:cursor?.excluded??null});
+ const {data,error}=await db.rpc('public_meal_ids',{p_before_eaten:cursor?.before?.eaten_at??null,p_before_id:cursor?.before?.id??null,p_limit:12,p_excluded_ids:cursor?.excluded??null,...(mode==='discover'?{p_discover:true}:{})});
  if(error)throw Error('Public meals could not be read.');
  if(!Array.isArray(data)||data.length>12||data.some(row=>!row||!UUID.test(row.id)||!validTimestamp(row.eaten_at)||typeof row.has_more!=='boolean')||new Set(data.map(row=>row.id)).size!==data.length)throw Error('Invalid public meal page');
  const selected=data as {id:string;eaten_at:string;has_more:boolean}[];
