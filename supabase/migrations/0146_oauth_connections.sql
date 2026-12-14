@@ -67,7 +67,11 @@ create table public.oauth_refresh(
  -- The token this one replaced, and when: a retry with it is honoured for the
  -- grace window the caller passes (a lost rotation response), then revokes.
  previous_hash text check(previous_hash ~ '^[a-f0-9]{64}$'),
- rotated_at timestamptz);
+ rotated_at timestamptz,
+ -- A pair issued to a retry of previous_hash inside the grace window. It is
+ -- valid beside refresh_hash, because the client keeps only one of the two
+ -- responses and we can't know which; the first one used retires the other.
+ sibling_hash text unique check(sibling_hash ~ '^[a-f0-9]{64}$'));
 -- Every refresh token rotated away and not yet expired, so reuse of any of
 -- them is a replay (OAuth 2.1 / RFC 9700: revoke on reuse, not only of the
 -- last one). A spent token past its own expiry could not be used anyway, so
@@ -132,10 +136,10 @@ end $$;
 -- token again is a replay, so it revokes the connection.
 create function public.oauth_rotate_refresh(p_refresh_hash text,p_client_id text,p_resource text,p_access_hash text,p_access_last4 text,p_new_refresh_hash text,p_grace_seconds integer)
 returns uuid language plpgsql security definer set search_path=public,pg_temp as $$
-declare r public.oauth_refresh;
+declare r public.oauth_refresh;retry boolean:=false;
 begin
  select f.* into r from public.oauth_refresh f join public.agent_tokens t on t.id=f.agent_token_id
-  where f.refresh_hash=p_refresh_hash and t.revoked_at is null for update of f,t;
+  where (f.refresh_hash=p_refresh_hash or f.sibling_hash=p_refresh_hash) and t.revoked_at is null for update of f,t;
  -- Replay is checked after the lock, in a new statement: a request that waited
  -- on a concurrent rotation of the same token sees its committed spent row here
  -- and revokes, instead of only being refused.
@@ -145,6 +149,7 @@ begin
   select f.* into r from public.oauth_refresh f join public.agent_tokens t on t.id=f.agent_token_id
    where f.previous_hash=p_refresh_hash and f.rotated_at>now()-make_interval(secs=>greatest(p_grace_seconds,0))
     and t.revoked_at is null for update of f,t;
+  retry:=found;
  end if;
  if not found then
   update public.agent_tokens set revoked_at=now() where id=(select agent_token_id from public.oauth_refresh_spent where refresh_hash=p_refresh_hash) and revoked_at is null;
@@ -152,9 +157,19 @@ begin
  if r.expires_at<=now() or r.client_id<>p_client_id or (p_resource is not null and r.resource<>p_resource) then
   return null;end if;
  update public.agent_tokens set token_hash=p_access_hash,token_last4=p_access_last4,expires_at=now()+interval '1 hour' where id=r.agent_token_id;
- insert into public.oauth_refresh_spent(refresh_hash,agent_token_id,expires_at) values(r.refresh_hash,r.agent_token_id,r.expires_at) on conflict(refresh_hash) do nothing;
+ if retry then
+  -- The new pair is a sibling of the current one, so whichever response the
+  -- client kept still refreshes. The window is not extended, and a further
+  -- retry replaces this sibling; the replaced one is then refused, not
+  -- treated as a replay, so it never revokes the connection.
+  update public.oauth_refresh set sibling_hash=p_new_refresh_hash where agent_token_id=r.agent_token_id;
+  return r.agent_token_id;
+ end if;
+ -- The presented token and its unused sibling are spent: either one again is a replay.
+ insert into public.oauth_refresh_spent(refresh_hash,agent_token_id,expires_at)
+  select h,r.agent_token_id,r.expires_at from unnest(array[r.refresh_hash,r.sibling_hash]) h where h is not null on conflict(refresh_hash) do nothing;
  delete from public.oauth_refresh_spent where agent_token_id=r.agent_token_id and expires_at<=now();
- update public.oauth_refresh set refresh_hash=p_new_refresh_hash,expires_at=now()+interval '30 days',previous_hash=r.refresh_hash,rotated_at=now() where agent_token_id=r.agent_token_id;
+ update public.oauth_refresh set refresh_hash=p_new_refresh_hash,sibling_hash=null,expires_at=now()+interval '30 days',previous_hash=p_refresh_hash,rotated_at=now() where agent_token_id=r.agent_token_id;
  return r.agent_token_id;
 end $$;
 
@@ -164,7 +179,7 @@ language plpgsql security definer set search_path=public,pg_temp as $$
 begin
  update public.agent_tokens t set revoked_at=now() from public.oauth_refresh r
   where r.agent_token_id=t.id and r.client_id=p_client_id and t.revoked_at is null
-   and (t.token_hash=p_hash or r.refresh_hash=p_hash);
+   and (t.token_hash=p_hash or r.refresh_hash=p_hash or r.sibling_hash=p_hash);
 end $$;
 
 revoke all on function public.oauth_issue_code(uuid,text,text,text,text,text,text,text),

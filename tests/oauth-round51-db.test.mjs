@@ -80,7 +80,7 @@ test('codes are single use and short-lived, PKCE binds them, refresh rotates, re
 // The refresh grace window (planner 01:26Z): REFRESH_GRACE_SECONDS from the
 // service, both edges. A parallel retry inside it gets a fresh pair; a replay
 // of the token just replaced after it revokes, as does any older token.
-test('refresh grace window: a parallel retry rotates again; 29 s in is honoured, 31 s revokes',{skip:!local},async()=>{
+test('refresh grace window: a parallel retry gets a sibling pair; 29 s in is honoured, 31 s revokes',{skip:!local},async()=>{
  const {spawn}=await import('node:child_process');
  const {REFRESH_GRACE_SECONDS}=await import('../src/lib/oauth/service.ts');assert.equal(REFRESH_GRACE_SECONDS,30);
  const client='https://chatgpt.com/oauth/client.json',redirect='https://chatgpt.com/connector_platform_oauth_redirect',resource='http://127.0.0.1:3000/mcp';
@@ -107,12 +107,51 @@ test('refresh grace window: a parallel retry rotates again; 29 s in is honoured,
   const b=connect();assert.equal(psql(rotate(b.person,'g-refresh-1','g-refresh-2')).trim(),b.token);
   psql(`update public.oauth_refresh set rotated_at=now()-interval '29 seconds' where agent_token_id='${b.token}';`);
   assert.equal(psql(rotate(b.person,'g-refresh-1','g-refresh-3')).trim(),b.token,'29 s: honoured');assert.equal(revoked(b.token),false);
-  // ...but one replaced two rotations ago is a replay even inside the window.
+  // ...but once a pair is used, one replaced two rotations ago is a replay even inside the window.
+  assert.equal(psql(rotate(b.person,'g-refresh-2','g-refresh-4')).trim(),b.token);
   assert.equal(psql(rotate(b.person,'g-refresh-1','g-refresh-5')).trim(),'refused');assert.equal(revoked(b.token),true,'older token: revoked');
   // 3. 31 s later the token just replaced is a replay and revokes.
   const c=connect();assert.equal(psql(rotate(c.person,'g-refresh-1','g-refresh-2')).trim(),c.token);
   psql(`update public.oauth_refresh set rotated_at=now()-interval '31 seconds' where agent_token_id='${c.token}';`);
   assert.equal(psql(rotate(c.person,'g-refresh-1','g-refresh-3')).trim(),'refused','31 s: refused');assert.equal(revoked(c.token),true,'31 s: revoked');
+ }finally{if(people.length)psql(`delete from auth.users where id in(${people.map(p=>`'${p}'`).join(',')});`);}
+});
+
+// Reviewer G1 (planner 02:58Z): after a parallel retry the client keeps ONE of
+// the two responses, and we can't know which. Either pair must keep working
+// past the window; the other one, presented after the kept one was used, is a
+// replay and revokes. The access token is the last one issued, so a client that
+// kept the older pair gets 401 once and refreshes with its kept token.
+test('sibling pairs: whichever pair the client kept still refreshes after the window; the other is then a replay',{skip:!local},async()=>{
+ const {REFRESH_GRACE_SECONDS}=await import('../src/lib/oauth/service.ts');
+ const client='https://chatgpt.com/oauth/client.json',redirect='https://chatgpt.com/connector_platform_oauth_redirect',resource='http://127.0.0.1:3000/mcp';
+ const psql=sql=>execFileSync('psql',['-XqAt','--dbname',database,'-v','ON_ERROR_STOP=1'],{input:sql,encoding:'utf8',timeout:20000});
+ const people=[];
+ const connect=()=>{const person=randomUUID();people.push(person);return {person,token:psql(`insert into auth.users(id)values('${person}');
+ select public.oauth_issue_code('${person}','${h('s-code'+person)}','${client}','ChatGPT','${redirect}','${'c'.repeat(43)}','meals:read_add','${resource}');
+ select public.oauth_exchange_code('${h('s-code'+person)}','${client}','${redirect}','${'c'.repeat(43)}','${resource}','${h('s-access-1'+person)}','ss-1','${h('s-1'+person)}');`).split('\n').filter(Boolean).pop()};};
+ const rotate=(person,from,to)=>psql(`select coalesce(public.oauth_rotate_refresh('${h(from+person)}','${client}',null,'${h('a-'+to+person)}','ss-x','${h(to+person)}',${REFRESH_GRACE_SECONDS})::text,'refused');`).trim();
+ const revoked=token=>psql(`select revoked_at is not null from public.agent_tokens where id='${token}';`).trim()==='t';
+ const pastWindow=token=>psql(`update public.oauth_refresh set rotated_at=now()-interval '31 seconds' where agent_token_id='${token}';`);
+ try{
+  for(const kept of ['s-2','s-3']){
+   const other=kept==='s-2'?'s-3':'s-2';
+   const c=connect();
+   assert.equal(rotate(c.person,'s-1','s-2'),c.token);
+   assert.equal(rotate(c.person,'s-1','s-3'),c.token,'the retry is honoured');
+   pastWindow(c.token);
+   assert.equal(rotate(c.person,kept,'s-4'),c.token,`kept ${kept}: still refreshes after the window`);assert.equal(revoked(c.token),false);
+   assert.equal(rotate(c.person,'s-4','s-5'),c.token,'and the chain goes on');
+   assert.equal(rotate(c.person,other,'s-6'),'refused');assert.equal(revoked(c.token),true,`the unused sibling ${other} is a replay`);
+  }
+  // A second retry replaces the sibling. The replaced one is refused, not a replay.
+  const d=connect();
+  assert.equal(rotate(d.person,'s-1','s-2'),d.token);assert.equal(rotate(d.person,'s-1','s-3'),d.token);assert.equal(rotate(d.person,'s-1','s-7'),d.token);
+  assert.equal(rotate(d.person,'s-3','s-8'),'refused');assert.equal(revoked(d.token),false,'replaced sibling: refused, connection kept');
+  assert.equal(rotate(d.person,'s-7','s-9'),d.token);
+  // Revoking by a sibling refresh token ends the connection (RFC 7009).
+  const e=connect();assert.equal(rotate(e.person,'s-1','s-2'),e.token);assert.equal(rotate(e.person,'s-1','s-3'),e.token);
+  psql(`select public.oauth_revoke('${h('s-3'+e.person)}','${client}');`);assert.equal(revoked(e.token),true);
  }finally{if(people.length)psql(`delete from auth.users where id in(${people.map(p=>`'${p}'`).join(',')});`);}
 });
 
