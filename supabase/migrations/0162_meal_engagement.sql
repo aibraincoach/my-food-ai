@@ -165,8 +165,8 @@ begin
  left join public.follows f on f.follower_id=actor and f.followee_id=v.user_id;
 end $$;
 
--- Bell rows are projected from owner-scoped live engagement, grouping likes
--- per meal within the last 90 days and excluding the owner's own interactions.
+-- Return the newest 50 owner-scoped activity rows, grouping likes per meal
+-- and excluding the owner's own interactions.
 create function public.read_meal_activity()
 returns table(kind text,post_id uuid,reply_id uuid,actor_handle text,occurred_at timestamptz,other_likes bigint,reply_body text)
 language sql stable security definer set search_path=public,pg_temp as $$
@@ -177,7 +177,7 @@ language sql stable security definer set search_path=public,pg_temp as $$
     row_number() over(partition by l.post_id order by l.created_at desc,l.user_id) as rank,
     count(*) over(partition by l.post_id)-1 as others
   from public.post_likes l join own p on p.id=l.post_id join public.profiles pr on pr.id=l.user_id
-  where l.user_id<>p.user_id and l.created_at>=now()-interval '90 days'
+  where l.user_id<>p.user_id
  ), activity as (
   select 'like'::text kind,l.post_id,null::uuid reply_id,l.handle actor_handle,l.created_at occurred_at,l.others other_likes,null::text reply_body
   from ranked_likes l where l.rank=1
@@ -185,7 +185,6 @@ language sql stable security definer set search_path=public,pg_temp as $$
   select 'reply',r.post_id,r.id,pr.handle,r.created_at,0::bigint,r.body
   from public.post_replies r join own p on p.id=r.post_id join public.profiles pr on pr.id=r.user_id
   where r.user_id<>p.user_id and r.deleted_at is null
-    and r.created_at>=now()-interval '90 days'
  )
  select * from activity order by occurred_at desc,post_id,reply_id limit 50;
 $$;

@@ -69,17 +69,19 @@ test('bell rows belong only to the meal owner and group likes without self activ
   +actor(follower)
   +`select public.set_meal_like('${post}',true);select public.add_meal_reply('${post}','Other comment');`
   +actor(stranger)+`select public.set_meal_like('${post}',true);`
-  +`reset role;
-    insert into public.post_likes (post_id,user_id,created_at)
-      values ('${posts.followers}','${follower}',now()-interval '91 days');
-    insert into public.post_replies (post_id,user_id,body,created_at)
-      values ('${post}','${follower}','Old comment',now()-interval '91 days');`
-  +actor(stranger)
   +check('not exists(select 1 from public.read_meal_activity())','Non-owner bell leaks activity')
   +actor(owner)
   +check('(select count(*) from public.read_meal_activity())=2','Owner bell missing or includes owner activity')
   +check(`(select other_likes from public.read_meal_activity() where kind='like')=1`,'Like group does not count the second actor')
-  +check(`(select reply_body from public.read_meal_activity() where kind='reply')='Other comment'`,'Wrong reply in owner bell'));
+  +check(`(select reply_body from public.read_meal_activity() where kind='reply')='Other comment'`,'Wrong reply in owner bell')
+  +`reset role;
+    insert into public.post_replies (post_id,user_id,body,created_at)
+    select '${post}','${follower}','Archive '||n,now()-(n||' days')::interval
+    from generate_series(91,145) n;`
+  +actor(owner)
+  +check('(select count(*) from public.read_meal_activity())=50','Bell did not cap grouped rows')
+  +check(`exists(select 1 from public.read_meal_activity() where reply_body='Archive 138')`,'Bell dropped an older reply within the count limit')
+  +check(`not exists(select 1 from public.read_meal_activity() where reply_body='Archive 139')`,'Bell did not prefer newer rows'));
 });
 
 test('Discover filters own and follower-only posts before public pagination',()=>{
