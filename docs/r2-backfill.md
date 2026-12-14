@@ -383,3 +383,11 @@ with the verified production environment. The default previews one meal. Use
 The tool checks the R2 certificate bytes, current media path, screen generation,
 and pending fields, and reports any rows that changed. Screens with a human
 decision or an active meal job stay protected.
+
+For the #1486 screening recovery of photos without a proven historical state,
+`scripts/r2-queue-screen-recovery.mjs <manifest> <approved SHA-256> <post ID>`
+previews one live meal. Use `--execute` only on the reviewed worker deployment
+after its screening SQL has been applied. Check each job and its saved screening
+results before queueing the next. The job screens only the frozen R2 photos with
+the approved source digests. It leaves meal status, nutrition, cards, deleted
+meals and human decisions alone.
