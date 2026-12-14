@@ -210,3 +210,11 @@ test('two taps on Post drink in one frame post once (Perplexity 7a62a4c8)',async
  post.props.onClick();await new Promise(resolve=>setTimeout(resolve,20));
  assert.equal(posts,2,'after the first post settles, a new tap posts again');release();
 });
+test('the tea tile and the panel preview round mg the same way (Perplexity 261822bf)',()=>{
+ // Today's tea sizes give whole mg; a fractional value is faked to pin the rule.
+ const fake={...tea,teaCaffeine:()=>28.8};
+ const render=component('src/components/IntakeSheet.tsx','en',{...dependencies,'@/lib/intake/tea-references':fake},{[S.sizeTile]:TEA,[S.teaId]:'tea-green'},[]);
+ const all=nodes(render({embedded:true}));
+ assert.ok(all.some(n=>n.type==='span'&&text(n)==='29 mg'),'tile shows 29 mg');
+ assert.ok(!all.some(n=>/28[.,]8/.test(text(n))),'no unrounded value anywhere');
+});

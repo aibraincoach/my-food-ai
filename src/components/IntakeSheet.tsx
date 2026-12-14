@@ -24,10 +24,10 @@ import VoiceButton,{useVoiceActivity} from "@/components/VoiceButton";
 
 type Posted = { id: string; label: string; expires: number };
 
-// Mounted once alongside capture. The fan and this sheet meet through open-entry.
 /** Drawn in Round 55 for a tea post in progress; not a word. */
 const TEA_POSTING_MARK="…";
 const TEA_TILE=DRINK_TILES.findIndex(tile=>tile.id==='tea-black');
+// Mounted once alongside capture. The fan and this sheet meet through open-entry.
 export default function IntakeSheet({ embedded = false, onClose }: { initialKind?: "water" | "caffeine"; embedded?: boolean; onClose?: () => void } = {}) {
  const tf=useFailureMessages();
  const t=useTranslations('postMenu'),tc=useTranslations('card'),locale=useLocale() as Locale;
@@ -163,7 +163,7 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
         aria-label={t('postDrinkLabel',{name:tileName(index),size:sizeName(index,size.ml)})} aria-expanded={sizeTile === index} aria-controls={sizeTile === index ? "drink-tile-sizes" : undefined}
         className="flex h-[92px] touch-manipulation flex-col justify-between rounded-[14px] border border-line bg-white px-3 py-[10px] text-left active:bg-field disabled:opacity-50">
         <span className="flex flex-col"><span className="text-[14px] font-semibold">{tileName(index)}</span><span className="text-[12px] text-muted">{tile.id==='tea-black'?t(TEA_REFERENCES[teaId].messageKey)+' · ':''}{sizeName(index,size.ml)}</span></span>
-        <span className="flex justify-between gap-1 text-[12px] tabular-nums"><span>{formatNumber(locale,size.ml,{useGrouping:false})} ml</span>{caffeineMg > 0 && <span className="text-muted">{formatNumber(locale,caffeineMg,{useGrouping:false})} mg</span>}</span>
+        <span className="flex justify-between gap-1 text-[12px] tabular-nums"><span>{formatNumber(locale,size.ml,{useGrouping:false})} ml</span>{caffeineMg > 0 && <span className="text-muted">{formatNumber(locale,Math.round(caffeineMg),{useGrouping:false})} mg</span>}</span>
       </button>;
     })}</div>
     {sizeTile !== null && sizeTile !== TEA_TILE && <div id="drink-tile-sizes" role="group" aria-label={t('drinkSizes',{name:tileName(sizeTile)})} className="flex flex-wrap gap-2">
