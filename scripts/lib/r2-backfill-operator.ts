@@ -26,16 +26,16 @@ export function sourceMetadata(row: StoredObject) {
   const bytes = row.size !== null && /^\d+$/.test(row.size) ? Number(row.size) : NaN;
   if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > BACKFILL_MAX_OBJECT_BYTES) throw new BackfillRefusal('unsupported-object-size');
   if (!row.mimetype) throw new BackfillRefusal('unsupported-source-metadata');
-  return {bytes, cacheControl: copyCacheControl(row.cacheControl)};
+  return {bytes, contentType:row.mimetype, cacheControl: copyCacheControl(row.cacheControl)};
 }
 export async function describeSource(source: Pick<MediaStore, 'download'>, row: StoredObject, signal: AbortSignal): Promise<CopyEntry> {
-  const {bytes, cacheControl} = sourceMetadata(row);
+  const {bytes, contentType, cacheControl} = sourceMetadata(row);
   const read = await source.download(row.path, {maxBytes: bytes, signal});
   if (read.error) throw new BackfillRefusal(read.error.kind === 'missing' ? 'source-missing' : 'source-read-failed');
   const body = new Uint8Array(await read.data.arrayBuffer());
   if (body.byteLength !== bytes) throw new BackfillRefusal('source-size-changed');
   return {path: row.path, bytes, sha256: createHash('sha256').update(body).digest('hex'), generation: row.version,
-    contentType: row.mimetype, ...(cacheControl === undefined ? {} : {cacheControl})};
+    contentType, ...(cacheControl === undefined ? {} : {cacheControl})};
 }
 
 /** The executor's immutability fence: the live row must still be the exact

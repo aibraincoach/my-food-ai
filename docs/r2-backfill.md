@@ -55,7 +55,12 @@ JSON integers; a stringified bigint is refused instead of silently coerced.
 `MEDIA_READ_MODE` defaults to `supabase`. Set it to `r2` only after the
 `node --env-file=<private env> scripts/r2-count-check.mjs <inventory.json> --sha all --out <private-dir>` exits 0: inventory = verified + source-gone (unreferenced),
 failed = 0, missing = 0, copied-uncertified = 0 and referencedNotCopied = 0.
-A nonzero exit blocks the serving switch. Then perform deployment checks. The owner feed, public meal photos, social photos,
+A nonzero exit blocks the serving switch. Run the check immediately before
+the switch, against the same inventory, with `--sha all`. It re-reads live
+references and refuses newly referenced objects outside the inventory unless
+they have matching R2 bytes and a certificate. `MEDIA_WRITE_MODE=dual` must be
+live before inventory capture so concurrent uploads reach R2 too. Then perform
+deployment checks. The owner feed, public meal photos, social photos,
 share images and current avatar routes resolve their existing authorization
 before reading. In `r2` mode every serving read goes to R2 through one
 wrapper, `withR2Reads` (src/lib/media/store/read-server.ts), under the
