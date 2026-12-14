@@ -1,6 +1,6 @@
 // Default is dry-run. Execute only after R2-only production checks and a fresh exit-0 count.
 // node --env-file=<private env> --import ./scripts/lib/server-only.mjs --import tsx \
-//   scripts/r2-retire-primary.ts <inventory.json> <count-summary.json> <private journal dir> [--execute]
+//   scripts/r2-retire-primary.mts <inventory.json> <count-summary.json> <private journal dir> [--execute]
 import assert from 'node:assert/strict';
 import {readFileSync,mkdirSync,openSync,writeSync,fsyncSync,closeSync,writeFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
@@ -13,7 +13,7 @@ import {r2CountExitCode} from './lib/r2-count-service.mjs';
 import {countR2Copies} from './r2-count-check.mjs';
 
 const [inventoryFile,countFile,journalDir,flag]=process.argv.slice(2);
-assert.ok(inventoryFile&&countFile&&journalDir&&(flag===undefined||flag==='--execute'||flag==='--dry-run'),'Usage: r2-retire-primary.ts <inventory> <count-summary> <journal dir> [--execute]');
+assert.ok(inventoryFile&&countFile&&journalDir&&(flag===undefined||flag==='--execute'||flag==='--dry-run'),'Usage: r2-retire-primary.mts <inventory> <count-summary> <journal dir> [--execute]');
 const inventory=JSON.parse(readFileSync(inventoryFile,'utf8')),count=JSON.parse(readFileSync(countFile,'utf8'));
 assert.equal(resolve(count.inventoryFile),resolve(inventoryFile),'Count report belongs to another inventory');
 assert.equal(count.inventoryCapturedAt,inventory.snapshot.capturedAt,'Inventory changed since the count');
