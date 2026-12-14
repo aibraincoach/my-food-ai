@@ -21,7 +21,7 @@ if(sliceIndex!==-1){assert.match(flags[sliceIndex+1]??'',/^[0-3]$/,'Slice must b
 assert.ok(directory&&flags.every(f=>['--execute','--resume'].includes(f))&&new Set(flags).size===flags.length,'Usage: r2-pregen-variants.mts <private journal dir> [--execute] [--resume] [--slice 0|1|2|3]');
 const target=operatorTarget(process.env),journal=join(directory,'journal.jsonl');
 assert.ok(flags.includes('--resume')||!existsSync(journal)||!readFileSync(journal,'utf8').trim(),'Non-empty journal requires --resume');
-const originalSql="select coalesce(json_agg(t),'[]') from (select distinct m.storage_path as path,o.version,p.id as post_id,p.status from post_media m join posts p on p.id=m.post_id left join storage.objects o on o.bucket_id='media' and o.name=m.storage_path where m.kind='photo' and m.storage_path like '%.jpg' order by m.storage_path)t;";
+const originalSql="select coalesce(json_agg(t),'[]') from (select distinct on (m.storage_path) m.storage_path as path,o.version,p.id as post_id,p.status from post_media m join posts p on p.id=m.post_id left join storage.objects o on o.bucket_id='media' and o.name=m.storage_path where m.kind='photo' and m.storage_path like '%.jpg' order by m.storage_path,p.id)t;";
 const originals=JSON.parse(psqlRead(originalSql)) as {path:string;version:string;post_id:string;status:string}[];
 const certificates=new Map<string,{path:string;bytes:number;sha256:string}>(JSON.parse(psqlRead("select coalesce(json_agg(t),'[]') from (select path,bytes,sha256 from media_r2_copy)t;")).map((r:{path:string;bytes:number;sha256:string})=>[r.path,r]));
 const r2Objects=new Map<string,number>(),listing=new S3Client({region:'auto',endpoint:process.env.R2_ENDPOINT?.trim()||'https://'+process.env.R2_ACCOUNT_ID+'.r2.cloudflarestorage.com',credentials:{accessKeyId:process.env.R2_ACCESS_KEY_ID!,secretAccessKey:process.env.R2_SECRET_ACCESS_KEY!},maxAttempts:1});
@@ -30,7 +30,7 @@ const selectedOriginals=originals.filter(o=>slice===undefined||variantSlice(o.pa
 const entries=selectedOriginals.flatMap(o=>STORED_PHOTO_WIDTHS.map(width=>({original:o.path,width})));
 for(const entry of entries){const path=storedPhotoPath(entry.original,entry.width),certificate=certificates.get(path);if(certificate)assert.equal(r2Objects.get(path),certificate.bytes,'Certified R2 variant is missing or changed: '+path);}
 const unsupportedRows=existsSync(journal)?readFileSync(journal,'utf8').trim().split('\n').filter(Boolean).map(line=>JSON.parse(line)).filter(row=>row.state==='skipped'&&row.code==='unsupported-original'):[];
-const unsupportedOriginals=new Map<string,string>();for(const row of unsupportedRows){assert.equal(certificates.get(row.original)?.sha256,row.sha256,'Unsupported original certificate changed');unsupportedOriginals.set(row.original,row.sha256);}
+const unsupportedOriginals=new Map<string,string>();for(const row of unsupportedRows){assert.equal(certificates.get(row.original)?.sha256,row.sha256,'Unsupported original SHA no longer matches its certificate');unsupportedOriginals.set(row.original,row.sha256);}
 const eligible=entries.filter(e=>!unsupportedOriginals.has(e.original));
 const pending=eligible.filter(e=>!certificates.has(storedPhotoPath(e.original,e.width)));
 const missingOriginals=selectedOriginals.filter(o=>!o.version||!r2Objects.has(o.path)||!certificates.has(o.path)).length;

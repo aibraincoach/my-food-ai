@@ -347,7 +347,9 @@ remain the durable proof for the existing library.
 ### Unsupported originals during variant pre-generation
 
 The live width gate requires zero missing sharp-v2 widths for every **decodable**
-referenced original. A certificate-verified original that Sharp cannot decode is
+referenced original. Non-JPEG bytes are also unsupported by the serving path
+(readFeedSource requires JPEG), even if another decoder recognizes their format.
+A certificate-verified original that Sharp cannot decode is
 recorded in the fsynced journal as skipped/unsupported-original, with its original
 path and SHA-256. Its widths are excluded on resume; the dry-run report lists each
 unsupported original with path, post ID and status. Preserve the original bytes
