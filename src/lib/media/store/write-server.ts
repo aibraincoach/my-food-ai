@@ -65,10 +65,10 @@ export async function mirrorLoadedOriginal(client:SupabaseClient,path:string,byt
 
 /** Mirrors an object the browser uploaded straight to the primary (the meal's
  * .feed.jpg). Create-only and byte-verified; an absent primary object is skipped. */
-export async function mirrorPrimaryCopy(client:SupabaseClient,path:string):Promise<void> {
+export async function mirrorPrimaryCopy(client:SupabaseClient,path:string,read_options:{maxBytes:number;signal:AbortSignal}):Promise<void> {
   if(!mediaDualWriteEnabled())return;
   const primary=serviceMediaStore(client);
-  const read=await primary.download(path);
+  const read=await primary.download(path,read_options);
   if(read.error?.kind==='missing')return;
   if(read.error)throw new DualMediaWriteFailure('primary','read',read.error);
   try {

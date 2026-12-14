@@ -9,7 +9,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import {isOwnedPhotoPath} from '../src/lib/media/paths.ts';
-import {feedPhotoPath} from '../src/lib/posts/feed-photo.ts';
+import {feedPhotoPath,MAX_FEED_SOURCE_BYTES} from '../src/lib/posts/feed-photo.ts';
 import {withJobPhotos,loadPhoto,coalescePhotoMirrorWork} from '../src/lib/pipeline/photo-loader.ts';
 const source=ts.transpileModule(readFileSync(new URL('../src/lib/pipeline/photo-mirror.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const owner='11111111-1111-4111-8111-111111111111',post='22222222-2222-4222-8222-222222222222',path=`${owner}/${post}/0.jpg`,sha='a'.repeat(64);
@@ -20,8 +20,8 @@ function fixture({failFeed=false,enabled=true,revision=null,failWidth,readError,
   if(name==='@/lib/cancellation')return cancellation;
   if(name==='@/lib/media/photo-limits')return photoLimits;
   if(name==='@/lib/media/paths')return{isOwnedPhotoPath};
-  if(name==='@/lib/posts/feed-photo')return{feedPhotoPath};
-  if(name==='@/lib/media/store/write-server')return{mediaDualWriteEnabled:()=>enabled,serviceWriteMediaStore:async()=>({get:async()=>readError?{data:null,error:readError}:existing?{data:new Response('RIFFold-WEBPbytes'),error:null}:{data:null,error:{kind:'missing'}},put:async(key)=>{events.push(['copy',key]);return{error:key.includes(String(failWidth))?Error('mirror unavailable'):null};}}),mirrorLoadedOriginal:async(_db,key,bytes)=>{events.push(['original',key,bytes.length]);return sha;},mirrorPrimaryCopy:async(_db,key)=>{events.push(['feed',key]);if(failFeed)throw Error('feed mirror unavailable');}};
+  if(name==='@/lib/posts/feed-photo')return{feedPhotoPath,MAX_FEED_SOURCE_BYTES};
+  if(name==='@/lib/media/store/write-server')return{mediaDualWriteEnabled:()=>enabled,serviceWriteMediaStore:async()=>({get:async()=>readError?{data:null,error:readError}:existing?{data:new Response('RIFFold-WEBPbytes'),error:null}:{data:null,error:{kind:'missing'}},put:async(key)=>{events.push(['copy',key]);return{error:key.includes(String(failWidth))?Error('mirror unavailable'):null};}}),mirrorLoadedOriginal:async(_db,key,bytes)=>{events.push(['original',key,bytes.length]);return sha;},mirrorPrimaryCopy:async(_db,key,options)=>{events.push(['feed',key,options?.maxBytes,options?.signal instanceof AbortSignal]);if(failFeed)throw Error('feed mirror unavailable');}};
   if(name==='./photo-loader')return{coalescePhotoMirrorWork,loadPhoto:async()=>{events.push(['load']);return missing?{data:null,error:{message:'Object not found',statusCode:'404'}}:{data:new Blob(['jpeg']),error:null};}};
   if(name==='@/lib/media/photo-variants')return{photoVariantSourceWidth:async()=>1600,validatePhotoVariant:async()=>{},PHOTO_VARIANT_WIDTHS,buildPhotoVariants:async()=>{if(existing)assert.fail('regenerated immutable existing copies');return PHOTO_VARIANT_WIDTHS.map(targetWidth=>({targetWidth,bytes:new Uint8Array([1])}));},photoVariantPath:(key,width)=>key.replace('.jpg',`.sharp-v2-${width}.webp`)};
   if(name==='@/lib/worker/errors')return workerErrors;
@@ -72,7 +72,7 @@ test('old three-width readiness cannot skip the five-width checkpoint',async()=>
 
 test('the browser-uploaded .feed.jpg is mirrored before readiness, and its failure blocks readiness (#1486)',async()=>{
  const f=fixture();await withJobPhotos(f.run);
- assert.deepEqual(f.events.find(e=>e[0]==='feed'),['feed',`${owner}/${post}/0.feed.jpg`]);
+ assert.deepEqual(f.events.find(e=>e[0]==='feed'),['feed',`${owner}/${post}/0.feed.jpg`,4*1024*1024,true],'the feed copy read is bounded by the feed cap and a transfer deadline');
  const failed=fixture({failFeed:true});await assert.rejects(withJobPhotos(failed.run),/feed mirror unavailable/);
  assert.ok(!failed.events.some(e=>e[0]==='marker'),'readiness saved without the feed copy in R2');
 });
