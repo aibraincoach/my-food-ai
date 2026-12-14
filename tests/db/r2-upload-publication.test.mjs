@@ -8,7 +8,8 @@ import {createClient} from '@supabase/supabase-js';
 import {createAdminClient} from '../../src/lib/supabase/admin.ts';
 import {reserveUpload,publishUpload} from '../../src/lib/posts/upload-draft.ts';
 import {configuredR2MediaStore} from '../../src/lib/media/store/write-server.ts';
-import cleanupMedia from '../../src/lib/worker/jobs/media_cleanup.ts';
+import cleanupModule from '../../src/lib/worker/jobs/media_cleanup.ts';
+const cleanupMedia=typeof cleanupModule==='function'?cleanupModule:cleanupModule.default;
 import {serviceMediaStore} from '../../src/lib/media/store/supabase-server.ts';
 
 test('reserve, upload and publish copies real draft bytes to R2 and retires Supabase staging',{skip:process.env.TEST_R2_FLOW!=='1'},async()=>{
