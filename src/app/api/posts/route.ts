@@ -12,6 +12,9 @@ import { isUuid } from "@/lib/posts/items";
 import { publishUpload, validUploadShots, reserveUpload, UploadReservationError } from "@/lib/posts/upload-draft";
 import { isDualMediaWriteFailure } from "@/lib/media/store/dual-write";
 
+// Publishing mirrors up to eight prepared photos before committing the meal.
+export const maxDuration=300;
+
 function kickoff(request: Request) {
   after(async () => {
     const response = await fetch(new URL("/api/jobs/tick", request.url), { cache: "no-store", signal: abortSignals.timeout(10_000) });
