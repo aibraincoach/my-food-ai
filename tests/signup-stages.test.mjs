@@ -57,6 +57,8 @@ test('sign-up collects credentials before showing the separate handle step', () 
   // Enter that confirms a Japanese IME candidate does not advance.
   let prevented=0;const enter=composing=>({key:'Enter',nativeEvent:{isComposing:composing},target:new Input(),preventDefault(){prevented++;}});
   form().props.onKeyDown(enter(true));
+  // Safari confirms a conversion with isComposing false and keyCode 229.
+  form().props.onKeyDown({...enter(false),nativeEvent:{isComposing:false,keyCode:229}});
   assert.equal(render().find(node=>node.type==='heading').props.title,'createYourAccount');
   assert.equal(prevented,0);
   form().props.onKeyDown(enter(false));

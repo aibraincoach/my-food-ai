@@ -45,7 +45,7 @@ export default function SignUpForm({returnTo,accountLink,notices,busyLabel}:{ret
   {chooseHandle?<AuthBackRow onClick={back}>{t('createYourAccount')}</AuthBackRow>:null}
   <AuthHeader title={t(chooseHandle?'chooseHandle':'createYourAccount')} align="start"/>
   <form ref={form} method="post" onKeyDown={event=>{
-   if(!chooseHandle&&event.key==='Enter'&&!event.nativeEvent.isComposing&&event.target instanceof HTMLInputElement){
+   if(!chooseHandle&&event.key==='Enter'&&!event.nativeEvent.isComposing&&event.nativeEvent.keyCode!==229&&event.target instanceof HTMLInputElement){
     event.preventDefault();
     advance();
    }
