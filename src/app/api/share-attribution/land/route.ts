@@ -1,6 +1,7 @@
 import {NextResponse,type NextRequest} from 'next/server';
 import {createServerClient} from '@supabase/ssr';
 import {sessionCookieBridge} from '@/lib/auth/session-cookies';
+import {isVerifiedUser} from '@/lib/auth/verified-user';
 import {abortSignals} from '@/lib/cancellation';
 import {fetchWithSignals} from '@/lib/supabase/cancellable-fetch';
 import {attributionActiveNavigation} from '@/lib/sharing/attribution-navigation';
@@ -25,16 +26,20 @@ export async function GET(request: NextRequest) {
   const pending=request.cookies.get(SHARE_ATTRIBUTION_COOKIE)?.value;
   if (!parseAttributionCookie(pending) || !attributionActiveNavigation(request.headers)) return response;
 
-  const budget=abortSignals.scope([request.signal],2000);
+  // The budget covers only the capture. Aborting getUser() could drop a
+  // session Auth has already rotated, signing the person out; a missed follow
+  // is the lesser loss. getUser() ends with the request itself.
+  let budget: ReturnType<typeof abortSignals.scope> | undefined;
   let session: ReturnType<typeof sessionCookieBridge> | undefined;
   try {
     session=sessionCookieBridge(request);
     const db=createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,{
       cookies:session.cookies,
-      global:{fetch:(input,init)=>fetchWithSignals(fetch,input,init,budget.signal)},
+      global:{fetch:(input,init)=>fetchWithSignals(fetch,input,init,request.signal)},
     });
     const {data:{user},error}=await db.auth.getUser();
-    if (!error && user && !user.is_anonymous) {
+    if (!error && user && isVerifiedUser(user)) {
+      budget=abortSignals.scope([request.signal],2000);
       const result=await captureAttribution(user.id,pending,budget.signal);
       if (result==='captured' || result==='already' || result==='ignored') {
         response.cookies.set(SHARE_ATTRIBUTION_COOKIE,'',{...attributionCookieOptions,maxAge:0});
@@ -43,7 +48,8 @@ export async function GET(request: NextRequest) {
   } catch {
     // Pending attribution remains available to the existing auth flow.
   } finally {
-    budget.dispose();
+    budget?.dispose();
+    // Always, so cookies a getUser() refresh set reach the redirect.
     try { session?.apply(response); } catch {
       // Cookie refresh failure cannot prevent navigation to the shared content.
     }

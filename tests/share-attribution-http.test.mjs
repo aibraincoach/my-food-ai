@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {readdirSync,readFileSync} from 'node:fs';
-import {get} from 'node:http';
+import {get as httpGet} from 'node:http';
 import {createClient} from '@supabase/supabase-js';
 import {createServerClient} from '@supabase/ssr';
 import {NextURL} from 'next/dist/server/web/next-url.js';
@@ -25,7 +25,7 @@ function navigate(url,signal,jar){
  return new Promise((resolve,reject)=>{
   const headers={'Sec-Fetch-Mode':'navigate','Sec-Fetch-Dest':'document','Sec-Fetch-Site':'cross-site','Sec-Fetch-User':'?1',
    ...(jar?{Cookie:cookie(jar)}:{})};
-  get(target,{headers,signal},reply=>{
+  httpGet(target,{headers,signal},reply=>{
    const chunks=[];
    let bytes=0;
    reply.on('data',chunk=>{

@@ -8,6 +8,7 @@ import {createAdminClient} from '@/lib/supabase/admin';
 import {authRedirectOrigin} from './redirect-origin';
 import {beginAnonymousJoin,completeJoinedPlaceholder} from './anonymous-join';
 import {normalizeHandle} from './handle';
+import {isVerifiedUser} from '@/lib/auth/verified-user';
 
 export type JoinState={error:string|null;notice:string|null;email:string;handle:string;handleError:string|null;revision:number};
 export async function joinAnonymous(previous:JoinState,form:FormData):Promise<JoinState>{
@@ -34,7 +35,7 @@ export async function joinAnonymous(previous:JoinState,form:FormData):Promise<Jo
   // verification is pending. The existing client field is cleared on revision.
   return state(null,t('joinConfirmEmail'));
  }
- if(user.is_anonymous!==false||!user.email_confirmed_at||user.email?.toLowerCase()!==email.toLowerCase())return state(t('joinIdentity'));
+ if(!isVerifiedUser(user)||user.email?.toLowerCase()!==email.toLowerCase())return state(t('joinIdentity'));
  const completed=await completeJoinedPlaceholder(admin,user.id,handle);
  if(!completed.ok)return state(completed.reason==='taken'?t('takenHandle'):t('joinFailure'),null,completed.reason==='taken'?t('takenHandle'):null);
  const verified=await db.auth.getUser();
