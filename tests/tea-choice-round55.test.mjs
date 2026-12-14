@@ -10,6 +10,10 @@ import {createTranslator} from 'next-intl';
 import * as format from '../src/i18n/format.ts';
 import * as intake from '../src/lib/intake/intake.ts';
 import * as tea from '../src/lib/intake/tea-references.ts';
+import * as lastTea from '../src/lib/intake/last-tea.ts';
+// This device's storage, for the remembered tea (PM 23:00Z).
+const store=new Map();
+Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>{store.set(k,String(v));},removeItem:k=>{store.delete(k);}}});
 
 const jsx=(type,props)=>({type,props});
 function component(file,locale,dependencies={},states={},sets=[]) {
@@ -52,7 +56,7 @@ const dependencies={
  '@/i18n/failure-messages':{useFailureMessages:()=>key=>key},
  '@/lib/posts/capture-failure':{CaptureFailureError:Error,captureFailureText:()=>''},
  '@/components/ui/Sheet':{Sheet:'sheet'},'@/components/ui/Field':{Field:'field'},'@/components/ui/Button':{Button:'button'},
- '@/lib/posts/upload-manager':{uploadManager:{}},'@/lib/intake/tea-references':tea,
+ '@/lib/posts/upload-manager':{uploadManager:{}},'@/lib/intake/tea-references':tea,'@/lib/intake/last-tea':lastTea,
  '@/components/VoiceButton':{default:'voice',useVoiceActivity:()=>({active:false,activeRef:{current:false},onActiveChange(){}})},
 };
 const TEA=intake.DRINK_TILES.findIndex(tile=>tile.id==='tea-black');
@@ -133,7 +137,8 @@ test('a failed tea post does not close the sheet: postTile closes only after suc
  assert.match(source,/await uploadManager\.postDrink\([\s\S]*?\);\s*close\(\);\s*\} catch/);
  assert.match(source,/const postTea=async\(\)=>\{[\s\S]*?try\{await postTile\(TEA_TILE,chosenTeaMl\);\}finally\{setTeaPosting\(false\);\}/);
 });
-test('reopening the sheet resets to Black tea at the usual size until the PM rules on remembering (review T1)',()=>{
+for(const [stored,expected] of [['tea-green','tea-green'],['tea-oolong','tea-oolong'],['not-a-tea','tea-black'],[null,'tea-black']])test('reopening opens on the last tea posted on this device ('+stored+' -> '+expected+'), at the usual size (PM 23:00Z, review T1)',()=>{
+ store.clear();if(stored)store.set(lastTea.LAST_TEA_KEY,stored);
  const listeners={};const sets={};let cursor=0;
  const messages=JSON.parse(fs.readFileSync(new URL('../messages/en.json',import.meta.url),'utf8'));
  const modules={
@@ -154,9 +159,29 @@ test('reopening the sheet resets to Black tea at the usual size until the PM rul
  // only one that receives a TeaId, and the tea size setter is the one the panel's
  // size buttons call with a millilitre value.
  const teaSetter=Object.values(sets).filter(v=>v.some(x=>typeof x==='string'&&x in tea.TEA_REFERENCES));
- assert.equal(teaSetter.length,1,'one setter resets the tea');assert.deepEqual(teaSetter[0],['tea-black']);
+ assert.equal(teaSetter.length,1,'one setter sets the tea');assert.deepEqual(teaSetter[0],[expected]);
  const source=fs.readFileSync(new URL('../src/components/IntakeSheet.tsx',import.meta.url),'utf8');
  const order=[...source.matchAll(/const \[(\w+),\s*(set\w+)\]\s*=\s*useState/g)].map(m=>m[2]);
  const sizeIndex=order.indexOf('setTeaMl');assert.ok(sizeIndex>=0,'setTeaMl exists');
  assert.deepEqual(sets[sizeIndex],[null],'the tea size goes back to the usual size');
+});
+
+for(const [outcome,postDrink,remembered] of [['posted',async()=>{},'tea-green'],['failed',async()=>{throw new Error('offline');},'tea-oolong']])
+test('only a posted tea is remembered: '+outcome+' Green after Oolong leaves '+remembered+'; tapping a chip changes nothing (PM 23:00Z)',async()=>{
+ store.clear();store.set(lastTea.LAST_TEA_KEY,'tea-oolong');
+ const m=JSON.parse(fs.readFileSync(new URL('../messages/en.json',import.meta.url),'utf8'));
+ const render=component('src/components/IntakeSheet.tsx','en',{...dependencies,'@/lib/posts/upload-manager':{uploadManager:{postDrink}}},{[S.sizeTile]:TEA,[S.teaId]:'tea-green'},[]);
+ const all=nodes(render({embedded:true}));
+ all.find(n=>n.type==='button'&&text(n)===m.postMenu.teaGreen).props.onClick();
+ assert.equal(store.get(lastTea.LAST_TEA_KEY),'tea-oolong','a chip tap is not a post');
+ all.find(n=>n.type==='button'&&text(n)===m.postMenu.postDrink).props.onClick();
+ await new Promise(resolve=>setTimeout(resolve,20)); // onClick is void postTea()
+ assert.equal(store.get(lastTea.LAST_TEA_KEY),remembered);
+});
+test('the remembered tea: a missing, garbage or unreadable value reads as Black tea',()=>{
+ store.clear();assert.equal(lastTea.readLastTea(),'tea-black');
+ store.set(lastTea.LAST_TEA_KEY,'__proto__');assert.equal(lastTea.readLastTea(),'tea-black');
+ lastTea.rememberTea('tea-green');assert.equal(lastTea.readLastTea(),'tea-green');
+ const real=globalThis.localStorage;Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){throw new Error('denied');}});
+ try{assert.equal(lastTea.readLastTea(),'tea-black');lastTea.rememberTea('tea-oolong');}finally{Object.defineProperty(globalThis,'localStorage',{configurable:true,value:real});}
 });

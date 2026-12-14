@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import {uploadManager,type UploadState} from "@/lib/posts/upload-manager";
 import {TEA_REFERENCES,teaCaffeine,type TeaId} from "@/lib/intake/tea-references";
+import {readLastTea,rememberTea} from "@/lib/intake/last-tea";
 import { DRINK_TILES, TILE_SIZES } from "@/lib/intake/intake";
 import type { DrinkRow } from "@/lib/intake/hydration";
 import VoiceButton,{useVoiceActivity} from "@/components/VoiceButton";
@@ -60,7 +61,7 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
   useEffect(() => {
     const receive = (event: Event) => {
       const entry = (event as CustomEvent<{ entry?: string }>).detail?.entry;
-      if (entry === "drink" || entry === "coffee") { setError(""); setCaption(""); setSizeTile(null); setTeaId("tea-black"); setTeaMl(null); setOpen(true); }
+      if (entry === "drink" || entry === "coffee") { setError(""); setCaption(""); setSizeTile(null); setTeaId(readLastTea()); setTeaMl(null); setOpen(true); }
       else if (entry) setOpen(false);
     };
     window.addEventListener("open-entry", receive);
@@ -100,6 +101,7 @@ export default function IntakeSheet({ embedded = false, onClose }: { initialKind
     try {
       const choice=DRINK_TILES[tile],size=TILE_SIZES[tile].find(size=>size.ml===ml);
       await uploadManager.postDrink({tile,ml,...(choice.id==='tea-black'?{tea_id:teaId}:{}),eaten_at:new Date().toISOString(),time_zone:Intl.DateTimeFormat().resolvedOptions().timeZone},(choice.id==='tea-black'?TEA_REFERENCES[teaId].name:choice.name)+', '+(size?.word??choice.size)+' · '+ml+' ml');
+      if(choice.id==='tea-black')rememberTea(teaId);
       close();
     } catch (reason) { fail(reason,t('drinkSaveFailed'),tile===TEA_TILE); }
   };
