@@ -1,5 +1,6 @@
 import {abortSignals} from '@/lib/cancellation';
 import { createAdminClient } from "@/lib/supabase/admin";
+import { activeModel } from "@/lib/meta/client";
 
 type Check = {ok: boolean; ms: number};
 export type Health = {database: Check; model: Check};
@@ -44,10 +45,10 @@ export const probeHealth = createHealthProbe(
     return !error;
   },
   async signal => {
-    const key = process.env.MODEL_API_KEY;
-    if (!key) return false;
-    const base = process.env.MODEL_API_BASE_URL || "https://api.meta.ai/v1";
-    const response = await fetch(`${base.replace(/\/$/, "")}/models`, {headers:{Authorization:`Bearer ${key}`}, signal, cache:"no-store"});
+    // The active provider (MODEL_PROVIDER), the same one every analysis call uses.
+    let active;
+    try { active = activeModel(); } catch { return false; }
+    const response = await fetch(`${active.base.replace(/\/$/, "")}/models`, {headers:{Authorization:`Bearer ${active.key}`}, signal, cache:"no-store"});
     // Only transport availability is needed; never return provider diagnostics.
     await response.body?.cancel();
     return response.ok;
