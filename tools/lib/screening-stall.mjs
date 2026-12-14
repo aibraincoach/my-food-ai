@@ -25,6 +25,10 @@ with pending as materialized (
   left join storage.objects original on original.bucket_id='media' and original.name=m.storage_path
   left join storage.objects feed on feed.bucket_id='media' and feed.name=regexp_replace(m.storage_path,'[.]jpg$','.feed.jpg','i')
   where s.verdict='pending' and not s.released and p.deleted_at is null
+    -- #1689 backfill rows are historical photos that stay visible while pending;
+    -- the backfill reports its own counts. Read origin schema-tolerantly, so the
+    -- check still runs before 0143 is applied.
+    and to_jsonb(s)->>'origin' is distinct from 'backfill'
 ), failed as (
   select count(*) as total from public.jobs j
   where j.status='error' and j.kind in ('analyze','correct','recompute','remainder')

@@ -153,3 +153,15 @@ test('an unexpected error logs its class name and nothing it carries',()=>{
  assert.equal(safeMessage(odd),'Unexpected error');
  assert.equal(safeMessage('postgresql://u:secret@host'),'Unexpected error');
 });
+
+// #1757 rebase (planner 02:57Z): the alarm counts uploads only. Backfill rows
+// (#1689) are historical photos that stay visible while pending, so a pending
+// backfill must never page anyone. The filter lives in the one shared query.
+test('the stall query leaves out pending backfill rows, schema-tolerantly',()=>{
+  let sent;
+  const spawn=(_cmd,_args,options)=>{sent=options.input;return {status:0,stdout:'{}',stderr:''};};
+  try{readCounts({env:{SUPABASE_DB_URL:'postgresql://u:p@aws-0-x.pooler.supabase.com:6543/postgres',PATH:'/nonexistent'},spawn});}catch{}
+  assert.ok(sent,'the query reached psql');
+  const pending=sent.slice(sent.indexOf('with pending as'),sent.indexOf('), failed as'));
+  assert.match(pending,/and to_jsonb\(s\)->>'origin' is distinct from 'backfill'/);
+});
