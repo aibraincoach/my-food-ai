@@ -406,6 +406,8 @@ for (const providerRecovers of [false, true]) {
         next_photo uuid;
         first_job uuid;
         next_job uuid;
+        later_photo uuid;
+        later_job uuid;
         claimed public.jobs;
         now_at timestamptz := clock_timestamp();
         first_wait timestamptz := now_at - interval '59 minutes';
@@ -477,6 +479,16 @@ for (const providerRecovers of [false, true]) {
           raise exception 'Meal did not become ready after the attachment queue drained';
         end if;
         if not ${providerRecovers} then
+          -- A photo added after the screen was queued never waits behind it.
+          insert into public.post_media(post_id,storage_path,kind,position)
+            values('${meal}','${owner}/${meal}/2.jpg','photo',2) returning id into later_photo;
+          insert into public.jobs(post_id,kind,status,priority,payload,created_at,run_after)
+            values('${meal}','correct','queued',-30000,jsonb_build_object(
+              'attachment_photo_id',later_photo,'attachment_position',2),clock_timestamp(),clock_timestamp()) returning id into later_job;
+          claimed := public.claim_post_job(clock_timestamp(),true);
+          if claimed.id is distinct from later_job then raise exception 'A later photo waited behind the screen-only job'; end if;
+          perform public.mark_post_ready('${meal}',later_job);
+          update public.jobs set status='finished' where id=later_job;
           -- The enqueued screen runs on its own: claimed after its backoff,
           -- the meal stays ready, and its screen releases the photo.
           if (public.claim_post_job(clock_timestamp()+interval '1 minute',true)).id is not null then

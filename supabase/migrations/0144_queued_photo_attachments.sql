@@ -98,7 +98,8 @@ begin
    if not found then skipped:=array_append(skipped,candidate.id);continue;end if;
    -- Primary work regenerates its card on completion. Retire obsolete backfill
    -- instead of leaving a due, permanently ineligible job waking the worker.
-   if candidate.kind='card_backfill' and (not exists(select 1 from public.posts where id=candidate.post_id and status='ready') or exists(select 1 from public.jobs where post_id=candidate.post_id and kind in ('analyze','correct','recompute','remainder') and status in ('queued','running'))) then
+   if candidate.kind='card_backfill' and (not exists(select 1 from public.posts where id=candidate.post_id and status='ready') or exists(select 1 from public.jobs where post_id=candidate.post_id and kind in ('analyze','correct','recompute','remainder') and status in ('queued','running')
+     and payload->>'reason' is distinct from 'photo_screen')) then
     update public.jobs set status='finished',finished_at=p_now,error=null,
      payload=payload||jsonb_build_object('skipped_reason','superseded by current meal state') where id=candidate.id;
     continue;end if;
@@ -115,6 +116,8 @@ begin
     if exists(select 1 from public.jobs earlier
       where earlier.post_id=candidate.post_id and earlier.kind in ('analyze','correct','recompute','remainder')
         and earlier.status='queued' and (earlier.created_at,earlier.id)<(candidate.created_at,candidate.id)
+        -- A screen-only recompute does no meal work: nothing waits behind it.
+        and earlier.payload->>'reason' is distinct from 'photo_screen'
         and (earlier.payload ? 'attachment_position' or candidate.payload ? 'attachment_position')
         and not(reply_first and earlier.payload ? 'attachment_position')) then
       skipped:=array_append(skipped,candidate.id);continue;

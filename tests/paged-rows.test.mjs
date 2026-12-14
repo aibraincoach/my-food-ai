@@ -59,3 +59,11 @@ test('every multi-meal photo read pages by key in (position, id) order', () => {
     assert.match(read[0], /after ?\? ?page\.or\(after\) ?: ?page/, path);
   }
 });
+
+test('the meal photo limit is the same number in SQL and TypeScript', async () => {
+  const {MEAL_ATTACHMENT_PHOTO_LIMIT} = await import('../src/lib/posts/attachment-limit.ts');
+  const sql = (await import('node:fs')).readFileSync(new URL('../supabase/migrations/0144_queued_photo_attachments.sql', import.meta.url), 'utf8');
+  const declared = /function public\.meal_attachment_photo_limit\(\)[^$]*\$\$ select (\d+) \$\$/.exec(sql);
+  assert.ok(declared, 'meal_attachment_photo_limit() not found');
+  assert.equal(Number(declared[1]), MEAL_ATTACHMENT_PHOTO_LIMIT);
+});

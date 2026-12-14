@@ -2,6 +2,9 @@
 // Photo reads that can exceed that page by the last (position, id) seen, not
 // by offset, so a photo added or removed between pages can't repeat or drop a
 // row. Any page error fails the whole read rather than return part of it.
+// Equals PostgREST's max rows (Supabase api.max_rows, default 1000; not
+// overridden here). A short page ends the read, so lowering that setting
+// below PAGE would truncate: raise it, never lower it.
 const PAGE = 1000;
 export type PhotoKey = {position: number; id: string};
 
