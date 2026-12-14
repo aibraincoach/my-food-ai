@@ -15,7 +15,7 @@ function load(file,modules,globals={}){
 function fixture({kind='failed',published=true,oldPath=old,uploadFails=false,publishFails=false}={}){
  const events=[],removed=[],warnings=[];
  const failure=new DualMediaWriteFailure('mirror','remove',{kind});
- const store={put:async()=>{events.push('put');return{error:uploadFails?failure:null};},remove:async paths=>{events.push('remove');removed.push(...paths);return{error:failure};}};
+ const store={put:async(path,bytes,options)=>{assert.equal(options.cacheControl,'3600');events.push('put');return{error:uploadFails?failure:null};},remove:async paths=>{events.push('remove');removed.push(...paths);return{error:failure};}};
  const admin={rpc:async name=>{events.push(name);if(name==='results_card_snapshot')return{data:{user_id:owner,eaten_at:'2026-12-09',fingerprint:'fixture',items:[]},error:null};if(name==='publish_results_card')return{data:{published,old_path:oldPath},error:publishFails?failure:null};if(name==='save_ready_meal')return{error:null};throw Error('Unexpected RPC '+name);}};
  const common={'@/lib/media/store/write-server':{serviceWriteMediaStore:async()=>store,mediaDualWriteEnabled:()=>true},'./photo-mirror':{ensureMirroredPostPhotos:async()=>{}},'@/lib/worker/errors':{ioError}};
  const renderer=load('results-card.tsx',{

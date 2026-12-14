@@ -69,7 +69,7 @@ export async function renderResultsCard(admin: SupabaseClient, postId: string, j
   // A fixed overwritten card.png can show stale bytes after a correction or
   // racing render. Each generation is immutable; only its DB pointer changes.
   const path = `${snapshot.user_id}/${postId}/cards/${randomUUID()}/card.png`;
-  const upload = await (await serviceWriteMediaStore(admin)).put(path, await response.arrayBuffer(), { contentType: "image/png", upsert: false });
+  const upload = await (await serviceWriteMediaStore(admin)).put(path, await response.arrayBuffer(), { contentType: "image/png", cacheControl: "3600", upsert: false });
   if (upload.error) throw ioError(`Card upload failed: ${upload.error.message}`, upload.error);
   const published = await admin.rpc("publish_results_card", { p_post_id: postId, p_fingerprint: snapshot.fingerprint, p_storage_path: path, p_size: size, p_job_id: jobId ?? null });
   if (published.error) {

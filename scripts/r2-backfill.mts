@@ -52,7 +52,7 @@ async function main() {
   const certified = result.reports.reduce((sum, report) => sum + report.certified, 0);
   const skipped = result.reports.reduce((sum, report) => sum + report.skipped.length, 0);
   console.log(JSON.stringify({mode: 'copy', complete: result.complete, planned: paths.length, certifiedThisRun: certified, skippedSourceGone: skipped,
-    chunksRun: result.reports.length, failure: result.reports.at(-1)?.failure ?? null}));
+    cacheControlDiffered: result.reports.reduce((n,r)=>n+(r.cacheControlDiffered??0),0), chunksRun: result.reports.length, failure: result.reports.at(-1)?.failure ?? null}));
   if (!result.complete) process.exitCode = 1;
 }
 

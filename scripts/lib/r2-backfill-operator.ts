@@ -59,7 +59,7 @@ export function fsyncJournal(file: string) {
   };
 }
 
-export type ChunkReport = {chunk: number; planned: number; certified: number; skipped: string[]; failed: string[]; failure?: string};
+export type ChunkReport = {chunk: number; planned: number; certified: number; skipped: string[]; failed: string[]; failure?: string; cacheControlDiffered?: number};
 
 /** Runs the planned chunks one after another, one object at a time. A chunk
  * that does not complete stops the run: no automatic retry. A rerun
@@ -97,6 +97,7 @@ export async function runBackfill(chunks: readonly {paths: string[]}[], deps: {
     } else {
       const result = await executeR2CopyBatch(entries, {source: deps.source, destination: deps.destination, catalog: deps.catalog,
         fence: versionFence(deps.read), record: deps.record, signal: deps.signal});
+      if(result.cacheControlDiffered)report.cacheControlDiffered=result.cacheControlDiffered;
       report.certified = result.certified; report.failed = result.remaining;
       if (!result.complete) report.failure = result.failure;
     }
