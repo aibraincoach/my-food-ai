@@ -38,3 +38,13 @@ export async function disposeObsoleteChunk(rows,{inspect,remove,record}){
  for(const row of admitted)await record({path:row.path,state:live.has(row.path)?'removed':'already-absent'});
  return {removed:existing.length,alreadyAbsent:admitted.length-existing.length,deferredRecent:deferred.length};
 }
+
+export async function executeObsoleteDisposal(rows,deps){
+ await deps.countGate();await deps.health();
+ for(let index=0;index<rows.length;index+=25){
+  if(index>0&&index%250===0)await deps.health();
+  const result=await disposeObsoleteChunk(rows.slice(index,index+25),deps);
+  deps.report?.({chunk:index/25,...result});await deps.pause();
+ }
+ await deps.health();
+}
