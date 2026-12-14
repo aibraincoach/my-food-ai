@@ -63,6 +63,7 @@ test('only a nonempty image created on R2 after cutover can replace a missing ce
  const native='owner/new/card.png',cutover='2026-12-14T12:00:00Z';
  for(const [head,ready] of [
   [{bytes:12,type:'image/png',lastModified:'2026-12-14T13:00:00Z'},true],
+  [{bytes:12,type:'image/png',lastModified:cutover},true],
   [{bytes:12,type:'image/png',lastModified:'2026-12-14T11:00:00Z'},false],
   [{bytes:0,type:'image/png',lastModified:'2026-12-14T13:00:00Z'},false],
   [{bytes:12,type:'application/json',lastModified:'2026-12-14T13:00:00Z'},false],
@@ -74,5 +75,41 @@ test('only a nonempty image created on R2 after cutover can replace a missing ce
   });
   assert.equal(summary.r2OnlyReady,ready);
   assert.equal(summary.liveR2Only,Number(ready));
+ }
+});
+
+test('a primary object still needs a certificate and an R2-only object needs a cutover', async()=>{
+ for(const primary of [true,false]){
+  const late='owner/new/card.png';
+  const {summary}=await run(f=>{
+   f.input.live={...f.input.live,canonicalPaths:[path,late]};
+   if(primary){f.input.live.objects=[object(),object(late)];f.input.r2OnlySince='2026-12-14T12:00:00Z';}
+   f.io.head=async()=>({bytes:10,type:'image/png',lastModified:'2026-12-14T13:00:00Z'});
+  });
+  assert.equal(summary.liveUnverified,1);
+  assert.equal(summary.r2OnlyReady,false);
+ }
+});
+
+test('the old read-only exception admits exactly the reviewed missing paths',async()=>{
+ const known='owner/old/mask.png',different='owner/different/mask.png';
+ for(const [paths,returned,ready] of [
+  [[known],[],true],
+  [[known,different],[],false],
+  [[different],[],false],
+  [[known],[known],false],
+ ]){
+  const {summary,liveRows}=await run(f=>{
+   f.input.knownMissing=[known];
+   f.input.live={...f.input.live,canonicalPaths:[path,...paths]};
+   f.input.r2OnlySince='2026-12-14T12:00:00Z';
+   f.io.head=async key=>{
+    if(key!==path&&!returned.includes(key))throw {status:404};
+    return {bytes:10,type:'image/png',lastModified:'2026-12-14T13:00:00Z'};
+   };
+  });
+  assert.equal(summary.knownMissingListMatched,ready);
+  assert.equal(summary.r2OnlyReady,ready);
+  if(ready)assert.equal(liveRows[0].outcome,'known-missing');
  }
 });

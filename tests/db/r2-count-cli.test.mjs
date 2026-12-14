@@ -20,6 +20,9 @@ test('real count CLI passes balanced SQL certificates and rejects a newly refere
  const primary=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false}}).storage.from('media');
  const draft=randomUUID();
  const user=randomUUID(),post=randomUUID(),path=`${user}/${post}/0.jpg`,feed=path.replace('.jpg','.feed.jpg'),extra=`${user}/${post}/1.png`;
+ const label=`${user}/${randomUUID()}/0.jpg`,historicMask=`${user}/${post}/masks/0.png`,baseMask=`${user}/${post}/masks/1.png`;
+ const avatarId=randomUUID(),avatars=[96,384].map(width=>`${user}/avatar/${avatarId}/${width}.webp`);
+ const nativeObjects=[extra,label,historicMask,baseMask,...avatars];
  const dir=mkdtempSync(join(tmpdir(),'mfa-r2-count-cli-')),inventoryFile=join(dir,'inventory.json');let r2;const draftPath=`${user}/${draft}/0.jpg`;
  // Separate local-only setup helper: no password or URL is placed in argv.
  const url=new URL(blank.url),sql=input=>{
@@ -28,12 +31,11 @@ test('real count CLI passes balanced SQL certificates and rejects a newly refere
  };
  try{
   sql(`create schema storage;
-   create table public.posts(id uuid,user_id uuid,deleted_at timestamptz);
+   create table public.posts(id uuid,user_id uuid,deleted_at timestamptz,removal_analysis_base jsonb);
    create table public.post_media(post_id uuid,storage_path text,kind text);
    create table public.post_upload_drafts(id uuid,user_id uuid,cleanup_job_id uuid,published boolean,shots jsonb,upload_generation uuid);
    create table public.jobs(id uuid,post_id uuid,kind text,status text,run_after timestamptz,payload jsonb);
-   create table public.post_items(post_id uuid,mask_path text);
-   create view public.current_post_items as select * from public.post_items;
+   create table public.post_items(post_id uuid,mask_path text,superseded_at timestamptz);
    create table public.profiles(id uuid,avatar_media_id uuid,avatar_large_px int,avatar_size_media_id uuid);
    create table public.label_readings(photo_path text);
    create table public.post_photo_attachments(stage_path text,target_path text,media_id uuid);
@@ -42,7 +44,7 @@ test('real count CLI passes balanced SQL certificates and rejects a newly refere
   r2=await configuredR2MediaStore();const empty=await r2.list(user,{limit:1});assert.equal(empty.error,null);assert.deepEqual(empty.data.entries,[]);
   const bytes=new TextEncoder().encode('count-cli-'+post),sha=createHash('sha256').update(bytes).digest('hex');
   for(const object of [path,feed])assert.equal((await r2.put(object,bytes,{contentType:'image/jpeg',upsert:false})).error,null);
-  sql(`insert into public.posts values('${post}','${user}',null);
+  sql(`insert into public.posts (id,user_id,deleted_at) values('${post}','${user}',null);
    insert into public.post_media values('${post}','${path}','photo');
    insert into public.post_upload_drafts values('${randomUUID()}','${user}',null,false,'[]',null);
    insert into storage.objects
@@ -66,17 +68,21 @@ test('real count CLI passes balanced SQL certificates and rejects a newly refere
   const lost=run('missing-primary-draft');assert.equal(lost.status,1,lost.stdout);
   assert.equal(JSON.parse(lost.stdout).failedReasons['live-draft-primary-missing'],1);
   sql(`delete from storage.objects where name='${draftPath}';`);
-  sql(`insert into public.post_media values('${post}','${extra}','card');`);
+  sql(`insert into public.post_media values('${post}','${extra}','card');
+   insert into public.label_readings values('${label}');
+   insert into public.post_items values('${post}','${historicMask}',now());
+   update public.posts set removal_analysis_base=jsonb_build_object('rows',jsonb_build_array(jsonb_build_object('mask_path','${baseMask}'))) where id='${post}';
+   insert into public.profiles values('${user}','${avatarId}',384,'${avatarId}');`);
   const negative=run('negative');assert.equal(negative.status,1,negative.stderr+'\n'+negative.stdout);
-  const refused=JSON.parse(negative.stdout);assert.equal(refused.liveReferencedOutsideInventory,1);assert.equal(refused.liveUnverified,1);assert.equal(refused.r2OnlyReady,false);
+  const refused=JSON.parse(negative.stdout);assert.equal(refused.liveReferencedOutsideInventory,nativeObjects.length);assert.equal(refused.liveUnverified,nativeObjects.length);assert.equal(refused.r2OnlyReady,false);
   const refusedPaths=JSON.parse(readFileSync(join(dir,'negative','paths.private.json')));
-  assert.equal(refusedPaths.liveRows.find(row=>row.path===extra)?.outcome,'missing');
-  assert.equal((await r2.put(extra,bytes,{contentType:'image/png',upsert:false})).error,null);
+  assert.deepEqual(refusedPaths.liveRows.filter(row=>row.outcome==='missing').map(row=>row.path).sort(),nativeObjects.slice().sort());
+  for(const path of nativeObjects)assert.equal((await r2.put(path,bytes,{contentType:'image/png',upsert:false})).error,null);
   const native=run('native');assert.equal(native.status,0,native.stderr+'\n'+native.stdout);
   const nativePaths=JSON.parse(readFileSync(join(dir,'native','paths.private.json')));
-  assert.equal(nativePaths.liveRows.find(row=>row.path===extra)?.r2OnlyNative,true);
+  assert.deepEqual(nativePaths.liveRows.filter(row=>row.r2OnlyNative).map(row=>row.path).sort(),nativeObjects.slice().sort());
  }finally{
-  if(r2){assert.equal((await r2.remove([path,feed,extra])).error,null);const left=await r2.list(user,{limit:1});assert.equal(left.error,null);assert.deepEqual(left.data.entries,[]);console.log(JSON.stringify({bucket:process.env.R2_BUCKET,testOnlyPrefix:user+'/',remainingAfterCleanup:0,proof:'real-count-cli'}));}
+  if(r2){assert.equal((await r2.remove([path,feed,...nativeObjects])).error,null);const left=await r2.list(user,{limit:1});assert.equal(left.error,null);assert.deepEqual(left.data.entries,[]);console.log(JSON.stringify({bucket:process.env.R2_BUCKET,testOnlyPrefix:user+'/',remainingAfterCleanup:0,proof:'real-count-cli'}));}
   blank.cleanup();
   assert.equal((await primary.remove([draftPath])).error,null);
  }

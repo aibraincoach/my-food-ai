@@ -93,12 +93,20 @@ Record the start of the first verified production R2-only write interval,
 including an earlier attempt if it accepted writes. For count, retirement and
 disposal commands after cutover, set `MEDIA_R2_ONLY_SINCE` to that UTC timestamp.
 The gate checks canonical references independently of the Supabase listing:
-originals, feed images, cards, current outlines and the avatar variants the app
-serves. An R2-only reference without a backfill certificate passes only when
+originals, feed images, cards, labels, historical and current outlines, and the
+avatar variants the app serves. Stored outlines in a removal-replay base are
+references too. An R2-only reference without a backfill certificate passes only when
 R2 reports an image with nonzero length and a Last-Modified time at or after
 the recorded cutover. Missing references appear in the per-path report and
 fail the gate; lazy widths without a primary copy remain optional. This does
 not make an uncertified Supabase object eligible for retirement.
+
+For the approved four pre-existing absent references, set
+`MEDIA_R2_KNOWN_MISSING_FILE` to the private retirement manifest. The count
+tool checks its reviewed SHA-256 and allows the exception only when the live
+canonical 404 set exactly matches it and each listed path also has no Supabase
+object or certificate. A recovered path or a new missing one requires review
+of the evidence and manifest before the gate can pass.
 
 First list deletion counts with:
 
