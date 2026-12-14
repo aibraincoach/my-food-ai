@@ -4,6 +4,7 @@ import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import * as mediaTypes from '../src/lib/media/store/types.ts';
 import sharp from 'sharp';
 import {createClient} from '@supabase/supabase-js';
 import {signInAsTestUser, signInTestClient} from '../scripts/lib/session.mjs';
@@ -49,6 +50,7 @@ function mediaRoute({user = {id: owner}, row = {avatar_media_id: media}, admin =
       if (name === '@/lib/profile/avatar-url') return avatar;
       if (name === '@/lib/media/store/supabase-server') return mediaStore;
       if (name === '@/lib/media/store/read-server') return readStore;
+      if (name === '@/lib/media/store/types') return mediaTypes;
       throw Error(name);
     },
     Response,

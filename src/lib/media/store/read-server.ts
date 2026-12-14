@@ -7,13 +7,8 @@ import {selectedMediaForRequest} from '../selected-store';
 import {MediaFailure, mediaPathAllowed, type MediaResult, type MediaStore} from './types';
 import {serviceMediaStore,streamingUserMediaStore} from './supabase-server';
 import {configuredR2MediaStore} from './write-server';
+import {mediaReadsUseR2} from './read-mode';
 
-export function mediaReadsUseR2(): boolean {
-  const mode = process.env.MEDIA_READ_MODE ?? 'supabase';
-  if (mode === 'supabase') return false;
-  if (mode === 'r2') return true;
-  throw Error('Invalid media read mode');
-}
 
 /** The caller has already authorized the requested object or derived variant. */
 export async function authorizedR2Read(db: SupabaseClient, primary: MediaStore, signal: AbortSignal): Promise<MediaStore['get']> {

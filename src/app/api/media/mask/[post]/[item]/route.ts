@@ -1,5 +1,7 @@
 import {abortSignals} from '@/lib/cancellation';
-import {authorizedOwnerR2Read, mediaReadsUseR2} from '@/lib/media/store/read-server';
+import {authorizedOwnerR2Read} from '@/lib/media/store/read-server';
+import {mediaReadsUseR2} from '@/lib/media/store/read-mode';
+import {mediaReadFailureStatus} from '@/lib/media/store/types';
 import {MAX_ORIGINAL_PHOTO_BYTES} from '@/lib/media/photo-limits';
 import {isUuid} from '@/lib/posts/items';
 import {createClient} from '@/lib/supabase/server';
@@ -28,7 +30,7 @@ export async function GET(request: Request, {params}: {params: Promise<{post: st
     const read = await authorizedOwnerR2Read(db, user.id, signal);
     if (!read) return empty(401);
     const result = await read(path, {maxBytes: MAX_ORIGINAL_PHOTO_BYTES, signal});
-    if (result.error) return empty(['missing', 'denied'].includes(result.error.kind) ? 404 : 503);
+    if (result.error) return empty(mediaReadFailureStatus(result.error));
     return new Response(result.data.body, {headers: {...headers, 'Content-Type': 'image/png'}});
   } catch {
     return empty(503);

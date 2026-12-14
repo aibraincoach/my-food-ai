@@ -46,3 +46,15 @@ test('stored Meta fallback fact stays on the core snapshot with zero trace reads
   }
  }finally{globalThis.fetch=original;}
 });
+// #1744 (Perplexity 47c973f5): in R2 mode only the owner gets the owner-only
+// mask route; another viewer keeps signed outline URLs, so outlines never vanish.
+test('R2 reads: the owner gets the mask route, another viewer a signed outline',async()=>{
+ const before=process.env.MEDIA_READ_MODE;process.env.MEDIA_READ_MODE='r2';
+ try{
+  const f=fixture();const core=await getPostDetailCore(f.db,id);
+  const mine=await getPostDetailSecondary(f.db,core,'UTC',undefined,owner);
+  assert.equal(mine.items[0].maskUrl,`/api/media/mask/${id}/${item}`);
+  const theirs=await getPostDetailSecondary(f.db,core,'UTC',undefined,'99999999-9999-4999-8999-999999999999');
+  assert.equal(theirs.items[0].maskUrl,`https://fixture.invalid/storage/v1/signed/${owner}/${id}/masks/${item}.png`);
+ }finally{if(before===undefined)delete process.env.MEDIA_READ_MODE;else process.env.MEDIA_READ_MODE=before;}
+});

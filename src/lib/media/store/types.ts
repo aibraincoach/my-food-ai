@@ -10,6 +10,12 @@ export class MediaFailure extends Error {
     this.statusCode = options?.statusCode;
   }
 }
+/** A read failure as an HTTP status: only a missing or forbidden object is
+ * 404; anything else (a timeout, a store outage) is 503, so a transient error
+ * is never cached as a missing image. */
+export function mediaReadFailureStatus(error: MediaFailure): 404 | 503 {
+  return error.kind === 'missing' || error.kind === 'denied' ? 404 : 503;
+}
 export type MediaResult<T> = {data: T; error: null} | {data: null; error: MediaFailure};
 export type MediaWrite = {contentType: string; upsert: boolean; cacheControl?: string};
 export type MediaEntry = {name: string; directory: boolean};

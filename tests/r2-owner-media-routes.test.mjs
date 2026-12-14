@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import * as mediaTypes from '../src/lib/media/store/types.ts';
 import {abortSignals} from '../src/lib/cancellation.ts';
 import {MAX_ORIGINAL_PHOTO_BYTES} from '../src/lib/media/photo-limits.ts';
 import {deletedThumbnailPath} from '../src/lib/posts/deleted.ts';
@@ -59,8 +60,9 @@ for (const [kind, route, type, storagePath] of [
       '@/lib/posts/deleted':{deletedThumbnailPath},
       '@/lib/posts/items':{isUuid},
       '@/lib/supabase/server':{createClient:async()=>db},
+      '@/lib/media/store/read-mode':{mediaReadsUseR2:()=>enabled},
+      '@/lib/media/store/types':mediaTypes,
       '@/lib/media/store/read-server':{
-        mediaReadsUseR2:()=>enabled,
         authorizedOwnerR2Read:async (actualDb, id)=>(path, options)=>{
           assert.equal(actualDb,db);
           assert.equal(id,owner);

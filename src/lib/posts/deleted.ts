@@ -1,4 +1,4 @@
-import {mediaReadsUseR2} from '@/lib/media/store/read-server';
+import {mediaReadsUseR2} from '@/lib/media/store/read-mode';
 import {userMediaStore} from '@/lib/media/store/supabase';
 import type {SupabaseClient} from '@supabase/supabase-js';
 export type DeletedPost={id:string;caption:string;eaten_at:string;deleted_at:string;thumbnail_path:string|null;thumbnail:string|null};

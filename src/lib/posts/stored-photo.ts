@@ -3,7 +3,8 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {serviceMediaStore,streamingUserMediaStore} from '@/lib/media/store/supabase-server';
 import {serviceWriteMediaStore,userWriteMediaStore} from '@/lib/media/store/write-server';
 import {MAX_ORIGINAL_PHOTO_BYTES} from '@/lib/media/photo-limits';
-import type {MediaPrincipal} from '@/lib/media/store/types';
+import type {MediaPrincipal, MediaStore} from '@/lib/media/store/types';
+import {mediaReadsUseR2} from '@/lib/media/store/read-mode';
 import {MAX_ORIGINAL_SOURCE_BYTES, readFeedSource, resizeSharpPhoto, waitForFeedPhoto} from './feed-photo';
 
 import {storedPhotoPath} from './stored-photo-paths';
@@ -35,11 +36,9 @@ export async function storedSharpPhoto(db: SupabaseClient, original: string, wid
   const path = storedPhotoPath(original, width);
   const context = {origin: process.env.NEXT_PUBLIC_SUPABASE_URL!, headers, request: fetch};
   const store = principal.kind === 'service' ? serviceMediaStore(db, context) : streamingUserMediaStore(db, principal.userId, context);
-  const mode = process.env.MEDIA_READ_MODE ?? 'supabase';
-  if (mode !== 'supabase' && mode !== 'r2') throw Error('Invalid media read mode');
-  const reader = mode === 'r2'
+  const reader: MediaStore['get'] = mediaReadsUseR2()
     ? await (await import('@/lib/media/store/read-server')).authorizedR2Read(db, store, signal)
-    : store.get;
+    : (object, options) => store.get(object, options);
   const read = async (object: string, maxBytes = MAX_ORIGINAL_PHOTO_BYTES) => {
     const result = await reader(object, {maxBytes, signal});
     if (result.error) throw result.error;

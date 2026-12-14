@@ -1,4 +1,4 @@
-import {mediaReadsUseR2} from '@/lib/media/store/read-server';
+import {mediaReadsUseR2} from '@/lib/media/store/read-mode';
 import {sessionMediaStore} from '@/lib/media/store/supabase';
 import type {MediaObjects} from '@/lib/media/store/types';
 import {mextFoodNumber} from '../mext/record';
@@ -156,9 +156,11 @@ export async function getPostDetailCore(supabase: SupabaseClient, postId: string
     cardData:cardDataFromRow({...post,items},'en',{t:cardTranslator('en'),tn:nutritionTranslator('en')})};
 }
 
-export async function getPostDetailSecondary(supabase:SupabaseClient,core:NonNullable<Awaited<ReturnType<typeof getPostDetailCore>>>,zone='UTC',mediaStore?:MediaObjects){
+export async function getPostDetailSecondary(supabase:SupabaseClient,core:NonNullable<Awaited<ReturnType<typeof getPostDetailCore>>>,zone='UTC',mediaStore?:MediaObjects,viewerId?:string){
  const {post,items}=core;
- const useMaskRoute=!mediaStore&&mediaReadsUseR2();
+ // The mask route serves only the meal's owner; anyone else who may see the meal
+ // keeps signed outline URLs (Perplexity 47c973f5).
+ const useMaskRoute=!mediaStore&&viewerId===post.user_id&&mediaReadsUseR2();
  const paths=items.map(item=>item.mask_path).filter((value):value is string=>Boolean(value));
  const [signed,hydration]=await Promise.all([
   !useMaskRoute&&paths.length?(mediaStore ?? await sessionMediaStore(supabase)).signGetMany(paths,3600):Promise.resolve(null),

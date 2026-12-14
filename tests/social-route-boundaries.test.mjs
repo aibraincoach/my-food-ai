@@ -1,4 +1,5 @@
 import * as appNames from '../src/lib/nutrition/app-name.ts';
+import * as mediaTypes from '../src/lib/media/store/types.ts';
 import * as audienceModule from '../src/lib/sharing/audience.ts';
 import * as drinkVolume from '../src/lib/intake/drink-volume.ts';
 import * as nutritionTotals from '../src/lib/nutrition/totals.ts';
@@ -30,6 +31,7 @@ function load(path,{user=actor,owner=actor,cardRows=[],profileSecret=secret,prof
  const exports={};vm.runInNewContext(compiled.outputText,{exports,Response,Request,URL,Blob,require(name){if(name==='@/lib/cancellation')return cancellationModule;if(name==='@/lib/posts/collection-cursor')return collectionCursor;
   if(name==='@/lib/media/store/supabase-server')return mediaStore;
   if(name==='@/lib/media/store/read-server')return readStore;
+  if(name==='@/lib/media/store/types')return mediaTypes;
   if(name==='next/server')return{NextResponse:Response};if(name==='@/lib/posts/capture-failure')return{CaptureFailureError};if(name==='@/lib/posts/saved')return{savePost:async(_db,_id,userId)=>{if(userId!==owner)throw new CaptureFailureError({code:'route_6798c08ac231'});calls.writes.push({table:'saved_meals'});return{id:post};}};
   if(name==='@/lib/supabase/server')return{createClient:async()=>db};if(name==='@/lib/supabase/admin')return{createAdminClient:()=>db};
   if(name==='@/lib/social/display-name')return require('../src/lib/social/display-name.ts');
