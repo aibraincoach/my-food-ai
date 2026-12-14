@@ -35,7 +35,7 @@ function harness(){
 }
 
 test('sign-up collects credentials before showing the separate handle step', () => {
-  const h=harness(),{inputs,slots,Input,render}=h;
+  const h=harness(),{inputs,Input,render}=h;
   const first=render();
   assert.equal(first.some(node=>node.type==='back'),false,'step 1 has no back row');
   assert.deepEqual(first.filter(node=>node.type==='field').map(node=>node.props.name),['email','password']);
