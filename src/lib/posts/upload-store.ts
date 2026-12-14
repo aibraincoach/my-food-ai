@@ -40,6 +40,8 @@ export interface StoredUpload {
     cancelRequested?: boolean;
     resultPostId?: string;
     photoLost?: boolean;
+    /** #1771: the server refused this attachment for good; no retry may resend it. */
+    attachRefused?: boolean;
     failureKind?: 'storage';
     lostNoticeSeen?: true;
     failure?: CaptureFailure;
