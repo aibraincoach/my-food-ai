@@ -1,7 +1,7 @@
 import {NextResponse,type NextRequest} from 'next/server';
 import {createServerClient} from '@supabase/ssr';
 import {sessionCookieBridge} from '@/lib/auth/session-cookies';
-import {isVerifiedUser} from '@/lib/auth/is-verified-user';
+import {isConfirmedAccount} from '@/lib/auth/confirmed-account';
 import {abortSignals} from '@/lib/cancellation';
 import {fetchWithSignals} from '@/lib/supabase/cancellable-fetch';
 import {attributionActiveNavigation} from '@/lib/sharing/attribution-navigation';
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
       global:{fetch:(input,init)=>fetchWithSignals(fetch,input,init,request.signal)},
     });
     const {data:{user},error}=await db.auth.getUser();
-    if (!error && user && isVerifiedUser(user)) {
+    if (!error && user && isConfirmedAccount(user)) {
       budget=abortSignals.scope([request.signal],2000);
       const result=await captureAttribution(user.id,pending,budget.signal);
       if (result==='captured' || result==='already' || result==='ignored') {

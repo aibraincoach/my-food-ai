@@ -1,6 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {normalizeHandle} from './handle';
-import {isVerifiedUser} from '@/lib/auth/is-verified-user';
+import {isConfirmedAccount} from '@/lib/auth/confirmed-account';
 
 export type AnonymousJoinResult =
   | {ok:true;userId:string}
@@ -30,7 +30,7 @@ export async function completeJoinedPlaceholder(
   try{
     const identity=await admin.auth.admin.getUserById(userId);
     const user=identity.data.user;
-    if(identity.error||!user||user.id!==userId||!isVerifiedUser(user)){
+    if(identity.error||!user||user.id!==userId||!isConfirmedAccount(user)){
       return {ok:false,reason:'identity'};
     }
     // The conditional write cannot rename an existing profile, even if another

@@ -7,7 +7,7 @@ import * as joinHelpers from '../src/lib/auth/anonymous-join.ts';
 import * as handles from '../src/lib/auth/handle.ts';
 import {authRedirectOrigin} from '../src/lib/auth/redirect-origin.ts';
 import {englishIntlServer} from './fixtures/english-intl.mjs';
-import * as verifiedUser from '../src/lib/auth/is-verified-user.ts';
+import * as verifiedUser from '../src/lib/auth/confirmed-account.ts';
 
 const id='10000000-0000-4000-8000-000000000001';
 const confirmed={id,is_anonymous:false,email:'a@example.com',email_confirmed_at:'2026-12-10T00:00:00Z'};
@@ -30,7 +30,7 @@ function fixture({user={id,is_anonymous:true},owned=true,origin='https://noexcus
   };
   return {...query,update(row){updating=row;return query;}};
  }};
- const deps={'@/lib/auth/is-verified-user':verifiedUser,'@/lib/sharing/attribution-auth':{captureAuthAttribution:async id=>{attributions.push(id);}},'next/headers':{headers:async()=>({get:()=>origin}),cookies:async()=>({set:(...args)=>cookieWrites.push(args)})},'next-intl/server':englishIntlServer,'next/navigation':{redirect:url=>{throw Object.assign(Error('redirect'),{url});}},'@/lib/supabase/server':{createClient:async()=>({auth})},'@/lib/supabase/admin':{createAdminClient:()=>admin},'./redirect-origin':{authRedirectOrigin},'./anonymous-join':joinHelpers,'./handle':handles};
+ const deps={'@/lib/auth/confirmed-account':verifiedUser,'@/lib/sharing/attribution-auth':{captureAuthAttribution:async id=>{attributions.push(id);}},'next/headers':{headers:async()=>({get:()=>origin}),cookies:async()=>({set:(...args)=>cookieWrites.push(args)})},'next-intl/server':englishIntlServer,'next/navigation':{redirect:url=>{throw Object.assign(Error('redirect'),{url});}},'@/lib/supabase/server':{createClient:async()=>({auth})},'@/lib/supabase/admin':{createAdminClient:()=>admin},'./redirect-origin':{authRedirectOrigin},'./anonymous-join':joinHelpers,'./handle':handles};
  vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/lib/auth/join-actions.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:name=>{assert.ok(deps[name],name);return deps[name];}});
  const form=new FormData();form.set('email','a@example.com');form.set('handle',' chosen ');form.set('password','PRIVATE-PASSWORD');form.set('user_id','foreign');
  return {calls,cookieWrites,attributions,form,get profile(){return profile;},run:()=>exports.joinAnonymous({revision:0},form)};
