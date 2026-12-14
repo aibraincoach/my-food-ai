@@ -6,7 +6,7 @@ test('wrong credentials give the exact neutral banner offering the now-working r
 test('email sign-in has its own screen, with reset on the password label and create account below',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
  const welcome=read('src/app/(auth)/sign-in/page.tsx'),form=read('src/app/(auth)/_components/EmailSignInForm.tsx');
- assert.match(welcome,/<EmailSignInForm/);assert.match(welcome,/t\('signInWithEmail'\)/);
+ assert.match(welcome,/<EmailSignInForm/);assert.match(welcome,/t\('signIn'\)/);
  assert.ok(welcome.indexOf('<EmailSignInForm')<welcome.indexOf("withSharedReturn('/sign-up',returnTo)"));
  assert.doesNotMatch(welcome,/AuthProviders|providersSoon/);
  assert.match(form,/name="email"[^>]*autoComplete="email"/);assert.match(form,/autoComplete="current-password"/);

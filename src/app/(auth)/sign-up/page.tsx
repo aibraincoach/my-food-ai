@@ -7,7 +7,7 @@ import Link from "next/link";
 import {Suspense} from "react";
 import {connection} from "next/server";
 import SignUpForm from "../_components/SignUpForm";
-import {AuthHeader,AuthBrand} from "../_components/AuthPieces";
+import {AuthBrand} from "../_components/AuthPieces";
 
 type Props={searchParams:Promise<{returnTo?:string}>};
 export default function SignUpPage(props:Props){
@@ -15,14 +15,12 @@ export default function SignUpPage(props:Props){
 }
 async function SignUpContent({searchParams}:Props){
  const returnTo=sharedReturnTo((await searchParams).returnTo);
- const t=await getTranslations('auth');
+ const [t,social]=await Promise.all([getTranslations('auth'),getTranslations('social')]);
   await connection();
   return <AuthShell emailFirst>
     <AuthBrand/>
-    <AuthHeader title={t('createYourAccount')} align="start"/>
-    <SignUpForm returnTo={returnTo}/>
-    <JoiningAgreement/>
-    <p className="mfaAuth-accountLink text-center text-comment">{t('haveAccount')} <Link href={withSharedReturn('/sign-in',returnTo)} className="inline-flex min-h-tap items-center font-semibold underline underline-offset-4">{t('signIn')}</Link></p>
-    <HCaptchaNotice/>
+    <SignUpForm returnTo={returnTo} busyLabel={social('loading')}
+      accountLink={<p className="mfaAuth-accountLink text-center text-comment">{t('haveAccount')} <Link href={withSharedReturn('/sign-in',returnTo)} className="inline-flex min-h-tap items-center font-semibold underline underline-offset-4">{t('signIn')}</Link></p>}
+      notices={<footer className="flex flex-col gap-1"><HCaptchaNotice/><JoiningAgreement/></footer>}/>
   </AuthShell>;
 }

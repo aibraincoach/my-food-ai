@@ -35,7 +35,9 @@
 .mfaAuth-accountLink{min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px}
 @media(min-width:1024px){
  .mfaAuth-mobileBrand{display:none}
- .mfaAuth-emailFirst .mfaAuth-form{padding:0;gap:12px}
+ .mfaAuth-emailFirst{display:flex}
+ .mfaAuth-emailFirst .mfaAuth-mobileBrand{display:flex}
+ .mfaAuth-emailFirst .mfaAuth-form{width:390px;max-width:100%;padding:16px 20px;gap:12px}
 }
 
 .mfaAuth-form h1{word-break:keep-all;overflow-wrap:normal}

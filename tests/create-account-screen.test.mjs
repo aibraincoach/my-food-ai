@@ -20,7 +20,8 @@ test('Round12 signup presents Email Handle Password and retains signed-in recove
  assert.match(choose,/error===t\('takenHandle'\)/);
  assert.match(choose,/action={chooseHandle}/);
  assert.match(signup,/name="handle"/);assert.match(signup,/state.handleError/);assert.match(signup,/t\('handleHelp'\)/);
- assert.match(signup,/t\('createYourAccount'\)/);
+ // Round 42: two client steps, each with its drawn title.
+ assert.match(signup,/t\(chooseHandle\?'chooseHandle':'createYourAccount'\)/);
  assert.match(signup,/t\('createAccount'\)/);
  assert.match(signup,/name="email"/);
  assert.match(signup,/name="password"/);
