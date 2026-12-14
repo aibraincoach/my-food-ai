@@ -73,7 +73,7 @@ export class UploadReservationError extends CaptureFailureError {
   }
 }
 
-/** Only the authenticated reservation path may request overwrite capabilities.
+/** The service decides the path generation for every reserved draft.
  * The owner comes from auth.getUser(), never from a JSON body or operation ID.
  * No URL is signed when the RPC refuses an arbitrary/other-owner operation or
  * reports an already published tombstone. Existing URLs still expire normally.
@@ -82,7 +82,7 @@ export async function reserveUpload(admin: SupabaseClient, ownerDb: SupabaseClie
   const options = {
     p_operation_id: input.operationId, p_user_id: userId,
     p_caption: input.caption, p_eaten_at: input.eatenAt,
-    p_shots: input.shots, p_location: input.location,
+    p_shots: input.shots, p_location: input.location, p_versioned_upload: true,
     p_save_as_meal: input.saveAsMeal, p_render_zone: input.renderZone,
   };
   const { data, error } = await publishAuthoredPost(admin,'upload_reserve',{...options,p_not_eaten_positions:input.notEatenPositions,p_audience:input.audience??null},authorLocale);
@@ -91,8 +91,12 @@ export async function reserveUpload(admin: SupabaseClient, ownerDb: SupabaseClie
     throw new UploadReservationError(expired ? 410 : 409, expired ? "uploadExpired" : "route_efbf3451e49b");
   }
   if (data.published || !input.shots.length) return { postId: input.operationId, published: data.published, uploads: [] };
+  const generation = data.upload_generation == null ? undefined : data.upload_generation;
+  if (generation !== undefined && (typeof generation !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(generation))) {
+    throw new UploadReservationError(503, 'route_c20d53c5075e');
+  }
   try {
-    const uploads = await signShotUploads(ownerDb, userId, input.operationId, input.shots.map(shot => shot.position), { upsert: true });
+    const uploads = await signShotUploads(ownerDb, userId, input.operationId, input.shots.map(shot => shot.position), { upsert: generation === undefined, generation });
     return { postId: input.operationId, published: false, uploads };
   } catch {
     throw new UploadReservationError(503, "route_c20d53c5075e");

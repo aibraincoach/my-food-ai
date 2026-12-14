@@ -4,8 +4,15 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return{promise,resolve}};
 const region=(index,selected=true)=>({index,box:{left:0,top:0,right:2,bottom:2},areaFraction:1,confidence:1,raster:new Uint8Array([1,1,1,1]),rasterWidth:2,rasterHeight:2,maskPath:`owner/meal/masks/${index}.png`,item:selected?{name:'food',regionIndex:index,portionGrams:1}:null});
 test('only referenced masks are stored and source region indices are preserved',async()=>{
- const stored=[];const db={storage:{from:bucket=>{assert.equal(bucket,'media');return{upload:async(path,png,options)=>{stored.push(path);assert.equal(Buffer.from(png).subarray(1,4).toString(),'PNG');assert.equal(options.upsert,true);return{error:null}}}}}};
- await uploadSelectedMasks(db,[region(3,false),region(7),region(42)],2,2);assert.deepEqual(stored,['owner/meal/masks/7.png','owner/meal/masks/42.png']);
+ const stored=[];const db={storage:{from:bucket=>{assert.equal(bucket,'media');return{upload:async(path,png,options)=>{stored.push(path);assert.equal(Buffer.from(png).subarray(1,4).toString(),'PNG');assert.equal(options.upsert,false);return{error:null}}}}}};
+ const regions=[region(3,false),region(7),region(42)];
+ await uploadSelectedMasks(db,regions,2,2);
+ assert.match(stored[0],/^owner\/meal\/masks\/[a-f0-9-]{36}\/7[.]png$/);
+ assert.equal(stored[1],stored[0].replace(/7[.]png$/,'42.png'));
+ assert.deepEqual(regions.slice(1).map(region=>region.maskPath),stored);
+ await uploadSelectedMasks(db,regions,2,2);
+ assert.notEqual(stored[2],stored[0]);
+ assert.notEqual(stored[3],stored[1]);
 });
 test('mask buffers/uploads are bounded and completion waits for every referenced mask',async()=>{
  const releases=Array.from({length:6},deferred);const started=[];let active=0,maximum=0,finished=false;

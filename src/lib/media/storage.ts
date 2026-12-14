@@ -5,10 +5,10 @@ export interface SignedUpload {
   position: number;
   originalPath: string;
   feedPath: string;
-  originalSignedUrl: string;
-  feedSignedUrl: string;
-  originalToken: string;
-  feedToken: string;
+  originalSignedUrl: string | null;
+  feedSignedUrl: string | null;
+  originalToken: string | null;
+  feedToken: string | null;
 }
 
 // Signed upload URLs under media/{uid}/{post}/ for both JPEGs of each shot.
@@ -19,33 +19,30 @@ export async function signShotUploads(
   userId: string,
   postId: string,
   positions: number[],
-  options: { upsert: boolean }
+  options: { upsert: boolean; generation?: string }
 ): Promise<SignedUpload[]> {
-  // Reservations renew the same owned unpublished draft (upsert:true).
-  // Pack-photo stages are write-once so a published image cannot be replaced.
   const store = userMediaStore(supabase, userId);
+  const directory = options.generation
+    ? `${userId}/${postId}/photos/${options.generation}`
+    : `${userId}/${postId}`;
+  const sign = async (path: string) => {
+    const {data, error} = await store.signPut(path, {upsert: options.upsert});
+    if (data) return data;
+    // The uploader compares existing bytes against its encoded blob before publication.
+    if (options.generation && error?.kind === 'exists') return null;
+    throw Error(error?.message ?? 'Upload signing failed.');
+  };
   const out: SignedUpload[] = [];
   for (const position of positions) {
-    const originalPath = `${userId}/${postId}/${position}.jpg`;
-    const feedPath = `${userId}/${postId}/${position}.feed.jpg`;
-    const [original, feed] = await Promise.all([
-      store.signPut(originalPath, options),
-      store.signPut(feedPath, options),
-    ]);
-    if (original.error || !original.data) {
-      throw new Error(original.error?.message ?? "sign-upload: original URL failed.");
-    }
-    if (feed.error || !feed.data) {
-      throw new Error(feed.error?.message ?? "sign-upload: feed URL failed.");
-    }
+    const originalPath = `${directory}/${position}.jpg`;
+    const feedPath = `${directory}/${position}.feed.jpg`;
+    const [original, feed] = await Promise.all([sign(originalPath), sign(feedPath)]);
     out.push({
-      position,
-      originalPath,
-      feedPath,
-      originalSignedUrl: original.data.signedUrl,
-      feedSignedUrl: feed.data.signedUrl,
-      originalToken: original.data.token,
-      feedToken: feed.data.token,
+      position, originalPath, feedPath,
+      originalSignedUrl: original?.signedUrl ?? null,
+      feedSignedUrl: feed?.signedUrl ?? null,
+      originalToken: original?.token ?? null,
+      feedToken: feed?.token ?? null,
     });
   }
   return out;
