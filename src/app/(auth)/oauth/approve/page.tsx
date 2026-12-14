@@ -28,6 +28,8 @@ export default async function ApprovePage(){
     returnTo:t('returnTo',{client}),cancelledTitle:t('cancelledTitle'),cancelledBody:t('cancelledBody',{client}),backTo:t('backTo',{client}),
     invalidTitle:t('invalidTitle'),invalidBody:t('invalidBody',{client})};
   const shell=(body:React.ReactNode)=><AuthShell><AuthBrand/><div className="h-2"/>{body}</AuthShell>;
+  // chatgpt.com unreachable or the fetch cap: the request is kept, so a retry can work.
+  if(check&&!check.ok&&check.error==='temporarily_unavailable')return shell(<OAuthResult mark={OAUTH_MARKS.pending} title={t('unavailableTitle',{client})} body={t('unavailableBody')} href={APPROVE} link={t('tryAgain')}/>);
   if(!check?.ok)return shell(<OAuthResult mark={OAUTH_MARKS.invalid} title={words.invalidTitle} body={words.invalidBody} href={check&&!check.ok&&check.redirect?check.redirect:CHATGPT_HOME} link={words.backTo}/>);
   const db=await createClient();
   const {data:{user}}=await db.auth.getUser();

@@ -16,6 +16,7 @@ export async function decide(_previous:DecisionState,form:FormData):Promise<Deci
   const {data:{user}}=await db.auth.getUser();
   if(!user||user.is_anonymous!==false)return {state:'invalid',to:CHATGPT_HOME};
   const check=await checkAuthorizeRequest(pending);
+  if(!check.ok&&check.error==='temporarily_unavailable')return {state:'failed'};
   if(!check.ok){store.delete({name:PENDING_COOKIE,path:'/oauth'});return {state:'invalid',to:check.redirect??CHATGPT_HOME};}
   const decision=form.get('decision');
   if(decision==='deny'){store.delete({name:PENDING_COOKIE,path:'/oauth'});return {state:'cancelled',to:denyAuthorization(check.request)};}

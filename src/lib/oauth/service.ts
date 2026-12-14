@@ -28,7 +28,7 @@ export function authorizationRedirect(redirectUri:string,values:Record<string,st
 export async function checkAuthorizeRequest(params:URLSearchParams,fetcher?:typeof fetch):Promise<AuthorizeCheck>{
   let client:OAuthClient;
   try{client=await fetchOAuthClient(params.get('client_id'),fetcher);}
-  catch(error){if(error instanceof OAuthClientError)return {ok:false,redirect:null,error:'invalid_client'};throw error;}
+  catch(error){if(error instanceof OAuthClientError)return {ok:false,redirect:null,error:error.transient?'temporarily_unavailable':'invalid_client'};throw error;}
   const redirectUri=params.get('redirect_uri')??'';
   if(!client.redirectUris.includes(redirectUri))return {ok:false,redirect:null,error:'invalid_redirect_uri'};
   const state=params.get('state');

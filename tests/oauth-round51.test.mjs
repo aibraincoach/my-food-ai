@@ -326,3 +326,29 @@ test('the join page says "after joining" in Japanese; sign-in keeps "after signi
   assert.match(ja.joinBack,/^登録したあと/);assert.match(ja.signInBack,/^サインインしたあと/);assert.ok(en.joinBack);
   assert.match(readFileSync('src/lib/oauth/auth-heading.ts','utf8'),/page==='signIn'\?'signInBack':'joinBack'/);
 });
+test('chatgpt.com unreachable is "try again", not "invalid": the request is kept (Perplexity 12272917)',async()=>{
+  const {checkAuthorizeRequest}=await import('../src/lib/oauth/service.ts');
+  const params=new URLSearchParams({client_id:'https://chatgpt.com/oauth/client.json',redirect_uri:'https://chatgpt.com/cb'});
+  for(const status of [500,503,429]){
+    const check=await checkAuthorizeRequest(params,async()=>new Response('busy',{status}));
+    assert.deepEqual(check,{ok:false,redirect:null,error:'temporarily_unavailable'},String(status));
+  }
+  assert.equal((await checkAuthorizeRequest(params,async()=>new Response('nope',{status:404}))).error,'invalid_client','a missing document is still invalid');
+  const page=readFileSync('src/app/(auth)/oauth/approve/page.tsx','utf8'),action=readFileSync('src/app/(auth)/oauth/approve/actions.ts','utf8');
+  assert.match(page,/check\.error==='temporarily_unavailable'\)return shell\(<OAuthResult mark=\{OAUTH_MARKS\.pending\} title=\{t\('unavailableTitle',\{client\}\)\} body=\{t\('unavailableBody'\)\} href=\{APPROVE\} link=\{t\('tryAgain'\)\}\/>\);/);
+  // The decision keeps the pending cookie on a transient failure (the delete comes after).
+  assert.ok(action.indexOf("check.error==='temporarily_unavailable')return {state:'failed'}")>0&&action.indexOf("check.error==='temporarily_unavailable')return {state:'failed'}")<action.indexOf("if(!check.ok){store.delete("));
+  for(const locale of ['en','ja']){const o=JSON.parse(readFileSync('messages/'+locale+'.json','utf8')).oauth;assert.ok(o.unavailableTitle.includes('{client}')&&o.unavailableBody&&o.tryAgain,locale);}
+});
+test('over the cap, the last good document is served for up to a day, not longer (reviewer 12272917)',async()=>{
+  const {fetchOAuthClient,createClientCache}=await import('../src/lib/oauth/client.ts');
+  const real='https://chatgpt.com/oauth/real/client.json',fake=i=>'https://chatgpt.com/oauth/day'+i+'/client.json',DAY=24*60*60_000;
+  const ok=async()=>Response.json({client_id:real,client_name:'ChatGPT',redirect_uris:['https://chatgpt.com/cb']});
+  const missing=async()=>new Response('nope',{status:404});
+  for(const [age,served] of [[DAY-1,true],[DAY,false]]){
+    const cache=createClientCache({fetchesPerMinute:1});await fetchOAuthClient(real,ok,0,cache);
+    await assert.rejects(fetchOAuthClient(fake(age),missing,age,cache),e=>!e.transient);
+    const result=fetchOAuthClient(real,ok,age,cache);
+    if(served)assert.equal((await result).clientName,'ChatGPT');else await assert.rejects(result,e=>e.transient);
+  }
+});

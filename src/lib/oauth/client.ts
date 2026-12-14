@@ -22,12 +22,15 @@ export class OAuthClientError extends Error {
 // for a minute. Documents that loaded and failures live in separate bounded
 // maps, so a stream of made-up ids can't push the real client out.
 const CACHE_MS=5*60_000,FAILURE_MS=60_000,TRANSIENT_MS=5_000;
+/** Over the cap, a last good document is served for at most a day, so a long
+ * flood can't keep a redirect URI ChatGPT has since removed (reviewer 12272917). */
+const LAST_GOOD_MS=24*60*60_000;
 /** Outbound client-document fetches per instance per rolling minute. ChatGPT
  * uses one stable document per connector, so real traffic is a few fetches an
  * hour; 30 lets a burst of real people through while a flood of made-up client
  * ids (each a cache miss) cannot become a flood of requests to chatgpt.com.
  * Cache hits don't count. Over the cap, a client that loaded before is served
- * from its last good document, however old; anything else is a transient
+ * from its last good document, up to a day old; anything else is a transient
  * refusal, not cached. */
 export const MAX_CLIENT_FETCHES_PER_MINUTE=30;
 type Entry={at:number;client?:OAuthClient;error?:OAuthClientError};
@@ -46,7 +49,7 @@ export function createClientCache({max=256,fetchesPerMinute=MAX_CLIENT_FETCHES_P
       const failed=bad.map.get(clientId);return failed&&now-failed.at<(failed.error.transient?TRANSIENT_MS:FAILURE_MS)?failed:undefined;
     },
     /** The last document that loaded, however old: served only over the cap. */
-    lastGood:(clientId:string)=>good.map.get(clientId)?.client,
+    lastGood(clientId:string,now:number){const ok=good.map.get(clientId);return ok&&now-ok.at<LAST_GOOD_MS?ok.client:undefined;},
     set(clientId:string,entry:Entry){if(entry.client){bad.map.delete(clientId);good.put(clientId,{at:entry.at,client:entry.client});}else if(entry.error)bad.put(clientId,{at:entry.at,error:entry.error});},
     size:()=>good.map.size+bad.map.size,
   };
@@ -59,7 +62,7 @@ export async function fetchOAuthClient(clientId:unknown,fetcher:typeof fetch=fet
   const hit=cache?.get(clientId,now);
   if(hit?.client)return hit.client;
   if(hit?.error)throw hit.error;
-  if(cache&&!cache.allowFetch(now)){const last=cache.lastGood(clientId);if(last)return last;throw new OAuthClientError('Client metadata unavailable',true);}
+  if(cache&&!cache.allowFetch(now)){const last=cache.lastGood(clientId,now);if(last)return last;throw new OAuthClientError('Client metadata unavailable',true);}
   try{
     const client=await readOAuthClient(clientId,fetcher);
     cache?.set(clientId,{at:now,client});
