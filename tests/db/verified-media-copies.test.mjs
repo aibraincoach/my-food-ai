@@ -8,7 +8,7 @@ test('invalid descriptors and traversal paths are refused',()=>{for(const [colum
 test('service can remove a retired certificate',()=>{const p=path();assert.equal(run('set local role service_role;'+row(p)+`delete from public.media_r2_copy where path='${p}';select count(*) from public.media_r2_copy where path='${p}';`).trim(),'0');});
 
 test('service grants are exactly SELECT INSERT DELETE',()=>{assert.equal(run("select string_agg(privilege_type,',' order by privilege_type) from information_schema.role_table_grants where table_schema='public' and table_name='media_r2_copy' and grantee='service_role';").trim(),'DELETE,INSERT,SELECT');});
-for(const avatar of [false,true])test('additive catalog preserves existing owner storage access for '+(avatar?'avatar':'meal')+' object',()=>{
+for(const avatar of [false,true])test('overwrite retirement preserves owner INSERT SELECT DELETE for '+(avatar?'avatar':'meal')+' object',()=>{
  const owner=randomUUID(),other=randomUUID(),name=avatar?owner+'/avatar/'+randomUUID()+'/96.webp':owner+'/'+randomUUID()+'/0.jpg';
  // The disposable storage schema grants only service access by default. Grant
  // the client API surface inside this rolled-back transaction to exercise RLS.
@@ -20,7 +20,8 @@ for(const avatar of [false,true])test('additive catalog preserves existing owner
  do $$declare n int;begin
   if (select count(*) from storage.objects where bucket_id='media' and name='${name}')<>1 then raise exception 'Owner cannot read';end if;
   update storage.objects set metadata='{"size":20}' where bucket_id='media' and name='${name}';get diagnostics n=row_count;
-  if n<>1 then raise exception 'Existing owner update unexpectedly revoked';end if;
+  if n<>0 then raise exception 'Owner overwrite is still allowed';end if;
+  if (select metadata->>'size' from storage.objects where bucket_id='media' and name='${name}')<>'10' then raise exception 'Denied overwrite changed bytes metadata';end if;
   perform set_config('request.jwt.claims','{"sub":"${other}","role":"authenticated"}',true);
   if exists(select 1 from storage.objects where bucket_id='media' and name='${name}') then raise exception 'Other owner read object';end if;
   update storage.objects set metadata='{"size":30}' where bucket_id='media' and name='${name}';get diagnostics n=row_count;

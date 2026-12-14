@@ -76,3 +76,33 @@ staging until their publication RPC commits, then delete it in that request.
 Retries reconcile existing immutable R2 copies. Cleanup lists R2 and Supabase
 sequentially and removes from both. R2-only writes with Supabase reads are
 refused; `/api/health` reports the invalid media configuration with HTTP 503.
+
+
+## Retire Supabase primary copies
+
+After the generation writers and R2 serving code are deployed, deploy the
+primary-retirement code and apply 0161. Read back `pg_policies`: neither
+`media_owner_update` nor `media_avatar_update` may remain. Inventory and
+backfill start only after this read-back and the authenticated UPDATE-denial
+DB test. Apply 0160 only after the new serving deployment is live.
+
+After backfill, run the SHA-256 count command immediately before the R2 read
+switch. Check production photo access, then enable `MEDIA_WRITE_MODE=r2-only`.
+First list deletion counts with:
+
+```
+node --env-file=<private env> --import ./scripts/lib/server-only.mjs --import tsx scripts/r2-retire-primary.ts <inventory.json> <count-summary.json> <private-journal-dir> --dry-run
+```
+
+Review that report, then use `--execute` for the same inputs. The command
+checks live production media health/modes, re-reads current references and live
+upload protection, and verifies R2 SHA-256 against each referenced source before
+removing only Supabase objects. It handles at most 25 objects per batch, journals
+before and after removal, and reads back that the primary rows are gone. R2 is
+never deleted by this command. Live drafts and pending attachment uploads stay
+protected. Interrupted runs reconcile missing primary rows on the next run.
+
+The bounded five-minute worker sweep retries verified published staging left
+behind by a post-commit deletion failure. It is inactive before r2-only writes;
+its service-only inspector also refuses if the overwrite policies reappear.
+Report final Supabase media bytes and the per-meal/R2 totals after deletion.
