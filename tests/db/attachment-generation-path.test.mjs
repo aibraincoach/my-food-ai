@@ -17,3 +17,21 @@ test('the live prepare_post_photo_attachment writes a generation-versioned targe
     'target_path must be <user>/<post>/photos/<generation>/<pos>.jpg');
   assert.doesNotMatch(body,/p_post_id::text\s*\|\|\s*'\/'\s*\|\|\s*pos::text\s*\|\|\s*'\.jpg'/,'the unversioned <user>/<post>/<pos>.jpg target is back');
 });
+
+test('upload publication keeps the version wrapper, revokes the old entrypoint, and preserves versioned paths',()=>{
+ const definition=name=>ok(sql(`select pg_get_functiondef('${name}'::regprocedure);`));
+ const wrapper=definition('public.publish_authored_post(text,jsonb,text)');
+ assert.match(wrapper,/publish_authored_post_before_upload_generations/);
+ assert.match(wrapper,/upload_generation/);
+ assert.match(wrapper,/p_versioned_upload/);
+ for(const role of ['anon','authenticated','service_role'])
+  assert.equal(ok(sql(`select has_function_privilege('${role}','public.publish_authored_post_before_upload_generations(text,jsonb,text)','execute');`)),'f',role+' cannot bypass the version wrapper');
+ assert.equal(ok(sql(`select has_function_privilege('service_role','public.publish_authored_post(text,jsonb,text)','execute');`)),'t');
+ const publish=definition('public.publish_uploaded_post_before_saved(uuid,uuid)');
+ assert.match(publish,/d\.upload_generation/);
+ assert.match(publish,/'photos\/'\s*\|\|\s*d\.upload_generation::text/);
+ const guard=definition('public.protect_generated_card_media()');
+ assert.match(guard,/\/photos\//);
+ assert.match(guard,/new\.storage_path = old\.storage_path/);
+ assert.match(guard,/tg_op = 'UPDATE'/);
+});
