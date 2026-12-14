@@ -224,3 +224,20 @@ test('client metadata: a failure is cached briefly, the cache is bounded, and a 
   await assert.rejects(fetchOAuthClient(CLIENT,async()=>new Response(body),0,createClientCache()),/too large/);
   assert.ok(pulled<10,'stopped reading at the cap: '+pulled);
 });
+test('client metadata: a transient failure is cached for seconds, a definitive one for a minute (reviewer CR-N1)',async()=>{
+  const CLIENT='https://chatgpt.com/oauth/client.json';
+  for(const [label,fetcher,ms] of [
+    ['network error',async()=>{throw new TypeError('fetch failed');},5_000],
+    ['503',async()=>new Response('busy',{status:503}),5_000],
+    ['429',async()=>new Response('slow down',{status:429}),5_000],
+    ['404',async()=>new Response('nope',{status:404}),60_000],
+    ['not JSON',async()=>new Response('<html>'),60_000],
+  ]){
+    let calls=0;const counted=async()=>{calls++;return fetcher();};const cache=createClientCache();
+    await assert.rejects(fetchOAuthClient(CLIENT,counted,0,cache));
+    await assert.rejects(fetchOAuthClient(CLIENT,counted,ms-1,cache));
+    assert.equal(calls,1,label+': cached until '+ms+' ms');
+    await assert.rejects(fetchOAuthClient(CLIENT,counted,ms,cache));
+    assert.equal(calls,2,label+': retried at '+ms+' ms');
+  }
+});
