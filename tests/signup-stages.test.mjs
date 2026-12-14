@@ -10,12 +10,13 @@ test('sign-up collects credentials before showing the separate handle step', () 
   class Input{}
   let requests=0, cursor=0, actionState=null, pending=false;
   const slots=[];
+  const inputs={email:{value:'a@b.c'},password:{value:'secret-typed'},handle:{value:''}};
   const jsx=(type,props)=>({type,props});
   const modules={
     'react/jsx-runtime':{jsx,jsxs:jsx},
     react:{
       useState:value=>{const i=cursor++;if(!(i in slots))slots[i]=value;return [slots[i],next=>{slots[i]=next;}];},
-      useRef:()=>({current:{reportValidity:()=>true}}),useEffect(){},
+      useRef:()=>({current:{reportValidity:()=>true,querySelector:selector=>inputs[selector.match(/name="(\w+)"/)?.[1]]}}),useEffect(){},
       useActionState:(_action,initial)=>[actionState??initial,()=>{requests++;},pending],
       startTransition:run=>run(),
     },
@@ -41,11 +42,13 @@ test('sign-up collects credentials before showing the separate handle step', () 
   assert.equal(second.find(node=>node.type==='div').props.className,'hidden');
   assert.equal(second.find(node=>node.type==='input').props.value,'/people/alice');
   assert.equal(second.find(node=>node.type==='button').props.type,'submit');
-  // Step 2 has the reset pages' back row; it returns to step 1 with the email,
-  // password and agreement still there, and sends nothing.
+  // Step 2's back row returns to step 1 with the email and agreement, and sends nothing.
   const back=second.find(node=>node.type==='back');
-  assert.equal(back.props.children,'createYourAccount');
+  assert.equal(back.props.children,'back');
   back.props.onClick();
+  // Back keeps the email and empties the password (PM, Dec 14).
+  assert.equal(inputs.email.value,'a@b.c');
+  assert.equal(inputs.password.value,'');
   const again=render();
   assert.equal(requests,0);
   assert.equal(again.find(node=>node.type==='heading').props.title,'createYourAccount');

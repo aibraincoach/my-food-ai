@@ -36,13 +36,16 @@ export default function SignUpForm({returnTo,accountLink,notices,busyLabel}:{ret
  }
  function back(){
   if(pending)return;
+  // Going back keeps the email; the password is typed again (PM, Dec 14).
+  const password=form.current?.querySelector<HTMLInputElement>('input[name="password"]');
+  if(password)password.value='';
   wentBack.current=true;setDismissed(state);setChooseHandle(false);
  }
 
- // Step 2 keeps a way back to fix the email (the reset pages' back row, reused).
- // Email, password and the agreement stay mounted, so they are kept.
+ // Step 2 keeps a way back to fix the email (Round 42's back row): the email
+ // and the agreement are kept; back() empties the password.
  return <>
-  {chooseHandle?<AuthBackRow onClick={back}>{t('createYourAccount')}</AuthBackRow>:null}
+  {chooseHandle?<AuthBackRow onClick={back}>{t('back')}</AuthBackRow>:null}
   <AuthHeader title={t(chooseHandle?'chooseHandle':'createYourAccount')} align="start"/>
   <form ref={form} method="post" onKeyDown={event=>{
    if(!chooseHandle&&event.key==='Enter'&&!event.nativeEvent.isComposing&&event.nativeEvent.keyCode!==229&&event.target instanceof HTMLInputElement){
