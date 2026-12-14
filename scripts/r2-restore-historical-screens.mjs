@@ -7,7 +7,9 @@ import {disposalTarget} from './lib/r2-disposal-target.mjs';
 import {psqlRead} from './lib/psql-read.mjs';
 import {applyScreenRecovery,PRE_SCREENING_CUTOFF,screenRecoverySql,uuid} from './lib/r2-screen-recovery.mjs';
 
-const [manifestFile,approvedSha,postId,flag]=process.argv.slice(2);
+const args=process.argv.slice(2);
+assert.ok(args.length===3||args.length===4);
+const [manifestFile,approvedSha,postId,flag]=args;
 assert.ok(manifestFile&&approvedSha&&postId&&(flag===undefined||flag==='--execute'));
 assert.match(postId,uuid);
 const target=disposalTarget(process.env);
@@ -31,7 +33,9 @@ const preview=JSON.parse(psqlRead(screenRecoverySql(rows,false)));
 if(flag!=='--execute'||preview.matched.length===0){
   console.log(JSON.stringify({postId,manifestSha:approvedSha,mode:'dry-run',...preview}));
 } else {
-  const health=await fetch(new URL('/api/health',target.healthOrigin),{cache:'no-store',signal:AbortSignal.timeout(10000)}).then(r=>r.json());
+  const response=await fetch(new URL('/api/health',target.healthOrigin),{cache:'no-store',signal:AbortSignal.timeout(10000)});
+  assert.equal(response.ok,true,'Production health is not OK');
+  const health=await response.json();
   assert.equal(health.media?.ok,true);
   assert.equal(health.media?.readMode,'r2');
   assert.equal(health.media?.writeMode,'r2-only');

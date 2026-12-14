@@ -16,9 +16,11 @@ export function screenRecoverySql(rows, apply) {
     assert.match(row.generation, uuid);
     assert.match(row.sha256, digest);
     assert.ok(Number.isSafeInteger(row.bytes) && row.bytes > 0);
-    assert.match(row.storage_path.split('/')[0], uuid);
-    assert.equal(row.storage_path.split('/')[1], postId);
-    assert.ok(row.storage_path.endsWith('.jpg'));
+    const [owner,post,filename,...rest]=row.storage_path.split('/');
+    assert.equal(rest.length,0);
+    assert.match(owner,uuid);
+    assert.equal(post,postId);
+    assert.match(filename,/^[0-9]+[.]jpg$/);
     assert.ok(!unique.has(row.media_id));
     unique.add(row.media_id);
   }
