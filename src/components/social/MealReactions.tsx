@@ -56,7 +56,7 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
       if (typeof result.liked !== 'boolean') throw Error();
       setCurrent(reaction(result.liked));
     } catch {
-      setCurrent(before);
+      setCurrent({...before, pop: false});
       setError(true);
     } finally {
       setBusy(false);

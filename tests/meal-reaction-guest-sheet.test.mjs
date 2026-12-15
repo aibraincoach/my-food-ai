@@ -102,3 +102,20 @@ test('like updates immediately, suppresses repeat taps, and restores the origina
   assert.equal(heart().props.pending,false);
   assert.ok(render().some(node=>node.props.role==='alert'&&node.props.text.includes('Try again.')));
 });
+
+test('a failed unlike restores the filled heart without replaying the pop',async()=>{
+  let succeed = true;
+  const render=fixture('en',undefined,{signedIn:true,fetch:async()=>({
+    ok:succeed,
+    json:async()=>({liked:true}),
+  })});
+  const heart=()=>render().find(node=>node.props['aria-pressed']!==undefined);
+  heart().props.onClick();
+  await new Promise(setImmediate);
+  assert.match(heart().props.children[0].props.className,/meal-like-pop/);
+  succeed=false;
+  heart().props.onClick();
+  await new Promise(setImmediate);
+  assert.equal(heart().props['aria-pressed'],true);
+  assert.doesNotMatch(heart().props.children[0].props.className,/meal-like-pop/);
+});
