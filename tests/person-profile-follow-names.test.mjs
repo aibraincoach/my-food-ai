@@ -35,6 +35,7 @@ for (const locale of ['en','ja']) {
       '@/lib/auth/shared-return':{withSharedReturn:path=>path},
       '@/lib/social/follow-name':followNames,
       './SocialFeed':{default:'feed'},
+      './ExampleMark':{default:'ExampleMark'},
     };
     vm.runInNewContext(outputText, {exports,require(name) {
       assert.ok(name in deps, name);
