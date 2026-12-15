@@ -12,7 +12,7 @@ type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const variants = {
-  plain: 'rounded-field active:bg-field',
+  plain: 'rounded-field',
   primary: 'w-full rounded-field bg-text text-surface active:bg-[#3B3935]',
   secondary: 'rounded-field border border-line bg-white px-4 active:bg-[#EFECE6]',
 };
@@ -48,7 +48,7 @@ export function ActionButton({
     className={`group/action inline-grid place-items-center transition-colors duration-100 motion-reduce:transition-none ${variant === 'plain' ? '' : 'min-h-[48px] min-w-[44px] font-semibold'} ${variants[variant]} ${disabled && !showDone ? 'opacity-40' : ''} ${className}`}
   >
     <span className={`relative col-start-1 row-start-1 inline-flex items-center justify-center gap-2 ${showDone && doneLabel ? 'invisible' : ''}`}>
-      {pending && showSpinner && <span aria-hidden="true" className="absolute end-full me-1.5 size-3.5 animate-spin motion-reduce:animate-none rounded-full border-[1.5px] border-current border-e-transparent"/>}
+      {pending && showSpinner && <span aria-hidden="true" data-action-spinner className="absolute end-full me-1 size-3 animate-spin motion-reduce:animate-none rounded-full border-[1.5px] border-current border-e-transparent"/>}
       {children}
     </span>
     {doneLabel && <span aria-hidden={!showDone} className={`col-start-1 row-start-1 inline-flex items-center justify-center gap-2 ${showDone ? '' : 'invisible'}`}>{doneLabel}</span>}

@@ -20,11 +20,12 @@ function fixture(example,{rejectFollow=false}={}){
   const jsx=(type,props)=>({type,props});
   const deps={
     'react/jsx-runtime':{jsx,jsxs:jsx},
+    '@/components/UndoToast':{default:'toast'},
     '@/components/ui/ActionButton':{ActionButton:'button'},
     'react':{
       useRef(initial){
         const slot=index++;
-        return activeState[slot]??=( {current:initial} );
+        return activeState[slot]??={current:initial};
       },
       useState(initial){
         const slots=activeState,slot=index++;
@@ -74,7 +75,7 @@ function fixture(example,{rejectFollow=false}={}){
     const control=row(item).find(node=>node.props.handle===meal.handle&&typeof node.props.signedIn==='boolean');
     return render(control.type,control.props).find(node=>node.type==='button');
   }
-  return {meal,person,requests,row,followButton};
+  return {meal,person,requests,row,followButton,root:()=>render(exports.default,{initialTab:'meals',signedIn:true},rootState)};
 }
 
 function renderCard(example){
@@ -113,6 +114,7 @@ test('a failed follow returns both tabs to rest and reports the failure', async(
   followButton(meal).props.onClick();
   await new Promise(setImmediate);
   assert.equal(requests.length,1);
+  assert.equal(fixtureState.root().filter(node=>node.type==='toast'&&node.props.role==='alert'&&node.props.text==='followFailed').length,1);
   for(const item of [meal,person]){
     const button=followButton(item);
     assert.equal(button.props.pending,false);

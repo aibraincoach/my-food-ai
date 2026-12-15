@@ -143,3 +143,8 @@ html[data-effects] nav[data-pill] {
     visibility: hidden;
   }
 }
+
+@keyframes meal-like-pop {
+  from { scale: 1.15; }
+  to { scale: 1; }
+}

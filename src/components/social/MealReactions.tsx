@@ -1,4 +1,5 @@
 'use client';
+import UndoToast from '@/components/UndoToast';
 import {ActionButton} from '@/components/ui/ActionButton';
 
 import Link from 'next/link';
@@ -20,7 +21,7 @@ type Props = {
 
 export default function MealReactions({postId, likes = 0, comments = 0, liked = false, signedIn, onJoin}: Props) {
   const t = useTranslations('discover');
-  const [current, setCurrent] = useState({liked, count: likes});
+  const [current, setCurrent] = useState({liked, count: likes, pop: false});
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
@@ -41,6 +42,7 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
     const nextLiked = !before.liked;
     const reaction = (liked: boolean) => ({
       liked,
+      pop: nextLiked && liked,
       count: Math.max(0, before.count + Number(liked) - Number(before.liked)),
     });
     setCurrent(reaction(nextLiked));
@@ -70,14 +72,15 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
     <div className="flex min-h-11 items-center gap-5 text-[15px]">
       <ActionButton variant="plain" onClick={()=>void like()} pending={busy} busyLabel={t('loading')}
         aria-label={current.liked ? t('liked') : t('like')} aria-pressed={signedIn?current.liked:undefined}
-        className={'min-h-11 min-w-11'+(current.liked ? ' text-accent' : '')}>
-        <Icon name="heart" active={current.liked} size={22}/><span>{current.count}</span>
+        className={'min-h-12 min-w-11 px-4 active:bg-[#EFECE6]'+(current.liked ? ' text-accent' : '')}>
+        <Icon name="heart" active={current.liked} size={22}
+          className={'motion-safe:group-active/action:scale-90 '+(current.pop?'motion-safe:animate-[meal-like-pop_120ms_ease-out]':'')}/><span>{current.count}</span>
       </ActionButton>
       {signedIn
         ? <Link href={returnTo+'#meal-comments'} aria-label={countLabel} className={controlClass}>{count}</Link>
         : <button type="button" onClick={join} aria-label={countLabel} className={controlClass}>{count}</button>}
     </div>
-    {error && <p role="alert" className="pb-1 text-[13px] text-muted">{t('likeFailed')}</p>}
+    {error && <UndoToast text={t('likeFailed')} ms={6000} placement="social" role="alert"/>}
     {!signedIn&&!onJoin&&<Sheet open={joinOpen} label={t('joinToComment')} onClose={()=>setJoinOpen(false)} modal>
       <h2 className="text-sheet-head">{t('joinToComment')}</h2>
       <p className="text-detail text-muted">{t('joinToCommentBody')}</p>

@@ -30,6 +30,7 @@ function fixture(locale,onJoin,{signedIn=false,fetch=()=>assert.fail('Guest enga
     },
     'next/link':{default:'link'},
     'next-intl':{useTranslations:()=>((key,{count}={})=>key==='commentCount'?`comments:${count}`:messages[key])},
+    '@/components/UndoToast':{default:'toast'},
     '@/components/ui/ActionButton':{ActionButton:'button'},
     '@/components/ui/Icon':{Icon:'icon'},
     '@/components/ui/Sheet':{Sheet:'sheet'},
@@ -99,5 +100,5 @@ test('like updates immediately, suppresses repeat taps, and restores the origina
   assert.equal(heart().props['aria-pressed'],false);
   assert.equal(heart().props.children[1].props.children,2);
   assert.equal(heart().props.pending,false);
-  assert.ok(render().some(node=>node.props.role==='alert'&&node.props.children.includes('Try again.')));
+  assert.ok(render().some(node=>node.props.role==='alert'&&node.props.text.includes('Try again.')));
 });

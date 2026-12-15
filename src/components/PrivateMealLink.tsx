@@ -1,4 +1,5 @@
 'use client';
+import {Icon} from '@/components/ui/Icon';
 import {ActionButton} from '@/components/ui/ActionButton';
 import {createAttributionSequence} from '@/lib/sharing/attribution-client';
 import {abortSignals} from '@/lib/cancellation';
@@ -40,6 +41,11 @@ export default function PrivateMealLink({postId,onOpening,className}:{postId:str
   document.addEventListener('click',click,true);window.addEventListener('popstate',pop,true);window.addEventListener('pagehide',leave);
   return()=>{document.removeEventListener('click',click,true);window.removeEventListener('popstate',pop,true);window.removeEventListener('pagehide',leave);clearShareDOM(body);retire();};
  },[open,retire]);
+ useEffect(()=>{
+  if(notice!=='copied')return;
+  const timer=setTimeout(()=>setNotice(null),1500);
+  return()=>clearTimeout(timer);
+ },[notice,attributionVersion]);
  const close=()=>{if(busy&&!inspecting.current)return;retire();};
  const request=async(method:'GET'|'POST'|'PATCH',body?:object)=>{const response=await fetch('/api/social/'+postId+'/link',{method,cache:'no-store',signal:abortSignals.timeout(8000),...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});if(!response.ok)throw Error('Share request failed');const value=await response.json();if(typeof value.enabled!=='boolean'||(value.enabled&&((method!=='PATCH'&&!/^[A-Za-z0-9]{22}$/.test(value.secret))||typeof value.showName!=='boolean')))throw Error('Invalid share response');return value;};
  const inspect=async()=>{if(running.current||mutationPending.current)return;onOpening();running.current=true;inspecting.current=true;const current=++generation.current;setOpen(true);setPhotoState(null);setDetails(null);setSecret('');setNotice(null);setConfirmReplace(false);setConfirmPhoto(false);setUnconfirmed(false);setBusy(true);try{
@@ -88,8 +94,8 @@ export default function PrivateMealLink({postId,onOpening,className}:{postId:str
   {url&&<>
    <div className="my-3 flex flex-wrap gap-2" aria-label={t('shareMeal')}>
     {privateShareTargets(locale).map(target=>target==='copy'?<ActionButton key={target} variant="plain" pending={copying} disabled={!copying&&transportBlocked}
-      done={notice==='copied'} doneLabel={t('linkCopied')} busyLabel={t('loading')}
-      className="min-h-tap border border-line px-4" onClick={()=>void copy()}>{labels.copy}</ActionButton>:
+      done={notice==='copied'} doneLabel={<><Icon name="check" size={14}/>{t('linkCopied')}</>} busyLabel={t('loading')}
+      className="min-h-12 min-w-11 border border-line px-5 active:bg-[#EFECE6]" onClick={()=>void copy()}>{labels.copy}</ActionButton>:
     target==='messages'?
       <button key={target} type="button" disabled={transportBlocked} className="min-h-tap rounded-field border border-line px-4" onClick={()=>void messages()}>{labels[target]}</button>:
       <a key={target} href={privateShareTargetUrl(target,outbound,t('sharedMeal'))} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"

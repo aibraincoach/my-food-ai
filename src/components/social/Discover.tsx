@@ -1,4 +1,5 @@
 'use client';
+import UndoToast from '@/components/UndoToast';
 import {ActionButton} from '@/components/ui/ActionButton';
 
 import Link from 'next/link';
@@ -61,6 +62,7 @@ export default function Discover({initialTab,signedIn,awaitingSession=false}:{in
   const [tab,setTab]=useState<Tab>(initialTab);
   const [join,setJoin]=useState(false);
   const [followRequests,setFollowRequests]=useState(()=>new Map<string,FollowRequest>());
+  const [failure,setFailure]=useState(0);
   const following=useRef(new Set<string>());
   const desktop=useDesktop();
   const meals=useDiscoverPage('meals',!awaitingSession&&(desktop||tab==='meals'),mealId);
@@ -83,6 +85,7 @@ export default function Discover({initialTab,signedIn,awaitingSession=false}:{in
       setRequest(followResult((await response.json()).result));
     } catch {
       setRequest('failed');
+      setFailure(previous=>previous+1);
     } finally {
       following.current.delete(handle);
     }
@@ -122,6 +125,7 @@ export default function Discover({initialTab,signedIn,awaitingSession=false}:{in
         </DiscoverSection>
       </div>
     </div>
+    {failure>0&&<UndoToast key={failure} text={social('followFailed')} ms={6000} placement="social" role="alert"/>}
     <Sheet open={join} label={social('joinToFollow')} onClose={()=>setJoin(false)} modal>
       <h2 className="text-sheet-head">{social('joinToFollow')}</h2>
       <p className="text-detail text-muted">{t('signInToFollow')}</p>
@@ -175,10 +179,9 @@ function Follow({handle,state,example,signedIn,onFollow,followRequest}:{
     <ActionButton variant="plain" pending={followRequest==='sending'} disabled={fixed} done={fixed}
       doneLabel={t(relationship==='accepted'?'following':'requested')} onClick={()=>onFollow(handle)}
       busyLabel={t('loading')}
-      className={'min-h-11 px-4 text-[14px] font-semibold '+(fixed?'border border-line bg-white':'bg-text text-surface active:bg-[#3B3935]')}>
+      className={'min-h-11 border px-5 text-[14px] font-semibold '+(fixed?'border-line bg-white':'border-transparent bg-text text-surface active:bg-[#3B3935]')}>
       {t(signedIn?'actions.request':'joinToFollow')}
     </ActionButton>
-    {followRequest==='failed'&&<p role="alert" className="text-xs text-muted">{t('followFailed')}</p>}
   </div>;
 }
 
