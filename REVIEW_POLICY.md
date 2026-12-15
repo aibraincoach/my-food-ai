@@ -5,7 +5,9 @@ verified findings before merging.
 
 On Dec 15, RT temporarily directed the team to use [AGY](docs/agy-review-procedure.md)
 on a local checkout of the exact head after Perplexity returned Sonnet despite a
-Gemini selection. The native AGY reviewer uses Gemini 4 Hydrogen Medium.
+Gemini selection. The PM chooses Gemini 4 Hydrogen for routine diffs, Neon for
+intense reviews, or Carbon for the hardest cases. Hydrogen is the default.
+All reviews use Low effort.
 Route review requests to gemini-reviewer@myfoodai.
 Internal order: RT-AGY-REVIEW-ROUTE-2026-12-15.md.
 
