@@ -1,22 +1,41 @@
 'use client';
 
-import {useRef, useState, useSyncExternalStore} from 'react';
+import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {useTranslations} from 'next-intl';
+import {abortSignals} from '@/lib/cancellation';
+import {createAttributionSequence} from '@/lib/sharing/attribution-client';
 import {canShareMeal, mealShareUrl, nativeMealShare} from '@/lib/sharing/share';
 
 const subscribe = () => () => {};
 
-export default function MealShare({code, caption}: {code: string; caption: string}) {
-  return <PublicMealShare key={code} url={mealShareUrl(code)} caption={caption}/>;
+export default function MealShare({postId, code, caption}: {postId: string; code: string; caption: string}) {
+  return <PublicMealShare key={postId+':'+code} postId={postId} url={mealShareUrl(code)} caption={caption}/>;
 }
 
-function PublicMealShare({url, caption}: {url: string; caption: string}) {
+function PublicMealShare({postId, url, caption}: {postId: string; url: string; caption: string}) {
   const t = useTranslations('post.share');
-  const native = useSyncExternalStore(subscribe, () => canShareMeal(url, navigator), () => false);
+  const [attribution] = useState(createAttributionSequence);
+  const [prepared, setPrepared] = useState<string | null>(null);
+  const [copyVersion, setCopyVersion] = useState(0);
+  const address = prepared ?? url;
+  const native = useSyncExternalStore(subscribe, () => canShareMeal(address, navigator), () => false);
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<'idle' | 'copied' | 'shareFailed' | 'copyFailed'>('idle');
   const copy = !native || status !== 'idle';
+
+  useEffect(() => {
+    const scope = abortSignals.scope([], 5000);
+    void attribution.prepare(url, {kind: 'meal', id: postId, private: false}, scope.signal)
+      .then(link => {
+        if (!scope.signal.aborted) setPrepared(link);
+      })
+      .finally(() => scope.dispose());
+    return () => {
+      scope.abort();
+      scope.dispose();
+    };
+  }, [attribution, copyVersion, postId, url]);
 
   async function share() {
     if (running.current) return;
@@ -24,11 +43,14 @@ function PublicMealShare({url, caption}: {url: string; caption: string}) {
     setBusy(true);
     try {
       if (!copy) {
-        await nativeMealShare(url, caption.trim() || t('sharedMeal'), navigator);
+        const result = await nativeMealShare(address, caption.trim() || t('sharedMeal'), navigator);
+        if (result === 'cancelled') return;
       } else {
-        await navigator.clipboard.writeText(url);
+        await navigator.clipboard.writeText(address);
         setStatus('copied');
       }
+      setPrepared(null);
+      setCopyVersion(version => version + 1);
     } catch {
       setStatus(copy ? 'copyFailed' : 'shareFailed');
     } finally {

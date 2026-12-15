@@ -57,6 +57,6 @@ export default function PostActions({postId,modelCommentId,fingerprint,drink:giv
     {!detail&&<Link data-post-action-left prefetch={ready?undefined:false} href={`/posts/${postId}`} className="-my-[10px] flex h-11 items-center text-detail text-muted">{t('details')}</Link>}
     {dots&&<div className="pointer-events-none absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-[5px] overflow-hidden" style={{left:dots.center,width:dots.width}} aria-hidden="true">{Array.from({length:slides},(_,i)=><span key={i} className={`size-[6px] shrink-0 rounded-circle ${i===index?'bg-text':'bg-ring'}`} />)}</div>}
     <button type="button" data-post-action-right aria-label={visibleSaved?t('unsaveMeal'):tp('saveMeal')} aria-pressed={visibleSaved} className={`-my-[10px] ml-auto flex size-11 items-center justify-center text-text`} onClick={save}><Icon name="bookmark" active={visibleSaved} /></button>
-    {shareCode&&<div data-post-action-right className="shrink-0"><MealShare code={shareCode} caption={post?.caption??''}/></div>}
+    {shareCode&&<div data-post-action-right className="shrink-0"><MealShare postId={postId} code={shareCode} caption={post?.caption??''}/></div>}
   </div>{notice&&!ready?<p role="alert" className="px-inset pb-1 text-detail text-muted">{t(notice.key)}</p>:null}</>;
 }
