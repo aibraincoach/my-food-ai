@@ -69,8 +69,9 @@ function PublicMealShare({postId, url, caption}: {postId: string; url: string; c
 
   return <div className="shrink-0">
     {copy
-      ? <ActionButton variant="plain" pending={busy} done={status === 'copied'} doneLabel={<><Icon name="check" size={14}/>{t('linkCopied')}</>}
-          busyLabel={t('loading')} className="min-h-12 min-w-11 px-5 text-detail active:bg-[#EFECE6]" onClick={() => void share()}>{t('copyLink')}</ActionButton>
+      ? <ActionButton variant="plain" pending={busy} done={status === 'copied'}
+          doneLabel={<><Icon name="check" size={14}/><span className="max-w-[6em] whitespace-normal [overflow-wrap:anywhere]">{t('linkCopied')}</span></>}
+          busyLabel={t('loading')} className="min-h-12 min-w-11 px-4 text-detail active:bg-[#EFECE6]" onClick={() => void share()}>{t('copyLink')}</ActionButton>
       : <button type="button" disabled={busy} className="flex min-h-tap items-center justify-center rounded-field px-2 text-detail" onClick={() => void share()} aria-label={t('shareMeal')}>
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M7 9H4v12h16V9h-3M12 15V2m-4 4 4-4 4 4"/></svg>
       </button>}
