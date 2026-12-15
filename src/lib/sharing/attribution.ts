@@ -2,6 +2,8 @@ import {publicAppUrl} from '@/lib/brand';
 /** Attribution carries no content grant and contains no account-derived bytes. */
 export const SHARE_ATTRIBUTION_COOKIE='__Host-mfa-share';
 export const SHARE_ATTRIBUTION_SECONDS=30*24*60*60;
+/** Longest clean target (path and query) the signed-in capture hop carries in ?to=. */
+export const ATTRIBUTION_TARGET_MAX=2048;
 export const SHARE_ATTRIBUTION_HEADERS={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow'};
 export const validAttributionToken=(value:unknown):value is string=>typeof value==='string'&&/^[A-Za-z0-9_-]{22}$/.test(value);
 export const validAttributionHash=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
@@ -23,6 +25,12 @@ export function attributedUrl(base:string,token:string):string{
 }
 export function validAttributionSearch(url:URL):boolean{return !url.search||(url.searchParams.size===1&&url.searchParams.getAll('s').length===1&&validAttributionToken(url.searchParams.get('s')));}
 export const attributionCookieOptions={httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:SHARE_ATTRIBUTION_SECONDS} as const;
+/** Set by the Edge step only when a signed-in, user-activated click on a tagged
+ * link is sent to the capture route; it holds the pending value and lives a
+ * minute. The route captures only when it matches, and always clears it, so a
+ * page that links straight to the route can't turn a click into a follow. */
+export const SHARE_ATTRIBUTION_HOP_COOKIE='__Host-mfa-share-hop';
+export const attributionHopCookieOptions={httpOnly:true,secure:true,sameSite:'lax',path:'/',maxAge:60} as const;
 
 export function parseAttributionCookie(value:unknown):{hash:string;privateHash:string|null}|null{
  if(typeof value!=='string'||value.length>129)return null;const parts=value.split('.');
