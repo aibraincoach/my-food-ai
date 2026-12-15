@@ -34,7 +34,7 @@ for(const locale of ['en','ja'])test(`${locale}: the mark reads as the drawn wor
 
 const profileDeps=locale=>({'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},react:{useRef:v=>({current:v}),useState:v=>[v,()=>{}]},
  'next/link':{default:'Link'},'next/navigation':{useRouter:()=>({})},'next-intl':intl(locale),'@/components/Avatar':{default:'Avatar'},
- '@/lib/auth/shared-return':{withSharedReturn:(a,b)=>a+'?'+b},'@/components/ui/ActionButton':{ActionButton:'ActionButton'},
+ '@/lib/auth/shared-return':{withSharedReturn:(a,b)=>a+'?'+b},'@/components/ui/ActionButton':{ActionButton:'ActionButton'},'@/lib/social/follow-name':{followNameKey:k=>'follow.'+(k||'request')},
  '@/components/ui/Button':{Button:'Button'},'@/components/ui/Sheet':{Sheet:'Sheet'},'./SocialFeed':{default:'SocialFeed'},'./ExampleMark':{default:'ExampleMark'}});
 const person=example=>({display_name:null,handle:'sora.eats',avatar_url:null,followers:0,following:0,meals:3,follow_state:null,example});
 
@@ -51,7 +51,7 @@ for(const signedIn of [true,false])test(`an example account's profile has the ma
 
 test('people search shows the mark and no Follow button on an example account',()=>{
  const source=readFileSync(new URL('../src/components/social/PeopleSearch.tsx',import.meta.url),'utf8');
- assert.match(source,/\{person\.example&&<ExampleMark\/>\}\{person\.handle!==ownHandle&&!person\.example&&<Button/);
+ assert.match(source,/\{person\.example&&<ExampleMark\/>\}\{person\.handle!==ownHandle&&!person\.example&&<ActionButton/);
 });
 
 test('the follow route answers a refused follow (42501, an example account) with 403, not an outage',()=>{

@@ -206,7 +206,7 @@ test('name search keeps the query and emits only the authorized identity fields'
  }
  const oldSchema=load('src/app/api/social/person/route.ts',{personRows:[{handle:'fixture',avatar_url:null}]});
  assert.equal((await oldSchema.api.GET(request('/api/social/person?handle=Tan'))).status,503,'migration must not silently degrade name search');
- // Round 49: a row without the example flag (pre-0156) fails closed; an example row passes it through.
+ // Round 49: a row without the example flag (pre-0167) fails closed; an example row passes it through.
  const noExample=load('src/app/api/social/person/route.ts',{personRows:[{handle:'fixture',avatar_url:null,display_name:null}]});
  assert.equal((await noExample.api.GET(request('/api/social/person?handle=Tan'))).status,503);
  const example=load('src/app/api/social/person/route.ts',{personRows:[{handle:'sora.eats',avatar_url:null,display_name:null,example:true}]});
