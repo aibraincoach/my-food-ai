@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import Avatar from "@/components/Avatar";
 import { useProfileIdentity } from "@/components/PostHandle";
-import {compactFor,isActiveNav,navigationScrollTracker,resetActiveNavigation} from "@/lib/ui/navigation-scroll";
+import {compactFor,isActiveNav,navigationScrollTop,navigationScrollTracker,resetActiveNavigation} from "@/lib/ui/navigation-scroll";
 import { Tooltip } from "@/components/ui/Tooltip";
 export function dismissSheets() { window.dispatchEvent(new Event('close-sheets')); }
 export default function BottomBar({ onPlus, menuOpen = false }: { onPlus: () => void; menuOpen?: boolean }) {
@@ -23,8 +23,8 @@ export default function BottomBar({ onPlus, menuOpen = false }: { onPlus: () => 
   const compact=compactFor(compactPath,pathname);
   const [tracker]=useState(navigationScrollTracker);
   useEffect(()=>{
-    tracker.reset(window.scrollY);
-    const scroll=()=>{const compact=tracker.scroll(window.scrollY);if(compact!==null)setCompactPath(compact?pathname:null);};
+    tracker.reset(navigationScrollTop());
+    const scroll=()=>{const compact=tracker.scroll(navigationScrollTop());if(compact!==null)setCompactPath(compact?pathname:null);};
     window.addEventListener('scroll',scroll,{passive:true});
     // Leaving a path forgets its compact state, so returning starts expanded like the tracker.
     return()=>{window.removeEventListener('scroll',scroll);setCompactPath(null);};
@@ -40,7 +40,7 @@ export default function BottomBar({ onPlus, menuOpen = false }: { onPlus: () => 
     return <Link prefetchOnPress prefetchOnIdle={slot.href==='/discover'} key={slot.href} href={slot.href} onClick={event=>{
       if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
       dismissSheets();
-      if(slot.href===pathname){event.preventDefault();tracker.reset(window.scrollY);setCompactPath(null);resetActiveNavigation(slot.href);}
+      if(slot.href===pathname){event.preventDefault();tracker.reset(navigationScrollTop());setCompactPath(null);resetActiveNavigation(slot.href);}
     }} aria-label={slot.label} aria-current={active?'page':undefined} className={`flex h-14 min-w-11 flex-col items-center justify-center gap-1 rounded-[23px] active:opacity-50 ${active?'font-semibold text-text':'text-muted'}`}>
       {slot.href==='/profile'&&identity.avatarMediaId&&identity.handle?<Avatar handle={identity.handle} userId={identity.userId} mediaId={identity.avatarMediaId} sizePx={24} textClassName="text-avatar-sm"/>:<Icon name={slot.icon} active={active} size={24}/>}
       {!compact&&<span aria-hidden="true" className="max-w-full truncate whitespace-nowrap text-[10.5px] leading-none">{slot.label}</span>}

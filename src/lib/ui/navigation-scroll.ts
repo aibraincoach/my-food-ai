@@ -1,3 +1,10 @@
+export function navigationScrollTop() {
+  // Safari reports positions outside the document during rubber-band scrolling.
+  const root = document.scrollingElement ?? document.documentElement;
+  const bottom = root.scrollHeight - root.clientHeight;
+  return Math.max(0, Math.min(window.scrollY, bottom));
+}
+
 export function navigationScrollState(previous: {top: number; downFrom: number; compact: boolean}, top: number) {
   if (top <= 0 || top < previous.top) return {top, downFrom: top, compact: false};
   return {top, downFrom: previous.downFrom, compact: previous.compact || top - previous.downFrom >= 24};

@@ -31,20 +31,25 @@ export default function Sidebar(){
   <button onClick={event=>newPost(event.currentTarget)} className="flex h-11 items-center gap-[10px] rounded-field bg-text px-3 text-[15px] font-semibold text-surface"><Icon name="plus" size={20}/><span className="flex-1 text-left">{nav('newPost')}</span><kbd className="rounded-chip bg-white/15 px-[6px] text-[11px] leading-[22px]">N</kbd></button>
   <nav aria-label={t('mainNavigation')} className="flex flex-col gap-[2px]">{entries.map(entry=>{const active=isActiveNav(entry.href,path);return <Link prefetchOnPress prefetchOnIdle={entry.href==='/discover'} key={entry.href} href={entry.href} onClick={event=>{
    if(path===entry.href&&!event.defaultPrevented&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();resetActiveNavigation(entry.href);}
-  }} aria-current={active?'page':undefined} className={`flex h-11 items-center gap-[14px] rounded-field px-3 text-[15px] ${active?'bg-hairline font-semibold text-text':'text-muted'}`}><Icon name={entry.icon} active={active}/><span className="flex-1">{entry.label}</span><span className="text-[12px] text-faint">{entry.key}</span></Link>;})}{desktop&&<SidebarProfile path={path}/>}</nav>
+  }} aria-current={active?'page':undefined} className={`flex h-11 items-center gap-[14px] rounded-field px-3 text-[15px] ${active?'bg-hairline font-semibold text-text':'text-muted'}`}><Icon name={entry.icon} active={active}/><span className="flex-1">{entry.label}</span><span className="text-[12px] text-faint">{entry.key}</span></Link>;})}<SidebarProfile path={path} desktop={desktop}/></nav>
   <div id="desktop-upload-slot"/>
   <div className="mt-auto flex flex-col gap-3"><button onClick={()=>setShortcuts(true)} className="flex items-center gap-[10px] px-3 text-[12px] text-muted"><kbd className="rounded-chip border border-line bg-white px-[6px] text-[11px] leading-[22px] text-text">?</kbd>{t('keyboardShortcuts')}</button></div>
   <ShortcutsDialog open={shortcuts} onClose={()=>setShortcuts(false)}/>
  </aside>;
 }
 
-function SidebarProfile({path}:{path:string|null}){
- const nav=useTranslations('navigation'),{handle,userId,avatarMediaId}=useProfileIdentity();
+function SidebarProfile({path,desktop}:{path:string|null;desktop:boolean}){
+ const nav=useTranslations('navigation');
  const active=isActiveNav('/profile',path);
  return <Link prefetchOnPress href="/profile" aria-current={active?'page':undefined} onClick={event=>{
   if(path==='/profile'&&!event.defaultPrevented&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();resetActiveNavigation('/profile');}
  }} className={`flex h-11 items-center gap-[14px] rounded-field px-3 text-[15px] ${active?'bg-hairline font-semibold text-text':'text-muted'}`}>
-  {avatarMediaId&&handle?<Avatar handle={handle} userId={userId} mediaId={avatarMediaId} sizePx={24} textClassName="text-avatar-sm"/>:<Icon name="profile" active={active}/>}
+  {desktop?<DesktopProfileIcon active={active}/>:<Icon name="profile" active={active}/>}
   <span>{nav('profile')}</span>
  </Link>;
+}
+
+function DesktopProfileIcon({active}:{active:boolean}){
+ const {handle,userId,avatarMediaId}=useProfileIdentity();
+ return avatarMediaId&&handle?<Avatar handle={handle} userId={userId} mediaId={avatarMediaId} sizePx={24} textClassName="text-avatar-sm"/>:<Icon name="profile" active={active}/>;
 }

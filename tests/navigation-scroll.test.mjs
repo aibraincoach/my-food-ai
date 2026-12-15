@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
-import {navigationScrollState, navigationScrollTracker, isActiveNav, compactFor, resetActiveNavigation} from '../src/lib/ui/navigation-scroll.ts';
+import {navigationScrollState, navigationScrollTracker, navigationScrollTop, isActiveNav, compactFor, resetActiveNavigation} from '../src/lib/ui/navigation-scroll.ts';
 
 test('mobile bar compacts after 24 pixels and expands at the first upward movement', () => {
   const start = {top: 0, downFrom: 0, compact: false};
@@ -50,6 +50,34 @@ test('a reset tracker starts expanded and needs a fresh 24 pixels down to compac
   assert.equal(tracker.scroll(523), false, 'expands on the first upward pixel');
 });
 
+
+test('rubber-band scroll at either page edge does not flip the navigation state', t => {
+  const window = {scrollY: 0};
+  const root = {scrollHeight: 1844, clientHeight: 844};
+  const previousWindow = globalThis.window;
+  const previousDocument = globalThis.document;
+  t.after(() => {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+  });
+  globalThis.window = window;
+  globalThis.document = {scrollingElement: root};
+  const tracker = navigationScrollTracker();
+  const scroll = top => {
+    window.scrollY = top;
+    return tracker.scroll(navigationScrollTop());
+  };
+
+  assert.equal(scroll(-25), null);
+  assert.equal(scroll(1), null);
+  assert.equal(scroll(24), true);
+  assert.equal(scroll(1000), null);
+  assert.equal(scroll(1030), null);
+  assert.equal(scroll(1000), null);
+  assert.equal(scroll(999), false);
+});
 
 test('current-tab reset scrolls to the top and respects reduced motion', t => {
   const calls = [];
