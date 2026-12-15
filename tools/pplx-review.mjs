@@ -499,7 +499,7 @@ async function pollAnswer(tab) {
     /* ignore */
   }
 
-  const header = `Head at submission: ${tab.headAt}\nModel proof: model_preference = ${modelPref || "MISSING"}\nModel picker at submission: ${tab.modelLabel || "MISSING"}\nElapsed since Enter: ${elapsedSinceEnter}s\nElapsed since tab open: ${tab.sinceTabOpen()}s`;
+  const header = `Head at submission: ${tab.headAt}\nModel proof: model_preference = ${modelPref || "MISSING"}\nModel picker at submission: ${tab.modelLabel || "MISSING"}\nElapsed since Enter: ${elapsedSinceEnter}s\nElapsed since tab open: ${tab.sinceTabOpen()}s\nPrompt submitted: ${tab.prompt}`;
 
   if (timedOut) {
     return {
@@ -521,13 +521,39 @@ async function pollAnswer(tab) {
   if (!sameGeminiModel(answerModel, modelPref)) {
     return { ok: false, code: 4, message: "WRONG ANSWER MODEL", header: `${header}\n${answerLine}`, text };
   }
-  return { ok: true, header: `${header}\n${answerLine}\nPrompt submitted: ${tab.prompt}`, text };
+  return { ok: true, header: `${header}\n${answerLine}`, text };
 }
 
 function recordFailure(tab, result) {
   const header = result.header || `Head at submission: ${tab.headAt}\n`;
   writeCapture(tab.outPath, header, result.text || result.message || "");
   console.error(`${tab.prUrl}: ${result.message}`);
+}
+
+/** Finish one tab and retain its capture even if the receipt cannot be posted. */
+async function finishReview(tab) {
+  let answer;
+  try {
+    answer = await pollAnswer(tab);
+    if (!answer.ok) {
+      recordFailure(tab, answer);
+      return answer.code;
+    }
+
+    writeCapture(tab.outPath, answer.header, answer.text);
+    postReceipt(tab, answer.header, answer.text);
+    console.log(`${tab.prUrl}:\n${answer.header}`);
+    return 0;
+  } catch (error) {
+    const message = `Review finalization failed: ${error.message}`;
+    const header = answer?.header ?? `Head at submission: ${tab.headAt}`;
+    try {
+      recordFailure(tab, { message, header: `${header}\n${message}`, text: answer?.text });
+    } catch (captureError) {
+      console.error(`${tab.prUrl}: ${message}. Capture write failed: ${captureError.message}`);
+    }
+    return error.exitCode ?? 2;
+  }
 }
 
 async function connectBiDi() {
@@ -574,16 +600,7 @@ async function runSingleReview(tab) {
   }
 
   if (!(await pressEnter(tab))) return 2;
-  const answer = await pollAnswer(tab);
-  if (!answer.ok) {
-    recordFailure(tab, answer);
-    return answer.code;
-  }
-
-  writeCapture(tab.outPath, answer.header, answer.text);
-  postReceipt(tab, answer.header, answer.text);
-  console.log(answer.header);
-  return 0;
+  return finishReview(tab);
 }
 
 async function runSingleMode({ prUrl, headAt, out }) {
@@ -732,16 +749,7 @@ async function runBatchMode({ urls, outDir }) {
     await Promise.all(
       tabs.map(async (tab) => {
         if (tab.resultCode != null || !tab.submitted) return;
-        const answer = await pollAnswer(tab);
-        if (!answer.ok) {
-          recordFailure(tab, answer);
-          tab.resultCode = answer.code;
-          return;
-        }
-        writeCapture(tab.outPath, answer.header, answer.text);
-        postReceipt(tab, answer.header, answer.text);
-        console.log(`${tab.prUrl}:\n${answer.header}`);
-        tab.resultCode = 0;
+        tab.resultCode = await finishReview(tab);
       }),
     );
 
