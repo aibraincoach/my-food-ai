@@ -47,7 +47,7 @@ export function ActionButton({
     }}
     className={`group/action inline-flex items-center justify-center transition-colors duration-100 motion-reduce:transition-none ${variant === 'plain' ? '' : 'min-h-[48px] min-w-[44px] font-semibold'} ${variants[variant]} ${disabled && !showDone ? 'opacity-40' : ''} ${className}`}
   >
-    <span className="inline-grid whitespace-nowrap">
+    <span className="inline-grid w-max whitespace-nowrap">
       <span data-action-label className={`relative col-start-1 row-start-1 inline-flex justify-self-center items-center justify-center gap-2 ${showDone && doneLabel ? 'invisible' : ''}`}>
         {pending && showSpinner && <span aria-hidden="true" data-action-spinner className="absolute end-full me-1 size-3 animate-spin motion-reduce:animate-none rounded-full border-[1.5px] border-current border-e-transparent"/>}
         {children}
