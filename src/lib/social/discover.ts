@@ -36,17 +36,19 @@ async function rows(db: SupabaseClient, rpc: 'discover_meal_ids' | 'discover_peo
   return data;
 }
 
-export async function readDiscoverMeals(db: SupabaseClient, before: string | null): Promise<DiscoverPage<DiscoverMeal>> {
+export async function readDiscoverMeals(db: SupabaseClient, before: string | null, unfollowedOnly = false): Promise<DiscoverPage<DiscoverMeal>> {
   const page = await rows(db, 'discover_meal_ids', before) as MealRow[];
   if (page.some(row => !row || !identifiers(row.id, row.eaten_at) || !followState(row.follow_state) || typeof row.has_more !== 'boolean')) {
     throw Error('Invalid Discover meal page');
   }
-  const cards = await readPublicMeals(db, page.map(row => row.id));
+  const candidates = unfollowedOnly ? page.filter(row => row.follow_state !== 'accepted') : page;
+  const cards = await readPublicMeals(db, candidates.map(row => row.id));
   const byId = new Map(cards.map(card => [card.id, card]));
   const last = page.at(-1);
   return {
-    items: page.flatMap(row => {
+    items: candidates.flatMap(row => {
       const card = byId.get(row.id);
+      if (unfollowedOnly && (card?.visibility !== 'everyone' || card.example)) return [];
       return card?.photos.length ? [{...card, follow_state: row.follow_state??'none'}] : [];
     }),
     next: last?.has_more ? encodeFeedCursor(last) : null,

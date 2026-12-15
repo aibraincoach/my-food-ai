@@ -3,7 +3,7 @@ import UndoToast from '@/components/UndoToast';
 import {ActionButton} from '@/components/ui/ActionButton';
 
 import Link from 'next/link';
-import {useCallback, useEffect, useRef, useState, type ReactNode} from 'react';
+import {useCallback, useEffect, useState, type ReactNode} from 'react';
 import {useLocale, useTranslations} from 'next-intl';
 import Avatar from '@/components/Avatar';
 import {LocalTime} from '@/components/LocalTime';
@@ -14,15 +14,13 @@ import {withSharedReturn} from '@/lib/auth/shared-return';
 import {abortSignals} from '@/lib/cancellation';
 import {sumNutrition, formatTotalEnergy} from '@/lib/nutrition/totals';
 import {followNameKey} from '@/lib/social/follow-name';
-import {followResult} from '@/lib/social/follow-onboarding';
+import {useDiscoverFollow,type FollowRequest} from './use-discover-follow';
 import type {DiscoverMeal, DiscoverPage, DiscoverPerson} from '@/lib/social/discover';
 import type {Locale} from '@/i18n/locales';
 import MealReactions from './MealReactions';
 
 type Tab = 'meals' | 'people';
-type FollowResult = 'accepted' | 'pending';
 type FollowState = DiscoverMeal['follow_state'] | DiscoverPerson['follow_state'];
-type FollowRequest = FollowResult | 'sending' | 'failed';
 type FollowActions = {signedIn:boolean;onFollow:(handle:string)=>void;followRequest?:FollowRequest};
 type PageState<T> = DiscoverPage<T> & {loading: boolean; failed: boolean; loaded: boolean};
 
@@ -62,35 +60,12 @@ export default function Discover({initialTab,signedIn,awaitingSession=false}:{in
   const social=useTranslations('social');
   const [tab,setTab]=useState<Tab>(initialTab);
   const [join,setJoin]=useState(false);
-  const [followRequests,setFollowRequests]=useState(()=>new Map<string,FollowRequest>());
-  const [failure,setFailure]=useState(0);
-  const following=useRef(new Set<string>());
+  const {followRequests,failure,follow}=useDiscoverFollow();
   const desktop=useDesktop();
   const meals=useDiscoverPage('meals',!awaitingSession&&(desktop||tab==='meals'),mealId);
   const people=useDiscoverPage('people',!awaitingSession&&(desktop||tab==='people'),personId);
   const openJoin=useCallback(()=>setJoin(true),[]);
-  async function onFollow(handle: string) {
-    if (!signedIn) return openJoin();
-    if (following.current.has(handle)) return;
-    following.current.add(handle);
-    const setRequest = (state: FollowRequest) => setFollowRequests(previous => new Map(previous).set(handle, state));
-    setRequest('sending');
-    try {
-      const response = await fetch('/api/social/follow', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({action: 'request', handle}),
-        signal: abortSignals.timeout(8000),
-      });
-      if (!response.ok) throw Error();
-      setRequest(followResult((await response.json()).result));
-    } catch {
-      setRequest('failed');
-      setFailure(previous=>previous+1);
-    } finally {
-      following.current.delete(handle);
-    }
-  }
+  const onFollow=(handle:string)=>{if(signedIn)void follow(handle);else openJoin();};
   return <main className="mx-auto w-full desktop:max-w-[1280px]">
     <header className="flex h-14 items-center px-5">
       <h1 className="text-[24px] font-semibold tracking-[-.3px]">{t('title')}</h1>

@@ -33,6 +33,8 @@ test('Discover Meals preserves chronological order, excludes own/private/held me
     +check(`(select array_agg(id) from public.discover_meal_ids(null,null,3))=array['${extra[0]}'::uuid,'${extra[1]}'::uuid,'${posts.everyone}'::uuid]`, 'Newest public page was not in order')
     +check(`(select has_more and follow_state='accepted' from public.discover_meal_ids(null,null,3) where id=${third})`, 'Follow state or next page was missing')
     +check(`(select array_agg(id) from public.discover_meal_ids((select eaten_at from public.discover_meal_ids(null,null,3) where id=${third}),${third},3))=array['${neighbourMeal}'::uuid]`, 'Cursor leaked own or ineligible posts')
+    +'reset role;'+actor(follower)
+    +check(`(select array_agg(id) from public.discover_meal_ids(null,null,12) where follow_state is distinct from 'accepted')=array['${neighbourMeal}'::uuid]`, 'Home continuation admitted an own or nonpublic meal, or a meal from an accepted follow')
     +'reset role;'+anon
     +check(`exists(select 1 from public.discover_meal_ids(null,null,12) where id='${own}' and follow_state is null)`, 'Anonymous could not see a public photo')
     +check(`not exists(select 1 from public.discover_meal_ids(null,null,12) where id in ('${posts.only_me}','${posts.followers}','${posts.deleted}','${posts.processing}','${extra[2]}'))`, 'Anonymous saw an ineligible meal'));
