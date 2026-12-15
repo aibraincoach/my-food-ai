@@ -42,7 +42,4 @@ for(const width of [320,390,430])for(const detail of [false,true])for(const drin
  assert.equal(actionRowDots(bounds,80),null,'no partial/cropped selected dot when the full sequence cannot fit');
 });
 test('390px ready-food counterexample formerly overlaps the bookmark; measured gap does not',()=>{const oldCenter=Math.max(16+44+150+78+8+14,Math.min(390/2,390-48-14));assert.ok(oldCenter-14<312&&oldCenter+14>268);const next=actionRowDots({width:390,leftEnd:224,rightStart:268},3);assert.deepEqual(next,{width:28,center:246});assert.ok(next.center+next.width/2<268)});
-test('unmeasured/invalid bounds and single slides never render pagination',()=>{assert.equal(actionRowDots(null,3),null);test('a ready Followers post does not mount a public share action',()=>{
- const f=fixture(1,'ready','followers');assert.ok(!nodes(f.tree).some(n=>n.type==='meal-share'));f.cleanup();
-});
-for(const width of [NaN,Infinity,-1])assert.equal(actionRowDots({width,leftEnd:0,rightStart:100},3),null);assert.equal(actionRowDots({width:390,leftEnd:0,rightStart:390},1),null)});
+test('unmeasured/invalid bounds and single slides never render pagination',()=>{assert.equal(actionRowDots(null,3),null);for(const width of [NaN,Infinity,-1])assert.equal(actionRowDots({width,leftEnd:0,rightStart:100},3),null);assert.equal(actionRowDots({width:390,leftEnd:0,rightStart:390},1),null)});

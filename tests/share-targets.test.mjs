@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {canShareMeal, mealShareUrl, nativeMealShare, privateMealShareUrl} from '../src/lib/sharing/share.ts';
+import {canShareMeal, mealShareUrl, nativeMealShare, privateMealShareUrl, privateShareTargetUrl, privateShareTargets} from '../src/lib/sharing/share.ts';
 
 const publicUrl = mealShareUrl('AbCd2345');
 const secret = 'AbCdEfGhJkMnPqRsTuVwXy';
@@ -36,4 +36,17 @@ test('native cancellation is quiet and a real failure propagates', async () => {
   assert.equal(await nativeMealShare(publicUrl, 'Meal', {share: async () => { throw cancel; }}), 'cancelled');
   const denied = new DOMException('Permission denied', 'NotAllowedError');
   await assert.rejects(nativeMealShare(publicUrl, 'Meal', {share: async () => { throw denied; }}), error => error === denied);
+});
+
+
+test('private links keep the existing locale-specific targets without public channels', () => {
+  assert.deepEqual(privateShareTargets('en'), ['messages', 'whatsapp', 'copy', 'line']);
+  assert.deepEqual(privateShareTargets('ja'), ['line', 'messages', 'whatsapp', 'copy']);
+  const privateUrl = privateMealShareUrl(secret);
+  assert.match(privateShareTargetUrl('messages', privateUrl, 'Meal'), /^sms:\?body=/);
+  assert.match(privateShareTargetUrl('messages', privateUrl, 'Meal', true), /^sms:&body=/);
+  assert.equal(new URL(privateShareTargetUrl('whatsapp', privateUrl, 'Meal')).hostname, 'wa.me');
+  assert.equal(new URL(privateShareTargetUrl('line', privateUrl, 'Meal')).searchParams.get('url'), privateUrl);
+  assert.throws(() => privateShareTargetUrl('line', publicUrl, 'Meal'));
+  assert.throws(() => privateShareTargetUrl('line', privateUrl + '?unexpected=1', 'Meal'));
 });
