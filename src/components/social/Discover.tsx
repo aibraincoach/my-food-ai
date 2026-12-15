@@ -13,6 +13,7 @@ import {useDesktop} from '@/lib/ui/use-desktop';
 import {withSharedReturn} from '@/lib/auth/shared-return';
 import {abortSignals} from '@/lib/cancellation';
 import {sumNutrition, formatTotalEnergy} from '@/lib/nutrition/totals';
+import {followNameKey} from '@/lib/social/follow-name';
 import {followResult} from '@/lib/social/follow-onboarding';
 import type {DiscoverMeal, DiscoverPage, DiscoverPerson} from '@/lib/social/discover';
 import type {Locale} from '@/i18n/locales';
@@ -177,6 +178,7 @@ function Follow({handle,state,example,signedIn,onFollow,followRequest}:{
   if(example)return <span className="rounded-chip bg-field px-2 py-1 text-xs text-muted">{discover('example')}</span>;
   return <div className="shrink-0 text-right">
     <ActionButton variant="plain" pending={followRequest==='sending'} disabled={fixed} done={fixed}
+      aria-label={t(followNameKey(relationship,!signedIn),{handle})}
       doneLabel={t(relationship==='accepted'?'following':'requested')} onClick={()=>onFollow(handle)}
       busyLabel={t('loading')}
       className={'min-h-11 border px-5 text-[14px] font-semibold '+(fixed?'border-line bg-white':'border-transparent bg-text text-surface active:bg-[#3B3935]')}>

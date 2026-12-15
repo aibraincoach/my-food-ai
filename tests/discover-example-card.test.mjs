@@ -1,3 +1,5 @@
+import {createTranslator} from 'next-intl';
+import * as followNames from '../src/lib/social/follow-name.ts';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
@@ -12,9 +14,12 @@ function nodes(node){
   if(Array.isArray(node))return node.flatMap(nodes);
   return node?.props?[node,...nodes(node.props.children)]:[];
 }
-function fixture(example,{rejectFollow=false}={}){
-  const meal={id:'fixture-meal',example,handle:'fixture',items:[],photos:[{url:'/p/fixture.webp'}],follow_state:'none'};
-  const person={handle:meal.handle,meal_count:1,photos:[],follow_state:null};
+function fixture(example,{rejectFollow=false,locale,handles=['fixture'],state='none',signedIn=true}={}){
+  const meals=handles.map((handle,index)=>({id:'fixture-meal-'+index,example,handle,items:[],photos:[{url:'/p/fixture.webp'}],follow_state:state}));
+  const people=handles.map(handle=>({handle,meal_count:1,photos:[],follow_state:state}));
+  const [meal]=meals,[person]=people;
+  const messages=locale&&JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8'));
+  const useTranslations=namespace=>messages?createTranslator({locale,namespace,messages}):(key=>key);
   const exports={},rootState=[],requests=[];
   let activeState,index,pages=0;
   const jsx=(type,props)=>({type,props});
@@ -31,7 +36,7 @@ function fixture(example,{rejectFollow=false}={}){
         const slots=activeState,slot=index++;
         if(!(slot in slots)){
           slots[slot]=initial&&typeof initial==='object'&&'items' in initial
-            ?{...initial,items:[pages++===0?meal:person],loaded:true}
+            ?{...initial,items:pages++===0?meals:people,loaded:true}
             :typeof initial==='function'?initial():initial;
         }
         return [slots[slot],update=>{slots[slot]=typeof update==='function'?update(slots[slot]):update;}];
@@ -40,7 +45,7 @@ function fixture(example,{rejectFollow=false}={}){
       useEffect:()=>{},
     },
     'next/link':{default:'link'},
-    'next-intl':{useLocale:()=> 'en',useTranslations:()=>key=>key},
+    'next-intl':{useLocale:()=>locale??'en',useTranslations},
     '@/components/LocalTime':{LocalTime:'time'},
     '@/components/ui/Icon':{Icon:'icon'},
     '@/components/ui/Sheet':{Sheet:'sheet'},
@@ -48,6 +53,7 @@ function fixture(example,{rejectFollow=false}={}){
     '@/lib/auth/shared-return':{withSharedReturn:path=>path},
     '@/lib/cancellation':{abortSignals:{timeout:()=>undefined}},
     '@/lib/nutrition/totals':{sumNutrition:()=>null,formatTotalEnergy:()=>420},
+    '@/lib/social/follow-name':followNames,
     '@/lib/social/follow-onboarding':{followResult:value=>value},
     './MealReactions':{default:'meal-reactions'},
   };
@@ -66,16 +72,16 @@ function fixture(example,{rejectFollow=false}={}){
     return nodes(component(props));
   }
   function row(item){
-    const root=render(exports.default,{initialTab:'meals',signedIn:true},rootState);
+    const root=render(exports.default,{initialTab:'meals',signedIn},rootState);
     const card=root.find(node=>node.props.meal===item||node.props.person===item||
       node.props.meal?.id===meal.id&&item===meal||node.props.person?.handle===person.handle&&item===person);
     return render(card.type,card.props);
   }
   function followButton(item){
-    const control=row(item).find(node=>node.props.handle===meal.handle&&typeof node.props.signedIn==='boolean');
+    const control=row(item).find(node=>node.props.handle===item.handle&&typeof node.props.signedIn==='boolean');
     return render(control.type,control.props).find(node=>node.type==='button');
   }
-  return {meal,person,requests,row,followButton,root:()=>render(exports.default,{initialTab:'meals',signedIn:true},rootState)};
+  return {meal,person,meals,people,requests,row,followButton,root:()=>render(exports.default,{initialTab:'meals',signedIn},rootState)};
 }
 
 function renderCard(example){
@@ -124,3 +130,18 @@ test('a failed follow returns both tabs to rest and reports the failure', async(
     assert.equal(control.props.followRequest,'failed');
   }
 });
+
+for(const locale of ['en','ja']) for(const [state,signedIn] of [['none',true],['pending',true],['accepted',true],['none',false]]){
+ test('Discover names distinct follow controls in '+locale+' ('+(signedIn?state:'guest')+')',()=>{
+  const view=fixture(false,{locale,handles:['sora.eats','nina_m','kenji'],state,signedIn});
+  for(const rows of [view.meals,view.people]){
+   const controls=rows.map(item=>view.followButton(item));
+   const names=controls.map(button=>button.props['aria-label']);
+   assert.equal(new Set(names).size,rows.length);
+   for(const [index,button] of controls.entries()){
+    assert.ok(names[index].includes('@'+rows[index].handle));
+    assert.ok(names[index].includes(button.props.done?button.props.doneLabel:button.props.children));
+   }
+  }
+ });
+}

@@ -1715,6 +1715,12 @@
     },
     "personTitle": "@{handle}",
     "notificationLabel": "{title} · {pending}",
+    "followName": {
+      "follow": "Follow @{handle}",
+      "following": "Following @{handle}",
+      "requested": "Requested @{handle}",
+      "join": "Join to follow @{handle}"
+    },
     "joinToFollow": "Join to follow",
     "signIn": "Sign in",
     "followers": "Followers",
