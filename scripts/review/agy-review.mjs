@@ -24,11 +24,10 @@
  *      view_file only. Any gap exits non-zero and the receipt says so.
  *
  * Usage:
- *   node scripts/review/agy-review.mjs --base <sha> --head <sha> --model <id> [--pr N]
- *        [--effort high] [--timeout 20m] [--out DIR] [--dry-run] [--check-only FILE]
+ *   node scripts/review/agy-review.mjs --base <sha> --head <sha> [--model <id>] [--pr N]
+ *        [--effort low] [--timeout 20m] [--out DIR] [--dry-run] [--check-only FILE]
  *
- * --model has no default on purpose: the approved model is chosen per
- * docs/agy-review-procedure.md and recorded in the receipt.
+ * The PM chooses the model for each review; Hydrogen Low is the default.
  */
 import { createHash, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -39,9 +38,10 @@ import { homedir, tmpdir } from "node:os";
 
 export const PART_BYTES = 40_000; // below the observed 46,080-byte single view_file delivery
 export const READ_METHOD = "view_file";
+const policy = JSON.parse(readFileSync(new URL("../../config/agy-review-policy.json", import.meta.url), "utf8"));
 
 export function parseArgs(argv) {
-  const out = { effort: "high", timeout: "20m", context: true, contextPaths: [] };
+  const out = { model: policy.preferred_models[0], effort: policy.effort, timeout: "20m", context: true, contextPaths: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const next = () => argv[++i];
@@ -58,6 +58,10 @@ export function parseArgs(argv) {
     else if (a === "--no-context") out.context = false;
     else if (a === "--check-only") out.checkOnly = next();
     else throw new Error(`unknown argument ${a}`);
+  }
+  if (out.effort !== "low") throw new Error("--effort must be low");
+  if (!policy.preferred_models.includes(out.model)) {
+    throw new Error("--model must be one of: " + policy.preferred_models.join(", "));
   }
   return out;
 }
@@ -300,11 +304,11 @@ export function checkCoverage(manifest, response) {
   return { ok: problems.length === 0, problems };
 }
 
-/** Unwrap agy --output-format json; the structured answer is the response string. */
+/** Prefer AGY's schema-validated output over its rendered response text. */
 export function extractResponse(stdout) {
   let envelope;
   try { envelope = JSON.parse(stdout); } catch { return { error: "stdout is not JSON", raw: stdout }; }
-  const text = typeof envelope === "string" ? envelope : envelope.response ?? envelope.result ?? envelope.output ?? null;
+  const text = typeof envelope === "string" ? envelope : envelope?.structured_output ?? envelope?.response ?? envelope?.result ?? envelope?.output ?? null;
   if (text == null) return { error: "no response field in envelope", envelope };
   if (typeof text === "object") return { response: text, envelope };
   const cleaned = String(text).trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
@@ -316,7 +320,12 @@ export function renderReceipt({ manifest, args, invocation, check, response, exi
   const lines = [
     `AGY receipt — head \`${manifest.head}\`, base \`${manifest.base}\`${args.pr ? `, PR #${args.pr}` : ""}.`,
     ``,
-    `Invocation: \`${invocation.argv.join(" ")}\` (prompt omitted), cwd \`${invocation.cwd}\`, started ${invocation.started}, finished ${invocation.finished}, agy exit ${invocation.exit}.`,
+    `Model: ${invocation.model ?? "(check-only)"}. Working directory: ${invocation.cwd}. Started ${invocation.started}, finished ${invocation.finished}, AGY exit ${invocation.exit}.`,
+    "",
+    "Exact argv:",
+    "",
+    "```json", JSON.stringify(invocation.argv, null, 2), "```",
+    "",
     `Delivery: ${manifest.files.length} changed paths as ${partsTotal} on-disk patch parts (≤ ${PART_BYTES} bytes each), read via ${READ_METHOD} only; deletions carry full removed content.`,
     ``,
     `Completeness check: ${check.ok ? `PASS — ${manifest.files.length}/${manifest.files.length} paths, ${partsTotal}/${partsTotal} parts complete, all via ${READ_METHOD}.` : `FAIL — ${check.problems.length} problem(s):`}`,
@@ -361,18 +370,17 @@ export async function main(argv = process.argv.slice(2)) {
   let invocation;
   if (args.checkOnly) {
     stdout = checkOnlyInput;
-    invocation = { argv: ["(check-only)"], cwd: outDir, started: "", finished: "", exit: 0 };
+    invocation = { model: null, argv: [], cwd: outDir, started: "", finished: "", exit: 0 };
   } else {
-    if (!args.model) throw new Error("--model is required (approved model per the central runbook); it is recorded in the receipt");
-    const argvNoPrompt = [
+    const agyArgv = [
       "agy", "--model", args.model, "--effort", args.effort, "--sandbox", "--dangerously-skip-permissions",
       "--disable-slash-commands", "--output-format", "json", "--json-schema", join(outDir, "schema.json"),
-      "--print-timeout", args.timeout, "--print",
+      "--print-timeout", args.timeout, "--print", prompt,
     ];
     const started = new Date().toISOString();
-    const r = spawnSync(argvNoPrompt[0], [...argvNoPrompt.slice(1), prompt], { cwd: outDir, encoding: "utf8", maxBuffer: 1 << 28 });
+    const r = spawnSync(agyArgv[0], agyArgv.slice(1), { cwd: outDir, encoding: "utf8", maxBuffer: 1 << 28 });
     const finished = new Date().toISOString();
-    invocation = { argv: argvNoPrompt, cwd: outDir, started, finished, exit: r.status };
+    invocation = { model: args.model, argv: agyArgv, cwd: outDir, started, finished, exit: r.status };
     writeFileSync(join(outDir, "agy.stdout.json"), r.stdout ?? "");
     writeFileSync(join(outDir, "agy.stderr.txt"), r.stderr ?? "");
     writeFileSync(join(outDir, "invocation.json"), JSON.stringify(invocation, null, 2));

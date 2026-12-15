@@ -44,6 +44,46 @@ function repoWithTwoCommits() {
   return { dir, base, head };
 }
 
+test('review routing defaults to Hydrogen Low and accepts only low variants', () => {
+  assert.equal(tool.parseArgs([]).model, 'gemini-4-hydrogen-low');
+  assert.equal(tool.parseArgs([]).effort, 'low');
+  for (const tier of ['hydrogen', 'neon', 'carbon']) {
+    const model = 'gemini-4-' + tier + '-low';
+    assert.equal(tool.parseArgs(['--model', model, '--effort', 'low']).model, model);
+  }
+  for (const effort of ['none', 'medium', 'high', 'xhigh', 'max']) {
+    assert.throws(() => tool.parseArgs(['--effort', effort]), /must be low/);
+  }
+  assert.throws(() => tool.parseArgs(['--model', 'gemini-4-neon-medium']), /--model must be one of/);
+});
+
+test('a failed review receipt records the selected model and exactly what AGY received', () => {
+  const { dir, base, head } = repoWithTwoCommits();
+  try {
+    const bin = join(dir, 'bin');
+    const out = join(dir, 'packet');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'agy'), [
+      '#!/usr/bin/env node',
+      'require("node:fs").writeFileSync("captured.json", JSON.stringify(process.argv.slice(2)));',
+      'process.exit(7);',
+    ].join('\n'), { mode: 0o755 });
+    const result = spawnSync(process.execPath, [
+      new URL('./agy-review.mjs', import.meta.url).pathname, '--base', base, '--head', head,
+      '--repo', 'test/repo', '--out', out, '--model', 'gemini-4-carbon-low', '--effort', 'low',
+    ], { cwd: dir, env: { ...process.env, PATH: bin + ':' + process.env.PATH }, encoding: 'utf8' });
+    assert.equal(result.status, 4, result.stderr);
+    const invocation = JSON.parse(readFileSync(join(out, 'invocation.json'), 'utf8'));
+    const received = JSON.parse(readFileSync(join(out, 'captured.json'), 'utf8'));
+    assert.equal(invocation.model, 'gemini-4-carbon-low');
+    assert.deepEqual(invocation.argv, ['agy', ...received]);
+    assert.deepEqual(received.slice(0, 4), ['--model', 'gemini-4-carbon-low', '--effort', 'low']);
+    const receipt = readFileSync(join(out, 'receipt.md'), 'utf8');
+    assert.match(receipt, /Model: gemini-4-carbon-low/);
+    assert.ok(receipt.includes(JSON.stringify(invocation.argv, null, 2)));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('manifest keeps every path including docs and deletions; deletions carry full removed content', () => {
   const { dir, base, head } = repoWithTwoCommits();
   try {
@@ -122,6 +162,7 @@ test('extractResponse unwraps the agy json envelope and fenced JSON', () => {
   const inner = { head: 'h', base: 'b', verdict: 'BLOCKERS: NONE', summary: '', blockers: [], files: [] };
   assert.deepEqual(extractResponse(JSON.stringify({ response: JSON.stringify(inner) })).response, inner);
   assert.deepEqual(extractResponse(JSON.stringify({ response: '```json\n' + JSON.stringify(inner) + '\n```' })).response, inner);
+  assert.deepEqual(extractResponse(JSON.stringify({ structured_output: inner, response: JSON.stringify(inner) + JSON.stringify(inner) })).response, inner);
   assert.ok(extractResponse('not json').error);
   assert.ok(extractResponse(JSON.stringify({ response: 'prose only' })).error);
 });
