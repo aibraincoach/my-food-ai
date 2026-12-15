@@ -2,6 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import vm f
 import {resourceSchedule} from '../tools/mem-guard.mjs';
 const source=readFileSync(new URL('../tools/pplx-review.mjs',import.meta.url),'utf8');
 const batch=source.slice(source.indexOf('async function runBatchMode('),source.indexOf('\nif (parsed.mode === "single")'))+'\nthis.runBatchMode=runBatchMode;';
+const finish=source.slice(source.indexOf('async function finishReview('),source.indexOf('\nasync function connectBiDi('));
 const parse=source.slice(source.indexOf('function parseArgs('),source.indexOf('\nfunction parsePrUrl('))+'\nthis.parseArgs=parseArgs;';
 test('low memory, high load or unreadable resource facts recommend one job without refusal',()=>{
  const common={tabs:3,floorMb:2048,perTabMb:350,maxLoad:4};
@@ -69,16 +70,16 @@ test('parallel batch refuses a head moved after its claim before opening any rev
 
 // Execute the actual batch function with entirely offline IO; each tab carries
 // its own requested URL/head, and owner contexts are deliberately outside ours.
-async function parallelFixture({pressureAt=Infinity,failure,reuse=false,rejectClose=false,count=3,reviewError}={}){
+async function parallelFixture({pressureAt=Infinity,failure,reuse=false,rejectClose=false,count=3,reviewError,receiptError,waveCapacity=3}={}){
  const urls=['https://github.com/example/repo/pull/1','https://github.com/example/repo/pull/2','https://github.com/example/repo/pull/3'].slice(0,count);
  if(failure==='url')urls[1]='invalid-url';
  const events=[],captures=[],claims=[],lookups=[],submissions=[],receipts=[],reused=[],exits=[],owned=new Set(),checks=new Map();let samples=0,nextContext=0,rejectedContext;const retainedAtShutdown=[],errors=[];
- const originalReceipt={body:'Head at submission: '+'b'.repeat(40)+'\nModel proof: model_preference = geminineon\nAnswer model: Gemini 4 Neon\nOriginal full receipt',url:'https://github.com/example/repo/pull/2#issuecomment-original'};
+ const originalReceipt={body:'Head at submission: '+'b'.repeat(40)+'\nModel proof: model_preference = gemini4hydrogen\nAnswer model: Gemini 4 Hydrogen\nOriginal full receipt',url:'https://github.com/example/repo/pull/2#issuecomment-original'};
  const state=source.slice(source.indexOf('function makeTabState('),source.indexOf('\nfunction submissionExpired('));
  const close=source.slice(source.indexOf('async function closeTabContext('),source.indexOf('\nasync function endSession('));
  class ReviewPreflightError extends Error{constructor(message,exitCode=2){super(message);this.exitCode=exitCode;}}
  const context={ReviewPreflightError,LIMIT_MS:120000,CLOSE_TIMEOUT_MS:5000,ws:{readyState:1},openTabContexts:owned,mkdirSync(){},join,MAX_TABS:29,console:{error:message=>errors.push(String(message)),log(){}},
-  assertMemory({tabs}){const recommendedTabs=++samples>=pressureAt?1:3;events.push({kind:'schedule',recommendedTabs,tabs});return{recommendedTabs};},
+  assertMemory({tabs}){const recommendedTabs=++samples>=pressureAt?1:samples===1?3:waveCapacity;events.push({kind:'schedule',recommendedTabs,tabs});return{recommendedTabs};},
   prNumberFromUrl:url=>url.startsWith('https://github.com/')?url.at(-1):null,
   headShaForUrl(url){lookups.push(url);if(failure==='lookup'&&url===urls[1])throw Error('lookup failed');return String.fromCharCode(96+Number(url.at(-1))).repeat(40);},
   requireCurrentHead(url,head){assert.equal(head,String.fromCharCode(96+Number(url.at(-1))).repeat(40));const n=(checks.get(url)||0)+1;checks.set(url,n);if(url===urls[1]&&(failure==='head'||failure==='after-claim-head'&&n===2))throw new ReviewPreflightError('head moved',6);},
@@ -95,10 +96,19 @@ async function parallelFixture({pressureAt=Infinity,failure,reuse=false,rejectCl
    events.push({kind:'close',id});
   },ensureModel:async()=>({ok:true}),installFetchHook:async()=>{},typePrompt:async()=>({ok:true}),
   pressEnter:async tab=>{assert.ok(owned.has(tab.context));events.push({kind:'submit',id:tab.context,ownedCount:owned.size});submissions.push({url:tab.prUrl,head:tab.headAt});tab.submitted=true;return true;},
-  pollAnswer:async tab=>({ok:true,header:'Head at submission: '+tab.headAt+'\nModel proof: model_preference = geminineon',text:'offline answer'}),
-  postReceipt(tab,header,text){receipts.push({url:tab.prUrl,head:tab.headAt,header,text});},recordFailure(){throw Error('unexpected review failure');},
+  async pollAnswer(tab){
+   if(receiptError&&tab.prUrl===urls[1])await new Promise(resolve=>setImmediate(resolve));
+   assert.ok(owned.has(tab.context),'answer must finish before its tab closes');
+   return {ok:true,header:'Head at submission: '+tab.headAt+'\nModel proof: model_preference = gemini4hydrogen',text:'offline answer'};
+  },
+  postReceipt(tab,header,text){
+   if(receiptError&&tab.prUrl===urls[0])throw new ReviewPreflightError('receipt head or model changed',receiptError);
+   events.push({kind:'receipt',id:tab.context});
+   receipts.push({url:tab.prUrl,head:tab.headAt,header,text});
+  },
+  recordFailure(tab,result){captures.push([tab.outPath,result.header,result.text]);errors.push(result.message);},
   shutdownAll:async code=>{retainedAtShutdown.push(...owned);exits.push(code);}};
- vm.runInNewContext(close+'\n'+state+'\n'+batch,context);await context.runBatchMode({urls,outDir:'/captures'});
+ vm.runInNewContext(close+'\n'+state+'\n'+finish+'\n'+batch,context);await context.runBatchMode({urls,outDir:'/captures'});
  if(!rejectClose)assert.equal(owned.size,0,'all newly opened owned contexts close');
  return{urls,events,captures,claims,lookups,submissions,receipts,reused,originalReceipt,exits,retainedAtShutdown,errors};
 }
@@ -121,10 +131,25 @@ for(const failure of ['url','lookup','head','claim','after-claim-head'])test(`he
  assert.deepEqual(result.exits,[['head','after-claim-head'].includes(failure)?6:2]);
  assert.equal(result.receipts.length,2);assert.ok(result.lookups.includes(result.urls[2]),'later PR still visited');
 });
+for(const receiptError of [6,4])test('receipt failure '+receiptError+' is isolated to its tab and later waves still run',async()=>{
+ const result=await parallelFixture({receiptError,waveCapacity:2});
+ assert.deepEqual(result.exits,[receiptError]);
+ assert.deepEqual(result.submissions.map(x=>x.url),result.urls);
+ assert.deepEqual(result.receipts.map(x=>x.url),result.urls.slice(1));
+ const siblingPost=result.events.findIndex(x=>x.kind==='receipt'&&x.id==='owned-2');
+ const siblingClose=result.events.findIndex(x=>x.kind==='close'&&x.id==='owned-2');
+ assert.ok(siblingPost>=0&&siblingClose>siblingPost);
+ const [,header,text]=result.captures.findLast(([path])=>path.endsWith('1-'+'a'.repeat(40)+'.md'));
+ assert.match(header,/Head at submission: a{40}/);
+ assert.match(header,/model_preference = gemini4hydrogen/);
+ assert.match(header,/receipt head or model changed/);
+ assert.equal(text,'offline answer');
+});
+
 test('later pressure preserves reused receipt identity and exact original head/model provenance',async()=>{
  const result=await parallelFixture({pressureAt:2,reuse:true});
  assert.equal(result.reused.length,1);assert.equal(result.reused[0].receipt,result.originalReceipt);
- assert.equal(result.reused[0].head,'b'.repeat(40));assert.ok(result.reused[0].receipt.body.includes('Gemini 4 Neon'));
+ assert.equal(result.reused[0].head,'b'.repeat(40));assert.ok(result.reused[0].receipt.body.includes('Gemini 4 Hydrogen'));
  assert.deepEqual(result.submissions.map(x=>x.url),[result.urls[0],result.urls[2]]);assert.equal(result.claims.length,3);assert.deepEqual(result.exits,[0]);
 });
 

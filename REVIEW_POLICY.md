@@ -1,15 +1,18 @@
 # Code review
 
-RT prohibits deferring the required Perplexity reviews.
-Source: Dec 5 relay in decisions/2026-12-05-perplexity-review-rule.md.
+Review each code PR at its final pushed head. Keep the matched receipt and fix
+verified findings before merging.
 
-Every code PR receives Perplexity review at its final pushed head through server
-Firefox over WebDriver BiDi, per RT’s Dec 5 07:40Z correction quoted in
-[owner instructions](docs/owner-process-rules.md#perplexity).
+On Dec 15, RT temporarily directed the team to use [AGY](docs/agy-review-procedure.md)
+on a local checkout of the exact head after Perplexity returned Sonnet despite a
+Gemini selection. The native AGY reviewer uses Gemini 4 Hydrogen Medium.
+Route review requests to gemini-reviewer@myfoodai.
+Internal order: RT-AGY-REVIEW-ROUTE-2026-12-15.md.
 
-The former Muse override, AGY/Codex substitution ladder, fixed-model rules,
-deployment/memory review gates, mandatory batching and owner-browser relay
-requirements are removed. [Runner mechanics](docs/pplx-review-procedure.md).
+The standing [Perplexity route](docs/pplx-review-procedure.md) uses server
+Firefox over WebDriver BiDi. Its receipt requires the picker, request and answer
+to identify Gemini 4 Hydrogen. The source head must stay current through
+receipt posting.
 
 [Receipt and finding triage](docs/review.md) describes the retained mechanics:
 read the full answer, reconcile existing receipts, and fix real findings before
