@@ -15,6 +15,7 @@ import {createClient} from '@/lib/supabase/server';
 import {verifiedUserId} from '@/lib/auth/verified-user';
 import {getPostDetailCore,getPostDetailSecondary,isUuid} from '@/lib/posts/items';
 import OutlineOverlay from '@/components/OutlineOverlay';
+import MealReactions from '@/components/social/MealReactions';
 import MealReplies from '@/components/social/MealReplies';
 import PostActions from '@/components/PostActions';
 import Thread from '@/components/Thread';
@@ -40,6 +41,10 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
  const showServings=detail.post.analysis_initialized_at!=null&&detail.post.status!=='failed';
  const header=<PostDetailHeader owner={detail.post.user_id===userId} post={card??undefined} readOnly={true} status={detail.post.status} postId={id} caption={detail.post.caption} eatenAt={detail.post.eaten_at} gtin={row?.gtin} saved={Boolean(row?.saved_meal_id)} servings={Number(detail.post.servings)} showServings={showServings}/>;
  const thread=<Thread initialComments={comments??[]} commentsError={comments===null} status={detail.post.status} initialized={detail.post.analysis_initialized_at!=null} failReason={detail.post.fail_reason??null} fingerprint={card?.analysisFingerprint??null} desktopActions={desktopModal&&owner?<PostActions detail status={detail.post.status} postId={id} modelCommentId={card?.modelCommentId??null} fingerprint={card?.analysisFingerprint??null} drink={true} saved={Boolean(row?.saved_meal_id)}/>:undefined} sourcePostId={detail.post.source_post_id} key={`thread:${id}`} postId={id} readOnly={true}/>;
+ const signedIn=replyViewer?.id===userId&&!replyViewer.is_anonymous;
+ const engagement=owner&&signedIn&&card?.like_count!==undefined&&card.comment_count!==undefined
+  ? <div className="px-inset"><MealReactions postId={id} owner signedIn likes={card.like_count} comments={card.comment_count} commentsHref="#meal-comments"/></div>
+  : undefined;
  const token=randomUUID();
  return <DetailRefreshOwner key={id} postId={id} snapshot={detailReadinessSnapshot(detail.post as unknown as Record<string,unknown>)} desktopModal={desktopModal}><DetailSecondaryProvider key={id} token={token}><div data-post-detail={id}>
   <span hidden data-post-detail-ready={id}/>
@@ -48,11 +53,11 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
   {owner&&(detail.post.status!=='ready'||detail.post.visibility!=='everyone')&&<MealVisibilityControl key={`visibility:${id}`} postId={id} visibility={detail.post.visibility} shareRestricted={detail.post.status==='ready'}/>}
   {card?.shared_by_link&&<SharedLinkNotice/>}
   <DetailSecondaryStatus/>
-  <OutlineOverlay desktopModal={desktopModal} desktopHeader={header} desktopThread={owner?thread:undefined} slides={detail.slides} key={`overlay:${id}`} initialized={detail.post.analysis_initialized_at!=null} readOnly={true} postId={id} caption={detail.post.caption} eatenAt={detail.post.eaten_at} status={detail.post.status} photo={detail.photo} items={detail.items} cardData={detail.cardData} initialDrink={null} modelCommentId={card?.modelCommentId??null} fingerprint={card?.analysisFingerprint??null} saved={Boolean(row?.saved_meal_id)}>
+  <OutlineOverlay engagement={engagement} desktopModal={desktopModal} desktopHeader={header} desktopThread={owner?thread:undefined} slides={detail.slides} key={`overlay:${id}`} initialized={detail.post.analysis_initialized_at!=null} readOnly={true} postId={id} caption={detail.post.caption} eatenAt={detail.post.eaten_at} status={detail.post.status} photo={detail.photo} items={detail.items} cardData={detail.cardData} initialDrink={null} modelCommentId={card?.modelCommentId??null} fingerprint={card?.analysisFingerprint??null} saved={Boolean(row?.saved_meal_id)}>
    <DetailAttribution identification={detail.identification}/>
   </OutlineOverlay>
   {owner&&!desktopModal&&thread}
-  {replyViewer?.id===userId&&!replyViewer.is_anonymous&&<MealReplies postId={id} signedIn/>}
+  {signedIn&&<MealReplies postId={id} signedIn/>}
  </div><Suspense fallback={null}><SecondaryStream token={token} value={secondary}/></Suspense></DetailSecondaryProvider></DetailRefreshOwner>;
 }
 

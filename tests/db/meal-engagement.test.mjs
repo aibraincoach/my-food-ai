@@ -66,10 +66,19 @@ test('duplicates do not inflate counts and only author or meal owner can delete 
   +check(`not exists(select 1 from public.post_replies where post_id='${post}')`,'Deleted comment text remained in the table'));
 });
 
+test('a meal owner cannot add their own like but can remove a historical one',()=>{
+ const {owner,posts,sql}=mealFixture(),post=posts.everyone;
+ run(sql+`insert into public.post_likes(post_id,user_id) values ('${post}','${owner}');`
+  +actor(owner)
+  +denied(`public.set_meal_like('${post}',true)`)
+  +check(`not public.set_meal_like('${post}',false)`,'The owner could not undo a historical like')
+  +check(`(select like_count=0 from public.read_meal_engagement(array['${post}'::uuid]))`,'The removed like still counted'));
+});
+
 test('bell rows belong only to the meal owner and group likes without self activity',()=>{
  const {owner,follower,stranger,posts,sql}=mealFixture(),post=posts.everyone;
- run(sql+actor(owner)
-  +`select public.set_meal_like('${post}',true);select public.add_meal_reply('${post}','Owner note');`
+ run(sql+`insert into public.post_likes(post_id,user_id) values ('${post}','${owner}');`
+  +actor(owner)+`select public.add_meal_reply('${post}','Owner note');`
   +actor(follower)
   +`select public.set_meal_like('${post}',true);select public.add_meal_reply('${post}','Other comment');`
   +actor(stranger)+`select public.set_meal_like('${post}',true);`

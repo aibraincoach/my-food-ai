@@ -4,10 +4,12 @@ import {useLocale,useTranslations} from 'next-intl';
 import type {Locale} from '@/i18n/locales';
 import {formatEnergy,formatNumber} from '@/i18n/format';
 import {feedPhotoSrcSet,firstPhotoSources,firstPhotoUpgrade,registerFirstPhoto,finishFirstPhoto,FEED_PHOTO_SIZES} from '@/lib/posts/feed-photo-url';
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {useContext,useEffect,useRef,useState,type ReactNode} from 'react';
 import Link from '@/components/DeferredPrefetchLink';
 import {useRouter} from 'next/navigation';
 import DoubleTap from '@/components/DoubleTap';
+import {createTapController} from '@/lib/posts/tap';
+import {PhotoLikeContext} from '@/components/social/MealReactions';
 import {imageIdentity,retainedImageUrl} from '@/lib/media/retained-image';
 import {observeNearViewport} from '@/lib/media/near-viewport';
 import {useRemovalMenus} from '@/components/useRemovalMenus';
@@ -74,7 +76,7 @@ export default function Carousel({slides,caption,postId,href,modelCommentId,fing
  return <div ref={menus} className="group relative">
   <div ref={rail} onKeyDown={event=>{if(!matchMedia("(min-width:1024px)").matches)return;if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();move(event.key==="ArrowRight"?1:-1);}}} className="flex snap-x snap-mandatory overflow-x-auto" onScroll={event=>{const element=event.currentTarget;const next=Math.round(element.scrollLeft/element.clientWidth);setIndex(next);onIndexChange?.(Math.min(next,shown.length-1));}} aria-label={t('mealPhotos')} tabIndex={0}>
    {shown.map((slide,i)=><div key={slide.id??`${postId}-${slide.kind??"photo"}-${i}`} className="relative aspect-square w-full shrink-0 snap-center">
-    {slide.kind!=='card'?(readOnly?(href?<Link href={href} aria-label={t('openMealDetails')} className="block size-full"><MealPhoto url={slide.url} priority={priority&&i===0} alt={caption||t('mealPhotoNumber',{number:formatNumber(locale,i+1,{useGrouping:false})})}/></Link>:<MealPhoto url={slide.url} priority={priority&&i===0} alt={caption||t('mealPhotoNumber',{number:formatNumber(locale,i+1,{useGrouping:false})})}/>):<DoubleTap postId={postId} href={href} modelCommentId={modelCommentId} fingerprint={fingerprint}>
+    {slide.kind!=='card'?(readOnly?(href?<SharedPhotoLink href={href} label={t('openMealDetails')}><MealPhoto url={slide.url} priority={priority&&i===0} alt={caption||t('mealPhotoNumber',{number:formatNumber(locale,i+1,{useGrouping:false})})}/></SharedPhotoLink>:<MealPhoto url={slide.url} priority={priority&&i===0} alt={caption||t('mealPhotoNumber',{number:formatNumber(locale,i+1,{useGrouping:false})})}/>):<DoubleTap postId={postId} href={href} modelCommentId={modelCommentId} fingerprint={fingerprint}>
       <MealPhoto url={slide.url} priority={priority&&i===0} alt={caption||t('mealPhotoNumber',{number:formatNumber(locale,i+1,{useGrouping:false})})} />
      </DoubleTap>):href?<Link href={href} aria-label={t('openMealDetails')} className="block size-full">{nutrition}</Link>:nutrition}
     {!readOnly&&slide.not_eaten&&!unmarked.includes(slide.id??'')&&slide.id&&<details data-removal-menu className="absolute right-3 top-3 z-20"><summary aria-label={t('leftoversPhotoMenu')} className="flex size-7 cursor-pointer list-none items-center justify-center rounded-circle bg-overlay text-surface">···</summary><div className="absolute right-0 w-[230px] rounded-card border border-hairline bg-surface p-[6px] text-[15px] text-text" style={{boxShadow:'var(--color-shadow-pill)'}}><PhotoRemoval postId={postId} mediaId={slide.id} notEaten={true} foodCount={shown.filter(photo=>photo.kind!=='card'&&!photo.not_eaten).length} disabled={removing||unmarking} onBusyChange={setRemoving} className="h-tap w-full border-b border-hairline px-[10px] text-left" onRemoved={id=>setRemoved(old=>[...old,id])}/><button type="button" disabled={removing||unmarking} onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');unmark(slide.id!);}} className="h-tap w-full border-b border-hairline px-[10px] text-left">{t('unmarkLeftovers')}</button><button type="button" disabled={removing||unmarking} onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');replace(slide.id!);}} className="h-tap w-full border-b border-hairline px-[10px] text-left">{t('replacePhoto')}</button><p className="px-[10px] py-2 text-meta text-muted">{t('removePhotoExplanation',{whole})}</p><button type="button" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');}} className="h-tap w-full px-[10px] text-left">{tm('cancel')}</button></div></details>}
@@ -87,6 +89,39 @@ export default function Carousel({slides,caption,postId,href,modelCommentId,fing
   {error&&<p role="alert" className="px-inset text-meta text-muted">{error}</p>}
   {shown.length>1&&index<shown.length&&<span className="absolute left-3 top-3 w-fit rounded-tile bg-overlay px-2 text-meta text-surface" aria-live="polite">{t('slideCount',{current:formatNumber(locale,Math.min(index+1,shown.length),{useGrouping:false}),total:formatNumber(locale,shown.length,{useGrouping:false})})}</span>}
  </div>;
+}
+
+function SharedPhotoLink({href,label,children}:{href:string;label:string;children:ReactNode}){
+ const onPhotoLike=useContext(PhotoLikeContext);
+ const router=useRouter();
+ const enabled=Boolean(onPhotoLike);
+ const latest=useRef(onPhotoLike);
+ const taps=useRef<ReturnType<typeof createTapController>|null>(null);
+ useEffect(()=>{latest.current=onPhotoLike;},[onPhotoLike]);
+ useEffect(()=>{
+  if(!enabled)return;
+  const controller=createTapController({now:()=>performance.now(),open:target=>router.push(target),vote:()=>latest.current?.()});
+  taps.current=controller;
+  return()=>{controller.dispose();taps.current=null;};
+ },[router,href,enabled]);
+ return <Link href={href} aria-label={label} className="block size-full"
+  style={onPhotoLike?{touchAction:'manipulation'}:undefined}
+  onPointerDown={event=>{
+   if(onPhotoLike&&event.isPrimary&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){
+    taps.current?.down(event.clientX,event.clientY);
+   }
+  }}
+  onPointerUp={event=>{
+   if(!onPhotoLike||!event.isPrimary||event.button!==0)return;
+   if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)taps.current?.cancel();
+   else taps.current?.up(event.clientX,event.clientY,{canVote:true,href});
+  }}
+  onPointerCancel={()=>taps.current?.cancel()}
+  onClick={event=>{
+   if(onPhotoLike&&taps.current&&event.detail>0&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey)event.preventDefault();
+  }}>
+  {children}
+ </Link>;
 }
 
 export function FirstPhoto({url,alt}:{url:string;alt:string}) {

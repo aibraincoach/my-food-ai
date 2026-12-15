@@ -172,7 +172,7 @@ const homeFollowingRead=cache(async()=>{
 });
 async function HomeFollowing(){
  await connection();const rows=await homeFollowingRead(),cards=rows.slice(0,20),last=cards.at(-1);
- return <SocialFeed key={JSON.stringify(cards)} initial={cards} next={rows.length>20&&last?encodeFeedCursor({id:last.id,eaten_at:last.eaten_at}):null}/>;
+ return <SocialFeed showReactions key={JSON.stringify(cards)} initial={cards} next={rows.length>20&&last?encodeFeedCursor({id:last.id,eaten_at:last.eaten_at}):null}/>;
 }
 async function HomeDefaultFeed(){
  await connection();let rows;

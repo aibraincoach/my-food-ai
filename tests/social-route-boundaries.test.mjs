@@ -156,6 +156,7 @@ test('Meals to People and back searches the carried query once per mount without
    if(name==='next/navigation')return{useRouter:()=>({push(){}})};
    if(name==='@/lib/theme/tokens')return{tokens:{spacing:{'icon-small':16,grid:4}}};
    if(name==='@/lib/social/display-name')return require('../src/lib/social/display-name.ts');
+   if(name==='@/lib/social/follow-name')return require('../src/lib/social/follow-name.ts');
    if(name==='@/lib/social/visibility')return require('../src/lib/social/visibility.ts');
    if(name==='@/lib/auth/handle')return{HANDLE_MAX_LENGTH:80};if(name==='@/lib/posts/summary-line')return{summaryLine:()=> 'meal summary'};
    if(name==='@/i18n/format')return{formatDate:()=> 'date',formatEnergy:String,formatNutrient:String,formatPortion:String};

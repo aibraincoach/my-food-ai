@@ -1,4 +1,5 @@
 "use client";
+import MealReactions from '@/components/social/MealReactions';
 import {AudienceIcon} from '@/components/social/AudienceSheet';
 
 
@@ -83,7 +84,7 @@ function StatusLine({ post }: { post: FeedCardPost }) {
   </div>;
 }
 
-export default function PostCard({ post, showDate = false, upload, priority = false }: { publicReadOnly?:boolean; priority?: boolean; upload?:UploadState;post: FeedCardPost; analysis?: ReactNode; showDate?: boolean }) {
+export default function PostCard({ post, showDate = false, upload, priority = false, showReactions = false }: { showReactions?:boolean;publicReadOnly?:boolean; priority?: boolean; upload?:UploadState;post: FeedCardPost; analysis?: ReactNode; showDate?: boolean }) {
  const tn=useTranslations('nutrition'),ts=useTranslations('social'),tshare=useTranslations('post.share');
   const tf=useFailureMessages();
  const tc=useTranslations('capture'),t=useTranslations('post'),locale=useLocale() as Locale;
@@ -100,6 +101,15 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
   const hasDrink=isSheetDrink(record,drink);
   const media=cardMedia(post,drink,upload);
   const displayRecord = drink ? { ...record, dayHydration: { totalMl: drink.totalMl, drinksMl: drink.drinksMl, foodMl: drink.foodMl, caffeineMg: drink.dayCaffeineMg ?? drink.caffeineMg, ...(drink.dayCaffeineUnknown?{caffeineUnknown:true as const}:{}) } } : record;
+  const owner=post.follow_state==='self';
+  const showEngagement=post.status==='ready'&&(!upload||Boolean(upload.postId))&&((!shared&&owner)||showReactions)
+    && post.like_count!==undefined&&post.comment_count!==undefined;
+  const renderMedia=()=>{
+    if(media==='upload'&&upload)return <UploadMedia upload={upload} post={post as FeedPost} onIndexChange={setSlide} nutrition={<CaptionCard post={post} drink={drink}/>}/>;
+    if(media==='drink')return <Link href={href} aria-label={t('openDrinkDetails')} className="block"><CaptionCard post={post} drink={drink} /></Link>;
+    if(media==='photo')return <Carousel readOnly={shared} items={post.items} priority={priority} canAddNotEaten={!shared&&post.status==='ready'&&post.slides.some(s=>s.kind==='photo')} slides={post.slides} caption={post.caption} postId={post.id} href={href} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} onIndexChange={setSlide} nutrition={post.status === "ready" ? <CaptionCard post={post} drink={drink} /> : <div className="flex aspect-square items-center justify-center bg-card text-detail text-muted">{t('processing')}</div>} />;
+    return post.status === "ready" && post.items.length ? <Link href={href} aria-label={t('openMealDetails')} className="block"><CaptionCard post={post} drink={drink} /></Link> : null;
+  };
   return <article className="flex flex-col" data-post-id={post.id} data-post-status={post.status} data-upload-id={upload?.operationId}>
     <div className="flex min-h-[52px] items-center gap-[10px] px-inset">
       <Avatar handle={handle} publicUrl={shared?post.sharedAvatarUrl:undefined} userId={shared?undefined:author.userId} mediaId={author.avatarMediaId} sizePx={32} textClassName="text-avatar"/>
@@ -113,7 +123,9 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
         {label:t('delete'),muted:true,onSelect:()=>window.dispatchEvent(new CustomEvent('delete-post',{detail:{id:post.id,post}}))},
       ]}/>)}
     </div>
-    {media==='upload'&&upload?<UploadMedia upload={upload} post={post as FeedPost} onIndexChange={setSlide} nutrition={<CaptionCard post={post} drink={drink}/>}/>:media==='drink' ? <Link href={href} aria-label={t('openDrinkDetails')} className="block"><CaptionCard post={post} drink={drink} /></Link> : media==='photo' ? <Carousel readOnly={shared} items={post.items} priority={priority} canAddNotEaten={!shared&&post.status==='ready'&&post.slides.some(s=>s.kind==='photo')} slides={post.slides} caption={post.caption} postId={post.id} href={href} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} onIndexChange={setSlide} nutrition={post.status === "ready" ? <CaptionCard post={post} drink={drink} /> : <div className="flex aspect-square items-center justify-center bg-card text-detail text-muted">{t('processing')}</div>} /> : post.status === "ready" && post.items.length ? <Link href={href} aria-label={t('openMealDetails')} className="block"><CaptionCard post={post} drink={drink} /></Link> : null}
+    {showEngagement ? <MealReactions postId={post.id} owner={owner} signedIn
+      likes={post.like_count} comments={post.comment_count} liked={post.liked_by_me}
+      commentsHref={href+'#meal-comments'} media={renderMedia()}/> : renderMedia()}
     {!shared&&!(upload&&!upload.postId&&upload.state==='failed')&&<div inert={Boolean(upload&&!upload.postId)} className={upload&&!upload.postId?"pointer-events-none opacity-50":undefined}><PostActions post={post as FeedPost} postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} drink={hasDrink} saved={Boolean(record.saved_meal_id)} slides={hasDrink?1:post.slides?.length??1} index={slide}/></div>}
     <div className={`flex flex-col gap-1 px-inset ${upload&&!upload.postId&&upload.state==='failed'?'pt-3':'pt-[10px]'}`}>
       <PostCaption postId={post.id} handle={handle} caption={upload&&!upload.postId?upload.caption:post.caption}/>

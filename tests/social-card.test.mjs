@@ -80,3 +80,21 @@ test('followed profile renders the drawn three-column grid with shared links and
  const SocialFeed=require('../src/components/social/SocialFeed.tsx').default,html=renderComponent(SocialFeed,{initial:[card],next:null,authorHandle:'son_fixture',layout:'grid'});
  assert.ok(html.includes('data-shared-grid'));assert.ok(html.includes('grid-cols-3'));assert.ok(html.includes('/social/'+id));assert.ok(html.includes(photo));assert.ok(!html.includes('data-post-created'));assert.ok(!html.includes('data-desktop-post'));assert.ok(!html.includes('/posts/'+id));
 });
+
+test('Following cards show likes and comments directly after shared media',()=>{
+ const post=socialCardPost({...card,like_count:2,comment_count:1,liked_by_me:false,follow_state:'accepted'});
+ const html=renderComponent(PostCard,{post,showReactions:true});
+ assert.match(html,/aria-label="Like"/);
+ assert.ok(html.includes('/social/'+id+'#meal-comments'));
+ assert.ok(html.indexOf('aria-label="Like"')>html.indexOf(photo));
+ assert.doesNotMatch(render(post),/aria-label="Like"/,'other shared preview cards keep their existing surface');
+});
+
+test('an owner card shows both counts without offering a self-like action',()=>{
+ const own={...socialCardPost({...card,like_count:2,comment_count:1,liked_by_me:false,follow_state:'self'}),user_id:'14660000-0000-4000-8000-000000000001'};
+ delete own.sharedAvatarUrl;
+ const html=render(own);
+ assert.match(html,/2 likes/);
+ assert.ok(html.includes('/posts/'+id+'#meal-comments'));
+ assert.doesNotMatch(html,/aria-label="Like"/);
+});

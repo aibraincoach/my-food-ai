@@ -235,6 +235,7 @@ test('profile pages expose ready public meals and preserve accepted-follower vis
  insert into public.post_media(post_id,storage_path,kind) values
  ('${f.posts.everyone}','${f.owner}/${f.posts.everyone}/public.jpg','photo'),
  ('${held}','${f.owner}/${held}/held.jpg','photo');
+ update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64),decided_at=now() where post_id='${f.posts.everyone}';
  update public.posts set deleted_at=now() where id='${held}';`;
  for(const admission of [actor(f.stranger),actor(f.pending),"set local role anon;select set_config('request.jwt.claims','{}',true);"]){
   sql+=admission+check(`${ids(page())}=${expected(f.posts.everyone,older)}`,'Outside profile contents differ');
