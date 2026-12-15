@@ -1715,6 +1715,12 @@
     },
     "personTitle": "@{handle}",
     "notificationLabel": "{title} · {pending}",
+    "followName": {
+      "follow": "@{handle}をフォローする",
+      "following": "@{handle}をフォロー中",
+      "requested": "@{handle}にリクエスト済み",
+      "join": "登録してフォローする（@{handle}）"
+    },
     "joinToFollow": "登録してフォローする",
     "signIn": "ログイン",
     "followers": "フォロワー",
