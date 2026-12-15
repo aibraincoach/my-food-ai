@@ -45,7 +45,7 @@ function mount(status,saved=false,locale="en"){
    if(id==='next/navigation')return{useRouter:()=>({refresh(){}}),notFound:()=>{throw Error('not found')},redirect:()=>{throw Error('redirect')}};
    if(id==='next/server')return{connection:async()=>{}};
    if(id==='next/headers')return{cookies:async()=>({get:()=>({value:'UTC'})})};
-   if(id==='@/lib/supabase/server')return{createClient:async()=>({})};
+   if(id==='@/lib/supabase/server')return{createClient:async()=>({auth:{getUser:async()=>({data:{user:{id:'owner',is_anonymous:false}}})}})};
    if(id==='@/lib/auth/verified-user')return{verifiedUserId:async()=>'owner'};
    if(id==='@/lib/posts/items')return{getPostDetailCore:async()=>detail,getPostDetailSecondary:async()=>detail,isUuid:()=>true};
    if(id==='@/lib/posts/timeline')return{readPostComments:async()=>[]};
