@@ -35,8 +35,8 @@ for(const mode of ['lost','wrong'])test(`${mode} save outcome locks stale handle
  const f=fixture({start:'only_me',mode});await f.open();await f.choose('everyone');const stale=f.button('makePublic').props.onClick;await stale();await f.flush();assert.equal(f.sheet().props.disabled,true);assert.equal(f.sheet().props.value,'only_me');await stale();await f.choose('followers');assert.equal(f.updates.length,1);f.sheet().props.onClose();await f.flush();await f.open();assert.equal(f.sheet().props.value,'everyone');assert.equal(f.sheet().props.disabled,false);assert.deepEqual(f.calls,['GET','PATCH','GET']);
 });
 test('owner-only non-ready editor is mounted in the real detail and ready share remains gated',()=>{
- const detail=readFileSync(new URL('../src/components/PostDetail.tsx',import.meta.url),'utf8');assert.match(detail,/detail.post.user_id===userId&&detail.post.status!=='ready'&&<MealVisibilityControl/);
- const header=readFileSync(new URL('../src/components/PostDetailHeader.tsx',import.meta.url),'utf8');assert.match(header,/owner&&\(post\?\.status\?\?status\)==='ready'&&<MealShare owner/);
+ const detail=readFileSync(new URL('../src/components/PostDetail.tsx',import.meta.url),'utf8');assert.match(detail,/owner&&\(detail.post.status!=='ready'\|\|detail.post.visibility!=='everyone'\)&&<MealVisibilityControl/);
+ const header=readFileSync(new URL('../src/components/PostDetailHeader.tsx',import.meta.url),'utf8');assert.match(header,/owner&&\(post\?\.status\?\?status\)==='ready'&&post\?\.visibility==='everyone'&&post.share_code&&<MealShare/);
 });
 
 function renderedNodes(node){if(Array.isArray(node))return node.flatMap(renderedNodes);if(!node||typeof node!=='object')return[];if(node.type==='AudienceSheet'&&!node.props.open)return[];return[node,...renderedNodes(node.props?.children)];}
