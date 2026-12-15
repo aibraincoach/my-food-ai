@@ -15,22 +15,32 @@ import {createClient} from '@/lib/supabase/server';
 import {verifiedUserId} from '@/lib/auth/verified-user';
 import {getPostDetailCore,getPostDetailSecondary,isUuid} from '@/lib/posts/items';
 import OutlineOverlay from '@/components/OutlineOverlay';
+import MealReplies from '@/components/social/MealReplies';
 import PostActions from '@/components/PostActions';
 import Thread from '@/components/Thread';
 import PostDetailHeader from '@/components/PostDetailHeader';
 import MealVisibilityControl from '@/components/social/MealVisibilityControl';
 import type {PostPresentation} from '@/lib/posts/summary-line';
 export default async function PostDetail({id,desktopModal=false}:{id:string;desktopModal?:boolean}) {
- await connection();const supabase=await createClient(abortSignals.timeout(8000));const userId=await verifiedUserId()??(await supabase.auth.getUser()).data.user?.id;if(!userId)redirect('/welcome');
+ await connection();const supabase=await createClient(abortSignals.timeout(8000));
+ const verifiedId=await verifiedUserId();
+ const user=verifiedId?null:(await supabase.auth.getUser()).data.user;
+ const userId=verifiedId??user?.id;if(!userId)redirect('/welcome');
  if(!isUuid(id))notFound();
  const cookieZone=(await cookies()).get("time-zone")?.value;const zone=validZone(cookieZone);
- const [detail,comments]=await Promise.all([getPostDetailCore(supabase,id,zone,userId),readPostComments(supabase,id).catch(()=>null)]);if(!detail){if((await headers()).get('rsc')==='1')redirect('/');notFound();}const card=detail.card;
+ const detail=await getPostDetailCore(supabase,id,zone,userId);if(!detail){if((await headers()).get('rsc')==='1')redirect('/');notFound();}const card=detail.card;
+ const owner=detail.post.user_id===userId;
+ const secondary=getPostDetailSecondary(supabase,detail,zone,undefined,userId);
+ const [comments,replyViewer]=await Promise.all([
+  owner?readPostComments(supabase,id).catch(()=>null):null,
+  detail.post.status==='ready'?user??supabase.auth.getUser().then(result=>result.data.user):null,
+ ]);
  const row=card as PostPresentation|null;
  // A failed meal's foods and nutrition are incomplete or absent, so it offers no scaling.
  const showServings=detail.post.analysis_initialized_at!=null&&detail.post.status!=='failed';
  const header=<PostDetailHeader owner={detail.post.user_id===userId} post={card??undefined} readOnly={true} status={detail.post.status} postId={id} caption={detail.post.caption} eatenAt={detail.post.eaten_at} gtin={row?.gtin} saved={Boolean(row?.saved_meal_id)} servings={Number(detail.post.servings)} showServings={showServings}/>;
- const thread=<Thread initialComments={comments??[]} commentsError={comments===null} status={detail.post.status} initialized={detail.post.analysis_initialized_at!=null} failReason={detail.post.fail_reason??null} fingerprint={card?.analysisFingerprint??null} desktopActions={desktopModal?<PostActions detail status={detail.post.status} postId={id} modelCommentId={card?.modelCommentId??null} fingerprint={card?.analysisFingerprint??null} drink={true} saved={Boolean(row?.saved_meal_id)}/>:undefined} sourcePostId={detail.post.source_post_id} key={`thread:${id}`} postId={id} readOnly={true}/>;
- const token=randomUUID(),secondary=getPostDetailSecondary(supabase,detail,zone,undefined,userId);
+ const thread=<Thread initialComments={comments??[]} commentsError={comments===null} status={detail.post.status} initialized={detail.post.analysis_initialized_at!=null} failReason={detail.post.fail_reason??null} fingerprint={card?.analysisFingerprint??null} desktopActions={desktopModal&&owner?<PostActions detail status={detail.post.status} postId={id} modelCommentId={card?.modelCommentId??null} fingerprint={card?.analysisFingerprint??null} drink={true} saved={Boolean(row?.saved_meal_id)}/>:undefined} sourcePostId={detail.post.source_post_id} key={`thread:${id}`} postId={id} readOnly={true}/>;
+ const token=randomUUID();
  return <DetailRefreshOwner key={id} postId={id} snapshot={detailReadinessSnapshot(detail.post as unknown as Record<string,unknown>)} desktopModal={desktopModal}><DetailSecondaryProvider key={id} token={token}><div data-post-detail={id}>
   <span hidden data-post-detail-ready={id}/>
   <LocalTimeZone zone={zone} explicit={Boolean(cookieZone)}/>
@@ -38,10 +48,11 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
   {detail.post.user_id===userId&&detail.post.status!=='ready'&&<MealVisibilityControl key={`visibility:${id}`} postId={id} visibility={detail.post.visibility}/>}
   {card?.shared_by_link&&<SharedLinkNotice/>}
   <DetailSecondaryStatus/>
-  <OutlineOverlay desktopModal={desktopModal} desktopHeader={header} desktopThread={thread} slides={detail.slides} key={`overlay:${id}`} initialized={detail.post.analysis_initialized_at!=null} readOnly={true} postId={id} caption={detail.post.caption} eatenAt={detail.post.eaten_at} status={detail.post.status} photo={detail.photo} items={detail.items} cardData={detail.cardData} initialDrink={null} modelCommentId={card?.modelCommentId??null} fingerprint={card?.analysisFingerprint??null} saved={Boolean(row?.saved_meal_id)}>
+  <OutlineOverlay desktopModal={desktopModal} desktopHeader={header} desktopThread={owner?thread:undefined} slides={detail.slides} key={`overlay:${id}`} initialized={detail.post.analysis_initialized_at!=null} readOnly={true} postId={id} caption={detail.post.caption} eatenAt={detail.post.eaten_at} status={detail.post.status} photo={detail.photo} items={detail.items} cardData={detail.cardData} initialDrink={null} modelCommentId={card?.modelCommentId??null} fingerprint={card?.analysisFingerprint??null} saved={Boolean(row?.saved_meal_id)}>
    <DetailAttribution identification={detail.identification}/>
   </OutlineOverlay>
-  {!desktopModal&&thread}
+  {owner&&!desktopModal&&thread}
+  {replyViewer?.id===userId&&!replyViewer.is_anonymous&&<MealReplies postId={id} signedIn/>}
  </div><Suspense fallback={null}><SecondaryStream token={token} value={secondary}/></Suspense></DetailSecondaryProvider></DetailRefreshOwner>;
 }
 

@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readPublicFeed,readFollowSuggestions,parsePublicCursor} from '../src/lib/social/public-feed.ts';
+import {readDiscoverMeals} from '../src/lib/social/discover.ts';
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const descriptor=n=>({id:id(n),eaten_at:'2026-12-09T12:00:00Z',has_more:false});
 const card=n=>({id:id(n),share_code:'AbCd2345',visibility:'everyone',handle:'public',avatar_url:null,eaten_at:'2026-12-09T12:00:00Z',caption:'Meal',photos:[{url:'/p/photo_v2_1080.webp',width:10,height:10,not_eaten:false}],items:[]});
@@ -12,20 +13,23 @@ test('follow suggestions retain only the approved descriptor, never internal acc
 
 test('suggestion transport permits bounded six-row overfetch and refuses a seventh',async()=>{const rows=Array.from({length:6},(_,i)=>({handle:'person'+i,avatar_url:null,photo:card(i+1).photos[0],last_eaten_at:'2026-12-09T12:00:00Z'}));assert.equal((await readFollowSuggestions({rpc:async()=>({data:rows})})).length,6);await assert.rejects(readFollowSuggestions({rpc:async()=>({data:[...rows,rows[0]]})}));});
 
-test('signed-in Discover uses the shared ID and public card readers with batched engagement', async () => {
+test('Discover selects chronological IDs, projects public cards and enriches engagement', async () => {
   const calls=[];
-  const page=await readPublicFeed({rpc:async(name,args)=>{
+  const page=await readDiscoverMeals({rpc:async(name,args)=>{
     calls.push({name,args});
-    if(name==='public_meal_ids')return {data:[descriptor(2)]};
+    if(name==='discover_meal_ids')return {data:[{...descriptor(2),follow_state:'accepted'}]};
     if(name==='read_public_meals')return {data:[card(2)]};
     return {data:[{post_id:id(2),like_count:4,comment_count:3,liked_by_me:true,follow_state:'accepted'}]};
-  }},null,'discover');
-  assert.equal(calls[0].args.p_discover,true);
-  assert.deepEqual(calls[2].args.p_post_ids,[id(2)]);
-  assert.equal(page.cards[0].like_count,4);
-  assert.equal(page.cards[0].comment_count,3);
-  assert.equal(page.cards[0].liked_by_me,true);
-  assert.equal(page.cards[0].follow_state,'accepted');
+  }},null);
+  assert.deepEqual(calls,[
+    {name:'discover_meal_ids',args:{p_before_eaten:null,p_before_id:null,p_limit:12}},
+    {name:'read_public_meals',args:{p_ids:[id(2)]}},
+    {name:'read_meal_engagement',args:{p_post_ids:[id(2)]}},
+  ]);
+  assert.equal(page.items[0].like_count,4);
+  assert.equal(page.items[0].comment_count,3);
+  assert.equal(page.items[0].liked_by_me,true);
+  assert.equal(page.items[0].follow_state,'accepted');
 });
 
 test('signed-out front page keeps the four-argument ranking call and gets public counts', async () => {

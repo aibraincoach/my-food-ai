@@ -1,7 +1,7 @@
 import type { SVGProps } from 'react';
 import { tokens } from '@/lib/theme/tokens';
 
-export type IconName = 'settings' | 'home' | 'search' | 'plus' | 'days' | 'profile' | 'close' | 'back' | 'chevron-down' | 'camera' | 'thumb' | 'mic' | 'flip' | 'entry-camera' | 'entry-text' | 'entry-drink' | 'entry-coffee' | 'thumb-up' | 'thumb-down' | 'comment' | 'log-again' | 'bookmark' | 'chevron-right' | 'clock' | 'photo-add' | 'pin' | 'person-plus' | 'check';
+export type IconName = 'settings' | 'home' | 'search' | 'compass' | 'heart' | 'arrow-up' | 'plus' | 'days' | 'profile' | 'close' | 'back' | 'chevron-down' | 'camera' | 'thumb' | 'mic' | 'flip' | 'entry-camera' | 'entry-text' | 'entry-drink' | 'entry-coffee' | 'thumb-up' | 'thumb-down' | 'comment' | 'log-again' | 'bookmark' | 'chevron-right' | 'clock' | 'photo-add' | 'pin' | 'person-plus' | 'check';
 type Props = SVGProps<SVGSVGElement> & { name: IconName; active?: boolean; down?: boolean; size?: number; label?: string };
 
 export function Icon({ name, active = false, down = false, size, label, style, ...props }: Props) {
@@ -27,6 +27,9 @@ export function Icon({ name, active = false, down = false, size, label, style, .
     'entry-drink': <path d="M6 3h12l-1.5 17h-9z M7 9h10" />,
     'entry-coffee': <path d="M4 8h12v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z M16 10h2a2 2 0 0 1 0 4h-2 M7 4v2M10 3v3" />,
     home: <path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z" fill={active ? 'currentColor' : 'none'} />,
+    compass: <><circle cx="12" cy="12" r="9"/><path d="m16 8-2 6-6 2 2-6z" fill={active ? 'currentColor' : 'none'}/></>,
+    'arrow-up': <path d="M12 20V4m-6 6 6-6 6 6"/>,
+    heart: <path d="M12 20 4.5 12.8a4.5 4.5 0 0 1 6.4-6.4L12 7.5l1.1-1.1a4.5 4.5 0 0 1 6.4 6.4z" fill={active ? 'currentColor' : 'none'}/>,
     search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
     plus: <path d="M12 5v14M5 12h14" />,
     days: <><rect x="3" y="5" width="18" height="16" rx="2" fill={active ? 'currentColor' : 'none'} /><path d="M3 10h18M8 3v4M16 3v4" stroke={active ? tokens.colors.surface : 'currentColor'} /></>,

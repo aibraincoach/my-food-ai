@@ -1,0 +1,84 @@
+'use client';
+
+import Link from 'next/link';
+import {useRef, useState} from 'react';
+import {useTranslations} from 'next-intl';
+import {Icon} from '@/components/ui/Icon';
+import {Sheet} from '@/components/ui/Sheet';
+import {abortSignals} from '@/lib/cancellation';
+import {withSharedReturn} from '@/lib/auth/shared-return';
+
+type Props = {
+  postId: string;
+  likes?: number;
+  comments?: number;
+  liked?: boolean;
+  signedIn: boolean;
+  onJoin?: () => void;
+};
+
+export default function MealReactions({postId, likes = 0, comments = 0, liked = false, signedIn, onJoin}: Props) {
+  const t = useTranslations('discover');
+  const [current, setCurrent] = useState({liked, count: likes});
+  const [error, setError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [joinOpen, setJoinOpen] = useState(false);
+  const inflight = useRef(false);
+
+  function join() {
+    if (onJoin) onJoin();
+    else setJoinOpen(true);
+  }
+
+  async function like() {
+    if (!signedIn) return join();
+    if (inflight.current) return;
+    inflight.current = true;
+    setBusy(true);
+    setError(false);
+    try {
+      const response = await fetch('/api/social/'+postId+'/like', {
+        method: current.liked ? 'DELETE' : 'PUT',
+        signal: abortSignals.timeout(8000),
+      });
+      if (!response.ok) throw Error();
+      const result = await response.json();
+      if (typeof result.liked !== 'boolean') throw Error();
+      setCurrent(previous => ({
+        liked: result.liked,
+        count: Math.max(0, previous.count + Number(result.liked) - Number(previous.liked)),
+      }));
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+      inflight.current = false;
+    }
+  }
+
+  const returnTo='/social/'+postId;
+  const countLabel=t('commentCount',{count:comments});
+  const count=<><Icon name="comment" size={21}/><span>{comments}</span></>;
+  const controlClass="flex min-h-11 items-center gap-1.5";
+  return <>
+    <div className="flex min-h-11 items-center gap-5 text-[15px]">
+      <button type="button" onClick={()=>void like()} disabled={busy}
+        aria-label={current.liked ? t('liked') : t('like')} aria-pressed={signedIn?current.liked:undefined}
+        className={controlClass+(current.liked ? ' text-accent' : '')}>
+        <Icon name="heart" active={current.liked} size={22}/><span>{current.count}</span>
+      </button>
+      {signedIn
+        ? <Link href={returnTo+'#meal-comments'} aria-label={countLabel} className={controlClass}>{count}</Link>
+        : <button type="button" onClick={join} aria-label={countLabel} className={controlClass}>{count}</button>}
+    </div>
+    {error && <p role="alert" className="pb-1 text-[13px] text-muted">{t('likeFailed')}</p>}
+    {!signedIn&&!onJoin&&<Sheet open={joinOpen} label={t('joinToComment')} onClose={()=>setJoinOpen(false)} modal>
+      <h2 className="text-sheet-head">{t('joinToComment')}</h2>
+      <p className="text-detail text-muted">{t('joinToCommentBody')}</p>
+      <Link className="flex min-h-tap items-center justify-center rounded-field bg-text font-semibold text-surface"
+        href={withSharedReturn('/sign-up',returnTo)}>{t('joinToCommentCreate')}</Link>
+      <Link className="flex min-h-tap items-center justify-center font-semibold"
+        href={withSharedReturn('/sign-in',returnTo)}>{t('joinToCommentSignIn')}</Link>
+    </Sheet>}
+  </>;
+}

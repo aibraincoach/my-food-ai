@@ -137,3 +137,9 @@ html[data-effects] nav[data-pill] {
 
 /* Keep the failed meal frame occupied until its thread can show the single failure and retry. */
 [data-post-detail]:has([data-thread-loaded="true"]) [data-failed-photo-placeholder] { display: none; }
+
+@media (max-width: 1023px) {
+  body:has([data-discover-search] input:focus) [data-pill] {
+    visibility: hidden;
+  }
+}
