@@ -65,6 +65,5 @@ actual state rather than bypassing it.
 The runner reads PPLX_BIDI_WS for its WebSocket connection. Run
 node tools/pplx-review.mjs --help for single and batch syntax. Batch mode
 accepts exactly N PR URLs after --tabs N, then --out and a directory.
-It selects Gemini 4 Neon when offered, or Gemini 4 Hydrogen if Neon is
-unavailable. The reviewer owns periodic Perplexity checks while
-[AGY is the binding route](../REVIEW_POLICY.md).
+The picker, request and answer must each identify Gemini 4 Hydrogen.
+[AGY is currently the binding review route](../REVIEW_POLICY.md).

@@ -15,7 +15,7 @@
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { assertMemory } from "./mem-guard.mjs";
-import { geminiReceiptMatchesHead, sameGeminiModel } from "./pplx-model.mjs";
+import { geminiReceiptMatchesHead, PPLX_REVIEW_MODEL, sameGeminiModel } from "./pplx-model.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -353,25 +353,21 @@ async function ensureModel(tab) {
   // button that names no model. The runner needs a named picker before submission.
   const modelLabel = () =>
     evalScript(tab.context, `(() => { const b = ${MODEL_BUTTON}; if (!b) return ''; const named = (s) => (s && !/^(model|models|choose a model|select a model|select model)$/i.test(s.trim())) ? s.trim() : ''; return named(b.getAttribute('aria-label') || '') || named(((b.innerText || '').trim().split('\\n')[0]) || '') || 'generic'; })()`);
-  const preferred = "Gemini 4 Neon";
-  const fallback = "Gemini 4 Hydrogen";
   let label = await modelLabel();
   for (let wait = 0; !label && wait < 8; wait++) {
     await new Promise((r) => setTimeout(r, 500));
     label = await modelLabel();
   }
-  if (label !== preferred) {
+  if (label !== PPLX_REVIEW_MODEL) {
     const opened = await pointerClick(tab.context, MODEL_BUTTON);
     await new Promise((r) => setTimeout(r, 1500));
-    const itemByLabel = (name) => `[...document.querySelectorAll('[role="menuitemradio"]')].find((e) =>
-      (e.innerText || '').trim().split('\\n')[0] === ${JSON.stringify(name)} &&
+    const modelItem = `[...document.querySelectorAll('[role="menuitemradio"]')].find((e) =>
+      (e.innerText || '').trim().split('\\n')[0] === ${JSON.stringify(PPLX_REVIEW_MODEL)} &&
       e.getBoundingClientRect().width > 0 && e.getAttribute('aria-disabled') !== 'true')`;
-    const available = (name) => evalScript(tab.context, `Boolean(${itemByLabel(name)})`);
-    const selected = (opened && await available(preferred)) ? preferred : fallback;
-    const picked = opened && await pointerClick(tab.context, itemByLabel(selected));
+    const picked = opened && await pointerClick(tab.context, modelItem);
     await new Promise((r) => setTimeout(r, 1500));
     label = await modelLabel();
-    if (!picked || label !== selected) {
+    if (!picked || label !== PPLX_REVIEW_MODEL) {
       return { ok: false, code: 5, message: "GEMINI MODEL NOT SELECTED" };
     }
   }

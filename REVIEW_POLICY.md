@@ -5,13 +5,13 @@ verified findings before merging.
 
 On Dec 15, RT temporarily directed the team to use [AGY](docs/agy-review-procedure.md)
 on a local checkout of the exact head after Perplexity returned Sonnet despite a
-Gemini selection. Use Gemini 4 Neon XHigh in AGY. The reviewer periodically
-checks whether Perplexity has resumed answering with Gemini.
+Gemini selection. The native AGY reviewer uses Gemini 4 Hydrogen Medium.
+Route review requests to gemini-reviewer@myfoodai.
 Internal order: RT-AGY-REVIEW-ROUTE-2026-12-15.md.
 
 The standing [Perplexity route](docs/pplx-review-procedure.md) uses server
 Firefox over WebDriver BiDi. Its receipt requires the picker, request and answer
-to identify the same Gemini model. The source head must stay current through
+to identify Gemini 4 Hydrogen. The source head must stay current through
 receipt posting.
 
 [Receipt and finding triage](docs/review.md) describes the retained mechanics:

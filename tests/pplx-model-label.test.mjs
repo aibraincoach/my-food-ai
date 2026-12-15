@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {sameGeminiModel} from '../tools/pplx-model.mjs';
+import {PPLX_REVIEW_MODEL,sameGeminiModel} from '../tools/pplx-model.mjs';
 
 const source=readFileSync(new URL('../tools/pplx-review.mjs',import.meta.url),'utf8');
 const MODEL_BUTTON=source.match(/const MODEL_BUTTON = `(.*)`;/)[1];
@@ -27,18 +27,18 @@ test('a picker that names no model is "generic", and a missing picker is empty',
 });
 
 const picker = source.slice(source.indexOf('async function ensureModel('), source.indexOf('async function typePrompt('));
-const ensureModel = new Function('evalScript', 'pointerClick', 'setTimeout', picker + '\nreturn ensureModel;');
+const ensureModel = new Function('evalScript', 'pointerClick', 'setTimeout', 'PPLX_REVIEW_MODEL', picker + '\nreturn ensureModel;');
 
 test('the runner selects a named Gemini when the current picker is generic or unsupported', async () => {
- for (const [initial, neonOffered, expected] of [
-  ['generic', true, 'Gemini 4 Neon'],
-  ['Sonnet 5.5', false, 'Gemini 4 Hydrogen'],
-  ['generic', false, undefined],
+ for (const [initial, expected] of [
+  ['generic', PPLX_REVIEW_MODEL],
+  ['Sonnet 5.5', PPLX_REVIEW_MODEL],
+  ['Gemini 4 Neon', PPLX_REVIEW_MODEL],
+  ['generic', undefined],
  ]) {
   let current = initial;
   const tab = {context:'fixture'};
   const run = ensureModel(async (_context, expression) => {
-   if (expression.startsWith('Boolean(')) return neonOffered;
    if (expression.includes('const b =')) return current;
    return '';
   }, async (_context, expression) => {
@@ -48,7 +48,7 @@ test('the runner selects a named Gemini when the current picker is generic or un
     current = expected;
    }
    return true;
-  }, (runCallback) => runCallback());
+  }, (runCallback) => runCallback(), PPLX_REVIEW_MODEL);
   const result = await run(tab);
   assert.equal(result.ok, Boolean(expected));
   assert.equal(tab.modelLabel, expected);

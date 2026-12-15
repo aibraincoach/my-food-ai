@@ -1,13 +1,10 @@
-const modelAliases = new Map([
-  ["gemini 4 neon", "geminineon"],
-  ["geminineon", "geminineon"],
-  ["gemini 4 hydrogen", "gemini4hydrogen"],
-  ["gemini4hydrogen", "gemini4hydrogen"],
-]);
+export const PPLX_REVIEW_MODEL = "Gemini 4 Hydrogen";
+
+const hydrogenLabels = new Set([PPLX_REVIEW_MODEL.toLowerCase(), "gemini4hydrogen"]);
 
 export function sameGeminiModel(left, right) {
-  const model = modelAliases.get(String(left ?? "").trim().toLowerCase());
-  return model !== undefined && model === modelAliases.get(String(right ?? "").trim().toLowerCase());
+  return hydrogenLabels.has(String(left ?? "").trim().toLowerCase()) &&
+    hydrogenLabels.has(String(right ?? "").trim().toLowerCase());
 }
 
 export function geminiReceiptMatchesHead(body, head) {

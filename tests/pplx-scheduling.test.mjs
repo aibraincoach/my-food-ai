@@ -74,7 +74,7 @@ async function parallelFixture({pressureAt=Infinity,failure,reuse=false,rejectCl
  const urls=['https://github.com/example/repo/pull/1','https://github.com/example/repo/pull/2','https://github.com/example/repo/pull/3'].slice(0,count);
  if(failure==='url')urls[1]='invalid-url';
  const events=[],captures=[],claims=[],lookups=[],submissions=[],receipts=[],reused=[],exits=[],owned=new Set(),checks=new Map();let samples=0,nextContext=0,rejectedContext;const retainedAtShutdown=[],errors=[];
- const originalReceipt={body:'Head at submission: '+'b'.repeat(40)+'\nModel proof: model_preference = geminineon\nAnswer model: Gemini 4 Neon\nOriginal full receipt',url:'https://github.com/example/repo/pull/2#issuecomment-original'};
+ const originalReceipt={body:'Head at submission: '+'b'.repeat(40)+'\nModel proof: model_preference = gemini4hydrogen\nAnswer model: Gemini 4 Hydrogen\nOriginal full receipt',url:'https://github.com/example/repo/pull/2#issuecomment-original'};
  const state=source.slice(source.indexOf('function makeTabState('),source.indexOf('\nfunction submissionExpired('));
  const close=source.slice(source.indexOf('async function closeTabContext('),source.indexOf('\nasync function endSession('));
  class ReviewPreflightError extends Error{constructor(message,exitCode=2){super(message);this.exitCode=exitCode;}}
@@ -99,7 +99,7 @@ async function parallelFixture({pressureAt=Infinity,failure,reuse=false,rejectCl
   async pollAnswer(tab){
    if(receiptError&&tab.prUrl===urls[1])await new Promise(resolve=>setImmediate(resolve));
    assert.ok(owned.has(tab.context),'answer must finish before its tab closes');
-   return {ok:true,header:'Head at submission: '+tab.headAt+'\nModel proof: model_preference = geminineon',text:'offline answer'};
+   return {ok:true,header:'Head at submission: '+tab.headAt+'\nModel proof: model_preference = gemini4hydrogen',text:'offline answer'};
   },
   postReceipt(tab,header,text){
    if(receiptError&&tab.prUrl===urls[0])throw new ReviewPreflightError('receipt head or model changed',receiptError);
@@ -141,7 +141,7 @@ for(const receiptError of [6,4])test('receipt failure '+receiptError+' is isolat
  assert.ok(siblingPost>=0&&siblingClose>siblingPost);
  const [,header,text]=result.captures.findLast(([path])=>path.endsWith('1-'+'a'.repeat(40)+'.md'));
  assert.match(header,/Head at submission: a{40}/);
- assert.match(header,/model_preference = geminineon/);
+ assert.match(header,/model_preference = gemini4hydrogen/);
  assert.match(header,/receipt head or model changed/);
  assert.equal(text,'offline answer');
 });
@@ -149,7 +149,7 @@ for(const receiptError of [6,4])test('receipt failure '+receiptError+' is isolat
 test('later pressure preserves reused receipt identity and exact original head/model provenance',async()=>{
  const result=await parallelFixture({pressureAt:2,reuse:true});
  assert.equal(result.reused.length,1);assert.equal(result.reused[0].receipt,result.originalReceipt);
- assert.equal(result.reused[0].head,'b'.repeat(40));assert.ok(result.reused[0].receipt.body.includes('Gemini 4 Neon'));
+ assert.equal(result.reused[0].head,'b'.repeat(40));assert.ok(result.reused[0].receipt.body.includes('Gemini 4 Hydrogen'));
  assert.deepEqual(result.submissions.map(x=>x.url),[result.urls[0],result.urls[2]]);assert.equal(result.claims.length,3);assert.deepEqual(result.exits,[0]);
 });
 

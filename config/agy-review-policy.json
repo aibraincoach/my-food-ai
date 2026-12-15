@@ -2,8 +2,8 @@
   "schema_version": 1,
   "repository": "aibraincoach/my-food-ai",
   "retired_through": [],
-  "effort": "xhigh",
+  "effort": "medium",
   "packet_limit_bytes": 150000,
   "timeout_seconds": 2700,
-  "preferred_models": ["gemini-4-neon-xhigh"]
+  "preferred_models": ["gemini-4-hydrogen-medium"]
 }
