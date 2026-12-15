@@ -88,27 +88,14 @@ test('bell rows belong only to the meal owner and group likes without self activ
   +check(`not exists(select 1 from public.read_meal_activity() where reply_body='Archive 139')`,'Bell did not prefer newer rows'));
 });
 
-test('Discover filters own and follower-only posts before public pagination',()=>{
- const {owner,follower,posts,sql}=mealFixture(),own=randomUUID();
- run(sql+`insert into public.posts(id,user_id,status,visibility)values('${own}','${follower}','ready','everyone');
-   insert into public.post_media(post_id,storage_path,kind)values
-    ('${posts.everyone}','${owner}/${posts.everyone}/photo.jpg','photo'),
-    ('${posts.followers}','${owner}/${posts.followers}/photo.jpg','photo'),
-    ('${own}','${follower}/${own}/photo.jpg','photo');
-   update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64),decided_at=now()
-   where post_id in ('${posts.everyone}','${posts.followers}','${own}');`
-  +actor(follower)
-  +check(`(select array_agg(id) from public.public_meal_ids(null,null,12,null,true))=array['${posts.everyone}'::uuid]`,'Discover included own or follower-only meal')
-  +'reset role;'+anon+denied('public.public_meal_ids(null,null,12,null,true)'));
-});
-
-test('the signed-out front page still selects and projects public meals after the Discover overload',()=>{
+test('the signed-out front page still selects and projects public meals after the Discover overload is retired',()=>{
  const {owner,follower,posts,sql}=mealFixture();
  run(sql+`insert into public.post_media(post_id,storage_path,kind)values
     ('${posts.everyone}','${owner}/${posts.everyone}/photo.jpg','photo'),
     ('${posts.followers}','${owner}/${posts.followers}/photo.jpg','photo');
    update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64),decided_at=now()
    where post_id in ('${posts.everyone}','${posts.followers}');`
+  +check("to_regprocedure('public.public_meal_ids(timestamptz,uuid,integer,uuid[],boolean)') is null",'Legacy Discover overload still exists')
   +actor(follower)+`select public.set_meal_like('${posts.everyone}',true);`
   +'reset role;'+anon
   +check(`exists(select 1 from public.public_meal_ids(null,null,12,null) where id='${posts.everyone}')`,'Signed-out public ranking omitted the public meal')
