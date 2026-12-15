@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {useRef, useState} from 'react';
 import {useTranslations} from 'next-intl';
 import {Icon} from '@/components/ui/Icon';
+import {Sheet} from '@/components/ui/Sheet';
 import {abortSignals} from '@/lib/cancellation';
 import {withSharedReturn} from '@/lib/auth/shared-return';
 
@@ -21,10 +22,16 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
   const [current, setCurrent] = useState({liked, count: likes});
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [joinOpen, setJoinOpen] = useState(false);
   const inflight = useRef(false);
 
+  function join() {
+    if (onJoin) onJoin();
+    else setJoinOpen(true);
+  }
+
   async function like() {
-    if (!signedIn) return onJoin?.();
+    if (!signedIn) return join();
     if (inflight.current) return;
     inflight.current = true;
     setBusy(true);
@@ -49,23 +56,29 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
     }
   }
 
+  const returnTo='/social/'+postId;
+  const countLabel=t('commentCount',{count:comments});
+  const count=<><Icon name="comment" size={21}/><span>{comments}</span></>;
+  const controlClass="flex min-h-11 items-center gap-1.5";
   return <>
     <div className="flex min-h-11 items-center gap-5 text-[15px]">
-      {!signedIn&&!onJoin
-        ? <Link href={withSharedReturn('/sign-up','/social/'+postId)} aria-label={t('joinToComment')}
-            className="flex min-h-11 items-center gap-1.5">
-            <Icon name="heart" size={22}/><span>{current.count}</span>
-          </Link>
-        : <button type="button" onClick={()=>void like()} disabled={busy}
-            aria-label={current.liked ? t('liked') : t('like')} aria-pressed={current.liked}
-            className={'flex min-h-11 items-center gap-1.5 '+(current.liked ? 'text-accent' : '')}>
-            <Icon name="heart" active={current.liked} size={22}/><span>{current.count}</span>
-          </button>}
-      <Link href={'/social/'+postId+'#meal-comments'} aria-label={t('commentCount',{count:comments})}
-        className="flex min-h-11 items-center gap-1.5">
-        <Icon name="comment" size={21}/><span>{comments}</span>
-      </Link>
+      <button type="button" onClick={()=>void like()} disabled={busy}
+        aria-label={current.liked ? t('liked') : t('like')} aria-pressed={signedIn?current.liked:undefined}
+        className={controlClass+(current.liked ? ' text-accent' : '')}>
+        <Icon name="heart" active={current.liked} size={22}/><span>{current.count}</span>
+      </button>
+      {signedIn||onJoin
+        ? <Link href={returnTo+'#meal-comments'} aria-label={countLabel} className={controlClass}>{count}</Link>
+        : <button type="button" onClick={join} aria-label={countLabel} className={controlClass}>{count}</button>}
     </div>
     {error && <p role="alert" className="pb-1 text-[13px] text-muted">{t('likeFailed')}</p>}
+    {!signedIn&&!onJoin&&<Sheet open={joinOpen} label={t('joinToComment')} onClose={()=>setJoinOpen(false)} modal>
+      <h2 className="text-sheet-head">{t('joinToComment')}</h2>
+      <p className="text-detail text-muted">{t('joinToCommentBody')}</p>
+      <Link className="flex min-h-tap items-center justify-center rounded-field bg-text font-semibold text-surface"
+        href={withSharedReturn('/sign-up',returnTo)}>{t('joinToCommentCreate')}</Link>
+      <Link className="flex min-h-tap items-center justify-center font-semibold"
+        href={withSharedReturn('/sign-in',returnTo)}>{t('joinToCommentSignIn')}</Link>
+    </Sheet>}
   </>;
 }

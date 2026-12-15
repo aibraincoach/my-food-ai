@@ -5,7 +5,6 @@ import {useRouter} from 'next/navigation';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {useTranslations} from 'next-intl';
 import {Sheet} from '@/components/ui/Sheet';
-import {withSharedReturn} from '@/lib/auth/shared-return';
 import {abortSignals} from '@/lib/cancellation';
 import Avatar from '@/components/Avatar';
 import {Icon} from '@/components/ui/Icon';
@@ -109,34 +108,32 @@ export default function MealReplies({postId, signedIn}: {postId: string; signedI
     }
   }
 
+  if(!signedIn)return null;
   return <section id="meal-comments" aria-label={t('comments')} className="space-y-3 border-t border-hairline px-screen-x py-4">
     <h2 className="text-[17px] font-semibold">{t('comments')}</h2>
-    {!signedIn?<Link className="inline-flex min-h-tap items-center rounded-field bg-text px-4 font-semibold text-surface"
-      href={withSharedReturn('/sign-up','/social/'+postId)}>{t('joinToComment')}</Link>:<>
-      {loading&&<p role="status" className="text-[13px] text-muted">{t('loading')}</p>}
-      {loadFailed&&<div role="alert" className="flex flex-wrap items-center gap-3 text-[13px] text-muted">
-        {t('commentLoadFailed')}<button type="button" className="min-h-11 font-semibold underline" onClick={()=>reload(page.replies.length?page.next:null)}>{t('tryAgain')}</button>
-      </div>}
-      {!loading&&!loadFailed&&!page.replies.length&&<p className="text-[14px] text-muted">{t('noComments')}</p>}
-      <ul>{page.replies.map(reply=><ReplyRow key={reply.id} reply={reply} onDelete={()=>{setSelected(reply);setDeleteError(false);}}/>)}</ul>
-      {page.next&&!loadFailed&&<button type="button" className="min-h-11 font-semibold underline" disabled={loading} onClick={()=>reload(page.next)}>{t('moreComments')}</button>}
-      {removed&&<p role="status" className="text-[13px] text-muted">{t('commentDeleted')}</p>}
-      <form className="flex items-end gap-2" onSubmit={event=>{event.preventDefault();void send();}}>
-        <textarea aria-label={t('addComment')} placeholder={t('addComment')} value={body} onChange={event=>setBody(event.target.value)}
-          maxLength={1000} rows={1} className="min-h-11 min-w-0 flex-1 resize-y rounded-field bg-field px-3 py-2.5 text-[14px]"/>
-        <button type="submit" disabled={!body.trim()||!viewerHandle||action!==null||loading}
-          aria-label={t('sendComment')} className="flex size-11 shrink-0 items-center justify-center rounded-field bg-text text-surface disabled:opacity-40">
-          <Icon name="arrow-up" size={18}/>
-        </button>
-      </form>
-      {sendError&&<p role="alert" className="text-[13px] text-muted">{t('commentFailed')}</p>}
-      <Sheet confirmation open={Boolean(selected)} label={t('deleteQuestion')} onClose={()=>{if(!action)setSelected(null);}}>
-        <h3 className="text-sheet-head">{t('deleteQuestion')}</h3>
-        {deleteError&&<p role="alert" className="text-[13px] text-muted">{t('deleteFailed')}</p>}
-        <button type="button" disabled={Boolean(action)} onClick={()=>void remove()} className="min-h-11 rounded-field bg-accent px-4 font-semibold text-white">{t('deleteComment')}</button>
-        <button type="button" disabled={Boolean(action)} onClick={()=>setSelected(null)} className="min-h-11 rounded-field bg-field px-4 font-semibold">{t('cancel')}</button>
-      </Sheet>
-    </>}
+    {loading&&<p role="status" className="text-[13px] text-muted">{t('loading')}</p>}
+    {loadFailed&&<div role="alert" className="flex flex-wrap items-center gap-3 text-[13px] text-muted">
+      {t('commentLoadFailed')}<button type="button" className="min-h-11 font-semibold underline" onClick={()=>reload(page.replies.length?page.next:null)}>{t('tryAgain')}</button>
+    </div>}
+    {!loading&&!loadFailed&&!page.replies.length&&<p className="text-[14px] text-muted">{t('noComments')}</p>}
+    <ul>{page.replies.map(reply=><ReplyRow key={reply.id} reply={reply} onDelete={()=>{setSelected(reply);setDeleteError(false);}}/>)}</ul>
+    {page.next&&!loadFailed&&<button type="button" className="min-h-11 font-semibold underline" disabled={loading} onClick={()=>reload(page.next)}>{t('moreComments')}</button>}
+    {removed&&<p role="status" className="text-[13px] text-muted">{t('commentDeleted')}</p>}
+    <form className="flex items-end gap-2" onSubmit={event=>{event.preventDefault();void send();}}>
+      <textarea aria-label={t('addComment')} placeholder={t('addComment')} value={body} onChange={event=>setBody(event.target.value)}
+        maxLength={1000} rows={1} className="min-h-11 min-w-0 flex-1 resize-y rounded-field bg-field px-3 py-2.5 text-[14px]"/>
+      <button type="submit" disabled={!body.trim()||!viewerHandle||action!==null||loading}
+        aria-label={t('sendComment')} className="flex size-11 shrink-0 items-center justify-center rounded-field bg-text text-surface disabled:opacity-40">
+        <Icon name="arrow-up" size={18}/>
+      </button>
+    </form>
+    {sendError&&<p role="alert" className="text-[13px] text-muted">{t('commentFailed')}</p>}
+    <Sheet confirmation open={Boolean(selected)} label={t('deleteQuestion')} onClose={()=>{if(!action)setSelected(null);}}>
+      <h3 className="text-sheet-head">{t('deleteQuestion')}</h3>
+      {deleteError&&<p role="alert" className="text-[13px] text-muted">{t('deleteFailed')}</p>}
+      <button type="button" disabled={Boolean(action)} onClick={()=>void remove()} className="min-h-11 rounded-field bg-accent px-4 font-semibold text-white">{t('deleteComment')}</button>
+      <button type="button" disabled={Boolean(action)} onClick={()=>setSelected(null)} className="min-h-11 rounded-field bg-field px-4 font-semibold">{t('cancel')}</button>
+    </Sheet>
   </section>;
 }
 
