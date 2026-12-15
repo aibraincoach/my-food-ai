@@ -1651,6 +1651,7 @@
     "applyEarlier": "Also apply to my earlier meals?",
     "yes": "Yes",
     "no": "No",
+    "followFailed": "Follow could not be sent. Try again.",
     "saveFailed": "The change could not be saved. Try again.",
     "loadFailed": "Meals or people could not be loaded. Try again.",
     "empty": "No shared meals to show.",

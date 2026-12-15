@@ -1,4 +1,6 @@
 'use client';
+import UndoToast from '@/components/UndoToast';
+import {ActionButton} from '@/components/ui/ActionButton';
 
 import Link from 'next/link';
 import {useRef, useState} from 'react';
@@ -19,7 +21,7 @@ type Props = {
 
 export default function MealReactions({postId, likes = 0, comments = 0, liked = false, signedIn, onJoin}: Props) {
   const t = useTranslations('discover');
-  const [current, setCurrent] = useState({liked, count: likes});
+  const [current, setCurrent] = useState({liked, count: likes, pop: false});
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
@@ -36,19 +38,25 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
     inflight.current = true;
     setBusy(true);
     setError(false);
+    const before = current;
+    const nextLiked = !before.liked;
+    const reaction = (liked: boolean) => ({
+      liked,
+      pop: nextLiked && liked,
+      count: Math.max(0, before.count + Number(liked) - Number(before.liked)),
+    });
+    setCurrent(reaction(nextLiked));
     try {
       const response = await fetch('/api/social/'+postId+'/like', {
-        method: current.liked ? 'DELETE' : 'PUT',
+        method: nextLiked ? 'PUT' : 'DELETE',
         signal: abortSignals.timeout(8000),
       });
       if (!response.ok) throw Error();
       const result = await response.json();
       if (typeof result.liked !== 'boolean') throw Error();
-      setCurrent(previous => ({
-        liked: result.liked,
-        count: Math.max(0, previous.count + Number(result.liked) - Number(previous.liked)),
-      }));
+      setCurrent(reaction(result.liked));
     } catch {
+      setCurrent({...before, pop: false});
       setError(true);
     } finally {
       setBusy(false);
@@ -56,22 +64,25 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
     }
   }
 
+  const countWidth = String(current.count + Number(!current.liked)).length;
   const returnTo='/social/'+postId;
   const countLabel=t('commentCount',{count:comments});
   const count=<><Icon name="comment" size={21}/><span>{comments}</span></>;
   const controlClass="flex min-h-11 items-center gap-1.5";
   return <>
     <div className="flex min-h-11 items-center gap-5 text-[15px]">
-      <button type="button" onClick={()=>void like()} disabled={busy}
+      <ActionButton variant="plain" onClick={()=>void like()} pending={busy} busyLabel={t('loading')}
         aria-label={current.liked ? t('liked') : t('like')} aria-pressed={signedIn?current.liked:undefined}
-        className={controlClass+(current.liked ? ' text-accent' : '')}>
-        <Icon name="heart" active={current.liked} size={22}/><span>{current.count}</span>
-      </button>
+        className={'min-h-12 min-w-11 px-4 active:bg-[#EFECE6]'+(current.liked ? ' text-accent' : '')}>
+        <Icon name="heart" active={current.liked} size={22}
+          className={'motion-safe:group-active/action:scale-90 '+(current.pop?'motion-safe:animate-[meal-like-pop_120ms_ease-out]':'')}/>
+        <span className="text-left tabular-nums" style={{width: `${countWidth}ch`}}>{current.count}</span>
+      </ActionButton>
       {signedIn
         ? <Link href={returnTo+'#meal-comments'} aria-label={countLabel} className={controlClass}>{count}</Link>
         : <button type="button" onClick={join} aria-label={countLabel} className={controlClass}>{count}</button>}
     </div>
-    {error && <p role="alert" className="pb-1 text-[13px] text-muted">{t('likeFailed')}</p>}
+    {error && <UndoToast text={t('likeFailed')} ms={6000} placement="social" role="alert"/>}
     {!signedIn&&!onJoin&&<Sheet open={joinOpen} label={t('joinToComment')} onClose={()=>setJoinOpen(false)} modal>
       <h2 className="text-sheet-head">{t('joinToComment')}</h2>
       <p className="text-detail text-muted">{t('joinToCommentBody')}</p>

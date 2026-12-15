@@ -12,7 +12,7 @@ function nodes(node){
   if(Array.isArray(node))return node.flatMap(nodes);
   return node?.props?[node,...nodes(node.props.children)]:[];
 }
-function fixture(example){
+function fixture(example,{rejectFollow=false}={}){
   const meal={id:'fixture-meal',example,handle:'fixture',items:[],photos:[{url:'/p/fixture.webp'}],follow_state:'none'};
   const person={handle:meal.handle,meal_count:1,photos:[],follow_state:null};
   const exports={},rootState=[],requests=[];
@@ -20,7 +20,13 @@ function fixture(example){
   const jsx=(type,props)=>({type,props});
   const deps={
     'react/jsx-runtime':{jsx,jsxs:jsx},
+    '@/components/UndoToast':{default:'toast'},
+    '@/components/ui/ActionButton':{ActionButton:'button'},
     'react':{
+      useRef(initial){
+        const slot=index++;
+        return activeState[slot]??={current:initial};
+      },
       useState(initial){
         const slots=activeState,slot=index++;
         if(!(slot in slots)){
@@ -48,7 +54,7 @@ function fixture(example){
   vm.runInNewContext(source,{exports,fetch:async(url,{body})=>{
     assert.equal(url,'/api/social/follow');
     requests.push(JSON.parse(body));
-    return {ok:true,json:async()=>({result:'pending'})};
+    return {ok:!rejectFollow,json:async()=>({result:'pending'})};
   },require(name){
     if(name in deps)return deps[name];
     if(name.startsWith('@/components/'))return {default:name};
@@ -69,7 +75,7 @@ function fixture(example){
     const control=row(item).find(node=>node.props.handle===meal.handle&&typeof node.props.signedIn==='boolean');
     return render(control.type,control.props).find(node=>node.type==='button');
   }
-  return {meal,person,requests,row,followButton};
+  return {meal,person,requests,row,followButton,root:()=>render(exports.default,{initialTab:'meals',signedIn:true},rootState)};
 }
 
 function renderCard(example){
@@ -91,9 +97,30 @@ test('Discover regular meals keep the engagement controls',()=>{
 test('a follow request updates the same account on both Discover tabs',async()=>{
   const rendered=fixture(false);
   assert.equal(rendered.followButton(rendered.meal).props.children,'actions.request');
+  const sameAccountOnMeals = rendered.followButton(rendered.meal);
   rendered.followButton(rendered.person).props.onClick();
+  assert.equal(rendered.followButton(rendered.person).props.pending,true);
+  assert.equal(rendered.followButton(rendered.meal).props.pending,true);
+  sameAccountOnMeals.props.onClick();
   await new Promise(setImmediate);
   assert.deepEqual(rendered.requests,[{action:'request',handle:'fixture'}]);
-  assert.equal(rendered.followButton(rendered.meal).props.children,'requested');
-  assert.equal(rendered.followButton(rendered.person).props.children,'requested');
+  assert.equal(rendered.followButton(rendered.meal).props.doneLabel,'requested');
+  assert.equal(rendered.followButton(rendered.person).props.doneLabel,'requested');
+});
+
+test('a failed follow returns both tabs to rest and reports the failure', async()=>{
+  const fixtureState=fixture(false,{rejectFollow:true});
+  const {meal,person,requests,followButton,row}=fixtureState;
+  followButton(meal).props.onClick();
+  await new Promise(setImmediate);
+  assert.equal(requests.length,1);
+  assert.equal(fixtureState.root().filter(node=>node.type==='toast'&&node.props.role==='alert'&&node.props.text==='followFailed').length,1);
+  for(const item of [meal,person]){
+    const button=followButton(item);
+    assert.equal(button.props.pending,false);
+    assert.equal(button.props.done,false);
+    assert.equal(button.props.children,'actions.request');
+    const control=row(item).find(node=>node.props.handle===meal.handle&&typeof node.props.signedIn==='boolean');
+    assert.equal(control.props.followRequest,'failed');
+  }
 });

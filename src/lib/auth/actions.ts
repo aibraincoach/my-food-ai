@@ -86,7 +86,7 @@ export async function signUp(_previous:SignUpState, formData: FormData): Promise
   redirect(withSharedReturn('/follow-people',returnTo));
 }
 
-export async function signIn(formData: FormData): Promise<void> {
+export async function signInWithFeedback(formData: FormData): Promise<string> {
   const t=await getTranslations('auth');
   const returnTo=sharedReturnTo(formData.get('returnTo'));
   const email = String(formData.get("email") ?? "");
@@ -95,13 +95,18 @@ export async function signIn(formData: FormData): Promise<void> {
   const options = typeof captchaToken === "string" && captchaToken.trim() ? { captchaToken: captchaToken.trim() } : undefined;
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password, ...(options ? { options } : {}) });
-  if (error) fail("/welcome", error.message.toLowerCase().includes("captcha") ? t('completeCheck')
+  if (error) return error.message.toLowerCase().includes("captcha") ? t('completeCheck')
     : error.code === "invalid_credentials" ? t('credentialsMismatch')
     : error.code === "email_not_confirmed" ? t('confirmEmail')
     : error.code === "over_request_rate_limit" || error.status === 429 ? t('tooManyAttempts')
-    : t('signinFailure'),returnTo);
+    : t('signinFailure');
   if(data?.user?.id)await captureAuthAttribution(data.user.id);
   redirect(returnTo??"/");
+}
+
+export async function signIn(formData: FormData): Promise<void> {
+  const message = await signInWithFeedback(formData);
+  fail("/welcome", message, sharedReturnTo(formData.get('returnTo')));
 }
 
 export async function signOut() {

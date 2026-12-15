@@ -13,7 +13,7 @@ function nodes(node){
   if(Array.isArray(node))return node.flatMap(nodes);
   return node?.props?[node,...nodes(node.props.children)]:[];
 }
-function fixture(locale,onJoin){
+function fixture(locale,onJoin,{signedIn=false,likes=2,fetch=()=>assert.fail('Guest engagement must never send a write')}={}){
   const exports={},states=[];
   const messages=JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8')).discover;
   let index=0;
@@ -21,7 +21,7 @@ function fixture(locale,onJoin){
   const deps={
     'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'Fragment'},
     react:{
-      useRef:current=>({current}),
+      useRef(current){const i=index++;return states[i]??={current};},
       useState(initial){
         const i=index++;
         if(!(i in states))states[i]=initial;
@@ -30,16 +30,18 @@ function fixture(locale,onJoin){
     },
     'next/link':{default:'link'},
     'next-intl':{useTranslations:()=>((key,{count}={})=>key==='commentCount'?`comments:${count}`:messages[key])},
+    '@/components/UndoToast':{default:'toast'},
+    '@/components/ui/ActionButton':{ActionButton:'button'},
     '@/components/ui/Icon':{Icon:'icon'},
     '@/components/ui/Sheet':{Sheet:'sheet'},
-    '@/lib/cancellation':{},
+    '@/lib/cancellation':{abortSignals:{timeout:()=>undefined}},
     '@/lib/auth/shared-return':{withSharedReturn},
   };
-  vm.runInNewContext(source,{exports,fetch:()=>assert.fail('Guest engagement must never send a write'),
+  vm.runInNewContext(source,{exports,fetch,
     require(name){assert.ok(name in deps,name);return deps[name];}});
   return ()=>{
     index=0;
-    return nodes(exports.default({postId,signedIn:false,likes:2,comments:3,onJoin}));
+    return nodes(exports.default({postId,signedIn,likes,comments:3,onJoin}));
   };
 }
 
@@ -76,4 +78,56 @@ test('both Discover guest controls use the same supplied join action',()=>{
   for(const button of buttons)button.props.onClick();
   assert.equal(opens,2);
   assert.ok(!render().some(node=>node.type==='sheet'));
+});
+
+test('like updates immediately, suppresses repeat taps, and restores the original count on failure',async()=>{
+  const requests=[];
+  let finish;
+  const render=fixture('en',undefined,{signedIn:true,fetch:async(url,options)=>{
+    requests.push([url,options.method]);
+    return await new Promise(resolve=>{finish=resolve;});
+  }});
+  const heart=()=>render().find(node=>node.props['aria-pressed']!==undefined);
+  assert.equal(heart().props['aria-pressed'],false);
+  heart().props.onClick();
+  assert.equal(heart().props['aria-pressed'],true);
+  assert.equal(heart().props.children[1].props.children,3);
+  assert.equal(heart().props.pending,true);
+  heart().props.onClick();
+  assert.deepEqual(requests,[['/api/social/'+postId+'/like','PUT']]);
+  finish({ok:false});
+  await new Promise(setImmediate);
+  assert.equal(heart().props['aria-pressed'],false);
+  assert.equal(heart().props.children[1].props.children,2);
+  assert.equal(heart().props.pending,false);
+  assert.ok(render().some(node=>node.props.role==='alert'&&node.props.text.includes('Try again.')));
+});
+
+test('a failed unlike restores the filled heart without replaying the pop',async()=>{
+  let succeed = true;
+  const render=fixture('en',undefined,{signedIn:true,fetch:async()=>({
+    ok:succeed,
+    json:async()=>({liked:true}),
+  })});
+  const heart=()=>render().find(node=>node.props['aria-pressed']!==undefined);
+  heart().props.onClick();
+  await new Promise(setImmediate);
+  assert.match(heart().props.children[0].props.className,/meal-like-pop/);
+  succeed=false;
+  heart().props.onClick();
+  await new Promise(setImmediate);
+  assert.equal(heart().props['aria-pressed'],true);
+  assert.doesNotMatch(heart().props.children[0].props.className,/meal-like-pop/);
+});
+
+
+test('the Like count reserves room for both sides of a digit boundary', async()=>{
+  const render=fixture('en',undefined,{signedIn:true,likes:9,fetch:async()=>({ok:true,json:async()=>({liked:true})})});
+  const heart=()=>render().find(node=>node.props['aria-pressed']!==undefined);
+  assert.equal(heart().props.children[1].props.style.width,'2ch');
+  heart().props.onClick();
+  assert.equal(heart().props.children[1].props.children,10);
+  assert.equal(heart().props.children[1].props.style.width,'2ch');
+  await new Promise(setImmediate);
+  assert.equal(heart().props.children[1].props.style.width,'2ch');
 });
