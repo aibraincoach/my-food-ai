@@ -55,6 +55,8 @@ test('Discover People counts eligible meals, limits photo previews and excludes 
 test('Discover marks credited examples without follow controls and pages People without repeats', () => {
   const {sql, ownerHandle, followerHandle, neighbourMeal, follower, extra} = setup();
   run(sql+`
+    insert into public.follows(follower_id,followee_id,status)
+     select '${follower}',user_id,'pending' from public.posts where id='${neighbourMeal}';
     insert into public.official_example_accounts(user_id,enabled)
      select user_id,true from public.posts where id='${neighbourMeal}';
     insert into public.official_example_meals(post_id,user_id)
@@ -62,8 +64,14 @@ test('Discover marks credited examples without follow controls and pages People 
     insert into public.official_example_photo_credits(media_id,author,source_url,licence,licence_url)
      select id,'Fixture','https://commons.wikimedia.org/wiki/File:Discover_fixture.jpg','CC0 1.0',
        'https://creativecommons.org/publicdomain/zero/1.0/' from public.post_media where post_id='${neighbourMeal}';
-    insert into public.follows(follower_id,followee_id,status)
-     select '${follower}',user_id,'pending' from public.posts where id='${neighbourMeal}';
+    do $$begin
+      begin
+        insert into public.follows(follower_id,followee_id,status)
+         select '${follower}',user_id,'pending' from public.posts where id='${neighbourMeal}';
+        raise exception 'Example account follow allowed';
+      exception when insufficient_privilege then null;
+      end;
+    end$$;
     select set_config('tests.held_photo',(select id::text from public.post_media where post_id='${extra[2]}'),true);`
     +actor(follower)
     +check(`(select follow_state is null from public.discover_meal_ids(null,null,12) where id='${neighbourMeal}')`,'Example meal exposed a follow state')

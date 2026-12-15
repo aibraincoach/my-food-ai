@@ -44,7 +44,7 @@ export default async function PublicFrontPage({returnTo}:{returnTo?:string|null}
         <Link href={signIn} className="flex min-h-tap items-center text-[15px] font-semibold">{auth('signIn')}</Link>
       </header>
       <div className="flex flex-1 flex-col desktop:min-h-0 desktop:flex-row">
-        <div className="px-screen-x pb-1 pt-3 desktop:w-[min(42%,520px)] desktop:shrink-0 desktop:pb-10 desktop:pl-10 desktop:pr-0 desktop:pt-10">
+        <div className="px-screen-x pb-1 pt-3 desktop:min-h-0 desktop:w-[min(42%,520px)] desktop:shrink-0 desktop:overflow-y-auto desktop:pb-10 desktop:pl-10 desktop:pr-0 desktop:pt-10">
           <section aria-labelledby="front-title">
             <h1 id="front-title" className="text-[22px] leading-[1.3] font-semibold tracking-[-0.3px] desktop:text-[34px] desktop:leading-[1.2] desktop:tracking-[-0.6px]">{t('headline')}</h1>
             <p className="mt-2 text-[14px] leading-[1.45] text-muted desktop:mt-3.5 desktop:text-[17px] desktop:leading-normal">{t('description')}</p>

@@ -15,7 +15,8 @@ const forward=effectiveFunctions(new URL('../../supabase/migrations',import.meta
  file=>file.endsWith('/0112_profile_display_names.sql')?readFileSync(file,'utf8'):'');
 const baseline=['search_social_people(text)','social_person(text)'].map(key=>{
  const fn=forward.get(key);assert.ok(fn,`Missing0112 baseline ${key}`);
- return fn.sql.replace(/^create function/i,'create or replace function');
+ // 0167 changes these RPCs' row type (adds example), so the 0112 shape must be dropped in first.
+ return 'drop function public.'+key+';\n'+fn.sql.replace(/^create function/i,'create or replace function');
 }).join('\n');
 test('0112 rollback restores old discovery shapes while preserving entered names, safeguards and RPC grants',options,()=>{
  const f=fixture();
@@ -30,7 +31,7 @@ test('0112 rollback restores old discovery shapes while preserving entered names
  run(sql);
 });
 test('0112 rollback refuses a newer RPC body before replacing it',options,()=>{
- const changed="create or replace function public.search_social_people(p_query text) returns table(handle text,avatar_url text,display_name text) language sql security definer set search_path=public,pg_temp as $$select null::text,null::text,null::text where false$$;";
+ const changed="drop function public.search_social_people(text);create or replace function public.search_social_people(p_query text) returns table(handle text,avatar_url text,display_name text) language sql security definer set search_path=public,pg_temp as $$select null::text,null::text,null::text where false$$;";
  assert.throws(()=>run(changed+rollback),error=>/MFA1561 source body changed/.test(String(error.stderr??error.message)));
 });
 
