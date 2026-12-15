@@ -162,6 +162,7 @@ test('extractResponse unwraps the agy json envelope and fenced JSON', () => {
   const inner = { head: 'h', base: 'b', verdict: 'BLOCKERS: NONE', summary: '', blockers: [], files: [] };
   assert.deepEqual(extractResponse(JSON.stringify({ response: JSON.stringify(inner) })).response, inner);
   assert.deepEqual(extractResponse(JSON.stringify({ response: '```json\n' + JSON.stringify(inner) + '\n```' })).response, inner);
+  assert.deepEqual(extractResponse(JSON.stringify({ structured_output: inner, response: JSON.stringify(inner) + JSON.stringify(inner) })).response, inner);
   assert.ok(extractResponse('not json').error);
   assert.ok(extractResponse(JSON.stringify({ response: 'prose only' })).error);
 });

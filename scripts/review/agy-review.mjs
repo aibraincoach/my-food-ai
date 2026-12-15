@@ -304,11 +304,11 @@ export function checkCoverage(manifest, response) {
   return { ok: problems.length === 0, problems };
 }
 
-/** Unwrap agy --output-format json; the structured answer is the response string. */
+/** Prefer AGY's schema-validated output over its rendered response text. */
 export function extractResponse(stdout) {
   let envelope;
   try { envelope = JSON.parse(stdout); } catch { return { error: "stdout is not JSON", raw: stdout }; }
-  const text = typeof envelope === "string" ? envelope : envelope.response ?? envelope.result ?? envelope.output ?? null;
+  const text = typeof envelope === "string" ? envelope : envelope?.structured_output ?? envelope?.response ?? envelope?.result ?? envelope?.output ?? null;
   if (text == null) return { error: "no response field in envelope", envelope };
   if (typeof text === "object") return { response: text, envelope };
   const cleaned = String(text).trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
