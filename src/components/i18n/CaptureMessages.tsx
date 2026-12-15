@@ -8,5 +8,5 @@ import StrictIntlProvider from './StrictIntlProvider';
 export default async function CaptureMessages({children,publicFront=false}:{children:ReactNode;publicFront?:boolean}) {
  const [locale,messages,timeZone]=await Promise.all([getLocale(),getMessages(),getTimeZone()]);
  const scope=pickCaptureMessages(messages);
- return <StrictIntlProvider locale={locale} timeZone={timeZone} messages={publicFront?{...scope,publicFront:messages.publicFront}:scope}>{children}</StrictIntlProvider>;
+ return <StrictIntlProvider locale={locale} timeZone={timeZone} messages={pickCaptureMessages(messages,publicFront)}>{children}</StrictIntlProvider>;
 }

@@ -30,6 +30,9 @@ export default async function PublicFrontPage({returnTo}:{returnTo?:string|null}
     ['/privacy?lang='+locale,t('privacy')],['/terms?lang='+locale,t('terms')],
     ['/agents/guide',t('agentReference')],['/api',t('api')],['/mcp',t('mcp')],
   ];
+  // Server request time for the example cards' relative age; rendered once per request, not re-rendered.
+  // eslint-disable-next-line react-hooks/purity
+  const readAt=Date.now();
 
   return <CaptureMessages publicFront>
     <main className="mx-auto flex min-h-dvh w-full max-w-phone flex-col bg-surface desktop:h-dvh desktop:max-w-none desktop:px-6">
@@ -67,7 +70,7 @@ export default async function PublicFrontPage({returnTo}:{returnTo?:string|null}
           </section>
         </div>
         <section aria-label={t('example')} className="desktop:min-w-0 desktop:flex-1 desktop:overflow-y-auto desktop:pb-4 desktop:pl-6 desktop:pr-10 desktop:pt-10">
-          {page?<PublicFeed initial={page} readAt={Date.now()}/>:<p role="alert" className="p-screen-x text-detail text-muted">{feed('loadFailed')}</p>}
+          {page?<PublicFeed initial={page} readAt={readAt}/>:<p role="alert" className="p-screen-x text-detail text-muted">{feed('loadFailed')}</p>}
         </section>
       </div>
       <footer className="shrink-0 border-t border-hairline">
