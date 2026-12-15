@@ -1,4 +1,6 @@
-type FollowState = 'accepted' | 'pending' | 'none' | null | undefined;
+import type {MealEngagement} from './engagement';
+
+type FollowState = MealEngagement['follow_state'] | null | undefined;
 
 export function followNameKey(state: FollowState, joinRequired = false) {
   if (state === 'accepted') return 'followName.following';
