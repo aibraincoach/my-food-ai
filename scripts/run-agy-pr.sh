@@ -8,13 +8,14 @@ TIMEOUT="${AGY_TIMEOUT:-45m}"
 
 cd "$REPO_ROOT"
 MODEL="${AGY_MODEL:-$(node -p 'require("./config/agy-review-policy.json").preferred_models[0]')}"
+EFFORT="${AGY_EFFORT:-$(node -p 'require("./config/agy-review-policy.json").effort')}"
 git fetch origin --quiet
 git fetch origin "pull/$PR/head" --quiet
 HEAD=$(gh pr view "$PR" --json headRefOid --jq .headRefOid)
 BASE=$(gh pr view "$PR" --json baseRefOid --jq .baseRefOid)
 MERGE_BASE=$(git merge-base "$BASE" "$HEAD")
 
-echo "PR #$PR head=$HEAD base=$BASE merge-base=$MERGE_BASE model=$MODEL"
+echo "PR #$PR head=$HEAD base=$BASE merge-base=$MERGE_BASE model=$MODEL effort=$EFFORT"
 
 PACKET_PARENT="$(mktemp -d "${TMPDIR:-/tmp}/mfa-agy-pr-XXXXXXXX")"
 OUT_DIR="$PACKET_PARENT/packet"
@@ -25,7 +26,7 @@ node scripts/review/agy-review.mjs \
   --head "$HEAD" \
   --pr "$PR" \
   --model "$MODEL" \
-  --effort high \
+  --effort "$EFFORT" \
   --timeout "$TIMEOUT" \
   --out "$OUT_DIR"
 STATUS=$?
