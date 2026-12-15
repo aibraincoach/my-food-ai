@@ -9,6 +9,7 @@ import ShortcutsDialog from '@/components/ShortcutsDialog';
 import {useDesktop} from '@/lib/ui/use-desktop';
 import {useProfileIdentity} from '@/components/PostHandle';
 import Avatar from '@/components/Avatar';
+import {isActiveNav,resetActiveNavigation} from '@/lib/ui/navigation-scroll';
 import {Icon,type IconName} from '@/components/ui/Icon';
 export default function Sidebar(){
  const t=useTranslations('shortcuts'),nav=useTranslations('navigation'),search=useTranslations('search');
@@ -28,11 +29,22 @@ export default function Sidebar(){
  return <aside className="hidden desktop:fixed desktop:inset-y-0 desktop:left-0 desktop:z-30 desktop:flex desktop:w-[240px] desktop:flex-col desktop:gap-6 desktop:border-r desktop:border-hairline desktop:bg-surface desktop:px-4 desktop:pt-7 desktop:pb-5">
   <div className="relative flex h-7 items-center justify-between pl-3"><Link href="/" className="text-[20px] font-semibold tracking-[-.3px]">{APP_NAME}</Link><span className="absolute -right-2 -top-2"><SavedMealsButton/></span></div>
   <button onClick={event=>newPost(event.currentTarget)} className="flex h-11 items-center gap-[10px] rounded-field bg-text px-3 text-[15px] font-semibold text-surface"><Icon name="plus" size={20}/><span className="flex-1 text-left">{nav('newPost')}</span><kbd className="rounded-chip bg-white/15 px-[6px] text-[11px] leading-[22px]">N</kbd></button>
-  <nav aria-label={t('mainNavigation')} className="flex flex-col gap-[2px]">{entries.map(entry=>{const active=entry.href==='/'?path==='/':((path?.startsWith(entry.href)??false)||(entry.href==='/discover'&&path==='/search'));return <Link prefetchOnPress prefetchOnIdle={entry.href==='/discover'} key={entry.href} href={entry.href} aria-current={active?'page':undefined} className={`flex h-11 items-center gap-[14px] rounded-field px-3 text-[15px] ${active?'bg-hairline font-semibold':''}`}><Icon name={entry.icon} active={active}/><span className="flex-1">{entry.label}</span><span className="text-[12px] text-faint">{entry.key}</span></Link>;})}</nav>
+  <nav aria-label={t('mainNavigation')} className="flex flex-col gap-[2px]">{entries.map(entry=>{const active=isActiveNav(entry.href,path);return <Link prefetchOnPress prefetchOnIdle={entry.href==='/discover'} key={entry.href} href={entry.href} onClick={event=>{
+   if(path===entry.href&&!event.defaultPrevented&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();resetActiveNavigation(entry.href);}
+  }} aria-current={active?'page':undefined} className={`flex h-11 items-center gap-[14px] rounded-field px-3 text-[15px] ${active?'bg-hairline font-semibold text-text':'text-muted'}`}><Icon name={entry.icon} active={active}/><span className="flex-1">{entry.label}</span><span className="text-[12px] text-faint">{entry.key}</span></Link>;})}{desktop&&<SidebarProfile path={path}/>}</nav>
   <div id="desktop-upload-slot"/>
-  <div className="mt-auto flex flex-col gap-3">{desktop&&<SidebarProfile path={path}/>}<button onClick={()=>setShortcuts(true)} className="flex items-center gap-[10px] px-3 text-[12px] text-muted"><kbd className="rounded-chip border border-line bg-white px-[6px] text-[11px] leading-[22px] text-text">?</kbd>{t('keyboardShortcuts')}</button></div>
+  <div className="mt-auto flex flex-col gap-3"><button onClick={()=>setShortcuts(true)} className="flex items-center gap-[10px] px-3 text-[12px] text-muted"><kbd className="rounded-chip border border-line bg-white px-[6px] text-[11px] leading-[22px] text-text">?</kbd>{t('keyboardShortcuts')}</button></div>
   <ShortcutsDialog open={shortcuts} onClose={()=>setShortcuts(false)}/>
  </aside>;
 }
 
-function SidebarProfile({path}:{path:string|null}){const nav=useTranslations('navigation');const {handle,userId,avatarMediaId}=useProfileIdentity();return <Link prefetchOnPress href="/profile" aria-current={path?.startsWith('/profile')?'page':undefined} className={`flex h-[52px] items-center gap-3 rounded-field px-3 ${path?.startsWith('/profile')?'bg-hairline':''}`}><Avatar handle={handle} userId={userId} mediaId={avatarMediaId} sizePx={32} textClassName="text-[13px] font-semibold"/><span><span className="block text-[14px] font-semibold">{handle}</span><span className="block text-[12px] text-muted">{nav('profile')}</span></span></Link>;}
+function SidebarProfile({path}:{path:string|null}){
+ const nav=useTranslations('navigation'),{handle,userId,avatarMediaId}=useProfileIdentity();
+ const active=isActiveNav('/profile',path);
+ return <Link prefetchOnPress href="/profile" aria-current={active?'page':undefined} onClick={event=>{
+  if(path==='/profile'&&!event.defaultPrevented&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){event.preventDefault();resetActiveNavigation('/profile');}
+ }} className={`flex h-11 items-center gap-[14px] rounded-field px-3 text-[15px] ${active?'bg-hairline font-semibold text-text':'text-muted'}`}>
+  {avatarMediaId&&handle?<Avatar handle={handle} userId={userId} mediaId={avatarMediaId} sizePx={24} textClassName="text-avatar-sm"/>:<Icon name="profile" active={active}/>}
+  <span>{nav('profile')}</span>
+ </Link>;
+}
