@@ -33,12 +33,21 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
  * hold at a million users). Only successful reads are cached; a failure is never
  * served to the next visitor. The client-side cursor pages stay per-visitor. */
 export const PUBLIC_FIRST_PAGE_SHARE_WINDOW_MS=60_000;
-let sharedFirstPage:{locale:string;expires:number;value:PublicFeedPage}|null=null;
+const sharedFirstPage=new Map<string,{expires:number;value:PublicFeedPage}>();
+const inflightFirstPage=new Map<string,Promise<PublicFeedPage>>();
 export async function readSharedFirstPage(db:SupabaseClient,locale:string):Promise<PublicFeedPage>{
- if(sharedFirstPage&&sharedFirstPage.locale===locale&&sharedFirstPage.expires>Date.now())return sharedFirstPage.value;
- const value=await readPublicFeed(db,null);
- sharedFirstPage={locale,expires:Date.now()+PUBLIC_FIRST_PAGE_SHARE_WINDOW_MS,value};
- return value;
+ const cached=sharedFirstPage.get(locale);
+ if(cached&&cached.expires>Date.now())return cached.value;
+ // Visitors arriving while the window's read is in flight share that one read;
+ // a rejected read is never cached, so the next visitor reads fresh.
+ const running=inflightFirstPage.get(locale);
+ if(running)return running;
+ const read=readPublicFeed(db,null).then(value=>{
+  sharedFirstPage.set(locale,{expires:Date.now()+PUBLIC_FIRST_PAGE_SHARE_WINDOW_MS,value});
+  return value;
+ }).finally(()=>{inflightFirstPage.delete(locale);});
+ inflightFirstPage.set(locale,read);
+ return read;
 }
 export type FollowSuggestion={handle:string;avatar_url:string|null;photo:SharedCard['photos'][number];last_eaten_at:string|null};
 export async function readFollowSuggestions(db:SupabaseClient,shareCode:string|null=null):Promise<FollowSuggestion[]>{

@@ -36,5 +36,16 @@ test('two signed-out visits inside the window make one public-feed read',async()
  assert.equal(count.calls,afterFirst,'the second visit does not read again');
  // A different language is its own shared read.
  await readSharedFirstPage(db(count),'ja');
- assert.ok(count.calls>afterFirst,'a new language reads');
+ const afterJa=count.calls;
+ assert.ok(afterJa>afterFirst,'a new language reads');
+ // Alternating visitors must not thrash a single slot: en is still shared.
+ const again=await readSharedFirstPage(db(count),'en');
+ assert.equal(again,first,'en page still shared after a ja visit');
+ assert.equal(count.calls,afterJa,'the en revisit after ja does not read again');
+ // Two visitors arriving inside the same read share one database read.
+ const shared2=load(), burst={calls:0};
+ const concurrent=await Promise.all([shared2.readSharedFirstPage(db(burst),'en'),shared2.readSharedFirstPage(db(burst),'en')]);
+ assert.equal(concurrent[0],concurrent[1],'concurrent visitors share the same page');
+ const idsRead=burst.calls;
+ assert.equal(idsRead,1,'a burst of two visitors makes exactly one public-meal read');
 });

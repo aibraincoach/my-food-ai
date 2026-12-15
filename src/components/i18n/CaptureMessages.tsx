@@ -7,6 +7,5 @@ import StrictIntlProvider from './StrictIntlProvider';
 // Auth/Welcome do not receive this namespace.
 export default async function CaptureMessages({children,publicFront=false}:{children:ReactNode;publicFront?:boolean}) {
  const [locale,messages,timeZone]=await Promise.all([getLocale(),getMessages(),getTimeZone()]);
- const scope=pickCaptureMessages(messages);
  return <StrictIntlProvider locale={locale} timeZone={timeZone} messages={pickCaptureMessages(messages,publicFront)}>{children}</StrictIntlProvider>;
 }

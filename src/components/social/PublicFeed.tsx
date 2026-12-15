@@ -47,7 +47,7 @@ export default function PublicFeed({initial,readAt}:{initial:PublicFeedPage;read
   {cards.map((card,index)=>{
    if(!card.photos[0])return null;
    const hours=Math.floor((readAt-Date.parse(card.eaten_at))/3_600_000);
-   return <article key={card.id} className="min-w-0 overflow-hidden">
+   return <article key={card.id} className="w-full min-w-0 overflow-hidden">
     <PublicMealPreview card={card} priority={index<2}
      relativeTime={hours>=1&&hours<24?front('hourAge',{hours}):undefined}/>
    </article>;
