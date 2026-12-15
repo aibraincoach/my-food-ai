@@ -13,7 +13,7 @@ function nodes(node){
   if(Array.isArray(node))return node.flatMap(nodes);
   return node?.props?[node,...nodes(node.props.children)]:[];
 }
-function fixture(locale,onJoin,{signedIn=false,likes=2,fetch=()=>assert.fail('Guest engagement must never send a write')}={}){
+function fixture(locale,onJoin,{signedIn=false,likes=2,owner=false,commentsHref,media,fetch=()=>assert.fail('Guest engagement must never send a write')}={}){
   const exports={},states=[];
   const messages=JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8')).discover;
   let index=0;
@@ -21,6 +21,7 @@ function fixture(locale,onJoin,{signedIn=false,likes=2,fetch=()=>assert.fail('Gu
   const deps={
     'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'Fragment'},
     react:{
+      createContext:()=>({Provider:'like-provider'}),
       useRef(current){const i=index++;return states[i]??={current};},
       useState(initial){
         const i=index++;
@@ -29,7 +30,7 @@ function fixture(locale,onJoin,{signedIn=false,likes=2,fetch=()=>assert.fail('Gu
       },
     },
     'next/link':{default:'link'},
-    'next-intl':{useTranslations:()=>((key,{count}={})=>key==='commentCount'?`comments:${count}`:messages[key])},
+    'next-intl':{useTranslations:()=>((key,{count}={})=>key==='commentCount'?`comments:${count}`:key==='likeCount'?`likes:${count}`:messages[key])},
     '@/components/UndoToast':{default:'toast'},
     '@/components/ui/ActionButton':{ActionButton:'button'},
     '@/components/ui/Icon':{Icon:'icon'},
@@ -41,7 +42,7 @@ function fixture(locale,onJoin,{signedIn=false,likes=2,fetch=()=>assert.fail('Gu
     require(name){assert.ok(name in deps,name);return deps[name];}});
   return ()=>{
     index=0;
-    return nodes(exports.default({postId,signedIn,likes,comments:3,onJoin}));
+    return nodes(exports.default({postId,signedIn,likes,comments:3,onJoin,owner,commentsHref,media}));
   };
 }
 
@@ -130,4 +131,33 @@ test('the Like count reserves room for both sides of a digit boundary', async()=
   assert.equal(heart().props.children[1].props.style.width,'2ch');
   await new Promise(setImmediate);
   assert.equal(heart().props.children[1].props.style.width,'2ch');
+});
+
+test('a photo gesture adds a like once, and a later heart tap still unlikes',async()=>{
+  const writes=[];
+  const render=fixture('en',undefined,{
+    signedIn:true,
+    media:{type:'photo',props:{}},
+    fetch:async(_url,{method})=>{writes.push(method);return {ok:true,json:async()=>({liked:method==='PUT'})};},
+  });
+  const photoLike=()=>render().find(node=>node.type==='like-provider').props.value;
+  for(let i=0;i<2;i++){
+    photoLike()();
+    await new Promise(setImmediate);
+  }
+  assert.deepEqual(writes,['PUT']);
+  const heart=render().find(node=>node.props['aria-pressed']!==undefined);
+  assert.equal(heart.props['aria-pressed'],true);
+  heart.props.onClick();
+  await new Promise(setImmediate);
+  assert.deepEqual(writes,['PUT','DELETE']);
+});
+
+test('an owner sees both counts and only comments has an action',()=>{
+  const path='/posts/'+postId+'#meal-comments';
+  const tree=fixture('en',undefined,{signedIn:true,owner:true,commentsHref:path})();
+  assert.ok(tree.some(node=>node.props.children==='likes:2'));
+  assert.equal(tree.filter(node=>node.type==='button').length,0);
+  const comment=tree.find(node=>node.props['aria-label']==='comments:3');
+  assert.equal(comment.props.href,path);
 });

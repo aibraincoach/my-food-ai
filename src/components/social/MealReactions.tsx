@@ -3,7 +3,7 @@ import UndoToast from '@/components/UndoToast';
 import {ActionButton} from '@/components/ui/ActionButton';
 
 import Link from 'next/link';
-import {useRef, useState} from 'react';
+import {createContext, useRef, useState, type ReactNode} from 'react';
 import {useTranslations} from 'next-intl';
 import {Icon} from '@/components/ui/Icon';
 import {Sheet} from '@/components/ui/Sheet';
@@ -17,9 +17,14 @@ type Props = {
   liked?: boolean;
   signedIn: boolean;
   onJoin?: () => void;
+  owner?: boolean;
+  commentsHref?: string;
+  media?: ReactNode;
 };
 
-export default function MealReactions({postId, likes = 0, comments = 0, liked = false, signedIn, onJoin}: Props) {
+export const PhotoLikeContext = createContext<(() => void) | null>(null);
+
+export default function MealReactions({postId, likes = 0, comments = 0, liked = false, signedIn, onJoin, owner = false, commentsHref, media}: Props) {
   const t = useTranslations('discover');
   const [current, setCurrent] = useState({liked, count: likes, pop: false});
   const [error, setError] = useState(false);
@@ -32,14 +37,14 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
     else setJoinOpen(true);
   }
 
-  async function like() {
+  async function like(nextLiked: boolean) {
+    if (owner) return;
     if (!signedIn) return join();
-    if (inflight.current) return;
+    if (inflight.current || current.liked === nextLiked) return;
     inflight.current = true;
     setBusy(true);
     setError(false);
     const before = current;
-    const nextLiked = !before.liked;
     const reaction = (liked: boolean) => ({
       liked,
       pop: nextLiked && liked,
@@ -70,16 +75,21 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
   const count=<><Icon name="comment" size={21}/><span>{comments}</span></>;
   const controlClass="flex min-h-11 items-center gap-1.5";
   return <>
-    <div className="flex min-h-11 items-center gap-5 text-[15px]">
-      <ActionButton variant="plain" onClick={()=>void like()} pending={busy} busyLabel={t('loading')}
+    {media&&<PhotoLikeContext.Provider value={owner?null:()=>void like(true)}>{media}</PhotoLikeContext.Provider>}
+    <div className={'flex min-h-11 items-center gap-5 text-[15px]'+(media!==undefined?' px-inset':'')}>
+      {owner ? <span className={controlClass}>
+        <Icon name="heart" size={22}/>
+        <span aria-hidden="true">{likes}</span>
+        <span className="sr-only">{t('likeCount',{count:likes})}</span>
+      </span> : <ActionButton variant="plain" onClick={()=>void like(!current.liked)} pending={busy} busyLabel={t('loading')}
         aria-label={current.liked ? t('liked') : t('like')} aria-pressed={signedIn?current.liked:undefined}
         className={'min-h-12 min-w-11 px-4 active:bg-[#EFECE6]'+(current.liked ? ' text-accent' : '')}>
         <Icon name="heart" active={current.liked} size={22}
           className={'motion-safe:group-active/action:scale-90 '+(current.pop?'motion-safe:animate-[meal-like-pop_120ms_ease-out]':'')}/>
         <span className="text-left tabular-nums" style={{width: `${countWidth}ch`}}>{current.count}</span>
-      </ActionButton>
+      </ActionButton>}
       {signedIn
-        ? <Link href={returnTo+'#meal-comments'} aria-label={countLabel} className={controlClass}>{count}</Link>
+        ? <Link href={commentsHref??returnTo+'#meal-comments'} aria-label={countLabel} className={controlClass}>{count}</Link>
         : <button type="button" onClick={join} aria-label={countLabel} className={controlClass}>{count}</button>}
     </div>
     {error && <UndoToast text={t('likeFailed')} ms={6000} placement="social" role="alert"/>}

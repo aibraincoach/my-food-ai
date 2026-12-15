@@ -53,7 +53,7 @@ async function SharedMealContent({card,signedIn,joined}:{card:SharedCard;signedI
  const t=await getTranslations('social');
  if(card.example){const errors=await getTranslations('errors');return <ExampleMeal card={card} getStarted={errors('getStarted')} signedIn={signedIn}/>;}
  return <main className="flex flex-col"><header className="flex min-h-top-safe items-center gap-4 px-screen-x"><Link href="/" className="flex min-h-tap items-center underline">{t('feedTitle')}</Link><h1 className="text-title">{title(card)}</h1></header><PostCard post={socialCardPost(card)} showDate publicReadOnly={!signedIn}/>
- <div className="px-screen-x"><MealReactions postId={card.id} signedIn={joined} likes={card.like_count} comments={card.comment_count} liked={card.liked_by_me}/></div>
+ <div className="px-screen-x"><MealReactions postId={card.id} owner={card.follow_state==='self'} signedIn={joined} likes={card.like_count} comments={card.comment_count} liked={card.liked_by_me}/></div>
  <MealReplies postId={card.id} signedIn={joined}/>
  {!signedIn&&<><LiveNutritionCard items={card.items} eatenAt={card.eaten_at}/><div className="flex flex-col gap-3 p-screen-x"><Link href={withSharedReturn('/sign-up','/social/'+card.id)} className="flex min-h-tap items-center justify-center rounded-field bg-text px-6 font-semibold text-surface">{t('joinToFollow')}</Link><Link href={withSharedReturn('/sign-in','/social/'+card.id)} className="min-h-tap text-center underline">{t('signIn')}</Link></div></>}<footer><LegalLinks/></footer></main>;
 }

@@ -35,7 +35,7 @@ async function render({anonymous,verified=true}){
     '@/lib/posts/days':{validZone:()=> 'UTC'},
     '@/lib/posts/items':{
       isUuid:value=>value===id,
-      getPostDetailCore:async()=>({post:{id,user_id:userId,status:'ready',servings:1}}),
+      getPostDetailCore:async()=>({post:{id,user_id:userId,status:'ready',servings:1},card:{like_count:2,comment_count:3}}),
       getPostDetailSecondary:async()=>null,
     },
     '@/lib/posts/detail-readiness':{detailReadinessSnapshot:()=>null},
@@ -55,6 +55,15 @@ for(const verified of [true,false])test('ready post shows comments only to joine
     const {tree,authReads}=await render({anonymous,verified});
     assert.equal(tree.some(node=>node.type==='@/components/social/MealReplies'),!anonymous);
     assert.equal(tree.some(node=>node.type==='@/components/Thread'),true,'Owner keeps Corrections');
+    const counts=descendants(tree.find(node=>node.type==='@/components/OutlineOverlay').props.engagement).find(node=>node.type==='@/components/social/MealReactions');
+    if(anonymous)assert.equal(counts,undefined);
+    else{
+      assert.equal(counts.type,'@/components/social/MealReactions');
+      assert.equal(counts.props.owner,true);
+      assert.equal(counts.props.likes,2);
+      assert.equal(counts.props.comments,3);
+      assert.equal(counts.props.commentsHref,'#meal-comments');
+    }
     assert.equal(authReads,1);
   }
 });

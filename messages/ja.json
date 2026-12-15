@@ -1002,6 +1002,7 @@
     "like": "いいね",
     "liked": "いいね済み",
     "likeFailed": "いいねを保存できませんでした。もう一度お試しください。",
+    "likeCount": "{count, plural, one {いいね#件} other {いいね#件}}",
     "commentCount": "{count, plural, one {コメント #件} other {コメント #件}}",
     "joinToComment": "登録していいね・コメントする",
     "joinToCommentBody": "無料のアカウントを作ると、食事にいいねしたりコメントを書いたりできます。",
