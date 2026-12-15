@@ -3,8 +3,8 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {useTranslations} from 'next-intl';
 import PublicMealPreview from './PublicMealPreview';
 import type {PublicFeedPage} from '@/lib/social/public-feed';
-export default function PublicFeed({initial}:{initial:PublicFeedPage}){
- const t=useTranslations('social'),f=useTranslations('feed');
+export default function PublicFeed({initial,readAt}:{initial:PublicFeedPage;readAt:number}){
+ const t=useTranslations('social'),f=useTranslations('feed'),front=useTranslations('publicFront');
  const sentinel=useRef<HTMLDivElement|null>(null),intersecting=useRef(false);
  const [cards,setCards]=useState(initial.cards),[next,setNext]=useState(initial.next),[error,setError]=useState(false);
  const request=useRef<AbortController|null>(null);
@@ -43,9 +43,17 @@ export default function PublicFeed({initial}:{initial:PublicFeedPage}){
   window.addEventListener('online',resume);window.addEventListener('focus',resume);
   observer.observe(node);return()=>{observer.disconnect();window.removeEventListener('online',resume);window.removeEventListener('focus',resume);};
  },[next,more]);
- return <div className="flex flex-col">{cards.map((card,index)=>card.photos[0]?<article key={card.id} className="w-full overflow-hidden"><PublicMealPreview card={card} priority={index===0}/></article>:null)}
-  {!cards.length&&<p role="status" className="px-screen-x py-8 text-detail text-muted">{f('publicEmpty')}</p>}
-  {error&&<p role="alert" className="px-screen-x text-detail text-muted">{t('loadFailed')}</p>}
-  <div ref={sentinel} className="h-px" aria-hidden="true"/>
+ return <div className="flex flex-col desktop:grid desktop:grid-cols-2 desktop:gap-4">
+  {cards.map((card,index)=>{
+   if(!card.photos[0])return null;
+   const hours=Math.floor((readAt-Date.parse(card.eaten_at))/3_600_000);
+   return <article key={card.id} className="min-w-0 overflow-hidden">
+    <PublicMealPreview card={card} priority={index<2}
+     relativeTime={hours>=1&&hours<24?front('hourAge',{hours}):undefined}/>
+   </article>;
+  })}
+  {!cards.length&&<p role="status" className="px-screen-x py-8 text-detail text-muted desktop:col-span-2">{f('publicEmpty')}</p>}
+  {error&&<p role="alert" className="px-screen-x text-detail text-muted desktop:col-span-2">{t('loadFailed')}</p>}
+  <div ref={sentinel} className="h-px desktop:col-span-2" aria-hidden="true"/>
  </div>;
 }
