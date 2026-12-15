@@ -84,7 +84,7 @@ function StatusLine({ post }: { post: FeedCardPost }) {
   </div>;
 }
 
-export default function PostCard({ post, showDate = false, upload, priority = false, showReactions = false }: { showReactions?:boolean;publicReadOnly?:boolean; priority?: boolean; upload?:UploadState;post: FeedCardPost; analysis?: ReactNode; showDate?: boolean }) {
+export default function PostCard({ post, showDate = false, upload, priority = false, showReactions = false, headerAction }: { headerAction?:ReactNode;showReactions?:boolean;publicReadOnly?:boolean; priority?: boolean; upload?:UploadState;post: FeedCardPost; analysis?: ReactNode; showDate?: boolean }) {
  const tn=useTranslations('nutrition'),ts=useTranslations('social'),tshare=useTranslations('post.share');
   const tf=useFailureMessages();
  const tc=useTranslations('capture'),t=useTranslations('post'),locale=useLocale() as Locale;
@@ -114,6 +114,7 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
     <div className="flex min-h-[52px] items-center gap-[10px] px-inset">
       <Avatar handle={handle} publicUrl={shared?post.sharedAvatarUrl:undefined} userId={shared?undefined:author.userId} mediaId={author.avatarMediaId} sizePx={32} textClassName="text-avatar"/>
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-handle"><span data-i18n-stored="handle">{handle}</span><AgentAttribution name={post.agentName}/>{shared&&<span className="ml-2 text-[12px] font-normal text-muted">· {localClock}</span>}</span>
+      {shared&&headerAction}
       {!shared&&post.shared_by_link&&<span className="text-label text-muted">{tshare('sharedByLink')}</span>}
       {!shared&&post.visibility&&<span aria-label={ts(`levels.${post.visibility}`)} title={ts(`levels.${post.visibility}`)} className="flex h-6 min-w-8 items-center justify-center rounded-circle bg-card px-2"><AudienceIcon level={post.visibility} size={12}/></span>}
       {!shared&&(upload&&!upload.postId?(upload.state==='failed'&&!upload.kind?<UploadMenu upload={upload}/>:<span aria-hidden="true" className="flex size-tap items-center justify-center text-xl">···</span>):<PostMenu visibility={post.status==='ready'?post.visibility:undefined} postId={post.id} caption={post.caption} eatenAt={post.eaten_at} gtin={record.gtin} rows={[

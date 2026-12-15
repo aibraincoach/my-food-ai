@@ -10,6 +10,10 @@ const source=ts.transpileModule(readFileSync(new URL('../src/components/social/D
   compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX},
 }).outputText;
 
+const followSource=ts.transpileModule(readFileSync(new URL('../src/components/social/use-discover-follow.ts',import.meta.url),'utf8'),{
+  compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
+}).outputText;
+
 function nodes(node){
   if(Array.isArray(node))return node.flatMap(nodes);
   return node?.props?[node,...nodes(node.props.children)]:[];
@@ -57,11 +61,15 @@ function fixture(example,{rejectFollow=false,locale,handles=['fixture'],state='n
     '@/lib/social/follow-onboarding':{followResult:value=>value},
     './MealReactions':{default:'meal-reactions'},
   };
-  vm.runInNewContext(source,{exports,fetch:async(url,{body})=>{
+  const fetch=async(url,{body})=>{
     assert.equal(url,'/api/social/follow');
     requests.push(JSON.parse(body));
     return {ok:!rejectFollow,json:async()=>({result:'pending'})};
-  },require(name){
+  };
+  const follow={};
+  vm.runInNewContext(followSource,{exports:follow,fetch,require:name=>deps[name]});
+  deps['./use-discover-follow']=follow;
+  vm.runInNewContext(source,{exports,fetch,require(name){
     if(name in deps)return deps[name];
     if(name.startsWith('@/components/'))return {default:name};
     throw Error('Unexpected Discover dependency '+name);

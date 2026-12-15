@@ -52,3 +52,35 @@ test('signed-out front page keeps the four-argument ranking call and gets public
   assert.equal(page.cards[0].like_count,2);
   assert.equal(page.cards[0].liked_by_me,false);
 });
+
+test('Home continuation skips accepted follows and examples, including pages with no eligible cards', async () => {
+  const rows=[
+    [{...descriptor(4),follow_state:'accepted',has_more:true}],
+    [{...descriptor(3),follow_state:null},{...descriptor(2),follow_state:'pending'},{...descriptor(1),follow_state:'accepted'}],
+  ];
+  const projected=[];
+  const db={rpc:async(name,args)=>{
+    if(name==='discover_meal_ids'){
+      assert.equal(args.p_before_id,rows.length===2?null:id(4));
+      return {data:rows.shift()};
+    }
+    if(name==='read_public_meals'){
+      projected.push(args.p_ids);
+      const example={...card(3),example:true,photos:[{...card(3).photos[0],credit:{
+        author:'Fixture',source_url:'https://commons.wikimedia.org/wiki/File:Example.jpg',
+        licence:'CC0 1.0',licence_url:'https://creativecommons.org/publicdomain/zero/1.0/',
+      }}]};
+      return {data:[example,card(2)]};
+    }
+    return {data:[{post_id:id(2),like_count:2,comment_count:1,liked_by_me:false,follow_state:'pending'}]};
+  }};
+  const first=await readDiscoverMeals(db,null,true);
+  assert.deepEqual(first.items,[]);
+  assert.ok(first.next);
+  assert.deepEqual(projected,[]);
+  const second=await readDiscoverMeals(db,first.next,true);
+  assert.deepEqual(projected,[[id(3),id(2)]]);
+  assert.deepEqual(second.items.map(({id,follow_state,like_count})=>({id,follow_state,like_count})),
+    [{id:id(2),follow_state:'pending',like_count:2}]);
+  assert.equal(second.next,null);
+});

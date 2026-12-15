@@ -6,6 +6,8 @@ import {APP_NAME} from '@/lib/brand';
 import {BrandMark} from '@/components/BrandMark';
 import FeedTabs from '@/components/social/FeedTabs';
 import SocialFeed from '@/components/social/SocialFeed';
+import DiscoverContinuation from '@/components/social/DiscoverContinuation';
+import {readDiscoverMeals} from '@/lib/social/discover';
 import NotificationBell from '@/components/social/NotificationBell';
 import {readSocialCards} from '@/lib/social/read';
 import {encodeFeedCursor} from '@/lib/posts/feed-cursor';
@@ -159,9 +161,13 @@ async function HomeToday(){
  return <DesktopToday zone={known ? zone : undefined} initial={initial} placeholder={!initial} />;
 }
 
+const homeConnections=cache(async()=>{
+ const {db}=await homeReader();
+ return Promise.resolve().then(()=>db.rpc('social_connections')).catch(()=>null);
+});
 async function HomeBell(){
- await connection();const{db,user}=await homeReader();if(!user)return null;
- const result=await Promise.resolve().then(()=>db.rpc('social_connections')).catch(()=>null);
+ await connection();const{user}=await homeReader();if(!user)return null;
+ const result=await homeConnections();
  if(!result||result.error){const t=await getTranslations('social');return <Link href="/notifications" role="status" className="min-h-tap max-w-[160px] text-meta text-muted">{t('loadFailed')}</Link>;}
  return <NotificationBell count={(result.data??[]).filter((r:{direction:string;status:string})=>r.direction==='incoming'&&r.status==='pending').length}/>;
 }
@@ -171,8 +177,19 @@ const homeFollowingRead=cache(async()=>{
  return readSocialCards(db,{limit:21});
 });
 async function HomeFollowing(){
- await connection();const rows=await homeFollowingRead(),cards=rows.slice(0,20),last=cards.at(-1);
- return <SocialFeed showReactions key={JSON.stringify(cards)} initial={cards} next={rows.length>20&&last?encodeFeedCursor({id:last.id,eaten_at:last.eaten_at}):null}/>;
+ await connection();const {db,user}=await homeReader();
+ const [rows,joined]=await Promise.all([homeFollowingRead(),user?Promise.resolve(db.rpc('joined_uid')).then(r=>!r.error&&r.data===user.id,()=>false):false]);
+ const cards=rows.slice(0,20),last=cards.at(-1),next=rows.length>20&&last?encodeFeedCursor(last):null;
+ let continuation;
+ if(joined){
+  const [connections,recommendations]=await Promise.all([
+   homeConnections(),
+   next===null?readDiscoverMeals(db,null,true).catch(()=>null):undefined,
+  ]);
+  const caughtUp=!connections||connections.error?null:(connections.data??[]).some((row:{direction:string;status:string})=>row.direction==='outgoing'&&row.status==='accepted');
+  continuation=<DiscoverContinuation initial={recommendations===null?null:recommendations?.items} next={recommendations?.next??null} caughtUp={caughtUp}/>;
+ }
+ return <SocialFeed showReactions key={JSON.stringify(cards)} initial={cards} next={next} continuation={continuation}/>;
 }
 async function HomeDefaultFeed(){
  await connection();let rows;

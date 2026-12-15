@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   }
   try {
     const db = await createClient(abortSignals.any([request.signal, abortSignals.timeout(8000)]));
-    const data = tab === 'people' ? await readDiscoverPeople(db, before) : await readDiscoverMeals(db, before);
+    const data = tab === 'people' ? await readDiscoverPeople(db, before) : await readDiscoverMeals(db, before, params.get('unfollowed') === '1');
     return Response.json(data, {headers: engagementHeaders});
   } catch {
     return engagementError(503);
