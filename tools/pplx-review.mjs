@@ -5,7 +5,7 @@
  * Single: PPLX_BIDI_WS=ws://127.0.0.1:9223/session node tools/pplx-review.mjs <GitHub PR URL> <head sha> <capture file>
  * Batch:  PPLX_BIDI_WS=ws://127.0.0.1:9223/session node tools/pplx-review.mjs --tabs <N> <PR URL>… --out <dir outside the repo>
  * Prerequisite: Firefox headless listening on PPLX_BIDI_WS with signed-in Perplexity profile.
- * Exit 0: success. Exit 2: timeout or error. Exit 3: DEVIATION (Searching the web). Exit 4: the request carried no model_preference or one disagreeing with the selected model, or the answer's follow-up box names a different model. Exit 5: the model could not be selected. Exit 6: requested head moved. Resource pressure or tab capacity serializes instead of refusing. Prior claims warn; exact-head PPLX receipts are reused without a new review (PPLX_FORCE=1 requests a fresh review).
+ * Exit 0: success. Exit 2: timeout or error. Exit 3: DEVIATION (Searching the web). Exit 4: the request carried no model_preference or one disagreeing with the selected model, or the answer omits or disagrees with the requested Gemini model. Exit 5: the model could not be selected. Exit 6: requested head moved. Resource pressure or tab capacity serializes instead of refusing. Prior claims warn; exact-head PPLX receipts are reused without a new review (PPLX_FORCE=1 requests a fresh review).
  * On every exit (success, error, timeout) it closes its tab(s) and ends the BiDi session (session.end), so the next run
  * can open a new session on the same Firefox. After the capture is written a 10-second hard-exit timer guards the
  * close, so a hung browsingContext.close or session.end cannot hold the process.
@@ -15,7 +15,7 @@
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { assertMemory } from "./mem-guard.mjs";
-import { sameModel } from "./pplx-model.mjs";
+import { geminiReceiptMatchesHead, sameGeminiModel } from "./pplx-model.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -117,8 +117,7 @@ function claimReview(prUrl, headAt) {
     if (first.startsWith("Review in progress: PPLX") && now - Date.parse(c.created_at) < CLAIM_FRESH_MS && !force) {
       console.error(`Prior review claim observed (${c.created_at}); it is not an owner work gate.`);
     }
-    const completed = first.match(/^Reviewer: .+ via Perplexity \(PPLX\); version reviewed: ([a-f0-9]{40})$/i);
-    if (completed && completed[1].toLowerCase() === headAt.toLowerCase() && !force) {
+    if (!force && geminiReceiptMatchesHead(c.body, headAt)) {
       return { body: String(c.body ?? ""), url: c.html_url ?? "" };
     }
   }
@@ -135,6 +134,9 @@ function writeReusedReceipt(out, requestedHead, receipt) {
 /** Post the capture as the PR receipt. The first line is the signature the review index reads. */
 function postReceipt(tab, header, text) {
   const headNow = headShaForUrl(tab.prUrl);
+  if (headNow.toLowerCase() !== tab.headAt.toLowerCase()) {
+    throw new ReviewPreflightError("head moved before receipt posting", 6);
+  }
   const modelProof = (header.match(/Model proof: .*/) || ["Model proof: MISSING"])[0];
   const body = [
     `Reviewer: ${tab.modelLabel || "Perplexity offered model"} via Perplexity (PPLX); version reviewed: ${tab.headAt}`,
@@ -146,6 +148,9 @@ function postReceipt(tab, header, text) {
     "",
     text,
   ].join("\n");
+  if (!geminiReceiptMatchesHead(body, tab.headAt)) {
+    throw new ReviewPreflightError("Gemini receipt attestation incomplete", 4);
+  }
   const file = join(tmpdir(), `mfa-pplx-receipt-${process.pid}-${prNumberFromUrl(tab.prUrl)}.md`);
   writeFileSync(file, body);
   execFileSync("gh", ["pr", "comment", tab.prUrl, "--body-file", file], { encoding: "utf8", timeout: 20_000 });
@@ -342,41 +347,32 @@ async function ensureModel(tab) {
     await new Promise((r) => setTimeout(r, 1500));
   }
 
-  // Model agility: use the model on offer. PPLX_MODEL pins one when the owner
-  // names it; otherwise the picker's current selection is the offered model.
-  const WANT = process.env.PPLX_MODEL || null;
   const MODEL_BUTTON = `(document.querySelector('button[aria-label="Model"]') || [...document.querySelectorAll('button')].find((b) => /^(Gemini|GPT|Claude|Kimi|GLM|Grok|Nemotron|Best|Google)/.test(b.getAttribute('aria-label') || '')))`;
   // The picker's name for the selected model: its aria-label, or, when that is only the generic
   // "Model" (seen 2026-11-16, #929), the first line of its visible text. "" = no button, "generic" = a
-  // button that names no model. A site change that hides the name is not a reason to change the model.
+  // button that names no model. The runner needs a named picker before submission.
   const modelLabel = () =>
     evalScript(tab.context, `(() => { const b = ${MODEL_BUTTON}; if (!b) return ''; const named = (s) => (s && !/^(model|models|choose a model|select a model|select model)$/i.test(s.trim())) ? s.trim() : ''; return named(b.getAttribute('aria-label') || '') || named(((b.innerText || '').trim().split('\\n')[0]) || '') || 'generic'; })()`);
-  for (let wait = 0; wait < 8; wait++) {
-    const label = await modelLabel();
-    if (label && label !== "generic" && (!WANT || label === WANT)) break;
-    await new Promise((r) => setTimeout(r, 500));
-  }
+  const preferred = "Gemini 4 Neon";
+  const fallback = "Gemini 4 Hydrogen";
   let label = await modelLabel();
-  if (!WANT && label === "generic") {
-    // The offered model is selected but unnamed on the page. pollAnswer takes its name from the
-    // request's model_preference and records that it did.
-    tab.modelLabel = "";
-    tab.pickerGeneric = true;
-    return { ok: true };
+  for (let wait = 0; !label && wait < 8; wait++) {
+    await new Promise((r) => setTimeout(r, 500));
+    label = await modelLabel();
   }
-  if (WANT ? label !== WANT : !label) {
+  if (label !== preferred) {
     const opened = await pointerClick(tab.context, MODEL_BUTTON);
     await new Promise((r) => setTimeout(r, 1500));
-    // Scope every pick to the open menu — never to page-wide divs or buttons.
-    const menuScope = `([...document.querySelectorAll('[role="menu"],[role="listbox"]')].find((m) => m.getBoundingClientRect().width > 0) || document)`;
-    const itemByRole = WANT
-      ? `[...(${menuScope}).querySelectorAll('[role="menuitemradio"]')].find((e) => (e.innerText || '').trim().split('\\n')[0] === ${JSON.stringify(WANT)})`
-      : `[...(${menuScope}).querySelectorAll('[role="menuitemradio"]')].find((e) => (e.innerText || '').trim() && e.getBoundingClientRect().width > 0)`;
-    const picked = opened && (await pointerClick(tab.context, itemByRole));
+    const itemByLabel = (name) => `[...document.querySelectorAll('[role="menuitemradio"]')].find((e) =>
+      (e.innerText || '').trim().split('\\n')[0] === ${JSON.stringify(name)} &&
+      e.getBoundingClientRect().width > 0 && e.getAttribute('aria-disabled') !== 'true')`;
+    const available = (name) => evalScript(tab.context, `Boolean(${itemByLabel(name)})`);
+    const selected = (opened && await available(preferred)) ? preferred : fallback;
+    const picked = opened && await pointerClick(tab.context, itemByLabel(selected));
     await new Promise((r) => setTimeout(r, 1500));
     label = await modelLabel();
-    if (!picked || !label || (WANT && label !== WANT)) {
-      return { ok: false, code: 5, message: "MODEL NOT SELECTED" };
+    if (!picked || label !== selected) {
+      return { ok: false, code: 5, message: "GEMINI MODEL NOT SELECTED" };
     }
   }
   tab.modelLabel = label;
@@ -503,9 +499,7 @@ async function pollAnswer(tab) {
     /* ignore */
   }
 
-  if (tab.pickerGeneric && modelPref) tab.modelLabel = modelPref;
-  const pickerLine = tab.pickerGeneric ? `generic ("Model"); model taken from the request: ${modelPref || "MISSING"}` : (tab.modelLabel || "MISSING");
-  const header = `Head at submission: ${tab.headAt}\nModel proof: model_preference = ${modelPref || "MISSING"}\nModel picker at submission: ${pickerLine}\nElapsed since Enter: ${elapsedSinceEnter}s\nElapsed since tab open: ${tab.sinceTabOpen()}s\nPrompt submitted: ${tab.prompt}`;
+  const header = `Head at submission: ${tab.headAt}\nModel proof: model_preference = ${modelPref || "MISSING"}\nModel picker at submission: ${tab.modelLabel || "MISSING"}\nElapsed since Enter: ${elapsedSinceEnter}s\nElapsed since tab open: ${tab.sinceTabOpen()}s`;
 
   if (timedOut) {
     return {
@@ -516,20 +510,18 @@ async function pollAnswer(tab) {
       text,
     };
   }
-  // The request must carry a model_preference that agrees with the selected model at submission
-  // (sameModel: short slugs cannot collide, so "best" never matches "pplx_pro").
-  if (!sameModel(tab.modelLabel, modelPref)) {
+  if (!sameGeminiModel(tab.modelLabel, modelPref)) {
     return { ok: false, code: 4, message: "WRONG MODEL", header, text };
   }
   // #929: the model that answered. The follow-up box under a finished answer names it on the last line of
   // the page text. On 2026-11-03 the request carried gemini38flash while this line read GPT-6.1 Sol, and
-  // five such answers were posted as reviews. A named answer model must agree with the request.
+  // five such answers were posted as reviews. The answer must name the same Gemini model as the request.
   const answerModel = answerModelOf(text);
   const answerLine = `Answer model (follow-up box): ${answerModel || "not shown"}`;
-  if (answerModel && !sameModel(answerModel, modelPref)) {
+  if (!sameGeminiModel(answerModel, modelPref)) {
     return { ok: false, code: 4, message: "WRONG ANSWER MODEL", header: `${header}\n${answerLine}`, text };
   }
-  return { ok: true, header: `${header}\n${answerLine}`, text };
+  return { ok: true, header: `${header}\n${answerLine}\nPrompt submitted: ${tab.prompt}`, text };
 }
 
 function recordFailure(tab, result) {

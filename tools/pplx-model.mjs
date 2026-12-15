@@ -1,9 +1,35 @@
-// Normalize comparison keys only; picker/request/answer labels in receipts stay raw.
-// Perplexity's exact known pair: Gemini 4 Neon <-> geminineon.
-export const normModel = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^gemini4neon$/, 'geminineon');
-// The known Neon pair must match exactly; preserve the generic rule for other models.
-export function sameModel(a, b) {
-  const x = normModel(a), y = normModel(b), short = Math.min(x.length, y.length);
-  if (x === 'geminineon' || y === 'geminineon') return x === y;
-  return Boolean(x && y && (x === y || (short >= 6 && (x.includes(y) || y.includes(x)))));
+const modelAliases = new Map([
+  ["gemini 4 neon", "geminineon"],
+  ["geminineon", "geminineon"],
+  ["gemini 4 hydrogen", "gemini4hydrogen"],
+  ["gemini4hydrogen", "gemini4hydrogen"],
+]);
+
+export function sameGeminiModel(left, right) {
+  const model = modelAliases.get(String(left ?? "").trim().toLowerCase());
+  return model !== undefined && model === modelAliases.get(String(right ?? "").trim().toLowerCase());
+}
+
+export function geminiReceiptMatchesHead(body, head) {
+  const [signature, evidence] = String(body ?? "").split(/\r?\n\r?\n/, 2);
+  const [first, reviewed, afterAnswer, proof] = signature.split(/\r?\n/);
+  const match = first.match(/^Reviewer: (.+) via Perplexity \(PPLX\); version reviewed: ([a-f0-9]{40})$/i);
+  const sha = String(head).toLowerCase();
+  if (!match || match[2].toLowerCase() !== sha || !evidence ||
+      reviewed?.toLowerCase() !== "head reviewed: " + sha ||
+      afterAnswer?.toLowerCase() !== "head after answer: " + sha) {
+    return false;
+  }
+
+  const fields = evidence.split(/\r?\n/);
+  const read = (prefix) => {
+    const matches = fields.filter((line) => line.startsWith(prefix));
+    return matches.length === 1 ? matches[0].slice(prefix.length) : undefined;
+  };
+  const request = read("Model proof: model_preference = ");
+  return read("Head at submission: ")?.toLowerCase() === sha &&
+    proof === "Model proof: model_preference = " + request &&
+    sameGeminiModel(match[1], request) &&
+    sameGeminiModel(read("Model picker at submission: "), request) &&
+    sameGeminiModel(read("Answer model (follow-up box): "), request);
 }

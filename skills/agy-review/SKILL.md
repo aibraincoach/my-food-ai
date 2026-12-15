@@ -1,6 +1,6 @@
 ---
 name: agy-review
-description: Optional Antigravity source review mechanics; Perplexity remains required.
+description: Antigravity source review on a local checkout of the exact PR head.
 ---
 
 # Antigravity review

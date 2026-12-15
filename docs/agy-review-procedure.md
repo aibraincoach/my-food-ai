@@ -1,6 +1,6 @@
 # AGY review (My Food AI)
 
-Required review: [Perplexity](../REVIEW_POLICY.md). Skill: `skills/agy-review/SKILL.md`. Tooling from burn-centre-translator (`scripts/review/agy-review.mjs`).
+The [temporary binding review](../REVIEW_POLICY.md) runs on the exact PR head with Gemini 4 Neon XHigh. Skill: `skills/agy-review/SKILL.md`. Tooling from burn-centre-translator (`scripts/review/agy-review.mjs`).
 
 AGY's shell tools clip long diff output; this repo delivers patches as on-disk parts for `view_file` only.
 
@@ -9,6 +9,8 @@ AGY's shell tools clip long diff output; this repo delivers patches as on-disk p
 ```bash
 bash scripts/run-agy-pr.sh <PR>
 ```
+
+The wrapper uses the first model in `config/agy-review-policy.json` by default.
 
 ## Manual run on a checkout
 

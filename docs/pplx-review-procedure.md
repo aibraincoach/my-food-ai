@@ -15,8 +15,9 @@ answer and compare findings with the named source head. Record the actual model,
 completion state, source-access limitations, failures and saved answer.
 A receipt for another head does not describe changed code.
 
-There is no replacement-review ladder or mandatory model family here. RT's Dec 7
-load instruction changes concurrency, not the required review. Completed receipts are evidence to reconcile before another submission.
+The runner requires a Gemini receipt. Check the [current review policy](../REVIEW_POLICY.md)
+before submitting a code review. Reconcile existing exact-head receipts before
+submitting again.
 
 ## Current runner behavior
 
@@ -27,13 +28,11 @@ can reuse an existing receipt. The old “Vercel gate / memory refusal / claimed
 head” exit-code descriptions are obsolete. Resource scheduling reduces concurrent
 jobs; no doc-only change removes executable resource accounting.
 
-The current runner reports 0 for a captured answer, 2 for an automation error,
-3 for a search deviation, 4 for model attestation disagreement, 5 for selection
-failure and 6 for head movement. These describe the tool, not permission to
-replace Perplexity. Even an exit0 capture can be incomplete: inspect the answer.
-Record the actual request/answer identity; a picker label alone does not prove
-which model answered. A mismatch is reported honestly, without an invented
-project-wide model-family restriction.
+Exit 0 means the runner captured or reused a receipt with a matching source head
+and Gemini identity across the named picker, request and follow-up box. Read
+the full answer and triage its findings. Exit 2 means automation error, 3 means
+search deviation, 4 means missing or mismatched model evidence, 5 means an
+approved Gemini could not be selected, and 6 means the PR head moved.
 
 mem-guard reads available memory and load, logs its recommendation and reduces
 batch capacity to one under pressure or unreadable resource metrics. It does not
@@ -63,9 +62,9 @@ Firefox's --restore-last-session and --remote-debugging-port options; do not cop
 a profile or use the owner's browser. If signed out or challenged, report the
 actual state rather than bypassing it.
 
-The runner reads PPLX_BIDI_WS for its WebSocket connection. For batch syntax and
-model options use node tools/pplx-review.mjs --help; --tabs N accepts exactly N PR URLs followed by --out and an output
-directory. PPLX_MODEL requests an offered picker model;
-selection/request evidence is reported separately from terminal answer evidence.
-Resource recommendations can reduce the batch to one. A failed automation is
-repaired and retried; an existing completed same-head answer is reconciled first.
+The runner reads PPLX_BIDI_WS for its WebSocket connection. Run
+node tools/pplx-review.mjs --help for single and batch syntax. Batch mode
+accepts exactly N PR URLs after --tabs N, then --out and a directory.
+It selects Gemini 4 Neon when offered, or Gemini 4 Hydrogen if Neon is
+unavailable. The reviewer owns periodic Perplexity checks while
+[AGY is the binding route](../REVIEW_POLICY.md).

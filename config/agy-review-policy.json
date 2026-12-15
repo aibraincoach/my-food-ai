@@ -5,5 +5,5 @@
   "effort": "high",
   "packet_limit_bytes": 150000,
   "timeout_seconds": 2700,
-  "preferred_models": ["gemini-3.8-flash-high"]
+  "preferred_models": ["gemini-4-neon-xhigh"]
 }

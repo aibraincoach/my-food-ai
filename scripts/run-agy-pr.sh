@@ -4,10 +4,10 @@ set -euo pipefail
 
 PR="${1:?PR number required}"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-MODEL="${AGY_MODEL:-gemini-4-neon-xhigh}"
 TIMEOUT="${AGY_TIMEOUT:-45m}"
 
 cd "$REPO_ROOT"
+MODEL="${AGY_MODEL:-$(node -p 'require("./config/agy-review-policy.json").preferred_models[0]')}"
 git fetch origin --quiet
 git fetch origin "pull/$PR/head" --quiet
 HEAD=$(gh pr view "$PR" --json headRefOid --jq .headRefOid)
