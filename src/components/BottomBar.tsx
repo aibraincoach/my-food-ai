@@ -46,7 +46,7 @@ export default function BottomBar({ onPlus, menuOpen = false }: { onPlus: () => 
       {!compact&&<span aria-hidden="true" className="max-w-full truncate whitespace-nowrap text-[10.5px] leading-none">{slot.label}</span>}
     </Link>;
   };
-  return <nav aria-label={t('primary')} aria-hidden={menuOpen||undefined} inert={menuOpen} data-pill data-compact={compact||undefined} className={`fixed left-1/2 z-50 [[data-mfa-sheet-open]_&]:z-[70] grid w-[calc(100%-32px)] max-w-[350px] -translate-x-1/2 grid-cols-5 grid-rows-1 items-center rounded-[33px] bg-surface-94 px-[6px] motion-safe:transition-[height] motion-safe:duration-150 ${compact?'h-11':'h-[66px]'}`} style={{opacity:menuOpen?0:1,pointerEvents:menuOpen?'none':undefined,bottom:'calc(24px + env(safe-area-inset-bottom))'}}>
+  return <nav aria-label={t('primary')} aria-hidden={menuOpen||undefined} inert={menuOpen} data-pill data-compact={compact||undefined} className={`fixed left-1/2 z-50 [[data-mfa-sheet-open]_&]:z-[70] grid w-[calc(100%-32px)] max-w-[350px] -translate-x-1/2 grid-cols-5 grid-rows-1 items-center rounded-[33px] bg-surface-94 px-[6px] ${compact?'h-11':'h-[66px]'}`} style={{opacity:menuOpen?0:1,pointerEvents:menuOpen?'none':undefined,bottom:'calc(24px + env(safe-area-inset-bottom))'}}>
     {link(SLOTS[0])}{link(SLOTS[1])}
     <div className="relative flex h-14 items-center justify-center">
       {pathname==='/'&&feedEmpty&&<div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 whitespace-nowrap pb-4"><Tooltip>{t('photoHint')}</Tooltip></div>}

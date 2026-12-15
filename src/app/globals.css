@@ -25,7 +25,7 @@ html:not([data-effects]) {
 }
 html:not([data-effects]) .animate-shimmer { animation: none; }
 html[data-effects] nav[data-pill] {
-  transition: opacity 160ms;
+  transition: opacity 160ms, height 150ms;
   -webkit-backdrop-filter: blur(var(--spacing-blur-pill));
   backdrop-filter: blur(var(--spacing-blur-pill));
   box-shadow: var(--color-shadow-pill);
@@ -47,6 +47,7 @@ html[data-effects] nav[data-pill] {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html[data-effects] nav[data-pill] { transition: none; }
   .animate-shimmer { animation: none; }
 }
 
