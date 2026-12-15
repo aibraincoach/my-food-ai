@@ -3,6 +3,8 @@ set local lock_timeout = '1s';
 set local statement_timeout = '30s';
 
 alter table public.follows add column accepted_at timestamptz;
+-- Existing accepted follows were accepted at creation (no separate accept time was stored before).
+update public.follows set accepted_at = created_at where status = 'accepted';
 
 create function public.stamp_follow_acceptance() returns trigger
 language plpgsql set search_path = public, pg_temp as $$
