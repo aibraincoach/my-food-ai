@@ -64,6 +64,7 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
     }
   }
 
+  const countWidth = String(current.count + Number(!current.liked)).length;
   const returnTo='/social/'+postId;
   const countLabel=t('commentCount',{count:comments});
   const count=<><Icon name="comment" size={21}/><span>{comments}</span></>;
@@ -74,7 +75,8 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
         aria-label={current.liked ? t('liked') : t('like')} aria-pressed={signedIn?current.liked:undefined}
         className={'min-h-12 min-w-11 px-4 active:bg-[#EFECE6]'+(current.liked ? ' text-accent' : '')}>
         <Icon name="heart" active={current.liked} size={22}
-          className={'motion-safe:group-active/action:scale-90 '+(current.pop?'motion-safe:animate-[meal-like-pop_120ms_ease-out]':'')}/><span>{current.count}</span>
+          className={'motion-safe:group-active/action:scale-90 '+(current.pop?'motion-safe:animate-[meal-like-pop_120ms_ease-out]':'')}/>
+        <span className="text-left tabular-nums" style={{width: `${countWidth}ch`}}>{current.count}</span>
       </ActionButton>
       {signedIn
         ? <Link href={returnTo+'#meal-comments'} aria-label={countLabel} className={controlClass}>{count}</Link>

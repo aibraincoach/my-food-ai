@@ -13,7 +13,7 @@ function nodes(node){
   if(Array.isArray(node))return node.flatMap(nodes);
   return node?.props?[node,...nodes(node.props.children)]:[];
 }
-function fixture(locale,onJoin,{signedIn=false,fetch=()=>assert.fail('Guest engagement must never send a write')}={}){
+function fixture(locale,onJoin,{signedIn=false,likes=2,fetch=()=>assert.fail('Guest engagement must never send a write')}={}){
   const exports={},states=[];
   const messages=JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8')).discover;
   let index=0;
@@ -41,7 +41,7 @@ function fixture(locale,onJoin,{signedIn=false,fetch=()=>assert.fail('Guest enga
     require(name){assert.ok(name in deps,name);return deps[name];}});
   return ()=>{
     index=0;
-    return nodes(exports.default({postId,signedIn,likes:2,comments:3,onJoin}));
+    return nodes(exports.default({postId,signedIn,likes,comments:3,onJoin}));
   };
 }
 
@@ -118,4 +118,16 @@ test('a failed unlike restores the filled heart without replaying the pop',async
   await new Promise(setImmediate);
   assert.equal(heart().props['aria-pressed'],true);
   assert.doesNotMatch(heart().props.children[0].props.className,/meal-like-pop/);
+});
+
+
+test('the Like count reserves room for both sides of a digit boundary', async()=>{
+  const render=fixture('en',undefined,{signedIn:true,likes:9,fetch:async()=>({ok:true,json:async()=>({liked:true})})});
+  const heart=()=>render().find(node=>node.props['aria-pressed']!==undefined);
+  assert.equal(heart().props.children[1].props.style.width,'2ch');
+  heart().props.onClick();
+  assert.equal(heart().props.children[1].props.children,10);
+  assert.equal(heart().props.children[1].props.style.width,'2ch');
+  await new Promise(setImmediate);
+  assert.equal(heart().props.children[1].props.style.width,'2ch');
 });
