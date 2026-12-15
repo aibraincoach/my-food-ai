@@ -46,7 +46,7 @@ test('action button delays progress, keeps its label, and restores rest or shows
 
   let [button, status] = render({});
   assert.equal(button.disabled, false);
-  assert.equal(button.children[0].props.children[1], 'Copy link');
+  assert.equal(button.children.props.children[0].props.children[1], 'Copy link');
   assert.equal(status.children, null);
   assert.match(button.className, /active:bg-/);
   let clicks = 0;
@@ -64,13 +64,13 @@ test('action button delays progress, keeps its label, and restores rest or shows
   timer.invoke();
   [button, status] = render({pending: true});
   assert.equal(status.children, 'Loading…');
-  assert.equal(button.children[0].props.children[1], 'Copy link');
+  assert.equal(button.children.props.children[0].props.children[1], 'Copy link');
   render({pending: false});
   [button, status] = render({});
   assert.equal(button.disabled, false);
   assert.equal(status.children, null);
   [button, status] = render({done: true});
-  assert.equal(button.children[1].props['aria-hidden'], false);
+  assert.equal(button.children.props.children[1].props['aria-hidden'], false);
   assert.equal(status.children, 'Link copied');
   [button] = render({disabled: true});
   assert.match(button.className, /opacity-40/);

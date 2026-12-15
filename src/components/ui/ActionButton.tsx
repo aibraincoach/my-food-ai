@@ -45,12 +45,14 @@ export function ActionButton({
       if (pending || disabled) { event.preventDefault(); return; }
       onClick?.(event);
     }}
-    className={`group/action inline-grid place-items-center transition-colors duration-100 motion-reduce:transition-none ${variant === 'plain' ? '' : 'min-h-[48px] min-w-[44px] font-semibold'} ${variants[variant]} ${disabled && !showDone ? 'opacity-40' : ''} ${className}`}
+    className={`group/action inline-flex items-center justify-center transition-colors duration-100 motion-reduce:transition-none ${variant === 'plain' ? '' : 'min-h-[48px] min-w-[44px] font-semibold'} ${variants[variant]} ${disabled && !showDone ? 'opacity-40' : ''} ${className}`}
   >
-    <span className={`relative col-start-1 row-start-1 inline-flex items-center justify-center gap-2 ${showDone && doneLabel ? 'invisible' : ''}`}>
-      {pending && showSpinner && <span aria-hidden="true" data-action-spinner className="absolute end-full me-1 size-3 animate-spin motion-reduce:animate-none rounded-full border-[1.5px] border-current border-e-transparent"/>}
-      {children}
+    <span className="inline-grid whitespace-nowrap">
+      <span data-action-label className={`relative col-start-1 row-start-1 inline-flex justify-self-center items-center justify-center gap-2 ${showDone && doneLabel ? 'invisible' : ''}`}>
+        {pending && showSpinner && <span aria-hidden="true" data-action-spinner className="absolute end-full me-1 size-3 animate-spin motion-reduce:animate-none rounded-full border-[1.5px] border-current border-e-transparent"/>}
+        {children}
+      </span>
+      {doneLabel && <span data-action-label aria-hidden={!showDone} className={`col-start-1 row-start-1 inline-flex justify-self-center items-center justify-center gap-2 ${showDone ? '' : 'invisible'}`}>{doneLabel}</span>}
     </span>
-    {doneLabel && <span aria-hidden={!showDone} className={`col-start-1 row-start-1 inline-flex items-center justify-center gap-2 ${showDone ? '' : 'invisible'}`}>{doneLabel}</span>}
   </button><span role="status" className="sr-only">{pending && showSpinner ? busyLabel : showDone ? doneLabel : null}</span></>;
 }
