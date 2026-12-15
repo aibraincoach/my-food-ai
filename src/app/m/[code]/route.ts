@@ -1,3 +1,4 @@
+import {mealStatisticsViewer,recordServedMeals} from '@/lib/social/meal-statistics';
 import {connection} from 'next/server';
 import {abortSignals} from '@/lib/cancellation';
 import {createClient} from '@/lib/supabase/server';
@@ -11,6 +12,7 @@ export async function GET(request:Request,{params}:{params:Promise<{code:string}
   const db=await createClient(abortSignals.timeout(8000)),{data,error}=await db.rpc('resolve_meal_share',{p_code:code});
   if(error)throw error;if(!data)return missing();
   if(typeof data!=='string'||!/^[a-f0-9-]{36}$/.test(data))throw new Error('Invalid meal address');
+  if(request.method==='GET')recordServedMeals([data],mealStatisticsViewer(db),'link-open');
   return new Response(null,{status:307,headers:{'Cache-Control':'private, no-store',Location:'/social/'+data,'X-Robots-Tag':'noindex, nofollow'}});
  }catch{return new Response('The meal could not be loaded. Try again.',{status:503,headers});}
 }

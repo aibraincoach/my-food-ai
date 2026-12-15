@@ -7,6 +7,7 @@ const messages=Object.fromEntries(['en','ja'].map(locale=>[locale,JSON.parse(rea
 function fixture(caption,names,{locale='en',showName=false,handle=null,avatarUrl=null,user=null,authError=null,valid=true}={}){const jsx=(type,props)=>({type,props}),exports={},meal={id:'meal',caption,items:names.map(name=>({name})),photos:[],show_name:showName,handle,avatar_url:avatarUrl,eaten_at:'2026-12-06T12:00:00Z'};vm.runInNewContext(code,{exports,Request,AbortSignal,require(name){
  if(name==='@/lib/cancellation')return{abortSignals};
  if(name==='@/lib/supabase/server')return{createClient:async signal=>{assert.ok(signal instanceof AbortSignal);return{auth:{getUser:async()=>({data:{user},error:authError})}}}};
+ if(name==='@/lib/social/meal-statistics')return{recordServedMeals:()=>{}};
  if(name==='@/lib/auth/shared-return')return sharedReturn;
  if(name==='@/components/legal/LegalLinks')return{default:'legal-links'};
  if(name==='react')return{cache:fn=>fn,Suspense:'suspense'};

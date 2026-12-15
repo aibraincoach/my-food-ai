@@ -1824,5 +1824,25 @@
     "yesterday": "Yesterday",
     "empty": "—"
   },
-  "privacyAdminVisibility": "アプリの管理者は、公開範囲にかかわらず、すべての食事を見ることができます。管理者が管理画面で利用者のページやフィードを開くたびに、その閲覧が監査一覧に記録されます。"
+  "privacyAdminVisibility": "アプリの管理者は、公開範囲にかかわらず、すべての食事を見ることができます。管理者が管理画面で利用者のページやフィードを開くたびに、その閲覧が監査一覧に記録されます。",
+  "statistics": {
+    "yourNumbers": "あなたの統計",
+    "thisWeek": "今週",
+    "allTime": "全期間",
+    "views": "表示回数",
+    "link_opens": "リンクの閲覧回数",
+    "likes": "いいね",
+    "comments": "コメント",
+    "new_followers": "新しいフォロワー",
+    "ownerOnly": "この数字を見られるのはあなただけです。",
+    "nothingYet": "まだデータがありません。",
+    "shareForViews": "食事をシェアして見てもらいましょう。",
+    "loadFailed": "統計を読み込めませんでした。",
+    "thisMeal": "この食事",
+    "noViews": "まだ表示されていません。",
+    "shareThisMeal": "この食事をシェアして見てもらいましょう。",
+    "privateMeal": "この食事を見られるのはあなただけなので、ほかの人への表示はありません。",
+    "viewDefinition": "食事が誰かに表示されるたびに、表示回数に加わります。",
+    "linkDefinition": "共有リンクからこの食事が開かれるたびに、リンクの閲覧回数に加わります。"
+  }
 }

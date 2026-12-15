@@ -1,3 +1,4 @@
+import {recordServedMeals} from '@/lib/social/meal-statistics';
 import LiveNutritionCard from '@/components/LiveNutritionCard';
 import type {FeedPost} from '@/lib/posts/feed';
 import LegalLinks from '@/components/legal/LegalLinks';
@@ -181,14 +182,17 @@ async function HomeFollowing(){
  const [rows,joined]=await Promise.all([homeFollowingRead(),user?Promise.resolve(db.rpc('joined_uid')).then(r=>!r.error&&r.data===user.id,()=>false):false]);
  const cards=rows.slice(0,20),last=cards.at(-1),next=rows.length>20&&last?encodeFeedCursor(last):null;
  let continuation;
+ const served=[...cards];
  if(joined){
   const [connections,recommendations]=await Promise.all([
    homeConnections(),
    next===null?readDiscoverMeals(db,null,true).catch(()=>null):undefined,
   ]);
+  served.push(...(recommendations?.items??[]));
   const caughtUp=!connections||connections.error?null:(connections.data??[]).some((row:{direction:string;status:string})=>row.direction==='outgoing'&&row.status==='accepted');
   continuation=<DiscoverContinuation initial={recommendations===null?null:recommendations?.items} next={recommendations?.next??null} caughtUp={caughtUp}/>;
  }
+ if(served.length)recordServedMeals(served.map(meal=>meal.id),user?.id);
  return <SocialFeed showReactions key={JSON.stringify(cards)} initial={cards} next={next} continuation={continuation}/>;
 }
 async function HomeDefaultFeed(){

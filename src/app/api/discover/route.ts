@@ -1,3 +1,4 @@
+import {mealStatisticsViewer,recordServedMeals} from '@/lib/social/meal-statistics';
 import {abortSignals} from '@/lib/cancellation';
 import {createClient} from '@/lib/supabase/server';
 import {engagementError, engagementHeaders} from '@/lib/social/engagement-route';
@@ -15,7 +16,9 @@ export async function GET(request: Request) {
   }
   try {
     const db = await createClient(abortSignals.any([request.signal, abortSignals.timeout(8000)]));
-    const data = tab === 'people' ? await readDiscoverPeople(db, before) : await readDiscoverMeals(db, before, params.get('unfollowed') === '1');
+    if (tab === 'people') return Response.json(await readDiscoverPeople(db, before), {headers: engagementHeaders});
+    const data = await readDiscoverMeals(db, before, params.get('unfollowed') === '1');
+    if (request.method==='GET'&&data.items.length) recordServedMeals(data.items.map(meal=>meal.id),mealStatisticsViewer(db));
     return Response.json(data, {headers: engagementHeaders});
   } catch {
     return engagementError(503);

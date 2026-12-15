@@ -1,0 +1,57 @@
+import 'server-only';
+import {after} from 'next/server';
+import type {SupabaseClient} from '@supabase/supabase-js';
+import {abortSignals} from '@/lib/cancellation';
+import {createAdminClient} from '@/lib/supabase/admin';
+
+export type MealStatistics = {
+  views: number;
+  link_opens: number;
+  likes: number;
+  comments: number;
+  new_followers: number;
+};
+
+export async function readMealStatistics(db: SupabaseClient, postId: string | null, thisWeek: boolean): Promise<MealStatistics | null> {
+  const {data,error}=await db.rpc('read_meal_statistics',{p_post_id:postId,p_this_week:thisWeek});
+  if(error||!Array.isArray(data)||data.length>1)throw Error('Meal statistics unavailable');
+  const row=data[0];
+  if(!row)return null;
+  const {views,link_opens,likes,comments,new_followers}=row;
+  if(![views,link_opens,likes,comments,new_followers].every(value=>Number.isSafeInteger(value)&&value>=0)){
+    throw Error('Invalid meal statistics');
+  }
+  return {views,link_opens,likes,comments,new_followers};
+}
+
+// Unknown identity after an auth error is distinct from a signed-out visit.
+export async function mealStatisticsViewer(db: SupabaseClient): Promise<string | null | undefined> {
+  try {
+    const {data,error}=await db.auth.getUser();
+    return error&&error.name!=='AuthSessionMissingError'?undefined:data.user?.id??null;
+  } catch {
+    return undefined;
+  }
+}
+
+// Count only admitted meal IDs from the serving handler. A rejected event
+// never delays the page or changes whether the viewer can see the meal.
+export function recordServedMeals(
+  ids: string[],
+  viewer: string | null | undefined | Promise<string | null | undefined>,
+  kind: 'view' | 'link-open' | 'link-view' = 'view',
+) {
+  if(!ids.length)return;
+  after(async()=>{
+    try {
+      const userId=await viewer;
+      if(userId===undefined)return;
+      const {error}=await createAdminClient(abortSignals.timeout(2500)).rpc('record_meal_statistics',{
+        p_post_ids:ids,p_viewer_id:userId,p_view:kind!=='link-open',p_link_open:kind!=='view',
+      });
+      if(error)throw Error();
+    } catch {
+      console.warn('Meal statistics unavailable');
+    }
+  });
+}
