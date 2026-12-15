@@ -67,7 +67,7 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
         className={controlClass+(current.liked ? ' text-accent' : '')}>
         <Icon name="heart" active={current.liked} size={22}/><span>{current.count}</span>
       </button>
-      {signedIn||onJoin
+      {signedIn
         ? <Link href={returnTo+'#meal-comments'} aria-label={countLabel} className={controlClass}>{count}</Link>
         : <button type="button" onClick={join} aria-label={countLabel} className={controlClass}>{count}</button>}
     </div>

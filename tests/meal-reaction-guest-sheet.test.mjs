@@ -13,7 +13,7 @@ function nodes(node){
   if(Array.isArray(node))return node.flatMap(nodes);
   return node?.props?[node,...nodes(node.props.children)]:[];
 }
-function fixture(locale){
+function fixture(locale,onJoin){
   const exports={},states=[];
   const messages=JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8')).discover;
   let index=0;
@@ -39,7 +39,7 @@ function fixture(locale){
     require(name){assert.ok(name in deps,name);return deps[name];}});
   return ()=>{
     index=0;
-    return nodes(exports.default({postId,signedIn:false,likes:2,comments:3}));
+    return nodes(exports.default({postId,signedIn:false,likes:2,comments:3,onJoin}));
   };
 }
 
@@ -66,4 +66,14 @@ for(const [locale,title,body,create,signin] of [
     sheet.props.onClose();
     assert.equal(render().find(node=>node.type==='sheet').props.open,false);
   }
+});
+
+test('both Discover guest controls use the same supplied join action',()=>{
+  let opens=0;
+  const render=fixture('en',()=>{opens++;});
+  const buttons=render().filter(node=>node.type==='button');
+  assert.equal(buttons.length,2);
+  for(const button of buttons)button.props.onClick();
+  assert.equal(opens,2);
+  assert.ok(!render().some(node=>node.type==='sheet'));
 });
