@@ -4,7 +4,7 @@ import Link from 'next/link';
 import {getLocale,getTranslations} from 'next-intl/server';
 import {createClient} from '@/lib/supabase/server';
 import {abortSignals} from '@/lib/cancellation';
-import {readPublicFeed} from '@/lib/social/public-feed';
+import {readSharedFirstPage} from '@/lib/social/public-feed';
 import CaptureMessages from '@/components/i18n/CaptureMessages';
 import {BrandMark} from '@/components/BrandMark';
 import {APP_NAME} from '@/lib/brand';
@@ -20,7 +20,7 @@ export default async function PublicFrontPage({returnTo}:{returnTo?:string|null}
   ]);
   let page;
   try {
-    page=await readPublicFeed(await createClient(abortSignals.timeout(8000)));
+    page=await readSharedFirstPage(await createClient(abortSignals.timeout(8000)),locale);
   } catch {
     page=null;
   }

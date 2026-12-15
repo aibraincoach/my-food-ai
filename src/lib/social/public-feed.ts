@@ -28,6 +28,18 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
  // by owner data. Cursor progress uses selected IDs even if a card disappeared.
  return{cards:selected.flatMap(row=>byId.has(row.id)?[byId.get(row.id)!]:[]),next:last&&data[0]?.has_more?encodePublicCursor({excluded:cursor?.excluded??selected.map(row=>row.id),before:cursor?{id:last.id,eaten_at:last.eaten_at}:null}):null};
 }
+/** The signed-out front page shows the same public meals to every visitor, so one
+ * database read per language serves them all inside the window (RT, #1488: reads
+ * hold at a million users). Only successful reads are cached; a failure is never
+ * served to the next visitor. The client-side cursor pages stay per-visitor. */
+export const PUBLIC_FIRST_PAGE_SHARE_WINDOW_MS=60_000;
+let sharedFirstPage:{locale:string;expires:number;value:PublicFeedPage}|null=null;
+export async function readSharedFirstPage(db:SupabaseClient,locale:string):Promise<PublicFeedPage>{
+ if(sharedFirstPage&&sharedFirstPage.locale===locale&&sharedFirstPage.expires>Date.now())return sharedFirstPage.value;
+ const value=await readPublicFeed(db,null);
+ sharedFirstPage={locale,expires:Date.now()+PUBLIC_FIRST_PAGE_SHARE_WINDOW_MS,value};
+ return value;
+}
 export type FollowSuggestion={handle:string;avatar_url:string|null;photo:SharedCard['photos'][number];last_eaten_at:string|null};
 export async function readFollowSuggestions(db:SupabaseClient,shareCode:string|null=null):Promise<FollowSuggestion[]>{
  const {data,error}=await db.rpc('public_follow_suggestions',{p_share_code:shareCode});
