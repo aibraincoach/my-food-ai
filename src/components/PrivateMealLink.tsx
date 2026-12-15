@@ -1,4 +1,5 @@
 'use client';
+import {ActionButton} from '@/components/ui/ActionButton';
 import {createAttributionSequence} from '@/lib/sharing/attribution-client';
 import {abortSignals} from '@/lib/cancellation';
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
@@ -13,14 +14,15 @@ type Details={visibility:MealVisibility;code:string;owner:boolean;caption:string
 export default function PrivateMealLink({postId,onOpening,className}:{postId:string;onOpening:()=>void;className:string}){
  const t=useTranslations('post.share'),locale=useLocale(),router=useRouter();
  const [attribution]=useState(()=>createAttributionSequence(fetch)),[prepared,setPrepared]=useState<{base:string;url:string;version:number}|null>(null),[attributionVersion,setAttributionVersion]=useState(0);
- const [open,setOpen]=useState(false),[details,setDetails]=useState<Details|null>(null),[secret,setSecret]=useState(''),[showName,setShowName]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState<'copied'|'failed'|'off'|null>(null),[confirmReplace,setConfirmReplace]=useState(false),[unconfirmed,setUnconfirmed]=useState(false),[confirmPhoto,setConfirmPhoto]=useState(false);
+ const [copying,setCopying]=useState(false);
+ const [open,setOpen]=useState(false),[details,setDetails]=useState<Details|null>(null),[secret,setSecret]=useState(''),[showName,setShowName]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState<'copied'|'messagesCopied'|'failed'|'off'|null>(null),[confirmReplace,setConfirmReplace]=useState(false),[unconfirmed,setUnconfirmed]=useState(false),[confirmPhoto,setConfirmPhoto]=useState(false);
  const shareBody=useRef<HTMLDivElement>(null),photoLease=useRef('');
  const [photoState,setPhotoState]=useState<{source:string;file:File|null;preview:string;failed:boolean}|null>(null),running=useRef(false),mutationPending=useRef(false),inspecting=useRef(false),generation=useRef(0),linkUnknown=useRef(false);
  useEffect(()=>{const counter=generation;return()=>{counter.current++;};},[]);
  // UI retirement must not release custody of a write still awaiting its receipt.
  const retire=useCallback(()=>{
   clearShareDOM(shareBody.current);generation.current++;inspecting.current=false;running.current=mutationPending.current;
-  attribution.clear();setPrepared(null);setSecret('');setDetails(null);setOpen(false);setBusy(false);setNotice(null);
+  attribution.clear();setPrepared(null);setSecret('');setDetails(null);setOpen(false);setBusy(false);setCopying(false);setNotice(null);
   setConfirmReplace(false);setConfirmPhoto(false);setPhotoState(null);
   if(photoLease.current){URL.revokeObjectURL(photoLease.current);photoLease.current='';}
  },[attribution]);
@@ -67,8 +69,8 @@ export default function PrivateMealLink({postId,onOpening,className}:{postId:str
   void fetch(photoSource,{cache:'no-store',signal:pending.signal}).then(async response=>{if(!response.ok)throw Error();const blob=await response.blob();if(!['image/webp','image/jpeg','image/png'].includes(blob.type)||blob.size<=0||blob.size>8*1024**2)throw Error();if(!live||current!==generation.current)return;const file=new File([blob],'meal.'+(blob.type==='image/jpeg'?'jpg':blob.type==='image/png'?'png':'webp'),{type:blob.type});objectUrl=URL.createObjectURL(file);photoLease.current=objectUrl;setPhotoState({source:photoSource,file,preview:objectUrl,failed:false});}).catch(()=>{if(live&&current===generation.current)setPhotoState({source:photoSource,file:null,preview:'',failed:true});}).finally(()=>pending.dispose());
   return()=>{live=false;pending.abort();if(objectUrl&&photoLease.current===objectUrl){URL.revokeObjectURL(objectUrl);photoLease.current='';}};
  },[photoSource]);
- const shareAction=async(action:(address:string)=>Promise<'shared'|'copied'|'cancelled'>)=>{if(!url||attributionPending||busy||running.current||linkUnknown.current)return;const current=generation.current;running.current=true;setBusy(true);setNotice(null);try{const address=consumeAttribution();const result=await action(address);if(generation.current===current&&result==='copied')setNotice('copied');}catch{if(generation.current===current)setNotice('failed');}finally{if(generation.current===current){running.current=false;setBusy(false);}}};
- const copy=()=>shareAction(async address=>{await navigator.clipboard.writeText(address);return 'copied';});
+ const shareAction=async(action:(address:string)=>Promise<'shared'|'copied'|'cancelled'>,isCopy=false)=>{if(!url||attributionPending||busy||running.current||linkUnknown.current)return;const current=generation.current;running.current=true;setBusy(true);setCopying(isCopy);setNotice(null);try{const address=consumeAttribution();const result=await action(address);if(generation.current===current&&result==='copied')setNotice(isCopy?'copied':'messagesCopied');}catch{if(generation.current===current)setNotice('failed');}finally{if(generation.current===current){running.current=false;setBusy(false);setCopying(false);}}};
+ const copy=()=>shareAction(async address=>{await navigator.clipboard.writeText(address);return 'copied';},true);
  const messages=()=>shareAction(address=>copyPrivateLinkAndOpenMessages(address,t('sharedMeal'),ios,navigator.clipboard,address=>window.location.assign(address)));
  const more=(sendPhoto=false)=>{if(photoPending)return;return shareAction(address=>nativePrivateMealShare(address,t('sharedMeal'),sendPhoto?photo:null,navigator));};
  let fileSharing=false;
@@ -85,8 +87,11 @@ export default function PrivateMealLink({postId,onOpening,className}:{postId:str
    {confirmReplace&&<div className="rounded-card border border-line p-3"><p className="text-detail">{t('replaceLinkWarning')}</p><button type="button" disabled={busy||unconfirmed} className="min-h-tap underline" onClick={()=>void modify('replace')}>{t('confirmReplaceLink')}</button><button type="button" disabled={busy||unconfirmed} className="ml-4 min-h-tap underline" onClick={()=>setConfirmReplace(false)}>{t('cancelShare')}</button></div>}
   {url&&<>
    <div className="my-3 flex flex-wrap gap-2" aria-label={t('shareMeal')}>
-    {privateShareTargets(locale).map(target=>target==='copy'||target==='messages'?
-      <button key={target} type="button" disabled={transportBlocked} className="min-h-tap rounded-field border border-line px-4" onClick={()=>void(target==='copy'?copy():messages())}>{labels[target]}</button>:
+    {privateShareTargets(locale).map(target=>target==='copy'?<ActionButton key={target} variant="plain" pending={copying} disabled={!copying&&transportBlocked}
+      done={notice==='copied'} doneLabel={t('linkCopied')} busyLabel={t('loading')}
+      className="min-h-tap border border-line px-4" onClick={()=>void copy()}>{labels.copy}</ActionButton>:
+    target==='messages'?
+      <button key={target} type="button" disabled={transportBlocked} className="min-h-tap rounded-field border border-line px-4" onClick={()=>void messages()}>{labels[target]}</button>:
       <a key={target} href={privateShareTargetUrl(target,outbound,t('sharedMeal'))} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
         aria-disabled={transportBlocked} tabIndex={transportBlocked?-1:0}
         onClick={event=>{if(transportBlocked||running.current||linkUnknown.current)event.preventDefault();else consumeAttribution();}}
@@ -104,6 +109,6 @@ export default function PrivateMealLink({postId,onOpening,className}:{postId:str
   </>}
   <div className="text-detail"><p>{t('linkAudienceNotice')}</p><p className="mt-2">{t('linkRetainedCopyNotice')}</p><p className="mt-2">{t('linkRecopyNotice')}</p></div>
  </>}
- {(busy||attributionPending)&&<p role="status" className="text-detail text-muted">{t('loading')}</p>}{notice&&<p role={notice==='failed'?'alert':'status'} className="text-detail">{t(notice==='copied'?'linkCopied':notice==='off'?'shareLinkOff':'shareFailed')}</p>}
+ {!copying&&(busy||attributionPending)&&<p role="status" className="text-detail text-muted">{t('loading')}</p>}{notice&&notice!=='copied'&&<p role={notice==='failed'?'alert':'status'} className="text-detail">{t(notice==='messagesCopied'?'linkCopied':notice==='off'?'shareLinkOff':'shareFailed')}</p>}
  </div></Sheet></>;
 }

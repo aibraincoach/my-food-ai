@@ -1,4 +1,5 @@
 'use client';
+import {ActionButton} from '@/components/ui/ActionButton';
 
 import Link from 'next/link';
 import {useRef, useState} from 'react';
@@ -36,19 +37,24 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
     inflight.current = true;
     setBusy(true);
     setError(false);
+    const before = current;
+    const nextLiked = !before.liked;
+    const reaction = (liked: boolean) => ({
+      liked,
+      count: Math.max(0, before.count + Number(liked) - Number(before.liked)),
+    });
+    setCurrent(reaction(nextLiked));
     try {
       const response = await fetch('/api/social/'+postId+'/like', {
-        method: current.liked ? 'DELETE' : 'PUT',
+        method: nextLiked ? 'PUT' : 'DELETE',
         signal: abortSignals.timeout(8000),
       });
       if (!response.ok) throw Error();
       const result = await response.json();
       if (typeof result.liked !== 'boolean') throw Error();
-      setCurrent(previous => ({
-        liked: result.liked,
-        count: Math.max(0, previous.count + Number(result.liked) - Number(previous.liked)),
-      }));
+      setCurrent(reaction(result.liked));
     } catch {
+      setCurrent(before);
       setError(true);
     } finally {
       setBusy(false);
@@ -62,11 +68,11 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
   const controlClass="flex min-h-11 items-center gap-1.5";
   return <>
     <div className="flex min-h-11 items-center gap-5 text-[15px]">
-      <button type="button" onClick={()=>void like()} disabled={busy}
+      <ActionButton variant="plain" onClick={()=>void like()} pending={busy} busyLabel={t('loading')}
         aria-label={current.liked ? t('liked') : t('like')} aria-pressed={signedIn?current.liked:undefined}
-        className={controlClass+(current.liked ? ' text-accent' : '')}>
+        className={'min-h-11 min-w-11'+(current.liked ? ' text-accent' : '')}>
         <Icon name="heart" active={current.liked} size={22}/><span>{current.count}</span>
-      </button>
+      </ActionButton>
       {signedIn
         ? <Link href={returnTo+'#meal-comments'} aria-label={countLabel} className={controlClass}>{count}</Link>
         : <button type="button" onClick={join} aria-label={countLabel} className={controlClass}>{count}</button>}

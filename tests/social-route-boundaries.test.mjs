@@ -159,7 +159,7 @@ test('Meals to People and back searches the carried query once per mount without
    if(name==='@/lib/social/visibility')return require('../src/lib/social/visibility.ts');
    if(name==='@/lib/auth/handle')return{HANDLE_MAX_LENGTH:80};if(name==='@/lib/posts/summary-line')return{summaryLine:()=> 'meal summary'};
    if(name==='@/i18n/format')return{formatDate:()=> 'date',formatEnergy:String,formatNutrient:String,formatPortion:String};
-   if(name==='@/components/ui/Icon')return{Icon:'Icon'};if(name==='@/components/ui/Button')return{Button:'button'};
+   if(name==='@/components/ui/Icon')return{Icon:'Icon'};if(name==='@/components/ui/Button')return{Button:'button'};if(name==='@/components/ui/ActionButton')return{ActionButton:'button'};
    if(name==='./LiveNutritionCard')return{default:'LiveNutritionCard'};
    if(name==='./SearchTabs'||name==='@/components/social/SearchTabs')return{default:'SearchTabs'};
    if(name==='next/link')return{default:'Link'};if(name.startsWith('@/components/'))return{default:name};throw Error(name);
@@ -179,7 +179,7 @@ test('Meals to People and back searches the carried query once per mount without
  for(const kind of ['meals','people']){const empty=mount(kind,'');empty.render();await new Promise(setImmediate);empty.unmount();}assert.equal(fetches.length,3,'blank tabs do not search');
  const single=mount('people','R');single.render();await new Promise(setImmediate);single.render();await new Promise(setImmediate);single.unmount();assert.equal(fetches.length,4,'one-character carried query searches once');assert.equal(new URL(fetches[3],'http://localhost').searchParams.get('handle'),'R');
  const retry=mount('people','mo');retry.render();await new Promise(setImmediate);let tree=retry.render();
- await find(tree,n=>n.type==='button'&&text(n)==='social.actions.request').props.onClick();tree=retry.render();assert.ok(find(tree,n=>n.props.role==='alert'&&text(n)==='social.saveFailed'),'failed follow is visible');
+ await find(tree,n=>n.type==='button'&&text(n)==='social.actions.request').props.onClick();tree=retry.render();assert.ok(find(tree,n=>n.props.role==='alert'&&text(n)==='social.followFailed'),'failed follow is visible');
  await find(tree,n=>n.type==='button'&&text(n)==='social.actions.request').props.onClick();tree=retry.render();assert.equal(find(tree,n=>n.props.role==='alert'),null,'successful follow retry clears the old failure');assert.ok(text(tree).includes('social.requested'));assert.equal(followRequests.length,2);retry.unmount();
 });
 
