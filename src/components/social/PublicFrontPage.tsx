@@ -73,6 +73,9 @@ export default async function PublicFrontPage({returnTo}:{returnTo?:string|null}
           {page?<PublicFeed initial={page} readAt={readAt}/>:<p role="alert" className="p-screen-x text-detail text-muted">{feed('loadFailed')}</p>}
         </section>
       </div>
+      <div className="sticky bottom-[calc(27px+env(safe-area-inset-bottom))] z-20 mx-screen-x mb-2 mt-4 bg-transparent desktop:hidden">
+        <Link href={signUp} className="flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-text font-semibold text-surface">{t('createAccount')}</Link>
+      </div>
       <footer className="shrink-0 border-t border-hairline">
         <nav className="flex flex-wrap justify-center gap-x-5 px-screen-x py-4 text-[13px] text-muted">
           {footerLinks.map(([href,label])=><Link key={href} href={href} className="flex min-h-tap items-center underline underline-offset-4">{label}</Link>)}
