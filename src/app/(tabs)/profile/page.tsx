@@ -39,7 +39,7 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
     supabase.auth.getClaims(),
   ]);
   if (error) throw new Error(t("loadFailed"));
-  const [countResult,connections,joined]=await Promise.all([supabase.rpc('social_counts',{p_handle:profile.handle}),supabase.rpc('social_connections'),supabase.rpc('joined_uid')]);
+  const [countResult,connections,joined]=await Promise.all([profile.handle?supabase.rpc('social_counts',{p_handle:profile.handle}):Promise.resolve({data:[{meals:0,followers:0,following:0}],error:null}),supabase.rpc('social_connections'),supabase.rpc('joined_uid')]);
   if(countResult.error||connections.error)throw Error(t('loadFailed'));
   const counts=countResult.data?.[0];if(!counts)throw Error(t('loadFailed'));
   const ts=await getTranslations('social'),ta=await getTranslations('auth');
@@ -55,7 +55,7 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
   return (
     <DesktopWorkspace width={820} detail={post?<Suspense key={post} fallback={<PostOpenFrame id={post} desktopModal/>}><PostDetail id={post} desktopModal/></Suspense>:undefined}><main className="flex flex-1 flex-col desktop:pt-4">
       <ProfileIdentity key={user.id} userId={user.id} handle={profile.handle} handleHelp={ta('handleHelp')} guest={guest} initialName={profile.display_name??null} initialMediaId={profile.avatar_media_id??null}>
-      <div className="flex px-screen-x py-3">{(['meals','followers','following']as const).map(key=>{const value=key==='meals'?counts.meals:counts[key];const content=<><span className="text-[17px] font-semibold">{value}</span><span className="text-[12px] text-muted">{ts(key)}</span></>;return key==='meals'?<div key={key} className="flex flex-1 flex-col items-center">{content}</div>:<Link key={key} href={'/people/'+encodeURIComponent(profile.handle)+'/'+key} className="flex flex-1 flex-col items-center">{content}</Link>;})}</div>
+      <div className="flex px-screen-x py-3">{(['meals','followers','following']as const).map(key=>{const value=key==='meals'?counts.meals:counts[key];const content=<><span className="text-[17px] font-semibold">{value}</span><span className="text-[12px] text-muted">{ts(key)}</span></>;return key==='meals'||!profile.handle?<div key={key} className="flex flex-1 flex-col items-center">{content}</div>:<Link key={key} href={'/people/'+encodeURIComponent(profile.handle)+'/'+key} className="flex flex-1 flex-col items-center">{content}</Link>;})}</div>
       </ProfileIdentity>
       {joined.data===user.id&&<MealStatistics/>}
       <ProfileGrid initialPage={posts} />
