@@ -21,13 +21,13 @@ test('ready metadata hydration does not refresh SSR; pending completion and unkn
 test('mounted readiness observer skips initial Home reloads but still refreshes an observed completion and other tabs',async()=>{
  const vm=await import('node:vm'),ts=await import('typescript'),{readFileSync}=await import('node:fs');
  const code=ts.default.transpileModule(readFileSync(new URL('../src/components/PostReadinessListener.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.default.ModuleKind.CommonJS,target:ts.default.ScriptTarget.ES2022,jsx:ts.default.JsxEmit.ReactJSX}}).outputText;
- async function mount(home,shell=false){
+ async function mount(home,shell=false,path=home?'/':'/days'){
   const events=new EventTarget(),document=Object.assign(new EventTarget(),{visibilityState:'visible',readyState:'complete',querySelector:selector=>selector==='[data-shell]'?(shell?{}:null):home?{}:null}),exports={};let effect,refreshes=0,pendingRows=[],subscribed,revalidations=0,day=null;const FakeDate=class extends Date{toDateString(){return day??super.toDateString();}};const timers=new Map();events.addEventListener('feed-revalidate',()=>revalidations++);
   const channel={on(){return this;},subscribe(fn){subscribed=fn;return this;}};
   const db={auth:{onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),getUser:async()=>({data:{user:{id:'owner'}}}),getSession:async()=>({data:{session:{user:{id:'owner'}}}})},channel:()=>channel,removeChannel:async()=>{},from:()=>({select:()=>{
    const query={eq(){return this;},is(){return this;},in:async()=>({data:pendingRows,error:null}),order(){return this;},limit:async()=>({data:[{id:'meal',status:'ready'}],error:null})};return query;
   }})};
-  vm.default.runInNewContext(code,{exports,Map,Date:FakeDate,Promise,Event,CustomEvent,window:events,document,location:{pathname:home?'/':'/days'},setTimeout:(run)=>{timers.set(1,run);return 1;},clearTimeout:id=>timers.delete(id),require(name){if(name==='@/lib/client/tab-return')return tabReturnModule(events,document);if(name==='next-intl')return englishIntl;if(name==='next-intl/server')return englishIntlServer;if(name==='@/i18n/format')return readingFormat;
+  vm.default.runInNewContext(code,{exports,Map,Date:FakeDate,Promise,Event,CustomEvent,window:events,document,location:{pathname:path},setTimeout:(run)=>{timers.set(1,run);return 1;},clearTimeout:id=>timers.delete(id),require(name){if(name==='@/lib/client/tab-return')return tabReturnModule(events,document);if(name==='next-intl')return englishIntl;if(name==='next-intl/server')return englishIntlServer;if(name==='@/i18n/format')return readingFormat;
    if(name==='react')return{useEffect:run=>{effect=run;},useState:initial=>[initial,()=>{}]};
    if(name==='react/jsx-runtime')return{jsx:()=>null};
    if(name==='next/navigation')return{useRouter:()=>({refresh(){refreshes++;}})};
@@ -50,4 +50,8 @@ test('mounted readiness observer skips initial Home reloads but still refreshes 
  assert.equal(shell.revalidations(),2);assert.equal(shell.refreshes(),0,'the active shell updates its API reader rather than replacing the page');
  shell.visible();shell.minute();assert.equal(shell.revalidations(),2,'once the meal is finished the refreshes stop again');
  shell.setDay('Tue Jan 02 2024');shell.minute();assert.equal(shell.revalidations(),3,'a new local day refreshes Home once');shell.minute();assert.equal(shell.revalidations(),3);shell.cleanup();
+ const social=await mount(false,false,'/social/meal-1');assert.equal(social.refreshes(),0);
+ await social.reconnect();assert.equal(social.refreshes(),0,'a shared meal page does not refresh its served view');
+ social.setPending([{id:'pending-meal'}]);social.visible();assert.equal(social.refreshes(),0,'a waiting meal does not refresh a shared meal page');
+ social.events.dispatchEvent(new CustomEvent('post-ready',{detail:{id:'pending-meal'}}));assert.equal(social.refreshes(),0);social.cleanup();
 });

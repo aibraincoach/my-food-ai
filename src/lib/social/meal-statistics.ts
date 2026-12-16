@@ -35,9 +35,10 @@ export async function mealStatisticsViewer(db: SupabaseClient): Promise<string |
   }
 }
 
-// A router or browser prefetch renders a page ahead of time, and a client
-// router refresh (root "refetch" state tree) or server action re-renders the
-// current page; neither is a new view shown to a person.
+// A browser prefetch and a server action re-render are not a view shown to a
+// person. Next.js seals its own router flight headers from userland headers(),
+// so the app keeps its router prefetch and readiness refresh renders from
+// re-serving a counted page (see PostReadinessListener and Home's feed marker).
 function nonViewRequest(): Promise<boolean> {
   const unavailable=(error?:unknown)=>{
     console.warn('Meal statistics request headers unavailable'+(error instanceof Error?': '+error.message:''));
@@ -47,17 +48,8 @@ function nonViewRequest(): Promise<boolean> {
     return headers().then(h=>{
       const tokens=(value:string|null)=>(value??'').toLowerCase().split(/[;,]/).map(v=>v.trim());
       const purpose=tokens(h.get('purpose')),secPurpose=tokens(h.get('sec-purpose'));
-      if(h.get('next-router-prefetch')!==null||h.get('next-router-segment-prefetch')!==null
-        ||purpose.includes('prefetch')||secPurpose.includes('prefetch')||secPurpose.includes('prerender')
-        ||h.get('next-action')!==null)return true;
-      const tree=h.get('next-router-state-tree');
-      if(tree){
-        try{
-          const state=JSON.parse(decodeURIComponent(tree));
-          if(Array.isArray(state)&&state[3]==='refetch')return true;
-        }catch{}
-      }
-      return false;
+      return purpose.includes('prefetch')||secPurpose.includes('prefetch')||secPurpose.includes('prerender')
+        ||h.get('next-action')!==null;
     },unavailable);
   } catch (error) {
     return Promise.resolve(unavailable(error));

@@ -74,7 +74,7 @@ for(const locale of ['en','ja'])for(const [scenario,meals] of scenarios)for(cons
 });
 for(const locale of ['en','ja'])test(`${locale}: explicit Following stays selectable when empty`,async()=>{
  const f=fixture(locale,0),tree=await f.render({searchParams:Promise.resolve({view:'following'})}),tab=find(tree,node=>node.type===f.tabs);
- assert.equal(tab.props.view,'following');assert.equal(f.requests.length,0);const following=find(tree,node=>node.type?.name==='HomeFollowing');await following.type(following.props);assert.equal(f.requests.length,1);
+ assert.equal(tab.props.view,'following');assert.equal(f.requests.length,0);const following=find(tree,node=>node.type?.name==='HomeFollowing');assert.ok(find(tree,node=>node.props&&node.props['data-home-feed']!==undefined),'Following feed must carry the home feed marker so readiness does not refresh it');await following.type(following.props);assert.equal(f.requests.length,1);
  assert.equal(find(f.tabs(tab.props),node=>node.type==='Link'&&node.props.href==='/?view=following').props['aria-current'],'page');
 });
 for(const failure of ['error','invalid response'])test(`Home keeps own meals available on ${failure}`,async()=>{

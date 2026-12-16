@@ -16,7 +16,10 @@ export default function PostReadinessListener() {
     const db = createClient();
     // The installed shell owns an in-place client reader. A route refresh
     // would replace that cached page with a blank server Suspense boundary.
-    const refreshView=()=>{if(document.querySelector('[data-shell]'))window.dispatchEvent(new Event('feed-revalidate'));else router.refresh();};
+    // A shared meal page is a served view; a readiness refresh there would
+    // re-serve the meal page and count another view. Its own realtime events
+    // still settle readiness in place.
+    const refreshView=()=>{if(location.pathname.startsWith('/social/'))return;if(document.querySelector('[data-shell]'))window.dispatchEvent(new Event('feed-revalidate'));else router.refresh();};
     const pending = new Set<string>();
     const known = new Map<string, string>();
     const listsAll = () => location.pathname !== '/' && Boolean(document.querySelector('[data-lists-all]'));
