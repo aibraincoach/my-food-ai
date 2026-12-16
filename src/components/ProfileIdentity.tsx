@@ -45,7 +45,7 @@ export default function ProfileIdentity({userId,handle:initialHandle,handleHelp,
  // The handle is saved first: a refused handle keeps the sheet open with both
  // typed values, and the name is only sent once the handle has been accepted.
  const saveHandle=async():Promise<boolean>=>{
-  if(!normalizeHandle(handleDraft)){setHandleError('handleInvalid');return false;}
+  if(!normalizeHandle(handleDraft)){setHandleError({field:displayErrorText('handleInvalid'),text:apiError('handleInvalid')});return false;}
   try{
    const response=await fetch('/api/profile/handle',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({handle:normalizeHandle(handleDraft)})});
    const payload=await response.json().catch(()=>null);
