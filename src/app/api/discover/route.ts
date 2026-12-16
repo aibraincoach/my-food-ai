@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     const db = await createClient(abortSignals.any([request.signal, abortSignals.timeout(8000)]));
     if (tab === 'people') return Response.json(await readDiscoverPeople(db, before), {headers: engagementHeaders});
     const data = await readDiscoverMeals(db, before, params.get('unfollowed') === '1');
-    if (request.method==='GET'&&data.items.length) recordServedMeals(data.items.map(meal=>meal.id),mealStatisticsViewer(db));
+    if (request.method==='GET'&&data.items.length) recordServedMeals(data.items.map(meal=>meal.id),await mealStatisticsViewer(db));
     return Response.json(data, {headers: engagementHeaders});
   } catch {
     return engagementError(503);

@@ -192,7 +192,7 @@ async function HomeFollowing(){
   const caughtUp=!connections||connections.error?null:(connections.data??[]).some((row:{direction:string;status:string})=>row.direction==='outgoing'&&row.status==='accepted');
   continuation=<DiscoverContinuation initial={recommendations===null?null:recommendations?.items} next={recommendations?.next??null} caughtUp={caughtUp}/>;
  }
- if(served.length)recordServedMeals(served.map(meal=>meal.id),user?.id);
+ if(served.length)recordServedMeals(served.map(meal=>meal.id),user?.id??null);
  return <SocialFeed showReactions key={JSON.stringify(cards)} initial={cards} next={next} continuation={continuation}/>;
 }
 async function HomeDefaultFeed(){

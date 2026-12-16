@@ -41,15 +41,20 @@ export function recordServedMeals(
   viewer: string | null | undefined | Promise<string | null | undefined>,
   kind: 'view' | 'link-open' | 'link-view' = 'view',
 ) {
-  if(!ids.length)return;
+  // The SQL event cap is 40 ids; dedupe and chunk so a large feed never drops the whole batch.
+  const unique=[...new Set(ids)].filter(Boolean);
+  if(!unique.length)return;
   after(async()=>{
     try {
       const userId=await viewer;
       if(userId===undefined)return;
-      const {error}=await createAdminClient(abortSignals.timeout(2500)).rpc('record_meal_statistics',{
-        p_post_ids:ids,p_viewer_id:userId,p_view:kind!=='link-open',p_link_open:kind!=='view',
-      });
-      if(error)throw Error();
+      const admin=createAdminClient(abortSignals.timeout(2500));
+      for(let start=0;start<unique.length;start+=40){
+        const {error}=await admin.rpc('record_meal_statistics',{
+          p_post_ids:unique.slice(start,start+40),p_viewer_id:userId,p_view:kind!=='link-open',p_link_open:kind!=='view',
+        });
+        if(error)throw Error();
+      }
     } catch {
       console.warn('Meal statistics unavailable');
     }

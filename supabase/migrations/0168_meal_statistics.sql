@@ -88,7 +88,7 @@ begin
   return query
   with owned as materialized (
     select p.id from public.posts p where p.user_id = viewer
-      and p.deleted_at is null and (p_post_id is null or p.id = p_post_id)
+      and p.deleted_at is null and p.status = 'ready' and (p_post_id is null or p.id = p_post_id)
   ), activity as (
     select coalesce(sum(d.views), 0)::bigint as views, coalesce(sum(d.link_opens), 0)::bigint as link_opens
     from owned o join public.meal_daily_statistics d on d.post_id = o.id
