@@ -35,7 +35,9 @@ export async function mealStatisticsViewer(db: SupabaseClient): Promise<string |
   }
 }
 
-// A router or browser prefetch renders a page ahead of time; it is not a view shown to a person.
+// A router or browser prefetch renders a page ahead of time, and a client
+// router refresh (root "refetch" state tree) or server action re-renders the
+// current page; neither is a new view shown to a person.
 function prefetchedRequest(): Promise<boolean> {
   const unavailable=(error?:unknown)=>{
     console.warn('Meal statistics request headers unavailable'+(error instanceof Error?': '+error.message:''));
@@ -45,8 +47,17 @@ function prefetchedRequest(): Promise<boolean> {
     return headers().then(h=>{
       const tokens=(value:string|null)=>(value??'').toLowerCase().split(/[;,]/).map(v=>v.trim());
       const purpose=tokens(h.get('purpose')),secPurpose=tokens(h.get('sec-purpose'));
-      return h.get('next-router-prefetch')!==null||h.get('next-router-segment-prefetch')!==null
-        ||purpose.includes('prefetch')||secPurpose.includes('prefetch')||secPurpose.includes('prerender');
+      if(h.get('next-router-prefetch')!==null||h.get('next-router-segment-prefetch')!==null
+        ||purpose.includes('prefetch')||secPurpose.includes('prefetch')||secPurpose.includes('prerender')
+        ||h.get('next-action')!==null)return true;
+      const tree=h.get('next-router-state-tree');
+      if(tree){
+        try{
+          const state=JSON.parse(decodeURIComponent(tree));
+          if(Array.isArray(state)&&state[3]==='refetch')return true;
+        }catch{}
+      }
+      return false;
     },unavailable);
   } catch (error) {
     return Promise.resolve(unavailable(error));
