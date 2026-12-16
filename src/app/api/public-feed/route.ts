@@ -10,7 +10,7 @@ export async function GET(request:Request){
   const db=await createClient(abortSignals.timeout(8000));
   const viewer=mealStatisticsViewer(db);
   const page=await readPublicFeed(db,before);
-  if(request.method==="GET"&&page.cards.length)recordServedMeals(page.cards.map(meal=>meal.id),await viewer);
+  if(request.method==="GET"&&page.cards.length)recordServedMeals(page.cards.map(meal=>meal.id),viewer);
   return Response.json(page,{headers});
  }
  catch{return Response.json({message_code:'unknownFailure'},{status:503,headers});}

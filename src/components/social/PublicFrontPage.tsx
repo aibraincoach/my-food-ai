@@ -25,7 +25,7 @@ export default async function PublicFrontPage({returnTo}:{returnTo?:string|null}
     const db=await createClient(abortSignals.timeout(8000));
     const viewer=mealStatisticsViewer(db);
     page=await readSharedFirstPage(db,locale);
-    if(page.cards.length)recordServedMeals(page.cards.map(meal=>meal.id),await viewer);
+    if(page.cards.length)recordServedMeals(page.cards.map(meal=>meal.id),viewer);
   } catch {
     page=null;
   }

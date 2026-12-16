@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import {useLocale,useTranslations} from 'next-intl';
 import {abortSignals} from '@/lib/cancellation';
 import type {MealStatistics as Numbers} from '@/lib/social/meal-statistics';
@@ -17,7 +17,10 @@ export default function MealStatistics({postId,privateMeal=false}:{postId?:strin
  const key=(postId??'profile')+':'+period+':'+retry;
  const active=read?.key===key?read:null;
  const numbers=active?.numbers;
- const format=new Intl.NumberFormat(locale,{notation:locale.startsWith('ja')?'compact':'standard',maximumFractionDigits:1});
+ const format=useMemo(
+  ()=>new Intl.NumberFormat(locale,{notation:locale.startsWith('ja')?'compact':'standard',maximumFractionDigits:1}),
+  [locale],
+ );
  useEffect(()=>{
   const lifetime=new AbortController();
   const budget=abortSignals.scope([lifetime.signal],8000);
@@ -58,7 +61,7 @@ export default function MealStatistics({postId,privateMeal=false}:{postId?:strin
     const count=format.format(numbers[metric]);
     return <div key={metric} className="flex min-h-[84px] min-w-0 flex-col justify-between gap-1.5 rounded-[14px] bg-field p-3">
      <dt className="text-[12px] leading-[1.3] text-muted">{t(metric)}</dt>
-     <dd className={'leading-tight font-light tracking-tight tabular-nums '+(count.length>6?'text-[20px]':'text-[28px]')}>{count}</dd>
+     <dd className={'leading-tight font-light tracking-tight tabular-nums '+(count.length>=6?'text-[20px]':'text-[28px]')}>{count}</dd>
     </div>;
    })}
   </dl>}
