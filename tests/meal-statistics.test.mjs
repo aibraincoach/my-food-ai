@@ -70,7 +70,7 @@ function loadRecorder({requestHeaders = {}, headersError = false} = {}) {
 }
 
 test('recordServedMeals skips Next router and browser prefetch renders and counts real requests', async () => {
-  for (const [header, value] of [['next-router-prefetch', '1'], ['next-router-segment-prefetch', '/_tree'], ['purpose', 'prefetch'], ['sec-purpose', 'prefetch;prerender']]) {
+  for (const [header, value] of [['next-router-prefetch', '1'], ['next-router-segment-prefetch', '/_tree'], ['purpose', 'prefetch'], ['sec-purpose', 'prefetch;prerender'], ['sec-purpose', 'Prefetch; Prerender']]) {
     const prefetched = loadRecorder({requestHeaders: {[header]: value}});
     prefetched.record(['id-1'], Promise.resolve('viewer-1'));
     await prefetched.pending[0]();
@@ -87,6 +87,8 @@ test('recordServedMeals records when request headers are unavailable and never l
   noScope.record(['id-1'], Promise.resolve('viewer-1'));
   await noScope.pending[0]();
   assert.equal(noScope.rpcCalls.length, 1);
+  assert.equal(noScope.warnings.length, 1);
+  assert.match(noScope.warnings[0], /request headers unavailable/);
 
   const prefetched = loadRecorder({requestHeaders: {'next-router-prefetch': '1'}});
   prefetched.record(['id-1'], Promise.reject(Error('auth down')));
