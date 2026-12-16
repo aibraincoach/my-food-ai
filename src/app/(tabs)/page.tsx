@@ -211,7 +211,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{post?:s
 }
 function homeFeedView(mine:boolean){return <>
     <FeedTabs view={mine?'mine':'following'}/>
-    {!mine?<Suspense fallback={null}><HomeFollowing/></Suspense>:<>
+    {!mine?<div data-home-feed><Suspense fallback={null}><HomeFollowing/></Suspense></div>:<>
     <NeedsInputStrip />
     <Suspense fallback={<DayRings pending days={[]} totals={[]} today="1970-01-01" zone="UTC" zoneKnown={false}/>}><HomeDays /></Suspense>
     <div data-home-feed>
