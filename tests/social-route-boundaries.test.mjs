@@ -28,7 +28,8 @@ function load(path,{user=actor,owner=actor,cardRows=[],profileSecret=secret,prof
  }};return chain;},storage:{from:()=>({download:async path=>{calls.downloads.push(path);return{data:new Blob(['local avatar bytes']),error:null};}})}};
  const source=readFileSync(new URL('../'+path,import.meta.url),'utf8'),compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},reportDiagnostics:true});
  assert.deepEqual(compiled.diagnostics.filter(d=>d.category===ts.DiagnosticCategory.Error),[]);
- const exports={};vm.runInNewContext(compiled.outputText,{exports,Response,Request,URL,Blob,require(name){if(name==='@/lib/cancellation')return cancellationModule;if(name==='@/lib/posts/collection-cursor')return collectionCursor;
+ const exports={};vm.runInNewContext(compiled.outputText,{exports,Response,Request,URL,Blob,require(name){if(name==='@/lib/cancellation')return cancellationModule;
+  if(name==='@/lib/social/meal-statistics')return{recordServedMeals:()=>{}};if(name==='@/lib/posts/collection-cursor')return collectionCursor;
   if(name==='@/lib/media/store/supabase-server')return mediaStore;
   if(name==='@/lib/media/store/read-server')return readStore;
   if(name==='@/lib/media/store/types')return mediaTypes;

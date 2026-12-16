@@ -1824,5 +1824,25 @@
     "yesterday": "Yesterday",
     "empty": "—"
   },
-  "privacyAdminVisibility": "App administrators can see any meal, whatever its audience. Each time an administrator opens a person’s page or feed in the admin console, it is recorded in an audit list."
+  "privacyAdminVisibility": "App administrators can see any meal, whatever its audience. Each time an administrator opens a person’s page or feed in the admin console, it is recorded in an audit list.",
+  "statistics": {
+    "yourNumbers": "Your numbers",
+    "thisWeek": "This week",
+    "allTime": "All time",
+    "views": "Views",
+    "link_opens": "Link opens",
+    "likes": "Likes",
+    "comments": "Comments",
+    "new_followers": "New followers",
+    "ownerOnly": "Only you can see these numbers.",
+    "nothingYet": "Nothing yet.",
+    "shareForViews": "Share a meal to get it seen.",
+    "loadFailed": "Your numbers could not be loaded.",
+    "thisMeal": "This meal",
+    "noViews": "No views yet.",
+    "shareThisMeal": "Share this meal to get it seen.",
+    "privateMeal": "Only you can see this meal, so it has no views from others.",
+    "viewDefinition": "A view is counted each time the meal is shown to a person.",
+    "linkDefinition": "A link open is counted each time someone opens this meal from a shared link."
+  }
 }

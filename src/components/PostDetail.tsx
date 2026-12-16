@@ -1,3 +1,4 @@
+import MealStatistics from '@/components/social/MealStatistics';
 import {abortSignals} from '@/lib/cancellation';
 import {getTranslations} from 'next-intl/server';
 import {randomUUID} from 'node:crypto';
@@ -56,6 +57,7 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
   <OutlineOverlay engagement={engagement} desktopModal={desktopModal} desktopHeader={header} desktopThread={owner?thread:undefined} slides={detail.slides} key={`overlay:${id}`} initialized={detail.post.analysis_initialized_at!=null} readOnly={true} postId={id} caption={detail.post.caption} eatenAt={detail.post.eaten_at} status={detail.post.status} photo={detail.photo} items={detail.items} cardData={detail.cardData} initialDrink={null} modelCommentId={card?.modelCommentId??null} fingerprint={card?.analysisFingerprint??null} saved={Boolean(row?.saved_meal_id)}>
    <DetailAttribution identification={detail.identification}/>
   </OutlineOverlay>
+  {owner&&signedIn&&detail.post.status==='ready'&&<MealStatistics postId={id} privateMeal={detail.post.visibility==='only_me'}/>}
   {owner&&!desktopModal&&thread}
   {signedIn&&<MealReplies postId={id} signedIn/>}
  </div><Suspense fallback={null}><SecondaryStream token={token} value={secondary}/></Suspense></DetailSecondaryProvider></DetailRefreshOwner>;

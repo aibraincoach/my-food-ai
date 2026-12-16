@@ -10,7 +10,7 @@ import * as socialRead from '../src/lib/social/read.ts';
 const compile=file=>ts.transpileModule(readFileSync(new URL(file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
 const homeCode=compile('../src/app/(tabs)/page.tsx'),tabsCode=compile('../src/components/social/FeedTabs.tsx');
 function fixture(locale,meals,{failed=false,deferred=false,headerAfterRead=false,joined=false,connections=[]}={}){
- const requests=[],recommendations=[],messages=JSON.parse(readFileSync(new URL(`../messages/${locale}.json`,import.meta.url),'utf8'));
+ const requests=[],recommendations=[],statistics=[],messages=JSON.parse(readFileSync(new URL(`../messages/${locale}.json`,import.meta.url),'utf8'));
  const translator=namespace=>createTranslator({locale,messages,namespace,onError:error=>{throw error;}});
  const jsx=(type,props)=>({type,props:props??{}}),runtime={jsx,jsxs:jsx,Fragment:'Fragment'};
  const cache=fn=>{let called=false,value;return(...args)=>{if(!called){called=true;value=fn(...args);}return value;};};
@@ -37,6 +37,7 @@ function fixture(locale,meals,{failed=false,deferred=false,headerAfterRead=false
   if(name==='react/jsx-runtime')return runtime;if(name==='react')return{cache,Suspense:'Suspense'};
   if(name==='@/lib/brand')return{APP_NAME:'No Excuses Food App'};
   if(name==='@/lib/social/read')return socialRead;
+  if(name==='@/lib/social/meal-statistics')return{recordServedMeals:(ids,viewer)=>statistics.push({ids:Array.from(ids),viewer})};
   if(name==='@/lib/social/discover')return{readDiscoverMeals:async(db,before,unfollowed)=>{
    recommendations.push({before,unfollowed});
    return {items:[{id:'public-fixture'}],next:null};
@@ -54,7 +55,7 @@ function fixture(locale,meals,{failed=false,deferred=false,headerAfterRead=false
   if(name.startsWith('@/lib/'))return{};
   throw Error(name);
  }});
- return{render:exports.default,tabs:tabs.default,requests,recommendations,release,readStarted};
+ return{render:exports.default,tabs:tabs.default,requests,recommendations,statistics,release,readStarted};
 }
 function find(node,predicate){if(Array.isArray(node)){for(const child of node){const result=find(child,predicate);if(result)return result;}return null;}if(!node?.props)return null;if(predicate(node))return node;return find(node.props.children,predicate);}
 async function choose(f,tree){const choice=find(tree,node=>node.type?.name==='HomeDefaultFeed');return choice?choice.type(choice.props):tree;}
@@ -118,14 +119,15 @@ for(const locale of ['en','ja'])test(`${locale}: structural guard rejects a head
 
 
 test('joined viewers see public meals at the end of Following, without changing the My meals tab', async()=>{
- const f=fixture('en',0,{joined:true});
+ const f=fixture('en',1,{joined:true});
  const shell=await f.render({searchParams:Promise.resolve({view:'following'})});
  const following=find(shell,node=>node.type?.name==='HomeFollowing');
  const feed=await following.type(following.props);
- assert.equal(feed.props.initial.length,0);
+ assert.equal(feed.props.initial.length,1);
  assert.equal(feed.props.continuation.props.caughtUp,false);
  assert.equal(feed.props.continuation.props.initial[0].id,'public-fixture');
  assert.deepEqual(f.recommendations,[{before:null,unfollowed:true}]);
+ assert.deepEqual(f.statistics,[{ids:['meal-0','public-fixture'],viewer:'00000000-0000-4000-8000-000000000001'}]);
  const mine=await f.render({searchParams:Promise.resolve({view:'mine'})});
  assert.equal(find(mine,node=>node.type?.name==='HomeFollowing'),null);
 });

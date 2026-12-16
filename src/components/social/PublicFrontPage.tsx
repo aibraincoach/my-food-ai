@@ -10,6 +10,7 @@ import {BrandMark} from '@/components/BrandMark';
 import {APP_NAME} from '@/lib/brand';
 import {Icon} from '@/components/ui/Icon';
 import PublicFeed from './PublicFeed';
+import {mealStatisticsViewer,recordServedMeals} from '@/lib/social/meal-statistics';
 
 const methods=[['camera','photo'],['entry-text','words'],['mic','voice']] as const;
 
@@ -20,7 +21,11 @@ export default async function PublicFrontPage({returnTo}:{returnTo?:string|null}
   ]);
   let page;
   try {
-    page=await readSharedFirstPage(await createClient(abortSignals.timeout(8000)),locale);
+    // The feed read is shared across visitors; the served impression is not.
+    const db=await createClient(abortSignals.timeout(8000));
+    const viewer=mealStatisticsViewer(db);
+    page=await readSharedFirstPage(db,locale);
+    if(page.cards.length)recordServedMeals(page.cards.map(meal=>meal.id),viewer);
   } catch {
     page=null;
   }

@@ -1,3 +1,4 @@
+import {recordServedMeals} from '@/lib/social/meal-statistics';
 import MealReplies from '@/components/social/MealReplies';
 import MealReactions from '@/components/social/MealReactions';
 import ExampleMeal from '@/components/social/ExampleMeal';
@@ -41,11 +42,13 @@ export default function SharedMealPage({params}:{params:Promise<{id:string}>}){
 }
 async function SharedMealLoaded({params}:{params:Promise<{id:string}>}){
  await connection();const {id}=await params;if(!isUuid(id))notFound();
- const db=await createClient(abortSignals.timeout(8000)),{data:{user}}=await db.auth.getUser();
+ const db=await createClient(abortSignals.timeout(8000)),{data:{user},error:viewerError}=await db.auth.getUser();
  const currentPublic=await publicMeal(id);
  const social=user&&!currentPublic?(await readSocialCards(db,{postId:id,limit:1}))[0]:null;
  // A hidden/uncredited official example must never fall back to an ordinary public card.
  const card=currentPublic??(social?.visibility!=='everyone'?social:null);if(!card)notFound();
+ const viewerId=viewerError&&viewerError.name!=='AuthSessionMissingError'?undefined:user?.id??null;
+ recordServedMeals([card.id],viewerId);
  const joined=Boolean(user&&!user.is_anonymous);
  return user?<TabsLayout><SharedMealContent card={card} signedIn joined={joined}/></TabsLayout>:<CaptureMessages><div className="mx-auto min-h-dvh w-full max-w-phone bg-surface desktop:max-w-[640px]"><SharedMealContent card={card} signedIn={false} joined={false}/></div></CaptureMessages>;
 }

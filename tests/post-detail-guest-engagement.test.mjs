@@ -54,6 +54,7 @@ for(const verified of [true,false])test('ready post shows comments only to joine
   for(const anonymous of [true,false]){
     const {tree,authReads}=await render({anonymous,verified});
     assert.equal(tree.some(node=>node.type==='@/components/social/MealReplies'),!anonymous);
+    assert.equal(tree.some(node=>node.type==='@/components/social/MealStatistics'),!anonymous);
     assert.equal(tree.some(node=>node.type==='@/components/Thread'),true,'Owner keeps Corrections');
     const counts=descendants(tree.find(node=>node.type==='@/components/OutlineOverlay').props.engagement).find(node=>node.type==='@/components/social/MealReactions');
     if(anonymous)assert.equal(counts,undefined);

@@ -1,3 +1,4 @@
+import {recordServedMeals} from '@/lib/social/meal-statistics';
 import {abortSignals} from '@/lib/cancellation';
 import {createClient} from '@/lib/supabase/server';
 import {withSharedReturn} from '@/lib/auth/shared-return';
@@ -31,12 +32,14 @@ export async function generateMetadata({params}:{params:Promise<{secret:string}>
 export default function LinkMealPage({params}:{params:Promise<{secret:string}>}){return <Suspense fallback={null}><LinkMealLoaded params={params}/></Suspense>;}
 async function LinkMealLoaded({params}:{params:Promise<{secret:string}>}){
  await connection();const {secret}=await params,meal=await mealForRender(secret);if(!meal)notFound();
- const scope=abortSignals.scope([],8000);let joined=false;
+ const scope=abortSignals.scope([],8000);let joined=false,viewerId:string|null=null;
  try{
   const viewer=await (await createClient(scope.signal)).auth.getUser();
   if(viewer.error&&viewer.error.name!=='AuthSessionMissingError')throw new Error('Shared viewer unavailable');
+  viewerId=viewer.data.user?.id??null;
   joined=Boolean(viewer.data.user&&viewer.data.user.is_anonymous!==true);
  }finally{scope.dispose();}
+ recordServedMeals([meal.id],viewerId,'link-view');
  const locale=await getLocale() as Locale,t=await getTranslations('card'),tn=await getTranslations('nutrition'),social=await getTranslations('social');
  const card=cardDataFromRow({items:meal.items,eaten_at:meal.eaten_at},locale,{t,tn});
  return <main className="mx-auto flex min-h-dvh w-full max-w-phone flex-col bg-surface desktop:max-w-[640px]">

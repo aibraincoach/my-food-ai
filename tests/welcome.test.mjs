@@ -62,6 +62,7 @@ test('the signed-out hero uses the same signup and public feed in English and Ja
    '@/lib/auth/shared-return':sharedReturn,'@/lib/supabase/server':{createClient:async()=>reader},
    '@/lib/cancellation':{abortSignals:{timeout:()=>new AbortController().signal}},
    '@/lib/social/public-feed':{readSharedFirstPage:async(db,locale)=>{assert.equal(db,reader);return page;},readPublicFeed:async db=>{assert.equal(db,reader);return page;}},
+   '@/lib/social/meal-statistics':{mealStatisticsViewer:async()=>null,recordServedMeals:()=>{}},
    '@/components/i18n/CaptureMessages':{default:'capture-messages'},
    '@/components/BrandMark':{BrandMark:'brand'},'@/lib/brand':{APP_NAME:'No Excuses Food App'},
    '@/components/ui/Icon':{Icon:'icon'},'./PublicFeed':{default:'public-feed'},
