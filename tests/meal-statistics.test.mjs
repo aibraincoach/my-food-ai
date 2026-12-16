@@ -48,7 +48,7 @@ test('statistics route rejects malformed queries, hides missing rows and returns
   assert.deepEqual(found.calls[0], {name: 'read_meal_statistics', args: {p_post_id: null, p_this_week: true}});
 });
 
-function loadRecorder() {
+function loadRecorder({requestHeaders = {}, headersError = false} = {}) {
   const pending = [], rpcCalls = [], warnings = [];
   let fail = false;
   const exports = {};
@@ -57,6 +57,7 @@ function loadRecorder() {
     require(name) {
       if (name === 'server-only') return {};
       if (name === 'next/server') return {after: callback => pending.push(callback)};
+      if (name === 'next/headers') return {headers: async () => { if (headersError) throw Error('no request scope'); return new Headers(requestHeaders); }};
       if (name === '@/lib/cancellation') return {abortSignals: {timeout: () => new AbortController().signal}};
       if (name === '@/lib/supabase/admin') return {createAdminClient: () => ({rpc: async (name, args) => {
         rpcCalls.push({name, args});
@@ -67,6 +68,34 @@ function loadRecorder() {
   });
   return {record: exports.recordServedMeals, pending, rpcCalls, warnings, setFail: value => { fail = value; }};
 }
+
+test('recordServedMeals skips Next router and browser prefetch renders and counts real requests', async () => {
+  for (const [header, value] of [['next-router-prefetch', '1'], ['next-router-segment-prefetch', '/_tree'], ['purpose', 'prefetch'], ['sec-purpose', 'prefetch;prerender'], ['sec-purpose', 'Prefetch; Prerender']]) {
+    const prefetched = loadRecorder({requestHeaders: {[header]: value}});
+    prefetched.record(['id-1'], Promise.resolve('viewer-1'));
+    await prefetched.pending[0]();
+    assert.equal(prefetched.rpcCalls.length, 0, header + ' prefetch must not record');
+  }
+  const shown = loadRecorder({requestHeaders: {rsc: '1'}});
+  shown.record(['id-1'], Promise.resolve('viewer-1'));
+  await shown.pending[0]();
+  assert.equal(shown.rpcCalls.length, 1);
+});
+
+test('recordServedMeals records when request headers are unavailable and never leaves a skipped viewer rejection unhandled', async () => {
+  const noScope = loadRecorder({headersError: true});
+  noScope.record(['id-1'], Promise.resolve('viewer-1'));
+  await noScope.pending[0]();
+  assert.equal(noScope.rpcCalls.length, 1);
+  assert.equal(noScope.warnings.length, 1);
+  assert.match(noScope.warnings[0], /request headers unavailable/);
+
+  const prefetched = loadRecorder({requestHeaders: {'next-router-prefetch': '1'}});
+  prefetched.record(['id-1'], Promise.reject(Error('auth down')));
+  await prefetched.pending[0]();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(prefetched.rpcCalls.length, 0);
+});
 
 test('recordServedMeals dedupes and chunks at the 40-id SQL cap', async () => {
   const r = loadRecorder();

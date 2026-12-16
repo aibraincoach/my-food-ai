@@ -1,5 +1,6 @@
 import 'server-only';
 import {after} from 'next/server';
+import {headers} from 'next/headers';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {abortSignals} from '@/lib/cancellation';
 import {createAdminClient} from '@/lib/supabase/admin';
@@ -34,6 +35,24 @@ export async function mealStatisticsViewer(db: SupabaseClient): Promise<string |
   }
 }
 
+// A router or browser prefetch renders a page ahead of time; it is not a view shown to a person.
+function prefetchedRequest(): Promise<boolean> {
+  const unavailable=(error?:unknown)=>{
+    console.warn('Meal statistics request headers unavailable'+(error instanceof Error?': '+error.message:''));
+    return false;
+  };
+  try {
+    return headers().then(h=>{
+      const tokens=(value:string|null)=>(value??'').toLowerCase().split(/[;,]/).map(v=>v.trim());
+      const purpose=tokens(h.get('purpose')),secPurpose=tokens(h.get('sec-purpose'));
+      return h.get('next-router-prefetch')!==null||h.get('next-router-segment-prefetch')!==null
+        ||purpose.includes('prefetch')||secPurpose.includes('prefetch')||secPurpose.includes('prerender');
+    },unavailable);
+  } catch (error) {
+    return Promise.resolve(unavailable(error));
+  }
+}
+
 // Count only admitted meal IDs from the serving handler. A rejected event
 // never delays the page or changes whether the viewer can see the meal.
 export function recordServedMeals(
@@ -44,8 +63,12 @@ export function recordServedMeals(
   // The SQL event cap is 40 ids; dedupe and chunk so a large feed never drops the whole batch.
   const unique=[...new Set(ids)].filter(Boolean);
   if(!unique.length)return;
+  const prefetched=prefetchedRequest();
+  // A skipped prefetch must not leave a rejected viewer promise unhandled.
+  void Promise.resolve(viewer).catch(()=>undefined);
   after(async()=>{
     try {
+      if(await prefetched)return;
       const userId=await viewer;
       if(userId===undefined)return;
       for(let start=0;start<unique.length;start+=40){
