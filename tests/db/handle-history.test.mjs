@@ -86,12 +86,18 @@ test('a case-only rename does not create a reservation or redirect', () => {
 
 test('active reservations per account are capped at five, keeping the newest', () => {
   const {owner, sql} = fixture();
+  const initial = 'public_' + owner.slice(0, 8);
   const names = Array.from({length: 7}, (_, i) => `cap${i}_` + owner.slice(0, 8));
+  // initial -> names[0] -> names[1] ... -> names[6] creates 7 reservations:
+  // initial and names[0..5]; the newest five (names[1..5]) stay reserved.
   let statements = sql + actor(owner);
+  statements += `update public.profiles set handle='${names[0]}' where id='${owner}';`;
   for (let i = 0; i < 6; i++) statements += `update public.profiles set handle='${names[i + 1]}' where id='${owner}';`;
   run(statements +
+    check(`(select handle from public.profiles where id='${owner}')='${names[6]}'`, 'Final handle was not stored') +
     check(`(select count(*)=5 from public.handle_history where user_id='${owner}')`, 'Reservation cap did not keep five rows') +
-    check(`public.resolve_previous_handle('${names[0]}') is null`, 'Oldest reservation was not evicted by the cap') +
-    check(`public.resolve_previous_handle('${names[1]}')='${names[6]}'`, 'Newest reservation did not resolve') +
-    check(`public.resolve_previous_handle('${names[5]}')='${names[6]}'`, 'Fifth reservation did not resolve'));
+    check(`public.resolve_previous_handle('${initial}') is null`, 'Oldest fixture handle was not evicted by the cap') +
+    check(`public.resolve_previous_handle('${names[0]}') is null`, 'Seventh-oldest reservation was not evicted by the cap') +
+    check(`public.resolve_previous_handle('${names[1]}')='${names[6]}'`, 'Oldest kept reservation did not resolve') +
+    check(`public.resolve_previous_handle('${names[5]}')='${names[6]}'`, 'Newest reservation did not resolve'));
 });
