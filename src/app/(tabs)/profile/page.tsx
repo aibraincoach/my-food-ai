@@ -31,16 +31,20 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
   const verified = await verifiedUserId();
   const user = verified ? {id: verified} : (await supabase.auth.getUser()).data.user;
   if (!user) redirect("/welcome");
-  const [{ data: profile, error }, posts,mealCount] = await Promise.all([
+  const [{ data: profile, error }, posts,mealCount,claims] = await Promise.all([
     supabase.from("profiles").select("handle,display_name,avatar_media_id,default_visibility").eq("id", user.id).single(),
     getProfileGrid(supabase, user.id),
     getProfileGridCount(supabase,user.id),
+    supabase.auth.getClaims(),
   ]);
   if (error) throw new Error(t("loadFailed"));
   const [countResult,connections]=await Promise.all([supabase.rpc('social_counts',{p_handle:profile.handle}),supabase.rpc('social_connections')]);
   if(countResult.error||connections.error)throw Error(t('loadFailed'));
   const counts=countResult.data?.[0];if(!counts)throw Error(t('loadFailed'));
-  const ts=await getTranslations('social');const pending=(connections.data??[]).filter((r:{direction:string;status:string})=>r.direction==='incoming'&&r.status==='pending').length;
+  const ts=await getTranslations('social'),ta=await getTranslations('auth');
+  // Guests see their handle as text; the handle route refuses them anyway.
+  // An unreadable claim fails closed: text, not a field (Perplexity, 525712c8).
+  const guest=Boolean(claims.error)||claims.data?.claims?.is_anonymous===true;const pending=(connections.data??[]).filter((r:{direction:string;status:string})=>r.direction==='incoming'&&r.status==='pending').length;
   // During configuration/rollout the optional preference column may not yet
   // exist. Keep the ordinary Profile usable; the setting endpoint reports a
   // failed save until its migration is present.
@@ -49,7 +53,7 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
     : {data:null};
   return (
     <DesktopWorkspace width={820} detail={post?<Suspense key={post} fallback={<PostOpenFrame id={post} desktopModal/>}><PostDetail id={post} desktopModal/></Suspense>:undefined}><main className="flex flex-1 flex-col desktop:pt-4">
-      <ProfileIdentity key={user.id} userId={user.id} handle={profile.handle} initialName={profile.display_name??null} initialMediaId={profile.avatar_media_id??null}>
+      <ProfileIdentity key={user.id} userId={user.id} handle={profile.handle} handleHelp={ta('handleHelp')} guest={guest} initialName={profile.display_name??null} initialMediaId={profile.avatar_media_id??null}>
       <div className="flex px-screen-x py-3">{(['meals','followers','following']as const).map(key=>{const value=key==='meals'?counts.meals:counts[key];const content=<><span className="text-[17px] font-semibold">{value}</span><span className="text-[12px] text-muted">{ts(key)}</span></>;return key==='meals'?<div key={key} className="flex flex-1 flex-col items-center">{content}</div>:<Link key={key} href={'/people/'+encodeURIComponent(profile.handle)+'/'+key} className="flex flex-1 flex-col items-center">{content}</Link>;})}</div>
       </ProfileIdentity>
       <ProfileGrid initialPage={posts} />
