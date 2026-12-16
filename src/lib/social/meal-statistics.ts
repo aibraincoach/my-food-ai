@@ -48,8 +48,8 @@ export function recordServedMeals(
     try {
       const userId=await viewer;
       if(userId===undefined)return;
-      const admin=createAdminClient(abortSignals.timeout(2500));
       for(let start=0;start<unique.length;start+=40){
+        const admin=createAdminClient(abortSignals.timeout(2500));
         const {error}=await admin.rpc('record_meal_statistics',{
           p_post_ids:unique.slice(start,start+40),p_viewer_id:userId,p_view:kind!=='link-open',p_link_open:kind!=='view',
         });

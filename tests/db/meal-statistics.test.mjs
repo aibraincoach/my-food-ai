@@ -29,7 +29,8 @@ test('weekly engagement counts real likes, comments and new follow acceptances',
     `update public.follows set status='pending' where follower_id='${follower}' and followee_id='${owner}';
      update public.follows set status='accepted' where follower_id='${follower}' and followee_id='${owner}';
      insert into public.post_likes(post_id,user_id) values('${posts.everyone}','${follower}');
-     insert into public.post_replies(post_id,user_id,body) values('${posts.everyone}','${follower}','Fixture reply');`+
+     insert into public.post_replies(post_id,user_id,body) values('${posts.everyone}','${follower}','Fixture reply');
+     insert into public.post_replies(post_id,user_id,body) values('${posts.everyone}','${owner}','Owner self reply');`+
     actor(owner)+
     check(`(select likes=1 and comments=1 and new_followers=1 from public.read_meal_statistics(null,true))`,'Weekly engagement missed a new acceptance')+
     check(`(select likes=1 and comments=1 and new_followers=0 from public.read_meal_statistics('${posts.everyone}',false))`,'Profile followers appeared in meal statistics'));

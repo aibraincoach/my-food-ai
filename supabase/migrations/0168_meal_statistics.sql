@@ -80,7 +80,7 @@ declare
   since timestamptz := week_start::timestamp at time zone 'UTC';
 begin
   if viewer is null or (p_post_id is not null and not exists (
-    select 1 from public.posts p where p.id = p_post_id and p.user_id = viewer and p.deleted_at is null
+    select 1 from public.posts p where p.id = p_post_id and p.user_id = viewer and p.deleted_at is null and p.status = 'ready'
   )) then
     return;
   end if;
@@ -96,9 +96,9 @@ begin
   )
   select a.views, a.link_opens,
     (select count(*) from owned o join public.post_likes l on l.post_id = o.id
-     where p_this_week is not true or l.created_at >= since),
+     where l.user_id <> viewer and (p_this_week is not true or l.created_at >= since)),
     (select count(*) from owned o join public.post_replies r on r.post_id = o.id
-     where p_this_week is not true or r.created_at >= since),
+     where r.user_id <> viewer and (p_this_week is not true or r.created_at >= since)),
     (select count(*) from public.follows f where p_post_id is null and f.followee_id = viewer
      and f.status = 'accepted' and (p_this_week is not true or f.accepted_at >= since))
   from activity a;

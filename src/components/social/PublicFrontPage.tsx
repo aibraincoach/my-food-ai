@@ -23,8 +23,9 @@ export default async function PublicFrontPage({returnTo}:{returnTo?:string|null}
   try {
     // The feed read is shared across visitors; the served impression is not.
     const db=await createClient(abortSignals.timeout(8000));
+    const viewer=mealStatisticsViewer(db);
     page=await readSharedFirstPage(db,locale);
-    if(page.cards.length)recordServedMeals(page.cards.map(meal=>meal.id),await mealStatisticsViewer(db));
+    if(page.cards.length)recordServedMeals(page.cards.map(meal=>meal.id),await viewer);
   } catch {
     page=null;
   }
