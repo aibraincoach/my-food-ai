@@ -7,6 +7,8 @@ set local statement_timeout = '30s';
 create table public.handle_history (
   old_handle text primary key,
   user_id uuid not null references public.profiles(id) on delete cascade,
+  -- clock_timestamp() keeps same-transaction renames ordered for the 5-row cap;
+  -- expiry checks use now() (transaction time), which is equivalent in practice.
   changed_at timestamptz not null default clock_timestamp()
 );
 create index handle_history_user on public.handle_history(user_id, changed_at desc);
@@ -21,6 +23,7 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if new.handle is null then return new; end if;
   new.handle := btrim(new.handle);
+  if new.handle = '' then return new; end if;
   if tg_op = 'UPDATE' and nullif(btrim(old.handle), '') is not null and lower(btrim(old.handle)) = lower(new.handle) then
     return new;
   end if;

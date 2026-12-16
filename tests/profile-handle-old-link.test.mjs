@@ -43,6 +43,39 @@ test('an unknown handle redirects to the current handle while the old-handle res
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [{name: 'resolve_previous_handle', args: {p_handle: 'old_handle'}}]);
 });
 
+test('the followers/following pages return not-found without a reservation and surface RPC errors', async () => {
+  const load = ({previous = null, error = null} = {}) => {
+    const exports = {};
+    const db = {
+      auth: {getUser: async () => ({data: {user: {id: 'viewer'}}, error: null})},
+      rpc: async name => ({data: name === 'resolve_previous_handle' ? previous : [], error}),
+    };
+    vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../src/app/(tabs)/people/[handle]/[list]/page.tsx', import.meta.url), 'utf8'), {
+      compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX},
+    }).outputText, {
+      exports, URL, Promise,
+      require(name) {
+        if (name === 'react/jsx-runtime') return {jsx: (type, props) => ({type, props}), jsxs: (type, props) => ({type, props}), Fragment: 'fragment'};
+        if (name === 'next/server') return {connection: async () => {}};
+        if (name === 'next/navigation') return {
+          redirect: url => { throw Object.assign(Error('redirect'), {url}); },
+          notFound: () => { throw Object.assign(Error('notFound'), {notFound: true}); },
+        };
+        if (name === 'next-intl/server') return {getTranslations: async () => key => key};
+        if (name === '@/lib/supabase/server') return {createClient: async () => db};
+        if (name === '@/lib/social/read') return {readSocialPerson: async () => null};
+        if (name === '@/lib/social/visibility') return {socialHandle: value => typeof value === 'string' ? value.trim() || null : null};
+        if (name === '@/components/social/SocialHeader') return {default: 'social-header'};
+        if (name === '@/components/social/ConnectionList') return {default: 'connection-list'};
+        throw Error('Unexpected dependency ' + name);
+      },
+    });
+    return exports.default({params: Promise.resolve({handle: 'old_handle', list: 'followers'})});
+  };
+  await assert.rejects(load({previous: null}), error => error.notFound === true);
+  await assert.rejects(load({error: {message: 'down'}}), error => error.notFound !== true && /Person could not be read/.test(error.message));
+});
+
 test('an unknown handle without an active reservation is a plain not-found', async () => {
   const {page} = load({previous: null});
   await assert.rejects(page({handle: 'never_used'}), error => error.notFound === true);
