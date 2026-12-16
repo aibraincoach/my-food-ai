@@ -35,15 +35,18 @@ export async function mealStatisticsViewer(db: SupabaseClient): Promise<string |
   }
 }
 
-// A Next router prefetch renders a page ahead of time; it is not a view shown to a person.
+// A router or browser prefetch renders a page ahead of time; it is not a view shown to a person.
 function prefetchedRequest(): Promise<boolean> {
+  const unavailable=()=>{console.warn('Meal statistics request headers unavailable');return false;};
   try {
-    return headers().then(
-      h=>h.get('next-router-prefetch')!==null||h.get('next-router-segment-prefetch')!==null,
-      ()=>false,
-    );
+    return headers().then(h=>{
+      const purpose=(h.get('purpose')??'').split(';').map(v=>v.trim());
+      const secPurpose=(h.get('sec-purpose')??'').split(';').map(v=>v.trim());
+      return h.get('next-router-prefetch')!==null||h.get('next-router-segment-prefetch')!==null
+        ||purpose.includes('prefetch')||secPurpose.includes('prefetch')||secPurpose.includes('prerender');
+    },unavailable);
   } catch {
-    return Promise.resolve(false);
+    return Promise.resolve(unavailable());
   }
 }
 
@@ -58,6 +61,8 @@ export function recordServedMeals(
   const unique=[...new Set(ids)].filter(Boolean);
   if(!unique.length)return;
   const prefetched=prefetchedRequest();
+  // A skipped prefetch must not leave a rejected viewer promise unhandled.
+  void Promise.resolve(viewer).catch(()=>undefined);
   after(async()=>{
     try {
       if(await prefetched)return;
