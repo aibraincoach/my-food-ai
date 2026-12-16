@@ -1,5 +1,4 @@
 import test from 'node:test';
-import assert from 'node:assert/strict';
 import {actor, anon, check, fixture, run} from './sharing-helpers.mjs';
 
 test('a left handle is reserved for 14 days, redirects to the current handle, and nobody else can take it', () => {

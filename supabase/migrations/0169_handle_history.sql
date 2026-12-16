@@ -21,7 +21,7 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if new.handle is null then return new; end if;
   new.handle := btrim(new.handle);
-  if tg_op = 'UPDATE' and old.handle is not null and lower(btrim(old.handle)) = lower(new.handle) then
+  if tg_op = 'UPDATE' and nullif(btrim(old.handle), '') is not null and lower(btrim(old.handle)) = lower(new.handle) then
     return new;
   end if;
   -- Serialize claims and releases of the same handle so a concurrent rename
@@ -44,7 +44,7 @@ begin
   delete from public.handle_history h
     where h.old_handle = lower(new.handle)
       and (h.user_id = new.id or h.changed_at <= now() - interval '14 days');
-  if tg_op = 'UPDATE' and old.handle is not null then
+  if tg_op = 'UPDATE' and nullif(btrim(old.handle), '') is not null then
     insert into public.handle_history(old_handle, user_id, changed_at)
       values (lower(btrim(old.handle)), new.id, clock_timestamp())
       on conflict (old_handle) do update
