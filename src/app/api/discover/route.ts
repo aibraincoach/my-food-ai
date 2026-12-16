@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     if (tab === 'people') return Response.json(await readDiscoverPeople(db, before), {headers: engagementHeaders});
     const viewer = mealStatisticsViewer(db);
     const data = await readDiscoverMeals(db, before, params.get('unfollowed') === '1');
-    if (request.method==='GET'&&data.items.length) recordServedMeals(data.items.map(meal=>meal.id),viewer);
+    if (request.method==='GET'&&data.items.length) recordServedMeals(data.items.map(meal=>meal.id),await viewer);
     return Response.json(data, {headers: engagementHeaders});
   } catch {
     return engagementError(503);
