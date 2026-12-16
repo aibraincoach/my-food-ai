@@ -21,14 +21,14 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if new.handle is null then return new; end if;
   new.handle := btrim(new.handle);
-  if tg_op = 'UPDATE' and old.handle is not null and lower(old.handle) = lower(new.handle) then
+  if tg_op = 'UPDATE' and old.handle is not null and lower(btrim(old.handle)) = lower(new.handle) then
     return new;
   end if;
   -- Serialize claims and releases of the same handle so a concurrent rename
   -- cannot slip past the reservation before its history row commits.
   perform pg_advisory_xact_lock(k) from (
     select distinct hashtextextended('profile-handle:' || h, 0) as k
-    from unnest(array[lower(new.handle), case when tg_op = 'UPDATE' then lower(old.handle) end]) h
+    from unnest(array[lower(new.handle), case when tg_op = 'UPDATE' then lower(btrim(old.handle)) end]) h
     where h is not null
     order by 1
   ) locked;
@@ -46,9 +46,18 @@ begin
       and (h.user_id = new.id or h.changed_at <= now() - interval '14 days');
   if tg_op = 'UPDATE' and old.handle is not null then
     insert into public.handle_history(old_handle, user_id, changed_at)
-      values (lower(old.handle), new.id, now())
+      values (lower(btrim(old.handle)), new.id, now())
       on conflict (old_handle) do update
         set user_id = excluded.user_id, changed_at = excluded.changed_at;
+    -- Bound how many handles one account can reserve at once (anti-hoarding).
+    delete from public.handle_history h
+      where h.user_id = new.id
+        and h.old_handle not in (
+          select recent.old_handle from public.handle_history recent
+          where recent.user_id = new.id
+          order by recent.changed_at desc, recent.old_handle
+          limit 5
+        );
   end if;
   return new;
 end

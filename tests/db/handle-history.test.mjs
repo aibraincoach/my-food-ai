@@ -72,3 +72,26 @@ test('the owner can take their own old handle back and the reservation moves to 
     check(`public.resolve_previous_handle('${next}')='${old}'`, 'The handle just left was not reserved') +
     check(`(select count(*)=0 from public.handle_history where old_handle='${old}')`, 'Reclaimed handle kept its reservation'));
 });
+
+test('a case-only rename does not create a reservation or redirect', () => {
+  const {owner, sql} = fixture();
+  const old = 'public_' + owner.slice(0, 8);
+  run(sql +
+    actor(owner) +
+    `update public.profiles set handle='${old.toUpperCase()}' where id='${owner}';` +
+    check(`(select handle from public.profiles where id='${owner}')='${old.toUpperCase()}'`, 'Case-only rename was refused') +
+    check(`(select count(*)=0 from public.handle_history where user_id='${owner}')`, 'Case-only rename reserved the handle') +
+    check(`public.resolve_previous_handle('${old}') is null`, 'Case-only rename redirected'));
+});
+
+test('active reservations per account are capped at five, keeping the newest', () => {
+  const {owner, sql} = fixture();
+  const names = Array.from({length: 7}, (_, i) => `cap${i}_` + owner.slice(0, 8));
+  let statements = sql + actor(owner);
+  for (let i = 0; i < 6; i++) statements += `update public.profiles set handle='${names[i + 1]}' where id='${owner}';`;
+  run(statements +
+    check(`(select count(*)=5 from public.handle_history where user_id='${owner}')`, 'Reservation cap did not keep five rows') +
+    check(`public.resolve_previous_handle('${names[0]}') is null`, 'Oldest reservation was not evicted by the cap') +
+    check(`public.resolve_previous_handle('${names[1]}')='${names[6]}'`, 'Newest reservation did not resolve') +
+    check(`public.resolve_previous_handle('${names[5]}')='${names[6]}'`, 'Fifth reservation did not resolve'));
+});

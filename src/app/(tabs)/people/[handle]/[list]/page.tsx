@@ -9,7 +9,7 @@ import ConnectionList from '@/components/social/ConnectionList';
 export default async function ConnectionsPage({params}:{params:Promise<{handle:string;list:string}>}){
  await connection();const{handle:raw,list}=await params,handle=socialHandle(raw);if(!handle||!['followers','following'].includes(list))notFound();
  const db=await createClient(),{data:{user}}=await db.auth.getUser();if(!user)redirect('/welcome');const t=await getTranslations('social');
- let person=await readSocialPerson(db,handle);
+ const person=await readSocialPerson(db,handle);
  if(!person){
   const previous=await db.rpc('resolve_previous_handle',{p_handle:handle});
   if(previous.error)throw Error('Person could not be read.');
