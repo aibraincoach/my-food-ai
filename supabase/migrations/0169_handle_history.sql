@@ -24,6 +24,14 @@ begin
   if tg_op = 'UPDATE' and old.handle is not null and lower(old.handle) = lower(new.handle) then
     return new;
   end if;
+  -- Serialize claims and releases of the same handle so a concurrent rename
+  -- cannot slip past the reservation before its history row commits.
+  perform pg_advisory_xact_lock(k) from (
+    select distinct hashtextextended('profile-handle:' || h, 0) as k
+    from unnest(array[lower(new.handle), case when tg_op = 'UPDATE' then lower(old.handle) end]) h
+    where h is not null
+    order by 1
+  ) locked;
   if exists (
     select 1 from public.handle_history h
     where h.old_handle = lower(new.handle) and h.user_id <> new.id
@@ -34,9 +42,8 @@ begin
   -- The owner taking their own old handle back releases that reservation;
   -- expired reservations for the new handle are cleared.
   delete from public.handle_history h
-    where h.old_handle = lower(new.handle) and h.user_id = new.id;
-  delete from public.handle_history h
-    where h.old_handle = lower(new.handle) and h.changed_at <= now() - interval '14 days';
+    where h.old_handle = lower(new.handle)
+      and (h.user_id = new.id or h.changed_at <= now() - interval '14 days');
   if tg_op = 'UPDATE' and old.handle is not null then
     insert into public.handle_history(old_handle, user_id, changed_at)
       values (lower(old.handle), new.id, now())
