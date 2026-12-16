@@ -38,7 +38,7 @@ export async function mealStatisticsViewer(db: SupabaseClient): Promise<string |
 // A router or browser prefetch renders a page ahead of time, and a client
 // router refresh (root "refetch" state tree) or server action re-renders the
 // current page; neither is a new view shown to a person.
-function prefetchedRequest(): Promise<boolean> {
+function nonViewRequest(): Promise<boolean> {
   const unavailable=(error?:unknown)=>{
     console.warn('Meal statistics request headers unavailable'+(error instanceof Error?': '+error.message:''));
     return false;
@@ -74,12 +74,12 @@ export function recordServedMeals(
   // The SQL event cap is 40 ids; dedupe and chunk so a large feed never drops the whole batch.
   const unique=[...new Set(ids)].filter(Boolean);
   if(!unique.length)return;
-  const prefetched=prefetchedRequest();
+  const nonView=nonViewRequest();
   // A skipped prefetch must not leave a rejected viewer promise unhandled.
   void Promise.resolve(viewer).catch(()=>undefined);
   after(async()=>{
     try {
-      if(await prefetched)return;
+      if(await nonView)return;
       const userId=await viewer;
       if(userId===undefined)return;
       for(let start=0;start<unique.length;start+=40){

@@ -82,7 +82,12 @@ test('recordServedMeals skips Next router and browser prefetch renders and count
     await rerender.pending[0]();
     assert.equal(rerender.rpcCalls.length, 0, JSON.stringify(headers) + ' re-render must not record');
   }
-  for (const headers of [{rsc: '1'}, {rsc: '1', 'next-router-state-tree': encodeURIComponent(JSON.stringify(['', {children: ['social', {}, null, null, 98]}, null, null, 82]))}]) {
+  for (const headers of [
+    {rsc: '1'},
+    {rsc: '1', 'next-router-state-tree': encodeURIComponent(JSON.stringify(['', {children: ['social', {children: ['__PAGE__', {}, null, null, 162]}, null, 'refetch', 98]}, null, null, 82]))},
+    {rsc: '1', 'next-router-state-tree': '%E0%A4%A'},
+    {rsc: '1', 'next-router-state-tree': 'not-json'},
+  ]) {
     const shown = loadRecorder({requestHeaders: headers});
     shown.record(['id-1'], Promise.resolve('viewer-1'));
     await shown.pending[0]();
