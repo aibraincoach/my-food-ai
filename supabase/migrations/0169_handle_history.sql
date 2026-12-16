@@ -7,7 +7,7 @@ set local statement_timeout = '30s';
 create table public.handle_history (
   old_handle text primary key,
   user_id uuid not null references public.profiles(id) on delete cascade,
-  changed_at timestamptz not null default now()
+  changed_at timestamptz not null default clock_timestamp()
 );
 create index handle_history_user on public.handle_history(user_id, changed_at desc);
 alter table public.handle_history enable row level security;
@@ -46,7 +46,7 @@ begin
       and (h.user_id = new.id or h.changed_at <= now() - interval '14 days');
   if tg_op = 'UPDATE' and old.handle is not null then
     insert into public.handle_history(old_handle, user_id, changed_at)
-      values (lower(btrim(old.handle)), new.id, now())
+      values (lower(btrim(old.handle)), new.id, clock_timestamp())
       on conflict (old_handle) do update
         set user_id = excluded.user_id, changed_at = excluded.changed_at;
     -- Bound how many handles one account can reserve at once (anti-hoarding).

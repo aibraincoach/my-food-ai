@@ -92,6 +92,13 @@ for(const locale of ['en','ja'])test(locale+' guests see their handle as text, n
  assert.deepEqual(f.calls.map(c=>c.url),['/api/profile/display-name']);
 });
 
+test('a guest with no invented handle sees no handle field or null text',async()=>{
+ const f=fixture({guest:true,initialHandle:null});f.open();
+ assert.equal(f.handleInput(),undefined);
+ assert.ok(!f.text().includes('@null'),'guest page showed @null');
+ assert.ok(!f.text().includes('@'+''),'guest page showed an empty handle');
+});
+
 test('reopening resets an abandoned handle draft and its answer',async()=>{
  const f=fixture({respondHandle:answer(409,'handleTaken')});f.open();f.typeHandle('ayu');f.submit();await settle();
  f.find(n=>n.type==='sheet').props.onClose();f.open();
