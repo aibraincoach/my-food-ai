@@ -36,16 +36,6 @@ test('multivitamin row 5: a typed entry whose answer comes back empty and with n
   assert.equal(keptNotFoodRow(null, 'multivitamin', 0, false), null, 'a photo entry is untouched');
 });
 
-test('the prompts tell the model that a typed entry has no photo and give the typed question in EN and JA', () => {
-  for (const file of ['identify.ts', 'correct.ts']) {
-    const prompt = readFileSync(new URL('../src/lib/prompts/spark/' + file, import.meta.url), 'utf8');
-    assert.match(prompt, /text-only entry \(no photo\)/, file + ' names the typed entry');
-    assert.ok(prompt.includes('No food found in what you typed. What did you eat?'), file + ' EN typed question');
-    assert.ok(prompt.includes('入力された内容に食べ物が見つかりませんでした。何を食べましたか？'), file + ' JA typed question');
-    assert.ok(prompt.includes('never mention a photo or a caption'), file + ' forbids photo/caption words');
-  }
-});
-
 test('the built-in answers and every other case keep their own paths', () => {
   assert.equal(keptNotFoodRow({...noFood, short: 'Clarification needed'}, 'Ozempic 0.5 mg', 0, true), null, 'a clarification is still asked');
   assert.equal(keptNotFoodRow(null, 'Ozempic 0.5 mg', 0, false), null, 'a resolved answer is untouched');
@@ -67,7 +57,8 @@ test('the correction handler applies the kept row before the second-hold questio
   assert.ok(source.includes('let kept: CorrectionRow|null=null;'), 'pushed row type declared');
 });
 
-test('the Home strip shows the question itself for a typed entry held on "No food found"; a photo entry keeps the caption line', () => {
+test('the Home strip shows the app-written question for a typed entry; a photo entry keeps the caption line', () => {
   const strip = readFileSync(new URL('../src/components/NeedsInputStrip.tsx', import.meta.url), 'utf8');
-  assert.ok(strip.includes(`post.needs_input.short==="No food found"&&post.photoUrl?t('captionToLog'):post.needs_input.question`), 'typed entry (no photo) shows the question; photo entries keep captionToLog');
+  assert.ok(strip.includes(`post.needs_input.short==="No food found"&&post.photoUrl?t('captionToLog'):shownQuestion(post.needs_input,post.photoUrl,t('noFoodTypedQuestion'))`), 'typed entry shows the app-written sentence; photo entries keep captionToLog');
 });
+

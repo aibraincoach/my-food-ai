@@ -545,6 +545,7 @@
     "looking_for_a_barcode": "Looking for a barcode…"
   },
   "feed": {
+    "noFoodTypedQuestion": "入力された内容に食べ物が見つかりませんでした。何を食べましたか？",
     "publicAudienceNotice": "食事は全員に公開されます。公開範囲は共有画面で変更できます。",
     "publicEmpty": "公開された食事がここに表示されます。",
     "loading": "フィードを読み込み中…",
@@ -736,6 +737,7 @@
     }
   },
   "postMenu": {
+    "noFoodTypedQuestion": "入力された内容に食べ物が見つかりませんでした。何を食べましたか？",
     "captionSaveFailed": "説明を保存できませんでした。",
     "editCaption": "説明を編集",
     "editTime": "時間を編集",
