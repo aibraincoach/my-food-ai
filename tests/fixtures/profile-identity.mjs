@@ -22,6 +22,8 @@ export function fixture({initialName=null,initialHandle='RT',guest=false,locale=
   if(name==='next-intl')return{useTranslations:namespace=>createTranslator({locale,messages,namespace})};
   if(name==='@/lib/social/display-name')return names;
   if(name==='@/lib/profile/display-name-editor')return editor;
+  if(name==='@/components/MealShare')return{ProfileShare:'profile-share'};
+  if(name==='@/components/ui/profileAction')return{profileActionClass:'profile-action'};
   if(name==='@/components/Avatar')return{default:'avatar'};
   if(name==='@/components/ProfileAvatarControl')return{default:'avatar-control'};
   if(name==='@/components/ui/Button')return{Button:'button'};

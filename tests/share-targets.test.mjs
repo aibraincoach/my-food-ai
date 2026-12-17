@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readdirSync,readFileSync} from 'node:fs';
 import {canShareMeal, mealShareUrl, nativeMealShare, privateMealShareUrl, privateShareTargetUrl, privateShareTargets} from '../src/lib/sharing/share.ts';
 
 const publicUrl = mealShareUrl('AbCd2345');
@@ -49,4 +50,12 @@ test('private links keep the existing locale-specific targets without public cha
   assert.equal(new URL(privateShareTargetUrl('line', privateUrl, 'Meal')).searchParams.get('url'), privateUrl);
   assert.throws(() => privateShareTargetUrl('line', publicUrl, 'Meal'));
   assert.throws(() => privateShareTargetUrl('line', privateUrl + '?unexpected=1', 'Meal'));
+});
+
+test('only Save Photo can send files through Web Share', () => {
+  const root = new URL('../src/', import.meta.url);
+  const directCalls = readdirSync(root, {recursive: true}).filter(file => /\.tsx?$/.test(file) &&
+    /\b(?:navigator|platform)\.share\s*(?:\?\.)?\(/.test(readFileSync(new URL(file, root), 'utf8')));
+  assert.deepEqual(directCalls.sort(), ['components/SavePhoto.tsx', 'lib/sharing/share.ts']);
+  assert.match(readFileSync(new URL('lib/sharing/share.ts', root), 'utf8'), /launchShare\(\{title, url\}, platform\)/);
 });

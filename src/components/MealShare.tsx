@@ -1,20 +1,29 @@
 'use client';
 import {Icon} from '@/components/ui/Icon';
+import {profileActionClass} from '@/components/ui/profileAction';
 import {ActionButton} from '@/components/ui/ActionButton';
 
 import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {useTranslations} from 'next-intl';
 import {abortSignals} from '@/lib/cancellation';
-import {createAttributionSequence} from '@/lib/sharing/attribution-client';
+import {createAttributionSequence,type ShareTarget} from '@/lib/sharing/attribution-client';
+import {publicAppUrl} from '@/lib/brand';
 import {canShareMeal, mealShareUrl, nativeMealShare} from '@/lib/sharing/share';
 
 const subscribe = () => () => {};
 
 export default function MealShare({postId, code, caption}: {postId: string; code: string; caption: string}) {
-  return <PublicMealShare key={postId+':'+code} postId={postId} url={mealShareUrl(code)} caption={caption}/>;
+  return <LinkShare key={postId+':'+code} id={postId} url={mealShareUrl(code)} title={caption.trim()}/>;
 }
 
-function PublicMealShare({postId, url, caption}: {postId: string; url: string; caption: string}) {
+export function ProfileShare({handle,name,signedIn=true}:{handle:string;name:string|null;signedIn?:boolean}) {
+  const t=useTranslations('post.share');
+  const trimmed=name?.trim();
+  return <LinkShare key={handle+':'+signedIn} id={handle} url={publicAppUrl('/people/'+encodeURIComponent(handle))}
+    title={trimmed?t('profileShareTitle',{name:trimmed,handle}):t('profileShareTitleNoName',{handle})} profile prepare={signedIn}/>;
+}
+
+function LinkShare({id,url,title,profile=false,prepare=true}:{id:string;url:string;title:string;profile?:boolean;prepare?:boolean}) {
   const t = useTranslations('post.share');
   const [attribution] = useState(createAttributionSequence);
   const [prepared, setPrepared] = useState<string | null>(null);
@@ -33,8 +42,10 @@ function PublicMealShare({postId, url, caption}: {postId: string; url: string; c
   }, [busy, status, copyVersion]);
 
   useEffect(() => {
+    if (!prepare) return;
     const scope = abortSignals.scope([], 5000);
-    void attribution.prepare(url, {kind: 'meal', id: postId, private: false}, scope.signal)
+    const target:ShareTarget = profile ? {kind:'profile',handle:id,private:false} : {kind:'meal',id,private:false};
+    void attribution.prepare(url, target, scope.signal)
       .then(link => {
         if (!scope.signal.aborted) setPrepared(link);
       })
@@ -43,7 +54,7 @@ function PublicMealShare({postId, url, caption}: {postId: string; url: string; c
       scope.abort();
       scope.dispose();
     };
-  }, [attribution, copyVersion, postId, url]);
+  }, [attribution, copyVersion, id, prepare, profile, url]);
 
   async function share() {
     if (running.current) return;
@@ -51,7 +62,7 @@ function PublicMealShare({postId, url, caption}: {postId: string; url: string; c
     setBusy(true);
     try {
       if (!copy) {
-        const result = await nativeMealShare(address, caption.trim() || t('sharedMeal'), navigator);
+        const result = await nativeMealShare(address, title || t('sharedMeal'), navigator);
         if (result === 'cancelled') return;
       } else {
         await navigator.clipboard.writeText(address);
@@ -67,8 +78,11 @@ function PublicMealShare({postId, url, caption}: {postId: string; url: string; c
     }
   }
 
-  return <div className="shrink-0">
-    {copy
+  return <div className={profile ? 'min-w-0 flex-1' : 'shrink-0'}>
+    {profile
+      ? <ActionButton variant="secondary" pending={busy} done={status === 'copied'} doneLabel={t('linkCopied')}
+          busyLabel={t('loading')} className={`${profileActionClass} w-full`} onClick={() => void share()}>{t(copy ? 'copyLink' : 'shareProfile')}</ActionButton>
+      : copy
       ? <ActionButton variant="plain" pending={busy} done={status === 'copied'}
           doneLabel={<><Icon name="check" size={14}/><span className="max-w-[6em] whitespace-normal [overflow-wrap:anywhere]">{t('linkCopied')}</span></>}
           busyLabel={t('loading')} className="min-h-12 min-w-11 px-4 text-detail active:bg-[#EFECE6]" onClick={() => void share()}>{t('copyLink')}</ActionButton>

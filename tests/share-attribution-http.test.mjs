@@ -78,6 +78,18 @@ test('actual opaque landing→verified signin→first capture, private consent, 
   ok(await follow(publicViewer,owner)===null,'A tagged sign-in silently reversed an explicit unfollow');
   ok((await projection(publicViewer))?.id===owner.id,'Public attribution is not eligible before hiding its target');
   const hide=await send('/api/posts/'+publicMeal+'/visibility',{method:'PATCH',jar:ownerJar,body:{visibility:'only_me'}});ok(hide.status===200,'Public target hide failed');await textBounded(hide,16384);ok(await projection(publicViewer)===null,'Hidden target revealed public-active sharer');const restore=await send('/api/posts/'+publicMeal+'/visibility',{method:'PATCH',jar:ownerJar,body:{visibility:'everyone'}});ok(restore.status===200,'Public target restoration failed');await textBounded(restore,16384);
+  phase='PROFILE_SHARE';
+  const profileViewer=await account(),profilePath='/people/'+encodeURIComponent(owner.handle);
+  const minted=await send('/api/share-attribution',{method:'POST',jar:ownerJar,body:{kind:'profile',handle:owner.handle,private:false}});
+  ok(minted.status===200,'Profile handle did not mint an attribution token');
+  const {token:profileToken}=await json(minted);
+  const profileLanding=await landing(profilePath,profileToken);
+  const openProfile=await send(profilePath,{jar:profileLanding.jar});ok(openProfile.status===200,'Signed-out profile link did not open');await textBounded(openProfile);
+  const privateCode=checked(await db.from('posts').select('share_code').eq('id',privateMeal).single(),'Private share code read failed').share_code;
+  const forbidden=await send('/m/'+privateCode,{jar:profileLanding.jar});ok(forbidden.status===404,'Profile token granted access to an Only-me meal');await textBounded(forbidden);
+  await signin(profileViewer,profileLanding.jar,profilePath);
+  ok((await receipt(profileViewer))?.token_hash===hash(profileToken),'Profile attribution was not captured');
+  ok((await follow(profileViewer,owner))?.status==='accepted','Profile share did not add the expected forward follow');
   phase='HTTP_RATE_BOUNDARY';const bucket=checked(await db.from('share_token_issuance').select('hour').eq('sharer_id',owner.id).single(),'Rate fixture read failed');checked(await db.from('share_token_issuance').update({hits:59}).eq('sharer_id',owner.id).eq('hour',bucket.hour),'Rate fixture boundary failed');await mint(ownerJar,publicMeal);const limited=await send('/api/share-attribution',{method:'POST',jar:ownerJar,body:{id:publicMeal,kind:'meal',private:false}});ok(limited.status===429,'HTTP issuance exceeded60/hour');await textBounded(limited,16384);
   phase='RETENTION_FIRST_RECEIPT';checked(await db.from('share_tokens').update({created_at:new Date(Date.now()-31*86400000).toISOString()}).eq('hash',hash(publicTag)).eq('sharer_id',owner.id),'Retention fixture update failed');const removed=checked(await db.rpc('retention_share_attribution_tokens_batch',{p_limit:10}),'Bounded retention failed');ok(Number.isInteger(removed.total)&&removed.total<=10,'Retention total exceeded its bound');first=await receipt(publicViewer);ok(first?.token_hash===hash(publicTag),'Cleanup reopened first attribution');ok((await projection(publicViewer))?.id===owner.id,'Token cleanup lost current first sharer');
   const calls=await db.from('model_calls').select('id',{count:'exact',head:true}).in('post_id',posts);ok(posts.length===3&&!calls.error&&calls.count===0,'Water fixture invoked a model');

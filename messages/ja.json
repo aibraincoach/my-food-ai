@@ -692,6 +692,7 @@
       "loading": "読み込み中…",
       "sharedMeal": "共有された食事",
       "shareMeal": "食事を共有",
+      "shareProfile": "プロフィールを共有",
       "cancelShare": "キャンセル",
       "linkCopied": "リンクをコピーしました",
       "shareFailed": "食事を共有できませんでした。もう一度お試しください。",
@@ -702,9 +703,6 @@
       "shareMessages": "メッセージ",
       "instagramMore": "Instagram・その他",
       "moreLinkOnly": "このブラウザではリンクのみを共有します。",
-      "sendPhotoItself": "写真そのものを送る",
-      "photoCannotBeRecalled": "写真のコピーを送信します。リンクを無効にしても写真は取り消せません。アプリによってはリンクを含めず写真だけが送られます。",
-      "confirmSendPhoto": "写真のコピーを送る",
       "messagesCopiesLink": "メッセージを開くとリンクもコピーされます。必要に応じて貼り付けてください。",
       "copyLink": "リンクをコピー",
       "linkAudienceNotice": "このリンクを知っている人は、リンクを無効にするまでこの食事を見られます。公開範囲を変更してもリンクは有効です。",
@@ -717,7 +715,6 @@
       "replaceShareLink": "リンクを作り直す",
       "replaceLinkWarning": "以前のリンクは使えなくなります。すでに保存されたコピーは残る場合があります。",
       "confirmReplaceLink": "以前のリンクを無効にして作り直す",
-      "sharePhotoUnavailable": "写真を準備できませんでした。リンクは共有できます。",
       "preparingSharePhoto": "食事の写真を準備しています…",
       "shareLinkOff": "リンクを無効にしました",
       "createWithNameNotice": "名前とアバターが表示されます。",
@@ -727,7 +724,9 @@
       "audienceReadFailed": "公開範囲を読み込めませんでした。この公開範囲の編集画面を閉じて、開き直してください。",
       "audienceEditorSaveUnconfirmed": "公開範囲の変更を確認できませんでした。この公開範囲の編集画面を開き直して、保存済みの設定を確認してください。",
       "makePublicTitle": "この食事を公開しますか？",
-      "makePublic": "公開する"
+      "makePublic": "公開する",
+      "profileShareTitle": "{name} @{handle}",
+      "profileShareTitleNoName": "@{handle}"
     }
   },
   "postMenu": {

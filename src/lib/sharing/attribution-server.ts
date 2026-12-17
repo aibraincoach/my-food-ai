@@ -15,6 +15,12 @@ export async function issueAttributionToken(sharer:string,target:AttributionTarg
  if(data!=='issued')throw Error('Invalid attribution response');
  return{status:'issued',token} as const;
 }
+export async function issueProfileAttribution(sharer:string,handle:string,signal:AbortSignal,db:SupabaseClient=createAdminClient(signal)){
+ const {data,error}=await db.from('profiles').select('id').eq('handle',handle).abortSignal(signal).maybeSingle();
+ if(error)throw Error('Attribution unavailable');
+ if(!data)return {status:'missing'} as const;
+ return issueAttributionToken(sharer,{kind:'profile',id:data.id,private:false},signal,db);
+}
 export async function captureAttribution(viewer:string,hash:unknown,signal:AbortSignal,db:SupabaseClient=createAdminClient(signal)):Promise<'captured'|'already'|'ignored'|'pending'>{
  const pending=parseAttributionCookie(hash);if(!isUuid(viewer)||!pending)return'ignored';
  signal.throwIfAborted();const {data,error}=await db.rpc('capture_share_attribution',{p_viewer:viewer,p_hash:pending.hash,p_private_hash:pending.privateHash}).abortSignal(signal);
