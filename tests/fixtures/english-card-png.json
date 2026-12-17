@@ -28,10 +28,21 @@
         ],
         "gap": "",
         "waterLine": "Water in this meal: 134 ml · Consumed today: 1,134 ml",
-        "mealDrinkLine": "Drinks with this meal: 200 ml Tea · 300 ml Water · 30 mg caffeine"
+        "mealDrinks": [
+          {
+            "glyph": "coffee",
+            "name": "Tea",
+            "detail": "200 ml · 30 mg caffeine"
+          },
+          {
+            "glyph": "water",
+            "name": "Water",
+            "detail": "300 ml"
+          }
+        ]
       },
-      "sha256": "30dbbbcc433f4dfaa5f793cf84df25d6985a08d5137ba9dabd854bf1ec906b34",
-      "bytes": 75319
+      "sha256": "aee34dfb12bc11f632f69bdab9a499638d5b43fda46306209ef5155492914d72",
+      "bytes": 78109
     },
     {
       "name": "coffee caffeine",
@@ -63,8 +74,8 @@
         ],
         "gap": ""
       },
-      "sha256": "a9dfc65497ff6e527de857eebb0a9a81f7af17887f1acbd99af50881af5ab1e1",
-      "bytes": 65179
+      "sha256": "e77afd0acd9efaa08a53620a9aa69ed7ebdeaa318a792c7e1266d86b1039dd54",
+      "bytes": 64130
     }
   ]
 }
