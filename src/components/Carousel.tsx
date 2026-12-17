@@ -36,7 +36,7 @@ export default function Carousel({slides,caption,postId,href,modelCommentId,fing
   const flush=(keepalive=false)=>{
    if(settled)return;settled=true;clearTimeout(timer);window.removeEventListener('pagehide',leave);pendingUnmark.current=null;
    void fetch(`/api/posts/${postId}/media?media_id=${mediaId}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({not_eaten:false}),keepalive})
-    .then(async response=>{if(!response.ok)throw new DisplayError(t('unmarkPhotoFailedRetry'));window.dispatchEvent(new CustomEvent('post-created',{detail:{id:postId}}));router.refresh();})
+    .then(async response=>{if(!response.ok)throw new DisplayError(t('unmarkPhotoFailedRetry'));window.dispatchEvent(new CustomEvent('post-created',{detail:{id:postId,kind:'unmark'}}));router.refresh();})
     .catch(cause=>{setUnmarked(old=>old.filter(id=>id!==mediaId));setError(cause instanceof DisplayError?cause.message:t('unmarkPhotoFailed'));}).finally(()=>setUnmarking(false));
   };
   const leave=()=>flush(true);
@@ -59,8 +59,11 @@ export default function Carousel({slides,caption,postId,href,modelCommentId,fing
    }catch(cause){replacement.current=null;if(live)setError(cause instanceof DisplayError?cause.message:t('previousPhotoRemoveFailed'));}
    finally{pending.busy=false;if(!live&&!replacement.current)detach();}
   };
-  const created=(event:Event)=>{if((event as CustomEvent).detail?.id===postId&&replacement.current){replacement.current.attached=true;void finish();}};
-  const ready=(event:Event)=>{if((event as CustomEvent).detail?.id===postId)void finish();};
+  // #1732: only the upload manager's plain {id} event means "the replacement
+  // photo is attached". An unmark finishing ({id, kind:'unmark'}) or a settled
+  // card ({id, post}) must never attach a replacement and delete the old photo.
+  const created=(event:Event)=>{const detail=(event as CustomEvent<{id?:string;kind?:string;post?:unknown}>).detail;if(detail?.id===postId&&!detail.kind&&!detail.post&&replacement.current){replacement.current.attached=true;void finish();}};
+  const ready=(event:Event)=>{if((event as CustomEvent).detail?.id===postId&&replacement.current?.attached)void finish();};
   const closed=()=>{if(replacement.current&&!replacement.current.attached)replacement.current=null;};
   const detach=()=>{clearTimeout(retry);window.removeEventListener('post-created',created);window.removeEventListener('post-ready',ready);window.removeEventListener('entry-closed',closed);};
   window.addEventListener('post-created',created);window.addEventListener('post-ready',ready);window.addEventListener('entry-closed',closed);
