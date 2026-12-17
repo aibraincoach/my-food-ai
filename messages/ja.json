@@ -1593,7 +1593,7 @@
     "editRenamed": "{before}の名前を{name}に変更しました（{amount}）。",
     "editPortion": "{name}を{amount}に設定しました。",
     "editGrams": "{grams} g",
-    "editUnitAmount": "{amount}{unit, select, oz { oz} cup {{count, plural, other {カップ}}} piece {{count, plural, other {個}}} other {}} ({grams} g)",
+    "editUnitAmount": "{amount}{unit, select, oz { oz} cup {{count, plural, other {カップ}}} piece {{count, plural, other {個}}} other {}}・{grams} g",
     "removedFoodPhoto": "食事の写真を削除しました。{summary}。",
     "removedLeftovers": "食べ残しの写真を削除しました。{summary}。",
     "unmarkedLeftovers": "食べ残しの写真の設定を解除しました。{summary}。",
