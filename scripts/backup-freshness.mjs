@@ -44,8 +44,9 @@ function main() {
   const now = process.env.BACKUP_FRESHNESS_NOW ? new Date(process.env.BACKUP_FRESHNESS_NOW) : new Date();
   const issues = JSON.parse(gh(['issue', 'list', '--repo', repo, '--state', 'open', '--search', `"${HEARTBEAT_TITLE}" in:title`, '--json', 'title,number']));
   const heartbeat = issues.find(issue => issue.title === HEARTBEAT_TITLE);
-  const comments = heartbeat ? JSON.parse(gh(['api', `repos/${repo}/issues/${heartbeat.number}/comments?per_page=100`])) : [];
-  const latest = latestHeartbeatDate(comments.map(comment => comment.body));
+  // --paginate walks every page, so the newest date is found past 100 comments.
+  const bodies = heartbeat ? gh(['api', '--paginate', `repos/${repo}/issues/${heartbeat.number}/comments`, '--jq', '.[].body']).split('\n') : [];
+  const latest = latestHeartbeatDate(bodies);
   console.log(`backup heartbeat newest date: ${latest ?? 'none'} (now ${now.toISOString()})`);
   if (!isStale(latest, now)) return;
   const message = `The nightly database backup has not succeeded for more than ${STALE_HOURS} hours (newest recorded date: ${latest ?? 'none'}; checked ${now.toISOString()}). Check the backup host log. This alert contains no database output.`;

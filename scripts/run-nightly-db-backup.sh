@@ -32,7 +32,7 @@ if [[ $ready == true && -r "$env_file" ]] && \
     heartbeat='Nightly database backup heartbeat'
     hb=$(gh issue list --repo "$repo" --state open --search "\"$heartbeat\" in:title" --json title,number --jq 'map(select(.title == "'"$heartbeat"'"))|.[0].number // empty' 2>>"$log" || true)
     if [[ -z $hb ]]; then
-      hb=$(gh issue create --repo "$repo" --title "$heartbeat" --body 'Each successful nightly backup posts its UTC date here. An hourly workflow alerts when the newest date is older than 26 hours. Only a date is posted.' --json number --jq .number 2>>"$log" || true)
+      hb=$(gh issue create --repo "$repo" --title "$heartbeat" --body 'Each successful nightly backup posts its UTC date here. An hourly workflow alerts when the newest date is older than 26 hours. Only a date is posted.' 2>>"$log" | sed -E 's#.*/issues/([0-9]+)$#\1#' || true)
     fi
     if [[ -n $hb ]]; then gh issue comment "$hb" --repo "$repo" --body "$(date -u +%F)" >>"$log" 2>&1 || true; fi
   fi
