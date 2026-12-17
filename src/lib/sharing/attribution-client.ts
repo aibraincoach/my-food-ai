@@ -1,5 +1,5 @@
 import {attributedUrl,validAttributionToken} from './attribution';
-type Target={kind:'meal'|'profile';id:string;private:boolean};
+export type ShareTarget={kind:'meal'|'profile';id:string;private:boolean}|{kind:'profile';handle:string;private:false};
 /** One instance per share component. Recoverable URLs never leave memory. Each
  * preparation mints afresh; only the server's60/hour refusal reuses the last. */
 export function createAttributionSequence(fetcher:typeof fetch=fetch){
@@ -7,7 +7,7 @@ export function createAttributionSequence(fetcher:typeof fetch=fetch){
  return{
   clear(){generation++;latest.clear();},
   latestUrl:(base:string)=>latest.get(base)??base,
-  async prepare(base:string,target:Target,signal:AbortSignal):Promise<string>{
+  async prepare(base:string,target:ShareTarget,signal:AbortSignal):Promise<string>{
    const current=generation;
    try{const response=await fetcher('/api/share-attribution',{method:'POST',cache:'no-store',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(target)});
     if(current!==generation||signal.aborted)return base;

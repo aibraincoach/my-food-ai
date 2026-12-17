@@ -85,9 +85,13 @@ test('Follow is the drawn dark 44 px button; only Requested is outlined', () => 
   const follow = source.match(/<ActionButton(?:(?!<\/ActionButton>).)*?\{t\('actions\.request'\)\}<\/ActionButton>/s)?.[0];
   assert.ok(follow, 'Follow ActionButton missing');
   assert.doesNotMatch(follow, /variant=/);
-  // 44 px: its own h-11, and min-h-11! (Tailwind v4 important) to beat ActionButton's 48 px minimum.
-  assert.match(follow, /className=\{?[`'"][^`'"]*(?<![\w-])h-11(?![\w-])/);
-  assert.match(follow, /(?<![\w-])min-h-11!/);
+  // Round 45: Follow and Share profile share the profile action style (44 px, 14 px semibold).
+  assert.match(follow, /className=\{profileActionClass\}/);
+  const style = readFileSync(new URL('../src/components/ui/profileAction.ts', import.meta.url), 'utf8');
+  assert.match(style, /(?<![\w-])h-11!/);
+  assert.match(style, /(?<![\w-])min-h-11!/);
+  assert.match(style, /text-\[14px\]!/);
+  assert.match(style, /font-semibold/);
 });
 
 test('callers pass an existing busy label; the sign-in page passes it from the server', () => {

@@ -33,7 +33,7 @@ for(const locale of ['en','ja'])test(`${locale}: the mark reads as the drawn wor
 });
 
 const profileDeps=locale=>({'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},react:{useRef:v=>({current:v}),useState:v=>[v,()=>{}]},
- 'next/link':{default:'Link'},'next/navigation':{useRouter:()=>({})},'next-intl':intl(locale),'@/components/Avatar':{default:'Avatar'},
+ 'next/link':{default:'Link'},'next/navigation':{useRouter:()=>({})},'next-intl':intl(locale),'@/components/Avatar':{default:'Avatar'},'@/components/MealShare':{ProfileShare:'ProfileShare'},'@/components/ui/profileAction':{profileActionClass:'profile-action'},
  '@/lib/auth/shared-return':{withSharedReturn:(a,b)=>a+'?'+b},'@/components/ui/ActionButton':{ActionButton:'ActionButton'},'@/lib/social/follow-name':{followNameKey:k=>'follow.'+(k||'request')},
  '@/components/ui/Button':{Button:'Button'},'@/components/ui/Sheet':{Sheet:'Sheet'},'./SocialFeed':{default:'SocialFeed'},'./ExampleMark':{default:'ExampleMark'}});
 const person=example=>({display_name:null,handle:'sora.eats',avatar_url:null,followers:0,following:0,meals:3,follow_state:null,example});

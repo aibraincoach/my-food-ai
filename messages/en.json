@@ -692,6 +692,7 @@
       "loading": "Loading…",
       "sharedMeal": "Shared meal",
       "shareMeal": "Share meal",
+      "shareProfile": "Share profile",
       "cancelShare": "Cancel",
       "linkCopied": "Link copied",
       "shareFailed": "The meal could not be shared. Try again.",
@@ -702,9 +703,6 @@
       "shareMessages": "Messages",
       "instagramMore": "Instagram / More",
       "moreLinkOnly": "This browser shares the link only.",
-      "sendPhotoItself": "Send the photo itself",
-      "photoCannotBeRecalled": "This sends a copy of the photo. It cannot be taken back when you turn the link off. Some apps send only the photo, without the link.",
-      "confirmSendPhoto": "Send photo copy",
       "messagesCopiesLink": "Messages also puts the link on your clipboard so you can paste it if needed.",
       "copyLink": "Copy link",
       "linkAudienceNotice": "Anyone with this link can see this meal until you turn the link off, even if you change its audience.",
@@ -717,7 +715,6 @@
       "replaceShareLink": "Replace link",
       "replaceLinkWarning": "The old link will stop working. People who kept a copy may still have it.",
       "confirmReplaceLink": "Replace and end old link",
-      "sharePhotoUnavailable": "The photo could not be prepared. You can still share the link.",
       "preparingSharePhoto": "Preparing meal photo…",
       "shareLinkOff": "Link turned off",
       "createWithNameNotice": "Your name and avatar will be shown.",
@@ -727,7 +724,9 @@
       "audienceReadFailed": "Could not load the audience. Close and reopen this audience editor to try again.",
       "audienceEditorSaveUnconfirmed": "The audience change could not be confirmed. Reopen this audience editor to check the saved audience.",
       "makePublicTitle": "Make this meal public?",
-      "makePublic": "Make public"
+      "makePublic": "Make public",
+      "profileShareTitle": "{name} @{handle}",
+      "profileShareTitleNoName": "@{handle}"
     }
   },
   "postMenu": {

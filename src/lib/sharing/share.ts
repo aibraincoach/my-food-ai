@@ -16,7 +16,7 @@ export function nativeMealShare(url: string, title: string, platform: Pick<Navig
   return launchShare({title, url}, platform);
 }
 
-async function launchShare(data: ShareData, platform: Pick<Navigator, 'share'>) {
+async function launchShare(data: {title: string; url: string}, platform: Pick<Navigator, 'share'>) {
   try {
     await platform.share(data);
     return 'shared' as const;
@@ -48,18 +48,12 @@ export function privateShareTargetUrl(target: Exclude<PrivateShareTarget, 'copy'
   throw Error('Invalid private share target');
 }
 
-export async function nativePrivateMealShare(url: string, title: string, file: File | null, platform: Pick<Navigator, 'share' | 'canShare' | 'clipboard'>) {
+export async function nativePrivateMealShare(url: string, title: string, platform: Pick<Navigator, 'share' | 'clipboard'>) {
   if (typeof platform.share !== 'function') {
     await platform.clipboard.writeText(url);
     return 'copied' as const;
   }
-  let files: File[] | undefined;
-  try {
-    if (file && platform.canShare?.({files: [file]})) files = [file];
-  } catch {
-    // A browser that refuses files can still open its link share sheet.
-  }
-  return launchShare({title, url, ...(files ? {files} : {})}, platform);
+  return nativeMealShare(url, title, platform);
 }
 
 export async function copyPrivateLinkAndOpenMessages(

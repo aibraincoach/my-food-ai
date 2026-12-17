@@ -34,6 +34,8 @@ for (const locale of ['en','ja']) {
       '@/components/Avatar':{default:'avatar'},
       '@/lib/auth/shared-return':{withSharedReturn:path=>path},
       '@/lib/social/follow-name':followNames,
+      '@/components/MealShare':{ProfileShare:'profile-share'},
+      '@/components/ui/profileAction':{profileActionClass:'profile-action'},
       './SocialFeed':{default:'feed'},
       './ExampleMark':{default:'ExampleMark'},
     };

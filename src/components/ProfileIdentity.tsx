@@ -3,6 +3,8 @@ import {useState,useSyncExternalStore,type ReactNode} from 'react';
 import {useRouter} from 'next/navigation';
 import {useTranslations} from 'next-intl';
 import Avatar from '@/components/Avatar';
+import {ProfileShare} from '@/components/MealShare';
+import {profileActionClass} from '@/components/ui/profileAction';
 import ProfileAvatarControl from '@/components/ProfileAvatarControl';
 import {refreshProfileIdentity} from '@/components/PostHandle';
 import UndoToast from '@/components/UndoToast';
@@ -85,7 +87,7 @@ export default function ProfileIdentity({userId,handle:initialHandle,handleHelp,
   {children}
   <div className="space-y-3 px-screen-x pb-3 desktop:px-0">
    {!name&&<button type="button" disabled={!ready} onClick={edit} className="flex min-h-[64px] w-full items-center gap-3 rounded-field bg-field px-4 text-left disabled:opacity-50"><Icon name="profile" size={20}/><span className="flex-1"><span className="block text-[15px] font-semibold">{t('addName')}</span><span className="block text-[13px]">{t('addNameHelp')}</span></span><Icon name="chevron-right" size={18}/></button>}
-   <Button variant="secondary" disabled={!ready} onClick={edit}>{t('editProfile')}</Button>
+   <div className="flex gap-2"><div className="min-w-0 flex-1"><Button variant="secondary" className={profileActionClass} disabled={!ready} onClick={edit}>{t('editProfile')}</Button></div>{handle&&<ProfileShare handle={handle} name={name} signedIn={!guest}/>}</div>
   </div>
   <Sheet open={open} onClose={close} label={t('editProfile')} modal hideClose hideHandle panelStyle={{height:'100dvh',maxHeight:'100dvh',paddingTop:'env(safe-area-inset-top)',paddingBottom:'calc(32px + env(safe-area-inset-bottom))',borderRadius:0}} initialFocus="#profile-name">
    <header className="relative flex min-h-tap items-center justify-center"><button type="button" aria-label={tp('cancel')} disabled={busy} onClick={close} className="absolute left-0 flex size-tap items-center justify-center"><Icon name="back" size={21}/></button><h2 className="text-[17px] font-semibold">{t('editProfile')}</h2></header>

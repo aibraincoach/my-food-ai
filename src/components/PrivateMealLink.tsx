@@ -16,15 +16,15 @@ export default function PrivateMealLink({postId,onOpening,className}:{postId:str
  const t=useTranslations('post.share'),locale=useLocale(),router=useRouter();
  const [attribution]=useState(()=>createAttributionSequence(fetch)),[prepared,setPrepared]=useState<{base:string;url:string;version:number}|null>(null),[attributionVersion,setAttributionVersion]=useState(0);
  const [copying,setCopying]=useState(false);
- const [open,setOpen]=useState(false),[details,setDetails]=useState<Details|null>(null),[secret,setSecret]=useState(''),[showName,setShowName]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState<'copied'|'messagesCopied'|'failed'|'off'|null>(null),[confirmReplace,setConfirmReplace]=useState(false),[unconfirmed,setUnconfirmed]=useState(false),[confirmPhoto,setConfirmPhoto]=useState(false);
+ const [open,setOpen]=useState(false),[details,setDetails]=useState<Details|null>(null),[secret,setSecret]=useState(''),[showName,setShowName]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState<'copied'|'messagesCopied'|'failed'|'off'|null>(null),[confirmReplace,setConfirmReplace]=useState(false),[unconfirmed,setUnconfirmed]=useState(false);
  const shareBody=useRef<HTMLDivElement>(null),photoLease=useRef('');
- const [photoState,setPhotoState]=useState<{source:string;file:File|null;preview:string;failed:boolean}|null>(null),running=useRef(false),mutationPending=useRef(false),inspecting=useRef(false),generation=useRef(0),linkUnknown=useRef(false);
+ const [photoState,setPhotoState]=useState<{source:string;preview:string}|null>(null),running=useRef(false),mutationPending=useRef(false),inspecting=useRef(false),generation=useRef(0),linkUnknown=useRef(false);
  useEffect(()=>{const counter=generation;return()=>{counter.current++;};},[]);
  // UI retirement must not release custody of a write still awaiting its receipt.
  const retire=useCallback(()=>{
   clearShareDOM(shareBody.current);generation.current++;inspecting.current=false;running.current=mutationPending.current;
   attribution.clear();setPrepared(null);setSecret('');setDetails(null);setOpen(false);setBusy(false);setCopying(false);setNotice(null);
-  setConfirmReplace(false);setConfirmPhoto(false);setPhotoState(null);
+  setConfirmReplace(false);setPhotoState(null);
   if(photoLease.current){URL.revokeObjectURL(photoLease.current);photoLease.current='';}
  },[attribution]);
  useLayoutEffect(()=>{
@@ -48,14 +48,14 @@ export default function PrivateMealLink({postId,onOpening,className}:{postId:str
  },[notice,attributionVersion]);
  const close=()=>{if(busy&&!inspecting.current)return;retire();};
  const request=async(method:'GET'|'POST'|'PATCH',body?:object)=>{const response=await fetch('/api/social/'+postId+'/link',{method,cache:'no-store',signal:abortSignals.timeout(8000),...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});if(!response.ok)throw Error('Share request failed');const value=await response.json();if(typeof value.enabled!=='boolean'||(value.enabled&&((method!=='PATCH'&&!/^[A-Za-z0-9]{22}$/.test(value.secret))||typeof value.showName!=='boolean')))throw Error('Invalid share response');return value;};
- const inspect=async()=>{if(running.current||mutationPending.current)return;onOpening();running.current=true;inspecting.current=true;const current=++generation.current;setOpen(true);setPhotoState(null);setDetails(null);setSecret('');setNotice(null);setConfirmReplace(false);setConfirmPhoto(false);setUnconfirmed(false);setBusy(true);try{
+ const inspect=async()=>{if(running.current||mutationPending.current)return;onOpening();running.current=true;inspecting.current=true;const current=++generation.current;setOpen(true);setPhotoState(null);setDetails(null);setSecret('');setNotice(null);setConfirmReplace(false);setUnconfirmed(false);setBusy(true);try{
   const response=await fetch('/api/social/'+postId+'/share',{cache:'no-store',signal:abortSignals.timeout(8000)});if(!response.ok)throw Error('Share unavailable');const value=await response.json();if(!['only_me','followers','everyone'].includes(value?.visibility)||!/^[2-9A-HJ-NP-Za-km-z]{8}$/.test(value.code)||typeof value.owner!=='boolean'||typeof value.caption!=='string'||typeof value.caption_no_name!=='string'||!Array.isArray(value.food_names)||!value.food_names.every((name:unknown)=>typeof name==='string')||!Array.isArray(value.food_names_no_name)||!value.food_names_no_name.every((name:unknown)=>typeof name==='string')||(value.photo_url!==null&&typeof value.photo_url!=='string'))throw Error('Invalid meal');
   if(generation.current!==current)return;if(!value.owner)throw Error('Owner required');setDetails(value);setShowName(value.showName!==false);
   const link=await request('GET');if(generation.current!==current)return;setSecret(link.enabled?link.secret:'');setShowName(link.showName!==false);linkUnknown.current=false;
  }catch{if(generation.current===current){setDetails(null);setSecret('');setNotice('failed');}}finally{if(generation.current===current){inspecting.current=false;running.current=false;setBusy(false);}}};
  const modify=async(kind:'replace'|'off'|'name',name=showName)=>{if(running.current||linkUnknown.current||!details?.owner)return;mutationPending.current=true;running.current=true;setBusy(true);setNotice(null);const current=generation.current;try{
   const value=kind==='replace'?await request('POST',{showName:name}):await request('PATCH',{enabled:kind!=='off',showName:name});if(generation.current!==current)return;
-  if(kind==='replace')setSecret(value.secret);if(kind==='off'){setSecret('');setPhotoState(null);setNotice('off');}setShowName(name);setConfirmReplace(false);setConfirmPhoto(false);router.refresh();
+  if(kind==='replace')setSecret(value.secret);if(kind==='off'){setSecret('');setPhotoState(null);setNotice('off');}setShowName(name);setConfirmReplace(false);router.refresh();
  }catch{linkUnknown.current=true;if(generation.current===current){setUnconfirmed(true);setNotice('failed');}}finally{mutationPending.current=false;running.current=false;if(generation.current===current)setBusy(false);}};
  const url=details&&secret?privateMealShareUrl(secret):'';
  const attributionPending=Boolean(url)&&(!prepared||prepared.base!==url||prepared.version!==attributionVersion);
@@ -68,19 +68,17 @@ export default function PrivateMealLink({postId,onOpening,className}:{postId:str
  const consumeAttribution=()=>{const current=outbound;setPrepared(null);setAttributionVersion(version=>version+1);return current;};
  const photoSource=open&&details?.photo_url?(secret?'/s/'+secret+'/photo/0':details.photo_url):'';
  const currentPhoto=photoSource&&photoState?.source===photoSource?photoState:null;
- const photo=currentPhoto?.file??null,preview=currentPhoto?.preview??'',photoFailed=currentPhoto?.failed??false,photoPending=Boolean(photoSource&&!currentPhoto);
+ const preview=currentPhoto?.preview??'',photoPending=Boolean(photoSource&&!currentPhoto);
  // Synchronize the external photo request; its result owns resource state.
  // Closing or replacing the link discards the previous preview.
  useEffect(()=>{if(!photoSource)return;const pending=abortSignals.scope([],8000),current=generation.current;let live=true,objectUrl='';
-  void fetch(photoSource,{cache:'no-store',signal:pending.signal}).then(async response=>{if(!response.ok)throw Error();const blob=await response.blob();if(!['image/webp','image/jpeg','image/png'].includes(blob.type)||blob.size<=0||blob.size>8*1024**2)throw Error();if(!live||current!==generation.current)return;const file=new File([blob],'meal.'+(blob.type==='image/jpeg'?'jpg':blob.type==='image/png'?'png':'webp'),{type:blob.type});objectUrl=URL.createObjectURL(file);photoLease.current=objectUrl;setPhotoState({source:photoSource,file,preview:objectUrl,failed:false});}).catch(()=>{if(live&&current===generation.current)setPhotoState({source:photoSource,file:null,preview:'',failed:true});}).finally(()=>pending.dispose());
+  void fetch(photoSource,{cache:'no-store',signal:pending.signal}).then(async response=>{if(!response.ok)throw Error();const blob=await response.blob();if(!['image/webp','image/jpeg','image/png'].includes(blob.type)||blob.size<=0||blob.size>8*1024**2)throw Error();if(!live||current!==generation.current)return;objectUrl=URL.createObjectURL(blob);photoLease.current=objectUrl;setPhotoState({source:photoSource,preview:objectUrl});}).catch(()=>{if(live&&current===generation.current)setPhotoState({source:photoSource,preview:''});}).finally(()=>pending.dispose());
   return()=>{live=false;pending.abort();if(objectUrl&&photoLease.current===objectUrl){URL.revokeObjectURL(objectUrl);photoLease.current='';}};
  },[photoSource]);
  const shareAction=async(action:(address:string)=>Promise<'shared'|'copied'|'cancelled'>,isCopy=false)=>{if(!url||attributionPending||busy||running.current||linkUnknown.current)return;const current=generation.current;running.current=true;setBusy(true);setCopying(isCopy);setNotice(null);try{const address=consumeAttribution();const result=await action(address);if(generation.current===current&&result==='copied')setNotice(isCopy?'copied':'messagesCopied');}catch{if(generation.current===current)setNotice('failed');}finally{if(generation.current===current){running.current=false;setBusy(false);setCopying(false);}}};
  const copy=()=>shareAction(async address=>{await navigator.clipboard.writeText(address);return 'copied';},true);
  const messages=()=>shareAction(address=>copyPrivateLinkAndOpenMessages(address,t('sharedMeal'),ios,navigator.clipboard,address=>window.location.assign(address)));
- const more=(sendPhoto=false)=>{if(photoPending)return;return shareAction(address=>nativePrivateMealShare(address,t('sharedMeal'),sendPhoto?photo:null,navigator));};
- let fileSharing=false;
- try{fileSharing=Boolean(photo&&typeof navigator!=='undefined'&&navigator.canShare?.({files:[photo]}));}catch{/* Keep the link-only action. */}
+ const more=()=>shareAction(address=>nativePrivateMealShare(address,t('sharedMeal'),navigator));
  const labels:Record<PrivateShareTarget,string>={messages:t('shareMessages'),whatsapp:'WhatsApp',copy:t('copyLink'),line:'LINE'};
  const ios=typeof navigator!=='undefined'&&(/iPad|iPhone|iPod/.test(navigator.userAgent)||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
  const transportBlocked=busy||unconfirmed||attributionPending;
@@ -104,14 +102,8 @@ export default function PrivateMealLink({postId,onOpening,className}:{postId:str
         className={'flex min-h-tap items-center rounded-field border border-line px-4 '+(transportBlocked?'pointer-events-none opacity-50':'')}>{labels[target]}</a>)}
    </div>
    <p className="text-meta text-muted">{t('messagesCopiesLink')}</p>
-   <button type="button" disabled={transportBlocked||photoPending} className="min-h-tap underline" onClick={()=>void more()}>{t('instagramMore')}</button>
+   <button type="button" disabled={transportBlocked} className="min-h-tap underline" onClick={()=>void more()}>{t('instagramMore')}</button>
    <p className="text-meta text-muted">{t('moreLinkOnly')}</p>
-   {fileSharing&&<button type="button" disabled={transportBlocked||photoPending} className="min-h-tap underline" onClick={()=>{if(!running.current&&!linkUnknown.current)setConfirmPhoto(true);}}>{t('sendPhotoItself')}</button>}
-   {confirmPhoto&&<div className="rounded-card border border-line p-3"><p className="text-detail">{t('photoCannotBeRecalled')}</p>
-    <button type="button" disabled={transportBlocked||photoPending||!photo} className="min-h-tap underline" onClick={()=>{setConfirmPhoto(false);void more(true);}}>{t('confirmSendPhoto')}</button>
-    <button type="button" disabled={transportBlocked} className="ml-4 min-h-tap underline" onClick={()=>setConfirmPhoto(false)}>{t('cancelShare')}</button>
-   </div>}
-   {photoFailed&&<p role="status" className="text-detail">{t('sharePhotoUnavailable')}</p>}
   </>}
   <div className="text-detail"><p>{t('linkAudienceNotice')}</p><p className="mt-2">{t('linkRetainedCopyNotice')}</p><p className="mt-2">{t('linkRecopyNotice')}</p></div>
  </>}
