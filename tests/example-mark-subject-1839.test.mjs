@@ -25,8 +25,8 @@ const id='14660000-0000-4000-8000-000000000010';
 const item={id:'14660000-0000-4000-8000-000000000012',name:'Rice',portion_text:'100 g',portion_grams:100,count_text:null,not_eaten_grams:null,not_eaten_calories:null,not_eaten_count_text:null,calories:130,protein_g:2,carbs_g:28,fat_g:0.3,fibre_g:0.5,sugar_g:0,sodium_mg:0,micronutrients:[]};
 const card={id,handle:'son_fixture',avatar_url:null,eaten_at:'2026-11-22T08:00:00Z',caption:'Lunch',visibility:'everyone',photos:[{url:'/p/14660000-0000-4000-8000-000000000011_'+'a'.repeat(32)+'_1080.webp',width:800,height:800}],items:[item],example:true};
 const person={display_name:null,handle:'sora.eats',avatar_url:null,followers:0,following:0,meals:3,follow_state:null,example:true};
-// What ExampleMark puts in the markup: the drawn word hidden from screen readers, then the spoken label.
-const mark=(locale,subject)=>`<span data-example-mark="true" role="note" aria-label="${subject==='account'?messages[locale].social.exampleAccountLabel:messages[locale].social.exampleMarkLabel}" class="inline-flex h-[22px] flex-none items-center rounded-[11px] bg-card px-[9px] font-semibold text-text ring-1 ring-inset ring-line ${subject==='account'?'text-[13px]':'text-[12px]'}"><span aria-hidden="true">${messages[locale].social.exampleMark}</span></span>`;
+// What ExampleMark puts in the markup: the drawn word hidden from screen readers, then the spoken label as hidden text.
+const mark=(locale,subject)=>`<span data-example-mark="true" class="inline-flex h-[22px] flex-none items-center rounded-[11px] bg-card px-[9px] font-semibold text-text ring-1 ring-inset ring-line ${subject==='account'?'text-[13px]':'text-[12px]'}"><span aria-hidden="true">${messages[locale].social.exampleMark}</span><span class="sr-only">${subject==='account'?messages[locale].social.exampleAccountLabel:messages[locale].social.exampleMarkLabel}</span></span>`;
 for(const locale of ['en','ja']){
  test(`${locale}: a meal card and the public meal preview speak "Example meal"`,()=>{
   const cardHtml=render(PostCard,{post:socialCardPost(card)},locale);
@@ -59,7 +59,6 @@ for(const locale of ['en','ja']){
   const marks=[];const walk=n=>{if(Array.isArray(n))n.forEach(walk);else if(n?.props){if(n.type===Mark)marks.push(n);walk(n.props.children);}};walk(tree);
   assert.equal(marks.length,1,'one mark in people search');
   const el=Mark(marks[0].props);
-  assert.equal(el.props.role,'note');assert.equal(el.props['aria-label'],messages[locale].social.exampleAccountLabel);
-  assert.equal((Array.isArray(el.props.children)?el.props.children[0]:el.props.children).props.children,messages[locale].social.exampleMark);
+  assert.deepEqual([...el.props.children].map(c=>c.props.children),[messages[locale].social.exampleMark,messages[locale].social.exampleAccountLabel]);
  });
 }

@@ -25,12 +25,12 @@ for(const locale of ['en','ja'])test(`${locale}: the mark reads as the drawn wor
   assert.match(tree.props.className,new RegExp(px.replace(/[[\]]/g,'\\$&')));
   assert.match(tree.props.className,/h-\[22px\].*bg-card/);
   assert.doesNotMatch(tree.props.className,/red|accent|danger/,'a label, not a warning');
-  const shown=Array.isArray(tree.props.children)?tree.props.children[0]:tree.props.children;
+  const [shown,spoken]=tree.props.children;
   assert.equal(shown.props['aria-hidden'],'true');assert.equal(shown.props.children,words.exampleMark);
-  assert.equal(tree.props.role,'note');assert.equal(tree.props['aria-label'],words.exampleMarkLabel);
+  assert.equal(spoken.props.className,'sr-only');assert.equal(spoken.props.children,words.exampleMarkLabel);
  }
  assert.deepEqual([words.exampleMark,words.exampleMarkLabel],locale==='en'?['Example','Example meal']:['例','例の食事']);
- const account=Mark({size:'account',subject:'account'});assert.equal(account.props['aria-label'],words.exampleAccountLabel);assert.equal((Array.isArray(account.props.children)?account.props.children[0]:account.props.children).props.children,words.exampleMark);
+ const account=Mark({size:'account',subject:'account'});assert.equal(account.props.children[1].props.children,words.exampleAccountLabel);
  assert.deepEqual([words.exampleMark,words.exampleAccountLabel],locale==='en'?['Example','Example account']:['例','例のアカウント']);
 });
 
