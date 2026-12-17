@@ -21,7 +21,7 @@ for(const locale of ['en','ja'])test(`${locale}: the mark reads as the drawn wor
  const Mark=load('src/components/social/ExampleMark.tsx',{'react/jsx-runtime':{jsx,jsxs:jsx},'next-intl':intl(locale)});
  const words=messages(locale).social;
  for(const [size,px] of [['card','text-[12px]'],['account','text-[13px]']]){
-  const tree=Mark({size});
+  const tree=Mark({size,subject:'meal'});
   assert.match(tree.props.className,new RegExp(px.replace(/[[\]]/g,'\\$&')));
   assert.match(tree.props.className,/h-\[22px\].*bg-card/);
   assert.doesNotMatch(tree.props.className,/red|accent|danger/,'a label, not a warning');
@@ -30,6 +30,8 @@ for(const locale of ['en','ja'])test(`${locale}: the mark reads as the drawn wor
   assert.equal(spoken.props.className,'sr-only');assert.equal(spoken.props.children,words.exampleMarkLabel);
  }
  assert.deepEqual([words.exampleMark,words.exampleMarkLabel],locale==='en'?['Example','Example meal']:['例','例の食事']);
+ const account=Mark({size:'account',subject:'account'});assert.equal(account.props.children[1].props.children,words.exampleAccountLabel);
+ assert.deepEqual([words.exampleMark,words.exampleAccountLabel],locale==='en'?['Example','Example account']:['例','例のアカウント']);
 });
 
 const profileDeps=locale=>({'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'fragment'},react:{useRef:v=>({current:v}),useState:v=>[v,()=>{}]},
@@ -51,7 +53,7 @@ for(const signedIn of [true,false])test(`an example account's profile has the ma
 
 test('people search shows the mark and no Follow button on an example account',()=>{
  const source=readFileSync(new URL('../src/components/social/PeopleSearch.tsx',import.meta.url),'utf8');
- assert.match(source,/\{person\.example&&<ExampleMark\/>\}\{person\.handle!==ownHandle&&!person\.example&&<ActionButton/);
+ assert.match(source,/\{person\.example&&<ExampleMark subject="account"\/>\}\{person\.handle!==ownHandle&&!person\.example&&<ActionButton/);
 });
 
 test('the follow route answers a refused follow (42501, an example account) with 403, not an outage',()=>{

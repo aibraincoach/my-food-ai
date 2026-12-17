@@ -1754,6 +1754,7 @@
     "exampleNote": "An example meal from @{handle}. Real meals replace these as people join.",
     "exampleMark": "Example",
     "exampleMarkLabel": "Example meal",
+    "exampleAccountLabel": "Example account",
     "photoCredit": "Photo credit and licence",
     "sourceLink": "source link",
     "whatWasEaten": "What was eaten",

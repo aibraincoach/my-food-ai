@@ -1754,6 +1754,7 @@
     "exampleNote": "@{handle} の例の食事です。ユーザーが増えると、本物の食事に置き換わります。",
     "exampleMark": "例",
     "exampleMarkLabel": "例の食事",
+    "exampleAccountLabel": "例のアカウント",
     "photoCredit": "写真のクレジットとライセンス",
     "sourceLink": "出典リンク",
     "whatWasEaten": "食べたもの",
