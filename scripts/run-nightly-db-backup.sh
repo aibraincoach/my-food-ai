@@ -26,6 +26,16 @@ if [[ $mode == upload ]]; then
 fi
 if [[ $ready == true && -r "$env_file" ]] && \
     nice -n 19 /usr/bin/node --env-file="$env_file" "$script_dir/db-backup.mjs" "$mode" >>"$log" 2>&1; then
+  if [[ $mode == upload ]]; then
+    # #1869: off-host heartbeat. Only the UTC date leaves the host; an hourly
+    # workflow alerts when the newest date is older than 26 hours.
+    heartbeat='Nightly database backup heartbeat'
+    hb=$(gh issue list --repo "$repo" --state open --search "\"$heartbeat\" in:title" --json title,number --jq 'map(select(.title == "'"$heartbeat"'"))|.[0].number // empty' 2>>"$log" || true)
+    if [[ -z $hb ]]; then
+      hb=$(gh issue create --repo "$repo" --title "$heartbeat" --body 'Each successful nightly backup posts its UTC date here. An hourly workflow alerts when the newest date is older than 26 hours. Only a date is posted.' --json number --jq .number 2>>"$log" || true)
+    fi
+    if [[ -n $hb ]]; then gh issue comment "$hb" --repo "$repo" --body "$(date -u +%F)" >>"$log" 2>&1 || true; fi
+  fi
   find "$state_dir" -maxdepth 1 -type f -name '????-??-??.log' -mtime +30 -delete
   exit 0
 fi
