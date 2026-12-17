@@ -125,23 +125,30 @@ for (const desktop of [false, true]) {
     assert.equal(postButton(render({shots, pending: 1})).props.disabled, true, 'preparing');
     const failedTree = render({shots, upload: {state: 'failed'}});
     assert.equal(postButton(failedTree).props.disabled, true, 'failed');
-    const retry = nodes(failedTree).find(n => n.type === 'button' && n.props?.children === 'Try again');
-    assert.ok(retry, 'failed upload offers Try again');
     let retries = 0;
-    retry.props.onClick = () => retries++;
+    const retriedTree = render({shots, upload: {state: 'failed'}, onRetryUpload: () => retries++});
+    const retry = nodes(retriedTree).find(n => n.type === 'button' && n.props?.children === 'Try again');
+    assert.ok(retry, 'failed upload offers Try again');
     retry.props.onClick();
     assert.equal(retries, 1);
-    assert.ok(text(failedTree).includes('Upload failed'));
+    assert.ok(text(retriedTree).includes('Upload failed'));
     const uploadingTree = render({shots, upload: {state: 'uploading'}});
     assert.equal(postButton(uploadingTree).props.disabled, true, 'uploading keeps Post off');
     const remove = nodes(uploadingTree).find(n => n.type === 'button' && n.props?.['aria-label'] === 'Remove photo 1');
     assert.ok(remove && remove.props.disabled === true, 'strip locked while uploading');
     const failedRemove = nodes(failedTree).find(n => n.type === 'button' && n.props?.['aria-label'] === 'Remove photo 1');
     assert.ok(failedRemove && !failedRemove.props.disabled, 'failed photo can be removed');
+    let selected = 0;
+    const pendingTree = render({shots, pending: 2, onRetrySelected: () => selected++});
+    const retrySelected = nodes(pendingTree).find(n => n.type === 'button' && n.props?.children === 'Retry selected photos');
+    assert.ok(retrySelected, 'pending photos offer Retry selected photos');
+    retrySelected.props.onClick();
+    assert.equal(selected, 1);
+    assert.equal(postButton(pendingTree).props.disabled, true, 'preparing keeps Post off');
   });
 }
 
-function loadCaptureSheet({locale = 'en'} = {}) {
+function loadCaptureSheet({locale = 'en', uploads = []} = {}) {
   const runtime = hookRuntime();
   const exports = {};
   const staged = [];
@@ -186,9 +193,9 @@ function loadCaptureSheet({locale = 'en'} = {}) {
     '@/components/ui/Icon': {Icon: 'span'},
     '@/components/ui/TopBar': {TopBar: 'div'},
     '@/lib/location/capture': {requestLocation: async () => null},
-    '@/lib/media/camera': {openCamera: async () => ({stream: {getTracks: () => []}, close() {}, flip: async () => ({})}), grabFrame: async () => ({}), cameraVideoConstraints: () => ({}), CameraFlipError: class extends Error {}},
+    '@/lib/media/camera': {openCamera: async () => ({stream: {getTracks: () => [], getVideoTracks: () => [], getAudioTracks: () => []}, close() {}, flip: async () => ({})}), grabFrame: async () => ({}), cameraVideoConstraints: () => ({}), CameraFlipError: class extends Error {}},
     '@/lib/posts/upload-manager': {uploadManager: {newest: () => null, stage: (files, fields) => { staged.push(files.map(file => file.name)); return 'op1'; }, update() {}, remove: async () => {}, retry() {}}},
-    '@/components/useUploads': {useUploads: () => []},
+    '@/components/useUploads': {useUploads: () => uploads},
     '@/lib/posts/eaten-at': {fromLocalInput: () => new Date().toISOString(), toLocalInput: () => ''},
     '@/lib/theme/tokens': {tokens: {capture: {previewHeight: 300, previewTop: 0, controlsHeight: 80, controlsGap: 8, galleryIcon: 24, shutterSize: 64, shutterBorder: 3, shutterDisc: 56, thumbGap: 8, thumbSize: 64, addIcon: 20}, spacing: {'icon-small': 16, 'screen-x': 20}, brand: {barHeight: 44}, radii: {chip: 8}, colors: {}}},
     '@/components/VoiceButton': {default: noop, useVoiceActivity: () => ({active: false, activeRef: {current: false}, onActiveChange() {}})},
@@ -213,9 +220,11 @@ function loadCaptureSheet({locale = 'en'} = {}) {
     requestAnimationFrame: fn => { fn(); return 1; },
     cancelAnimationFrame() {},
     window: {visualViewport: undefined, addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout},
+    document: {querySelector: undefined, querySelector: () => null, getElementById: () => null, addEventListener() {}, removeEventListener() {}, activeElement: null, body: {setAttribute() {}, removeAttribute() {}, contains: () => false}, documentElement: {setAttribute() {}, removeAttribute() {}, style: {}}},
     require(name) { assert.ok(name in deps, name); return deps[name]; },
   });
   const render = props => {
+    latest = null;
     runtime.begin();
     const tree = exports.default({onClose() {}, initialMode: 'text', ...props});
     const visit = value => {
@@ -225,7 +234,7 @@ function loadCaptureSheet({locale = 'en'} = {}) {
       return visit(value.props?.children);
     };
     visit(tree);
-    return latest;
+    return latest ?? tree;
   };
   const settle = async () => { await Promise.resolve(); await new Promise(resolve => setImmediate(resolve)); await Promise.resolve(); };
   return {render, settle, staged, latest: () => latest};
@@ -257,5 +266,45 @@ test('CaptureSheet adds 5 of 12 selected files after 3 existing photos, keeps or
   assert.deepEqual({...latest.tooMany}, {fit: 5, chosen: 12});
   assert.deepEqual([...sheet.staged.at(-1)], ['a', 'b', 'c', 'q1', 'q2', 'q3', 'q4', 'q5']);
   await pick(['r1']);
-  assert.deepEqual({...latest.tooMany}, {fit: 0, chosen: 1});
+  assert.equal(latest.tooMany, null, 'nothing fits when full: the full line explains it');
+});
+
+test('CaptureSheet camera view keeps Post off and controls locked while uploading, and shows the notices', async () => {
+  const uploads = [];
+  const sheet = loadCaptureSheet({uploads});
+  let tree = sheet.render({initialMode: 'photo'});
+  assert.ok(tree, 'camera view rendered');
+  const find = (value, predicate) => {
+    if (!value || typeof value !== 'object') return null;
+    if (Array.isArray(value)) { for (const child of value) { const hit = find(child, predicate); if (hit) return hit; } return null; }
+    if (predicate(value)) return value;
+    return find(value.props?.children, predicate);
+  };
+  const galleryInput = () => find(tree, n => n.type === 'input' && n.props?.multiple === true);
+  const pick = async names => {
+    galleryInput().props.onChange({target: {files: names.map(name => ({name, type: 'image/jpeg', size: 1})), value: ''}});
+    await sheet.settle();
+    const next = sheet.render({initialMode: 'photo'});
+    tree = next;
+    return next;
+  };
+  // Three photos, then back to the camera view (composer off) while the upload is in flight.
+  const composer = await pick(['a', 'b', 'c']);
+  composer.onPhoto();
+  uploads.push({operationId: 'op1', state: 'uploading'});
+  tree = sheet.render({initialMode: 'photo'});
+  const post = find(tree, n => n.type === 'button' && n.props?.children === 'Post');
+  assert.ok(post && post.props.disabled === true, 'camera-view Post stays off while uploading');
+  assert.equal(find(tree, n => n.props?.['aria-label'] === 'Take a photo')?.props.disabled, true, 'shutter locked while uploading');
+  assert.equal(find(tree, n => n.props?.['aria-label'] === 'Choose from library')?.props.disabled, true, 'gallery locked while uploading');
+  assert.equal(find(tree, n => n.props?.multiple === true)?.props.disabled, true, 'hidden gallery input disabled while uploading');
+  // An overflowing selection in the camera view shows the too-many line.
+  const overflowing = await pick(Array.from({length: 12}, (_, i) => 'q' + (i + 1)));
+  overflowing.onPhoto();
+  uploads.length = 0;
+  tree = sheet.render({initialMode: 'photo'});
+  const notice = find(tree, n => n.type === 'p' && n.props?.role === 'status');
+  assert.ok(notice, 'camera view notice rendered');
+  const words = value => Array.isArray(value) ? value.flatMap(words) : typeof value === 'string' ? [value] : typeof value === 'number' ? [String(value)] : [];
+  assert.equal(words(notice.props.children).join(' '), '5 of the 12 photos fit. The rest were not added.');
 });
