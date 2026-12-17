@@ -156,7 +156,7 @@ export async function middleware(request: NextRequest) {
   // Resolve status before root/tabs rendering; the status route directly renders
   // the existing screen without throwing beneath a streaming boundary.
   // Resolve people before the layout can stream a successful HTTP status.
-  // The page still reads its projection; no handle alias or redirect is added.
+  // Resolve a reserved alias here: the page cannot receive a missing handle.
   if(personPath&&(userId||publicPersonPath)){
     // The lookup has one bounded deadline; local screen rendering needs no fetch.
     const personBudget=abortSignals.scope([],8000);
@@ -168,7 +168,18 @@ export async function middleware(request: NextRequest) {
         const joined=Boolean(userId&&claimsData?.claims?.is_anonymous!==true);
         const {data,error}=await supabase.rpc(joined?'social_person':'read_public_profile_person',{p_handle:handle}).abortSignal(personBudget.signal);
         if(error||!Array.isArray(data)||data.length>1||data.some(person=>!person||typeof person.handle!=='string'))throw Error('Invalid person response');
-        if(data.length===0)return await personFailure(404);
+        if(data.length===0){
+          const list=personPath[2];
+          if(list&&list!=='followers'&&list!=='following')return await personFailure(404);
+          personBudget.signal.throwIfAborted();
+          const previous=await supabase.rpc('resolve_previous_handle',{p_handle:handle}).abortSignal(personBudget.signal);
+          if(previous.error)throw Error('Previous handle could not be read');
+          if(typeof previous.data!=='string'||!previous.data)return await personFailure(404);
+          const path='/people/'+encodeURIComponent(previous.data)+(list?'/'+list:'')+request.nextUrl.search;
+          const response=NextResponse.redirect(new URL(path,request.url),307);
+          response.headers.set('Cache-Control','private, no-store');
+          return session.apply(response);
+        }
         session.response.headers.set('Cache-Control','private, no-store');
       }catch{
         return await personFailure(503);
