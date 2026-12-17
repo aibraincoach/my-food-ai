@@ -284,6 +284,8 @@
     "paste_one_with_v": "⌘Vで貼り付け",
     "choose_files": "ファイルを選択",
     "several_photos_become_slides_in_one_post": "複数の写真は、選択した順番で1つの投稿のスライドになります。",
+    "photos_full_notice": "1つの投稿に追加できる写真は8枚までです。",
+    "photos_too_many_notice": "{chosen}枚のうち{fit}枚を追加しました。残りは追加されていません。",
     "capture_content": "記録する内容",
     "leftovers": "食べ残し",
     "on": "オン",

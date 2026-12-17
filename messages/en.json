@@ -284,6 +284,8 @@
     "paste_one_with_v": "paste one with ⌘V",
     "choose_files": "Choose files",
     "several_photos_become_slides_in_one_post": "Several photos become slides in one post, in the order chosen.",
+    "photos_full_notice": "You can add up to 8 photos to one post.",
+    "photos_too_many_notice": "{fit} of the {chosen} photos fit. The rest were not added.",
     "capture_content": "Capture content",
     "leftovers": "Leftovers",
     "on": "On",
