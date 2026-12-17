@@ -16,7 +16,7 @@ export default function PublicMealPreview({
   <div className="flex min-h-[52px] items-center gap-2 px-screen-x text-[14px]">
    <Avatar handle={card.handle} publicUrl={card.avatar_url} sizePx={32}/>
    <span className="font-semibold" data-i18n-stored="handle">{card.handle}</span>
-   {card.example&&<ExampleMark/>}
+   {card.example&&<ExampleMark subject="meal"/>}
    <span className="text-muted" aria-hidden="true">·</span>
    <span className="text-[12px] text-muted">{relativeTime?
     <time dateTime={card.eaten_at}>{relativeTime}</time>:<LocalTime value={card.eaten_at}/>}</span>

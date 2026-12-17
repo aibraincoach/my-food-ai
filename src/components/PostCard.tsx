@@ -114,7 +114,7 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
   return <article className="flex flex-col" data-post-id={post.id} data-post-status={post.status} data-upload-id={upload?.operationId}>
     <div className="flex min-h-[52px] items-center gap-[10px] px-inset">
       <Avatar handle={handle} publicUrl={shared?post.sharedAvatarUrl:undefined} userId={shared?undefined:author.userId} mediaId={author.avatarMediaId} sizePx={32} textClassName="text-avatar"/>
-      <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-handle"><span data-i18n-stored="handle">{handle}</span>{shared&&post.example&&<> <ExampleMark/></>}<AgentAttribution name={post.agentName}/>{shared&&<span className="ml-2 text-[12px] font-normal text-muted">· {localClock}</span>}</span>
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-handle"><span data-i18n-stored="handle">{handle}</span>{shared&&post.example&&<> <ExampleMark subject="meal"/></>}<AgentAttribution name={post.agentName}/>{shared&&<span className="ml-2 text-[12px] font-normal text-muted">· {localClock}</span>}</span>
       {shared&&headerAction}
       {!shared&&post.shared_by_link&&<span className="text-label text-muted">{tshare('sharedByLink')}</span>}
       {!shared&&post.visibility&&<span aria-label={ts(`levels.${post.visibility}`)} title={ts(`levels.${post.visibility}`)} className="flex h-6 min-w-8 items-center justify-center rounded-circle bg-card px-2"><AudienceIcon level={post.visibility} size={12}/></span>}
