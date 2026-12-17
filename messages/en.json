@@ -545,6 +545,7 @@
     "looking_for_a_barcode": "Looking for a barcode…"
   },
   "feed": {
+    "noFoodTypedQuestion": "No food found in what you typed. What did you eat?",
     "publicAudienceNotice": "Your meals are visible to everyone. You can change who sees each meal in Share.",
     "publicEmpty": "Public meals will appear here.",
     "loading": "Loading feed…",
@@ -736,6 +737,7 @@
     }
   },
   "postMenu": {
+    "noFoodTypedQuestion": "No food found in what you typed. What did you eat?",
     "captionSaveFailed": "The caption could not be saved.",
     "editCaption": "Edit caption",
     "editTime": "Edit time",
