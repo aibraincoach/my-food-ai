@@ -51,7 +51,7 @@ const ast = ts.createSourceFile('Carousel.tsx', source, ts.ScriptTarget.Latest, 
 const fn = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'MealPhoto');
 const code = ts.transpileModule(fn.getText(ast) + '\nexports.view=MealPhoto;', {compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022}}).outputText;
 
-function photoFixture() {
+function photoFixture({upgrade = () => new Promise(() => {})} = {}) {
   const slots = [], effects = [], timers = new Map();
   let cursor = 0, nextTimer = 0, tree;
   const hooks = {
@@ -64,7 +64,7 @@ function photoFixture() {
     setTimeout(run, ms) { const id = ++nextTimer; timers.set(id, {run, ms}); return id; },
     clearTimeout(id) { timers.delete(id); },
   });
-  const jsx = (type, props) => ({type, props});
+  const jsx = (type, props) => { if (type === 'img' && props.ref) props.ref.current ??= {}; return {type, props}; };
   const exports = {};
   vm.runInNewContext(code, {exports, AbortController, require: name => {
     if (name === 'react/jsx-runtime') return {jsx, jsxs: jsx, Fragment: 'fragment'};
@@ -72,7 +72,7 @@ function photoFixture() {
   },
   useState: hooks.useState, useRef: hooks.useRef, useEffect: hooks.useEffect, useCallback: hooks.useCallback, usePhotoRetry,
   useTranslations: () => key => key, imageIdentity, retainedImageUrl, registerFirstPhoto: () => {}, finishFirstPhoto: () => {},
-  firstPhotoUpgrade: () => new Promise(() => {}), firstPhotoSources: url => ({src: url.replace('_1080', '_320'), srcSet: url}), feedPhotoSrcSet: url => url, FEED_PHOTO_SIZES: '100vw', observeNearViewport: () => () => {}});
+  firstPhotoUpgrade: upgrade, firstPhotoSources: url => ({src: url.replace('_1080', '_320'), srcSet: url}), feedPhotoSrcSet: url => url, FEED_PHOTO_SIZES: '100vw', observeNearViewport: () => () => {}});
   const render = (url) => { cursor = 0; tree = exports.view({url, priority: true, alt: 'Meal'}); while (effects.length) effects.shift()(); return tree; };
   const parts = () => { const children = tree.props.children.flat(Infinity).filter(Boolean); return {img: children.find(child => child?.type === 'img'), box: children.find(child => child?.type === 'div' && child.props?.['aria-hidden'] === 'true'), status: children.find(child => child?.props?.role === 'status')}; };
   return {
@@ -136,4 +136,25 @@ test('MealPhoto: a changed address cancels the pending retry and loads the new a
   assert.ok(img, 'the new address renders immediately');
   assert.equal(img.props.src, '/second_320.webp');
   assert.equal(box, undefined); assert.equal(status, undefined);
+});
+
+test('MealPhoto: a rejected sharper-photo upgrade shows no line over the retrying empty box, and the upgrade runs again on the retry', async () => {
+  let calls = 0;
+  const f = photoFixture({upgrade: () => { calls++; return calls === 1 ? Promise.reject(new Error('upgrade failed')) : new Promise(() => {}); }});
+  const turn = () => new Promise(resolve => setImmediate(resolve));
+  f.render('/photo_1080.webp');
+  assert.equal(calls, 1);
+  await turn(); // the first upgrade rejects
+  f.render('/photo_1080.webp');
+  assert.equal(f.parts().status.props.children, 'sharperPhotoFailed', 'a failed upgrade on a shown photo still reports itself');
+  // The soft photo then fails: the retry wait shows the empty box and no line.
+  f.parts().img.props.onError(); f.render('/photo_1080.webp');
+  assert.ok(f.parts().box, 'empty box while retrying');
+  assert.equal(f.parts().status, undefined, 'no sharper-photo line while the photo is retrying');
+  f.fire(1000); f.render('/photo_1080.webp');
+  assert.ok(f.parts().img, 'the same address is tried again');
+  assert.equal(f.parts().status, undefined, 'no sharper-photo line while the retry try is in flight');
+  assert.equal(calls, 2, 'the sharper upgrade runs again for the retry attempt');
+  f.parts().img.props.onLoad(); f.render('/photo_1080.webp');
+  assert.equal(f.parts().status, undefined, 'a good load leaves no line');
 });
