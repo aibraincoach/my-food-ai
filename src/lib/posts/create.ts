@@ -6,6 +6,7 @@ import { uploadedMatches, JSON_REQUEST_LIMIT_MS, PHOTO_PUT_LIMIT_MS } from "@/li
 import {putWithProgress} from "@/lib/media/put-with-progress";
 import type {ReencodedShot} from "@/lib/media/reencode";
 import type { SignedUpload } from "@/lib/media/storage";
+import {prepareReportedPhoto} from './upload-failure';
 
 export interface NewShot { file: File; previewUrl: string }
 export interface CreatedPost { postId: string }
@@ -49,7 +50,21 @@ export class PostUploadDraft {
     if (intent === "photo" && files.length === 0) throw new CaptureFailureError({code:'route_97d26acf361a'});
     if (!this.pending || files.length !== this.pending.files.length || files.some((file, i) => file !== this.pending!.files[i])) {
       const restored=this.restored?.images.length===files.length?this.restored:null;this.restored=null;
-      this.pending = { id: restored?.id??this.uuid(), files: [...files], images: restored?Promise.resolve(restored.images):(async()=>{const images:ReencodedShot[]=[];for(const file of files){try{images.push(await this.encode(file));}catch(error){throw error instanceof CaptureFailureError?error:new CaptureFailureError({code:'photoPreparationFailed',values:{name:file.name||'photo'}});}}return images;})(), completed: new Set(restored?.completed??[]) };
+      const id = restored?.id ?? this.uuid();
+      const images = restored ? Promise.resolve(restored.images) : (async () => {
+        const encoded: ReencodedShot[] = [];
+        for (const file of files) {
+          try {
+            encoded.push(await prepareReportedPhoto('new-meal', file, () => this.encode(file)));
+          } catch (error) {
+            throw error instanceof CaptureFailureError ? error : new CaptureFailureError({
+              code:'photoPreparationFailed', values:{name:file.name||'photo'},
+            });
+          }
+        }
+        return encoded;
+      })();
+      this.pending = {id, files:[...files], images, completed:new Set(restored?.completed??[])};
     }
     const pending = this.pending;
     let images: Awaited<ReturnType<typeof reencodeShot>>[];

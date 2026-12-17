@@ -10,6 +10,19 @@ begin
  insert into public.post_comments(id,post_id,author,body)values(comment,meal,'user','Private correction');
  insert into public.follows(follower_id,followee_id,status)values(person,other,'accepted');
  insert into public.upload_failures(user_id,post_id,kind,stage,status)values(person,meal,'attachment','attach','503'),(person,meal,'attachment','attach','503');
+ execute 'set local role authenticated';
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',person,'role','authenticated')::text,true);
+ insert into public.upload_failures(user_id,kind,stage,detail,bytes,mime) values
+  (person,'new-meal','encode','photoDecodeFailed',123,'image/heic'),
+  (person,'label','encode','photoCanvasFailed',234,'image/png'),
+  (person,'profile-photo','encode','photoExportFailed',345,'image/jpeg');
+ begin
+  insert into public.upload_failures(user_id,kind,stage,detail,bytes) values(person,'label','encode','unstructured detail',1);
+  raise exception 'Unstructured preparation report permitted';
+ exception when check_violation then null;
+ end;
+ execute 'reset role';
+ perform set_config('request.jwt.claims','{}',true);
  insert into public.jobs(post_id,kind,status,error)values(meal,'analyze','error','worker error.');
  select count(*)into n from public.admin_content_audit;
  execute 'set local role service_role';
@@ -21,6 +34,10 @@ begin
  if data->>'total'is distinct from '1'then raise exception 'Recorded recent active missing';end if;
  data:=public.admin_console_error_page(adm,1,now());
  if not exists(select 1 from jsonb_array_elements(data->'errors')e where e->>'user_id'=person::text and e->>'count'='2' and e->>'code'='upload') then raise exception 'Grouped real upload errors missing';end if;
+ if (select count(*) from jsonb_array_elements(data->'errors')e where e->>'user_id'=person::text
+   and e->>'area'='upload' and e->>'post_id' is null and e->>'count'='1'
+   and e->>'code' in ('new-meal/photoDecodeFailed','label/photoCanvasFailed','profile-photo/photoExportFailed')) <> 3
+ then raise exception 'Preparation failures missing from admin Errors'; end if;
  if not exists(select 1 from jsonb_array_elements(data->'errors')e where e->>'user_id'=person::text and e->>'code'='worker')then raise exception 'Safe generic worker code missing';end if;
  data:=public.admin_console_person(adm,person,array[meal]);
  if data->>'comments'is distinct from '1' or data->>'following'is distinct from '1' or data#>>'{meals,0,comments}'is distinct from '1' then raise exception 'Private person actual facts missing';end if;

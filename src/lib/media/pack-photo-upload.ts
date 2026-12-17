@@ -1,5 +1,6 @@
 import {abortSignals} from '@/lib/cancellation';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
+import {prepareReportedPhoto} from '@/lib/posts/upload-failure';
 import { createClient } from "@/lib/supabase/client";
 import {sessionMediaStore} from "./store/supabase";
 import { reencodeShot } from "./reencode";
@@ -28,12 +29,12 @@ type Photo = { path: string; width: number; height: number };
 export class PackPhotoUpload {
   private pending: { file: File; image: Awaited<ReturnType<typeof reencodeShot>>; upload: SignedUpload; completed: Set<string>; expiresAt: number } | null = null;
   constructor(private encode = reencodeShot, private request: typeof fetch = (...args) => fetch(...args), private now = Date.now, private verify = uploadedMatches) {}
-  async prepare(file: File): Promise<Photo> {
+  async prepare(file: File, kind?: 'label'): Promise<Photo> {
     // Renew before the two-hour upload capability ends, also before three-hour cleanup.
     if (this.pending?.file !== file || this.pending.expiresAt <= this.now()) {
       // #684: each failure names its step, so the chip and the failure log can say which one failed.
       let image: Awaited<ReturnType<typeof reencodeShot>>;
-      try { image = await this.encode(file); }
+      try { image = await (kind ? prepareReportedPhoto(kind, file, () => this.encode(file)) : this.encode(file)); }
       catch (error) { throw Object.assign(error instanceof Error ? error : new Error(String(error)), { stage: "encode" }); }
       let response: Response;
       try { response = await this.request("/api/media/sign-upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ staged: true }), signal: abortSignals.timeout(JSON_REQUEST_LIMIT_MS) }); }

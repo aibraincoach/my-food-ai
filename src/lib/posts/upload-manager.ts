@@ -15,6 +15,7 @@ import type { CapturedLocation } from '@/lib/location/capture';
 import { PhotoUploadError, type UploadError } from '@/lib/media/put-with-progress';
 import { PackPhotoUpload, JSON_REQUEST_LIMIT_MS } from '@/lib/media/pack-photo-upload';
 import { reencodeShot } from '@/lib/media/reencode';
+import {reportUploadFailure, type UploadFailure} from './upload-failure';
 import { registerUploadPresence } from './upload-presence';
 
 // AGY wording: a failed durable write only guarantees the current screen's copy.
@@ -27,12 +28,6 @@ const RETAKE_ATTACHMENT_FAILURE:CaptureFailure = {code:'retakeAttachment'};
 export const PHOTO_NOT_KEPT:CaptureFailure = {code:'photoNotKept'};
 // #684: say only what is true. The photo is kept inside the app, not in the phone's photos.
 const ATTACHMENT_UPLOAD_FAILED:CaptureFailure = {code:'attachmentUploadFailed'};
-// #684: which step of an added photo failed, and how. No photo data; read by operators with the service key.
-export type UploadFailure = { post_id: string; kind: 'attachment'; stage: 'encode' | 'sign' | 'put-original' | 'put-feed' | 'attach'; status: string | null; detail: string | null; bytes: number | null; mime: string | null; user_agent: string | null };
-export async function reportUploadFailure(row: UploadFailure): Promise<void> {
-    try { const db = createClient(); const owner = (await db.auth.getSession()).data.session?.user.id; if (owner) await db.from('upload_failures').insert({ ...row, user_id: owner }); }
-    catch { /* A failure report never changes what the person sees. */ }
-}
 export interface UploadState {
     operationId: string;
     kind?: "food"|"copy"|"drink";

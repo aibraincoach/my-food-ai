@@ -400,7 +400,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
     const shot={file,previewUrl:URL.createObjectURL(file)};packPhotoRef.current=shot;setPackPhoto(shot);
     try{
       labelUploadRef.current??=new PackPhotoUpload();
-      const photo=await labelUploadRef.current.prepare(file);labelPhotoRef.current=photo;
+      const photo=await labelUploadRef.current.prepare(file,'label');labelPhotoRef.current=photo;
       const response=await fetch("/api/label/read",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({photo_path:photo.path})});
       const result=await response.json();if(!response.ok)throw new CaptureFailureError(failureFromResponse(result));
       if(!mountedRef.current)return;

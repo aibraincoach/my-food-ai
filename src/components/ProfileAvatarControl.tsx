@@ -2,6 +2,7 @@
 import {useFailureMessages} from '@/i18n/failure-messages';
 import {reencodeOriginal} from '@/lib/media/reencode';
 import {CaptureFailureError,captureFailureText} from '@/lib/posts/capture-failure';
+import {prepareReportedPhoto} from '@/lib/posts/upload-failure';
 import {DisplayError} from '@/i18n/display-error';
 import {useApiFailureText} from '@/i18n/api-error-text';
 import {useTranslations} from 'next-intl';
@@ -49,7 +50,7 @@ export default function ProfileAvatarControl({
     setError('');
     try {
       const body = new FormData();
-      const photo=await reencodeOriginal(file,1024);
+      const photo=await prepareReportedPhoto('profile-photo',file,()=>reencodeOriginal(file,1024));
       body.set('photo', photo, file.name.replace(/\.[^.]+$/,'')+'.jpg');
       const response = await fetch('/api/profile/avatar', {method: 'POST', body});
       const payload = await response.json().catch(() => ({}));
