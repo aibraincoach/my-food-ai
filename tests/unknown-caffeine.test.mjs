@@ -36,7 +36,7 @@ test('the intake sheet and day story say unavailable in English and Japanese wit
  const {createTranslator}=await import('next-intl');const {intakeLine}=await import('../src/lib/intake/intake.ts');
  for(const locale of ['en','ja']){
   const fs=await import('node:fs');const messages=JSON.parse(fs.readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8'));const t=createTranslator({locale,messages,namespace:'postMenu'}),tn=createTranslator({locale,messages,namespace:'nutrition'}),word=locale==='en'?'caffeine unavailable':'カフェイン量は不明';
-  const line=t('drinkTodaySummary',{ml:'240',caffeine:'0',caffeineState:'unknown',alcohol:'0',alcoholState:'other',unavailableState:'other'});assert.ok(line.includes(word));assert.ok(line.includes('240'));assert.doesNotMatch(line,/0 mg/);
+  const line=t('drinkTodaySummary',{ml:'240',mlState:'known',caffeine:'0',caffeineState:'unknown',alcohol:'0',alcoholState:'other',unavailableState:'other'});assert.ok(line.includes(word));assert.ok(line.includes('240'));assert.doesNotMatch(line,/0 mg/);
   assert.equal(intakeLine({water:0,caffeine:0,caffeineUnknown:true},{caffeineUnavailable:tn('caffeineUnavailable')}),word);
  }
 });

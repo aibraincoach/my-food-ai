@@ -870,7 +870,7 @@
     "drinkRemoveFailed": "The drink could not be removed.",
     "drinkTitle": "Drink",
     "drinkReadFailed": "Drinks could not be read.",
-    "drinkTodaySummary": "Today: {ml} ml · {caffeineState, select, unknown {caffeine unavailable} other {{caffeine} mg caffeine}}{alcoholState, select, present { · {alcohol} g alcohol} other {}}{unavailableState, select, yes { · alcohol unavailable} other {}}",
+    "drinkTodaySummary": "Today: {mlState, select, unknown {volume unavailable} partial {{ml} ml from drinks · volume unavailable} other {{ml} ml from drinks}} · {caffeineState, select, unknown {caffeine unavailable} other {{caffeine} mg caffeine}}{alcoholState, select, present { · {alcohol} g alcohol} other {}}{unavailableState, select, yes { · alcohol unavailable} other {}}",
     "postDrinkLabel": "Post {name}, {size}",
     "drinkSizes": "{name} sizes",
     "drinkTapHint": "Tap to post. Hold to change the size.",

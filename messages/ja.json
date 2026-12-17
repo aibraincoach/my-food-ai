@@ -870,7 +870,7 @@
     "drinkRemoveFailed": "飲み物を削除できませんでした。",
     "drinkTitle": "飲み物",
     "drinkReadFailed": "飲み物を読み込めませんでした。",
-    "drinkTodaySummary": "今日：{ml} ml · {caffeineState, select, unknown {カフェイン量は不明} other {カフェイン {caffeine} mg}}{alcoholState, select, present { · アルコール {alcohol} g} other {}}{unavailableState, select, yes { · アルコール量は不明} other {}}",
+    "drinkTodaySummary": "今日：{mlState, select, unknown {容量は不明} partial {飲み物から {ml} ml · 容量は不明} other {飲み物から {ml} ml}} · {caffeineState, select, unknown {カフェイン量は不明} other {カフェイン {caffeine} mg}}{alcoholState, select, present { · アルコール {alcohol} g} other {}}{unavailableState, select, yes { · アルコール量は不明} other {}}",
     "postDrinkLabel": "{name}、{size}を投稿",
     "drinkSizes": "{name}のサイズ",
     "drinkTapHint": "タップして投稿。長押しでサイズを変更。",
