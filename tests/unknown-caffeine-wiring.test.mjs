@@ -48,7 +48,7 @@ for(const locale of ['en','ja']) {
    '@/i18n/failure-messages':{useFailureMessages:()=>key=>key},
    '@/lib/posts/capture-failure':{CaptureFailureError:Error,captureFailureText:()=>''},
    '@/components/ui/Sheet':{Sheet:'sheet'},'@/components/ui/Field':{Field:'field'},'@/components/ui/Button':{Button:'button'},
-   '@/lib/posts/upload-manager':{uploadManager:{}},'@/lib/intake/tea-references':tea,
+   '@/lib/posts/upload-manager':{uploadManager:{}},'@/lib/intake/tea-references':tea,'@/lib/intake/last-tea':{readLastTea:()=>'tea-black',rememberTea(){}},'@/lib/posts/media-session':{activeMediaUserId:()=>null},
    '@/components/VoiceButton':{default:'voice',useVoiceActivity:()=>({active:false,activeRef:{current:false},onActiveChange(){}})},
   };
   const unknown={kind:'caffeine',source:'item',amount:null,ml:240};
@@ -86,7 +86,7 @@ for(const locale of ['en','ja'])test('actual IntakeSheet day line renders known-
   '@/i18n/display-error':{DisplayError:Error},'@/i18n/failure-messages':{useFailureMessages:()=>key=>key},
   '@/lib/posts/capture-failure':{CaptureFailureError:Error,captureFailureText:()=>''},
   '@/components/ui/Sheet':{Sheet:'sheet'},'@/components/ui/Field':{Field:'field'},'@/components/ui/Button':{Button:'button'},
-  '@/lib/posts/upload-manager':{uploadManager:{}},'@/lib/intake/tea-references':tea,
+  '@/lib/posts/upload-manager':{uploadManager:{}},'@/lib/intake/tea-references':tea,'@/lib/intake/last-tea':{readLastTea:()=>'tea-black',rememberTea(){}},'@/lib/posts/media-session':{activeMediaUserId:()=>null},
   '@/components/VoiceButton':{default:'voice',useVoiceActivity:()=>({active:false,activeRef:{current:false},onActiveChange(){}})},
  };
  for(const amount of [14,0,null,NaN]){
