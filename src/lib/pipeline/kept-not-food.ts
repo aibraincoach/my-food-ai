@@ -15,12 +15,16 @@ const DISCARD_ANSWERS = new Set(['Nothing to log', 'Just water']);
  * when the existing behaviour must run: the meal already has items, the entry
  * has a photo, there are no typed words, or the answer is a built-in action
  * ('Nothing to log', 'Just water'). */
-export function keptNotFoodRow(needsInput: NeedsInput | null, typed: string | null | undefined, existingRows: number, typedEntry = false) {
+export function keptNotFoodRow(needsInput: NeedsInput | null, typed: string | null | undefined, existingRows: number, typedEntry = false, answer: string | null | undefined = null) {
+  if (!typedEntry) return null;
   if (existingRows > 0) return null;
   const repeated = needsInput?.short === 'No food found';
-  const emptyAnswer = needsInput === null && typedEntry;
+  const emptyAnswer = needsInput === null;
   if (!repeated && !emptyAnswer) return null;
   const words = (typed ?? '').trim();
+  // The built-in actions are judged on what the person answered, even when the
+  // entry's typed caption is different words.
+  if (DISCARD_ANSWERS.has((answer ?? '').trim())) return null;
   if (!words || DISCARD_ANSWERS.has(words)) return null;
   const name = [...words].slice(0, 160).join('');
   return {

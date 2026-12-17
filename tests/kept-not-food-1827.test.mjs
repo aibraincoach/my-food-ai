@@ -10,7 +10,7 @@ import {parseUnavailable} from '../src/lib/fdc/unavailable.ts';
 const noFood = {question: 'No food found in this photo. What did you eat?', short: 'No food found', options: ['Nothing to log', 'Just water', 'Something else']};
 
 test('the step-1 loop ends saved: after "No food found" again, the typed words become one item with no nutrition', () => {
-  const row = keptNotFoodRow(noFood, 'Ozempic 0.5 mg', 0);
+  const row = keptNotFoodRow(noFood, 'Ozempic 0.5 mg', 0, true);
   assert.ok(row, 'the typed words are kept, not dropped');
   assert.equal(row.name, 'Ozempic 0.5 mg');
   assert.equal(row.portion_text, null);
@@ -47,14 +47,23 @@ test('the prompts tell the model that a typed entry has no photo and give the ty
   }
 });
 
+test('a built-in answer still discards or logs water when the entry has a typed caption; a photo entry is never converted', () => {
+  // 'Nothing to log' answered on a typed entry whose caption is other words.
+  assert.equal(keptNotFoodRow(noFood, 'Ozempic 0.5 mg', 0, true, 'Nothing to log'), null, 'Nothing to log discards even with a caption');
+  assert.equal(keptNotFoodRow(null, 'Ozempic 0.5 mg', 0, true, 'Nothing to log'), null, 'Nothing to log discards on an empty answer too');
+  assert.equal(keptNotFoodRow(noFood, 'Ozempic 0.5 mg', 0, true, 'Just water'), null, 'Just water keeps its own path even with a caption');
+  // A photo entry (typedEntry false) is never converted, repeated No food found included.
+  assert.equal(keptNotFoodRow(noFood, 'Some caption', 0, false), null, 'photo entry untouched on repeated No food found');
+});
+
 test('the built-in answers and every other case keep their own paths', () => {
-  assert.equal(keptNotFoodRow(noFood, 'Nothing to log', 0), null, 'Nothing to log still discards');
-  assert.equal(keptNotFoodRow(noFood, 'Just water', 0), null, 'Just water still logs water');
-  assert.equal(keptNotFoodRow({...noFood, short: 'Clarification needed'}, 'Ozempic 0.5 mg', 0), null, 'a clarification is still asked');
-  assert.equal(keptNotFoodRow(null, 'Ozempic 0.5 mg', 0), null, 'a resolved answer is untouched');
-  assert.equal(keptNotFoodRow(noFood, 'Ozempic 0.5 mg', 2), null, 'a meal that already has items is not touched');
-  assert.equal(keptNotFoodRow(noFood, '   ', 0), null, 'no words to keep');
-  const long = keptNotFoodRow(noFood, 'x'.repeat(300), 0);
+  assert.equal(keptNotFoodRow(noFood, 'Nothing to log', 0, true), null, 'Nothing to log still discards');
+  assert.equal(keptNotFoodRow(noFood, 'Just water', 0, true), null, 'Just water still logs water');
+  assert.equal(keptNotFoodRow({...noFood, short: 'Clarification needed'}, 'Ozempic 0.5 mg', 0, true), null, 'a clarification is still asked');
+  assert.equal(keptNotFoodRow(null, 'Ozempic 0.5 mg', 0, false), null, 'a resolved answer is untouched');
+  assert.equal(keptNotFoodRow(noFood, 'Ozempic 0.5 mg', 2, true), null, 'a meal that already has items is not touched');
+  assert.equal(keptNotFoodRow(noFood, '   ', 0, true), null, 'no words to keep');
+  const long = keptNotFoodRow(noFood, 'x'.repeat(300), 0, true);
   assert.equal([...long.name].length, 160, 'the item name is bounded');
 });
 
@@ -65,6 +74,6 @@ test('the correction handler applies the kept row before the second-hold questio
   assert.ok(branch > 0, 'handler checks for a repeated No food found');
   assert.ok(branch < persist, 'kept row is applied before the question persistence call');
   assert.match(source, /if\(items\.length===0&&rows\.length===0&&\(result\.needs_input===null\|\|result\.needs_input\.short==='No food found'\)\)/);
-  assert.match(source, /kept=keptNotFoodRow\(result\.needs_input/);
+  assert.ok(source.includes("kept=keptNotFoodRow(result.needs_input,(captionRow?.caption??'').trim()||latest?.body,rows.length,(photoCount??0)===0,(latest?.body??'').trim())"), 'handler passes typed entry flag and the answer');
   assert.match(source, /if\(kept\)\{rows\.push\(kept as \(typeof rows\)\[number\]\);result\.needs_input=null;\}/);
 });

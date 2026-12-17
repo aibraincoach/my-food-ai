@@ -103,7 +103,7 @@ const correct:JobHandler=async(admin,job)=>{
   if(captionError)throw ioError('Meal caption could not be read.',captionError,captionStatus);
   const {count:photoCount,error:photoError,status:photoStatus}=await admin.from('post_media').select('id',{count:'exact',head:true}).eq('post_id',job.post_id).eq('kind','photo');
   if(photoError)throw ioError('Meal photos could not be read.',photoError,photoStatus);
-  kept=keptNotFoodRow(result.needs_input,(captionRow?.caption??'').trim()||latest?.body,rows.length,(photoCount??0)===0);
+  kept=keptNotFoodRow(result.needs_input,(captionRow?.caption??'').trim()||latest?.body,rows.length,(photoCount??0)===0,(latest?.body??'').trim());
  }
  if(kept){rows.push(kept as (typeof rows)[number]);result.needs_input=null;}
  const totals=sumNutrition(rows.map(row=>({...row.nutrition,name:row.name})));
