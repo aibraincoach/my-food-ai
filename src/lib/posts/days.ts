@@ -4,7 +4,7 @@ import {localDateStart} from '@/lib/search/dates';
 import {visibleDrinkRows,withAlcoholNutrition,type DrinkRow} from '@/lib/intake/hydration';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { groupIntakeByDay, emptyIntake, type IntakeTotals } from "@/lib/intake/intake";
-import { smallFeedPhotoUrl, publicPhotoUrl } from "@/lib/posts/feed-photo-url";
+import { viewerPhotoUrl } from "@/lib/posts/feed-photo-url";
 import { CURRENT_ITEM_COLUMNS, CURRENT_NUTRITION_BASE_COLUMNS, mapCurrentItems, requireStoredNutrition, nutritionNumber, hasNutrientTrace, sumNutrition, type CurrentItem, type MealTotals, type NutritionRow } from "@/lib/nutrition/totals";
 
 export interface DayPost { id: string; caption: string; eatenAt: string; photoUrl: string | null; items: CurrentItem[]; totals: MealTotals }
@@ -68,7 +68,8 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
       const shot = row.post_media?.[0] as {id?: string; storage_path?: string; photo_secret?: string | null} | undefined;
       const path = shot?.storage_path;
       // Photo identities use stable serving routes; result cards render from facts.
-      if (shot?.id && path && !path.endsWith("/card.png")) post.photoUrl = row.visibility==='everyone'&&shot.photo_secret ? publicPhotoUrl(shot.id, shot.photo_secret, 640) : smallFeedPhotoUrl(userId, row.id, shot.id);
+      // Days reads only the signed-in person's own meals, so the reader is the poster.
+      if (shot?.id && path && !path.endsWith("/card.png")) post.photoUrl = viewerPhotoUrl({owner:userId,viewer:userId,post:row.id,media:shot.id,audience:row.visibility,secret:shot.photo_secret,publicWidth:640});
       
       const day = groups.get(date);
       if (day) { day.totals = day.posts.length ? sumNutrition([day.totals, post.totals]) : post.totals; day.posts.push(post); }

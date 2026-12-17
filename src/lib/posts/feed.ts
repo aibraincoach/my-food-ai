@@ -8,7 +8,7 @@ import { getPostHydrationData, type DrinkCardData, type HydrationRecord } from "
 import { dateInZone, getDayTotals, type FeedDayTotal } from "./days";
 import { encodeFeedCursor, parseFeedCursor } from "./feed-cursor";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import {smallFeedPhotoUrl} from '@/lib/posts/feed-photo-url';
+import {viewerPhotoUrl} from '@/lib/posts/feed-photo-url';
 import { getCurrentItems, getCurrentItemsForPosts, type Numeric, type CurrentItem } from "@/lib/nutrition/totals";
 import {optionalMealEngagement,type MealEngagement} from '@/lib/social/engagement';
 
@@ -149,8 +149,8 @@ function feedPathFor(storagePath: string): string {
   return `${base}.feed.jpg`;
 }
 
-function requiredPhotoUrl(owner:string,post:string,media:string,secret?:string|null,visibility?:string):string {
- const url=smallFeedPhotoUrl(owner,post,media,visibility==='everyone'?secret:null);
+function requiredPhotoUrl(owner:string,post:string,media:string,secret:string|null|undefined,visibility:string|undefined,viewer?:string):string {
+ const url=viewerPhotoUrl({owner,viewer,post,media,audience:visibility,secret});
  if(!url)throw new Error('The photo identity is unavailable.');
  return url;
 }
@@ -194,7 +194,7 @@ export async function toFeedPost(
     .select("id,storage_path,kind,not_eaten,width,height,photo_secret").eq("post_id",row.id).order("position");
   if(mediaError) throw new Error(mediaError.message);
   const slides = (await Promise.all((media ?? []).map(async (entry) => {
-    try { return {id:entry.id,url: entry.kind === "photo" ? requiredPhotoUrl(row.user_id,row.id,entry.id,(entry as {photo_secret?:string|null}).photo_secret,row.visibility) : '',kind:entry.kind as "photo"|"card",not_eaten:Boolean(entry.not_eaten),width:entry.width??undefined,height:entry.height??undefined}; }
+    try { return {id:entry.id,url: entry.kind === "photo" ? requiredPhotoUrl(row.user_id,row.id,entry.id,(entry as {photo_secret?:string|null}).photo_secret,row.visibility,viewerId) : '',kind:entry.kind as "photo"|"card",not_eaten:Boolean(entry.not_eaten),width:entry.width??undefined,height:entry.height??undefined}; }
     catch { return null; }
   }))).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   const photoUrl = slides.find(slide=>slide.kind==='photo')?.url ?? null;
@@ -265,7 +265,7 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
     const smallPhotos=new Map<string,string>();
     for(const entry of media??[]){
       const owner=owners.get(entry.post_id);
-      const url=entry.kind==='photo'&&owner?smallFeedPhotoUrl(owner,entry.post_id,entry.id,audiences.get(entry.post_id)==='everyone'?(entry as {photo_secret?:string|null}).photo_secret:null):null;
+      const url=entry.kind==='photo'&&owner?viewerPhotoUrl({owner,viewer:viewerId,post:entry.post_id,media:entry.id,audience:audiences.get(entry.post_id),secret:(entry as {photo_secret?:string|null}).photo_secret}):null;
       if(url)smallPhotos.set(feedPathFor(entry.storage_path),url);
     }
     const urls=new Map(smallPhotos);

@@ -20,7 +20,7 @@ function mount(file,{fetch=()=>{throw Error('unexpected read');},desktop=false}=
  vm.runInNewContext(ts.transpileModule(readFileSync(new URL(`../src/components/${file}.tsx`,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,fetch,console,matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>fn(),window:{history:{replaceState(){}},location:{pathname:'/days'}},document:{getElementById:()=>null},require(name){if(name==='@/lib/cancellation')return cancellationModule;
   if(name==='@/i18n/display-error')return displayErrors;
  if(name==='@/i18n/format')return formats;if(name==='next-intl')return englishIntl;;
-  if(name==='react')return hooks;if(name==='react/jsx-runtime')return jsx;
+  if(name==='react')return hooks;if(name==='react/jsx-runtime')return jsx;if(name==='@/lib/media/photo-retry')return{usePhotoRetry:src=>({src,attempt:0,retrying:false,failed:false,key:src,onError(){},onLoad(){}})};
   if(name==='@/lib/posts/days')return days;if(name==='@/lib/nutrition/totals')return nutrition;if(name==='@/lib/intake/intake')return intake;if(name==='@/lib/theme/tokens')return{tokens};
   if(name==='next/navigation')return{useRouter:()=>({refresh(){}})};
   if(name==='@/lib/ui/use-desktop')return{useDesktop:()=>desktop};

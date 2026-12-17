@@ -11,7 +11,7 @@ import { isDrinkItem } from "@/lib/intake/drinks-from-items";
 import {sharedPotMarker} from '@/lib/nutrition/hot-pot';
 import {useLocale,useTranslations} from 'next-intl';
 import {useDeviceTimeZone} from '@/components/LocalTime';
-import {imageIdentity} from '@/lib/media/retained-image';
+import {usePhotoRetry} from '@/lib/media/photo-retry';
 import {feedPhotoSrcSet} from '@/lib/posts/feed-photo-url';
 import {desktopPhotoVars,photoBoxStyle} from '@/lib/media/photo-box';
 import {alcoholGrams,isAlcoholic,itemAlcoholUnknown} from '@/lib/intake/alcohol';
@@ -45,13 +45,14 @@ export function DetailDate({ value, weekday = false }: { value: string; weekday?
 function DetailImage({ photo, alt, sizes }: { photo: DetailPhoto; alt: string; sizes: string }) {
   const t=useTranslations('post');
   const src = photo.previewUrl ?? photo.url;
-  const [failed, setFailed] = useState<string | null>(null);
+  // #1848: retry the same address at 1 s, 3 s and 8 s; empty box until the last try fails.
+  const retry = usePhotoRetry(src);
   // Masks and boxes use the original coordinate grid, scaled to this same frame;
   // they do not require a second download of the full signed original.
-  return <><img src={src} srcSet={feedPhotoSrcSet(src)} sizes={sizes}
-    onError={() => setFailed(imageIdentity(src))} crossOrigin="anonymous" alt={alt}
-    draggable={false} className="h-full w-full object-contain" />
-    {failed === imageIdentity(src) && <span role="status" className="absolute bottom-3 left-3 rounded-field bg-surface px-2 text-meta text-text">{t('mealPhotoFailed')}</span>}</>;
+  return <>{retry.retrying||retry.failed?<div className="size-full bg-card" aria-hidden="true"/>:<img key={retry.key} src={src} srcSet={feedPhotoSrcSet(src)} sizes={sizes}
+    onError={retry.onError} onLoad={retry.onLoad} crossOrigin="anonymous" alt={alt}
+    draggable={false} className="h-full w-full object-contain" />}
+    {retry.failed && <span role="status" className="absolute bottom-3 left-3 rounded-field bg-surface px-2 text-meta text-text">{t('mealPhotoFailed')}</span>}</>;
 }
 
 function Mask({ url, photo, color, frame, fallback }: {

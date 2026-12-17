@@ -4,7 +4,7 @@ import {useLocale,useTranslations} from 'next-intl';
 import {formatDate,formatNutrient,formatNumber} from '@/i18n/format';
 import { nutritionGaps, gapSentence} from "@/lib/nutrition/totals";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {useDeviceTimeZone} from "@/components/LocalTime";
 import {formatLocalTime} from "@/lib/time/local";
 import Link from "next/link";
@@ -13,6 +13,18 @@ import { tokens } from "@/lib/theme/tokens";
 import { dateInZone, shiftDay, type DayPost, type LoggedDay } from "@/lib/posts/days";
 import { ResultsCard } from "@/components/ResultsCard";
 import { Icon } from "@/components/ui/Icon";
+import { usePhotoRetry } from "@/lib/media/photo-retry";
+
+// #1848: one meal photo with the shared retry (1 s, 3 s, 8 s at the same
+// address). While a try waits the box stays empty; after the last try fails the
+// caller's existing fallback shows instead.
+function StoryPhoto({src,alt,className,fallback}:{src:string;alt:string;className:string;fallback:ReactNode}) {
+  const retry=usePhotoRetry(src);
+  if(retry.failed)return <>{fallback}</>;
+  if(retry.retrying)return <div className={className+" bg-card"} aria-hidden="true"/>;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img key={retry.key} src={src} onError={retry.onError} onLoad={retry.onLoad} alt={alt} className={className}/>;
+}
 
 function subscribeWidth(listener: () => void) {
   window.addEventListener("resize", listener);
@@ -43,9 +55,6 @@ export default function StoryPlayer({ day, zone, onClose, onDay, cell }: { day: 
   const closing = useRef(false);
   const [drag, setDrag] = useState(0);
   const [pick, setPick] = useState<string>("totals");
-  const [brokenPhotos, setBrokenPhotos] = useState<ReadonlySet<string>>(new Set());
-  const photo = (entry: { photoUrl?: string | null }) => entry.photoUrl && !brokenPhotos.has(entry.photoUrl) ? entry.photoUrl : null;
-  const photoFailed = (url: string | null) => { if (url) setBrokenPhotos(current => new Set(current).add(url)); };
   const slide = pick === "totals" ? day.posts.length : Math.max(0, day.posts.findIndex(entry => entry.id === pick));
   const setSlide = (index: number) => setPick(index >= day.posts.length ? "totals" : day.posts[index].id);
   const today = dateInZone(new Date(), zone);
@@ -134,9 +143,8 @@ export default function StoryPlayer({ day, zone, onClose, onDay, cell }: { day: 
         }}>
         {post ? <div className="mt-auto flex shrink-0 flex-col gap-7">
           <div className="aspect-square w-full shrink-0 overflow-hidden">
-            {photo(post) ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={photo(post)!} onError={() => photoFailed(post.photoUrl)} alt={post.caption || t("mealImage")} className="h-full w-full object-cover" />
+            {post.photoUrl ? (
+              <StoryPhoto src={post.photoUrl} alt={post.caption || t("mealImage")} className="h-full w-full object-cover" fallback={<ResultsCard trace={post.totals.trace} traceOnly={post.totals.traceOnly} mext={post.items.some(item=>item.source_ref?.startsWith('mext:'))} t={tc} tn={tn} locale={locale} gap={gapSentence(nutritionGaps(post.totals),tn,locale,[],false)} size={width} time={clockZone?formatDate(locale,new Date(post.eatenAt),clockZone,{hour:'numeric',minute:'2-digit'}):''} calories={post.totals.calories} protein={post.totals.protein_g} carbs={post.totals.carbs_g} fat={post.totals.fat_g} items={post.items.map(item => ({ name: item.name, grams: item.portion_grams == null ? null : Number(item.portion_grams) }))} />} />
             ) : <ResultsCard trace={post.totals.trace} traceOnly={post.totals.traceOnly} mext={post.items.some(item=>item.source_ref?.startsWith('mext:'))} t={tc} tn={tn} locale={locale} gap={gapSentence(nutritionGaps(post.totals),tn,locale,[],false)} size={width} time={clockZone?formatDate(locale,new Date(post.eatenAt),clockZone,{hour:'numeric',minute:'2-digit'}):''} calories={post.totals.calories} protein={post.totals.protein_g} carbs={post.totals.carbs_g} fat={post.totals.fat_g} items={post.items.map(item => ({ name: item.name, grams: item.portion_grams == null ? null : Number(item.portion_grams) }))} />}
           </div>
           <div className="px-screen-x"><p className="text-body">{post.caption}</p><p className="mt-1 text-meta text-faint">{time(post.eatenAt)}</p></div>
@@ -149,9 +157,8 @@ export default function StoryPlayer({ day, zone, onClose, onDay, cell }: { day: 
           {day.intake === null ? <p role="alert" className="text-meta text-faint">{t("drinksLoadFailed")}<button type="button" className="ml-2 min-h-tap text-surface" onClick={() => onDay(day.date)}>{t("tryAgain")}</button></p> : intakeLine(day.intake,{caffeineUnavailable:tn('caffeineUnavailable')}) ? <p className="text-meta text-faint tabular-nums">{intakeLine(day.intake,{caffeineUnavailable:tn('caffeineUnavailable')})}</p> : null}
           <div className="grid grid-cols-3 gap-2">{day.posts.map(entry => <Link key={entry.id} href={`/posts/${entry.id}`} className="min-w-0">
             <div className="flex aspect-square items-center justify-center overflow-hidden rounded-thumb bg-card text-text">
-              {photo(entry) ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={photo(entry)!} onError={() => photoFailed(entry.photoUrl)} alt={entry.caption || t("mealImage")} className="h-full w-full object-cover" />
+              {entry.photoUrl ? (
+                <StoryPhoto src={entry.photoUrl} alt={entry.caption || t("mealImage")} className="h-full w-full object-cover" fallback={<span className="line-clamp-3 px-2 text-center text-detail">{dayPostName(entry,t("mealImage"))}</span>} />
               ) : <span className="line-clamp-3 px-2 text-center text-detail">{dayPostName(entry,t("mealImage"))}</span>}
             </div>
             <p className="mt-1 flex justify-between gap-1 text-label text-faint tabular-nums"><span>{time(entry.eatenAt)}</span><span>{formatTotalEnergy(entry.totals,tn,locale)} kcal{hasMixedTrace(entry.totals)?<span className="block text-label">{tn('includesTraceAmounts')}</span>:null}</span></p>

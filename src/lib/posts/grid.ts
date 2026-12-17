@@ -1,7 +1,7 @@
 import {optionalRead} from './optional-read';
 import {ownerLinkStatuses} from '@/lib/sharing/owner-status';
 import {encodeCollectionCursor,type CollectionCursor} from './collection-cursor';
-import {smallFeedPhotoUrl} from '@/lib/posts/feed-photo-url';
+import {viewerPhotoUrl} from '@/lib/posts/feed-photo-url';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireStoredNutrition, sumNutrition, type NutritionRow } from "@/lib/nutrition/totals";
 import type { CardNutritionItem } from "@/components/LiveNutritionCard";
@@ -66,7 +66,8 @@ function gridQuery(db:SupabaseClient,userId:string,cursor?:CollectionCursor){
 async function gridRows(db:SupabaseClient,userId:string,rows:GridRow[]):Promise<GridPost[]>{
  const links=await optionalRead('link-status',()=>ownerLinkStatuses(db,userId,rows.map(row=>({id:row.id,user_id:userId}))),new Map<string,boolean>());
  const photos=new Map<string,string>();
- for(const row of rows){const photo=[...row.post_media].filter(media=>media.kind==='photo').sort((a,b)=>a.position-b.position)[0];const url=photo&&smallFeedPhotoUrl(userId,row.id,photo.id,row.visibility==='everyone'?photo.photo_secret:null);if(url)photos.set(row.id,url);}
+ for(const row of rows){const photo=[...row.post_media].filter(media=>media.kind==='photo').sort((a,b)=>a.position-b.position)[0];// The profile grid reads only the signed-in person's own meals, so the reader is the poster.
+ const url=photo&&viewerPhotoUrl({owner:userId,viewer:userId,post:row.id,media:photo.id,audience:row.visibility,secret:photo.photo_secret});if(url)photos.set(row.id,url);}
  const needsNutrition=rows.filter(row=>row.status==='ready'&&!photos.has(row.id)).map(row=>row.id);
  const nutrition=await gridNutrition(db,needsNutrition),drinkIds=new Set<string>();
  if(needsNutrition.length){const{data,error}=await db.from('intake_logs').select('post_id').in('post_id',needsNutrition);if(error)throw Error('Profile drink records could not be read.');for(const drink of data??[])if(drink.post_id)drinkIds.add(drink.post_id);}

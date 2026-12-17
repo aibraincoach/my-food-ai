@@ -3,6 +3,7 @@ import LiveNutritionCard from './LiveNutritionCard';
 import MealShare from '@/components/MealShare';
 import {useTranslations} from 'next-intl';
 import {imageIdentity} from '@/lib/media/retained-image';
+import {usePhotoRetry} from '@/lib/media/photo-retry';
 import {feedPhotoSrcSet} from '@/lib/posts/feed-photo-url';
 import {useState} from 'react';
 import {desktopPhotoVars,photoBoxStyle} from '@/lib/media/photo-box';
@@ -36,9 +37,12 @@ function Photo({post,desktop=false}:{post:FeedPost;desktop?:boolean}) {
  const slide=post.slides.find(slide=>slide.kind!=='card');
  const url=slide?.url??post.photoUrl;
  const [failedSharp,setFailedSharp]=useState<string|null>(null);
+ // #1848: retry the same address at 1 s, 3 s and 8 s; empty box until the last try fails.
+ const retry=usePhotoRetry(url);
  if(!url)return <LiveNutritionCard items={post.items} eatenAt={post.eaten_at} post={post} drink={post.drink}/>;
  // eslint-disable-next-line @next/next/no-img-element
- return <div className="relative w-full overflow-hidden bg-card" style={desktop?undefined:photoBoxStyle(slide)}><img src={url} srcSet={failedSharp!==imageIdentity(url)?feedPhotoSrcSet(url):undefined} onError={()=>setFailedSharp(imageIdentity(url))} crossOrigin="anonymous" sizes="(min-width: 1024px) 520px, 100vw" alt={post.caption||t('mealPhoto')} draggable={false} className="h-full w-full object-contain"/></div>;
+ return <div className="relative w-full overflow-hidden bg-card" style={desktop?undefined:photoBoxStyle(slide)}>{retry.retrying||retry.failed?<div className="size-full bg-card" aria-hidden="true"/>:<img key={retry.key} src={url} srcSet={failedSharp!==imageIdentity(url)?feedPhotoSrcSet(url):undefined} onError={()=>{setFailedSharp(imageIdentity(url));retry.onError();}} onLoad={()=>retry.onLoad()} crossOrigin="anonymous" sizes="(min-width: 1024px) 520px, 100vw" alt={post.caption||t('mealPhoto')} draggable={false} className="h-full w-full object-contain"/>}
+  {retry.failed&&<span role="status" className="absolute bottom-3 left-3 rounded-field bg-surface px-2 text-meta text-text">{t('mealPhotoFailed')}</span>}</div>;
 }
 
 function Rows() {

@@ -19,6 +19,7 @@ function render(file,locale,day){
  vm.runInNewContext(source,{exports,Date,Intl,require(name){
   if(name==='react')return {useState:initial=>[typeof initial==='function'?initial():initial,()=>{}],useEffect(){},useRef:current=>({current}),useSyncExternalStore:(_subscribe,_read,server)=>server()};
   if(name==='react/jsx-runtime')return require(name);
+  if(name==='@/lib/media/photo-retry')return{usePhotoRetry:src=>({src,attempt:0,retrying:false,failed:false,key:src,onError(){},onLoad(){}})};
   if(name==='next-intl')return {useLocale:()=>locale,useTranslations:namespace=>createTranslator({locale,messages,namespace})};
   if(name==='@/i18n/format')return formats;
   if(name==='@/lib/nutrition/totals')return totals;
