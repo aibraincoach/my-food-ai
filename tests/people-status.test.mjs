@@ -21,9 +21,9 @@ test('actual people middleware returns404 before streaming for missing handles, 
   const signedoutList=await middleware(request('/people/old%20handle/followers',false,false));assert.equal(signedoutList.status,307);assert.equal(new URL(signedoutList.headers.get('location')).pathname,'/welcome');assert.equal(reads,1);
   previous='new handle';
   for(const [tail,auth] of [['',false],['',true],['/followers',true],['/following',true]]){
-   const input=request('/people/old%20handle'+tail+'?from=share',false,auth);input.headers.set('host','noexcusesfoodapp.tech');
+   const input=request('/people/old%20handle'+tail+'?from=share',false,auth);
    const res=await middleware(input);
-   assert.equal(res.status,307);assert.equal(res.headers.get('location'),'/people/new%20handle'+tail+'?from=share');assert.equal(res.headers.get('cache-control'),'private, no-store');
+   assert.equal(res.status,307);assert.equal(res.headers.get('location'),'https://app.invalid/people/new%20handle'+tail+'?from=share');assert.equal(res.headers.get('cache-control'),'private, no-store');
   }
   previous=null;aliasOutage=true;const aliasFailed=await middleware(request('/people/old%20handle',false,false));assert.equal(aliasFailed.status,503);aliasOutage=false;
   const aliasesBeforeCurrent=aliasReads;

@@ -25,7 +25,12 @@ test('actual owner rename redirects old people URL and preserves UID follows req
   const host='noexcusesfoodapp.tech';
   const exposed=await fetch(app+'/people/'+handles[0]+'?from=share',{headers:{Host:host,'X-Forwarded-Proto':'https'},redirect:'manual'});
   assert.equal(exposed.status,307);
-  assert.equal(exposed.headers.get('location'),'/people/new_'+tag+'?from=share');
+  const hostedLocation=exposed.headers.get('location');
+  assert.ok(hostedLocation);
+  const hostedTarget=new URL(hostedLocation,'https://'+host);
+  assert.equal(hostedTarget.host,host);
+  assert.equal(hostedTarget.pathname,'/people/new_'+tag);
+  assert.equal(hostedTarget.search,'?from=share');
   assert.equal(exposed.headers.get('cache-control'),'private, no-store');
   const token='A'.repeat(22),tagged=await fetch(app+'/people/'+handles[0]+'?s='+token,{redirect:'manual'});
   assert.equal(tagged.status,307);assert.match(tagged.headers.get('set-cookie'),/__Host-mfa-share=/);
