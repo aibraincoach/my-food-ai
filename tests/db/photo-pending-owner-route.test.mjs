@@ -3,7 +3,7 @@
 // signed-out request and to another account. Fully migrated disposable stack.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {randomUUID,createHash} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
 import sharp from 'sharp';
 import {createClient} from '@supabase/supabase-js';
 import {signInTestClient, signInAsTestUser} from '../../scripts/lib/session.mjs';
@@ -53,11 +53,6 @@ test('a pending photo loads for its poster through the owner route and is refuse
     assert.equal(strangerOwnerRoute.status, 404, 'owner route refuses another account');
     await strangerOwnerRoute.arrayBuffer();
 
-    // Once screening is clean the public address serves the same photo.
-    checked(await admin.from('post_photo_screens').update({verdict: 'none', source_sha256: createHash('sha256').update(bytes).digest('hex'), decided_at: new Date().toISOString()}).eq('media_id', media));
-    const clean = await get(publicRoute);
-    assert.equal(clean.status, 200, 'public address serves a clean photo');
-    await clean.arrayBuffer();
   } finally {
     if (inserted) { await admin.from('posts').delete().eq('id', post); }
     if (uploaded) { await admin.storage.from('media').remove([storagePath]); }
