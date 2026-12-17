@@ -264,6 +264,11 @@
         "expression": "'recipe:soda-water'"
       },
       {
+        "file": "src/lib/pipeline/kept-not-food.ts",
+        "kind": "property",
+        "expression": "unavailableRef({code: 'not_food', detail: NOT_FOOD_DETAIL})"
+      },
+      {
         "file": "src/lib/pipeline/leftovers.ts",
         "kind": "property",
         "expression": "item.source_ref"
