@@ -3,7 +3,7 @@ const origin=process.env.NEXT_PUBLIC_SUPABASE_URL,app=process.env.APP_URL??proce
 assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');assert.equal(new URL(origin).hostname,'127.0.0.1');assert.equal(new URL(app).hostname,'127.0.0.1');
 const admin=createClient(origin,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
 const checked=r=>{if(r.error)throw Error(r.error.message);return r.data;};
-test('actual owner rename retires old people URL and preserves UID follows requests meals and share links',async()=>{
+test('actual owner rename redirects old people URL and preserves UID follows requests meals and share links',async()=>{
  const signedOut=await fetch(app+'/api/profile/handle',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({handle:'unused'})});assert.equal(signedOut.status,401);assert.equal((await signedOut.json()).message_code,'handleSignedOut');
  const users=[],tag=randomUUID().slice(0,8),handles=['old_'+tag,'follower_'+tag,'pending_'+tag],password='Local-'+randomUUID()+'!',post=randomUUID(),hash=createHash('sha256').update(randomUUID()).digest('hex');
  try{
@@ -18,7 +18,14 @@ test('actual owner rename retires old people URL and preserves UID follows reque
   const foreign=await req({handle:'stolen_'+tag,user_id:users[1].id});assert.equal(foreign.status,403);assert.equal((await foreign.json()).message_code,'handleForbidden');
   const taken=await req({handle:handles[1]});assert.equal(taken.status,409);assert.equal((await taken.json()).message_code,'handleTaken');
   const unchanged=await req({handle:'new_'+tag});assert.equal(unchanged.status,409);assert.equal((await unchanged.json()).message_code,'handleUnchanged');
-  const old=await fetch(app+'/people/'+handles[0],{headers:{cookie},redirect:'manual'});assert.equal(old.status,404);assert.equal(old.headers.get('location'),null);
+  for(const [tail, headers] of [['',{}],['',{cookie}],['/followers',{cookie}],['/following',{cookie}]]){
+   const old=await fetch(app+'/people/'+handles[0]+tail+'?from=share',{headers,redirect:'manual'});
+   assert.equal(old.status,307);assert.equal(new URL(old.headers.get('location')).pathname,'/people/new_'+tag+tail);assert.equal(new URL(old.headers.get('location')).search,'?from=share');assert.equal(old.headers.get('cache-control'),'private, no-store');
+  }
+  const token='A'.repeat(22),tagged=await fetch(app+'/people/'+handles[0]+'?s='+token,{redirect:'manual'});
+  assert.equal(tagged.status,307);assert.match(tagged.headers.get('set-cookie'),/__Host-mfa-share=/);
+  const landed=await fetch(tagged.headers.get('location'),{redirect:'manual'});
+  assert.equal(new URL(landed.headers.get('location')).pathname,'/people/new_'+tag);
   assert.deepEqual(checked(await db.rpc('social_person',{p_handle:handles[0]})),[]);
   assert.equal(checked(await db.rpc('social_person',{p_handle:'new_'+tag}))[0].handle,'new_'+tag);
   const follows=checked(await admin.from('follows').select('follower_id,followee_id,status').eq('followee_id',users[0].id));assert.equal(follows.length,2);assert.deepEqual(follows.map(x=>x.status).sort(),['accepted','pending']);
