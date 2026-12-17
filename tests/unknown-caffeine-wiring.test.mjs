@@ -26,6 +26,7 @@ function component(file,locale,dependencies={},states={}) {
   '@/lib/intake/day-summary':daySummary,
   '@/lib/intake/drink-references':drinkReferences,
   '@/components/ui/Icon':{Icon:'icon'},
+  '@/lib/media/photo-retry':{usePhotoRetry:src=>({src,attempt:0,retrying:false,failed:false,key:src,onError(){},onLoad(){}})},
   ...dependencies,
  };
  const source=process.env.MFA_CAFFEINE_SOURCE_ROOT?process.env.MFA_CAFFEINE_SOURCE_ROOT+'/'+file:new URL('../'+file,import.meta.url);

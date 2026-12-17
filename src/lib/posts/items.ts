@@ -14,7 +14,7 @@ import { scaleNutrition } from "@/lib/fdc/nutrients";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getCurrentItems, type CurrentItem } from "@/lib/nutrition/totals";
 import { latestRevision, toFeedPost, type PostRow as FeedRow, type FeedPost } from "@/lib/posts/feed";
-import { smallFeedPhotoUrl } from "@/lib/posts/feed-photo-url";
+import { viewerPhotoUrl } from "@/lib/posts/feed-photo-url";
 
 export type ItemBox = { left: number; top: number; right: number; bottom: number };
 export type DetailItem = Omit<CurrentItem, "box"> & { box: ItemBox | null; maskUrl: string | null };
@@ -138,7 +138,7 @@ export async function getPostDetailCore(supabase: SupabaseClient, postId: string
   const identification = post.identify_model && post.identify_host ? { model: post.identify_model, host: post.identify_host } : null;
   const items: DetailItem[] = current.map(item => ({...item,box:itemBox(item.box),maskUrl:null}));
   const photos: DetailPhoto[] = photoRows.map(entry=>{
-    const previewUrl=smallFeedPhotoUrl(post.user_id,postId,entry.id,post.visibility==='everyone'?(entry as {photo_secret?:string|null}).photo_secret:null)??undefined;
+    const previewUrl=viewerPhotoUrl({owner:post.user_id,viewer:viewerId,post:postId,media:entry.id,audience:post.visibility,secret:(entry as {photo_secret?:string|null}).photo_secret})??undefined;
     const url=previewUrl;
     if(!url&&entry===media)throw new Error("Meal photo could not be opened.");
     return{id:entry.id,url:url??previewUrl??'',previewUrl,width:entry.width||1,height:entry.height||1,not_eaten:Boolean(entry.not_eaten)};

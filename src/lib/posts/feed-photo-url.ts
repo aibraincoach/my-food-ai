@@ -6,10 +6,22 @@ export function publicPhotoUrl(media: string, secret: string, width: 320 | 640 |
   return `/p/${media}_${secret}_v2_${width}.webp`;
 }
 // With the photo's secret the address is the permanent public one; without it, the signed-in route.
-export function smallFeedPhotoUrl(owner: string, post: string, media: string, secret?: string | null): string | null {
-  if (secret && /^[0-9a-f]{32}$/.test(secret) && UUID.test(media)) return publicPhotoUrl(media, secret, 1080);
+export function smallFeedPhotoUrl(owner: string, post: string, media: string, secret?: string | null, width: 320 | 640 | 1080 | 1200 | 1600 = 1080): string | null {
+  if (secret && /^[0-9a-f]{32}$/.test(secret) && UUID.test(media)) return publicPhotoUrl(media, secret, width);
   return [owner, post, media].every(value => UUID.test(value))
     ? `/api/media/feed/${owner}/${post}/${media}/sharp-v2-1080.webp` : null;
+}
+// #1848: the one rule for which photo address a reader gets. The poster always
+// gets the owner address for their own photos, whatever the audience: the public
+// address refuses a photo (404) until its safety screening is clean, while the
+// owner route serves the poster's own photo at once. Everyone else keeps the
+// public address for an Everyone meal and the signed-in owner route otherwise.
+export function viewerPhotoUrl({owner, viewer, post, media, audience, secret, publicWidth = 1080}: {
+  owner: string; viewer?: string | null; post: string; media: string;
+  audience?: string | null; secret?: string | null; publicWidth?: 320 | 640 | 1080 | 1200 | 1600;
+}): string | null {
+  const own = Boolean(viewer) && owner === viewer;
+  return smallFeedPhotoUrl(owner, post, media, !own && audience === 'everyone' ? secret : null, publicWidth);
 }
 
 // Later sharp candidates use the immutable media identity.

@@ -56,12 +56,13 @@ test('single-tile enrichment keeps explicit owner, undeleted and id filters with
  assert.equal(await getProfileGridPost(db,owner,id(999)),null);
 });
 
-test('paged owner enrichment preserves visibility/link badges and capability-only-for-public photo policy',async()=>{
+test('paged owner enrichment preserves visibility/link badges and gives the poster the owner photo address for every audience (#1848)',async()=>{
  const {db,state}=fixture(3),media='33333333-3333-4333-8333-333333333333',secret='a'.repeat(32);
  for(const [i,row]of state.rows.entries()){row.visibility=['everyone','followers','only_me'][i];row.shared_by_link=true;row.post_media=[{id:media,kind:'photo',position:0,storage_path:owner+'/photo.jpg',photo_secret:secret}];}
  const page=await getProfileGrid(db,owner);
  assert.deepEqual(page.posts.map(p=>p.visibility),['everyone','followers','only_me']);assert.ok(page.posts.every(p=>p.shared_by_link));
- assert.equal(page.posts[0].photoUrl,`/p/${media}_${secret}_v2_1080.webp`);
+ // #1848: the profile grid is the poster's own view, so the owner address is used even for an Everyone meal.
+ assert.equal(page.posts[0].photoUrl,`/api/media/feed/${owner}/${id(3)}/${media}/sharp-v2-1080.webp`);
  for(const post of page.posts.slice(1)){assert.ok(post.photoUrl.startsWith('/api/media/feed/'));assert.equal(post.photoUrl.includes(secret),false);}
  assert.equal(state.linkCalls.length,1);assert.deepEqual(state.linkCalls[0],page.posts.map(p=>p.id));
 });
