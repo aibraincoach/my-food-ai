@@ -50,7 +50,7 @@ async function removeStaleShareCards(store: MediaStore, userId: string, postId: 
 
 /** Owner-scoped share card: one immutable object per meal, language and meal
  * fingerprint; a repeat request returns the stored picture without rendering. */
-export async function shareCardImage(admin: SupabaseClient, {userId, postId, locale}: {userId: string; postId: string; locale: Locale}): Promise<ShareCardImage | null> {
+export async function shareCardImage(admin: SupabaseClient, {userId, postId, locale, defer = (task: () => Promise<void>) => { void task(); }}: {userId: string; postId: string; locale: Locale; defer?: (task: () => Promise<void>) => void}): Promise<ShareCardImage | null> {
   const {data, error, status} = await admin.rpc('results_card_snapshot', {p_post_id: postId});
   if (error) throw ioError(`Share card snapshot failed: ${error.message}`, error, status);
   const snapshot = data as Snapshot | null;
@@ -68,8 +68,9 @@ export async function shareCardImage(admin: SupabaseClient, {userId, postId, loc
     const nutrition = snapshot.items.map(({item, nutrition}) => ({...requireStoredNutrition(nutrition!), name: item.name}));
     const source = {id: postId, eaten_at: snapshot.eaten_at,
       items: snapshot.items.map(({item}, index) => ({...item, ...nutrition[index]}))};
-    const cardData = await readStoredCardData(admin, userId, source, undefined, locale);
-    const png = new Uint8Array(await renderCardPng({data: cardData, locale, brand: APP_NAME}));
+    const cardData = await readStoredCardData(admin, userId, source, undefined, locale, true);
+    // Share-card pictures cap long meals at the five biggest items by calories.
+    const png = new Uint8Array(await renderCardPng({data: cardData, locale, brand: APP_NAME, itemLimit: 5}));
     const upload = await store.put(path, png, {contentType: 'image/png', cacheControl: '3600', upsert: false});
     if (upload.error) {
       if (upload.error.kind === 'exists') {
@@ -86,6 +87,24 @@ export async function shareCardImage(admin: SupabaseClient, {userId, postId, loc
   } else {
     throw ioError(`Share card read failed: ${existing.error.message}`, existing.error);
   }
-  await removeStaleShareCards(store, userId, postId, locale, path);
+  // A cache hit already points at the current fingerprint's object; cleanup only
+  // follows a fresh render and never blocks returning the picture.
+  if (rendered) {
+    // Stale cleanup runs after the response so the first tap returns the PNG
+    // immediately; the route hands it to Next's after().
+    defer(async () => {
+      try {
+        // A concurrent edit may have rendered a newer fingerprint already; only
+        // delete older objects when this snapshot is still the current meal.
+        const {data: latest, error: latestError} = await admin.rpc('results_card_snapshot', {p_post_id: postId});
+        if (latestError) throw latestError;
+        if ((latest as Snapshot | null)?.fingerprint === snapshot.fingerprint) {
+          await removeStaleShareCards(store, userId, postId, locale, path);
+        }
+      } catch (error) {
+        console.warn('Share card stale cleanup deferred', {path, error: error instanceof Error ? error.message : 'unknown'});
+      }
+    });
+  }
   return {bytes, path, rendered};
 }

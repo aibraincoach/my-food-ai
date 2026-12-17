@@ -28,17 +28,21 @@ export type ResultsCardProps = {
   items?: CardData["items"];
   size?: number;
   fontFamily?: string;
-  // Shared card pictures carry the app name; live cards stay unlabelled.
+  // Shared card pictures carry the app name at the bottom; live cards stay unlabelled.
   brand?: string;
+  // Shared card pictures show only the biggest items by calories, then a count of the rest.
+  itemLimit?: number;
   // Live slide arrows need space; stored card images keep the original layout.
   gutter?: number;
 };
 
 export const ARROW_GUTTER = 24;
+// oklch(0.62 0.15 25) as sRGB hex: Satori cannot parse oklch().
+const BRAND_ACCENT = '#d15c56';
 const glyphMessage = {coffee:'glyphCoffee',water:'glyphWater',cocktail:'glyphCocktail',wine:'glyphWine',beer:'glyphBeer',tumbler:'glyphTumbler'} as const;
 
 /** The exact same flex layout renders in the browser and next/og (Satori). */
-export function ResultsCard({ locale, t, tn, data, trace, traceOnly, mext, drink, gap = "", time, calories = null, protein = null, carbs = null, fat = null, items = [], size = tokens.spacing.phone, fontFamily, brand, gutter = 0 }: ResultsCardProps) {
+export function ResultsCard({ locale, t, tn, data, trace, traceOnly, mext, drink, gap = "", time, calories = null, protein = null, carbs = null, fat = null, items = [], size = tokens.spacing.phone, fontFamily, brand, itemLimit, gutter = 0 }: ResultsCardProps) {
   const card: CardData = data ?? {
     kind: drink ? 'drink' : 'meal', amountMl: drink?.ml, caffeineMg: drink?.caffeineMg, ...(drink?.caffeineUnknown?{caffeineUnknown:true as const}:{}),
     drinkLine: drink ? `${drink.label}${drink.caffeineUnknown?` · ${t('caffeineUnavailable')}`:drink.caffeineMg ? ` · ${t('caffeineDetail',{amount:formatNutrition(drink.caffeineMg,tn,locale)})} · ${formatCalories(calories,tn,locale)} kcal` : ''}` : undefined,
@@ -58,6 +62,13 @@ export function ResultsCard({ locale, t, tn, data, trace, traceOnly, mext, drink
   const macro = (value: number | null | undefined, word: string, key:'protein_g'|'carbs_g'|'fat_g') => <div key={word} style={{ display: 'flex', gap: tokens.spacing.grid * scale }}>
     <span style={{ fontWeight: tokens.card.emphasisWeight }}>{card.traceOnly?.includes(key)?tn('trace'):`${formatNutrition(value,tn,locale)} g`}</span><span style={{ color: tokens.colors.muted }}>{word}</span>
   </div>;
+  const allItems = card.items ?? [];
+  const moreCount = itemLimit != null && itemLimit > 0 && allItems.length > itemLimit ? allItems.length - itemLimit : 0;
+  const shownItems = moreCount > 0
+    ? allItems.map((item, index) => ({item, index}))
+      .sort((a, b) => (b.item.calories ?? 0) - (a.item.calories ?? 0) || a.index - b.index)
+      .slice(0, itemLimit).map(({item}) => item)
+    : allItems;
   const split = (value: number, word: string) => {
     return <div key={word} style={{ display: 'flex', alignItems: 'baseline', gap: 2 * scale, flexShrink: 0 }}>
       <span style={{ color: tokens.colors.text, fontWeight: tokens.card.emphasisWeight, whiteSpace: 'nowrap' }}>{Math.round(value).toLocaleString(locale)}{word === t('caffeine') ? ' mg' : ' ml'}</span>
@@ -65,7 +76,7 @@ export function ResultsCard({ locale, t, tn, data, trace, traceOnly, mext, drink
     </div>;
   };
   return <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: size, height: size, padding: tokens.spacing['card-padding'] * scale, ...(gutter ? { paddingLeft: tokens.spacing['card-padding'] * scale + gutter, paddingRight: tokens.spacing['card-padding'] * scale + gutter } : {}), boxSizing: 'border-box', background: tokens.colors.card, color: tokens.colors.text, fontFamily }}>
-    <div style={{ display: 'flex', ...text('meta'), color: tokens.colors.muted, letterSpacing: tokens.card.labelTracking * scale, textTransform: 'uppercase' }}>{isDrink ? t('drank') : t('consumed')}{time ? ` · ${time}` : ''}{brand ? <span style={{ marginLeft: 'auto', color: tokens.colors.faint }}>{brand}</span> : null}</div>
+    <div style={{ display: 'flex', ...text('meta'), color: tokens.colors.muted, letterSpacing: tokens.card.labelTracking * scale, textTransform: 'uppercase' }}>{isDrink ? t('drank') : t('consumed')}{time ? ` · ${time}` : ''}</div>
     {isDrink?<div style={{display:'flex',alignItems:'center',gap:12*scale}}>
       <div style={{display:'flex',flexWrap:'wrap',maxWidth:150*scale}}>{Array.from({length:cups},(_,index)=><DrinkPicture key={index} glyph={glyph} label={t(glyphMessage[glyph])} size={tokens.typography['display-card'].size*scale}/>)}</div>
       <div style={{display:'flex',flex:1,flexDirection:'column',gap:6*scale}}>
@@ -94,7 +105,8 @@ export function ResultsCard({ locale, t, tn, data, trace, traceOnly, mext, drink
       </div>
       {card.gap ? <div style={{ display: 'flex', ...text('meta'), color: tokens.colors.muted }}>{card.gap}</div> : null}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 * scale, ...text('detail'), lineHeight: tokens.card.itemLeading, color: tokens.colors.muted }}>
-        <div style={{ display: 'flex' }}>{(card.items ?? []).map(item => `${item.name}${item.grams === null ? (item.portionText ? ` ${item.portionText}` : '') : ` ${Math.round(item.grams)} g`}`).join(' · ')}</div>
+        <div style={{ display: 'flex' }}>{shownItems.map(item => `${item.name}${item.grams === null ? (item.portionText ? ` ${item.portionText}` : '') : ` ${Math.round(item.grams)} g`}`).join(' · ')}</div>
+        {moreCount > 0 ? <div style={{ display: 'flex' }}>{t('moreItems', {count: moreCount})}</div> : null}
         {card.mealDrinkLine ? <div style={{ display: 'flex' }}>{card.mealDrinkLine}</div> : null}
         {card.waterLine ? <div style={{ display: 'flex' }}>{card.waterLine}</div> : null}
         {card.footer ? <div style={{ display: 'flex' }}>{card.footer}</div> : null}
@@ -102,5 +114,9 @@ export function ResultsCard({ locale, t, tn, data, trace, traceOnly, mext, drink
     </div>}
       {card.trace&&Object.keys(card.trace).some(key=>!card.traceOnly?.includes(key as import('@/lib/nutrition/totals').NutrientKey))?<div style={{display:'flex',...text('meta'),color:tokens.colors.muted}}>{tn('includesTraceAmounts')}</div>:null}
       {card.mext?<div style={{display:'flex',...text('meta'),color:tokens.colors.muted}}><span>{t.rich('mextAttribution',{mext:chunks=><span>{chunks}</span>})}</span></div>:null}
+      {brand?<div style={{display:'flex',alignItems:'center',gap:8*scale,borderTop:`1px solid ${tokens.colors.line}`,paddingTop:12*scale}}>
+        <span style={{width:18*scale,height:18*scale,borderRadius:tokens.radii.circle,background:BRAND_ACCENT}}/>
+        <span style={{fontSize:13*scale,fontWeight:600,letterSpacing:0.2*scale}}>{brand}</span>
+      </div>:null}
   </div>;
 }

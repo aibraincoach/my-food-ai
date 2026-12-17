@@ -41,7 +41,7 @@ export interface CardData {
   mext?: boolean;
   kcal?: number | null;
   macros?: { protein: number | null; carbs: number | null; fat: number | null };
-  items?: { name: string;appName?:AppName; grams: number | null; portionText?: string }[];
+  items?: { name: string;appName?:AppName; grams: number | null; portionText?: string; calories?: number | null }[];
   gap?: string;
   waterLine?: string;
   mealDrinkLine?: string;
@@ -61,7 +61,7 @@ export interface CardSource {
 }
 
 /** All live cards and stored PNGs use this one presentation data builder. */
-export function cardDataFromRow(source: CardSource, locale:Locale, translators:CardTranslators): CardData {
+export function cardDataFromRow(source: CardSource, locale:Locale, translators:CardTranslators, options:{itemCalories?:boolean}={}): CardData {
   const totals = sumNutrition(source.items);
   const drink = source.drink;
   const hydration = source.dayHydration ?? (drink ? { totalMl: drink.totalMl, drinksMl: drink.drinksMl, foodMl: drink.foodMl, caffeineMg: drink.dayCaffeineMg ?? drink.caffeineMg, ...((drink.dayCaffeineUnknown||drink.caffeineUnknown)?{caffeineUnknown:true as const}:{}) } : undefined);
@@ -80,7 +80,7 @@ export function cardDataFromRow(source: CardSource, locale:Locale, translators:C
     ...(totals.trace?{trace:totals.trace}:{}),...(totals.traceOnly?{traceOnly:totals.traceOnly}:{}),
     ...(source.items.some(item=>item.source_ref?.startsWith('mext:'))?{mext:true}:{}),
     kcal:totals.calories,macros:{protein:totals.protein_g,carbs:totals.carbs_g,fat:totals.fat_g},
-    items:source.items.map(item=>({name:item.name,...(itemAppName(item)?{appName:itemAppName(item)!}:{}),grams:item.portion_grams==null?null:toNumber(item.portion_grams),...(item.portion_grams==null&&/^\d+(?:\.\d+)? ml$/i.test(item.portion_text??'')?{portionText:item.portion_text!}:{})})),
+    items:source.items.map(item=>({name:item.name,...(itemAppName(item)?{appName:itemAppName(item)!}:{}),grams:item.portion_grams==null?null:toNumber(item.portion_grams),...(options.itemCalories&&item.calories!=null?{calories:toNumber(item.calories)}:{}),...(item.portion_grams==null&&/^\d+(?:\.\d+)? ml$/i.test(item.portion_text??'')?{portionText:item.portion_text!}:{})})),
     footer:source.footer,
     wording:{
       alcoholic,alcoholG,glyph,...(drinkNames?{drinkNames}:{}),drink:drink?{label:drink.label,caffeineMg:drink.caffeineMg,source:drink.source,...(drink.fluidUnknown?{fluidUnknown:true as const}:{}),...(drink.caffeineUnknown?{caffeineUnknown:true as const}:{})}:undefined,

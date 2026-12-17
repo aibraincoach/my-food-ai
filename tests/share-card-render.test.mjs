@@ -81,3 +81,32 @@ test('Japanese share card uses Noto Sans JP glyphs and renders ink instead of em
   }
   assert.ok(ink > 300, 'Japanese item row must show glyph ink');
 });
+
+test('worst-case long Japanese meal keeps the app name inside the 1080 square', async () => {
+  const longNames = ['特製辛口麻辣火鍋スープ（大盛り）', '霜降り和牛の薄切りロース肉', '国産豚バラ肉のしゃぶしゃぶ用', '北海道産生ラム肉のジンギスカン用', '有機栽培ほうれん草と絹ごし豆腐の盛り合わせ', '自家製ごまだれとピリ辛ラー油の合わせだれ', 'つるつる食感の太め春雨とえのき茸', '冷たい麦茶と梅ジュースのセット'];
+  const items = longNames.map((name, index) => ({name, portion_grams: 100 + index * 10, calories: 500 - index * 40, protein_g: 12, carbs_g: 20, fat_g: 9, fibre_g: 1, sugar_g: 2, sodium_mg: 300, micronutrients: []}));
+  const data = cardDataFromRow({items: [...items].reverse(), eatenAt: '2026-12-17T12:00:00Z', footer: '残りは明日の昼に'}, 'ja', cardTranslators('ja'), {itemCalories: true});
+  const png = Buffer.from(await renderCardPng({data, locale: 'ja', brand: APP_NAME, itemLimit: 5}));
+  const raster = PNG.sync.read(png);
+  assert.equal(raster.width, 1080);
+  assert.equal(raster.height, 1080);
+  let bottomInk = 0;
+  for (let y = 960; y < 1080; y++) for (let x = 40; x < 1040; x++) {
+    const index = (y * raster.width + x) * 4;
+    if (raster.data[index] < 180 && raster.data[index + 1] < 180 && raster.data[index + 2] < 180) bottomInk++;
+  }
+  assert.ok(bottomInk > 150, 'brand row at the bottom is rendered and not clipped');
+});
+
+
+test('drink picture draws no visible label text, EN and JA, and keeps the accessible name', async () => {
+  const {renderToStaticMarkup} = await import('react-dom/server');
+  for (const locale of ['en', 'ja']) {
+    const data = cardDataFromRow({items: [], eatenAt: '2026-12-17T12:00:00Z', drink: {ml: 250, label: 'Water, glass', source: 'tile', caffeineMg: 0}}, locale, cardTranslators(locale));
+    const html = renderToStaticMarkup(React.createElement(ResultsCard, {...cardTranslators(locale), locale, data, size: 1080, fontFamily: 'Manrope', brand: APP_NAME}));
+    assert.ok(html.includes('aria-label='), locale + ': accessible name kept');
+    assert.equal(html.includes('<title>'), false, locale + ': no title text drawn into the picture');
+    const labels = locale === 'en' ? ['>water<', '>Water<'] : ['>水<'];
+    for (const label of labels) assert.equal(html.includes(label), false, locale + ': label ' + label + ' must not be drawn');
+  }
+});

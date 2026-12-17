@@ -11,5 +11,5 @@ test('Japanese drink card renders translated SVG names without a request or intl
  const ja=JSON.parse(await fs.readFile(new URL('../messages/ja.json',import.meta.url),'utf8'));
  const coffee=fixtures.cases.find(row=>row.name==='coffee caffeine');assert.ok(coffee);
  const html=renderToStaticMarkup(React.createElement(ResultsCard,{...cardTranslators('ja'),locale:'ja',data:coffee.data,size:1080,fontFamily:'Manrope'}));
- assert.ok(html.includes('aria-label="'+ja.card.glyphCoffee+'"'));assert.ok(html.includes('<title>'+ja.card.glyphCoffee+'</title>'));
+ assert.ok(html.includes('aria-label="'+ja.card.glyphCoffee+'"'));assert.ok(!html.includes('<title>'),'no title text drawn into the picture');
 });

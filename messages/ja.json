@@ -172,7 +172,8 @@
     "sourceUnrecorded": "出典が記録されていない食品：{foods}",
     "caffeineUnavailable": "カフェイン量は不明",
     "sourceRecipe": "レシピ",
-    "mextAttribution": "栄養成分のデータ：<mext>日本食品標準成分表（八訂）増補2023年</mext>から引用（又は出典）。英語の食品名：日本食品標準成分表2015年版（七訂）および2016年の追補。各分量あたりの数値は My Food AI が算出しています。"
+    "mextAttribution": "栄養成分のデータ：<mext>日本食品標準成分表（八訂）増補2023年</mext>から引用（又は出典）。英語の食品名：日本食品標準成分表2015年版（七訂）および2016年の追補。各分量あたりの数値は My Food AI が算出しています。",
+    "moreItems": "ほか{count}品"
   },
   "metadata": {
     "description": "食べたものを、写真、文章、または音声で記録できます。目標や評価なしで、栄養を確認できます。"
@@ -726,7 +727,12 @@
       "makePublicTitle": "この食事を公開しますか？",
       "makePublic": "公開する",
       "profileShareTitle": "{name} @{handle}",
-      "profileShareTitleNoName": "@{handle}"
+      "profileShareTitleNoName": "@{handle}",
+      "shareCardAsPicture": "栄養カードを画像で共有",
+      "makingPicture": "画像を作成中…",
+      "pictureFailed": "画像を作成できませんでした。もう一度お試しください。",
+      "tryAgain": "もう一度試す",
+      "pictureSaved": "画像を保存しました"
     }
   },
   "postMenu": {

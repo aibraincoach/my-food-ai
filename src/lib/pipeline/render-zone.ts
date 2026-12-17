@@ -1,4 +1,4 @@
-import {readCardData} from './read-card-data';
+import {readCardData,STORED_CARD_LOCALE} from './read-card-data';
 import {cardTranslator} from '@/i18n/card';
 import {nutritionTranslator} from '@/i18n/nutrition';
 import type {SupabaseClient} from '@supabase/supabase-js';
@@ -17,8 +17,8 @@ export async function renderTimeZone(db:SupabaseClient,postId:string):Promise<st
  return validZone(data?.render_time_zone);
 }
 
-export async function readStoredCardData(db:SupabaseClient,userId:string,post:{id:string;eaten_at:string;items:CardItem[]},variant?:DrinkCardData,locale:Locale='en'){
+export async function readStoredCardData(db:SupabaseClient,userId:string,post:{id:string;eaten_at:string;items:CardItem[]},variant?:DrinkCardData,locale:Locale=STORED_CARD_LOCALE,itemCalories=false){
  const zone=await renderTimeZone(db,post.id);
  const translators={t:cardTranslator(locale),tn:nutritionTranslator(locale)};
- return variant?cardDataFromRow({...post,drink:variant},locale,translators):readCardData(db,userId,post,zone,locale);
+ return variant?cardDataFromRow({...post,drink:variant},locale,translators,{itemCalories}):readCardData(db,userId,post,zone,locale,itemCalories);
 }

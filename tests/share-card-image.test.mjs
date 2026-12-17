@@ -55,14 +55,14 @@ function loadService(store, snapshots, events) {
     '@/lib/media/store/read-server': {withR2Reads: async value => value},
     '@/lib/media/paths': {isOwnedShareCardImagePath, shareCardImageDirectory, shareCardImagePath},
     '@/lib/worker/errors': {ioError: (message, cause, status) => Object.assign(new Error(message), {cause, status})},
-    '@/lib/nutrition/totals': {requireStoredNutrition: value => value},
+    '@/lib/nutrition/totals': {requireStoredNutrition: value => value, toNumber: value => Number(value) || 0},
     '@/lib/brand': {APP_NAME: 'No Excuses Food App'},
     './render-zone': {readStoredCardData: async (admin, userId, source, variant, locale) => {
       events.reads.push({userId, locale, names: source.items.map(item => item.name)});
       return {locale, items: source.items};
     }},
-    './results-card': {renderCardPng: async ({data, locale, brand}) => {
-      events.renders.push({locale, brand, names: data.items.map(item => item.name)});
+    './results-card': {renderCardPng: async ({data, locale, brand, itemLimit}) => {
+      events.renders.push({locale, brand, itemLimit, names: data.items.map(item => item.name), calories: data.items.map(item => item.calories)});
       return new TextEncoder().encode(`PNG:${locale}:${brand}:` + data.items.map(item => `${item.name}:${item.portion_grams}`).join(','));
     }},
   };
@@ -74,7 +74,10 @@ function loadService(store, snapshots, events) {
     exports, require: name => {if (name in modules) return modules[name]; throw Error('Unexpected module ' + name);},
     process: {env: {}}, Uint8Array, TextEncoder, Error, RegExp, Set, Math,
   });
-  return {shareCardImage: exports.shareCardImage, admin};
+  const deferred = [];
+  const shareCardImage = (admin, input) => exports.shareCardImage(admin, {...input, defer: task => { deferred.push(task); }});
+  const flushDeferred = async () => { while (deferred.length) await deferred.shift()(); };
+  return {shareCardImage, flushDeferred, admin};
 }
 
 const meal = (name, grams, fp = fingerprint) => ({
@@ -94,19 +97,22 @@ test('same meal, language and fingerprint renders once and stores one object', a
   assert.equal(events.renders.length, 1);
   assert.equal(events.renders[0].locale, 'ja');
   assert.equal(events.renders[0].brand, 'No Excuses Food App');
+  assert.equal(events.renders[0].itemLimit, 5);
+  assert.deepEqual(events.renders[0].calories, [252]);
   assert.equal(events.reads[0].locale, 'ja');
   assert.deepEqual([...store.objects.keys()], [first.path]);
 });
 
 test('changing an item amount makes a new picture and removes the old object', async () => {
   const store = memoryStore(), events = {renders: [], reads: []}, snapshots = {current: meal('Cooked rice', 150)};
-  const {shareCardImage, admin} = loadService(store, snapshots, events);
+  const {shareCardImage, flushDeferred, admin} = loadService(store, snapshots, events);
   const first = await shareCardImage(admin, {userId: owner, postId: post, locale: 'en'});
   snapshots.current = meal('Cooked rice', 300, 'b'.repeat(32));
   const second = await shareCardImage(admin, {userId: owner, postId: post, locale: 'en'});
   assert.equal(second.rendered, true);
   assert.notEqual(second.path, first.path);
   assert.equal(events.renders.length, 2);
+  await flushDeferred();
   assert.equal(store.objects.has(first.path), false);
   assert.deepEqual([...store.objects.keys()], [second.path]);
   assert.deepEqual(Buffer.from(second.bytes), Buffer.from('PNG:en:No Excuses Food App:Cooked rice:300'));
@@ -185,7 +191,9 @@ function loadRoute({user, postRow, serviceResult = new Uint8Array([137, 80, 78, 
   };
   const db = {auth: {async getUser() { return {data: {user}, error: null}; }}, from(table) { assert.equal(table, 'posts'); return query; }};
   const exports = {};
+  const afterTasks = [];
   const modules = {
+    'next/server': {after: task => { afterTasks.push(task); }},
     '@/lib/supabase/server': {createClient: async () => db},
     '@/lib/supabase/admin': {createAdminClient: () => { calls.admin++; return {}; }},
     '@/lib/posts/items': {isUuid: value => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)},
@@ -195,7 +203,7 @@ function loadRoute({user, postRow, serviceResult = new Uint8Array([137, 80, 78, 
     exports, require: name => {if (name in modules) return modules[name]; throw Error('Unexpected module ' + name);},
     Response, Blob, Uint8Array, Promise,
   });
-  return {route: exports, calls, params: {params: Promise.resolve({id: post})}};
+  return {route: exports, calls, params: {params: Promise.resolve({id: post})}, afterTasks};
 }
 
 test('signed-out and other-account requests get 404 and never reach the card service', async () => {
@@ -221,20 +229,33 @@ test('signed-out and other-account requests get 404 and never reach the card ser
   assert.equal(mediaPathAllowed({kind: 'user', userId: owner}, path), true);
 });
 
-test('owner request renders in the author locale and returns the PNG privately', async () => {
+test('owner request renders in the requested or author locale and returns the PNG privately', async () => {
   for (const [author_locale, expected] of [['ja', 'ja'], ['en', 'en'], [null, 'en']]) {
-    const fixture = loadRoute({user: {id: owner}, postRow: {id: post, author_locale}});
+    const fixture = loadRoute({user: {id: owner}, postRow: {id: post, status: 'ready', author_locale}});
     const response = await fixture.route.POST(new Request('http://fixture.invalid', {method: 'POST'}), fixture.params);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('content-type'), 'image/png');
     assert.match(response.headers.get('cache-control'), /private.*no-store/);
     assert.deepEqual(Buffer.from(await response.arrayBuffer()), Buffer.from([137, 80, 78, 71]));
     assert.equal(fixture.calls.service.length, 1);
-    assert.deepEqual(JSON.parse(JSON.stringify(fixture.calls.service[0])), {userId: owner, postId: post, locale: expected});
+    const serviceInput = JSON.parse(JSON.stringify(fixture.calls.service[0]));
+    assert.equal(typeof fixture.calls.service[0].defer, 'function', 'route hands cleanup to Next after()');
+    delete serviceInput.defer;
+    assert.deepEqual(serviceInput, {userId: owner, postId: post, locale: expected});
     assert.equal(fixture.calls.admin, 1);
+  }
+  for (const [author_locale, requested, expected] of [['en', 'ja', 'ja'], ['ja', 'en', 'en'], ['en', 'fr', 'en'], ['en', null, 'en']]) {
+    const fixture = loadRoute({user: {id: owner}, postRow: {id: post, status: 'ready', author_locale}});
+    const response = await fixture.route.POST(new Request('http://fixture.invalid', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({locale: requested})}), fixture.params);
+    assert.equal(response.status, 200);
+    assert.equal(fixture.calls.service[0].locale, expected);
   }
   const invalid = loadRoute({user: {id: owner}, postRow: null});
   const response = await invalid.route.POST(new Request('http://fixture.invalid', {method: 'POST'}), {params: Promise.resolve({id: 'not-a-uuid'})});
   assert.equal(response.status, 404);
   assert.equal(invalid.calls.admin, 0);
+  const notReady = loadRoute({user: {id: owner}, postRow: {id: post, status: 'processing', author_locale: 'en'}});
+  const notReadyResponse = await notReady.route.POST(new Request('http://fixture.invalid', {method: 'POST'}), notReady.params);
+  assert.equal(notReadyResponse.status, 404, 'a non-ready meal has no share card picture');
+  assert.equal(notReady.calls.service.length, 0);
 });

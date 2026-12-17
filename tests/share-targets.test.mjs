@@ -52,10 +52,12 @@ test('private links keep the existing locale-specific targets without public cha
   assert.throws(() => privateShareTargetUrl('line', privateUrl + '?unexpected=1', 'Meal'));
 });
 
-test('only Save Photo can send files through Web Share', () => {
+test('only Save Photo and the nutrition card picture share files through Web Share', () => {
   const root = new URL('../src/', import.meta.url);
   const directCalls = readdirSync(root, {recursive: true}).filter(file => /\.tsx?$/.test(file) &&
     /\b(?:navigator|platform)\.share\s*(?:\?\.)?\(/.test(readFileSync(new URL(file, root), 'utf8')));
-  assert.deepEqual(directCalls.sort(), ['components/SavePhoto.tsx', 'lib/sharing/share.ts']);
+  assert.deepEqual(directCalls.sort(), ['components/SavePhoto.tsx', 'lib/sharing/share-card.ts', 'lib/sharing/share.ts']);
   assert.match(readFileSync(new URL('lib/sharing/share.ts', root), 'utf8'), /launchShare\(\{title, url\}, platform\)/);
+  // The card picture is shared as one PNG file with no link; that is the point (#1395 Round 74).
+  assert.match(readFileSync(new URL('lib/sharing/share-card.ts', root), 'utf8'), /platform\.share\(\{files: \[file\]\}\)/);
 });

@@ -17,6 +17,9 @@ import { type DrinkCardData } from "@/lib/intake/hydration";
 import type { CardData } from "./card-data";
 import type { Locale } from "@/i18n/locales";
 
+// Stored pipeline cards stay English until #1220; share cards pass the sharer's locale.
+const STORED_CARD_LOCALE: Locale = 'en';
+
 type Snapshot = {
   user_id: string;
   eaten_at: string;
@@ -35,18 +38,19 @@ function fonts(): Promise<CardFonts> {
   ]).then(([light, regular, medium, semibold, japanese]) => ({
     manrope: [light, regular, medium, semibold], japanese,
   }));
+  fontData.catch(() => { fontData = undefined; });
   return fontData;
 }
 
 /** One card renderer for stored meal cards and shared card pictures. Manrope
  * covers Latin; Noto Sans JP supplies Japanese glyphs as the fallback family. */
-export async function renderCardPng({ data, locale, brand }: { data: CardData; locale: Locale; brand?: string }): Promise<ArrayBuffer> {
+export async function renderCardPng({ data, locale, brand, itemLimit }: { data: CardData; locale: Locale; brand?: string; itemLimit?: number }): Promise<ArrayBuffer> {
   const { manrope, japanese } = await fonts();
   const [light, regular, medium, semibold] = manrope;
   const size = tokens.card.outputSize;
   const response = new ImageResponse(
     <ResultsCard t={cardTranslator(locale)} tn={nutritionTranslator(locale)} locale={locale} data={data}
-      size={size} fontFamily="Manrope, Noto Sans JP" brand={brand}
+      size={size} fontFamily="Manrope, Noto Sans JP" brand={brand} itemLimit={itemLimit}
     />,
     { width: size, height: size, fonts: [
       { name: "Manrope", data: light, weight: 300, style: "normal" },
@@ -84,7 +88,7 @@ export async function renderResultsCard(admin: SupabaseClient, postId: string, j
   const cardData = await readStoredCardData(admin,snapshot.user_id,source,variant);
   const size = tokens.card.outputSize;
   // Stored artefacts stay English until #1220; live cards use the reader's locale.
-  const bytes = await renderCardPng({ data: cardData, locale: "en" });
+  const bytes = await renderCardPng({ data: cardData, locale: STORED_CARD_LOCALE });
   // A fixed overwritten card.png can show stale bytes after a correction or
   // racing render. Each generation is immutable; only its DB pointer changes.
   const path = `${snapshot.user_id}/${postId}/cards/${randomUUID()}/card.png`;
