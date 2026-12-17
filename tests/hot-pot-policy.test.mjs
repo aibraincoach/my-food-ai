@@ -51,6 +51,24 @@ test('explicit captions and ordered corrections count only the named shared item
  assert.equal(excludeSharedItem('Broth',{...context,corrections:['count the sauce']}),true);
  assert.equal(excludeSharedItem('Shabu sauce',{...context,corrections:['count the sauce',"don't count the sauce"]}),true);
 });
+test('Japanese shared-pot captions count only the stated broth or dipping sauce',()=>{
+ const japanesePot={...context,caption:'しゃぶしゃぶ。'};
+ assert.equal(excludeSharedItem('Broth',japanesePot),true);
+ assert.equal(excludeSharedItem('Shabu sauce',japanesePot),true);
+ for(const caption of ['しゃぶしゃぶ。汁を飲んだ','すき焼き。出汁を半分飲みました','鍋の汁を100ml飲んだ']){
+  assert.equal(excludeSharedItem('Broth',{...context,caption}),false,caption);
+  assert.equal(excludeSharedItem('Shabu sauce',{...context,caption}),true,caption);
+ }
+ assert.equal(excludeSharedItem('Shabu sauce',{...japanesePot,caption:'しゃぶしゃぶ。タレを20g食べた'}),false);
+ for(const caption of ['しゃぶしゃぶ。汁を飲まなかった','しゃぶしゃぶ。これから汁を飲みます','しゃぶしゃぶ。味噌汁を飲んだ']){
+  assert.equal(excludeSharedItem('Broth',{...context,caption}),true,caption);
+ }
+ assert.equal(excludeSharedItem('Broth',{...context,caption:'鍋。',corrections:['汁を飲んだ']}),false);
+ for(const caption of ['しゃぶしゃぶ用タレの瓶','鍋のタレの瓶','鍋のつけだれの瓶','鍋用ポン酢の瓶']){
+  assert.equal(excludeSharedItem('Shabu sauce',{caption,names:['Shabu sauce']}),false,caption);
+ }
+ assert.equal(excludeSharedItem('Udon noodles in broth',japanesePot),false);
+});
 test('thin shabu meat uses cited15g per counted slice, retaining model guess; explicit mass wins',()=>{
  const item={name:'Pork for shabu',portionText:'2 thin slices',portionGrams:70};
  const n=thinPotPortion(item,context);assert.equal(n.grams,30);assert.equal(n.modelGrams,70);assert.equal(n.source,SHABU_SLICE_SOURCE);
@@ -114,4 +132,23 @@ test('explicit quantity admissions are scoped to their target and later bilingua
 for(const verb of ['飲んで','食べて','摂取して'])test('progressive polite denial clears earlier counted broth: '+verb,()=>{
  const caption='Hot pot. スープを100g飲みました';
  for(const suffix of ['いません','いませんでした'])assert.equal(countSharedItem('broth',{caption,names:['Broth'],corrections:['スープを100g'+verb+suffix]}),false);
+});
+
+test('Japanese hot-pot spellings recognize the meal without mistaking sauce bottles or cookware for dinner',()=>{
+ const names=['Broth','Shabu sauce'];
+ for(const caption of ['お鍋を食べた。','ｼｬﾌﾞｼｬﾌﾞ。','鍋料理を食べた。']){
+  assert.equal(excludeSharedItem('Broth',{caption,names}),true,caption);
+  assert.equal(excludeSharedItem('Broth',{caption:caption+'ｽｰﾌﾟを飲んだ',names}),false,caption);
+  assert.equal(excludeSharedItem('Shabu sauce',{caption:caption+'ﾀﾚを20g食べた',names}),false,caption);
+ }
+ for(const caption of ['お鍋のタレの瓶','お鍋用ポン酢の瓶','ｼｬﾌﾞｼｬﾌﾞ用ﾀﾚの瓶','土鍋を買った']){
+  assert.equal(excludeSharedItem('Shabu sauce',{caption,names}),false,caption);
+ }
+});
+
+test('Japanese pot boundaries recognize punctuation before and after NFKC normalization',()=>{
+ const names=['Broth','Shabu sauce'];
+ for(const caption of ['鍋！','鍋？','夕食！鍋。','夕食？鍋。','夕食，お鍋！']){
+  assert.equal(excludeSharedItem('Broth',{caption,names}),true,caption);
+ }
 });

@@ -3,12 +3,19 @@
 const POT=/\b(?:hot[- ]pot|shabu(?:[- ]shabu)?|sukiyaki|steamboat)\b/i;
 const SAUCE=/\b(?:dipping sauce|shabu sauce|hot[- ]pot sauce)\b/i;
 const BROTH=/\b(?:broth|stock|soup base)\b/i;
+const JAPANESE_POT_NAME='(?:しゃぶしゃぶ|シャブシャブ|すき焼き|すきやき|水炊き|寄せ鍋|ちゃんこ鍋)';
+const JAPANESE_BARE_POT='お?鍋(?:料理)?';
+const JAPANESE_POT=new RegExp(JAPANESE_POT_NAME+'|(?:^|[\\s。、,!?は])'+JAPANESE_BARE_POT+'(?=$|[\\s。、,!?でのをは])');
+const JAPANESE_SAUCE='(?:つけだれ|つけダレ|たれ|タレ|ソース|ポン酢|ごまだれ|ごまダレ)';
+const JAPANESE_POT_SAUCE=new RegExp('(?:'+JAPANESE_POT_NAME+'(?:の|用)?|'+JAPANESE_BARE_POT+'(?:の|用))'+JAPANESE_SAUCE,'g');
+const JAPANESE_BROTH='(?:スープ|だし汁|出汁|だし|鍋つゆ|つゆ|鍋の汁|(?<![\\p{L}\\p{N}])汁)';
 const withoutSauce=(text:string)=>text.replace(new RegExp(SAUCE.source,'gi'),'');
 export type PotItem={name:string;portionText?:string|null;portionGrams?:number|null};
 export type PotContext={caption:string;names:readonly string[];corrections?:readonly string[];items?:readonly PotItem[]};
 // A bottle named "shabu sauce" alone is not evidence of a shared hot pot.
 export function sharedPotContext(context:PotContext):boolean {
  if(POT.test(withoutSauce(context.caption))||context.names.some(name=>POT.test(withoutSauce(name))))return true;
+ if(JAPANESE_POT.test(context.caption.normalize('NFKC').replace(JAPANESE_POT_SAUCE,'')))return true;
  const namedPotSauce=context.names.some(name=>/\b(?:shabu sauce|hot[- ]pot sauce)\b/i.test(name));
  const items=context.items??context.names.map(name=>({name,portionText:null}));
  return namedPotSauce&&items.some(item=>/\b(?:pork|beef)\b/i.test(item.name)&&!/\b(?:ham|bacon|sausage)\b/i.test(item.name)&&/\b(?:thin(?:ly)?[- ](?:slices?|sliced)|shabu|hot[- ]pot|sukiyaki)\b/i.test(item.name+' '+(item.portionText??'')));
@@ -32,12 +39,12 @@ export function countSharedItem(kind:'broth'|'sauce',context:PotContext):boolean
  const directive=new RegExp('\\b(?:(?:i\\s+)?(?:drank|ate|consumed|had|finished|sipped)|count)'+separator+amount+target+'\\b','i');
  const excluded=new RegExp("\\b(?:do not|don't|did not|didn't|have not|haven't|not)\\s+(?:count|drink|eat|consume|have|finish|sip|drank|ate|consumed|had|finished|sipped)"+separator+amount+target+'\\b','i');
  const future=new RegExp('\\b(?:will|would|going to|plan to|want to)\\s+count'+separator+amount+target+'\\b','i');
- const japaneseTarget=kind==='broth'?'(?:スープ|だし汁|出汁|だし|鍋つゆ|つゆ)':'(?:つけだれ|つけダレ|たれ|タレ|ソース|ポン酢|ごまだれ|ごまダレ)';
+ const japaneseTarget=kind==='broth'?JAPANESE_BROTH:JAPANESE_SAUCE;
  const japaneseUnits='(?:kg|g|ml|l|キログラム|グラム|ミリリットル|リットル|杯|さじ)';
  const quantity=(group:string)=>'(?<'+group+'>\\d+(?:\\.\\d+)?)\\s*'+japaneseUnits;
  const japaneseItem='(?:'+quantity('before')+'\\s*の\\s*)?'+japaneseTarget+'\\s*(?:[をは]\\s*)?(?:(?:'+quantity('after')+'|少し|少量|全部|半分)\\s*)?(?:[をは]\\s*)?';
- const japaneseDirective=new RegExp(japaneseItem+'(?:飲んだ|飲みました|飲み切った|飲みきった|食べた|食べました|摂取した|摂取しました)(?!ら|り|こと|つもり|わけ|か|[?？])','gi');
- const japaneseExcluded=new RegExp(japaneseItem+'(?:飲まなかった|飲まない|飲んでいない|飲んでいません|飲んでません|飲みません|食べなかった|食べない|食べていない|食べていません|食べてません|食べません|摂取しなかった|摂取しない|摂取していない|摂取していません|摂取してません|摂取しません)','i');
+ const japaneseDirective=new RegExp(japaneseItem+'(?:飲んだ|飲みました|飲み切った|飲みきった|食べた|食べました|摂取した|摂取しました)(?!ら|り|こと|つもり|わけ|か|[?？])','giu');
+ const japaneseExcluded=new RegExp(japaneseItem+'(?:飲まなかった|飲まない|飲んでいない|飲んでいません|飲んでません|飲みません|食べなかった|食べない|食べていない|食べていません|食べてません|食べません|摂取しなかった|摂取しない|摂取していない|摂取していません|摂取してません|摂取しません)','iu');
  let counted=false;
  for(const text of[context.caption,...(context.corrections??[])]){
   const normalized=text.normalize('NFKC');
