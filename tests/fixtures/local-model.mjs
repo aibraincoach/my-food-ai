@@ -27,6 +27,14 @@ if(mode==='author-locale-mext'){
   for(const output of response.output)for(const text of output.content??[])if(text.type==='output_text')text.text=JSON.stringify(meal);
   return send(200,response);
  }
+if(name==='mext_reference'){
+  const data=JSON.parse(body.input[0].content[0].text),response=structuredClone(fixture),foodNumber=data.candidates?.find(row=>row.foodNumber==='01088')?.foodNumber??null;
+  calls.at(-1).matcherName=data.name;calls.at(-1).selected=foodNumber;calls.at(-1).caption=data.caption;
+  for(const output of response.output)for(const text of output.content??[])if(text.type==='output_text')text.text=JSON.stringify({foodNumber,closest:false,reason:'Owned scripted cooked-rice compatibility control'});
+  return send(200,response);
+ }
+}
+
  // #1827: a typed entry the model calls not food, and the correction answer that still finds no food.
 if(mode==='nonfood-typed'){
  if(name==='identify'&&/ozempic|multivitamin/i.test(JSON.stringify(body))){
@@ -39,13 +47,6 @@ if(mode==='nonfood-typed'){
   const response=structuredClone(fixture);
   const payload=/^nothing to log$/i.test(answer.trim())?{items:[],reply:'Nothing to log.',needs_input:null}:/^multivitamin$/i.test(answer.trim())?{items:[],reply:'No food was found.',needs_input:null}:{items:[],reply:'No food was found.',needs_input:{question:'No food found in what you typed. What did you eat?',short:'No food found',options:['Nothing to log','Just water','Something else']}};
   for(const output of response.output)for(const text of output.content??[])if(text.type==='output_text')text.text=JSON.stringify(payload);
-  return send(200,response);
- }
-}
-if(name==='mext_reference'){
-  const data=JSON.parse(body.input[0].content[0].text),response=structuredClone(fixture),foodNumber=data.candidates?.find(row=>row.foodNumber==='01088')?.foodNumber??null;
-  calls.at(-1).matcherName=data.name;calls.at(-1).selected=foodNumber;calls.at(-1).caption=data.caption;
-  for(const output of response.output)for(const text of output.content??[])if(text.type==='output_text')text.text=JSON.stringify({foodNumber,closest:false,reason:'Owned scripted cooked-rice compatibility control'});
   return send(200,response);
  }
 }
