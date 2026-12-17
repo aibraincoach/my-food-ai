@@ -344,7 +344,7 @@
     "scanned_pack": "スキャンしたパッケージ",
     "photograph_the_nutrition_label": "栄養成分表示を撮影",
     "try_the_code_again": "コードを再スキャン",
-    "the_camera_could_not_be_opened_choose": "The camera could not be opened. Choose a photo containing a barcode.",
+    "the_camera_could_not_be_opened_choose": "カメラを起動できませんでした。バーコードが写っている写真を選択してください。",
     "photo": "写真",
     "found": "見つかりました",
     "correct": "修正",
@@ -541,7 +541,7 @@
     "cameraChoiceTemporary": "このカメラの選択は、アプリを再読み込みすると失われます。",
     "startingMicrophone": "マイクを起動しています…",
     "microphoneLevel": "マイクの音量",
-    "looking_for_a_barcode": "Looking for a barcode…"
+    "looking_for_a_barcode": "バーコードを探しています…"
   },
   "feed": {
     "publicAudienceNotice": "食事は全員に公開されます。公開範囲は共有画面で変更できます。",
