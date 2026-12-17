@@ -21,6 +21,7 @@ import { approximationLabels } from "@/lib/fdc/approximation-metadata";
 import {beforeLeftovers,carryLeftovers,retainedNutrition} from '@/lib/pipeline/leftovers';
 import { sendPostPush } from "@/lib/push/send";
 import {readNeedsInput,type NeedsInput} from '@/lib/pipeline/needs-input';
+import {keptNotFoodRow} from '@/lib/pipeline/kept-not-food';
 import { readWorkerComments } from '@/lib/posts/worker-comments';
 import { readCorrectionProgress } from '@/lib/posts/timeline';
 import { nutritionUnavailable } from "@/lib/nutrition/available";
@@ -94,6 +95,15 @@ const correct:JobHandler=async(admin,job)=>{
   }
  }
  const {rows,result,approximations}=await replayCorrection(admin,job.post_id,items,window.pending,window.history,photoAdded);
+ // #1827: a typed entry the model still calls not food after the person's answer
+ // is saved with their words and no nutrition, never held on a second question.
+ let kept=null;
+ if(result.needs_input?.short==='No food found'&&rows.length===0){
+  const {data:captionRow,error:captionError,status:captionStatus}=await admin.from('posts').select('caption').eq('id',job.post_id).maybeSingle();
+  if(captionError)throw ioError('Meal caption could not be read.',captionError,captionStatus);
+  kept=keptNotFoodRow(result.needs_input,(captionRow?.caption??'').trim()||latest?.body,rows.length);
+ }
+ if(kept){rows.push(kept as (typeof rows)[number]);result.needs_input=null;}
  const totals=sumNutrition(rows.map(row=>({...row.nutrition,name:row.name})));
  const reply=mealSummaryMessage(totals,approximations,rows.map(row=>({name:row.name,sourceRef:row.nutrition.source_ref})));
   await flushJobTraces(admin);
