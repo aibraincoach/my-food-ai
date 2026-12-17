@@ -14,6 +14,8 @@ import { isOwnedGeneratedCardPath } from "@/lib/media/paths";
 import { requireStoredNutrition, type CurrentItem } from "@/lib/nutrition/totals";
 
 import { type DrinkCardData } from "@/lib/intake/hydration";
+import type { CardData } from "./card-data";
+import type { Locale } from "@/i18n/locales";
 
 type Snapshot = {
   user_id: string;
@@ -21,15 +23,40 @@ type Snapshot = {
   fingerprint: string;
   items: { item: CurrentItem; nutrition: (CurrentItem & { post_item_id: string }) | null }[];
 };
-let fontData: Promise<[Buffer, Buffer, Buffer, Buffer]> | undefined;
-function fonts() {
+type CardFonts = { manrope: [Buffer, Buffer, Buffer, Buffer]; japanese: Buffer };
+let fontData: Promise<CardFonts> | undefined;
+function fonts(): Promise<CardFonts> {
   fontData ??= Promise.all([
     readFile(join(process.cwd(), "src/assets/fonts/Manrope-300.ttf")),
     readFile(join(process.cwd(), "src/assets/fonts/Manrope-400.ttf")),
     readFile(join(process.cwd(), "src/assets/fonts/Manrope-500.ttf")),
     readFile(join(process.cwd(), "src/assets/fonts/Manrope-600.ttf")),
-  ]);
+    readFile(join(process.cwd(), "src/assets/fonts/NotoSansJP-400.ttf")),
+  ]).then(([light, regular, medium, semibold, japanese]) => ({
+    manrope: [light, regular, medium, semibold], japanese,
+  }));
   return fontData;
+}
+
+/** One card renderer for stored meal cards and shared card pictures. Manrope
+ * covers Latin; Noto Sans JP supplies Japanese glyphs as the fallback family. */
+export async function renderCardPng({ data, locale, brand }: { data: CardData; locale: Locale; brand?: string }): Promise<ArrayBuffer> {
+  const { manrope, japanese } = await fonts();
+  const [light, regular, medium, semibold] = manrope;
+  const size = tokens.card.outputSize;
+  const response = new ImageResponse(
+    <ResultsCard t={cardTranslator(locale)} tn={nutritionTranslator(locale)} locale={locale} data={data}
+      size={size} fontFamily="Manrope, Noto Sans JP" brand={brand}
+    />,
+    { width: size, height: size, fonts: [
+      { name: "Manrope", data: light, weight: 300, style: "normal" },
+      { name: "Manrope", data: regular, weight: 400, style: "normal" },
+      { name: "Manrope", data: medium, weight: 500, style: "normal" },
+      { name: "Manrope", data: semibold, weight: 600, style: "normal" },
+      { name: "Noto Sans JP", data: japanese, weight: 400, style: "normal" },
+    ] },
+  );
+  return response.arrayBuffer();
 }
 
 // Publication is authoritative once its RPC returns. Cleanup only handles an
@@ -55,21 +82,13 @@ export async function renderResultsCard(admin: SupabaseClient, postId: string, j
   // Model-free drinks have just read this timeline after their atomic commit.
   // Reuse that record while still rendering nutrition from this fingerprinted snapshot.
   const cardData = await readStoredCardData(admin,snapshot.user_id,source,variant);
-  const [light, regular, medium, semibold] = await fonts();
   const size = tokens.card.outputSize;
   // Stored artefacts stay English until #1220; live cards use the reader's locale.
-  const response = new ImageResponse(<ResultsCard t={cardTranslator('en')} tn={nutritionTranslator('en')} locale="en" data={cardData}
-    size={size} fontFamily="Manrope"
-  />, { width: size, height: size, fonts: [
-    { name: "Manrope", data: light, weight: 300, style: "normal" },
-    { name: "Manrope", data: regular, weight: 400, style: "normal" },
-    { name: "Manrope", data: medium, weight: 500, style: "normal" },
-    { name: "Manrope", data: semibold, weight: 600, style: "normal" },
-  ] });
+  const bytes = await renderCardPng({ data: cardData, locale: "en" });
   // A fixed overwritten card.png can show stale bytes after a correction or
   // racing render. Each generation is immutable; only its DB pointer changes.
   const path = `${snapshot.user_id}/${postId}/cards/${randomUUID()}/card.png`;
-  const upload = await (await serviceWriteMediaStore(admin)).put(path, await response.arrayBuffer(), { contentType: "image/png", cacheControl: "3600", upsert: false });
+  const upload = await (await serviceWriteMediaStore(admin)).put(path, bytes, { contentType: "image/png", cacheControl: "3600", upsert: false });
   if (upload.error) throw ioError(`Card upload failed: ${upload.error.message}`, upload.error);
   const published = await admin.rpc("publish_results_card", { p_post_id: postId, p_fingerprint: snapshot.fingerprint, p_storage_path: path, p_size: size, p_job_id: jobId ?? null });
   if (published.error) {

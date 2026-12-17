@@ -28,6 +28,8 @@ export type ResultsCardProps = {
   items?: CardData["items"];
   size?: number;
   fontFamily?: string;
+  // Shared card pictures carry the app name; live cards stay unlabelled.
+  brand?: string;
   // Live slide arrows need space; stored card images keep the original layout.
   gutter?: number;
 };
@@ -36,7 +38,7 @@ export const ARROW_GUTTER = 24;
 const glyphMessage = {coffee:'glyphCoffee',water:'glyphWater',cocktail:'glyphCocktail',wine:'glyphWine',beer:'glyphBeer',tumbler:'glyphTumbler'} as const;
 
 /** The exact same flex layout renders in the browser and next/og (Satori). */
-export function ResultsCard({ locale, t, tn, data, trace, traceOnly, mext, drink, gap = "", time, calories = null, protein = null, carbs = null, fat = null, items = [], size = tokens.spacing.phone, fontFamily, gutter = 0 }: ResultsCardProps) {
+export function ResultsCard({ locale, t, tn, data, trace, traceOnly, mext, drink, gap = "", time, calories = null, protein = null, carbs = null, fat = null, items = [], size = tokens.spacing.phone, fontFamily, brand, gutter = 0 }: ResultsCardProps) {
   const card: CardData = data ?? {
     kind: drink ? 'drink' : 'meal', amountMl: drink?.ml, caffeineMg: drink?.caffeineMg, ...(drink?.caffeineUnknown?{caffeineUnknown:true as const}:{}),
     drinkLine: drink ? `${drink.label}${drink.caffeineUnknown?` · ${t('caffeineUnavailable')}`:drink.caffeineMg ? ` · ${t('caffeineDetail',{amount:formatNutrition(drink.caffeineMg,tn,locale)})} · ${formatCalories(calories,tn,locale)} kcal` : ''}` : undefined,
@@ -63,7 +65,7 @@ export function ResultsCard({ locale, t, tn, data, trace, traceOnly, mext, drink
     </div>;
   };
   return <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: size, height: size, padding: tokens.spacing['card-padding'] * scale, ...(gutter ? { paddingLeft: tokens.spacing['card-padding'] * scale + gutter, paddingRight: tokens.spacing['card-padding'] * scale + gutter } : {}), boxSizing: 'border-box', background: tokens.colors.card, color: tokens.colors.text, fontFamily }}>
-    <div style={{ display: 'flex', ...text('meta'), color: tokens.colors.muted, letterSpacing: tokens.card.labelTracking * scale, textTransform: 'uppercase' }}>{isDrink ? t('drank') : t('consumed')}{time ? ` · ${time}` : ''}</div>
+    <div style={{ display: 'flex', ...text('meta'), color: tokens.colors.muted, letterSpacing: tokens.card.labelTracking * scale, textTransform: 'uppercase' }}>{isDrink ? t('drank') : t('consumed')}{time ? ` · ${time}` : ''}{brand ? <span style={{ marginLeft: 'auto', color: tokens.colors.faint }}>{brand}</span> : null}</div>
     {isDrink?<div style={{display:'flex',alignItems:'center',gap:12*scale}}>
       <div style={{display:'flex',flexWrap:'wrap',maxWidth:150*scale}}>{Array.from({length:cups},(_,index)=><DrinkPicture key={index} glyph={glyph} label={t(glyphMessage[glyph])} size={tokens.typography['display-card'].size*scale}/>)}</div>
       <div style={{display:'flex',flex:1,flexDirection:'column',gap:6*scale}}>

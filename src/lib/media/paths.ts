@@ -14,3 +14,18 @@ export function isOwnedGeneratedCardPath(path: unknown, userId: string, postId: 
   return typeof path === "string" && path.startsWith(prefix)
     && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/card\.png$/.test(path.slice(prefix.length));
 }
+
+/** Share-card pictures are derived, immutable per meal/language/fingerprint. */
+export function shareCardImageDirectory(userId: string, postId: string): string {
+  return `${userId}/${postId}/cards/share`;
+}
+
+export function shareCardImagePath(userId: string, postId: string, locale: string, fingerprint: string): string {
+  return `${shareCardImageDirectory(userId, postId)}/${locale}/${fingerprint}/card.png`;
+}
+
+export function isOwnedShareCardImagePath(path: unknown, userId: string, postId: string): path is string {
+  const prefix = `${shareCardImageDirectory(userId, postId)}/`;
+  return typeof path === "string" && path.startsWith(prefix)
+    && /^(?:en|ja)\/[a-f0-9]{32}\/card\.png$/.test(path.slice(prefix.length));
+}
