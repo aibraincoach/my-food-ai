@@ -3,12 +3,13 @@ import UndoToast from '@/components/UndoToast';
 import {ActionButton} from '@/components/ui/ActionButton';
 
 import Link from 'next/link';
-import {createContext, useRef, useState, type ReactNode} from 'react';
+import {createContext, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode} from 'react';
 import {useTranslations} from 'next-intl';
 import {Icon} from '@/components/ui/Icon';
 import {Sheet} from '@/components/ui/Sheet';
 import {abortSignals} from '@/lib/cancellation';
 import {withSharedReturn} from '@/lib/auth/shared-return';
+import {commentCountDelta, resetCommentCountDelta, subscribeCommentCount} from '@/lib/social/comment-count';
 
 type Props = {
   postId: string;
@@ -31,6 +32,11 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
   const [busy, setBusy] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   const inflight = useRef(false);
+  const subscribeComments = useCallback((listener: () => void) => subscribeCommentCount(postId, listener), [postId]);
+  const commentDelta = useSyncExternalStore(subscribeComments, () => commentCountDelta(postId), () => 0);
+  const commentCount = Math.max(0, comments + commentDelta);
+  // A new server count already includes the comments made in this browser.
+  useEffect(() => { resetCommentCountDelta(postId); }, [comments, postId]);
 
   function join() {
     if (onJoin) onJoin();
@@ -71,8 +77,8 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
 
   const countWidth = String(current.count + Number(!current.liked)).length;
   const returnTo='/social/'+postId;
-  const countLabel=t('commentCount',{count:comments});
-  const count=<><Icon name="comment" size={21}/><span>{comments}</span></>;
+  const countLabel=t('commentCount',{count:commentCount});
+  const count=<><Icon name="comment" size={21}/><span>{commentCount}</span></>;
   const controlClass="flex min-h-11 items-center gap-1.5";
   return <>
     {media&&<PhotoLikeContext.Provider value={owner?null:()=>void like(true)}>{media}</PhotoLikeContext.Provider>}

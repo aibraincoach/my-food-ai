@@ -1,11 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import {useRouter} from 'next/navigation';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {useTranslations} from 'next-intl';
 import {Sheet} from '@/components/ui/Sheet';
 import {abortSignals} from '@/lib/cancellation';
+import {adjustCommentCount} from '@/lib/social/comment-count';
 import Avatar from '@/components/Avatar';
 import {Icon} from '@/components/ui/Icon';
 import {LocalTime} from '@/components/LocalTime';
@@ -16,7 +16,6 @@ type ReplyPage = {replies: Reply[]; next: string | null};
 
 export default function MealReplies({postId, signedIn}: {postId: string; signedIn: boolean}) {
   const t = useTranslations('discover');
-  const router = useRouter();
   const {handle:viewerHandle}=useProfileIdentity();
   const [page,setPage] = useState<ReplyPage>({replies:[],next:null});
   const [body,setBody] = useState('');
@@ -78,7 +77,7 @@ export default function MealReplies({postId, signedIn}: {postId: string; signedI
       if(typeof id!=='string')throw Error();
       setPage(old=>({...old,replies:[...old.replies,{id,handle:viewerHandle,body:text,created_at:new Date().toISOString(),can_delete:true}]}));
       setBody('');
-      router.refresh();
+      adjustCommentCount(postId,1);
     } catch {
       setSendError(true);
     } finally {
@@ -99,7 +98,7 @@ export default function MealReplies({postId, signedIn}: {postId: string; signedI
       setPage(old=>({...old,replies:old.replies.filter(reply=>reply.id!==selected.id)}));
       setSelected(null);
       setRemoved(true);
-      router.refresh();
+      adjustCommentCount(postId,-1);
     } catch {
       setDeleteError(true);
     } finally {

@@ -22,6 +22,9 @@ function fixture(locale,onJoin,{signedIn=false,likes=2,owner=false,commentsHref,
     'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'Fragment'},
     react:{
       createContext:()=>({Provider:'like-provider'}),
+      useCallback:fn=>fn,
+      useSyncExternalStore:(_subscribe,getSnapshot)=>getSnapshot(),
+      useEffect(){},
       useRef(current){const i=index++;return states[i]??={current};},
       useState(initial){
         const i=index++;
@@ -37,6 +40,7 @@ function fixture(locale,onJoin,{signedIn=false,likes=2,owner=false,commentsHref,
     '@/components/ui/Sheet':{Sheet:'sheet'},
     '@/lib/cancellation':{abortSignals:{timeout:()=>undefined}},
     '@/lib/auth/shared-return':{withSharedReturn},
+    '@/lib/social/comment-count':{commentCountDelta:()=>0,resetCommentCountDelta:()=>{},subscribeCommentCount:()=>()=>{}},
   };
   vm.runInNewContext(source,{exports,fetch,
     require(name){assert.ok(name in deps,name);return deps[name];}});
