@@ -21,7 +21,8 @@ test('a pending photo loads for its poster through the owner route and is refuse
   const ownerCookie = await signInAsTestUser(2), otherCookie = await signInAsTestUser(1);
   const post = randomUUID(), media = randomUUID(), secret = randomUUID().replaceAll('-', '').slice(0, 32);
   const storagePath = `${owner.id}/${post}/0.jpg`;
-  const bytes = await sharp({create: {width: 16, height: 16, channels: 3, background: {r: 200, g: 100, b: 50}}}).webp().toBuffer();
+  // The owner route's source reader expects the stored original to be a JPEG.
+  const bytes = await sharp({create: {width: 16, height: 16, channels: 3, background: {r: 200, g: 100, b: 50}}}).jpeg().toBuffer();
   let uploaded = false, inserted = false;
   try {
     checked(await admin.storage.from('media').upload(storagePath, bytes, {contentType: 'image/jpeg'}));
