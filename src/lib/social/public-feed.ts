@@ -31,23 +31,53 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
 /** The signed-out front page shows the same public meals to every visitor, so one
  * database read per language serves them all inside the window (RT, #1488: reads
  * hold at a million users). Only successful reads are cached; a failure is never
- * served to the next visitor. The client-side cursor pages stay per-visitor. */
+ * stored as a page. #1840: the last good page is kept for a short while, so a
+ * failed refresh serves it instead of failing everyone who arrived at that
+ * moment; with no last good page the waiting visitors share one more read. The
+ * client-side cursor pages stay per-visitor. */
 export const PUBLIC_FIRST_PAGE_SHARE_WINDOW_MS=60_000;
+export const PUBLIC_FIRST_PAGE_STALE_MS=10*60_000;
 const sharedFirstPage=new Map<string,{expires:number;value:PublicFeedPage}>();
+const lastGoodFirstPage=new Map<string,{at:number;value:PublicFeedPage}>();
 const inflightFirstPage=new Map<string,Promise<PublicFeedPage>>();
 export async function readSharedFirstPage(db:SupabaseClient,locale:string):Promise<PublicFeedPage>{
+ const now=Date.now();
  const cached=sharedFirstPage.get(locale);
- if(cached&&cached.expires>Date.now())return cached.value;
+ if(cached&&cached.expires>now)return cached.value;
  // Visitors arriving while the window's read is in flight share that one read;
- // a rejected read is never cached, so the next visitor reads fresh.
+ // a rejected read is never stored, so the next visitor reads fresh.
  const running=inflightFirstPage.get(locale);
  if(running)return running;
- const read=readPublicFeed(db,null).then(value=>{
-  sharedFirstPage.set(locale,{expires:Date.now()+PUBLIC_FIRST_PAGE_SHARE_WINDOW_MS,value});
-  return value;
- }).finally(()=>{inflightFirstPage.delete(locale);});
+ const read=refreshFirstPage(db,locale).finally(()=>{inflightFirstPage.delete(locale);});
  inflightFirstPage.set(locale,read);
  return read;
+}
+async function refreshFirstPage(db:SupabaseClient,locale:string):Promise<PublicFeedPage>{
+ const keep=(value:PublicFeedPage)=>{
+  const at=Date.now();
+  sharedFirstPage.set(locale,{expires:at+PUBLIC_FIRST_PAGE_SHARE_WINDOW_MS,value});
+  lastGoodFirstPage.set(locale,{at,value});
+  return value;
+ };
+ try{
+  return keep(await readPublicFeed(db,null));
+ }catch{
+  console.error('[public-first-page] refresh failed locale='+locale);
+ }
+ const last=lastGoodFirstPage.get(locale);
+ const age=last?Date.now()-last.at:Infinity;
+ if(last&&age<PUBLIC_FIRST_PAGE_STALE_MS){
+  console.error('[public-first-page] serving stale page locale='+locale+' age_ms='+age);
+  return last.value;
+ }
+ // No usable last good page (a fresh server, or one older than the stale limit):
+ // the visitors already waiting share one more read.
+ try{
+  return keep(await readPublicFeed(db,null));
+ }catch(error){
+  console.error('[public-first-page] retry failed locale='+locale);
+  throw error;
+ }
 }
 export type FollowSuggestion={handle:string;avatar_url:string|null;photo:SharedCard['photos'][number];last_eaten_at:string|null};
 export async function readFollowSuggestions(db:SupabaseClient,shareCode:string|null=null):Promise<FollowSuggestion[]>{
