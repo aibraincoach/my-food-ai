@@ -9,9 +9,12 @@ const requests=[];const admin=createClient(endpoint,process.env.SUPABASE_SECRET_
 const question={short:'Clarification needed',question:'Did you eat the fries?',options:['burger','fries','wings']};const current={postId:burger,userId:owner,eatenAt:'2026-12-02T12:08:00Z',namedFoods:['burger']};
 test('actual local PostgREST: known sitting, unknown, outside-window, other owner, no-food and prior-question preservation',async()=>{
  try{
-  sql(`insert into auth.users(id,email)values('${owner}','sitting1223-owner.invalid'),('${other}','sitting1223-other.invalid');insert into profiles(id,handle)values('${owner}','sitting1223_owner'),('${other}','sitting1223_other');insert into posts(id,user_id,caption,eaten_at,status)values('${fries}','${owner}','Lunch','2026-12-02T12:00Z','ready'),('${wings}','${owner}','Chicken wings','2026-12-02T12:05Z','ready'),('${burger}','${owner}','Burger','2026-12-02T12:08Z','processing');insert into post_items(post_id,name,portion_grams,source)values('${fries}','French fries',100,'user');`);
+  sql(`insert into auth.users(id,email)values('${owner}','sitting1223-owner.invalid'),('${other}','sitting1223-other.invalid');insert into profiles(id,handle)values('${owner}','sitting1223_owner'),('${other}','sitting1223_other');insert into posts(id,user_id,caption,eaten_at,status)values('${fries}','${owner}','Lunch','2026-12-02T12:00Z','ready'),('${wings}','${owner}','Chicken wings','2026-12-02T12:05Z','ready'),('${burger}','${owner}','Burger','2026-12-02T12:08Z','processing');insert into post_items(post_id,name,portion_grams,source)values('${fries}','Fries',100,'user'),('${wings}','Wings',120,'user');`);
   assert.equal(await filterQuestionFromSitting(admin,current,question),null);
   const ownQuery=requests.find(u=>u.pathname.endsWith('/posts'));assert.equal(ownQuery.searchParams.get('user_id'),'eq.'+owner);assert.equal(ownQuery.searchParams.get('deleted_at'),'is.null');
+  sql(`update post_items set name='French fries' where post_id='${fries}';`);
+  assert.deepEqual(await filterQuestionFromSitting(admin,current,question),question);
+  sql(`update post_items set name='Fries' where post_id='${fries}';`);
   const unknown={...question,options:['burger','milkshake']};assert.deepEqual(await filterQuestionFromSitting(admin,current,unknown),unknown);
   sql(`update posts set eaten_at='2026-12-02T10:00Z'where id in('${fries}','${wings}');`);assert.deepEqual(await filterQuestionFromSitting(admin,current,question),question);
   sql(`update posts set user_id='${other}',eaten_at='2026-12-02T12:00Z'where id='${fries}';`);assert.deepEqual(await filterQuestionFromSitting(admin,current,question),question);
