@@ -8,13 +8,18 @@ export const NOT_FOOD_DETAIL = 'The model did not treat this as a food.';
 const DISCARD_ANSWERS = new Set(['Nothing to log', 'Just water']);
 
 /** After the person answers a "No food found" question on a typed entry and the
- * model still finds no food, the typed words are saved as one item with no
+ * model still finds no food, or answers a typed entry and the model returns no
+ * items and no question at all, the typed words are saved as one item with no
  * nutrition (the existing model-not-food line) instead of holding the meal on a
- * second question. Returns null when the existing behaviour must run: not a
- * no-food answer, the meal already has items, no typed words, or a built-in
- * action answer ('Nothing to log', 'Just water'). */
-export function keptNotFoodRow(needsInput: NeedsInput | null, typed: string | null | undefined, existingRows: number) {
-  if (!needsInput || needsInput.short !== 'No food found' || existingRows > 0) return null;
+ * second question or leaving it empty. Photo entries are untouched. Returns null
+ * when the existing behaviour must run: the meal already has items, the entry
+ * has a photo, there are no typed words, or the answer is a built-in action
+ * ('Nothing to log', 'Just water'). */
+export function keptNotFoodRow(needsInput: NeedsInput | null, typed: string | null | undefined, existingRows: number, typedEntry = false) {
+  if (existingRows > 0) return null;
+  const repeated = needsInput?.short === 'No food found';
+  const emptyAnswer = needsInput === null && typedEntry;
+  if (!repeated && !emptyAnswer) return null;
   const words = (typed ?? '').trim();
   if (!words || DISCARD_ANSWERS.has(words)) return null;
   const name = [...words].slice(0, 160).join('');

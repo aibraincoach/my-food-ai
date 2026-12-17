@@ -98,10 +98,12 @@ const correct:JobHandler=async(admin,job)=>{
  // #1827: a typed entry the model still calls not food after the person's answer
  // is saved with their words and no nutrition, never held on a second question.
  let kept=null;
- if(result.needs_input?.short==='No food found'&&rows.length===0){
+ if(items.length===0&&rows.length===0&&(result.needs_input===null||result.needs_input.short==='No food found')){
   const {data:captionRow,error:captionError,status:captionStatus}=await admin.from('posts').select('caption').eq('id',job.post_id).maybeSingle();
   if(captionError)throw ioError('Meal caption could not be read.',captionError,captionStatus);
-  kept=keptNotFoodRow(result.needs_input,(captionRow?.caption??'').trim()||latest?.body,rows.length);
+  const {count:photoCount,error:photoError,status:photoStatus}=await admin.from('post_media').select('id',{count:'exact',head:true}).eq('post_id',job.post_id).eq('kind','photo');
+  if(photoError)throw ioError('Meal photos could not be read.',photoError,photoStatus);
+  kept=keptNotFoodRow(result.needs_input,(captionRow?.caption??'').trim()||latest?.body,rows.length,(photoCount??0)===0);
  }
  if(kept){rows.push(kept as (typeof rows)[number]);result.needs_input=null;}
  const totals=sumNutrition(rows.map(row=>({...row.nutrition,name:row.name})));
