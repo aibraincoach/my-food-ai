@@ -20,12 +20,17 @@ test('actual owner rename redirects old people URL and preserves UID follows req
   const unchanged=await req({handle:'new_'+tag});assert.equal(unchanged.status,409);assert.equal((await unchanged.json()).message_code,'handleUnchanged');
   for(const [tail, headers] of [['',{}],['',{cookie}],['/followers',{cookie}],['/following',{cookie}]]){
    const old=await fetch(app+'/people/'+handles[0]+tail+'?from=share',{headers,redirect:'manual'});
-   assert.equal(old.status,307);assert.equal(new URL(old.headers.get('location')).pathname,'/people/new_'+tag+tail);assert.equal(new URL(old.headers.get('location')).search,'?from=share');assert.equal(old.headers.get('cache-control'),'private, no-store');
+   assert.equal(old.status,307);assert.equal(new URL(old.headers.get('location'),app).pathname,'/people/new_'+tag+tail);assert.equal(new URL(old.headers.get('location'),app).search,'?from=share');assert.equal(old.headers.get('cache-control'),'private, no-store');
   }
+  const host='noexcusesfoodapp.tech';
+  const exposed=await fetch(app+'/people/'+handles[0]+'?from=share',{headers:{Host:host,'X-Forwarded-Proto':'https'},redirect:'manual'});
+  assert.equal(exposed.status,307);
+  assert.equal(exposed.headers.get('location'),'/people/new_'+tag+'?from=share');
+  assert.equal(exposed.headers.get('cache-control'),'private, no-store');
   const token='A'.repeat(22),tagged=await fetch(app+'/people/'+handles[0]+'?s='+token,{redirect:'manual'});
   assert.equal(tagged.status,307);assert.match(tagged.headers.get('set-cookie'),/__Host-mfa-share=/);
-  const landed=await fetch(tagged.headers.get('location'),{redirect:'manual'});
-  assert.equal(new URL(landed.headers.get('location')).pathname,'/people/new_'+tag);
+  const landed=await fetch(new URL(tagged.headers.get('location'),app),{redirect:'manual'});
+  assert.equal(new URL(landed.headers.get('location'),app).pathname,'/people/new_'+tag);
   assert.deepEqual(checked(await db.rpc('social_person',{p_handle:handles[0]})),[]);
   assert.equal(checked(await db.rpc('social_person',{p_handle:'new_'+tag}))[0].handle,'new_'+tag);
   const follows=checked(await admin.from('follows').select('follower_id,followee_id,status').eq('followee_id',users[0].id));assert.equal(follows.length,2);assert.deepEqual(follows.map(x=>x.status).sort(),['accepted','pending']);

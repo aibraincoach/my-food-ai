@@ -175,11 +175,9 @@ export async function middleware(request: NextRequest) {
           const previous=await supabase.rpc('resolve_previous_handle',{p_handle:handle}).abortSignal(personBudget.signal);
           if(previous.error)throw Error('Previous handle could not be read');
           if(typeof previous.data!=='string'||!previous.data)return await personFailure(404);
-          const current=request.nextUrl.clone();
-          current.pathname='/people/'+encodeURIComponent(previous.data)+(list?'/'+list:'');
-          const response=NextResponse.redirect(current,307);
-          response.headers.set('Cache-Control','private, no-store');
-          return session.apply(response);
+          // A relative target keeps browser cookies on the request's public host.
+          const location='/people/'+encodeURIComponent(previous.data)+(list?'/'+list:'')+request.nextUrl.search;
+          return session.apply(new NextResponse(null,{status:307,headers:{Location:location,'Cache-Control':'private, no-store'}}));
         }
         session.response.headers.set('Cache-Control','private, no-store');
       }catch{
