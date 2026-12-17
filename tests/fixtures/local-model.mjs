@@ -38,14 +38,14 @@ if(name==='mext_reference'){
  // #1827: a typed entry the model calls not food, and the correction answer that still finds no food.
 if(mode==='nonfood-typed'){
  if(name==='identify'&&/ozempic|multivitamin/i.test(JSON.stringify(body))){
-  const response=structuredClone(fixture),meal={items:[],needs_input:{question:'No food found in what you typed. What did you eat?',short:'No food found',options:[]},summary:'No food found.',nutrition_label:false};
+  const response=structuredClone(fixture),meal={items:[],needs_input:{question:'No food found in this photo. What did you eat?',short:'No food found',options:[]},summary:'No food found.',nutrition_label:false};
   for(const output of response.output)for(const text of output.content??[])if(text.type==='output_text')text.text=JSON.stringify(meal);
   return send(200,response);
  }
  if(name==='correct'){
   const data=JSON.parse(body.input[0].content[0].text),answer=(data.pending_messages??[]).at(-1)?.body??'';
   const response=structuredClone(fixture);
-  const payload=/^multivitamin$/i.test(answer.trim())?{items:[],reply:'No food was found.',needs_input:null}:{items:[],reply:'No food was found.',needs_input:{question:'No food found in what you typed. What did you eat?',short:'No food found',options:[]}};
+  const payload=/^multivitamin$/i.test(answer.trim())?{items:[],reply:'No food was found.',needs_input:null}:{items:[],reply:'No food was found.',needs_input:{question:'No food found in this photo. What did you eat?',short:'No food found',options:[]}};
   for(const output of response.output)for(const text of output.content??[])if(text.type==='output_text')text.text=JSON.stringify(payload);
   return send(200,response);
  }
