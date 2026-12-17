@@ -1,0 +1,16 @@
+{
+ "cases": [
+  {
+   "locale": "en",
+   "item": "Cooked rice",
+   "bytes": 62994,
+   "sha256": "a2eabc1f995bf6eb0dfb167412f38c96c6bcae6307d3a90c80ead95dbaa25b19"
+  },
+  {
+   "locale": "ja",
+   "item": "ご飯",
+   "bytes": 63905,
+   "sha256": "7ede15917c60e951179d208a3d8d6d08c2377e0f5e9c1915ed6ca08f50bccc29"
+  }
+ ]
+}

@@ -9,5 +9,5 @@ const paths:Record<DrinkGlyph,string[]>={
  tumbler:['M5 3h14l-2 20H7Z','M6 10h12']
 };
 export function DrinkPicture({glyph,size,label}:{glyph:DrinkGlyph;size:number;label:string}){
- return <svg width={size} height={size} viewBox="0 0 24 26" fill="none" stroke={tokens.colors.text} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-label={label}><title>{label}</title>{paths[glyph].map((d,index)=><path key={index} d={d}/>)}</svg>;
+ return <svg width={size} height={size} viewBox="0 0 24 26" fill="none" stroke={tokens.colors.text} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-label={label}>{paths[glyph].map((d,index)=><path key={index} d={d}/>)}</svg>;
 }

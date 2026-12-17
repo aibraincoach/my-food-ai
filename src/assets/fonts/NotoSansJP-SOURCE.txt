@@ -1,0 +1,8 @@
+Noto Sans JP (static weight 400) for Japanese card glyph fallback.
+
+Source: https://github.com/google/fonts/tree/main/ofl/notosansjp
+Downloaded NotoSansJP[wght].ttf from that directory (Google Fonts, commit fetched 2026-12-16),
+instantiated at wght=400 with fonttools varLib.instancer, then subset with pyftsubset to
+JIS X 0208 characters plus ASCII, Latin-1, general punctuation, kana, halfwidth kana and
+fullwidth forms (layout features removed, no hinting). Licence: SIL Open Font License 1.1,
+see NotoSansJP-OFL.txt in this directory.

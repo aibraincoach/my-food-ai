@@ -172,7 +172,8 @@
     "sourceUnrecorded": "Source not recorded for: {foods}",
     "caffeineUnavailable": "caffeine unavailable",
     "sourceRecipe": "recipe",
-    "mextAttribution": "Nutrient data from <mext>MEXT Standard Tables of Food Composition in Japan, Eighth Revised Edition, 2023 supplement</mext>. English food names from the 2015 Seventh Revised Edition and 2016 supplement. Amounts for each portion are calculated by My Food AI."
+    "mextAttribution": "Nutrient data from <mext>MEXT Standard Tables of Food Composition in Japan, Eighth Revised Edition, 2023 supplement</mext>. English food names from the 2015 Seventh Revised Edition and 2016 supplement. Amounts for each portion are calculated by My Food AI.",
+    "moreItems": "+ {count} more"
   },
   "metadata": {
     "description": "Record what you eat using a photo, words, or your voice. Review your nutrition without targets or judgment."
@@ -726,7 +727,12 @@
       "makePublicTitle": "Make this meal public?",
       "makePublic": "Make public",
       "profileShareTitle": "{name} @{handle}",
-      "profileShareTitleNoName": "@{handle}"
+      "profileShareTitleNoName": "@{handle}",
+      "shareCardAsPicture": "Share card as picture",
+      "makingPicture": "Making the picture…",
+      "pictureFailed": "The picture could not be made. Try again.",
+      "tryAgain": "Try again",
+      "pictureSaved": "Picture saved"
     }
   },
   "postMenu": {

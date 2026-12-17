@@ -32,6 +32,7 @@ import ItemEditSheet from "@/components/ItemEditSheet";
 import NutritionSummary from "@/components/NutritionSummary";
 import NutritionTable from "@/components/NutritionTable";
 import PostActions from "@/components/PostActions";
+import ShareCardPicture from "@/components/ShareCardPicture";
 import PhotoRemoval from '@/components/PhotoRemoval';
 import PostCaption from "@/components/PostCaption";
 import {usePostHandle} from "@/components/PostHandle";
@@ -71,7 +72,8 @@ function Mask({ url, photo, color, frame, fallback }: {
     : <div className="pointer-events-none absolute rounded-field" style={{ ...fallback, border: `${tokens.detail.outlineWidth}px solid ${color}` }} />;
 }
 
-export default function OutlineOverlay({ desktopModal=false, desktopHeader, desktopThread, engagement, slides=[], initialized, readOnly:givenReadOnly = false, postId, caption, eatenAt, status, photo, items:coreItems, modelCommentId=null, fingerprint=null, saved=false, handle:providedHandle, cardData:coreCardData, initialDrink:givenInitialDrink, children }: {
+export default function OutlineOverlay({ desktopModal=false, desktopHeader, desktopThread, engagement, slides=[], initialized, readOnly:givenReadOnly = false, postId, caption, eatenAt, status, photo, items:coreItems, modelCommentId=null, fingerprint=null, saved=false, handle:providedHandle, cardData:coreCardData, initialDrink:givenInitialDrink, owner=false, children }: {
+  owner?:boolean;
   desktopModal?:boolean; desktopHeader?:ReactNode; desktopThread?:ReactNode; engagement?:ReactNode; slides?:import('@/lib/posts/items').DetailSlide[];
   cardData?: CardData; initialDrink?: DrinkCardData|null;
   initialized: boolean; readOnly?: boolean; postId: string; caption: string; eatenAt: string; status: string; photo: DetailPhoto | null; items: DetailItem[]; modelCommentId?:string|null; fingerprint?:string|null; saved?:boolean; handle?:string; children?:ReactNode;
@@ -156,6 +158,10 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
   const displayCard = drink ? { ...cardDataFromRow({ items, eatenAt, drink },locale,{t:tc,tn}), footer: cardData?.wording?localizeCardData(cardData,locale,{t:tc,tn}).footer:cardData?.footer }
     : cardData?.wording?localizeCardData(cardData,locale,{t:tc,tn}):cardDataFromRow({ items, eatenAt },locale,{t:tc,tn});
   const showNutrition = initialized && (items.length > 0 || status === "ready");
+  const shareCardKey = JSON.stringify([eatenAt, fingerprint, items.map(item => [item.id, item.name, item.portion_grams, item.portion_text, item.calories, item.protein_g, item.carbs_g, item.fat_g]), drink ?? null]);
+  const shareCard = owner && status === 'ready' && showNutrition
+    ? <ShareCardPicture postId={postId} owner={owner} mealKey={shareCardKey} />
+    : null;
   const Container=desktopModal?"div":Fragment;
   return <Container {...(desktopModal?{className:"desktop-post-content",style:desktopPhotoVars(activePhoto)}:{})}>
     <div ref={ref} data-failed-photo-placeholder={status === "failed" && !photo && !showNutrition ? true : undefined} className="relative w-full overflow-hidden bg-card" style={{ ...(wholePhoto&&activePhoto?photoBoxStyle(activePhoto):{height}), touchAction: drawing ? "none" : "auto" }}
@@ -186,8 +192,10 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
       {!readOnly&&status==='ready'&&selectedSlide?.kind==='photo'&&selectedSlide.id&&<div className="absolute bottom-3 left-3 z-20" onClick={event=>event.stopPropagation()}><PhotoRemoval postId={postId} mediaId={selectedSlide.id} notEaten={Boolean(selectedSlide.not_eaten)} foodCount={remainingSlides.filter(entry=>entry.kind==='photo'&&!entry.not_eaten).length} className="min-h-tap rounded-field bg-surface px-3 text-detail text-text" onRemoved={()=>{setWaiting(true);setOutlines(false);}}/></div>}
       {visibleSlides.length>1&&<><button type="button" aria-label={t('previousSlide')} disabled={selectedIndex===0} onClick={event=>{event.stopPropagation();setSlide(Math.max(0,selectedIndex-1));}} className="absolute left-3 top-1/2 size-9 rounded-circle bg-white/90 text-[24px] text-text disabled:invisible">‹</button><button type="button" aria-label={t('nextSlide')} disabled={selectedIndex>=visibleSlides.length-1} onClick={event=>{event.stopPropagation();setSlide(Math.min(Math.max(0,visibleSlides.length-1),selectedIndex+1));}} className="absolute right-3 top-1/2 size-9 rounded-circle bg-white/90 text-[24px] text-text disabled:invisible">›</button><span className="absolute right-3 top-3 rounded-pill bg-overlay px-2 py-1 text-meta text-white">{t('slideCount',{current:formatNumber(locale,selectedIndex+1,{useGrouping:false}),total:formatNumber(locale,Math.max(1,visibleSlides.length),{useGrouping:false})})}</span></>}
     </div>
+    {!desktopModal&&shareCard&&<div className="px-screen-x py-[14px]">{shareCard}</div>}
     <Container {...(desktopModal?{className:"desktop-post-record"}:{})}>
     {desktopModal&&desktopHeader}
+    {desktopModal&&shareCard&&<div className="px-inset pt-3"><div className="w-[260px] max-w-full">{shareCard}</div></div>}
     {engagement}
     <Container {...(desktopModal?{className:"desktop-post-scroll"}:{})}>
     <Container {...(desktopModal?{className:"desktop-post-actions"}:{})}><PostActions detail status={status} postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} drink={readOnly} saved={saved}/></Container>
