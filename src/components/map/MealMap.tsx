@@ -134,10 +134,11 @@ export default function MealMap({
           id: `${source}-${layer.id}`,
           ...(source === 'detail' ? {minzoom: Math.max(Number((layer as {minzoom?: number}).minzoom ?? 0), DETAIL_MIN_ZOOM)} : {}),
         }));
+        const origin = window.location.origin;
         const style = {
           version: 8,
-          glyphs: MAP_GLYPHS_URL,
-          sprite: MAP_SPRITE_URL,
+          glyphs: `${origin}${MAP_GLYPHS_URL}`,
+          sprite: `${origin}${MAP_SPRITE_URL}`,
           sources: {
             world: {type: 'vector', url: `pmtiles://${MAP_BASEMAP_WORLD_URL}`},
             detail: {type: 'vector', url: `pmtiles://${MAP_BASEMAP_DETAIL_URL}`},
