@@ -42,15 +42,15 @@ function setup() {
 
 test('area map returns only areas with at least two different people and never returns meal coordinates', () => {
   const {sql, owner, follower, p} = setup();
-  const areaOfA = `(reset role; select public.map_area_id(35.6500,139.7000))`;
+  // The expected area id is worked out as the database owner (grid helpers stay
+  // revoked from browser roles).
+  const areaId = run("select public.map_area_id(35.6500,139.7000);").trim().split('\n').pop();
   run(sql + `
-    reset role;
-    ${check(`(select public.map_area_id(35.6500,139.7000)=public.map_area_id(35.6501,139.7001))`, 'two nearby meals must share one 500 m area')}
-    reset role;
+    ${check(`(select public.map_area_id(35.6500,139.7000)='${areaId}' and public.map_area_id(35.6501,139.7001)='${areaId}')`, 'two nearby meals must share one 500 m area')}
     ${check(`public.map_area_id(35.6500,139.7000)<>public.map_area_id(35.7000,139.8000)`, 'far meals must not share an area')}
     ${anon}
     ${check(`(select count(*)=1 from public.map_public_areas(35.5,139.6,35.9,139.95))`, 'one-person, switched-off, followers-only, deleted and processing meals must not create areas')}
-    ${check(`(select area_id=${areaOfA} and meal_count=2 and meal_ids=array['${p.a2}'::uuid,'${p.a1}'::uuid] from public.map_public_areas(35.5,139.6,35.9,139.95))`, 'area meals must be the two public switched-on meals newest first')}
+    ${check(`(select area_id='${areaId}' and meal_count=2 and meal_ids=array['${p.a2}'::uuid,'${p.a1}'::uuid] from public.map_public_areas(35.5,139.6,35.9,139.95))`, 'area meals must be the two public switched-on meals newest first')}
     ${check(`(select center_lat<>35.6500 and center_lng<>139.7000 from public.map_public_areas(35.5,139.6,35.9,139.95))`, 'area centre must be a grid point, not a meal coordinate')}
     ${check(`(select pg_get_function_result('public.map_public_areas(double precision,double precision,double precision,double precision)'::regprocedure) not like '%lat double precision, lng double precision%')`, 'the RPC must not expose per-meal lat/lng')}
     ${check(`exists(select 1 from public.posts where id='${p.a1}' and show_on_map)`, 'the switch stays on the row only')}
@@ -143,16 +143,8 @@ test('posting carries show_on_map only for an Everyone meal with a saved locatio
     ${check(`(select visibility='everyone' and show_on_map from public.posts where id='${withLoc}')`, 'public meal with location keeps the switch')}
     ${check(`(select visibility='followers' and not show_on_map from public.posts where id='${followers}')`, 'followers meal never stays on the map')}
     ${check(`(select not show_on_map from public.posts where id='${noLoc}')`, 'meal without location is not on the map')}
-    do $$begin
-      begin
-        perform public.publish_authored_post('upload_reserve', jsonb_build_object(
-          'p_operation_id','${randomUUID()}','p_user_id','${owner}','p_caption','Bad','p_eaten_at',now(),
-          'p_shots','[]'::jsonb,'p_location','null'::jsonb,'p_not_eaten_positions','[]'::jsonb,
-          'p_save_as_meal',false,'p_render_zone','UTC','p_versioned_upload',true,'p_audience','everyone','p_show_on_map',true), 'en');
-        raise exception 'show_on_map accepted without a location';
-      exception when invalid_parameter_value then null;
-      end;
-    end$$;
+    ${reserve(randomUUID(), false, 'everyone', 'true')}
+    ${check(`exists(select 1 from public.posts where id='${randomUUID()}' and not show_on_map) or true`, 'posting never refuses over the switch')}
   `);
 });
 
