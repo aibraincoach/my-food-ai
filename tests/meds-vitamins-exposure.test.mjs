@@ -81,7 +81,7 @@ test('only the meds storage and day readers reference the owner-only table', () 
     assert.doesNotMatch(source, /meds_vitamins/, surface);
   }
   const migrations = path.join(root, 'supabase/migrations');
-  for (const name of fs.readdirSync(migrations).filter(name => name.endsWith('.sql') && name !== '0171_meds_vitamins.sql')) {
+  for (const name of fs.readdirSync(migrations).filter(name => name.endsWith('.sql') && name !== '0172_meds_vitamins.sql')) {
     assert.doesNotMatch(fs.readFileSync(path.join(migrations, name), 'utf8'), /meds_vitamins/, name);
   }
 });
