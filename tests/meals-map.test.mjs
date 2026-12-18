@@ -95,6 +95,7 @@ test('own map API refuses signed-out, anonymous, share-link and agent-token call
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.noLocation, 5);
+  assert.deepEqual(mapLib.parseOwnMapResponse(body), body, 'the client reader accepts the route own answer');
   assert.deepEqual(Object.keys(body.places[0].meals[0]).sort(), ['caption', 'eatenAt', 'id', 'kcal']);
   assert.ok(!('lat' in body.places[0].meals[0]) && !('lng' in body.places[0].meals[0]));
   assert.match(response.headers.get('cache-control'), /no-store/);

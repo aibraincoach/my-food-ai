@@ -128,9 +128,10 @@ export function parseOwnMapResponse(value: unknown): OwnMapData | null {
     for (const rawMeal of place.meals) {
       if (!rawMeal || typeof rawMeal !== "object" || Array.isArray(rawMeal)) return null;
       const meal = rawMeal as Record<string, unknown>;
-      if (typeof meal.id !== "string" || !uuid.test(meal.id) || typeof meal.caption !== "string" || typeof meal.eaten_at !== "string") return null;
+      const eatenAt = typeof meal.eatenAt === "string" ? meal.eatenAt : typeof meal.eaten_at === "string" ? meal.eaten_at : null;
+      if (typeof meal.id !== "string" || !uuid.test(meal.id) || typeof meal.caption !== "string" || eatenAt === null) return null;
       if (meal.kcal !== null && !isFiniteNumber(meal.kcal)) return null;
-      meals.push({ id: meal.id, caption: meal.caption, eatenAt: meal.eaten_at, kcal: meal.kcal as number | null });
+      meals.push({ id: meal.id, caption: meal.caption, eatenAt, kcal: meal.kcal as number | null });
     }
     places.push({ id: place.id, lat: place.lat as number, lng: place.lng as number, count: place.count as number, meals });
   }
