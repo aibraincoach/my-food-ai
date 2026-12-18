@@ -1,7 +1,10 @@
 'use client';
 import {useEffect, useRef, useState} from 'react';
 import {useTranslations} from 'next-intl';
+import * as maplibregl from 'maplibre-gl';
 import type {Map as MapLibreMap, StyleSpecification} from 'maplibre-gl';
+import {Protocol} from 'pmtiles';
+import {LIGHT, layers as basemapLayers} from '@protomaps/basemaps';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   clampZoom, MAP_ATTRIBUTION_URL, MAP_BASEMAP_DETAIL_URL, MAP_BASEMAP_WORLD_URL, MAP_GLYPHS_URL,
@@ -37,20 +40,10 @@ const VIEW_HEIGHT = 440;
 const DETAIL_MIN_ZOOM = 7;
 const LANG = 'en';
 
-// MapLibre GL JS and the pmtiles reader are loaded only when a map opens.
-let mapLibre: Promise<typeof import('maplibre-gl')> | null = null;
-function loadMapLibre(): Promise<typeof import('maplibre-gl')> {
-  if (!mapLibre) {
-    mapLibre = (async () => {
-      const maplibregl = await import('maplibre-gl');
-      const {Protocol} = await import('pmtiles');
-      const protocol = new Protocol();
-      maplibregl.addProtocol('pmtiles', protocol.tile);
-      return maplibregl;
-    })().catch(error => { mapLibre = null; throw error; });
-  }
-  return mapLibre;
-}
+// This module is loaded lazily by the two map screens (next/dynamic), so the
+// renderer, the pmtiles reader and the style arrive only when a map is opened.
+const protocol = new Protocol();
+maplibregl.addProtocol('pmtiles', protocol.tile);
 
 /** One map component for both maps. The basemap comes from our own two
  * PMTiles files through one same-origin byte-range address; no outside map
@@ -105,9 +98,7 @@ export default function MealMap({
     };
     (async () => {
       try {
-        const [maplibregl, basemaps] = await Promise.all([loadMapLibre(), import('@protomaps/basemaps')]);
-        if (cancelled) return;
-        const layersFor = (source: 'world' | 'detail') => basemaps.layers(source, basemaps.LIGHT, {lang: LANG}).map(layer => ({
+        const layersFor = (source: 'world' | 'detail') => basemapLayers(source, LIGHT, {lang: LANG}).map(layer => ({
           ...layer,
           id: `${source}-${layer.id}`,
           ...(source === 'detail' ? {minzoom: Math.max(Number((layer as {minzoom?: number}).minzoom ?? 0), DETAIL_MIN_ZOOM)} : {}),

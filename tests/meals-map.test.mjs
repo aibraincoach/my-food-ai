@@ -272,7 +272,7 @@ function mountComponent(path, props, {fetch: fetchImpl = async () => { throw Err
     '@/i18n/format': formats, '@/lib/cancellation': cancellation, '@/lib/nutrition/totals': nutrition,
     '@/lib/ui/use-desktop': {useDesktop: () => desktop},
     '@/lib/map/map': mapLib,
-    '@/components/map/MealMap': {default: 'MealMap'},
+    '@/components/map/MealMap': {default: 'MealMap'}, 'next/dynamic': {default: () => 'MealMap'},
     '@/components/ui/Sheet': {Sheet: 'Sheet'},
     ...modules,
   };
@@ -309,6 +309,7 @@ test('Discover opens on the list; the Map button switches to the map and back to
     if (name === 'next-intl') return englishIntl;
     if (name === 'next/link') return {default: 'link'};
     if (name === '@/components/map/DiscoverMap') return {default: 'DiscoverMap'};
+    if (name === 'next/dynamic') return {default: () => 'MealMap'};
     if (name === '@/components/ui/Sheet') return {Sheet: 'Sheet'};
     if (name === '@/components/ui/Icon') return {Icon: 'Icon'};
     if (name === '@/components/ui/ActionButton') return {ActionButton: 'ActionButton'};

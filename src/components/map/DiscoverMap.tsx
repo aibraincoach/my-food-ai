@@ -2,7 +2,8 @@
 import {useEffect, useState} from 'react';
 import Link from 'next/link';
 import {useLocale, useTranslations} from 'next-intl';
-import MealMap, {type MapMarker} from '@/components/map/MealMap';
+import dynamic from 'next/dynamic';
+import type {MapMarker} from '@/components/map/MealMap';
 import {Sheet} from '@/components/ui/Sheet';
 import {useDesktop} from '@/lib/ui/use-desktop';
 import {formatDate} from '@/i18n/format';
@@ -13,6 +14,8 @@ import {
   boundsQuery, MAP_AREA_MAX_ZOOM, MAP_DEFAULT_CENTER, MAP_DEFAULT_ZOOM,
   parseAreaMapResponse, viewportBounds, type AreaMapData, type AreaMeal, type MapBounds,
 } from '@/lib/map/map';
+
+const MealMap = dynamic(() => import('@/components/map/MealMap'), {ssr: false, loading: () => <div data-map-loading style={{height: 440}} className="flex items-center justify-center rounded-field bg-card" />});
 
 const VIEW_WIDTH = 640;
 const VIEW_HEIGHT = 440;

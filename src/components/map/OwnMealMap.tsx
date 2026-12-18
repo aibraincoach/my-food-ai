@@ -2,12 +2,15 @@
 import {useEffect, useState} from 'react';
 import Link from 'next/link';
 import {useLocale, useTranslations} from 'next-intl';
-import MealMap, {type MapMarker} from '@/components/map/MealMap';
+import dynamic from 'next/dynamic';
+import type {MapMarker} from '@/components/map/MealMap';
 import {Sheet} from '@/components/ui/Sheet';
 import {useDesktop} from '@/lib/ui/use-desktop';
 import {formatDate, formatEnergy} from '@/i18n/format';
 import type {Locale} from '@/i18n/locales';
 import {MAP_DEFAULT_CENTER, MAP_DEFAULT_ZOOM, parseOwnMapResponse, type OwnMapData, type OwnPlace} from '@/lib/map/map';
+
+const MealMap = dynamic(() => import('@/components/map/MealMap'), {ssr: false, loading: () => <div data-map-loading style={{height: 440}} className="flex items-center justify-center rounded-field bg-card" />});
 
 type State = {data: OwnMapData | null; loading: boolean; failed: boolean};
 
