@@ -440,7 +440,7 @@ grant execute on function public.owner_mcp_overview(uuid,uuid,text,timestamptz,t
 
 create function public.owner_mcp_read_table(p_actor uuid,p_token uuid,p_tool text,p_table text,p_columns text[] default null,p_filters jsonb default '{}'::jsonb,p_page integer default 1,p_limit integer default 50)returns jsonb
 language plpgsql security definer set search_path=public,pg_temp as $$
-declare allowed text[]; ord text[]; cols text[]; fkey text; val jsonb; where_sql text:=''; select_cols text; order_cols text; order_inner text; inner_sql text; rows jsonb; has_more boolean:=false; i integer; stripped text[];
+declare allowed text[]; ord text[]; cols text[]; fkey text; val jsonb; where_sql text:=''; select_cols text; order_cols text; order_inner text; inner_sql text; rows jsonb; has_more boolean:=false; stripped text[];
 begin
  perform public.owner_mcp_set_context(p_actor,p_token,p_tool);
  allowed:=public.owner_mcp_table_columns(p_table);
@@ -469,12 +469,12 @@ begin
  perform public.admin_record_open(p_actor,null,'table',null,null);
  select string_agg(format('%I',c),', ')into select_cols from unnest(cols)c;
  select string_agg(format('%I',c),', ')into order_cols from unnest(ord)c;
- select string_agg(format('%I as %I',c,'__o'||(i-1)),', ')into order_inner from unnest(ord)with ordinality as o(c,i);
+ select string_agg(format('%I as %I',c,'__o'||(idx-1)),', ')into order_inner from unnest(ord)with ordinality as o(c,idx);
  -- order columns are selected only to keep the page deterministic, then removed.
  inner_sql:=format('select %s, %s from public.%I %s order by %s limit %s offset %s',
   select_cols,order_inner,p_table,where_sql,order_cols,
   p_limit+1,(p_page-1)::bigint*p_limit);
- select array_agg('__o'||(i-1))into stripped from generate_series(1,cardinality(ord))i;
+ select array_agg('__o'||(idx-1))into stripped from generate_series(1,cardinality(ord))gs(idx);
  execute format('select coalesce(jsonb_agg(to_jsonb(page)-%L::text[] order by %s),''[]''::jsonb),count(*)>%s from (%s)page',
   stripped,
   (select string_agg(format('page.%I',c),', ')from unnest(ord)c),
