@@ -25,13 +25,13 @@ test('the area map cannot zoom past the 500 m area and the two-person rule is tw
   assert.equal(mapLib.MAP_MIN_PEOPLE_PER_AREA, 2);
   assert.equal(mapLib.clampZoom(20, mapLib.MAP_MIN_ZOOM, mapLib.MAP_AREA_MAX_ZOOM), mapLib.MAP_AREA_MAX_ZOOM);
   assert.equal(mapLib.clampZoom(0, mapLib.MAP_MIN_ZOOM, mapLib.MAP_AREA_MAX_ZOOM), mapLib.MAP_MIN_ZOOM);
-  const tiles = mapLib.visibleTiles([35.6, 139.7], 14, 640, 440);
-  assert.ok(tiles.length > 0);
-  for (const tile of tiles) {
-    const url = mapLib.tileUrl(tile.z, tile.x, tile.y);
-    assert.ok(url.startsWith('/api/map/tiles/'), 'tiles stay on our own origin: ' + url);
+  for (const url of [mapLib.MAP_BASEMAP_WORLD_URL, mapLib.MAP_BASEMAP_DETAIL_URL, mapLib.MAP_GLYPHS_URL, mapLib.MAP_SPRITE_URL]) {
+    assert.ok(url.startsWith('/'), 'map data stays on our own origin: ' + url);
     assert.ok(!/^https?:/.test(url));
   }
+  assert.equal(mapLib.MAP_ATTRIBUTION, '© OpenStreetMap contributors');
+  assert.equal(mapLib.MAP_PROTOMAPS_NAME, 'Protomaps');
+  assert.equal(mapLib.MAP_ATTRIBUTION_URL, 'https://openstreetmap.org/copyright');
 });
 
 test('bounds are validated and cells group nearby points on the same 500 m grid', () => {
@@ -156,16 +156,94 @@ test('no map source references an outside map host or offers Save this place', (
     'src/lib/map/map.ts', 'src/components/map/MealMap.tsx', 'src/components/map/OwnMealMap.tsx',
     'src/components/map/DiscoverMap.tsx', 'src/components/map/MealMapControl.tsx',
     'src/app/api/map/mine/route.ts', 'src/app/api/map/areas/route.ts',
-    'src/app/api/map/tiles/[z]/[x]/[y]/route.ts',
+    'src/app/api/map/basemap/[layer]/route.ts', 'src/lib/map/basemap.ts',
   ];
   for (const file of files) {
-    const text = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+    let text = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+    // The two credit links are anchors, never fetched.
+    if (file === 'src/lib/map/map.ts') text = text.split('https://openstreetmap.org/copyright').join('').split('https://protomaps.com').join('');
+    if (file === 'src/lib/map/basemap.ts') text = text.replace(/https:\/\/\$\{account\}(?:\.eu)?\.r2\.cloudflarestorage\.com/g, '');
     assert.ok(!/https?:\/\//.test(text), file + ' must not contact an outside host');
     assert.ok(!/Save this place/i.test(text), file + ' must not build the gated #1592 flow');
-    assert.ok(!/mapbox|maplibre|protomaps\.github|tile\.openstreetmap/i.test(text), file + ' must not name an outside map service');
+    assert.ok(!/protomaps\.github|tile\.openstreetmap|mapbox:\/\/|unpkg\.com|jsdelivr/i.test(text), file + ' must not name an outside map service');
   }
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  for (const dep of ['maplibre-gl', 'pmtiles', '@protomaps/basemaps']) assert.ok(pkg.dependencies?.[dep], dep + ' is a local dependency');
+  for (const asset of ['public/map/fonts/OFL.txt', 'public/map/sprites/LICENSE.md', 'public/map/sprites/light.json', 'public/map/sprites/light.png', 'public/map/fonts/Noto Sans Regular/0-255.pbf']) {
+    assert.ok(readFileSync(new URL('../' + asset, import.meta.url)).length > 0, asset + ' is copied into our own files');
+  }
+  assert.ok(!readFileSync(new URL('../src/components/map/MealMap.tsx', import.meta.url), 'utf8').includes('/api/map/tiles'), 'the per-tile picture route is gone');
   assert.ok(!JSON.stringify(en).includes('Save this place'));
   assert.ok(!JSON.stringify(ja).includes('この場所を保存'));
+});
+
+function loadBasemapModule() {
+  const exports = {};
+  vm.runInNewContext(source('src/lib/map/basemap.ts'), {exports, process: {env: {}}, URL, console, require(name) {
+    if (name === 'server-only') return {};
+    if (name === 'node:fs') return {};
+    if (name === 'node:stream') return {Readable: {toWeb: value => value}};
+    if (name === 'node:path') return {default: {join: (...parts) => parts.join('/'), isAbsolute: value => value.startsWith('/')}};
+    if (name === '@aws-sdk/client-s3') return {GetObjectCommand: class {}, HeadObjectCommand: class {}, S3Client: class {}};
+    if (name === '@/lib/cancellation') return cancellation;
+    throw Error('Unexpected basemap import ' + name);
+  }});
+  return exports;
+}
+
+test('the basemap byte-range parser accepts one range and rejects malformed or out-of-bounds ones', () => {
+  const basemap = loadBasemapModule();
+  assert.equal(basemap.parseRange(null, 1000), null);
+  const range = value => JSON.parse(JSON.stringify(value));
+  assert.deepEqual(range(basemap.parseRange('bytes=0-99', 1000)), {start: 0, end: 99});
+  assert.deepEqual(range(basemap.parseRange('bytes=100-', 1000)), {start: 100, end: 999});
+  assert.deepEqual(range(basemap.parseRange('bytes=-50', 1000)), {start: 950, end: 999});
+  assert.deepEqual(range(basemap.parseRange('bytes=0-9999', 1000)), {start: 0, end: 999});
+  for (const bad of ['bytes=1000-', 'bytes=5-2', 'bytes=0-1,3-4', 'bytes=-0', 'bytes=abc', 'items=0-1', 'bytes=-']) {
+    assert.equal(basemap.parseRange(bad, 1000), 'invalid', bad + ' must be rejected');
+  }
+  assert.equal(basemap.parseRange('bytes=0-1', 0), 'invalid');
+});
+
+test('the basemap address passes one byte range through to our storage and answers 206/200/416/404', async () => {
+  const bytes = new TextEncoder().encode('0123456789');
+  const object = {key: 'world-z6-20261217.pmtiles', size: bytes.length};
+  const calls = [];
+  const basemap = {
+    parseBasemapLayer: value => value === 'world' || value === 'detail' ? value : null,
+    basemapObject: async () => object,
+    parseRange: (header, _size) => {
+      if (header === null) return null;
+      if (header === 'bytes=2-5') return {start: 2, end: 5};
+      return 'invalid';
+    },
+    readBasemapRange: async (layer, range) => {
+      calls.push({layer, range});
+      const slice = range ? bytes.slice(range.start, range.end + 1) : bytes;
+      return {object, body: new Blob([slice]).stream()};
+    },
+  };
+  const route = loadRoute('src/app/api/map/basemap/[layer]/route.ts', {'@/lib/map/basemap': basemap});
+  const partial = await route.GET(new Request('http://app.invalid/api/map/basemap/world', {headers: {range: 'bytes=2-5'}}), {params: Promise.resolve({layer: 'world'})});
+  assert.equal(partial.status, 206);
+  assert.equal(partial.headers.get('content-range'), 'bytes 2-5/10');
+  assert.equal(partial.headers.get('content-length'), '4');
+  assert.equal(partial.headers.get('accept-ranges'), 'bytes');
+  assert.equal(partial.headers.get('content-type'), 'application/octet-stream');
+  assert.equal(await partial.text(), '2345');
+  assert.deepEqual(calls.at(-1), {layer: 'world', range: {start: 2, end: 5}});
+  const full = await route.GET(new Request('http://app.invalid/api/map/basemap/detail'), {params: Promise.resolve({layer: 'detail'})});
+  assert.equal(full.status, 200);
+  assert.equal(full.headers.get('content-length'), '10');
+  assert.equal(await full.text(), '0123456789');
+  assert.deepEqual(calls.at(-1), {layer: 'detail', range: null});
+  const bad = await route.GET(new Request('http://app.invalid/api/map/basemap/world', {headers: {range: 'bytes=99-100'}}), {params: Promise.resolve({layer: 'world'})});
+  assert.equal(bad.status, 416);
+  assert.equal(bad.headers.get('content-range'), 'bytes */10');
+  const unknown = await route.GET(new Request('http://app.invalid/api/map/basemap/other'), {params: Promise.resolve({layer: 'other'})});
+  assert.equal(unknown.status, 404);
+  const missing = loadRoute('src/app/api/map/basemap/[layer]/route.ts', {'@/lib/map/basemap': {...basemap, basemapObject: async () => null}});
+  assert.equal((await missing.GET(new Request('http://app.invalid/api/map/basemap/world'), {params: Promise.resolve({layer: 'world'})})).status, 404);
 });
 
 // ---------- component harness ----------

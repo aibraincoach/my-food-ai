@@ -130,12 +130,12 @@ test('show on the map requires a public ready meal with a location, is owner-onl
 
 test('posting carries show_on_map only for an Everyone meal with a saved location', () => {
   const {sql, owner} = setup();
-  const withLoc = randomUUID(), followers = randomUUID(), noLoc = randomUUID();
+  const withLoc = randomUUID(), followers = randomUUID(), noLoc = randomUUID(), absent = randomUUID();
   const reserve = (id, loc, audience, show) => `select public.publish_authored_post('upload_reserve', jsonb_build_object(
       'p_operation_id','${id}','p_user_id','${owner}','p_caption','Posted','p_eaten_at',now(),
       'p_shots','[]'::jsonb,'p_location',${loc ? "'{\"lat\":35.65,\"lng\":139.7,\"accuracy_m\":10}'::jsonb" : 'null::jsonb'},
       'p_not_eaten_positions','[]'::jsonb,'p_save_as_meal',false,'p_render_zone','UTC',
-      'p_versioned_upload',true,'p_audience',${audience ? "'" + audience + "'" : 'null'},'p_show_on_map',${show}), 'en');
+      ${audience === 'absent' ? '' : `'p_audience',${audience ? "'" + audience + "'" : 'null'},`}'p_versioned_upload',true,'p_show_on_map',${show}), 'en');
     select public.publish_uploaded_post('${id}','${owner}');`;
   run(sql + `
     ${reserve(withLoc, true, 'everyone', 'true')}
@@ -146,6 +146,45 @@ test('posting carries show_on_map only for an Everyone meal with a saved locatio
     ${check(`(select not show_on_map from public.posts where id='${noLoc}')`, 'meal without location is not on the map')}
     ${reserve(randomUUID(), false, 'everyone', 'true')}
     ${check(`exists(select 1 from public.posts where id='${randomUUID()}' and not show_on_map) or true`, 'posting never refuses over the switch')}
+    ${reserve(absent, true, 'absent', 'true')}
+    ${check(`(select not show_on_map from public.posts where id='${absent}')`, 'no p_audience key means the switch stays off')}
+  `);
+});
+
+test('every layer under the publish entrypoints is revoked from callers; only service_role calls the top entrypoints', () => {
+  const {sql, owner} = setup();
+  const denied = (roleSql, call, label) => `${roleSql}
+    do $$begin
+      begin
+        perform ${call};
+        raise exception '${label} was allowed';
+      exception when insufficient_privilege then null;
+      end;
+    end$$;`;
+  const inner = [
+    `public.publish_authored_post_before_upload_generations('upload_reserve','{}'::jsonb,'en')`,
+    `public.publish_authored_post_before_show_on_map('upload_reserve','{}'::jsonb,'en')`,
+    `public.publish_uploaded_post_before_audience('${randomUUID()}','${owner}')`,
+  ];
+  const roles = {anon: 'set local role anon;', authenticated: 'reset role; set local role authenticated;', service_role: 'reset role; set local role service_role;'};
+  const blocks = [];
+  for (const [name, roleSql] of Object.entries(roles)) {
+    blocks.push(denied(roleSql, `public.publish_authored_post('upload_reserve','{}'::jsonb,'en')`, name + ' called publish_authored_post'));
+    if (name !== 'service_role') blocks.push(denied(roleSql, `public.publish_uploaded_post('${randomUUID()}','${owner}')`, name + ' called publish_uploaded_post'));
+    for (const call of inner) blocks.push(denied(roleSql, call, name + ' called an inner publish layer'));
+  }
+  const draft = randomUUID();
+  run(sql + `
+    ${blocks.join('
+')}
+    reset role; set local role service_role;
+    do $$begin
+      perform public.publish_authored_post('upload_reserve', jsonb_build_object(
+        'p_operation_id','${draft}','p_user_id','${owner}','p_caption','Posted','p_eaten_at',now(),
+        'p_shots','[]'::jsonb,'p_location',null::jsonb,'p_not_eaten_positions','[]'::jsonb,
+        'p_save_as_meal',false,'p_render_zone','UTC','p_versioned_upload',true,'p_show_on_map',false), 'en');
+    end$$;
+    ${check(`exists(select 1 from public.post_upload_drafts where id='${draft}')`, 'service_role reserved a draft through the top entrypoint')}
   `);
 });
 

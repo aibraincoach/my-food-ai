@@ -45,7 +45,6 @@ language sql immutable as $$
 $$;
 revoke all on function public.map_area_step(double precision),public.map_area_id(double precision,double precision),
  public.map_area_center(double precision,double precision) from public,anon,authenticated,service_role;
-grant execute on function public.map_area_id(double precision,double precision),public.map_area_center(double precision,double precision) to anon,authenticated,service_role;
 
 create index post_locations_lat_lng on public.post_locations(lat,lng);
 
@@ -214,9 +213,10 @@ begin
    raise exception 'Invalid map setting' using errcode='22023';
   end if;
   -- Only an Everyone meal with a saved location keeps the map switch on.
+  -- The caller sends p_audience; when it is absent the switch stays off.
   map_on:=coalesce((p_args->>'p_show_on_map')::boolean,false)
     and nullif(p_args->'p_location','null'::jsonb) is not null
-    and coalesce(p_args->>'p_visibility',p_args->>'p_audience','everyone')='everyone';
+    and p_args->>'p_audience'='everyone';
   result:=public.publish_authored_post_before_show_on_map(p_kind,p_args,p_author_locale);
   if not coalesce((result->>'published')::boolean,false) then
    update public.post_upload_drafts set show_on_map=map_on
@@ -227,9 +227,11 @@ begin
  end if;
  return public.publish_authored_post_before_show_on_map(p_kind,p_args,p_author_locale);
 end $$;
-revoke all on function public.publish_authored_post_before_upload_generations(text,jsonb,text) from public,anon,authenticated;
+-- Both layers under the top entrypoint stay revoked from every caller: the
+-- wrapper is security definer and calls the renamed layer as its owner.
+revoke all on function public.publish_authored_post_before_upload_generations(text,jsonb,text) from public,anon,authenticated,service_role;
 revoke all on function public.publish_authored_post_before_show_on_map(text,jsonb,text) from public,anon,authenticated,service_role;
-grant execute on function public.publish_authored_post_before_show_on_map(text,jsonb,text) to authenticated;
+revoke all on function public.publish_uploaded_post_before_audience(uuid,uuid) from public,anon,authenticated,service_role;
 
 notify pgrst,'reload schema';
 commit;

@@ -7,11 +7,18 @@ export const MAP_MIN_PEOPLE_PER_AREA = 2;
 export const MAP_AREA_MAX_ZOOM = 14;
 export const MAP_MIN_ZOOM = 2;
 export const MAP_MAX_ZOOM = 18;
-export const MAP_TILE_SIZE = 256;
 export const MAP_TILE_TIMEOUT_MS = 15_000;
 export const MAP_DEFAULT_CENTER: [number, number] = [20, 0];
 export const MAP_DEFAULT_ZOOM = 2;
 export const MAP_ATTRIBUTION = "© OpenStreetMap contributors";
+export const MAP_ATTRIBUTION_URL = "https://openstreetmap.org/copyright";
+export const MAP_PROTOMAPS_NAME = "Protomaps";
+export const MAP_PROTOMAPS_URL = "https://protomaps.com";
+/** Our own same-origin addresses for the PMTiles basemaps, fonts and icons. */
+export const MAP_BASEMAP_WORLD_URL = "/api/map/basemap/world";
+export const MAP_BASEMAP_DETAIL_URL = "/api/map/basemap/detail";
+export const MAP_GLYPHS_URL = "/map/fonts/{fontstack}/{range}.pbf";
+export const MAP_SPRITE_URL = "/map/sprites/light";
 
 export type MapBounds = { minLat: number; minLng: number; maxLat: number; maxLng: number };
 
@@ -52,18 +59,14 @@ export function boundsQuery(bounds: MapBounds): string {
   return [bounds.minLat, bounds.minLng, bounds.maxLat, bounds.maxLng].map(value => value.toFixed(6)).join(",");
 }
 
-/** Our own tile address. It is always same-origin; no third-party map host exists. */
-export function tileUrl(z: number, x: number, y: number): string {
-  return `/api/map/tiles/${z}/${x}/${y}`;
-}
-
 export function clampZoom(zoom: number, min = MAP_MIN_ZOOM, max = MAP_MAX_ZOOM): number {
   return Math.min(max, Math.max(min, zoom));
 }
 
+const TILE_PIXELS = 256;
 // Web Mercator projection: world pixel coordinates at a zoom level.
 export function latLngToWorld(lat: number, lng: number, zoom: number): { x: number; y: number } {
-  const scale = MAP_TILE_SIZE * 2 ** zoom;
+  const scale = TILE_PIXELS * 2 ** zoom;
   const clampedLat = Math.min(85.05112878, Math.max(-85.05112878, lat));
   const sin = Math.sin((clampedLat * Math.PI) / 180);
   const x = ((lng + 180) / 360) * scale;
@@ -72,7 +75,7 @@ export function latLngToWorld(lat: number, lng: number, zoom: number): { x: numb
 }
 
 export function worldToLatLng(x: number, y: number, zoom: number): { lat: number; lng: number } {
-  const scale = MAP_TILE_SIZE * 2 ** zoom;
+  const scale = TILE_PIXELS * 2 ** zoom;
   const lng = (x / scale) * 360 - 180;
   const n = Math.PI - (2 * Math.PI * y) / scale;
   const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
@@ -90,20 +93,6 @@ export function viewportBounds(center: [number, number], zoom: number, width: nu
     minLng: Math.max(-180, Math.min(topLeft.lng, bottomRight.lng)),
     maxLng: Math.min(180, Math.max(topLeft.lng, bottomRight.lng)),
   };
-}
-
-export type TileRef = { z: number; x: number; y: number };
-/** The own-origin tiles needed to cover a viewport at one zoom level. */
-export function visibleTiles(center: [number, number], zoom: number, width: number, height: number): TileRef[] {
-  const world = latLngToWorld(center[0], center[1], zoom);
-  const count = 2 ** zoom;
-  const minX = Math.floor((world.x - width / 2) / MAP_TILE_SIZE);
-  const maxX = Math.floor((world.x + width / 2) / MAP_TILE_SIZE);
-  const minY = Math.max(0, Math.floor((world.y - height / 2) / MAP_TILE_SIZE));
-  const maxY = Math.min(count - 1, Math.floor((world.y + height / 2) / MAP_TILE_SIZE));
-  const tiles: TileRef[] = [];
-  for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) tiles.push({z: zoom, x: ((x % count) + count) % count, y});
-  return tiles;
 }
 
 /** One 500 m cell: used only for tests and client display parity, never as input to the server. */

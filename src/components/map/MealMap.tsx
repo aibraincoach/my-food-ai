@@ -1,10 +1,12 @@
 'use client';
-/* eslint-disable @next/next/no-img-element -- Map tiles are plain same-origin PNGs from our own R2 bucket. */
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {useTranslations} from 'next-intl';
+import type {Map as MapLibreMap, StyleSpecification} from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import {
-  clampZoom, latLngToWorld, MAP_MAX_ZOOM, MAP_MIN_ZOOM, MAP_TILE_SIZE, MAP_TILE_TIMEOUT_MS,
-  tileUrl, viewportBounds, visibleTiles, worldToLatLng, type MapBounds,
+  clampZoom, MAP_ATTRIBUTION_URL, MAP_BASEMAP_DETAIL_URL, MAP_BASEMAP_WORLD_URL, MAP_GLYPHS_URL,
+  MAP_MAX_ZOOM, MAP_MIN_ZOOM, MAP_PROTOMAPS_URL, MAP_SPRITE_URL, MAP_TILE_TIMEOUT_MS,
+  type MapBounds,
 } from '@/lib/map/map';
 
 export type MapMarker = {
@@ -31,117 +33,204 @@ type Props = {
   className?: string;
 };
 
-const VIEW_WIDTH = 640;
 const VIEW_HEIGHT = 440;
+const DETAIL_MIN_ZOOM = 7;
+const LANG = 'en';
 
-/** One map component for both maps. Tiles are always same-origin
- * (/api/map/tiles/...); no outside map service is contacted. */
+// MapLibre GL JS and the pmtiles reader are loaded only when a map opens.
+let mapLibre: Promise<typeof import('maplibre-gl')> | null = null;
+function loadMapLibre(): Promise<typeof import('maplibre-gl')> {
+  if (!mapLibre) {
+    mapLibre = (async () => {
+      const maplibregl = await import('maplibre-gl');
+      const {Protocol} = await import('pmtiles');
+      const protocol = new Protocol();
+      maplibregl.addProtocol('pmtiles', protocol.tile);
+      return maplibregl;
+    })().catch(error => { mapLibre = null; throw error; });
+  }
+  return mapLibre;
+}
+
+/** One map component for both maps. The basemap comes from our own two
+ * PMTiles files through one same-origin byte-range address; no outside map
+ * host is contacted for tiles, fonts or icons. */
 export default function MealMap({
   center, zoom, minZoom = MAP_MIN_ZOOM, maxZoom = MAP_MAX_ZOOM, markers, selectedId,
   onMarker, onBoundsChange, onZoomLimit, onTilesFailed, tileTimeoutMs = MAP_TILE_TIMEOUT_MS, className = '',
 }: Props) {
   const t = useTranslations('map');
-  const [view, setView] = useState({center, zoom: clampZoom(zoom, minZoom, maxZoom)});
-  const [loaded, setLoaded] = useState<Set<string>>(new Set());
+  const container = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [limitHit, setLimitHit] = useState(false);
-  const [drag, setDrag] = useState<{x: number; y: number} | null>(null);
-  const [serverView, setServerView] = useState(`${center[0]},${center[1]},${zoom}`);
-  const propsKey = `${center[0]},${center[1]},${zoom}`;
-  if (serverView !== propsKey) {
-    setServerView(propsKey);
-    setView({center, zoom: clampZoom(zoom, minZoom, maxZoom)});
-    setLoaded(new Set());
-    setFailed(false);
-  }
+  const [positions, setPositions] = useState<Record<string, {x: number; y: number}>>({});
 
-  const tiles = useMemo(() => visibleTiles(view.center, view.zoom, VIEW_WIDTH, VIEW_HEIGHT), [view]);
-  const tileKeys = tiles.map(tile => `${tile.z}/${tile.x}/${tile.y}`).join('|');
-  const [tileSet, setTileSet] = useState(tileKeys);
-  if (tileSet !== tileKeys) {
-    setTileSet(tileKeys);
-    setLoaded(new Set());
-    setFailed(false);
-  }
-
-  const allLoaded = tiles.length > 0 && tiles.every(tile => loaded.has(`${tile.z}/${tile.x}/${tile.y}`));
+  const propsRef = useRef({center, zoom, minZoom, maxZoom, markers, tileTimeoutMs});
+  const callbacks = useRef({onBoundsChange, onZoomLimit, onTilesFailed, onMarker});
+  const loadedRef = useRef(false);
+  const failedRef = useRef(false);
   useEffect(() => {
-    if (failed || allLoaded) return;
-    const timer = setTimeout(() => setFailed(true), tileTimeoutMs);
-    return () => clearTimeout(timer);
-  }, [tileKeys, tileTimeoutMs, failed, allLoaded]);
+    propsRef.current = {center, zoom, minZoom, maxZoom, markers, tileTimeoutMs};
+    callbacks.current = {onBoundsChange, onZoomLimit, onTilesFailed, onMarker};
+  });
 
-  const centerLat = view.center[0], centerLng = view.center[1];
-  const boundsRef = useRef(onBoundsChange);
-  useEffect(() => { boundsRef.current = onBoundsChange; }, [onBoundsChange]);
+  const projectMarkers = (map: MapLibreMap) => {
+    const next: Record<string, {x: number; y: number}> = {};
+    for (const marker of propsRef.current.markers) {
+      const point = map.project([marker.lng, marker.lat]);
+      next[marker.id] = {x: point.x, y: point.y};
+    }
+    setPositions(next);
+  };
+
   useEffect(() => {
-    boundsRef.current?.(viewportBounds([centerLat, centerLng], view.zoom, VIEW_WIDTH, VIEW_HEIGHT));
-  }, [centerLat, centerLng, view.zoom]);
+    let cancelled = false;
+    const element = container.current;
+    if (!element) return;
+    const initial = propsRef.current;
+    const timeout = setTimeout(() => {
+      if (!cancelled && !loadedRef.current) {
+        failedRef.current = true;
+        setFailed(true);
+        callbacks.current.onTilesFailed?.();
+      }
+    }, initial.tileTimeoutMs);
+    const fail = () => {
+      if (cancelled || failedRef.current) return;
+      failedRef.current = true;
+      setFailed(true);
+      callbacks.current.onTilesFailed?.();
+    };
+    (async () => {
+      try {
+        const [maplibregl, basemaps] = await Promise.all([loadMapLibre(), import('@protomaps/basemaps')]);
+        if (cancelled) return;
+        const layersFor = (source: 'world' | 'detail') => basemaps.layers(source, basemaps.LIGHT, {lang: LANG}).map(layer => ({
+          ...layer,
+          id: `${source}-${layer.id}`,
+          ...(source === 'detail' ? {minzoom: Math.max(Number((layer as {minzoom?: number}).minzoom ?? 0), DETAIL_MIN_ZOOM)} : {}),
+        }));
+        const style = {
+          version: 8,
+          glyphs: MAP_GLYPHS_URL,
+          sprite: MAP_SPRITE_URL,
+          sources: {
+            world: {type: 'vector', url: `pmtiles://${MAP_BASEMAP_WORLD_URL}`},
+            detail: {type: 'vector', url: `pmtiles://${MAP_BASEMAP_DETAIL_URL}`},
+          },
+          layers: [...layersFor('world'), ...layersFor('detail')],
+        } as unknown as StyleSpecification;
+        const map = new maplibregl.Map({
+          container: element,
+          style,
+          center: [initial.center[1], initial.center[0]],
+          zoom: clampZoom(initial.zoom, initial.minZoom, initial.maxZoom),
+          minZoom: initial.minZoom,
+          maxZoom: initial.maxZoom,
+          attributionControl: false,
+          dragRotate: false,
+          pitchWithRotate: false,
+          touchPitch: false,
+        });
+        mapRef.current = map;
+        map.on('load', () => {
+          if (cancelled) return;
+          loadedRef.current = true;
+          clearTimeout(timeout);
+          setLoaded(true);
+          projectMarkers(map);
+        });
+        map.on('error', event => {
+          const name = (event as {error?: {name?: string}}).error?.name;
+          if (name === 'AbortError') return;
+          fail();
+        });
+        map.on('moveend', () => {
+          const bounds = map.getBounds();
+          callbacks.current.onBoundsChange?.({
+            minLat: Math.max(-90, bounds.getSouth()), minLng: Math.max(-180, bounds.getWest()),
+            maxLat: Math.min(90, bounds.getNorth()), maxLng: Math.min(180, bounds.getEast()),
+          });
+        });
+        map.on('move', () => projectMarkers(map));
+        map.on('zoom', () => {
+          if (map.getZoom() >= propsRef.current.maxZoom - 0.001) setLimitHit(true);
+        });
+        map.on('resize', () => projectMarkers(map));
+      } catch {
+        fail();
+      }
+    })();
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+      mapRef.current?.remove();
+      mapRef.current = null;
+    };
+    // Mount once; prop changes are applied below.
+  }, []);
 
-  const failedRef = useRef(onTilesFailed);
-  useEffect(() => { failedRef.current = onTilesFailed; }, [onTilesFailed]);
-  useEffect(() => { if (failed) failedRef.current?.(); }, [failed]);
+  // A new center or zoom from the parent (for example the viewer's location).
+  const centerKey = `${center[0]},${center[1]},${zoom}`;
+  const lastCenter = useRef(centerKey);
+  useEffect(() => {
+    if (lastCenter.current === centerKey) return;
+    lastCenter.current = centerKey;
+    const map = mapRef.current;
+    if (!map) return;
+    map.jumpTo({center: [center[1], center[0]], zoom: clampZoom(zoom, minZoom, maxZoom)});
+  }, [centerKey, center, zoom, minZoom, maxZoom]);
 
-  const setZoom = (next: number) => {
-    const clamped = clampZoom(next, minZoom, maxZoom);
-    if (next > maxZoom) { setLimitHit(true); onZoomLimit?.(); }
+  // Re-project markers when the list changes (Discover loads areas after the map opens).
+  const markersKey = markers.map(marker => `${marker.id}:${marker.lat}:${marker.lng}`).join('|');
+  useEffect(() => {
+    if (mapRef.current && loadedRef.current) projectMarkers(mapRef.current);
+  }, [markersKey]);
+
+  const zoomBy = (step: number) => {
+    const map = mapRef.current;
+    if (!map) return;
+    const current = map.getZoom();
+    if (step > 0 && current >= maxZoom - 0.001) { setLimitHit(true); onZoomLimit?.(); return; }
+    const next = clampZoom(Math.round(current) + step, minZoom, maxZoom);
+    if (step > 0 && Math.round(current) + step > maxZoom) setLimitHit(true);
     else setLimitHit(false);
-    if (clamped !== view.zoom) setView({...view, zoom: clamped});
+    map.jumpTo({zoom: next});
   };
 
-  const pan = (dx: number, dy: number) => {
-    const world = latLngToWorld(view.center[0], view.center[1], view.zoom);
-    const next = worldToLatLng(world.x + dx, world.y + dy, view.zoom);
-    setView({...view, center: [Math.max(-85, Math.min(85, next.lat)), ((next.lng + 540) % 360) - 180]});
-  };
-
-  const centerWorld = latLngToWorld(view.center[0], view.center[1], view.zoom);
-  const tileLeft = (tile: {x: number; y: number}) => {
-    const tileWorld = {x: tile.x * MAP_TILE_SIZE, y: tile.y * MAP_TILE_SIZE};
-    return {left: tileWorld.x - centerWorld.x + VIEW_WIDTH / 2, top: tileWorld.y - centerWorld.y + VIEW_HEIGHT / 2};
-  };
-
-  return <div data-meal-map className={`relative overflow-hidden rounded-field bg-card ${className}`}
-    style={{height: VIEW_HEIGHT}} onPointerDown={event => setDrag({x: event.clientX, y: event.clientY})}
-    onPointerMove={event => { if (!drag) return; pan(drag.x - event.clientX, drag.y - event.clientY); setDrag({x: event.clientX, y: event.clientY}); }}
-    onPointerUp={() => setDrag(null)} onPointerLeave={() => setDrag(null)}>
-    {failed ? <div className="flex h-full items-center justify-center p-4" data-map-tiles-failed /> : <>
-      {tiles.map(tile => {
-        const key = `${tile.z}/${tile.x}/${tile.y}`;
-        const position = tileLeft(tile);
-        return <img key={key} src={tileUrl(tile.z, tile.x, tile.y)} alt="" draggable={false}
-          data-map-tile={key} width={MAP_TILE_SIZE} height={MAP_TILE_SIZE}
-          className="pointer-events-none absolute max-w-none select-none"
-          style={{left: position.left, top: position.top}}
-          onLoad={() => setLoaded(previous => new Set(previous).add(key))}
-          onError={() => setFailed(true)}/>;
-      })}
-      {!allLoaded && !failed && <p role="status" className="absolute left-2 top-2 rounded-chip bg-surface/90 px-2 py-1 text-meta text-muted">{t('loading')}</p>}
-    </>}
-    {markers.map(marker => {
-      const world = latLngToWorld(marker.lat, marker.lng, view.zoom);
-      const left = world.x - centerWorld.x + VIEW_WIDTH / 2;
-      const top = world.y - centerWorld.y + VIEW_HEIGHT / 2;
+  return <div className={`relative overflow-hidden rounded-field bg-card ${className}`} style={{height: VIEW_HEIGHT}}>
+    <div ref={container} data-meal-map className="absolute inset-0" />
+    {!loaded && !failed && <p role="status" className="absolute left-2 top-2 z-10 rounded-chip bg-surface/90 px-2 py-1 text-meta text-muted">{t('loading')}</p>}
+    {failed && <div data-map-tiles-failed className="absolute inset-0 flex items-center justify-center bg-card p-4" />}
+    {!failed && markers.map(marker => {
+      const position = positions[marker.id];
+      if (!position) return null;
       const selected = marker.id === selectedId;
       const unnamed = marker.kind === 'unnamed';
       const area = marker.kind === 'area';
       return <button key={marker.id} type="button" data-map-marker={marker.id} data-kind={marker.kind}
         aria-label={marker.label} aria-pressed={selected}
         onClick={event => { event.stopPropagation(); onMarker?.(marker.id); }}
-        className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-circle text-center text-[13px] font-semibold ${area
+        className={`absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-circle text-center text-[13px] font-semibold ${area
           ? 'flex size-12 items-center justify-center border-2 border-text bg-accent/25'
           : unnamed
             ? 'flex size-9 items-center justify-center bg-muted text-surface'
             : 'flex size-9 items-center justify-center border border-line bg-white text-text'} ${selected ? 'ring-2 ring-text' : ''}`}
-        style={{left, top}}>{marker.count}</button>;
+        style={{left: position.x, top: position.y}}>{marker.count}</button>;
     })}
-    <div className="absolute right-2 top-2 flex flex-col gap-1">
-      <button type="button" aria-label={t('zoomIn')} disabled={view.zoom >= maxZoom}
-        onClick={() => setZoom(view.zoom + 1)} className="flex size-9 items-center justify-center rounded-field bg-white text-[18px] disabled:opacity-40">+</button>
-      <button type="button" aria-label={t('zoomOut')} disabled={view.zoom <= minZoom}
-        onClick={() => setZoom(view.zoom - 1)} className="flex size-9 items-center justify-center rounded-field bg-white text-[18px] disabled:opacity-40">−</button>
-    </div>
-    {limitHit && view.zoom >= maxZoom && <p role="status" data-map-zoom-limit className="absolute left-2 top-12 max-w-[70%] rounded-chip bg-surface/90 px-2 py-1 text-meta text-muted">{t('zoomLimit')}</p>}
-    <p className="pointer-events-none absolute bottom-1 right-2 rounded-chip bg-surface/85 px-1.5 text-[10px] text-muted">{t('attribution')}</p>
+    {!failed && <div className="absolute right-2 top-2 z-10 flex flex-col gap-1">
+      <button type="button" aria-label={t('zoomIn')} disabled={!loaded}
+        onClick={() => zoomBy(1)} className="flex size-9 items-center justify-center rounded-field bg-white text-[18px] disabled:opacity-40">+</button>
+      <button type="button" aria-label={t('zoomOut')} disabled={!loaded}
+        onClick={() => zoomBy(-1)} className="flex size-9 items-center justify-center rounded-field bg-white text-[18px] disabled:opacity-40">−</button>
+    </div>}
+    {!failed && limitHit && <p role="status" data-map-zoom-limit className="absolute left-2 top-12 z-10 max-w-[70%] rounded-chip bg-surface/90 px-2 py-1 text-meta text-muted">{t('zoomLimit')}</p>}
+    <p className="pointer-events-none absolute bottom-1 right-2 z-10 rounded-chip bg-surface/85 px-1.5 text-[10px] text-muted">
+      <a href={MAP_ATTRIBUTION_URL} target="_blank" rel="noopener noreferrer" className="pointer-events-auto">{t('attribution')}</a>
+      {' · '}
+      <a href={MAP_PROTOMAPS_URL} target="_blank" rel="noopener noreferrer" className="pointer-events-auto">{t('attributionProtomaps')}</a>
+    </p>
   </div>;
 }
