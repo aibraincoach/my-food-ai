@@ -175,8 +175,7 @@ test('every layer under the publish entrypoints is revoked from callers; only se
   }
   const draft = randomUUID();
   run(sql + `
-    ${blocks.join('
-')}
+    ${blocks.join('\n')}
     reset role; set local role service_role;
     do $$begin
       perform public.publish_authored_post('upload_reserve', jsonb_build_object(
