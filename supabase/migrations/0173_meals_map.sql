@@ -228,7 +228,8 @@ begin
  return public.publish_authored_post_before_show_on_map(p_kind,p_args,p_author_locale);
 end $$;
 revoke all on function public.publish_authored_post_before_upload_generations(text,jsonb,text) from public,anon,authenticated;
-grant execute on function public.publish_authored_post_before_upload_generations(text,jsonb,text) to service_role;
+revoke all on function public.publish_authored_post_before_show_on_map(text,jsonb,text) from public,anon,authenticated,service_role;
+grant execute on function public.publish_authored_post_before_show_on_map(text,jsonb,text) to authenticated;
 
 notify pgrst,'reload schema';
 commit;

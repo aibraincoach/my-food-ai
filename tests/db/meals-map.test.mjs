@@ -1,5 +1,6 @@
 import test from 'node:test';
 import {randomUUID} from 'node:crypto';
+import assert from 'node:assert/strict';
 import {actor, anon, check, run} from './sharing-helpers.mjs';
 import * as mapLib from '../../src/lib/map/map.ts';
 
@@ -41,9 +42,11 @@ function setup() {
 
 test('area map returns only areas with at least two different people and never returns meal coordinates', () => {
   const {sql, owner, follower, p} = setup();
-  const areaOfA = `(select public.map_area_id(35.6500,139.7000))`;
+  const areaOfA = `(reset role; select public.map_area_id(35.6500,139.7000))`;
   run(sql + `
+    reset role;
     ${check(`(select public.map_area_id(35.6500,139.7000)=public.map_area_id(35.6501,139.7001))`, 'two nearby meals must share one 500 m area')}
+    reset role;
     ${check(`public.map_area_id(35.6500,139.7000)<>public.map_area_id(35.7000,139.8000)`, 'far meals must not share an area')}
     ${anon}
     ${check(`(select count(*)=1 from public.map_public_areas(35.5,139.6,35.9,139.95))`, 'one-person, switched-off, followers-only, deleted and processing meals must not create areas')}
@@ -95,7 +98,13 @@ test('show on the map requires a public ready meal with a location, is owner-onl
   const {sql, owner, follower, p} = setup();
   run(sql + `
     ${actor(owner)}
-    ${check(`public.set_post_show_on_map('${p.noLocation}',true) is not true`, 'a meal without location cannot be put on the map')}
+    do $$begin
+      begin
+        perform public.set_post_show_on_map('${p.noLocation}',true);
+        raise exception 'a meal without location was accepted on the map';
+      exception when invalid_parameter_value then null;
+      end;
+    end$$;
     ${check(`public.set_post_show_on_map('${p.off}',true) is true`, 'a public ready meal with a location can be turned on')}
     ${check(`(select show_on_map from public.posts where id='${p.off}')`, 'switch stored')}
     update public.posts set visibility='followers' where id='${p.off}';
