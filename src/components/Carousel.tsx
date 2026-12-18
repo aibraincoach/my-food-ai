@@ -19,7 +19,7 @@ import {toNumber,hasNutrientTrace} from '@/lib/nutrition/totals';
 import PhotoRemoval from '@/components/PhotoRemoval';
 import PhotoRail from '@/components/PhotoRail';
 export type Slide={id?:string;url:string;kind?:'photo'|'card';not_eaten?:boolean;width?:number;height?:number};
-export default function Carousel({slides,caption,postId,href,modelCommentId,fingerprint,nutrition,items=[],onIndexChange,canAddNotEaten=false,priority=false,readOnly=false}:{readOnly?:boolean;priority?:boolean;items?:FeedItem[];slides:Slide[];caption:string;postId:string;href?:string;modelCommentId:string|null;fingerprint:string|null;nutrition:ReactNode;onIndexChange?:(index:number)=>void;canAddNotEaten?:boolean}) {
+export default function Carousel({slides,caption,postId,href,modelCommentId,fingerprint,nutrition,items=[],onIndexChange:onSlideChange,canAddNotEaten=false,priority=false,readOnly=false}:{readOnly?:boolean;priority?:boolean;items?:FeedItem[];slides:Slide[];caption:string;postId:string;href?:string;modelCommentId:string|null;fingerprint:string|null;nutrition:ReactNode;onIndexChange?:(index:number)=>void;canAddNotEaten?:boolean}) {
  const t=useTranslations('post'),tm=useTranslations('postMenu'),tn=useTranslations('nutrition'),locale=useLocale() as Locale;
  const menus=useRef<HTMLDivElement>(null);useRemovalMenus(menus);
  const [index,setIndex]=useState(0);const [removed,setRemoved]=useState<string[]>([]),[removing,setRemoving]=useState(false),[error,setError]=useState('');const router=useRouter();
@@ -75,8 +75,9 @@ export default function Carousel({slides,caption,postId,href,modelCommentId,fing
  const shown=slides.filter(slide=>!slide.id||!removed.includes(slide.id));
  useEffect(()=>{const receive=(event:Event)=>{const detail=(event as CustomEvent<{id:string;mediaId:string}>).detail;if(detail.id===postId)setRemoved(old=>[...old,detail.mediaId]);};window.addEventListener('media-removed',receive);return()=>window.removeEventListener('media-removed',receive);},[postId]);
  const totalSlides=shown.length+(canAddNotEaten&&!readOnly?1:0);
+ const changeIndex=(next:number)=>{setIndex(next);onSlideChange?.(Math.min(next,shown.length-1));};
  return <div ref={menus} className="group relative">
-  <PhotoRail count={totalSlides} index={index} onIndexChange={setIndex} label={t('mealPhotos')}>
+  <PhotoRail count={totalSlides} index={index} onIndexChange={changeIndex} label={t('mealPhotos')}>
    {shown.map((slide,i)=><div key={slide.id??`${postId}-${slide.kind??"photo"}-${i}`} className="relative aspect-square w-full shrink-0 snap-center">
     {slide.kind!=='card'?(readOnly?(href?<SharedPhotoLink href={href} label={t('openMealDetails')}><MealPhoto url={slide.url} priority={priority&&i===0} alt={caption||t('mealPhotoNumber',{number:formatNumber(locale,i+1,{useGrouping:false})})}/></SharedPhotoLink>:<MealPhoto url={slide.url} priority={priority&&i===0} alt={caption||t('mealPhotoNumber',{number:formatNumber(locale,i+1,{useGrouping:false})})}/>):<DoubleTap postId={postId} href={href} modelCommentId={modelCommentId} fingerprint={fingerprint}>
       <MealPhoto url={slide.url} priority={priority&&i===0} alt={caption||t('mealPhotoNumber',{number:formatNumber(locale,i+1,{useGrouping:false})})} />

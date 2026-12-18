@@ -10,7 +10,8 @@ const carousel = read('Carousel.tsx'), meal = read('OutlineOverlay.tsx'), rail =
 test('one rail implementation: the feed card and the meal page both use PhotoRail, and neither keeps its own rail or arrows', () => {
   assert.match(carousel, /import PhotoRail from '@\/components\/PhotoRail'/);
   assert.match(meal, /import PhotoRail from '@\/components\/PhotoRail'/);
-  assert.match(carousel, /<PhotoRail count=\{totalSlides\} index=\{index\} onIndexChange=\{setIndex\}/);
+  assert.match(carousel, /<PhotoRail count=\{totalSlides\} index=\{index\} onIndexChange=\{changeIndex\}/);
+  assert.match(carousel, /const changeIndex=\(next:number\)=>\{setIndex\(next\);onSlideChange\?\.\(Math\.min\(next,shown\.length-1\)\);\}/, 'the feed card still tells its parent which slide is showing (the dots), clamped to the photo slides');
   assert.match(meal, /<PhotoRail count=\{totalSlides\} index=\{selectedIndex\} onIndexChange=\{setSlide\}/);
   // The scroll-snap row and the desktop Previous/Next buttons live only in PhotoRail.
   assert.match(rail, /snap-x snap-mandatory/);
