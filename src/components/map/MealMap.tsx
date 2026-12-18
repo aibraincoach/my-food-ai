@@ -1,10 +1,7 @@
 'use client';
 import {useEffect, useRef, useState} from 'react';
 import {useTranslations} from 'next-intl';
-import * as maplibregl from 'maplibre-gl';
 import type {Map as MapLibreMap, StyleSpecification} from 'maplibre-gl';
-import {Protocol} from 'pmtiles';
-import {LIGHT, layers as basemapLayers} from '@protomaps/basemaps';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   clampZoom, MAP_ATTRIBUTION_URL, MAP_BASEMAP_DETAIL_URL, MAP_BASEMAP_WORLD_URL, MAP_GLYPHS_URL,
@@ -40,10 +37,39 @@ const VIEW_HEIGHT = 440;
 const DETAIL_MIN_ZOOM = 7;
 const LANG = 'en';
 
-// This module is loaded lazily by the two map screens (next/dynamic), so the
-// renderer, the pmtiles reader and the style arrive only when a map is opened.
-const protocol = new Protocol();
-maplibregl.addProtocol('pmtiles', protocol.tile);
+// The renderer (MapLibre GL JS), the pmtiles reader and the Protomaps style are
+// served from our own /map/vendor/ files and loaded only when a map is opened.
+type MapEngine = {maplibregl: typeof import('maplibre-gl'); basemaps: typeof import('@protomaps/basemaps')};
+let engine: Promise<MapEngine> | null = null;
+function loadEngine(): Promise<MapEngine> {
+  if (engine) return engine;
+  engine = new Promise<MapEngine>((resolve, reject) => {
+    if (typeof window === 'undefined') { reject(Error('map engine needs a browser')); return; }
+    const globals = window as unknown as {__mfaMaplibre?: MapEngine['maplibregl']; __mfaBasemaps?: MapEngine['basemaps']; pmtiles?: {Protocol: new () => {tile: unknown}}};
+    const finish = () => {
+      const maplibregl = globals.__mfaMaplibre, basemaps = globals.__mfaBasemaps, pmtiles = globals.pmtiles;
+      if (!maplibregl || !basemaps || !pmtiles) return false;
+      try {
+        maplibregl.addProtocol('pmtiles', new pmtiles.Protocol().tile as never);
+        resolve({maplibregl, basemaps});
+        return true;
+      } catch (error) { reject(error); return true; }
+    };
+    if (finish()) return;
+    const moduleScript = document.createElement('script');
+    moduleScript.type = 'module';
+    moduleScript.textContent = `import * as maplibre from '/map/vendor/maplibre-gl.mjs';import * as basemaps from '/map/vendor/basemaps.mjs';window.__mfaMaplibre=maplibre;window.__mfaBasemaps=basemaps;window.dispatchEvent(new Event('mfa-map-vendor'));`;
+    const classicScript = document.createElement('script');
+    classicScript.src = '/map/vendor/pmtiles.js';
+    const onError = () => { engine = null; reject(Error('map vendor failed to load')); };
+    moduleScript.onerror = onError; classicScript.onerror = onError;
+    const check = () => { if (finish()) { window.removeEventListener('mfa-map-vendor', check); classicScript.removeEventListener('load', check); } };
+    window.addEventListener('mfa-map-vendor', check);
+    classicScript.addEventListener('load', check);
+    document.head.append(classicScript, moduleScript);
+  }).catch(error => { engine = null; throw error; });
+  return engine;
+}
 
 /** One map component for both maps. The basemap comes from our own two
  * PMTiles files through one same-origin byte-range address; no outside map
@@ -98,7 +124,9 @@ export default function MealMap({
     };
     (async () => {
       try {
-        const layersFor = (source: 'world' | 'detail') => basemapLayers(source, LIGHT, {lang: LANG}).map(layer => ({
+        const {maplibregl, basemaps} = await loadEngine();
+        if (cancelled) return;
+        const layersFor = (source: 'world' | 'detail') => basemaps.layers(source, basemaps.LIGHT, {lang: LANG}).map(layer => ({
           ...layer,
           id: `${source}-${layer.id}`,
           ...(source === 'detail' ? {minzoom: Math.max(Number((layer as {minzoom?: number}).minzoom ?? 0), DETAIL_MIN_ZOOM)} : {}),

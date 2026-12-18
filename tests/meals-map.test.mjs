@@ -169,7 +169,7 @@ test('no map source references an outside map host or offers Save this place', (
   }
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   for (const dep of ['maplibre-gl', 'pmtiles', '@protomaps/basemaps']) assert.ok(pkg.dependencies?.[dep], dep + ' is a local dependency');
-  for (const asset of ['public/map/fonts/OFL.txt', 'public/map/sprites/LICENSE.md', 'public/map/sprites/light.json', 'public/map/sprites/light.png', 'public/map/fonts/Noto Sans Regular/0-255.pbf']) {
+  for (const asset of ['public/map/fonts/OFL.txt', 'public/map/sprites/LICENSE.md', 'public/map/sprites/light.json', 'public/map/sprites/light.png', 'public/map/fonts/Noto Sans Regular/0-255.pbf', 'public/map/vendor/maplibre-gl.mjs', 'public/map/vendor/maplibre-gl-worker.mjs', 'public/map/vendor/maplibre-gl.css', 'public/map/vendor/pmtiles.js', 'public/map/vendor/basemaps.mjs', 'public/map/vendor/maplibre-gl-LICENSE.txt', 'public/map/vendor/pmtiles-LICENSE.txt', 'public/map/vendor/basemaps-LICENSE.txt']) {
     assert.ok(readFileSync(new URL('../' + asset, import.meta.url)).length > 0, asset + ' is copied into our own files');
   }
   assert.ok(!readFileSync(new URL('../src/components/map/MealMap.tsx', import.meta.url), 'utf8').includes('/api/map/tiles'), 'the per-tile picture route is gone');
@@ -272,7 +272,7 @@ function mountComponent(path, props, {fetch: fetchImpl = async () => { throw Err
     '@/i18n/format': formats, '@/lib/cancellation': cancellation, '@/lib/nutrition/totals': nutrition,
     '@/lib/ui/use-desktop': {useDesktop: () => desktop},
     '@/lib/map/map': mapLib,
-    '@/components/map/MealMap': {default: 'MealMap'}, 'next/dynamic': {default: () => 'MealMap'},
+    '@/components/map/MealMap': {default: 'MealMap'},
     '@/components/ui/Sheet': {Sheet: 'Sheet'},
     ...modules,
   };
@@ -309,7 +309,6 @@ test('Discover opens on the list; the Map button switches to the map and back to
     if (name === 'next-intl') return englishIntl;
     if (name === 'next/link') return {default: 'link'};
     if (name === '@/components/map/DiscoverMap') return {default: 'DiscoverMap'};
-    if (name === 'next/dynamic') return {default: () => 'MealMap'};
     if (name === '@/components/ui/Sheet') return {Sheet: 'Sheet'};
     if (name === '@/components/ui/Icon') return {Icon: 'Icon'};
     if (name === '@/components/ui/ActionButton') return {ActionButton: 'ActionButton'};
