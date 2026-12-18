@@ -44,6 +44,7 @@ language sql immutable as $$
  from (select floor((p_lat+90)/0.0045) as band) v
 $$;
 revoke all on function public.map_area_step(double precision),public.map_area_id(double precision,double precision),
+grant execute on function public.map_area_id(double precision,double precision),public.map_area_center(double precision,double precision) to anon,authenticated,service_role;
  public.map_area_center(double precision,double precision) from public,anon,authenticated,service_role;
 
 create index post_locations_lat_lng on public.post_locations(lat,lng);
@@ -203,8 +204,8 @@ revoke all on function public.publish_uploaded_post(uuid,uuid) from public,anon,
 grant execute on function public.publish_uploaded_post(uuid,uuid) to service_role;
 
 -- Accept p_show_on_map on the existing service-only publication dispatch.
-alter function public.publish_authored_post(text,jsonb,text) rename to publish_authored_post_before_show_on_map;
-create function public.publish_authored_post(p_kind text,p_args jsonb,p_author_locale text)
+alter function public.publish_authored_post_before_upload_generations(text,jsonb,text) rename to publish_authored_post_before_show_on_map;
+create function public.publish_authored_post_before_upload_generations(p_kind text,p_args jsonb,p_author_locale text)
 returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
 declare result jsonb; map_on boolean;
 begin
@@ -212,10 +213,10 @@ begin
   if jsonb_typeof(p_args->'p_show_on_map') not in ('boolean','null') then
    raise exception 'Invalid map setting' using errcode='22023';
   end if;
-  map_on:=coalesce((p_args->>'p_show_on_map')::boolean,false);
-  if map_on and nullif(p_args->'p_location','null'::jsonb) is null then
-   raise exception 'Save location is required for the map' using errcode='22023';
-  end if;
+  -- Only an Everyone meal with a saved location keeps the map switch on.
+  map_on:=coalesce((p_args->>'p_show_on_map')::boolean,false)
+    and nullif(p_args->'p_location','null'::jsonb) is not null
+    and coalesce(p_args->>'p_visibility',p_args->>'p_audience','everyone')='everyone';
   result:=public.publish_authored_post_before_show_on_map(p_kind,p_args,p_author_locale);
   if not coalesce((result->>'published')::boolean,false) then
    update public.post_upload_drafts set show_on_map=map_on
@@ -226,8 +227,8 @@ begin
  end if;
  return public.publish_authored_post_before_show_on_map(p_kind,p_args,p_author_locale);
 end $$;
-revoke all on function public.publish_authored_post(text,jsonb,text) from public,anon,authenticated;
-grant execute on function public.publish_authored_post(text,jsonb,text) to service_role;
+revoke all on function public.publish_authored_post_before_upload_generations(text,jsonb,text) from public,anon,authenticated;
+grant execute on function public.publish_authored_post_before_upload_generations(text,jsonb,text) to service_role;
 
 notify pgrst,'reload schema';
 commit;

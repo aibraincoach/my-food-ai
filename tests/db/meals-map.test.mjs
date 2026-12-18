@@ -51,7 +51,7 @@ test('area map returns only areas with at least two different people and never r
     ${check(`(select center_lat<>35.6500 and center_lng<>139.7000 from public.map_public_areas(35.5,139.6,35.9,139.95))`, 'area centre must be a grid point, not a meal coordinate')}
     ${check(`(select pg_get_function_result('public.map_public_areas(double precision,double precision,double precision,double precision)'::regprocedure) not like '%lat double precision, lng double precision%')`, 'the RPC must not expose per-meal lat/lng')}
     ${check(`exists(select 1 from public.posts where id='${p.a1}' and show_on_map)`, 'the switch stays on the row only')}
-    'reset role;' + actor(follower)
+    ${'reset role;' + actor(follower)}
     ${check(`(select meal_count=2 from public.map_public_areas(35.5,139.6,35.9,139.95))`, 'signed-in viewers see the same two-person area')}
     ${check(`(select count(*)=0 from public.map_public_areas(35.5,139.6,35.9,139.95) where meal_ids @> array['${p.followers}'::uuid])`, 'followers-only meal never appears')}
     ${check(`(select count(*)=0 from public.map_public_areas(35.5,139.6,35.9,139.95) where meal_ids @> array['${p.deleted}'::uuid,'${p.processing}'::uuid])`, 'deleted or unfinished meals never appear')}
@@ -80,10 +80,10 @@ test('the owner map is owner-only, groups unnamed places, and counts meals with 
       exception when insufficient_privilege then null;
       end;
     end$$;
-    'reset role;' + actor(follower)
+    ${'reset role;' + actor(follower)}
     ${check(`(select jsonb_array_length(public.map_my_places()->'places')=2)`, 'another account reads only its own map')}
     ${check(`(select bool_and((place->>'count')::int=1) from jsonb_array_elements(public.map_my_places()->'places') place)`, 'another account must not see the owner meals')}
-    'reset role;' + actor(owner)
+    ${'reset role;' + actor(owner)}
     ${check(`(select jsonb_array_length(public.map_my_places()->'places')=4)`, 'owner map groups meals into four places')}
     ${check(`(select (public.map_my_places()->'noLocation')::int=1)`, 'owner map counts meals with no location')}
     ${check(`(select (place->>'count')::int=2 from jsonb_array_elements(public.map_my_places()->'places') place where place->'meals' @> jsonb_build_array(jsonb_build_object('id','${p.a1}')))`, 'same-cell owner meals are grouped')}
@@ -107,7 +107,7 @@ test('show on the map requires a public ready meal with a location, is owner-onl
       exception when invalid_parameter_value then null;
       end;
     end$$;
-    'reset role;' + actor(follower)
+    ${'reset role;' + actor(follower)}
     do $$begin
       begin
         perform public.set_post_show_on_map('${p.a1}',true);
