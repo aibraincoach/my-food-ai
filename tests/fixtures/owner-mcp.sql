@@ -28,6 +28,7 @@ begin
  insert into public.post_media(id,post_id,storage_path,position,width,height,kind)values
   (media,p_photo,person||'/'||p_photo||'/0.jpg',0,100,100,'photo'),
   (gen_random_uuid(),p_meal,person||'/'||p_meal||'/0.jpg',0,100,100,'photo');
+ update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64),decided_at=now() where post_id in (p_meal,p_photo);
  insert into public.post_items(id,post_id,name,portion_text,portion_grams,box,mask_path,source,gtin)values
   (item,p_meal,'Rice','100 g',100,'{"left":1,"top":2,"right":30,"bottom":40}','u/p/masks/item.png','user',null),
   (gen_random_uuid(),p_barcode,'Cereal','40 g',40,null,null,'user','0123456789012');
