@@ -34,6 +34,15 @@ export default function PhotoRail({count, index, onIndexChange, locked = false, 
   }, [index, count, last, locked]);
   const moveRef = useRef(move);
   useEffect(() => { moveRef.current = move; });
+  // While locked (drawing an outline) no input moves the rail: touch is
+  // stopped by touch-action, and horizontal wheel/trackpad scroll is blocked.
+  useEffect(() => {
+    const element = rail.current;
+    if (!element || !locked) return;
+    const onWheel = (event: WheelEvent) => { if (event.deltaX !== 0) event.preventDefault(); };
+    element.addEventListener('wheel', onWheel, {passive: false});
+    return () => element.removeEventListener('wheel', onWheel);
+  }, [locked]);
   useEffect(() => {
     if (!windowKeys) return;
     const key = (event: KeyboardEvent) => {
@@ -56,9 +65,9 @@ export default function PhotoRail({count, index, onIndexChange, locked = false, 
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); move(event.key === 'ArrowRight' ? 1 : -1); }
     }} onScroll={event => {
       const element = event.currentTarget;
-      if (!element.clientWidth) return;
+      if (!element.clientWidth || locked) return;
       onIndexChange(Math.max(0, Math.min(last, Math.round(element.scrollLeft / element.clientWidth))));
-    }} className="flex snap-x snap-mandatory overflow-x-auto" style={locked ? {touchAction: 'none'} : undefined} aria-label={label ?? t('mealPhotos')} tabIndex={0}>
+    }} className={`flex snap-x snap-mandatory ${locked ? 'overflow-x-hidden' : 'overflow-x-auto'}`} style={locked ? {touchAction: 'none'} : undefined} aria-label={label ?? t('mealPhotos')} tabIndex={0}>
       {children}
     </div>
     {desktopArrows && last > 0 && <>

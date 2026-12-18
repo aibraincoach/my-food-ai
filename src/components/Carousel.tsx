@@ -76,7 +76,7 @@ export default function Carousel({slides,caption,postId,href,modelCommentId,fing
  useEffect(()=>{const receive=(event:Event)=>{const detail=(event as CustomEvent<{id:string;mediaId:string}>).detail;if(detail.id===postId)setRemoved(old=>[...old,detail.mediaId]);};window.addEventListener('media-removed',receive);return()=>window.removeEventListener('media-removed',receive);},[postId]);
  const totalSlides=shown.length+(canAddNotEaten&&!readOnly?1:0);
  const railIndex=Math.min(index,Math.max(0,totalSlides-1));
- const changeIndex=(next:number)=>{setIndex(next);onSlideChange?.(Math.min(next,shown.length-1));};
+ const changeIndex=(next:number)=>{setIndex(next);onSlideChange?.(Math.max(0,Math.min(next,shown.length-1)));};
  return <div ref={menus} className="group relative">
   <PhotoRail count={totalSlides} index={railIndex} onIndexChange={changeIndex} label={t('mealPhotos')}>
    {shown.map((slide,i)=><div key={slide.id??`${postId}-${slide.kind??"photo"}-${i}`} className="relative aspect-square w-full shrink-0 snap-center">

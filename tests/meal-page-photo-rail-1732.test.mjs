@@ -36,12 +36,12 @@ function mount(name, props, modules = {}) {
     },
   };
   const base = {
-    react: hooks, 'react/jsx-runtime': {jsx, jsxs: jsx, jsxs: jsx, Fragment: 'fragment'},
+    react: hooks, 'react/jsx-runtime': {jsx, jsxs: jsx, Fragment: 'fragment'},
     'next-intl': {useLocale: () => 'en', useTranslations: () => key => key},
     'next/navigation': {useRouter: () => ({refresh() {}})},
     '@/i18n/display-error': {DisplayError: class extends Error {}},
     '@/i18n/format': {formatDate: value => value, formatNumber: value => String(value), formatPortion: value => String(value), formatEnergy: value => String(value)},
-    '@/lib/posts/feed-photo-url': {feedPhotoSrcSet: () => '', firstPhotoSources: () => ({src: ''}), firstPhotoUpgrade: () => Promise.resolve(), registerFirstPhoto: () => {}, finishFirstPhoto: () => {}, FEED_PHOTO_SIZES: '100vw', FEED_PHOTO_SIZES: '100vw'},
+    '@/lib/posts/feed-photo-url': {feedPhotoSrcSet: () => '', firstPhotoSources: () => ({src: ''}), firstPhotoUpgrade: () => Promise.resolve(), registerFirstPhoto: () => {}, finishFirstPhoto: () => {}, FEED_PHOTO_SIZES: '100vw'},
     '@/components/DeferredPrefetchLink': {default: 'link'},
     '@/components/DoubleTap': {default: 'DoubleTap'},
     '@/lib/posts/tap': {createTapController: () => ({})},
@@ -106,7 +106,12 @@ test('one rail implementation: the feed card and the meal page both use PhotoRai
   // Phone: the arrows are desktop-only, as on the feed card.
   assert.match(rail, /hidden size-8 .* desktop:flex/);
   assert.ok(!/Not yet wired/.test(rail), 'stale comment removed');
-  assert.match(rail, /if \(!element\.clientWidth\) return;/);
+  assert.match(rail, /if \(!element\.clientWidth \|\| locked\) return;/);
+  assert.match(rail, /locked \? 'overflow-x-hidden' : 'overflow-x-auto'/);
+  assert.match(rail, /addEventListener\('wheel', onWheel, \{passive: false\}\)/);
+  assert.match(meal, /data-photo-dots/);
+  assert.match(meal, /Array\.from\(\{length:totalSlides\},/);
+  assert.match(meal, /dot===railIndex\?'bg-text':'bg-ring'/);
 });
 
 test('Carousel tells its parent which slide is showing, clamped to the photo slides (the feed dots)', async () => {
@@ -139,10 +144,17 @@ test('meal page: the owner can reach the tile slide, and every slide index is cl
   let photoRail = nodes(tree).find(node => node.type === 'PhotoRail');
   assert.equal(photoRail.props.count, 3, 'two photos plus the owner tile');
   assert.equal(photoRail.props.index, 0);
+  let dots = nodes(tree).find(node => node.props?.['data-photo-dots']);
+  assert.ok(dots, 'the meal page shows slide dots');
+  assert.equal(dots.props.children.length, 3, 'one dot per slide including the owner tile');
+  assert.match(dots.props.children[0].props.className, /bg-text/, 'the active dot is dark');
+
   photoRail.props.onIndexChange(2);
   tree = owner.render();
   photoRail = nodes(tree).find(node => node.type === 'PhotoRail');
   assert.equal(photoRail.props.index, 2, 'the tile slide index survives (was clamped to 1)');
+  dots = nodes(tree).find(node => node.props?.['data-photo-dots']);
+  assert.match(dots.props.children[2].props.className, /bg-text/, 'the tile dot is active on the tile slide');
   photoRail.props.onIndexChange(9);
   tree = owner.render();
   photoRail = nodes(tree).find(node => node.type === 'PhotoRail');
@@ -152,6 +164,8 @@ test('meal page: the owner can reach the tile slide, and every slide index is cl
   tree = await visitor.flush();
   photoRail = nodes(tree).find(node => node.type === 'PhotoRail');
   assert.equal(photoRail.props.count, 2, 'a visitor gets no tile');
+  dots = nodes(tree).find(node => node.props?.['data-photo-dots']);
+  assert.equal(dots.props.children.length, 2, 'a visitor has one dot fewer');
   photoRail.props.onIndexChange(5);
   tree = visitor.render();
   photoRail = nodes(tree).find(node => node.type === 'PhotoRail');
