@@ -75,9 +75,10 @@ export default function Carousel({slides,caption,postId,href,modelCommentId,fing
  const shown=slides.filter(slide=>!slide.id||!removed.includes(slide.id));
  useEffect(()=>{const receive=(event:Event)=>{const detail=(event as CustomEvent<{id:string;mediaId:string}>).detail;if(detail.id===postId)setRemoved(old=>[...old,detail.mediaId]);};window.addEventListener('media-removed',receive);return()=>window.removeEventListener('media-removed',receive);},[postId]);
  const totalSlides=shown.length+(canAddNotEaten&&!readOnly?1:0);
+ const railIndex=Math.min(index,Math.max(0,totalSlides-1));
  const changeIndex=(next:number)=>{setIndex(next);onSlideChange?.(Math.min(next,shown.length-1));};
  return <div ref={menus} className="group relative">
-  <PhotoRail count={totalSlides} index={index} onIndexChange={changeIndex} label={t('mealPhotos')}>
+  <PhotoRail count={totalSlides} index={railIndex} onIndexChange={changeIndex} label={t('mealPhotos')}>
    {shown.map((slide,i)=><div key={slide.id??`${postId}-${slide.kind??"photo"}-${i}`} className="relative aspect-square w-full shrink-0 snap-center">
     {slide.kind!=='card'?(readOnly?(href?<SharedPhotoLink href={href} label={t('openMealDetails')}><MealPhoto url={slide.url} priority={priority&&i===0} alt={caption||t('mealPhotoNumber',{number:formatNumber(locale,i+1,{useGrouping:false})})}/></SharedPhotoLink>:<MealPhoto url={slide.url} priority={priority&&i===0} alt={caption||t('mealPhotoNumber',{number:formatNumber(locale,i+1,{useGrouping:false})})}/>):<DoubleTap postId={postId} href={href} modelCommentId={modelCommentId} fingerprint={fingerprint}>
       <MealPhoto url={slide.url} priority={priority&&i===0} alt={caption||t('mealPhotoNumber',{number:formatNumber(locale,i+1,{useGrouping:false})})} />

@@ -1,13 +1,12 @@
 'use client';
-import {useRef, type ReactNode} from 'react';
+import {useEffect, useRef, type ReactNode} from 'react';
 import {useTranslations} from 'next-intl';
 
 // #1732 Part 1: one swipe rail for the feed card and the meal page (and the
 // whole-photo view). Scroll-snap row the finger carries sideways, which slide
 // is showing, desktop-only Previous/Next buttons and the arrow keys. The
 // owner's Add-a-photo/Leftovers tile is passed as the last slide by the caller.
-// Not yet wired: Carousel and OutlineOverlay move onto this piece next.
-export default function PhotoRail({count, index, onIndexChange, locked = false, label, children, desktopArrows = true}: {
+export default function PhotoRail({count, index, onIndexChange, locked = false, label, children, desktopArrows = true, windowKeys = false}: {
   count: number;
   index: number;
   onIndexChange: (index: number) => void;
@@ -15,6 +14,7 @@ export default function PhotoRail({count, index, onIndexChange, locked = false, 
   label?: string;
   children: ReactNode;
   desktopArrows?: boolean;
+  windowKeys?: boolean;
 }) {
   const t = useTranslations('post');
   const rail = useRef<HTMLDivElement>(null);
@@ -25,12 +25,38 @@ export default function PhotoRail({count, index, onIndexChange, locked = false, 
     const next = Math.max(0, Math.min(last, index + step));
     element.scrollTo({left: next * element.clientWidth, behavior: 'smooth'});
   };
+  // A change from the parent (a photo removed, a clamped index) moves the rail too.
+  useEffect(() => {
+    const element = rail.current;
+    if (!element || !element.clientWidth || locked) return;
+    const showing = Math.max(0, Math.min(last, Math.round(element.scrollLeft / element.clientWidth)));
+    if (showing !== index) element.scrollTo({left: index * element.clientWidth, behavior: 'auto'});
+  }, [index, count, last, locked]);
+  const moveRef = useRef(move);
+  useEffect(() => { moveRef.current = move; });
+  useEffect(() => {
+    if (!windowKeys) return;
+    const key = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !matchMedia('(min-width:1024px)').matches) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input,textarea,select,[contenteditable="true"]')) return;
+      const dialog = target?.closest('[role="dialog"]');
+      if (dialog && !dialog.classList.contains('desktop-post-dialog')) return;
+      const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+      if (!step) return;
+      event.preventDefault();
+      moveRef.current(step);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [windowKeys]);
   return <div className="group relative">
     <div ref={rail} onKeyDown={event => {
       if (locked || !matchMedia('(min-width:1024px)').matches) return;
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); move(event.key === 'ArrowRight' ? 1 : -1); }
     }} onScroll={event => {
       const element = event.currentTarget;
+      if (!element.clientWidth) return;
       onIndexChange(Math.max(0, Math.min(last, Math.round(element.scrollLeft / element.clientWidth))));
     }} className="flex snap-x snap-mandatory overflow-x-auto" style={locked ? {touchAction: 'none'} : undefined} aria-label={label ?? t('mealPhotos')} tabIndex={0}>
       {children}
