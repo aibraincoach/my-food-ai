@@ -165,6 +165,7 @@ export default function MealMap({
           loadedRef.current = true;
           clearTimeout(timeout);
           setLoaded(true);
+          element.setAttribute('data-map-view', JSON.stringify({z: map.getZoom(), c: map.getCenter()}));
           projectMarkers(map);
         });
         map.on('error', event => {
