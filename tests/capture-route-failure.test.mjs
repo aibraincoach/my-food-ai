@@ -22,7 +22,7 @@ test('all app route response literals omit error fields; codes exist in both dic
   }
   function visit(n){if(ts.isCallExpression(n)&&/^(NextResponse|Response)\.json$/.test(n.expression.getText(ast))&&n.arguments[0])payload(n.arguments[0]);ts.forEachChild(n,visit);}visit(ast);
  }
- assert.equal(coded,297,'main280 plus two synchronous leftovers-removal refusal sites plus fifteen #1827 Part B meds-vitamins route sites (two added for the 22023 trigger refusal); existing sites remain pinned');
+ assert.equal(coded,301,'main280 plus two synchronous leftovers-removal refusal sites plus four #1261 map route sites plus fifteen #1827 Part B meds-vitamins route sites (two added for the 22023 trigger refusal); existing sites remain pinned');
 });
 test('no production sentence-to-code classifier survives',()=>{
  assert.equal(fs.existsSync(new URL('src/lib/posts/capture-route-failure.ts',root)),false);
@@ -55,7 +55,7 @@ for(const file of new Set(golden.rows.map(r=>r.file))){const {ast,calls,methods}
   direct++;
  }
  else if(JSON.stringify(lines)===JSON.stringify(r.english))direct++;else unknown.push({...r,now:lines,expr:n?.arguments?.[0]?.getText(ast)});}
-}assert.equal(golden.rows.length,237);assert.deepEqual(unknown,[]);assert.equal(direct,237);
+}assert.equal(golden.rows.length,241);assert.deepEqual(unknown,[]);assert.equal(direct,241);
 });
 
 
