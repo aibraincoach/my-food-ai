@@ -153,7 +153,8 @@ export default function MealMap({
           minZoom: initial.minZoom,
           maxZoom: initial.maxZoom,
           attributionControl: false,
-          canvasContextAttributes: {preserveDrawingBuffer: true},
+          // The frame-capture build sets NEXT_PUBLIC_MAP_CAPTURE=1 so the proof can read the painted canvas; production keeps the default false.
+          canvasContextAttributes: {preserveDrawingBuffer: process.env.NEXT_PUBLIC_MAP_CAPTURE === '1'},
           dragRotate: false,
           pitchWithRotate: false,
           touchPitch: false,
