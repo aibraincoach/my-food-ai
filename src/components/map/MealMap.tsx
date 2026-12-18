@@ -160,7 +160,7 @@ export default function MealMap({
         });
         map.on('resize', () => projectMarkers(map));
       } catch (error) {
-        console.error('map init failed', error);
+        element.setAttribute('data-map-error', String((error as Error)?.message ?? error).slice(0, 300));
         fail();
       }
     })();
