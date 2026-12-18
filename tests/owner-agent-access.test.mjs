@@ -94,11 +94,12 @@ function loadAccessPage({role='owner',connections=[]}={}){
    if(['react','react/jsx-runtime'].includes(name))return require(name);
    if(name==='server-only')return{};
    if(name==='@/lib/brand')return{APP_NAME:'No Excuses Food App',SITE_URL:'https://example.test'};
+   if(name==='@/i18n/format')return{formatDate:(locale,value,zone,options)=>new Intl.DateTimeFormat(locale,{...options,timeZone:zone}).format(value)};
    if(name==='@/lib/admin/console-copy')return{consoleCopy:copy};
    if(name==='next/link')return{default:({children,...props})=>React.createElement('a',props,children)};
    if(name==='next/server')return{connection:async()=>{}};
    if(name==='next/navigation')return{notFound:()=>{throw Error('404');},redirect:()=>{throw Error('REDIRECT');},useRouter:()=>({refresh(){}})};
-   if(name==='next-intl/server')return{getTimeZone:async()=>'UTC'};
+   if(name==='next-intl/server')return{getTimeZone:async()=>'UTC',getLocale:async()=>'en'};
    if(name==='@/lib/admin/owner')return{requireOwner:async()=>({user:{id:'owner-id',email:'owner@example.test'},role})};
    if(name==='@/lib/admin/page-open')return{requireAdminPageOpen:async()=>'11111111-1111-4111-8111-111111111111'};
    if(name==='@/lib/cancellation')return{abortSignals:{scope:()=>{const c=new AbortController();return{signal:c.signal,abort(){},dispose(){}};}}};
@@ -151,6 +152,7 @@ function loadGuideRoute({user={id:'owner-id'},role='owner',authError=null,profil
  const client={auth:{getUser:async()=>{calls.push(['getUser']);return{data:{user:authError?null:user},error:authError};}},from(table){assert.equal(table,'profiles');const chain={select(){return chain;},eq(){return chain;},maybeSingle:async()=>({data:role===null?null:{role},error:profileError})};return chain;}};
  const mocks={
   '@/lib/brand':{APP_NAME:'No Excuses Food App',SITE_URL:'https://example.test'},
+  '@/i18n/format':{formatDate:(locale,value,zone,options)=>new Intl.DateTimeFormat(locale,{...options,timeZone:zone}).format(value)},
   '@/lib/supabase/server':{createClient:async()=>{calls.push(['createClient']);return client;}},
  };
  const source=ts.transpileModule(fs.readFileSync('src/app/agents/guide/route.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;

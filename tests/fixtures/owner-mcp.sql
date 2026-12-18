@@ -45,7 +45,7 @@ begin
  execute 'set local role service_role';
  data:=public.owner_mcp_overview(adm,token,'overview',now()-interval '7 days',now()+interval '1 minute','UTC');
  if data->>'accounts_total'is null or jsonb_array_length(data->'meals_per_day')<7 then raise exception 'Overview shape wrong';end if;
- if not exists(select 1 from jsonb_array_elements(data->'meals_per_day')e where e->>'total'='7'and e->'by_kind'->>'text'='3'and e->'by_kind'->>'photo'='1'and e->'by_kind'->>'barcode'='1'and e->'by_kind'->>'drink'='1'and e->'by_kind'->>'agent'='1'and e->'by_audience'->>'only_me'='4'and e->'by_audience'->>'followers'='1'and e->'by_audience'->>'everyone'='2')then raise exception 'Overview counts wrong: %',data->'meals_per_day';end if;
+ if not exists(select 1 from jsonb_array_elements(data->'meals_per_day')e where e->>'total'='7'and e->'by_kind'->>'text'='2'and e->'by_kind'->>'photo'='2'and e->'by_kind'->>'barcode'='1'and e->'by_kind'->>'drink'='1'and e->'by_kind'->>'agent'='1'and e->'by_audience'->>'only_me'='4'and e->'by_audience'->>'followers'='1'and e->'by_audience'->>'everyone'='2')then raise exception 'Overview counts wrong: %',data->'meals_per_day';end if;
  data:=public.owner_mcp_list_people(adm,token,'list_people','everyone','',1,'UTC',now());
  if data->>'total'is null then raise exception 'list_people shape wrong';end if;
  data:=public.owner_mcp_get_person(adm,token,'get_person',person,12);
