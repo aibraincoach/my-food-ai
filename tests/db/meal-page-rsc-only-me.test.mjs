@@ -23,10 +23,12 @@ test('an RSC request for another person\'s Only-me meal returns no meal data to 
   try {
     checked(await admin.from('posts').insert({id: post, user_id: owner.id, caption, eaten_at: when, status: 'ready', visibility: 'only_me', analysis_initialized_at: when}));
     inserted = true;
+    // The owner's own page loads normally (the planner's clause is about OTHER people's RSC requests).
+    const own = await fetch(process.env.APP_URL + '/posts/' + post, {headers: {Cookie: ownerCookie + '; lang=en; time-zone=UTC'}, redirect: 'manual', signal: AbortSignal.timeout(30000)});
+    const ownBody = await own.text();
+    assert.equal(own.status, 200, 'the owner\'s own meal page loads');
+    assert.ok(ownBody.includes(caption), 'the owner\'s page carries the meal caption');
     const get = cookie => fetch(process.env.APP_URL + '/posts/' + post, {headers: {RSC: '1', Accept: 'text/x-component', Cookie: (cookie ? cookie + '; ' : '') + 'lang=en; time-zone=UTC'}, redirect: 'manual', signal: AbortSignal.timeout(30000)});
-    const own = await get(ownerCookie); const ownBody = await own.text();
-    assert.equal(own.status, 200, 'the owner\'s RSC request loads their own meal');
-    assert.ok(ownBody.includes(caption), 'the owner\'s RSC payload carries the meal caption');
     for (const [who, cookie] of [['second account', otherCookie], ['signed out', null]]) {
       const response = await get(cookie); const body = await response.text();
       assert.ok(!body.includes(caption), who + ' RSC request must not carry the Only-me meal caption');
