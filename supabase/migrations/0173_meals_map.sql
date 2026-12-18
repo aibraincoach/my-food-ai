@@ -214,9 +214,9 @@ begin
   end if;
   -- Only an Everyone meal with a saved location keeps the map switch on.
   -- The caller sends p_audience; when it is absent the switch stays off.
-  map_on:=coalesce((p_args->>'p_show_on_map')::boolean,false)
+  map_on:=coalesce(coalesce((p_args->>'p_show_on_map')::boolean,false)
     and nullif(p_args->'p_location','null'::jsonb) is not null
-    and p_args->>'p_audience'='everyone';
+    and coalesce(p_args->>'p_audience','')='everyone', false);
   result:=public.publish_authored_post_before_show_on_map(p_kind,p_args,p_author_locale);
   if not coalesce((result->>'published')::boolean,false) then
    update public.post_upload_drafts set show_on_map=map_on

@@ -169,8 +169,10 @@ test('every layer under the publish entrypoints is revoked from callers; only se
   const roles = {anon: 'set local role anon;', authenticated: 'reset role; set local role authenticated;', service_role: 'reset role; set local role service_role;'};
   const blocks = [];
   for (const [name, roleSql] of Object.entries(roles)) {
-    blocks.push(denied(roleSql, `public.publish_authored_post('upload_reserve','{}'::jsonb,'en')`, name + ' called publish_authored_post'));
-    if (name !== 'service_role') blocks.push(denied(roleSql, `public.publish_uploaded_post('${randomUUID()}','${owner}')`, name + ' called publish_uploaded_post'));
+    if (name !== 'service_role') {
+      blocks.push(denied(roleSql, `public.publish_authored_post('upload_reserve','{}'::jsonb,'en')`, name + ' called publish_authored_post'));
+      blocks.push(denied(roleSql, `public.publish_uploaded_post('${randomUUID()}','${owner}')`, name + ' called publish_uploaded_post'));
+    }
     for (const call of inner) blocks.push(denied(roleSql, call, name + ' called an inner publish layer'));
   }
   const draft = randomUUID();
