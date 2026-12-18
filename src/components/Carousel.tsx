@@ -17,6 +17,7 @@ import UndoToast from '@/components/UndoToast';
 import type {FeedItem} from '@/lib/posts/feed';
 import {toNumber,hasNutrientTrace} from '@/lib/nutrition/totals';
 import PhotoRemoval from '@/components/PhotoRemoval';
+import PhotoRail from '@/components/PhotoRail';
 export type Slide={id?:string;url:string;kind?:'photo'|'card';not_eaten?:boolean;width?:number;height?:number};
 export default function Carousel({slides,caption,postId,href,modelCommentId,fingerprint,nutrition,items=[],onIndexChange,canAddNotEaten=false,priority=false,readOnly=false}:{readOnly?:boolean;priority?:boolean;items?:FeedItem[];slides:Slide[];caption:string;postId:string;href?:string;modelCommentId:string|null;fingerprint:string|null;nutrition:ReactNode;onIndexChange?:(index:number)=>void;canAddNotEaten?:boolean}) {
  const t=useTranslations('post'),tm=useTranslations('postMenu'),tn=useTranslations('nutrition'),locale=useLocale() as Locale;
@@ -73,11 +74,9 @@ export default function Carousel({slides,caption,postId,href,modelCommentId,fing
  },[postId,router,t]);
  const shown=slides.filter(slide=>!slide.id||!removed.includes(slide.id));
  useEffect(()=>{const receive=(event:Event)=>{const detail=(event as CustomEvent<{id:string;mediaId:string}>).detail;if(detail.id===postId)setRemoved(old=>[...old,detail.mediaId]);};window.addEventListener('media-removed',receive);return()=>window.removeEventListener('media-removed',receive);},[postId]);
- const rail=useRef<HTMLDivElement>(null);
- const lastSlide=Math.max(0,shown.length+(canAddNotEaten&&!readOnly?1:0)-1);
- const move=(step:number)=>{const element=rail.current;if(!element)return;const next=Math.max(0,Math.min(lastSlide,index+step));element.scrollTo({left:next*element.clientWidth,behavior:'smooth'});};
+ const totalSlides=shown.length+(canAddNotEaten&&!readOnly?1:0);
  return <div ref={menus} className="group relative">
-  <div ref={rail} onKeyDown={event=>{if(!matchMedia("(min-width:1024px)").matches)return;if(event.key==="ArrowLeft"||event.key==="ArrowRight"){event.preventDefault();move(event.key==="ArrowRight"?1:-1);}}} className="flex snap-x snap-mandatory overflow-x-auto" onScroll={event=>{const element=event.currentTarget;const next=Math.round(element.scrollLeft/element.clientWidth);setIndex(next);onIndexChange?.(Math.min(next,shown.length-1));}} aria-label={t('mealPhotos')} tabIndex={0}>
+  <PhotoRail count={totalSlides} index={index} onIndexChange={setIndex} label={t('mealPhotos')}>
    {shown.map((slide,i)=><div key={slide.id??`${postId}-${slide.kind??"photo"}-${i}`} className="relative aspect-square w-full shrink-0 snap-center">
     {slide.kind!=='card'?(readOnly?(href?<SharedPhotoLink href={href} label={t('openMealDetails')}><MealPhoto url={slide.url} priority={priority&&i===0} alt={caption||t('mealPhotoNumber',{number:formatNumber(locale,i+1,{useGrouping:false})})}/></SharedPhotoLink>:<MealPhoto url={slide.url} priority={priority&&i===0} alt={caption||t('mealPhotoNumber',{number:formatNumber(locale,i+1,{useGrouping:false})})}/>):<DoubleTap postId={postId} href={href} modelCommentId={modelCommentId} fingerprint={fingerprint}>
       <MealPhoto url={slide.url} priority={priority&&i===0} alt={caption||t('mealPhotoNumber',{number:formatNumber(locale,i+1,{useGrouping:false})})} />
@@ -86,8 +85,7 @@ export default function Carousel({slides,caption,postId,href,modelCommentId,fing
     {slide.not_eaten&&!unmarked.includes(slide.id??'')&&<span className="absolute bottom-3 left-3 rounded-field bg-text px-3 py-[6px] text-slide-label text-surface">{t('leftovers')}</span>}
    </div>)}
    {!readOnly&&canAddNotEaten&&<button type="button" onClick={()=>window.dispatchEvent(new CustomEvent('open-entry',{detail:{entry:'camera',forPost:postId,notEaten:true}}))} className="flex aspect-square w-full shrink-0 snap-center flex-col items-center justify-center gap-3 bg-surface text-text" aria-label={t('addLeftoversPhoto')}><span className="flex size-16 items-center justify-center rounded-card border-[1.5px] border-dashed border-ring text-[28px]">+</span><span className="text-body">{t('addAPhoto')}</span><span className="text-detail text-muted">{t('leftovers')}</span></button>}
-  </div>
-  {lastSlide>0&&<><button type="button" aria-label={t('previousSlide')} disabled={index===0} onClick={()=>move(-1)} className="absolute left-3 top-1/2 hidden size-8 -translate-y-1/2 items-center justify-center rounded-circle bg-surface-94 text-xl text-text opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 disabled:invisible desktop:flex">‹</button><button type="button" aria-label={t('nextSlide')} disabled={index>=lastSlide} onClick={()=>move(1)} className="absolute right-3 top-1/2 hidden size-8 -translate-y-1/2 items-center justify-center rounded-circle bg-surface-94 text-xl text-text opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 disabled:invisible desktop:flex">›</button></>}
+  </PhotoRail>
   {unmarkToast>0&&<UndoToast key={`unmark-${unmarkToast}`} text={t('leftoversUnmarked')} ms={6000} onUndo={undoUnmark}/>}
   {error&&<p role="alert" className="px-inset text-meta text-muted">{error}</p>}
   {shown.length>1&&index<shown.length&&<span className="absolute left-3 top-3 w-fit rounded-tile bg-overlay px-2 text-meta text-surface" aria-live="polite">{t('slideCount',{current:formatNumber(locale,Math.min(index+1,shown.length),{useGrouping:false}),total:formatNumber(locale,shown.length,{useGrouping:false})})}</span>}
