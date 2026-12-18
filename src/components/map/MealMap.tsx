@@ -145,7 +145,7 @@ export default function MealMap({
         map.on('error', event => {
           const error = (event as {error?: {name?: string; message?: string}}).error;
           if (error?.name === 'AbortError') return;
-          element.setAttribute('data-map-error', String(error?.message ?? 'map error').slice(0, 300));
+          document.documentElement.setAttribute('data-map-error', String(error?.message ?? 'map error').slice(0, 300));
           fail();
         });
         map.on('moveend', () => {
@@ -161,7 +161,7 @@ export default function MealMap({
         });
         map.on('resize', () => projectMarkers(map));
       } catch (error) {
-        element.setAttribute('data-map-error', String((error as Error)?.message ?? error).slice(0, 300));
+        document.documentElement.setAttribute('data-map-error', String((error as Error)?.message ?? error).slice(0, 300));
         fail();
       }
     })();
