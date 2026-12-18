@@ -143,8 +143,9 @@ export default function MealMap({
           projectMarkers(map);
         });
         map.on('error', event => {
-          const name = (event as {error?: {name?: string}}).error?.name;
-          if (name === 'AbortError') return;
+          const error = (event as {error?: {name?: string; message?: string}}).error;
+          if (error?.name === 'AbortError') return;
+          element.setAttribute('data-map-error', String(error?.message ?? 'map error').slice(0, 300));
           fail();
         });
         map.on('moveend', () => {
