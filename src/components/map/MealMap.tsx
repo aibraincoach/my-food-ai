@@ -227,7 +227,7 @@ export default function MealMap({
   };
 
   return <div className={`relative overflow-hidden rounded-field bg-card ${className}`} style={{height: VIEW_HEIGHT}}>
-    <div ref={container} data-meal-map className="absolute inset-0" />
+    <div ref={container} data-meal-map className="absolute inset-0" style={{height: VIEW_HEIGHT}} />
     {!loaded && !failed && <p role="status" className="absolute left-2 top-2 z-10 rounded-chip bg-surface/90 px-2 py-1 text-meta text-muted">{t('loading')}</p>}
     {failed && <div data-map-tiles-failed className="absolute inset-0 flex items-center justify-center bg-card p-4" />}
     {!failed && markers.map(marker => {
