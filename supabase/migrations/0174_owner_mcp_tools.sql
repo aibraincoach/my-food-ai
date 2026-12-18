@@ -395,9 +395,9 @@ begin
  perform public.owner_mcp_set_context(p_actor,p_token,p_tool);
  perform public.admin_record_open(p_actor,null,'overview',null,null);
  with bounds as(select p_from f,p_until u,p_zone z),
- days as(select generate_series((p_from at time zone p_zone)::date,((p_until-interval '1 microsecond')at time zone p_zone)::date,interval '1 day')::date day),
+ days as(select generate_series((p_from at time zone p_zone)::date,((p_until-interval '1 microsecond')at time zone p_zone)::date,interval '1 day')::date as day),
  meals as materialized(
-  select p.id,p.user_id,p.visibility,(p.created_at at time zone p_zone)::date day,
+  select p.id,p.user_id,p.visibility,(p.created_at at time zone p_zone)::date as day,
    case
     when p.agent_token_id is not null then 'agent'
     when exists(select 1 from public.intake_logs i where i.post_id=p.id and i.source='sheet')then 'drink'
@@ -408,19 +408,19 @@ begin
   from public.posts p,bounds b where p.deleted_at is null and p.created_at>=b.f and p.created_at<b.u
  ),
  people_daily as(select day,count(distinct user_id)::bigint n from meals group by day),
- people_week as(select date_trunc('week',day::timestamp)::date week,count(distinct user_id)::bigint n from meals group by 1),
- people_month as(select date_trunc('month',day::timestamp)::date month,count(distinct user_id)::bigint n from meals group by 1),
- signups as(select (u.created_at at time zone b.z)::date day,count(*)::bigint n from auth.users u,bounds b where u.created_at>=b.f and u.created_at<b.u group by 1),
+ people_week as(select date_trunc('week',day::timestamp)::date as week,count(distinct user_id)::bigint n from meals group by 1),
+ people_month as(select date_trunc('month',day::timestamp)::date as month,count(distinct user_id)::bigint n from meals group by 1),
+ signups as(select (u.created_at at time zone b.z)::date as day,count(*)::bigint n from auth.users u,bounds b where u.created_at>=b.f and u.created_at<b.u group by 1),
  meal_days as(select day,count(*)::bigint total,
   jsonb_build_object('agent',count(*)filter(where kind='agent'),'drink',count(*)filter(where kind='drink'),'barcode',count(*)filter(where kind='barcode'),'photo',count(*)filter(where kind='photo'),'text',count(*)filter(where kind='text'))by_kind,
   jsonb_build_object('only_me',count(*)filter(where visibility='only_me'),'followers',count(*)filter(where visibility='followers'),'everyone',count(*)filter(where visibility='everyone'))by_audience
   from meals group by day),
- follows_days as(select (f.created_at at time zone b.z)::date day,count(*)::bigint n from public.follows f,bounds b where f.created_at>=b.f and f.created_at<b.u group by 1),
- likes_days as(select (l.created_at at time zone b.z)::date day,count(*)::bigint n from public.post_likes l,bounds b where l.created_at>=b.f and l.created_at<b.u group by 1),
- replies_days as(select (r.created_at at time zone b.z)::date day,count(*)::bigint n from public.post_replies r,bounds b where r.created_at>=b.f and r.created_at<b.u group by 1),
+ follows_days as(select (f.created_at at time zone b.z)::date as day,count(*)::bigint n from public.follows f,bounds b where f.created_at>=b.f and f.created_at<b.u group by 1),
+ likes_days as(select (l.created_at at time zone b.z)::date as day,count(*)::bigint n from public.post_likes l,bounds b where l.created_at>=b.f and l.created_at<b.u group by 1),
+ replies_days as(select (r.created_at at time zone b.z)::date as day,count(*)::bigint n from public.post_replies r,bounds b where r.created_at>=b.f and r.created_at<b.u group by 1),
  link_days as(select s.day as day,sum(s.link_opens)::bigint n from public.meal_daily_statistics s,bounds b where s.day between (b.f at time zone b.z)::date and ((b.u-interval '1 microsecond')at time zone b.z)::date group by s.day),
- errors_days as(select (e.at at time zone b.z)::date day,count(*)::bigint n from public.admin_console_errors(p_from,p_until)e,bounds b group by 1),
- jobs_days as(select (j.created_at at time zone b.z)::date day,count(*)::bigint n from public.jobs j,bounds b where j.created_at>=b.f and j.created_at<b.u group by 1)
+ errors_days as(select (e.at at time zone b.z)::date as day,count(*)::bigint n from public.admin_console_errors(p_from,p_until)e,bounds b group by 1),
+ jobs_days as(select (j.created_at at time zone b.z)::date as day,count(*)::bigint n from public.jobs j,bounds b where j.created_at>=b.f and j.created_at<b.u group by 1)
  select jsonb_build_object(
   'range',jsonb_build_object('from',p_from,'until',p_until,'zone',p_zone),
   'accounts_total',(select count(*)::bigint from auth.users),
