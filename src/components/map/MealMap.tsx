@@ -159,7 +159,8 @@ export default function MealMap({
           if (map.getZoom() >= propsRef.current.maxZoom - 0.001) setLimitHit(true);
         });
         map.on('resize', () => projectMarkers(map));
-      } catch {
+      } catch (error) {
+        console.error('map init failed', error);
         fail();
       }
     })();
