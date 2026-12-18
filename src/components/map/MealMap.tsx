@@ -48,12 +48,14 @@ function loadEngine(): Promise<MapEngine> {
     const globals = window as unknown as {__mfaMaplibre?: MapEngine['maplibregl']; __mfaBasemaps?: MapEngine['basemaps']; pmtiles?: {Protocol: new () => {tile: unknown}}};
     const finish = () => {
       const maplibregl = globals.__mfaMaplibre, basemaps = globals.__mfaBasemaps, pmtiles = globals.pmtiles;
+      document.documentElement.setAttribute('data-map-vendor-state', `${!!maplibregl},${!!basemaps},${!!pmtiles}`);
       if (!maplibregl || !basemaps || !pmtiles) return false;
       try {
         maplibregl.addProtocol('pmtiles', new pmtiles.Protocol().tile as never);
+        document.documentElement.setAttribute('data-map-vendor', 'ready');
         resolve({maplibregl, basemaps});
         return true;
-      } catch (error) { reject(error); return true; }
+      } catch (error) { document.documentElement.setAttribute('data-map-vendor', 'error'); reject(error); return true; }
     };
     if (finish()) return;
     const moduleScript = document.createElement('script');
@@ -61,11 +63,12 @@ function loadEngine(): Promise<MapEngine> {
     moduleScript.textContent = `import * as maplibre from '/map/vendor/maplibre-gl.mjs';import * as basemaps from '/map/vendor/basemaps.mjs';window.__mfaMaplibre=maplibre;window.__mfaBasemaps=basemaps;window.dispatchEvent(new Event('mfa-map-vendor'));`;
     const classicScript = document.createElement('script');
     classicScript.src = '/map/vendor/pmtiles.js';
-    const onError = () => { engine = null; reject(Error('map vendor failed to load')); };
+    const onError = () => { document.documentElement.setAttribute('data-map-vendor', 'load-error'); engine = null; reject(Error('map vendor failed to load')); };
     moduleScript.onerror = onError; classicScript.onerror = onError;
     const check = () => { if (finish()) { window.removeEventListener('mfa-map-vendor', check); classicScript.removeEventListener('load', check); } };
     window.addEventListener('mfa-map-vendor', check);
     classicScript.addEventListener('load', check);
+    document.documentElement.setAttribute('data-map-vendor', 'loading');
     document.head.append(classicScript, moduleScript);
   }).catch(error => { engine = null; throw error; });
   return engine;
