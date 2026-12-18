@@ -26,9 +26,9 @@ test('owner connection list projection keeps last four only and drops secrets',(
  assert.throws(()=>projectOwnerAgentConnection({id:'bad',name:'x',token_last4:'4f2a',created_at:at,last_used_at:null,revoked_at:null}));
  assert.throws(()=>projectOwnerAgentConnection({id,name:'x',token_last4:'toolong',created_at:at,last_used_at:null,revoked_at:null}));
  assert.equal(projectOwnerAgentConnections([]).length,0);
- assert.equal(ownerLastUsedText(null,'UTC',new Date(at)),null);
- assert.equal(ownerLastUsedText('2026-12-09T08:12:00Z','UTC',new Date('2026-12-09T12:00:00Z')),'today, 8:12 AM');
- assert.equal(ownerLastUsedText('2026-12-02T08:12:00Z','UTC',new Date(at)),'Dec 2');
+ assert.equal(ownerLastUsedText('en',null,'UTC',new Date(at)),null);
+ assert.equal(ownerLastUsedText('en','2026-12-09T08:12:00Z','UTC',new Date('2026-12-09T12:00:00Z')),'8:12 AM');
+ assert.equal(ownerLastUsedText('en','2026-12-02T08:12:00Z','UTC',new Date(at)),'Dec 2');
 });
 test('warning words match the amendment exactly in EN and JA messages',()=>{
  assert.equal(en.adminConsole.ownerAgentsWarning,WARNING);

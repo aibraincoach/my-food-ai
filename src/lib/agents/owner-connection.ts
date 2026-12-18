@@ -1,4 +1,6 @@
 import {SITE_URL} from '@/lib/brand';
+import {formatDate} from '@/i18n/format';
+import type {Locale} from '@/i18n/locales';
 export const OWNER_CONNECTION_KEY=/^mfa_own_[A-Za-z0-9]{32}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type OwnerAgentConnection={id:string;name:string;token_last4:string;created_at:string;last_used_at:string|null;revoked_at:string|null};
@@ -23,16 +25,13 @@ export function projectOwnerAgentConnections(value:unknown):OwnerAgentConnection
  if(!Array.isArray(value))throw Error('Invalid owner connection list');
  return value.map(projectOwnerAgentConnection);
 }
-export function ownerConnectionDate(value:string,zone:string):string{
- return new Intl.DateTimeFormat('en',{timeZone:zone,month:'short',day:'numeric'}).format(new Date(value));
+export function ownerConnectionDate(locale:Locale,value:string,zone:string):string{
+ return formatDate(locale,new Date(value),zone,{month:'short',day:'numeric'});
 }
-export function ownerLastUsedText(value:string|null,zone:string,now=new Date()):string|null{
+export function ownerLastUsedText(locale:Locale,value:string|null,zone:string,now=new Date()):string|null{
  if(value===null)return null;
  const date=new Date(value),day=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'});
  const current=day.format(date),today=day.format(now);
- if(current===today){
-  const time=new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit'}).format(date);
-  return 'today, '+time;
- }
- return new Intl.DateTimeFormat('en',{timeZone:zone,month:'short',day:'numeric'}).format(date);
+ if(current===today)return formatDate(locale,date,zone,{hour:'numeric',minute:'2-digit'});
+ return formatDate(locale,date,zone,{month:'short',day:'numeric'});
 }

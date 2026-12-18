@@ -3,6 +3,7 @@ import {useEffect,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {ownerConnectionAddress,ownerConnectionDate,ownerLastUsedText,type OwnerAgentConnection} from '@/lib/agents/owner-connection';
 import {createOwnerAgentAction,revokeOwnerAgentAction} from './owner-agents-actions';
+import type {Locale} from '@/i18n/locales';
 export type OwnerAgentCopy={
  ownerAgentsHeading:string;ownerAgentsIntro:string;ownerAgentsWarning:string;ownerAgentsCanRead:string;ownerAgentsCannotChange:string;
  ownerAgentsConnectAnother:string;ownerAgentsMakeOne:string;ownerAgentsConnect:string;ownerAgentsName:string;ownerAgentsNamePlaceholder:string;ownerAgentsNameHint:string;
@@ -21,7 +22,7 @@ export function OwnerConnectionWarning({text}:{text:string}){
   <p>{text}</p>
  </div>;
 }
-export default function OwnerAgentConnections({connections:initialConnections,asOf,zone,copy}:{connections:OwnerAgentConnection[];asOf:string;zone:string;copy:OwnerAgentCopy}){
+export default function OwnerAgentConnections({connections:initialConnections,asOf,zone,locale,copy}:{connections:OwnerAgentConnection[];asOf:string;zone:string;locale:Locale;copy:OwnerAgentCopy}){
  const router=useRouter();
  const [connections,setConnections]=useState(initialConnections);
  const [creating,setCreating]=useState(false);
@@ -91,7 +92,7 @@ export default function OwnerAgentConnections({connections:initialConnections,as
    <ul className="divide-y divide-hairline">
     {connections.map(connection=>{
      const revoked=Boolean(connection.revoked_at);
-     const lastUsed=ownerLastUsedText(connection.last_used_at,zone,now);
+     const lastUsed=ownerLastUsedText(locale,connection.last_used_at,zone,now);
      return <li key={connection.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
       <div className="min-w-0 space-y-1">
        <div className="flex flex-wrap items-center gap-2">
@@ -99,7 +100,7 @@ export default function OwnerAgentConnections({connections:initialConnections,as
         <strong className="break-words">{connection.name}</strong>
         <span className="rounded-md bg-field px-2 py-0.5 text-meta text-muted">{revoked?copy.ownerAgentsRevoked:copy.ownerAgentsActive}</span>
        </div>
-       <p className="text-meta text-muted">{fill(copy.ownerAgentsCreatedStamp,{date:ownerConnectionDate(connection.created_at,zone),last4:connection.token_last4})}</p>
+       <p className="text-meta text-muted">{fill(copy.ownerAgentsCreatedStamp,{date:ownerConnectionDate(locale,connection.created_at,zone),last4:connection.token_last4})}</p>
        <p className="text-meta text-muted">{lastUsed===null?copy.ownerAgentsNeverUsed:fill(copy.ownerAgentsLastUsed,{when:lastUsed})}</p>
       </div>
       {!revoked&&<button type="button" onClick={()=>{setRevokeTarget(connection);setRevokeError('');}} className="inline-flex min-h-tap items-center rounded-field border border-line px-3 font-semibold">{copy.ownerAgentsRevoke}</button>}
