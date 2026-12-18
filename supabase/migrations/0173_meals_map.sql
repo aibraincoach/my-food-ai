@@ -44,8 +44,8 @@ language sql immutable as $$
  from (select floor((p_lat+90)/0.0045) as band) v
 $$;
 revoke all on function public.map_area_step(double precision),public.map_area_id(double precision,double precision),
-grant execute on function public.map_area_id(double precision,double precision),public.map_area_center(double precision,double precision) to anon,authenticated,service_role;
  public.map_area_center(double precision,double precision) from public,anon,authenticated,service_role;
+grant execute on function public.map_area_id(double precision,double precision),public.map_area_center(double precision,double precision) to anon,authenticated,service_role;
 
 create index post_locations_lat_lng on public.post_locations(lat,lng);
 
