@@ -53,6 +53,7 @@ test('area map returns only areas with at least two different people and never r
     ${check(`(select area_id='${areaId}' and meal_count=2 and meal_ids=array['${p.a2}'::uuid,'${p.a1}'::uuid] from public.map_public_areas(35.5,139.6,35.9,139.95))`, 'area meals must be the two public switched-on meals newest first')}
     ${check(`(select center_lat<>35.6500 and center_lng<>139.7000 from public.map_public_areas(35.5,139.6,35.9,139.95))`, 'area centre must be a grid point, not a meal coordinate')}
     ${check(`(select pg_get_function_result('public.map_public_areas(double precision,double precision,double precision,double precision)'::regprocedure) not like '%lat double precision, lng double precision%')`, 'the RPC must not expose per-meal lat/lng')}
+    reset role;
     ${check(`exists(select 1 from public.posts where id='${p.a1}' and show_on_map)`, 'the switch stays on the row only')}
     ${'reset role;' + actor(follower)}
     ${check(`(select meal_count=2 from public.map_public_areas(35.5,139.6,35.9,139.95))`, 'signed-in viewers see the same two-person area')}
