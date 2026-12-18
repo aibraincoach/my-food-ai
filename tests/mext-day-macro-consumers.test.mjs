@@ -32,6 +32,7 @@ function render(file,locale,day){
   if(name==='@/lib/intake/intake')return {intakeLine:()=>''};
 
   if(name==='@/components/ResultsCard')return {ResultsCard:()=>null};
+  if(name==='@/components/MedEntries')return {default:()=>null};
   if(name==='@/components/ui/Icon')return {Icon:()=>null};
   throw Error(name);
  }});

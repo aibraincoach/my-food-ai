@@ -1,7 +1,7 @@
 import type { SVGProps } from 'react';
 import { tokens } from '@/lib/theme/tokens';
 
-export type IconName = 'settings' | 'home' | 'search' | 'compass' | 'heart' | 'arrow-up' | 'plus' | 'days' | 'profile' | 'close' | 'back' | 'chevron-down' | 'camera' | 'thumb' | 'mic' | 'flip' | 'entry-camera' | 'entry-text' | 'entry-drink' | 'entry-coffee' | 'thumb-up' | 'thumb-down' | 'comment' | 'log-again' | 'bookmark' | 'chevron-right' | 'clock' | 'photo-add' | 'pin' | 'person-plus' | 'check';
+export type IconName = 'settings' | 'home' | 'search' | 'compass' | 'heart' | 'arrow-up' | 'plus' | 'days' | 'profile' | 'close' | 'back' | 'chevron-down' | 'camera' | 'thumb' | 'mic' | 'flip' | 'entry-camera' | 'entry-text' | 'entry-drink' | 'entry-coffee' | 'entry-meds' | 'thumb-up' | 'thumb-down' | 'comment' | 'log-again' | 'bookmark' | 'chevron-right' | 'clock' | 'photo-add' | 'pin' | 'person-plus' | 'check';
 type Props = SVGProps<SVGSVGElement> & { name: IconName; active?: boolean; down?: boolean; size?: number; label?: string };
 
 export function Icon({ name, active = false, down = false, size, label, style, ...props }: Props) {
@@ -26,6 +26,7 @@ export function Icon({ name, active = false, down = false, size, label, style, .
     'entry-text': <path d="M4 6h16M4 12h10M4 18h7" />,
     'entry-drink': <path d="M6 3h12l-1.5 17h-9z M7 9h10" />,
     'entry-coffee': <path d="M4 8h12v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z M16 10h2a2 2 0 0 1 0 4h-2 M7 4v2M10 3v3" />,
+    'entry-meds': <><rect x="3.5" y="8.5" width="17" height="7" rx="3.5" transform="rotate(-45 12 12)" /><path d="m8.8 8.8 6.4 6.4" /></>,
     home: <path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z" fill={active ? 'currentColor' : 'none'} />,
     compass: <><circle cx="12" cy="12" r="9"/><path d="m16 8-2 6-6 2 2-6z" fill={active ? 'currentColor' : 'none'}/></>,
     'arrow-up': <path d="M12 20V4m-6 6 6-6 6 6"/>,

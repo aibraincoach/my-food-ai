@@ -91,7 +91,8 @@
     "text": "Text",
     "drink": "Drink",
     "coffee": "Coffee",
-    "saved": "Saved"
+    "saved": "Saved",
+    "meds": "Meds & vitamins"
   },
   "errors": {
     "frontPage": "Front page",
@@ -969,7 +970,7 @@
     "drank": "Drank",
     "mealsOnDate": "Meals on {date}",
     "closeDay": "Close day",
-    "cellSummary": "{date}{hasDay, select, yes {, {count} {count, plural, one {meal} other {meals}}{hasPending, select, yes {, {unfinished} not finished} other {}}{hasIntake, select, yes {, drank} other {}}{ready, select, yes {, {kcal} kcal{hasGap, select, yes {, {gap}} other {}}} other {}}} other {}}",
+    "cellSummary": "{date}{hasDay, select, yes {, {count} {count, plural, one {meal} other {meals}}{hasPending, select, yes {, {unfinished} not finished} other {}}{hasIntake, select, yes {, drank} other {}}{hasMeds, select, yes {, meds & vitamins} other {}}{ready, select, yes {, {kcal} kcal{hasGap, select, yes {, {gap}} other {}}} other {}}} other {}}",
     "firstOfMonth": "{month} 1",
     "loadingMonth": "Loading month…",
     "openDayDesktop": "Open the day",
@@ -998,7 +999,9 @@
     "postDetail": "Post detail",
     "closePostDetail": "Close post detail",
     "previousPost": "Previous post",
-    "nextPost": "Next post"
+    "nextPost": "Next post",
+    "medsCount": "Meds & vitamins: {amount}",
+    "medsAdd": "Add meds & vitamins"
   },
   "discover": {
     "title": "Discover",
@@ -1560,7 +1563,12 @@
     "lastFoodPhotoRemovalRefused": "Keep at least one food photo.",
     "agentReadOnly": "This key is read-only.",
     "agentAddressReadOnly": "Only read-only keys can be used in an address.",
-    "agentModeInvalid": "Choose read-only or read-write."
+    "agentModeInvalid": "Choose read-only or read-write.",
+    "medsEntryInvalid": "Enter a name, an amount above 0 and a valid unit and time.",
+    "medsEntrySaveFailed": "Could not save. Your entry is still here.",
+    "medsEntryDeleteFailed": "Could not delete the entry.",
+    "medsEntryNotFound": "That entry was not found.",
+    "medsRecentFailed": "Recent names could not be loaded."
   },
   "nutrition": {
     "summaryMeal": "Consumed: {hasCount, select, yes {{count} · } other {}}{calories} kcal{hasDrink, select, yes { · {ml} ml drank{hasCaffeine, select, yes { · {caffeine} mg caffeine} other {}}} other {}} · {protein} g protein · {carbs} g carbs · {fat} g fat{hasWater, select, yes { · {water} ml water} other {}}{hasGap, select, yes { · {gap}} other {}}{hasLeftovers, select, yes { · Leftovers: {leftovers} g} other {}}",
@@ -1852,5 +1860,40 @@
     "privateMeal": "Only you can see this meal, so it has no views from others.",
     "viewDefinition": "A view is counted each time the meal is shown to a person.",
     "linkDefinition": "A link open is counted each time someone opens this meal from a shared link."
+  },
+  "meds": {
+    "titleNew": "Log something you took",
+    "titleEdit": "Edit entry",
+    "nameLabel": "Name",
+    "namePlaceholder": "e.g. Vitamin D",
+    "recent": "Recent",
+    "amountLabel": "Amount",
+    "unitLabel": "Unit",
+    "unitMg": "mg",
+    "unitMcg": "mcg",
+    "unitG": "g",
+    "unitIU": "IU",
+    "unitMl": "mL",
+    "unitTablet": "tablet",
+    "unitCapsule": "capsule",
+    "unitDose": "dose",
+    "timeLabel": "Time",
+    "now": "Now",
+    "privacyLine": "Only you can see this. It is never posted, shown in Discover or put in a shared link.",
+    "noCaloriesLine": "No calories. Your meal totals don’t change.",
+    "save": "Save",
+    "saving": "Saving…",
+    "deleteEntry": "Delete entry",
+    "deleting": "Deleting…",
+    "saveFailed": "Could not save. Your entry is still here.",
+    "tryAgain": "Try again",
+    "deleteFailed": "Could not delete the entry.",
+    "deleted": "Entry deleted",
+    "undoFailed": "Could not restore the entry.",
+    "dismiss": "Dismiss",
+    "sectionTitle": "Meds & vitamins",
+    "empty": "Nothing logged yet. Add a vitamin, a medicine or an injection.",
+    "add": "Add",
+    "editLabel": "Edit {name}"
   }
 }

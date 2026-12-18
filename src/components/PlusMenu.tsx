@@ -5,17 +5,20 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { tokens } from "@/lib/theme/tokens";
 
-export type PostEntry = "camera" | "text" | "drink" | "coffee" | "saved";
+export type PostEntry = "camera" | "text" | "drink" | "coffee" | "saved" | "meds";
 // The pill becomes non-inert when the close state commits. Restore focus after it.
 const focusToggle=()=>{requestAnimationFrame(()=>document.getElementById("post-menu-toggle")?.focus());};
 export default function PlusMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
  const t=useTranslations('navigation');
+ // Six choices, 28 degrees apart (Round 77). The last label is wider than the
+ // others, so it is right-aligned to its circle to stay on screen.
  const entries: { entry: PostEntry; label: string; icon: IconName; angle: number }[] = [
   { entry: "camera", label: t('camera'), icon: "entry-camera", angle: 160 },
-  { entry: "text", label: t('text'), icon: "entry-text", angle: 125 },
-  { entry: "drink", label: t('drink'), icon: "entry-drink", angle: 90 },
-  { entry: "coffee", label: t('coffee'), icon: "entry-coffee", angle: 55 },
-  { entry: "saved", label: t('saved'), icon: "bookmark", angle: 20 },
+  { entry: "text", label: t('text'), icon: "entry-text", angle: 132 },
+  { entry: "drink", label: t('drink'), icon: "entry-drink", angle: 104 },
+  { entry: "coffee", label: t('coffee'), icon: "entry-coffee", angle: 76 },
+  { entry: "saved", label: t('saved'), icon: "bookmark", angle: 48 },
+  { entry: "meds", label: t('meds'), icon: "entry-meds", angle: 20 },
 ];
 
   const ref = useRef<HTMLDivElement>(null);
@@ -59,11 +62,11 @@ export default function PlusMenu({ open, onClose }: { open: boolean; onClose: ()
         {/* Keep the hit target fixed; only the pointer-transparent visual moves. */}
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center rounded-circle"
           style={{background:tokens.colors.white,boxShadow:'var(--color-shadow-entry)',color:tokens.colors.text,opacity:visible?1:0,transform:`translate(${visible?0:-x}px,${visible?0:-y}px) scale(${visible?1:0.7}) rotate(${visible?0:-60}deg)`,transition:`transform ${open?360:220}ms cubic-bezier(0.34,1.3,0.64,1), opacity ${open?160:220}ms`,transitionDelay:open?`${index*30}ms`:"0ms"}}>
-        <span className="absolute bottom-full mb-2 whitespace-nowrap text-meta font-medium text-text" style={{opacity:visible?1:0,transition:"opacity 100ms",transitionDelay:open?`${260+index*30}ms`:"0ms"}}>{label}</span>
+        <span className="absolute bottom-full mb-2 whitespace-nowrap text-meta font-medium text-text" style={{...(entry==="meds"?{right:0}:{}),opacity:visible?1:0,transition:"opacity 100ms",transitionDelay:open?`${260+index*30}ms`:"0ms"}}>{label}</span>
         <Icon name={icon} size={tokens.spacing['item-row']} />
         </div>
         {/* The label's hit area stays at its final place along with the circle. */}
-        <span aria-hidden="true" data-entry-label-target className="absolute bottom-full mb-2 whitespace-nowrap text-meta font-medium opacity-0">{label}</span>
+        <span aria-hidden="true" data-entry-label-target className="absolute bottom-full mb-2 whitespace-nowrap text-meta font-medium opacity-0" style={entry==="meds"?{right:0}:undefined}>{label}</span>
       </button>;
     })}
   </div>;

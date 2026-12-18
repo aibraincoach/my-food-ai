@@ -277,7 +277,12 @@ export const API_MESSAGE_CODES = [
   "lastFoodPhotoRemovalRefused",
   "agentReadOnly",
   "agentAddressReadOnly",
-  "agentModeInvalid"
+  "agentModeInvalid",
+  "medsEntryInvalid",
+  "medsEntrySaveFailed",
+  "medsEntryDeleteFailed",
+  "medsEntryNotFound",
+  "medsRecentFailed"
 ] as const;
 export type ApiMessageCode = typeof API_MESSAGE_CODES[number];
 export const FAILURE_MESSAGE_NAMESPACES = {
@@ -351,7 +356,6 @@ export const FAILURE_MESSAGE_NAMESPACES = {
   "scanned_product": "capture",
   "dismiss_scanned_product": "capture",
   "camera_unavailable": "capture",
-  "looking_for_a_barcode": "capture",
   "looking_it_up": "capture",
   "we_couldn_t_read_a_barcode_from": "capture",
   "your_photo_is_kept": "capture",
@@ -559,6 +563,7 @@ export const FAILURE_MESSAGE_NAMESPACES = {
   "cameraChoiceTemporary": "capture",
   "startingMicrophone": "capture",
   "microphoneLevel": "capture",
+  "looking_for_a_barcode": "capture",
   "handleInvalid": "api",
   "handleTaken": "api",
   "handleUnchanged": "api",
@@ -836,5 +841,10 @@ export const FAILURE_MESSAGE_NAMESPACES = {
   "lastFoodPhotoRemovalRefused": "api",
   "agentReadOnly": "api",
   "agentAddressReadOnly": "api",
-  "agentModeInvalid": "api"
+  "agentModeInvalid": "api",
+  "medsEntryInvalid": "api",
+  "medsEntrySaveFailed": "api",
+  "medsEntryDeleteFailed": "api",
+  "medsEntryNotFound": "api",
+  "medsRecentFailed": "api"
 } as const;
