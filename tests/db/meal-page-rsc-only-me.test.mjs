@@ -33,7 +33,8 @@ test('an RSC request for another person\'s Only-me meal returns no meal data to 
       const response = await get(cookie); const body = await response.text();
       assert.ok(!body.includes(caption), who + ' RSC request must not carry the Only-me meal caption');
       assert.ok(!body.includes(post), who + ' RSC request must not carry the Only-me meal id');
-      assert.ok(response.status === 404 || response.status === 200, who + ' RSC response status ' + response.status);
+      // The page's own guard redirects a denied RSC render to '/' (307) — that carries no meal data.
+      assert.ok([200,307,404].includes(response.status), who + ' RSC response status ' + response.status);
     }
     assert.notEqual(owner.id, other.id);
   } finally {
