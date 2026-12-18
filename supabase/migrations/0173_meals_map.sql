@@ -89,7 +89,7 @@ begin
    from grouped gr
    cross join lateral public.map_area_center(gr.sample_lat,gr.sample_lng) c
   ), '[]'::jsonb),
-  'no_location', (
+  'noLocation', (
    select count(*)::integer from public.posts p
    where p.user_id=uid and p.deleted_at is null and p.status='ready'
      and not exists(select 1 from public.post_locations l where l.post_id=p.id)

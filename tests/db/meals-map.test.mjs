@@ -1,6 +1,7 @@
 import test from 'node:test';
 import {randomUUID} from 'node:crypto';
 import {actor, anon, check, run} from './sharing-helpers.mjs';
+import * as mapLib from '../../src/lib/map/map.ts';
 
 const ALLOWED = (ids) => `update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64),decided_at=now() where post_id in (${ids.map(id => `'${id}'`).join(',')});`;
 
@@ -84,7 +85,7 @@ test('the owner map is owner-only, groups unnamed places, and counts meals with 
     ${check(`(select bool_and((place->>'count')::int=1) from jsonb_array_elements(public.map_my_places()->'places') place)`, 'another account must not see the owner meals')}
     'reset role;' + actor(owner)
     ${check(`(select jsonb_array_length(public.map_my_places()->'places')=4)`, 'owner map groups meals into four places')}
-    ${check(`(select (public.map_my_places()->'no_location')::int=1)`, 'owner map counts meals with no location')}
+    ${check(`(select (public.map_my_places()->'noLocation')::int=1)`, 'owner map counts meals with no location')}
     ${check(`(select (place->>'count')::int=2 from jsonb_array_elements(public.map_my_places()->'places') place where place->'meals' @> jsonb_build_array(jsonb_build_object('id','${p.a1}')))`, 'same-cell owner meals are grouped')}
     ${check(`not (public.map_my_places()->'places'->0->'meals'->0 ? 'lat') and not (public.map_my_places()->'places'->0->'meals'->0 ? 'lng')`, 'meal rows never carry coordinates')}
   `);
@@ -144,4 +145,17 @@ test('posting carries show_on_map only for an Everyone meal with a saved locatio
       end;
     end$$;
   `);
+});
+
+// The own-map reader is fed exactly what the database function returns (not a
+// hand-written object): the camelCase key the reader requires must come from SQL.
+test('the own-map reader accepts the real map_my_places() output', () => {
+  const f = setup();
+  const out = run(f.sql + ALLOWED([f.p.a1, f.p.a2, f.p.solo, f.p.noLocation]) + actor(f.owner) + "select public.map_my_places()::text;\n");
+  const lines = out.split('\n').map(l => l.trim()).filter(l => l.startsWith('{'));
+  assert.ok(lines.length >= 1, 'map_my_places returned JSON');
+  const parsed = mapLib.parseOwnMapResponse(JSON.parse(lines.at(-1)));
+  assert.ok(parsed, 'reader accepts the database function output');
+  assert.equal(parsed.noLocation, 1, 'owner map counts the one meal with no location');
+  assert.ok(parsed.places.length >= 1, 'owner map has places');
 });

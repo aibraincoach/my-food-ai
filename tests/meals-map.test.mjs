@@ -428,3 +428,11 @@ test('meal page control is owner-only, off unless public with a location, and sa
   assert.equal(disabled.props.disabled, true);
   assert.ok(text(tree).includes(en.map.showOnMapNeedsEveryone));
 });
+
+test('the own-map reader accepts the exact JSON the database function returns (key spelling)', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/0173_meals_map.sql', import.meta.url), 'utf8');
+  assert.ok(sql.includes("'noLocation'"), 'map_my_places returns the camelCase key the reader accepts');
+  assert.ok(!sql.includes("'no_location'"), 'no snake_case key remains');
+  const dbShaped = {places: [], noLocation: 3};
+  assert.deepEqual(mapLib.parseOwnMapResponse(dbShaped), {places: [], noLocation: 3});
+});
