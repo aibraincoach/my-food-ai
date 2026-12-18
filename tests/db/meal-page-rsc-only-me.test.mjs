@@ -23,7 +23,7 @@ test('an RSC request for another person\'s Only-me meal returns no meal data to 
   try {
     checked(await admin.from('posts').insert({id: post, user_id: owner.id, caption, eaten_at: when, status: 'ready', visibility: 'only_me', analysis_initialized_at: when}));
     inserted = true;
-    const get = cookie => fetch(process.env.APP_URL + '/posts/' + post, {headers: {RSC: '1', Accept: 'text/x-component', ...(cookie ? {Cookie: cookie} : {})}, redirect: 'manual', signal: AbortSignal.timeout(30000)});
+    const get = cookie => fetch(process.env.APP_URL + '/posts/' + post, {headers: {RSC: '1', Accept: 'text/x-component', Cookie: (cookie ? cookie + '; ' : '') + 'lang=en; time-zone=UTC'}, redirect: 'manual', signal: AbortSignal.timeout(30000)});
     const own = await get(ownerCookie); const ownBody = await own.text();
     assert.equal(own.status, 200, 'the owner\'s RSC request loads their own meal');
     assert.ok(ownBody.includes(caption), 'the owner\'s RSC payload carries the meal caption');
