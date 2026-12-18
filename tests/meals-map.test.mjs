@@ -46,6 +46,22 @@ test('bounds are validated and cells group nearby points on the same 500 m grid'
   assert.notEqual(a, far);
   const bounds = mapLib.viewportBounds([35.65, 139.7], 14, 640, 440);
   assert.ok(bounds.minLat < 35.65 && bounds.maxLat > 35.65 && bounds.minLng < 139.7 && bounds.maxLng > 139.7);
+  const one = mapLib.fitPlacesView([{lat: 35.65, lng: 139.7}]);
+  assert.deepEqual(JSON.parse(JSON.stringify(one)), {center: [35.65, 139.7], zoom: 13});
+  for (const places of [
+    [{lat: 35.65, lng: 139.7}, {lat: 35.7, lng: 139.8}, {lat: 35.75, lng: 139.85}],
+    [{lat: 35.65, lng: 139.7}, {lat: 15, lng: 0.1}],
+    [{lat: -8, lng: 108}, {lat: 49, lng: -124}, {lat: 3, lng: 101}],
+  ]) {
+    const fitted = mapLib.fitPlacesView(places);
+    assert.ok(fitted.zoom >= mapLib.MAP_FIT_MIN_ZOOM && fitted.zoom <= 13);
+    const center = mapLib.latLngToWorld(fitted.center[0], fitted.center[1], fitted.zoom);
+    for (const place of places) {
+      const point = mapLib.latLngToWorld(place.lat, place.lng, fitted.zoom);
+      assert.ok(Math.abs(point.x - center.x) <= mapLib.MAP_VIEW_WIDTH / 2 - mapLib.MAP_FIT_PADDING + 1, 'pin inside the fitted width');
+      assert.ok(Math.abs(point.y - center.y) <= mapLib.MAP_VIEW_HEIGHT / 2 - mapLib.MAP_FIT_PADDING + 1, 'pin inside the fitted height');
+    }
+  }
   const wide = mapLib.clampAreaBounds(mapLib.viewportBounds([20, 0], 2, 640, 440));
   assert.ok(wide.maxLat - wide.minLat <= 20 && wide.maxLng - wide.minLng <= 20, 'the area request stays within the 20-degree server bound');
   assert.ok(wide.minLat < 20 && wide.maxLat > 20 && wide.minLng < 0 && wide.maxLng > 0, 'the clamped window keeps the view centre');

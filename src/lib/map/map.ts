@@ -69,6 +69,27 @@ export function boundsQuery(bounds: MapBounds): string {
   return [bounds.minLat, bounds.minLng, bounds.maxLat, bounds.maxLng].map(value => value.toFixed(6)).join(",");
 }
 
+export const MAP_FIT_MIN_ZOOM = 0;
+export const MAP_VIEW_WIDTH = 360;
+export const MAP_VIEW_HEIGHT = 440;
+export const MAP_FIT_PADDING = 40;
+/** Fit the map view to a set of places: one place sits centred at street zoom;
+ * several are fitted inside the padded viewport, with the zoom clamped. */
+export function fitPlacesView(places: readonly {lat: number; lng: number}[], width = MAP_VIEW_WIDTH, height = MAP_VIEW_HEIGHT, padding = MAP_FIT_PADDING): {center: [number, number]; zoom: number} {
+  if (!places.length) return {center: MAP_DEFAULT_CENTER, zoom: MAP_DEFAULT_ZOOM};
+  const world = places.map(place => latLngToWorld(place.lat, place.lng, 0));
+  const xs = world.map(point => point.x), ys = world.map(point => point.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const mid = worldToLatLng((minX + maxX) / 2, (minY + maxY) / 2, 0);
+  const center: [number, number] = [mid.lat, mid.lng];
+  const spanX = maxX - minX, spanY = maxY - minY;
+  if (spanX < 1e-9 && spanY < 1e-9) return {center, zoom: 13};
+  const availW = Math.max(1, width - 2 * padding), availH = Math.max(1, height - 2 * padding);
+  const zoomX = spanX < 1e-9 ? Infinity : Math.log2(availW / spanX);
+  const zoomY = spanY < 1e-9 ? Infinity : Math.log2(availH / spanY);
+  return {center, zoom: Math.max(MAP_FIT_MIN_ZOOM, Math.min(13, Math.floor(Math.min(zoomX, zoomY))))};
+}
+
 export function clampZoom(zoom: number, min = MAP_MIN_ZOOM, max = MAP_MAX_ZOOM): number {
   return Math.min(max, Math.max(min, zoom));
 }

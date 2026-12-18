@@ -153,6 +153,7 @@ export default function MealMap({
           minZoom: initial.minZoom,
           maxZoom: initial.maxZoom,
           attributionControl: false,
+          canvasContextAttributes: {preserveDrawingBuffer: true},
           dragRotate: false,
           pitchWithRotate: false,
           touchPitch: false,

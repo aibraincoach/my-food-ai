@@ -7,7 +7,7 @@ import {Sheet} from '@/components/ui/Sheet';
 import {useDesktop} from '@/lib/ui/use-desktop';
 import {formatDate, formatEnergy} from '@/i18n/format';
 import type {Locale} from '@/i18n/locales';
-import {MAP_DEFAULT_CENTER, MAP_DEFAULT_ZOOM, parseOwnMapResponse, type OwnMapData, type OwnPlace} from '@/lib/map/map';
+import {fitPlacesView, parseOwnMapResponse, type OwnMapData, type OwnPlace} from '@/lib/map/map';
 
 
 type State = {data: OwnMapData | null; loading: boolean; failed: boolean};
@@ -47,9 +47,7 @@ export default function OwnMealMap({zone}: {zone: string}) {
     id: place.id, lat: place.lat, lng: place.lng, count: place.count, kind: 'unnamed',
     label: `${t('unnamedPlace')} · ${t('mealCount', {count: place.count})}`,
   }));
-  const center: [number, number] = places.length
-    ? [places.reduce((sum, place) => sum + place.lat, 0) / places.length, places.reduce((sum, place) => sum + place.lng, 0) / places.length]
-    : MAP_DEFAULT_CENTER;
+  const view = fitPlacesView(places);
 
   const mealList = (place: OwnPlace) => <ul className="flex flex-col">
     {place.meals.map(meal => <li key={meal.id} className="border-b border-hairline">
@@ -91,7 +89,7 @@ export default function OwnMealMap({zone}: {zone: string}) {
         </li>)}</ul>
       </div>
       : <div className={desktop ? 'grid grid-cols-[minmax(0,1fr)_340px] gap-4' : ''}>
-        <MealMap center={center} zoom={places.length ? 13 : MAP_DEFAULT_ZOOM} markers={markers}
+        <MealMap center={view.center} zoom={view.zoom} minZoom={0} markers={markers}
           selectedId={selectedId} onMarker={setSelectedId} onTilesFailed={() => setTilesFailed(true)}/>
         {desktop && selected && <aside className="rounded-card border border-line bg-white p-4" aria-label={t('unnamedPlace')}>{sheet}</aside>}
       </div>)}
