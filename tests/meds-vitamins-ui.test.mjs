@@ -75,6 +75,7 @@ function sheetHarness(locale = 'en', fetchHandler) {
     require(name) {
       if (name === 'next-intl') return {useTranslations: intl(locale).useTranslations};
       if (name === 'react') return hooks;
+      if (name === 'react-dom') return {createPortal: node => node};
       if (name === 'react/jsx-runtime') return {jsx: (type, props) => typeof type === 'function' ? type(props) : {type, props}, jsxs: (type, props) => typeof type === 'function' ? type(props) : {type, props}, Fragment};
       if (name === '@/components/ui/Sheet') return {Sheet: ({open, onClose, label, children}) => ({type: 'sheet', props: {open, onClose, label, children}})};
       if (name === '@/components/ui/Field') return {Field: props => ({type: 'field', props})};
@@ -251,6 +252,7 @@ function renderMedEntries(locale, entries) {
     window: {dispatchEvent(event) { dispatched.push(event);}},
     require(name) {
       if (name === 'next-intl') return {useLocale: () => locale, useTranslations: intl(locale).useTranslations};
+      if (name === 'react-dom') return {createPortal: node => node};
       if (name === 'react/jsx-runtime') return {jsx: (type, props) => typeof type === 'function' ? type(props) : {type, props}, jsxs: (type, props) => typeof type === 'function' ? type(props) : {type, props}, Fragment};
       if (name === '@/i18n/format') return formats;
       if (name === '@/components/ui/Icon') return {Icon: props => ({type: 'icon', props})};
@@ -365,4 +367,18 @@ test('calendar cells mark days with an entry and the month summary adds the coun
   assert.equal(values.hasMeds, 'yes');
   assert.ok(createTranslator({locale: 'en', namespace: 'days', messages: dict.en})('cellSummary', values).includes('meds & vitamins'));
   assert.equal(calendarDayValues('en', '2026-12-16', summary.days[0], nutritionTranslator('en')).hasMeds, 'no');
+});
+
+test('the open day (dark story) keeps the entry name readable and the sheet/toast paint inside the story dialog', () => {
+  const story=fs.readFileSync('src/components/StoryPlayer.tsx','utf8');
+  const meds=fs.readFileSync('src/components/MedEntries.tsx','utf8');
+  const sheet=fs.readFileSync('src/components/ui/Sheet.tsx','utf8');
+  const sheetHost=fs.readFileSync('src/components/MedsVitaminsSheet.tsx','utf8');
+  assert.match(story,/role="dialog" aria-modal="true"/,'the story is a dialog the sheet can portal into');
+  assert.match(story,/<MedEntries entries=\{day\.entries\?\?\[\]\} zone=\{zone\} tone="dark"\/>/,'the story asks for the dark tone');
+  assert.match(meds,/tone \?\: 'light'\|'dark'|tone\?: 'light'\|'dark'/);
+  assert.match(meds,/dark \? 'text-surface' : 'text-text'/,'dark rows use the story text colour');
+  assert.match(sheet,/\[role="dialog"\]\[aria-modal="true"\]:not\(\[data-sheet-panel\]\)/,'the sheet excludes its own panel from the portal host');
+  assert.match(sheet,/data-sheet-panel=""/);
+  assert.match(sheetHost,/createPortal\(element, host\)/,'the Undo toast portals into the dialog host');
 });

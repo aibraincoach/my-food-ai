@@ -1,6 +1,7 @@
 "use client";
 import {useTranslations} from 'next-intl';
 import {useEffect, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {Sheet} from '@/components/ui/Sheet';
 import {Field} from '@/components/ui/Field';
 import {Button} from '@/components/ui/Button';
@@ -161,9 +162,20 @@ export default function MedsVitaminsSheet() {
         {editing && <Button variant="destructive" disabled={busy} onClick={() => void remove()}>{busy ? t('deleting') : t('deleteEntry')}</Button>}
       </div>
     </Sheet>
-    {toast && <UndoToast key={toast.entry.id} text={t('deleted')} onUndo={undo} ms={4000}/>}
-    {toastError && <div role="alert" className="fixed inset-x-inset bottom-[100px] z-[80] rounded-card bg-text p-4 text-detail text-surface">
-      {toastError}<button type="button" onClick={() => setToastError('')} className="ml-3">{t('dismiss')}</button>
-    </div>}
+    {toast && (() => {
+      // A native modal dialog (the day story) paints above ordinary fixed
+      // elements; its portal host is the story dialog itself, so the Undo
+      // toast lands in the same top layer as the sheet.
+      const host = typeof document === 'undefined' || typeof document.querySelector !== 'function' ? null : document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
+      const element = <UndoToast key={toast.entry.id} text={t('deleted')} onUndo={undo} ms={4000}/>;
+      return host ? createPortal(element, host) : element;
+    })()}
+    {toastError && (() => {
+      const host = typeof document === 'undefined' || typeof document.querySelector !== 'function' ? null : document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
+      const element = <div role="alert" className="fixed inset-x-inset bottom-[100px] z-[80] rounded-card bg-text p-4 text-detail text-surface">
+        {toastError}<button type="button" onClick={() => setToastError('')} className="ml-3">{t('dismiss')}</button>
+      </div>;
+      return host ? createPortal(element, host) : element;
+    })()}
   </>;
 }

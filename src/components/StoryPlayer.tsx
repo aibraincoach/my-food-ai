@@ -99,7 +99,7 @@ export default function StoryPlayer({ day, zone, onClose, onDay, cell }: { day: 
     else if (gestureMode.current === "dismiss" && dy > 120) { gesture.current = true; void close(); }
     else if (Math.abs(dy) > 10 || Math.abs(dx) > 10) { gesture.current = true; setDrag(0); }
   };
-  return <dialog ref={dialog} aria-label={t("mealsOnDate",{date:title})} onCancel={event => { event.preventDefault(); void close(); }}
+  return <dialog ref={dialog} role="dialog" aria-modal="true" aria-label={t("mealsOnDate",{date:title})} onCancel={event => { event.preventDefault(); void close(); }}
     className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-transparent p-0 text-surface backdrop:bg-transparent">
     <div className="absolute inset-0 bg-text" style={{ opacity: 0.32 * (1 - Math.min(drag / 300, 1)) }} />
     <div ref={story} className="relative mx-auto flex h-dvh w-full max-w-phone flex-col overflow-hidden bg-text pt-safe pb-safe"
@@ -164,7 +164,7 @@ export default function StoryPlayer({ day, zone, onClose, onDay, cell }: { day: 
             </div>
             <p className="mt-1 flex justify-between gap-1 text-label text-faint tabular-nums"><span>{time(entry.eatenAt)}</span><span>{formatTotalEnergy(entry.totals,tn,locale)} kcal{hasMixedTrace(entry.totals)?<span className="block text-label">{tn('includesTraceAmounts')}</span>:null}</span></p>
           </Link>)}</div>
-          <MedEntries entries={day.entries??[]} zone={zone}/>
+          <MedEntries entries={day.entries??[]} zone={zone} tone="dark"/>
         </div>}
         <nav className="flex items-center justify-between px-screen-x text-meta text-muted" aria-label={t("adjacentDays")}>
           <button type="button" className="min-h-tap" onClick={() => adjacent(previous)}>‹ {previousLabel}</button><span>{t("swipeDownClose")}</span><button type="button" disabled={next > today} className="min-h-tap disabled:text-faint" onClick={() => adjacent(next)}>{nextLabel} ›</button>
