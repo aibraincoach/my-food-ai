@@ -1570,7 +1570,10 @@
     "medsEntrySaveFailed": "保存できませんでした。入力内容は残っています。",
     "medsEntryDeleteFailed": "記録を削除できませんでした。",
     "medsEntryNotFound": "記録が見つかりませんでした。",
-    "medsRecentFailed": "最近の名前を読み込めませんでした。"
+    "medsRecentFailed": "最近の名前を読み込めませんでした。",
+    "ownerMcpInvalidArgs": "引数が無効です",
+    "ownerMcpTableRefused": "このテーブルは利用できません",
+    "ownerMcpNotFound": "見つかりません"
   },
   "nutrition": {
     "summaryMeal": "摂取：{hasCount, select, yes {{count} · } other {}}{calories} kcal{hasDrink, select, yes { · 飲んだ量 {ml} ml{hasCaffeine, select, yes { · カフェイン {caffeine} mg} other {}}} other {}} · たんぱく質 {protein} g · 炭水化物 {carbs} g · 脂質 {fat} g{hasWater, select, yes { · 水分 {water} ml} other {}}{hasGap, select, yes { · {gap}} other {}}{hasLeftovers, select, yes { · 食べ残し：{leftovers} g} other {}}",
@@ -1840,7 +1843,9 @@
     "feedLook": "Their feed",
     "today": "Today",
     "yesterday": "Yesterday",
-    "empty": "—"
+    "empty": "—",
+    "agent": "Agent",
+    "agentRead": "Agent read"
   },
   "privacyAdminVisibility": "アプリの管理者は、公開範囲にかかわらず、すべての食事を見ることができます。管理者が管理画面で利用者のページやフィードを開くたびに、その閲覧が監査一覧に記録されます。",
   "statistics": {

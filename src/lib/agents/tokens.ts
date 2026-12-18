@@ -14,10 +14,12 @@ export class AgentError extends Error { constructor(readonly message_code: ApiMe
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 export function randomToken(mode:AgentMode='read_write',kind:AgentAccessKind='token'): string {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-  let token = kind==='owner'?'mfa_own_':mode==='read_only'?'mfa_read_':'mfa_live_';
+  const prefix=kind==='owner'?'mfa_own_':mode==='read_only'?'mfa_read_':'mfa_live_';
+  const length=prefix.length+32;
+  let token = prefix;
   // Rejection sampling keeps all 62 characters equally likely.
-  while (token.length < 41) for (const byte of crypto.getRandomValues(new Uint8Array(48))) {
-    if (byte < 248 && token.length < 41) token += alphabet[byte % 62];
+  while (token.length < length) for (const byte of crypto.getRandomValues(new Uint8Array(48))) {
+    if (byte < 248 && token.length < length) token += alphabet[byte % 62];
   }
   return token;
 }
@@ -69,6 +71,12 @@ async function authenticateToken(token:string,calls:number,db:SupabaseClient,add
   if(ownerOnly&&data.access_kind!=='owner')throw new AgentError('route_9ebe5656058e',401);
   if(!ownerOnly&&data.access_kind==='owner')throw new AgentError('route_9ebe5656058e',401);
   if(linkOnly&&data.access_kind!=='link')throw new AgentError('route_9ebe5656058e',401);
+  // #1807: an owner connection stops the moment its account loses admin/owner.
+  if(ownerOnly){
+    const {data:profile,error:profileError}=await db.from('profiles').select('role').eq('id',data.user_id).maybeSingle();
+    if(profileError)throw new AgentError('route_eae7adbc54c7',AGENT_ERROR_STATUS.unavailable);
+    if(!profile||(profile.role!=='owner'&&profile.role!=='admin'))throw new AgentError('route_9ebe5656058e',401);
+  }
   if(address&&data.mode!=='read_only')throw new AgentError('agentAddressReadOnly',403);
   const increment = Math.min(Math.max(calls, 1), AGENT_LIMITS.callsPerMinute + 1);
   const { data: allowed, error: hitError } = await db.rpc('agent_hit', { p_token_id: data.id, p_limit: AGENT_LIMITS.callsPerMinute, p_increment: increment });
