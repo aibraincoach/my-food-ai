@@ -73,6 +73,7 @@ export interface ReservationInput {
   location: unknown;
   notEatenPositions: number[];
   saveAsMeal: boolean;
+  showOnMap?: boolean;
   renderZone: string | null;
   audience?: import("@/lib/social/visibility").MealVisibility | null;
 }
@@ -96,7 +97,7 @@ export async function reserveUpload(admin: SupabaseClient, ownerDb: SupabaseClie
     p_shots: input.shots, p_location: input.location, p_versioned_upload: true,
     p_save_as_meal: input.saveAsMeal, p_render_zone: input.renderZone,
   };
-  const { data, error } = await publishAuthoredPost(admin,'upload_reserve',{...options,p_not_eaten_positions:input.notEatenPositions,p_audience:input.audience??null},authorLocale);
+  const { data, error } = await publishAuthoredPost(admin,'upload_reserve',{...options,p_not_eaten_positions:input.notEatenPositions,p_audience:input.audience??null,p_show_on_map:input.showOnMap??false},authorLocale);
   if (error || !data || data.id !== input.operationId || typeof data.published !== "boolean") {
     const expired = /expired/i.test(error?.message ?? "");
     throw new UploadReservationError(expired ? 410 : 409, expired ? "uploadExpired" : "route_efbf3451e49b");

@@ -1,0 +1,430 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+import {englishIntl} from './fixtures/english-intl.mjs';
+import * as formats from '../src/i18n/format.ts';
+import * as mapLib from '../src/lib/map/map.ts';
+import * as cancellation from '../src/lib/cancellation.ts';
+import * as nutrition from '../src/lib/nutrition/totals.ts';
+
+const source = path => ts.transpileModule(readFileSync(new URL('../' + path, import.meta.url), 'utf8'), {
+  compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX},
+}).outputText;
+const jsx = (type, props) => ({type, props});
+const turn = () => new Promise(resolve => setImmediate(resolve));
+const en = JSON.parse(readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'));
+const ja = JSON.parse(readFileSync(new URL('../messages/ja.json', import.meta.url), 'utf8'));
+
+const uuid = n => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+// ---------- shared map rules ----------
+test('the area map cannot zoom past the 500 m area and the two-person rule is two', () => {
+  assert.equal(mapLib.MAP_AREA_METERS, 500);
+  assert.equal(mapLib.MAP_MIN_PEOPLE_PER_AREA, 2);
+  assert.equal(mapLib.clampZoom(20, mapLib.MAP_MIN_ZOOM, mapLib.MAP_AREA_MAX_ZOOM), mapLib.MAP_AREA_MAX_ZOOM);
+  assert.equal(mapLib.clampZoom(0, mapLib.MAP_MIN_ZOOM, mapLib.MAP_AREA_MAX_ZOOM), mapLib.MAP_MIN_ZOOM);
+  const tiles = mapLib.visibleTiles([35.6, 139.7], 14, 640, 440);
+  assert.ok(tiles.length > 0);
+  for (const tile of tiles) {
+    const url = mapLib.tileUrl(tile.z, tile.x, tile.y);
+    assert.ok(url.startsWith('/api/map/tiles/'), 'tiles stay on our own origin: ' + url);
+    assert.ok(!/^https?:/.test(url));
+  }
+});
+
+test('bounds are validated and cells group nearby points on the same 500 m grid', () => {
+  assert.ok(mapLib.parseBounds('35.6,139.7,35.7,139.8'));
+  assert.equal(mapLib.parseBounds('35.7,139.7,35.6,139.8'), null);
+  assert.equal(mapLib.parseBounds('35.6,139.7,60,160'), null);
+  assert.equal(mapLib.parseBounds('x'), null);
+  const a = mapLib.areaCellId(35.6500, 139.7000);
+  const b = mapLib.areaCellId(35.6501, 139.7001);
+  const far = mapLib.areaCellId(35.67, 139.72);
+  assert.equal(a, b);
+  assert.notEqual(a, far);
+  const bounds = mapLib.viewportBounds([35.65, 139.7], 14, 640, 440);
+  assert.ok(bounds.minLat < 35.65 && bounds.maxLat > 35.65 && bounds.minLng < 139.7 && bounds.maxLng > 139.7);
+});
+
+test('response schemas reject any meal latitude or longitude and malformed rows', () => {
+  const meal = {id: uuid(1), caption: 'Ramen', eaten_at: '2026-12-17T00:00:00Z', kcal: 500};
+  const okOwn = {places: [{id: '1:2', lat: 35.65, lng: 139.7, count: 1, meals: [meal]}], noLocation: 5};
+  assert.ok(mapLib.parseOwnMapResponse(okOwn));
+  const leaked = {places: [{...okOwn.places[0], meals: [{...meal, latitude: 35.65001}]}], noLocation: 0};
+  assert.equal(mapLib.parseOwnMapResponse(leaked), null, 'a meal latitude must never pass');
+  const leaked2 = {places: [{...okOwn.places[0], meals: [{...meal, longitude: 139.70001}]}], noLocation: 0};
+  assert.equal(mapLib.parseOwnMapResponse(leaked2), null, 'a meal longitude must never pass');
+  const rows = [{area_id: '1:2', center_lat: 35.65, center_lng: 139.7, meal_count: 2, meal_ids: [uuid(1), uuid(2)]}];
+  assert.ok(mapLib.parseAreaRows(rows));
+  assert.equal(mapLib.parseAreaRows([{...rows[0], lat: 35.65}]), null, 'extra coordinate fields are rejected');
+  assert.ok(mapLib.parseAreaRows([{...rows[0], meal_count: 1, meal_ids: [uuid(1)]}]), 'single-person rows are filtered by the server route');
+  assert.equal(mapLib.parseAreaRows([{...rows[0], meal_count: 0, meal_ids: []}]), null, 'empty rows are invalid');
+  const area = {id: '1:2', lat: 35.65, lng: 139.7, count: 1, meals: [{id: uuid(1), handle: 'a', avatar_url: null, eaten_at: '2026-12-17T00:00:00Z', caption: 'x', photos: [], items: []}]};
+  assert.ok(mapLib.parseAreaMapResponse({areas: [area], viewerHasLocation: false}));
+  const badArea = {areas: [{...area, meals: [{...area.meals[0], meal_lat: 35.65001}]}], viewerHasLocation: false};
+  assert.equal(mapLib.parseAreaMapResponse(badArea), null);
+});
+
+// ---------- API routes ----------
+function loadRoute(path, deps) {
+  const exports = {};
+  vm.runInNewContext(source(path), {exports, Response, URL, AbortController, console, require(name) {
+    if (name in deps) return deps[name];
+    throw Error('Unexpected import ' + name);
+  }});
+  return exports;
+}
+
+test('own map API refuses signed-out, anonymous, share-link and agent-token callers; never returns meal coordinates', async () => {
+  const ownData = {places: [{id: '1:2', lat: 35.65, lng: 139.7, count: 1, meals: [{id: uuid(1), caption: 'Ramen', eaten_at: '2026-12-17T00:00:00Z', kcal: 500}]}], noLocation: 5};
+  for (const user of [null, {id: uuid(9), is_anonymous: true}]) {
+    const route = loadRoute('src/app/api/map/mine/route.ts', {
+      '@/lib/supabase/server': {createClient: async () => ({auth: {getUser: async () => ({data: {user}})}, rpc: async () => { throw Error('must not read'); }})},
+      '@/lib/cancellation': cancellation, '@/lib/map/map': mapLib,
+    });
+    const response = await route.GET(new Request('http://app.invalid/api/map/mine', {headers: {authorization: 'Bearer mfa_read_' + 'a'.repeat(32)}}));
+    assert.equal(response.status, 401);
+  }
+  const route = loadRoute('src/app/api/map/mine/route.ts', {
+    '@/lib/supabase/server': {createClient: async () => ({auth: {getUser: async () => ({data: {user: {id: uuid(1)}}})}, rpc: async name => { assert.equal(name, 'map_my_places'); return {data: ownData, error: null}; }})},
+    '@/lib/cancellation': cancellation, '@/lib/map/map': mapLib,
+  });
+  const response = await route.GET(new Request('http://app.invalid/api/map/mine'));
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.noLocation, 5);
+  assert.deepEqual(Object.keys(body.places[0].meals[0]).sort(), ['caption', 'eatenAt', 'id', 'kcal']);
+  assert.ok(!('lat' in body.places[0].meals[0]) && !('lng' in body.places[0].meals[0]));
+  assert.match(response.headers.get('cache-control'), /no-store/);
+});
+
+test('area map API drops a one-person area, keeps a two-person area, and returns no meal coordinates', async () => {
+  const cards = [
+    {id: uuid(1), handle: 'mika', avatar_url: null, eaten_at: '2026-12-17T02:00:00Z', caption: 'Ramen', visibility: 'everyone', photos: [{url: '/p/a.webp', width: 1, height: 1, not_eaten: false}], items: []},
+    {id: uuid(2), handle: 'leo', avatar_url: null, eaten_at: '2026-12-17T01:00:00Z', caption: 'Rice', visibility: 'everyone', photos: [{url: '/p/b.webp', width: 1, height: 1, not_eaten: false}], items: []},
+    {id: uuid(3), handle: 'mika', avatar_url: null, eaten_at: '2026-12-17T03:00:00Z', caption: 'Solo', visibility: 'everyone', photos: [], items: []},
+  ];
+  const rows = [
+    {area_id: '1:2', center_lat: 35.65, center_lng: 139.7, meal_count: 2, meal_ids: [uuid(1), uuid(2)]},
+    {area_id: '3:4', center_lat: 35.7, center_lng: 139.8, meal_count: 1, meal_ids: [uuid(3)]},
+  ];
+  let rpcArgs;
+  const db = {
+    auth: {getUser: async () => ({data: {user: null}})},
+    rpc: async (name, args) => { assert.equal(name, 'map_public_areas'); rpcArgs = args; return {data: rows, error: null}; },
+  };
+  const route = loadRoute('src/app/api/map/areas/route.ts', {
+    '@/lib/supabase/server': {createClient: async () => db},
+    '@/lib/cancellation': cancellation, '@/lib/map/map': mapLib,
+    '@/lib/social/public-read': {readPublicMeals: async (_db, ids) => cards.filter(card => ids.includes(card.id))},
+  });
+  const response = await route.GET(new Request('http://app.invalid/api/map/areas?bbox=35.5,139.6,35.8,139.9'));
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.deepEqual(JSON.parse(JSON.stringify(rpcArgs)), {p_min_lat: 35.5, p_min_lng: 139.6, p_max_lat: 35.8, p_max_lng: 139.9});
+  assert.equal(body.areas.length, 1);
+  assert.equal(body.areas[0].id, '1:2');
+  assert.equal(body.areas[0].count, 2);
+  assert.deepEqual(body.areas[0].meals.map(meal => meal.id), [uuid(1), uuid(2)]);
+  const serialized = JSON.stringify(body);
+  assert.ok(!serialized.includes('"lat"') || !serialized.includes('"meals":[{"id":"' + uuid(1) + '","lat"'));
+  for (const meal of body.areas[0].meals) {
+    assert.ok(!('lat' in meal) && !('lng' in meal) && !('latitude' in meal) && !('longitude' in meal));
+  }
+  assert.equal(body.viewerHasLocation, false);
+
+  const onePerson = await (async () => {
+    const onlyOne = [{...rows[0], meal_ids: [uuid(1), uuid(1)]}, {area_id: '5:6', center_lat: 35.6, center_lng: 139.6, meal_count: 2, meal_ids: [uuid(1), uuid(3)]}];
+    const route2 = loadRoute('src/app/api/map/areas/route.ts', {
+      '@/lib/supabase/server': {createClient: async () => ({auth: {getUser: async () => ({data: {user: null}})}, rpc: async () => ({data: onlyOne, error: null})})},
+      '@/lib/cancellation': cancellation, '@/lib/map/map': mapLib,
+      '@/lib/social/public-read': {readPublicMeals: async () => cards},
+    });
+    return route2.GET(new Request('http://app.invalid/api/map/areas?bbox=35.5,139.6,35.8,139.9'));
+  })();
+  assert.equal(onePerson.status, 200);
+  const oneBody = await onePerson.json();
+  assert.equal(oneBody.areas.length, 0, 'one poster is not an area at the response boundary either');
+  const bad = await route.GET(new Request('http://app.invalid/api/map/areas?bbox=35.8,139.6,35.5,139.9'));
+  assert.equal(bad.status, 400);
+});
+
+test('no map source references an outside map host or offers Save this place', () => {
+  const files = [
+    'src/lib/map/map.ts', 'src/components/map/MealMap.tsx', 'src/components/map/OwnMealMap.tsx',
+    'src/components/map/DiscoverMap.tsx', 'src/components/map/MealMapControl.tsx',
+    'src/app/api/map/mine/route.ts', 'src/app/api/map/areas/route.ts',
+    'src/app/api/map/tiles/[z]/[x]/[y]/route.ts',
+  ];
+  for (const file of files) {
+    const text = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+    assert.ok(!/https?:\/\//.test(text), file + ' must not contact an outside host');
+    assert.ok(!/Save this place/i.test(text), file + ' must not build the gated #1592 flow');
+    assert.ok(!/mapbox|maplibre|protomaps\.github|tile\.openstreetmap/i.test(text), file + ' must not name an outside map service');
+  }
+  assert.ok(!JSON.stringify(en).includes('Save this place'));
+  assert.ok(!JSON.stringify(ja).includes('この場所を保存'));
+});
+
+// ---------- component harness ----------
+function mountComponent(path, props, {fetch: fetchImpl = async () => { throw Error('unexpected fetch'); }, modules = {}, desktop = false} = {}) {
+  const slots = [];
+  let cursor = 0;
+  const effects = [];
+  const hooks = {
+    useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial; return [slots[i], value => { slots[i] = typeof value === 'function' ? value(slots[i]) : value; }]; },
+    useRef(initial) { const i = cursor++; return slots[i] ??= {current: initial}; },
+    useCallback(fn) { cursor++; return fn; },
+    useMemo(fn) { cursor++; return fn(); },
+    useEffect(fn, deps) {
+      const i = cursor++;
+      const previous = slots[i];
+      if (!previous || !deps || deps.length !== previous.deps.length || deps.some((value, j) => !Object.is(value, previous.deps[j]))) {
+        slots[i] = {deps};
+        effects.push(() => { previous?.cleanup?.(); const cleanup = fn(); slots[i].cleanup = typeof cleanup === 'function' ? cleanup : undefined; });
+      }
+    },
+    useSyncExternalStore(_subscribe, snapshot, server) { cursor++; return server ? server() : snapshot(); },
+  };
+  const base = {
+    react: hooks, 'react/jsx-runtime': {jsx, jsxs: jsx, Fragment: 'fragment'},
+    'next-intl': englishIntl, 'next/link': {default: 'link'}, 'next/navigation': {useRouter: () => ({refresh() {}})},
+    '@/i18n/format': formats, '@/lib/cancellation': cancellation, '@/lib/nutrition/totals': nutrition,
+    '@/lib/ui/use-desktop': {useDesktop: () => desktop},
+    '@/lib/map/map': mapLib,
+    '@/components/map/MealMap': {default: 'MealMap'},
+    '@/components/ui/Sheet': {Sheet: 'Sheet'},
+    ...modules,
+  };
+  const exports = {};
+  vm.runInNewContext(source(path), {exports, fetch: fetchImpl, Response, AbortController, console, CustomEvent: class {}, window: {dispatchEvent() {}}, require(name) {
+    if (name in base) return base[name];
+    throw Error('Unexpected import ' + name + ' in ' + path);
+  }});
+  const render = () => { cursor = 0; return exports.default(props); };
+  const flush = async () => { for (let n = 0; n < 6; n++) { while (effects.length) effects.shift()(); await turn(); } return render(); };
+  return {render, flush};
+}
+function nodes(tree) { if (!tree || typeof tree !== 'object') return []; if (Array.isArray(tree)) return tree.flatMap(nodes); return [tree, ...nodes(tree.props?.children)]; }
+function text(tree) {
+  if (tree == null || typeof tree === 'boolean') return '';
+  if (Array.isArray(tree)) return tree.map(text).join(' ');
+  if (typeof tree === 'object') return text(tree.props?.children);
+  return String(tree);
+}
+
+test('Discover opens on the list; the Map button switches to the map and back to List', async () => {
+  const hookSlots = [];
+  let cursor = 0;
+  const hooks = {
+    useState(initial) { const i = cursor++; if (!(i in hookSlots)) hookSlots[i] = typeof initial === 'function' ? initial() : initial; return [hookSlots[i], value => { hookSlots[i] = typeof value === 'function' ? value(hookSlots[i]) : value; }]; },
+    useRef(initial) { const i = cursor++; return hookSlots[i] ??= {current: initial}; },
+    useCallback(fn) { cursor++; return fn; },
+    useEffect() { cursor++; },
+  };
+  const exports = {};
+  vm.runInNewContext(source('src/components/social/Discover.tsx'), {exports, fetch: async () => Response.json({items: [], next: null}), Response, require(name) {
+    if (name === 'react') return hooks;
+    if (name === 'react/jsx-runtime') return {jsx, jsxs: jsx, Fragment: 'fragment'};
+    if (name === 'next-intl') return englishIntl;
+    if (name === 'next/link') return {default: 'link'};
+    if (name === '@/components/map/DiscoverMap') return {default: 'DiscoverMap'};
+    if (name === '@/components/ui/Sheet') return {Sheet: 'Sheet'};
+    if (name === '@/components/ui/Icon') return {Icon: 'Icon'};
+    if (name === '@/components/ui/ActionButton') return {ActionButton: 'ActionButton'};
+    if (name === '@/components/Avatar') return {default: 'Avatar'};
+    if (name === '@/components/LocalTime') return {LocalTime: 'LocalTime'};
+    if (name === '@/components/UndoToast') return {default: 'UndoToast'};
+    if (name === './use-discover-follow') return {useDiscoverFollow: () => ({followRequests: new Map(), failure: 0, follow: async () => {}})};
+    if (name === './MealReactions') return {default: 'MealReactions'};
+    if (name === '@/lib/ui/use-desktop') return {useDesktop: () => false};
+    if (name === '@/lib/auth/shared-return') return {withSharedReturn: path => path};
+    if (name === '@/lib/cancellation') return {abortSignals: {scope: () => ({signal: new AbortController().signal, dispose() {}}), timeout: () => undefined}};
+    if (name === '@/lib/nutrition/totals') return nutrition;
+    if (name === '@/lib/social/follow-name') return {followNameKey: () => 'follow'};
+    throw Error('Unexpected Discover import ' + name);
+  }});
+  const render = () => { cursor = 0; return exports.default({initialTab: 'meals', signedIn: true}); };
+  let tree = render();
+  let buttons = nodes(tree).filter(node => node.type === 'button' && typeof node.props.onClick === 'function');
+  let mapButton = buttons.find(button => text(button) === en.map.mapButton);
+  assert.ok(mapButton, 'the Map button sits in the Discover top bar');
+  assert.equal(nodes(tree).some(node => node.type === 'DiscoverMap'), false, 'the map is off by default');
+  mapButton.props.onClick();
+  tree = render();
+  assert.ok(nodes(tree).some(node => node.type === 'DiscoverMap'), 'tapping Map opens the area map');
+  const listButton = nodes(tree).find(node => node.type === 'button' && text(node) === en.map.listButton);
+  assert.ok(listButton, 'the button now reads List');
+  listButton.props.onClick();
+  tree = render();
+  assert.equal(nodes(tree).some(node => node.type === 'DiscoverMap'), false);
+  assert.ok(nodes(tree).some(node => node.type === 'button' && text(node) === en.map.mapButton));
+});
+
+test('own map: grey unnamed pins, newest-first meals, no-location line, never-saved state, no Save this place', async () => {
+  const own = {
+    places: [{id: '1:2', lat: 35.65, lng: 139.7, count: 2, meals: [
+      {id: uuid(1), caption: 'Miso ramen', eaten_at: '2026-12-17T12:00:00Z', kcal: 503},
+      {id: uuid(2), caption: 'Salmon and rice', eaten_at: '2026-12-16T12:00:00Z', kcal: 540},
+    ]}],
+    noLocation: 5,
+  };
+  const map = mountComponent('src/components/map/OwnMealMap.tsx', {zone: 'UTC'}, {fetch: async url => { assert.equal(url, '/api/map/mine'); return Response.json(own); }});
+  let tree = map.render();
+  assert.ok(text(tree).includes(en.map.loading), 'loading state first');
+  tree = await map.flush();
+  const mapNode = nodes(tree).find(node => node.type === 'MealMap');
+  assert.ok(mapNode, 'the map renders when places exist');
+  assert.equal(mapNode.props.markers.length, 1);
+  assert.equal(mapNode.props.markers[0].kind, 'unnamed', 'every pin is grey/unnamed until #1592');
+  assert.equal(mapNode.props.markers[0].count, 2);
+  assert.ok(text(tree).includes(en.map.onlyYouSeeThisMap));
+  assert.ok(text(tree).includes('5 meals have no location and aren’t on this map.'));
+  assert.ok(!text(tree).includes('Save this place'));
+  // Tap the grey pin: the sheet lists meals newest first.
+  mapNode.props.onMarker('1:2');
+  tree = map.render();
+  const place = nodes(tree).find(node => node.props && node.props['data-own-map-place']);
+  assert.ok(place, 'tapping a pin opens the place sheet');
+  const links = nodes(tree).filter(node => node.type === 'link');
+  assert.deepEqual(links.map(link => link.props.href), [`/?post=${uuid(1)}`, `/?post=${uuid(2)}`]);
+  assert.ok(!text(tree).includes('Save this place'));
+
+  // Never saved a location.
+  const empty = mountComponent('src/components/map/OwnMealMap.tsx', {zone: 'UTC'}, {fetch: async () => Response.json({places: [], noLocation: 0})});
+  empty.render();
+  tree = await empty.flush();
+  assert.ok(text(tree).includes(en.map.noPlacesYet));
+  assert.ok(text(tree).includes(en.map.noPlacesBody));
+  assert.ok(nodes(tree).some(node => node.type === 'link' && text(node) === en.map.postAMeal));
+
+  // A failed read offers Try again and never claims the map is empty.
+  let attempts = 0;
+  const failing = mountComponent('src/components/map/OwnMealMap.tsx', {zone: 'UTC'}, {fetch: async () => { attempts++; return Response.json({}, {status: 503}); }});
+  failing.render();
+  tree = await failing.flush();
+  assert.ok(text(tree).includes(en.map.mapLoadFailedList));
+  assert.ok(!text(tree).includes(en.map.noPlacesYet));
+  const retry = nodes(tree).find(node => node.type === 'button' && text(node) === en.map.tryAgain);
+  retry.props.onClick();
+  tree = failing.render();
+  tree = await failing.flush();
+  assert.ok(attempts >= 2);
+
+  // Tiles failing within the waiting window switches to the list with Try again.
+  const tiles = mountComponent('src/components/map/OwnMealMap.tsx', {zone: 'UTC'}, {fetch: async () => Response.json(own)});
+  tiles.render();
+  tree = await tiles.flush();
+  nodes(tree).find(node => node.type === 'MealMap').props.onTilesFailed();
+  tree = tiles.render();
+  assert.ok(nodes(tree).some(node => node.props?.['data-own-map-tiles-failed']));
+  assert.ok(text(tree).includes(en.map.unnamedPlace));
+  assert.ok(nodes(tree).some(node => node.type === 'button' && text(node) === en.map.tryAgain));
+});
+
+test('area map: two-person intro, empty state, never-saved card, location off, zoom cap, and no meal coordinates', async () => {
+  const areas = {areas: [{id: '1:2', lat: 35.65, lng: 139.7, count: 2, meals: [
+    {id: uuid(1), handle: 'mika', avatar_url: null, eaten_at: '2026-12-17T02:00:00Z', caption: 'Ramen', photos: [], items: []},
+    {id: uuid(2), handle: 'leo', avatar_url: null, eaten_at: '2026-12-17T01:00:00Z', caption: 'Salmon', photos: [], items: []},
+  ]}], viewerHasLocation: false};
+  const mounted = mountComponent('src/components/map/DiscoverMap.tsx', {signedIn: true}, {
+    fetch: async url => { assert.ok(url.startsWith('/api/map/areas?bbox=')); return Response.json(areas); },
+    modules: {'@/lib/location/capture': {requestLocation: async () => null}},
+  });
+  let tree = mounted.render();
+  assert.ok(text(tree).includes(en.map.loading));
+  tree = await mounted.flush();
+  const mapNode = nodes(tree).find(node => node.type === 'MealMap');
+  assert.ok(mapNode);
+  assert.equal(mapNode.props.maxZoom, mapLib.MAP_AREA_MAX_ZOOM, 'the zoom cap is passed to the map');
+  assert.equal(mapNode.props.markers[0].kind, 'area');
+  assert.equal(mapNode.props.markers[0].count, 2);
+  assert.ok(text(tree).includes(en.map.areaIntro));
+  assert.ok(text(tree).includes(en.map.areaTwoPeople));
+  assert.ok(text(tree).includes(en.map.locationOff), 'location off still opens on a default area');
+  assert.ok(text(tree).includes(en.map.yourMealsNotOnMap), 'signed-in viewer with no location sees the card');
+  mapNode.props.onMarker('1:2');
+  tree = mounted.render();
+  assert.ok(nodes(tree).some(node => node.props?.['data-discover-map-area']));
+  const links = nodes(tree).filter(node => node.type === 'link' && String(node.props.href).startsWith('/social/'));
+  assert.deepEqual(links.map(link => link.props.href), [`/social/${uuid(1)}`, `/social/${uuid(2)}`], 'newest first');
+
+  const empty = mountComponent('src/components/map/DiscoverMap.tsx', {signedIn: false}, {
+    fetch: async () => Response.json({areas: [], viewerHasLocation: false}),
+    modules: {'@/lib/location/capture': {requestLocation: async () => null}},
+  });
+  empty.render();
+  tree = await empty.flush();
+  assert.ok(text(tree).includes(en.map.noAreasYet));
+  assert.ok(text(tree).includes(en.map.noAreasBody));
+  assert.ok(!text(tree).includes(en.map.yourMealsNotOnMap), 'signed-out visitors do not get the personal card');
+  assert.equal(nodes(tree).some(node => node.props?.['data-discover-map-area']), false);
+
+  const failing = mountComponent('src/components/map/DiscoverMap.tsx', {signedIn: false}, {
+    fetch: async () => Response.json({}, {status: 503}),
+    modules: {'@/lib/location/capture': {requestLocation: async () => null}},
+  });
+  failing.render();
+  tree = await failing.flush();
+  assert.ok(nodes(tree).some(node => node.props?.['data-discover-map-failed']));
+  assert.ok(text(tree).includes(en.map.mapLoadFailed));
+});
+
+test('composer: Show on the map is off by default and disabled with its reason', () => {
+  const modules = {
+    './UploadBar': {default: 'UploadBar'}, './CameraPreview': {default: 'CameraPreview'},
+    '@/components/ui/Icon': {Icon: 'Icon'}, '@/components/ui/Button': {Button: 'Button'},
+    '@/components/PostHandle': {usePostHandle: () => 'owner'},
+    '@/lib/posts/eaten-at': {toLocalInput: () => ''},
+    '@/components/VoiceButton': {default: 'VoiceButton', useVoiceActivity: () => ({active: false, activeRef: {current: false}, onActiveChange() {}})},
+  };
+  const baseProps = {shots: [], caption: '', setCaption() {}, index: 0, setIndex() {}, notEaten: [], setNotEaten() {}, when: null, setWhen() {}, locationEnabled: true, setLocationEnabled() {}, saveAsMeal: false, setSaveAsMeal() {}, busy: false, error: null, pending: 0, onBack() {}, onPhoto() {}, onSearch() {}, onPost() {}, onRetryUpload() {}, storageFailureText: null, onRemove() {}};
+  const render = extra => mountComponent('src/components/LightComposer.tsx', {...baseProps, ...extra}, {modules}).render();
+  const switchNode = tree => nodes(tree).find(node => node.props?.label === en.capture.show_on_map && typeof node.props?.on === 'boolean');
+
+  let tree = render({showOnMap: false, mapDisabledReason: null});
+  let toggle = switchNode(tree);
+  assert.ok(toggle, 'Show on the map sits in the composer');
+  assert.equal(toggle.props.on, false, 'off by default');
+  assert.equal(toggle.props.disabled, false);
+  let toggled = false;
+  tree = render({showOnMap: false, mapDisabledReason: null, setShowOnMap: value => { toggled = value; }});
+  switchNode(tree).props.onChange();
+  assert.equal(toggled, true);
+
+  tree = render({showOnMap: false, mapDisabledReason: 'location'});
+  toggle = switchNode(tree);
+  assert.equal(toggle.props.disabled, true, 'disabled while Save location is off');
+  assert.ok(text(tree).includes(en.capture.show_on_map_needs_location));
+
+  tree = render({showOnMap: false, mapDisabledReason: 'audience'});
+  toggle = switchNode(tree);
+  assert.equal(toggle.props.disabled, true, 'disabled while audience is not Everyone');
+  assert.ok(text(tree).includes(en.capture.show_on_map_needs_everyone));
+  tree = render({showOnMap: false, mapDisabledReason: null});
+  assert.ok(text(tree).includes(en.capture.show_on_map_hint));
+});
+
+test('meal page control is owner-only, off unless public with a location, and saves through the owner route', async () => {
+  const detail = readFileSync(new URL('../src/components/PostDetail.tsx', import.meta.url), 'utf8');
+  assert.match(detail, /owner&&detail\.post\.status==='ready'&&<MealMapControl/);
+  assert.match(detail, /owner&&\(detail\.post\.status!=='ready'\|\|detail\.post\.visibility!=='everyone'\)&&<MealVisibilityControl/);
+  const mounted = mountComponent('src/components/map/MealMapControl.tsx', {postId: uuid(1), showOnMap: false, hasLocation: true, visibility: 'everyone', status: 'ready'}, {
+    fetch: async (url, init) => { assert.equal(url, `/api/posts/${uuid(1)}/map`); assert.equal(init.method, 'PATCH'); assert.deepEqual(JSON.parse(init.body), {show_on_map: true}); return Response.json({id: uuid(1), show_on_map: true}); },
+  });
+  let tree = mounted.render();
+  const control = nodes(tree).find(node => node.type === 'button' && node.props.role === 'switch');
+  assert.equal(control.props['aria-checked'], false);
+  control.props.onClick();
+  tree = mounted.render();
+  tree = await mounted.flush();
+  assert.equal(nodes(tree).find(node => node.type === 'button' && node.props.role === 'switch').props['aria-checked'], true);
+
+  const blocked = mountComponent('src/components/map/MealMapControl.tsx', {postId: uuid(1), showOnMap: false, hasLocation: true, visibility: 'followers', status: 'ready'});
+  tree = blocked.render();
+  const disabled = nodes(tree).find(node => node.type === 'button' && node.props.role === 'switch');
+  assert.equal(disabled.props.disabled, true);
+  assert.ok(text(tree).includes(en.map.showOnMapNeedsEveryone));
+});

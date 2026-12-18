@@ -543,7 +543,11 @@
     "cameraChoiceTemporary": "This camera choice will be lost when the app reloads.",
     "startingMicrophone": "Starting the microphone…",
     "microphoneLevel": "Microphone level",
-    "looking_for_a_barcode": "Looking for a barcode…"
+    "looking_for_a_barcode": "Looking for a barcode…",
+    "show_on_map": "Show on the map",
+    "show_on_map_hint": "Shows this meal in an area of about 500 m, never your exact spot. Anyone who can see public meals can see it.",
+    "show_on_map_needs_location": "Turn on Save location to put this meal on the map.",
+    "show_on_map_needs_everyone": "Only meals shared with Everyone can be on the map."
   },
   "feed": {
     "noFoodTypedQuestion": "No food found in what you typed. What did you eat?",
@@ -1896,5 +1900,44 @@
     "add": "Add",
     "editLabel": "Edit {name}",
     "timeInvalid": "The time can’t be more than one hour from now."
+
+  },
+  "map": {
+    "title": "Map",
+    "days": "Days",
+    "mapButton": "Map",
+    "listButton": "List",
+    "loading": "Loading the map…",
+    "attribution": "© OpenStreetMap contributors",
+    "onlyYouSeeThisMap": "Only you see this map.",
+    "noPlacesYet": "No places yet",
+    "noPlacesBody": "Turn on Save location when you post a meal. Your meals will appear here.",
+    "postAMeal": "Post a meal",
+    "unnamedPlace": "Unnamed place",
+    "mealsHere": "Meals here",
+    "mealCount": "{count, plural, one {# meal} other {# meals}}",
+    "noLocationLine": "{count, plural, one {# meal has no location and isn’t on this map.} other {# meals have no location and aren’t on this map.}}",
+    "mapLoadFailed": "The map could not be loaded.",
+    "mapLoadFailedList": "The map could not be loaded. Your places are listed instead.",
+    "tryAgain": "Try again",
+    "areaIntro": "Public meals, grouped in areas of about 500 m.",
+    "areaTwoPeople": "An area shows once at least two different people have meals in it.",
+    "noAreasYet": "No areas yet",
+    "noAreasBody": "Areas appear when at least two people share meals there with Everyone.",
+    "areaOf500": "Area of about 500 m",
+    "areaEmpty": "No public meals in this area yet.",
+    "zoomLimit": "Zoom stops here so places stay approximate.",
+    "locationOff": "Location is off for this app. Turn it on in your browser settings to start the map where you are.",
+    "yourMealsNotOnMap": "Your meals aren’t on this map",
+    "yourMealsNotOnMapBody": "To add one, turn on Save location and Show on the map when you post it.",
+    "showOnMap": "Show on the map",
+    "showOnMapBody": "Shows this meal in an area of about 500 m, never your exact spot. Anyone who can see public meals can see it.",
+    "showOnMapNeedsLocation": "Turn on Save location to put this meal on the map.",
+    "showOnMapNeedsEveryone": "Only meals shared with Everyone can be on the map.",
+    "showOnMapSaveFailed": "The map setting could not be saved. Try again.",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "close": "Close",
+    "openMeal": "Open meal"
   }
 }

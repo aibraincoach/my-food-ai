@@ -119,8 +119,8 @@ export async function editPostItem(admin: SupabaseClient, postId: string, userId
 }
 
 export async function getPostDetailCore(supabase: SupabaseClient, postId: string, zone = "UTC", viewerId?:string) {
-  const baseFields = "id,user_id,caption,eaten_at,visibility,share_code,status,analysis_initialized_at,servings,source_post_id,created_at,fail_reason,agent_token_id,agent_tokens(name),needs_input,question,active_job_id,deleted_at";
-  type PostRow = FeedRow & {visibility:import('@/lib/social/visibility').MealVisibility;analysis_initialized_at:string|null;servings:number;source_post_id:string|null;needs_input:unknown;identify_model:string|null;identify_host:string|null;open_identify_failed:boolean};
+  const baseFields = "id,user_id,caption,eaten_at,visibility,share_code,status,analysis_initialized_at,servings,source_post_id,created_at,fail_reason,agent_token_id,agent_tokens(name),needs_input,question,active_job_id,deleted_at,show_on_map";
+  type PostRow = FeedRow & {visibility:import('@/lib/social/visibility').MealVisibility;analysis_initialized_at:string|null;servings:number;source_post_id:string|null;needs_input:unknown;identify_model:string|null;identify_host:string|null;open_identify_failed:boolean;show_on_map?:boolean};
   // #1102: one read with the identify columns (migration 0032). A failed read fails the page; it is not retried without them.
   const postResult = await supabase.from("posts").select(`${baseFields},identify_model,identify_host,open_identify_failed`).is("deleted_at", null).eq("id",postId).maybeSingle<PostRow>();
   const { data: post, error } = postResult;

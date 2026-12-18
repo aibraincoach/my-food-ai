@@ -22,6 +22,7 @@ import PostActions from '@/components/PostActions';
 import Thread from '@/components/Thread';
 import PostDetailHeader from '@/components/PostDetailHeader';
 import MealVisibilityControl from '@/components/social/MealVisibilityControl';
+import MealMapControl from '@/components/map/MealMapControl';
 import type {PostPresentation} from '@/lib/posts/summary-line';
 export default async function PostDetail({id,desktopModal=false}:{id:string;desktopModal?:boolean}) {
  await connection();const supabase=await createClient(abortSignals.timeout(8000));
@@ -33,10 +34,12 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
  const detail=await getPostDetailCore(supabase,id,zone,userId);if(!detail){if((await headers()).get('rsc')==='1')redirect('/');notFound();}const card=detail.card;
  const owner=detail.post.user_id===userId;
  const secondary=getPostDetailSecondary(supabase,detail,zone,undefined,userId);
- const [comments,replyViewer]=await Promise.all([
+ const [comments,replyViewer,locationRow]=await Promise.all([
   owner?readPostComments(supabase,id).catch(()=>null):null,
   detail.post.status==='ready'?user??supabase.auth.getUser().then(result=>result.data.user):null,
+  owner?supabase.from('post_locations').select('post_id').eq('post_id',id).maybeSingle():Promise.resolve(null),
  ]);
+ const hasLocation=Boolean(locationRow&&!locationRow.error&&locationRow.data);
  const row=card as PostPresentation|null;
  // A failed meal's foods and nutrition are incomplete or absent, so it offers no scaling.
  const showServings=detail.post.analysis_initialized_at!=null&&detail.post.status!=='failed';
@@ -52,6 +55,7 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
   <LocalTimeZone zone={zone} explicit={Boolean(cookieZone)}/>
   {!desktopModal&&header}
   {owner&&(detail.post.status!=='ready'||detail.post.visibility!=='everyone')&&<MealVisibilityControl key={`visibility:${id}`} postId={id} visibility={detail.post.visibility} shareRestricted={detail.post.status==='ready'}/>}
+  {owner&&detail.post.status==='ready'&&<MealMapControl key={`map:${id}`} postId={id} showOnMap={Boolean((detail.post as {show_on_map?:boolean}).show_on_map)} hasLocation={hasLocation} visibility={detail.post.visibility} status={detail.post.status}/>}
   {card?.shared_by_link&&<SharedLinkNotice/>}
   <DetailSecondaryStatus/>
   <OutlineOverlay owner={owner} engagement={engagement} desktopModal={desktopModal} desktopHeader={header} desktopThread={owner?thread:undefined} slides={detail.slides} key={`overlay:${id}`} initialized={detail.post.analysis_initialized_at!=null} readOnly={true} postId={id} caption={detail.post.caption} eatenAt={detail.post.eaten_at} status={detail.post.status} photo={detail.photo} items={detail.items} cardData={detail.cardData} initialDrink={null} modelCommentId={card?.modelCommentId??null} fingerprint={card?.analysisFingerprint??null} saved={Boolean(row?.saved_meal_id)}>

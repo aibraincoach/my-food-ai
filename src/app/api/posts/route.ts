@@ -29,6 +29,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body.caption !== "string" || body.caption.length > 2000 || body.caption.includes("\u0000")) return NextResponse.json({ message_code: "route_277df75eda6a" }, { status: 400 });
   if(body.save_as_meal!==undefined&&typeof body.save_as_meal!=='boolean')return NextResponse.json({message_code: "route_f4094c5e9670"},{status:400});
+  if(body.show_on_map!==undefined&&typeof body.show_on_map!=='boolean')return NextResponse.json({message_code: "unknownFailure"},{status:400});
   if(body.audience!=null&&!isMealVisibility(body.audience))return invalidAudienceResponse();
   const timeZone = captureZone(body.time_zone);
   if (!timeZone) return NextResponse.json({message_code: "captureZoneRequired"}, {status: 400});
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
   try {
     reservation = await reserveUpload(admin, db, user.id, {
       operationId, caption: body.caption, eatenAt, shots, location,
-      notEatenPositions, saveAsMeal: body.save_as_meal === true,
+      notEatenPositions, saveAsMeal: body.save_as_meal === true, showOnMap: body.show_on_map === true,
       renderZone: timeZone, audience: body.audience ?? null,
     },await requestAuthorLocale(request));
   } catch (error) {

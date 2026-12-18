@@ -17,10 +17,12 @@ import PhoneCalendar from "@/components/PhoneCalendar";
 import GoToMonthSheet from "@/components/GoToMonthSheet";
 import StoryPlayer,{dayPostName} from "@/components/StoryPlayer";
 import MedEntries from "@/components/MedEntries";
+import OwnMealMap from '@/components/map/OwnMealMap';
 
 type Props = { initialMonths: Record<string, MonthSummary>; initialMonthErrors?: string[]; earliest: string; today: string; zone: string; initialDay?: LoggedDay };
 export default function DaysView({ initialMonths, initialMonthErrors, earliest, today, zone, initialDay }: Props) {
   const t=useTranslations("days"),tn=useTranslations('nutrition'),locale=useLocale();
+  const tm=useTranslations('map');
   const router = useRouter();
   const [months, setMonths] = useState(initialMonths);
   const monthsRef = useRef(initialMonths);
@@ -34,6 +36,7 @@ export default function DaysView({ initialMonths, initialMonthErrors, earliest, 
   const [error, setError] = useState("");
   const [loadingMonth, setLoadingMonth] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [view, setView] = useState<'days'|'map'>('days');
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [menuError, setMenuError] = useState("");
   const [menuLoading, setMenuLoading] = useState(false);
@@ -197,11 +200,17 @@ export default function DaysView({ initialMonths, initialMonthErrors, earliest, 
     attempt();
   };
   const monthFailures = monthErrors.slice().sort().reverse().map(month => <p key={month} role="alert" className="px-screen-x text-meta text-muted">{t("monthlyDrinksLoadFailed",{month})}<button type="button" className="ml-2 min-h-tap text-text" onClick={() => retryMonth(month)}>{t("tryAgain")}</button></p>);
-  if(desktop)return <main className="flex flex-1 flex-col">{monthFailures}<DesktopDays months={months} today={today} earliest={earliest} zone={zone} selected={selected} active={active} onDay={date=>{if(activeRef.current?.date!==date)void openDay(date);}} onMonth={loadMonth} onOpen={date=>{void openDay(date,false).then(()=>{if(activeRef.current?.date===date){setDesktopStory(true);window.history.pushState(null,'',url(`/days/${date}`));}});}}/>{loadingDay?<p role="status" className="px-8">{t("loadingDay")}</p>:null}{error?<p role="alert" className="px-8">{error}</p>:null}{active&&desktopStory?<StoryPlayer key={active.date} day={active} zone={zone} onClose={close} onDay={date=>void openDay(date)} cell={()=>document.querySelector<HTMLElement>(`[data-day="${active.date}"]`)?.getBoundingClientRect()}/>:null}</main>;
+  const mapSwitch=<nav aria-label={tm('title')} className="flex items-center gap-1 px-screen-x py-2 desktop:px-8">
+    <button type="button" aria-pressed={view==='days'} onClick={()=>setView('days')} className={`min-h-tap rounded-field px-3 text-body font-semibold ${view==='days'?'bg-card text-text':'text-muted'}`}>{t('title')}</button>
+    <button type="button" aria-pressed={view==='map'} onClick={()=>setView('map')} className={`min-h-tap rounded-field px-3 text-body font-semibold ${view==='map'?'bg-card text-text':'text-muted'}`}>{tm('mapButton')}</button>
+  </nav>;
+  if(desktop)return <main className="flex flex-1 flex-col">{monthFailures}{mapSwitch}{view==='map'?<OwnMealMap zone={zone}/>:<><DesktopDays months={months} today={today} earliest={earliest} zone={zone} selected={selected} active={active} onDay={date=>{if(activeRef.current?.date!==date)void openDay(date);}} onMonth={loadMonth} onOpen={date=>{void openDay(date,false).then(()=>{if(activeRef.current?.date===date){setDesktopStory(true);window.history.pushState(null,'',url(`/days/${date}`));}});}}/>{loadingDay?<p role="status" className="px-8">{t("loadingDay")}</p>:null}{error?<p role="alert" className="px-8">{error}</p>:null}{active&&desktopStory?<StoryPlayer key={active.date} day={active} zone={zone} onClose={close} onDay={date=>void openDay(date)} cell={()=>document.querySelector<HTMLElement>(`[data-day="${active.date}"]`)?.getBoundingClientRect()}/>:null}</>}</main>;
   return <main className="flex flex-1 flex-col desktop:mx-auto desktop:w-full desktop:max-w-[1112px] desktop:px-4 desktop:pt-8">
     <TopBar className="sticky top-0 z-10 bg-surface desktop:hidden" title={<h1 className="text-month">{t("title")}</h1>}
       left={<Link href="/" className="flex min-h-tap items-center text-body" style={{ marginLeft: -tokens.spacing["tooltip-y"] }}><Icon name="back" size={tokens.radii.pill} strokeWidth={tokens.icon.strongStroke} />{t("feed")}</Link>}
       right={<button type="button" onClick={() => { void showMenu(); }} className="flex min-h-tap items-center gap-1 text-detail text-muted" style={{ marginRight: -tokens.spacing.grid * 2 }}>{top.slice(0, 4)}<Icon name="chevron-down" /></button>} />
+    {mapSwitch}
+    {view==='map'?<OwnMealMap zone={zone}/>:<>
     {monthFailures}
     <div className="desktop:flex desktop:items-start desktop:justify-center desktop:gap-6"><div ref={monthScroll} className="flex flex-col pt-1 desktop:max-h-[calc(100dvh-96px)] desktop:overflow-y-auto desktop:w-[616px] desktop:min-w-0 desktop:flex-1 desktop:max-w-[616px]" style={{ gap: tokens.spacing["icon-small"] + tokens.spacing.grid }}>
       <PhoneCalendar months={months} today={today} selected={selected} onDay={date=>{if(activeRef.current?.date!==date)void openDay(date);}} onOlder={last>floor?()=>{
@@ -218,5 +227,6 @@ export default function DaysView({ initialMonths, initialMonthErrors, earliest, 
     {error ? <p role="alert" className="px-screen-x text-meta text-muted">{error}<button type="button" className="ml-2 min-h-tap text-text" onClick={() => { setError(""); if (retry.current) retry.current(); else router.refresh(); }}>{t("tryAgain")}</button></p> : null}
     <GoToMonthSheet open={menu} months={allMonths} counts={counts} loading={menuLoading} error={menuError} onClose={() => setMenu(false)} onMonth={month => { void jump(month); }} />
     {active && (!desktop||desktopStory) ? <StoryPlayer key={active.date} day={active} zone={zone} onClose={close} onDay={date => { void openDay(date); }} cell={() => document.querySelector<HTMLElement>(`[data-day="${active.date}"]`)?.getBoundingClientRect()} /> : null}
+    </>}
   </main>;
 }
