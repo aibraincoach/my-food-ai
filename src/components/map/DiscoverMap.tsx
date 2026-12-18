@@ -10,7 +10,7 @@ import {sumNutrition, formatTotalEnergy} from '@/lib/nutrition/totals';
 import {requestLocation} from '@/lib/location/capture';
 import type {Locale} from '@/i18n/locales';
 import {
-  boundsQuery, MAP_AREA_MAX_ZOOM, MAP_DEFAULT_CENTER, MAP_DEFAULT_ZOOM,
+  boundsQuery, clampAreaBounds, MAP_AREA_MAX_ZOOM, MAP_DEFAULT_CENTER, MAP_DEFAULT_ZOOM,
   parseAreaMapResponse, viewportBounds, type AreaMapData, type AreaMeal, type MapBounds,
 } from '@/lib/map/map';
 
@@ -29,7 +29,7 @@ export default function DiscoverMap({signedIn}: {signedIn: boolean}) {
   const desktop = useDesktop();
   const [center, setCenter] = useState<[number, number]>(MAP_DEFAULT_CENTER);
   const [zoom, setZoom] = useState(MAP_DEFAULT_ZOOM);
-  const [bounds, setBounds] = useState<MapBounds>(() => viewportBounds(MAP_DEFAULT_CENTER, MAP_DEFAULT_ZOOM, VIEW_WIDTH, VIEW_HEIGHT));
+  const [bounds, setBounds] = useState<MapBounds>(() => clampAreaBounds(viewportBounds(MAP_DEFAULT_CENTER, MAP_DEFAULT_ZOOM, VIEW_WIDTH, VIEW_HEIGHT)));
   const [state, setState] = useState<State>({data: null, loading: true, failed: false});
   const [reload, setReload] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -64,7 +64,8 @@ export default function DiscoverMap({signedIn}: {signedIn: boolean}) {
   const areas = data?.areas ?? [];
   const selected = areas.find(area => area.id === selectedId) ?? null;
   const retry = () => { setTilesFailed(false); setState(previous => ({...previous, loading: true, failed: false})); setReload(value => value + 1); };
-  const changeBounds = (next: MapBounds) => {
+  const changeBounds = (raw: MapBounds) => {
+    const next = clampAreaBounds(raw);
     if (next.minLat === bounds.minLat && next.minLng === bounds.minLng && next.maxLat === bounds.maxLat && next.maxLng === bounds.maxLng) return;
     setBounds(next);
     setState(previous => ({...previous, loading: true, failed: false}));

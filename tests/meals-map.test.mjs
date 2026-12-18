@@ -46,6 +46,10 @@ test('bounds are validated and cells group nearby points on the same 500 m grid'
   assert.notEqual(a, far);
   const bounds = mapLib.viewportBounds([35.65, 139.7], 14, 640, 440);
   assert.ok(bounds.minLat < 35.65 && bounds.maxLat > 35.65 && bounds.minLng < 139.7 && bounds.maxLng > 139.7);
+  const wide = mapLib.clampAreaBounds(mapLib.viewportBounds([20, 0], 2, 640, 440));
+  assert.ok(wide.maxLat - wide.minLat <= 20 && wide.maxLng - wide.minLng <= 20, 'the area request stays within the 20-degree server bound');
+  assert.ok(wide.minLat < 20 && wide.maxLat > 20 && wide.minLng < 0 && wide.maxLng > 0, 'the clamped window keeps the view centre');
+  assert.ok(mapLib.parseBounds(mapLib.boundsQuery(wide)), 'the clamped bounds pass the server validator');
 });
 
 test('response schemas reject any meal latitude or longitude and malformed rows', () => {

@@ -55,6 +55,16 @@ export function parseBounds(value: string | null): MapBounds | null {
   return { minLat, minLng, maxLat, maxLng };
 }
 
+/** The area API accepts at most a 20-degree span; a wide viewport asks for a
+ * 20-degree window around its centre instead of failing. */
+export const MAP_AREA_MAX_SPAN_DEG = 20;
+export function clampAreaBounds(bounds: MapBounds): MapBounds {
+  const latMid = (bounds.minLat + bounds.maxLat) / 2, lngMid = (bounds.minLng + bounds.maxLng) / 2;
+  const halfLat = Math.min(MAP_AREA_MAX_SPAN_DEG / 2, (bounds.maxLat - bounds.minLat) / 2);
+  const halfLng = Math.min(MAP_AREA_MAX_SPAN_DEG / 2, (bounds.maxLng - bounds.minLng) / 2);
+  return {minLat: latMid - halfLat, maxLat: latMid + halfLat, minLng: lngMid - halfLng, maxLng: lngMid + halfLng};
+}
+
 export function boundsQuery(bounds: MapBounds): string {
   return [bounds.minLat, bounds.minLng, bounds.maxLat, bounds.maxLng].map(value => value.toFixed(6)).join(",");
 }
