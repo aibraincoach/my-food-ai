@@ -7,7 +7,7 @@ export const SECRET_COLUMN=/secret|password|passwd|token_hash|(?:^|_)hash(?:$|_)
 export const isSecretColumn=(name:string):boolean=>SECRET_COLUMN.test(name);
 export const OWNER_TABLES:readonly OwnerTable[]=[
  {table:'profiles',columns:['id','handle','role','created_at','hints_seen','identify_provider','avatar_media_id','default_visibility','display_name','avatar_large_px','avatar_size_media_id'],orderBy:['id']},
- {table:'posts',columns:['id','user_id','caption','eaten_at','visibility','status','created_at','fail_reason','analysis_initialized_at','active_job_id','search_tsv','needs_input','servings','render_time_zone','agent_token_id','identify_model','identify_host','pending_items','deleted_at','summary_comment_id','open_identify_failed','removal_analysis_base','share_code','author_locale','source_post_id','save_as_meal','question'],orderBy:['id']},
+ {table:'posts',columns:['id','user_id','caption','eaten_at','visibility','status','created_at','fail_reason','analysis_initialized_at','active_job_id','search_tsv','needs_input','servings','render_time_zone','agent_token_id','identify_model','identify_host','pending_items','deleted_at','summary_comment_id','open_identify_failed','removal_analysis_base','share_code','author_locale','source_post_id','save_as_meal','question','show_on_map'],orderBy:['id']},
  {table:'post_media',columns:['id','post_id','storage_path','position','width','height','kind','phash','not_eaten','mirror_revision'],orderBy:['id']},
  {table:'post_items',columns:['id','post_id','name','portion_text','portion_grams','box','mask_path','confidence','source','created_at','superseded_at','supersedes','not_eaten_grams','count_text','not_eaten_count_text','gtin','not_eaten_calories'],orderBy:['id']},
  {table:'item_nutrition',columns:['post_item_id','calories','protein_g','carbs_g','fat_g','fibre_g','sugar_g','sodium_mg','micronutrients','source_ref','food_category','record_description','record_data_type','resolution','name_ja'],orderBy:['post_item_id']},
@@ -18,7 +18,7 @@ export const OWNER_TABLES:readonly OwnerTable[]=[
  {table:'post_locations',columns:['post_id','lat','lng','accuracy_m','captured_at'],orderBy:['post_id']},
  {table:'model_calls',columns:['id','post_id','kind','started_at','duration_ms','input_tokens','output_tokens','request_text','response_text','fdc_id','error','model','host','reference_ref'],orderBy:['id']},
  {table:'intake_logs',columns:['id','user_id','kind','amount','logged_at','created_at','ml','label','post_id','source','post_item_id'],orderBy:['id']},
- {table:'post_upload_drafts',columns:['id','user_id','caption','eaten_at','shots','location','cleanup_job_id','published','created_at','save_as_meal','render_time_zone','not_eaten_position','not_eaten_positions','audience','author_locale','upload_generation'],orderBy:['id']},
+ {table:'post_upload_drafts',columns:['id','user_id','caption','eaten_at','shots','location','cleanup_job_id','published','created_at','save_as_meal','render_time_zone','not_eaten_position','not_eaten_positions','audience','author_locale','upload_generation','show_on_map'],orderBy:['id']},
  {table:'barcode_corrections',columns:['id','gtin','user_id','name','pack_amount','pack_unit','serving_amount','serving_unit','per_100','source','created_at','updated_at'],orderBy:['id']},
  {table:'label_readings',columns:['id','user_id','photo_path','reading','created_at'],orderBy:['id']},
  {table:'saved_meals',columns:['id','user_id','name','source_post_id','items','created_at','last_logged_at','drinks'],orderBy:['id']},
@@ -60,7 +60,7 @@ export const OWNER_TABLES:readonly OwnerTable[]=[
 export const REFUSED_TABLES:readonly string[]=[
  'worker_lease','push_subscriptions','worker_wake_config','label_read_limits','agent_token_hits','user_call_hits',
  'nutrition_provenance_format','social_search_hits','meal_link_failures','meal_report_outbox','meal_report_mail_gate',
- 'anonymous_expiry_scan','share_token_issuance','entries',
+ 'anonymous_expiry_scan','share_token_issuance','meds_vitamins',
 ];
 const byTable=new Map(OWNER_TABLES.map(entry=>[entry.table,entry]));
 export function resolveReadTable(table:unknown,columns:unknown,filters:unknown):{table:string;columns:string[];filters:Record<string,string|number|boolean|null>}{

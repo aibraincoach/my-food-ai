@@ -123,7 +123,7 @@ test('read_table allowlist hides every secret-named column and refuses unlisted 
  assert.throws(()=>resolveReadTable('agent_tokens',['id','token_hash'],{}),e=>e.status===403&&e.message_code==='ownerMcpTableRefused');
  assert.throws(()=>resolveReadTable('posts',undefined,{token_hash:'x'}),e=>e.status===403);
  assert.throws(()=>resolveReadTable('worker_lease',undefined,undefined),e=>e.status===403);
- assert.throws(()=>resolveReadTable('entries',undefined,undefined),e=>e.status===403);
+ assert.throws(()=>resolveReadTable('meds_vitamins',undefined,undefined),e=>e.status===403);
  assert.throws(()=>resolveReadTable('not_a_table',undefined,undefined),e=>e.status===403);
  assert.equal(JSON.stringify(tableListing()).includes('token_hash'),false);
 });
@@ -226,7 +226,7 @@ test('get_meal returns no outline or mask fields for a person agent and the owne
  assert.equal(result.items[0].name,'Rice');
  assert.equal(activity.length,1);
  // Owner get_meal delegates to the admin console meal reader (no outline columns).
- const sql=fs.readFileSync('supabase/migrations/0174_owner_mcp_tools.sql','utf8');
+ const sql=fs.readFileSync('supabase/migrations/0175_owner_mcp_tools.sql','utf8');
  const body=sql.slice(sql.indexOf('create function public.owner_mcp_get_meal'),sql.indexOf('revoke all on function public.owner_mcp_get_meal'));
  assert.match(body,/public\.admin_read_content\(p_actor,'meal'/);
  assert.doesNotMatch(body,/mask_path|maskUrl|\bbox\b/);

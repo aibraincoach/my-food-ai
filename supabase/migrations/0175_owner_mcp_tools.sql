@@ -1,6 +1,6 @@
 -- #1807 owner-only read-only MCP server: audited read tools over the admin
 -- console readers plus bounded owner readers for overview, jobs and tables.
--- No write path exists here. 0171 added the owner token kind; this migration
+-- No write path exists here. 0174 added the owner token kind; this migration
 -- records agent reads in the existing audit table and exposes service-only RPCs.
 begin;
 set local lock_timeout='1s';
@@ -110,7 +110,7 @@ create function public.owner_mcp_table_columns(p_table text)returns text[]
 language sql immutable set search_path=public,pg_temp as $$
  select case p_table
   when 'profiles' then array['id','handle','role','created_at','hints_seen','identify_provider','avatar_media_id','default_visibility','display_name','avatar_large_px','avatar_size_media_id']
-  when 'posts' then array['id','user_id','caption','eaten_at','visibility','status','created_at','fail_reason','analysis_initialized_at','active_job_id','search_tsv','needs_input','servings','render_time_zone','agent_token_id','identify_model','identify_host','pending_items','deleted_at','summary_comment_id','open_identify_failed','removal_analysis_base','share_code','author_locale','source_post_id','save_as_meal','question']
+  when 'posts' then array['id','user_id','caption','eaten_at','visibility','status','created_at','fail_reason','analysis_initialized_at','active_job_id','search_tsv','needs_input','servings','render_time_zone','agent_token_id','identify_model','identify_host','pending_items','deleted_at','summary_comment_id','open_identify_failed','removal_analysis_base','share_code','author_locale','source_post_id','save_as_meal','question','show_on_map']
   when 'post_media' then array['id','post_id','storage_path','position','width','height','kind','phash','not_eaten','mirror_revision']
   when 'post_items' then array['id','post_id','name','portion_text','portion_grams','box','mask_path','confidence','source','created_at','superseded_at','supersedes','not_eaten_grams','count_text','not_eaten_count_text','gtin','not_eaten_calories']
   when 'item_nutrition' then array['post_item_id','calories','protein_g','carbs_g','fat_g','fibre_g','sugar_g','sodium_mg','micronutrients','source_ref','food_category','record_description','record_data_type','resolution','name_ja']
@@ -121,7 +121,7 @@ language sql immutable set search_path=public,pg_temp as $$
   when 'post_locations' then array['post_id','lat','lng','accuracy_m','captured_at']
   when 'model_calls' then array['id','post_id','kind','started_at','duration_ms','input_tokens','output_tokens','request_text','response_text','fdc_id','error','model','host','reference_ref']
   when 'intake_logs' then array['id','user_id','kind','amount','logged_at','created_at','ml','label','post_id','source','post_item_id']
-  when 'post_upload_drafts' then array['id','user_id','caption','eaten_at','shots','location','cleanup_job_id','published','created_at','save_as_meal','render_time_zone','not_eaten_position','not_eaten_positions','audience','author_locale','upload_generation']
+  when 'post_upload_drafts' then array['id','user_id','caption','eaten_at','shots','location','cleanup_job_id','published','created_at','save_as_meal','render_time_zone','not_eaten_position','not_eaten_positions','audience','author_locale','upload_generation','show_on_map']
   when 'barcode_corrections' then array['id','gtin','user_id','name','pack_amount','pack_unit','serving_amount','serving_unit','per_100','source','created_at','updated_at']
   when 'label_readings' then array['id','user_id','photo_path','reading','created_at']
   when 'saved_meals' then array['id','user_id','name','source_post_id','items','created_at','last_logged_at','drinks']

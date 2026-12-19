@@ -565,9 +565,9 @@
         "sourceRefLines": 1,
         "sha256": "b0f136347351ec999c9c8dec07cab8c0ebc19db1ea36da985db207dca0aaac6c"
       },      {
-        "file": "supabase/migrations/0174_owner_mcp_tools.sql",
+        "file": "supabase/migrations/0175_owner_mcp_tools.sql",
         "sourceRefLines": 1,
-        "sha256": "9ea7e77a743594fef1e1fae6228f7c4618277e1f64a623fe70d90608e6aaceb0"
+        "sha256": "753fef69006388d52c4db9515c8a143b5e871328ca1d0da57210da8c161118a0"
       },
 
       {
