@@ -19,10 +19,16 @@ export default function PhotoRail({count, index, onIndexChange, locked = false, 
   const t = useTranslations('post');
   const rail = useRef<HTMLDivElement>(null);
   const last = Math.max(0, count - 1);
+  // Rapid Next/Previous taps stack on the pending target, not only the index prop.
+  const target = useRef<number | null>(null);
+  useEffect(() => { if (target.current !== null && index === target.current) target.current = null; }, [index]);
+  useEffect(() => { if (target.current !== null) target.current = Math.min(target.current, last); }, [last]);
   const move = (step: number) => {
     const element = rail.current;
     if (!element || locked) return;
-    const next = Math.max(0, Math.min(last, index + step));
+    const base = target.current ?? index;
+    const next = Math.max(0, Math.min(last, base + step));
+    target.current = next;
     element.scrollTo({left: next * element.clientWidth, behavior: 'smooth'});
   };
   // A change from the parent (a photo removed, a clamped index) moves the rail too.

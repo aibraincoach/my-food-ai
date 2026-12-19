@@ -138,7 +138,7 @@ test('Carousel tells its parent which slide is showing, clamped to the photo sli
 
 test('meal page: the owner can reach the tile slide, and every slide index is clamped to a real slide', async () => {
   const slides = [{id: 'p1', url: '/a.jpg', kind: 'photo', width: 10, height: 10}, {id: 'p2', url: '/b.jpg', kind: 'photo', width: 10, height: 10}];
-  const base = {initialized: true, postId: 'post-1', caption: 'meal', eatenAt: '2026-12-17T12:00:00Z', status: 'ready', photo: null, items: [], slides, desktopModal: true};
+  const base = {initialized: true, postId: 'post-1', caption: 'meal', eatenAt: '2026-12-17T12:00:00Z', status: 'ready', photo: null, items: [], slides, desktopModal: false};
   const owner = mount('OutlineOverlay.tsx', {...base, owner: true, readOnly: false});
   let tree = await owner.flush();
   let photoRail = nodes(tree).find(node => node.type === 'PhotoRail');
@@ -170,6 +170,70 @@ test('meal page: the owner can reach the tile slide, and every slide index is cl
   tree = visitor.render();
   photoRail = nodes(tree).find(node => node.type === 'PhotoRail');
   assert.equal(photoRail.props.index, 1, 'visitor index clamps to the last photo');
+
+  // Desktop modal: the dots are phone-only so they never become a grid child of .desktop-post-content.
+  const desktop = mount('OutlineOverlay.tsx', {...base, desktopModal: true, owner: true, readOnly: false});
+  tree = await desktop.flush();
+  assert.equal(nodes(tree).some(node => node.props?.['data-photo-dots']), false, 'desktop modal renders no dots under the rail');
+  assert.equal(tree.type, 'div');
+  assert.equal(tree.props.className, 'desktop-post-content');
+  const directKids = (Array.isArray(tree.props.children) ? tree.props.children : [tree.props.children]).filter(Boolean);
+  assert.equal(directKids[0].type, 'PhotoRail', 'the rail is the first grid child (photo column)');
+  const record = directKids.find(node => node.props?.className === 'desktop-post-record');
+  assert.ok(record, 'the record is a direct grid child (right column)');
+  assert.equal(directKids.filter(node => node.type === 'PhotoRail').length, 1);
+  assert.equal(directKids.findIndex(node => node === record), 1, 'the record is the second grid child');
+});
+
+test('text-only owner meal: slide 0 (the card) and the tile both count, so dots and arrows work', async () => {
+  const base = {initialized: true, postId: 'post-1', caption: 'text meal', eatenAt: '2026-12-17T12:00:00Z', status: 'ready', photo: null, items: [], slides: [], desktopModal: false};
+  const owner = mount('OutlineOverlay.tsx', {...base, owner: true, readOnly: false});
+  let tree = await owner.flush();
+  let photoRail = nodes(tree).find(node => node.type === 'PhotoRail');
+  assert.equal(photoRail.props.count, 2, 'the card slide plus the owner tile');
+  assert.equal(photoRail.props.index, 0);
+  let dots = nodes(tree).find(node => node.props?.['data-photo-dots']);
+  assert.ok(dots, 'dots show for a text-only owner meal');
+  assert.equal(dots.props.children.length, 2, 'one dot for the card and one for the tile');
+  assert.match(dots.props.children[0].props.className, /bg-text/);
+  photoRail.props.onIndexChange(1);
+  tree = owner.render();
+  photoRail = nodes(tree).find(node => node.type === 'PhotoRail');
+  assert.equal(photoRail.props.index, 1, 'the owner can reach the tile');
+  dots = nodes(tree).find(node => node.props?.['data-photo-dots']);
+  assert.match(dots.props.children[1].props.className, /bg-text/, 'the tile dot is active');
+
+  const visitor = mount('OutlineOverlay.tsx', {...base, owner: false, readOnly: true});
+  tree = await visitor.flush();
+  photoRail = nodes(tree).find(node => node.type === 'PhotoRail');
+  assert.equal(photoRail.props.count, 1, 'a text-only visitor has the one card slide and no tile');
+  assert.equal(nodes(tree).some(node => node.props?.['data-photo-dots']), false, 'one slide needs no dots');
+});
+
+test('the feed card badge reads the clamped rail index, not the stale index', async () => {
+  const slides = ['/a.jpg', '/b.jpg', '/c.jpg'].map((url, i) => ({id: `p${i + 1}`, url, kind: 'photo'}));
+  const props = {slides: [...slides], caption: 'meal', postId: 'post-1', modelCommentId: null, fingerprint: null, nutrition: 'card', canAddNotEaten: false, onIndexChange: () => {}};
+  const mounted = mount('Carousel.tsx', props);
+  let tree = await mounted.flush();
+  let photoRail = nodes(tree).find(node => node.type === 'PhotoRail');
+  photoRail.props.onIndexChange(2);
+  tree = mounted.render();
+  const badge = () => nodes(tree).find(node => node.type === 'span' && node.props?.['aria-live'] === 'polite');
+  assert.ok(badge(), 'badge shows on the last photo of three');
+  props.slides = slides.slice(0, 2);
+  tree = mounted.render();
+  photoRail = nodes(tree).find(node => node.type === 'PhotoRail');
+  assert.equal(photoRail.props.index, 1, 'the rail index clamps to the remaining photos');
+  assert.ok(badge(), 'the badge stays while the clamped index catches up');
+  assert.match(carousel, /railIndex<shown\.length/, 'the badge condition uses railIndex');
+  assert.match(carousel, /Math\.min\(railIndex\+1,shown\.length\)/, 'the badge current number uses railIndex');
+});
+
+test('rapid Next/Previous clicks stack on the pending target in PhotoRail', () => {
+  assert.match(rail, /const target = useRef<number \| null>\(null\)/);
+  assert.match(rail, /const base = target\.current \?\? index;/);
+  assert.match(rail, /target\.current = next;/);
+  assert.match(rail, /if \(target\.current !== null && index === target\.current\) target\.current = null;/);
 });
 
 test('slide 0 removal targets the first photo whichever slide is showing; the owner tile is last', () => {
@@ -180,6 +244,7 @@ test('slide 0 removal targets the first photo whichever slide is showing; the ow
   assert.match(meal, /const showTile=Boolean\(owner\)&&status==='ready'&&!readOnly;/);
   assert.match(meal, /\{showTile&&<button type="button" onClick=\{\(\)=>window\.dispatchEvent\(new CustomEvent\('open-entry',\{detail:\{entry:'camera',forPost:postId,notEaten:true\}\}\)\)\}/);
   assert.match(meal, /t\('addLeftoversPhoto'\)/);
-  assert.match(meal, /const totalSlides=visibleSlides\.length\+\(showTile\?1:0\)/);
+  assert.match(meal, /const totalSlides=Math\.max\(1,visibleSlides\.length\)\+\(showTile\?1:0\)/);
+  assert.match(meal, /\{!desktopModal&&totalSlides>1&&<div data-photo-dots/);
   assert.match(carousel, /!readOnly&&canAddNotEaten&&<button type="button" onClick=\{\(\)=>window\.dispatchEvent\(new CustomEvent\('open-entry',\{detail:\{entry:'camera',forPost:postId,notEaten:true\}\}\)\)\}/);
 });

@@ -94,7 +94,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
   const visibleSlides=desktopModal?remainingSlides:remainingSlides.filter(entry=>entry.kind==='photo');
   useEffect(()=>{const removed=(event:Event)=>{const detail=(event as CustomEvent<{id:string;mediaId:string}>).detail;if(detail.id===postId)setRemovedPhotos(old=>[...old,detail.mediaId]);};window.addEventListener('media-removed',removed);return()=>window.removeEventListener('media-removed',removed);},[postId]);
   const showTile=Boolean(owner)&&status==='ready'&&!readOnly;
-  const totalSlides=visibleSlides.length+(showTile?1:0);
+  const totalSlides=Math.max(1,visibleSlides.length)+(showTile?1:0);
   const railIndex=Math.min(Math.max(0,slide),Math.max(0,totalSlides-1));
   const firstSlide=visibleSlides[0];
   const activePhoto:DetailPhoto|null=firstSlide?.kind==='photo'
@@ -198,7 +198,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
     {visibleSlides.slice(1).map((entry,i)=><div key={entry.id??entry.url??i} className="relative w-full shrink-0 snap-center overflow-hidden bg-card" style={{height}}>{entry.kind==='photo'?<DetailImage photo={{id:entry.id,url:entry.url,previewUrl:entry.previewUrl,width:entry.width??1,height:entry.height??1,not_eaten:entry.not_eaten}} alt={entry.not_eaten?t('leftovers'):t('mealPhotoNumber',{number:formatNumber(locale,i+2,{useGrouping:false})})} sizes={`${width}px`}/>:<ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime}/>}{!readOnly&&status==='ready'&&entry.kind==='photo'&&entry.id&&<div className="absolute bottom-3 left-3 z-20" onClick={event=>event.stopPropagation()}><PhotoRemoval postId={postId} mediaId={entry.id} notEaten={Boolean(entry.not_eaten)} foodCount={remainingSlides.filter(e=>e.kind==='photo'&&!e.not_eaten).length} className="min-h-tap rounded-field bg-surface px-3 text-detail text-text" onRemoved={()=>{setWaiting(true);setOutlines(false);}}/></div>}</div>)}
     {showTile&&<button type="button" onClick={()=>window.dispatchEvent(new CustomEvent('open-entry',{detail:{entry:'camera',forPost:postId,notEaten:true}}))} className="flex w-full shrink-0 snap-center flex-col items-center justify-center gap-3 bg-surface text-text" style={{height}} aria-label={t('addLeftoversPhoto')}><span className="flex size-16 items-center justify-center rounded-card border-[1.5px] border-dashed border-ring text-[28px]">+</span><span className="text-body">{t('addAPhoto')}</span><span className="text-detail text-muted">{t('leftovers')}</span></button>}
     </PhotoRail>
-    {totalSlides>1&&<div data-photo-dots aria-hidden="true" className="flex justify-center gap-[5px] py-[10px]">{Array.from({length:totalSlides},(_,dot)=><span key={dot} className={`size-[6px] shrink-0 rounded-circle ${dot===railIndex?'bg-text':'bg-ring'}`}/>)}</div>}
+    {!desktopModal&&totalSlides>1&&<div data-photo-dots aria-hidden="true" className="flex justify-center gap-[5px] py-[10px]">{Array.from({length:totalSlides},(_,dot)=><span key={dot} className={`size-[6px] shrink-0 rounded-circle ${dot===railIndex?'bg-text':'bg-ring'}`}/>)}</div>}
     {!desktopModal&&shareCard&&<div className="px-screen-x py-[14px]">{shareCard}</div>}
     <Container {...(desktopModal?{className:"desktop-post-record"}:{})}>
     {desktopModal&&desktopHeader}

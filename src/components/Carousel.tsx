@@ -90,7 +90,7 @@ export default function Carousel({slides,caption,postId,href,modelCommentId,fing
   </PhotoRail>
   {unmarkToast>0&&<UndoToast key={`unmark-${unmarkToast}`} text={t('leftoversUnmarked')} ms={6000} onUndo={undoUnmark}/>}
   {error&&<p role="alert" className="px-inset text-meta text-muted">{error}</p>}
-  {shown.length>1&&index<shown.length&&<span className="absolute left-3 top-3 w-fit rounded-tile bg-overlay px-2 text-meta text-surface" aria-live="polite">{t('slideCount',{current:formatNumber(locale,Math.min(index+1,shown.length),{useGrouping:false}),total:formatNumber(locale,shown.length,{useGrouping:false})})}</span>}
+  {shown.length>1&&railIndex<shown.length&&<span className="absolute left-3 top-3 w-fit rounded-tile bg-overlay px-2 text-meta text-surface" aria-live="polite">{t('slideCount',{current:formatNumber(locale,Math.min(railIndex+1,shown.length),{useGrouping:false}),total:formatNumber(locale,shown.length,{useGrouping:false})})}</span>}
  </div>;
 }
 
