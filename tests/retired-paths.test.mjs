@@ -14,7 +14,7 @@ test('app source does not call retired photo-drink objects or the unused bubble 
 });
 
 test('retirement locks both tables before checks and retains one transaction through replacement',()=>{
- const sql=fs.readFileSync(new URL('../supabase/migrations/0121_remove_retired_paths.sql',import.meta.url),'utf8');
+ const sql=fs.readFileSync(new URL('../supabase/migrations/0176_remove_retired_paths.sql',import.meta.url),'utf8');
  assert.match(sql,/^begin;/);assert.match(sql,/commit;\s*$/);
  const lock=sql.indexOf('lock table public.composer_drink_readings, public.freeze_reports in access exclusive mode;');
  assert.ok(lock>0&&lock<sql.indexOf('if exists(select 1 from public.composer_drink_readings)'));

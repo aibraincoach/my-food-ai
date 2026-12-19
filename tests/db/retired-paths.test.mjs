@@ -17,7 +17,7 @@ test('native final catalog has no retired objects/callers, current diagnostics a
  end$$;select 'RETIRED_PATHS_PASS';`);assert.match(result,/RETIRED_PATHS_PASS/);
 });
 test('retirement refuses undisposed old readings before dropping data',()=>{
- const migration=readFileSync(new URL('../../supabase/migrations/0121_remove_retired_paths.sql',import.meta.url),'utf8').replace(/^begin;$/m,'').replace(/^commit;$/m,'');
+ const migration=readFileSync(new URL('../../supabase/migrations/0176_remove_retired_paths.sql',import.meta.url),'utf8').replace(/^begin;$/m,'').replace(/^commit;$/m,'');
  const output=run(`create table public.composer_drink_readings(id uuid primary key);insert into public.composer_drink_readings values(gen_random_uuid());
  do $test$begin begin execute $apply$${migration}$apply$;raise exception 'Undisposed rows removed';exception when invalid_parameter_value then if sqlerrm not like 'Retired drink readings require%' then raise;end if;end;
  if (select count(*) from public.composer_drink_readings)<>1 then raise exception 'Refusal changed historical readings';end if;end$test$;select 'RETIREMENT_GUARD_PASS';`);assert.match(output,/RETIREMENT_GUARD_PASS/);
@@ -29,7 +29,7 @@ for(const target of ['composer_drink_readings','freeze_reports'])test(`a pending
  const query=sql=>execFileSync('/usr/pgsql-17/bin/psql',['-XqAt','-v','ON_ERROR_STOP=1',db],{input:sql,encoding:'utf8',timeout:8000});
  const prior=readFileSync(new URL('../../supabase/migrations/0077_freeze_reports.sql',import.meta.url),'utf8');
  const oldValidator=prior.slice(prior.indexOf('create function public.freeze_report_events_valid'),prior.indexOf('revoke all on function public.freeze_report_events_valid')).replaceAll('public.',schema+'.');
- const source=readFileSync(new URL('../../supabase/migrations/0121_remove_retired_paths.sql',import.meta.url),'utf8');
+ const source=readFileSync(new URL('../../supabase/migrations/0176_remove_retired_paths.sql',import.meta.url),'utf8');
  // Execute the actual migration, including its transaction, on isolated copies
  // of both affected tables. Only the lock wait is extended for this control.
  const migration=source.replaceAll('public.',schema+'.').replace("lock_timeout='1s'","lock_timeout='5s'");

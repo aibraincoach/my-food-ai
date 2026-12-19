@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import {spawn,spawnSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 const migration=readFileSync(new URL('../../supabase/migrations/0084_structured_comment_messages.sql',import.meta.url),'utf8');
-const retirement=readFileSync(new URL('../../supabase/migrations/0121_remove_retired_paths.sql',import.meta.url),'utf8');
+const retirement=readFileSync(new URL('../../supabase/migrations/0176_remove_retired_paths.sql',import.meta.url),'utf8');
 const down=readFileSync(new URL('../../supabase/rollback/0084_structured_comment_messages.down.sql',import.meta.url),'utf8');
 function context(){
  const db=process.env.TEST_SQL_DATABASE_URL;
