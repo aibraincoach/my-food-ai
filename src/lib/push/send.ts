@@ -1,5 +1,7 @@
 import webpush from "web-push";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getCurrentItems, sumNutrition } from "../nutrition/totals";
+import { buildReadyMessage } from "./ready-message";
 
 export function validSubscription(value: unknown): value is webpush.PushSubscription {
   if (!value || typeof value !== "object") return false;
@@ -21,7 +23,7 @@ export async function sendPostPush(admin: SupabaseClient, postId: string, questi
   const subject = process.env.VAPID_SUBJECT;
   if (!publicKey || !privateKey || !subject) return;
   try {
-    const { data: post, error } = await admin.from("posts").select("user_id,status,needs_input,question,active_job_id").eq("id", postId).maybeSingle();
+    const { data: post, error } = await admin.from("posts").select("user_id,status,needs_input,question,active_job_id,author_locale,caption").eq("id", postId).maybeSingle();
     if (error || !post) return;
     // #1001: an operator re-analysis or re-match (scripts/numbers; its job payload carries "operator") is
     // maintenance on a meal the person already saw, so it never notifies. The job that publishes the meal is
@@ -42,9 +44,24 @@ export async function sendPostPush(admin: SupabaseClient, postId: string, questi
     const { data: subscriptions, error: subscriptionError } = await admin.from("push_subscriptions")
       .select("id,endpoint,keys").eq("user_id", post.user_id);
     if (subscriptionError || !subscriptions?.length) return;
-    // The notification carries generic text only: no question, caption, nutrition or image. A lock screen or a
-    // shared device can show it, so the meal stays inside the app. The post id is only what the tap opens.
-    const payload = JSON.stringify({ title: question ? "Your meal needs a reply" : "Your meal is ready", postId });
+    // RT (Dec 18): the finished-meal push names the detected food(s) and their calories and protein
+    // (author_locale decides EN/JA; missing numbers say unavailable). The question push still carries its
+    // title only. Payload keys stay {title, body, postId}; no photo or question text.
+    let payload: string;
+    if (question !== undefined) {
+      payload = JSON.stringify({ title: "Your meal needs a reply", postId });
+    } else {
+      const locale = post.author_locale === "ja" ? "ja" : "en";
+      let message: { title: string; body: string };
+      try {
+        const items = await getCurrentItems(admin, postId);
+        message = buildReadyMessage({ locale, items, totals: sumNutrition(items), caption: post.caption ?? null });
+      } catch {
+        // A failed item read still notifies, with the fallback title and both unavailable phrases.
+        message = buildReadyMessage({ locale, items: [], totals: { calories: null, protein_g: null }, caption: null });
+      }
+      payload = JSON.stringify({ title: message.title, body: message.body, postId });
+    }
     await Promise.all(subscriptions.map(async (subscription) => {
       if (!validSubscription(subscription)) return;
       try {

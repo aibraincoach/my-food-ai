@@ -1938,5 +1938,17 @@
     "close": "Close",
     "openMeal": "Open meal",
     "attributionProtomaps": "Protomaps"
+  },
+  "push": {
+    "fallbackTitle": "Your meal",
+    "titleJoin": ", ",
+    "more": "+{count}",
+    "separator": " · ",
+    "calories": "{value} kcal",
+    "protein": "{value} g protein",
+    "traceCalories": "trace kcal",
+    "traceProtein": "trace protein",
+    "caloriesUnavailable": "Calories unavailable",
+    "proteinUnavailable": "Protein unavailable"
   }
 }
