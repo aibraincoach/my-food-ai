@@ -1,5 +1,6 @@
 // Only migration-history tests install these retired objects, inside their
-// rollback transaction. The migrated application catalog must not contain them.
+// rollback transaction, or a timed DDL lifecycle that restores retirement in
+// finally. The migrated application catalog must not contain them.
 import fs from 'node:fs';
 import path from 'node:path';
 import {effectiveFunctions} from './sql-functions.mjs';
