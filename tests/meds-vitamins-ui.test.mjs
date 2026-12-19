@@ -50,6 +50,11 @@ test('entry validation: name 1-60, amount above 0 with decimals, eight units, ti
   assert.equal(meds.medEntrySaveEnabled('Zinc', 'abc'), false);
   assert.equal(meds.medEntrySaveEnabled('Zinc', '0'), false);
   assert.equal(meds.medEntrySaveEnabled('Zinc', '0.5'), true);
+  assert.equal(meds.medEntrySaveEnabled('Zinc', '0.5', ''), false, 'cleared time keeps Save off');
+  assert.equal(meds.medEntrySaveEnabled('Zinc', '0.5', new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString()), false, 'more than one hour ahead keeps Save off');
+  assert.equal(meds.medEntrySaveEnabled('Zinc', '0.5', new Date().toISOString()), true, 'a valid time keeps Save on');
+  assert.equal(meds.validMedTimeInput('not a time'), false);
+  assert.equal(meds.validMedTimeInput(''), false);
   assert.deepEqual(meds.recentNames([{name: 'A'}, {name: 'B'}, {name: 'A'}, {name: 'C'}, {name: 'D'}, {name: 'E'}, {name: 'F'}, {name: 'G'}, {name: 'H'}, {name: 'I'}]), ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
   assert.deepEqual(meds.sortMedEntries([{id: 'b', takenAt: '2026-12-17T09:00:00Z'}, {id: 'a', takenAt: '2026-12-17T08:05:00Z'}]).map(entry => entry.id), ['a', 'b']);
 });
@@ -57,6 +62,9 @@ test('entry validation: name 1-60, amount above 0 with decimals, eight units, ti
 function sheetHarness(locale = 'en', fetchHandler) {
   const state = [], effects = [], events = [], calls = [];
   let cursor = 0, dirty = false, props = {}, tree;
+  const timers = new Map(); let nextTimer = 1, clock = 0;
+  const setTimeout = (fn, ms) => { const id = nextTimer++; timers.set(id, {fn, at: clock + ms}); return id; };
+  const clearTimeout = id => { timers.delete(id); };
   const listeners = new Map();
   const same = (a, b) => a && b && a.length === b.length && a.every((value, index) => Object.is(value, b[index]));
   const hooks = {
@@ -71,7 +79,7 @@ function sheetHarness(locale = 'en', fetchHandler) {
   const fetch = async (url, options) => { calls.push({url: String(url), method: options?.method ?? 'GET', body: options?.body}); return fetchHandler(String(url), options); };
   const exports = {};
   vm.runInNewContext(compile('src/components/MedsVitaminsSheet.tsx'), {
-    exports, Response, CustomEvent, Date, console, window, document: {activeElement: null}, fetch,
+    exports, Response, CustomEvent, Date, console, window, document: {activeElement: null}, fetch, setTimeout, clearTimeout,
     require(name) {
       if (name === 'next-intl') return {useTranslations: intl(locale).useTranslations};
       if (name === 'react') return hooks;
@@ -106,6 +114,8 @@ function sheetHarness(locale = 'en', fetchHandler) {
     button(label) { return nodes(tree).find(node => node.type === 'button' && text(node) === label); },
     async type(label, value) { api.field(label).props.onChange({target: {value}}); render(); },
     async tap(label) { const button = api.button(label); assert.ok(button, 'button ' + label); button.props.onClick(); await api.settle(); },
+    advance(ms) { clock += ms; for (const [id, timer] of [...timers]) { if (timer.at <= clock) { timers.delete(id); timer.fn(); } } render(); },
+    toast() { return nodes(tree).find(node => node.type === 'undo-toast'); },
   };
   return api;
 }
@@ -215,6 +225,36 @@ test('editing saves PATCH; deleting removes at once with Undo that re-saves the 
   const body = JSON.parse(undoPost.body);
   assert.deepEqual(body, {name: 'Magnesium', amount: 200, unit: 'mg', taken_at: entry.takenAt});
   assert.ok(h.events.filter(event => event.type === 'meds-changed').length >= 2);
+});
+
+test('an expired Undo toast does not come back after the portal host changes or a sheet opens', async () => {
+  const entry = {id: 'e7', name: 'Zinc', amount: 10, unit: 'mg', takenAt: '2026-12-17T08:05:00.000Z'};
+  const h = sheetHarness('en', async (url, options) => {
+    if (!options?.method) return Response.json({recent: []});
+    if (options.method === 'DELETE') return new Response(null, {status: 204});
+    throw Error('unexpected');
+  });
+  h.edit(entry);
+  await h.settle();
+  await h.tap('Delete entry');
+  assert.ok(h.toast(), 'Undo toast shown after delete');
+  h.advance(3999);
+  assert.ok(h.toast(), 'still shown before four seconds');
+  h.advance(1);
+  assert.equal(h.toast(), undefined, 'cleared once the four seconds pass');
+  // The story dialog closes (portal host goes back to null) and the sheet opens again:
+  // the expired toast must not be remounted.
+  h.open({entry: 'meds'});
+  await h.settle();
+  assert.equal(h.toast(), undefined, 'expired toast stays gone after host change and reopening');
+  // A fresh delete then opening the edit sheet also clears the live toast.
+  h.edit(entry);
+  await h.settle();
+  await h.tap('Delete entry');
+  assert.ok(h.toast(), 'second delete shows the toast');
+  h.edit(entry);
+  await h.settle();
+  assert.equal(h.toast(), undefined, 'opening the edit sheet clears the toast');
 });
 
 test('a failed delete keeps the sheet open with its line', async () => {

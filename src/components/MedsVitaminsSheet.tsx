@@ -8,7 +8,7 @@ import {Button} from '@/components/ui/Button';
 import UndoToast from '@/components/UndoToast';
 import {modalReturnTarget, type FocusReturn} from '@/lib/ui/modal';
 import {toLocalInput} from '@/lib/posts/eaten-at';
-import {MED_UNITS, medEntrySaveEnabled, parseMedAmountInput, validMedName, type MedEntry, type MedUnit} from '@/lib/meds/meds';
+import {MED_UNITS, medEntrySaveEnabled, parseMedAmountInput, validMedName, validMedTimeInput, type MedEntry, type MedUnit} from '@/lib/meds/meds';
 import type {UnitKey} from '@/components/MedEntries';
 
 const UNIT_KEY: Record<MedUnit, UnitKey> = {
@@ -29,7 +29,7 @@ export default function MedsVitaminsSheet() {
   const [recent, setRecent] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [errorKind, setErrorKind] = useState<'save' | 'delete'>('save');
+  const [errorKind, setErrorKind] = useState<'save' | 'delete' | 'time'>('save');
   const [returnFocus, setReturnFocus] = useState<FocusReturn>({trigger: null});
   const [toast, setToast] = useState<{entry: MedEntry} | null>(null);
   const [toastError, setToastError] = useState('');
@@ -43,11 +43,18 @@ export default function MedsVitaminsSheet() {
   };
 
   useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
     const openNew = (event: Event) => {
       const detail = (event as CustomEvent<{entry?: string; returnFocus?: HTMLElement | null}>).detail;
       if (detail?.entry !== 'meds') return;
       setReturnFocus(modalReturnTarget(detail.returnFocus ?? document.activeElement));
       setEditing(null); setName(''); setAmount(''); setUnit('mg'); setTimeValue(toLocalInput(new Date()));
+      setToast(null); setToastError('');
       setError(''); setErrorKind('save'); setBusy(false); setOpen(true); loadRecent();
     };
     const openEdit = (event: Event) => {
@@ -56,6 +63,7 @@ export default function MedsVitaminsSheet() {
       setReturnFocus(modalReturnTarget(document.activeElement));
       setEditing(entry); setName(entry.name); setAmount(String(entry.amount)); setUnit(entry.unit);
       setTimeValue(toLocalInput(new Date(entry.takenAt)));
+      setToast(null); setToastError('');
       setError(''); setErrorKind('save'); setBusy(false); setOpen(true); loadRecent();
     };
     const close = () => { setOpen(false); setEditing(null); };
@@ -72,8 +80,8 @@ export default function MedsVitaminsSheet() {
   const save = async () => {
     if (busy) return;
     const cleanName = validMedName(name), amountValue = parseMedAmountInput(amount), when = new Date(timeValue);
-    if (cleanName === null || amountValue === null || !Number.isFinite(when.getTime())) {
-      setErrorKind('save'); setError(t('saveFailed')); return;
+    if (cleanName === null || amountValue === null || !Number.isFinite(when.getTime()) || !validMedTimeInput(timeValue)) {
+      setErrorKind('time'); setError(t('timeInvalid')); return;
     }
     setBusy(true); setError('');
     try {
@@ -81,15 +89,19 @@ export default function MedsVitaminsSheet() {
       const response = editing
         ? await fetch(`/api/meds-vitamins/${editing.id}`, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body})
         : await fetch('/api/meds-vitamins', {method: 'POST', headers: {'Content-Type': 'application/json'}, body});
-      if (!response.ok) throw new Error('save');
+      if (!response.ok) {
+        if (response.status === 400) throw Object.assign(new Error('time'), {time: true});
+        throw new Error('save');
+      }
       const result = await response.json();
       const entry = result?.entry as MedEntry | undefined;
       if (!entry || typeof entry.id !== 'string') throw new Error('save');
       setOpen(false); setEditing(null);
       window.dispatchEvent(new CustomEvent('meds-changed', {detail: {entry}}));
-    } catch {
+    } catch (cause) {
       // The sheet stays open with the typed entry kept.
-      setErrorKind('save'); setError(t('saveFailed'));
+      if ((cause as {time?: boolean})?.time) { setErrorKind('time'); setError(t('timeInvalid')); }
+      else { setErrorKind('save'); setError(t('saveFailed')); }
     } finally { setBusy(false); }
   };
 
@@ -124,7 +136,8 @@ export default function MedsVitaminsSheet() {
     }
   };
 
-  const saveEnabled = medEntrySaveEnabled(name, amount);
+  const timeOk = validMedTimeInput(timeValue);
+  const saveEnabled = medEntrySaveEnabled(name, amount, timeValue);
   return <>
     <Sheet open={open} onClose={() => { if (!busy) { setOpen(false); setEditing(null); } }} label={editing ? t('titleEdit') : t('titleNew')} returnFocus={returnFocus}>
       <div className="flex flex-col gap-[14px] pb-2">
@@ -154,9 +167,10 @@ export default function MedsVitaminsSheet() {
         </label>
         <p className="text-meta text-muted">{t('privacyLine')}</p>
         <p className="text-meta text-muted">{t('noCaloriesLine')}</p>
+        {!timeOk && <p role="alert" className="text-detail text-muted">{t('timeInvalid')}</p>}
         {error && <div role="alert" className="flex items-center justify-between gap-3 text-detail text-muted">
           <span>{error}</span>
-          {errorKind === 'save' && <button type="button" disabled={busy} onClick={() => void save()} className="min-h-tap shrink-0 font-semibold text-text">{t('tryAgain')}</button>}
+          {errorKind === 'save' && timeOk && <button type="button" disabled={busy} onClick={() => void save()} className="min-h-tap shrink-0 font-semibold text-text">{t('tryAgain')}</button>}
         </div>}
         <Button disabled={!saveEnabled || busy} onClick={() => void save()}>{busy ? t('saving') : t('save')}</Button>
         {editing && <Button variant="destructive" disabled={busy} onClick={() => void remove()}>{busy ? t('deleting') : t('deleteEntry')}</Button>}

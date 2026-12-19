@@ -11,7 +11,7 @@ create table public.meds_vitamins (
   taken_at timestamptz not null,
   created_at timestamptz not null default now(),
   constraint meds_vitamins_name_length check (char_length(btrim(name)) between 1 and 60),
-  constraint meds_vitamins_amount_positive check (amount > 0),
+  constraint meds_vitamins_amount_positive check (amount > 0 and amount <> 'NaN'::numeric),
   constraint meds_vitamins_unit_valid check (unit in ('mg', 'mcg', 'g', 'IU', 'mL', 'tablet', 'capsule', 'dose'))
 );
 

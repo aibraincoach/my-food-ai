@@ -1894,6 +1894,7 @@
     "sectionTitle": "薬・サプリ",
     "empty": "まだ記録がありません。サプリ、薬、注射を追加できます。",
     "add": "追加",
-    "editLabel": "{name}を編集"
+    "editLabel": "{name}を編集",
+    "timeInvalid": "時間は現在から1時間より先にできません。"
   }
 }

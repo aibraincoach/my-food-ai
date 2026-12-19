@@ -26,7 +26,8 @@ export async function POST(request: Request) {
   try {
     const entry = await insertMedEntry(db, user.id, input);
     return NextResponse.json({ entry }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
-  } catch {
+  } catch (error) {
+    if ((error as {code?: string})?.code === '22023') return NextResponse.json({ message_code: "medsEntryInvalid" }, { status: 400 });
     return NextResponse.json({ message_code: "medsEntrySaveFailed" }, { status: 503 });
   }
 }

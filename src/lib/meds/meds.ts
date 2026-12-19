@@ -54,9 +54,18 @@ export function parseMedAmountInput(text: string): number | null {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
-// Save stays off until name and amount are filled and the amount is a number.
-export function medEntrySaveEnabled(name: string, amountText: string): boolean {
-  return validMedName(name) !== null && parseMedAmountInput(amountText) !== null;
+// The sheet's datetime-local value: present, parseable and no later than now + 1h.
+export function validMedTimeInput(value: string, now = Date.now()): boolean {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  const time = Date.parse(value);
+  return Number.isFinite(time) && time <= now + MED_FUTURE_SLACK_MS;
+}
+
+// Save stays off until name and amount are filled, the amount is a number, and
+// (when the sheet passes its time field) the time is valid and not too far ahead.
+export function medEntrySaveEnabled(name: string, amountText: string, timeValue?: string, now = Date.now()): boolean {
+  return validMedName(name) !== null && parseMedAmountInput(amountText) !== null
+    && (timeValue === undefined || validMedTimeInput(timeValue, now));
 }
 
 // The person's own last distinct names, newest first, capped at eight.

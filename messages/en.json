@@ -1894,6 +1894,7 @@
     "sectionTitle": "Meds & vitamins",
     "empty": "Nothing logged yet. Add a vitamin, a medicine or an injection.",
     "add": "Add",
-    "editLabel": "Edit {name}"
+    "editLabel": "Edit {name}",
+    "timeInvalid": "The time can’t be more than one hour from now."
   }
 }

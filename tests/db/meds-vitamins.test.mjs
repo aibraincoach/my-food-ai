@@ -56,6 +56,7 @@ test('amount 0, a ninth unit, a 61-character name and two hours ahead are refuse
       ['ninth unit', {unit: 'oz'}, '23514'],
       ['61-character name', {name: 'x'.repeat(61)}, '23514'],
       ['two hours ahead', {taken_at: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString()}, '22023'],
+      ['NaN amount', {amount: 'NaN'}, '23514'],
     ]) {
       const result = await db.from('meds_vitamins').insert({...base, ...overrides});
       assert.ok(result.error, label + ' was accepted');

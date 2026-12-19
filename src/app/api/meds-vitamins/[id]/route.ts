@@ -18,7 +18,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const entry = await updateMedEntry(db, user.id, id, input);
     if (!entry) return NextResponse.json({ message_code: "medsEntryNotFound" }, { status: 404 });
     return NextResponse.json({ entry }, { headers: { "Cache-Control": "private, no-store" } });
-  } catch {
+  } catch (error) {
+    if ((error as {code?: string})?.code === '22023') return NextResponse.json({ message_code: "medsEntryInvalid" }, { status: 400 });
     return NextResponse.json({ message_code: "medsEntrySaveFailed" }, { status: 503 });
   }
 }

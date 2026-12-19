@@ -163,3 +163,22 @@ test('recent names come back newest first, distinct, at most eight', async () =>
   assert.deepEqual(body.recent, ['Potassium', 'Calcium', 'Folate', 'B12', 'Iron', 'Zinc', 'Semaglutide', 'Magnesium']);
   assert.equal(body.recent.length, 8);
 });
+
+test('a 22023 trigger refusal maps to 400 invalid, not 503', async () => {
+  const db = fakeDb();
+  db.from = () => { throw Object.assign(new Error('trigger refused'), {code: '22023'}); };
+  const {exports: route} = loadRoute('src/app/api/meds-vitamins/route.ts', db);
+  const response = await route.POST(new Request('http://local/api/meds-vitamins', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Zinc', amount: 10, unit: 'mg', taken_at: new Date().toISOString()})}));
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).message_code, 'medsEntryInvalid');
+});
+
+test('a 22023 trigger refusal on PATCH also maps to 400 invalid', async () => {
+  const db = fakeDb({rows: [{id: '11111111-1111-4111-8111-111111111111', user_id: 'owner', name: 'Zinc', amount: 10, unit: 'mg', taken_at: new Date().toISOString(), created_at: new Date().toISOString()}]});
+  db.from = () => { throw Object.assign(new Error('trigger refused'), {code: '22023'}); };
+  const {exports: item} = loadRoute('src/app/api/meds-vitamins/[id]/route.ts', db);
+  const id = '11111111-1111-4111-8111-111111111111';
+  const response = await item.PATCH(new Request('http://local/api/meds-vitamins/' + id, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Zinc', amount: 10, unit: 'mg', taken_at: new Date().toISOString()})}), {params: Promise.resolve({id})});
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).message_code, 'medsEntryInvalid');
+});
