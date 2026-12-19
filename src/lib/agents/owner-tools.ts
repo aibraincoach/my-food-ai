@@ -16,7 +16,7 @@ export const OWNER_TOOLS=[
  {name:'get_feed',description:'Read what a named person sees on Home.',inputSchema:object({person_id:id,before:stamp,before_id:id,limit:limit(50,20)},['person_id'])},
  {name:'list_errors',description:'List grouped errors from the last 24 hours.',inputSchema:object({page,now:stamp})},
  {name:'list_jobs',description:'List background jobs newest first, filtered by status, kind or post.',inputSchema:object({status:{type:'string',enum:['queued','running','finished','error']},kind:{type:'string',maxLength:60},post_id:id,page,limit:limit()})},
- {name:'list_reports',description:'List meal reports newest first, optionally for one post.',inputSchema:object({post_id:id,before:stamp,before_id:id,limit:limit(100,25)})},
+ {name:'list_reports',description:'List meal reports newest first, optionally for one post.',inputSchema:object({post_id:id,before:stamp,before_id:id,limit:limit(50,25)})},
  {name:'read_audit',description:'Read the admin and agent audit log newest first.',inputSchema:object({before:stamp,before_id:{type:'string',pattern:'^[1-9][0-9]{0,18}$'},limit:limit(100,50)})},
  {name:'list_tables',description:'List the tables and non-secret columns available to read_table.',inputSchema:object({})},
  {name:'read_table',description:'Read rows from one allowlisted table with column filters and paging. Secret columns are never returned and unlisted tables are refused.',inputSchema:object({table:{type:'string',minLength:1,maxLength:64},columns:{type:'array',items:{type:'string',minLength:1,maxLength:64},minItems:1,maxItems:100},filters:{type:'object',additionalProperties:{type:['string','number','boolean','null']}},page,limit:limit()},['table'])},
