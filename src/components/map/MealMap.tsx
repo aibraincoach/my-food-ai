@@ -129,6 +129,10 @@ export default function MealMap({
       try {
         const {maplibregl, basemaps} = await loadEngine();
         if (cancelled) return;
+        // The engine loads asynchronously; a center/zoom set by the parent
+        // while it was loading (for example the viewer's location fix on
+        // Discover) must be the view the map opens at, not the mount-time one.
+        const current = propsRef.current;
         const layersFor = (source: 'world' | 'detail') => basemaps.layers(source, basemaps.LIGHT, {lang: LANG}).map(layer => ({
           ...layer,
           id: `${source}-${layer.id}`,
@@ -148,10 +152,10 @@ export default function MealMap({
         const map = new maplibregl.Map({
           container: element,
           style,
-          center: [initial.center[1], initial.center[0]],
-          zoom: clampZoom(initial.zoom, initial.minZoom, initial.maxZoom),
-          minZoom: initial.minZoom,
-          maxZoom: initial.maxZoom,
+          center: [current.center[1], current.center[0]],
+          zoom: clampZoom(current.zoom, current.minZoom, current.maxZoom),
+          minZoom: current.minZoom,
+          maxZoom: current.maxZoom,
           attributionControl: false,
           // The frame-capture build sets NEXT_PUBLIC_MAP_CAPTURE=1 so the proof can read the painted canvas; production keeps the default false.
           canvasContextAttributes: {preserveDrawingBuffer: process.env.NEXT_PUBLIC_MAP_CAPTURE === '1'},
@@ -160,6 +164,13 @@ export default function MealMap({
           touchPitch: false,
         });
         mapRef.current = map;
+        const reportBounds = () => {
+          const bounds = map.getBounds();
+          callbacks.current.onBoundsChange?.({
+            minLat: Math.max(-90, bounds.getSouth()), minLng: Math.max(-180, bounds.getWest()),
+            maxLat: Math.min(90, bounds.getNorth()), maxLng: Math.min(180, bounds.getEast()),
+          });
+        };
         map.on('load', () => {
           if (cancelled) return;
           loadedRef.current = true;
@@ -167,6 +178,9 @@ export default function MealMap({
           setLoaded(true);
           element.setAttribute('data-map-view', JSON.stringify({z: map.getZoom(), c: map.getCenter()}));
           projectMarkers(map);
+          // The first view can already sit on the viewer's location; tell the
+          // parent its bounds so it loads the areas for that view.
+          reportBounds();
         });
         map.on('error', event => {
           const error = (event as {error?: {name?: string; message?: string}}).error;
@@ -174,13 +188,7 @@ export default function MealMap({
           document.documentElement.setAttribute('data-map-error', String(error?.message ?? 'map error').slice(0, 300));
           fail();
         });
-        map.on('moveend', () => {
-          const bounds = map.getBounds();
-          callbacks.current.onBoundsChange?.({
-            minLat: Math.max(-90, bounds.getSouth()), minLng: Math.max(-180, bounds.getWest()),
-            maxLat: Math.min(90, bounds.getNorth()), maxLng: Math.min(180, bounds.getEast()),
-          });
-        });
+        map.on('moveend', reportBounds);
         map.on('move', () => projectMarkers(map));
         map.on('zoom', () => {
           if (map.getZoom() >= propsRef.current.maxZoom - 0.001) setLimitHit(true);

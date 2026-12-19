@@ -198,6 +198,8 @@ test('no map source references an outside map host or offers Save this place', (
     assert.ok(readFileSync(new URL('../' + asset, import.meta.url)).length > 0, asset + ' is copied into our own files');
   }
   assert.ok(!readFileSync(new URL('../src/components/map/MealMap.tsx', import.meta.url), 'utf8').includes('/api/map/tiles'), 'the per-tile picture route is gone');
+  const mealMapSource = readFileSync(new URL('../src/components/map/MealMap.tsx', import.meta.url), 'utf8');
+  assert.match(mealMapSource, /await loadEngine\(\)[\s\S]*const current = propsRef\.current;[\s\S]*center: \[current\.center\[1\], current\.center\[0\]\]/, 'the map opens at the latest center/zoom even when the parent updated it while the engine loaded');
   assert.ok(!JSON.stringify(en).includes('Save this place'));
   assert.ok(!JSON.stringify(ja).includes('この場所を保存'));
 });
