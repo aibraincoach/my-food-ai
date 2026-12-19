@@ -31,7 +31,7 @@ async function render({anonymous,verified=true}){
     'next/navigation':{notFound(){throw Error('unexpected not found');},redirect(){throw Error('unexpected redirect');}},
     '@/lib/cancellation':{abortSignals:{timeout:()=>undefined}},
     '@/lib/auth/verified-user':{verifiedUserId:async()=>verified?userId:null},
-    '@/lib/supabase/server':{createClient:async()=>({auth:{getUser:async()=>{authReads++;return {data:{user}};}}})},
+    '@/lib/supabase/server':{createClient:async()=>({auth:{getUser:async()=>{authReads++;return {data:{user}};}},from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:null,error:null})})})})})},
     '@/lib/posts/days':{validZone:()=> 'UTC'},
     '@/lib/posts/items':{
       isUuid:value=>value===id,

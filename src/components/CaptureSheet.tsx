@@ -87,9 +87,11 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const [location,setLocation]=useState<CapturedLocation|null>(resumed?.location??null);
   const [locationEnabled,setLocationEnabled]=useState(Boolean(resumed?.location));
   const [saveAsMeal,setSaveAsMeal]=useState(resumed?.options.save_as_meal??false);
+  const [showOnMap,setShowOnMap]=useState(Boolean(resumed?.options.show_on_map));
   const [audience,setAudience]=useState<MealVisibility|null>(resumed?.options.audience??null);
   const [defaultAudience,setDefaultAudience]=useState<MealVisibility|null>(null);
   const effectiveAudience=captureAudience(audience,defaultAudience);
+  const showOnMapActive=showOnMap&&locationEnabled&&(effectiveAudience===null||effectiveAudience==='everyone');
   const [audienceOpen,setAudienceOpen]=useState(false);
   const [modesHintVisible, setModesHintVisible] = useState(false);
   const [mode, setMode] = useState<CaptureMode>(initialMode);
@@ -151,7 +153,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const [savePhotoUrl, setSavePhotoUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(()=>{if(operationRef.current)uploadManager.update(operationRef.current,{caption,eatenAt:when===null?null:fromLocalInput(when),location:locationEnabled?location:null,options:{not_eaten_positions:notEaten,save_as_meal:saveAsMeal,audience}});},[caption,when,location,locationEnabled,notEaten,saveAsMeal,audience]);
+  useEffect(()=>{if(operationRef.current)uploadManager.update(operationRef.current,{caption,eatenAt:when===null?null:fromLocalInput(when),location:locationEnabled?location:null,options:{not_eaten_positions:notEaten,save_as_meal:saveAsMeal,audience:effectiveAudience,show_on_map:showOnMapActive}});},[caption,when,location,locationEnabled,notEaten,saveAsMeal,effectiveAudience,showOnMapActive]);
   useEffect(()=>{
     if(forPost)return;
     const controller=new AbortController();let active=true;
@@ -167,16 +169,16 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
     if(postingRef.current)return;
     if(forPost){onClose();return;}
     if(shotsRef.current.length||caption.trim()){
-      const fields={caption,eatenAt:when===null?null:fromLocalInput(when),location:locationEnabled?location:null,options:{not_eaten_positions:notEaten,save_as_meal:saveAsMeal,audience}};
+      const fields={caption,eatenAt:when===null?null:fromLocalInput(when),location:locationEnabled?location:null,options:{not_eaten_positions:notEaten,save_as_meal:saveAsMeal,audience:effectiveAudience,show_on_map:showOnMapActive}};
       operationRef.current=uploadManager.stage(shotsRef.current.map(shot=>shot.file),fields,operationRef.current??undefined);setOperationId(operationRef.current);
     }
     onClose();
-  },[caption,when,notEaten,location,locationEnabled,saveAsMeal,audience,onClose,forPost]);
+  },[caption,when,notEaten,location,locationEnabled,saveAsMeal,effectiveAudience,showOnMapActive,onClose,forPost]);
   const closeDraftRef=useRef(closeDraft);
   useEffect(()=>{closeDraftRef.current=closeDraft;},[closeDraft]);
   const [backdropGesture]=useState(()=>backdropDismiss());
   const captureBackdrop={...backdropGesture,onClick:(event:Parameters<typeof backdropGesture.onClick>[0])=>{if(backdropGesture.onClick(event))closeDraft();}};
-  const enableLocation=(enabled:boolean)=>{if(!enabled){setLocationEnabled(false);return;}void requestLocation().then(fix=>{setLocation(fix);setLocationEnabled(Boolean(fix));});};
+  const enableLocation=(enabled:boolean)=>{if(!enabled){setLocationEnabled(false);setShowOnMap(false);return;}void requestLocation().then(fix=>{setLocation(fix);setLocationEnabled(Boolean(fix));if(!fix)setShowOnMap(false);});};
   useEffect(()=>{let live=true;if(!resumed&&!forPost)void requestLocation().then(fix=>{if(live){setLocation(fix);setLocationEnabled(Boolean(fix));}});return()=>{live=false;};},[forPost,resumed]);
   const [viewport, setViewport] = useState<{ height: number; top: number } | null>(null);
   useEffect(() => {
@@ -460,7 +462,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
         // Photo keeps the selected file; only the Barcode screen runs its decoder.
         shotsRef.current = [...shotsRef.current, { file, previewUrl: URL.createObjectURL(file) }];
         pendingFilesRef.current.shift(); setPendingCount(pendingFilesRef.current.length);
-        operationRef.current=uploadManager.stage(shotsRef.current.map(shot=>shot.file),{caption,eatenAt:when===null?null:fromLocalInput(when),location:locationEnabled?location:null,options:{not_eaten_positions:notEaten,save_as_meal:saveAsMeal,audience}},operationRef.current??undefined);setOperationId(operationRef.current);
+        operationRef.current=uploadManager.stage(shotsRef.current.map(shot=>shot.file),{caption,eatenAt:when===null?null:fromLocalInput(when),location:locationEnabled?location:null,options:{not_eaten_positions:notEaten,save_as_meal:saveAsMeal,audience:effectiveAudience,show_on_map:showOnMapActive}},operationRef.current??undefined);setOperationId(operationRef.current);
         setShots(shotsRef.current);setPhotoIndex(shotsRef.current.length-1);setComposer(true);
         if (!barcode) continue;
         const shot = shotsRef.current[shotsRef.current.length - 1];
@@ -549,7 +551,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
     URL.revokeObjectURL(shot.previewUrl);
     shotsRef.current = shotsRef.current.filter((_, i) => i !== index);
     setShots(shotsRef.current);
-    if(operationRef.current){if(!shotsRef.current.length){void uploadManager.remove(operationRef.current);operationRef.current=null;setOperationId(null);}else operationRef.current=uploadManager.stage(shotsRef.current.map(shot=>shot.file),{caption,eatenAt:when===null?null:fromLocalInput(when),location:locationEnabled?location:null,options:{not_eaten_positions:notEaten.filter(value=>value!==index).map(value=>value>index?value-1:value).filter(value=>value>0),save_as_meal:saveAsMeal,audience}},operationRef.current);}
+    if(operationRef.current){if(!shotsRef.current.length){void uploadManager.remove(operationRef.current);operationRef.current=null;setOperationId(null);}else operationRef.current=uploadManager.stage(shotsRef.current.map(shot=>shot.file),{caption,eatenAt:when===null?null:fromLocalInput(when),location:locationEnabled?location:null,options:{not_eaten_positions:notEaten.filter(value=>value!==index).map(value=>value>index?value-1:value).filter(value=>value>0),save_as_meal:saveAsMeal,audience:effectiveAudience,show_on_map:showOnMapActive}},operationRef.current);}
     setNotEaten(values=>values.filter(value=>value!==index).map(value=>value>index?value-1:value).filter(value=>value>0));setPhotoIndex(value=>Math.max(0,Math.min(value,shotsRef.current.length-1)));
     if (!shotsRef.current.length && !pendingFilesRef.current.length) selectedPhotoRef.current = false;
   };
@@ -573,7 +575,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
       const chosenLocation = locationEnabled ? location : null;
       const eatenAt = when === null ? null : fromLocalInput(when);
       if (when !== null && !eatenAt) throw new DisplayError(t('error_5ebb68b90d9c'));
-      const id=uploadManager.stage(shotsRef.current.map(shot=>shot.file),{caption,location:chosenLocation,eatenAt,options:{not_eaten_positions:notEaten,save_as_meal:saveAsMeal,audience}},operationRef.current??undefined);
+      const id=uploadManager.stage(shotsRef.current.map(shot=>shot.file),{caption,location:chosenLocation,eatenAt,options:{not_eaten_positions:notEaten,save_as_meal:saveAsMeal,audience:effectiveAudience,show_on_map:showOnMapActive}},operationRef.current??undefined);
       operationRef.current=id;setOperationId(id);if(!await uploadManager.post(id))throw new DisplayError(t('error_6bb4c3f944a9'));onClose(true);router.refresh();
     } catch (e) {
       setError(e instanceof CaptureFailureError ? captureFailureText(e.failure,tf)! : e instanceof DisplayError ? e.message : t('error_a7684107da5e'));
@@ -635,10 +637,10 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const macros = (amount: number) => t('macroSummary',{calories:value("calories",amount),protein:value("protein_g",amount),carbs:value("carbs_g",amount),fat:value("fat_g",amount)});
 
 
-  const audienceSheet=<AudienceSheet open={audienceOpen&&effectiveAudience!==null} title={tsocial('reviewAudienceTitle')} value={audience??defaultAudience??'only_me'} onSelect={level=>{setAudience(level);setAudienceOpen(false);}} onClose={()=>setAudienceOpen(false)}/>;
+  const audienceSheet=<AudienceSheet open={audienceOpen&&effectiveAudience!==null} title={tsocial('reviewAudienceTitle')} value={audience??defaultAudience??'only_me'} onSelect={level=>{setAudience(level);setAudienceOpen(false);if(level!=='everyone')setShowOnMap(false);}} onClose={()=>setAudienceOpen(false)}/>;
 
   if(!forPost&&composer&&mode!=="barcode"&&barcodeState==="idle"&&labelState==="idle")return <div ref={captureDialogRef} tabIndex={-1} {...captureBackdrop} role="dialog" aria-modal="true" aria-labelledby="capture-title" className={`desktop-capture fixed inset-x-0 top-0 ${MODAL_LAYER} h-dvh overflow-hidden bg-surface`} style={viewport?{height:viewport.height,top:viewport.top}:undefined}>
-    <div className="desktop-capture-inner mx-auto h-full max-w-phone desktop:max-w-[760px]"><LightComposer cameraPreview={cameraPreview} upload={upload} shots={shots} caption={caption} setCaption={setCaption} index={photoIndex} setIndex={setPhotoIndex} notEaten={notEaten} setNotEaten={setNotEaten} when={when} setWhen={setWhen} locationEnabled={locationEnabled} setLocationEnabled={enableLocation} saveAsMeal={saveAsMeal} setSaveAsMeal={setSaveAsMeal} busy={posting||cameraBusy} error={error} pending={pendingCount} onBack={closeDraft} onPhoto={()=>{setSearchingFoods(false);setComposer(false);setMode("photo");setStream(null);}} onSearch={()=>setSearchingFoods(value=>!value)} onPost={()=>{void post();}} onRetryUpload={()=>{if(operationRef.current)uploadManager.retry(operationRef.current);}} audienceSummary={<div className="border-b border-hairline py-3"><div className="flex min-h-tap items-center justify-between gap-3"><p className="text-detail">{effectiveAudience===null?tsocial('loading'):tsocial('reviewAudience',{level:tsocial(`levels.${effectiveAudience}`)})}</p><button type="button" disabled={posting||cameraBusy||effectiveAudience===null} onClick={()=>setAudienceOpen(true)} className="min-h-tap underline">{tsocial('changeAudience')}</button></div><p className="text-meta text-muted">{tsocial('defaultBody')}</p></div>} storageFailureText={upload?.failureKind==='storage'?captureFailureText(upload.failure,tf)??null:null} onRemove={removeShot} onSavePhoto={phoneCamera?undefined:()=>{void savePhoto();}}
+    <div className="desktop-capture-inner mx-auto h-full max-w-phone desktop:max-w-[760px]"><LightComposer cameraPreview={cameraPreview} upload={upload} shots={shots} caption={caption} setCaption={setCaption} index={photoIndex} setIndex={setPhotoIndex} notEaten={notEaten} setNotEaten={setNotEaten} when={when} setWhen={setWhen} locationEnabled={locationEnabled} setLocationEnabled={enableLocation} showOnMap={showOnMapActive} setShowOnMap={setShowOnMap} mapDisabledReason={!locationEnabled?'location':effectiveAudience!==null&&effectiveAudience!=='everyone'?'audience':null} saveAsMeal={saveAsMeal} setSaveAsMeal={setSaveAsMeal} busy={posting||cameraBusy} error={error} pending={pendingCount} onBack={closeDraft} onPhoto={()=>{setSearchingFoods(false);setComposer(false);setMode("photo");setStream(null);}} onSearch={()=>setSearchingFoods(value=>!value)} onPost={()=>{void post();}} onRetryUpload={()=>{if(operationRef.current)uploadManager.retry(operationRef.current);}} audienceSummary={<div className="border-b border-hairline py-3"><div className="flex min-h-tap items-center justify-between gap-3"><p className="text-detail">{effectiveAudience===null?tsocial('loading'):tsocial('reviewAudience',{level:tsocial(`levels.${effectiveAudience}`)})}</p><button type="button" disabled={posting||cameraBusy||effectiveAudience===null} onClick={()=>setAudienceOpen(true)} className="min-h-tap underline">{tsocial('changeAudience')}</button></div><p className="text-meta text-muted">{tsocial('defaultBody')}</p></div>} storageFailureText={upload?.failureKind==='storage'?captureFailureText(upload.failure,tf)??null:null} onRemove={removeShot} onSavePhoto={phoneCamera?undefined:()=>{void savePhoto();}}
       searchPanel={searchingFoods?<div className="px-inset"><FoodSearchPanel eatenAt={when===null?null:fromLocalInput(when)} disabled={posting} onQueued={()=>{if(operationRef.current)void uploadManager.remove(operationRef.current);onClose(true);}} onDescribe={text=>{if(text&&!caption.trim())setCaption(text);setSearchingFoods(false);setError(null);}} onError={setError}/></div>:null}>
       <input ref={galleryRef} type="file" accept="image/*" multiple className="hidden" onChange={event=>{void addFiles(event.target.files);event.target.value='';}}/>
     </LightComposer>{audienceSheet}<SavePhotoPrompt open={savePhotoUrl!==null} previewUrl={savePhotoUrl??""} onClose={()=>setSavePhotoUrl(null)}/></div>

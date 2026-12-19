@@ -18,6 +18,7 @@ import {useDiscoverFollow,type FollowRequest} from './use-discover-follow';
 import type {DiscoverMeal, DiscoverPage, DiscoverPerson} from '@/lib/social/discover';
 import type {Locale} from '@/i18n/locales';
 import MealReactions from './MealReactions';
+import DiscoverMap from '@/components/map/DiscoverMap';
 
 type Tab = 'meals' | 'people';
 type FollowState = DiscoverMeal['follow_state'] | DiscoverPerson['follow_state'];
@@ -58,7 +59,9 @@ const personId = (person: DiscoverPerson) => person.handle;
 export default function Discover({initialTab,signedIn,awaitingSession=false}:{initialTab:Tab;signedIn:boolean;awaitingSession?:boolean}) {
   const t=useTranslations('discover');
   const social=useTranslations('social');
+  const tm=useTranslations('map');
   const [tab,setTab]=useState<Tab>(initialTab);
+  const [view,setView]=useState<'list'|'map'>('list');
   const [join,setJoin]=useState(false);
   const {followRequests,failure,follow}=useDiscoverFollow();
   const desktop=useDesktop();
@@ -67,8 +70,9 @@ export default function Discover({initialTab,signedIn,awaitingSession=false}:{in
   const openJoin=useCallback(()=>setJoin(true),[]);
   const onFollow=(handle:string)=>{if(signedIn)void follow(handle);else openJoin();};
   return <main className="mx-auto w-full desktop:max-w-[1280px]">
-    <header className="flex h-14 items-center px-5">
+    <header className="flex h-14 items-center justify-between px-5">
       <h1 className="text-[24px] font-semibold tracking-[-.3px]">{t('title')}</h1>
+      <button type="button" onClick={()=>setView(value=>value==='list'?'map':'list')} className="min-h-tap rounded-field border border-line bg-white px-3 text-[14px] font-semibold">{view==='list'?tm('mapButton'):tm('listButton')}</button>
     </header>
     <div className="px-5">
       {signedIn ? <Link href="/search?focus=1" className="flex h-12 items-center gap-2.5 rounded-field border border-line bg-white px-3.5 text-[15px] text-muted">
@@ -77,6 +81,7 @@ export default function Discover({initialTab,signedIn,awaitingSession=false}:{in
         <Icon name="search" size={20}/>{t('search')}
       </button>}
     </div>
+    {view==='map'?<DiscoverMap signedIn={signedIn}/>:<>
     <nav aria-label={t('title')} className="mx-5 mb-1 mt-3 flex gap-0.5 rounded-[13px] bg-card p-[3px] desktop:hidden">
       {(['meals','people'] as const).map(value=><button key={value} type="button"
         onClick={()=>setTab(value)} aria-pressed={tab===value}
@@ -101,6 +106,7 @@ export default function Discover({initialTab,signedIn,awaitingSession=false}:{in
         </DiscoverSection>
       </div>
     </div>
+    </>}
     {failure>0&&<UndoToast key={failure} text={social('followFailed')} ms={6000} placement="social" role="alert"/>}
     <Sheet open={join} label={social('joinToFollow')} onClose={()=>setJoin(false)} modal>
       <h2 className="text-sheet-head">{social('joinToFollow')}</h2>

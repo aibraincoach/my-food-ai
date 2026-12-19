@@ -558,68 +558,75 @@
       "file": "src/app/api/posts/route.ts",
       "site": 3,
       "english": [
-        "A valid time zone is required to save this meal."
+        "Something went wrong. Try again."
       ]
     },
     {
       "file": "src/app/api/posts/route.ts",
       "site": 4,
       "english": [
-        "The selected photo is not ready. Your draft was kept."
+        "A valid time zone is required to save this meal."
       ]
     },
     {
       "file": "src/app/api/posts/route.ts",
       "site": 5,
       "english": [
-        "Only photos after the first can be marked as leftovers."
+        "The selected photo is not ready. Your draft was kept."
       ]
     },
     {
       "file": "src/app/api/posts/route.ts",
       "site": 6,
       "english": [
-        "Invalid draft."
+        "Only photos after the first can be marked as leftovers."
       ]
     },
     {
       "file": "src/app/api/posts/route.ts",
       "site": 7,
       "english": [
-        "Invalid time eaten."
+        "Invalid draft."
       ]
     },
     {
       "file": "src/app/api/posts/route.ts",
       "site": 8,
       "english": [
+        "Invalid time eaten."
+      ]
+    },
+    {
+      "file": "src/app/api/posts/route.ts",
+      "site": 9,
+      "english": [
         "Invalid location."
       ]
     },
     {
       "file": "src/app/api/posts/route.ts",
-      "site": 12,
+      "site": 13,
       "english": [
         "The post could not be completed. Your draft was kept; try again."
       ]
     },
     {
       "file": "src/app/api/posts/route.ts",
-      "site": 14,
+      "site": 15,
       "english": [
         "Sign in required."
       ]
     },
     {
       "file": "src/app/api/posts/route.ts",
-      "site": 15,
+      "site": 16,
       "english": [
         "Invalid draft."
       ]
     },
     {
       "file": "src/app/api/posts/route.ts",
-      "site": 17,
+      "site": 18,
       "english": [
         "The upload draft expired. Your photos were kept; try again.",
         "The photo upload could not be completed. Your draft was kept; try again."
@@ -1673,6 +1680,27 @@
       "site": 8,
       "english": [
         "The photo could not be removed."
+      ]
+    },
+    {
+      "file": "src/app/api/map/mine/route.ts",
+      "site": 0,
+      "english": [
+        "Something went wrong. Try again."
+      ]
+    },
+    {
+      "file": "src/app/api/map/areas/route.ts",
+      "site": 0,
+      "english": [
+        "Something went wrong. Try again."
+      ]
+    },
+    {
+      "file": "src/app/api/posts/[id]/map/route.ts",
+      "site": 0,
+      "english": [
+        "Something went wrong. Try again."
       ]
     }
   ],

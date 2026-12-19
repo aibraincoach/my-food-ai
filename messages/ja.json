@@ -543,7 +543,11 @@
     "cameraChoiceTemporary": "このカメラの選択は、アプリを再読み込みすると失われます。",
     "startingMicrophone": "マイクを起動しています…",
     "microphoneLevel": "マイクの音量",
-    "looking_for_a_barcode": "Looking for a barcode…"
+    "looking_for_a_barcode": "Looking for a barcode…",
+    "show_on_map": "地図に表示",
+    "show_on_map_hint": "この食事を約500 mの範囲に表示します。正確な場所は表示されません。公開された食事を見られる人は、だれでも見られます。",
+    "show_on_map_needs_location": "この食事を地図に表示するには、「場所を保存」をオンにしてください。",
+    "show_on_map_needs_everyone": "地図に表示できるのは、Everyoneに共有した食事だけです。"
   },
   "feed": {
     "noFoodTypedQuestion": "入力された内容に食べ物が見つかりませんでした。何を食べましたか？",
@@ -1894,5 +1898,45 @@
     "add": "追加",
     "editLabel": "{name}を編集",
     "timeInvalid": "時間は現在から1時間より先にできません。"
+
+  },
+  "map": {
+    "title": "地図",
+    "days": "日別",
+    "mapButton": "地図",
+    "listButton": "一覧",
+    "loading": "地図を読み込み中…",
+    "attribution": "© OpenStreetMap contributors",
+    "onlyYouSeeThisMap": "この地図はあなただけに表示されます。",
+    "noPlacesYet": "場所はまだありません",
+    "noPlacesBody": "食事を投稿するときに「場所を保存」をオンにすると、ここに表示されます。",
+    "postAMeal": "食事を投稿",
+    "unnamedPlace": "名前のない場所",
+    "mealsHere": "ここでの食事",
+    "mealCount": "{count, plural, other {#件の食事}}",
+    "noLocationLine": "{count, plural, other {場所のない#件の食事は、この地図に表示されません。}}",
+    "mapLoadFailed": "地図を読み込めませんでした。",
+    "mapLoadFailedList": "地図を読み込めませんでした。代わりに場所を一覧で表示します。",
+    "tryAgain": "もう一度試す",
+    "areaIntro": "公開された食事を、約500 mの範囲ごとにまとめて表示します。",
+    "areaTwoPeople": "2人以上の食事がある範囲だけ表示します。",
+    "noAreasYet": "表示できる範囲はまだありません",
+    "noAreasBody": "2人以上がその付近の食事をEveryoneに共有すると、範囲が表示されます。",
+    "areaOf500": "約500 mの範囲",
+    "areaEmpty": "この範囲にはまだ公開された食事がありません。",
+    "zoomLimit": "場所が大まかなままになるよう、これ以上は拡大できません。",
+    "locationOff": "このアプリの位置情報がオフになっています。ブラウザの設定でオンにすると、現在地から地図を開けます。",
+    "yourMealsNotOnMap": "あなたの食事はこの地図に表示されていません",
+    "yourMealsNotOnMapBody": "追加するには、投稿時に「場所を保存」と「地図に表示」をオンにしてください。",
+    "showOnMap": "地図に表示",
+    "showOnMapBody": "この食事を約500 mの範囲に表示します。正確な場所は表示されません。公開された食事を見られる人は、だれでも見られます。",
+    "showOnMapNeedsLocation": "この食事を地図に表示するには、「場所を保存」をオンにしてください。",
+    "showOnMapNeedsEveryone": "地図に表示できるのは、Everyoneに共有した食事だけです。",
+    "showOnMapSaveFailed": "地図の設定を保存できませんでした。もう一度試してください。",
+    "zoomIn": "拡大",
+    "zoomOut": "縮小",
+    "close": "閉じる",
+    "openMeal": "食事を開く",
+    "attributionProtomaps": "Protomaps"
   }
 }
