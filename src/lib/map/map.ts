@@ -94,7 +94,10 @@ export function clampZoom(zoom: number, min = MAP_MIN_ZOOM, max = MAP_MAX_ZOOM):
   return Math.min(max, Math.max(min, zoom));
 }
 
-const TILE_PIXELS = 256;
+// MapLibre GL JS uses 512-pixel tiles: the world is 512 CSS px wide at zoom 0.
+// The projection helpers below and fitPlacesView use the same zoom convention
+// as map.project / map.getZoom so a fitted view keeps every pin on screen.
+const TILE_PIXELS = 512;
 // Web Mercator projection: world pixel coordinates at a zoom level.
 export function latLngToWorld(lat: number, lng: number, zoom: number): { x: number; y: number } {
   const scale = TILE_PIXELS * 2 ** zoom;

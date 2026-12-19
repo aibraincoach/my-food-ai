@@ -46,6 +46,7 @@ test('bounds are validated and cells group nearby points on the same 500 m grid'
   assert.notEqual(a, far);
   const bounds = mapLib.viewportBounds([35.65, 139.7], 14, 640, 440);
   assert.ok(bounds.minLat < 35.65 && bounds.maxLat > 35.65 && bounds.minLng < 139.7 && bounds.maxLng > 139.7);
+  assert.equal(mapLib.latLngToWorld(0, 180, 0).x - mapLib.latLngToWorld(0, -180, 0).x, 512, 'projection matches MapLibre 512 px tiles at zoom 0');
   const one = mapLib.fitPlacesView([{lat: 35.65, lng: 139.7}]);
   assert.deepEqual(JSON.parse(JSON.stringify(one)), {center: [35.65, 139.7], zoom: 13});
   for (const places of [
@@ -56,10 +57,13 @@ test('bounds are validated and cells group nearby points on the same 500 m grid'
     const fitted = mapLib.fitPlacesView(places);
     assert.ok(fitted.zoom >= mapLib.MAP_FIT_MIN_ZOOM && fitted.zoom <= 13);
     const center = mapLib.latLngToWorld(fitted.center[0], fitted.center[1], fitted.zoom);
+    // When the span needs less than the minimum zoom, pins sit near the edges of the full box.
+    const padX = fitted.zoom === mapLib.MAP_FIT_MIN_ZOOM ? 0 : mapLib.MAP_FIT_PADDING;
+    const padY = fitted.zoom === mapLib.MAP_FIT_MIN_ZOOM ? 0 : mapLib.MAP_FIT_PADDING;
     for (const place of places) {
       const point = mapLib.latLngToWorld(place.lat, place.lng, fitted.zoom);
-      assert.ok(Math.abs(point.x - center.x) <= mapLib.MAP_VIEW_WIDTH / 2 - mapLib.MAP_FIT_PADDING + 1, 'pin inside the fitted width');
-      assert.ok(Math.abs(point.y - center.y) <= mapLib.MAP_VIEW_HEIGHT / 2 - mapLib.MAP_FIT_PADDING + 1, 'pin inside the fitted height');
+      assert.ok(Math.abs(point.x - center.x) <= mapLib.MAP_VIEW_WIDTH / 2 - padX + 1, 'pin inside the fitted width');
+      assert.ok(Math.abs(point.y - center.y) <= mapLib.MAP_VIEW_HEIGHT / 2 - padY + 1, 'pin inside the fitted height');
     }
   }
   const wide = mapLib.clampAreaBounds(mapLib.viewportBounds([20, 0], 2, 640, 440));
