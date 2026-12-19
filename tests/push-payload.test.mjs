@@ -46,6 +46,9 @@ test('buildReadyMessage: long 3+ names keep the +N count, no space before the el
   const cut = buildReadyMessage({ locale: 'en', items: [item('A'.repeat(58) + ' extra topping and more words')], totals: totals() });
   assert.ok(!cut.title.includes(' …'), 'no trailing space before the ellipsis');
   assert.ok(cut.title.endsWith('A…'), 'cut lands exactly at the word boundary');
+  const sep = buildReadyMessage({ locale: 'en', items: [item('A'.repeat(54)), item('B'.repeat(40)), item('C')], totals: totals() });
+  assert.ok(sep.title.endsWith('+1'), 'the count suffix survives the separator cut');
+  assert.ok(!sep.title.includes(',…'), 'no dangling separator before the ellipsis');
   assert.equal(buildReadyMessage({ locale: 'en', items: [], totals: totals(), caption: '\n  Oatmeal\nwith berries' }).title, 'Oatmeal');
 });
 

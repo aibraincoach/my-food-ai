@@ -22,7 +22,7 @@ export const READY_BODY_MAX = 45;
 function truncate(value: string, max: number): string {
   const chars = [...value];
   if (chars.length <= max) return value;
-  return chars.slice(0, max - 1).join('').trimEnd() + '…';
+  return chars.slice(0, max - 1).join('').replace(/[\s,、]+$/u, '') + '…';
 }
 
 export function buildReadyMessage({locale, items, totals, caption}: ReadyMessageInput): {title: string; body: string} {
