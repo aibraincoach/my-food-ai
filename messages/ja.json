@@ -573,7 +573,7 @@
     "notificationsEnableFailed": "通知を有効にできませんでした。もう一度お試しください。",
     "notificationsTitle": "食事の通知",
     "notificationsQuestion": "食事の準備ができたらお知らせしますか？",
-    "notificationsHint": "通知には、このデバイス上で、食事の写真や、食事に関する質問が表示されることがあります。",
+    "notificationsHint": "通知には、食べたもの、カロリー、たんぱく質がこのデバイスに表示されます。ロック画面に表示されることもあります。",
     "enablingNotifications": "有効化中…",
     "enableNotifications": "通知を有効にする",
     "notNow": "今はしない",
