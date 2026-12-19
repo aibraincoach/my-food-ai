@@ -229,11 +229,120 @@ test('the feed card badge reads the clamped rail index, not the stale index', as
   assert.match(carousel, /Math\.min\(railIndex\+1,shown\.length\)/, 'the badge current number uses railIndex');
 });
 
-test('rapid Next/Previous clicks stack on the pending target in PhotoRail', () => {
-  assert.match(rail, /const target = useRef<number \| null>\(null\)/);
-  assert.match(rail, /const base = target\.current \?\? index;/);
-  assert.match(rail, /target\.current = next;/);
-  assert.match(rail, /if \(target\.current !== null && index === target\.current\) target\.current = null;/);
+function mountRail(props) {
+  const listeners = new Map();
+  const element = {
+    clientWidth: 300, scrollLeft: 0, calls: [],
+    scrollTo(options) { this.calls.push(options); this.scrollLeft = options.left; },
+    addEventListener(name, fn) { const list = listeners.get(name) ?? []; list.push(fn); listeners.set(name, list); },
+    removeEventListener(name, fn) { const list = listeners.get(name) ?? []; listeners.set(name, list.filter(f => f !== fn)); },
+    dispatch(name, event = {}) { for (const fn of [...(listeners.get(name) ?? [])]) fn(event); },
+  };
+  const slots = []; let cursor = 0, refCount = 0; const effects = [];
+  const hooks = {
+    useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = typeof initial === 'function' ? initial() : initial; return [slots[i], value => { slots[i] = typeof value === 'function' ? value(slots[i]) : value; }]; },
+    useRef(initial) { const i = cursor++; if (!(i in slots)) slots[i] = refCount++ === 0 ? {current: element} : {current: initial}; return slots[i]; },
+    useEffect(fn, deps) {
+      const i = cursor++;
+      const previous = slots[i];
+      if (!previous || !deps || deps.length !== previous.deps.length || deps.some((value, j) => !Object.is(value, previous.deps[j]))) {
+        slots[i] = {deps};
+        effects.push(() => { previous?.cleanup?.(); previous?.cleanup?.(); const cleanup = fn(); slots[i].cleanup = typeof cleanup === 'function' ? cleanup : undefined; });
+      }
+    },
+  };
+  const winListeners = new Map();
+  const exports = {};
+  vm.runInNewContext(source('PhotoRail.tsx'), {
+    exports, console, matchMedia: () => ({matches: true}),
+    window: {addEventListener(n, fn) { winListeners.set(n, fn); }, removeEventListener(n, fn) { if (winListeners.get(n) === fn) winListeners.delete(n); }, dispatchEvent() {}},
+    require(name) {
+      if (name === 'react') return hooks;
+      if (name === 'next-intl') return {useTranslations: () => key => key};
+      if (name === 'react/jsx-runtime') return {jsx, jsxs: jsx, Fragment: 'fragment'};
+      throw Error('Unexpected import ' + name);
+    },
+  });
+  let tree;
+  const render = () => { cursor = 0; refCount = 0; tree = exports.default(props); while (effects.length) effects.shift()(); return tree; };
+  const railNode = () => nodes(tree).find(node => typeof node.props?.onScroll === 'function');
+  return {
+    render, element, get tree() { return tree; },
+    button(label) { return nodes(tree).find(node => node.type === 'button' && node.props?.['aria-label'] === label); },
+    reportScroll() { railNode().props.onScroll({currentTarget: element}); },
+    key(event) { winListeners.get('keydown')?.(event); },
+  };
+}
+
+test('PhotoRail: rapid Next clicks stack on the pending target and mid-scroll reports do not snap back', () => {
+  const seen = [];
+  const props = {count: 4, index: 0, onIndexChange: value => seen.push(value), children: null};
+  const r = mountRail(props);
+  r.render();
+  r.button('nextSlide').props.onClick();
+  r.button('nextSlide').props.onClick();
+  assert.deepEqual(r.element.calls.map(call => [call.left, call.behavior]), [[300, 'smooth'], [600, 'smooth']], 'two rapid clicks advance two slides');
+  r.element.scrollLeft = 350;
+  r.reportScroll();
+  assert.deepEqual(seen, [1], 'mid-scroll reports slide 1');
+  props.index = 1;
+  r.render();
+  assert.equal(r.element.calls.length, 2, 'the parent sync does not snap the rail back to slide 1 while the scroll to 2 is in flight');
+  r.element.scrollLeft = 600;
+  r.reportScroll();
+  assert.deepEqual(seen, [1, 2]);
+  props.index = 2;
+  r.render();
+  assert.equal(r.element.calls.length, 2, 'settling at the target needs no correction');
+});
+
+test('PhotoRail: a boundary tap leaves no stale target and a manual swipe cancels the pending one', () => {
+  const seen = [];
+  const props = {count: 4, index: 0, onIndexChange: value => seen.push(value), children: null};
+  const r = mountRail(props);
+  r.render();
+  assert.equal(r.button('previousSlide').props.disabled, true, 'Previous is disabled on slide 0');
+  r.button('previousSlide').props.onClick();
+  assert.equal(r.element.calls.length, 0, 'a boundary tap does not scroll or set a target');
+  // Manual swipe to slide 2 (pointerdown cancels any target, onScroll reports the slide).
+  r.element.dispatch('pointerdown');
+  r.element.scrollLeft = 600;
+  r.reportScroll();
+  assert.deepEqual(seen, [2]);
+  props.index = 2;
+  r.render();
+  r.button('nextSlide').props.onClick();
+  assert.equal(r.element.calls.at(-1).left, 900, 'Next after the manual swipe moves forward from the shown slide, not a stale target');
+
+  // Next to 2, then a manual swipe back to 0 before the smooth scroll finishes.
+  const p2 = {count: 4, index: 0, onIndexChange: () => {}, children: null};
+  const r2 = mountRail(p2);
+  r2.render();
+  r2.button('nextSlide').props.onClick();
+  r2.button('nextSlide').props.onClick();
+  assert.equal(r2.element.calls.length, 2);
+  r2.element.dispatch('pointerdown');
+  r2.element.scrollLeft = 0;
+  r2.reportScroll();
+  p2.index = 0;
+  r2.render();
+  r2.button('nextSlide').props.onClick();
+  assert.equal(r2.element.calls.at(-1).left, 300, 'a manual swipe cancels the pending target');
+});
+
+test('PhotoRail: while locked, arrows and arrow keys neither move nor swallow the key', () => {
+  const seen = [];
+  const props = {count: 4, index: 0, locked: true, windowKeys: true, onIndexChange: value => seen.push(value), children: null};
+  const r = mountRail(props);
+  r.render();
+  assert.equal(r.button('nextSlide').props.disabled, true, 'Next is disabled while drawing');
+  assert.equal(r.button('previousSlide').props.disabled, true, 'Previous is disabled while drawing');
+  r.button('nextSlide').props.onClick();
+  assert.equal(r.element.calls.length, 0, 'a locked arrow does nothing');
+  let prevented = false;
+  r.key({key: 'ArrowRight', defaultPrevented: false, target: {closest: () => null}, preventDefault() { prevented = true; }});
+  assert.equal(prevented, false, 'a locked rail does not preventDefault the arrow key');
+  assert.equal(r.element.calls.length, 0, 'a locked rail does not move on the arrow key');
 });
 
 test('slide 0 removal targets the first photo whichever slide is showing; the owner tile is last', () => {

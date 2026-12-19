@@ -22,22 +22,50 @@ export default function PhotoRail({count, index, onIndexChange, locked = false, 
   // Rapid Next/Previous taps stack on the pending target, not only the index prop.
   const target = useRef<number | null>(null);
   useEffect(() => { if (target.current !== null && index === target.current) target.current = null; }, [index]);
-  useEffect(() => { if (target.current !== null) target.current = Math.min(target.current, last); }, [last]);
+  useEffect(() => { target.current = null; }, [count]);
   const move = (step: number) => {
     const element = rail.current;
     if (!element || locked) return;
     const base = target.current ?? index;
     const next = Math.max(0, Math.min(last, base + step));
+    if (next === index) {
+      // A boundary tap (Previous at slide 0, Next on the last slide) cancels a
+      // pending smooth scroll back to the shown slide and never leaves a target.
+      const hadTarget = target.current !== null;
+      target.current = null;
+      if (hadTarget) element.scrollTo({left: index * element.clientWidth, behavior: 'smooth'});
+      return;
+    }
     target.current = next;
     element.scrollTo({left: next * element.clientWidth, behavior: 'smooth'});
   };
   // A change from the parent (a photo removed, a clamped index) moves the rail too.
+  // While a smooth scroll to the pending target is in flight, mid-scroll index
+  // reports must not snap the rail back to an intermediate slide.
   useEffect(() => {
     const element = rail.current;
     if (!element || !element.clientWidth || locked) return;
+    if (target.current !== null) return;
     const showing = Math.max(0, Math.min(last, Math.round(element.scrollLeft / element.clientWidth)));
     if (showing !== index) element.scrollTo({left: index * element.clientWidth, behavior: 'auto'});
   }, [index, count, last, locked]);
+  // Any manual input (touch, pointer, wheel) cancels a pending target; the
+  // scroll settling also clears it so a later click starts from what is shown.
+  useEffect(() => {
+    const element = rail.current;
+    if (!element) return;
+    const cancel = () => { target.current = null; };
+    element.addEventListener('pointerdown', cancel);
+    element.addEventListener('touchstart', cancel, {passive: true});
+    element.addEventListener('wheel', cancel, {passive: true});
+    element.addEventListener('scrollend', cancel);
+    return () => {
+      element.removeEventListener('pointerdown', cancel);
+      element.removeEventListener('touchstart', cancel);
+      element.removeEventListener('wheel', cancel);
+      element.removeEventListener('scrollend', cancel);
+    };
+  }, []);
   const moveRef = useRef(move);
   useEffect(() => { moveRef.current = move; });
   // While locked (drawing an outline) no input moves the rail: touch is
@@ -52,10 +80,10 @@ export default function PhotoRail({count, index, onIndexChange, locked = false, 
   useEffect(() => {
     if (!windowKeys) return;
     const key = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || !matchMedia('(min-width:1024px)').matches) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest('input,textarea,select,[contenteditable="true"]')) return;
-      const dialog = target?.closest('[role="dialog"]');
+      if (event.defaultPrevented || locked || !matchMedia('(min-width:1024px)').matches) return;
+      const focused = event.target as HTMLElement | null;
+      if (focused?.closest('input,textarea,select,[contenteditable="true"]')) return;
+      const dialog = focused?.closest('[role="dialog"]');
       if (dialog && !dialog.classList.contains('desktop-post-dialog')) return;
       const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
       if (!step) return;
@@ -64,7 +92,7 @@ export default function PhotoRail({count, index, onIndexChange, locked = false, 
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [windowKeys]);
+  }, [windowKeys, locked]);
   return <div className="group relative">
     <div ref={rail} onKeyDown={event => {
       if (locked || !matchMedia('(min-width:1024px)').matches) return;
@@ -77,8 +105,8 @@ export default function PhotoRail({count, index, onIndexChange, locked = false, 
       {children}
     </div>
     {desktopArrows && last > 0 && <>
-      <button type="button" aria-label={t('previousSlide')} disabled={index === 0} onClick={() => move(-1)} className="absolute left-3 top-1/2 hidden size-8 -translate-y-1/2 items-center justify-center rounded-circle bg-surface-94 text-xl text-text opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 disabled:invisible desktop:flex">‹</button>
-      <button type="button" aria-label={t('nextSlide')} disabled={index >= last} onClick={() => move(1)} className="absolute right-3 top-1/2 hidden size-8 -translate-y-1/2 items-center justify-center rounded-circle bg-surface-94 text-xl text-text opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 disabled:invisible desktop:flex">›</button>
+      <button type="button" aria-label={t('previousSlide')} disabled={locked || index === 0} onClick={() => move(-1)} className="absolute left-3 top-1/2 hidden size-8 -translate-y-1/2 items-center justify-center rounded-circle bg-surface-94 text-xl text-text opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 disabled:invisible desktop:flex">‹</button>
+      <button type="button" aria-label={t('nextSlide')} disabled={locked || index >= last} onClick={() => move(1)} className="absolute right-3 top-1/2 hidden size-8 -translate-y-1/2 items-center justify-center rounded-circle bg-surface-94 text-xl text-text opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 disabled:invisible desktop:flex">›</button>
     </>}
   </div>;
 }
