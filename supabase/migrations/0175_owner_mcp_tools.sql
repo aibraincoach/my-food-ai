@@ -391,8 +391,8 @@ create function public.owner_mcp_overview(p_actor uuid,p_token uuid,p_tool text,
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare result jsonb;
 begin
- if p_from is null or p_until is null or p_until<=p_from or p_until-p_from>interval '92 days' or p_zone is null or not exists(select 1 from pg_timezone_names where name=p_zone)then raise exception 'Unavailable'using errcode='22023';end if;
  perform public.owner_mcp_set_context(p_actor,p_token,p_tool);
+ if p_from is null or p_until is null or p_until<=p_from or p_until-p_from>interval '92 days' or p_zone is null or not exists(select 1 from pg_timezone_names where name=p_zone)then raise exception 'Unavailable'using errcode='22023';end if;
  perform public.admin_record_open(p_actor,null,'overview',null,null);
  with bounds as(select p_from f,p_until u,p_zone z),
  days as(select generate_series((p_from at time zone p_zone)::date,((p_until-interval '1 microsecond')at time zone p_zone)::date,interval '1 day')::date as day),

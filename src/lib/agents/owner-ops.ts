@@ -153,13 +153,12 @@ export async function callOwnerTool(identity:AgentIdentity,name:unknown,args:Own
   case 'list_reports':{
    const post=args.post_id===undefined||args.post_id===null?null:uuid(args.post_id);
    const {before,beforeId}=pair(args.before,args.before_id,uuid);
-   const limit=integer(args.limit,1,OWNER_LIMITS.pageSizeMaximum,25);
-   const effective=Math.min(limit,50);
-   const data=await rpc<unknown[]>(db,'owner_mcp_list_reports',{...base,p_tool:'list_reports',p_post_id:post,p_before:before,p_before_id:beforeId,p_limit:effective});
+   const limit=integer(args.limit,1,50,25);
+   const data=await rpc<unknown[]>(db,'owner_mcp_list_reports',{...base,p_tool:'list_reports',p_post_id:post,p_before:before,p_before_id:beforeId,p_limit:limit});
    const rows=Array.isArray(data)?data:[];
-   const trimmed=rows.slice(0,effective);
+   const trimmed=rows.slice(0,limit);
    const last=trimmed.at(-1) as {created_at?:unknown;id?:unknown}|undefined;
-   const nextCursor=rows.length>effective&&last&&typeof last.created_at==='string'&&typeof last.id==='string'?encodeFeedCursor({eaten_at:last.created_at,id:last.id}):null;
+   const nextCursor=rows.length>limit&&last&&typeof last.created_at==='string'&&typeof last.id==='string'?encodeFeedCursor({eaten_at:last.created_at,id:last.id}):null;
    return textResult({reports:trimmed,nextCursor});
   }
   case 'read_audit':{
