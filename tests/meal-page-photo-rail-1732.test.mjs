@@ -249,7 +249,7 @@ function mountRail(props) {
       const previous = slots[i];
       if (!previous || !deps || deps.length !== previous.deps.length || deps.some((value, j) => !Object.is(value, previous.deps[j]))) {
         slots[i] = {deps};
-        effects.push(() => { previous?.cleanup?.(); previous?.cleanup?.(); const cleanup = fn(); slots[i].cleanup = typeof cleanup === 'function' ? cleanup : undefined; });
+        effects.push(() => { previous?.cleanup?.(); const cleanup = fn(); slots[i].cleanup = typeof cleanup === 'function' ? cleanup : undefined; });
       }
     },
   };
@@ -308,8 +308,9 @@ test('PhotoRail: no arrows or key handlers; horizontal scroll moves it; a locked
   let prevented = false;
   locked.element.dispatch('wheel', {deltaX: 40, preventDefault() { prevented = true; }});
   assert.equal(prevented, true, 'a locked rail blocks horizontal wheel scrolling');
+  prevented = false;
   locked.element.dispatch('wheel', {deltaX: 0, preventDefault() { prevented = true; }});
-  assert.equal(prevented, true, 'vertical wheel is not intercepted (deltaX 0)');
+  assert.equal(prevented, false, 'vertical wheel is not intercepted (deltaX 0)');
 });
 
 test('the detail page shows no Previous/Next buttons and no arrow-key navigation on phone or desktop', async () => {
@@ -326,6 +327,19 @@ test('the detail page shows no Previous/Next buttons and no arrow-key navigation
     assert.equal(photoRail.props.windowKeys, undefined, 'no windowKeys prop on ' + (desktopModal ? 'desktop' : 'phone'));
     assert.equal(photoRail.props.desktopArrows, undefined, 'no desktopArrows prop on ' + (desktopModal ? 'desktop' : 'phone'));
   }
+});
+
+test('outline geometry follows the photo actually shown (activePhoto), not the stale photo prop', async () => {
+  const shown = {id: 'p1', url: '/a.jpg', kind: 'photo', width: 100, height: 200};
+  const stale = {id: 'p0', url: '/old.jpg', kind: 'photo', width: 10, height: 10};
+  const items = [{id: 'i1', name: 'Rice', portion_grams: 100, portion_text: '100 g', box: {left: 10, top: 10, right: 50, bottom: 50}, source: 'model'}];
+  const mounted = mount('OutlineOverlay.tsx', {initialized: true, postId: 'post-1', caption: 'meal', eatenAt: '2026-12-17T12:00:00Z', status: 'ready', photo: stale, items, slides: [shown], desktopModal: false, owner: true, readOnly: false});
+  const tree = await mounted.flush();
+  const chip = nodes(tree).find(node => node.type === 'button' && /editItem/.test(node.props?.['aria-label'] ?? ''));
+  assert.ok(chip, 'outline chip rendered');
+  // phone width = height = 390: activePhoto 100x200 -> scale 1.95, offsetX 97.5, offsetY 0 (the stale 10x10 would give left 390, top 0).
+  assert.equal(Math.round(parseFloat(chip.props.style.left)), Math.round(97.5 + 10 * 1.95));
+  assert.equal(Math.round(parseFloat(chip.props.style.top)), Math.round(10 * 1.95));
 });
 
 test('slide 0 removal targets the first photo whichever slide is showing; the owner tile is last', () => {

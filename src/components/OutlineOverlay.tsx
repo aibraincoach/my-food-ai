@@ -125,19 +125,21 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
   // Every slide in the meal-page rail shares one box height (square on a
   // phone, the dialog frame on desktop); photos stay uncropped (object-contain).
   const height=desktopModal?frameHeight:width;
-  const scale = photo ? Math.min(width / photo.width, height / photo.height) : 1;
-  const offsetX = photo ? (width - photo.width * scale) / 2 : 0;
-  const offsetY = photo ? (height - photo.height * scale) / 2 : 0;
-  const frame = photo ? { left: offsetX, top: offsetY, width: photo.width * scale, height: photo.height * scale } : {};
+  // Geometry follows the photo actually shown (slide 0 = activePhoto), so the
+  // outlines stay aligned after an in-place removal of the first photo.
+  const scale = activePhoto ? Math.min(width / activePhoto.width, height / activePhoto.height) : 1;
+  const offsetX = activePhoto ? (width - activePhoto.width * scale) / 2 : 0;
+  const offsetY = activePhoto ? (height - activePhoto.height * scale) / 2 : 0;
+  const frame = activePhoto ? { left: offsetX, top: offsetY, width: activePhoto.width * scale, height: activePhoto.height * scale } : {};
   const boxStyle = (box: ItemBox): CSSProperties => ({ left: offsetX + box.left * scale, top: offsetY + box.top * scale,
     width: (box.right - box.left) * scale, height: (box.bottom - box.top) * scale });
   const point = (event: { clientX: number; clientY: number }) => {
-    if (!photo || !ref.current) return null;
+    if (!activePhoto || !ref.current) return null;
     const rect = ref.current.getBoundingClientRect();
-    const ratio = Math.min(rect.width / photo.width, rect.height / photo.height);
-    const x = (event.clientX - rect.left - (rect.width - photo.width * ratio) / 2) / ratio;
-    const y = (event.clientY - rect.top - (rect.height - photo.height * ratio) / 2) / ratio;
-    return { x: Math.max(0, Math.min(photo.width, x)), y: Math.max(0, Math.min(photo.height, y)) };
+    const ratio = Math.min(rect.width / activePhoto.width, rect.height / activePhoto.height);
+    const x = (event.clientX - rect.left - (rect.width - activePhoto.width * ratio) / 2) / ratio;
+    const y = (event.clientY - rect.top - (rect.height - activePhoto.height * ratio) / 2) / ratio;
+    return { x: Math.max(0, Math.min(activePhoto.width, x)), y: Math.max(0, Math.min(activePhoto.height, y)) };
   };
   const pointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!drawing) return;

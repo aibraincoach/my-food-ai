@@ -35,13 +35,13 @@ export default function PhotoRail({count, index, onIndexChange, locked = false, 
     element.addEventListener('wheel', onWheel, {passive: false});
     return () => element.removeEventListener('wheel', onWheel);
   }, [locked]);
-  return <div>
-    <div ref={rail} onScroll={event => {
-      const element = event.currentTarget;
-      if (!element.clientWidth || locked) return;
-      onIndexChange(Math.max(0, Math.min(last, Math.round(element.scrollLeft / element.clientWidth))));
-    }} className={`flex snap-x snap-mandatory ${locked ? 'overflow-x-hidden' : 'overflow-x-auto'}`} style={locked ? {touchAction: 'none'} : undefined} aria-label={label ?? t('mealPhotos')} tabIndex={0}>
-      {children}
-    </div>
+  // The rail is the element the caller lays out (a grid column in the desktop
+  // dialog): min-w-0 keeps a flex row of shrink-0 slides from widening it.
+  return <div ref={rail} onScroll={event => {
+    const element = event.currentTarget;
+    if (!element.clientWidth || locked) return;
+    onIndexChange(Math.max(0, Math.min(last, Math.round(element.scrollLeft / element.clientWidth))));
+  }} className={`flex min-w-0 snap-x snap-mandatory ${locked ? 'overflow-x-hidden' : 'overflow-x-auto'}`} style={locked ? {touchAction: 'none'} : undefined} aria-label={label ?? t('mealPhotos')} tabIndex={0}>
+    {children}
   </div>;
 }
