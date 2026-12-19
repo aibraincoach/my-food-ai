@@ -45,7 +45,9 @@ test('real ready meals push what was detected and its numbers, in the author loc
     ];
     for (const c of cases) {
       responses['spark-identify.json'] = answer(c.name);
-      sql(`${c.locale === 'ja' ? `set local role service_role; select set_config('mfa.author_locale','ja',true);` : ''}insert into posts(id,user_id,caption,eaten_at,status)values('${c.id}','${owner}','${c.caption}','2026-12-02T12:08Z','processing');insert into jobs(post_id,kind,status,payload)values('${c.id}','analyze','running','{}');${c.locale === 'ja' ? ' reset role;' : ''}`);
+      // SET LOCAL and a transaction-local set_config need one explicit transaction,
+      // or the setting is gone before the insert runs.
+      sql(`${c.locale === 'ja' ? `begin; set local role service_role; select set_config('mfa.author_locale','ja',true);` : ''}insert into posts(id,user_id,caption,eaten_at,status)values('${c.id}','${owner}','${c.caption}','2026-12-02T12:08Z','processing');insert into jobs(post_id,kind,status,payload)values('${c.id}','analyze','running','{}');${c.locale === 'ja' ? ' commit;' : ''}`);
       const job = sql(`select id from jobs where post_id='${c.id}'and kind='analyze'and status='running'order by created_at limit 1;`);
       const named = await analyzePost(admin, c.id, '', job);
       const before = pushed.length;
