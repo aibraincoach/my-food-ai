@@ -22,7 +22,7 @@ test('all app route response literals omit error fields; codes exist in both dic
   }
   function visit(n){if(ts.isCallExpression(n)&&/^(NextResponse|Response)\.json$/.test(n.expression.getText(ast))&&n.arguments[0])payload(n.arguments[0]);ts.forEachChild(n,visit);}visit(ast);
  }
- assert.equal(coded,295,'main280 plus two synchronous leftovers-removal refusal sites plus thirteen #1827 Part B meds-vitamins route sites; existing sites remain pinned');
+ assert.equal(coded,297,'main280 plus two synchronous leftovers-removal refusal sites plus fifteen #1827 Part B meds-vitamins route sites (two added for the 22023 trigger refusal); existing sites remain pinned');
 });
 test('no production sentence-to-code classifier survives',()=>{
  assert.equal(fs.existsSync(new URL('src/lib/posts/capture-route-failure.ts',root)),false);
