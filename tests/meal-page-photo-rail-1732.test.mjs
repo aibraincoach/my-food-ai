@@ -47,6 +47,7 @@ function mount(name, props, modules = {}) {
     '@/lib/posts/tap': {createTapController: () => ({})},
     '@/components/social/MealReactions': {PhotoLikeContext: 'PhotoLikeContext'},
     '@/lib/media/retained-image': {imageIdentity: value => value, retainedImageUrl: value => value},
+    '@/lib/media/photo-retry': {usePhotoRetry: value => ({src: value, attempt: 0, retrying: false, failed: false, key: value, onError() {}, onLoad() {}})},
     '@/lib/media/near-viewport': {observeNearViewport: () => () => {}},
     '@/components/useRemovalMenus': {useRemovalMenus: () => ({})},
     '@/components/UndoToast': {default: 'UndoToast'},
