@@ -89,7 +89,9 @@ export async function getMeal(identity: AgentIdentity, id: unknown, db: Supabase
   if (thread.error) throw new AgentError("route_430f651d1ea0", 503);
   await activity(db, identity, 'read', postId);
   const meal = post ?? { ...detail.post, items: detail.items, drink: detail.drink, kind: detail.kind, dayHydration: detail.dayHydration, foodWaterMl: detail.foodWaterMl };
-  return { ...record(meal), items: detail.items, thread: thread.data.map(({message,...row})=>({...row,body:commentText({...row,message},tn,locale)})) };
+  // #1781 unit 37 / #1807 amendment: an agent gets no outline or mask fields.
+  const items = detail.items.map(item=>{const {box:_box,maskUrl:_maskUrl,mask_path:_maskPath,...clean}=item as typeof item&{mask_path?:string|null};void _box;void _maskUrl;void _maskPath;return clean;});
+  return { ...record(meal), items, thread: thread.data.map(({message,...row})=>({...row,body:commentText({...row,message},tn,locale)})) };
 }
 export async function correctMeal(identity: AgentIdentity, id: unknown, text: unknown, db: SupabaseClient = createAdminClient()) {
   requireAgentWrite(identity);

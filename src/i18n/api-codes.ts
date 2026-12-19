@@ -282,7 +282,10 @@ export const API_MESSAGE_CODES = [
   "medsEntrySaveFailed",
   "medsEntryDeleteFailed",
   "medsEntryNotFound",
-  "medsRecentFailed"
+  "medsRecentFailed",
+  "ownerMcpInvalidArgs",
+  "ownerMcpTableRefused",
+  "ownerMcpNotFound"
 ] as const;
 export type ApiMessageCode = typeof API_MESSAGE_CODES[number];
 export const FAILURE_MESSAGE_NAMESPACES = {
@@ -850,5 +853,8 @@ export const FAILURE_MESSAGE_NAMESPACES = {
   "medsEntrySaveFailed": "api",
   "medsEntryDeleteFailed": "api",
   "medsEntryNotFound": "api",
-  "medsRecentFailed": "api"
+  "medsRecentFailed": "api",
+  "ownerMcpInvalidArgs": "api",
+  "ownerMcpTableRefused": "api",
+  "ownerMcpNotFound": "api"
 } as const;
