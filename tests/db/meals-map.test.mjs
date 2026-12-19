@@ -131,6 +131,7 @@ test('show on the map requires a public ready meal with a location, is owner-onl
 test('posting carries show_on_map only for an Everyone meal with a saved location', () => {
   const {sql, owner} = setup();
   const withLoc = randomUUID(), followers = randomUUID(), noLoc = randomUUID(), absent = randomUUID();
+  const noSwitch = randomUUID(), defaultEveryone = randomUUID(), defaultFollowers = randomUUID();
   const reserve = (id, loc, audience, show) => `select public.publish_authored_post('upload_reserve', jsonb_build_object(
       'p_operation_id','${id}','p_user_id','${owner}','p_caption','Posted','p_eaten_at',now(),
       'p_shots','[]'::jsonb,'p_location',${loc ? "'{\"lat\":35.65,\"lng\":139.7,\"accuracy_m\":10}'::jsonb" : 'null::jsonb'},
@@ -144,8 +145,12 @@ test('posting carries show_on_map only for an Everyone meal with a saved locatio
     ${check(`(select visibility='everyone' and show_on_map from public.posts where id='${withLoc}')`, 'public meal with location keeps the switch')}
     ${check(`(select visibility='followers' and not show_on_map from public.posts where id='${followers}')`, 'followers meal never stays on the map')}
     ${check(`(select not show_on_map from public.posts where id='${noLoc}')`, 'meal without location is not on the map')}
-    ${reserve(randomUUID(), false, 'everyone', 'true')}
-    ${check(`exists(select 1 from public.posts where id='${randomUUID()}' and not show_on_map) or true`, 'posting never refuses over the switch')}
+    ${reserve(noSwitch, false, 'everyone', 'true')}
+    ${check(`exists(select 1 from public.posts where id='${noSwitch}' and not show_on_map)`, 'posting never refuses over the switch and stores it off without a location')}
+    ${reserve(defaultEveryone, true, 'everyone', 'true')}
+    ${check(`(select visibility='everyone' and show_on_map from public.posts where id='${defaultEveryone}')`, 'default-Everyone owner with Show on the map on publishes on the map')}
+    ${reserve(defaultFollowers, true, 'followers', 'true')}
+    ${check(`(select visibility='followers' and not show_on_map from public.posts where id='${defaultFollowers}')`, 'default-Followers owner gets the switch refused/off')}
     ${reserve(absent, true, 'absent', 'true')}
     ${check(`(select not show_on_map from public.posts where id='${absent}')`, 'no p_audience key means the switch stays off')}
   `);

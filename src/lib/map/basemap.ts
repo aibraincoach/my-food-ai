@@ -124,9 +124,11 @@ export async function basemapObject(layer: BasemapLayer): Promise<BasemapObject 
   }
 }
 
-/** The requested byte range of the layer's archive, streamed from our storage. */
-export async function readBasemapRange(layer: BasemapLayer, range: BasemapRange | null): Promise<{object: BasemapObject; body: ReadableStream<Uint8Array>} | null> {
-  const object = await basemapObject(layer);
+/** The requested byte range of the layer's archive, streamed from our storage.
+ * The caller may pass the object it already resolved (one HEAD per request,
+ * then one GET) so a range read never repeats the HEAD. */
+export async function readBasemapRange(layer: BasemapLayer, range: BasemapRange | null, resolved?: BasemapObject): Promise<{object: BasemapObject; body: ReadableStream<Uint8Array>} | null> {
+  const object = resolved ?? await basemapObject(layer);
   if (!object) return null;
   const dir = localDir();
   if (dir) {

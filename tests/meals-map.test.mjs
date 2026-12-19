@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {readFileSync} from 'node:fs';
+import {existsSync, lstatSync, readdirSync, readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import {englishIntl} from './fixtures/english-intl.mjs';
@@ -194,12 +194,23 @@ test('no map source references an outside map host or offers Save this place', (
   }
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   for (const dep of ['maplibre-gl', 'pmtiles', '@protomaps/basemaps']) assert.ok(pkg.dependencies?.[dep], dep + ' is a local dependency');
-  for (const asset of ['public/map/fonts/OFL.txt', 'public/map/sprites/LICENSE.md', 'public/map/sprites/light.json', 'public/map/sprites/light.png', 'public/map/fonts/Noto Sans Regular/0-255.pbf', 'public/map/vendor/maplibre-gl.mjs', 'public/map/vendor/maplibre-gl-worker.mjs', 'public/map/vendor/maplibre-gl.css', 'public/map/vendor/pmtiles.js', 'public/map/vendor/basemaps.mjs', 'public/map/vendor/maplibre-gl-LICENSE.txt', 'public/map/vendor/pmtiles-LICENSE.txt', 'public/map/vendor/basemaps-LICENSE.txt']) {
+  for (const asset of ['public/map/fonts/OFL.txt', 'public/map/sprites/LICENSE.md', 'public/map/sprites/light.json', 'public/map/sprites/light.png', 'public/map/fonts/Noto Sans Regular/0-255.pbf', 'public/map/vendor/maplibre-gl.mjs', 'public/map/vendor/maplibre-gl-worker.mjs', 'public/map/vendor/load.mjs', 'public/map/vendor/pmtiles.js', 'public/map/vendor/basemaps.mjs', 'public/map/vendor/maplibre-gl-LICENSE.txt', 'public/map/vendor/pmtiles-LICENSE.txt', 'public/map/vendor/basemaps-LICENSE.txt']) {
     assert.ok(readFileSync(new URL('../' + asset, import.meta.url)).length > 0, asset + ' is copied into our own files');
   }
+  assert.equal(existsSync(new URL('../public/map/vendor/maplibre-gl.css', import.meta.url)), false, 'one CSS source only: the package import, not a copied stylesheet');
+  // Fonts are regular files: a deploy cannot serve symlink target text.
+  const symlinks = [];
+  const walk = dir => { for (const entry of readdirSync(dir, {withFileTypes: true})) { const full = dir + '/' + entry.name; if (lstatSync(full).isSymbolicLink()) symlinks.push(full); else if (entry.isDirectory()) walk(full); } };
+  walk(new URL('../public/map/fonts', import.meta.url).pathname.replace(/\/$/, ''));
+  assert.deepEqual(symlinks, [], 'no symlinked font files');
+  const loader = readFileSync(new URL('../public/map/vendor/load.mjs', import.meta.url), 'utf8');
+  assert.ok(loader.includes("import * as maplibre from '/map/vendor/maplibre-gl.mjs'") && loader.includes("import * as basemaps from '/map/vendor/basemaps.mjs'".replace('* as','* as')), 'load.mjs imports the vendor modules');
   assert.ok(!readFileSync(new URL('../src/components/map/MealMap.tsx', import.meta.url), 'utf8').includes('/api/map/tiles'), 'the per-tile picture route is gone');
   const mealMapSource = readFileSync(new URL('../src/components/map/MealMap.tsx', import.meta.url), 'utf8');
   assert.match(mealMapSource, /await loadEngine\(\)[\s\S]*const current = propsRef\.current;[\s\S]*center: \[current\.center\[1\], current\.center\[0\]\]/, 'the map opens at the latest center/zoom even when the parent updated it while the engine loaded');
+  assert.ok(!/moduleScript\.textContent/.test(mealMapSource), 'no inline module script (CSP-safe loader file)');
+  assert.match(mealMapSource, /moduleScript\.src = '\/map\/vendor\/load\.mjs'/);
+  assert.match(mealMapSource, /setLimitHit\(map\.getZoom\(\) >= propsRef\.current\.maxZoom - 0\.001\)/, 'the zoom-limit banner clears when zoom drops below the cap');
   assert.ok(!JSON.stringify(en).includes('Save this place'));
   assert.ok(!JSON.stringify(ja).includes('この場所を保存'));
 });
@@ -244,10 +255,10 @@ test('the basemap address passes one byte range through to our storage and answe
       if (header === 'bytes=2-5') return {start: 2, end: 5};
       return 'invalid';
     },
-    readBasemapRange: async (layer, range) => {
-      calls.push({layer, range});
+    readBasemapRange: async (layer, range, resolved) => {
+      calls.push({layer, range, resolved});
       const slice = range ? bytes.slice(range.start, range.end + 1) : bytes;
-      return {object, body: new Blob([slice]).stream()};
+      return {object: resolved ?? object, body: new Blob([slice]).stream()};
     },
   };
   const route = loadRoute('src/app/api/map/basemap/[layer]/route.ts', {'@/lib/map/basemap': basemap});
@@ -258,12 +269,12 @@ test('the basemap address passes one byte range through to our storage and answe
   assert.equal(partial.headers.get('accept-ranges'), 'bytes');
   assert.equal(partial.headers.get('content-type'), 'application/octet-stream');
   assert.equal(await partial.text(), '2345');
-  assert.deepEqual(calls.at(-1), {layer: 'world', range: {start: 2, end: 5}});
+  assert.deepEqual(calls.at(-1), {layer: 'world', range: {start: 2, end: 5}, resolved: object}, 'the resolved object is passed into the range read');
   const full = await route.GET(new Request('http://app.invalid/api/map/basemap/detail'), {params: Promise.resolve({layer: 'detail'})});
   assert.equal(full.status, 200);
   assert.equal(full.headers.get('content-length'), '10');
   assert.equal(await full.text(), '0123456789');
-  assert.deepEqual(calls.at(-1), {layer: 'detail', range: null});
+  assert.deepEqual(calls.at(-1), {layer: 'detail', range: null, resolved: object});
   const bad = await route.GET(new Request('http://app.invalid/api/map/basemap/world', {headers: {range: 'bytes=99-100'}}), {params: Promise.resolve({layer: 'world'})});
   assert.equal(bad.status, 416);
   assert.equal(bad.headers.get('content-range'), 'bytes */10');
@@ -271,6 +282,91 @@ test('the basemap address passes one byte range through to our storage and answe
   assert.equal(unknown.status, 404);
   const missing = loadRoute('src/app/api/map/basemap/[layer]/route.ts', {'@/lib/map/basemap': {...basemap, basemapObject: async () => null}});
   assert.equal((await missing.GET(new Request('http://app.invalid/api/map/basemap/world'), {params: Promise.resolve({layer: 'world'})})).status, 404);
+  // HEAD returns the same headers with no body and never reads the object bytes.
+  const beforeHead = calls.length;
+  const head = await route.HEAD(new Request('http://app.invalid/api/map/basemap/world', {headers: {range: 'bytes=2-5'}}), {params: Promise.resolve({layer: 'world'})});
+  assert.equal(head.status, 206);
+  assert.equal(head.headers.get('content-length'), '4');
+  assert.equal(head.headers.get('content-range'), 'bytes 2-5/10');
+  assert.equal(head.headers.get('accept-ranges'), 'bytes');
+  assert.equal(await head.text(), '', 'HEAD has no body');
+  assert.equal(calls.length, beforeHead, 'HEAD does not GET the object');
+  assert.equal((await route.HEAD(new Request('http://app.invalid/api/map/basemap/world'), {params: Promise.resolve({layer: 'world'})})).headers.get('content-length'), '10');
+  assert.equal((await route.HEAD(new Request('http://app.invalid/api/map/basemap/other'), {params: Promise.resolve({layer: 'other'})})).status, 404);
+});
+
+function loadBasemapWithStorage(commands) {
+  const exports = {};
+  const env = {R2_ACCOUNT_ID: 'a'.repeat(32), R2_BUCKET: 'bucket', R2_ACCESS_KEY_ID: 'key', R2_SECRET_ACCESS_KEY: 'secret'};
+  class HeadObjectCommand { constructor(input) { this.input = input; this.name = 'HeadObject'; } }
+  class GetObjectCommand { constructor(input) { this.input = input; this.name = 'GetObject'; } }
+  class S3Client {
+    async send(command) {
+      commands.push({name: command.name, key: command.input.Key, range: command.input.Range ?? null});
+      if (command.name === 'HeadObject') return {ContentLength: 100};
+      if (command.input.Key === 'map/manifest.json') return {Body: {transformToString: async () => JSON.stringify({world: 'world-z6-20261217.pmtiles', detail: 'detail-z14-20261217.pmtiles'})}};
+      return {Body: {transformToWebStream: () => new Blob([new Uint8Array(10)]).stream()}};
+    }
+  }
+  vm.runInNewContext(source('src/lib/map/basemap.ts'), {exports, process: {env}, URL, console, require(name) {
+    if (name === 'server-only') return {};
+    if (name === 'node:fs') return {createReadStream() { throw Error('r2 only'); }, existsSync: () => false, readFileSync() { throw Error('r2 only'); }, statSync() { throw Error('r2 only'); }};
+    if (name === 'node:stream') return {Readable: {toWeb: value => value}};
+    if (name === 'node:path') return {default: {join: (...parts) => parts.join('/'), isAbsolute: value => value.startsWith('/')}};
+    if (name === '@aws-sdk/client-s3') return {GetObjectCommand, HeadObjectCommand, S3Client};
+    if (name === '@/lib/cancellation') return cancellation;
+    throw Error('Unexpected basemap import ' + name);
+  }});
+  return exports;
+}
+
+test('one basemap range request does one HEAD and one GET (no duplicate HEAD)', async () => {
+  const commands = [];
+  const basemap = loadBasemapWithStorage(commands);
+  const route = loadRoute('src/app/api/map/basemap/[layer]/route.ts', {'@/lib/map/basemap': basemap});
+  const first = await route.GET(new Request('http://app.invalid/api/map/basemap/world', {headers: {range: 'bytes=0-9'}}), {params: Promise.resolve({layer: 'world'})});
+  assert.equal(first.status, 206);
+  assert.equal(first.headers.get('content-range'), 'bytes 0-9/100');
+  assert.equal(first.headers.get('content-length'), '10');
+  assert.deepEqual(commands.map(c => c.name), ['GetObject', 'HeadObject', 'GetObject'], 'manifest once, then one HEAD and one GET');
+  assert.equal(commands[0].key, 'map/manifest.json');
+  assert.equal(commands[2].range, 'bytes=0-9');
+  const second = await route.GET(new Request('http://app.invalid/api/map/basemap/world', {headers: {range: 'bytes=10-19'}}), {params: Promise.resolve({layer: 'world'})});
+  assert.equal(second.status, 206);
+  assert.deepEqual(commands.slice(3).map(c => c.name), ['HeadObject', 'GetObject'], 'each range request: one HEAD then one GET, no second HEAD');
+  assert.equal(commands[4].range, 'bytes=10-19');
+  const head = await route.HEAD(new Request('http://app.invalid/api/map/basemap/detail', {headers: {range: 'bytes=5-14'}}), {params: Promise.resolve({layer: 'detail'})});
+  assert.equal(head.status, 206);
+  assert.equal(head.headers.get('content-length'), '10');
+  assert.equal(head.headers.get('content-range'), 'bytes 5-14/100');
+  assert.equal(await head.text(), '', 'HEAD returns no body');
+  assert.deepEqual(commands.slice(5).map(c => c.name), ['HeadObject'], 'HEAD resolves the object size without a GET');
+});
+
+test('post map switch API refuses signed-out and anonymous callers', async () => {
+  const id = uuid(1);
+  for (const user of [null, {id: uuid(9), is_anonymous: true}]) {
+    const route = loadRoute('src/app/api/posts/[id]/map/route.ts', {
+      '@/lib/supabase/server': {createClient: async () => ({auth: {getUser: async () => ({data: {user}})}, from() { throw Error('must not read'); }, rpc: async () => { throw Error('must not call'); }})},
+      '@/lib/posts/items': {isUuid: () => true},
+      '@/lib/auth/redirect-origin': {authRedirectOrigin: () => true},
+    });
+    assert.equal((await route.GET(new Request('http://app.invalid/api/posts/' + id + '/map'), {params: Promise.resolve({id})})).status, 401, 'GET refuses ' + JSON.stringify(user));
+    assert.equal((await route.PATCH(new Request('http://app.invalid/api/posts/' + id + '/map', {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({show_on_map: true})}), {params: Promise.resolve({id})})).status, 401, 'PATCH refuses ' + JSON.stringify(user));
+  }
+  const ownerRoute = loadRoute('src/app/api/posts/[id]/map/route.ts', {
+    '@/lib/supabase/server': {createClient: async () => ({auth: {getUser: async () => ({data: {user: {id: uuid(1)}}})}, from: table => {
+      const single = async () => ({data: table === 'posts' ? {id, show_on_map: true, visibility: 'everyone', status: 'ready'} : {post_id: id}, error: null});
+      return {select: () => ({eq: () => ({eq: () => ({is: () => ({maybeSingle: single})}), maybeSingle: single})})};
+    }, rpc: async () => ({data: true, error: null})})},
+    '@/lib/posts/items': {isUuid: () => true},
+    '@/lib/auth/redirect-origin': {authRedirectOrigin: () => true},
+  });
+  const ok = await ownerRoute.GET(new Request('http://app.invalid/api/posts/' + id + '/map'), {params: Promise.resolve({id})});
+  assert.equal(ok.status, 200);
+  const body = await ok.json();
+  assert.equal(body.show_on_map, true);
+  assert.equal(body.has_location, true);
 });
 
 // ---------- component harness ----------
@@ -441,9 +537,14 @@ test('area map: two-person intro, empty state, never-saved card, location off, z
   let tree = mounted.render();
   assert.ok(text(tree).includes(en.map.loading));
   tree = await mounted.flush();
-  const mapNode = nodes(tree).find(node => node.type === 'MealMap');
+  let mapNode = nodes(tree).find(node => node.type === 'MealMap');
   assert.ok(mapNode);
   assert.equal(mapNode.props.maxZoom, mapLib.MAP_AREA_MAX_ZOOM, 'the zoom cap is passed to the map');
+  assert.equal(mapNode.props.markers.length, 0, 'no placeholder areas are fetched before the map reports its first bounds');
+  mapNode.props.onBoundsChange({minLat: 35.6, minLng: 139.6, maxLat: 35.7, maxLng: 139.8});
+  mounted.render();
+  tree = await mounted.flush();
+  mapNode = nodes(tree).find(node => node.type === 'MealMap');
   assert.equal(mapNode.props.markers[0].kind, 'area');
   assert.equal(mapNode.props.markers[0].count, 2);
   assert.ok(text(tree).includes(en.map.areaIntro));
@@ -460,6 +561,9 @@ test('area map: two-person intro, empty state, never-saved card, location off, z
     fetch: async () => Response.json({areas: [], viewerHasLocation: false}),
     modules: {'@/lib/location/capture': {requestLocation: async () => null}},
   });
+  tree = empty.render();
+  tree = await empty.flush();
+  nodes(tree).find(node => node.type === 'MealMap').props.onBoundsChange({minLat: 35.6, minLng: 139.6, maxLat: 35.7, maxLng: 139.8});
   empty.render();
   tree = await empty.flush();
   assert.ok(text(tree).includes(en.map.noAreasYet));
@@ -471,6 +575,9 @@ test('area map: two-person intro, empty state, never-saved card, location off, z
     fetch: async () => Response.json({}, {status: 503}),
     modules: {'@/lib/location/capture': {requestLocation: async () => null}},
   });
+  tree = failing.render();
+  tree = await failing.flush();
+  nodes(tree).find(node => node.type === 'MealMap').props.onBoundsChange({minLat: 35.6, minLng: 139.6, maxLat: 35.7, maxLng: 139.8});
   failing.render();
   tree = await failing.flush();
   assert.ok(nodes(tree).some(node => node.props?.['data-discover-map-failed']));

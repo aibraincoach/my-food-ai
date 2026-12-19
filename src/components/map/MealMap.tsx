@@ -60,7 +60,7 @@ function loadEngine(): Promise<MapEngine> {
     if (finish()) return;
     const moduleScript = document.createElement('script');
     moduleScript.type = 'module';
-    moduleScript.textContent = `import * as maplibre from '/map/vendor/maplibre-gl.mjs';import * as basemaps from '/map/vendor/basemaps.mjs';window.__mfaMaplibre=maplibre;window.__mfaBasemaps=basemaps;window.dispatchEvent(new Event('mfa-map-vendor'));`;
+    moduleScript.src = '/map/vendor/load.mjs';
     const classicScript = document.createElement('script');
     classicScript.src = '/map/vendor/pmtiles.js';
     const onError = () => { document.documentElement.setAttribute('data-map-vendor', 'load-error'); engine = null; reject(Error('map vendor failed to load')); };
@@ -191,7 +191,8 @@ export default function MealMap({
         map.on('moveend', reportBounds);
         map.on('move', () => projectMarkers(map));
         map.on('zoom', () => {
-          if (map.getZoom() >= propsRef.current.maxZoom - 0.001) setLimitHit(true);
+          // Clear the banner when the zoom drops below the cap (wheel/pinch), not only on the minus button.
+          setLimitHit(map.getZoom() >= propsRef.current.maxZoom - 0.001);
         });
         map.on('resize', () => projectMarkers(map));
       } catch (error) {

@@ -124,7 +124,7 @@ function capturePost({audience,defaultAudience,photos=true}){
 }
 for(const [audience,defaultAudience,allowed]of[['only_me',null,true],[null,'followers',true],[null,null,true]])test('real capture post carries explicit or authoritative-default audience '+JSON.stringify({audience,defaultAudience}),async()=>{
  const h=capturePost({audience,defaultAudience});await h.post();assert.equal(h.calls.stage.length,allowed?1:0);assert.equal(h.calls.post.length,allowed?1:0);assert.equal(h.calls.close,allowed?1:0);
- if(allowed){assert.equal(h.calls.stage[0].fields.options.audience,audience);assert.equal(h.calls.stage[0].id,'same-operation');assert.equal(h.calls.refresh,1);}else assert.deepEqual(h.calls.errors,['loadFailed']);
+ if(allowed){assert.equal(h.calls.stage[0].fields.options.audience,audience??defaultAudience);assert.equal(h.calls.stage[0].id,'same-operation');assert.equal(h.calls.refresh,1);}else assert.deepEqual(h.calls.errors,['loadFailed']);
 });
 
 test('text post with a failed default read sends null to authoritative server publication',async()=>{const h=capturePost({audience:null,defaultAudience:null,photos:false});await h.post();assert.equal(h.calls.post.length,1);assert.equal(h.calls.stage[0].files.length,0);assert.equal(h.calls.stage[0].fields.options.audience,null);});

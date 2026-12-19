@@ -11,12 +11,8 @@ import {requestLocation} from '@/lib/location/capture';
 import type {Locale} from '@/i18n/locales';
 import {
   boundsQuery, clampAreaBounds, MAP_AREA_MAX_ZOOM, MAP_DEFAULT_CENTER, MAP_DEFAULT_ZOOM,
-  parseAreaMapResponse, viewportBounds, type AreaMapData, type AreaMeal, type MapBounds,
+  parseAreaMapResponse, type AreaMapData, type AreaMeal, type MapBounds,
 } from '@/lib/map/map';
-
-
-const VIEW_WIDTH = 640;
-const VIEW_HEIGHT = 440;
 
 type State = {data: AreaMapData | null; loading: boolean; failed: boolean};
 
@@ -29,7 +25,8 @@ export default function DiscoverMap({signedIn}: {signedIn: boolean}) {
   const desktop = useDesktop();
   const [center, setCenter] = useState<[number, number]>(MAP_DEFAULT_CENTER);
   const [zoom, setZoom] = useState(MAP_DEFAULT_ZOOM);
-  const [bounds, setBounds] = useState<MapBounds>(() => clampAreaBounds(viewportBounds(MAP_DEFAULT_CENTER, MAP_DEFAULT_ZOOM, VIEW_WIDTH, VIEW_HEIGHT)));
+  // No placeholder bounds: areas are fetched once the map reports its first real view.
+  const [bounds, setBounds] = useState<MapBounds | null>(null);
   const [state, setState] = useState<State>({data: null, loading: true, failed: false});
   const [reload, setReload] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -47,6 +44,7 @@ export default function DiscoverMap({signedIn}: {signedIn: boolean}) {
   }, []);
 
   useEffect(() => {
+    if (!bounds) return;
     let live = true;
     const controller = new AbortController();
     fetch(`/api/map/areas?bbox=${boundsQuery(bounds)}`, {cache: 'no-store', signal: controller.signal})
@@ -66,7 +64,7 @@ export default function DiscoverMap({signedIn}: {signedIn: boolean}) {
   const retry = () => { setTilesFailed(false); setState(previous => ({...previous, loading: true, failed: false})); setReload(value => value + 1); };
   const changeBounds = (raw: MapBounds) => {
     const next = clampAreaBounds(raw);
-    if (next.minLat === bounds.minLat && next.minLng === bounds.minLng && next.maxLat === bounds.maxLat && next.maxLng === bounds.maxLng) return;
+    if (bounds && next.minLat === bounds.minLat && next.minLng === bounds.minLng && next.maxLat === bounds.maxLat && next.maxLng === bounds.maxLng) return;
     setBounds(next);
     setState(previous => ({...previous, loading: true, failed: false}));
   };
@@ -113,7 +111,7 @@ export default function DiscoverMap({signedIn}: {signedIn: boolean}) {
       <h3 className="text-[17px] font-semibold">{t('noAreasYet')}</h3>
       <p className="text-detail text-muted">{t('noAreasBody')}</p>
     </div>}
-    {!failed && !(state.loading && !data) && data && <div className={desktop ? 'grid grid-cols-[minmax(0,1fr)_340px] gap-4' : ''}>
+    {!failed && <div className={desktop ? 'grid grid-cols-[minmax(0,1fr)_340px] gap-4' : ''}>
       <MealMap center={center} zoom={zoom} minZoom={MAP_DEFAULT_ZOOM} maxZoom={MAP_AREA_MAX_ZOOM}
         markers={markers} selectedId={selectedId} onMarker={setSelectedId}
         onBoundsChange={changeBounds} onTilesFailed={() => setTilesFailed(true)}/>

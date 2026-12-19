@@ -9,7 +9,7 @@ const fail = (status: number) => Response.json({message_code: 'unknownFailure'},
 export async function GET(_request: Request, {params}: {params: Promise<{id: string}>}) {
   const db = await createClient();
   const {data: {user}} = await db.auth.getUser();
-  if (!user) return fail(401);
+  if (!user || user.is_anonymous === true) return fail(401);
   const {id} = await params;
   if (!isUuid(id)) return fail(404);
   const post = await db.from('posts').select('id,show_on_map,visibility,status').eq('id', id).eq('user_id', user.id).is('deleted_at', null).maybeSingle();
@@ -38,6 +38,6 @@ async function createClientFor(request: Request) {
   if (request.headers.get('sec-fetch-site') === 'cross-site' || (origin && !authRedirectOrigin(origin))) return fail(403);
   const db = await createClient();
   const {data: {user}} = await db.auth.getUser();
-  if (!user) return fail(401);
+  if (!user || user.is_anonymous === true) return fail(401);
   return db;
 }
