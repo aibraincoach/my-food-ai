@@ -573,7 +573,7 @@
     "notificationsEnableFailed": "Notifications could not be enabled. You can try again.",
     "notificationsTitle": "Meal notifications",
     "notificationsQuestion": "Notify you when your meal is ready?",
-    "notificationsHint": "Notifications may show your meal photo or a question about it on this device.",
+    "notificationsHint": "Notifications show what you ate, with its calories and protein, on this device. They may appear on your lock screen.",
     "enablingNotifications": "Enabling…",
     "enableNotifications": "Enable notifications",
     "notNow": "Not now",
