@@ -21,10 +21,23 @@ function render(visible,open=true){
 }
 function entries(tree){return tree.props.children.flat(Infinity).filter(node=>node?.props?.['data-entry']);}
 function centre(node){const s=node.props.style;const match=s.transform?.match(/translate\(([-.\d]+)px,([-.\d]+)px\)/);return{x:s.left+s.width/2+Number(match?.[1]??0),y:s.top+s.height/2+Number(match?.[2]??0)};}
-test('all five menu targets are at their settled centres before the visual animation starts',()=>{
+test('all six menu targets are at their settled centres before the visual animation starts',()=>{
  const opening=entries(render(false)),settled=entries(render(true));
- assert.deepEqual(Array.from(opening,n=>n.props['data-entry']),['camera','text','drink','coffee','saved']);
+ assert.deepEqual(Array.from(opening,n=>n.props['data-entry']),['camera','text','drink','coffee','saved','meds']);
  for(let i=0;i<opening.length;i++)assert.deepEqual(centre(opening[i]),centre(settled[i]),opening[i].props['data-entry']);
+});
+test('the six choices sit 28 degrees apart and the Meds & vitamins label is right-aligned to its circle',()=>{
+ const tree=render(true),all=entries(tree),meds=all.find(node=>node.props['data-entry']==='meds');
+ assert.equal(all.length,6);
+ assert.equal(meds.props['aria-label'],'Meds & vitamins');
+ const xs=all.map(node=>Math.atan2(-(node.props.style.top+node.props.style.height/2-780),node.props.style.left+node.props.style.width/2-195)*180/Math.PI);
+ for(let i=1;i<xs.length;i++)assert.ok(Math.abs((xs[i-1]-xs[i])-28)<1e-6,`spacing ${i}`);
+ const walk=node=>Array.isArray(node)?node.flatMap(walk):node&&typeof node==='object'?[node,...walk(node.props?.children)]:[];
+ const labelOf=node=>walk(node.props.children).find(child=>child?.type==='span'&&child.props?.children===node.props['aria-label']&&!('data-entry-label-target' in child.props)&&child.props.style);
+ const label=labelOf(meds);
+ assert.equal(label.props.style.right,0);
+ const others=all.filter(node=>node.props['data-entry']!=='meds');
+ for(const node of others)assert.equal(labelOf(node).props.style.right,undefined,node.props['data-entry']);
 });
 test('closed menu remains inert and cannot receive pointers',()=>{
  const tree=render(false,false);assert.equal(tree.props.inert,true);assert.equal(tree.props['aria-hidden'],true);assert.equal(tree.props.style.pointerEvents,'none');

@@ -18,6 +18,7 @@ export default function MonthGrid({ month, summary, today, selected, onDay, onOp
   const locale=useLocale(),t=useTranslations("days");
   const desktop=useDesktop();
   const gap=gapSentence(nutritionGaps({missing:{calories:[...new Set(summary.days.flatMap(day=>day.missing??[]))]}},["calories"]),tn,locale);
+  const monthMeds=summary.days.reduce((sum,day)=>sum+(day.meds??0),0);
   const first = new Date(`${month}-01T12:00:00Z`);
   const count = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
   return <section aria-label={monthName(locale,month, true)} data-month={month} id={`month-${month}`} className="desktop:w-full" onKeyDown={event=>{
@@ -30,7 +31,7 @@ export default function MonthGrid({ month, summary, today, selected, onDay, onOp
 
   }}>
     <div className="flex items-baseline justify-between px-screen-x" style={{ paddingBottom: tokens.spacing.grid + tokens.spacing.grid / 2 }}>
-      <h2 className="text-month desktop:text-[22px]">{monthName(locale,month, true)}</h2><span className="text-meta text-muted tabular-nums">{t("postedCount",{count:summary.posted,amount:formatNumber(locale,summary.posted)})}</span>
+      <h2 className="text-month desktop:text-[22px]">{monthName(locale,month, true)}</h2><span className="flex flex-col items-end text-meta text-muted tabular-nums"><span>{t("postedCount",{count:summary.posted,amount:formatNumber(locale,summary.posted)})}</span>{monthMeds>0&&<span data-month-meds>{t("medsCount",{amount:formatNumber(locale,monthMeds,{useGrouping:false})})}</span>}</span>
     </div>
     {gap ? <details data-nutrition-disclosure className="px-screen-x text-meta text-muted"><summary className="cursor-pointer">{tn('knownValues')}</summary><p className="mt-2">{gap}</p></details> : null}
     <div style={{ paddingInline: tokens.spacing["tooltip-x"] }}>
@@ -47,7 +48,7 @@ export default function MonthGrid({ month, summary, today, selected, onDay, onOp
             className={`flex min-w-0 flex-col justify-between rounded-tile text-left desktop:!h-[100px] desktop:focus-visible:outline-2 desktop:focus-visible:outline-text ${day?"bg-card":""} ${date===selected?"desktop:bg-text desktop:text-white desktop:[&>span]:text-white":""} ${date > today ? "text-faint" : "text-text"}`}
             style={{ height: tokens.spacing.tap, padding: `${tokens.spacing.grid}px ${tokens.calendar.padding}px`, border: outlined ? `${tokens.calendar.border}px solid ${tokens.colors.text}` : `${tokens.calendar.border}px solid transparent` }}>
             <span className="text-label font-medium leading-none desktop:text-[13px]">{formatNumber(locale,index + 1)}</span>
-            <span className="text-cell-kcal text-muted tabular-nums desktop:text-[12px]">{day?.ready ? day.traceOnly?tn('trace'):`${formatEnergy(locale,day.kcal)}` : day?.intake ? t("drank") : ""}{day?.trace?.length&&!day.traceOnly?<span className="block whitespace-normal text-[8px] leading-tight">{tn('includesTraceAmounts')}</span>:null}</span>
+            <span className="flex w-full items-center justify-between gap-1"><span className="text-cell-kcal text-muted tabular-nums desktop:text-[12px]">{day?.ready ? day.traceOnly?tn('trace'):`${formatEnergy(locale,day.kcal)}` : day?.intake ? t("drank") : ""}{day?.trace?.length&&!day.traceOnly?<span className="block whitespace-normal text-[8px] leading-tight">{tn('includesTraceAmounts')}</span>:null}</span>{day?.meds?<span data-meds-mark aria-hidden="true" className="inline-block h-[5px] w-[11px] shrink-0 -rotate-45 rounded-full border border-current text-muted"/>:null}</span>
           </button>;
         })}
       </div>

@@ -11,6 +11,7 @@ function fixture({failPage=0,withMeal=true,rows=1001,intakeDate=date}={}) {
  const db=createClient('https://fixture.invalid','fixture',{global:{fetch:async input=>{
   const url=new URL(input instanceof Request?input.url:String(input));
   if(url.pathname.endsWith('/posts'))return Response.json(withMeal?[meal]:[]);
+  if(url.pathname.endsWith('/meds_vitamins'))return Response.json([]);
   assert.ok(url.pathname.endsWith('/intake_logs'));
   const offset=Number(url.searchParams.get('offset')??0);reads++;
   if(failing&&offset===failPage*1000)return Response.json({message:'fixture intake failure'},{status:503});

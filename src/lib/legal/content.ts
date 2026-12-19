@@ -5,7 +5,7 @@ import {APP_NAME} from '@/lib/brand';
 export type LegalLocale = 'en' | 'ja';
 export type LegalKind = 'privacy' | 'terms';
 type Section = {title: string; paragraphs: string[]; links?: {label:string;href:string}[]};
-type Document = {title: string; introduction: string; sections: Section[]};
+type Document = {title: string; introduction: string; updated: string; sections: Section[]};
 export const legalLocale = (value: string): LegalLocale => value === 'ja' ? 'ja' : 'en';
 export const LEGAL_CONTACT_EMAIL = 'privacy@noexcusesfoodapp.tech';
 export const legalLanguageNames = {en: 'English', ja: '日本語'} as const;
@@ -19,7 +19,7 @@ export const legalLabels = {
 export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = {
   en: {
     privacy: {
-      title: 'Privacy policy', introduction: `${APP_NAME} records meals and estimates their nutrition. This page describes the information used to provide that service and the controls available in the app.`,
+      title: 'Privacy policy', introduction: `${APP_NAME} records meals and estimates their nutrition. This page describes the information used to provide that service and the controls available in the app.`, updated: 'Last updated: 17 December 2026',
       sections: [
         {title: 'What we do with your data', paragraphs: [
           'We don’t sell your data or share it with advertisers. We don’t use third-party advertising or analytics trackers. A share-link cookie can associate your account with the person whose link you used when signing up or signing in.',
@@ -39,6 +39,7 @@ export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = 
         ]},
         {title: 'Information we use', paragraphs: [
           'Account information includes your email address, sign-in credentials, handle, optional display name, profile photo and language settings. Meal records include photos, captions, comments and corrections, foods, portions, nutrition estimates, leftovers, drinks, meal times and time zones. Saved meals and your feedback on estimates are also stored.',
+          'If you record a medicine, vitamin or other supplement under Meds & vitamins, the app stores the name, amount, unit and time you enter. These entries are not sent for meal analysis, have no audience setting and are never shown to other people in the app, in a share link or through the API. They are deleted when your account is deleted.',
           'If you use the microphone, audio is sent for transcription. The resulting text is used in the field where you spoke. If you allow location access, the app can store a meal’s latitude, longitude and location accuracy. Microphone and location access depend on your browser permission.',
           'Social information includes follows, follow requests, audiences and share-link settings. Push notifications use a device subscription endpoint and encryption keys. Error records can include failure codes, upload size and type, job details and model request and response text. A freeze report you choose to send includes recent screen and camera events, browser information, app build and camera permission state.',
           'Cookies and browser storage keep your sign-in session, language, time zone, local drafts and cached app content. The share-link attribution cookie lasts up to 30 days; an attribution attached to your account is stored separately as account information. Hosting and delivery services also receive connection information needed to handle your requests, such as your IP address and browser headers.',
@@ -58,6 +59,7 @@ export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = 
         ]},
         {title: 'Deleting meals and retaining records', paragraphs: [
           'To delete a meal, open its menu and choose Delete post. It leaves the normal feed and its share link stops working. Profile → Recently deleted lets you restore it for 30 days. After that period, a scheduled purge deletes the meal’s database record and queues removal of its photos and derived images. Background cleanup can finish later; this is not an instant erasure of every copy.',
+          'To delete a Meds & vitamins entry, open it and choose Delete entry. It is deleted at once and is not kept in Recently deleted.',
           'The database cleanup rules select model-call traces older than 30 days, ordinary finished jobs older than 14 days, failed jobs older than 60 days and scheduler-run details older than 7 days. Jobs needed to reproduce corrections, leftovers or an active meal can remain with that meal. Cleanup runs in bounded batches, so these ages are eligibility thresholds rather than guaranteed deletion deadlines.',
           'The app does not currently offer a whole-account deletion button. Deleting a meal is not the same as deleting your account. Separate diagnostic records, operational records, provider records and backups do not all follow the meal’s 30-day restore window; no fixed erasure deadline for all of them is promised here.',
         ]},
@@ -67,10 +69,10 @@ export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = 
       ],
     },
     terms: {
-      title: 'Terms of use', introduction: `These terms describe using ${APP_NAME} to record food, review nutrition estimates and share meals.`,
+      title: 'Terms of use', introduction: `These terms describe using ${APP_NAME} to record food, review nutrition estimates and share meals.`, updated: 'Last updated: 17 December 2026',
       sections: [
         {title: 'Using your account', paragraphs: ['Keep your sign-in details secure and use an account you are entitled to use. You are responsible for the content you submit and the audience or share link you choose. New accounts start with Everyone as their meal audience; existing accounts keep their setting. You can stop using the app at any time. Stopping use or signing out does not delete stored meals or the account.']},
-        {title: 'Nutrition estimates', paragraphs: ['Food identification, portions and nutrition numbers are estimates and can be incomplete or wrong. Review and correct the foods and amounts before relying on them. Missing information is not a measured zero.', 'The app does not provide medical advice, diagnosis or treatment. Do not use an estimate to make medication, allergy or other medical decisions. Consult a qualified health professional for medical or dietary needs.']},
+        {title: 'Nutrition estimates', paragraphs: ['Food identification, portions and nutrition numbers are estimates and can be incomplete or wrong. Review and correct the foods and amounts before relying on them. Missing information is not a measured zero.', 'The app does not provide medical advice, diagnosis or treatment. Do not use an estimate to make medication, allergy or other medical decisions. Consult a qualified health professional for medical or dietary needs.', 'Meds & vitamins entries record only what you type. The app does not check a name, dose or time, does not remind you and does not warn about interactions.']},
         {title: 'Content and sharing', paragraphs: ['Submit only content you have permission to use. Do not upload unlawful content, harass others, impersonate someone, expose private information without permission, or attempt to access another person’s account or private meals.', 'Do not interfere with the service, bypass access controls or abuse automated requests. Your photos and text are processed to provide the app’s recording, analysis and sharing features as described in the privacy policy. Share only what you intend others to see; recipients can keep their own copies.']},
         {title: 'Availability and account access', paragraphs: ['Features and providers can change, and processing or delivery can fail. The app may limit requests or restrict or terminate account access to protect the service and respond to misuse. These terms do not promise uninterrupted availability, a particular nutrition result, or that losing access automatically deletes stored data.']},
         {title: 'Deleting content', paragraphs: ['Use a meal’s menu to delete it. Recently deleted offers a 30-day restore period, followed by scheduled purge and photo cleanup. Account deletion, diagnostic records and backups have different handling; see the privacy policy.']},
@@ -79,7 +81,7 @@ export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = 
   },
   ja: {
     privacy: {
-      title: 'プライバシーポリシー', introduction: `${APP_NAME}は食事を記録し、栄養を推定するアプリです。このページでは、サービスに使用する情報とアプリ内の設定について説明します。`,
+      title: 'プライバシーポリシー', introduction: `${APP_NAME}は食事を記録し、栄養を推定するアプリです。このページでは、サービスに使用する情報とアプリ内の設定について説明します。`, updated: '最終更新：2026年12月17日',
       sections: [
         {title: 'データの取り扱いについて', paragraphs: [
           'データを販売したり、広告主と共有したりしません。第三者の広告・アクセス解析用トラッカーは使用していません。登録・ログイン時に、共有リンクのCookieから、そのリンクを共有した人をアカウントに関連付けることがあります。',
@@ -99,6 +101,7 @@ export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = 
         ]},
         {title: '使用する情報', paragraphs: [
           'アカウント情報には、メールアドレス、ログイン認証情報、ハンドル、任意の表示名、プロフィール写真、言語設定が含まれます。食事には、写真、説明文、コメントと修正、食品、分量、栄養の推定値、食べ残し、飲み物、食事の日時とタイムゾーンが記録されます。保存した食事や推定値への評価も保存されます。',
+          '「薬・サプリ」で薬、ビタミン、その他のサプリメントを記録すると、入力した名前、量、単位、時間を保存します。これらの記録は食事の分析には送信されず、公開範囲の設定はなく、アプリ内、共有リンク、APIのいずれでも他の人に表示されません。アカウントを削除すると、これらの記録も削除されます。',
           'マイクを使用すると、音声が文字起こしのために送信され、そのテキストが入力欄に使用されます。位置情報を許可した場合は、食事の緯度、経度、位置の精度を保存することがあります。マイクと位置情報の使用にはブラウザーの許可が必要です。',
           '交流に関する情報には、フォロー、フォローリクエスト、公開範囲、共有リンクの設定が含まれます。プッシュ通知には端末の購読先と暗号鍵を使用します。エラー記録には、エラーコード、アップロードのサイズと種類、処理の詳細、モデルへのリクエストと応答のテキストが含まれることがあります。送信を選んだフリーズ報告には、最近の画面とカメラの操作、ブラウザー情報、アプリのビルド、カメラの許可状態が含まれます。',
           'Cookieとブラウザーの保存領域は、ログイン状態、言語、タイムゾーン、下書き、キャッシュに使用します。共有リンク用Cookieの有効期間は最大30日です。アカウントに関連付けた共有元の記録は、Cookieとは別のアカウント情報として保存します。ホスティングや配信のサービスには、リクエストの処理に必要なIPアドレスやブラウザーのヘッダーなどの接続情報も送られます。',
@@ -118,6 +121,7 @@ export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = 
         ]},
         {title: '食事の削除と記録の保存', paragraphs: [
           '食事のメニューから「投稿を削除」を選ぶと、通常のフィードから消え、共有リンクも使えなくなります。プロフィールの「最近削除した投稿」から30日間は復元できます。その後、定期処理で食事のデータを削除し、写真や派生画像の削除を順次実行します。バックグラウンドでの処理には時間がかかることがあり、すべてのコピーが即時に消えるわけではありません。',
+          '「薬・サプリ」の記録を削除するには、記録を開いて「記録を削除」を選びます。記録はすぐに削除され、「最近削除した投稿」には保存されません。',
           'データベースの削除規則では、モデル呼び出しの記録は30日、通常の完了した処理は14日、失敗した処理は60日、定期処理の実行詳細は7日を過ぎると削除対象になります。修正、食べ残し、実行中の食事に必要な処理の情報は、その食事とともに残ることがあります。少量ずつ削除するため、この日数は削除対象になる時期であり、削除完了の期限ではありません。',
           '現在、アプリ内にはアカウント全体を削除するボタンはありません。食事の削除はアカウントの削除とは異なります。診断情報、運用記録、提供者が保持する記録、バックアップのすべてが食事と同じ30日の復元期間に従うわけではなく、すべての消去に共通する期限は保証していません。',
         ]},
@@ -125,10 +129,10 @@ export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = 
       ],
     },
     terms: {
-      title: '利用規約', introduction: `この規約は、${APP_NAME}で食事を記録し、栄養の推定値を確認し、食事を共有する際の利用について説明します。`,
+      title: '利用規約', introduction: `この規約は、${APP_NAME}で食事を記録し、栄養の推定値を確認し、食事を共有する際の利用について説明します。`, updated: '最終更新：2026年12月17日',
       sections: [
         {title: 'アカウントの利用', paragraphs: ['ご自身が利用する権限を持つアカウントを使用し、ログイン情報を安全に管理してください。投稿する内容と選択する公開範囲、共有リンクは、ご自身で確認してください。新しいアカウントの食事の初期公開範囲は「全員」です。既存のアカウントの設定は変わりません。利用はいつでも中止できますが、利用の中止やログアウトだけでは、食事やアカウントは削除されません。']},
-        {title: '栄養の推定値', paragraphs: ['食品の識別、分量、栄養の数値は推定であり、不完全または誤っていることがあります。利用する前に食品や分量を確認し、必要に応じて修正してください。情報がないことは、測定値がゼロであることを意味しません。', '本アプリは医療上の助言、診断、治療を提供しません。薬の使用、アレルギーなどの医療上の判断に推定値を使用しないでください。医療や食事に関する必要事項は、適切な資格を持つ専門家に相談してください。']},
+        {title: '栄養の推定値', paragraphs: ['食品の識別、分量、栄養の数値は推定であり、不完全または誤っていることがあります。利用する前に食品や分量を確認し、必要に応じて修正してください。情報がないことは、測定値がゼロであることを意味しません。', '本アプリは医療上の助言、診断、治療を提供しません。薬の使用、アレルギーなどの医療上の判断に推定値を使用しないでください。医療や食事に関する必要事項は、適切な資格を持つ専門家に相談してください。', '「薬・サプリ」の記録は、入力された内容をそのまま保存するものです。本アプリは名前、用量、時間を確認せず、通知や飲み合わせの警告も行いません。']},
         {title: '投稿と共有', paragraphs: ['使用する権限のある内容だけを投稿してください。違法な内容の投稿、嫌がらせ、なりすまし、許可のない個人情報の公開、他の人のアカウントや非公開の食事への不正アクセスは禁止します。', 'サービスの妨害、アクセス制御の回避、自動リクエストの濫用をしないでください。写真やテキストは、プライバシーポリシーに説明する記録、分析、共有の機能に使用します。他の人に見せたい内容だけを共有してください。受け取った人がコピーを保持することがあります。']},
         {title: 'サービスとアカウントへのアクセス', paragraphs: ['機能や提供者は変わることがあり、処理や配信が失敗することもあります。サービスの保護や不正利用への対応のため、リクエストを制限したり、アカウントへのアクセスを制限または停止したりすることがあります。継続的な利用可能性、特定の栄養結果、アクセスを失った際の自動的なデータ削除を保証するものではありません。']},
         {title: '内容の削除', paragraphs: ['食事のメニューから削除できます。30日間の復元期間の後、定期処理によるデータ削除と写真の削除が行われます。アカウントの削除、診断記録、バックアップの扱いは異なります。プライバシーポリシーを確認してください。']},

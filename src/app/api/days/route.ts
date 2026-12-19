@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     if (date !== null) {
       if (!validDate(date) || date > dateInZone(new Date(), zone)) return NextResponse.json({ message_code: "route_2ae3494d1554" }, { status: 400 });
       const days = await getDays(db, user.id, zone, date, date);
-      return NextResponse.json({ day: days[0] ?? { date, posts: [], totals: sumNutrition([]), intake: emptyIntake(), pending: 0 } }, { headers });
+      return NextResponse.json({ day: days[0] ?? { date, posts: [], totals: sumNutrition([]), intake: emptyIntake(), pending: 0, entries: [] } }, { headers });
     }
     const month = params.get("month") ?? undefined;
     if (!validMonth(month)) return NextResponse.json({ message_code: "route_fe962c38e95b" }, { status: 400 });

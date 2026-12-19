@@ -6,10 +6,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { groupIntakeByDay, emptyIntake, type IntakeTotals } from "@/lib/intake/intake";
 import { viewerPhotoUrl } from "@/lib/posts/feed-photo-url";
 import { CURRENT_ITEM_COLUMNS, CURRENT_NUTRITION_BASE_COLUMNS, mapCurrentItems, requireStoredNutrition, nutritionNumber, hasNutrientTrace, sumNutrition, type CurrentItem, type MealTotals, type NutritionRow } from "@/lib/nutrition/totals";
+import { readMedEntries, readMonthMedCounts } from "@/lib/meds/store";
+import type { MedEntry } from "@/lib/meds/meds";
 
 export interface DayPost { id: string; caption: string; eatenAt: string; photoUrl: string | null; items: CurrentItem[]; totals: MealTotals }
 // pending: meals of that day still being analysed or waiting for a reply; they are listed nowhere yet and are counted apart.
-export interface LoggedDay { date: string; posts: DayPost[]; totals: MealTotals; intake: IntakeTotals | null; pending: number }
+export interface LoggedDay { date: string; posts: DayPost[]; totals: MealTotals; intake: IntakeTotals | null; pending: number; entries?: MedEntry[] }
 export function validZone(zone?: string | null): string {
   try { if (zone) { zone = decodeURIComponent(zone); new Intl.DateTimeFormat("en", { timeZone: zone }); return zone; } } catch {}
   return "UTC";
@@ -110,6 +112,17 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
       }
     }
   }
+  // Meds & vitamins entries belong to the same local day as meals, in the
+  // person's time zone. They never change kcal, meal counts or pending counts.
+  {
+    const meds = await readMedEntries(supabase, userId, from, through, zone);
+    for (const [date, entries] of meds) {
+      const day = groups.get(date);
+      if (day) day.entries = entries;
+      else groups.set(date, { date, posts: [], totals: sumNutrition([]), intake: emptyIntake(), pending: 0, entries });
+    }
+    for (const day of groups.values()) day.entries ??= [];
+  }
   return [...groups.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -209,7 +222,7 @@ export async function getDayTotals(db: SupabaseClient, userId: string, zone: str
   return [...groups.values()].map(group => dayTotalFromMeals(group.day, group.meals));
 }
 
-export interface MonthDay { intake?: boolean; day: string; kcal: number | null; posts: number; pending: number; ready: boolean; missing?:string[]; known?:number;trace?:string[];traceOnly?:true }
+export interface MonthDay { intake?: boolean; meds?: number; day: string; kcal: number | null; posts: number; pending: number; ready: boolean; missing?:string[]; known?:number;trace?:string[];traceOnly?:true }
 export interface MonthSummary { days: MonthDay[]; posted: number }
 export class MonthIntakeError extends CaptureFailureError {
   constructor(readonly month: string, readonly summary: MonthSummary) {
@@ -261,7 +274,8 @@ export async function getMonthSummary(supabase: SupabaseClient, userId: string, 
     }
     if ((data?.length ?? 0) < 100) break;
   }
-  const summary = (): MonthSummary => ({ days: [...groups.values()].map(day => ({ ...day, missing:[...new Set(day.missing??[])], kcal: day.ready && !((day.known??0)===0&&day.missing?.length) ? day.kcal : null })).sort((a, b) => a.day.localeCompare(b.day)), posted: groups.size });
+  let posted: number | null = null;
+  const summary = (): MonthSummary => ({ days: [...groups.values()].map(day => ({ ...day, missing:[...new Set(day.missing??[])], kcal: day.ready && !((day.known??0)===0&&day.missing?.length) ? day.kcal : null })).sort((a, b) => a.day.localeCompare(b.day)), posted: posted ?? groups.size });
   const intakeDates = new Set<string>();
   for (let offset = 0; ; offset += 1000) {
     const { data, error } = await supabase.from("intake_logs").select("logged_at,post_id")
@@ -277,6 +291,15 @@ export async function getMonthSummary(supabase: SupabaseClient, userId: string, 
     if ((data?.length ?? 0) < 1000) break;
   }
   for (const date of intakeDates) groups.set(date, {day: date, kcal: null, posts: 0, pending: 0, ready: false, missing: [], known: 0, intake: true});
+  // Meds & vitamins marks and counts are separate from meal/drink days: a
+  // day with only entries appears for its mark but does not change `posted`.
+  posted = groups.size;
+  const medCounts = await readMonthMedCounts(supabase, userId, zone, month);
+  for (const [date, count] of medCounts) {
+    const day = groups.get(date);
+    if (day) day.meds = count;
+    else groups.set(date, {day: date, kcal: null, posts: 0, pending: 0, ready: false, missing: [], known: 0, meds: count});
+  }
   return summary();
 }
 

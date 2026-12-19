@@ -91,7 +91,8 @@
     "text": "テキスト",
     "drink": "飲み物",
     "coffee": "コーヒー",
-    "saved": "保存済み"
+    "saved": "保存済み",
+    "meds": "薬・サプリ"
   },
   "errors": {
     "frontPage": "ホーム",
@@ -969,7 +970,7 @@
     "drank": "飲んだ",
     "mealsOnDate": "{date}の食事",
     "closeDay": "日を閉じる",
-    "cellSummary": "{date}{hasDay, select, yes {、{count}{count, plural, one {件の食事} other {件の食事}}{hasPending, select, yes {、{unfinished}件が未完了} other {}}{hasIntake, select, yes {、飲んだ} other {}}{ready, select, yes {、{kcal} kcal{hasGap, select, yes {、{gap}} other {}}} other {}}} other {}}",
+    "cellSummary": "{date}{hasDay, select, yes {、{count}{count, plural, one {件の食事} other {件の食事}}{hasPending, select, yes {、{unfinished}件が未完了} other {}}{hasIntake, select, yes {、飲んだ} other {}}{hasMeds, select, yes {、薬・サプリ} other {}}{ready, select, yes {、{kcal} kcal{hasGap, select, yes {、{gap}} other {}}} other {}}} other {}}",
     "firstOfMonth": "{month}1日",
     "loadingMonth": "月を読み込み中…",
     "openDayDesktop": "この日を開く",
@@ -998,7 +999,9 @@
     "postDetail": "投稿の詳細",
     "closePostDetail": "投稿の詳細を閉じる",
     "previousPost": "前の投稿",
-    "nextPost": "次の投稿"
+    "nextPost": "次の投稿",
+    "medsCount": "薬・サプリ：{amount}件",
+    "medsAdd": "薬・サプリを追加"
   },
   "discover": {
     "title": "見つける",
@@ -1560,7 +1563,12 @@
     "lastFoodPhotoRemovalRefused": "食事の写真を少なくとも1枚残してください。",
     "agentReadOnly": "このキーは読み取り専用です。",
     "agentAddressReadOnly": "アドレスには読み取り専用キーのみ使用できます。",
-    "agentModeInvalid": "読み取り専用または読み書きを選んでください。"
+    "agentModeInvalid": "読み取り専用または読み書きを選んでください。",
+    "medsEntryInvalid": "名前、0より大きい量、正しい単位と時間を入力してください。",
+    "medsEntrySaveFailed": "保存できませんでした。入力内容は残っています。",
+    "medsEntryDeleteFailed": "記録を削除できませんでした。",
+    "medsEntryNotFound": "記録が見つかりませんでした。",
+    "medsRecentFailed": "最近の名前を読み込めませんでした。"
   },
   "nutrition": {
     "summaryMeal": "摂取：{hasCount, select, yes {{count} · } other {}}{calories} kcal{hasDrink, select, yes { · 飲んだ量 {ml} ml{hasCaffeine, select, yes { · カフェイン {caffeine} mg} other {}}} other {}} · たんぱく質 {protein} g · 炭水化物 {carbs} g · 脂質 {fat} g{hasWater, select, yes { · 水分 {water} ml} other {}}{hasGap, select, yes { · {gap}} other {}}{hasLeftovers, select, yes { · 食べ残し：{leftovers} g} other {}}",
@@ -1852,5 +1860,41 @@
     "privateMeal": "この食事はあなただけに表示されるため、他の人の閲覧はありません。",
     "viewDefinition": "食事が人に表示されるたびに1回と数えます。",
     "linkDefinition": "共有リンクからこの食事が開かれるたびに1回と数えます。"
+  },
+  "meds": {
+    "titleNew": "飲んだ・使ったものを記録",
+    "titleEdit": "記録を編集",
+    "nameLabel": "名前",
+    "namePlaceholder": "例：ビタミンD",
+    "recent": "最近",
+    "amountLabel": "量",
+    "unitLabel": "単位",
+    "unitMg": "mg",
+    "unitMcg": "mcg",
+    "unitG": "g",
+    "unitIU": "IU",
+    "unitMl": "mL",
+    "unitTablet": "錠",
+    "unitCapsule": "カプセル",
+    "unitDose": "1回分",
+    "timeLabel": "時間",
+    "now": "今",
+    "privacyLine": "自分だけが見られます。投稿、「見つける」、共有リンクには表示されません。",
+    "noCaloriesLine": "カロリーはありません。食事の合計は変わりません。",
+    "save": "保存",
+    "saving": "保存中…",
+    "deleteEntry": "記録を削除",
+    "deleting": "削除中…",
+    "saveFailed": "保存できませんでした。入力内容は残っています。",
+    "tryAgain": "もう一度試す",
+    "deleteFailed": "記録を削除できませんでした。",
+    "deleted": "記録を削除しました",
+    "undoFailed": "記録を元に戻せませんでした。",
+    "dismiss": "閉じる",
+    "sectionTitle": "薬・サプリ",
+    "empty": "まだ記録がありません。サプリ、薬、注射を追加できます。",
+    "add": "追加",
+    "editLabel": "{name}を編集",
+    "timeInvalid": "時間は現在から1時間より先にできません。"
   }
 }

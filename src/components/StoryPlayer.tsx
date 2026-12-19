@@ -13,6 +13,7 @@ import { tokens } from "@/lib/theme/tokens";
 import { dateInZone, shiftDay, type DayPost, type LoggedDay } from "@/lib/posts/days";
 import { ResultsCard } from "@/components/ResultsCard";
 import { Icon } from "@/components/ui/Icon";
+import MedEntries from "@/components/MedEntries";
 import { usePhotoRetry } from "@/lib/media/photo-retry";
 
 // #1848: one meal photo with the shared retry (1 s, 3 s, 8 s at the same
@@ -40,7 +41,7 @@ export function dayPostName(post:Pick<DayPost,'items'|'caption'>,emptyLabel:stri
 
 export default function StoryPlayer({ day, zone, onClose, onDay, cell }: { day: LoggedDay; zone: string; onClose: () => void; onDay: (date: string) => void; cell: () => DOMRect | undefined }) {
  const tn=useTranslations('nutrition'),tc=useTranslations('card');
-  useEffect(()=>{const refresh=()=>onDay(day.date);window.addEventListener('post-deleted',refresh);return()=>window.removeEventListener('post-deleted',refresh);},[day.date,onDay]);
+  useEffect(()=>{const refresh=()=>onDay(day.date);window.addEventListener('post-deleted',refresh);window.addEventListener('meds-changed',refresh);return()=>{window.removeEventListener('post-deleted',refresh);window.removeEventListener('meds-changed',refresh);};},[day.date,onDay]);
   const clockZone=useDeviceTimeZone();
   const locale=useLocale(),t=useTranslations("days");
   const width = useSyncExternalStore(subscribeWidth, readWidth, serverWidth);
@@ -98,7 +99,7 @@ export default function StoryPlayer({ day, zone, onClose, onDay, cell }: { day: 
     else if (gestureMode.current === "dismiss" && dy > 120) { gesture.current = true; void close(); }
     else if (Math.abs(dy) > 10 || Math.abs(dx) > 10) { gesture.current = true; setDrag(0); }
   };
-  return <dialog ref={dialog} aria-label={t("mealsOnDate",{date:title})} onCancel={event => { event.preventDefault(); void close(); }}
+  return <dialog ref={dialog} role="dialog" aria-modal="true" aria-label={t("mealsOnDate",{date:title})} onCancel={event => { event.preventDefault(); void close(); }}
     className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-transparent p-0 text-surface backdrop:bg-transparent">
     <div className="absolute inset-0 bg-text" style={{ opacity: 0.32 * (1 - Math.min(drag / 300, 1)) }} />
     <div ref={story} className="relative mx-auto flex h-dvh w-full max-w-phone flex-col overflow-hidden bg-text pt-safe pb-safe"
@@ -149,7 +150,7 @@ export default function StoryPlayer({ day, zone, onClose, onDay, cell }: { day: 
           </div>
           <div className="px-screen-x"><p className="text-body">{post.caption}</p><p className="mt-1 text-meta text-faint">{time(post.eatenAt)}</p></div>
         </div> : <div className="mt-auto flex shrink-0 flex-col gap-7 px-screen-x">
-          <div><p className="mb-3 text-detail text-faint">{t("consumedOn",{weekday})}</p><p className="flex items-baseline gap-2"><span className="text-display-day tabular-nums">{formatTotalEnergy(day.totals,tn,locale)}</span><span className="text-month font-normal text-faint">kcal</span></p>{hasMixedTrace(day.totals)?<p className="text-meta text-faint">{tn('includesTraceAmounts')}</p>:null}<p className="mt-2 text-meta text-faint">{t("mealCount",{count:day.posts.length,pending:day.pending?"yes":"no",unfinished:formatNumber(locale,day.pending,{useGrouping:false})})}</p></div>
+          <div><p className="mb-3 text-detail text-faint">{t("consumedOn",{weekday})}</p><p className="flex items-baseline gap-2"><span className="text-display-day tabular-nums">{formatTotalEnergy(day.totals,tn,locale)}</span><span className="text-month font-normal text-faint">kcal</span></p>{hasMixedTrace(day.totals)?<p className="text-meta text-faint">{tn('includesTraceAmounts')}</p>:null}<p className="mt-2 text-meta text-faint">{t("mealCount",{count:day.posts.length,pending:day.pending?"yes":"no",unfinished:formatNumber(locale,day.pending,{useGrouping:false})})}</p>{(day.entries?.length??0)>0&&<p className="mt-1 text-meta text-faint" data-meds-count>{t("medsCount",{amount:formatNumber(locale,day.entries!.length,{useGrouping:false})})}</p>}</div>
           <div className="grid grid-cols-3 pt-4" style={{ borderTop: `${tokens.border.hairline}px solid ${tokens.colors.surface}`, borderTopColor: `color-mix(in srgb, ${tokens.colors.surface} 14%, transparent)` }}>
             {([[day.totals.protein_g, "protein"], [day.totals.carbs_g, "carbs"], [day.totals.fat_g, "fat"]] as const).map(([value, word]) => <div key={word}><p className="text-day-macro tabular-nums">{day.totals.traceOnly?.includes(`${word}_g`)?tn('trace'):`${formatNutrient(locale,value)} g`}</p><p className="text-meta text-faint">{t(word)}</p></div>)}
           </div>
@@ -163,6 +164,7 @@ export default function StoryPlayer({ day, zone, onClose, onDay, cell }: { day: 
             </div>
             <p className="mt-1 flex justify-between gap-1 text-label text-faint tabular-nums"><span>{time(entry.eatenAt)}</span><span>{formatTotalEnergy(entry.totals,tn,locale)} kcal{hasMixedTrace(entry.totals)?<span className="block text-label">{tn('includesTraceAmounts')}</span>:null}</span></p>
           </Link>)}</div>
+          <MedEntries entries={day.entries??[]} zone={zone} tone="dark"/>
         </div>}
         <nav className="flex items-center justify-between px-screen-x text-meta text-muted" aria-label={t("adjacentDays")}>
           <button type="button" className="min-h-tap" onClick={() => adjacent(previous)}>‹ {previousLabel}</button><span>{t("swipeDownClose")}</span><button type="button" disabled={next > today} className="min-h-tap disabled:text-faint" onClick={() => adjacent(next)}>{nextLabel} ›</button>

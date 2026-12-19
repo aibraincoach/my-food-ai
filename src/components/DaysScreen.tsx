@@ -30,6 +30,6 @@ export default async function DaysScreen({ tz, date }: { tz?: string; date?: str
       initialMonthErrors.push(month);
     }
   }));
-  const initialDay = date ? (await getDays(supabase, user.id, zone, date, date))[0] ?? { date, posts: [], totals: sumNutrition([]), intake: emptyIntake(), pending: 0 } : undefined;
+  const initialDay = date ? (await getDays(supabase, user.id, zone, date, date))[0] ?? { date, posts: [], totals: sumNutrition([]), intake: emptyIntake(), pending: 0, entries: [] } : undefined;
   return <><LocalTimeZone zone={zone} explicit={Boolean(tz)} /><DaysView key={zone} initialMonths={initialMonths} initialMonthErrors={initialMonthErrors} earliest={earliest} today={today} zone={zone} initialDay={initialDay} /></>;
 }

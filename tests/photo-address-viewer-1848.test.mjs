@@ -69,6 +69,7 @@ test('Days: the poster reads their own Everyone meal photo at the owner address'
   const url=new URL(input instanceof Request?input.url:String(input)),path=url.pathname;
   if(path==='/rest/v1/posts')return Response.json([{id:postId,caption:'Meal',status:'ready',visibility:'everyone',eaten_at:'2026-12-17T08:00:00Z',post_media:[{id:mediaId,position:0,storage_path:`${owner}/${postId}/0.jpg`,photo_secret:secret}],current_post_items:[]}]);
   if(path==='/rest/v1/intake_logs')return Response.json([]);
+  if(path==='/rest/v1/meds_vitamins')return Response.json([]);
   throw Error('Unexpected read '+path);
  }}});
  const days=await getDays(db,owner,'UTC','2026-12-17','2026-12-17');

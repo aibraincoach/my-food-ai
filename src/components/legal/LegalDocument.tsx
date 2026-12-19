@@ -19,6 +19,7 @@ export default async function LegalDocument({kind, searchParams}: {kind: LegalKi
     <article className="break-words">
       <h1 className="text-title">{document.title}</h1>
       <p className="mt-4 text-body">{document.introduction}</p>
+      <p className="mt-2 text-detail text-muted" data-legal-updated>{document.updated}</p>
       {document.sections.map(section => <section key={section.title} className="mt-8">
         <h2 className="text-sheet-title">{section.title}</h2>
         {section.paragraphs.map(paragraph => <p key={paragraph} className="mt-3 text-body">{paragraph}</p>)}
