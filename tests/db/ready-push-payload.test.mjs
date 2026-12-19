@@ -45,7 +45,9 @@ test('real ready meals push what was detected and its numbers, in the author loc
     ];
     for (const c of cases) {
       responses['spark-identify.json'] = answer(c.name);
-      sql(`insert into posts(id,user_id,caption,eaten_at,status,author_locale)values('${c.id}','${owner}','${c.caption}','2026-12-02T12:08Z','processing','${c.locale}');insert into jobs(post_id,kind,status,payload)values('${c.id}','analyze','running','{}');`);
+      if (c.locale === 'ja') sql(`set local role service_role; select set_config('mfa.author_locale','ja',true);`);
+      sql(`insert into posts(id,user_id,caption,eaten_at,status)values('${c.id}','${owner}','${c.caption}','2026-12-02T12:08Z','processing');insert into jobs(post_id,kind,status,payload)values('${c.id}','analyze','running','{}');`);
+      if (c.locale === 'ja') sql(`reset role;`);
       const job = sql(`select id from jobs where post_id='${c.id}'and kind='analyze'and status='running'order by created_at limit 1;`);
       const named = await analyzePost(admin, c.id, '', job);
       const before = pushed.length;
