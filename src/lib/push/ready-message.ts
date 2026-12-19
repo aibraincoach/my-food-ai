@@ -41,11 +41,15 @@ export function buildReadyMessage({locale, items, totals, caption}: ReadyMessage
   title = truncate(title, READY_TITLE_MAX);
 
   const traceOnly = totals.traceOnly ?? [];
-  const calories = traceOnly.includes('calories') ? t('traceCalories')
-    : totals.calories != null && !(totals.missing?.calories?.length) ? t('calories', {value: formatEnergy(locale, totals.calories)})
+  // A missing food outranks a trace-only item: a partly unknown sum must say
+  // unavailable, never "trace" (sumNutrition can set both for a mixed meal).
+  const calories = (totals.missing?.calories?.length ?? 0) > 0 ? t('caloriesUnavailable')
+    : traceOnly.includes('calories') ? t('traceCalories')
+    : totals.calories != null ? t('calories', {value: formatEnergy(locale, totals.calories)})
     : t('caloriesUnavailable');
-  const protein = traceOnly.includes('protein_g') ? t('traceProtein')
-    : totals.protein_g != null && !(totals.missing?.protein_g?.length) ? t('protein', {value: formatNutrient(locale, totals.protein_g)})
+  const protein = (totals.missing?.protein_g?.length ?? 0) > 0 ? t('proteinUnavailable')
+    : traceOnly.includes('protein_g') ? t('traceProtein')
+    : totals.protein_g != null ? t('protein', {value: formatNutrient(locale, totals.protein_g)})
     : t('proteinUnavailable');
   const body = truncate(`${calories}${t('separator')}${protein}`, READY_BODY_MAX);
   return {title, body};

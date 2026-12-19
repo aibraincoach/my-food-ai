@@ -55,6 +55,15 @@ test('buildReadyMessage: missing, partial and trace-only numbers say unavailable
   }
 });
 
+test('buildReadyMessage: a missing food outranks a trace-only item (mixed meal says unavailable)', () => {
+  const mixed = { calories: 0, protein_g: 0, traceOnly: ['calories', 'protein_g'], missing: { calories: ['Other'], protein_g: ['Other'] } };
+  assert.equal(buildReadyMessage({ locale: 'en', items: [item('Rice'), item('Other')], totals: mixed }).body, 'Calories unavailable · Protein unavailable');
+  const half = { calories: 0, protein_g: null, traceOnly: ['calories', 'protein_g'], missing: { calories: ['Other'] } };
+  assert.equal(buildReadyMessage({ locale: 'en', items: [item('Rice'), item('Other')], totals: half }).body, 'Calories unavailable · trace protein');
+  const jaMixed = buildReadyMessage({ locale: 'ja', items: [item('ご飯'), item('Other')], totals: mixed });
+  assert.equal(jaMixed.body, 'カロリーは不明 · たんぱく質は不明');
+});
+
 function fakeAdmin({ post, items = [], failItems = false, touched = [] }) {
   const subscription = { id: 's', endpoint: 'https://fcm.googleapis.com/fixture', keys: { p256dh: 'A'.repeat(87), auth: 'A'.repeat(22) } };
   const thenable = value => { const q = { select() { return q; }, eq() { return q; }, order() { return q; }, limit() { return q; }, in() { return q; }, maybeSingle() { return q; }, then(resolve) { return Promise.resolve(value).then(resolve); } }; return q; };
