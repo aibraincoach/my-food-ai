@@ -80,7 +80,7 @@ begin
  if n<>before_count+14 then raise exception 'Expected one audit row per tool call, got %',n-before_count;end if;
  if exists(select 1 from public.admin_content_audit where actor_kind='agent'and(agent_token_id is distinct from token or actor_id is distinct from adm or tool is null or action<>'view'))then raise exception 'Agent audit columns wrong';end if;
  if(select count(*)from public.admin_content_audit where actor_kind='agent'and tool='overview'and surface='overview')<>1 then raise exception 'Overview audit wrong';end if;
- if(select count(*)from public.admin_content_audit where actor_kind='agent'and tool='get_meal'and target_id is distinct from person)<>1 then raise exception 'get_meal audit target wrong: %', (select jsonb_agg(jsonb_build_object('tool',a.tool,'kind',a.actor_kind,'target',a.target_id,'surface',a.surface,'action',a.action)) from public.admin_content_audit a where a.tool='get_meal' or a.surface='meal');end if;
+ if(select count(*)from public.admin_content_audit where actor_kind='agent'and tool='get_meal'and target_id is not distinct from person)<>1 then raise exception 'get_meal audit target wrong: %', (select jsonb_agg(jsonb_build_object('tool',a.tool,'kind',a.actor_kind,'target',a.target_id,'surface',a.surface,'action',a.action)) from public.admin_content_audit a where a.tool='get_meal' or a.surface='meal');end if;
  execute 'set local role service_role';
  data:=public.admin_console_audit(adm,'',1);
  if not exists(select 1 from jsonb_array_elements(data->'entries')e where e->>'actor_kind'='agent'and e->>'tool'='overview'and e->>'token_name'='Owner agent')then raise exception 'Audit page missing agent read';end if;
