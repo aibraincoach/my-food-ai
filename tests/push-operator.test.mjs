@@ -18,7 +18,7 @@ test('an operator job never notifies, and an ordinary job still does', async () 
   let post,job;const jobReads=[];
   const admin={from(table){
     let id;
-    const data=()=>table==='posts'?post:table==='jobs'?(jobReads.push(id),job):[{id:'subscription',endpoint:'https://fcm.googleapis.com/fixture',keys:{p256dh:'A'.repeat(87),auth:'A'.repeat(22)}}];
+    const data=()=>table==='posts'?post:table==='jobs'?(jobReads.push(id),job):table==='current_post_items'?[]:table==='item_nutrition'?[]:[{id:'subscription',endpoint:'https://fcm.googleapis.com/fixture',keys:{p256dh:'A'.repeat(87),auth:'A'.repeat(22)}}];
     const q={select(){return q;},eq(column,value){if(column==='id')id=value;return q;},maybeSingle(){return q;},then(resolve){return Promise.resolve({data:data(),error:null}).then(resolve);}};
     return q;
   }};
@@ -34,7 +34,8 @@ test('an operator job never notifies, and an ordinary job still does', async () 
     assert.equal(delivered.length,0,'an operator job asks no question by notification either');
     post={user_id:'owner',status:'ready',active_job_id:'job-plain'};job={payload:{post_ownership:true}};
     await sendPostPush(admin,'meal');
-    assert.deepEqual(delivered.map(d=>d.title),['Your meal is ready'],'an ordinary job still notifies');
+    assert.deepEqual(delivered.map(d=>d.title),['Your meal'],'an ordinary job still notifies with the meal-content title (no items/caption in this fixture)');
+    assert.deepEqual(delivered.map(d=>d.body),['Calories unavailable · Protein unavailable'],'missing numbers say unavailable');
     post={user_id:'owner',status:'ready',active_job_id:null};
     await sendPostPush(admin,'meal');
     post={user_id:'owner',status:'ready',active_job_id:'job-gone'};job=null;

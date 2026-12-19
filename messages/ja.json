@@ -1938,5 +1938,17 @@
     "close": "閉じる",
     "openMeal": "食事を開く",
     "attributionProtomaps": "Protomaps"
+  },
+  "push": {
+    "fallbackTitle": "食事",
+    "titleJoin": "、",
+    "more": "他{count}件",
+    "separator": " · ",
+    "calories": "{value} kcal",
+    "protein": "たんぱく質 {value} g",
+    "traceCalories": "微量 kcal",
+    "traceProtein": "たんぱく質 微量",
+    "caloriesUnavailable": "カロリーは不明",
+    "proteinUnavailable": "たんぱく質は不明"
   }
 }
