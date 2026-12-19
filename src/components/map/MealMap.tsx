@@ -133,11 +133,17 @@ export default function MealMap({
         // while it was loading (for example the viewer's location fix on
         // Discover) must be the view the map opens at, not the mount-time one.
         const current = propsRef.current;
-        const layersFor = (source: 'world' | 'detail') => basemaps.layers(source, basemaps.LIGHT, {lang: LANG}).map(layer => ({
-          ...layer,
-          id: `${source}-${layer.id}`,
-          ...(source === 'detail' ? {minzoom: Math.max(Number((layer as {minzoom?: number}).minzoom ?? 0), DETAIL_MIN_ZOOM)} : {}),
-        }));
+        // The world file (z0-6) is the fallback anywhere the detail file has no
+        // tile: its layers are overzoomed. The detail set drops its opaque
+        // background layer (minzoom 7) so it cannot paint over the world
+        // basemap where detail tiles are absent (#1261).
+        const layersFor = (source: 'world' | 'detail') => basemaps.layers(source, basemaps.LIGHT, {lang: LANG})
+          .filter(layer => !(source === 'detail' && layer.type === 'background'))
+          .map(layer => ({
+            ...layer,
+            id: `${source}-${layer.id}`,
+            ...(source === 'detail' ? {minzoom: Math.max(Number((layer as {minzoom?: number}).minzoom ?? 0), DETAIL_MIN_ZOOM)} : {}),
+          }));
         const origin = window.location.origin;
         const style = {
           version: 8,

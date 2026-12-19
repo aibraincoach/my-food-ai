@@ -211,6 +211,8 @@ test('no map source references an outside map host or offers Save this place', (
   assert.ok(!/moduleScript\.textContent/.test(mealMapSource), 'no inline module script (CSP-safe loader file)');
   assert.match(mealMapSource, /moduleScript\.src = '\/map\/vendor\/load\.mjs'/);
   assert.match(mealMapSource, /setLimitHit\(map\.getZoom\(\) >= propsRef\.current\.maxZoom - 0\.001\)/, 'the zoom-limit banner clears when zoom drops below the cap');
+  assert.match(mealMapSource, /filter\(layer => !\(source === 'detail' && layer\.type === 'background'\)\)/, 'the detail set drops its opaque background so the overzoomed world basemap shows where detail tiles are absent');
+  assert.match(mealMapSource, /layers: \[\.\.\.layersFor\('world'\), \.\.\.layersFor\('detail'\)\]/, 'world layers stay beneath the detail layers');
   assert.ok(!JSON.stringify(en).includes('Save this place'));
   assert.ok(!JSON.stringify(ja).includes('この場所を保存'));
 });
