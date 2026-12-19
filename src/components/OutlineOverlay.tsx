@@ -167,7 +167,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
     : null;
   const Container=desktopModal?"div":Fragment;
   return <Container {...(desktopModal?{className:"desktop-post-content",style:desktopPhotoVars(activePhoto)}:{})}>
-    <PhotoRail count={totalSlides} index={railIndex} onIndexChange={setSlide} locked={drawing} label={t('mealPhotos')} windowKeys={desktopModal}>
+    <PhotoRail count={totalSlides} index={railIndex} onIndexChange={setSlide} locked={drawing} label={t('mealPhotos')}>
     <div ref={ref} data-failed-photo-placeholder={status === "failed" && !photo && !showNutrition ? true : undefined} className="relative w-full shrink-0 snap-center overflow-hidden bg-card" style={{ height, touchAction: drawing ? "none" : "auto" }}
       onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}
       onPointerCancel={() => { start.current = null; setDrawBox(null); }}

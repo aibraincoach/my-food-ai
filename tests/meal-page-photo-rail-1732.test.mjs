@@ -80,31 +80,33 @@ function mount(name, props, modules = {}) {
     '@/components/PostHandle': {usePostHandle: () => 'owner'},
     ...modules,
   };
-  const exports = {};
-  vm.runInNewContext(source(name), {exports, Response, AbortController, console, window: {addEventListener() {}, removeEventListener() {}, dispatchEvent() {}}, CustomEvent: class {}, require(moduleName) {
+  const exports = {}, windowListeners = [];
+  vm.runInNewContext(source(name), {exports, Response, AbortController, console, window: {addEventListener(type) { windowListeners.push(type); }, removeEventListener() {}, dispatchEvent() {}}, CustomEvent: class {}, require(moduleName) {
     if (moduleName in base) return base[moduleName];
     throw Error('Unexpected import ' + moduleName + ' in ' + name);
   }});
   const render = () => { cursor = 0; return exports.default(props); };
   const flush = async () => { for (let n = 0; n < 6; n++) { while (effects.length) effects.shift()(); await turn(); } return render(); };
-  return {render, flush};
+  return {render, flush, windowListeners};
 }
 
 test('one rail implementation: the feed card and the meal page both use PhotoRail, and neither keeps its own rail or arrows', () => {
   assert.match(carousel, /import PhotoRail from '@\/components\/PhotoRail'/);
   assert.match(meal, /import PhotoRail from '@\/components\/PhotoRail'/);
   assert.match(carousel, /<PhotoRail count=\{totalSlides\} index=\{railIndex\} onIndexChange=\{changeIndex\}/);
-  assert.match(meal, /<PhotoRail count=\{totalSlides\} index=\{railIndex\} onIndexChange=\{setSlide\} locked=\{drawing\} label=\{t\('mealPhotos'\)\} windowKeys=\{desktopModal\}>/);
-  // The scroll-snap row and the desktop Previous/Next buttons live only in PhotoRail.
+  assert.match(meal, /<PhotoRail count=\{totalSlides\} index=\{railIndex\} onIndexChange=\{setSlide\} locked=\{drawing\} label=\{t\('mealPhotos'\)\}>/);
+  // One scroll-snap row for both the feed card and the detail page, and no
+  // Previous/Next buttons or arrow-key navigation on any screen size (RT, Dec 19).
   assert.match(rail, /snap-x snap-mandatory/);
   assert.ok(!/snap-x/.test(carousel), 'Carousel has no rail of its own');
   assert.ok(!/snap-x/.test(meal), 'meal page has no rail of its own');
-  assert.ok(!/previousSlide|nextSlide/.test(carousel), 'no meal-card arrows outside the shared rail');
-  assert.ok(!/previousSlide|nextSlide/.test(meal), 'no meal-page arrows outside the shared rail');
-  assert.ok(!/addEventListener\('keydown'/.test(meal), 'arrow keys live only in PhotoRail');
-  assert.match(rail, /addEventListener\('keydown'/, 'PhotoRail owns the arrow keys');
-  // Phone: the arrows are desktop-only, as on the feed card.
-  assert.match(rail, /hidden size-8 .* desktop:flex/);
+  for (const [name, text] of [['PhotoRail', rail], ['Carousel', carousel], ['OutlineOverlay', meal]]) {
+    assert.ok(!/previousSlide|nextSlide/.test(text), name + ' has no Previous/Next arrows');
+    assert.ok(!/aria-label=\{t\('(?:previous|next)Slide'\)\}/.test(text), name + ' renders no arrow buttons');
+    assert.ok(!/addEventListener\('keydown'/.test(text), name + ' has no arrow-key listener');
+    assert.ok(!/onKeyDown/.test(text), name + ' has no keydown handler');
+  }
+  assert.ok(!/desktopArrows|windowKeys/.test(rail), 'no arrow props remain in PhotoRail');
   assert.ok(!/Not yet wired/.test(rail), 'stale comment removed');
   assert.match(rail, /if \(!element\.clientWidth \|\| locked\) return;/);
   assert.match(rail, /locked \? 'overflow-x-hidden' : 'overflow-x-auto'/);
@@ -268,81 +270,62 @@ function mountRail(props) {
   const railNode = () => nodes(tree).find(node => typeof node.props?.onScroll === 'function');
   return {
     render, element, get tree() { return tree; },
+    get windowListeners() { return [...winListeners.keys()]; },
     button(label) { return nodes(tree).find(node => node.type === 'button' && node.props?.['aria-label'] === label); },
     reportScroll() { railNode().props.onScroll({currentTarget: element}); },
     key(event) { winListeners.get('keydown')?.(event); },
   };
 }
 
-test('PhotoRail: rapid Next clicks stack on the pending target and mid-scroll reports do not snap back', () => {
+test('PhotoRail: no arrows or key handlers; horizontal scroll moves it; a locked rail ignores scroll and wheel', () => {
   const seen = [];
   const props = {count: 4, index: 0, onIndexChange: value => seen.push(value), children: null};
   const r = mountRail(props);
   r.render();
-  r.button('nextSlide').props.onClick();
-  r.button('nextSlide').props.onClick();
-  assert.deepEqual(r.element.calls.map(call => [call.left, call.behavior]), [[300, 'smooth'], [600, 'smooth']], 'two rapid clicks advance two slides');
-  r.element.scrollLeft = 350;
-  r.reportScroll();
-  assert.deepEqual(seen, [1], 'mid-scroll reports slide 1');
-  props.index = 1;
-  r.render();
-  assert.equal(r.element.calls.length, 2, 'the parent sync does not snap the rail back to slide 1 while the scroll to 2 is in flight');
-  r.element.scrollLeft = 600;
-  r.reportScroll();
-  assert.deepEqual(seen, [1, 2]);
-  props.index = 2;
-  r.render();
-  assert.equal(r.element.calls.length, 2, 'settling at the target needs no correction');
-});
+  assert.equal(nodes(r.tree).some(node => node.type === 'button'), false, 'the rail renders no Previous/Next buttons');
+  assert.equal(nodes(r.tree).some(node => typeof node.props?.onKeyDown === 'function'), false, 'the rail has no keydown handler');
+  assert.deepEqual(r.windowListeners, [], 'the rail registers no window key listener');
+  const railNode = () => nodes(r.tree).find(node => typeof node.props?.onScroll === 'function');
+  assert.match(railNode().props.className, /overflow-x-auto/, 'unlocked rail scrolls horizontally');
+  assert.equal(railNode().props.style, undefined, 'unlocked rail leaves touch scrolling on');
+  // Desktop horizontal wheel/trackpad scroll reports the new slide through onScroll.
+  r.element.scrollLeft = 300; r.reportScroll();
+  r.element.scrollLeft = 900; r.reportScroll();
+  assert.deepEqual(seen, [1, 3], 'onScroll reports each slide including the owner tile');
+  // A parent index change (a photo removed, a clamped index) moves the rail.
+  props.index = 2; r.render();
+  assert.equal(r.element.calls.at(-1).left, 600, 'parent index sync scrolls the rail');
+  assert.equal(r.element.calls.at(-1).behavior, 'auto');
 
-test('PhotoRail: a boundary tap leaves no stale target and a manual swipe cancels the pending one', () => {
-  const seen = [];
-  const props = {count: 4, index: 0, onIndexChange: value => seen.push(value), children: null};
-  const r = mountRail(props);
-  r.render();
-  assert.equal(r.button('previousSlide').props.disabled, true, 'Previous is disabled on slide 0');
-  r.button('previousSlide').props.onClick();
-  assert.equal(r.element.calls.length, 0, 'a boundary tap does not scroll or set a target');
-  // Manual swipe to slide 2 (pointerdown cancels any target, onScroll reports the slide).
-  r.element.dispatch('pointerdown');
-  r.element.scrollLeft = 600;
-  r.reportScroll();
-  assert.deepEqual(seen, [2]);
-  props.index = 2;
-  r.render();
-  r.button('nextSlide').props.onClick();
-  assert.equal(r.element.calls.at(-1).left, 900, 'Next after the manual swipe moves forward from the shown slide, not a stale target');
-
-  // Next to 2, then a manual swipe back to 0 before the smooth scroll finishes.
-  const p2 = {count: 4, index: 0, onIndexChange: () => {}, children: null};
-  const r2 = mountRail(p2);
-  r2.render();
-  r2.button('nextSlide').props.onClick();
-  r2.button('nextSlide').props.onClick();
-  assert.equal(r2.element.calls.length, 2);
-  r2.element.dispatch('pointerdown');
-  r2.element.scrollLeft = 0;
-  r2.reportScroll();
-  p2.index = 0;
-  r2.render();
-  r2.button('nextSlide').props.onClick();
-  assert.equal(r2.element.calls.at(-1).left, 300, 'a manual swipe cancels the pending target');
-});
-
-test('PhotoRail: while locked, arrows and arrow keys neither move nor swallow the key', () => {
-  const seen = [];
-  const props = {count: 4, index: 0, locked: true, windowKeys: true, onIndexChange: value => seen.push(value), children: null};
-  const r = mountRail(props);
-  r.render();
-  assert.equal(r.button('nextSlide').props.disabled, true, 'Next is disabled while drawing');
-  assert.equal(r.button('previousSlide').props.disabled, true, 'Previous is disabled while drawing');
-  r.button('nextSlide').props.onClick();
-  assert.equal(r.element.calls.length, 0, 'a locked arrow does nothing');
+  // Locked while drawing: horizontal scroll and wheel do nothing, touch is off.
+  const locked = mountRail({count: 4, index: 0, locked: true, onIndexChange: value => seen.push(value), children: null});
+  locked.render();
+  const lockedRail = nodes(locked.tree).find(node => typeof node.props?.onScroll === 'function');
+  assert.match(lockedRail.props.className, /overflow-x-hidden/, 'locked rail hides horizontal overflow');
+  assert.equal(lockedRail.props.style.touchAction, 'none', 'locked rail stops touch panning');
+  locked.element.scrollLeft = 300; locked.reportScroll();
+  assert.deepEqual(seen, [1, 3], 'a locked rail ignores onScroll');
   let prevented = false;
-  r.key({key: 'ArrowRight', defaultPrevented: false, target: {closest: () => null}, preventDefault() { prevented = true; }});
-  assert.equal(prevented, false, 'a locked rail does not preventDefault the arrow key');
-  assert.equal(r.element.calls.length, 0, 'a locked rail does not move on the arrow key');
+  locked.element.dispatch('wheel', {deltaX: 40, preventDefault() { prevented = true; }});
+  assert.equal(prevented, true, 'a locked rail blocks horizontal wheel scrolling');
+  locked.element.dispatch('wheel', {deltaX: 0, preventDefault() { prevented = true; }});
+  assert.equal(prevented, true, 'vertical wheel is not intercepted (deltaX 0)');
+});
+
+test('the detail page shows no Previous/Next buttons and no arrow-key navigation on phone or desktop', async () => {
+  const slides = [{id: 'p1', url: '/a.jpg', kind: 'photo', width: 10, height: 10}, {id: 'p2', url: '/b.jpg', kind: 'photo', width: 10, height: 10}];
+  const base = {initialized: true, postId: 'post-1', caption: 'meal', eatenAt: '2026-12-17T12:00:00Z', status: 'ready', photo: null, items: [], slides, owner: true, readOnly: false};
+  for (const desktopModal of [false, true]) {
+    const mounted = mount('OutlineOverlay.tsx', {...base, desktopModal});
+    const tree = await mounted.flush();
+    const buttons = nodes(tree).filter(node => node.type === 'button').map(node => node.props?.['aria-label']);
+    assert.equal(buttons.some(label => label === 'previousSlide' || label === 'nextSlide'), false, 'no arrow buttons on ' + (desktopModal ? 'desktop' : 'phone'));
+    assert.equal(mounted.windowListeners.includes('keydown'), false, 'no window arrow-key listener on ' + (desktopModal ? 'desktop' : 'phone'));
+    const photoRail = nodes(tree).find(node => node.type === 'PhotoRail');
+    assert.ok(photoRail, 'the detail page uses the shared swipe rail');
+    assert.equal(photoRail.props.windowKeys, undefined, 'no windowKeys prop on ' + (desktopModal ? 'desktop' : 'phone'));
+    assert.equal(photoRail.props.desktopArrows, undefined, 'no desktopArrows prop on ' + (desktopModal ? 'desktop' : 'phone'));
+  }
 });
 
 test('slide 0 removal targets the first photo whichever slide is showing; the owner tile is last', () => {
