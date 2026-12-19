@@ -21,7 +21,8 @@ export const READY_BODY_MAX = 45;
 
 function truncate(value: string, max: number): string {
   const chars = [...value];
-  return chars.length <= max ? value : chars.slice(0, max - 1).join('') + '…';
+  if (chars.length <= max) return value;
+  return chars.slice(0, max - 1).join('').trimEnd() + '…';
 }
 
 export function buildReadyMessage({locale, items, totals, caption}: ReadyMessageInput): {title: string; body: string} {
@@ -31,12 +32,14 @@ export function buildReadyMessage({locale, items, totals, caption}: ReadyMessage
   const join = t('titleJoin');
   let title: string;
   if (names.length === 0) {
-    const firstLine = (caption ?? '').split(/\r?\n/)[0]?.trim() ?? '';
+    const firstLine = (caption ?? '').split(/\r?\n/).map(line => line.trim()).find(Boolean) ?? '';
     title = firstLine || t('fallbackTitle');
   } else if (names.length <= 2) {
     title = names.join(join);
   } else {
-    title = `${names.slice(0, 2).join(join)} ${t('more', {count: names.length - 2})}`;
+    // Reserve room for the +N suffix so long food names can't clip the count.
+    const suffix = ` ${t('more', {count: names.length - 2})}`;
+    title = truncate(names.slice(0, 2).join(join), READY_TITLE_MAX - [...suffix].length) + suffix;
   }
   title = truncate(title, READY_TITLE_MAX);
 

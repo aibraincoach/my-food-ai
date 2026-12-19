@@ -39,6 +39,16 @@ test('buildReadyMessage: long names truncate to 60 chars with an ellipsis; capti
   assert.equal(buildReadyMessage({ locale: 'en', items: [], totals: totals() }).body, '512 kcal · 21 g protein');
 });
 
+test('buildReadyMessage: long 3+ names keep the +N count, no space before the ellipsis, blank caption lines skipped', () => {
+  const three = buildReadyMessage({ locale: 'en', items: [item('A'.repeat(40)), item('B'.repeat(40)), item('C')], totals: totals() });
+  assert.ok([...three.title].length <= 60, 'title stays within 60 chars');
+  assert.ok(three.title.endsWith('+1'), 'the count suffix survives long names');
+  const cut = buildReadyMessage({ locale: 'en', items: [item('A'.repeat(58) + ' extra topping and more words')], totals: totals() });
+  assert.ok(!cut.title.includes(' …'), 'no trailing space before the ellipsis');
+  assert.ok(cut.title.endsWith('A…'), 'cut lands exactly at the word boundary');
+  assert.equal(buildReadyMessage({ locale: 'en', items: [], totals: totals(), caption: '\n  Oatmeal\nwith berries' }).title, 'Oatmeal');
+});
+
 test('buildReadyMessage: missing, partial and trace-only numbers say unavailable or trace, never 0', () => {
   assert.equal(buildReadyMessage({ locale: 'en', items: [item('Rice')], totals: totals({ calories: null }) }).body, 'Calories unavailable · 21 g protein');
   assert.equal(buildReadyMessage({ locale: 'en', items: [item('Rice')], totals: totals({ missing: { calories: ['Rice'] } }) }).body, 'Calories unavailable · 21 g protein');
