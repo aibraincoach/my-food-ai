@@ -38,7 +38,7 @@ async function rpc<T>(db:SupabaseClient,name:string,args:Record<string,unknown>)
  const {data,error}=await db.rpc(name,args);
  if(error){
   if(error.code==='42501')throw new AgentError('ownerMcpNotFound',404);
-  if(error.code==='22023'||error.code==='22P02')throw new AgentError('ownerMcpInvalidArgs',400);
+  if(error.code==='22023'||error.code==='22P02'||error.code==='22007'||error.code==='22003')throw new AgentError('ownerMcpInvalidArgs',400);
   if(error.code==='PT401')throw new AgentError('route_9ebe5656058e',401);
   if(error.code==='PT429')throw new AgentError('route_802600d12446',429);
   throw new AgentError('route_3e6b7ba7b910',503);
