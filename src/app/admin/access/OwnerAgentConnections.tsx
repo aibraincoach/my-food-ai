@@ -38,6 +38,7 @@ export default function OwnerAgentConnections({connections:initialConnections,as
  const [revokePending,setRevokePending]=useState(false);
  const [toast,setToast]=useState(false);
  useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(false),3000);return()=>clearTimeout(timer);},[toast]);
+ useEffect(()=>{setConnections(initialConnections);},[asOf]);
  const now=new Date(asOf);
  const address=created?ownerConnectionAddress(created.token):'';
  const finishCreated=(revoked=false)=>{
@@ -46,7 +47,7 @@ export default function OwnerAgentConnections({connections:initialConnections,as
  };
  const copyAddress=async()=>{
   if(!created)return;
-  try{await navigator.clipboard.writeText(address);setCopied(true);setCopyError('');}
+  try{await navigator.clipboard.writeText(address);setCopied(true);setCopyError('');setLeaving(false);}
   catch{setCopyError(copy.ownerAgentsCopyFailed);}
  };
  const submitCreate=async(event:React.FormEvent)=>{

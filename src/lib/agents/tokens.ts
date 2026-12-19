@@ -8,7 +8,7 @@ export type AgentAccessKind='token'|'link'|'owner';
 export type AgentMode = 'read_only'|'read_write';
 export type AgentIdentity = { userId: string; tokenId: string; mode:AgentMode };
 export const AGENT_RESPONSE_HEADERS={'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'} as const;
-export function redactAgentSecrets(value:string):string{return value.replace(/\/mcp\/k\/[^/?#\s]+/g,'/mcp/k/[redacted]').replace(/\/agent\/[^/?#\s]+/g,'/agent/[redacted]').replace(/mfa_(?:live|read|own)_[A-Za-z0-9]{32}/g,'[redacted]');}
+export function redactAgentSecrets(value:string):string{return value.replace(/\/mcp\/owner\/k\/[^/?#\s]+/g,'/mcp/owner/k/[redacted]').replace(/\/mcp\/k\/[^/?#\s]+/g,'/mcp/k/[redacted]').replace(/\/agent\/[^/?#\s]+/g,'/agent/[redacted]').replace(/mfa_(?:live|read|own)_[A-Za-z0-9]{32}/g,'[redacted]');}
 export function requireAgentWrite(identity:AgentIdentity){if(identity.mode!=='read_write')throw new AgentError('agentReadOnly',403);}
 export class AgentError extends Error { constructor(readonly message_code: ApiMessageCode, public status:number = AGENT_ERROR_STATUS.invalid) { super(machineMessage(message_code)); } }
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');

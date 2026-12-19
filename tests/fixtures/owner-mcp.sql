@@ -75,9 +75,13 @@ begin
  if not exists(select 1 from jsonb_array_elements(data->'rows')e where e->>'id'=token::text and e->>'name'='Owner agent')then raise exception 'read_table agent_tokens row missing';end if;
  data:=public.owner_mcp_read_table(adm,token,'read_table','posts',array['id','caption'],jsonb_build_object('id',p_meal),1,100);
  if jsonb_array_length(data->'rows')<>1 or data#>>'{rows,0,caption}'is distinct from 'Detailed meal'then raise exception 'read_table filter wrong';end if;
+ data:=public.owner_mcp_read_table(adm,token,'read_table','agent_tokens',array['name'],'{}'::jsonb,1,100);
+ if jsonb_array_length(data->'rows')<1 or data#>>'{rows,0,name}'is distinct from 'Owner agent'or data#>>'{rows,0,id}'is not null then raise exception 'read_table omitted order key wrong';end if;
+ data:=public.owner_mcp_read_table(adm,token,'read_table','share_tokens',null,'{}'::jsonb,1,100);
+ if data->>'table'is distinct from 'share_tokens'then raise exception 'read_table share_tokens wrong';end if;
  execute 'reset role';
  select count(*)into n from public.admin_content_audit;
- if n<>before_count+14 then raise exception 'Expected one audit row per tool call, got %',n-before_count;end if;
+ if n<>before_count+16 then raise exception 'Expected one audit row per tool call, got %',n-before_count;end if;
  if exists(select 1 from public.admin_content_audit where actor_kind='agent'and(agent_token_id is distinct from token or actor_id is distinct from adm or tool is null or action<>'view'))then raise exception 'Agent audit columns wrong';end if;
  if(select count(*)from public.admin_content_audit where actor_kind='agent'and tool='overview'and surface='overview')<>1 then raise exception 'Overview audit wrong';end if;
  if(select count(*)from public.admin_content_audit where actor_kind='agent'and tool='get_meal'and target_id is not distinct from person)<>1 then raise exception 'get_meal audit target wrong: %', (select jsonb_agg(jsonb_build_object('tool',a.tool,'kind',a.actor_kind,'target',a.target_id,'surface',a.surface,'action',a.action)) from public.admin_content_audit a where a.tool='get_meal' or a.surface='meal');end if;

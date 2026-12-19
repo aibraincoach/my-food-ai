@@ -477,7 +477,7 @@ begin
  select array_agg('__o'||(idx-1))into stripped from generate_series(1,cardinality(ord))gs(idx);
  execute format('select coalesce(jsonb_agg(to_jsonb(page)-%L::text[] order by %s),''[]''::jsonb),count(*)>%s from (%s)page',
   stripped,
-  (select string_agg(format('page.%I',c),', ')from unnest(ord)c),
+  (select string_agg(format('page.%I','__o'||(idx-1)),', ')from unnest(ord)with ordinality as o(c,idx)),
   p_limit,inner_sql) into rows,has_more;
  if has_more then rows:=rows-(jsonb_array_length(rows)-1);end if;
  return jsonb_build_object('table',p_table,'columns',cols,'page',p_page,'limit',p_limit,'has_more',has_more,'rows',rows);
