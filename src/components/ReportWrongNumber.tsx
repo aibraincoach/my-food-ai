@@ -15,6 +15,7 @@ type Phase = ReportPhase;
 export default function ReportWrongNumber({postId, autoOpen = false}: {postId: string; autoOpen?: boolean}) {
   const t = useTranslations('postMenu');
   const support = useTranslations('support');
+  const errors = useTranslations('errors');
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>('loading');
   const [items, setItems] = useState<ReportItem[]>([]);
@@ -68,7 +69,7 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
     } catch { setPhase('failed'); } finally { busy.current = false; }
   };
 
-  const close = () => { if (phase === 'sending') return; setOpen(false); };
+  const close = () => { if (phase === 'sending') return; busy.current = false; setOpen(false); };
   const chars = Array.from(note).length;
   const counter = `${chars}/280`;
   const checkMark = '\u2713';
@@ -79,7 +80,7 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
       <h2 className="text-sheet-head text-text">{t('reportWrongNumber')}</h2>
       {phase === 'loading' && <p role="status" className="text-detail text-muted">{t('loadingMeal')}</p>}
       {phase === 'gone' && <><p role="status" className="text-detail">{t('reportGone')}</p><Button variant="secondary" onClick={close}>{t('cancel')}</Button></>}
-      {phase === 'loadFailed' && <><p role="alert" className="text-detail text-muted">{support('failed')}</p><div className="flex gap-3"><Button variant="secondary" onClick={close}>{t('cancel')}</Button><Button onClick={() => void openSheet()}>{t('reportSend')}</Button></div></>}
+      {phase === 'loadFailed' && <><p role="alert" className="text-detail text-muted">{support('failed')}</p><div className="flex gap-3"><Button variant="secondary" onClick={close}>{t('cancel')}</Button><Button onClick={() => void openSheet()}>{errors('tryAgain')}</Button></div></>}
       {phase === 'sent' && <><p role="status" className="text-detail">{checkMark} {support('sent')}</p><Button variant="secondary" onClick={close}>{t('cancel')}</Button></>}
       {editing && <>
         <label className="flex flex-col gap-1 text-detail"><span className="text-muted">{t('reportWhichFood')}</span>
@@ -94,7 +95,7 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
             <label key={value} className="flex min-h-tap items-center gap-3 text-body"><input type="radio" name="report-reason" value={value} checked={reason === value} onChange={() => setReason(value)}/>{t(key)}</label>)}
         </fieldset>
         <label className="flex flex-col gap-1 text-detail"><span className="text-muted">{t('reportNotePlaceholder')}</span>
-          <textarea value={note} maxLength={280} disabled={phase === 'sending' || phase === 'stale'} onChange={event => setNote(clampReportNote(event.target.value))} rows={3} className="rounded-field border border-line bg-white px-3 py-2"/>
+          <textarea value={note} disabled={phase === 'sending' || phase === 'stale'} onChange={event => setNote(clampReportNote(event.target.value))} rows={3} className="rounded-field border border-line bg-white px-3 py-2"/>
           <span className="self-end text-meta text-muted">{counter}</span>
         </label>
         {phase === 'failed' && <p role="alert" className="text-detail text-muted">{support('failed')}</p>}

@@ -45,6 +45,7 @@ create or replace function public.admin_read_report(p_actor uuid,p_report_id uui
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare result jsonb; pid uuid;begin
  if p_report_id is null then raise exception 'Unavailable' using errcode='22023'; end if;
+ perform public.require_admin_actor(p_actor);
  select post_id into pid from public.meal_reports where id=p_report_id;
  if pid is null then return null; end if;
  perform public.admin_begin_view(p_actor,null,'reports',pid);

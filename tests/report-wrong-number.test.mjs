@@ -44,7 +44,9 @@ test('a failed initial load shows a retry instead of a dead Send button, and ?re
  assert.match(sheet,/setPhase\('loadFailed'\)/);
  assert.match(sheet,/setPhase\(reportOutcome\(response\.status\)\);\n    \} catch \{ setPhase\('failed'\); \}/,'send failure keeps the form and note');
  assert.match(sheet,/phase === 'loadFailed' && <><p role="alert"/);
- assert.match(sheet,/<Button onClick=\{\(\) => void openSheet\(\)\}>/);
+ assert.match(sheet,/<Button onClick=\{\(\) => void openSheet\(\)\}>\{errors\('tryAgain'\)\}<\/Button>/);
+ assert.match(sheet,/busy\.current = false; setOpen\(false\)/);
+ assert.doesNotMatch(sheet,/maxLength=\{280\}/,'character clamp is enforced in onChange');
  assert.match(sheet,/url\.searchParams\.delete\('report'\)/);
  assert.match(sheet,/window\.history\.replaceState/);
 });

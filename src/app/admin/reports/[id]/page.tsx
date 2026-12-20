@@ -28,7 +28,6 @@ async function ReportContent({params,searchParams}:{params:Promise<{id:string}>;
      <h1 className="text-title">{report.meal_caption.trim()||copy.mealCol}</h1>
      <p className="text-muted">{report.meal_deleted?copy.mealRemoved:<Link prefetch={false} href={`/admin/posts/${report.post_id}`} className="underline">{copy.openMeal}</Link>}</p>
      {typeof calories==='number'&&<p className="mt-2 text-sheet-title tabular-nums">{calories} kcal</p>}
-     {report.meal_deleted&&<p className="mt-2">{copy.mealRemoved}</p>}
     </section>
     <section>
      <p>{report.handle?'@'+report.handle:report.user_id}</p>
