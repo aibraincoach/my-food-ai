@@ -100,6 +100,17 @@ test('the gateway message under the error key is also FdcUnavailable', async () 
   } finally { if (old === undefined) delete process.env.FDC_API_KEY; else process.env.FDC_API_KEY = old; }
 });
 
+test('a bare Bad Request without the gateway message stays final', async () => {
+  const old = process.env.FDC_API_KEY; process.env.FDC_API_KEY = 'fixture-key';
+  try {
+    await fakeFdc((req, res) => { res.writeHead(400, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: 'Bad Request' })); }, async () => {
+      const admin = cacheAdmin();
+      await assert.rejects(() => searchFoods(admin, 'banana bread'), error => error instanceof ApiError && !(error instanceof FdcUnavailable) && error.status === 400);
+      assert.equal(admin.writes.length, 0);
+    });
+  } finally { if (old === undefined) delete process.env.FDC_API_KEY; else process.env.FDC_API_KEY = old; }
+});
+
 test('a genuine validation 400 still fails final as today', async () => {
   const old = process.env.FDC_API_KEY; process.env.FDC_API_KEY = 'fixture-key';
   try {

@@ -18,8 +18,8 @@ import { traceContext } from "@/lib/trace/context";
 import { setTimeout as wait } from "node:timers/promises";
 
 /** USDA's data service answered its generic 400 for a valid request: an outage, not a bad query. */
-export class FdcUnavailable extends Error {
-  constructor() { super("fdc: unavailable"); this.name = "FdcUnavailable"; }
+export class FdcUnavailable extends ApiError {
+  constructor() { super(503, "", "fdc: unavailable"); this.name = "FdcUnavailable"; }
 }
 
 /** True only for the gateway's generic 400 body; a validation 400 naming a field stays final. */
@@ -33,8 +33,7 @@ export function fdcGatewayBadRequest(status: number, body: string): boolean {
     const message = typeof payload.message === "string" ? payload.message.trim() : "";
     const error = typeof payload.error === "string" ? payload.error.trim() : "";
     const gateway = /^Invalid request\. Please try again\.?$/i;
-    if (gateway.test(message) || gateway.test(error)) return true;
-    return error === "Bad Request" && message === "";
+    return gateway.test(message) || gateway.test(error);
   } catch { return false; }
 }
 
