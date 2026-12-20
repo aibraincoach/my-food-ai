@@ -212,7 +212,7 @@ test('whole-meal private share link resolves the group and ends after split; per
    (p1,u,'first',now()-interval '20 minutes','ready','everyone'),
    (p2,u,'',now()-interval '18 minutes','ready','everyone');
   insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671),(p2,35.6812,139.7671);
-  insert into public.post_media(id,post_id,storage_path,kind,position) values(m1,p1,u::text||'/'||p1::text||'/m1.jpg','photo',0),(m2,p2,u::text||'/'||p2::text||'/m2.jpg','photo',0);
+  insert into public.post_media(id,post_id,storage_path,kind,position) values(m1,p1,u::text||'/'||p1::text||'/0.jpg','photo',0),(m2,p2,u::text||'/'||p2::text||'/0.jpg','photo',0);
   insert into public.post_items(id,post_id,name,portion_grams,portion_text,source) values(i1,p1,'Rice',100,'100 g','user'),(i2,p2,'Tea',200,'200 ml','user');
   g:=public.group_meals(array[p1,p2],'UTC'); gid:=(g->>'group_id')::uuid;
   perform set_config('role','service_role',true);
