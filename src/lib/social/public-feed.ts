@@ -13,7 +13,8 @@ export function parsePublicCursor(value:string):PublicCursor{
  }catch{throw Error('Invalid public cursor.');}
 }
 const encodePublicCursor=(cursor:PublicCursor)=>btoa(JSON.stringify(cursor)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-export type PublicFeedPage={cards:SharedCard[];next:string|null};
+export type PublicFeedPage={cards:(SharedCard&{group?:{id:string;postIds:string[]}})[];
+ next:string|null};
 /** IDs first, then the existing current-visibility public projection. */
 export async function readPublicFeed(db:SupabaseClient,before:string|null=null):Promise<PublicFeedPage>{
  const cursor=before?parsePublicCursor(before):null;
@@ -21,12 +22,48 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
  if(error)throw Error('Public meals could not be read.');
  if(!Array.isArray(data)||data.length>12||data.some(row=>!row||!UUID.test(row.id)||!validTimestamp(row.eaten_at)||typeof row.has_more!=='boolean')||new Set(data.map(row=>row.id)).size!==data.length)throw Error('Invalid public meal page');
  const selected=data as {id:string;eaten_at:string;has_more:boolean}[];
- const cards=await readPublicMeals(db,selected.map(row=>row.id));
+ // #1810: a group shows once as its first photo's post; other photos in the page are skipped.
+ const groupLinks=await readPublicGroupLinks(db,selected.map(row=>row.id));
+ const repRows=selected.filter(row=>{const link=groupLinks.get(row.id);return !link||link.postIds[0]===row.id;});
+ const needed=[...new Set(repRows.flatMap(row=>groupLinks.get(row.id)?.postIds??[row.id]))];
+ const cards=await readPublicMealCards(db,needed);
  const byId=new Map(cards.map(card=>[card.id,card]));
+ const merged=repRows.flatMap(row=>{
+  const card=byId.get(row.id);if(!card)return [];
+  const link=groupLinks.get(row.id);if(!link||link.postIds.length<2)return [card];
+  const members=link.postIds.map(id=>byId.get(id)).filter((m):m is SharedCard=>Boolean(m));
+  if(members.length<2)return [card];
+  return [{...card,caption:members.find(m=>m.caption?.trim())?.caption??card.caption,photos:members.flatMap(m=>m.photos),items:members.flatMap(m=>m.items),group:{id:link.groupId,postIds:link.postIds}}];
+ });
  const last=selected.at(-1);
  // A meal hidden between the ID read and projection is omitted, never replaced
  // by owner data. Cursor progress uses selected IDs even if a card disappeared.
- return{cards:selected.flatMap(row=>byId.has(row.id)?[byId.get(row.id)!]:[]),next:last&&data[0]?.has_more?encodePublicCursor({excluded:cursor?.excluded??selected.map(row=>row.id),before:cursor?{id:last.id,eaten_at:last.eaten_at}:null}):null};
+ return{cards:merged,next:last&&data[0]?.has_more?encodePublicCursor({excluded:cursor?.excluded??selected.map(row=>row.id),before:cursor?{id:last.id,eaten_at:last.eaten_at}:null}):null};
+}
+type PublicGroupLink={groupId:string;postIds:string[]};
+async function readPublicGroupLinks(db:SupabaseClient,postIds:string[]):Promise<Map<string,PublicGroupLink>>{
+ try{
+  const{data,error}=await db.rpc('public_meal_group_links',{p_post_ids:postIds});
+  if(error||!Array.isArray(data))return new Map();
+  const byGroup=new Map<string,{postId:string;position:number}[]>();
+  for(const row of data as {group_id?:unknown;post_id?:unknown;position?:unknown}[]){
+   if(typeof row.group_id!=='string'||typeof row.post_id!=='string'||!UUID.test(row.post_id))continue;
+   const list=byGroup.get(row.group_id);const item={postId:row.post_id,position:Number(row.position)||0};
+   if(list)list.push(item);else byGroup.set(row.group_id,[item]);
+  }
+  const links=new Map<string,PublicGroupLink>();
+  for(const[groupId,list]of byGroup){
+   list.sort((a,b)=>a.position-b.position||a.postId.localeCompare(b.postId));
+   const ids=list.map(item=>item.postId);
+   for(const postId of ids)links.set(postId,{groupId,postIds:ids});
+  }
+  return links;
+ }catch{return new Map();}
+}
+async function readPublicMealCards(db:SupabaseClient,ids:string[]):Promise<SharedCard[]>{
+ const cards:SharedCard[]=[];
+ for(let start=0;start<ids.length;start+=12)cards.push(...await readPublicMeals(db,ids.slice(start,start+12)));
+ return cards;
 }
 /** The signed-out front page shows the same public meals to every visitor, so one
  * database read per language serves them all inside the window (RT, #1488: reads
