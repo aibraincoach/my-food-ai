@@ -345,7 +345,7 @@ test('join checks 30 minutes and 150 m against chronological neighbours, not onl
 });
 test('service-role suggestion joins an open group; anchor suggestion returns the whole sitting; due notifications wait 30 real minutes',()=>{
  const body=`${fixture}
- do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid(); g jsonb; gid uuid; qid uuid; begin
+ do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid(); g jsonb; gid uuid; qid uuid; due jsonb; begin
   select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   perform set_config('role','authenticated',true);
@@ -379,9 +379,11 @@ test('service-role suggestion joins an open group; anchor suggestion returns the
    values(u,p1,array[p1,p2,p3],now()-interval '2 hours',now()-interval '2 hours',null,now()) returning id into qid;
   perform set_config('role','authenticated',true);
   perform set_config('role','service_role',true);
-  if exists(select 1 from public.due_meal_group_notifications() n where (n->>'id')::uuid=qid) then raise exception 'new question notified immediately'; end if;
+  due:=public.due_meal_group_notifications();
+  if jsonb_array_length(due)<>0 then raise exception 'new question notified immediately: %',due; end if;
   update public.meal_group_questions set created_at=now()-interval '31 minutes' where id=qid;
-  if not exists(select 1 from public.due_meal_group_notifications() n where (n->>'id')::uuid=qid) then raise exception 'old-enough question not due'; end if;
+  due:=public.due_meal_group_notifications();
+  if jsonb_array_length(due)<>1 or (due->0->>'id')::uuid<>qid then raise exception 'old-enough question not due: %',due; end if;
   perform set_config('role','authenticated',true);
  end $t$;
  select 'SERVICE_JOIN_ANCHOR_DUE_PASS';`;
