@@ -13,12 +13,14 @@ test('app source does not call retired photo-drink objects or the unused bubble 
  const visit=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=new URL(entry.name+(entry.isDirectory()?'/':''),dir);if(entry.isDirectory())visit(file);else if(/\.(ts|tsx)$/.test(entry.name)){const source=fs.readFileSync(file,'utf8');assert.doesNotMatch(source,retired,file.pathname);assert.doesNotMatch(source,/\bbubbleClass\b/,file.pathname);}}};visit(root);
 });
 
-test('retirement locks both tables before checks and retains one transaction through replacement',()=>{
+test('retirement locks freeze_reports before its guard, keeps the readings table closed, and retains one transaction through replacement',()=>{
  const sql=fs.readFileSync(new URL('../supabase/migrations/0176_remove_retired_paths.sql',import.meta.url),'utf8');
  assert.match(sql,/^begin;/);assert.match(sql,/commit;\s*$/);
- const lock=sql.indexOf('lock table public.composer_drink_readings, public.freeze_reports in access exclusive mode;');
- assert.ok(lock>0&&lock<sql.indexOf('if exists(select 1 from public.composer_drink_readings)'));
- assert.ok(lock<sql.indexOf('if exists(select 1 from public.freeze_reports'));
- assert.ok(sql.indexOf('drop table')<sql.lastIndexOf('commit;'));
+ const lock=sql.indexOf('lock table public.freeze_reports in access exclusive mode;');
+ assert.ok(lock>0&&lock<sql.indexOf('if exists(select 1 from public.freeze_reports'));
+ assert.doesNotMatch(sql,/drop\s+table/i,'the readings table is kept, never dropped');
+ assert.match(sql,/revoke all on table public\.composer_drink_readings from public, anon, authenticated, service_role;/);
+ assert.match(sql,/alter table public\.composer_drink_readings enable row level security;/);
+ assert.ok(sql.indexOf('revoke all on table public.composer_drink_readings')<sql.lastIndexOf('commit;'));
  assert.ok(sql.indexOf('create or replace function public.freeze_report_events_valid')<sql.lastIndexOf('commit;'));
 });

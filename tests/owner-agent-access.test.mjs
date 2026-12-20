@@ -10,6 +10,7 @@ import {ownerConnectionAddress,projectOwnerAgentConnection,projectOwnerAgentConn
 import {revokeOwnerToken} from '../src/lib/agents/tokens.ts';
 import {canSeeOwnerGuide,ownerGuideHtml} from '../src/lib/agents/guide.ts';
 import {legalDocuments} from '../src/lib/legal/content.ts';
+import {sectionCopyForLocale} from '../src/lib/admin/console-copy.ts';
 const require=createRequire(import.meta.url),React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
 const id='00000000-0000-4000-8000-000000000001',at='2026-12-09T08:00:00Z';
 const key='mfa_own_'+'A'.repeat(32);
@@ -111,7 +112,7 @@ test('revokeOwnerToken reports ok, not_found and unavailable for its failure res
  const raced=chain({row:{id},revokeError:{code:'XX000'}});
  assert.deepEqual(await revokeOwnerToken(raced.db,{userId:'owner-id',tokenId:id}),{ok:false,reason:'not_found'});
 });
-function loadAccessPage({role='owner',connections=[]}={}){
+function loadAccessPage({role='owner',connections=[],locale='en'}={}){
  const cache=new Map(),calls=[];
  const copy=en.adminConsole;
  function load(file){
@@ -123,11 +124,11 @@ function loadAccessPage({role='owner',connections=[]}={}){
    if(name==='server-only')return{};
    if(name==='@/lib/brand')return{APP_NAME:'No Excuses Food App',SITE_URL:'https://example.test'};
    if(name==='@/i18n/format')return{formatDate:(locale,value,zone,options)=>new Intl.DateTimeFormat(locale,{...options,timeZone:zone}).format(value)};
-   if(name==='@/lib/admin/console-copy')return{consoleCopy:copy};
+   if(name==='@/lib/admin/console-copy')return{consoleCopy:copy,sectionCopyForLocale};
    if(name==='next/link')return{default:({children,...props})=>React.createElement('a',props,children)};
    if(name==='next/server')return{connection:async()=>{}};
    if(name==='next/navigation')return{notFound:()=>{throw Error('404');},redirect:()=>{throw Error('REDIRECT');},useRouter:()=>({refresh(){}})};
-   if(name==='next-intl/server')return{getTimeZone:async()=>'UTC',getLocale:async()=>'en'};
+   if(name==='next-intl/server')return{getTimeZone:async()=>'UTC',getLocale:async()=>locale};
    if(name==='@/lib/admin/owner')return{requireOwner:async()=>({user:{id:'owner-id',email:'owner@example.test'},role})};
    if(name==='@/lib/admin/page-open')return{requireAdminPageOpen:async()=>'11111111-1111-4111-8111-111111111111'};
    if(name==='@/lib/cancellation')return{abortSignals:{scope:()=>{const c=new AbortController();return{signal:c.signal,abort(){},dispose(){}};}}};
@@ -174,6 +175,15 @@ test('the warning repeats in the section, create dialog and made-once screen',()
 test('empty owner list shows the drawn empty state and connect action',async()=>{
  const {html}=await renderAccess({role:'owner',connections:[]});
  for(const text of['No agent connections','Connect an agent to let it read the whole app.','Connect an agent'])assert.ok(html.includes(text),text);
+});
+test('Japanese section speaks Japanese while the console frame stays English',async()=>{
+ const {html}=await renderAccess({role:'owner',connections:[],locale:'ja'});
+ const text=decode(html);
+ assert.ok(text.includes('Admin access'));
+ for(const key of['ownerAgentsHeading','ownerAgentsIntro','ownerAgentsWarning','ownerAgentsEmptyTitle','ownerAgentsEmptyBody','ownerAgentsConnect'])assert.ok(text.includes(ja.adminConsole[key]),key);
+ assert.equal(text.includes('Agent connections'),false);
+ const section=sectionCopyForLocale('ja');
+ for(const key of['ownerAgentsConnect','ownerAgentsConnectAnother','ownerAgentsCreatedTitle','ownerAgentsCopyNow','ownerAgentsCopyAddress','ownerAgentsCopied','ownerAgentsShownOnce','ownerAgentsStep1','ownerAgentsStep2','ownerAgentsDone','ownerAgentsLeaveBeforeCopy','ownerAgentsRevokeTitle','ownerAgentsRevokeExplanation','ownerAgentsRevokeConnection','ownerAgentsConnectionRevoked'])assert.equal(section[key],ja.adminConsole[key],key);
 });
 function loadGuideRoute({user={id:'owner-id'},role='owner',authError=null,profileError=null}={}){
  const calls=[],exports={};

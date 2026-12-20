@@ -6,3 +6,5 @@ test('verified joined identity retains token creation and revocation',async()=>{
 test('Auth error never authorizes a returned joined-shaped identity',async()=>{const f=fixture({id:'joined',is_anonymous:false},{code:'unverified'});assert.ok((await f.createTokenAction('Agent')).message_code);assert.ok((await f.revokeTokenAction('id')).message_code);assert.deepEqual(f.calls,[]);});
 
 test('joined agent action forwards the selected mode and link kind through current1187 service signature',async()=>{const f=fixture({id:'joined',is_anonymous:false});assert.equal((await f.createTokenAction('ChatGPT','read_only','link')).id,'token');assert.deepEqual(f.calls.find(c=>c[0]==='create'),['create','joined','ChatGPT',undefined,'read_only','link']);});
+
+test('owner kind is refused before any insert',async()=>{const f=fixture({id:'joined',is_anonymous:false});for(const kind of['owner','OWNER','token ']){const result=await f.createTokenAction('Sneaky','read_only',kind);assert.ok(result.message_code,'refused: '+kind);}assert.deepEqual(f.calls,[]);});
