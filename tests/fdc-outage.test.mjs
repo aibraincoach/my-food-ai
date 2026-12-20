@@ -51,7 +51,7 @@ function cacheAdmin() {
   };
 }
 
-function fakeWorkerDb(job) {
+function fakeWorkerDb(job,{updateResult={data:{id:'job-1'},error:null},updateError=null,requeueError=null}={}) {
   const calls = []; const updates = [];
   return {
     calls, updates,
@@ -59,11 +59,12 @@ function fakeWorkerDb(job) {
       if (name === 'anonymous_model_identity') return { abortSignal: async () => ({ data: false, error: null }) };
       calls.push({ name, args });
       if (name === 'claim_owned_job') return Promise.resolve({ data: job, error: null });
+      if (name === 'requeue_rate_limited_job' && requeueError) return Promise.resolve({ data: null, error: requeueError, status: 503 });
       return Promise.resolve({ data: null, error: null });
     },
     from: table => {
       if (table !== 'jobs') throw Error('Unexpected table ' + table);
-      return { update: patch => { const filters = []; const chain = { eq: (column, value) => { filters.push([column, value]); return chain; }, select: () => chain, maybeSingle: async () => { updates.push({ patch, filters }); return { data: { id: 'job-1' }, error: null }; } }; return chain; } };
+      return { update: patch => { const filters = []; const chain = { eq: (column, value) => { filters.push([column, value]); return chain; }, select: () => chain, maybeSingle: async () => { updates.push({ patch, filters }); return updateError ? { data: null, error: updateError } : updateResult; } }; return chain; } };
     },
   };
 }
@@ -146,15 +147,34 @@ test('an outage requeues with the 2/5/15/30/60/60 minute backoff and caps at fdc
 test('a 429 rate limit keeps Retry-After and uses the same cap with the busy copy', async () => {
   const first = fakeWorkerDb({ id: 'job-2', post_id: 'post-2', kind: 'analyze', payload: {}, attempts: 1 });
   const limited = new FdcRateLimited(120);
+  const before = Date.now();
   assert.deepEqual(await drainOnce(first, { analyze: async () => { throw limited; } }), { processed: 1, failed: false });
-  assert.equal(first.calls.find(call => call.name === 'requeue_rate_limited_job').args.p_retry_at, new Date(limited.retryAt).toISOString());
+  const firstRetry = Date.parse(first.calls.find(call => call.name === 'requeue_rate_limited_job').args.p_retry_at);
+  assert.ok(firstRetry >= limited.retryAt && firstRetry <= before + 2 * 60_000 + 5_000, 'never before Retry-After, at least the schedule slot');
   assert.deepEqual(first.updates[0].patch, { payload: { fdc_requeues: 1 } });
+  // A longer Retry-After is respected over the schedule slot.
+  const longDb = fakeWorkerDb({ id: 'job-2', post_id: 'post-2', kind: 'analyze', payload: {}, attempts: 1 });
+  const longLimited = new FdcRateLimited(900);
+  await drainOnce(longDb, { analyze: async () => { throw longLimited; } });
+  assert.equal(longDb.calls.find(call => call.name === 'requeue_rate_limited_job').args.p_retry_at, new Date(longLimited.retryAt).toISOString());
   const capped = fakeWorkerDb({ id: 'job-2', post_id: 'post-2', kind: 'analyze', payload: { fdc_requeues: 6 }, attempts: 1 });
   assert.deepEqual(await drainOnce(capped, { analyze: async () => { throw new FdcRateLimited(120); } }), { processed: 1, failed: true });
   const failed = capped.calls.find(call => call.name === 'fail_job');
   assert.equal(failed.args.p_message, limited.message);
   assert.equal(failed.args.p_retriable, false);
   assert.equal(failureMessageKey(failed.args.p_message), 'failureDatabaseBusy');
+});
+
+test('a job no longer running is left to its new owner; counter save and requeue errors surface', async () => {
+  const lost = fakeWorkerDb({ id: 'job-3', post_id: 'post-3', kind: 'analyze', payload: {}, attempts: 1 }, { updateResult: { data: null, error: null } });
+  assert.deepEqual(await drainOnce(lost, { analyze: async () => { throw new FdcUnavailable(); } }), { processed: 1, failed: false });
+  assert.equal(lost.calls.some(call => call.name === 'requeue_rate_limited_job' || call.name === 'fail_job'), false);
+  const saveDown = fakeWorkerDb({ id: 'job-3', post_id: 'post-3', kind: 'analyze', payload: {}, attempts: 1 }, { updateError: { message: 'offline' } });
+  await assert.rejects(() => drainOnce(saveDown, { analyze: async () => { throw new FdcUnavailable(); } }), /requeue count could not be saved/);
+  assert.equal(saveDown.calls.some(call => call.name === 'requeue_rate_limited_job'), false);
+  const requeueDown = fakeWorkerDb({ id: 'job-3', post_id: 'post-3', kind: 'analyze', payload: {}, attempts: 1 }, { requeueError: { message: 'offline' } });
+  await assert.rejects(() => drainOnce(requeueDown, { analyze: async () => { throw new FdcUnavailable(); } }), /could not be rescheduled/);
+  assert.equal(requeueDown.calls.some(call => call.name === 'fail_job'), false);
 });
 
 test('while requeued the post shows the retrying line; the cap maps to the new unavailable copy', () => {

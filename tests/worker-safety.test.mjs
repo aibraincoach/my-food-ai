@@ -20,7 +20,7 @@ test('a USDA retry time reaches the durable queue unchanged instead of fail_job'
   assert.equal(name,'requeue_rate_limited_job');requeued=args;return {data:null,error:null};
  },from(table){assert.equal(table,'jobs');return{update:()=>{const chain={eq:()=>chain,select:()=>chain,maybeSingle:async()=>({data:{id:'job'},error:null})};return chain;}};}};
  assert.deepEqual(await drainOnce(db,{fixture:async()=>{throw limited;}}),{processed:1,failed:false});
- assert.equal(requeued.p_retry_at,new Date(limited.retryAt).toISOString());assert.equal(requeued.p_job_id,'job');
+ assert.ok(Date.parse(requeued.p_retry_at)>=limited.retryAt,'never before Retry-After');assert.equal(requeued.p_job_id,'job');
 });
 test('a lost lease stops the worker before it claims another job',async()=>{
  const calls=[];
