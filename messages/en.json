@@ -1793,7 +1793,14 @@
     "groupSuggestLabel": "Suggest grouping photos",
     "groupSuggestBody": "When you post 3 or more photos at the same place, each within 30 minutes of the last, ask whether to make them one meal.",
     "groupNotifyLabel": "Notify me about it",
-    "groupNotifyBody": "Get one notification when a grouping suggestion is waiting."
+    "groupNotifyBody": "Get one notification when a grouping suggestion is waiting.",
+    "groupQuestion": "{count} photos at the same place. Make them one meal?",
+    "groupQuestionShort": "{count} photos at the same place. Make them one meal?",
+    "makeOneMeal": "Make one meal",
+    "keepSeparate": "Keep separate",
+    "splitBack": "Split back into {count} meals",
+    "joinedToast": "Joined this meal.",
+    "undo": "Undo"
   },
   "adminConsole": {
     "admin": "Admin",

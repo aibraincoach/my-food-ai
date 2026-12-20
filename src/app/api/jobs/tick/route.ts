@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { queueTick } from "@/lib/queue/tick";
 import { LEASE_TTL_SECONDS } from "@/lib/queue/lease";
+import { deliverDueGroupNotifications } from "@/lib/meal-groups/notify";
 
 // Public, idempotent tick: queues work and hands draining to /api/jobs/drain.
 export const maxDuration = 300;
@@ -24,6 +25,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: machineMessage("route_423154fc3564") }, { status: 503, headers });
   }
   try {
+    // #1810: one grouping notification per sitting, 30 minutes after its last photo.
+    try {
+      await deliverDueGroupNotifications(admin);
+    } catch (e) {
+      console.error("meal group notification failed", e instanceof Error ? e.message : "error");
+    }
     const holder = randomUUID();
     const status = await queueTick(admin, holder, LEASE_TTL_SECONDS);
     if (status.started) {

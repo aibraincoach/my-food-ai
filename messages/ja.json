@@ -1793,7 +1793,14 @@
     "groupSuggestLabel": "写真をまとめる提案をする",
     "groupSuggestBody": "同じ場所で、前の写真から30分以内に続けて3枚以上投稿したとき、1つの食事にまとめるかをたずねます。",
     "groupNotifyLabel": "通知で知らせる",
-    "groupNotifyBody": "まとめる提案があるときに1回だけ通知します。"
+    "groupNotifyBody": "まとめる提案があるときに1回だけ通知します。",
+    "groupQuestion": "同じ場所で撮った写真が{count}枚あります。1つの食事にまとめますか？",
+    "groupQuestionShort": "同じ場所で撮った写真が{count}枚あります。1つの食事にまとめますか？",
+    "makeOneMeal": "1つの食事にまとめる",
+    "keepSeparate": "別々のままにする",
+    "splitBack": "{count}件の食事に分ける",
+    "joinedToast": "この食事にまとめました。",
+    "undo": "元に戻す"
   },
   "adminConsole": {
     "admin": "Admin",
