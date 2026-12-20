@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {buildReportRequest,clampReportNote,initialReportChoice,reportOutcome} from '../src/lib/reports/submit.ts';
 
 test('the sheet opens with Whole meal and Something else chosen so Send works in two taps',()=>{
@@ -18,4 +19,12 @@ test('send outcomes map to sent, stale (meal changed), gone (meal removed) and f
  const first=buildReportRequest('same-request',{modelCommentId:'m',fingerprint:'f'},choice);
  const retry=buildReportRequest('same-request',{modelCommentId:'m',fingerprint:'f'},choice);
  assert.equal(retry.requestId,first.requestId);assert.equal(retry.note,'Keep this note');
+});
+
+test('the report entry is only rendered on the owner\'s ready meal, and opens from ?report=1',()=>{
+ const overlay=readFileSync(new URL('../src/components/OutlineOverlay.tsx',import.meta.url),'utf8');
+ assert.match(overlay,/\{owner&&status==='ready'&&!readOnly&&initialized&&<div[^>]*><ReportWrongNumber postId=\{postId\}\/><\/div>\}/);
+ const sheet=readFileSync(new URL('../src/components/ReportWrongNumber.tsx',import.meta.url),'utf8');
+ assert.match(sheet,/new URLSearchParams\(window\.location\.search\)\.get\('report'\) === '1'/);
+ assert.match(sheet,/reportOutcome\(response\.status\)/);
 });
