@@ -95,7 +95,7 @@ function loadAccessPage({role='owner',connections=[]}={}){
    if(name==='server-only')return{};
    if(name==='@/lib/brand')return{APP_NAME:'No Excuses Food App',SITE_URL:'https://example.test'};
    if(name==='@/i18n/format')return{formatDate:(locale,value,zone,options)=>new Intl.DateTimeFormat(locale,{...options,timeZone:zone}).format(value)};
-   if(name==='@/lib/admin/console-copy')return{consoleCopy:copy};
+   if(name==='@/lib/admin/console-copy')return{consoleCopy:copy,sectionCopyForLocale:(locale='en')=>{const tag=String(locale||'').toLowerCase(),base=(tag==='ja'||tag.startsWith('ja-')?ja:en).adminConsole;return{ownerAgentsHeading:base.ownerAgentsHeading,ownerAgentsIntro:base.ownerAgentsIntro,ownerAgentsEmpty:base.ownerAgentsEmpty,ownerAgentsWarning:base.ownerAgentsWarning,ownerAgentsConnect:base.ownerAgentsConnect,ownerAgentsConnectOpen:base.ownerAgentsConnectOpen,ownerAgentsRevoke:base.ownerAgentsRevoke};}};
    if(name==='next/link')return{default:({children,...props})=>React.createElement('a',props,children)};
    if(name==='next/server')return{connection:async()=>{}};
    if(name==='next/navigation')return{notFound:()=>{throw Error('404');},redirect:()=>{throw Error('REDIRECT');},useRouter:()=>({refresh(){}})};

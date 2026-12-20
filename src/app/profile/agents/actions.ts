@@ -7,6 +7,7 @@ export async function createTokenAction(name: string,mode:AgentMode='read_write'
   const db = await createClient();
   const { data: { user }, error } = await db.auth.getUser();
   if (error || !user || user.is_anonymous !== false) return { message_code: "route_ac6a88b19530" };
+  if (kind !== 'token' && kind !== 'link') return { message_code: "agentModeInvalid" };
   try { const result = await createToken(user.id, name,undefined,mode,kind); revalidatePath('/profile'); return result; }
   catch (error) { return { message_code: error instanceof AgentError ? error.message_code : "route_e9844fc0e758" }; }
 }
