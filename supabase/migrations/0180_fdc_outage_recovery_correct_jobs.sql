@@ -107,7 +107,7 @@ begin
  -- meal waiting; resume_comments_after_initial_analysis takes it from here.
  if (select analysis_initialized_at is null from public.posts where id=p_post_id)
   and exists (select 1 from public.jobs j where j.post_id=p_post_id and j.kind='analyze'
-    and j.status='queued' and j.error='fdc: unavailable') then
+    and j.status in ('queued','running') and j.error='fdc: unavailable') then
   return result;
  end if;
  insert into public.jobs(post_id,kind,priority,status)

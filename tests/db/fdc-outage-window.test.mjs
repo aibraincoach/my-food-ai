@@ -254,8 +254,12 @@ test('recovery also takes a meal whose correct job failed because the outage fai
   perform public.append_post_comment(w,u,'no chili');
   if (select status from public.posts where id=w)<>'processing' or (select fail_reason from public.posts where id=w) is distinct from 'fdc: rate limited' then raise exception 'comment moved a waiting meal'; end if;
   if exists (select 1 from public.jobs where post_id=w and kind='correct' and status in ('queued','running','error')) then raise exception 'comment queued a correction while waiting'; end if;
-  -- Across outage retries the meal still waits.
+  -- Across outage retries the meal still waits. A comment landing while the
+  -- retry job is running (claimed) must also leave it waiting.
   perform public.claim_owned_job(4);
+  perform public.append_post_comment(w,u,'and no garlic');
+  if exists (select 1 from public.jobs where post_id=w and kind='correct' and status in ('queued','running','error')) then raise exception 'comment during the running retry queued a correction'; end if;
+  if (select status from public.posts where id=w)<>'processing' or (select fail_reason from public.posts where id=w) is not null then raise exception 'comment during the running retry changed the post'; end if;
   perform public.requeue_rate_limited_job(a3,clock_timestamp()+interval '2 minutes','fdc: unavailable');
   if (select status from public.posts where id=w)<>'processing' or (select fail_reason from public.posts where id=w) is distinct from 'fdc: rate limited' then raise exception 'retry moved a waiting meal'; end if;
   -- The analyze job finishes and sets ready; the trigger applies the comment once.
@@ -280,12 +284,15 @@ test('recovery also takes a meal whose correct job failed because the outage fai
  do $u$ declare u uuid; done uuid:=gen_random_uuid(); a2 uuid:=gen_random_uuid(); c2 uuid:=gen_random_uuid(); begin
   select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
-  -- A real successful correction after the failed analyze keeps the meal excluded.
+  -- A real finished correction after the failed analyze keeps the meal excluded:
+  -- the active job is still the failed correct job, with a finished correct job
+  -- created after the failed analyze.
   insert into public.posts(id,user_id,caption,eaten_at,status,visibility,fail_reason,created_at) values
    (done,u,'done','2026-12-20 09:00:00+00','failed','everyone','Initial meal analysis has not completed. Retry the meal analysis first.','2026-12-20 09:00:00+00');
   insert into public.jobs(id,post_id,kind,status,attempts,error,created_at,finished_at,payload) values
    (a2,done,'analyze','error',1,'fdc: search failed with 400.','2026-12-20 09:00:00+00','2026-12-20 09:00:20+00','{"post_ownership":true}'),
-   (c2,done,'correct','finished',3,null,'2026-12-20 09:05:00+00','2026-12-20 09:05:30+00','{"post_ownership":true,"correction_applied":true,"correction_pending_ids":"[]"}');
+   (c2,done,'correct','error',3,'Initial meal analysis has not completed. Retry the meal analysis first.','2026-12-20 09:02:00+00','2026-12-20 09:02:01+00','{"post_ownership":true}'),
+   (gen_random_uuid(),done,'correct','finished',3,null,'2026-12-20 09:05:00+00','2026-12-20 09:05:30+00','{"post_ownership":true,"correction_applied":true,"correction_pending_ids":"[]"}');
   update public.posts set active_job_id=c2 where id=done;
   update public.fdc_outage_state set recovered_at=null where id;
   if public.recover_fdc_outage_failed_meals('2026-12-20T08:26:00Z',120)<>0 then raise exception 'successful correction recovered'; end if;
