@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mealGroupLinks, isGroupRepresentative, readMealGroupLinks } from '../src/lib/meal-groups/reads.ts';
+import { mergeGroupedCard } from '../src/lib/posts/feed.ts';
+
+test('members map to their group ordered by position; the first photo is the representative', () => {
+  const links = mealGroupLinks([
+    { postId: 'p2', groupId: 'g1', position: 1 },
+    { postId: 'p1', groupId: 'g1', position: 0 },
+    { postId: 'p3', groupId: 'g1', position: 2 },
+    { postId: 'q1', groupId: 'g2', position: 0 },
+  ]);
+  assert.deepEqual(links.get('p1'), { groupId: 'g1', postIds: ['p1', 'p2', 'p3'] });
+  assert.deepEqual(links.get('p3'), { groupId: 'g1', postIds: ['p1', 'p2', 'p3'] });
+  assert.equal(isGroupRepresentative('p1', links), true);
+  assert.equal(isGroupRepresentative('p2', links), false);
+  assert.equal(isGroupRepresentative('solo', links), true, 'a post outside any group always shows');
+  assert.equal(isGroupRepresentative('q1', links), true);
+});
+
+function fakeDb({ first, all, failFirst = false, failAll = false }) {
+  return {
+    from(table) {
+      assert.equal(table, 'meal_group_posts');
+      return {
+        select() { return this; },
+        async in(column) {
+          if (column === 'post_id') return failFirst ? { data: null, error: { message: 'offline' } } : { data: first, error: null };
+          return failAll ? { data: null, error: { message: 'offline' } } : { data: all, error: null };
+        },
+      };
+    },
+  };
+}
+
+test('readMealGroupLinks reads snake_case rows for every group that touches the page', async () => {
+  const db = fakeDb({
+    first: [{ group_id: 'g1', post_id: 'p2', position: 1 }],
+    all: [
+      { group_id: 'g1', post_id: 'p1', position: 0 },
+      { group_id: 'g1', post_id: 'p2', position: 1 },
+      { group_id: 'g1', post_id: 'p3', position: 2 },
+    ],
+  });
+  const links = await readMealGroupLinks(db, ['p2']);
+  assert.deepEqual(links.get('p2'), { groupId: 'g1', postIds: ['p1', 'p2', 'p3'] });
+  assert.deepEqual(await readMealGroupLinks(db, []), new Map());
+});
+
+test('a failed group read shows posts separately instead of failing the page', async () => {
+  assert.deepEqual(await readMealGroupLinks(fakeDb({ first: [], all: [], failFirst: true }), ['p1']), new Map());
+  assert.deepEqual(await readMealGroupLinks(fakeDb({ first: [{ group_id: 'g1', post_id: 'p1', position: 0 }], all: [], failAll: true }), ['p1']), new Map());
+  const throwing = { from() { throw Error('no such table'); } };
+  assert.deepEqual(await readMealGroupLinks(throwing, ['p1']), new Map());
+});
+
+test('a group card sums every photo’s foods and shows every photo’s slide once', () => {
+  const card = (id, caption, items, slides, eaten_at) => ({ id, caption, items, slides, eaten_at, status: 'ready', photoUrl: slides[0]?.url ?? null });
+  const p1 = card('p1', '', [{ id: 'i1', calories: 100 }], [{ url: 'u1', kind: 'photo' }], '2026-11-22T10:00:00Z');
+  const p2 = card('p2', 'Hot pot', [{ id: 'i2', calories: 200 }], [{ url: 'u2', kind: 'photo' }], '2026-11-22T10:10:00Z');
+  const p3 = card('p3', 'Later', [{ id: 'i3', calories: 300 }], [{ url: 'u3', kind: 'photo' }], '2026-11-22T10:20:00Z');
+  const byId = new Map([['p1', p1], ['p2', p2], ['p3', p3]]);
+  const link = { groupId: 'g1', postIds: ['p1', 'p2', 'p3'] };
+  const merged = mergeGroupedCard(p1, link, byId);
+  assert.equal(merged.id, 'p1', 'the first photo post stands for the group');
+  assert.equal(merged.eaten_at, '2026-11-22T10:00:00Z');
+  assert.equal(merged.caption, 'Hot pot', 'first non-empty caption');
+  assert.deepEqual(merged.items.map(item => item.id), ['i1', 'i2', 'i3']);
+  assert.deepEqual(merged.slides.map(slide => slide.url), ['u1', 'u2', 'u3']);
+  assert.deepEqual(merged.group, { id: 'g1', postIds: ['p1', 'p2', 'p3'] });
+  assert.equal(mergeGroupedCard(p1, undefined, byId), p1, 'an ungrouped post is unchanged');
+});

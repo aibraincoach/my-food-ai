@@ -1,0 +1,64 @@
+import type {SupabaseClient} from '@supabase/supabase-js';
+
+// Read side of meal groups (#1810 Part 2): every place that lists or counts
+// meals shows a group once, as its first photo's post (lowest position), with
+// the group's member post ids in photo order. Each photo stays its own post.
+
+export interface MealGroupLink {
+ groupId:string;
+ /** Member post ids ordered by position; the first is the representative. */
+ postIds:string[];
+}
+
+export interface MealGroupMembership {
+ postId:string;
+ groupId:string;
+ position:number;
+}
+
+/** Map every member post id to its group. Pure; used by readers and tests. */
+export function mealGroupLinks(members:MealGroupMembership[]):Map<string,MealGroupLink>{
+ const byGroup=new Map<string,MealGroupMembership[]>();
+ for(const row of members){
+  const list=byGroup.get(row.groupId);
+  if(list)list.push(row);else byGroup.set(row.groupId,[row]);
+ }
+ const links=new Map<string,MealGroupLink>();
+ for(const [groupId,list] of byGroup){
+  list.sort((a,b)=>a.position-b.position||a.postId.localeCompare(b.postId));
+  const postIds=list.map(row=>row.postId);
+  for(const row of list)links.set(row.postId,{groupId,postIds});
+ }
+ return links;
+}
+
+/** True when this post is the one card that stands for its group. */
+export function isGroupRepresentative(postId:string,links:Map<string,MealGroupLink>):boolean{
+ const link=links.get(postId);
+ return !link||link.postIds[0]===postId;
+}
+
+type GroupPostRow={group_id:string;post_id:string;position:number};
+const memberships=(rows:unknown):MealGroupMembership[]=>Array.isArray(rows)
+ ?(rows as GroupPostRow[]).map(row=>({postId:row.post_id,groupId:row.group_id,position:Number(row.position)||0}))
+ :[];
+
+/**
+ * Read the groups that include any of the given posts (service role or the
+ * owner's client). A failed or unavailable read shows the posts separately:
+ * it can never lose a meal or count it twice.
+ */
+export async function readMealGroupLinks(db:SupabaseClient,postIds:string[]):Promise<Map<string,MealGroupLink>>{
+ if(!postIds.length)return new Map();
+ try{
+  const first=await db.from('meal_group_posts').select('group_id,post_id,position').in('post_id',postIds);
+  if(first.error)return new Map();
+  const groupIds=[...new Set(memberships(first.data).map(row=>row.groupId))];
+  if(!groupIds.length)return new Map();
+  const all=await db.from('meal_group_posts').select('group_id,post_id,position').in('group_id',groupIds);
+  if(all.error)return new Map();
+  return mealGroupLinks(memberships(all.data));
+ }catch{
+  return new Map();
+ }
+}

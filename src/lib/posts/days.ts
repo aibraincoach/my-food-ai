@@ -8,8 +8,9 @@ import { viewerPhotoUrl } from "@/lib/posts/feed-photo-url";
 import { CURRENT_ITEM_COLUMNS, CURRENT_NUTRITION_BASE_COLUMNS, mapCurrentItems, requireStoredNutrition, nutritionNumber, hasNutrientTrace, sumNutrition, type CurrentItem, type MealTotals, type NutritionRow } from "@/lib/nutrition/totals";
 import { readMedEntries, readMonthMedCounts } from "@/lib/meds/store";
 import type { MedEntry } from "@/lib/meds/meds";
+import { readMealGroupLinks } from "@/lib/meal-groups/reads";
 
-export interface DayPost { id: string; caption: string; eatenAt: string; photoUrl: string | null; items: CurrentItem[]; totals: MealTotals }
+export interface DayPost { id: string; caption: string; eatenAt: string; photoUrl: string | null; items: CurrentItem[]; totals: MealTotals; group?: { id: string; postIds: string[] } }
 // pending: meals of that day still being analysed or waiting for a reply; they are listed nowhere yet and are counted apart.
 export interface LoggedDay { date: string; posts: DayPost[]; totals: MealTotals; intake: IntakeTotals | null; pending: number; entries?: MedEntry[] }
 export function validZone(zone?: string | null): string {
@@ -78,6 +79,40 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
       else groups.set(date, { date, posts: [post], totals: post.totals, intake: emptyIntake(), pending: 0 });
     }
     if ((data?.length ?? 0) < 100) break;
+  }
+  // #1810: a group shows once in the day list, as its first photo's post with
+  // every photo's foods; day totals above already include every photo.
+  {
+    const allIds = [...groups.values()].flatMap(day => day.posts.map(post => post.id));
+    const links = await readMealGroupLinks(supabase, allIds);
+    if (links.size) {
+      const byId = new Map<string, DayPost>();
+      for (const day of groups.values()) for (const post of day.posts) byId.set(post.id, post);
+      for (const day of groups.values()) {
+        const seen = new Set<string>();
+        const next: DayPost[] = [];
+        for (const post of day.posts) {
+          const link = links.get(post.id);
+          if (!link) { next.push(post); continue; }
+          const representativeId = link.postIds[0];
+          if (seen.has(representativeId)) continue;
+          seen.add(representativeId);
+          const members = link.postIds.map(id => byId.get(id)).filter((member): member is DayPost => Boolean(member));
+          if (members.length < 2) { next.push(post); continue; }
+          const representative = members.find(member => member.id === representativeId) ?? members[0];
+          const items = members.flatMap(member => member.items);
+          next.push({
+            ...representative,
+            caption: members.find(member => member.caption?.trim())?.caption ?? "",
+            items,
+            totals: sumNutrition(items),
+            photoUrl: representative.photoUrl ?? members.find(member => member.photoUrl)?.photoUrl ?? null,
+            group: { id: link.groupId, postIds: link.postIds },
+          });
+        }
+        day.posts = next;
+      }
+    }
   }
   // Water and caffeine appear on their day, including a day with no meal (never a target).
   {
