@@ -13,7 +13,7 @@ if(url.pathname==='/v1/asr/transcribe'&&req.method==='POST'){
   return send(200,{transcript:'A bowl of porridge'});
  }catch{return send(400,{error:'Scripted transcription needs multipart form data'});}
 }
-if(url.pathname.startsWith('/fdc/v1/')){if(mode==='fdc-429'){res.writeHead(429,{'Content-Type':'application/json','Retry-After':'120'}).end(JSON.stringify({error:'Scripted USDA rate limit'}));return;}const query=url.searchParams.get('query')??json().query??'';
+if(url.pathname.startsWith('/fdc/v1/')){if(mode==='fdc-429'){res.writeHead(429,{'Content-Type':'application/json','Retry-After':'120'}).end(JSON.stringify({error:'Scripted USDA rate limit'}));return;}if(mode==='fdc-400'){res.writeHead(400,{'Content-Type':'application/json'}).end(JSON.stringify({error:'Bad Request',message:'Invalid request. Please try again.'}));return;}const query=url.searchParams.get('query')??json().query??'';
  // The canonical Coffee tile revalidates through the real USDA parser. Synthetic
  // fixture values only; all other unmatched searches still return no candidates.
  if(query.replace(/[+,]/g,'').trim().toLowerCase()==='coffee brewed from grounds prepared with tap water')return send(200,{totalPages:1,foods:[{fdcId:9900463,description:'Coffee, brewed from grounds, prepared with tap water',dataType:'SR Legacy',foodCategory:'Beverages',foodNutrients:[[1008,'Energy','KCAL',1],[1003,'Protein','G',0],[1004,'Total lipid (fat)','G',0],[1005,'Carbohydrate','G',0],[1079,'Fiber','G',0],[2000,'Sugars','G',0],[1093,'Sodium','MG',0],[1051,'Water','G',99],[1057,'Caffeine','MG',40]].map(([nutrientId,nutrientName,unitName,value])=>({nutrientId,nutrientName,unitName,value}))}]});

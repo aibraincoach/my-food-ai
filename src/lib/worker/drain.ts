@@ -1,5 +1,5 @@
 import {MetaApiError, storedModelFailure} from "@/lib/meta/client";
-import { FdcRateLimited } from "@/lib/fdc/client";
+import { FdcRateLimited, FdcUnavailable } from "@/lib/fdc/client";
 import { traceContext } from "@/lib/trace/context";
 import { ioError } from "@/lib/worker/errors";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -12,6 +12,12 @@ import { workerConcurrency } from "@/lib/worker/concurrency";
 import { WORKER_PROCESSING_MS, HANDOFF_REQUEST_MS, workerHandoffDelay } from "./budget";
 
 const WORK_MS = 60_000;
+// Bounded requeue for USDA outages and rate limits: 2, 5, 15, 30, 60, then 60 minutes.
+export const FDC_REQUEUE_DELAYS_MIN = [2, 5, 15, 30, 60, 60] as const;
+function fdcRequeueCount(payload: unknown): number {
+  const value = Number((payload as { fdc_requeues?: unknown } | null)?.fdc_requeues);
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
 
 export interface DrainStats {
   processed: number;
@@ -31,12 +37,32 @@ export async function drainOnce(admin: SupabaseClient, handlers: JobHandlers = j
       await finishJob(admin, job.id, true);
       return { processed: 1, failed: false };
     }
-    if (e instanceof FdcRateLimited) {
-      const { error, status } = await admin.rpc("requeue_rate_limited_job", {
-        p_job_id: job.id, p_retry_at: new Date(e.retryAt).toISOString(), p_message: e.message,
+    if (e instanceof FdcRateLimited || e instanceof FdcUnavailable) {
+      const requeues = fdcRequeueCount(job.payload);
+      if (requeues < FDC_REQUEUE_DELAYS_MIN.length) {
+        // Merge the counter into the latest running payload (a handler may have
+        // written its own fields mid-run). requeue_rate_limited_job sets the post's
+        // fail_reason to 'fdc: rate limited', which PostCard shows as the retrying line.
+        const current = await admin.from("jobs").select("payload").eq("id", job.id).eq("status", "running").maybeSingle();
+        if (current.error) throw ioError(`fdc requeue payload could not be read: ${current.error.message}`, current.error, current.status);
+        if (!current.data) return { processed: 1, failed: false }; // no longer our running job: leave it to its new owner
+        const saved = await admin.from("jobs").update({ payload: { ...((current.data as { payload?: Record<string, unknown> }).payload ?? {}), fdc_requeues: requeues + 1 } }).eq("id", job.id).eq("status", "running").select("id").maybeSingle();
+        if (saved.error) throw ioError(`fdc requeue count could not be saved: ${saved.error.message}`, saved.error, saved.status);
+        if (!saved.data) return { processed: 1, failed: false }; // no longer our running job: leave it to its new owner
+        // Outage waits use the schedule; a rate limit never retries before Retry-After or the schedule slot.
+        const retryAt = Math.max(e instanceof FdcRateLimited ? e.retryAt : 0, Date.now() + FDC_REQUEUE_DELAYS_MIN[requeues] * 60_000);
+        const { error, status } = await admin.rpc("requeue_rate_limited_job", {
+          p_job_id: job.id, p_retry_at: new Date(retryAt).toISOString(), p_message: e.message,
+        });
+        if (error) throw ioError("Rate-limited job could not be rescheduled.", error, status);
+        return { processed: 1, failed: false };
+      }
+      // Cap reached: the outage waits end in a distinct unavailable reason; a 429 keeps the busy copy.
+      const { error, status } = await admin.rpc("fail_job", {
+        p_job_id: job.id, p_message: e instanceof FdcUnavailable ? "fdc: unavailable" : e.message, p_retriable: false,
       });
-      if (error) throw ioError("Rate-limited job could not be rescheduled.", error, status);
-      return { processed: 1, failed: false };
+      if (error) throw ioError(`fail_job failed: ${error.message}`, error, status);
+      return { processed: 1, failed: true };
     }
     // The database locks the running job and commits job/post failure together.
     // attempts was incremented by claim_job; the third retriable error is final.
