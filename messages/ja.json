@@ -1948,6 +1948,7 @@
     "add": "追加",
     "editLabel": "{name}を編集",
     "timeInvalid": "時間は現在から1時間より先にできません。"
+
   },
   "map": {
     "title": "地図",

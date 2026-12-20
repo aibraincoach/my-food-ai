@@ -1948,6 +1948,7 @@
     "add": "Add",
     "editLabel": "Edit {name}",
     "timeInvalid": "The time can’t be more than one hour from now."
+
   },
   "map": {
     "title": "Map",
