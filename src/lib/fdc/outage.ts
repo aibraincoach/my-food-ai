@@ -101,9 +101,9 @@ export async function maintainFdcOutage(admin: SupabaseClient, options: {
     }
   }
 
-  const waiting = await admin.from("jobs").select("id", { count: "exact", head: true }).eq("status", "queued").eq("error", "fdc: unavailable");
+  const waiting = await admin.rpc("fdc_outage_waiting_jobs");
   if (waiting.error) throw ioError(`fdc outage waiting jobs could not be counted: ${waiting.error.message}`, waiting.error, waiting.status);
-  if ((waiting.count ?? 0) > 0) {
+  if (Number(waiting.data) > 0) {
     const claimed = await admin.rpc("claim_fdc_outage_probe");
     if (claimed.error) throw ioError(`fdc outage probe could not be claimed: ${claimed.error.message}`, claimed.error, claimed.status);
     if (claimed.data === true) {

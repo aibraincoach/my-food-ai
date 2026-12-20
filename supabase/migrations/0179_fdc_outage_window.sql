@@ -36,7 +36,7 @@ language sql stable security definer set search_path=public,pg_temp as $$
   select coalesce(started_at,created_at)+interval '360 seconds' from public.jobs where status='running'
   union all
   select coalesce((select last_probe_at from public.fdc_outage_state where id) + interval '5 minutes', now())
-   where exists (select 1 from public.jobs j where j.status='queued' and j.error='fdc: unavailable')
+   where exists (select 1 from public.jobs j join public.posts p on p.id=j.post_id where j.status='queued' and j.error='fdc: unavailable' and p.deleted_at is null)
  ) wakes
 $$;
 revoke all on function public.next_worker_wake() from public,anon,authenticated;
@@ -77,7 +77,7 @@ create or replace function public.claim_fdc_outage_probe() returns boolean
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare changed boolean;
 begin
- if not exists (select 1 from public.jobs j where j.status='queued' and j.error='fdc: unavailable') then
+ if not exists (select 1 from public.jobs j join public.posts p on p.id=j.post_id where j.status='queued' and j.error='fdc: unavailable' and p.deleted_at is null) then
   return false;
  end if;
  insert into public.fdc_outage_state(id) values (true) on conflict (id) do nothing;
@@ -98,9 +98,10 @@ declare r record; n int:=0; stamp timestamptz:=clock_timestamp();
 begin
  if p_limit is null or p_limit<1 or p_limit>50 then raise exception 'Invalid release limit' using errcode='22023'; end if;
  if p_stagger_seconds is null or p_stagger_seconds<0 or p_stagger_seconds>300 then raise exception 'Invalid release stagger' using errcode='22023'; end if;
- for r in select j.id from public.jobs j where j.status='queued' and j.error='fdc: unavailable'
+ for r in select j.id from public.jobs j join public.posts p on p.id=j.post_id
+  where j.status='queued' and j.error='fdc: unavailable' and p.deleted_at is null
   and j.run_after>clock_timestamp()+interval '1 minute'
-  order by j.created_at,j.id limit p_limit for update skip locked
+  order by j.created_at,j.id limit p_limit for update of j skip locked
  loop
   update public.jobs set run_after=stamp + make_interval(secs=>n*p_stagger_seconds) where id=r.id;
   n:=n+1;
@@ -109,6 +110,15 @@ begin
 end $$;
 revoke all on function public.release_fdc_outage_jobs(int,int) from public,anon,authenticated;
 grant execute on function public.release_fdc_outage_jobs(int,int) to service_role;
+
+-- Waiting outage meals: queued outage jobs whose meal is not deleted.
+create or replace function public.fdc_outage_waiting_jobs() returns integer
+language sql stable security definer set search_path=public,pg_temp as $$
+ select count(*)::integer from public.jobs j join public.posts p on p.id=j.post_id
+ where j.status='queued' and j.error='fdc: unavailable' and p.deleted_at is null
+$$;
+revoke all on function public.fdc_outage_waiting_jobs() from public,anon,authenticated;
+grant execute on function public.fdc_outage_waiting_jobs() to service_role;
 
 -- One-time recovery of meals that already failed in this outage: posts failed
 -- since p_since with the outage failure reason (or the earlier gateway-400 form

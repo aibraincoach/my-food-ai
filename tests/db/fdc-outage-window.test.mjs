@@ -58,6 +58,11 @@ test('outage state, probe throttle, staggered release, one-time recovery and pro
     insert into public.jobs(post_id,kind,status,error,run_after,payload)
      values(post_id,'analyze','queued','fdc: unavailable',clock_timestamp()+interval '60 minutes','{"post_ownership":true,"fdc_first_at":"2026-12-20T12:00:00Z"}');
    end loop;
+   -- A deleted meal's queued outage job is not counted, probed, woken or released.
+   insert into public.posts(user_id,status,created_at,deleted_at) values(owner_id,'processing','2026-12-20T12:00:00Z',clock_timestamp()) returning id into deleted_post;
+   insert into public.jobs(post_id,kind,status,error,run_after,payload)
+    values(deleted_post,'analyze','queued','fdc: unavailable',clock_timestamp()+interval '60 minutes','{"post_ownership":true}');
+   if public.fdc_outage_waiting_jobs() is distinct from 5 then raise exception 'waiting count wrong'; end if;
    update public.fdc_outage_state set last_probe_at=null where id;
    if public.claim_fdc_outage_probe() is not true then raise exception 'first probe not claimed'; end if;
    if public.claim_fdc_outage_probe() is not false then raise exception 'probe claimed twice within five minutes'; end if;

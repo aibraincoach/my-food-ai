@@ -151,13 +151,14 @@ test('an outage waits up to 24 hours from the first failure with waits growing t
   const delays = [2, 5, 15, 30, 60, 60, 60, 60];
   for (const [requeues, minutes] of delays.entries()) {
     const first = new Date(Date.now() - requeues * 60_000).toISOString();
-    const job = { id: 'job-1', post_id: 'post-1', kind: 'analyze', payload: requeues ? { fdc_requeues: requeues, fdc_first_at: first } : {}, attempts: 1 };
+    const job = { id: 'job-1', post_id: 'post-1', kind: 'analyze', payload: requeues ? { fdc_outage_requeues: requeues, fdc_first_at: first } : {}, attempts: 1 };
     const db = fakeWorkerDb(job);
     const before = Date.now();
     const result = await drainOnce(db, { analyze: async () => { throw new FdcUnavailable(); } });
     assert.deepEqual(result, { processed: 1, failed: false });
     const patch = db.updates[0].patch.payload;
-    assert.equal(patch.fdc_requeues, requeues + 1);
+    assert.equal(patch.fdc_outage_requeues, requeues + 1);
+    assert.equal(patch.fdc_requeues, 0, 'outage retries do not consume the 429 cap');
     assert.ok(Number.isFinite(Date.parse(patch.fdc_first_at)), 'first failure time is stored');
     if (requeues) assert.equal(patch.fdc_first_at, first, 'the first failure time is preserved');
     const requeue = db.calls.find(call => call.name === 'requeue_rate_limited_job');
@@ -175,11 +176,11 @@ test('an outage waits up to 24 hours from the first failure with waits growing t
   const stored = Date.parse(firstDb.updates[0].patch.payload.fdc_first_at);
   assert.ok(stored >= t0 && stored <= Date.now());
   // Just before 24 hours it still waits, well past the old 6-try cap.
-  const almost = fakeWorkerDb({ id: 'job-1', post_id: 'post-1', kind: 'analyze', payload: { fdc_requeues: 40, fdc_first_at: new Date(Date.now() - 24 * 3600_000 + 60_000).toISOString() }, attempts: 1 });
+  const almost = fakeWorkerDb({ id: 'job-1', post_id: 'post-1', kind: 'analyze', payload: { fdc_outage_requeues: 40, fdc_first_at: new Date(Date.now() - 24 * 3600_000 + 60_000).toISOString() }, attempts: 1 });
   assert.deepEqual(await drainOnce(almost, { analyze: async () => { throw new FdcUnavailable(); } }), { processed: 1, failed: false });
   assert.equal(almost.calls.some(call => call.name === 'requeue_rate_limited_job'), true);
   // At 24 hours from the first failure it fails with fdc: unavailable.
-  const capped = fakeWorkerDb({ id: 'job-1', post_id: 'post-1', kind: 'analyze', payload: { fdc_requeues: 41, fdc_first_at: new Date(Date.now() - 24 * 3600_000).toISOString() }, attempts: 1 });
+  const capped = fakeWorkerDb({ id: 'job-1', post_id: 'post-1', kind: 'analyze', payload: { fdc_outage_requeues: 41, fdc_first_at: new Date(Date.now() - 24 * 3600_000).toISOString() }, attempts: 1 });
   const result = await drainOnce(capped, { analyze: async () => { throw new FdcUnavailable(); } });
   assert.deepEqual(result, { processed: 1, failed: true });
   const failed = capped.calls.find(call => call.name === 'fail_job');
@@ -209,12 +210,39 @@ test('a 429 rate limit keeps Retry-After and uses the same cap with the busy cop
   assert.equal(failureMessageKey(failed.args.p_message), 'failureDatabaseBusy');
 });
 
+test('a real 429 after many outage retries still gets the full 6-requeue rate-limit cap', async () => {
+  const job = { id: 'job-5', post_id: 'post-5', kind: 'analyze', payload: { fdc_outage_requeues: 12, fdc_first_at: new Date(Date.now() - 10 * 3600_000).toISOString() }, attempts: 1 };
+  const db = fakeWorkerDb(job);
+  const before = Date.now();
+  assert.deepEqual(await drainOnce(db, { analyze: async () => { throw new FdcRateLimited(120); } }), { processed: 1, failed: false });
+  const patch = db.updates[0].patch.payload;
+  assert.equal(patch.fdc_requeues, 1, 'the 429 counter starts from zero after an outage');
+  assert.equal(patch.fdc_outage_requeues, 12, 'the outage counter is untouched');
+  const requeue = db.calls.find(call => call.name === 'requeue_rate_limited_job');
+  assert.ok(requeue, 'not failed on the first 429 after the outage');
+  const wait = Date.parse(requeue.args.p_retry_at) - before;
+  assert.ok(wait >= 120_000 - 50 && wait <= 120_000 + 5_000, 'the 429 schedule applies: ' + wait);
+  // Legacy payloads that counted outage retries in fdc_requeues are reset too.
+  const legacy = fakeWorkerDb({ id: 'job-5', post_id: 'post-5', kind: 'analyze', payload: { fdc_requeues: 5 }, attempts: 1 });
+  await drainOnce(legacy, { analyze: async () => { throw new FdcRateLimited(120); } });
+  assert.equal(legacy.updates[0].patch.payload.fdc_requeues, 6, 'a legacy counter of 5 still has one 429 try left');
+});
+
+test('an outage wait never schedules past the 24-hour window', async () => {
+  const first = new Date(Date.now() - 24 * 3600_000 + 30_000).toISOString();
+  const db = fakeWorkerDb({ id: 'job-6', post_id: 'post-6', kind: 'analyze', payload: { fdc_outage_requeues: 9, fdc_first_at: first }, attempts: 1 });
+  const before = Date.now();
+  assert.deepEqual(await drainOnce(db, { analyze: async () => { throw new FdcUnavailable(); } }), { processed: 1, failed: false });
+  const wait = Date.parse(db.calls.find(call => call.name === 'requeue_rate_limited_job').args.p_retry_at) - before;
+  assert.ok(wait <= 31_000, 'the last wait ends at the 24-hour mark, not 60 minutes later: ' + wait);
+});
+
 test('the requeue counter merges into the latest payload without dropping mid-run fields', async () => {
   const db = fakeWorkerDb({ id: 'job-4', post_id: 'post-4', kind: 'correct', payload: { post_ownership: true }, attempts: 1 }, { currentPayload: { post_ownership: true, correction_from_sequence: 7, correction_pending_ids: ['c1'] } });
   assert.deepEqual(await drainOnce(db, { correct: async () => { throw new FdcUnavailable(); } }), { processed: 1, failed: false });
   const patch = db.updates[0].patch.payload;
   assert.ok(Number.isFinite(Date.parse(patch.fdc_first_at)), 'first failure time is stored');
-  assert.deepEqual({ ...patch, fdc_first_at: 'stored' }, { post_ownership: true, correction_from_sequence: 7, correction_pending_ids: ['c1'], fdc_requeues: 1, fdc_first_at: 'stored' });
+  assert.deepEqual({ ...patch, fdc_first_at: 'stored' }, { post_ownership: true, correction_from_sequence: 7, correction_pending_ids: ['c1'], fdc_requeues: 0, fdc_outage_requeues: 1, fdc_first_at: 'stored' });
   const gone = fakeWorkerDb({ id: 'job-4', post_id: 'post-4', kind: 'correct', payload: {}, attempts: 1 }, { readMissing: true });
   assert.deepEqual(await drainOnce(gone, { correct: async () => { throw new FdcUnavailable(); } }), { processed: 1, failed: false });
   assert.equal(gone.calls.some(call => call.name === 'requeue_rate_limited_job'), false);
@@ -304,6 +332,7 @@ function fakeOutageDb({ state = { recovered_at: null }, waiting = 0, recovery = 
     rpc: async (name, args) => {
       calls.push({ name, args });
       if (name === 'recover_fdc_outage_failed_meals') return { data: recovery, error: null };
+      if (name === 'fdc_outage_waiting_jobs') return { data: waiting, error: null };
       if (name === 'note_fdc_outage_start') return { data: true, error: null };
       if (name === 'claim_fdc_outage_probe') return { data: claim, error: null };
       if (name === 'note_fdc_outage_end') return { data: end, error: null };
@@ -315,10 +344,6 @@ function fakeOutageDb({ state = { recovered_at: null }, waiting = 0, recovery = 
         select() { return this; }, eq() { return this; },
         maybeSingle: async () => ({ data: state, error: null }),
         update(patch) { updates.push(patch); return { eq() { return this; }, is: async () => ({ data: null, error: null }) }; },
-      };
-      if (table === 'jobs') return {
-        select() { return this; }, eq() { return this; },
-        then(resolve) { resolve({ count: waiting, error: null }); },
       };
       throw Error('Unexpected table ' + table);
     },

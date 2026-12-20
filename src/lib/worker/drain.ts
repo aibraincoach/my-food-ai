@@ -25,6 +25,13 @@ function fdcRequeueCount(payload: unknown): number {
   const value = Number((payload as { fdc_requeues?: unknown } | null)?.fdc_requeues);
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
 }
+// Outage retries use their own counter so a real 429 after an outage still gets
+// the full 6-requeue cap. Jobs queued before the split carry fdc_requeues only.
+function fdcOutageRequeueCount(payload: unknown): number {
+  const record = payload as { fdc_outage_requeues?: unknown; fdc_requeues?: unknown } | null;
+  const value = Number(record?.fdc_outage_requeues ?? record?.fdc_requeues);
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
 function fdcFirstFailureAt(payload: unknown, now: number): number {
   const value = (payload as { fdc_first_at?: unknown } | null)?.fdc_first_at;
   const parsed = typeof value === "string" ? Date.parse(value) : NaN;
@@ -52,10 +59,12 @@ export async function drainOnce(admin: SupabaseClient, handlers: JobHandlers = j
     if (e instanceof FdcRateLimited || e instanceof FdcUnavailable) {
       const outage = e instanceof FdcUnavailable;
       const requeues = fdcRequeueCount(job.payload);
+      const outageRequeues = fdcOutageRequeueCount(job.payload);
       const now = Date.now();
       const firstAt = outage ? fdcFirstFailureAt(job.payload, now) : now;
       // A 429 stops at the 6-requeue cap; an outage waits up to 24 hours from its first failure.
-      const capped = outage ? now - firstAt >= FDC_OUTAGE_WINDOW_MS : requeues >= FDC_REQUEUE_DELAYS_MIN.length;
+      const remainingMs = outage ? firstAt + FDC_OUTAGE_WINDOW_MS - now : 0;
+      const capped = outage ? remainingMs <= 0 : requeues >= FDC_REQUEUE_DELAYS_MIN.length;
       if (!capped) {
         // Merge the counter into the latest running payload (a handler may have
         // written its own fields mid-run). requeue_rate_limited_job sets the post's
@@ -63,17 +72,20 @@ export async function drainOnce(admin: SupabaseClient, handlers: JobHandlers = j
         const current = await admin.from("jobs").select("payload").eq("id", job.id).eq("status", "running").maybeSingle();
         if (current.error) throw ioError(`fdc requeue payload could not be read: ${current.error.message}`, current.error, current.status);
         if (!current.data) return { processed: 1, failed: false }; // no longer our running job: leave it to its new owner
-        const patch: Record<string, unknown> = {
-          ...((current.data as { payload?: Record<string, unknown> }).payload ?? {}),
-          fdc_requeues: requeues + 1,
-          ...(outage ? { fdc_first_at: new Date(firstAt).toISOString() } : {}),
-        };
+        const patch: Record<string, unknown> = outage
+          // An outage keeps its own counter and resets the 429 counter, so a 429
+          // once USDA is back gets the full rate-limit cap.
+          ? { ...((current.data as { payload?: Record<string, unknown> }).payload ?? {}), fdc_requeues: 0, fdc_outage_requeues: outageRequeues + 1, fdc_first_at: new Date(firstAt).toISOString() }
+          : { ...((current.data as { payload?: Record<string, unknown> }).payload ?? {}), fdc_requeues: requeues + 1 };
         const saved = await admin.from("jobs").update({ payload: patch }).eq("id", job.id).eq("status", "running").select("id").maybeSingle();
         if (saved.error) throw ioError(`fdc requeue count could not be saved: ${saved.error.message}`, saved.error, saved.status);
         if (!saved.data) return { processed: 1, failed: false }; // no longer our running job: leave it to its new owner
-        // A rate limit never retries before Retry-After or the schedule slot; an outage follows its growing schedule.
-        const delayMin = outage ? fdcOutageDelayMin(requeues) : FDC_REQUEUE_DELAYS_MIN[requeues];
-        const retryAt = Math.max(e instanceof FdcRateLimited ? e.retryAt : 0, now + delayMin * 60_000);
+        // A rate limit never retries before Retry-After or the schedule slot; an
+        // outage follows its growing schedule and never waits past the 24 hours.
+        const delayMs = outage
+          ? Math.min(fdcOutageDelayMin(outageRequeues) * 60_000, Math.max(1_000, remainingMs))
+          : FDC_REQUEUE_DELAYS_MIN[requeues] * 60_000;
+        const retryAt = Math.max(e instanceof FdcRateLimited ? e.retryAt : 0, now + delayMs);
         const { error, status } = await admin.rpc("requeue_rate_limited_job", {
           p_job_id: job.id, p_retry_at: new Date(retryAt).toISOString(), p_message: e.message,
         });
