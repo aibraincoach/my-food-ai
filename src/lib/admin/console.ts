@@ -5,6 +5,7 @@ import {notFound} from 'next/navigation';
 import {requireOwner} from './owner';
 import {createAdminClient} from '@/lib/supabase/admin';
 import {adminUuid,record,list} from './content-projection';
+import {projectOwnerAgentConnections} from '@/lib/agents/owner-connection';
 export const consoleFilters=['joined','active','errors','everyone'] as const;
 export type ConsoleFilter=typeof consoleFilters[number];
 export const consoleFilter=(value:unknown):ConsoleFilter=>consoleFilters.includes(value as ConsoleFilter)?value as ConsoleFilter:'joined';
@@ -35,8 +36,5 @@ export async function readOwnerAgentConnections(ownerId:string,signal?:AbortSign
  const {data,error}=signal?await query.abortSignal(signal):await query;
  signal?.throwIfAborted();
  if(error||!Array.isArray(data))throw Error('Owner connections could not be loaded.');
- return data.map(value=>{const r=record(value);
-  if(!adminUuid(r.id)||typeof r.name!=='string'||!r.name.trim()||[...r.name].length>40||typeof r.token_last4!=='string'||!/^[A-Za-z0-9]{4}$/.test(r.token_last4))throw Error('Invalid owner connection');
-  return{id:r.id,name:r.name,token_last4:r.token_last4,created_at:stamp(r.created_at),last_used_at:r.last_used_at===null?null:stamp(r.last_used_at),revoked_at:r.revoked_at===null?null:stamp(r.revoked_at)};
- });
+ return projectOwnerAgentConnections(data);
 }
