@@ -184,7 +184,8 @@ test('a recovered meal that reaches ready sends exactly one ready notification',
     assert.equal(job.status, 'queued');
     assert.equal(job.error, 'fdc: unavailable');
     assert.equal(job.payload.fdc_recovered, true);
-    // The recovered job runs through the normal analysis path and becomes ready.
+    // The recovered job is claimed and runs through the normal analysis path.
+    sql(`update jobs set status='running',started_at=now() where id='${job.id}';`);
     const named = await analyzePost(admin, postId, '', job.id);
     await exports.persistAnalysis(admin, named, [nutrition], job.id);
     const post = checked(await admin.from('posts').select('status').eq('id', postId).single());
