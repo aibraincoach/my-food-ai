@@ -221,13 +221,13 @@ test('/agents/guide redirects non-owners and shows the owner section with the ad
  for(const text of['Owner agent connection','https://example.test/mcp/owner/k/&lt;key&gt;','Admin access','Paste the address as the server address. No other key is needed.',WARNING,'60 calls a minute'])assert.ok(html.includes(text),text);
  assert.doesNotMatch(html,/mfa_own_[A-Za-z0-9]{8,}/);
 });
-test('canSeeOwnerGuide allows only a signed-in owner and ownerGuideHtml keeps the address shape',()=>{
- assert.equal(canSeeOwnerGuide({id:'owner-id'},{role:'owner'}),true);
- assert.equal(canSeeOwnerGuide({id:'admin-id'},{role:'admin'}),false);
- assert.equal(canSeeOwnerGuide({id:'user-id'},{role:'user'}),false);
- assert.equal(canSeeOwnerGuide(null,{role:'owner'}),false);
- assert.equal(canSeeOwnerGuide({id:'owner-id'},null),false);
- assert.equal(canSeeOwnerGuide({},{role:'owner'}),false);
+test('canSeeOwnerGuide reads the profile role through the db client and reports each result',async()=>{
+ const db=(result)=> ({from(table){assert.equal(table,'profiles');const chain={select(){return chain;},eq(){return chain;},maybeSingle:async()=>result};return chain;}});
+ assert.deepEqual(await canSeeOwnerGuide(db({data:{role:'owner'},error:null}),'owner-id'),{ok:true,role:'owner'});
+ assert.deepEqual(await canSeeOwnerGuide(db({data:{role:'admin'},error:null}),'admin-id'),{ok:false,reason:'not_owner'});
+ assert.deepEqual(await canSeeOwnerGuide(db({data:{role:'user'},error:null}),'user-id'),{ok:false,reason:'not_owner'});
+ assert.deepEqual(await canSeeOwnerGuide(db({data:null,error:null}),'missing-id'),{ok:false,reason:'not_owner'});
+ assert.deepEqual(await canSeeOwnerGuide(db({data:null,error:{message:'down'}}),'owner-id'),{ok:false,reason:'unavailable'});
  const html=ownerGuideHtml('https://example.test');
  for(const text of['Owner agent connection','https://example.test/mcp/owner/k/&lt;key&gt;',WARNING,'60 calls a minute'])assert.ok(html.includes(text),text);
  assert.doesNotMatch(html,/mfa_own_[A-Za-z0-9]{8,}/);

@@ -1,11 +1,15 @@
 import {APP_NAME,SITE_URL} from '@/lib/brand';
+import type {SupabaseClient} from '@supabase/supabase-js';
 
 const escape=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const OWNER_WARNING="This connection reads every account's data: all people, meals, photos, reports, errors and the audit log. Make one only for an agent you run and trust.";
 
 /** Whether this signed-in account may see the owner-only guide section. */
-export function canSeeOwnerGuide(user:{id?:unknown}|null|undefined, profile:{role?:unknown}|null|undefined):boolean {
- return Boolean(user&&typeof user.id==='string'&&user.id&&profile?.role==='owner');
+export async function canSeeOwnerGuide(db: Pick<SupabaseClient,'from'>, userId: string): Promise<{ok:true; role:'owner'}|{ok:false; reason:'not_owner'|'unavailable'}> {
+ const {data, error} = await db.from('profiles').select('role').eq('id', userId).maybeSingle();
+ if (error) return {ok:false, reason:'unavailable'};
+ if (!data || (data as {role?:unknown}).role !== 'owner') return {ok:false, reason:'not_owner'};
+ return {ok:true, role:'owner'};
 }
 
 /** The agent guide page: the public reference plus the owner-only section. */

@@ -11,8 +11,8 @@ async function ownerGuide(request:Request){
   const client=await createClient();
   const {data:{user},error}=await client.auth.getUser();
   if(error||!user)return redirectReference(request);
-  const {data:profile,error:profileError}=await client.from('profiles').select('role').eq('id',user.id).maybeSingle();
-  if(profileError||!canSeeOwnerGuide(user,profile))return redirectReference(request);
+  const access=await canSeeOwnerGuide(client,user.id);
+  if(!access.ok)return redirectReference(request);
   return new Response(ownerGuideHtml(),{headers:ownerGuideHeaders()});
  }catch{return redirectReference(request);}
 }
