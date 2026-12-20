@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { abortSignals } from "@/lib/cancellation";
 import { ioError } from "@/lib/worker/errors";
 
 // #1906 reopened (Dec 20 2026): USDA outage wait window, light cron probe,
@@ -33,7 +34,7 @@ export async function probeFdcAvailability(fetchImpl?: typeof fetch): Promise<"u
       method: "GET",
       headers: { accept: "application/json" },
       cache: "no-store",
-      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+      signal: abortSignals.timeout(PROBE_TIMEOUT_MS),
     });
     if (response.status !== 200) {
       await response.body?.cancel().catch(() => {});
