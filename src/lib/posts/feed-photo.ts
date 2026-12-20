@@ -22,8 +22,8 @@ function takePhotoSlot(): () => void {
     if (active < 4) photoWaiters.shift()?.grant();
   };
 }
-// Legacy JPEG callers keep their immediate overload response; queued sharp
-// copies retain FIFO priority and share the same four-transform bound.
+// The stored-photo reader tries an immediate slot first, then queues with FIFO
+// priority; both share the same four-transform bound.
 export function reserveFeedPhoto(): (() => void) | null {
   return active >= 4 || photoWaiters.length ? null : takePhotoSlot();
 }
@@ -42,9 +42,7 @@ export async function waitForFeedPhoto(signal: AbortSignal): Promise<() => void>
   });
 }
 export function feedPhotoPath(path: unknown, owner: string, post: string): string | null {
-  if (typeof path !== 'string' || !path.startsWith(`${owner}/${post}/`)) return null;
-  const name = path.slice(`${owner}/${post}/`.length);
-  if (!isOwnedPhotoPath(path, owner, post) && !/^[a-zA-Z0-9_-]+\.jpg$/.test(name)) return null;
+  if (!isOwnedPhotoPath(path, owner, post)) return null;
   return path.replace(/\.jpg$/, '.feed.jpg');
 }
 export async function readFeedSource(response: Response, limit = MAX_FEED_SOURCE_BYTES): Promise<Buffer> {
