@@ -65,7 +65,7 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
         body: JSON.stringify(buildReportRequest(requestId.current, revision, {food, reason, note})),
       });
       setPhase(reportOutcome(response.status));
-    } catch { setPhase('loadFailed'); } finally { busy.current = false; }
+    } catch { setPhase('failed'); } finally { busy.current = false; }
   };
 
   const close = () => { if (phase === 'sending') return; setOpen(false); };

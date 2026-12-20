@@ -42,6 +42,7 @@ test('the sheet shows Sending while the request runs, keeps the note on failure,
 test('a failed initial load shows a retry instead of a dead Send button, and ?report=1 is stripped after opening',()=>{
  const sheet=readFileSync(new URL('../src/components/ReportWrongNumber.tsx',import.meta.url),'utf8');
  assert.match(sheet,/setPhase\('loadFailed'\)/);
+ assert.match(sheet,/setPhase\(reportOutcome\(response\.status\)\);\n    \} catch \{ setPhase\('failed'\); \}/,'send failure keeps the form and note');
  assert.match(sheet,/phase === 'loadFailed' && <><p role="alert"/);
  assert.match(sheet,/<Button onClick=\{\(\) => void openSheet\(\)\}>/);
  assert.match(sheet,/url\.searchParams\.delete\('report'\)/);
