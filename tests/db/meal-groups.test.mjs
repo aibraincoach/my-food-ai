@@ -372,6 +372,7 @@ test('service-role suggestion joins an open group; anchor suggestion returns the
   perform set_config('role','authenticated',true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   update public.profiles set group_notify=true where id=u;
+  perform public.split_meal_group(gid);
   perform set_config('role','service_role',true);
   delete from public.meal_group_questions where user_id=u;
   insert into public.meal_group_questions(user_id,anchor_post_id,post_ids,last_photo_at,due_at,sent_at,created_at)
