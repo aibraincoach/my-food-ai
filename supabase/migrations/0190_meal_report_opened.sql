@@ -19,7 +19,8 @@ revoke all on function public.admin_read_reports(uuid,uuid,timestamptz,uuid,inte
 create or replace function public.admin_unopened_meal_report_count(p_actor uuid) returns bigint
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare result bigint;begin
- perform public.admin_begin_view(p_actor,null,'reports',null);
+ -- Badge count: check the admin/owner role without writing an audit row per page view.
+ perform public.require_admin_actor(p_actor);
  select count(*) into result from public.meal_reports r where r.opened_at is null and public.photo_screen_report_allows(r.post_id,p_actor);
  return result;
 end$$;
