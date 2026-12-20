@@ -42,11 +42,10 @@ export async function groupSocialCards(db:SupabaseClient,cards:SharedCard[]):Pro
  const links=await readLinks(db,cards.map(card=>card.id));
  if(!links.size)return cards;
  const byId=new Map(cards.map(card=>[card.id,card]));
- for(const id of [...new Set(cards.flatMap(card=>links.get(card.id)?.postIds??[]))]){
-  if(byId.has(id))continue;
-  const member=await readMemberCard(db,id);
-  if(member)byId.set(id,member);
- }
+ // Only groups whose representative is on this page are shown; fetch their missing members in parallel.
+ const needed=[...new Set(cards.flatMap(card=>{const link=links.get(card.id);return link&&link.postIds[0]===card.id?link.postIds:[];}))].filter(id=>!byId.has(id));
+ const fetched=await Promise.all(needed.map(async id=>[id,await readMemberCard(db,id)] as const));
+ for(const [id,member] of fetched) if(member)byId.set(id,member);
  return cards.flatMap(card=>{
   const link=links.get(card.id);
   if(!link)return [card];

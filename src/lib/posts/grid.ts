@@ -92,7 +92,8 @@ async function gridPage(db:SupabaseClient,userId:string,limit:number,cursor?:Col
  const fetchLimit=limit+(lookahead?1:0);
  const repRows:GridRow[]=[];const raw=new Map<string,GridRow>();const links=new Map<string,MealGroupLink>();
  let rawCursor=cursor;
- while(repRows.length<=limit){
+ let passes=0;
+ while(repRows.length<=limit&&passes++<20){
   const{data,error}=await gridQuery(db,userId,rawCursor).limit(fetchLimit);if(error)throw Error('Profile posts could not be loaded.');
   const batch=(data??[])as unknown as GridRow[];if(!batch.length)break;
   for(const row of batch)raw.set(row.id,row);

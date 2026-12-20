@@ -15,7 +15,7 @@ function load({user=true}={}){
   if(name==='@/lib/auth/redirect-origin')return{authRedirectOrigin:value=>typeof value==='string'&&(value===origin||value==='https://my-food-ai-ten.vercel.app')};
   if(name==='@/lib/posts/items')return{isUuid:value=>/^[0-9a-f-]{36}$/i.test(value)};
   if(name==='@/lib/posts/days')return{validZone:()=> 'UTC'};
-  if(name==='@/lib/meal-groups/index')return{groupMeals:async()=>({ok:true,groupId:null}),joinMealGroup:async()=>({ok:true}),joinMealGroup:async()=>({ok:true}),removeMealFromGroup:async()=>({ok:true}),splitMealGroup:async()=>({ok:true})};
+  if(name==='@/lib/meal-groups/index')return{groupMeals:async()=>({ok:true,groupId:null}),joinMealGroup:async()=>({ok:true}),removeMealFromGroup:async()=>({ok:true}),splitMealGroup:async()=>({ok:true})};
   if(name==='@/lib/meal-groups/suggest')return{answerGroupQuestion:async()=>true,dayGroupSuggestion:async()=>({ok:true,action:'none'}),dismissGroupSuggestion:async()=>({ok:true}),suggestAfterPhoto:async()=>({ok:true,action:'none'})};
   throw Error(name);
  }});

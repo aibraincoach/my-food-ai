@@ -19,7 +19,7 @@ begin
   where gp.group_id=gid and gp.user_id=auth.uid() and p.deleted_at is null
   order by gp.position
  loop
-  if public.owner_remove_post_data('delete',member.post_id,p_paths) then removed:=true; end if;
+  if public.owner_remove_post_data('delete',member.post_id,case when member.post_id=p_post_id then p_paths else array[]::text[] end) then removed:=true; end if;
  end loop;
  return removed;
 end $$;

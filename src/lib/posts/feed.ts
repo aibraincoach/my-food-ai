@@ -360,8 +360,9 @@ export async function getFeed(
   const links = new Map<string, MealGroupLink>();
   const rawRows = new Map<string, PostRow>();
   let rawCursor = cursor;
+  let passes = 0;
   const postStarted = Date.now();
-  while (repRows.length <= limit) {
+  while (repRows.length <= limit && passes++ < 20) {
     const {data,error,status} = await readBatch(rawCursor);
     if (typeof window === 'undefined') console.info(`feed read posts ${Date.now() - postStarted} status ${status}`);
     if (error) throw new Error(error.message);

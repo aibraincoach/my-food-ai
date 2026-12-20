@@ -4,7 +4,7 @@ import {Sheet} from '@/components/ui/Sheet';
 import UndoToast from '@/components/UndoToast';
 import {deviceTimeZone} from '@/components/LocalTime';
 import {useTranslations} from 'next-intl';
-import {useRouter} from 'next/navigation';
+import {usePathname,useRouter} from 'next/navigation';
 import {useCallback, useEffect, useRef, useState} from 'react';
 
 // #1810 Part 2: the grouping question after a photo becomes ready, on an older
@@ -63,6 +63,7 @@ export function MealGroupQuestionSheet({suggestion, onClose, onDone}: {suggestio
 export default function MealGroupListener() {
   const t = useTranslations('social');
   const router = useRouter();
+  const pathname = usePathname();
   const [question, setQuestion] = useState<MealGroupSuggestion | null>(null);
   const [joined, setJoined] = useState<{postId: string; key: number} | null>(null);
   const [busy, setBusy] = useState(false);
@@ -90,11 +91,11 @@ export default function MealGroupListener() {
       if (typeof id === 'string') void checkPost(id);
     };
     window.addEventListener('post-ready', ready);
-    // A notification tap opens /posts/<id>?mealGroup=1.
-    const match = /^\/posts\/([0-9a-f-]{36})$/i.exec(location.pathname);
-    if (match && new URLSearchParams(location.search).get('mealGroup') === '1') setTimeout(() => void checkPost(match[1]), 0);
+    // A notification tap opens /posts/<id>?mealGroup=1, including client-side navigation.
+    const match = /^\/posts\/([0-9a-f-]{36})$/i.exec(pathname ?? '');
+    if (match && new URLSearchParams(window.location.search).get('mealGroup') === '1') setTimeout(() => void checkPost(match[1]), 0);
     return () => window.removeEventListener('post-ready', ready);
-  }, [checkPost]);
+  }, [checkPost, pathname]);
 
   const grouped = (postIds: string[]) => {
     setQuestion(null);

@@ -53,6 +53,7 @@ language plpgsql security invoker set search_path=public,pg_temp as $$
 declare n int; vis text; d date; prev_eaten timestamptz; prev_lat double precision; prev_lng double precision; r record; gap constant interval := interval '30 minutes'; max_m double precision := public.meal_group_distance_metres();
 begin
  if p_posts is null or cardinality(p_posts) < 2 then raise exception 'At least two photos are needed' using errcode='22023'; end if;
+ if (select count(distinct x) from unnest(p_posts) x) <> cardinality(p_posts) then raise exception 'Duplicate photos' using errcode='22023'; end if;
  if p_time_zone is null or not exists(select 1 from pg_timezone_names where name=p_time_zone) then raise exception 'Invalid time zone' using errcode='22023'; end if;
  for r in
   select p.id, p.visibility, (p.eaten_at at time zone p_time_zone)::date as day, p.eaten_at, l.lat, l.lng
@@ -110,23 +111,28 @@ begin
  if not found then raise exception 'Meal unavailable' using errcode='42501'; end if;
  if exists(select 1 from public.meal_group_posts where group_id=p_group_id and post_id=p_post_id) then return jsonb_build_object('ok',true,'group_id',p_group_id,'joined',0); end if;
  if exists(select 1 from public.meal_group_posts where post_id=p_post_id) then raise exception 'A photo is already in another meal' using errcode='PT409'; end if;
+ -- A soft-deleted group cannot take a live photo.
+ if not exists(select 1 from public.meal_group_posts gp join public.posts p2 on p2.id=gp.post_id
+   where gp.group_id=p_group_id and p2.deleted_at is null) then
+  raise exception 'Meal unavailable' using errcode='42501';
+ end if;
  select p2.id,p2.visibility,(p2.eaten_at at time zone p_time_zone)::date as day,p2.eaten_at,l.lat,l.lng into p
  from public.posts p2 left join public.post_locations l on l.post_id=p2.id
  where p2.id=p_post_id and p2.user_id=uid and p2.deleted_at is null and p2.status='ready';
  if not found or p.lat is null or p.lng is null then raise exception 'A photo has no place' using errcode='22023'; end if;
  select p3.eaten_at,p3.visibility,(p3.eaten_at at time zone p_time_zone)::date as day,l.lat,l.lng into last
  from public.meal_group_posts gp join public.posts p3 on p3.id=gp.post_id left join public.post_locations l on l.post_id=p3.id
- where gp.group_id=p_group_id order by p3.eaten_at desc, p3.id desc limit 1;
+ where gp.group_id=p_group_id and p3.deleted_at is null order by p3.eaten_at desc, p3.id desc limit 1;
  if last.visibility is distinct from p.visibility then raise exception 'Photos have different audiences' using errcode='22023'; end if;
  if last.day is distinct from p.day then raise exception 'A meal cannot cross midnight' using errcode='22023'; end if;
  -- Compare with the photo's chronological neighbours: the latest member at or
  -- before its time and the earliest member after it.
  select p3.id,p3.eaten_at,l.lat,l.lng into before_r
  from public.meal_group_posts gp join public.posts p3 on p3.id=gp.post_id left join public.post_locations l on l.post_id=p3.id
- where gp.group_id=p_group_id and p3.eaten_at<=p.eaten_at order by p3.eaten_at desc,p3.id desc limit 1;
+ where gp.group_id=p_group_id and p3.deleted_at is null and p3.eaten_at<=p.eaten_at order by p3.eaten_at desc,p3.id desc limit 1;
  select p3.id,p3.eaten_at,l.lat,l.lng into after_r
  from public.meal_group_posts gp join public.posts p3 on p3.id=gp.post_id left join public.post_locations l on l.post_id=p3.id
- where gp.group_id=p_group_id and p3.eaten_at>p.eaten_at order by p3.eaten_at asc,p3.id asc limit 1;
+ where gp.group_id=p_group_id and p3.deleted_at is null and p3.eaten_at>p.eaten_at order by p3.eaten_at asc,p3.id asc limit 1;
  if before_r.id is not null then
   if p.eaten_at - before_r.eaten_at > gap then raise exception 'Photos are more than 30 minutes apart' using errcode='22023'; end if;
   if before_r.lat is null or before_r.lng is null or public.meal_group_distance_m(before_r.lat,before_r.lng,p.lat,p.lng) > max_m then raise exception 'Photos are more than 150 m apart' using errcode='22023'; end if;

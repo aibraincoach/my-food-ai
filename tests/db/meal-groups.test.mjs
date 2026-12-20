@@ -427,3 +427,28 @@ test('a photo still in screening keeps the group hidden from non-owners and anon
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/SCREENED_GROUP_AND_JOIN_OWNER_PASS/);
 });
+test('duplicate ids are refused; a soft-deleted group cannot take a live photo until restored',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); g jsonb; gid uuid; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('role','authenticated',true);
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'a',now()-interval '20 minutes','ready','everyone'),
+   (p2,u,'b',now()-interval '10 minutes','ready','everyone'),
+   (p3,u,'c',now()-interval '5 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671);
+  begin perform public.group_meals(array[p1,p1],'UTC'); raise exception 'duplicate ids accepted'; exception when invalid_parameter_value then null; end;
+  g:=public.group_meals(array[p1,p2],'UTC'); gid:=(g->>'group_id')::uuid;
+  -- Soft-delete the group; a live photo must not join it.
+  perform public.delete_post(p1,array[]::text[]);
+  begin perform public.join_meal_group(gid,p3,'UTC'); raise exception 'live photo joined a deleted group'; exception when insufficient_privilege then null; end;
+  -- Restore brings the group back and the join works again.
+  perform public.restore_post(p1);
+  perform public.join_meal_group(gid,p3,'UTC');
+  if (select count(*) from public.meal_group_posts where group_id=gid)<>3 then raise exception 'join after restore failed'; end if;
+ end $t$;
+ select 'DELETED_GROUP_DUPLICATE_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/DELETED_GROUP_DUPLICATE_PASS/);
+});
