@@ -25,3 +25,7 @@ const request=(headers={})=>new Request(origin+'/api/meal-groups',{method:'POST'
 for(const [name,headers] of [['missing Origin',{}],['untrusted Origin',{Origin:'https://evil.invalid'}],['cross-site',{Origin:origin,'Sec-Fetch-Site':'cross-site'}]])
  test('POST /api/meal-groups refuses '+name+' before auth',async()=>{const f=load(),r=await f.route.POST(request(headers));assert.equal(r.status,403);assert.equal(f.events.length,0);});
 test('POST /api/meal-groups with a trusted Origin reaches auth',async()=>{const f=load({user:false}),r=await f.route.POST(request({Origin:origin,'Sec-Fetch-Site':'same-origin'}));assert.equal(r.status,401);assert.deepEqual(f.events,['createClient','auth']);});
+const getRequest=(query,headers={})=>new Request(origin+'/api/meal-groups?'+query,{method:'GET',headers});
+for(const [name,headers] of [['cross-site',{Origin:origin,'Sec-Fetch-Site':'cross-site'}],['untrusted Origin',{Origin:'https://evil.invalid','Sec-Fetch-Site':'same-origin'}]])
+ test('GET /api/meal-groups refuses '+name+' before auth',async()=>{const f=load(),r=await f.route.GET(getRequest('postId=11111111-1111-4111-8111-111111111111',headers));assert.equal(r.status,403);assert.equal(f.events.length,0);});
+test('GET /api/meal-groups same-origin without Origin reaches auth',async()=>{const f=load({user:false}),r=await f.route.GET(getRequest('postId=11111111-1111-4111-8111-111111111111',{'Sec-Fetch-Site':'same-origin'}));assert.equal(r.status,401);assert.deepEqual(f.events,['createClient','auth']);});

@@ -130,6 +130,12 @@ test('suggestions: ask from the 3rd photo, join later ones, keep separate, past-
   -- Make one meal: the question is answered and the later photo joins by itself.
   g:=public.group_meals(array[p1,p2,p3],'UTC'); gid:=(g->>'group_id')::uuid;
   if (select answered_at from public.meal_group_questions where user_id=u and anchor_post_id=p1) is null then raise exception 'grouping did not answer the question'; end if;
+  perform set_config('request.jwt.claims',null,true);
+  perform set_config('role','service_role',true);
+  g:=public.suggest_meal_group(p4,'UTC');
+  if g->>'action'<>'none' then raise exception 'worker suggest must not join: %',g; end if;
+  if not exists(select 1 from public.meal_group_posts where post_id=p4) then null; else raise exception 'worker joined early'; end if;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   g:=public.suggest_meal_group(p4,'UTC');
   if g->>'action'<>'join' or g->>'group_id'<>gid::text then raise exception 'later photo did not join: %',g; end if;
   if (select count(*) from public.meal_group_posts where group_id=gid)<>4 then raise exception 'join count wrong'; end if;

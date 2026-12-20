@@ -106,17 +106,39 @@ export async function readSentGroupNotifications(db:SupabaseClient):Promise<Sent
  });
 }
 
+function parseClaimedNotice(data:unknown):DueGroupNotification|null{
+ if(!data||typeof data!=='object')return null;
+ const row=data as Record<string,unknown>;
+ const id=typeof row.id==='string'?row.id:null;
+ const userId=typeof row.user_id==='string'?row.user_id:null;
+ const anchor=typeof row.anchor_post_id==='string'?row.anchor_post_id:null;
+ const postIds=ids(row.post_ids);
+ if(!id||!userId||!anchor||postIds.length<3||typeof row.last_photo_at!=='string'||typeof row.due_at!=='string')return null;
+ return {id,userId,anchorPostId:anchor,postIds,lastPhotoAt:row.last_photo_at,dueAt:row.due_at};
+}
+
+async function releaseGroupNotificationClaim(db:SupabaseClient,id:string):Promise<void>{
+ await db.rpc('release_meal_group_notification_claim',{p_id:id});
+}
+
 /** Sends each due sitting notification once through the injected push sender. */
 export async function sendDueGroupNotifications(
  db:SupabaseClient,
- send:(notice:DueGroupNotification)=>Promise<void>,
+ send:(notice:DueGroupNotification)=>Promise<number>,
 ):Promise<number>{
  let sent=0;
- for(const notice of await readDueGroupNotifications(db)){
+ for(;;){
+  const{data,error}=await db.rpc('claim_due_meal_group_notification');
+  if(error||!data)return sent;
+  const notice=parseClaimedNotice(data);
+  if(!notice)return sent;
   try{
-   await send(notice);
-   if(await markGroupNotificationSent(db,notice.id))sent++;
-  }catch{/* Delivery is optional; the row stays due for the next tick. */}
+   const delivered=await send(notice);
+   if(delivered>0){
+    if(await markGroupNotificationSent(db,notice.id))sent++;
+   }else await releaseGroupNotificationClaim(db,notice.id);
+  }catch{
+   await releaseGroupNotificationClaim(db,notice.id);
+  }
  }
- return sent;
 }

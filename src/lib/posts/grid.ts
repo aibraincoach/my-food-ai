@@ -5,7 +5,7 @@ import {viewerPhotoUrl} from '@/lib/posts/feed-photo-url';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireStoredNutrition, sumNutrition, type NutritionRow } from "@/lib/nutrition/totals";
 import type { CardNutritionItem } from "@/components/LiveNutritionCard";
-import {isGroupRepresentative,readMealGroupLinks,type MealGroupLink} from "@/lib/meal-groups/reads";
+import {groupStandInPostId,readMealGroupLinks,type MealGroupLink} from "@/lib/meal-groups/reads";
 
 export interface GridPost {
   shared_by_link?:boolean;
@@ -96,6 +96,7 @@ async function gridRows(db:SupabaseClient,userId:string,rows:GridRow[],groupLink
 async function gridPage(db:SupabaseClient,userId:string,limit:number,cursor?:CollectionCursor,lookahead=true):Promise<{rows:GridRow[];reps:GridRow[];links:Map<string,MealGroupLink>;more:boolean;hasMoreReps:boolean;nextRaw:CollectionCursor|null}>{
  const fetchLimit=limit+(lookahead?1:0);
  const repRows:GridRow[]=[];const raw=new Map<string,GridRow>();const links=new Map<string,MealGroupLink>();
+ const emittedGroups=new Set<string>();
  let rawCursor=cursor;
  let passes=0;
  let exhausted=false;
@@ -103,9 +104,17 @@ async function gridPage(db:SupabaseClient,userId:string,limit:number,cursor?:Col
   const{data,error}=await gridQuery(db,userId,rawCursor).limit(fetchLimit);if(error)throw Error('Profile posts could not be loaded.');
   const batch=(data??[])as unknown as GridRow[];if(!batch.length){exhausted=true;break;}
   for(const row of batch)raw.set(row.id,row);
+  const batchIds=new Set(batch.map(row=>row.id));
   const batchLinks=await readMealGroupLinks(db,batch.map(row=>row.id));
   for(const[postId,link]of batchLinks)links.set(postId,link);
-  for(const row of batch)if(isGroupRepresentative(row.id,links))repRows.push(row);
+  for(const row of batch){
+   const link=links.get(row.id);
+   if(!link){repRows.push(row);continue;}
+   const standIn=groupStandInPostId(link,batchIds);
+   if(row.id!==standIn||emittedGroups.has(link.groupId))continue;
+   emittedGroups.add(link.groupId);
+   repRows.push(row);
+  }
   if(!lookahead||batch.length<fetchLimit){exhausted=true;break;}
   const last=batch.at(-1)!;rawCursor={at:last.eaten_at,id:last.id};
  }
@@ -149,14 +158,10 @@ export async function getProfileGridPost(db:SupabaseClient,userId:string,id:stri
 export async function getProfileGridCount(db:SupabaseClient,userId:string):Promise<number>{
  const{count,error}=await db.from('posts').select('id',{count:'exact',head:true}).is('deleted_at',null).eq('user_id',userId);
  if(error||!Number.isSafeInteger(count)||count===null||count<0)throw Error('Profile meal count could not be read.');
- // #1810: a group counts as one meal. A failed group read keeps the plain post count.
  let grouped=0;
  try{
-  const groups=await db.from('meal_group_posts').select('group_id,post_id,posts!inner(deleted_at)').eq('user_id',userId).is('posts.deleted_at',null);
-  if(!groups.error&&Array.isArray(groups.data)){
-   const ids=(groups.data as {group_id:string;post_id:string}[]);
-   grouped=ids.length-new Set(ids.map(row=>row.group_id)).size;
-  }
+  const{data,error:reductionError}=await db.rpc('profile_meal_group_count_reduction',{p_user_id:userId});
+  if(!reductionError&&Number.isSafeInteger(data)&&data>=0)grouped=data;
  }catch{grouped=0;}
  return Math.max(0,count-grouped);
 }

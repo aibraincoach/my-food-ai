@@ -10,6 +10,9 @@ const fail=(status:number,reason?:string)=>Response.json({ok:false,reason:reason
 
 /** Owner-only suggestion for one post (after posting) or for an older day's page. */
 export async function GET(request:Request){
+ if(request.headers.get('sec-fetch-site')==='cross-site')return fail(403,'forbidden');
+ const origin=request.headers.get('origin');
+ if(origin&&!authRedirectOrigin(origin))return fail(403,'forbidden');
  const db=await createClient(),{data:{user}}=await db.auth.getUser();
  if(!user||user.is_anonymous===true)return fail(401);
  const params=new URL(request.url).searchParams;

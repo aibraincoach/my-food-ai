@@ -18,20 +18,26 @@ export function groupQuestionPayload(notice:Pick<DueGroupNotification,'anchorPos
  return {kind:'meal-group-question' as const,anchorPostId:notice.anchorPostId,count,title:t('groupQuestion',{count}),body:''};
 }
 
-export async function sendGroupQuestionPush(admin:SupabaseClient,notice:DueGroupNotification):Promise<void>{
+export async function sendGroupQuestionPush(admin:SupabaseClient,notice:DueGroupNotification):Promise<number>{
  const publicKey=process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,privateKey=process.env.VAPID_PRIVATE_KEY,subject=process.env.VAPID_SUBJECT;
- if(!publicKey||!privateKey||!subject)return;
+ if(!publicKey||!privateKey||!subject)return 0;
  // Author locale lives on the post (profiles has no author_locale column).
  const{data:post,error:localeError}=await admin.from('posts').select('author_locale').eq('id',notice.anchorPostId).maybeSingle();
  if(localeError)console.error('Group question locale could not be read.');
  const locale:Locale=(post as {author_locale?:string}|null)?.author_locale==='ja'?'ja':'en';
  const{data:subscriptions,error}=await admin.from('push_subscriptions').select('id,endpoint,keys').eq('user_id',notice.userId);
- if(error||!subscriptions?.length)return;
+ if(error||!subscriptions?.length)return 0;
  const payload=JSON.stringify(groupQuestionPayload(notice,locale));
+ let delivered=0;
  await Promise.all(subscriptions.map(async(subscription)=>{
-  try{await webpush.sendNotification({endpoint:subscription.endpoint,keys:subscription.keys},payload,{vapidDetails:{subject,publicKey,privateKey},TTL:3600,timeout:10000});}
-  catch(error){if(typeof error==='object'&&error!==null&&'statusCode'in error&&(error.statusCode===410||error.statusCode===404))await admin.from('push_subscriptions').delete().eq('id',subscription.id).eq('user_id',notice.userId);}
+  try{
+   await webpush.sendNotification({endpoint:subscription.endpoint,keys:subscription.keys},payload,{vapidDetails:{subject,publicKey,privateKey},TTL:3600,timeout:10000});
+   delivered++;
+  }catch(err){
+   if(typeof err==='object'&&err!==null&&'statusCode'in err&&(err.statusCode===410||err.statusCode===404))await admin.from('push_subscriptions').delete().eq('id',subscription.id).eq('user_id',notice.userId);
+  }
  }));
+ return delivered;
 }
 
 export async function deliverDueGroupNotifications(admin:SupabaseClient):Promise<number>{

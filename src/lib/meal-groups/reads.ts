@@ -38,6 +38,12 @@ export function isGroupRepresentative(postId:string,links:Map<string,MealGroupLi
  return !link||link.postIds[0]===postId;
 }
 
+/** Earliest group member present in this batch; falls back to the nominal representative. */
+export function groupStandInPostId(link:MealGroupLink,visiblePostIds:Set<string>):string{
+ if(visiblePostIds.has(link.postIds[0]))return link.postIds[0];
+ return link.postIds.find(id=>visiblePostIds.has(id))??link.postIds[0];
+}
+
 type GroupPostRow={group_id:string;post_id:string;position:number};
 const memberships=(rows:unknown):MealGroupMembership[]=>Array.isArray(rows)
  ?(rows as GroupPostRow[]).map(row=>({postId:row.post_id,groupId:row.group_id,position:Number(row.position)||0}))
@@ -48,16 +54,34 @@ const memberships=(rows:unknown):MealGroupMembership[]=>Array.isArray(rows)
  * owner's client). A failed or unavailable read shows the posts separately:
  * it can never lose a meal or count it twice.
  */
+const LINK_CHUNK=80;
+const LINK_PAGE=1000;
+
 export async function readMealGroupLinks(db:SupabaseClient,postIds:string[]):Promise<Map<string,MealGroupLink>>{
  if(!postIds.length)return new Map();
  try{
-  const first=await db.from('meal_group_posts').select('group_id,post_id,position').in('post_id',postIds);
-  if(first.error)return new Map();
-  const groupIds=[...new Set(memberships(first.data).map(row=>row.groupId))];
+  const touched:GroupPostRow[]=[];
+  for(let start=0;start<postIds.length;start+=LINK_CHUNK){
+   const slice=postIds.slice(start,start+LINK_CHUNK);
+   const first=await db.from('meal_group_posts').select('group_id,post_id,position').in('post_id',slice).range(0,LINK_PAGE-1);
+   if(first.error)return new Map();
+   touched.push(...(first.data as GroupPostRow[]));
+  }
+  const groupIds=[...new Set(memberships(touched).map(row=>row.groupId))];
   if(!groupIds.length)return new Map();
-  const all=await db.from('meal_group_posts').select('group_id,post_id,position').in('group_id',groupIds);
-  if(all.error)return new Map();
-  return mealGroupLinks(memberships(all.data));
+  const members:GroupPostRow[]=[];
+  for(let g=0;g<groupIds.length;g+=LINK_CHUNK){
+   const slice=groupIds.slice(g,g+LINK_CHUNK);
+   for(let offset=0;;offset+=LINK_PAGE){
+    const all=await db.from('meal_group_posts').select('group_id,post_id,position').in('group_id',slice)
+      .order('group_id').order('position').order('post_id').range(offset,offset+LINK_PAGE-1);
+    if(all.error)return new Map();
+    const rows=(all.data??[])as GroupPostRow[];
+    members.push(...rows);
+    if(rows.length<LINK_PAGE)break;
+   }
+  }
+  return mealGroupLinks(memberships(members));
  }catch{
   return new Map();
  }

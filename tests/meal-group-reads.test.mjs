@@ -23,13 +23,17 @@ function fakeDb({ first, all, failFirst = false, failAll = false }) {
   return {
     from(table) {
       assert.equal(table, 'meal_group_posts');
-      return {
-        select() { return this; },
-        async in(column) {
-          if (column === 'post_id') return failFirst ? { data: null, error: { message: 'offline' } } : { data: first, error: null };
+      const chain = {
+        column: null,
+        select() { return chain; },
+        in(column) { chain.column = column; return chain; },
+        order() { return chain; },
+        async range() {
+          if (chain.column === 'post_id') return failFirst ? { data: null, error: { message: 'offline' } } : { data: first, error: null };
           return failAll ? { data: null, error: { message: 'offline' } } : { data: all, error: null };
         },
       };
+      return chain;
     },
   };
 }

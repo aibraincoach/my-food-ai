@@ -28,13 +28,32 @@ async function readLinks(db:SupabaseClient,ids:string[]):Promise<Map<string,Grou
  }catch{return new Map();}
 }
 
-async function readMemberCard(db:SupabaseClient,postId:string):Promise<SharedCard|null>{
+function normalizeMemberCard(card:SharedCard,postId:string):SharedCard|null{
+ return card.id===postId?{...card,items:toFeedItems(card.items as CardNutritionItem[]).map(item=>({...item,micronutrients:item.micronutrients??[]}))}:null;
+}
+
+async function readMemberCards(db:SupabaseClient,postIds:string[]):Promise<Map<string,SharedCard>>{
+ const wanted=[...new Set(postIds.filter(id=>uuid.test(id)))];
+ const out=new Map<string,SharedCard>();
+ if(!wanted.length)return out;
  try{
-  const{data,error}=await db.rpc('read_social_cards',{p_post_id:postId,p_before_eaten:null,p_before_id:null,p_limit:1});
-  if(error||!Array.isArray(data)||!data.length)return null;
-  const card=data[0] as SharedCard;
-  return card.id===postId?{...card,items:toFeedItems(card.items as CardNutritionItem[]).map(item=>({...item,micronutrients:item.micronutrients??[]}))}:null;
- }catch{return null;}
+  for(let start=0;start<wanted.length;start+=40){
+   const chunk=wanted.slice(start,start+40);
+   const{data,error}=await db.rpc('read_social_cards_for_posts',{p_post_ids:chunk});
+   if(error||!Array.isArray(data))continue;
+   for(const raw of data){
+    const card=raw as SharedCard;
+    if(typeof card?.id!=='string')continue;
+    const normalized=normalizeMemberCard(card,card.id);
+    if(normalized)out.set(card.id,normalized);
+   }
+  }
+ }catch{/* Optional enrichment; missing members drop out of the grouped card. */}
+ return out;
+}
+
+async function readMemberCard(db:SupabaseClient,postId:string):Promise<SharedCard|null>{
+ return (await readMemberCards(db,[postId])).get(postId)??null;
 }
 
 export async function groupSocialCards(db:SupabaseClient,cards:SharedCard[]):Promise<SharedCard[]>{
@@ -58,8 +77,7 @@ export async function groupSocialCards(db:SupabaseClient,cards:SharedCard[]):Pro
  }
  const shownId=(link:GroupLink)=>byId.has(link.postIds[0])?link.postIds[0]:standIn.get(link.groupId);
  const needed=[...new Set(cards.flatMap(card=>{const link=links.get(card.id);return link&&shownId(link)===card.id?link.postIds:[];}))].filter(id=>!byId.has(id));
- const fetched=await Promise.all(needed.map(async id=>[id,await readMemberCard(db,id)] as const));
- for(const [id,member] of fetched) if(member)byId.set(id,member);
+ for(const [id,member] of await readMemberCards(db,needed)) byId.set(id,member);
  return cards.flatMap(card=>{
   const link=links.get(card.id);
   if(!link)return [card];

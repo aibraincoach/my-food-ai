@@ -30,7 +30,16 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
   if(!selected.length)return{cards:[],next:null};
   // #1810: a group shows once as its first photo's post; other photos in the page are skipped.
   const groupLinks=await readPublicGroupLinks(db,selected.map(row=>row.id));
-  const repRows=selected.filter(row=>{const link=groupLinks.get(row.id);return !link||link.postIds[0]===row.id;});
+  const selectedIds=new Set(selected.map(row=>row.id));
+  const emittedGroups=new Set<string>();
+  const repRows=selected.filter(row=>{
+   const link=groupLinks.get(row.id);
+   if(!link)return true;
+   const standIn=link.postIds.find(id=>selectedIds.has(id))??link.postIds[0];
+   if(row.id!==standIn||emittedGroups.has(link.groupId))return false;
+   emittedGroups.add(link.groupId);
+   return true;
+  });
   const last=selected[selected.length-1]!;
   const nextExcluded=excluded??selected.map(row=>row.id);
   const nextBefore=beforeAt||pass>0?{id:last.id,eaten_at:last.eaten_at}:null;
