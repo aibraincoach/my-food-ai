@@ -7,7 +7,7 @@ import {spawnSync} from 'node:child_process';
 import {randomUUID,createHmac} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
 import {getFeed,FEED_PAGE_SIZE} from '../../src/lib/posts/feed.ts';
-import {getProfileGrid,PROFILE_PAGE_SIZE} from '../../src/lib/posts/grid.ts';
+import {getProfileGrid} from '../../src/lib/posts/grid.ts';
 
 function seed(){
  const userId=randomUUID(),handle='page_'+userId.slice(0,8),groups=21,size=24,standalone=3;
