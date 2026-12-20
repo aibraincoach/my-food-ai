@@ -141,6 +141,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [cameraBusy, setCameraBusy] = useState(false);
   const [takingPhoto,setTakingPhoto]=useState(false);
+  const takingPhotoRef=useRef(false);
   const [cameraUnavailable, setCameraUnavailable] = useState(false);
   const postingRef = useRef(false);
   const [shots, setShots] = useState<Shot[]>(initialShots);
@@ -178,7 +179,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const closeDraftRef=useRef(closeDraft);
   useEffect(()=>{closeDraftRef.current=closeDraft;},[closeDraft]);
   const [backdropGesture]=useState(()=>backdropDismiss());
-  const captureBackdrop={...backdropGesture,onClick:(event:Parameters<typeof backdropGesture.onClick>[0])=>{if(backdropGesture.onClick(event))closeDraft();}};
+  const captureBackdrop={...backdropGesture,onClick:(event:Parameters<typeof backdropGesture.onClick>[0])=>{if(backdropGesture.onClick(event)&&!takingPhotoRef.current)closeDraft();}};
   const enableLocation=(enabled:boolean)=>{if(!enabled){setLocationEnabled(false);setShowOnMap(false);return;}void requestLocation().then(fix=>{setLocation(fix);setLocationEnabled(Boolean(fix));if(!fix)setShowOnMap(false);});};
   useEffect(()=>{let live=true;if(!resumed&&!forPost)void requestLocation().then(fix=>{if(live){setLocation(fix);setLocationEnabled(Boolean(fix));}});return()=>{live=false;};},[forPost,resumed]);
   const [viewport, setViewport] = useState<{ height: number; top: number } | null>(null);
@@ -321,7 +322,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
       fallback:returnFocus?.fallback,
       initialFocus:()=>initialMode==='text'?document.getElementById('capture-caption'):closeRef.current,
       dismissPhase:'bubble',
-      onDismiss:()=>{if(!postingRef.current)closeDraftRef.current();}
+      onDismiss:()=>{if(!postingRef.current&&!takingPhotoRef.current)closeDraftRef.current();}
     });
     focusScopeRef.current=focus;
     return()=>{focusScopeRef.current=null;releaseScroll();focus.release();};
@@ -516,7 +517,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const takePhoto = async () => {
     if (postingRef.current || cameraBusy || isPhotoLimitFull({kept: shotsRef.current.length, pending: 0, max: MAX_SHOTS})) return;
     if ((phoneCamera && mode === "photo") || !stream || !videoRef.current) { cameraRef.current?.click(); return; }
-    setCameraBusy(true);setTakingPhoto(true);
+    takingPhotoRef.current=true;setCameraBusy(true);setTakingPhoto(true);
     try {
       selectedPhotoRef.current = true;
       const blob = await grabFrame(videoRef.current,!forPost&&mode==='photo'?frame=>{
@@ -525,7 +526,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
       if (mountedRef.current) await addFiles([new File([blob], "meal.jpg", { type: blob.type || "image/jpeg" })]);
     } catch {
       if (mountedRef.current) {setError(t('error_7cca119e551e'));if(!forPost&&mode==='photo')setComposer(shotsRef.current.length>0);}
-    } finally { if (mountedRef.current) {setCameraPreview(null);setCameraBusy(false);setTakingPhoto(false);} }
+    } finally { takingPhotoRef.current=false;if (mountedRef.current) {setCameraPreview(null);setCameraBusy(false);setTakingPhoto(false);} }
   };
 
   const flipCamera = async () => {
