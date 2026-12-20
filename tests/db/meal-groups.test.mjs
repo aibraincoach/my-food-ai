@@ -452,3 +452,29 @@ test('duplicate ids are refused; a soft-deleted group cannot take a live photo u
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/DELETED_GROUP_DUPLICATE_PASS/);
 });
+test('Edit time on a grouped member uses the group first-photo baseline; other users cannot probe another user group',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; o uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); t0 timestamptz:=now()-interval '60 minutes'; g jsonb; gid uuid; r jsonb; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  select id into o from public.profiles where id<>u order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('role','authenticated',true);
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'first',t0,'ready','everyone'),
+   (p2,u,'second',t0+interval '10 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671),(p2,35.6812,139.7671);
+  g:=public.group_meals(array[p1,p2],'UTC'); gid:=(g->>'group_id')::uuid;
+  -- Page shows the first photo time (t0). Moving it to t0+5m shifts both by +5m.
+  r:=public.shift_meal_eaten_at(p2,t0+interval '5 minutes','UTC');
+  if (r->>'updated')::int<>2 then raise exception 'shift count wrong: %',r; end if;
+  if (select eaten_at from public.posts where id=p1)<>t0+interval '5 minutes' then raise exception 'first photo not shifted from group baseline'; end if;
+  if (select eaten_at from public.posts where id=p2)<>t0+interval '15 minutes' then raise exception 'second photo shift wrong'; end if;
+  -- Another user passing the grouped post cannot learn it is grouped (42501, not PT409).
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',o,'role','authenticated')::text,true);
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(gen_random_uuid(),o,'other',now()-interval '10 minutes','ready','everyone');
+  begin perform public.group_meals(array[p1,(select id from public.posts where user_id=o limit 1)],'UTC'); raise exception 'other user grouped owner post'; exception when insufficient_privilege then null; end;
+ end $t$;
+ select 'SHIFT_BASELINE_AND_GROUP_SCOPE_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/SHIFT_BASELINE_AND_GROUP_SCOPE_PASS/);
+});

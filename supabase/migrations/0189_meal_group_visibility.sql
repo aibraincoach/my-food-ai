@@ -61,6 +61,11 @@ begin
  select count(*) into total from public.meal_group_posts gp join public.posts p on p.id=gp.post_id
   where gp.group_id=gid and p.user_id=uid and p.deleted_at is null;
  if total<2 then raise exception 'Meal unavailable' using errcode='42501'; end if;
+ -- The meal page shows the group's first photo time for every member, so the
+ -- requested time is a new first-photo time; shift the whole group from there.
+ select p2.eaten_at into old_at from public.meal_group_posts gp join public.posts p2 on p2.id=gp.post_id
+  where gp.group_id=gid and p2.user_id=uid and p2.deleted_at is null order by gp.position,gp.post_id limit 1;
+ if old_at is null then raise exception 'Meal unavailable' using errcode='42501'; end if;
  delta:=p_eaten_at-old_at;
  select count(*) into bad from public.posts p join public.meal_group_posts gp on gp.post_id=p.id
   where gp.group_id=gid and p.user_id=uid and p.deleted_at is null

@@ -87,7 +87,7 @@ begin
   select group_id into existing from public.meal_group_posts where post_id = any(p_post_ids) and user_id=auth.uid() group by group_id having count(*)=n limit 1;
   if existing is not null then return jsonb_build_object('ok',true,'group_id',existing,'joined',0); end if;
  end if;
- if exists(select 1 from public.meal_group_posts where post_id = any(p_post_ids)) then raise exception 'A photo is already in another meal' using errcode='PT409'; end if;
+ if exists(select 1 from public.meal_group_posts where post_id = any(p_post_ids) and user_id=auth.uid()) then raise exception 'A photo is already in another meal' using errcode='PT409'; end if;
  perform public.meal_group_can_link(p_post_ids, p_time_zone);
  insert into public.meal_groups(user_id) values(auth.uid()) returning id into gid;
  for r in select p.id from public.posts p where p.id = any(p_post_ids) and p.user_id=auth.uid() order by p.eaten_at, p.id loop
