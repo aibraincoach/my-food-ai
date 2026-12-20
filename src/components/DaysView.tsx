@@ -18,6 +18,7 @@ import GoToMonthSheet from "@/components/GoToMonthSheet";
 import StoryPlayer,{dayPostName} from "@/components/StoryPlayer";
 import MedEntries from "@/components/MedEntries";
 import OwnMealMap from '@/components/map/OwnMealMap';
+import {DayMealGroupQuestion} from '@/components/MealGroupSuggest';
 
 type Props = { initialMonths: Record<string, MonthSummary>; initialMonthErrors?: string[]; earliest: string; today: string; zone: string; initialDay?: LoggedDay };
 export default function DaysView({ initialMonths, initialMonthErrors, earliest, today, zone, initialDay }: Props) {
@@ -204,7 +205,7 @@ export default function DaysView({ initialMonths, initialMonthErrors, earliest, 
     <button type="button" aria-pressed={view==='days'} onClick={()=>setView('days')} className={`min-h-tap rounded-field px-3 text-body font-semibold ${view==='days'?'bg-card text-text':'text-muted'}`}>{t('title')}</button>
     <button type="button" aria-pressed={view==='map'} onClick={()=>setView('map')} className={`min-h-tap rounded-field px-3 text-body font-semibold ${view==='map'?'bg-card text-text':'text-muted'}`}>{tm('mapButton')}</button>
   </nav>;
-  if(desktop)return <main className="flex flex-1 flex-col">{monthFailures}{mapSwitch}{view==='map'?<OwnMealMap zone={zone}/>:<><DesktopDays months={months} today={today} earliest={earliest} zone={zone} selected={selected} active={active} onDay={date=>{if(activeRef.current?.date!==date)void openDay(date);}} onMonth={loadMonth} onOpen={date=>{void openDay(date,false).then(()=>{if(activeRef.current?.date===date){setDesktopStory(true);window.history.pushState(null,'',url(`/days/${date}`));}});}}/>{loadingDay?<p role="status" className="px-8">{t("loadingDay")}</p>:null}{error?<p role="alert" className="px-8">{error}</p>:null}{active&&desktopStory?<StoryPlayer key={active.date} day={active} zone={zone} onClose={close} onDay={date=>void openDay(date)} cell={()=>document.querySelector<HTMLElement>(`[data-day="${active.date}"]`)?.getBoundingClientRect()}/>:null}</>}</main>;
+  if(desktop)return <main className="flex flex-1 flex-col">{monthFailures}{mapSwitch}{active&&<DayMealGroupQuestion key={active.date} day={active.date} zone={zone}/>}{view==='map'?<OwnMealMap zone={zone}/>:<><DesktopDays months={months} today={today} earliest={earliest} zone={zone} selected={selected} active={active} onDay={date=>{if(activeRef.current?.date!==date)void openDay(date);}} onMonth={loadMonth} onOpen={date=>{void openDay(date,false).then(()=>{if(activeRef.current?.date===date){setDesktopStory(true);window.history.pushState(null,'',url(`/days/${date}`));}});}}/>{loadingDay?<p role="status" className="px-8">{t("loadingDay")}</p>:null}{error?<p role="alert" className="px-8">{error}</p>:null}{active&&desktopStory?<StoryPlayer key={active.date} day={active} zone={zone} onClose={close} onDay={date=>void openDay(date)} cell={()=>document.querySelector<HTMLElement>(`[data-day="${active.date}"]`)?.getBoundingClientRect()}/>:null}</>}</main>;
   return <main className="flex flex-1 flex-col desktop:mx-auto desktop:w-full desktop:max-w-[1112px] desktop:px-4 desktop:pt-8">
     <TopBar className="sticky top-0 z-10 bg-surface desktop:hidden" title={<h1 className="text-month">{t("title")}</h1>}
       left={<Link href="/" className="flex min-h-tap items-center text-body" style={{ marginLeft: -tokens.spacing["tooltip-y"] }}><Icon name="back" size={tokens.radii.pill} strokeWidth={tokens.icon.strongStroke} />{t("feed")}</Link>}
@@ -226,6 +227,7 @@ export default function DaysView({ initialMonths, initialMonthErrors, earliest, 
     {loadingMonth || loadingDay ? <p role="status" className="px-screen-x text-meta text-muted">{loadingDay ? t("loadingDay") : t("loadingMonths")}</p> : null}
     {error ? <p role="alert" className="px-screen-x text-meta text-muted">{error}<button type="button" className="ml-2 min-h-tap text-text" onClick={() => { setError(""); if (retry.current) retry.current(); else router.refresh(); }}>{t("tryAgain")}</button></p> : null}
     <GoToMonthSheet open={menu} months={allMonths} counts={counts} loading={menuLoading} error={menuError} onClose={() => setMenu(false)} onMonth={month => { void jump(month); }} />
+    {active && <DayMealGroupQuestion key={active.date} day={active.date} zone={zone}/>}
     {active && (!desktop||desktopStory) ? <StoryPlayer key={active.date} day={active} zone={zone} onClose={close} onDay={date => { void openDay(date); }} cell={() => document.querySelector<HTMLElement>(`[data-day="${active.date}"]`)?.getBoundingClientRect()} /> : null}
     </>}
   </main>;

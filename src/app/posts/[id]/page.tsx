@@ -1,6 +1,7 @@
 import PostDetail from '@/components/PostDetail';
 import PostOpenFrame from '@/components/PostOpenFrame';
 import PostPageShell from '@/components/PostPageShell';
+import MealGroupListener from '@/components/MealGroupSuggest';
 import {Suspense} from 'react';
 import NavigationControls from '@/components/NavigationControls';
 
@@ -10,5 +11,5 @@ export default function PostPage({params}:{params:Promise<{id:string}>}) {
 
 async function PostPageLoaded({params}:{params:Promise<{id:string}>}) {
  const {id}=await params;
- return <PostPageShell><Suspense fallback={<PostOpenFrame id={id}/>}><PostDetail id={id}/></Suspense><Suspense fallback={null}><NavigationControls/></Suspense></PostPageShell>;
+ return <PostPageShell><Suspense fallback={<PostOpenFrame id={id}/>}><PostDetail id={id}/></Suspense><MealGroupListener/><Suspense fallback={null}><NavigationControls/></Suspense></PostPageShell>;
 }

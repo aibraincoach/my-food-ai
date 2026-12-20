@@ -12,14 +12,15 @@ import { getFoodById, searchFoods } from "@/lib/fdc/client";
 import { isUnit, OZ_G, roundGrams, toGrams, type Unit } from "@/lib/nutrition/units";
 import { scaleNutrition } from "@/lib/fdc/nutrients";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getCurrentItems, type CurrentItem } from "@/lib/nutrition/totals";
+import { getCurrentItems, getCurrentItemsForPosts, type CurrentItem } from "@/lib/nutrition/totals";
+import { readMealGroupLinks } from "@/lib/meal-groups/reads";
 import { latestRevision, toFeedPost, type PostRow as FeedRow, type FeedPost } from "@/lib/posts/feed";
 import { viewerPhotoUrl } from "@/lib/posts/feed-photo-url";
 
 export type ItemBox = { left: number; top: number; right: number; bottom: number };
-export type DetailItem = Omit<CurrentItem, "box"> & { box: ItemBox | null; maskUrl: string | null };
-export type DetailPhoto = { id?:string; url: string; previewUrl?: string; width: number; height: number; not_eaten?:boolean; expiresAt?: number };
-export type DetailSlide = FeedPost["slides"][number] & {previewUrl?:string;width?:number;height?:number};
+export type DetailItem = Omit<CurrentItem, "box"> & { box: ItemBox | null; maskUrl: string | null; postId?: string };
+export type DetailPhoto = { id?:string; postId?:string; url: string; previewUrl?: string; width: number; height: number; not_eaten?:boolean; expiresAt?: number };
+export type DetailSlide = FeedPost["slides"][number] & {previewUrl?:string;width?:number;height?:number;postId?:string};
 export type ItemEdit = { action: "rename" | "portion" | "remove" | "add"; item_id?: string; name?: string; portion_grams?: number; portion_amount?: number; portion_unit?: Unit; box?: ItemBox; fdc_selection?: { id: number; query: string } };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (value: unknown): value is string => typeof value === "string" && UUID.test(value);
@@ -126,32 +127,59 @@ export async function getPostDetailCore(supabase: SupabaseClient, postId: string
   const { data: post, error } = postResult;
   if (error) throw new Error("Meal could not be loaded.");
   if (!post) return null;
+  // #1810 Part 2: a grouped meal's page shows every photo and every food in the
+  // group. The current post stays the page's anchor for visibility and comments.
+  const groupLinks = await readMealGroupLinks(supabase, [postId]);
+  const groupLink = groupLinks.get(postId);
+  const memberIds = groupLink && groupLink.postIds.length > 1 ? groupLink.postIds : [postId];
+  const grouped = memberIds.length > 1;
   const revisionBefore = post.status === "ready" ? await latestRevision(supabase, postId) : null;
-  const [mediaResult, current] = await Promise.all([
-    supabase.from("post_media").select("id,storage_path,kind,not_eaten,width,height,photo_secret").eq("post_id", postId).order("position"),
-    getCurrentItems(supabase, postId),
+  const [mediaResult, currentByPost, memberPosts] = await Promise.all([
+    supabase.from("post_media").select("id,post_id,storage_path,kind,not_eaten,width,height,photo_secret").in("post_id", memberIds).order("position"),
+    grouped ? getCurrentItemsForPosts(supabase, memberIds) : getCurrentItems(supabase, postId).then(rows => new Map([[postId, rows]])),
+    grouped ? supabase.from("posts").select("id,user_id,visibility,eaten_at,caption").in("id", memberIds) : Promise.resolve({data: [{id: post.id, user_id: post.user_id, visibility: post.visibility, eaten_at: post.eaten_at, caption: post.caption}], error: null}),
   ]);
   const { data: mediaRows, error: mediaError } = mediaResult;
   if (mediaError) throw new Error("Meal photo could not be loaded.");
-  const photoRows = (mediaRows ?? []).filter(entry => entry.kind === "photo");
+  if (memberPosts.error) throw new Error("Meal could not be loaded.");
+  const postById = new Map((memberPosts.data ?? []).map(row => [row.id, row]));
+  const mediaByPost = new Map<string, NonNullable<typeof mediaRows>>();
+  for (const entry of mediaRows ?? []) {
+    if (entry.kind !== "photo") continue;
+    const list = mediaByPost.get(entry.post_id) ?? [];
+    list.push(entry);
+    mediaByPost.set(entry.post_id, list);
+  }
+  const photoRows = memberIds.flatMap(id => mediaByPost.get(id) ?? []);
   const media = photoRows[0];
   const identification = post.identify_model && post.identify_host ? { model: post.identify_model, host: post.identify_host } : null;
-  const items: DetailItem[] = current.map(item => ({...item,box:itemBox(item.box),maskUrl:null}));
+  const current = (currentByPost.get(postId) ?? []);
+  const items: DetailItem[] = memberIds.flatMap(id => (currentByPost.get(id) ?? []).map(item => ({
+    ...item, box: itemBox(item.box), maskUrl: null, ...(grouped ? {postId: id} : {}),
+  })));
   const photos: DetailPhoto[] = photoRows.map(entry=>{
-    const previewUrl=viewerPhotoUrl({owner:post.user_id,viewer:viewerId,post:postId,media:entry.id,audience:post.visibility,secret:(entry as {photo_secret?:string|null}).photo_secret})??undefined;
+    const member = postById.get(entry.post_id) ?? post;
+    const previewUrl=viewerPhotoUrl({owner:member.user_id,viewer:viewerId,post:entry.post_id,media:entry.id,audience:member.visibility,secret:(entry as {photo_secret?:string|null}).photo_secret})??undefined;
     const url=previewUrl;
     if(!url&&entry===media)throw new Error("Meal photo could not be opened.");
-    return{id:entry.id,url:url??previewUrl??'',previewUrl,width:entry.width||1,height:entry.height||1,not_eaten:Boolean(entry.not_eaten)};
+    return{id:entry.id,postId:grouped?entry.post_id:undefined,url:url??previewUrl??'',previewUrl,width:entry.width||1,height:entry.height||1,not_eaten:Boolean(entry.not_eaten)};
   });
   const photo=photos[0]??null;
   const card = post.needs_input == null || post.status === "failed"
-    ? { ...(await toFeedPost(supabase, post, zone, { items: current, revisionBefore, media: mediaRows ?? [] }, viewerId)) } : null;
+    ? { ...(await toFeedPost(supabase, post, zone, { items: current, revisionBefore, media: (mediaRows ?? []).filter(row => row.post_id === postId) }, viewerId)) } : null;
   const byId=new Map(photos.map(entry=>[entry.id,entry]));
-  const slides:DetailSlide[]=(card?.slides??[]).map(slide=>{
-    const original=slide.kind==='photo'?byId.get(slide.id):null;
-    return original?{...slide,url:original.url,previewUrl:original.previewUrl,width:original.width,height:original.height}:slide;
-  });
-  return {post,photo,photos,slides,items,identification,card,
+  const slides:DetailSlide[]=grouped
+    ? photos.map(entry=>({id:entry.id,postId:entry.postId,url:entry.url,previewUrl:entry.previewUrl,width:entry.width,height:entry.height,not_eaten:entry.not_eaten}))
+    : (card?.slides??[]).map(slide=>{
+      const original=slide.kind==='photo'?byId.get(slide.id):null;
+      return original?{...slide,url:original.url,previewUrl:original.previewUrl,width:original.width,height:original.height}:slide;
+    });
+  const group = grouped ? {
+    groupId: groupLink!.groupId, postIds: memberIds,
+    eatenAt: postById.get(memberIds[0])?.eaten_at ?? post.eaten_at,
+    caption: memberIds.map(id => postById.get(id)?.caption ?? '').find(text => text.trim().length > 0) ?? post.caption,
+  } : null;
+  return {post,photo,photos,slides,items,identification,card,group,
     // Stored/transport wording remains English until #1219; no hydration is invented while it streams.
     cardData:cardDataFromRow({...post,items},'en',{t:cardTranslator('en'),tn:nutritionTranslator('en')})};
 }
@@ -172,7 +200,7 @@ export async function getPostDetailSecondary(supabase:SupabaseClient,core:NonNul
  if(signed?.error)throw new Error('Meal outlines could not be loaded.');
  const urls=new Map((signed?.data??[]).filter(entry=>entry.signedUrl).map(entry=>[entry.path,entry.signedUrl]));
  const masked=items.map(item=>({...item,maskUrl:item.mask_path
-  ? useMaskRoute ? `/api/media/mask/${post.id}/${item.id}` : urls.get(item.mask_path)??null
+  ? useMaskRoute ? `/api/media/mask/${item.postId ?? post.id}/${item.id}` : urls.get(item.mask_path)??null
   : null}));
  const hydrated=hydration[post.id];
  return{items:masked,hydrated,openFallback:Boolean(post.open_identify_failed&&core.identification?.host==='meta'),isDrink:hydrated.kind==='drink'&&hydrated.drinkSource!=='item',

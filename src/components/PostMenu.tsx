@@ -14,7 +14,7 @@ import {updateCaption} from '@/lib/posts/caption-client';
 import {useLocalTime} from '@/components/LocalTime';
 const menuRow = 'flex h-tap w-full items-center justify-between gap-2 border-b border-hairline px-[10px] text-left text-[15px] last:border-b-0 active:bg-field';
 export type PostMenuRow={label:string;disabled?:boolean;muted?:boolean;detail?:string;onSelect?:()=>void;onClick?:()=>void};
-export default function PostMenu({postId,caption,eatenAt,rows=[],gtin,visibility}:{postId:string;caption:string;eatenAt?:string;rows?:PostMenuRow[];gtin?:string|null;visibility?:MealVisibility}) {
+export default function PostMenu({postId,caption,eatenAt,rows=[],gtin,visibility,groupId}:{postId:string;caption:string;eatenAt?:string;rows?:PostMenuRow[];gtin?:string|null;visibility?:MealVisibility;groupId?:string}) {
  const t=useTranslations('postMenu');
  const apiError=useApiFailureText();
  const router=useRouter();const menu=useRef<HTMLDetailsElement>(null);const savingRef=useRef(false);
@@ -30,7 +30,7 @@ export default function PostMenu({postId,caption,eatenAt,rows=[],gtin,visibility
    <div className="absolute right-0 z-30 w-[230px] rounded-card border border-hairline bg-surface p-[6px]" style={{boxShadow:'var(--color-shadow-pill)'}}>
     {visibility&&<>
      <MealVisibilityControl postId={postId} visibility={visibility} menu={{onOpening:dismiss,className:menuRow}}/>
-     <PrivateMealLink key={postId} postId={postId} onOpening={dismiss} className={menuRow}/>
+     <PrivateMealLink key={postId+':'+(groupId??'')} postId={postId} groupId={groupId} onOpening={dismiss} className={menuRow}/>
     </>}
     <MenuOptions rows={options} onDismiss={dismiss}/>
    </div>

@@ -1800,7 +1800,8 @@
     "keepSeparate": "Keep separate",
     "splitBack": "Split back into {count} meals",
     "joinedToast": "Joined this meal.",
-    "undo": "Undo"
+    "undo": "Undo",
+    "splitDone": "Split into {count} meals"
   },
   "adminConsole": {
     "admin": "Admin",

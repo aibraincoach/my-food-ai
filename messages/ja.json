@@ -1800,7 +1800,8 @@
     "keepSeparate": "別々のままにする",
     "splitBack": "{count}件の食事に分ける",
     "joinedToast": "この食事にまとめました。",
-    "undo": "元に戻す"
+    "undo": "元に戻す",
+    "splitDone": "{count}件の食事に分けました"
   },
   "adminConsole": {
     "admin": "Admin",

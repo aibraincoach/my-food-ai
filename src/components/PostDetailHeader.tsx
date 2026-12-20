@@ -9,8 +9,9 @@ import type {FeedPost} from '@/lib/posts/feed';
 import type {PostPresentation} from '@/lib/posts/summary-line';
 import {usePostHandle,usePostAuthor} from '@/components/PostHandle';
 import Avatar from '@/components/Avatar';
-import {useLocalDate,useLocalTime} from '@/components/LocalTime';
+import {deviceTimeZone,useLocalDate,useLocalTime} from '@/components/LocalTime';
 import PostMenu,{type PostMenuRow} from '@/components/PostMenu';
+import UndoToast from '@/components/UndoToast';
 import {useRouter} from 'next/navigation';
 import {useRef,useState} from 'react';
 import {MAX_SERVINGS,MIN_SERVINGS,parseServings,servingsLabel,stepServings} from '@/lib/posts/servings';
@@ -68,7 +69,34 @@ function HeaderServings({postId,servings}:{postId:string;servings:number}) {
   </div>;
 }
 
-export default function PostDetailHeader({owner=false,post,postId,caption,eatenAt,handle:providedHandle,gtin,rows,saved=false,status,readOnly:givenReadOnly=false,servings,showServings:givenShowServings=false}:{owner?:boolean;post?:FeedPost;postId:string;caption:string;eatenAt:string;handle?:string;gtin?:string|null;rows?:PostMenuRow[];saved?:boolean;status?:string;readOnly?:boolean;servings?:number;showServings?:boolean}) {
+export default function PostDetailHeader({owner=false,post,postId,caption,eatenAt,handle:providedHandle,gtin,rows,saved=false,status,readOnly:givenReadOnly=false,servings,showServings:givenShowServings=false,group}:{owner?:boolean;post?:FeedPost;postId:string;caption:string;eatenAt:string;handle?:string;gtin?:string|null;rows?:PostMenuRow[];saved?:boolean;status?:string;readOnly?:boolean;servings?:number;showServings?:boolean;group?:{groupId:string;postIds:string[]}}) {
+ const [splitToast,setSplitToast]=useState<{postIds:string[];count:number;key:number}|null>(null);
+ const [splitBusy,setSplitBusy]=useState(false);
+ const router=useRouter();
+ const ts=useTranslations('social');
+ const zone=()=>{try{return deviceTimeZone()||'UTC';}catch{return 'UTC';}};
+ const refreshPosts=(ids:string[])=>{for(const id of ids)window.dispatchEvent(new CustomEvent('post-updated',{detail:{id}}));};
+ const splitGroup=async()=>{
+  if(!group||splitBusy)return;
+  setSplitBusy(true);
+  try{
+   const response=await fetch('/api/meal-groups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'split',groupId:group.groupId})});
+   if(!response.ok)throw Error();
+   setSplitToast({postIds:group.postIds,count:group.postIds.length,key:Date.now()});
+   refreshPosts(group.postIds);
+   router.refresh();
+  }catch{/* Keep the group as it was; nothing changes on failure. */}finally{setSplitBusy(false);}
+ };
+ const undoSplit=async()=>{
+  if(!splitToast)return;
+  try{
+   const response=await fetch('/api/meal-groups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'group',postIds:splitToast.postIds,timeZone:zone()})});
+   if(!response.ok)throw Error();
+   refreshPosts(splitToast.postIds);
+   setSplitToast(null);
+   router.refresh();
+  }catch{/* Leave the toast so the person can retry. */}
+ };
  const secondary=useDetailSecondary();
  const readOnly=secondary?secondary.data?.isDrink??true:givenReadOnly;
  const showServings=givenShowServings&&(!secondary||Boolean(secondary.data)&&!readOnly);
@@ -77,10 +105,13 @@ export default function PostDetailHeader({owner=false,post,postId,caption,eatenA
  const author=usePostAuthor(row?.user_id?{userId:row.user_id,handle:row.handle??'',avatarMediaId:row.avatar_media_id??null}:null);
  const handle=usePostHandle(providedHandle??row?.handle,author.userId?{userId:author.userId,handle:author.handle,avatarMediaId:author.avatarMediaId}:null);
  const date=useLocalDate(eatenAt);const time=useLocalTime(eatenAt);
- return <div className="flex min-h-[52px] items-center gap-[10px] px-inset">
+ return <>
+ <div className="flex min-h-[52px] items-center gap-[10px] px-inset">
   <Avatar handle={handle} userId={author.userId} mediaId={author.avatarMediaId} sizePx={32} textClassName="text-avatar"/>
   <div className="min-w-0 flex-1"><div className="flex min-w-0 flex-wrap items-center gap-2"><p data-i18n-stored="handle" className="min-w-0 [overflow-wrap:break-word] text-handle">{handle}</p>{showServings&&servings!=null?<HeaderServings key={`${postId}:${servings}`} postId={postId} servings={servings}/>:null}</div><p className="text-label text-muted">{tm('dateTime',{date,time})}</p></div>
-  <PostMenu visibility={owner&&(post?.status??status)==='ready'?post?.visibility:undefined} postId={postId} caption={caption} eatenAt={eatenAt} gtin={gtin} rows={[...(status==='ready'&&!readOnly?[{label:t('addPhoto'),onSelect:()=>window.dispatchEvent(new CustomEvent('open-entry',{detail:{entry:'camera',forPost:postId,notEaten:false}}))}]:[]),{label:t('eatAgain'),onSelect:()=>window.dispatchEvent(new CustomEvent('log-again',{detail:{postId}}))},{label:saved?t('unsave'):t('saveMeal'),disabled:!saved&&(post?.status??status)!=='ready',onSelect:()=>window.dispatchEvent(new CustomEvent('save-meal',{detail:{postId}}))},...(rows??[]),{label:t('delete'),muted:true,onSelect:()=>window.dispatchEvent(new CustomEvent('delete-post',{detail:{id:postId,post}}))}]}/>
+  <PostMenu visibility={owner&&(post?.status??status)==='ready'?post?.visibility:undefined} postId={postId} caption={caption} eatenAt={eatenAt} gtin={gtin} groupId={group?.groupId} rows={[...(status==='ready'&&!readOnly?[{label:t('addPhoto'),onSelect:()=>window.dispatchEvent(new CustomEvent('open-entry',{detail:{entry:'camera',forPost:postId,notEaten:false}}))}]:[]),{label:t('eatAgain'),onSelect:()=>window.dispatchEvent(new CustomEvent('log-again',{detail:{postId}}))},{label:saved?t('unsave'):t('saveMeal'),disabled:!saved&&(post?.status??status)!=='ready',onSelect:()=>window.dispatchEvent(new CustomEvent('save-meal',{detail:{postId}}))},...(owner&&group&&group.postIds.length>1?[{label:ts('splitBack',{count:group.postIds.length}),disabled:splitBusy,onSelect:()=>void splitGroup()}]:[]),...(rows??[]),{label:t('delete'),muted:true,onSelect:()=>window.dispatchEvent(new CustomEvent('delete-post',{detail:{id:postId,post}}))}]}/>
   {owner&&(post?.status??status)==='ready'&&post?.visibility==='everyone'&&post.share_code&&<MealShare postId={postId} code={post.share_code} caption={caption}/>}
- </div>;
+ </div>
+ {splitToast&&<UndoToast key={splitToast.key} text={ts('splitDone',{count:splitToast.count})} ms={8000} placement="social" onUndo={undoSplit}/>}
+ </>;
 }
