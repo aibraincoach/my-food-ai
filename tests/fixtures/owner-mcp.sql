@@ -3,7 +3,8 @@ begin;
 set local lock_timeout='1s';set local statement_timeout='5s';
 do $test$
 declare adm uuid:=gen_random_uuid();person uuid:=gen_random_uuid();other uuid:=gen_random_uuid();
- token uuid;person_token uuid;revoked_token uuid;
+ exadmin uuid:=gen_random_uuid();
+ token uuid;person_token uuid;revoked_token uuid;exadmin_token uuid;
  p_text uuid:=gen_random_uuid();p_photo uuid:=gen_random_uuid();p_barcode uuid:=gen_random_uuid();p_drink uuid:=gen_random_uuid();p_agent uuid:=gen_random_uuid();p_meal uuid:=gen_random_uuid();p_other uuid:=gen_random_uuid();
  media uuid:=gen_random_uuid();item uuid:=gen_random_uuid();outbox uuid:=gen_random_uuid();report uuid:=gen_random_uuid();
  data jsonb;n bigint;before_count bigint;
@@ -12,8 +13,11 @@ begin
   (adm,'ownadm-'||adm||'@example.invalid',now()-interval '3 days',now()),
   (person,'ownperson-'||person||'@example.invalid',now()-interval '2 days',now()),
   (other,'ownother-'||other||'@example.invalid',now()-interval '1 day',now());
- insert into public.profiles(id,handle,role)values(adm,'ownadm-'||adm,'admin'),(person,'ownperson-'||person,'user'),(other,'ownother-'||other,'user');
+ insert into public.profiles(id,handle,role)values(adm,'ownadm-'||adm,'owner'),(person,'ownperson-'||person,'user'),(other,'ownother-'||other,'user');
  insert into public.agent_tokens(user_id,name,token_hash,token_last4,mode,access_kind)values(adm,'Owner agent',repeat('a',64),'abcd','read_only','owner')returning id into token;
+ insert into auth.users(id,email,created_at,last_sign_in_at)values(exadmin,'ownxadm-'||exadmin||'@example.invalid',now()-interval '3 days',now());
+ insert into public.profiles(id,handle,role)values(exadmin,'ownxadm-'||exadmin,'admin');
+ insert into public.agent_tokens(user_id,name,token_hash,token_last4,mode,access_kind)values(exadmin,'Exadmin owner',repeat('d',64),'exad','read_only','owner')returning id into exadmin_token;
  insert into public.agent_tokens(user_id,name,token_hash,token_last4,mode,access_kind)values(person,'Person agent',repeat('b',64),'wxyz','read_write','token')returning id into person_token;
  insert into public.agent_tokens(user_id,name,token_hash,token_last4,mode,access_kind,revoked_at)values(adm,'Revoked owner',repeat('c',64),'revd','read_only','owner',now())returning id into revoked_token;
  insert into public.posts(id,user_id,caption,status,visibility,created_at,eaten_at)values
@@ -58,7 +62,7 @@ begin
  if jsonb_array_length(data->'items')<>1 or jsonb_array_length(data->'comments')<>1 or jsonb_array_length(data->'likes')<>1 or jsonb_array_length(data->'model_calls')<>1 then raise exception 'get_meal shape wrong';end if;
  if data::text like '%mask_path%'or data::text like '%maskUrl%'or exists(select 1 from jsonb_array_elements(data->'items')e where e?'box')then raise exception 'get_meal outline leaked';end if;
  data:=public.owner_mcp_read_photo(adm,token,'get_photo',p_photo,media);
- if data->>'storage_path'is null or data->>'role'<>'admin' then raise exception 'read_photo shape wrong';end if;
+ if data->>'storage_path'is null or data?'role' then raise exception 'read_photo shape wrong';end if;
  data:=public.owner_mcp_get_feed(adm,token,'get_feed',person,null,null,20);
  if jsonb_array_length(data->'posts')<1 then raise exception 'get_feed shape wrong';end if;
  data:=public.owner_mcp_list_errors(adm,token,'list_errors',1,now());
@@ -76,7 +80,7 @@ begin
  data:=public.owner_mcp_read_table(adm,token,'read_table','posts',array['id','caption'],jsonb_build_object('id',p_meal),1,100);
  if jsonb_array_length(data->'rows')<>1 or data#>>'{rows,0,caption}'is distinct from 'Detailed meal'then raise exception 'read_table filter wrong';end if;
  data:=public.owner_mcp_read_table(adm,token,'read_table','agent_tokens',array['name'],'{}'::jsonb,1,100);
- if jsonb_array_length(data->'rows')<1 or data#>>'{rows,0,name}'is distinct from 'Owner agent'or data#>>'{rows,0,id}'is not null then raise exception 'read_table omitted order key wrong';end if;
+ if not exists(select 1 from jsonb_array_elements(data->'rows')e where e->>'name'='Owner agent')or exists(select 1 from jsonb_array_elements(data->'rows')e where e?'id')then raise exception 'read_table omitted order key wrong';end if;
  data:=public.owner_mcp_read_table(adm,token,'read_table','share_tokens',null,'{}'::jsonb,1,100);
  if data->>'table'is distinct from 'share_tokens'then raise exception 'read_table share_tokens wrong';end if;
  execute 'reset role';
@@ -91,6 +95,8 @@ begin
  -- Person token and revoked owner token never authenticate owner tools.
  begin perform public.owner_mcp_list_people(adm,person_token,'list_people','everyone','',1,'UTC',now());raise exception 'Person token accepted';exception when insufficient_privilege then null;end;
  begin perform public.owner_mcp_list_people(adm,revoked_token,'list_people','everyone','',1,'UTC',now());raise exception 'Revoked token accepted';exception when insufficient_privilege then null;end;
+ -- An admin holding an owner key is refused.
+ begin perform public.owner_mcp_list_people(exadmin,exadmin_token,'list_people','everyone','',1,'UTC',now());raise exception 'Admin owner-key accepted';exception when insufficient_privilege then null;end;
  -- Refused table, secret column and page caps.
  begin perform public.owner_mcp_read_table(adm,token,'read_table','worker_lease',null,'{}'::jsonb,1,50);raise exception 'Refused table readable';exception when insufficient_privilege then null;end;
  begin perform public.owner_mcp_read_table(adm,token,'read_table','agent_tokens',array['id','token_hash'],'{}'::jsonb,1,50);raise exception 'Secret column readable';exception when insufficient_privilege then null;end;
@@ -100,7 +106,7 @@ begin
  execute 'set local role authenticated';
  begin perform public.owner_mcp_list_people(adm,token,'list_people','everyone','',1,'UTC',now());raise exception 'Authenticated owner RPC allowed';exception when insufficient_privilege then null;end;
  execute 'reset role';
- -- Losing the admin/owner role stops the owner token immediately.
+ -- A former owner (demoted to user) keeps no working owner key.
  update public.profiles set role='user'where id=adm;
  execute 'set local role service_role';
  begin perform public.owner_mcp_list_people(adm,token,'list_people','everyone','',1,'UTC',now());raise exception 'Role-removed token accepted';exception when insufficient_privilege then null;end;

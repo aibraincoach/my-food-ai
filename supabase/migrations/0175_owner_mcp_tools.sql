@@ -97,7 +97,7 @@ begin
  if p_actor is null or p_token is null or p_tool is null or char_length(p_tool) not between 1 and 64 then raise exception 'Unavailable'using errcode='42501';end if;
  perform 1 from public.agent_tokens t where t.id=p_token and t.user_id=p_actor and t.access_kind='owner' and t.mode='read_only' and t.revoked_at is null and t.expires_at is null;
  if not found then raise exception 'Unavailable'using errcode='42501';end if;
- if not exists(select 1 from public.profiles p where p.id=p_actor and p.role in('admin','owner'))then raise exception 'Unavailable'using errcode='42501';end if;
+ if not exists(select 1 from public.profiles p where p.id=p_actor and p.role='owner')then raise exception 'Unavailable'using errcode='42501';end if;
  perform set_config('myfoodai.agent_token_id',p_token::text,true);
  perform set_config('myfoodai.agent_tool',p_tool,true);
  perform set_config('statement_timeout','3000',true);
@@ -310,13 +310,12 @@ grant execute on function public.owner_mcp_get_meal(uuid,uuid,text,uuid)to servi
 
 create function public.owner_mcp_read_photo(p_actor uuid,p_token uuid,p_tool text,p_post uuid,p_media uuid)returns jsonb
 language plpgsql security definer set search_path=public,pg_temp as $$
-declare result jsonb; actor_role text;
+declare result jsonb;
 begin
  perform public.owner_mcp_set_context(p_actor,p_token,p_tool);
  if p_post is null or p_media is null then raise exception 'Unavailable'using errcode='22023';end if;
  result:=public.admin_read_photo(p_actor,p_post,p_media);
- select role into actor_role from public.profiles where id=p_actor;
- return result||jsonb_build_object('role',actor_role);
+ return result;
 end$$;
 revoke all on function public.owner_mcp_read_photo(uuid,uuid,text,uuid,uuid)from public,anon,authenticated,service_role;
 grant execute on function public.owner_mcp_read_photo(uuid,uuid,text,uuid,uuid)to service_role;

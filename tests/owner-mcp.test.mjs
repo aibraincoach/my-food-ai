@@ -15,7 +15,7 @@ const identity={userId:'owner-id',tokenId:'token-id',mode:'read_only'};
 const uuid='11111111-1111-4111-8111-111111111111';
 const now='2026-12-17T12:00:00.000Z';
 function request(token){return new Request('https://local/mcp/owner',{headers:token?{Authorization:'Bearer '+token}:{}});}
-function ownerAuthDb({row,role='admin',roleError=null,profilePresent=true,limit=60}={}){
+function ownerAuthDb({row,role='owner',roleError=null,profilePresent=true,limit=60}={}){
  let hits=0;const lookups=[];
  return {
   from(table){
@@ -68,9 +68,10 @@ test('owner authentication refuses missing, person, read-write, revoked, role-re
  await assert.rejects(()=>tokens.authenticateOwnerBearer(request(token),1,ownerAuthDb({row:{...ownerRow,revoked_at:now}})),e=>e.status===401);
  await assert.rejects(()=>tokens.authenticateOwnerKey(token,1,ownerAuthDb({row:{...ownerRow,access_kind:'token'}})),e=>e.status===401);
  await assert.rejects(()=>tokens.authenticateOwnerKey(token,1,ownerAuthDb({row:ownerRow,role:'user'})),e=>e.status===401);
+ await assert.rejects(()=>tokens.authenticateOwnerKey(token,1,ownerAuthDb({row:ownerRow,role:'admin'})),e=>e.status===401);
  await assert.rejects(()=>tokens.authenticateOwnerKey(token,1,ownerAuthDb({row:ownerRow,profilePresent:false})),e=>e.status===401);
  await assert.rejects(()=>tokens.authenticateOwnerKey(token,1,ownerAuthDb({row:ownerRow,roleError:Error('down')})),e=>e.status===503);
- for(const role of['admin','owner'])assert.deepEqual(await tokens.authenticateOwnerKey(token,1,ownerAuthDb({row:ownerRow,role})),{userId:'owner-id',tokenId:'token-id',mode:'read_only'});
+ assert.deepEqual(await tokens.authenticateOwnerKey(token,1,ownerAuthDb({row:ownerRow,role:'owner'})),{userId:'owner-id',tokenId:'token-id',mode:'read_only'});
  // An owner token never works on the person's /mcp bearer path, and a person's key never works on the owner path.
  const before=ownerAuthDb({row:ownerRow});
  await assert.rejects(()=>tokens.authenticateBearer(request(token),1,before),e=>e.status===401);
@@ -98,7 +99,7 @@ test('owner MCP route and address route refuse a person token and missing auth w
  assert.equal((await addressRoute.POST(requestPost('https://local/mcp/owner/k/'+person),{params:Promise.resolve({key:person})})).status,401);
 });
 test('the 61st owner call in a minute is refused with 429',async()=>{
- const token=ownerToken(),db=ownerAuthDb({row:ownerRow,role:'admin'});
+ const token=ownerToken(),db=ownerAuthDb({row:ownerRow,role:'owner'});
  for(let i=0;i<60;i++)assert.equal((await tokens.authenticateOwnerKey(token,1,db)).tokenId,'token-id');
  await assert.rejects(()=>tokens.authenticateOwnerBearer(request(token),1,db),e=>e.status===429&&e.message_code==='route_802600d12446');
  assert.equal(db.stats().hits,61);
@@ -188,6 +189,32 @@ test('every owner read tool sends one RPC naming the token and tool',async()=>{
   assert.equal(call.args.p_token,'token-id',tool);
   assert.equal(call.args.p_tool,tool,tool);
  }
+});
+test('list_reports and get_feed fetch page 2 with the before cursors from page 1, and get_person has no cursor',async()=>{
+ const p1='21111111-1111-4111-8111-111111111111',p2='22111111-1111-4111-8111-111111111111';
+ const r1='31111111-1111-4111-8111-111111111111',r2='32111111-1111-4111-8111-111111111111';
+ const db=mockDb({
+  owner_mcp_get_feed:()=>({data:{person:{id:uuid},posts:[{id:p1,eaten_at:'2026-12-02T00:00:00Z'},{id:p2,eaten_at:'2026-12-01T00:00:00Z'}]},error:null}),
+  owner_mcp_list_reports:()=>({data:[{id:r1,created_at:'2026-12-02T00:00:00Z'},{id:r2,created_at:'2026-12-01T00:00:00Z'}],error:null}),
+  owner_mcp_get_person:()=>({data:{person:{id:uuid},posts:[{id:p1,eaten_at:'2026-12-02T00:00:00Z'},{id:p2,eaten_at:'2026-12-01T00:00:00Z'}]},error:null}),
+ });
+ const text=blocks=>JSON.parse(blocks[0].text);
+ const page1=text(await callOwnerTool(identity,'get_feed',{person_id:uuid,limit:1},db));
+ assert.deepEqual(page1.posts.map(post=>post.id),[p1]);
+ assert.deepEqual(page1.next,{before:'2026-12-02T00:00:00Z',before_id:p1});
+ const page2=text(await callOwnerTool(identity,'get_feed',{person_id:uuid,limit:1,before:page1.next.before,before_id:page1.next.before_id},db));
+ assert.deepEqual(db.calls.at(-1).args.p_before,'2026-12-02T00:00:00Z');
+ assert.deepEqual(db.calls.at(-1).args.p_before_id,p1);
+ assert.deepEqual(page2.next,{before:'2026-12-02T00:00:00Z',before_id:p1});
+ const reports1=text(await callOwnerTool(identity,'list_reports',{limit:1},db));
+ assert.deepEqual(reports1.next,{before:'2026-12-02T00:00:00Z',before_id:r1});
+ const reports2=text(await callOwnerTool(identity,'list_reports',{limit:1,before:reports1.next.before,before_id:reports1.next.before_id},db));
+ assert.deepEqual(db.calls.at(-1).args.p_before,'2026-12-02T00:00:00Z');
+ assert.deepEqual(db.calls.at(-1).args.p_before_id,r1);
+ assert.deepEqual(reports2.next,{before:'2026-12-02T00:00:00Z',before_id:r1});
+ const person=text(await callOwnerTool(identity,'get_person',{id:uuid},db));
+ assert.equal('next' in person,false);
+ assert.equal('nextCursor' in person,false);
 });
 test('get_meal returns no outline or mask fields for a person agent and the owner reader has none',async()=>{
  const item={id:'item-1',name:'Rice',portion_text:'100 g',portion_grams:100,box:{left:0,top:0,right:1,bottom:1},mask_path:'u/p/masks/i.png',maskUrl:'https://signed/mask',calories:100,protein_g:1,carbs_g:0};

@@ -1,10 +1,10 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {createAdminClient} from '@/lib/supabase/admin';
-import {encodeFeedCursor,validTimestamp} from '@/lib/posts/feed-cursor';
+import {validTimestamp} from '@/lib/posts/feed-cursor';
 import {serviceMediaStore} from '@/lib/media/store/supabase-server';
 import {withR2Reads} from '@/lib/media/store/read-server';
 import {MAX_ORIGINAL_PHOTO_BYTES} from '@/lib/media/photo-limits';
-import {inspectOriginalPhoto,readOrdinaryAdminPhoto} from '@/lib/admin/photo-inspection';
+import {inspectOriginalPhoto} from '@/lib/admin/photo-inspection';
 import {AgentError,type AgentIdentity} from './tokens';
 import {resolveReadTable,tableListing} from './owner-tables';
 import {OWNER_LIMITS} from './owner-tools';
@@ -59,10 +59,11 @@ function trimPosts<T extends Record<string,unknown>>(data:T,limit:number){
  const posts=Array.isArray(data.posts)?data.posts:[];
  const trimmed=posts.slice(0,limit);
  const last=trimmed.at(-1) as {eaten_at?:unknown;id?:unknown}|undefined;
- const nextCursor=posts.length>limit&&last&&typeof last.eaten_at==='string'&&typeof last.id==='string'?encodeFeedCursor({eaten_at:last.eaten_at,id:last.id}):null;
- return {...data,posts:trimmed,nextCursor};
+ const next=posts.length>limit&&typeof last?.eaten_at==='string'&&typeof last?.id==='string'?{before:last.eaten_at,before_id:last.id}:null;
+ const {nextCursor:_,...rest}=data;
+ return {...rest,posts:trimmed,next};
 }
-async function readOwnerPhoto(db:SupabaseClient,actor:string,post:string,media:string,path:string,role:unknown){
+async function readOwnerPhoto(db:SupabaseClient,actor:string,post:string,media:string,path:string){
  const key=process.env.SUPABASE_SECRET_KEY,origin=process.env.NEXT_PUBLIC_SUPABASE_URL;
  if(!key||!origin)throw new AgentError('route_3e6b7ba7b910',503);
  const store=await withR2Reads(serviceMediaStore(db,{origin,headers:{apikey:key,Authorization:'Bearer '+key}}));
@@ -74,7 +75,7 @@ async function readOwnerPhoto(db:SupabaseClient,actor:string,post:string,media:s
  if(!type||!['image/webp','image/jpeg','image/png'].includes(type)){await result.data.body?.cancel();throw new AgentError('ownerMcpNotFound',404);}
  const bytes=new Uint8Array(await result.data.arrayBuffer());
  const read=async()=>({bytes,type});
- try{return role==='owner'?await inspectOriginalPhoto(db,actor,post,media,path,read):await readOrdinaryAdminPhoto(db,actor,post,media,path,read);}
+ try{return await inspectOriginalPhoto(db,actor,post,media,path,read);}
  catch{throw new AgentError('ownerMcpNotFound',404);}
 }
 export async function callOwnerTool(identity:AgentIdentity,name:unknown,args:OwnerArgs,db:SupabaseClient=createAdminClient()):Promise<OwnerContentBlock[]>{
@@ -101,7 +102,8 @@ export async function callOwnerTool(identity:AgentIdentity,name:unknown,args:Own
   case 'get_person':{
    const target=uuid(args.id),limit=integer(args.limit,1,50,12);
    const data=await rpc<Record<string,unknown>>(db,'owner_mcp_get_person',{...base,p_tool:'get_person',p_target:target,p_limit:limit});
-   return textResult(trimPosts(data,limit));
+   const {next:_,...person}=trimPosts(data,limit);
+   return textResult(person);
   }
   case 'list_meals':{
    const person=args.person_id===undefined||args.person_id===null?null:uuid(args.person_id);
@@ -123,9 +125,9 @@ export async function callOwnerTool(identity:AgentIdentity,name:unknown,args:Own
   }
   case 'get_photo':{
    const post=uuid(args.post_id),media=uuid(args.media_id);
-   const data=await rpc<{storage_path?:unknown;role?:unknown}>(db,'owner_mcp_read_photo',{...base,p_tool:'get_photo',p_post:post,p_media:media});
+   const data=await rpc<{storage_path?:unknown}>(db,'owner_mcp_read_photo',{...base,p_tool:'get_photo',p_post:post,p_media:media});
    if(typeof data.storage_path!=='string'||!data.storage_path)throw new AgentError('ownerMcpNotFound',404);
-   const photo=await readOwnerPhoto(db,identity.userId,post,media,data.storage_path,data.role);
+   const photo=await readOwnerPhoto(db,identity.userId,post,media,data.storage_path);
    return [{type:'image',data:Buffer.from(photo.bytes).toString('base64'),mimeType:photo.type}];
   }
   case 'get_feed':{
@@ -158,8 +160,8 @@ export async function callOwnerTool(identity:AgentIdentity,name:unknown,args:Own
    const rows=Array.isArray(data)?data:[];
    const trimmed=rows.slice(0,limit);
    const last=trimmed.at(-1) as {created_at?:unknown;id?:unknown}|undefined;
-   const nextCursor=rows.length>limit&&last&&typeof last.created_at==='string'&&typeof last.id==='string'?encodeFeedCursor({eaten_at:last.created_at,id:last.id}):null;
-   return textResult({reports:trimmed,nextCursor});
+   const next=rows.length>limit&&typeof last?.created_at==='string'&&typeof last?.id==='string'?{before:last.created_at,before_id:last.id}:null;
+   return textResult({reports:trimmed,next});
   }
   case 'read_audit':{
    const before=args.before===undefined||args.before===null?null:instant(args.before);

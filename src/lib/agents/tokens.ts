@@ -71,11 +71,11 @@ async function authenticateToken(token:string,calls:number,db:SupabaseClient,add
   if(ownerOnly&&data.access_kind!=='owner')throw new AgentError('route_9ebe5656058e',401);
   if(!ownerOnly&&data.access_kind==='owner')throw new AgentError('route_9ebe5656058e',401);
   if(linkOnly&&data.access_kind!=='link')throw new AgentError('route_9ebe5656058e',401);
-  // #1807: an owner connection stops the moment its account loses admin/owner.
+  // #1807: an owner key works only while its account holds the owner role.
   if(ownerOnly){
     const {data:profile,error:profileError}=await db.from('profiles').select('role').eq('id',data.user_id).maybeSingle();
     if(profileError)throw new AgentError('route_eae7adbc54c7',AGENT_ERROR_STATUS.unavailable);
-    if(!profile||(profile.role!=='owner'&&profile.role!=='admin'))throw new AgentError('route_9ebe5656058e',401);
+    if(!profile||profile.role!=='owner')throw new AgentError('route_9ebe5656058e',401);
   }
   if(address&&data.mode!=='read_only')throw new AgentError('agentAddressReadOnly',403);
   const increment = Math.min(Math.max(calls, 1), AGENT_LIMITS.callsPerMinute + 1);
