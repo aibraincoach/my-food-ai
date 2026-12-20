@@ -17,6 +17,24 @@ import { workerDeadlineSignal } from "@/lib/worker/budget";
 import { traceContext } from "@/lib/trace/context";
 import { setTimeout as wait } from "node:timers/promises";
 
+/** USDA's data service answered its generic 400 for a valid request: an outage, not a bad query. */
+export class FdcUnavailable extends Error {
+  constructor() { super("fdc: unavailable"); this.name = "FdcUnavailable"; }
+}
+
+/** True only for the gateway's generic 400 body; a validation 400 naming a field stays final. */
+export function fdcGatewayBadRequest(status: number, body: string): boolean {
+  if (status !== 400) return false;
+  try {
+    const payload = JSON.parse(body) as { error?: unknown; message?: unknown; field?: unknown; fields?: unknown; errors?: unknown };
+    if (!payload || typeof payload !== "object") return false;
+    if ("field" in payload || "fields" in payload || "errors" in payload) return false;
+    const message = typeof payload.message === "string" ? payload.message : "";
+    if (/Invalid request\. Please try again\.?/i.test(message)) return true;
+    return payload.error === "Bad Request" && message === "";
+  } catch { return false; }
+}
+
 export class FdcRateLimited extends ApiError {
   readonly retryAt: number;
   constructor(seconds: number) {
@@ -192,7 +210,11 @@ function sharedSearchCandidates(query: string, signal?: AbortSignal): Promise<[F
         method: "POST", headers: {"Content-Type":"application/json"},
         body: JSON.stringify({query:searchQuery,dataType,pageSize:FDC_SEARCH_PAGE_SIZE}), signal,
       });
-      if (!response.ok) throw new ApiError(response.status, await response.text(), `fdc: search failed with ${response.status}.`);
+      if (!response.ok) {
+        const body = await response.text();
+        if (fdcGatewayBadRequest(response.status, body)) throw new FdcUnavailable();
+        throw new ApiError(response.status, body, `fdc: search failed with ${response.status}.`);
+      }
       try { return asFoods(await response.json()); }
       catch (error) {
         if (error instanceof SyntaxError) throw new ApiError(502, "", "fdc: search failed with 502.");
@@ -294,7 +316,11 @@ export async function getFoodById(admin: SupabaseClient, id: number, signal?:Abo
   return recordCall("fdc", { fdcId: id, source:"network" }, async () => {
   const params = new URLSearchParams({format: "full", api_key: fdcApiKey()});
   const response = await fdcFetch(`${FDC_BASE_URL}/food/${id}?${params}`, {signal: signal?abortSignals.any([signal,abortSignals.timeout(30000)]):abortSignals.timeout(30000)});
-  if (!response.ok) throw new ApiError(response.status, await response.text(), "fdc: retained food could not be loaded.");
+  if (!response.ok) {
+    const body = await response.text();
+    if (fdcGatewayBadRequest(response.status, body)) throw new FdcUnavailable();
+    throw new ApiError(response.status, body, "fdc: retained food could not be loaded.");
+  }
   const payload: unknown = await response.json();
   const food = parseFoodDetail(payload, id);
   const save=admin.from("fdc_cache").upsert({query:key,fetched_at:new Date().toISOString(),response:{kind:"fdc-detail-v2",fdcId:id,declaredPortionFormat:DECLARED_PORTION_FORMAT,payload:encodeCacheFood(food)}},{onConflict:"query"});
