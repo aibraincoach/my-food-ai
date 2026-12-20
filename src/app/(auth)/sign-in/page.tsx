@@ -1,5 +1,5 @@
 import {sharedReturnTo,withSharedReturn} from '@/lib/auth/shared-return';
-import LegalLinks from '@/components/legal/LegalLinks';
+import LegalLinks, {InfoLinks} from '@/components/legal/LegalLinks';
 import {HCaptchaNotice} from '@/components/HCaptcha';
 import {getTranslations} from 'next-intl/server';
 import Link from 'next/link';
@@ -23,6 +23,6 @@ async function SignInContent({searchParams}:Props){
     <EmailSignInForm key={error??''} error={error} returnTo={returnTo} busyLabel={social('loading')}/>
     <p className="mfaAuth-accountLink text-center text-comment">{t('newHere')} <Link href={withSharedReturn('/sign-up',returnTo)} className="inline-flex min-h-tap items-center font-semibold underline underline-offset-4">{t('createAnAccount')}</Link></p>
     <HCaptchaNotice/>
-    <footer><LegalLinks/></footer>
+    <footer><LegalLinks/><InfoLinks/></footer>
   </AuthShell>;
 }

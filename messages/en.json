@@ -1083,6 +1083,8 @@
     "loading": "Loading…",
     "loadFailed": "Profile could not be loaded.",
     "about": "How __APP_NAME__ works",
+    "aboutUs": "About us",
+    "contact": "Contact",
     "recentlyDeleted": "Recently deleted",
     "picture": "Profile photo",
     "photoSaveFailed": "The photo could not be saved.",
@@ -1946,7 +1948,6 @@
     "add": "Add",
     "editLabel": "Edit {name}",
     "timeInvalid": "The time can’t be more than one hour from now."
-
   },
   "map": {
     "title": "Map",

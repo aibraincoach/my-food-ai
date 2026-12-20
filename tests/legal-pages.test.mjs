@@ -13,7 +13,7 @@ test('legal document middleware stays public and sets a validated locale without
   let requests = 0;
   globalThis.fetch = async () => {requests++; throw Error('Policies must not call Auth');};
   try {
-    for (const path of ['/privacy', '/terms']) {
+    for (const path of ['/privacy', '/terms', '/about', '/contact']) {
       assert.ok(config.matcher.includes(path));
       for (const lang of ['en', 'ja']) {
         const response = await middleware(new NextRequest(`https://app.invalid${path}?lang=${lang}`));
@@ -51,6 +51,8 @@ function documentFixture(locale) {
   dependencies['@/lib/legal/request']=load('src/lib/legal/request.ts');
   dependencies['./LegalLinks'] = load('src/components/legal/LegalLinks.tsx');
   dependencies['@/components/legal/LegalDocument'] = load('src/components/legal/LegalDocument.tsx');
+  dependencies['./InfoDocument'] = load('src/components/legal/InfoDocument.tsx');
+  dependencies['@/components/legal/InfoDocument'] = dependencies['./InfoDocument'];
   return {load, links: dependencies['./LegalLinks']};
 }
 async function expand(node) {
@@ -67,7 +69,7 @@ for (const lang of ['en', 'ja']) for (const kind of ['privacy', 'terms']) test(`
   const tree = await expand(Page({searchParams: Promise.resolve({lang})}));
   const all = nodes(tree);
   assert.equal(all.find(node => node.type === 'main').props.lang, lang);
-  assert.ok(all.some(node => node.type === 'h1' && text(node).includes(lang === 'ja' ? kind === 'privacy' ? 'プライバシーポリシー' : '利用規約' : kind === 'privacy' ? 'Privacy policy' : 'Terms of use')));
+  assert.ok(all.some(node => node.type === 'h1' && text(node).includes(lang === 'ja' ? kind === 'privacy' ? 'プライバシーポリシー' : '利用規約' : kind === 'privacy' ? 'Privacy Policy' : 'Terms of Service')));
   assert.ok(all.some(node=>node.type==='nav'&&node.props['aria-label']===(lang==='ja'?'言語':'Language')));
   for(const name of ['English','日本語']) assert.ok(all.some(node=>node.type==='a'&&text(node)===name));
   const home=all.filter(node=>node.type==='a'&&node.props.href==='/');
@@ -176,3 +178,113 @@ for(const lang of['en','ja'])test(`privacy ${lang} starts with plain data answer
  assert.doesNotMatch(top,/we never use.*train|all requests.*excluded from training|we guarantee zero retention/i);
 });
 for(const kind of['privacy','terms'])for(const lang of['en','ja'])test(`${kind} ${lang} has no internal storage-migration promise and preserves actual safeguards`,async()=>{const fixture=documentFixture(lang),Page=fixture.load(`src/app/${kind}/page.tsx`).default,rendered=text(await expand(Page({searchParams:Promise.resolve({lang})})));assert.doesNotMatch(rendered,/Cloudflare|\bR2\b|cutover|storage migration|移行を予定|保存経路も使用/);if(kind==='privacy')assert.ok(rendered.includes('Supabase'));else assert.match(rendered,lang==='en'?/does not provide medical advice/:/医療上の助言、診断、治療を提供しません/);});
+
+// #1894: About us and Contact pages, operator details and the four-link group header.
+for (const lang of ['en', 'ja']) for (const kind of ['about', 'contact']) test(`${kind} renders ${lang} signed out with language and group links`, async () => {
+  const fixture = documentFixture('en');
+  const Page = fixture.load(`src/app/${kind}/page.tsx`).default;
+  const tree = await expand(Page({searchParams: Promise.resolve({lang})}));
+  const all = nodes(tree);
+  const labels = fixture.load('src/lib/legal/content.ts').legalLabels[lang];
+  assert.equal(all.find(node => node.type === 'main').props.lang, lang);
+  assert.ok(all.some(node => node.type === 'h1' && text(node) === (kind === 'about' ? labels.about : labels.contactPage)));
+  assert.ok(all.some(node => node.type === 'nav' && node.props['aria-label'] === labels.language));
+  for (const name of ['English', '日本語']) assert.ok(all.some(node => node.type === 'a' && text(node) === name));
+  const home = all.filter(node => node.type === 'a' && node.props.href === '/');
+  assert.equal(home.length, 1, 'one ordinary home destination');
+  assert.equal(home[0].props.prefetch, false);
+  const hrefs = all.filter(node => node.type === 'a').map(node => node.props.href);
+  for (const href of [`/${kind}?lang=en`, `/${kind}?lang=ja`, `/privacy?lang=${lang}`, `/terms?lang=${lang}`, `/about?lang=${lang}`, `/contact?lang=${lang}`]) assert.ok(hrefs.includes(href), href);
+  const rendered = text(tree);
+  assert.doesNotMatch(rendered, /\[[^\]]*\]/, 'no square-bracket placeholder ships');
+});
+for (const lang of ['en', 'ja']) test(`about ${lang} names the operator and reuses the app description`, async () => {
+  const fixture = documentFixture(lang);
+  const content = fixture.load('src/lib/legal/content.ts');
+  const Page = fixture.load('src/app/about/page.tsx').default;
+  const rendered = text(await expand(Page({searchParams: Promise.resolve({lang})})));
+  const messages = JSON.parse(readFileSync(new URL('../messages/' + lang + '.json', import.meta.url), 'utf8'));
+  assert.ok(rendered.includes(content.OPERATOR.legalName), 'operator legal name');
+  assert.ok(rendered.includes(content.OPERATOR.place), 'operator place');
+  assert.ok(rendered.includes(content.legalLabels[lang].whoRuns), 'Who runs this label');
+  assert.ok(rendered.includes(messages.about.description.replaceAll('__APP_NAME__', 'Synthetic Food App')), 'app description');
+  assert.ok(!rendered.includes('。.'), 'no doubled Japanese full stop');
+});
+for (const lang of ['en', 'ja']) test(`contact ${lang} shows the existing privacy contact line and address, and no Anything else row`, async () => {
+  const fixture = documentFixture(lang);
+  const content = fixture.load('src/lib/legal/content.ts');
+  const Page = fixture.load('src/app/contact/page.tsx').default;
+  const rendered = text(await expand(Page({searchParams: Promise.resolve({lang})})));
+  assert.ok(rendered.includes(content.legalLabels[lang].contact), 'privacy contact line');
+  assert.ok(rendered.includes(content.LEGAL_CONTACT_EMAIL), 'contact address');
+  assert.ok(!rendered.includes('Anything else') && !rendered.includes('その他のお問い合わせ'), 'no support address row');
+});
+test('operator fields are real values, not empty, bracketed or placeholders', () => {
+  const fixture = documentFixture('en');
+  const content = fixture.load('src/lib/legal/content.ts');
+  assert.deepEqual({...content.OPERATOR}, {legalName: 'AI Insight Collective LLC', place: 'Delaware, United States'});
+  for (const [key, value] of Object.entries(content.OPERATOR)) {
+    assert.equal(typeof value, 'string', key);
+    assert.ok(value.trim().length > 0, key + ' is empty');
+    assert.doesNotMatch(value, /[\[\]{}<>]/, key + ' has brackets');
+    assert.doesNotMatch(value, /\b(todo|tbd|placeholder|example|xxx|operator name|country)\b/i, key + ' looks like a placeholder');
+  }
+});
+test('one English name for the terms: Terms of Service everywhere, Japanese stays 利用規約', () => {
+  const fixture = documentFixture('en');
+  const content = fixture.load('src/lib/legal/content.ts');
+  assert.equal(content.legalLabels.en.terms, 'Terms of Service');
+  assert.equal(content.legalDocuments.en.terms.title, 'Terms of Service');
+  assert.equal(content.legalLabels.ja.terms, '利用規約');
+  assert.equal(content.legalDocuments.ja.terms.title, '利用規約');
+  assert.equal(content.legalLabels.en.privacy, 'Privacy Policy');
+  assert.equal(content.legalDocuments.en.privacy.title, 'Privacy Policy');
+  const sources = ['src/lib/legal/content.ts', 'src/components/legal/LegalDocument.tsx', 'src/components/legal/LegalLinks.tsx', 'src/components/legal/InfoDocument.tsx', 'messages/en.json'].map(file => readFileSync(new URL('../' + file, import.meta.url), 'utf8'));
+  assert.equal(sources.some(source => /Terms of use/.test(source)), false, 'no English Terms of use remains');
+});
+for (const lang of ['en', 'ja']) for (const [kind, path] of [['privacy', '/privacy'], ['terms', '/terms'], ['about', '/about'], ['contact', '/contact']]) test(`${kind} ${lang} header has the four group links with the current one underlined`, async () => {
+  const fixture = documentFixture(lang);
+  const content = fixture.load('src/lib/legal/content.ts');
+  const Page = fixture.load(`src/app/${kind}/page.tsx`.replace('.tsx', '.tsx')).default;
+  const tree = await expand(Page({searchParams: Promise.resolve({lang})}));
+  const nav = nodes(tree).find(node => node.type === 'nav' && node.props['data-legal-group-links'] !== undefined);
+  assert.ok(nav, 'group links header present');
+  const links = nodes(nav).filter(node => node.type === 'a');
+  const labels = content.legalLabels[lang];
+  assert.deepEqual(links.map(link => text(link)), [labels.privacy, labels.terms, labels.about, labels.contactPage]);
+  assert.deepEqual(links.map(link => link.props.href), [`/privacy?lang=${lang}`, `/terms?lang=${lang}`, `/about?lang=${lang}`, `/contact?lang=${lang}`]);
+  for (const link of links) {
+    const current = link.props.href.startsWith(path + '?');
+    assert.equal(link.props['aria-current'], current ? 'page' : undefined, path + ' ' + text(link));
+    assert.equal(/underline/.test(link.props.className ?? ''), current, 'current link underlined: ' + text(link));
+  }
+});
+for (const lang of ['en', 'ja']) test(`about and contact metadata follow the visible ${lang} query`, async () => {
+  const fixture = documentFixture(lang === 'ja' ? 'en' : 'ja');
+  for (const kind of ['about', 'contact']) {
+    const route = fixture.load(`src/app/${kind}/page.tsx`);
+    const metadata = await route.generateMetadata({searchParams: Promise.resolve({lang})});
+    const rendered = await expand(route.default({searchParams: Promise.resolve({lang})}));
+    assert.equal(metadata.title, text(nodes(rendered).find(node => node.type === 'h1')));
+    assert.equal(metadata.openGraph.title, metadata.title);
+    assert.equal(metadata.twitter.title, metadata.title);
+    assert.ok(metadata.description.length > 0);
+    assert.equal(metadata.openGraph.description, metadata.description);
+    assert.equal(metadata.twitter.description, metadata.description);
+  }
+});
+for (const lang of ['en', 'ja']) test(`sign-in and profile link to About us and Contact (${lang})`, async () => {
+  const fixture = documentFixture(lang);
+  const content = fixture.load('src/lib/legal/content.ts');
+  const links = await expand(await fixture.links.InfoLinks({}));
+  const labels = content.legalLabels[lang];
+  assert.deepEqual(nodes(links).filter(node => node.type === 'a').map(node => [text(node), node.props.href]), [[labels.about, `/about?lang=${lang}`], [labels.contactPage, `/contact?lang=${lang}`]]);
+  const signIn = readFileSync(new URL('../src/app/(auth)/sign-in/page.tsx', import.meta.url), 'utf8');
+  assert.match(signIn, /InfoLinks/);
+  const profile = readFileSync(new URL('../src/app/(tabs)/profile/page.tsx', import.meta.url), 'utf8');
+  assert.match(profile, /href="\/about"[^>]*>\{t\("aboutUs"\)\}/);
+  assert.match(profile, /href="\/contact"[^>]*>\{t\("contact"\)\}/);
+  const messages = JSON.parse(readFileSync(new URL('../messages/' + lang + '.json', import.meta.url), 'utf8'));
+  assert.equal(messages.profile.aboutUs, labels.about);
+  assert.equal(messages.profile.contact, labels.contactPage);
+});
