@@ -267,12 +267,14 @@ test('group visibility changes every photo all-or-none; earlier joins keep time 
   if exists(select 1 from public.posts where id in(p1,p2) and visibility<>'everyone') then raise exception 'group visibility did not update all'; end if;
   perform public.join_meal_group(gid,p3,'UTC');
   perform public.join_meal_group(gid,p0,'UTC');
-  select array_agg(post_id order by position) into p1 from public.meal_group_posts where group_id=gid;
   if (select array_agg(post_id order by position) from public.meal_group_posts where group_id=gid) <> array[p0,p1,p2,p3] then
    raise exception 'positions not chronological: %',(select array_agg(post_id order by position) from public.meal_group_posts where group_id=gid);
   end if;
   -- A single post still changes visibility through the same function.
-  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(gen_random_uuid(),u,'solo',now(),'ready','everyone');
+  p0:=gen_random_uuid();
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(p0,u,'solo',now(),'ready','everyone');
+  r:=public.set_meal_visibility(p0,'only_me');
+  if (r->>'updated')::int<>1 or (select visibility from public.posts where id=p0)<>'only_me' then raise exception 'single visibility failed: %',r; end if;
  end $t$;
  select 'GROUP_VISIBILITY_ORDER_PASS';`;
  const r=run(body);
