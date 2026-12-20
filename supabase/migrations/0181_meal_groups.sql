@@ -100,16 +100,19 @@ grant execute on function public.group_meals(uuid[],text) to authenticated,servi
 -- Add one later photo to an existing group. Safe to repeat.
 create function public.join_meal_group(p_group_id uuid, p_post_id uuid, p_time_zone text default 'UTC') returns jsonb
 language plpgsql security definer set search_path=public,pg_temp as $$
-declare g public.meal_groups; p record; last record; before_r record; after_r record; max_m double precision := public.meal_group_distance_metres(); gap constant interval := interval '30 minutes'; pos int;
+declare g public.meal_groups; uid uuid:=uid; p record; last record; before_r record; after_r record; max_m double precision := public.meal_group_distance_metres(); gap constant interval := interval '30 minutes'; pos int;
 begin
- if auth.uid() is null then raise exception 'Sign in required' using errcode='42501'; end if;
- select * into g from public.meal_groups where id=p_group_id and user_id=auth.uid() for update;
+ if uid is null and auth.role()='service_role' then
+  select user_id into uid from public.meal_groups where id=p_group_id;
+ end if;
+ if uid is null then raise exception 'Sign in required' using errcode='42501'; end if;
+ select * into g from public.meal_groups where id=p_group_id and user_id=uid for update;
  if not found then raise exception 'Meal unavailable' using errcode='42501'; end if;
  if exists(select 1 from public.meal_group_posts where group_id=p_group_id and post_id=p_post_id) then return jsonb_build_object('ok',true,'group_id',p_group_id,'joined',0); end if;
  if exists(select 1 from public.meal_group_posts where post_id=p_post_id) then raise exception 'A photo is already in another meal' using errcode='PT409'; end if;
  select p2.id,p2.visibility,(p2.eaten_at at time zone p_time_zone)::date as day,p2.eaten_at,l.lat,l.lng into p
  from public.posts p2 left join public.post_locations l on l.post_id=p2.id
- where p2.id=p_post_id and p2.user_id=auth.uid() and p2.deleted_at is null and p2.status='ready';
+ where p2.id=p_post_id and p2.user_id=uid and p2.deleted_at is null and p2.status='ready';
  if not found or p.lat is null or p.lng is null then raise exception 'A photo has no place' using errcode='22023'; end if;
  select p3.eaten_at,p3.visibility,(p3.eaten_at at time zone p_time_zone)::date as day,l.lat,l.lng into last
  from public.meal_group_posts gp join public.posts p3 on p3.id=gp.post_id left join public.post_locations l on l.post_id=p3.id
@@ -133,7 +136,7 @@ begin
   if after_r.lat is null or after_r.lng is null or public.meal_group_distance_m(after_r.lat,after_r.lng,p.lat,p.lng) > max_m then raise exception 'Photos are more than 150 m apart' using errcode='22023'; end if;
  end if;
  select coalesce(max(position)+1,0) into pos from public.meal_group_posts where group_id=p_group_id;
- insert into public.meal_group_posts(group_id,post_id,user_id,position) values(p_group_id,p_post_id,auth.uid(),pos);
+ insert into public.meal_group_posts(group_id,post_id,user_id,position) values(p_group_id,p_post_id,uid,pos);
  -- Keep photo order chronological even when an earlier photo joins later.
  with ordered as (
   select gp.post_id,row_number() over (order by p2.eaten_at,p2.id)-1 as new_position

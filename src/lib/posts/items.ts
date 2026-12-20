@@ -13,7 +13,7 @@ import { isUnit, OZ_G, roundGrams, toGrams, type Unit } from "@/lib/nutrition/un
 import { scaleNutrition } from "@/lib/fdc/nutrients";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getCurrentItems, getCurrentItemsForPosts, type CurrentItem } from "@/lib/nutrition/totals";
-import { readMealGroupLinks } from "@/lib/meal-groups/reads";
+import { readVisibleMealGroupLink } from "@/lib/meal-groups/reads";
 import { latestRevision, toFeedPost, type PostRow as FeedRow, type FeedPost } from "@/lib/posts/feed";
 import { viewerPhotoUrl } from "@/lib/posts/feed-photo-url";
 
@@ -129,8 +129,7 @@ export async function getPostDetailCore(supabase: SupabaseClient, postId: string
   if (!post) return null;
   // #1810 Part 2: a grouped meal's page shows every photo and every food in the
   // group. The current post stays the page's anchor for visibility and comments.
-  const groupLinks = await readMealGroupLinks(supabase, [postId]);
-  const groupLink = groupLinks.get(postId);
+  const groupLink = await readVisibleMealGroupLink(supabase, postId);
   const memberIds = groupLink && groupLink.postIds.length > 1 ? groupLink.postIds : [postId];
   const grouped = memberIds.length > 1;
   const revisionBefore = post.status === "ready" ? await latestRevision(supabase, postId) : null;

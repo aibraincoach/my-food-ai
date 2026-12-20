@@ -7,7 +7,6 @@ import {DetailSecondaryProvider,DetailSecondaryValue,DetailSecondaryStatus,Detai
 import{detailReadinessSnapshot}from'@/lib/posts/detail-readiness';
 import DetailRefreshOwner from '@/components/DetailRefreshOwner';
 import {readPostComments} from '@/lib/posts/timeline';
-import {readMealGroupLinks} from '@/lib/meal-groups/reads';
 import {connection} from 'next/server';
 import {cookies,headers} from 'next/headers';
 import {validZone} from '@/lib/posts/days';
@@ -35,15 +34,13 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
  const detail=await getPostDetailCore(supabase,id,zone,userId);if(!detail){if((await headers()).get('rsc')==='1')redirect('/');notFound();}const card=detail.card;
  const owner=detail.post.user_id===userId;
  const secondary=getPostDetailSecondary(supabase,detail,zone,undefined,userId);
- const [comments,replyViewer,locationRow,groupLinks]=await Promise.all([
+ const [comments,replyViewer,locationRow]=await Promise.all([
   owner?readPostComments(supabase,id).catch(()=>null):null,
   detail.post.status==='ready'?user??supabase.auth.getUser().then(result=>result.data.user):null,
   owner?supabase.from('post_locations').select('post_id').eq('post_id',id).maybeSingle():Promise.resolve(null),
-  owner?readMealGroupLinks(supabase,[id]):Promise.resolve(new Map()),
  ]);
  const hasLocation=Boolean(locationRow&&!locationRow.error&&locationRow.data);
- const groupLink=owner?groupLinks.get(id):undefined;
- const group=detail.group?{groupId:detail.group.groupId,postIds:detail.group.postIds}:groupLink&&groupLink.postIds.length>1?{groupId:groupLink.groupId,postIds:groupLink.postIds}:undefined;
+ const group=detail.group?{groupId:detail.group.groupId,postIds:detail.group.postIds}:undefined;
  const eatenAt=detail.group?.eatenAt??detail.post.eaten_at;
  const caption=detail.group?.caption??detail.post.caption;
  const row=card as PostPresentation|null;

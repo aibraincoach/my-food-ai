@@ -338,3 +338,43 @@ test('join checks 30 minutes and 150 m against chronological neighbours, not onl
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/NEIGHBOUR_JOIN_PASS/);
 });
+test('service-role suggestion joins an open group; anchor suggestion returns the whole sitting; due notifications wait 30 real minutes',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid(); g jsonb; gid uuid; qid uuid; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('role','authenticated',true);
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'a',now()-interval '20 minutes','ready','everyone'),
+   (p2,u,'b',now()-interval '15 minutes','ready','everyone'),
+   (p3,u,'c',now()-interval '10 minutes','ready','everyone'),
+   (p4,u,'d',now()-interval '5 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671),(p4,35.6812,139.7671);
+  -- Asking from the anchor (first photo) still sees the whole sitting.
+  g:=public.suggest_meal_group(p1,'UTC');
+  if g->>'action'<>'suggest' or (g->>'count')::int<>4 then raise exception 'anchor suggestion not whole sitting: %',g; end if;
+  -- The notification tap is the anchor: the same full sitting is returned.
+  g:=public.suggest_meal_group(p1,'UTC');
+  if g->>'action'<>'suggest' or (g->>'count')::int<>4 then raise exception 'anchor tap suggestion failed: %',g; end if;
+  -- Group the first three, then the analyze worker (service role) suggests the 4th -> joins.
+  g:=public.group_meals(array[p1,p2,p3],'UTC'); gid:=(g->>'group_id')::uuid;
+  perform set_config('role','service_role',true);
+  perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+  g:=public.suggest_meal_group(p4,'UTC');
+  if g->>'action'<>'join' then raise exception 'service-role join failed: %',g; end if;
+  if (select count(*) from public.meal_group_posts where group_id=gid)<>4 then raise exception 'service-role join did not add the photo'; end if;
+  -- A retroactive log (old eaten_at, new question) waits 30 real minutes before it is due.
+  perform set_config('role','authenticated',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  update public.profiles set group_notify=true where id=u;
+  delete from public.meal_group_questions where user_id=u;
+  insert into public.meal_group_questions(user_id,anchor_post_id,post_ids,last_photo_at,due_at,sent_at,created_at)
+   values(u,p1,array[p1,p2,p3],now()-interval '2 hours',now()-interval '2 hours',null,now()) returning id into qid;
+  if exists(select 1 from public.due_meal_group_notifications() n where (n->>'id')::uuid=qid) then raise exception 'new question notified immediately'; end if;
+  update public.meal_group_questions set created_at=now()-interval '31 minutes' where id=qid;
+  if not exists(select 1 from public.due_meal_group_notifications() n where (n->>'id')::uuid=qid) then raise exception 'old-enough question not due'; end if;
+ end $t$;
+ select 'SERVICE_JOIN_ANCHOR_DUE_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/SERVICE_JOIN_ANCHOR_DUE_PASS/);
+});

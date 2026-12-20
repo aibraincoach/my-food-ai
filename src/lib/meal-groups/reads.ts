@@ -62,3 +62,20 @@ export async function readMealGroupLinks(db:SupabaseClient,postIds:string[]):Pro
   return new Map();
  }
 }
+
+/**
+ * Group link for a meal page viewer (owner, follower or signed-out public):
+ * uses the public-safe RPC, which reveals a group only when every member is
+ * ready, undeleted and visible to the caller. A failed read shows the post alone.
+ */
+export async function readVisibleMealGroupLink(db:SupabaseClient,postId:string):Promise<MealGroupLink|null>{
+ try{
+  const {data,error}=await db.rpc('public_meal_group_links',{p_post_ids:[postId]});
+  if(error||!Array.isArray(data))return null;
+  const rows=(data as {group_id?:unknown;post_id?:unknown;position?:unknown}[]).flatMap(row=>{
+   if(typeof row.group_id!=='string'||typeof row.post_id!=='string')return [];
+   return [{groupId:row.group_id,postId:row.post_id,position:Number(row.position)||0}];
+  });
+  return mealGroupLinks(rows).get(postId)??null;
+ }catch{return null;}
+}

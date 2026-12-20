@@ -55,7 +55,7 @@ create trigger meal_group_posts_answered after insert on public.meal_group_posts
 -- The chain of the owner's ready photo posts around p_post_id, in one sitting.
 create or replace function public.meal_group_sitting(p_user_id uuid, p_post_id uuid, p_time_zone text)
 returns uuid[] language plpgsql security definer set search_path=public,pg_temp as $$
-declare cur record; prev_at timestamptz; prev_lat double precision; prev_lng double precision; chain uuid[]:=array[]::uuid[]; anchor uuid; vis text; day date; rows uuid[]; r record;
+declare cur record; prev_at timestamptz; prev_lat double precision; prev_lng double precision; chain uuid[]:=array[]::uuid[]; anchor uuid; target_anchor uuid; target uuid[]; vis text; day date; rows uuid[]; r record;
 begin
  if p_time_zone is null or not exists(select 1 from pg_timezone_names where name=p_time_zone) then raise exception 'Invalid time zone' using errcode='22023'; end if;
  select p.id,p.visibility,(p.eaten_at at time zone p_time_zone)::date as day into cur
@@ -74,14 +74,16 @@ begin
   where p.id=any(rows) order by p.eaten_at,p.id loop
   if prev_at is null or (r.eaten_at-prev_at)>interval '30 minutes'
    or public.meal_group_distance_m(prev_lat,prev_lng,r.lat,r.lng)>public.meal_group_distance_metres() then
-   chain:=array[r.id];
+   chain:=array[r.id]; anchor:=r.id;
   else
    chain:=array_append(chain,r.id);
   end if;
-  if r.id=p_post_id then return chain; end if;
+  if r.id=p_post_id then target_anchor:=anchor; end if;
+  -- Return the whole sitting around p_post_id, not only the prefix up to it.
+  if target_anchor is not null and anchor=target_anchor then target:=chain; end if;
   prev_at:=r.eaten_at; prev_lat:=r.lat; prev_lng:=r.lng;
  end loop;
- return array[]::uuid[];
+ return coalesce(target,array[]::uuid[]);
 end $$;
 revoke all on function public.meal_group_sitting(uuid,uuid,text) from public,anon,authenticated;
 grant execute on function public.meal_group_sitting(uuid,uuid,text) to service_role;
@@ -212,6 +214,7 @@ language sql stable security definer set search_path=public,pg_temp as $$
   select q.id,q.user_id,q.anchor_post_id,q.post_ids,q.last_photo_at,q.due_at
    from public.meal_group_questions q join public.profiles p on p.id=q.user_id
    where p.group_notify is true and q.sent_at is null and q.answered_at is null and q.due_at<=clock_timestamp()
+    and q.created_at<=clock_timestamp()-interval '30 minutes'
     and cardinality(q.post_ids)>=3
     and not exists(select 1 from public.meal_group_posts gp where gp.post_id=any(q.post_ids))
     and not exists(select 1 from public.meal_group_dismissals d where d.user_id=q.user_id and d.anchor_post_id=q.anchor_post_id)

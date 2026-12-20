@@ -120,7 +120,7 @@ begin
   ) into result
   from public.meal_share_links l join public.posts p on p.id=l.post_id
     join public.profiles author on author.id=p.user_id
-    where l.secret_sha256=p_sha256 and l.enabled and p.deleted_at is null and p.status='ready';
+    where public.photo_screen_allows(p.id,null) and l.secret_sha256=p_sha256 and l.enabled and p.deleted_at is null and p.status='ready';
   if result is not null then return result; end if;
 
   select jsonb_build_object(
@@ -155,7 +155,7 @@ begin
       where gp.group_id=g.id and btrim(coalesce(p.caption,''))<>'' order by gp.position,gp.post_id limit 1) first_caption on true
     where gl.secret_sha256=p_sha256 and gl.enabled
       and (select count(*) from public.meal_group_posts m where m.group_id=g.id)>=2
-      and (select bool_and(p.deleted_at is null and p.status='ready') from public.meal_group_posts m join public.posts p on p.id=m.post_id where m.group_id=g.id);
+      and (select bool_and(p.deleted_at is null and p.status='ready' and public.photo_screen_allows(p.id,null)) from public.meal_group_posts m join public.posts p on p.id=m.post_id where m.group_id=g.id);
   return result;
 end $$;
 revoke all on function public.read_meal_share_link(text) from public,anon,authenticated,service_role;
