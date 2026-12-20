@@ -63,7 +63,7 @@ function fakeWorkerDb(job) {
     },
     from: table => {
       if (table !== 'jobs') throw Error('Unexpected table ' + table);
-      return { update: patch => ({ eq: async (column, value) => { updates.push({ patch, column, value }); return { error: null }; } }) };
+      return { update: patch => { const filters = []; const chain = { eq: (column, value) => { filters.push([column, value]); if (filters.length < 2) return chain; updates.push({ patch, filters }); return Promise.resolve({ error: null }); } }; return chain; } };
     },
   };
 }
@@ -126,7 +126,7 @@ test('an outage requeues with the 2/5/15/30/60/60 minute backoff and caps at fdc
     const before = Date.now();
     const result = await drainOnce(db, { analyze: async () => { throw new FdcUnavailable(); } });
     assert.deepEqual(result, { processed: 1, failed: false });
-    assert.deepEqual(db.updates, [{ patch: { payload: { fdc_requeues: requeues + 1 } }, column: 'id', value: 'job-1' }]);
+    assert.deepEqual(db.updates, [{ patch: { payload: { fdc_requeues: requeues + 1 } }, filters: [['id', 'job-1'], ['status', 'running']] }]);
     const requeue = db.calls.find(call => call.name === 'requeue_rate_limited_job');
     assert.ok(requeue, 'requeued, not failed');
     assert.equal(requeue.args.p_message, 'fdc: unavailable');

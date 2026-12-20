@@ -40,7 +40,9 @@ export async function drainOnce(admin: SupabaseClient, handlers: JobHandlers = j
     if (e instanceof FdcRateLimited || e instanceof FdcUnavailable) {
       const requeues = fdcRequeueCount(job.payload);
       if (requeues < FDC_REQUEUE_DELAYS_MIN.length) {
-        const saved = await admin.from("jobs").update({ payload: { ...(job.payload ?? {}), fdc_requeues: requeues + 1 } }).eq("id", job.id);
+        // Count on the running job only; requeue_rate_limited_job sets the post's
+        // fail_reason to 'fdc: rate limited', which PostCard shows as the retrying line.
+        const saved = await admin.from("jobs").update({ payload: { ...(job.payload ?? {}), fdc_requeues: requeues + 1 } }).eq("id", job.id).eq("status", "running");
         if (saved.error) throw ioError(`fdc requeue count could not be saved: ${saved.error.message}`, saved.error, saved.status);
         const retryAt = e instanceof FdcRateLimited ? e.retryAt : Date.now() + FDC_REQUEUE_DELAYS_MIN[requeues] * 60_000;
         const { error, status } = await admin.rpc("requeue_rate_limited_job", {
