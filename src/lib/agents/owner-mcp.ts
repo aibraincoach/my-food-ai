@@ -1,6 +1,6 @@
 import {machineMessage} from '@/i18n/machine-messages';
 import {readAgentText} from '@/lib/agents/request-body';
-import {authenticateOwnerBearer,agentErrorResponse,AgentError,type AgentIdentity,AGENT_RESPONSE_HEADERS,redactAgentSecrets} from '@/lib/agents/tokens';
+import {authenticateOwnerBearer,agentErrorResponse,type AgentIdentity,AGENT_RESPONSE_HEADERS,redactAgentSecrets} from '@/lib/agents/tokens';
 import {OWNER_TOOLS} from '@/lib/agents/owner-tools';
 import {callOwnerTool,type OwnerArgs} from '@/lib/agents/owner-ops';
 const rpcError=(id:unknown,code:number,message:string)=>({jsonrpc:'2.0',id:id??null,error:{code,message}});
@@ -37,12 +37,11 @@ export async function ownerMcpPost(request:Request,authenticate:(request:Request
      if(!params||typeof params!=='object'||Array.isArray(params)){error={code:-32602,message:machineMessage('route_7a57cdae960d')};break;}
      const {name,arguments:args={}}=params as {name?:unknown;arguments?:unknown};
      if(!args||typeof args!=='object'||Array.isArray(args)){error={code:-32602,message:machineMessage('route_7a57cdae960d')};break;}
-     try{
-      const content=await callOwnerTool(identity,name,args as OwnerArgs);
-      result={content};
-     }catch(failure){
-      result={content:[{type:'text',text:failure instanceof AgentError?redactAgentSecrets(failure.message):machineMessage('route_91d213c5adb6')}],isError:true};
-     }
+     const outcome=await callOwnerTool(identity,name,args as OwnerArgs);
+     if(outcome.ok)result=outcome.kind==='photo'
+      ?{content:[{type:'image',data:Buffer.from(outcome.bytes).toString('base64'),mimeType:outcome.type}]}
+      :{content:[{type:'text',text:JSON.stringify(outcome.value)}]};
+     else result={content:[{type:'text',text:redactAgentSecrets(machineMessage(outcome.code))}],isError:true};
      break;
     }
     default:error={code:-32601,message:machineMessage('route_a362d1ab7712')};

@@ -7,6 +7,7 @@ import UploadBar from './UploadBar';
 import CameraPreview from './CameraPreview';
 import type {UploadState} from '@/lib/posts/upload-manager';
 import {MAX_SHOTS} from '@/lib/posts/upload-manager';
+import {isPhotoLimitFull} from '@/lib/posts/photo-limit';
 import {isPostBlockingUploadFailure} from '@/lib/posts/capture-failure';
 import {Icon} from '@/components/ui/Icon';
 import {Button} from '@/components/ui/Button';
@@ -24,7 +25,7 @@ export default function LightComposer(p:Props) {
  const voice=useVoiceActivity();
  const inputBusy=p.busy;
  const busy=inputBusy||voice.active;
- const full=p.shots.length+p.pending>=MAX_SHOTS;
+ const full=isPhotoLimitFull({kept:p.shots.length,pending:p.pending,max:MAX_SHOTS});
  const postOff=isPostBlockingUploadFailure(p.upload);
  const mapReason=p.mapDisabledReason==='audience'?t('show_on_map_needs_everyone'):p.mapDisabledReason==='location'?t('show_on_map_needs_location'):null;
  const failedNotice=p.upload?.state==='failed'?<div className="mb-2 text-detail"><p role="alert">{p.uploadFailureText??p.storageFailureText??t('upload_failed')}</p><button type="button" disabled={busy} onClick={p.onRetryUpload} className="min-h-tap underline disabled:opacity-50">{t('try_again')}</button></div>:null;

@@ -1,3 +1,4 @@
+import {photoLimit,isPhotoLimitFull} from '../src/lib/posts/photo-limit.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {existsSync, lstatSync, readdirSync, readFileSync} from 'node:fs';
@@ -595,6 +596,7 @@ test('composer: Show on the map is off by default and disabled with its reason',
     '@/components/PostHandle': {usePostHandle: () => 'owner'},
     '@/lib/posts/eaten-at': {toLocalInput: () => ''},
     '@/lib/posts/upload-manager': {MAX_SHOTS: 8},
+    '@/lib/posts/photo-limit': {photoLimit,isPhotoLimitFull},
     '@/components/VoiceButton': {default: 'VoiceButton', useVoiceActivity: () => ({active: false, activeRef: {current: false}, onActiveChange() {}})},
   };
   const baseProps = {shots: [], caption: '', setCaption() {}, index: 0, setIndex() {}, notEaten: [], setNotEaten() {}, when: null, setWhen() {}, locationEnabled: true, setLocationEnabled() {}, saveAsMeal: false, setSaveAsMeal() {}, busy: false, error: null, pending: 0, onBack() {}, onPhoto() {}, onSearch() {}, onPost() {}, onRetryUpload() {}, storageFailureText: null, onRemove() {}};
