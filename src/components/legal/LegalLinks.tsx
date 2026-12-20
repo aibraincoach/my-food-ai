@@ -34,7 +34,7 @@ export async function LegalGroupLinks({current,locale}: {current: LegalGroupPage
 export async function InfoLinks({locale}: {locale?: LegalLocale}) {
   const language = locale ?? legalLocale(await getLocale());
   const labels = legalLabels[language];
-  return <div data-info-links className="flex justify-center gap-4 px-inset py-4 text-detail">
+  return <div data-info-links className="flex flex-wrap justify-center gap-x-6 px-inset pb-4 pt-0 text-detail text-muted">
     <Link href={`/about?lang=${language}`} className="inline-flex min-h-tap items-center underline underline-offset-4">{labels.about}</Link>
     <Link href={`/contact?lang=${language}`} className="inline-flex min-h-tap items-center underline underline-offset-4">{labels.contactPage}</Link>
   </div>;
