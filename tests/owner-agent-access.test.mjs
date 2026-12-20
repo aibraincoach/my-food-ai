@@ -7,6 +7,8 @@ import {createRequire} from 'node:module';
 import en from '../messages/en.json' with {type:'json'};
 import ja from '../messages/ja.json' with {type:'json'};
 import {ownerConnectionAddress,projectOwnerAgentConnection,projectOwnerAgentConnections,ownerLastUsedText} from '../src/lib/agents/owner-connection.ts';
+import {revokeOwnerToken} from '../src/lib/agents/tokens.ts';
+import {canSeeOwnerGuide,ownerGuideHtml} from '../src/lib/agents/guide.ts';
 import {legalDocuments} from '../src/lib/legal/content.ts';
 const require=createRequire(import.meta.url),React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
 const id='00000000-0000-4000-8000-000000000001',at='2026-12-09T08:00:00Z';
@@ -38,7 +40,7 @@ test('warning words match the amendment exactly in EN and JA messages',()=>{
  assert.notEqual(ja.adminConsole.ownerAgentsWarning,en.adminConsole.ownerAgentsWarning);
  assert.deepEqual(Object.keys(en.adminConsole).sort(),Object.keys(ja.adminConsole).sort());
 });
-function loadServerAction({owner=true,row={id},dbError=null}={}){
+function loadServerAction({owner=true,row={id},dbError=null,revokeResult=null}={}){
  const calls=[],exports={};
  const db={from(table){assert.equal(table,'agent_tokens');const filters=[];const chain={select(){return chain;},eq(column,value){filters.push([column,value]);return chain;},maybeSingle:async()=>({data:row,error:dbError})};return{...chain,get filters(){return filters;}};}};
  const mocks={
@@ -48,6 +50,7 @@ function loadServerAction({owner=true,row={id},dbError=null}={}){
   '@/lib/agents/tokens':{
    createToken:async(...args)=>{calls.push(['createToken',...args]);return{id:'token-new',name:args[1],token:key,mode:'read_only',access_kind:'owner',expires_at:null};},
    revokeToken:async(dbArg,id)=>{calls.push(['revokeToken',id]);},
+   revokeOwnerToken:async(dbArg,args)=>{calls.push(['revokeOwnerToken',args.userId,args.tokenId]);if(revokeResult)return revokeResult;return row&&args.tokenId===row.id&&args.userId==='owner-id'?{ok:true}:{ok:false,reason:'not_found'};},
    AgentError:class extends Error{constructor(code,status=400){super(code);this.message_code=code;this.status=status;}},
   },
   '@/lib/posts/items':{isUuid:v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)},
@@ -73,15 +76,40 @@ test('owner revoke action is scoped to the signed-in owner and owner-kind tokens
  const allowed=loadServerAction({owner:true,row:{id}});
  const result=await allowed.exports.revokeOwnerAgentAction(id);
  assert.equal(result.ok,true);
- assert.deepEqual(allowed.calls.filter(call=>call[0]==='revokeToken'),[['revokeToken',id]]);
+ assert.deepEqual(allowed.calls.filter(call=>call[0]==='revokeOwnerToken'),[['revokeOwnerToken','owner-id',id]]);
  assert.ok(allowed.calls.some(call=>call[0]==='revalidate'&&call[1]==='/admin/access'));
  const foreign=loadServerAction({owner:true,row:null});
  const missing=await foreign.exports.revokeOwnerAgentAction(id);
  assert.equal(missing.message_code,'route_4441b4b45947');
- assert.equal(foreign.calls.some(call=>call[0]==='revokeToken'),false);
+ assert.equal(foreign.calls.some(call=>call[0]==='revalidate'),false);
+ const unavailable=loadServerAction({owner:true,revokeResult:{ok:false,reason:'unavailable'}});
+ assert.equal((await unavailable.exports.revokeOwnerAgentAction(id)).message_code,'route_55b90e3fb6ef');
+ assert.equal(unavailable.calls.some(call=>call[0]==='revalidate'),false);
  const invalid=loadServerAction({owner:true});
  assert.equal((await invalid.exports.revokeOwnerAgentAction('not-an-id')).message_code,'route_4441b4b45947');
  assert.equal(invalid.calls.some(call=>call[0]==='db'),false);
+});
+test('revokeOwnerToken reports ok, not_found and unavailable for its failure results',async()=>{
+ const chain=({row,selectError=null,revokeError=null}={})=>{
+  const filters=[];let calls=0;
+  const db={from(table){assert.equal(table,'agent_tokens');const c={
+   select(){return c;},
+   eq(column,value){filters.push([column,value]);return c;},
+   update(){return c;},
+   is(){return c;},
+   maybeSingle:async()=>{calls++;return calls===1?{data:row,error:selectError}:{data:revokeError?null:row,error:revokeError};},
+  };return c;}};
+  return {db,filters};
+ };
+ const ok=chain({row:{id}});
+ assert.deepEqual(await revokeOwnerToken(ok.db,{userId:'owner-id',tokenId:id}),{ok:true});
+ assert.deepEqual(ok.filters.slice(0,3),[['id',id],['user_id','owner-id'],['access_kind','owner']]);
+ const missing=chain({row:null});
+ assert.deepEqual(await revokeOwnerToken(missing.db,{userId:'owner-id',tokenId:id}),{ok:false,reason:'not_found'});
+ const down=chain({selectError:{code:'XX000'}});
+ assert.deepEqual(await revokeOwnerToken(down.db,{userId:'owner-id',tokenId:id}),{ok:false,reason:'unavailable'});
+ const raced=chain({row:{id},revokeError:{code:'XX000'}});
+ assert.deepEqual(await revokeOwnerToken(raced.db,{userId:'owner-id',tokenId:id}),{ok:false,reason:'not_found'});
 });
 function loadAccessPage({role='owner',connections=[]}={}){
  const cache=new Map(),calls=[];
@@ -150,8 +178,12 @@ test('empty owner list shows the drawn empty state and connect action',async()=>
 function loadGuideRoute({user={id:'owner-id'},role='owner',authError=null,profileError=null}={}){
  const calls=[],exports={};
  const client={auth:{getUser:async()=>{calls.push(['getUser']);return{data:{user:authError?null:user},error:authError};}},from(table){assert.equal(table,'profiles');const chain={select(){return chain;},eq(){return chain;},maybeSingle:async()=>({data:role===null?null:{role},error:profileError})};return chain;}};
+ const brand={APP_NAME:'No Excuses Food App',SITE_URL:'https://example.test'};
+ const guideExports={};
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/agents/guide.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:guideExports,require:name=>{assert.equal(name,'@/lib/brand');return brand;}});
  const mocks={
-  '@/lib/brand':{APP_NAME:'No Excuses Food App',SITE_URL:'https://example.test'},
+  '@/lib/brand':brand,
+  '@/lib/agents/guide':guideExports,
   '@/i18n/format':{formatDate:(locale,value,zone,options)=>new Intl.DateTimeFormat(locale,{...options,timeZone:zone}).format(value)},
   '@/lib/supabase/server':{createClient:async()=>{calls.push(['createClient']);return client;}},
  };
@@ -177,6 +209,17 @@ test('/agents/guide redirects non-owners and shows the owner section with the ad
  assert.equal(response.headers.get('x-robots-tag'),'noindex, nofollow');
  const html=await response.text();
  for(const text of['Owner agent connection','https://example.test/mcp/owner/k/&lt;key&gt;','Admin access','Paste the address as the server address. No other key is needed.',WARNING,'60 calls a minute'])assert.ok(html.includes(text),text);
+ assert.doesNotMatch(html,/mfa_own_[A-Za-z0-9]{8,}/);
+});
+test('canSeeOwnerGuide allows only a signed-in owner and ownerGuideHtml keeps the address shape',()=>{
+ assert.equal(canSeeOwnerGuide({id:'owner-id'},{role:'owner'}),true);
+ assert.equal(canSeeOwnerGuide({id:'admin-id'},{role:'admin'}),false);
+ assert.equal(canSeeOwnerGuide({id:'user-id'},{role:'user'}),false);
+ assert.equal(canSeeOwnerGuide(null,{role:'owner'}),false);
+ assert.equal(canSeeOwnerGuide({id:'owner-id'},null),false);
+ assert.equal(canSeeOwnerGuide({},{role:'owner'}),false);
+ const html=ownerGuideHtml('https://example.test');
+ for(const text of['Owner agent connection','https://example.test/mcp/owner/k/&lt;key&gt;',WARNING,'60 calls a minute'])assert.ok(html.includes(text),text);
  assert.doesNotMatch(html,/mfa_own_[A-Za-z0-9]{8,}/);
 });
 test('privacy page states the owner and granted people can read account and meal data and every read is recorded in EN and JA',()=>{

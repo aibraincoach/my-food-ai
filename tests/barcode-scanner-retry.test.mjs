@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import vm from 'node:vm';import ts from 'typescript';import{readFileSync}from'node:fs';import{execFileSync}from'node:child_process';
 import{barcodePhotoOutcome,barcodeDecoderOutcome}from'../src/lib/media/barcode-photo.ts';
+import{photoLimit,isPhotoLimitFull}from'../src/lib/posts/photo-limit.ts';
 const revision=process.env.MFA_BARCODE_SOURCE_REV;if(revision)assert.match(revision,/^[a-f0-9]{40}$/);
 const read=path=>revision?execFileSync('git',['show',revision+':'+path],{encoding:'utf8'}):readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const flush=async()=>{for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r));};
@@ -12,7 +13,7 @@ function fixture(outcomes){
  // The real loader/module cache and real capture handlers run. Only the import
  // boundary and zero-size video/image transport are scripted, never the policy.
  vm.runInNewContext(transpile(read('src/components/BarcodeScanner.tsx')),{exports:scanner,HTMLVideoElement:Video,require:n=>{if(n==='@/lib/fdc/gtin')return{expandUpcE:v=>v};assert.equal(n,'@zxing/library');const action=outcomes[requests++]??'fail';if(action==='fail')throw Error('Scripted decoder chunk failure');if(typeof action==='function')return action();return{};}});
- const shotsRef={current:[]},environment={exports,File,Array,Promise,Event,MAX_SHOTS:8,useEffectEvent:fn=>fn,URL:{createObjectURL:()=> 'blob:synthetic',revokeObjectURL(){}},
+ const shotsRef={current:[]},environment={exports,File,Array,Promise,Event,MAX_SHOTS:8,photoLimit,isPhotoLimitFull,useEffectEvent:fn=>fn,URL:{createObjectURL:()=> 'blob:synthetic',revokeObjectURL(){}},
  mode:'barcode',stream:{},decoderFailedRef:{current:null},postingRef:{current:false},mountedRef:{current:true},videoRef:{current:new Video()},scanBusy:{current:false},rejectedCode:{current:null},lookupRef:{current:0},barcodeStateRef:state,
  packOperationRef:{current:null},packPhotoRef:{current:null},selectedPhotoRef:{current:false},pendingFilesRef:{current:[]},operationRef:{current:null},shotsRef,
  forPost:null,labelForCode:null,caption:'',when:null,locationEnabled:false,location:null,notEaten:[],saveAsMeal:false,audience:null,effectiveAudience:null,showOnMapActive:false,

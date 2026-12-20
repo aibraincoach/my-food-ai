@@ -41,6 +41,7 @@ import { TopBar } from "@/components/ui/TopBar";
 import { requestLocation } from "@/lib/location/capture";
 import { openCamera, grabFrame, cameraVideoConstraints, CameraFlipError, type Camera } from "@/lib/media/camera";
 import {uploadManager,MAX_SHOTS} from "@/lib/posts/upload-manager";
+import {photoLimit,isPhotoLimitFull} from "@/lib/posts/photo-limit";
 import {useUploads} from "@/components/useUploads";
 import { fromLocalInput, toLocalInput } from "@/lib/posts/eaten-at";
 import { tokens } from "@/lib/theme/tokens";
@@ -441,9 +442,9 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
     if (!files || postingRef.current) return;
     const all = Array.from(files);
     if (all.length) selectedPhotoRef.current = true;
-    const capacity = Math.max(0, (forPost?1:MAX_SHOTS) - shotsRef.current.length - pendingFilesRef.current.length);
-    const chosen = all.slice(0, capacity);
-    if (all.length) setTooMany(chosen.length < all.length && capacity > 0 ? {fit: chosen.length, chosen: all.length} : null);
+    const limit = photoLimit({chosen: all.length, kept: shotsRef.current.length, pending: pendingFilesRef.current.length, max: forPost?1:MAX_SHOTS});
+    const chosen = all.slice(0, limit.fit);
+    if (all.length) setTooMany(limit.tooMany);
     const pick: BarcodePick = {remaining: chosen.length, found: false, files: chosen};
     pendingFilesRef.current.push(...chosen.map(file => ({file, barcode: mode === "barcode", pick})));
     setPendingCount(pendingFilesRef.current.length);
@@ -513,7 +514,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   };
 
   const takePhoto = async () => {
-    if (postingRef.current || cameraBusy || shotsRef.current.length >= MAX_SHOTS) return;
+    if (postingRef.current || cameraBusy || isPhotoLimitFull({kept: shotsRef.current.length, pending: 0, max: MAX_SHOTS})) return;
     if ((phoneCamera && mode === "photo") || !stream || !videoRef.current) { cameraRef.current?.click(); return; }
     setCameraBusy(true);setTakingPhoto(true);
     try {
@@ -622,7 +623,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   },[]);
   const latest = shots[shots.length - 1];
   const hasCaptureActions=Boolean(error)||labelState==="read"||Boolean(product)||(!searchingFoods&&barcodeState==="idle"&&mode!=="barcode"&&labelState==="idle");
-  const full = shots.length + pendingCount >= MAX_SHOTS;
+  const full = isPhotoLimitFull({kept: shots.length, pending: pendingCount, max: MAX_SHOTS});
   const postOff = isPostBlockingUploadFailure(upload);
   const switchMode = (next: CaptureMode) => { if (!postingRef.current && next !== mode) { dismissBarcode(); if ((mode === "text") !== (next === "text")) setStream(null); setMode(next);setComposer(next==="text"); } };
   const modeSwipe = useModeSwipe(mode, switchMode, Boolean(forPost) || Boolean(labelForCode) || barcodeState !== "idle" || posting);

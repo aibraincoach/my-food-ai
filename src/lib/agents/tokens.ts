@@ -91,6 +91,16 @@ export async function revokeToken(db: SupabaseClient, id: string): Promise<void>
   const { data, error } = await db.from('agent_tokens').update({ revoked_at: new Date().toISOString() }).eq('id', id).is('revoked_at', null).select('id').maybeSingle();
   if (error || !data) throw new AgentError("route_4441b4b45947", AGENT_ERROR_STATUS.notFound);
 }
+/** Revoke one of the signed-in owner's owner-kind connections. */
+export async function revokeOwnerToken(db: SupabaseClient, {userId,tokenId}: {userId:string;tokenId:string}): Promise<{ok:true}|{ok:false;reason:'not_found'|'unavailable'}> {
+  const { data, error } = await db.from('agent_tokens').select('id').eq('id',tokenId).eq('user_id',userId).eq('access_kind','owner').maybeSingle();
+  if (error) return {ok:false,reason:'unavailable'};
+  if (!data) return {ok:false,reason:'not_found'};
+  try { await revokeToken(db,tokenId); } catch (failure) {
+    return {ok:false,reason:failure instanceof AgentError && failure.status === AGENT_ERROR_STATUS.notFound ? 'not_found' : 'unavailable'};
+  }
+  return {ok:true};
+}
 export function agentErrorResponse(error: unknown): Response {
   if (error instanceof SyntaxError) return Response.json({ error: machineMessage("route_f60c824125e6") }, { status: AGENT_ERROR_STATUS.invalid,headers:AGENT_RESPONSE_HEADERS });
   return Response.json({ error: error instanceof AgentError ? redactAgentSecrets(error.message) : machineMessage("route_91d213c5adb6") }, { status: error instanceof AgentError ? error.status : AGENT_ERROR_STATUS.internal, headers:AGENT_RESPONSE_HEADERS });

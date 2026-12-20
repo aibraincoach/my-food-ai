@@ -53,8 +53,8 @@ test('owner tools/list has the read tools and no writing tool',async()=>{
  }
  for(const tool of OWNER_TOOLS)assert.equal(tool.inputSchema.additionalProperties,false);
  const db=mockDb();
- await assert.rejects(()=>callOwnerTool(identity,'log_meal',{caption:'No'},db),e=>e.status===400&&e.message_code==='route_31ddb0abd2ff');
- await assert.rejects(()=>callOwnerTool(identity,'correct_meal',{id:uuid,text:'No'},db),e=>e.status===400&&e.message_code==='route_31ddb0abd2ff');
+ assert.deepEqual(await callOwnerTool(identity,'log_meal',{caption:'No'},db),{ok:false,code:'route_31ddb0abd2ff',status:400});
+ assert.deepEqual(await callOwnerTool(identity,'correct_meal',{id:uuid,text:'No'},db),{ok:false,code:'route_31ddb0abd2ff',status:400});
  assert.deepEqual(db.calls,[]);
 });
 test('owner authentication refuses missing, person, read-write, revoked, role-removed and profile-error credentials',async()=>{
@@ -143,14 +143,14 @@ test('read_table and list_tables call their audited RPCs with allowlisted column
  assert.deepEqual(db.calls[0].args.p_columns,['id','name']);
  assert.deepEqual(db.calls[0].args.p_filters,{id:'t1'});
  assert.equal(db.calls[0].args.p_limit,100);
- assert.equal(JSON.parse(read[0].text).rows[0].name,'Agent');
- await assert.rejects(()=>callOwnerTool(identity,'read_table',{table:'agent_tokens',columns:['token_hash']},db),e=>e.status===403);
- await assert.rejects(()=>callOwnerTool(identity,'read_table',{table:'worker_lease'},db),e=>e.status===403);
+ assert.equal(read.ok,true);assert.equal(read.kind,'data');assert.equal(read.value.rows[0].name,'Agent');
+ assert.deepEqual(await callOwnerTool(identity,'read_table',{table:'agent_tokens',columns:['token_hash']},db),{ok:false,code:'ownerMcpTableRefused',status:403});
+ assert.deepEqual(await callOwnerTool(identity,'read_table',{table:'worker_lease'},db),{ok:false,code:'ownerMcpTableRefused',status:403});
  const tables=await callOwnerTool(identity,'list_tables',{},db);
  assert.equal(db.calls.at(-1).name,'owner_mcp_audit');
  assert.equal(db.calls.at(-1).args.p_tool,'list_tables');
  assert.equal(db.calls.at(-1).args.p_surface,'tables');
- const listing=JSON.parse(tables[0].text);
+ assert.equal(tables.ok,true);const listing=tables.value;
  assert.ok(listing.tables.some(table=>table.table==='agent_tokens'));
  assert.equal(JSON.stringify(listing).includes('token_hash'),false);
 });
@@ -159,8 +159,8 @@ test('page size cap and overview range are enforced before any read',async()=>{
  for(const [tool,args] of[
   ['list_meals',{limit:101}],['list_jobs',{limit:101}],['read_table',{table:'profiles',limit:101}],['get_person',{id:uuid,limit:51}],
   ['list_people',{page:100001}],['get_feed',{person_id:uuid,limit:51}],['read_audit',{limit:101}],['list_reports',{limit:101}],
- ])await assert.rejects(()=>callOwnerTool(identity,tool,args,db),e=>e.status===400,`${tool} ${JSON.stringify(args)}`);
- await assert.rejects(()=>callOwnerTool(identity,'overview',{from:'2026-09-01T00:00:00Z',until:'2026-12-17T00:00:00Z'},db),e=>e.status===400);
+ ])assert.deepEqual(await callOwnerTool(identity,tool,args,db),{ok:false,code:'ownerMcpInvalidArgs',status:400},`${tool} ${JSON.stringify(args)}`);
+ assert.deepEqual(await callOwnerTool(identity,'overview',{from:'2026-09-01T00:00:00Z',until:'2026-12-17T00:00:00Z'},db),{ok:false,code:'route_9588923e9714',status:400});
  for(const tool of OWNER_TOOLS){
   const limit=tool.inputSchema.properties.limit;
   if(limit)assert.ok(limit.maximum<=OWNER_LIMITS.pageSizeMaximum,tool.name);
@@ -184,7 +184,8 @@ test('every owner read tool sends one RPC naming the token and tool',async()=>{
  ];
  for(const [tool,args] of calls){
   const before=db.calls.length;
-  await callOwnerTool(identity,tool,args,db);
+  const result=await callOwnerTool(identity,tool,args,db);
+  assert.equal(result.ok,true,tool);
   assert.equal(db.calls.length,before+1,tool);
   const call=db.calls.at(-1);
   assert.equal(call.args.p_actor,'owner-id',tool);
@@ -200,7 +201,7 @@ test('list_reports and get_feed fetch page 2 with the before cursors from page 1
   owner_mcp_list_reports:()=>({data:[{id:r1,created_at:'2026-12-02T00:00:00Z'},{id:r2,created_at:'2026-12-01T00:00:00Z'}],error:null}),
   owner_mcp_get_person:()=>({data:{person:{id:uuid},posts:[{id:p1,eaten_at:'2026-12-02T00:00:00Z'},{id:p2,eaten_at:'2026-12-01T00:00:00Z'}]},error:null}),
  });
- const text=blocks=>JSON.parse(blocks[0].text);
+ const text=result=>{assert.equal(result.ok,true);assert.equal(result.kind,'data');return result.value;};
  const page1=text(await callOwnerTool(identity,'get_feed',{person_id:uuid,limit:1},db));
  assert.deepEqual(page1.posts.map(post=>post.id),[p1]);
  assert.deepEqual(page1.next,{before:'2026-12-02T00:00:00Z',before_id:p1});
@@ -262,7 +263,7 @@ test('get_meal returns no outline or mask fields for a person agent and the owne
  const ownerDb=mockDb({owner_mcp_get_meal:()=>({data:{id:uuid,items:[{id:'item-1',name:'Rice'}]},error:null})});
  const ownerResult=await callOwnerTool(identity,'get_meal',{id:uuid},ownerDb);
  assert.equal(ownerDb.calls[0].args.p_tool,'get_meal');
- assert.doesNotMatch(ownerResult[0].text,/mask_path|maskUrl|"box"/);
+ assert.equal(ownerResult.ok,true);assert.equal(ownerResult.kind,'data');assert.doesNotMatch(JSON.stringify(ownerResult.value),/mask_path|maskUrl|"box"/);
 });
 
 test('the public agent reference does not list outlines among get_meal output',()=>{
@@ -294,7 +295,7 @@ function loadPhotoOwnerOps(inspect){
 }
 test('a refused photo inspection never touches the media store',async()=>{
  const ops=loadPhotoOwnerOps(async()=>{throw Error('Photo unavailable');});
- await assert.rejects(()=>ops.call(identity,'get_photo',{post_id:uuid,media_id:uuid},ops.db),error=>error.status===404&&error.message_code==='ownerMcpNotFound');
+ assert.deepEqual({...await ops.call(identity,'get_photo',{post_id:uuid,media_id:uuid},ops.db)},{ok:false,code:'ownerMcpNotFound',status:404});
  assert.deepEqual(ops.storeCalls,[],'refused inspection downloads nothing');
 });
 for(const[title,get,status,code]of[
@@ -305,14 +306,15 @@ for(const[title,get,status,code]of[
 ])test(title,async()=>{
  const ops=loadPhotoOwnerOps(async(db,actor,post,media,path,read)=>read());
  ops.setStore({get:get});
- await assert.rejects(()=>ops.call(identity,'get_photo',{post_id:uuid,media_id:uuid},ops.db),error=>error.status===status&&error.message_code===code);
+ assert.deepEqual({...await ops.call(identity,'get_photo',{post_id:uuid,media_id:uuid},ops.db)},{ok:false,code,status});
 });
 
 test('list_meals refuses an empty range and documents the until rule',async()=>{
  const db=mockDb({owner_mcp_list_meals:()=>({data:[],error:null})});
- await assert.rejects(()=>callOwnerTool(identity,'list_meals',{person_id:uuid,from:'2026-12-19',until:'2026-12-19'},db),error=>error.status===400&&error.message_code==='route_9588923e9714');
+ assert.deepEqual(await callOwnerTool(identity,'list_meals',{person_id:uuid,from:'2026-12-19',until:'2026-12-19'},db),{ok:false,code:'route_9588923e9714',status:400});
  assert.deepEqual(db.calls,[],'equal dates never reach the database');
- await callOwnerTool(identity,'list_meals',{person_id:uuid,from:'2026-12-19',until:'2026-12-20'},db);
+ const listed=await callOwnerTool(identity,'list_meals',{person_id:uuid,from:'2026-12-19',until:'2026-12-20'},db);
+ assert.equal(listed.ok,true);
  assert.equal(db.calls.length,1);
  assert.equal(db.calls[0].args.p_from,'2026-12-19T00:00:00.000Z');
  assert.equal(db.calls[0].args.p_until,'2026-12-20T00:00:00.000Z');
