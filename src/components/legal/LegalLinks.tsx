@@ -2,13 +2,15 @@ import Link from 'next/link';
 import {getLocale} from 'next-intl/server';
 import {legalLabels, legalLocale, type LegalLocale} from '@/lib/legal/content';
 
-export default async function LegalLinks({locale}: {locale?: LegalLocale}) {
+export default async function LegalLinks({locale,landmark=true}: {locale?: LegalLocale; landmark?: boolean}) {
   const language = locale ?? legalLocale(await getLocale());
   const labels = legalLabels[language];
-  return <nav aria-label={labels.navigation} data-legal-links className="flex flex-wrap justify-center gap-x-6 px-inset py-4 text-detail text-muted">
+  const links = <>
     <Link href={`/privacy?lang=${language}`} className="inline-flex min-h-tap items-center underline underline-offset-4">{labels.privacy}</Link>
     <Link href={`/terms?lang=${language}`} className="inline-flex min-h-tap items-center underline underline-offset-4">{labels.terms}</Link>
-  </nav>;
+  </>;
+  const className="flex flex-wrap justify-center gap-x-6 px-inset py-4 text-detail text-muted";
+  return landmark ? <nav aria-label={labels.navigation} data-legal-links className={className}>{links}</nav> : <div data-legal-links className={className}>{links}</div>;
 }
 
 export type LegalGroupPage = 'privacy' | 'terms' | 'about' | 'contact';
@@ -32,10 +34,10 @@ export async function LegalGroupLinks({current,locale}: {current: LegalGroupPage
 export async function InfoLinks({locale}: {locale?: LegalLocale}) {
   const language = locale ?? legalLocale(await getLocale());
   const labels = legalLabels[language];
-  return <nav data-info-links className="flex justify-center gap-4 px-inset py-4 text-detail">
+  return <div data-info-links className="flex justify-center gap-4 px-inset py-4 text-detail">
     <Link href={`/about?lang=${language}`} className="inline-flex min-h-tap items-center underline underline-offset-4">{labels.about}</Link>
     <Link href={`/contact?lang=${language}`} className="inline-flex min-h-tap items-center underline underline-offset-4">{labels.contactPage}</Link>
-  </nav>;
+  </div>;
 }
 
 export async function JoiningAgreement() {

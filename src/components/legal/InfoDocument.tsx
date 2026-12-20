@@ -24,11 +24,11 @@ export default async function InfoDocument({kind, searchParams}: {kind: 'about' 
         <p className="mt-6 text-meta text-muted">{labels.whoRuns}</p>
         <p className="mt-1 text-body font-semibold break-words">{OPERATOR.legalName}</p>
         <p className="mt-1 text-body break-words">{OPERATOR.place}</p>
-        <nav className="mt-6 flex flex-col">
+        <div className="mt-6 flex flex-col">
           <Link href={`/privacy?lang=${language}`} className="flex min-h-tap items-center justify-between border-b border-hairline text-body"><span>{labels.privacy}</span><span aria-hidden="true" className="text-muted">›</span></Link>
           <Link href={`/terms?lang=${language}`} className="flex min-h-tap items-center justify-between border-b border-hairline text-body"><span>{labels.terms}</span><span aria-hidden="true" className="text-muted">›</span></Link>
           <Link href={`/contact?lang=${language}`} className="flex min-h-tap items-center justify-between border-b border-hairline text-body"><span>{labels.contactPage}</span><span aria-hidden="true" className="text-muted">›</span></Link>
-        </nav>
+        </div>
       </> : <div className="mt-4 border-b border-hairline py-3">
         <p className="text-meta text-muted">{labels.contact}</p>
         <a href={`mailto:${LEGAL_CONTACT_EMAIL}`} className="mt-1 inline-flex min-h-tap items-center break-all text-body font-semibold underline underline-offset-4">{LEGAL_CONTACT_EMAIL}</a>

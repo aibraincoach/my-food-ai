@@ -27,6 +27,6 @@ export default async function LegalDocument({kind, searchParams}: {kind: LegalKi
         {section.links?.map(link=><p key={link.href} className="mt-3 text-body"><a href={link.href} className="inline-flex min-h-tap items-center underline underline-offset-4">{link.label}</a></p>)}
       </section>)}
     </article>
-    <footer className="mt-8 border-t border-hairline"><LegalLinks locale={language}/><p className="break-words text-detail"><span>{labels.contact}{String.fromCharCode(58,32)}</span><a href={`mailto:${LEGAL_CONTACT_EMAIL}`} className="inline-flex min-h-tap items-center underline underline-offset-4">{LEGAL_CONTACT_EMAIL}</a></p></footer>
+    <footer className="mt-8 border-t border-hairline"><LegalLinks locale={language} landmark={false}/><p className="break-words text-detail"><span>{labels.contact}{String.fromCharCode(58,32)}</span><a href={`mailto:${LEGAL_CONTACT_EMAIL}`} className="inline-flex min-h-tap items-center underline underline-offset-4">{LEGAL_CONTACT_EMAIL}</a></p></footer>
   </main>;
 }

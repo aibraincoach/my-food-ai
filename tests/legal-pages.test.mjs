@@ -245,7 +245,7 @@ test('one English name for the terms: Terms of Service everywhere, Japanese stay
 for (const lang of ['en', 'ja']) for (const [kind, path] of [['privacy', '/privacy'], ['terms', '/terms'], ['about', '/about'], ['contact', '/contact']]) test(`${kind} ${lang} header has the four group links with the current one underlined`, async () => {
   const fixture = documentFixture(lang);
   const content = fixture.load('src/lib/legal/content.ts');
-  const Page = fixture.load(`src/app/${kind}/page.tsx`.replace('.tsx', '.tsx')).default;
+  const Page = fixture.load(`src/app/${kind}/page.tsx`).default;
   const tree = await expand(Page({searchParams: Promise.resolve({lang})}));
   const nav = nodes(tree).find(node => node.type === 'nav' && node.props['data-legal-group-links'] !== undefined);
   assert.ok(nav, 'group links header present');
