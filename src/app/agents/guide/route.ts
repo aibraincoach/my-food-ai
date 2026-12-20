@@ -1,7 +1,7 @@
 import {APP_NAME,SITE_URL} from '@/lib/brand';
 const escape=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function redirectReference(request:Request){
- return new Response(null,{status:308,headers:{Location:new URL('/api',request.url).href,'Cache-Control':'public, max-age=300'}});
+ return new Response(null,{status:308,headers:{Location:new URL('/api',request.url).href,'Cache-Control':'private, no-store'}});
 }
 const OWNER_WARNING="This connection reads every account's data: all people, meals, photos, reports, errors and the audit log. Make one only for an agent you run and trust.";
 function ownerGuideResponse(){

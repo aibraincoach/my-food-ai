@@ -132,7 +132,7 @@ export default function OwnerAgentConnections({connections:initialConnections,as
    <div className="w-full max-w-md space-y-4 rounded-2xl bg-surface p-6">
     <h2 className="text-sheet-title">{copy.ownerAgentsCreatedTitle}</h2>
     <p className="text-detail">{copy.ownerAgentsCopyNow}</p>
-    <textarea readOnly rows={3} aria-label={copy.ownerAgentsAddress} value={address} onFocus={event=>event.currentTarget.select()} className="w-full min-w-0 resize-none rounded-field border border-line bg-field p-3 font-mono text-meta"/>
+    <textarea readOnly rows={3} aria-label={copy.ownerAgentsAddress} value={address} onFocus={event=>event.currentTarget.select()} onCopy={()=>{setCopied(true);setLeaving(false);}} className="w-full min-w-0 resize-none rounded-field border border-line bg-field p-3 font-mono text-meta"/>
     <button type="button" onClick={copyAddress} className="inline-flex min-h-tap items-center rounded-field bg-text px-4 font-semibold text-surface">{copied?copy.ownerAgentsCopied:copy.ownerAgentsCopyAddress}</button>
     {copyError&&<p role="alert" className="text-detail text-accent-deep">{copyError}</p>}
     <p className="text-meta text-muted">{copy.ownerAgentsShownOnce}</p>

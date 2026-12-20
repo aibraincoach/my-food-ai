@@ -253,7 +253,7 @@ begin
   'comments',(select count(*)::bigint from public.post_comments c join public.posts p on p.id=c.post_id where p.user_id=p_target and p.deleted_at is null and c.author='user'),
   'followers',(select count(*)::bigint from public.follows f where f.followee_id=p_target and f.status='accepted'),
   'following',(select count(*)::bigint from public.follows f where f.follower_id=p_target and f.status='accepted'),
-  'live_tokens',(select count(*)::bigint from public.agent_tokens t where t.user_id=p_target and t.revoked_at is null),
+  'live_tokens',(select count(*)::bigint from public.agent_tokens t where t.user_id=p_target and t.revoked_at is null and(t.expires_at is null or t.expires_at>now())),
   'last_activity',(select greatest((select last_sign_in_at from auth.users where id=p_target),(select max(created_at)from public.posts where user_id=p_target and deleted_at is null),(select max(created_at)from public.agent_activity where user_id=p_target))),
   'agent_last_used',(select max(created_at)from public.agent_activity where user_id=p_target)
  )into metadata;
