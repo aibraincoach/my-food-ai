@@ -158,3 +158,29 @@ test('suggestions: ask from the 3rd photo, join later ones, keep separate, past-
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/MEAL_GROUPS_SUGGEST_PASS/);
 });
+
+test('the map shows a grouped meal once per area with summed calories',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); out jsonb; g jsonb; gid uuid; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'one',now()-interval '20 minutes','ready','everyone'),
+   (p2,u,'two',now()-interval '18 minutes','ready','everyone'),
+   (p3,u,'three',now()-interval '16 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671);
+  insert into public.current_post_items(id,post_id,name) values(gen_random_uuid(),p1,'a'),(gen_random_uuid(),p2,'b'),(gen_random_uuid(),p3,'c');
+  insert into public.item_nutrition(post_item_id,calories) select id,100 from public.current_post_items where post_id=any(array[p1,p2,p3]);
+  out:=public.map_my_places();
+  if (jsonb_array_length(out->'places'))<>1 or (out->'places'->0->>'count')::int<>3 then raise exception 'ungrouped map wrong: %',out; end if;
+  g:=public.group_meals(array[p1,p2,p3],'UTC'); gid:=(g->>'group_id')::uuid;
+  out:=public.map_my_places();
+  if (jsonb_array_length(out->'places'))<>1 then raise exception 'area split: %',out; end if;
+  if (out->'places'->0->>'count')::int<>1 then raise exception 'group counted more than once: %',out; end if;
+  if jsonb_array_length(out->'places'->0->'meals')<>1 or (out->'places'->0->'meals'->0->>'id')<>p1::text then raise exception 'group not shown once: %',out; end if;
+  if (out->'places'->0->'meals'->0->>'kcal')::int<>300 then raise exception 'calories not summed: %',out; end if;
+ end $t$;
+ select 'MEAL_GROUPS_MAP_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/MEAL_GROUPS_MAP_PASS/);
+});
