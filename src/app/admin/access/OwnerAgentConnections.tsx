@@ -45,22 +45,6 @@ export default function OwnerAgentConnections({connections:initialConnections,as
  const [revokePending,setRevokePending]=useState(false);
  const [toast,setToast]=useState(false);
  useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(false),3000);return()=>clearTimeout(timer);},[toast]);
- useEffect(()=>{
-  const dialog=created?{which:'created',copied,busy:revokePending} as const:revokeTarget?{which:'revoke',copied:false,busy:revokePending} as const:creating?{which:'creating',copied:false,busy:pending} as const:null;
-  if(!dialog)return;
-  const onKey=(event:KeyboardEvent)=>{
-   if(event.key!=='Escape'||event.defaultPrevented)return;
-   const action=ownerDialogEscapeKey(dialog);
-   if(action==='warn-leaving')setLeaving(true);
-   else if(action==='dismiss'){
-    if(dialog.which==='created')finishCreated();
-    else if(dialog.which==='revoke')setRevokeTarget(null);
-    else setCreating(false);
-   }
-  };
-  document.addEventListener('keydown',onKey);
-  return()=>document.removeEventListener('keydown',onKey);
- });
 
  const now=new Date(asOf);
  const address=created?ownerConnectionAddress(created.token):'';
@@ -100,6 +84,23 @@ export default function OwnerAgentConnections({connections:initialConnections,as
    setToast(true);finishCreated(true);
   }catch{setCopyError(copy.ownerAgentsRevokeFailed);}finally{setRevokePending(false);}
  };
+ useEffect(()=>{
+  const dialog=created?{which:'created',copied,busy:revokePending} as const:revokeTarget?{which:'revoke',copied:false,busy:revokePending} as const:creating?{which:'creating',copied:false,busy:pending} as const:null;
+  if(!dialog)return;
+  const onKey=(event:KeyboardEvent)=>{
+   if(event.key!=='Escape'||event.defaultPrevented)return;
+   const action=ownerDialogEscapeKey(dialog);
+   if(action==='warn-leaving')setLeaving(true);
+   else if(action==='dismiss'){
+    if(dialog.which==='created')finishCreated();
+    else if(dialog.which==='revoke')setRevokeTarget(null);
+    else setCreating(false);
+   }
+  };
+  document.addEventListener('keydown',onKey);
+  return()=>document.removeEventListener('keydown',onKey);
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[creating,created,copied,revokeTarget,revokePending,pending]);
  return <section aria-labelledby="owner-agent-connections" className="space-y-4 border-t border-hairline pt-6">
   <div className="space-y-1">
    <h2 id="owner-agent-connections" className="text-sheet-title">{copy.ownerAgentsHeading}</h2>
