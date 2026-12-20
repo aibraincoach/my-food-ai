@@ -64,6 +64,24 @@ for(const route of ['close button','composer close button','Escape','scrim'])tes
  assert.equal(closed,1);assert.equal(scrollLocks,0);assert.equal(h.main.inert,false);assert.equal(h.document.activeElement,h.trigger);assert.equal(h.trigger.focusCalls.at(-1).preventScroll,true);
 });
 
+test('camera Escape and scrim do nothing while a photo is being taken and dismiss once it is not',()=>{
+ const h=page();let released,closed=0,scrollLocks=0;
+ const closeDraft=()=>{closed++;released();};
+ const context={...h.globals,record(){},focusScopeRef:{current:null},dialogRef:{current:h.panel},closeRef:{current:h.first},initialMode:'photo',returnFocus:{trigger:h.trigger},postingRef:{current:false},takingPhotoRef:{current:true},closeDraftRef:{current:closeDraft},closeDraft,lockBodyScroll:()=>{scrollLocks++;return()=>scrollLocks--;},openModalFocus:h.lib.openModalFocus};
+ context.backdropGesture=h.lib.backdropDismiss();
+ const expression=text=>vm.runInNewContext(ts.transpileModule(`(${text})`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,context);
+ assert.ok(cameraBackdropInitializer);context.captureBackdrop=expression(cameraBackdropInitializer);
+ assert.ok(cameraEffect);released=expression(cameraEffect)();h.frame();
+ h.emit('keydown',{key:'Escape'});
+ const handlers=expression(cameraScrims[0]);handlers.onPointerDown({target:h.panel,currentTarget:h.panel,button:0});handlers.onPointerUp({target:h.panel,currentTarget:h.panel,button:0});handlers.onClick({target:h.panel,currentTarget:h.panel});
+ assert.equal(closed,0,'Escape and an outside tap do nothing while taking the photo');
+ assert.equal(h.main.inert,true,'background stays locked while taking the photo');
+ context.takingPhotoRef.current=false;
+ h.emit('keydown',{key:'Escape'});
+ assert.equal(closed,1,'Escape closes normally once the photo is ready or has failed');
+ assert.equal(h.main.inert,false);assert.equal(h.document.activeElement,h.trigger);
+});
+
 for(const route of ['Cancel','Escape','scrim'])test(`delete ${route} keeps the meal and returns to its menu without a DELETE request`,()=>{
  const h=page(),details=new h.Element('details',h.card),summary=new h.Element('summary',details),row=new h.Element('button',details);
  row.focus();let index=0,mounted=false,requests=0;const slots=[],effects=[],exports={};
