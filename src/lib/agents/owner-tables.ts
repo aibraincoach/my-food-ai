@@ -25,7 +25,6 @@ export const OWNER_TABLES:readonly OwnerTable[]=[
  {table:'post_photo_attachments',columns:['id','post_id','user_id','stage_path','target_path','position','not_eaten','cleanup_job_id','media_id','created_at'],orderBy:['id']},
  {table:'agent_tokens',columns:['id','user_id','name','token_last4','created_at','last_used_at','revoked_at','mode','access_kind','expires_at'],orderBy:['id']},
  {table:'agent_activity',columns:['id','token_id','user_id','action','post_id','meal_count','created_at'],orderBy:['id']},
- {table:'composer_drink_readings',columns:['id','user_id','upload_id','position','state','drinks','all_drinks','created_at'],orderBy:['id']},
  {table:'food_post_operations',columns:['operation_id','user_id','cancelled','post_id','created_at'],orderBy:['operation_id']},
  {table:'copy_post_operations',columns:['operation_id','user_id','source_id','saved','eaten_at','cancelled','post_id','last_logged','created_at'],orderBy:['operation_id']},
  {table:'drink_post_operations',columns:['operation_id','user_id','kind','upload_id','post_id','cancelled','created_at'],orderBy:['operation_id']},

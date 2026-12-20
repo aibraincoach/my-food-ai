@@ -110,7 +110,7 @@ test('read_table allowlist hides every secret-named column and refuses unlisted 
  for(const secret of[
   ['agent_tokens','token_hash'],['post_media','photo_secret'],['profiles','avatar_secret'],['share_tokens','hash'],
   ['share_tokens','link_sha256'],['meal_share_links','secret_sha256'],['meal_share_links','encrypted_secret'],
-  ['composer_drink_readings','photo_hash'],['share_attributions','token_hash'],['media_r2_copy','sha256'],
+  ['share_attributions','token_hash'],['media_r2_copy','sha256'],
   ['post_photo_screens','source_sha256'],['jp_foods','record_sha256'],['food_post_operations','request_key'],
  ]){
   const spec=byTable.get(secret[0]);assert.ok(spec,secret[0]);

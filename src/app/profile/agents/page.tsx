@@ -1,6 +1,7 @@
 import {getTranslations} from 'next-intl/server';
 import { Suspense } from 'react';
-import AgentList from './AgentList';
+import AgentList,{type AgentListToken} from './AgentList';
+import {listProfileAgentTokens} from '@/lib/agents/profile-tokens';
 
 export default function AgentsPage() {
   return <Suspense fallback={null}><AgentsPageContent /></Suspense>;
@@ -15,7 +16,8 @@ async function AgentsPageContent() {
   const { data: { user } } = await db.auth.getUser();
   const ownerId = user?.id;
   if (!ownerId) redirect('/welcome');
-  const {data:tokens,error}=await db.from('agent_tokens').select('id,name,token_last4,created_at,last_used_at,revoked_at,mode,access_kind,expires_at').eq('user_id',ownerId).order('created_at',{ascending:false});
-  if(error)throw new Error(t('loadFailed'));
-  return <AgentList tokens={tokens??[]} asOf={new Date().toISOString()}/>;
+  // Follow-up: owner keys live on the Access page; the profile list shows person keys only.
+  let tokens:AgentListToken[]=[];
+  try{tokens=await listProfileAgentTokens(db,ownerId as string);}catch{throw new Error(t('loadFailed'));}
+  return <AgentList tokens={tokens} asOf={new Date().toISOString()}/>;
 }

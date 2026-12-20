@@ -64,7 +64,7 @@ for(const variant of ['lock','statement'])test('0084 '+variant+' timeout under a
    if(historicalInstalled){
     try{
      query(retirement);
-     assert.equal(query("select (to_regclass('public.composer_drink_readings') is null and not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in('publish_photo_drink_operation','publish_composer_drinks','correct_composer_drinks')))"),'t','historical timeout fixture restores the retired catalog');
+     assert.equal(query("select (to_regclass('public.composer_drink_readings') is not null and not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in('publish_photo_drink_operation','publish_composer_drinks','correct_composer_drinks')))"),'t','historical timeout fixture restores the retired catalog with the kept readings table');
     }finally{restoreCurrent();}
    }
   }

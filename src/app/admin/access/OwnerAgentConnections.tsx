@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {ownerConnectionAddress,ownerConnectionDate,ownerLastUsedText,type OwnerAgentConnection} from '@/lib/agents/owner-connection';
 import {createOwnerAgentAction,revokeOwnerAgentAction} from './owner-agents-actions';
@@ -46,6 +46,8 @@ export default function OwnerAgentConnections({connections:initialConnections,as
  const [revokePending,setRevokePending]=useState(false);
  const [toast,setToast]=useState(false);
  useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(false),3000);return()=>clearTimeout(timer);},[toast]);
+ const leaveRef=useRef<HTMLDivElement|null>(null);
+ useEffect(()=>{if(!leaving)return;leaveRef.current?.scrollIntoView({block:'nearest'});leaveRef.current?.focus({preventScroll:true});},[leaving]);
 
  const now=new Date(asOf);
  const address=created?ownerConnectionAddress(created.token):'';
@@ -137,7 +139,7 @@ export default function OwnerAgentConnections({connections:initialConnections,as
    <button type="button" onClick={()=>{setCreating(true);setCreateError('');}} className="inline-flex min-h-tap items-center rounded-field bg-text px-4 font-semibold text-surface">{copy.ownerAgentsConnectAnother}</button>
   </>}
   {creating&&!created&&<div role="dialog" aria-modal="true" aria-label={copy.ownerAgentsConnect} className="fixed inset-0 z-50 flex items-center justify-center bg-scrim-32 p-4">
-   <form onSubmit={submitCreate} className="w-full max-w-md space-y-4 rounded-2xl bg-surface p-6">
+   <form onSubmit={submitCreate} className="max-h-[calc(100dvh-2rem)] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl bg-surface p-6">
     <h2 className="text-sheet-title">{copy.ownerAgentsConnect}</h2>
     <OwnerConnectionWarning text={copy.ownerAgentsWarning}/>
     <div className="space-y-1">
@@ -155,7 +157,7 @@ export default function OwnerAgentConnections({connections:initialConnections,as
    </form>
   </div>}
   {created&&<div role="dialog" aria-modal="true" aria-label={copy.ownerAgentsCreatedTitle} className="fixed inset-0 z-50 flex items-center justify-center bg-scrim-32 p-4">
-   <div className="w-full max-w-md space-y-4 rounded-2xl bg-surface p-6">
+   <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl bg-surface p-6">
     <h2 className="text-sheet-title">{copy.ownerAgentsCreatedTitle}</h2>
     <p className="text-detail">{copy.ownerAgentsCopyNow}</p>
     <textarea readOnly rows={3} aria-label={copy.ownerAgentsAddress} value={address} onFocus={event=>event.currentTarget.select()} onCopy={()=>{setCopied(true);setLeaving(false);}} className="w-full min-w-0 resize-none rounded-field border border-line bg-field p-3 font-mono text-meta"/>
@@ -166,7 +168,7 @@ export default function OwnerAgentConnections({connections:initialConnections,as
     <ol className="list-inside list-decimal space-y-1 text-detail"><li>{copy.ownerAgentsStep1}</li><li>{copy.ownerAgentsStep2}</li></ol>
     <button type="button" onClick={()=>copied?finishCreated():setLeaving(true)} className="inline-flex min-h-tap items-center rounded-field border border-text px-4 font-semibold">{copy.ownerAgentsDone}</button>
     <p className="text-meta text-muted">{copy.ownerAgentsHiddenAfter}</p>
-    {leaving&&<div role="alertdialog" aria-modal="true" aria-label={copy.ownerAgentsShownOnce} className="space-y-3 rounded-field border border-accent-deep bg-card p-4">
+    {leaving&&<div ref={leaveRef} tabIndex={-1} role="alertdialog" aria-modal="true" aria-label={copy.ownerAgentsShownOnce} className="space-y-3 rounded-field border border-accent-deep bg-card p-4">
      <p className="text-detail">{copy.ownerAgentsLeaveBeforeCopy}</p>
      <div className="flex flex-wrap gap-3">
       <button type="button" onClick={copyAddress} className="inline-flex min-h-tap items-center rounded-field bg-text px-4 font-semibold text-surface">{copy.ownerAgentsCopyAddress}</button>
@@ -176,7 +178,7 @@ export default function OwnerAgentConnections({connections:initialConnections,as
    </div>
   </div>}
   {revokeTarget&&<div role="dialog" aria-modal="true" aria-label={fill(copy.ownerAgentsRevokeTitle,{name:revokeTarget.name})} className="fixed inset-0 z-50 flex items-center justify-center bg-scrim-32 p-4">
-   <div className="w-full max-w-md space-y-4 rounded-2xl bg-surface p-6">
+   <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md space-y-4 overflow-y-auto rounded-2xl bg-surface p-6">
     <h2 className="text-sheet-title">{fill(copy.ownerAgentsRevokeTitle,{name:revokeTarget.name})}</h2>
     <p className="text-detail">{copy.ownerAgentsRevokeExplanation}</p>
     {revokeError&&<p role="alert" className="text-detail text-accent-deep">{revokeError}</p>}
