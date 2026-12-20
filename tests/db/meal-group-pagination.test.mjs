@@ -138,3 +138,35 @@ test('feed keeps a group card when its first photo is filtered out (needs_input)
  assert.equal(page.posts[0].id,ids[1],'the earliest visible member stands in for the filtered first photo');
  assert.deepEqual(page.posts[0].group?.postIds,ids,'the card still carries the whole group');
 });
+
+test('feed shows a filtered-representative group once across a page boundary',async()=>{
+ const {getFeed}=await import('../../src/lib/posts/feed.ts');
+ const userId=randomUUID(),handle='hix_'+userId.slice(0,8),gid=randomUUID(),solo=randomUUID();
+ const ids=[randomUUID(),randomUUID(),randomUUID()];
+ const now=Date.now();
+ const at=m=>new Date(now-m*60_000).toISOString();
+ const sql=`insert into auth.users(id) values('${userId}');
+ insert into public.profiles(id,handle) values('${userId}','${handle}');
+ insert into public.posts(id,user_id,caption,eaten_at,status,visibility,created_at) values
+  ('${solo}','${userId}','solo','${at(1)}','ready','everyone','${at(1)}'),
+  ('${ids[0]}','${userId}','first','${at(2)}','needs_input','everyone','${at(2)}'),
+  ('${ids[1]}','${userId}','second','${at(3)}','ready','everyone','${at(3)}'),
+  ('${ids[2]}','${userId}','third','${at(4)}','ready','everyone','${at(4)}');
+ insert into public.meal_groups(id,user_id) values('${gid}','${userId}');
+ insert into public.meal_group_posts(group_id,post_id,user_id,position) values
+  ('${gid}','${ids[0]}','${userId}',0),('${gid}','${ids[1]}','${userId}',1),('${gid}','${ids[2]}','${userId}',2);`;
+ const r=spawnSync('psql',['-XqAt','--dbname',process.env.SUPABASE_DB_URL,'-v','ON_ERROR_STOP=1'],{input:sql,encoding:'utf8',timeout:60000});
+ assert.equal(r.status,0,r.stderr);
+ const b=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
+ const nowSec=Math.floor(Date.now()/1000);
+ const unsigned=b({alg:'HS256',typ:'JWT'})+'.'+b({role:'authenticated',iss:'supabase',iat:nowSec,exp:nowSec+3600,sub:userId});
+ const token=unsigned+'.'+createHmac('sha256',process.env.TEST_JWT_SECRET).update(unsigned).digest('base64url');
+ const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{global:{headers:{Authorization:'Bearer '+token}},auth:{persistSession:false,autoRefreshToken:false}});
+ const seen=[];let cursor=null,pages=0;
+ for(;;){
+  const page=await getFeed(db,userId,cursor,'UTC',1,{summaries:false});
+  seen.push(...page.posts.map(p=>p.id));pages++;
+  cursor=page.nextCursor;if(!cursor)break;assert.ok(pages<10,'pagination did not terminate');
+ }
+ assert.deepEqual(seen,[solo,ids[1]],'each meal once, group shown at its earliest visible photo');
+});

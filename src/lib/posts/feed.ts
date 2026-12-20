@@ -393,18 +393,21 @@ export async function getFeed(
   }
   const candidates = [...pendingGroups.entries()].filter(([groupId]) => !emittedGroups.has(groupId));
   if (candidates.length) {
-    // A representative that is still visible will be read in this or a later batch;
-    // only a representative filtered out of the feed is replaced by a visible member.
-    const repIds = [...new Set(candidates.map(([, entry]) => entry.link.postIds[0]!))].filter(id => !rawRows.has(id));
-    const visibleReps = new Set<string>();
-    if (repIds.length) {
-      const { data, error } = await supabase.from("posts").select("id").in("id", repIds).eq("user_id", userId)
+    // A visible representative will be read in this or a later batch; only a group
+    // whose first visible member is on this page is promoted, so a group straddling
+    // a page boundary is shown once, on the page that holds its earliest visible photo.
+    const candidateIds = [...new Set(candidates.flatMap(([, entry]) => entry.link.postIds))];
+    const visible = new Set<string>();
+    for (let start = 0; start < candidateIds.length; start += 80) {
+      const chunk = candidateIds.slice(start, start + 80);
+      const { data, error } = await supabase.from("posts").select("id").in("id", chunk).eq("user_id", userId)
         .is("deleted_at", null).neq("status", "needs_input").or(VISIBLE_MEAL_FILTER).abortSignal(abortSignals.timeout(8000));
       if (error) throw new Error(error.message);
-      for (const row of (data ?? []) as {id:string}[]) visibleReps.add(row.id);
+      for (const row of (data ?? []) as {id:string}[]) visible.add(row.id);
     }
     for (const [groupId, entry] of candidates) {
-      if (visibleReps.has(entry.link.postIds[0]!)) continue;
+      const earliestVisible = entry.link.postIds.find(id => visible.has(id));
+      if (!earliestVisible || earliestVisible !== entry.row.id) continue;
       emittedGroups.add(groupId);
       repRows.push(entry.row);
     }

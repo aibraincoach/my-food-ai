@@ -163,6 +163,8 @@ begin
  if auth.uid() is null then raise exception 'Sign in required' using errcode='42501'; end if;
  select group_id into gid from public.meal_group_posts where post_id=p_post_id and user_id=auth.uid();
  if gid is null then return jsonb_build_object('ok',true,'group_id',null,'removed',0); end if;
+ -- Serialize group mutations with join_meal_group (same parent row lock).
+ perform 1 from public.meal_groups where id=gid and user_id=auth.uid() for update;
  delete from public.meal_group_posts where group_id=gid and post_id=p_post_id and user_id=auth.uid();
  -- Keep positions contiguous from 0 after any removal, so the earliest remaining
  -- photo is still the group's representative for the SQL readers.
