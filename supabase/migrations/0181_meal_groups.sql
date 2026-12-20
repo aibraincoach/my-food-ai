@@ -198,7 +198,7 @@ grant execute on function public.split_meal_group(uuid) to authenticated,service
 create or replace function public.owner_mcp_table_columns(p_table text)returns text[]
 language sql immutable set search_path=public,pg_temp as $$
  select case p_table
-  when 'profiles' then array['id','handle','role','created_at','hints_seen','identify_provider','avatar_media_id','default_visibility','display_name','avatar_large_px','avatar_size_media_id']
+  when 'profiles' then array['id','handle','role','created_at','hints_seen','identify_provider','avatar_media_id','default_visibility','display_name','avatar_large_px','avatar_size_media_id','group_suggestions_enabled','group_notify']
   when 'posts' then array['id','user_id','caption','eaten_at','visibility','status','created_at','fail_reason','analysis_initialized_at','active_job_id','search_tsv','needs_input','servings','render_time_zone','agent_token_id','identify_model','identify_host','pending_items','deleted_at','summary_comment_id','open_identify_failed','removal_analysis_base','share_code','author_locale','source_post_id','save_as_meal','question','show_on_map']
   when 'post_media' then array['id','post_id','storage_path','position','width','height','kind','phash','not_eaten','mirror_revision']
   when 'post_items' then array['id','post_id','name','portion_text','portion_grams','confidence','source','created_at','superseded_at','supersedes','not_eaten_grams','count_text','not_eaten_count_text','gtin','not_eaten_calories']
@@ -234,6 +234,8 @@ language sql immutable set search_path=public,pg_temp as $$
   when 'meal_reports' then array['id','request_id','post_id','user_id','outbox_id','kind','target_item_id','reason','note','model_comment_id','fingerprint','snapshot','created_at']
   when 'meal_groups' then array['id','user_id','caption_override','dismissed_at','created_at','updated_at']
   when 'meal_group_posts' then array['group_id','post_id','user_id','position','added_at']
+  when 'meal_group_questions' then array['id','user_id','anchor_post_id','post_ids','last_photo_at','due_at','sent_at','answered_at','created_at','updated_at']
+  when 'meal_group_dismissals' then array['user_id','anchor_post_id','dismissed_at']
   when 'share_tokens' then array['sharer_id','target_kind','target_id','target_private','created_at']
   when 'share_attributions' then array['new_user_id','sharer_id','target_kind','target_id','target_private','created_at']
   when 'official_example_accounts' then array['user_id','enabled']
@@ -291,6 +293,8 @@ language sql immutable set search_path=public,pg_temp as $$
   when 'meal_reports' then array['id']
   when 'meal_groups' then array['id']
   when 'meal_group_posts' then array['group_id','post_id']
+  when 'meal_group_questions' then array['id']
+  when 'meal_group_dismissals' then array['user_id','anchor_post_id']
   when 'share_tokens' then array['created_at','hash']
   when 'share_attributions' then array['new_user_id']
   when 'official_example_accounts' then array['user_id']

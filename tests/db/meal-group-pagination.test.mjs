@@ -13,7 +13,7 @@ import {parseCollectionCursor} from '../../src/lib/posts/collection-cursor.ts';
 function seed(){
  const userId=randomUUID(),handle='page_'+userId.slice(0,8),groups=21,size=24,standalone=3;
  const ids=[];const repIds=[];const rows=[];
- const now=Date.now();
+ const now=Date.UTC(2026,10,15,10,0,0);
  let minute=0;
  for(let g=0;g<groups;g++){
   const gid=randomUUID();ids.push(gid);
@@ -73,7 +73,7 @@ test('feed and profile grid walk every page past the raw-batch pass cap with no 
 test('social and profile card pages walk past the raw-batch pass cap with no meal lost',async()=>{
  const {readSocialCardPage,readProfileCardPage}=await import('../../src/lib/social/read.ts');
  const author=randomUUID(),viewer=randomUUID(),authorHandle='page_a_'+author.slice(0,8);
- const groups=21,size=24,ids=[],rows=[];const now=Date.now();let minute=0;
+ const groups=21,size=24,ids=[],rows=[];const now=Date.UTC(2026,10,15,10,0,0);let minute=0;
  for(let g=0;g<groups;g++){
   const gid=randomUUID();ids.push(gid);
   for(let p=0;p<size;p++){
@@ -115,7 +115,7 @@ test('feed keeps a group card when its first photo is filtered out (needs_input)
  const {getFeed}=await import('../../src/lib/posts/feed.ts');
  const userId=randomUUID(),handle='hid_'+userId.slice(0,8),gid=randomUUID();
  const ids=[randomUUID(),randomUUID(),randomUUID()];
- const now=Date.now();
+ const now=Date.UTC(2026,10,15,10,0,0);
  const at=i=>new Date(now-(30-i)*60_000).toISOString();
  const sql=`insert into auth.users(id) values('${userId}');
  insert into public.profiles(id,handle) values('${userId}','${handle}');
@@ -143,7 +143,7 @@ test('feed shows a filtered-representative group once across a page boundary',as
  const {getFeed}=await import('../../src/lib/posts/feed.ts');
  const userId=randomUUID(),handle='hix_'+userId.slice(0,8),gid=randomUUID(),solo=randomUUID();
  const ids=[randomUUID(),randomUUID(),randomUUID()];
- const now=Date.now();
+ const now=Date.UTC(2026,10,15,10,0,0);
  const at=m=>new Date(now-m*60_000).toISOString();
  const sql=`insert into auth.users(id) values('${userId}');
  insert into public.profiles(id,handle) values('${userId}','${handle}');
