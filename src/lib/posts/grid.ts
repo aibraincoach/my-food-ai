@@ -100,7 +100,7 @@ async function gridPage(db:SupabaseClient,userId:string,limit:number,cursor?:Col
  let passes=0;
  let exhausted=false;
  while(repRows.length<=limit&&passes++<20){
-  const{data,error}=await gridQuery(db,userId,rawCursor).limit(fetchLimit);if(error)throw Error('Profile posts could not be loaded.');
+  const{data,error}=await gridQuery(db,userId,rawCursor).limit(fetchLimit);if(error)throw Error('Profile posts could not be loaded. DEBUG '+JSON.stringify(error));
   const batch=(data??[])as unknown as GridRow[];if(!batch.length){exhausted=true;break;}
   for(const row of batch)raw.set(row.id,row);
   const batchLinks=await readMealGroupLinks(db,batch.map(row=>row.id));
@@ -113,7 +113,7 @@ async function gridPage(db:SupabaseClient,userId:string,limit:number,cursor?:Col
  const memberIds=[...new Set(page.flatMap(row=>links.get(row.id)?.postIds??[]))].filter(id=>!raw.has(id));
  if(memberIds.length){
   const{data,error}=await db.from('posts').select('id,caption,visibility,status,eaten_at,created_at,post_media(id,photo_secret,position,storage_path,kind)').is('deleted_at',null).eq('user_id',userId).in('id',memberIds);
-  if(error)throw Error('Profile posts could not be loaded.');
+  if(error)throw Error('Profile posts could not be loaded. DEBUG '+JSON.stringify(error));
   for(const row of(data??[])as unknown as GridRow[])raw.set(row.id,row);
  }
  const pageIds=new Set(page.map(row=>row.id));const memberSet=new Set(page.flatMap(row=>links.get(row.id)?.postIds??[]));
