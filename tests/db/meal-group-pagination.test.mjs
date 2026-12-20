@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHmac} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
 import {getFeed,FEED_PAGE_SIZE} from '../../src/lib/posts/feed.ts';
 import {getProfileGrid,PROFILE_PAGE_SIZE} from '../../src/lib/posts/grid.ts';
@@ -39,7 +39,12 @@ function seed(){
 }
 test('feed and profile grid walk every page past the raw-batch pass cap with no meal lost',async()=>{
  const{userId,expected}=seed();
- const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false}});
+ // Read as the signed-in owner (authenticated RLS), matching the app.
+ const b=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
+ const nowSec=Math.floor(Date.now()/1000);
+ const unsigned=b({alg:'HS256',typ:'JWT'})+'.'+b({role:'authenticated',iss:'supabase',iat:nowSec,exp:nowSec+3600,sub:userId});
+ const token=unsigned+'.'+createHmac('sha256',process.env.TEST_JWT_SECRET).update(unsigned).digest('base64url');
+ const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{global:{headers:{Authorization:'Bearer '+token}},auth:{persistSession:false,autoRefreshToken:false}});
  // Feed: first page hits the cap (17 reps in 420 raw rows), so next must not be null.
  const feedSeen=[];let cursor=null,pages=0,firstNext=null;
  for(;;){
