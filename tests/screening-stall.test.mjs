@@ -40,7 +40,7 @@ test('a stalled dry run describes both queue deliveries and exits 2', () => {
   const [summary, ...deliveries] = result.stdout.trim().split('\n');
   assert.match(summary, /stale>10m=1/);
   const notices = deliveries.map(line => JSON.parse(line));
-  assert.deepEqual(notices.map(notice => notice.target), ['build-builder@myfoodai', 'intake-lead@myfoodai']);
+  assert.deepEqual(notices.map(notice => notice.target), ['cursor-builder@myfoodai', 'intake-lead@myfoodai']);
   assert.ok(notices.every(notice => notice.priority === 'urgent' && notice.body.startsWith(summary)));
 });
 
@@ -60,7 +60,7 @@ const quiet=()=>{const out=[],err=[];return {out,err,io:{out:l=>out.push(l),err:
 const now=()=>1_800_000*7;
 
 test('an alert already queued this half hour is not queued again',()=>{
- const rig=fakeRig({existing:new Set(['qitem-screening-stall-7-build-builder','qitem-screening-stall-7-intake-lead'])}),{io}=quiet();
+ const rig=fakeRig({existing:new Set(['qitem-screening-stall-7-cursor-builder','qitem-screening-stall-7-intake-lead'])}),{io}=quiet();
  assert.equal(main([],{read:()=>stalled,spawn:rig.spawn,now,...io}),2);
  assert.equal(rig.creates().length,0);
  assert.equal(rig.calls.length,2);
@@ -70,7 +70,7 @@ test('a failed queue create keeps exit 2 and says which seat was not reached',()
  const rig=fakeRig({createStatus:1}),{err,io}=quiet();
  assert.equal(main([],{read:()=>stalled,spawn:rig.spawn,now,...io}),2);
  assert.equal(rig.creates().length,2);
- assert.deepEqual(err,['Photo screening stall alarm delivery failed for build-builder','Photo screening stall alarm delivery failed for intake-lead']);
+ assert.deepEqual(err,['Photo screening stall alarm delivery failed for cursor-builder','Photo screening stall alarm delivery failed for intake-lead']);
 });
 
 test('a check that cannot run queues one urgent broken alert per seat, with our own message',()=>{
@@ -79,7 +79,7 @@ test('a check that cannot run queues one urgent broken alert per seat, with our 
  assert.equal(main([],{read,spawn:rig.spawn,now,...io}),1);
  assert.deepEqual(err,['Photo screening check failed · psql not found']);
  const creates=rig.creates();
- assert.deepEqual(creates.map(c=>c.args[c.args.indexOf('--id')+1]),['qitem-screening-broken-7-build-builder','qitem-screening-broken-7-intake-lead']);
+ assert.deepEqual(creates.map(c=>c.args[c.args.indexOf('--id')+1]),['qitem-screening-broken-7-cursor-builder','qitem-screening-broken-7-intake-lead']);
  assert.ok(creates.every(c=>c.args.includes('urgent')&&c.input.startsWith('Photo screening check failed · psql not found')));
  // Missing configuration is broken too, and an unexpected error never leaks its text.
  const second=fakeRig(),q2=quiet();
@@ -105,22 +105,22 @@ test('a negative age fails closed and points at the clock',()=>{
 test('a throw while delivering never lowers 2 or raises a broken alert',()=>{
  const {err,io}=quiet(),spawn=()=>{throw Error('spawn exploded')};
  assert.equal(main([],{read:()=>stalled,spawn,now,...io}),2);
- assert.deepEqual(err,['Photo screening stall alarm delivery failed for build-builder','Photo screening stall alarm delivery failed for intake-lead']);
+ assert.deepEqual(err,['Photo screening stall alarm delivery failed for cursor-builder','Photo screening stall alarm delivery failed for intake-lead']);
  const q=quiet();
  assert.equal(main([],{read:()=>{throw Error('x')},spawn,now,...q.io}),1);
- assert.deepEqual(q.err,['Photo screening check failed · Unexpected error (Error)','Photo screening broken alarm delivery failed for build-builder','Photo screening broken alarm delivery failed for intake-lead']);
+ assert.deepEqual(q.err,['Photo screening check failed · Unexpected error (Error)','Photo screening broken alarm delivery failed for cursor-builder','Photo screening broken alarm delivery failed for intake-lead']);
 });
 
 test('one seat failing still pages the other',()=>{
  const {err,io}=quiet();let creates=0;
- const spawn=(command,args)=>{if(args[1]==='show')return {status:1};creates++;if(args.includes('build-builder@myfoodai'))throw Error('down');return {status:0};};
+ const spawn=(command,args)=>{if(args[1]==='show')return {status:1};creates++;if(args.includes('cursor-builder@myfoodai'))throw Error('down');return {status:0};};
  assert.equal(main([],{read:()=>stalled,spawn,now,...io}),2);
  assert.equal(creates,2);
- assert.deepEqual(err,['Photo screening stall alarm delivery failed for build-builder']);
+ assert.deepEqual(err,['Photo screening stall alarm delivery failed for cursor-builder']);
 });
 
 test('a broken alert already queued this half hour is not queued again',()=>{
- const rig=fakeRig({existing:new Set(['qitem-screening-broken-7-build-builder','qitem-screening-broken-7-intake-lead'])}),{io}=quiet();
+ const rig=fakeRig({existing:new Set(['qitem-screening-broken-7-cursor-builder','qitem-screening-broken-7-intake-lead'])}),{io}=quiet();
  assert.equal(main([],{read:()=>readCounts({env:{}}),spawn:rig.spawn,now,...io}),1);
  assert.equal(rig.creates().length,0);
 });
@@ -256,7 +256,7 @@ test('a malformed outage read is logged and never suppresses a stall or broken p
  assert.equal(main([],{read:()=>outageRead('bad'),spawn:rig.spawn,now,...io}),2);
  assert.ok(err.includes('USDA outage status unavailable'));
  assert.deepEqual(rig.creates().filter(c=>arg(c,'--id').startsWith('qitem-screening-stall-')).map(c=>arg(c,'--destination')),
-  ['build-builder@myfoodai','intake-lead@myfoodai']);
+  ['cursor-builder@myfoodai','intake-lead@myfoodai']);
  const q=quiet(),broken=trackingRig();
  assert.equal(main([],{read:()=>{throw Error('read failed')},spawn:broken.spawn,now,...q.io}),1);
  assert.ok(q.err.includes('Photo screening check failed · Unexpected error (Error)'));
@@ -301,4 +301,29 @@ test('one run reads production once and that read includes the outage state',()=
  assert.match(input,/read only/);
  assert.deepEqual(counts.fdcOutage,{active:true,startedAt:'2026-12-20T15:43:00Z',endedAt:null});
  assert.equal(counts.fdcWaiting,9);
+});
+
+// 2026-12-20 fix: screens on failed posts with no analyze job are not stalls;
+// waiting meals count queued and running outage jobs; pages go to cursor-builder.
+test('the stall query excludes failed posts with no analyze job, keeps waiting ones, and counts running outage jobs',()=>{
+ let input='',spawns=0;
+ const spawn=(command,args,options)=>{spawns++;input=options.input;return {status:0,stdout:JSON.stringify({
+  pending:0,stale:0,oldestSeconds:null,failed:0,
+  fdcOutage:{active:true,startedAt:'2026-12-20T15:43:00Z',endedAt:null},fdcWaiting:10})};};
+ readCounts({env:{SUPABASE_DB_URL:'postgresql://u:p@aws-0-x.pooler.supabase.com:6543/postgres'},spawn});
+ assert.equal(spawns,1);
+ // Failed post with no queued/running analyze job drops out; one with a queued
+ // or running analyze job stays; deleted posts stay excluded.
+ assert.match(input,/p\.status='failed' and not exists \(\s*select 1 from public\.jobs j where j\.post_id=p\.id and j\.kind='analyze' and j\.status in \('queued','running'\)\)/);
+ assert.match(input,/p\.deleted_at is null/);
+ // Waiting meals count queued and running outage jobs on non-deleted posts.
+ assert.match(input,/'fdcWaiting', \(select count\(\*\)::int from public\.jobs j join public\.posts p on p\.id=j\.post_id\s+where j\.status in \('queued','running'\) and j\.error='fdc: unavailable' and p\.deleted_at is null\)/);
+ assert.match(input,/begin read only/);
+});
+
+test('a clear run with no pending screens exits 0',()=>{
+ const {io}=quiet(),rig=trackingRig();
+ const read=()=>({pending:0,stale:0,oldestSeconds:null,failed:0,fdcOutage:{active:false,startedAt:'2026-12-20T15:43:00Z',endedAt:null},fdcWaiting:10});
+ assert.equal(main([],{read,spawn:rig.spawn,now,...io}),0);
+ assert.equal(rig.creates().filter(c=>arg(c,'--id').startsWith('qitem-screening-stall-')).length,0);
 });
