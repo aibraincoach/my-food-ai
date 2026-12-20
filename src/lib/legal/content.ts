@@ -8,18 +8,32 @@ type Section = {title: string; paragraphs: string[]; links?: {label:string;href:
 type Document = {title: string; introduction: string; updated: string; sections: Section[]};
 export const legalLocale = (value: string): LegalLocale => value === 'ja' ? 'ja' : 'en';
 export const LEGAL_CONTACT_EMAIL = 'privacy@noexcusesfoodapp.tech';
+// Operator details supplied by RT. Keep them in one place; nothing in brackets ships.
+export const OPERATOR = {
+  legalName: 'AI Insight Collective LLC',
+  place: 'Delaware, United States',
+} as const;
 export const legalLanguageNames = {en: 'English', ja: '日本語'} as const;
 export const legalLabels = {
-  en: {contact: 'Privacy questions and account deletion requests', language: 'Language', privacy: 'Privacy policy', terms: 'Terms of use', home: 'Home', navigation: 'Privacy and terms', agreementBefore: 'By joining, you agree to the ', agreementBetween: ' and acknowledge the ', agreementAfter: '.'},
-  ja: {contact: 'プライバシーのお問い合わせ・アカウント削除のご依頼', language: '言語', privacy: 'プライバシーポリシー', terms: '利用規約', home: 'ホーム', navigation: 'プライバシーと利用規約', agreementBefore: '登録することで、', agreementBetween: 'に同意し、', agreementAfter: 'を確認したものとします。'},
+  en: {contact: 'Privacy questions and account deletion requests', language: 'Language', privacy: 'Privacy Policy', terms: 'Terms of Service', home: 'Home', navigation: 'Privacy and terms', about: 'About us', whoRuns: 'Who runs this', contactPage: 'Contact', agreementBefore: 'By joining, you agree to the ', agreementBetween: ' and acknowledge the ', agreementAfter: '.'},
+  ja: {contact: 'プライバシーのお問い合わせ・アカウント削除のご依頼', language: '言語', privacy: 'プライバシーポリシー', terms: '利用規約', home: 'ホーム', navigation: 'プライバシーと利用規約', about: '私たちについて', whoRuns: '運営者', contactPage: 'お問い合わせ', agreementBefore: '登録することで、', agreementBetween: 'に同意し、', agreementAfter: 'を確認したものとします。'},
 } satisfies Record<LegalLocale, Record<string, string>>;
+// About us and Contact page text. The app description reuses messages about.description.
+export const aboutPage: Record<LegalLocale, {title: string; description: string}> = {
+  en: {title: legalLabels.en.about, description: en.about.description.replaceAll('__APP_NAME__', APP_NAME)},
+  ja: {title: legalLabels.ja.about, description: ja.about.description.replaceAll('__APP_NAME__', APP_NAME)},
+};
+export const contactPage: Record<LegalLocale, {title: string}> = {
+  en: {title: legalLabels.en.contactPage},
+  ja: {title: legalLabels.ja.contactPage},
+};
 
 // Source-grounded policy copy. Review provenance and factual limits live in
 // docs/legal/1593-privacy-terms-checklist.md, not in the person's signup flow.
 export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = {
   en: {
     privacy: {
-      title: 'Privacy policy', introduction: `${APP_NAME} records meals and estimates their nutrition. This page describes the information used to provide that service and the controls available in the app.`, updated: 'Last updated: 17 December 2026',
+      title: 'Privacy Policy', introduction: `${APP_NAME} records meals and estimates their nutrition. This page describes the information used to provide that service and the controls available in the app.`, updated: 'Last updated: 17 December 2026',
       sections: [
         {title: 'What we do with your data', paragraphs: [
           'We don’t sell your data or share it with advertisers. We don’t use third-party advertising or analytics trackers. A share-link cookie can associate your account with the person whose link you used when signing up or signing in.',
@@ -70,7 +84,7 @@ export const legalDocuments: Record<LegalLocale, Record<LegalKind, Document>> = 
       ],
     },
     terms: {
-      title: 'Terms of use', introduction: `These terms describe using ${APP_NAME} to record food, review nutrition estimates and share meals.`, updated: 'Last updated: 17 December 2026',
+      title: 'Terms of Service', introduction: `These terms describe using ${APP_NAME} to record food, review nutrition estimates and share meals.`, updated: 'Last updated: 17 December 2026',
       sections: [
         {title: 'Using your account', paragraphs: ['Keep your sign-in details secure and use an account you are entitled to use. You are responsible for the content you submit and the audience or share link you choose. New accounts start with Everyone as their meal audience; existing accounts keep their setting. You can stop using the app at any time. Stopping use or signing out does not delete stored meals or the account.']},
         {title: 'Nutrition estimates', paragraphs: ['Food identification, portions and nutrition numbers are estimates and can be incomplete or wrong. Review and correct the foods and amounts before relying on them. Missing information is not a measured zero.', 'The app does not provide medical advice, diagnosis or treatment. Do not use an estimate to make medication, allergy or other medical decisions. Consult a qualified health professional for medical or dietary needs.', 'Meds & vitamins entries record only what you type. The app does not check a name, dose or time, does not remind you and does not warn about interactions.']},
