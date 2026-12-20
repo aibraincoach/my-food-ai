@@ -22,7 +22,7 @@ export function ownerDialogEscapeKey(state:{which:'creating'|'created'|'revoke';
  return 'dismiss';
 }
 type Created={id:string;name:string;token:string;mode:'read_only'|'read_write';access_kind:'owner';expires_at:string|null};
-const fill=(template:string,values:Record<string,string>)=>Object.entries(values).reduce((text,[key,value])=>text.replace('{'+key+'}',value),template);
+export const fill=(template:string,values:Record<string,string>)=>Object.entries(values).reduce((text,[key,value])=>text.replace('{'+key+'}',()=>value),template);
 export function OwnerConnectionWarning({text}:{text:string}){
  return <div role="note" className="flex gap-3 rounded-field border border-accent-deep bg-card p-3 text-detail leading-[1.5]">
   <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full border border-accent-deep font-bold text-accent-deep">{String.fromCharCode(33)}</span>

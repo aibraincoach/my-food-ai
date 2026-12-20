@@ -1573,7 +1573,8 @@
     "medsRecentFailed": "Recent names could not be loaded.",
     "ownerMcpInvalidArgs": "Invalid arguments",
     "ownerMcpTableRefused": "Table is not available",
-    "ownerMcpNotFound": "Not found"
+    "ownerMcpNotFound": "Not found",
+    "ownerMcpPhotoUnavailable": "Photo could not be read"
   },
   "nutrition": {
     "summaryMeal": "Consumed: {hasCount, select, yes {{count} · } other {}}{calories} kcal{hasDrink, select, yes { · {ml} ml drank{hasCaffeine, select, yes { · {caffeine} mg caffeine} other {}}} other {}} · {protein} g protein · {carbs} g carbs · {fat} g fat{hasWater, select, yes { · {water} ml water} other {}}{hasGap, select, yes { · {gap}} other {}}{hasLeftovers, select, yes { · Leftovers: {leftovers} g} other {}}",

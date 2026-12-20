@@ -1573,7 +1573,8 @@
     "medsRecentFailed": "最近の名前を読み込めませんでした。",
     "ownerMcpInvalidArgs": "引数が無効です",
     "ownerMcpTableRefused": "このテーブルは利用できません",
-    "ownerMcpNotFound": "見つかりません"
+    "ownerMcpNotFound": "見つかりません",
+    "ownerMcpPhotoUnavailable": "写真を読み込めませんでした"
   },
   "nutrition": {
     "summaryMeal": "摂取：{hasCount, select, yes {{count} · } other {}}{calories} kcal{hasDrink, select, yes { · 飲んだ量 {ml} ml{hasCaffeine, select, yes { · カフェイン {caffeine} mg} other {}}} other {}} · たんぱく質 {protein} g · 炭水化物 {carbs} g · 脂質 {fat} g{hasWater, select, yes { · 水分 {water} ml} other {}}{hasGap, select, yes { · {gap}} other {}}{hasLeftovers, select, yes { · 食べ残し：{leftovers} g} other {}}",

@@ -3,6 +3,7 @@ import {createAdminClient} from '@/lib/supabase/admin';
 import {validTimestamp} from '@/lib/posts/feed-cursor';
 import {serviceMediaStore} from '@/lib/media/store/supabase-server';
 import {withR2Reads} from '@/lib/media/store/read-server';
+import {mediaReadFailureStatus} from '@/lib/media/store/types';
 import {MAX_ORIGINAL_PHOTO_BYTES} from '@/lib/media/photo-limits';
 import {inspectOriginalPhoto} from '@/lib/admin/photo-inspection';
 import {AgentError,type AgentIdentity} from './tokens';
@@ -65,21 +66,27 @@ function trimPosts<T extends Record<string,unknown>>(data:T,limit:number){
 }
 async function readOwnerPhoto(db:SupabaseClient,actor:string,post:string,media:string,path:string){
  const key=process.env.SUPABASE_SECRET_KEY,origin=process.env.NEXT_PUBLIC_SUPABASE_URL;
- if(!key||!origin)throw new AgentError('route_3e6b7ba7b910',503);
+ if(!key||!origin)throw new AgentError('ownerMcpPhotoUnavailable',503);
  // The store fetch lives inside the read callback, so a refused inspection
- // never downloads the photo at all. Keep the 15-second limit.
+ // never downloads the photo at all. The 15-second timer stays armed until
+ // the bytes are read, so an abort at the limit reads as a 503, never a 404.
  const read=async()=>{
   const store=await withR2Reads(serviceMediaStore(db,{origin,headers:{apikey:key,Authorization:'Bearer '+key}}));
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
-  let result;
-  try{result=await store.get(path,{maxBytes:MAX_ORIGINAL_PHOTO_BYTES,signal:controller.signal});}finally{clearTimeout(timer);}
-  if(result.error)throw new AgentError('ownerMcpNotFound',404);
-  const type=result.data.headers.get('content-type')?.split(';')[0];
-  if(!type||!['image/webp','image/jpeg','image/png'].includes(type)){await result.data.body?.cancel();throw new AgentError('ownerMcpNotFound',404);}
-  return {bytes:new Uint8Array(await result.data.arrayBuffer()),type};
+  try{
+   const result=await store.get(path,{maxBytes:MAX_ORIGINAL_PHOTO_BYTES,signal:controller.signal});
+   if(result.error){const status=controller.signal.aborted?503:mediaReadFailureStatus(result.error);throw new AgentError(status===404?'ownerMcpNotFound':'ownerMcpPhotoUnavailable',status);}
+   const type=result.data.headers.get('content-type')?.split(';')[0];
+   if(!type||!['image/webp','image/jpeg','image/png'].includes(type)){await result.data.body?.cancel();throw new AgentError('ownerMcpNotFound',404);}
+   try{return {bytes:new Uint8Array(await result.data.arrayBuffer()),type};}
+   catch{throw new AgentError('ownerMcpPhotoUnavailable',503);}
+  }catch(error){
+   if(error instanceof AgentError)throw error;
+   throw new AgentError('ownerMcpPhotoUnavailable',503);
+  }finally{clearTimeout(timer);}
  };
  try{return await inspectOriginalPhoto(db,actor,post,media,path,read);}
- catch{throw new AgentError('ownerMcpNotFound',404);}
+ catch(error){if(error instanceof AgentError)throw error;throw new AgentError('ownerMcpNotFound',404);}
 }
 export async function callOwnerTool(identity:AgentIdentity,name:unknown,args:OwnerArgs,db:SupabaseClient=createAdminClient()):Promise<OwnerContentBlock[]>{
  if(!args||typeof args!=='object'||Array.isArray(args))throw invalid();

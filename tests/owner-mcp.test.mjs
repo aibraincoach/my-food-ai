@@ -272,22 +272,38 @@ test('the public agent reference does not list outlines among get_meal output',(
  assert.doesNotMatch(guide,/outline|mask_path|maskUrl/i);
 });
 
-test('a refused photo inspection never touches the media store',async()=>{
+function loadPhotoOwnerOps(inspect){
  const storeCalls=[];
  const mocks={
   '@/lib/supabase/admin':{createAdminClient:()=>assert.fail('No admin client')},
   '@/lib/posts/feed-cursor':{validTimestamp:()=>null},
-  '@/lib/media/store/supabase-server':{serviceMediaStore:(...args)=>{storeCalls.push(args);return{};}},
+  '@/lib/media/store/supabase-server':{serviceMediaStore:(...args)=>{storeCalls.push(args);return store;}},
   '@/lib/media/store/read-server':{withR2Reads:async store=>store},
   '@/lib/media/photo-limits':{MAX_ORIGINAL_PHOTO_BYTES:1},
-  '@/lib/admin/photo-inspection':{inspectOriginalPhoto:async()=>{throw Error('Photo unavailable');}},
+  '@/lib/media/store/types':{mediaReadFailureStatus:error=>error.kind==='missing'||error.kind==='denied'?404:503},
+  '@/lib/admin/photo-inspection':{inspectOriginalPhoto:inspect},
   './tokens':tokens,
   './owner-tables':{resolveReadTable:()=>assert.fail('No table'),tableListing:()=>[]},
   './owner-tools':{OWNER_LIMITS:{pageMaximum:100,pageSizeMaximum:50}},
  };
+ let store={get:async()=>assert.fail('No store get')};
  const exported={};
- vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/agents/owner-ops.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:exported,Date,Map,process,require:name=>{assert.ok(name in mocks,name);return mocks[name];}});
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/agents/owner-ops.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:exported,Date,Map,process,setTimeout,clearTimeout,AbortController,URL,require:name=>{assert.ok(name in mocks,name);return mocks[name];}});
  const db={rpc:async(name)=>{assert.equal(name,'owner_mcp_read_photo');return{data:{storage_path:'owner/post/media.jpg'},error:null};}};
- await assert.rejects(()=>exported.callOwnerTool(identity,'get_photo',{post_id:uuid,media_id:uuid},db),error=>error.status===404&&error.message_code==='ownerMcpNotFound');
- assert.deepEqual(storeCalls,[],'refused inspection downloads nothing');
+ return{call:exported.callOwnerTool,db,storeCalls,setStore(next){store=next;}};
+}
+test('a refused photo inspection never touches the media store',async()=>{
+ const ops=loadPhotoOwnerOps(async()=>{throw Error('Photo unavailable');});
+ await assert.rejects(()=>ops.call(identity,'get_photo',{post_id:uuid,media_id:uuid},ops.db),error=>error.status===404&&error.message_code==='ownerMcpNotFound');
+ assert.deepEqual(ops.storeCalls,[],'refused inspection downloads nothing');
+});
+for(const[title,get,status,code]of[
+ ['a missing photo reads as 404',async()=>({data:null,error:{kind:'missing'}}),404,'ownerMcpNotFound'],
+ ['a denied photo reads as 404',async()=>({data:null,error:{kind:'denied'}}),404,'ownerMcpNotFound'],
+ ['a failed store read gives 503',async()=>({data:null,error:{kind:'failed'}}),503,'ownerMcpPhotoUnavailable'],
+ ['a thrown store error (as on abort) gives 503',async()=>{throw Error('aborted');},503,'ownerMcpPhotoUnavailable'],
+])test(title,async()=>{
+ const ops=loadPhotoOwnerOps(async(db,actor,post,media,path,read)=>read());
+ ops.setStore({get:get});
+ await assert.rejects(()=>ops.call(identity,'get_photo',{post_id:uuid,media_id:uuid},ops.db),error=>error.status===status&&error.message_code===code);
 });
