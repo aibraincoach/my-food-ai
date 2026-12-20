@@ -8,6 +8,7 @@ import * as formats from '../src/i18n/format.ts';
 import * as mapLib from '../src/lib/map/map.ts';
 import * as cancellation from '../src/lib/cancellation.ts';
 import * as nutrition from '../src/lib/nutrition/totals.ts';
+import * as captureFailure from '../src/lib/posts/capture-failure.ts';
 
 const source = path => ts.transpileModule(readFileSync(new URL('../' + path, import.meta.url), 'utf8'), {
   compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX},
@@ -396,6 +397,7 @@ function mountComponent(path, props, {fetch: fetchImpl = async () => { throw Err
     'next-intl': englishIntl, 'next/link': {default: 'link'}, 'next/navigation': {useRouter: () => ({refresh() {}})},
     '@/i18n/format': formats, '@/lib/cancellation': cancellation, '@/lib/nutrition/totals': nutrition,
     '@/lib/ui/use-desktop': {useDesktop: () => desktop},
+    '@/lib/posts/capture-failure': captureFailure,
     '@/lib/map/map': mapLib,
     '@/components/map/MealMap': {default: 'MealMap'},
     '@/components/ui/Sheet': {Sheet: 'Sheet'},
@@ -592,6 +594,7 @@ test('composer: Show on the map is off by default and disabled with its reason',
     '@/components/ui/Icon': {Icon: 'Icon'}, '@/components/ui/Button': {Button: 'Button'},
     '@/components/PostHandle': {usePostHandle: () => 'owner'},
     '@/lib/posts/eaten-at': {toLocalInput: () => ''},
+    '@/lib/posts/upload-manager': {MAX_SHOTS: 8},
     '@/components/VoiceButton': {default: 'VoiceButton', useVoiceActivity: () => ({active: false, activeRef: {current: false}, onActiveChange() {}})},
   };
   const baseProps = {shots: [], caption: '', setCaption() {}, index: 0, setIndex() {}, notEaten: [], setNotEaten() {}, when: null, setWhen() {}, locationEnabled: true, setLocationEnabled() {}, saveAsMeal: false, setSaveAsMeal() {}, busy: false, error: null, pending: 0, onBack() {}, onPhoto() {}, onSearch() {}, onPost() {}, onRetryUpload() {}, storageFailureText: null, onRemove() {}};

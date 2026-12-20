@@ -144,3 +144,13 @@ export function captureFailureText(failure:CaptureFailure|undefined,t:(code:Capt
 }
 
 export function isPhotoPreparationFailure(error:unknown):error is CaptureFailureError {return error instanceof CaptureFailureError&&["photoPreparationFailed","photoDecodeFailed","photoExportFailed","photoCanvasFailed"].includes(error.failure.code);}
+
+// Post stays off only when posting cannot work: the photo could not be prepared
+// (or is too large) or could not be saved on the device. A dropped connection or
+// server error leaves Post on: posting retries those in the background.
+const POST_BLOCKING_CODES=["photoPreparationFailed","photoDecodeFailed","photoExportFailed","photoCanvasFailed","the_photo_is_too_large"];
+export function isPostBlockingUploadFailure(upload:{state?:string;failure?:CaptureFailure;failureKind?:string}|undefined|null):boolean{
+ if(!upload||upload.state!=='failed')return false;
+ if(upload.failureKind==='storage')return true;
+ return !!upload.failure&&POST_BLOCKING_CODES.includes(upload.failure.code);
+}

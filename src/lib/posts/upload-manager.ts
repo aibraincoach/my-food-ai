@@ -17,6 +17,8 @@ import { PackPhotoUpload, JSON_REQUEST_LIMIT_MS } from '@/lib/media/pack-photo-u
 import { reencodeShot } from '@/lib/media/reencode';
 import { registerUploadPresence } from './upload-presence';
 
+// One post holds at most eight photos, in the composer and the camera view alike.
+export const MAX_SHOTS = 8;
 // AGY wording: a failed durable write only guarantees the current screen's copy.
 export const PHOTO_STORAGE_FAILED:CaptureFailure = {code:'photoStorageFailed'};
 class UploadStorageError extends Error {
