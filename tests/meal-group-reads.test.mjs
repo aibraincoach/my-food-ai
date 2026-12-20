@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mealGroupLinks, isGroupRepresentative, readMealGroupLinks } from '../src/lib/meal-groups/reads.ts';
 import { mergeGroupedCard } from '../src/lib/posts/feed.ts';
+import { sumNutrition } from '../src/lib/nutrition/totals.ts';
 
 test('members map to their group ordered by position; the first photo is the representative', () => {
   const links = mealGroupLinks([
@@ -56,9 +57,9 @@ test('a failed group read shows posts separately instead of failing the page', a
 
 test('a group card sums every photo’s foods and shows every photo’s slide once', () => {
   const card = (id, caption, items, slides, eaten_at) => ({ id, caption, items, slides, eaten_at, status: 'ready', photoUrl: slides[0]?.url ?? null });
-  const p1 = card('p1', '', [{ id: 'i1', calories: 100 }], [{ url: 'u1', kind: 'photo' }], '2026-11-22T10:00:00Z');
-  const p2 = card('p2', 'Hot pot', [{ id: 'i2', calories: 200 }], [{ url: 'u2', kind: 'photo' }], '2026-11-22T10:10:00Z');
-  const p3 = card('p3', 'Later', [{ id: 'i3', calories: 300 }], [{ url: 'u3', kind: 'photo' }], '2026-11-22T10:20:00Z');
+  const p1 = card('p1', '', [{ id: 'i1', calories: 100, protein_g: 5 }], [{ url: 'u1', kind: 'photo' }], '2026-11-22T10:00:00Z');
+  const p2 = card('p2', 'Hot pot', [{ id: 'i2', calories: 200, protein_g: 10 }], [{ url: 'u2', kind: 'photo' }], '2026-11-22T10:10:00Z');
+  const p3 = card('p3', 'Later', [{ id: 'i3', calories: 300, protein_g: 15 }], [{ url: 'u3', kind: 'photo' }], '2026-11-22T10:20:00Z');
   const byId = new Map([['p1', p1], ['p2', p2], ['p3', p3]]);
   const link = { groupId: 'g1', postIds: ['p1', 'p2', 'p3'] };
   const merged = mergeGroupedCard(p1, link, byId);
@@ -68,5 +69,9 @@ test('a group card sums every photo’s foods and shows every photo’s slide on
   assert.deepEqual(merged.items.map(item => item.id), ['i1', 'i2', 'i3']);
   assert.deepEqual(merged.slides.map(slide => slide.url), ['u1', 'u2', 'u3']);
   assert.deepEqual(merged.group, { id: 'g1', postIds: ['p1', 'p2', 'p3'] });
+  // One meal, but its numbers are the sum of every photo's foods.
+  const totals = sumNutrition(merged.items);
+  assert.equal(totals.calories, 600);
+  assert.equal(totals.protein_g, 30);
   assert.equal(mergeGroupedCard(p1, undefined, byId), p1, 'an ungrouped post is unchanged');
 });
