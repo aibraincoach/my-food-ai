@@ -575,7 +575,7 @@
         "sha256": "9ea7e77a743594fef1e1fae6228f7c4618277e1f64a623fe70d90608e6aaceb0"
       },
       {
-        "file": "supabase/migrations/0177_meal_groups.sql",
+        "file": "supabase/migrations/0181_meal_groups.sql",
         "sourceRefLines": 1,
         "sha256": "9ea7e77a743594fef1e1fae6228f7c4618277e1f64a623fe70d90608e6aaceb0"
       },

@@ -61,7 +61,7 @@ export const OWNER_TABLES:readonly OwnerTable[]=[
 export const REFUSED_TABLES:readonly string[]=[
  'worker_lease','push_subscriptions','worker_wake_config','label_read_limits','agent_token_hits','user_call_hits',
  'nutrition_provenance_format','social_search_hits','meal_link_failures','meal_report_outbox','meal_report_mail_gate',
- 'anonymous_expiry_scan','share_token_issuance','meds_vitamins',
+ 'anonymous_expiry_scan','share_token_issuance','meds_vitamins','fdc_outage_state',
 ];
 // Visible-but-denied columns: real columns no agent tool may return. Kept out
 // of OWNER_TABLES (never selectable) and out of secret handling (not secrets).

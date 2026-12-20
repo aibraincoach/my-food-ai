@@ -52,7 +52,7 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
   const preference = openWeightsConfigured()
     ? await supabase.from("profiles").select("identify_provider").eq("id",user.id).maybeSingle()
     : {data:null};
-  // #1810: the grouping switches, optional until migration 0181 is applied.
+  // #1810: the grouping switches, optional until migration 0183 is applied.
   const groupSettings = await supabase.from("profiles").select("group_suggestions_enabled,group_notify").eq("id",user.id).maybeSingle();
   return (
     <DesktopWorkspace width={820} detail={post?<Suspense key={post} fallback={<PostOpenFrame id={post} desktopModal/>}><PostDetail id={post} desktopModal/></Suspense>:undefined}><main className="flex flex-1 flex-col desktop:pt-4">

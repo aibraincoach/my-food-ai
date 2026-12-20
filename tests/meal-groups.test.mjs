@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {groupMeals,joinMealGroup,removeMealFromGroup,splitMealGroup} from '../src/lib/meal-groups/index.ts';
 import {PRIOR} from '../src/lib/pipeline/prior.ts';
-const sql=fs.readFileSync(new URL('../supabase/migrations/0177_meal_groups.sql',import.meta.url),'utf8');
+const sql=fs.readFileSync(new URL('../supabase/migrations/0181_meal_groups.sql',import.meta.url),'utf8');
 test('the SQL same-place distance matches the app PRIOR.placeMetres',()=>{
  const m=sql.match(/meal_group_distance_metres\(\) returns double precision[\s\S]*?select\s+(\d+(?:\.\d+)?)::double precision/);
  assert.ok(m,'distance function exists');assert.equal(Number(m[1]),PRIOR.placeMetres);
