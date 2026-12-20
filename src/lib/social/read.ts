@@ -5,6 +5,7 @@ import {parseFeedCursor} from '@/lib/posts/feed-cursor';
 import {storedDisplayName} from './display-name';
 import type {MealVisibility} from './visibility';
 import {withMealEngagement,type MealEngagement} from './engagement';
+import {groupSocialCards} from './groups';
 const socialPageSize = 20;
 
 export interface SharedCard extends Partial<MealEngagement> {
@@ -18,6 +19,8 @@ export interface SharedCard extends Partial<MealEngagement> {
  visibility:MealVisibility;
  photos:{url:string;width:number|null;height:number|null;not_eaten:boolean;credit?:PhotoCredit|null}[];
  items:CardNutritionItem[];
+ /** #1810: this card stands for a group of photos taken as one meal. */
+ group?:{id:string;postIds:string[]};
 }
 /** The list and detail share one DB projection. No owner-only table is read. */
 export async function readSocialCards(db:SupabaseClient,options:{postId?:string;before?:string;limit?:number;authorHandle?:string}={}):Promise<SharedCard[]>{
@@ -28,7 +31,9 @@ export async function readSocialCards(db:SupabaseClient,options:{postId?:string;
   ...(options.authorHandle?{p_author_handle:options.authorHandle}:{}),
  });
  if(error)throw new Error('Shared meals could not be read.');
- return enrichSocialPage(db,socialCards(data));
+ // A single-photo share link (postId) always shows only its own photo.
+ const cards=socialCards(data);
+ return enrichSocialPage(db,options.postId?cards:await groupSocialCards(db,cards));
 }
 
 export async function readProfileCards(db:SupabaseClient,authorHandle:string,before?:string):Promise<SharedCard[]>{
@@ -38,7 +43,7 @@ export async function readProfileCards(db:SupabaseClient,authorHandle:string,bef
   p_before_id:cursor?.id??null,p_limit:socialPageSize+1,
  });
  if(error)throw new Error('Shared meals could not be read.');
- return enrichSocialPage(db,socialCards(data));
+ return enrichSocialPage(db,await groupSocialCards(db,socialCards(data)));
 }
 
 async function enrichSocialPage(db:SupabaseClient,cards:SharedCard[]):Promise<SharedCard[]>{
