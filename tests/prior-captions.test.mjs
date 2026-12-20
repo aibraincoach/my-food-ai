@@ -11,7 +11,7 @@ function handler({photos=true}={}){
   '@/lib/intake/cocktail-recipes':{cocktailFromCaption:()=>null},'@/lib/pipeline/cocktail':{},'@/lib/push/send':{},
   '@/lib/pipeline/prior':{findPrior:async()=>prior},
   '@/lib/pipeline/analyze':{analyzePost:async(...args)=>{calls.analysis.push(args);return named;}},
-  '@/lib/worker/errors':{ioError:()=>Error('fixture')},
+  '@/lib/worker/errors':{ioError:()=>Error('fixture')},'@/lib/meal-groups/suggest':{suggestAfterPhoto:async()=>{}},
   '@/lib/pipeline/persist':{persistAnalysis:async(...args)=>calls.persist.push(args),refreshOperatorSavedMeal:async()=>{}}
  };
  vm.runInNewContext(code,{exports:exported,require:name=>{assert.ok(name in modules,name);return modules[name];}});

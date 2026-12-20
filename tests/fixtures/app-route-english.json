@@ -1,1806 +1,1820 @@
 {
-  "base": "a56faea7cd8633e0d7b9178a356c5b06c9d1cb35",
-  "rows": [
-    {
-      "file": "src/app/api/transcribe/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in to transcribe."
-      ]
-    },
-    {
-      "file": "src/app/api/transcribe/route.ts",
-      "site": 1,
-      "english": [
-        "Audio is required."
-      ]
-    },
-    {
-      "file": "src/app/api/transcribe/route.ts",
-      "site": 2,
-      "english": [
-        "Recording is too large."
-      ]
-    },
-    {
-      "file": "src/app/api/transcribe/route.ts",
-      "site": 4,
-      "english": [
-        "Audio could not be read."
-      ]
-    },
-    {
-      "file": "src/app/api/transcribe/route.ts",
-      "site": 5,
-      "english": [
-        "A post is required."
-      ]
-    },
-    {
-      "file": "src/app/api/transcribe/route.ts",
-      "site": 6,
-      "english": [
-        "Post not found."
-      ]
-    },
-    {
-      "file": "src/app/api/transcribe/route.ts",
-      "site": 7,
-      "english": [
-        "Send a WAV recording up to two minutes."
-      ]
-    },
-    {
-      "file": "src/app/api/transcribe/route.ts",
-      "site": 8,
-      "english": [
-        "Recording must be mono 16-bit 16 kHz WAV."
-      ]
-    },
-    {
-      "file": "src/app/api/transcribe/route.ts",
-      "site": 10,
-      "english": [
-        "Transcription is busy. Please try again.",
-        "Transcription could not be completed."
-      ]
-    },
-    {
-      "file": "src/app/api/today/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/today/route.ts",
-      "site": 2,
-      "english": [
-        "Today could not be loaded."
-      ]
-    },
-    {
-      "file": "src/app/api/search/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/search/route.ts",
-      "site": 1,
-      "english": [
-        "Enter a search of up to 500 characters."
-      ]
-    },
-    {
-      "file": "src/app/api/search/route.ts",
-      "site": 3,
-      "english": [
-        "Search could not be completed."
-      ]
-    },
-    {
-      "file": "src/app/api/saved/route.ts",
-      "site": 1,
-      "english": [
-        "Sign in required."
-      ],
-      "method": "GET"
-    },
-    {
-      "file": "src/app/api/saved/route.ts",
-      "site": 3,
-      "english": [
-        "Saved meals could not be loaded."
-      ],
-      "method": "GET"
-    },
-    {
-      "file": "src/app/api/saved/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ],
-      "method": "POST"
-    },
-    {
-      "file": "src/app/api/saved/route.ts",
-      "site": 1,
-      "english": [
-        "Invalid meal."
-      ],
-      "method": "POST"
-    },
-    {
-      "file": "src/app/api/saved/route.ts",
-      "site": 3,
-      "english": [
-        "The meal could not be saved."
-      ],
-      "method": "POST"
-    },
-    {
-      "file": "src/app/api/saved/[id]/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/saved/[id]/route.ts",
-      "site": 1,
-      "english": [
-        "Saved meal not found."
-      ]
-    },
-    {
-      "file": "src/app/api/saved/[id]/route.ts",
-      "site": 3,
-      "english": [
-        "The name could not be saved."
-      ]
-    },
-    {
-      "file": "src/app/api/saved/[id]/route.ts",
-      "site": 4,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/saved/[id]/route.ts",
-      "site": 5,
-      "english": [
-        "Saved meal not found."
-      ]
-    },
-    {
-      "file": "src/app/api/saved/[id]/route.ts",
-      "site": 6,
-      "english": [
-        "The meal could not be unsaved."
-      ]
-    },
-    {
-      "file": "src/app/api/saved/[id]/log/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/saved/[id]/log/route.ts",
-      "site": 1,
-      "english": [
-        "Meal not found."
-      ]
-    },
-    {
-      "file": "src/app/api/saved/[id]/log/route.ts",
-      "site": 2,
-      "english": [
-        "A valid time zone is required to save this meal."
-      ]
-    },
-    {
-      "file": "src/app/api/saved/[id]/log/route.ts",
-      "site": 4,
-      "english": [
-        "The meal could not be logged."
-      ]
-    },
-    {
-      "file": "src/app/api/saved/[id]/log/route.ts",
-      "site": 5,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/saved/[id]/log/route.ts",
-      "site": 6,
-      "english": [
-        "Meal not found."
-      ]
-    },
-    {
-      "file": "src/app/api/saved/[id]/log/route.ts",
-      "site": 8,
-      "english": [
-        "The pending copy could not be removed."
-      ]
-    },
-    {
-      "file": "src/app/api/push/subscribe/route.ts",
-      "site": 0,
-      "english": [
-        "Invalid origin."
-      ]
-    },
-    {
-      "file": "src/app/api/push/subscribe/route.ts",
-      "site": 1,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/push/subscribe/route.ts",
-      "site": 2,
-      "english": [
-        "Invalid subscription."
-      ]
-    },
-    {
-      "file": "src/app/api/push/subscribe/route.ts",
-      "site": 3,
-      "english": [
-        "Invalid subscription."
-      ]
-    },
-    {
-      "file": "src/app/api/push/subscribe/route.ts",
-      "site": 4,
-      "english": [
-        "Subscription could not be saved."
-      ]
-    },
-    {
-      "file": "src/app/api/push/subscribe/route.ts",
-      "site": 6,
-      "english": [
-        "Invalid origin."
-      ]
-    },
-    {
-      "file": "src/app/api/push/subscribe/route.ts",
-      "site": 7,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/push/subscribe/route.ts",
-      "site": 8,
-      "english": [
-        "Invalid endpoint."
-      ]
-    },
-    {
-      "file": "src/app/api/push/subscribe/route.ts",
-      "site": 9,
-      "english": [
-        "Invalid endpoint."
-      ]
-    },
-    {
-      "file": "src/app/api/push/subscribe/route.ts",
-      "site": 10,
-      "english": [
-        "Device could not be detached."
-      ]
-    },
-    {
-      "file": "src/app/api/profile/identify-provider/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/profile/identify-provider/route.ts",
-      "site": 1,
-      "english": [
-        "Open identify is not available."
-      ]
-    },
-    {
-      "file": "src/app/api/profile/identify-provider/route.ts",
-      "site": 2,
-      "english": [
-        "Choose an identify provider."
-      ]
-    },
-    {
-      "file": "src/app/api/profile/identify-provider/route.ts",
-      "site": 3,
-      "english": [
-        "The setting could not be saved."
-      ]
-    },
-    {
-      "file": "src/app/api/label/read/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/label/read/route.ts",
-      "site": 1,
-      "english": [
-        "Choose an uploaded photo."
-      ]
-    },
-    {
-      "file": "src/app/api/label/read/route.ts",
-      "site": 2,
-      "english": [
-        "The photo could not be opened."
-      ]
-    },
-    {
-      "file": "src/app/api/label/read/route.ts",
-      "site": 4,
-      "english": [
-        "The nutrition label could not be read. Try again."
-      ]
-    },
-    {
-      "file": "src/app/api/intake/tile-counts/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/intake/tile-counts/route.ts",
-      "site": 1,
-      "english": [
-        "Drink history could not be read."
-      ]
-    },
-    {
-      "file": "src/app/api/profile/avatar/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/profile/avatar/route.ts",
-      "site": 1,
-      "english": [
-        "Choose a photo."
-      ]
-    },
-    {
-      "file": "src/app/api/profile/avatar/route.ts",
-      "site": 2,
-      "english": [
-        "That photo could not be read."
-      ]
-    },
-    {
-      "file": "src/app/api/profile/avatar/route.ts",
-      "site": 3,
-      "english": [
-        "The photo could not be saved."
-      ]
-    },
-    {
-      "file": "src/app/api/profile/avatar/route.ts",
-      "site": 5,
-      "english": [
-        "The photo could not be saved."
-      ]
-    },
-    {
-      "file": "src/app/api/profile/avatar/route.ts",
-      "site": 7,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/profile/avatar/route.ts",
-      "site": 11,
-      "english": [
-        "The photo could not be removed."
-      ]
-    },
-    {
-      "file": "src/app/api/intake/post/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/intake/post/route.ts",
-      "site": 1,
-      "english": [
-        "Invalid posts."
-      ]
-    },
-    {
-      "file": "src/app/api/intake/post/route.ts",
-      "site": 3,
-      "english": [
-        "Invalid post."
-      ]
-    },
-    {
-      "file": "src/app/api/intake/post/route.ts",
-      "site": 6,
-      "english": [
-        "Drinks could not be read."
-      ]
-    },
-    {
-      "file": "src/app/api/intake/post/route.ts",
-      "site": 7,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/intake/post/route.ts",
-      "site": 8,
-      "english": [
-        "This drink belongs to another sign-in."
-      ]
-    },
-    {
-      "file": "src/app/api/intake/post/route.ts",
-      "site": 9,
-      "english": [
-        "Invalid drink operation."
-      ]
-    },
-    {
-      "file": "src/app/api/intake/post/route.ts",
-      "site": 10,
-      "english": [
-        "Choose a drink tile or a whole amount from 1 to 5000 ml (coffee up to 1000 mg caffeine)."
-      ]
-    },
-    {
-      "file": "src/app/api/intake/post/route.ts",
-      "site": 11,
-      "english": [
-        "A valid time zone is required to save this meal."
-      ]
-    },
-    {
-      "file": "src/app/api/intake/post/route.ts",
-      "site": 12,
-      "english": [
-        "Choose a valid time eaten."
-      ]
-    },
-    {
-      "file": "src/app/api/intake/post/route.ts",
-      "site": 14,
-      "english": [
-        "A valid time zone is required to save this meal.",
-        "Something went wrong. Try again."
-      ]
-    },
-    {
-      "file": "src/app/api/intake/post/route.ts",
-      "site": 17,
-      "english": [
-        "The drink could not be saved. Your selection is kept."
-      ]
-    },
-    {
-      "file": "src/app/api/intake/post/route.ts",
-      "site": 18,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/intake/post/route.ts",
-      "site": 19,
-      "english": [
-        "This drink belongs to another sign-in."
-      ]
-    },
-    {
-      "file": "src/app/api/intake/post/route.ts",
-      "site": 20,
-      "english": [
-        "Invalid drink operation."
-      ]
-    },
-    {
-      "file": "src/app/api/intake/post/route.ts",
-      "site": 21,
-      "english": [
-        "The pending drink could not be removed. Your selection is kept."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/route.ts",
-      "site": 1,
-      "english": [
-        "Invalid caption."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/route.ts",
-      "site": 2,
-      "english": [
-        "Invalid save choice."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/route.ts",
-      "site": 3,
-      "english": [
-        "Something went wrong. Try again."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/route.ts",
-      "site": 4,
-      "english": [
-        "A valid time zone is required to save this meal."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/route.ts",
-      "site": 5,
-      "english": [
-        "The selected photo is not ready. Your draft was kept."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/route.ts",
-      "site": 6,
-      "english": [
-        "Only photos after the first can be marked as leftovers."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/route.ts",
-      "site": 7,
-      "english": [
-        "Invalid draft."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/route.ts",
-      "site": 8,
-      "english": [
-        "Invalid time eaten."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/route.ts",
-      "site": 9,
-      "english": [
-        "Invalid location."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/route.ts",
-      "site": 13,
-      "english": [
-        "The post could not be completed. Your draft was kept; try again."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/route.ts",
-      "site": 15,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/route.ts",
-      "site": 16,
-      "english": [
-        "Invalid draft."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/route.ts",
-      "site": 18,
-      "english": [
-        "The upload draft expired. Your photos were kept; try again.",
-        "The photo upload could not be completed. Your draft was kept; try again."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 1,
-      "english": [
-        "Nutrition is resolved by the server."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 2,
-      "english": [
-        "This selection belongs to another sign-in."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 3,
-      "english": [
-        "Invalid food operation."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 4,
-      "english": [
-        "A valid time zone is required to save this meal."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 5,
-      "english": [
-        "The food operation could not be confirmed. Retry your kept selection."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 6,
-      "english": [
-        "Food operation not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 7,
-      "english": [
-        "This pending food post was removed."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 8,
-      "english": [
-        "This selection changed. Start a new food post."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 9,
-      "english": [
-        "The saved food could not be confirmed. Retry your kept selection."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 10,
-      "english": [
-        "This food post was removed."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 11,
-      "english": [
-        "A valid time zone is required to save this meal.",
-        "Something went wrong. Try again."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 13,
-      "english": [
-        "Choose a valid label and servings."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 14,
-      "english": [
-        "Label reading not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 15,
-      "english": [
-        "Use the photo from this label reading."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 16,
-      "english": [
-        "Invalid time or barcode."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 17,
-      "english": [
-        "The label post could not be saved."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 19,
-      "english": [
-        "A readable serving and nutrition panel are required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 20,
-      "english": [
-        "Choose a valid barcode and amount."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 21,
-      "english": [
-        "Invalid time eaten."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 22,
-      "english": [
-        "Invalid pack photo."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 23,
-      "english": [
-        "Not in the database"
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 24,
-      "english": [
-        "Choose an amount in the product's own unit."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 25,
-      "english": [
-        "The pack photo or portion could not be saved.",
-        "The meal could not be saved."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 27,
-      "english": [
-        "Barcode lookup is temporarily unavailable."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 28,
-      "english": [
-        "Choose a food from the search results."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 29,
-      "english": [
-        "Invalid time eaten."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 30,
-      "english": [
-        "That food is no longer in the results. Search again."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 31,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 32,
-      "english": [
-        "That food could not be logged.",
-        "The meal could not be saved."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 34,
-      "english": [
-        "Food search is temporarily unavailable."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 35,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 36,
-      "english": [
-        "This selection belongs to another sign-in."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 37,
-      "english": [
-        "Invalid food operation."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/food/route.ts",
-      "site": 38,
-      "english": [
-        "The pending food could not be removed. Your selection is kept."
-      ]
-    },
-    {
-      "file": "src/app/api/feed/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/feed/route.ts",
-      "site": 1,
-      "english": [
-        "Invalid cursor."
-      ]
-    },
-    {
-      "file": "src/app/api/feed/route.ts",
-      "site": 2,
-      "english": [
-        "Invalid page size."
-      ]
-    },
-    {
-      "file": "src/app/api/feed/route.ts",
-      "site": 3,
-      "english": [
-        "Invalid meal IDs."
-      ]
-    },
-    {
-      "file": "src/app/api/feed/route.ts",
-      "site": 5,
-      "english": [
-        "Invalid known dates."
-      ]
-    },
-    {
-      "file": "src/app/api/feed/route.ts",
-      "site": 7,
-      "english": [
-        "The feed could not be loaded."
-      ]
-    },
-    {
-      "file": "src/app/api/fdc/search/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/fdc/search/route.ts",
-      "site": 1,
-      "english": [
-        "Enter a food name up to 160 characters."
-      ]
-    },
-    {
-      "file": "src/app/api/fdc/search/route.ts",
-      "site": 3,
-      "english": [
-        "Food search is temporarily unavailable."
-      ]
-    },
-    {
-      "file": "src/app/api/fdc/barcode/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/fdc/barcode/route.ts",
-      "site": 1,
-      "english": [
-        "That is not a valid product barcode."
-      ]
-    },
-    {
-      "file": "src/app/api/fdc/barcode/route.ts",
-      "site": 2,
-      "english": [
-        "No nutrition was found for that barcode."
-      ]
-    },
-    {
-      "file": "src/app/api/fdc/barcode/route.ts",
-      "site": 4,
-      "english": [
-        "Barcode lookup is temporarily unavailable."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/route.ts",
-      "site": 2,
-      "english": [
-        "Post could not be deleted."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/servings/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/servings/route.ts",
-      "site": 1,
-      "english": [
-        "Post not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/servings/route.ts",
-      "site": 2,
-      "english": [
-        "Servings must be between 0.1 and 50."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/servings/route.ts",
-      "site": 3,
-      "english": [
-        "Wait for the initial meal analysis before changing servings.",
-        "Post not found.",
-        "Servings must be between 0.1 and 50.",
-        "Servings could not be changed."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/retry/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/retry/route.ts",
-      "site": 1,
-      "english": [
-        "Could not retry."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/retry/route.ts",
-      "site": 2,
-      "english": [
-        "Failed post not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/retry/route.ts",
-      "site": 3,
-      "english": [
-        "Could not identify failed work."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/retry/route.ts",
-      "site": 4,
-      "english": [
-        "The failed work could not be identified."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/retry/route.ts",
-      "site": 5,
-      "english": [
-        "Failed post not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/retry/route.ts",
-      "site": 6,
-      "english": [
-        "Could not queue retry."
-      ]
-    },
-    {
-      "file": "src/app/api/days/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/days/route.ts",
-      "site": 2,
-      "english": [
-        "Invalid day."
-      ]
-    },
-    {
-      "file": "src/app/api/days/route.ts",
-      "site": 4,
-      "english": [
-        "Invalid month."
-      ]
-    },
-    {
-      "file": "src/app/api/days/route.ts",
-      "site": 7,
-      "english": [
-        "Days could not be loaded."
-      ]
-    },
-    {
-      "file": "src/app/api/barcode/[gtin]/correction/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/barcode/[gtin]/correction/route.ts",
-      "site": 1,
-      "english": [
-        "Invalid barcode."
-      ]
-    },
-    {
-      "file": "src/app/api/barcode/[gtin]/correction/route.ts",
-      "site": 2,
-      "english": [
-        "The correction could not be saved."
-      ]
-    },
-    {
-      "file": "src/app/api/barcode/[gtin]/correction/route.ts",
-      "site": 4,
-      "english": [
-        "Invalid product."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/eaten-at/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/eaten-at/route.ts",
-      "site": 1,
-      "english": [
-        "Meal not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/eaten-at/route.ts",
-      "site": 2,
-      "english": [
-        "Choose a time that is not in the future."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/eaten-at/route.ts",
-      "site": 3,
-      "english": [
-        "The time could not be saved."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/eaten-at/route.ts",
-      "site": 4,
-      "english": [
-        "Meal not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/restore/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/restore/route.ts",
-      "site": 2,
-      "english": [
-        "Post could not be restored."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/caption/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/caption/route.ts",
-      "site": 1,
-      "english": [
-        "Meal not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/caption/route.ts",
-      "site": 2,
-      "english": [
-        "Invalid caption."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/discard/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/discard/route.ts",
-      "site": 4,
-      "english": [
-        "Meal could not be discarded."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/discard/route.ts",
-      "site": 5,
-      "english": [
-        "Meal changed before it could be discarded."
-      ]
-    },
-    {
-      "file": "src/app/api/media/sign-upload/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/media/sign-upload/route.ts",
-      "site": 1,
-      "english": [
-        "This photo upload could not be prepared. Try again."
-      ]
-    },
-    {
-      "file": "src/app/api/media/sign-upload/route.ts",
-      "site": 3,
-      "english": [
-        "Signing upload URLs failed."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/question/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/question/route.ts",
-      "site": 1,
-      "english": [
-        "Meal not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/question/route.ts",
-      "site": 2,
-      "english": [
-        "Question could not be dismissed."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/question/route.ts",
-      "site": 3,
-      "english": [
-        "Meal not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/question/route.ts",
-      "site": 4,
-      "english": [
-        "Question could not be dismissed."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/media/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/media/route.ts",
-      "site": 1,
-      "english": [
-        "Post not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/media/route.ts",
-      "site": 2,
-      "english": [
-        "The meal could not be read."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/media/route.ts",
-      "site": 4,
-      "english": [
-        "Choose a valid uploaded photo."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/media/route.ts",
-      "site": 7,
-      "english": [
-        "The photo could not be attached."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/media/route.ts",
-      "site": 8,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/media/route.ts",
-      "site": 10,
-      "english": [
-        "The photo could not be read."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/media/route.ts",
-      "site": 15,
-      "english": [
-        "The photo could not be removed."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/media/route.ts",
-      "site": 18,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/media/route.ts",
-      "site": 20,
-      "english": [
-        "Choose a leftovers photo to unmark."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/media/route.ts",
-      "site": 21,
-      "english": [
-        "The photo could not be read."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/media/route.ts",
-      "site": 23,
-      "english": [
-        "Wait for this meal to be ready.",
-        "The photo could not be unmarked."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/comments/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in to comment."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/comments/route.ts",
-      "site": 1,
-      "english": [
-        "Meal not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/comments/route.ts",
-      "site": 2,
-      "english": [
-        "Meal could not be loaded."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/comments/route.ts",
-      "site": 3,
-      "english": [
-        "Meal not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/comments/route.ts",
-      "site": 4,
-      "english": [
-        "Enter a comment up to 4000 characters."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/comments/route.ts",
-      "site": 5,
-      "english": [
-        "Enter a comment up to 4000 characters."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/comments/route.ts",
-      "site": 6,
-      "english": [
-        "Comment could not be saved."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/log-again/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/log-again/route.ts",
-      "site": 1,
-      "english": [
-        "Meal not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/log-again/route.ts",
-      "site": 2,
-      "english": [
-        "A valid time zone is required to save this meal."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/log-again/route.ts",
-      "site": 4,
-      "english": [
-        "The meal could not be logged."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/log-again/route.ts",
-      "site": 5,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/log-again/route.ts",
-      "site": 6,
-      "english": [
-        "Meal not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/log-again/route.ts",
-      "site": 8,
-      "english": [
-        "The pending copy could not be removed."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/log-again/route.ts",
-      "site": 9,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/log-again/route.ts",
-      "site": 10,
-      "english": [
-        "Meal not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/log-again/route.ts",
-      "site": 11,
-      "english": [
-        "Meal not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/log-again/route.ts",
-      "site": 12,
-      "english": [
-        "The meal could not be loaded."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/items/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/items/route.ts",
-      "site": 1,
-      "english": [
-        "Post not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/items/route.ts",
-      "site": 2,
-      "english": [
-        "Meal could not be loaded."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/items/route.ts",
-      "site": 3,
-      "english": [
-        "Post not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/items/route.ts",
-      "site": 4,
-      "english": [
-        "Invalid barcode."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/items/route.ts",
-      "site": 5,
-      "english": [
-        "Product not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/items/route.ts",
-      "site": 6,
-      "english": [
-        "Product not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/items/route.ts",
-      "site": 7,
-      "english": [
-        "The corrected unit must match this post's portion."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/items/route.ts",
-      "site": 8,
-      "english": [
-        "The product could not be corrected."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/items/route.ts",
-      "site": 10,
-      "english": [
-        "Invalid edit."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/items/route.ts",
-      "site": 11,
-      "english": [
-        "No weight is known for that unit with this food. Enter grams or ounces."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/comments/[commentId]/revert/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in required."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/comments/[commentId]/revert/route.ts",
-      "site": 2,
-      "english": [
-        "The correction could not be read."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/comments/[commentId]/revert/route.ts",
-      "site": 4,
-      "english": [
-        "The correction could not be removed."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/feedback/route.ts",
-      "site": 0,
-      "english": [
-        "Sign in to save feedback."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/feedback/route.ts",
-      "site": 1,
-      "english": [
-        "Meal not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/feedback/route.ts",
-      "site": 2,
-      "english": [
-        "Meal could not be loaded."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/feedback/route.ts",
-      "site": 3,
-      "english": [
-        "Meal not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/feedback/route.ts",
-      "site": 4,
-      "english": [
-        "Choose up or down."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/feedback/route.ts",
-      "site": 5,
-      "english": [
-        "Choose an analysis revision."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/feedback/route.ts",
-      "site": 6,
-      "english": [
-        "Analysis could not be loaded."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/feedback/route.ts",
-      "site": 7,
-      "english": [
-        "Analysis revision not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/feedback/route.ts",
-      "site": 8,
-      "english": [
-        "Meal not found."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/feedback/route.ts",
-      "site": 9,
-      "english": [
-        "Choose an analysis revision."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/feedback/route.ts",
-      "site": 10,
-      "english": [
-        "Feedback could not be saved."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/feedback/route.ts",
-      "site": 11,
-      "english": [
-        "Feedback could not be saved."
-      ]
-    },
-    {
-      "file": "src/lib/limits/user-cap.ts",
-      "site": 3,
-      "english": [
-        "You have made a lot of requests this hour. Try again later."
-      ]
-    },
-    {
-      "file": "src/app/api/profile/avatar/route.ts",
-      "site": 4,
-      "english": [
-        "The photo could not be saved."
-      ]
-    },
-    {
-      "file": "src/app/api/profile/avatar/route.ts",
-      "site": 8,
-      "english": [
-        "The photo could not be removed."
-      ]
-    },
-    {
-      "file": "src/app/api/map/mine/route.ts",
-      "site": 0,
-      "english": [
-        "Something went wrong. Try again."
-      ]
-    },
-    {
-      "file": "src/app/api/map/areas/route.ts",
-      "site": 0,
-      "english": [
-        "Something went wrong. Try again."
-      ]
-    },
-    {
-      "file": "src/app/api/posts/[id]/map/route.ts",
-      "site": 0,
-      "english": [
-        "Something went wrong. Try again."
-      ]
-    }
-  ],
-  "packetBUpdate": {
-    "base": "c7c0ac1598220e9da898db82ecb02424806a4d4f",
-    "files": [
-      "src/app/api/media/sign-upload/route.ts",
-      "src/app/api/posts/food/route.ts"
-    ],
-    "reason": "Removed old publication/signing sites; current literal response English and new site indices read from source."
+ "base": "a56faea7cd8633e0d7b9178a356c5b06c9d1cb35",
+ "rows": [
+  {
+   "file": "src/app/api/transcribe/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in to transcribe."
+   ]
   },
-  "packetCUpdate": {
-    "base": "9671fe3efb60044ff1a52affb481392d53ddf10a",
-    "files": [
-      "src/app/api/media/sign-upload/route.ts",
-      "src/app/api/posts/food/route.ts",
-      "src/app/api/intake/post/route.ts",
-      "src/app/api/posts/route.ts",
-      "src/app/api/posts/[id]/log-again/route.ts",
-      "src/app/api/saved/[id]/log/route.ts"
-    ],
-    "reason": "Required capture-zone refusal and approved staged-refusal copy; response English/site indices read from source."
+  {
+   "file": "src/app/api/transcribe/route.ts",
+   "site": 1,
+   "english": [
+    "Audio is required."
+   ]
   },
-  "collectionPaginationUpdate": {
-    "base": "aff41906d185950cac89ad5d8a8f1b6e406a8556",
-    "reason": "Four new collection error sites are admitted explicitly. Saved legacy sites use method-local addresses after insertion of GET validation; their English is unchanged.",
-    "sites": [
-      {
-        "file": "src/app/api/profile/posts/route.ts",
-        "method": "GET",
-        "site": 0,
-        "status": 400,
-        "code": "error_0795a0b4a0a6",
-        "english": [
-          "The meal could not be saved."
-        ]
-      },
-      {
-        "file": "src/app/api/profile/posts/route.ts",
-        "method": "GET",
-        "site": 1,
-        "status": 401,
-        "code": "route_ac6a88b19530",
-        "english": [
-          "Sign in required."
-        ]
-      },
-      {
-        "file": "src/app/api/profile/posts/route.ts",
-        "method": "GET",
-        "site": 3,
-        "status": 503,
-        "code": "error_0795a0b4a0a6",
-        "english": [
-          "The meal could not be saved."
-        ]
-      },
-      {
-        "file": "src/app/api/saved/route.ts",
-        "method": "GET",
-        "site": 0,
-        "status": 400,
-        "code": "error_0795a0b4a0a6",
-        "english": [
-          "The meal could not be saved."
-        ]
-      }
-    ]
+  {
+   "file": "src/app/api/transcribe/route.ts",
+   "site": 2,
+   "english": [
+    "Recording is too large."
+   ]
   },
-  "atomicZoneApproval": {
-    "revision": "901af5449b78e555b2e7fbeee3dd754423080e1b",
-    "authority": "PM 2026-11-25 18:12Z; approved atomic-zone contract",
-    "files": [
-      "src/app/api/posts/food/route.ts",
-      "src/app/api/intake/post/route.ts"
-    ]
+  {
+   "file": "src/app/api/transcribe/route.ts",
+   "site": 4,
+   "english": [
+    "Audio could not be read."
+   ]
   },
-  "avatarDualUpdate": {
-    "reason": "Two new dual-mode atomic avatar RPC refusals; original off-mode routes/English retained.",
-    "sites": [
-      {
-        "file": "src/app/api/profile/avatar/route.ts",
-        "method": "POST",
-        "site": 4,
-        "code": "route_b01b8dcc9403",
-        "status": 503,
-        "english": [
-          "The photo could not be saved."
-        ]
-      },
-      {
-        "file": "src/app/api/profile/avatar/route.ts",
-        "method": "DELETE",
-        "site": 1,
-        "code": "route_0c82f1c92275",
-        "status": 503,
-        "english": [
-          "The photo could not be removed."
-        ]
-      }
-    ]
+  {
+   "file": "src/app/api/transcribe/route.ts",
+   "site": 5,
+   "english": [
+    "A post is required."
+   ]
+  },
+  {
+   "file": "src/app/api/transcribe/route.ts",
+   "site": 6,
+   "english": [
+    "Post not found."
+   ]
+  },
+  {
+   "file": "src/app/api/transcribe/route.ts",
+   "site": 7,
+   "english": [
+    "Send a WAV recording up to two minutes."
+   ]
+  },
+  {
+   "file": "src/app/api/transcribe/route.ts",
+   "site": 8,
+   "english": [
+    "Recording must be mono 16-bit 16 kHz WAV."
+   ]
+  },
+  {
+   "file": "src/app/api/transcribe/route.ts",
+   "site": 10,
+   "english": [
+    "Transcription is busy. Please try again.",
+    "Transcription could not be completed."
+   ]
+  },
+  {
+   "file": "src/app/api/today/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/today/route.ts",
+   "site": 2,
+   "english": [
+    "Today could not be loaded."
+   ]
+  },
+  {
+   "file": "src/app/api/search/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/search/route.ts",
+   "site": 1,
+   "english": [
+    "Enter a search of up to 500 characters."
+   ]
+  },
+  {
+   "file": "src/app/api/search/route.ts",
+   "site": 3,
+   "english": [
+    "Search could not be completed."
+   ]
+  },
+  {
+   "file": "src/app/api/saved/route.ts",
+   "site": 1,
+   "english": [
+    "Sign in required."
+   ],
+   "method": "GET"
+  },
+  {
+   "file": "src/app/api/saved/route.ts",
+   "site": 3,
+   "english": [
+    "Saved meals could not be loaded."
+   ],
+   "method": "GET"
+  },
+  {
+   "file": "src/app/api/saved/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ],
+   "method": "POST"
+  },
+  {
+   "file": "src/app/api/saved/route.ts",
+   "site": 1,
+   "english": [
+    "Invalid meal."
+   ],
+   "method": "POST"
+  },
+  {
+   "file": "src/app/api/saved/route.ts",
+   "site": 3,
+   "english": [
+    "The meal could not be saved."
+   ],
+   "method": "POST"
+  },
+  {
+   "file": "src/app/api/saved/[id]/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/saved/[id]/route.ts",
+   "site": 1,
+   "english": [
+    "Saved meal not found."
+   ]
+  },
+  {
+   "file": "src/app/api/saved/[id]/route.ts",
+   "site": 3,
+   "english": [
+    "The name could not be saved."
+   ]
+  },
+  {
+   "file": "src/app/api/saved/[id]/route.ts",
+   "site": 4,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/saved/[id]/route.ts",
+   "site": 5,
+   "english": [
+    "Saved meal not found."
+   ]
+  },
+  {
+   "file": "src/app/api/saved/[id]/route.ts",
+   "site": 6,
+   "english": [
+    "The meal could not be unsaved."
+   ]
+  },
+  {
+   "file": "src/app/api/saved/[id]/log/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/saved/[id]/log/route.ts",
+   "site": 1,
+   "english": [
+    "Meal not found."
+   ]
+  },
+  {
+   "file": "src/app/api/saved/[id]/log/route.ts",
+   "site": 2,
+   "english": [
+    "A valid time zone is required to save this meal."
+   ]
+  },
+  {
+   "file": "src/app/api/saved/[id]/log/route.ts",
+   "site": 4,
+   "english": [
+    "The meal could not be logged."
+   ]
+  },
+  {
+   "file": "src/app/api/saved/[id]/log/route.ts",
+   "site": 5,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/saved/[id]/log/route.ts",
+   "site": 6,
+   "english": [
+    "Meal not found."
+   ]
+  },
+  {
+   "file": "src/app/api/saved/[id]/log/route.ts",
+   "site": 8,
+   "english": [
+    "The pending copy could not be removed."
+   ]
+  },
+  {
+   "file": "src/app/api/push/subscribe/route.ts",
+   "site": 0,
+   "english": [
+    "Invalid origin."
+   ]
+  },
+  {
+   "file": "src/app/api/push/subscribe/route.ts",
+   "site": 1,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/push/subscribe/route.ts",
+   "site": 2,
+   "english": [
+    "Invalid subscription."
+   ]
+  },
+  {
+   "file": "src/app/api/push/subscribe/route.ts",
+   "site": 3,
+   "english": [
+    "Invalid subscription."
+   ]
+  },
+  {
+   "file": "src/app/api/push/subscribe/route.ts",
+   "site": 4,
+   "english": [
+    "Subscription could not be saved."
+   ]
+  },
+  {
+   "file": "src/app/api/push/subscribe/route.ts",
+   "site": 6,
+   "english": [
+    "Invalid origin."
+   ]
+  },
+  {
+   "file": "src/app/api/push/subscribe/route.ts",
+   "site": 7,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/push/subscribe/route.ts",
+   "site": 8,
+   "english": [
+    "Invalid endpoint."
+   ]
+  },
+  {
+   "file": "src/app/api/push/subscribe/route.ts",
+   "site": 9,
+   "english": [
+    "Invalid endpoint."
+   ]
+  },
+  {
+   "file": "src/app/api/push/subscribe/route.ts",
+   "site": 10,
+   "english": [
+    "Device could not be detached."
+   ]
+  },
+  {
+   "file": "src/app/api/profile/identify-provider/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/profile/identify-provider/route.ts",
+   "site": 1,
+   "english": [
+    "Open identify is not available."
+   ]
+  },
+  {
+   "file": "src/app/api/profile/identify-provider/route.ts",
+   "site": 2,
+   "english": [
+    "Choose an identify provider."
+   ]
+  },
+  {
+   "file": "src/app/api/profile/identify-provider/route.ts",
+   "site": 3,
+   "english": [
+    "The setting could not be saved."
+   ]
+  },
+  {
+   "file": "src/app/api/label/read/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/label/read/route.ts",
+   "site": 1,
+   "english": [
+    "Choose an uploaded photo."
+   ]
+  },
+  {
+   "file": "src/app/api/label/read/route.ts",
+   "site": 2,
+   "english": [
+    "The photo could not be opened."
+   ]
+  },
+  {
+   "file": "src/app/api/label/read/route.ts",
+   "site": 4,
+   "english": [
+    "The nutrition label could not be read. Try again."
+   ]
+  },
+  {
+   "file": "src/app/api/intake/tile-counts/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/intake/tile-counts/route.ts",
+   "site": 1,
+   "english": [
+    "Drink history could not be read."
+   ]
+  },
+  {
+   "file": "src/app/api/profile/avatar/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/profile/avatar/route.ts",
+   "site": 1,
+   "english": [
+    "Choose a photo."
+   ]
+  },
+  {
+   "file": "src/app/api/profile/avatar/route.ts",
+   "site": 2,
+   "english": [
+    "That photo could not be read."
+   ]
+  },
+  {
+   "file": "src/app/api/profile/avatar/route.ts",
+   "site": 3,
+   "english": [
+    "The photo could not be saved."
+   ]
+  },
+  {
+   "file": "src/app/api/profile/avatar/route.ts",
+   "site": 5,
+   "english": [
+    "The photo could not be saved."
+   ]
+  },
+  {
+   "file": "src/app/api/profile/avatar/route.ts",
+   "site": 7,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/profile/avatar/route.ts",
+   "site": 11,
+   "english": [
+    "The photo could not be removed."
+   ]
+  },
+  {
+   "file": "src/app/api/intake/post/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/intake/post/route.ts",
+   "site": 1,
+   "english": [
+    "Invalid posts."
+   ]
+  },
+  {
+   "file": "src/app/api/intake/post/route.ts",
+   "site": 3,
+   "english": [
+    "Invalid post."
+   ]
+  },
+  {
+   "file": "src/app/api/intake/post/route.ts",
+   "site": 6,
+   "english": [
+    "Drinks could not be read."
+   ]
+  },
+  {
+   "file": "src/app/api/intake/post/route.ts",
+   "site": 7,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/intake/post/route.ts",
+   "site": 8,
+   "english": [
+    "This drink belongs to another sign-in."
+   ]
+  },
+  {
+   "file": "src/app/api/intake/post/route.ts",
+   "site": 9,
+   "english": [
+    "Invalid drink operation."
+   ]
+  },
+  {
+   "file": "src/app/api/intake/post/route.ts",
+   "site": 10,
+   "english": [
+    "Choose a drink tile or a whole amount from 1 to 5000 ml (coffee up to 1000 mg caffeine)."
+   ]
+  },
+  {
+   "file": "src/app/api/intake/post/route.ts",
+   "site": 11,
+   "english": [
+    "A valid time zone is required to save this meal."
+   ]
+  },
+  {
+   "file": "src/app/api/intake/post/route.ts",
+   "site": 12,
+   "english": [
+    "Choose a valid time eaten."
+   ]
+  },
+  {
+   "file": "src/app/api/intake/post/route.ts",
+   "site": 14,
+   "english": [
+    "A valid time zone is required to save this meal.",
+    "Something went wrong. Try again."
+   ]
+  },
+  {
+   "file": "src/app/api/intake/post/route.ts",
+   "site": 17,
+   "english": [
+    "The drink could not be saved. Your selection is kept."
+   ]
+  },
+  {
+   "file": "src/app/api/intake/post/route.ts",
+   "site": 18,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/intake/post/route.ts",
+   "site": 19,
+   "english": [
+    "This drink belongs to another sign-in."
+   ]
+  },
+  {
+   "file": "src/app/api/intake/post/route.ts",
+   "site": 20,
+   "english": [
+    "Invalid drink operation."
+   ]
+  },
+  {
+   "file": "src/app/api/intake/post/route.ts",
+   "site": 21,
+   "english": [
+    "The pending drink could not be removed. Your selection is kept."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/route.ts",
+   "site": 1,
+   "english": [
+    "Invalid caption."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/route.ts",
+   "site": 2,
+   "english": [
+    "Invalid save choice."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/route.ts",
+   "site": 3,
+   "english": [
+    "Something went wrong. Try again."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/route.ts",
+   "site": 4,
+   "english": [
+    "A valid time zone is required to save this meal."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/route.ts",
+   "site": 5,
+   "english": [
+    "The selected photo is not ready. Your draft was kept."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/route.ts",
+   "site": 6,
+   "english": [
+    "Only photos after the first can be marked as leftovers."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/route.ts",
+   "site": 7,
+   "english": [
+    "Invalid draft."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/route.ts",
+   "site": 8,
+   "english": [
+    "Invalid time eaten."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/route.ts",
+   "site": 9,
+   "english": [
+    "Invalid location."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/route.ts",
+   "site": 13,
+   "english": [
+    "The post could not be completed. Your draft was kept; try again."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/route.ts",
+   "site": 15,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/route.ts",
+   "site": 16,
+   "english": [
+    "Invalid draft."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/route.ts",
+   "site": 18,
+   "english": [
+    "The upload draft expired. Your photos were kept; try again.",
+    "The photo upload could not be completed. Your draft was kept; try again."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 1,
+   "english": [
+    "Nutrition is resolved by the server."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 2,
+   "english": [
+    "This selection belongs to another sign-in."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 3,
+   "english": [
+    "Invalid food operation."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 4,
+   "english": [
+    "A valid time zone is required to save this meal."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 5,
+   "english": [
+    "The food operation could not be confirmed. Retry your kept selection."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 6,
+   "english": [
+    "Food operation not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 7,
+   "english": [
+    "This pending food post was removed."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 8,
+   "english": [
+    "This selection changed. Start a new food post."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 9,
+   "english": [
+    "The saved food could not be confirmed. Retry your kept selection."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 10,
+   "english": [
+    "This food post was removed."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 11,
+   "english": [
+    "A valid time zone is required to save this meal.",
+    "Something went wrong. Try again."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 13,
+   "english": [
+    "Choose a valid label and servings."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 14,
+   "english": [
+    "Label reading not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 15,
+   "english": [
+    "Use the photo from this label reading."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 16,
+   "english": [
+    "Invalid time or barcode."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 17,
+   "english": [
+    "The label post could not be saved."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 19,
+   "english": [
+    "A readable serving and nutrition panel are required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 20,
+   "english": [
+    "Choose a valid barcode and amount."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 21,
+   "english": [
+    "Invalid time eaten."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 22,
+   "english": [
+    "Invalid pack photo."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 23,
+   "english": [
+    "Not in the database"
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 24,
+   "english": [
+    "Choose an amount in the product's own unit."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 25,
+   "english": [
+    "The pack photo or portion could not be saved.",
+    "The meal could not be saved."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 27,
+   "english": [
+    "Barcode lookup is temporarily unavailable."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 28,
+   "english": [
+    "Choose a food from the search results."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 29,
+   "english": [
+    "Invalid time eaten."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 30,
+   "english": [
+    "That food is no longer in the results. Search again."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 31,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 32,
+   "english": [
+    "That food could not be logged.",
+    "The meal could not be saved."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 34,
+   "english": [
+    "Food search is temporarily unavailable."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 35,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 36,
+   "english": [
+    "This selection belongs to another sign-in."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 37,
+   "english": [
+    "Invalid food operation."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/food/route.ts",
+   "site": 38,
+   "english": [
+    "The pending food could not be removed. Your selection is kept."
+   ]
+  },
+  {
+   "file": "src/app/api/feed/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/feed/route.ts",
+   "site": 1,
+   "english": [
+    "Invalid cursor."
+   ]
+  },
+  {
+   "file": "src/app/api/feed/route.ts",
+   "site": 2,
+   "english": [
+    "Invalid page size."
+   ]
+  },
+  {
+   "file": "src/app/api/feed/route.ts",
+   "site": 3,
+   "english": [
+    "Invalid meal IDs."
+   ]
+  },
+  {
+   "file": "src/app/api/feed/route.ts",
+   "site": 5,
+   "english": [
+    "Invalid known dates."
+   ]
+  },
+  {
+   "file": "src/app/api/feed/route.ts",
+   "site": 7,
+   "english": [
+    "The feed could not be loaded."
+   ]
+  },
+  {
+   "file": "src/app/api/fdc/search/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/fdc/search/route.ts",
+   "site": 1,
+   "english": [
+    "Enter a food name up to 160 characters."
+   ]
+  },
+  {
+   "file": "src/app/api/fdc/search/route.ts",
+   "site": 3,
+   "english": [
+    "Food search is temporarily unavailable."
+   ]
+  },
+  {
+   "file": "src/app/api/fdc/barcode/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/fdc/barcode/route.ts",
+   "site": 1,
+   "english": [
+    "That is not a valid product barcode."
+   ]
+  },
+  {
+   "file": "src/app/api/fdc/barcode/route.ts",
+   "site": 2,
+   "english": [
+    "No nutrition was found for that barcode."
+   ]
+  },
+  {
+   "file": "src/app/api/fdc/barcode/route.ts",
+   "site": 4,
+   "english": [
+    "Barcode lookup is temporarily unavailable."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/route.ts",
+   "site": 2,
+   "english": [
+    "Post could not be deleted."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/servings/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/servings/route.ts",
+   "site": 1,
+   "english": [
+    "Post not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/servings/route.ts",
+   "site": 2,
+   "english": [
+    "Servings must be between 0.1 and 50."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/servings/route.ts",
+   "site": 3,
+   "english": [
+    "Wait for the initial meal analysis before changing servings.",
+    "Post not found.",
+    "Servings must be between 0.1 and 50.",
+    "Servings could not be changed."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/retry/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/retry/route.ts",
+   "site": 1,
+   "english": [
+    "Could not retry."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/retry/route.ts",
+   "site": 2,
+   "english": [
+    "Failed post not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/retry/route.ts",
+   "site": 3,
+   "english": [
+    "Could not identify failed work."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/retry/route.ts",
+   "site": 4,
+   "english": [
+    "The failed work could not be identified."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/retry/route.ts",
+   "site": 5,
+   "english": [
+    "Failed post not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/retry/route.ts",
+   "site": 6,
+   "english": [
+    "Could not queue retry."
+   ]
+  },
+  {
+   "file": "src/app/api/days/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/days/route.ts",
+   "site": 2,
+   "english": [
+    "Invalid day."
+   ]
+  },
+  {
+   "file": "src/app/api/days/route.ts",
+   "site": 4,
+   "english": [
+    "Invalid month."
+   ]
+  },
+  {
+   "file": "src/app/api/days/route.ts",
+   "site": 7,
+   "english": [
+    "Days could not be loaded."
+   ]
+  },
+  {
+   "file": "src/app/api/barcode/[gtin]/correction/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/barcode/[gtin]/correction/route.ts",
+   "site": 1,
+   "english": [
+    "Invalid barcode."
+   ]
+  },
+  {
+   "file": "src/app/api/barcode/[gtin]/correction/route.ts",
+   "site": 2,
+   "english": [
+    "The correction could not be saved."
+   ]
+  },
+  {
+   "file": "src/app/api/barcode/[gtin]/correction/route.ts",
+   "site": 4,
+   "english": [
+    "Invalid product."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/eaten-at/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/eaten-at/route.ts",
+   "site": 1,
+   "english": [
+    "Meal not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/eaten-at/route.ts",
+   "site": 2,
+   "english": [
+    "Choose a time that is not in the future."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/eaten-at/route.ts",
+   "site": 3,
+   "english": [
+    "Meal not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/eaten-at/route.ts",
+   "site": 4,
+   "english": [
+    "Choose a time that is not in the future."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/eaten-at/route.ts",
+   "site": 5,
+   "english": [
+    "The time could not be saved."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/eaten-at/route.ts",
+   "site": 6,
+   "english": [
+    "Meal not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/restore/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/restore/route.ts",
+   "site": 2,
+   "english": [
+    "Post could not be restored."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/caption/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/caption/route.ts",
+   "site": 1,
+   "english": [
+    "Meal not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/caption/route.ts",
+   "site": 2,
+   "english": [
+    "Invalid caption."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/discard/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/discard/route.ts",
+   "site": 4,
+   "english": [
+    "Meal could not be discarded."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/discard/route.ts",
+   "site": 5,
+   "english": [
+    "Meal changed before it could be discarded."
+   ]
+  },
+  {
+   "file": "src/app/api/media/sign-upload/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/media/sign-upload/route.ts",
+   "site": 1,
+   "english": [
+    "This photo upload could not be prepared. Try again."
+   ]
+  },
+  {
+   "file": "src/app/api/media/sign-upload/route.ts",
+   "site": 3,
+   "english": [
+    "Signing upload URLs failed."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/question/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/question/route.ts",
+   "site": 1,
+   "english": [
+    "Meal not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/question/route.ts",
+   "site": 2,
+   "english": [
+    "Question could not be dismissed."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/question/route.ts",
+   "site": 3,
+   "english": [
+    "Meal not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/question/route.ts",
+   "site": 4,
+   "english": [
+    "Question could not be dismissed."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/media/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/media/route.ts",
+   "site": 1,
+   "english": [
+    "Post not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/media/route.ts",
+   "site": 2,
+   "english": [
+    "The meal could not be read."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/media/route.ts",
+   "site": 4,
+   "english": [
+    "Choose a valid uploaded photo."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/media/route.ts",
+   "site": 7,
+   "english": [
+    "The photo could not be attached."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/media/route.ts",
+   "site": 8,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/media/route.ts",
+   "site": 10,
+   "english": [
+    "The photo could not be read."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/media/route.ts",
+   "site": 15,
+   "english": [
+    "The photo could not be removed."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/media/route.ts",
+   "site": 18,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/media/route.ts",
+   "site": 20,
+   "english": [
+    "Choose a leftovers photo to unmark."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/media/route.ts",
+   "site": 21,
+   "english": [
+    "The photo could not be read."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/media/route.ts",
+   "site": 23,
+   "english": [
+    "Wait for this meal to be ready.",
+    "The photo could not be unmarked."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/comments/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in to comment."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/comments/route.ts",
+   "site": 1,
+   "english": [
+    "Meal not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/comments/route.ts",
+   "site": 2,
+   "english": [
+    "Meal could not be loaded."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/comments/route.ts",
+   "site": 3,
+   "english": [
+    "Meal not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/comments/route.ts",
+   "site": 4,
+   "english": [
+    "Enter a comment up to 4000 characters."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/comments/route.ts",
+   "site": 5,
+   "english": [
+    "Enter a comment up to 4000 characters."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/comments/route.ts",
+   "site": 6,
+   "english": [
+    "Comment could not be saved."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/log-again/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/log-again/route.ts",
+   "site": 1,
+   "english": [
+    "Meal not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/log-again/route.ts",
+   "site": 2,
+   "english": [
+    "A valid time zone is required to save this meal."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/log-again/route.ts",
+   "site": 4,
+   "english": [
+    "The meal could not be logged."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/log-again/route.ts",
+   "site": 5,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/log-again/route.ts",
+   "site": 6,
+   "english": [
+    "Meal not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/log-again/route.ts",
+   "site": 8,
+   "english": [
+    "The pending copy could not be removed."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/log-again/route.ts",
+   "site": 9,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/log-again/route.ts",
+   "site": 10,
+   "english": [
+    "Meal not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/log-again/route.ts",
+   "site": 11,
+   "english": [
+    "Meal not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/log-again/route.ts",
+   "site": 12,
+   "english": [
+    "The meal could not be loaded."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/items/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/items/route.ts",
+   "site": 1,
+   "english": [
+    "Post not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/items/route.ts",
+   "site": 2,
+   "english": [
+    "Meal could not be loaded."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/items/route.ts",
+   "site": 3,
+   "english": [
+    "Post not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/items/route.ts",
+   "site": 4,
+   "english": [
+    "Invalid barcode."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/items/route.ts",
+   "site": 5,
+   "english": [
+    "Product not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/items/route.ts",
+   "site": 6,
+   "english": [
+    "Product not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/items/route.ts",
+   "site": 7,
+   "english": [
+    "The corrected unit must match this post's portion."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/items/route.ts",
+   "site": 8,
+   "english": [
+    "The product could not be corrected."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/items/route.ts",
+   "site": 10,
+   "english": [
+    "Invalid edit."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/items/route.ts",
+   "site": 11,
+   "english": [
+    "No weight is known for that unit with this food. Enter grams or ounces."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/comments/[commentId]/revert/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in required."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/comments/[commentId]/revert/route.ts",
+   "site": 2,
+   "english": [
+    "The correction could not be read."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/comments/[commentId]/revert/route.ts",
+   "site": 4,
+   "english": [
+    "The correction could not be removed."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/feedback/route.ts",
+   "site": 0,
+   "english": [
+    "Sign in to save feedback."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/feedback/route.ts",
+   "site": 1,
+   "english": [
+    "Meal not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/feedback/route.ts",
+   "site": 2,
+   "english": [
+    "Meal could not be loaded."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/feedback/route.ts",
+   "site": 3,
+   "english": [
+    "Meal not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/feedback/route.ts",
+   "site": 4,
+   "english": [
+    "Choose up or down."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/feedback/route.ts",
+   "site": 5,
+   "english": [
+    "Choose an analysis revision."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/feedback/route.ts",
+   "site": 6,
+   "english": [
+    "Analysis could not be loaded."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/feedback/route.ts",
+   "site": 7,
+   "english": [
+    "Analysis revision not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/feedback/route.ts",
+   "site": 8,
+   "english": [
+    "Meal not found."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/feedback/route.ts",
+   "site": 9,
+   "english": [
+    "Choose an analysis revision."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/feedback/route.ts",
+   "site": 10,
+   "english": [
+    "Feedback could not be saved."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/feedback/route.ts",
+   "site": 11,
+   "english": [
+    "Feedback could not be saved."
+   ]
+  },
+  {
+   "file": "src/lib/limits/user-cap.ts",
+   "site": 3,
+   "english": [
+    "You have made a lot of requests this hour. Try again later."
+   ]
+  },
+  {
+   "file": "src/app/api/profile/avatar/route.ts",
+   "site": 4,
+   "english": [
+    "The photo could not be saved."
+   ]
+  },
+  {
+   "file": "src/app/api/profile/avatar/route.ts",
+   "site": 8,
+   "english": [
+    "The photo could not be removed."
+   ]
+  },
+  {
+   "file": "src/app/api/map/mine/route.ts",
+   "site": 0,
+   "english": [
+    "Something went wrong. Try again."
+   ]
+  },
+  {
+   "file": "src/app/api/map/areas/route.ts",
+   "site": 0,
+   "english": [
+    "Something went wrong. Try again."
+   ]
+  },
+  {
+   "file": "src/app/api/posts/[id]/map/route.ts",
+   "site": 0,
+   "english": [
+    "Something went wrong. Try again."
+   ]
   }
+ ],
+ "packetBUpdate": {
+  "base": "c7c0ac1598220e9da898db82ecb02424806a4d4f",
+  "files": [
+   "src/app/api/media/sign-upload/route.ts",
+   "src/app/api/posts/food/route.ts"
+  ],
+  "reason": "Removed old publication/signing sites; current literal response English and new site indices read from source."
+ },
+ "packetCUpdate": {
+  "base": "9671fe3efb60044ff1a52affb481392d53ddf10a",
+  "files": [
+   "src/app/api/media/sign-upload/route.ts",
+   "src/app/api/posts/food/route.ts",
+   "src/app/api/intake/post/route.ts",
+   "src/app/api/posts/route.ts",
+   "src/app/api/posts/[id]/log-again/route.ts",
+   "src/app/api/saved/[id]/log/route.ts"
+  ],
+  "reason": "Required capture-zone refusal and approved staged-refusal copy; response English/site indices read from source."
+ },
+ "collectionPaginationUpdate": {
+  "base": "aff41906d185950cac89ad5d8a8f1b6e406a8556",
+  "reason": "Four new collection error sites are admitted explicitly. Saved legacy sites use method-local addresses after insertion of GET validation; their English is unchanged.",
+  "sites": [
+   {
+    "file": "src/app/api/profile/posts/route.ts",
+    "method": "GET",
+    "site": 0,
+    "status": 400,
+    "code": "error_0795a0b4a0a6",
+    "english": [
+     "The meal could not be saved."
+    ]
+   },
+   {
+    "file": "src/app/api/profile/posts/route.ts",
+    "method": "GET",
+    "site": 1,
+    "status": 401,
+    "code": "route_ac6a88b19530",
+    "english": [
+     "Sign in required."
+    ]
+   },
+   {
+    "file": "src/app/api/profile/posts/route.ts",
+    "method": "GET",
+    "site": 3,
+    "status": 503,
+    "code": "error_0795a0b4a0a6",
+    "english": [
+     "The meal could not be saved."
+    ]
+   },
+   {
+    "file": "src/app/api/saved/route.ts",
+    "method": "GET",
+    "site": 0,
+    "status": 400,
+    "code": "error_0795a0b4a0a6",
+    "english": [
+     "The meal could not be saved."
+    ]
+   }
+  ]
+ },
+ "atomicZoneApproval": {
+  "revision": "901af5449b78e555b2e7fbeee3dd754423080e1b",
+  "authority": "PM 2026-11-25 18:12Z; approved atomic-zone contract",
+  "files": [
+   "src/app/api/posts/food/route.ts",
+   "src/app/api/intake/post/route.ts"
+  ]
+ },
+ "avatarDualUpdate": {
+  "reason": "Two new dual-mode atomic avatar RPC refusals; original off-mode routes/English retained.",
+  "sites": [
+   {
+    "file": "src/app/api/profile/avatar/route.ts",
+    "method": "POST",
+    "site": 4,
+    "code": "route_b01b8dcc9403",
+    "status": 503,
+    "english": [
+     "The photo could not be saved."
+    ]
+   },
+   {
+    "file": "src/app/api/profile/avatar/route.ts",
+    "method": "DELETE",
+    "site": 1,
+    "code": "route_0c82f1c92275",
+    "status": 503,
+    "english": [
+     "The photo could not be removed."
+    ]
+   }
+  ]
+ }
 }

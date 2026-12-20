@@ -1,11 +1,11 @@
 import type {PhotoCredit} from './examples';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {toFeedItems,type CardNutritionItem} from '@/lib/posts/feed';
-import {parseFeedCursor} from '@/lib/posts/feed-cursor';
 import {storedDisplayName} from './display-name';
 import type {MealVisibility} from './visibility';
 import {withMealEngagement,type MealEngagement} from './engagement';
 import {groupSocialCards} from './groups';
+import {collectGroupedCards, groupedPageNext, type RawPageRow} from './paging';
 const socialPageSize = 20;
 
 export interface SharedCard extends Partial<MealEngagement> {
@@ -22,10 +22,53 @@ export interface SharedCard extends Partial<MealEngagement> {
  /** #1810: this card stands for a group of photos taken as one meal. */
  group?:{id:string;postIds:string[]};
 }
+export interface SocialCardPage {cards:SharedCard[];next:string|null}
+
+function socialBatch(db:SupabaseClient,authorHandle?:string){
+ return async(cursor:RawPageRow|null,limit:number):Promise<SharedCard[]>=>{
+  const {data,error}=await db.rpc('read_social_cards',{
+   p_post_id:null,p_before_eaten:cursor?.eaten_at??null,p_before_id:cursor?.id??null,p_limit:limit,
+   ...(authorHandle?{p_author_handle:authorHandle}:{}),
+  });
+  if(error)throw new Error('Shared meals could not be read.');
+  return socialCards(data);
+ };
+}
+
+function profileBatch(db:SupabaseClient,authorHandle:string){
+ return async(cursor:RawPageRow|null,limit:number):Promise<SharedCard[]>=>{
+  const {data,error}=await db.rpc('read_profile_cards',{
+   p_author_handle:authorHandle,p_before_eaten:cursor?.eaten_at??null,
+   p_before_id:cursor?.id??null,p_limit:limit,
+  });
+  if(error)throw new Error('Shared meals could not be read.');
+  return socialCards(data);
+ };
+}
+
+/** One page of a friends list plus its cursor; the cursor survives the pass cap. */
+export async function readSocialCardPage(db:SupabaseClient,options:{before?:string;limit?:number;authorHandle?:string}={}):Promise<SocialCardPage>{
+ const limit=Math.max(1,Math.min(socialPageSize,Math.trunc(options.limit??socialPageSize)||socialPageSize));
+ const result=await collectGroupedCards({
+  before:options.before,target:limit+1,batchSize:limit+1,
+  readBatch:socialBatch(db,options.authorHandle),group:raw=>groupSocialCards(db,raw),
+ });
+ return {cards:await enrichSocialPage(db,result.cards.slice(0,limit)),next:groupedPageNext(result,limit)};
+}
+
+/** One page of a person's shared meals plus its cursor; the cursor survives the pass cap. */
+export async function readProfileCardPage(db:SupabaseClient,authorHandle:string,before?:string):Promise<SocialCardPage>{
+ const limit=socialPageSize;
+ const result=await collectGroupedCards({
+  before,target:limit+1,batchSize:limit+1,
+  readBatch:profileBatch(db,authorHandle),group:raw=>groupSocialCards(db,raw),
+ });
+ return {cards:await enrichSocialPage(db,result.cards.slice(0,limit)),next:groupedPageNext(result,limit)};
+}
+
 /** The list and detail share one DB projection. No owner-only table is read. */
 export async function readSocialCards(db:SupabaseClient,options:{postId?:string;before?:string;limit?:number;authorHandle?:string}={}):Promise<SharedCard[]>{
  const limit=options.limit??socialPageSize;
- let cursor=options.before?parseFeedCursor(options.before):null;
  if(options.postId){
   // A single-photo share link (postId) always shows only its own photo.
   const {data,error}=await db.rpc('read_social_cards',{p_post_id:options.postId,p_before_eaten:null,p_before_id:null,p_limit:limit,...(options.authorHandle?{p_author_handle:options.authorHandle}:{})});
@@ -33,39 +76,20 @@ export async function readSocialCards(db:SupabaseClient,options:{postId?:string;
   return enrichSocialPage(db,socialCards(data));
  }
  // A group shows once, so keep reading raw batches until enough cards are found.
- const collected:SharedCard[]=[];
- for(let pass=0;pass<20&&collected.length<limit;pass++){
-  const {data,error}=await db.rpc('read_social_cards',{
-   p_post_id:null,p_before_eaten:cursor?.eaten_at??null,p_before_id:cursor?.id??null,p_limit:limit,
-   ...(options.authorHandle?{p_author_handle:options.authorHandle}:{}),
-  });
-  if(error)throw new Error('Shared meals could not be read.');
-  const raw=socialCards(data);
-  if(!raw.length)break;
-  for(const card of await groupSocialCards(db,raw))if(!collected.some(existing=>existing.id===card.id))collected.push(card);
-  if(raw.length<limit)break;
-  const lastRaw=raw[raw.length-1]!;cursor={eaten_at:lastRaw.eaten_at,id:lastRaw.id};
- }
- return enrichSocialPage(db,collected.slice(0,limit));
+ const result=await collectGroupedCards({
+  before:options.before,target:limit,batchSize:limit,
+  readBatch:socialBatch(db,options.authorHandle),group:raw=>groupSocialCards(db,raw),
+ });
+ return enrichSocialPage(db,result.cards.slice(0,limit));
 }
 
 export async function readProfileCards(db:SupabaseClient,authorHandle:string,before?:string):Promise<SharedCard[]>{
  const limit=socialPageSize+1;
- let cursor=before?parseFeedCursor(before):null;
- const collected:SharedCard[]=[];
- for(let pass=0;pass<20&&collected.length<limit;pass++){
-  const {data,error}=await db.rpc('read_profile_cards',{
-   p_author_handle:authorHandle,p_before_eaten:cursor?.eaten_at??null,
-   p_before_id:cursor?.id??null,p_limit:limit,
-  });
-  if(error)throw new Error('Shared meals could not be read.');
-  const raw=socialCards(data);
-  if(!raw.length)break;
-  for(const card of await groupSocialCards(db,raw))if(!collected.some(existing=>existing.id===card.id))collected.push(card);
-  if(raw.length<limit)break;
-  const lastRaw=raw[raw.length-1]!;cursor={eaten_at:lastRaw.eaten_at,id:lastRaw.id};
- }
- return enrichSocialPage(db,collected.slice(0,limit));
+ const result=await collectGroupedCards({
+  before,target:limit,batchSize:limit,
+  readBatch:profileBatch(db,authorHandle),group:raw=>groupSocialCards(db,raw),
+ });
+ return enrichSocialPage(db,result.cards.slice(0,limit));
 }
 
 async function enrichSocialPage(db:SupabaseClient,cards:SharedCard[]):Promise<SharedCard[]>{

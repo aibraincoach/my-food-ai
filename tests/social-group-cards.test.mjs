@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {groupSocialCards} from '../src/lib/social/groups.ts';
-import {readSocialCards} from '../src/lib/social/read.ts';
+import {readProfileCardPage,readSocialCardPage,readSocialCards} from '../src/lib/social/read.ts';
 const P1='11111111-1111-4111-8111-111111111111',P2='22222222-2222-4222-8222-222222222222',P3='33333333-3333-4333-8333-333333333333',S1='44444444-4444-4444-8444-444444444444';
 const card=(id,caption,photo)=>({id,example:false,handle:'h',avatar_url:null,eaten_at:'2026-11-22T10:00:00Z',caption,visibility:'everyone',photos:[{url:photo,width:null,height:null,not_eaten:false}],items:[]});
 function fakeDb({links=[],members={}}={}){
@@ -48,4 +48,38 @@ test('social list pagination reads past raw pages made only of group members and
  const rows=await readSocialCards(db,{limit:2});
  assert.deepEqual(rows.map(c=>c.id),[P1,P4],'older meals after a member-only page are not dropped');
  assert.equal(calls[0].p_limit,2);assert.equal(calls.filter(c=>c.p_before_id).length,1,'the second batch continues from the last raw member');
+});
+
+test('social and profile pages return the last raw row cursor when the 20-pass cap stops them early',async()=>{
+ // 22 full batches of 21 rows: after the first batch only non-representative group
+ // members remain, so the 20-pass cap stops the page with 2 cards and rows left over.
+ // The cursor must continue from the last raw row scanned instead of ending the list.
+ const ids=Array.from({length:462},(_,i)=>String(i).padStart(8,'0')+'-0000-4000-8000-000000000000');
+ const rows=ids.map((id,i)=>({...card(id,'','u'+i),eaten_at:new Date(Date.UTC(2026,10,22,12,0,0)-i*60000).toISOString()}));
+ const links=[];
+ for(let i=2;i<ids.length;i++)links.push({group_id:'g'+i,post_id:ids[1],position:0},{group_id:'g'+i,post_id:ids[i],position:1});
+ for(const [name,read] of [
+  ['social',db=>readSocialCardPage(db)],
+  ['profile',db=>readProfileCardPage(db,'h')],
+ ]){
+  const calls=[];
+  const db={rpc:async(rpcName,args)=>{
+   if(rpcName==='public_meal_group_links'){const groups=new Set(links.filter(l=>args.p_post_ids.includes(l.post_id)).map(l=>l.group_id));return{data:links.filter(l=>groups.has(l.group_id)),error:null};}
+   if(rpcName==='read_meal_engagement')return{data:[],error:null};
+   if(rpcName==='read_social_cards'||rpcName==='read_profile_cards'){
+    calls.push(args);
+    if(args.p_post_id){const found=rows.find(r=>r.id===args.p_post_id);return{data:found?[{...found}]:[],error:null};}
+    const start=args.p_before_id?ids.indexOf(args.p_before_id)+1:0;
+    return{data:rows.slice(start,start+args.p_limit).map(r=>({...r})),error:null};
+   }
+   throw Error('unexpected '+rpcName);
+  }};
+  const page=await read(db);
+  assert.equal(calls.filter(c=>!c.p_post_id).length,20,name+' stops at the 20-pass cap');
+  assert.deepEqual(page.cards.map(c=>c.id),[ids[0],ids[1]],name+' keeps the cards found before the cap');
+  assert.ok(page.next,name+' capped page must not return a null cursor');
+  const cursor=JSON.parse(Buffer.from(page.next,'base64url').toString());
+  assert.equal(cursor.id,ids[20*21-1],name+' cursor is the last raw row scanned');
+  assert.equal(cursor.eaten_at,rows[20*21-1].eaten_at,name+' cursor keeps the raw timestamp');
+ }
 });

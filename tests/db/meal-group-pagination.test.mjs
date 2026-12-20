@@ -69,3 +69,44 @@ test('feed and profile grid walk every page past the raw-batch pass cap with no 
  assert.equal(new Set(gridSeen).size,gridSeen.length,'profile grid returned a duplicate meal');
  assert.deepEqual(new Set(gridSeen),new Set(expected),'profile grid lost a meal while walking pages');
 });
+
+test('social and profile card pages walk past the raw-batch pass cap with no meal lost',async()=>{
+ const {readSocialCardPage,readProfileCardPage}=await import('../../src/lib/social/read.ts');
+ const author=randomUUID(),viewer=randomUUID(),authorHandle='page_a_'+author.slice(0,8);
+ const groups=21,size=24,ids=[],rows=[];const now=Date.now();let minute=0;
+ for(let g=0;g<groups;g++){
+  const gid=randomUUID();ids.push(gid);
+  for(let p=0;p<size;p++){
+   const pid=randomUUID();minute++;
+   rows.push({pid,gid,position:size-1-p,at:new Date(now-minute*60_000).toISOString()});
+  }
+ }
+ const sql=`insert into auth.users(id) values('${author}'),('${viewer}');
+ insert into public.profiles(id,handle) values('${author}','${authorHandle}'),('${viewer}','page_v_${viewer.slice(0,8)}');
+ insert into public.follows(follower_id,followee_id,status,accepted_at) values('${viewer}','${author}','accepted',now());
+ insert into public.posts(id,user_id,caption,eaten_at,status,visibility,created_at) values
+ ${rows.map(r=>`('${r.pid}','${author}','Meal ${r.pid.slice(0,6)}','${r.at}','ready','everyone','${r.at}')`).join(',\n')};
+ ${ids.map(id=>`insert into public.meal_groups(id,user_id) values('${id}','${author}');`).join('\n')}
+ insert into public.meal_group_posts(group_id,post_id,user_id,position) values
+ ${rows.map(r=>`('${r.gid}','${r.pid}','${author}',${r.position})`).join(',\n')};`;
+ const r=spawnSync('psql',['-XqAt','--dbname',process.env.SUPABASE_DB_URL,'-v','ON_ERROR_STOP=1'],{input:sql,encoding:'utf8',timeout:60000});
+ assert.equal(r.status,0,r.stderr);
+ const b=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
+ const nowSec=Math.floor(Date.now()/1000);
+ const unsigned=b({alg:'HS256',typ:'JWT'})+'.'+b({role:'authenticated',iss:'supabase',iat:nowSec,exp:nowSec+3600,sub:viewer});
+ const token=unsigned+'.'+createHmac('sha256',process.env.TEST_JWT_SECRET).update(unsigned).digest('base64url');
+ const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{global:{headers:{Authorization:'Bearer '+token}},auth:{persistSession:false,autoRefreshToken:false}});
+ const expected=new Set(rows.filter(r=>r.position===0).map(r=>r.pid));
+ for(const [name,read] of [['social',cursor=>readSocialCardPage(db,{before:cursor})],['profile',cursor=>readProfileCardPage(db,authorHandle,cursor)]]){
+  const seen=[];let cursor=undefined,pages=0,firstNext=null;
+  for(;;){
+   const page=await read(cursor);
+   if(pages===0)firstNext=page.next;
+   seen.push(...page.cards.map(c=>c.id));pages++;
+   cursor=page.next??undefined;if(!cursor)break;assert.ok(pages<10,name+' pagination did not terminate');
+  }
+  assert.ok(firstNext,name+' first page capped with more rows must return a cursor');
+  assert.equal(new Set(seen).size,seen.length,name+' returned a duplicate meal');
+  assert.deepEqual(new Set(seen),expected,name+' lost a meal while walking pages');
+ }
+});
