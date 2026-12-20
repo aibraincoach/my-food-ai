@@ -35,27 +35,32 @@ const NUTRITION_COLUMNS = "post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g
 async function gridNutrition(db: SupabaseClient, postIds: string[]): Promise<Map<string, CardNutritionItem[]>> {
   const output = new Map<string, CardNutritionItem[]>(postIds.map(id => [id, []]));
   if (!postIds.length) return output;
-  for (let offset = 0;; offset += 200) {
-    const { data, error } = await db.from("current_post_items").select("id,post_id,name,portion_grams")
-      .in("post_id", postIds).order("id").range(offset, offset + 199);
-    if (error) throw new Error("Profile nutrition items could not be read.");
-    const items = (data ?? []) as GridItem[];
-    for (let start = 0; start < items.length; start += 100) {
-      const chunk = items.slice(start, start + 100);
-      const { data: nutrition, error: nutritionError } = await db.from("item_nutrition").select(NUTRITION_COLUMNS).in("post_item_id", chunk.map(item => item.id));
-      if (nutritionError) throw new Error("Profile nutrition could not be read.");
-      const byId = new Map((nutrition as NutritionRow[] | null ?? []).map(row => [row.post_item_id, row]));
-      for (const item of chunk) {
-        const row = byId.get(item.id);
-        const normalized = row ? requireStoredNutrition(row) : null;
-        output.get(item.post_id)?.push({ name: item.name, portion_grams: item.portion_grams,
-          calories: normalized?.calories ?? null, protein_g: normalized?.protein_g ?? null,
-          carbs_g: normalized?.carbs_g ?? null, fat_g: normalized?.fat_g ?? null,
-          fibre_g: normalized?.fibre_g ?? null, sugar_g: normalized?.sugar_g ?? null, sodium_mg: normalized?.sodium_mg ?? null });
+  // A grouped page can carry many member posts; keep each URL bounded.
+  for (let groupStart = 0; groupStart < postIds.length; groupStart += 80) {
+    const ids = postIds.slice(groupStart, groupStart + 80);
+    for (let offset = 0;; offset += 200) {
+      const { data, error } = await db.from("current_post_items").select("id,post_id,name,portion_grams")
+        .in("post_id", ids).order("id").range(offset, offset + 199);
+      if (error) throw new Error("Profile nutrition items could not be read.");
+      const items = (data ?? []) as GridItem[];
+      for (let start = 0; start < items.length; start += 100) {
+        const chunk = items.slice(start, start + 100);
+        const { data: nutrition, error: nutritionError } = await db.from("item_nutrition").select(NUTRITION_COLUMNS).in("post_item_id", chunk.map(item => item.id));
+        if (nutritionError) throw new Error("Profile nutrition could not be read.");
+        const byId = new Map((nutrition as NutritionRow[] | null ?? []).map(row => [row.post_item_id, row]));
+        for (const item of chunk) {
+          const row = byId.get(item.id);
+          const normalized = row ? requireStoredNutrition(row) : null;
+          output.get(item.post_id)?.push({ name: item.name, portion_grams: item.portion_grams,
+            calories: normalized?.calories ?? null, protein_g: normalized?.protein_g ?? null,
+            carbs_g: normalized?.carbs_g ?? null, fat_g: normalized?.fat_g ?? null,
+            fibre_g: normalized?.fibre_g ?? null, sugar_g: normalized?.sugar_g ?? null, sodium_mg: normalized?.sodium_mg ?? null });
+        }
       }
+      if (items.length < 200) break;
     }
-    if (items.length < 200) return output;
   }
+  return output;
 }
 
 export const PROFILE_PAGE_SIZE=24;
