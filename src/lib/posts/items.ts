@@ -169,7 +169,7 @@ export async function getPostDetailCore(supabase: SupabaseClient, postId: string
     ? { ...(await toFeedPost(supabase, post, zone, { items: current, revisionBefore, media: (mediaRows ?? []).filter(row => row.post_id === postId) }, viewerId)) } : null;
   const byId=new Map(photos.map(entry=>[entry.id,entry]));
   const slides:DetailSlide[]=grouped
-    ? photos.map(entry=>({id:entry.id,postId:entry.postId,url:entry.url,previewUrl:entry.previewUrl,width:entry.width,height:entry.height,not_eaten:entry.not_eaten}))
+    ? photos.map(entry=>({id:entry.id,postId:entry.postId,kind:'photo' as const,url:entry.url,previewUrl:entry.previewUrl,width:entry.width,height:entry.height,not_eaten:entry.not_eaten}))
     : (card?.slides??[]).map(slide=>{
       const original=slide.kind==='photo'?byId.get(slide.id):null;
       return original?{...slide,url:original.url,previewUrl:original.previewUrl,width:original.width,height:original.height}:slide;

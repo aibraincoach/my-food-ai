@@ -52,7 +52,7 @@ export function MealGroupQuestionSheet({suggestion, onClose, onDone}: {suggestio
     } catch { setError(true); } finally { setBusy(false); }
   };
   return <Sheet open modal onClose={() => { if (!busy) onClose(); }} label={t('groupQuestion', {count: suggestion.count})} panelStyle={{paddingTop: 12, paddingBottom: 34}}>
-    <h2 className="text-sheet-head">{t('groupQuestion', {count: suggestion.count})}</h2>
+    <h2 className="text-sheet-head text-text">{t('groupQuestion', {count: suggestion.count})}</h2>
     {error && <p role="alert" className="text-detail text-muted">{t('saveFailed')}</p>}
     <Button disabled={busy} onClick={() => void make()}>{t('makeOneMeal')}</Button>
     <Button variant="secondary" disabled={busy} onClick={() => void keep()}>{t('keepSeparate')}</Button>
@@ -120,13 +120,13 @@ export default function MealGroupListener() {
 }
 
 /** The one-time past-day question shown when a day page opens. */
+const askedDays = new Set<string>();
 export function DayMealGroupQuestion({day, zone}: {day: string; zone: string}) {
   const router = useRouter();
   const [question, setQuestion] = useState<MealGroupSuggestion | null>(null);
-  const asked = useRef(new Set<string>());
   useEffect(() => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || asked.current.has(day)) return;
-    asked.current.add(day);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || askedDays.has(day)) return;
+    askedDays.add(day);
     let live = true;
     void (async () => {
       try {
