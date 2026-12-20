@@ -7,6 +7,8 @@
 -- resume_comments_after_initial_analysis trigger queues the correct job and the
 -- pending person comment is applied once.
 -- The one-time recovery marker is reset so recovery runs once more.
+-- The outage wait window (7 days) lives in src/lib/worker/drain.ts (FDC_OUTAGE_WINDOW_MS);
+-- SQL keeps no copy of it.
 begin;
 set local lock_timeout='1s';
 set local statement_timeout='5s';

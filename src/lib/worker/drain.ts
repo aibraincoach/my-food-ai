@@ -15,9 +15,11 @@ import { WORKER_PROCESSING_MS, HANDOFF_REQUEST_MS, workerHandoffDelay } from "./
 const WORK_MS = 60_000;
 // Real 429 rate limits: bounded requeue 2, 5, 15, 30, 60, then 60 minutes, capped at 6.
 export const FDC_REQUEUE_DELAYS_MIN = [2, 5, 15, 30, 60, 60] as const;
-// USDA outage: waits grow to at most 60 minutes and keep going for up to 24 hours
+// USDA outage: waits grow to at most 60 minutes and keep going for up to 7 days
 // from the first failure (payload fdc_first_at), then fail with 'fdc: unavailable'.
-export const FDC_OUTAGE_WINDOW_MS = 24 * 60 * 60 * 1000;
+// PM14 15:47Z: 7 days (not 24 hours) so a weekend or holiday outage does not end
+// waiting meals before USDA staff are back. This constant is the one source.
+export const FDC_OUTAGE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 export function fdcOutageDelayMin(requeues: number): number {
   return requeues < 4 ? FDC_REQUEUE_DELAYS_MIN[requeues] : 60;
 }
@@ -62,7 +64,7 @@ export async function drainOnce(admin: SupabaseClient, handlers: JobHandlers = j
       const outageRequeues = fdcOutageRequeueCount(job.payload);
       const now = Date.now();
       const firstAt = outage ? fdcFirstFailureAt(job.payload, now) : now;
-      // A 429 stops at the 6-requeue cap; an outage waits up to 24 hours from its first failure.
+      // A 429 stops at the 6-requeue cap; an outage waits up to 7 days from its first failure.
       const remainingMs = outage ? firstAt + FDC_OUTAGE_WINDOW_MS - now : 0;
       const capped = outage ? remainingMs <= 0 : requeues >= FDC_REQUEUE_DELAYS_MIN.length;
       if (!capped) {
@@ -81,7 +83,7 @@ export async function drainOnce(admin: SupabaseClient, handlers: JobHandlers = j
         if (saved.error) throw ioError(`fdc requeue count could not be saved: ${saved.error.message}`, saved.error, saved.status);
         if (!saved.data) return { processed: 1, failed: false }; // no longer our running job: leave it to its new owner
         // A rate limit never retries before Retry-After or the schedule slot; an
-        // outage follows its growing schedule and never waits past the 24 hours.
+        // outage follows its growing schedule and never waits past the 7 days.
         const delayMs = outage
           ? Math.min(fdcOutageDelayMin(outageRequeues) * 60_000, Math.max(1_000, remainingMs))
           : FDC_REQUEUE_DELAYS_MIN[requeues] * 60_000;

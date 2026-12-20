@@ -10,7 +10,7 @@ import ts from 'typescript';
 import { readFileSync } from 'node:fs';
 import { searchFoods, getFoodById, FdcUnavailable, FdcRateLimited, FDC_SEARCH_CACHE_KIND } from '../src/lib/fdc/client.ts';
 import { lookupBarcode } from '../src/lib/fdc/barcode.ts';
-import { drainOnce, FDC_REQUEUE_DELAYS_MIN } from '../src/lib/worker/drain.ts';
+import { drainOnce, FDC_REQUEUE_DELAYS_MIN, FDC_OUTAGE_WINDOW_MS } from '../src/lib/worker/drain.ts';
 import { maintainFdcOutage, noteFdcOutageStart, probeFdcAvailability, FDC_OUTAGE_SINCE } from '../src/lib/fdc/outage.ts';
 import { failureMessageKey } from '../src/lib/worker/failure-message.ts';
 import { ApiError } from '../src/lib/worker/errors.ts';
@@ -146,7 +146,8 @@ test('after the fake endpoint recovers the next search selects USDA and caches i
   } finally { if (old === undefined) delete process.env.FDC_API_KEY; else process.env.FDC_API_KEY = old; }
 });
 
-test('an outage waits up to 24 hours from the first failure with waits growing to 60 minutes, then fails unavailable', async () => {
+test('an outage waits up to 7 days from the first failure with waits growing to 60 minutes, then fails unavailable', async () => {
+  assert.equal(FDC_OUTAGE_WINDOW_MS, 7 * 24 * 60 * 60 * 1000, '7-day outage window');
   assert.deepEqual([...FDC_REQUEUE_DELAYS_MIN], [2, 5, 15, 30, 60, 60]);
   const delays = [2, 5, 15, 30, 60, 60, 60, 60];
   for (const [requeues, minutes] of delays.entries()) {
@@ -175,12 +176,12 @@ test('an outage waits up to 24 hours from the first failure with waits growing t
   await drainOnce(firstDb, { analyze: async () => { throw new FdcUnavailable(); } });
   const stored = Date.parse(firstDb.updates[0].patch.payload.fdc_first_at);
   assert.ok(stored >= t0 && stored <= Date.now());
-  // Just before 24 hours it still waits, well past the old 6-try cap.
-  const almost = fakeWorkerDb({ id: 'job-1', post_id: 'post-1', kind: 'analyze', payload: { fdc_outage_requeues: 40, fdc_first_at: new Date(Date.now() - 24 * 3600_000 + 60_000).toISOString() }, attempts: 1 });
+  // Just before 7 days it still waits, well past the old 6-try cap.
+  const almost = fakeWorkerDb({ id: 'job-1', post_id: 'post-1', kind: 'analyze', payload: { fdc_outage_requeues: 40, fdc_first_at: new Date(Date.now() - FDC_OUTAGE_WINDOW_MS + 60_000).toISOString() }, attempts: 1 });
   assert.deepEqual(await drainOnce(almost, { analyze: async () => { throw new FdcUnavailable(); } }), { processed: 1, failed: false });
   assert.equal(almost.calls.some(call => call.name === 'requeue_rate_limited_job'), true);
-  // At 24 hours from the first failure it fails with fdc: unavailable.
-  const capped = fakeWorkerDb({ id: 'job-1', post_id: 'post-1', kind: 'analyze', payload: { fdc_outage_requeues: 41, fdc_first_at: new Date(Date.now() - 24 * 3600_000).toISOString() }, attempts: 1 });
+  // At 7 days from the first failure it fails with fdc: unavailable.
+  const capped = fakeWorkerDb({ id: 'job-1', post_id: 'post-1', kind: 'analyze', payload: { fdc_outage_requeues: 41, fdc_first_at: new Date(Date.now() - FDC_OUTAGE_WINDOW_MS).toISOString() }, attempts: 1 });
   const result = await drainOnce(capped, { analyze: async () => { throw new FdcUnavailable(); } });
   assert.deepEqual(result, { processed: 1, failed: true });
   const failed = capped.calls.find(call => call.name === 'fail_job');
@@ -228,13 +229,13 @@ test('a real 429 after many outage retries still gets the full 6-requeue rate-li
   assert.equal(legacy.updates[0].patch.payload.fdc_requeues, 6, 'a legacy counter of 5 still has one 429 try left');
 });
 
-test('an outage wait never schedules past the 24-hour window', async () => {
-  const first = new Date(Date.now() - 24 * 3600_000 + 30_000).toISOString();
+test('an outage wait never schedules past the 7-day window', async () => {
+  const first = new Date(Date.now() - FDC_OUTAGE_WINDOW_MS + 30_000).toISOString();
   const db = fakeWorkerDb({ id: 'job-6', post_id: 'post-6', kind: 'analyze', payload: { fdc_outage_requeues: 9, fdc_first_at: first }, attempts: 1 });
   const before = Date.now();
   assert.deepEqual(await drainOnce(db, { analyze: async () => { throw new FdcUnavailable(); } }), { processed: 1, failed: false });
   const wait = Date.parse(db.calls.find(call => call.name === 'requeue_rate_limited_job').args.p_retry_at) - before;
-  assert.ok(wait <= 31_000, 'the last wait ends at the 24-hour mark, not 60 minutes later: ' + wait);
+  assert.ok(wait <= 31_000, 'the last wait ends at the 7-day mark, not 60 minutes later: ' + wait);
 });
 
 test('the requeue counter merges into the latest payload without dropping mid-run fields', async () => {
