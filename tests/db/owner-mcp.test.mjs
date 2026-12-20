@@ -7,7 +7,14 @@ test('owner MCP SQL readers, audit rows, secret hiding and catalog allowlist',{t
  const columns=JSON.parse(run(url,"select coalesce(json_agg(json_build_object('table',table_name,'column',column_name)),'[]')from information_schema.columns where table_schema='public'").stdout);
  const tables=JSON.parse(run(url,"select coalesce(json_agg(table_name),'[]')from information_schema.tables where table_schema='public'and table_type='BASE TABLE'").stdout);
  const allowed=new Map(OWNER_TABLES.map(entry=>[entry.table,new Set(entry.columns)]));
- for(const table of tables)assert.ok(allowed.has(table)||REFUSED_TABLES.includes(table),'table on neither the allowed nor the refused list: '+table);
+ // Kept historical table closed by 0176: present in the database, absent from
+ // the app allowlist and from both SQL owner maps.
+ const keptClosed=['composer_drink_readings'];
+ for(const table of tables)assert.ok(allowed.has(table)||REFUSED_TABLES.includes(table)||keptClosed.includes(table),'table on neither the allowed nor the refused list: '+table);
+ for(const table of keptClosed){
+  assert.equal(allowed.has(table),false,'kept closed table is also allowed: '+table);
+  assert.equal(REFUSED_TABLES.includes(table),false,'kept closed table is also in the app refused list: '+table);
+ }
  for(const table of REFUSED_TABLES)assert.equal(allowed.has(table),false,'refused table is also allowed: '+table);
  for(const [table,cols]of allowed){
   const dbCols=new Set(columns.filter(column=>column.table===table).map(column=>column.column));
@@ -26,4 +33,5 @@ test('owner MCP SQL readers, audit rows, secret hiding and catalog allowlist',{t
   for(const column of sqlMaps.columns[entry.table])assert.equal(isSecretColumn(column),false,`SQL allowlist has secret column ${entry.table}.${column}`);
  }
  for(const table of REFUSED_TABLES)assert.equal(sqlMaps.columns[table],undefined,'refused table has a SQL column allowlist: '+table);
+ for(const table of keptClosed)assert.equal(run(url,`select public.owner_mcp_table_columns('${table}') is null and public.owner_mcp_table_order('${table}') is null`).stdout.trim(),'t','kept closed table has a SQL owner allowlist: '+table);
 });
