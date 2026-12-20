@@ -38,3 +38,12 @@ test('the sheet shows Sending while the request runs, keeps the note on failure,
  assert.doesNotMatch(sheet,/setPhase\('failed'\)[^;]*setNote/,'a failed send must keep the note');
  assert.match(sheet,/requestId\.current = crypto\.randomUUID\(\)/);
 });
+
+test('a failed initial load shows a retry instead of a dead Send button, and ?report=1 is stripped after opening',()=>{
+ const sheet=readFileSync(new URL('../src/components/ReportWrongNumber.tsx',import.meta.url),'utf8');
+ assert.match(sheet,/setPhase\('loadFailed'\)/);
+ assert.match(sheet,/phase === 'loadFailed' && <><p role="alert"/);
+ assert.match(sheet,/<Button onClick=\{\(\) => void openSheet\(\)\}>/);
+ assert.match(sheet,/url\.searchParams\.delete\('report'\)/);
+ assert.match(sheet,/window\.history\.replaceState/);
+});

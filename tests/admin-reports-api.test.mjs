@@ -24,9 +24,13 @@ test('POST /api/admin/reports/[id]/open delegates to the audited mark-opened wri
  assert.equal(r.status,200);assert.deepEqual(await r.json(),{opened:true});assert.deepEqual(calls,['open:11111111-1111-4111-8111-111111111111']);
 });
 
-test('the admin nav shows the reports badge only when the unopened count is above zero, and removed meals are marked without an Open link',()=>{
+test('the admin nav shows the reports badge only when the unopened count is above zero, and removed meals stay openable so the badge can clear',()=>{
  const frame=readFileSync(new URL('../src/app/admin/console-presentation.tsx',import.meta.url),'utf8');
  assert.match(frame,/Number\(badge\)>0&&<span/);
  const page=readFileSync(new URL('../src/app/admin/reports/page.tsx',import.meta.url),'utf8');
- assert.match(page,/report\.meal_deleted\?<span className="text-muted">\{copy\.mealRemoved\}<\/span>/);
+ assert.match(page,/report\.meal_deleted\?copy\.mealRemoved:copy\.openMeal/);
+ assert.match(page,/href=\{`\/admin\/reports\/\$\{report\.id\}/);
+ const detail=readFileSync(new URL('../src/app/admin/reports/[id]/page.tsx',import.meta.url),'utf8');
+ assert.doesNotMatch(detail,/markReportOpened\(/,'GET render must not write');
+ assert.match(detail,/<OpenReport reportId=\{id\}\/>/);
 });

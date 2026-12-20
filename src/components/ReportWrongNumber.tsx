@@ -33,18 +33,23 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
     try {
       const response = await fetch(`/api/posts/${postId}/reports`, {cache: 'no-store'});
       if (response.status === 404) { setPhase('gone'); return; }
-      if (!response.ok) { setPhase('failed'); return; }
+      if (!response.ok) { setPhase('loadFailed'); return; }
       const data = await response.json().catch(() => null);
-      if (!data || typeof data.revision?.modelCommentId !== 'string' || typeof data.revision?.fingerprint !== 'string' || !Array.isArray(data.items)) { setPhase('failed'); return; }
+      if (!data || typeof data.revision?.modelCommentId !== 'string' || typeof data.revision?.fingerprint !== 'string' || !Array.isArray(data.items)) { setPhase('loadFailed'); return; }
       setRevision({modelCommentId: data.revision.modelCommentId, fingerprint: data.revision.fingerprint});
       setItems(data.items.filter((item: unknown): item is ReportItem => Boolean(item) && typeof (item as ReportItem).id === 'string' && typeof (item as ReportItem).name === 'string'));
       setPhase('form');
-    } catch { setPhase('failed'); } finally { busy.current = false; }
+    } catch { setPhase('loadFailed'); } finally { busy.current = false; }
   };
 
   useEffect(() => {
     const flag = autoOpen || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('report') === '1');
     if (!flag) return;
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('report') === '1') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('report');
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
     const timer = setTimeout(() => { void openSheet(); }, 0);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -60,7 +65,7 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
         body: JSON.stringify(buildReportRequest(requestId.current, revision, {food, reason, note})),
       });
       setPhase(reportOutcome(response.status));
-    } catch { setPhase('failed'); } finally { busy.current = false; }
+    } catch { setPhase('loadFailed'); } finally { busy.current = false; }
   };
 
   const close = () => { if (phase === 'sending') return; setOpen(false); };
@@ -74,6 +79,7 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
       <h2 className="text-sheet-head text-text">{t('reportWrongNumber')}</h2>
       {phase === 'loading' && <p role="status" className="text-detail text-muted">{t('loadingMeal')}</p>}
       {phase === 'gone' && <><p role="status" className="text-detail">{t('reportGone')}</p><Button variant="secondary" onClick={close}>{t('cancel')}</Button></>}
+      {phase === 'loadFailed' && <><p role="alert" className="text-detail text-muted">{support('failed')}</p><div className="flex gap-3"><Button variant="secondary" onClick={close}>{t('cancel')}</Button><Button onClick={() => void openSheet()}>{t('reportSend')}</Button></div></>}
       {phase === 'sent' && <><p role="status" className="text-detail">{checkMark} {support('sent')}</p><Button variant="secondary" onClick={close}>{t('cancel')}</Button></>}
       {editing && <>
         <label className="flex flex-col gap-1 text-detail"><span className="text-muted">{t('reportWhichFood')}</span>

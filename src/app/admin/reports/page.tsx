@@ -11,12 +11,13 @@ import {ConsoleFrame,ConsoleTime} from '../console-presentation';
 
 const reasonLabel=(reason:string)=>reason==='high'?copy.reportReasonHigh:reason==='low'?copy.reportReasonLow:reason==='wrong_food'?copy.reportReasonWrongFood:reason==='whole_meal'?copy.reportReasonWholeMeal:copy.reportReasonOther;
 
-export default function Reports({searchParams}:{searchParams:Promise<{before?:string}>}){return <Suspense fallback={null}><ReportsContent searchParams={searchParams}/></Suspense>;}
-async function ReportsContent({searchParams}:{searchParams:Promise<{before?:string}>}){
+export default function Reports({searchParams}:{searchParams:Promise<{before?:string;stack?:string}>}){return <Suspense fallback={null}><ReportsContent searchParams={searchParams}/></Suspense>;}
+function parseStack(raw:string|undefined):string[]{if(!raw)return [];try{const v=JSON.parse(raw);return Array.isArray(v)&&v.every(x=>typeof x==='string')?v:[];}catch{return [];}}
+async function ReportsContent({searchParams}:{searchParams:Promise<{before?:string;stack?:string}>}){
  await connection();const scope=abortSignals.scope([],8000);
  try{
   const{user}=await requireOwner(scope.signal);const zone=await getTimeZone();
-  const before=(await searchParams).before??null;
+  const params=await searchParams;const before=params.before??null;const stack=parseStack(params.stack);
   type ReportRow={id:string;post_id:string;user_id:string;handle:string|null;kind:string;reason:string;note:string;created_at:string;opened_at:string|null;meal_caption:string;meal_deleted:boolean};
   let result:{reports:ReportRow[];nextCursor:string|null};try{result=(await readAdminReports(null,before,false,scope.signal)) as unknown as {reports:ReportRow[];nextCursor:string|null};}catch{notFound();}
   return <ConsoleFrame actor={user.email??user.id} section="reports">
@@ -29,10 +30,10 @@ async function ReportsContent({searchParams}:{searchParams:Promise<{before?:stri
      <td className="py-4 pr-4">{report.meal_deleted?copy.mealRemoved:(report.meal_caption.trim()||'—')}</td>
      <td className="max-w-[420px] py-4 pr-4 [overflow-wrap:anywhere]">{report.note.trim()||'—'}</td>
      <td className="py-4 pr-4"><ConsoleTime value={report.created_at} zone={zone}/></td>
-     <td className="py-4 pr-4">{report.meal_deleted?<span className="text-muted">{copy.mealRemoved}</span>:<Link prefetch={false} className="inline-flex min-h-tap items-center underline" href={`/admin/reports/${report.id}${before?'?back='+encodeURIComponent(before):''}`}>{copy.openMeal}</Link>}</td>
+     <td className="py-4 pr-4"><Link prefetch={false} className="inline-flex min-h-tap items-center underline" href={`/admin/reports/${report.id}${before?'?back='+encodeURIComponent(before)+(stack.length?'&stack='+encodeURIComponent(JSON.stringify(stack)):''):''}`}>{report.meal_deleted?copy.mealRemoved:copy.openMeal}</Link></td>
     </tr>)}
    </tbody></table></div>}
-   <nav className="flex justify-between py-4" aria-label={copy.pages}>{before?<Link prefetch={false} href="/admin/reports" className="inline-flex min-h-tap items-center underline">{copy.previous}</Link>:<span/>}{result.nextCursor?<Link prefetch={false} href={`/admin/reports?before=${encodeURIComponent(result.nextCursor)}`} className="inline-flex min-h-tap items-center underline">{copy.next}</Link>:<span/>}</nav>
+   <nav className="flex justify-between py-4" aria-label={copy.pages}>{before?(()=>{const last=stack.at(-1);const rest=stack.slice(0,-1);const prev=last?'/admin/reports?before='+encodeURIComponent(last)+(rest.length?'&stack='+encodeURIComponent(JSON.stringify(rest)):''):'/admin/reports'+(rest.length?'?stack='+encodeURIComponent(JSON.stringify(rest)):'');return <Link prefetch={false} href={prev} className="inline-flex min-h-tap items-center underline">{copy.previous}</Link>;})():<span/>}{result.nextCursor?<Link prefetch={false} href={`/admin/reports?before=${encodeURIComponent(result.nextCursor)}&stack=${encodeURIComponent(JSON.stringify([...stack,before??'']))}`} className="inline-flex min-h-tap items-center underline">{copy.next}</Link>:<span/>}</nav>
   </ConsoleFrame>;
  }finally{scope.abort();scope.dispose();}
 }

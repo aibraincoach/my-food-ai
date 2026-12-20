@@ -924,8 +924,7 @@
     "reportSending": "送信中…",
     "reportSend": "送信",
     "reportChanged": "この食事は変更されました。閉じて、もう一度お試しください。",
-    "reportGone": "この食事はもう利用できません。",
-    "reportAlready": "この食事はすでに報告済みです。内容を確認します。"
+    "reportGone": "この食事はもう利用できません。"
   },
   "thread": {
     "loadFailed": "コメントを読み込めませんでした。",

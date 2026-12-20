@@ -924,8 +924,7 @@
     "reportSending": "Sending…",
     "reportSend": "Send",
     "reportChanged": "This meal changed. Close this and try again.",
-    "reportGone": "This meal is no longer available.",
-    "reportAlready": "You already reported this meal. We have it."
+    "reportGone": "This meal is no longer available."
   },
   "thread": {
     "loadFailed": "Comments could not be loaded.",

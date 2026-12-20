@@ -1,5 +1,5 @@
 // #1468: pure rules for the Report a wrong number sheet (Round 53B).
-export type ReportPhase = 'loading' | 'form' | 'sending' | 'sent' | 'failed' | 'stale' | 'gone';
+export type ReportPhase = 'loading' | 'form' | 'sending' | 'sent' | 'failed' | 'loadFailed' | 'stale' | 'gone';
 export type ReportChoice = {food: string; reason: string; note: string};
 export type ReportRevision = {modelCommentId: string; fingerprint: string};
 
