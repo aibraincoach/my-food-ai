@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { CheckError, assess, readCounts, safeMessage } from './screening-stall.mjs';
 
-const targets = ['build-builder@myfoodai', 'intake-lead@myfoodai'];
+const targets = ['cursor-builder@myfoodai', 'intake-lead@myfoodai'];
 const outageTargets = ['plan-planner@myfoodai', 'intake-lead@myfoodai'];
 const fixture = { pending: 1, stale: 1, oldestSeconds: 601, failed: 0,
   fdcOutage: { active: false, startedAt: '2026-12-20T15:43:00Z', endedAt: '2026-12-20T16:10:00Z' }, fdcWaiting: 9 };
