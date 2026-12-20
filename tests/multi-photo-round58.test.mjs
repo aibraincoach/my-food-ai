@@ -154,6 +154,8 @@ for (const desktop of [false, true]) {
     retrySelected.props.onClick();
     assert.equal(selected, 1);
     assert.equal(postButton(pendingTree).props.disabled, true, 'preparing keeps Post off');
+    const almostFull = render({shots: [{previewUrl: 'a'}, {previewUrl: 'b'}, {previewUrl: 'c'}, {previewUrl: 'd'}, {previewUrl: 'e'}, {previewUrl: 'f'}, {previewUrl: 'g'}], pending: 1});
+    assert.ok(text(almostFull).includes(t('photos_full_notice')), '7 stored plus 1 prepared counts as full in the composer');
   });
 }
 
@@ -229,7 +231,7 @@ function loadCaptureSheet({locale = 'en', uploads = [], manager = {}} = {}) {
     requestAnimationFrame: fn => { fn(); return 1; },
     cancelAnimationFrame() {},
     window: {visualViewport: undefined, addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout},
-    document: {querySelector: undefined, querySelector: () => null, getElementById: () => null, addEventListener() {}, removeEventListener() {}, activeElement: null, body: {setAttribute() {}, removeAttribute() {}, contains: () => false}, documentElement: {setAttribute() {}, removeAttribute() {}, style: {}}},
+    document: {querySelector: () => null, getElementById: () => null, addEventListener() {}, removeEventListener() {}, activeElement: null, body: {setAttribute() {}, removeAttribute() {}, contains: () => false}, documentElement: {setAttribute() {}, removeAttribute() {}, style: {}}},
     require(name) { assert.ok(name in deps, name); return deps[name]; },
   });
   const render = props => {

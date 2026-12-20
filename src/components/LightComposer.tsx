@@ -23,10 +23,11 @@ export default function LightComposer(p:Props) {
  const voice=useVoiceActivity();
  const inputBusy=p.busy;
  const busy=inputBusy||voice.active;
+ const full=p.shots.length+p.pending>=8;
  const postOff=isPostBlockingUploadFailure(p.upload);
  const mapReason=p.mapDisabledReason==='audience'?t('show_on_map_needs_everyone'):p.mapDisabledReason==='location'?t('show_on_map_needs_location'):null;
  const failedNotice=p.upload?.state==='failed'?<div className="mb-2 text-detail"><p role="alert">{p.uploadFailureText??p.storageFailureText??t('upload_failed')}</p><button type="button" disabled={busy} onClick={p.onRetryUpload} className="min-h-tap underline disabled:opacity-50">{t('try_again')}</button></div>:null;
- const limitNotice=p.tooMany?<p role="status" className="mb-2 text-detail text-muted">{t('photos_too_many_notice',{fit:p.tooMany.fit,chosen:p.tooMany.chosen})}</p>:p.shots.length>=8?<p role="status" className="mb-2 text-detail text-muted">{t('photos_full_notice')}</p>:null;
+ const limitNotice=p.tooMany?<p role="status" className="mb-2 text-detail text-muted">{t('photos_too_many_notice',{fit:p.tooMany.fit,chosen:p.tooMany.chosen})}</p>:full?<p role="status" className="mb-2 text-detail text-muted">{t('photos_full_notice')}</p>:null;
  const retrySelected=p.pending>0&&!p.busy&&p.onRetrySelected?<button type="button" disabled={busy} onClick={p.onRetrySelected} className="mb-2 min-h-tap text-detail underline disabled:opacity-50">{t('retry_selected_photos')}</button>:null;
  const post=()=>{if(voice.activeRef.current||inputBusy||postOff)return;p.onPost();};
  const [typing,setTyping]=useState(false);
@@ -72,7 +73,7 @@ export default function LightComposer(p:Props) {
   <section className="flex min-h-0 flex-col"><header className="flex h-14 shrink-0 items-center justify-between border-b border-hairline px-5"><h1 id="capture-title" className="text-[16px] font-semibold">{t('new_post')}</h1><button aria-label={t('back_to_feed')} onClick={p.onBack} disabled={busy} className="size-8 text-[24px]">×</button></header>
    <div className="min-h-0 flex-1 overflow-y-auto p-5">
     <label htmlFor="capture-caption" className="text-[14px] font-semibold">{handle}</label><textarea ref={caption} id="capture-caption" aria-label={t('caption')} maxLength={2000} rows={3} placeholder={t('add_a_caption')} value={p.caption} disabled={busy} onChange={event=>p.setCaption(event.target.value)} className="mt-2 w-full resize-none text-[14px] outline-none"/><VoiceButton value={p.caption} onChange={p.setCaption} max={2000} disabled={inputBusy} onActiveChange={voice.onActiveChange}/>
-    <div className="my-3 flex gap-2">{p.shots.length<8&&<button onClick={photo} disabled={busy} className="flex h-9 items-center gap-2 rounded-field bg-field px-3 text-[13px]"><Icon name="camera" size={16}/>{t('another_photo')}</button>}<button onClick={p.onSearch} disabled={busy} className="flex h-9 items-center gap-2 rounded-field bg-field px-3 text-[13px]"><Icon name="search" size={16}/>{t('search_foods')}</button></div>
+    <div className="my-3 flex gap-2">{!full&&<button onClick={photo} disabled={busy} className="flex h-9 items-center gap-2 rounded-field bg-field px-3 text-[13px]"><Icon name="camera" size={16}/>{t('another_photo')}</button>}<button onClick={p.onSearch} disabled={busy} className="flex h-9 items-center gap-2 rounded-field bg-field px-3 text-[13px]"><Icon name="search" size={16}/>{t('search_foods')}</button></div>
     {p.searchPanel}
     {p.audienceSummary}
     <label className="flex min-h-[56px] flex-wrap items-center justify-between gap-2 border-b border-hairline text-[14px]">{t('eaten_at')}<input type="datetime-local" aria-label={t('eaten_at')} value={p.when??''} max={toLocalInput(new Date())} disabled={busy} onChange={event=>p.setWhen(event.target.value||null)} className="max-w-[190px] bg-transparent text-[12px]"/></label>
@@ -111,7 +112,7 @@ export default function LightComposer(p:Props) {
        {p.notEaten.includes(index)&&<span className="absolute bottom-[10px] left-[10px] rounded-tile bg-text px-[10px] py-[5px] text-badge text-surface">{t('leftovers')}</span>}
        {p.upload&&(p.upload.state!=='uploaded'||uploadedVisible)&&<UploadBar upload={p.upload}/>}
       </div>)}
-     {p.shots.length<8&&<button type="button" onClick={photo} disabled={busy} aria-label={t('take_another_photo')} className="flex h-[232px] w-[200px] shrink-0 snap-center items-center justify-center rounded-card border-[1.5px] border-dashed border-ring"><Icon name="plus" size={28}/></button>}
+     {!full&&<button type="button" onClick={photo} disabled={busy} aria-label={t('take_another_photo')} className="flex h-[232px] w-[200px] shrink-0 snap-center items-center justify-center rounded-card border-[1.5px] border-dashed border-ring"><Icon name="plus" size={28}/></button>}
     </div>}
     {p.upload&&(p.upload.state!=='uploaded'||uploadedVisible)&&<p className="mt-2 text-center text-detail text-muted" role="status">{p.upload.state==='failed'?t('upload_failed'):p.upload.state==='uploaded'?t('uploaded'):p.shots.length>1?t('uploading_v0_photos', {v0: p.shots.length}):t('uploading_photo')}</p>}
    </div>}
@@ -125,7 +126,7 @@ export default function LightComposer(p:Props) {
 
    {p.audienceSummary&&<div className="px-inset">{p.audienceSummary}</div>}
    <div className="flex gap-2 px-inset pt-[22px]">
-    {p.shots.length<8&&<button type="button" disabled={busy} onClick={photo} className="flex h-[34px] items-center gap-2 rounded-[17px] bg-field px-3 text-detail font-medium"><Icon name="camera" size={16}/>{t('another_photo')}</button>}
+    {!full&&<button type="button" disabled={busy} onClick={photo} className="flex h-[34px] items-center gap-2 rounded-[17px] bg-field px-3 text-detail font-medium"><Icon name="camera" size={16}/>{t('another_photo')}</button>}
     <button type="button" disabled={busy} onClick={p.onSearch} className="flex h-[34px] items-center gap-2 rounded-[17px] bg-field px-3 text-detail font-medium"><Icon name="search" size={16}/>{t('search_foods')}</button>
    </div>
    {p.searchPanel}
