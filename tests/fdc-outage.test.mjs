@@ -203,13 +203,14 @@ test('the barcode resolver rethrows the outage and never estimates a product', a
     if (url.hostname === 'api.nal.usda.gov') return new Response(GATEWAY_400, { status: 400, headers: { 'content-type': 'application/json' } });
     if (url.pathname.endsWith('/rest/v1/barcode_corrections')) return Response.json(null);
     if (url.pathname.endsWith('/rest/v1/rpc/barcode_shared_name')) return Response.json(null);
-    if (url.hostname === 'world.openfoodfacts.org') return Response.json({ status: 0 }, { status: 404 });
+    if (url.hostname === 'world.openfoodfacts.org') throw Error('Outage must not fall back to Open Food Facts');
     throw Error('Unexpected fetch ' + url.href);
   };
   try {
     const { resolveProduct } = await import('../src/lib/fdc/barcode-resolver.ts');
     await assert.rejects(() => resolveProduct('016000275683', 'user-1'), error => error instanceof FdcUnavailable);
     assert.ok(urls.some(u => u.startsWith('api.nal.usda.gov/fdc/v1/foods/search')));
+    assert.ok(!urls.some(u => u.startsWith('world.openfoodfacts.org')), 'no fallback source was called');
   } finally { globalThis.fetch = original; if (old === undefined) delete process.env.FDC_API_KEY; else process.env.FDC_API_KEY = old; if (oldUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL; else process.env.NEXT_PUBLIC_SUPABASE_URL = oldUrl; if (oldKey === undefined) delete process.env.SUPABASE_SECRET_KEY; else process.env.SUPABASE_SECRET_KEY = oldKey; }
 });
 

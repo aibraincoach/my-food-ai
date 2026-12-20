@@ -34,6 +34,7 @@ test('claim_owned_job returns the job payload carrying fdc_requeues',()=>{
   perform public.requeue_rate_limited_job(job_id,clock_timestamp()+interval '2 minutes','fdc: unavailable');
   select * into stored from public.jobs where id=job_id;
   if stored.status<>'queued' or stored.payload->>'fdc_requeues' is distinct from '1' then raise exception 'requeue changed status or payload: %',stored.payload; end if;
+  if stored.attempts<>0 then raise exception 'requeue consumed a failed attempt: %',stored.attempts; end if;
   if (select fail_reason from public.posts where id=post_id) is distinct from 'fdc: rate limited' then raise exception 'retrying line marker missing for fdc: unavailable requeue'; end if;
  end $test$;
  select 'fdc-requeue-payload: passed';rollback;`;
