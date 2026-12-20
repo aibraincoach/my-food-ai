@@ -83,6 +83,8 @@ test('transform and download failures are visible and never cache alternate byte
 test('stream byte and decoded pixel limits are enforced; owner paths cannot traverse',async()=>{
  assert.equal(photo.feedPhotoPath(`${owner}/${post}/../x.jpg`,owner,post),null);
  assert.equal(photo.feedPhotoPath(`other/${post}/0.jpg`,owner,post),null);
+ assert.equal(photo.feedPhotoPath(`${owner}/${post}/0.jpg`,owner,post),`${owner}/${post}/0.feed.jpg`);
+ assert.equal(photo.feedPhotoPath(`${owner}/${post}/abc.jpg`,owner,post),null);
  const generation='40000000-0000-4000-8000-000000000001';
  assert.equal(photo.feedPhotoPath(`${owner}/${post}/photos/${generation}/0.jpg`,owner,post),`${owner}/${post}/photos/${generation}/0.feed.jpg`);
  assert.equal(photo.feedPhotoPath(`${owner}/${post}/photos/../0.jpg`,owner,post),null);

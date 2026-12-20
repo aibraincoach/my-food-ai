@@ -21,3 +21,9 @@ test('camera errors are a fixed name only, never the exception message',()=>{
  assert.equal(cameraFailure({name:'canary-handle',message:'secret'}),'failed:other');
  assert.equal(cameraFailure(null),'failed:other');
 });
+
+test('retired sign-in value and unused route aliases are not accepted',()=>{
+ assert.equal(validEvent({t:0,name:'screen',value:'sign-in'}),false);
+ assert.equal(screenForPath('/today'),'other');
+ assert.equal(screenForPath('/forgot-password'),'other');
+});
