@@ -6,6 +6,14 @@ begin;
 set local lock_timeout='1s';
 set local statement_timeout='5s';
 
+-- 0190: notification claims, caps, batch social cards (before tearing down 0181–0189).
+alter table public.meal_group_questions drop column if exists send_claimed_at;
+drop function if exists public.read_social_cards_for_posts(uuid[]);
+drop function if exists public.claim_due_meal_group_notification();
+drop function if exists public.release_meal_group_notification_claim(uuid);
+drop function if exists public.profile_meal_group_count_reduction(uuid);
+drop function if exists public.meal_group_max_members();
+
 -- 0189: drop the group-aware visibility and time writers.
 drop function if exists public.set_meal_visibility(uuid,text);
 drop function if exists public.shift_meal_eaten_at(uuid,timestamptz,text);

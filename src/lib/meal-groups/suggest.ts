@@ -117,9 +117,7 @@ function parseClaimedNotice(data:unknown):DueGroupNotification|null{
  return {id,userId,anchorPostId:anchor,postIds,lastPhotoAt:row.last_photo_at,dueAt:row.due_at};
 }
 
-async function releaseGroupNotificationClaim(db:SupabaseClient,id:string):Promise<void>{
- await db.rpc('release_meal_group_notification_claim',{p_id:id});
-}
+const MAX_GROUP_NOTIFICATION_CLAIMS_PER_TICK=20;
 
 /** Sends each due sitting notification once through the injected push sender. */
 export async function sendDueGroupNotifications(
@@ -127,18 +125,16 @@ export async function sendDueGroupNotifications(
  send:(notice:DueGroupNotification)=>Promise<number>,
 ):Promise<number>{
  let sent=0;
- for(;;){
+ for(let claims=0;claims<MAX_GROUP_NOTIFICATION_CLAIMS_PER_TICK;claims++){
   const{data,error}=await db.rpc('claim_due_meal_group_notification');
   if(error||!data)return sent;
   const notice=parseClaimedNotice(data);
   if(!notice)return sent;
   try{
    const delivered=await send(notice);
-   if(delivered>0){
-    if(await markGroupNotificationSent(db,notice.id))sent++;
-   }else await releaseGroupNotificationClaim(db,notice.id);
-  }catch{
-   await releaseGroupNotificationClaim(db,notice.id);
-  }
+   if(delivered>0&&await markGroupNotificationSent(db,notice.id))sent++;
+   // Zero delivery or send errors keep send_claimed_at set; the 15-minute claim window backs off retries.
+  }catch{/* claim backoff */}
  }
+ return sent;
 }

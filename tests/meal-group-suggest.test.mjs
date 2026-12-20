@@ -39,20 +39,23 @@ test('day suggestion, dismissal, answer and settings call their owner RPCs',asyn
 test('due sitting notifications are sent once each through the injected sender',async()=>{
  const due={id:P1,user_id:P2,anchor_post_id:P3,post_ids:[P3,P1,P2],last_photo_at:'2026-12-20T10:00:00Z',due_at:'2026-12-20T10:30:00Z'};
  const calls=[];const sent=[];let claims=0;
- const admin={rpc:async(name,args)=>{calls.push({name,args});if(name==='claim_due_meal_group_notification'){claims++;return {data:claims===1?due:null,error:null};}if(name==='mark_meal_group_notification_sent')return {data:true,error:null};if(name==='release_meal_group_notification_claim')return {data:true,error:null};return {data:null,error:null};}};
+ const admin={rpc:async(name,args)=>{calls.push({name,args});if(name==='claim_due_meal_group_notification'){claims++;return {data:claims===1?due:null,error:null};}if(name==='mark_meal_group_notification_sent')return {data:true,error:null};return {data:null,error:null};}};
  assert.deepEqual(await readDueGroupNotifications({rpc:async()=>({data:[due],error:null})}),[{id:P1,userId:P2,anchorPostId:P3,postIds:[P3,P1,P2],lastPhotoAt:'2026-12-20T10:00:00Z',dueAt:'2026-12-20T10:30:00Z'}]);
  const count=await sendDueGroupNotifications(admin,async notice=>{sent.push(notice);return 1;});
  assert.equal(count,1);
  assert.equal(sent.length,1);
  assert.equal(sent[0].anchorPostId,P3);
  assert.ok(calls.some(call=>call.name==='mark_meal_group_notification_sent'));
- // A failed delivery leaves the row due for the next tick.
+ // A failed delivery leaves the row claimed for backoff (no release RPC).
  let failClaims=0;
- const failing={rpc:async(name)=>{if(name==='claim_due_meal_group_notification'){failClaims++;return {data:failClaims===1?due:null,error:null};}if(name==='release_meal_group_notification_claim')return {data:true,error:null};return {data:null,error:null};}};
+ const failCalls=[];
+ const failing={rpc:async(name,args)=>{failCalls.push({name,args});if(name==='claim_due_meal_group_notification'){failClaims++;return {data:failClaims===1?due:null,error:null};}return {data:null,error:null};}};
  assert.equal(await sendDueGroupNotifications(failing,async()=>{throw Error('push down');}),0);
+ assert.ok(!failCalls.some(call=>call.name==='release_meal_group_notification_claim'));
  let noopClaims=0;
- const noop={rpc:async(name)=>{if(name==='claim_due_meal_group_notification'){noopClaims++;return {data:noopClaims===1?due:null,error:null};}if(name==='release_meal_group_notification_claim')return {data:true,error:null};return {data:null,error:null};}};
+ const noop={rpc:async(name)=>{if(name==='claim_due_meal_group_notification'){noopClaims++;return {data:noopClaims===1?due:null,error:null};}return {data:null,error:null};}};
  assert.equal(await sendDueGroupNotifications(noop,async()=>0),0);
+ assert.equal(noopClaims,2,'zero delivery leaves the row claimed so the same tick cannot reclaim it');
 });
 
 test('sent group notifications list only valid sent questions for the Notifications page',async()=>{

@@ -4,10 +4,15 @@ import {groupSocialCards} from '../src/lib/social/groups.ts';
 import {readProfileCardPage,readSocialCardPage,readSocialCards} from '../src/lib/social/read.ts';
 const P1='11111111-1111-4111-8111-111111111111',P2='22222222-2222-4222-8222-222222222222',P3='33333333-3333-4333-8333-333333333333',S1='44444444-4444-4444-8444-444444444444';
 const card=(id,caption,photo)=>({id,example:false,handle:'h',avatar_url:null,eaten_at:'2026-11-22T10:00:00Z',caption,visibility:'everyone',photos:[{url:photo,width:null,height:null,not_eaten:false}],items:[]});
+function socialCardRpc(name,args,members){
+ if(name==='read_social_cards_for_posts')return{data:(args.p_post_ids??[]).map(id=>members[id]).filter(Boolean),error:null};
+ if(name==='read_social_cards')return{data:members[args.p_post_id]?[members[args.p_post_id]]:[],error:null};
+ return null;
+}
 function fakeDb({links=[],members={}}={}){
  return{rpc:async(name,args)=>{
   if(name==='public_meal_group_links')return{data:links,error:null};
-  if(name==='read_social_cards')return{data:members[args.p_post_id]?[members[args.p_post_id]]:[],error:null};
+  const batch=socialCardRpc(name,args,members);if(batch)return batch;
   throw Error('unexpected '+name);
  }};
 }
@@ -36,6 +41,7 @@ test('social list pagination reads past raw pages made only of group members and
  const calls=[];
  const db={rpc:async(name,args)=>{
   if(name==='public_meal_group_links'){const touched=links.some(l=>args.p_post_ids.includes(l.post_id));return{data:touched?links:[],error:null};}
+  if(name==='read_social_cards_for_posts')return{data:(args.p_post_ids??[]).flatMap(id=>all.get(id)?[{...all.get(id)}]:[]),error:null};
   if(name==='read_social_cards'){
    calls.push(args);
    if(args.p_post_id)return{data:all.get(args.p_post_id)?[all.get(args.p_post_id)]:[],error:null};
@@ -66,6 +72,7 @@ test('social and profile pages return the last raw row cursor when the 20-pass c
   const db={rpc:async(rpcName,args)=>{
    if(rpcName==='public_meal_group_links'){const groups=new Set(links.filter(l=>args.p_post_ids.includes(l.post_id)).map(l=>l.group_id));return{data:links.filter(l=>groups.has(l.group_id)),error:null};}
    if(rpcName==='read_meal_engagement')return{data:[],error:null};
+   if(rpcName==='read_social_cards_for_posts')return{data:(args.p_post_ids??[]).flatMap(pid=>{const found=rows.find(r=>r.id===pid);return found?[{...found}]:[];}),error:null};
    if(rpcName==='read_social_cards'||rpcName==='read_profile_cards'){
     calls.push(args);
     if(args.p_post_id){const found=rows.find(r=>r.id===args.p_post_id);return{data:found?[{...found}]:[],error:null};}
@@ -89,6 +96,15 @@ test('a group whose first photo is filtered out shows once at its earliest reada
  const links=[{group_id:'g1',post_id:P1,position:0},{group_id:'g1',post_id:P2,position:1},{group_id:'g1',post_id:P3,position:2}];
  const db={rpc:async(name,args)=>{
   if(name==='public_meal_group_links')return{data:links,error:null};
+  if(name==='read_social_cards_for_posts'){
+   const out=(args.p_post_ids??[]).flatMap(id=>{
+    if(id===P1)return[];
+    if(id===P2)return[card(P2,'Hot pot','u2')];
+    if(id===P3)return[card(P3,'Later','u3')];
+    return[];
+   });
+   return{data:out,error:null};
+  }
   if(name==='read_social_cards'){
    if(args.p_post_id===P1)return{data:[],error:null};
    if(args.p_post_id===P2)return{data:[card(P2,'Hot pot','u2')],error:null};

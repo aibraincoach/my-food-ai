@@ -367,12 +367,14 @@ test('service-role suggestion joins an open group; anchor suggestion returns the
   -- The notification tap is the anchor: the same full sitting is returned.
   g:=public.suggest_meal_group(p1,'UTC');
   if g->>'action'<>'suggest' or (g->>'count')::int<>4 then raise exception 'anchor tap suggestion failed: %',g; end if;
-  -- Group the first three, then the analyze worker (service role) suggests the 4th -> joins.
+  -- Group the first three; service_role suggest is read-only (no auto-join); worker uses join_meal_group.
   g:=public.group_meals(array[p1,p2,p3],'UTC'); gid:=(g->>'group_id')::uuid;
   perform set_config('role','service_role',true);
   perform set_config('request.jwt.claims','{"role":"service_role"}',true);
   g:=public.suggest_meal_group(p4,'UTC');
-  if g->>'action'<>'join' then raise exception 'service-role join failed: %',g; end if;
+  if g->>'action'<>'none' then raise exception 'service-role suggest must not join: %',g; end if;
+  g:=public.join_meal_group(gid,p4,'UTC');
+  if g->>'ok'<>'true' then raise exception 'service-role join failed: %',g; end if;
   if (select count(*) from public.meal_group_posts where group_id=gid)<>4 then raise exception 'service-role join did not add the photo'; end if;
   -- A retroactive log (old eaten_at, new question) waits 30 real minutes before it is due.
   perform set_config('role','authenticated',true);

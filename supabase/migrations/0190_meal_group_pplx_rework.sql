@@ -8,18 +8,25 @@ alter table public.meal_group_questions
   add column if not exists send_claimed_at timestamptz;
 
 create or replace function public.meal_group_max_members() returns integer
-language sql immutable parallel safe as $$ select 200; $$;
+language sql immutable parallel safe set search_path = '' as $$ select 200; $$;
 
 create or replace function public.profile_meal_group_count_reduction(p_user_id uuid) returns integer
-language sql stable security definer set search_path=public,pg_temp as $$
- select coalesce(sum(g.cnt - 1), 0)::integer from (
-  select count(*)::integer as cnt
-   from public.meal_group_posts mgp
-   join public.posts p on p.id = mgp.post_id and p.deleted_at is null
-   where mgp.user_id = p_user_id
-   group by mgp.group_id
-   having count(*) >= 2
- ) g;
+language plpgsql stable security definer set search_path=public,pg_temp as $$
+begin
+ if auth.role() <> 'service_role' and (auth.uid() is null or p_user_id is distinct from auth.uid()) then
+  raise exception 'Forbidden' using errcode = '42501';
+ end if;
+ return coalesce((
+  select sum(g.cnt - 1)::integer from (
+   select count(*)::integer as cnt
+    from public.meal_group_posts mgp
+    join public.posts p on p.id = mgp.post_id and p.deleted_at is null
+    where mgp.user_id = p_user_id
+    group by mgp.group_id
+    having count(*) >= 2
+  ) g
+ ), 0);
+end;
 $$;
 revoke all on function public.profile_meal_group_count_reduction(uuid) from public,anon,authenticated;
 grant execute on function public.profile_meal_group_count_reduction(uuid) to authenticated,service_role;
@@ -222,7 +229,7 @@ end $$;
 
 create or replace function public.owner_mcp_get_meal(p_actor uuid, p_token uuid, p_tool text, p_post uuid) returns jsonb
 language plpgsql security definer set search_path=public,pg_temp as $$
-declare content jsonb; post jsonb; extra jsonb; gid uuid; rep uuid; members uuid[]; merged_items jsonb; merged_photos jsonb; caption text; m uuid;
+declare content jsonb; post jsonb; extra jsonb; gid uuid; rep uuid; members uuid[]; merged_items jsonb; merged_photos jsonb; caption text;
 begin
  perform public.owner_mcp_set_context(p_actor, p_token, p_tool);
  if p_post is null then raise exception 'Unavailable' using errcode='22023'; end if;
@@ -279,6 +286,7 @@ begin
    where gp.post_id = p.id
     and public.photo_screen_allows(mp.id, p_actor)
     and (p_status is null or mp.status = p_status)
+    and (p_from is null or mp.eaten_at >= p_from) and (p_until is null or mp.eaten_at < p_until)
    order by m.position, m.post_id limit 1
   ), p.id);
  select jsonb_build_object('total', total, 'page', p_page, 'limit', p_limit,
@@ -293,6 +301,7 @@ begin
      where gp.post_id = p.id
       and public.photo_screen_allows(mp.id, p_actor)
       and (p_status is null or mp.status = p_status)
+      and (p_from is null or mp.eaten_at >= p_from) and (p_until is null or mp.eaten_at < p_until)
      order by m.position, m.post_id limit 1
     ), p.id)
    order by p.eaten_at desc, p.id desc limit p_limit offset ((p_page - 1)::bigint * p_limit)

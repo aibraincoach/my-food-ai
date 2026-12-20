@@ -71,7 +71,9 @@ export async function groupSocialCards(db:SupabaseClient,cards:SharedCard[]):Pro
  // e.g. needs_input), find its earliest readable member; only that member shows the
  // group, so a group spanning batches appears once and is never lost.
  const standIn=new Map<string,string>();
- for(const link of new Set(links.values())){
+ const uniqueByGroup=new Map<string,GroupLink>();
+ for(const link of links.values()) if(!uniqueByGroup.has(link.groupId))uniqueByGroup.set(link.groupId,link);
+ for(const link of uniqueByGroup.values()){
   if(byId.has(link.postIds[0]))continue;
   for(const id of link.postIds){if(await readMember(id)){standIn.set(link.groupId,id);break;}}
  }
