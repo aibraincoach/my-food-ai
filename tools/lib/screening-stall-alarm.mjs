@@ -1,8 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { run, safeMessage } from './screening-stall.mjs';
+import { CheckError, assess, readCounts, safeMessage } from './screening-stall.mjs';
 
 const targets = ['build-builder@myfoodai', 'intake-lead@myfoodai'];
-const fixture = { pending: 1, stale: 1, oldestSeconds: 601, failed: 0 };
+const outageTargets = ['plan-planner@myfoodai', 'intake-lead@myfoodai'];
+const fixture = { pending: 1, stale: 1, oldestSeconds: 601, failed: 0,
+  fdcOutage: { active: false, startedAt: '2026-12-20T15:43:00Z', endedAt: '2026-12-20T16:10:00Z' }, fdcWaiting: 9 };
 const alerts = {
   stall: { summary: 'Photo screening stall requires investigation',
     next: 'Check worker claims, diagnose affected jobs and requeue only the verified stuck screening work. Never bulk-release held photos.' },
@@ -40,6 +42,67 @@ export function notify(kind, line, { dryRun = false, spawn = spawnSync, now = Da
   return failed;
 }
 
+/** Reads the outage state from the same aggregate; a missing field means no outage to announce. */
+function parseOutage(counts) {
+  const state = counts.fdcOutage;
+  if (state == null) return { startedAt: null, endedAt: null, waiting: 0 };
+  if (typeof state !== 'object' || Array.isArray(state)) throw new CheckError('Invalid outage state');
+  const stamp = value => {
+    if (value == null) return null;
+    if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) throw new CheckError('Invalid outage state');
+    return value;
+  };
+  const waiting = counts.fdcWaiting;
+  if (!Number.isSafeInteger(waiting) || waiting < 0) throw new CheckError('Invalid outage state');
+  return { startedAt: stamp(state.startedAt), endedAt: stamp(state.endedAt), waiting };
+}
+
+function outageMessages(outage) {
+  const rows = [];
+  if (outage.startedAt) {
+    rows.push({
+      kind: 'start', epoch: Math.floor(Date.parse(outage.startedAt) / 1000),
+      summary: 'USDA FoodData Central outage: meals are waiting',
+      body: `USDA FoodData Central outage started at ${outage.startedAt} · ${outage.waiting} meals waiting. Meals wait up to 7 days; the cron probes USDA every 5 minutes and releases them when it answers.`,
+    });
+  }
+  if (outage.endedAt) {
+    rows.push({
+      kind: 'end', epoch: Math.floor(Date.parse(outage.endedAt) / 1000),
+      summary: 'USDA FoodData Central outage ended',
+      body: `USDA FoodData Central outage ended at ${outage.endedAt}. Waiting meals are being released a few at a time.`,
+    });
+  }
+  return rows;
+}
+
+// One row per seat per outage transition: the row id carries the transition
+// timestamp, so a later run sees the existing row and a new outage gets new ones.
+/** Queues the outage start/end rows. Returns the seat:kind pairs it failed to reach. */
+export function notifyOutage(outage, { dryRun = false, spawn = spawnSync, out = console.log } = {}) {
+  const options = { encoding: 'utf8', timeout: 10_000, maxBuffer: 16_384 };
+  const failed = [];
+  for (const row of outageMessages(outage)) {
+    for (const target of outageTargets) {
+      const seat = target.split('@')[0];
+      const id = `qitem-fdc-outage-${row.kind}-${row.epoch}-${seat}`;
+      const priority = 'routine';
+      if (dryRun) { out(JSON.stringify({ id, target, priority, summary: row.summary, body: row.body })); continue; }
+      try {
+        // Any non-zero show (including rig being down) counts as "not queued yet":
+        // a duplicate message is safer than a missed one, and the fixed id still dedups.
+        if (spawn('rig', ['queue', 'show', id, '--json'], options).status === 0) continue;
+        const sent = spawn('rig', ['queue', 'create', '--id', id, '--destination', target, '--priority', priority,
+          '--summary', row.summary, '--body', '-', '--json'], { ...options, input: row.body });
+        if (sent.status !== 0) failed.push(`${row.kind}:${seat}`);
+      } catch {
+        failed.push(`${row.kind}:${seat}`);
+      }
+    }
+  }
+  return failed;
+}
+
 /** 0 clear, 2 stalled, 1 the check is broken or the argument is wrong (only a broken check pages). Delivery never changes the code. */
 export function main(argv, { read, spawn, now, out = console.log, err = console.error } = {}) {
   const dryRun = argv.length === 1 && argv[0] === '--dry-run';
@@ -51,9 +114,12 @@ export function main(argv, { read, spawn, now, out = console.log, err = console.
       err(`Photo screening ${kind} alarm delivery failed`);
     }
   };
-  let line, code;
+  let line, code, counts;
   try {
-    code = run({ ...(dryRun ? { read: () => fixture } : read ? { read } : {}), write: result => { line = result; } });
+    counts = dryRun ? fixture : read ? read() : readCounts();
+    const outcome = assess(counts);
+    line = outcome.message;
+    code = outcome.exitCode;
   } catch (error) {
     line = `Photo screening check failed · ${safeMessage(error)}`;
     try { err(line); } catch {}
@@ -62,5 +128,15 @@ export function main(argv, { read, spawn, now, out = console.log, err = console.
   }
   try { out(line); } catch {}
   if (code === 2) deliver('stall', line);
+  // The outage read shares the one query; a bad outage part is logged and
+  // never suppresses the screening result or changes its exit code.
+  try {
+    const outage = parseOutage(counts);
+    for (const seat of notifyOutage(outage, { dryRun, spawn, out: dryRun ? err : out })) {
+      err(`USDA outage message delivery failed for ${seat}`);
+    }
+  } catch {
+    err('USDA outage status unavailable');
+  }
   return code;
 }

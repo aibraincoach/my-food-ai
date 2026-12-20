@@ -153,3 +153,134 @@ test('an unexpected error logs its class name and nothing it carries',()=>{
  assert.equal(safeMessage(odd),'Unexpected error');
  assert.equal(safeMessage('postgresql://u:secret@host'),'Unexpected error');
 });
+
+// #1906: outage start and end rows ride on the same screening read.
+const outageRead=(fdcOutage,fdcWaiting=9)=>({...stalled,fdcOutage,fdcWaiting});
+// A fake rig that remembers created ids, so a second run dedups like the real queue.
+function trackingRig({createStatus=0}={}){
+ const existing=new Set(),calls=[];
+ const spawn=(command,args,options)=>{
+  calls.push({command,args,input:options?.input});
+  if(args[1]==='show')return {status:existing.has(args[2])?0:1};
+  if(args[1]==='create'){
+   if(createStatus!==0)return {status:createStatus};
+   existing.add(args[args.indexOf('--id')+1]);
+   return {status:0};
+  }
+  return {status:1};
+ };
+ return {spawn,calls,existing,creates:()=>calls.filter(c=>c.args[1]==='create'),
+  outageCreates:()=>calls.filter(c=>c.args[1]==='create'&&String(c.args[c.args.indexOf('--id')+1]).startsWith('qitem-fdc-outage-'))};
+}
+const arg=(call,name)=>call.args[call.args.indexOf(name)+1];
+
+test('an outage start row is queued once per transition to the planner and intake-lead',()=>{
+ const rig=trackingRig(),{io}=quiet();
+ const started='2026-12-20T15:43:00Z';
+ const read=()=>outageRead({active:true,startedAt:started,endedAt:null});
+ assert.equal(main([],{read,spawn:rig.spawn,now,...io}),2);
+ const creates=rig.outageCreates();
+ assert.deepEqual(creates.map(c=>arg(c,'--destination')),['plan-planner@myfoodai','intake-lead@myfoodai']);
+ const epoch=Math.floor(Date.parse(started)/1000);
+ assert.deepEqual(creates.map(c=>arg(c,'--id')),[
+  `qitem-fdc-outage-start-${epoch}-plan-planner`,`qitem-fdc-outage-start-${epoch}-intake-lead`]);
+ assert.ok(creates.every(c=>arg(c,'--summary')==='USDA FoodData Central outage: meals are waiting'));
+ assert.ok(creates.every(c=>c.input.startsWith('USDA FoodData Central outage started at 2026-12-20T15:43:00Z · 9 meals waiting.')));
+ assert.equal(main([],{read,spawn:rig.spawn,now,...io}),2);
+ assert.equal(rig.outageCreates().length,2,'second run with the same started_at sends nothing');
+});
+
+test('an outage end row is queued once per transition',()=>{
+ const rig=trackingRig(),{io}=quiet();
+ const ended='2026-12-20T16:10:00Z';
+ const read=()=>outageRead({active:false,startedAt:null,endedAt:ended});
+ assert.equal(main([],{read,spawn:rig.spawn,now,...io}),2);
+ const creates=rig.outageCreates();
+ const epoch=Math.floor(Date.parse(ended)/1000);
+ assert.deepEqual(creates.map(c=>arg(c,'--destination')),['plan-planner@myfoodai','intake-lead@myfoodai']);
+ assert.deepEqual(creates.map(c=>arg(c,'--id')),[
+  `qitem-fdc-outage-end-${epoch}-plan-planner`,`qitem-fdc-outage-end-${epoch}-intake-lead`]);
+ assert.ok(creates.every(c=>arg(c,'--summary')==='USDA FoodData Central outage ended'));
+ assert.ok(creates.every(c=>c.input.startsWith('USDA FoodData Central outage ended at 2026-12-20T16:10:00Z. Waiting meals are being released')));
+ assert.equal(main([],{read,spawn:rig.spawn,now,...io}),2);
+ assert.equal(rig.outageCreates().length,2,'second run with the same ended_at sends nothing');
+});
+
+test('an unannounced start and end in one run sends both once, and a new outage gets new rows',()=>{
+ const rig=trackingRig(),{io}=quiet();
+ const first=()=>outageRead({active:false,startedAt:'2026-12-20T15:43:00Z',endedAt:'2026-12-20T16:10:00Z'});
+ assert.equal(main([],{read:first,spawn:rig.spawn,now,...io}),2);
+ const creates=rig.outageCreates();
+ assert.equal(creates.length,4);
+ assert.deepEqual(creates.map(c=>arg(c,'--id').split('-').slice(0,4).join('-')),
+  ['qitem-fdc-outage-start','qitem-fdc-outage-start','qitem-fdc-outage-end','qitem-fdc-outage-end']);
+ assert.equal(main([],{read:first,spawn:rig.spawn,now,...io}),2);
+ assert.equal(rig.outageCreates().length,4,'same transitions send nothing more');
+ const second=()=>outageRead({active:true,startedAt:'2026-12-21T09:00:00Z',endedAt:'2026-12-20T16:10:00Z'});
+ assert.equal(main([],{read:second,spawn:rig.spawn,now,...io}),2);
+ assert.equal(rig.outageCreates().length,6,'a new started_at sends a new start to both seats');
+ assert.ok(rig.outageCreates().slice(4).every(c=>arg(c,'--id').includes(`start-${Math.floor(Date.parse('2026-12-21T09:00:00Z')/1000)}`)));
+});
+
+test('an outage row delivery failure never changes the exit code',()=>{
+ const rig=trackingRig({createStatus:1}),{err,io}=quiet();
+ assert.equal(main([],{read:()=>outageRead({active:true,startedAt:'2026-12-20T15:43:00Z',endedAt:null}),spawn:rig.spawn,now,...io}),2);
+ assert.ok(err.includes('USDA outage message delivery failed for start:plan-planner'));
+ assert.ok(err.includes('USDA outage message delivery failed for start:intake-lead'));
+ const clear=()=>({pending:0,stale:0,oldestSeconds:null,failed:0,fdcOutage:{active:true,startedAt:'2026-12-20T15:43:00Z',endedAt:null},fdcWaiting:9});
+ const q=quiet();
+ assert.equal(main([],{read:clear,spawn:rig.spawn,now,...q.io}),0,'delivery failure keeps a clear exit 0');
+ assert.ok(q.err.includes('USDA outage message delivery failed for start:plan-planner'));
+});
+
+test('a malformed outage read is logged and never suppresses a stall or broken page',()=>{
+ const rig=trackingRig(),{err,io}=quiet();
+ assert.equal(main([],{read:()=>outageRead('bad'),spawn:rig.spawn,now,...io}),2);
+ assert.ok(err.includes('USDA outage status unavailable'));
+ assert.deepEqual(rig.creates().filter(c=>arg(c,'--id').startsWith('qitem-screening-stall-')).map(c=>arg(c,'--destination')),
+  ['build-builder@myfoodai','intake-lead@myfoodai']);
+ const q=quiet(),broken=trackingRig();
+ assert.equal(main([],{read:()=>{throw Error('read failed')},spawn:broken.spawn,now,...q.io}),1);
+ assert.ok(q.err.includes('Photo screening check failed · Unexpected error (Error)'));
+ assert.equal(broken.creates().filter(c=>arg(c,'--id').startsWith('qitem-screening-broken-')).length,2);
+ const badWaiting=()=>({...stalled,fdcOutage:{active:true,startedAt:'2026-12-20T15:43:00Z',endedAt:null},fdcWaiting:'9'});
+ const r=quiet(),rig2=trackingRig();
+ assert.equal(main([],{read:badWaiting,spawn:rig2.spawn,now,...r.io}),2);
+ assert.ok(r.err.includes('USDA outage status unavailable'));
+ assert.equal(rig2.outageCreates().length,0);
+});
+
+test('--dry-run prints the outage rows to stderr and sends nothing',()=>{
+ let spawned=0;
+ const spawn=()=>{spawned++;return {status:0};};
+ const {out,err,io}=quiet();
+ assert.equal(main(['--dry-run'],{spawn,now,...io}),2);
+ assert.equal(spawned,0,'dry run never calls rig');
+ assert.equal(out.length,3,'screening summary and its two stall rows stay on stdout');
+ assert.ok(out.slice(1).every(line=>JSON.parse(line).priority==='urgent'));
+ const notices=err.map(line=>JSON.parse(line));
+ assert.equal(notices.length,4);
+ assert.deepEqual(notices.map(n=>n.target),['plan-planner@myfoodai','intake-lead@myfoodai','plan-planner@myfoodai','intake-lead@myfoodai']);
+ assert.ok(notices.every(n=>n.priority==='routine'&&n.id.startsWith('qitem-fdc-outage-')));
+ assert.match(notices[0].body,/outage started at 2026-12-20T15:43:00Z · 9 meals waiting/);
+ assert.match(notices[2].body,/outage ended at 2026-12-20T16:10:00Z/);
+});
+
+test('one run reads production once and that read includes the outage state',()=>{
+ let reads=0;
+ const {io}=quiet(),rig=trackingRig();
+ const read=()=>{reads++;return outageRead({active:false,startedAt:'2026-12-20T15:43:00Z',endedAt:null});};
+ assert.equal(main([],{read,spawn:rig.spawn,now,...io}),2);
+ assert.equal(reads,1,'exactly one read per run');
+ let spawns=0,input='';
+ const spawn=(command,args,options)=>{spawns++;input=options.input;return {status:0,stdout:JSON.stringify({
+  pending:0,stale:0,oldestSeconds:null,failed:0,
+  fdcOutage:{active:true,startedAt:'2026-12-20T15:43:00Z',endedAt:null},fdcWaiting:9})};};
+ const counts=readCounts({env:{SUPABASE_DB_URL:'postgresql://u:p@aws-0-x.pooler.supabase.com:6543/postgres'},spawn});
+ assert.equal(spawns,1,'one psql call, no second connection');
+ assert.match(input,/fdc_outage_state/);
+ assert.match(input,/fdc: unavailable/);
+ assert.match(input,/read only/);
+ assert.deepEqual(counts.fdcOutage,{active:true,startedAt:'2026-12-20T15:43:00Z',endedAt:null});
+ assert.equal(counts.fdcWaiting,9);
+});
