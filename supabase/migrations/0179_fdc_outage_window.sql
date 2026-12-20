@@ -131,6 +131,10 @@ declare r record; n int:=0; stamp timestamptz:=clock_timestamp();
 begin
  if p_since is null then raise exception 'A start time is required' using errcode='22023'; end if;
  if p_requeue_seconds is null or p_requeue_seconds<0 or p_requeue_seconds>3600 then raise exception 'Invalid recovery delay' using errcode='22023'; end if;
+ -- One recovery at a time: an overlapping tick waits, then sees the marker or
+ -- the rows, so it can never mark recovered_at while another tick holds rows.
+ perform pg_advisory_xact_lock(hashtext('fdc_outage_recovery')::bigint);
+ if (select recovered_at from public.fdc_outage_state where id) is not null then return 0; end if;
  for r in
   select p.id as post_id,j.id as job_id,j.finished_at,j.created_at,j.payload
    from public.posts p
