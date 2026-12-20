@@ -27,16 +27,16 @@ test('stored meal card uses its recorded local day across UTC midnight, matching
  const live=await readCardData(db,'owner',source,'Asia/Tokyo');
  assert.equal(stored.hydration.totalMl,650);assert.equal(stored.hydration.drinksMl,570);assert.equal(stored.waterLine,live.waterLine);
  assert.equal(stored.waterLine,'Water in this meal: 80 ml · Consumed today: 650 ml');
- const legacy=await readStoredCardData(hydrationFixture(null),'owner',source);
- assert.equal(legacy.hydration.totalMl,320,'legacy unknown zone is explicitly qualified as UTC');
+ await assert.rejects(readStoredCardData(hydrationFixture(null),'owner',source),/time zone is missing/,'a meal without a stored zone raises instead of falling back to UTC');
 });
 
 test('the renderer only reads the committed zone; it cannot choose or repair stored metadata',async()=>{
  const db=hydrationFixture('Asia/Tokyo');
  assert.equal(await renderTimeZone(db,'meal'),'Asia/Tokyo');
  assert.equal(db.post.render_time_zone,'Asia/Tokyo');
- const missing=hydrationFixture(null);assert.equal(await renderTimeZone(missing,'meal'),'UTC');
- assert.equal(missing.post.render_time_zone,null,'C2 removes this read default after the held backfill');
+ const missing=hydrationFixture(null);await assert.rejects(renderTimeZone(missing,'meal'),/time zone is missing/);
+ assert.equal(missing.post.render_time_zone,null,'a missing zone raises; the renderer never writes a default');
+ const invalid=hydrationFixture('Not/AZone');await assert.rejects(renderTimeZone(invalid,'meal'),/time zone is invalid/);
 });
 
 test('upload reservation carries a validated capture zone into the published post atomically and clears the tombstone',{skip:!process.env.SUPABASE_DB_URL},async()=>{

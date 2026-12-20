@@ -4,7 +4,7 @@ import {execFileSync,spawn} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
-const run=sql=>{const db=process.env.TEST_SQL_DATABASE_URL;assert.ok(db,'Disposable TEST_SQL_DATABASE_URL required');assert.ok(['localhost','127.0.0.1'].includes(new URL(db).hostname),'Loopback disposable only');return execFileSync('/usr/pgsql-17/bin/psql',['-XqAt','-v','ON_ERROR_STOP=1',db],{input:"begin;set local statement_timeout='8s';set local lock_timeout='1s';"+sql+'rollback;',encoding:'utf8',timeout:15000});};
+const run=sql=>{const db=process.env.TEST_SQL_DATABASE_URL;assert.ok(db,'Disposable TEST_SQL_DATABASE_URL required');assert.ok(['localhost','127.0.0.1','[::1]'].includes(new URL(db).hostname),'Loopback disposable only');return execFileSync('psql',['-XqAt','-v','ON_ERROR_STOP=1',db],{input:"begin;set local statement_timeout='8s';set local lock_timeout='1s';"+sql+'rollback;',encoding:'utf8',timeout:15000});};
 test('native final catalog has no retired objects/callers, current diagnostics and tile publication remain',()=>{
  const result=run(`do $$declare u uuid:=gen_random_uuid();op uuid:=gen_random_uuid();p uuid;again uuid;key text:=repeat('a',64);n jsonb:='{"calories":0,"protein_g":0,"carbs_g":0,"fat_g":0,"micronutrients":[]}';begin
  if to_regclass('public.composer_drink_readings') is not null or exists(select 1 from pg_proc p join pg_namespace ns on ns.oid=p.pronamespace where ns.nspname='public' and p.proname in('publish_photo_drink_operation','publish_composer_drinks','correct_composer_drinks')) then raise exception 'Retired catalog objects remain';end if;
@@ -24,9 +24,9 @@ test('retirement refuses undisposed old readings before dropping data',()=>{
 });
 
 for(const target of ['composer_drink_readings','freeze_reports'])test(`a pending old ${target} insert is seen by the locked retirement guard`,{timeout:20000},async()=>{
- const db=process.env.TEST_SQL_DATABASE_URL;assert.ok(db,'Disposable TEST_SQL_DATABASE_URL required');assert.ok(['localhost','127.0.0.1'].includes(new URL(db).hostname),'Loopback disposable only');
+ const db=process.env.TEST_SQL_DATABASE_URL;assert.ok(db,'Disposable TEST_SQL_DATABASE_URL required');assert.ok(['localhost','127.0.0.1','[::1]'].includes(new URL(db).hostname),'Loopback disposable only');
  const tag=randomUUID().replaceAll('-',''),schema='test_retirement_lock_'+tag;
- const query=sql=>execFileSync('/usr/pgsql-17/bin/psql',['-XqAt','-v','ON_ERROR_STOP=1',db],{input:sql,encoding:'utf8',timeout:8000});
+ const query=sql=>execFileSync('psql',['-XqAt','-v','ON_ERROR_STOP=1',db],{input:sql,encoding:'utf8',timeout:8000});
  const prior=readFileSync(new URL('../../supabase/migrations/0077_freeze_reports.sql',import.meta.url),'utf8');
  const oldValidator=prior.slice(prior.indexOf('create function public.freeze_report_events_valid'),prior.indexOf('revoke all on function public.freeze_report_events_valid')).replaceAll('public.',schema+'.');
  const source=readFileSync(new URL('../../supabase/migrations/0176_remove_retired_paths.sql',import.meta.url),'utf8');
@@ -34,7 +34,7 @@ for(const target of ['composer_drink_readings','freeze_reports'])test(`a pending
  // of both affected tables. Only the lock wait is extended for this control.
  const migration=source.replaceAll('public.',schema+'.').replace("lock_timeout='1s'","lock_timeout='5s'");
  function session(application){
-  const child=spawn('/usr/pgsql-17/bin/psql',['-XqAt','-v','ON_ERROR_STOP=1',db],{env:{...process.env,PGAPPNAME:application}});let stdout='',stderr='';
+  const child=spawn('psql',['-XqAt','-v','ON_ERROR_STOP=1',db],{env:{...process.env,PGAPPNAME:application}});let stdout='',stderr='';
   child.stdout.on('data',chunk=>{stdout+=chunk;});child.stderr.on('data',chunk=>{stderr+=chunk;});
   const done=new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',code=>resolve({code,stdout,stderr}));});
   return{child,done,output:()=>stdout};

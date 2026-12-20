@@ -23,7 +23,7 @@ export async function findPrior(admin:SupabaseClient,postId:string):Promise<{hin
  const {data:post,error:postError,status:postStatus}=await admin.from('posts').select('user_id').eq('id',postId).is('deleted_at',null).maybeSingle();
  if(postError)throw ioError('Current meal identity could not be read.',postError,postStatus);
  if(!post)return null;
- // The legacy candidate RPC includes deleted rows. Check each returned identity
+ // The candidate RPC includes deleted rows. Check each returned identity
  // before reading its items, with the same owner and ready-state boundary.
  const eligible=async(id:string)=>{
   const {data:source,error,status}=await admin.from('posts').select('id').eq('id',id).eq('user_id',post.user_id).eq('status','ready').is('deleted_at',null).maybeSingle();

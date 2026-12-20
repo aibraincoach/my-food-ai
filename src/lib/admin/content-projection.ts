@@ -6,7 +6,6 @@ const id=(v:unknown):string=>{if(!adminUuid(v))throw Error('Invalid admin id');r
 const numeric=(v:unknown):number|string|null=>{if(v===null)return null;if((typeof v==='number'||typeof v==='string')&&v!==''&&Number.isFinite(Number(v)))return v;throw Error('Invalid admin number');};
 export function list(v:unknown,max=101):unknown[]{if(!Array.isArray(v)||v.length>max)throw Error('Invalid admin list');return v;}
 function projectScreening(value:unknown){
- if(value===undefined)return{held:false,photos:[]}; // Pre-migration legacy data.
  const r=record(value);if(typeof r.held!=='boolean')throw Error('Invalid photo hold');
  return{held:r.held,photos:list(r.photos,100).map(value=>{const row=record(value);
   if(!['pending','none','sexual','nudity','minor_sexual_or_abusive','violence','unknown'].includes(String(row.verdict))||typeof row.verdict!=='string'||typeof row.released!=='boolean'||typeof row.missing_digest!=='boolean')throw Error('Invalid photo hold');
