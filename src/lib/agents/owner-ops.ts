@@ -119,7 +119,7 @@ export async function callOwnerTool(identity:AgentIdentity,name:unknown,args:Own
    const person=args.person_id===undefined||args.person_id===null?null:uuid(args.person_id);
    const from=args.from===undefined||args.from===null?null:instant(args.from,true);
    const until=args.until===undefined||args.until===null?null:instant(args.until,true);
-   if(from&&until&&Date.parse(until)<Date.parse(from))throw new AgentError('route_9588923e9714',400);
+   if(from&&until&&Date.parse(until)<=Date.parse(from))throw new AgentError('route_9588923e9714',400);
    const visibility=args.visibility===undefined||args.visibility===null?null:args.visibility;
    if(visibility!==null&&(typeof visibility!=='string'||!['only_me','followers','everyone'].includes(visibility)))throw invalid();
    const status=args.status===undefined||args.status===null?null:args.status;

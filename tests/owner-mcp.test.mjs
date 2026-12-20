@@ -307,3 +307,18 @@ for(const[title,get,status,code]of[
  ops.setStore({get:get});
  await assert.rejects(()=>ops.call(identity,'get_photo',{post_id:uuid,media_id:uuid},ops.db),error=>error.status===status&&error.message_code===code);
 });
+
+test('list_meals refuses an empty range and documents the until rule',async()=>{
+ const db=mockDb({owner_mcp_list_meals:()=>({data:[],error:null})});
+ await assert.rejects(()=>callOwnerTool(identity,'list_meals',{person_id:uuid,from:'2026-12-19',until:'2026-12-19'},db),error=>error.status===400&&error.message_code==='route_9588923e9714');
+ assert.deepEqual(db.calls,[],'equal dates never reach the database');
+ await callOwnerTool(identity,'list_meals',{person_id:uuid,from:'2026-12-19',until:'2026-12-20'},db);
+ assert.equal(db.calls.length,1);
+ assert.equal(db.calls[0].args.p_from,'2026-12-19T00:00:00.000Z');
+ assert.equal(db.calls[0].args.p_until,'2026-12-20T00:00:00.000Z');
+ for(const name of['list_meals','overview']){
+  const tool=OWNER_TOOLS.find(tool=>tool.name===name);
+  assert.match(tool.description,/"until" is not included/);
+  assert.match(tool.description,/for one whole day, send the next day as "until"/);
+ }
+});
