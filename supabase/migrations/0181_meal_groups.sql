@@ -110,7 +110,7 @@ begin
  select * into g from public.meal_groups where id=p_group_id and user_id=uid for update;
  if not found then raise exception 'Meal unavailable' using errcode='42501'; end if;
  if exists(select 1 from public.meal_group_posts where group_id=p_group_id and post_id=p_post_id) then return jsonb_build_object('ok',true,'group_id',p_group_id,'joined',0); end if;
- if exists(select 1 from public.meal_group_posts where post_id=p_post_id) then raise exception 'A photo is already in another meal' using errcode='PT409'; end if;
+ if exists(select 1 from public.meal_group_posts where post_id=p_post_id and user_id=uid) then raise exception 'A photo is already in another meal' using errcode='PT409'; end if;
  -- A soft-deleted group cannot take a live photo.
  if not exists(select 1 from public.meal_group_posts gp join public.posts p2 on p2.id=gp.post_id
    where gp.group_id=p_group_id and p2.deleted_at is null) then

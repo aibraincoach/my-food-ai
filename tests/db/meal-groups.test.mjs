@@ -473,6 +473,13 @@ test('Edit time on a grouped member uses the group first-photo baseline; other u
   perform set_config('request.jwt.claims',jsonb_build_object('sub',o,'role','authenticated')::text,true);
   insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(gen_random_uuid(),o,'other',now()-interval '10 minutes','ready','everyone');
   begin perform public.group_meals(array[p1,(select id from public.posts where user_id=o limit 1)],'UTC'); raise exception 'other user grouped owner post'; exception when insufficient_privilege then null; end;
+  -- Another user's own group cannot be given the owner's grouped post with PT409; it is refused as invalid.
+  declare o1 uuid:=gen_random_uuid(); o2 uuid:=gen_random_uuid(); g2 uuid; begin
+   insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(o1,o,'o1',now()-interval '8 minutes','ready','everyone'),(o2,o,'o2',now()-interval '6 minutes','ready','everyone');
+   insert into public.post_locations(post_id,lat,lng) values(o1,35.6812,139.7671),(o2,35.6812,139.7671);
+   g2:=(public.group_meals(array[o1,o2],'UTC')->>'group_id')::uuid;
+   begin perform public.join_meal_group(g2,p1,'UTC'); raise exception 'other user joined owner grouped post'; exception when invalid_parameter_value then null; end;
+  end;
  end $t$;
  select 'SHIFT_BASELINE_AND_GROUP_SCOPE_PASS';`;
  const r=run(body);
