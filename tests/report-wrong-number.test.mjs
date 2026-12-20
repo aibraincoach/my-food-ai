@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildReportRequest,clampReportNote,initialReportChoice,reportOutcome} from '../src/lib/reports/submit.ts';
+
+test('the sheet opens with Whole meal and Something else chosen so Send works in two taps',()=>{
+ assert.deepEqual(initialReportChoice(),{food:'whole',reason:'other',note:''});
+ const req=buildReportRequest('11111111-1111-4111-8111-111111111111',{modelCommentId:'22222222-2222-4222-8222-222222222222',fingerprint:'a'.repeat(32)},initialReportChoice());
+ assert.equal(req.kind,'numbers');assert.equal(req.targetItemId,null);assert.equal(req.reason,'other');assert.equal(req.note,'');
+});
+test('a chosen food and note are sent; the note counts characters and stops at 280',()=>{
+ const note='😀'.repeat(300);assert.equal(Array.from(clampReportNote(note)).length,280);
+ const req=buildReportRequest('r',{modelCommentId:'m',fingerprint:'f'},{food:'33333333-3333-4333-8333-333333333333',reason:'high',note:'Too much salt'});
+ assert.equal(req.targetItemId,'33333333-3333-4333-8333-333333333333');assert.equal(req.reason,'high');assert.equal(req.note,'Too much salt');
+});
+test('send outcomes map to sent, stale (meal changed), gone (meal removed) and failed; a retry reuses the same requestId',()=>{
+ assert.equal(reportOutcome(201),'sent');assert.equal(reportOutcome(409),'stale');assert.equal(reportOutcome(404),'gone');assert.equal(reportOutcome(500),'failed');assert.equal(reportOutcome(400),'failed');
+ const choice={food:'whole',reason:'other',note:'Keep this note'};
+ const first=buildReportRequest('same-request',{modelCommentId:'m',fingerprint:'f'},choice);
+ const retry=buildReportRequest('same-request',{modelCommentId:'m',fingerprint:'f'},choice);
+ assert.equal(retry.requestId,first.requestId);assert.equal(retry.note,'Keep this note');
+});

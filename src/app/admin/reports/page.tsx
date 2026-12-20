@@ -17,7 +17,8 @@ async function ReportsContent({searchParams}:{searchParams:Promise<{before?:stri
  try{
   const{user}=await requireOwner(scope.signal);const zone=await getTimeZone();
   const before=(await searchParams).before??null;
-  let result;try{result=await readAdminReports(null,before,false,scope.signal);}catch{notFound();}
+  type ReportRow={id:string;post_id:string;user_id:string;handle:string|null;kind:string;reason:string;note:string;created_at:string;opened_at:string|null;meal_caption:string;meal_deleted:boolean};
+  let result:{reports:ReportRow[];nextCursor:string|null};try{result=(await readAdminReports(null,before,false,scope.signal)) as unknown as {reports:ReportRow[];nextCursor:string|null};}catch{notFound();}
   return <ConsoleFrame actor={user.email??user.id} section="reports">
    <h1 className="text-title">{copy.allReports}</h1>
    <p>{copy.allReportsNote}</p>

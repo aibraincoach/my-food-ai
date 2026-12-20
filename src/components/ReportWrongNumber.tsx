@@ -3,13 +3,14 @@ import {Button} from '@/components/ui/Button';
 import {Sheet} from '@/components/ui/Sheet';
 import {useTranslations} from 'next-intl';
 import {useEffect, useRef, useState} from 'react';
+import {buildReportRequest,clampReportNote,initialReportChoice,reportOutcome,type ReportPhase,type ReportRevision} from '@/lib/reports/submit';
 
 // #1468 / Round 53B: report a wrong number on the owner's own meal. Two taps:
 // the sheet opens with "Whole meal" and "Something else" already chosen so
 // Send works at once. A failed send keeps the note and reuses the same requestId.
 type ReportItem = {id: string; name: string};
-type Revision = {modelCommentId: string; fingerprint: string};
-type Phase = 'loading' | 'form' | 'sending' | 'sent' | 'failed' | 'stale' | 'gone';
+type Revision = ReportRevision;
+type Phase = ReportPhase;
 
 export default function ReportWrongNumber({postId, autoOpen = false}: {postId: string; autoOpen?: boolean}) {
   const t = useTranslations('postMenu');
@@ -27,7 +28,7 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
   const openSheet = async () => {
     if (busy.current) return;
     busy.current = true;
-    setOpen(true); setPhase('loading'); setFood('whole'); setReason('other'); setNote('');
+    setOpen(true); setPhase('loading'); const initial = initialReportChoice(); setFood(initial.food); setReason(initial.reason); setNote(initial.note);
     requestId.current = crypto.randomUUID();
     try {
       const response = await fetch(`/api/posts/${postId}/reports`, {cache: 'no-store'});
@@ -56,12 +57,9 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
     try {
       const response = await fetch(`/api/posts/${postId}/reports`, {
         method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({requestId: requestId.current, modelCommentId: revision.modelCommentId, fingerprint: revision.fingerprint, kind: 'numbers', targetItemId: food === 'whole' ? null : food, reason, note}),
+        body: JSON.stringify(buildReportRequest(requestId.current, revision, {food, reason, note})),
       });
-      if (response.status === 201) setPhase('sent');
-      else if (response.status === 409) setPhase('stale');
-      else if (response.status === 404) setPhase('gone');
-      else setPhase('failed');
+      setPhase(reportOutcome(response.status));
     } catch { setPhase('failed'); } finally { busy.current = false; }
   };
 
@@ -90,7 +88,7 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
             <label key={value} className="flex min-h-tap items-center gap-3 text-body"><input type="radio" name="report-reason" value={value} checked={reason === value} onChange={() => setReason(value)}/>{t(key)}</label>)}
         </fieldset>
         <label className="flex flex-col gap-1 text-detail"><span className="text-muted">{t('reportNotePlaceholder')}</span>
-          <textarea value={note} maxLength={280} disabled={phase === 'sending' || phase === 'stale'} onChange={event => setNote(Array.from(event.target.value).slice(0, 280).join(''))} rows={3} className="rounded-field border border-line bg-white px-3 py-2"/>
+          <textarea value={note} maxLength={280} disabled={phase === 'sending' || phase === 'stale'} onChange={event => setNote(clampReportNote(event.target.value))} rows={3} className="rounded-field border border-line bg-white px-3 py-2"/>
           <span className="self-end text-meta text-muted">{counter}</span>
         </label>
         {phase === 'failed' && <p role="alert" className="text-detail text-muted">{support('failed')}</p>}
