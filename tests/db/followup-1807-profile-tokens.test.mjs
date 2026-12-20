@@ -12,20 +12,23 @@ test('profile agent list hides owner keys', async () => {
   assert.ok(['127.0.0.1', 'localhost'].includes(new URL(process.env.SUPABASE_DB_URL).hostname), 'Disposable local database only');
   const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, {auth: {persistSession: false}});
   const userId = randomUUID();
-  await admin.auth.admin.createUser({id: userId, email: `followup-1807-${userId}@invalid`, email_confirm: true});
-  const now = new Date().toISOString();
-  const rows = [
-    {user_id: userId, name: 'Person token', mode: 'read_write', access_kind: 'token', token_hash: 'h1', token_last4: '0001', created_at: now, expires_at: null},
-    {user_id: userId, name: 'Person link', mode: 'read_only', access_kind: 'link', token_hash: 'h2', token_last4: '0002', created_at: now},
-    {user_id: userId, name: 'Owner key', mode: 'read_only', access_kind: 'owner', token_hash: 'h3', token_last4: '0003', created_at: now, expires_at: null},
-  ];
-  for (const row of rows) {
-    const {error} = await admin.from('agent_tokens').insert(row);
-    assert.ifError(error);
+  try {
+    await admin.auth.admin.createUser({id: userId, email: `followup-1807-${userId}@invalid`, email_confirm: true});
+    const now = new Date().toISOString();
+    const rows = [
+      {user_id: userId, name: 'Person token', mode: 'read_write', access_kind: 'token', token_hash: 'h1', token_last4: '0001', created_at: now, expires_at: null},
+      {user_id: userId, name: 'Person link', mode: 'read_only', access_kind: 'link', token_hash: 'h2', token_last4: '0002', created_at: now},
+      {user_id: userId, name: 'Owner key', mode: 'read_only', access_kind: 'owner', token_hash: 'h3', token_last4: '0003', created_at: now, expires_at: null},
+    ];
+    for (const row of rows) {
+      const {error} = await admin.from('agent_tokens').insert(row);
+      assert.ifError(error);
+    }
+    const listed = await listProfileAgentTokens(admin, userId);
+    assert.deepEqual(listed.map(r => r.name).sort(), ['Person link', 'Person token']);
+    assert.ok(listed.every(r => r.access_kind !== 'owner'));
+  } finally {
+    await admin.from('agent_tokens').delete().eq('user_id', userId);
+    await admin.auth.admin.deleteUser(userId);
   }
-  const listed = await listProfileAgentTokens(admin, userId);
-  assert.deepEqual(listed.map(r => r.name).sort(), ['Person link', 'Person token']);
-  assert.ok(listed.every(r => r.access_kind !== 'owner'));
-  await admin.from('agent_tokens').delete().eq('user_id', userId);
-  await admin.auth.admin.deleteUser(userId);
 });
