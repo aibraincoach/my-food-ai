@@ -35,7 +35,7 @@ language sql stable security definer set search_path=public,pg_temp as $$
   union all
   select coalesce(started_at,created_at)+interval '360 seconds' from public.jobs where status='running'
   union all
-  select coalesce((select last_probe_at from public.fdc_outage_state where id) + interval '5 minutes', clock_timestamp())
+  select coalesce((select last_probe_at from public.fdc_outage_state where id) + interval '5 minutes', now())
    where exists (select 1 from public.jobs j where j.status='queued' and j.error='fdc: unavailable')
  ) wakes
 $$;
@@ -128,7 +128,6 @@ begin
    where p.status='failed'
     and p.fail_reason in ('fdc: unavailable','fdc: search failed with 400.')
     and p.deleted_at is null
-    and p.created_at>=p_since
     and j.status='error'
     and j.kind in ('analyze','correct','recompute')
     and j.error in ('fdc: unavailable','fdc: search failed with 400.')
@@ -150,6 +149,7 @@ begin
    where id=r.job_id;
   n:=n+1;
  end loop;
+ update public.fdc_outage_state set recovered_at=coalesce(recovered_at,stamp), updated_at=stamp where id;
  return n;
 end $$;
 revoke all on function public.recover_fdc_outage_failed_meals(timestamptz,int) from public,anon,authenticated;

@@ -99,18 +99,22 @@ test('outage state, probe throttle, staggered release, one-time recovery and pro
    insert into public.jobs(post_id,kind,status,error,created_at,finished_at) values(old_post,'analyze','error','fdc: search failed with 400.','2026-12-20T02:20:00Z','2026-12-20T02:21:00Z') returning id into old_job;
    update public.posts set active_job_id=old_job where id=old_post;
 
-   insert into public.posts(user_id,status,fail_reason,created_at) values(owner_id,'failed','fdc: unavailable','2026-12-20T09:00:00Z') returning id into corrected_post;
-   insert into public.jobs(post_id,kind,status,error,created_at,finished_at) values(corrected_post,'analyze','error','fdc: unavailable','2026-12-20T09:00:00Z','2026-12-20T09:01:00Z') returning id into corrected_job;
+   -- An older meal whose correction failed during the outage is recovered: the
+   -- failure time, not the post creation time, bounds the outage.
+   insert into public.posts(user_id,status,fail_reason,created_at) values(owner_id,'failed','fdc: unavailable','2026-12-20T02:00:00Z') returning id into corrected_post;
+   insert into public.jobs(post_id,kind,status,error,created_at,finished_at) values(corrected_post,'correct','error','fdc: unavailable','2026-12-20T09:00:00Z','2026-12-20T09:01:00Z') returning id into corrected_job;
    update public.posts set active_job_id=corrected_job where id=corrected_post;
-   insert into public.jobs(post_id,kind,status,created_at) values(corrected_post,'correct','finished','2026-12-20T09:05:00Z');
 
-   insert into public.posts(user_id,status,fail_reason,created_at) values(owner_id,'failed','fdc: unavailable','2026-12-20T10:00:00Z') returning id into again_post;
-   insert into public.jobs(post_id,kind,status,error,created_at,finished_at) values(again_post,'analyze','error','fdc: unavailable','2026-12-20T10:00:00Z','2026-12-20T10:01:00Z') returning id into again_job;
+   insert into public.posts(user_id,status,fail_reason,created_at) values(owner_id,'failed','fdc: unavailable','2026-12-20T09:00:00Z') returning id into again_post;
+   insert into public.jobs(post_id,kind,status,error,created_at,finished_at) values(again_post,'analyze','error','fdc: unavailable','2026-12-20T09:00:00Z','2026-12-20T09:01:00Z') returning id into again_job;
    update public.posts set active_job_id=again_job where id=again_post;
+   insert into public.jobs(post_id,kind,status,created_at) values(again_post,'correct','finished','2026-12-20T09:05:00Z');
+
    insert into public.post_comments(post_id,author,body,created_at) values(again_post,'user','actually this was toast','2026-12-20T10:05:00Z');
 
    recovered:=public.recover_fdc_outage_failed_meals('2026-12-20T08:26:00Z',120);
-   if recovered<>2 then raise exception 'recovery selected % posts, expected 2',recovered; end if;
+   if recovered<>3 then raise exception 'recovery selected % posts, expected 3',recovered; end if;
+   if (select recovered_at from public.fdc_outage_state where id) is null then raise exception 'recovery marker not recorded in SQL'; end if;
 
    select * into row from public.posts where id=post_id;
    if row.status<>'processing' or row.fail_reason is distinct from 'fdc: rate limited' then raise exception 'recovered post state % %',row.status,row.fail_reason; end if;
@@ -127,7 +131,7 @@ test('outage state, probe throttle, staggered release, one-time recovery and pro
    -- Excluded posts stay failed.
    if (select status from public.posts where id=deleted_post)<>'failed' then raise exception 'deleted post recovered'; end if;
    if (select status from public.posts where id=old_post)<>'failed' then raise exception 'pre-outage post recovered'; end if;
-   if (select status from public.posts where id=corrected_post)<>'failed' then raise exception 'reposted post recovered'; end if;
+   if (select status from public.posts where id=corrected_post)<>'processing' then raise exception 'older post failed during the outage was not recovered'; end if;
    if (select status from public.posts where id=again_post)<>'failed' then raise exception 'corrected post recovered'; end if;
 
    -- A second recovery selects none; even a post that failed again with the marker set is skipped.

@@ -333,7 +333,7 @@ test('the one-time recovery runs once and records the outage start once', async 
   assert.deepEqual(marks, ['start']);
   const recovery = db.calls.find(call => call.name === 'recover_fdc_outage_failed_meals');
   assert.equal(recovery.args.p_since, FDC_OUTAGE_SINCE);
-  assert.ok(db.updates[0].recovered_at, 'recovery marker saved');
+  assert.equal(db.updates.length, 0, 'the SQL function records recovered_at atomically');
   assert.equal(db.calls.filter(call => call.name === 'claim_fdc_outage_probe').length, 0, 'no probe without waiting meals');
   // A second tick after the marker selects none.
   const again = fakeOutageDb({ state: { recovered_at: new Date().toISOString() }, recovery: 9, waiting: 0 });

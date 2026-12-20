@@ -25,16 +25,17 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: machineMessage("route_423154fc3564") }, { status: 503, headers });
   }
   try {
-    const holder = randomUUID();
-    const status = await queueTick(admin, holder, LEASE_TTL_SECONDS);
-    // USDA outage maintenance runs on the existing tick: one-time recovery,
-    // then at most one light probe every five minutes while meals wait.
-    let outage = null;
+    // USDA outage maintenance runs on the existing tick before the queue depth
+    // is read: one-time recovery, then at most one light probe every five
+    // minutes while meals wait. A release makes the released jobs due for this
+    // same tick's queue check.
     try {
-      outage = await maintainFdcOutage(admin);
+      await maintainFdcOutage(admin);
     } catch (e) {
       console.error("fdc outage maintenance failed", e instanceof Error ? e.message : "error");
     }
+    const holder = randomUUID();
+    const status = await queueTick(admin, holder, LEASE_TTL_SECONDS);
     if (status.started) {
       const drainUrl = new URL("/api/jobs/drain", request.url);
       drainUrl.searchParams.set("holder", holder);
@@ -45,7 +46,6 @@ export async function GET(request: Request) {
       queued: status.queued,
       running: status.running,
       traffic: status.traffic,
-      outage,
     }, { headers });
   } catch (e) {
     return NextResponse.json(

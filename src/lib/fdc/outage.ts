@@ -93,9 +93,8 @@ export async function maintainFdcOutage(admin: SupabaseClient, options: {
     });
     if (recovery.error) throw ioError(`fdc outage recovery failed: ${recovery.error.message}`, recovery.error, recovery.status);
     recovered = typeof recovery.data === "number" ? recovery.data : 0;
-    const stamp = new Date().toISOString();
-    const mark = await admin.from("fdc_outage_state").update({ recovered_at: stamp, updated_at: stamp }).eq("id", true).is("recovered_at", null);
-    if (mark.error) throw ioError(`fdc outage recovery marker could not be saved: ${mark.error.message}`, mark.error, mark.status);
+    // recover_fdc_outage_failed_meals also records fdc_outage_state.recovered_at
+    // in the same transaction, so later ticks skip recovery.
     if (recovered > 0) {
       const started = await admin.rpc("note_fdc_outage_start");
       if (!started.error && started.data === true) { announce("start"); marks.push("start"); }
