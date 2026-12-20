@@ -594,6 +594,7 @@ test('composer: Show on the map is off by default and disabled with its reason',
     '@/components/ui/Icon': {Icon: 'Icon'}, '@/components/ui/Button': {Button: 'Button'},
     '@/components/PostHandle': {usePostHandle: () => 'owner'},
     '@/lib/posts/eaten-at': {toLocalInput: () => ''},
+    '@/lib/posts/upload-manager': {MAX_SHOTS: 8},
     '@/components/VoiceButton': {default: 'VoiceButton', useVoiceActivity: () => ({active: false, activeRef: {current: false}, onActiveChange() {}})},
   };
   const baseProps = {shots: [], caption: '', setCaption() {}, index: 0, setIndex() {}, notEaten: [], setNotEaten() {}, when: null, setWhen() {}, locationEnabled: true, setLocationEnabled() {}, saveAsMeal: false, setSaveAsMeal() {}, busy: false, error: null, pending: 0, onBack() {}, onPhoto() {}, onSearch() {}, onPost() {}, onRetryUpload() {}, storageFailureText: null, onRemove() {}};

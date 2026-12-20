@@ -53,6 +53,7 @@ function loadLightComposer(locale, desktop) {
     '@/components/PostHandle': {usePostHandle: () => 'owner'},
     '@/lib/posts/eaten-at': {toLocalInput: () => ''},
     '@/lib/posts/capture-failure': captureFailure,
+    '@/lib/posts/upload-manager': {MAX_SHOTS: 8},
     '@/components/VoiceButton': {default: () => null, useVoiceActivity: () => ({active: false, activeRef: {current: false}, onActiveChange() {}})},
   };
   vm.runInNewContext(ts.transpileModule(read('src/components/LightComposer.tsx'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX}}).outputText, {
@@ -205,7 +206,7 @@ function loadCaptureSheet({locale = 'en', uploads = [], manager = {}} = {}) {
     '@/components/ui/TopBar': {TopBar: 'div'},
     '@/lib/location/capture': {requestLocation: async () => null},
     '@/lib/media/camera': {openCamera: async () => ({stream: {getTracks: () => [], getVideoTracks: () => [], getAudioTracks: () => []}, close() {}, flip: async () => ({})}), grabFrame: async () => ({}), cameraVideoConstraints: () => ({}), CameraFlipError: class extends Error {}},
-    '@/lib/posts/upload-manager': {uploadManager: {newest: () => null, stage: (files, fields) => { staged.push(files.map(file => file.name)); return 'op1'; }, update() {}, remove: async () => {}, retry() {}, post: async () => 'op1', ...manager}},
+    '@/lib/posts/upload-manager': {MAX_SHOTS: 8, uploadManager: {newest: () => null, stage: (files, fields) => { staged.push(files.map(file => file.name)); return 'op1'; }, update() {}, remove: async () => {}, retry() {}, post: async () => 'op1', ...manager}},
     '@/components/useUploads': {useUploads: () => uploads},
     '@/lib/posts/eaten-at': {fromLocalInput: () => new Date().toISOString(), toLocalInput: () => ''},
     '@/lib/theme/tokens': {tokens: {capture: {previewHeight: 300, previewTop: 0, controlsHeight: 80, controlsGap: 8, galleryIcon: 24, shutterSize: 64, shutterBorder: 3, shutterDisc: 56, thumbGap: 8, thumbSize: 64, addIcon: 20}, spacing: {'icon-small': 16, 'screen-x': 20}, brand: {barHeight: 44}, radii: {chip: 8}, colors: {}}},
@@ -326,6 +327,12 @@ test('CaptureSheet camera view stays usable while uploading; Post off only when 
   uploads[0] = {operationId: 'op1', state: 'failed', failure: {code: 'serverFailed'}};
   tree = sheet.render({initialMode: 'photo'});
   assert.ok(postButton() && postButton().props.disabled === false, 'dropped connection leaves Post on');
+  // At 8 photos the camera view turns the shutter and the library off too.
+  tree = await pick(['d', 'e', 'f', 'g', 'h']);
+  if (typeof tree.onPhoto === 'function') { tree.onPhoto(); tree = sheet.render({initialMode: 'photo'}); }
+  assert.equal(find(tree, n => n.props?.['aria-label'] === 'Take a photo')?.props.disabled, true, 'shutter disabled at 8 photos');
+  assert.equal(find(tree, n => n.props?.['aria-label'] === 'Choose from library')?.props.disabled, true, 'library disabled at 8 photos');
+  assert.equal(galleryInput()?.props.disabled, true, 'hidden gallery input disabled at 8 photos');
 });
 test('CaptureSheet counts a photo still being prepared toward full', async () => {
   const sheet = loadCaptureSheet({locale: 'en'});

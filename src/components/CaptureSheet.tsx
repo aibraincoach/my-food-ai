@@ -40,14 +40,13 @@ import { Icon } from "@/components/ui/Icon";
 import { TopBar } from "@/components/ui/TopBar";
 import { requestLocation } from "@/lib/location/capture";
 import { openCamera, grabFrame, cameraVideoConstraints, CameraFlipError, type Camera } from "@/lib/media/camera";
-import {uploadManager} from "@/lib/posts/upload-manager";
+import {uploadManager,MAX_SHOTS} from "@/lib/posts/upload-manager";
 import {useUploads} from "@/components/useUploads";
 import { fromLocalInput, toLocalInput } from "@/lib/posts/eaten-at";
 import { tokens } from "@/lib/theme/tokens";
 import VoiceButton,{useVoiceActivity} from "@/components/VoiceButton";
 
 type Shot = { file: File; previewUrl: string };
-const MAX_SHOTS = 8;
 
 // #999: shown on a phone in Photo mode when the camera did not open; AGY rules on the words.
 
@@ -770,8 +769,8 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
           {error && <p role="alert" className="mb-sheet-top text-detail text-surface">{error}</p>}
           {!searchingFoods && barcodeState === "idle" && mode !== "barcode" && labelState==="idle" && <>
             {pendingCount > 0 && <button type="button" disabled={posting || cameraBusy} onClick={() => { void continueSelected(); }} className="min-h-tap text-detail text-surface underline">{t('retry_selected_photos')}</button>}
-            {postOff&&upload&&<p role="alert" className="mb-sheet-top text-detail text-surface">{captureFailureText(upload.failure,tf)??t('upload_failed')}</p>}
-            {postOff&&<button type="button" disabled={posting||cameraBusy} onClick={()=>{if(operationRef.current)uploadManager.retry(operationRef.current);}} className="min-h-tap text-detail text-surface underline">{t('try_again')}</button>}
+            {upload&&upload.state==='failed'&&<p role="alert" className="mb-sheet-top text-detail text-surface">{captureFailureText(upload.failure,tf)??t('upload_failed')}</p>}
+            {upload&&upload.state==='failed'&&<button type="button" disabled={posting||cameraBusy} onClick={()=>{if(operationRef.current)uploadManager.retry(operationRef.current);}} className="min-h-tap text-detail text-surface underline">{t('try_again')}</button>}
             <Button variant="camera" onClick={post} disabled={voice.active || posting || cameraBusy || pendingCount > 0 || postOff || (!caption.trim() && shots.length === 0)}>{posting ? t('posting') : t('post')}</Button>
           </>}
 
