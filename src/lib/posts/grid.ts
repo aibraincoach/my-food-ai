@@ -142,7 +142,7 @@ export async function getProfileGridCount(db:SupabaseClient,userId:string):Promi
  // #1810: a group counts as one meal. A failed group read keeps the plain post count.
  let grouped=0;
  try{
-  const groups=await db.from('meal_group_posts').select('group_id,post_id').eq('user_id',userId);
+  const groups=await db.from('meal_group_posts').select('group_id,post_id,posts!inner(deleted_at)').eq('user_id',userId).is('posts.deleted_at',null);
   if(!groups.error&&Array.isArray(groups.data)){
    const ids=(groups.data as {group_id:string;post_id:string}[]);
    grouped=ids.length-new Set(ids.map(row=>row.group_id)).size;

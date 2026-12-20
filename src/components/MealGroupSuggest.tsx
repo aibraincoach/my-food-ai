@@ -70,10 +70,10 @@ export default function MealGroupListener() {
 
   const checkPost = useCallback(async (postId: string) => {
     if (!postId || seen.current.has(postId)) return;
-    seen.current.add(postId);
     try {
       const response = await fetch(`/api/meal-groups?postId=${encodeURIComponent(postId)}&tz=${encodeURIComponent(deviceZone())}`, {cache: 'no-store'});
       if (!response.ok) return;
+      seen.current.add(postId);
       const data = await response.json().catch(() => null);
       if (data?.ok === true && data.action === 'suggest') {
         const suggestion = parseSuggestion(data);
@@ -81,7 +81,7 @@ export default function MealGroupListener() {
       } else if (data?.ok === true && data.action === 'join') {
         setJoined({postId, key: Date.now()});
       }
-    } catch { /* Suggestion is optional; the meal is unaffected. */ }
+    } catch { /* Suggestion is optional; a failed read can be retried on the next event. */ }
   }, []);
 
   useEffect(() => {

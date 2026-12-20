@@ -22,7 +22,7 @@ export async function readLinkMeal(request:Request,secret:string,db?:SupabaseCli
   if(countLookup){if(read.data?.status===429)return {status:429};if(read.data?.status===404)return {status:404};if(read.data?.status!==200)throw new Error('Invalid lookup response');}
   else if(!read.data)return {status:404};
   const row=(countLookup?read.data.meal:read.data) as LinkMeal;
-  if(typeof row.id!=='string'||typeof row.caption!=='string'||typeof row.show_name!=='boolean'||!Array.isArray(row.photos)||row.photos.length>32||!Array.isArray(row.items)||row.items.length>200)throw new Error('Invalid link meal');
+  if(typeof row.id!=='string'||typeof row.caption!=='string'||typeof row.show_name!=='boolean'||!Array.isArray(row.photos)||row.photos.length>200||!Array.isArray(row.items)||row.items.length>2000)throw new Error('Invalid link meal');
   if(row.photos.some(photo=>!photo||typeof photo.media_id!=='string'||(photo.post_id!==undefined&&typeof photo.post_id!=='string')))throw new Error('Invalid link meal');
   // No raw owner id, path, hash, ciphertext or hidden name is in this DTO.
   return {status:200,db:client,meal:{id:row.id,caption:row.caption,eaten_at:row.eaten_at,show_name:row.show_name,

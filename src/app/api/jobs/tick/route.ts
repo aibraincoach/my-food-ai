@@ -35,15 +35,17 @@ export async function GET(request: Request) {
     } catch (e) {
       console.error("fdc outage maintenance failed", e instanceof Error ? e.message : "error");
     }
-    // #1810: one grouping notification per sitting, 30 minutes after its last photo.
-    try {
-      await deliverDueGroupNotifications(admin);
-    } catch (e) {
-      console.error("meal group notification failed", e instanceof Error ? e.message : "error");
-    }
     const holder = randomUUID();
     const status = await queueTick(admin, holder, LEASE_TTL_SECONDS);
     if (status.started) {
+      // #1810: one grouping notification per sitting, 30 minutes after its last
+      // photo. Only the tick holding the worker lease sends, so overlapping ticks
+      // never send the same sitting twice.
+      try {
+        await deliverDueGroupNotifications(admin);
+      } catch (e) {
+        console.error("meal group notification failed", e instanceof Error ? e.message : "error");
+      }
       const drainUrl = new URL("/api/jobs/drain", request.url);
       drainUrl.searchParams.set("holder", holder);
       after(() => fetch(drainUrl, { cache: "no-store", signal: abortSignals.timeout(290_000) })

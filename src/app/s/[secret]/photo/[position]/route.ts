@@ -8,7 +8,7 @@ import {LINK_HEADERS,linkFailure} from '@/lib/sharing/capability';
 import {storedSharpPhoto} from '@/lib/posts/stored-photo';
 export const maxDuration=30;
 export async function GET(request:Request,{params}:{params:Promise<{secret:string;position:string}>}){
- const {secret,position}=await params;if(!/^(0|[1-9][0-9]?)$/.test(position))return linkFailure(404);
+ const {secret,position}=await params;if(!/^(0|[1-9][0-9]{0,2})$/.test(position))return linkFailure(404);
  const read=await readLinkMeal(request,secret);if(read.status!==200)return linkFailure(read.status);
  const photo=read.meal.photos[Number(position)];if(!photo)return linkFailure(404);
  const photoPost=photo.post_id??read.meal.id;

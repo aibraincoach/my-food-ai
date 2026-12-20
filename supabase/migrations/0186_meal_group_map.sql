@@ -10,9 +10,8 @@ language plpgsql stable security definer set search_path=public,pg_temp as $$
 declare uid uuid:=auth.uid(); result jsonb;
 begin
  if uid is null then raise exception 'Sign in required' using errcode='42501'; end if;
- with located as (
+ with raw as (
   select p.id, p.user_id, p.caption, p.eaten_at, l.lat, l.lng,
-    public.map_area_id(l.lat,l.lng) as area_id,
     coalesce((select rep.post_id from public.meal_group_posts g
       join public.meal_group_posts rep on rep.group_id=g.group_id and rep.position=0
       where g.post_id=p.id), p.id) as meal_key,
@@ -21,6 +20,11 @@ begin
   from public.posts p
   join public.post_locations l on l.post_id=p.id
   where p.user_id=uid and p.deleted_at is null and p.status='ready'
+ ), located as (
+  -- A group belongs to its first photo's map area, so it is counted once.
+  select r.id, r.user_id, r.caption, r.eaten_at, r.lat, r.lng,
+    public.map_area_id(rl.lat,rl.lng) as area_id, r.meal_key, r.kcal
+  from raw r join public.post_locations rl on rl.post_id=r.meal_key
  ), grouped as (
   select g.area_id, count(distinct g.meal_key)::integer as meal_count,
     min(g.lat) as sample_lat, min(g.lng) as sample_lng,

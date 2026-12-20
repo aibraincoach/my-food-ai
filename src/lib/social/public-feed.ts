@@ -18,27 +18,37 @@ export type PublicFeedPage={cards:(SharedCard&{group?:{id:string;postIds:string[
 /** IDs first, then the existing current-visibility public projection. */
 export async function readPublicFeed(db:SupabaseClient,before:string|null=null):Promise<PublicFeedPage>{
  const cursor=before?parsePublicCursor(before):null;
- const {data,error}=await db.rpc('public_meal_ids',{p_before_eaten:cursor?.before?.eaten_at??null,p_before_id:cursor?.before?.id??null,p_limit:12,p_excluded_ids:cursor?.excluded??null});
- if(error)throw Error('Public meals could not be read.');
- if(!Array.isArray(data)||data.length>12||data.some(row=>!row||!UUID.test(row.id)||!validTimestamp(row.eaten_at)||typeof row.has_more!=='boolean')||new Set(data.map(row=>row.id)).size!==data.length)throw Error('Invalid public meal page');
- const selected=data as {id:string;eaten_at:string;has_more:boolean}[];
- // #1810: a group shows once as its first photo's post; other photos in the page are skipped.
- const groupLinks=await readPublicGroupLinks(db,selected.map(row=>row.id));
- const repRows=selected.filter(row=>{const link=groupLinks.get(row.id);return !link||link.postIds[0]===row.id;});
- const needed=[...new Set(repRows.flatMap(row=>groupLinks.get(row.id)?.postIds??[row.id]))];
- const cards=await readPublicMealCards(db,needed);
- const byId=new Map(cards.map(card=>[card.id,card]));
- const merged=repRows.flatMap(row=>{
-  const card=byId.get(row.id);if(!card)return [];
-  const link=groupLinks.get(row.id);if(!link||link.postIds.length<2)return [card];
-  const members=link.postIds.map(id=>byId.get(id)).filter((m):m is SharedCard=>Boolean(m));
-  if(members.length<2)return [card];
-  return [{...card,caption:members.find(m=>m.caption?.trim())?.caption??card.caption,photos:members.flatMap(m=>m.photos),items:members.flatMap(m=>m.items),group:{id:link.groupId,postIds:link.postIds}}];
- });
- const last=selected.at(-1);
- // A meal hidden between the ID read and projection is omitted, never replaced
- // by owner data. Cursor progress uses selected IDs even if a card disappeared.
- return{cards:merged,next:last&&data[0]?.has_more?encodePublicCursor({excluded:cursor?.excluded??selected.map(row=>row.id),before:cursor?{id:last.id,eaten_at:last.eaten_at}:null}):null};
+ // Loop batches until at least one representative card is found (or there are no
+ // more IDs), so a page made only of non-representative group members never
+ // returns an empty list with a next cursor.
+ let excluded=cursor?.excluded??[], beforeAt=cursor?.before??null;
+ for(let pass=0;pass<10;pass++){
+  const {data,error}=await db.rpc('public_meal_ids',{p_before_eaten:beforeAt?.eaten_at??null,p_before_id:beforeAt?.id??null,p_limit:12,p_excluded_ids:excluded.length?excluded:null});
+  if(error)throw Error('Public meals could not be read.');
+  if(!Array.isArray(data)||data.length>12||data.some(row=>!row||!UUID.test(row.id)||!validTimestamp(row.eaten_at)||typeof row.has_more!=='boolean')||new Set(data.map(row=>row.id)).size!==data.length)throw Error('Invalid public meal page');
+  const selected=data as {id:string;eaten_at:string;has_more:boolean}[];
+  if(!selected.length)return{cards:[],next:null};
+  // #1810: a group shows once as its first photo's post; other photos in the page are skipped.
+  const groupLinks=await readPublicGroupLinks(db,selected.map(row=>row.id));
+  const repRows=selected.filter(row=>{const link=groupLinks.get(row.id);return !link||link.postIds[0]===row.id;});
+  const last=selected[selected.length-1]!;
+  const next=data[0]?.has_more?encodePublicCursor({excluded:[...new Set([...excluded,...selected.map(row=>row.id)])],before:{id:last.id,eaten_at:last.eaten_at}}):null;
+  if(!repRows.length&&next){excluded=[...new Set([...excluded,...selected.map(row=>row.id)])];beforeAt={id:last.id,eaten_at:last.eaten_at};continue;}
+  const needed=[...new Set(repRows.flatMap(row=>groupLinks.get(row.id)?.postIds??[row.id]))];
+  const cards=await readPublicMealCards(db,needed);
+  const byId=new Map(cards.map(card=>[card.id,card]));
+  const merged=repRows.flatMap(row=>{
+   const card=byId.get(row.id);if(!card)return [];
+   const link=groupLinks.get(row.id);if(!link||link.postIds.length<2)return [card];
+   const members=link.postIds.map(id=>byId.get(id)).filter((m):m is SharedCard=>Boolean(m));
+   if(members.length<2)return [card];
+   return [{...card,caption:members.find(m=>m.caption?.trim())?.caption??card.caption,photos:members.flatMap(m=>m.photos),items:members.flatMap(m=>m.items),group:{id:link.groupId,postIds:link.postIds}}];
+  });
+  // A meal hidden between the ID read and projection is omitted, never replaced
+  // by owner data. Cursor progress uses selected IDs even if a card disappeared.
+  return{cards:merged,next};
+ }
+ return{cards:[],next:null};
 }
 type PublicGroupLink={groupId:string;postIds:string[]};
 async function readPublicGroupLinks(db:SupabaseClient,postIds:string[]):Promise<Map<string,PublicGroupLink>>{

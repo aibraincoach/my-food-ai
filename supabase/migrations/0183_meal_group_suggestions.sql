@@ -93,6 +93,12 @@ create or replace function public.suggest_meal_group(p_post_id uuid, p_time_zone
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare uid uuid:=auth.uid(); enabled boolean; notify_on boolean; chain uuid[]; anchor uuid; existing uuid; gid uuid; last_at timestamptz; n int;
 begin
+ if uid is null then
+  -- The analyze worker calls this with the service role; derive the owner from the post.
+  if auth.role()='service_role' then
+   select p.user_id into uid from public.posts p where p.id=p_post_id and p.deleted_at is null and p.status='ready';
+  end if;
+ end if;
  if uid is null then raise exception 'Sign in required' using errcode='42501'; end if;
  select p.group_suggestions_enabled,p.group_notify into enabled,notify_on from public.profiles p where p.id=uid;
  if enabled is not true then return jsonb_build_object('ok',true,'action','none'); end if;
