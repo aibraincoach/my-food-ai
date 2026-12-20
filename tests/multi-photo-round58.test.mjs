@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import {createTranslator} from 'next-intl';
+import * as captureFailure from '../src/lib/posts/capture-failure.ts';
 
 const read = file => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const messages = Object.fromEntries(['en', 'ja'].map(locale => [locale, JSON.parse(read('messages/' + locale + '.json'))]));
@@ -51,6 +52,7 @@ function loadLightComposer(locale, desktop) {
     '@/components/ui/Button': {Button: 'button'},
     '@/components/PostHandle': {usePostHandle: () => 'owner'},
     '@/lib/posts/eaten-at': {toLocalInput: () => ''},
+    '@/lib/posts/capture-failure': captureFailure,
     '@/components/VoiceButton': {default: () => null, useVoiceActivity: () => ({active: false, activeRef: {current: false}, onActiveChange() {}})},
   };
   vm.runInNewContext(ts.transpileModule(read('src/components/LightComposer.tsx'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX}}).outputText, {
@@ -117,27 +119,34 @@ for (const desktop of [false, true]) for (const locale of ['en', 'ja']) {
 }
 
 for (const desktop of [false, true]) {
-  test(`LightComposer ${desktop ? 'desktop' : 'phone'} disables Post while preparing, failed or uploading and locks the strip`, () => {
+  test(`LightComposer ${desktop ? 'desktop' : 'phone'} stays usable while uploading; Post off only when posting cannot work`, () => {
     const render = loadLightComposer('en', desktop);
+    const t = translator('en', 'capture');
     const postButton = tree => nodes(tree).find(n => n.type === 'button' && (n.props?.children === 'Post' || n.props?.children === 'Posting…'));
     const shots = [{previewUrl: 'a'}, {previewUrl: 'b'}];
     assert.equal(postButton(render({shots})).props.disabled, false, 'ready to post');
     assert.equal(postButton(render({shots, pending: 1})).props.disabled, true, 'preparing');
-    const failedTree = render({shots, upload: {state: 'failed'}});
-    assert.equal(postButton(failedTree).props.disabled, true, 'failed');
+    const uploadingTree = render({shots, upload: {state: 'uploading'}});
+    assert.equal(postButton(uploadingTree).props.disabled, false, 'uploading leaves Post on');
+    const remove = nodes(uploadingTree).find(n => n.type === 'button' && n.props?.['aria-label'] === 'Remove photo 1');
+    assert.ok(remove && remove.props.disabled === false, 'strip usable while uploading');
+    const back = nodes(uploadingTree).find(n => n.type === 'button' && n.props?.['aria-label'] === t('back_to_feed'));
+    assert.ok(back && back.props.disabled === false, 'Back usable while uploading');
+    const droppedTree = render({shots, upload: {state: 'failed', failure: {code: 'serverFailed'}}});
+    assert.equal(postButton(droppedTree).props.disabled, false, 'dropped connection leaves Post on');
+    const blockedTree = render({shots, upload: {state: 'failed', failure: {code: 'photoPreparationFailed'}}, uploadFailureText: 'photoPreparationFailed'});
+    assert.equal(postButton(blockedTree).props.disabled, true, 'preparation failure turns Post off');
+    assert.ok(text(blockedTree).includes('photoPreparationFailed'), 'Post-off failure shows its reason');
     let retries = 0;
-    const retriedTree = render({shots, upload: {state: 'failed'}, onRetryUpload: () => retries++});
+    const retriedTree = render({shots, upload: {state: 'failed', failure: {code: 'photoPreparationFailed'}}, uploadFailureText: 'photoPreparationFailed', onRetryUpload: () => retries++});
     const retry = nodes(retriedTree).find(n => n.type === 'button' && n.props?.children === 'Try again');
-    assert.ok(retry, 'failed upload offers Try again');
+    assert.ok(retry, 'Post-off failure offers Try again');
     retry.props.onClick();
     assert.equal(retries, 1);
-    assert.ok(text(retriedTree).includes('Upload failed'));
-    const uploadingTree = render({shots, upload: {state: 'uploading'}});
-    assert.equal(postButton(uploadingTree).props.disabled, true, 'uploading keeps Post off');
-    const remove = nodes(uploadingTree).find(n => n.type === 'button' && n.props?.['aria-label'] === 'Remove photo 1');
-    assert.ok(remove && remove.props.disabled === true, 'strip locked while uploading');
-    const failedRemove = nodes(failedTree).find(n => n.type === 'button' && n.props?.['aria-label'] === 'Remove photo 1');
-    assert.ok(failedRemove && !failedRemove.props.disabled, 'failed photo can be removed');
+    const storageTree = render({shots, upload: {state: 'failed', failureKind: 'storage', failure: {code: 'unknownFailure'}}, uploadFailureText: 'storage reason'});
+    assert.equal(postButton(storageTree).props.disabled, true, 'storage failure turns Post off');
+    const failedRemove = nodes(blockedTree).find(n => n.type === 'button' && n.props?.['aria-label'] === 'Remove photo 1');
+    assert.ok(failedRemove && !failedRemove.props.disabled, 'blocked photo can still be removed');
     let selected = 0;
     const pendingTree = render({shots, pending: 2, onRetrySelected: () => selected++});
     const retrySelected = nodes(pendingTree).find(n => n.type === 'button' && n.props?.children === 'Retry selected photos');
@@ -148,7 +157,7 @@ for (const desktop of [false, true]) {
   });
 }
 
-function loadCaptureSheet({locale = 'en', uploads = []} = {}) {
+function loadCaptureSheet({locale = 'en', uploads = [], manager = {}} = {}) {
   const runtime = hookRuntime();
   const exports = {};
   const staged = [];
@@ -168,7 +177,7 @@ function loadCaptureSheet({locale = 'en', uploads = []} = {}) {
     '@/i18n/format': {formatNumber: () => ''},
     '@/i18n/display-error': {DisplayError: class extends Error {}},
     '@/i18n/failure-messages': {useFailureMessages: () => () => ''},
-    '@/lib/posts/capture-failure': {CaptureFailureError: class extends Error {}, captureFailureText: () => null, failureFromResponse: () => ({})},
+    '@/lib/posts/capture-failure': {...captureFailure, captureFailureText: failure => failure?.code ?? null},
     '@/lib/diagnostics/recorder': {record: () => {}},
     '@/lib/diagnostics/schema': {cameraFailure: () => ({})},
     './OpenFoodFactsAttribution': {default: noop},
@@ -194,7 +203,7 @@ function loadCaptureSheet({locale = 'en', uploads = []} = {}) {
     '@/components/ui/TopBar': {TopBar: 'div'},
     '@/lib/location/capture': {requestLocation: async () => null},
     '@/lib/media/camera': {openCamera: async () => ({stream: {getTracks: () => [], getVideoTracks: () => [], getAudioTracks: () => []}, close() {}, flip: async () => ({})}), grabFrame: async () => ({}), cameraVideoConstraints: () => ({}), CameraFlipError: class extends Error {}},
-    '@/lib/posts/upload-manager': {uploadManager: {newest: () => null, stage: (files, fields) => { staged.push(files.map(file => file.name)); return 'op1'; }, update() {}, remove: async () => {}, retry() {}}},
+    '@/lib/posts/upload-manager': {uploadManager: {newest: () => null, stage: (files, fields) => { staged.push(files.map(file => file.name)); return 'op1'; }, update() {}, remove: async () => {}, retry() {}, post: async () => 'op1', ...manager}},
     '@/components/useUploads': {useUploads: () => uploads},
     '@/lib/posts/eaten-at': {fromLocalInput: () => new Date().toISOString(), toLocalInput: () => ''},
     '@/lib/theme/tokens': {tokens: {capture: {previewHeight: 300, previewTop: 0, controlsHeight: 80, controlsGap: 8, galleryIcon: 24, shutterSize: 64, shutterBorder: 3, shutterDisc: 56, thumbGap: 8, thumbSize: 64, addIcon: 20}, spacing: {'icon-small': 16, 'screen-x': 20}, brand: {barHeight: 44}, radii: {chip: 8}, colors: {}}},
@@ -269,9 +278,10 @@ test('CaptureSheet adds 5 of 12 selected files after 3 existing photos, keeps or
   assert.equal(latest.tooMany, null, 'nothing fits when full: the full line explains it');
 });
 
-test('CaptureSheet camera view keeps Post off and controls locked while uploading, and shows the notices', async () => {
+test('CaptureSheet camera view stays usable while uploading; Post off only when posting cannot work', async () => {
   const uploads = [];
-  const sheet = loadCaptureSheet({uploads});
+  const retried = [];
+  const sheet = loadCaptureSheet({locale: 'en', uploads, manager: {retry: id => retried.push(id)}});
   let tree = sheet.render({initialMode: 'photo'});
   assert.ok(tree, 'camera view rendered');
   const find = (value, predicate) => {
@@ -288,23 +298,82 @@ test('CaptureSheet camera view keeps Post off and controls locked while uploadin
     tree = next;
     return next;
   };
+  const postButton = () => find(tree, n => n.type === 'button' && n.props?.children === 'Post');
   // Three photos, then back to the camera view (composer off) while the upload is in flight.
   const composer = await pick(['a', 'b', 'c']);
   composer.onPhoto();
   uploads.push({operationId: 'op1', state: 'uploading'});
   tree = sheet.render({initialMode: 'photo'});
-  const post = find(tree, n => n.type === 'button' && n.props?.children === 'Post');
-  assert.ok(post && post.props.disabled === true, 'camera-view Post stays off while uploading');
-  assert.equal(find(tree, n => n.props?.['aria-label'] === 'Take a photo')?.props.disabled, true, 'shutter locked while uploading');
-  assert.equal(find(tree, n => n.props?.['aria-label'] === 'Choose from library')?.props.disabled, true, 'gallery locked while uploading');
-  assert.equal(find(tree, n => n.props?.multiple === true)?.props.disabled, true, 'hidden gallery input disabled while uploading');
-  // An overflowing selection in the camera view shows the too-many line.
-  const overflowing = await pick(Array.from({length: 12}, (_, i) => 'q' + (i + 1)));
-  overflowing.onPhoto();
-  uploads.length = 0;
+  assert.ok(postButton() && postButton().props.disabled === false, 'camera-view Post stays on while uploading');
+  assert.equal(find(tree, n => n.props?.['aria-label'] === 'Take a photo')?.props.disabled, false, 'shutter usable while uploading');
+  assert.equal(find(tree, n => n.props?.['aria-label'] === 'Choose from library')?.props.disabled, false, 'gallery usable while uploading');
+  assert.equal(galleryInput()?.props.disabled, false, 'hidden gallery input enabled while uploading');
+  assert.ok(find(tree, n => n.type === 'button' && n.props?.['aria-label'] === 'Remove photo 1'), 'thumbnails removable while uploading');
+  // A preparation failure turns Post off, names the reason, and offers Try again in the camera view.
+  uploads[0] = {operationId: 'op1', state: 'failed', failure: {code: 'photoPreparationFailed'}};
   tree = sheet.render({initialMode: 'photo'});
+  assert.ok(postButton() && postButton().props.disabled === true, 'camera-view Post off for a blocking failure');
+  const reason = find(tree, n => n.type === 'p' && n.props?.role === 'alert');
+  assert.ok(reason && JSON.stringify(reason.props.children).includes('photoPreparationFailed'), 'camera view shows why Post is off');
+  const retry = find(tree, n => n.type === 'button' && n.props?.children === 'Try again');
+  assert.ok(retry, 'camera view offers Try again for a blocking failure');
+  retry.props.onClick();
+  assert.deepEqual(retried, ['op1'], 'camera retry reruns the failed upload');
+  assert.ok(find(tree, n => n.type === 'button' && n.props?.['aria-label'] === 'Remove photo 1' && !n.props.disabled), 'blocked photo can still be removed');
+  // A dropped connection leaves Post on.
+  uploads[0] = {operationId: 'op1', state: 'failed', failure: {code: 'serverFailed'}};
+  tree = sheet.render({initialMode: 'photo'});
+  assert.ok(postButton() && postButton().props.disabled === false, 'dropped connection leaves Post on');
+});
+test('CaptureSheet counts a photo still being prepared toward full', async () => {
+  const sheet = loadCaptureSheet({locale: 'en'});
+  let tree = sheet.render({initialMode: 'photo'});
+  const find = (value, predicate) => {
+    if (!value || typeof value !== 'object') return null;
+    if (Array.isArray(value)) { for (const child of value) { const hit = find(child, predicate); if (hit) return hit; } return null; }
+    if (predicate(value)) return value;
+    return find(value.children ?? value.props?.children, predicate);
+  };
+  const pick = async (names, props = {}) => {
+    const input = find(tree, n => n.type === 'input' && n.props?.multiple === true);
+    input.props.onChange({target: {files: names.map(name => ({name, type: 'image/jpeg', size: 1})), value: ''}});
+    await sheet.settle();
+    tree = sheet.render({initialMode: 'photo', ...props});
+    return tree;
+  };
+  await pick(['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7']);
+  // One more photo in attach mode fails to attach and stays prepared-but-unstored.
+  await pick(['h'], {forPost: 'post-1'});
+  tree = sheet.render({initialMode: 'photo'});
+  assert.equal(typeof tree.onPhoto, 'function', 'composer shown while one photo is prepared');
+  tree.onPhoto();
+  tree = sheet.render({initialMode: 'photo'});
+  assert.ok(find(tree, n => n.type === 'button' && n.props?.['aria-label'] === 'Add another photo') === null, '7 stored plus 1 prepared counts as full');
   const notice = find(tree, n => n.type === 'p' && n.props?.role === 'status');
-  assert.ok(notice, 'camera view notice rendered');
-  const words = value => Array.isArray(value) ? value.flatMap(words) : typeof value === 'string' ? [value] : typeof value === 'number' ? [String(value)] : [];
-  assert.equal(words(notice.props.children).join(' '), '5 of the 12 photos fit. The rest were not added.');
+  assert.ok(notice, 'full line shown for 7 stored plus 1 prepared');
+});
+
+test('CaptureSheet posts three sequential photos as one operation with three files in order', async () => {
+  const posted = [];
+  const sheet = loadCaptureSheet({locale: 'en', manager: {post: async id => { posted.push(id); return true; }}});
+  let tree = sheet.render({initialMode: 'photo'});
+  const find = (value, predicate) => {
+    if (!value || typeof value !== 'object') return null;
+    if (Array.isArray(value)) { for (const child of value) { const hit = find(child, predicate); if (hit) return hit; } return null; }
+    if (predicate(value)) return value;
+    return find(value.children ?? value.props?.children, predicate);
+  };
+  const pick = async names => {
+    find(tree, n => n.type === 'input' && n.props?.multiple === true).props.onChange({target: {files: names.map(name => ({name, type: 'image/jpeg', size: 1})), value: ''}});
+    await sheet.settle();
+    tree = sheet.render({initialMode: 'photo'});
+    return tree;
+  };
+  await pick(['a']);
+  await pick(['b']);
+  await pick(['c']);
+  assert.deepEqual([...sheet.staged.at(-1)], ['a', 'b', 'c'], 'three sequential photos accumulate in order');
+  await tree.onPost();
+  await sheet.settle();
+  assert.deepEqual(posted, ['op1'], 'one post call for the accumulated operation');
 });
