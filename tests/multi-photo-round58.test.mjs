@@ -334,6 +334,29 @@ test('CaptureSheet camera view stays usable while uploading; Post off only when 
   assert.equal(find(tree, n => n.props?.['aria-label'] === 'Choose from library')?.props.disabled, true, 'library disabled at 8 photos');
   assert.equal(galleryInput()?.props.disabled, true, 'hidden gallery input disabled at 8 photos');
 });
+test('CaptureSheet camera view shows its own copy of the "5 of 12 fit" line', async () => {
+  const sheet = loadCaptureSheet({locale: 'en'});
+  let tree = sheet.render({initialMode: 'photo'});
+  const find = (value, predicate) => {
+    if (!value || typeof value !== 'object') return null;
+    if (Array.isArray(value)) { for (const child of value) { const hit = find(child, predicate); if (hit) return hit; } return null; }
+    if (predicate(value)) return value;
+    return find(value.props?.children, predicate);
+  };
+  const pick = async names => {
+    find(tree, n => n.type === 'input' && n.props?.multiple === true).props.onChange({target: {files: names.map(name => ({name, type: 'image/jpeg', size: 1})), value: ''}});
+    await sheet.settle();
+    tree = sheet.render({initialMode: 'photo'});
+    if (typeof tree.onPhoto === 'function') { tree.onPhoto(); tree = sheet.render({initialMode: 'photo'}); }
+    return tree;
+  };
+  await pick(['a', 'b', 'c']);
+  await pick(Array.from({length: 12}, (_, i) => 'q' + (i + 1)));
+  const notice = find(tree, n => n.type === 'p' && n.props?.role === 'status');
+  assert.ok(notice, 'camera view shows a status line after overflow');
+  assert.ok(JSON.stringify(notice.props.children).includes('5 of the 12 photos fit. The rest were not added.'), 'camera view names 5 and 12');
+});
+
 test('CaptureSheet counts a photo still being prepared toward full', async () => {
   const sheet = loadCaptureSheet({locale: 'en'});
   let tree = sheet.render({initialMode: 'photo'});
