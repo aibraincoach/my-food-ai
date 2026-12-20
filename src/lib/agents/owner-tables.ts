@@ -62,6 +62,9 @@ export const REFUSED_TABLES:readonly string[]=[
  'nutrition_provenance_format','social_search_hits','meal_link_failures','meal_report_outbox','meal_report_mail_gate',
  'anonymous_expiry_scan','share_token_issuance','meds_vitamins',
 ];
+// Visible-but-denied columns: real columns no agent tool may return. Kept out
+// of OWNER_TABLES (never selectable) and out of secret handling (not secrets).
+export const REFUSED_COLUMNS:readonly string[]=['post_items.box','post_items.mask_path'];
 const byTable=new Map(OWNER_TABLES.map(entry=>[entry.table,entry]));
 export function resolveReadTable(table:unknown,columns:unknown,filters:unknown):{table:string;columns:string[];filters:Record<string,string|number|boolean|null>}{
  if(typeof table!=='string')throw new AgentError('ownerMcpTableRefused',403);

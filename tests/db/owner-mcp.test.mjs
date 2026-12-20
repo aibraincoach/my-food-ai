@@ -1,6 +1,5 @@
-// AUTHORED UNRUN: actual local roles/ACL/RLS/audit rows and catalog, not production.
 import test from'node:test';import assert from'node:assert/strict';import{readFileSync}from'node:fs';import{spawnSync}from'node:child_process';
-import {OWNER_TABLES,REFUSED_TABLES,isSecretColumn} from '../../src/lib/agents/owner-tables.ts';
+import {OWNER_TABLES,REFUSED_TABLES,REFUSED_COLUMNS,isSecretColumn} from '../../src/lib/agents/owner-tables.ts';
 function run(url,input){const r=spawnSync('psql',['-XqAt','--dbname',url,'-v','ON_ERROR_STOP=1'],{input,encoding:'utf8',timeout:30000,env:{PATH:process.env.PATH,PGPASSFILE:'/dev/null',PGCONNECT_TIMEOUT:'3'}});assert.ifError(r.error);return r;}
 test('owner MCP SQL readers, audit rows, secret hiding and catalog allowlist',{timeout:30000},()=>{
  const url=process.env.TEST_SQL_DATABASE_URL;assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');assert.ok(url&&['127.0.0.1','localhost','[::1]'].includes(new URL(url).hostname));
@@ -17,7 +16,7 @@ test('owner MCP SQL readers, audit rows, secret hiding and catalog allowlist',{t
    assert.ok(dbCols.has(column),`allowed column missing in database: ${table}.${column}`);
    assert.equal(isSecretColumn(column),false,`secret-named column allowed: ${table}.${column}`);
   }
-  for(const column of dbCols)if(!cols.has(column))assert.ok(isSecretColumn(column),`non-secret column on neither allowed nor refused list: ${table}.${column}`);
+  for(const column of dbCols)if(!cols.has(column)&&!REFUSED_COLUMNS.includes(table+'.'+column))assert.ok(isSecretColumn(column),`non-secret column on neither allowed nor refused list: ${table}.${column}`);
  }
  const names=OWNER_TABLES.map(entry=>"'"+entry.table+"'").join(',');
  const sqlMaps=JSON.parse(run(url,`select jsonb_build_object('columns',(select jsonb_object_agg(t,public.owner_mcp_table_columns(t))from unnest(array[${names}])t),'order',(select jsonb_object_agg(t,public.owner_mcp_table_order(t))from unnest(array[${names}])t))`).stdout);

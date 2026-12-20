@@ -125,6 +125,8 @@ test('read_table allowlist hides every secret-named column and refuses unlisted 
  assert.throws(()=>resolveReadTable('posts',undefined,{token_hash:'x'}),e=>e.status===403);
  assert.throws(()=>resolveReadTable('worker_lease',undefined,undefined),e=>e.status===403);
  assert.throws(()=>resolveReadTable('meds_vitamins',undefined,undefined),e=>e.status===403);
+ assert.throws(()=>resolveReadTable('post_items',['id','box'],{}),e=>e.status===403);
+ assert.throws(()=>resolveReadTable('post_items',['id','mask_path'],{}),e=>e.status===403);
  assert.throws(()=>resolveReadTable('not_a_table',undefined,undefined),e=>e.status===403);
  assert.equal(JSON.stringify(tableListing()).includes('token_hash'),false);
 });

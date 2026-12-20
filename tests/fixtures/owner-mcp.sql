@@ -1,4 +1,3 @@
--- AUTHORED UNRUN: actual SQL roles, audit rows, secret hiding and owner readers.
 begin;
 set local lock_timeout='1s';set local statement_timeout='5s';
 do $test$
