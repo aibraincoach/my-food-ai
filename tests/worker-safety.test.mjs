@@ -18,7 +18,7 @@ test('a USDA retry time reaches the durable queue unchanged instead of fail_job'
  const db={rpc:(name,args)=>{if(name==='anonymous_model_identity')return{abortSignal:async()=>({data:false,error:null})};
   if(name==='claim_owned_job')return {data:{id:'job',post_id:'post',kind:'fixture',payload:{}},error:null};
   assert.equal(name,'requeue_rate_limited_job');requeued=args;return {data:null,error:null};
- },from(table){assert.equal(table,'jobs');return{update:()=>{const chain={eq:()=>chain,select:()=>chain,maybeSingle:async()=>({data:{id:'job'},error:null})};return chain;}};}};
+ },from(table){assert.equal(table,'jobs');return{select:()=>{const c={eq:()=>c,maybeSingle:async()=>({data:{payload:{}},error:null})};return c;},update:()=>{const chain={eq:()=>chain,select:()=>chain,maybeSingle:async()=>({data:{id:'job'},error:null})};return chain;}};}};
  assert.deepEqual(await drainOnce(db,{fixture:async()=>{throw limited;}}),{processed:1,failed:false});
  assert.ok(Date.parse(requeued.p_retry_at)>=limited.retryAt,'never before Retry-After');assert.equal(requeued.p_job_id,'job');
 });

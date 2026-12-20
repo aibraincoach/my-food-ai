@@ -51,7 +51,7 @@ function cacheAdmin() {
   };
 }
 
-function fakeWorkerDb(job,{updateResult={data:{id:'job-1'},error:null},updateError=null,requeueError=null}={}) {
+function fakeWorkerDb(job,{updateResult={data:{id:'job-1'},error:null},updateError=null,requeueError=null,currentPayload=undefined,readError=null,readMissing=false}={}) {
   const calls = []; const updates = [];
   return {
     calls, updates,
@@ -64,7 +64,10 @@ function fakeWorkerDb(job,{updateResult={data:{id:'job-1'},error:null},updateErr
     },
     from: table => {
       if (table !== 'jobs') throw Error('Unexpected table ' + table);
-      return { update: patch => { const filters = []; const chain = { eq: (column, value) => { filters.push([column, value]); return chain; }, select: () => chain, maybeSingle: async () => { updates.push({ patch, filters }); return updateError ? { data: null, error: updateError } : updateResult; } }; return chain; } };
+      return {
+        update: patch => { const filters = []; const chain = { eq: (column, value) => { filters.push([column, value]); return chain; }, select: () => chain, maybeSingle: async () => { updates.push({ patch, filters }); return updateError ? { data: null, error: updateError } : updateResult; } }; return chain; },
+        select: () => { const chain = { eq: () => chain, maybeSingle: async () => readError ? { data: null, error: readError } : { data: readMissing ? null : { payload: currentPayload === undefined ? job.payload : currentPayload }, error: null } }; return chain; },
+      };
     },
   };
 }
@@ -81,6 +84,18 @@ test('the gateway 400 on search or food detail is FdcUnavailable, not a bad quer
       assert.ok(paths.some(p => p === '/fdc/v1/food/12345'));
       assert.equal(admin.writes.length, 0, 'an outage writes nothing to fdc_cache');
       assert.equal(admin.cache.size, 0);
+    });
+  } finally { if (old === undefined) delete process.env.FDC_API_KEY; else process.env.FDC_API_KEY = old; }
+});
+
+test('the gateway message under the error key is also FdcUnavailable', async () => {
+  const old = process.env.FDC_API_KEY; process.env.FDC_API_KEY = 'fixture-key';
+  try {
+    const body = JSON.stringify({ error: 'Invalid request. Please try again.' });
+    await fakeFdc((req, res) => { res.writeHead(400, { 'content-type': 'application/json' }); res.end(body); }, async () => {
+      const admin = cacheAdmin();
+      await assert.rejects(() => searchFoods(admin, 'banana bread'), error => error instanceof FdcUnavailable);
+      assert.equal(admin.writes.length, 0);
     });
   } finally { if (old === undefined) delete process.env.FDC_API_KEY; else process.env.FDC_API_KEY = old; }
 });
@@ -163,6 +178,15 @@ test('a 429 rate limit keeps Retry-After and uses the same cap with the busy cop
   assert.equal(failed.args.p_message, limited.message);
   assert.equal(failed.args.p_retriable, false);
   assert.equal(failureMessageKey(failed.args.p_message), 'failureDatabaseBusy');
+});
+
+test('the requeue counter merges into the latest payload without dropping mid-run fields', async () => {
+  const db = fakeWorkerDb({ id: 'job-4', post_id: 'post-4', kind: 'correct', payload: { post_ownership: true }, attempts: 1 }, { currentPayload: { post_ownership: true, correction_from_sequence: 7, correction_pending_ids: ['c1'] } });
+  assert.deepEqual(await drainOnce(db, { correct: async () => { throw new FdcUnavailable(); } }), { processed: 1, failed: false });
+  assert.deepEqual(db.updates[0].patch, { payload: { post_ownership: true, correction_from_sequence: 7, correction_pending_ids: ['c1'], fdc_requeues: 1 } });
+  const gone = fakeWorkerDb({ id: 'job-4', post_id: 'post-4', kind: 'correct', payload: {}, attempts: 1 }, { readMissing: true });
+  assert.deepEqual(await drainOnce(gone, { correct: async () => { throw new FdcUnavailable(); } }), { processed: 1, failed: false });
+  assert.equal(gone.calls.some(call => call.name === 'requeue_rate_limited_job'), false);
 });
 
 test('a job no longer running is left to its new owner; counter save and requeue errors surface', async () => {

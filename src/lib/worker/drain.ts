@@ -40,9 +40,13 @@ export async function drainOnce(admin: SupabaseClient, handlers: JobHandlers = j
     if (e instanceof FdcRateLimited || e instanceof FdcUnavailable) {
       const requeues = fdcRequeueCount(job.payload);
       if (requeues < FDC_REQUEUE_DELAYS_MIN.length) {
-        // Count on the running job only; requeue_rate_limited_job sets the post's
+        // Merge the counter into the latest running payload (a handler may have
+        // written its own fields mid-run). requeue_rate_limited_job sets the post's
         // fail_reason to 'fdc: rate limited', which PostCard shows as the retrying line.
-        const saved = await admin.from("jobs").update({ payload: { ...(job.payload ?? {}), fdc_requeues: requeues + 1 } }).eq("id", job.id).eq("status", "running").select("id").maybeSingle();
+        const current = await admin.from("jobs").select("payload").eq("id", job.id).eq("status", "running").maybeSingle();
+        if (current.error) throw ioError(`fdc requeue payload could not be read: ${current.error.message}`, current.error, current.status);
+        if (!current.data) return { processed: 1, failed: false }; // no longer our running job: leave it to its new owner
+        const saved = await admin.from("jobs").update({ payload: { ...((current.data as { payload?: Record<string, unknown> }).payload ?? {}), fdc_requeues: requeues + 1 } }).eq("id", job.id).eq("status", "running").select("id").maybeSingle();
         if (saved.error) throw ioError(`fdc requeue count could not be saved: ${saved.error.message}`, saved.error, saved.status);
         if (!saved.data) return { processed: 1, failed: false }; // no longer our running job: leave it to its new owner
         // Outage waits use the schedule; a rate limit never retries before Retry-After or the schedule slot.

@@ -30,9 +30,11 @@ export function fdcGatewayBadRequest(status: number, body: string): boolean {
     if (!payload || typeof payload !== "object") return false;
     const named = (value: unknown) => value !== null && value !== undefined && !(Array.isArray(value) && value.length === 0) && !(typeof value === "string" && !value.trim());
     if (("field" in payload && named(payload.field)) || ("fields" in payload && named(payload.fields)) || ("errors" in payload && named(payload.errors))) return false;
-    const message = typeof payload.message === "string" ? payload.message : "";
-    if (/^Invalid request\. Please try again\.?$/i.test(message.trim())) return true;
-    return payload.error === "Bad Request" && message === "";
+    const message = typeof payload.message === "string" ? payload.message.trim() : "";
+    const error = typeof payload.error === "string" ? payload.error.trim() : "";
+    const gateway = /^Invalid request\. Please try again\.?$/i;
+    if (gateway.test(message) || gateway.test(error)) return true;
+    return error === "Bad Request" && message === "";
   } catch { return false; }
 }
 
