@@ -47,7 +47,7 @@ export async function logMeal(identity: AgentIdentity, input: AgentArgs, db: Sup
   let zone=meal.time_zone;
   if(zone===undefined){
     // Inherit the latest recorded capture zone, never the server's local zone.
-    // Null legacy rows and deleted meals cannot supply a capture zone.
+    // Deleted meals cannot supply a capture zone.
     const prior=await db.from('posts').select('render_time_zone').eq('user_id',identity.userId).is('deleted_at',null).not('render_time_zone','is',null)
       .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(1).maybeSingle();
     if(prior.error)throw new AgentError('route_1e0443a0f2c1',503);
@@ -89,7 +89,9 @@ export async function getMeal(identity: AgentIdentity, id: unknown, db: Supabase
   if (thread.error) throw new AgentError("route_430f651d1ea0", 503);
   await activity(db, identity, 'read', postId);
   const meal = post ?? { ...detail.post, items: detail.items, drink: detail.drink, kind: detail.kind, dayHydration: detail.dayHydration, foodWaterMl: detail.foodWaterMl };
-  return { ...record(meal), items: detail.items, thread: thread.data.map(({message,...row})=>({...row,body:commentText({...row,message},tn,locale)})) };
+  // #1781 unit 37 / #1807 amendment: an agent gets no outline or mask fields.
+  const items = detail.items.map(item=>{const {box:_box,maskUrl:_maskUrl,mask_path:_maskPath,...clean}=item as typeof item&{mask_path?:string|null};void _box;void _maskUrl;void _maskPath;return clean;});
+  return { ...record(meal), items, thread: thread.data.map(({message,...row})=>({...row,body:commentText({...row,message},tn,locale)})) };
 }
 export async function correctMeal(identity: AgentIdentity, id: unknown, text: unknown, db: SupabaseClient = createAdminClient()) {
   requireAgentWrite(identity);

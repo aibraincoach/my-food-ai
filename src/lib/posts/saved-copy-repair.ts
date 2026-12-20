@@ -40,7 +40,7 @@ export async function repairSavedCopy(admin:SupabaseClient,postId:string,userId:
   if(!item||used.has(item.id))throw Error('Copied drink identity could not be verified.');used.add(item.id);
   const input=savedTileInput(entry);
   if(!input){prepared.push({post_item_id:item.id,name:item.name,nutrition:null,intake:null});continue;}
-  // Complete every external lookup before any repair write. Unmapped legacy
+  // Complete every external lookup before any repair write. Unmapped
   // intake is represented explicitly; SQL strips only water/caffeine and mass.
   const facts=await resolveDrinkFacts(admin,input);
   prepared.push({post_item_id:item.id,name:item.name,nutrition:facts.nutrition,

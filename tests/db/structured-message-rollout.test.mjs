@@ -1,3 +1,4 @@
+import {historicalPhotoDrinks} from '../fixtures/historical-photo-drinks.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -10,7 +11,7 @@ const inner=s=>s.replace(/^begin;$/m,'').replace(/^commit;$/m,'');
 function run(sql){
  const db=process.env.TEST_SQL_DATABASE_URL;
  assert.ok(db&&new URL(db).hostname==='127.0.0.1'&&process.env.MFA_TEST_DISPOSABLE==='1','Own disposable stack required');
- const r=spawnSync('psql',['-XqAt','--dbname',db,'-v','ON_ERROR_STOP=1'],{input:'begin;set local statement_timeout=\'8s\';'+sql+'rollback;',encoding:'utf8',timeout:15000});
+ const r=spawnSync('psql',['-XqAt','--dbname',db,'-v','ON_ERROR_STOP=1'],{input:'begin;set local statement_timeout=\'8s\';'+historicalPhotoDrinks()+sql+'rollback;',encoding:'utf8',timeout:15000});
  assert.ifError(r.error);return r;
 }
 test('0084 without0082 refuses before any new column or function;0082 then0084 composes one both-parameter photo overload',()=>{

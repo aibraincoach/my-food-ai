@@ -23,6 +23,20 @@ export const readConsolePeople=(filter:ConsoleFilter,search:string,page:number,z
 export const readConsolePerson=(target:string,posts:string[],signal:AbortSignal)=>read('admin_console_person',{p_target:target,p_posts:posts},projectConsolePerson,signal);
 export const readConsoleErrors=(page:number,signal:AbortSignal,nonce:string)=>read('admin_console_error_page',{p_page:page,p_now:new Date().toISOString(),p_request_nonce:pageNonce(nonce)},projectConsoleErrors,signal);
 export function projectConsoleAccess(value:unknown){return list(value,10000).map(value=>{const p=record(value);if(p.role!=='admin'&&p.role!=='owner')throw Error('Invalid role');if(p.added_by_owner!==null&&typeof p.added_by_owner!=='boolean')throw Error('Invalid grant');return{id:uuid(p.id),handle:optional(p.handle),display_name:optional(p.display_name),role:p.role as 'admin'|'owner',since:p.since===null?null:stamp(p.since),added_by_owner:p.added_by_owner===true};});}
-export function projectConsoleAudit(value:unknown){const r=record(value);return{total:count(r.total),entries:list(r.entries,50).map(value=>{const e=record(value);if(typeof e.id!=='string'||!/^\d+$/.test(e.id)||e.surface!=='person'&&e.surface!=='feed')throw Error('Invalid audit');return{id:e.id,at:stamp(e.viewed_at),admin:optional(e.admin),admin_handle:optional(e.admin_handle),person_handle:optional(e.person_handle),surface:e.surface as 'person'|'feed'};})};}
+const auditSurfaces=['person','feed','meal','comments','photo','people','trace','errors','overview','reports','access','audit','meals','jobs','tables','table']as const;
+export function projectConsoleAudit(value:unknown){const r=record(value);return{total:count(r.total),entries:list(r.entries,50).map(value=>{const e=record(value);if(typeof e.id!=='string'||!/^\d+$/.test(e.id)||!auditSurfaces.includes(e.surface as typeof auditSurfaces[number]))throw Error('Invalid audit');const kind=e.actor_kind===undefined?'user':text(e.actor_kind);if(kind!=='user'&&kind!=='agent'&&kind!=='migration')throw Error('Invalid audit actor');return{id:e.id,at:stamp(e.viewed_at),admin:optional(e.admin),admin_handle:optional(e.admin_handle),person_handle:optional(e.person_handle),surface:e.surface as typeof auditSurfaces[number],actor_kind:kind,tool:e.tool===undefined||e.tool===null?null:text(e.tool),token_name:e.token_name===undefined||e.token_name===null?null:text(e.token_name)};})};}
 export const readConsoleAccess=(signal:AbortSignal,nonce:string)=>read('admin_console_access',{p_request_nonce:pageNonce(nonce)},projectConsoleAccess,signal);
 export const readConsoleAudit=(search:string,page:number,signal:AbortSignal,nonce:string)=>read('admin_console_audit',{p_search:search,p_page:page,p_request_nonce:pageNonce(nonce)},projectConsoleAudit,signal);
+
+/** #1807 owner-only agent connections: listed without secrets (last four only). */
+export async function readOwnerAgentConnections(ownerId:string,signal?:AbortSignal){
+ signal?.throwIfAborted();
+ const query=createAdminClient(signal).from('agent_tokens').select('id,name,token_last4,created_at,last_used_at,revoked_at').eq('user_id',ownerId).eq('access_kind','owner').order('created_at',{ascending:false});
+ const {data,error}=signal?await query.abortSignal(signal):await query;
+ signal?.throwIfAborted();
+ if(error||!Array.isArray(data))throw Error('Owner connections could not be loaded.');
+ return data.map(value=>{const r=record(value);
+  if(!adminUuid(r.id)||typeof r.name!=='string'||!r.name.trim()||[...r.name].length>40||typeof r.token_last4!=='string'||!/^[A-Za-z0-9]{4}$/.test(r.token_last4))throw Error('Invalid owner connection');
+  return{id:r.id,name:r.name,token_last4:r.token_last4,created_at:stamp(r.created_at),last_used_at:r.last_used_at===null?null:stamp(r.last_used_at),revoked_at:r.revoked_at===null?null:stamp(r.revoked_at)};
+ });
+}
