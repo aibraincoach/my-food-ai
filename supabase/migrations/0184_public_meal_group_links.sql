@@ -11,7 +11,7 @@ language sql stable security definer set search_path=public,pg_temp as $$
  from public.meal_group_posts g
  where g.group_id in (select distinct gp.group_id from public.meal_group_posts gp where gp.post_id=any(p_post_ids))
   and (select count(*) from public.meal_group_posts m where m.group_id=g.group_id)>=2
-  and (select bool_and(p.deleted_at is null and p.status='ready' and (
+  and (select bool_and(p.deleted_at is null and p.status='ready' and public.photo_screen_allows(p.id,auth.uid()) and (
         p.visibility='everyone' or p.user_id=auth.uid()
         or (auth.uid() is not null and p.visibility='followers' and exists(
           select 1 from public.follows f where f.follower_id=auth.uid() and f.followee_id=p.user_id and f.status='accepted'))))

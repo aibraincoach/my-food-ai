@@ -100,7 +100,7 @@ grant execute on function public.group_meals(uuid[],text) to authenticated,servi
 -- Add one later photo to an existing group. Safe to repeat.
 create function public.join_meal_group(p_group_id uuid, p_post_id uuid, p_time_zone text default 'UTC') returns jsonb
 language plpgsql security definer set search_path=public,pg_temp as $$
-declare g public.meal_groups; uid uuid:=uid; p record; last record; before_r record; after_r record; max_m double precision := public.meal_group_distance_metres(); gap constant interval := interval '30 minutes'; pos int;
+declare g public.meal_groups; uid uuid:=auth.uid(); p record; last record; before_r record; after_r record; max_m double precision := public.meal_group_distance_metres(); gap constant interval := interval '30 minutes'; pos int;
 begin
  if uid is null and auth.role()='service_role' then
   select user_id into uid from public.meal_groups where id=p_group_id;
