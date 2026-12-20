@@ -92,6 +92,35 @@ end $$;
 revoke all on function public.recover_fdc_outage_failed_meals(timestamptz,int) from public,anon,authenticated;
 grant execute on function public.recover_fdc_outage_failed_meals(timestamptz,int) to service_role;
 
+-- A comment on a meal still waiting out the outage keeps the meal waiting: the
+-- analysis is not finished, so a correction job has nothing to run against and
+-- would fail. The analysis trigger queues it when the analysis succeeds.
+create or replace function public.append_post_comment(p_post_id uuid,p_user_id uuid,p_text text)
+returns public.post_comments language plpgsql security definer set search_path=public,pg_temp as $$
+declare result public.post_comments;
+begin
+ perform 1 from public.posts where id=p_post_id and user_id=p_user_id for update;
+ if not found then raise exception 'Post not found' using errcode='42501'; end if;
+ if p_text is null or length(btrim(p_text))=0 or length(p_text)>4000 then raise exception 'Invalid comment' using errcode='22023'; end if;
+ insert into public.post_comments(post_id,author,body) values(p_post_id,'user',btrim(p_text)) returning * into result;
+ -- #1906 follow-up: while initial analysis waits out a USDA outage, leave the
+ -- meal waiting; resume_comments_after_initial_analysis takes it from here.
+ if (select analysis_initialized_at is null from public.posts where id=p_post_id)
+  and exists (select 1 from public.jobs j where j.post_id=p_post_id and j.kind='analyze'
+    and j.status='queued' and j.error='fdc: unavailable') then
+  return result;
+ end if;
+ insert into public.jobs(post_id,kind,priority,status)
+ select p_post_id,'correct',100,'queued' where not exists (
+  select 1 from public.jobs where post_id=p_post_id and kind='correct' and
+   (status='queued' or (status='running' and not coalesce((payload->>'correction_applied')::boolean,false)))
+ );
+ update public.posts set status='queued',fail_reason=null where id=p_post_id;
+ return result;
+end $$;
+revoke all on function public.append_post_comment(uuid,uuid,text) from public,anon;
+grant execute on function public.append_post_comment(uuid,uuid,text) to service_role;
+
 -- Run the recovery once more for meals missed in the deploy gap and this case.
 update public.fdc_outage_state set recovered_at=null where id;
 

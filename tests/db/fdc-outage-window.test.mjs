@@ -243,19 +243,40 @@ test('recovery also takes a meal whose correct job failed because the outage fai
  do $v$ declare u uuid; w uuid:=gen_random_uuid(); a3 uuid:=gen_random_uuid(); c3 uuid:=gen_random_uuid(); n int; begin
   select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
-  -- A comment on a new meal waiting through the outage: its correct job fails
-  -- while analysis is pending; when analysis succeeds the trigger applies it once.
+  -- A comment on a new meal waiting through the outage: the meal stays waiting
+  -- (no correct job claimed or failed), and the comment is applied once after
+  -- the analysis succeeds.
   insert into public.posts(id,user_id,caption,eaten_at,status,visibility,fail_reason,created_at) values
    (w,u,'Soup','2026-12-20 12:30:00+00','processing','everyone','fdc: rate limited','2026-12-20 12:30:00+00');
   insert into public.jobs(id,post_id,kind,status,attempts,error,created_at,finished_at,payload) values
-   (a3,w,'analyze','queued',0,'fdc: unavailable','2026-12-20 12:30:00+00',null,'{"post_ownership":true,"fdc_first_at":"2026-12-20T12:30:00Z"}'),
-   (c3,w,'correct','error',3,'Initial meal analysis has not completed. Retry the meal analysis first.','2026-12-20 12:35:00+00','2026-12-20 12:35:01+00','{"post_ownership":true}');
+   (a3,w,'analyze','queued',0,'fdc: unavailable','2026-12-20 12:30:00+00',null,'{"post_ownership":true,"fdc_first_at":"2026-12-20T12:30:00Z"}');
   update public.posts set active_job_id=a3 where id=w;
-  insert into public.post_comments(post_id,author,body,created_at) values(w,'user','no chili','2026-12-20 12:35:00+00');
+  perform public.append_post_comment(w,u,'no chili');
+  if (select status from public.posts where id=w)<>'processing' or (select fail_reason from public.posts where id=w) is distinct from 'fdc: rate limited' then raise exception 'comment moved a waiting meal'; end if;
+  if exists (select 1 from public.jobs where post_id=w and kind='correct' and status in ('queued','running','error')) then raise exception 'comment queued a correction while waiting'; end if;
+  -- Across outage retries the meal still waits.
+  perform public.claim_owned_job(4);
+  perform public.requeue_rate_limited_job(a3,clock_timestamp()+interval '2 minutes','fdc: unavailable');
+  if (select status from public.posts where id=w)<>'processing' or (select fail_reason from public.posts where id=w) is distinct from 'fdc: rate limited' then raise exception 'retry moved a waiting meal'; end if;
+  -- The analyze job finishes and sets ready; the trigger applies the comment once.
   update public.jobs set status='finished',finished_at=clock_timestamp() where id=a3;
   update public.posts set status='ready',analysis_initialized_at=now() where id=w;
   if (select count(*) from public.jobs where post_id=w and kind='correct' and status='queued')<>1 then raise exception 'waiting meal comment not applied after analysis'; end if;
  end $v$;
+ do $x$ declare u uuid; x uuid:=gen_random_uuid(); a4 uuid:=gen_random_uuid(); begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  -- Race order A: the analysis finishes first, then the comment arrives; the
+  -- comment path queues the correct job exactly once.
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility,created_at) values
+   (x,u,'Rice','2026-12-20 13:00:00+00','processing','everyone','2026-12-20 13:00:00+00');
+  insert into public.jobs(id,post_id,kind,status,attempts,error,created_at,payload) values
+   (a4,x,'analyze','finished',0,null,'2026-12-20 13:00:00+00','{"post_ownership":true}');
+  update public.posts set active_job_id=a4 where id=x;
+  update public.posts set status='ready',analysis_initialized_at=now() where id=x;
+  perform public.append_post_comment(x,u,'less rice');
+  if (select count(*) from public.jobs where post_id=x and kind='correct' and status='queued')<>1 then raise exception 'comment after finish did not queue exactly one correction'; end if;
+ end $x$;
  do $u$ declare u uuid; done uuid:=gen_random_uuid(); a2 uuid:=gen_random_uuid(); c2 uuid:=gen_random_uuid(); begin
   select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
