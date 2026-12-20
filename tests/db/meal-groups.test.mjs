@@ -184,3 +184,21 @@ test('the map shows a grouped meal once per area with summed calories',()=>{
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/MEAL_GROUPS_MAP_PASS/);
 });
+test('owner agent group links are service-only and list every member in order',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); g jsonb; gid uuid; out jsonb; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'one',now()-interval '10 minutes','ready','everyone'),
+   (p2,u,'two',now()-interval '8 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671),(p2,35.6812,139.7671);
+  g:=public.group_meals(array[p1,p2],'UTC'); gid:=(g->>'group_id')::uuid;
+  out:=public.owner_meal_group_links(array[p1]);
+  if jsonb_array_length(out)<>2 or (out->0->>'post_id')<>p1::text or (out->1->>'post_id')<>p2::text then raise exception 'owner links wrong: %',out; end if;
+  if has_function_privilege('authenticated','public.owner_meal_group_links(uuid[])','execute') then raise exception 'owner links exposed'; end if;
+ end $t$;
+ select 'MEAL_GROUPS_OWNER_LINKS_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/MEAL_GROUPS_OWNER_LINKS_PASS/);
+});
