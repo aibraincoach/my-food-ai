@@ -1789,7 +1789,11 @@
     "lastMealToday": "Last meal today",
     "lastMealYesterday": "Last meal yesterday",
     "lastMealDays": "Last meal {days} days ago",
-    "followDoneCount": "Done · {count} followed"
+    "followDoneCount": "Done · {count} followed",
+    "groupSuggestLabel": "Suggest grouping photos",
+    "groupSuggestBody": "When you post 3 or more photos at the same place, each within 30 minutes of the last, ask whether to make them one meal.",
+    "groupNotifyLabel": "Notify me about it",
+    "groupNotifyBody": "Get one notification when a grouping suggestion is waiting."
   },
   "adminConsole": {
     "admin": "Admin",
@@ -1949,7 +1953,6 @@
     "add": "Add",
     "editLabel": "Edit {name}",
     "timeInvalid": "The time can’t be more than one hour from now."
-
   },
   "map": {
     "title": "Map",

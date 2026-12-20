@@ -19,13 +19,13 @@ test('group, repeat, join, remove one and split with the 30-minute, 150 m and mi
   select id into o from public.profiles where id<>u order by created_at desc limit 1;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   perform set_config('role','authenticated',true);
-  insert into public.posts(id,user_id,caption,eaten_at,status,visibility,render_time_zone) values
-   (p1,u,'one',now()-interval '20 minutes','ready','everyone','UTC'),
-   (p2,u,'two',now()-interval '18 minutes','ready','everyone','UTC'),
-   (p3,u,'three',now()-interval '16 minutes','ready','everyone','UTC'),
-   (p4,u,'four',now()-interval '14 minutes','ready','everyone','UTC'),
-   (far,u,'far',now()-interval '15 minutes','ready','everyone','UTC'),
-   (gap,u,'gap',now()-interval '100 minutes','ready','everyone','UTC');
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'one',now()-interval '20 minutes','ready','everyone'),
+   (p2,u,'two',now()-interval '18 minutes','ready','everyone'),
+   (p3,u,'three',now()-interval '16 minutes','ready','everyone'),
+   (p4,u,'four',now()-interval '14 minutes','ready','everyone'),
+   (far,u,'far',now()-interval '15 minutes','ready','everyone'),
+   (gap,u,'gap',now()-interval '100 minutes','ready','everyone');
   insert into public.post_locations(post_id,lat,lng) values
    (p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671),(p4,35.6812,139.7671),(far,35.69,139.7671),(gap,35.6812,139.7671);
   g:=public.group_meals(array[p1,p2,p3],'UTC'); gid:=(g->>'group_id')::uuid;
@@ -55,9 +55,11 @@ test('group, repeat, join, remove one and split with the 30-minute, 150 m and mi
   -- Another person cannot group or split.
   perform set_config('request.jwt.claims',jsonb_build_object('sub',o,'role','authenticated')::text,true);
   begin perform public.group_meals(array[p1,p2],'UTC'); raise exception 'other user grouped'; exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   g:=public.group_meals(array[p1,p2],'UTC'); gid:=(g->>'group_id')::uuid;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',o,'role','authenticated')::text,true);
   if public.split_meal_group(gid)->>'split'<>'false' then raise exception 'other user split'; end if;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   if exists(select 1 from public.meal_groups where id=gid) is not true then raise exception 'other user dissolved'; end if;
  end $t$;
  select 'MEAL_GROUPS_PASS';`;
@@ -69,10 +71,10 @@ test('midnight, missing place and account deletion rules hold',()=>{
  do $t$ declare u uuid; a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); g jsonb; begin
   select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
-  insert into public.posts(id,user_id,caption,eaten_at,status,visibility,render_time_zone) values
-   (a,u,'late',date_trunc('day',now() at time zone 'UTC')+interval '23 hours 50 minutes','ready','everyone','UTC'),
-   (b,u,'early',date_trunc('day',now() at time zone 'UTC')+interval '1 day 10 minutes','ready','everyone','UTC'),
-   (c,u,'noplace',now()-interval '5 minutes','ready','everyone','UTC');
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (a,u,'late',(date_trunc('day',now() at time zone 'UTC')+interval '23 hours 50 minutes') at time zone 'UTC','ready','everyone'),
+   (b,u,'early',(date_trunc('day',now() at time zone 'UTC')+interval '1 day 10 minutes') at time zone 'UTC','ready','everyone'),
+   (c,u,'noplace',now()-interval '5 minutes','ready','everyone');
   insert into public.post_locations(post_id,lat,lng) values(a,35.6812,139.7671),(b,35.6812,139.7671);
   begin perform public.group_meals(array[a,b],'UTC'); raise exception 'crossed midnight'; exception when invalid_parameter_value then null; end;
   begin perform public.group_meals(array[a,c],'UTC'); raise exception 'missing place grouped'; exception when invalid_parameter_value then null; end;
@@ -89,4 +91,70 @@ test('midnight, missing place and account deletion rules hold',()=>{
  select 'MEAL_GROUPS_RULES_PASS';`;
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/MEAL_GROUPS_RULES_PASS/);
+});
+test('suggestions: ask from the 3rd photo, join later ones, keep separate, past-day question, settings and notification',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; o uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid(); far uuid:=gen_random_uuid(); g jsonb; gid uuid; due jsonb; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  select id into o from public.profiles where id<>u order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  -- New account defaults: suggestions on, notifications off.
+  if (select group_suggestions_enabled from public.profiles where id=u) is not true then raise exception 'suggestions should start on'; end if;
+  if (select group_notify from public.profiles where id=u) is not false then raise exception 'notify should start off'; end if;
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'one',now()-interval '20 minutes','ready','everyone'),
+   (p2,u,'two',now()-interval '18 minutes','ready','everyone'),
+   (p3,u,'three',now()-interval '16 minutes','ready','everyone'),
+   (p4,u,'four',now()-interval '14 minutes','ready','everyone'),
+   (far,u,'far',now()-interval '10 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values
+   (p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671),(p4,35.6812,139.7671),(far,35.69,139.7671);
+  -- One photo: nothing. Two photos: nothing. Third photo: the question.
+  if public.suggest_meal_group(p1,'UTC')->>'action'<>'none' then raise exception 'asked at one photo'; end if;
+  if public.suggest_meal_group(p2,'UTC')->>'action'<>'none' then raise exception 'asked at two photos'; end if;
+  g:=public.suggest_meal_group(p3,'UTC');
+  if g->>'action'<>'suggest' or g->>'anchor_post_id'<>p1::text or (g->>'count')::int<>3 then raise exception 'third photo did not ask: %',g; end if;
+  -- Notifications are off by default, so nothing is due; switch on and make the sitting due.
+  update public.meal_group_questions set due_at=clock_timestamp()-interval '1 minute' where user_id=u and anchor_post_id=p1;
+  due:=public.due_meal_group_notifications(20);
+  if jsonb_array_length(due)<>0 then raise exception 'notified while off: %',due; end if;
+  perform public.set_meal_group_settings(true,true);
+  due:=public.due_meal_group_notifications(20);
+  if jsonb_array_length(due)<>1 or (due->0->>'anchor_post_id')<>p1::text then raise exception 'due notification missing: %',due; end if;
+  -- One notification per sitting: mark sent, nothing more is due.
+  if public.mark_meal_group_notification_sent((due->0->>'id')::uuid) is not true then raise exception 'mark sent failed'; end if;
+  if jsonb_array_length(public.due_meal_group_notifications(20))<>0 then raise exception 'notification repeated'; end if;
+  -- Make one meal: the question is answered and the later photo joins by itself.
+  g:=public.group_meals(array[p1,p2,p3],'UTC'); gid:=(g->>'group_id')::uuid;
+  if (select answered_at from public.meal_group_questions where user_id=u and anchor_post_id=p1) is null then raise exception 'grouping did not answer the question'; end if;
+  g:=public.suggest_meal_group(p4,'UTC');
+  if g->>'action'<>'join' or g->>'group_id'<>gid::text then raise exception 'later photo did not join: %',g; end if;
+  if (select count(*) from public.meal_group_posts where group_id=gid)<>4 then raise exception 'join count wrong'; end if;
+  -- A far photo does not join or ask.
+  if public.suggest_meal_group(far,'UTC')->>'action'<>'none' then raise exception 'far photo joined or asked'; end if;
+  -- Keep separate: a dismissed sitting is never asked again, and no notification is due.
+  perform public.split_meal_group(gid);
+  delete from public.meal_group_questions where user_id=u;
+  g:=public.dismiss_meal_group_suggestion(p1);
+  if g->>'ok'<>'true' then raise exception 'dismiss failed'; end if;
+  if public.suggest_meal_group(p3,'UTC')->>'action'<>'none' then raise exception 'asked again after Keep separate'; end if;
+  if jsonb_array_length(public.due_meal_group_notifications(20))<>0 then raise exception 'dismissed sitting notified'; end if;
+  -- Suggestions off stops new questions and joining; grouped meals stay grouped.
+  perform public.set_meal_group_settings(false,true);
+  delete from public.meal_group_dismissals where user_id=u;
+  if public.suggest_meal_group(p3,'UTC')->>'action'<>'none' then raise exception 'asked while suggestions off'; end if;
+  perform public.set_meal_group_settings(true,false);
+  -- Past-day question finds the sitting once on an older day.
+  g:=public.day_meal_group_suggestion((now() at time zone 'UTC')::date,'UTC');
+  if g->>'action'<>'suggest' or (g->>'count')::int<>4 then raise exception 'past-day question wrong: %',g; end if;
+  -- Another person cannot ask, dismiss or change settings for this owner.
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',o,'role','authenticated')::text,true);
+  if public.suggest_meal_group(p3,'UTC')->>'action'<>'none' then raise exception 'other user suggested on owner posts'; end if;
+  begin perform public.dismiss_meal_group_suggestion(p1); raise exception 'other user dismissed'; exception when insufficient_privilege then null; end;
+  perform public.set_meal_group_settings(false,true);
+  if (select group_suggestions_enabled from public.profiles where id=u) is not true then raise exception 'other user changed owner settings'; end if;
+ end $t$;
+ select 'MEAL_GROUPS_SUGGEST_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/MEAL_GROUPS_SUGGEST_PASS/);
 });

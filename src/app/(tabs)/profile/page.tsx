@@ -52,6 +52,8 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
   const preference = openWeightsConfigured()
     ? await supabase.from("profiles").select("identify_provider").eq("id",user.id).maybeSingle()
     : {data:null};
+  // #1810: the grouping switches, optional until migration 0181 is applied.
+  const groupSettings = await supabase.from("profiles").select("group_suggestions_enabled,group_notify").eq("id",user.id).maybeSingle();
   return (
     <DesktopWorkspace width={820} detail={post?<Suspense key={post} fallback={<PostOpenFrame id={post} desktopModal/>}><PostDetail id={post} desktopModal/></Suspense>:undefined}><main className="flex flex-1 flex-col desktop:pt-4">
       <ProfileIdentity key={user.id} userId={user.id} handle={profile.handle} handleHelp={ta('handleHelp')} guest={guest} initialName={profile.display_name??null} initialMediaId={profile.avatar_media_id??null}>
@@ -60,7 +62,7 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
       {joined.data===user.id&&<MealStatistics/>}
       <ProfileGrid initialPage={posts} />
       <section id="profile-settings" aria-label={ts('settings')} className="scroll-mt-4"><div className="flex justify-end px-screen-x"><NotificationBell count={pending}/></div>
-      <SocialSettings defaultVisibility={profile.default_visibility} mealCount={mealCount}/>
+      <SocialSettings defaultVisibility={profile.default_visibility} mealCount={mealCount} groupSettings={groupSettings.data?{suggestions:groupSettings.data.group_suggestions_enabled===true,notify:groupSettings.data.group_notify===true}:null}/>
       <div className="hidden gap-2 px-screen-x py-3 desktop:flex"><ConnectAgentRow userId={user.id} desktopButton/><SavedMealsButton/><SignOutButton desktopButton/></div>
       <div className="desktop:hidden"><ConnectAgentRow userId={user.id} /></div>
       <StrictIntlProvider locale={await getLocale()} timeZone={await getTimeZone()} messages={{language:(await getMessages()).language,support:(await getMessages()).support,postMenu:(await getMessages()).postMenu}}><LanguageSetting/><FreezeReport/></StrictIntlProvider>

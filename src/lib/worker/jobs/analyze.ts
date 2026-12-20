@@ -6,10 +6,11 @@ import type { JobHandler } from "@/lib/worker/handlers";
 import { analyzePost } from "@/lib/pipeline/analyze";
 import { ioError } from "@/lib/worker/errors";
 import { persistAnalysis, markReady, refreshOperatorSavedMeal } from "@/lib/pipeline/persist";
+import { suggestAfterPhoto } from "@/lib/meal-groups/suggest";
 
 const analyze: JobHandler = async (admin, job) => {
   if (!job.post_id) throw new Error("analyze: job has no post.");
-  const {data:post,error,status}=await admin.from("posts").select("analysis_initialized_at,question,user_id,caption").eq("id",job.post_id).maybeSingle();
+  const {data:post,error,status}=await admin.from("posts").select("analysis_initialized_at,question,user_id,caption,render_time_zone").eq("id",job.post_id).maybeSingle();
   if(error)throw ioError("Initial analysis state could not be read.",error,status);
   if(!post)throw new Error("analyze: post not found.");
   const {data:photos,error:photoCountError,status:photoCountStatus}=await admin.from('post_media').select('id,not_eaten').eq('post_id',job.post_id).eq('kind','photo');
@@ -27,6 +28,12 @@ const analyze: JobHandler = async (admin, job) => {
   named.hasNotEaten=hasNotEaten;
   await persistAnalysis(admin, named, named.labelNutrition?[named.labelNutrition]:undefined, job.id);
   await refreshOperatorSavedMeal(admin, job);
+  // #1810: after a photo meal becomes ready, join its sitting's group or offer
+  // the grouping question. A suggestion failure never fails the meal.
+  if((photoCount??0)>0&&!hasNotEaten){
+   try{await suggestAfterPhoto(admin,job.post_id,typeof (post as {render_time_zone?:unknown}).render_time_zone==='string'?(post as {render_time_zone:string}).render_time_zone:'UTC');}
+   catch{/* Suggestion is optional; the meal is already saved. */}
+  }
   if (named.needsInput && !named.questionShown) await sendPostPush(admin, job.post_id, named.needsInput.question);
   else await queueRemainder();
 };

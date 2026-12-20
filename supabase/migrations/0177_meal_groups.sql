@@ -116,7 +116,7 @@ begin
  where gp.group_id=p_group_id order by p3.eaten_at desc, p3.id desc limit 1;
  if last.visibility is distinct from p.visibility then raise exception 'Photos have different audiences' using errcode='22023'; end if;
  if last.day is distinct from p.day then raise exception 'A meal cannot cross midnight' using errcode='22023'; end if;
- if p.eaten_at - last.eaten_at > gap then raise exception 'Photos are more than 30 minutes apart' using errcode='22023'; end if;
+ if p.eaten_at - last.eaten_at > gap or last.eaten_at - p.eaten_at > gap then raise exception 'Photos are more than 30 minutes apart' using errcode='22023'; end if;
  if public.meal_group_distance_m(last.lat,last.lng,p.lat,p.lng) > max_m then raise exception 'Photos are more than 150 m apart' using errcode='22023'; end if;
  select coalesce(max(position)+1,0) into pos from public.meal_group_posts where group_id=p_group_id;
  insert into public.meal_group_posts(group_id,post_id,user_id,position) values(p_group_id,p_post_id,auth.uid(),pos);
