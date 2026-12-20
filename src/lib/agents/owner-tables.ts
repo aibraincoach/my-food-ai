@@ -40,6 +40,8 @@ export const OWNER_TABLES:readonly OwnerTable[]=[
  {table:'public_audience_notices',columns:['user_id','shown_at'],orderBy:['user_id']},
  {table:'anonymous_meal_reservations',columns:['user_id','post_id','created_at'],orderBy:['user_id']},
  {table:'meal_reports',columns:['id','request_id','post_id','user_id','outbox_id','kind','target_item_id','reason','note','model_comment_id','fingerprint','snapshot','created_at'],orderBy:['id']},
+ {table:'meal_groups',columns:['id','user_id','caption_override','dismissed_at','created_at','updated_at'],orderBy:['id']},
+ {table:'meal_group_posts',columns:['group_id','post_id','user_id','position','added_at'],orderBy:['group_id','post_id']},
  {table:'share_tokens',columns:['sharer_id','target_kind','target_id','target_private','created_at'],orderBy:['created_at','hash']},
  {table:'share_attributions',columns:['new_user_id','sharer_id','target_kind','target_id','target_private','created_at'],orderBy:['new_user_id']},
  {table:'official_example_accounts',columns:['user_id','enabled'],orderBy:['user_id']},
