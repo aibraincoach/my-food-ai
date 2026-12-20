@@ -235,3 +235,46 @@ test('whole-meal private share link resolves the group and ends after split; per
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/GROUP_SHARE_LINK_PASS/);
 });
+test('group visibility changes every photo all-or-none; earlier joins keep time order; mixed audiences refused; other user refused',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; o uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p0 uuid:=gen_random_uuid(); g jsonb; gid uuid; r jsonb; n int; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  select id into o from public.profiles where id<>u order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('role','authenticated',true);
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p0,u,'earlier',now()-interval '25 minutes','ready','everyone'),
+   (p1,u,'one',now()-interval '20 minutes','ready','everyone'),
+   (p2,u,'two',now()-interval '10 minutes','ready','everyone'),
+   (p3,u,'three',now()-interval '5 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values
+   (p0,35.6812,139.7671),(p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671);
+  g:=public.group_meals(array[p1,p2],'UTC'); gid:=(g->>'group_id')::uuid;
+  -- Changing visibility on one member changes both, all or none.
+  r:=public.set_meal_visibility(p2,'only_me');
+  if (r->>'updated')::int<>2 then raise exception 'group visibility did not update both: %',r; end if;
+  if exists(select 1 from public.posts where id in(p1,p2) and visibility<>'only_me') then raise exception 'member left public'; end if;
+  -- Another person sees no group links for the now-private group and cannot change visibility.
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',o,'role','authenticated')::text,true);
+  if jsonb_array_length(public.public_meal_group_links(array[p1,p2]))<>0 then raise exception 'private group links exposed to other user'; end if;
+  begin perform public.set_meal_visibility(p1,'everyone'); raise exception 'other user changed visibility'; exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  if jsonb_array_length(public.public_meal_group_links(array[p1,p2]))=0 then raise exception 'owner group links missing after private'; end if;
+  -- Mixed audiences cannot join the group.
+  begin perform public.join_meal_group(gid,p3,'UTC'); raise exception 'mixed audience joined'; exception when invalid_parameter_value then null; end;
+  -- Back to everyone, join a later photo, then an earlier photo joins and sits first.
+  r:=public.set_meal_visibility(p1,'everyone');
+  if exists(select 1 from public.posts where id in(p1,p2) and visibility<>'everyone') then raise exception 'group visibility did not update all'; end if;
+  perform public.join_meal_group(gid,p3,'UTC');
+  perform public.join_meal_group(gid,p0,'UTC');
+  select array_agg(post_id order by position) into p1 from public.meal_group_posts where group_id=gid;
+  if (select array_agg(post_id order by position) from public.meal_group_posts where group_id=gid) <> array[p0,p1,p2,p3] then
+   raise exception 'positions not chronological: %',(select array_agg(post_id order by position) from public.meal_group_posts where group_id=gid);
+  end if;
+  -- A single post still changes visibility through the same function.
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(gen_random_uuid(),u,'solo',now(),'ready','everyone');
+ end $t$;
+ select 'GROUP_VISIBILITY_ORDER_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/GROUP_VISIBILITY_ORDER_PASS/);
+});

@@ -120,6 +120,12 @@ begin
  if public.meal_group_distance_m(last.lat,last.lng,p.lat,p.lng) > max_m then raise exception 'Photos are more than 150 m apart' using errcode='22023'; end if;
  select coalesce(max(position)+1,0) into pos from public.meal_group_posts where group_id=p_group_id;
  insert into public.meal_group_posts(group_id,post_id,user_id,position) values(p_group_id,p_post_id,auth.uid(),pos);
+ -- Keep photo order chronological even when an earlier photo joins later.
+ with ordered as (
+  select gp.post_id,row_number() over (order by p2.eaten_at,p2.id)-1 as new_position
+  from public.meal_group_posts gp join public.posts p2 on p2.id=gp.post_id where gp.group_id=p_group_id
+ )
+ update public.meal_group_posts gp set position=o.new_position from ordered o where gp.group_id=p_group_id and gp.post_id=o.post_id;
  update public.meal_groups set updated_at=clock_timestamp() where id=p_group_id;
  return jsonb_build_object('ok',true,'group_id',p_group_id,'joined',1);
 end $$;
