@@ -271,3 +271,23 @@ test('the public agent reference does not list outlines among get_meal output',(
  assert.doesNotMatch(reference,/outline|mask/i);
  assert.doesNotMatch(guide,/outline|mask_path|maskUrl/i);
 });
+
+test('a refused photo inspection never touches the media store',async()=>{
+ const storeCalls=[];
+ const mocks={
+  '@/lib/supabase/admin':{createAdminClient:()=>assert.fail('No admin client')},
+  '@/lib/posts/feed-cursor':{validTimestamp:()=>null},
+  '@/lib/media/store/supabase-server':{serviceMediaStore:(...args)=>{storeCalls.push(args);return{};}},
+  '@/lib/media/store/read-server':{withR2Reads:async store=>store},
+  '@/lib/media/photo-limits':{MAX_ORIGINAL_PHOTO_BYTES:1},
+  '@/lib/admin/photo-inspection':{inspectOriginalPhoto:async()=>{throw Error('Photo unavailable');}},
+  './tokens':tokens,
+  './owner-tables':{resolveReadTable:()=>assert.fail('No table'),tableListing:()=>[]},
+  './owner-tools':{OWNER_LIMITS:{pageMaximum:100,pageSizeMaximum:50}},
+ };
+ const exported={};
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/agents/owner-ops.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:exported,Date,Map,process,require:name=>{assert.ok(name in mocks,name);return mocks[name];}});
+ const db={rpc:async(name)=>{assert.equal(name,'owner_mcp_read_photo');return{data:{storage_path:'owner/post/media.jpg'},error:null};}};
+ await assert.rejects(()=>exported.callOwnerTool(identity,'get_photo',{post_id:uuid,media_id:uuid},db),error=>error.status===404&&error.message_code==='ownerMcpNotFound');
+ assert.deepEqual(storeCalls,[],'refused inspection downloads nothing');
+});

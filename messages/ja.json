@@ -1852,7 +1852,6 @@
     "ownerAgentsCanRead": "読み取れるもの：すべてのアカウントの人、食事、写真、報告、エラー、監査ログ。",
     "ownerAgentsCannotChange": "変更はできません。",
     "ownerAgentsConnectAnother": "別のエージェントを接続",
-    "ownerAgentsMakeOne": "作成",
     "ownerAgentsConnect": "エージェントを接続",
     "ownerAgentsName": "名前",
     "ownerAgentsNamePlaceholder": "リサーチ用エージェント",

@@ -66,15 +66,18 @@ function trimPosts<T extends Record<string,unknown>>(data:T,limit:number){
 async function readOwnerPhoto(db:SupabaseClient,actor:string,post:string,media:string,path:string){
  const key=process.env.SUPABASE_SECRET_KEY,origin=process.env.NEXT_PUBLIC_SUPABASE_URL;
  if(!key||!origin)throw new AgentError('route_3e6b7ba7b910',503);
- const store=await withR2Reads(serviceMediaStore(db,{origin,headers:{apikey:key,Authorization:'Bearer '+key}}));
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
- let result;
- try{result=await store.get(path,{maxBytes:MAX_ORIGINAL_PHOTO_BYTES,signal:controller.signal});}finally{clearTimeout(timer);}
- if(result.error)throw new AgentError('ownerMcpNotFound',404);
- const type=result.data.headers.get('content-type')?.split(';')[0];
- if(!type||!['image/webp','image/jpeg','image/png'].includes(type)){await result.data.body?.cancel();throw new AgentError('ownerMcpNotFound',404);}
- const bytes=new Uint8Array(await result.data.arrayBuffer());
- const read=async()=>({bytes,type});
+ // The store fetch lives inside the read callback, so a refused inspection
+ // never downloads the photo at all. Keep the 15-second limit.
+ const read=async()=>{
+  const store=await withR2Reads(serviceMediaStore(db,{origin,headers:{apikey:key,Authorization:'Bearer '+key}}));
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+  let result;
+  try{result=await store.get(path,{maxBytes:MAX_ORIGINAL_PHOTO_BYTES,signal:controller.signal});}finally{clearTimeout(timer);}
+  if(result.error)throw new AgentError('ownerMcpNotFound',404);
+  const type=result.data.headers.get('content-type')?.split(';')[0];
+  if(!type||!['image/webp','image/jpeg','image/png'].includes(type)){await result.data.body?.cancel();throw new AgentError('ownerMcpNotFound',404);}
+  return {bytes:new Uint8Array(await result.data.arrayBuffer()),type};
+ };
  try{return await inspectOriginalPhoto(db,actor,post,media,path,read);}
  catch{throw new AgentError('ownerMcpNotFound',404);}
 }

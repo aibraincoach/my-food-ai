@@ -1852,7 +1852,6 @@
     "ownerAgentsCanRead": "It can read: every account's people, meals, photos, reports, errors and the audit log.",
     "ownerAgentsCannotChange": "It cannot change anything.",
     "ownerAgentsConnectAnother": "Connect another agent",
-    "ownerAgentsMakeOne": "Make one",
     "ownerAgentsConnect": "Connect an agent",
     "ownerAgentsName": "Name",
     "ownerAgentsNamePlaceholder": "Research agent",

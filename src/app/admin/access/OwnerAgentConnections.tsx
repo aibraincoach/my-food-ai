@@ -6,7 +6,7 @@ import {createOwnerAgentAction,revokeOwnerAgentAction} from './owner-agents-acti
 import type {Locale} from '@/i18n/locales';
 export type OwnerAgentCopy={
  ownerAgentsHeading:string;ownerAgentsIntro:string;ownerAgentsWarning:string;ownerAgentsCanRead:string;ownerAgentsCannotChange:string;
- ownerAgentsConnectAnother:string;ownerAgentsMakeOne:string;ownerAgentsConnect:string;ownerAgentsName:string;ownerAgentsNamePlaceholder:string;ownerAgentsNameHint:string;
+ ownerAgentsConnectAnother:string;ownerAgentsConnect:string;ownerAgentsName:string;ownerAgentsNamePlaceholder:string;ownerAgentsNameHint:string;
  ownerAgentsCreate:string;ownerAgentsCancel:string;ownerAgentsCreating:string;ownerAgentsCreatedTitle:string;ownerAgentsCopyNow:string;ownerAgentsAddress:string;
  ownerAgentsCopyAddress:string;ownerAgentsCopied:string;ownerAgentsCopyFailed:string;ownerAgentsShownOnce:string;ownerAgentsStep1:string;ownerAgentsStep2:string;
  ownerAgentsDone:string;ownerAgentsHiddenAfter:string;ownerAgentsLeaveBeforeCopy:string;ownerAgentsRevokeDone:string;ownerAgentsActive:string;ownerAgentsRevoked:string;
@@ -14,6 +14,13 @@ export type OwnerAgentCopy={
  ownerAgentsRevokeExplanation:string;ownerAgentsRevokeConnection:string;ownerAgentsConnectionRevoked:string;ownerAgentsEmptyTitle:string;ownerAgentsEmptyBody:string;
  ownerAgentsCreateFailed:string;ownerAgentsRevokeFailed:string;
 };
+/** Escape closes Connect and Revoke, except while a request is running.
+ * In Created it does what Done does, and never drops an uncopied key silently. */
+export function ownerDialogEscapeKey(state:{which:'creating'|'created'|'revoke';copied:boolean;busy:boolean}|null):'dismiss'|'warn-leaving'|null{
+ if(!state||state.busy)return null;
+ if(state.which==='created')return state.copied?'dismiss':'warn-leaving';
+ return 'dismiss';
+}
 type Created={id:string;name:string;token:string;mode:'read_only'|'read_write';access_kind:'owner';expires_at:string|null};
 const fill=(template:string,values:Record<string,string>)=>Object.entries(values).reduce((text,[key,value])=>text.replace('{'+key+'}',value),template);
 export function OwnerConnectionWarning({text}:{text:string}){
@@ -38,6 +45,22 @@ export default function OwnerAgentConnections({connections:initialConnections,as
  const [revokePending,setRevokePending]=useState(false);
  const [toast,setToast]=useState(false);
  useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(false),3000);return()=>clearTimeout(timer);},[toast]);
+ useEffect(()=>{
+  const dialog=created?{which:'created',copied,busy:revokePending} as const:revokeTarget?{which:'revoke',copied:false,busy:revokePending} as const:creating?{which:'creating',copied:false,busy:pending} as const:null;
+  if(!dialog)return;
+  const onKey=(event:KeyboardEvent)=>{
+   if(event.key!=='Escape'||event.defaultPrevented)return;
+   const action=ownerDialogEscapeKey(dialog);
+   if(action==='warn-leaving')setLeaving(true);
+   else if(action==='dismiss'){
+    if(dialog.which==='created')finishCreated();
+    else if(dialog.which==='revoke')setRevokeTarget(null);
+    else setCreating(false);
+   }
+  };
+  document.addEventListener('keydown',onKey);
+  return()=>document.removeEventListener('keydown',onKey);
+ });
 
  const now=new Date(asOf);
  const address=created?ownerConnectionAddress(created.token):'';
