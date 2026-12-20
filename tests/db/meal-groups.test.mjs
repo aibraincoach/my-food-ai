@@ -378,3 +378,36 @@ test('service-role suggestion joins an open group; anchor suggestion returns the
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/SERVICE_JOIN_ANCHOR_DUE_PASS/);
 });
+test('a photo still in screening keeps the group hidden from non-owners and anonymous; owner still sees it',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; o uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); m1 uuid:=gen_random_uuid(); m2 uuid:=gen_random_uuid(); g jsonb; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  select id into o from public.profiles where id<>u order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('role','authenticated',true);
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'one',now()-interval '20 minutes','ready','everyone'),
+   (p2,u,'two',now()-interval '10 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671),(p2,35.6812,139.7671);
+  insert into public.post_media(id,post_id,storage_path,kind,position) values(m1,p1,u::text||'/'||p1::text||'/0.jpg','photo',0),(m2,p2,u::text||'/'||p2::text||'/0.jpg','photo',0);
+  g:=public.group_meals(array[p1,p2],'UTC');
+  if jsonb_array_length(public.public_meal_group_links(array[p1,p2]))<>2 then raise exception 'owner group links missing'; end if;
+  -- A photo still in screening (pending with a source digest) must not reveal the group to anyone else.
+  update public.post_photo_screens set verdict='unknown',source_sha256=repeat('a',64),decided_at=null where media_id=m1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',o,'role','authenticated')::text,true);
+  if jsonb_array_length(public.public_meal_group_links(array[p1,p2]))<>0 then raise exception 'screened group leaked to other user'; end if;
+  perform set_config('role','anon',true);
+  perform set_config('request.jwt.claims','{}',true);
+  if jsonb_array_length(public.public_meal_group_links(array[p1,p2]))<>0 then raise exception 'screened group leaked to anonymous'; end if;
+  perform set_config('role','authenticated',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  if jsonb_array_length(public.public_meal_group_links(array[p1,p2]))<>2 then raise exception 'owner lost group links while screening'; end if;
+  -- Once screening clears it is visible to others again.
+  update public.post_photo_screens set verdict='none',decided_at=now() where media_id=m1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',o,'role','authenticated')::text,true);
+  if jsonb_array_length(public.public_meal_group_links(array[p1,p2]))<>2 then raise exception 'cleared group still hidden'; end if;
+ end $t$;
+ select 'SCREENED_GROUP_AND_JOIN_OWNER_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/SCREENED_GROUP_AND_JOIN_OWNER_PASS/);
+});
