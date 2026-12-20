@@ -28,3 +28,13 @@ test('the report entry is only rendered on the owner\'s ready meal, and opens fr
  assert.match(sheet,/new URLSearchParams\(window\.location\.search\)\.get\('report'\) === '1'/);
  assert.match(sheet,/reportOutcome\(response\.status\)/);
 });
+
+test('the sheet shows Sending while the request runs, keeps the note on failure, and allows a retry from failed',()=>{
+ const sheet=readFileSync(new URL('../src/components/ReportWrongNumber.tsx',import.meta.url),'utf8');
+ assert.match(sheet,/setPhase\('sending'\)/);
+ assert.match(sheet,/phase === 'sending' \? t\('reportSending'\) : t\('reportSend'\)/);
+ assert.match(sheet,/phase !== 'form' && phase !== 'failed'/,'retry is allowed only from form or failed');
+ assert.match(sheet,/const editing = phase === 'form' \|\| phase === 'sending' \|\| phase === 'failed' \|\| phase === 'stale'/);
+ assert.doesNotMatch(sheet,/setPhase\('failed'\)[^;]*setNote/,'a failed send must keep the note');
+ assert.match(sheet,/requestId\.current = crypto\.randomUUID\(\)/);
+});

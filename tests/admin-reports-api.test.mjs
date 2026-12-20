@@ -1,8 +1,8 @@
+import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import ts from 'typescript';
-import {readFileSync} from 'node:fs';
 const compiled=path=>ts.transpileModule(readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 function load(route,path,calls){
  const exports={};
@@ -22,4 +22,11 @@ test('POST /api/admin/reports/[id]/open delegates to the audited mark-opened wri
  const calls=[],route=load('open','../src/app/api/admin/reports/[id]/open/route.ts',calls);
  const r=await route.POST(new Request('http://127.0.0.1/api/admin/reports/abc/open',{method:'POST'}),{params:Promise.resolve({id:'11111111-1111-4111-8111-111111111111'})});
  assert.equal(r.status,200);assert.deepEqual(await r.json(),{opened:true});assert.deepEqual(calls,['open:11111111-1111-4111-8111-111111111111']);
+});
+
+test('the admin nav shows the reports badge only when the unopened count is above zero, and removed meals are marked without an Open link',()=>{
+ const frame=readFileSync(new URL('../src/app/admin/console-presentation.tsx',import.meta.url),'utf8');
+ assert.match(frame,/Number\(badge\)>0&&<span/);
+ const page=readFileSync(new URL('../src/app/admin/reports/page.tsx',import.meta.url),'utf8');
+ assert.match(page,/report\.meal_deleted\?<span className="text-muted">\{copy\.mealRemoved\}<\/span>/);
 });
