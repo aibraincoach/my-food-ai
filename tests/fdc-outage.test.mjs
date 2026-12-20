@@ -63,7 +63,7 @@ function fakeWorkerDb(job) {
     },
     from: table => {
       if (table !== 'jobs') throw Error('Unexpected table ' + table);
-      return { update: patch => { const filters = []; const chain = { eq: (column, value) => { filters.push([column, value]); if (filters.length < 2) return chain; updates.push({ patch, filters }); return Promise.resolve({ error: null }); } }; return chain; } };
+      return { update: patch => { const filters = []; const chain = { eq: (column, value) => { filters.push([column, value]); return chain; }, select: () => chain, maybeSingle: async () => { updates.push({ patch, filters }); return { data: { id: 'job-1' }, error: null }; } }; return chain; } };
     },
   };
 }
@@ -168,6 +168,29 @@ test('while requeued the post shows the retrying line; the cap maps to the new u
   assert.ok(messages.ja.post.failureDatabaseUnavailable.length > 0);
   assert.notEqual(messages.ja.post.failureDatabaseUnavailable, messages.en.post.failureDatabaseUnavailable);
   assert.doesNotMatch(messages.en.post.failureDatabaseUnavailable, /Try again in a minute/);
+});
+
+test('the barcode resolver rethrows the outage and never estimates a product', async () => {
+  const original = globalThis.fetch; const old = process.env.FDC_API_KEY;
+  const oldUrl = process.env.NEXT_PUBLIC_SUPABASE_URL, oldKey = process.env.SUPABASE_SECRET_KEY;
+  process.env.FDC_API_KEY = 'fixture-key';
+  process.env.NEXT_PUBLIC_SUPABASE_URL ||= 'http://127.0.0.1:54321';
+  process.env.SUPABASE_SECRET_KEY ||= 'offline';
+  const urls = [];
+  globalThis.fetch = async (input) => {
+    const url = new URL(typeof input === 'string' ? input : input.url);
+    urls.push(url.hostname + url.pathname);
+    if (url.hostname === 'api.nal.usda.gov') return new Response(GATEWAY_400, { status: 400, headers: { 'content-type': 'application/json' } });
+    if (url.pathname.endsWith('/rest/v1/barcode_corrections')) return Response.json(null);
+    if (url.pathname.endsWith('/rest/v1/rpc/barcode_shared_name')) return Response.json(null);
+    if (url.hostname === 'world.openfoodfacts.org') return Response.json({ status: 0 }, { status: 404 });
+    throw Error('Unexpected fetch ' + url.href);
+  };
+  try {
+    const { resolveProduct } = await import('../src/lib/fdc/barcode-resolver.ts');
+    await assert.rejects(() => resolveProduct('016000275683', 'user-1'), error => error instanceof FdcUnavailable);
+    assert.ok(urls.some(u => u.startsWith('api.nal.usda.gov/fdc/v1/foods/search')));
+  } finally { globalThis.fetch = original; if (old === undefined) delete process.env.FDC_API_KEY; else process.env.FDC_API_KEY = old; if (oldUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL; else process.env.NEXT_PUBLIC_SUPABASE_URL = oldUrl; if (oldKey === undefined) delete process.env.SUPABASE_SECRET_KEY; else process.env.SUPABASE_SECRET_KEY = oldKey; }
 });
 
 test('a barcode lookup during the outage throws FdcUnavailable and the route answers unavailable, not failed', async () => {
