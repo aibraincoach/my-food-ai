@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {suggestAfterPhoto,dayGroupSuggestion,dismissGroupSuggestion,answerGroupQuestion,saveMealGroupSettings,readDueGroupNotifications,sendDueGroupNotifications} from '../src/lib/meal-groups/suggest.ts';
+import {suggestAfterPhoto,dayGroupSuggestion,dismissGroupSuggestion,answerGroupQuestion,saveMealGroupSettings,readDueGroupNotifications,sendDueGroupNotifications,readSentGroupNotifications} from '../src/lib/meal-groups/suggest.ts';
 
 const P1='11111111-1111-4111-8111-111111111111',P2='22222222-2222-4222-8222-222222222222',P3='33333333-3333-4333-8333-333333333333',G1='44444444-4444-4444-8444-444444444444';
 function db(result){const calls=[];return{calls,rpc:async(name,args)=>{calls.push({name,args});return typeof result==='function'?result(name,args):result;}};}
@@ -49,4 +49,11 @@ test('due sitting notifications are sent once each through the injected sender',
  // A failed delivery leaves the row due for the next tick.
  const failing={rpc:async(name)=>{if(name==='due_meal_group_notifications')return {data:due,error:null};if(name==='mark_meal_group_notification_sent')return {data:true,error:null};return {data:null,error:null};}};
  assert.equal(await sendDueGroupNotifications(failing,async()=>{throw Error('push down');}),0);
+});
+
+test('sent group notifications list only valid sent questions for the Notifications page',async()=>{
+ const db=db2=>db2; const rows=[{id:P1,anchor_post_id:P3,post_ids:[P3,P1,P2],count:3,sent_at:'2026-12-20T10:30:00Z'},{id:'bad',anchor_post_id:P3,post_ids:[P3,P1],count:2,sent_at:'2026-12-20T10:30:00Z'}];
+ const ok={rpc:async name=>{assert.equal(name,'read_meal_group_notifications');return{data:rows,error:null};}};
+ assert.deepEqual(await readSentGroupNotifications(ok),[{id:P1,anchorPostId:P3,postIds:[P3,P1,P2],count:3,sentAt:'2026-12-20T10:30:00Z'}]);
+ assert.deepEqual(await readSentGroupNotifications({rpc:async()=>({data:null,error:{message:'offline'}})}),[]);
 });

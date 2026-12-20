@@ -92,6 +92,20 @@ export async function markGroupNotificationSent(db:SupabaseClient,id:string):Pro
  return !error&&data===true;
 }
 
+export interface SentGroupNotification{id:string;anchorPostId:string;postIds:string[];count:number;sentAt:string}
+
+/** Grouping questions shown in Notifications: only sent, still unanswered. */
+export async function readSentGroupNotifications(db:SupabaseClient):Promise<SentGroupNotification[]>{
+ const {data,error}=await db.rpc('read_meal_group_notifications');
+ if(error||!Array.isArray(data))return [];
+ return (data as Record<string,unknown>[]).flatMap(row=>{
+  const id=typeof row.id==='string'?row.id:null,anchor=typeof row.anchor_post_id==='string'?row.anchor_post_id:null;
+  const postIds=ids(row.post_ids),count=Number(row.count);
+  if(!id||!anchor||postIds.length<3||!Number.isSafeInteger(count)||count!==postIds.length||typeof row.sent_at!=='string')return [];
+  return [{id,anchorPostId:anchor,postIds,count,sentAt:row.sent_at}];
+ });
+}
+
 /** Sends each due sitting notification once through the injected push sender. */
 export async function sendDueGroupNotifications(
  db:SupabaseClient,
