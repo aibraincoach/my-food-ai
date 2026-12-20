@@ -10,6 +10,14 @@ import {getFeed,FEED_PAGE_SIZE} from '../../src/lib/posts/feed.ts';
 import {getProfileGrid} from '../../src/lib/posts/grid.ts';
 import {parseCollectionCursor} from '../../src/lib/posts/collection-cursor.ts';
 
+function authedClient(userId){
+ const b=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
+ const nowSec=Math.floor(Date.now()/1000);
+ const unsigned=b({alg:'HS256',typ:'JWT'})+'.'+b({role:'authenticated',aud:'authenticated',iss:'supabase',iat:nowSec,exp:nowSec+3600,sub:userId});
+ const token=unsigned+'.'+createHmac('sha256',process.env.TEST_JWT_SECRET).update(unsigned).digest('base64url');
+ return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{global:{headers:{Authorization:'Bearer '+token}},auth:{persistSession:false,autoRefreshToken:false}});
+}
+
 function seed(){
  const userId=randomUUID(),handle='page_'+userId.slice(0,8),groups=21,size=24,standalone=3;
  const ids=[];const repIds=[];const rows=[];
@@ -40,12 +48,7 @@ function seed(){
 }
 test('feed and profile grid walk every page past the raw-batch pass cap with no meal lost',async()=>{
  const{userId,expected}=seed();
- // Read as the signed-in owner (authenticated RLS), matching the app.
- const b=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
- const nowSec=Math.floor(Date.now()/1000);
- const unsigned=b({alg:'HS256',typ:'JWT'})+'.'+b({role:'authenticated',iss:'supabase',iat:nowSec,exp:nowSec+3600,sub:userId});
- const token=unsigned+'.'+createHmac('sha256',process.env.TEST_JWT_SECRET).update(unsigned).digest('base64url');
- const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{global:{headers:{Authorization:'Bearer '+token}},auth:{persistSession:false,autoRefreshToken:false}});
+ const db=authedClient(userId);
  // Feed: first page hits the cap (17 reps in 420 raw rows), so next must not be null.
  const feedSeen=[];let cursor=null,pages=0,firstNext=null;
  for(;;){
@@ -91,11 +94,7 @@ test('social and profile card pages walk past the raw-batch pass cap with no mea
  ${rows.map(r=>`('${r.gid}','${r.pid}','${author}',${r.position})`).join(',\n')};`;
  const r=spawnSync('psql',['-XqAt','--dbname',process.env.SUPABASE_DB_URL,'-v','ON_ERROR_STOP=1'],{input:sql,encoding:'utf8',timeout:60000});
  assert.equal(r.status,0,r.stderr);
- const b=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
- const nowSec=Math.floor(Date.now()/1000);
- const unsigned=b({alg:'HS256',typ:'JWT'})+'.'+b({role:'authenticated',iss:'supabase',iat:nowSec,exp:nowSec+3600,sub:viewer});
- const token=unsigned+'.'+createHmac('sha256',process.env.TEST_JWT_SECRET).update(unsigned).digest('base64url');
- const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{global:{headers:{Authorization:'Bearer '+token}},auth:{persistSession:false,autoRefreshToken:false}});
+ const db=authedClient(viewer);
  const expected=new Set(rows.filter(r=>r.position===0).map(r=>r.pid));
  for(const [name,read] of [['social',cursor=>readSocialCardPage(db,{before:cursor})],['profile',cursor=>readProfileCardPage(db,authorHandle,cursor)]]){
   const seen=[];let cursor=undefined,pages=0,firstNext=null;
@@ -128,11 +127,7 @@ test('feed keeps a group card when its first photo is filtered out (needs_input)
   ('${gid}','${ids[0]}','${userId}',0),('${gid}','${ids[1]}','${userId}',1),('${gid}','${ids[2]}','${userId}',2);`;
  const r=spawnSync('psql',['-XqAt','--dbname',process.env.SUPABASE_DB_URL,'-v','ON_ERROR_STOP=1'],{input:sql,encoding:'utf8',timeout:60000});
  assert.equal(r.status,0,r.stderr);
- const b=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
- const nowSec=Math.floor(Date.now()/1000);
- const unsigned=b({alg:'HS256',typ:'JWT'})+'.'+b({role:'authenticated',iss:'supabase',iat:nowSec,exp:nowSec+3600,sub:userId});
- const token=unsigned+'.'+createHmac('sha256',process.env.TEST_JWT_SECRET).update(unsigned).digest('base64url');
- const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{global:{headers:{Authorization:'Bearer '+token}},auth:{persistSession:false,autoRefreshToken:false}});
+ const db=authedClient(userId);
  const page=await getFeed(db,userId,null,'UTC',FEED_PAGE_SIZE,{summaries:false});
  assert.equal(page.posts.length,1,'group with a filtered first photo must still show once');
  assert.equal(page.posts[0].id,ids[1],'the earliest visible member stands in for the filtered first photo');
@@ -157,11 +152,7 @@ test('feed shows a filtered-representative group once across a page boundary',as
   ('${gid}','${ids[0]}','${userId}',0),('${gid}','${ids[1]}','${userId}',1),('${gid}','${ids[2]}','${userId}',2);`;
  const r=spawnSync('psql',['-XqAt','--dbname',process.env.SUPABASE_DB_URL,'-v','ON_ERROR_STOP=1'],{input:sql,encoding:'utf8',timeout:60000});
  assert.equal(r.status,0,r.stderr);
- const b=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
- const nowSec=Math.floor(Date.now()/1000);
- const unsigned=b({alg:'HS256',typ:'JWT'})+'.'+b({role:'authenticated',iss:'supabase',iat:nowSec,exp:nowSec+3600,sub:userId});
- const token=unsigned+'.'+createHmac('sha256',process.env.TEST_JWT_SECRET).update(unsigned).digest('base64url');
- const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{global:{headers:{Authorization:'Bearer '+token}},auth:{persistSession:false,autoRefreshToken:false}});
+ const db=authedClient(userId);
  const seen=[];let cursor=null,pages=0;
  for(;;){
   const page=await getFeed(db,userId,cursor,'UTC',1,{summaries:false});

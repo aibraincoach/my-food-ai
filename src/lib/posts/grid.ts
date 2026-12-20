@@ -5,7 +5,7 @@ import {viewerPhotoUrl} from '@/lib/posts/feed-photo-url';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireStoredNutrition, sumNutrition, type NutritionRow } from "@/lib/nutrition/totals";
 import type { CardNutritionItem } from "@/components/LiveNutritionCard";
-import {groupStandInPostId,readMealGroupLinks,type MealGroupLink} from "@/lib/meal-groups/reads";
+import {isGroupRepresentative,readMealGroupLinks,type MealGroupLink} from "@/lib/meal-groups/reads";
 
 export interface GridPost {
   shared_by_link?:boolean;
@@ -97,6 +97,7 @@ async function gridPage(db:SupabaseClient,userId:string,limit:number,cursor?:Col
  const fetchLimit=limit+(lookahead?1:0);
  const repRows:GridRow[]=[];const raw=new Map<string,GridRow>();const links=new Map<string,MealGroupLink>();
  const emittedGroups=new Set<string>();
+ const pendingGroups=new Map<string,{row:GridRow;link:MealGroupLink;position:number}>();
  let rawCursor=cursor;
  let passes=0;
  let exhausted=false;
@@ -104,19 +105,39 @@ async function gridPage(db:SupabaseClient,userId:string,limit:number,cursor?:Col
   const{data,error}=await gridQuery(db,userId,rawCursor).limit(fetchLimit);if(error)throw Error('Profile posts could not be loaded.');
   const batch=(data??[])as unknown as GridRow[];if(!batch.length){exhausted=true;break;}
   for(const row of batch)raw.set(row.id,row);
-  const batchIds=new Set(batch.map(row=>row.id));
   const batchLinks=await readMealGroupLinks(db,batch.map(row=>row.id));
   for(const[postId,link]of batchLinks)links.set(postId,link);
   for(const row of batch){
    const link=links.get(row.id);
    if(!link){repRows.push(row);continue;}
-   const standIn=groupStandInPostId(link,batchIds);
-   if(row.id!==standIn||emittedGroups.has(link.groupId))continue;
-   emittedGroups.add(link.groupId);
-   repRows.push(row);
+   if(isGroupRepresentative(row.id,links)){
+    if(!emittedGroups.has(link.groupId)){emittedGroups.add(link.groupId);repRows.push(row);}
+    continue;
+   }
+   const position=link.postIds.indexOf(row.id);
+   const seen=pendingGroups.get(link.groupId);
+   if(!seen||position<seen.position)pendingGroups.set(link.groupId,{row,link,position});
   }
   if(!lookahead||batch.length<fetchLimit){exhausted=true;break;}
   const last=batch.at(-1)!;rawCursor={at:last.eaten_at,id:last.id};
+ }
+ const candidates=[...pendingGroups.entries()].filter(([groupId])=>!emittedGroups.has(groupId));
+ if(candidates.length){
+  const candidateIds=[...new Set(candidates.flatMap(([,entry])=>entry.link.postIds))];
+  const visible=new Set<string>();
+  for(let start=0;start<candidateIds.length;start+=80){
+   const chunk=candidateIds.slice(start,start+80);
+   const{data,error}=await db.from('posts').select('id').in('id',chunk).eq('user_id',userId).is('deleted_at',null);
+   if(error)throw Error('Profile posts could not be loaded.');
+   for(const row of(data??[])as {id:string}[])visible.add(row.id);
+  }
+  for(const[groupId,entry]of candidates){
+   const earliestVisible=entry.link.postIds.find(id=>visible.has(id));
+   if(!earliestVisible||earliestVisible!==entry.row.id)continue;
+   emittedGroups.add(groupId);
+   repRows.push(entry.row);
+  }
+  repRows.sort((a,b)=>{const left=Date.parse(b.eaten_at),right=Date.parse(a.eaten_at);return left===right?b.id.localeCompare(a.id):left>right?1:-1;});
  }
  const page=repRows.slice(0,limit);
  const memberIds=[...new Set(page.flatMap(row=>links.get(row.id)?.postIds??[]))].filter(id=>!raw.has(id));
