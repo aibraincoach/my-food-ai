@@ -9,8 +9,13 @@ import {inspectOriginalPhoto} from '@/lib/admin/photo-inspection';
 import {AgentError,type AgentIdentity} from './tokens';
 import {resolveReadTable,tableListing} from './owner-tables';
 import {OWNER_LIMITS} from './owner-tools';
+import type {ApiMessageCode} from '@/i18n/api-codes';
 export type OwnerArgs=Record<string,unknown>;
-export type OwnerContentBlock={type:'text';text:string}|{type:'image';data:string;mimeType:string};
+/** Structured result of one owner tool call; the MCP layer turns it into the agent reply. */
+export type OwnerToolResult=
+ | {ok:true;kind:'data';value:unknown}
+ | {ok:true;kind:'photo';bytes:Uint8Array;type:string}
+ | {ok:false;code:ApiMessageCode;status:number};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const invalid=()=>new AgentError('ownerMcpInvalidArgs',400);
 function uuid(value:unknown):string{if(typeof value!=='string'||!UUID.test(value))throw invalid();return value;}
@@ -55,7 +60,7 @@ async function auditOnly(db:SupabaseClient,args:Record<string,unknown>){
   throw new AgentError('route_3e6b7ba7b910',503);
  }
 }
-function textResult(value:unknown):OwnerContentBlock[]{return [{type:'text',text:JSON.stringify(value)}];}
+function textResult(value:unknown):OwnerToolResult{return {ok:true,kind:'data',value};}
 function trimPosts<T extends Record<string,unknown>>(data:T,limit:number){
  const posts=Array.isArray(data.posts)?data.posts:[];
  const trimmed=posts.slice(0,limit);
@@ -88,7 +93,7 @@ async function readOwnerPhoto(db:SupabaseClient,actor:string,post:string,media:s
  try{return await inspectOriginalPhoto(db,actor,post,media,path,read);}
  catch(error){if(error instanceof AgentError)throw error;throw new AgentError('ownerMcpNotFound',404);}
 }
-export async function callOwnerTool(identity:AgentIdentity,name:unknown,args:OwnerArgs,db:SupabaseClient=createAdminClient()):Promise<OwnerContentBlock[]>{
+async function runOwnerTool(identity:AgentIdentity,name:unknown,args:OwnerArgs,db:SupabaseClient):Promise<OwnerToolResult>{
  if(!args||typeof args!=='object'||Array.isArray(args))throw invalid();
  const base={p_actor:identity.userId,p_token:identity.tokenId};
  switch(name){
@@ -138,7 +143,7 @@ export async function callOwnerTool(identity:AgentIdentity,name:unknown,args:Own
    const data=await rpc<{storage_path?:unknown}>(db,'owner_mcp_read_photo',{...base,p_tool:'get_photo',p_post:post,p_media:media});
    if(typeof data.storage_path!=='string'||!data.storage_path)throw new AgentError('ownerMcpNotFound',404);
    const photo=await readOwnerPhoto(db,identity.userId,post,media,data.storage_path);
-   return [{type:'image',data:Buffer.from(photo.bytes).toString('base64'),mimeType:photo.type}];
+   return {ok:true,kind:'photo',bytes:photo.bytes,type:photo.type};
   }
   case 'get_feed':{
    const target=uuid(args.person_id);
@@ -197,5 +202,14 @@ export async function callOwnerTool(identity:AgentIdentity,name:unknown,args:Own
    return textResult(data);
   }
   default:throw new AgentError('route_31ddb0abd2ff');
+ }
+}
+
+/** Run one owner tool and return a structured result instead of throwing. */
+export async function callOwnerTool(identity:AgentIdentity,name:unknown,args:OwnerArgs,db:SupabaseClient=createAdminClient()):Promise<OwnerToolResult>{
+ try{return await runOwnerTool(identity,name,args,db);}
+ catch(failure){
+  if(failure instanceof AgentError)return {ok:false,code:failure.message_code,status:failure.status};
+  return {ok:false,code:'route_91d213c5adb6',status:500};
  }
 }

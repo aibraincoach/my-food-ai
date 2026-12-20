@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import {createTranslator} from 'next-intl';
 import * as captureFailure from '../src/lib/posts/capture-failure.ts';
+import {photoLimit,isPhotoLimitFull} from '../src/lib/posts/photo-limit.ts';
 
 const read = file => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const messages = Object.fromEntries(['en', 'ja'].map(locale => [locale, JSON.parse(read('messages/' + locale + '.json'))]));
@@ -53,6 +54,7 @@ function loadLightComposer(locale, desktop) {
     '@/components/PostHandle': {usePostHandle: () => 'owner'},
     '@/lib/posts/eaten-at': {toLocalInput: () => ''},
     '@/lib/posts/capture-failure': captureFailure,
+    '@/lib/posts/photo-limit': {photoLimit,isPhotoLimitFull},
     '@/lib/posts/upload-manager': {MAX_SHOTS: 8},
     '@/components/VoiceButton': {default: () => null, useVoiceActivity: () => ({active: false, activeRef: {current: false}, onActiveChange() {}})},
   };
@@ -181,6 +183,7 @@ function loadCaptureSheet({locale = 'en', uploads = [], manager = {}} = {}) {
     '@/i18n/display-error': {DisplayError: class extends Error {}},
     '@/i18n/failure-messages': {useFailureMessages: () => () => ''},
     '@/lib/posts/capture-failure': {...captureFailure, captureFailureText: failure => failure?.code ?? null},
+    '@/lib/posts/photo-limit': {photoLimit,isPhotoLimitFull},
     '@/lib/diagnostics/recorder': {record: () => {}},
     '@/lib/diagnostics/schema': {cameraFailure: () => ({})},
     './OpenFoodFactsAttribution': {default: noop},
@@ -408,4 +411,15 @@ test('CaptureSheet posts three sequential photos as one operation with three fil
   await tree.onPost();
   await sheet.settle();
   assert.deepEqual(posted, ['op1'], 'one post call for the accumulated operation');
+});
+
+test('photoLimit and isPhotoLimitFull hold the capture photo rules', () => {
+  assert.deepEqual(photoLimit({chosen: 12, kept: 3, pending: 0, max: 8}), {fit: 5, tooMany: {fit: 5, chosen: 12}});
+  assert.deepEqual(photoLimit({chosen: 1, kept: 8, pending: 0, max: 8}), {fit: 0, tooMany: null});
+  assert.deepEqual(photoLimit({chosen: 2, kept: 7, pending: 1, max: 8}), {fit: 0, tooMany: null});
+  assert.deepEqual(photoLimit({chosen: 3, kept: 0, pending: 0, max: 1}), {fit: 1, tooMany: {fit: 1, chosen: 3}});
+  assert.deepEqual(photoLimit({chosen: 0, kept: 0, pending: 0, max: 8}), {fit: 0, tooMany: null});
+  assert.equal(isPhotoLimitFull({kept: 8, pending: 0, max: 8}), true);
+  assert.equal(isPhotoLimitFull({kept: 7, pending: 1, max: 8}), true);
+  assert.equal(isPhotoLimitFull({kept: 7, pending: 0, max: 8}), false);
 });

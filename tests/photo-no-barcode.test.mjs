@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {photoLimit,isPhotoLimitFull} from '../src/lib/posts/photo-limit.ts';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
@@ -14,7 +15,7 @@ function fixture(mode='photo',answer='9591234567892'){
  const seen={decoded:0,lookups:0,removed:0,composer:false,staged:null,errors:[],deadline:null,states:[],tooMany:null};const barcodeStateRef={current:'idle'},exports={};
  const environment={exports,File,Array,Promise,decoderFailedRef:{current:false},loadBarcodeDecoder:async()=>{},t:key=>JSON.parse(readFileSync(new URL('../messages/en.json',import.meta.url))).capture[key],URL:{createObjectURL:()=> 'blob:ean-photo'},
   postingRef:{current:false},selectedPhotoRef:{current:false},pendingFilesRef,shotsRef,scanBusy,mountedRef:{current:true},operationRef,packOperationRef:{current:null},
-  lookupRef:{current:0},packPhotoRef:{current:null},setProduct(){},setPackPhoto(){},setLabelState(){},setLabelReading(){},setLabelForCode(){},barcodeStateRef,setBarcodeState:value=>{barcodeStateRef.current=value;seen.states.push(value);},window:{dispatchEvent(){}},Event,mode,MAX_SHOTS:6,forPost:null,labelForCode:null,caption:'Keep this photo',when:null,locationEnabled:false,location:null,notEaten:[],saveAsMeal:false,audience:null,effectiveAudience:null,showOnMapActive:false,
+  lookupRef:{current:0},packPhotoRef:{current:null},setProduct(){},setPackPhoto(){},setLabelState(){},setLabelReading(){},setLabelForCode(){},barcodeStateRef,setBarcodeState:value=>{barcodeStateRef.current=value;seen.states.push(value);},window:{dispatchEvent(){}},Event,mode,MAX_SHOTS:6,photoLimit,isPhotoLimitFull,forPost:null,labelForCode:null,caption:'Keep this photo',when:null,locationEnabled:false,location:null,notEaten:[],saveAsMeal:false,audience:null,effectiveAudience:null,showOnMapActive:false,
   setPendingCount(){},setCameraBusy(){},setOperationId(){},setShots(){},setPhotoIndex(){},setTooMany:value=>{seen.tooMany=value;},setComposer:value=>{seen.composer=value;},setError:message=>{if(message)seen.errors.push(message);},
   uploadManager:{stage(files){seen.staged=files;return 'operation';}},
   decodeBarcodeFile:async file=>{seen.decoded++;if(typeof answer==='function')return answer(file);if(answer==='reject')throw Error('decoder failed');return answer==='pending'?new Promise(()=>{}):answer;},findBarcode:async()=>{seen.lookups++;environment.setBarcodeState('looking');},removeShot(index){seen.removed++;shotsRef.current.splice(index,1);},

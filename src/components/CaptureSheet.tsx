@@ -41,6 +41,7 @@ import { TopBar } from "@/components/ui/TopBar";
 import { requestLocation } from "@/lib/location/capture";
 import { openCamera, grabFrame, cameraVideoConstraints, CameraFlipError, type Camera } from "@/lib/media/camera";
 import {uploadManager,MAX_SHOTS} from "@/lib/posts/upload-manager";
+import {photoLimit,isPhotoLimitFull} from "@/lib/posts/photo-limit";
 import {useUploads} from "@/components/useUploads";
 import { fromLocalInput, toLocalInput } from "@/lib/posts/eaten-at";
 import { tokens } from "@/lib/theme/tokens";
@@ -140,6 +141,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [cameraBusy, setCameraBusy] = useState(false);
   const [takingPhoto,setTakingPhoto]=useState(false);
+  const takingPhotoRef=useRef(false);
   const [cameraUnavailable, setCameraUnavailable] = useState(false);
   const postingRef = useRef(false);
   const [shots, setShots] = useState<Shot[]>(initialShots);
@@ -177,7 +179,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const closeDraftRef=useRef(closeDraft);
   useEffect(()=>{closeDraftRef.current=closeDraft;},[closeDraft]);
   const [backdropGesture]=useState(()=>backdropDismiss());
-  const captureBackdrop={...backdropGesture,onClick:(event:Parameters<typeof backdropGesture.onClick>[0])=>{if(backdropGesture.onClick(event))closeDraft();}};
+  const captureBackdrop={...backdropGesture,onClick:(event:Parameters<typeof backdropGesture.onClick>[0])=>{if(backdropGesture.onClick(event)&&!takingPhotoRef.current)closeDraft();}};
   const enableLocation=(enabled:boolean)=>{if(!enabled){setLocationEnabled(false);setShowOnMap(false);return;}void requestLocation().then(fix=>{setLocation(fix);setLocationEnabled(Boolean(fix));if(!fix)setShowOnMap(false);});};
   useEffect(()=>{let live=true;if(!resumed&&!forPost)void requestLocation().then(fix=>{if(live){setLocation(fix);setLocationEnabled(Boolean(fix));}});return()=>{live=false;};},[forPost,resumed]);
   const [viewport, setViewport] = useState<{ height: number; top: number } | null>(null);
@@ -320,7 +322,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
       fallback:returnFocus?.fallback,
       initialFocus:()=>initialMode==='text'?document.getElementById('capture-caption'):closeRef.current,
       dismissPhase:'bubble',
-      onDismiss:()=>{if(!postingRef.current)closeDraftRef.current();}
+      onDismiss:()=>{if(!postingRef.current&&!takingPhotoRef.current)closeDraftRef.current();}
     });
     focusScopeRef.current=focus;
     return()=>{focusScopeRef.current=null;releaseScroll();focus.release();};
@@ -441,9 +443,9 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
     if (!files || postingRef.current) return;
     const all = Array.from(files);
     if (all.length) selectedPhotoRef.current = true;
-    const capacity = Math.max(0, (forPost?1:MAX_SHOTS) - shotsRef.current.length - pendingFilesRef.current.length);
-    const chosen = all.slice(0, capacity);
-    if (all.length) setTooMany(chosen.length < all.length && capacity > 0 ? {fit: chosen.length, chosen: all.length} : null);
+    const limit = photoLimit({chosen: all.length, kept: shotsRef.current.length, pending: pendingFilesRef.current.length, max: forPost?1:MAX_SHOTS});
+    const chosen = all.slice(0, limit.fit);
+    if (all.length) setTooMany(limit.tooMany);
     const pick: BarcodePick = {remaining: chosen.length, found: false, files: chosen};
     pendingFilesRef.current.push(...chosen.map(file => ({file, barcode: mode === "barcode", pick})));
     setPendingCount(pendingFilesRef.current.length);
@@ -513,9 +515,9 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   };
 
   const takePhoto = async () => {
-    if (postingRef.current || cameraBusy || shotsRef.current.length >= MAX_SHOTS) return;
+    if (postingRef.current || cameraBusy || isPhotoLimitFull({kept: shotsRef.current.length, pending: 0, max: MAX_SHOTS})) return;
     if ((phoneCamera && mode === "photo") || !stream || !videoRef.current) { cameraRef.current?.click(); return; }
-    setCameraBusy(true);setTakingPhoto(true);
+    takingPhotoRef.current=true;setCameraBusy(true);setTakingPhoto(true);
     try {
       selectedPhotoRef.current = true;
       const blob = await grabFrame(videoRef.current,!forPost&&mode==='photo'?frame=>{
@@ -524,7 +526,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
       if (mountedRef.current) await addFiles([new File([blob], "meal.jpg", { type: blob.type || "image/jpeg" })]);
     } catch {
       if (mountedRef.current) {setError(t('error_7cca119e551e'));if(!forPost&&mode==='photo')setComposer(shotsRef.current.length>0);}
-    } finally { if (mountedRef.current) {setCameraPreview(null);setCameraBusy(false);setTakingPhoto(false);} }
+    } finally { takingPhotoRef.current=false;if (mountedRef.current) {setCameraPreview(null);setCameraBusy(false);setTakingPhoto(false);} }
   };
 
   const flipCamera = async () => {
@@ -622,7 +624,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   },[]);
   const latest = shots[shots.length - 1];
   const hasCaptureActions=Boolean(error)||labelState==="read"||Boolean(product)||(!searchingFoods&&barcodeState==="idle"&&mode!=="barcode"&&labelState==="idle");
-  const full = shots.length + pendingCount >= MAX_SHOTS;
+  const full = isPhotoLimitFull({kept: shots.length, pending: pendingCount, max: MAX_SHOTS});
   const postOff = isPostBlockingUploadFailure(upload);
   const switchMode = (next: CaptureMode) => { if (!postingRef.current && next !== mode) { dismissBarcode(); if ((mode === "text") !== (next === "text")) setStream(null); setMode(next);setComposer(next==="text"); } };
   const modeSwipe = useModeSwipe(mode, switchMode, Boolean(forPost) || Boolean(labelForCode) || barcodeState !== "idle" || posting);

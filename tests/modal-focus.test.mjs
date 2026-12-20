@@ -49,7 +49,7 @@ walk(captureAST);
 for(const route of ['close button','composer close button','Escape','scrim'])test(`camera ${route} restores the plus opener and unlocks the background`,()=>{
  const h=page();let released,closed=0,scrollLocks=0;
  const closeDraft=()=>{closed++;released();};
- const context={...h.globals,record(){},focusScopeRef:{current:null},dialogRef:{current:h.panel},closeRef:{current:h.first},initialMode:'photo',returnFocus:{trigger:h.trigger},postingRef:{current:false},closeDraftRef:{current:closeDraft},closeDraft,lockBodyScroll:()=>{scrollLocks++;return()=>scrollLocks--;},openModalFocus:h.lib.openModalFocus};
+ const context={...h.globals,record(){},focusScopeRef:{current:null},dialogRef:{current:h.panel},closeRef:{current:h.first},initialMode:'photo',returnFocus:{trigger:h.trigger},postingRef:{current:false},takingPhotoRef:{current:false},closeDraftRef:{current:closeDraft},closeDraft,lockBodyScroll:()=>{scrollLocks++;return()=>scrollLocks--;},openModalFocus:h.lib.openModalFocus};
  context.backdropGesture=h.lib.backdropDismiss();
  const expression=text=>vm.runInNewContext(ts.transpileModule(`(${text})`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,context);
  assert.ok(cameraBackdropInitializer);context.captureBackdrop=expression(cameraBackdropInitializer);
@@ -62,6 +62,24 @@ for(const route of ['close button','composer close button','Escape','scrim'])tes
   assert.equal(closed,0,'a content tap must not dismiss');const handlers=expression(cameraScrims[0]);handlers.onPointerDown({target:h.panel,currentTarget:h.panel,button:0});handlers.onPointerUp({target:h.panel,currentTarget:h.panel,button:0});handlers.onClick({target:h.panel,currentTarget:h.panel});
  }
  assert.equal(closed,1);assert.equal(scrollLocks,0);assert.equal(h.main.inert,false);assert.equal(h.document.activeElement,h.trigger);assert.equal(h.trigger.focusCalls.at(-1).preventScroll,true);
+});
+
+test('camera Escape and scrim do nothing while a photo is being taken and dismiss once it is not',()=>{
+ const h=page();let released,closed=0,scrollLocks=0;
+ const closeDraft=()=>{closed++;released();};
+ const context={...h.globals,record(){},focusScopeRef:{current:null},dialogRef:{current:h.panel},closeRef:{current:h.first},initialMode:'photo',returnFocus:{trigger:h.trigger},postingRef:{current:false},takingPhotoRef:{current:true},closeDraftRef:{current:closeDraft},closeDraft,lockBodyScroll:()=>{scrollLocks++;return()=>scrollLocks--;},openModalFocus:h.lib.openModalFocus};
+ context.backdropGesture=h.lib.backdropDismiss();
+ const expression=text=>vm.runInNewContext(ts.transpileModule(`(${text})`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,context);
+ assert.ok(cameraBackdropInitializer);context.captureBackdrop=expression(cameraBackdropInitializer);
+ assert.ok(cameraEffect);released=expression(cameraEffect)();h.frame();
+ h.emit('keydown',{key:'Escape'});
+ const handlers=expression(cameraScrims[0]);handlers.onPointerDown({target:h.panel,currentTarget:h.panel,button:0});handlers.onPointerUp({target:h.panel,currentTarget:h.panel,button:0});handlers.onClick({target:h.panel,currentTarget:h.panel});
+ assert.equal(closed,0,'Escape and an outside tap do nothing while taking the photo');
+ assert.equal(h.main.inert,true,'background stays locked while taking the photo');
+ context.takingPhotoRef.current=false;
+ h.emit('keydown',{key:'Escape'});
+ assert.equal(closed,1,'Escape closes normally once the photo is ready or has failed');
+ assert.equal(h.main.inert,false);assert.equal(h.document.activeElement,h.trigger);
 });
 
 for(const route of ['Cancel','Escape','scrim'])test(`delete ${route} keeps the meal and returns to its menu without a DELETE request`,()=>{
@@ -126,7 +144,7 @@ test('capture retains its scroll lock when a missing root prevents focus setup',
 });
 test('capture camera/composer/text/barcode/label root replacements retain focus containment and the opener',()=>{
  const h=page(),focusScopeRef={current:null};let scrollLocks=0;
- const context={...h.globals,record(){},dialogRef:{current:h.panel},closeRef:{current:h.first},focusScopeRef,initialMode:'photo',returnFocus:{trigger:h.trigger},postingRef:{current:false},closeDraftRef:{current(){}},lockBodyScroll:()=>{scrollLocks++;return()=>scrollLocks--;},openModalFocus:h.lib.openModalFocus};
+ const context={...h.globals,record(){},dialogRef:{current:h.panel},closeRef:{current:h.first},focusScopeRef,initialMode:'photo',returnFocus:{trigger:h.trigger},postingRef:{current:false},takingPhotoRef:{current:false},closeDraftRef:{current(){}},lockBodyScroll:()=>{scrollLocks++;return()=>scrollLocks--;},openModalFocus:h.lib.openModalFocus};
  const expression=text=>vm.runInNewContext(ts.transpileModule(`(${text})`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,context);
  const release=expression(cameraEffect)(),setRoot=expression(cameraRefCallback);h.frame();
  let oldRoot=h.panel;
@@ -153,7 +171,7 @@ test('a nonmodal Sheet keeps its existing navigation-pill focus path and leaves 
 
 for(const consume of ['preventDefault','stopPropagation','composition','unhandled'])test(`Capture Escape preserves descendant ${consume} ordering`,()=>{
  const h=page();let closes=0,descendantCalls=0;
- const context={...h.globals,record(){},dialogRef:{current:h.panel},closeRef:{current:h.first},focusScopeRef:{current:null},initialMode:'photo',returnFocus:{trigger:h.trigger},postingRef:{current:false},closeDraftRef:{current(){closes++;}},lockBodyScroll:()=>()=>{},openModalFocus:h.lib.openModalFocus};
+ const context={...h.globals,record(){},dialogRef:{current:h.panel},closeRef:{current:h.first},focusScopeRef:{current:null},initialMode:'photo',returnFocus:{trigger:h.trigger},postingRef:{current:false},takingPhotoRef:{current:false},closeDraftRef:{current(){closes++;}},lockBodyScroll:()=>()=>{},openModalFocus:h.lib.openModalFocus};
  const effect=vm.runInNewContext(ts.transpileModule(`(${cameraEffect})`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,context),release=effect();h.frame();
  try{
   h.dispatchKey({key:'Escape',isComposing:consume==='composition'},event=>{descendantCalls++;if(consume==='preventDefault')event.preventDefault();if(consume==='stopPropagation')event.stopPropagation();});
