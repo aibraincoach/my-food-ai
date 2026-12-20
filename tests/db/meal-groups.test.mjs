@@ -488,3 +488,34 @@ test('Edit time on a grouped member uses the group first-photo baseline; other u
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/SHIFT_BASELINE_AND_GROUP_SCOPE_PASS/);
 });
+test('removing an earlier photo that joined at position 0 renumbers the remaining members',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); g jsonb; gid uuid; pos int[]; m jsonb; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('role','authenticated',true);
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'first',now()-interval '20 minutes','ready','everyone'),
+   (p2,u,'second',now()-interval '10 minutes','ready','everyone'),
+   (p3,u,'third',now()-interval '5 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671);
+  g:=public.group_meals(array[p2,p3],'UTC'); gid:=(g->>'group_id')::uuid;
+  -- An earlier photo joins and takes position 0.
+  perform public.join_meal_group(gid,p1,'UTC');
+  select array_agg(position order by position) into pos from public.meal_group_posts where group_id=gid;
+  if pos<>array[0,1,2] then raise exception 'join did not place earlier photo at 0: %',pos; end if;
+  -- Removing it leaves no gap and the earliest remaining photo is position 0.
+  perform public.remove_meal_from_group(p1);
+  select array_agg(position order by position) into pos from public.meal_group_posts where group_id=gid;
+  if pos<>array[0,1] then raise exception 'remove left a position gap: %',pos; end if;
+  if (select post_id from public.meal_group_posts where group_id=gid and position=0)<>p2 then raise exception 'representative is not the earliest remaining photo'; end if;
+  -- The owner map counts the remaining group once (representative at position 0)
+  -- plus the removed photo as its own separate meal: 2 meals, not 3.
+  m:=public.map_my_places();
+  if (select coalesce(sum((e->>'count')::int),0) from jsonb_array_elements(m->'places') e)<>2 then raise exception 'map counted the group wrong: %',m; end if;
+  if (select count(*) from jsonb_array_elements(m->'places') e, jsonb_array_elements(e->'meals') x where (x->>'id')::uuid=p3)<>0 then raise exception 'map listed a non-representative group member: %',m; end if;
+ end $t$;
+ select 'REMOVE_RENUMBER_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/REMOVE_RENUMBER_PASS/);
+});

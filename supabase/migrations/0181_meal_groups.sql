@@ -164,6 +164,13 @@ begin
  select group_id into gid from public.meal_group_posts where post_id=p_post_id and user_id=auth.uid();
  if gid is null then return jsonb_build_object('ok',true,'group_id',null,'removed',0); end if;
  delete from public.meal_group_posts where group_id=gid and post_id=p_post_id and user_id=auth.uid();
+ -- Keep positions contiguous from 0 after any removal, so the earliest remaining
+ -- photo is still the group's representative for the SQL readers.
+ with ordered as (
+  select gp.post_id,row_number() over (order by p2.eaten_at,p2.id)-1 as new_position
+  from public.meal_group_posts gp join public.posts p2 on p2.id=gp.post_id where gp.group_id=gid
+ )
+ update public.meal_group_posts gp set position=o.new_position from ordered o where gp.group_id=gid and gp.post_id=o.post_id;
  select count(*) into remaining from public.meal_group_posts where group_id=gid;
  if remaining < 2 then delete from public.meal_groups where id=gid and user_id=auth.uid(); end if;
  update public.meal_groups set updated_at=clock_timestamp() where id=gid and user_id=auth.uid();
