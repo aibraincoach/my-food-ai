@@ -5,6 +5,7 @@ import {viewerPhotoUrl} from '@/lib/posts/feed-photo-url';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireStoredNutrition, sumNutrition, type NutritionRow } from "@/lib/nutrition/totals";
 import type { CardNutritionItem } from "@/components/LiveNutritionCard";
+import {isGroupRepresentative,readMealGroupLinks,type MealGroupLink} from "@/lib/meal-groups/reads";
 
 export interface GridPost {
   shared_by_link?:boolean;
@@ -18,6 +19,8 @@ export interface GridPost {
   calories: number | null;
   items: CardNutritionItem[];
   isDrink: boolean;
+  /** #1810: this tile stands for a group of photos taken as one meal. */
+  group?: {id:string;postIds:string[]};
 }
 interface GridRow {
   visibility?:import('@/lib/social/visibility').MealVisibility;
@@ -63,25 +66,64 @@ function gridQuery(db:SupabaseClient,userId:string,cursor?:CollectionCursor){
  if(cursor)query=query.or(`eaten_at.lt.${cursor.at},and(eaten_at.eq.${cursor.at},id.lt.${cursor.id})`);
  return query;
 }
-async function gridRows(db:SupabaseClient,userId:string,rows:GridRow[]):Promise<GridPost[]>{
+function mergeGridGroup(row:GridRow,post:GridPost,link:MealGroupLink|undefined,byId:Map<string,GridPost>):GridPost{
+ if(!link||link.postIds.length<2)return post;
+ const members=link.postIds.map(id=>byId.get(id)).filter((member):member is GridPost=>Boolean(member));
+ if(members.length<2)return post;
+ const items=members.flatMap(member=>member.items);
+ const ready=members.some(member=>member.status==='ready');
+ return{...post,caption:members.find(member=>member.caption?.trim())?.caption??post.caption,photoUrl:post.photoUrl??members.find(member=>member.photoUrl)?.photoUrl??null,items,isDrink:members.some(member=>member.isDrink),calories:ready?sumNutrition(items).calories:null,group:{id:link.groupId,postIds:link.postIds}};
+}
+async function gridRows(db:SupabaseClient,userId:string,rows:GridRow[],groupLinks:Map<string,MealGroupLink>=new Map()):Promise<GridPost[]>{
  const links=await optionalRead('link-status',()=>ownerLinkStatuses(db,userId,rows.map(row=>({id:row.id,user_id:userId}))),new Map<string,boolean>());
  const photos=new Map<string,string>();
  for(const row of rows){const photo=[...row.post_media].filter(media=>media.kind==='photo').sort((a,b)=>a.position-b.position)[0];// The profile grid reads only the signed-in person's own meals, so the reader is the poster.
  const url=photo&&viewerPhotoUrl({owner:userId,viewer:userId,post:row.id,media:photo.id,audience:row.visibility,secret:photo.photo_secret});if(url)photos.set(row.id,url);}
- const needsNutrition=rows.filter(row=>row.status==='ready'&&!photos.has(row.id)).map(row=>row.id);
+ const groupedIds=new Set([...groupLinks.values()].flatMap(link=>link.postIds));
+ const needsNutrition=rows.filter(row=>row.status==='ready'&&(!photos.has(row.id)||groupedIds.has(row.id))).map(row=>row.id);
  const nutrition=await gridNutrition(db,needsNutrition),drinkIds=new Set<string>();
  if(needsNutrition.length){const{data,error}=await db.from('intake_logs').select('post_id').in('post_id',needsNutrition);if(error)throw Error('Profile drink records could not be read.');for(const drink of data??[])if(drink.post_id)drinkIds.add(drink.post_id);}
- return rows.map(row=>{const items=nutrition.get(row.id)??[];return{shared_by_link:links.get(row.id)??false,...(row.visibility?{visibility:row.visibility}:{}),id:row.id,caption:row.caption,status:row.status,eaten_at:row.eaten_at,created_at:row.created_at,photoUrl:photos.get(row.id)??null,items,isDrink:drinkIds.has(row.id),calories:row.status==='ready'&&nutrition.has(row.id)?sumNutrition(items).calories:null};});
+ const built=new Map(rows.map(row=>{const items=nutrition.get(row.id)??[];const post:GridPost={shared_by_link:links.get(row.id)??false,...(row.visibility?{visibility:row.visibility}:{}),id:row.id,caption:row.caption,status:row.status,eaten_at:row.eaten_at,created_at:row.created_at,photoUrl:photos.get(row.id)??null,items,isDrink:drinkIds.has(row.id),calories:row.status==='ready'&&nutrition.has(row.id)?sumNutrition(items).calories:null};return [row.id,post] as const;}));
+ const byId=new Map(built);
+ return rows.map(row=>{const post=byId.get(row.id)!;return mergeGridGroup(row,post,groupLinks.get(row.id),byId);});
 }
 // One owner-scoped keyset page. The lookahead is never enriched or serialized.
+async function gridPage(db:SupabaseClient,userId:string,limit:number,cursor?:CollectionCursor,lookahead=true):Promise<{rows:GridRow[];reps:GridRow[];links:Map<string,MealGroupLink>;more:boolean}>{
+ const fetchLimit=limit+(lookahead?1:0);
+ const repRows:GridRow[]=[];const raw=new Map<string,GridRow>();const links=new Map<string,MealGroupLink>();
+ let rawCursor=cursor;
+ while(repRows.length<=limit){
+  const{data,error}=await gridQuery(db,userId,rawCursor).limit(fetchLimit);if(error)throw Error('Profile posts could not be loaded.');
+  const batch=(data??[])as unknown as GridRow[];if(!batch.length)break;
+  for(const row of batch)raw.set(row.id,row);
+  const batchLinks=await readMealGroupLinks(db,batch.map(row=>row.id));
+  for(const[postId,link]of batchLinks)links.set(postId,link);
+  for(const row of batch)if(isGroupRepresentative(row.id,links))repRows.push(row);
+  if(!lookahead||batch.length<fetchLimit)break;
+  const last=batch.at(-1)!;rawCursor={at:last.eaten_at,id:last.id};
+ }
+ const page=repRows.slice(0,limit);
+ const memberIds=[...new Set(page.flatMap(row=>links.get(row.id)?.postIds??[]))].filter(id=>!raw.has(id));
+ if(memberIds.length){
+  const{data,error}=await db.from('posts').select('id,caption,visibility,status,eaten_at,created_at,post_media(id,photo_secret,position,storage_path,kind)').is('deleted_at',null).eq('user_id',userId).in('id',memberIds);
+  if(error)throw Error('Profile posts could not be loaded.');
+  for(const row of(data??[])as unknown as GridRow[])raw.set(row.id,row);
+ }
+ const pageIds=new Set(page.map(row=>row.id));const memberSet=new Set(page.flatMap(row=>links.get(row.id)?.postIds??[]));
+ return{rows:[...raw.values()].filter(row=>pageIds.has(row.id)||memberSet.has(row.id)),reps:page,links,more:lookahead&&repRows.length>limit};
+}
 export async function getProfileGrid(db:SupabaseClient,userId:string,cursor?:CollectionCursor):Promise<GridPage>{
- const{data,error}=await gridQuery(db,userId,cursor).limit(PROFILE_PAGE_SIZE+1);if(error)throw Error('Profile posts could not be loaded.');
- const rows=(data??[])as unknown as GridRow[],visible=rows.slice(0,PROFILE_PAGE_SIZE),last=visible.at(-1);
- return{posts:await gridRows(db,userId,visible),next:rows.length>PROFILE_PAGE_SIZE&&last?encodeCollectionCursor({at:last.eaten_at,id:last.id}):null};
+ const{rows,reps,links,more}=await gridPage(db,userId,PROFILE_PAGE_SIZE,cursor);
+ const built=await gridRows(db,userId,rows,links);const byId=new Map(built.map(post=>[post.id,post]));
+ const posts=reps.flatMap(row=>{const post=byId.get(row.id);return post?[post]:[]});
+ const last=reps.at(-1);
+ return{posts,next:more&&last?encodeCollectionCursor({at:last.eaten_at,id:last.id}):null};
 }
 // About shows one row of recent meals; it does not load the client paginator.
 export async function getProfilePreview(db:SupabaseClient,userId:string):Promise<GridPost[]>{
- const{data,error}=await gridQuery(db,userId).limit(3);if(error)throw Error('Profile posts could not be loaded.');return gridRows(db,userId,(data??[])as unknown as GridRow[]);
+ const{rows,reps,links}=await gridPage(db,userId,3,undefined,false);
+ const built=await gridRows(db,userId,rows,links);const byId=new Map(built.map(post=>[post.id,post]));
+ return reps.flatMap(row=>{const post=byId.get(row.id);return post?[post]:[]});
 }
 
 // A readiness row contains only posts columns. Re-enrich one owned tile rather
@@ -97,5 +139,14 @@ export async function getProfileGridPost(db:SupabaseClient,userId:string,id:stri
 export async function getProfileGridCount(db:SupabaseClient,userId:string):Promise<number>{
  const{count,error}=await db.from('posts').select('id',{count:'exact',head:true}).is('deleted_at',null).eq('user_id',userId);
  if(error||!Number.isSafeInteger(count)||count===null||count<0)throw Error('Profile meal count could not be read.');
- return count;
+ // #1810: a group counts as one meal. A failed group read keeps the plain post count.
+ let grouped=0;
+ try{
+  const groups=await db.from('meal_group_posts').select('group_id,post_id').eq('user_id',userId);
+  if(!groups.error&&Array.isArray(groups.data)){
+   const ids=(groups.data as {group_id:string;post_id:string}[]);
+   grouped=ids.length-new Set(ids.map(row=>row.group_id)).size;
+  }
+ }catch{grouped=0;}
+ return Math.max(0,count-grouped);
 }

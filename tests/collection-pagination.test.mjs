@@ -12,6 +12,7 @@ function fixture(count){
  const db=createClient('https://fixture.invalid','offline',{global:{fetch:async(input,init)=>{
   const url=new URL(input instanceof Request?input.url:String(input)),q=url.searchParams;
   if(url.pathname.endsWith('/rpc/owner_meal_link_status')){const ids=JSON.parse(init.body).p_ids;state.linkCalls.push(ids);return Response.json(ids.map(value=>({post_id:value,shared_by_link:state.rows.find(row=>row.id===value)?.shared_by_link??false})));}
+  if(url.pathname.endsWith('/rest/v1/meal_group_posts'))return Response.json([]);
   state.calls.push(url);
   if((input instanceof Request?input.method:init?.method)==='HEAD'){assert.equal(q.get('user_id'),'eq.'+owner);assert.equal(q.get('deleted_at'),'is.null');assert.equal(q.has('status'),false);return new Response(null,{headers:{'content-range':'*/'+state.rows.length}});}
   assert.ok(['/rest/v1/posts','/rest/v1/saved_meals'].includes(url.pathname),'unexpected enrichment/read '+url.pathname);
