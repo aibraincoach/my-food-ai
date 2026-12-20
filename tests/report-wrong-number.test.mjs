@@ -37,6 +37,7 @@ test('the sheet shows Sending while the request runs, keeps the note on failure,
  assert.match(sheet,/const editing = phase === 'form' \|\| phase === 'sending' \|\| phase === 'failed' \|\| phase === 'stale'/);
  assert.doesNotMatch(sheet,/setPhase\('failed'\)[^;]*setNote/,'a failed send must keep the note');
  assert.match(sheet,/requestId\.current = crypto\.randomUUID\(\)/);
+ assert.match(sheet,/if \(lastAttempt\.current && lastAttempt\.current !== attempt\) requestId\.current = crypto\.randomUUID\(\)/,'an edited retry gets a new requestId');
 });
 
 test('a failed initial load shows a retry instead of a dead Send button, and ?report=1 is stripped after opening',()=>{

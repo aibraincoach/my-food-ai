@@ -26,6 +26,7 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
   const requestId = useRef('');
   const busy = useRef(false);
   const loadToken = useRef(0);
+  const lastAttempt = useRef('');
 
   const openSheet = async () => {
     if (busy.current) return;
@@ -69,6 +70,11 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
   const submit = async () => {
     if (!revision || busy.current || (phase !== 'form' && phase !== 'failed')) return;
     busy.current = true;
+    // Retrying the same content reuses the requestId (one report, not two); an
+    // edit made after a failed send is a new report and gets a new requestId.
+    const attempt = JSON.stringify({food, reason, note});
+    if (lastAttempt.current && lastAttempt.current !== attempt) requestId.current = crypto.randomUUID();
+    lastAttempt.current = attempt;
     setPhase('sending');
     try {
       const response = await fetch(`/api/posts/${postId}/reports`, {
