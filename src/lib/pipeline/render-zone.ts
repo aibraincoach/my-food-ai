@@ -3,6 +3,9 @@ import {cardTranslator} from '@/i18n/card';
 import {nutritionTranslator} from '@/i18n/nutrition';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {ioError} from '@/lib/worker/errors';
+import {cardDataFromRow,type CardItem} from './card-data';
+import type {DrinkCardData} from '@/lib/intake/hydration';
+import type {Locale} from '@/i18n/locales';
 
 /** Validate a stored capture zone. Unlike validZone, a bad stored zone raises
  * instead of falling back: every stored meal is required to carry its zone. */
@@ -15,9 +18,6 @@ function storedZone(value:string):string{
   throw ioError('The card time zone is invalid.',null);
  }
 }
-import {cardDataFromRow,type CardItem} from './card-data';
-import type {DrinkCardData} from '@/lib/intake/hydration';
-import type {Locale} from '@/i18n/locales';
 
 /** A stored PNG records the day in the capture zone. Keep that first zone on
  * retries and later corrections; live cards continue using the viewing device. */

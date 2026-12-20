@@ -47,7 +47,7 @@ export async function logMeal(identity: AgentIdentity, input: AgentArgs, db: Sup
   let zone=meal.time_zone;
   if(zone===undefined){
     // Inherit the latest recorded capture zone, never the server's local zone.
-    // Null legacy rows and deleted meals cannot supply a capture zone.
+    // Deleted meals cannot supply a capture zone.
     const prior=await db.from('posts').select('render_time_zone').eq('user_id',identity.userId).is('deleted_at',null).not('render_time_zone','is',null)
       .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(1).maybeSingle();
     if(prior.error)throw new AgentError('route_1e0443a0f2c1',503);
