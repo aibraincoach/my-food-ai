@@ -120,13 +120,11 @@ export default function MealGroupListener() {
 }
 
 /** The one-time past-day question shown when a day page opens. */
-const askedDays = new Set<string>();
 export function DayMealGroupQuestion({day, zone}: {day: string; zone: string}) {
   const router = useRouter();
   const [question, setQuestion] = useState<MealGroupSuggestion | null>(null);
   useEffect(() => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || askedDays.has(day)) return;
-    askedDays.add(day);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
     let live = true;
     void (async () => {
       try {
