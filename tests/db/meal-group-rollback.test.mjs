@@ -25,10 +25,10 @@ test('0181-0189 rollback restores the old functions, drops the group schema, kee
   insert into auth.users(id) values(u);
   insert into public.profiles(id,handle) values(u,'rb_'||substr(u::text,1,8));
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,false);
-  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
-   (p1,u,'one',now()-interval '20 minutes','ready','everyone'),
-   (p2,u,'two',now()-interval '18 minutes','ready','everyone'),
-   (p3,u,'three',now()-interval '16 minutes','ready','everyone');
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility,created_at) values
+   (p1,u,'one','2026-11-15T09:40:00Z','ready','everyone','2026-11-15T09:40:00Z'),
+   (p2,u,'two','2026-11-15T09:42:00Z','ready','everyone','2026-11-15T09:42:00Z'),
+   (p3,u,'three','2026-11-15T09:44:00Z','ready','everyone','2026-11-15T09:44:00Z');
   insert into public.post_locations(post_id,lat,lng) values (p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671);
   insert into public.post_media(id,post_id,storage_path,position,kind) values
    (gen_random_uuid(),p1,'rb/p1.jpg',0,'photo'),(gen_random_uuid(),p2,'rb/p2.jpg',0,'photo'),(gen_random_uuid(),p3,'rb/p3.jpg',0,'photo');

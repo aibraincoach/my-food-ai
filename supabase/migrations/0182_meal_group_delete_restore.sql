@@ -14,6 +14,8 @@ begin
  if gid is null then
   return public.owner_remove_post_data('delete',p_post_id,p_paths);
  end if;
+ perform 1 from public.meal_groups where id=gid and user_id=auth.uid() for update;
+ if not found then return false; end if;
  for member in
   select gp.post_id from public.meal_group_posts gp join public.posts p on p.id=gp.post_id
   where gp.group_id=gid and gp.user_id=auth.uid() and p.deleted_at is null
@@ -36,6 +38,8 @@ begin
   update public.posts set deleted_at=null where id=p_post_id and user_id=auth.uid() and deleted_at>now()-interval '30 days';
   return found;
  end if;
+ perform 1 from public.meal_groups where id=gid and user_id=auth.uid() for update;
+ if not found then return false; end if;
  update public.posts set deleted_at=null
   where user_id=auth.uid() and deleted_at>now()-interval '30 days'
    and id in (select post_id from public.meal_group_posts where group_id=gid and user_id=auth.uid());

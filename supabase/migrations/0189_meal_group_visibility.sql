@@ -12,16 +12,22 @@ begin
  if p_post_id is null or p_visibility is null or p_visibility not in ('only_me','followers','everyone') then
   raise exception 'Invalid visibility' using errcode='22023';
  end if;
- perform 1 from public.posts where id=p_post_id and user_id=uid and deleted_at is null for update;
- if not found then raise exception 'Meal unavailable' using errcode='42501'; end if;
  select group_id into gid from public.meal_group_posts where post_id=p_post_id and user_id=uid;
  if gid is null then
+  perform 1 from public.posts where id=p_post_id and user_id=uid and deleted_at is null for update;
+  if not found then raise exception 'Meal unavailable' using errcode='42501'; end if;
   update public.posts set visibility=p_visibility where id=p_post_id and user_id=uid;
   return jsonb_build_object('id',p_post_id,'visibility',p_visibility,'updated',1);
  end if;
- -- Lock every member in a stable order, then update all or raise (rollback).
+ -- Lock the parent group first, then every member in a stable order (no deadlock
+ -- with join/remove/delete and no member joining with the old audience).
+ perform 1 from public.meal_groups where id=gid and user_id=uid for update;
+ if not found then raise exception 'Meal unavailable' using errcode='42501'; end if;
  perform 1 from public.posts p join public.meal_group_posts gp on gp.post_id=p.id
   where gp.group_id=gid and p.user_id=uid order by p.id for update of p;
+ if not exists(select 1 from public.posts where id=p_post_id and user_id=uid and deleted_at is null) then
+  raise exception 'Meal unavailable' using errcode='42501';
+ end if;
  select count(*) into total from public.meal_group_posts gp join public.posts p on p.id=gp.post_id
   where gp.group_id=gid and p.user_id=uid and p.deleted_at is null;
  if total<2 then raise exception 'Meal unavailable' using errcode='42501'; end if;
@@ -48,16 +54,22 @@ begin
   or p_eaten_at>max_future or p_eaten_at<min_past then
   raise exception 'Invalid time' using errcode='22023';
  end if;
- perform 1 from public.posts where id=p_post_id and user_id=uid and deleted_at is null for update;
- if not found then raise exception 'Meal unavailable' using errcode='42501'; end if;
- select eaten_at into old_at from public.posts where id=p_post_id;
  select group_id into gid from public.meal_group_posts where post_id=p_post_id and user_id=uid;
  if gid is null then
+  perform 1 from public.posts where id=p_post_id and user_id=uid and deleted_at is null for update;
+  if not found then raise exception 'Meal unavailable' using errcode='42501'; end if;
+  select eaten_at into old_at from public.posts where id=p_post_id;
   update public.posts set eaten_at=p_eaten_at where id=p_post_id and user_id=uid;
   return jsonb_build_object('id',p_post_id,'eaten_at',p_eaten_at,'updated',1);
  end if;
+ -- Lock the parent group first, then every member in a stable order.
+ perform 1 from public.meal_groups where id=gid and user_id=uid for update;
+ if not found then raise exception 'Meal unavailable' using errcode='42501'; end if;
  perform 1 from public.posts p join public.meal_group_posts gp on gp.post_id=p.id
   where gp.group_id=gid and p.user_id=uid order by p.id for update of p;
+ if not exists(select 1 from public.posts where id=p_post_id and user_id=uid and deleted_at is null) then
+  raise exception 'Meal unavailable' using errcode='42501';
+ end if;
  select count(*) into total from public.meal_group_posts gp join public.posts p on p.id=gp.post_id
   where gp.group_id=gid and p.user_id=uid and p.deleted_at is null;
  if total<2 then raise exception 'Meal unavailable' using errcode='42501'; end if;

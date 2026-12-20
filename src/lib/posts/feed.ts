@@ -306,6 +306,15 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
   });
 }
 
+// Microsecond-exact instant (Postgres timestamps keep microseconds; Date.parse truncates to ms).
+function eatenMicros(value: string): bigint {
+  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}:\d{2})$/.exec(value);
+  if (!match) return BigInt(Date.parse(value)) * BigInt(1000);
+  const base = Date.parse(match[1] + 'Z');
+  const offset = match[3] === 'Z' ? 0 : (match[3].startsWith('-') ? -1 : 1) * (Number(match[3].slice(1, 3)) * 60 + Number(match[3].slice(4, 6))) * 60000;
+  return BigInt(base - offset) * BigInt(1000) + BigInt((match[2] ?? '').padEnd(6, '0'));
+}
+
 export const VISIBLE_MEAL_FILTER="needs_input.is.null,status.eq.failed";
 
 // Stable keyset pagination by eaten_at (when the meal was eaten): the ID breaks ties between equal timestamps.
@@ -411,7 +420,10 @@ export async function getFeed(
       emittedGroups.add(groupId);
       repRows.push(entry.row);
     }
-    repRows.sort((a, b) => Date.parse(b.eaten_at) - Date.parse(a.eaten_at) || b.id.localeCompare(a.id));
+    repRows.sort((a, b) => {
+      const left = eatenMicros(b.eaten_at), right = eatenMicros(a.eaten_at);
+      return left === right ? b.id.localeCompare(a.id) : left > right ? 1 : -1;
+    });
   }
   const page = repRows.slice(0, limit);
   const memberIds = [...new Set(page.flatMap(row => links.get(row.id)?.postIds ?? []))].filter(id => !rawRows.has(id));

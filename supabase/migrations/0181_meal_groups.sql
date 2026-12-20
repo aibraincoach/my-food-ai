@@ -40,9 +40,9 @@ grant execute on function public.meal_group_distance_metres() to authenticated,s
 
 create function public.meal_group_distance_m(p_lat1 double precision,p_lng1 double precision,p_lat2 double precision,p_lng2 double precision) returns double precision
 language sql immutable set search_path='' as $$
- select 6371000::double precision * 2 * asin(sqrt(
+ select 6371000::double precision * 2 * asin(least(1::double precision, sqrt(
   power(sin(radians(p_lat2-p_lat1)/2),2) + cos(radians(p_lat1))*cos(radians(p_lat2))*power(sin(radians(p_lng2-p_lng1)/2),2)
- ));
+ )));
 $$;
 revoke all on function public.meal_group_distance_m(double precision,double precision,double precision,double precision) from public,anon,authenticated;
 grant execute on function public.meal_group_distance_m(double precision,double precision,double precision,double precision) to authenticated,service_role;

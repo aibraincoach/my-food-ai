@@ -12,9 +12,10 @@ begin
  if uid is null then raise exception 'Sign in required' using errcode='42501'; end if;
  with raw as (
   select p.id, p.user_id, p.caption, p.eaten_at, l.lat, l.lng,
-    coalesce((select rep.post_id from public.meal_group_posts g
-      join public.meal_group_posts rep on rep.group_id=g.group_id and rep.position=0
-      where g.post_id=p.id), p.id) as meal_key,
+    coalesce((select m2.post_id from public.meal_group_posts g
+      join public.meal_group_posts m2 on m2.group_id=g.group_id
+      join public.posts p2 on p2.id=m2.post_id and p2.deleted_at is null and p2.status='ready'
+      where g.post_id=p.id order by m2.position, m2.post_id limit 1), p.id) as meal_key,
     (select sum(n.calories) from public.current_post_items i
       join public.item_nutrition n on n.post_item_id=i.id where i.post_id=p.id) as kcal
   from public.posts p

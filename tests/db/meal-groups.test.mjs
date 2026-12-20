@@ -519,3 +519,27 @@ test('removing an earlier photo that joined at position 0 renumbers the remainin
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/REMOVE_RENUMBER_PASS/);
 });
+
+test('map counts a group whose first photo is not ready once, at its earliest ready photo',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); gid uuid; m jsonb; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'first',now()-interval '20 minutes','needs_input','everyone'),
+   (p2,u,'second',now()-interval '10 minutes','ready','everyone'),
+   (p3,u,'third',now()-interval '5 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671);
+  insert into public.meal_groups(id,user_id) values(gen_random_uuid(),u);
+  select id into gid from public.meal_groups where user_id=u order by created_at desc limit 1;
+  insert into public.meal_group_posts(group_id,post_id,user_id,position) values
+   (gid,p1,u,0),(gid,p2,u,1),(gid,p3,u,2);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('role','authenticated',true);
+  m:=public.map_my_places();
+  if (select coalesce(sum((e->>'count')::int),0) from jsonb_array_elements(m->'places') e)<>1 then raise exception 'map count wrong: %',m; end if;
+  if (select count(*) from jsonb_array_elements(m->'places') e, jsonb_array_elements(e->'meals') x where (x->>'id')::uuid=p2)<>1 then raise exception 'map did not list the group at its earliest ready photo: %',m; end if;
+ end $t$;
+ select 'MAP_READY_FALLBACK_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/MAP_READY_FALLBACK_PASS/);
+});
