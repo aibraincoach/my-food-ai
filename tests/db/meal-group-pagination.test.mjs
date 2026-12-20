@@ -45,6 +45,8 @@ test('feed and profile grid walk every page past the raw-batch pass cap with no 
  const unsigned=b({alg:'HS256',typ:'JWT'})+'.'+b({role:'authenticated',iss:'supabase',iat:nowSec,exp:nowSec+3600,sub:userId});
  const token=unsigned+'.'+createHmac('sha256',process.env.TEST_JWT_SECRET).update(unsigned).digest('base64url');
  const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{global:{headers:{Authorization:'Bearer '+token}},auth:{persistSession:false,autoRefreshToken:false}});
+ const probe=await db.from('posts').select('id,caption,visibility,status,eaten_at,created_at,post_media(id,photo_secret,position,storage_path,kind)').is('deleted_at',null).eq('user_id',userId).order('eaten_at',{ascending:false}).order('id',{ascending:false}).limit(25);
+ assert.equal(probe.error,null,'probe grid posts failed: '+JSON.stringify(probe.error));
  // Feed: first page hits the cap (17 reps in 420 raw rows), so next must not be null.
  const feedSeen=[];let cursor=null,pages=0,firstNext=null;
  for(;;){
