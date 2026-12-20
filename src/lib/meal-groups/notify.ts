@@ -1,22 +1,28 @@
 import webpush from 'web-push';
+import {createTranslator} from 'next-intl';
 import type {SupabaseClient} from '@supabase/supabase-js';
+import english from '../../../messages/en.json';
+import japanese from '../../../messages/ja.json';
+import type {Locale} from '../../i18n/locales';
+import {onError,getMessageFallback} from '../../i18n/strict';
 import {sendDueGroupNotifications,type DueGroupNotification} from './suggest';
 
 // #1810 Part 2: one notification per sitting, 30 minutes after its last photo,
 // only when the question is unanswered and the person switched notifications on.
 // The payload names no food; tapping it opens the question.
 
-export function groupQuestionPayload(notice:Pick<DueGroupNotification,'anchorPostId'|'postIds'>,locale:'en'|'ja'='en'){
+export function groupQuestionPayload(notice:Pick<DueGroupNotification,'anchorPostId'|'postIds'>,locale:Locale){
+ const messages=locale==='ja'?japanese.social:english.social;
+ const t=createTranslator({locale,messages,onError,getMessageFallback});
  const count=notice.postIds.length;
- const text=locale==='ja'?`同じ場所で撮った写真が${count}枚あります。1つの食事にまとめますか？`:`${count} photos at the same place. Make them one meal?`;
- return {kind:'meal-group-question' as const,anchorPostId:notice.anchorPostId,count,title:text,body:''};
+ return {kind:'meal-group-question' as const,anchorPostId:notice.anchorPostId,count,title:t('groupQuestion',{count}),body:''};
 }
 
 export async function sendGroupQuestionPush(admin:SupabaseClient,notice:DueGroupNotification):Promise<void>{
  const publicKey=process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,privateKey=process.env.VAPID_PRIVATE_KEY,subject=process.env.VAPID_SUBJECT;
  if(!publicKey||!privateKey||!subject)return;
  const{data:profile}=await admin.from('profiles').select('author_locale').eq('id',notice.userId).maybeSingle();
- const locale=(profile as {author_locale?:string}|null)?.author_locale==='ja'?'ja':'en';
+ const locale:Locale=(profile as {author_locale?:string}|null)?.author_locale==='ja'?'ja':'en';
  const{data:subscriptions,error}=await admin.from('push_subscriptions').select('id,endpoint,keys').eq('user_id',notice.userId);
  if(error||!subscriptions?.length)return;
  const payload=JSON.stringify(groupQuestionPayload(notice,locale));
