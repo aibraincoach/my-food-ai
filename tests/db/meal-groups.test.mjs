@@ -471,8 +471,11 @@ test('Edit time on a grouped member uses the group first-photo baseline; other u
   if (select eaten_at from public.posts where id=p2)<>t0+interval '15 minutes' then raise exception 'second photo shift wrong'; end if;
   -- Another user passing the grouped post cannot learn it is grouped (42501, not PT409).
   perform set_config('request.jwt.claims',jsonb_build_object('sub',o,'role','authenticated')::text,true);
-  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(gen_random_uuid(),o,'other',now()-interval '10 minutes','ready','everyone');
-  begin perform public.group_meals(array[p1,(select id from public.posts where user_id=o limit 1)],'UTC'); raise exception 'other user grouped owner post'; exception when insufficient_privilege then null; end;
+  declare op uuid:=gen_random_uuid(); begin
+   insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(op,o,'other',now()-interval '10 minutes','ready','everyone');
+   insert into public.post_locations(post_id,lat,lng) values(op,35.6812,139.7671);
+   begin perform public.group_meals(array[p1,op],'UTC'); raise exception 'other user grouped owner post'; exception when insufficient_privilege then null; end;
+  end;
   -- Another user's own group cannot be given the owner's grouped post with PT409; it is refused as invalid.
   declare o1 uuid:=gen_random_uuid(); o2 uuid:=gen_random_uuid(); g2 uuid; begin
    insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(o1,o,'o1',now()-interval '8 minutes','ready','everyone'),(o2,o,'o2',now()-interval '6 minutes','ready','everyone');
