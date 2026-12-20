@@ -222,6 +222,24 @@ test('an unannounced start and end in one run sends both once, and a new outage 
  assert.ok(rig.outageCreates().slice(4).every(c=>arg(c,'--id').includes(`start-${Math.floor(Date.parse('2026-12-21T09:00:00Z')/1000)}`)));
 });
 
+test('a stale ended_at from a previous outage does not send an end row while active',()=>{
+ const rig=trackingRig(),{io}=quiet();
+ const read=()=>outageRead({active:true,startedAt:'2026-12-21T09:00:00Z',endedAt:'2026-12-20T16:10:00Z'});
+ assert.equal(main([],{read,spawn:rig.spawn,now,...io}),2);
+ const creates=rig.outageCreates();
+ assert.equal(creates.length,2);
+ assert.ok(creates.every(c=>arg(c,'--id').includes('outage-start-')));
+ assert.ok(creates.every(c=>c.input.startsWith('USDA FoodData Central outage started at 2026-12-21T09:00:00Z')));
+});
+
+test('an outage state without a boolean active flag is treated as unreadable',()=>{
+ const rig=trackingRig(),{err,io}=quiet();
+ const read=()=>outageRead({startedAt:'2026-12-20T15:43:00Z',endedAt:null});
+ assert.equal(main([],{read,spawn:rig.spawn,now,...io}),2);
+ assert.ok(err.includes('USDA outage status unavailable'));
+ assert.equal(rig.outageCreates().length,0);
+});
+
 test('an outage row delivery failure never changes the exit code',()=>{
  const rig=trackingRig({createStatus:1}),{err,io}=quiet();
  assert.equal(main([],{read:()=>outageRead({active:true,startedAt:'2026-12-20T15:43:00Z',endedAt:null}),spawn:rig.spawn,now,...io}),2);

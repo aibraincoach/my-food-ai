@@ -45,8 +45,9 @@ export function notify(kind, line, { dryRun = false, spawn = spawnSync, now = Da
 /** Reads the outage state from the same aggregate; a missing field means no outage to announce. */
 function parseOutage(counts) {
   const state = counts.fdcOutage;
-  if (state == null) return { startedAt: null, endedAt: null, waiting: 0 };
+  if (state == null) return { active: false, startedAt: null, endedAt: null, waiting: 0 };
   if (typeof state !== 'object' || Array.isArray(state)) throw new CheckError('Invalid outage state');
+  if (typeof state.active !== 'boolean') throw new CheckError('Invalid outage state');
   const stamp = value => {
     if (value == null) return null;
     if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) throw new CheckError('Invalid outage state');
@@ -54,7 +55,7 @@ function parseOutage(counts) {
   };
   const waiting = counts.fdcWaiting;
   if (!Number.isSafeInteger(waiting) || waiting < 0) throw new CheckError('Invalid outage state');
-  return { startedAt: stamp(state.startedAt), endedAt: stamp(state.endedAt), waiting };
+  return { active: state.active, startedAt: stamp(state.startedAt), endedAt: stamp(state.endedAt), waiting };
 }
 
 function outageMessages(outage) {
@@ -66,7 +67,9 @@ function outageMessages(outage) {
       body: `USDA FoodData Central outage started at ${outage.startedAt} · ${outage.waiting} meals waiting. Meals wait up to 7 days; the cron probes USDA every 5 minutes and releases them when it answers.`,
     });
   }
-  if (outage.endedAt) {
+  // A new outage keeps the previous outage's ended_at, so an end is announced
+  // only once the outage is no longer active.
+  if (outage.endedAt && !outage.active) {
     rows.push({
       kind: 'end', epoch: Math.floor(Date.parse(outage.endedAt) / 1000),
       summary: 'USDA FoodData Central outage ended',
@@ -136,7 +139,7 @@ export function main(argv, { read, spawn, now, out = console.log, err = console.
       err(`USDA outage message delivery failed for ${seat}`);
     }
   } catch {
-    err('USDA outage status unavailable');
+    try { err('USDA outage status unavailable'); } catch {}
   }
   return code;
 }
