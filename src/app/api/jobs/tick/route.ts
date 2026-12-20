@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { queueTick } from "@/lib/queue/tick";
 import { LEASE_TTL_SECONDS } from "@/lib/queue/lease";
+import { maintainFdcOutage } from "@/lib/fdc/outage";
 
 // Public, idempotent tick: queues work and hands draining to /api/jobs/drain.
 export const maxDuration = 300;
@@ -26,6 +27,14 @@ export async function GET(request: Request) {
   try {
     const holder = randomUUID();
     const status = await queueTick(admin, holder, LEASE_TTL_SECONDS);
+    // USDA outage maintenance runs on the existing tick: one-time recovery,
+    // then at most one light probe every five minutes while meals wait.
+    let outage = null;
+    try {
+      outage = await maintainFdcOutage(admin);
+    } catch (e) {
+      console.error("fdc outage maintenance failed", e instanceof Error ? e.message : "error");
+    }
     if (status.started) {
       const drainUrl = new URL("/api/jobs/drain", request.url);
       drainUrl.searchParams.set("holder", holder);
@@ -36,6 +45,7 @@ export async function GET(request: Request) {
       queued: status.queued,
       running: status.running,
       traffic: status.traffic,
+      outage,
     }, { headers });
   } catch (e) {
     return NextResponse.json(

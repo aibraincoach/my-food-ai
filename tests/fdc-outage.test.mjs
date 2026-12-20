@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { searchFoods, getFoodById, FdcUnavailable, FdcRateLimited, FDC_SEARCH_CACHE_KIND } from '../src/lib/fdc/client.ts';
 import { lookupBarcode } from '../src/lib/fdc/barcode.ts';
 import { drainOnce, FDC_REQUEUE_DELAYS_MIN } from '../src/lib/worker/drain.ts';
+import { maintainFdcOutage, noteFdcOutageStart, probeFdcAvailability, FDC_OUTAGE_SINCE } from '../src/lib/fdc/outage.ts';
 import { failureMessageKey } from '../src/lib/worker/failure-message.ts';
 import { ApiError } from '../src/lib/worker/errors.ts';
 
@@ -145,23 +146,40 @@ test('after the fake endpoint recovers the next search selects USDA and caches i
   } finally { if (old === undefined) delete process.env.FDC_API_KEY; else process.env.FDC_API_KEY = old; }
 });
 
-test('an outage requeues with the 2/5/15/30/60/60 minute backoff and caps at fdc: unavailable', async () => {
+test('an outage waits up to 24 hours from the first failure with waits growing to 60 minutes, then fails unavailable', async () => {
   assert.deepEqual([...FDC_REQUEUE_DELAYS_MIN], [2, 5, 15, 30, 60, 60]);
-  for (const [requeues, minutes] of FDC_REQUEUE_DELAYS_MIN.entries()) {
-    const job = { id: 'job-1', post_id: 'post-1', kind: 'analyze', payload: requeues ? { fdc_requeues: requeues } : {}, attempts: 1 };
+  const delays = [2, 5, 15, 30, 60, 60, 60, 60];
+  for (const [requeues, minutes] of delays.entries()) {
+    const first = new Date(Date.now() - requeues * 60_000).toISOString();
+    const job = { id: 'job-1', post_id: 'post-1', kind: 'analyze', payload: requeues ? { fdc_requeues: requeues, fdc_first_at: first } : {}, attempts: 1 };
     const db = fakeWorkerDb(job);
     const before = Date.now();
     const result = await drainOnce(db, { analyze: async () => { throw new FdcUnavailable(); } });
     assert.deepEqual(result, { processed: 1, failed: false });
-    assert.deepEqual(db.updates, [{ patch: { payload: { fdc_requeues: requeues + 1 } }, filters: [['id', 'job-1'], ['status', 'running']] }]);
+    const patch = db.updates[0].patch.payload;
+    assert.equal(patch.fdc_requeues, requeues + 1);
+    assert.ok(Number.isFinite(Date.parse(patch.fdc_first_at)), 'first failure time is stored');
+    if (requeues) assert.equal(patch.fdc_first_at, first, 'the first failure time is preserved');
     const requeue = db.calls.find(call => call.name === 'requeue_rate_limited_job');
     assert.ok(requeue, 'requeued, not failed');
     assert.equal(requeue.args.p_message, 'fdc: unavailable');
     const wait = Date.parse(requeue.args.p_retry_at) - before;
     assert.ok(wait >= minutes * 60_000 - 50 && wait <= minutes * 60_000 + 5_000, `requeue ${requeues + 1}: ${wait} ms`);
     assert.equal(db.calls.some(call => call.name === 'fail_job'), false);
+    assert.equal(db.calls.filter(call => call.name === 'note_fdc_outage_start').length, 1);
   }
-  const capped = fakeWorkerDb({ id: 'job-1', post_id: 'post-1', kind: 'analyze', payload: { fdc_requeues: 6 }, attempts: 1 });
+  // The first failure time starts now when the payload has none.
+  const firstDb = fakeWorkerDb({ id: 'job-1', post_id: 'post-1', kind: 'analyze', payload: {}, attempts: 1 });
+  const t0 = Date.now();
+  await drainOnce(firstDb, { analyze: async () => { throw new FdcUnavailable(); } });
+  const stored = Date.parse(firstDb.updates[0].patch.payload.fdc_first_at);
+  assert.ok(stored >= t0 && stored <= Date.now());
+  // Just before 24 hours it still waits, well past the old 6-try cap.
+  const almost = fakeWorkerDb({ id: 'job-1', post_id: 'post-1', kind: 'analyze', payload: { fdc_requeues: 40, fdc_first_at: new Date(Date.now() - 24 * 3600_000 + 60_000).toISOString() }, attempts: 1 });
+  assert.deepEqual(await drainOnce(almost, { analyze: async () => { throw new FdcUnavailable(); } }), { processed: 1, failed: false });
+  assert.equal(almost.calls.some(call => call.name === 'requeue_rate_limited_job'), true);
+  // At 24 hours from the first failure it fails with fdc: unavailable.
+  const capped = fakeWorkerDb({ id: 'job-1', post_id: 'post-1', kind: 'analyze', payload: { fdc_requeues: 41, fdc_first_at: new Date(Date.now() - 24 * 3600_000).toISOString() }, attempts: 1 });
   const result = await drainOnce(capped, { analyze: async () => { throw new FdcUnavailable(); } });
   assert.deepEqual(result, { processed: 1, failed: true });
   const failed = capped.calls.find(call => call.name === 'fail_job');
@@ -194,7 +212,9 @@ test('a 429 rate limit keeps Retry-After and uses the same cap with the busy cop
 test('the requeue counter merges into the latest payload without dropping mid-run fields', async () => {
   const db = fakeWorkerDb({ id: 'job-4', post_id: 'post-4', kind: 'correct', payload: { post_ownership: true }, attempts: 1 }, { currentPayload: { post_ownership: true, correction_from_sequence: 7, correction_pending_ids: ['c1'] } });
   assert.deepEqual(await drainOnce(db, { correct: async () => { throw new FdcUnavailable(); } }), { processed: 1, failed: false });
-  assert.deepEqual(db.updates[0].patch, { payload: { post_ownership: true, correction_from_sequence: 7, correction_pending_ids: ['c1'], fdc_requeues: 1 } });
+  const patch = db.updates[0].patch.payload;
+  assert.ok(Number.isFinite(Date.parse(patch.fdc_first_at)), 'first failure time is stored');
+  assert.deepEqual({ ...patch, fdc_first_at: 'stored' }, { post_ownership: true, correction_from_sequence: 7, correction_pending_ids: ['c1'], fdc_requeues: 1, fdc_first_at: 'stored' });
   const gone = fakeWorkerDb({ id: 'job-4', post_id: 'post-4', kind: 'correct', payload: {}, attempts: 1 }, { readMissing: true });
   assert.deepEqual(await drainOnce(gone, { correct: async () => { throw new FdcUnavailable(); } }), { processed: 1, failed: false });
   assert.equal(gone.calls.some(call => call.name === 'requeue_rate_limited_job'), false);
@@ -275,4 +295,111 @@ test('a barcode lookup during the outage throws FdcUnavailable and the route ans
   assert.equal(body.message_code, 'route_fc3f44ef874c');
   for (const locale of ['en', 'ja']) assert.ok(messages[locale].api.route_fc3f44ef874c.length > 0);
   assert.match(messages.en.api.route_fc3f44ef874c, /temporarily unavailable/i);
+});
+
+function fakeOutageDb({ state = { recovered_at: null }, waiting = 0, recovery = 0, claim = true, end = false, released = 0 } = {}) {
+  const calls = [], updates = [];
+  return {
+    calls, updates,
+    rpc: async (name, args) => {
+      calls.push({ name, args });
+      if (name === 'recover_fdc_outage_failed_meals') return { data: recovery, error: null };
+      if (name === 'note_fdc_outage_start') return { data: true, error: null };
+      if (name === 'claim_fdc_outage_probe') return { data: claim, error: null };
+      if (name === 'note_fdc_outage_end') return { data: end, error: null };
+      if (name === 'release_fdc_outage_jobs') return { data: released, error: null };
+      return { data: null, error: null };
+    },
+    from: table => {
+      if (table === 'fdc_outage_state') return {
+        select() { return this; }, eq() { return this; },
+        maybeSingle: async () => ({ data: state, error: null }),
+        update(patch) { updates.push(patch); return { eq() { return this; }, is: async () => ({ data: null, error: null }) }; },
+      };
+      if (table === 'jobs') return {
+        select() { return this; }, eq() { return this; },
+        then(resolve) { resolve({ count: waiting, error: null }); },
+      };
+      throw Error('Unexpected table ' + table);
+    },
+  };
+}
+
+test('the one-time recovery runs once and records the outage start once', async () => {
+  const marks = [];
+  const db = fakeOutageDb({ recovery: 3, waiting: 0 });
+  const result = await maintainFdcOutage(db, { probe: async () => 'down', announce: kind => marks.push(kind) });
+  assert.deepEqual(result, { recovered: 3, probed: false, released: 0, marks: ['start'] });
+  assert.deepEqual(marks, ['start']);
+  const recovery = db.calls.find(call => call.name === 'recover_fdc_outage_failed_meals');
+  assert.equal(recovery.args.p_since, FDC_OUTAGE_SINCE);
+  assert.ok(db.updates[0].recovered_at, 'recovery marker saved');
+  assert.equal(db.calls.filter(call => call.name === 'claim_fdc_outage_probe').length, 0, 'no probe without waiting meals');
+  // A second tick after the marker selects none.
+  const again = fakeOutageDb({ state: { recovered_at: new Date().toISOString() }, recovery: 9, waiting: 0 });
+  const second = await maintainFdcOutage(again, { probe: async () => 'down', announce: kind => marks.push(kind) });
+  assert.deepEqual(second, { recovered: 0, probed: false, released: 0, marks: [] });
+  assert.equal(again.calls.some(call => call.name === 'recover_fdc_outage_failed_meals'), false);
+  assert.deepEqual(marks, ['start']);
+});
+
+test('with meals waiting the tick probes only when the claim allows and a generic 400 changes nothing', async () => {
+  const marks = [];
+  const db = fakeOutageDb({ state: { recovered_at: new Date().toISOString() }, waiting: 4, claim: true });
+  let probes = 0;
+  const result = await maintainFdcOutage(db, { probe: async () => { probes++; return 'down'; }, announce: kind => marks.push(kind) });
+  assert.deepEqual(result, { recovered: 0, probed: true, released: 0, marks: [] });
+  assert.equal(probes, 1);
+  assert.equal(db.calls.some(call => call.name === 'note_fdc_outage_end'), false);
+  assert.equal(db.calls.some(call => call.name === 'release_fdc_outage_jobs'), false);
+  assert.equal(db.calls.some(call => call.name === 'note_fdc_outage_start'), false);
+  // Within five minutes the SQL claim refuses; no probe is sent.
+  const throttled = fakeOutageDb({ state: { recovered_at: new Date().toISOString() }, waiting: 4, claim: false });
+  let second = 0;
+  assert.deepEqual(await maintainFdcOutage(throttled, { probe: async () => { second++; return 'down'; }, announce: kind => marks.push(kind) }), { recovered: 0, probed: false, released: 0, marks: [] });
+  assert.equal(second, 0);
+  assert.equal(throttled.calls.some(call => call.name === 'release_fdc_outage_jobs'), false);
+});
+
+test('a normal USDA answer records the end once and releases waiting meals a few at a time', async () => {
+  const marks = [];
+  const db = fakeOutageDb({ state: { recovered_at: new Date().toISOString() }, waiting: 5, claim: true, end: true, released: 3 });
+  const result = await maintainFdcOutage(db, { probe: async () => 'up', announce: kind => marks.push(kind) });
+  assert.deepEqual(result, { recovered: 0, probed: true, released: 3, marks: ['end'] });
+  assert.deepEqual(marks, ['end']);
+  assert.equal(db.calls.some(call => call.name === 'note_fdc_outage_end'), true);
+  assert.deepEqual(db.calls.find(call => call.name === 'release_fdc_outage_jobs').args, { p_limit: 3, p_stagger_seconds: 20 });
+  // The next probe after the end transition does not repeat the mark.
+  const later = fakeOutageDb({ state: { recovered_at: new Date().toISOString() }, waiting: 2, claim: true, end: false, released: 2 });
+  const second = await maintainFdcOutage(later, { probe: async () => 'up', announce: kind => marks.push(kind) });
+  assert.deepEqual(second.marks, []);
+  assert.deepEqual(marks, ['end']);
+});
+
+test('the start mark is announced only for the SQL transition', async () => {
+  const marks = [];
+  const first = await noteFdcOutageStart({ rpc: async name => ({ data: name === 'note_fdc_outage_start' ? true : null, error: null }) }, kind => marks.push(kind));
+  assert.equal(first, true);
+  const again = await noteFdcOutageStart({ rpc: async () => ({ data: false, error: null }) }, kind => marks.push(kind));
+  assert.equal(again, false);
+  const broken = await noteFdcOutageStart({ rpc: async () => ({ data: null, error: { message: 'down' } }) }, kind => marks.push(kind));
+  assert.equal(broken, false);
+  assert.deepEqual(marks, ['start']);
+});
+
+test('the light probe answers up only for a normal USDA search answer', async () => {
+  const old = process.env.FDC_API_KEY; process.env.FDC_API_KEY = 'fixture-key';
+  const urls = [];
+  try {
+    const up = await probeFdcAvailability(async (url, init) => { urls.push(new URL(url)); assert.equal(init.method, 'GET'); return Response.json({ foods: [] }); });
+    assert.equal(up, 'up');
+    assert.equal(urls[0].hostname, 'api.nal.usda.gov');
+    assert.equal(urls[0].pathname, '/fdc/v1/foods/search');
+    assert.equal(urls[0].searchParams.get('api_key'), 'fixture-key');
+    assert.equal(await probeFdcAvailability(async () => new Response(GATEWAY_400, { status: 400 })), 'down');
+    assert.equal(await probeFdcAvailability(async () => Response.json({ notFoods: true })), 'down');
+    assert.equal(await probeFdcAvailability(async () => { throw Error('offline'); }), 'down');
+  } finally { if (old === undefined) delete process.env.FDC_API_KEY; else process.env.FDC_API_KEY = old; }
+  delete process.env.FDC_API_KEY;
+  assert.equal(await probeFdcAvailability(async () => { throw Error('must not fetch'); }), 'down');
 });

@@ -1,5 +1,6 @@
 import {MetaApiError, storedModelFailure} from "@/lib/meta/client";
 import { FdcRateLimited, FdcUnavailable } from "@/lib/fdc/client";
+import { noteFdcOutageStart } from "@/lib/fdc/outage";
 import { traceContext } from "@/lib/trace/context";
 import { ioError } from "@/lib/worker/errors";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -12,11 +13,22 @@ import { workerConcurrency } from "@/lib/worker/concurrency";
 import { WORKER_PROCESSING_MS, HANDOFF_REQUEST_MS, workerHandoffDelay } from "./budget";
 
 const WORK_MS = 60_000;
-// Bounded requeue for USDA outages and rate limits: 2, 5, 15, 30, 60, then 60 minutes.
+// Real 429 rate limits: bounded requeue 2, 5, 15, 30, 60, then 60 minutes, capped at 6.
 export const FDC_REQUEUE_DELAYS_MIN = [2, 5, 15, 30, 60, 60] as const;
+// USDA outage: waits grow to at most 60 minutes and keep going for up to 24 hours
+// from the first failure (payload fdc_first_at), then fail with 'fdc: unavailable'.
+export const FDC_OUTAGE_WINDOW_MS = 24 * 60 * 60 * 1000;
+export function fdcOutageDelayMin(requeues: number): number {
+  return requeues < 4 ? FDC_REQUEUE_DELAYS_MIN[requeues] : 60;
+}
 function fdcRequeueCount(payload: unknown): number {
   const value = Number((payload as { fdc_requeues?: unknown } | null)?.fdc_requeues);
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}
+function fdcFirstFailureAt(payload: unknown, now: number): number {
+  const value = (payload as { fdc_first_at?: unknown } | null)?.fdc_first_at;
+  const parsed = typeof value === "string" ? Date.parse(value) : NaN;
+  return Number.isFinite(parsed) ? parsed : now;
 }
 
 export interface DrainStats {
@@ -38,28 +50,40 @@ export async function drainOnce(admin: SupabaseClient, handlers: JobHandlers = j
       return { processed: 1, failed: false };
     }
     if (e instanceof FdcRateLimited || e instanceof FdcUnavailable) {
+      const outage = e instanceof FdcUnavailable;
       const requeues = fdcRequeueCount(job.payload);
-      if (requeues < FDC_REQUEUE_DELAYS_MIN.length) {
+      const now = Date.now();
+      const firstAt = outage ? fdcFirstFailureAt(job.payload, now) : now;
+      // A 429 stops at the 6-requeue cap; an outage waits up to 24 hours from its first failure.
+      const capped = outage ? now - firstAt >= FDC_OUTAGE_WINDOW_MS : requeues >= FDC_REQUEUE_DELAYS_MIN.length;
+      if (!capped) {
         // Merge the counter into the latest running payload (a handler may have
         // written its own fields mid-run). requeue_rate_limited_job sets the post's
         // fail_reason to 'fdc: rate limited', which PostCard shows as the retrying line.
         const current = await admin.from("jobs").select("payload").eq("id", job.id).eq("status", "running").maybeSingle();
         if (current.error) throw ioError(`fdc requeue payload could not be read: ${current.error.message}`, current.error, current.status);
         if (!current.data) return { processed: 1, failed: false }; // no longer our running job: leave it to its new owner
-        const saved = await admin.from("jobs").update({ payload: { ...((current.data as { payload?: Record<string, unknown> }).payload ?? {}), fdc_requeues: requeues + 1 } }).eq("id", job.id).eq("status", "running").select("id").maybeSingle();
+        const patch: Record<string, unknown> = {
+          ...((current.data as { payload?: Record<string, unknown> }).payload ?? {}),
+          fdc_requeues: requeues + 1,
+          ...(outage ? { fdc_first_at: new Date(firstAt).toISOString() } : {}),
+        };
+        const saved = await admin.from("jobs").update({ payload: patch }).eq("id", job.id).eq("status", "running").select("id").maybeSingle();
         if (saved.error) throw ioError(`fdc requeue count could not be saved: ${saved.error.message}`, saved.error, saved.status);
         if (!saved.data) return { processed: 1, failed: false }; // no longer our running job: leave it to its new owner
-        // Outage waits use the schedule; a rate limit never retries before Retry-After or the schedule slot.
-        const retryAt = Math.max(e instanceof FdcRateLimited ? e.retryAt : 0, Date.now() + FDC_REQUEUE_DELAYS_MIN[requeues] * 60_000);
+        // A rate limit never retries before Retry-After or the schedule slot; an outage follows its growing schedule.
+        const delayMin = outage ? fdcOutageDelayMin(requeues) : FDC_REQUEUE_DELAYS_MIN[requeues];
+        const retryAt = Math.max(e instanceof FdcRateLimited ? e.retryAt : 0, now + delayMin * 60_000);
         const { error, status } = await admin.rpc("requeue_rate_limited_job", {
           p_job_id: job.id, p_retry_at: new Date(retryAt).toISOString(), p_message: e.message,
         });
         if (error) throw ioError("Rate-limited job could not be rescheduled.", error, status);
+        if (outage) await noteFdcOutageStart(admin);
         return { processed: 1, failed: false };
       }
       // Cap reached: the outage waits end in a distinct unavailable reason; a 429 keeps the busy copy.
       const { error, status } = await admin.rpc("fail_job", {
-        p_job_id: job.id, p_message: e instanceof FdcUnavailable ? "fdc: unavailable" : e.message, p_retriable: false,
+        p_job_id: job.id, p_message: outage ? "fdc: unavailable" : e.message, p_retriable: false,
       });
       if (error) throw ioError(`fail_job failed: ${error.message}`, error, status);
       return { processed: 1, failed: true };
