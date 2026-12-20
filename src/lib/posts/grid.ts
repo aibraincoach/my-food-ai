@@ -87,7 +87,7 @@ async function gridRows(db:SupabaseClient,userId:string,rows:GridRow[],groupLink
  const groupedIds=new Set([...groupLinks.values()].flatMap(link=>link.postIds));
  const needsNutrition=rows.filter(row=>row.status==='ready'&&(!photos.has(row.id)||groupedIds.has(row.id))).map(row=>row.id);
  const nutrition=await gridNutrition(db,needsNutrition),drinkIds=new Set<string>();
- if(needsNutrition.length){const{data,error}=await db.from('intake_logs').select('post_id').in('post_id',needsNutrition);if(error)throw Error('Profile drink records could not be read.');for(const drink of data??[])if(drink.post_id)drinkIds.add(drink.post_id);}
+ if(needsNutrition.length){for(let start=0;start<needsNutrition.length;start+=80){const{data,error}=await db.from('intake_logs').select('post_id').in('post_id',needsNutrition.slice(start,start+80));if(error)throw Error('Profile drink records could not be read.');for(const drink of data??[])if(drink.post_id)drinkIds.add(drink.post_id);}}
  const built=new Map(rows.map(row=>{const items=nutrition.get(row.id)??[];const post:GridPost={shared_by_link:links.get(row.id)??false,...(row.visibility?{visibility:row.visibility}:{}),id:row.id,caption:row.caption,status:row.status,eaten_at:row.eaten_at,created_at:row.created_at,photoUrl:photos.get(row.id)??null,items,isDrink:drinkIds.has(row.id),calories:row.status==='ready'&&nutrition.has(row.id)?sumNutrition(items).calories:null};return [row.id,post] as const;}));
  const byId=new Map(built);
  return rows.map(row=>{const post=byId.get(row.id)!;return mergeGridGroup(row,post,groupLinks.get(row.id),byId);});
