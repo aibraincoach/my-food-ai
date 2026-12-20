@@ -8,6 +8,7 @@ import {randomUUID,createHmac} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
 import {getFeed,FEED_PAGE_SIZE} from '../../src/lib/posts/feed.ts';
 import {getProfileGrid} from '../../src/lib/posts/grid.ts';
+import {parseCollectionCursor} from '../../src/lib/posts/collection-cursor.ts';
 
 function seed(){
  const userId=randomUUID(),handle='page_'+userId.slice(0,8),groups=21,size=24,standalone=3;
@@ -45,8 +46,6 @@ test('feed and profile grid walk every page past the raw-batch pass cap with no 
  const unsigned=b({alg:'HS256',typ:'JWT'})+'.'+b({role:'authenticated',iss:'supabase',iat:nowSec,exp:nowSec+3600,sub:userId});
  const token=unsigned+'.'+createHmac('sha256',process.env.TEST_JWT_SECRET).update(unsigned).digest('base64url');
  const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,{global:{headers:{Authorization:'Bearer '+token}},auth:{persistSession:false,autoRefreshToken:false}});
- const probe=await db.from('posts').select('id,caption,visibility,status,eaten_at,created_at,post_media(id,photo_secret,position,storage_path,kind)').is('deleted_at',null).eq('user_id',userId).order('eaten_at',{ascending:false}).order('id',{ascending:false}).limit(25);
- assert.equal(probe.error,null,'probe grid posts failed: '+JSON.stringify(probe.error));
  // Feed: first page hits the cap (17 reps in 420 raw rows), so next must not be null.
  const feedSeen=[];let cursor=null,pages=0,firstNext=null;
  for(;;){
@@ -61,7 +60,7 @@ test('feed and profile grid walk every page past the raw-batch pass cap with no 
  // Profile grid: first page hits the cap (20 reps in 500 raw rows).
  const gridSeen=[];cursor=null;pages=0;firstNext=null;
  for(;;){
-  const page=await getProfileGrid(db,userId,cursor);
+  const page=await getProfileGrid(db,userId,cursor?parseCollectionCursor(cursor):undefined);
   if(pages===0)firstNext=page.next;
   gridSeen.push(...page.posts.map(p=>p.id));pages++;
   cursor=page.next;if(!cursor)break;assert.ok(pages<10,'profile pagination did not terminate');
