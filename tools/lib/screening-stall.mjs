@@ -25,6 +25,10 @@ with pending as materialized (
   left join storage.objects original on original.bucket_id='media' and original.name=m.storage_path
   left join storage.objects feed on feed.bucket_id='media' and feed.name=regexp_replace(m.storage_path,'[.]jpg$','.feed.jpg','i')
   where s.verdict='pending' and not s.released and p.deleted_at is null
+    -- A failed post with no queued or running analyze job will never be picked
+    -- up, so its pending screens are not a stall. Nothing is released or decided.
+    and not (p.status='failed' and not exists (
+      select 1 from public.jobs j where j.post_id=p.id and j.kind='analyze' and j.status in ('queued','running')))
 ), failed as (
   select count(*) as total from public.jobs j
   where j.status='error' and j.kind in ('analyze','correct','recompute','remainder')
@@ -35,7 +39,14 @@ select json_build_object(
   'pending',count(*),
   'stale',count(*) filter(where estimated_since < now()-interval '${minuteLimit} minutes'),
   'oldestSeconds',floor(extract(epoch from now()-min(estimated_since))),
-  'failed', (select total from failed)
+  'failed', (select total from failed),
+  'fdcOutage', (select json_build_object(
+    'active',s.outage_active,
+    'startedAt',to_char(s.outage_started_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+    'endedAt',to_char(s.outage_ended_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')
+  ) from public.fdc_outage_state s where s.id),
+  'fdcWaiting', (select count(*)::int from public.jobs j join public.posts p on p.id=j.post_id
+    where j.status in ('queued','running') and j.error='fdc: unavailable' and p.deleted_at is null)
 ) from pending;
 rollback;
 `;
