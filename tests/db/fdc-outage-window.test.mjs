@@ -175,7 +175,9 @@ test('a recovered meal that reaches ready sends exactly one ready notification',
     sql(`insert into auth.users(id,email)values('${owner}','outage1906-pipeline.invalid');insert into profiles(id,handle)values('${owner}','outage1906_pipeline');insert into push_subscriptions(user_id,endpoint,keys)values('${owner}','https://fcm.googleapis.com/outage1906-fixture','{"p256dh":"${'A'.repeat(87)}","auth":"${'A'.repeat(22)}"}');`);
     const postId = '19060000-0000-4000-8000-000000000010';
     sql(`insert into posts(id,user_id,caption,eaten_at,status,fail_reason,created_at)values('${postId}','${owner}','Banana bread','2026-12-20T08:50:00Z','failed','fdc: search failed with 400.','2026-12-20T08:52:00Z');insert into jobs(post_id,kind,status,attempts,error,created_at,finished_at,payload)values('${postId}','analyze','error',1,'fdc: search failed with 400.','2026-12-20T08:52:00Z','2026-12-20T08:52:30Z','{}');update posts set active_job_id=(select id from jobs where post_id='${postId}') where id='${postId}';`);
-    // First tick recovers the failed meal back to waiting once.
+    // First tick recovers the failed meal back to waiting once. Another tick in
+    // this shared test database may have consumed the one-time marker already.
+    sql(`update public.fdc_outage_state set recovered_at=null where id;`);
     const recovered = checked(await admin.rpc('recover_fdc_outage_failed_meals', {p_since: '2026-12-20T08:26:00Z', p_requeue_seconds: 120}));
     assert.equal(recovered, 1);
     const again = checked(await admin.rpc('recover_fdc_outage_failed_meals', {p_since: '2026-12-20T08:26:00Z', p_requeue_seconds: 120}));
