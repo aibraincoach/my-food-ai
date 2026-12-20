@@ -19,11 +19,11 @@ export type PublicFeedPage={cards:(SharedCard&{group?:{id:string;postIds:string[
 export async function readPublicFeed(db:SupabaseClient,before:string|null=null):Promise<PublicFeedPage>{
  const cursor=before?parsePublicCursor(before):null;
  // Loop batches until at least one representative card is found (or there are no
- // more IDs), so a page made only of non-representative group members never
- // returns an empty list with a next cursor.
- let excluded=cursor?.excluded??[], beforeAt=cursor?.before??null;
+ // more IDs). The cursor's excluded list stays the first batch's IDs (max 12);
+ // before advances past each batch after the personalized first batch.
+ let excluded=cursor?.excluded??null, beforeAt=cursor?.before??null;
  for(let pass=0;pass<10;pass++){
-  const {data,error}=await db.rpc('public_meal_ids',{p_before_eaten:beforeAt?.eaten_at??null,p_before_id:beforeAt?.id??null,p_limit:12,p_excluded_ids:excluded.length?excluded:null});
+  const {data,error}=await db.rpc('public_meal_ids',{p_before_eaten:beforeAt?.eaten_at??null,p_before_id:beforeAt?.id??null,p_limit:12,p_excluded_ids:excluded&&excluded.length?excluded:null});
   if(error)throw Error('Public meals could not be read.');
   if(!Array.isArray(data)||data.length>12||data.some(row=>!row||!UUID.test(row.id)||!validTimestamp(row.eaten_at)||typeof row.has_more!=='boolean')||new Set(data.map(row=>row.id)).size!==data.length)throw Error('Invalid public meal page');
   const selected=data as {id:string;eaten_at:string;has_more:boolean}[];
@@ -32,8 +32,10 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
   const groupLinks=await readPublicGroupLinks(db,selected.map(row=>row.id));
   const repRows=selected.filter(row=>{const link=groupLinks.get(row.id);return !link||link.postIds[0]===row.id;});
   const last=selected[selected.length-1]!;
-  const next=data[0]?.has_more?encodePublicCursor({excluded:[...new Set([...excluded,...selected.map(row=>row.id)])],before:{id:last.id,eaten_at:last.eaten_at}}):null;
-  if(!repRows.length&&next){excluded=[...new Set([...excluded,...selected.map(row=>row.id)])];beforeAt={id:last.id,eaten_at:last.eaten_at};continue;}
+  const nextExcluded=excluded??selected.map(row=>row.id);
+  const nextBefore=beforeAt||pass>0?{id:last.id,eaten_at:last.eaten_at}:null;
+  const next=data[0]?.has_more?encodePublicCursor({excluded:nextExcluded,before:nextBefore}):null;
+  if(!repRows.length&&next){excluded=nextExcluded;beforeAt=nextBefore;continue;}
   const needed=[...new Set(repRows.flatMap(row=>groupLinks.get(row.id)?.postIds??[row.id]))];
   const cards=await readPublicMealCards(db,needed);
   const byId=new Map(cards.map(card=>[card.id,card]));

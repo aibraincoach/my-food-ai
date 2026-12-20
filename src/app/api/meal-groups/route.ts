@@ -3,6 +3,7 @@ import {groupMeals,joinMealGroup,removeMealFromGroup,splitMealGroup} from '@/lib
 import {answerGroupQuestion,dayGroupSuggestion,dismissGroupSuggestion,suggestAfterPhoto} from '@/lib/meal-groups/suggest';
 import {validZone} from '@/lib/posts/days';
 import {isUuid} from '@/lib/posts/items';
+import {authRedirectOrigin} from '@/lib/auth/redirect-origin';
 
 const headers={'Cache-Control':'private, no-store'};
 const fail=(status:number,reason?:string)=>Response.json({ok:false,reason:reason??'unavailable'},{status,headers});
@@ -26,6 +27,9 @@ export async function GET(request:Request){
 
 /** Owner-only group actions: group, join, remove one, split, dismiss, answer. */
 export async function POST(request:Request){
+ // Same trusted-origin check as the other data-changing routes.
+ const origin=request.headers.get('origin');
+ if(!origin||!authRedirectOrigin(origin)||request.headers.get('sec-fetch-site')==='cross-site')return fail(403,'forbidden');
  const db=await createClient(),{data:{user}}=await db.auth.getUser();
  if(!user||user.is_anonymous===true)return fail(401);
  const body=await request.json().catch(()=>null);

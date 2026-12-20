@@ -100,7 +100,7 @@ grant execute on function public.group_meals(uuid[],text) to authenticated,servi
 -- Add one later photo to an existing group. Safe to repeat.
 create function public.join_meal_group(p_group_id uuid, p_post_id uuid, p_time_zone text default 'UTC') returns jsonb
 language plpgsql security definer set search_path=public,pg_temp as $$
-declare g public.meal_groups; p record; last record; max_m double precision := public.meal_group_distance_metres(); gap constant interval := interval '30 minutes'; pos int;
+declare g public.meal_groups; p record; last record; before_r record; after_r record; max_m double precision := public.meal_group_distance_metres(); gap constant interval := interval '30 minutes'; pos int;
 begin
  if auth.uid() is null then raise exception 'Sign in required' using errcode='42501'; end if;
  select * into g from public.meal_groups where id=p_group_id and user_id=auth.uid() for update;
@@ -116,8 +116,22 @@ begin
  where gp.group_id=p_group_id order by p3.eaten_at desc, p3.id desc limit 1;
  if last.visibility is distinct from p.visibility then raise exception 'Photos have different audiences' using errcode='22023'; end if;
  if last.day is distinct from p.day then raise exception 'A meal cannot cross midnight' using errcode='22023'; end if;
- if p.eaten_at - last.eaten_at > gap or last.eaten_at - p.eaten_at > gap then raise exception 'Photos are more than 30 minutes apart' using errcode='22023'; end if;
- if public.meal_group_distance_m(last.lat,last.lng,p.lat,p.lng) > max_m then raise exception 'Photos are more than 150 m apart' using errcode='22023'; end if;
+ -- Compare with the photo's chronological neighbours: the latest member at or
+ -- before its time and the earliest member after it.
+ select p3.id,p3.eaten_at,l.lat,l.lng into before_r
+ from public.meal_group_posts gp join public.posts p3 on p3.id=gp.post_id left join public.post_locations l on l.post_id=p3.id
+ where gp.group_id=p_group_id and p3.eaten_at<=p.eaten_at order by p3.eaten_at desc,p3.id desc limit 1;
+ select p3.id,p3.eaten_at,l.lat,l.lng into after_r
+ from public.meal_group_posts gp join public.posts p3 on p3.id=gp.post_id left join public.post_locations l on l.post_id=p3.id
+ where gp.group_id=p_group_id and p3.eaten_at>p.eaten_at order by p3.eaten_at asc,p3.id asc limit 1;
+ if before_r.id is not null then
+  if p.eaten_at - before_r.eaten_at > gap then raise exception 'Photos are more than 30 minutes apart' using errcode='22023'; end if;
+  if before_r.lat is null or before_r.lng is null or public.meal_group_distance_m(before_r.lat,before_r.lng,p.lat,p.lng) > max_m then raise exception 'Photos are more than 150 m apart' using errcode='22023'; end if;
+ end if;
+ if after_r.id is not null then
+  if after_r.eaten_at - p.eaten_at > gap then raise exception 'Photos are more than 30 minutes apart' using errcode='22023'; end if;
+  if after_r.lat is null or after_r.lng is null or public.meal_group_distance_m(after_r.lat,after_r.lng,p.lat,p.lng) > max_m then raise exception 'Photos are more than 150 m apart' using errcode='22023'; end if;
+ end if;
  select coalesce(max(position)+1,0) into pos from public.meal_group_posts where group_id=p_group_id;
  insert into public.meal_group_posts(group_id,post_id,user_id,position) values(p_group_id,p_post_id,auth.uid(),pos);
  -- Keep photo order chronological even when an earlier photo joins later.

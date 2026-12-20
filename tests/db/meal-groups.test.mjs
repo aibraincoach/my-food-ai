@@ -293,7 +293,7 @@ test('the analyze worker (service role, no auth.uid) still gets the grouping sug
    (p3,u,'c',now()-interval '5 minutes','ready','everyone');
   insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671);
   perform set_config('role','service_role',true);
-  perform set_config('request.jwt.claims','{}',true);
+  perform set_config('request.jwt.claims','{"role":"service_role"}',true);
   g:=public.suggest_meal_group(p3,'UTC');
   if g->>'ok'<>'true' or g->>'action'<>'suggest' or (g->>'count')::int<>3 then raise exception 'service suggest failed: %',g; end if;
   if not exists(select 1 from public.meal_group_questions where user_id=u and anchor_post_id=p1) then raise exception 'service suggest did not record the question'; end if;
@@ -301,4 +301,40 @@ test('the analyze worker (service role, no auth.uid) still gets the grouping sug
  select 'SERVICE_SUGGEST_PASS';`;
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/SERVICE_SUGGEST_PASS/);
+});
+
+test('join checks 30 minutes and 150 m against chronological neighbours, not only the latest photo',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); earlier uuid:=gen_random_uuid(); tooearly uuid:=gen_random_uuid(); middle uuid:=gen_random_uuid(); far uuid:=gen_random_uuid(); g jsonb; gid uuid; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('role','authenticated',true);
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (a,u,'10:00',now()-interval '60 minutes','ready','everyone'),
+   (b,u,'10:30',now()-interval '30 minutes','ready','everyone'),
+   (earlier,u,'09:35',now()-interval '85 minutes','ready','everyone'),
+   (tooearly,u,'09:25',now()-interval '95 minutes','ready','everyone'),
+   (middle,u,'10:15',now()-interval '45 minutes','ready','everyone'),
+   (far,u,'09:50',now()-interval '70 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values
+   (a,35.6812,139.7671),(b,35.6812,139.7671),(earlier,35.6812,139.7671),(tooearly,35.6812,139.7671),(middle,35.6812,139.7671),(far,35.70,139.7671);
+  g:=public.group_meals(array[a,b],'UTC'); gid:=(g->>'group_id')::uuid;
+  -- Earlier photo 25 min before a (its successor) but 55 min before the latest b: valid.
+  perform public.join_meal_group(gid,earlier,'UTC');
+  if (select array_agg(post_id order by position) from public.meal_group_posts where group_id=gid)<>array[earlier,a,b] then
+   raise exception 'earlier join positions wrong: %',(select array_agg(post_id order by position) from public.meal_group_posts where group_id=gid);
+  end if;
+  -- In-between photo is within 30 min of both neighbours: valid.
+  perform public.join_meal_group(gid,middle,'UTC');
+  if (select array_agg(post_id order by position) from public.meal_group_posts where group_id=gid)<>array[earlier,a,middle,b] then
+   raise exception 'in-between join positions wrong';
+  end if;
+  -- 35 min before its successor (earlier) is refused.
+  begin perform public.join_meal_group(gid,tooearly,'UTC'); raise exception 'too-early photo joined'; exception when invalid_parameter_value then null; end;
+  -- Within 30 min of its successor a, but >150 m away: refused.
+  begin perform public.join_meal_group(gid,far,'UTC'); raise exception 'far neighbour joined'; exception when invalid_parameter_value then null; end;
+ end $t$;
+ select 'NEIGHBOUR_JOIN_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/NEIGHBOUR_JOIN_PASS/);
 });
