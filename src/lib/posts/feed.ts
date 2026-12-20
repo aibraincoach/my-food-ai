@@ -361,18 +361,19 @@ export async function getFeed(
   const rawRows = new Map<string, PostRow>();
   let rawCursor = cursor;
   let passes = 0;
+  let exhausted = false;
   const postStarted = Date.now();
   while (repRows.length <= limit && passes++ < 20) {
     const {data,error,status} = await readBatch(rawCursor);
     if (typeof window === 'undefined') console.info(`feed read posts ${Date.now() - postStarted} status ${status}`);
     if (error) throw new Error(error.message);
     const batch = (data ?? []) as PostRow[];
-    if (!batch.length) break;
+    if (!batch.length) { exhausted = true; break; }
     for (const row of batch) rawRows.set(row.id, row);
     const batchLinks = await readMealGroupLinks(supabase, batch.map(row => row.id));
     for (const [postId, link] of batchLinks) links.set(postId, link);
     for (const row of batch) if (isGroupRepresentative(row.id, links)) repRows.push(row);
-    if (batch.length < limit + 1) break;
+    if (batch.length < limit + 1) { exhausted = true; break; }
     rawCursor = parseFeedCursor(encodeFeedCursor(batch.at(-1)!));
   }
   const page = repRows.slice(0, limit);
@@ -395,7 +396,10 @@ export async function getFeed(
     optionalRead('hydration', () => getPostHydrationData(supabase, userId, posts.map(post => ({...post,items:post.items.map(item=>({...item,micronutrients:item.micronutrients??[]}))})), zone), {}),
     missingDays.length ? optionalRead('day-totals', () => getDayTotals(supabase,userId,zone,missingDays), []) : Promise.resolve([]),
   ]);
-  return {discoveryIds,posts:posts.map(post => ({ ...post, ...hydration[post.id], hydrationUnavailable: options.summaries !== false && !hydration[post.id], summariesDeferred: options.summaries === false })), days, nextCursor: repRows.length>limit ? encodeFeedCursor(page.at(-1)!) : null};
+  // When the pass cap stops a page early with more raw rows behind it, continue from the
+  // last raw row scanned; only a genuinely finished feed returns no cursor.
+  const nextCursor = repRows.length>limit ? encodeFeedCursor(page.at(-1)!) : (!exhausted && rawCursor ? encodeFeedCursor(rawCursor) : null);
+  return {discoveryIds,posts:posts.map(post => ({ ...post, ...hydration[post.id], hydrationUnavailable: options.summaries !== false && !hydration[post.id], summariesDeferred: options.summaries === false })), days, nextCursor};
 }
 
 type CardWaiter = {resolve: (card: FeedPost | null) => void; reject: (error: unknown) => void};

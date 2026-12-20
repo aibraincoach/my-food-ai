@@ -87,3 +87,9 @@ test('Home continuation skips accepted follows and examples, including pages wit
     [{id:id(2),follow_state:'pending',like_count:2}]);
   assert.equal(second.next,null);
 });
+
+test('a pass cap with only non-representative members returns the last cursor instead of null',async()=>{
+ const rows=Array.from({length:12},(_,i)=>({...descriptor(i+1),has_more:true}));let calls=0;
+ const page=await readPublicFeed({rpc:async(name,args)=>{if(name==='public_meal_ids'){calls++;return{data:rows};}if(name==='public_meal_group_links'){return{data:[{group_id:'g',post_id:id(99),position:0},...args.p_post_ids.map((post_id,i)=>({group_id:'g',post_id,position:i+1}))]};}return{data:[]};}});
+ assert.equal(calls,10);assert.ok(page.next,'capped loop must keep a cursor');assert.deepEqual(parsePublicCursor(page.next),{excluded:rows.map(r=>r.id),before:{id:id(12),eaten_at:'2026-12-09T12:00:00Z'}});
+});

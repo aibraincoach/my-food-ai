@@ -88,19 +88,20 @@ async function gridRows(db:SupabaseClient,userId:string,rows:GridRow[],groupLink
  return rows.map(row=>{const post=byId.get(row.id)!;return mergeGridGroup(row,post,groupLinks.get(row.id),byId);});
 }
 // One owner-scoped keyset page. The lookahead is never enriched or serialized.
-async function gridPage(db:SupabaseClient,userId:string,limit:number,cursor?:CollectionCursor,lookahead=true):Promise<{rows:GridRow[];reps:GridRow[];links:Map<string,MealGroupLink>;more:boolean}>{
+async function gridPage(db:SupabaseClient,userId:string,limit:number,cursor?:CollectionCursor,lookahead=true):Promise<{rows:GridRow[];reps:GridRow[];links:Map<string,MealGroupLink>;more:boolean;hasMoreReps:boolean;nextRaw:CollectionCursor|null}>{
  const fetchLimit=limit+(lookahead?1:0);
  const repRows:GridRow[]=[];const raw=new Map<string,GridRow>();const links=new Map<string,MealGroupLink>();
  let rawCursor=cursor;
  let passes=0;
+ let exhausted=false;
  while(repRows.length<=limit&&passes++<20){
   const{data,error}=await gridQuery(db,userId,rawCursor).limit(fetchLimit);if(error)throw Error('Profile posts could not be loaded.');
-  const batch=(data??[])as unknown as GridRow[];if(!batch.length)break;
+  const batch=(data??[])as unknown as GridRow[];if(!batch.length){exhausted=true;break;}
   for(const row of batch)raw.set(row.id,row);
   const batchLinks=await readMealGroupLinks(db,batch.map(row=>row.id));
   for(const[postId,link]of batchLinks)links.set(postId,link);
   for(const row of batch)if(isGroupRepresentative(row.id,links))repRows.push(row);
-  if(!lookahead||batch.length<fetchLimit)break;
+  if(!lookahead||batch.length<fetchLimit){exhausted=true;break;}
   const last=batch.at(-1)!;rawCursor={at:last.eaten_at,id:last.id};
  }
  const page=repRows.slice(0,limit);
@@ -111,14 +112,17 @@ async function gridPage(db:SupabaseClient,userId:string,limit:number,cursor?:Col
   for(const row of(data??[])as unknown as GridRow[])raw.set(row.id,row);
  }
  const pageIds=new Set(page.map(row=>row.id));const memberSet=new Set(page.flatMap(row=>links.get(row.id)?.postIds??[]));
- return{rows:[...raw.values()].filter(row=>pageIds.has(row.id)||memberSet.has(row.id)),reps:page,links,more:lookahead&&repRows.length>limit};
+ const hasMoreReps=repRows.length>limit;
+ const capped=lookahead&&!exhausted&&Boolean(rawCursor);
+ return{rows:[...raw.values()].filter(row=>pageIds.has(row.id)||memberSet.has(row.id)),reps:page,links,more:lookahead&&(hasMoreReps||capped),hasMoreReps,nextRaw:capped&&rawCursor&&rawCursor!==cursor?rawCursor:null};
 }
 export async function getProfileGrid(db:SupabaseClient,userId:string,cursor?:CollectionCursor):Promise<GridPage>{
- const{rows,reps,links,more}=await gridPage(db,userId,PROFILE_PAGE_SIZE,cursor);
+ const{rows,reps,links,more,hasMoreReps,nextRaw}=await gridPage(db,userId,PROFILE_PAGE_SIZE,cursor);
  const built=await gridRows(db,userId,rows,links);const byId=new Map(built.map(post=>[post.id,post]));
  const posts=reps.flatMap(row=>{const post=byId.get(row.id);return post?[post]:[]});
  const last=reps.at(-1);
- return{posts,next:more&&last?encodeCollectionCursor({at:last.eaten_at,id:last.id}):null};
+ const next=!more?null:(hasMoreReps&&last?encodeCollectionCursor({at:last.eaten_at,id:last.id}):nextRaw?encodeCollectionCursor(nextRaw):null);
+ return{posts,next};
 }
 // About shows one row of recent meals; it does not load the client paginator.
 export async function getProfilePreview(db:SupabaseClient,userId:string):Promise<GridPost[]>{

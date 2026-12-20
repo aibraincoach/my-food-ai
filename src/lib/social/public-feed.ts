@@ -21,7 +21,7 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
  // Loop batches until at least one representative card is found (or there are no
  // more IDs). The cursor's excluded list stays the first batch's IDs (max 12);
  // before advances past each batch after the personalized first batch.
- let excluded=cursor?.excluded??null, beforeAt=cursor?.before??null;
+ let excluded=cursor?.excluded??null, beforeAt=cursor?.before??null, lastNext:PublicFeedPage['next']=null;
  for(let pass=0;pass<10;pass++){
   const {data,error}=await db.rpc('public_meal_ids',{p_before_eaten:beforeAt?.eaten_at??null,p_before_id:beforeAt?.id??null,p_limit:12,p_excluded_ids:excluded&&excluded.length?excluded:null});
   if(error)throw Error('Public meals could not be read.');
@@ -35,7 +35,7 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
   const nextExcluded=excluded??selected.map(row=>row.id);
   const nextBefore=beforeAt||pass>0?{id:last.id,eaten_at:last.eaten_at}:null;
   const next=data[0]?.has_more?encodePublicCursor({excluded:nextExcluded,before:nextBefore}):null;
-  if(!repRows.length&&next){excluded=nextExcluded;beforeAt=nextBefore;continue;}
+  if(!repRows.length&&next){excluded=nextExcluded;beforeAt=nextBefore;lastNext=next;continue;}
   const needed=[...new Set(repRows.flatMap(row=>groupLinks.get(row.id)?.postIds??[row.id]))];
   const cards=await readPublicMealCards(db,needed);
   const byId=new Map(cards.map(card=>[card.id,card]));
@@ -50,7 +50,7 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
   // by owner data. Cursor progress uses selected IDs even if a card disappeared.
   return{cards:merged,next};
  }
- return{cards:[],next:null};
+ return{cards:[],next:lastNext};
 }
 type PublicGroupLink={groupId:string;postIds:string[]};
 async function readPublicGroupLinks(db:SupabaseClient,postIds:string[]):Promise<Map<string,PublicGroupLink>>{
