@@ -1,0 +1,105 @@
+'use client';
+import {Button} from '@/components/ui/Button';
+import {Sheet} from '@/components/ui/Sheet';
+import {useTranslations} from 'next-intl';
+import {useEffect, useRef, useState} from 'react';
+
+// #1468 / Round 53B: report a wrong number on the owner's own meal. Two taps:
+// the sheet opens with "Whole meal" and "Something else" already chosen so
+// Send works at once. A failed send keeps the note and reuses the same requestId.
+type ReportItem = {id: string; name: string};
+type Revision = {modelCommentId: string; fingerprint: string};
+type Phase = 'loading' | 'form' | 'sending' | 'sent' | 'failed' | 'stale' | 'gone';
+
+export default function ReportWrongNumber({postId, autoOpen = false}: {postId: string; autoOpen?: boolean}) {
+  const t = useTranslations('postMenu');
+  const support = useTranslations('support');
+  const [open, setOpen] = useState(false);
+  const [phase, setPhase] = useState<Phase>('loading');
+  const [items, setItems] = useState<ReportItem[]>([]);
+  const [revision, setRevision] = useState<Revision | null>(null);
+  const [food, setFood] = useState('whole');
+  const [reason, setReason] = useState('other');
+  const [note, setNote] = useState('');
+  const requestId = useRef('');
+  const busy = useRef(false);
+
+  const openSheet = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setOpen(true); setPhase('loading'); setFood('whole'); setReason('other'); setNote('');
+    requestId.current = crypto.randomUUID();
+    try {
+      const response = await fetch(`/api/posts/${postId}/reports`, {cache: 'no-store'});
+      if (response.status === 404) { setPhase('gone'); return; }
+      if (!response.ok) { setPhase('failed'); return; }
+      const data = await response.json().catch(() => null);
+      if (!data || typeof data.revision?.modelCommentId !== 'string' || typeof data.revision?.fingerprint !== 'string' || !Array.isArray(data.items)) { setPhase('failed'); return; }
+      setRevision({modelCommentId: data.revision.modelCommentId, fingerprint: data.revision.fingerprint});
+      setItems(data.items.filter((item: unknown): item is ReportItem => Boolean(item) && typeof (item as ReportItem).id === 'string' && typeof (item as ReportItem).name === 'string'));
+      setPhase('form');
+    } catch { setPhase('failed'); } finally { busy.current = false; }
+  };
+
+  useEffect(() => {
+    const flag = autoOpen || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('report') === '1');
+    if (!flag) return;
+    const timer = setTimeout(() => { void openSheet(); }, 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoOpen, postId]);
+
+  const submit = async () => {
+    if (!revision || busy.current || (phase !== 'form' && phase !== 'failed')) return;
+    busy.current = true;
+    setPhase('sending');
+    try {
+      const response = await fetch(`/api/posts/${postId}/reports`, {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({requestId: requestId.current, modelCommentId: revision.modelCommentId, fingerprint: revision.fingerprint, kind: 'numbers', targetItemId: food === 'whole' ? null : food, reason, note}),
+      });
+      if (response.status === 201) setPhase('sent');
+      else if (response.status === 409) setPhase('stale');
+      else if (response.status === 404) setPhase('gone');
+      else setPhase('failed');
+    } catch { setPhase('failed'); } finally { busy.current = false; }
+  };
+
+  const close = () => { if (phase === 'sending') return; setOpen(false); };
+  const chars = Array.from(note).length;
+  const counter = `${chars}/280`;
+  const checkMark = '\u2713';
+  const editing = phase === 'form' || phase === 'sending' || phase === 'failed' || phase === 'stale';
+  return <>
+    <button type="button" onClick={() => void openSheet()} className="min-h-tap text-detail underline">{t('reportWrongNumber')}</button>
+    <Sheet open={open} modal onClose={close} label={t('reportWrongNumber')} panelStyle={{paddingTop: 12, paddingBottom: 34}}>
+      <h2 className="text-sheet-head text-text">{t('reportWrongNumber')}</h2>
+      {phase === 'loading' && <p role="status" className="text-detail text-muted">{t('loadingMeal')}</p>}
+      {phase === 'gone' && <><p role="status" className="text-detail">{t('reportGone')}</p><Button variant="secondary" onClick={close}>{t('cancel')}</Button></>}
+      {phase === 'sent' && <><p role="status" className="text-detail">{checkMark} {support('sent')}</p><Button variant="secondary" onClick={close}>{t('cancel')}</Button></>}
+      {editing && <>
+        <label className="flex flex-col gap-1 text-detail"><span className="text-muted">{t('reportWhichFood')}</span>
+          <select value={food} disabled={phase === 'sending' || phase === 'stale'} onChange={event => setFood(event.target.value)} className="min-h-tap rounded-field border border-line bg-white px-3">
+            <option value="whole">{t('reportWholeMeal')}</option>
+            {items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        <fieldset disabled={phase === 'sending' || phase === 'stale'} className="flex flex-col gap-2">
+          <legend className="text-detail text-muted">{t('reportWhatWrong')}</legend>
+          {([['high', 'reportTooHigh'], ['low', 'reportTooLow'], ['wrong_food', 'reportWrongFood'], ['other', 'reportOther']] as const).map(([value, key]) =>
+            <label key={value} className="flex min-h-tap items-center gap-3 text-body"><input type="radio" name="report-reason" value={value} checked={reason === value} onChange={() => setReason(value)}/>{t(key)}</label>)}
+        </fieldset>
+        <label className="flex flex-col gap-1 text-detail"><span className="text-muted">{t('reportNotePlaceholder')}</span>
+          <textarea value={note} maxLength={280} disabled={phase === 'sending' || phase === 'stale'} onChange={event => setNote(Array.from(event.target.value).slice(0, 280).join(''))} rows={3} className="rounded-field border border-line bg-white px-3 py-2"/>
+          <span className="self-end text-meta text-muted">{counter}</span>
+        </label>
+        {phase === 'failed' && <p role="alert" className="text-detail text-muted">{support('failed')}</p>}
+        {phase === 'stale' && <p role="alert" className="text-detail text-muted">{t('reportChanged')}</p>}
+        <div className="flex gap-3">
+          <Button variant="secondary" disabled={phase === 'sending'} onClick={close}>{t('cancel')}</Button>
+          {phase !== 'stale' && <Button disabled={phase === 'sending'} onClick={() => void submit()}>{phase === 'sending' ? t('reportSending') : t('reportSend')}</Button>}
+        </div>
+      </>}
+    </Sheet>
+  </>;
+}

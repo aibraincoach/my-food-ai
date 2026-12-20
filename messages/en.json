@@ -911,7 +911,21 @@
     "chooseTea": "Choose a tea",
     "teaBlack": "Black tea",
     "teaGreen": "Green tea",
-    "teaOolong": "Oolong tea"
+    "teaOolong": "Oolong tea",
+    "reportWrongNumber": "Report a wrong number",
+    "reportWhichFood": "Which food?",
+    "reportWholeMeal": "Whole meal",
+    "reportWhatWrong": "What is wrong?",
+    "reportTooHigh": "Too high",
+    "reportTooLow": "Too low",
+    "reportWrongFood": "Wrong food",
+    "reportOther": "Something else",
+    "reportNotePlaceholder": "Add a note (optional)",
+    "reportSending": "Sending…",
+    "reportSend": "Send",
+    "reportChanged": "This meal changed. Close this and try again.",
+    "reportGone": "This meal is no longer available.",
+    "reportAlready": "You already reported this meal. We have it."
   },
   "thread": {
     "loadFailed": "Comments could not be loaded.",
@@ -1051,7 +1065,8 @@
     "likeActivity": "{handle} liked your meal",
     "groupedLikeActivity": "{handle} and {count, plural, one {# other} other {# others}} liked your meal",
     "commentActivity": "{handle} commented: {body}",
-    "emptyActivity": "When people like or comment, it shows here."
+    "emptyActivity": "When people like or comment, it shows here.",
+    "reportWrongNumber": "Report a wrong number"
   },
   "search": {
     "backToDiscover": "Back to Discover",
@@ -1890,7 +1905,27 @@
     "ownerAgentsEmptyTitle": "No agent connections",
     "ownerAgentsEmptyBody": "Connect an agent to let it read the whole app.",
     "ownerAgentsCreateFailed": "The connection could not be created.",
-    "ownerAgentsRevokeFailed": "The connection could not be revoked."
+    "ownerAgentsRevokeFailed": "The connection could not be revoked.",
+    "reports": "Reports",
+    "allReports": "All reports",
+    "allReportsNote": "Every wrong-number report from every account, newest first.",
+    "reportedBy": "Reported by",
+    "whatIsWrong": "What is wrong",
+    "mealCol": "Meal",
+    "noteCol": "Note",
+    "whenCol": "When",
+    "openMeal": "Open meal",
+    "backToReports": "Back to reports",
+    "reporterNote": "The reporter’s note",
+    "mealRemoved": "Meal removed",
+    "reportReasonHigh": "Too high",
+    "reportReasonLow": "Too low",
+    "reportReasonWrongFood": "Wrong food",
+    "reportReasonOther": "Something else",
+    "reportReasonWholeMeal": "Whole meal",
+    "openReport": "Open report",
+    "fromReport": "From a report",
+    "unopenedReports": "Unopened reports"
   },
   "privacyAdminVisibility": "App administrators can see any meal, whatever its audience. Each time an administrator opens a person’s page or feed in the admin console, it is recorded in an audit list.",
   "statistics": {
@@ -1949,7 +1984,6 @@
     "add": "Add",
     "editLabel": "Edit {name}",
     "timeInvalid": "The time can’t be more than one hour from now."
-
   },
   "map": {
     "title": "Map",

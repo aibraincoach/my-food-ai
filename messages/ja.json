@@ -911,7 +911,21 @@
     "chooseTea": "お茶の種類を選択",
     "teaBlack": "紅茶",
     "teaGreen": "緑茶",
-    "teaOolong": "ウーロン茶"
+    "teaOolong": "ウーロン茶",
+    "reportWrongNumber": "数値の間違いを報告",
+    "reportWhichFood": "どの食品ですか？",
+    "reportWholeMeal": "食事全体",
+    "reportWhatWrong": "何が違いますか？",
+    "reportTooHigh": "多すぎる",
+    "reportTooLow": "少なすぎる",
+    "reportWrongFood": "食品が違う",
+    "reportOther": "その他",
+    "reportNotePlaceholder": "メモを追加（任意）",
+    "reportSending": "送信中…",
+    "reportSend": "送信",
+    "reportChanged": "この食事は変更されました。閉じて、もう一度お試しください。",
+    "reportGone": "この食事はもう利用できません。",
+    "reportAlready": "この食事はすでに報告済みです。内容を確認します。"
   },
   "thread": {
     "loadFailed": "コメントを読み込めませんでした。",
@@ -1051,7 +1065,8 @@
     "likeActivity": "{handle}さんがあなたの食事にいいねしました",
     "groupedLikeActivity": "{handle}さんと他{count, plural, one {#人} other {#人}}があなたの食事にいいねしました",
     "commentActivity": "{handle}さんのコメント：{body}",
-    "emptyActivity": "いいねやコメントがあるとここに表示されます。"
+    "emptyActivity": "いいねやコメントがあるとここに表示されます。",
+    "reportWrongNumber": "数値の間違いを報告"
   },
   "search": {
     "backToDiscover": "「見つける」に戻る",
@@ -1890,7 +1905,27 @@
     "ownerAgentsEmptyTitle": "エージェント接続はありません",
     "ownerAgentsEmptyBody": "エージェントを接続すると、アプリ全体を読み取れるようになります。",
     "ownerAgentsCreateFailed": "接続を作成できませんでした。",
-    "ownerAgentsRevokeFailed": "接続を取り消せませんでした。"
+    "ownerAgentsRevokeFailed": "接続を取り消せませんでした。",
+    "reports": "Reports",
+    "allReports": "All reports",
+    "allReportsNote": "Every wrong-number report from every account, newest first.",
+    "reportedBy": "Reported by",
+    "whatIsWrong": "What is wrong",
+    "mealCol": "Meal",
+    "noteCol": "Note",
+    "whenCol": "When",
+    "openMeal": "Open meal",
+    "backToReports": "Back to reports",
+    "reporterNote": "The reporter’s note",
+    "mealRemoved": "Meal removed",
+    "reportReasonHigh": "Too high",
+    "reportReasonLow": "Too low",
+    "reportReasonWrongFood": "Wrong food",
+    "reportReasonOther": "Something else",
+    "reportReasonWholeMeal": "Whole meal",
+    "openReport": "Open report",
+    "fromReport": "From a report",
+    "unopenedReports": "Unopened reports"
   },
   "privacyAdminVisibility": "アプリの管理者は、公開範囲にかかわらず、すべての食事を見ることができます。管理者が管理画面で利用者のページやフィードを開くたびに、その閲覧が監査一覧に記録されます。",
   "statistics": {
@@ -1949,7 +1984,6 @@
     "add": "追加",
     "editLabel": "{name}を編集",
     "timeInvalid": "時間は現在から1時間より先にできません。"
-
   },
   "map": {
     "title": "地図",

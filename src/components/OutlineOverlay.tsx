@@ -34,6 +34,7 @@ import NutritionTable from "@/components/NutritionTable";
 import PostActions from "@/components/PostActions";
 import ShareCardPicture from "@/components/ShareCardPicture";
 import PhotoRemoval from '@/components/PhotoRemoval';
+import ReportWrongNumber from '@/components/ReportWrongNumber';
 import PostCaption from "@/components/PostCaption";
 import {usePostHandle} from "@/components/PostHandle";
 import PhotoRail from '@/components/PhotoRail';
@@ -226,6 +227,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
         <NutritionTable items={items}/>
       </div>}
     </>}
+    {owner&&status==='ready'&&!readOnly&&initialized&&<div className="px-inset py-2"><ReportWrongNumber postId={postId}/></div>}
     {waiting || ["queued", "processing"].includes(status) ? <p role="status" className="px-screen-x text-meta text-muted">{t('updatingNutrition')}</p> : null}
     </Container>
     {desktopModal&&desktopThread}
