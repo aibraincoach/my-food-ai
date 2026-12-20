@@ -15,10 +15,11 @@ export type OwnerAgentCopy={
  ownerAgentsCreateFailed:string;ownerAgentsRevokeFailed:string;
 };
 /** Escape closes Connect and Revoke, except while a request is running.
- * In Created it does what Done does, and never drops an uncopied key silently. */
-export function ownerDialogEscapeKey(state:{which:'creating'|'created'|'revoke';copied:boolean;busy:boolean}|null):'dismiss'|'warn-leaving'|null{
+ * In Created it does what Done does, and never drops an uncopied key silently:
+ * uncopied shows the warning, and a second Escape dismisses the warning. */
+export function ownerDialogEscapeKey(state:{which:'creating'|'created'|'revoke';copied:boolean;busy:boolean;leaving?:boolean}|null):'dismiss'|'warn-leaving'|'dismiss-warning'|null{
  if(!state||state.busy)return null;
- if(state.which==='created')return state.copied?'dismiss':'warn-leaving';
+ if(state.which==='created')return state.copied?'dismiss':state.leaving?'dismiss-warning':'warn-leaving';
  return 'dismiss';
 }
 type Created={id:string;name:string;token:string;mode:'read_only'|'read_write';access_kind:'owner';expires_at:string|null};
@@ -89,8 +90,9 @@ export default function OwnerAgentConnections({connections:initialConnections,as
   if(!dialog)return;
   const onKey=(event:KeyboardEvent)=>{
    if(event.key!=='Escape'||event.defaultPrevented)return;
-   const action=ownerDialogEscapeKey(dialog);
+   const action=ownerDialogEscapeKey({...dialog,leaving});
    if(action==='warn-leaving')setLeaving(true);
+   else if(action==='dismiss-warning')setLeaving(false);
    else if(action==='dismiss'){
     if(dialog.which==='created')finishCreated();
     else if(dialog.which==='revoke')setRevokeTarget(null);
@@ -100,7 +102,7 @@ export default function OwnerAgentConnections({connections:initialConnections,as
   document.addEventListener('keydown',onKey);
   return()=>document.removeEventListener('keydown',onKey);
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[creating,created,copied,revokeTarget,revokePending,pending]);
+ },[creating,created,copied,revokeTarget,revokePending,pending,leaving]);
  return <section aria-labelledby="owner-agent-connections" className="space-y-4 border-t border-hairline pt-6">
   <div className="space-y-1">
    <h2 id="owner-agent-connections" className="text-sheet-title">{copy.ownerAgentsHeading}</h2>

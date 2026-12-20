@@ -28,6 +28,7 @@ test('Escape closes Connect and Revoke, never drops an uncopied key',()=>{
  assert.equal(key({which:'revoke',copied:false,busy:true}),null);
  assert.equal(key({which:'created',copied:true,busy:false}),'dismiss');
  assert.equal(key({which:'created',copied:false,busy:false}),'warn-leaving');
+ assert.equal(key({which:'created',copied:false,busy:false,leaving:true}),'dismiss-warning');
  assert.equal(key({which:'created',copied:false,busy:true}),null);
  assert.equal(key(null),null);
 });
