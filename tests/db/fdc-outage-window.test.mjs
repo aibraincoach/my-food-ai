@@ -206,3 +206,70 @@ test('a recovered meal that reaches ready sends exactly one ready notification',
     assert.equal(sql(`select count(*)from auth.users where id='${owner}'`), '0');
   }
 });
+
+test('recovery also takes a meal whose correct job failed because the outage failed the analysis; the comment is applied after analysis succeeds',()=>{
+ const body=`begin;
+ do $f$ declare u uuid:=gen_random_uuid(); begin
+  insert into auth.users(id) values(u);
+  insert into public.profiles(id,handle) values(u,'grp_'||substr(u::text,1,8));
+ end $f$;
+ do $t$ declare u uuid; rt uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); n int; r int; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  -- RT's banana bread shape: analyze failed from the outage, then the person's
+  -- correction job failed 409 with no finished analysis, comment stays pending.
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility,fail_reason,created_at) values
+   (rt,u,'Banana bread','2026-12-20 08:52:30+00','failed','everyone','Initial meal analysis has not completed. Retry the meal analysis first.','2026-12-20 08:52:30+00');
+  insert into public.jobs(id,post_id,kind,status,attempts,error,created_at,finished_at,payload) values
+   (a,rt,'analyze','error',1,'fdc: search failed with 400.','2026-12-20 08:52:30+00','2026-12-20 08:52:54+00','{"post_ownership":true}'),
+   (c,rt,'correct','error',3,'Initial meal analysis has not completed. Retry the meal analysis first.','2026-12-20 08:53:40+00','2026-12-20 08:53:40+00','{"post_ownership":true}');
+  update public.posts set active_job_id=c where id=rt;
+  insert into public.post_comments(id,post_id,author,body,created_at) values(gen_random_uuid(),rt,'user','Banana loaf','2026-12-20 08:53:40+00');
+  update public.fdc_outage_state set recovered_at=null where id;
+  n:=public.recover_fdc_outage_failed_meals('2026-12-20T08:26:00Z',120);
+  if n<>1 then raise exception 'banana bread not selected: %',n; end if;
+  if (select status from public.posts where id=rt)<>'processing' or (select fail_reason from public.posts where id=rt) is distinct from 'fdc: rate limited' then raise exception 'post not waiting'; end if;
+  if (select active_job_id from public.posts where id=rt)<>a then raise exception 'analyze job not made active'; end if;
+  if (select status from public.jobs where id=a)<>'queued' or (select error from public.jobs where id=a) is distinct from 'fdc: unavailable' then raise exception 'analyze job not requeued'; end if;
+  if (select (payload->>'fdc_recovered')::boolean from public.jobs where id=a) is not true then raise exception 'analyze marker missing'; end if;
+  -- A second tick selects none.
+  if public.recover_fdc_outage_failed_meals('2026-12-20T08:26:00Z',120)<>0 then raise exception 'recovery repeated'; end if;
+  -- The correction runs only after the analysis succeeds, however long that took:
+  -- the existing analysis_initialized_at trigger queues the correct job once.
+  update public.jobs set status='finished',finished_at=clock_timestamp() where id=a;
+  update public.posts set status='ready',analysis_initialized_at=now() where id=rt;
+  if (select count(*) from public.jobs where post_id=rt and kind='correct' and status='queued')<>1 then raise exception 'pending comment not queued by the analysis trigger'; end if;
+ end $t$;
+ do $v$ declare u uuid; w uuid:=gen_random_uuid(); a3 uuid:=gen_random_uuid(); c3 uuid:=gen_random_uuid(); n int; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  -- A comment on a new meal waiting through the outage: its correct job fails
+  -- while analysis is pending; when analysis succeeds the trigger applies it once.
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility,fail_reason,created_at) values
+   (w,u,'Soup','2026-12-20 12:30:00+00','processing','everyone','fdc: rate limited','2026-12-20 12:30:00+00');
+  insert into public.jobs(id,post_id,kind,status,attempts,error,created_at,finished_at,payload) values
+   (a3,w,'analyze','queued',0,'fdc: unavailable','2026-12-20 12:30:00+00',null,'{"post_ownership":true,"fdc_first_at":"2026-12-20T12:30:00Z"}'),
+   (c3,w,'correct','error',3,'Initial meal analysis has not completed. Retry the meal analysis first.','2026-12-20 12:35:00+00','2026-12-20 12:35:01+00','{"post_ownership":true}');
+  update public.posts set active_job_id=a3 where id=w;
+  insert into public.post_comments(post_id,author,body,created_at) values(w,'user','no chili','2026-12-20 12:35:00+00');
+  update public.jobs set status='finished',finished_at=clock_timestamp() where id=a3;
+  update public.posts set status='ready',analysis_initialized_at=now() where id=w;
+  if (select count(*) from public.jobs where post_id=w and kind='correct' and status='queued')<>1 then raise exception 'waiting meal comment not applied after analysis'; end if;
+ end $v$;
+ do $u$ declare u uuid; done uuid:=gen_random_uuid(); a2 uuid:=gen_random_uuid(); c2 uuid:=gen_random_uuid(); begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  -- A real successful correction after the failed analyze keeps the meal excluded.
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility,fail_reason,created_at) values
+   (done,u,'done','2026-12-20 09:00:00+00','failed','everyone','Initial meal analysis has not completed. Retry the meal analysis first.','2026-12-20 09:00:00+00');
+  insert into public.jobs(id,post_id,kind,status,attempts,error,created_at,finished_at,payload) values
+   (a2,done,'analyze','error',1,'fdc: search failed with 400.','2026-12-20 09:00:00+00','2026-12-20 09:00:20+00','{"post_ownership":true}'),
+   (c2,done,'correct','finished',3,null,'2026-12-20 09:05:00+00','2026-12-20 09:05:30+00','{"post_ownership":true,"correction_applied":true,"correction_pending_ids":"[]"}');
+  update public.posts set active_job_id=c2 where id=done;
+  update public.fdc_outage_state set recovered_at=null where id;
+  if public.recover_fdc_outage_failed_meals('2026-12-20T08:26:00Z',120)<>0 then raise exception 'successful correction recovered'; end if;
+ end $u$;
+ select 'RECOVERY2_PASS';rollback;`;
+ const out=sql(body);
+ assert.match(out,/RECOVERY2_PASS/);
+});
