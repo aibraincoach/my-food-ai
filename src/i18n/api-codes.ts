@@ -310,6 +310,8 @@ export const FAILURE_MESSAGE_NAMESPACES = {
   "paste_one_with_v": "capture",
   "choose_files": "capture",
   "several_photos_become_slides_in_one_post": "capture",
+  "photos_full_notice": "capture",
+  "photos_too_many_notice": "capture",
   "capture_content": "capture",
   "leftovers": "capture",
   "on": "capture",

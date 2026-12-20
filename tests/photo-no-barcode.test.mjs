@@ -11,11 +11,11 @@ function fixture(mode='photo',answer='9591234567892'){
  assert.ok(start>0&&end>start,'execute the actual photo queue');
  const code=ts.transpileModule(source.slice(start,end)+'\nexport {addFiles};',{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
  const file=new File(['synthetic EAN 9591234567892'],'ean-photo.jpg',{type:'image/jpeg'}),shotsRef={current:[]},pendingFilesRef={current:[]},operationRef={current:null},scanBusy={current:false};
- const seen={decoded:0,lookups:0,removed:0,composer:false,staged:null,errors:[],deadline:null,states:[]};const barcodeStateRef={current:'idle'},exports={};
+ const seen={decoded:0,lookups:0,removed:0,composer:false,staged:null,errors:[],deadline:null,states:[],tooMany:null};const barcodeStateRef={current:'idle'},exports={};
  const environment={exports,File,Array,Promise,decoderFailedRef:{current:false},loadBarcodeDecoder:async()=>{},t:key=>JSON.parse(readFileSync(new URL('../messages/en.json',import.meta.url))).capture[key],URL:{createObjectURL:()=> 'blob:ean-photo'},
   postingRef:{current:false},selectedPhotoRef:{current:false},pendingFilesRef,shotsRef,scanBusy,mountedRef:{current:true},operationRef,packOperationRef:{current:null},
   lookupRef:{current:0},packPhotoRef:{current:null},setProduct(){},setPackPhoto(){},setLabelState(){},setLabelReading(){},setLabelForCode(){},barcodeStateRef,setBarcodeState:value=>{barcodeStateRef.current=value;seen.states.push(value);},window:{dispatchEvent(){}},Event,mode,MAX_SHOTS:6,forPost:null,labelForCode:null,caption:'Keep this photo',when:null,locationEnabled:false,location:null,notEaten:[],saveAsMeal:false,audience:null,effectiveAudience:null,showOnMapActive:false,
-  setPendingCount(){},setCameraBusy(){},setOperationId(){},setShots(){},setPhotoIndex(){},setComposer:value=>{seen.composer=value;},setError:message=>{if(message)seen.errors.push(message);},
+  setPendingCount(){},setCameraBusy(){},setOperationId(){},setShots(){},setPhotoIndex(){},setTooMany:value=>{seen.tooMany=value;},setComposer:value=>{seen.composer=value;},setError:message=>{if(message)seen.errors.push(message);},
   uploadManager:{stage(files){seen.staged=files;return 'operation';}},
   decodeBarcodeFile:async file=>{seen.decoded++;if(typeof answer==='function')return answer(file);if(answer==='reject')throw Error('decoder failed');return answer==='pending'?new Promise(()=>{}):answer;},findBarcode:async()=>{seen.lookups++;environment.setBarcodeState('looking');},removeShot(index){seen.removed++;shotsRef.current.splice(index,1);},
   requestAnimationFrame:callback=>{callback();return 1;},setTimeout:callback=>{seen.deadline=callback;return 1;},clearTimeout(){},
@@ -73,6 +73,10 @@ test('blank plus delayed EAN finds the product without first showing unread',asy
 });
 test('two blank files show unread once when the pick is complete',async()=>{
  const f=fixture('barcode',null);await f.add([f.file,new File(['blank'],'blank.jpg')]);await flush();assert.deepEqual(f.seen.states,['decoderLoading','decoderLoading','unread']);assert.equal(f.shotsRef.current.length,2);
+});
+test('choosing more files than fit records fit and chosen',async()=>{
+ const f=fixture();await f.add(Array.from({length:8},(_,i)=>new File(['photo '+i],'photo-'+i+'.jpg',{type:'image/jpeg'})));await flush();
+ assert.equal(f.seen.tooMany.fit,6);assert.equal(f.seen.tooMany.chosen,8);assert.equal(f.shotsRef.current.length,6);
 });
 test('Back after a timed-out pick cannot be reopened by a late decode',async()=>{
  let finish;const delayed=new Promise(r=>finish=r),f=fixture('barcode',file=>file.name==='late-code.jpg'?delayed:null);

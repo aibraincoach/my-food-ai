@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CaptureFailureError} from '../src/lib/posts/capture-failure.ts';
+import {CaptureFailureError,isPostBlockingUploadFailure} from '../src/lib/posts/capture-failure.ts';
 import {PostUploadDraft} from '../src/lib/posts/create.ts';
 import {publishUpload,mirrorDraftPhotos,validUploadShots} from '../src/lib/posts/upload-draft.ts';
 const id='11111111-1111-4111-8111-111111111111';
@@ -115,11 +115,11 @@ test('retaining an encoded original preserves the prepared operation and acknowl
 import{readFileSync}from'node:fs';
 import vm from'node:vm';
 import ts from'typescript';
-function capturePost({audience,defaultAudience,photos=true}){
+function capturePost({audience,defaultAudience,photos=true,upload=null}){
  const sourceFile=new URL('../src/components/CaptureSheet.tsx',import.meta.url),source=readFileSync(sourceFile,'utf8'),ast=ts.createSourceFile(sourceFile.pathname,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let post;
  const visit=node=>{if(ts.isVariableDeclaration(node)&&node.name.getText(ast)==='post'&&node.initializer&&ts.isArrowFunction(node.initializer))post=node.initializer.getText(ast);ts.forEachChild(node,visit);};visit(ast);assert.ok(post);
  const calls={stage:[],post:[],errors:[],close:0,refresh:0},exports={};
- vm.runInNewContext(ts.transpileModule('exports.post=('+post+');',{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,{exports,audience,defaultAudience,effectiveAudience:audience??defaultAudience,voice:{activeRef:{current:false}},postingRef:{current:false},cameraBusy:false,pendingFilesRef:{current:[]},caption:'Fixture meal',shotsRef:{current:photos?[{file}]:[]},locationEnabled:false,location:null,when:null,notEaten:[],saveAsMeal:false,showOnMapActive:false,operationRef:{current:'same-operation'},setPosting(){},setOperationId(){},setError:e=>calls.errors.push(e),tsocial:k=>k,uploadManager:{stage:(files,fields,id)=>{calls.stage.push({files,fields,id});return id;},post:async id=>{calls.post.push(id);return true;}},onClose:()=>calls.close++,router:{refresh:()=>calls.refresh++}});
+ vm.runInNewContext(ts.transpileModule('exports.post=('+post+');',{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,{exports,audience,defaultAudience,effectiveAudience:audience??defaultAudience,voice:{activeRef:{current:false}},postingRef:{current:false},cameraBusy:false,pendingFilesRef:{current:[]},caption:'Fixture meal',shotsRef:{current:photos?[{file}]:[]},locationEnabled:false,location:null,when:null,notEaten:[],saveAsMeal:false,showOnMapActive:false,operationRef:{current:'same-operation'},upload,isPostBlockingUploadFailure,setPosting(){},setOperationId(){},setError:e=>calls.errors.push(e),tsocial:k=>k,uploadManager:{stage:(files,fields,id)=>{calls.stage.push({files,fields,id});return id;},post:async id=>{calls.post.push(id);return true;}},onClose:()=>calls.close++,router:{refresh:()=>calls.refresh++}});
  return{post:exports.post,calls};
 }
 for(const [audience,defaultAudience,allowed]of[['only_me',null,true],[null,'followers',true],[null,null,true]])test('real capture post carries explicit or authoritative-default audience '+JSON.stringify({audience,defaultAudience}),async()=>{
@@ -128,6 +128,8 @@ for(const [audience,defaultAudience,allowed]of[['only_me',null,true],[null,'foll
 });
 
 test('text post with a failed default read sends null to authoritative server publication',async()=>{const h=capturePost({audience:null,defaultAudience:null,photos:false});await h.post();assert.equal(h.calls.post.length,1);assert.equal(h.calls.stage[0].files.length,0);assert.equal(h.calls.stage[0].fields.options.audience,null);});
+test('a failed storage upload keeps Post off: nothing is staged or posted',async()=>{const h=capturePost({audience:'only_me',defaultAudience:null,upload:{state:'failed',failureKind:'storage',failure:{code:'photoExportFailed'}}});await h.post();assert.deepEqual(h.calls.stage,[]);assert.deepEqual(h.calls.post,[]);assert.equal(h.calls.close,0);assert.deepEqual(h.calls.errors,[]);});
+test('a dropped connection leaves Post on: the post retries in the background',async()=>{const h=capturePost({audience:'only_me',defaultAudience:null,upload:{state:'failed',failureKind:'connection'}});await h.post();assert.equal(h.calls.stage.length,1);assert.equal(h.calls.post.length,1);assert.equal(h.calls.close,1);assert.equal(h.calls.refresh,1);});
 
 // #1486: a published meal's photos are in R2 before it becomes visible.
 const owner='00000000-0000-4000-8000-0000000000aa';
