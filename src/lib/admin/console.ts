@@ -40,7 +40,7 @@ export async function readOwnerAgentConnections(ownerId:string,signal?:AbortSign
 }
 
 /** #1468: count of wrong-number reports not yet opened (owner/admin only). */
-export async function readUnopenedReportCount(signal?:AbortSignal){try{const{user}=await requireOwner(signal);const{data,error}=await createAdminClient(signal).rpc('admin_unopened_meal_report_count',{p_actor:user.id});if(error)return 0;const n=Number(data);return Number.isSafeInteger(n)&&n>0?n:0;}catch{return 0;}}
+export async function readUnopenedReportCount(signal?:AbortSignal){try{const{user}=await requireOwner(signal);const{data,error}=await createAdminClient(signal).rpc('admin_unopened_meal_report_count',{p_actor:user.id});if(error){console.error('Unopened report count could not be read.',error);return 0;}const n=Number(data);return Number.isSafeInteger(n)&&n>0?n:0;}catch(error){console.error('Unopened report count could not be read.',error);return 0;}}
 /** #1468: mark one report opened; returns false if it cannot be marked. */
 export async function markReportOpened(reportId:string,signal:AbortSignal){const{user}=await requireOwner(signal);if(!adminUuid(reportId))notFound();const{data,error}=await createAdminClient(signal).rpc('admin_mark_meal_report_opened',{p_actor:user.id,p_report_id:reportId});if(error)notFound();return data===true;}
 /** #1468: one report with its reported snapshot for the open view (audited). */

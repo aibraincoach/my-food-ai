@@ -25,33 +25,43 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
   const [note, setNote] = useState('');
   const requestId = useRef('');
   const busy = useRef(false);
+  const loadToken = useRef(0);
 
   const openSheet = async () => {
     if (busy.current) return;
     busy.current = true;
+    const token = ++loadToken.current;
     setOpen(true); setPhase('loading'); const initial = initialReportChoice(); setFood(initial.food); setReason(initial.reason); setNote(initial.note);
     requestId.current = crypto.randomUUID();
     try {
       const response = await fetch(`/api/posts/${postId}/reports`, {cache: 'no-store'});
+      if (token !== loadToken.current) return;
       if (response.status === 404) { setPhase('gone'); return; }
       if (!response.ok) { setPhase('loadFailed'); return; }
       const data = await response.json().catch(() => null);
+      if (token !== loadToken.current) return;
       if (!data || typeof data.revision?.modelCommentId !== 'string' || typeof data.revision?.fingerprint !== 'string' || !Array.isArray(data.items)) { setPhase('loadFailed'); return; }
       setRevision({modelCommentId: data.revision.modelCommentId, fingerprint: data.revision.fingerprint});
       setItems(data.items.filter((item: unknown): item is ReportItem => Boolean(item) && typeof (item as ReportItem).id === 'string' && typeof (item as ReportItem).name === 'string'));
       setPhase('form');
-    } catch { setPhase('loadFailed'); } finally { busy.current = false; }
+    } catch { if (token === loadToken.current) setPhase('loadFailed'); } finally { if (token === loadToken.current) busy.current = false; }
   };
 
   useEffect(() => {
     const flag = autoOpen || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('report') === '1');
     if (!flag) return;
-    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('report') === '1') {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('report');
-      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
-    }
-    const timer = setTimeout(() => { void openSheet(); }, 0);
+    const timer = setTimeout(() => {
+      // Strip ?report=1 only when this instance actually opens, so StrictMode's
+      // second effect run and a second mounted overlay still see the flag.
+      if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('report') === '1') {
+        if (!autoOpen) {
+          const url = new URL(window.location.href);
+          url.searchParams.delete('report');
+          window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+        }
+      } else if (!autoOpen) return;
+      void openSheet();
+    }, 0);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoOpen, postId]);
@@ -69,7 +79,7 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
     } catch { setPhase('failed'); } finally { busy.current = false; }
   };
 
-  const close = () => { if (phase === 'sending') return; busy.current = false; setOpen(false); };
+  const close = () => { if (phase === 'sending') return; loadToken.current++; busy.current = false; setOpen(false); };
   const chars = Array.from(note).length;
   const counter = `${chars}/280`;
   const checkMark = '\u2713';

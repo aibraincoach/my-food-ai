@@ -49,4 +49,5 @@ test('a failed initial load shows a retry instead of a dead Send button, and ?re
  assert.doesNotMatch(sheet,/maxLength=\{280\}/,'character clamp is enforced in onChange');
  assert.match(sheet,/url\.searchParams\.delete\('report'\)/);
  assert.match(sheet,/window\.history\.replaceState/);
+ assert.match(sheet,/if \(token !== loadToken\.current\) return;/, 'stale load responses are ignored');
 });
