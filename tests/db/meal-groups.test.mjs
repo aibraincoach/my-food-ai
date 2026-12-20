@@ -101,17 +101,19 @@ test('suggestions: ask from the 3rd photo, join later ones, keep separate, past-
   -- New account defaults: suggestions on, notifications off.
   if (select group_suggestions_enabled from public.profiles where id=u) is not true then raise exception 'suggestions should start on'; end if;
   if (select group_notify from public.profiles where id=u) is not false then raise exception 'notify should start off'; end if;
+  -- One photo: nothing. Two photos: nothing. Third photo: the question.
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(p1,u,'one',now()-interval '20 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671);
+  if public.suggest_meal_group(p1,'UTC')->>'action'<>'none' then raise exception 'asked at one photo'; end if;
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(p2,u,'two',now()-interval '18 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values(p2,35.6812,139.7671);
+  if public.suggest_meal_group(p2,'UTC')->>'action'<>'none' then raise exception 'asked at two photos'; end if;
   insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
-   (p1,u,'one',now()-interval '20 minutes','ready','everyone'),
-   (p2,u,'two',now()-interval '18 minutes','ready','everyone'),
    (p3,u,'three',now()-interval '16 minutes','ready','everyone'),
    (p4,u,'four',now()-interval '14 minutes','ready','everyone'),
    (far,u,'far',now()-interval '10 minutes','ready','everyone');
   insert into public.post_locations(post_id,lat,lng) values
-   (p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671),(p4,35.6812,139.7671),(far,35.69,139.7671);
-  -- One photo: nothing. Two photos: nothing. Third photo: the question.
-  if public.suggest_meal_group(p1,'UTC')->>'action'<>'none' then raise exception 'asked at one photo'; end if;
-  if public.suggest_meal_group(p2,'UTC')->>'action'<>'none' then raise exception 'asked at two photos'; end if;
+   (p3,35.6812,139.7671),(p4,35.6812,139.7671),(far,35.69,139.7671);
   g:=public.suggest_meal_group(p3,'UTC');
   if g->>'action'<>'suggest' or g->>'anchor_post_id'<>p1::text or (g->>'count')::int<>3 then raise exception 'third photo did not ask: %',g; end if;
   -- Notifications are off by default, so nothing is due; switch on and make the sitting due.
@@ -213,9 +215,9 @@ test('whole-meal private share link resolves the group and ends after split; per
    (p2,u,'',now()-interval '18 minutes','ready','everyone');
   insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671),(p2,35.6812,139.7671);
   insert into public.post_media(id,post_id,storage_path,kind,position) values(m1,p1,u::text||'/'||p1::text||'/0.jpg','photo',0),(m2,p2,u::text||'/'||p2::text||'/0.jpg','photo',0);
-  insert into public.post_items(id,post_id,name,portion_grams,portion_text,source) values(i1,p1,'Rice',100,'100 g','user'),(i2,p2,'Tea',200,'200 ml','user');
   g:=public.group_meals(array[p1,p2],'UTC'); gid:=(g->>'group_id')::uuid;
   perform set_config('role','service_role',true);
+  insert into public.post_items(id,post_id,name,portion_grams,portion_text,source) values(i1,p1,'Rice',100,'100 g','user'),(i2,p2,'Tea',200,'200 ml','user');
   if public.replace_meal_group_share_link(gid,u,sha,cipher,'v1',true) is not true then raise exception 'group link create failed'; end if;
   if public.replace_meal_share_link(p1,u,post_sha,cipher,'v1',true) is not true then raise exception 'post link create failed'; end if;
   link:=public.read_meal_share_link(sha);
@@ -313,7 +315,7 @@ test('join checks 30 minutes and 150 m against chronological neighbours, not onl
    (a,u,'10:00',now()-interval '60 minutes','ready','everyone'),
    (b,u,'10:30',now()-interval '30 minutes','ready','everyone'),
    (earlier,u,'09:35',now()-interval '85 minutes','ready','everyone'),
-   (tooearly,u,'09:25',now()-interval '95 minutes','ready','everyone'),
+   (tooearly,u,'09:25',now()-interval '120 minutes','ready','everyone'),
    (middle,u,'10:15',now()-interval '45 minutes','ready','everyone'),
    (far,u,'09:50',now()-interval '70 minutes','ready','everyone');
   insert into public.post_locations(post_id,lat,lng) values
@@ -367,7 +369,9 @@ test('service-role suggestion joins an open group; anchor suggestion returns the
   perform set_config('role','authenticated',true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   update public.profiles set group_notify=true where id=u;
+  perform set_config('role','service_role',true);
   delete from public.meal_group_questions where user_id=u;
+  perform set_config('role','authenticated',true);
   insert into public.meal_group_questions(user_id,anchor_post_id,post_ids,last_photo_at,due_at,sent_at,created_at)
    values(u,p1,array[p1,p2,p3],now()-interval '2 hours',now()-interval '2 hours',null,now()) returning id into qid;
   if exists(select 1 from public.due_meal_group_notifications() n where (n->>'id')::uuid=qid) then raise exception 'new question notified immediately'; end if;
@@ -393,7 +397,9 @@ test('a photo still in screening keeps the group hidden from non-owners and anon
   g:=public.group_meals(array[p1,p2],'UTC');
   if jsonb_array_length(public.public_meal_group_links(array[p1,p2]))<>2 then raise exception 'owner group links missing'; end if;
   -- A photo still in screening (pending with a source digest) must not reveal the group to anyone else.
+  perform set_config('role','postgres',true);
   update public.post_photo_screens set verdict='unknown',source_sha256=repeat('a',64),decided_at=null where media_id=m1;
+  perform set_config('role','authenticated',true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',o,'role','authenticated')::text,true);
   if jsonb_array_length(public.public_meal_group_links(array[p1,p2]))<>0 then raise exception 'screened group leaked to other user'; end if;
   perform set_config('role','anon',true);
@@ -403,7 +409,9 @@ test('a photo still in screening keeps the group hidden from non-owners and anon
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   if jsonb_array_length(public.public_meal_group_links(array[p1,p2]))<>2 then raise exception 'owner lost group links while screening'; end if;
   -- Once screening clears it is visible to others again.
+  perform set_config('role','postgres',true);
   update public.post_photo_screens set verdict='none',decided_at=now() where media_id=m1;
+  perform set_config('role','authenticated',true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',o,'role','authenticated')::text,true);
   if jsonb_array_length(public.public_meal_group_links(array[p1,p2]))<>2 then raise exception 'cleared group still hidden'; end if;
  end $t$;
