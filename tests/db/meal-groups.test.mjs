@@ -202,3 +202,36 @@ test('owner agent group links are service-only and list every member in order',(
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/MEAL_GROUPS_OWNER_LINKS_PASS/);
 });
+test('whole-meal private share link resolves the group and ends after split; per-post link stays single',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); m1 uuid:=gen_random_uuid(); m2 uuid:=gen_random_uuid(); i1 uuid:=gen_random_uuid(); i2 uuid:=gen_random_uuid(); g jsonb; gid uuid; sha text:=repeat('a',64); post_sha text:=repeat('b',64); cipher text:=repeat('A',16)||'.'||repeat('B',51); link jsonb; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('role','authenticated',true);
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'first',now()-interval '20 minutes','ready','everyone'),
+   (p2,u,'',now()-interval '18 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671),(p2,35.6812,139.7671);
+  insert into public.post_media(id,post_id,storage_path,kind,position) values(m1,p1,u::text||'/'||p1::text||'/m1.jpg','photo',0),(m2,p2,u::text||'/'||p2::text||'/m2.jpg','photo',0);
+  insert into public.post_items(id,post_id,name,portion_grams,portion_text,source) values(i1,p1,'Rice',100,'100 g','user'),(i2,p2,'Tea',200,'200 ml','user');
+  g:=public.group_meals(array[p1,p2],'UTC'); gid:=(g->>'group_id')::uuid;
+  perform set_config('role','service_role',true);
+  if public.replace_meal_group_share_link(gid,u,sha,cipher,'v1',true) is not true then raise exception 'group link create failed'; end if;
+  if public.replace_meal_share_link(p1,u,post_sha,cipher,'v1',true) is not true then raise exception 'post link create failed'; end if;
+  link:=public.read_meal_share_link(sha);
+  if link is null or jsonb_array_length(link->'photos')<>2 then raise exception 'group link photos wrong: %',link; end if;
+  if jsonb_array_length(link->'items')<>2 then raise exception 'group link items wrong: %',link; end if;
+  if link->>'caption'<>'first' then raise exception 'group caption wrong: %',link->>'caption'; end if;
+  if link->>'id'<>p1::text then raise exception 'group link anchor wrong'; end if;
+  if link->'photos'->0->>'post_id'<>p1::text or link->'photos'->1->>'post_id'<>p2::text then raise exception 'group photo post ids wrong: %',link->'photos'; end if;
+  if public.read_meal_share_link(post_sha)->>'id'<>p1::text or jsonb_array_length(public.read_meal_share_link(post_sha)->'photos')<>1 then raise exception 'per-post link changed'; end if;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform public.split_meal_group(gid);
+  perform set_config('role','service_role',true);
+  if public.read_meal_share_link(sha) is not null then raise exception 'group link survived split'; end if;
+  if public.read_meal_share_link(post_sha) is null then raise exception 'post link ended on split'; end if;
+ end $t$;
+ select 'GROUP_SHARE_LINK_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/GROUP_SHARE_LINK_PASS/);
+});
