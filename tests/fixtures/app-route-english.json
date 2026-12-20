@@ -1153,7 +1153,7 @@
       "file": "src/app/api/posts/[id]/eaten-at/route.ts",
       "site": 4,
       "english": [
-        "Choose a time that is not in the future."
+        "The time could not be saved."
       ]
     },
     {

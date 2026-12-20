@@ -359,6 +359,11 @@ export async function getFeed(
   const repRows: PostRow[] = [];
   const links = new Map<string, MealGroupLink>();
   const rawRows = new Map<string, PostRow>();
+  const emittedGroups = new Set<string>();
+  // Visible members of a group whose first photo has not appeared in a scanned
+  // batch; kept so a group whose representative is filtered (e.g. needs_input)
+  // still shows once with its visible photos instead of disappearing.
+  const pendingGroups = new Map<string, {row: PostRow; link: MealGroupLink; position: number}>();
   let rawCursor = cursor;
   let passes = 0;
   let exhausted = false;
@@ -372,9 +377,38 @@ export async function getFeed(
     for (const row of batch) rawRows.set(row.id, row);
     const batchLinks = await readMealGroupLinks(supabase, batch.map(row => row.id));
     for (const [postId, link] of batchLinks) links.set(postId, link);
-    for (const row of batch) if (isGroupRepresentative(row.id, links)) repRows.push(row);
+    for (const row of batch) {
+      const link = links.get(row.id);
+      if (!link) { repRows.push(row); continue; }
+      if (isGroupRepresentative(row.id, links)) {
+        if (!emittedGroups.has(link.groupId)) { emittedGroups.add(link.groupId); repRows.push(row); }
+        continue;
+      }
+      const position = link.postIds.indexOf(row.id);
+      const seen = pendingGroups.get(link.groupId);
+      if (!seen || position < seen.position) pendingGroups.set(link.groupId, {row, link, position});
+    }
     if (batch.length < limit + 1) { exhausted = true; break; }
     rawCursor = parseFeedCursor(encodeFeedCursor(batch.at(-1)!));
+  }
+  const candidates = [...pendingGroups.entries()].filter(([groupId]) => !emittedGroups.has(groupId));
+  if (candidates.length) {
+    // A representative that is still visible will be read in this or a later batch;
+    // only a representative filtered out of the feed is replaced by a visible member.
+    const repIds = [...new Set(candidates.map(([, entry]) => entry.link.postIds[0]!))].filter(id => !rawRows.has(id));
+    const visibleReps = new Set<string>();
+    if (repIds.length) {
+      const { data, error } = await supabase.from("posts").select("id").in("id", repIds).eq("user_id", userId)
+        .is("deleted_at", null).neq("status", "needs_input").or(VISIBLE_MEAL_FILTER).abortSignal(abortSignals.timeout(8000));
+      if (error) throw new Error(error.message);
+      for (const row of (data ?? []) as {id:string}[]) visibleReps.add(row.id);
+    }
+    for (const [groupId, entry] of candidates) {
+      if (visibleReps.has(entry.link.postIds[0]!)) continue;
+      emittedGroups.add(groupId);
+      repRows.push(entry.row);
+    }
+    repRows.sort((a, b) => Date.parse(b.eaten_at) - Date.parse(a.eaten_at) || b.id.localeCompare(a.id));
   }
   const page = repRows.slice(0, limit);
   const memberIds = [...new Set(page.flatMap(row => links.get(row.id)?.postIds ?? []))].filter(id => !rawRows.has(id));

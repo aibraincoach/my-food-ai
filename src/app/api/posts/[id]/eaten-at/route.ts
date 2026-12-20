@@ -20,7 +20,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const { data, error } = await supabase.rpc("shift_meal_eaten_at", { p_post_id: id, p_eaten_at: eatenAt, p_time_zone: zone });
   if (error) {
     if (error.code === "42501") return NextResponse.json({ message_code: "route_6798c08ac231" }, { status: 404 });
-    if (error.code === "22023") return NextResponse.json({ message_code: "route_d983523f85b4" }, { status: 400 });
+    // validEatenAt already rejects future and too-old times; 22023 here is the
+    // group refusal (a shifted photo out of range or spanning two local days).
+    if (error.code === "22023") return NextResponse.json({ message_code: "route_6f4458352e2c" }, { status: 400 });
     return NextResponse.json({ message_code: "route_6f4458352e2c" }, { status: 500 });
   }
   if (!data || typeof data !== "object") return NextResponse.json({ message_code: "route_6798c08ac231" }, { status: 404 });
