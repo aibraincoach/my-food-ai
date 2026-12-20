@@ -10,6 +10,7 @@ test('request nonce stays out of the public audit DTO despite expanded SQL row s
 test('admin screening data is a closed typed hold projection without source digests',()=>{
  const value={...post(),screening:{held:true,photos:[{media_id:media,generation:postId,verdict:'violence',released:false,missing_digest:true,source_sha256:'PRIVATE_DIGEST'}]}};
  const result=projectAdminPost(value);assert.equal(result.screening.held,true);assert.equal(result.screening.photos[0].verdict,'violence');assert.doesNotMatch(JSON.stringify(result),/PRIVATE/);
+ assert.throws(()=>projectAdminPost({...post(),screening:undefined}));
  assert.throws(()=>projectAdminPost({...value,screening:{held:'yes',photos:[]}}));
  assert.throws(()=>projectAdminPost({...value,screening:{held:true,photos:[{...value.screening.photos[0],verdict:'untrusted'}]}}));
 });
