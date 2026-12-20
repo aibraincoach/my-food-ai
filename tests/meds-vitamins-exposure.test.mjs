@@ -75,7 +75,8 @@ test('only the meds storage and day readers reference the owner-only table', () 
     }
   };
   walk(path.join(root, 'src'));
-  assert.deepEqual(hits.sort(), ['src/lib/meds/store.ts']);
+  assert.deepEqual(hits.sort(), ['src/lib/agents/owner-tables.ts', 'src/lib/meds/store.ts']);
+ assert.match(fs.readFileSync(path.join(root, 'src/lib/agents/owner-tables.ts'), 'utf8'), /REFUSED_TABLES[^;]*meds_vitamins/);
   for (const surface of ['src/lib/posts/feed.ts', 'src/lib/social/read.ts', 'src/lib/social/public-read.ts', 'src/lib/social/discover.ts', 'src/lib/sharing/link-read.ts', 'src/lib/social/meal-statistics.ts', 'src/lib/agents/ops.ts', 'src/lib/posts/grid.ts']) {
     const source = fs.readFileSync(path.join(root, surface), 'utf8');
     assert.doesNotMatch(source, /meds_vitamins/, surface);

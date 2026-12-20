@@ -19,14 +19,14 @@ export default function NewAgentForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [kind,setKind]=useState<'read_write'|'read_only'|'link'>('read_write');
-  const [created, setCreated] = useState<{token:string;name:string;mode:AgentMode;access_kind:AgentAccessKind;expires_at:string|null}|null>(null);
+  const [created, setCreated] = useState<{token:string;name:string;mode:AgentMode;access_kind:'token'|'link';expires_at:string|null}|null>(null);
   const discardCreated = useCallback(() => setCreated(null), []);
   if (created) return <TokenShown {...created} onLeave={discardCreated} />;
   return <main className="mx-auto flex min-h-dvh w-full max-w-phone flex-col bg-surface text-text desktop:my-8 desktop:min-h-[640px] desktop:max-w-[480px] desktop:rounded-[24px] desktop:border desktop:border-line desktop:shadow-lg">
     <TopBar title={<h1>{t('connect')}</h1>} left={<Link href="/profile/agents" className="flex h-tap items-center text-[15px]"><Icon name="back" size={22}/>{t('profile')}</Link>} right={<span className="w-[70px]"/>} />
     <form ref={form} className="flex flex-1 flex-col" onSubmit={async event => {
       event.preventDefault(); if (pending || !name.trim()) return; setPending(true); setError('');
-      try { const result = await createTokenAction(name,kind==='read_write'?'read_write':'read_only',kind==='link'?'link':'token'); if ('message_code' in result) setError(apiError(result,"route_e9844fc0e758")); else setCreated(result); }
+      try { const result = await createTokenAction(name,kind==='read_write'?'read_write':'read_only',kind==='link'?'link':'token'); if ('message_code' in result) setError(apiError(result,"route_e9844fc0e758")); else setCreated({...result,access_kind:result.access_kind==='link'?'link':'token'}); }
       catch { setError(t('createFailed')); } finally { setPending(false); }
     }}>
       <div className="flex flex-col gap-[22px] px-screen-x pt-5">
