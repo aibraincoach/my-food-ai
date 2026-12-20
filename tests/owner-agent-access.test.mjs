@@ -8,6 +8,7 @@ import en from '../messages/en.json' with {type:'json'};
 import ja from '../messages/ja.json' with {type:'json'};
 import {ownerConnectionAddress,projectOwnerAgentConnection,projectOwnerAgentConnections,ownerLastUsedText} from '../src/lib/agents/owner-connection.ts';
 import {legalDocuments} from '../src/lib/legal/content.ts';
+import {sectionCopyForLocale} from '../src/lib/admin/console-copy.ts';
 const require=createRequire(import.meta.url),React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
 const id='00000000-0000-4000-8000-000000000001',at='2026-12-09T08:00:00Z';
 const key='mfa_own_'+'A'.repeat(32);
@@ -83,7 +84,7 @@ test('owner revoke action is scoped to the signed-in owner and owner-kind tokens
  assert.equal((await invalid.exports.revokeOwnerAgentAction('not-an-id')).message_code,'route_4441b4b45947');
  assert.equal(invalid.calls.some(call=>call[0]==='db'),false);
 });
-function loadAccessPage({role='owner',connections=[]}={}){
+function loadAccessPage({role='owner',connections=[],locale='en'}={}){
  const cache=new Map(),calls=[];
  const copy=en.adminConsole;
  function load(file){
@@ -95,11 +96,11 @@ function loadAccessPage({role='owner',connections=[]}={}){
    if(name==='server-only')return{};
    if(name==='@/lib/brand')return{APP_NAME:'No Excuses Food App',SITE_URL:'https://example.test'};
    if(name==='@/i18n/format')return{formatDate:(locale,value,zone,options)=>new Intl.DateTimeFormat(locale,{...options,timeZone:zone}).format(value)};
-   if(name==='@/lib/admin/console-copy')return{consoleCopy:copy};
+   if(name==='@/lib/admin/console-copy')return{consoleCopy:copy,sectionCopyForLocale};
    if(name==='next/link')return{default:({children,...props})=>React.createElement('a',props,children)};
    if(name==='next/server')return{connection:async()=>{}};
    if(name==='next/navigation')return{notFound:()=>{throw Error('404');},redirect:()=>{throw Error('REDIRECT');},useRouter:()=>({refresh(){}})};
-   if(name==='next-intl/server')return{getTimeZone:async()=>'UTC',getLocale:async()=>'en'};
+   if(name==='next-intl/server')return{getTimeZone:async()=>'UTC',getLocale:async()=>locale};
    if(name==='@/lib/admin/owner')return{requireOwner:async()=>({user:{id:'owner-id',email:'owner@example.test'},role})};
    if(name==='@/lib/admin/page-open')return{requireAdminPageOpen:async()=>'11111111-1111-4111-8111-111111111111'};
    if(name==='@/lib/cancellation')return{abortSignals:{scope:()=>{const c=new AbortController();return{signal:c.signal,abort(){},dispose(){}};}}};
@@ -146,6 +147,15 @@ test('the warning repeats in the section, create dialog and made-once screen',()
 test('empty owner list shows the drawn empty state and connect action',async()=>{
  const {html}=await renderAccess({role:'owner',connections:[]});
  for(const text of['No agent connections','Connect an agent to let it read the whole app.','Connect an agent'])assert.ok(html.includes(text),text);
+});
+test('Japanese section speaks Japanese while the console frame stays English',async()=>{
+ const {html}=await renderAccess({role:'owner',connections:[],locale:'ja'});
+ const text=decode(html);
+ assert.ok(text.includes('Admin access'));
+ for(const key of['ownerAgentsHeading','ownerAgentsIntro','ownerAgentsWarning','ownerAgentsEmptyTitle','ownerAgentsEmptyBody','ownerAgentsConnect'])assert.ok(text.includes(ja.adminConsole[key]),key);
+ assert.equal(text.includes('Agent connections'),false);
+ const section=sectionCopyForLocale('ja');
+ for(const key of['ownerAgentsConnect','ownerAgentsConnectAnother','ownerAgentsCreatedTitle','ownerAgentsCopyNow','ownerAgentsCopyAddress','ownerAgentsCopied','ownerAgentsShownOnce','ownerAgentsStep1','ownerAgentsStep2','ownerAgentsDone','ownerAgentsLeaveBeforeCopy','ownerAgentsRevokeTitle','ownerAgentsRevokeExplanation','ownerAgentsRevokeConnection','ownerAgentsConnectionRevoked'])assert.equal(section[key],ja.adminConsole[key],key);
 });
 function loadGuideRoute({user={id:'owner-id'},role='owner',authError=null,profileError=null}={}){
  const calls=[],exports={};
