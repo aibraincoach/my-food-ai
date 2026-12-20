@@ -83,3 +83,25 @@ test('social and profile pages return the last raw row cursor when the 20-pass c
   assert.equal(cursor.eaten_at,rows[20*21-1].eaten_at,name+' cursor keeps the raw timestamp');
  }
 });
+
+test('a group whose first photo is filtered out shows once at its earliest readable member',async()=>{
+ const cards=[card(P3,'Later','u3'),card(P2,'Hot pot','u2')];
+ const links=[{group_id:'g1',post_id:P1,position:0},{group_id:'g1',post_id:P2,position:1},{group_id:'g1',post_id:P3,position:2}];
+ const db={rpc:async(name,args)=>{
+  if(name==='public_meal_group_links')return{data:links,error:null};
+  if(name==='read_social_cards'){
+   if(args.p_post_id===P1)return{data:[],error:null};
+   if(args.p_post_id===P2)return{data:[card(P2,'Hot pot','u2')],error:null};
+   if(args.p_post_id===P3)return{data:[card(P3,'Later','u3')],error:null};
+  }
+  throw Error('unexpected '+name);
+ }};
+ // Batch 1 holds only the newest member P3: P2 is the earliest readable member, so P3 must not show the group yet.
+ const first=await groupSocialCards(db,[cards[0]]);
+ assert.deepEqual(first.map(c=>c.id),[]);
+ // Batch 2 holds P2: the group shows once, carrying both readable photos.
+ const second=await groupSocialCards(db,[cards[1]]);
+ assert.deepEqual(second.map(c=>c.id),[P2]);
+ assert.deepEqual(second[0].photos.map(p=>p.url),['u2','u3']);
+ assert.deepEqual(second[0].group,{id:'g1',postIds:[P1,P2,P3]});
+});

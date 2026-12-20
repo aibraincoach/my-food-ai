@@ -21,8 +21,10 @@ export function groupQuestionPayload(notice:Pick<DueGroupNotification,'anchorPos
 export async function sendGroupQuestionPush(admin:SupabaseClient,notice:DueGroupNotification):Promise<void>{
  const publicKey=process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,privateKey=process.env.VAPID_PRIVATE_KEY,subject=process.env.VAPID_SUBJECT;
  if(!publicKey||!privateKey||!subject)return;
- const{data:profile}=await admin.from('profiles').select('author_locale').eq('id',notice.userId).maybeSingle();
- const locale:Locale=(profile as {author_locale?:string}|null)?.author_locale==='ja'?'ja':'en';
+ // Author locale lives on the post (profiles has no author_locale column).
+ const{data:post,error:localeError}=await admin.from('posts').select('author_locale').eq('id',notice.anchorPostId).maybeSingle();
+ if(localeError)console.error('Group question locale could not be read.');
+ const locale:Locale=(post as {author_locale?:string}|null)?.author_locale==='ja'?'ja':'en';
  const{data:subscriptions,error}=await admin.from('push_subscriptions').select('id,endpoint,keys').eq('user_id',notice.userId);
  if(error||!subscriptions?.length)return;
  const payload=JSON.stringify(groupQuestionPayload(notice,locale));

@@ -42,14 +42,28 @@ export async function groupSocialCards(db:SupabaseClient,cards:SharedCard[]):Pro
  const links=await readLinks(db,cards.map(card=>card.id));
  if(!links.size)return cards;
  const byId=new Map(cards.map(card=>[card.id,card]));
- // Only groups whose representative is on this page are shown; fetch their missing members in parallel.
- const needed=[...new Set(cards.flatMap(card=>{const link=links.get(card.id);return link&&link.postIds[0]===card.id?link.postIds:[];}))].filter(id=>!byId.has(id));
+ const readMember=async(id:string):Promise<boolean>=>{
+  if(byId.has(id))return true;
+  const member=await readMemberCard(db,id);
+  if(member)byId.set(id,member);
+  return Boolean(member);
+ };
+ // For a group whose representative is not in this batch (it may be filtered out,
+ // e.g. needs_input), find its earliest readable member; only that member shows the
+ // group, so a group spanning batches appears once and is never lost.
+ const standIn=new Map<string,string>();
+ for(const link of new Set(links.values())){
+  if(byId.has(link.postIds[0]))continue;
+  for(const id of link.postIds){if(await readMember(id)){standIn.set(link.groupId,id);break;}}
+ }
+ const shownId=(link:GroupLink)=>byId.has(link.postIds[0])?link.postIds[0]:standIn.get(link.groupId);
+ const needed=[...new Set(cards.flatMap(card=>{const link=links.get(card.id);return link&&shownId(link)===card.id?link.postIds:[];}))].filter(id=>!byId.has(id));
  const fetched=await Promise.all(needed.map(async id=>[id,await readMemberCard(db,id)] as const));
  for(const [id,member] of fetched) if(member)byId.set(id,member);
  return cards.flatMap(card=>{
   const link=links.get(card.id);
   if(!link)return [card];
-  if(link.postIds[0]!==card.id)return [];
+  if(shownId(link)!==card.id)return [];
   const members=link.postIds.map(id=>byId.get(id)).filter((member):member is SharedCard=>Boolean(member));
   if(members.length<2)return [card];
   return [{...card,caption:members.find(member=>member.caption?.trim())?.caption??card.caption,photos:members.flatMap(member=>member.photos),items:members.flatMap(member=>member.items),group:{id:link.groupId,postIds:link.postIds}}];
