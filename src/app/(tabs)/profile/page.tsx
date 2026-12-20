@@ -67,6 +67,8 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
       <CameraModeSwitch/>
       {openWeightsConfigured()?<IdentifyProviderSwitch initial={preference.data?.identify_provider==='open'?'open':'meta'}/>:null}
       <Link href="/profile/about" className="flex min-h-tap items-center px-screen-x text-detail desktop:px-0">{t("about")}</Link>
+      <Link href="/about" className="flex min-h-tap items-center px-screen-x text-detail desktop:px-0">{t("aboutUs")}</Link>
+      <Link href="/contact" className="flex min-h-tap items-center px-screen-x text-detail desktop:px-0">{t("contact")}</Link>
       <Link href="/profile/deleted" className="flex min-h-tap items-center px-screen-x text-detail desktop:px-0">{t("recentlyDeleted")}</Link>
       <div className="px-screen-x desktop:hidden"><SignOutButton/></div></section>
     </main></DesktopWorkspace>
