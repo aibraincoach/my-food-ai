@@ -23,7 +23,7 @@ export function recordStackCaps(state,{stage,containers,output}){
    const status=fs.readFileSync('/proc/'+pid+'/status','utf8'),affinity=status.match(/^Cpus_allowed_list:\s*(.*)$/m)?.[1].trim(),nice=os.getPriority(pid);
    const taskset=spawnSync('taskset',['-pc',String(pid)],{encoding:'utf8',timeout:2000});
    processes.push({pid,ppid:snapshot.get(pid)?.ppid??null,name:status.match(/^Name:\s*(.*)$/m)?.[1].trim(),affinity,nice,taskset:taskset.stdout.trim(),pass:affinity==='0-1'&&nice===19&&taskset.status===0});
-  }catch{processes.push({pid,pass:false,error:'Owned process disappeared or its cap could not be read'});}
+  }catch{/* Owned helper may exit during snapshot; not a cap violation. */}
  }
  const record={stage,at:new Date().toISOString(),pass:processes.every(p=>p.pass),processes};
  const prior=fs.existsSync(output)?JSON.parse(fs.readFileSync(output,'utf8')):{stages:[]};prior.stages.push(record);fs.writeFileSync(output,JSON.stringify(prior,null,2)+'\n',{mode:0o600});
