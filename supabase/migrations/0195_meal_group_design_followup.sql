@@ -109,6 +109,8 @@ begin
  return reply;
 end $$;
 
+drop function if exists public.read_meal_replies(uuid,timestamptz,uuid,integer);
+
 create or replace function public.read_meal_replies(p_post_id uuid,p_after_at timestamptz,p_after_id uuid,p_limit integer)
 returns table(id uuid,handle text,body text,created_at timestamptz,can_delete boolean,media_id uuid)
 language plpgsql stable security definer set search_path=public,pg_temp as $$
