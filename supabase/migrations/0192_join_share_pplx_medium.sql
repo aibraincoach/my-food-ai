@@ -135,7 +135,7 @@ declare content jsonb; filtered jsonb; fetch_lim int;
 begin
  perform public.owner_mcp_set_context(p_actor,p_token,p_tool);
  if p_limit is null or p_limit<1 or p_limit>50 then raise exception 'Unavailable'using errcode='22023';end if;
- fetch_lim:=least(greatest(p_limit*4,20),200);
+ fetch_lim:=least(greatest(p_limit*4,20),50);
  content:=public.admin_read_content(p_actor,'feed',p_target,null,p_before,p_before_id,fetch_lim);
  select coalesce(jsonb_agg(p order by ord),'[]'::jsonb) into filtered from (
   select p, ord from jsonb_array_elements(coalesce(content->'posts','[]'::jsonb)) with ordinality t(p,ord)
@@ -195,7 +195,7 @@ $$;
 revoke all on function public.read_meal_group_notifications() from public, anon;
 grant execute on function public.read_meal_group_notifications() to authenticated, service_role;
 
-grant execute on function public.read_social_cards_for_posts(uuid[]) to anon;
+revoke all on function public.read_social_cards_for_posts(uuid[]) from anon;
 
 create or replace function public.ack_meal_group_auto_join(p_post_id uuid) returns boolean
 language plpgsql security definer set search_path=public, pg_temp as $$
