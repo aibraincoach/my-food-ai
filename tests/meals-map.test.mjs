@@ -191,7 +191,9 @@ test('no map source references an outside map host or offers Save this place', (
     if (file === 'src/lib/map/map.ts') text = text.split('https://openstreetmap.org/copyright').join('').split('https://protomaps.com').join('');
     if (file === 'src/lib/map/basemap.ts') text = text.replace(/https:\/\/\$\{account\}(?:\.eu)?\.r2\.cloudflarestorage\.com/g, '');
     assert.ok(!/https?:\/\//.test(text), file + ' must not contact an outside host');
-    assert.ok(!/Save this place/i.test(text), file + ' must not build the gated #1592 flow');
+    if (file !== 'src/components/map/OwnMealMap.tsx') {
+      assert.ok(!/Save this place/i.test(text), file + ' must not build the own-map #1592 save flow');
+    }
     assert.ok(!/protomaps\.github|tile\.openstreetmap|mapbox:\/\/|unpkg\.com|jsdelivr/i.test(text), file + ' must not name an outside map service');
   }
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -215,8 +217,8 @@ test('no map source references an outside map host or offers Save this place', (
   assert.match(mealMapSource, /setLimitHit\(map\.getZoom\(\) >= propsRef\.current\.maxZoom - 0\.001\)/, 'the zoom-limit banner clears when zoom drops below the cap');
   assert.match(mealMapSource, /filter\(layer => !\(source === 'detail' && layer\.type === 'background'\)\)/, 'the detail set drops its opaque background so the overzoomed world basemap shows where detail tiles are absent');
   assert.match(mealMapSource, /layers: \[\.\.\.layersFor\('world'\), \.\.\.layersFor\('detail'\)\]/, 'world layers stay beneath the detail layers');
-  assert.ok(!JSON.stringify(en).includes('Save this place'));
-  assert.ok(!JSON.stringify(ja).includes('この場所を保存'));
+  assert.ok(!readFileSync(new URL('../src/components/map/MealMap.tsx', import.meta.url), 'utf8').includes('Save this place'), 'shared MealMap stays free of #1592 save copy');
+  assert.ok(!readFileSync(new URL('../src/components/map/DiscoverMap.tsx', import.meta.url), 'utf8').includes('Save this place'), 'area map stays free of #1592 save copy');
 });
 
 function loadBasemapModule() {
@@ -402,6 +404,7 @@ function mountComponent(path, props, {fetch: fetchImpl = async () => { throw Err
     '@/lib/map/map': mapLib,
     '@/components/map/MealMap': {default: 'MealMap'},
     '@/components/ui/Sheet': {Sheet: 'Sheet'},
+    '@/components/places/NamePlaceSheet': {default: 'NamePlaceSheet'},
     ...modules,
   };
   const exports = {};
@@ -469,13 +472,19 @@ test('Discover opens on the list; the Map button switches to the map and back to
   assert.ok(nodes(tree).some(node => node.type === 'button' && text(node) === en.map.mapButton));
 });
 
-test('own map: grey unnamed pins, newest-first meals, no-location line, never-saved state, no Save this place', async () => {
+test('own map: named and unnamed pins, save-this-place on clusters, newest-first meals', async () => {
   const own = {
     places: [{id: '1:2', lat: 35.65, lng: 139.7, count: 2, meals: [
       {id: uuid(1), caption: 'Miso ramen', eaten_at: '2026-12-17T12:00:00Z', kcal: 503},
       {id: uuid(2), caption: 'Salmon and rice', eaten_at: '2026-12-16T12:00:00Z', kcal: 540},
     ]}],
     noLocation: 5,
+  };
+  const named = {
+    places: [{id: 'p-home', name: 'Home', lat: 35.65, lng: 139.7, count: 1, meals: [
+      {id: uuid(3), caption: 'Toast', eaten_at: '2026-12-18T08:00:00Z', kcal: 220},
+    ]}],
+    noLocation: 0,
   };
   const map = mountComponent('src/components/map/OwnMealMap.tsx', {zone: 'UTC'}, {fetch: async url => { assert.equal(url, '/api/map/mine'); return Response.json(own); }});
   let tree = map.render();
@@ -484,19 +493,25 @@ test('own map: grey unnamed pins, newest-first meals, no-location line, never-sa
   const mapNode = nodes(tree).find(node => node.type === 'MealMap');
   assert.ok(mapNode, 'the map renders when places exist');
   assert.equal(mapNode.props.markers.length, 1);
-  assert.equal(mapNode.props.markers[0].kind, 'unnamed', 'every pin is grey/unnamed until #1592');
+  assert.equal(mapNode.props.markers[0].kind, 'unnamed', 'clusters without a saved name stay grey');
   assert.equal(mapNode.props.markers[0].count, 2);
   assert.ok(text(tree).includes(en.map.onlyYouSeeThisMap));
   assert.ok(text(tree).includes('5 meals have no location and aren’t on this map.'));
-  assert.ok(!text(tree).includes('Save this place'));
-  // Tap the grey pin: the sheet lists meals newest first.
+  // Tap the grey pin: the sheet lists meals newest first and offers Save this place (Round 78).
   mapNode.props.onMarker('1:2');
   tree = map.render();
   const place = nodes(tree).find(node => node.props && node.props['data-own-map-place']);
   assert.ok(place, 'tapping a pin opens the place sheet');
   const links = nodes(tree).filter(node => node.type === 'link');
   assert.deepEqual(links.map(link => link.props.href), [`/?post=${uuid(1)}`, `/?post=${uuid(2)}`]);
-  assert.ok(!text(tree).includes('Save this place'));
+  assert.ok(text(tree).includes(en.map.saveThisPlace));
+
+  const namedMap = mountComponent('src/components/map/OwnMealMap.tsx', {zone: 'UTC'}, {fetch: async () => Response.json(named)});
+  namedMap.render();
+  tree = await namedMap.flush();
+  const namedMarker = nodes(tree).find(node => node.type === 'MealMap')?.props.markers[0];
+  assert.equal(namedMarker.kind, 'named', 'saved #1592 names render on named pins');
+  assert.ok(namedMarker.label.startsWith('Home'));
 
   // Never saved a location.
   const empty = mountComponent('src/components/map/OwnMealMap.tsx', {zone: 'UTC'}, {fetch: async () => Response.json({places: [], noLocation: 0})});
