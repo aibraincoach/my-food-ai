@@ -145,7 +145,30 @@ test('MealPlaceSection: no place saved shows Add a place', () => {
   assert.ok(copy.includes(en.addPlace));
 });
 
-test('ChoosePlaceSheet: saved places, Current mark, Where I am now, Moving…', async () => {
+test('ChoosePlaceSheet: shows Moving… while pick is in flight', async () => {
+  let resolvePick;
+  const sheet = mount('src/components/places/ChoosePlaceSheet.tsx', {
+    open: true,
+    postId,
+    currentPlaceId: null,
+    hasMealLocation: false,
+    onClose() {},
+    onPick: () => new Promise(resolve => { resolvePick = resolve; }),
+    onWhereIAmNow() {},
+    onNameAtPoint() {},
+  }, {
+    fetch: async () => Response.json({places: [{id: placeId, name: 'Home', meal_count: 1}]}),
+  });
+  sheet.render();
+  await sheet.flush();
+  const row = nodes(sheet.render()).find(node => node.type === 'button' && text(node).includes('Home'));
+  void row.props.onClick();
+  const moving = text(sheet.render());
+  assert.ok(moving.includes(en.moving));
+  resolvePick();
+});
+
+test('ChoosePlaceSheet: saved places, Current mark, Where I am now', async () => {
   const fetches = [];
   const sheet = mount('src/components/places/ChoosePlaceSheet.tsx', {
     open: true,
