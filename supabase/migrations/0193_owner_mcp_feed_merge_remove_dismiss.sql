@@ -141,13 +141,13 @@ begin
     where public.photo_screen_allows(u.member_id, p_actor)
   )
   select
-   coalesce((select jsonb_agg(x.i order by meal_ord, item_ix) from (
-     select mc.ord as meal_ord, row_number() over (partition by mc.ord) as item_ix, x.i
+   coalesce((select jsonb_agg(i order by meal_ord, item_ix) from (
+     select mc.ord as meal_ord, row_number() over (partition by mc.ord) as item_ix, x.i as i
       from member_content mc
       cross join lateral jsonb_array_elements(coalesce(mc.body->'items', '[]'::jsonb)) x(i)
     ) s), '[]'::jsonb),
-   coalesce((select jsonb_agg(x.ph order by meal_ord, photo_ix) from (
-     select mc.ord as meal_ord, row_number() over (partition by mc.ord) as photo_ix, x.ph
+   coalesce((select jsonb_agg(ph order by meal_ord, photo_ix) from (
+     select mc.ord as meal_ord, row_number() over (partition by mc.ord) as photo_ix, x.ph as ph
       from member_content mc
       cross join lateral jsonb_array_elements(coalesce(mc.body->'photos', '[]'::jsonb)) x(ph)
     ) s), '[]'::jsonb)
@@ -201,13 +201,13 @@ begin
      where public.photo_screen_allows(u.member_id, p_actor)
    )
    select
-    coalesce((select jsonb_agg(x.i order by meal_ord, item_ix) from (
-      select mc.ord as meal_ord, row_number() over (partition by mc.ord) as item_ix, x.i
+    coalesce((select jsonb_agg(i order by meal_ord, item_ix) from (
+      select mc.ord as meal_ord, row_number() over (partition by mc.ord) as item_ix, x.i as i
        from member_content mc
        cross join lateral jsonb_array_elements(coalesce(mc.body->'items', '[]'::jsonb)) x(i)
      ) s), '[]'::jsonb),
-    coalesce((select jsonb_agg(x.ph order by meal_ord, photo_ix) from (
-      select mc.ord as meal_ord, row_number() over (partition by mc.ord) as photo_ix, x.ph
+    coalesce((select jsonb_agg(ph order by meal_ord, photo_ix) from (
+      select mc.ord as meal_ord, row_number() over (partition by mc.ord) as photo_ix, x.ph as ph
        from member_content mc
        cross join lateral jsonb_array_elements(coalesce(mc.body->'photos', '[]'::jsonb)) x(ph)
      ) s), '[]'::jsonb)
