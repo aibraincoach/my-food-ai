@@ -15,7 +15,7 @@ type Phase = ReportPhase;
 
 export default function ReportWrongNumber({postId, autoOpen = false}: {postId: string; autoOpen?: boolean}) {
   const searchParams = useSearchParams();
-  const reportDeepLink = searchParams.get('report') === '1';
+  const reportDeepLink = searchParams?.get('report') === '1';
   const t = useTranslations('postMenu');
   const support = useTranslations('support');
   const errors = useTranslations('errors');
