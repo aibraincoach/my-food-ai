@@ -73,8 +73,8 @@ grant execute on function public.replace_meal_group_share_link(uuid,uuid,text,te
 create function public.meal_group_share_details(p_group_id uuid) returns jsonb
 language sql stable security definer set search_path=public,pg_temp as $$
   select jsonb_build_object('code',first_post.share_code,'visibility',first_post.visibility,'owner',true,
-    'caption',coalesce(g.caption_override,first_caption.caption,first_post.caption),
-    'caption_no_name',public.hide_shared_handle(coalesce(g.caption_override,first_caption.caption,first_post.caption),coalesce(pr.handle,'')),
+    'caption',coalesce(first_caption.caption,first_post.caption),
+    'caption_no_name',public.hide_shared_handle(coalesce(first_caption.caption,first_post.caption),coalesce(pr.handle,'')),
     'food_names',coalesce((select jsonb_agg(x.name)from(select i.name from public.current_post_items i
       join public.meal_group_posts gp on gp.post_id=i.post_id where gp.group_id=g.id order by gp.position,i.created_at,i.id limit 200)x),'[]'::jsonb),
     'food_names_no_name',coalesce((select jsonb_agg(public.hide_shared_handle(x.name,coalesce(pr.handle,'')))from(select i.name from public.current_post_items i

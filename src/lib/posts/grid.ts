@@ -5,7 +5,7 @@ import {viewerPhotoUrl} from '@/lib/posts/feed-photo-url';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireStoredNutrition, sumNutrition, type NutritionRow } from "@/lib/nutrition/totals";
 import type { CardNutritionItem } from "@/components/LiveNutritionCard";
-import {isGroupRepresentative,readMealGroupLinks,type MealGroupLink} from "@/lib/meal-groups/reads";
+import {isGroupRepresentative,LINK_CHUNK,readMealGroupLinks,type MealGroupLink} from "@/lib/meal-groups/reads";
 import {eatenMicros} from '@/lib/posts/feed';
 
 export interface GridPost {
@@ -142,8 +142,9 @@ async function gridPage(db:SupabaseClient,userId:string,limit:number,cursor?:Col
  }
  const page=repRows.slice(0,limit);
  const memberIds=[...new Set(page.flatMap(row=>links.get(row.id)?.postIds??[]))].filter(id=>!raw.has(id));
- if(memberIds.length){
-  const{data,error}=await db.from('posts').select('id,caption,visibility,status,eaten_at,created_at,post_media(id,photo_secret,position,storage_path,kind)').is('deleted_at',null).eq('user_id',userId).in('id',memberIds);
+ for(let start=0;start<memberIds.length;start+=LINK_CHUNK){
+  const chunk=memberIds.slice(start,start+LINK_CHUNK);
+  const{data,error}=await db.from('posts').select('id,caption,visibility,status,eaten_at,created_at,post_media(id,photo_secret,position,storage_path,kind)').is('deleted_at',null).eq('user_id',userId).in('id',chunk);
   if(error)throw Error('Profile posts could not be loaded.');
   for(const row of(data??[])as unknown as GridRow[])raw.set(row.id,row);
  }

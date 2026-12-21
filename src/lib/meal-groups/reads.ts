@@ -48,7 +48,7 @@ const memberships=(rows:unknown):MealGroupMembership[]=>Array.isArray(rows)
  * owner's client). A failed or unavailable read shows the posts separately:
  * it can never lose a meal or count it twice.
  */
-const LINK_CHUNK=80;
+export const LINK_CHUNK=80;
 const LINK_PAGE=1000;
 
 function logMealGroupLinksFailure(reason:string,detail?:unknown):void{

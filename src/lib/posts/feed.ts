@@ -11,7 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {viewerPhotoUrl} from '@/lib/posts/feed-photo-url';
 import { getCurrentItems, getCurrentItemsForPosts, type Numeric, type CurrentItem } from "@/lib/nutrition/totals";
 import {optionalMealEngagement,type MealEngagement} from '@/lib/social/engagement';
-import {isGroupRepresentative,readMealGroupLinks,type MealGroupLink} from '@/lib/meal-groups/reads';
+import {isGroupRepresentative,LINK_CHUNK,readMealGroupLinks,type MealGroupLink} from '@/lib/meal-groups/reads';
 
 export type PostStatus =
   | "queued"
@@ -427,9 +427,10 @@ export async function getFeed(
   }
   const page = repRows.slice(0, limit);
   const memberIds = [...new Set(page.flatMap(row => links.get(row.id)?.postIds ?? []))].filter(id => !rawRows.has(id));
-  if (memberIds.length) {
+  for (let start = 0; start < memberIds.length; start += LINK_CHUNK) {
+    const chunk = memberIds.slice(start, start + LINK_CHUNK);
     const { data, error } = await supabase.from("posts").select(FEED_POST_COLUMNS).is("deleted_at", null)
-      .in("id", memberIds).or(VISIBLE_MEAL_FILTER).abortSignal(abortSignals.timeout(8000));
+      .in("id", chunk).or(VISIBLE_MEAL_FILTER).abortSignal(abortSignals.timeout(8000));
     if (error) throw new Error(error.message);
     for (const row of (data ?? []) as PostRow[]) rawRows.set(row.id, row);
   }
@@ -517,9 +518,10 @@ export async function getPostCards(supabase: SupabaseClient, postIds: string[], 
   }
   const rowsById = new Map(rows.map(row => [row.id, row]));
   const needed = [...new Set([...wantedIds, ...wantedIds.flatMap(id => links.get(id)?.postIds ?? [])])].filter(id => !rowsById.has(id));
-  if (needed.length) {
+  for (let start = 0; start < needed.length; start += LINK_CHUNK) {
+    const chunk = needed.slice(start, start + LINK_CHUNK);
     const extra = await supabase.from("posts").select(FEED_POST_COLUMNS).is("deleted_at", null)
-      .in("id", needed).or(VISIBLE_MEAL_FILTER).abortSignal(abortSignals.timeout(8000));
+      .in("id", chunk).or(VISIBLE_MEAL_FILTER).abortSignal(abortSignals.timeout(8000));
     if (extra.error) throw new Error("Meals could not be loaded.");
     for (const row of (extra.data ?? []) as PostRow[]) rowsById.set(row.id, row);
   }
