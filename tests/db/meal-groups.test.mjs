@@ -766,6 +766,7 @@ test('owner_mcp_get_feed merges grouped items and photos on the representative c
    (i1,p1,'Rice','100 g',100,'user'),(i2,p2,'Tea','200 ml',200,'user');
   perform set_config('role','authenticated',true);
   g:=public.group_meals(array[p1,p2],'UTC');
+  perform set_config('role','postgres',true);
   insert into public.follows(follower_id,followee_id,status,accepted_at) values(u,u,'accepted',now()) on conflict do nothing;
   perform set_config('role','service_role',true);
   feed:=public.owner_mcp_get_feed(adm,tok,'get_feed',u,null,null,20);
