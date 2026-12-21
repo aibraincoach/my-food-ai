@@ -130,6 +130,9 @@ begin
  order by r.created_at,r.id limit p_limit;
 end $$;
 
+revoke all on function public.read_meal_replies(uuid,timestamptz,uuid,integer) from public,anon,authenticated;
+grant execute on function public.read_meal_replies(uuid,timestamptz,uuid,integer) to authenticated;
+
 create or replace function public.read_meal_reply_media_ids(p_post_id uuid)
 returns setof uuid
 language plpgsql stable security definer set search_path=public,pg_temp as $$

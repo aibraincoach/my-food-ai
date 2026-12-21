@@ -111,7 +111,11 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
     kcal:Math.round(sumNutrition(post.items).calories ?? 0),
   }:null;
   const groupedCard=Boolean(groupMeta&&groupMeta.photoCount>=2);
+<<<<<<< HEAD
   const groupedMetaLine=groupMeta&&zone?formatGroupCardMetaLine(groupMeta,locale,zone,(values)=>ts('groupedCardMeta',values),formatClock):null;
+=======
+  const groupedMetaLine=groupMeta&&zone?formatGroupCardMetaLine(groupMeta,locale,zone,(_key,values)=>ts('groupedCardMeta',values),formatClock):null;
+>>>>>>> 80ff3089 (fix(db): drop read_meal_replies before OUT-column change (AGY #1923))
   const hasDrink=isSheetDrink(record,drink);
   const media=cardMedia(post,drink,upload);
   const slideCount=groupedCard?1:post.slides?.length??1;
