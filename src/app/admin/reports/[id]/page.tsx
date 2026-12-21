@@ -24,7 +24,7 @@ async function ReportContent({params,searchParams}:{params:Promise<{id:string}>;
   const nutrition=reportedNutrition(report.snapshot,report.target_item_id);
   const foodLabel=nutrition.foodLabel==='whole_meal'?copy.wholeMealReport:nutrition.foodLabel;
   return <ConsoleFrame actor={user.email??user.id} section="reports">
-   <OpenReport reportId={id}/>
+   {!report.opened_at && <OpenReport reportId={id}/>}
    <Link prefetch={false} href={backHref} className="inline-flex min-h-tap items-center underline">‹ {copy.backToReports}</Link>
    <div className="desktop:grid desktop:grid-cols-[minmax(0,1fr)_360px] desktop:gap-8">
     <section className="min-w-0">
