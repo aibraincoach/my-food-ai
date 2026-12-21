@@ -4,8 +4,7 @@ import {readAdminReport} from '@/lib/admin/console';
 import {notFound} from 'next/navigation';
 import OpenReport from './OpenReport';
 import {consoleCopy as copy} from '@/lib/admin/console-copy';
-import {reportedMacroLine,reportedNutrition} from '@/lib/reports/snapshot-display';
-import {adminReportThumbnail} from '@/lib/admin/report-thumbnail';
+import {reportedNutrition} from '@/lib/reports/snapshot-display';
 import {Suspense} from 'react';
 import Link from 'next/link';
 import {connection} from 'next/server';
@@ -24,29 +23,20 @@ async function ReportContent({params,searchParams}:{params:Promise<{id:string}>;
   const backHref='/admin/reports'+(back?'?before='+encodeURIComponent(back)+(stack?'&stack='+encodeURIComponent(stack):''):'');
   if(loadError)return <ConsoleFrame actor={user.email??user.id} section="reports"><Link prefetch={false} href={backHref} className="inline-flex min-h-tap items-center underline">‹ {copy.backToReports}</Link><p role="alert" className="mt-4 text-detail text-muted">{errors('pageFailure')}</p><p className="text-detail text-muted">{errors('tryAgain')}</p></ConsoleFrame>;
   if(!report)notFound();
-  const nutrition=reportedNutrition(report.snapshot,report.target_item_id);
-  const foodLabel=nutrition.foodLabel==='whole_meal'?copy.wholeMealReport:nutrition.foodLabel;
-  const macroLine=reportedMacroLine(nutrition);
-  const thumb=report.meal_photo_id&&report.meal_owner_id&&!report.meal_deleted?adminReportThumbnail(report.post_id,report.meal_photo_id):null;
+  const totalKcal=reportedNutrition(report.snapshot,null).calories;
   return <ConsoleFrame actor={user.email??user.id} section="reports">
    {!report.opened_at && <OpenReport reportId={id}/>}
    <Link prefetch={false} href={backHref} className="inline-flex min-h-tap items-center underline">‹ {copy.backToReports}</Link>
-   <div className="desktop:grid desktop:grid-cols-[minmax(0,1fr)_360px] desktop:gap-8">
-    <section className="min-w-0">
-     {thumb?<img src={thumb} alt="" width={320} height={320} className="mb-4 max-h-80 w-auto max-w-full rounded-card object-contain"/>:null}
-     <h1 className="text-title">{report.meal_caption.trim()||copy.mealCol}</h1>
-     <p className="text-muted">{report.meal_deleted?copy.mealRemoved:<Link prefetch={false} href={`/admin/posts/${report.post_id}`} className="underline">{copy.openMeal}</Link>}</p>
-    </section>
-    <section>
-     <p>{report.handle?'@'+report.handle:report.user_id}</p>
-     <p className="text-muted">{copy.fromReport} · <ConsoleTime value={report.created_at} zone={zone}/></p>
-     <p className="mt-4 font-semibold">{reasonLabel(report.reason)}</p>
-     <h2 className="mt-4 text-muted">{copy.reportedFood}</h2>
-     <p className="mt-1">{foodLabel}{macroLine?<span className="mt-1 block tabular-nums text-muted">{macroLine}</span>:null}</p>
-     <h2 className="mt-4 text-muted">{copy.reporterNote}</h2>
-     <p className="mt-1 [overflow-wrap:anywhere]">{report.note.trim()||'—'}</p>
-    </section>
-   </div>
+   <section className="mt-4 max-w-xl">
+    <h1 className="text-title">{report.meal_caption.trim()||copy.mealCol}</h1>
+    {typeof totalKcal==='number'?<p className="tabular-nums">{totalKcal} kcal</p>:null}
+    <p className="mt-4">{report.handle?'@'+report.handle:report.user_id}</p>
+    <p className="text-muted">{copy.fromReport} · <ConsoleTime value={report.created_at} zone={zone}/></p>
+    <p className="mt-4 font-semibold">{reasonLabel(report.reason)}</p>
+    <h2 className="mt-4 text-muted">{copy.reporterNote}</h2>
+    <p className="mt-1 [overflow-wrap:anywhere]">{report.note.trim()||'—'}</p>
+    {report.meal_deleted?<p className="mt-4 text-muted">{copy.mealRemoved}</p>:null}
+   </section>
   </ConsoleFrame>;
  }finally{scope.abort();scope.dispose();}
 }

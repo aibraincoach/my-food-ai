@@ -5,9 +5,9 @@ import {useTranslations} from 'next-intl';
 import {useEffect, useRef, useState} from 'react';
 import {buildReportRequest,clampReportNote,initialReportChoice,reportOutcome,type ReportPhase,type ReportRevision} from '@/lib/reports/submit';
 
-// #1468 / Round 53B: report a wrong number on the owner's own meal. Two taps:
-// the sheet opens with "Whole meal" and "Something else" already chosen so
-// Send works at once. A failed send keeps the note and reuses the same requestId.
+// #1468 / Round 53B: report a wrong number on the owner's own meal. The sheet opens
+// with a food selected as drawn and no reason until chosen. A failed send keeps
+// the note and reuses the same requestId when the content is unchanged.
 type ReportItem = {id: string; name: string};
 type Revision = ReportRevision;
 type Phase = ReportPhase;
@@ -32,7 +32,7 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
     if (busy.current) return;
     busy.current = true;
     const token = ++loadToken.current;
-    setOpen(true); setPhase('loading'); const initial = initialReportChoice(); setFood(initial.food); setReason(initial.reason); setNote(initial.note);
+    setOpen(true); setPhase('loading'); setFood('whole'); setReason(''); setNote('');
     requestId.current = crypto.randomUUID();
     try {
       const response = await fetch(`/api/posts/${postId}/reports`, {cache: 'no-store'});
@@ -43,7 +43,10 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
       if (token !== loadToken.current) return;
       if (!data || typeof data.revision?.modelCommentId !== 'string' || typeof data.revision?.fingerprint !== 'string' || !Array.isArray(data.items)) { setPhase('loadFailed'); return; }
       setRevision({modelCommentId: data.revision.modelCommentId, fingerprint: data.revision.fingerprint});
-      setItems(data.items.filter((item: unknown): item is ReportItem => Boolean(item) && typeof (item as ReportItem).id === 'string' && typeof (item as ReportItem).name === 'string'));
+      const loaded = data.items.filter((item: unknown): item is ReportItem => Boolean(item) && typeof (item as ReportItem).id === 'string' && typeof (item as ReportItem).name === 'string');
+      setItems(loaded);
+      const initial = initialReportChoice(loaded);
+      setFood(initial.food); setReason(initial.reason); setNote(initial.note);
       setPhase('form');
     } catch { if (token === loadToken.current) setPhase('loadFailed'); } finally { if (token === loadToken.current) busy.current = false; }
   };
@@ -68,7 +71,7 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
   }, [autoOpen, postId]);
 
   const submit = async () => {
-    if (!revision || busy.current || (phase !== 'form' && phase !== 'failed')) return;
+    if (!revision || busy.current || (phase !== 'form' && phase !== 'failed') || !reason) return;
     busy.current = true;
     // Retrying the same content reuses the requestId (one report, not two); an
     // edit made after a failed send is a new report and gets a new requestId.
@@ -101,7 +104,7 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
       {editing && <>
         <label className="flex flex-col gap-1 text-detail"><span className="text-muted">{t('reportWhichFood')}</span>
           <select value={food} disabled={phase === 'sending' || phase === 'stale'} onChange={event => setFood(event.target.value)} className="min-h-tap rounded-field border border-line bg-white px-3">
-            <option value="whole">{t('reportWholeMeal')}</option>
+            {items.length === 0 ? <option value="whole">{t('reportWholeMeal')}</option> : null}
             {items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </label>
@@ -118,7 +121,7 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
         {phase === 'stale' && <p role="alert" className="text-detail text-muted">{t('reportChanged')}</p>}
         <div className="flex gap-3">
           <Button variant="secondary" disabled={phase === 'sending'} onClick={close}>{t('cancel')}</Button>
-          {phase !== 'stale' && <Button disabled={phase === 'sending'} onClick={() => void submit()}>{phase === 'sending' ? t('reportSending') : t('reportSend')}</Button>}
+          {phase !== 'stale' && <Button disabled={phase === 'sending' || !reason} onClick={() => void submit()}>{phase === 'sending' ? t('reportSending') : t('reportSend')}</Button>}
         </div>
       </>}
     </Sheet>

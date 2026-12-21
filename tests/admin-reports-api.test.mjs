@@ -28,17 +28,18 @@ test('the admin nav shows the reports badge only when the unopened count is abov
  const frame=readFileSync(new URL('../src/app/admin/console-presentation.tsx',import.meta.url),'utf8');
  assert.match(frame,/reportCount\s*<=\s*0\)\s*return null/);
  const page=readFileSync(new URL('../src/app/admin/reports/page.tsx',import.meta.url),'utf8');
- assert.match(page,/copy\.photoCol/);
- assert.match(page,/adminReportThumbnail\(/);
- assert.doesNotMatch(page,/\/api\/media\/feed\//,'Reports list must not use the session-owner feed photo route');
+ assert.match(page,/copy\.reportsEmpty/);
+ assert.match(page,/copy\.reportsLoading/);
+ assert.match(page,/copy\.reportsLoadFailed/);
+ assert.doesNotMatch(page,/photoCol|adminReportThumbnail/);
  assert.match(page,/Reports could not be read/);
  assert.match(page,/report\.meal_deleted\?copy\.mealRemoved:copy\.openMeal/);
  assert.match(page,/href=\{`\/admin\/reports\/\$\{report\.id\}/);
  const detail=readFileSync(new URL('../src/app/admin/reports/[id]/page.tsx',import.meta.url),'utf8');
  assert.doesNotMatch(detail,/markReportOpened\(/,'GET render must not write');
  assert.match(detail,/!report\.opened_at && <OpenReport reportId=\{id\}\/>/);
- assert.match(detail,/reportedMacroLine/);
- assert.match(detail,/adminReportThumbnail/);
+ assert.match(detail,/reportedNutrition\(report\.snapshot,null\)\.calories/);
+ assert.doesNotMatch(detail,/adminReportThumbnail|reportedMacroLine|reportedFood/);
  assert.equal((detail.match(/copy\.mealRemoved/g)||[]).length,1,'Meal removed appears once');
 });
 test('readAdminReports uses the same RPC failure error for groups and list branches',()=>{

@@ -83,23 +83,3 @@ for(const mode of ['safe','mismatched-source','post-read-hold'])test('actual rea
  if(mode==='safe'){const result=await run();assert.deepEqual(result.bytes,original);assert.equal(result.inspection,null);}else await assert.rejects(run());
  assert.equal(audits,1,'Revalidation must not duplicate the audited photo open');assert.equal(downloaded,true);
 });
-
-const thumbRouteSource=ts.transpileModule(readFileSync('src/app/api/admin/meals/[id]/photos/[media]/thumb/route.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-for(const mode of ['ok','denied'])test('admin report thumb route for non-owner admin '+mode,async()=>{
- const exports={},webp=Uint8Array.of(9,8,7);
- const cancellation=await import('../src/lib/cancellation.ts');
- const modules={'@/lib/cancellation':cancellation,'@/lib/admin/api':adminApi,'@/lib/admin/content':{readAdminPhotoThumb:async(id,photo,signal)=>{assert.equal(id,post);assert.equal(photo,media);assert.equal(signal.aborted,false);if(mode==='denied')throw Error('Unavailable');return webp;}}};
- vm.runInNewContext(thumbRouteSource,{exports,Response,require:name=>{assert.ok(name in modules,name);return modules[name];}});
- const result=await exports.GET(new Request(origin+'/api/admin/meals/x/photos/y/thumb'),{params:Promise.resolve({id:post,media})});
- assert.equal(result.status,mode==='denied'?404:200);
- if(mode==='ok')assert.equal(result.headers.get('content-type'),'image/webp');
- if(mode==='ok')assert.deepEqual(new Uint8Array(await result.arrayBuffer()),webp);
-});
-test('readAdminPhotoThumb authorizes via admin_read_photo_thumb and returns stored sharp-v2-320 without original inspection',async()=>{
- let sharp=false,inspected=false;const thumbBytes=Buffer.from([4,5,6]);
- const db={from(table){const q={select(){return q;},eq(){return q;},async maybeSingle(){return{data:{storage_path:path,posts:{user_id:poster}},error:null};}};return q;},async rpc(name){assert.equal(name,'admin_read_photo_thumb');return{data:{storage_path:path},error:null};}};
- const exports={},modules={'server-only':{},'next/server':{after(task){task();}},'./page-audit':{},'next/navigation':{notFound(){throw Error('Unavailable');}},'next-intl/server':{},'./console':{},'./owner':{requireOwner:async()=>({user:{id:actor},role:'admin'})},'@/lib/supabase/admin':{createAdminClient:()=>db},'@/lib/posts/feed-cursor':{},'@/lib/posts/comment-message':{},'@/i18n/nutrition':{},'@/lib/media/store/read-server':{},'@/lib/media/store/supabase-server':{},'@/lib/media/photo-limits':{},'./photo-inspection':{inspectOriginalPhoto:async()=>{inspected=true;throw Error('must not inspect');},readOrdinaryAdminPhoto:async()=>{inspected=true;throw Error('must not read original');}},'@/lib/moderation/photo-screen-read':{readPhotoScreen:async()=>({mode:'legacy'}),photoScreenIdentity:()=>undefined},'@/lib/posts/feed-photo':{SHARP_FEED_BOXES:{'sharp-v2-320.webp':320}},'@/lib/posts/stored-photo':{storedSharpPhoto:async(_db,original,width)=>{assert.equal(original,path);assert.equal(width,320);sharp=true;return thumbBytes;}},'@/lib/media/paths':{isOwnedPhotoPath:(p,u,postId)=>p===path&&u===poster&&postId===post},'./content-projection':projection};
- vm.runInNewContext(contentSource,{exports,Uint8Array,Buffer,process:{env:{SUPABASE_SECRET_KEY:'offline-fixture',NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:1'}},require:name=>{assert.ok(name in modules,name);return modules[name];}});
- const result=await exports.readAdminPhotoThumb(post,media,new AbortController().signal);
- assert.deepEqual(result,Uint8Array.from(thumbBytes));assert.equal(sharp,true);assert.equal(inspected,false);
-});

@@ -3,9 +3,9 @@ export type ReportPhase = 'loading' | 'form' | 'sending' | 'sent' | 'failed' | '
 export type ReportChoice = {food: string; reason: string; note: string};
 export type ReportRevision = {modelCommentId: string; fingerprint: string};
 
-/** The sheet opens with Whole meal and Something else chosen so Send works at once (two taps). */
-export function initialReportChoice(): ReportChoice {
-  return {food: 'whole', reason: 'other', note: ''};
+/** Round 53B: the meal's food selected when items exist; no reason until the person chooses one. */
+export function initialReportChoice(items: ReadonlyArray<{id: string}> = []): ReportChoice {
+  return {food: items[0]?.id ?? 'whole', reason: '', note: ''};
 }
 
 /** Counts like the server: characters, not UTF-16 units, capped at 280. */

@@ -3,10 +3,20 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildReportRequest,clampReportNote,initialReportChoice,reportOutcome} from '../src/lib/reports/submit.ts';
 
-test('meal → link → Send works in two taps: ?report=1 opens with Whole meal and Something else already chosen',()=>{
- assert.deepEqual(initialReportChoice(),{food:'whole',reason:'other',note:''});
- const req=buildReportRequest('11111111-1111-4111-8111-111111111111',{modelCommentId:'22222222-2222-4222-8222-222222222222',fingerprint:'a'.repeat(32)},initialReportChoice());
- assert.equal(req.kind,'numbers');assert.equal(req.targetItemId,null);assert.equal(req.reason,'other');assert.equal(req.note,'');
+test('Round 53B defaults: first food selected, no reason until chosen',()=>{
+ assert.deepEqual(initialReportChoice([{id:'33333333-3333-4333-8333-333333333333'}]),{food:'33333333-3333-4333-8333-333333333333',reason:'',note:''});
+ assert.deepEqual(initialReportChoice(),{food:'whole',reason:'',note:''});
+});
+test('meal → link → Send: notification lands on ?report=1 and Send needs a chosen reason',()=>{
+ const activity=readFileSync(new URL('../src/components/social/MealActivity.tsx',import.meta.url),'utf8');
+ assert.match(activity,/href=\{'\/posts\/'\+row\.post_id\+'\?report=1'\}/);
+ assert.doesNotMatch(activity,/reportable/);
+ const sheet=readFileSync(new URL('../src/components/ReportWrongNumber.tsx',import.meta.url),'utf8');
+ assert.match(sheet,/disabled=\{phase === 'sending' \|\| !reason\}/);
+ const choice=initialReportChoice([{id:'33333333-3333-4333-8333-333333333333'}]);
+ choice.reason='other';
+ const req=buildReportRequest('11111111-1111-4111-8111-111111111111',{modelCommentId:'22222222-2222-4222-8222-222222222222',fingerprint:'a'.repeat(32)},choice);
+ assert.equal(req.targetItemId,'33333333-3333-4333-8333-333333333333');assert.equal(req.reason,'other');
 });
 test('a chosen food and note are sent; the note counts characters and stops at 280',()=>{
  const note='😀'.repeat(300);assert.equal(Array.from(clampReportNote(note)).length,280);
@@ -66,13 +76,8 @@ test('the report POST route answers 201 including on an idempotent replay',()=>{
  assert.match(route,/return NextResponse\.json\(\{id:data\},\{status:201/);
 });
 
-test('notification → link → Send works in two taps: activity and push both land on ?report=1 with the same two-tap defaults',()=>{
- const activity=readFileSync(new URL('../src/components/social/MealActivity.tsx',import.meta.url),'utf8');
- assert.match(activity,/href=\{'\/posts\/'\+row\.post_id\+'\?report=1'\}/);
+test('notification → link → Send and the service worker report action both use ?report=1',()=>{
  const sw=readFileSync(new URL('../public/sw.js',import.meta.url),'utf8');
  assert.match(sw,/event\.action === "report" \? "\?report=1" : ""/);
- assert.deepEqual(initialReportChoice(),{food:'whole',reason:'other',note:''});
- const req=buildReportRequest('r',{modelCommentId:'m',fingerprint:'f'.repeat(32)},initialReportChoice());
- assert.equal(req.targetItemId,null);
- assert.equal(req.reason,'other');
+ assert.match(readFileSync(new URL('../src/components/social/MealActivity.tsx',import.meta.url),'utf8'),/reportWrongNumber/);
 });

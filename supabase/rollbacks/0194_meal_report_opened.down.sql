@@ -3,7 +3,6 @@ begin;
 set local lock_timeout='1s';
 set local statement_timeout='30s';
 
-drop function if exists public.admin_read_photo_thumb(uuid,uuid,uuid);
 drop function if exists public.admin_read_report(uuid,uuid);
 drop function if exists public.admin_mark_meal_report_opened(uuid,uuid);
 drop function if exists public.admin_unopened_meal_report_count(uuid);
