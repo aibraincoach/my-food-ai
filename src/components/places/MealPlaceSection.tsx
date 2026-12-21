@@ -1,0 +1,117 @@
+'use client';
+import {useCallback, useState} from 'react';
+import {useRouter} from 'next/navigation';
+import {useTranslations} from 'next-intl';
+import {formatNumber} from '@/i18n/format';
+import {useLocale} from 'next-intl';
+import type {Locale} from '@/i18n/locales';
+import type {MealPlaceView} from '@/lib/places/types';
+import ChoosePlaceSheet from '@/components/places/ChoosePlaceSheet';
+import NamePlaceSheet from '@/components/places/NamePlaceSheet';
+import RemovePlaceSheet from '@/components/places/RemovePlaceSheet';
+
+export default function MealPlaceSection({
+  postId,
+  initial,
+}: {
+  postId: string;
+  initial: MealPlaceView;
+}) {
+  const t = useTranslations('place');
+  const locale = useLocale() as Locale;
+  const router = useRouter();
+  const [view, setView] = useState(initial);
+  const [chooseOpen, setChooseOpen] = useState(false);
+  const [nameOpen, setNameOpen] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const [nameCoords, setNameCoords] = useState<{lat: number; lng: number; accuracy_m?: number} | null>(null);
+
+  const refresh = useCallback(async () => {
+    const response = await fetch(`/api/posts/${postId}/place`, {cache: 'no-store'});
+    if (!response.ok) return;
+    const data = await response.json();
+    setView({
+      place_id: data.place_id ?? null,
+      name: data.name ?? null,
+      meal_count: data.meal_count ?? null,
+      has_location: Boolean(data.has_location),
+    });
+    router.refresh();
+  }, [postId, router]);
+
+  const openAddOrChange = () => setChooseOpen(true);
+  const hasName = Boolean(view.name?.trim());
+
+  return (
+    <section className="border-b border-hairline px-screen-x py-3" data-meal-place aria-label={t('sectionLabel')}>
+      <motionLine hasName={hasName} name={view.name} onChange={openAddOrChange} t={t}/>
+      {hasName && view.meal_count !== null && view.meal_count > 0 && (
+        <p className="mt-1 text-detail text-muted">
+          {t('eatenHere', {count: formatNumber(locale, view.meal_count, {useGrouping: false})})}
+        </p>
+      )}
+      <p className="mt-1 text-meta text-muted">{t('onlyYouSee')}</p>
+      {hasName && (
+        <button type="button" className="mt-2 min-h-tap text-meta text-muted underline" onClick={() => setRemoveOpen(true)}>
+          {t('removePlace')}
+        </button>
+      )}
+      <ChoosePlaceSheet
+        open={chooseOpen}
+        postId={postId}
+        currentPlaceId={view.place_id}
+        hasMealLocation={view.has_location}
+        onClose={() => setChooseOpen(false)}
+        onPick={async placeId => {
+          setChooseOpen(false);
+          const response = await fetch(`/api/posts/${postId}/place`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({action: 'move', placeId}),
+          });
+          if (response.ok) await refresh();
+        }}
+        onWhereIAmNow={coords => {
+          setChooseOpen(false);
+          setNameCoords(coords);
+          setNameOpen(true);
+        }}
+        onNameAtPoint={() => {
+          setChooseOpen(false);
+          setNameCoords(null);
+          setNameOpen(true);
+        }}
+      />
+      <NamePlaceSheet
+        open={nameOpen}
+        postId={postId}
+        coords={nameCoords}
+        onClose={() => { setNameOpen(false); setNameCoords(null); }}
+        onSaved={async () => { setNameOpen(false); setNameCoords(null); await refresh(); }}
+      />
+      <RemovePlaceSheet
+        open={removeOpen}
+        postId={postId}
+        onClose={() => setRemoveOpen(false)}
+        onRemoved={async () => { setRemoveOpen(false); await refresh(); }}
+      />
+    </section>
+  );
+}
+
+function motionLine({hasName, name, onChange, t}: {hasName: boolean; name: string | null; onChange: () => void; t: ReturnType<typeof useTranslations>}) {
+  if (hasName && name) {
+    return (
+      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-detail text-text">
+        <span className="shrink-0 font-semibold">{t('placeLabel')}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere] font-semibold">{name}</span>
+        <button type="button" className="shrink-0 text-accent underline" onClick={onChange}>{t('change')}</button>
+      </p>
+    );
+  }
+  return (
+    <p className="flex flex-wrap items-baseline gap-x-2 text-detail text-muted">
+      <span>{t('noPlaceSaved')}</span>
+      <button type="button" className="text-accent underline" onClick={onChange}>{t('addPlace')}</button>
+    </p>
+  );
+}

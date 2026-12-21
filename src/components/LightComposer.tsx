@@ -14,7 +14,7 @@ import {Button} from '@/components/ui/Button';
 import {usePostHandle} from '@/components/PostHandle';
 import {toLocalInput} from '@/lib/posts/eaten-at';
 import VoiceButton,{useVoiceActivity} from '@/components/VoiceButton';
-type Props={audienceSummary?:ReactNode;cameraPreview?:HTMLCanvasElement|null;upload?:UploadState;shots:{previewUrl:string}[];caption:string;setCaption:(value:string)=>void;index:number;setIndex:(value:number)=>void;notEaten:number[];setNotEaten:(value:number[])=>void;when:string|null;setWhen:(value:string|null)=>void;locationEnabled:boolean;setLocationEnabled:(value:boolean)=>void;showOnMap?:boolean;setShowOnMap?:(value:boolean)=>void;mapDisabledReason?:'location'|'audience'|null;saveAsMeal:boolean;setSaveAsMeal:(value:boolean)=>void;busy:boolean;error:string|null;pending:number;tooMany?:{fit:number;chosen:number}|null;onBack:()=>void;onPhoto:()=>void;onSearch:()=>void;onPost:()=>void;onRetryUpload:()=>void;onRetrySelected?:()=>void;storageFailureText:string|null;uploadFailureText?:string|null;children?:ReactNode;searchPanel?:ReactNode;onRemove:(index:number)=>void;onSavePhoto?:()=>void};
+type Props={audienceSummary?:ReactNode;cameraPreview?:HTMLCanvasElement|null;upload?:UploadState;shots:{previewUrl:string}[];caption:string;setCaption:(value:string)=>void;index:number;setIndex:(value:number)=>void;notEaten:number[];setNotEaten:(value:number[])=>void;when:string|null;setWhen:(value:string|null)=>void;locationEnabled:boolean;setLocationEnabled:(value:boolean)=>void;locationStatusLine?:ReactNode;showOnMap?:boolean;setShowOnMap?:(value:boolean)=>void;mapDisabledReason?:'location'|'audience'|null;saveAsMeal:boolean;setSaveAsMeal:(value:boolean)=>void;busy:boolean;error:string|null;pending:number;tooMany?:{fit:number;chosen:number}|null;onBack:()=>void;onPhoto:()=>void;onSearch:()=>void;onPost:()=>void;onRetryUpload:()=>void;onRetrySelected?:()=>void;storageFailureText:string|null;uploadFailureText?:string|null;children?:ReactNode;searchPanel?:ReactNode;onRemove:(index:number)=>void;onSavePhoto?:()=>void};
 function Switch({label,on,disabled,onChange}:{label:string;on:boolean;disabled:boolean;onChange:()=>void}) {
  return <button type="button" role="switch" aria-label={label} aria-checked={on} disabled={disabled} onClick={onChange} className={`relative h-[26px] w-[44px] shrink-0 rounded-circle disabled:opacity-50 ${on?'bg-accent':'bg-ring'}`}><span className="absolute top-[3px] size-5 rounded-circle bg-white" style={{left:on?21:3,boxShadow:'var(--color-shadow-knob)'}}/></button>;
 }
@@ -81,7 +81,7 @@ export default function LightComposer(p:Props) {
     <label className="flex min-h-[56px] flex-wrap items-center justify-between gap-2 border-b border-hairline text-[14px]">{t('eaten_at')}<input type="datetime-local" aria-label={t('eaten_at')} value={p.when??''} max={toLocalInput(new Date())} disabled={busy} onChange={event=>p.setWhen(event.target.value||null)} className="max-w-[190px] bg-transparent text-[12px]"/></label>
     {p.index>0&&<div className="flex min-h-[56px] items-center justify-between border-b border-hairline text-[14px]">{t('leftovers')}<Switch label={t('leftovers')} on={on} disabled={busy} onChange={()=>p.setNotEaten(on?p.notEaten.filter(index=>index!==p.index):[...p.notEaten,p.index].sort((a,b)=>a-b))}/></div>}
     {p.onSavePhoto&&p.shots.length>0&&<div className="flex min-h-[56px] items-center justify-between border-b border-hairline text-[14px]">{t('save_photo')}<button type="button" disabled={busy} onClick={p.onSavePhoto} className="min-h-tap rounded-field bg-field px-3 text-[13px]">{t('save')}</button></div>}
-    <div className="flex min-h-[56px] items-center justify-between border-b border-hairline text-[14px]">{t('location')}<Switch label={t('save_location')} on={p.locationEnabled} disabled={busy} onChange={()=>p.setLocationEnabled(!p.locationEnabled)}/></div>
+    <motionLocationRow p={p} busy={busy} t={t}/>
     <div className="flex min-h-[56px] items-center justify-between gap-3 border-b border-hairline text-[14px]"><span className="min-w-0 flex-1"><span className="block">{t('show_on_map')}</span><span className="block text-meta text-muted">{mapReason??t('show_on_map_hint')}</span></span><Switch label={t('show_on_map')} on={Boolean(p.showOnMap)&&!mapReason} disabled={busy||Boolean(mapReason)} onChange={()=>p.setShowOnMap?.(!p.showOnMap)}/></div>
     <div className="flex min-h-[56px] items-center justify-between border-b border-hairline text-[14px]">{t('save_as_meal')}<Switch label={t('save_as_meal')} on={p.saveAsMeal} disabled={busy} onChange={()=>p.setSaveAsMeal(!p.saveAsMeal)}/></div>
    </div><footer className="shrink-0 border-t border-hairline p-5">{failedNotice}{limitNotice}{voiceError&&<p role="alert" className="mb-2 text-detail text-muted">{voiceError}</p>}{p.error&&<p role="alert" className="mb-2 text-detail">{p.error}</p>}{p.pending>0&&<p role="status" className="text-meta">{t('preparing_selected_photos')}</p>}{retrySelected}<Button disabled={busy||p.pending>0||postOff||(!p.caption.trim()&&!p.shots.length)} onClick={post}>{p.busy?t('posting'):t('post')}</Button></footer>
@@ -137,7 +137,7 @@ export default function LightComposer(p:Props) {
     {whenOpen&&<input id="composer-when" type="datetime-local" aria-label={t('eaten_at')} disabled={busy} value={p.when??''} max={toLocalInput(new Date())} onChange={event=>p.setWhen(event.target.value||null)} className="mt-1 min-h-tap w-full rounded-field bg-field px-3 text-detail"/>}
     <button type="button" disabled={busy} onClick={()=>{if(p.shots.length<2)photo();else {p.setIndex(p.notEaten[0]??1);setPhotoOptions(value=>!value);}}} className="flex h-[52px] w-full items-center gap-[14px] border-b border-hairline text-left"><Icon name="photo-add"/><span className="min-w-0 flex-1"><span className="block text-body">{t('leftovers')}</span><span className="block text-meta text-muted">{t('add_a_photo_of_what_remained')}</span></span><span className="text-detail text-muted">{p.notEaten.length?t('leftoverPhotos',{count:p.notEaten.length,numbers:selectedNumbers}):p.shots.length>1?t('off'):''}</span><Icon name="chevron-right" size={16}/></button>
     {p.onSavePhoto&&p.shots.length>0&&<button type="button" disabled={busy} onClick={p.onSavePhoto} className="flex min-h-[52px] w-full items-center gap-[14px] border-b border-hairline text-left"><Icon name="camera"/><span className="min-w-0 flex-1"><span className="block text-body">{t('save_photo')}</span><span className="block text-meta text-muted">{t('share_or_download_this_photo')}</span></span><Icon name="chevron-right" size={16}/></button>}
-    <div className="flex h-[52px] items-center gap-[14px] border-b border-hairline"><Icon name="pin"/><span className="flex-1"><span className="block text-body">{t('location')}</span><span className="block text-meta text-muted">{t('only_you_see_it')}</span></span><Switch label={t('save_location')} on={p.locationEnabled} disabled={busy} onChange={()=>p.setLocationEnabled(!p.locationEnabled)}/></div>
+    <motionLocationRow p={p} busy={busy} t={t} mobile/>
     <div className="flex min-h-[52px] items-center gap-[14px] border-b border-hairline"><Icon name="pin"/><span className="min-w-0 flex-1"><span className="block text-body">{t('show_on_map')}</span><span className="block text-meta text-muted">{mapReason??t('show_on_map_hint')}</span></span><Switch label={t('show_on_map')} on={Boolean(p.showOnMap)&&!mapReason} disabled={busy||Boolean(mapReason)} onChange={()=>p.setShowOnMap?.(!p.showOnMap)}/></div>
     <div className="flex h-[52px] items-center gap-[14px] border-b border-hairline"><Icon name="bookmark"/><span className="flex-1 text-body">{t('save_as_meal')}</span><Switch label={t('save_as_meal')} on={p.saveAsMeal} disabled={busy} onChange={()=>p.setSaveAsMeal(!p.saveAsMeal)}/></div>
    </div>}
@@ -152,6 +152,24 @@ export default function LightComposer(p:Props) {
 
   {p.children}
  </div>;
+}
+
+function motionLocationRow({p, busy, t, mobile}: {p: Props; busy: boolean; t: ReturnType<typeof useTranslations>; mobile?: boolean}) {
+  const status = p.locationStatusLine;
+  if (mobile) {
+    return (
+      <div className="border-b border-hairline">
+        <div className="flex h-[52px] items-center gap-[14px]"><Icon name="pin"/><span className="flex-1"><span className="block text-body">{t('location')}</span><span className="block text-meta text-muted">{t('only_you_see_it')}</span></span><Switch label={t('save_location')} on={p.locationEnabled} disabled={busy} onChange={()=>p.setLocationEnabled(!p.locationEnabled)}/></div>
+        {status && <p className="px-inset pb-2 text-meta text-muted" role="status">{status}</p>}
+      </div>
+    );
+  }
+  return (
+    <div className="border-b border-hairline">
+      <div className="flex min-h-[56px] items-center justify-between text-[14px]">{t('location')}<Switch label={t('save_location')} on={p.locationEnabled} disabled={busy} onChange={()=>p.setLocationEnabled(!p.locationEnabled)}/></div>
+      {status && <p className="pb-2 text-meta text-muted" role="status">{status}</p>}
+    </div>
+  );
 }
 
 const LIGHTCOMPOSER_ANIMATION_CSS_0 = `@keyframes composer-in {from {transform:translateX(30px);opacity:.5}to {transform:translateX(0);opacity:1}}`;

@@ -8,6 +8,7 @@ import {useDesktop} from '@/lib/ui/use-desktop';
 import {formatDate, formatEnergy} from '@/i18n/format';
 import type {Locale} from '@/i18n/locales';
 import {fitPlacesView, parseOwnMapResponse, type OwnMapData, type OwnPlace} from '@/lib/map/map';
+import NamePlaceSheet from '@/components/places/NamePlaceSheet';
 
 
 type State = {data: OwnMapData | null; loading: boolean; failed: boolean};
@@ -22,6 +23,7 @@ export default function OwnMealMap({zone}: {zone: string}) {
   const [reload, setReload] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tilesFailed, setTilesFailed] = useState(false);
+  const [namePostId, setNamePostId] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -63,9 +65,12 @@ export default function OwnMealMap({zone}: {zone: string}) {
     </li>)}
   </ul>;
 
+  const unnamedSelected = selected && !selected.name?.trim();
+  const nameMealId = unnamedSelected && selected.meals[0] ? selected.meals[0].id : null;
   const sheet = selected && <div className="flex flex-col gap-3" data-own-map-place>
     <h2 className="text-sheet-head">{placeTitle(selected)}</h2>
     <p className="text-detail text-muted">{t('mealCount', {count: selected.count})}</p>
+    {nameMealId && <button type="button" className="min-h-tap self-start text-body text-accent underline" onClick={() => setNamePostId(nameMealId)}>{t('saveThisPlace')}</button>}
     {mealList(selected)}
   </div>;
 
@@ -99,5 +104,6 @@ export default function OwnMealMap({zone}: {zone: string}) {
       </div>)}
     {data && data.noLocation > 0 && <p className="pt-3 text-meta text-muted" data-own-map-no-location>{t('noLocationLine', {count: data.noLocation})}</p>}
     {!desktop && selected && <Sheet open onClose={() => setSelectedId(null)} label={placeTitle(selected)}>{sheet}</Sheet>}
+    {namePostId && <NamePlaceSheet open postId={namePostId} coords={null} onClose={() => setNamePostId(null)} onSaved={async () => { setNamePostId(null); setSelectedId(null); retry(); }}/>}
   </section>;
 }
