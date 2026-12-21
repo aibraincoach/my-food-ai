@@ -1929,8 +1929,6 @@
     "reportedBy": "Reported by",
     "whatIsWrong": "What is wrong",
     "mealCol": "Meal",
-    "reportedFood": "Reported food",
-    "wholeMealReport": "Whole meal",
     "reportsCountFailed": "Unopened report count could not be read.",
     "reportsCountBadgeError": "!",
     "noteCol": "Note",
@@ -1944,9 +1942,7 @@
     "reportReasonWrongFood": "Wrong food",
     "reportReasonOther": "Something else",
     "reportReasonWholeMeal": "Whole meal",
-    "openReport": "Open report",
-    "fromReport": "From a report",
-    "unopenedReports": "Unopened reports"
+    "fromReport": "From a report"
   },
   "privacyAdminVisibility": "App administrators can see any meal, whatever its audience. Each time an administrator opens a person’s page or feed in the admin console, it is recorded in an audit list.",
   "statistics": {

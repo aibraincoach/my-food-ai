@@ -1,4 +1,5 @@
 import {APP_NAME} from '@/lib/brand';
+import {abortSignals} from '@/lib/cancellation';
 import {consoleCopy as copy} from '@/lib/admin/console-copy';
 import {readUnopenedReportCount} from '@/lib/admin/console';
 import Link from 'next/link';
@@ -13,12 +14,16 @@ const navItems: {key: 'people' | 'reports' | 'errors' | 'access' | 'audit'; labe
 ];
 
 async function ReportsNavBadge() {
+  const scope = abortSignals.scope([], 8000);
   let reportCount = 0;
   let failed = false;
   try {
-    reportCount = await readUnopenedReportCount();
+    reportCount = await readUnopenedReportCount(scope.signal);
   } catch {
     failed = true;
+  } finally {
+    scope.abort();
+    scope.dispose();
   }
   if (failed) {
     return (

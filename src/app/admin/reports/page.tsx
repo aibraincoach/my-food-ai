@@ -1,6 +1,6 @@
 import {abortSignals} from '@/lib/cancellation';
 import {requireOwner} from '@/lib/admin/owner';
-import {readAdminReports} from '@/lib/admin/content';
+import {readAdminReports,type AdminReportListRow} from '@/lib/admin/content';
 import {consoleCopy as copy} from '@/lib/admin/console-copy';
 import {Suspense} from 'react';
 import Link from 'next/link';
@@ -20,9 +20,8 @@ async function ReportsContent({searchParams}:{searchParams:Promise<{before?:stri
  try{
   const[{user},zone]=await Promise.all([requireOwner(scope.signal),getTimeZone()]);
   const params=await searchParams;const before=params.before??null;const stack=parseStack(params.stack);
-  type ReportRow={id:string;post_id:string;user_id:string;handle:string|null;kind:string;reason:string;note:string;created_at:string;opened_at:string|null;meal_caption:string;meal_deleted:boolean};
-  let result:{reports:ReportRow[];nextCursor:string|null};let loadError=false;
-  try{result=(await readAdminReports(null,before,false,scope.signal)) as unknown as {reports:ReportRow[];nextCursor:string|null};}
+  let result:{reports:AdminReportListRow[];nextCursor:string|null};let loadError=false;
+  try{result=await readAdminReports(null,before,false,scope.signal);}
   catch(error){if(error instanceof Error&&error.message==='Reports could not be read.'){loadError=true;result={reports:[],nextCursor:null};}else{throw error;}}
   if(loadError)return <ConsoleFrame actor={user.email??user.id} section="reports"><h1 className="text-title">{copy.allReports}</h1><p role="alert" className="text-detail text-muted">{copy.reportsLoadFailed}</p></ConsoleFrame>;
   return <ConsoleFrame actor={user.email??user.id} section="reports">
