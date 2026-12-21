@@ -112,12 +112,13 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
   const showTile=canReport;
   const totalSlides=Math.max(1,visibleSlides.length)+(showTile?1:0);
   const railIndex=Math.min(Math.max(0,slide),Math.max(0,totalSlides-1));
+  const activeRailMediaId=photoOnly[railIndex]?.id ?? null;
+  const photoRailCount=photoOnly.length;
   useEffect(() => {
-    const active=photoOnly[railIndex];
-    window.dispatchEvent(new CustomEvent('meal-photo-active', {detail: {postId, index: railIndex, mediaId: active?.id ?? null, total: photoOnly.length}}));
+    window.dispatchEvent(new CustomEvent('meal-photo-active', {detail: {postId, index: railIndex, mediaId: activeRailMediaId, total: photoRailCount}}));
     const go=(event:Event)=>{const detail=(event as CustomEvent<{postId:string;index:number}>).detail;if(detail.postId===postId)setSlide(detail.index);};
     window.addEventListener('meal-photo-go',go);return()=>window.removeEventListener('meal-photo-go',go);
-  }, [postId, railIndex, photoOnly]);
+  }, [postId, railIndex, activeRailMediaId, photoRailCount]);
   const firstSlide=visibleSlides[0];
   const activePhoto:DetailPhoto|null=firstSlide?.kind==='photo'
     ? {id:firstSlide.id,url:firstSlide.url,previewUrl:firstSlide.previewUrl,width:firstSlide.width??1,height:firstSlide.height??1,not_eaten:firstSlide.not_eaten}:visibleSlides.length?null:photo;

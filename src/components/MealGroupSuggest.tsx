@@ -159,7 +159,7 @@ export default function MealGroupListener() {
       for (const id of madeGroup.postIds) window.dispatchEvent(new CustomEvent('post-updated', {detail: {id}}));
       setMadeGroup(null);
       router.refresh();
-    } finally { setBusy(false); }
+    } catch { /* keep toast for retry */ } finally { setBusy(false); }
   };
 
   const undoJoin = async () => {
@@ -170,7 +170,7 @@ export default function MealGroupListener() {
       window.dispatchEvent(new CustomEvent('post-updated', {detail: {id: joined.postId}}));
       setJoined(null);
       router.refresh();
-    } finally { setBusy(false); }
+    } catch { /* keep toast for retry */ } finally { setBusy(false); }
   };
 
   return <>
@@ -227,9 +227,11 @@ export function DayMealGroupQuestion({day, zone}: {day: string; zone: string}) {
     />
     {keptLine !== null && <p role="status" className="fixed inset-x-screen-x bottom-[calc(168px+env(safe-area-inset-bottom))] z-[75] rounded-[12px] bg-text px-4 py-3 text-comment text-surface">{t('keptSeparateLine')}</p>}
     {madeGroup && <UndoToast key={madeGroup.key} text={t('madeOneMealToast', {count: madeGroup.count})} ms={8000} placement="social" onUndo={async () => {
-      await postAction({action: 'split', groupId: madeGroup.groupId, timeZone: zone});
-      setMadeGroup(null);
-      router.refresh();
+      try {
+        await postAction({action: 'split', groupId: madeGroup.groupId, timeZone: zone});
+        setMadeGroup(null);
+        router.refresh();
+      } catch { /* keep toast for retry */ }
     }}/>}
   </>;
 }

@@ -1,6 +1,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {optionalRead} from '@/lib/posts/optional-read';
 import {encodeFeedCursor, parseFeedCursor} from '@/lib/posts/feed-cursor';
+import {isUuid} from '@/lib/posts/items';
 
 export type MealEngagement = {
   like_count: number;
@@ -26,9 +27,11 @@ export function parseReplyBody(input: unknown): {body: string; mediaId: string |
   if (!input || typeof input !== 'object' || !('body' in input) || typeof input.body !== 'string') return null;
   const body = input.body.trim();
   if (!body || body.includes('\0') || Array.from(body).length > 1000) return null;
-  const raw = 'mediaId' in input ? input.mediaId : null;
-  const mediaId = typeof raw === 'string' && /^[0-9a-f-]{36}$/i.test(raw) ? raw : null;
-  return {body, mediaId};
+  if ('mediaId' in input && input.mediaId != null) {
+    if (typeof input.mediaId !== 'string' || !isUuid(input.mediaId)) return null;
+    return {body, mediaId: input.mediaId};
+  }
+  return {body, mediaId: null};
 }
 
 export async function readMealEngagement(db: SupabaseClient, ids: readonly string[]): Promise<Map<string, MealEngagement>> {
