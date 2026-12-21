@@ -94,7 +94,7 @@ export default function MealGroupListener() {
   const [joined, setJoined] = useState<{postId: string; mealFrom: string; key: number} | null>(null);
   const [madeGroup, setMadeGroup] = useState<{groupId: string; postIds: string[]; count: number; key: number} | null>(null);
   const [keptLine, setKeptLine] = useState<number | null>(null);
-  const keptTimer = useRef<ReturnType<typeof setTimeout>>();
+  const keptTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const seen = useRef(new Set<string>());
   const showKeptLine = useCallback(() => {
@@ -200,7 +200,7 @@ export function DayMealGroupQuestion({day, zone}: {day: string; zone: string}) {
   const [question, setQuestion] = useState<MealGroupSuggestion | null>(null);
   const [madeGroup, setMadeGroup] = useState<{groupId: string; postIds: string[]; count: number; key: number} | null>(null);
   const [keptLine, setKeptLine] = useState<number | null>(null);
-  const keptTimer = useRef<ReturnType<typeof setTimeout>>();
+  const keptTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const showKeptLine = useCallback(() => {
     setKeptLine(Date.now());
