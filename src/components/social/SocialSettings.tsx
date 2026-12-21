@@ -14,8 +14,9 @@ export default function SocialSettings({defaultVisibility,mealCount,groupSetting
  const [current,setCurrent]=useState(defaultVisibility),[mode,setMode]=useState<'default'|'earlier'|'confirm'|null>(null),[choice,setChoice]=useState(defaultVisibility),[busy,setBusy]=useState(false),[error,setError]=useState(false);
  const [serverDefault,setServerDefault]=useState(defaultVisibility);
  const [groups,setGroups]=useState(groupSettings??null),[groupBusy,setGroupBusy]=useState(false),[groupError,setGroupError]=useState(false);
+ const [serverGroups,setServerGroups]=useState(groupSettings??null);
  const incomingGroups=groupSettings??null;
- if(!groupBusy&&(groups?.suggestions!==incomingGroups?.suggestions||groups?.notify!==incomingGroups?.notify||(groups===null)!==(incomingGroups===null)))setGroups(incomingGroups);
+ if(!groupBusy&&(serverGroups?.suggestions!==incomingGroups?.suggestions||serverGroups?.notify!==incomingGroups?.notify||(serverGroups===null)!==(incomingGroups===null))){setServerGroups(incomingGroups);setGroups(incomingGroups);}
  const saveGroups=async(next:{suggestions:boolean;notify:boolean})=>{setGroupBusy(true);setGroupError(false);try{const r=await fetch('/api/social/settings',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({setting:'meal_groups',value:next})});if(!r.ok)throw Error();setGroups(next);router.refresh();}catch{setGroupError(true);}finally{setGroupBusy(false);}};
  if(serverDefault!==defaultVisibility){setServerDefault(defaultVisibility);setCurrent(defaultVisibility);}
  const save=async(value:MealVisibility,earlier:boolean)=>{setBusy(true);setError(false);try{const r=await fetch('/api/social/settings',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({setting:'default_visibility',value,apply_earlier:earlier})});if(!r.ok)throw Error();if(!earlier)setCurrent(value);setMode(null);router.refresh();}catch{setError(true);}finally{setBusy(false);}};

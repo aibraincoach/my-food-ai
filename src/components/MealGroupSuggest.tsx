@@ -74,15 +74,15 @@ export default function MealGroupListener() {
     try {
       const response = await fetch(`/api/meal-groups?postId=${encodeURIComponent(postId)}&tz=${encodeURIComponent(deviceZone())}`, {cache: 'no-store'});
       if (!response.ok) return;
-      seen.current.add(postId);
       const data = await response.json().catch(() => null);
       if (data?.ok === true && data.action === 'suggest') {
         const suggestion = parseSuggestion(data);
-        if (suggestion) setQuestion(suggestion);
+        if (suggestion) {seen.current.add(postId);setQuestion(suggestion);}
       } else if (data?.ok === true && data.action === 'join' && typeof data.groupId === 'string') {
         if (data.alreadyJoined !== true) {
           await postAction({action: 'join', groupId: data.groupId, postId, timeZone: deviceZone()});
         }
+        seen.current.add(postId);
         setJoined({postId, key: Date.now()});
         void fetch('/api/meal-groups', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'ackAutoJoin', postId})}).catch(() => undefined);
         window.dispatchEvent(new CustomEvent('post-updated', {detail: {id: postId}}));
