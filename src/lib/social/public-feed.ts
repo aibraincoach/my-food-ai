@@ -48,6 +48,12 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
  const emittedGroups=new Set<string>();
  const pendingGroups=new Map<string,{row:IdRow;link:PublicGroupLink;position:number}>();
  let excludedIds=excluded,beforeCursor=beforeAt;
+ const pageNextFromRows=(rows:IdRow[],fallback:PublicFeedPage['next'])=>{
+  const sorted=sortIdRows(rows);
+  if(sorted.length<=PAGE_SIZE)return fallback;
+  const twelfth=sorted[PAGE_SIZE-1]!;
+  return encodePublicCursor({excluded:sorted.slice(0,PAGE_SIZE).map(row=>row.id),before:{id:twelfth.id,eaten_at:twelfth.eaten_at}});
+ };
  const buildPage=async(rows:IdRow[],pageNext:PublicFeedPage['next'])=>{
   const page=sortIdRows(rows).slice(0,PAGE_SIZE);
   const needed=[...new Set(page.flatMap(row=>links.get(row.id)?.postIds??[row.id]))];
@@ -82,7 +88,7 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
   if(error)throw Error('Public meals could not be read.');
   if(!Array.isArray(data)||data.length>PAGE_SIZE||data.some(row=>!row||!UUID.test(row.id)||!validTimestamp(row.eaten_at)||typeof row.has_more!=='boolean')||new Set(data.map(row=>row.id)).size!==data.length)throw Error('Invalid public meal page');
   const selected=data as IdRow[];
-  if(!selected.length)return{cards:[],next:null};
+  if(!selected.length)return repRows.length?buildPage(repRows,null):{cards:[],next:null};
   const hasMore=selected[0]?.has_more??false;
   const batchLinks=await readPublicGroupLinks(db,selected.map(row=>row.id));
   for(const[postId,link]of batchLinks)links.set(postId,link);
@@ -112,11 +118,11 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
    const repVisible=await readPublicVisibleIds(db,repIds);
    waitForRepresentative=repIds.some(repId=>repVisible.has(repId));
   }
-  if(repRows.length&&(repRows.length>=PAGE_SIZE||!hasMore||waitForRepresentative))return buildPage(repRows,next);
+  if(repRows.length&&(repRows.length>=PAGE_SIZE||!hasMore||waitForRepresentative))return buildPage(repRows,pageNextFromRows(repRows,next));
   if(repRows.length<PAGE_SIZE&&next){excludedIds=nextExcluded;beforeCursor=nextBefore;continue;}
   if(!repRows.length)return{cards:[],next:lastNext};
  }
- return{cards:[],next:lastNext};
+ return repRows.length?buildPage(repRows,pageNextFromRows(repRows,lastNext)):{cards:[],next:lastNext};
 }
 type PublicGroupLink={groupId:string;postIds:string[]};
 async function readPublicGroupLinks(db:SupabaseClient,postIds:string[]):Promise<Map<string,PublicGroupLink>>{

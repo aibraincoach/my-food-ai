@@ -88,6 +88,60 @@ test('Home continuation skips accepted follows and examples, including pages wit
   assert.equal(second.next,null);
 });
 
+test('a pass cap still returns cards already collected in repRows',async()=>{
+ const solo=id(1),rep=id(99);
+ const rows=Array.from({length:12},(_,i)=>({...descriptor(i+2),has_more:true}));
+ let pass=0;
+ const page=await readPublicFeed({rpc:async(name,args)=>{
+  if(name==='public_meal_ids'){pass++;return{data:pass===1?[{id:solo,eaten_at:'2026-12-09T12:30:00Z',has_more:true}]:rows};}
+  if(name==='public_meal_group_links'){
+   if(args.p_post_ids.includes(solo))return{data:[]};
+   return{data:[{group_id:'g',post_id:rep,position:0},...args.p_post_ids.map((post_id,i)=>({group_id:'g',post_id,position:i+1}))]};
+  }
+  if(name==='read_public_meals')return{data:args.p_ids.filter(pid=>pid!==rep).map(pid=>({...card(1),id:pid}))};
+  return{data:[]};
+ }});
+ assert.equal(pass,10,'non-representative batches should burn passes without dropping solo');
+ assert.ok(page.cards.some(c=>c.id===solo),'pass cap must not discard repRows');
+ assert.ok(page.next);
+});
+
+test('multi-pass accumulation past twelve cards keeps overflow on the next cursor boundary',async()=>{
+ const batch1=Array.from({length:10},(_,i)=>({id:id(i+1),eaten_at:`2026-12-09T12:${String(20-i).padStart(2,'0')}:00Z`,has_more:true}));
+ const batch2=Array.from({length:6},(_,i)=>({id:id(11+i),eaten_at:`2026-12-09T11:${String(50-i).padStart(2,'0')}:00Z`,has_more:false}));
+ let idsCall=0;
+ const mk=pid=>({...card(1),id:pid});
+ const first=await readPublicFeed({rpc:async(name,args)=>{
+  if(name==='public_meal_ids'){idsCall++;return{data:idsCall===1?batch1:batch2};}
+  if(name==='read_public_meals')return{data:args.p_ids.map(mk)};
+  return{data:[]};
+ }});
+ assert.equal(first.cards.length,12);
+ assert.ok(first.next);
+ const cur=parsePublicCursor(first.next);
+ assert.equal(cur.before.id,id(12));
+ const tail=batch2.slice(2);
+ const second=await readPublicFeed({rpc:async(name,args)=>{
+  if(name==='public_meal_ids')return{data:tail};
+  if(name==='read_public_meals')return{data:args.p_ids.map(mk)};
+  return{data:[]};
+ }},first.next);
+ assert.deepEqual(second.cards.map(c=>c.id),tail.map(r=>r.id));
+});
+
+test('an empty follow-up batch still returns cards collected on earlier passes',async()=>{
+ const solo=id(1);
+ const mkCard=pid=>({...card(1),id:pid});
+ let pass=0;
+ const page=await readPublicFeed({rpc:async(name)=>{
+  if(name==='public_meal_ids'){pass++;return{data:pass===1?[{id:solo,eaten_at:'2026-12-09T12:00:00Z',has_more:true}]:[]};}
+  if(name==='read_public_meals')return{data:[mkCard(solo)]};
+  return{data:[]};
+ }});
+ assert.deepEqual(page.cards.map(c=>c.id),[solo]);
+ assert.equal(page.next,null);
+});
+
 test('a pass cap with only non-representative members returns the last cursor instead of null',async()=>{
  const rows=Array.from({length:12},(_,i)=>({...descriptor(i+1),has_more:true}));let calls=0;
  const page=await readPublicFeed({rpc:async(name,args)=>{if(name==='public_meal_ids'){calls++;return{data:rows};}if(name==='public_meal_group_links'){return{data:[{group_id:'g',post_id:id(99),position:0},...args.p_post_ids.map((post_id,i)=>({group_id:'g',post_id,position:i+1}))]};}return{data:[]};}});
