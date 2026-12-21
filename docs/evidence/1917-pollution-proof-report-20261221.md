@@ -11,8 +11,8 @@ Planner conditions (a) and (b).
 
 | Run | Log | Result |
 |-----|-----|--------|
-| Target suites **alone** on **fresh** stack (before paging) | `docs/evidence/1917-proof-fresh-alone-20261221T.log` | **19 pass / 0 fail** (discover×3, examples×5, public-front-page×10, owner-mcp×1) |
-| **`public-feed-paging` without teardown** (ac6ea3fa copy), then same suites on **same** DB | `docs/evidence/1917-proof-after-paging-pollution-20261221T.log` | **8 pass / 11 fail** — same planner-named projection failures as polluted shared run |
+| Target suites **alone** on **fresh** stack (before paging) | `docs/evidence/1917-proof-fresh-alone-20261221T.log` (worktree; `*.log` gitignored) | **19 pass / 0 fail** — log footer: `# pass 19`, `# fail 0` |
+| **`public-feed-paging` without teardown** (ac6ea3fa copy), then same suites on **same** DB | `docs/evidence/1917-proof-after-paging-pollution-20261221T.log` (worktree) | **8 pass / 11 fail** — log footer: `# pass 8`, `# fail 11` |
 | After **`public-feed-paging` with teardown** (current file), same suites on polluted proof DB | ad-hoc re-run | **19 pass / 0 fail** |
 
 **Conclusion:** Not a 0191/0192 SQL regression in isolation; failures reproduce only after committed paging seeds. Fix belongs on the **polluter** (`public-feed-paging`).

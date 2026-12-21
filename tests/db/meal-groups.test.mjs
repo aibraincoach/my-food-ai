@@ -258,6 +258,7 @@ test('remove_meal_from_group dismissal blocks worker re-join until explicit grou
   if public.suggest_meal_group(p4,'UTC')->>'action'<>'join' then raise exception 'new photo should still join remaining group'; end if;
   perform set_config('role','authenticated',true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform public.split_meal_group(gid,'UTC');
   g:=public.group_meals(array[p1,p2,p3],'UTC');
   if g->>'group_id' is null then raise exception 'explicit regroup failed: %',g; end if;
   if exists(select 1 from public.meal_group_dismissals d where d.user_id=u and d.anchor_post_id=p2) then raise exception 'regroup left dismissal'; end if;
@@ -722,6 +723,28 @@ test('shift_meal_eaten_at refuses 10 minutes ahead and accepts 4 minutes ahead o
  select 'SHIFT_FUTURE_WINDOW_PASS';`;
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/SHIFT_FUTURE_WINDOW_PASS/);
+});
+
+test('deleting the last meal_group_posts rows prunes meal_groups and share links',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); g jsonb; gid uuid; sha text:=repeat('d',64); cipher text:=repeat('A',16)||'.'||repeat('B',51); begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('role','authenticated',true);
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'prune-a',now()-interval '30 minutes','ready','everyone'),
+   (p2,u,'prune-b',now()-interval '25 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values (p1,35.6812,139.7671),(p2,35.6812,139.7671);
+  g:=public.group_meals(array[p1,p2],'UTC'); gid:=(g->>'group_id')::uuid;
+  perform set_config('role','postgres',true);
+  perform public.replace_meal_group_share_link(gid,u,sha,cipher,'v1',true);
+  delete from public.meal_group_posts where group_id=gid;
+  if exists(select 1 from public.meal_groups where id=gid) then raise exception 'meal_groups row left'; end if;
+  if exists(select 1 from public.meal_group_share_links where group_id=gid) then raise exception 'share link left'; end if;
+ end $t$;
+ select 'GROUP_PRUNE_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/GROUP_PRUNE_PASS/);
 });
 
 test('delete_post on a grouped meal soft-deletes every member without media_cleanup jobs; restore brings group back',()=>{

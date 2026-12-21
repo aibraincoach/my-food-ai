@@ -19,8 +19,11 @@ begin
  )
  update public.meal_group_posts gp set position=o.new_position from ordered o where gp.group_id=gid and gp.post_id=o.post_id;
  select count(*) into remaining from public.meal_group_posts where group_id=gid;
- if remaining < 2 then delete from public.meal_groups where id=gid and user_id=uid; end if;
- update public.meal_groups set updated_at=clock_timestamp() where id=gid and user_id=uid;
+ if remaining < 2 then
+  delete from public.meal_groups where id=gid and user_id=uid;
+ else
+  update public.meal_groups set updated_at=clock_timestamp() where id=gid and user_id=uid;
+ end if;
  return jsonb_build_object('ok',true,'group_id',case when remaining<2 then null else gid end,'removed',1);
 end $$;
 
@@ -113,7 +116,57 @@ begin
  return jsonb_build_object('ok', true, 'action', 'suggest', 'anchor_post_id', anchor, 'post_ids', to_jsonb(chain), 'count', cardinality(chain));
 end $$;
 
--- Owner MCP feed: representatives only, with merged group items/photos like owner_mcp_get_meal.
+-- One admin_post_content read per group member (items + photos).
+create or replace function public.owner_mcp_get_meal(p_actor uuid, p_token uuid, p_tool text, p_post uuid) returns jsonb
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare content jsonb; post jsonb; extra jsonb; gid uuid; rep uuid; members uuid[]; merged_items jsonb; merged_photos jsonb; caption text;
+begin
+ perform public.owner_mcp_set_context(p_actor, p_token, p_tool);
+ if p_post is null then raise exception 'Unavailable' using errcode='22023'; end if;
+ select gp.group_id into gid from public.meal_group_posts gp where gp.post_id = p_post;
+ if gid is not null then
+  select array_agg(gp.post_id order by gp.position) into members from public.meal_group_posts gp where gp.group_id = gid;
+  select gp.post_id into rep from public.meal_group_posts gp
+   where gp.group_id = gid and public.photo_screen_allows(gp.post_id, p_actor)
+   order by gp.position limit 1;
+  if rep is null then raise exception 'Unavailable' using errcode = '42501'; end if;
+ else rep := p_post; end if;
+ content := public.admin_read_content(p_actor, 'meal', null, rep, null, null, 12);
+ post := content->'posts'->0;
+ if post is null or jsonb_typeof(post) = 'null' then raise exception 'Unavailable' using errcode='42501'; end if;
+ if gid is not null then
+  with member_content as (
+   select u.ord, public.admin_post_content(u.member_id) as body
+    from unnest(members) with ordinality as u(member_id, ord)
+    where public.photo_screen_allows(u.member_id, p_actor)
+  )
+  select
+   coalesce((select jsonb_agg(x.i order by meal_ord, item_ix) from (
+     select mc.ord as meal_ord, row_number() over (partition by mc.ord) as item_ix, x.i
+      from member_content mc
+      cross join lateral jsonb_array_elements(coalesce(mc.body->'items', '[]'::jsonb)) x(i)
+    ) s), '[]'::jsonb),
+   coalesce((select jsonb_agg(x.ph order by meal_ord, photo_ix) from (
+     select mc.ord as meal_ord, row_number() over (partition by mc.ord) as photo_ix, x.ph
+      from member_content mc
+      cross join lateral jsonb_array_elements(coalesce(mc.body->'photos', '[]'::jsonb)) x(ph)
+    ) s), '[]'::jsonb)
+  into merged_items, merged_photos;
+  select p.caption into caption from public.posts p
+   where p.id = any (members) and btrim(p.caption) <> '' and public.photo_screen_allows(p.id, p_actor)
+   order by array_position(members, p.id) limit 1;
+  post := post || jsonb_build_object('caption', coalesce(caption, post->>'caption'), 'items', merged_items, 'photos', merged_photos,
+   'group', jsonb_build_object('id', gid, 'post_ids', to_jsonb(members)));
+ end if;
+ select jsonb_build_object(
+  'comments', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'author', c.author, 'body', c.body, 'message', c.message, 'created_at', c.created_at, 'reverted_at', c.reverted_at) order by c.created_at, c.id) from public.post_comments c where c.post_id = rep), '[]'::jsonb),
+  'replies', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'user_id', r.user_id, 'body', r.body, 'created_at', r.created_at) order by r.created_at, r.id) from public.post_replies r where r.post_id = rep), '[]'::jsonb),
+  'likes', coalesce((select jsonb_agg(jsonb_build_object('user_id', l.user_id, 'created_at', l.created_at) order by l.created_at, l.user_id) from public.post_likes l where l.post_id = rep), '[]'::jsonb),
+  'model_calls', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'kind', m.kind, 'started_at', m.started_at, 'duration_ms', m.duration_ms, 'input_tokens', m.input_tokens, 'output_tokens', m.output_tokens, 'model', m.model, 'host', m.host, 'fdc_id', m.fdc_id, 'reference_ref', m.reference_ref, 'error', m.error) order by m.started_at, m.id) from public.model_calls m where m.post_id = rep), '[]'::jsonb)
+ ) into extra;
+ return post || extra;
+end $$;
+
 create or replace function public.owner_mcp_get_feed(p_actor uuid,p_token uuid,p_tool text,p_target uuid,p_before timestamptz default null,p_before_id uuid default null,p_limit integer default 20)returns jsonb
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare content jsonb; filtered jsonb := '[]'::jsonb; fetch_lim int;
@@ -142,16 +195,24 @@ begin
   if gid is not null then
    select array_agg(gp.post_id order by gp.position) into members from public.meal_group_posts gp where gp.group_id = gid;
    select coalesce(jsonb_agg(i order by meal_ord, item_ix), '[]'::jsonb) into merged_items from (
-    select x.i, u.ord as meal_ord, row_number() over (partition by u.ord) as item_ix
-     from unnest(members) with ordinality as u(member_id, ord)
-     cross join lateral jsonb_array_elements(coalesce(public.admin_post_content(u.member_id)->'items', '[]'::jsonb)) x(i)
-     where public.photo_screen_allows(u.member_id, p_actor)
+    with member_content as (
+     select u.ord, public.admin_post_content(u.member_id) as body
+      from unnest(members) with ordinality as u(member_id, ord)
+      where public.photo_screen_allows(u.member_id, p_actor)
+    )
+    select x.i, mc.ord as meal_ord, row_number() over (partition by mc.ord) as item_ix
+     from member_content mc
+     cross join lateral jsonb_array_elements(coalesce(mc.body->'items', '[]'::jsonb)) x(i)
    ) z;
    select coalesce(jsonb_agg(ph order by meal_ord, photo_ix), '[]'::jsonb) into merged_photos from (
-    select x.ph, u.ord as meal_ord, row_number() over (partition by u.ord) as photo_ix
-     from unnest(members) with ordinality as u(member_id, ord)
-     cross join lateral jsonb_array_elements(coalesce(public.admin_post_content(u.member_id)->'photos', '[]'::jsonb)) x(ph)
-     where public.photo_screen_allows(u.member_id, p_actor)
+    with member_content as (
+     select u.ord, public.admin_post_content(u.member_id) as body
+      from unnest(members) with ordinality as u(member_id, ord)
+      where public.photo_screen_allows(u.member_id, p_actor)
+    )
+    select x.ph, mc.ord as meal_ord, row_number() over (partition by mc.ord) as photo_ix
+     from member_content mc
+     cross join lateral jsonb_array_elements(coalesce(mc.body->'photos', '[]'::jsonb)) x(ph)
    ) z;
    select po.caption into caption from public.posts po
     where po.id = any (members) and btrim(po.caption) <> '' and public.photo_screen_allows(po.id, p_actor)
@@ -163,5 +224,20 @@ begin
  end loop;
  return content||jsonb_build_object('posts',coalesce(filtered,'[]'::jsonb));
 end$$;
+
+-- Hard purge: drop empty meal_groups (and cascade share links) when the last member row goes.
+create or replace function public.meal_group_prune_empty_group() returns trigger
+language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+ if not exists (select 1 from public.meal_group_posts mgp where mgp.group_id = old.group_id) then
+  delete from public.meal_groups g where g.id = old.group_id;
+ end if;
+ return old;
+end $$;
+
+drop trigger if exists meal_group_posts_prune_empty on public.meal_group_posts;
+create trigger meal_group_posts_prune_empty
+ after delete on public.meal_group_posts
+ for each row execute function public.meal_group_prune_empty_group();
 
 commit;

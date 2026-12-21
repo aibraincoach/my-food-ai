@@ -116,6 +116,23 @@ test('camera reads only its own default audience with no write and no cache',asy
  assert.deepEqual(h.calls.queries[0].filters,[['id',actor]]);assert.equal(h.calls.writes.length,0);
 });
 
+test('social settings GET degrades when meal-group profile columns are absent',async()=>{
+ const source=readFileSync(new URL('../src/app/api/social/settings/route.ts',import.meta.url),'utf8');
+ const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
+ const exports={};let pass=0;
+ const db={auth:{getUser:async()=>({data:{user:{id:actor}}})},from(table){
+  const q={table,filters:[],selectCols:''};
+  return{select(cols){q.selectCols=cols;return this;},eq(k,v){q.filters.push([k,v]);return this;},
+   async maybeSingle(){
+    if(table==='profiles'&&q.selectCols.includes('group_suggestions_enabled')&&pass===0){pass++;return{data:null,error:{code:'42703'}};}
+    return{data:{default_visibility:'only_me'},error:null};
+   }};
+ }};
+ vm.runInNewContext(compiled.outputText,{exports,Response,require(name){if(name==='@/lib/supabase/server')return{createClient:async()=>db};if(name==='@/lib/social/visibility')return visibility;throw Error(name);}});
+ const r=await exports.GET(request('/api/social/settings'));
+ assert.equal(r.status,200);assert.deepEqual(await r.json(),{default_visibility:'only_me'});
+});
+
 // Stateful VM boundary: real settings handlers and API route, with hook cells
 // retained by the parent JSX key just as React retains component state by key.
 test('saving a default then opening earlier meals survives the server refresh and applies exactly once',async()=>{
