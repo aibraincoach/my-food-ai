@@ -38,3 +38,10 @@ export async function readOwnerAgentConnections(ownerId:string,signal?:AbortSign
  if(error||!Array.isArray(data))throw Error('Owner connections could not be loaded.');
  return projectOwnerAgentConnections(data);
 }
+
+/** #1468: count of wrong-number reports not yet opened (owner/admin only). */
+export async function readUnopenedReportCount(signal?:AbortSignal){signal?.throwIfAborted();const{user}=await requireOwner(signal);signal?.throwIfAborted();const query=createAdminClient(signal).rpc('admin_unopened_meal_report_count',{p_actor:user.id});const{data,error}=signal?await query.abortSignal(signal):await query;signal?.throwIfAborted();if(error)throw Error('Unopened report count could not be read.');const n=Number(data);if(!Number.isSafeInteger(n)||n<0)throw Error('Unopened report count could not be read.');return n;}
+/** #1468: mark one report opened; returns false if it cannot be marked. */
+export async function markReportOpened(reportId:string,signal:AbortSignal){const{user}=await requireOwner(signal);if(!adminUuid(reportId))notFound();const{data,error}=await createAdminClient(signal).rpc('admin_mark_meal_report_opened',{p_actor:user.id,p_report_id:reportId});if(error)throw Error('Report could not be opened.');return data===true;}
+/** #1468: one report with its reported snapshot for the open view (audited). */
+export async function readAdminReport(reportId:string,signal:AbortSignal){const{user}=await requireOwner(signal);if(!adminUuid(reportId))notFound();const{data,error}=await createAdminClient(signal).rpc('admin_read_report',{p_actor:user.id,p_report_id:reportId});if(error)throw Error('Report could not be read.');if(!data)notFound();const r=record(data);return{id:uuid(r.id),post_id:uuid(r.post_id),user_id:uuid(r.user_id),handle:optional(r.handle),kind:text(r.kind),reason:text(r.reason),note:text(r.note),created_at:stamp(r.created_at),opened_at:r.opened_at===null?null:stamp(r.opened_at),meal_caption:typeof r.meal_caption==='string'?r.meal_caption:'',meal_deleted:r.meal_deleted===true,snapshot:r.snapshot??null};}

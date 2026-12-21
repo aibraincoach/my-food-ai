@@ -367,10 +367,17 @@ self.addEventListener("push", (event) => {
     return;
   }
   if (!payload || !/^[0-9a-f-]{36}$/i.test(payload.postId)) return;
+  // #1468: a second action where the phone shows notification actions; the
+  // lock-screen text stays exactly what #1465 sends (no extra numbers).
+  const ja = String((self.navigator && self.navigator.language) || "en").toLowerCase().startsWith("ja");
   event.waitUntil(self.registration.showNotification(payload.title || "Your meal is ready", {
     body: typeof payload.body === "string" ? payload.body : undefined,
     image: typeof payload.image === "string" ? payload.image : undefined,
     icon: "/icons/icon-192.png", tag: `meal:${payload.postId}`,
+    actions: [
+      { action: "open", title: ja ? "開く" : "Open" },
+      { action: "report", title: ja ? "数値の間違いを報告" : "Report a wrong number" },
+    ],
     data: { postId: payload.postId },
   }));
 });
@@ -380,7 +387,8 @@ self.addEventListener("notificationclick", (event) => {
   const id = groupAnchor || event.notification.data?.postId;
   if (!/^[0-9a-f-]{36}$/i.test(id || "")) return;
   event.waitUntil((async () => {
-    const url = new URL(groupAnchor ? `/posts/${id}?mealGroup=1` : `/posts/${id}`, self.location.origin).href;
+    const query = groupAnchor ? "?mealGroup=1" : (event.action === "report" ? "?report=1" : "");
+    const url = new URL(`/posts/${id}${query}`, self.location.origin).href;
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const window of windows) {
       if (new URL(window.url).origin !== self.location.origin) continue;
