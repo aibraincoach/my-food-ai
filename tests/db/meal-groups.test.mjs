@@ -257,6 +257,26 @@ test('owner agent group links are service-only and list every member in order',(
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/MEAL_GROUPS_OWNER_LINKS_PASS/);
 });
+test('join at the member cap stays idempotent for an existing member',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); g jsonb; gid uuid; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  perform set_config('role','postgres',true);
+  create or replace function public.meal_group_max_members() returns integer language sql immutable parallel safe set search_path = '' as $$ select 2; $$;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('role','authenticated',true);
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'one',now()-interval '20 minutes','ready','everyone'),
+   (p2,u,'two',now()-interval '18 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671),(p2,35.6812,139.7671);
+  g:=public.group_meals(array[p1,p2],'UTC'); gid:=(g->>'group_id')::uuid;
+  if public.join_meal_group(gid,p1,'UTC')->>'joined'<>'0' then raise exception 'repeat join on full group not idempotent'; end if;
+  begin perform public.join_meal_group(gid,gen_random_uuid(),'UTC'); raise exception 'third join allowed'; exception when invalid_parameter_value then null; end;
+ end $t$;
+ select 'JOIN_CAP_IDEMPOTENT_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/JOIN_CAP_IDEMPOTENT_PASS/);
+});
 test('whole-meal private share link resolves the group and ends after split; per-post link stays single',()=>{
  const body=`${fixture}
  do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); m1 uuid:=gen_random_uuid(); m2 uuid:=gen_random_uuid(); i1 uuid:=gen_random_uuid(); i2 uuid:=gen_random_uuid(); g jsonb; gid uuid; sha text:=repeat('a',64); post_sha text:=repeat('b',64); cipher text:=repeat('A',16)||'.'||repeat('B',51); link jsonb; begin

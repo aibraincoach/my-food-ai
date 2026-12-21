@@ -80,7 +80,7 @@ test('0181-0189 rollback restores the old functions, drops the group schema, kee
  assert.equal(one(`select count(*) from public.post_items where post_id in('${p1}','${p2}','${p3}')`),'3');
 
  // Re-apply 0181-0189 so the remaining DB tests see the full schema again.
- for(const file of ['0181_meal_groups.sql','0182_meal_group_delete_restore.sql','0183_meal_group_suggestions.sql','0184_public_meal_group_links.sql','0185_meal_group_notification_read.sql','0186_meal_group_map.sql','0187_owner_meal_group_access.sql','0188_meal_group_share_links.sql','0189_meal_group_visibility.sql','0190_meal_group_pplx_rework.sql']){
+ for(const file of ['0181_meal_groups.sql','0182_meal_group_delete_restore.sql','0183_meal_group_suggestions.sql','0184_public_meal_group_links.sql','0185_meal_group_notification_read.sql','0186_meal_group_map.sql','0187_owner_meal_group_access.sql','0188_meal_group_share_links.sql','0189_meal_group_visibility.sql','0190_meal_group_pplx_rework.sql','0191_public_meal_ids_cards.sql','0192_join_share_pplx_medium.sql']){
   const r=psql('',{file:new URL('../../supabase/migrations/'+file,import.meta.url).pathname});
   assert.equal(r.status,0,file+': '+r.stderr);
  }
