@@ -67,7 +67,9 @@ export const REFUSED_TABLES:readonly string[]=[
 ];
 // Visible-but-denied columns: real columns no agent tool may return. Kept out
 // of OWNER_TABLES (never selectable) and out of secret handling (not secrets).
-export const REFUSED_COLUMNS:readonly string[]=['post_items.box','post_items.mask_path','meal_group_posts.auto_join_pending','meal_group_questions.send_claimed_at','meal_group_questions.push_attempts','meal_group_questions.push_outcome'];
+// meal_reports.opened_* — PLAN-1468 admin-console opened tracking (#0194); not
+// exposed on owner MCP readers (owners use admin RPCs / UI, not raw SQL tools).
+export const REFUSED_COLUMNS:readonly string[]=['post_items.box','post_items.mask_path','meal_group_posts.auto_join_pending','meal_group_questions.send_claimed_at','meal_group_questions.push_attempts','meal_group_questions.push_outcome','meal_reports.opened_at','meal_reports.opened_by'];
 const byTable=new Map(OWNER_TABLES.map(entry=>[entry.table,entry]));
 export function resolveReadTable(table:unknown,columns:unknown,filters:unknown):{table:string;columns:string[];filters:Record<string,string|number|boolean|null>}{
  if(typeof table!=='string')throw new AgentError('ownerMcpTableRefused',403);

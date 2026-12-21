@@ -30,4 +30,4 @@ begin
   or (select snapshot#>>'{items,0,carbs_g}' from public.meal_reports where id=report_id) is distinct from '22'
   or (select snapshot#>>'{items,0,fat_g}' from public.meal_reports where id=report_id) is distinct from '2' then raise exception 'Snapshot missing macros'; end if;
 end $test$;
-commit;
+rollback;

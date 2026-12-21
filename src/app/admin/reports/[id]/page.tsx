@@ -23,7 +23,7 @@ async function ReportContent({params,searchParams}:{params:Promise<{id:string}>;
   const backHref='/admin/reports'+(back?'?before='+encodeURIComponent(back)+(stack?'&stack='+encodeURIComponent(stack):''):'');
   if(loadError)return <ConsoleFrame actor={user.email??user.id} section="reports"><Link prefetch={false} href={backHref} className="inline-flex min-h-tap items-center underline">‹ {copy.backToReports}</Link><p role="alert" className="mt-4 text-detail text-muted">{errors('pageFailure')}</p><p className="text-detail text-muted">{errors('tryAgain')}</p></ConsoleFrame>;
   if(!report)notFound();
-  const totalKcal=reportedNutrition(report.snapshot,null).calories;
+  const totalKcal=reportedNutrition(report.snapshot).calories;
   return <ConsoleFrame actor={user.email??user.id} section="reports">
    {!report.opened_at && <OpenReport reportId={id}/>}
    <Link prefetch={false} href={backHref} className="inline-flex min-h-tap items-center underline">‹ {copy.backToReports}</Link>

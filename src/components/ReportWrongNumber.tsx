@@ -2,6 +2,7 @@
 import {Button} from '@/components/ui/Button';
 import {Sheet} from '@/components/ui/Sheet';
 import {useTranslations} from 'next-intl';
+import {useSearchParams} from 'next/navigation';
 import {useEffect, useRef, useState} from 'react';
 import {buildReportRequest,clampReportNote,initialReportChoice,reportOutcome,type ReportPhase,type ReportRevision} from '@/lib/reports/submit';
 
@@ -13,6 +14,8 @@ type Revision = ReportRevision;
 type Phase = ReportPhase;
 
 export default function ReportWrongNumber({postId, autoOpen = false}: {postId: string; autoOpen?: boolean}) {
+  const searchParams = useSearchParams();
+  const reportDeepLink = searchParams.get('report') === '1';
   const t = useTranslations('postMenu');
   const support = useTranslations('support');
   const errors = useTranslations('errors');
@@ -34,6 +37,7 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
     const token = ++loadToken.current;
     setOpen(true); setPhase('loading'); setFood('whole'); setReason(''); setNote('');
     requestId.current = crypto.randomUUID();
+    lastAttempt.current = '';
     try {
       const response = await fetch(`/api/posts/${postId}/reports`, {cache: 'no-store'});
       if (token !== loadToken.current) return;
@@ -52,23 +56,25 @@ export default function ReportWrongNumber({postId, autoOpen = false}: {postId: s
   };
 
   useEffect(() => {
-    const flag = autoOpen || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('report') === '1');
+    const flag = autoOpen || reportDeepLink;
     if (!flag) return;
     const timer = setTimeout(() => {
+      // PLAN-1468: same-post client navigation to ?report=1 must open the sheet.
       // Strip ?report=1 only when this instance actually opens, so StrictMode's
       // second effect run and a second mounted overlay still see the flag.
-      if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('report') === '1') {
-        if (!autoOpen) {
+      if (!autoOpen) {
+        if (!reportDeepLink) return;
+        if (typeof window !== 'undefined') {
           const url = new URL(window.location.href);
           url.searchParams.delete('report');
           window.history.replaceState(null, '', url.pathname + url.search + url.hash);
         }
-      } else if (!autoOpen) return;
+      }
       void openSheet();
     }, 0);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoOpen, postId]);
+  }, [autoOpen, postId, reportDeepLink]);
 
   const submit = async () => {
     if (!revision || busy.current || (phase !== 'form' && phase !== 'failed') || !reason) return;
