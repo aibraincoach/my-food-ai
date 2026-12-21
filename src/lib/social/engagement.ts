@@ -1,7 +1,8 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {optionalRead} from '@/lib/posts/optional-read';
 import {encodeFeedCursor, parseFeedCursor} from '@/lib/posts/feed-cursor';
-import {isUuid} from '@/lib/posts/items';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
 
 export type MealEngagement = {
   like_count: number;

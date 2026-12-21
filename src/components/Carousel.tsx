@@ -135,9 +135,9 @@ export function FirstPhoto({url,alt}:{url:string;alt:string}) {
 /* Native sibling bitmaps must retain their decode and paint lifecycle. */
 /* eslint-disable @next/next/no-img-element */
 export function MealPhoto({url,priority,alt,className}:{url:string;priority?:boolean;alt:string;className?:string}) {
- priority=Boolean(priority);
+ const eager=Boolean(priority);
  const photoClass=className??'h-full w-full object-cover';
- if(priority)registerFirstPhoto();
+ if(eager)registerFirstPhoto();
  const t=useTranslations('post');
  const [read,setRead]=useState({path:imageIdentity(url),url,failed:false});
  const image=useRef<HTMLImageElement>(null);
