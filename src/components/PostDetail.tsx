@@ -39,7 +39,7 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
   owner?readPostComments(supabase,id).catch(()=>null):null,
   ready?user??supabase.auth.getUser().then(result=>result.data.user):null,
   owner?supabase.from('post_locations').select('post_id').eq('post_id',id).maybeSingle():Promise.resolve(null),
-  ready?supabase.rpc('read_meal_reply_media_ids',{p_post_id:id}).then(result=>Array.isArray(result.data)?result.data.filter((value):value is string=>typeof value==='string'):[]).catch(()=>[] as string[]):Promise.resolve([] as string[]),
+  ready?Promise.resolve(supabase.rpc('read_meal_reply_media_ids',{p_post_id:id})).then(result=>Array.isArray(result.data)?result.data.filter((value:unknown):value is string=>typeof value==='string'):[]).catch(()=>[] as string[]):Promise.resolve([] as string[]),
  ]);
  const hasLocation=Boolean(locationRow&&!locationRow.error&&locationRow.data);
  const group=detail.group?{groupId:detail.group.groupId,postIds:detail.group.postIds}:undefined;

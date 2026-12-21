@@ -95,7 +95,7 @@ export default function Carousel({slides,caption,postId,href,modelCommentId,fing
  </div>;
 }
 
-function SharedPhotoLink({href,label,children}:{href:string;label:string;children:ReactNode}){
+export function SharedPhotoLink({href,label,children}:{href:string;label:string;children:ReactNode}){
  const onPhotoLike=useContext(PhotoLikeContext);
  const router=useRouter();
  const enabled=Boolean(onPhotoLike);
@@ -134,7 +134,9 @@ export function FirstPhoto({url,alt}:{url:string;alt:string}) {
 
 /* Native sibling bitmaps must retain their decode and paint lifecycle. */
 /* eslint-disable @next/next/no-img-element */
-function MealPhoto({url,priority,alt}:{url:string;priority:boolean;alt:string}) {
+export function MealPhoto({url,priority,alt,className}:{url:string;priority?:boolean;alt:string;className?:string}) {
+ priority=Boolean(priority);
+ const photoClass=className??'h-full w-full object-cover';
  if(priority)registerFirstPhoto();
  const t=useTranslations('post');
  const [read,setRead]=useState({path:imageIdentity(url),url,failed:false});
@@ -173,7 +175,7 @@ function MealPhoto({url,priority,alt}:{url:string;priority:boolean;alt:string}) 
  const shownSharp=sharp?.url===active?sharp:null;
  const complete=shownSharp?.phase==='complete';
  const sources=priority?firstPhotoSources(active):{src:active,srcSet:feedPhotoSrcSet(active),sizes:FEED_PHOTO_SIZES};
- return <>{!complete&&(retry.retrying||retry.failed?<div className="size-full bg-card" aria-hidden="true"/>:<img key={retry.key} ref={image} data-first-photo={priority?"":undefined} src={priority||nearViewport?sources.src:undefined} srcSet={priority||nearViewport?sources.srcSet:undefined} crossOrigin="anonymous" sizes={sources.sizes} width={1080} height={1080} fetchPriority={priority?"high":undefined} loading={priority?"eager":"lazy"} decoding="async" alt={alt} className="h-full w-full object-cover"
+ return <>{!complete&&(retry.retrying||retry.failed?<div className="size-full bg-card" aria-hidden="true"/>:<img key={retry.key} ref={image} data-first-photo={priority?"":undefined} src={priority||nearViewport?sources.src:undefined} srcSet={priority||nearViewport?sources.srcSet:undefined} crossOrigin="anonymous" sizes={sources.sizes} width={1080} height={1080} fetchPriority={priority?"high":undefined} loading={priority?"eager":"lazy"} decoding="async" alt={alt} className={photoClass}
   onError={()=>{setRead({path:imageIdentity(active),url:active,failed:true});retry.onError();}}
   onLoad={()=>{setSharpFailed(previous=>previous?.url===active?null:previous);if(read.failed||read.url!==active||read.path!==imageIdentity(active))setRead({path:imageIdentity(active),url:active,failed:false});retry.onLoad();}}/>)}
   {/* The soft bitmap remains opaque until the mounted sharp sibling has painted. */}

@@ -1,7 +1,6 @@
 'use client';
-import MealPhoto from '@/components/MealPhoto';
 import DoubleTap from '@/components/DoubleTap';
-import SharedPhotoLink from '@/components/social/SharedPhotoLink';
+import {MealPhoto, SharedPhotoLink} from '@/components/Carousel';
 import {useLocale, useTranslations} from 'next-intl';
 import {formatNumber} from '@/i18n/format';
 import type {FeedPost} from '@/lib/posts/feed';
@@ -40,7 +39,7 @@ export default function GroupedFeedMedia({
     return <DoubleTap postId={postId} href={href} modelCommentId={modelCommentId} fingerprint={fingerprint}>{img}</DoubleTap>;
   };
   return (
-    <div className="relative aspect-square w-full overflow-hidden bg-card" aria-label={t('meal_photos')}>
+    <div className="relative aspect-square w-full overflow-hidden bg-card" aria-label={t('mealPhotos')}>
       <div className="grid h-full w-full grid-cols-3 grid-rows-2 gap-0.5">
         <div className="col-span-2 row-span-2 relative overflow-hidden">
           {wrap(0, hero.url, 'size-full object-cover', caption || t('mealPhoto'))}

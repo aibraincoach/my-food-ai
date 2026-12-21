@@ -108,10 +108,10 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
     eatenAtMin:post.group.eatenAtMin,
     eatenAtMax:post.group.eatenAtMax,
     photoCount:post.slides.filter(s=>s.kind!=='card'&&s.url).length,
-    kcal:Math.round(sumNutrition(post.items).calories),
+    kcal:Math.round(sumNutrition(post.items).calories ?? 0),
   }:null;
   const groupedCard=Boolean(groupMeta&&groupMeta.photoCount>=2);
-  const groupedMetaLine=groupMeta&&zone?formatGroupCardMetaLine(groupMeta,locale,zone,t,formatClock):null;
+  const groupedMetaLine=groupMeta&&zone?formatGroupCardMetaLine(groupMeta,locale,zone,(values)=>ts('groupedCardMeta',values),formatClock):null;
   const hasDrink=isSheetDrink(record,drink);
   const media=cardMedia(post,drink,upload);
   const slideCount=groupedCard?1:post.slides?.length??1;

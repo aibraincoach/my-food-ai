@@ -69,7 +69,7 @@ export function MealGroupQuestionSheet({
     } catch { setError(true); } finally { setBusy(false); }
   };
   const dayLine = variant === 'day' && suggestion.dayTotalKcal !== undefined
-    ? formatDayTotalLine(locale, {calories: suggestion.dayTotalKcal, protein_g: 0, carbs_g: 0, fat_g: 0, micronutrients: []}, tn, t)
+    ? formatDayTotalLine(locale, {calories: suggestion.dayTotalKcal, protein_g: 0, carbs_g: 0, fat_g: 0, fibre_g: 0, sugar_g: 0, sodium_mg: 0}, tn, (values) => t('dayTotalStays', values))
     : null;
   return <Sheet open modal onClose={() => { if (!busy) onClose(); }} label={t('groupQuestion', {count: suggestion.count})} panelStyle={{paddingTop: 12, paddingBottom: 34}}>
     <h2 className="text-sheet-head text-text">{t('groupQuestion', {count: suggestion.count})}</h2>

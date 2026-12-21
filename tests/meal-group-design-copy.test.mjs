@@ -12,11 +12,11 @@ test('group card meta aggregates time range, photo count and kcal',()=>{
  assert.equal(meta.photoCount,24);
  assert.equal(meta.kcal,2715);
  assert.equal(meta.eatenAtMin,'2026-11-22T12:10:00Z');
- const line=formatGroupCardMetaLine(meta,'en','UTC',(k,v)=>`${v.timeRange} · ${v.count} photos · ${v.kcal}`,(_v,z)=>z==='UTC'?'12:10':'x');
+ const line=formatGroupCardMetaLine(meta,'en','UTC',v=>`${v.timeRange} · ${v.count} photos · ${v.kcal}`,(value,z)=>z==='UTC'?'12:10':value);
  assert.match(line,/12:10/);
 });
 
 test('day total stays line uses formatted kcal',()=>{
- const line=formatDayTotalLine('en',{calories:2960,protein_g:0,carbs_g:0,fat_g:0,micronutrients:[]},v=>String(v), (k,v)=>k==='dayTotalStays'?`The day's total stays, ${v.total} either way.`:'');
+ const line=formatDayTotalLine('en',{calories:2960,protein_g:0,carbs_g:0,fat_g:0,fibre_g:0,sugar_g:0,sodium_mg:0},v=>String(v),v=>`The day's total stays, ${v.total} either way.`);
  assert.equal(line,"The day's total stays, 2,960 kcal either way.");
 });

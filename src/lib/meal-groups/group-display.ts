@@ -1,4 +1,4 @@
-import {formatCalories, sumNutrition, type NutritionTotals} from '@/lib/nutrition/totals';
+import {formatCalories, sumNutrition, type MealTotals} from '@/lib/nutrition/totals';
 import type {NutritionTranslator} from '@/i18n/nutrition';
 import type {Locale} from '@/i18n/locales';
 import {formatNumber} from '@/i18n/format';
@@ -22,7 +22,7 @@ export function groupCardMetaFromMembers(
     eatenAtMin: times[0],
     eatenAtMax: times[times.length - 1],
     photoCount,
-    kcal: Math.round(sumNutrition(items).calories),
+    kcal: Math.round(sumNutrition(items).calories ?? 0),
   };
 }
 
@@ -31,14 +31,14 @@ export function formatGroupCardMetaLine(
   meta: GroupCardMeta,
   locale: Locale,
   zone: string,
-  t: (key: string, values?: Record<string, string | number>) => string,
+  groupedCardMeta: (values: {timeRange: string; count: number; kcal: string}) => string,
   formatTime: (value: string, zone: string) => string,
 ): string {
   const start = formatTime(meta.eatenAtMin, zone);
   const end = formatTime(meta.eatenAtMax, zone);
   const range = start === end ? start : `${start}–${end}`;
   const kcal = formatNumber(locale, meta.kcal, {useGrouping: true});
-  return t('groupedCardMeta', {timeRange: range, count: meta.photoCount, kcal});
+  return groupedCardMeta({timeRange: range, count: meta.photoCount, kcal});
 }
 
 export function formatMealFromTime(value: string, locale: Locale, zone: string, formatTime: (value: string, zone: string) => string): string {
@@ -47,10 +47,10 @@ export function formatMealFromTime(value: string, locale: Locale, zone: string, 
 
 export function formatDayTotalLine(
   locale: Locale,
-  total: NutritionTotals,
+  total: MealTotals,
   tn: NutritionTranslator,
-  t: (key: string, values?: Record<string, string | number>) => string,
+  dayTotalStays: (values: {total: string}) => string,
 ): string {
-  const kcal = formatCalories(total.calories, tn, locale);
-  return t('dayTotalStays', {total: `${kcal} kcal`});
+  const kcal = formatCalories(total.calories ?? 0, tn, locale);
+  return dayTotalStays({total: `${kcal} kcal`});
 }
