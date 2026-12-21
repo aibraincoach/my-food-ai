@@ -34,13 +34,15 @@ function parseSuggestion(data:unknown):GroupSuggestionResult{
  return {ok:false,reason:'unavailable'};
 }
 
-/** Worker hook after markReady: only photo meals without not-eaten companions. */
+/** Worker hook after markReady: photo meals without not-eaten companions, only when grouping is enabled. */
 export async function suggestAfterReadyIfPhoto(db:SupabaseClient,postId:string):Promise<void>{
  if(!uuid.test(postId))return;
  const {data:photos,error:photoError}=await db.from('post_media').select('not_eaten').eq('post_id',postId).eq('kind','photo');
  if(photoError||!photos?.length||photos.some(row=>row.not_eaten))return;
- const {data:post}=await db.from('posts').select('status,render_time_zone').eq('id',postId).maybeSingle();
- if(post?.status!=='ready')return;
+ const {data:post}=await db.from('posts').select('status,render_time_zone,user_id').eq('id',postId).maybeSingle();
+ if(post?.status!=='ready'||typeof post.user_id!=='string')return;
+ const {data:profile}=await db.from('profiles').select('group_suggestions_enabled').eq('id',post.user_id).maybeSingle();
+ if(profile?.group_suggestions_enabled!==true)return;
  const zone=typeof post.render_time_zone==='string'&&post.render_time_zone?post.render_time_zone:'UTC';
  try{await suggestAfterPhoto(db,postId,zone);}catch{/* optional grouping */}
 }

@@ -198,6 +198,6 @@ export async function markReady(postId: string, admin: SupabaseClient = createAd
   }
   if(ready&&options.saveMeal!==false){const {error}=await admin.rpc('save_ready_meal',{p_post_id:postId});if(error)throw ioError('The saved meal could not be recorded.',error);}
   if (ready && options.notify !== false) await sendPostPush(admin, postId);
-  if(ready){try{await suggestAfterReadyIfPhoto(admin,postId);}catch{/* optional meal-group join */}}
+  if(ready)void suggestAfterReadyIfPhoto(admin,postId).catch(()=>{/* optional meal-group join */});
   return ready;
 }

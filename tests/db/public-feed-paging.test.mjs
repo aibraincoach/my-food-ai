@@ -26,7 +26,7 @@ function anonDb(){
 }
 async function walkFeed(db){
  const pages=[];let cursor=null;
- for(let n=0;n<60;n++){
+ for(let n=0;n<120;n++){
   const page=await readPublicFeed(db,cursor);
   pages.push(page);
   if(!page.next)break;
@@ -46,22 +46,22 @@ function assertNonIncreasing(cards){
 test('a: walks past 35 groups and 20 singles with no duplicate posts',async()=>{
  const users=[randomUUID(),randomUUID(),randomUUID()];
  let sql=users.map(u=>`insert into auth.users(id)values('${u}');insert into public.profiles(id,handle)values('${u}','pfa_${u.slice(0,8)}');`).join('\n');
- const groupMeta=[];const singles=[];let minute=0;const base=Date.UTC(2026,6,1,12,0,0);
+ const groupMeta=[];const singles=[];let slot=0;
  for(let g=0;g<35;g++){
   const gid=randomUUID(),owner=users[g%3],size=2+(g%3),members=[];
   for(let p=0;p<size;p++){
-   const pid=randomUUID();minute++;const at=new Date(base-minute*60_000).toISOString();
-   members.push({pid,position:p,at});
-   sql+=`insert into public.posts(id,user_id,status,visibility,eaten_at)values('${pid}','${owner}','ready','everyone','${at}');${photo(owner,pid)}`;
+   const pid=randomUUID();slot++;
+   members.push({pid,position:p,slot});
+   sql+=`insert into public.posts(id,user_id,status,visibility,eaten_at)values('${pid}','${owner}','ready','everyone',now()+interval '${5-slot} seconds');${photo(owner,pid)}`;
   }
   sql+=`insert into public.meal_groups(id,user_id)values('${gid}','${owner}');`;
   sql+=members.map(m=>`insert into public.meal_group_posts(group_id,post_id,user_id,position)values('${gid}','${m.pid}','${owner}',${m.position});`).join('\n');
   groupMeta.push({gid,anchor:members[0].pid,postIds:members.map(m=>m.pid)});
  }
  for(let s=0;s<20;s++){
-  const owner=users[s%3],pid=randomUUID();minute++;const at=new Date(base-minute*60_000).toISOString();
+  const owner=users[s%3],pid=randomUUID();slot++;
   singles.push(pid);
-  sql+=`insert into public.posts(id,user_id,status,visibility,eaten_at)values('${pid}','${owner}','ready','everyone','${at}');${photo(owner,pid)}`;
+  sql+=`insert into public.posts(id,user_id,status,visibility,eaten_at)values('${pid}','${owner}','ready','everyone',now()+interval '${5-slot} seconds');${photo(owner,pid)}`;
  }
  psql(sql);
  const ourPosts=new Set(groupMeta.flatMap(g=>g.postIds).concat(singles));
@@ -92,18 +92,13 @@ test('a: walks past 35 groups and 20 singles with no duplicate posts',async()=>{
 test('b: grouped meal appears once at the anchor time across a page boundary',async()=>{
  const u=randomUUID(),gid=randomUUID();
  const anchor=randomUUID(),newer=randomUUID(),solo=randomUUID();
- const tAnchor='2026-06-10T10:00:00.000Z',tNewer='2026-06-10T11:30:00.000Z',tSolo='2026-06-10T12:00:00.000Z';
  let sql=`insert into auth.users(id)values('${u}');insert into public.profiles(id,handle)values('${u}','pfb_${u.slice(0,8)}');`;
- const posts=[solo,anchor,newer];
- for(const [pid,at] of[[solo,tSolo],[anchor,tAnchor],[newer,tNewer]]){
-  sql+=`insert into public.posts(id,user_id,status,visibility,eaten_at)values('${pid}','${u}','ready','everyone','${at}');${photo(u,pid)}`;
- }
+ sql+=`insert into public.posts(id,user_id,status,visibility,eaten_at)values('${solo}','${u}','ready','everyone',now()+interval '4 minutes'),('${anchor}','${u}','ready','everyone',now()+interval '2 minutes'),('${newer}','${u}','ready','everyone',now()+interval '3 minutes');${photo(u,solo)}${photo(u,anchor)}${photo(u,newer)}`;
  sql+=`insert into public.meal_groups(id,user_id)values('${gid}','${u}');
 insert into public.meal_group_posts(group_id,post_id,user_id,position)values('${gid}','${anchor}','${u}',0),('${gid}','${newer}','${u}',1);`;
  for(let i=4;i<=14;i++){
-  const pid=randomUUID(),at=new Date(Date.parse(tSolo)+i*60_000).toISOString();
-  posts.push(pid);
-  sql+=`insert into public.posts(id,user_id,status,visibility,eaten_at)values('${pid}','${u}','ready','everyone','${at}');${photo(u,pid)}`;
+  const pid=randomUUID();
+  sql+=`insert into public.posts(id,user_id,status,visibility,eaten_at)values('${pid}','${u}','ready','everyone',now()+interval '${5-i} seconds');${photo(u,pid)}`;
  }
  psql(sql);
  const pages=await walkFeed(anonDb());
@@ -157,11 +152,12 @@ insert into public.meal_group_posts(group_id,post_id,user_id,position)values('${
 });
 
 test('e: microsecond ties at a page boundary still show each card once',async()=>{
- const u=randomUUID(),t='2026-06-13T10:00:00.000000Z';let sql=`insert into auth.users(id)values('${u}');insert into public.profiles(id,handle)values('${u}','pfe_${u.slice(0,8)}');`;
+ const u=randomUUID();let sql=`insert into auth.users(id)values('${u}');insert into public.profiles(id,handle)values('${u}','pfe_${u.slice(0,8)}');`;
  const ids=[];
+ const tie='2026-06-13T10:00:00.000001Z';
  for(let i=0;i<14;i++){
   const pid=randomUUID();ids.push(pid);
-  sql+=`insert into public.posts(id,user_id,status,visibility,eaten_at)values('${pid}','${u}','ready','everyone','${t}');${photo(u,pid)}`;
+  sql+=`insert into public.posts(id,user_id,status,visibility,eaten_at)values('${pid}','${u}','ready','everyone','${tie}');${photo(u,pid)}`;
  }
  psql(sql);
  const ours=new Set(ids);
