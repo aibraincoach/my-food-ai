@@ -767,9 +767,9 @@ test('owner_mcp_get_feed merges grouped items and photos on the representative c
   perform set_config('role','authenticated',true);
   g:=public.group_meals(array[p1,p2],'UTC');
   perform set_config('role','postgres',true);
-  insert into public.follows(follower_id,followee_id,status,accepted_at) values(u,u,'accepted',now()) on conflict do nothing;
+  insert into public.follows(follower_id,followee_id,status,accepted_at) values(adm,u,'accepted',now()) on conflict do nothing;
   perform set_config('role','service_role',true);
-  feed:=public.owner_mcp_get_feed(adm,tok,'get_feed',u,null,null,20);
+  feed:=public.owner_mcp_get_feed(adm,tok,'get_feed',adm,null,null,20);
   posts:=feed->'posts';
   if jsonb_array_length(posts)<>1 then raise exception 'feed length wrong: %',posts; end if;
   if (posts->0->>'id')<>p1::text then raise exception 'feed rep wrong: %',posts->0->>'id'; end if;
