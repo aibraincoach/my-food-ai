@@ -14,7 +14,7 @@ export function clampReportNote(value: string): string {
 }
 
 export function reportOutcome(status: number): 'sent' | 'stale' | 'gone' | 'failed' {
-  if (status === 201) return 'sent';
+  if (status === 201 || status === 200) return 'sent';
   if (status === 409) return 'stale';
   if (status === 404) return 'gone';
   return 'failed';
