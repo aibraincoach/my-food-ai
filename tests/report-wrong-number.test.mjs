@@ -14,7 +14,7 @@ test('a chosen food and note are sent; the note counts characters and stops at 2
  assert.equal(req.targetItemId,'33333333-3333-4333-8333-333333333333');assert.equal(req.reason,'high');assert.equal(req.note,'Too much salt');
 });
 test('send outcomes map to sent, stale (meal changed), gone (meal removed) and failed; a retry reuses the same requestId',()=>{
- assert.equal(reportOutcome(201),'sent');assert.equal(reportOutcome(409),'stale');assert.equal(reportOutcome(404),'gone');assert.equal(reportOutcome(500),'failed');assert.equal(reportOutcome(400),'failed');
+ assert.equal(reportOutcome(201),'sent');assert.equal(reportOutcome(200),'sent');assert.equal(reportOutcome(409),'stale');assert.equal(reportOutcome(404),'gone');assert.equal(reportOutcome(500),'failed');assert.equal(reportOutcome(400),'failed');
  const choice={food:'whole',reason:'other',note:'Keep this note'};
  const first=buildReportRequest('same-request',{modelCommentId:'m',fingerprint:'f'},choice);
  const retry=buildReportRequest('same-request',{modelCommentId:'m',fingerprint:'f'},choice);
@@ -23,7 +23,9 @@ test('send outcomes map to sent, stale (meal changed), gone (meal removed) and f
 
 test('the report entry is only rendered on the owner\'s ready meal, and opens from ?report=1',()=>{
  const overlay=readFileSync(new URL('../src/components/OutlineOverlay.tsx',import.meta.url),'utf8');
- assert.match(overlay,/\{owner&&status==='ready'&&!readOnly&&initialized&&<div[^>]*><ReportWrongNumber postId=\{postId\}\/><\/div>\}/);
+ assert.match(overlay,/const canReport=Boolean\(owner\)&&status==='ready'&&!readOnly;/);
+ assert.match(overlay,/\{canReport&&initialized&&<div[^>]*><ReportWrongNumber postId=\{postId\}\/><\/div>\}/);
+ assert.match(overlay,/if\(!initialized\|\|canReport/,'?report=1 is cleared when the sheet cannot open');
  const sheet=readFileSync(new URL('../src/components/ReportWrongNumber.tsx',import.meta.url),'utf8');
  assert.match(sheet,/new URLSearchParams\(window\.location\.search\)\.get\('report'\) === '1'/);
  assert.match(sheet,/reportOutcome\(response\.status\)/);
@@ -51,4 +53,9 @@ test('a failed initial load shows a retry instead of a dead Send button, and ?re
  assert.match(sheet,/url\.searchParams\.delete\('report'\)/);
  assert.match(sheet,/window\.history\.replaceState/);
  assert.match(sheet,/if \(token !== loadToken\.current\) return;/, 'stale load responses are ignored');
+});
+
+test('the report POST route answers 201 including on an idempotent replay',()=>{
+ const route=readFileSync(new URL('../src/app/api/posts/[id]/reports/route.ts',import.meta.url),'utf8');
+ assert.match(route,/return NextResponse\.json\(\{id:data\},\{status:201/);
 });

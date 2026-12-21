@@ -18,6 +18,14 @@ test('pre-claim RPC failures retain canonical HTTP and transport retry classific
  }
 });
 
+test('mail-off not_configured finishes the worker job without SMTP or a thrown error',async()=>{
+ let sends=0;
+ const admin={async rpc(name,args){assert.equal(name,'begin_meal_report_mail');assert.equal(args.p_configured,false);return {data:null,error:null,status:200};}};
+ const handler=core.createReportMailJob(()=>({state:'not_configured'}),async()=>{sends++;throw Error('Unexpected send');},'https://example.invalid');
+ await handler(admin,{id:'job',post_id:null,payload:{outboxId:'14680000-0000-4000-8000-000000000101'}});
+ assert.equal(sends,0);
+});
+
 test('transient claim recovery and lost completion acknowledgement never duplicate the provider send',async()=>{
  let claimCalls=0,sends=0,finished=false;
  const admin={async rpc(name){

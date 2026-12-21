@@ -95,7 +95,16 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
   const remainingSlides=slides.filter(entry=>!entry.id||!removedPhotos.includes(entry.id));
   const visibleSlides=desktopModal?remainingSlides:remainingSlides.filter(entry=>entry.kind==='photo');
   useEffect(()=>{const removed=(event:Event)=>{const detail=(event as CustomEvent<{id:string;mediaId:string}>).detail;if(detail.id===postId)setRemovedPhotos(old=>[...old,detail.mediaId]);};window.addEventListener('media-removed',removed);return()=>window.removeEventListener('media-removed',removed);},[postId]);
-  const showTile=Boolean(owner)&&status==='ready'&&!readOnly;
+  const canReport=Boolean(owner)&&status==='ready'&&!readOnly;
+  useEffect(()=>{
+    if(!initialized||canReport||typeof window==='undefined')return;
+    const params=new URLSearchParams(window.location.search);
+    if(params.get('report')!=='1')return;
+    const url=new URL(window.location.href);
+    url.searchParams.delete('report');
+    window.history.replaceState(null,'',url.pathname+url.search+url.hash);
+  },[initialized,canReport]);
+  const showTile=canReport;
   const totalSlides=Math.max(1,visibleSlides.length)+(showTile?1:0);
   const railIndex=Math.min(Math.max(0,slide),Math.max(0,totalSlides-1));
   const firstSlide=visibleSlides[0];
@@ -227,7 +236,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
         <NutritionTable items={items}/>
       </div>}
     </>}
-    {owner&&status==='ready'&&!readOnly&&initialized&&<div className="px-inset py-2"><ReportWrongNumber postId={postId}/></div>}
+    {canReport&&initialized&&<div className="px-inset py-2"><ReportWrongNumber postId={postId}/></div>}
     {waiting || ["queued", "processing"].includes(status) ? <p role="status" className="px-screen-x text-meta text-muted">{t('updatingNutrition')}</p> : null}
     </Container>
     {desktopModal&&desktopThread}

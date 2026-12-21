@@ -29,10 +29,14 @@ test('the admin nav shows the reports badge only when the unopened count is abov
  assert.match(frame,/reportCount\s*<=\s*0\)\s*return null/);
  const page=readFileSync(new URL('../src/app/admin/reports/page.tsx',import.meta.url),'utf8');
  assert.match(page,/copy\.photoCol/);
+ assert.match(page,/adminReportThumbnail\(/);
+ assert.match(page,/Reports could not be read/);
  assert.match(page,/report\.meal_deleted\?copy\.mealRemoved:copy\.openMeal/);
  assert.match(page,/href=\{`\/admin\/reports\/\$\{report\.id\}/);
  const detail=readFileSync(new URL('../src/app/admin/reports/[id]/page.tsx',import.meta.url),'utf8');
  assert.doesNotMatch(detail,/markReportOpened\(/,'GET render must not write');
  assert.match(detail,/!report\.opened_at && <OpenReport reportId=\{id\}\/>/);
+ assert.match(detail,/reportedMacroLine/);
+ assert.match(detail,/adminReportThumbnail/);
  assert.equal((detail.match(/copy\.mealRemoved/g)||[]).length,1,'Meal removed appears once');
 });
