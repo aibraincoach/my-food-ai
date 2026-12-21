@@ -82,14 +82,6 @@ export async function answerGroupQuestion(db:SupabaseClient,anchorPostId:string)
  return !error&&data===true;
 }
 
-export interface MealGroupSettings{suggestions:boolean;notify:boolean}
-export async function saveMealGroupSettings(db:SupabaseClient,settings:MealGroupSettings):Promise<{ok:boolean;reason?:string}>{
- if(typeof settings?.suggestions!=='boolean'||typeof settings?.notify!=='boolean')return {ok:false,reason:'invalid'};
- const {data,error}=await db.rpc('set_meal_group_settings',{p_suggestions:settings.suggestions,p_notify:settings.notify});
- if(error)return {ok:false,reason:'unavailable'};
- return {ok:data===true};
-}
-
 export interface DueGroupNotification{id:string;userId:string;anchorPostId:string;postIds:string[];lastPhotoAt:string;dueAt:string}
 
 export interface SentGroupNotification{id:string;anchorPostId:string;postIds:string[];count:number;sentAt:string|null;pushOutcome?:'no_push'|'failed'}

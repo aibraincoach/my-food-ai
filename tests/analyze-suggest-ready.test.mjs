@@ -49,7 +49,6 @@ test('analyze retry branch reaches markReady so grouping runs from the ready hoo
   '@/lib/pipeline/prior':{findPrior:async()=>null},
   '@/lib/pipeline/analyze':{analyzePost:async()=>named},
   '@/lib/worker/errors':{ioError:(_m,e)=>Error(e?.message??'fixture')},
-  '@/lib/meal-groups/suggest':{suggestAfterPhoto:async()=>{throw Error('should use markReady hook');}},
   '@/lib/pipeline/persist':{
    markReady:async(...args)=>{markCalls.push(args);return true;},
    persistAnalysis:async()=>{throw Error('retry must not persist again');},

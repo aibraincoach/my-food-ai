@@ -92,8 +92,8 @@ begin
 
   select jsonb_build_object(
     'id',first_post.id,
-    'caption',case when gl.show_name then coalesce(g.caption_override,first_caption.caption,first_post.caption)
-      else public.hide_shared_handle(coalesce(g.caption_override,first_caption.caption,first_post.caption),author.handle) end,
+    'caption',case when gl.show_name then coalesce(first_caption.caption,first_post.caption)
+      else public.hide_shared_handle(coalesce(first_caption.caption,first_post.caption),author.handle) end,
     'eaten_at',first_post.eaten_at,
     'show_name',gl.show_name,
     'handle',case when gl.show_name then author.handle else null end,

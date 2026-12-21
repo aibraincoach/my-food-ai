@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {suggestAfterPhoto,dayGroupSuggestion,dismissGroupSuggestion,answerGroupQuestion,saveMealGroupSettings,sendDueGroupNotifications,readSentGroupNotifications} from '../src/lib/meal-groups/suggest.ts';
+import {suggestAfterPhoto,dayGroupSuggestion,dismissGroupSuggestion,answerGroupQuestion,sendDueGroupNotifications,readSentGroupNotifications} from '../src/lib/meal-groups/suggest.ts';
 
 const P1='11111111-1111-4111-8111-111111111111',P2='22222222-2222-4222-8222-222222222222',P3='33333333-3333-4333-8333-333333333333',G1='44444444-4444-4444-8444-444444444444';
 function db(result){const calls=[];return{calls,rpc:async(name,args)=>{calls.push({name,args});return typeof result==='function'?result(name,args):result;}};}
@@ -21,7 +21,7 @@ test('suggestAfterPhoto returns structured suggest and join results and refuses 
  assert.deepEqual(await suggestAfterPhoto(db({data:{ok:true,action:'none'},error:null}),'bad'),{ok:false,reason:'invalid'});
 });
 
-test('day suggestion, dismissal, answer and settings call their owner RPCs',async()=>{
+test('day suggestion, dismissal and answer call their owner RPCs',async()=>{
  const day=db({data:{ok:true,action:'suggest',anchor_post_id:P1,post_ids:[P1,P2,P3],count:3},error:null});
  assert.deepEqual(await dayGroupSuggestion(day,'2026-11-22','Asia/Kuala_Lumpur'),{ok:true,action:'suggest',anchorPostId:P1,postIds:[P1,P2,P3],count:3});
  assert.deepEqual(await dayGroupSuggestion(day,'22-11-2026'),{ok:false,reason:'invalid'});
@@ -30,10 +30,6 @@ test('day suggestion, dismissal, answer and settings call their owner RPCs',asyn
  assert.equal(dismiss.calls[0].name,'dismiss_meal_group_suggestion');
  const answer=db({data:true,error:null});
  assert.equal(await answerGroupQuestion(answer,P1),true);
- const settings=db({data:true,error:null});
- assert.deepEqual(await saveMealGroupSettings(settings,{suggestions:true,notify:false}),{ok:true});
- assert.deepEqual(settings.calls[0],{name:'set_meal_group_settings',args:{p_suggestions:true,p_notify:false}});
- assert.deepEqual(await saveMealGroupSettings(settings,{suggestions:'yes'}),{ok:false,reason:'invalid'});
 });
 
 test('due sitting notifications are sent once each through the injected sender',async()=>{
