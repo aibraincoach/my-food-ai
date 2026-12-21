@@ -44,7 +44,7 @@ test('the report entry is only rendered on the owner\'s ready meal, and opens fr
  assert.match(overlay,/\{canReport&&initialized&&<div[^>]*><ReportWrongNumber postId=\{postId\}\/><\/div>\}/);
  const sheet=readFileSync(new URL('../src/components/ReportWrongNumber.tsx',import.meta.url),'utf8');
   assert.match(sheet,/useSearchParams\(\)/);
-  assert.match(sheet,/searchParams\.get\('report'\) === '1'/);
+  assert.match(sheet,/searchParams\?\.get\('report'\) === '1'/);
   assert.match(sheet,/reportDeepLink/);
  assert.match(sheet,/reportOutcome\(response\.status\)/);
 });
