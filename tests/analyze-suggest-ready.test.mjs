@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import ts from 'typescript';
 import {readFileSync} from 'node:fs';
+import {suggestAfterReadyIfPhoto} from '../src/lib/meal-groups/suggest.ts';
 
 function loadAnalyze(modules){
  const exported={};
@@ -13,8 +14,24 @@ function loadAnalyze(modules){
 
 const named={postId:'new',userId:'owner',photoWidth:10,photoHeight:10,regions:[{maskPath:'owner/new/masks/job/0.png',item:{name:'Spaghetti',portionGrams:200}}],captionOnly:[],summary:'Spaghetti',needsInput:null};
 
-test('analyze calls meal-group suggest only after the post is ready',async()=>{
- const suggests=[];
+test('suggestAfterReadyIfPhoto skips until the post is ready and calls suggest for a ready photo meal',async()=>{
+ const rpcCalls=[];
+ const db={from(table){
+  if(table==='post_media')return{select(){return this;},eq(){return this;},then:resolve=>resolve({data:[{not_eaten:false}],error:null})};
+  return{select(){return this;},eq(){return this;},maybeSingle:async()=>({data:{status:'processing',render_time_zone:'Asia/Tokyo'},error:null})};
+ },rpc:(name,args)=>{rpcCalls.push({name,args});return{data:{ok:true,action:'none'},error:null};}};
+ await suggestAfterReadyIfPhoto(db,'00000000-0000-4000-8000-000000000099');
+ assert.equal(rpcCalls.length,0);
+ db.from=table=>{
+  if(table==='post_media')return{select(){return this;},eq(){return this;},then:resolve=>resolve({data:[{not_eaten:false}],error:null})};
+  return{select(){return this;},eq(){return this;},maybeSingle:async()=>({data:{status:'ready',render_time_zone:'Asia/Tokyo'},error:null})};
+ };
+ await suggestAfterReadyIfPhoto(db,'00000000-0000-4000-8000-000000000099');
+ assert.deepEqual(rpcCalls,[{name:'suggest_meal_group',args:{p_post_id:'00000000-0000-4000-8000-000000000099',p_time_zone:'Asia/Tokyo'}}]);
+});
+
+test('analyze retry branch reaches markReady so grouping runs from the ready hook',async()=>{
+ const markCalls=[];
  const modules={
   '@/lib/intake/cocktail-recipes':{cocktailFromCaption:()=>null},
   '@/lib/pipeline/cocktail':{},
@@ -22,25 +39,16 @@ test('analyze calls meal-group suggest only after the post is ready',async()=>{
   '@/lib/pipeline/prior':{findPrior:async()=>null},
   '@/lib/pipeline/analyze':{analyzePost:async()=>named},
   '@/lib/worker/errors':{ioError:(_m,e)=>Error(e?.message??'fixture')},
-  '@/lib/meal-groups/suggest':{suggestAfterPhoto:async(...args)=>{suggests.push(args);return{ok:true,action:'none'};}},
-  '@/lib/pipeline/persist':{persistAnalysis:async()=>{},refreshOperatorSavedMeal:async()=>{}},
+  '@/lib/meal-groups/suggest':{suggestAfterPhoto:async()=>{throw Error('should use markReady hook');}},
+  '@/lib/pipeline/persist':{
+   markReady:async(...args)=>{markCalls.push(args);return true;},
+   persistAnalysis:async()=>{throw Error('retry must not persist again');},
+   refreshOperatorSavedMeal:async()=>{},
+  },
  };
  const analyze=loadAnalyze(modules);
- const initial={analysis_initialized_at:null,caption:'plate',user_id:'owner',render_time_zone:'UTC'};
- let postSelect=0;
- const query=data=>({select(){return this;},eq(){return this;},maybeSingle:async()=>({data,error:null}),then:resolve=>resolve({data,error:null})});
- const db={from:table=>{
-  if(table!=='posts')return query([{id:'photo',not_eaten:false}]);
-  postSelect++;
-  if(postSelect===1)return query(initial);
-  if(postSelect===2)return query({status:'processing'});
-  if(postSelect===3)return query(initial);
-  return query({status:'ready'});
- },rpc:async()=>({error:null})};
+ const db={from:()=>({select(){return this;},eq(){return this;},maybeSingle:async()=>({data:{analysis_initialized_at:'2026-01-01',question:null,caption:'x',user_id:'u',render_time_zone:'UTC'},error:null}),then:resolve=>resolve({data:[{id:'p',not_eaten:false}],error:null})}),rpc:async()=>({error:null})};
  await analyze(db,{id:'job',post_id:'new',payload:{}});
- assert.equal(suggests.length,0,'held meals must not call suggest while status is not ready');
- await analyze(db,{id:'job2',post_id:'new',payload:{}});
- assert.equal(suggests.length,1);
- assert.equal(suggests[0][1],'new');
- assert.equal(suggests[0][2],'UTC');
+ assert.equal(markCalls.length,1);
+ assert.equal(markCalls[0][0],'new');
 });

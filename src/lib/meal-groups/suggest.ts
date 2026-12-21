@@ -34,6 +34,17 @@ function parseSuggestion(data:unknown):GroupSuggestionResult{
  return {ok:false,reason:'unavailable'};
 }
 
+/** Worker hook after markReady: only photo meals without not-eaten companions. */
+export async function suggestAfterReadyIfPhoto(db:SupabaseClient,postId:string):Promise<void>{
+ if(!uuid.test(postId))return;
+ const {data:photos,error:photoError}=await db.from('post_media').select('not_eaten').eq('post_id',postId).eq('kind','photo');
+ if(photoError||!photos?.length||photos.some(row=>row.not_eaten))return;
+ const {data:post}=await db.from('posts').select('status,render_time_zone').eq('id',postId).maybeSingle();
+ if(post?.status!=='ready')return;
+ const zone=typeof post.render_time_zone==='string'&&post.render_time_zone?post.render_time_zone:'UTC';
+ try{await suggestAfterPhoto(db,postId,zone);}catch{/* optional grouping */}
+}
+
 /** After a photo post becomes ready: join the sitting's open group, ask from the 3rd photo, or nothing. */
 export async function suggestAfterPhoto(db:SupabaseClient,postId:string,timeZone='UTC'):Promise<GroupSuggestionResult>{
  if(!uuid.test(postId)||typeof timeZone!=='string'||!timeZone)return {ok:false,reason:'invalid'};
