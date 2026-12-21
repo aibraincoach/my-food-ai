@@ -83,7 +83,7 @@ export interface FeedPost extends Partial<MealEngagement> {
   created_at: string;
   items: FeedItem[];
   /** #1810: this card stands for a group of photos taken as one meal. */
-  group?: {id:string;postIds:string[]};
+  group?: {id:string;postIds:string[];eatenAtMin?:string;eatenAtMax?:string};
 }
 
 // Card rendering does not need an owner's discovery timestamp. Shared cards
@@ -325,13 +325,14 @@ export function mergeGroupedCard(card: FeedPost, link: MealGroupLink | undefined
   if (!link || link.postIds.length < 2) return card;
   const members = link.postIds.map(id => byId.get(id)).filter((member): member is FeedPost => Boolean(member));
   if (members.length < 2) return card;
+  const times = members.map(member => member.eaten_at).sort((a, b) => a.localeCompare(b));
   return {
     ...card,
     caption: members.find(member => member.caption?.trim())?.caption ?? "",
     items: members.flatMap(member => member.items),
     slides: members.flatMap(member => member.slides),
     photoUrl: card.photoUrl ?? members.find(member => member.photoUrl)?.photoUrl ?? null,
-    group: { id: link.groupId, postIds: link.postIds },
+    group: { id: link.groupId, postIds: link.postIds, eatenAtMin: times[0], eatenAtMax: times[times.length - 1] },
   };
 }
 

@@ -75,7 +75,8 @@ function Mask({ url, photo, color, frame, fallback }: {
     : <div className="pointer-events-none absolute rounded-field" style={{ ...fallback, border: `${tokens.detail.outlineWidth}px solid ${color}` }} />;
 }
 
-export default function OutlineOverlay({ desktopModal=false, desktopHeader, desktopThread, engagement, slides=[], initialized, readOnly:givenReadOnly = false, postId, caption, eatenAt, status, photo, items:coreItems, modelCommentId=null, fingerprint=null, saved=false, handle:providedHandle, cardData:coreCardData, initialDrink:givenInitialDrink, owner=false, children }: {
+export default function OutlineOverlay({ desktopModal=false, desktopHeader, desktopThread, engagement, slides=[], commentedPhotoIds=[], initialized, readOnly:givenReadOnly = false, postId, caption, eatenAt, status, photo, items:coreItems, modelCommentId=null, fingerprint=null, saved=false, handle:providedHandle, cardData:coreCardData, initialDrink:givenInitialDrink, owner=false, children }: {
+  commentedPhotoIds?:string[];
   owner?:boolean;
   desktopModal?:boolean; desktopHeader?:ReactNode; desktopThread?:ReactNode; engagement?:ReactNode; slides?:import('@/lib/posts/items').DetailSlide[];
   cardData?: CardData; initialDrink?: DrinkCardData|null;
@@ -87,13 +88,15 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
   const cardData=secondary?.data?.cardData??coreCardData;
   const initialDrink=secondary?secondary.data?.hydrated.drink??null:givenInitialDrink;
   const readOnly=secondary?secondary.data?.isDrink??true:givenReadOnly;
-  const t=useTranslations('post'),tm=useTranslations('postMenu'),tn=useTranslations('nutrition'),labels=useTranslations('nutrients'),tc=useTranslations('card');
+  const t=useTranslations('post'),tm=useTranslations('postMenu'),tn=useTranslations('nutrition'),labels=useTranslations('nutrients'),tc=useTranslations('card'),tt=useTranslations('thread');
   const router = useRouter();
   const handle=usePostHandle(providedHandle);
   const [slide,setSlide]=useState(0);
   const [removedPhotos,setRemovedPhotos]=useState<string[]>([]);
   const remainingSlides=slides.filter(entry=>!entry.id||!removedPhotos.includes(entry.id));
   const visibleSlides=desktopModal?remainingSlides:remainingSlides.filter(entry=>entry.kind==='photo');
+  const photoOnly=visibleSlides.filter(entry=>entry.kind==='photo');
+  const commented=new Set(commentedPhotoIds);
   useEffect(()=>{const removed=(event:Event)=>{const detail=(event as CustomEvent<{id:string;mediaId:string}>).detail;if(detail.id===postId)setRemovedPhotos(old=>[...old,detail.mediaId]);};window.addEventListener('media-removed',removed);return()=>window.removeEventListener('media-removed',removed);},[postId]);
   const canReport=Boolean(owner)&&status==='ready'&&!readOnly;
   useEffect(()=>{
@@ -107,6 +110,12 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
   const showTile=canReport;
   const totalSlides=Math.max(1,visibleSlides.length)+(showTile?1:0);
   const railIndex=Math.min(Math.max(0,slide),Math.max(0,totalSlides-1));
+  useEffect(() => {
+    const active=photoOnly[railIndex];
+    window.dispatchEvent(new CustomEvent('meal-photo-active', {detail: {postId, index: railIndex, mediaId: active?.id ?? null, total: photoOnly.length}}));
+    const go=(event:Event)=>{const detail=(event as CustomEvent<{postId:string;index:number}>).detail;if(detail.postId===postId)setSlide(detail.index);};
+    window.addEventListener('meal-photo-go',go);return()=>window.removeEventListener('meal-photo-go',go);
+  }, [postId, railIndex, photoOnly]);
   const firstSlide=visibleSlides[0];
   const activePhoto:DetailPhoto|null=firstSlide?.kind==='photo'
     ? {id:firstSlide.id,url:firstSlide.url,previewUrl:firstSlide.previewUrl,width:firstSlide.width??1,height:firstSlide.height??1,not_eaten:firstSlide.not_eaten}:visibleSlides.length?null:photo;
@@ -180,6 +189,13 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
     : null;
   const Container=desktopModal?"div":Fragment;
   return <Container {...(desktopModal?{className:"desktop-post-content",style:desktopPhotoVars(activePhoto)}:{})}>
+    {photoOnly.length > 1 && <div className="px-inset pb-2">
+      <p className="text-detail font-semibold">{tt('groupPhotoCounter', {current: formatNumber(locale, Math.min(railIndex + 1, photoOnly.length), {useGrouping: false}), total: formatNumber(locale, photoOnly.length, {useGrouping: false})})}</p>
+      <div className="mt-2 flex gap-2 overflow-x-auto">{photoOnly.map((entry, index) => entry.id ? <button key={entry.id} type="button" onClick={() => setSlide(index)} className={`relative h-12 w-12 shrink-0 overflow-hidden rounded-thumb border ${index === railIndex ? 'border-text' : 'border-transparent'}`}>
+        <img src={entry.previewUrl ?? entry.url} alt="" className="size-full object-cover"/>
+        {commented.has(entry.id) && <span className="absolute bottom-0.5 right-0.5 size-2 rounded-circle bg-accent"/>}
+      </button> : null)}</div>
+    </div>}
     <PhotoRail count={totalSlides} index={railIndex} onIndexChange={setSlide} locked={drawing} label={t('mealPhotos')}>
     <div ref={ref} data-failed-photo-placeholder={status === "failed" && !photo && !showNutrition ? true : undefined} className="relative w-full shrink-0 snap-center overflow-hidden bg-card" style={{ height, touchAction: drawing ? "none" : "auto" }}
       onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}

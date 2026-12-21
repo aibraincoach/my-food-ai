@@ -2,24 +2,24 @@
 import {Button} from '@/components/ui/Button';
 import {Sheet} from '@/components/ui/Sheet';
 import UndoToast from '@/components/UndoToast';
-import {deviceTimeZone} from '@/components/LocalTime';
-import {useTranslations} from 'next-intl';
+import {deviceTimeZone, useLocalTime} from '@/components/LocalTime';
+import {useLocale, useTranslations} from 'next-intl';
 import {usePathname,useRouter} from 'next/navigation';
 import {useCallback, useEffect, useRef, useState} from 'react';
+import {createClient} from '@/lib/supabase/client';
+import {formatDayTotalLine} from '@/lib/meal-groups/group-display';
 
-// #1810 Part 2: the grouping question after a photo becomes ready, on an older
-// day's page, and from a notification (?mealGroup=1). Joining shows Undo.
-
-export type MealGroupSuggestion = {anchorPostId: string; postIds: string[]; count: number};
+export type MealGroupSuggestion = {anchorPostId: string; postIds: string[]; count: number; dayTotalKcal?: number};
 
 function deviceZone(): string {
   try { return deviceTimeZone() || 'UTC'; } catch { return 'UTC'; }
 }
 
-async function postAction(body: object): Promise<void> {
+async function postAction(body: object): Promise<Record<string, unknown>> {
   const response = await fetch('/api/meal-groups', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
   const data = await response.json().catch(() => null);
   if (!response.ok || data?.ok !== true) throw new Error('failed');
+  return data as Record<string, unknown>;
 }
 
 function parseSuggestion(data: unknown): MealGroupSuggestion | null {
@@ -29,45 +29,82 @@ function parseSuggestion(data: unknown): MealGroupSuggestion | null {
   const postIds = row.postIds.filter((id): id is string => typeof id === 'string');
   const count = Number(row.count);
   if (postIds.length < 3 || !Number.isSafeInteger(count) || count !== postIds.length) return null;
-  return {anchorPostId: row.anchorPostId, postIds, count};
+  const dayTotalKcal = Number(row.dayTotalKcal);
+  return {
+    anchorPostId: row.anchorPostId, postIds, count,
+    ...(Number.isFinite(dayTotalKcal) ? {dayTotalKcal: Math.round(dayTotalKcal)} : {}),
+  };
 }
 
-export function MealGroupQuestionSheet({suggestion, onClose, onDone}: {suggestion: MealGroupSuggestion | null; onClose: () => void; onDone: () => void}) {
+export function MealGroupQuestionSheet({
+  suggestion, variant = 'home', onClose, onDone, onKeptSeparate,
+}: {
+  suggestion: MealGroupSuggestion | null;
+  variant?: 'home' | 'day';
+  onClose: () => void;
+  onDone: (result: {postIds: string[]; groupId: string}) => Promise<void> | void;
+  onKeptSeparate?: () => void;
+}) {
   const t = useTranslations('social');
+  const tn = useTranslations('nutrition');
+  const locale = useLocale();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   if (!suggestion) return null;
   const make = async () => {
     setBusy(true); setError(false);
     try {
-      await postAction({action: 'group', postIds: suggestion.postIds, timeZone: deviceZone()});
-      onDone();
+      const data = await postAction({action: 'group', postIds: suggestion.postIds, timeZone: deviceZone()});
+      const groupId = typeof data.groupId === 'string' ? data.groupId : typeof data.group_id === 'string' ? data.group_id : '';
+      if (!groupId) throw new Error('failed');
+      await onDone({postIds: suggestion.postIds, groupId});
     } catch { setError(true); } finally { setBusy(false); }
   };
   const keep = async () => {
     setBusy(true); setError(false);
     try {
       await postAction({action: 'dismiss', anchorPostId: suggestion.anchorPostId});
+      onKeptSeparate?.();
       onClose();
     } catch { setError(true); } finally { setBusy(false); }
   };
+  const dayLine = variant === 'day' && suggestion.dayTotalKcal !== undefined
+    ? formatDayTotalLine(locale, {calories: suggestion.dayTotalKcal, protein_g: 0, carbs_g: 0, fat_g: 0, micronutrients: []}, tn, t)
+    : null;
   return <Sheet open modal onClose={() => { if (!busy) onClose(); }} label={t('groupQuestion', {count: suggestion.count})} panelStyle={{paddingTop: 12, paddingBottom: 34}}>
     <h2 className="text-sheet-head text-text">{t('groupQuestion', {count: suggestion.count})}</h2>
+    {dayLine && <p className="text-detail text-muted">{dayLine}</p>}
     {error && <p role="alert" className="text-detail text-muted">{t('saveFailed')}</p>}
     <Button disabled={busy} onClick={() => void make()}>{t('makeOneMeal')}</Button>
     <Button variant="secondary" disabled={busy} onClick={() => void keep()}>{t('keepSeparate')}</Button>
   </Sheet>;
 }
 
-/** Listens for ready photo posts (and ?mealGroup=1) and shows the question or the join Undo toast. */
+function JoinedMealToast({mealFrom, onUndo}: {mealFrom: string; onUndo: () => void}) {
+  const t = useTranslations('social');
+  const time = useLocalTime(mealFrom);
+  return <UndoToast text={t('addedToMealToast', {time: time || '—'})} ms={8000} placement="social" onUndo={onUndo}/>;
+}
+
 export default function MealGroupListener() {
   const t = useTranslations('social');
   const router = useRouter();
   const pathname = usePathname();
   const [question, setQuestion] = useState<MealGroupSuggestion | null>(null);
-  const [joined, setJoined] = useState<{postId: string; key: number} | null>(null);
+  const [joined, setJoined] = useState<{postId: string; mealFrom: string; key: number} | null>(null);
+  const [madeGroup, setMadeGroup] = useState<{groupId: string; postIds: string[]; count: number; key: number} | null>(null);
+  const [keptLine, setKeptLine] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const seen = useRef(new Set<string>());
+
+  const readMealFrom = useCallback(async (postIds: string[]) => {
+    const anchor = postIds[0];
+    if (!anchor) return new Date().toISOString();
+    try {
+      const {data} = await createClient().from('posts').select('eaten_at').eq('id', anchor).maybeSingle();
+      return typeof data?.eaten_at === 'string' ? data.eaten_at : new Date().toISOString();
+    } catch { return new Date().toISOString(); }
+  }, []);
 
   const checkPost = useCallback(async (postId: string) => {
     if (!postId || seen.current.has(postId)) return;
@@ -78,18 +115,19 @@ export default function MealGroupListener() {
       if (data?.ok === true && data.action === 'suggest') {
         const suggestion = parseSuggestion(data);
         if (suggestion) {seen.current.add(postId);setQuestion(suggestion);}
-      } else if (data?.ok === true && data.action === 'join' && typeof data.groupId === 'string') {
+      } else if (data?.ok === true && data.action === 'join' && typeof data.groupId === 'string' && Array.isArray(data.postIds)) {
         if (data.alreadyJoined !== true) {
           await postAction({action: 'join', groupId: data.groupId, postId, timeZone: deviceZone()});
         }
         seen.current.add(postId);
-        setJoined({postId, key: Date.now()});
+        const mealFrom = await readMealFrom(data.postIds);
+        setJoined({postId, mealFrom, key: Date.now()});
         void fetch('/api/meal-groups', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'ackAutoJoin', postId})}).catch(() => undefined);
         window.dispatchEvent(new CustomEvent('post-updated', {detail: {id: postId}}));
         router.refresh();
       }
-    } catch { /* Suggestion is optional; a failed read can be retried on the next event. */ }
-  }, [router]);
+    } catch { /* optional */ }
+  }, [router, readMealFrom]);
 
   useEffect(() => {
     const ready = (event: Event) => {
@@ -97,7 +135,6 @@ export default function MealGroupListener() {
       if (typeof id === 'string') void checkPost(id);
     };
     window.addEventListener('post-ready', ready);
-    // A notification tap opens /posts/<id>?mealGroup=1, including client-side navigation.
     let mealGroupTimer: ReturnType<typeof setTimeout> | undefined;
     const match = /^\/posts\/([0-9a-f-]{36})$/i.exec(pathname ?? '');
     if (match && new URLSearchParams(window.location.search).get('mealGroup') === '1') mealGroupTimer = setTimeout(() => void checkPost(match[1]), 0);
@@ -107,10 +144,22 @@ export default function MealGroupListener() {
     };
   }, [checkPost, pathname]);
 
-  const grouped = (postIds: string[]) => {
+  const grouped = async ({postIds, groupId}: {postIds: string[]; groupId: string}) => {
     setQuestion(null);
+    setMadeGroup({groupId, postIds, count: postIds.length, key: Date.now()});
     for (const id of postIds) window.dispatchEvent(new CustomEvent('post-updated', {detail: {id}}));
     router.refresh();
+  };
+
+  const undoMake = async () => {
+    if (!madeGroup || busy) return;
+    setBusy(true);
+    try {
+      await postAction({action: 'split', groupId: madeGroup.groupId, timeZone: deviceZone()});
+      for (const id of madeGroup.postIds) window.dispatchEvent(new CustomEvent('post-updated', {detail: {id}}));
+      setMadeGroup(null);
+      router.refresh();
+    } finally { setBusy(false); }
   };
 
   const undoJoin = async () => {
@@ -121,36 +170,62 @@ export default function MealGroupListener() {
       window.dispatchEvent(new CustomEvent('post-updated', {detail: {id: joined.postId}}));
       setJoined(null);
       router.refresh();
-    } catch { /* Leave the toast visible so the person can retry. */ } finally { setBusy(false); }
+    } finally { setBusy(false); }
   };
 
   return <>
-    <MealGroupQuestionSheet key={question?.anchorPostId ?? 'none'} suggestion={question} onClose={() => setQuestion(null)} onDone={() => grouped(question?.postIds ?? [])}/>
-    {joined && <UndoToast key={joined.key} text={t('joinedToast')} ms={8000} placement="social" onUndo={undoJoin}/>}
+    <MealGroupQuestionSheet
+      suggestion={question}
+      onClose={() => setQuestion(null)}
+      onDone={grouped}
+      onKeptSeparate={() => { setKeptLine(Date.now()); setTimeout(() => setKeptLine(null), 4500); }}
+    />
+    {keptLine !== null && <p role="status" className="fixed inset-x-screen-x bottom-[calc(168px+env(safe-area-inset-bottom))] z-[75] rounded-[12px] bg-text px-4 py-3 text-comment text-surface">{t('keptSeparateLine')}</p>}
+    {madeGroup && <UndoToast key={madeGroup.key} text={t('madeOneMealToast', {count: madeGroup.count})} ms={8000} placement="social" onUndo={() => void undoMake()}/>}
+    {joined && <JoinedMealToast key={joined.key} mealFrom={joined.mealFrom} onUndo={() => void undoJoin()}/>}
   </>;
 }
 
-/** The one-time past-day question shown when a day page opens. */
 export function DayMealGroupQuestion({day, zone}: {day: string; zone: string}) {
+  const t = useTranslations('social');
   const router = useRouter();
   const [question, setQuestion] = useState<MealGroupSuggestion | null>(null);
+  const [madeGroup, setMadeGroup] = useState<{groupId: string; postIds: string[]; count: number; key: number} | null>(null);
   useEffect(() => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
     let live = true;
     void (async () => {
       try {
-        const response = await fetch(`/api/meal-groups?day=${encodeURIComponent(day)}&tz=${encodeURIComponent(zone)}`, {cache: 'no-store'});
-        if (!response.ok) return;
-        const suggestion = parseSuggestion(await response.json().catch(() => null));
-        if (live && suggestion) setQuestion(suggestion);
-      } catch { /* Optional. */ }
+        const [suggestRes, dayRes] = await Promise.all([
+          fetch(`/api/meal-groups?day=${encodeURIComponent(day)}&tz=${encodeURIComponent(zone)}`, {cache: 'no-store'}),
+          fetch(`/api/days?date=${encodeURIComponent(day)}&tz=${encodeURIComponent(zone)}`, {cache: 'no-store'}),
+        ]);
+        if (!suggestRes.ok) return;
+        const base = parseSuggestion(await suggestRes.json().catch(() => null));
+        if (!live || !base) return;
+        let dayTotalKcal: number | undefined;
+        if (dayRes.ok) {
+          const dayJson = await dayRes.json().catch(() => null);
+          const kcal = Number(dayJson?.day?.totals?.calories);
+          if (Number.isFinite(kcal)) dayTotalKcal = Math.round(kcal);
+        }
+        setQuestion({...base, ...(dayTotalKcal !== undefined ? {dayTotalKcal} : {})});
+      } catch { /* optional */ }
     })();
     return () => { live = false; };
   }, [day, zone]);
-  const done = (postIds: string[]) => {
+  const grouped = async ({postIds, groupId}: {postIds: string[]; groupId: string}) => {
     setQuestion(null);
+    setMadeGroup({groupId, postIds, count: postIds.length, key: Date.now()});
     for (const id of postIds) window.dispatchEvent(new CustomEvent('post-updated', {detail: {id}}));
     router.refresh();
   };
-  return <MealGroupQuestionSheet key={question?.anchorPostId ?? 'none'} suggestion={question} onClose={() => setQuestion(null)} onDone={() => done(question?.postIds ?? [])}/>;
+  return <>
+    <MealGroupQuestionSheet variant="day" key={question?.anchorPostId ?? 'none'} suggestion={question} onClose={() => setQuestion(null)} onDone={grouped}/>
+    {madeGroup && <UndoToast key={madeGroup.key} text={t('madeOneMealToast', {count: madeGroup.count})} ms={8000} placement="social" onUndo={async () => {
+      await postAction({action: 'split', groupId: madeGroup.groupId, timeZone: zone});
+      setMadeGroup(null);
+      router.refresh();
+    }}/>}
+  </>;
 }
