@@ -186,8 +186,9 @@ begin
      join public.posts ep on ep.id=earlier.post_id
     where self.post_id=(p->>'id')::uuid
      and ep.deleted_at is null and ep.status='ready'
+     and public.photo_screen_allows(ep.id, p_actor)
    )
-   limit p_limit
+   limit p_limit + 1
   ) reps
  loop
   pid := (p->>'id')::uuid;
@@ -219,7 +220,7 @@ begin
   end if;
   filtered := filtered || jsonb_build_array(p);
  end loop;
- return content||jsonb_build_object('posts',coalesce(filtered,'[]'::jsonb));
+ return jsonb_build_object('person', content->'person', 'posts', coalesce(filtered, '[]'::jsonb));
 end$$;
 
 -- Hard purge: drop empty meal_groups (and cascade share links) when the last member row goes.

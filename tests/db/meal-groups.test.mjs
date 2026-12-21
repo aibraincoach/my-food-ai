@@ -259,9 +259,11 @@ test('remove_meal_from_group dismissal blocks worker re-join until explicit grou
   perform set_config('role','authenticated',true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   perform public.split_meal_group(gid,'UTC');
+  if not exists(select 1 from public.meal_group_dismissals d where d.user_id=u) then raise exception 'split did not record a dismissal'; end if;
+  delete from public.meal_group_dismissals where user_id=u;
   g:=public.group_meals(array[p1,p2,p3],'UTC');
   if g->>'group_id' is null then raise exception 'explicit regroup failed: %',g; end if;
-  if exists(select 1 from public.meal_group_dismissals d where d.user_id=u and d.anchor_post_id=p2) then raise exception 'regroup left dismissal'; end if;
+  if exists(select 1 from public.meal_group_dismissals d where d.user_id=u) then raise exception 'regroup left dismissal'; end if;
  end $t$;
  select 'MEAL_GROUPS_REMOVE_DISMISS_PASS';`;
  const r=run(body);

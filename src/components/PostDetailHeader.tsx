@@ -80,7 +80,7 @@ export default function PostDetailHeader({owner=false,post,postId,caption,eatenA
   if(!group||splitBusy)return;
   setSplitBusy(true);
   try{
-   const response=await fetch('/api/meal-groups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'split',groupId:group.groupId})});
+   const response=await fetch('/api/meal-groups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'split',groupId:group.groupId,timeZone:zone()})});
    if(!response.ok)throw Error();
    setSplitToast({postIds:group.postIds,count:group.postIds.length,key:Date.now()});
    refreshPosts(group.postIds);

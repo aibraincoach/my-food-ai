@@ -7,6 +7,7 @@ set local lock_timeout='1s';
 set local statement_timeout='5s';
 
 -- 0191: restore per-photo public_meal_ids (pre-card), so old builds' front page works after rollback.
+drop index if exists public.posts_public_meal_page_idx;
 drop function if exists public.public_meal_ids(timestamptz, uuid, integer, uuid[]);
 create or replace function public.public_meal_ids(p_before_eaten timestamptz default null,p_before_id uuid default null,p_limit integer default 12,p_excluded_ids uuid[] default null)
 returns table(id uuid,eaten_at timestamptz,has_more boolean)
@@ -47,6 +48,8 @@ do $rollback_0192$ begin
   alter table public.meal_group_posts drop column if exists auto_join_pending;
  end if;
 end $rollback_0192$;
+
+drop function if exists public.meal_group_prune_empty_group();
 
 -- 0190: notification claims, caps, batch social cards (before tearing down 0181–0189).
 do $rollback_0190$ begin

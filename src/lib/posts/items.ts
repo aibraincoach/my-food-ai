@@ -14,7 +14,7 @@ import { scaleNutrition } from "@/lib/fdc/nutrients";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getCurrentItems, getCurrentItemsForPosts, type CurrentItem } from "@/lib/nutrition/totals";
 import { readMealGroupLinks, readVisibleMealGroupLink } from "@/lib/meal-groups/reads";
-import { latestRevision, mergeGroupedCard, toFeedPost, toFeedPosts, type PostRow as FeedRow, type FeedPost } from "@/lib/posts/feed";
+import { FEED_POST_COLUMNS, latestRevision, mergeGroupedCard, toFeedPost, toFeedPosts, type PostRow as FeedRow, type FeedPost } from "@/lib/posts/feed";
 import { viewerPhotoUrl } from "@/lib/posts/feed-photo-url";
 
 export type ItemBox = { left: number; top: number; right: number; bottom: number };
@@ -140,7 +140,7 @@ export async function getPostDetailCore(supabase: SupabaseClient, postId: string
   const [mediaResult, currentByPost, memberPosts] = await Promise.all([
     supabase.from("post_media").select("id,post_id,storage_path,kind,not_eaten,width,height,photo_secret").in("post_id", memberIds).order("position"),
     grouped ? getCurrentItemsForPosts(supabase, memberIds) : getCurrentItems(supabase, postId).then(rows => new Map([[postId, rows]])),
-    grouped ? supabase.from("posts").select("id,user_id,visibility,eaten_at,caption,status").in("id", memberIds) : Promise.resolve({data: [{id: post.id, user_id: post.user_id, visibility: post.visibility, eaten_at: post.eaten_at, caption: post.caption, status: post.status}], error: null}),
+    grouped ? supabase.from("posts").select(FEED_POST_COLUMNS).in("id", memberIds) : Promise.resolve({data: [{id: post.id, user_id: post.user_id, visibility: post.visibility, eaten_at: post.eaten_at, caption: post.caption, status: post.status, share_code: post.share_code, created_at: post.created_at, fail_reason: post.fail_reason, agent_token_id: post.agent_token_id, agent_tokens: post.agent_tokens}], error: null}),
   ]);
   const { data: mediaRows, error: mediaError } = mediaResult;
   if (mediaError) throw new Error("Meal photo could not be loaded.");
@@ -185,10 +185,7 @@ export async function getPostDetailCore(supabase: SupabaseClient, postId: string
   } : null;
   if (grouped && card && groupLink) {
     const mergedCaption=group!.caption;
-    const extraMemberRows=[...memberIds].map(id=>{
-      const row=postById.get(id);
-      return row?{id:row.id,user_id:row.user_id,caption:row.caption,eaten_at:row.eaten_at,visibility:row.visibility,status:row.status}:null;
-    }).filter((row):row is NonNullable<typeof row>=>Boolean(row));
+    const extraMemberRows=memberIds.map(id=>postById.get(id)).filter((row):row is NonNullable<typeof row>=>Boolean(row));
     const memberCards=extraMemberRows.length?await toFeedPosts(supabase,extraMemberRows as FeedRow[],zone,viewerId):[];
     const cardById=new Map(memberCards.map(member=>[member.id,member]));
     const representativeId=memberIds.find(id=>cardById.has(id))??postId;

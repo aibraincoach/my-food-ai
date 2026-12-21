@@ -318,7 +318,7 @@ export function eatenMicros(value: string): bigint {
 export const VISIBLE_MEAL_FILTER="needs_input.is.null,status.eq.failed";
 
 // Stable keyset pagination by eaten_at (when the meal was eaten): the ID breaks ties between equal timestamps.
-const FEED_POST_COLUMNS="id,user_id,caption,eaten_at,visibility,share_code,status,created_at,fail_reason,agent_token_id,agent_tokens(name)";
+export const FEED_POST_COLUMNS="id,user_id,caption,eaten_at,visibility,share_code,status,created_at,fail_reason,agent_token_id,agent_tokens(name)";
 
 // One group card: the first photo's post with every photo's foods and slides.
 export function mergeGroupedCard(card: FeedPost, link: MealGroupLink | undefined, byId: Map<string, FeedPost>): FeedPost {
