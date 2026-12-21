@@ -1929,8 +1929,6 @@
     "reportedBy": "Reported by",
     "whatIsWrong": "What is wrong",
     "mealCol": "Meal",
-    "reportedFood": "Reported food",
-    "wholeMealReport": "Whole meal",
     "reportsCountFailed": "Unopened report count could not be read.",
     "reportsCountBadgeError": "!",
     "noteCol": "Note",
@@ -1944,8 +1942,7 @@
     "reportReasonWrongFood": "Wrong food",
     "reportReasonOther": "Something else",
     "reportReasonWholeMeal": "Whole meal",
-    "fromReport": "From a report",
-    "unopenedReports": "Unopened reports"
+    "fromReport": "From a report"
   },
   "privacyAdminVisibility": "アプリの管理者は、公開範囲にかかわらず、すべての食事を見ることができます。管理者が管理画面で利用者のページやフィードを開くたびに、その閲覧が監査一覧に記録されます。",
   "statistics": {
