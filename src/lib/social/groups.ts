@@ -41,11 +41,16 @@ async function readMemberCards(db:SupabaseClient,postIds:string[]):Promise<Map<s
    const chunk=wanted.slice(start,start+40);
    const{data,error}=await db.rpc('read_social_cards_for_posts',{p_post_ids:chunk});
    if(error||!Array.isArray(data))continue;
+   const byId=new Map<string,SharedCard>();
    for(const raw of data){
     const card=raw as SharedCard;
-    if(typeof card?.id!=='string')continue;
-    const normalized=normalizeMemberCard(card,card.id);
-    if(normalized)out.set(card.id,normalized);
+    if(typeof card?.id==='string')byId.set(card.id,card);
+   }
+   for(const postId of chunk){
+    const card=byId.get(postId);
+    if(!card)continue;
+    const normalized=normalizeMemberCard(card,postId);
+    if(normalized)out.set(postId,normalized);
    }
   }
  }catch{/* Optional enrichment; missing members drop out of the grouped card. */}

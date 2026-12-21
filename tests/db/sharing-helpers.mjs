@@ -4,6 +4,7 @@ export const run=sql=>execFileSync('/usr/pgsql-17/bin/psql',['-XqAt','--dbname',
 export const runCommitted=sql=>execFileSync('/usr/pgsql-17/bin/psql',['-XqAt','--dbname',connection(),'-v','ON_ERROR_STOP=1'],{input:"begin;set local statement_timeout='30s';\n"+sql+'\ncommit;',encoding:'utf8',timeout:120000,maxBuffer:1024**2});
 /** Remove committed public-feed paging and projection-test users from the shared disposable DB. */
 export function cleanupCommittedPublicFeedFixtures(){
+ assert.equal(process.env.MFA_TEST_DISPOSABLE,'1');
  return `do $c$ declare u uuid; begin
   for u in select id from public.profiles where handle ~ '^(pf[a-z]_|person_|cap_|tail_|future_|real_|discover_|discover_fill_|official_|viewer_)' loop
    delete from public.meal_group_posts where user_id=u;

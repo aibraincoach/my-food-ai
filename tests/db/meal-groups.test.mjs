@@ -236,6 +236,37 @@ test('suggestions: ask from the 3rd photo, join later ones, keep separate, past-
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/MEAL_GROUPS_SUGGEST_PASS/);
 });
 
+test('remove_meal_from_group dismissal blocks worker re-join until explicit group_meals',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid(); gid uuid; g jsonb; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  update public.profiles set group_suggestions_enabled=true where id=u;
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'one',now()-interval '20 minutes','ready','everyone'),
+   (p2,u,'two',now()-interval '18 minutes','ready','everyone'),
+   (p3,u,'three',now()-interval '16 minutes','ready','everyone'),
+   (p4,u,'four',now()-interval '14 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values
+   (p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671),(p4,35.6812,139.7671);
+  gid:=(public.group_meals(array[p1,p2,p3],'UTC')->>'group_id')::uuid;
+  perform public.remove_meal_from_group(p2);
+  if not exists(select 1 from public.meal_group_dismissals d where d.user_id=u and d.anchor_post_id=p2) then raise exception 'remove did not dismiss'; end if;
+  perform set_config('role','service_role',true);
+  perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+  if public.suggest_meal_group(p2,'UTC')->>'action'<>'none' then raise exception 'removed photo re-joined via suggest'; end if;
+  if public.suggest_meal_group(p4,'UTC')->>'action'<>'join' then raise exception 'new photo should still join remaining group'; end if;
+  perform set_config('role','authenticated',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  g:=public.group_meals(array[p1,p2,p3],'UTC');
+  if g->>'group_id' is null then raise exception 'explicit regroup failed: %',g; end if;
+  if exists(select 1 from public.meal_group_dismissals d where d.user_id=u and d.anchor_post_id=p2) then raise exception 'regroup left dismissal'; end if;
+ end $t$;
+ select 'MEAL_GROUPS_REMOVE_DISMISS_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/MEAL_GROUPS_REMOVE_DISMISS_PASS/);
+});
+
 test('the map shows a grouped meal once per area with summed calories',()=>{
  const body=`${fixture}
  do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); out jsonb; g jsonb; gid uuid; begin
