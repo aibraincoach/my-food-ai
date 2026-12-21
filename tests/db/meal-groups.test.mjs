@@ -251,18 +251,22 @@ test('remove_meal_from_group dismissal blocks worker re-join until explicit grou
    (p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671),(p4,35.6812,139.7671);
   gid:=(public.group_meals(array[p1,p2,p3],'UTC')->>'group_id')::uuid;
   perform public.remove_meal_from_group(p2);
-  if not exists(select 1 from public.meal_group_dismissals d where d.user_id=u and d.anchor_post_id=p2) then raise exception 'remove did not dismiss'; end if;
   perform set_config('role','service_role',true);
+  if not exists(select 1 from public.meal_group_dismissals d where d.user_id=u and d.anchor_post_id=p2) then raise exception 'remove did not dismiss'; end if;
   perform set_config('request.jwt.claims','{"role":"service_role"}',true);
   if public.suggest_meal_group(p2,'UTC')->>'action'<>'none' then raise exception 'removed photo re-joined via suggest'; end if;
   if public.suggest_meal_group(p4,'UTC')->>'action'<>'join' then raise exception 'new photo should still join remaining group'; end if;
   perform set_config('role','authenticated',true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   perform public.split_meal_group(gid,'UTC');
+  perform set_config('role','service_role',true);
   if not exists(select 1 from public.meal_group_dismissals d where d.user_id=u) then raise exception 'split did not record a dismissal'; end if;
   delete from public.meal_group_dismissals where user_id=u;
+  perform set_config('role','authenticated',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   g:=public.group_meals(array[p1,p2,p3],'UTC');
   if g->>'group_id' is null then raise exception 'explicit regroup failed: %',g; end if;
+  perform set_config('role','service_role',true);
   if exists(select 1 from public.meal_group_dismissals d where d.user_id=u) then raise exception 'regroup left dismissal'; end if;
  end $t$;
  select 'MEAL_GROUPS_REMOVE_DISMISS_PASS';`;
@@ -531,6 +535,7 @@ test('service-role suggest auto-joins an open group; anchor suggestion returns t
   update public.profiles set group_notify=true where id=u;
   perform public.split_meal_group(gid,'UTC');
   perform set_config('role','service_role',true);
+  delete from public.meal_group_dismissals where user_id=u;
   delete from public.meal_group_questions where user_id=u;
   insert into public.meal_group_questions(user_id,anchor_post_id,post_ids,last_photo_at,due_at,sent_at,created_at)
    values(u,p1,array[p1,p2,p3],now()-interval '2 hours',now()-interval '2 hours',null,now()) returning id into qid;
@@ -729,10 +734,10 @@ test('shift_meal_eaten_at refuses 10 minutes ahead and accepts 4 minutes ahead o
 
 test('owner_mcp_get_feed and owner_mcp_get_meal read member_content once per group member',()=>{
  const body=`select case when (
-  (select count(*)::int from regexp_matches(prosrc, 'member_content as', 'g')) from pg_proc where proname = 'owner_mcp_get_feed'
- ) = 1 and (
-  (select count(*)::int from regexp_matches(prosrc, 'member_content as', 'g')) from pg_proc where proname = 'owner_mcp_get_meal'
- ) = 1 then 'OWNER_MCP_SINGLE_MEMBER_CONTENT_PASS' end;`;
+  (select count(*)::int from regexp_matches((select prosrc from pg_proc where proname = 'owner_mcp_get_feed'), 'member_content as', 'g')) = 1
+ ) and (
+  (select count(*)::int from regexp_matches((select prosrc from pg_proc where proname = 'owner_mcp_get_meal'), 'member_content as', 'g')) = 1
+ ) then 'OWNER_MCP_SINGLE_MEMBER_CONTENT_PASS' end;`;
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/OWNER_MCP_SINGLE_MEMBER_CONTENT_PASS/);
 });
@@ -794,8 +799,11 @@ test('removing down to one photo prunes meal_groups and share links; raw deletes
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   perform public.remove_meal_from_group(p1);
   perform public.remove_meal_from_group(p2);
+  perform set_config('role','service_role',true);
   if exists(select 1 from public.meal_groups where id=gid) then raise exception 'meal_groups row left after removes'; end if;
   if exists(select 1 from public.meal_group_share_links where group_id=gid) then raise exception 'share link left after removes'; end if;
+  perform set_config('role','authenticated',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   g:=public.group_meals(array[p1,p2],'UTC'); gid:=(g->>'group_id')::uuid;
   perform set_config('role','service_role',true);
   perform set_config('request.jwt.claims','{"role":"service_role"}',true);

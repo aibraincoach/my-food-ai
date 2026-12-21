@@ -177,14 +177,14 @@ begin
  fetch_lim:=least(greatest(p_limit*4,20),50);
  content:=public.admin_read_content(p_actor,'feed',p_target,null,p_before,p_before_id,fetch_lim);
  for p, ord in
-  select p, ord::int from (
-   select p, row_number() over () as ord from jsonb_array_elements(coalesce(content->'posts','[]'::jsonb)) p
+  select post_el, rep_ord::int from (
+   select elem as post_el, row_number() over () as rep_ord from jsonb_array_elements(coalesce(content->'posts','[]'::jsonb)) elem
    where not exists (
     select 1 from public.meal_group_posts self
      join public.meal_group_posts earlier on earlier.group_id=self.group_id
        and (earlier.position,earlier.post_id)<(self.position,self.post_id)
      join public.posts ep on ep.id=earlier.post_id
-    where self.post_id=(p->>'id')::uuid
+    where self.post_id=(elem->>'id')::uuid
      and ep.deleted_at is null and ep.status='ready'
      and public.photo_screen_allows(ep.id, p_actor)
    )
