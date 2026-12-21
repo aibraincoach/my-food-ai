@@ -69,6 +69,27 @@ test('group, repeat, join, remove one and split with the 30-minute, 150 m and mi
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/MEAL_GROUPS_PASS/);
 });
+test('join_meal_group rejects a null or invalid time zone before midnight checks',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); gid uuid; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'one',now()-interval '20 minutes','ready','everyone'),
+   (p2,u,'two',now()-interval '18 minutes','ready','everyone'),
+   (p3,u,'extra',now()-interval '16 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values
+   (p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671);
+  gid:=(public.group_meals(array[p1,p2],'UTC')->>'group_id')::uuid;
+  begin perform public.join_meal_group(gid,p3,null); raise exception 'null zone joined'; exception when invalid_parameter_value then null; end;
+  begin perform public.join_meal_group(gid,p3,''); raise exception 'empty zone joined'; exception when invalid_parameter_value then null; end;
+  begin perform public.join_meal_group(gid,p3,'Not/A/Zone'); raise exception 'bogus zone joined'; exception when invalid_parameter_value then null; end;
+  perform public.join_meal_group(gid,p3,'UTC');
+ end $t$;
+ select 'MEAL_GROUPS_JOIN_TZ_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/MEAL_GROUPS_JOIN_TZ_PASS/);
+});
 test('midnight, missing place and account deletion rules hold',()=>{
  const body=`${fixture}
  do $t$ declare u uuid; a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); g jsonb; begin

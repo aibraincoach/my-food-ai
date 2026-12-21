@@ -12,6 +12,7 @@ begin
   select user_id into uid from public.meal_groups where id = p_group_id;
  end if;
  if uid is null then raise exception 'Sign in required' using errcode='42501'; end if;
+ if p_time_zone is null or not exists(select 1 from pg_timezone_names where name=p_time_zone) then raise exception 'Invalid time zone' using errcode='22023'; end if;
  select * into g from public.meal_groups where id = p_group_id and user_id = uid for update;
  if not found then raise exception 'Meal unavailable' using errcode='42501'; end if;
  select count(*) into members from public.meal_group_posts where group_id = p_group_id;
