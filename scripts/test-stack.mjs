@@ -53,7 +53,8 @@ function container(name,image,values){
  run('podman',['start',name]);
 }
 async function ready(url){for(let i=0;i<100;i++){try{const r=await fetch(url);if(r.ok)return;}catch{}await new Promise(resolve=>setTimeout(resolve,100));}throw Error('Local service did not become ready.');}
-function background(script,extra={}){const fd=openSync(path.join(dir,path.basename(script)+'.log'),'a');const child=spawn(process.execPath,[script],{cwd:root,env:{...process.env,...env,...extra},stdio:['ignore',fd,fd],detached:true});closeSync(fd);child.unref();state.pids.push(child.pid);save(state);return child;}
+function background(script,extra={}){const fd=openSync(path.join(dir,path.basename(script)+'.log'),'a');const child=spawn(process.execPath,[script],{cwd:root,env:{...process.env,...env,...extra},stdio:['ignore',fd,fd],detached:false});closeSync(fd);state.pids.push(child.pid);save(state);return child;}
+function liveFixturePids(){state.pids=(state.pids??[]).filter(pid=>{try{process.kill(pid,0);return true;}catch{return false;}});save(state);return state.pids;}
 try{
 if(postgresOnly){
  const template=process.env.TEST_STACK_TEMPLATE;
@@ -112,7 +113,11 @@ for(const name of migrationOrder(readdirSync('supabase/migrations'))){
 if(!postgresOnly){
 container(names.rest,'docker.io/postgrest/postgrest:v14.18',{PGRST_DB_URI:db,PGRST_DB_SCHEMAS:'public',PGRST_DB_ANON_ROLE:'anon',PGRST_JWT_SECRET:secret,PGRST_SERVER_HOST:'127.0.0.1',PGRST_SERVER_PORT:basePort+7});
 env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=jwt('anon');env.SUPABASE_SECRET_KEY=jwt('service_role');
-background('tests/fixtures/local-gateway.mjs');background('tests/fixtures/local-model.mjs');await ready(gateway+'/auth/v1/health');await ready(`http://127.0.0.1:${basePort+7}/`);
+background('tests/fixtures/local-gateway.mjs');background('tests/fixtures/local-model.mjs');
+await ready(`http://127.0.0.1:${env.TEST_MODEL_PORT}/__calls`);
+await ready(gateway+'/auth/v1/health');
+await ready(`http://127.0.0.1:${basePort+7}/`);
+liveFixturePids();
 if(capped)recordStackCaps(state,{stage:'before-test-fixtures',containers:Object.values(names),output:path.resolve(process.env.TEST_CAP_CHECK||path.join(dir,'CAP-CHECK.json'))});
 for(const i of[1,2]){const email=`local-test-${i}@example.com`,password=randomBytes(20).toString('hex'),headers={Authorization:'Bearer '+env.SUPABASE_SECRET_KEY,apikey:env.SUPABASE_SECRET_KEY,'Content-Type':'application/json'};const r=await fetch(gateway+'/auth/v1/admin/users',{method:'POST',headers,body:JSON.stringify({email,password,email_confirm:true})});if(!r.ok)throw Error('Disposable user creation failed.');const user=await r.json();const profile=await fetch(gateway+'/rest/v1/profiles',{method:'POST',headers,body:JSON.stringify({id:user.id,handle:'local_test_'+i})});if(!profile.ok)throw Error('Disposable profile creation failed.');const prefix=i===1?'TEST_USER':'TEST_USER2';env[prefix+'_EMAIL']=email;env[prefix+'_PASSWORD']=password;}
 }
