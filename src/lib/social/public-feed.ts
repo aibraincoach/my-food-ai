@@ -79,6 +79,7 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
    const earliestVisible=entry.link.postIds.find(id=>visible.has(id));
    if(!earliestVisible||earliestVisible!==entry.row.id)continue;
    emittedGroups.add(groupId);
+   pendingGroups.delete(groupId);
    repRows.push(entry.row);
   }
   repRows=sortIdRows(repRows);
@@ -99,6 +100,7 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
    if(!link){repRows.push(row);continue;}
    if(isGroupRepresentative(row.id,links)){
     if(!emittedGroups.has(link.groupId)){emittedGroups.add(link.groupId);repRows.push(row);}
+    pendingGroups.delete(link.groupId);
     continue;
    }
    const position=link.postIds.indexOf(row.id);
@@ -114,9 +116,11 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
   if(!repRows.length&&next){excludedIds=nextExcluded;beforeCursor=nextBefore;lastNext=next;continue;}
   let waitForRepresentative=false;
   if(pendingGroups.size){
-   const repIds=[...new Set([...pendingGroups.values()].map(entry=>entry.link.postIds[0]!))];
-   const repVisible=await readPublicVisibleIds(db,repIds);
-   waitForRepresentative=repIds.some(repId=>repVisible.has(repId));
+   const repIds=[...new Set([...pendingGroups.entries()].filter(([groupId])=>!emittedGroups.has(groupId)).map(([,entry])=>entry.link.postIds[0]!))];
+   if(repIds.length){
+    const repVisible=await readPublicVisibleIds(db,repIds);
+    waitForRepresentative=repIds.some(repId=>repVisible.has(repId));
+   }
   }
   if(repRows.length&&(repRows.length>=PAGE_SIZE||!hasMore||waitForRepresentative))return buildPage(repRows,pageNextFromRows(repRows,next));
   if(repRows.length<PAGE_SIZE&&next){excludedIds=nextExcluded;beforeCursor=nextBefore;continue;}
