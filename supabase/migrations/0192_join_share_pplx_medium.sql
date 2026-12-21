@@ -2,9 +2,6 @@ begin;
 set local lock_timeout = '1s';
 set local statement_timeout = '30s';
 
-alter table public.meal_group_posts
-  add column if not exists auto_join_pending boolean not null default false;
-
 -- #1917 PPLX medium: idempotent join when the group is already at the member cap.
 create or replace function public.join_meal_group(p_group_id uuid, p_post_id uuid, p_time_zone text default 'UTC') returns jsonb
 language plpgsql security definer set search_path=public, pg_temp as $$

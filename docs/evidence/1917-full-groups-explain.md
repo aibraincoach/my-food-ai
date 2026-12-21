@@ -1,9 +1,26 @@
-# EXPLAIN ANALYZE: `public_meal_ids` `full_groups` (0191)
+# EXPLAIN ANALYZE: `public_meal_ids` with `full_groups` (0191)
 
-Run on disposable DB after seeding ~10k public posts and ~2k groups (planner item A):
+Captured on a disposable local stack (`scripts/test-stack.mjs`, migrations through 0192) after seeding **10,002** ready `everyone` posts and **2,000** two-photo meal groups. Photo screening rows were cleared (`verdict = none`, `source_sha256` set) so anonymous eligibility matches production public-feed rules.
 
 ```bash
-SUPABASE_DB_URL=... psql -XqAt -c "EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM public.public_meal_ids(NULL, NULL, 12, NULL) LIMIT 12;"
+# SUPABASE_DB_URL from TEST_ENV_FILE after test-stack up; seed + explain in one transaction (rolled back after capture).
+psql -X "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f - <<'SQL'
+-- … seed 6000 singles + 2000 groups (4000 grouped photos), ANALYZE, then:
+EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM public.public_meal_ids(NULL, NULL, 12, NULL) LIMIT 12;
+SQL
 ```
 
-0191 rewrite (2026-12-21): `full_groups` uses set-based `group_sizes` + `eligible_group_counts` joins instead of a per-group correlated `HAVING` subquery on `meal_group_posts`. Capture timing here on the final head before merge.
+## Result (final head with 0190 push-backoff + `auto_join_pending` ordering fix)
+
+```
+ Limit  (cost=0.25..0.37 rows=12 width=73) (actual time=198.357..198.360 rows=12 loops=1)
+   Buffers: shared hit=94400
+   ->  Function Scan on public_meal_ids  (cost=0.25..10.25 rows=1000 width=73) (actual time=198.356..198.357 rows=12 loops=1)
+         Buffers: shared hit=94400
+ Planning Time: 0.029 ms
+ Execution Time: 198.372 ms
+```
+
+First page returned **12** cards (`first_page` count query matched). Group seed used `meal_group_posts` pairs with shared locations; singles have photo media only.
+
+Captured: 2026-12-21 (UTC), stack Postgres on `127.0.0.1`, capped parent `taskset -c 0,1 nice -n 19`.

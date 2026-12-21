@@ -9,6 +9,9 @@ alter table public.meal_group_questions
   add column if not exists push_attempts integer not null default 0,
   add column if not exists push_outcome text;
 
+alter table public.meal_group_posts
+  add column if not exists auto_join_pending boolean not null default false;
+
 create or replace function public.meal_group_max_members() returns integer
 language sql immutable parallel safe set search_path = '' as $$ select 200; $$;
 
@@ -84,7 +87,10 @@ declare r public.meal_group_questions%rowtype;
 begin
  update public.meal_group_questions q
   set push_attempts = q.push_attempts + 1,
-      send_claimed_at = null,
+      send_claimed_at = case
+        when p_delivered > 0 or p_no_push or q.push_attempts + 1 >= 3 then null
+        else q.send_claimed_at
+      end,
       updated_at = clock_timestamp(),
       sent_at = case when p_delivered > 0 then clock_timestamp() else q.sent_at end,
       push_outcome = case

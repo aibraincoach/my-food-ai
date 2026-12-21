@@ -673,7 +673,7 @@ test('shift_meal_eaten_at refuses 10 minutes ahead and accepts 4 minutes ahead o
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/SHIFT_FUTURE_WINDOW_PASS/);
 });
 
-test('delete_post on a grouped meal queues media cleanup for every member and refuses other owners',()=>{
+test('delete_post on a grouped meal soft-deletes every member without media_cleanup jobs; restore brings group back',()=>{
  const body=`${fixture}
  do $t$ declare u uuid; o uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); g jsonb; gid uuid; n int; begin
   select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
@@ -692,15 +692,55 @@ test('delete_post on a grouped meal queues media cleanup for every member and re
   g:=public.group_meals(array[p1,p2,p3],'UTC'); gid:=(g->>'group_id')::uuid;
   if public.delete_post(p1,array[u||'/'||p1::text||'/0.jpg']) is not true then raise exception 'owner delete failed'; end if;
   perform set_config('role','postgres',true);
-  select count(distinct (payload->>'deleted_post_id')) into n from public.jobs where kind='media_cleanup' and payload->>'deleted_post_id' in (p1::text,p2::text,p3::text);
+  if (select count(*) from public.posts where id in (p1,p2,p3) and deleted_at is null)<>0 then raise exception 'group not soft-deleted'; end if;
+  select count(*) into n from public.jobs where kind='media_cleanup' and payload->>'deleted_post_id' in (p1::text,p2::text,p3::text);
+  if n<>0 then raise exception 'unexpected cleanup jobs: %',n; end if;
+  if (select count(*) from public.post_media where post_id in (p1,p2,p3))<>3 then raise exception 'post_media rows lost on soft delete'; end if;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   perform set_config('role','authenticated',true);
-  if n<>3 then raise exception 'cleanup jobs per member: %',n; end if;
+  if public.restore_post(p1) is not true then raise exception 'restore failed'; end if;
+  if (select count(*) from public.posts where id in (p1,p2,p3) and deleted_at is null)<>3 then raise exception 'restore did not clear deleted_at'; end if;
+  if (select count(*) from public.meal_group_posts where group_id=gid)<>3 then raise exception 'group membership lost'; end if;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',o,'role','authenticated')::text,true);
   if public.delete_post(p2,array[]::text[]) is not false then raise exception 'other owner deleted grouped meal'; end if;
  end $t$;
- select 'GROUP_DELETE_MEDIA_PASS';`;
+ select 'GROUP_DELETE_SOFT_PASS';`;
  const r=run(body);
- assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/GROUP_DELETE_MEDIA_PASS/);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/GROUP_DELETE_SOFT_PASS/);
+});
+
+test('record_meal_group_push_result keeps claim lease as backoff until terminal outcome',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid();
+  q uuid:=gen_random_uuid(); c jsonb; qid uuid; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  update public.profiles set group_notify=true where id=u;
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'pb1',now()-interval '20 minutes','ready','everyone'),
+   (p2,u,'pb2',now()-interval '18 minutes','ready','everyone'),
+   (p3,u,'pb3',now()-interval '16 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values (p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671);
+  perform set_config('role','postgres',true);
+  insert into public.meal_group_questions(id,user_id,anchor_post_id,post_ids,last_photo_at,due_at,created_at) values
+   (q,u,p1,array[p1,p2,p3],now()-interval '16 minutes',now()-interval '5 minutes',now()-interval '35 minutes');
+  perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+  perform set_config('role','service_role',true);
+  c:=public.claim_due_meal_group_notification();
+  if c is null then raise exception 'initial claim missing'; end if;
+  qid:=(c->>'id')::uuid;
+  if public.record_meal_group_push_result(qid,0,false) is not true then raise exception 'fail 1 not recorded'; end if;
+  if public.claim_due_meal_group_notification() is not null then raise exception 'reclaimed within backoff window'; end if;
+  update public.meal_group_questions set send_claimed_at=clock_timestamp()-interval '16 minutes' where id=qid;
+  c:=public.claim_due_meal_group_notification();
+  if c is null or (c->>'id')::uuid<>qid then raise exception 'not reclaimable after backoff: %',c; end if;
+  if public.record_meal_group_push_result(qid,0,false) is not true then raise exception 'fail 2 not recorded'; end if;
+  if public.record_meal_group_push_result(qid,0,false) is not true then raise exception 'fail 3 not recorded'; end if;
+  if (select push_outcome from public.meal_group_questions where id=qid)<> 'failed' then raise exception 'third failure not terminal'; end if;
+  if (select send_claimed_at from public.meal_group_questions where id=qid) is not null then raise exception 'terminal failure still leased'; end if;
+ end $t$;
+ select 'GROUP_PUSH_BACKOFF_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/GROUP_PUSH_BACKOFF_PASS/);
 });
 
 test('read_meal_group_notifications lists sent or terminal push outcomes only',()=>{
