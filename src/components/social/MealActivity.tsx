@@ -23,6 +23,6 @@ export default async function MealActivity({rows,images,reportable,reportLabels}
       </div>
       {images[row.post_id]&&<img className="size-11 rounded-[8px] object-cover" src={images[row.post_id]} width={44} height={44} alt="" loading="lazy"/>}
     </Link>
-    {reportable?.has(row.post_id)?<Link href={'/posts/'+row.post_id+'?report=1'} aria-label={reportLabels?.[row.post_id]?`${t('reportWrongNumber')}, ${reportLabels[row.post_id]}`:t('reportWrongNumber')} className="inline-flex min-h-tap items-center text-[13px] underline">{t('reportWrongNumber')}</Link>:null}
+    {reportable?.has(row.post_id)?<Link href={'/posts/'+row.post_id+'?report=1'} aria-label={reportLabels?.[row.post_id]?t('reportWrongNumberAccessible',{meal:reportLabels[row.post_id]}):t('reportWrongNumber')} className="inline-flex min-h-tap items-center text-[13px] underline">{t('reportWrongNumber')}</Link>:null}
   </li>)}</ul>;
 }

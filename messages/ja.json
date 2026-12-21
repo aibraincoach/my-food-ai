@@ -1067,7 +1067,8 @@
     "groupedLikeActivity": "{handle}さんと他{count, plural, one {#人} other {#人}}があなたの食事にいいねしました",
     "commentActivity": "{handle}さんのコメント：{body}",
     "emptyActivity": "いいねやコメントがあるとここに表示されます。",
-    "reportWrongNumber": "数値の間違いを報告"
+    "reportWrongNumber": "数値の間違いを報告",
+    "reportWrongNumberAccessible": "数値の間違いを報告、{meal}"
   },
   "search": {
     "backToDiscover": "「見つける」に戻る",
@@ -1929,6 +1930,7 @@
     "reportedFood": "Reported food",
     "wholeMealReport": "Whole meal",
     "reportsCountFailed": "Unopened report count could not be read.",
+    "reportsCountBadgeError": "!",
     "noteCol": "Note",
     "whenCol": "When",
     "openMeal": "Open meal",

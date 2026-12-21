@@ -13,17 +13,26 @@ const navItems: {key: 'people' | 'reports' | 'errors' | 'access' | 'audit'; labe
 ];
 
 async function ReportsNavBadge() {
+  let reportCount = 0;
+  let failed = false;
   try {
-    const reportCount = await readUnopenedReportCount();
-    if (reportCount <= 0) return null;
+    reportCount = await readUnopenedReportCount();
+  } catch {
+    failed = true;
+  }
+  if (failed) {
     return (
-      <span className="flex size-6 items-center justify-center rounded-circle bg-accent text-[12px] font-semibold text-white">
-        {reportCount}
+      <span role="alert" className="text-detail text-accent-deep" title={copy.reportsCountFailed}>
+        {copy.reportsCountBadgeError}
       </span>
     );
-  } catch {
-    return <span role="alert" className="text-detail text-accent-deep" title={copy.reportsCountFailed}>!</span>;
   }
+  if (reportCount <= 0) return null;
+  return (
+    <span className="flex size-6 items-center justify-center rounded-circle bg-accent text-[12px] font-semibold text-white">
+      {reportCount}
+    </span>
+  );
 }
 
 export function ConsoleFrame({

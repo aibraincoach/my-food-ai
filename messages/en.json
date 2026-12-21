@@ -1067,7 +1067,8 @@
     "groupedLikeActivity": "{handle} and {count, plural, one {# other} other {# others}} liked your meal",
     "commentActivity": "{handle} commented: {body}",
     "emptyActivity": "When people like or comment, it shows here.",
-    "reportWrongNumber": "Report a wrong number"
+    "reportWrongNumber": "Report a wrong number",
+    "reportWrongNumberAccessible": "Report a wrong number, {meal}"
   },
   "search": {
     "backToDiscover": "Back to Discover",
@@ -1929,6 +1930,7 @@
     "reportedFood": "Reported food",
     "wholeMealReport": "Whole meal",
     "reportsCountFailed": "Unopened report count could not be read.",
+    "reportsCountBadgeError": "!",
     "noteCol": "Note",
     "whenCol": "When",
     "openMeal": "Open meal",
