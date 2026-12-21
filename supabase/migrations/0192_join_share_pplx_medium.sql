@@ -131,12 +131,14 @@ end $$;
 -- owner-agent feed: one card per group at the lowest-position ready member, not only when the rep shares a page.
 create or replace function public.owner_mcp_get_feed(p_actor uuid,p_token uuid,p_tool text,p_target uuid,p_before timestamptz default null,p_before_id uuid default null,p_limit integer default 20)returns jsonb
 language plpgsql security definer set search_path=public,pg_temp as $$
-declare content jsonb; filtered jsonb;
+declare content jsonb; filtered jsonb; fetch_lim int;
 begin
  perform public.owner_mcp_set_context(p_actor,p_token,p_tool);
  if p_limit is null or p_limit<1 or p_limit>50 then raise exception 'Unavailable'using errcode='22023';end if;
- content:=public.admin_read_content(p_actor,'feed',p_target,null,p_before,p_before_id,p_limit);
- select coalesce(jsonb_agg(p order by ord),'[]'::jsonb) into filtered from jsonb_array_elements(coalesce(content->'posts','[]'::jsonb)) with ordinality t(p,ord)
+ fetch_lim:=least(greatest(p_limit*4,20),200);
+ content:=public.admin_read_content(p_actor,'feed',p_target,null,p_before,p_before_id,fetch_lim);
+ select coalesce(jsonb_agg(p order by ord),'[]'::jsonb) into filtered from (
+  select p, ord from jsonb_array_elements(coalesce(content->'posts','[]'::jsonb)) with ordinality t(p,ord)
   where not exists (
    select 1 from public.meal_group_posts self
     join public.meal_group_posts earlier on earlier.group_id=self.group_id
@@ -144,9 +146,36 @@ begin
     join public.posts ep on ep.id=earlier.post_id
    where self.post_id=(p->>'id')::uuid
     and ep.deleted_at is null and ep.status='ready'
-  );
- return content||jsonb_build_object('posts',filtered);
+  )
+  limit p_limit
+ ) reps;
+ return content||jsonb_build_object('posts',coalesce(filtered,'[]'::jsonb));
 end$$;
+
+drop function if exists public.split_meal_group(uuid);
+create or replace function public.split_meal_group(p_group_id uuid, p_time_zone text default 'UTC') returns jsonb
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare uid uuid := auth.uid(); n int; first_post uuid; chain uuid[]; anchor uuid;
+begin
+ if uid is null then raise exception 'Sign in required' using errcode='42501'; end if;
+ if p_time_zone is null or not exists(select 1 from pg_timezone_names where name = p_time_zone) then
+  raise exception 'Invalid time zone' using errcode='22023';
+ end if;
+ select gp.post_id into first_post from public.meal_group_posts gp
+  where gp.group_id = p_group_id and gp.user_id = uid order by gp.position, gp.post_id limit 1;
+ delete from public.meal_groups where id = p_group_id and user_id = uid;
+ get diagnostics n = row_count;
+ if n > 0 and first_post is not null then
+  chain := public.meal_group_sitting(uid, first_post, p_time_zone);
+  if coalesce(cardinality(chain), 0) >= 1 then
+   anchor := chain[1];
+   insert into public.meal_group_dismissals(user_id, anchor_post_id) values (uid, anchor) on conflict do nothing;
+  end if;
+ end if;
+ return jsonb_build_object('ok', true, 'split', n > 0);
+end $$;
+revoke all on function public.split_meal_group(uuid, text) from public, anon, authenticated;
+grant execute on function public.split_meal_group(uuid, text) to authenticated, service_role;
 revoke all on function public.owner_mcp_get_feed(uuid,uuid,text,uuid,timestamptz,uuid,integer)from public,anon,authenticated,service_role;
 grant execute on function public.owner_mcp_get_feed(uuid,uuid,text,uuid,timestamptz,uuid,integer)to service_role;
 

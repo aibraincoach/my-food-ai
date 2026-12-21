@@ -2,6 +2,9 @@ begin;
 set local lock_timeout = '1s';
 set local statement_timeout = '30s';
 
+create index if not exists posts_public_meal_page_idx on public.posts (eaten_at desc, id desc)
+ where visibility = 'everyone' and status = 'ready' and deleted_at is null;
+
 -- #1917 planner design: page public meals as CARDS (singles or whole groups), not raw photos.
 drop function if exists public.public_meal_ids(timestamptz, uuid, integer, uuid[]);
 
@@ -41,6 +44,7 @@ begin
       and p.deleted_at is null
       and p.eaten_at <= now() + interval '5 minutes'
       and exists (select 1 from public.post_media m where m.post_id = p.id and m.kind = 'photo')
+      and (p_before_eaten is null or (p.eaten_at, p.id) < (p_before_eaten, p_before_id))
       and (
         (not exists (select 1 from public.official_example_meals e where e.post_id = p.id)
           and not exists (select 1 from public.official_example_accounts a where a.user_id = p.user_id))

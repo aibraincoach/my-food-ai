@@ -111,14 +111,13 @@ grant execute on function public.record_meal_group_push_result(uuid, integer, bo
 
 create or replace function public.read_social_cards_for_posts(p_post_ids uuid[]) returns setof jsonb
 language plpgsql stable security definer set search_path=public,pg_temp as $$
-declare pid uuid;
 begin
  if p_post_ids is null or cardinality(p_post_ids) < 1 or cardinality(p_post_ids) > 80 then
   raise exception 'Invalid social batch' using errcode = '22023';
  end if;
- foreach pid in array p_post_ids loop
-  return query select * from public.read_social_cards(pid, null, null, 1);
- end loop;
+ return query
+  select card from unnest(p_post_ids) pid
+  cross join lateral (select c from public.read_social_cards(pid, null, null, 1) c limit 1) row(card);
 end $$;
 revoke all on function public.read_social_cards_for_posts(uuid[]) from public,anon;
 grant execute on function public.read_social_cards_for_posts(uuid[]) to authenticated,service_role;
@@ -126,19 +125,25 @@ grant execute on function public.read_social_cards_for_posts(uuid[]) to authenti
 create or replace function public.group_meals(p_post_ids uuid[], p_time_zone text default 'UTC') returns jsonb
 language plpgsql security definer set search_path=public,pg_temp as $$
 declare gid uuid; existing uuid; n int; r record; pos int := 0; max_m int := public.meal_group_max_members();
+ uid uuid := auth.uid(); chain uuid[]; anchor uuid;
 begin
- if auth.uid() is null then raise exception 'Sign in required' using errcode='42501'; end if;
+ if uid is null then raise exception 'Sign in required' using errcode='42501'; end if;
  if cardinality(p_post_ids) > max_m then raise exception 'Too many photos' using errcode='22023'; end if;
- select count(*) into n from public.meal_group_posts where post_id = any (p_post_ids) and user_id = auth.uid();
+ select count(*) into n from public.meal_group_posts where post_id = any (p_post_ids) and user_id = uid;
  if n = cardinality(p_post_ids) and n >= 2 then
-  select group_id into existing from public.meal_group_posts where post_id = any (p_post_ids) and user_id = auth.uid() group by group_id having count(*) = n limit 1;
+  select group_id into existing from public.meal_group_posts where post_id = any (p_post_ids) and user_id = uid group by group_id having count(*) = n limit 1;
   if existing is not null then return jsonb_build_object('ok', true, 'group_id', existing, 'joined', 0); end if;
  end if;
- if exists(select 1 from public.meal_group_posts where post_id = any (p_post_ids) and user_id = auth.uid()) then raise exception 'A photo is already in another meal' using errcode='PT409'; end if;
+ if exists(select 1 from public.meal_group_posts where post_id = any (p_post_ids) and user_id = uid) then raise exception 'A photo is already in another meal' using errcode='PT409'; end if;
  perform public.meal_group_can_link(p_post_ids, p_time_zone);
- insert into public.meal_groups(user_id) values (auth.uid()) returning id into gid;
- for r in select p.id from public.posts p where p.id = any (p_post_ids) and p.user_id = auth.uid() order by p.eaten_at, p.id loop
-  insert into public.meal_group_posts(group_id, post_id, user_id, position) values (gid, r.id, auth.uid(), pos); pos := pos + 1;
+ chain := public.meal_group_sitting(uid, p_post_ids[1], p_time_zone);
+ if coalesce(cardinality(chain), 0) >= 1 then
+  anchor := chain[1];
+  delete from public.meal_group_dismissals where user_id = uid and anchor_post_id = anchor;
+ end if;
+ insert into public.meal_groups(user_id) values (uid) returning id into gid;
+ for r in select p.id from public.posts p where p.id = any (p_post_ids) and p.user_id = uid order by p.eaten_at, p.id loop
+  insert into public.meal_group_posts(group_id, post_id, user_id, position) values (gid, r.id, uid, pos); pos := pos + 1;
  end loop;
  return jsonb_build_object('ok', true, 'group_id', gid, 'joined', cardinality(p_post_ids));
 end $$;

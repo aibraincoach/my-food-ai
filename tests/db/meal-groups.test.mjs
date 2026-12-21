@@ -46,9 +46,9 @@ test('group, repeat, join, remove one and split with the 30-minute, 150 m and mi
   perform public.remove_meal_from_group(p1);perform public.remove_meal_from_group(p3);
   if exists(select 1 from public.meal_groups where id=gid) then raise exception 'dissolved group remains'; end if;
   g:=public.group_meals(array[p1,p3,p4],'UTC'); gid:=(g->>'group_id')::uuid;
-  g:=public.split_meal_group(gid);
+  g:=public.split_meal_group(gid,'UTC');
   if g->>'split'<>'true' or exists(select 1 from public.meal_group_posts where group_id=gid) then raise exception 'split failed'; end if;
-  if public.split_meal_group(gid)->>'split'<>'false' then raise exception 'repeat split was not idempotent'; end if;
+  if public.split_meal_group(gid,'UTC')->>'split'<>'false' then raise exception 'repeat split was not idempotent'; end if;
   -- Different audiences cannot group.
   update public.posts set visibility='only_me' where id=p4;
   begin perform public.group_meals(array[p1,p4],'UTC'); raise exception 'mixed audience grouped'; exception when invalid_parameter_value then null; end;
@@ -61,7 +61,7 @@ test('group, repeat, join, remove one and split with the 30-minute, 150 m and mi
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   g:=public.group_meals(array[p1,p2],'UTC'); gid:=(g->>'group_id')::uuid;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',o,'role','authenticated')::text,true);
-  if public.split_meal_group(gid)->>'split'<>'false' then raise exception 'other user split'; end if;
+  if public.split_meal_group(gid,'UTC')->>'split'<>'false' then raise exception 'other user split'; end if;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   if exists(select 1 from public.meal_groups where id=gid) is not true then raise exception 'other user dissolved'; end if;
  end $t$;
@@ -190,15 +190,14 @@ test('suggestions: ask from the 3rd photo, join later ones, keep separate, past-
   if public.suggest_meal_group(p4,'UTC')->>'action'<>'none' then raise exception 'authenticated suggest after ack should be none'; end if;
   -- A far photo does not join or ask.
   if public.suggest_meal_group(far,'UTC')->>'action'<>'none' then raise exception 'far photo joined or asked'; end if;
-  -- Keep separate: a dismissed sitting is never asked again, and no notification is due.
-  perform public.split_meal_group(gid);
+  -- Keep separate: split records a dismissal so the sitting is not offered again.
+  perform public.split_meal_group(gid,'UTC');
   perform set_config('role','postgres',true);
   delete from public.meal_group_questions where user_id=u;
   perform set_config('role','authenticated',true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
-  g:=public.dismiss_meal_group_suggestion(p1);
-  if g->>'ok'<>'true' then raise exception 'dismiss failed'; end if;
   if public.suggest_meal_group(p3,'UTC')->>'action'<>'none' then raise exception 'asked again after Keep separate'; end if;
+  if public.day_meal_group_suggestion((base at time zone 'UTC')::date,'UTC')->>'action'<>'none' then raise exception 'day suggest after split'; end if;
   perform set_config('role','service_role',true);
   perform set_config('request.jwt.claims','{"role":"service_role"}',true);
   if jsonb_array_length(public.due_meal_group_notifications(20))<>0 then raise exception 'dismissed sitting notified'; end if;
@@ -326,7 +325,7 @@ test('whole-meal private share link resolves the group and ends after split; per
   if link->'photos'->0->>'post_id'<>p1::text or link->'photos'->1->>'post_id'<>p2::text then raise exception 'group photo post ids wrong: %',link->'photos'; end if;
   if public.read_meal_share_link(post_sha)->>'id'<>p1::text or jsonb_array_length(public.read_meal_share_link(post_sha)->'photos')<>1 then raise exception 'per-post link changed'; end if;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
-  perform public.split_meal_group(gid);
+  perform public.split_meal_group(gid,'UTC');
   perform set_config('role','service_role',true);
   if public.read_meal_share_link(sha) is not null then raise exception 'group link survived split'; end if;
   if public.read_meal_share_link(post_sha) is null then raise exception 'post link ended on split'; end if;
@@ -496,7 +495,7 @@ test('service-role suggest auto-joins an open group; anchor suggestion returns t
   perform set_config('role','authenticated',true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   update public.profiles set group_notify=true where id=u;
-  perform public.split_meal_group(gid);
+  perform public.split_meal_group(gid,'UTC');
   perform set_config('role','service_role',true);
   delete from public.meal_group_questions where user_id=u;
   insert into public.meal_group_questions(user_id,anchor_post_id,post_ids,last_photo_at,due_at,sent_at,created_at)

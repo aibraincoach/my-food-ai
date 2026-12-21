@@ -54,7 +54,7 @@ export async function POST(request:Request){
   }
   case 'split':{
    if(typeof body.groupId!=='string'||!isUuid(body.groupId))return fail(400,'invalid');
-   result=await splitMealGroup(db,user.id,body.groupId);break;
+   result=await splitMealGroup(db,user.id,body.groupId,zone);break;
   }
   case 'dismiss':{
    if(typeof body.anchorPostId!=='string'||!isUuid(body.anchorPostId))return fail(400,'invalid');

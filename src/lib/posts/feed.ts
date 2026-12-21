@@ -511,13 +511,17 @@ export async function getPostCards(supabase: SupabaseClient, postIds: string[], 
   const rows = (data ?? []) as PostRow[];
   // A group appears once as its first photo's post; a match on any photo finds it.
   const links = await readMealGroupLinks(supabase, rows.map(row => row.id));
-  const wantedIds: string[] = [];
-  for (const id of postIds) {
-    const representative = links.get(id)?.postIds[0] ?? id;
-    if (!wantedIds.includes(representative)) wantedIds.push(representative);
-  }
   const rowsById = new Map(rows.map(row => [row.id, row]));
-  const needed = [...new Set([...wantedIds, ...wantedIds.flatMap(id => links.get(id)?.postIds ?? [])])].filter(id => !rowsById.has(id));
+  const representativeInRows = (id: string) => {
+    const link = links.get(id);
+    if (!link) return rowsById.has(id) ? id : null;
+    return link.postIds.find(postId => rowsById.has(postId)) ?? null;
+  };
+  const needed = [...new Set(postIds.flatMap(id => {
+    const link = links.get(id);
+    const seeds = link ? link.postIds : [id];
+    return seeds.filter(postId => !rowsById.has(postId));
+  }))];
   for (let start = 0; start < needed.length; start += LINK_CHUNK) {
     const chunk = needed.slice(start, start + LINK_CHUNK);
     const extra = await supabase.from("posts").select(FEED_POST_COLUMNS).is("deleted_at", null)
@@ -525,7 +529,12 @@ export async function getPostCards(supabase: SupabaseClient, postIds: string[], 
     if (extra.error) throw new Error("Meals could not be loaded.");
     for (const row of (extra.data ?? []) as PostRow[]) rowsById.set(row.id, row);
   }
-  const allRows = [...rowsById.values()].filter(row => wantedIds.includes(row.id) || [...links.values()].some(link => wantedIds.includes(link.postIds[0]) && link.postIds.includes(row.id)));
+  const wantedIds: string[] = [];
+  for (const id of postIds) {
+    const representative = representativeInRows(id) ?? (links.has(id) ? representativeInRows(links.get(id)!.postIds[0]) : null) ?? (rowsById.has(id) ? id : null);
+    if (representative && !wantedIds.includes(representative)) wantedIds.push(representative);
+  }
+  const allRows = [...rowsById.values()].filter(row => wantedIds.includes(row.id) || [...links.values()].some(link => wantedIds.includes(representativeInRows(link.postIds[0]) ?? link.postIds[0]) && link.postIds.includes(row.id)));
   const cards = await toFeedPosts(supabase, allRows, zone, viewerId);
   const cardById = new Map(cards.map(card => [card.id, card]));
   const merged = wantedIds.flatMap(id => { const card = cardById.get(id); return card ? [mergeGroupedCard(card, links.get(id), cardById)] : []; });

@@ -98,9 +98,13 @@ export default function MealGroupListener() {
     };
     window.addEventListener('post-ready', ready);
     // A notification tap opens /posts/<id>?mealGroup=1, including client-side navigation.
+    let mealGroupTimer: ReturnType<typeof setTimeout> | undefined;
     const match = /^\/posts\/([0-9a-f-]{36})$/i.exec(pathname ?? '');
-    if (match && new URLSearchParams(window.location.search).get('mealGroup') === '1') setTimeout(() => void checkPost(match[1]), 0);
-    return () => window.removeEventListener('post-ready', ready);
+    if (match && new URLSearchParams(window.location.search).get('mealGroup') === '1') mealGroupTimer = setTimeout(() => void checkPost(match[1]), 0);
+    return () => {
+      if (mealGroupTimer !== undefined) clearTimeout(mealGroupTimer);
+      window.removeEventListener('post-ready', ready);
+    };
   }, [checkPost, pathname]);
 
   const grouped = (postIds: string[]) => {

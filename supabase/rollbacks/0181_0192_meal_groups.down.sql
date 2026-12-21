@@ -240,6 +240,7 @@ revoke all on function public.restore_post(uuid) from public,anon;
 grant execute on function public.restore_post(uuid) to authenticated;
 
 -- 0181: drop the group tables and functions; restore the 0176 owner maps.
+drop function if exists public.split_meal_group(uuid, text);
 drop function if exists public.split_meal_group(uuid);
 drop function if exists public.remove_meal_from_group(uuid);
 drop function if exists public.join_meal_group(uuid,uuid,text);

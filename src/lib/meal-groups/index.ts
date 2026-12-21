@@ -38,9 +38,9 @@ export async function removeMealFromGroup(db:SupabaseClient,userId:string,postId
  if(row.ok!==true)return {ok:false,reason:'unavailable'};
  return {ok:true,groupId:text(row.group_id),removed:Number(row.removed??0)};
 }
-export async function splitMealGroup(db:SupabaseClient,userId:string,groupId:string):Promise<MealGroupOutcome>{
+export async function splitMealGroup(db:SupabaseClient,userId:string,groupId:string,timeZone='UTC'):Promise<MealGroupOutcome>{
  if(!userId||!groupId)return {ok:false,reason:'invalid'};
- const {data,error}=await db.rpc('split_meal_group',{p_group_id:groupId});
+ const {data,error}=await db.rpc('split_meal_group',{p_group_id:groupId,p_time_zone:timeZone});
  if(error)return failure(error as RpcError);
  const row=(data??{}) as {ok?:boolean;split?:unknown};
  if(row.ok!==true)return {ok:false,reason:'unavailable'};

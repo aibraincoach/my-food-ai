@@ -88,14 +88,15 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
     if (links.size) {
       const byId = new Map<string, DayPost>();
       for (const day of groups.values()) for (const post of day.posts) byId.set(post.id, post);
+      const seen = new Set<string>();
       for (const day of groups.values()) {
-        const seen = new Set<string>();
         const next: DayPost[] = [];
         for (const post of day.posts) {
           const link = links.get(post.id);
           if (!link) { next.push(post); continue; }
-          const representativeId = link.postIds[0];
+          const representativeId = link.postIds.find(id => byId.has(id)) ?? link.postIds[0];
           if (seen.has(representativeId)) continue;
+          if (post.id !== representativeId) continue;
           seen.add(representativeId);
           const members = link.postIds.map(id => byId.get(id)).filter((member): member is DayPost => Boolean(member));
           if (members.length < 2) { next.push(post); continue; }

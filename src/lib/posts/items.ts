@@ -14,7 +14,7 @@ import { scaleNutrition } from "@/lib/fdc/nutrients";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getCurrentItems, getCurrentItemsForPosts, type CurrentItem } from "@/lib/nutrition/totals";
 import { readMealGroupLinks, readVisibleMealGroupLink } from "@/lib/meal-groups/reads";
-import { latestRevision, toFeedPost, type PostRow as FeedRow, type FeedPost } from "@/lib/posts/feed";
+import { latestRevision, mergeGroupedCard, toFeedPost, toFeedPosts, type PostRow as FeedRow, type FeedPost } from "@/lib/posts/feed";
 import { viewerPhotoUrl } from "@/lib/posts/feed-photo-url";
 
 export type ItemBox = { left: number; top: number; right: number; bottom: number };
@@ -140,7 +140,7 @@ export async function getPostDetailCore(supabase: SupabaseClient, postId: string
   const [mediaResult, currentByPost, memberPosts] = await Promise.all([
     supabase.from("post_media").select("id,post_id,storage_path,kind,not_eaten,width,height,photo_secret").in("post_id", memberIds).order("position"),
     grouped ? getCurrentItemsForPosts(supabase, memberIds) : getCurrentItems(supabase, postId).then(rows => new Map([[postId, rows]])),
-    grouped ? supabase.from("posts").select("id,user_id,visibility,eaten_at,caption").in("id", memberIds) : Promise.resolve({data: [{id: post.id, user_id: post.user_id, visibility: post.visibility, eaten_at: post.eaten_at, caption: post.caption}], error: null}),
+    grouped ? supabase.from("posts").select("id,user_id,visibility,eaten_at,caption,status").in("id", memberIds) : Promise.resolve({data: [{id: post.id, user_id: post.user_id, visibility: post.visibility, eaten_at: post.eaten_at, caption: post.caption, status: post.status}], error: null}),
   ]);
   const { data: mediaRows, error: mediaError } = mediaResult;
   if (mediaError) throw new Error("Meal photo could not be loaded.");
@@ -168,11 +168,12 @@ export async function getPostDetailCore(supabase: SupabaseClient, postId: string
     return{id:entry.id,postId:grouped?entry.post_id:undefined,url:url??previewUrl??'',previewUrl,width:entry.width||1,height:entry.height||1,not_eaten:Boolean(entry.not_eaten)};
   });
   const photo=photos[0]??null;
-  const card = post.needs_input == null || post.status === "failed"
+  let card = post.needs_input == null || post.status === "failed"
     ? { ...(await toFeedPost(supabase, post, zone, { items: current, revisionBefore, media: (mediaRows ?? []).filter(row => row.post_id === postId) }, viewerId)) } : null;
   const byId=new Map(photos.map(entry=>[entry.id,entry]));
-  const slides:DetailSlide[]=grouped
-    ? photos.map(entry=>({id:entry.id,postId:entry.postId,kind:'photo' as const,url:entry.url,previewUrl:entry.previewUrl,width:entry.width,height:entry.height,not_eaten:entry.not_eaten}))
+  const photoSlides:DetailSlide[]=photos.map(entry=>({id:entry.id,postId:grouped?entry.postId:undefined,kind:'photo' as const,url:entry.url,previewUrl:entry.previewUrl,width:entry.width,height:entry.height,not_eaten:entry.not_eaten}));
+  let slides:DetailSlide[]=grouped
+    ? photoSlides
     : (card?.slides??[]).map(slide=>{
       const original=slide.kind==='photo'?byId.get(slide.id):null;
       return original?{...slide,url:original.url,previewUrl:original.previewUrl,width:original.width,height:original.height}:slide;
@@ -182,6 +183,21 @@ export async function getPostDetailCore(supabase: SupabaseClient, postId: string
     eatenAt: postById.get(memberIds[0])?.eaten_at ?? post.eaten_at,
     caption: memberIds.map(id => postById.get(id)?.caption ?? '').find(text => text.trim().length > 0) ?? post.caption,
   } : null;
+  if (grouped && card && groupLink) {
+    const mergedCaption=group!.caption;
+    const extraMemberRows=[...memberIds].map(id=>{
+      const row=postById.get(id);
+      return row?{id:row.id,user_id:row.user_id,caption:row.caption,eaten_at:row.eaten_at,visibility:row.visibility,status:row.status}:null;
+    }).filter((row):row is NonNullable<typeof row>=>Boolean(row));
+    const memberCards=extraMemberRows.length?await toFeedPosts(supabase,extraMemberRows as FeedRow[],zone,viewerId):[];
+    const cardById=new Map(memberCards.map(member=>[member.id,member]));
+    const representativeId=memberIds.find(id=>cardById.has(id))??postId;
+    const base=cardById.get(representativeId)??card;
+    card=mergeGroupedCard(base,groupLink,cardById);
+    card={...card,caption:mergedCaption,items:card.items};
+    const nonPhoto=(base.slides??[]).filter(slide=>slide.kind!=='photo');
+    slides=[...photoSlides,...nonPhoto];
+  }
   return {post,photo,photos,slides,items,identification,card,group,
     // Stored/transport wording remains English until #1219; no hydration is invented while it streams.
     cardData:cardDataFromRow({...post,items},'en',{t:cardTranslator('en'),tn:nutritionTranslator('en')})};

@@ -171,7 +171,7 @@ begin
    where p.user_id=uid and p.deleted_at is null and p.status='ready'
     and (p.eaten_at at time zone p_time_zone)::date=p_day
     and not exists(select 1 from public.meal_group_posts gp where gp.post_id=p.id)
-   order by p.eaten_at,p.id
+   order by p.visibility, p.eaten_at, p.id
  loop
   if prev_at is null or r.visibility is distinct from prev_vis or r.eaten_at-prev_at>interval '30 minutes'
    or public.meal_group_distance_m(prev_lat,prev_lng,r.lat,r.lng)>public.meal_group_distance_metres() then
