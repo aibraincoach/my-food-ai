@@ -1,6 +1,7 @@
 import {abortSignals} from '@/lib/cancellation';
 import {requireOwner} from '@/lib/admin/owner';
 import {readAdminReport} from '@/lib/admin/console';
+import {notFound} from 'next/navigation';
 import OpenReport from './OpenReport';
 import {consoleCopy as copy} from '@/lib/admin/console-copy';
 import {reportedNutrition} from '@/lib/reports/snapshot-display';
@@ -21,6 +22,7 @@ async function ReportContent({params,searchParams}:{params:Promise<{id:string}>;
   try{report=await readAdminReport(id,scope.signal);}catch(error){if(error instanceof Error&&error.message==='Report could not be read.'){loadError=true;}else{throw error;}}
   const backHref='/admin/reports'+(back?'?before='+encodeURIComponent(back)+(stack?'&stack='+encodeURIComponent(stack):''):'');
   if(loadError)return <ConsoleFrame actor={user.email??user.id} section="reports"><Link prefetch={false} href={backHref} className="inline-flex min-h-tap items-center underline">‹ {copy.backToReports}</Link><p role="alert" className="mt-4 text-detail text-muted">{errors('pageFailure')}</p><p className="text-detail text-muted">{errors('tryAgain')}</p></ConsoleFrame>;
+  if(!report)notFound();
   const nutrition=reportedNutrition(report.snapshot,report.target_item_id);
   const foodLabel=nutrition.foodLabel==='whole_meal'?copy.wholeMealReport:nutrition.foodLabel;
   return <ConsoleFrame actor={user.email??user.id} section="reports">
