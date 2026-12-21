@@ -49,6 +49,8 @@ do $rollback_0192$ begin
  end if;
 end $rollback_0192$;
 
+-- 0193: prune trigger must drop before the function.
+drop trigger if exists meal_group_posts_prune_empty on public.meal_group_posts;
 drop function if exists public.meal_group_prune_empty_group();
 
 -- 0190: notification claims, caps, batch social cards (before tearing down 0181–0189).
