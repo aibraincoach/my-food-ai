@@ -53,6 +53,7 @@ function mount(name, props, modules = {}) {
     '@/components/UndoToast': {default: 'UndoToast'},
     '@/lib/nutrition/totals': {toNumber: value => Number(value) || 0, hasNutrientTrace: () => false},
     '@/components/PhotoRemoval': {default: 'PhotoRemoval'},
+    '@/components/ReportWrongNumber': {default: 'ReportWrongNumber'},
     '@/components/PhotoRail': {default: 'PhotoRail'},
     '@/components/DetailSecondary': {useDetailSecondary: () => null},
     '@/components/ui/Shimmer': {Shimmer: 'Shimmer'},
@@ -348,7 +349,8 @@ test('slide 0 removal targets the first photo whichever slide is showing; the ow
   assert.match(meal, /firstSlide\?\.kind==='photo'&&firstSlide\.id&&<div className="absolute bottom-3 left-3 z-20"/);
   assert.match(meal, /<PhotoRemoval postId=\{firstSlide\.postId\?\?postId\} mediaId=\{firstSlide\.id\} notEaten=\{Boolean\(firstSlide\.not_eaten\)\}/);
   assert.ok(!/PhotoRemoval[^>]*mediaId=\{selectedSlide/.test(meal), 'no removal bound to the selected slide');
-  assert.match(meal, /const showTile=Boolean\(owner\)&&status==='ready'&&!readOnly;/);
+  assert.match(meal, /const canReport=Boolean\(owner\)&&status==='ready'&&!readOnly;/);
+  assert.match(meal, /const showTile=canReport;/);
   assert.match(meal, /\{showTile&&<button type="button" onClick=\{\(\)=>window\.dispatchEvent\(new CustomEvent\('open-entry',\{detail:\{entry:'camera',forPost:postId,notEaten:true\}\}\)\)\}/);
   assert.match(meal, /t\('addLeftoversPhoto'\)/);
   assert.match(meal, /const totalSlides=Math\.max\(1,visibleSlides\.length\)\+\(showTile\?1:0\)/);
