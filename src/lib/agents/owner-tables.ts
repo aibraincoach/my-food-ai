@@ -6,7 +6,7 @@ export type OwnerTable={table:string;columns:readonly string[];orderBy:readonly 
 export const SECRET_COLUMN=/secret|password|passwd|token_hash|(?:^|_)hash(?:$|_)|sha256|api_key|private_key|encrypted|credential|request_key|cipher_key/i;
 export const isSecretColumn=(name:string):boolean=>SECRET_COLUMN.test(name);
 export const OWNER_TABLES:readonly OwnerTable[]=[
- {table:'profiles',columns:['id','handle','role','created_at','hints_seen','identify_provider','avatar_media_id','default_visibility','display_name','avatar_large_px','avatar_size_media_id'],orderBy:['id']},
+ {table:'profiles',columns:['id','handle','role','created_at','hints_seen','identify_provider','avatar_media_id','default_visibility','display_name','avatar_large_px','avatar_size_media_id','group_suggestions_enabled','group_notify'],orderBy:['id']},
  {table:'posts',columns:['id','user_id','caption','eaten_at','visibility','status','created_at','fail_reason','analysis_initialized_at','active_job_id','search_tsv','needs_input','servings','render_time_zone','agent_token_id','identify_model','identify_host','pending_items','deleted_at','summary_comment_id','open_identify_failed','removal_analysis_base','share_code','author_locale','source_post_id','save_as_meal','question','show_on_map'],orderBy:['id']},
  {table:'post_media',columns:['id','post_id','storage_path','position','width','height','kind','phash','not_eaten','mirror_revision'],orderBy:['id']},
  {table:'post_items',columns:['id','post_id','name','portion_text','portion_grams','confidence','source','created_at','superseded_at','supersedes','not_eaten_grams','count_text','not_eaten_count_text','gtin','not_eaten_calories'],orderBy:['id']},
@@ -40,6 +40,10 @@ export const OWNER_TABLES:readonly OwnerTable[]=[
  {table:'public_audience_notices',columns:['user_id','shown_at'],orderBy:['user_id']},
  {table:'anonymous_meal_reservations',columns:['user_id','post_id','created_at'],orderBy:['user_id']},
  {table:'meal_reports',columns:['id','request_id','post_id','user_id','outbox_id','kind','target_item_id','reason','note','model_comment_id','fingerprint','snapshot','created_at'],orderBy:['id']},
+ {table:'meal_groups',columns:['id','user_id','caption_override','dismissed_at','created_at','updated_at'],orderBy:['id']},
+ {table:'meal_group_posts',columns:['group_id','post_id','user_id','position','added_at'],orderBy:['group_id','post_id']},
+ {table:'meal_group_questions',columns:['id','user_id','anchor_post_id','post_ids','last_photo_at','due_at','sent_at','answered_at','created_at','updated_at'],orderBy:['id']},
+ {table:'meal_group_dismissals',columns:['user_id','anchor_post_id','dismissed_at'],orderBy:['user_id','anchor_post_id']},
  {table:'share_tokens',columns:['sharer_id','target_kind','target_id','target_private','created_at'],orderBy:['created_at','hash']},
  {table:'share_attributions',columns:['new_user_id','sharer_id','target_kind','target_id','target_private','created_at'],orderBy:['new_user_id']},
  {table:'official_example_accounts',columns:['user_id','enabled'],orderBy:['user_id']},
@@ -59,11 +63,11 @@ export const OWNER_TABLES:readonly OwnerTable[]=[
 export const REFUSED_TABLES:readonly string[]=[
  'worker_lease','push_subscriptions','worker_wake_config','label_read_limits','agent_token_hits','user_call_hits',
  'nutrition_provenance_format','social_search_hits','meal_link_failures','meal_report_outbox','meal_report_mail_gate',
- 'anonymous_expiry_scan','share_token_issuance','meds_vitamins','fdc_outage_state',
+ 'anonymous_expiry_scan','share_token_issuance','meds_vitamins','fdc_outage_state','meal_group_share_links',
 ];
 // Visible-but-denied columns: real columns no agent tool may return. Kept out
 // of OWNER_TABLES (never selectable) and out of secret handling (not secrets).
-export const REFUSED_COLUMNS:readonly string[]=['post_items.box','post_items.mask_path'];
+export const REFUSED_COLUMNS:readonly string[]=['post_items.box','post_items.mask_path','meal_group_posts.auto_join_pending','meal_group_questions.send_claimed_at','meal_group_questions.push_attempts','meal_group_questions.push_outcome'];
 const byTable=new Map(OWNER_TABLES.map(entry=>[entry.table,entry]));
 export function resolveReadTable(table:unknown,columns:unknown,filters:unknown):{table:string;columns:string[];filters:Record<string,string|number|boolean|null>}{
  if(typeof table!=='string')throw new AgentError('ownerMcpTableRefused',403);

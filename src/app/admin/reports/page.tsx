@@ -5,8 +5,7 @@ import {consoleCopy as copy} from '@/lib/admin/console-copy';
 import {Suspense} from 'react';
 import Link from 'next/link';
 import {connection} from 'next/server';
-import {getTimeZone} from 'next-intl/server';
-import {notFound} from 'next/navigation';
+import {getTimeZone, getTranslations} from 'next-intl/server';
 import {ConsoleFrame,ConsoleTime} from '../console-presentation';
 
 const reasonLabel=(reason:string)=>reason==='high'?copy.reportReasonHigh:reason==='low'?copy.reportReasonLow:reason==='wrong_food'?copy.reportReasonWrongFood:reason==='whole_meal'?copy.reportReasonWholeMeal:copy.reportReasonOther;
@@ -16,15 +15,19 @@ function parseStack(raw:string|undefined):string[]{if(!raw)return [];try{const v
 async function ReportsContent({searchParams}:{searchParams:Promise<{before?:string;stack?:string}>}){
  await connection();const scope=abortSignals.scope([],8000);
  try{
-  const{user}=await requireOwner(scope.signal);const zone=await getTimeZone();
+  const[errors,{user},zone]=await Promise.all([getTranslations('errors'),requireOwner(scope.signal),getTimeZone()]);
   const params=await searchParams;const before=params.before??null;const stack=parseStack(params.stack);
-  type ReportRow={id:string;post_id:string;user_id:string;handle:string|null;kind:string;reason:string;note:string;created_at:string;opened_at:string|null;meal_caption:string;meal_deleted:boolean};
-  let result:{reports:ReportRow[];nextCursor:string|null};try{result=(await readAdminReports(null,before,false,scope.signal)) as unknown as {reports:ReportRow[];nextCursor:string|null};}catch{notFound();}
+  type ReportRow={id:string;post_id:string;user_id:string;handle:string|null;kind:string;reason:string;note:string;created_at:string;opened_at:string|null;meal_caption:string;meal_deleted:boolean;meal_photo_id:string|null};
+  let result:{reports:ReportRow[];nextCursor:string|null};let loadError=false;
+  try{result=(await readAdminReports(null,before,false,scope.signal)) as unknown as {reports:ReportRow[];nextCursor:string|null};}
+  catch{loadError=true;result={reports:[],nextCursor:null};}
+  if(loadError)return <ConsoleFrame actor={user.email??user.id} section="reports"><h1 className="text-title">{copy.allReports}</h1><p role="alert" className="text-detail text-muted">{errors('pageFailure')}</p><p className="text-detail text-muted">{errors('tryAgain')}</p></ConsoleFrame>;
   return <ConsoleFrame actor={user.email??user.id} section="reports">
    <h1 className="text-title">{copy.allReports}</h1>
    <p>{copy.allReportsNote}</p>
-   {result.reports.length===0?<p>{copy.empty}</p>:<div className="overflow-x-auto"><table className="w-full text-left"><thead><tr>{[copy.reportedBy,copy.whatIsWrong,copy.mealCol,copy.noteCol,copy.whenCol,''].map((label,index)=><th key={label||index} scope="col" className="border-b border-hairline py-4 pr-4 font-normal text-muted">{label}</th>)}</tr></thead><tbody>
+   {result.reports.length===0?<p>{copy.empty}</p>:<div className="overflow-x-auto"><table className="w-full text-left"><thead><tr>{[copy.photoCol,copy.reportedBy,copy.whatIsWrong,copy.mealCol,copy.noteCol,copy.whenCol,''].map((label,index)=><th key={label||index} scope="col" className="border-b border-hairline py-4 pr-4 font-normal text-muted">{label}</th>)}</tr></thead><tbody>
     {result.reports.map(report=><tr key={report.id} className="border-b border-hairline align-top">
+     <td className="py-4 pr-4">{report.meal_photo_id&&!report.meal_deleted?<img src={`/api/admin/meals/${report.post_id}/photos/${report.meal_photo_id}`} alt="" width={44} height={44} className="size-11 rounded-[8px] object-cover"/>:<span className="text-muted">—</span>}</td>
      <td className="py-4 pr-4">{report.handle?'@'+report.handle:report.user_id}</td>
      <td className="py-4 pr-4">{reasonLabel(report.reason)}</td>
      <td className="py-4 pr-4">{report.meal_deleted?copy.mealRemoved:(report.meal_caption.trim()||'—')}</td>

@@ -7,7 +7,8 @@ const subscribe=(listener:()=>void)=>{
  window.addEventListener('focus',listener);document.addEventListener('visibilitychange',listener);
  return()=>{window.removeEventListener('focus',listener);document.removeEventListener('visibilitychange',listener);};
 };
-const deviceZone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone;
+export const deviceTimeZone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone;
+const deviceZone=deviceTimeZone;
 const noServerZone=()=>'';
 export const useDeviceTimeZone=()=>useSyncExternalStore(subscribe,deviceZone,noServerZone);
 export function useLocalDate(value:string):string {const zone=useDeviceTimeZone(),locale=useLocale() as Locale;return zone?formatLocalDate(locale,value,zone):'';}

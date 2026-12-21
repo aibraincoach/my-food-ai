@@ -355,6 +355,17 @@ self.addEventListener("fetch", event => {
 self.addEventListener("push", (event) => {
   let payload;
   try { payload = event.data?.json(); } catch { return; }
+  // #1810: a grouping question names no food; tap opens the question.
+  if (payload?.kind === "meal-group-question" && /^[0-9a-f-]{36}$/i.test(payload.anchorPostId || "")) {
+    event.waitUntil((async () => {
+      await self.registration.showNotification(payload.title || "Make them one meal?", {
+        body: typeof payload.body === "string" && payload.body ? payload.body : undefined,
+        icon: "/icons/icon-192.png", tag: `meal-group:${payload.anchorPostId}`,
+        data: { kind: "meal-group-question", anchorPostId: payload.anchorPostId },
+      });
+    })());
+    return;
+  }
   if (!payload || !/^[0-9a-f-]{36}$/i.test(payload.postId)) return;
   // #1468: a second action where the phone shows notification actions; the
   // lock-screen text stays exactly what #1465 sends (no extra numbers).
@@ -372,10 +383,12 @@ self.addEventListener("push", (event) => {
 });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const id = event.notification.data?.postId;
+  const groupAnchor = event.notification.data?.kind === "meal-group-question" ? event.notification.data?.anchorPostId : null;
+  const id = groupAnchor || event.notification.data?.postId;
   if (!/^[0-9a-f-]{36}$/i.test(id || "")) return;
   event.waitUntil((async () => {
-    const url = new URL(`/posts/${id}${event.action === "report" ? "?report=1" : ""}`, self.location.origin).href;
+    const query = groupAnchor ? "?mealGroup=1" : (event.action === "report" ? "?report=1" : "");
+    const url = new URL(`/posts/${id}${query}`, self.location.origin).href;
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const window of windows) {
       if (new URL(window.url).origin !== self.location.origin) continue;

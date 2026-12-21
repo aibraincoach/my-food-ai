@@ -11,6 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {viewerPhotoUrl} from '@/lib/posts/feed-photo-url';
 import { getCurrentItems, getCurrentItemsForPosts, type Numeric, type CurrentItem } from "@/lib/nutrition/totals";
 import {optionalMealEngagement,type MealEngagement} from '@/lib/social/engagement';
+import {isGroupRepresentative,LINK_CHUNK,readMealGroupLinks,type MealGroupLink} from '@/lib/meal-groups/reads';
 
 export type PostStatus =
   | "queued"
@@ -81,6 +82,8 @@ export interface FeedPost extends Partial<MealEngagement> {
   count_text?: string | null;
   created_at: string;
   items: FeedItem[];
+  /** #1810: this card stands for a group of photos taken as one meal. */
+  group?: {id:string;postIds:string[]};
 }
 
 // Card rendering does not need an owner's discovery timestamp. Shared cards
@@ -303,9 +306,35 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
   });
 }
 
+// Microsecond-exact instant (Postgres timestamps keep microseconds; Date.parse truncates to ms).
+export function eatenMicros(value: string): bigint {
+  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}:\d{2})$/.exec(value);
+  if (!match) return BigInt(Date.parse(value)) * BigInt(1000);
+  const base = Date.parse(match[1] + 'Z');
+  const offset = match[3] === 'Z' ? 0 : (match[3].startsWith('-') ? -1 : 1) * (Number(match[3].slice(1, 3)) * 60 + Number(match[3].slice(4, 6))) * 60000;
+  return BigInt(base - offset) * BigInt(1000) + BigInt((match[2] ?? '').padEnd(6, '0'));
+}
+
 export const VISIBLE_MEAL_FILTER="needs_input.is.null,status.eq.failed";
 
 // Stable keyset pagination by eaten_at (when the meal was eaten): the ID breaks ties between equal timestamps.
+export const FEED_POST_COLUMNS="id,user_id,caption,eaten_at,visibility,share_code,status,created_at,fail_reason,agent_token_id,agent_tokens(name)";
+
+// One group card: the first photo's post with every photo's foods and slides.
+export function mergeGroupedCard(card: FeedPost, link: MealGroupLink | undefined, byId: Map<string, FeedPost>): FeedPost {
+  if (!link || link.postIds.length < 2) return card;
+  const members = link.postIds.map(id => byId.get(id)).filter((member): member is FeedPost => Boolean(member));
+  if (members.length < 2) return card;
+  return {
+    ...card,
+    caption: members.find(member => member.caption?.trim())?.caption ?? "",
+    items: members.flatMap(member => member.items),
+    slides: members.flatMap(member => member.slides),
+    photoUrl: card.photoUrl ?? members.find(member => member.photoUrl)?.photoUrl ?? null,
+    group: { id: link.groupId, postIds: link.postIds },
+  };
+}
+
 export async function getFeed(
   supabase: SupabaseClient,
   userId: string,
@@ -323,30 +352,104 @@ export async function getFeed(
     if(error)throw error;
     return (data??[]).map(row=>row.id as string);
   }, undefined as string[]|undefined) : undefined;
-  let query = supabase
-    .from("posts")
-    .select("id,user_id,caption,eaten_at,visibility,share_code,status,created_at,fail_reason,agent_token_id,agent_tokens(name)").is("deleted_at", null)
-    .eq("user_id", userId).neq("status","needs_input")
-    .order("eaten_at", { ascending: false })
-    .order("id", { ascending: false })
-    .limit(limit + 1);
-  query = cursor ? query.or(`and(or(${VISIBLE_MEAL_FILTER}),or(eaten_at.lt.${cursor.eaten_at},and(eaten_at.eq.${cursor.eaten_at},id.lt.${cursor.id})))`) : query.or(VISIBLE_MEAL_FILTER);
+  const readBatch = async (rawCursor: {eaten_at:string;id:string}|null) => {
+    let query = supabase
+      .from("posts")
+      .select(FEED_POST_COLUMNS).is("deleted_at", null)
+      .eq("user_id", userId).neq("status","needs_input")
+      .order("eaten_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(limit + 1);
+    query = rawCursor ? query.or(`and(or(${VISIBLE_MEAL_FILTER}),or(eaten_at.lt.${rawCursor.eaten_at},and(eaten_at.eq.${rawCursor.eaten_at},id.lt.${rawCursor.id})))`) : query.or(VISIBLE_MEAL_FILTER);
+    return query.abortSignal(abortSignals.timeout(8000));
+  };
+  // A group shows once as its first photo's post; other photos in the page are
+  // skipped, so keep reading raw batches until enough group cards are found.
+  const repRows: PostRow[] = [];
+  const links = new Map<string, MealGroupLink>();
+  const rawRows = new Map<string, PostRow>();
+  const emittedGroups = new Set<string>();
+  // Visible members of a group whose first photo has not appeared in a scanned
+  // batch; kept so a group whose representative is filtered (e.g. needs_input)
+  // still shows once with its visible photos instead of disappearing.
+  const pendingGroups = new Map<string, {row: PostRow; link: MealGroupLink; position: number}>();
+  let rawCursor = cursor;
+  let passes = 0;
+  let exhausted = false;
   const postStarted = Date.now();
-  const {data,error,status} = await query.abortSignal(abortSignals.timeout(8000));
-  if (typeof window === 'undefined') console.info(`feed read posts ${Date.now() - postStarted} status ${status}`);
-  if (error) {
-    throw new Error(error.message);
+  while (repRows.length <= limit && passes++ < 20) {
+    const {data,error,status} = await readBatch(rawCursor);
+    if (typeof window === 'undefined') console.info(`feed read posts ${Date.now() - postStarted} status ${status}`);
+    if (error) throw new Error(error.message);
+    const batch = (data ?? []) as PostRow[];
+    if (!batch.length) { exhausted = true; break; }
+    for (const row of batch) rawRows.set(row.id, row);
+    const batchLinks = await readMealGroupLinks(supabase, batch.map(row => row.id));
+    for (const [postId, link] of batchLinks) links.set(postId, link);
+    for (const row of batch) {
+      const link = links.get(row.id);
+      if (!link) { repRows.push(row); continue; }
+      if (isGroupRepresentative(row.id, links)) {
+        if (!emittedGroups.has(link.groupId)) { emittedGroups.add(link.groupId); repRows.push(row); }
+        continue;
+      }
+      const position = link.postIds.indexOf(row.id);
+      const seen = pendingGroups.get(link.groupId);
+      if (!seen || position < seen.position) pendingGroups.set(link.groupId, {row, link, position});
+    }
+    if (batch.length < limit + 1) { exhausted = true; break; }
+    rawCursor = parseFeedCursor(encodeFeedCursor(batch.at(-1)!));
   }
-  const rows = (data ?? []) as PostRow[];
-  const page = rows.slice(0,limit);
-  const posts = await toFeedPosts(supabase,page,zone,userId);
+  const candidates = [...pendingGroups.entries()].filter(([groupId]) => !emittedGroups.has(groupId));
+  if (candidates.length) {
+    // A visible representative will be read in this or a later batch; only a group
+    // whose first visible member is on this page is promoted, so a group straddling
+    // a page boundary is shown once, on the page that holds its earliest visible photo.
+    const candidateIds = [...new Set(candidates.flatMap(([, entry]) => entry.link.postIds))];
+    const visible = new Set<string>();
+    for (let start = 0; start < candidateIds.length; start += 80) {
+      const chunk = candidateIds.slice(start, start + 80);
+      const { data, error } = await supabase.from("posts").select("id").in("id", chunk).eq("user_id", userId)
+        .is("deleted_at", null).neq("status", "needs_input").or(VISIBLE_MEAL_FILTER).abortSignal(abortSignals.timeout(8000));
+      if (error) throw new Error(error.message);
+      for (const row of (data ?? []) as {id:string}[]) visible.add(row.id);
+    }
+    for (const [groupId, entry] of candidates) {
+      const earliestVisible = entry.link.postIds.find(id => visible.has(id));
+      if (!earliestVisible || earliestVisible !== entry.row.id) continue;
+      emittedGroups.add(groupId);
+      repRows.push(entry.row);
+    }
+    repRows.sort((a, b) => {
+      const left = eatenMicros(b.eaten_at), right = eatenMicros(a.eaten_at);
+      return left === right ? b.id.localeCompare(a.id) : left > right ? 1 : -1;
+    });
+  }
+  const page = repRows.slice(0, limit);
+  const memberIds = [...new Set(page.flatMap(row => links.get(row.id)?.postIds ?? []))].filter(id => !rawRows.has(id));
+  for (let start = 0; start < memberIds.length; start += LINK_CHUNK) {
+    const chunk = memberIds.slice(start, start + LINK_CHUNK);
+    const { data, error } = await supabase.from("posts").select(FEED_POST_COLUMNS).is("deleted_at", null)
+      .in("id", chunk).or(VISIBLE_MEAL_FILTER).abortSignal(abortSignals.timeout(8000));
+    if (error) throw new Error(error.message);
+    for (const row of (data ?? []) as PostRow[]) rawRows.set(row.id, row);
+  }
+  const pageIds = new Set(page.map(row => row.id));
+  const groupMemberIds = new Set(page.flatMap(row => links.get(row.id)?.postIds ?? []));
+  const cardRows = [...rawRows.values()].filter(row => pageIds.has(row.id) || groupMemberIds.has(row.id));
+  const cards = await toFeedPosts(supabase, cardRows, zone, userId);
+  const cardById = new Map(cards.map(card => [card.id, card]));
+  const posts = page.flatMap(row => { const card = cardById.get(row.id); return card ? [mergeGroupedCard(card, links.get(row.id), cardById)] : []; });
   const knownDays = new Set(options.knownDays ?? []);
   const missingDays = [...new Set(page.map(row => dateInZone(row.eaten_at, zone)))].filter(day => !knownDays.has(day));
   const [hydration, days] = options.summaries === false ? [{}, []] as [Record<string, import('@/lib/intake/hydration').PostHydrationData>, FeedDayTotal[]] : await Promise.all([
     optionalRead('hydration', () => getPostHydrationData(supabase, userId, posts.map(post => ({...post,items:post.items.map(item=>({...item,micronutrients:item.micronutrients??[]}))})), zone), {}),
     missingDays.length ? optionalRead('day-totals', () => getDayTotals(supabase,userId,zone,missingDays), []) : Promise.resolve([]),
   ]);
-  return {discoveryIds,posts:posts.map(post => ({ ...post, ...hydration[post.id], hydrationUnavailable: options.summaries !== false && !hydration[post.id], summariesDeferred: options.summaries === false })), days, nextCursor: rows.length>limit ? encodeFeedCursor(page.at(-1)!) : null};
+  // When the pass cap stops a page early with more raw rows behind it, continue from the
+  // last raw row scanned; only a genuinely finished feed returns no cursor.
+  const nextCursor = repRows.length>limit ? encodeFeedCursor(page.at(-1)!) : (!exhausted && rawCursor ? encodeFeedCursor(rawCursor) : null);
+  return {discoveryIds,posts:posts.map(post => ({ ...post, ...hydration[post.id], hydrationUnavailable: options.summaries !== false && !hydration[post.id], summariesDeferred: options.summaries === false })), days, nextCursor};
 }
 
 type CardWaiter = {resolve: (card: FeedPost | null) => void; reject: (error: unknown) => void};
@@ -402,19 +505,47 @@ export async function getPostCard(
 // every result on a page, just like the Home feed.
 export async function getPostCards(supabase: SupabaseClient, postIds: string[], zone = "UTC", viewerId?: string): Promise<FeedPost[]> {
   if (!postIds.length) return [];
-  const { data, error } = await supabase.from("posts").select("id,user_id,caption,eaten_at,visibility,share_code,status,created_at,fail_reason,agent_token_id,agent_tokens(name)").is("deleted_at", null)
+  const { data, error } = await supabase.from("posts").select(FEED_POST_COLUMNS).is("deleted_at", null)
     .in("id", postIds).or(VISIBLE_MEAL_FILTER).abortSignal(abortSignals.timeout(8000));
   if (error) throw new Error("Meals could not be loaded.");
   const rows = (data ?? []) as PostRow[];
-  const cards = await toFeedPosts(supabase, rows, zone, viewerId);
+  // A group appears once as its first photo's post; a match on any photo finds it.
+  const links = await readMealGroupLinks(supabase, rows.map(row => row.id));
+  const rowsById = new Map(rows.map(row => [row.id, row]));
+  const representativeInRows = (id: string) => {
+    const link = links.get(id);
+    if (!link) return rowsById.has(id) ? id : null;
+    return link.postIds.find(postId => rowsById.has(postId)) ?? null;
+  };
+  const needed = [...new Set(postIds.flatMap(id => {
+    const link = links.get(id);
+    const seeds = link ? link.postIds : [id];
+    return seeds.filter(postId => !rowsById.has(postId));
+  }))];
+  for (let start = 0; start < needed.length; start += LINK_CHUNK) {
+    const chunk = needed.slice(start, start + LINK_CHUNK);
+    const extra = await supabase.from("posts").select(FEED_POST_COLUMNS).is("deleted_at", null)
+      .in("id", chunk).or(VISIBLE_MEAL_FILTER).abortSignal(abortSignals.timeout(8000));
+    if (extra.error) throw new Error("Meals could not be loaded.");
+    for (const row of (extra.data ?? []) as PostRow[]) rowsById.set(row.id, row);
+  }
+  const wantedIds: string[] = [];
+  for (const id of postIds) {
+    const representative = representativeInRows(id) ?? (links.has(id) ? representativeInRows(links.get(id)!.postIds[0]) : null) ?? (rowsById.has(id) ? id : null);
+    if (representative && !wantedIds.includes(representative)) wantedIds.push(representative);
+  }
+  const allRows = [...rowsById.values()].filter(row => wantedIds.includes(row.id) || [...links.values()].some(link => wantedIds.includes(representativeInRows(link.postIds[0]) ?? link.postIds[0]) && link.postIds.includes(row.id)));
+  const cards = await toFeedPosts(supabase, allRows, zone, viewerId);
+  const cardById = new Map(cards.map(card => [card.id, card]));
+  const merged = wantedIds.flatMap(id => { const card = cardById.get(id); return card ? [mergeGroupedCard(card, links.get(id), cardById)] : []; });
   const hydrated = new Map<string, FeedPost>();
-  for (const userId of new Set(rows.map(row => row.user_id))) {
-    const ids = new Set(rows.filter(row => row.user_id === userId).map(row => row.id));
-    const owned = cards.filter(post => ids.has(post.id));
+  for (const userId of new Set(allRows.map(row => row.user_id))) {
+    const ids = new Set(allRows.filter(row => row.user_id === userId).map(row => row.id));
+    const owned = merged.filter(post => ids.has(post.id));
     const values = await optionalRead('hydration', () => getPostHydrationData(supabase, userId, owned.map(post => ({ ...post, items: post.items.map(item => ({ ...item, micronutrients: item.micronutrients ?? [] })) })), zone), {});
     for (const post of owned) hydrated.set(post.id, { ...post, ...values[post.id], hydrationUnavailable: !values[post.id] });
   }
-  return postIds.flatMap(id => { const post = hydrated.get(id); return post ? [post] : []; });
+  return wantedIds.flatMap(id => { const post = hydrated.get(id); return post ? [post] : []; });
 }
 
 // Progress names and the failure reason are read separately so the card read stays small.

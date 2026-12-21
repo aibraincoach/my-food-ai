@@ -6,6 +6,7 @@ import {useTranslations} from 'next-intl';
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { fromLocalInput, toLocalInput } from "@/lib/posts/eaten-at";
+import { deviceTimeZone } from "@/components/LocalTime";
 
 // "Time eaten" on post detail: change when the meal was eaten (feed, Days and Search follow it).
 export default function EatenAtEditor({ postId, eatenAt }: { postId: string; eatenAt: string }) {
@@ -21,7 +22,9 @@ export default function EatenAtEditor({ postId, eatenAt }: { postId: string; eat
     if (!iso) { setError(t('chooseTime')); return; }
     setSaving(true); setError("");
     try {
-      const response = await fetch(`/api/posts/${postId}/eaten-at`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eaten_at: iso }) });
+      let timeZone = 'UTC';
+      try { timeZone = deviceTimeZone() || 'UTC'; } catch {}
+      const response = await fetch(`/api/posts/${postId}/eaten-at`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eaten_at: iso, timeZone }) });
       if (!response.ok) throw new DisplayError(apiError((await response.json().catch(() => null)),"route_6f4458352e2c"));
       window.dispatchEvent(new CustomEvent('post-updated',{detail:{id:postId,patch:{eaten_at:iso}}}));
       router.refresh();

@@ -27,6 +27,7 @@ function client(posts,{signError=false,intake=[]}={}) {
      assert.equal(url.searchParams.get('post_media.limit'),'1');
      return Response.json(posts);
    }
+   if(url.pathname==='/rest/v1/meal_group_posts')return Response.json([]);
    if(url.pathname==='/rest/v1/intake_logs')return Response.json(intake);
    if(url.pathname==='/rest/v1/meds_vitamins')return Response.json([]);
    if(url.pathname==='/storage/v1/object/sign/media'){
@@ -43,7 +44,7 @@ test('40 meals and 2 meals use the same two reads without photo signing',async()
   const {db,calls}=client(rows(count));
   const days=await getDays(db,owner,'UTC','2026-11-01','2026-11-30');
   assert.equal(days[0].posts.length,count);
-  assert.deepEqual(calls.map(c=>c.path),['/rest/v1/posts','/rest/v1/intake_logs','/rest/v1/meds_vitamins']);
+  assert.deepEqual(calls.map(c=>c.path),['/rest/v1/posts','/rest/v1/meal_group_posts','/rest/v1/intake_logs','/rest/v1/meds_vitamins']);
   assert.equal(calls[0].query.get('select').split(/[(),]/).includes('resolution'),false,'Days does not fetch detail-only resolution');
   assert.equal(days[0].totals.calories,count*100);
   assert.ok(days[0].posts.every(post=>post.photoUrl.startsWith('/api/media/feed/')));

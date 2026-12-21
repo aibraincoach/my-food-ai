@@ -1,6 +1,8 @@
 import test from 'node:test';
 import {randomUUID} from 'node:crypto';
-import {actor, anon, check, fixture, run} from './sharing-helpers.mjs';
+import {actor, anon, check, fixture, publicFeedEatenAt, run, runCommitted, cleanupCommittedPublicFeedFixtures} from './sharing-helpers.mjs';
+
+test.before(()=>{runCommitted(cleanupCommittedPublicFeedFixtures());});
 
 function setup() {
   const {owner, follower, posts, sql} = fixture();
@@ -14,11 +16,11 @@ function setup() {
     sql: sql+ `
       insert into auth.users(id) values ('${neighbour}');
       insert into public.profiles(id,handle) values ('${neighbour}','discover_${neighbour.slice(0,8)}');
-      update public.posts set eaten_at=now()-interval '10 minutes' where id='${posts.everyone}';
+      update public.posts set eaten_at=${publicFeedEatenAt(10)} where id='${posts.everyone}';
       insert into public.posts(id,user_id,status,visibility,eaten_at) values
-        ('${own}','${follower}','ready','everyone',now()-interval '20 minutes'),
-        ('${neighbourMeal}','${neighbour}','ready','everyone',now()-interval '30 minutes'),
-        ${extra.map((id,index)=>`('${id}','${owner}','ready','everyone',now()-interval '${index+1} minutes')`).join(',')};
+        ('${own}','${follower}','ready','everyone',${publicFeedEatenAt(20)}),
+        ('${neighbourMeal}','${neighbour}','ready','everyone',${publicFeedEatenAt(30)}),
+        ${extra.map((id,index)=>`('${id}','${owner}','ready','everyone',${publicFeedEatenAt(index+1)})`).join(',')};
       insert into public.post_media(post_id,storage_path,kind) values
         ${[...ownedPhotos.map(id=>[id,owner]),[own,follower],[neighbourMeal,neighbour]].map(([id,user])=>`('${id}','${user}/${id}/0.jpg','photo')`).join(',')};
       update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64),decided_at=now()

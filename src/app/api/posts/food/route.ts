@@ -2,7 +2,7 @@ import {requestAuthorLocale,publishAuthoredPost} from '@/lib/posts/author-locale
 import {foodRequestKey} from "@/lib/posts/food-operation";
 import { capUser } from "@/lib/limits/user-cap";
 import {captureZone} from "@/lib/posts/capture-zone";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { searchFoods } from "@/lib/fdc/client";
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   const authorLocale=await requestAuthorLocale(request);
   const publish=(admin:ReturnType<typeof createAdminClient>,args:Record<string,unknown>)=>
     publishAuthoredPost(admin,'food',{...args,p_operation_id:operationId,p_request_key:requestKey,p_render_zone:timeZone},authorLocale);
-  const finish=async(id:string,admin:ReturnType<typeof createAdminClient>)=>{try{await markReady(id,admin,undefined,{notify:false});}catch{console.error('Food card repair remains queued.');}};
+  const finish=async(id:string,admin:ReturnType<typeof createAdminClient>)=>{try{await markReady(id,admin,undefined,{notify:false,deferSuggest:task=>after(task)});}catch{console.error('Food card repair remains queued.');}};
   const receiptAdmin=createAdminClient();
 
   const {data:receipt,error}=await receiptAdmin.from('food_post_operations').select('user_id,request_key,post_id,cancelled').eq('operation_id',operationId).maybeSingle();

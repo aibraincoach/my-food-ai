@@ -20,13 +20,13 @@ begin
  insert into public.agent_tokens(user_id,name,token_hash,token_last4,mode,access_kind)values(person,'Person agent',repeat('b',64),'wxyz','read_write','token')returning id into person_token;
  insert into public.agent_tokens(user_id,name,token_hash,token_last4,mode,access_kind,revoked_at)values(adm,'Revoked owner',repeat('c',64),'revd','read_only','owner',now())returning id into revoked_token;
  insert into public.posts(id,user_id,caption,status,visibility,created_at,eaten_at)values
-  (p_text,person,'Text meal','ready','only_me',now(),now()),
-  (p_photo,person,'Photo meal','ready','followers',now(),now()),
-  (p_barcode,person,'Barcode meal','ready','everyone',now(),now()),
-  (p_drink,person,'Drink meal','ready','only_me',now(),now()),
-  (p_agent,person,'Agent meal','ready','only_me',now(),now()),
-  (p_meal,person,'Detailed meal','ready','only_me',now(),now()),
-  (p_other,other,'Other public meal','ready','everyone',now(),now());
+  (p_text,person,'Text meal','ready','only_me','2020-06-15T10:00:00Z','2020-06-15T10:00:00Z'),
+  (p_photo,person,'Photo meal','ready','followers','2020-06-15T10:01:00Z','2020-06-15T10:01:00Z'),
+  (p_barcode,person,'Barcode meal','ready','everyone','2020-06-15T10:02:00Z','2020-06-15T10:02:00Z'),
+  (p_drink,person,'Drink meal','ready','only_me','2020-06-15T10:03:00Z','2020-06-15T10:03:00Z'),
+  (p_agent,person,'Agent meal','ready','only_me','2020-06-15T10:04:00Z','2020-06-15T10:04:00Z'),
+  (p_meal,person,'Detailed meal','ready','only_me','2020-06-15T10:05:00Z','2020-06-15T10:05:00Z'),
+  (p_other,other,'Other public meal','ready','everyone','2020-06-15T09:00:00Z','2020-06-15T09:00:00Z');
  update public.posts set agent_token_id=person_token where id=p_agent;
  insert into public.post_media(id,post_id,storage_path,position,width,height,kind)values
   (media,p_photo,person||'/'||p_photo||'/0.jpg',0,100,100,'photo'),
@@ -47,9 +47,9 @@ begin
  insert into public.jobs(post_id,kind,status,error,finished_at)values(p_meal,'analyze','error','worker error.',now());
  select count(*)into before_count from public.admin_content_audit;
  execute 'set local role service_role';
- data:=public.owner_mcp_overview(adm,token,'overview',now()-interval '7 days',now()+interval '1 minute','UTC');
- if data->>'accounts_total'is null or jsonb_array_length(data->'meals_per_day')<7 then raise exception 'Overview shape wrong';end if;
- if not exists(select 1 from jsonb_array_elements(data->'meals_per_day')e where e->>'total'='7'and e->'by_kind'->>'text'='2'and e->'by_kind'->>'photo'='2'and e->'by_kind'->>'barcode'='1'and e->'by_kind'->>'drink'='1'and e->'by_kind'->>'agent'='1'and e->'by_audience'->>'only_me'='4'and e->'by_audience'->>'followers'='1'and e->'by_audience'->>'everyone'='2')then raise exception 'Overview counts wrong: %',data->'meals_per_day';end if;
+ data:=public.owner_mcp_overview(adm,token,'overview','2020-06-15T00:00:00Z','2020-06-16T00:00:00Z','UTC');
+ if data->>'accounts_total'is null or jsonb_array_length(data->'meals_per_day')<1 then raise exception 'Overview shape wrong';end if;
+ if not exists(select 1 from jsonb_array_elements(data->'meals_per_day')e where e->>'day'='2020-06-15'and e->>'total'='7'and e->'by_kind'->>'text'='2'and e->'by_kind'->>'photo'='2'and e->'by_kind'->>'barcode'='1'and e->'by_kind'->>'drink'='1'and e->'by_kind'->>'agent'='1'and e->'by_audience'->>'only_me'='4'and e->'by_audience'->>'followers'='1'and e->'by_audience'->>'everyone'='2')then raise exception 'Overview counts wrong: %',data->'meals_per_day';end if;
  data:=public.owner_mcp_list_people(adm,token,'list_people','everyone','',1,'UTC',now());
  if data->>'total'is null then raise exception 'list_people shape wrong';end if;
  data:=public.owner_mcp_get_person(adm,token,'get_person',person,12);

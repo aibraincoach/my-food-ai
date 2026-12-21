@@ -346,7 +346,7 @@ test('outline geometry follows the photo actually shown (activePhoto), not the s
 test('slide 0 removal targets the first photo whichever slide is showing; the owner tile is last', () => {
   assert.match(meal, /const firstSlide=visibleSlides\[0\];/);
   assert.match(meal, /firstSlide\?\.kind==='photo'&&firstSlide\.id&&<div className="absolute bottom-3 left-3 z-20"/);
-  assert.match(meal, /<PhotoRemoval postId=\{postId\} mediaId=\{firstSlide\.id\} notEaten=\{Boolean\(firstSlide\.not_eaten\)\}/);
+  assert.match(meal, /<PhotoRemoval postId=\{firstSlide\.postId\?\?postId\} mediaId=\{firstSlide\.id\} notEaten=\{Boolean\(firstSlide\.not_eaten\)\}/);
   assert.ok(!/PhotoRemoval[^>]*mediaId=\{selectedSlide/.test(meal), 'no removal bound to the selected slide');
   assert.match(meal, /const showTile=Boolean\(owner\)&&status==='ready'&&!readOnly;/);
   assert.match(meal, /\{showTile&&<button type="button" onClick=\{\(\)=>window\.dispatchEvent\(new CustomEvent\('open-entry',\{detail:\{entry:'camera',forPost:postId,notEaten:true\}\}\)\)\}/);
