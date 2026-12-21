@@ -15,6 +15,7 @@ export default function OpenReport({reportId}:{reportId:string}){
   return ()=>{mounted.current=false;};
  },[]);
  useEffect(()=>{
+  setFailed(false);
   if(openedId.current===reportId)return;
   openedId.current=reportId;
   void (async()=>{
