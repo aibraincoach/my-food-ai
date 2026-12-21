@@ -41,3 +41,8 @@ test('the admin nav shows the reports badge only when the unopened count is abov
  assert.match(detail,/adminReportThumbnail/);
  assert.equal((detail.match(/copy\.mealRemoved/g)||[]).length,1,'Meal removed appears once');
 });
+test('readAdminReports uses the same RPC failure error for groups and list branches',()=>{
+ const src=readFileSync(new URL('../src/lib/admin/content.ts',import.meta.url),'utf8');
+ assert.match(src,/admin_report_groups[\s\S]*?throw Error\('Reports could not be read\.'\)/);
+ assert.match(src,/admin_read_reports[\s\S]*?throw Error\('Reports could not be read\.'\)/);
+});
