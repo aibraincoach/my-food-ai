@@ -117,7 +117,8 @@ test('a split group shows once in the public feed when pages split member before
  assert.equal(first.cards.some(c=>c.group?.id===groupId),false,'page 1 must not show the group at a non-representative photo');
  assert.deepEqual(first.cards.map(c=>c.id),[solo]);
  assert.ok(first.next);
- assert.equal(parsePublicCursor(first.next).emittedGroups,undefined,'cursor must not carry emittedGroups');
+ const rawNext=JSON.parse(atob(first.next.replace(/-/g,'+').replace(/_/g,'/')));
+ assert.equal(rawNext.emittedGroups,undefined,'cursor must not carry emittedGroups');
  const second=await readPublicFeed(db,first.next);
  assert.equal(second.cards.filter(c=>c.group?.id===groupId).length,1,'page 2 shows the group at its first photo');
  assert.equal(second.cards.find(c=>c.group)?.id,p1);
@@ -129,4 +130,38 @@ test('public feed cursors omit emittedGroups and stay within the 2048-byte bound
  const encoded=btoa(JSON.stringify({excluded,before:{id:excluded[0],eaten_at:'2026-12-09T12:00:00Z'}})).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
  assert.ok(encoded.length<=2048);
  assert.deepEqual(Object.keys(parsePublicCursor(encoded)).sort(),['before','excluded']);
+ const legacy=btoa(JSON.stringify({excluded,before:null,emittedGroups:['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa']})).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ assert.throws(()=>parsePublicCursor(legacy),/Invalid public cursor/);
+});
+
+test('public feed paging past thirty groups never grows emittedGroups in the cursor',async()=>{
+ const gid=n=>`aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12,'0')}`;
+ let before=null;
+ for(let step=0;step<35;step++){
+  const base=step*12;
+  const db={rpc:async(name,args)=>{
+   if(name==='public_meal_ids'){
+    const data=Array.from({length:12},(_,i)=>{
+     const n=base+i+1;
+     return{id:id(n),eaten_at:`2026-12-${String(9-(n%9)).padStart(2,'0')}T12:00:00Z`,has_more:step<34};
+    });
+    return{data};
+   }
+   if(name==='public_meal_group_links'){
+    return{data:args.p_post_ids.map((post_id,i)=>({group_id:gid(base+i+1),post_id,position:0}))};
+   }
+   if(name==='read_public_meals')return{data:args.p_ids.map(pid=>({...card(1),id:pid}))};
+   return{data:[]};
+  }};
+  const page=await readPublicFeed(db,before);
+  assert.equal(page.cards.length,12,`page ${step} card count`);
+  if(step<34){
+   assert.ok(page.next);
+   assert.ok(page.next.length<=2048);
+   assert.doesNotThrow(()=>parsePublicCursor(page.next));
+   const raw=JSON.parse(atob(page.next.replace(/-/g,'+').replace(/_/g,'/')));
+   assert.equal(raw.emittedGroups,undefined);
+   before=page.next;
+  }else assert.equal(page.next,null);
+ }
 });

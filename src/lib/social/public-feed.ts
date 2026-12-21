@@ -10,6 +10,7 @@ type IdRow={id:string;eaten_at:string;has_more:boolean};
 type PublicCursor={excluded:string[];before:{id:string;eaten_at:string}|null};
 export function parsePublicCursor(value:string):PublicCursor{
  try{if(value.length>2048||!/^[A-Za-z0-9_-]+$/.test(value))throw Error();const raw=JSON.parse(atob(value.replace(/-/g,'+').replace(/_/g,'/'))) as PublicCursor&{emittedGroups?:unknown};
+  if(raw.emittedGroups!==undefined&&raw.emittedGroups!==null)throw Error();
   const cursor={excluded:raw.excluded,before:raw.before};
   if(!cursor||!Array.isArray(cursor.excluded)||cursor.excluded.length>12||cursor.excluded.some(id=>typeof id!=='string'||!UUID.test(id))||new Set(cursor.excluded).size!==cursor.excluded.length)throw Error();
   if(cursor.before!==null)parseFeedCursor(btoa(JSON.stringify(cursor.before)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''));
@@ -85,6 +86,8 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
   const hasMore=selected[0]?.has_more??false;
   const batchLinks=await readPublicGroupLinks(db,selected.map(row=>row.id));
   for(const[postId,link]of batchLinks)links.set(postId,link);
+  // Groups dedupe by representative (postIds[0]) and pending promotion when the rep
+  // is public but not in this batch yet — never by a growing cursor-side id list.
   for(const row of selected){
    const link=links.get(row.id);
    if(!link){repRows.push(row);continue;}
