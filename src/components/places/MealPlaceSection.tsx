@@ -44,7 +44,7 @@ export default function MealPlaceSection({
 
   return (
     <section className="border-b border-hairline px-screen-x py-3" data-meal-place aria-label={t('sectionLabel')}>
-      <motionLine hasName={hasName} name={view.name} onChange={openAddOrChange} t={t}/>
+      <MotionLine hasName={hasName} name={view.name} onChange={openAddOrChange} t={t}/>
       {hasName && view.meal_count !== null && view.meal_count > 0 && (
         <p className="mt-1 text-detail text-muted">
           {t('eatenHere', {count: formatNumber(locale, view.meal_count, {useGrouping: false})})}
@@ -98,7 +98,7 @@ export default function MealPlaceSection({
   );
 }
 
-function motionLine({hasName, name, onChange, t}: {hasName: boolean; name: string | null; onChange: () => void; t: ReturnType<typeof useTranslations>}) {
+function MotionLine({hasName, name, onChange, t}: {hasName: boolean; name: string | null; onChange: () => void; t: ReturnType<typeof useTranslations>}) {
   if (hasName && name) {
     return (
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-detail text-text">

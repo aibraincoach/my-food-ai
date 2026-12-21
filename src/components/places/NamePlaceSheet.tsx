@@ -48,7 +48,7 @@ export default function NamePlaceSheet({
   return (
     <Sheet open={open} modal onClose={() => { if (!busy) onClose(); }} label={t('nameThisPlace')} panelStyle={{paddingTop: 12, paddingBottom: 34}}>
       <h2 className="text-sheet-head">{t('nameThisPlace')}</h2>
-      <motionSuggestions onPick={value => setName(value)} t={t}/>
+      <MotionSuggestions onPick={value => setName(value)} t={t}/>
       <label className="mt-3 block text-detail">
         <input value={name} onChange={event => setName(event.target.value)} maxLength={PLACE_NAME_MAX + 5}
           className="mt-1 h-tap w-full rounded-field border border-line px-3" aria-describedby="place-name-hint"/>
@@ -62,7 +62,7 @@ export default function NamePlaceSheet({
   );
 }
 
-function motionSuggestions({onPick, t}: {onPick: (value: string) => void; t: ReturnType<typeof useTranslations>}) {
+function MotionSuggestions({onPick, t}: {onPick: (value: string) => void; t: ReturnType<typeof useTranslations>}) {
   return (
     <div className="flex flex-wrap gap-2">
       {SUGGESTIONS.map(key => (

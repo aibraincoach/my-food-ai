@@ -68,4 +68,19 @@ test('place APIs refuse signed-out callers and owner meal_place reads stay scope
     body: JSON.stringify({action: 'move', placeId}),
   }), {params: Promise.resolve({id: postId})});
   assert.equal(move.status, 200);
+  assert.equal(calls.at(-1).name, 'move_meal_to_place');
+
+  const save = await placeRoute.POST(new Request('http://app.invalid/x', {
+    method: 'POST', headers: {'Content-Type': 'application/json', origin: 'http://app.invalid'},
+    body: JSON.stringify({action: 'save', name: 'Café', lat: 35.65, lng: 139.7, accuracy_m: 10}),
+  }), {params: Promise.resolve({id: postId})});
+  assert.equal(save.status, 200);
+  assert.equal(calls.at(-1).name, 'save_meal_place');
+
+  const unlink = await placeRoute.POST(new Request('http://app.invalid/x', {
+    method: 'POST', headers: {'Content-Type': 'application/json', origin: 'http://app.invalid'},
+    body: JSON.stringify({action: 'unlink'}),
+  }), {params: Promise.resolve({id: postId})});
+  assert.equal(unlink.status, 200);
+  assert.equal(calls.at(-1).name, 'unlink_meal_place');
 });
