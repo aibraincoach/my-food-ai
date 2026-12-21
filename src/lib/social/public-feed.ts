@@ -4,29 +4,71 @@ import {parseFeedCursor,validTimestamp} from '@/lib/posts/feed-cursor';
 import {readPublicMeals} from './public-read';
 import type {SharedCard} from './read';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PAGE_SIZE=12;
+type CardRow={id:string;eaten_at:string;has_more:boolean;group_id:string|null;member_ids:string[]};
 type PublicCursor={excluded:string[];before:{id:string;eaten_at:string}|null};
 export function parsePublicCursor(value:string):PublicCursor{
- try{if(value.length>2048||!/^[A-Za-z0-9_-]+$/.test(value))throw Error();const cursor=JSON.parse(atob(value.replace(/-/g,'+').replace(/_/g,'/'))) as PublicCursor;
+ try{
+  if(value.length>2048||!/^[A-Za-z0-9_-]+$/.test(value))throw Error();
+  const raw=JSON.parse(atob(value.replace(/-/g,'+').replace(/_/g,'/'))) as {excluded?:unknown;before?:unknown;emittedGroups?:unknown};
+  const cursor={excluded:raw.excluded,before:raw.before??null};
   if(!cursor||!Array.isArray(cursor.excluded)||cursor.excluded.length>12||cursor.excluded.some(id=>typeof id!=='string'||!UUID.test(id))||new Set(cursor.excluded).size!==cursor.excluded.length)throw Error();
   if(cursor.before!==null)parseFeedCursor(btoa(JSON.stringify(cursor.before)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''));
-  return{excluded:cursor.excluded,before:cursor.before};
+  return{excluded:cursor.excluded,before:cursor.before as PublicCursor['before']};
  }catch{throw Error('Invalid public cursor.');}
 }
 const encodePublicCursor=(cursor:PublicCursor)=>btoa(JSON.stringify(cursor)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-export type PublicFeedPage={cards:SharedCard[];next:string|null};
-/** IDs first, then the existing current-visibility public projection. */
+export type PublicFeedPage={cards:(SharedCard&{group?:{id:string;postIds:string[]}})[];
+ next:string|null};
+function memberIds(value:unknown,id:string):string[]{
+ if(!Array.isArray(value)||!value.length||value.some(v=>typeof v!=='string'||!UUID.test(v)))return [id];
+ return value as string[];
+}
+function validCardRow(row:unknown):row is CardRow{
+ if(!row||typeof row!=='object')return false;
+ const r=row as CardRow;
+ return UUID.test(r.id)&&validTimestamp(r.eaten_at)&&typeof r.has_more==='boolean'
+  &&(r.group_id===null||(typeof r.group_id==='string'&&UUID.test(r.group_id)))
+  &&memberIds(r.member_ids,r.id).includes(r.id);
+}
+async function readPublicMealCards(db:SupabaseClient,ids:string[]):Promise<SharedCard[]>{
+ const starts:number[]=[];
+ for(let start=0;start<ids.length;start+=12)starts.push(start);
+ const cards:SharedCard[]=[];
+ for(let i=0;i<starts.length;i+=4){
+  const parts=await Promise.all(starts.slice(i,i+4).map(start=>readPublicMeals(db,ids.slice(start,start+12))));
+  for(const part of parts)cards.push(...part);
+ }
+ return cards;
+}
+/** One SQL card page, then the existing public projection for those member ids. */
 export async function readPublicFeed(db:SupabaseClient,before:string|null=null):Promise<PublicFeedPage>{
  const cursor=before?parsePublicCursor(before):null;
- const {data,error}=await db.rpc('public_meal_ids',{p_before_eaten:cursor?.before?.eaten_at??null,p_before_id:cursor?.before?.id??null,p_limit:12,p_excluded_ids:cursor?.excluded??null});
+ const excludedIds=cursor?.excluded??null;
+ const beforeAt=cursor?.before??null;
+ const {data,error}=await db.rpc('public_meal_ids',{p_before_eaten:beforeAt?.eaten_at??null,p_before_id:beforeAt?.id??null,p_limit:PAGE_SIZE,p_excluded_ids:excludedIds&&excludedIds.length?excludedIds:null});
  if(error)throw Error('Public meals could not be read.');
- if(!Array.isArray(data)||data.length>12||data.some(row=>!row||!UUID.test(row.id)||!validTimestamp(row.eaten_at)||typeof row.has_more!=='boolean')||new Set(data.map(row=>row.id)).size!==data.length)throw Error('Invalid public meal page');
- const selected=data as {id:string;eaten_at:string;has_more:boolean}[];
- const cards=await readPublicMeals(db,selected.map(row=>row.id));
- const byId=new Map(cards.map(card=>[card.id,card]));
- const last=selected.at(-1);
- // A meal hidden between the ID read and projection is omitted, never replaced
- // by owner data. Cursor progress uses selected IDs even if a card disappeared.
- return{cards:selected.flatMap(row=>byId.has(row.id)?[byId.get(row.id)!]:[]),next:last&&data[0]?.has_more?encodePublicCursor({excluded:cursor?.excluded??selected.map(row=>row.id),before:cursor?{id:last.id,eaten_at:last.eaten_at}:null}):null};
+ if(!Array.isArray(data)||data.length>PAGE_SIZE||data.some(row=>!validCardRow(row))||new Set(data.map(row=>(row as CardRow).id)).size!==data.length)throw Error('Invalid public meal page');
+ const rows=data as CardRow[];
+ if(!rows.length)return{cards:[],next:null};
+ const hasMore=rows[0]?.has_more??false;
+ const needed=[...new Set(rows.flatMap(row=>memberIds(row.member_ids,row.id)))];
+ const loaded=await readPublicMealCards(db,needed);
+ const byId=new Map(loaded.map(card=>[card.id,card]));
+ const cards=rows.flatMap(row=>{
+  const members=memberIds(row.member_ids,row.id).map(id=>byId.get(id)).filter((m):m is SharedCard=>Boolean(m));
+  const anchor=byId.get(row.id)??members[0];
+  if(!anchor)return [];
+  if(!row.group_id||members.length<2)return [anchor];
+  return [{...anchor,caption:members.find(m=>m.caption?.trim())?.caption??anchor.caption,photos:members.flatMap(m=>m.photos),items:members.flatMap(m=>m.items),group:{id:row.group_id,postIds:memberIds(row.member_ids,row.id)}}];
+ });
+ const last=rows[rows.length-1]!;
+ const pageExcluded=excludedIds??rows.map(row=>row.id);
+ const next=hasMore?encodePublicCursor({
+  excluded:pageExcluded,
+  before:excludedIds?{id:last.id,eaten_at:last.eaten_at}:null,
+ }):null;
+ return{cards,next};
 }
 /** The signed-out front page shows the same public meals to every visitor, so one
  * database read per language serves them all inside the window (RT, #1488: reads

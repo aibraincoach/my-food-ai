@@ -29,6 +29,7 @@ import { sumNutrition } from "@/lib/nutrition/totals";
 import {
   scaleNutrition,
 } from "@/lib/fdc/nutrients";
+import { suggestAfterReadyIfPhoto } from "@/lib/meal-groups/suggest";
 import { renderResultsCard } from "./results-card";
 import type {ConsumedTotals} from "./wording";
 import {mealSummaryMessage} from "@/lib/posts/comment-message";
@@ -181,7 +182,7 @@ export async function refreshOperatorSavedMeal(admin: SupabaseClient, job: { id:
 // Publication clears clarification atomically with ready under the post lock. The stored card is optional:
 // a render or upload failure is logged and the meal is marked ready on its nutrition anyway; the live card
 // is the fallback. (An outdated card after a failed regeneration is tracked in the backlog.)
-export async function markReady(postId: string, admin: SupabaseClient = createAdminClient(), jobId?:string, options: { notify?: boolean;saveMeal?:boolean } = {}): Promise<boolean> {
+export async function markReady(postId: string, admin: SupabaseClient = createAdminClient(), jobId?:string, options: { notify?: boolean;saveMeal?:boolean;deferSuggest?: (task: () => void | Promise<void>) => void } = {}): Promise<boolean> {
   if(mediaDualWriteEnabled()){const {ensureMirroredPostPhotos}=await import('./photo-mirror');await ensureMirroredPostPhotos(admin,postId);}
   await flushJobTraces(admin);
   await syncItemDrinks(admin, postId);
@@ -197,5 +198,13 @@ export async function markReady(postId: string, admin: SupabaseClient = createAd
   }
   if(ready&&options.saveMeal!==false){const {error}=await admin.rpc('save_ready_meal',{p_post_id:postId});if(error)throw ioError('The saved meal could not be recorded.',error);}
   if (ready && options.notify !== false) await sendPostPush(admin, postId);
+  if(ready)await scheduleSuggestAfterReady(admin,postId,options.deferSuggest);
   return ready;
+}
+
+/** Worker awaits; request handlers pass Next after() as deferSuggest (planner M). */
+export async function scheduleSuggestAfterReady(admin:SupabaseClient,postId:string,deferSuggest?: (task:()=>void|Promise<void>)=>void):Promise<void>{
+ const runSuggest=()=>suggestAfterReadyIfPhoto(admin,postId).catch(err=>{console.error('meal-group suggest after ready failed',postId,err instanceof Error?err.message:err);});
+ if(deferSuggest){deferSuggest(runSuggest);return;}
+ await runSuggest();
 }

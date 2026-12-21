@@ -22,7 +22,7 @@ function load(clock={now:Date.parse('2026-12-15T00:00:00.000Z')}){
  vm.runInNewContext(code,{exports,Date:{now:()=>clock.now},console:{error:line=>logs.push(String(line))},require:name=>{assert.ok(name in deps,'Unexpected dependency '+name);return deps[name];}});
  return Object.assign(exports,{logs,clock});
 }
-function db(count){return {calls:0,rpc:async()=>{count.calls++;return {data:ids.map((id,i)=>({id,eaten_at:at,has_more:i===ids.length-1})),error:null};}};}
+function db(count){return {calls:0,rpc:async(name)=>{if(name==='public_meal_group_links')return {data:[],error:null};count.calls++;return {data:ids.map((id,i)=>({id,eaten_at:at,has_more:i===ids.length-1,group_id:null,member_ids:[id]})),error:null};}};}
 
 test('two signed-out visits inside the window make one public-feed read',async()=>{
  const {readSharedFirstPage,PUBLIC_FIRST_PAGE_SHARE_WINDOW_MS}=load();
@@ -55,10 +55,11 @@ test('two signed-out visits inside the window make one public-feed read',async()
 // with no last good page the waiting visitors share one more read.
 function switchableDb(){
  const state={calls:0,fail:0};
- return {state,rpc:async()=>{
+ return {state,rpc:async(name)=>{
+  if(name==='public_meal_group_links')return {data:[],error:null};
   state.calls++;
   if(state.fail>0){state.fail--;return {data:null,error:{message:'timeout'}};}
-  return {data:ids.map((id,i)=>({id,eaten_at:at,has_more:i===ids.length-1})),error:null};
+  return {data:ids.map((id,i)=>({id,eaten_at:at,has_more:i===ids.length-1,group_id:null,member_ids:[id]})),error:null};
  }};
 }
 const MIN=60_000;

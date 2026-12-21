@@ -781,7 +781,9 @@
     "restoreFailed": "The post could not be restored.",
     "meal": "Meal",
     "deleteTitle": "Delete this post?",
+    "deleteTitleGrouped": "Delete this meal?",
     "deleteDescription": "“{caption}” and its photos, comments and record are removed.",
+    "deleteDescriptionGrouped": "All {count} photos will be deleted.",
     "deleteTotalUpdated": "{weekday}’s consumed total will be updated.",
     "deleteTotalReduced": "{weekday}’s consumed total goes down by {amount} kcal.",
     "savedUnaffected": "The saved meal “{caption}” is not affected.",
@@ -1789,7 +1791,18 @@
     "lastMealToday": "Last meal today",
     "lastMealYesterday": "Last meal yesterday",
     "lastMealDays": "Last meal {days} days ago",
-    "followDoneCount": "Done · {count} followed"
+    "followDoneCount": "Done · {count} followed",
+    "groupSuggestLabel": "Suggest grouping photos",
+    "groupSuggestBody": "When you post 3 or more photos at the same place, each within 30 minutes of the last, ask whether to make them one meal.",
+    "groupNotifyLabel": "Notify me about it",
+    "groupNotifyBody": "Get one notification when a grouping suggestion is waiting.",
+    "groupQuestion": "{count} photos at the same place. Make them one meal?",
+    "makeOneMeal": "Make one meal",
+    "keepSeparate": "Keep separate",
+    "splitBack": "Split back into {count} meals",
+    "joinedToast": "Joined this meal.",
+    "undo": "Undo",
+    "splitDone": "Split into {count} meals"
   },
   "adminConsole": {
     "admin": "Admin",
@@ -1949,7 +1962,6 @@
     "add": "Add",
     "editLabel": "Edit {name}",
     "timeInvalid": "The time can’t be more than one hour from now."
-
   },
   "map": {
     "title": "Map",

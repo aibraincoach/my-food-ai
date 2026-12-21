@@ -16,7 +16,8 @@ test('the MEXT report preserves USDA JSON bytes and projects a raw group without
  insert into fdc_cache(query,response)values('fdc-detail-v2:12345','{"payload":{"fdcId":12345,"description":"Rice, cooked"}}') on conflict(query)do update set response=excluded.response;
  insert into jp_foods(${fields}) select ${fields} from jsonb_populate_record(null::jp_foods,${literal(source)})on conflict(food_number)do nothing;
  `;
- const execute=query=>{const r=spawnSync('psql',['-XqAt','--dbname',url,'-v','ON_ERROR_STOP=1'],{input:setup+pageSql(query,'meal',null)+'\nrollback;',encoding:'utf8',timeout:15000});assert.ifError(r.error);assert.equal(r.status,0,r.stderr);return r.stdout.trim().split('\n').filter(Boolean);};
+ const cursor=[u,'00000000-0000-0000-0000-000000000000'];
+ const execute=query=>{const r=spawnSync('psql',['-XqAt','--dbname',url,'-v','ON_ERROR_STOP=1'],{input:setup+pageSql(query,'meal',cursor)+'\nrollback;',encoding:'utf8',timeout:15000});assert.ifError(r.error);assert.equal(r.status,0,r.stderr);return r.stdout.trim().split('\n').filter(Boolean);};
  const before=execute(readFileSync(new URL('../fixtures/mext-report-main.sql',import.meta.url),'utf8')),after=execute(readFileSync(new URL('../../scripts/numbers/23-records.sql',import.meta.url),'utf8'));
  const own=lines=>lines.flatMap(line=>JSON.parse(line).rows).map(({row})=>({line:JSON.stringify(row),row})).filter(({row})=>row.meal===p.slice(0,8));
  const oldUsda=own(before).find(({row})=>row.record==='12345'),newUsda=own(after).find(({row})=>row.record==='12345');assert.equal(newUsda.line,oldUsda.line);

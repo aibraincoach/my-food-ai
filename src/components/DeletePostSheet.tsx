@@ -30,11 +30,15 @@ export default function DeletePostSheet(){
  }catch(cause){setError(cause instanceof DisplayError?cause.message:t('deleteFailed'));}finally{lock.current=false;setBusy(false);}};
  const undo=async()=>{if(!toast)return;try{const response=await fetch(`/api/posts/${toast.id}/restore`,{method:'POST'});if(!response.ok)throw new DisplayError(t('restoreFailedRecently'));window.dispatchEvent(new CustomEvent('post-restore',{detail:toast}));router.refresh();}catch(cause){setError(cause instanceof DisplayError?cause.message:t('restoreFailed'));}finally{setToast(null);}};
  const post=selectedPost,caption=post?.caption||post?.items[0]?.name||t('meal');
+ const groupCount=post?.group?.postIds?.length??0;
+ const groupedMeal=groupCount>1;
  const weekday=post?formatDate(locale,new Date(post.eaten_at),Intl.DateTimeFormat().resolvedOptions().timeZone,{weekday:'long'}):'';
  const totals=post?sumNutrition(post.items):null;
  const calories=totals?.trace?.calories?.length?null:totals?.calories??null;
- return <><Sheet confirmation returnFocus={returnFocus} open={Boolean(id)} onClose={()=>{if(!lock.current)setId(null);}} label={t('deleteTitle')}>
-  <h2 className="pt-2 text-sheet-head">{t('deleteTitle')}</h2><p className="text-[15px] leading-[1.5] text-muted">{t('deleteDescription',{caption})}{post&&<> {calories===null?t('deleteTotalUpdated',{weekday}):t('deleteTotalReduced',{weekday,amount:formatEnergy(locale,calories)})}</>}</p>
+ const sheetLabel=groupedMeal?t('deleteTitleGrouped'):t('deleteTitle');
+ return <><Sheet confirmation returnFocus={returnFocus} open={Boolean(id)} onClose={()=>{if(!lock.current)setId(null);}} label={sheetLabel}>
+  <h2 className="pt-2 text-sheet-head">{sheetLabel}</h2>
+  {groupedMeal?<p className="text-[15px] leading-[1.5] text-muted">{t('deleteDescriptionGrouped',{count:groupCount})}</p>:<p className="text-[15px] leading-[1.5] text-muted">{t('deleteDescription',{caption})}{post&&<> {calories===null?t('deleteTotalUpdated',{weekday}):t('deleteTotalReduced',{weekday,amount:formatEnergy(locale,calories)})}</>}</p>}
   {post?.saved_meal_id&&<p className="text-[15px] leading-[1.5] text-muted">{t('savedUnaffected',{caption})}</p>}
   {error&&<p role="alert" className="text-meta text-muted">{error}</p>}
   <button type="button" disabled={busy} onClick={()=>void remove()} className="mt-2 h-12 rounded-field text-[15px] font-semibold text-white disabled:opacity-50" style={{background:'oklch(0.52 0.17 25)'}}>{busy?t('deleting'):t('deletePost')}</button>

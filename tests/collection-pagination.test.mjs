@@ -7,11 +7,13 @@ import {encodeCollectionCursor,parseCollectionCursor} from '../src/lib/posts/col
 const owner='11111111-1111-4111-8111-111111111111';
 const id=n=>'22222222-2222-4222-8222-'+String(n).padStart(12,'0');
 const at='2026-12-01T12:00:00.123456+00:00';
-function fixture(count){
- const state={rows:Array.from({length:count},(_,i)=>({id:id(count-i),user_id:owner,caption:'meal',name:'meal '+(count-i),status:'processing',eaten_at:at,created_at:at,post_media:[],source_post_id:null,items:[],drinks:[],last_logged_at:null})),calls:[],linkCalls:[]};
+ function fixture(count){
+ const state={rows:Array.from({length:count},(_,i)=>({id:id(count-i),user_id:owner,caption:'meal',name:'meal '+(count-i),status:'processing',eaten_at:at,created_at:at,post_media:[],source_post_id:null,items:[],drinks:[],last_logged_at:null})),calls:[],linkCalls:[],groupCalls:[]};
  const db=createClient('https://fixture.invalid','offline',{global:{fetch:async(input,init)=>{
   const url=new URL(input instanceof Request?input.url:String(input)),q=url.searchParams;
   if(url.pathname.endsWith('/rpc/owner_meal_link_status')){const ids=JSON.parse(init.body).p_ids;state.linkCalls.push(ids);return Response.json(ids.map(value=>({post_id:value,shared_by_link:state.rows.find(row=>row.id===value)?.shared_by_link??false})));}
+  if(url.pathname.endsWith('/rpc/profile_meal_group_count_reduction')){state.groupCalls.push(url);return Response.json(0);}
+  if(url.pathname.endsWith('/rest/v1/meal_group_posts')){state.groupCalls.push(url);return Response.json([]);}
   state.calls.push(url);
   if((input instanceof Request?input.method:init?.method)==='HEAD'){assert.equal(q.get('user_id'),'eq.'+owner);assert.equal(q.get('deleted_at'),'is.null');assert.equal(q.has('status'),false);return new Response(null,{headers:{'content-range':'*/'+state.rows.length}});}
   assert.ok(['/rest/v1/posts','/rest/v1/saved_meals'].includes(url.pathname),'unexpected enrichment/read '+url.pathname);
@@ -70,7 +72,33 @@ test('lookahead row is never included in owner link metadata batch',async()=>{
  const {db,state}=fixture(25),page=await getProfileGrid(db,owner);assert.equal(page.posts.length,24);assert.equal(state.linkCalls[0].length,24);assert.equal(state.linkCalls[0].includes(state.rows[24].id),false);
 });
 test('full undeleted owner count is a head-only metadata query, including pending meals',async()=>{
- const {db,state}=fixture(37);assert.equal(await getProfileGridCount(db,owner),37);assert.equal(state.calls.length,1);assert.equal(state.linkCalls.length,0);
+ const {db,state}=fixture(37);assert.equal(await getProfileGridCount(db,owner),37);assert.equal(state.calls.length,1);assert.equal(state.linkCalls.length,0);assert.equal(state.groupCalls.length,1);assert.ok(state.groupCalls[0].pathname.endsWith('/rpc/profile_meal_group_count_reduction'),'grouped-meal reduction uses the owner RPC');
+});
+
+test('profile grid orders microsecond ties at a page boundary without dropping a row',async()=>{
+ const micro='2026-12-01T12:00:00.';
+ const rows=Array.from({length:26},(_,i)=>({
+  id:id(26-i),user_id:owner,caption:'meal',name:'meal',status:'ready',
+  eaten_at:i>=24?micro+(i===24?'000002Z':'000001Z'):at,
+  created_at:at,post_media:[],source_post_id:null,items:[],drinks:[],last_logged_at:null,
+ }));
+ const state={rows,calls:[],linkCalls:[],groupCalls:[]};
+ const db=createClient('https://fixture.invalid','offline',{global:{fetch:async(input,init)=>{
+  const url=new URL(input instanceof Request?input.url:String(input)),q=url.searchParams;
+  if(url.pathname.endsWith('/rpc/owner_meal_link_status'))return Response.json(JSON.parse(init.body).p_ids.map(value=>({post_id:value,shared_by_link:false})));
+  if(url.pathname.endsWith('/rpc/profile_meal_group_count_reduction'))return Response.json(0);
+  if(url.pathname.endsWith('/rest/v1/meal_group_posts'))return Response.json([]);
+  state.calls.push(url);
+  let batch=[...state.rows];
+  const boundary=q.get('or');
+  if(boundary){const match=/id.lt.([0-9a-f-]+)/.exec(boundary);batch=batch.filter(row=>row.id<match[1]);}
+  batch.sort((a,b)=>b.eaten_at.localeCompare(a.eaten_at)||b.id.localeCompare(a.id));
+  return Response.json(batch.slice(0,Number(q.get('limit'))));
+ }}});
+ const first=await getProfileGrid(db,owner);assert.equal(first.posts.length,24);
+ const rest=await getProfileGrid(db,owner,parseCollectionCursor(first.next));
+ const tied=rest.posts.filter(p=>p.id===id(1)||p.id===id(2));
+ assert.equal(tied.length,2);assert.deepEqual(tied.map(p=>p.id),[id(2),id(1)]);
 });
 
 test('unavailable owner count fails visibly instead of substituting page or ready count',async()=>{

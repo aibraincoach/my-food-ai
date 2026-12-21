@@ -10,8 +10,7 @@ import SocialFeed from '@/components/social/SocialFeed';
 import DiscoverContinuation from '@/components/social/DiscoverContinuation';
 import {readDiscoverMeals} from '@/lib/social/discover';
 import NotificationBell from '@/components/social/NotificationBell';
-import {readSocialCards} from '@/lib/social/read';
-import {encodeFeedCursor} from '@/lib/posts/feed-cursor';
+import {readSocialCardPage} from '@/lib/social/read';
 import {cardMedia} from '@/lib/posts/card-media';
 import {getTranslations} from 'next-intl/server';
 import type { TodayView } from "@/lib/posts/today-view";
@@ -174,13 +173,13 @@ async function HomeBell(){
 }
 // The choice and Following body share this one request-scoped projection.
 const homeFollowingRead=cache(async()=>{
- const{db,user}=await homeReader();if(!user)return [];
- return readSocialCards(db,{limit:21});
+ const{db,user}=await homeReader();if(!user)return {cards:[],next:null};
+ return readSocialCardPage(db);
 });
 async function HomeFollowing(){
  await connection();const {db,user}=await homeReader();
- const [rows,joined]=await Promise.all([homeFollowingRead(),user?Promise.resolve(db.rpc('joined_uid')).then(r=>!r.error&&r.data===user.id,()=>false):false]);
- const cards=rows.slice(0,20),last=cards.at(-1),next=rows.length>20&&last?encodeFeedCursor(last):null;
+ const [page,joined]=await Promise.all([homeFollowingRead(),user?Promise.resolve(db.rpc('joined_uid')).then(r=>!r.error&&r.data===user.id,()=>false):false]);
+ const cards=page.cards,next=page.next;
  let continuation;
  const served=[...cards];
  if(joined){
@@ -196,9 +195,9 @@ async function HomeFollowing(){
  return <SocialFeed showReactions key={JSON.stringify(cards)} initial={cards} next={next} continuation={continuation}/>;
 }
 async function HomeDefaultFeed(){
- await connection();let rows;
- try{rows=await homeFollowingRead();}catch{return homeFeedView(true);}
- return homeFeedView(rows.length===0);
+ await connection();let page;
+ try{page=await homeFollowingRead();}catch{return homeFeedView(true);}
+ return homeFeedView(page.cards.length===0);
 }
 function FeedChoicePending(){return <div aria-busy data-feed-choice-pending className="px-screen-x pb-3 pt-1"><div className="h-[42px] rounded-[13px] bg-card"/></div>;}
 export default async function Home({searchParams}:{searchParams:Promise<{post?:string;view?:string}>}) {
