@@ -46,6 +46,32 @@ function seed(){
  assert.equal(r.status,0,r.stderr);
  return{userId,expected:[...repIds,...standaloneIds]};
 }
+test('feed and profile grid load a grouped card with more than eighty members',async()=>{
+ const userId=randomUUID(),handle='big_'+userId.slice(0,8),gid=randomUUID(),size=85;
+ const now=Date.UTC(2026,10,16,12,0,0);
+ const rows=[];for(let p=0;p<size;p++){rows.push({pid:randomUUID(),position:size-1-p,at:new Date(now-p*60_000).toISOString()});}
+ const ids=rows.map(r=>r.pid);
+ const sql=`insert into auth.users(id) values('${userId}');
+ insert into public.profiles(id,handle) values('${userId}','${handle}');
+ insert into public.posts(id,user_id,caption,eaten_at,status,visibility,created_at) values
+ ${rows.map(r=>`('${r.pid}','${userId}','Meal ${r.position}','${r.at}','ready','everyone','${r.at}')`).join(',\n')};
+ insert into public.meal_groups(id,user_id) values('${gid}','${userId}');
+ insert into public.meal_group_posts(group_id,post_id,user_id,position) values
+ ${rows.map(r=>`('${gid}','${r.pid}','${userId}',${r.position})`).join(',\n')};`;
+ const r=spawnSync('psql',['-XqAt','--dbname',process.env.SUPABASE_DB_URL,'-v','ON_ERROR_STOP=1'],{input:sql,encoding:'utf8',timeout:60000});
+ assert.equal(r.status,0,r.stderr);
+ const rep=ids[size-1];
+ const db=authedClient(userId);
+ const feed=await getFeed(db,userId,null,'UTC',FEED_PAGE_SIZE,{summaries:false});
+ assert.equal(feed.posts.length,1,'one grouped representative on the feed page');
+ assert.equal(feed.posts[0].id,rep,'representative is the earliest photo');
+ assert.deepEqual(feed.posts[0].group?.postIds,ids,'feed merged every group member');
+ const grid=await getProfileGrid(db,userId);
+ assert.equal(grid.posts.length,1,'one grouped representative on the profile grid');
+ assert.equal(grid.posts[0].id,rep);
+ assert.deepEqual(grid.posts[0].group?.postIds,ids,'profile grid merged every group member');
+});
+
 test('feed and profile grid walk every page past the raw-batch pass cap with no meal lost',async()=>{
  const{userId,expected}=seed();
  const db=authedClient(userId);

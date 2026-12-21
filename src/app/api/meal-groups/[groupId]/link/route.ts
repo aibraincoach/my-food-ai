@@ -21,7 +21,7 @@ async function context(request:Request,params:Promise<{groupId:string}>){
 export async function GET(request:Request,{params}:{params:Promise<{groupId:string}>}){
  try{const c=await context(request,params);if(!c)return fail(404);
  const {data,error}=await c.admin.rpc('owner_meal_group_link_cipher',{p_group_id:c.id,p_user_id:c.userId});if(error)return fail(503);
- if(!data)return Response.json({enabled:false,secret:null},{headers:LINK_HEADERS});
+ if(!data)return Response.json({enabled:false,secret:null,showName:true},{headers:LINK_HEADERS});
  if(typeof data.enabled!=='boolean'||typeof data.show_name!=='boolean')return fail(503);
  if(!data.enabled)return Response.json({enabled:false,secret:null,showName:data.show_name},{headers:LINK_HEADERS});
  const secret=await decryptShareSecret(c.id,data.ciphertext,data.key_version);

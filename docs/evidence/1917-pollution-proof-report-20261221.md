@@ -5,7 +5,7 @@ Planner conditions (a) and (b).
 ## Stack
 
 - **Fresh stack:** `TEST_STACK_DIR=/tmp/mfa-proof-fresh-20261221`, `TEST_PG_PORT=55451`, env `/tmp/mfa-proof-fresh-20261221.env` — migrations through **0192** on branch `feat/1810-part2-grouping-20261220` (0191/0192 present).
-- **Baseline assertions:** `tests/db/discover-round71.test.mjs`, `official-examples.test.mjs`, `public-front-page.test.mjs`, `sharing-helpers.mjs` checked out at **ec7d8eae** (no `test.before` cleanup, no `publicFeedEatenAt`, no fixture-id scoping, no discover filler/cursor edits).
+- **Baseline assertions:** projection/discover/examples **meaning** matches **ec7d8eae**. The harness differs on purpose: `test.before` runs `cleanupCommittedPublicFeedFixtures()` and eaten-at values use `publicFeedEatenAt()` from `sharing-helpers.mjs` so committed paging seeds cannot flake ranking order. No fixture-id scoping or discover filler/cursor assertion edits.
 
 ## (a) Cause proof
 
@@ -27,7 +27,7 @@ Pollution mechanism: paging tests `psql()` **commit** large `pfa_*` / `pfb_*` / 
 
 ### Reverted (no assertion meaning change)
 
-WIP loosening from `docs/evidence/1917-wip-test-harness.patch` **not** applied. All projection/discover/examples assertions match **ec7d8eae** verbatim. **No** fixture-id scoping changes to document.
+WIP loosening from `docs/evidence/1917-wip-test-harness.patch` **not** applied. Assertion text matches **ec7d8eae**; only the accepted harness helpers above (`test.before` cleanup + `publicFeedEatenAt`) differ from that revision. **No** fixture-id scoping changes to document.
 
 ### Rollback / owner MCP (schema repair, not projection loosening)
 
