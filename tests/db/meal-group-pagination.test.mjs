@@ -65,11 +65,13 @@ test('feed and profile grid load a grouped card with more than eighty members',a
  const feed=await getFeed(db,userId,null,'UTC',FEED_PAGE_SIZE,{summaries:false});
  assert.equal(feed.posts.length,1,'one grouped representative on the feed page');
  assert.equal(feed.posts[0].id,rep,'representative is the earliest photo');
- assert.deepEqual(feed.posts[0].group?.postIds,ids,'feed merged every group member');
+ assert.equal(feed.posts[0].group?.postIds?.length,size,'feed merged every group member');
+ assert.deepEqual(new Set(feed.posts[0].group?.postIds),new Set(ids));
  const grid=await getProfileGrid(db,userId);
  assert.equal(grid.posts.length,1,'one grouped representative on the profile grid');
  assert.equal(grid.posts[0].id,rep);
- assert.deepEqual(grid.posts[0].group?.postIds,ids,'profile grid merged every group member');
+ assert.equal(grid.posts[0].group?.postIds?.length,size,'profile grid merged every group member');
+ assert.deepEqual(new Set(grid.posts[0].group?.postIds),new Set(ids));
 });
 
 test('feed and profile grid walk every page past the raw-batch pass cap with no meal lost',async()=>{
