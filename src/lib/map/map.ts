@@ -23,7 +23,7 @@ export const MAP_SPRITE_URL = "/map/sprites/light";
 export type MapBounds = { minLat: number; minLng: number; maxLat: number; maxLng: number };
 
 export type MapMeal = { id: string; caption: string; eatenAt: string; kcal: number | null };
-export type OwnPlace = { id: string; lat: number; lng: number; count: number; meals: MapMeal[] };
+export type OwnPlace = { id: string; lat: number; lng: number; count: number; meals: MapMeal[]; name?: string | null };
 export type OwnMapData = { places: OwnPlace[]; noLocation: number };
 
 export type AreaMeal = {
@@ -158,6 +158,7 @@ export function parseOwnMapResponse(value: unknown): OwnMapData | null {
     if (typeof place.id !== "string" || !place.id || !isCoordinate(place.lat, place.lng)) return null;
     if (!Number.isSafeInteger(place.count) || (place.count as number) < 1 || !Array.isArray(place.meals)) return null;
     if ((place.count as number) !== place.meals.length) return null;
+    if (place.name !== undefined && place.name !== null && typeof place.name !== 'string') return null;
     const meals: MapMeal[] = [];
     for (const rawMeal of place.meals) {
       if (!rawMeal || typeof rawMeal !== "object" || Array.isArray(rawMeal)) return null;
@@ -167,7 +168,10 @@ export function parseOwnMapResponse(value: unknown): OwnMapData | null {
       if (meal.kcal !== null && !isFiniteNumber(meal.kcal)) return null;
       meals.push({ id: meal.id, caption: meal.caption, eatenAt, kcal: meal.kcal as number | null });
     }
-    places.push({ id: place.id, lat: place.lat as number, lng: place.lng as number, count: place.count as number, meals });
+    places.push({
+      id: place.id, lat: place.lat as number, lng: place.lng as number, count: place.count as number, meals,
+      ...(typeof place.name === 'string' ? {name: place.name} : {}),
+    });
   }
   return { places, noLocation: record.noLocation as number };
 }
