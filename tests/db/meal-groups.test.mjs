@@ -400,7 +400,7 @@ test('join checks 30 minutes and 150 m against chronological neighbours, not onl
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/NEIGHBOUR_JOIN_PASS/);
 });
-test('authenticated suggest on an unjoined photo in an open group returns join without mutating membership',()=>{
+test('authenticated suggest stays read-only for an unjoined photo in an existing open group',()=>{
  const body=`${fixture}
  do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid(); g jsonb; gid uuid; base timestamptz:='2026-06-15T18:00:00Z'; begin
   select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;

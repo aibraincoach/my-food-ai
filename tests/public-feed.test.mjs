@@ -94,7 +94,7 @@ test('a pass cap with only non-representative members returns the last cursor in
  assert.equal(calls,10);assert.ok(page.next,'capped loop must keep a cursor');assert.deepEqual(parsePublicCursor(page.next),{excluded:rows.map(r=>r.id),before:{id:id(12),eaten_at:'2026-12-09T12:00:00Z'}});
 });
 
-test('a group split across pages shows once on the page with the first photo, not on the earlier member page',async()=>{
+test('a split group shows once in the public feed when pages split member before representative',async()=>{
  const p1=id(1),p2=id(2),solo=id(3),later=id(4);
  const groupId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
  const mkCard=pid=>({...card(1),id:pid,eaten_at:'2026-12-09T12:00:00Z'});
@@ -122,4 +122,11 @@ test('a group split across pages shows once on the page with the first photo, no
  assert.equal(second.cards.filter(c=>c.group?.id===groupId).length,1,'page 2 shows the group at its first photo');
  assert.equal(second.cards.find(c=>c.group)?.id,p1);
  assert.deepEqual(second.cards.map(c=>c.id),[p1,later]);
+});
+
+test('public feed cursors omit emittedGroups and stay within the 2048-byte bound',()=>{
+ const excluded=Array.from({length:12},(_,i)=>id(i+1));
+ const encoded=btoa(JSON.stringify({excluded,before:{id:excluded[0],eaten_at:'2026-12-09T12:00:00Z'}})).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ assert.ok(encoded.length<=2048);
+ assert.deepEqual(Object.keys(parsePublicCursor(encoded)).sort(),['before','excluded']);
 });
