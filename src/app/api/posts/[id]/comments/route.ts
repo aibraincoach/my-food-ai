@@ -14,7 +14,11 @@ export async function POST(request: Request,{params}:{params:Promise<{id:string}
  if(!post)return NextResponse.json({message_code: "route_6798c08ac231"},{status:404});
  const body=await request.json().catch(()=>null);
  if(typeof body?.text!=='string'||!body.text.trim()||body.text.length>4000)return NextResponse.json({message_code: "route_a8fd311448ff"},{status:400});
- const mediaId=typeof body.mediaId==='string'&&isUuid(body.mediaId)?body.mediaId:null;
+ let mediaId: string | null = null;
+ if (body.mediaId != null) {
+  if (typeof body.mediaId !== 'string' || !isUuid(body.mediaId)) return NextResponse.json({message_code: "route_a8fd311448ff"},{status:400});
+  mediaId = body.mediaId;
+ }
  const {data,error}=await createAdminClient().rpc('append_post_comment',{p_post_id:id,p_user_id:user.id,p_text:body.text.trim(),p_media_id:mediaId});
  if(error&&error.code==='22023')return NextResponse.json({message_code: "route_a8fd311448ff"},{status:400});
  if(error)return NextResponse.json({message_code: "route_770fa8b158ed"},{status:error.code==='42501'?404:500});

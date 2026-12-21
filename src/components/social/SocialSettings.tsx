@@ -37,9 +37,11 @@ export default function SocialSettings({defaultVisibility,mealCount,groupSetting
   if(notifyBlocked)return;
   const next=!groups.notify;
   if(next&&pushPerm==='default'&&typeof Notification!=='undefined'){
-   const perm=await Notification.requestPermission();
-   setPushPerm(perm);
-   if(perm!=='granted')return;
+   try{
+    const perm=await Notification.requestPermission();
+    setPushPerm(perm);
+    if(perm!=='granted')return;
+   }catch{return;}
   }
   void saveGroups({...groups,notify:next});
  };

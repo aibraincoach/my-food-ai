@@ -41,10 +41,6 @@ export function formatGroupCardMetaLine(
   return groupedCardMeta({timeRange: range, count: meta.photoCount, kcal});
 }
 
-export function formatMealFromTime(value: string, locale: Locale, zone: string, formatTime: (value: string, zone: string) => string): string {
-  return formatTime(value, zone);
-}
-
 export function formatDayTotalLine(
   locale: Locale,
   total: MealTotals,

@@ -94,8 +94,15 @@ export default function MealGroupListener() {
   const [joined, setJoined] = useState<{postId: string; mealFrom: string; key: number} | null>(null);
   const [madeGroup, setMadeGroup] = useState<{groupId: string; postIds: string[]; count: number; key: number} | null>(null);
   const [keptLine, setKeptLine] = useState<number | null>(null);
+  const keptTimer = useRef<ReturnType<typeof setTimeout>>();
   const [busy, setBusy] = useState(false);
   const seen = useRef(new Set<string>());
+  const showKeptLine = useCallback(() => {
+    setKeptLine(Date.now());
+    if (keptTimer.current) clearTimeout(keptTimer.current);
+    keptTimer.current = setTimeout(() => setKeptLine(null), 4500);
+  }, []);
+  useEffect(() => () => { if (keptTimer.current) clearTimeout(keptTimer.current); }, []);
 
   const readMealFrom = useCallback(async (postIds: string[]) => {
     const anchor = postIds[0];
@@ -175,10 +182,11 @@ export default function MealGroupListener() {
 
   return <>
     <MealGroupQuestionSheet
+      key={question?.anchorPostId ?? 'none'}
       suggestion={question}
       onClose={() => setQuestion(null)}
       onDone={grouped}
-      onKeptSeparate={() => { setKeptLine(Date.now()); setTimeout(() => setKeptLine(null), 4500); }}
+      onKeptSeparate={showKeptLine}
     />
     {keptLine !== null && <p role="status" className="fixed inset-x-screen-x bottom-[calc(168px+env(safe-area-inset-bottom))] z-[75] rounded-[12px] bg-text px-4 py-3 text-comment text-surface">{t('keptSeparateLine')}</p>}
     {madeGroup && <UndoToast key={madeGroup.key} text={t('madeOneMealToast', {count: madeGroup.count})} ms={8000} placement="social" onUndo={() => void undoMake()}/>}
@@ -192,6 +200,14 @@ export function DayMealGroupQuestion({day, zone}: {day: string; zone: string}) {
   const [question, setQuestion] = useState<MealGroupSuggestion | null>(null);
   const [madeGroup, setMadeGroup] = useState<{groupId: string; postIds: string[]; count: number; key: number} | null>(null);
   const [keptLine, setKeptLine] = useState<number | null>(null);
+  const keptTimer = useRef<ReturnType<typeof setTimeout>>();
+  const [busy, setBusy] = useState(false);
+  const showKeptLine = useCallback(() => {
+    setKeptLine(Date.now());
+    if (keptTimer.current) clearTimeout(keptTimer.current);
+    keptTimer.current = setTimeout(() => setKeptLine(null), 4500);
+  }, []);
+  useEffect(() => () => { if (keptTimer.current) clearTimeout(keptTimer.current); }, []);
   useEffect(() => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
     let live = true;
@@ -223,15 +239,18 @@ export function DayMealGroupQuestion({day, zone}: {day: string; zone: string}) {
   };
   return <>
     <MealGroupQuestionSheet variant="day" key={question?.anchorPostId ?? 'none'} suggestion={question} onClose={() => setQuestion(null)} onDone={grouped}
-      onKeptSeparate={() => { setKeptLine(Date.now()); setTimeout(() => setKeptLine(null), 4500); }}
+      onKeptSeparate={showKeptLine}
     />
     {keptLine !== null && <p role="status" className="fixed inset-x-screen-x bottom-[calc(168px+env(safe-area-inset-bottom))] z-[75] rounded-[12px] bg-text px-4 py-3 text-comment text-surface">{t('keptSeparateLine')}</p>}
-    {madeGroup && <UndoToast key={madeGroup.key} text={t('madeOneMealToast', {count: madeGroup.count})} ms={8000} placement="social" onUndo={async () => {
+    {madeGroup && <UndoToast key={madeGroup.key} text={t('madeOneMealToast', {count: madeGroup.count})} ms={8000} placement="social" onUndo={() => void (async () => {
+      if (busy) return;
+      setBusy(true);
       try {
         await postAction({action: 'split', groupId: madeGroup.groupId, timeZone: zone});
+        for (const id of madeGroup.postIds) window.dispatchEvent(new CustomEvent('post-updated', {detail: {id}}));
         setMadeGroup(null);
         router.refresh();
-      } catch { /* keep toast for retry */ }
-    }}/>}
+      } catch { /* keep toast for retry */ } finally { setBusy(false); }
+    })()}/>}
   </>;
 }

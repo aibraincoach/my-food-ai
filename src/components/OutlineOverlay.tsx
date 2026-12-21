@@ -112,7 +112,8 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
   const showTile=canReport;
   const totalSlides=Math.max(1,visibleSlides.length)+(showTile?1:0);
   const railIndex=Math.min(Math.max(0,slide),Math.max(0,totalSlides-1));
-  const activeRailMediaId=photoOnly[railIndex]?.id ?? null;
+  const railSlide=visibleSlides[railIndex];
+  const activeRailMediaId=railSlide?.kind==='photo'?railSlide.id ?? null:null;
   const photoRailCount=photoOnly.length;
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('meal-photo-active', {detail: {postId, index: railIndex, mediaId: activeRailMediaId, total: photoRailCount}}));

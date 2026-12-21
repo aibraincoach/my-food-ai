@@ -35,7 +35,7 @@ export default function MealReplies({postId, signedIn, photoOrder = []}: {postId
   const [deleteError, setDeleteError] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [selected, setSelected] = useState<Reply | null>(null);
-  const [composerMediaId, setComposerMediaId] = useState<string | null>(null);
+  const [composerMediaId, setComposerMediaId] = useState<string | null>(() => photoOrder.length > 1 ? photoOrder[0] ?? null : null);
   const [photoIndex, setPhotoIndex] = useState(0);
   const mutation = useRef(false);
   const path = '/api/social/' + postId + '/replies';

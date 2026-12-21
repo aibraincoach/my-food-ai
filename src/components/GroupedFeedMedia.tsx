@@ -44,7 +44,8 @@ export default function GroupedFeedMedia({
         <div className="col-span-2 row-span-2 relative overflow-hidden">
           {wrap(0, hero.url, 'size-full object-cover', caption || t('mealPhoto'))}
         </div>
-        {second && <div className="relative overflow-hidden">{wrap(1, second.url, 'size-full object-cover', t('mealPhotoNumber', {number: formatNumber(locale, 2, {useGrouping: false})}))}</div>}
+        {second && !third && <div className="col-span-1 row-span-2 relative overflow-hidden">{wrap(1, second.url, 'size-full object-cover', t('mealPhotoNumber', {number: formatNumber(locale, 2, {useGrouping: false})}))}</div>}
+        {second && third && <div className="relative overflow-hidden">{wrap(1, second.url, 'size-full object-cover', t('mealPhotoNumber', {number: formatNumber(locale, 2, {useGrouping: false})}))}</div>}
         {third && (
           <div className="relative overflow-hidden">
             {wrap(2, third.url, 'size-full object-cover', t('mealPhotoNumber', {number: formatNumber(locale, 3, {useGrouping: false})}))}

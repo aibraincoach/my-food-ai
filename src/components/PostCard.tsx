@@ -34,6 +34,7 @@ import { useDrinkCard } from "@/components/useDrinkCard";
 import type { DrinkCardData } from "@/lib/intake/hydration";
 import Carousel from "@/components/Carousel";
 import GroupedFeedMedia from "@/components/GroupedFeedMedia";
+import PhotoRail from "@/components/PhotoRail";
 import {formatGroupCardMetaLine} from "@/lib/meal-groups/group-display";
 import PostMenu from "@/components/PostMenu";
 import {readPendingItems} from '@/lib/pipeline/pending-items';
@@ -111,14 +112,10 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
     kcal:Math.round(sumNutrition(post.items).calories ?? 0),
   }:null;
   const groupedCard=Boolean(groupMeta&&groupMeta.photoCount>=2);
-<<<<<<< HEAD
   const groupedMetaLine=groupMeta&&zone?formatGroupCardMetaLine(groupMeta,locale,zone,(values)=>ts('groupedCardMeta',values),formatClock):null;
-=======
-  const groupedMetaLine=groupMeta&&zone?formatGroupCardMetaLine(groupMeta,locale,zone,(_key,values)=>ts('groupedCardMeta',values),formatClock):null;
->>>>>>> 80ff3089 (fix(db): drop read_meal_replies before OUT-column change (AGY #1923))
   const hasDrink=isSheetDrink(record,drink);
   const media=cardMedia(post,drink,upload);
-  const slideCount=groupedCard?1:post.slides?.length??1;
+  const slideCount=groupedCard?(post.status==='ready'?2:1):post.slides?.length??1;
   const displayRecord = drink ? { ...record, dayHydration: { totalMl: drink.totalMl, drinksMl: drink.drinksMl, foodMl: drink.foodMl, caffeineMg: drink.dayCaffeineMg ?? drink.caffeineMg, ...(drink.dayCaffeineUnknown?{caffeineUnknown:true as const}:{}) } } : record;
   const owner=post.follow_state==='self';
   const showEngagement=post.status==='ready'&&(!upload||Boolean(upload.postId))&&((!shared&&owner)||showReactions)
@@ -126,7 +123,15 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
   const renderMedia=()=>{
     if(media==='upload'&&upload)return <UploadMedia upload={upload} post={post as FeedPost} onIndexChange={setSlide} nutrition={<CaptionCard post={post} drink={drink}/>}/>;
     if(media==='drink')return <Link href={href} aria-label={t('openDrinkDetails')} className="block"><CaptionCard post={post} drink={drink} /></Link>;
-    if(media==='photo'&&groupedCard)return <div className="flex flex-col"><GroupedFeedMedia readOnly={shared} slides={post.slides} caption={post.caption} postId={post.id} href={href} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} priority={priority}/>{post.status==='ready'?<CaptionCard post={post} drink={drink}/>:<div className="flex aspect-square items-center justify-center bg-card text-detail text-muted">{t('processing')}</div>}</div>;
+    if(media==='photo'&&groupedCard){
+      const ready=post.status==='ready';
+      const groupedSlides=ready?2:1;
+      const nutrition=ready?<CaptionCard post={post} drink={drink}/>:<div className="flex aspect-square items-center justify-center bg-card text-detail text-muted">{t('processing')}</div>;
+      return <PhotoRail count={groupedSlides} index={slide} onIndexChange={setSlide} label={t('mealPhotos')}>
+        <div className="aspect-square w-full shrink-0 snap-center"><GroupedFeedMedia readOnly={shared} slides={post.slides} caption={post.caption} postId={post.id} href={href} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} priority={priority}/></div>
+        {ready?<div className="aspect-square w-full shrink-0 snap-center">{nutrition}</div>:null}
+      </PhotoRail>;
+    }
     if(media==='photo')return <Carousel readOnly={shared} items={post.items} priority={priority} canAddNotEaten={!shared&&post.status==='ready'&&post.slides.some(s=>s.kind==='photo')} slides={post.slides} caption={post.caption} postId={post.id} href={href} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} onIndexChange={setSlide} nutrition={post.status === "ready" ? <CaptionCard post={post} drink={drink} /> : <div className="flex aspect-square items-center justify-center bg-card text-detail text-muted">{t('processing')}</div>} />;
     return post.status === "ready" && post.items.length ? <Link href={href} aria-label={t('openMealDetails')} className="block"><CaptionCard post={post} drink={drink} /></Link> : null;
   };

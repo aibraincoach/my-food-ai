@@ -56,7 +56,7 @@ export default function Thread({postId,readOnly:givenReadOnly=false,mealOwner=fa
   void readFeedback();
   return()=>{live=false;wake.current=()=>{};stopReturn();void client.removeChannel(channel);};
  },[postId,router,fingerprint]);
- const [composerMediaId,setComposerMediaId]=useState<string|null>(null);
+ const [composerMediaId,setComposerMediaId]=useState<string|null>(()=>photoOrder.length>1?photoOrder[0]??null:null);
  const [photoIndex,setPhotoIndex]=useState(0);
  useEffect(()=>{
   const onPhoto=(event:Event)=>{const detail=(event as CustomEvent<{postId:string;index:number;mediaId:string|null}>).detail;if(detail.postId!==postId)return;setPhotoIndex(detail.index);setComposerMediaId(detail.mediaId);};

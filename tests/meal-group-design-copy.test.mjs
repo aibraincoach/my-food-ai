@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {groupCardMetaFromMembers, formatGroupCardMetaLine, formatDayTotalLine} from '../src/lib/meal-groups/group-display.ts';
 
 test('group card meta aggregates time range, photo count and kcal',()=>{
@@ -19,4 +20,20 @@ test('group card meta aggregates time range, photo count and kcal',()=>{
 test('day total stays line uses formatted kcal',()=>{
  const line=formatDayTotalLine('en',{calories:2960,protein_g:0,carbs_g:0,fat_g:0,fibre_g:0,sugar_g:0,sodium_mg:0},v=>String(v),v=>`The day's total stays, ${v.total} either way.`);
  assert.equal(line,"The day's total stays, 2,960 kcal either way.");
+});
+
+test('grouped PostCard uses PhotoRail for grid + nutrition slides, not stacked squares',()=>{
+ const card=readFileSync(new URL('../src/components/PostCard.tsx',import.meta.url),'utf8');
+ assert.match(card,/media==='photo'&&groupedCard[\s\S]*PhotoRail/);
+ assert.doesNotMatch(card,/<div className="flex flex-col"><GroupedFeedMedia/);
+});
+
+test('two-photo grouped grid fills the side column without a dead cell',()=>{
+ const layout=readFileSync(new URL('../src/components/GroupedFeedMedia.tsx',import.meta.url),'utf8');
+ assert.match(layout,/second && !third/);
+});
+
+test('desktop meal rail dispatches active photo from visibleSlides index',()=>{
+ const overlay=readFileSync(new URL('../src/components/OutlineOverlay.tsx',import.meta.url),'utf8');
+ assert.match(overlay,/visibleSlides\[railIndex\][\s\S]*kind==='photo'/);
 });
