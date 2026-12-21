@@ -7,9 +7,12 @@ function run(sql){
  return r;
 }
 const fixture=`
+create temp table if not exists _meal_group_fixture(owner uuid primary key,other uuid unique);
+truncate _meal_group_fixture;
 do $f$ declare u uuid:=gen_random_uuid(); o uuid:=gen_random_uuid(); begin
  insert into auth.users(id) values(u),(o);
  insert into public.profiles(id,handle) values(u,'grp_'||substr(u::text,1,8)),(o,'grp_'||substr(o::text,1,8));
+ insert into _meal_group_fixture values(u,o);
 end $f$;
 `;
 test('group, repeat, join, remove one and split with the 30-minute, 150 m and midnight rules',()=>{
@@ -95,8 +98,8 @@ test('midnight, missing place and account deletion rules hold',()=>{
 test('suggestions: ask from the 3rd photo, join later ones, keep separate, past-day question, settings and notification',()=>{
  const body=`${fixture}
  do $t$ declare u uuid; o uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid(); far uuid:=gen_random_uuid(); g jsonb; gid uuid; due jsonb; base timestamptz:='2026-06-15T18:00:00Z'; begin
-  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
-  select id into o from public.profiles where id<>u order by created_at desc limit 1;
+  select owner,other into u,o from _meal_group_fixture;
+  if u is null or o is null or u=o then raise exception 'fixture users missing or identical'; end if;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   -- New account defaults: suggestions on, notifications off.
   if (select group_suggestions_enabled from public.profiles where id=u) is not true then raise exception 'suggestions should start on'; end if;
@@ -155,16 +158,13 @@ test('suggestions: ask from the 3rd photo, join later ones, keep separate, past-
   perform set_config('request.jwt.claims','{"role":"service_role"}',true);
   perform set_config('role','service_role',true);
   g:=public.suggest_meal_group(p4,'UTC');
-  if g->>'action'<>'none' then raise exception 'worker suggest must not join: %',g; end if;
-  if not exists(select 1 from public.meal_group_posts where post_id=p4) then null; else raise exception 'worker joined early'; end if;
+  if g->>'action'<>'none' then raise exception 'worker suggest must return none after auto-join: %',g; end if;
+  if (select count(*) from public.meal_group_posts where group_id=gid)<>4 then raise exception 'worker auto-join failed'; end if;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('request.jwt.claim.sub',u::text,true);
   perform set_config('role','authenticated',true);
   g:=public.suggest_meal_group(p4,'UTC');
-  if g->>'action'<>'join' or g->>'group_id'<>gid::text then raise exception 'later photo did not offer join: %',g; end if;
-  if exists(select 1 from public.meal_group_posts where post_id=p4) then raise exception 'GET suggest joined early'; end if;
-  g:=public.join_meal_group(gid,p4,'UTC');
-  if g->>'ok'<>'true' then raise exception 'join after preview failed: %',g; end if;
-  if (select count(*) from public.meal_group_posts where group_id=gid)<>4 then raise exception 'join count wrong'; end if;
+  if g->>'action'<>'none' then raise exception 'authenticated suggest after join should be none: %',g; end if;
   -- A far photo does not join or ask.
   if public.suggest_meal_group(far,'UTC')->>'action'<>'none' then raise exception 'far photo joined or asked'; end if;
   -- Keep separate: a dismissed sitting is never asked again, and no notification is due.
@@ -201,7 +201,12 @@ test('suggestions: ask from the 3rd photo, join later ones, keep separate, past-
   perform set_config('request.jwt.claim.sub',o::text,true);
   if public.suggest_meal_group(p3,'UTC')->>'action'<>'none' then raise exception 'other user suggested on owner posts'; end if;
   begin perform public.dismiss_meal_group_suggestion(p1); raise exception 'other user dismissed'; exception when insufficient_privilege then null; end;
+  perform set_config('role','authenticated',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',o,'role','authenticated')::text,true);
+  perform set_config('request.jwt.claim.sub',o::text,true);
   perform public.set_meal_group_settings(false,true);
+  if (select group_suggestions_enabled from public.profiles where id=o) is not false then raise exception 'other user settings unchanged'; end if;
+  perform set_config('role','postgres',true);
   if (select group_suggestions_enabled from public.profiles where id=u) is not true then raise exception 'other user changed owner settings'; end if;
  end $t$;
  select 'MEAL_GROUPS_SUGGEST_PASS';`;
@@ -289,16 +294,17 @@ test('whole-meal private share link resolves the group and ends after split; per
 });
 test('group visibility changes every photo all-or-none; earlier joins keep time order; mixed audiences refused; other user refused',()=>{
  const body=`${fixture}
- do $t$ declare u uuid; o uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p0 uuid:=gen_random_uuid(); g jsonb; gid uuid; r jsonb; n int; begin
+ do $t$ declare u uuid; o uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p0 uuid:=gen_random_uuid(); g jsonb; gid uuid; r jsonb; n int; base timestamptz:='2026-06-15T18:00:00Z'; begin
   select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
   select id into o from public.profiles where id<>u order by created_at desc limit 1;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('request.jwt.claim.sub',u::text,true);
   perform set_config('role','authenticated',true);
   insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
-   (p0,u,'earlier',now()-interval '25 minutes','ready','everyone'),
-   (p1,u,'one',now()-interval '20 minutes','ready','everyone'),
-   (p2,u,'two',now()-interval '10 minutes','ready','everyone'),
-   (p3,u,'three',now()-interval '5 minutes','ready','everyone');
+   (p0,u,'earlier',base-interval '25 minutes','ready','everyone'),
+   (p1,u,'one',base-interval '20 minutes','ready','everyone'),
+   (p2,u,'two',base-interval '10 minutes','ready','everyone'),
+   (p3,u,'three',base-interval '5 minutes','ready','everyone');
   insert into public.post_locations(post_id,lat,lng) values
    (p0,35.6812,139.7671),(p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671);
   g:=public.group_meals(array[p1,p2],'UTC'); gid:=(g->>'group_id')::uuid;
@@ -308,9 +314,12 @@ test('group visibility changes every photo all-or-none; earlier joins keep time 
   if exists(select 1 from public.posts where id in(p1,p2) and visibility<>'only_me') then raise exception 'member left public'; end if;
   -- Another person sees no group links for the now-private group and cannot change visibility.
   perform set_config('request.jwt.claims',jsonb_build_object('sub',o,'role','authenticated')::text,true);
+  perform set_config('request.jwt.claim.sub',o::text,true);
   if jsonb_array_length(public.public_meal_group_links(array[p1,p2]))<>0 then raise exception 'private group links exposed to other user'; end if;
   begin perform public.set_meal_visibility(p1,'everyone'); raise exception 'other user changed visibility'; exception when insufficient_privilege then null; end;
+  perform set_config('role','authenticated',true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('request.jwt.claim.sub',u::text,true);
   if jsonb_array_length(public.public_meal_group_links(array[p1,p2]))=0 then raise exception 'owner group links missing after private'; end if;
   -- Mixed audiences cannot join the group.
   begin perform public.join_meal_group(gid,p3,'UTC'); raise exception 'mixed audience joined'; exception when invalid_parameter_value then null; end;
@@ -357,17 +366,18 @@ test('the analyze worker (service role, no auth.uid) still gets the grouping sug
 
 test('join checks 30 minutes and 150 m against chronological neighbours, not only the latest photo',()=>{
  const body=`${fixture}
- do $t$ declare u uuid; a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); earlier uuid:=gen_random_uuid(); tooearly uuid:=gen_random_uuid(); middle uuid:=gen_random_uuid(); far uuid:=gen_random_uuid(); g jsonb; gid uuid; begin
-  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+ do $t$ declare u uuid; a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); earlier uuid:=gen_random_uuid(); tooearly uuid:=gen_random_uuid(); middle uuid:=gen_random_uuid(); far uuid:=gen_random_uuid(); g jsonb; gid uuid; base timestamptz:='2026-06-15T18:00:00Z'; begin
+  select owner into u from _meal_group_fixture;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('request.jwt.claim.sub',u::text,true);
   perform set_config('role','authenticated',true);
   insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
-   (a,u,'10:00',now()-interval '60 minutes','ready','everyone'),
-   (b,u,'10:30',now()-interval '30 minutes','ready','everyone'),
-   (earlier,u,'09:35',now()-interval '85 minutes','ready','everyone'),
-   (tooearly,u,'09:25',now()-interval '120 minutes','ready','everyone'),
-   (middle,u,'10:15',now()-interval '45 minutes','ready','everyone'),
-   (far,u,'09:50',now()-interval '70 minutes','ready','everyone');
+   (a,u,'10:00',base-interval '60 minutes','ready','everyone'),
+   (b,u,'10:30',base-interval '30 minutes','ready','everyone'),
+   (earlier,u,'09:35',base-interval '85 minutes','ready','everyone'),
+   (tooearly,u,'09:25',base-interval '120 minutes','ready','everyone'),
+   (middle,u,'10:15',base-interval '45 minutes','ready','everyone'),
+   (far,u,'09:50',base-interval '70 minutes','ready','everyone');
   insert into public.post_locations(post_id,lat,lng) values
    (a,35.6812,139.7671),(b,35.6812,139.7671),(earlier,35.6812,139.7671),(tooearly,35.6812,139.7671),(middle,35.6812,139.7671),(far,35.70,139.7671);
   g:=public.group_meals(array[a,b],'UTC'); gid:=(g->>'group_id')::uuid;
@@ -390,17 +400,17 @@ test('join checks 30 minutes and 150 m against chronological neighbours, not onl
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/NEIGHBOUR_JOIN_PASS/);
 });
-test('service-role suggestion joins an open group; anchor suggestion returns the whole sitting; due notifications wait 30 real minutes',()=>{
+test('service-role suggest auto-joins an open group; anchor suggestion returns the whole sitting; due notifications wait 30 real minutes',()=>{
  const body=`${fixture}
- do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid(); g jsonb; gid uuid; qid uuid; due jsonb; begin
+ do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid(); g jsonb; gid uuid; qid uuid; due jsonb; base timestamptz:='2026-06-15T18:00:00Z'; begin
   select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   perform set_config('role','authenticated',true);
   insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
-   (p1,u,'a',now()-interval '20 minutes','ready','everyone'),
-   (p2,u,'b',now()-interval '15 minutes','ready','everyone'),
-   (p3,u,'c',now()-interval '10 minutes','ready','everyone'),
-   (p4,u,'d',now()-interval '5 minutes','ready','everyone');
+   (p1,u,'a',base-interval '20 minutes','ready','everyone'),
+   (p2,u,'b',base-interval '15 minutes','ready','everyone'),
+   (p3,u,'c',base-interval '10 minutes','ready','everyone'),
+   (p4,u,'d',base-interval '5 minutes','ready','everyone');
   insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671),(p4,35.6812,139.7671);
   -- Asking from the anchor (first photo) still sees the whole sitting.
   g:=public.suggest_meal_group(p1,'UTC');
@@ -408,15 +418,13 @@ test('service-role suggestion joins an open group; anchor suggestion returns the
   -- The notification tap is the anchor: the same full sitting is returned.
   g:=public.suggest_meal_group(p1,'UTC');
   if g->>'action'<>'suggest' or (g->>'count')::int<>4 then raise exception 'anchor tap suggestion failed: %',g; end if;
-  -- Group the first three; service_role suggest is read-only (no auto-join); worker uses join_meal_group.
+  -- Group the first three; service_role suggest auto-joins the 4th photo (action none).
   g:=public.group_meals(array[p1,p2,p3],'UTC'); gid:=(g->>'group_id')::uuid;
   perform set_config('role','service_role',true);
   perform set_config('request.jwt.claims','{"role":"service_role"}',true);
   g:=public.suggest_meal_group(p4,'UTC');
-  if g->>'action'<>'none' then raise exception 'service-role suggest must not join: %',g; end if;
-  g:=public.join_meal_group(gid,p4,'UTC');
-  if g->>'ok'<>'true' then raise exception 'service-role join failed: %',g; end if;
-  if (select count(*) from public.meal_group_posts where group_id=gid)<>4 then raise exception 'service-role join did not add the photo'; end if;
+  if g->>'action'<>'none' then raise exception 'service-role suggest after auto-join must be none: %',g; end if;
+  if (select count(*) from public.meal_group_posts where group_id=gid)<>4 then raise exception 'service-role auto-join failed'; end if;
   -- A retroactive log (old eaten_at, new question) waits 30 real minutes before it is due.
   perform set_config('role','authenticated',true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
@@ -503,9 +511,9 @@ test('duplicate ids are refused; a soft-deleted group cannot take a live photo u
 });
 test('Edit time on a grouped member uses the group first-photo baseline; other users cannot probe another user group',()=>{
  const body=`${fixture}
- do $t$ declare u uuid; o uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); t0 timestamptz:=now()-interval '60 minutes'; g jsonb; gid uuid; r jsonb; begin
-  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
-  select id into o from public.profiles where id<>u order by created_at desc limit 1;
+ do $t$ declare u uuid; o uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); t0 timestamptz:='2026-06-15T18:00:00Z'; g jsonb; gid uuid; r jsonb; begin
+  select owner,other into u,o from _meal_group_fixture;
+  perform set_config('request.jwt.claim.sub',u::text,true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   perform set_config('role','authenticated',true);
   insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
@@ -520,14 +528,15 @@ test('Edit time on a grouped member uses the group first-photo baseline; other u
   if (select eaten_at from public.posts where id=p2)<>t0+interval '15 minutes' then raise exception 'second photo shift wrong'; end if;
   -- Another user passing the grouped post cannot learn it is grouped (42501, not PT409).
   perform set_config('request.jwt.claims',jsonb_build_object('sub',o,'role','authenticated')::text,true);
+  perform set_config('request.jwt.claim.sub',o::text,true);
   declare op uuid:=gen_random_uuid(); begin
-   insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(op,o,'other',now()-interval '10 minutes','ready','everyone');
+   insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(op,o,'other',t0+interval '30 minutes','ready','everyone');
    insert into public.post_locations(post_id,lat,lng) values(op,35.6812,139.7671);
    begin perform public.group_meals(array[p1,op],'UTC'); raise exception 'other user grouped owner post'; exception when insufficient_privilege then null; end;
   end;
   -- Another user's own group cannot be given the owner's grouped post with PT409; it is refused as invalid.
   declare o1 uuid:=gen_random_uuid(); o2 uuid:=gen_random_uuid(); g2 uuid; begin
-   insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(o1,o,'o1',now()-interval '8 minutes','ready','everyone'),(o2,o,'o2',now()-interval '6 minutes','ready','everyone');
+   insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(o1,o,'o1',t0+interval '40 minutes','ready','everyone'),(o2,o,'o2',t0+interval '42 minutes','ready','everyone');
    insert into public.post_locations(post_id,lat,lng) values(o1,35.6812,139.7671),(o2,35.6812,139.7671);
    g2:=(public.group_meals(array[o1,o2],'UTC')->>'group_id')::uuid;
    begin perform public.join_meal_group(g2,p1,'UTC'); raise exception 'other user joined owner grouped post'; exception when invalid_parameter_value then null; end;

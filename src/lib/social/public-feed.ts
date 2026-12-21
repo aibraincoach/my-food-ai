@@ -1,15 +1,17 @@
 import 'server-only';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {parseFeedCursor,validTimestamp} from '@/lib/posts/feed-cursor';
+import {isGroupRepresentative} from '@/lib/meal-groups/reads';
 import {readPublicMeals} from './public-read';
 import type {SharedCard} from './read';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-type PublicCursor={excluded:string[];before:{id:string;eaten_at:string}|null};
+type PublicCursor={excluded:string[];before:{id:string;eaten_at:string}|null;emittedGroups?:string[]};
 export function parsePublicCursor(value:string):PublicCursor{
  try{if(value.length>2048||!/^[A-Za-z0-9_-]+$/.test(value))throw Error();const cursor=JSON.parse(atob(value.replace(/-/g,'+').replace(/_/g,'/'))) as PublicCursor;
   if(!cursor||!Array.isArray(cursor.excluded)||cursor.excluded.length>12||cursor.excluded.some(id=>typeof id!=='string'||!UUID.test(id))||new Set(cursor.excluded).size!==cursor.excluded.length)throw Error();
+  if(cursor.emittedGroups!==undefined&&(!Array.isArray(cursor.emittedGroups)||cursor.emittedGroups.length>48||cursor.emittedGroups.some(id=>typeof id!=='string'||!UUID.test(id))||new Set(cursor.emittedGroups).size!==cursor.emittedGroups.length))throw Error();
   if(cursor.before!==null)parseFeedCursor(btoa(JSON.stringify(cursor.before)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''));
-  return{excluded:cursor.excluded,before:cursor.before};
+  return{excluded:cursor.excluded,before:cursor.before,...(cursor.emittedGroups?{emittedGroups:cursor.emittedGroups}:{})};
  }catch{throw Error('Invalid public cursor.');}
 }
 const encodePublicCursor=(cursor:PublicCursor)=>btoa(JSON.stringify(cursor)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -22,6 +24,7 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
  // more IDs). The cursor's excluded list stays the first batch's IDs (max 12);
  // before advances past each batch after the personalized first batch.
  let excluded=cursor?.excluded??null, beforeAt=cursor?.before??null, lastNext:PublicFeedPage['next']=null;
+ const emittedGroups=new Set(cursor?.emittedGroups??[]);
  for(let pass=0;pass<10;pass++){
   const {data,error}=await db.rpc('public_meal_ids',{p_before_eaten:beforeAt?.eaten_at??null,p_before_id:beforeAt?.id??null,p_limit:12,p_excluded_ids:excluded&&excluded.length?excluded:null});
   if(error)throw Error('Public meals could not be read.');
@@ -30,20 +33,21 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
   if(!selected.length)return{cards:[],next:null};
   // #1810: a group shows once as its first photo's post; other photos in the page are skipped.
   const groupLinks=await readPublicGroupLinks(db,selected.map(row=>row.id));
-  const selectedIds=new Set(selected.map(row=>row.id));
-  const emittedGroups=new Set<string>();
-  const repRows=selected.filter(row=>{
+  const repRows:typeof selected=[];
+  for(const row of selected){
    const link=groupLinks.get(row.id);
-   if(!link)return true;
-   const standIn=link.postIds.find(id=>selectedIds.has(id))??link.postIds[0];
-   if(row.id!==standIn||emittedGroups.has(link.groupId))return false;
-   emittedGroups.add(link.groupId);
-   return true;
-  });
+   if(!link){repRows.push(row);continue;}
+   if(emittedGroups.has(link.groupId))continue;
+   if(isGroupRepresentative(row.id,groupLinks)){
+    emittedGroups.add(link.groupId);
+    repRows.push(row);
+   }
+  }
   const last=selected[selected.length-1]!;
   const nextExcluded=excluded??selected.map(row=>row.id);
   const nextBefore=beforeAt||pass>0?{id:last.id,eaten_at:last.eaten_at}:null;
-  const next=data[0]?.has_more?encodePublicCursor({excluded:nextExcluded,before:nextBefore}):null;
+  const emitted=[...emittedGroups];
+  const next=data[0]?.has_more?encodePublicCursor({excluded:nextExcluded,before:nextBefore,...(emitted.length?{emittedGroups:emitted}:{})}):null;
   if(!repRows.length&&next){excluded=nextExcluded;beforeAt=nextBefore;lastNext=next;continue;}
   const needed=[...new Set(repRows.flatMap(row=>groupLinks.get(row.id)?.postIds??[row.id]))];
   const cards=await readPublicMealCards(db,needed);

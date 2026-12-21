@@ -204,6 +204,13 @@ begin
  select gp.group_id into existing from public.meal_group_posts gp where gp.post_id = any (chain) and gp.user_id = uid limit 1;
  if existing is not null then
   if worker then
+   begin
+    perform public.join_meal_group(existing, p_post_id, p_time_zone);
+   exception when others then
+    return jsonb_build_object('ok', true, 'action', 'none');
+   end;
+   update public.meal_group_questions set answered_at = coalesce(answered_at, clock_timestamp()), updated_at = clock_timestamp()
+    where user_id = uid and anchor_post_id = anchor;
    return jsonb_build_object('ok', true, 'action', 'none');
   end if;
   return jsonb_build_object('ok', true, 'action', 'join', 'group_id', existing, 'post_ids', (select jsonb_agg(gp.post_id order by gp.position) from public.meal_group_posts gp where gp.group_id = existing));

@@ -28,8 +28,9 @@ const analyze: JobHandler = async (admin, job) => {
   named.hasNotEaten=hasNotEaten;
   await persistAnalysis(admin, named, named.labelNutrition?[named.labelNutrition]:undefined, job.id);
   await refreshOperatorSavedMeal(admin, job);
-  // #1810: after a photo meal becomes ready, join its sitting's group or offer
-  // the grouping question. A suggestion failure never fails the meal.
+  // #1810: after a photo meal becomes ready, the service-role suggest RPC joins an
+  // open sitting group or queues the grouping question; the app GET route is preview-only.
+  // A suggestion failure never fails the meal.
   if((photoCount??0)>0&&!hasNotEaten){
    try{await suggestAfterPhoto(admin,job.post_id,typeof (post as {render_time_zone?:unknown}).render_time_zone==='string'?(post as {render_time_zone:string}).render_time_zone:'UTC');}
    catch{/* Suggestion is optional; the meal is already saved. */}
