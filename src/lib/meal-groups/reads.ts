@@ -57,6 +57,11 @@ const memberships=(rows:unknown):MealGroupMembership[]=>Array.isArray(rows)
 const LINK_CHUNK=80;
 const LINK_PAGE=1000;
 
+function logMealGroupLinksFailure(reason:string,detail?:unknown):void{
+ try{console.error('Meal group links could not be read.',{reason,detail});}
+ catch{/* Logging cannot change feed rendering. */}
+}
+
 export async function readMealGroupLinks(db:SupabaseClient,postIds:string[]):Promise<Map<string,MealGroupLink>>{
  if(!postIds.length)return new Map();
  try{
@@ -64,7 +69,7 @@ export async function readMealGroupLinks(db:SupabaseClient,postIds:string[]):Pro
   for(let start=0;start<postIds.length;start+=LINK_CHUNK){
    const slice=postIds.slice(start,start+LINK_CHUNK);
    const first=await db.from('meal_group_posts').select('group_id,post_id,position').in('post_id',slice).range(0,LINK_PAGE-1);
-   if(first.error)return new Map();
+   if(first.error){logMealGroupLinksFailure('touch',first.error);return new Map();}
    touched.push(...(first.data as GroupPostRow[]));
   }
   const groupIds=[...new Set(memberships(touched).map(row=>row.groupId))];
@@ -75,14 +80,15 @@ export async function readMealGroupLinks(db:SupabaseClient,postIds:string[]):Pro
    for(let offset=0;;offset+=LINK_PAGE){
     const all=await db.from('meal_group_posts').select('group_id,post_id,position').in('group_id',slice)
       .order('group_id').order('position').order('post_id').range(offset,offset+LINK_PAGE-1);
-    if(all.error)return new Map();
+    if(all.error){logMealGroupLinksFailure('members',all.error);return new Map();}
     const rows=(all.data??[])as GroupPostRow[];
     members.push(...rows);
     if(rows.length<LINK_PAGE)break;
    }
   }
   return mealGroupLinks(memberships(members));
- }catch{
+ }catch(err){
+  logMealGroupLinksFailure('exception',err);
   return new Map();
  }
 }

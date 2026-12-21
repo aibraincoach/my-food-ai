@@ -53,10 +53,19 @@ test('readMealGroupLinks reads snake_case rows for every group that touches the 
 });
 
 test('a failed group read shows posts separately instead of failing the page', async () => {
-  assert.deepEqual(await readMealGroupLinks(fakeDb({ first: [], all: [], failFirst: true }), ['p1']), new Map());
-  assert.deepEqual(await readMealGroupLinks(fakeDb({ first: [{ group_id: 'g1', post_id: 'p1', position: 0 }], all: [], failAll: true }), ['p1']), new Map());
-  const throwing = { from() { throw Error('no such table'); } };
-  assert.deepEqual(await readMealGroupLinks(throwing, ['p1']), new Map());
+  const errors = [];
+  const prior = console.error;
+  console.error = (...args) => { errors.push(args); };
+  try {
+    assert.deepEqual(await readMealGroupLinks(fakeDb({ first: [], all: [], failFirst: true }), ['p1']), new Map());
+    assert.deepEqual(await readMealGroupLinks(fakeDb({ first: [{ group_id: 'g1', post_id: 'p1', position: 0 }], all: [], failAll: true }), ['p1']), new Map());
+    const throwing = { from() { throw Error('no such table'); } };
+    assert.deepEqual(await readMealGroupLinks(throwing, ['p1']), new Map());
+    assert.equal(errors.length, 3);
+    assert.match(String(errors[0][0]), /Meal group links could not be read/);
+  } finally {
+    console.error = prior;
+  }
 });
 
 test('a group card sums every photo’s foods and shows every photo’s slide once', () => {

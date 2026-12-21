@@ -94,7 +94,7 @@ test('midnight, missing place and account deletion rules hold',()=>{
 });
 test('suggestions: ask from the 3rd photo, join later ones, keep separate, past-day question, settings and notification',()=>{
  const body=`${fixture}
- do $t$ declare u uuid; o uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid(); far uuid:=gen_random_uuid(); g jsonb; gid uuid; due jsonb; begin
+ do $t$ declare u uuid; o uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid(); far uuid:=gen_random_uuid(); g jsonb; gid uuid; due jsonb; base timestamptz:='2026-06-15T18:00:00Z'; begin
   select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
   select id into o from public.profiles where id<>u order by created_at desc limit 1;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
@@ -102,62 +102,103 @@ test('suggestions: ask from the 3rd photo, join later ones, keep separate, past-
   if (select group_suggestions_enabled from public.profiles where id=u) is not true then raise exception 'suggestions should start on'; end if;
   if (select group_notify from public.profiles where id=u) is not false then raise exception 'notify should start off'; end if;
   -- One photo: nothing. Two photos: nothing. Third photo: the question.
-  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(p1,u,'one',now()-interval '20 minutes','ready','everyone');
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(p1,u,'one',base-interval '20 minutes','ready','everyone');
   insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671);
   if public.suggest_meal_group(p1,'UTC')->>'action'<>'none' then raise exception 'asked at one photo'; end if;
-  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(p2,u,'two',now()-interval '18 minutes','ready','everyone');
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(p2,u,'two',base-interval '18 minutes','ready','everyone');
   insert into public.post_locations(post_id,lat,lng) values(p2,35.6812,139.7671);
   if public.suggest_meal_group(p2,'UTC')->>'action'<>'none' then raise exception 'asked at two photos'; end if;
-  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(p3,u,'three',now()-interval '16 minutes','ready','everyone');
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values(p3,u,'three',base-interval '16 minutes','ready','everyone');
   insert into public.post_locations(post_id,lat,lng) values(p3,35.6812,139.7671);
   g:=public.suggest_meal_group(p3,'UTC');
   if g->>'action'<>'suggest' or g->>'anchor_post_id'<>p1::text or (g->>'count')::int<>3 then raise exception 'third photo did not ask: %',g; end if;
+  if exists(select 1 from public.meal_group_questions where user_id=u and anchor_post_id=p1) then raise exception 'authenticated suggest wrote a question row'; end if;
+  perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+  perform set_config('role','service_role',true);
+  g:=public.suggest_meal_group(p3,'UTC');
+  if g->>'action'<>'suggest' then raise exception 'worker suggest failed: %',g; end if;
+  if not exists(select 1 from public.meal_group_questions where user_id=u and anchor_post_id=p1) then raise exception 'worker did not persist the question'; end if;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('role','authenticated',true);
   insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
-   (p4,u,'four',now()-interval '14 minutes','ready','everyone'),
-   (far,u,'far',now()-interval '10 minutes','ready','everyone');
+   (p4,u,'four',base-interval '14 minutes','ready','everyone'),
+   (far,u,'far',base-interval '10 minutes','ready','everyone');
   insert into public.post_locations(post_id,lat,lng) values
    (p4,35.6812,139.7671),(far,35.69,139.7671);
   -- Notifications are off by default, so nothing is due; switch on and make the sitting due.
+  perform set_config('role','postgres',true);
   update public.meal_group_questions set due_at=clock_timestamp()-interval '1 minute',created_at=clock_timestamp()-interval '31 minutes' where user_id=u and anchor_post_id=p1;
+  perform set_config('role','authenticated',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('role','service_role',true);
+  perform set_config('request.jwt.claims','{"role":"service_role"}',true);
   due:=public.due_meal_group_notifications(20);
   if jsonb_array_length(due)<>0 then raise exception 'notified while off: %',due; end if;
+  perform set_config('role','authenticated',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   perform public.set_meal_group_settings(true,true);
+  perform set_config('role','service_role',true);
+  perform set_config('request.jwt.claims','{"role":"service_role"}',true);
   due:=public.due_meal_group_notifications(20);
   if jsonb_array_length(due)<>1 or (due->0->>'anchor_post_id')<>p1::text then raise exception 'due notification missing: %',due; end if;
   -- One notification per sitting: mark sent, nothing more is due.
   if public.mark_meal_group_notification_sent((due->0->>'id')::uuid) is not true then raise exception 'mark sent failed'; end if;
   if jsonb_array_length(public.due_meal_group_notifications(20))<>0 then raise exception 'notification repeated'; end if;
+  perform set_config('role','authenticated',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   -- Make one meal: the question is answered and the later photo joins by itself.
   g:=public.group_meals(array[p1,p2,p3],'UTC'); gid:=(g->>'group_id')::uuid;
+  perform set_config('role','postgres',true);
   if (select answered_at from public.meal_group_questions where user_id=u and anchor_post_id=p1) is null then raise exception 'grouping did not answer the question'; end if;
+  perform set_config('role','authenticated',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   perform set_config('request.jwt.claims','{"role":"service_role"}',true);
   perform set_config('role','service_role',true);
   g:=public.suggest_meal_group(p4,'UTC');
   if g->>'action'<>'none' then raise exception 'worker suggest must not join: %',g; end if;
   if not exists(select 1 from public.meal_group_posts where post_id=p4) then null; else raise exception 'worker joined early'; end if;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('role','authenticated',true);
   g:=public.suggest_meal_group(p4,'UTC');
-  if g->>'action'<>'join' or g->>'group_id'<>gid::text then raise exception 'later photo did not join: %',g; end if;
+  if g->>'action'<>'join' or g->>'group_id'<>gid::text then raise exception 'later photo did not offer join: %',g; end if;
+  if exists(select 1 from public.meal_group_posts where post_id=p4) then raise exception 'GET suggest joined early'; end if;
+  g:=public.join_meal_group(gid,p4,'UTC');
+  if g->>'ok'<>'true' then raise exception 'join after preview failed: %',g; end if;
   if (select count(*) from public.meal_group_posts where group_id=gid)<>4 then raise exception 'join count wrong'; end if;
   -- A far photo does not join or ask.
   if public.suggest_meal_group(far,'UTC')->>'action'<>'none' then raise exception 'far photo joined or asked'; end if;
   -- Keep separate: a dismissed sitting is never asked again, and no notification is due.
   perform public.split_meal_group(gid);
+  perform set_config('role','postgres',true);
   delete from public.meal_group_questions where user_id=u;
+  perform set_config('role','authenticated',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   g:=public.dismiss_meal_group_suggestion(p1);
   if g->>'ok'<>'true' then raise exception 'dismiss failed'; end if;
   if public.suggest_meal_group(p3,'UTC')->>'action'<>'none' then raise exception 'asked again after Keep separate'; end if;
+  perform set_config('role','service_role',true);
+  perform set_config('request.jwt.claims','{"role":"service_role"}',true);
   if jsonb_array_length(public.due_meal_group_notifications(20))<>0 then raise exception 'dismissed sitting notified'; end if;
+  perform set_config('role','authenticated',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   -- Suggestions off stops new questions and joining; grouped meals stay grouped.
+  perform set_config('request.jwt.claim.sub',u::text,true);
   perform public.set_meal_group_settings(false,true);
+  perform set_config('role','postgres',true);
   delete from public.meal_group_dismissals where user_id=u;
+  perform set_config('role','authenticated',true);
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('request.jwt.claim.sub',u::text,true);
   if public.suggest_meal_group(p3,'UTC')->>'action'<>'none' then raise exception 'asked while suggestions off'; end if;
   perform public.set_meal_group_settings(true,false);
   -- Past-day question finds the sitting once on an older day.
-  g:=public.day_meal_group_suggestion((now() at time zone 'UTC')::date,'UTC');
+  g:=public.day_meal_group_suggestion((base at time zone 'UTC')::date,'UTC');
   if g->>'action'<>'suggest' or (g->>'count')::int<>4 then raise exception 'past-day question wrong: %',g; end if;
+  if (select group_suggestions_enabled from public.profiles where id=u) is not true then raise exception 'owner suggestions not on: %',(select row(group_suggestions_enabled,group_notify) from public.profiles where id=u); end if;
   -- Another person cannot ask, dismiss or change settings for this owner.
+  perform set_config('role','authenticated',true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',o,'role','authenticated')::text,true);
+  perform set_config('request.jwt.claim.sub',o::text,true);
   if public.suggest_meal_group(p3,'UTC')->>'action'<>'none' then raise exception 'other user suggested on owner posts'; end if;
   begin perform public.dismiss_meal_group_suggestion(p1); raise exception 'other user dismissed'; exception when insufficient_privilege then null; end;
   perform public.set_meal_group_settings(false,true);
@@ -294,14 +335,14 @@ test('group visibility changes every photo all-or-none; earlier joins keep time 
 
 test('the analyze worker (service role, no auth.uid) still gets the grouping suggestion for the post owner',()=>{
  const body=`${fixture}
- do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); g jsonb; begin
+ do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); g jsonb; base timestamptz:='2026-06-15T18:00:00Z'; begin
   select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   perform set_config('role','authenticated',true);
   insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
-   (p1,u,'a',now()-interval '20 minutes','ready','everyone'),
-   (p2,u,'b',now()-interval '10 minutes','ready','everyone'),
-   (p3,u,'c',now()-interval '5 minutes','ready','everyone');
+   (p1,u,'a',base-interval '20 minutes','ready','everyone'),
+   (p2,u,'b',base-interval '10 minutes','ready','everyone'),
+   (p3,u,'c',base-interval '5 minutes','ready','everyone');
   insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671);
   perform set_config('role','service_role',true);
   perform set_config('request.jwt.claims','{"role":"service_role"}',true);

@@ -79,11 +79,14 @@ export default function MealGroupListener() {
       if (data?.ok === true && data.action === 'suggest') {
         const suggestion = parseSuggestion(data);
         if (suggestion) setQuestion(suggestion);
-      } else if (data?.ok === true && data.action === 'join') {
+      } else if (data?.ok === true && data.action === 'join' && typeof data.groupId === 'string') {
+        await postAction({action: 'join', groupId: data.groupId, postId, timeZone: deviceZone()});
         setJoined({postId, key: Date.now()});
+        window.dispatchEvent(new CustomEvent('post-updated', {detail: {id: postId}}));
+        router.refresh();
       }
     } catch { /* Suggestion is optional; a failed read can be retried on the next event. */ }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     const ready = (event: Event) => {

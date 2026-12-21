@@ -203,27 +203,22 @@ begin
  anchor := chain[1];
  select gp.group_id into existing from public.meal_group_posts gp where gp.post_id = any (chain) and gp.user_id = uid limit 1;
  if existing is not null then
-  if not worker then
-   begin
-    perform public.join_meal_group(existing, p_post_id, p_time_zone);
-   exception when others then
-    return jsonb_build_object('ok', true, 'action', 'none');
-   end;
-   update public.meal_group_questions set answered_at = coalesce(answered_at, clock_timestamp()), updated_at = clock_timestamp() where user_id = uid and anchor_post_id = anchor;
-   return jsonb_build_object('ok', true, 'action', 'join', 'group_id', existing, 'post_ids', (select jsonb_agg(gp.post_id order by gp.position) from public.meal_group_posts gp where gp.group_id = existing));
-  else
+  if worker then
    return jsonb_build_object('ok', true, 'action', 'none');
   end if;
+  return jsonb_build_object('ok', true, 'action', 'join', 'group_id', existing, 'post_ids', (select jsonb_agg(gp.post_id order by gp.position) from public.meal_group_posts gp where gp.group_id = existing));
  end if;
  if coalesce(cardinality(chain), 0) < 3 then return jsonb_build_object('ok', true, 'action', 'none'); end if;
  if exists(select 1 from public.meal_group_dismissals d where d.user_id = uid and d.anchor_post_id = anchor) then
   return jsonb_build_object('ok', true, 'action', 'none');
  end if;
  select max(p.eaten_at) into last_at from public.posts p where p.id = any (chain);
- insert into public.meal_group_questions(user_id, anchor_post_id, post_ids, last_photo_at, due_at)
-  values (uid, anchor, chain, last_at, last_at + interval '30 minutes')
-  on conflict(user_id, anchor_post_id) do update set post_ids = excluded.post_ids, last_photo_at = excluded.last_photo_at,
-   due_at = excluded.due_at, updated_at = clock_timestamp();
+ if worker then
+  insert into public.meal_group_questions(user_id, anchor_post_id, post_ids, last_photo_at, due_at)
+   values (uid, anchor, chain, last_at, last_at + interval '30 minutes')
+   on conflict(user_id, anchor_post_id) do update set post_ids = excluded.post_ids, last_photo_at = excluded.last_photo_at,
+    due_at = excluded.due_at, updated_at = clock_timestamp();
+ end if;
  return jsonb_build_object('ok', true, 'action', 'suggest', 'anchor_post_id', anchor, 'post_ids', to_jsonb(chain), 'count', cardinality(chain));
 end $$;
 
@@ -235,8 +230,11 @@ begin
  if p_post is null then raise exception 'Unavailable' using errcode='22023'; end if;
  select gp.group_id into gid from public.meal_group_posts gp where gp.post_id = p_post;
  if gid is not null then
-  select rep.post_id into rep from public.meal_group_posts rep where rep.group_id = gid and rep.position = 0;
   select array_agg(gp.post_id order by gp.position) into members from public.meal_group_posts gp where gp.group_id = gid;
+  select gp.post_id into rep from public.meal_group_posts gp
+   where gp.group_id = gid and public.photo_screen_allows(gp.post_id, p_actor)
+   order by gp.position limit 1;
+  if rep is null then raise exception 'Unavailable' using errcode = '42501'; end if;
  else rep := p_post; end if;
  content := public.admin_read_content(p_actor, 'meal', null, rep, null, null, 12);
  post := content->'posts'->0;
@@ -252,7 +250,9 @@ begin
     cross join lateral jsonb_array_elements(coalesce(public.admin_post_content(m)->'photos', '[]'::jsonb)) x(ph)
     where public.photo_screen_allows(m, p_actor)
   ) z;
-  select p.caption into caption from public.posts p where p.id = any (members) and btrim(p.caption) <> '' order by array_position(members, p.id) limit 1;
+  select p.caption into caption from public.posts p
+   where p.id = any (members) and btrim(p.caption) <> '' and public.photo_screen_allows(p.id, p_actor)
+   order by array_position(members, p.id) limit 1;
   post := post || jsonb_build_object('caption', coalesce(caption, post->>'caption'), 'items', merged_items, 'photos', merged_photos,
    'group', jsonb_build_object('id', gid, 'post_ids', to_jsonb(members)));
  end if;
