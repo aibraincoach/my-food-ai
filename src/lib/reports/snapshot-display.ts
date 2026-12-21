@@ -16,12 +16,3 @@ export function reportedNutrition(snapshot: unknown, targetItemId: string | null
   const item = items.find(row => row.id === targetItemId);
   return {foodLabel: typeof item?.name === 'string' && item.name.trim() ? item.name.trim() : 'item', ...macros(item ?? {})};
 }
-
-export function reportedMacroLine(nutrition: ReturnType<typeof reportedNutrition>) {
-  const parts: string[] = [];
-  if (typeof nutrition.calories === 'number') parts.push(`${nutrition.calories} kcal`);
-  if (typeof nutrition.protein_g === 'number') parts.push(`${nutrition.protein_g} g protein`);
-  if (typeof nutrition.carbs_g === 'number') parts.push(`${nutrition.carbs_g} g carbs`);
-  if (typeof nutrition.fat_g === 'number') parts.push(`${nutrition.fat_g} g fat`);
-  return parts.join(' · ');
-}
