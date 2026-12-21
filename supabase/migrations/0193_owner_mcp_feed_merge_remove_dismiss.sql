@@ -194,26 +194,23 @@ begin
   select gp.group_id into gid from public.meal_group_posts gp where gp.post_id = pid;
   if gid is not null then
    select array_agg(gp.post_id order by gp.position) into members from public.meal_group_posts gp where gp.group_id = gid;
-   select coalesce(jsonb_agg(i order by meal_ord, item_ix), '[]'::jsonb) into merged_items from (
-    with member_content as (
-     select u.ord, public.admin_post_content(u.member_id) as body
-      from unnest(members) with ordinality as u(member_id, ord)
-      where public.photo_screen_allows(u.member_id, p_actor)
-    )
-    select x.i, mc.ord as meal_ord, row_number() over (partition by mc.ord) as item_ix
-     from member_content mc
-     cross join lateral jsonb_array_elements(coalesce(mc.body->'items', '[]'::jsonb)) x(i)
-   ) z;
-   select coalesce(jsonb_agg(ph order by meal_ord, photo_ix), '[]'::jsonb) into merged_photos from (
-    with member_content as (
-     select u.ord, public.admin_post_content(u.member_id) as body
-      from unnest(members) with ordinality as u(member_id, ord)
-      where public.photo_screen_allows(u.member_id, p_actor)
-    )
-    select x.ph, mc.ord as meal_ord, row_number() over (partition by mc.ord) as photo_ix
-     from member_content mc
-     cross join lateral jsonb_array_elements(coalesce(mc.body->'photos', '[]'::jsonb)) x(ph)
-   ) z;
+   with member_content as (
+    select u.ord, public.admin_post_content(u.member_id) as body
+     from unnest(members) with ordinality as u(member_id, ord)
+     where public.photo_screen_allows(u.member_id, p_actor)
+   )
+   select
+    coalesce((select jsonb_agg(x.i order by meal_ord, item_ix) from (
+      select mc.ord as meal_ord, row_number() over (partition by mc.ord) as item_ix, x.i
+       from member_content mc
+       cross join lateral jsonb_array_elements(coalesce(mc.body->'items', '[]'::jsonb)) x(i)
+     ) s), '[]'::jsonb),
+    coalesce((select jsonb_agg(x.ph order by meal_ord, photo_ix) from (
+      select mc.ord as meal_ord, row_number() over (partition by mc.ord) as photo_ix, x.ph
+       from member_content mc
+       cross join lateral jsonb_array_elements(coalesce(mc.body->'photos', '[]'::jsonb)) x(ph)
+     ) s), '[]'::jsonb)
+   into merged_items, merged_photos;
    select po.caption into caption from public.posts po
     where po.id = any (members) and btrim(po.caption) <> '' and public.photo_screen_allows(po.id, p_actor)
     order by array_position(members, po.id) limit 1;

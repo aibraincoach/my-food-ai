@@ -725,6 +725,54 @@ test('shift_meal_eaten_at refuses 10 minutes ahead and accepts 4 minutes ahead o
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/SHIFT_FUTURE_WINDOW_PASS/);
 });
 
+test('owner_mcp_get_feed and owner_mcp_get_meal read member_content once per group member',()=>{
+ const body=`select case when (
+  (select count(*)::int from regexp_matches(prosrc, 'member_content as', 'g')) from pg_proc where proname = 'owner_mcp_get_feed'
+ ) = 1 and (
+  (select count(*)::int from regexp_matches(prosrc, 'member_content as', 'g')) from pg_proc where proname = 'owner_mcp_get_meal'
+ ) = 1 then 'OWNER_MCP_SINGLE_MEMBER_CONTENT_PASS' end;`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/OWNER_MCP_SINGLE_MEMBER_CONTENT_PASS/);
+});
+
+test('owner_mcp_get_feed merges grouped items and photos on the representative card',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; adm uuid:=gen_random_uuid(); tok uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid();
+  m1 uuid:=gen_random_uuid(); m2 uuid:=gen_random_uuid(); i1 uuid:=gen_random_uuid(); i2 uuid:=gen_random_uuid();
+  g jsonb; feed jsonb; posts jsonb; begin
+  select owner into u from _meal_group_fixture;
+  insert into auth.users(id) values(adm);
+  insert into public.profiles(id,handle,role) values(adm,'ownadm-'||substr(adm::text,1,8),'owner');
+  insert into public.agent_tokens(user_id,name,token_hash,token_last4,mode,access_kind) values
+   (adm,'Owner agent',repeat('a',64),'abcd','read_only','owner') returning id into tok;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('role','authenticated',true);
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'first',now()-interval '20 minutes','ready','everyone'),
+   (p2,u,'second',now()-interval '18 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671),(p2,35.6812,139.7671);
+  insert into public.post_media(id,post_id,storage_path,kind,position) values
+   (m1,p1,u::text||'/'||p1::text||'/0.jpg','photo',0),(m2,p2,u::text||'/'||p2::text||'/0.jpg','photo',0);
+  perform set_config('role','postgres',true);
+  update public.post_photo_screens set verdict='none',source_sha256=repeat('c',64),decided_at=now() where media_id in (m1,m2);
+  insert into public.post_items(id,post_id,name,portion_text,portion_grams,source) values
+   (i1,p1,'Rice','100 g',100,'user'),(i2,p2,'Tea','200 ml',200,'user');
+  perform set_config('role','authenticated',true);
+  g:=public.group_meals(array[p1,p2],'UTC');
+  perform set_config('role','service_role',true);
+  feed:=public.owner_mcp_get_feed(adm,tok,'get_feed',u,null,null,20);
+  posts:=feed->'posts';
+  if jsonb_array_length(posts)<>1 then raise exception 'feed length wrong: %',posts; end if;
+  if (posts->0->>'id')<>p1::text then raise exception 'feed rep wrong: %',posts->0->>'id'; end if;
+  if jsonb_array_length(posts->0->'items')<>2 then raise exception 'items not merged: %',posts->0->'items'; end if;
+  if jsonb_array_length(posts->0->'photos')<>2 then raise exception 'photos not merged: %',posts->0->'photos'; end if;
+  if posts->0->'group'->>'id' is null or jsonb_array_length(posts->0->'group'->'post_ids')<>2 then raise exception 'group meta wrong: %',posts->0->'group'; end if;
+ end $t$;
+ select 'OWNER_MCP_FEED_MERGE_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/OWNER_MCP_FEED_MERGE_PASS/);
+});
+
 test('removing down to one photo prunes meal_groups and share links; raw deletes do too',()=>{
  const body=`${fixture}
  do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); g jsonb; gid uuid; sha text:=repeat('d',64); cipher text:=repeat('A',16)||'.'||repeat('B',51); begin
