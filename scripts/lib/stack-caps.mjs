@@ -4,10 +4,8 @@ export function assertStackParentCaps(){
  if(affinity!=='0-1'||os.getPriority()!==19)throw Error('Capped stack requires parent taskset 0,1 and nice 19.');
 }
 /** Observe all current descendants, including rootless container init and conmon. */
-function pidAlive(pid){try{process.kill(pid,0);return true;}catch{return false;}}
 export function recordStackCaps(state,{stage,containers,output}){
- const fixturePids=(state.pids??[]).filter(pidAlive);
- const roots=new Set([process.pid,...fixturePids]);
+ const roots=new Set([process.pid,...(state.pids??[])]);
  const pgPid=Number(fs.readFileSync(path.join(state.pg,'postmaster.pid'),'utf8').split('\n')[0]);if(!pgPid)throw Error('Postgres PID missing');roots.add(pgPid);
  for(const name of containers){
   const result=spawnSync('podman',['inspect',name],{encoding:'utf8',timeout:5000});if(result.status!==0)throw Error('Owned container inspection failed');
