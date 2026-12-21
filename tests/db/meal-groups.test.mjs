@@ -400,6 +400,30 @@ test('join checks 30 minutes and 150 m against chronological neighbours, not onl
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/NEIGHBOUR_JOIN_PASS/);
 });
+test('authenticated suggest on an unjoined photo in an open group returns join without mutating membership',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid(); g jsonb; gid uuid; base timestamptz:='2026-06-15T18:00:00Z'; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('request.jwt.claim.sub',u::text,true);
+  perform set_config('role','authenticated',true);
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'a',base-interval '20 minutes','ready','everyone'),
+   (p2,u,'b',base-interval '15 minutes','ready','everyone'),
+   (p3,u,'c',base-interval '10 minutes','ready','everyone'),
+   (p4,u,'d',base-interval '5 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values(p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671),(p4,35.6812,139.7671);
+  g:=public.group_meals(array[p1,p2,p3],'UTC'); gid:=(g->>'group_id')::uuid;
+  g:=public.suggest_meal_group(p4,'UTC');
+  if g->>'action'<>'join' or (g->>'group_id')::uuid<>gid then raise exception 'authenticated join preview failed: %',g; end if;
+  if (select count(*) from public.meal_group_posts where group_id=gid)<>3 then raise exception 'authenticated suggest mutated membership'; end if;
+  perform set_config('role','postgres',true);
+  if exists(select 1 from public.meal_group_questions where user_id=u and anchor_post_id=p1) then raise exception 'authenticated suggest wrote a question'; end if;
+ end $t$;
+ select 'AUTH_JOIN_PREVIEW_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/AUTH_JOIN_PREVIEW_PASS/);
+});
 test('service-role suggest auto-joins an open group; anchor suggestion returns the whole sitting; due notifications wait 30 real minutes',()=>{
  const body=`${fixture}
  do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid(); g jsonb; gid uuid; qid uuid; due jsonb; base timestamptz:='2026-06-15T18:00:00Z'; begin

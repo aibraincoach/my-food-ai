@@ -94,30 +94,32 @@ test('a pass cap with only non-representative members returns the last cursor in
  assert.equal(calls,10);assert.ok(page.next,'capped loop must keep a cursor');assert.deepEqual(parsePublicCursor(page.next),{excluded:rows.map(r=>r.id),before:{id:id(12),eaten_at:'2026-12-09T12:00:00Z'}});
 });
 
-test('public feed does not show the same group twice when page two only has non-representative members',async()=>{
- const rep=id(1),member=id(2),solo=id(3),later=id(4);
+test('a group split across pages shows once on the page with the first photo, not on the earlier member page',async()=>{
+ const p1=id(1),p2=id(2),solo=id(3),later=id(4);
  const groupId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
  const mkCard=pid=>({...card(1),id:pid,eaten_at:'2026-12-09T12:00:00Z'});
+ const links=[{group_id:groupId,post_id:p1,position:0},{group_id:groupId,post_id:p2,position:1}];
  let idPages=0;
  const db={rpc:async(name,args)=>{
   if(name==='public_meal_ids'){
    idPages++;
-   if(idPages===1)return{data:[{id:rep,eaten_at:'2026-12-09T12:02:00Z',has_more:true},{id:solo,eaten_at:'2026-12-09T12:00:00Z',has_more:true}]};
-   return{data:[{id:member,eaten_at:'2026-12-09T12:01:00Z',has_more:false},{id:later,eaten_at:'2026-12-09T11:00:00Z',has_more:false}]};
+   if(idPages===1)return{data:[{id:p2,eaten_at:'2026-12-09T12:02:00Z',has_more:true},{id:solo,eaten_at:'2026-12-09T12:00:00Z',has_more:true}]};
+   return{data:[{id:p1,eaten_at:'2026-12-09T12:01:00Z',has_more:false},{id:later,eaten_at:'2026-12-09T11:00:00Z',has_more:false}]};
   }
   if(name==='public_meal_group_links'){
-   const touch=new Set(args.p_post_ids);
-   if(!touch.has(rep)&&!touch.has(member))return{data:[]};
-   return{data:[{group_id:groupId,post_id:rep,position:0},{group_id:groupId,post_id:member,position:1}]};
+   if(!args.p_post_ids.some(pid=>pid===p1||pid===p2))return{data:[]};
+   return{data:links};
   }
   if(name==='read_public_meals')return{data:args.p_ids.map(mkCard)};
   return{data:[]};
  }};
  const first=await readPublicFeed(db);
- assert.equal(first.cards.filter(c=>c.group?.id===groupId).length,1,'group shows once on the first page');
+ assert.equal(first.cards.some(c=>c.group?.id===groupId),false,'page 1 must not show the group at a non-representative photo');
+ assert.deepEqual(first.cards.map(c=>c.id),[solo]);
  assert.ok(first.next);
- assert.ok(parsePublicCursor(first.next).emittedGroups?.includes(groupId),'cursor remembers emitted groups');
+ assert.equal(parsePublicCursor(first.next).emittedGroups,undefined,'cursor must not carry emittedGroups');
  const second=await readPublicFeed(db,first.next);
- assert.equal(second.cards.filter(c=>c.group?.id===groupId).length,0,'group must not reappear on the next page');
- assert.deepEqual(second.cards.map(c=>c.id),[later]);
+ assert.equal(second.cards.filter(c=>c.group?.id===groupId).length,1,'page 2 shows the group at its first photo');
+ assert.equal(second.cards.find(c=>c.group)?.id,p1);
+ assert.deepEqual(second.cards.map(c=>c.id),[p1,later]);
 });
