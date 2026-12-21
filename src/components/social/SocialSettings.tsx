@@ -1,5 +1,5 @@
 'use client';
-import {useState,useSyncExternalStore,useEffect} from 'react';
+import {useState,useSyncExternalStore} from 'react';
 import {useRouter} from 'next/navigation';
 import {useTranslations} from 'next-intl';
 import {Button} from '@/components/ui/Button';
@@ -23,8 +23,7 @@ export default function SocialSettings({defaultVisibility,mealCount,groupSetting
  const [serverDefault,setServerDefault]=useState(defaultVisibility);
  const [groups,setGroups]=useState(groupSettings??null),[groupBusy,setGroupBusy]=useState(false),[groupError,setGroupError]=useState(false);
  const [serverGroups,setServerGroups]=useState(groupSettings??null);
- const [pushPerm,setPushPerm]=useState<NotificationPermission|undefined>(undefined);
- useEffect(()=>{setPushPerm(pushPermission());},[]);
+ const [pushPerm,setPushPerm]=useState<NotificationPermission|undefined>(()=>(typeof window==='undefined'?undefined:pushPermission()));
  const incomingGroups=groupSettings??null;
  if(!groupBusy&&(serverGroups?.suggestions!==incomingGroups?.suggestions||serverGroups?.notify!==incomingGroups?.notify||(serverGroups===null)!==(incomingGroups===null))){setServerGroups(incomingGroups);setGroups(incomingGroups);}
  const saveGroups=async(next:GroupSettings)=>{setGroupBusy(true);setGroupError(false);try{const r=await fetch('/api/social/settings',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({setting:'meal_groups',value:next})});if(!r.ok)throw Error();setGroups(next);router.refresh();}catch{setGroupError(true);}finally{setGroupBusy(false);}};
