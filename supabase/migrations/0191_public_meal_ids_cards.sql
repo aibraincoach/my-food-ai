@@ -47,17 +47,22 @@ begin
         or public.official_example_ready(p.id)
       )
   ),
-  full_groups as (
-    select mgp.group_id
-    from public.meal_group_posts mgp
-    group by mgp.group_id
+  group_sizes as (
+    select group_id, count(*)::int as member_total
+    from public.meal_group_posts
+    group by group_id
     having count(*) >= 2
-      and count(*) = (
-        select count(*)
-        from public.meal_group_posts m
-        join eligible e on e.id = m.post_id and not e.example
-        where m.group_id = mgp.group_id
-      )
+  ),
+  eligible_group_counts as (
+    select mgp.group_id, count(*)::int as eligible_total
+    from public.meal_group_posts mgp
+    join eligible e on e.id = mgp.post_id and not e.example
+    group by mgp.group_id
+  ),
+  full_groups as (
+    select g.group_id
+    from group_sizes g
+    join eligible_group_counts c on c.group_id = g.group_id and c.eligible_total = g.member_total
   ),
   anchors as (
     select distinct on (fg.group_id)

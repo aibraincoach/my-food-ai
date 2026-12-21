@@ -1795,7 +1795,6 @@
     "groupNotifyLabel": "Notify me about it",
     "groupNotifyBody": "Get one notification when a grouping suggestion is waiting.",
     "groupQuestion": "{count} photos at the same place. Make them one meal?",
-    "groupQuestionShort": "{count} photos at the same place. Make them one meal?",
     "makeOneMeal": "Make one meal",
     "keepSeparate": "Keep separate",
     "splitBack": "Split back into {count} meals",
@@ -1960,7 +1959,7 @@
     "empty": "Nothing logged yet. Add a vitamin, a medicine or an injection.",
     "add": "Add",
     "editLabel": "Edit {name}",
-    "timeInvalid": "The time can’t be more than one hour from now."
+    "timeInvalid": "The time can’t be more than 5 minutes from now or more than 2 years ago."
   },
   "map": {
     "title": "Map",

@@ -355,12 +355,9 @@ self.addEventListener("fetch", event => {
 self.addEventListener("push", (event) => {
   let payload;
   try { payload = event.data?.json(); } catch { return; }
-  // #1810: a grouping question names no food; tap opens the question. None while
-  // the app is open and visible.
+  // #1810: a grouping question names no food; tap opens the question.
   if (payload?.kind === "meal-group-question" && /^[0-9a-f-]{36}$/i.test(payload.anchorPostId || "")) {
     event.waitUntil((async () => {
-      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      if (windows.some(window => window.visibilityState === "visible")) return;
       await self.registration.showNotification(payload.title || "Make them one meal?", {
         body: typeof payload.body === "string" && payload.body ? payload.body : undefined,
         icon: "/icons/icon-192.png", tag: `meal-group:${payload.anchorPostId}`,

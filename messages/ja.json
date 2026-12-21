@@ -1795,7 +1795,6 @@
     "groupNotifyLabel": "通知で知らせる",
     "groupNotifyBody": "まとめる提案があるときに1回だけ通知します。",
     "groupQuestion": "同じ場所で撮った写真が{count}枚あります。1つの食事にまとめますか？",
-    "groupQuestionShort": "同じ場所で撮った写真が{count}枚あります。1つの食事にまとめますか？",
     "makeOneMeal": "1つの食事にまとめる",
     "keepSeparate": "別々のままにする",
     "splitBack": "{count}件の食事に分ける",
@@ -1960,7 +1959,7 @@
     "empty": "まだ記録がありません。サプリ、薬、注射を追加できます。",
     "add": "追加",
     "editLabel": "{name}を編集",
-    "timeInvalid": "時間は現在から1時間より先にできません。"
+    "timeInvalid": "時間は現在より5分以上先、または2年以上前にはできません。"
   },
   "map": {
     "title": "地図",

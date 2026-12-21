@@ -38,12 +38,6 @@ export function isGroupRepresentative(postId:string,links:Map<string,MealGroupLi
  return !link||link.postIds[0]===postId;
 }
 
-/** Earliest group member present in this batch; falls back to the nominal representative. */
-export function groupStandInPostId(link:MealGroupLink,visiblePostIds:Set<string>):string{
- if(visiblePostIds.has(link.postIds[0]))return link.postIds[0];
- return link.postIds.find(id=>visiblePostIds.has(id))??link.postIds[0];
-}
-
 type GroupPostRow={group_id:string;post_id:string;position:number};
 const memberships=(rows:unknown):MealGroupMembership[]=>Array.isArray(rows)
  ?(rows as GroupPostRow[]).map(row=>({postId:row.post_id,groupId:row.group_id,position:Number(row.position)||0}))

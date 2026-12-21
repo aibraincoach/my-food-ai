@@ -5,7 +5,9 @@ set local lock_timeout='1s';
 set local statement_timeout='30s';
 
 alter table public.meal_group_questions
-  add column if not exists send_claimed_at timestamptz;
+  add column if not exists send_claimed_at timestamptz,
+  add column if not exists push_attempts integer not null default 0,
+  add column if not exists push_outcome text;
 
 create or replace function public.meal_group_max_members() returns integer
 language sql immutable parallel safe set search_path = '' as $$ select 200; $$;
@@ -43,6 +45,8 @@ begin
    and not exists (select 1 from public.meal_group_posts gp where gp.post_id = any (q.post_ids))
    and not exists (select 1 from public.meal_group_dismissals d where d.user_id = q.user_id and d.anchor_post_id = q.anchor_post_id)
    and not exists (select 1 from public.posts x where x.id = any (q.post_ids) and (x.deleted_at is not null or x.status <> 'ready'))
+   and q.push_outcome is null
+   and q.push_attempts < 3
    and (q.send_claimed_at is null or q.send_claimed_at < clock_timestamp() - interval '15 minutes')
   order by q.due_at, q.id
   for update of q skip locked
@@ -72,6 +76,32 @@ begin
 end $$;
 revoke all on function public.release_meal_group_notification_claim(uuid) from public,anon,authenticated;
 grant execute on function public.release_meal_group_notification_claim(uuid) to service_role;
+
+create or replace function public.record_meal_group_push_result(p_id uuid, p_delivered integer, p_no_push boolean default false, p_error_code integer default null)
+returns boolean
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare r public.meal_group_questions%rowtype;
+begin
+ update public.meal_group_questions q
+  set push_attempts = q.push_attempts + 1,
+      send_claimed_at = null,
+      updated_at = clock_timestamp(),
+      sent_at = case when p_delivered > 0 then clock_timestamp() else q.sent_at end,
+      push_outcome = case
+        when p_delivered > 0 then null
+        when p_no_push or q.push_attempts + 1 >= 3 then coalesce(q.push_outcome, case when p_no_push then 'no_push' else 'failed' end)
+        else q.push_outcome
+      end
+  where q.id = p_id and q.sent_at is null
+  returning q.* into r;
+ if not found then return false; end if;
+ if p_error_code is not null then
+  raise log 'meal_group push attempt code=% id=%', p_error_code, p_id;
+ end if;
+ return true;
+end $$;
+revoke all on function public.record_meal_group_push_result(uuid, integer, boolean, integer) from public,anon,authenticated;
+grant execute on function public.record_meal_group_push_result(uuid, integer, boolean, integer) to service_role;
 
 create or replace function public.read_social_cards_for_posts(p_post_ids uuid[]) returns setof jsonb
 language plpgsql stable security definer set search_path=public,pg_temp as $$
@@ -196,22 +226,31 @@ begin
   return jsonb_build_object('ok', true, 'action', 'none');
  end if;
  if exists(select 1 from public.meal_group_posts where post_id = p_post_id) then
+  if not worker and exists(select 1 from public.meal_group_posts where post_id = p_post_id and auto_join_pending) then
+   select gp.group_id into existing from public.meal_group_posts gp where gp.post_id = p_post_id;
+   return jsonb_build_object('ok', true, 'action', 'join', 'group_id', existing, 'already_joined', true,
+    'post_ids', (select jsonb_agg(gp.post_id order by gp.position) from public.meal_group_posts gp where gp.group_id = existing));
+  end if;
   return jsonb_build_object('ok', true, 'action', 'none');
  end if;
  chain := public.meal_group_sitting(uid, p_post_id, p_time_zone);
  if coalesce(cardinality(chain), 0) < 2 then return jsonb_build_object('ok', true, 'action', 'none'); end if;
  anchor := chain[1];
- select gp.group_id into existing from public.meal_group_posts gp where gp.post_id = any (chain) and gp.user_id = uid limit 1;
+ select gp.group_id into existing from public.meal_group_posts gp where gp.post_id = any (chain) and gp.user_id = uid
+  order by gp.position, gp.group_id limit 1;
  if existing is not null then
   if worker then
    begin
     perform public.join_meal_group(existing, p_post_id, p_time_zone);
+    update public.meal_group_posts set auto_join_pending = true where post_id = p_post_id and user_id = uid;
    exception when others then
+    raise log 'meal_group worker auto-join failed sqlstate=%', SQLSTATE;
     return jsonb_build_object('ok', true, 'action', 'none');
    end;
    update public.meal_group_questions set answered_at = coalesce(answered_at, clock_timestamp()), updated_at = clock_timestamp()
     where user_id = uid and anchor_post_id = anchor;
-   return jsonb_build_object('ok', true, 'action', 'none');
+   return jsonb_build_object('ok', true, 'action', 'join', 'group_id', existing,
+    'post_ids', (select jsonb_agg(gp.post_id order by gp.position) from public.meal_group_posts gp where gp.group_id = existing));
   end if;
   return jsonb_build_object('ok', true, 'action', 'join', 'group_id', existing, 'post_ids', (select jsonb_agg(gp.post_id order by gp.position) from public.meal_group_posts gp where gp.group_id = existing));
  end if;
@@ -247,15 +286,17 @@ begin
  post := content->'posts'->0;
  if post is null or jsonb_typeof(post) = 'null' then raise exception 'Unavailable' using errcode='42501'; end if;
  if gid is not null then
-  select coalesce(jsonb_agg(i order by ord), '[]'::jsonb) into merged_items from (
-   select x.i, row_number() over () ord from unnest(members) m
-    cross join lateral jsonb_array_elements(coalesce(public.admin_post_content(m)->'items', '[]'::jsonb)) x(i)
-    where public.photo_screen_allows(m, p_actor)
+  select coalesce(jsonb_agg(i order by meal_ord, item_ix), '[]'::jsonb) into merged_items from (
+   select x.i, u.ord as meal_ord, row_number() over (partition by u.ord) as item_ix
+    from unnest(members) with ordinality as u(member_id, ord)
+    cross join lateral jsonb_array_elements(coalesce(public.admin_post_content(u.member_id)->'items', '[]'::jsonb)) x(i)
+    where public.photo_screen_allows(u.member_id, p_actor)
   ) z;
-  select coalesce(jsonb_agg(ph order by ord), '[]'::jsonb) into merged_photos from (
-   select x.ph, row_number() over () ord from unnest(members) m
-    cross join lateral jsonb_array_elements(coalesce(public.admin_post_content(m)->'photos', '[]'::jsonb)) x(ph)
-    where public.photo_screen_allows(m, p_actor)
+  select coalesce(jsonb_agg(ph order by meal_ord, photo_ix), '[]'::jsonb) into merged_photos from (
+   select x.ph, u.ord as meal_ord, row_number() over (partition by u.ord) as photo_ix
+    from unnest(members) with ordinality as u(member_id, ord)
+    cross join lateral jsonb_array_elements(coalesce(public.admin_post_content(u.member_id)->'photos', '[]'::jsonb)) x(ph)
+    where public.photo_screen_allows(u.member_id, p_actor)
   ) z;
   select p.caption into caption from public.posts p
    where p.id = any (members) and btrim(p.caption) <> '' and public.photo_screen_allows(p.id, p_actor)

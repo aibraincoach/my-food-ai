@@ -80,8 +80,11 @@ export default function MealGroupListener() {
         const suggestion = parseSuggestion(data);
         if (suggestion) setQuestion(suggestion);
       } else if (data?.ok === true && data.action === 'join' && typeof data.groupId === 'string') {
-        await postAction({action: 'join', groupId: data.groupId, postId, timeZone: deviceZone()});
+        if (data.alreadyJoined !== true) {
+          await postAction({action: 'join', groupId: data.groupId, postId, timeZone: deviceZone()});
+        }
         setJoined({postId, key: Date.now()});
+        void fetch('/api/meal-groups', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'ackAutoJoin', postId})}).catch(() => undefined);
         window.dispatchEvent(new CustomEvent('post-updated', {detail: {id: postId}}));
         router.refresh();
       }

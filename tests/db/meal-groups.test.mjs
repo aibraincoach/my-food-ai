@@ -158,13 +158,15 @@ test('suggestions: ask from the 3rd photo, join later ones, keep separate, past-
   perform set_config('request.jwt.claims','{"role":"service_role"}',true);
   perform set_config('role','service_role',true);
   g:=public.suggest_meal_group(p4,'UTC');
-  if g->>'action'<>'none' then raise exception 'worker suggest must return none after auto-join: %',g; end if;
+  if g->>'action'<>'join' then raise exception 'worker auto-join must return join: %',g; end if;
   if (select count(*) from public.meal_group_posts where group_id=gid)<>4 then raise exception 'worker auto-join failed'; end if;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
   perform set_config('request.jwt.claim.sub',u::text,true);
   perform set_config('role','authenticated',true);
   g:=public.suggest_meal_group(p4,'UTC');
-  if g->>'action'<>'none' then raise exception 'authenticated suggest after join should be none: %',g; end if;
+  if g->>'action'<>'join' or (g->>'already_joined')::boolean is distinct from true then raise exception 'authenticated undo hint missing after auto-join: %',g; end if;
+  perform public.ack_meal_group_auto_join(p4);
+  if public.suggest_meal_group(p4,'UTC')->>'action'<>'none' then raise exception 'authenticated suggest after ack should be none'; end if;
   -- A far photo does not join or ask.
   if public.suggest_meal_group(far,'UTC')->>'action'<>'none' then raise exception 'far photo joined or asked'; end if;
   -- Keep separate: a dismissed sitting is never asked again, and no notification is due.
@@ -467,7 +469,7 @@ test('service-role suggest auto-joins an open group; anchor suggestion returns t
   perform set_config('role','service_role',true);
   perform set_config('request.jwt.claims','{"role":"service_role"}',true);
   g:=public.suggest_meal_group(p4,'UTC');
-  if g->>'action'<>'none' then raise exception 'service-role suggest after auto-join must be none: %',g; end if;
+  if g->>'action'<>'join' then raise exception 'service-role auto-join must return join: %',g; end if;
   if (select count(*) from public.meal_group_posts where group_id=gid)<>4 then raise exception 'service-role auto-join failed'; end if;
   -- A retroactive log (old eaten_at, new question) waits 30 real minutes before it is due.
   perform set_config('role','authenticated',true);
@@ -644,4 +646,107 @@ test('map counts a group whose first photo is not ready once, at its earliest re
  select 'MAP_READY_FALLBACK_PASS';`;
  const r=run(body);
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/MAP_READY_FALLBACK_PASS/);
+});
+
+test('shift_meal_eaten_at refuses 10 minutes ahead and accepts 4 minutes ahead on single and grouped meals',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); g jsonb; gid uuid; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('request.jwt.claim.sub',u::text,true);
+  perform set_config('role','authenticated',true);
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'solo',now()-interval '30 minutes','ready','everyone'),
+   (p2,u,'pair-a',now()-interval '20 minutes','ready','everyone'),
+   (gen_random_uuid(),u,'pair-b',now()-interval '19 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng)
+   select id,35.6812,139.7671 from public.posts where user_id=u and caption like 'pair%';
+  begin perform public.shift_meal_eaten_at(p1,now()+interval '10 minutes','UTC'); raise exception 'solo future allowed'; exception when invalid_parameter_value then null; end;
+  if (public.shift_meal_eaten_at(p1,now()+interval '4 minutes','UTC')->>'updated')::int<>1 then raise exception 'solo near future refused'; end if;
+  g:=public.group_meals((select array_agg(id order by eaten_at) from public.posts where user_id=u and caption like 'pair-%'),'UTC');
+  gid:=(g->>'group_id')::uuid;
+  begin perform public.shift_meal_eaten_at(p2,now()+interval '10 minutes','UTC'); raise exception 'group future allowed'; exception when invalid_parameter_value then null; end;
+  if (public.shift_meal_eaten_at(p2,now()+interval '4 minutes','UTC')->>'updated')::int<>2 then raise exception 'group near future refused'; end if;
+ end $t$;
+ select 'SHIFT_FUTURE_WINDOW_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/SHIFT_FUTURE_WINDOW_PASS/);
+});
+
+test('delete_post on a grouped meal queues media cleanup for every member and refuses other owners',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; o uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); g jsonb; gid uuid; n int; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  select id into o from public.profiles where id<>u order by created_at desc limit 1;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('role','authenticated',true);
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'one',now()-interval '30 minutes','ready','everyone'),
+   (p2,u,'two',now()-interval '25 minutes','ready','everyone'),
+   (p3,u,'three',now()-interval '20 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values (p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671);
+  insert into public.post_media(post_id,storage_path,kind,position) values
+   (p1,u||'/'||p1::text||'/0.jpg','photo',0),
+   (p2,u||'/'||p2::text||'/0.jpg','photo',0),
+   (p3,u||'/'||p3::text||'/0.jpg','photo',0);
+  g:=public.group_meals(array[p1,p2,p3],'UTC'); gid:=(g->>'group_id')::uuid;
+  if public.delete_post(p1,array[u||'/'||p1::text||'/0.jpg']) is not true then raise exception 'owner delete failed'; end if;
+  perform set_config('role','postgres',true);
+  select count(distinct (payload->>'deleted_post_id')) into n from public.jobs where kind='media_cleanup' and payload->>'deleted_post_id' in (p1::text,p2::text,p3::text);
+  perform set_config('role','authenticated',true);
+  if n<>3 then raise exception 'cleanup jobs per member: %',n; end if;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',o,'role','authenticated')::text,true);
+  if public.delete_post(p2,array[]::text[]) is not false then raise exception 'other owner deleted grouped meal'; end if;
+ end $t$;
+ select 'GROUP_DELETE_MEDIA_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/GROUP_DELETE_MEDIA_PASS/);
+});
+
+test('read_meal_group_notifications lists sent or terminal push outcomes only',()=>{
+ const body=`${fixture}
+ do $t$ declare u uuid; p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid();
+  q_wait uuid:=gen_random_uuid(); q_nop uuid:=gen_random_uuid(); q_fail uuid:=gen_random_uuid(); q_ok uuid:=gen_random_uuid();
+  list jsonb; begin
+  select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
+  insert into public.posts(id,user_id,caption,eaten_at,status,visibility) values
+   (p1,u,'n1',now()-interval '20 minutes','ready','everyone'),
+   (p2,u,'n2',now()-interval '18 minutes','ready','everyone'),
+   (p3,u,'n3',now()-interval '16 minutes','ready','everyone'),
+   (p4,u,'n4',now()-interval '14 minutes','ready','everyone');
+  insert into public.post_locations(post_id,lat,lng) values (p1,35.6812,139.7671),(p2,35.6812,139.7671),(p3,35.6812,139.7671),(p4,35.6812,139.7671);
+  perform set_config('role','postgres',true);
+  insert into public.meal_group_questions(id,user_id,anchor_post_id,post_ids,last_photo_at,due_at,created_at) values
+   (q_wait,u,p1,array[p1,p2,p3],now()-interval '16 minutes',now()-interval '5 minutes',now()-interval '35 minutes'),
+   (q_nop,u,p2,array[p1,p2,p3],now()-interval '16 minutes',now()-interval '5 minutes',now()-interval '35 minutes'),
+   (q_fail,u,p3,array[p1,p2,p3],now()-interval '16 minutes',now()-interval '5 minutes',now()-interval '35 minutes'),
+   (q_ok,u,p4,array[p1,p2,p3,p4],now()-interval '14 minutes',now()-interval '5 minutes',now()-interval '34 minutes');
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('role','authenticated',true);
+  list:=public.read_meal_group_notifications();
+  if jsonb_array_length(list)<>0 then raise exception 'pending push hid from notifications: %',list; end if;
+  perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+  perform set_config('role','service_role',true);
+  if public.record_meal_group_push_result(q_nop,0,true) is not true then raise exception 'no_push record failed'; end if;
+  if public.record_meal_group_push_result(q_fail,0,false) is not true then raise exception 'fail attempt 1 failed'; end if;
+  if public.record_meal_group_push_result(q_fail,0,false) is not true then raise exception 'fail attempt 2 failed'; end if;
+  if public.record_meal_group_push_result(q_fail,0,false) is not true then raise exception 'fail attempt 3 failed'; end if;
+  if public.record_meal_group_push_result(q_ok,1,false) is not true then raise exception 'delivered record failed'; end if;
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
+  perform set_config('role','authenticated',true);
+  list:=public.read_meal_group_notifications();
+  if jsonb_array_length(list)<>3 then raise exception 'expected 3 notifications, got %',list; end if;
+  if not exists(select 1 from jsonb_array_elements(list) e where e->>'id'=q_nop::text and e->>'push_outcome'='no_push' and e->>'sent_at' is null) then
+   raise exception 'no_push row missing: %',list;
+  end if;
+  if not exists(select 1 from jsonb_array_elements(list) e where e->>'id'=q_fail::text and e->>'push_outcome'='failed') then
+   raise exception 'failed row missing: %',list;
+  end if;
+  if not exists(select 1 from jsonb_array_elements(list) e where e->>'id'=q_ok::text and e->>'sent_at' is not null and (e->>'push_outcome') is null) then
+   raise exception 'sent row missing: %',list;
+  end if;
+ end $t$;
+ select 'GROUP_PUSH_READ_PASS';`;
+ const r=run(body);
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/GROUP_PUSH_READ_PASS/);
 });

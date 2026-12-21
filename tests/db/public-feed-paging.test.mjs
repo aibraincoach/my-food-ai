@@ -16,6 +16,18 @@ function psql(sql,timeout=180000){
  assert.equal(r.status,0,r.stderr||r.stdout);
  return r.stdout;
 }
+/** Seeds must commit for anon RPC reads; delete pfx_* fixture users after each test so later DB tests do not see our meals. */
+function cleanupPagingFixture(){
+ psql(`do $c$ declare u uuid; begin
+  for u in select id from public.profiles where handle ~ '^pf[a-z]_' loop
+   delete from public.meal_group_posts where user_id=u;
+   delete from public.meal_groups where user_id=u;
+   delete from public.posts where user_id=u;
+   delete from public.profiles where id=u;
+   delete from auth.users where id=u;
+  end loop;
+ end $c$;`,60000);
+}
 function photo(user,post){
  return `insert into public.post_media(post_id,storage_path,kind)values('${post}','${user}/${post}/p.jpg','photo');
 update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64),decided_at=now()
@@ -44,6 +56,7 @@ function assertNonIncreasing(cards){
 }
 
 test('a: walks past 35 groups and 20 singles with no duplicate posts',async()=>{
+ try{
  const users=[randomUUID(),randomUUID(),randomUUID()];
  let sql=users.map(u=>`insert into auth.users(id)values('${u}');insert into public.profiles(id,handle)values('${u}','pfa_${u.slice(0,8)}');`).join('\n');
  const groupMeta=[];const singles=[];let slot=0;
@@ -87,9 +100,11 @@ test('a: walks past 35 groups and 20 singles with no duplicate posts',async()=>{
   const slice=pages[i].cards.filter(c=>c.group?c.group.postIds.every(id=>ourPosts.has(id)):ourPosts.has(c.id));
   assertNonIncreasing(slice);
  }
+}finally{cleanupPagingFixture();}
 });
 
 test('b: grouped meal appears once at the anchor time across a page boundary',async()=>{
+ try{
  const u=randomUUID(),gid=randomUUID();
  const anchor=randomUUID(),newer=randomUUID(),solo=randomUUID();
  let sql=`insert into auth.users(id)values('${u}');insert into public.profiles(id,handle)values('${u}','pfb_${u.slice(0,8)}');`;
@@ -108,9 +123,11 @@ insert into public.meal_group_posts(group_id,post_id,user_id,position)values('${
  assert.deepEqual(groupCard.group.postIds,[anchor,newer]);
  const allIds=pages.flatMap(p=>p.cards.map(c=>c.id));
  assert.equal(allIds.filter(id=>id===newer).length,0,'newer member leaked as its own card');
+}finally{cleanupPagingFixture();}
 });
 
 test('c: partial eligibility splits a group into eligible singles only',async()=>{
+ try{
  const u=randomUUID(),gid=randomUUID(),p1=randomUUID(),p2=randomUUID(),priv=randomUUID();
  let sql=`insert into auth.users(id)values('${u}');insert into public.profiles(id,handle)values('${u}','pfc_${u.slice(0,8)}');`;
  for(const [pid,vis,offs] of[[p1,'everyone',1],[p2,'everyone',2],[priv,'only_me',3]]){
@@ -124,9 +141,11 @@ insert into public.meal_group_posts(group_id,post_id,user_id,position)values('${
  assert.equal(cards.filter(c=>c.group?.id===gid).length,0);
  assert.deepEqual(cards.map(c=>c.id).sort(),[p1,p2].sort());
  assert.ok(!cards.some(c=>c.id===priv));
+}finally{cleanupPagingFixture();}
 });
 
  test('d: first page caps one person to two cards when they have four groups and two singles',async()=>{
+ try{
  const u=randomUUID();let sql=`insert into auth.users(id)values('${u}');insert into public.profiles(id,handle)values('${u}','pfd_${u.slice(0,8)}');`;
  let slot=0;const cardIds=[];
  for(let g=0;g<4;g++){
@@ -149,15 +168,18 @@ insert into public.meal_group_posts(group_id,post_id,user_id,position)values('${
  const seen=pages.flatMap(p=>p.cards.map(c=>c.id)).filter(id=>ours.has(id));
  assert.deepEqual([...new Set(seen)].sort(),cardIds.sort());
  assert.ok(pages.some((p,i)=>i>0&&p.cards.some(c=>ours.has(c.id))),'remaining author cards continue on later pages');
+}finally{cleanupPagingFixture();}
 });
 
 test('e: microsecond ties at a page boundary still show each card once',async()=>{
- const u=randomUUID();let sql=`insert into auth.users(id)values('${u}');insert into public.profiles(id,handle)values('${u}','pfe_${u.slice(0,8)}');`;
- const ids=[];
- const tie='2026-06-13T10:00:00.000001Z';
+ try{
+ const u=randomUUID();const ids=[];
+ let sql=`insert into auth.users(id)values('${u}');insert into public.profiles(id,handle)values('${u}','pfe_${u.slice(0,8)}');\n`;
+ sql+=`create temp table tie_e(t timestamptz);
+insert into tie_e select date_trunc('milliseconds', clock_timestamp() - interval '1 second');\n`;
  for(let i=0;i<14;i++){
   const pid=randomUUID();ids.push(pid);
-  sql+=`insert into public.posts(id,user_id,status,visibility,eaten_at)values('${pid}','${u}','ready','everyone','${tie}');${photo(u,pid)}`;
+  sql+=`insert into public.posts(id,user_id,status,visibility,eaten_at)select '${pid}','${u}','ready','everyone',t from tie_e;${photo(u,pid)}`;
  }
  psql(sql);
  const ours=new Set(ids);
@@ -165,6 +187,29 @@ test('e: microsecond ties at a page boundary still show each card once',async()=
  const seen=pages.flatMap(p=>p.cards.map(c=>c.id)).filter(id=>ours.has(id));
  assert.equal(new Set(seen).size,14);
  assert.equal(seen.length,14);
+}finally{cleanupPagingFixture();}
+});
+
+test('g: main and emittedGroups cursors load page 2 without repeating page-1 cards',async()=>{
+ try{
+ const u=randomUUID();const ids=[];
+ let sql=`insert into auth.users(id)values('${u}');insert into public.profiles(id,handle)values('${u}','pfg_${u.slice(0,8)}');`;
+ for(let i=0;i<20;i++){
+  const pid=randomUUID();ids.push(pid);
+  sql+=`insert into public.posts(id,user_id,status,visibility,eaten_at)values('${pid}','${u}','ready','everyone',now()-interval '${i} seconds');${photo(u,pid)}`;
+ }
+ psql(sql);
+ const db=anonDb();
+ const page1=await readPublicFeed(db,null);
+ assert.ok(page1.next,'expected a second page');
+ const page1Ids=new Set(page1.cards.map(c=>c.id));
+ const enc=obj=>btoa(JSON.stringify(obj)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ const legacy=enc({excluded:[...page1Ids],before:null,emittedGroups:[randomUUID()]});
+ for(const cursor of [page1.next,legacy]){
+  const page2=await readPublicFeed(db,cursor);
+  for(const card of page2.cards)assert.ok(!page1Ids.has(card.id),`cursor repeated ${card.id}`);
+ }
+}finally{cleanupPagingFixture();}
 });
 
 test('f: SQL refuses oversized excluded lists; parsePublicCursor refuses bad cursors',async()=>{

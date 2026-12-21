@@ -7,12 +7,17 @@ set local statement_timeout='5s';
 
 create or replace function public.delete_post(p_post_id uuid,p_paths text[]) returns boolean
 language plpgsql security definer set search_path=public,pg_temp as $$
-declare gid uuid; member record; removed boolean:=false;
+declare gid uuid; member record; removed boolean:=false; paths text[]; prefix text; photo_path text;
 begin
  if auth.uid() is null then return false; end if;
  select group_id into gid from public.meal_group_posts where post_id=p_post_id and user_id=auth.uid();
  if gid is null then
-  return public.owner_remove_post_data('delete',p_post_id,p_paths);
+  if not public.owner_remove_post_data('delete',p_post_id,p_paths) then return false; end if;
+  if cardinality(p_paths) > 0 then
+   insert into public.jobs(post_id,kind,priority,status,payload)
+    values (null,'media_cleanup',200,'queued',jsonb_build_object('owner_id',auth.uid(),'deleted_post_id',p_post_id,'paths',to_jsonb(p_paths),'exact',true));
+  end if;
+  return true;
  end if;
  perform 1 from public.meal_groups where id=gid and user_id=auth.uid() for update;
  if not found then return false; end if;
@@ -21,7 +26,22 @@ begin
   where gp.group_id=gid and gp.user_id=auth.uid() and p.deleted_at is null
   order by gp.position
  loop
-  if public.owner_remove_post_data('delete',member.post_id,case when member.post_id=p_post_id then p_paths else array[]::text[] end) then removed:=true; end if;
+  paths := case when member.post_id=p_post_id then p_paths else array[]::text[] end;
+  if cardinality(paths) < 1 then
+   select coalesce(array_agg(m.storage_path order by m.position,m.id), array[]::text[])
+    into paths from public.post_media m where m.post_id=member.post_id and m.kind='photo';
+  end if;
+  if not public.owner_remove_post_data('delete',member.post_id,paths) then continue; end if;
+  removed := true;
+  if cardinality(paths) < 1 then continue; end if;
+  prefix := auth.uid()::text||'/'||member.post_id::text||'/';
+  if exists(select 1 from unnest(paths) path where path is null or left(path,length(prefix))<>prefix or '..'=any(string_to_array(path,'/'))) then
+   raise exception 'Invalid cleanup path' using errcode='22023';
+  end if;
+  foreach photo_path in array paths loop
+   insert into public.jobs(post_id,kind,priority,status,payload)
+    values (null,'media_cleanup',200,'queued',jsonb_build_object('owner_id',auth.uid(),'deleted_post_id',member.post_id,'paths',jsonb_build_array(photo_path,regexp_replace(photo_path,'[.]jpg$','.feed.jpg')),'exact',true));
+  end loop;
  end loop;
  return removed;
 end $$;

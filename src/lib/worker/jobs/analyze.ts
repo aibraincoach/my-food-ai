@@ -9,7 +9,7 @@ import { persistAnalysis, markReady, refreshOperatorSavedMeal } from "@/lib/pipe
 
 const analyze: JobHandler = async (admin, job) => {
   if (!job.post_id) throw new Error("analyze: job has no post.");
-  const {data:post,error,status}=await admin.from("posts").select("analysis_initialized_at,question,user_id,caption,render_time_zone").eq("id",job.post_id).maybeSingle();
+  const {data:post,error,status}=await admin.from("posts").select("analysis_initialized_at,question,user_id,caption").eq("id",job.post_id).maybeSingle();
   if(error)throw ioError("Initial analysis state could not be read.",error,status);
   if(!post)throw new Error("analyze: post not found.");
   const {data:photos,error:photoCountError,status:photoCountStatus}=await admin.from('post_media').select('id,not_eaten').eq('post_id',job.post_id).eq('kind','photo');

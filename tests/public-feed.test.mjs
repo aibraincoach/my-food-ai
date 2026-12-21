@@ -106,19 +106,25 @@ test('Discover selects chronological IDs, projects public cards and enriches eng
     {name:'read_meal_engagement',args:{p_post_ids:[id(2)]}},
   ]);
   assert.equal(page.items[0].like_count,4);
+  assert.equal(page.items[0].comment_count,3);
+  assert.equal(page.items[0].liked_by_me,true);
+  assert.equal(page.items[0].follow_state,'accepted');
 });
 
-test('signed-out front page uses one card RPC and public projection', async () => {
+test('signed-out front page keeps the ranking call and enriches engagement', async () => {
   const calls=[];
   const page=await readPublicFeed({rpc:async(name,args)=>{
     calls.push({name,args});
     if(name==='public_meal_ids')return {data:[descriptor(1)]};
     if(name==='read_public_meals')return {data:[card(1)]};
-    return {data:[]};
+    return {data:[{post_id:id(1),like_count:2,comment_count:1,liked_by_me:false,follow_state:'none'}]};
   }});
-  assert.equal(calls.filter(c=>c.name==='public_meal_ids').length,1);
-  assert.ok(calls.some(c=>c.name==='read_public_meals'));
-  assert.equal(page.cards[0].id,id(1));
+  assert.deepEqual(calls.map(c=>c.name),['public_meal_ids','read_public_meals','read_meal_engagement']);
+  assert.deepEqual(calls[0].args,{p_before_eaten:null,p_before_id:null,p_limit:12,p_excluded_ids:null});
+  assert.equal(page.cards[0].like_count,2);
+  assert.equal(page.cards[0].comment_count,1);
+  assert.equal(page.cards[0].liked_by_me,false);
+  assert.equal(page.cards[0].follow_state,'none');
 });
 
 test('Home continuation skips accepted follows and examples, including pages with no eligible cards', async () => {
@@ -148,6 +154,8 @@ test('Home continuation skips accepted follows and examples, including pages wit
   assert.deepEqual(projected,[]);
   const second=await readDiscoverMeals(db,first.next,true);
   assert.deepEqual(projected,[[id(3),id(2)]]);
+  assert.deepEqual(second.items.map(({id,follow_state,like_count})=>({id,follow_state,like_count})),
+    [{id:id(2),follow_state:'pending',like_count:2}]);
   assert.equal(second.next,null);
 });
 

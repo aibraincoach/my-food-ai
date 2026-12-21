@@ -2,6 +2,9 @@ begin;
 set local lock_timeout = '1s';
 set local statement_timeout = '30s';
 
+alter table public.meal_group_posts
+  add column if not exists auto_join_pending boolean not null default false;
+
 -- #1917 PPLX medium: idempotent join when the group is already at the member cap.
 create or replace function public.join_meal_group(p_group_id uuid, p_post_id uuid, p_time_zone text default 'UTC') returns jsonb
 language plpgsql security definer set search_path=public, pg_temp as $$
@@ -48,7 +51,8 @@ begin
   if after_r.lat is null or after_r.lng is null or public.meal_group_distance_m(after_r.lat, after_r.lng, p.lat, p.lng) > max_m then raise exception 'Photos are more than 150 m apart' using errcode='22023'; end if;
  end if;
  select coalesce(max(position) + 1, 0) into pos from public.meal_group_posts where group_id = p_group_id;
- insert into public.meal_group_posts(group_id, post_id, user_id, position) values (p_group_id, p_post_id, uid, pos);
+ insert into public.meal_group_posts(group_id, post_id, user_id, position, auto_join_pending)
+  values (p_group_id, p_post_id, uid, pos, auth.role() = 'service_role');
  with ordered as (
   select gp.post_id, row_number() over (order by p2.eaten_at, p2.id) - 1 as new_position
    from public.meal_group_posts gp join public.posts p2 on p2.id = gp.post_id where gp.group_id = p_group_id
@@ -125,6 +129,60 @@ begin
       and (select count(*) from public.meal_group_posts gp join public.post_items i on i.post_id=gp.post_id and i.superseded_at is null where gp.group_id=g.id) <= 2000;
   return result;
 end $$;
+
+-- owner-agent feed: one card per group at the lowest-position ready member, not only when the rep shares a page.
+create or replace function public.owner_mcp_get_feed(p_actor uuid,p_token uuid,p_tool text,p_target uuid,p_before timestamptz default null,p_before_id uuid default null,p_limit integer default 20)returns jsonb
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare content jsonb; filtered jsonb;
+begin
+ perform public.owner_mcp_set_context(p_actor,p_token,p_tool);
+ if p_limit is null or p_limit<1 or p_limit>50 then raise exception 'Unavailable'using errcode='22023';end if;
+ content:=public.admin_read_content(p_actor,'feed',p_target,null,p_before,p_before_id,p_limit);
+ select coalesce(jsonb_agg(p order by ord),'[]'::jsonb) into filtered from jsonb_array_elements(coalesce(content->'posts','[]'::jsonb)) with ordinality t(p,ord)
+  where not exists (
+   select 1 from public.meal_group_posts self
+    join public.meal_group_posts earlier on earlier.group_id=self.group_id
+      and (earlier.position,earlier.post_id)<(self.position,self.post_id)
+    join public.posts ep on ep.id=earlier.post_id
+   where self.post_id=(p->>'id')::uuid
+    and ep.deleted_at is null and ep.status='ready'
+  );
+ return content||jsonb_build_object('posts',filtered);
+end$$;
+revoke all on function public.owner_mcp_get_feed(uuid,uuid,text,uuid,timestamptz,uuid,integer)from public,anon,authenticated,service_role;
+grant execute on function public.owner_mcp_get_feed(uuid,uuid,text,uuid,timestamptz,uuid,integer)to service_role;
+
+create or replace function public.read_meal_group_notifications() returns jsonb
+language sql stable security definer set search_path=public, pg_temp as $$
+ select coalesce(jsonb_agg(jsonb_build_object(
+   'id', q.id, 'anchor_post_id', q.anchor_post_id, 'post_ids', q.post_ids,
+   'count', cardinality(q.post_ids), 'sent_at', q.sent_at, 'push_outcome', q.push_outcome
+  ) order by coalesce(q.sent_at, q.updated_at) desc, q.id desc), '[]'::jsonb)
+ from public.meal_group_questions q
+ where q.user_id = auth.uid() and q.answered_at is null and cardinality(q.post_ids) >= 3
+  and (q.sent_at is not null or q.push_outcome in ('no_push', 'failed'))
+  and not exists (select 1 from public.meal_group_posts gp where gp.post_id = any (q.post_ids))
+  and not exists (select 1 from public.meal_group_dismissals d where d.user_id = q.user_id and d.anchor_post_id = q.anchor_post_id)
+  and not exists (select 1 from public.posts x where x.id = any (q.post_ids) and (x.deleted_at is not null or x.status <> 'ready'))
+$$;
+revoke all on function public.read_meal_group_notifications() from public, anon;
+grant execute on function public.read_meal_group_notifications() to authenticated, service_role;
+
+grant execute on function public.read_social_cards_for_posts(uuid[]) to anon;
+
+create or replace function public.ack_meal_group_auto_join(p_post_id uuid) returns boolean
+language plpgsql security definer set search_path=public, pg_temp as $$
+declare changed boolean;
+begin
+ if auth.uid() is null then raise exception 'Sign in required' using errcode='42501'; end if;
+ update public.meal_group_posts
+  set auto_join_pending = false
+  where post_id = p_post_id and user_id = auth.uid()
+  returning true into changed;
+ return coalesce(changed, false);
+end $$;
+revoke all on function public.ack_meal_group_auto_join(uuid) from public, anon, authenticated;
+grant execute on function public.ack_meal_group_auto_join(uuid) to authenticated, service_role;
 
 notify pgrst, 'reload schema';
 commit;

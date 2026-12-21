@@ -1,5 +1,5 @@
-// SUPABASE_DB_URL=<isolated migrated database> node --test tests/db/meal-group-rollback.test.mjs
-// #1810 Part 2 back-out: apply 0181-0189 (the migrated stack), seed one group of
+// SUPABASE_DB_URL=<isolated migrated database> node --test tests/db/rollback-meal-groups.test.mjs
+// #1810 Part 2 back-out: apply 0181-0192 (the migrated stack), seed one group of
 // three photos with media and foods, run the rollback SQL, then check that the
 // old functions are back, the new tables and columns are gone, the posts/photos/
 // items are intact, and the restored old delete_post on one photo deletes only
@@ -18,8 +18,19 @@ function psql(sql,{file}={}){
 function one(sql){
  const r=psql(sql);assert.equal(r.status,0,r.stderr);return r.stdout.trim();
 }
+const groupMigrationFiles=['0181_meal_groups.sql','0182_meal_group_delete_restore.sql','0183_meal_group_suggestions.sql','0184_public_meal_group_links.sql','0185_meal_group_notification_read.sql','0186_meal_group_map.sql','0187_owner_meal_group_access.sql','0188_meal_group_share_links.sql','0189_meal_group_visibility.sql','0190_meal_group_pplx_rework.sql','0191_public_meal_ids_cards.sql','0192_join_share_pplx_medium.sql'];
+let groupSchemaPresent=true;
+function reapplyGroupMigrations(){
+ if(groupSchemaPresent)return;
+ for(const file of groupMigrationFiles){
+  const r=psql('',{file:new URL('../../supabase/migrations/'+file,import.meta.url).pathname});
+  if(r.status!==0)throw new Error(file+': '+r.stderr);
+ }
+ groupSchemaPresent=true;
+}
 
-test('0181-0189 rollback restores the old functions, drops the group schema, keeps data and restores per-photo delete',()=>{
+test('0181-0192 rollback restores the old functions, drops the group schema, keeps data and restores per-photo delete',async t=>{
+ t.after(()=>{try{reapplyGroupMigrations();}catch(err){console.error(err);process.exitCode=1;}});
  const fixture=`
  do $f$ declare u uuid:=gen_random_uuid(); p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); g jsonb; begin
   insert into auth.users(id) values(u);
@@ -44,8 +55,12 @@ test('0181-0189 rollback restores the old functions, drops the group schema, kee
  assert.ok(userId&&p1&&p2&&p3,'seed ids');
  assert.equal(one(`select count(*) from public.meal_group_posts where user_id='${userId}'`),'3');
 
- const rollback=readFileSync(new URL('../../supabase/rollbacks/0181_0189_meal_groups.down.sql',import.meta.url),'utf8');
+ const rollback=readFileSync(new URL('../../supabase/rollbacks/0181_0192_meal_groups.down.sql',import.meta.url),'utf8');
  const down=psql(rollback);assert.equal(down.status,0,down.stderr);
+ groupSchemaPresent=false;
+
+ assert.equal(one(`select pg_get_function_result(p.oid) like '%group_id%' from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='public_meal_ids' order by p.oid desc limit 1`),'f','rollback restores pre-0191 public_meal_ids');
+ assert.doesNotThrow(()=>one('select count(*) from public.public_meal_ids(null,null,1,null)'));
 
  // Old functions are restored (their 0036/0137/0173/0175/0176 bodies, not the group-aware ones).
  assert.equal(one(`select prosrc like '%owner_remove_post_data(''delete'',p_post_id,p_paths)%' and prosrc not like '%meal_group_posts%' from pg_proc where proname='delete_post'`),'t');
@@ -60,7 +75,7 @@ test('0181-0189 rollback restores the old functions, drops the group schema, kee
  assert.equal(one(`select count(*) from information_schema.tables where table_schema='public' and table_name in('meal_groups','meal_group_posts','meal_group_questions','meal_group_dismissals','meal_group_share_links')`),'0');
  assert.equal(one(`select count(*) from information_schema.columns where table_schema='public' and table_name='profiles' and column_name in('group_suggestions_enabled','group_notify')`),'0');
  assert.equal(one(`select count(*) from pg_trigger where tgname='meal_group_posts_answered'`),'0');
- const gone=['group_meals','join_meal_group','remove_meal_from_group','split_meal_group','meal_group_can_link','meal_group_distance_m','meal_group_distance_metres','suggest_meal_group','dismiss_meal_group_suggestion','day_meal_group_suggestion','answer_meal_group_question','due_meal_group_notifications','mark_meal_group_notification_sent','set_meal_group_settings','meal_group_sitting','meal_group_posts_answered','public_meal_group_links','read_meal_group_notifications','owner_meal_group_links','replace_meal_group_share_link','configure_meal_group_share_link','owner_meal_group_link_cipher','meal_group_share_details','set_meal_visibility','shift_meal_eaten_at'];
+ const gone=['group_meals','join_meal_group','remove_meal_from_group','split_meal_group','meal_group_can_link','meal_group_distance_m','meal_group_distance_metres','suggest_meal_group','dismiss_meal_group_suggestion','day_meal_group_suggestion','answer_meal_group_question','due_meal_group_notifications','mark_meal_group_notification_sent','record_meal_group_push_result','set_meal_group_settings','meal_group_sitting','meal_group_posts_answered','public_meal_group_links','read_meal_group_notifications','ack_meal_group_auto_join','owner_meal_group_links','replace_meal_group_share_link','configure_meal_group_share_link','owner_meal_group_link_cipher','meal_group_share_details','set_meal_visibility','shift_meal_eaten_at','claim_due_meal_group_notification','release_meal_group_notification_claim','read_social_cards_for_posts','profile_meal_group_count_reduction','meal_group_max_members'];
  assert.equal(one(`select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in(${gone.map(name=>`'${name}'`).join(',')})`),'0');
  // Posts, photos and foods are intact.
  assert.equal(one(`select count(*) from public.posts where user_id='${userId}'`),'3');
@@ -79,10 +94,8 @@ test('0181-0189 rollback restores the old functions, drops the group schema, kee
  assert.equal(one(`select count(*) from public.post_media where post_id in('${p1}','${p2}','${p3}')`),'3');
  assert.equal(one(`select count(*) from public.post_items where post_id in('${p1}','${p2}','${p3}')`),'3');
 
- // Re-apply 0181-0189 so the remaining DB tests see the full schema again.
- for(const file of ['0181_meal_groups.sql','0182_meal_group_delete_restore.sql','0183_meal_group_suggestions.sql','0184_public_meal_group_links.sql','0185_meal_group_notification_read.sql','0186_meal_group_map.sql','0187_owner_meal_group_access.sql','0188_meal_group_share_links.sql','0189_meal_group_visibility.sql','0190_meal_group_pplx_rework.sql','0191_public_meal_ids_cards.sql','0192_join_share_pplx_medium.sql']){
-  const r=psql('',{file:new URL('../../supabase/migrations/'+file,import.meta.url).pathname});
-  assert.equal(r.status,0,file+': '+r.stderr);
- }
+ reapplyGroupMigrations();
  assert.equal(one(`select count(*) from information_schema.tables where table_schema='public' and table_name='meal_groups'`),'1');
+ assert.equal(one(`select 'group_suggestions_enabled' = any(public.owner_mcp_table_columns('profiles')) and public.owner_mcp_table_columns('meal_groups') is not null`),'t','re-apply left owner MCP catalog stale');
+ assert.doesNotThrow(()=>one('select count(*) from public.public_meal_ids(null,null,1,null)'),'group-aware public_meal_ids works after re-apply');
 });

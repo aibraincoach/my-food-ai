@@ -32,8 +32,13 @@ function validCardRow(row:unknown):row is CardRow{
   &&memberIds(r.member_ids,r.id).includes(r.id);
 }
 async function readPublicMealCards(db:SupabaseClient,ids:string[]):Promise<SharedCard[]>{
+ const starts:number[]=[];
+ for(let start=0;start<ids.length;start+=12)starts.push(start);
  const cards:SharedCard[]=[];
- for(let start=0;start<ids.length;start+=12)cards.push(...await readPublicMeals(db,ids.slice(start,start+12)));
+ for(let i=0;i<starts.length;i+=4){
+  const parts=await Promise.all(starts.slice(i,i+4).map(start=>readPublicMeals(db,ids.slice(start,start+12))));
+  for(const part of parts)cards.push(...part);
+ }
  return cards;
 }
 /** One SQL card page, then the existing public projection for those member ids. */
@@ -81,6 +86,8 @@ export async function readSharedFirstPage(db:SupabaseClient,locale:string):Promi
  const now=Date.now();
  const cached=sharedFirstPage.get(locale);
  if(cached&&cached.expires>now)return cached.value;
+ // Visitors arriving while the window's read is in flight share that one read;
+ // a rejected read is never stored, so the next visitor reads fresh.
  const running=inflightFirstPage.get(locale);
  if(running)return running;
  const read=refreshFirstPage(db,locale).finally(()=>{inflightFirstPage.delete(locale);});
@@ -105,6 +112,8 @@ async function refreshFirstPage(db:SupabaseClient,locale:string):Promise<PublicF
   console.error('[public-first-page] serving stale page locale='+locale+' age_ms='+age);
   return last.value;
  }
+ // No usable last good page (a fresh server, or one older than the stale limit):
+ // the visitors already waiting share one more read.
  try{
   return keep(await readPublicFeed(db,null));
  }catch(error){

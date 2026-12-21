@@ -6,7 +6,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 export type GroupSuggestionResult =
  | {ok:true; action:'none'}
  | {ok:true; action:'suggest'; anchorPostId:string; postIds:string[]; count:number}
- | {ok:true; action:'join'; groupId:string; postIds:string[]}
+ | {ok:true; action:'join'; groupId:string; postIds:string[]; alreadyJoined?:boolean}
  | {ok:false; reason:'invalid'|'not_found'|'unavailable'};
 
 type RpcError={code?:string;message?:string};
@@ -29,9 +29,15 @@ function parseSuggestion(data:unknown):GroupSuggestionResult{
  if(action==='join'){
   const postIds=ids(row.post_ids);const groupId=typeof row.group_id==='string'&&uuid.test(row.group_id)?row.group_id:null;
   if(!groupId||postIds.length<2)return {ok:false,reason:'unavailable'};
-  return {ok:true,action:'join',groupId,postIds};
+  return {ok:true,action:'join',groupId,postIds,alreadyJoined:row.already_joined===true};
  }
  return {ok:false,reason:'unavailable'};
+}
+
+export async function ackMealGroupAutoJoin(db:SupabaseClient,postId:string):Promise<boolean>{
+ if(!uuid.test(postId))return false;
+ const {data,error}=await db.rpc('ack_meal_group_auto_join',{p_post_id:postId});
+ return !error&&data===true;
 }
 
 /** Worker hook after markReady: photo meals without not-eaten companions, only when grouping is enabled. */
@@ -86,26 +92,7 @@ export async function saveMealGroupSettings(db:SupabaseClient,settings:MealGroup
 
 export interface DueGroupNotification{id:string;userId:string;anchorPostId:string;postIds:string[];lastPhotoAt:string;dueAt:string}
 
-export async function readDueGroupNotifications(db:SupabaseClient):Promise<DueGroupNotification[]>{
- const {data,error}=await db.rpc('due_meal_group_notifications',{p_limit:20});
- if(error)return [];
- if(!Array.isArray(data))return [];
- return (data as Record<string,unknown>[]).flatMap(row=>{
-  const id=typeof row.id==='string'?row.id:null, userId=typeof row.user_id==='string'?row.user_id:null;
-  const anchor=typeof row.anchor_post_id==='string'?row.anchor_post_id:null;
-  const postIds=ids(row.post_ids);
-  if(!id||!userId||!anchor||postIds.length<3||typeof row.last_photo_at!=='string'||typeof row.due_at!=='string')return [];
-  return [{id,userId,anchorPostId:anchor,postIds,lastPhotoAt:row.last_photo_at,dueAt:row.due_at}];
- });
-}
-
-export async function markGroupNotificationSent(db:SupabaseClient,id:string):Promise<boolean>{
- if(!uuid.test(id))return false;
- const {data,error}=await db.rpc('mark_meal_group_notification_sent',{p_id:id});
- return !error&&data===true;
-}
-
-export interface SentGroupNotification{id:string;anchorPostId:string;postIds:string[];count:number;sentAt:string}
+export interface SentGroupNotification{id:string;anchorPostId:string;postIds:string[];count:number;sentAt:string|null;pushOutcome?:'no_push'|'failed'}
 
 /** Grouping questions shown in Notifications: only sent, still unanswered. */
 export async function readSentGroupNotifications(db:SupabaseClient):Promise<SentGroupNotification[]>{
@@ -114,8 +101,10 @@ export async function readSentGroupNotifications(db:SupabaseClient):Promise<Sent
  return (data as Record<string,unknown>[]).flatMap(row=>{
   const id=typeof row.id==='string'?row.id:null,anchor=typeof row.anchor_post_id==='string'?row.anchor_post_id:null;
   const postIds=ids(row.post_ids),count=Number(row.count);
-  if(!id||!anchor||postIds.length<3||!Number.isSafeInteger(count)||count!==postIds.length||typeof row.sent_at!=='string')return [];
-  return [{id,anchorPostId:anchor,postIds,count,sentAt:row.sent_at}];
+  const outcome=row.push_outcome==='no_push'||row.push_outcome==='failed'?row.push_outcome:undefined;
+  const sentAt=typeof row.sent_at==='string'?row.sent_at:null;
+  if(!id||!anchor||postIds.length<3||!Number.isSafeInteger(count)||count!==postIds.length||(!sentAt&&!outcome))return [];
+  return [{id,anchorPostId:anchor,postIds,count,sentAt,pushOutcome:outcome}];
  });
 }
 
@@ -145,9 +134,16 @@ export async function sendDueGroupNotifications(
   if(!notice)return sent;
   try{
    const delivered=await send(notice);
-   if(delivered>0&&await markGroupNotificationSent(db,notice.id))sent++;
-   // Zero delivery or send errors keep send_claimed_at set; the 15-minute claim window backs off retries.
-  }catch{/* claim backoff */}
+   const noPush=delivered<0;
+   const count=Math.max(delivered,0);
+   const{error:recordErr}=await db.rpc('record_meal_group_push_result',{p_id:notice.id,p_delivered:count,p_no_push:noPush,p_error_code:null});
+   if(recordErr)return sent;
+   if(delivered>0)sent++;
+  }catch(err){
+   const code=typeof err==='object'&&err!==null&&'statusCode'in err?Number((err as {statusCode:unknown}).statusCode):null;
+   console.error('meal group push send failed',code??'unknown');
+   await db.rpc('record_meal_group_push_result',{p_id:notice.id,p_delivered:0,p_no_push:false,p_error_code:code});
+  }
  }
  return sent;
 }

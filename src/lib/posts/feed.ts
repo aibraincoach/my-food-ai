@@ -307,7 +307,7 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
 }
 
 // Microsecond-exact instant (Postgres timestamps keep microseconds; Date.parse truncates to ms).
-function eatenMicros(value: string): bigint {
+export function eatenMicros(value: string): bigint {
   const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}:\d{2})$/.exec(value);
   if (!match) return BigInt(Date.parse(value)) * BigInt(1000);
   const base = Date.parse(match[1] + 'Z');

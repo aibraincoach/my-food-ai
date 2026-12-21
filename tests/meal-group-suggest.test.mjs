@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {suggestAfterPhoto,dayGroupSuggestion,dismissGroupSuggestion,answerGroupQuestion,saveMealGroupSettings,readDueGroupNotifications,sendDueGroupNotifications,readSentGroupNotifications} from '../src/lib/meal-groups/suggest.ts';
+import {suggestAfterPhoto,dayGroupSuggestion,dismissGroupSuggestion,answerGroupQuestion,saveMealGroupSettings,sendDueGroupNotifications,readSentGroupNotifications} from '../src/lib/meal-groups/suggest.ts';
 
 const P1='11111111-1111-4111-8111-111111111111',P2='22222222-2222-4222-8222-222222222222',P3='33333333-3333-4333-8333-333333333333',G1='44444444-4444-4444-8444-444444444444';
 function db(result){const calls=[];return{calls,rpc:async(name,args)=>{calls.push({name,args});return typeof result==='function'?result(name,args):result;}};}
@@ -10,7 +10,7 @@ test('suggestAfterPhoto returns structured suggest and join results and refuses 
  assert.deepEqual(await suggestAfterPhoto(suggest,P3,'Asia/Tokyo'),{ok:true,action:'suggest',anchorPostId:P1,postIds:[P1,P2,P3],count:3});
  assert.deepEqual(suggest.calls,[{name:'suggest_meal_group',args:{p_post_id:P3,p_time_zone:'Asia/Tokyo'}}]);
  const join=db({data:{ok:true,action:'join',group_id:G1,post_ids:[P1,P2,P3]},error:null});
- assert.deepEqual(await suggestAfterPhoto(join,P3),{ok:true,action:'join',groupId:G1,postIds:[P1,P2,P3]});
+ assert.deepEqual(await suggestAfterPhoto(join,P3),{ok:true,action:'join',groupId:G1,postIds:[P1,P2,P3],alreadyJoined:false});
  assert.deepEqual(await suggestAfterPhoto(db({data:{ok:true,action:'none'},error:null}),P1),{ok:true,action:'none'});
  // A suggestion needs 3+ photos anchored on its first post; malformed payloads are unavailable.
  assert.deepEqual(await suggestAfterPhoto(db({data:{ok:true,action:'suggest',anchor_post_id:P2,post_ids:[P1,P2,P3],count:3},error:null}),P3),{ok:false,reason:'unavailable'});
@@ -39,28 +39,29 @@ test('day suggestion, dismissal, answer and settings call their owner RPCs',asyn
 test('due sitting notifications are sent once each through the injected sender',async()=>{
  const due={id:P1,user_id:P2,anchor_post_id:P3,post_ids:[P3,P1,P2],last_photo_at:'2026-12-20T10:00:00Z',due_at:'2026-12-20T10:30:00Z'};
  const calls=[];const sent=[];let claims=0;
- const admin={rpc:async(name,args)=>{calls.push({name,args});if(name==='claim_due_meal_group_notification'){claims++;return {data:claims===1?due:null,error:null};}if(name==='mark_meal_group_notification_sent')return {data:true,error:null};return {data:null,error:null};}};
- assert.deepEqual(await readDueGroupNotifications({rpc:async()=>({data:[due],error:null})}),[{id:P1,userId:P2,anchorPostId:P3,postIds:[P3,P1,P2],lastPhotoAt:'2026-12-20T10:00:00Z',dueAt:'2026-12-20T10:30:00Z'}]);
+ const admin={rpc:async(name,args)=>{calls.push({name,args});if(name==='claim_due_meal_group_notification'){claims++;return {data:claims===1?due:null,error:null};}if(name==='record_meal_group_push_result')return {data:true,error:null};return {data:null,error:null};}};
  const count=await sendDueGroupNotifications(admin,async notice=>{sent.push(notice);return 1;});
  assert.equal(count,1);
  assert.equal(sent.length,1);
  assert.equal(sent[0].anchorPostId,P3);
- assert.ok(calls.some(call=>call.name==='mark_meal_group_notification_sent'));
+ assert.ok(calls.some(call=>call.name==='record_meal_group_push_result'));
  // A failed delivery leaves the row claimed for backoff (no release RPC).
  let failClaims=0;
  const failCalls=[];
- const failing={rpc:async(name,args)=>{failCalls.push({name,args});if(name==='claim_due_meal_group_notification'){failClaims++;return {data:failClaims===1?due:null,error:null};}return {data:null,error:null};}};
+ const failing={rpc:async(name,args)=>{failCalls.push({name,args});if(name==='claim_due_meal_group_notification'){failClaims++;return {data:failClaims===1?due:null,error:null};}if(name==='record_meal_group_push_result')return {data:true,error:null};return {data:null,error:null};}};
  assert.equal(await sendDueGroupNotifications(failing,async()=>{throw Error('push down');}),0);
- assert.ok(!failCalls.some(call=>call.name==='release_meal_group_notification_claim'));
+ assert.ok(failCalls.some(call=>call.name==='record_meal_group_push_result'));
  let noopClaims=0;
- const noop={rpc:async(name)=>{if(name==='claim_due_meal_group_notification'){noopClaims++;return {data:noopClaims===1?due:null,error:null};}return {data:null,error:null};}};
+ const noopCalls=[];
+ const noop={rpc:async(name,args)=>{noopCalls.push({name,args});if(name==='claim_due_meal_group_notification'){noopClaims++;return {data:noopClaims===1?due:null,error:null};}if(name==='record_meal_group_push_result')return {data:true,error:null};return {data:null,error:null};}};
  assert.equal(await sendDueGroupNotifications(noop,async()=>0),0);
- assert.equal(noopClaims,2,'zero delivery leaves the row claimed so the same tick cannot reclaim it');
+ assert.equal(noopClaims,2,'failed delivery can claim the next due row after recording');
+ assert.ok(noopCalls.some(c=>c.name==='record_meal_group_push_result'&&c.args?.p_delivered===0));
 });
 
 test('sent group notifications list only valid sent questions for the Notifications page',async()=>{
  const db=db2=>db2; const rows=[{id:P1,anchor_post_id:P3,post_ids:[P3,P1,P2],count:3,sent_at:'2026-12-20T10:30:00Z'},{id:'bad',anchor_post_id:P3,post_ids:[P3,P1],count:2,sent_at:'2026-12-20T10:30:00Z'}];
  const ok={rpc:async name=>{assert.equal(name,'read_meal_group_notifications');return{data:rows,error:null};}};
- assert.deepEqual(await readSentGroupNotifications(ok),[{id:P1,anchorPostId:P3,postIds:[P3,P1,P2],count:3,sentAt:'2026-12-20T10:30:00Z'}]);
+ assert.deepEqual(await readSentGroupNotifications(ok),[{id:P1,anchorPostId:P3,postIds:[P3,P1,P2],count:3,sentAt:'2026-12-20T10:30:00Z',pushOutcome:undefined}]);
  assert.deepEqual(await readSentGroupNotifications({rpc:async()=>({data:null,error:{message:'offline'}})}),[]);
 });

@@ -52,30 +52,27 @@ async function readMemberCards(db:SupabaseClient,postIds:string[]):Promise<Map<s
  return out;
 }
 
-async function readMemberCard(db:SupabaseClient,postId:string):Promise<SharedCard|null>{
- return (await readMemberCards(db,[postId])).get(postId)??null;
-}
-
 export async function groupSocialCards(db:SupabaseClient,cards:SharedCard[]):Promise<SharedCard[]>{
  if(!cards.length)return cards;
  const links=await readLinks(db,cards.map(card=>card.id));
  if(!links.size)return cards;
  const byId=new Map(cards.map(card=>[card.id,card]));
- const readMember=async(id:string):Promise<boolean>=>{
-  if(byId.has(id))return true;
-  const member=await readMemberCard(db,id);
-  if(member)byId.set(id,member);
-  return Boolean(member);
- };
  // For a group whose representative is not in this batch (it may be filtered out,
  // e.g. needs_input), find its earliest readable member; only that member shows the
  // group, so a group spanning batches appears once and is never lost.
  const standIn=new Map<string,string>();
  const uniqueByGroup=new Map<string,GroupLink>();
  for(const link of links.values()) if(!uniqueByGroup.has(link.groupId))uniqueByGroup.set(link.groupId,link);
+ const standInCandidates:string[]=[];
  for(const link of uniqueByGroup.values()){
   if(byId.has(link.postIds[0]))continue;
-  for(const id of link.postIds){if(await readMember(id)){standIn.set(link.groupId,id);break;}}
+  standInCandidates.push(...link.postIds);
+ }
+ for(const [id,member] of await readMemberCards(db,standInCandidates)) byId.set(id,member);
+ for(const link of uniqueByGroup.values()){
+  if(byId.has(link.postIds[0]))continue;
+  const found=link.postIds.find(id=>byId.has(id));
+  if(found)standIn.set(link.groupId,found);
  }
  const shownId=(link:GroupLink)=>byId.has(link.postIds[0])?link.postIds[0]:standIn.get(link.groupId);
  const needed=[...new Set(cards.flatMap(card=>{const link=links.get(card.id);return link&&shownId(link)===card.id?link.postIds:[];}))].filter(id=>!byId.has(id));

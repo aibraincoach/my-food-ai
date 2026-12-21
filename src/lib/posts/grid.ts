@@ -6,6 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireStoredNutrition, sumNutrition, type NutritionRow } from "@/lib/nutrition/totals";
 import type { CardNutritionItem } from "@/components/LiveNutritionCard";
 import {isGroupRepresentative,readMealGroupLinks,type MealGroupLink} from "@/lib/meal-groups/reads";
+import {eatenMicros} from '@/lib/posts/feed';
 
 export interface GridPost {
   shared_by_link?:boolean;
@@ -137,7 +138,7 @@ async function gridPage(db:SupabaseClient,userId:string,limit:number,cursor?:Col
    emittedGroups.add(groupId);
    repRows.push(entry.row);
   }
-  repRows.sort((a,b)=>{const left=Date.parse(b.eaten_at),right=Date.parse(a.eaten_at);return left===right?b.id.localeCompare(a.id):left>right?1:-1;});
+  repRows.sort((a,b)=>{const left=eatenMicros(b.eaten_at),right=eatenMicros(a.eaten_at);return left===right?b.id.localeCompare(a.id):left>right?1:-1;});
  }
  const page=repRows.slice(0,limit);
  const memberIds=[...new Set(page.flatMap(row=>links.get(row.id)?.postIds??[]))].filter(id=>!raw.has(id));
@@ -161,9 +162,22 @@ export async function getProfileGrid(db:SupabaseClient,userId:string,cursor?:Col
 }
 // About shows one row of recent meals; it does not load the client paginator.
 export async function getProfilePreview(db:SupabaseClient,userId:string):Promise<GridPost[]>{
- const{rows,reps,links}=await gridPage(db,userId,3,undefined,false);
- const built=await gridRows(db,userId,rows,links);const byId=new Map(built.map(post=>[post.id,post]));
- return reps.flatMap(row=>{const post=byId.get(row.id);return post?[post]:[]});
+ const out:GridPost[]=[];let cursor:CollectionCursor|undefined;
+ for(let pass=0;pass<30&&out.length<3;pass++){
+  const need=3-out.length;
+  const{rows,reps,links,more,hasMoreReps,nextRaw}=await gridPage(db,userId,need,cursor,false);
+  const built=await gridRows(db,userId,rows,links);const byId=new Map(built.map(post=>[post.id,post]));
+  for(const row of reps){
+   const post=byId.get(row.id);
+   if(post)out.push(post);
+   if(out.length>=3)break;
+  }
+  if(out.length>=3||(!more&&!hasMoreReps))break;
+  const last=reps.at(-1);
+  cursor=hasMoreReps&&last?{at:last.eaten_at,id:last.id}:nextRaw??undefined;
+  if(!cursor)break;
+ }
+ return out.slice(0,3);
 }
 
 // A readiness row contains only posts columns. Re-enrich one owned tile rather
@@ -180,9 +194,12 @@ export async function getProfileGridCount(db:SupabaseClient,userId:string):Promi
  const{count,error}=await db.from('posts').select('id',{count:'exact',head:true}).is('deleted_at',null).eq('user_id',userId);
  if(error||!Number.isSafeInteger(count)||count===null||count<0)throw Error('Profile meal count could not be read.');
  let grouped=0;
- try{
-  const{data,error:reductionError}=await db.rpc('profile_meal_group_count_reduction',{p_user_id:userId});
-  if(!reductionError&&Number.isSafeInteger(data)&&data>=0)grouped=data;
- }catch{grouped=0;}
+ const{data,error:reductionError}=await db.rpc('profile_meal_group_count_reduction',{p_user_id:userId});
+ if(reductionError){
+  console.error('[profile-grid-count] group reduction failed code='+String(reductionError.code??''));
+  throw new Error('Profile meal count could not be read.');
+ }
+ if(!Number.isSafeInteger(data)||data<0)throw new Error('Profile meal count could not be read.');
+ grouped=data;
  return Math.max(0,count-grouped);
 }

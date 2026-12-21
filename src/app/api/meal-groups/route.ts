@@ -1,6 +1,6 @@
 import {createClient} from '@/lib/supabase/server';
 import {groupMeals,joinMealGroup,removeMealFromGroup,splitMealGroup} from '@/lib/meal-groups/index';
-import {answerGroupQuestion,dayGroupSuggestion,dismissGroupSuggestion,suggestAfterPhoto} from '@/lib/meal-groups/suggest';
+import {ackMealGroupAutoJoin,answerGroupQuestion,dayGroupSuggestion,dismissGroupSuggestion,suggestAfterPhoto} from '@/lib/meal-groups/suggest';
 import {validZone} from '@/lib/posts/days';
 import {isUuid} from '@/lib/posts/items';
 import {authRedirectOrigin} from '@/lib/auth/redirect-origin';
@@ -64,6 +64,10 @@ export async function POST(request:Request){
   case 'answer':{
    if(typeof body.anchorPostId!=='string'||!isUuid(body.anchorPostId))return fail(400,'invalid');
    return (await answerGroupQuestion(db,body.anchorPostId))?Response.json({ok:true},{headers}):Response.json({ok:true,answered:false},{headers});
+  }
+  case 'ackAutoJoin':{
+   if(typeof body.postId!=='string'||!isUuid(body.postId))return fail(400,'invalid');
+   return (await ackMealGroupAutoJoin(db,body.postId))?Response.json({ok:true},{headers}):fail(503);
   }
   default:return fail(400,'invalid');
  }

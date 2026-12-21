@@ -241,6 +241,23 @@ test('an updated worker completes activation without waiting on a navigation fet
  assert.deepEqual(navigated,[]);
  assert.deepEqual(JSON.parse(JSON.stringify(messages)),windows.slice(0,2).map(({url})=>({url,message:{type:'app-update-ready',build:'test-build'}})));
 });
+test('push handlers call showNotification for grouping questions and meal-ready payloads',async()=>{
+ const notifications=[];const handlers=new Map();
+ const self={location:{origin:'https://app.example'},addEventListener:(name,fn)=>handlers.set(name,fn),registration:{async showNotification(title,options){notifications.push({title,options});}}};
+ vm.runInNewContext(source,{self,URL,caches:{async open(){return{match:async()=>null,put:async()=>{},keys:async()=>[],delete:async()=>false};},async keys(){return[];},async delete(){return false;}},fetch:async()=>new Response('',{status:404}),Request,Response,Headers,Promise,clients:{matchAll:async()=>[]},importScripts(){}});
+ const postId=FIRST,anchor=SECOND;
+ for(const payload of [
+  {kind:'meal-group-question',anchorPostId:anchor,title:'Make them one meal?',body:''},
+  {postId,title:'Your meal is ready',body:'Done'},
+ ]){
+  notifications.length=0;let pending;
+  handlers.get('push')({data:{json:()=>payload},waitUntil(value){pending=value;}});
+  await pending;
+  assert.equal(notifications.length,1,payload.kind??'meal');
+  assert.equal(typeof notifications[0].title,'string');
+ }
+});
+
 test('a first install never reloads windows even if its worker restarts before activate',async()=>{
  const stores=new Map(),navigated=[];
  const installer=worker({stores});await installer.event('install');
