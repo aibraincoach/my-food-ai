@@ -30,6 +30,7 @@ test('the admin nav shows the reports badge only when the unopened count is abov
  const page=readFileSync(new URL('../src/app/admin/reports/page.tsx',import.meta.url),'utf8');
  assert.match(page,/copy\.photoCol/);
  assert.match(page,/adminReportThumbnail\(/);
+ assert.doesNotMatch(page,/\/api\/media\/feed\//,'Reports list must not use the session-owner feed photo route');
  assert.match(page,/Reports could not be read/);
  assert.match(page,/report\.meal_deleted\?copy\.mealRemoved:copy\.openMeal/);
  assert.match(page,/href=\{`\/admin\/reports\/\$\{report\.id\}/);

@@ -28,7 +28,7 @@ async function ReportsContent({searchParams}:{searchParams:Promise<{before?:stri
    <p>{copy.allReportsNote}</p>
    {result.reports.length===0?<p>{copy.empty}</p>:<div className="overflow-x-auto"><table className="w-full text-left"><thead><tr>{[copy.photoCol,copy.reportedBy,copy.whatIsWrong,copy.mealCol,copy.noteCol,copy.whenCol,''].map((label,index)=><th key={label||index} scope="col" className="border-b border-hairline py-4 pr-4 font-normal text-muted">{label}</th>)}</tr></thead><tbody>
     {result.reports.map(report=><tr key={report.id} className="border-b border-hairline align-top">
-     <td className="py-4 pr-4">{report.meal_photo_id&&report.meal_owner_id&&!report.meal_deleted?<img src={adminReportThumbnail(report.meal_owner_id,report.post_id,report.meal_photo_id)} alt="" width={44} height={44} className="size-11 rounded-[8px] object-cover"/>:<span className="text-muted">—</span>}</td>
+     <td className="py-4 pr-4">{report.meal_photo_id&&report.meal_owner_id&&!report.meal_deleted?<img src={adminReportThumbnail(report.post_id,report.meal_photo_id)} alt="" width={44} height={44} className="size-11 rounded-[8px] object-cover"/>:<span className="text-muted">—</span>}</td>
      <td className="py-4 pr-4">{report.handle?'@'+report.handle:report.user_id}</td>
      <td className="py-4 pr-4">{reasonLabel(report.reason)}</td>
      <td className="py-4 pr-4">{report.meal_deleted?copy.mealRemoved:(report.meal_caption.trim()||'—')}</td>

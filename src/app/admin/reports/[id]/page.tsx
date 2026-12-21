@@ -27,7 +27,7 @@ async function ReportContent({params,searchParams}:{params:Promise<{id:string}>;
   const nutrition=reportedNutrition(report.snapshot,report.target_item_id);
   const foodLabel=nutrition.foodLabel==='whole_meal'?copy.wholeMealReport:nutrition.foodLabel;
   const macroLine=reportedMacroLine(nutrition);
-  const thumb=report.meal_photo_id&&report.meal_owner_id&&!report.meal_deleted?adminReportThumbnail(report.meal_owner_id,report.post_id,report.meal_photo_id):null;
+  const thumb=report.meal_photo_id&&report.meal_owner_id&&!report.meal_deleted?adminReportThumbnail(report.post_id,report.meal_photo_id):null;
   return <ConsoleFrame actor={user.email??user.id} section="reports">
    {!report.opened_at && <OpenReport reportId={id}/>}
    <Link prefetch={false} href={backHref} className="inline-flex min-h-tap items-center underline">‹ {copy.backToReports}</Link>
