@@ -1,6 +1,6 @@
 # EXPLAIN ANALYZE: `public_meal_ids` with `full_groups` (0191)
 
-Captured on a disposable local stack (`scripts/test-stack.mjs`, migrations through **0193** on branch `feat/1810-part2-grouping-20261220`, head `25fa2e68` / prior `b58f7115` keyset fix; `public_meal_ids` unchanged in 0193) after seeding **10,002** ready `everyone` posts and **2,000** two-photo meal groups. Photo screening rows were cleared (`verdict = none`, `source_sha256` set) so anonymous eligibility matches production public-feed rules. `public_meal_ids` applies keyset `(p_before_eaten, p_before_id)` only at card selection (`real_page` / `more`), not in the `eligible` CTE (PPLX/AGY paging fix).
+Captured on a disposable local stack (`scripts/test-stack.mjs`, migrations through **0193** on branch `feat/1810-part2-grouping-20261220`, head `25fa2e68` / prior `b58f7115` keyset fix; `public_meal_ids` unchanged in 0193). **Delivery head `e0a8fa9b`:** re-run the seed + `EXPLAIN` block below before merge (0193 owner MCP feed only; `public_meal_ids` body unchanged). Prior numbers: **10,002** ready `everyone` posts and **2,000** two-photo meal groups. Photo screening rows were cleared (`verdict = none`, `source_sha256` set) so anonymous eligibility matches production public-feed rules. `public_meal_ids` applies keyset `(p_before_eaten, p_before_id)` only at card selection (`real_page` / `more`), not in the `eligible` CTE (PPLX/AGY paging fix).
 
 ```bash
 # SUPABASE_DB_URL from TEST_ENV_FILE after test-stack up; seed + explain in one transaction (rolled back after capture).
