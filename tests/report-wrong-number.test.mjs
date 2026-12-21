@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildReportRequest,clampReportNote,initialReportChoice,reportOutcome} from '../src/lib/reports/submit.ts';
 
-test('the sheet opens with Whole meal and Something else chosen so Send works in two taps',()=>{
+test('meal → link → Send works in two taps: ?report=1 opens with Whole meal and Something else already chosen',()=>{
  assert.deepEqual(initialReportChoice(),{food:'whole',reason:'other',note:''});
  const req=buildReportRequest('11111111-1111-4111-8111-111111111111',{modelCommentId:'22222222-2222-4222-8222-222222222222',fingerprint:'a'.repeat(32)},initialReportChoice());
  assert.equal(req.kind,'numbers');assert.equal(req.targetItemId,null);assert.equal(req.reason,'other');assert.equal(req.note,'');
@@ -21,11 +21,17 @@ test('send outcomes map to sent, stale (meal changed), gone (meal removed) and f
  assert.equal(retry.requestId,first.requestId);assert.equal(retry.note,'Keep this note');
 });
 
-test('the report entry is only rendered on the owner\'s ready meal, and opens from ?report=1',()=>{
+test('?report=1 is cleared after initialized when the sheet cannot open (non-ready meal, other owner, or read-only)',()=>{
  const overlay=readFileSync(new URL('../src/components/OutlineOverlay.tsx',import.meta.url),'utf8');
  assert.match(overlay,/const canReport=Boolean\(owner\)&&status==='ready'&&!readOnly;/);
+ assert.match(overlay,/if\(!initialized\|\|canReport\|\|typeof window==='undefined'\)return;/);
+ assert.match(overlay,/url\.searchParams\.delete\('report'\)/);
+ assert.match(overlay,/window\.history\.replaceState\(null,'',url\.pathname\+url\.search\+url\.hash\)/);
+});
+
+test('the report entry is only rendered on the owner\'s ready meal, and opens from ?report=1',()=>{
+ const overlay=readFileSync(new URL('../src/components/OutlineOverlay.tsx',import.meta.url),'utf8');
  assert.match(overlay,/\{canReport&&initialized&&<div[^>]*><ReportWrongNumber postId=\{postId\}\/><\/div>\}/);
- assert.match(overlay,/if\(!initialized\|\|canReport/,'?report=1 is cleared when the sheet cannot open');
  const sheet=readFileSync(new URL('../src/components/ReportWrongNumber.tsx',import.meta.url),'utf8');
  assert.match(sheet,/new URLSearchParams\(window\.location\.search\)\.get\('report'\) === '1'/);
  assert.match(sheet,/reportOutcome\(response\.status\)/);
@@ -58,4 +64,15 @@ test('a failed initial load shows a retry instead of a dead Send button, and ?re
 test('the report POST route answers 201 including on an idempotent replay',()=>{
  const route=readFileSync(new URL('../src/app/api/posts/[id]/reports/route.ts',import.meta.url),'utf8');
  assert.match(route,/return NextResponse\.json\(\{id:data\},\{status:201/);
+});
+
+test('notification → link → Send works in two taps: activity and push both land on ?report=1 with the same two-tap defaults',()=>{
+ const activity=readFileSync(new URL('../src/components/social/MealActivity.tsx',import.meta.url),'utf8');
+ assert.match(activity,/href=\{'\/posts\/'\+row\.post_id\+'\?report=1'\}/);
+ const sw=readFileSync(new URL('../public/sw.js',import.meta.url),'utf8');
+ assert.match(sw,/event\.action === "report" \? "\?report=1" : ""/);
+ assert.deepEqual(initialReportChoice(),{food:'whole',reason:'other',note:''});
+ const req=buildReportRequest('r',{modelCommentId:'m',fingerprint:'f'.repeat(32)},initialReportChoice());
+ assert.equal(req.targetItemId,null);
+ assert.equal(req.reason,'other');
 });
