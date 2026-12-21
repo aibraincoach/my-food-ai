@@ -191,6 +191,7 @@ export function DayMealGroupQuestion({day, zone}: {day: string; zone: string}) {
   const router = useRouter();
   const [question, setQuestion] = useState<MealGroupSuggestion | null>(null);
   const [madeGroup, setMadeGroup] = useState<{groupId: string; postIds: string[]; count: number; key: number} | null>(null);
+  const [keptLine, setKeptLine] = useState<number | null>(null);
   useEffect(() => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
     let live = true;
@@ -221,7 +222,10 @@ export function DayMealGroupQuestion({day, zone}: {day: string; zone: string}) {
     router.refresh();
   };
   return <>
-    <MealGroupQuestionSheet variant="day" key={question?.anchorPostId ?? 'none'} suggestion={question} onClose={() => setQuestion(null)} onDone={grouped}/>
+    <MealGroupQuestionSheet variant="day" key={question?.anchorPostId ?? 'none'} suggestion={question} onClose={() => setQuestion(null)} onDone={grouped}
+      onKeptSeparate={() => { setKeptLine(Date.now()); setTimeout(() => setKeptLine(null), 4500); }}
+    />
+    {keptLine !== null && <p role="status" className="fixed inset-x-screen-x bottom-[calc(168px+env(safe-area-inset-bottom))] z-[75] rounded-[12px] bg-text px-4 py-3 text-comment text-surface">{t('keptSeparateLine')}</p>}
     {madeGroup && <UndoToast key={madeGroup.key} text={t('madeOneMealToast', {count: madeGroup.count})} ms={8000} placement="social" onUndo={async () => {
       await postAction({action: 'split', groupId: madeGroup.groupId, timeZone: zone});
       setMadeGroup(null);

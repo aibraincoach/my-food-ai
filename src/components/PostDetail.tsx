@@ -34,10 +34,12 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
  const detail=await getPostDetailCore(supabase,id,zone,userId);if(!detail){if((await headers()).get('rsc')==='1')redirect('/');notFound();}const card=detail.card;
  const owner=detail.post.user_id===userId;
  const secondary=getPostDetailSecondary(supabase,detail,zone,undefined,userId);
- const [comments,replyViewer,locationRow]=await Promise.all([
+ const ready=detail.post.status==='ready';
+ const [comments,replyViewer,locationRow,replyMediaIds]=await Promise.all([
   owner?readPostComments(supabase,id).catch(()=>null):null,
-  detail.post.status==='ready'?user??supabase.auth.getUser().then(result=>result.data.user):null,
+  ready?user??supabase.auth.getUser().then(result=>result.data.user):null,
   owner?supabase.from('post_locations').select('post_id').eq('post_id',id).maybeSingle():Promise.resolve(null),
+  ready?supabase.rpc('read_meal_reply_media_ids',{p_post_id:id}).then(result=>Array.isArray(result.data)?result.data.filter((value):value is string=>typeof value==='string'):[]).catch(()=>[] as string[]):Promise.resolve([] as string[]),
  ]);
  const hasLocation=Boolean(locationRow&&!locationRow.error&&locationRow.data);
  const group=detail.group?{groupId:detail.group.groupId,postIds:detail.group.postIds}:undefined;
@@ -48,6 +50,10 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
  const showServings=detail.post.analysis_initialized_at!=null&&detail.post.status!=='failed';
  const header=<PostDetailHeader owner={detail.post.user_id===userId} post={card??undefined} readOnly={true} status={detail.post.status} postId={id} caption={caption} eatenAt={eatenAt} gtin={row?.gtin} saved={Boolean(row?.saved_meal_id)} servings={Number(detail.post.servings)} showServings={showServings} group={group}/>;
  const photoOrder=detail.slides.filter(slide=>slide.kind==='photo'&&slide.id).map(slide=>slide.id!);
+ const commentedPhotoIds=[...new Set([
+  ...(comments??[]).map(row=>(row as {media_id?:string|null}).media_id).filter((value):value is string=>typeof value==='string'),
+  ...replyMediaIds,
+ ])];
  const thread=<Thread initialComments={comments??[]} commentsError={comments===null} status={detail.post.status} initialized={detail.post.analysis_initialized_at!=null} failReason={detail.post.fail_reason??null} fingerprint={card?.analysisFingerprint??null} photoOrder={photoOrder} mealOwner={owner} desktopActions={desktopModal&&owner?<PostActions detail status={detail.post.status} postId={id} modelCommentId={card?.modelCommentId??null} fingerprint={card?.analysisFingerprint??null} drink={true} saved={Boolean(row?.saved_meal_id)}/>:undefined} sourcePostId={detail.post.source_post_id} key={`thread:${id}`} postId={id} readOnly={!owner}/>;
  const signedIn=replyViewer?.id===userId&&!replyViewer.is_anonymous;
  const engagement=owner&&signedIn&&card?.like_count!==undefined&&card.comment_count!==undefined
@@ -62,12 +68,12 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
   {owner&&detail.post.status==='ready'&&<MealMapControl key={`map:${id}`} postId={id} showOnMap={Boolean((detail.post as {show_on_map?:boolean}).show_on_map)} hasLocation={hasLocation} visibility={detail.post.visibility} status={detail.post.status}/>}
   {card?.shared_by_link&&<SharedLinkNotice/>}
   <DetailSecondaryStatus/>
-  <OutlineOverlay owner={owner} engagement={engagement} desktopModal={desktopModal} desktopHeader={header} desktopThread={owner?thread:undefined} slides={detail.slides} commentedPhotoIds={(comments??[]).map(row=>(row as {media_id?:string|null}).media_id).filter((value):value is string=>typeof value==='string')} key={`overlay:${id}`} initialized={detail.post.analysis_initialized_at!=null} readOnly={true} postId={id} caption={caption} eatenAt={eatenAt} status={detail.post.status} photo={detail.photo} items={detail.items} cardData={detail.cardData} initialDrink={null} modelCommentId={card?.modelCommentId??null} fingerprint={card?.analysisFingerprint??null} saved={Boolean(row?.saved_meal_id)}>
+  <OutlineOverlay owner={owner} engagement={engagement} desktopModal={desktopModal} desktopHeader={header} desktopThread={owner?thread:undefined} slides={detail.slides} commentedPhotoIds={commentedPhotoIds} key={`overlay:${id}`} initialized={detail.post.analysis_initialized_at!=null} readOnly={true} postId={id} caption={caption} eatenAt={eatenAt} status={detail.post.status} photo={detail.photo} items={detail.items} cardData={detail.cardData} initialDrink={null} modelCommentId={card?.modelCommentId??null} fingerprint={card?.analysisFingerprint??null} saved={Boolean(row?.saved_meal_id)}>
    <DetailAttribution identification={detail.identification}/>
   </OutlineOverlay>
   {owner&&signedIn&&detail.post.status==='ready'&&<MealStatistics postId={id} privateMeal={detail.post.visibility==='only_me'}/>}
   {owner&&!desktopModal&&thread}
-  {signedIn&&<MealReplies postId={id} signedIn/>}
+  {signedIn&&<MealReplies postId={id} signedIn photoOrder={photoOrder}/>}
  </div><Suspense fallback={null}><SecondaryStream token={token} value={secondary}/></Suspense></DetailSecondaryProvider></DetailRefreshOwner>;
 }
 

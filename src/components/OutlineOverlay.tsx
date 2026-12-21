@@ -96,7 +96,9 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
   const remainingSlides=slides.filter(entry=>!entry.id||!removedPhotos.includes(entry.id));
   const visibleSlides=desktopModal?remainingSlides:remainingSlides.filter(entry=>entry.kind==='photo');
   const photoOnly=visibleSlides.filter(entry=>entry.kind==='photo');
-  const commented=new Set(commentedPhotoIds);
+  const [extraCommented,setExtraCommented]=useState<string[]>([]);
+  const commented=new Set([...commentedPhotoIds,...extraCommented]);
+  useEffect(()=>{const on=(event:Event)=>{const detail=(event as CustomEvent<{postId:string;mediaId:string}>).detail;if(detail.postId!==postId||!detail.mediaId)return;setExtraCommented(old=>old.includes(detail.mediaId)?old:[...old,detail.mediaId]);};window.addEventListener('meal-comment-media',on);return()=>window.removeEventListener('meal-comment-media',on);},[postId]);
   useEffect(()=>{const removed=(event:Event)=>{const detail=(event as CustomEvent<{id:string;mediaId:string}>).detail;if(detail.id===postId)setRemovedPhotos(old=>[...old,detail.mediaId]);};window.addEventListener('media-removed',removed);return()=>window.removeEventListener('media-removed',removed);},[postId]);
   const canReport=Boolean(owner)&&status==='ready'&&!readOnly;
   useEffect(()=>{

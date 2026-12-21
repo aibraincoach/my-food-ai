@@ -56,7 +56,7 @@ export const OWNER_TABLES:readonly OwnerTable[]=[
  {table:'share_follow_opt_outs',columns:['follower_id','followee_id'],orderBy:['follower_id','followee_id']},
  {table:'r2_primary_staging_retry',columns:['path','created_at','attempts','last_error','last_attempt_at'],orderBy:['path']},
  {table:'post_likes',columns:['post_id','user_id','created_at'],orderBy:['post_id','user_id']},
- {table:'post_replies',columns:['id','post_id','user_id','body','created_at'],orderBy:['id']},
+ {table:'post_replies',columns:['id','post_id','user_id','body','media_id','created_at'],orderBy:['id']},
  {table:'meal_daily_statistics',columns:['post_id','day','views','link_opens'],orderBy:['post_id','day']},
  {table:'handle_history',columns:['old_handle','user_id','changed_at'],orderBy:['old_handle']},
 ];

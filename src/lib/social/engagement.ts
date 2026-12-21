@@ -22,10 +22,13 @@ export function parseReplyCursor(value: string): {id: string; created_at: string
   return {id, created_at: eaten_at};
 }
 
-export function parseReplyBody(input: unknown): string | null {
+export function parseReplyBody(input: unknown): {body: string; mediaId: string | null} | null {
   if (!input || typeof input !== 'object' || !('body' in input) || typeof input.body !== 'string') return null;
   const body = input.body.trim();
-  return body && !body.includes('\0') && Array.from(body).length <= 1000 ? body : null;
+  if (!body || body.includes('\0') || Array.from(body).length > 1000) return null;
+  const raw = 'mediaId' in input ? input.mediaId : null;
+  const mediaId = typeof raw === 'string' && /^[0-9a-f-]{36}$/i.test(raw) ? raw : null;
+  return {body, mediaId};
 }
 
 export async function readMealEngagement(db: SupabaseClient, ids: readonly string[]): Promise<Map<string, MealEngagement>> {
