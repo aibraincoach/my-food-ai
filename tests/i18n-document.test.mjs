@@ -45,6 +45,7 @@ test('translated front screens serve the resolved document language',async()=>{
   '@/components/ServiceWorkerRegistration':{default:'ServiceWorkerRegistration'},
   '@/components/PostOpenTransition':{default:'PostOpenTransition'},
   '@/components/FeedCacheMutations':{default:'FeedCacheMutations'},
+  '@/components/SignedInAppPresenceBeacon':{default:'SignedInAppPresenceBeacon'},
   '@/components/DeletePostSheet':{default:'DeletePostSheet'},'./globals.css':{},
  },'\nexport {LocaleDocument};');
  const document=await root.LocaleDocument({children:'English front screens'});
