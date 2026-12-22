@@ -11,7 +11,7 @@ export const OWNER_TABLES:readonly OwnerTable[]=[
  {table:'post_media',columns:['id','post_id','storage_path','position','width','height','kind','phash','not_eaten','mirror_revision'],orderBy:['id']},
  {table:'post_items',columns:['id','post_id','name','portion_text','portion_grams','confidence','source','created_at','superseded_at','supersedes','not_eaten_grams','count_text','not_eaten_count_text','gtin','not_eaten_calories'],orderBy:['id']},
  {table:'item_nutrition',columns:['post_item_id','calories','protein_g','carbs_g','fat_g','fibre_g','sugar_g','sodium_mg','micronutrients','source_ref','food_category','record_description','record_data_type','resolution','name_ja'],orderBy:['post_item_id']},
- {table:'post_comments',columns:['id','post_id','author','body','created_at','reverted_at','message'],orderBy:['id']},
+ {table:'post_comments',columns:['id','post_id','author','body','created_at','reverted_at','message','media_id'],orderBy:['id']},
  {table:'post_feedback',columns:['post_id','user_id','verdict','created_at','model_comment_id','item_fingerprint'],orderBy:['post_id','user_id']},
  {table:'jobs',columns:['id','post_id','kind','priority','status','attempts','created_at','started_at','finished_at','error','run_after','payload'],orderBy:['id']},
  {table:'fdc_cache',columns:['query','response','fetched_at'],orderBy:['query']},
@@ -69,7 +69,7 @@ export const REFUSED_TABLES:readonly string[]=[
 // of OWNER_TABLES (never selectable) and out of secret handling (not secrets).
 // meal_reports.opened_* — PLAN-1468 admin-console opened tracking (#0194); not
 // exposed on owner MCP readers (owners use admin RPCs / UI, not raw SQL tools).
-export const REFUSED_COLUMNS:readonly string[]=['post_items.box','post_items.mask_path','meal_group_posts.auto_join_pending','meal_group_questions.send_claimed_at','meal_group_questions.push_attempts','meal_group_questions.push_outcome','meal_reports.opened_at','meal_reports.opened_by'];
+export const REFUSED_COLUMNS:readonly string[]=['post_items.box','post_items.mask_path','meal_group_posts.auto_join_pending','meal_group_questions.send_claimed_at','meal_group_questions.push_attempts','meal_group_questions.push_outcome','meal_reports.opened_at','meal_reports.opened_by','profiles.app_open_at'];
 const byTable=new Map(OWNER_TABLES.map(entry=>[entry.table,entry]));
 export function resolveReadTable(table:unknown,columns:unknown,filters:unknown):{table:string;columns:string[];filters:Record<string,string|number|boolean|null>}{
  if(typeof table!=='string')throw new AgentError('ownerMcpTableRefused',403);

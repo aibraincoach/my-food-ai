@@ -51,7 +51,15 @@ begin
 end $$;
 revoke all on function public.append_post_comment(uuid,uuid,text,uuid) from public,anon;
 grant execute on function public.append_post_comment(uuid,uuid,text,uuid) to service_role;
-drop function if exists public.append_post_comment(uuid,uuid,text);
+
+-- Rolling-deploy compat: tests and older callers use the 3-arg form.
+create or replace function public.append_post_comment(p_post_id uuid,p_user_id uuid,p_text text)
+returns public.post_comments
+language sql security definer set search_path=public,pg_temp as $$
+ select public.append_post_comment(p_post_id,p_user_id,p_text,null::uuid);
+$$;
+revoke all on function public.append_post_comment(uuid,uuid,text) from public,anon;
+grant execute on function public.append_post_comment(uuid,uuid,text) to service_role;
 
 create or replace function public.claim_due_meal_group_notification() returns jsonb
 language plpgsql security definer set search_path=public,pg_temp as $$
@@ -162,7 +170,7 @@ language sql immutable set search_path=public,pg_temp as $$
   when 'post_media' then array['id','post_id','storage_path','position','width','height','kind','phash','not_eaten','mirror_revision']
   when 'post_items' then array['id','post_id','name','portion_text','portion_grams','confidence','source','created_at','superseded_at','supersedes','not_eaten_grams','count_text','not_eaten_count_text','gtin','not_eaten_calories']
   when 'item_nutrition' then array['post_item_id','calories','protein_g','carbs_g','fat_g','fibre_g','sugar_g','sodium_mg','micronutrients','source_ref','food_category','record_description','record_data_type','resolution','name_ja']
-  when 'post_comments' then array['id','post_id','author','body','created_at','reverted_at','message']
+  when 'post_comments' then array['id','post_id','author','body','created_at','reverted_at','message','media_id']
   when 'post_feedback' then array['post_id','user_id','verdict','created_at','model_comment_id','item_fingerprint']
   when 'jobs' then array['id','post_id','kind','priority','status','attempts','created_at','started_at','finished_at','error','run_after','payload']
   when 'fdc_cache' then array['query','response','fetched_at']
