@@ -13,17 +13,25 @@ const navItems: {key: 'people' | 'reports' | 'errors' | 'access' | 'audit'; labe
   {key: 'audit', label: copy.audit, href: '/admin/audit'},
 ];
 
-async function ReportsNavBadge() {
-  const scope = abortSignals.scope([], 8000);
+async function ReportsNavBadge({signal}:{signal?:AbortSignal}) {
   let reportCount = 0;
   let failed = false;
-  try {
-    reportCount = await readUnopenedReportCount(scope.signal);
-  } catch {
-    failed = true;
-  } finally {
-    scope.abort();
-    scope.dispose();
+  if (signal) {
+    try {
+      reportCount = await readUnopenedReportCount(signal);
+    } catch {
+      failed = true;
+    }
+  } else {
+    const scope = abortSignals.scope([], 8000);
+    try {
+      reportCount = await readUnopenedReportCount(scope.signal);
+    } catch {
+      failed = true;
+    } finally {
+      scope.abort();
+      scope.dispose();
+    }
   }
   if (failed) {
     return (
@@ -44,10 +52,12 @@ export function ConsoleFrame({
   children,
   actor,
   section = 'people',
+  signal,
 }: {
   children: ReactNode;
   actor: string;
   section?: 'people' | 'reports' | 'errors' | 'access' | 'audit';
+  signal?: AbortSignal;
 }) {
   return (
     <main
@@ -70,7 +80,7 @@ export function ConsoleFrame({
               <span>{label}</span>
               {key === 'reports' ? (
                 <Suspense fallback={null}>
-                  <ReportsNavBadge />
+                  <ReportsNavBadge signal={signal} />
                 </Suspense>
               ) : null}
             </Link>

@@ -52,14 +52,8 @@ end $$;
 revoke all on function public.append_post_comment(uuid,uuid,text,uuid) from public,anon,authenticated;
 grant execute on function public.append_post_comment(uuid,uuid,text,uuid) to service_role;
 
--- Rolling-deploy compat: tests and older callers use the 3-arg form.
-create or replace function public.append_post_comment(p_post_id uuid,p_user_id uuid,p_text text)
-returns public.post_comments
-language sql security definer set search_path=public,pg_temp as $$
- select public.append_post_comment(p_post_id,p_user_id,p_text,null::uuid);
-$$;
-revoke all on function public.append_post_comment(uuid,uuid,text) from public,anon,authenticated;
-grant execute on function public.append_post_comment(uuid,uuid,text) to service_role;
+-- One overload only: a separate 3-arg signature makes PL/pgSQL and PostgREST ambiguous (PGRST203).
+drop function if exists public.append_post_comment(uuid,uuid,text);
 
 create or replace function public.claim_due_meal_group_notification() returns jsonb
 language plpgsql security definer set search_path=public,pg_temp as $$
