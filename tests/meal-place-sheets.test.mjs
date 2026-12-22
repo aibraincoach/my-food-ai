@@ -253,6 +253,28 @@ test('ChoosePlaceSheet: saved places, Current mark, Where I am now', async () =>
   assert.equal(fetches[0].url, '/api/places');
 });
 
+test('NamePlaceSheet: Save posts save action with trimmed name and coords', async () => {
+  let body;
+  const sheet = mount('src/components/places/NamePlaceSheet.tsx', {
+    open: true,
+    postId,
+    coords: {lat: 35.65, lng: 139.7, accuracy_m: 9},
+    onClose() {},
+    onSaved() {},
+  }, {
+    fetch: async (_url, init) => {
+      body = JSON.parse(init.body);
+      return Response.json({ok: true});
+    },
+  });
+  sheet.render();
+  const input = nodes(sheet.render()).find(node => node.props?.maxLength);
+  input.props.onChange({target: {value: '  Home  '}});
+  const save = nodes(sheet.render()).find(node => node.type === 'Button' && text(node) === en.save);
+  await save.props.onClick();
+  assert.deepEqual(body, {action: 'save', name: 'Home', lat: 35.65, lng: 139.7, accuracy_m: 9});
+});
+
 test('NamePlaceSheet: Home Work Café suggestions, character cap, Not now and Save', () => {
   const sheet = mount('src/components/places/NamePlaceSheet.tsx', {
     open: true,
