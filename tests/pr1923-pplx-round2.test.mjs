@@ -156,8 +156,20 @@ test('AppPresenceBeacon skips guests, pings when signed in, and stops after 401'
   assert.equal(signed.fetchCalls.length, count, '401 clears interval — timer ticks must not add POSTs');
 });
 
-async function postCommentViaComposer(props, commentText) {
-  const bodies = [];
+function commentComposerStaticDeps(messages) {
+  return name => {
+    if (name === 'react/jsx-runtime') return jsx;
+    if (name === 'next-intl') return {useTranslations: () => key => messages.thread?.[key] ?? key};
+    if (name === '@/i18n/display-error') return {DisplayError: class extends Error {}};
+    if (name === '@/i18n/api-error-text') return {useApiFailureText: () => () => 'api error'};
+    if (name === 'next/navigation') return {useSearchParams: () => null};
+    if (name === '@/components/PostHandle') return {usePostHandle: () => 'Owner'};
+    if (name === '@/components/VoiceRecorder') return {default: () => null};
+    throw Error(name);
+  };
+}
+
+async function postCommentViaComposer(props, commentText, {posts = [], posted = []} = {}) {
   const exports = {};
   let hook = 0;
   const cells = [];
@@ -165,8 +177,10 @@ async function postCommentViaComposer(props, commentText) {
   vm.runInNewContext(compile('../src/components/CommentComposer.tsx'), {
     exports,
     fetch: async (_url, init) => {
-      bodies.push(JSON.parse(init.body));
-      return Response.json({comment: {id: 'c1', author: 'user', body: commentText, created_at: '2026-01-01T00:00:00Z'}});
+      const body = JSON.parse(init.body);
+      posts.push(body);
+      const comment = {id: 'c1', author: 'user', body: commentText, media_id: null, created_at: '2026-01-01T00:00:00Z'};
+      return Response.json({comment});
     },
     require(name) {
       if (name === 'react') {
@@ -192,7 +206,12 @@ async function postCommentViaComposer(props, commentText) {
   });
   const render = () => {
     hook = 0;
-    return exports.default({...props, onPosted: () => {}});
+    return exports.default({
+      ...props,
+      onPosted: row => {
+        posted.push(row);
+      },
+    });
   };
   let tree = render();
   flattenNodes(tree).find(n => n.props?.id === 'comment-field').props.onChange({target: {value: commentText}});
@@ -200,18 +219,42 @@ async function postCommentViaComposer(props, commentText) {
   const form = flattenNodes(tree).find(n => typeof n.props?.onSubmit === 'function');
   await form.props.onSubmit({preventDefault() {}});
   await turn();
-  return bodies[0];
+  return {post: posts[0], comment: posted[0]};
 }
 
-test('mobile meal detail Thread: photo tag clears for meal-wide comments (same Thread as desktop)', async () => {
-  // Mobile uses PostDetail → Thread with photoOrder (not a separate composer path).
+test('multi-photo meal owner clears photo tag in Thread and submits meal-wide comment', async () => {
   const messages = JSON.parse(readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'));
   const postId = '11111111-1111-4111-8111-111111111111';
   const photoA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   const photoB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const composerExports = {};
+  let composerHook = 0;
+  const composerCells = [];
+  vm.runInNewContext(compile('../src/components/CommentComposer.tsx'), {
+    exports: composerExports,
+    fetch: async () => Response.json({}),
+    require(name) {
+      if (name === 'react') {
+        return {
+          useState: initial => {
+            const i = composerHook++;
+            if (!(i in composerCells)) composerCells[i] = typeof initial === 'function' ? initial() : initial;
+            return [composerCells[i], v => { composerCells[i] = typeof v === 'function' ? v(composerCells[i]) : v; }];
+          },
+          useEffect: () => {},
+          useRef: v => ({current: v}),
+        };
+      }
+      return commentComposerStaticDeps(messages)(name);
+    },
+  });
+  const CommentComposer = composerExports.default;
   const exports = {};
   let composerProps = null;
+  let composerTree = null;
   const effectRuns = [];
+  const postBodies = [];
+  const postedComments = [];
   let hook = 0;
   const state = [];
   const windowShim = {
@@ -257,11 +300,19 @@ test('mobile meal detail Thread: photo tag clears for meal-wide comments (same T
         return {
           ...jsx,
           jsx: (type, props) => {
-            if (type === 'CommentComposer') composerProps = props;
+            if (type === CommentComposer) {
+              composerProps = props;
+              composerTree = CommentComposer(props);
+              return composerTree;
+            }
             return jsx.jsx(type, props);
           },
           jsxs: (type, props) => {
-            if (type === 'CommentComposer') composerProps = props;
+            if (type === CommentComposer) {
+              composerProps = props;
+              composerTree = CommentComposer(props);
+              return composerTree;
+            }
             return jsx.jsxs(type, props);
           },
         };
@@ -275,7 +326,7 @@ test('mobile meal detail Thread: photo tag clears for meal-wide comments (same T
       if (name === '@/components/DetailSecondary') return {useDetailSecondary: () => null};
       if (name === '@/components/PostHandle') return {usePostHandle: () => 'Owner'};
       if (name === '@/components/useRemovalMenus') return {useRemovalMenus() {}};
-      if (name === '@/components/CommentComposer') return {default: 'CommentComposer'};
+      if (name === '@/components/CommentComposer') return {default: CommentComposer};
       if (name === '@/components/LocalTime') return {LocalTime: () => null};
       if (name.startsWith('@/components/')) return {default: () => null};
       if (name === '@/lib/supabase/client') {
@@ -310,16 +361,21 @@ test('mobile meal detail Thread: photo tag clears for meal-wide comments (same T
   renderThread();
   assert.equal(composerProps.mediaId, photoB);
   assert.equal(composerProps.aboutPhotoLabel, createT(messages, 'thread')('aboutPhoto', {number: '2'}));
-  composerProps.onClearMedia();
+  const threadTree = renderThread();
+  const clearBtn = flattenNodes(threadTree).find(n => n.type === 'button' && n.props?.onClick === composerProps.onClearMedia);
+  assert.ok(clearBtn, 'clear-tag button wires onClearMedia while photo marked');
+  clearBtn.props.onClick();
   renderThread();
   assert.equal(composerProps.mediaId, null);
   assert.equal(composerProps.aboutPhotoLabel, null);
-  const body = await postCommentViaComposer(
+  const {post, comment} = await postCommentViaComposer(
     {postId, mediaId: composerProps.mediaId, aboutPhotoLabel: composerProps.aboutPhotoLabel, onClearMedia: composerProps.onClearMedia},
     'meal-wide comment',
+    {posts: postBodies, posted: postedComments},
   );
-  assert.equal(body.text, 'meal-wide comment');
-  assert.equal(Object.hasOwn(body, 'mediaId'), false, 'cleared tag must omit mediaId from POST JSON');
+  assert.equal(post.text, 'meal-wide comment');
+  assert.equal(Object.hasOwn(post, 'mediaId'), false, 'cleared tag must omit mediaId from POST JSON');
+  assert.equal(comment?.media_id, null, 'submitted comment is meal-wide (media_id null)');
   state.length = 0;
   composerProps = null;
   effectRuns.length = 0;
