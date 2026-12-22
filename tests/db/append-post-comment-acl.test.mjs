@@ -12,8 +12,12 @@ function sql(text) {
   return r.stdout.trim();
 }
 
-test('append_post_comment has no 3-arg overload after 0195', () => {
-  const out = sql(`select to_regprocedure('public.append_post_comment(uuid,uuid,text)') is null;`);
+test('append_post_comment is exactly one 4-arg overload after 0195', () => {
+  const out = sql(`select
+    to_regprocedure('public.append_post_comment(uuid,uuid,text)') is null
+    and to_regprocedure('public.append_post_comment(uuid,uuid,text,uuid)') is not null
+    and (select count(*)::int from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+      where n.nspname='public' and p.proname='append_post_comment')=1;`);
   assert.equal(out, 't', out);
 });
 
