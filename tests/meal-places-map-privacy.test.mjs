@@ -13,12 +13,10 @@ test('public area map never calls owner-only place RPCs', () => {
   assert.match(areas, /readPublicMeals/);
 });
 
-test('map_public_areas SQL stays independent of owner_places (0197 did not change it)', () => {
+test('0197 map_public_areas excludes public meals near the poster saved places', () => {
   const m0197 = read('supabase/migrations/0197_meal_places.sql');
-  assert.doesNotMatch(m0197, /map_public_areas/);
-  const m0173 = read('supabase/migrations/0173_meals_map.sql');
-  assert.match(m0173, /create function public\.map_public_areas/);
-  assert.doesNotMatch(m0173, /owner_places|meal_place/);
+  assert.match(m0197, /create or replace function public\.map_public_areas/);
+  assert.match(m0197, /owner_places op[\s\S]*same_place\(op\.lat, op\.lng, l\.lat, l\.lng\)/);
 });
 
 test('meal report snapshots whitelist items only (no place fields)', () => {

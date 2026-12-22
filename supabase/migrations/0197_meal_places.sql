@@ -192,6 +192,54 @@ begin
  return result;
 end $$;
 
+-- Map 2 (#1592): hide public-map pins for meals posted within same_place of any of the
+-- poster's saved places (PLAN-1592 / 0173 clause at map_public_areas eligible filter).
+create or replace function public.map_public_areas(
+  p_min_lat double precision, p_min_lng double precision,
+  p_max_lat double precision, p_max_lng double precision
+) returns table(area_id text, center_lat double precision, center_lng double precision,
+  meal_count integer, meal_ids uuid[])
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+begin
+ if p_min_lat is null or p_min_lng is null or p_max_lat is null or p_max_lng is null
+  or p_min_lat < -90 or p_max_lat > 90 or p_min_lng < -180 or p_max_lng > 180
+  or p_min_lat >= p_max_lat or p_min_lng >= p_max_lng
+  or p_max_lat - p_min_lat > 20 or p_max_lng - p_min_lng > 20 then
+  raise exception 'Invalid map bounds' using errcode = '22023';
+ end if;
+ return query
+ with eligible as (
+  select p.id, p.user_id, p.eaten_at, l.lat, l.lng,
+    public.map_area_id(l.lat, l.lng) as area_id
+  from public.posts p
+  join public.post_locations l on l.post_id = p.id
+  where p.visibility = 'everyone' and p.status = 'ready' and p.deleted_at is null
+    and p.eaten_at <= now() + interval '5 minutes'
+    and p.show_on_map
+    and public.photo_screen_allows(p.id, null)
+    and l.lat between p_min_lat - 0.01 and p_max_lat + 0.01
+    and l.lng between p_min_lng - 0.01 and p_max_lng + 0.01
+    and not exists (
+      select 1 from public.owner_places op
+      where op.user_id = p.user_id
+        and public.same_place(op.lat, op.lng, l.lat, l.lng))
+ ), grouped as (
+  select e.area_id, count(*)::integer as meal_count,
+    count(distinct e.user_id)::integer as people_count,
+    min(e.lat) as sample_lat, min(e.lng) as sample_lng,
+    array_agg(e.id order by e.eaten_at desc, e.id desc) as ids
+  from eligible e
+  group by e.area_id
+  having count(distinct e.user_id) >= 2
+ )
+ select g.area_id, c.lat, c.lng, g.meal_count, g.ids
+ from grouped g
+ cross join lateral public.map_area_center(g.sample_lat, g.sample_lng) c
+ where c.lat between p_min_lat and p_max_lat and c.lng between p_min_lng and p_max_lng
+ order by g.meal_count desc, g.area_id
+ limit 200;
+end $$;
+
 revoke all on function public.place_distance_m(double precision,double precision,double precision,double precision),
   public.same_place(double precision,double precision,double precision,double precision),
   public.post_location_place() from public, anon;

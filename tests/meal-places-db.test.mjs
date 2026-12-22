@@ -13,6 +13,8 @@ test('places: one same-place rule, matching, counts, move in one step, unlink, r
  do $proof$ declare a uuid;b uuid;c uuid;d uuid;e uuid;theirs uuid;home uuid;work uuid;n int;r record;begin
  if not public.same_place(35.0::double precision,139.0::double precision,35.0009::double precision,139.0::double precision) then raise exception 'rule: 100 m is the same place';end if;
  if public.same_place(35.0::double precision,139.0::double precision,35.0018::double precision,139.0::double precision) then raise exception 'rule: 200 m is not the same place';end if;
+ if not public.same_place(35.0::double precision,139.0::double precision,35.001338::double precision,139.0::double precision) then raise exception 'rule: 149 m is the same place';end if;
+ if public.same_place(35.0::double precision,139.0::double precision,35.001357::double precision,139.0::double precision) then raise exception 'rule: 151 m is not the same place';end if;
  insert into posts(user_id,caption,status)values('${owner}','a','ready')returning id into a;
  insert into posts(user_id,caption,status)values('${owner}','b','ready')returning id into b;
  insert into posts(user_id,caption,status)values('${owner}','c','ready')returning id into c;
@@ -77,4 +79,36 @@ test('places: one same-place rule, matching, counts, move in one step, unlink, r
  if (select name from owner_places where id=home)<>'Home' then raise exception 'other changed my place';end if;
  end $proof$;select 'places-db-pass';rollback;`;
  assert.match(psql(sql),/places-db-pass/);
+});
+
+test('map_public_areas hides a public meal near the poster saved place but keeps other eligible areas',{skip:!local},()=>{
+ const owner=randomUUID(),other=randomUUID(),near=randomUUID(),farOwner=randomUUID(),farOther=randomUUID(),home=randomUUID();
+ const sql=`begin;set local statement_timeout='20s';set local lock_timeout='2s';
+ insert into auth.users(id)values('${owner}'),('${other}');
+ insert into profiles(id,handle)values('${owner}','mp-'||'${owner}'),('${other}','mp-'||'${other}');
+ insert into owner_places(id,user_id,name,lat,lng)values('${home}','${owner}','Home',35.65,139.7);
+ insert into posts(id,user_id,caption,visibility,status,show_on_map,eaten_at)values
+ ('${near}','${owner}','Near saved','everyone','ready',true,now()-interval '3 minutes'),
+ ('${farOwner}','${owner}','Far pair','everyone','ready',true,now()-interval '4 minutes'),
+ ('${farOther}','${other}','Far pair two','everyone','ready',true,now()-interval '2 minutes');
+ insert into post_locations(post_id,lat,lng)values
+ ('${near}',35.6509,139.7),
+ ('${farOwner}',35.70,139.80),
+ ('${farOther}',35.7001,139.8001);
+ insert into post_media(post_id,storage_path,kind)values
+ ('${near}','${owner}/${near}/0.jpg','photo'),
+ ('${farOwner}','${owner}/${farOwner}/0.jpg','photo'),
+ ('${farOther}','${other}/${farOther}/0.jpg','photo');
+ update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64),decided_at=now()
+ where post_id in ('${near}'::uuid,'${farOwner}'::uuid,'${farOther}'::uuid);
+ do $map$ declare n int;begin
+ select count(*)::int into n from public.map_public_areas(35.64,139.69,35.71,139.81) a
+ where '${near}'::uuid=any(a.meal_ids);
+ if n<>0 then raise exception 'near-saved meal must not appear on public map';end if;
+ if not exists(
+  select 1 from public.map_public_areas(35.64,139.69,35.71,139.81) a
+  where a.meal_count=2 and a.meal_ids @> array['${farOwner}'::uuid,'${farOther}'::uuid]
+ ) then raise exception 'unaffected two-person area missing';end if;
+ end $map$;select 'map-privacy-pass';rollback;`;
+ assert.match(psql(sql),/map-privacy-pass/);
 });

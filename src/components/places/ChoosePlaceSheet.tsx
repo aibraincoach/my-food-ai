@@ -1,6 +1,7 @@
 'use client';
 import {useEffect, useState} from 'react';
 import {Sheet} from '@/components/ui/Sheet';
+import {Button} from '@/components/ui/Button';
 import {useTranslations} from 'next-intl';
 import {requestLocation} from '@/lib/location/capture';
 import type {SavedPlace} from '@/lib/places/types';
@@ -9,16 +10,13 @@ import {useLocale} from 'next-intl';
 import type {Locale} from '@/i18n/locales';
 
 export default function ChoosePlaceSheet({
-  open, postId, currentPlaceId, hasMealLocation, onClose, onPick, onWhereIAmNow, onNameAtPoint,
+  open, currentPlaceId, onClose, onPick, onWhereIAmNow,
 }: {
   open: boolean;
-  postId: string;
   currentPlaceId: string | null;
-  hasMealLocation: boolean;
   onClose: () => void;
   onPick: (placeId: string) => void | Promise<void>;
   onWhereIAmNow: (coords: {lat: number; lng: number; accuracy_m: number}) => void;
-  onNameAtPoint: () => void;
 }) {
   const t = useTranslations('place');
   const locale = useLocale() as Locale;
@@ -91,14 +89,8 @@ export default function ChoosePlaceSheet({
             {locating ? t('findingLocation') : t('whereIAmNow')}
           </button>
         </li>
-        {hasMealLocation && (
-          <li>
-            <button type="button" disabled={moving} className="flex min-h-tap w-full py-2 text-left text-body text-accent" onClick={onNameAtPoint}>
-              {t('nameThisPlace')}
-            </button>
-          </li>
-        )}
       </ul>
+      <Button variant="secondary" disabled={moving || locating} onClick={onClose}>{t('cancel')}</Button>
     </Sheet>
   );
 }

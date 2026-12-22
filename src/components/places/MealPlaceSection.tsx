@@ -58,9 +58,7 @@ export default function MealPlaceSection({
       )}
       <ChoosePlaceSheet
         open={chooseOpen}
-        postId={postId}
         currentPlaceId={view.place_id}
-        hasMealLocation={view.has_location}
         onClose={() => setChooseOpen(false)}
         onPick={async placeId => {
           const response = await fetch(`/api/posts/${postId}/place`, {
@@ -74,11 +72,6 @@ export default function MealPlaceSection({
         onWhereIAmNow={coords => {
           setChooseOpen(false);
           setNameCoords(coords);
-          setNameOpen(true);
-        }}
-        onNameAtPoint={() => {
-          setChooseOpen(false);
-          setNameCoords(null);
           setNameOpen(true);
         }}
       />

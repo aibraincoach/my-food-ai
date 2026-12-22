@@ -3,7 +3,7 @@ import {useState} from 'react';
 import {Sheet} from '@/components/ui/Sheet';
 import {Button} from '@/components/ui/Button';
 import {useTranslations} from 'next-intl';
-import {PLACE_NAME_MAX, placeNameLength, placeNameTooLong, trimPlaceName} from '@/lib/places/types';
+import {PLACE_NAME_MAX, placeNameTooLong, trimPlaceName} from '@/lib/places/types';
 
 const SUGGESTIONS = ['Home', 'Work', 'Café'] as const;
 
@@ -53,7 +53,7 @@ export default function NamePlaceSheet({
         <input value={name} onChange={event => setName(event.target.value)} maxLength={PLACE_NAME_MAX + 5}
           className="mt-1 h-tap w-full rounded-field border border-line px-3" aria-describedby="place-name-hint"/>
       </label>
-      <p id="place-name-hint" className="text-meta text-muted">{t('nameHint', {count: placeNameLength(trimPlaceName(name)), max: PLACE_NAME_MAX})}</p>
+      <p id="place-name-hint" className="text-meta text-muted">{t('onlyYouSee')}</p>
       {tooLong && <p role="alert" className="text-meta text-muted">{t('nameTooLong')}</p>}
       {error && <p role="alert" className="text-meta text-muted">{t('saveFailed')}</p>}
       <Button disabled={busy || !trimPlaceName(name) || tooLong} onClick={() => void save()}>{t('save')}</Button>

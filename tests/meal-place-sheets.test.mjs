@@ -149,13 +149,10 @@ test('ChoosePlaceSheet: shows Moving… while pick is in flight', async () => {
   let resolvePick;
   const sheet = mount('src/components/places/ChoosePlaceSheet.tsx', {
     open: true,
-    postId,
     currentPlaceId: null,
-    hasMealLocation: false,
     onClose() {},
     onPick: () => new Promise(resolve => { resolvePick = resolve; }),
     onWhereIAmNow() {},
-    onNameAtPoint() {},
   }, {
     fetch: async () => Response.json({places: [{id: placeId, name: 'Home', meal_count: 1}]}),
   });
@@ -171,13 +168,10 @@ test('ChoosePlaceSheet: shows Moving… while pick is in flight', async () => {
 test('ChoosePlaceSheet: move failure shows could not change', async () => {
   const sheet = mount('src/components/places/ChoosePlaceSheet.tsx', {
     open: true,
-    postId,
     currentPlaceId: null,
-    hasMealLocation: false,
     onClose() {},
     onPick: async () => { throw Error('move failed'); },
     onWhereIAmNow() {},
-    onNameAtPoint() {},
   }, {
     fetch: async () => Response.json({places: [{id: placeId, name: 'Home', meal_count: 1}]}),
   });
@@ -195,16 +189,13 @@ test('ChoosePlaceSheet: Try again clears move error so the person can pick again
   let picks = 0;
   const sheet = mount('src/components/places/ChoosePlaceSheet.tsx', {
     open: true,
-    postId,
     currentPlaceId: null,
-    hasMealLocation: false,
     onClose() {},
     onPick: async () => {
       picks++;
       if (picks === 1) throw Error('move failed');
     },
     onWhereIAmNow() {},
-    onNameAtPoint() {},
   }, {
     fetch: async () => Response.json({places: [{id: placeId, name: 'Home', meal_count: 1}]}),
   });
@@ -222,17 +213,14 @@ test('ChoosePlaceSheet: Try again clears move error so the person can pick again
   assert.equal(picks, 2);
 });
 
-test('ChoosePlaceSheet: saved places, Current mark, Where I am now', async () => {
+test('ChoosePlaceSheet: saved places, Current mark, Where I am now, Cancel', async () => {
   const fetches = [];
   const sheet = mount('src/components/places/ChoosePlaceSheet.tsx', {
     open: true,
-    postId,
     currentPlaceId: placeId,
-    hasMealLocation: true,
     onClose() {},
     onPick() {},
     onWhereIAmNow() {},
-    onNameAtPoint() {},
   }, {
     fetch: async (url, init) => {
       fetches.push({url, init});
@@ -243,13 +231,14 @@ test('ChoosePlaceSheet: saved places, Current mark, Where I am now', async () =>
     },
   });
   sheet.render();
-  let tree = await sheet.flush();
-  let copy = text(tree);
+  const tree = await sheet.flush();
+  const copy = text(tree);
   assert.ok(copy.includes('Home'));
   assert.ok(copy.includes(en.current));
   assert.ok(copy.includes('Work'));
   assert.ok(copy.includes(en.whereIAmNow));
-  assert.ok(copy.includes(en.nameThisPlace));
+  assert.ok(copy.includes(en.cancel));
+  assert.equal(copy.includes(en.nameThisPlace), false);
   assert.equal(fetches[0].url, '/api/places');
 });
 
@@ -275,7 +264,7 @@ test('NamePlaceSheet: Save posts save action with trimmed name and coords', asyn
   assert.deepEqual(body, {action: 'save', name: 'Home', lat: 35.65, lng: 139.7, accuracy_m: 9});
 });
 
-test('NamePlaceSheet: Home Work Café suggestions, character cap, Not now and Save', () => {
+test('NamePlaceSheet: Home Work Café suggestions, only-you-see line, Not now and Save', () => {
   const sheet = mount('src/components/places/NamePlaceSheet.tsx', {
     open: true,
     postId,
@@ -290,7 +279,12 @@ test('NamePlaceSheet: Home Work Café suggestions, character cap, Not now and Sa
   assert.ok(copy.includes(en.suggest_Café));
   assert.ok(copy.includes(en.notNow));
   assert.ok(copy.includes(en.save));
-  assert.ok(copy.includes('/ 40 characters'));
+  assert.ok(copy.includes(en.onlyYouSee));
+  assert.equal(copy.includes('/ 40'), false);
+  assert.equal(copy.includes(en.nameTooLong), false);
+  const input = nodes(tree).find(node => node.props?.maxLength);
+  input.props.onChange({target: {value: 'x'.repeat(placeTypes.PLACE_NAME_MAX + 1)}});
+  assert.ok(text(sheet.render()).includes(en.nameTooLong));
 });
 
 test('RemovePlaceSheet: confirm copy posts unlink on Remove place', async () => {
