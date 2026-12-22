@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
-const sql = readFileSync(new URL('../supabase/migrations/0197_meal_places.sql', import.meta.url), 'utf8');
+const sql = readFileSync(new URL('../supabase/migrations/0196_meal_places.sql', import.meta.url), 'utf8');
 const prior = readFileSync(new URL('../src/lib/pipeline/prior.ts', import.meta.url), 'utf8');
 
 test('place rule radius in SQL same_place equals PRIOR.placeMetres', () => {

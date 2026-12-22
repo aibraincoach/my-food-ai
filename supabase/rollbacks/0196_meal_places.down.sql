@@ -1,4 +1,4 @@
--- #1592 rollback: owner places, post_locations.place_id, and pre-0197 map RPCs.
+-- #1592 rollback: owner places, post_locations.place_id, and pre-0196 map RPCs.
 begin;
 set local lock_timeout = '1s';
 set local statement_timeout = '30s';
@@ -47,7 +47,7 @@ begin
  limit 200;
 end $$;
 
--- Restore map_my_places from 0186_meal_group_map.sql (last version before 0197).
+-- Restore map_my_places from 0186_meal_group_map.sql (last version before 0196).
 create or replace function public.map_my_places() returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare uid uuid := auth.uid(); result jsonb;
