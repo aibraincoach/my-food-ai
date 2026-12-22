@@ -35,7 +35,7 @@ test('actual RO/RW SQL operation matrix keeps full correction DTO and immutable 
  v_comment:=public.agent_correct_meal(f.u,f.rw,f.p,'RW correction');
  if v_comment.id is null or v_comment.body<>'RW correction'or v_comment.author<>'user'or v_comment.post_id<>f.p then raise exception 'Correction DTO changed';end if;
  if to_jsonb(v_comment)is distinct from(select to_jsonb(c)from public.post_comments c where id=v_comment.id)then raise exception 'Composite correction DTO narrowed';end if;
- if(select prorettype from pg_proc where oid='public.agent_correct_meal(uuid,uuid,uuid,text)'::regprocedure)is distinct from(select prorettype from pg_proc where oid='public.append_post_comment(uuid,uuid,text)'::regprocedure)then raise exception 'RPC return shape changed';end if;
+ if(select prorettype from pg_proc where oid='public.agent_correct_meal(uuid,uuid,uuid,text)'::regprocedure)is distinct from(select prorettype from pg_proc where oid='public.append_post_comment(uuid,uuid,text,uuid)'::regprocedure)then raise exception 'RPC return shape changed';end if;
  if(select count(*)from public.agent_activity where token_id=f.rw and action='corrected'and post_id=f.p)<>1 then raise exception 'Correction activity not atomic';end if;
  begin perform public.agent_correct_meal(f.u,f.rw,f.foreign_p,'Foreign meal');raise exception 'Foreign meal allowed';exception when insufficient_privilege then null;end;
  begin perform public.agent_correct_meal(f.foreign_u,f.rw,f.p,'Foreign');raise exception 'Foreign token owner allowed';exception when sqlstate'PT401' then null;end;
