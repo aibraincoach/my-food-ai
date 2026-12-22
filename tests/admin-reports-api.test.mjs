@@ -26,7 +26,9 @@ test('POST /api/admin/reports/[id]/open delegates to the audited mark-opened wri
 
 test('the admin nav shows the reports badge only when the unopened count is above zero, and removed meals stay openable so the badge can clear',()=>{
  const frame=readFileSync(new URL('../src/app/admin/console-presentation.tsx',import.meta.url),'utf8');
- assert.match(frame,/reportCount\s*<=\s*0\)\s*return null/);
+ assert.match(frame,/function ReportsNavBadge/);
+ assert.match(frame,/state\.count\s*<=\s*0\)\s*return null/);
+ assert.match(frame,/reportsNav !== undefined/);
  const page=readFileSync(new URL('../src/app/admin/reports/page.tsx',import.meta.url),'utf8');
  assert.match(page,/copy\.reportsEmpty/);
  assert.match(page,/copy\.reportsLoading/);
