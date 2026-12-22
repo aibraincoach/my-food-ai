@@ -141,7 +141,10 @@ test('saving a default then opening earlier meals survives the server refresh an
  function inspect(n){if(ts.isJsxSelfClosingElement(n)&&n.tagName.getText(parent)==='SocialSettings'){settingsCount++;const key=n.attributes.properties.find(p=>ts.isJsxAttribute(p)&&p.name.text==='key');if(key){assert.equal(key.initializer.expression.getText(parent),'profile.default_visibility');keyed=true;}}ts.forEachChild(n,inspect);}inspect(parent);assert.equal(settingsCount,1,'real Profile renders one SocialSettings');
  const h=load('src/app/api/social/settings/route.ts'),exports={},pending=[],requests=[];let cells=[],index=0,rendering=false,again=false,lastKey,refreshes=0;
  const state=initial=>{const i=index++;if(!(i in cells))cells[i]=typeof initial==='function'?initial():initial;return[cells[i],v=>{cells[i]=typeof v==='function'?v(cells[i]):v;if(rendering)again=true;}];};
- const source=readFileSync(new URL('../src/components/social/SocialSettings.tsx',import.meta.url),'utf8'),compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+ const source=readFileSync(new URL('../src/components/social/SocialSettings.tsx',import.meta.url),'utf8');
+ assert.match(source,/aria-checked=\{groups\.notify\}/);
+ assert.match(source,/disabled=\{notifyDisabled\|\|\(notifyBlocked&&!groups\.notify\)\}/);
+ const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
  vm.runInNewContext(compiled,{exports,fetch:(_url,init)=>{const body=JSON.parse(init.body);requests.push(body);const result=h.api.PATCH(request('/api/social/settings','PATCH',body));pending.push(result);return result;},require(name){if(name==='@/lib/cancellation')return cancellationModule;
   if(name==='react')return{useState:state,useSyncExternalStore:()=>true};if(name==='next/navigation')return{useRouter:()=>({refresh(){refreshes++;}})};
   if(name==='next-intl')return{useTranslations:()=>((key,args={})=>Object.entries(args).reduce((s,[k,v])=>s.replaceAll('{'+k+'}',String(v)),messages[key]))};

@@ -26,6 +26,7 @@ test('grouped PostCard uses PhotoRail for grid + nutrition slides, not stacked s
  const card=readFileSync(new URL('../src/components/PostCard.tsx',import.meta.url),'utf8');
  assert.match(card,/media==='photo'&&groupedCard[\s\S]*PhotoRail/);
  assert.doesNotMatch(card,/<div className="flex flex-col"><GroupedFeedMedia/);
+ assert.match(card,/groupedMetaLine=groupedCard&&groupMeta&&zone/);
 });
 
 test('two-photo grouped grid fills the side column without a dead cell',()=>{

@@ -152,7 +152,7 @@ export default function MealReplies({postId, signedIn, photoOrder = []}: {postId
   }
 
   const aboutPhotoLabel = multiPhoto && composerMediaId
-    ? tt('aboutPhoto', {number: formatNumber(locale, photoIndex + 1, {useGrouping: false})})
+    ? (() => { const n = photoNumber(composerMediaId); return n ? tt('aboutPhoto', {number: formatNumber(locale, n, {useGrouping: false})}) : null; })()
     : null;
 
   if (!signedIn) return null;
@@ -202,7 +202,7 @@ function ReplyRow({reply, postId, photoNumber, locale, onDelete}: {
     <div className="min-w-0 flex-1">
       <p className="flex flex-wrap items-baseline gap-2 text-[13px]">
         <Link href={'/people/' + encodeURIComponent(reply.handle)} className="font-semibold" data-i18n-stored="handle">@{reply.handle}</Link>
-        {photoNumber != null && <button type="button" className="text-accent underline" onClick={() => window.dispatchEvent(new CustomEvent('meal-photo-go', {detail: {postId, index: photoNumber - 1}}))}>{tt('photoMark', {number: formatNumber(locale, photoNumber, {useGrouping: false})})}</button>}
+        {photoNumber != null && <button type="button" className="text-accent underline" onClick={() => window.dispatchEvent(new CustomEvent('meal-photo-go', {detail: {postId, mediaId: reply.media_id}}))}>{tt('photoMark', {number: formatNumber(locale, photoNumber, {useGrouping: false})})}</button>}
         <span className="text-muted"><LocalTime value={reply.created_at}/></span>
       </p>
       <p className={'mt-1 whitespace-pre-wrap break-words text-[14px] ' + (long && !expanded ? 'line-clamp-3' : '')}>{reply.body}</p>

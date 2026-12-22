@@ -12,7 +12,7 @@ create index if not exists post_comments_media_id_idx on public.post_comments(me
 create or replace function public.touch_app_presence()
 returns timestamptz
 language plpgsql security definer set search_path=public,pg_temp as $$
-declare uid uuid := auth.uid(); touched timestamptz;
+declare uid uuid := public.joined_uid(); touched timestamptz;
 begin
  if uid is null then raise exception 'Sign in required' using errcode='42501'; end if;
  touched := clock_timestamp();

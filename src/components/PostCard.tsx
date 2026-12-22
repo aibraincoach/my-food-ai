@@ -112,7 +112,7 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
     kcal:Math.round(sumNutrition(post.items).calories ?? 0),
   }:null;
   const groupedCard=Boolean(groupMeta&&groupMeta.photoCount>=2);
-  const groupedMetaLine=groupMeta&&zone?formatGroupCardMetaLine(groupMeta,locale,zone,(values)=>ts('groupedCardMeta',values),formatClock):null;
+  const groupedMetaLine=groupedCard&&groupMeta&&zone?formatGroupCardMetaLine(groupMeta,locale,zone,(values)=>ts('groupedCardMeta',values),formatClock):null;
   const hasDrink=isSheetDrink(record,drink);
   const media=cardMedia(post,drink,upload);
   const slideCount=groupedCard?(post.status==='ready'?2:1):post.slides?.length??1;
