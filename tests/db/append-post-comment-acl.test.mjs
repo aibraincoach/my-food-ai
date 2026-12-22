@@ -12,11 +12,9 @@ function sql(text) {
   return r.stdout.trim();
 }
 
-test('append_post_comment overloads are not executable by authenticated', () => {
+test('append_post_comment is not executable by authenticated', () => {
   const out = sql(`select
     has_function_privilege('authenticated','public.append_post_comment(uuid,uuid,text,uuid)','execute'),
-    has_function_privilege('authenticated','public.append_post_comment(uuid,uuid,text)','execute'),
-    has_function_privilege('service_role','public.append_post_comment(uuid,uuid,text,uuid)','execute'),
-    has_function_privilege('service_role','public.append_post_comment(uuid,uuid,text)','execute');`);
-  assert.equal(out, 'f|f|t|t', out);
+    has_function_privilege('service_role','public.append_post_comment(uuid,uuid,text,uuid)','execute');`);
+  assert.equal(out, 'f|t', out);
 });

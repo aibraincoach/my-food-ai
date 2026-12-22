@@ -2,6 +2,7 @@ import {APP_NAME} from '@/lib/brand';
 import {abortSignals} from '@/lib/cancellation';
 import {consoleCopy as copy} from '@/lib/admin/console-copy';
 import {readUnopenedReportCount} from '@/lib/admin/console';
+import type {ReportsNavState} from '@/lib/admin/reports-nav';
 import Link from 'next/link';
 import {Suspense, type ReactNode} from 'react';
 
@@ -13,51 +14,46 @@ const navItems: {key: 'people' | 'reports' | 'errors' | 'access' | 'audit'; labe
   {key: 'audit', label: copy.audit, href: '/admin/audit'},
 ];
 
-async function ReportsNavBadge({signal}:{signal?:AbortSignal}) {
-  let reportCount = 0;
-  let failed = false;
-  if (signal) {
-    try {
-      reportCount = await readUnopenedReportCount(signal);
-    } catch {
-      failed = true;
-    }
-  } else {
-    const scope = abortSignals.scope([], 8000);
-    try {
-      reportCount = await readUnopenedReportCount(scope.signal);
-    } catch {
-      failed = true;
-    } finally {
-      scope.abort();
-      scope.dispose();
-    }
-  }
-  if (failed) {
+function ReportsNavBadge({state}:{state:ReportsNavState}) {
+  if (!state.ok) {
     return (
       <span role="alert" className="text-detail text-accent-deep" title={copy.reportsCountFailed}>
         {copy.reportsCountBadgeError}
       </span>
     );
   }
-  if (reportCount <= 0) return null;
+  if (state.count <= 0) return null;
   return (
     <span className="flex size-6 items-center justify-center rounded-circle bg-accent text-[12px] font-semibold text-white">
-      {reportCount}
+      {state.count}
     </span>
   );
+}
+
+async function ReportsNavBadgeAsync() {
+  const scope = abortSignals.scope([], 8000);
+  let state: ReportsNavState;
+  try {
+    state = {ok: true, count: await readUnopenedReportCount(scope.signal)};
+  } catch {
+    state = {ok: false};
+  } finally {
+    scope.abort();
+    scope.dispose();
+  }
+  return <ReportsNavBadge state={state} />;
 }
 
 export function ConsoleFrame({
   children,
   actor,
   section = 'people',
-  signal,
+  reportsNav,
 }: {
   children: ReactNode;
   actor: string;
   section?: 'people' | 'reports' | 'errors' | 'access' | 'audit';
-  signal?: AbortSignal;
+  reportsNav?: ReportsNavState;
 }) {
   return (
     <main
@@ -79,9 +75,13 @@ export function ConsoleFrame({
             >
               <span>{label}</span>
               {key === 'reports' ? (
-                <Suspense fallback={null}>
-                  <ReportsNavBadge signal={signal} />
-                </Suspense>
+                reportsNav !== undefined ? (
+                  <ReportsNavBadge state={reportsNav} />
+                ) : (
+                  <Suspense fallback={null}>
+                    <ReportsNavBadgeAsync />
+                  </Suspense>
+                )
               ) : null}
             </Link>
           ))}

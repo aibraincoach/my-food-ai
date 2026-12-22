@@ -14,7 +14,8 @@ select to_regprocedure('public.mark_post_ready(uuid)') is not null as installed 
 \\else
 ${migration('0007_post_items_supersede.sql')}
 \\endif
-select to_regprocedure('public.append_post_comment(uuid,uuid,text)') is not null as installed \\gset
+select (to_regprocedure('public.append_post_comment(uuid,uuid,text,uuid)') is not null
+  or to_regprocedure('public.append_post_comment(uuid,uuid,text)') is not null) as installed \\gset
 \\if :installed
 \\else
 ${migration('0007b_comment_corrections.sql')}
