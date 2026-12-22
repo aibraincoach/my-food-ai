@@ -97,12 +97,21 @@ test('places: ready-only counts, show_on_map cleared on coord save, grouped map 
  update public.posts set show_on_map=true where id=a;
  work:=public.save_meal_place(a,'Work',35.01,139.0,12);
  if (select show_on_map from public.posts where id=a) then raise exception 'coord save left show_on_map';end if;
- insert into posts(user_id,caption,status)values('${owner}','g1','ready')returning id into c;
- insert into post_locations(post_id,lat,lng)values(c,35.0,139.0);
+ insert into posts(user_id,caption,status)values('${owner}','g2','ready')returning id into c;
+ insert into post_locations(post_id,lat,lng,place_id)values(c,35.01,139.0,work);
  perform public.group_meals(array[a,c],'UTC');
- update public.post_locations set place_id=work where post_id=c;
+ update public.post_locations set place_id=null where post_id=c;
  out:=public.map_my_places();
- if jsonb_typeof(out->'places'->0->'meals')<>'array' then raise exception 'meals not array: %',out;end if;
+ if exists(
+  select 1 from jsonb_array_elements(out->'places') place
+  where place->'meals' is null or jsonb_typeof(place->'meals')<>'array'
+ ) then raise exception 'null or non-array meals: %',out;end if;
+ if not exists(
+  select 1 from jsonb_array_elements(out->'places') place
+  where place->'meals' @> jsonb_build_array(jsonb_build_object('id',a::text))
+ ) then raise exception 'key meal missing from map meals: %',out;end if;
+ if (select count(*) from jsonb_array_elements(out->'places') place where (place->>'count')::int>0)<1 then
+  raise exception 'expected at least one map place: %',out;end if;
  end $proof$;select 'places-pplx-pass';rollback;`;
  assert.match(psql(sql),/places-pplx-pass/);
 });

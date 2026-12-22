@@ -48,24 +48,21 @@ export async function POST(request: Request, {params}: {params: Promise<{id: str
     if (!name || placeNameTooLong(name)) return fail(400);
     const lat = body?.lat;
     const lng = body?.lng;
-    const hasLat = lat !== undefined;
-    const hasLng = lng !== undefined;
-    if (hasLat !== hasLng) return fail(400);
-    const useCoords = hasLat && hasLng;
+    const latProvided = lat !== undefined;
+    const lngProvided = lng !== undefined;
+    if (latProvided !== lngProvided) return fail(400);
+    const useCoords = latProvided && lngProvided;
     if (useCoords) {
-      const latN = Number(lat);
-      const lngN = Number(lng);
-      if (!Number.isFinite(latN) || !Number.isFinite(lngN) || latN < -90 || latN > 90 || lngN < -180 || lngN > 180) return fail(400);
-      if (body?.accuracy_m !== undefined) {
-        const acc = Number(body.accuracy_m);
-        if (!Number.isFinite(acc) || acc < 0) return fail(400);
-      }
+      if (typeof lat !== 'number' || typeof lng !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lng)) return fail(400);
+      if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return fail(400);
+      if (body?.accuracy_m !== undefined
+        && (typeof body.accuracy_m !== 'number' || !Number.isFinite(body.accuracy_m) || body.accuracy_m < 0)) return fail(400);
     }
     const {data, error} = await db.rpc('save_meal_place', {
       p_post: id,
       p_name: name,
-      ...(useCoords ? {p_lat: Number(lat), p_lng: Number(lng)} : {}),
-      ...(useCoords && body?.accuracy_m !== undefined ? {p_accuracy_m: Number(body.accuracy_m)} : {}),
+      ...(useCoords ? {p_lat: lat, p_lng: lng} : {}),
+      ...(useCoords && body?.accuracy_m !== undefined ? {p_accuracy_m: body.accuracy_m} : {}),
     });
     if (error) return fail(error.code === '22023' || error.code === '23514' ? 400 : error.code === 'P0002' ? 404 : 503);
     return Response.json({ok: true, placeId: data}, {headers});
