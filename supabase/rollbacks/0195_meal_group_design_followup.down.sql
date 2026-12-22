@@ -53,7 +53,7 @@ begin
  update public.posts set status='queued',fail_reason=null where id=p_post_id;
  return result;
 end $$;
-revoke all on function public.append_post_comment(uuid,uuid,text) from public,anon;
+revoke all on function public.append_post_comment(uuid,uuid,text) from public,anon,authenticated;
 grant execute on function public.append_post_comment(uuid,uuid,text) to service_role;
 drop function if exists public.append_post_comment(uuid,uuid,text,uuid);
 
