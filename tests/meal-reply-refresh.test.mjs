@@ -45,7 +45,7 @@ function fixture({failWrites=false,failDelete=false,comments=2}={}){
     'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'Fragment'},
     'next/link':{default:'link'},
     'next/navigation':{useRouter:()=>({refresh(){refreshes++;}})},
-    'next-intl':{useTranslations:()=>((key,{count}={})=>key==='commentCount'?'comments:'+count:key)},
+    'next-intl':{useLocale:()=>'en',useTranslations:()=>((key,{count}={})=>key==='commentCount'?'comments:'+count:key)},
     '@/lib/auth/shared-return':{withSharedReturn:path=>path},
     '@/lib/cancellation':{abortSignals:{scope:()=>({dispose(){}}),timeout:()=>undefined}},
     '@/lib/social/comment-count':store,
@@ -56,6 +56,7 @@ function fixture({failWrites=false,failDelete=false,comments=2}={}){
     '@/components/LocalTime':{LocalTime:'time'},
     '@/components/ui/Icon':{Icon:'icon'},
     '@/components/ui/Sheet':{Sheet:'sheet'},
+    '@/i18n/format':{formatNumber:(_locale,value)=>String(value)},
   };
   const require=name=>{assert.ok(name in deps,name);return deps[name];};
   const fetch=async(path,{method='GET'}={})=>{

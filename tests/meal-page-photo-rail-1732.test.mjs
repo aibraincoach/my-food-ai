@@ -82,14 +82,29 @@ function mount(name, props, modules = {}) {
     '@/components/PostHandle': {usePostHandle: () => 'owner'},
     ...modules,
   };
-  const exports = {}, windowListeners = [];
-  vm.runInNewContext(source(name), {exports, Response, AbortController, console, window: {addEventListener(type) { windowListeners.push(type); }, removeEventListener() {}, dispatchEvent() {}}, CustomEvent: class {}, require(moduleName) {
+  const exports = {}, eventTarget = {listeners: {}};
+  const window = {
+    addEventListener(type, listener) { (eventTarget.listeners[type] ??= []).push(listener); },
+    removeEventListener(type, listener) {
+      const list = eventTarget.listeners[type];
+      if (list) eventTarget.listeners[type] = list.filter(entry => entry !== listener);
+    },
+    dispatchEvent(event) {
+      for (const listener of eventTarget.listeners[event.type] ?? []) listener(event);
+      return true;
+    },
+  };
+  vm.runInNewContext(source(name), {exports, Response, AbortController, console, window, CustomEvent: class CustomEvent {constructor(type, init) { this.type = type; this.detail = init?.detail; }}, require(moduleName) {
     if (moduleName in base) return base[moduleName];
     throw Error('Unexpected import ' + moduleName + ' in ' + name);
   }});
   const render = () => { cursor = 0; return exports.default(props); };
   const flush = async () => { for (let n = 0; n < 6; n++) { while (effects.length) effects.shift()(); await turn(); } return render(); };
-  return {render, flush, windowListeners};
+  return {
+    render, flush,
+    dispatch(type, detail) { window.dispatchEvent(new CustomEvent(type, {detail})); },
+    get windowListeners() { return Object.keys(eventTarget.listeners); },
+  };
 }
 
 test('one rail implementation: the feed card and the meal page both use PhotoRail, and neither keeps its own rail or arrows', () => {
@@ -182,11 +197,12 @@ test('meal page: the owner can reach the tile slide, and every slide index is cl
   assert.equal(tree.type, 'div');
   assert.equal(tree.props.className, 'desktop-post-content');
   const directKids = (Array.isArray(tree.props.children) ? tree.props.children : [tree.props.children]).filter(Boolean);
-  assert.equal(directKids[0].type, 'PhotoRail', 'the rail is the first grid child (photo column)');
+  assert.equal(directKids.length, 2, 'desktop grid has exactly photo column and record column');
+  assert.equal(directKids[0].type, 'div', 'multi-photo meals wrap thumb strip and PhotoRail in one column');
+  const photoRailKid = nodes(directKids[0]).find(node => node.type === 'PhotoRail');
+  assert.ok(photoRailKid, 'desktop layout keeps PhotoRail inside the photo column');
   const record = directKids.find(node => node.props?.className === 'desktop-post-record');
   assert.ok(record, 'the record is a direct grid child (right column)');
-  assert.equal(directKids.filter(node => node.type === 'PhotoRail').length, 1);
-  assert.equal(directKids.findIndex(node => node === record), 1, 'the record is the second grid child');
 });
 
 test('text-only owner meal: slide 0 (the card) and the tile both count, so dots and arrows work', async () => {
@@ -212,6 +228,14 @@ test('text-only owner meal: slide 0 (the card) and the tile both count, so dots 
   photoRail = nodes(tree).find(node => node.type === 'PhotoRail');
   assert.equal(photoRail.props.count, 1, 'a text-only visitor has the one card slide and no tile');
   assert.equal(nodes(tree).some(node => node.props?.['data-photo-dots']), false, 'one slide needs no dots');
+});
+
+test('photo navigation and about-photo labels follow media ids, not raw slide indices', () => {
+  assert.match(meal, /detail\.mediaId[\s\S]*visibleSlides\.findIndex/);
+  assert.match(meal, /removedPhotos/);
+  assert.match(read('Thread.tsx'), /photoNumber\(composerMediaId\)/);
+  assert.doesNotMatch(read('Thread.tsx'), /\(photoIndex\?\?0\)\+1/);
+  assert.match(read('social/MealReplies.tsx'), /photoNumber\(composerMediaId\)/);
 });
 
 test('the feed card badge reads the clamped rail index, not the stale index', async () => {

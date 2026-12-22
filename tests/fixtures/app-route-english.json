@@ -1406,7 +1406,7 @@
       "file": "src/app/api/posts/[id]/comments/route.ts",
       "site": 5,
       "english": [
-        "Enter a comment up to 4000 characters."
+        "Comment could not be saved."
       ]
     },
     {

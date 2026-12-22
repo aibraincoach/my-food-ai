@@ -5,9 +5,10 @@ import {readProfileCards,readSocialCards} from '../src/lib/social/read.ts';
 import {encodeFeedCursor,parseFeedCursor} from '../src/lib/posts/feed-cursor.ts';
 
 test('replies trim text and use the database character limit',()=>{
- assert.equal(parseReplyBody({body:'  Hello  '}),'Hello');
- assert.equal(parseReplyBody({body:'🌿'.repeat(1000)}),'🌿'.repeat(1000));
- for(const value of [null,{}, {body:'   '},{body:'x'.repeat(1001)},{body:'nul\0byte'}]){
+ assert.deepEqual(parseReplyBody({body:'  Hello  '}),{body:'Hello',mediaId:null});
+ assert.deepEqual(parseReplyBody({body:'🌿'.repeat(1000)}),{body:'🌿'.repeat(1000),mediaId:null});
+ assert.deepEqual(parseReplyBody({body:'On photo',mediaId:'b1934677-3cf8-469d-9503-03afb7ba962f'}),{body:'On photo',mediaId:'b1934677-3cf8-469d-9503-03afb7ba962f'});
+ for(const value of [null,{}, {body:'   '},{body:'x'.repeat(1001)},{body:'nul\0byte'},{body:'x',mediaId:'bad'}]){
   assert.equal(parseReplyBody(value),null);
  }
 });

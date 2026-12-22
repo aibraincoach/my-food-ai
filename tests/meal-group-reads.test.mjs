@@ -81,7 +81,12 @@ test('a group card sums every photo’s foods and shows every photo’s slide on
   assert.equal(merged.caption, 'Hot pot', 'first non-empty caption');
   assert.deepEqual(merged.items.map(item => item.id), ['i1', 'i2', 'i3']);
   assert.deepEqual(merged.slides.map(slide => slide.url), ['u1', 'u2', 'u3']);
-  assert.deepEqual(merged.group, { id: 'g1', postIds: ['p1', 'p2', 'p3'] });
+  assert.deepEqual(merged.group, {
+    id: 'g1',
+    postIds: ['p1', 'p2', 'p3'],
+    eatenAtMin: '2026-11-22T10:00:00Z',
+    eatenAtMax: '2026-11-22T10:20:00Z',
+  });
   // One meal, but its numbers are the sum of every photo's foods.
   const totals = sumNutrition(merged.items);
   assert.equal(totals.calories, 600);

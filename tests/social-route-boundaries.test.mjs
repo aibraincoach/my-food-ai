@@ -141,9 +141,12 @@ test('saving a default then opening earlier meals survives the server refresh an
  function inspect(n){if(ts.isJsxSelfClosingElement(n)&&n.tagName.getText(parent)==='SocialSettings'){settingsCount++;const key=n.attributes.properties.find(p=>ts.isJsxAttribute(p)&&p.name.text==='key');if(key){assert.equal(key.initializer.expression.getText(parent),'profile.default_visibility');keyed=true;}}ts.forEachChild(n,inspect);}inspect(parent);assert.equal(settingsCount,1,'real Profile renders one SocialSettings');
  const h=load('src/app/api/social/settings/route.ts'),exports={},pending=[],requests=[];let cells=[],index=0,rendering=false,again=false,lastKey,refreshes=0;
  const state=initial=>{const i=index++;if(!(i in cells))cells[i]=typeof initial==='function'?initial():initial;return[cells[i],v=>{cells[i]=typeof v==='function'?v(cells[i]):v;if(rendering)again=true;}];};
- const source=readFileSync(new URL('../src/components/social/SocialSettings.tsx',import.meta.url),'utf8'),compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+ const source=readFileSync(new URL('../src/components/social/SocialSettings.tsx',import.meta.url),'utf8');
+ assert.match(source,/aria-checked=\{groups\.notify\}/);
+ assert.match(source,/disabled=\{notifyDisabled\|\|\(notifyBlocked&&!groups\.notify\)\}/);
+ const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
  vm.runInNewContext(compiled,{exports,fetch:(_url,init)=>{const body=JSON.parse(init.body);requests.push(body);const result=h.api.PATCH(request('/api/social/settings','PATCH',body));pending.push(result);return result;},require(name){if(name==='@/lib/cancellation')return cancellationModule;
-  if(name==='react')return{useState:state,useSyncExternalStore:()=>true};if(name==='next/navigation')return{useRouter:()=>({refresh(){refreshes++;}})};
+  if(name==='react')return{useState:state,useEffect:fn=>{fn();},useSyncExternalStore:(_s,get)=>get()};if(name==='next/navigation')return{useRouter:()=>({refresh(){refreshes++;}})};
   if(name==='next-intl')return{useTranslations:()=>((key,args={})=>Object.entries(args).reduce((s,[k,v])=>s.replaceAll('{'+k+'}',String(v)),messages[key]))};
   if(name==='react/jsx-runtime')return{Fragment:'Fragment',jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})};
   if(name==='@/components/ui/Button')return{Button:'Button'};if(name==='@/components/ui/Sheet')return{Sheet:'Sheet'};if(name==='@/components/ui/Icon')return{Icon:'Icon'};if(name==='./AudienceSheet')return{default:'AudienceSheet',AudienceIcon:'AudienceIcon'};throw Error(name);
@@ -157,7 +160,31 @@ test('saving a default then opening earlier meals survives the server refresh an
  // The RSC refresh arrives after the next sheet has already been opened.
  tree=render('followers');const earlier=find(tree,n=>n.type==='AudienceSheet'&&n.props.open);assert.ok(earlier,'server refresh must not close the earlier-meals sheet');assert.equal(earlier.props.value,'everyone','refresh keeps the active choice');
  button(earlier,messages.applyCount.replace('{count}','12'),'Button').props.onClick();tree=render('followers');const confirm=find(tree,n=>n.type==='Sheet'&&n.props.open);assert.ok(confirm);button(confirm,messages.changeCount.replace('{count}','12'),'Button').props.onClick();await Promise.all(pending);await new Promise(setImmediate);
- assert.equal(requests.length,2);assert.equal(refreshes,2);assert.equal(h.calls.writes.length,1);assert.equal(h.calls.writes[0].update.default_visibility,'followers');const applies=h.calls.rpc.filter(c=>c.name==='apply_my_meal_visibility');assert.equal(applies.length,1);assert.equal(applies[0].args.p_visibility,'everyone');
+ assert.equal(requests.length,2);assert.equal(refreshes,2);assert.equal(h.calls.writes.length,1);assert.equal(h.calls.writes[0].update.default_visibility,'followers');const applies=h.calls.rpc.filter(c=>c.name==='apply_my_meal_visibility');assert.equal(applies.length,1); assert.equal(applies[0].args.p_visibility,'everyone');
+});
+
+test('denied push permission still lets the owner turn group notify off',async()=>{
+ const messages=JSON.parse(readFileSync(new URL('../messages/en.json',import.meta.url),'utf8')).social;
+ const exports={},requests=[],effects=[];let cells=[],index=0,rendering=false,again=false;
+ const state=initial=>{const i=index++;if(!(i in cells))cells[i]=typeof initial==='function'?initial():initial;return[cells[i],v=>{cells[i]=typeof v==='function'?v(cells[i]):v;if(rendering)again=true;}];};
+ const NotificationShim={permission:'denied',requestPermission:async()=> 'denied'};
+ const compiled=ts.transpileModule(readFileSync(new URL('../src/components/social/SocialSettings.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+ vm.runInNewContext(compiled,{exports,Notification:NotificationShim,fetch:async(_url,init)=>{requests.push(JSON.parse(init.body));return Response.json({});},require(name){
+  if(name==='react')return{useState:state,useEffect:fn=>effects.push(fn),useSyncExternalStore:(_s,get)=>get()};
+  if(name==='next/navigation')return{useRouter:()=>({refresh(){}})};
+  if(name==='next-intl')return{useTranslations:()=>((key,args={})=>Object.entries(args).reduce((s,[k,v])=>s.replaceAll('{'+k+'}',String(v)),messages[key]??key))};
+  if(name==='react/jsx-runtime')return{Fragment:'Fragment',jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})};
+  if(name==='@/components/ui/Button')return{Button:'Button'};if(name==='@/components/ui/Sheet')return{Sheet:'Sheet'};if(name==='@/components/ui/Icon')return{Icon:'Icon'};if(name==='./AudienceSheet')return{default:'AudienceSheet',AudienceIcon:'AudienceIcon'};throw Error(name);
+ }});
+ function render(){let tree,attempts=0;do{again=false;index=0;rendering=true;tree=exports.default({defaultVisibility:'only_me',mealCount:0,groupSettings:{suggestions:true,notify:true}});rendering=false;assert.ok(++attempts<10);}while(again);return tree;}
+ function findAll(node,predicate,out=[]){if(Array.isArray(node)){for(const child of node)findAll(child,predicate,out);}else if(node?.props){if(predicate(node))out.push(node);findAll(node.props.children,predicate,out);}return out;}
+ const text=node=>Array.isArray(node)?node.map(text).join(''):node?.props?text(node.props.children):typeof node==='string'?node:'';
+ const notifySwitch=findAll(render(),n=>n.type==='button'&&n.props?.role==='switch').find(n=>text(n).includes(messages.groupNotifyLabel));
+ assert.ok(notifySwitch,'notify switch');
+ notifySwitch.props.onClick();
+ await new Promise(setImmediate);
+ assert.equal(requests.length,1);
+ assert.deepEqual(requests[0].value,{suggestions:true,notify:false});
 });
 
 test('Meals to People and back searches the carried query once per mount without retyping',async()=>{

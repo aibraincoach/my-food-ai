@@ -33,9 +33,11 @@ export async function POST(request: Request, {params}: Context) {
   if (db instanceof Response) return db;
   const {id} = await params;
   if (!isUuid(id)) return engagementError(404);
-  const body = parseReplyBody(await request.json().catch(() => null));
-  if (body === null) return engagementError(400);
-  const {data, error} = await db.rpc('add_meal_reply', {p_post_id: id, p_body: body});
+  const parsed = parseReplyBody(await request.json().catch(() => null));
+  if (parsed === null) return engagementError(400);
+  const {data, error} = await db.rpc('add_meal_reply', {
+    p_post_id: id, p_body: parsed.body, p_media_id: parsed.mediaId,
+  });
   if (error) return engagementRpcError(error.code);
   if (!isUuid(data)) return engagementError(503);
   return Response.json({id: data}, {status: 201, headers: engagementHeaders});

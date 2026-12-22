@@ -31,11 +31,11 @@ async function render({anonymous,verified=true}){
     'next/navigation':{notFound(){throw Error('unexpected not found');},redirect(){throw Error('unexpected redirect');}},
     '@/lib/cancellation':{abortSignals:{timeout:()=>undefined}},
     '@/lib/auth/verified-user':{verifiedUserId:async()=>verified?userId:null},
-    '@/lib/supabase/server':{createClient:async()=>({auth:{getUser:async()=>{authReads++;return {data:{user}};}},from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:null,error:null})})})})})},
+    '@/lib/supabase/server':{createClient:async()=>({auth:{getUser:async()=>{authReads++;return {data:{user}};}},from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:null,error:null})})})}),rpc:async()=>({data:[],error:null})})},
     '@/lib/posts/days':{validZone:()=> 'UTC'},
     '@/lib/posts/items':{
       isUuid:value=>value===id,
-      getPostDetailCore:async()=>({post:{id,user_id:userId,status:'ready',servings:1},card:{like_count:2,comment_count:3}}),
+      getPostDetailCore:async()=>({post:{id,user_id:userId,status:'ready',servings:1,visibility:'everyone',analysis_initialized_at:'2026-01-01T00:00:00Z'},card:{like_count:2,comment_count:3},slides:[],items:[],photo:null,cardData:null,identification:null,group:null}),
       getPostDetailSecondary:async()=>null,
     },
     '@/lib/posts/detail-readiness':{detailReadinessSnapshot:()=>null},
