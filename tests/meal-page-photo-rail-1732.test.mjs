@@ -182,11 +182,17 @@ test('meal page: the owner can reach the tile slide, and every slide index is cl
   assert.equal(tree.type, 'div');
   assert.equal(tree.props.className, 'desktop-post-content');
   const directKids = (Array.isArray(tree.props.children) ? tree.props.children : [tree.props.children]).filter(Boolean);
-  assert.equal(directKids[0].type, 'PhotoRail', 'the rail is the first grid child (photo column)');
+  const photoRailKid = directKids.find(node => node.type === 'PhotoRail');
+  assert.ok(photoRailKid, 'desktop layout keeps PhotoRail in the photo column');
+  if (directKids[0].type !== 'PhotoRail') {
+    assert.equal(directKids[0].type, 'div', 'multi-photo meals show the group thumb strip before the rail (Round 106)');
+  }
   const record = directKids.find(node => node.props?.className === 'desktop-post-record');
   assert.ok(record, 'the record is a direct grid child (right column)');
   assert.equal(directKids.filter(node => node.type === 'PhotoRail').length, 1);
-  assert.equal(directKids.findIndex(node => node === record), 1, 'the record is the second grid child');
+  const railIdx = directKids.findIndex(node => node.type === 'PhotoRail');
+  const recordIdx = directKids.findIndex(node => node === record);
+  assert.ok(recordIdx > railIdx, 'the record column follows the photo column (thumb strip may precede the rail)');
 });
 
 test('text-only owner meal: slide 0 (the card) and the tile both count, so dots and arrows work', async () => {

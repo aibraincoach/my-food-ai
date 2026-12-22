@@ -16,11 +16,11 @@ export async function POST(request: Request,{params}:{params:Promise<{id:string}
  if(typeof body?.text!=='string'||!body.text.trim()||body.text.length>4000)return NextResponse.json({message_code: "route_a8fd311448ff"},{status:400});
  let mediaId: string | null = null;
  if (body.mediaId != null) {
-  if (typeof body.mediaId !== 'string' || !isUuid(body.mediaId)) return NextResponse.json({message_code: "route_a8fd311448ff"},{status:400});
+  if (typeof body.mediaId !== 'string' || !isUuid(body.mediaId)) return NextResponse.json({message_code: "route_770fa8b158ed"},{status:400});
   mediaId = body.mediaId;
  }
  const {data,error}=await createAdminClient().rpc('append_post_comment',{p_post_id:id,p_user_id:user.id,p_text:body.text.trim(),p_media_id:mediaId});
- if(error&&error.code==='22023')return NextResponse.json({message_code: "route_a8fd311448ff"},{status:400});
+ if(error&&error.code==='22023')return NextResponse.json({message_code: "route_770fa8b158ed"},{status:400});
  if(error)return NextResponse.json({message_code: "route_770fa8b158ed"},{status:error.code==='42501'?404:500});
  // A comment answers the question beside a published meal (#615); the queued correction applies it.
  const cleared=await createAdminClient().from('posts').update({question:null}).eq('id',id).eq('user_id',user.id).not('question','is',null);

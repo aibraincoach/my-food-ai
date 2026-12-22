@@ -64,7 +64,7 @@ function cardComponents(locale){
   if(id==='@/i18n/failure-messages')return{useFailureMessages:()=>()=>''};
   if(id==='@/components/useDrinkCard')return{useDrinkCard:()=>null};
   if(id==='@/components/PostHandle')return{usePostAuthor:()=>({}),usePostHandle:()=> 'test',AgentAttribution:()=>null};
-  if(id==='@/components/LocalTime')return{useLocalTime:()=>'',useLocalDate:()=>''};
+  if(id==='@/components/LocalTime')return{useLocalTime:()=>'',useLocalDate:()=>'',useDeviceTimeZone:()=>'UTC'};
   if(id==='@/lib/posts/feed')return{hasUnavailableFields:()=>false};
   if(id==='@/components/DeferredPrefetchLink')return{default:props=>React.createElement('a',props,props.children)};
   if(['@/components/LiveNutritionCard','@/components/Avatar','@/components/PostMenu','@/components/PostCaption','@/components/PostActions'].includes(id))return{default:()=>null};

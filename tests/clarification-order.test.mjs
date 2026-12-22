@@ -24,7 +24,7 @@ select to_regprocedure('public.results_card_snapshot(uuid)') is not null as inst
 \\else
 ${migration('0008_post_media_kind.sql')}
 \\endif
-select to_regprocedure('public.persist_correction_question(uuid,uuid,uuid[],uuid,jsonb,text,jsonb)') is not null as installed \\gset
+select to_regprocedure('public.persist_correction_question(uuid,uuid,uuid[],uuid,jsonb,jsonb,jsonb)') is not null as installed \\gset
 \\if :installed
 \\else
 ${migration('0011_posts_needs_input.sql')}
