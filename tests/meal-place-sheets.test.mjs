@@ -116,6 +116,7 @@ test('MealPlaceSection: meal page place line, eaten-here count, only-you-see, re
       '@/components/places/ChoosePlaceSheet': {default: () => null},
       '@/components/places/NamePlaceSheet': {default: () => null},
       '@/components/places/RemovePlaceSheet': {default: () => null},
+      '@/components/places/RenamePlaceSheet': {default: () => null},
     },
   });
   const tree = section.render();
@@ -139,6 +140,7 @@ test('MealPlaceSection: no place saved shows Add a place', () => {
       '@/components/places/ChoosePlaceSheet': {default: () => null},
       '@/components/places/NamePlaceSheet': {default: () => null},
       '@/components/places/RemovePlaceSheet': {default: () => null},
+      '@/components/places/RenamePlaceSheet': {default: () => null},
     },
   });
   const copy = text(section.render());
