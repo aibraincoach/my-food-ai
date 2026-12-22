@@ -10,6 +10,7 @@ import { Suspense } from "react";
 import { font } from "@/lib/theme/font";
 import { tokens } from "@/lib/theme/tokens";
 import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
+import SignedInAppPresenceBeacon from "@/components/SignedInAppPresenceBeacon";
 import PostOpenTransition from "@/components/PostOpenTransition";
 import FeedCacheMutations from "@/components/FeedCacheMutations";
 import DeletePostSheet from "@/components/DeletePostSheet";
@@ -46,6 +47,7 @@ async function LocaleDocument({children}: {children: React.ReactNode}) {
     <html lang={locale} className="h-full antialiased" data-build={process.env.NEXT_PUBLIC_BUILD}>
       <body className={`${font.className} ${font.variable} flex min-h-dvh flex-col`}>
         <DeferredEffects />
+        <Suspense fallback={null}><SignedInAppPresenceBeacon /></Suspense>
         <Suspense fallback={null}><ServiceWorkerRegistration /><DiagnosticsRecorder/></Suspense>
         <LocaleReporter locale={locale}/>
         <Suspense fallback={null}><StrictIntlProvider locale={locale} timeZone={timeZone} messages={{card:messages.card,nutrition:messages.nutrition,feed:messages.feed,post:messages.post,postMenu:messages.postMenu,hints:messages.hints,navigation:messages.navigation,shortcuts:messages.shortcuts,search:messages.search}}><DeletePostSheet /><PostOpenTransition /></StrictIntlProvider></Suspense>

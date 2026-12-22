@@ -4,6 +4,7 @@ set local lock_timeout='1s';
 set local statement_timeout='30s';
 
 alter table public.profiles add column if not exists app_open_at timestamptz;
+revoke select (app_open_at) on table public.profiles from anon, authenticated;
 
 alter table public.post_comments add column if not exists media_id uuid references public.post_media(id) on delete set null;
 

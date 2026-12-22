@@ -17,5 +17,6 @@ test('touch_app_presence updates app_open_at for a joined user', () => {
   run(`insert into auth.users(id)values('${joined}');
   insert into public.profiles(id,handle)values('${joined}','touch_${joined.slice(0, 8)}');`
     + actor(joined)
-    + check('public.touch_app_presence() is not null', 'Joined caller can touch presence'));
+    + check('public.touch_app_presence() is not null', 'Joined caller can touch presence')
+    + check(`(select app_open_at from public.profiles where id='${joined}') is not null`, 'touch_app_presence writes app_open_at'));
 });
