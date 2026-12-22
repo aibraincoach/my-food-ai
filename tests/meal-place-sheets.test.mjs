@@ -116,7 +116,6 @@ test('MealPlaceSection: meal page place line, eaten-here count, only-you-see, re
       '@/components/places/ChoosePlaceSheet': {default: () => null},
       '@/components/places/NamePlaceSheet': {default: () => null},
       '@/components/places/RemovePlaceSheet': {default: () => null},
-      '@/components/places/RenamePlaceSheet': {default: () => null},
     },
   });
   const tree = section.render();
@@ -126,7 +125,6 @@ test('MealPlaceSection: meal page place line, eaten-here count, only-you-see, re
   assert.ok(copy.includes(en.change));
   assert.ok(copy.includes('You have eaten 2 meals here.'));
   assert.ok(copy.includes(en.onlyYouSee));
-  assert.ok(copy.includes(en.renamePlace));
   assert.ok(copy.includes(en.removePlace));
   assert.ok(nodes(tree).some(node => node.props?.['data-meal-place']));
 });
@@ -140,7 +138,6 @@ test('MealPlaceSection: no place saved shows Add a place', () => {
       '@/components/places/ChoosePlaceSheet': {default: () => null},
       '@/components/places/NamePlaceSheet': {default: () => null},
       '@/components/places/RemovePlaceSheet': {default: () => null},
-      '@/components/places/RenamePlaceSheet': {default: () => null},
     },
   });
   const copy = text(section.render());

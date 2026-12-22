@@ -2027,7 +2027,6 @@
     "eatenHere": "ここで{count}回食事しました。",
     "onlyYouSee": "これはあなただけに表示されます。",
     "removePlace": "場所を削除",
-    "renamePlace": "場所の名前を変更",
     "choosePlace": "場所を選ぶ",
     "loadFailed": "保存した場所を読み込めませんでした。",
     "couldNotChange": "場所を変更できませんでした。",

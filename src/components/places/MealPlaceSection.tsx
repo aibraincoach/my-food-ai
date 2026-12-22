@@ -9,7 +9,6 @@ import type {MealPlaceView} from '@/lib/places/types';
 import ChoosePlaceSheet from '@/components/places/ChoosePlaceSheet';
 import NamePlaceSheet from '@/components/places/NamePlaceSheet';
 import RemovePlaceSheet from '@/components/places/RemovePlaceSheet';
-import RenamePlaceSheet from '@/components/places/RenamePlaceSheet';
 
 export default function MealPlaceSection({
   postId,
@@ -25,7 +24,6 @@ export default function MealPlaceSection({
   const [chooseOpen, setChooseOpen] = useState(false);
   const [nameOpen, setNameOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
-  const [renameOpen, setRenameOpen] = useState(false);
   const [nameCoords, setNameCoords] = useState<{lat: number; lng: number; accuracy_m?: number} | null>(null);
 
   const refresh = useCallback(async () => {
@@ -53,11 +51,10 @@ export default function MealPlaceSection({
         </p>
       )}
       <p className="mt-1 text-meta text-muted">{t('onlyYouSee')}</p>
-      {hasName && view.place_id && (
-        <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-meta">
-          <button type="button" className="min-h-tap text-muted underline" onClick={() => setRenameOpen(true)}>{t('renamePlace')}</button>
-          <button type="button" className="min-h-tap text-muted underline" onClick={() => setRemoveOpen(true)}>{t('removePlace')}</button>
-        </p>
+      {hasName && (
+        <button type="button" className="mt-2 min-h-tap text-meta text-muted underline" onClick={() => setRemoveOpen(true)}>
+          {t('removePlace')}
+        </button>
       )}
       <ChoosePlaceSheet
         open={chooseOpen}
@@ -98,15 +95,6 @@ export default function MealPlaceSection({
         onClose={() => setRemoveOpen(false)}
         onRemoved={async () => { setRemoveOpen(false); await refresh(); }}
       />
-      {view.place_id && view.name && (
-        <RenamePlaceSheet
-          open={renameOpen}
-          placeId={view.place_id}
-          initialName={view.name}
-          onClose={() => setRenameOpen(false)}
-          onRenamed={async () => { setRenameOpen(false); await refresh(); }}
-        />
-      )}
     </section>
   );
 }
