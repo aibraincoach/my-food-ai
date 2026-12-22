@@ -11,8 +11,8 @@ test('places: one same-place rule, matching, counts, move in one step, unlink, r
  insert into auth.users(id)values('${owner}'),('${other}');
  insert into profiles(id,handle)values('${owner}','place-'||'${owner}'),('${other}','place-'||'${other}');
  do $proof$ declare a uuid;b uuid;c uuid;d uuid;e uuid;theirs uuid;home uuid;work uuid;n int;r record;begin
- if not public.same_place(35.0,139.0,35.0009,139.0) then raise exception 'rule: 100 m is the same place';end if;
- if public.same_place(35.0,139.0,35.0018,139.0) then raise exception 'rule: 200 m is not the same place';end if;
+ if not public.same_place(35.0::double precision,139.0::double precision,35.0009::double precision,139.0::double precision) then raise exception 'rule: 100 m is the same place';end if;
+ if public.same_place(35.0::double precision,139.0::double precision,35.0018::double precision,139.0::double precision) then raise exception 'rule: 200 m is not the same place';end if;
  insert into posts(user_id,caption,status)values('${owner}','a','ready')returning id into a;
  insert into posts(user_id,caption,status)values('${owner}','b','ready')returning id into b;
  insert into posts(user_id,caption,status)values('${owner}','c','ready')returning id into c;
