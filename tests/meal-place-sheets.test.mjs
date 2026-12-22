@@ -125,6 +125,7 @@ test('MealPlaceSection: meal page place line, eaten-here count, only-you-see, re
   assert.ok(copy.includes(en.change));
   assert.ok(copy.includes('You have eaten 2 meals here.'));
   assert.ok(copy.includes(en.onlyYouSee));
+  assert.ok(copy.includes(en.renamePlace));
   assert.ok(copy.includes(en.removePlace));
   assert.ok(nodes(tree).some(node => node.props?.['data-meal-place']));
 });
@@ -166,6 +167,29 @@ test('ChoosePlaceSheet: shows Moving… while pick is in flight', async () => {
   const moving = text(sheet.render());
   assert.ok(moving.includes(en.moving));
   resolvePick();
+});
+
+test('ChoosePlaceSheet: move failure shows could not change', async () => {
+  const sheet = mount('src/components/places/ChoosePlaceSheet.tsx', {
+    open: true,
+    postId,
+    currentPlaceId: null,
+    hasMealLocation: false,
+    onClose() {},
+    onPick: async () => { throw Error('move failed'); },
+    onWhereIAmNow() {},
+    onNameAtPoint() {},
+  }, {
+    fetch: async () => Response.json({places: [{id: placeId, name: 'Home', meal_count: 1}]}),
+  });
+  sheet.render();
+  await sheet.flush();
+  const row = nodes(sheet.render()).find(node => node.type === 'button' && text(node).includes('Home'));
+  await row.props.onClick();
+  await sheet.flush();
+  const copy = text(sheet.render());
+  assert.ok(copy.includes(en.couldNotChange));
+  assert.ok(copy.includes(en.tryAgain));
 });
 
 test('ChoosePlaceSheet: saved places, Current mark, Where I am now', async () => {

@@ -7,7 +7,7 @@ const ja = JSON.parse(readFileSync(new URL('../messages/ja.json', import.meta.ur
 
 const REQUIRED = [
   'sectionLabel', 'placeLabel', 'change', 'addPlace', 'noPlaceSaved', 'eatenHere', 'onlyYouSee',
-  'removePlace', 'choosePlace', 'couldNotChange', 'moving', 'noSavedPlaces', 'current', 'mealCount',
+  'removePlace', 'renamePlace', 'choosePlace', 'couldNotChange', 'tryAgain', 'moving', 'noSavedPlaces', 'current', 'mealCount',
   'findingLocation', 'whereIAmNow', 'nameThisPlace', 'nameTooLong', 'notNow', 'save',
   'removeTitle', 'removeBody', 'cancel', 'suggest_Home', 'suggest_Work', 'suggest_Café',
 ];

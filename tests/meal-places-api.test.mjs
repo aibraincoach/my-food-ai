@@ -42,6 +42,7 @@ test('place APIs refuse signed-out callers and owner meal_place reads stay scope
       if (name === 'move_meal_to_place') return {error: null};
       if (name === 'save_meal_place') return {data: placeId, error: null};
       if (name === 'unlink_meal_place') return {error: null};
+      if (name === 'rename_place') return {error: null};
       throw new Error('unexpected ' + name);
     },
   };
@@ -83,4 +84,13 @@ test('place APIs refuse signed-out callers and owner meal_place reads stay scope
   }), {params: Promise.resolve({id: postId})});
   assert.equal(unlink.status, 200);
   assert.equal(calls.at(-1).name, 'unlink_meal_place');
+
+  const renameRoute = loadRoute('src/app/api/places/[id]/route.ts', {db: ownerDb});
+  const renamed = await renameRoute.POST(new Request('http://app.invalid/x', {
+    method: 'POST', headers: {'Content-Type': 'application/json', origin: 'http://app.invalid'},
+    body: JSON.stringify({action: 'rename', name: 'Office'}),
+  }), {params: Promise.resolve({id: placeId})});
+  assert.equal(renamed.status, 200);
+  assert.equal(calls.at(-1).name, 'rename_place');
+  assert.equal(calls.at(-1).args.p_name, 'Office');
 });

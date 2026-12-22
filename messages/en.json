@@ -2027,6 +2027,7 @@
     "eatenHere": "You have eaten {count} meals here.",
     "onlyYouSee": "Only you see this.",
     "removePlace": "Remove place",
+    "renamePlace": "Rename place",
     "choosePlace": "Choose a place",
     "loadFailed": "Your places could not be loaded.",
     "couldNotChange": "Could not change the place.",
