@@ -9,28 +9,25 @@ import {formatNumber} from '@/i18n/format';
 import {useLocale} from 'next-intl';
 import type {Locale} from '@/i18n/locales';
 
-export default function ChoosePlaceSheet({
-  open, currentPlaceId, onClose, onPick, onWhereIAmNow,
+function ChoosePlaceSheetBody({
+  currentPlaceId, onClose, onPick, onWhereIAmNow, moving, setMoving,
 }: {
-  open: boolean;
   currentPlaceId: string | null;
   onClose: () => void;
   onPick: (placeId: string) => void | Promise<void>;
   onWhereIAmNow: (coords: {lat: number; lng: number; accuracy_m: number}) => void;
+  moving: boolean;
+  setMoving: (v: boolean) => void;
 }) {
   const t = useTranslations('place');
   const locale = useLocale() as Locale;
   const [places, setPlaces] = useState<SavedPlace[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [moving, setMoving] = useState(false);
   const [locating, setLocating] = useState(false);
   const [moveError, setMoveError] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
     let live = true;
-    setFailed(false);
-    setMoveError(false);
     void fetch('/api/places', {cache: 'no-store'})
       .then(async response => {
         if (!response.ok) throw Error();
@@ -40,7 +37,7 @@ export default function ChoosePlaceSheet({
       })
       .catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [open]);
+  }, []);
 
   const pick = async (placeId: string) => {
     if (moving) return;
@@ -57,7 +54,7 @@ export default function ChoosePlaceSheet({
   const whereNow = async () => {
     if (locating || moving) return;
     setLocating(true);
-  try {
+    try {
       const fix = await requestLocation();
       if (!fix) { setMoveError(true); return; }
       onWhereIAmNow(fix);
@@ -67,7 +64,7 @@ export default function ChoosePlaceSheet({
   };
 
   return (
-    <Sheet open={open} modal onClose={() => { if (!moving) onClose(); }} label={t('choosePlace')} panelStyle={{paddingTop: 12, paddingBottom: 34}}>
+    <>
       <h2 className="text-sheet-head">{t('choosePlace')}</h2>
       {failed && <p role="alert" className="text-detail text-muted">{t('loadFailed')}</p>}
       {moveError && <p role="alert" className="text-detail text-muted">{t('couldNotChange')} <button type="button" className="underline" onClick={() => setMoveError(false)}>{t('tryAgain')}</button></p>}
@@ -91,6 +88,34 @@ export default function ChoosePlaceSheet({
         </li>
       </ul>
       <Button variant="secondary" disabled={moving || locating} onClick={onClose}>{t('cancel')}</Button>
+    </>
+  );
+}
+
+export default function ChoosePlaceSheet({
+  open, currentPlaceId, onClose, onPick, onWhereIAmNow,
+}: {
+  open: boolean;
+  currentPlaceId: string | null;
+  onClose: () => void;
+  onPick: (placeId: string) => void | Promise<void>;
+  onWhereIAmNow: (coords: {lat: number; lng: number; accuracy_m: number}) => void;
+}) {
+  const t = useTranslations('place');
+  const [moving, setMoving] = useState(false);
+
+  return (
+    <Sheet open={open} modal onClose={() => { if (!moving) onClose(); }} label={t('choosePlace')} panelStyle={{paddingTop: 12, paddingBottom: 34}}>
+      {open ? (
+        <ChoosePlaceSheetBody
+          currentPlaceId={currentPlaceId}
+          onClose={onClose}
+          onPick={onPick}
+          onWhereIAmNow={onWhereIAmNow}
+          moving={moving}
+          setMoving={setMoving}
+        />
+      ) : null}
     </Sheet>
   );
 }
