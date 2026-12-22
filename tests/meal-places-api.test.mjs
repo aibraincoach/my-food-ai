@@ -53,6 +53,11 @@ test('place APIs refuse signed-out callers and owner meal_place reads stay scope
   const anonPlace = loadRoute('src/app/api/posts/[id]/place/route.ts', {db: anonDb});
   assert.equal((await anonPlace.GET(new Request('http://app.invalid/x'), {params: Promise.resolve({id: postId})})).status, 401);
   assert.equal((await loadRoute('src/app/api/places/route.ts', {db: anonDb}).GET()).status, 401);
+  const anonRename = loadRoute('src/app/api/places/[id]/route.ts', {db: anonDb});
+  assert.equal((await anonRename.POST(new Request('http://app.invalid/x', {
+    method: 'POST', headers: {'Content-Type': 'application/json', origin: 'http://app.invalid'},
+    body: JSON.stringify({action: 'rename', name: 'Home'}),
+  }), {params: Promise.resolve({id: placeId})})).status, 401);
 
   const got = await placeRoute.GET(new Request('http://app.invalid/x'), {params: Promise.resolve({id: postId})});
   assert.equal(got.status, 200);
