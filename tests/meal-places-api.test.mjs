@@ -99,3 +99,28 @@ test('place APIs refuse signed-out callers and owner meal_place reads stay scope
   assert.equal(calls.at(-1).name, 'rename_place');
   assert.equal(calls.at(-1).args.p_name, 'Office');
 });
+
+test('place save validates coordinates and unlink maps missing meal to 404', async () => {
+  const ownerDb = {
+    auth: {getUser: async () => ({data: {user: {id: 'owner', is_anonymous: false}}})},
+    rpc: async (name, args) => {
+      if (name === 'save_meal_place') {
+        if (args.p_lat === 999) return {data: null, error: {code: '23514'}};
+        return {data: placeId, error: null};
+      }
+      if (name === 'unlink_meal_place') return {error: {code: 'P0002'}};
+      throw new Error('unexpected ' + name);
+    },
+  };
+  const placeRoute = loadRoute('src/app/api/posts/[id]/place/route.ts', {db: ownerDb});
+  const post = (body) => placeRoute.POST(new Request('http://app.invalid/x', {
+    method: 'POST', headers: {'Content-Type': 'application/json', origin: 'http://app.invalid'},
+    body: JSON.stringify(body),
+  }), {params: Promise.resolve({id: postId})});
+
+  assert.equal((await post({action: 'save', name: 'Home', lat: 35})).status, 400);
+  assert.equal((await post({action: 'save', name: 'Home', lat: 91, lng: 0})).status, 400);
+  assert.equal((await post({action: 'save', name: 'Home', lat: 0, lng: 0, accuracy_m: -1})).status, 400);
+  assert.equal((await post({action: 'save', name: 'Home', lat: 999, lng: 139, accuracy_m: 1})).status, 400);
+  assert.equal((await post({action: 'unlink'})).status, 404);
+});

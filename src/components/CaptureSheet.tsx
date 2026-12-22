@@ -182,10 +182,15 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const captureBackdrop={...backdropGesture,onClick:(event:Parameters<typeof backdropGesture.onClick>[0])=>{if(backdropGesture.onClick(event)&&!takingPhotoRef.current)closeDraft();}};
   const [locationFinding,setLocationFinding]=useState(false);
   const [locationFailed,setLocationFailed]=useState(false);
+  const locationReqRef=useRef(0);
   const enableLocation=(enabled:boolean)=>{
-    if(!enabled){setLocationEnabled(false);setShowOnMap(false);setLocationFinding(false);setLocationFailed(false);setLocation(null);return;}
+    if(!enabled){locationReqRef.current+=1;setLocationEnabled(false);setShowOnMap(false);setLocationFinding(false);setLocationFailed(false);setLocation(null);return;}
+    const req=++locationReqRef.current;
     setLocationFailed(false);setLocationFinding(true);
-    void requestLocation().then(fix=>{setLocationFinding(false);setLocation(fix);setLocationEnabled(Boolean(fix));if(!fix){setLocationFailed(true);setShowOnMap(false);}});
+    void requestLocation().then(fix=>{
+      if(req!==locationReqRef.current)return;
+      setLocationFinding(false);setLocation(fix);setLocationEnabled(Boolean(fix));if(!fix){setLocationFailed(true);setShowOnMap(false);}
+    });
   };
   const [viewport, setViewport] = useState<{ height: number; top: number } | null>(null);
   useEffect(() => {

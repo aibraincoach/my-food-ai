@@ -8,3 +8,9 @@ test('capture does not read geolocation before Save location is turned on', () =
   assert.match(source, /location_finding/);
   assert.match(source, /setLocationFinding\(true\)/);
 });
+
+test('location toggle ignores stale requestLocation callbacks', () => {
+  const source = fs.readFileSync('src/components/CaptureSheet.tsx', 'utf8');
+  assert.match(source, /locationReqRef/);
+  assert.match(source, /req!==locationReqRef\.current/);
+});

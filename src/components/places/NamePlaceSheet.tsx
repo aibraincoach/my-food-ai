@@ -1,5 +1,5 @@
 'use client';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {Sheet} from '@/components/ui/Sheet';
 import {Button} from '@/components/ui/Button';
 import {useTranslations} from 'next-intl';
@@ -21,6 +21,14 @@ export default function NamePlaceSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const tooLong = placeNameTooLong(name);
+
+  useEffect(() => {
+    if (!open) {
+      setName('');
+      setBusy(false);
+      setError(false);
+    }
+  }, [open]);
 
   const save = async () => {
     const trimmed = trimPlaceName(name);

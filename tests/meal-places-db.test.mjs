@@ -81,6 +81,32 @@ test('places: one same-place rule, matching, counts, move in one step, unlink, r
  assert.match(psql(sql),/places-db-pass/);
 });
 
+test('places: ready-only counts, show_on_map cleared on coord save, grouped map meals array',{skip:!local},()=>{
+ const owner=randomUUID();
+ const sql=`begin;set local statement_timeout='20s';set local lock_timeout='2s';
+ insert into auth.users(id)values('${owner}');
+ insert into profiles(id,handle)values('${owner}','place-'||'${owner}');
+ do $proof$ declare a uuid;b uuid;c uuid;home uuid;work uuid;out jsonb;begin
+ insert into posts(user_id,caption,status)values('${owner}','ready-meal','ready')returning id into a;
+ insert into posts(user_id,caption,status)values('${owner}','wait-meal','waiting')returning id into b;
+ insert into post_locations(post_id,lat,lng,accuracy_m)values(a,35.0,139.0,10),(b,35.0009,139.0,8);
+ perform set_config('request.jwt.claims',json_build_object('sub','${owner}','role','authenticated')::text,true);
+ execute 'set local role authenticated';
+ home:=public.save_meal_place(a,'Home');
+ if public.place_meal_count(home)<>1 then raise exception 'waiting meal counted';end if;
+ update public.posts set show_on_map=true where id=a;
+ work:=public.save_meal_place(a,'Work',35.01,139.0,12);
+ if (select show_on_map from public.posts where id=a) then raise exception 'coord save left show_on_map';end if;
+ insert into posts(user_id,caption,status)values('${owner}','g1','ready')returning id into c;
+ insert into post_locations(post_id,lat,lng)values(c,35.0,139.0);
+ perform public.group_meals(array[a,c],'UTC');
+ update public.post_locations set place_id=work where post_id=c;
+ out:=public.map_my_places();
+ if jsonb_typeof(out->'places'->0->'meals')<>'array' then raise exception 'meals not array: %',out;end if;
+ end $proof$;select 'places-pplx-pass';rollback;`;
+ assert.match(psql(sql),/places-pplx-pass/);
+});
+
 test('map_public_areas hides a public meal near the poster saved place but keeps other eligible areas',{skip:!local},()=>{
  const owner=randomUUID(),other=randomUUID(),near=randomUUID(),farOwner=randomUUID(),farOther=randomUUID(),home=randomUUID();
  const sql=`begin;set local statement_timeout='20s';set local lock_timeout='2s';

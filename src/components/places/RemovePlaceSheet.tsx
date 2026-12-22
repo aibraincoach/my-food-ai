@@ -1,5 +1,5 @@
 'use client';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {Sheet} from '@/components/ui/Sheet';
 import {Button} from '@/components/ui/Button';
 import {useTranslations} from 'next-intl';
@@ -15,6 +15,13 @@ export default function RemovePlaceSheet({
   const t = useTranslations('place');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setBusy(false);
+      setError(false);
+    }
+  }, [open]);
 
   const remove = async () => {
     if (busy) return;

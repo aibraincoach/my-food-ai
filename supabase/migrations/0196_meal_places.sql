@@ -50,7 +50,7 @@ create trigger post_locations_place before insert on public.post_locations
 create function public.place_meal_count(p_place uuid) returns integer
 language sql stable security definer set search_path = public, pg_temp as $$
   select count(*)::integer from public.post_locations l
-    join public.posts m on m.id = l.post_id and m.deleted_at is null
+    join public.posts m on m.id = l.post_id and m.deleted_at is null and m.status = 'ready'
     join public.owner_places p on p.id = l.place_id and p.user_id = auth.uid()
   where l.place_id = p_place
 $$;
@@ -107,6 +107,9 @@ begin
     values (p_post, v_lat, v_lng, v_accuracy, v_place)
     on conflict (post_id) do update set lat = excluded.lat, lng = excluded.lng, accuracy_m = excluded.accuracy_m, place_id = excluded.place_id;
   perform public.link_nearby_meals_to_place(v_place, v_lat, v_lng);
+  if p_lat is not null then
+    update public.posts set show_on_map = false where id = p_post;
+  end if;
   return v_place;
 end $$;
 
@@ -155,7 +158,7 @@ begin
   where p.user_id = uid and p.deleted_at is null and p.status = 'ready'
  ), located as (
   select r.id, r.user_id, r.caption, r.eaten_at, r.lat, r.lng, r.place_id, op.name as place_name,
-    coalesce(r.place_id::text, public.map_area_id(rl.lat, rl.lng)) as cluster_id,
+    coalesce(rl.place_id::text, public.map_area_id(rl.lat, rl.lng)) as cluster_id,
     public.map_area_id(rl.lat, rl.lng) as area_id, r.meal_key, r.kcal
   from raw r
   join public.post_locations rl on rl.post_id = r.meal_key
@@ -172,13 +175,13 @@ begin
     'id', gr.cluster_id,
     'lat', c.lat, 'lng', c.lng, 'count', gr.meal_count,
     'name', gr.place_name,
-    'meals', (
+    'meals', coalesce((
      select jsonb_agg(jsonb_build_object(
       'id', p.id, 'caption', p.caption, 'eaten_at', p.eaten_at,
       'kcal', (select sum(g2.kcal) from located g2 where g2.meal_key = p.id)
      ) order by p.eaten_at desc, p.id desc)
      from located p where p.cluster_id = gr.cluster_id and p.id = p.meal_key
-    )
+    ), '[]'::jsonb)
    ) order by gr.newest desc, gr.cluster_id)
    from grouped gr
    cross join lateral public.map_area_center(gr.sample_lat, gr.sample_lng) c
