@@ -11,6 +11,8 @@ import {readLinkMeal} from '../src/lib/sharing/link-read.ts';
 import {readMealStatistics} from '../src/lib/social/meal-statistics.ts';
 import {getProfileGrid} from '../src/lib/posts/grid.ts';
 import {listMeals} from '../src/lib/agents/ops.ts';
+import {readPublicFeed} from '../src/lib/social/public-feed.ts';
+import {readPublicMeals} from '../src/lib/social/public-read.ts';
 
 const PLACE_MARKERS = ['owner_places', 'meal_place', 'place_id', '"Home"', 'save_meal_place'];
 
@@ -59,6 +61,8 @@ test('public meal surfaces and list_meals contain no place names or place RPCs',
     link: await readLinkMeal(new Request('http://local/s/' + 'A'.repeat(22)), 'A'.repeat(22), db, false),
     statistics: await readMealStatistics(db, 'meal-1', false),
     mcp: await listMeals({userId: 'owner', tokenId: 'token', mode: 'read_only'}, {}, db),
+    publicFeed: await readPublicFeed(db, null),
+    publicMeals: await readPublicMeals(db, ['00000000-0000-4000-8000-0000000000aa']),
   });
   for (const marker of PLACE_MARKERS) assert.equal(outputs.includes(marker), false, marker);
   assert.equal(db.tables.includes('owner_places'), false);
@@ -69,7 +73,11 @@ test('owner MCP catalog refuses owner_places and post_locations.place_id', () =>
   const ownerTables = fs.readFileSync(path.join(root, 'src/lib/agents/owner-tables.ts'), 'utf8');
   assert.match(ownerTables, /REFUSED_TABLES[^;]*owner_places/);
   assert.match(ownerTables, /REFUSED_COLUMNS[^;]*post_locations\.place_id/);
-  for (const surface of ['src/lib/posts/feed.ts', 'src/lib/social/read.ts', 'src/lib/social/discover.ts', 'src/lib/sharing/link-read.ts', 'src/lib/social/meal-statistics.ts', 'src/lib/agents/ops.ts', 'src/lib/posts/grid.ts']) {
+  for (const surface of [
+    'src/lib/posts/feed.ts', 'src/lib/social/read.ts', 'src/lib/social/discover.ts', 'src/lib/social/public-feed.ts',
+    'src/lib/social/public-read.ts', 'src/lib/sharing/link-read.ts', 'src/lib/social/meal-statistics.ts',
+    'src/lib/agents/ops.ts', 'src/lib/posts/grid.ts', 'src/lib/admin/console.ts',
+  ]) {
     const source = fs.readFileSync(path.join(root, surface), 'utf8');
     assert.doesNotMatch(source, /owner_places|meal_place|my_places/, surface);
   }

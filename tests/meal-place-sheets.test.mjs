@@ -191,6 +191,37 @@ test('ChoosePlaceSheet: move failure shows could not change', async () => {
   assert.ok(copy.includes(en.tryAgain));
 });
 
+test('ChoosePlaceSheet: Try again clears move error so the person can pick again', async () => {
+  let picks = 0;
+  const sheet = mount('src/components/places/ChoosePlaceSheet.tsx', {
+    open: true,
+    postId,
+    currentPlaceId: null,
+    hasMealLocation: false,
+    onClose() {},
+    onPick: async () => {
+      picks++;
+      if (picks === 1) throw Error('move failed');
+    },
+    onWhereIAmNow() {},
+    onNameAtPoint() {},
+  }, {
+    fetch: async () => Response.json({places: [{id: placeId, name: 'Home', meal_count: 1}]}),
+  });
+  sheet.render();
+  await sheet.flush();
+  const row = () => nodes(sheet.render()).find(node => node.type === 'button' && text(node).includes('Home'));
+  await row().props.onClick();
+  await sheet.flush();
+  assert.ok(text(sheet.render()).includes(en.tryAgain));
+  const retry = nodes(sheet.render()).find(node => node.type === 'button' && text(node) === en.tryAgain);
+  retry.props.onClick();
+  assert.ok(!text(sheet.render()).includes(en.couldNotChange));
+  await row().props.onClick();
+  await sheet.flush();
+  assert.equal(picks, 2);
+});
+
 test('ChoosePlaceSheet: saved places, Current mark, Where I am now', async () => {
   const fetches = [];
   const sheet = mount('src/components/places/ChoosePlaceSheet.tsx', {
