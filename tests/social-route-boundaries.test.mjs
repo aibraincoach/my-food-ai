@@ -146,7 +146,7 @@ test('saving a default then opening earlier meals survives the server refresh an
  assert.match(source,/disabled=\{notifyDisabled\|\|\(notifyBlocked&&!groups\.notify\)\}/);
  const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
  vm.runInNewContext(compiled,{exports,fetch:(_url,init)=>{const body=JSON.parse(init.body);requests.push(body);const result=h.api.PATCH(request('/api/social/settings','PATCH',body));pending.push(result);return result;},require(name){if(name==='@/lib/cancellation')return cancellationModule;
-  if(name==='react')return{useState:state,useSyncExternalStore:()=>true};if(name==='next/navigation')return{useRouter:()=>({refresh(){refreshes++;}})};
+  if(name==='react')return{useState:state,useEffect:fn=>{fn();},useSyncExternalStore:()=>true};if(name==='next/navigation')return{useRouter:()=>({refresh(){refreshes++;}})};
   if(name==='next-intl')return{useTranslations:()=>((key,args={})=>Object.entries(args).reduce((s,[k,v])=>s.replaceAll('{'+k+'}',String(v)),messages[key]))};
   if(name==='react/jsx-runtime')return{Fragment:'Fragment',jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})};
   if(name==='@/components/ui/Button')return{Button:'Button'};if(name==='@/components/ui/Sheet')return{Sheet:'Sheet'};if(name==='@/components/ui/Icon')return{Icon:'Icon'};if(name==='./AudienceSheet')return{default:'AudienceSheet',AudienceIcon:'AudienceIcon'};throw Error(name);

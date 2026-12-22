@@ -57,9 +57,8 @@ export default function Thread({postId,readOnly:givenReadOnly=false,mealOwner=fa
   return()=>{live=false;wake.current=()=>{};stopReturn();void client.removeChannel(channel);};
  },[postId,router,fingerprint]);
  const [composerMediaId,setComposerMediaId]=useState<string|null>(()=>photoOrder.length>1?photoOrder[0]??null:null);
- const [photoIndex,setPhotoIndex]=useState(0);
  useEffect(()=>{
-  const onPhoto=(event:Event)=>{const detail=(event as CustomEvent<{postId:string;index:number;mediaId:string|null}>).detail;if(detail.postId!==postId)return;setPhotoIndex(detail.index);setComposerMediaId(detail.mediaId);};
+  const onPhoto=(event:Event)=>{const detail=(event as CustomEvent<{postId:string;index:number;mediaId:string|null}>).detail;if(detail.postId!==postId)return;setComposerMediaId(detail.mediaId);};
   window.addEventListener('meal-photo-active',onPhoto);return()=>window.removeEventListener('meal-photo-active',onPhoto);
  },[postId]);
  const photoNumber=(mediaId:string|null|undefined)=>{if(!mediaId)return null;const index=photoOrder.indexOf(mediaId);return index>=0?index+1:null;};
@@ -94,6 +93,6 @@ export default function Thread({postId,readOnly:givenReadOnly=false,mealOwner=fa
   <FirstRunHint hint="thread" />
   {failed&&!(error&&'key'in error&&error.key==='drinkCorrectionNotExact')?<button type="button" disabled={retrying} onClick={retry} className="min-h-tap text-meta text-text">{retrying?tp('retrying'):tp('tryAgain')}</button>:null}
   {desktopActions}
-  {secondary&&!secondary.data?null:readOnly ? <p className="text-meta text-muted">{t('drinkRecorded')}</p> : <CommentComposer postId={postId} mediaId={photoOrder.length>1?composerMediaId:undefined} aboutPhotoLabel={(()=>{const n=photoOrder.length>1&&composerMediaId?photoNumber(composerMediaId):null;return n?t('aboutPhoto',{number:formatNumber(locale,n,{useGrouping:false})}):null;})()} onClearMedia={mealOwner?undefined:()=>setComposerMediaId(null)} onPosted={append}/>}
+  {secondary&&!secondary.data?null:readOnly ? <p className="text-meta text-muted">{t('drinkRecorded')}</p> : <CommentComposer postId={postId} mediaId={photoOrder.length>1?composerMediaId:undefined} aboutPhotoLabel={(()=>{const n=photoOrder.length>1&&composerMediaId?photoNumber(composerMediaId):null;return n?t('aboutPhoto',{number:formatNumber(locale,n,{useGrouping:false})}):null;})()} onClearMedia={photoOrder.length>1?()=>setComposerMediaId(null):undefined} onPosted={append}/>}
  </section>;
 }

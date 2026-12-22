@@ -117,9 +117,11 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
   const photoRailCount=photoOnly.length;
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('meal-photo-active', {detail: {postId, index: railIndex, mediaId: activeRailMediaId, total: photoRailCount}}));
+  }, [postId, railIndex, activeRailMediaId, photoRailCount]);
+  useEffect(() => {
     const go=(event:Event)=>{const detail=(event as CustomEvent<{postId:string;index?:number;mediaId?:string|null}>).detail;if(detail.postId!==postId)return;if(detail.mediaId){const idx=visibleSlides.findIndex(s=>s.kind==='photo'&&s.id===detail.mediaId);if(idx>=0)setSlide(idx);return;}if(typeof detail.index==='number')setSlide(detail.index);};
     window.addEventListener('meal-photo-go',go);return()=>window.removeEventListener('meal-photo-go',go);
-  }, [postId, railIndex, activeRailMediaId, photoRailCount]);
+  }, [postId, visibleSlides]);
   const firstSlide=visibleSlides[0];
   const activePhoto:DetailPhoto|null=firstSlide?.kind==='photo'
     ? {id:firstSlide.id,url:firstSlide.url,previewUrl:firstSlide.previewUrl,width:firstSlide.width??1,height:firstSlide.height??1,not_eaten:firstSlide.not_eaten}:visibleSlides.length?null:photo;
@@ -197,7 +199,7 @@ export default function OutlineOverlay({ desktopModal=false, desktopHeader, desk
   const photoColumn=<>
     {photoOnly.length > 1 && <div className="px-inset pb-2">
       <p className="text-detail font-semibold">{tt('groupPhotoCounter', {current: formatNumber(locale, counterCurrent, {useGrouping: false}), total: formatNumber(locale, photoOnly.length, {useGrouping: false})})}</p>
-      <div className="mt-2 flex gap-2 overflow-x-auto">{photoOnly.map((entry, index) => entry.id ? <button key={entry.id} type="button" onClick={() => { const slideIdx=visibleSlides.findIndex(s=>s.kind==='photo'&&s.id===entry.id); if(slideIdx>=0)setSlide(slideIdx); }} className={`relative h-12 w-12 shrink-0 overflow-hidden rounded-thumb border ${index === activePhotoOnlyIndex ? 'border-text' : 'border-transparent'}`}>
+      <div className="mt-2 flex gap-2 overflow-x-auto">{photoOnly.map((entry, index) => entry.id ? <button key={entry.id} type="button" aria-label={t('mealPhotoNumber',{number:formatNumber(locale,index+1,{useGrouping:false})})} aria-current={index===activePhotoOnlyIndex?'true':undefined} onClick={() => { const slideIdx=visibleSlides.findIndex(s=>s.kind==='photo'&&s.id===entry.id); if(slideIdx>=0)setSlide(slideIdx); }} className={`relative h-12 w-12 shrink-0 overflow-hidden rounded-thumb border ${index === activePhotoOnlyIndex ? 'border-text' : 'border-transparent'}`}>
         <img src={entry.previewUrl ?? entry.url} alt="" className="size-full object-cover"/>
         {commented.has(entry.id) && <span className="absolute bottom-0.5 right-0.5 size-2 rounded-circle bg-accent"/>}
       </button> : null)}</div>

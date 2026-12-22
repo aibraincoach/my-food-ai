@@ -36,7 +36,6 @@ export default function MealReplies({postId, signedIn, photoOrder = []}: {postId
   const [removed, setRemoved] = useState(false);
   const [selected, setSelected] = useState<Reply | null>(null);
   const [composerMediaId, setComposerMediaId] = useState<string | null>(() => photoOrder.length > 1 ? photoOrder[0] ?? null : null);
-  const [photoIndex, setPhotoIndex] = useState(0);
   const mutation = useRef(false);
   const path = '/api/social/' + postId + '/replies';
   const multiPhoto = photoOrder.length > 1;
@@ -52,7 +51,6 @@ export default function MealReplies({postId, signedIn, photoOrder = []}: {postId
     const onPhoto = (event: Event) => {
       const detail = (event as CustomEvent<{postId: string; index: number; mediaId: string | null}>).detail;
       if (detail.postId !== postId) return;
-      setPhotoIndex(detail.index);
       setComposerMediaId(detail.mediaId);
     };
     window.addEventListener('meal-photo-active', onPhoto);

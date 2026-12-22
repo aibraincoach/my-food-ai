@@ -106,11 +106,11 @@ export default function MealGroupListener() {
 
   const readMealFrom = useCallback(async (postIds: string[]) => {
     const anchor = postIds[0];
-    if (!anchor) return new Date().toISOString();
+    if (!anchor) return '';
     try {
       const {data} = await createClient().from('posts').select('eaten_at').eq('id', anchor).maybeSingle();
-      return typeof data?.eaten_at === 'string' ? data.eaten_at : new Date().toISOString();
-    } catch { return new Date().toISOString(); }
+      return typeof data?.eaten_at === 'string' ? data.eaten_at : '';
+    } catch { return ''; }
   }, []);
 
   const checkPost = useCallback(async (postId: string) => {
@@ -122,7 +122,7 @@ export default function MealGroupListener() {
       if (data?.ok === true && data.action === 'suggest') {
         const suggestion = parseSuggestion(data);
         if (suggestion) {seen.current.add(postId);setQuestion(suggestion);}
-      } else if (data?.ok === true && data.action === 'join' && typeof data.groupId === 'string' && Array.isArray(data.postIds)) {
+      } else if (data?.ok === true && data.action === 'join' && typeof data.groupId === 'string' && Array.isArray(data.postIds) && data.postIds.length > 0) {
         if (data.alreadyJoined !== true) {
           await postAction({action: 'join', groupId: data.groupId, postId, timeZone: deviceZone()});
         }
