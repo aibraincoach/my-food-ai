@@ -2,7 +2,7 @@ import test from 'node:test';
 import {randomUUID} from 'node:crypto';
 import {run} from './sharing-helpers.mjs';
 
-test('another authenticated user cannot read profiles.app_open_at', () => {
+test('profiles RLS hides another user row so peer cannot read app_open_at', () => {
   const owner = randomUUID();
   const other = randomUUID();
   run(`do $t$ declare seen timestamptz; begin
