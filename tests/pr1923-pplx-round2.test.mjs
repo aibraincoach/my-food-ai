@@ -156,19 +156,87 @@ test('AppPresenceBeacon skips guests, pings when signed in, and stops after 401'
   assert.equal(signed.fetchCalls.length, count, '401 clears interval — timer ticks must not add POSTs');
 });
 
-test('Thread passes onClearMedia only for multi-photo meals', async () => {
-  const source = readFileSync(new URL('../src/components/Thread.tsx', import.meta.url), 'utf8');
+async function postCommentViaComposer(props, commentText) {
+  const bodies = [];
+  const exports = {};
+  let hook = 0;
+  const cells = [];
+  const messages = JSON.parse(readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'));
+  vm.runInNewContext(compile('../src/components/CommentComposer.tsx'), {
+    exports,
+    fetch: async (_url, init) => {
+      bodies.push(JSON.parse(init.body));
+      return Response.json({comment: {id: 'c1', author: 'user', body: commentText, created_at: '2026-01-01T00:00:00Z'}});
+    },
+    require(name) {
+      if (name === 'react') {
+        return {
+          useState: initial => {
+            const i = hook++;
+            if (!(i in cells)) cells[i] = typeof initial === 'function' ? initial() : initial;
+            return [cells[i], v => { cells[i] = typeof v === 'function' ? v(cells[i]) : v; }];
+          },
+          useEffect: () => {},
+          useRef: v => ({current: v}),
+        };
+      }
+      if (name === 'react/jsx-runtime') return jsx;
+      if (name === 'next-intl') return {useTranslations: () => key => messages.thread?.[key] ?? key};
+      if (name === '@/i18n/display-error') return {DisplayError: class extends Error {}};
+      if (name === '@/i18n/api-error-text') return {useApiFailureText: () => () => 'api error'};
+      if (name === 'next/navigation') return {useSearchParams: () => null};
+      if (name === '@/components/PostHandle') return {usePostHandle: () => 'Owner'};
+      if (name === '@/components/VoiceRecorder') return {default: () => null};
+      throw Error(name);
+    },
+  });
+  const render = () => {
+    hook = 0;
+    return exports.default({...props, onPosted: () => {}});
+  };
+  let tree = render();
+  flattenNodes(tree).find(n => n.props?.id === 'comment-field').props.onChange({target: {value: commentText}});
+  tree = render();
+  const form = flattenNodes(tree).find(n => typeof n.props?.onSubmit === 'function');
+  await form.props.onSubmit({preventDefault() {}});
+  await turn();
+  return bodies[0];
+}
+
+test('mobile meal detail Thread: photo tag clears for meal-wide comments (same Thread as desktop)', async () => {
+  // Mobile uses PostDetail → Thread with photoOrder (not a separate composer path).
+  const messages = JSON.parse(readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'));
+  const postId = '11111111-1111-4111-8111-111111111111';
+  const photoA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const photoB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   const exports = {};
   let composerProps = null;
-  const effects = [];
+  const effectRuns = [];
   let hook = 0;
   const state = [];
-  const events = new EventTarget();
+  const windowShim = {
+    listeners: {},
+    addEventListener(type, fn) {
+      (this.listeners[type] ??= []).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const list = this.listeners[type];
+      if (list) this.listeners[type] = list.filter(f => f !== fn);
+    },
+    dispatchEvent(event) {
+      for (const fn of this.listeners[event.type] ?? []) fn(event);
+      return true;
+    },
+  };
   const document = Object.assign(new EventTarget(), {visibilityState: 'visible'});
-  const messages = JSON.parse(readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'));
+  function createT(all, namespace) {
+    const bag = all[namespace] ?? all;
+    return (key, args = {}) =>
+      Object.entries(args).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), bag[key] ?? key);
+  }
   vm.runInNewContext(compile('../src/components/Thread.tsx'), {
     exports,
-    window: events,
+    window: windowShim,
     document,
     Event,
     CustomEvent,
@@ -180,7 +248,7 @@ test('Thread passes onClearMedia only for multi-photo meals', async () => {
             if (!(i in state)) state[i] = typeof initial === 'function' ? initial() : initial;
             return [state[i], v => { state[i] = typeof v === 'function' ? v(state[i]) : v; }];
           },
-          useEffect: fn => effects.push(fn),
+          useEffect: fn => effectRuns.push(fn),
           useCallback: fn => fn,
           useRef: v => ({current: v}),
         };
@@ -222,32 +290,45 @@ test('Thread passes onClearMedia only for multi-photo meals', async () => {
       return {};
     }),
   });
-  function createT(all, namespace) {
-    const bag = all[namespace] ?? all;
-    return (key, args = {}) =>
-      Object.entries(args).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), bag[key] ?? key);
-  }
   const base = {
-    postId: '11111111-1111-4111-8111-111111111111',
+    postId,
     mealOwner: true,
     readOnly: false,
     initialComments: [],
     status: 'ready',
     initialized: true,
   };
-  hook = 0;
+  const renderThread = () => {
+    hook = 0;
+    return exports.default({...base, photoOrder: [photoA, photoB]});
+  };
+  renderThread();
+  for (const fn of effectRuns) fn?.();
+  assert.equal(composerProps.mediaId, photoA);
+  assert.equal(composerProps.aboutPhotoLabel, createT(messages, 'thread')('aboutPhoto', {number: '1'}));
+  windowShim.dispatchEvent(new CustomEvent('meal-photo-active', {detail: {postId, index: 1, mediaId: photoB}}));
+  renderThread();
+  assert.equal(composerProps.mediaId, photoB);
+  assert.equal(composerProps.aboutPhotoLabel, createT(messages, 'thread')('aboutPhoto', {number: '2'}));
+  composerProps.onClearMedia();
+  renderThread();
+  assert.equal(composerProps.mediaId, null);
+  assert.equal(composerProps.aboutPhotoLabel, null);
+  const body = await postCommentViaComposer(
+    {postId, mediaId: composerProps.mediaId, aboutPhotoLabel: composerProps.aboutPhotoLabel, onClearMedia: composerProps.onClearMedia},
+    'meal-wide comment',
+  );
+  assert.equal(body.text, 'meal-wide comment');
+  assert.equal(Object.hasOwn(body, 'mediaId'), false, 'cleared tag must omit mediaId from POST JSON');
   state.length = 0;
   composerProps = null;
-  exports.default({...base, photoOrder: ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb']});
-  for (const fn of effects) fn?.();
-  assert.equal(typeof composerProps?.onClearMedia, 'function', 'multi-photo passes clear handler');
+  effectRuns.length = 0;
   hook = 0;
-  state.length = 0;
-  composerProps = null;
-  exports.default({...base, photoOrder: ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa']});
-  for (const fn of effects) fn?.();
+  exports.default({...base, photoOrder: [photoA]});
+  for (const fn of effectRuns) fn?.();
+  hook = 0;
+  exports.default({...base, photoOrder: [photoA]});
   assert.equal(composerProps?.onClearMedia, undefined, 'single-photo omits clear handler');
-  assert.match(source, /onClearMedia=\{photoOrder\.length>1/);
 });
 
 async function mountMealGroupListener({joinPostIds, eatenAt = null}) {
@@ -368,7 +449,7 @@ test('MealGroupSuggest join ignores empty postIds and does not fabricate eaten_a
   assert.doesNotMatch(listenerSource, /return new Date\(\)\.toISOString\(\)/);
 });
 
-test('OutlineOverlay thumb strip renders aria-label and aria-current on the active photo', async () => {
+test('OutlineOverlay thumb strip renders per-photo aria-label and toggles aria-current with active slide', async () => {
   const post = JSON.parse(readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8')).post;
   const slides = [
     {id: 'p1111111-1111-4111-8111-111111111111', url: '/a.jpg', kind: 'photo', width: 10, height: 10, previewUrl: '/a-thumb.jpg'},
@@ -401,14 +482,22 @@ test('OutlineOverlay thumb strip renders aria-label and aria-current on the acti
   const thumbs = flattenNodes(tree).filter(n => n.type === 'button' && /^Meal photo \d+$/.test(n.props?.['aria-label'] ?? ''));
   assert.equal(thumbs.length, 2, 'two photo thumb buttons');
   assert.equal(thumbs[0].props['aria-label'], 'Meal photo 1');
+  assert.equal(thumbs[1].props['aria-label'], 'Meal photo 2');
   assert.equal(thumbs[0].props['aria-current'], 'true');
   assert.equal(thumbs[1].props['aria-current'], undefined);
   const photoRail = flattenNodes(tree).find(n => n.type === 'PhotoRail');
   photoRail.props.onIndexChange(1);
   const tree2 = mounted.render();
   const thumbs2 = flattenNodes(tree2).filter(n => n.type === 'button' && /^Meal photo \d+$/.test(n.props?.['aria-label'] ?? ''));
+  assert.equal(thumbs2[0].props['aria-label'], 'Meal photo 1');
+  assert.equal(thumbs2[1].props['aria-label'], 'Meal photo 2');
   assert.equal(thumbs2[1].props['aria-current'], 'true');
   assert.equal(thumbs2[0].props['aria-current'], undefined);
+  photoRail.props.onIndexChange(0);
+  const tree3 = mounted.render();
+  const thumbs3 = flattenNodes(tree3).filter(n => n.type === 'button' && /^Meal photo \d+$/.test(n.props?.['aria-label'] ?? ''));
+  assert.equal(thumbs3[0].props['aria-current'], 'true');
+  assert.equal(thumbs3[1].props['aria-current'], undefined);
 });
 
 test('meal-photo-go listener deps and dead photoIndex removal', () => {
