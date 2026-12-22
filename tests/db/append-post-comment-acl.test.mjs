@@ -12,6 +12,11 @@ function sql(text) {
   return r.stdout.trim();
 }
 
+test('append_post_comment has no 3-arg overload after 0195', () => {
+  const out = sql(`select to_regprocedure('public.append_post_comment(uuid,uuid,text)') is null;`);
+  assert.equal(out, 't', out);
+});
+
 test('append_post_comment is not executable by authenticated', () => {
   const out = sql(`select
     has_function_privilege('authenticated','public.append_post_comment(uuid,uuid,text,uuid)','execute'),

@@ -15,8 +15,7 @@ select to_regprocedure('public.mark_post_ready(uuid)') is not null as item_insta
 \\else
 ${read('0007_post_items_supersede.sql')}
 \\endif
-select (to_regprocedure('public.append_post_comment(uuid,uuid,text,uuid)') is not null
-  or to_regprocedure('public.append_post_comment(uuid,uuid,text)') is not null) as comments_installed \\gset
+select to_regprocedure('public.append_post_comment(uuid,uuid,text,uuid)') is not null as comments_installed \\gset
 \\if :comments_installed
 \\else
 ${read('0007b_comment_corrections.sql')}
