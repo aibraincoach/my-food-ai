@@ -21,7 +21,8 @@ function mount(file,{fetch=()=>{throw Error('unexpected read');},desktop=false}=
   if(name==='@/i18n/display-error')return displayErrors;
  if(name==='@/i18n/format')return formats;if(name==='next-intl')return englishIntl;;
   if(name==='react')return hooks;if(name==='react/jsx-runtime')return jsx;if(name==='@/lib/media/photo-retry')return{usePhotoRetry:src=>({src,attempt:0,retrying:false,failed:false,key:src,onError(){},onLoad(){}})};
-  if(name==='@/lib/posts/days')return days;if(name==='@/lib/nutrition/totals')return nutrition;if(name==='@/lib/intake/intake')return intake;if(name==='@/lib/theme/tokens')return{tokens};
+  if(name==='@/lib/posts/days')return days;
+  if(name==='@/lib/posts/day-summary')return{daySummaryView:day=>{const pending=day.pending??0,ready=day.posts.length,cause=day.cause??null;const view=pending>0&&ready>0?{key:'consumedSoFarSummary',params:{count:ready,waiting:pending},notice:null}:pending>0&&ready===0&&cause?{key:'waitingDatabaseSummary',params:{count:pending},notice:null}:{key:'consumedSummary',params:{count:ready,pending:pending?'yes':'no',unfinished:pending},notice:null};if(pending>0&&cause)view.notice={key:cause==='down'?'dayOutageDown':'dayOutageBusy',count:pending};return view;}};if(name==='@/lib/nutrition/totals')return nutrition;if(name==='@/lib/intake/intake')return intake;if(name==='@/lib/theme/tokens')return{tokens};
   if(name==='next/navigation')return{useRouter:()=>({refresh(){}})};
   if(name==='@/lib/ui/use-desktop')return{useDesktop:()=>desktop};
   if(name==='@/components/LocalTime')return{useDeviceTimeZone:()=> 'UTC'};
