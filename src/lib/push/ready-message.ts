@@ -41,14 +41,12 @@ export function buildReadyMessage({locale, items, totals, caption}: ReadyMessage
   // unavailable, never "trace" (sumNutrition can set both for a mixed meal).
   const caloriesMissing = (totals.missing?.calories?.length ?? 0) > 0 || (totals.calories == null && !traceOnly.includes('calories'));
   const proteinMissing = (totals.missing?.protein_g?.length ?? 0) > 0 || (totals.protein_g == null && !traceOnly.includes('protein_g'));
-  const calories = (totals.missing?.calories?.length ?? 0) > 0 ? t('caloriesUnavailable')
+  const calories = caloriesMissing ? t('caloriesUnavailable')
     : traceOnly.includes('calories') ? t('traceCalories')
-    : totals.calories != null ? t('calories', {value: formatEnergy(locale, totals.calories)})
-    : t('caloriesUnavailable');
-  const protein = (totals.missing?.protein_g?.length ?? 0) > 0 ? t('proteinUnavailable')
+    : t('calories', {value: formatEnergy(locale, totals.calories)});
+  const protein = proteinMissing ? t('proteinUnavailable')
     : traceOnly.includes('protein_g') ? t('traceProtein')
-    : totals.protein_g != null ? t('protein', {value: formatNutrient(locale, totals.protein_g)})
-    : t('proteinUnavailable');
+    : t('protein', {value: formatNutrient(locale, totals.protein_g)});
   // Both numbers missing: one short phrase instead of two "unavailable" parts.
   const numbers = caloriesMissing && proteinMissing ? t('numbersUnavailable') : `${calories}${sep}${protein}`;
   const budget = READY_TITLE_MAX - length(numbers) - length(sep);

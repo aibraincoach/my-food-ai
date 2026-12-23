@@ -56,6 +56,21 @@ test('buildReadyMessage: numbers are never cut; very long numbers may exceed 60 
   }
 });
 
+test('buildReadyMessage: a long caption shortens with an ellipsis and keeps an empty body', () => {
+  const caption = 'Slow-cooked miso ramen with a soft-boiled egg and scallions';
+  const message = buildReadyMessage({ locale: 'en', items: [], totals: totals(), caption });
+  assert.equal([...message.title].length, 60);
+  assert.ok(message.title.endsWith('… · 512 kcal · 21 g protein'), 'numbers stay whole after the caption cut');
+  assert.equal(message.body, '');
+});
+
+test('buildReadyMessage: numbers alone over 60 chars keep the whole numbers and never throw', () => {
+  const message = buildReadyMessage({ locale: 'en', items: [item('Rice')], totals: totals({ calories: 1234567890123456, protein_g: 98765432109876 }) });
+  assert.equal(message.title, '… · 1,234,567,890,123,456 kcal · 98,765,432,109,876 g protein');
+  assert.ok([...message.title].length > 60, 'title exceeds 60 because the numbers must stay whole');
+  assert.equal(message.body, 'Rice');
+});
+
 test('buildReadyMessage: caption, fallback title and empty body when there is no food list to show', () => {
   assert.deepEqual(buildReadyMessage({ locale: 'en', items: [], totals: totals(), caption: '  Oatmeal\nwith berries ' }), { title: 'Oatmeal · 512 kcal · 21 g protein', body: '' });
   assert.deepEqual(buildReadyMessage({ locale: 'en', items: [], totals: totals(), caption: '   ' }), { title: 'Your meal · 512 kcal · 21 g protein', body: '' });
