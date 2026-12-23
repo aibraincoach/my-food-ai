@@ -86,11 +86,23 @@ test('0196 backfill moves only waiting meals whose job has fdc_outage_requeues >
    update public.posts p set active_job_id=j.id from public.jobs j where j.post_id=p.id and p.id in (a,b,c,d,e,f);
   end $seed$;
   ${backfill}
-  do $check$ declare a uuid; b uuid; c uuid; d uuid; e uuid;
+  do $check$ declare owner uuid; a uuid; b uuid; c uuid; d uuid; e uuid; f uuid; moved int;
   begin
-   select id into a from public.posts where user_id=(select id from public.profiles where handle like 'fdc-backfill-%' order by created_at desc limit 1) and fail_reason='fdc: outage waiting' limit 1;
-   if a is null then raise exception 'no post moved to outage waiting'; end if;
-   if (select count(*) from public.posts where user_id=(select id from public.profiles where handle like 'fdc-backfill-%' order by created_at desc limit 1) and fail_reason='fdc: outage waiting') <> 2 then raise exception 'backfill moved the wrong number of posts'; end if;
+   select id into owner from public.profiles where handle like 'fdc-backfill-%' order by created_at desc limit 1;
+   select p.id into a from public.posts p join public.jobs j on j.id=p.active_job_id where p.user_id=owner and j.payload->>'fdc_outage_requeues'='2';
+   select p.id into b from public.posts p join public.jobs j on j.id=p.active_job_id where p.user_id=owner and j.payload->>'fdc_outage_requeues'='0';
+   select p.id into c from public.posts p join public.jobs j on j.id=p.active_job_id where p.user_id=owner and j.payload ? 'fdc_requeues';
+   select p.id into d from public.posts p join public.jobs j on j.id=p.active_job_id where p.user_id=owner and j.error='fdc: rate limited';
+   select p.id into e from public.posts where user_id=owner and deleted_at is not null;
+   select p.id into f from public.posts p join public.jobs j on j.id=p.active_job_id where p.user_id=owner and coalesce((j.payload->>'fdc_recovered')::boolean,false);
+   moved:=(select count(*) from public.posts where user_id=owner and fail_reason='fdc: outage waiting');
+   if moved <> 2 then raise exception 'backfill moved % posts, expected 2',moved; end if;
+   if (select fail_reason from public.posts where id=a) is distinct from 'fdc: outage waiting' then raise exception 'outage-requeued row not moved'; end if;
+   if (select fail_reason from public.posts where id=f) is distinct from 'fdc: outage waiting' then raise exception 'recovered row not moved'; end if;
+   if (select fail_reason from public.posts where id=b) is distinct from 'fdc: rate limited' then raise exception 'zero-counter row moved'; end if;
+   if (select fail_reason from public.posts where id=c) is distinct from 'fdc: rate limited' then raise exception '429-counter-only row moved'; end if;
+   if (select fail_reason from public.posts where id=d) is distinct from 'fdc: rate limited' then raise exception '429 waiting row moved'; end if;
+   if (select fail_reason from public.posts where id=e) is distinct from 'fdc: rate limited' then raise exception 'deleted row moved'; end if;
   end $check$;
   select 'fdc-outage-backfill: passed';rollback;`);
   assert.match(out, /fdc-outage-backfill: passed/);
