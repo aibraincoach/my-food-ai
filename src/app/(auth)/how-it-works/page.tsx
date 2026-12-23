@@ -298,7 +298,7 @@ async function HowItWorksContent({searchParams}: Props) {
 
         {footer}
       </div>
-      {signedIn && params.notice === '1' && <HowItWorksNotice text={t('notice')}/>}
+      {signedIn && params.notice === '1' && <HowItWorksNotice text={t('notice')} raised/>}
     </HowItWorksSectionProvider>
   </main>;
 

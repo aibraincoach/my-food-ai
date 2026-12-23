@@ -51,12 +51,12 @@ export function HowItWorksLogMeal({className, children}: {className?: string; ch
 }
 
 /** Short notice after returning from Create an account or Sign in. */
-export function HowItWorksNotice({text}: {text: string}) {
+export function HowItWorksNotice({text, raised = false}: {text: string; raised?: boolean}) {
   const [shown, setShown] = useState(true);
   useEffect(() => {
     const timer = window.setTimeout(() => setShown(false), 6000);
     return () => window.clearTimeout(timer);
   }, []);
   if (!shown) return null;
-  return <div role="status" data-how-it-works-notice className="fixed bottom-[calc(28px+env(safe-area-inset-bottom))] left-1/2 z-40 flex w-[calc(100%-40px)] max-w-[350px] -translate-x-1/2 items-center gap-3 rounded-card bg-text px-4 py-3 text-[14px] leading-[1.4] text-surface shadow-[0_8px_24px_rgba(26,25,23,0.2)]"><span className="flex-1">{text}</span></div>;
+  return <div role="status" data-how-it-works-notice className={`fixed ${raised ? 'bottom-[calc(100px+env(safe-area-inset-bottom))]' : 'bottom-[calc(28px+env(safe-area-inset-bottom))]'} left-1/2 z-40 flex w-[calc(100%-40px)] max-w-[350px] -translate-x-1/2 items-center gap-3 rounded-card bg-text px-4 py-3 text-[14px] leading-[1.4] text-surface shadow-[0_8px_24px_rgba(26,25,23,0.2)]`}><span className="flex-1">{text}</span></div>;
 }
