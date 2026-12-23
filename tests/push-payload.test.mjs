@@ -19,62 +19,69 @@ try {
 const totals = (overrides = {}) => ({ calories: 512, protein_g: 21, ...overrides });
 const item = name => ({ name });
 
-test('buildReadyMessage: title names 1, 2 and 3+ detected foods in EN and JA', () => {
-  assert.deepEqual(buildReadyMessage({ locale: 'en', items: [item('Miso ramen with a soft egg')], totals: totals() }), { title: 'Miso ramen with a soft egg', body: '512 kcal · 21 g protein' });
-  assert.equal(buildReadyMessage({ locale: 'en', items: [item('Miso ramen with a soft egg'), item('Pork gyoza')], totals: totals() }).title, 'Miso ramen with a soft egg, Pork gyoza');
-  assert.equal(buildReadyMessage({ locale: 'en', items: [item('Miso ramen'), item('Pork gyoza'), item('Green tea')], totals: totals() }).title, 'Miso ramen, Pork gyoza +1');
-  assert.equal(buildReadyMessage({ locale: 'ja', items: [item('味噌ラーメン'), item('餃子')], totals: totals() }).title, '味噌ラーメン、餃子');
-  const ja3 = buildReadyMessage({ locale: 'ja', items: [item('味噌ラーメン'), item('餃子'), item('緑茶')], totals: totals() });
-  assert.equal(ja3.title, '味噌ラーメン、餃子 他1件');
-  assert.equal(ja3.body, '512 kcal · たんぱく質 21 g');
+test('buildReadyMessage: title leads with the food(s) and puts numbers on the same line; body is empty unless shortened', () => {
+  assert.deepEqual(buildReadyMessage({ locale: 'en', items: [item('Espresso')], totals: { calories: 3, protein_g: 0 } }), { title: 'Espresso · 3 kcal · 0 g protein', body: '' });
+  assert.deepEqual(buildReadyMessage({ locale: 'en', items: [item('Miso ramen with a soft egg')], totals: totals() }), { title: 'Miso ramen with a soft egg · 512 kcal · 21 g protein', body: '' });
+  assert.deepEqual(buildReadyMessage({ locale: 'en', items: [item('Rice'), item('Egg')], totals: totals() }), { title: 'Rice, Egg · 512 kcal · 21 g protein', body: '' });
+  assert.deepEqual(buildReadyMessage({ locale: 'en', items: [item('Miso ramen'), item('Pork gyoza'), item('Green tea')], totals: totals() }), { title: 'Miso ramen, Pork gyoza +1 · 512 kcal · 21 g protein', body: 'Miso ramen, Pork gyoza, Green tea' });
+  assert.deepEqual(buildReadyMessage({ locale: 'ja', items: [item('味噌ラーメン'), item('餃子')], totals: totals() }), { title: '味噌ラーメン、餃子 · 512 kcal · たんぱく質 21 g', body: '' });
+  assert.deepEqual(buildReadyMessage({ locale: 'ja', items: [item('味噌ラーメン'), item('餃子'), item('緑茶')], totals: totals() }), { title: '味噌ラーメン、餃子 他1件 · 512 kcal · たんぱく質 21 g', body: '味噌ラーメン、餃子、緑茶' });
 });
 
-test('buildReadyMessage: long names truncate to 60 chars with an ellipsis; caption and fallback titles', () => {
-  const long = buildReadyMessage({ locale: 'en', items: [item('A'.repeat(80))], totals: totals() });
-  assert.equal([...long.title].length, 60);
-  assert.ok(long.title.endsWith('…'));
-  assert.equal(buildReadyMessage({ locale: 'en', items: [], totals: totals(), caption: '  Oatmeal\nwith berries ' }).title, 'Oatmeal');
-  assert.equal(buildReadyMessage({ locale: 'en', items: [], totals: totals(), caption: '   ' }).title, 'Your meal');
-  assert.equal(buildReadyMessage({ locale: 'ja', items: [], totals: totals(), caption: null }).title, '食事');
-  assert.equal(buildReadyMessage({ locale: 'en', items: [], totals: totals() }).body, '512 kcal · 21 g protein');
-});
-
-test('buildReadyMessage: long 3+ names keep the +N count, no space before the ellipsis, blank caption lines skipped', () => {
+test('buildReadyMessage: a title over 60 chars shortens only the foods part, first to first name +N then with an ellipsis', () => {
+  const two = buildReadyMessage({ locale: 'en', items: [item('Miso ramen with a soft egg'), item('Pork gyoza')], totals: totals() });
+  assert.equal(two.title, 'Miso ramen with a soft egg +1 · 512 kcal · 21 g protein');
+  assert.equal(two.body, 'Miso ramen with a soft egg, Pork gyoza');
   const three = buildReadyMessage({ locale: 'en', items: [item('A'.repeat(40)), item('B'.repeat(40)), item('C')], totals: totals() });
   assert.ok([...three.title].length <= 60, 'title stays within 60 chars');
-  assert.ok(three.title.endsWith('+1'), 'the count suffix survives long names');
-  const cut = buildReadyMessage({ locale: 'en', items: [item('A'.repeat(58) + ' extra topping and more words')], totals: totals() });
-  assert.ok(!cut.title.includes(' …'), 'no trailing space before the ellipsis');
-  assert.ok(cut.title.endsWith('A…'), 'cut lands exactly at the word boundary');
+  assert.equal(three.title, 'A'.repeat(30) + '… +2 · 512 kcal · 21 g protein');
+  assert.equal(three.body, 'A'.repeat(40) + ', ' + 'B'.repeat(40) + ', C');
+  const cut = buildReadyMessage({ locale: 'en', items: [item('A'.repeat(80))], totals: totals() });
+  assert.equal([...cut.title].length, 60);
+  assert.equal(cut.title, 'A'.repeat(33) + '… · 512 kcal · 21 g protein');
+  assert.equal(cut.body, 'A'.repeat(80));
   const sep = buildReadyMessage({ locale: 'en', items: [item('A'.repeat(54)), item('B'.repeat(40)), item('C')], totals: totals() });
-  assert.ok(sep.title.endsWith('+1'), 'the count suffix survives the separator cut');
+  assert.ok([...sep.title].length <= 60, 'title stays within 60 chars');
+  assert.ok(sep.title.endsWith('+2 · 512 kcal · 21 g protein'), 'the numbers and +N survive');
   assert.ok(!sep.title.includes(',…'), 'no dangling separator before the ellipsis');
-  assert.equal(buildReadyMessage({ locale: 'en', items: [], totals: totals(), caption: '\n  Oatmeal\nwith berries' }).title, 'Oatmeal');
+  assert.equal(buildReadyMessage({ locale: 'en', items: [item('A'.repeat(58) + ' extra topping and more words')], totals: totals() }).title.includes(' …'), false, 'no trailing space before the ellipsis');
 });
 
-test('buildReadyMessage: missing, partial and trace-only numbers say unavailable or trace, never 0', () => {
-  assert.equal(buildReadyMessage({ locale: 'en', items: [item('Rice')], totals: totals({ calories: null }) }).body, 'Calories unavailable · 21 g protein');
-  assert.equal(buildReadyMessage({ locale: 'en', items: [item('Rice')], totals: totals({ missing: { calories: ['Rice'] } }) }).body, 'Calories unavailable · 21 g protein');
-  assert.equal(buildReadyMessage({ locale: 'en', items: [item('Rice')], totals: totals({ protein_g: null }) }).body, '512 kcal · Protein unavailable');
-  assert.equal(buildReadyMessage({ locale: 'en', items: [item('Rice')], totals: totals({ missing: { protein_g: ['Rice'] } }) }).body, '512 kcal · Protein unavailable');
-  assert.equal(buildReadyMessage({ locale: 'en', items: [item('Rice')], totals: { calories: null, protein_g: null } }).body, 'Calories unavailable · Protein unavailable');
-  assert.equal(buildReadyMessage({ locale: 'en', items: [item('Rice')], totals: { calories: null, protein_g: null, traceOnly: ['calories', 'protein_g'] } }).body, 'trace kcal · trace protein');
-  assert.equal(buildReadyMessage({ locale: 'ja', items: [item('ご飯')], totals: { calories: null, protein_g: null, traceOnly: ['calories', 'protein_g'] } }).body, '微量 kcal · たんぱく質 微量');
-  assert.equal(buildReadyMessage({ locale: 'ja', items: [item('ご飯')], totals: { calories: null, protein_g: null } }).body, 'カロリーは不明 · たんぱく質は不明');
+test('buildReadyMessage: numbers are never cut; very long numbers may exceed 60 but stay whole', () => {
   for (const locale of ['en', 'ja']) {
     const message = buildReadyMessage({ locale, items: [item('A'.repeat(80)), item('B'.repeat(80))], totals: totals({ calories: 123456, protein_g: 1234 }) });
-    assert.ok([...message.title].length <= 60, 'title stays within 60 chars');
-    assert.ok([...message.body].length <= 45, 'body stays within 45 chars');
+    assert.ok(message.title.includes(locale === 'en' ? '123,456 kcal · 1,234 g protein' : '123,456 kcal · たんぱく質 1,234 g'), 'numbers stay whole');
+    assert.ok(message.title.endsWith(locale === 'en' ? '123,456 kcal · 1,234 g protein' : '123,456 kcal · たんぱく質 1,234 g'));
+    assert.ok([...message.body].length <= 120, 'body stays within 120 chars');
   }
+});
+
+test('buildReadyMessage: caption, fallback title and empty body when there is no food list to show', () => {
+  assert.deepEqual(buildReadyMessage({ locale: 'en', items: [], totals: totals(), caption: '  Oatmeal\nwith berries ' }), { title: 'Oatmeal · 512 kcal · 21 g protein', body: '' });
+  assert.deepEqual(buildReadyMessage({ locale: 'en', items: [], totals: totals(), caption: '   ' }), { title: 'Your meal · 512 kcal · 21 g protein', body: '' });
+  assert.deepEqual(buildReadyMessage({ locale: 'ja', items: [], totals: totals(), caption: null }), { title: '食事 · 512 kcal · たんぱく質 21 g', body: '' });
+  assert.deepEqual(buildReadyMessage({ locale: 'en', items: [], totals: totals() }), { title: 'Your meal · 512 kcal · 21 g protein', body: '' });
+  assert.equal(buildReadyMessage({ locale: 'en', items: [], totals: totals(), caption: '\n  Oatmeal\nwith berries' }).title, 'Oatmeal · 512 kcal · 21 g protein');
+});
+
+test('buildReadyMessage: missing numbers say unavailable or the short phrase; trace only says trace', () => {
+  assert.deepEqual(buildReadyMessage({ locale: 'en', items: [item('Rice')], totals: totals({ calories: null }) }), { title: 'Rice · Calories unavailable · 21 g protein', body: '' });
+  assert.deepEqual(buildReadyMessage({ locale: 'en', items: [item('Rice')], totals: totals({ missing: { calories: ['Rice'] } }) }), { title: 'Rice · Calories unavailable · 21 g protein', body: '' });
+  assert.deepEqual(buildReadyMessage({ locale: 'en', items: [item('Rice')], totals: totals({ protein_g: null }) }), { title: 'Rice · 512 kcal · Protein unavailable', body: '' });
+  assert.deepEqual(buildReadyMessage({ locale: 'en', items: [item('Rice')], totals: totals({ missing: { protein_g: ['Rice'] } }) }), { title: 'Rice · 512 kcal · Protein unavailable', body: '' });
+  assert.deepEqual(buildReadyMessage({ locale: 'en', items: [item('Toast')], totals: { calories: null, protein_g: null } }), { title: 'Toast · numbers unavailable', body: '' });
+  assert.deepEqual(buildReadyMessage({ locale: 'ja', items: [item('ご飯')], totals: { calories: null, protein_g: null } }), { title: 'ご飯 · 数値は不明', body: '' });
+  assert.deepEqual(buildReadyMessage({ locale: 'en', items: [item('Rice')], totals: { calories: null, protein_g: null, traceOnly: ['calories', 'protein_g'] } }), { title: 'Rice · trace kcal · trace protein', body: '' });
+  assert.deepEqual(buildReadyMessage({ locale: 'ja', items: [item('ご飯')], totals: { calories: null, protein_g: null, traceOnly: ['calories', 'protein_g'] } }), { title: 'ご飯 · 微量 kcal · たんぱく質 微量', body: '' });
 });
 
 test('buildReadyMessage: a missing food outranks a trace-only item (mixed meal says unavailable)', () => {
   const mixed = { calories: 0, protein_g: 0, traceOnly: ['calories', 'protein_g'], missing: { calories: ['Other'], protein_g: ['Other'] } };
-  assert.equal(buildReadyMessage({ locale: 'en', items: [item('Rice'), item('Other')], totals: mixed }).body, 'Calories unavailable · Protein unavailable');
+  assert.equal(buildReadyMessage({ locale: 'en', items: [item('Rice'), item('Other')], totals: mixed }).title, 'Rice, Other · numbers unavailable');
   const half = { calories: 0, protein_g: null, traceOnly: ['calories', 'protein_g'], missing: { calories: ['Other'] } };
-  assert.equal(buildReadyMessage({ locale: 'en', items: [item('Rice'), item('Other')], totals: half }).body, 'Calories unavailable · trace protein');
+  assert.equal(buildReadyMessage({ locale: 'en', items: [item('Rice'), item('Other')], totals: half }).title, 'Rice, Other · Calories unavailable · trace protein');
   const jaMixed = buildReadyMessage({ locale: 'ja', items: [item('ご飯'), item('Other')], totals: mixed });
-  assert.equal(jaMixed.body, 'カロリーは不明 · たんぱく質は不明');
+  assert.equal(jaMixed.title, 'ご飯、Other · 数値は不明');
 });
 
 function fakeAdmin({ post, items = [], failItems = false, touched = [] }) {
@@ -115,8 +122,8 @@ test('sendPostPush: a ready meal pushes its detected foods and numbers in the au
     await sendPostPush(fakeAdmin({ post: { user_id: 'owner', status: 'ready', author_locale: 'en', caption: 'Ramen' }, items, touched }), 'meal');
     assert.equal(delivered.length, 1);
     assert.deepEqual(Object.keys(delivered[0]).sort(), ['body', 'postId', 'title']);
-    assert.equal(delivered[0].title, 'Miso ramen with a soft egg, Pork gyoza');
-    assert.equal(delivered[0].body, '792 kcal · 33 g protein');
+    assert.equal(delivered[0].title, 'Miso ramen with a soft egg +1 · 792 kcal · 33 g protein');
+    assert.equal(delivered[0].body, 'Miso ramen with a soft egg, Pork gyoza');
     assert.equal(delivered[0].postId, 'meal');
     assert.ok(!JSON.stringify(delivered[0]).includes('Your meal is ready'), 'the old generic ready title is gone');
     assert.ok(touched.includes('current_post_items') && touched.includes('item_nutrition'));
@@ -124,13 +131,13 @@ test('sendPostPush: a ready meal pushes its detected foods and numbers in the au
 
     delivered.length = 0;
     await sendPostPush(fakeAdmin({ post: { user_id: 'owner', status: 'ready', author_locale: 'ja', caption: 'ラーメン' }, items: [{ id: 'i1', name: '味噌ラーメン', nutrition: { calories: 512, protein_g: 21 } }] }), 'meal');
-    assert.equal(delivered[0].title, '味噌ラーメン');
-    assert.equal(delivered[0].body, '512 kcal · たんぱく質 21 g');
+    assert.equal(delivered[0].title, '味噌ラーメン · 512 kcal · たんぱく質 21 g');
+    assert.equal(delivered[0].body, '');
 
     delivered.length = 0;
     await sendPostPush(fakeAdmin({ post: { user_id: 'owner', status: 'ready', author_locale: null, caption: 'Toast' }, items: [{ id: 'i1', name: 'Toast', nutrition: { calories: 120, protein_g: 4 } }] }), 'meal');
-    assert.equal(delivered[0].title, 'Toast', 'null author_locale falls back to EN');
-    assert.equal(delivered[0].body, '120 kcal · 4 g protein');
+    assert.equal(delivered[0].title, 'Toast · 120 kcal · 4 g protein', 'null author_locale falls back to EN');
+    assert.equal(delivered[0].body, '');
   }
 });
 
@@ -138,14 +145,14 @@ test('sendPostPush: missing numbers say unavailable; a failed item read still no
   {
     delivered.length = 0;
     await sendPostPush(fakeAdmin({ post: { user_id: 'owner', status: 'ready', author_locale: 'en', caption: 'Toast' }, items: [{ id: 'i1', name: 'Toast', nutrition: { calories: null, protein_g: null } }] }), 'meal');
-    assert.equal(delivered[0].title, 'Toast');
-    assert.equal(delivered[0].body, 'Calories unavailable · Protein unavailable');
+    assert.equal(delivered[0].title, 'Toast · numbers unavailable');
+    assert.equal(delivered[0].body, '');
 
     delivered.length = 0;
     await sendPostPush(fakeAdmin({ post: { user_id: 'owner', status: 'ready', author_locale: 'en', caption: 'Toast' }, failItems: true }), 'meal');
     assert.equal(delivered.length, 1, 'a failed item read still notifies');
-    assert.equal(delivered[0].title, 'Your meal');
-    assert.equal(delivered[0].body, 'Calories unavailable · Protein unavailable');
+    assert.equal(delivered[0].title, 'Your meal · numbers unavailable');
+    assert.equal(delivered[0].body, '');
   }
 });
 

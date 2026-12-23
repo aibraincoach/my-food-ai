@@ -2062,6 +2062,7 @@
     "traceCalories": "微量 kcal",
     "traceProtein": "たんぱく質 微量",
     "caloriesUnavailable": "カロリーは不明",
-    "proteinUnavailable": "たんぱく質は不明"
+    "proteinUnavailable": "たんぱく質は不明",
+    "numbersUnavailable": "数値は不明"
   }
 }
