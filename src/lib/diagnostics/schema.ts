@@ -22,7 +22,7 @@ export function screenForPath(path:string):typeof SCREENS[number] {
   if(path==='/')return 'feed';
   if(/^\/posts\/[^/]+\/?$/.test(path))return 'post';
   if(path.startsWith('/days/'))return 'days';
-  if(path==='/profile/about')return 'about';
+  if(path==='/profile/about'||path==='/how-it-works')return 'about';
   if(path==='/profile/deleted')return 'deleted';
   if(path==='/profile/agents'||path.startsWith('/profile/agents/')||path==='/agents'||path.startsWith('/agents/'))return 'agents';
   if(path==='/admin'||path.startsWith('/admin/'))return 'admin';

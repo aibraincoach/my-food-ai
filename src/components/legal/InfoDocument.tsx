@@ -25,6 +25,7 @@ export default async function InfoDocument({kind, searchParams}: {kind: 'about' 
         <p className="mt-1 text-body font-semibold break-words">{OPERATOR.legalName}</p>
         <p className="mt-1 text-body break-words">{OPERATOR.place}</p>
         <div className="mt-6 flex flex-col">
+          <Link href={`/how-it-works?lang=${language}`} className="flex min-h-tap items-center justify-between border-b border-hairline text-body"><span>{labels.howItWorks}</span><span aria-hidden="true" className="text-muted">›</span></Link>
           <Link href={`/privacy?lang=${language}`} className="flex min-h-tap items-center justify-between border-b border-hairline text-body"><span>{labels.privacy}</span><span aria-hidden="true" className="text-muted">›</span></Link>
           <Link href={`/terms?lang=${language}`} className="flex min-h-tap items-center justify-between border-b border-hairline text-body"><span>{labels.terms}</span><span aria-hidden="true" className="text-muted">›</span></Link>
           <Link href={`/contact?lang=${language}`} className="flex min-h-tap items-center justify-between border-b border-hairline text-body"><span>{labels.contactPage}</span><span aria-hidden="true" className="text-muted">›</span></Link>

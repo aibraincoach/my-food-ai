@@ -26,6 +26,7 @@ export async function middleware(request: NextRequest) {
   request.headers.delete(VERIFIED_USER_HEADER);
   request.headers.delete('x-mfa-shell-locale');
   request.headers.delete('x-mfa-link-checked');
+  if(request.nextUrl.pathname==='/profile/about'){const target=request.nextUrl.clone();target.pathname='/how-it-works';return NextResponse.redirect(target,308);}
   if(request.nextUrl.pathname==='/api'){
     const {wantsPlainReference}=await import('@/lib/agents/reference');
     const forwarded=new Headers(request.headers);forwarded.set('x-mfa-app-path','/api');

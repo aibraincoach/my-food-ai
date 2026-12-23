@@ -15,8 +15,8 @@ export const OPERATOR = {
 } as const;
 export const legalLanguageNames = {en: 'English', ja: '日本語'} as const;
 export const legalLabels = {
-  en: {contact: 'Privacy questions and account deletion requests', language: 'Language', privacy: 'Privacy Policy', terms: 'Terms of Service', home: 'Home', navigation: 'Privacy and terms', about: 'About us', whoRuns: 'Who runs this', contactPage: 'Contact', agreementBefore: 'By joining, you agree to the ', agreementBetween: ' and acknowledge the ', agreementAfter: '.'},
-  ja: {contact: 'プライバシーのお問い合わせ・アカウント削除のご依頼', language: '言語', privacy: 'プライバシーポリシー', terms: '利用規約', home: 'ホーム', navigation: 'プライバシーと利用規約', about: '私たちについて', whoRuns: '運営者', contactPage: 'お問い合わせ', agreementBefore: '登録することで、', agreementBetween: 'に同意し、', agreementAfter: 'を確認したものとします。'},
+  en: {contact: 'Privacy questions and account deletion requests', language: 'Language', privacy: 'Privacy Policy', terms: 'Terms of Service', home: 'Home', navigation: 'Privacy and terms', about: 'About us', whoRuns: 'Who runs this', contactPage: 'Contact', howItWorks: 'How it works', apiAndAgents: 'API and agents', agreementBefore: 'By joining, you agree to the ', agreementBetween: ' and acknowledge the ', agreementAfter: '.'},
+  ja: {contact: 'プライバシーのお問い合わせ・アカウント削除のご依頼', language: '言語', privacy: 'プライバシーポリシー', terms: '利用規約', home: 'ホーム', navigation: 'プライバシーと利用規約', about: '私たちについて', whoRuns: '運営者', contactPage: 'お問い合わせ', howItWorks: 'しくみ', apiAndAgents: 'API とエージェント', agreementBefore: '登録することで、', agreementBetween: 'に同意し、', agreementAfter: 'を確認したものとします。'},
 } satisfies Record<LegalLocale, Record<string, string>>;
 // About us and Contact page text. The app description reuses messages about.description.
 export const aboutPage: Record<LegalLocale, {title: string; description: string}> = {

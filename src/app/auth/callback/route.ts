@@ -1,5 +1,5 @@
 import {captureAuthAttribution} from '@/lib/sharing/attribution-auth';
-import {sharedReturnTo,withSharedReturn} from '@/lib/auth/shared-return';
+import {sharedReturnTo,withSharedReturn,withReturnNotice} from '@/lib/auth/shared-return';
 import {getTranslations} from 'next-intl/server';
 import {resolveLocale} from '@/i18n/locales';
 import {createAdminClient} from "@/lib/supabase/admin";
@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
         destination='/join';
       }else{
       const profile=await ensureInitialProfile(createAdminClient(),user.id,handle);
-      destination=profile.created?withSharedReturn('/follow-people',returnTo):(returnTo??'/');
+      destination=profile.created?withSharedReturn('/follow-people',returnTo):(withReturnNotice(returnTo)??'/');
       }
     }catch(error){
       // Once identity is verified, retain the exchanged session and recover the
