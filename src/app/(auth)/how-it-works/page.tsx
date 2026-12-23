@@ -148,8 +148,8 @@ async function HowItWorksContent({searchParams}: Props) {
   </footer>;
 
   const page = <main className="mx-auto flex min-h-dvh w-full max-w-phone flex-col bg-surface pb-10 text-text desktop:max-w-[680px] desktop:px-0 desktop:pb-16">
-    {header}
     <HowItWorksSectionProvider>
+      {header}
       <div className="flex flex-col gap-10 px-screen-x pt-1 desktop:px-0">
         <section className="flex flex-col gap-3.5 desktop:grid desktop:grid-cols-[1fr_260px] desktop:items-center desktop:gap-10">
           <div className="flex flex-col gap-3.5">
