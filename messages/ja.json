@@ -997,6 +997,7 @@
     "dayOutageDown": "米国農務省（USDA）の食品データベースが停止しています。復旧すると{count, plural, one {食事1件} other {食事{count}件}}の計算が完了します。",
     "dayOutageBusy": "食品データベースが混み合っています。{count, plural, one {この食事は} other {これらの食事は}}まもなく完了します。",
     "waitingRowLabel": "待機中",
+    "storyWaitingSummary": "{count, plural, one {食事1件} other {食事{count}件}}、{waiting}件待機中",
     "mealImage": "食事",
     "openDay": "この日を開く ›",
     "chooseDay": "日を選択",

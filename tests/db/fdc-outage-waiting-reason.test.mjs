@@ -16,9 +16,9 @@ function sql(input) {
 
 const migration = readFileSync(new URL('../../supabase/migrations/0196_fdc_outage_waiting_post_reason.sql', import.meta.url), 'utf8');
 const start = migration.indexOf("update public.posts p\n set fail_reason = 'fdc: outage waiting'");
-const end = migration.indexOf("and (j.payload->>'fdc_outage_requeues')::int > 0;", start);
+const end = migration.indexOf("  );", start);
 assert.ok(start >= 0 && end > start, 'backfill statement present in migration');
-const backfill = migration.slice(start, end + "and (j.payload->>'fdc_outage_requeues')::int > 0;".length);
+const backfill = migration.slice(start, end + "  );".length);
 
 test('0196: outage vs 429 reason, recovery reason, backfill and outage wake', () => {
   const out = sql(`
@@ -65,7 +65,7 @@ test('0196 backfill moves only waiting meals whose job has fdc_outage_requeues >
   const out = sql(`
   begin;
   set local lock_timeout='5s';set local statement_timeout='20s';
-  do $seed$ declare owner_id uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); d uuid:=gen_random_uuid(); e uuid:=gen_random_uuid(); ja uuid:=gen_random_uuid(); jb uuid:=gen_random_uuid(); jc uuid:=gen_random_uuid(); jd uuid:=gen_random_uuid(); je uuid:=gen_random_uuid();
+  do $seed$ declare owner_id uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); d uuid:=gen_random_uuid(); e uuid:=gen_random_uuid(); f uuid:=gen_random_uuid(); ja uuid:=gen_random_uuid(); jb uuid:=gen_random_uuid(); jc uuid:=gen_random_uuid(); jd uuid:=gen_random_uuid(); je uuid:=gen_random_uuid(); jf uuid:=gen_random_uuid();
   begin
    insert into auth.users(id) values(owner_id);
    insert into public.profiles(id,handle) values(owner_id,'fdc-backfill-'||substr(owner_id::text,1,8));
@@ -74,21 +74,23 @@ test('0196 backfill moves only waiting meals whose job has fdc_outage_requeues >
     (b,owner_id,'processing','fdc: rate limited',null),
     (c,owner_id,'processing','fdc: rate limited',null),
     (d,owner_id,'processing','fdc: rate limited',null),
-    (e,owner_id,'processing','fdc: rate limited',now());
+    (e,owner_id,'processing','fdc: rate limited',now()),
+    (f,owner_id,'processing','fdc: rate limited',null);
    insert into public.jobs(id,post_id,kind,status,error,payload) values
     (ja,a,'analyze','queued','fdc: unavailable','{"fdc_outage_requeues":2}'),
     (jb,b,'analyze','queued','fdc: unavailable','{"fdc_outage_requeues":0}'),
     (jc,c,'analyze','queued','fdc: unavailable','{"fdc_requeues":3}'),
     (jd,d,'analyze','queued','fdc: rate limited','{"fdc_outage_requeues":4}'),
-    (je,e,'analyze','queued','fdc: unavailable','{"fdc_outage_requeues":5}');
-   update public.posts p set active_job_id=j.id from public.jobs j where j.post_id=p.id and p.id in (a,b,c,d,e);
+    (je,e,'analyze','queued','fdc: unavailable','{"fdc_outage_requeues":5}'),
+    (jf,f,'analyze','queued','fdc: unavailable','{"fdc_recovered":true}');
+   update public.posts p set active_job_id=j.id from public.jobs j where j.post_id=p.id and p.id in (a,b,c,d,e,f);
   end $seed$;
   ${backfill}
   do $check$ declare a uuid; b uuid; c uuid; d uuid; e uuid;
   begin
    select id into a from public.posts where user_id=(select id from public.profiles where handle like 'fdc-backfill-%' order by created_at desc limit 1) and fail_reason='fdc: outage waiting' limit 1;
    if a is null then raise exception 'no post moved to outage waiting'; end if;
-   if (select count(*) from public.posts where user_id=(select id from public.profiles where handle like 'fdc-backfill-%' order by created_at desc limit 1) and fail_reason='fdc: outage waiting') <> 1 then raise exception 'backfill moved the wrong number of posts'; end if;
+   if (select count(*) from public.posts where user_id=(select id from public.profiles where handle like 'fdc-backfill-%' order by created_at desc limit 1) and fail_reason='fdc: outage waiting') <> 2 then raise exception 'backfill moved the wrong number of posts'; end if;
   end $check$;
   select 'fdc-outage-backfill: passed';rollback;`);
   assert.match(out, /fdc-outage-backfill: passed/);

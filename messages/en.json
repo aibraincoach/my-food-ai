@@ -997,6 +997,7 @@
     "dayOutageDown": "The USDA food database is down. {count, plural, one {1 meal} other {{count} meals}} will finish when it's back.",
     "dayOutageBusy": "The food database is busy. {count, plural, one {This meal} other {These meals}} will finish soon.",
     "waitingRowLabel": "Waiting",
+    "storyWaitingSummary": "{count, plural, one {1 meal} other {{count} meals}}, {waiting} waiting",
     "mealImage": "Meal",
     "openDay": "Open the day ›",
     "chooseDay": "Choose a day",

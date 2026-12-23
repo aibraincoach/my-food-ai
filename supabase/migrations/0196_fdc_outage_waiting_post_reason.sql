@@ -126,8 +126,10 @@ update public.posts p
   and p.status in ('queued', 'processing')
   and j.status = 'queued'
   and j.error = 'fdc: unavailable'
-  and jsonb_typeof(j.payload->'fdc_outage_requeues') = 'number'
-  and (j.payload->>'fdc_outage_requeues')::int > 0;
+  and (
+   (jsonb_typeof(j.payload->'fdc_outage_requeues') = 'number' and (j.payload->>'fdc_outage_requeues')::int > 0)
+   or coalesce((j.payload->>'fdc_recovered')::boolean, false)
+  );
 
 notify pgrst, 'reload schema';
 commit;
