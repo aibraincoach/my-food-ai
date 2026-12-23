@@ -127,7 +127,8 @@ update public.posts p
   and j.status = 'queued'
   and j.error = 'fdc: unavailable'
   and (
-   (jsonb_typeof(j.payload->'fdc_outage_requeues') = 'number' and (j.payload->>'fdc_outage_requeues')::int > 0)
+   case when jsonb_typeof(j.payload->'fdc_outage_requeues') = 'number'
+    then (j.payload->>'fdc_outage_requeues')::numeric > 0 else false end
    or coalesce((j.payload->>'fdc_recovered')::boolean, false)
   );
 
