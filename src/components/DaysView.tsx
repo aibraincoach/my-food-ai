@@ -100,7 +100,7 @@ export default function DaysView({ initialMonths, initialMonthErrors, earliest, 
       const data: { day: LoggedDay } = await response.json();
       if (request !== dayRequest.current) return;
       setSelected(date); activeRef.current = data.day; setActive(data.day);
-      if(!matchMedia("(min-width:1024px)").matches)scrollMonth(date.slice(0, 7));
+      if(!matchMedia("(min-width:1024px)").matches){if(data.day.posts.length===0&&(data.day.pending??0)>0)window.scrollTo(0,0);else scrollMonth(date.slice(0, 7));}
       if (updateUrl && !matchMedia("(min-width:1024px)").matches) window.history.replaceState(null, "", url(`/days/${date}`));
     } catch (failure) {
       if (request === dayRequest.current) {
@@ -150,7 +150,8 @@ export default function DaysView({ initialMonths, initialMonthErrors, earliest, 
   useEffect(() => {
     if (!initialDay) return;
     let live = true;
-    void loadThrough(initialDay.date.slice(0, 7)).then(() => { if (live) scrollMonth(initialDay.date.slice(0, 7)); }).catch(() => { if (live) setError(t("monthBehindDayLoadFailed")); });
+    const waitingOnly=initialDay.posts.length===0&&(initialDay.pending??0)>0;
+    void loadThrough(initialDay.date.slice(0, 7)).then(() => { if (live) { if(waitingOnly)window.scrollTo(0,0); else scrollMonth(initialDay.date.slice(0, 7)); } }).catch(() => { if (live) setError(t("monthBehindDayLoadFailed")); });
     return () => { live = false; };
   }, [initialDay?.date, loadThrough, scrollMonth]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
