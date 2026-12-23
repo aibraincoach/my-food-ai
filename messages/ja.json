@@ -594,6 +594,7 @@
     "ringWaitingNotFinishedLabel": "{label}、{count, plural, one {食事1件} other {食事{count}件}}が未完了",
     "ringConsumedWithWaitingLabel": "{label}、{amount} kcal 摂取、{count, plural, one {食事1件} other {食事{count}件}}が待機中",
     "ringConsumedWithWaitingNotFinishedLabel": "{label}、{amount} kcal 摂取、{count, plural, one {食事1件} other {食事{count}件}}が未完了",
+    "ringWaitingWithCountLabel": "{label}、{count, plural, one {食事1件} other {食事{count}件}}が待機中",
     "ringsOutageDown": "米国農務省（USDA）の食品データベースが停止しています。再開すると一部の日が反映されます。",
     "ringsOutageBusy": "食品データベースが混み合っています。一部の日はまだ計算中です。",
     "photographToday": "今日の食事を撮影",

@@ -33,7 +33,6 @@ function mount(status,saved=false,locale="en"){
   vm.runInNewContext(code,{exports,setTimeout:()=>0,clearTimeout:()=>{},Date,Intl,Boolean,Array,CustomEvent,AbortSignal,window:events,require:threadVmRequire(id=>{if(id==='@/lib/ui/post-action-dots')return actionRowLayout;if(id==='@/lib/cancellation')return cancellationModule;
     if(id==='@/lib/worker/failure-message')return{failureMessageKey};
  if(id==='@/lib/posts/post-waiting')return{postWaitingView};
- if(id==='@/lib/posts/post-waiting')return{postWaitingView};
  if(id==='@/i18n/display-error')return displayErrors;
  if(id==='next-intl')return intl;
  if(id==='next-intl/server')return englishIntlServer;

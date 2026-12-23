@@ -594,6 +594,7 @@
     "ringWaitingNotFinishedLabel": "{label}, {count, plural, one {1 meal} other {{count} meals}} not finished",
     "ringConsumedWithWaitingLabel": "{label}, {amount} kcal consumed, {count, plural, one {1 meal} other {{count} meals}} waiting",
     "ringConsumedWithWaitingNotFinishedLabel": "{label}, {amount} kcal consumed, {count, plural, one {1 meal} other {{count} meals}} not finished",
+    "ringWaitingWithCountLabel": "{label}, {count, plural, one {1 meal} other {{count} meals}} waiting",
     "ringsOutageDown": "The USDA food database is down. Some days will fill in when it is back.",
     "ringsOutageBusy": "The food database is busy. Some days are still being worked out.",
     "photographToday": "Photograph a meal today",

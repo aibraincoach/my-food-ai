@@ -152,6 +152,8 @@ test('DayRings: an all-waiting day is a dashed ring with dots, a clock, a link a
   assert.equal(link?.props?.href, '/days/2026-12-20?tz=UTC');
   assert.equal(link?.props?.['aria-label'], 'Sun 20, waiting for the food database');
   assert.match(text(tree), /The USDA food database is down\. Some days will fill in when it is back\./);
+  const note = nodes(tree).find(node => node.type === 'p' && text(node).includes('USDA food database is down'));
+  assert.match(note?.props?.className ?? '', /desktop:hidden/, 'the note stays hidden on desktop like the rings row');
 });
 
 test('DayRings: a mixed day shows the finished total plus + and the waiting count', () => {
@@ -182,6 +184,9 @@ test('DayRings: empty and finished days are unchanged; no cause shows no note', 
   const finished = ring({totals: [{day: '2026-12-20', ready: true, kcal: 600}], days: [{date: '2026-12-20'}]});
   assert.match(JSON.stringify(finished), /"600"/);
   assert.doesNotMatch(JSON.stringify(finished), /···|\+/);
+  const unknown = ring({totals: [{day: '2026-12-20', ready: true, kcal: null, pending: 1, cause: 'busy'}], days: [{date: '2026-12-20'}]});
+  assert.match(JSON.stringify(unknown), /Sun 20, 1 meal waiting/);
+  assert.doesNotMatch(JSON.stringify(unknown), /unavailable kcal consumed/);
   const ordinary = ring({totals: [{day: '2026-12-20', ready: false, kcal: 0, pending: 2, cause: null}], days: [{date: '2026-12-20'}]});
   assert.match(JSON.stringify(ordinary), /···/);
   assert.match(JSON.stringify(ordinary), /Sun 20, 2 meals not finished/);
@@ -224,6 +229,10 @@ test('DaysView shows a waiting day summary, notice and waiting rows, and no empt
   assert.match(desktopText, /Consumed so far: 640 kcal · 1 meal, 1 waiting/);
   assert.match(desktopText, /The food database is busy\. This meal will finish soon\./);
   assert.match(desktopText, /Waiting/);
-  const waitingTree = renderComponent('DesktopDays', {desktop: true, days: {}}, {months: {'2026-12': summary}, today: '2026-12-21', earliest: '2026-12-01', selected: '2026-12-20', active: day, zone: 'UTC', onDay() {}, onOpen() {}, onMonth: async () => {}});
+  let opened = 0;
+  const waitingTree = renderComponent('DesktopDays', {desktop: true, days: {}}, {months: {'2026-12': summary}, today: '2026-12-21', earliest: '2026-12-01', selected: '2026-12-20', active: day, zone: 'UTC', onDay() {}, onOpen() { opened++; }, onMonth: async () => {}});
   assert.ok(!nodes(waitingTree).some(node => node.type === 'button' && text(node).includes('Open the day')), 'no story button on an all-waiting day');
+  const keyHandler = nodes(waitingTree).find(node => typeof node.props?.onKeyDownCapture === 'function')?.props.onKeyDownCapture;
+  keyHandler?.({ key: 'Enter', defaultPrevented: false, metaKey: false, ctrlKey: false, altKey: false, target: { closest: selector => selector === '[data-month]' ? {} : null }, preventDefault() {}, stopPropagation() {} });
+  assert.equal(opened, 0, 'Enter cannot open an empty story on an all-waiting day');
 });

@@ -11,6 +11,7 @@ import * as days from '../src/lib/posts/days.ts';
 import * as nutrition from '../src/lib/nutrition/totals.ts';
 import * as intake from '../src/lib/intake/intake.ts';
 import {tokens} from '../src/lib/theme/tokens.ts';
+import {daySummaryView} from '../src/lib/posts/day-summary.ts';
 const jsx={jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})};
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
 function mount(file,{fetch=()=>{throw Error('unexpected read');},desktop=false}={}) {
@@ -22,7 +23,7 @@ function mount(file,{fetch=()=>{throw Error('unexpected read');},desktop=false}=
  if(name==='@/i18n/format')return formats;if(name==='next-intl')return englishIntl;;
   if(name==='react')return hooks;if(name==='react/jsx-runtime')return jsx;if(name==='@/lib/media/photo-retry')return{usePhotoRetry:src=>({src,attempt:0,retrying:false,failed:false,key:src,onError(){},onLoad(){}})};
   if(name==='@/lib/posts/days')return days;
-  if(name==='@/lib/posts/day-summary')return{daySummaryView:day=>{const pending=day.pending??0,ready=day.posts.length,cause=day.cause??null;const view=pending>0&&ready>0?{key:'consumedSoFarSummary',params:{count:ready,waiting:pending},notice:null}:pending>0&&ready===0&&cause?{key:'waitingDatabaseSummary',params:{count:pending},notice:null}:{key:'consumedSummary',params:{count:ready,pending:pending?'yes':'no',unfinished:pending},notice:null};if(pending>0&&cause)view.notice={key:cause==='down'?'dayOutageDown':'dayOutageBusy',count:pending};return view;}};if(name==='@/lib/nutrition/totals')return nutrition;if(name==='@/lib/intake/intake')return intake;if(name==='@/lib/theme/tokens')return{tokens};
+  if(name==='@/lib/posts/day-summary')return{daySummaryView};if(name==='@/lib/nutrition/totals')return nutrition;if(name==='@/lib/intake/intake')return intake;if(name==='@/lib/theme/tokens')return{tokens};
   if(name==='next/navigation')return{useRouter:()=>({refresh(){}})};
   if(name==='@/lib/ui/use-desktop')return{useDesktop:()=>desktop};
   if(name==='@/components/LocalTime')return{useDeviceTimeZone:()=> 'UTC'};

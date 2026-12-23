@@ -84,7 +84,7 @@ export default function DayRings({days,totals,today,zone,zoneKnown,ownerId,earli
    const dayLabel=waiting?t('ringUpdatingLabel',{label})
     :!hasDay?t('ringEmptyLabel',{label})
     :allWaiting?(cause?t('ringWaitingDatabaseLabel',{label}):t('ringWaitingNotFinishedLabel',{label,count:pendingCount}))
-    :mixedWaiting?(cause?t('ringConsumedWithWaitingLabel',{label,amount:shownKcal||t('unavailable'),count:pendingCount}):t('ringConsumedWithWaitingNotFinishedLabel',{label,amount:shownKcal||t('unavailable'),count:pendingCount}))
+    :mixedWaiting?(shownKcal?(cause?t('ringConsumedWithWaitingLabel',{label,amount:shownKcal,count:pendingCount}):t('ringConsumedWithWaitingNotFinishedLabel',{label,amount:shownKcal,count:pendingCount})):(cause?t('ringWaitingWithCountLabel',{label,count:pendingCount}):t('ringWaitingNotFinishedLabel',{label,count:pendingCount})))
     :total?.kcal==null?t('ringUnavailableLabel',{label})
     :t('ringConsumedLabel',{label,amount:total.traceOnly?tn('trace'):formatEnergy(locale,total.kcal)});
    const traceNote=total?.trace?.length&&!total.traceOnly?tn('includesTraceAmounts'):undefined;
@@ -92,6 +92,6 @@ export default function DayRings({days,totals,today,zone,zoneKnown,ownerId,earli
    return index===0?<button key={day} type="button" aria-label={t('photographToday')} title={traceNote} onClick={todayAction} className={className}>{content}</button>:hasDay?<Link key={day} aria-label={traceNote?dayLabel+(locale==='ja'?'':' ')+traceNote:dayLabel} title={traceNote} href={withZone(`/days/${day}`,zone,zoneKnown)} className={className}>{content}</Link>:<span key={day} aria-label={traceNote?dayLabel+(locale==='ja'?'':' ')+traceNote:dayLabel} title={traceNote} className={className}>{content}</span>;
   })}
  </nav>
- {noteCause&&<p role="status" className="flex items-start gap-1.5 px-inset pb-1 text-meta text-muted"><span aria-hidden="true" className="mt-[1px] flex size-[16px] shrink-0 items-center justify-center rounded-full border border-muted text-[11px] font-semibold leading-none">{NOTICE_MARK}</span><span>{noteCause==='down'?t('ringsOutageDown'):t('ringsOutageBusy')}</span></p>}
+ {noteCause&&<p role="status" className="desktop:hidden flex items-start gap-1.5 px-inset pb-1 text-meta text-muted"><span aria-hidden="true" className="mt-[1px] flex size-[16px] shrink-0 items-center justify-center rounded-full border border-muted text-[11px] font-semibold leading-none">{NOTICE_MARK}</span><span>{noteCause==='down'?t('ringsOutageDown'):t('ringsOutageBusy')}</span></p>}
  </>;
 }
