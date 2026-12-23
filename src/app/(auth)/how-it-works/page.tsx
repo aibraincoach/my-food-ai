@@ -129,7 +129,7 @@ async function HowItWorksContent({searchParams}: Props) {
   </div>;
 
   const footer = <footer className="mt-2 rounded-none bg-card px-screen-x pb-8 pt-5 desktop:mt-8 desktop:rounded-[16px] desktop:px-5">
-    <nav aria-label={labels.navigation} className="grid grid-cols-2 gap-x-4 desktop:grid-cols-6">
+    <nav aria-label={labels.navigation} className="grid grid-cols-2 gap-x-4 desktop:flex desktop:flex-wrap desktop:justify-between desktop:gap-x-3">
       {[
         [`/how-it-works?lang=${language}`, t('navHowItWorks'), true],
         [`/about?lang=${language}`, labels.about, false],
@@ -147,14 +147,14 @@ async function HowItWorksContent({searchParams}: Props) {
     </p>
   </footer>;
 
-  const page = <main className="mx-auto flex min-h-dvh w-full max-w-phone flex-col bg-surface pb-10 text-text desktop:max-w-[680px] desktop:px-0 desktop:pb-16">
+  const page = <main className="mx-auto flex min-h-dvh w-full max-w-phone flex-col bg-surface pb-10 text-text desktop:max-w-[720px] desktop:px-0 desktop:pb-16">
     <HowItWorksSectionProvider>
       {header}
       <div className="flex flex-col gap-10 px-screen-x pt-1 desktop:px-0">
-        <section className="flex flex-col gap-3.5 desktop:grid desktop:grid-cols-[1fr_260px] desktop:items-center desktop:gap-10">
+        <section className="flex flex-col gap-3.5 desktop:grid desktop:grid-cols-[1fr_250px] desktop:items-center desktop:gap-8">
           <div className="flex flex-col gap-3.5">
             <span className="text-[13px] font-semibold text-accent">{aboutTitle}</span>
-            <h1 className="text-[32px] font-semibold leading-[1.15] tracking-[-0.8px] text-balance desktop:text-[42px]">{t('headline')}</h1>
+            <h1 className="text-[32px] font-semibold leading-[1.15] tracking-[-0.8px] text-balance desktop:text-[40px]">{t('headline')}</h1>
             <p className="text-[16px] leading-[1.6] text-muted">{t('intro')}</p>
             {topActions}
           </div>

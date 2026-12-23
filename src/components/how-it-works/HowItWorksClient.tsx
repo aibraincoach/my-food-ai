@@ -27,7 +27,13 @@ export function HowItWorksSectionProvider({children}: {children: ReactNode}) {
       setSection(bestRatio >= 0.25 ? best : '');
     }, {threshold: [0, 0.25, 0.5, 0.75, 1]});
     for (const element of elements) observer.observe(element);
-    return () => observer.disconnect();
+    // Returning from Create an account or Sign in can arrive before the browser scrolls to the hash.
+    const hash = window.location.hash.slice(1);
+    let frame = 0;
+    if ((SECTIONS as readonly string[]).includes(hash)) {
+      frame = window.requestAnimationFrame(() => document.getElementById(hash)?.scrollIntoView());
+    }
+    return () => { observer.disconnect(); window.cancelAnimationFrame(frame); };
   }, []);
   return <SectionContext.Provider value={section}>{children}</SectionContext.Provider>;
 }
