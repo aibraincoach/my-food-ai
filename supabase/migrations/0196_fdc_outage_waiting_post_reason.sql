@@ -129,7 +129,8 @@ update public.posts p
   and (
    case when jsonb_typeof(j.payload->'fdc_outage_requeues') = 'number'
     then (j.payload->>'fdc_outage_requeues')::numeric > 0 else false end
-   or coalesce((j.payload->>'fdc_recovered')::boolean, false)
+   or case when jsonb_typeof(j.payload->'fdc_recovered') = 'boolean'
+    then (j.payload->>'fdc_recovered')::boolean else false end
   );
 
 notify pgrst, 'reload schema';
