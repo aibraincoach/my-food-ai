@@ -207,7 +207,7 @@ begin
         )
       ) order by gr.newest desc, gr.cluster_id)
       from grouped gr
-      cross join lateral public.map_area_center(gr.sample_lat, gr.sample_lng) c
+      left join lateral public.map_area_center(gr.sample_lat, gr.sample_lng) c on true
     ), '[]'::jsonb),
     'noLocation', (
       select count(*)::integer from public.posts p

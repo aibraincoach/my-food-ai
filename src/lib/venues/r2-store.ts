@@ -73,7 +73,7 @@ export function createR2VenueStore(config: VenueR2Config): VenueStore {
         return value;
       } catch (error) {
         const status = (error as {$metadata?: {httpStatusCode?: number}}).$metadata?.httpStatusCode;
-        if ((error as {name?: string}).name === 'NoSuchKey' || status === 404) return null;
+        if ((error as {name?: string}).name === 'NoSuchKey' || status === 404) { cacheSet(cacheKey(key), null); return null; }
         throw error;
       }
     },

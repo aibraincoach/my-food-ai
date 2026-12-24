@@ -40,7 +40,8 @@ test('capture sends the picked venue with the post at the top level and clears i
   assert.match(route, /if \(venue !== null && \(location === null \|\| !validVenueInput\(venue\)\)\)/);
   assert.match(route, /update\(\{ venue \}\)/);
   const capture = readFileSync(new URL('../src/components/CaptureSheet.tsx', import.meta.url), 'utf8');
-  assert.match(capture, /venue:locationEnabled&&location\?venue:null/);
+  assert.match(capture, /const effectiveVenue=locationEnabled&&location\?venue:null/);
+  assert.match(capture, /venue:effectiveVenue/);
   assert.match(capture, /currentPlaceId=\{venue\?\.id\?\?null\}/);
 });
 
