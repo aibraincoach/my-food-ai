@@ -12,6 +12,7 @@ import {refreshVenues} from '../src/lib/venues/refresh.ts';
 import {readPickedVenue} from '../src/lib/venues/attach.ts';
 import {validVenueInput, normaliseVenueInput, mealVenueFromRow} from '../src/lib/venues/validation.ts';
 import {OWNER_TABLES, REFUSED_COLUMNS, REFUSED_TABLES} from '../src/lib/agents/owner-tables.ts';
+import {readFileSync} from 'node:fs';
 
 const RELEASE = '2026-12-16.0';
 const venue = (id, name, lat, lng, confidence = 0.9) => ({id, name, category: 'cafe', address: `${name} street`, lat, lng, confidence, source: 'meta'});
@@ -29,6 +30,18 @@ test('venue input validation accepts only real Overture-shaped records at confid
   assert.deepEqual(normaliseVenueInput({...good, name: '  Spillstone Coffee ', category: '  ', address: undefined, source: undefined}), {...good, name: 'Spillstone Coffee', category: null, address: null, source: null});
   assert.deepEqual(mealVenueFromRow({place_id: 'g1', name: 'Cafe', category: 'cafe', address: 'x', distance_m: 120, lat: 3.15, lng: 101.7, has_location: true}), {place_id: 'g1', name: 'Cafe', category: 'cafe', address: 'x', distance_m: 120, lat: 3.15, lng: 101.7, has_location: true});
   assert.deepEqual(mealVenueFromRow({place_id: null, has_location: false}), {place_id: null, name: null, category: null, address: null, distance_m: null, lat: null, lng: null, has_location: false});
+});
+
+test('capture sends the picked venue with the post at the top level and clears it when location is off', () => {
+  const create = readFileSync(new URL('../src/lib/posts/create.ts', import.meta.url), 'utf8');
+  assert.match(create, /\{\s*operation_id: pending\.id,[^}]*\.\.\.options/);
+  const route = readFileSync(new URL('../src/app/api/posts/route.ts', import.meta.url), 'utf8');
+  assert.match(route, /const venue = body\.venue \?\? null/);
+  assert.match(route, /if \(venue !== null && \(location === null \|\| !validVenueInput\(venue\)\)\)/);
+  assert.match(route, /update\(\{ venue \}\)/);
+  const capture = readFileSync(new URL('../src/components/CaptureSheet.tsx', import.meta.url), 'utf8');
+  assert.match(capture, /venue:locationEnabled&&location\?venue:null/);
+  assert.match(capture, /currentPlaceId=\{venue\?\.id\?\?null\}/);
 });
 
 test('owner MCP refuses the venues table and place columns', () => {
