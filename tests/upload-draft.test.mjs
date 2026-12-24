@@ -9,7 +9,7 @@ const image={width:10,height:10,phash:'1',original:new Blob(['original']),feed:n
 const upload={position:0,originalPath:'owner/stage/0.jpg',feedPath:'owner/stage/0.feed.jpg',originalSignedUrl:'https://storage.invalid/original',feedSignedUrl:'https://storage.invalid/feed'};
 const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
 const draftTable=(draft={published:false,venue:null})=>{const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:draft,error:null})};return q;};
-const withDraftFrom=(db,draft)=>({from(table){assert.equal(table,'post_upload_drafts');return draftTable(draft);},...db});
+const withDraftFrom=(db,draft)=>({...db,from(table){assert.equal(table,'post_upload_drafts');return draftTable(draft);}});
 
 test('photo intent without a selected file never reaches the server',async()=>{
  const draft=new PostUploadDraft(async()=>image,async()=>{throw Error('must not request')},async()=>false,()=>id);
@@ -70,7 +70,7 @@ test('publication service delegates only an owner-scoped atomic RPC and propagat
 });
 test('an already-published draft tombstone does not re-attach its stored venue',async()=>{
  const calls=[];const venue={id:'gers-spillstone',name:'Cafe',category:'cafe',lat:35,lng:139,source:'test',confidence:0.9};
- const db=withDraftFrom({async rpc(name,args){calls.push([name,args]);return {data:id,error:null}},async from(){throw Error('attach must not run');}}, {published:true,venue});
+ const db=withDraftFrom({async rpc(name,args){calls.push([name,args]);return {data:id,error:null}}}, {published:true,venue});
  assert.equal(await publishUpload(db,'owner',id,'en'),id);assert.equal(calls.length,1);
 });
 test('an expired stage keeps the selected file but starts a fresh operation on explicit retry',async()=>{
