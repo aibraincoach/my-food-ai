@@ -21,14 +21,20 @@ function one(sql){
 const groupMigrationFiles=['0181_meal_groups.sql','0182_meal_group_delete_restore.sql','0183_meal_group_suggestions.sql','0184_public_meal_group_links.sql','0185_meal_group_notification_read.sql','0186_meal_group_map.sql','0187_owner_meal_group_access.sql','0188_meal_group_share_links.sql','0189_meal_group_visibility.sql','0190_meal_group_pplx_rework.sql','0191_public_meal_ids_cards.sql','0192_join_share_pplx_medium.sql','0193_owner_mcp_feed_merge_remove_dismiss.sql'];
 let groupSchemaPresent=true;
 function reapplyVenuesMap(){
- const body=readFileSync(new URL('../../supabase/migrations/0197_venues.sql',import.meta.url),'utf8');
- const block=body.match(/create or replace function public\.map_my_places\(\)[\s\S]*?^end \$\$;/m);
- if(!block)throw new Error('map_my_places missing from 0197_venues.sql');
- const r=psql(`${block[0]}
+ // Prefer 0198 owner-map + publish fixes; falling back to 0197 keeps older stacks working.
+ for (const file of ['0198_venues_pplx_blocking.sql', '0197_venues.sql']) {
+  const body=readFileSync(new URL('../../supabase/migrations/'+file,import.meta.url),'utf8');
+  const map=body.match(/create or replace function public\.map_my_places\(\)[\s\S]*?^end \$\$;/m);
+  const publish=body.match(/create or replace function public\.publish_uploaded_post_before_saved\([\s\S]*?^end \$\$;/m);
+  if(!map&&!publish)continue;
+  const r=psql(`${publish?.[0]??''}${map?`${map[0]}
 revoke all on function public.map_my_places() from public, anon;
 grant execute on function public.map_my_places() to authenticated, service_role;
-notify pgrst, 'reload schema';`);
- if(r.status!==0)throw new Error('reapply venues map: '+r.stderr);
+`:''}notify pgrst, 'reload schema';`);
+  if(r.status!==0)throw new Error('reapply venues from '+file+': '+r.stderr);
+  return;
+ }
+ throw new Error('map_my_places missing from 0197/0198 migrations');
 }
 function reapplyGroupMigrations(){
  if(groupSchemaPresent)return;
