@@ -22,7 +22,7 @@ export async function readToday(supabase: SupabaseClient, userId: string, zone: 
   return {
     view: { date: today, posts, totals: day?.totals ?? sumNutrition([]) },
     // The same function getDayTotals uses for every other day circle.
-    total: dayTotalFromMeals(today, meals),
+    total: dayTotalFromMeals(today, meals, day?.waiting ?? []),
   };
 }
 

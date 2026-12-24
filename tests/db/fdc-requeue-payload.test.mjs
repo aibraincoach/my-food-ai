@@ -35,7 +35,7 @@ test('claim_owned_job returns the job payload carrying fdc_requeues',()=>{
   select * into stored from public.jobs where id=job_id;
   if stored.status<>'queued' or stored.payload->>'fdc_requeues' is distinct from '1' then raise exception 'requeue changed status or payload: %',stored.payload; end if;
   if stored.attempts<>0 then raise exception 'requeue consumed a failed attempt: %',stored.attempts; end if;
-  if (select fail_reason from public.posts where id=post_id) is distinct from 'fdc: rate limited' then raise exception 'retrying line marker missing for fdc: unavailable requeue'; end if;
+  if (select fail_reason from public.posts where id=post_id) is distinct from 'fdc: outage waiting' then raise exception 'outage waiting marker missing for fdc: unavailable requeue'; end if;
  end $test$;
  select 'fdc-requeue-payload: passed';rollback;`;
  const run=spawnSync('psql',['-X','-qAt','--dbname',process.env.SUPABASE_DB_URL,'-v','ON_ERROR_STOP=1'],{input:sql,encoding:'utf8',timeout:10000});
