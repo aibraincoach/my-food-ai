@@ -53,6 +53,10 @@ test('venues link, owner-only move/unlink, grey pin, map pins and closed venues'
    select name,distance_m into vname,vdist from public.meal_venue(p1);
    if vname is distinct from 'Spillstone Coffee' or vdist is null then raise exception 'meal_venue missing venue: % %',vname,vdist; end if;
 
+   -- An anonymous session cannot read or move it either.
+   perform set_config('request.jwt.claims',jsonb_build_object('sub',u1,'role','authenticated','is_anonymous',true)::text,true);
+   if exists(select 1 from public.meal_venue(p1)) then raise exception 'anonymous session read the venue'; end if;
+   begin perform public.move_meal_to_venue(p1,'gers-spillstone'); raise exception 'anonymous session moved the meal'; exception when sqlstate '42501' then null; end;
    -- Another account cannot read or move this meal's venue.
    perform set_config('request.jwt.claims',jsonb_build_object('sub',u2,'role','authenticated')::text,true);
    if exists(select 1 from public.meal_venue(p1)) then raise exception 'other account read the venue'; end if;

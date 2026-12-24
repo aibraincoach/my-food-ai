@@ -10,7 +10,7 @@ licence texts under venues/<release>/licences/. Food places only
 (taxonomy.hierarchy[1] = 'food_and_drink'), confidence >= 0.7 by default, with
 Overture's own id kept. Re-running the same release changes nothing.
 """
-import argparse, gzip, json, os, re, struct, sys, time
+import argparse, gzip, json, math, os, re, struct, sys, time
 
 BASE32 = '0123456789bcdefghjkmnpqrstuvwxyz'
 DEFAULT_COUNTRIES = ['CA', 'US', 'JP', 'ID', 'VN', 'TH', 'MY', 'SG']
@@ -141,7 +141,7 @@ def main():
         lat, lng = point
         if bbox and not (bbox[0] <= lat <= bbox[2] and bbox[1] <= lng <= bbox[3]):
             return
-        if points and not any(abs(lat - float(pt['lat'])) <= 0.003 and abs(lng - float(pt['lng'])) <= 0.003 for pt in points):
+        if points and not any(abs(lat - float(pt['lat'])) <= 0.003 and abs(lng - float(pt['lng'])) <= 0.003 / max(0.2, math.cos(math.radians(float(pt['lat'])))) for pt in points):
             return
         if country:
             seen_countries.add(country)
@@ -162,7 +162,8 @@ def main():
 
     if boxes:
         for plat, plng in boxes:
-            consume(base_where + [f'bbox.xmax >= {plng - 0.003} and bbox.xmin <= {plng + 0.003} and bbox.ymax >= {plat - 0.003} and bbox.ymin <= {plat + 0.003}'])
+            dlng = 0.003 / max(0.2, math.cos(math.radians(plat)))
+            consume(base_where + [f'bbox.xmax >= {plng - dlng} and bbox.xmin <= {plng + dlng} and bbox.ymax >= {plat - 0.003} and bbox.ymin <= {plat + 0.003}'])
     elif bbox:
         consume(base_where + [f'bbox.xmax >= {bbox[1]} and bbox.xmin <= {bbox[3]} and bbox.ymax >= {bbox[0]} and bbox.ymin <= {bbox[2]}'])
     else:

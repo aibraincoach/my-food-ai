@@ -71,6 +71,7 @@ grant execute on function public.mark_closed_venues(text[]) to service_role;
 create or replace function public.owned_meal(p_post uuid) returns void
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 begin
+  if coalesce((auth.jwt()->>'is_anonymous')::boolean, false) then raise exception 'Sign in required' using errcode = '42501'; end if;
   if not exists (select 1 from public.posts where id = p_post and user_id = auth.uid() and deleted_at is null) then
     raise exception 'Meal not found' using errcode = 'P0002';
   end if;
@@ -85,6 +86,7 @@ language sql stable security definer set search_path = public, pg_temp as $$
   left join public.post_locations l on l.post_id = m.id
   left join public.venues v on v.id = l.place_id
   where m.id = p_post and m.user_id = auth.uid() and m.deleted_at is null
+    and not coalesce((auth.jwt()->>'is_anonymous')::boolean, false)
 $$;
 
 -- Move the meal to a real venue in one transaction: the meal takes the venue's
@@ -94,6 +96,7 @@ create or replace function public.move_meal_to_venue_for(p_post uuid, p_user uui
 returns void language plpgsql security definer set search_path = public, pg_temp as $$
 declare v public.venues; prev_lat double precision; prev_lng double precision; from_lat double precision; from_lng double precision; dist real;
 begin
+  if coalesce((auth.jwt()->>'is_anonymous')::boolean, false) then raise exception 'Sign in required' using errcode = '42501'; end if;
   if p_user is null or not exists (select 1 from public.posts where id = p_post and user_id = p_user and deleted_at is null) then
     raise exception 'Meal not found' using errcode = 'P0002';
   end if;
@@ -137,7 +140,7 @@ create or replace function public.move_area_meals_to_venue(p_area text, p_venue 
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare v public.venues; n integer := 0;
 begin
-  if auth.uid() is null then raise exception 'Sign in required' using errcode = '42501'; end if;
+  if auth.uid() is null or coalesce((auth.jwt()->>'is_anonymous')::boolean, false) then raise exception 'Sign in required' using errcode = '42501'; end if;
   if p_area is null or p_area = '' then raise exception 'Area is required' using errcode = '22023'; end if;
   if p_anchor is null or not exists (
     select 1 from public.posts a join public.post_locations al on al.post_id = a.id
@@ -165,7 +168,7 @@ create or replace function public.map_my_places() returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare uid uuid := auth.uid(); result jsonb;
 begin
-  if uid is null then raise exception 'Sign in required' using errcode = '42501'; end if;
+  if uid is null or coalesce((auth.jwt()->>'is_anonymous')::boolean, false) then raise exception 'Sign in required' using errcode = '42501'; end if;
   with located as (
     select p.id, p.user_id, p.caption, p.eaten_at, l.lat, l.lng, l.place_id,
       v.name as venue_name, v.lat as venue_lat, v.lng as venue_lng,
