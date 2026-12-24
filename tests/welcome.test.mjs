@@ -64,7 +64,7 @@ test('the signed-out hero uses the same signup and public feed in English and Ja
    '@/lib/social/public-feed':{readSharedFirstPage:async(db,locale)=>{assert.equal(db,reader);return page;},readPublicFeed:async db=>{assert.equal(db,reader);return page;}},
    '@/lib/social/meal-statistics':{mealStatisticsViewer:async()=>null,recordServedMeals:()=>{}},
    '@/components/i18n/CaptureMessages':{default:'capture-messages'},
-   '@/components/BrandMark':{BrandMark:'brand'},'@/lib/brand':{APP_NAME:'No Excuses Food App'},
+   '@/components/BrandMark':{BrandMark:'brand'},'@/lib/brand':{APP_NAME:'No Excuses Food App'},'@/lib/legal/content':{legalLocale:v=>v==='ja'?'ja':'en',legalLabels:{en:{howItWorks:'How it works',about:'About us',contactPage:'Contact',privacy:'Privacy Policy',terms:'Terms of Service',apiAndAgents:'API and agents'},ja:{howItWorks:'しくみ',about:'私たちについて',contactPage:'お問い合わせ',privacy:'プライバシーポリシー',terms:'利用規約',apiAndAgents:'API とエージェント'}}},
    '@/components/ui/Icon':{Icon:'icon'},'./PublicFeed':{default:'public-feed'},
   };
   vm.runInNewContext(code,{exports,require:name=>{assert.ok(deps[name],name);return deps[name];}});
@@ -72,9 +72,12 @@ test('the signed-out hero uses the same signup and public feed in English and Ja
   const links=tree.filter(node=>node.type==='link');
   const join=links.find(link=>link.props.children===dictionary.publicFront.createAccount);
   assert.equal(join.props.href,`/sign-up?lang=${locale}&returnTo=%2Fm%2F23456789`);
-  assert.equal(links.find(link=>link.props.children===dictionary.publicFront.howItWorks).props.href,`/how-it-works?lang=${locale}&returnTo=%2Fm%2F23456789`);
-  assert.deepEqual(links.slice(-5).map(link=>link.props.href),[
-   `/privacy?lang=${locale}`,`/terms?lang=${locale}`,'/agents/guide','/api','/mcp',
+  const howLink=links.find(link=>link.props.href===`/how-it-works?lang=${locale}&returnTo=%2Fm%2F23456789`);
+  assert.ok(howLink,'How it works link under the main buttons');
+  assert.equal(howLink.props.children[0].props.children,dictionary.publicFront.howItWorks);
+  assert.deepEqual(links.slice(-6).map(link=>link.props.href),[
+   `/how-it-works?lang=${locale}&returnTo=%2Fm%2F23456789`,`/about?lang=${locale}`,`/contact?lang=${locale}`,
+   `/privacy?lang=${locale}`,`/terms?lang=${locale}`,'/api',
   ]);
   assert.equal(tree.find(node=>node.type==='public-feed').props.initial,page);
   assert.equal(tree.find(node=>node.type==='section'&&node.props['aria-label']===dictionary.publicFront.example)?.props.children.props.initial,page);

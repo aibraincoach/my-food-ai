@@ -8,6 +8,7 @@ import {readSharedFirstPage} from '@/lib/social/public-feed';
 import CaptureMessages from '@/components/i18n/CaptureMessages';
 import {BrandMark} from '@/components/BrandMark';
 import {APP_NAME} from '@/lib/brand';
+import {legalLabels,legalLocale} from '@/lib/legal/content';
 import {Icon} from '@/components/ui/Icon';
 import PublicFeed from './PublicFeed';
 import {mealStatisticsViewer,recordServedMeals} from '@/lib/social/meal-statistics';
@@ -31,9 +32,12 @@ export default async function PublicFrontPage({returnTo}:{returnTo?:string|null}
   }
   const signIn=withSharedReturn('/sign-in?lang='+locale,returnTo);
   const signUp=withSharedReturn('/sign-up?lang='+locale,returnTo??'/first-meal');
+  const legal=legalLabels[legalLocale(locale)];
   const footerLinks=[
-    ['/privacy?lang='+locale,t('privacy')],['/terms?lang='+locale,t('terms')],
-    ['/agents/guide',t('agentReference')],['/api',t('api')],['/mcp',t('mcp')],
+    [withSharedReturn('/how-it-works?lang='+locale,returnTo),legal.howItWorks],
+    ['/about?lang='+locale,legal.about],['/contact?lang='+locale,legal.contactPage],
+    ['/privacy?lang='+locale,legal.privacy],['/terms?lang='+locale,legal.terms],
+    ['/api',legal.apiAndAgents],
   ];
   // Server request time for the example cards' relative age; rendered once per request, not re-rendered.
   // eslint-disable-next-line react-hooks/purity
@@ -57,12 +61,10 @@ export default async function PublicFrontPage({returnTo}:{returnTo?:string|null}
               <Link href={signUp} className="flex min-h-12 flex-1 items-center justify-center rounded-field bg-text px-4 text-detail font-semibold text-surface desktop:min-h-[52px]">{t('createAccount')}</Link>
               <Link href={signIn} className="flex min-h-12 flex-1 items-center justify-center rounded-field border border-hairline bg-surface px-4 text-detail font-semibold desktop:min-h-[52px]">{auth('signIn')}</Link>
             </div>
+            <Link href={withSharedReturn('/how-it-works?lang='+locale,returnTo)} className="mt-2 inline-flex min-h-tap items-center text-[13px] font-semibold underline underline-offset-[3px]"><span>{t('howItWorks')}</span><span aria-hidden="true" className="ml-1">›</span></Link>
           </section>
           <section aria-labelledby="front-capabilities" className="mt-5 flex flex-col gap-2.5 desktop:mt-8">
-            <div className="flex items-baseline justify-between gap-2 text-[13px] font-semibold">
-              <h2 id="front-capabilities">{t('whatItDoes')}</h2>
-              <Link href={withSharedReturn('/how-it-works?lang='+locale,returnTo)} className="underline underline-offset-[3px]">{t('howItWorks')}</Link>
-            </div>
+            <h2 id="front-capabilities" className="text-[13px] font-semibold">{t('whatItDoes')}</h2>
             <ul className="grid grid-cols-3 gap-2">
               {methods.map(([icon,key])=><li key={key} className="flex flex-col items-center gap-1.5 rounded-field bg-card px-1 py-3 text-[13px]">
                 <Icon name={icon} size={20}/>{t(key)}

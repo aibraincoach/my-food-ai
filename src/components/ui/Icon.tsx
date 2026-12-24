@@ -1,7 +1,7 @@
 import type { SVGProps } from 'react';
 import { tokens } from '@/lib/theme/tokens';
 
-export type IconName = 'settings' | 'home' | 'search' | 'compass' | 'heart' | 'arrow-up' | 'plus' | 'days' | 'profile' | 'close' | 'back' | 'chevron-down' | 'camera' | 'thumb' | 'mic' | 'flip' | 'entry-camera' | 'entry-text' | 'entry-drink' | 'entry-coffee' | 'entry-meds' | 'thumb-up' | 'thumb-down' | 'comment' | 'log-again' | 'bookmark' | 'chevron-right' | 'clock' | 'photo-add' | 'pin' | 'person-plus' | 'check';
+export type IconName = 'eye' | 'book' | 'waves' | 'pencil' | 'agent' | 'feed' | 'lock' | 'trash' | 'settings' | 'home' | 'search' | 'compass' | 'heart' | 'arrow-up' | 'plus' | 'days' | 'profile' | 'close' | 'back' | 'chevron-down' | 'camera' | 'thumb' | 'mic' | 'flip' | 'entry-camera' | 'entry-text' | 'entry-drink' | 'entry-coffee' | 'entry-meds' | 'thumb-up' | 'thumb-down' | 'comment' | 'log-again' | 'bookmark' | 'chevron-right' | 'clock' | 'photo-add' | 'pin' | 'person-plus' | 'check';
 type Props = SVGProps<SVGSVGElement> & { name: IconName; active?: boolean; down?: boolean; size?: number; label?: string };
 
 export function Icon({ name, active = false, down = false, size, label, style, ...props }: Props) {
@@ -10,6 +10,14 @@ export function Icon({ name, active = false, down = false, size, label, style, .
     : name === 'thumb' ? tokens.icon.thumbStroke : tokens.icon.stroke;
   const dimension = size ?? (name === 'chevron-down' ? tokens.spacing['icon-small'] : name === 'thumb' ? tokens.spacing['icon-thumb'] : tokens.spacing.icon);
   const shapes = {
+    eye: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></>,
+    book: <><path d="M5 5.5A2 2 0 0 1 7 4h12v14H7a2 2 0 0 0-2 2V5.5Z"/><path d="M5 20a2 2 0 0 1 2-2h12v2.5H7"/></>,
+    waves: <path d="M4.5 9.5c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0M4.5 15.5c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0"/>,
+    pencil: <path d="M15.5 5.5l3 3L9 18H6v-3l9.5-9.5Z"/>,
+    agent: <path d="M9 3.5v4M15 3.5v4M6.5 7.5h11v3a5.5 5.5 0 0 1-11 0v-3ZM12 16v4.5"/>,
+    feed: <><rect x="4.5" y="4.5" width="15" height="7" rx="2"/><rect x="4.5" y="14" width="15" height="5.5" rx="2"/></>,
+    lock: <><rect x="5.5" y="10.5" width="13" height="9" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></>,
+    trash: <path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7"/>,
     settings: <><path d="m9.4 4.5.6-2.5h4l.6 2.5 1.8 1 2.5-.7 2 3.4-1.9 1.8v2l1.9 1.8-2 3.4-2.5-.7-1.8 1L14 22h-4l-.6-2.5-1.8-1-2.5.7-2-3.4L5 14v-2L3.1 10.2l2-3.4 2.5.7z"/><circle cx="12" cy="12" r="3.2"/></>,
     'person-plus': <><circle cx="10" cy="8" r="3.5"/><path d="M3 20c0-4 3-6 7-6s7 2 7 6M19 6v6M16 9h6"/></>,
     check: <path d="m5 12 4 4L19 6"/>,

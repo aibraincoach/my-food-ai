@@ -149,3 +149,13 @@ html[data-effects] nav[data-pill] {
   from { scale: 1.15; }
   to { scale: 1; }
 }
+
+/* #1735: the How it works step-2 photo develops in once; shown finished under reduced motion. */
+@keyframes develop {
+  from { filter: grayscale(1) brightness(1.5); opacity: .35; }
+  to { filter: none; opacity: 1; }
+}
+.how-it-works-develop { animation: develop 2.4s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .how-it-works-develop { animation: none; }
+}

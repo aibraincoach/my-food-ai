@@ -1,6 +1,6 @@
 "use server";
 import {captureAuthAttribution} from '@/lib/sharing/attribution-auth';
-import {sharedReturnTo,withSharedReturn} from '@/lib/auth/shared-return';
+import {sharedReturnTo,withSharedReturn,withReturnNotice} from '@/lib/auth/shared-return';
 
 import {SITE_URL} from '@/lib/brand';
 import {getTranslations} from 'next-intl/server';
@@ -101,7 +101,7 @@ export async function signInWithFeedback(formData: FormData): Promise<string> {
     : error.code === "over_request_rate_limit" || error.status === 429 ? t('tooManyAttempts')
     : t('signinFailure');
   if(data?.user?.id)await captureAuthAttribution(data.user.id);
-  redirect(returnTo??"/");
+  redirect(withReturnNotice(returnTo)??"/");
 }
 
 export async function signIn(formData: FormData): Promise<void> {
