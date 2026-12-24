@@ -1,0 +1,187 @@
+// #1592 Round 108: venue copy, place row, choose/search sheet and own map parser.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+import {englishIntl} from './fixtures/english-intl.mjs';
+import {venueCategoryLabel, formatVenueDistance} from '../src/lib/venues/category.ts';
+import {parseOwnMapResponse} from '../src/lib/map/map.ts';
+import {CDLA_TEXT, APACHE_TEXT, FOURSQUARE_TEXT, OVERTURE_FILTERED_NOTICE} from '../src/lib/venues/licence-texts.ts';
+
+const jsx = (type, props) => ({type, props});
+const turn = () => new Promise(resolve => setImmediate(resolve));
+const en = JSON.parse(readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'));
+const ja = JSON.parse(readFileSync(new URL('../messages/ja.json', import.meta.url), 'utf8'));
+const venue = {id: 'gers-1', name: 'Spillstone Coffee', category: 'coffee_shop', address: '12 Jalan A', lat: 3.15, lng: 101.7, confidence: 0.95, source: 'meta', distance_m: 149};
+const nearby = {...venue, id: 'gers-2', name: 'Other Cafe', distance_m: 42};
+
+function mount(file, {fetch, location = null, hooks} = {}) {
+  const code = ts.transpileModule(readFileSync(new URL(`../src/components/${file}.tsx`, import.meta.url), 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022}}).outputText;
+  const slots = []; let cursor = 0; const effects = []; const exports = {};
+  const react = hooks ?? {
+    useState(initial) { const index = cursor++; if (!(index in slots)) slots[index] = typeof initial === 'function' ? initial() : initial; return [slots[index], value => { slots[index] = typeof value === 'function' ? value(slots[index]) : value; }]; },
+    useEffect(run, deps) { const key = JSON.stringify(deps ?? null); const index = cursor++; const previous = slots[index]; if (!previous || previous.key !== key) { slots[index] = {key}; effects.push(run); } },
+    useRef(initial) { const index = cursor++; return slots[index] ??= {current: initial}; },
+    useCallback: fn => fn,
+  };
+  vm.runInNewContext(code, {exports, Date, Intl, Boolean, Array, JSON, Object, Math, Map, Set, String, Number, CustomEvent, AbortController, setTimeout, clearTimeout, console,
+    window: new EventTarget(), document: {cookie: '', querySelector: () => null}, fetch: fetch ?? (async () => { throw Error('no fetch'); }),
+    require(name) {
+      if (name === 'next-intl') return englishIntl;
+      if (name === 'react') return react;
+      if (name === 'react/jsx-runtime') return {jsx, jsxs: jsx, Fragment: 'fragment'};
+      if (name === 'next/navigation') return {useRouter: () => ({refresh() {}})};
+      if (name === 'next/link') return {default: 'a'};
+      if (name === '@/components/ui/Sheet') return {Sheet: ({children}) => jsx('sheet', {children})};
+      if (name === '@/components/ui/Button') return {Button: ({children, onClick, disabled, variant}) => jsx('button', {onClick, disabled, variant, children})};
+      if (name === '@/lib/location/capture') return {requestLocation: async () => location};
+      if (name === '@/lib/venues/category') return {venueCategoryLabel, formatVenueDistance};
+      if (name === '@/lib/venues/validation') return {mealVenueFromRow: row => ({place_id: row.place_id ?? null, name: row.name ?? null, category: row.category ?? null, address: row.address ?? null, distance_m: row.distance_m ?? null, lat: row.lat ?? null, lng: row.lng ?? null, has_location: Boolean(row.has_location)})};
+      if (name === '@/components/places/ChooseVenueSheet') return {default: props => jsx('ChooseVenueSheet', props)};
+      throw Error(name);
+    }});
+  const expand = node => {
+    if (node == null || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') return expand(node.type(node.props));
+    return {...node, props: {...node.props, children: expand(node.props?.children)}};
+  };
+  const render = props => { cursor = 0; return expand(exports.default(props)); };
+  const flush = async () => { const runs = effects.splice(0); for (const run of runs) run(); await turn(); await turn(); };
+  return {render, flush};
+}
+function nodes(tree) { if (!tree || typeof tree !== 'object') return []; if (Array.isArray(tree)) return tree.flatMap(nodes); return [tree, ...nodes(tree.props?.children)]; }
+function text(tree) { if (tree == null || typeof tree === 'boolean') return ''; if (Array.isArray(tree)) return tree.map(text).join(' '); return typeof tree === 'object' ? text(tree.props?.children) : String(tree); }
+
+test('venue category and distance labels', () => {
+  assert.equal(venueCategoryLabel('coffee_shop'), 'Café');
+  assert.equal(venueCategoryLabel('fast_food_restaurant'), 'Fast food');
+  assert.equal(venueCategoryLabel('some_new_kind'), 'Some New Kind');
+  assert.equal(venueCategoryLabel(null), null);
+  assert.equal(formatVenueDistance(42), '0.1 km');
+  assert.equal(formatVenueDistance(99), '0.1 km');
+  assert.equal(formatVenueDistance(149), '0.1 km');
+  assert.equal(formatVenueDistance(150), '0.2 km');
+  assert.equal(formatVenueDistance(null), null);
+});
+
+test('place row shows the venue, category and distance, or No place with Add a place', () => {
+  const withVenue = mount('places/MealVenueSection');
+  const tree = withVenue.render({postId: 'p', initial: {place_id: 'gers-1', name: 'Spillstone Coffee', category: 'coffee_shop', address: null, distance_m: 150, lat: 3.15, lng: 101.7, has_location: true}});
+  const body = text(tree);
+  assert.match(body, /Place: Spillstone Coffee/);
+  assert.match(body, /Change/);
+  assert.match(body, /Café · 0\.2 km/);
+  assert.match(body, /Only you see this\./);
+  assert.equal(nodes(tree).find(node => node.type === 'ChooseVenueSheet')?.props?.currentPlaceId, 'gers-1');
+  const noVenue = mount('places/MealVenueSection');
+  const plain = text(noVenue.render({postId: 'p', initial: {place_id: null, name: null, category: null, address: null, distance_m: null, lat: null, lng: null, has_location: false}}));
+  assert.match(plain, /Place: No place/);
+  assert.match(plain, /Add a place/);
+  assert.match(plain, /Only you see this\./);
+});
+
+test('Choose a place sheet: nearby list, Current not a move target, search states and Where I am now', async () => {
+  const calls = [];
+  const fetcher = async url => {
+    calls.push(url);
+    if (url.startsWith('/api/venues/nearby')) return Response.json({venues: [venue, nearby]});
+    if (url.includes('q=nothing')) return Response.json({venues: []});
+    return Response.json({venues: [venue]});
+  };
+  const sheet = mount('places/ChooseVenueSheet', {fetch: fetcher, location: {lat: 3.16, lng: 101.71, accuracy_m: 5}});
+  const props = {open: true, currentPlaceId: 'gers-1', point: {lat: 3.15, lng: 101.7}, onClose() {}, onPick: async () => {}};
+  let tree = sheet.render(props);
+  await sheet.flush();
+  tree = sheet.render(props);
+  const body = text(tree);
+  assert.match(body, /Choose a place/);
+  assert.match(body, /Nearby places\. Only you see them\./);
+  assert.match(body, /Spillstone Coffee\s+· Current/);
+  assert.match(body, /Other Cafe/);
+  assert.match(body, /Café · 0\.1 km/);
+  assert.match(body, /Place data: Overture Maps\./);
+  const buttons = nodes(tree).filter(node => node.type === 'button');
+  assert.equal(buttons.find(button => text(button).includes('Spillstone Coffee'))?.props?.disabled, true, 'Current is not a move target');
+  assert.equal(buttons.find(button => text(button).includes('Other Cafe'))?.props?.disabled, false);
+  assert.ok(buttons.some(button => text(button) === 'Where I am now'));
+  assert.ok(buttons.some(button => text(button) === 'Cancel'));
+
+  // Where I am now reads the location once and reloads nearby around it.
+  buttons.find(button => text(button) === 'Where I am now').props.onClick();
+  await turn(); await turn(); await turn();
+  tree = sheet.render(props);
+  await sheet.flush(); await sheet.flush();
+  tree = sheet.render(props);
+  assert.ok(calls.some(url => url === '/api/venues/nearby?lat=3.16&lng=101.71'), 'nearby reloads at the new point: ' + JSON.stringify(calls));
+
+  // Search by name.
+  const input = nodes(tree).find(node => node.type === 'input');
+  input.props.onChange({target: {value: 'other'}});
+  tree = sheet.render(props);
+  await sheet.flush();
+  await new Promise(resolve => setTimeout(resolve, 350));
+  await turn(); await turn();
+  tree = sheet.render(props);
+  assert.ok(calls.some(url => url.includes('/api/venues/search?') && url.includes('q=other')));
+  input.props.onChange({target: {value: 'nothing'}});
+  tree = sheet.render(props);
+  await sheet.flush();
+  await new Promise(resolve => setTimeout(resolve, 350));
+  await turn(); await turn();
+  tree = sheet.render(props);
+  assert.match(text(tree), /No places match “nothing”\./);
+  assert.ok(nodes(tree).some(node => node.type === 'button' && text(node) === 'Try another name'));
+});
+
+test('Choose a place sheet shows the no-nearby state and a failed change with Try again', async () => {
+  const fetcher = async () => Response.json({venues: []});
+  const sheet = mount('places/ChooseVenueSheet', {fetch: fetcher});
+  const props = {open: true, point: {lat: 3.15, lng: 101.7}, onClose() {}, onPick: async () => { throw Error('no'); }};
+  let tree = sheet.render(props);
+  await sheet.flush();
+  tree = sheet.render(props);
+  assert.match(text(tree), /No places found nearby\. Search by name\./);
+
+  const withRows = mount('places/ChooseVenueSheet', {fetch: async () => Response.json({venues: [nearby]})});
+  let t2 = withRows.render(props);
+  await withRows.flush();
+  t2 = withRows.render(props);
+  nodes(t2).filter(node => node.type === 'button').find(button => text(button).includes('Other Cafe')).props.onClick();
+  await turn(); await turn();
+  t2 = withRows.render(props);
+  assert.match(text(t2), /Could not change\./);
+  assert.ok(nodes(t2).some(node => node.type === 'button' && text(node) === 'Try again'));
+});
+
+test('own map parser accepts venue names and grey pins, and rejects bad shapes', () => {
+  const meal = {id: '10000000-0000-4000-8000-000000000001', caption: 'Ramen', eaten_at: '2026-12-20T12:00:00Z', kcal: 500};
+  const venuePin = {id: 'venue:gers-1', name: 'Spillstone Coffee', venue_id: 'gers-1', area_id: '3:101', lat: 3.15, lng: 101.7, count: 1, meals: [meal]};
+  const greyPin = {id: '3:101', name: null, venue_id: null, area_id: '3:101', lat: 3.15, lng: 101.7, count: 1, meals: [meal]};
+  const parsed = parseOwnMapResponse({places: [venuePin, greyPin], noLocation: 0});
+  assert.ok(parsed);
+  assert.equal(parsed.places[0].name, 'Spillstone Coffee');
+  assert.equal(parsed.places[0].venueId, 'gers-1');
+  assert.equal(parsed.places[0].areaId, '3:101');
+  assert.equal(parsed.places[1].name, null);
+  assert.equal(parseOwnMapResponse({places: [{...venuePin, name: 5}], noLocation: 0}), null);
+  assert.equal(parseOwnMapResponse({places: [{...venuePin, venue_id: 5}], noLocation: 0}), null);
+  assert.equal(parseOwnMapResponse({places: [{...venuePin, area_id: ''}], noLocation: 0}), null);
+});
+
+test('Japanese place strings exist and the notices licence texts are present', () => {
+  for (const key of ['choosePlace', 'nearbySubtitle', 'searchByName', 'whereIAmNow', 'noNearby', 'noResults', 'removeTitle', 'removeBody', 'findTheVenue', 'placeDataAttribution', 'choosePlaceAtCapture']) {
+    assert.ok(en.place[key], 'en.place.' + key);
+    assert.ok(ja.place[key], 'ja.place.' + key);
+    assert.notEqual(en.place[key], ja.place[key], key);
+  }
+  assert.match(CDLA_TEXT, /Community Data License Agreement/);
+  assert.match(APACHE_TEXT, /Apache License/);
+  assert.match(FOURSQUARE_TEXT, /Foursquare/);
+  assert.match(OVERTURE_FILTERED_NOTICE, /filtered subset/);
+  const notices = readFileSync(new URL('../src/app/notices/page.tsx', import.meta.url), 'utf8');
+  assert.match(notices, /CDLA/);
+  assert.match(notices, /APACHE/);
+  assert.match(notices, /FOURSQUARE/);
+});

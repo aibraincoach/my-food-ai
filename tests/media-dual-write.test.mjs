@@ -101,7 +101,8 @@ test('publish retires staging in the same request after RPC commit; an RPC failu
  try{
   for(const fail of [false,true]){
    const f=fixture();f.primaryObjects.set(path,Buffer.from('photo'));
-   const db={storage:{from:()=>({remove:async keys=>f.primary.remove(keys)})},async rpc(){assert.equal(f.primaryObjects.size,1,'source survives until commit');return fail?{data:null,error:{message:'failed'}}:{data:'post',error:null};}};
+   const draftTable=()=>{const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{venue:null},error:null})};return q;};
+   const db={from:table=>{assert.equal(table,'post_upload_drafts');return draftTable();},storage:{from:()=>({remove:async keys=>f.primary.remove(keys)})},async rpc(){assert.equal(f.primaryObjects.size,1,'source survives until commit');return fail?{data:null,error:{message:'failed'}}:{data:'post',error:null};}};
    const mirror=async()=>{const result=await mirrorLoadedMedia(f.primary,f.mirror,path,body('photo'),options);assert.equal(result.error,null);return[path];};
    if(fail)await assert.rejects(publishUpload(db,'alice','post','en',mirror));
    else assert.equal(await publishUpload(db,'alice','post','en',mirror),'post');

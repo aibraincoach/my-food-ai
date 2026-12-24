@@ -1,0 +1,100 @@
+// SUPABASE_DB_URL=<isolated migrated database> node --test tests/db/venues.test.mjs
+// #1592 Round 108 / Step B: venues table, owner-only meal venue link, move/unlink,
+// grey-pin "Find the venue", venue map pins and closed venues, against real SQL.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+
+function sql(input) {
+  assert.ok(process.env.SUPABASE_DB_URL, 'SUPABASE_DB_URL is required');
+  const run = spawnSync('psql', ['-X', '-qAt', '--dbname', process.env.SUPABASE_DB_URL, '-v', 'ON_ERROR_STOP=1'], { input, encoding: 'utf8', timeout: 20000 });
+  assert.ifError(run.error);
+  assert.equal(run.status, 0, run.stderr);
+  return run.stdout.trim();
+}
+
+test('venues link, owner-only move/unlink, grey pin, map pins and closed venues', () => {
+  const out = sql(`
+  begin;
+  set local lock_timeout='5s';set local statement_timeout='20s';
+  do $test$ declare
+    u1 uuid:=gen_random_uuid(); u2 uuid:=gen_random_uuid();
+    p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid();
+    lat double precision:=35.6595; lng double precision:=139.7005;
+    area text; moved int; n int; m jsonb; row public.post_locations; mv record; vname text; vdist real; vcount int;
+  begin
+   if has_table_privilege('authenticated','public.venues','select') then raise exception 'venues exposed to authenticated'; end if;
+   if has_table_privilege('anon','public.venues','select') then raise exception 'venues exposed to anon'; end if;
+   if not has_table_privilege('service_role','public.venues','select') then raise exception 'service_role cannot read venues'; end if;
+
+   insert into auth.users(id) values(u1),(u2);
+   insert into public.profiles(id,handle) values(u1,'venue-a-'||substr(u1::text,1,6)),(u2,'venue-b-'||substr(u2::text,1,6));
+   perform public.upsert_venue('gers-spillstone','Spillstone Coffee','coffee_shop','12 Jalan A',lat,lng,0.95,'meta','2026-12-16.0');
+
+   insert into public.posts(id,user_id,caption,eaten_at,status,visibility,show_on_map) values
+    (p1,u1,'meal one','2026-12-20T08:00:00Z','ready','everyone',true),
+    (p2,u1,'meal two','2026-12-20T12:00:00Z','ready','everyone',true),
+    (p3,u2,'other meal','2026-12-20T12:00:00Z','ready','everyone',true),
+    (p4,u1,'no venue meal','2026-12-21T12:00:00Z','ready','everyone',true);
+   insert into public.post_locations(post_id,lat,lng,accuracy_m) values
+    (p1,lat+0.0004,lng+0.0004,10),(p2,lat+0.0005,lng+0.0004,10),(p3,lat+0.0004,lng+0.0004,10),(p4,lat+0.05,lng+0.05,10);
+
+   perform set_config('request.jwt.claims',jsonb_build_object('sub',u1,'role','authenticated')::text,true);
+   select * into mv from public.meal_venue(p1);
+   if not mv.has_location or mv.place_id is not null then raise exception 'unlinked meal wrong: % %',mv.has_location,mv.place_id; end if;
+
+   -- Moving to the venue takes the venue's point, stores the measured distance and turns off Show on the map.
+   perform public.move_meal_to_venue(p1,'gers-spillstone');
+   select * into row from public.post_locations where post_id=p1;
+   if row.place_id is distinct from 'gers-spillstone' then raise exception 'move did not link venue'; end if;
+   if row.lat<>lat or row.lng<>lng then raise exception 'move did not take venue point'; end if;
+   if row.place_distance_m is null or row.place_distance_m<30 or row.place_distance_m>80 then raise exception 'distance not stored: %',row.place_distance_m; end if;
+   if (select show_on_map from public.posts where id=p1) then raise exception 'move left show_on_map on'; end if;
+   select name,distance_m into vname,vdist from public.meal_venue(p1);
+   if vname is distinct from 'Spillstone Coffee' or vdist is null then raise exception 'meal_venue missing venue: % %',vname,vdist; end if;
+
+   -- An anonymous session cannot read or move it either.
+   perform set_config('request.jwt.claims',jsonb_build_object('sub',u1,'role','authenticated','is_anonymous',true)::text,true);
+   if exists(select 1 from public.meal_venue(p1)) then raise exception 'anonymous session read the venue'; end if;
+   begin perform public.move_meal_to_venue(p1,'gers-spillstone'); raise exception 'anonymous session moved the meal'; exception when sqlstate '42501' then null; end;
+   -- Another account cannot read or move this meal's venue.
+   perform set_config('request.jwt.claims',jsonb_build_object('sub',u2,'role','authenticated')::text,true);
+   if exists(select 1 from public.meal_venue(p1)) then raise exception 'other account read the venue'; end if;
+   begin perform public.move_meal_to_venue(p1,'gers-spillstone'); raise exception 'other account moved the meal'; exception when sqlstate 'P0002' then null; end;
+   -- u2's own meal at the same point is untouched by u1's grey-pin move below.
+   perform public.move_meal_to_venue(p3,'gers-spillstone');
+
+   perform set_config('request.jwt.claims',jsonb_build_object('sub',u1,'role','authenticated')::text,true);
+   -- Remove keeps the meal and its coordinates.
+   perform public.unlink_meal_venue(p1);
+   select * into row from public.post_locations where post_id=p1;
+   if row.place_id is not null or row.place_distance_m is not null then raise exception 'unlink kept the venue'; end if;
+   if row.lat<>lat or row.lng<>lng then raise exception 'unlink changed coordinates'; end if;
+
+   -- Find the venue on a grey pin: every meal of this owner at that unnamed pin moves in one step.
+   area:=public.map_area_id(lat,lng);
+   moved:=public.move_area_meals_to_venue(area,'gers-spillstone',p1);
+   if moved<>2 then raise exception 'grey pin moved % meals, expected 2',moved; end if;
+   if (select count(*) from public.post_locations where post_id in (p1,p2) and place_id='gers-spillstone')<>2 then raise exception 'grey pin left a meal unnamed'; end if;
+   if (select show_on_map from public.posts where id=p2) then raise exception 'grey pin left show_on_map on'; end if;
+   if (select place_id from public.post_locations where post_id=p3) is distinct from 'gers-spillstone' then raise exception 'other account meal changed'; end if;
+   begin perform public.move_area_meals_to_venue(area,'missing-venue',p1); raise exception 'missing venue accepted'; exception when sqlstate 'P0002' then null; end;
+   begin perform public.move_area_meals_to_venue(area,'gers-spillstone',p3); raise exception 'other account anchor accepted'; exception when sqlstate 'P0002' then null; end;
+
+   -- Owner map: venue pin carries the venue name and id; an unnamed cluster stays grey.
+   m:=public.map_my_places();
+   select count(*) into vcount from jsonb_array_elements(m->'places') place where place->>'venue_id'='gers-spillstone' and place->>'name'='Spillstone Coffee' and (place->>'count')::int=2;
+   if vcount<>1 then raise exception 'venue pin missing on own map: %',m; end if;
+   if not exists(select 1 from jsonb_array_elements(m->'places') place where place->>'venue_id' is null and place->>'name' is null and (place->>'count')::int=1) then raise exception 'grey pin missing on own map: %',m; end if;
+
+   -- A refresh marks absent venues closed; a closed venue cannot be picked.
+   perform set_config('request.jwt.claims','{}',true);
+   n:=public.mark_closed_venues(array['gers-spillstone']);
+   if n<>1 or not (select closed from public.venues where id='gers-spillstone') then raise exception 'venue not marked closed'; end if;
+   if (select count(*) from public.venues where id='gers-spillstone')<>1 then raise exception 'venue deleted on refresh'; end if;
+   perform set_config('request.jwt.claims',jsonb_build_object('sub',u1,'role','authenticated')::text,true);
+   begin perform public.move_meal_to_venue(p4,'gers-spillstone'); raise exception 'closed venue accepted'; exception when sqlstate 'P0002' then null; end;
+  end $test$;
+  select 'venues-db: passed';rollback;`);
+  assert.match(out, /venues-db: passed/);
+});

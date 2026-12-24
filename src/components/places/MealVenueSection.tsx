@@ -1,0 +1,79 @@
+'use client';
+import {useCallback, useState} from 'react';
+import {useRouter} from 'next/navigation';
+import {useTranslations} from 'next-intl';
+import {formatVenueDistance, venueCategoryLabel} from '@/lib/venues/category';
+import {mealVenueFromRow, type MealVenueView} from '@/lib/venues/validation';
+import type {VenueResult} from '@/lib/venues/types';
+import ChooseVenueSheet from '@/components/places/ChooseVenueSheet';
+
+export default function MealVenueSection({postId, initial}: {postId: string; initial: MealVenueView}) {
+  const t = useTranslations('place');
+  const router = useRouter();
+  const [view, setView] = useState(initial);
+  const [chooseOpen, setChooseOpen] = useState(false);
+  const [point, setPoint] = useState<{lat: number; lng: number} | null>(
+    initial.lat !== null && initial.lng !== null ? {lat: initial.lat, lng: initial.lng} : null,
+  );
+
+  const refresh = useCallback(async () => {
+    try {
+      const response = await fetch(`/api/posts/${postId}/venue`, {cache: 'no-store'});
+      if (response.ok) {
+        const next = mealVenueFromRow(await response.json());
+        setView(next);
+        setPoint(next.lat !== null && next.lng !== null ? {lat: next.lat, lng: next.lng} : null);
+      }
+    } finally { router.refresh(); }
+  }, [postId, router]);
+
+  const hasVenue = Boolean(view.place_id && view.name?.trim());
+  const category = venueCategoryLabel(view.category, key => (t as unknown as (k: string) => string)(key));
+  const distance = formatVenueDistance(view.distance_m);
+  const detail = [category, distance].filter(Boolean).join(' · ');
+
+  const move = async (venue: VenueResult, fromPoint: {lat: number; lng: number} | null) => {
+    const origin = fromPoint ?? point;
+    const response = await fetch(`/api/posts/${postId}/venue`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({action: 'move', venue, ...(origin ? {from_lat: origin.lat, from_lng: origin.lng} : {})}),
+    });
+    if (!response.ok) throw Error('move failed');
+    await refresh();
+    setChooseOpen(false);
+  };
+
+  return (
+    <section className="border-b border-hairline px-screen-x py-3" data-meal-venue aria-label={t('sectionLabel')}>
+      {hasVenue ? <>
+        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-detail text-text">
+          <span className="shrink-0 font-semibold">{t('placeLabel')}</span>
+          <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{view.name}</span>
+          <button type="button" className="shrink-0 min-h-tap text-accent underline" onClick={() => setChooseOpen(true)}>{t('change')}</button>
+        </p>
+        {detail && <p className="mt-1 text-detail text-muted">{detail}</p>}
+      </> : <p className="flex flex-wrap items-baseline gap-x-2 text-detail text-muted">
+        <span className="font-semibold">{t('placeLabel')}</span>
+        <span>{t('noPlace')}</span>
+        <button type="button" className="min-h-tap text-accent underline" onClick={() => setChooseOpen(true)}>{t('addPlace')}</button>
+      </p>}
+      <p className="mt-1 text-meta text-muted">{t('onlyYouSee')}</p>
+      <ChooseVenueSheet
+        open={chooseOpen}
+        currentPlaceId={view.place_id}
+        point={point}
+        onClose={() => setChooseOpen(false)}
+        onPick={move}
+        onRemove={async () => {
+          const response = await fetch(`/api/posts/${postId}/venue`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({action: 'unlink'}),
+          });
+          if (!response.ok) throw Error('unlink failed');
+          await refresh();
+          setChooseOpen(false);
+        }}
+      />
+    </section>
+  );
+}

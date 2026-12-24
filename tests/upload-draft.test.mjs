@@ -8,6 +8,8 @@ const file=new File(['photo'],'photo.jpg',{type:'image/jpeg'});
 const image={width:10,height:10,phash:'1',original:new Blob(['original']),feed:new Blob(['feed'])};
 const upload={position:0,originalPath:'owner/stage/0.jpg',feedPath:'owner/stage/0.feed.jpg',originalSignedUrl:'https://storage.invalid/original',feedSignedUrl:'https://storage.invalid/feed'};
 const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
+const draftTable=()=>{const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{venue:null},error:null})};return q;};
+const withDraftFrom=(db)=>({from(table){assert.equal(table,'post_upload_drafts');return draftTable();},...db});
 
 test('photo intent without a selected file never reaches the server',async()=>{
  const draft=new PostUploadDraft(async()=>image,async()=>{throw Error('must not request')},async()=>false,()=>id);
@@ -62,9 +64,9 @@ test('shot manifests are bounded, ordered and valid before reservation',()=>{
  for(const value of [null,{},[{position:1,width:10,height:10}],[{position:0,width:0,height:10}],[{position:0,width:10,height:10,phash:'x'}]])assert.equal(validUploadShots(value),false);
 });
 test('publication service delegates only an owner-scoped atomic RPC and propagates failure',async()=>{
- const calls=[];const db={async rpc(name,args){calls.push([name,args]);return {data:id,error:null}}};
+ const calls=[];const db=withDraftFrom({async rpc(name,args){calls.push([name,args]);return {data:id,error:null}}});
  assert.equal(await publishUpload(db,'owner',id,'en'),id);assert.deepEqual(calls,[['publish_authored_post',{p_kind:'upload_publish',p_args:{p_operation_id:id,p_user_id:'owner'},p_author_locale:'en'}]]);
- await assert.rejects(publishUpload({rpc:async()=>({data:null,error:{message:'missing'}})},'owner',id,'en'),/could not be completed/);
+ await assert.rejects(publishUpload(withDraftFrom({rpc:async()=>({data:null,error:{message:'missing'}})}),'owner',id,'en'),/could not be completed/);
 });
 test('an expired stage keeps the selected file but starts a fresh operation on explicit retry',async()=>{
  let reserves=0,uuids=0;const ids=[];
@@ -119,7 +121,7 @@ function capturePost({audience,defaultAudience,photos=true,upload=null}){
  const sourceFile=new URL('../src/components/CaptureSheet.tsx',import.meta.url),source=readFileSync(sourceFile,'utf8'),ast=ts.createSourceFile(sourceFile.pathname,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let post;
  const visit=node=>{if(ts.isVariableDeclaration(node)&&node.name.getText(ast)==='post'&&node.initializer&&ts.isArrowFunction(node.initializer))post=node.initializer.getText(ast);ts.forEachChild(node,visit);};visit(ast);assert.ok(post);
  const calls={stage:[],post:[],errors:[],close:0,refresh:0},exports={};
- vm.runInNewContext(ts.transpileModule('exports.post=('+post+');',{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,{exports,audience,defaultAudience,effectiveAudience:audience??defaultAudience,voice:{activeRef:{current:false}},postingRef:{current:false},cameraBusy:false,pendingFilesRef:{current:[]},caption:'Fixture meal',shotsRef:{current:photos?[{file}]:[]},locationEnabled:false,location:null,when:null,notEaten:[],saveAsMeal:false,showOnMapActive:false,operationRef:{current:'same-operation'},upload,isPostBlockingUploadFailure,setPosting(){},setOperationId(){},setError:e=>calls.errors.push(e),tsocial:k=>k,uploadManager:{stage:(files,fields,id)=>{calls.stage.push({files,fields,id});return id;},post:async id=>{calls.post.push(id);return true;}},onClose:()=>calls.close++,router:{refresh:()=>calls.refresh++}});
+ vm.runInNewContext(ts.transpileModule('exports.post=('+post+');',{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,{exports,audience,defaultAudience,effectiveAudience:audience??defaultAudience,effectiveVenue:null,voice:{activeRef:{current:false}},postingRef:{current:false},cameraBusy:false,pendingFilesRef:{current:[]},caption:'Fixture meal',shotsRef:{current:photos?[{file}]:[]},locationEnabled:false,location:null,when:null,notEaten:[],saveAsMeal:false,showOnMapActive:false,operationRef:{current:'same-operation'},upload,isPostBlockingUploadFailure,setPosting(){},setOperationId(){},setError:e=>calls.errors.push(e),tsocial:k=>k,uploadManager:{stage:(files,fields,id)=>{calls.stage.push({files,fields,id});return id;},post:async id=>{calls.post.push(id);return true;}},onClose:()=>calls.close++,router:{refresh:()=>calls.refresh++}});
  return{post:exports.post,calls};
 }
 for(const [audience,defaultAudience,allowed]of[['only_me',null,true],[null,'followers',true],[null,null,true]])test('real capture post carries explicit or authoritative-default audience '+JSON.stringify({audience,defaultAudience}),async()=>{
@@ -135,10 +137,10 @@ test('a dropped connection leaves Post on: the post retries in the background',a
 const owner='00000000-0000-4000-8000-0000000000aa';
 const mediaDb=(paths,generation=null)=>({from(table){assert.equal(table,'post_upload_drafts');const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{published:false,upload_generation:generation,shots:paths.map((_,position)=>({position,width:10,height:10}))},error:null})};return q;}});
 test('publish copies every draft photo and its feed preview to R2 before the publish RPC, and a failed copy publishes nothing',async()=>{
- const order=[];const db={async rpc(name){order.push(name);return{data:id,error:null};}};
+ const order=[];const db=withDraftFrom({async rpc(name){order.push(name);return{data:id,error:null};}});
  assert.equal(await publishUpload(db,'owner',id,'en',async(...args)=>{order.push('mirror:'+args[2]);}),id);
  assert.deepEqual(order,['mirror:'+id,'publish_authored_post']);
- const calls=[];await assert.rejects(publishUpload({async rpc(name){calls.push(name);return{data:id,error:null};}},'owner',id,'en',async()=>{throw Object.assign(Error('R2 down'),{name:'DualMediaWriteFailure'});}),/R2 down/);
+ const calls=[];await assert.rejects(publishUpload(withDraftFrom({async rpc(name){calls.push(name);return{data:id,error:null};}}),'owner',id,'en',async()=>{throw Object.assign(Error('R2 down'),{name:'DualMediaWriteFailure'});}),/R2 down/);
  assert.deepEqual(calls,[],'no publication without the R2 copy');
 });
 test('draft photo mirror: originals and .feed.jpg, byte caps and deadlines; nothing when dual write is off',async()=>{
