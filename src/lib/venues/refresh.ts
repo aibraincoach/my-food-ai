@@ -1,7 +1,7 @@
 // #1592 / #1225 Step B: refresh venues to a newer Overture release.
 // Ids are kept; venues absent from the new release are marked closed, never deleted.
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {encodeGeohash} from './geohash';
+import {encodeGeohash, neighbourTiles} from './geohash';
 import {readManifest, tileKey, validVenuePoint} from './lookup';
 import {VENUE_CONFIDENCE_MIN, type VenueRecord, type VenueStore} from './types';
 
@@ -29,27 +29,32 @@ export async function refreshVenues(db: SupabaseClient, store: VenueStore, optio
       }
       if ((data?.length ?? 0) < batch) break;
     }
-    const tiles = new Map<string, StoredVenue[]>();
-    for (const row of rows) {
-      const tile = encodeGeohash(row.lat, row.lng, manifest.tile_precision);
-      if (!tiles.has(tile)) tiles.set(tile, []);
-      tiles.get(tile)!.push(row);
-    }
+    // Check each stored venue in its own tile and its eight neighbours: a newer
+    // release may have moved it slightly across a tile boundary.
+    const loadedTiles = new Map<string, Map<string, VenueRecord>>();
+    const tileRecords = async (tile: string) => {
+      if (!loadedTiles.has(tile)) {
+        const value = await store.getJson(tileKey(manifest.release, tile));
+        const byId = new Map<string, VenueRecord>();
+        if (Array.isArray(value)) {
+          for (const row of value as VenueRecord[]) {
+            if (row && typeof row.id === 'string' && row.confidence >= minimum) byId.set(row.id, row);
+          }
+        }
+        loadedTiles.set(tile, byId);
+      }
+      return loadedTiles.get(tile)!;
+    };
     const updated: VenueRecord[] = [];
     const closed: string[] = [];
-    for (const [tile, members] of tiles) {
-      const value = await store.getJson(tileKey(manifest.release, tile));
-      const byId = new Map<string, VenueRecord>();
-      if (Array.isArray(value)) {
-        for (const row of value as VenueRecord[]) {
-          if (row && typeof row.id === 'string' && row.confidence >= minimum) byId.set(row.id, row);
-        }
+    for (const member of rows) {
+      let next: VenueRecord | undefined;
+      for (const tile of neighbourTiles(member.lat, member.lng, manifest.tile_precision)) {
+        next = (await tileRecords(tile)).get(member.id);
+        if (next) break;
       }
-      for (const member of members) {
-        const next = byId.get(member.id);
-        if (next) updated.push({...next, name: next.name, category: next.category ?? null, address: next.address ?? null, source: next.source ?? null});
-        else closed.push(member.id);
-      }
+      if (next) updated.push({...next, name: next.name, category: next.category ?? null, address: next.address ?? null, source: next.source ?? null});
+      else closed.push(member.id);
     }
     if (updated.length) {
       const payload = updated.map(row => ({

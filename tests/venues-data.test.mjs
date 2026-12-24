@@ -9,6 +9,7 @@ import {encodeGeohash} from '../src/lib/venues/geohash.ts';
 import {createLocalVenueStore} from '../src/lib/venues/local-store.ts';
 import {manifestKey, tileKey} from '../src/lib/venues/lookup.ts';
 import {refreshVenues} from '../src/lib/venues/refresh.ts';
+import {readPickedVenue} from '../src/lib/venues/attach.ts';
 import {validVenueInput, normaliseVenueInput, mealVenueFromRow} from '../src/lib/venues/validation.ts';
 import {OWNER_TABLES, REFUSED_COLUMNS, REFUSED_TABLES} from '../src/lib/agents/owner-tables.ts';
 
@@ -60,6 +61,30 @@ function fakeVenueDb(rows) {
     },
   };
 }
+
+test('a picked venue is read from the Overture store, not taken from the client', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'mfa-venues-pick-'));
+  const put = (key, value) => { const file = join(root, key); mkdirSync(dirname(file), {recursive: true}); writeFileSync(file, key.endsWith('.gz') ? gzipSync(JSON.stringify(value)) : JSON.stringify(value)); };
+  const real = venue('gers-real', 'Spillstone Coffee', 3.138369, 101.709734, 0.99);
+  put(manifestKey(), {release: RELEASE, imported_at: '2026-12-23T00:00:00Z', confidence_min: 0.7, tile_precision: 5, count: 1, countries: ['MY'], sources: ['meta'], licence: 'x', filtered_notice: 'y'});
+  put(tileKey(RELEASE, encodeGeohash(real.lat, real.lng, 5)), [real]);
+  try {
+    const store = createLocalVenueStore(root);
+    const picked = await readPickedVenue(store, {id: 'gers-real', lat: real.lat, lng: real.lng});
+    assert.ok(picked);
+    assert.equal(picked.release, RELEASE);
+    assert.equal(picked.record.name, 'Spillstone Coffee');
+    assert.equal(picked.record.lat, real.lat);
+    assert.equal(await readPickedVenue(store, {id: 'invented', lat: real.lat, lng: real.lng}), null, 'an invented id is refused');
+    assert.equal(await readPickedVenue(store, {id: 'gers-real', lat: 0, lng: 0}), null, 'a venue is only found at its real point');
+    const lowRoot = mkdtempSync(join(tmpdir(), 'mfa-venues-low-'));
+    const lowFile = join(lowRoot, manifestKey()); mkdirSync(dirname(lowFile), {recursive: true}); writeFileSync(lowFile, JSON.stringify({release: RELEASE, imported_at: 'x', confidence_min: 0.7, tile_precision: 5, count: 1, countries: ['MY'], sources: ['meta'], licence: 'x', filtered_notice: 'y'}));
+    const lowVenue = {...real, confidence: 0.69};
+    const lowTile = join(lowRoot, tileKey(RELEASE, encodeGeohash(real.lat, real.lng, 5))); mkdirSync(dirname(lowTile), {recursive: true}); writeFileSync(lowTile, gzipSync(JSON.stringify([lowVenue])));
+    assert.equal(await readPickedVenue(createLocalVenueStore(lowRoot), {id: 'gers-real', lat: real.lat, lng: real.lng}), null, 'confidence below 0.7 is refused');
+    rmSync(lowRoot, {recursive: true, force: true});
+  } finally { rmSync(root, {recursive: true, force: true}); }
+});
 
 test('refresh keeps ids, updates present venues and marks absent ones closed instead of deleting', async () => {
   const root = mkdtempSync(join(tmpdir(), 'mfa-venues-refresh-'));

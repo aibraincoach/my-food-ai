@@ -186,8 +186,8 @@ begin
         'name', gr.venue_name,
         'venue_id', gr.venue_id,
         'area_id', gr.area_id,
-        'lat', c.lat,
-        'lng', c.lng,
+        'lat', case when gr.venue_id is not null then gr.sample_lat else c.lat end,
+        'lng', case when gr.venue_id is not null then gr.sample_lng else c.lng end,
         'count', gr.meal_count,
         'meals', (
           select jsonb_agg(jsonb_build_object(

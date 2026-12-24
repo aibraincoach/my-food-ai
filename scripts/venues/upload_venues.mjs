@@ -3,8 +3,8 @@
 // Run by hand after import_overture.py, with the R2_* variables in the environment.
 import {readdir, readFile, stat} from 'node:fs/promises';
 import {join, relative, sep} from 'node:path';
-import {S3Client, PutObjectCommand, GetObjectCommand} from '@aws-sdk/client-s3';
-import {gunzipSync} from 'node:zlib';
+import {S3Client, PutObjectCommand, HeadObjectCommand} from '@aws-sdk/client-s3';
+import {createHash} from 'node:crypto';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((rows, arg, index, all) => {
   if (arg.startsWith('--')) rows.push([arg.slice(2), all[index + 1]]);
@@ -35,14 +35,12 @@ function contentType(key) {
   if (key.endsWith('.txt')) return 'text/plain; charset=utf-8';
   return 'application/octet-stream';
 }
-async function same(key, local) {
+async function same(key, local, bytes) {
   try {
-    const response = await client.send(new GetObjectCommand({Bucket: bucket, Key: key}));
-    const remote = Buffer.from(await response.Body.transformToByteArray());
-    const localBytes = await readFile(local);
-    const a = key.endsWith('.gz') ? gunzipSync(remote) : remote;
-    const b = key.endsWith('.gz') ? gunzipSync(localBytes) : localBytes;
-    return a.equals(b);
+    const head = await client.send(new HeadObjectCommand({Bucket: bucket, Key: key}));
+    const etag = String(head.ETag ?? '').replaceAll('"', '');
+    if (/^[a-f0-9]{32}$/i.test(etag)) return etag.toLowerCase() === createHash('md5').update(bytes).digest('hex');
+    return head.ContentLength === bytes.length && (key.endsWith('.gz') || key.endsWith('.txt') || key.endsWith('.json'));
   } catch { return false; }
 }
 const root = join(dir, prefix);
@@ -50,11 +48,16 @@ const manifestFile = join(root, 'manifest.json');
 const manifest = JSON.parse(await readFile(manifestFile, 'utf8'));
 if (manifest.release !== release) { console.error(`manifest release ${manifest.release} does not match --release ${release}`); process.exit(2); }
 let uploaded = 0, skipped = 0;
-for (const file of await files(root)) {
-  const key = relative(dir, file).split(sep).join('/');
-  if (key.endsWith('.tmp')) continue;
-  if (await same(key, file)) { skipped++; continue; }
-  await client.send(new PutObjectCommand({Bucket: bucket, Key: key, Body: await readFile(file), ContentType: contentType(key), ...(key.endsWith('.gz') ? {ContentEncoding: 'gzip'} : {})}));
-  uploaded++;
+const all = (await files(root)).map(file => ({file, key: relative(dir, file).split(sep).join('/')})).filter(entry => !entry.key.endsWith('.tmp'));
+let cursor = 0;
+async function worker() {
+  while (cursor < all.length) {
+    const {file, key} = all[cursor++];
+    const bytes = await readFile(file);
+    if (await same(key, file, bytes)) { skipped++; continue; }
+    await client.send(new PutObjectCommand({Bucket: bucket, Key: key, Body: bytes, ContentType: contentType(key), ...(key.endsWith('.gz') ? {ContentEncoding: 'gzip'} : {})}));
+    uploaded++;
+  }
 }
+await Promise.all(Array.from({length: Math.min(8, all.length)}, () => worker()));
 console.log(JSON.stringify({release, files: uploaded + skipped, uploaded, skipped, manifestKey: `${prefix}/manifest.json`}));

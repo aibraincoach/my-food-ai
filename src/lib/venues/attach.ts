@@ -1,9 +1,10 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {readManifest} from './lookup';
+import {readManifest, tileKey} from './lookup';
+import {neighbourTiles} from './geohash';
 import {createR2VenueStore, venueR2ConfigFromEnv} from './r2-store';
 import {createLocalVenueStore} from './local-store';
 import type {VenuePoint, VenueStore} from './types';
-import {normaliseVenueInput, type VenueInput} from './validation';
+import {normaliseVenueInput, validVenueInput, type VenueInput} from './validation';
 
 function storeForAttach(): VenueStore | null {
   if (process.env.MFA_TEST_DISPOSABLE === '1' && process.env.VENUES_LOCAL_DIR) return createLocalVenueStore(process.env.VENUES_LOCAL_DIR);
@@ -12,16 +13,40 @@ function storeForAttach(): VenueStore | null {
 }
 
 
+/** Read the picked venue from the current Overture area files; the client only names
+ * an id and a point, never the venue's text or position. */
+export async function readPickedVenue(store: VenueStore, venue: Pick<VenueInput, 'id' | 'lat' | 'lng'>): Promise<{record: VenueInput; release: string} | null> {
+  if (!Number.isFinite(venue.lat) || !Number.isFinite(venue.lng)) return null;
+  const manifest = await readManifest(store).catch(() => null);
+  if (!manifest) return null;
+  const minimum = Math.max(0.7, manifest.confidence_min);
+  for (const tile of neighbourTiles(venue.lat, venue.lng, manifest.tile_precision)) {
+    const value = await store.getJson(tileKey(manifest.release, tile)).catch(() => null);
+    if (!Array.isArray(value)) continue;
+    for (const row of value) {
+      if (!row || typeof row !== 'object') continue;
+      const record = row as Record<string, unknown>;
+      if (record.id !== venue.id) continue;
+      const candidate = {id: record.id, name: record.name, category: record.category ?? null, address: record.address ?? null, lat: record.lat, lng: record.lng, confidence: record.confidence, source: record.source ?? null};
+      if (!validVenueInput(candidate) || candidate.confidence < minimum) return null;
+      return {record: normaliseVenueInput(candidate), release: manifest.release};
+    }
+  }
+  return null;
+}
+
 /** Store the picked Overture venue (service role) so post_locations can reference it. */
 export async function upsertPickedVenue(admin: SupabaseClient, venue: VenueInput): Promise<boolean> {
   const store = storeForAttach();
-  const manifest = store ? await readManifest(store).catch(() => null) : null;
-  const release = manifest?.release ?? 'unknown';
-  const clean = normaliseVenueInput(venue);
+  if (!store) return false;
+  let resolved;
+  try { resolved = await readPickedVenue(store, venue); } catch { return false; }
+  if (!resolved) return false;
+  const clean = resolved.record;
   const {error} = await admin.rpc('upsert_venue', {
     p_id: clean.id, p_name: clean.name, p_category: clean.category, p_address: clean.address,
     p_lat: clean.lat, p_lng: clean.lng, p_confidence: clean.confidence,
-    p_source: clean.source, p_release: release,
+    p_source: clean.source, p_release: resolved.release,
   });
   return !error;
 }

@@ -186,7 +186,6 @@ export default function ChooseVenueSheet({
     <Sheet open={open} modal onClose={onClose} label={t('choosePlace')} panelStyle={{paddingTop: 12, paddingBottom: 34}}>
       {open ? (
         <ChooseVenueSheetBody
-          key={`${point?.lat ?? ''},${point?.lng ?? ''}`}
           currentPlaceId={currentPlaceId}
           point={point}
           onClose={onClose}
