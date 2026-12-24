@@ -26,6 +26,7 @@ test('nearby and search routes require an owner session and validate point and q
     const route = loadRoute('src/app/api/venues/nearby/route.ts', {
       '@/lib/supabase/server': {createClient: async () => ({auth: {getUser: async () => ({data: {user}})}})},
       '@/lib/venues/service': {lookupNearbyVenues: async () => { throw Error('must not look up'); }},
+      '@/lib/venues/rate-limit': {venueLookupAllowed: () => true},
     });
     assert.equal((await route.GET(new Request('http://app.invalid/api/venues/nearby?lat=3.15&lng=101.7'))).status, 401);
   }
@@ -33,6 +34,7 @@ test('nearby and search routes require an owner session and validate point and q
   const nearby = loadRoute('src/app/api/venues/nearby/route.ts', {
     '@/lib/supabase/server': {createClient: async () => ({auth: {getUser: async () => ({data: {user: {id: uuid(1)}}})}})},
     '@/lib/venues/service': {lookupNearbyVenues: async point => { calls.push(point); return {ok: true, venues: [result]}; }},
+    '@/lib/venues/rate-limit': {venueLookupAllowed: () => true},
   });
   assert.equal((await nearby.GET(new Request('http://app.invalid/api/venues/nearby?lat=x&lng=101.7'))).status, 400);
   const ok = await nearby.GET(new Request('http://app.invalid/api/venues/nearby?lat=3.15&lng=101.7'));
@@ -42,12 +44,14 @@ test('nearby and search routes require an owner session and validate point and q
   const down = loadRoute('src/app/api/venues/nearby/route.ts', {
     '@/lib/supabase/server': {createClient: async () => ({auth: {getUser: async () => ({data: {user: {id: uuid(1)}}})}})},
     '@/lib/venues/service': {lookupNearbyVenues: async () => ({ok: false, reason: 'unavailable'})},
+    '@/lib/venues/rate-limit': {venueLookupAllowed: () => true},
   });
   assert.equal((await down.GET(new Request('http://app.invalid/api/venues/nearby?lat=3.15&lng=101.7'))).status, 503);
 
   const search = loadRoute('src/app/api/venues/search/route.ts', {
     '@/lib/supabase/server': {createClient: async () => ({auth: {getUser: async () => ({data: {user: {id: uuid(1)}}})}})},
     '@/lib/venues/service': {lookupVenuesByName: async (_point, query) => query === 'none' ? {ok: true, venues: []} : {ok: true, venues: [result]}},
+    '@/lib/venues/rate-limit': {venueLookupAllowed: () => true},
   });
   assert.equal((await search.GET(new Request('http://app.invalid/api/venues/search?lat=3.15&lng=101.7&q='))).status, 400);
   const found = await search.GET(new Request('http://app.invalid/api/venues/search?lat=3.15&lng=101.7&q=spill'));

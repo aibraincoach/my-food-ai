@@ -47,6 +47,7 @@ const root = join(dir, prefix);
 const manifestFile = join(root, 'manifest.json');
 const manifest = JSON.parse(await readFile(manifestFile, 'utf8'));
 if (manifest.release !== release) { console.error(`manifest release ${manifest.release} does not match --release ${release}`); process.exit(2); }
+if (manifest.partial && !args['allow-partial']) { console.error('Refusing to upload a partial (--bbox/--points-file) manifest without --allow-partial: it would replace full tiles in R2.'); process.exit(2); }
 let uploaded = 0, skipped = 0;
 const manifestRel = `${prefix}/manifest.json`;
 const all = (await files(root)).map(file => ({file, key: relative(dir, file).split(sep).join('/')})).filter(entry => !entry.key.endsWith('.tmp'));

@@ -1603,7 +1603,8 @@
     "ownerMcpPhotoUnavailable": "Photo could not be read",
     "route_0589cb0b61ce": "Places could not be loaded.",
     "route_dda2430fe244": "The place request was not valid.",
-    "route_df9da5472d5f": "The place could not be changed."
+    "route_df9da5472d5f": "The place could not be changed.",
+    "route_b7e3c4a91d22": "Too many place lookups. Try again in a moment."
   },
   "nutrition": {
     "summaryMeal": "Consumed: {hasCount, select, yes {{count} · } other {}}{calories} kcal{hasDrink, select, yes { · {ml} ml drank{hasCaffeine, select, yes { · {caffeine} mg caffeine} other {}}} other {}} · {protein} g protein · {carbs} g carbs · {fat} g fat{hasWater, select, yes { · {water} ml water} other {}}{hasGap, select, yes { · {gap}} other {}}{hasLeftovers, select, yes { · Leftovers: {leftovers} g} other {}}",

@@ -1603,7 +1603,8 @@
     "ownerMcpPhotoUnavailable": "写真を読み込めませんでした",
     "route_0589cb0b61ce": "場所を読み込めませんでした。",
     "route_dda2430fe244": "場所のリクエストが無効です。",
-    "route_df9da5472d5f": "場所を変更できませんでした。"
+    "route_df9da5472d5f": "場所を変更できませんでした。",
+    "route_b7e3c4a91d22": "場所の検索が多すぎます。少し待ってからもう一度お試しください。"
   },
   "nutrition": {
     "summaryMeal": "摂取：{hasCount, select, yes {{count} · } other {}}{calories} kcal{hasDrink, select, yes { · 飲んだ量 {ml} ml{hasCaffeine, select, yes { · カフェイン {caffeine} mg} other {}}} other {}} · たんぱく質 {protein} g · 炭水化物 {carbs} g · 脂質 {fat} g{hasWater, select, yes { · 水分 {water} ml} other {}}{hasGap, select, yes { · {gap}} other {}}{hasLeftovers, select, yes { · 食べ残し：{leftovers} g} other {}}",
