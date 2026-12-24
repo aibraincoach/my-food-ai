@@ -1,8 +1,4 @@
 import fs from'node:fs/promises';import assert from'node:assert/strict';const app=process.env.APP_URL,base=process.env.I18N_BASE_URL,out=process.env.COPY_CHECK_OUT;for(const url of[app,base])if(new URL(url).hostname!=='127.0.0.1')throw Error('Loopback only');if(process.env.MFA_TEST_DISPOSABLE!=='1')throw Error('Disposable only');const fixture=JSON.parse(await fs.readFile(out+'/fixture-ledger.json','utf8')),cookies=JSON.parse(await fs.readFile(out+'/session.json','utf8')),old=JSON.parse(await fs.readFile(process.env.COPY_BASE_MESSAGES,'utf8')),en=JSON.parse(await fs.readFile(new URL('../../messages/en.json',import.meta.url),'utf8')),{chromium,webkit,devices}=await import(process.env.MFA_PLAYWRIGHT_MODULE??'playwright');
-const changes=[['Log a meal in seconds.',en.auth.heroTitle],['Photograph it, type it or say it.',en.auth.heroSupport]];
-function normalize(snapshot){return {...snapshot,text:changes.reduce((text,[a,b])=>text.replaceAll(a,b),snapshot.text)};}
-async function snap(page){return page.evaluate(()=>({text:document.body.innerText,aria:[...document.querySelectorAll('[aria-label]')].filter(e=>e.getClientRects().length).map(e=>e.getAttribute('aria-label'))}));}
-async function identity(page){await page.locator('nav[data-pill] a[href="/profile"]').getByText(fixture.handle[0].toUpperCase(),{exact:true}).waitFor();}
 for(const[name,engine]of[['chromium',chromium],['webkit',webkit]].filter(([name])=>!process.env.ONLY_ENGINE||name===process.env.ONLY_ENGINE)){
  const b=await engine.launch(name==='chromium'?{executablePath:process.env.TEST_CHROMIUM_EXECUTABLE,args:['--no-sandbox']}:{}),result={engine:name,englishDiff:[],cards:[],screens:[],errors:[]};
  try{
