@@ -26,7 +26,7 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
   }, [postId, router]);
 
   const hasVenue = Boolean(view.place_id && view.name?.trim());
-  const category = venueCategoryLabel(view.category);
+  const category = venueCategoryLabel(view.category, key => (t as unknown as (k: string) => string)(key));
   const distance = formatVenueDistance(view.distance_m);
   const detail = [category, distance].filter(Boolean).join(' · ');
 

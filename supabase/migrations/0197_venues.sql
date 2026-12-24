@@ -133,12 +133,17 @@ end $$;
 
 -- "Find the venue" on a grey pin: every meal at that unnamed pin takes the venue,
 -- or none on failure, in one transaction.
-create or replace function public.move_area_meals_to_venue(p_area text, p_venue text) returns integer
+create or replace function public.move_area_meals_to_venue(p_area text, p_venue text, p_anchor uuid) returns integer
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare v public.venues; n integer := 0;
 begin
   if auth.uid() is null then raise exception 'Sign in required' using errcode = '42501'; end if;
   if p_area is null or p_area = '' then raise exception 'Area is required' using errcode = '22023'; end if;
+  if p_anchor is null or not exists (
+    select 1 from public.posts a join public.post_locations al on al.post_id = a.id
+    where a.id = p_anchor and a.user_id = auth.uid() and a.deleted_at is null
+      and al.place_id is null and public.map_area_id(al.lat, al.lng) = p_area
+  ) then raise exception 'Meal not found' using errcode = 'P0002'; end if;
   select * into v from public.venues where id = p_venue and not closed;
   if not found then raise exception 'Venue not found' using errcode = 'P0002'; end if;
   with moved as (
@@ -163,7 +168,7 @@ begin
   if uid is null then raise exception 'Sign in required' using errcode = '42501'; end if;
   with located as (
     select p.id, p.user_id, p.caption, p.eaten_at, l.lat, l.lng, l.place_id,
-      v.name as venue_name,
+      v.name as venue_name, v.lat as venue_lat, v.lng as venue_lng,
       case when l.place_id is not null then 'venue:' || l.place_id else public.map_area_id(l.lat, l.lng) end as cluster_id,
       public.map_area_id(l.lat, l.lng) as area_id
     from public.posts p
@@ -176,6 +181,7 @@ begin
       max(g.area_id) as area_id,
       count(*)::integer as meal_count,
       min(g.lat) as sample_lat, min(g.lng) as sample_lng,
+      max(g.venue_lat) as venue_lat, max(g.venue_lng) as venue_lng,
       max(g.eaten_at) as newest
     from located g group by g.cluster_id
   )
@@ -186,8 +192,8 @@ begin
         'name', gr.venue_name,
         'venue_id', gr.venue_id,
         'area_id', gr.area_id,
-        'lat', case when gr.venue_id is not null then gr.sample_lat else c.lat end,
-        'lng', case when gr.venue_id is not null then gr.sample_lng else c.lng end,
+        'lat', case when gr.venue_id is not null then coalesce(gr.venue_lat, gr.sample_lat) else c.lat end,
+        'lng', case when gr.venue_id is not null then coalesce(gr.venue_lng, gr.sample_lng) else c.lng end,
         'count', gr.meal_count,
         'meals', (
           select jsonb_agg(jsonb_build_object(
@@ -216,7 +222,7 @@ revoke all on function public.place_distance_m(double precision,double precision
   public.same_place(double precision,double precision,double precision,double precision),
   public.owned_meal(uuid) from public, anon, authenticated;
 revoke all on function public.meal_venue(uuid), public.move_meal_to_venue(uuid,text,double precision,double precision),
-  public.unlink_meal_venue(uuid), public.move_area_meals_to_venue(text,text) from public, anon;
+  public.unlink_meal_venue(uuid), public.move_area_meals_to_venue(text,text,uuid) from public, anon;
 grant execute on function public.meal_venue(uuid), public.move_meal_to_venue(uuid,text,double precision,double precision),
   public.unlink_meal_venue(uuid), public.move_area_meals_to_venue(text,text) to authenticated;
 revoke all on function public.map_my_places() from public, anon;

@@ -43,7 +43,7 @@ export async function POST(request: Request, {params}: {params: Promise<{id: str
     if (action === 'area') {
       const area = body?.area;
       if (typeof area !== 'string' || !area || area.length > 64) return fail('route_dda2430fe244', 400);
-      const {data, error} = await db.rpc('move_area_meals_to_venue', {p_area: area, p_venue: body.venue.id});
+      const {data, error} = await db.rpc('move_area_meals_to_venue', {p_area: area, p_venue: body.venue.id, p_anchor: id});
       if (error) return fail('route_df9da5472d5f', error.code === 'P0002' || error.code === '42501' ? 404 : error.code === '22023' ? 400 : 503);
       return Response.json({ok: true, moved: typeof data === 'number' ? data : 0}, {headers});
     }

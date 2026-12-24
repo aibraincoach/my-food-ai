@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // #1592 / #1225 Step B: upload a local venue area-file directory to private R2.
 // Run by hand after import_overture.py, with the R2_* variables in the environment.
-import {readdir, readFile, stat} from 'node:fs/promises';
+import {readdir, readFile} from 'node:fs/promises';
 import {join, relative, sep} from 'node:path';
 import {S3Client, PutObjectCommand, HeadObjectCommand} from '@aws-sdk/client-s3';
 import {createHash} from 'node:crypto';
@@ -30,7 +30,7 @@ async function files(root) {
   return out;
 }
 function contentType(key) {
-  if (key.endsWith('.json.gz')) return 'application/json';
+  if (key.endsWith('.json.gz')) return 'application/gzip';
   if (key.endsWith('.json')) return 'application/json';
   if (key.endsWith('.txt')) return 'text/plain; charset=utf-8';
   return 'application/octet-stream';
@@ -48,16 +48,25 @@ const manifestFile = join(root, 'manifest.json');
 const manifest = JSON.parse(await readFile(manifestFile, 'utf8'));
 if (manifest.release !== release) { console.error(`manifest release ${manifest.release} does not match --release ${release}`); process.exit(2); }
 let uploaded = 0, skipped = 0;
+const manifestRel = `${prefix}/manifest.json`;
 const all = (await files(root)).map(file => ({file, key: relative(dir, file).split(sep).join('/')})).filter(entry => !entry.key.endsWith('.tmp'));
+const manifestEntry = all.find(entry => entry.key === manifestRel);
+const rest = all.filter(entry => entry.key !== manifestRel);
 let cursor = 0;
 async function worker() {
-  while (cursor < all.length) {
-    const {file, key} = all[cursor++];
+  while (cursor < rest.length) {
+    const {file, key} = rest[cursor++];
     const bytes = await readFile(file);
     if (await same(key, file, bytes)) { skipped++; continue; }
-    await client.send(new PutObjectCommand({Bucket: bucket, Key: key, Body: bytes, ContentType: contentType(key), ...(key.endsWith('.gz') ? {ContentEncoding: 'gzip'} : {})}));
+    await client.send(new PutObjectCommand({Bucket: bucket, Key: key, Body: bytes, ContentType: contentType(key)}));
     uploaded++;
   }
 }
-await Promise.all(Array.from({length: Math.min(8, all.length)}, () => worker()));
+await Promise.all(Array.from({length: Math.min(8, rest.length)}, () => worker()));
+// The manifest switches live lookups to the new release, so it goes last, after every tile and licence.
+if (manifestEntry) {
+  const bytes = await readFile(manifestEntry.file);
+  if (await same(manifestEntry.key, manifestEntry.file, bytes)) skipped++;
+  else { await client.send(new PutObjectCommand({Bucket: bucket, Key: manifestEntry.key, Body: bytes, ContentType: 'application/json'})); uploaded++; }
+}
 console.log(JSON.stringify({release, files: uploaded + skipped, uploaded, skipped, manifestKey: `${prefix}/manifest.json`}));

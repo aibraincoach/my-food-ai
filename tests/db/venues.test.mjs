@@ -69,12 +69,13 @@ test('venues link, owner-only move/unlink, grey pin, map pins and closed venues'
 
    -- Find the venue on a grey pin: every meal of this owner at that unnamed pin moves in one step.
    area:=public.map_area_id(lat,lng);
-   moved:=public.move_area_meals_to_venue(area,'gers-spillstone');
+   moved:=public.move_area_meals_to_venue(area,'gers-spillstone',p1);
    if moved<>2 then raise exception 'grey pin moved % meals, expected 2',moved; end if;
    if (select count(*) from public.post_locations where post_id in (p1,p2) and place_id='gers-spillstone')<>2 then raise exception 'grey pin left a meal unnamed'; end if;
    if (select show_on_map from public.posts where id=p2) then raise exception 'grey pin left show_on_map on'; end if;
    if (select place_id from public.post_locations where post_id=p3) is distinct from 'gers-spillstone' then raise exception 'other account meal changed'; end if;
-   begin perform public.move_area_meals_to_venue(area,'missing-venue'); raise exception 'missing venue accepted'; exception when sqlstate 'P0002' then null; end;
+   begin perform public.move_area_meals_to_venue(area,'missing-venue',p1); raise exception 'missing venue accepted'; exception when sqlstate 'P0002' then null; end;
+   begin perform public.move_area_meals_to_venue(area,'gers-spillstone',p3); raise exception 'other account anchor accepted'; exception when sqlstate 'P0002' then null; end;
 
    -- Owner map: venue pin carries the venue name and id; an unnamed cluster stays grey.
    m:=public.map_my_places();

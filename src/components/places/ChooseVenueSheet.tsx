@@ -1,5 +1,5 @@
 'use client';
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {useTranslations} from 'next-intl';
 import {Sheet} from '@/components/ui/Sheet';
 import {Button} from '@/components/ui/Button';
@@ -10,7 +10,7 @@ import type {VenueResult} from '@/lib/venues/types';
 export type VenuePoint = {lat: number; lng: number};
 
 function venueLine(venue: VenueResult, current: boolean, t: ReturnType<typeof useTranslations>) {
-  const category = venueCategoryLabel(venue.category);
+  const category = venueCategoryLabel(venue.category, key => (t as unknown as (k: string) => string)(key));
   const distance = formatVenueDistance(venue.distance_m);
   const detail = [category, distance].filter(Boolean).join(' · ');
   return <>
@@ -64,9 +64,10 @@ function ChooseVenueSheetBody({
     if (!needle || !activePoint) return;
     const seq = ++searchSeq.current;
     let live = true;
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch(`/api/venues/search?lat=${encodeURIComponent(activePoint.lat)}&lng=${encodeURIComponent(activePoint.lng)}&q=${encodeURIComponent(needle)}`, {cache: 'no-store'});
+        const response = await fetch(`/api/venues/search?lat=${encodeURIComponent(activePoint.lat)}&lng=${encodeURIComponent(activePoint.lng)}&q=${encodeURIComponent(needle)}`, {cache: 'no-store', signal: controller.signal});
         if (!response.ok) throw Error();
         const data = await response.json();
         if (live && seq === searchSeq.current) { setResults(Array.isArray(data.venues) ? data.venues : []); setSearchFailed(false); setSearching(false); }
@@ -74,7 +75,7 @@ function ChooseVenueSheetBody({
         if (live && seq === searchSeq.current) { setSearchFailed(true); setResults([]); setSearching(false); }
       }
     }, 250);
-    return () => { live = false; clearTimeout(timer); };
+    return () => { live = false; clearTimeout(timer); controller.abort(); };
   }, [query, activePoint, searchRetry]);
 
   const onQueryChange = (value: string) => {

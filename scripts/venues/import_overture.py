@@ -10,7 +10,7 @@ licence texts under venues/<release>/licences/. Food places only
 (taxonomy.hierarchy[1] = 'food_and_drink'), confidence >= 0.7 by default, with
 Overture's own id kept. Re-running the same release changes nothing.
 """
-import argparse, gzip, json, os, struct, sys, time
+import argparse, gzip, json, os, re, struct, sys, time
 
 BASE32 = '0123456789bcdefghjkmnpqrstuvwxyz'
 DEFAULT_COUNTRIES = ['CA', 'US', 'JP', 'ID', 'VN', 'TH', 'MY', 'SG']
@@ -77,6 +77,7 @@ def main():
     parser.add_argument('--points-file', help='JSON list of {lat,lng}: import a small box around each point')
     parser.add_argument('--threads', type=int, default=2)
     args = parser.parse_args()
+    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}\.\d+', args.release): sys.exit('release must look like 2026-12-16.0')
     if args.confidence < 0 or args.confidence > 1:
         sys.exit('confidence must be between 0 and 1')
     points = None
@@ -92,6 +93,7 @@ def main():
             sys.exit('bbox must be minlat,minlng,maxlat,maxlng')
         bbox = parts
     countries = [c.strip().upper() for c in args.countries.split(',') if c.strip()]
+    if any(not re.fullmatch(r'[A-Z]{2}', c) for c in countries): sys.exit('countries must be two-letter codes')
     if not countries and not bbox and not points:
         sys.exit('countries, bbox or points file required')
 
@@ -103,28 +105,36 @@ def main():
     con.execute(f"SET enable_progress_bar=false; SET threads={args.threads}; SET memory_limit='4GB';")
     con.execute('INSTALL httpfs; LOAD httpfs;')
     glob = f's3://overturemaps-us-west-2/release/{args.release}/theme=places/type=place/*.parquet'
-    where = ["taxonomy.hierarchy[1] = 'food_and_drink'", f'confidence >= {args.confidence}', "names.primary is not null", "length(trim(names.primary)) > 0"]
+    base_where = ["taxonomy.hierarchy[1] = 'food_and_drink'", f'confidence >= {args.confidence}', "names.primary is not null", "length(trim(names.primary)) > 0"]
+    # Points are queried one box at a time so parquet row-group pruning skips most files.
+    boxes = None
     if points:
-        boxes = []
-        for point in points:
-            plat, plng = float(point['lat']), float(point['lng'])
-            boxes.append(f'(bbox.xmax >= {plng - 0.003} and bbox.xmin <= {plng + 0.003} and bbox.ymax >= {plat - 0.003} and bbox.ymin <= {plat + 0.003})')
-        where.append('(' + ' or '.join(boxes) + ')')
+        boxes = [(float(pt['lat']), float(pt['lng'])) for pt in points]
     elif bbox:
-        where.append(f'bbox.xmax >= {bbox[1]} and bbox.xmin <= {bbox[3]} and bbox.ymax >= {bbox[0]} and bbox.ymin <= {bbox[2]}')
-    else:
-        where.append('addresses[1].country in (' + ','.join("'" + c + "'" for c in countries) + ')')
-    sql = f"""
-      select id, names.primary as name, taxonomy.primary as category,
-             addresses[1].freeform as address, addresses[1].country as country,
-             confidence, geometry, sources[1].dataset as source
-      from read_parquet('{glob}')
-      where {' and '.join(where)}
-    """
+        boxes = [((bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2)]
     started = time.time()
-    cursor = con.execute(sql)
     tiles, count, seen_countries, seen_sources = {}, 0, set(), set()
-    for row in cursor.fetchall():
+    seen_ids = set()
+    def rows_for(where):
+        sql = f"""
+          select id, names.primary as name, taxonomy.primary as category,
+                 addresses[1].freeform as address, addresses[1].country as country,
+                 confidence, geometry, sources[1].dataset as source
+          from read_parquet('{glob}')
+          where {' and '.join(where)}
+        """
+        return con.execute(sql).fetchall()
+    if boxes:
+        all_rows = []
+        for plat, plng in boxes:
+            box_where = base_where + [f'bbox.xmax >= {plng - 0.003} and bbox.xmin <= {plng + 0.003} and bbox.ymax >= {plat - 0.003} and bbox.ymin <= {plat + 0.003}']
+            all_rows.extend(rows_for(box_where))
+    else:
+        all_rows = rows_for(base_where + ['addresses[1].country in (' + ','.join("'" + c + "'" for c in countries) + ')'])
+    for row in all_rows:
+        if row[0] in seen_ids:
+            continue
+        seen_ids.add(row[0])
         pid, name, category, address, country, confidence, geometry, source = row
         point = parse_point(geometry)
         if point is None or not isinstance(pid, str) or not pid:

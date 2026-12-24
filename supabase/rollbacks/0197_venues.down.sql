@@ -50,7 +50,10 @@ begin
  return result;
 end $$;
 
+drop function if exists public.move_area_meals_to_venue(text,text,uuid);
 drop function if exists public.move_area_meals_to_venue(text,text);
+drop function if exists public.same_place(double precision,double precision,double precision,double precision);
+drop function if exists public.place_distance_m(double precision,double precision,double precision,double precision);
 drop function if exists public.unlink_meal_venue(uuid);
 drop function if exists public.move_meal_to_venue(uuid,text,double precision,double precision);
 drop function if exists public.move_meal_to_venue_for(uuid,uuid,text,double precision,double precision);

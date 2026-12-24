@@ -30,10 +30,13 @@ const LABELS: Record<string, string> = {
   food_delivery_service: 'Food delivery',
 };
 
-export function venueCategoryLabel(category: string | null | undefined): string | null {
+export function venueCategoryLabel(category: string | null | undefined, translate?: (key: string) => string): string | null {
   const value = (category ?? '').trim();
   if (!value) return null;
   const key = value.toLowerCase();
+  if (translate && LABELS[key]) {
+    try { return translate(`categories.${key}`); } catch { /* fall through to the English label */ }
+  }
   if (LABELS[key]) return LABELS[key];
   return key.split(/[_\s-]+/).filter(Boolean).map(word => word[0].toUpperCase() + word.slice(1)).join(' ');
 }

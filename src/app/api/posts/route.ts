@@ -67,7 +67,8 @@ export async function POST(request: Request) {
     if (error instanceof UploadReservationError) return NextResponse.json({  message_code: error.failure.code }, { status: error.status });
     throw error;
   }
-  await admin.from("post_upload_drafts").update({ venue }).eq("id", operationId).eq("user_id", user.id);
+  const { error: venueDraftError } = await admin.from("post_upload_drafts").update({ venue }).eq("id", operationId).eq("user_id", user.id);
+  if (venueDraftError) return NextResponse.json({ message_code: "route_df9da5472d5f" }, { status: 503 });
   if (reservation.published) {
     if (venue !== null && !await attachVenueToMeal(admin, user.id, operationId, venue, location)) return NextResponse.json({ message_code: "route_df9da5472d5f" }, { status: 503 });
     kickoff(request); return NextResponse.json({ postId: operationId, uploads: [], completed: true });
