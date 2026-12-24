@@ -4,10 +4,11 @@ import {getLocale, getTranslations} from 'next-intl/server';
 import {Suspense} from 'react';
 import type {Metadata} from 'next';
 import {APP_NAME} from '@/lib/brand';
+import {buildReadyMessage} from '@/lib/push/ready-message';
 import {legalLabels, legalLanguageNames, type LegalLocale} from '@/lib/legal/content';
 import {createClient} from '@/lib/supabase/server';
 import {withSharedReturn} from '@/lib/auth/shared-return';
-import {formatEnergy, formatNutrient} from '@/i18n/format';
+import {formatEnergy} from '@/i18n/format';
 import {Icon, type IconName} from '@/components/ui/Icon';
 import {BrandMark} from '@/components/BrandMark';
 import TabsLayout from '@/app/(tabs)/layout';
@@ -65,18 +66,17 @@ function Numbered({number, title, children}: {number: number; title: string; chi
 
 async function HowItWorksContent({searchParams}: Props) {
   await connection();
-  const [locale, params, t, about, push, post, card, nav] = await Promise.all([
+  const [locale, params, t, about, post, card, nav] = await Promise.all([
     getLocale(), searchParams,
-    getTranslations('howItWorks'), getTranslations('about'), getTranslations('push'), getTranslations('post'), getTranslations('card'), getTranslations('navigation'),
+    getTranslations('howItWorks'), getTranslations('about'), getTranslations('post'), getTranslations('card'), getTranslations('navigation'),
   ]);
   const signedIn = await signedInNow();
   const language: LegalLocale = locale === 'ja' ? 'ja' : 'en';
   const labels = legalLabels[language];
   const aboutTitle = about('title');
   const sourceJoin = language === 'ja' ? '、' : ', ';
-  const calorieLine = push('calories', {value: formatEnergy(language, 496)});
-  const proteinLine = push('protein', {value: formatNutrient(language, 24)});
-  const notificationBody = `${calorieLine}${push('separator')}${proteinLine}`;
+  // The notification picture is drawn by the same code that writes the real finished-meal push.
+  const readyMessage = buildReadyMessage({locale: language, items: [{name: t('notificationTitle')}], totals: {calories: 496, protein_g: 24}});
   const sources = `${card('sourceUsda')}${sourceJoin}${card('sourceEstimate')}`;
   const languagePrefix = labels.language + ': ';
   const stepLabels = [`1 · ${t('step1Title')}`, `2 · ${t('step2Title')}`, `3 · ${t('step3Title')}`];
@@ -123,8 +123,8 @@ async function HowItWorksContent({searchParams}: Props) {
   const notificationVisual = <div className="flex h-[120px] items-center rounded-[14px] px-2.5" style={{background: 'linear-gradient(160deg,#3B4A5A,#1B222B)'}}>
     <div className="flex flex-1 flex-col gap-0.5 rounded-[16px] bg-white/90 px-3 py-2.5">
       <div className="flex justify-between text-[11px] text-[#444]"><span>{APP_NAME}</span><span>{t('notificationNow')}</span></div>
-      <div className="text-[14px] font-semibold">{t('notificationTitle')}</div>
-      <div className="text-[13px] leading-[1.35]">{notificationBody}</div>
+      <div className="text-[14px] font-semibold">{readyMessage.title}</div>
+      {readyMessage.body && <div className="text-[13px] leading-[1.35]">{readyMessage.body}</div>}
     </div>
   </div>;
 
