@@ -1,5 +1,5 @@
 'use client';
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useRef, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {useTranslations} from 'next-intl';
 import {formatVenueDistance, venueCategoryLabel} from '@/lib/venues/category';
@@ -16,11 +16,6 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
     initial.lat !== null && initial.lng !== null ? {lat: initial.lat, lng: initial.lng} : null,
   );
   const reReadGeneration = useRef(0);
-
-  useEffect(() => {
-    setView(initial);
-    setPoint(initial.lat !== null && initial.lng !== null ? {lat: initial.lat, lng: initial.lng} : null);
-  }, [postId, initial]);
 
   const applyVenuePick = useCallback((venue: VenueResult) => {
     setView({
