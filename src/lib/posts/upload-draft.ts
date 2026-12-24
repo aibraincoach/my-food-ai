@@ -54,8 +54,6 @@ export async function mirrorDraftPhotos(db: SupabaseClient, userId: string, post
   return copied;
 }
 
-import type {VenueInput} from '@/lib/venues/validation';
-
 export type PublishUploadDeps = {
   attachDraftVenue?: (admin: SupabaseClient, userId: string, postId: string, venue: VenueInput) => Promise<boolean>;
   mealHasVenueLink?: (db: SupabaseClient, postId: string) => Promise<boolean>;
