@@ -548,7 +548,8 @@
     "show_on_map": "Show on the map",
     "show_on_map_hint": "Shows this meal in an area of about 500 m, never your exact spot. Anyone who can see public meals can see it.",
     "show_on_map_needs_location": "Turn on Save location to put this meal on the map.",
-    "show_on_map_needs_everyone": "Only meals shared with Everyone can be on the map."
+    "show_on_map_needs_everyone": "Only meals shared with Everyone can be on the map.",
+    "show_on_map_with_venue": "A chosen place sets the map point."
   },
   "feed": {
     "noFoodTypedQuestion": "No food found in what you typed. What did you eat?",
@@ -2131,7 +2132,8 @@
       "tea_house": "Tea",
       "juice_bar": "Juice",
       "food_delivery_service": "Food delivery"
-    }
+    },
+    "locationFailed": "Your location could not be found. Try again."
   },
   "notices": {
     "title": "Notices and licences",

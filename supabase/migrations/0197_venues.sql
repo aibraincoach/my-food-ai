@@ -141,7 +141,7 @@ begin
   if p_area is null or p_area = '' then raise exception 'Area is required' using errcode = '22023'; end if;
   if p_anchor is null or not exists (
     select 1 from public.posts a join public.post_locations al on al.post_id = a.id
-    where a.id = p_anchor and a.user_id = auth.uid() and a.deleted_at is null
+    where a.id = p_anchor and a.user_id = auth.uid() and a.deleted_at is null and a.status = 'ready'
       and al.place_id is null and public.map_area_id(al.lat, al.lng) = p_area
   ) then raise exception 'Meal not found' using errcode = 'P0002'; end if;
   select * into v from public.venues where id = p_venue and not closed;
@@ -151,7 +151,7 @@ begin
       set lat = v.lat, lng = v.lng, accuracy_m = null, place_id = v.id,
           place_distance_m = public.place_distance_m(l.lat, l.lng, v.lat, v.lng)::real
       from public.posts m
-      where l.post_id = m.id and m.user_id = auth.uid() and m.deleted_at is null
+      where l.post_id = m.id and m.user_id = auth.uid() and m.deleted_at is null and m.status = 'ready'
         and l.place_id is null and public.map_area_id(l.lat, l.lng) = p_area
       returning l.post_id
   )

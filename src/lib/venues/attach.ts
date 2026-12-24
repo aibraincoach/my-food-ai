@@ -1,6 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {readManifest, tileKey} from './lookup';
-import {neighbourTiles} from './geohash';
+import {encodeGeohash, neighbourTiles} from './geohash';
 import {createR2VenueStore, venueR2ConfigFromEnv} from './r2-store';
 import {createLocalVenueStore} from './local-store';
 import type {VenuePoint, VenueStore} from './types';
@@ -20,7 +20,9 @@ export async function readPickedVenue(store: VenueStore, venue: Pick<VenueInput,
   const manifest = await readManifest(store).catch(() => null);
   if (!manifest) return null;
   const minimum = Math.max(0.7, manifest.confidence_min);
-  for (const tile of neighbourTiles(venue.lat, venue.lng, manifest.tile_precision)) {
+  const ownTile = encodeGeohash(venue.lat, venue.lng, manifest.tile_precision);
+  const tiles = [ownTile, ...neighbourTiles(venue.lat, venue.lng, manifest.tile_precision).filter(tile => tile !== ownTile)];
+  for (const tile of tiles) {
     const value = await store.getJson(tileKey(manifest.release, tile)).catch(() => null);
     if (!Array.isArray(value)) continue;
     for (const row of value) {
@@ -35,25 +37,27 @@ export async function readPickedVenue(store: VenueStore, venue: Pick<VenueInput,
   return null;
 }
 
+export type VenueUpsertResult = 'ok' | 'not_found' | 'unavailable';
+
 /** Store the picked Overture venue (service role) so post_locations can reference it. */
-export async function upsertPickedVenue(admin: SupabaseClient, venue: VenueInput): Promise<boolean> {
+export async function upsertPickedVenue(admin: SupabaseClient, venue: VenueInput): Promise<VenueUpsertResult> {
   const store = storeForAttach();
-  if (!store) return false;
+  if (!store) return 'unavailable';
   let resolved;
-  try { resolved = await readPickedVenue(store, venue); } catch { return false; }
-  if (!resolved) return false;
+  try { resolved = await readPickedVenue(store, venue); } catch { return 'unavailable'; }
+  if (!resolved) return 'not_found';
   const clean = resolved.record;
   const {error} = await admin.rpc('upsert_venue', {
     p_id: clean.id, p_name: clean.name, p_category: clean.category, p_address: clean.address,
     p_lat: clean.lat, p_lng: clean.lng, p_confidence: clean.confidence,
     p_source: clean.source, p_release: resolved.release,
   });
-  return !error;
+  return error ? 'unavailable' : 'ok';
 }
 
 /** Attach a picked venue to a meal as the owner (service caller passes the verified user id). */
 export async function attachVenueToMeal(admin: SupabaseClient, userId: string, postId: string, venue: VenueInput, from?: VenuePoint | null): Promise<boolean> {
-  if (!await upsertPickedVenue(admin, venue)) return false;
+  if (await upsertPickedVenue(admin, venue) !== 'ok') return false;
   const {error} = await admin.rpc('move_meal_to_venue_for', {
     p_post: postId, p_user: userId, p_venue: venue.id,
     p_from_lat: from?.lat ?? null, p_from_lng: from?.lng ?? null,

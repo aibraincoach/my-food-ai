@@ -41,6 +41,7 @@ function ChooseVenueSheetBody({
   const [searchFailed, setSearchFailed] = useState(false);
   const [searchRetry, setSearchRetry] = useState(0);
   const [locating, setLocating] = useState(false);
+  const [locationFailed, setLocationFailed] = useState(false);
   const [moving, setMoving] = useState(false);
   const [moveError, setMoveError] = useState<VenueResult | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -101,8 +102,9 @@ function ChooseVenueSheetBody({
     setLocating(true);
     try {
       const fix = await requestLocation();
-      if (!fix) { setNearbyFailed(true); return; }
+      if (!fix) { setLocationFailed(true); return; }
       const next = {lat: fix.lat, lng: fix.lng};
+      setLocationFailed(false);
       setNearby(null); setNearbyFailed(false);
       setActivePoint(next); onPointChange?.(next);
     } finally { setLocating(false); }
@@ -127,6 +129,7 @@ function ChooseVenueSheetBody({
       {moving && <p role="status" className="text-detail text-muted">{t('moving')}</p>}
       {showNearby && !nearby && !nearbyFailed && <p role="status" className="text-detail text-muted">{t('loadingNearby')}</p>}
       {searchingNow && <p role="status" className="text-detail text-muted">{t('searching')}</p>}
+      {locationFailed && <p role="alert" className="text-detail text-muted">{t('locationFailed')} <button type="button" className="underline" onClick={() => void whereNow()}>{t('tryAgain')}</button></p>}
       {failedNow && showNearby && <p role="alert" className="text-detail text-muted">{t('loadFailed')} <button type="button" className="underline" onClick={() => { setNearby(null); setNearbyFailed(false); setNearbyRetry(value => value + 1); }}>{t('tryAgain')}</button></p>}
       {failedNow && !showNearby && <p role="alert" className="text-detail text-muted">{t('searchFailed')} <button type="button" className="underline" onClick={() => { setSearchFailed(false); setSearching(true); setSearchRetry(value => value + 1); }}>{t('tryAgain')}</button></p>}
       {showNearby && nearby && nearby.length === 0 && !nearbyFailed && <p className="text-detail text-muted">{t('noNearby')}</p>}

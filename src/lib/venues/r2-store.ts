@@ -20,18 +20,29 @@ export function venueR2ConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Venu
 }
 
 /** Private R2 venue area files: read-only GetObject over the venues/ prefix. */
+const clients = new Map<string, S3Client>();
+function clientFor(config: VenueR2Config): S3Client {
+  const key = `${config.endpoint}|${config.bucket}|${config.credentials.accessKeyId}`;
+  let client = clients.get(key);
+  if (!client) {
+    client = new S3Client({
+      region: 'auto',
+      endpoint: config.endpoint,
+      forcePathStyle: true,
+      credentials: config.credentials,
+      maxAttempts: 1,
+      followRegionRedirects: false,
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
+      requestHandler: {connectionTimeout: 3000, requestTimeout: 8000, throwOnRequestTimeout: true},
+    });
+    clients.set(key, client);
+  }
+  return client;
+}
+
 export function createR2VenueStore(config: VenueR2Config): VenueStore {
-  const client = new S3Client({
-    region: 'auto',
-    endpoint: config.endpoint,
-    forcePathStyle: true,
-    credentials: config.credentials,
-    maxAttempts: 1,
-    followRegionRedirects: false,
-    requestChecksumCalculation: 'WHEN_REQUIRED',
-    responseChecksumValidation: 'WHEN_REQUIRED',
-    requestHandler: {connectionTimeout: 3000, requestTimeout: 8000, throwOnRequestTimeout: true},
-  });
+  const client = clientFor(config);
   return {
     async getJson(key: string) {
       if (!key.startsWith('venues/') || key.includes('..')) throw Error('Venue key outside the venues prefix');

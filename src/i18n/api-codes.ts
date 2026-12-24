@@ -577,6 +577,7 @@ export const FAILURE_MESSAGE_NAMESPACES = {
   "show_on_map_hint": "capture",
   "show_on_map_needs_location": "capture",
   "show_on_map_needs_everyone": "capture",
+  "show_on_map_with_venue": "capture",
   "handleInvalid": "api",
   "handleTaken": "api",
   "handleUnchanged": "api",

@@ -46,7 +46,13 @@ export async function POST(request: Request, {params}: {params: Promise<{id: str
     if (action === 'move' && hasFrom && (typeof fromLat !== 'number' || typeof fromLng !== 'number' || !Number.isFinite(fromLat) || !Number.isFinite(fromLng) || Math.abs(fromLat) > 90 || Math.abs(fromLng) > 180)) {
       return fail('route_dda2430fe244', 400);
     }
-    if (!await upsertPickedVenue(admin, body.venue)) return fail('route_df9da5472d5f', 503);
+    // Check the meal belongs to this person before reading Overture data or writing a venue.
+    const {data: ownedRow, error: ownedError} = await db.rpc('meal_venue', {p_post: id});
+    if (ownedError) return fail('route_df9da5472d5f', ownedError.code === '42501' ? 404 : 503);
+    if (!ownedRow || (Array.isArray(ownedRow) && ownedRow.length === 0)) return fail('route_dda2430fe244', 404);
+    const venueResult = await upsertPickedVenue(admin, body.venue);
+    if (venueResult === 'not_found') return fail('route_dda2430fe244', 400);
+    if (venueResult === 'unavailable') return fail('route_df9da5472d5f', 503);
     if (action === 'area') {
       const {data, error} = await db.rpc('move_area_meals_to_venue', {p_area: area, p_venue: body.venue.id, p_anchor: id});
       if (error) return fail('route_df9da5472d5f', error.code === 'P0002' || error.code === '42501' ? 404 : error.code === '22023' ? 400 : 503);

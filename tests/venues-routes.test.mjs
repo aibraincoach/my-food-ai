@@ -57,7 +57,7 @@ test('nearby and search routes require an owner session and validate point and q
   assert.deepEqual(await none.json(), {venues: []});
 });
 
-function venueRoute({user = {id: uuid(1)}, rpc = async () => ({data: null, error: null}), upsert = null, adminRpc = async () => ({error: null})} = {}) {
+function venueRoute({user = {id: uuid(1)}, rpc = async name => name === 'meal_venue' ? ({data: [{place_id: null, has_location: false}], error: null}) : ({data: null, error: null}), upsert = null, adminRpc = async () => ({error: null})} = {}) {
   const calls = [];
   const upsertVenue = upsert ?? (async venue => { calls.push(['upsertPickedVenue', venue]); return true; });
   const route = loadRoute('src/app/api/posts/[id]/venue/route.ts', {
@@ -90,19 +90,21 @@ test('meal venue route: owner-only GET, move/unlink/area with validated venue, C
   const move = venueRoute();
   assert.equal((await move.route.POST(post({action: 'move', venue: {...venue, confidence: 0.5}}), params)).status, 400, 'low-confidence venue refused');
   assert.equal((await move.route.POST(post({action: 'move', venue}), params)).status, 200);
-  assert.deepEqual(move.calls.map(call => call[0]), ['upsertPickedVenue', 'move_meal_to_venue']);
-  assert.equal(move.calls[1][1].p_venue, 'gers-1');
-  assert.equal(move.calls[1][1].p_from_lat, undefined);
+  assert.deepEqual(move.calls.map(call => call[0]), ['meal_venue', 'upsertPickedVenue', 'move_meal_to_venue']);
+  const moveCall = move.calls.find(call => call[0] === 'move_meal_to_venue')[1];
+  assert.equal(moveCall.p_venue, 'gers-1');
+  assert.equal(moveCall.p_from_lat, undefined);
   const from = venueRoute();
   assert.equal((await from.route.POST(post({action: 'move', venue, from_lat: 3.151, from_lng: 101.701}), params)).status, 200);
-  assert.equal(from.calls[1][1].p_from_lat, 3.151);
-  assert.equal(from.calls[1][1].p_from_lng, 101.701);
+  const fromCall = from.calls.find(call => call[0] === 'move_meal_to_venue')[1];
+  assert.equal(fromCall.p_from_lat, 3.151);
+  assert.equal(fromCall.p_from_lng, 101.701);
 
   const unlink = venueRoute();
   assert.equal((await unlink.route.POST(post({action: 'unlink'}), params)).status, 200);
   assert.deepEqual(unlink.calls.map(call => call[0]), ['unlink_meal_venue']);
 
-  const area = venueRoute({rpc: async name => { assert.equal(name, 'move_area_meals_to_venue'); return {data: 2, error: null}; }});
+  const area = venueRoute({rpc: async name => { if (name === 'meal_venue') return {data: [{place_id: null, has_location: true}], error: null}; assert.equal(name, 'move_area_meals_to_venue'); return {data: 2, error: null}; }});
   const areaRes = await area.route.POST(post({action: 'area', area: '35.6:139.7', venue}), params);
   assert.equal(areaRes.status, 200);
   assert.deepEqual(await areaRes.json(), {ok: true, moved: 2});
