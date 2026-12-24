@@ -2076,6 +2076,7 @@
     "traceCalories": "trace kcal",
     "traceProtein": "trace protein",
     "caloriesUnavailable": "Calories unavailable",
-    "proteinUnavailable": "Protein unavailable"
+    "proteinUnavailable": "Protein unavailable",
+    "numbersUnavailable": "numbers unavailable"
   }
 }
