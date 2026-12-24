@@ -185,12 +185,15 @@ begin
     left join public.venues v on v.id = l.place_id
     where p.user_id = uid and p.deleted_at is null and p.status = 'ready'
   ), located as (
+    -- A group clusters on its earliest ready member's place (#1810); venue pins use that meal's link.
     select r.id, r.user_id, r.caption, r.eaten_at, r.lat, r.lng, r.meal_key, r.kcal,
-      rl.place_id, rl.venue_name, rl.venue_lat, rl.venue_lng,
-      case when rl.place_id is not null then 'venue:' || rl.place_id else public.map_area_id(rl.lat, rl.lng) end as cluster_id,
-      public.map_area_id(rl.lat, rl.lng) as area_id
+      l_rep.place_id, v.name as venue_name, v.lat as venue_lat, v.lng as venue_lng,
+      case when l_rep.place_id is not null then 'venue:' || l_rep.place_id
+        else public.map_area_id(l_rep.lat, l_rep.lng) end as cluster_id,
+      public.map_area_id(l_rep.lat, l_rep.lng) as area_id
     from raw r
-    join raw rl on rl.id = r.meal_key
+    join public.post_locations l_rep on l_rep.post_id = r.meal_key
+    left join public.venues v on v.id = l_rep.place_id
   ), grouped as (
     select g.cluster_id, max(g.venue_name) as venue_name,
       case when g.cluster_id like 'venue:%' then max(g.place_id) else null end as venue_id,
