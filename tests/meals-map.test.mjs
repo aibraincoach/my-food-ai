@@ -402,10 +402,11 @@ function mountComponent(path, props, {fetch: fetchImpl = async () => { throw Err
     '@/lib/map/map': mapLib,
     '@/components/map/MealMap': {default: 'MealMap'},
     '@/components/ui/Sheet': {Sheet: 'Sheet'},
+    '@/components/places/ChooseVenueSheet': {default: 'ChooseVenueSheet'},
     ...modules,
   };
   const exports = {};
-  vm.runInNewContext(source(path), {exports, fetch: fetchImpl, Response, AbortController, console, CustomEvent: class {}, window: {dispatchEvent() {}}, require(name) {
+  vm.runInNewContext(source(path), {exports, fetch: fetchImpl, Response, AbortController, console, process:{env:{}}, CustomEvent: class {}, window: {dispatchEvent() {}}, require(name) {
     if (name in base) return base[name];
     throw Error('Unexpected import ' + name + ' in ' + path);
   }});

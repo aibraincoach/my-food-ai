@@ -203,6 +203,7 @@ function loadCaptureSheet({locale = 'en', uploads = [], manager = {}} = {}) {
     '@/components/FirstRunHint': {default: noop},
     '@/components/ModeStrip': {default: noop, BarcodeGlyph: noop, useModeSwipe: () => ({})},
     '@/components/FoodSearchPanel': {default: noop},
+    '@/components/places/ChooseVenueSheet': {default: noop},
     '@/components/ui/Button': {Button: 'button'},
     '@/components/ui/Field': {Field: 'input'},
     '@/components/ui/Icon': {Icon: 'span'},

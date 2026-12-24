@@ -40,6 +40,7 @@ async function render({anonymous,verified=true}){
     },
     '@/lib/posts/detail-readiness':{detailReadinessSnapshot:()=>null},
     '@/lib/posts/timeline':{readPostComments:async()=>[]},
+    '@/lib/venues/validation':{validVenueInput:()=>false,mealVenueFromRow:()=>null},
   };
   vm.runInNewContext(source,{exports,require(name){
     if(name in deps)return deps[name];
