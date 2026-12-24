@@ -166,7 +166,7 @@ for (const locale of ['en', 'ja']) test(`How it works leaves out the false and c
     assert.doesNotMatch(body, /サインインしたあなたのアカウントだけです/);
     assert.doesNotMatch(body, /一致する食品があれば USDA FoodData Central の値を、なければモデルの推定値を使います/);
     assert.doesNotMatch(body, /食事の準備ができました/);
-    assert.match(body, /通知をオンにすると、通知で、食品名とカロリー、たんぱく質をお知らせします/);
+    assert.match(body, /通知をオンにすると、食品名とカロリー、たんぱく質をお知らせします/);
     assert.match(body, /このアプリは、アドバイスや目標の設定、健康に関する主張を行いません。/);
     assert.match(body, /記録ができたら、食品と量を確認してください。/);
   }

@@ -168,7 +168,7 @@ async function HowItWorksContent({searchParams}: Props) {
           </div>
         </section>
 
-        <section scroll-mt-16 id="method" className="flex flex-col gap-5">
+        <section id="method" className="scroll-mt-16 flex flex-col gap-5">
           <h2 className="text-title">{t('methodTitle')}</h2>
           <div className="flex flex-col gap-2.5 desktop:hidden">
             <div className="flex flex-col gap-2.5">
@@ -197,7 +197,7 @@ async function HowItWorksContent({searchParams}: Props) {
           <p className="text-[15px] leading-[1.6] text-muted">{t('whyBody2')}</p>
         </section>
 
-        <section scroll-mt-16 id="trust" className="flex flex-col gap-[18px]">
+        <section id="trust" className="scroll-mt-16 flex flex-col gap-[18px]">
           <div className="flex flex-col gap-3">
             <h2 className="text-title">{t('trustTitle')}</h2>
             <p className="text-[15px] leading-[1.6] text-muted">{t('trustIntro')}</p>
@@ -222,7 +222,7 @@ async function HowItWorksContent({searchParams}: Props) {
           </div>
         </section>
 
-        <section scroll-mt-16 id="different" className="flex flex-col gap-1.5">
+        <section id="different" className="scroll-mt-16 flex flex-col gap-1.5">
           <h2 className="text-title">{t('differentTitle')}</h2>
           <div className="flex flex-col desktop:grid desktop:grid-cols-4 desktop:gap-3">
             <div className="flex items-start gap-3 border-b border-hairline py-3.5 desktop:flex-col desktop:gap-1.5 desktop:rounded-[16px] desktop:border desktop:border-line desktop:bg-white desktop:p-[22px]">
@@ -248,7 +248,7 @@ async function HowItWorksContent({searchParams}: Props) {
           </div>
         </section>
 
-        <section scroll-mt-16 id="start" className="rounded-[16px] bg-white p-6 ring-1 ring-inset ring-line desktop:flex desktop:items-center desktop:gap-10 desktop:rounded-[20px] desktop:bg-text desktop:p-10 desktop:text-surface">
+        <section id="start" className="scroll-mt-16 rounded-[16px] bg-white p-6 ring-1 ring-inset ring-line desktop:flex desktop:items-center desktop:gap-10 desktop:rounded-[20px] desktop:bg-text desktop:p-10 desktop:text-surface">
           <div className="flex flex-1 flex-col gap-3">
             <h2 className="text-title desktop:text-[28px]">{t('startTitle')}</h2>
             <p className="text-[15px] leading-[1.6] text-muted desktop:text-[16px] desktop:text-surface/80">{t('startBody')}</p>
