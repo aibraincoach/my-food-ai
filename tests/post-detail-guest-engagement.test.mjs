@@ -40,7 +40,7 @@ async function render({anonymous,verified=true}){
     },
     '@/lib/posts/detail-readiness':{detailReadinessSnapshot:()=>null},
     '@/lib/posts/timeline':{readPostComments:async()=>[]},
-    '@/lib/venues/validation':{validVenueInput:()=>false,mealVenueFromRow:()=>null},
+    '@/lib/venues/validation':{validVenueInput:()=>false,mealVenueFromRow:row=>({place_id:row?.place_id??null,name:null,category:null,address:null,distance_m:null,lat:null,lng:null,has_location:Boolean(row)})},
   };
   vm.runInNewContext(source,{exports,require(name){
     if(name in deps)return deps[name];
@@ -67,5 +67,6 @@ for(const verified of [true,false])test('ready post shows comments only to joine
       assert.equal(counts.props.commentsHref,'#meal-comments');
     }
     assert.equal(authReads,1);
+    if(anonymous)assert.equal(tree.some(node=>node.type==='@/components/places/MealVenueSection'),false,'anonymous owners must not see venue UI');
   }
 });

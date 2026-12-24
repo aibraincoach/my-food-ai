@@ -45,8 +45,10 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
   owner&&ready?Promise.resolve(supabase.rpc('meal_venue',{p_post:id})).catch(()=>null):Promise.resolve(null),
  ]);
  const hasLocation=Boolean(locationRow&&!locationRow.error&&locationRow.data);
- const mealVenueInitial=owner&&ready&&!mealVenueRow?.error&&mealVenueRow?.data
-  ? mealVenueFromRow((Array.isArray(mealVenueRow.data)?mealVenueRow.data[0]:mealVenueRow.data) as Record<string,unknown>)
+ const mealVenueRaw=owner&&ready&&!mealVenueRow?.error?mealVenueRow?.data:null;
+ const mealVenueRow0=Array.isArray(mealVenueRaw)?mealVenueRaw[0]:mealVenueRaw;
+ const mealVenueInitial=mealVenueRow0&&typeof mealVenueRow0==='object'
+  ? mealVenueFromRow(mealVenueRow0 as Record<string,unknown>)
   : null;
  const group=detail.group?{groupId:detail.group.groupId,postIds:detail.group.postIds}:undefined;
  const eatenAt=detail.group?.eatenAt??detail.post.eaten_at;

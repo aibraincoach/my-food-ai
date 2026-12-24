@@ -55,7 +55,8 @@ export async function mirrorDraftPhotos(db: SupabaseClient, userId: string, post
 
 export async function publishUpload(db: SupabaseClient, userId: string, operationId: string,authorLocale:Locale, mirror: (db:SupabaseClient,userId:string,operationId:string)=>Promise<string[]|void> = mirrorDraftPhotos) {
   const copied=await mirror(db, userId, operationId);
-  const { data: draftRow } = await db.from('post_upload_drafts').select('venue').eq('id',operationId).eq('user_id',userId).maybeSingle();
+  const { data: draftRow } = await db.from('post_upload_drafts').select('published,venue').eq('id',operationId).eq('user_id',userId).maybeSingle();
+  const alreadyPublished=Boolean((draftRow as {published?: boolean}|null)?.published);
   const { data, error } = await publishAuthoredPost(db,'upload_publish',{p_operation_id:operationId,p_user_id:userId},authorLocale);
   if (error || typeof data !== "string") {
     const failure = new Error("The photo upload could not be completed. Your draft was kept; try again.");
@@ -63,7 +64,7 @@ export async function publishUpload(db: SupabaseClient, userId: string, operatio
     throw failure;
   }
   if(copied?.length)await (await import('@/lib/media/store/write-server')).retirePrimaryCopies(db,copied);
-  const draftVenue=(draftRow as {venue?: unknown}|null)?.venue;
+  const draftVenue=alreadyPublished?null:(draftRow as {venue?: unknown}|null)?.venue;
   if(draftVenue){
     const {validVenueInput}=await import('@/lib/venues/validation');
     const {attachVenueToMeal}=await import('@/lib/venues/attach');
