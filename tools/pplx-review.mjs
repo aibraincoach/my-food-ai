@@ -15,8 +15,13 @@
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { assertMemory } from "./mem-guard.mjs";
-import { geminiReceiptMatchesHead, PPLX_REVIEW_MODEL, sameGeminiModel } from "./pplx-model.mjs";
-import { mkdirSync, writeFileSync } from "node:fs";
+import {
+  geminiReceiptMatchesHead,
+  PPLX_REVIEW_MODEL,
+  pplxReceiptAuthorTrusted,
+  sameGeminiModel,
+} from "./pplx-model.mjs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -117,7 +122,7 @@ function claimReview(prUrl, headAt) {
     if (first.startsWith("Review in progress: PPLX") && now - Date.parse(c.created_at) < CLAIM_FRESH_MS && !force) {
       console.error(`Prior review claim observed (${c.created_at}); it is not an owner work gate.`);
     }
-    if (!force && geminiReceiptMatchesHead(c.body, headAt)) {
+    if (!force && geminiReceiptMatchesHead(c.body, headAt) && pplxReceiptAuthorTrusted(c.user?.login)) {
       return { body: String(c.body ?? ""), url: c.html_url ?? "" };
     }
   }
@@ -151,9 +156,14 @@ function postReceipt(tab, header, text) {
   if (!geminiReceiptMatchesHead(body, tab.headAt)) {
     throw new ReviewPreflightError("Gemini receipt attestation incomplete", 4);
   }
-  const file = join(tmpdir(), `mfa-pplx-receipt-${process.pid}-${prNumberFromUrl(tab.prUrl)}.md`);
-  writeFileSync(file, body);
-  execFileSync("gh", ["pr", "comment", tab.prUrl, "--body-file", file], { encoding: "utf8", timeout: 20_000 });
+  const dir = mkdtempSync(join(tmpdir(), `mfa-pplx-receipt-${process.pid}-`));
+  const file = join(dir, "comment.md");
+  try {
+    writeFileSync(file, body, { mode: 0o600 });
+    execFileSync("gh", ["pr", "comment", tab.prUrl, "--body-file", file], { encoding: "utf8", timeout: 20_000 });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 const parsed = parseArgs(process.argv);
@@ -275,7 +285,10 @@ function writeCapture(outPath, header, body) {
 }
 
 function makeTabState({ context, prUrl, headAt, outPath }) {
-  const prompt = `code review ${prUrl}`;
+  const prompt =
+    `Review this pull request's final head as a bug hunt: ${prUrl}. ` +
+    "First list every changed file you read. Then, by file and line, report bugs, edge cases, security and privacy problems, and missing tests. " +
+    "End with one line: BLOCKING: yes or no, and why.";
   const tab = {
     context,
     tabOpenedAt: Date.now(),

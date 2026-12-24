@@ -1,10 +1,23 @@
-export const PPLX_REVIEW_MODEL = "Gemini 4 Hydrogen";
+export const PPLX_REVIEW_MODEL = "Gemini 4 Neon";
 
-const hydrogenLabels = new Set([PPLX_REVIEW_MODEL.toLowerCase(), "gemini4hydrogen"]);
+const neonLabels = new Set([PPLX_REVIEW_MODEL.toLowerCase(), "geminineon"]);
 
 export function sameGeminiModel(left, right) {
-  return hydrogenLabels.has(String(left ?? "").trim().toLowerCase()) &&
-    hydrogenLabels.has(String(right ?? "").trim().toLowerCase());
+  return neonLabels.has(String(left ?? "").trim().toLowerCase()) &&
+    neonLabels.has(String(right ?? "").trim().toLowerCase());
+}
+
+/** GitHub logins allowed to post a reusable Perplexity receipt on this repo. */
+export function pplxReceiptAuthors() {
+  return (process.env.PPLX_RECEIPT_AUTHORS ?? "aibraincoach")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export function pplxReceiptAuthorTrusted(login) {
+  const normalized = String(login ?? "").trim();
+  return normalized.length > 0 && pplxReceiptAuthors().includes(normalized);
 }
 
 export function geminiReceiptMatchesHead(body, head) {
