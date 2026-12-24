@@ -7,7 +7,7 @@ import {Sheet} from '@/components/ui/Sheet';
 import {useDesktop} from '@/lib/ui/use-desktop';
 import {formatDate, formatEnergy} from '@/i18n/format';
 import type {Locale} from '@/i18n/locales';
-import {fitPlacesView, parseOwnMapResponse, type OwnMapData, type OwnPlace} from '@/lib/map/map';
+import {fitPlacesView, MAP_TILE_TIMEOUT_MS, parseOwnMapResponse, type OwnMapData, type OwnPlace} from '@/lib/map/map';
 import ChooseVenueSheet from '@/components/places/ChooseVenueSheet';
 
 
@@ -98,7 +98,8 @@ export default function OwnMealMap({zone}: {zone: string}) {
       </div>
       : <div className={desktop ? 'grid grid-cols-[minmax(0,1fr)_340px] gap-4' : ''}>
         <MealMap center={view.center} zoom={view.zoom} minZoom={0} markers={markers}
-          selectedId={selectedId} onMarker={setSelectedId} onTilesFailed={() => setTilesFailed(true)}/>
+          selectedId={selectedId} onMarker={setSelectedId} onTilesFailed={() => setTilesFailed(true)}
+          tileTimeoutMs={process.env.NEXT_PUBLIC_MAP_CAPTURE === '1' ? 60_000 : MAP_TILE_TIMEOUT_MS}/>
         {desktop && selected && <aside className="rounded-card border border-line bg-white p-4" aria-label={placeTitle(selected)}>{sheet}</aside>}
       </div>)}
     {data && data.noLocation > 0 && <p className="pt-3 text-meta text-muted" data-own-map-no-location>{t('noLocationLine', {count: data.noLocation})}</p>}
