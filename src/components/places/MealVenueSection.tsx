@@ -1,5 +1,5 @@
 'use client';
-import {useCallback, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {useTranslations} from 'next-intl';
 import {formatVenueDistance, venueCategoryLabel} from '@/lib/venues/category';
@@ -15,6 +15,12 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
   const [point, setPoint] = useState<{lat: number; lng: number} | null>(
     initial.lat !== null && initial.lng !== null ? {lat: initial.lat, lng: initial.lng} : null,
   );
+  const reReadGeneration = useRef(0);
+
+  useEffect(() => {
+    setView(initial);
+    setPoint(initial.lat !== null && initial.lng !== null ? {lat: initial.lat, lng: initial.lng} : null);
+  }, [postId, initial]);
 
   const applyVenuePick = useCallback((venue: VenueResult) => {
     setView({
@@ -31,18 +37,16 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
   }, []);
 
   const reReadVenue = useCallback(async () => {
+    const generation = ++reReadGeneration.current;
     const response = await fetch(`/api/posts/${postId}/venue`, {cache: 'no-store'});
     if (!response.ok) return false;
+    if (generation !== reReadGeneration.current) return false;
     const next = mealVenueFromRow(await response.json());
+    if (generation !== reReadGeneration.current) return false;
     setView(next);
     setPoint(next.lat !== null && next.lng !== null ? {lat: next.lat, lng: next.lng} : null);
     return true;
   }, [postId]);
-
-  const refresh = useCallback(async () => {
-    try { await reReadVenue(); }
-    finally { router.refresh(); }
-  }, [reReadVenue, router]);
 
   const hasVenue = Boolean(view.place_id && view.name?.trim());
   const category = venueCategoryLabel(view.category, key => (t as unknown as (k: string) => string)(key));
@@ -56,8 +60,8 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
       body: JSON.stringify({action: 'move', venue, ...(origin ? {from_lat: origin.lat, from_lng: origin.lng} : {})}),
     });
     if (!response.ok) throw Error('move failed');
-    applyVenuePick(venue);
     setChooseOpen(false);
+    applyVenuePick(venue);
     try { await reReadVenue(); } catch { /* write succeeded */ }
     router.refresh();
   };

@@ -55,8 +55,13 @@ export async function mirrorDraftPhotos(db: SupabaseClient, userId: string, post
 
 export async function publishUpload(db: SupabaseClient, userId: string, operationId: string,authorLocale:Locale, mirror: (db:SupabaseClient,userId:string,operationId:string)=>Promise<string[]|void> = mirrorDraftPhotos) {
   const copied=await mirror(db, userId, operationId);
-  const { data: draftRow } = await db.from('post_upload_drafts').select('published,venue').eq('id',operationId).eq('user_id',userId).maybeSingle();
-  const alreadyPublished=Boolean((draftRow as {published?: boolean}|null)?.published);
+  const { data: draftRow, error: draftError } = await db.from('post_upload_drafts').select('published,venue').eq('id',operationId).eq('user_id',userId).maybeSingle();
+  if (draftError) {
+    const failure = new Error("The photo upload could not be completed. Your draft was kept; try again.");
+    failure.cause = draftError;
+    throw failure;
+  }
+  const venueSnapshot = draftRow?.published ? null : draftRow?.venue ?? null;
   const { data, error } = await publishAuthoredPost(db,'upload_publish',{p_operation_id:operationId,p_user_id:userId},authorLocale);
   if (error || typeof data !== "string") {
     const failure = new Error("The photo upload could not be completed. Your draft was kept; try again.");
@@ -64,11 +69,17 @@ export async function publishUpload(db: SupabaseClient, userId: string, operatio
     throw failure;
   }
   if(copied?.length)await (await import('@/lib/media/store/write-server')).retirePrimaryCopies(db,copied);
-  const draftVenue=alreadyPublished?null:(draftRow as {venue?: unknown}|null)?.venue;
-  if(draftVenue){
+  if(venueSnapshot){
+    const { data: afterRow, error: afterError } = await db.from('post_upload_drafts').select('published,venue').eq('id',operationId).eq('user_id',userId).maybeSingle();
+    if (afterError) {
+      const failure = new Error("The photo upload could not be completed. Your draft was kept; try again.");
+      failure.cause = afterError;
+      throw failure;
+    }
+    if (!afterRow?.published || afterRow.venue != null) return data;
     const {validVenueInput}=await import('@/lib/venues/validation');
     const {attachVenueToMeal}=await import('@/lib/venues/attach');
-    if(validVenueInput(draftVenue)&&!await attachVenueToMeal(db,userId,data,draftVenue))console.error('Draft venue could not be attached.',{operationId,venueId:draftVenue.id});
+    if(validVenueInput(venueSnapshot)&&!await attachVenueToMeal(db,userId,data,venueSnapshot))console.error('Draft venue could not be attached.',{operationId,venueId:(venueSnapshot as {id?: string}).id});
   }
   return data;
 }

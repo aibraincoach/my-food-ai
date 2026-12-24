@@ -219,7 +219,7 @@ begin
             'id', p.id,
             'caption', p.caption,
             'eaten_at', p.eaten_at,
-            'kcal', (select sum(g2.kcal) from located g2 where g2.meal_key = p.id)
+            'kcal', (select coalesce(sum(g2.kcal), 0) from located g2 where g2.meal_key = p.id)
           ) order by p.eaten_at desc, p.id desc)
           from located p where p.cluster_id = gr.cluster_id and p.id = p.meal_key
         )

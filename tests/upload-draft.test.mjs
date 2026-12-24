@@ -8,8 +8,8 @@ const file=new File(['photo'],'photo.jpg',{type:'image/jpeg'});
 const image={width:10,height:10,phash:'1',original:new Blob(['original']),feed:new Blob(['feed'])};
 const upload={position:0,originalPath:'owner/stage/0.jpg',feedPath:'owner/stage/0.feed.jpg',originalSignedUrl:'https://storage.invalid/original',feedSignedUrl:'https://storage.invalid/feed'};
 const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
-const draftTable=(draft={published:false,venue:null})=>{const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:draft,error:null})};return q;};
-const withDraftFrom=(db,draft)=>({...db,from(table){assert.equal(table,'post_upload_drafts');return draftTable(draft);}});
+const draftTable=(draft={published:false,venue:null},reads=[])=>{const q={select:()=>q,eq:()=>q,maybeSingle:async()=>{const row=reads.length?reads.shift():draft;return row instanceof Error?{data:null,error:row}:{data:row,error:null};}};return q;};
+const withDraftFrom=(db,draft,reads)=>{const queue=reads?[...reads]:[];return {...db,from(table){assert.equal(table,'post_upload_drafts');return draftTable(draft,queue);}}};
 
 test('photo intent without a selected file never reaches the server',async()=>{
  const draft=new PostUploadDraft(async()=>image,async()=>{throw Error('must not request')},async()=>false,()=>id);
@@ -69,9 +69,15 @@ test('publication service delegates only an owner-scoped atomic RPC and propagat
  await assert.rejects(publishUpload(withDraftFrom({rpc:async()=>({data:null,error:{message:'missing'}})}),'owner',id,'en'),/could not be completed/);
 });
 test('an already-published draft tombstone does not re-attach its stored venue',async()=>{
- const calls=[];const venue={id:'gers-spillstone',name:'Cafe',category:'cafe',lat:35,lng:139,source:'test',confidence:0.9};
- const db=withDraftFrom({async rpc(name,args){calls.push([name,args]);return {data:id,error:null}}}, {published:true,venue});
- assert.equal(await publishUpload(db,'owner',id,'en'),id);assert.equal(calls.length,1);
+  const calls=[];const venue={id:'gers-spillstone',name:'Cafe',category:'cafe',lat:35,lng:139,source:'test',confidence:0.9};
+  const db=withDraftFrom({async rpc(name,args){calls.push([name,args]);return {data:id,error:null}}}, {published:true,venue});
+  assert.equal(await publishUpload(db,'owner',id,'en'),id);assert.equal(calls.length,1);
+});
+test('publish fails when the draft row cannot be read',async()=>{
+  const readError={message:'db down',code:'XX000'};
+  const unpublished={published:false,venue:null,shots:[{position:0,width:10,height:10}],upload_generation:null};
+  const db=withDraftFrom({async rpc(){return {data:id,error:null}}}, unpublished,[unpublished,readError]);
+  await assert.rejects(publishUpload(db,'owner',id,'en',async()=>[]),/could not be completed/);
 });
 test('an expired stage keeps the selected file but starts a fresh operation on explicit retry',async()=>{
  let reserves=0,uuids=0;const ids=[];

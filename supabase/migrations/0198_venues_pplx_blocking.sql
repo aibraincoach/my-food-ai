@@ -3,6 +3,11 @@ begin;
 set local lock_timeout = '1s';
 set local statement_timeout = '30s';
 
+-- Published tombstones may still carry venue JSON from before this migration.
+update public.post_upload_drafts
+  set venue = null
+  where published = true and venue is not null;
+
 create or replace function public.publish_uploaded_post_before_saved(p_operation_id uuid, p_user_id uuid)
 returns uuid language plpgsql security definer set search_path = public, pg_temp as $$
 declare d public.post_upload_drafts; s jsonb; path text; directory text; cleanup_status text; cleanup_due timestamptz;

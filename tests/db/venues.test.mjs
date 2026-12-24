@@ -85,11 +85,16 @@ test('venues link, owner-only move/unlink, grey pin, map pins and closed venues'
    insert into public.posts(id,user_id,caption,eaten_at,status,visibility,show_on_map) values(p5,u1,'no nutrition','2026-12-22T12:00:00Z','ready','everyone',true);
    insert into public.post_locations(post_id,lat,lng,accuracy_m) values(p5,lat+0.0006,lng+0.0004,10);
    m:=public.map_my_places();
+   if not exists(
+    select 1 from jsonb_array_elements(m->'places') place
+    cross join lateral jsonb_array_elements(place->'meals') meal
+    where meal->>'id'=p5::text
+   ) then raise exception 'no-nutrition meal missing from map: %',m; end if;
    if exists(
     select 1 from jsonb_array_elements(m->'places') place
     cross join lateral jsonb_array_elements(place->'meals') meal
-    where meal->>'id'=p5::text and meal->'kcal' is distinct from 'null'::jsonb
-   ) then raise exception 'no-nutrition meal should have null kcal: %',m; end if;
+    where meal->>'id'=p5::text and jsonb_typeof(meal->'kcal') is distinct from 'null'
+   ) then raise exception 'no-nutrition meal should have json null kcal, not absent or zero: %',m; end if;
 
    -- Owner map: venue pin carries the venue name and id; an unnamed cluster stays grey.
    select count(*) into vcount from jsonb_array_elements(m->'places') place where place->>'venue_id'='gers-spillstone' and place->>'name'='Spillstone Coffee' and (place->>'count')::int=2;
