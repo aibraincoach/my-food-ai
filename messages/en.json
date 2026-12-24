@@ -117,7 +117,13 @@
     "sparkJob": "Names the foods and their portions, reads nutrition labels, interprets corrections and picks the matching USDA reference.",
     "voiceJob": "Turns a spoken correction into text for you to confirm.",
     "openJob": "An optional path for naming foods and portions, switched on under Profile. SAM and transcription stay on the Meta API.",
-    "modelNote": "Every model call is recorded with the model that answered. USDA FoodData Central and Open Food Facts are databases, not models."
+    "modelNote": "Every model call is recorded with the model that answered. USDA FoodData Central and Open Food Facts are databases, not models.",
+    "back": "‹ Profile",
+    "dataTitle": "Your data",
+    "dataDescription": "Only your signed-in account can view your meals in the app. Anyone with a photo's unguessable link can open it, but the app does not publish these links.",
+    "mealsTitle": "Your meals",
+    "empty": "No meals yet.",
+    "photoLink": "Photograph a meal ›"
   },
   "card": {
     "drank": "DRANK",
@@ -2070,7 +2076,8 @@
     "traceCalories": "trace kcal",
     "traceProtein": "trace protein",
     "caloriesUnavailable": "Calories unavailable",
-    "proteinUnavailable": "Protein unavailable"
+    "proteinUnavailable": "Protein unavailable",
+    "numbersUnavailable": "numbers unavailable"
   },
   "howItWorks": {
     "headline": "Take a photo. The numbers come to you.",
