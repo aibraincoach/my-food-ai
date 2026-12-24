@@ -204,7 +204,6 @@ def main():
         imported_at = existing.get('imported_at', imported_at)
     manifest = {
         **identity,
-        'partial': bool(points or bbox),
         'imported_at': imported_at,
         'licence': 'CDLA-Permissive-2.0 + Apache-2.0 (Foursquare NOTICE); see licences/',
         'filtered_notice': FILTERED_NOTICE,

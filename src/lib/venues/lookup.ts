@@ -38,6 +38,7 @@ export async function readManifest(store: VenueStore): Promise<VenueManifest | n
     sources: Array.isArray(manifest.sources) ? manifest.sources.map(String) : [],
     licence: String(manifest.licence ?? ''),
     filtered_notice: String(manifest.filtered_notice ?? ''),
+    partial: manifest.partial === true,
   };
 }
 

@@ -7,7 +7,7 @@ import {VENUE_CONFIDENCE_MIN, type VenueRecord, type VenueStore} from './types';
 
 export type VenueRefreshResult =
   | {ok: true; release: string; checked: number; updated: number; closed: number}
-  | {ok: false; reason: 'no_manifest' | 'unavailable'};
+  | {ok: false; reason: 'no_manifest' | 'partial_manifest' | 'unavailable'};
 
 type StoredVenue = {id: string; lat: number; lng: number};
 
@@ -15,6 +15,7 @@ export async function refreshVenues(db: SupabaseClient, store: VenueStore, optio
   let manifest;
   try { manifest = await readManifest(store); } catch { return {ok: false, reason: 'unavailable'}; }
   if (!manifest) return {ok: false, reason: 'no_manifest'};
+  if (manifest.partial) return {ok: false, reason: 'partial_manifest'};
   const batch = options.batch ?? 500;
   const minimum = Math.max(VENUE_CONFIDENCE_MIN, manifest.confidence_min);
   const rows: StoredVenue[] = [];

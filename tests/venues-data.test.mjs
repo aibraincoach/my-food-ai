@@ -121,6 +121,11 @@ test('refresh keeps ids, updates present venues and marks absent ones closed ins
     assert.equal(db.state.rows.find(row => row.id === 'g-moved').name, 'Moved Cafe New Name');
     assert.equal(db.state.rows.find(row => row.id === 'g-kept').release, RELEASE);
     assert.equal(db.state.rows.length, 3, 'no venue is deleted');
+    const partialRoot = mkdtempSync(join(tmpdir(), 'mfa-venues-partial-'));
+    const partialManifest = join(partialRoot, manifestKey()); mkdirSync(dirname(partialManifest), {recursive: true});
+    writeFileSync(partialManifest, JSON.stringify({release: RELEASE, imported_at: 'x', confidence_min: 0.7, tile_precision: 5, count: 1, partial: true, countries: ['JP'], sources: ['meta'], licence: 'x', filtered_notice: 'y'}));
+    assert.deepEqual(await refreshVenues(db, createLocalVenueStore(partialRoot)), {ok: false, reason: 'partial_manifest'});
+    rmSync(partialRoot, {recursive: true, force: true});
     const missing = await refreshVenues(db, createLocalVenueStore(mkdtempSync(join(tmpdir(), 'mfa-venues-none-'))));
     assert.deepEqual(missing, {ok: false, reason: 'no_manifest'});
   } finally { rmSync(root, {recursive: true, force: true}); }

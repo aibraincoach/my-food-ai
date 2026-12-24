@@ -26,6 +26,7 @@ export type VenueManifest = {
   sources: string[];
   licence: string;
   filtered_notice: string;
+  partial?: boolean;
 };
 
 export type VenueStore = {
