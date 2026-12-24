@@ -6,6 +6,7 @@ import ts from 'typescript';
 import {readFileSync, existsSync} from 'node:fs';
 import {NextRequest} from 'next/server.js';
 import * as returns from '../src/lib/auth/shared-return.ts';
+import {buildReadyMessage} from '../src/lib/push/ready-message.ts';
 import * as format from '../src/i18n/format.ts';
 import {middleware} from '../src/middleware.ts';
 
@@ -67,6 +68,7 @@ function pageFixture(locale, signedIn) {
       },
     },
     '@/lib/brand': {APP_NAME: 'No Excuses Food App'},
+    '@/lib/push/ready-message': {buildReadyMessage},
     '@/lib/legal/content': legalContentFixture(),
     '@/lib/supabase/server': {createClient: async () => ({auth: {getUser: async () => ({data: {user: signedIn ? {id: 'verified', is_anonymous: false} : null}, error: null})}})},
     '@/lib/auth/shared-return': returns,
@@ -76,8 +78,8 @@ function pageFixture(locale, signedIn) {
     '@/app/(tabs)/layout': {default: 'tabs-layout'},
     '@/components/how-it-works/HowItWorksClient': clientFixture(),
   };
-  const module = runModule('src/app/(auth)/how-it-works/page.tsx', deps);
-  return {module, deps};
+  const pageModule = runModule('src/app/(auth)/how-it-works/page.tsx', deps);
+  return {module: pageModule, deps};
 }
 async function expand(node) {
   if (Array.isArray(node)) return (await Promise.all(node.map(expand))).flat();
@@ -133,8 +135,10 @@ for (const locale of ['en', 'ja']) for (const signedIn of [false, true]) test(`H
     for (const link of links.filter(link => link.label === dictionary.howItWorks.signIn)) assert.equal(link.href, `/sign-in?lang=${locale}&returnTo=%2Fhow-it-works`);
     assert.ok(!all.some(node => node.type === 'button' && text(node) === dictionary.howItWorks.logMeal));
   }
-  // The live notification format: the food name as the title, the numbers as the body.
-  assert.ok(body.includes(dictionary.howItWorks.notificationTitle));
+  // The notification picture is what buildReadyMessage returns: the food and numbers on one line, empty body.
+  const readyMessage = buildReadyMessage({locale, items: [{name: dictionary.howItWorks.notificationTitle}], totals: {calories: 496, protein_g: 24}});
+  assert.ok(body.includes(readyMessage.title), 'the picture shows the exact ready-push title');
+  assert.ok(!body.includes(dictionary.push.calories.replace('{value}', '496') + ' ' + dictionary.push.protein.replace('{value}', '24')) || readyMessage.body.length > 0, 'no separate numbers line unless the live body has one');
   assert.ok(body.includes(locale === 'ja' ? '496 kcal · たんぱく質 24 g' : '496 kcal · 24 g protein'));
   // Corrected claims: the app's own source line, not the drawn USDA-only sentence.
   assert.ok(body.includes(dictionary.about.source));
