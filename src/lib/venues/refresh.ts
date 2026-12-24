@@ -44,6 +44,7 @@ export async function refreshVenues(db: SupabaseClient, store: VenueStore, optio
           }
         }
         loadedTiles.set(tile, byId);
+        while (loadedTiles.size > 500) { const first = loadedTiles.keys().next().value; if (first === undefined) break; loadedTiles.delete(first); }
       }
       return loadedTiles.get(tile)!;
     };

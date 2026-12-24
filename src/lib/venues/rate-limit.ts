@@ -1,4 +1,5 @@
-// #1592: per-user limit for venue lookups (each call reads up to nine R2 tiles).
+// #1592: best-effort per-instance per-user limit for venue lookups (each call reads up to nine R2 tiles).
+// It is not a shared store across serverless instances; R2 tile caching is the main cost control.
 const WINDOW_MS = 60_000;
 const LIMIT = 60;
 const hits = new Map<string, number[]>();

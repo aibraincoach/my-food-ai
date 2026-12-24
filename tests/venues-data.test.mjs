@@ -37,7 +37,7 @@ test('capture sends the picked venue with the post at the top level and clears i
   assert.match(create, /\{\s*operation_id: pending\.id,[^}]*\.\.\.options/);
   const route = readFileSync(new URL('../src/app/api/posts/route.ts', import.meta.url), 'utf8');
   assert.match(route, /const venue = body\.venue \?\? null/);
-  assert.match(route, /if \(venue !== null && \(location === null \|\| !validVenueInput\(venue\)\)\)/);
+  assert.match(route, /if \(venue !== null && \(user\.is_anonymous === true \|\| location === null \|\| !validVenueInput\(venue\)\)\)/);
   assert.match(route, /update\(\{ venue \}\)/);
   const capture = readFileSync(new URL('../src/components/CaptureSheet.tsx', import.meta.url), 'utf8');
   assert.match(capture, /const effectiveVenue=locationEnabled&&location\?venue:null/);

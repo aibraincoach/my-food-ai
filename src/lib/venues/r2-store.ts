@@ -69,7 +69,7 @@ export function createR2VenueStore(config: VenueR2Config): VenueStore {
         if (typeof response.ContentLength === 'number' && response.ContentLength > MAX_TILE_BYTES) throw Error('Venue object too large');
         const bytes = await response.Body.transformToByteArray();
         if (bytes.byteLength > MAX_TILE_BYTES) throw Error('Venue object too large');
-        const value = decodeVenueJson(bytes, key);
+        const value = await decodeVenueJson(bytes, key);
         cacheSet(cacheKey(key), value);
         return value;
       } catch (error) {
