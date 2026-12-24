@@ -11,6 +11,8 @@ import { validEatenAt } from "@/lib/posts/eaten-at";
 import { isUuid } from "@/lib/posts/items";
 import { publishUpload, validUploadShots, reserveUpload, UploadReservationError } from "@/lib/posts/upload-draft";
 import { isDualMediaWriteFailure } from "@/lib/media/store/dual-write";
+import { validVenueInput } from "@/lib/venues/validation";
+import { attachVenueToMeal } from "@/lib/venues/attach";
 
 // Publishing mirrors up to eight prepared photos before committing the meal.
 export const maxDuration=300;
@@ -43,6 +45,8 @@ export async function POST(request: Request) {
   if (!eatenAt) return NextResponse.json({ message_code: "route_22819daf8128" }, { status: 400 });
   const location = body.location ?? null;
   if (location !== null && (typeof location !== "object" || !Number.isFinite(location.lat) || !Number.isFinite(location.lng) || Math.abs(location.lat) > 90 || Math.abs(location.lng) > 180 || (location.accuracy_m != null && (!Number.isFinite(location.accuracy_m) || location.accuracy_m < 0)))) return NextResponse.json({ message_code: "route_f6ebe8b9d706" }, { status: 400 });
+  const venue = body.venue ?? null;
+  if (venue !== null && !validVenueInput(venue)) return NextResponse.json({ message_code: "route_dda2430fe244" }, { status: 400 });
   const admin = createAdminClient();
   // #471: the hourly cap counts meals, not requests. The composer re-sends the same reservation when a
   // photo is picked, on each staged change and at Post; only a new reservation spends a hit. A failed
@@ -63,7 +67,11 @@ export async function POST(request: Request) {
     if (error instanceof UploadReservationError) return NextResponse.json({  message_code: error.failure.code }, { status: error.status });
     throw error;
   }
-  if (reservation.published) { kickoff(request); return NextResponse.json({ postId: operationId, uploads: [], completed: true }); }
+  if (venue !== null) await admin.from("post_upload_drafts").update({ venue }).eq("id", operationId).eq("user_id", user.id);
+  if (reservation.published) {
+    if (venue !== null && !await attachVenueToMeal(admin, user.id, operationId, venue, location)) return NextResponse.json({ message_code: "route_df9da5472d5f" }, { status: 503 });
+    kickoff(request); return NextResponse.json({ postId: operationId, uploads: [], completed: true });
+  }
   if (shots.length === 0) {
     try { await publishUpload(admin, user.id, operationId,await requestAuthorLocale(request)); kickoff(request); return NextResponse.json({ postId: operationId, uploads: [], completed: true }); }
     catch { return NextResponse.json({ message_code: "route_d5d777dc2a65" }, { status: 409 }); }

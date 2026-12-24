@@ -1,0 +1,51 @@
+import 'server-only';
+import {S3Client, GetObjectCommand} from '@aws-sdk/client-s3';
+import {decodeVenueJson} from './local-store';
+import type {VenueStore} from './types';
+
+const MAX_TILE_BYTES = 4 * 1024 * 1024;
+
+export type VenueR2Config = {
+  endpoint: string;
+  bucket: string;
+  credentials: {accessKeyId: string; secretAccessKey: string};
+};
+
+export function venueR2ConfigFromEnv(env: NodeJS.ProcessEnv = process.env): VenueR2Config | null {
+  const account = env.R2_ACCOUNT_ID, bucket = env.R2_BUCKET;
+  const accessKeyId = env.R2_ACCESS_KEY_ID, secretAccessKey = env.R2_SECRET_ACCESS_KEY;
+  if (!account || !bucket || !accessKeyId || !secretAccessKey) return null;
+  const endpoint = env.R2_ENDPOINT?.trim() || `https://${account}.r2.cloudflarestorage.com`;
+  return {endpoint, bucket, credentials: {accessKeyId, secretAccessKey}};
+}
+
+/** Private R2 venue area files: read-only GetObject over the venues/ prefix. */
+export function createR2VenueStore(config: VenueR2Config): VenueStore {
+  const client = new S3Client({
+    region: 'auto',
+    endpoint: config.endpoint,
+    forcePathStyle: true,
+    credentials: config.credentials,
+    maxAttempts: 1,
+    followRegionRedirects: false,
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
+    requestHandler: {connectionTimeout: 3000, requestTimeout: 8000, throwOnRequestTimeout: true},
+  });
+  return {
+    async getJson(key: string) {
+      if (!key.startsWith('venues/') || key.includes('..')) throw Error('Venue key outside the venues prefix');
+      try {
+        const response = await client.send(new GetObjectCommand({Bucket: config.bucket, Key: key}));
+        if (!response.Body) throw Error('Venue object has no body');
+        const bytes = await response.Body.transformToByteArray();
+        if (bytes.byteLength > MAX_TILE_BYTES) throw Error('Venue object too large');
+        return decodeVenueJson(bytes, key);
+      } catch (error) {
+        const status = (error as {$metadata?: {httpStatusCode?: number}}).$metadata?.httpStatusCode;
+        if ((error as {name?: string}).name === 'NoSuchKey' || status === 404) return null;
+        throw error;
+      }
+    },
+  };
+}

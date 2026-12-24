@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+// #1592 / #1225 Step B: upload a local venue area-file directory to private R2.
+// Run by hand after import_overture.py, with the R2_* variables in the environment.
+import {readdir, readFile, stat} from 'node:fs/promises';
+import {join, relative, sep} from 'node:path';
+import {S3Client, PutObjectCommand, GetObjectCommand} from '@aws-sdk/client-s3';
+import {gunzipSync} from 'node:zlib';
+
+const args = Object.fromEntries(process.argv.slice(2).reduce((rows, arg, index, all) => {
+  if (arg.startsWith('--')) rows.push([arg.slice(2), all[index + 1]]);
+  return rows;
+}, []));
+const dir = args.dir;
+const release = args.release;
+if (!dir || !release) { console.error('usage: upload_venues.mjs --dir <local-out> --release <release> [--prefix venues]'); process.exit(2); }
+const prefix = args.prefix ?? 'venues';
+const account = process.env.R2_ACCOUNT_ID, bucket = process.env.R2_BUCKET;
+const accessKeyId = process.env.R2_ACCESS_KEY_ID, secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
+if (!account || !bucket || !accessKeyId || !secretAccessKey) { console.error('R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY are required'); process.exit(2); }
+const endpoint = process.env.R2_ENDPOINT?.trim() || `https://${account}.r2.cloudflarestorage.com`;
+const client = new S3Client({region: 'auto', endpoint, forcePathStyle: true, credentials: {accessKeyId, secretAccessKey}, maxAttempts: 2});
+
+async function files(root) {
+  const out = [];
+  for (const entry of await readdir(root, {withFileTypes: true})) {
+    const full = join(root, entry.name);
+    if (entry.isDirectory()) out.push(...await files(full));
+    else out.push(full);
+  }
+  return out;
+}
+function contentType(key) {
+  if (key.endsWith('.json.gz')) return 'application/json';
+  if (key.endsWith('.json')) return 'application/json';
+  if (key.endsWith('.txt')) return 'text/plain; charset=utf-8';
+  return 'application/octet-stream';
+}
+async function same(key, local) {
+  try {
+    const response = await client.send(new GetObjectCommand({Bucket: bucket, Key: key}));
+    const remote = Buffer.from(await response.Body.transformToByteArray());
+    const localBytes = await readFile(local);
+    const a = key.endsWith('.gz') ? gunzipSync(remote) : remote;
+    const b = key.endsWith('.gz') ? gunzipSync(localBytes) : localBytes;
+    return a.equals(b);
+  } catch { return false; }
+}
+const root = join(dir, prefix);
+const manifestFile = join(root, 'manifest.json');
+const manifest = JSON.parse(await readFile(manifestFile, 'utf8'));
+if (manifest.release !== release) { console.error(`manifest release ${manifest.release} does not match --release ${release}`); process.exit(2); }
+let uploaded = 0, skipped = 0;
+for (const file of await files(root)) {
+  const key = relative(dir, file).split(sep).join('/');
+  if (key.endsWith('.tmp')) continue;
+  if (await same(key, file)) { skipped++; continue; }
+  await client.send(new PutObjectCommand({Bucket: bucket, Key: key, Body: await readFile(file), ContentType: contentType(key), ...(key.endsWith('.gz') ? {ContentEncoding: 'gzip'} : {})}));
+  uploaded++;
+}
+console.log(JSON.stringify({release, files: uploaded + skipped, uploaded, skipped, manifestKey: `${prefix}/manifest.json`}));

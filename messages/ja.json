@@ -1599,7 +1599,10 @@
     "ownerMcpInvalidArgs": "引数が無効です",
     "ownerMcpTableRefused": "このテーブルは利用できません",
     "ownerMcpNotFound": "見つかりません",
-    "ownerMcpPhotoUnavailable": "写真を読み込めませんでした"
+    "ownerMcpPhotoUnavailable": "写真を読み込めませんでした",
+    "route_0589cb0b61ce": "場所を読み込めませんでした。",
+    "route_dda2430fe244": "場所のリクエストが無効です。",
+    "route_df9da5472d5f": "場所を変更できませんでした。"
   },
   "nutrition": {
     "summaryMeal": "摂取：{hasCount, select, yes {{count} · } other {}}{calories} kcal{hasDrink, select, yes { · 飲んだ量 {ml} ml{hasCaffeine, select, yes { · カフェイン {caffeine} mg} other {}}} other {}} · たんぱく質 {protein} g · 炭水化物 {carbs} g · 脂質 {fat} g{hasWater, select, yes { · 水分 {water} ml} other {}}{hasGap, select, yes { · {gap}} other {}}{hasLeftovers, select, yes { · 食べ残し：{leftovers} g} other {}}",
@@ -2063,5 +2066,47 @@
     "traceProtein": "たんぱく質 微量",
     "caloriesUnavailable": "カロリーは不明",
     "proteinUnavailable": "たんぱく質は不明"
+  },
+  "place": {
+    "sectionLabel": "食事した場所",
+    "placeLabel": "場所:",
+    "noPlace": "場所なし",
+    "change": "変更",
+    "addPlace": "場所を追加",
+    "onlyYouSee": "これはあなただけに表示されます。",
+    "removePlace": "場所を削除",
+    "removeTitle": "場所を削除しますか？",
+    "removeBody": "食事はそのままです。会場の情報だけが外れます。",
+    "cancel": "キャンセル",
+    "choosePlace": "場所を選ぶ",
+    "nearbySubtitle": "近くの場所です。あなただけに表示されます。",
+    "searchByName": "名前で検索",
+    "searchPlaceholder": "名前で検索",
+    "searching": "検索中…",
+    "clearSearch": "クリア",
+    "whereIAmNow": "今いる場所",
+    "findingLocation": "現在地を取得しています…",
+    "loadingNearby": "近くの場所を読み込んでいます…",
+    "noNearby": "近くに場所が見つかりません。名前で検索してください。",
+    "moving": "変更中…",
+    "couldNotChange": "変更できませんでした。",
+    "tryAgain": "もう一度試す",
+    "current": "現在",
+    "searchFailed": "検索できませんでした。もう一度試してください。",
+    "noResults": "「{query}」に一致する場所はありません。",
+    "tryAnotherName": "別の名前で検索",
+    "choosePlaceAtCapture": "食べた場所を選ぶ",
+    "optional": "任意",
+    "placeDataAttribution": "場所データ：Overture Maps。",
+    "findTheVenue": "会場を探す",
+    "findTheVenueSetsAll": "ここにある{count, plural, one {#件の食事} other {#件の食事}}すべてに場所を設定します。",
+    "mealCount": "{count, plural, one {#件の食事} other {#件の食事}}",
+    "loadFailed": "場所を読み込めませんでした。"
+  },
+  "notices": {
+    "title": "通知とライセンス",
+    "overtureHeading": "場所データ：Overture Maps",
+    "overtureBody": "レストランや場所の名前は Overture Maps Places のデータです。カナダ、米国、日本、インドネシア、ベトナム、タイ、マレーシア、シンガポールの飲食店のうち信頼度 0.7 以上のデータだけを、このアプリ用に加工しています。",
+    "licenceHeading": "ライセンス文"
   }
 }

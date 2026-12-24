@@ -1,0 +1,200 @@
+'use client';
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {useTranslations} from 'next-intl';
+import {Sheet} from '@/components/ui/Sheet';
+import {Button} from '@/components/ui/Button';
+import {requestLocation} from '@/lib/location/capture';
+import {formatVenueDistance, venueCategoryLabel} from '@/lib/venues/category';
+import type {VenueResult} from '@/lib/venues/types';
+
+export type VenuePoint = {lat: number; lng: number};
+
+function venueLine(venue: VenueResult, current: boolean, t: ReturnType<typeof useTranslations>) {
+  const category = venueCategoryLabel(venue.category);
+  const distance = formatVenueDistance(venue.distance_m);
+  const detail = [category, distance].filter(Boolean).join(' · ');
+  return <>
+    <span className="min-w-0 flex-1">
+      <span className="block [overflow-wrap:anywhere] text-body">{venue.name}{current ? ` · ${t('current')}` : ''}</span>
+      {detail && <span className="block text-meta text-muted">{detail}</span>}
+    </span>
+  </>;
+}
+
+function ChooseVenueSheetBody({
+  currentPlaceId, point, onClose, onPick, onPointChange, onRemove,
+}: {
+  currentPlaceId: string | null;
+  point: VenuePoint | null;
+  onClose: () => void;
+  onPick: (venue: VenueResult) => void | Promise<void>;
+  onPointChange?: (point: VenuePoint) => void;
+  onRemove?: () => void | Promise<void>;
+}) {
+  const t = useTranslations('place');
+  const [nearby, setNearby] = useState<VenueResult[] | null>(point ? null : []);
+  const [nearbyFailed, setNearbyFailed] = useState(false);
+  const [nearbyRetry, setNearbyRetry] = useState(0);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<VenueResult[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [searchRetry, setSearchRetry] = useState(0);
+  const [locating, setLocating] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const [moveError, setMoveError] = useState<VenueResult | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removeError, setRemoveError] = useState(false);
+  const [activePoint, setActivePoint] = useState<VenuePoint | null>(point);
+  const searchSeq = useRef(0);
+
+  useEffect(() => {
+    if (!activePoint) return;
+    let live = true;
+    const controller = new AbortController();
+    fetch(`/api/venues/nearby?lat=${encodeURIComponent(activePoint.lat)}&lng=${encodeURIComponent(activePoint.lng)}`, {cache: 'no-store', signal: controller.signal})
+      .then(async response => { if (!response.ok) throw Error(); return response.json(); })
+      .then(data => { if (live) { setNearby(Array.isArray(data.venues) ? data.venues : []); setNearbyFailed(false); } })
+      .catch(() => { if (live) { setNearby([]); setNearbyFailed(true); } });
+    return () => { live = false; controller.abort(); };
+  }, [activePoint, nearbyRetry]);
+
+  useEffect(() => {
+    const needle = query.trim();
+    if (!needle || !activePoint) return;
+    const seq = ++searchSeq.current;
+    let live = true;
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(`/api/venues/search?lat=${encodeURIComponent(activePoint.lat)}&lng=${encodeURIComponent(activePoint.lng)}&q=${encodeURIComponent(needle)}`, {cache: 'no-store'});
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        if (live && seq === searchSeq.current) { setResults(Array.isArray(data.venues) ? data.venues : []); setSearchFailed(false); setSearching(false); }
+      } catch {
+        if (live && seq === searchSeq.current) { setSearchFailed(true); setResults([]); setSearching(false); }
+      }
+    }, 250);
+    return () => { live = false; clearTimeout(timer); };
+  }, [query, activePoint, searchRetry]);
+
+  const onQueryChange = (value: string) => {
+    setQuery(value);
+    setSearchFailed(false);
+    setMoveError(null);
+    if (!value.trim()) { setResults(null); setSearching(false); return; }
+    if (!activePoint) { setResults([]); setSearching(false); return; }
+    setSearching(true);
+    setResults(null);
+  };
+
+  const pick = async (venue: VenueResult) => {
+    if (moving || venue.id === currentPlaceId) return;
+    setMoving(true); setMoveError(null);
+    try { await onPick(venue); }
+    catch { setMoveError(venue); }
+    finally { setMoving(false); }
+  };
+
+  const whereNow = async () => {
+    if (locating || moving) return;
+    setLocating(true);
+    try {
+      const fix = await requestLocation();
+      if (!fix) { setNearbyFailed(true); return; }
+      const next = {lat: fix.lat, lng: fix.lng};
+      setNearby(null); setNearbyFailed(false);
+      setActivePoint(next); onPointChange?.(next);
+    } finally { setLocating(false); }
+  };
+
+  const rows = query.trim() ? (results ?? []) : (nearby ?? []);
+  const showNearby = !query.trim();
+  const searchingNow = query.trim() && searching;
+  const failedNow = showNearby ? nearbyFailed : searchFailed;
+
+  return (
+    <>
+      <h2 className="text-sheet-head">{t('choosePlace')}</h2>
+      <p className="text-detail text-muted">{t('nearbySubtitle')}</p>
+      <label className="mt-3 flex items-center gap-2 rounded-field border border-line px-3">
+        <span className="sr-only">{t('searchByName')}</span>
+        <input value={query} onChange={event => onQueryChange(event.target.value)} placeholder={t('searchPlaceholder')} disabled={moving}
+          className="min-h-tap min-w-0 flex-1 bg-transparent text-body" inputMode="search" type="search" />
+        {query && <button type="button" className="min-h-tap shrink-0 text-detail text-muted" onClick={() => onQueryChange('')}>{t('clearSearch')}</button>}
+      </label>
+      {moveError && <p role="alert" className="text-detail text-muted">{t('couldNotChange')} <button type="button" className="underline" onClick={() => void pick(moveError)}>{t('tryAgain')}</button></p>}
+      {moving && <p role="status" className="text-detail text-muted">{t('moving')}</p>}
+      {showNearby && !nearby && !nearbyFailed && <p role="status" className="text-detail text-muted">{t('loadingNearby')}</p>}
+      {searchingNow && <p role="status" className="text-detail text-muted">{t('searching')}</p>}
+      {failedNow && showNearby && <p role="alert" className="text-detail text-muted">{t('loadFailed')} <button type="button" className="underline" onClick={() => { setNearby(null); setNearbyFailed(false); setNearbyRetry(value => value + 1); }}>{t('tryAgain')}</button></p>}
+      {failedNow && !showNearby && <p role="alert" className="text-detail text-muted">{t('searchFailed')} <button type="button" className="underline" onClick={() => setSearchRetry(value => value + 1)}>{t('tryAgain')}</button></p>}
+      {showNearby && nearby && nearby.length === 0 && !nearbyFailed && <p className="text-detail text-muted">{t('noNearby')}</p>}
+      {!showNearby && results && results.length === 0 && !searchFailed && !searchingNow && <div className="text-detail text-muted">
+        <p>{t('noResults', {query: query.trim()})}</p>
+        <button type="button" className="mt-2 min-h-tap text-body underline" onClick={() => onQueryChange('')}>{t('tryAnotherName')}</button>
+      </div>}
+      <ul className={`flex flex-col ${moving ? 'pointer-events-none opacity-50' : ''}`}>
+        {rows.map(venue => {
+          const current = venue.id === currentPlaceId;
+          return <li key={venue.id}>
+            <button type="button" disabled={moving || current} aria-current={current ? 'true' : undefined}
+              className="flex min-h-tap w-full items-center justify-between gap-3 border-b border-hairline py-2 text-left disabled:opacity-100"
+              onClick={() => void pick(venue)}>
+              {venueLine(venue, current, t)}
+            </button>
+          </li>;
+        })}
+        {showNearby && <li>
+          <button type="button" disabled={moving || locating} className="flex min-h-tap w-full items-center border-b border-hairline py-2 text-left text-body"
+            onClick={() => void whereNow()}>
+            {locating ? t('findingLocation') : t('whereIAmNow')}
+          </button>
+        </li>}
+      </ul>
+      {currentPlaceId && onRemove && !confirmRemove && <button type="button" disabled={moving || locating} className="min-h-tap self-start text-body text-[color:var(--color-danger,theme(colors.red.600))] underline" onClick={() => { setConfirmRemove(true); setRemoveError(false); }}>{t('removePlace')}</button>}
+      {confirmRemove && <div className="flex flex-col gap-3 rounded-card border border-line p-3">
+        <h3 className="text-body font-semibold">{t('removeTitle')}</h3>
+        <p className="text-detail text-muted">{t('removeBody')}</p>
+        {removeError && <p role="alert" className="text-detail text-muted">{t('couldNotChange')}</p>}
+        <div className="flex gap-2">
+          <Button variant="secondary" disabled={moving} onClick={() => setConfirmRemove(false)}>{t('cancel')}</Button>
+          <Button variant="destructive" disabled={moving} onClick={async () => {
+            setMoving(true); setRemoveError(false);
+            try { if (onRemove) await onRemove(); } catch { setRemoveError(true); } finally { setMoving(false); }
+          }}>{moving ? t('moving') : t('removePlace')}</Button>
+        </div>
+      </div>}
+      <p className="text-meta text-muted">{t('placeDataAttribution')}</p>
+      {!confirmRemove && <Button variant="secondary" disabled={moving || locating} onClick={onClose}>{t('cancel')}</Button>}
+    </>
+  );
+}
+
+export default function ChooseVenueSheet({
+  open, currentPlaceId = null, point = null, onClose, onPick, onPointChange, onRemove,
+}: {
+  open: boolean;
+  currentPlaceId?: string | null;
+  point?: VenuePoint | null;
+  onClose: () => void;
+  onPick: (venue: VenueResult) => void | Promise<void>;
+  onPointChange?: (point: VenuePoint) => void;
+  onRemove?: () => void | Promise<void>;
+}) {
+  const t = useTranslations('place');
+  return (
+    <Sheet open={open} modal onClose={onClose} label={t('choosePlace')} panelStyle={{paddingTop: 12, paddingBottom: 34}}>
+      {open ? (
+        <ChooseVenueSheetBody
+          key={`${point?.lat ?? ''},${point?.lng ?? ''}`}
+          currentPlaceId={currentPlaceId}
+          point={point}
+          onClose={onClose}
+          onPick={onPick}
+          onPointChange={onPointChange}
+          onRemove={onRemove}
+        />
+      ) : null}
+    </Sheet>
+  );
+}

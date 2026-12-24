@@ -23,7 +23,7 @@ export const MAP_SPRITE_URL = "/map/sprites/light";
 export type MapBounds = { minLat: number; minLng: number; maxLat: number; maxLng: number };
 
 export type MapMeal = { id: string; caption: string; eatenAt: string; kcal: number | null };
-export type OwnPlace = { id: string; lat: number; lng: number; count: number; meals: MapMeal[] };
+export type OwnPlace = { id: string; lat: number; lng: number; count: number; meals: MapMeal[]; name: string | null; venueId: string | null; areaId: string };
 export type OwnMapData = { places: OwnPlace[]; noLocation: number };
 
 export type AreaMeal = {
@@ -167,7 +167,13 @@ export function parseOwnMapResponse(value: unknown): OwnMapData | null {
       if (meal.kcal !== null && !isFiniteNumber(meal.kcal)) return null;
       meals.push({ id: meal.id, caption: meal.caption, eatenAt, kcal: meal.kcal as number | null });
     }
-    places.push({ id: place.id, lat: place.lat as number, lng: place.lng as number, count: place.count as number, meals });
+    const name = place.name === undefined || place.name === null ? null : typeof place.name === 'string' && place.name.trim() ? place.name.trim() : null;
+    if (place.name !== undefined && place.name !== null && name === null) return null;
+    const venueId = place.venue_id === undefined || place.venue_id === null ? null : typeof place.venue_id === 'string' && place.venue_id ? place.venue_id : null;
+    if (place.venue_id !== undefined && place.venue_id !== null && venueId === null) return null;
+    const areaId = typeof place.area_id === 'string' && place.area_id ? place.area_id : place.id;
+    if (place.area_id !== undefined && (typeof place.area_id !== 'string' || !place.area_id)) return null;
+    places.push({ id: place.id, lat: place.lat as number, lng: place.lng as number, count: place.count as number, meals, name, venueId, areaId });
   }
   return { places, noLocation: record.noLocation as number };
 }

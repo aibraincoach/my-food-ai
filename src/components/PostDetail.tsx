@@ -23,6 +23,8 @@ import Thread from '@/components/Thread';
 import PostDetailHeader from '@/components/PostDetailHeader';
 import MealVisibilityControl from '@/components/social/MealVisibilityControl';
 import MealMapControl from '@/components/map/MealMapControl';
+import MealVenueSection from '@/components/places/MealVenueSection';
+import {mealVenueFromRow} from '@/lib/venues/validation';
 import type {PostPresentation} from '@/lib/posts/summary-line';
 export default async function PostDetail({id,desktopModal=false}:{id:string;desktopModal?:boolean}) {
  await connection();const supabase=await createClient(abortSignals.timeout(8000));
@@ -35,13 +37,17 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
  const owner=detail.post.user_id===userId;
  const secondary=getPostDetailSecondary(supabase,detail,zone,undefined,userId);
  const ready=detail.post.status==='ready';
- const [comments,replyViewer,locationRow,replyMediaIds]=await Promise.all([
+ const [comments,replyViewer,locationRow,replyMediaIds,mealVenueRow]=await Promise.all([
   owner?readPostComments(supabase,id).catch(()=>null):null,
   ready?user??supabase.auth.getUser().then(result=>result.data.user):null,
   owner?supabase.from('post_locations').select('post_id').eq('post_id',id).maybeSingle():Promise.resolve(null),
   ready?Promise.resolve(supabase.rpc('read_meal_reply_media_ids',{p_post_id:id})).then(result=>Array.isArray(result.data)?result.data.filter((value:unknown):value is string=>typeof value==='string'):[]).catch(()=>[] as string[]):Promise.resolve([] as string[]),
+  owner&&ready?supabase.rpc('meal_venue',{p_post:id}):Promise.resolve(null),
  ]);
  const hasLocation=Boolean(locationRow&&!locationRow.error&&locationRow.data);
+ const mealVenueInitial=owner&&ready&&!mealVenueRow?.error&&mealVenueRow?.data
+  ? mealVenueFromRow((Array.isArray(mealVenueRow.data)?mealVenueRow.data[0]:mealVenueRow.data) as Record<string,unknown>)
+  : null;
  const group=detail.group?{groupId:detail.group.groupId,postIds:detail.group.postIds}:undefined;
  const eatenAt=detail.group?.eatenAt??detail.post.eaten_at;
  const caption=detail.group?.caption??detail.post.caption;
@@ -66,6 +72,7 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
   {!desktopModal&&header}
   {owner&&(detail.post.status!=='ready'||detail.post.visibility!=='everyone')&&<MealVisibilityControl key={`visibility:${id}`} postId={id} visibility={detail.post.visibility} shareRestricted={detail.post.status==='ready'}/>}
   {owner&&detail.post.status==='ready'&&<MealMapControl key={`map:${id}`} postId={id} showOnMap={Boolean((detail.post as {show_on_map?:boolean}).show_on_map)} hasLocation={hasLocation} visibility={detail.post.visibility} status={detail.post.status}/>}
+  {mealVenueInitial&&<MealVenueSection key={`venue:${id}`} postId={id} initial={mealVenueInitial}/>}
   {card?.shared_by_link&&<SharedLinkNotice/>}
   <DetailSecondaryStatus/>
   <OutlineOverlay owner={owner} engagement={engagement} desktopModal={desktopModal} desktopHeader={header} desktopThread={owner?thread:undefined} slides={detail.slides} commentedPhotoIds={commentedPhotoIds} key={`overlay:${id}`} initialized={detail.post.analysis_initialized_at!=null} readOnly={true} postId={id} caption={caption} eatenAt={eatenAt} status={detail.post.status} photo={detail.photo} items={detail.items} cardData={detail.cardData} initialDrink={null} modelCommentId={card?.modelCommentId??null} fingerprint={card?.analysisFingerprint??null} saved={Boolean(row?.saved_meal_id)}>

@@ -1599,7 +1599,10 @@
     "ownerMcpInvalidArgs": "Invalid arguments",
     "ownerMcpTableRefused": "Table is not available",
     "ownerMcpNotFound": "Not found",
-    "ownerMcpPhotoUnavailable": "Photo could not be read"
+    "ownerMcpPhotoUnavailable": "Photo could not be read",
+    "route_0589cb0b61ce": "Places could not be loaded.",
+    "route_dda2430fe244": "The place request was not valid.",
+    "route_df9da5472d5f": "The place could not be changed."
   },
   "nutrition": {
     "summaryMeal": "Consumed: {hasCount, select, yes {{count} · } other {}}{calories} kcal{hasDrink, select, yes { · {ml} ml drank{hasCaffeine, select, yes { · {caffeine} mg caffeine} other {}}} other {}} · {protein} g protein · {carbs} g carbs · {fat} g fat{hasWater, select, yes { · {water} ml water} other {}}{hasGap, select, yes { · {gap}} other {}}{hasLeftovers, select, yes { · Leftovers: {leftovers} g} other {}}",
@@ -2063,5 +2066,47 @@
     "traceProtein": "trace protein",
     "caloriesUnavailable": "Calories unavailable",
     "proteinUnavailable": "Protein unavailable"
+  },
+  "place": {
+    "sectionLabel": "Where you ate",
+    "placeLabel": "Place:",
+    "noPlace": "No place",
+    "change": "Change",
+    "addPlace": "Add a place",
+    "onlyYouSee": "Only you see this.",
+    "removePlace": "Remove place",
+    "removeTitle": "Remove the place?",
+    "removeBody": "The meal stays. Only the venue is removed.",
+    "cancel": "Cancel",
+    "choosePlace": "Choose a place",
+    "nearbySubtitle": "Nearby places. Only you see them.",
+    "searchByName": "Search by name",
+    "searchPlaceholder": "Search by name",
+    "searching": "Searching…",
+    "clearSearch": "Clear",
+    "whereIAmNow": "Where I am now",
+    "findingLocation": "Finding your location…",
+    "loadingNearby": "Loading nearby places…",
+    "noNearby": "No places found nearby. Search by name.",
+    "moving": "Moving…",
+    "couldNotChange": "Could not change.",
+    "tryAgain": "Try again",
+    "current": "Current",
+    "searchFailed": "Search failed. Try again.",
+    "noResults": "No places match “{query}”.",
+    "tryAnotherName": "Try another name",
+    "choosePlaceAtCapture": "Choose the place you ate at",
+    "optional": "Optional",
+    "placeDataAttribution": "Place data: Overture Maps.",
+    "findTheVenue": "Find the venue",
+    "findTheVenueSetsAll": "This sets the place for all {count, plural, one {# meal} other {# meals}} here.",
+    "mealCount": "{count, plural, one {# meal} other {# meals}}",
+    "loadFailed": "Places could not be loaded."
+  },
+  "notices": {
+    "title": "Notices and licences",
+    "overtureHeading": "Place data: Overture Maps",
+    "overtureBody": "Restaurant and place names come from Overture Maps Places. This data is a filtered subset: only food and drink places with confidence 0.7 or higher in Canada, the United States, Japan, Indonesia, Vietnam, Thailand, Malaysia and Singapore, re-tiled for this app.",
+    "licenceHeading": "Licence texts"
   }
 }

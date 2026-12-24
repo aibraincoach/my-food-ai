@@ -63,13 +63,13 @@ export const OWNER_TABLES:readonly OwnerTable[]=[
 export const REFUSED_TABLES:readonly string[]=[
  'worker_lease','push_subscriptions','worker_wake_config','label_read_limits','agent_token_hits','user_call_hits',
  'nutrition_provenance_format','social_search_hits','meal_link_failures','meal_report_outbox','meal_report_mail_gate',
- 'anonymous_expiry_scan','share_token_issuance','meds_vitamins','fdc_outage_state','meal_group_share_links',
+ 'anonymous_expiry_scan','share_token_issuance','meds_vitamins','fdc_outage_state','meal_group_share_links','venues',
 ];
 // Visible-but-denied columns: real columns no agent tool may return. Kept out
 // of OWNER_TABLES (never selectable) and out of secret handling (not secrets).
 // meal_reports.opened_* — PLAN-1468 admin-console opened tracking (#0194); not
 // exposed on owner MCP readers (owners use admin RPCs / UI, not raw SQL tools).
-export const REFUSED_COLUMNS:readonly string[]=['post_items.box','post_items.mask_path','meal_group_posts.auto_join_pending','meal_group_questions.send_claimed_at','meal_group_questions.push_attempts','meal_group_questions.push_outcome','meal_reports.opened_at','meal_reports.opened_by','profiles.app_open_at'];
+export const REFUSED_COLUMNS:readonly string[]=['post_items.box','post_items.mask_path','meal_group_posts.auto_join_pending','meal_group_questions.send_claimed_at','meal_group_questions.push_attempts','meal_group_questions.push_outcome','meal_reports.opened_at','meal_reports.opened_by','profiles.app_open_at','post_locations.place_id','post_locations.place_distance_m','post_upload_drafts.venue'];
 const byTable=new Map(OWNER_TABLES.map(entry=>[entry.table,entry]));
 export function resolveReadTable(table:unknown,columns:unknown,filters:unknown):{table:string;columns:string[];filters:Record<string,string|number|boolean|null>}{
  if(typeof table!=='string')throw new AgentError('ownerMcpTableRefused',403);

@@ -286,7 +286,10 @@ export const API_MESSAGE_CODES = [
   "ownerMcpInvalidArgs",
   "ownerMcpTableRefused",
   "ownerMcpNotFound",
-  "ownerMcpPhotoUnavailable"
+  "ownerMcpPhotoUnavailable",
+  "route_0589cb0b61ce",
+  "route_dda2430fe244",
+  "route_df9da5472d5f"
 ] as const;
 export type ApiMessageCode = typeof API_MESSAGE_CODES[number];
 export const FAILURE_MESSAGE_NAMESPACES = {
@@ -860,5 +863,8 @@ export const FAILURE_MESSAGE_NAMESPACES = {
   "ownerMcpInvalidArgs": "api",
   "ownerMcpTableRefused": "api",
   "ownerMcpNotFound": "api",
-  "ownerMcpPhotoUnavailable": "api"
+  "ownerMcpPhotoUnavailable": "api",
+  "route_0589cb0b61ce": "api",
+  "route_dda2430fe244": "api",
+  "route_df9da5472d5f": "api"
 } as const;
