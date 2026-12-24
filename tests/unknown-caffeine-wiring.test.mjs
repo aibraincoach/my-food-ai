@@ -24,6 +24,7 @@ function component(file,locale,dependencies={},states={}) {
   '@/i18n/format':format,
   '@/lib/intake/intake':intake,
   '@/lib/intake/day-summary':daySummary,
+  '@/lib/posts/day-summary':{daySummaryView:day=>({key:'consumedSummary',params:{count:day.posts?.length??0,pending:day.pending?'yes':'no',unfinished:day.pending??0},notice:null})},
   '@/lib/intake/drink-references':drinkReferences,
   '@/components/ui/Icon':{Icon:'icon'},
   '@/lib/media/photo-retry':{usePhotoRetry:src=>({src,attempt:0,retrying:false,failed:false,key:src,onError(){},onLoad(){}})},
