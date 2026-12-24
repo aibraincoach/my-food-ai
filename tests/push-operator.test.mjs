@@ -34,8 +34,8 @@ test('an operator job never notifies, and an ordinary job still does', async () 
     assert.equal(delivered.length,0,'an operator job asks no question by notification either');
     post={user_id:'owner',status:'ready',active_job_id:'job-plain'};job={payload:{post_ownership:true}};
     await sendPostPush(admin,'meal');
-    assert.deepEqual(delivered.map(d=>d.title),['Your meal'],'an ordinary job still notifies with the meal-content title (no items/caption in this fixture)');
-    assert.deepEqual(delivered.map(d=>d.body),['Calories unavailable · Protein unavailable'],'missing numbers say unavailable');
+    assert.deepEqual(delivered.map(d=>d.title),['Your meal · numbers unavailable'],'an ordinary job still notifies with the meal-content title (no items/caption in this fixture)');
+    assert.deepEqual(delivered.map(d=>d.body),[''],'the body is empty when the foods were not shortened');
     post={user_id:'owner',status:'ready',active_job_id:null};
     await sendPostPush(admin,'meal');
     post={user_id:'owner',status:'ready',active_job_id:'job-gone'};job=null;
