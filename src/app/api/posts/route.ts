@@ -12,7 +12,6 @@ import { isUuid } from "@/lib/posts/items";
 import { publishUpload, validUploadShots, reserveUpload, UploadReservationError } from "@/lib/posts/upload-draft";
 import { isDualMediaWriteFailure } from "@/lib/media/store/dual-write";
 import { validVenueInput } from "@/lib/venues/validation";
-import { attachVenueToMeal } from "@/lib/venues/attach";
 
 // Publishing mirrors up to eight prepared photos before committing the meal.
 export const maxDuration=300;
@@ -69,10 +68,7 @@ export async function POST(request: Request) {
   }
   const { error: venueDraftError } = await admin.from("post_upload_drafts").update({ venue }).eq("id", operationId).eq("user_id", user.id);
   if (venueDraftError) return NextResponse.json({ message_code: "route_df9da5472d5f" }, { status: 503 });
-  if (reservation.published) {
-    if (venue !== null && !await attachVenueToMeal(admin, user.id, operationId, venue, location)) console.error('Published meal venue could not be attached.');
-    kickoff(request); return NextResponse.json({ postId: operationId, uploads: [], completed: true });
-  }
+  if (reservation.published) { kickoff(request); return NextResponse.json({ postId: operationId, uploads: [], completed: true }); }
   if (shots.length === 0) {
     try { await publishUpload(admin, user.id, operationId,await requestAuthorLocale(request)); kickoff(request); return NextResponse.json({ postId: operationId, uploads: [], completed: true }); }
     catch { return NextResponse.json({ message_code: "route_d5d777dc2a65" }, { status: 409 }); }

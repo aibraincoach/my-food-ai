@@ -39,8 +39,8 @@ async function same(key, local, bytes) {
   try {
     const head = await client.send(new HeadObjectCommand({Bucket: bucket, Key: key}));
     const etag = String(head.ETag ?? '').replaceAll('"', '');
-    if (/^[a-f0-9]{32}$/i.test(etag)) return etag.toLowerCase() === createHash('md5').update(bytes).digest('hex');
-    return head.ContentLength === bytes.length && (key.endsWith('.gz') || key.endsWith('.txt') || key.endsWith('.json'));
+    if (!/^[a-f0-9]{32}$/i.test(etag)) return false;
+    return etag.toLowerCase() === createHash('md5').update(bytes).digest('hex');
   } catch { return false; }
 }
 const root = join(dir, prefix);

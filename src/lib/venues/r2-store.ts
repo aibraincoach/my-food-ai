@@ -20,6 +20,20 @@ export function venueR2ConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Venu
 }
 
 /** Private R2 venue area files: read-only GetObject over the venues/ prefix. */
+const tileCache = new Map<string, {value: unknown; expires: number}>();
+function cacheGet(key: string) {
+  const entry = tileCache.get(key);
+  if (!entry) return undefined;
+  if (entry.expires <= Date.now()) { tileCache.delete(key); return undefined; }
+  tileCache.delete(key); tileCache.set(key, entry);
+  return entry.value;
+}
+function cacheSet(key: string, value: unknown) {
+  const ttl = key.endsWith('manifest.json') ? 60_000 : 10 * 60_000;
+  tileCache.set(key, {value, expires: Date.now() + ttl});
+  while (tileCache.size > 200) { const first = tileCache.keys().next().value; if (first === undefined) break; tileCache.delete(first); }
+}
+
 const clients = new Map<string, S3Client>();
 function clientFor(config: VenueR2Config): S3Client {
   const key = `${config.endpoint}|${config.bucket}|${config.credentials.accessKeyId}`;
@@ -43,23 +57,11 @@ function clientFor(config: VenueR2Config): S3Client {
 
 export function createR2VenueStore(config: VenueR2Config): VenueStore {
   const client = clientFor(config);
-  const cache = new Map<string, {value: unknown; expires: number}>();
-  const cacheGet = (key: string) => {
-    const entry = cache.get(key);
-    if (!entry) return undefined;
-    if (entry.expires <= Date.now()) { cache.delete(key); return undefined; }
-    cache.delete(key); cache.set(key, entry);
-    return entry.value;
-  };
-  const cacheSet = (key: string, value: unknown) => {
-    const ttl = key.endsWith('manifest.json') ? 60_000 : 10 * 60_000;
-    cache.set(key, {value, expires: Date.now() + ttl});
-    while (cache.size > 200) { const first = cache.keys().next().value; if (first === undefined) break; cache.delete(first); }
-  };
+  const cacheKey = (key: string) => `${config.endpoint}|${config.bucket}|${key}`;
   return {
     async getJson(key: string) {
       if (!key.startsWith('venues/') || key.includes('..')) throw Error('Venue key outside the venues prefix');
-      const cached = cacheGet(key);
+      const cached = cacheGet(cacheKey(key));
       if (cached !== undefined) return cached;
       try {
         const response = await client.send(new GetObjectCommand({Bucket: config.bucket, Key: key}));
@@ -67,7 +69,7 @@ export function createR2VenueStore(config: VenueR2Config): VenueStore {
         const bytes = await response.Body.transformToByteArray();
         if (bytes.byteLength > MAX_TILE_BYTES) throw Error('Venue object too large');
         const value = decodeVenueJson(bytes, key);
-        cacheSet(key, value);
+        cacheSet(cacheKey(key), value);
         return value;
       } catch (error) {
         const status = (error as {$metadata?: {httpStatusCode?: number}}).$metadata?.httpStatusCode;

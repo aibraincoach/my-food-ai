@@ -106,6 +106,7 @@ function ChooseVenueSheetBody({
       const next = {lat: fix.lat, lng: fix.lng};
       setLocationFailed(false);
       setNearby(null); setNearbyFailed(false);
+      if (query.trim()) { setSearching(true); setResults(null); setSearchFailed(false); }
       setActivePoint(next); onPointChange?.(next);
     } finally { setLocating(false); }
   };
