@@ -224,7 +224,7 @@ revoke all on function public.place_distance_m(double precision,double precision
 revoke all on function public.meal_venue(uuid), public.move_meal_to_venue(uuid,text,double precision,double precision),
   public.unlink_meal_venue(uuid), public.move_area_meals_to_venue(text,text,uuid) from public, anon;
 grant execute on function public.meal_venue(uuid), public.move_meal_to_venue(uuid,text,double precision,double precision),
-  public.unlink_meal_venue(uuid), public.move_area_meals_to_venue(text,text) to authenticated;
+  public.unlink_meal_venue(uuid), public.move_area_meals_to_venue(text,text,uuid) to authenticated;
 revoke all on function public.map_my_places() from public, anon;
 grant execute on function public.map_my_places() to authenticated, service_role;
 

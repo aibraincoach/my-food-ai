@@ -39,18 +39,18 @@ export async function POST(request: Request, {params}: {params: Promise<{id: str
   }
   if (action === 'move' || action === 'area') {
     if (!validVenueInput(body?.venue)) return fail('route_dda2430fe244', 400);
+    const area = body?.area;
+    if (action === 'area' && (typeof area !== 'string' || !area || area.length > 64)) return fail('route_dda2430fe244', 400);
+    const fromLat = body?.from_lat, fromLng = body?.from_lng;
+    const hasFrom = fromLat !== undefined || fromLng !== undefined;
+    if (action === 'move' && hasFrom && (typeof fromLat !== 'number' || typeof fromLng !== 'number' || !Number.isFinite(fromLat) || !Number.isFinite(fromLng) || Math.abs(fromLat) > 90 || Math.abs(fromLng) > 180)) {
+      return fail('route_dda2430fe244', 400);
+    }
     if (!await upsertPickedVenue(admin, body.venue)) return fail('route_df9da5472d5f', 503);
     if (action === 'area') {
-      const area = body?.area;
-      if (typeof area !== 'string' || !area || area.length > 64) return fail('route_dda2430fe244', 400);
       const {data, error} = await db.rpc('move_area_meals_to_venue', {p_area: area, p_venue: body.venue.id, p_anchor: id});
       if (error) return fail('route_df9da5472d5f', error.code === 'P0002' || error.code === '42501' ? 404 : error.code === '22023' ? 400 : 503);
       return Response.json({ok: true, moved: typeof data === 'number' ? data : 0}, {headers});
-    }
-    const fromLat = body?.from_lat, fromLng = body?.from_lng;
-    const hasFrom = fromLat !== undefined || fromLng !== undefined;
-    if (hasFrom && (typeof fromLat !== 'number' || typeof fromLng !== 'number' || !Number.isFinite(fromLat) || !Number.isFinite(fromLng) || Math.abs(fromLat) > 90 || Math.abs(fromLng) > 180)) {
-      return fail('route_dda2430fe244', 400);
     }
     const {error} = await db.rpc('move_meal_to_venue', {
       p_post: id, p_venue: body.venue.id,
