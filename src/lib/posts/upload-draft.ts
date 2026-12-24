@@ -69,14 +69,13 @@ export async function publishUpload(db: SupabaseClient, userId: string, operatio
     throw failure;
   }
   if(copied?.length)await (await import('@/lib/media/store/write-server')).retirePrimaryCopies(db,copied);
-  if(venueSnapshot){
+  if(venueSnapshot&&!draftRow?.published){
     const { data: afterRow, error: afterError } = await db.from('post_upload_drafts').select('published,venue').eq('id',operationId).eq('user_id',userId).maybeSingle();
     if (afterError) {
-      const failure = new Error("The photo upload could not be completed. Your draft was kept; try again.");
-      failure.cause = afterError;
-      throw failure;
+      console.error('Draft row could not be re-read after publish; attaching venue from snapshot.',{operationId,cause:afterError});
+    } else if (!afterRow?.published) {
+      return data;
     }
-    if (!afterRow?.published || afterRow.venue != null) return data;
     const {validVenueInput}=await import('@/lib/venues/validation');
     const {attachVenueToMeal}=await import('@/lib/venues/attach');
     if(validVenueInput(venueSnapshot)&&!await attachVenueToMeal(db,userId,data,venueSnapshot))console.error('Draft venue could not be attached.',{operationId,venueId:(venueSnapshot as {id?: string}).id});

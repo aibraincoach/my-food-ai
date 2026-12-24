@@ -73,11 +73,25 @@ test('an already-published draft tombstone does not re-attach its stored venue',
   const db=withDraftFrom({async rpc(name,args){calls.push([name,args]);return {data:id,error:null}}}, {published:true,venue});
   assert.equal(await publishUpload(db,'owner',id,'en'),id);assert.equal(calls.length,1);
 });
-test('publish fails when the draft row cannot be read',async()=>{
-  const readError={message:'db down',code:'XX000'};
+test('publish fails when the draft row cannot be read before publish',async()=>{
   const unpublished={published:false,venue:null,shots:[{position:0,width:10,height:10}],upload_generation:null};
-  const db=withDraftFrom({async rpc(){return {data:id,error:null}}}, unpublished,[unpublished,readError]);
+  const db=withDraftFrom({async rpc(){return {data:id,error:null}}},unpublished,[new Error('db down')]);
   await assert.rejects(publishUpload(db,'owner',id,'en',async()=>[]),/could not be completed/);
+});
+test('publish is not reported as draft-kept when only the post-publish draft read fails',async()=>{
+  const venue={id:'gers-spillstone',name:'Cafe',category:'cafe',lat:35,lng:139,source:'test',confidence:0.9};
+  const unpublished={published:false,venue,shots:[{position:0,width:10,height:10}],upload_generation:null};
+  const db=withDraftFrom({async rpc(){return {data:id,error:null}}},unpublished,[unpublished,new Error('re-read down')]);
+  assert.equal(await publishUpload(db,'owner',id,'en',async()=>[]),id);
+});
+test('first publish still attaches the draft venue when the tombstone keeps venue json',async()=>{
+  const venue={id:'gers-spillstone',name:'Cafe',category:'cafe',lat:35,lng:139,source:'test',confidence:0.9};
+  const before={published:false,venue,shots:[{position:0,width:10,height:10}],upload_generation:null};
+  const after={published:true,venue};
+  const calls=[];
+  const db=withDraftFrom({async rpc(name,args){calls.push([name,args]);return {data:id,error:null}}},before,[before,after]);
+  assert.equal(await publishUpload(db,'owner',id,'en',async()=>[]),id);
+  assert.equal(calls.length,1);
 });
 test('an expired stage keeps the selected file but starts a fresh operation on explicit retry',async()=>{
  let reserves=0,uuids=0;const ids=[];
