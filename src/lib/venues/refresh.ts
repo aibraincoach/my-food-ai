@@ -1,7 +1,7 @@
 // #1592 / #1225 Step B: refresh venues to a newer Overture release.
 // Ids are kept; venues absent from the new release are marked closed, never deleted.
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {neighbourTiles} from './geohash';
+import {encodeGeohash, neighbourTiles} from './geohash';
 import {readManifest, tileKey, validVenuePoint} from './lookup';
 import {VENUE_CONFIDENCE_MIN, type VenueRecord, type VenueStore} from './types';
 import {validVenueInput} from './validation';
@@ -48,6 +48,7 @@ export async function refreshVenues(db: SupabaseClient, store: VenueStore, optio
       }
       return loadedTiles.get(tile)!;
     };
+    rows.sort((a, b) => encodeGeohash(a.lat, a.lng, manifest.tile_precision).localeCompare(encodeGeohash(b.lat, b.lng, manifest.tile_precision)) || a.id.localeCompare(b.id));
     const updated: VenueRecord[] = [];
     const closed: string[] = [];
     for (const member of rows) {

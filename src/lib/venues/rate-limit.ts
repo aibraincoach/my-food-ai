@@ -5,6 +5,7 @@ const LIMIT = 60;
 const hits = new Map<string, number[]>();
 export function venueLookupAllowed(userId: string, now = Date.now()): boolean {
   const recent = (hits.get(userId) ?? []).filter(at => at > now - WINDOW_MS);
+  hits.delete(userId);
   if (recent.length >= LIMIT) { hits.set(userId, recent); return false; }
   recent.push(now);
   hits.set(userId, recent);

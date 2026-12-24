@@ -2,16 +2,9 @@ import 'server-only';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {readManifest, tileKey} from './lookup';
 import {encodeGeohash, neighbourTiles} from './geohash';
-import {createR2VenueStore, venueR2ConfigFromEnv} from './r2-store';
-import {createLocalVenueStore} from './local-store';
+import {venueStore} from './service';
 import type {VenuePoint, VenueStore} from './types';
 import {normaliseVenueInput, validVenueInput, type VenueInput} from './validation';
-
-function storeForAttach(): VenueStore | null {
-  if (process.env.MFA_TEST_DISPOSABLE === '1' && process.env.VENUES_LOCAL_DIR) return createLocalVenueStore(process.env.VENUES_LOCAL_DIR);
-  const config = venueR2ConfigFromEnv();
-  return config ? createR2VenueStore(config) : null;
-}
 
 
 /** Read the picked venue from the current Overture area files; the client only names
@@ -42,7 +35,7 @@ export type VenueUpsertResult = 'ok' | 'not_found' | 'unavailable';
 
 /** Store the picked Overture venue (service role) so post_locations can reference it. */
 export async function upsertPickedVenue(admin: SupabaseClient, venue: VenueInput): Promise<VenueUpsertResult> {
-  const store = storeForAttach();
+  const store = venueStore();
   if (!store) return 'unavailable';
   let resolved;
   try { resolved = await readPickedVenue(store, venue); } catch { return 'unavailable'; }

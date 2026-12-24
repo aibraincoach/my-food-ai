@@ -42,7 +42,7 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
   ready?user??supabase.auth.getUser().then(result=>result.data.user):null,
   owner?supabase.from('post_locations').select('post_id').eq('post_id',id).maybeSingle():Promise.resolve(null),
   ready?Promise.resolve(supabase.rpc('read_meal_reply_media_ids',{p_post_id:id})).then(result=>Array.isArray(result.data)?result.data.filter((value:unknown):value is string=>typeof value==='string'):[]).catch(()=>[] as string[]):Promise.resolve([] as string[]),
-  owner&&ready?supabase.rpc('meal_venue',{p_post:id}):Promise.resolve(null),
+  owner&&ready?supabase.rpc('meal_venue',{p_post:id}).catch(()=>null):Promise.resolve(null),
  ]);
  const hasLocation=Boolean(locationRow&&!locationRow.error&&locationRow.data);
  const mealVenueInitial=owner&&ready&&!mealVenueRow?.error&&mealVenueRow?.data
