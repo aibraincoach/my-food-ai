@@ -1,10 +1,12 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {readManifest} from './lookup';
 import {createR2VenueStore, venueR2ConfigFromEnv} from './r2-store';
+import {createLocalVenueStore} from './local-store';
 import type {VenuePoint, VenueStore} from './types';
 import {normaliseVenueInput, type VenueInput} from './validation';
 
 function storeForAttach(): VenueStore | null {
+  if (process.env.MFA_TEST_DISPOSABLE === '1' && process.env.VENUES_LOCAL_DIR) return createLocalVenueStore(process.env.VENUES_LOCAL_DIR);
   const config = venueR2ConfigFromEnv();
   return config ? createR2VenueStore(config) : null;
 }
