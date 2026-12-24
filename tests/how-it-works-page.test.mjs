@@ -170,7 +170,7 @@ for (const locale of ['en', 'ja']) test(`How it works leaves out the false and c
     assert.match(body, /このアプリは、アドバイスや目標の設定、健康に関する主張を行いません。/);
     assert.match(body, /記録ができたら、食品と量を確認してください。/);
   }
-  for (const key of ['dataDescription', 'mealsTitle', 'empty', 'photoLink', 'back']) {
+  for (const key of ['dataDescription', 'dataTitle', 'mealsTitle', 'empty', 'photoLink', 'back']) {
     assert.equal(key in messages[locale].about, false, 'removed about.' + key);
   }
 });
