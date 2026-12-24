@@ -39,9 +39,9 @@ test('real ready meals push what was detected and its numbers, in the author loc
     vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../../src/lib/pipeline/persist.ts', import.meta.url), 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText, {exports, console, process, require: name => name === './results-card' ? render : require(name.startsWith('./') ? '../../src/lib/pipeline/' + name.slice(2) : name)});
     sql(`insert into auth.users(id,email)values('${owner}','ready1465-pipeline.invalid');insert into profiles(id,handle)values('${owner}','ready1465_pipeline');insert into push_subscriptions(user_id,endpoint,keys)values('${owner}','https://fcm.googleapis.com/ready1465-fixture','{"p256dh":"${'A'.repeat(87)}","auth":"${'A'.repeat(22)}"}');`);
     const cases = [
-      {id: '14650000-0000-4000-8000-000000000010', name: 'Miso ramen with a soft egg', locale: 'en', caption: 'Ramen', nutrition: nutrition(512, 21), expectTitle: 'Miso ramen with a soft egg', expectBody: '512 kcal · 21 g protein'},
-      {id: '14650000-0000-4000-8000-000000000011', name: 'Toast', locale: 'en', caption: 'Toast', nutrition: nutrition(null, null), expectTitle: 'Toast', expectBody: 'Calories unavailable · Protein unavailable'},
-      {id: '14650000-0000-4000-8000-000000000012', name: '味噌ラーメン', locale: 'ja', caption: 'ラーメン', nutrition: nutrition(512, 21), expectTitle: '味噌ラーメン', expectBody: '512 kcal · たんぱく質 21 g'},
+      {id: '14650000-0000-4000-8000-000000000010', name: 'Miso ramen with a soft egg', locale: 'en', caption: 'Ramen', nutrition: nutrition(512, 21), expectTitle: 'Miso ramen with a soft egg · 512 kcal · 21 g protein', expectBody: ''},
+      {id: '14650000-0000-4000-8000-000000000011', name: 'Toast', locale: 'en', caption: 'Toast', nutrition: nutrition(null, null), expectTitle: 'Toast · numbers unavailable', expectBody: ''},
+      {id: '14650000-0000-4000-8000-000000000012', name: '味噌ラーメン', locale: 'ja', caption: 'ラーメン', nutrition: nutrition(512, 21), expectTitle: '味噌ラーメン · 512 kcal · たんぱく質 21 g', expectBody: ''},
     ];
     for (const c of cases) {
       responses['spark-identify.json'] = answer(c.name);
