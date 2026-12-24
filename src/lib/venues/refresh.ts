@@ -4,6 +4,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {neighbourTiles} from './geohash';
 import {readManifest, tileKey, validVenuePoint} from './lookup';
 import {VENUE_CONFIDENCE_MIN, type VenueRecord, type VenueStore} from './types';
+import {validVenueInput} from './validation';
 
 export type VenueRefreshResult =
   | {ok: true; release: string; checked: number; updated: number; closed: number}
@@ -39,7 +40,7 @@ export async function refreshVenues(db: SupabaseClient, store: VenueStore, optio
         const byId = new Map<string, VenueRecord>();
         if (Array.isArray(value)) {
           for (const row of value as VenueRecord[]) {
-            if (row && typeof row.id === 'string' && row.confidence >= minimum) byId.set(row.id, row);
+            if (row && validVenueInput(row) && row.confidence >= minimum) byId.set(row.id, row);
           }
         }
         loadedTiles.set(tile, byId);
