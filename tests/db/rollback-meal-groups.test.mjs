@@ -20,12 +20,23 @@ function one(sql){
 }
 const groupMigrationFiles=['0181_meal_groups.sql','0182_meal_group_delete_restore.sql','0183_meal_group_suggestions.sql','0184_public_meal_group_links.sql','0185_meal_group_notification_read.sql','0186_meal_group_map.sql','0187_owner_meal_group_access.sql','0188_meal_group_share_links.sql','0189_meal_group_visibility.sql','0190_meal_group_pplx_rework.sql','0191_public_meal_ids_cards.sql','0192_join_share_pplx_medium.sql','0193_owner_mcp_feed_merge_remove_dismiss.sql'];
 let groupSchemaPresent=true;
+function reapplyVenuesMap(){
+ const body=readFileSync(new URL('../../supabase/migrations/0197_venues.sql',import.meta.url),'utf8');
+ const block=body.match(/create or replace function public\.map_my_places\(\)[\s\S]*?^end \$\$;/m);
+ if(!block)throw new Error('map_my_places missing from 0197_venues.sql');
+ const r=psql(`${block[0]}
+revoke all on function public.map_my_places() from public, anon;
+grant execute on function public.map_my_places() to authenticated, service_role;
+notify pgrst, 'reload schema';`);
+ if(r.status!==0)throw new Error('reapply venues map: '+r.stderr);
+}
 function reapplyGroupMigrations(){
  if(groupSchemaPresent)return;
  for(const file of groupMigrationFiles){
   const r=psql('',{file:new URL('../../supabase/migrations/'+file,import.meta.url).pathname});
   if(r.status!==0)throw new Error(file+': '+r.stderr);
  }
+ reapplyVenuesMap();
  groupSchemaPresent=true;
 }
 
