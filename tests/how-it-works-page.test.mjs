@@ -7,6 +7,7 @@ import {readFileSync, existsSync} from 'node:fs';
 import {NextRequest} from 'next/server.js';
 import * as returns from '../src/lib/auth/shared-return.ts';
 import * as format from '../src/i18n/format.ts';
+import {buildReadyMessage} from '../src/lib/push/ready-message.ts';
 import {middleware} from '../src/middleware.ts';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -70,6 +71,7 @@ function pageFixture(locale, signedIn) {
     '@/lib/legal/content': legalContentFixture(),
     '@/lib/supabase/server': {createClient: async () => ({auth: {getUser: async () => ({data: {user: signedIn ? {id: 'verified', is_anonymous: false} : null}, error: null})}})},
     '@/lib/auth/shared-return': returns,
+    '@/lib/push/ready-message': {buildReadyMessage},
     '@/i18n/format': format,
     '@/components/ui/Icon': {Icon: 'icon'},
     '@/components/BrandMark': {BrandMark: 'brand-mark'},
@@ -133,9 +135,14 @@ for (const locale of ['en', 'ja']) for (const signedIn of [false, true]) test(`H
     for (const link of links.filter(link => link.label === dictionary.howItWorks.signIn)) assert.equal(link.href, `/sign-in?lang=${locale}&returnTo=%2Fhow-it-works`);
     assert.ok(!all.some(node => node.type === 'button' && text(node) === dictionary.howItWorks.logMeal));
   }
-  // The live notification format: the food name as the title, the numbers as the body.
-  assert.ok(body.includes(dictionary.howItWorks.notificationTitle));
-  assert.ok(body.includes(locale === 'ja' ? '496 kcal · たんぱく質 24 g' : '496 kcal · 24 g protein'));
+  // Step 3 notification card matches buildReadyMessage (live push #1921 one-line title).
+  const readyExample = buildReadyMessage({
+    locale,
+    items: [{name: dictionary.howItWorks.notificationTitle}],
+    totals: {calories: 496, protein_g: 24},
+  });
+  assert.ok(body.includes(readyExample.title));
+  if (readyExample.body) assert.ok(body.includes(readyExample.body));
   // Corrected claims: the app's own source line, not the drawn USDA-only sentence.
   assert.ok(body.includes(dictionary.about.source));
   assert.ok(body.includes(dictionary.about.modelsTitle));
