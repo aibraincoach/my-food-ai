@@ -164,26 +164,38 @@ begin
   return n;
 end $$;
 
--- Owner map: a venue pin shows the venue name; unnamed clusters stay grey.
+-- Owner map: venue pins show the venue name; unnamed clusters stay grey; grouped meals
+-- collapse to the earliest ready member once per cluster (#1810 + #1592).
 create or replace function public.map_my_places() returns jsonb
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare uid uuid := auth.uid(); result jsonb;
 begin
   if uid is null or coalesce((auth.jwt()->>'is_anonymous')::boolean, false) then raise exception 'Sign in required' using errcode = '42501'; end if;
-  with located as (
+  with raw as (
     select p.id, p.user_id, p.caption, p.eaten_at, l.lat, l.lng, l.place_id,
       v.name as venue_name, v.lat as venue_lat, v.lng as venue_lng,
-      case when l.place_id is not null then 'venue:' || l.place_id else public.map_area_id(l.lat, l.lng) end as cluster_id,
-      public.map_area_id(l.lat, l.lng) as area_id
+      coalesce((select m2.post_id from public.meal_group_posts g
+        join public.meal_group_posts m2 on m2.group_id = g.group_id
+        join public.posts p2 on p2.id = m2.post_id and p2.deleted_at is null and p2.status = 'ready'
+        where g.post_id = p.id order by m2.position, m2.post_id limit 1), p.id) as meal_key,
+      (select sum(n.calories) from public.current_post_items i
+        join public.item_nutrition n on n.post_item_id = i.id where i.post_id = p.id) as kcal
     from public.posts p
     join public.post_locations l on l.post_id = p.id
     left join public.venues v on v.id = l.place_id
     where p.user_id = uid and p.deleted_at is null and p.status = 'ready'
+  ), located as (
+    select r.id, r.user_id, r.caption, r.eaten_at, r.lat, r.lng, r.meal_key, r.kcal,
+      rl.place_id, rl.venue_name, rl.venue_lat, rl.venue_lng,
+      case when rl.place_id is not null then 'venue:' || rl.place_id else public.map_area_id(rl.lat, rl.lng) end as cluster_id,
+      public.map_area_id(rl.lat, rl.lng) as area_id
+    from raw r
+    join raw rl on rl.id = r.meal_key
   ), grouped as (
     select g.cluster_id, max(g.venue_name) as venue_name,
       case when g.cluster_id like 'venue:%' then max(g.place_id) else null end as venue_id,
       max(g.area_id) as area_id,
-      count(*)::integer as meal_count,
+      count(distinct g.meal_key)::integer as meal_count,
       min(g.lat) as sample_lat, min(g.lng) as sample_lng,
       max(g.venue_lat) as venue_lat, max(g.venue_lng) as venue_lng,
       max(g.eaten_at) as newest
@@ -204,10 +216,9 @@ begin
             'id', p.id,
             'caption', p.caption,
             'eaten_at', p.eaten_at,
-            'kcal', (select sum(n.calories) from public.current_post_items i
-              join public.item_nutrition n on n.post_item_id = i.id where i.post_id = p.id)
+            'kcal', (select coalesce(sum(g2.kcal), 0) from located g2 where g2.meal_key = p.id)
           ) order by p.eaten_at desc, p.id desc)
-          from public.posts p where p.id in (select id from located where cluster_id = gr.cluster_id)
+          from located p where p.cluster_id = gr.cluster_id and p.id = p.meal_key
         )
       ) order by gr.newest desc, gr.cluster_id)
       from grouped gr

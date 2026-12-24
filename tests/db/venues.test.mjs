@@ -21,7 +21,7 @@ test('venues link, owner-only move/unlink, grey pin, map pins and closed venues'
     u1 uuid:=gen_random_uuid(); u2 uuid:=gen_random_uuid();
     p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid();
     lat double precision:=35.6595; lng double precision:=139.7005;
-    area text; moved int; n int; m jsonb; row public.post_locations; vname text; vdist real; vcount int;
+    area text; moved int; n int; m jsonb; row public.post_locations; mv record; vname text; vdist real; vcount int;
   begin
    if has_table_privilege('authenticated','public.venues','select') then raise exception 'venues exposed to authenticated'; end if;
    if has_table_privilege('anon','public.venues','select') then raise exception 'venues exposed to anon'; end if;
@@ -40,8 +40,8 @@ test('venues link, owner-only move/unlink, grey pin, map pins and closed venues'
     (p1,lat+0.0004,lng+0.0004,10),(p2,lat+0.0005,lng+0.0004,10),(p3,lat+0.0004,lng+0.0004,10),(p4,lat+0.05,lng+0.05,10);
 
    perform set_config('request.jwt.claims',jsonb_build_object('sub',u1,'role','authenticated')::text,true);
-   select * into row from public.meal_venue(p1);
-   if not row.has_location or row.place_id is not null then raise exception 'unlinked meal wrong: % %',row.has_location,row.place_id; end if;
+   select * into mv from public.meal_venue(p1);
+   if not mv.has_location or mv.place_id is not null then raise exception 'unlinked meal wrong: % %',mv.has_location,mv.place_id; end if;
 
    -- Moving to the venue takes the venue's point, stores the measured distance and turns off Show on the map.
    perform public.move_meal_to_venue(p1,'gers-spillstone');
