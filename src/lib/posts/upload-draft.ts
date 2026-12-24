@@ -5,6 +5,7 @@ import {CaptureFailureError} from '@/lib/posts/capture-failure';
 import type {ApiMessageCode} from '@/i18n/api-codes';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { signShotUploads, type SignedUpload } from "@/lib/media/storage";
+import type {VenueInput} from '@/lib/venues/validation';
 
 export interface UploadShot { position: number; width: number; height: number; phash?: string }
 export function validUploadShots(value: unknown): value is UploadShot[] {
@@ -53,8 +54,10 @@ export async function mirrorDraftPhotos(db: SupabaseClient, userId: string, post
   return copied;
 }
 
+import type {VenueInput} from '@/lib/venues/validation';
+
 export type PublishUploadDeps = {
-  attachDraftVenue?: (admin: SupabaseClient, userId: string, postId: string, venue: unknown) => Promise<boolean>;
+  attachDraftVenue?: (admin: SupabaseClient, userId: string, postId: string, venue: VenueInput) => Promise<boolean>;
   mealHasVenueLink?: (db: SupabaseClient, postId: string) => Promise<boolean>;
 };
 
@@ -93,7 +96,7 @@ export async function publishUpload(db: SupabaseClient, userId: string, operatio
     if (!validVenueInput(venueSnapshot)) return data;
     const attach = deps?.attachDraftVenue ?? (async (admin, owner, postId, venue) =>
       (await import('@/lib/venues/attach')).attachVenueToMeal(admin, owner, postId, venue));
-    if (!await attach(db, userId, data, venueSnapshot)) console.error('Draft venue could not be attached.',{operationId,venueId:(venueSnapshot as {id?: string}).id});
+    if (!await attach(db, userId, data, venueSnapshot)) console.error('Draft venue could not be attached.',{operationId,venueId:venueSnapshot.id});
   }
   return data;
 }
