@@ -4,6 +4,7 @@ import {isUuid} from '@/lib/posts/items';
 import {authRedirectOrigin} from '@/lib/auth/redirect-origin';
 import {upsertPickedVenue} from '@/lib/venues/attach';
 import {mealVenueFromRow, validVenueInput} from '@/lib/venues/validation';
+import {venueLookupAllowed} from '@/lib/venues/rate-limit';
 
 const headers = {'Cache-Control': 'private, no-store'};
 const fail = (code: string, status: number) => Response.json({message_code: code}, {status, headers});
@@ -38,6 +39,7 @@ export async function POST(request: Request, {params}: {params: Promise<{id: str
     return Response.json({ok: true}, {headers});
   }
   if (action === 'move' || action === 'area') {
+    if (!venueLookupAllowed(user.id)) return fail('route_b7e3c4a91d22', 429);
     if (!validVenueInput(body?.venue)) return fail('route_dda2430fe244', 400);
     const area = body?.area;
     if (action === 'area' && (typeof area !== 'string' || !area || area.length > 64)) return fail('route_dda2430fe244', 400);

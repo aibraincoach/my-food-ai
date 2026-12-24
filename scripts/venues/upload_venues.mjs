@@ -7,7 +7,10 @@ import {S3Client, PutObjectCommand, HeadObjectCommand} from '@aws-sdk/client-s3'
 import {createHash} from 'node:crypto';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((rows, arg, index, all) => {
-  if (arg.startsWith('--')) rows.push([arg.slice(2), all[index + 1]]);
+  if (arg.startsWith('--')) {
+    const next = all[index + 1];
+    rows.push([arg.slice(2), next === undefined || next.startsWith('--') ? true : next]);
+  }
   return rows;
 }, []));
 const dir = args.dir;

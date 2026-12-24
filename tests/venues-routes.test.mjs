@@ -71,6 +71,7 @@ function venueRoute({user = {id: uuid(1)}, rpc = async name => name === 'meal_ve
     '@/lib/auth/redirect-origin': {authRedirectOrigin: origin => origin === 'http://app.invalid'},
     '@/lib/venues/attach': {upsertPickedVenue: upsertVenue},
     '@/lib/venues/validation': validation,
+    '@/lib/venues/rate-limit': {venueLookupAllowed: () => true},
   });
   return {route, calls};
 }
