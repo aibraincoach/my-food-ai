@@ -8,7 +8,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const migrationDir=path.join(path.dirname(fileURLToPath(import.meta.url)),'../../supabase/migrations');
 
 function psql(sql,{file}={}){
  const args=['-XqAt','--dbname',process.env.SUPABASE_DB_URL,'-v','ON_ERROR_STOP=1'];
@@ -23,7 +26,9 @@ let groupSchemaPresent=true;
 function reapplyVenuesMap(){
  // Prefer 0198 owner-map + publish fixes; falling back to 0197 keeps older stacks working.
  for (const file of ['0198_venues_pplx_blocking.sql', '0197_venues.sql']) {
-  const body=readFileSync(new URL('../../supabase/migrations/'+file,import.meta.url),'utf8');
+  const migrationPath=path.join(migrationDir,file);
+  if(!existsSync(migrationPath))continue;
+  const body=readFileSync(migrationPath,'utf8');
   const map=body.match(/create or replace function public\.map_my_places\(\)[\s\S]*?^end \$\$;/m);
   const publish=body.match(/create or replace function public\.publish_uploaded_post_before_saved\([\s\S]*?^end \$\$;/m);
   if(!map&&!publish)continue;

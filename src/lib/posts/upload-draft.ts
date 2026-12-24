@@ -53,7 +53,18 @@ export async function mirrorDraftPhotos(db: SupabaseClient, userId: string, post
   return copied;
 }
 
-export async function publishUpload(db: SupabaseClient, userId: string, operationId: string,authorLocale:Locale, mirror: (db:SupabaseClient,userId:string,operationId:string)=>Promise<string[]|void> = mirrorDraftPhotos) {
+export type PublishUploadDeps = {
+  attachDraftVenue?: (admin: SupabaseClient, userId: string, postId: string, venue: unknown) => Promise<boolean>;
+  mealHasVenueLink?: (db: SupabaseClient, postId: string) => Promise<boolean>;
+};
+
+async function defaultMealHasVenueLink(db: SupabaseClient, postId: string): Promise<boolean> {
+  const { data, error } = await db.from('post_locations').select('place_id').eq('post_id', postId).maybeSingle();
+  if (error) return false;
+  return data?.place_id != null && data.place_id !== '';
+}
+
+export async function publishUpload(db: SupabaseClient, userId: string, operationId: string,authorLocale:Locale, mirror: (db:SupabaseClient,userId:string,operationId:string)=>Promise<string[]|void> = mirrorDraftPhotos, deps?: PublishUploadDeps) {
   const copied=await mirror(db, userId, operationId);
   const { data: draftRow, error: draftError } = await db.from('post_upload_drafts').select('published,venue').eq('id',operationId).eq('user_id',userId).maybeSingle();
   if (draftError) {
@@ -76,9 +87,13 @@ export async function publishUpload(db: SupabaseClient, userId: string, operatio
     } else if (!afterRow?.published) {
       return data;
     }
+    const mealHasVenueLink = deps?.mealHasVenueLink ?? defaultMealHasVenueLink;
+    if (await mealHasVenueLink(db, data)) return data;
     const {validVenueInput}=await import('@/lib/venues/validation');
-    const {attachVenueToMeal}=await import('@/lib/venues/attach');
-    if(validVenueInput(venueSnapshot)&&!await attachVenueToMeal(db,userId,data,venueSnapshot))console.error('Draft venue could not be attached.',{operationId,venueId:(venueSnapshot as {id?: string}).id});
+    if (!validVenueInput(venueSnapshot)) return data;
+    const attach = deps?.attachDraftVenue ?? (async (admin, owner, postId, venue) =>
+      (await import('@/lib/venues/attach')).attachVenueToMeal(admin, owner, postId, venue));
+    if (!await attach(db, userId, data, venueSnapshot)) console.error('Draft venue could not be attached.',{operationId,venueId:(venueSnapshot as {id?: string}).id});
   }
   return data;
 }
