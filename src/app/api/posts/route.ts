@@ -70,7 +70,7 @@ export async function POST(request: Request) {
   const { error: venueDraftError } = await admin.from("post_upload_drafts").update({ venue }).eq("id", operationId).eq("user_id", user.id);
   if (venueDraftError) return NextResponse.json({ message_code: "route_df9da5472d5f" }, { status: 503 });
   if (reservation.published) {
-    if (venue !== null && !await attachVenueToMeal(admin, user.id, operationId, venue, location)) return NextResponse.json({ message_code: "route_df9da5472d5f" }, { status: 503 });
+    if (venue !== null && !await attachVenueToMeal(admin, user.id, operationId, venue, location)) console.error('Published meal venue could not be attached.');
     kickoff(request); return NextResponse.json({ postId: operationId, uploads: [], completed: true });
   }
   if (shots.length === 0) {

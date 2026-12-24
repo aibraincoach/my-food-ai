@@ -30,10 +30,11 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
   const distance = formatVenueDistance(view.distance_m);
   const detail = [category, distance].filter(Boolean).join(' · ');
 
-  const move = async (venue: VenueResult) => {
+  const move = async (venue: VenueResult, fromPoint: {lat: number; lng: number} | null) => {
+    const origin = fromPoint ?? point;
     const response = await fetch(`/api/posts/${postId}/venue`, {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({action: 'move', venue, ...(point ? {from_lat: point.lat, from_lng: point.lng} : {})}),
+      body: JSON.stringify({action: 'move', venue, ...(origin ? {from_lat: origin.lat, from_lng: origin.lng} : {})}),
     });
     if (!response.ok) throw Error('move failed');
     setChooseOpen(false);
@@ -59,7 +60,6 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
         open={chooseOpen}
         currentPlaceId={view.place_id}
         point={point}
-        onPointChange={next => setPoint(next)}
         onClose={() => setChooseOpen(false)}
         onPick={move}
         onRemove={async () => {

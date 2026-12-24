@@ -27,7 +27,7 @@ function ChooseVenueSheetBody({
   currentPlaceId: string | null;
   point: VenuePoint | null;
   onClose: () => void;
-  onPick: (venue: VenueResult) => void | Promise<void>;
+  onPick: (venue: VenueResult, point: VenuePoint | null) => void | Promise<void>;
   onPointChange?: (point: VenuePoint) => void;
   onRemove?: () => void | Promise<void>;
 }) {
@@ -92,7 +92,7 @@ function ChooseVenueSheetBody({
   const pick = async (venue: VenueResult) => {
     if (moving || venue.id === currentPlaceId) return;
     setMoving(true); setMoveError(null);
-    try { await onPick(venue); }
+    try { await onPick(venue, activePoint); }
     catch { setMoveError(venue); }
     finally { setMoving(false); }
   };
@@ -135,7 +135,10 @@ function ChooseVenueSheetBody({
       {showNearby && nearby && nearby.length === 0 && !nearbyFailed && <p className="text-detail text-muted">{t('noNearby')}</p>}
       {!showNearby && results && results.length === 0 && !searchFailed && !searchingNow && <div className="text-detail text-muted">
         <p>{t('noResults', {query: query.trim()})}</p>
-        <button type="button" className="mt-2 min-h-tap text-body underline" onClick={() => onQueryChange('')}>{t('tryAnotherName')}</button>
+        <div className="mt-2 flex flex-wrap gap-4">
+          <button type="button" className="min-h-tap text-body underline" onClick={() => onQueryChange('')}>{t('tryAnotherName')}</button>
+          {!activePoint && <button type="button" disabled={locating} className="min-h-tap text-body underline" onClick={() => void whereNow()}>{locating ? t('findingLocation') : t('whereIAmNow')}</button>}
+        </div>
       </div>}
       <ul className={`flex flex-col ${moving ? 'pointer-events-none opacity-50' : ''}`}>
         {rows.map(venue => {
@@ -181,7 +184,7 @@ export default function ChooseVenueSheet({
   currentPlaceId?: string | null;
   point?: VenuePoint | null;
   onClose: () => void;
-  onPick: (venue: VenueResult) => void | Promise<void>;
+  onPick: (venue: VenueResult, point: VenuePoint | null) => void | Promise<void>;
   onPointChange?: (point: VenuePoint) => void;
   onRemove?: () => void | Promise<void>;
 }) {

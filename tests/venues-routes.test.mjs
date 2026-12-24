@@ -59,7 +59,7 @@ test('nearby and search routes require an owner session and validate point and q
 
 function venueRoute({user = {id: uuid(1)}, rpc = async name => name === 'meal_venue' ? ({data: [{place_id: null, has_location: false}], error: null}) : ({data: null, error: null}), upsert = null, adminRpc = async () => ({error: null})} = {}) {
   const calls = [];
-  const upsertVenue = upsert ?? (async venue => { calls.push(['upsertPickedVenue', venue]); return true; });
+  const upsertVenue = upsert ?? (async venue => { calls.push(['upsertPickedVenue', venue]); return 'ok'; });
   const route = loadRoute('src/app/api/posts/[id]/venue/route.ts', {
     '@/lib/supabase/server': {createClient: async () => ({auth: {getUser: async () => ({data: {user}})}, rpc: async (name, args) => { calls.push([name, args]); return rpc(name, args); }})},
     '@/lib/supabase/admin': {createAdminClient: () => ({rpc: async (name, args) => { calls.push([name, args]); return adminRpc(name, args); }})},
@@ -108,6 +108,12 @@ test('meal venue route: owner-only GET, move/unlink/area with validated venue, C
   const areaRes = await area.route.POST(post({action: 'area', area: '35.6:139.7', venue}), params);
   assert.equal(areaRes.status, 200);
   assert.deepEqual(await areaRes.json(), {ok: true, moved: 2});
+  const notFound = venueRoute({upsert: async () => 'not_found'});
+  assert.equal((await notFound.route.POST(post({action: 'move', venue}), params)).status, 400);
+  const unavailable = venueRoute({upsert: async () => 'unavailable'});
+  assert.equal((await unavailable.route.POST(post({action: 'move', venue}), params)).status, 503);
+  const notOwner = venueRoute({rpc: async name => name === 'meal_venue' ? {data: [], error: null} : {data: null, error: null}});
+  assert.equal((await notOwner.route.POST(post({action: 'move', venue}), params)).status, 404);
   assert.equal((await area.route.POST(post({action: 'area', area: '', venue}), params)).status, 400);
   assert.equal((await area.route.POST(post({action: 'other'}), params)).status, 400);
 });

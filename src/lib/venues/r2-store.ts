@@ -43,15 +43,32 @@ function clientFor(config: VenueR2Config): S3Client {
 
 export function createR2VenueStore(config: VenueR2Config): VenueStore {
   const client = clientFor(config);
+  const cache = new Map<string, {value: unknown; expires: number}>();
+  const cacheGet = (key: string) => {
+    const entry = cache.get(key);
+    if (!entry) return undefined;
+    if (entry.expires <= Date.now()) { cache.delete(key); return undefined; }
+    cache.delete(key); cache.set(key, entry);
+    return entry.value;
+  };
+  const cacheSet = (key: string, value: unknown) => {
+    const ttl = key.endsWith('manifest.json') ? 60_000 : 10 * 60_000;
+    cache.set(key, {value, expires: Date.now() + ttl});
+    while (cache.size > 200) { const first = cache.keys().next().value; if (first === undefined) break; cache.delete(first); }
+  };
   return {
     async getJson(key: string) {
       if (!key.startsWith('venues/') || key.includes('..')) throw Error('Venue key outside the venues prefix');
+      const cached = cacheGet(key);
+      if (cached !== undefined) return cached;
       try {
         const response = await client.send(new GetObjectCommand({Bucket: config.bucket, Key: key}));
         if (!response.Body) throw Error('Venue object has no body');
         const bytes = await response.Body.transformToByteArray();
         if (bytes.byteLength > MAX_TILE_BYTES) throw Error('Venue object too large');
-        return decodeVenueJson(bytes, key);
+        const value = decodeVenueJson(bytes, key);
+        cacheSet(key, value);
+        return value;
       } catch (error) {
         const status = (error as {$metadata?: {httpStatusCode?: number}}).$metadata?.httpStatusCode;
         if ((error as {name?: string}).name === 'NoSuchKey' || status === 404) return null;

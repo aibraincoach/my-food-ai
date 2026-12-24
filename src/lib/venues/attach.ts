@@ -17,13 +17,13 @@ function storeForAttach(): VenueStore | null {
  * an id and a point, never the venue's text or position. */
 export async function readPickedVenue(store: VenueStore, venue: Pick<VenueInput, 'id' | 'lat' | 'lng'>): Promise<{record: VenueInput; release: string} | null> {
   if (!Number.isFinite(venue.lat) || !Number.isFinite(venue.lng)) return null;
-  const manifest = await readManifest(store).catch(() => null);
+  const manifest = await readManifest(store);
   if (!manifest) return null;
   const minimum = Math.max(0.7, manifest.confidence_min);
   const ownTile = encodeGeohash(venue.lat, venue.lng, manifest.tile_precision);
   const tiles = [ownTile, ...neighbourTiles(venue.lat, venue.lng, manifest.tile_precision).filter(tile => tile !== ownTile)];
   for (const tile of tiles) {
-    const value = await store.getJson(tileKey(manifest.release, tile)).catch(() => null);
+    const value = await store.getJson(tileKey(manifest.release, tile));
     if (!Array.isArray(value)) continue;
     for (const row of value) {
       if (!row || typeof row !== 'object') continue;
