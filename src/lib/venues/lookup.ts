@@ -103,9 +103,8 @@ export async function searchVenues(store: VenueStore, point: VenuePoint, query: 
     if (!manifest) return {ok: false, reason: 'unavailable'};
     const rows = await loadArea(store, manifest, point);
     const minimum = Math.max(VENUE_CONFIDENCE_MIN, manifest.confidence_min);
-    const venues = withDistance(point, rows, minimum)
-      .filter(row => normaliseName(row.name).includes(needle))
-      .slice(0, options.limit ?? VENUE_RESULT_CAP);
+    const matching = rows.filter(row => row.confidence >= minimum && normaliseName(row.name).includes(needle));
+    const venues = withDistance(point, matching, minimum).slice(0, options.limit ?? VENUE_RESULT_CAP);
     return {ok: true, venues};
   } catch {
     return {ok: false, reason: 'unavailable'};

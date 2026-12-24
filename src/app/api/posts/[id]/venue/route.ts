@@ -32,7 +32,6 @@ export async function POST(request: Request, {params}: {params: Promise<{id: str
   if (!isUuid(id)) return fail('route_dda2430fe244', 404);
   const body = await request.json().catch(() => null);
   const action = body?.action;
-  const admin = createAdminClient();
   if (action === 'unlink') {
     const {error} = await db.rpc('unlink_meal_venue', {p_post: id});
     if (error) return fail('route_df9da5472d5f', error.code === 'P0002' ? 404 : 503);
@@ -52,7 +51,7 @@ export async function POST(request: Request, {params}: {params: Promise<{id: str
     const {data: ownedRow, error: ownedError} = await db.rpc('meal_venue', {p_post: id});
     if (ownedError) return fail('route_df9da5472d5f', ownedError.code === '42501' ? 404 : 503);
     if (!ownedRow || (Array.isArray(ownedRow) && ownedRow.length === 0)) return fail('route_dda2430fe244', 404);
-    const venueResult = await upsertPickedVenue(admin, body.venue);
+    const venueResult = await upsertPickedVenue(createAdminClient(), body.venue);
     if (venueResult === 'not_found') return fail('route_dda2430fe244', 400);
     if (venueResult === 'unavailable') return fail('route_df9da5472d5f', 503);
     if (action === 'area') {

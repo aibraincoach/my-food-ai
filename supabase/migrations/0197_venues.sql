@@ -104,7 +104,7 @@ begin
   select * into v from public.venues where id = p_venue and not closed;
   if not found then raise exception 'Venue not found' using errcode = 'P0002'; end if;
   if (p_from_lat is null) <> (p_from_lng is null) then raise exception 'Point needs both coordinates' using errcode = '22023'; end if;
-  if (p_from_lat is not null and (p_from_lat < -90 or p_from_lat > 90 or p_from_lng < -180 or p_from_lng > 180)) then raise exception 'Point out of range' using errcode = '22023'; end if;
+  if (p_from_lat is not null and (not (p_from_lat between -90 and 90) or not (p_from_lng between -180 and 180))) then raise exception 'Point out of range' using errcode = '22023'; end if;
   select lat, lng into prev_lat, prev_lng from public.post_locations where post_id = p_post;
   from_lat := coalesce(p_from_lat, prev_lat);
   from_lng := coalesce(p_from_lng, prev_lng);
