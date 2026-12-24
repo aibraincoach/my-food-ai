@@ -11,6 +11,7 @@ import * as totals from '../src/lib/nutrition/totals.ts';
 import * as formats from '../src/i18n/format.ts';
 import {dateInZone,shiftDay,validZone} from '../src/lib/posts/days.ts';
 import {tokens} from '../src/lib/theme/tokens.ts';
+import {daySummaryView} from '../src/lib/posts/day-summary.ts';
 const require=createRequire(import.meta.url);
 function render(file,locale,day){
  const messages=JSON.parse(fs.readFileSync(new URL('../messages/'+locale+'.json',import.meta.url)));
@@ -30,6 +31,7 @@ function render(file,locale,day){
   if(name==='@/components/LocalTime')return {useDeviceTimeZone:()=> 'UTC'};
   if(name==='@/lib/time/local')return {formatLocalTime:()=>''};
   if(name==='@/lib/intake/intake')return {intakeLine:()=>''};
+  if(name==='@/lib/posts/day-summary')return {daySummaryView};
 
   if(name==='@/components/ResultsCard')return {ResultsCard:()=>null};
   if(name==='@/components/MedEntries')return {default:()=>null};

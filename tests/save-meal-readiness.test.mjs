@@ -13,6 +13,7 @@ import ts from 'typescript';
 import {readFileSync} from 'node:fs';
 import {englishIntl,englishIntlServer} from './fixtures/english-intl.mjs';
 import {beginBookmark,finishBookmark} from '../src/lib/posts/save-optimistic.ts';
+import {postWaitingView} from '../src/lib/posts/post-waiting.ts';
 
 // Render the actual surfaces and their actual menu/action children. Unrelated
 // widgets and browser effects are inert; button handlers dispatch real events.
@@ -22,7 +23,7 @@ function mount(status,saved=false,locale="en"){
  const events=new EventTarget(),savedEvents=[],blocked=[];events.addEventListener('save-meal',e=>savedEvents.push(e.detail));events.addEventListener('save-meal-blocked',e=>blocked.push(e.detail));
  const post={id:'post',status,caption:'Meal',eaten_at:'2026-11-04T12:00:00Z',items:[],slides:[],saved_meal_id:saved?'saved-id':null};
  const detail={post,card:post,items:[],slides:[],photo:null,cardData:{drink:null},hydrated:{drink:null},isDrink:false};
- const names=new Set(['PostActions','PostMenu','PostCard','PostDetailHeader','OutlineOverlay','PostDetail']);
+ const names=new Set(['PostActions','PostMenu','PostCard','PostDetailHeader','OutlineOverlay','PostDetail','PostWaitingStatus']);
  const modules=new Map(),jsx=(type,props)=>({type,props});
  function load(name){
   if(modules.has(name))return modules.get(name);
@@ -31,6 +32,7 @@ function mount(status,saved=false,locale="en"){
   const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
   vm.runInNewContext(code,{exports,setTimeout:()=>0,clearTimeout:()=>{},Date,Intl,Boolean,Array,CustomEvent,AbortSignal,window:events,require:threadVmRequire(id=>{if(id==='@/lib/ui/post-action-dots')return actionRowLayout;if(id==='@/lib/cancellation')return cancellationModule;
     if(id==='@/lib/worker/failure-message')return{failureMessageKey};
+ if(id==='@/lib/posts/post-waiting')return{postWaitingView};
  if(id==='@/i18n/display-error')return displayErrors;
  if(id==='next-intl')return intl;
  if(id==='next-intl/server')return englishIntlServer;

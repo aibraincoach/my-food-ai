@@ -342,6 +342,7 @@ function renderStoryPlayer(locale, day) {
     if (name === '@/i18n/format') return formats;
     if (name === '@/lib/nutrition/totals') return totals;
     if (name === '@/lib/posts/days') return {dateInZone, shiftDay};
+    if (name === '@/lib/posts/day-summary') return {daySummaryView: day => ({key: 'consumedSummary', params: {count: day.posts?.length ?? 0, pending: day.pending ? 'yes' : 'no', unfinished: day.pending ?? 0}, notice: null})};
     if (name === '@/lib/theme/tokens') return {tokens};
     if (name === 'next/link') return {default: 'a'};
     if (name === '@/components/LocalTime') return {useDeviceTimeZone: () => 'UTC'};

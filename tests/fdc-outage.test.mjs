@@ -261,12 +261,14 @@ test('a job no longer running is left to its new owner; counter save and requeue
   assert.equal(requeueDown.calls.some(call => call.name === 'fail_job'), false);
 });
 
-test('while requeued the post shows the retrying line; the cap maps to the new unavailable copy', () => {
+test('while requeued the post shows the busy line; the cap maps to the new unavailable copy', () => {
   assert.equal(failureMessageKey('fdc: rate limited'), 'failureDatabaseBusy');
-  assert.equal(messages.en.post.databaseBusy, 'The food database was busy. Retrying automatically.');
+  assert.equal(messages.en.post.databaseBusy, 'The USDA food database is busy. Retrying automatically.');
   assert.match(messages.ja.post.databaseBusy, /自動的に再試行/);
+  assert.equal(messages.en.post.databaseOutage, "The USDA food database is down. This meal will finish when it's back.");
+  assert.ok(messages.ja.post.databaseOutage.length > 0 && messages.ja.post.databaseOutage !== messages.en.post.databaseOutage);
   const card = readFileSync(new URL('../src/components/PostCard.tsx', import.meta.url), 'utf8');
-  assert.ok(card.includes("fail_reason==='fdc: rate limited'") && card.includes("t('databaseBusy')"), 'PostCard shows databaseBusy for the requeued reason');
+  assert.ok(card.includes('<PostWaitingStatus') && card.includes('failReason='), 'PostCard shows the waiting lines from PostWaitingStatus');
   assert.equal(failureMessageKey('fdc: unavailable'), 'failureDatabaseUnavailable');
   assert.equal(messages.en.post.failureDatabaseUnavailable, 'The food database is unavailable right now. Your photo is saved. Try again later.');
   assert.ok(messages.ja.post.failureDatabaseUnavailable.length > 0);

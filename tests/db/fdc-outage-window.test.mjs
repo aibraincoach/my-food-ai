@@ -122,7 +122,7 @@ test('outage state, probe throttle, staggered release, one-time recovery and pro
    if (select recovered_at from public.fdc_outage_state where id) is null then raise exception 'recovery marker not recorded in SQL'; end if;
 
    select * into row from public.posts where id=post_id;
-   if row.status<>'processing' or row.fail_reason is distinct from 'fdc: rate limited' then raise exception 'recovered post state % %',row.status,row.fail_reason; end if;
+   if row.status<>'processing' or row.fail_reason is distinct from 'fdc: outage waiting' then raise exception 'recovered post state % %',row.status,row.fail_reason; end if;
    select * into job from public.jobs where id=job_id;
    if job.status<>'queued' or job.error is distinct from 'fdc: unavailable' or job.finished_at is not null or job.attempts<>0 then raise exception 'recovered job state % % %',job.status,job.error,job.attempts; end if;
    if (job.payload->>'fdc_recovered')::boolean is not true then raise exception 'recovered marker missing: %',job.payload; end if;
@@ -228,7 +228,7 @@ test('recovery also takes a meal whose correct job failed because the outage fai
   update public.fdc_outage_state set recovered_at=null where id;
   n:=public.recover_fdc_outage_failed_meals('2026-12-20T08:26:00Z',120);
   if n<>1 then raise exception 'banana bread not selected: %',n; end if;
-  if (select status from public.posts where id=rt)<>'processing' or (select fail_reason from public.posts where id=rt) is distinct from 'fdc: rate limited' then raise exception 'post not waiting'; end if;
+  if (select status from public.posts where id=rt)<>'processing' or (select fail_reason from public.posts where id=rt) is distinct from 'fdc: outage waiting' then raise exception 'post not waiting'; end if;
   if (select active_job_id from public.posts where id=rt)<>a then raise exception 'analyze job not made active'; end if;
   if (select status from public.jobs where id=a)<>'queued' or (select error from public.jobs where id=a) is distinct from 'fdc: unavailable' then raise exception 'analyze job not requeued'; end if;
   if (select (payload->>'fdc_recovered')::boolean from public.jobs where id=a) is not true then raise exception 'analyze marker missing'; end if;
@@ -261,7 +261,7 @@ test('recovery also takes a meal whose correct job failed because the outage fai
   if exists (select 1 from public.jobs where post_id=w and kind='correct' and status in ('queued','running','error')) then raise exception 'comment during the running retry queued a correction'; end if;
   if (select status from public.posts where id=w)<>'processing' or (select fail_reason from public.posts where id=w) is not null then raise exception 'comment during the running retry changed the post'; end if;
   perform public.requeue_rate_limited_job(a3,clock_timestamp()+interval '2 minutes','fdc: unavailable');
-  if (select status from public.posts where id=w)<>'processing' or (select fail_reason from public.posts where id=w) is distinct from 'fdc: rate limited' then raise exception 'retry moved a waiting meal'; end if;
+  if (select status from public.posts where id=w)<>'processing' or (select fail_reason from public.posts where id=w) is distinct from 'fdc: outage waiting' then raise exception 'retry moved a waiting meal'; end if;
   -- The analyze job finishes and sets ready; the trigger applies the comment once.
   update public.jobs set status='finished',finished_at=clock_timestamp() where id=a3;
   update public.posts set status='ready',analysis_initialized_at=now() where id=w;
