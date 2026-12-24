@@ -93,7 +93,7 @@ test('0196 backfill moves only waiting meals whose job has fdc_outage_requeues >
    select p.id into b from public.posts p join public.jobs j on j.id=p.active_job_id where p.user_id=owner and j.payload->>'fdc_outage_requeues'='0';
    select p.id into c from public.posts p join public.jobs j on j.id=p.active_job_id where p.user_id=owner and j.payload ? 'fdc_requeues';
    select p.id into d from public.posts p join public.jobs j on j.id=p.active_job_id where p.user_id=owner and j.error='fdc: rate limited';
-   select p.id into e from public.posts where user_id=owner and deleted_at is not null;
+   select id into e from public.posts where user_id=owner and deleted_at is not null;
    select p.id into f from public.posts p join public.jobs j on j.id=p.active_job_id where p.user_id=owner and coalesce((j.payload->>'fdc_recovered')::boolean,false);
    moved:=(select count(*) from public.posts where user_id=owner and fail_reason='fdc: outage waiting');
    if moved <> 2 then raise exception 'backfill moved % posts, expected 2',moved; end if;
