@@ -39,8 +39,8 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
       body: JSON.stringify({action: 'move', venue, ...(origin ? {from_lat: origin.lat, from_lng: origin.lng} : {})}),
     });
     if (!response.ok) throw Error('move failed');
-    setChooseOpen(false);
     await refresh();
+    setChooseOpen(false);
   };
 
   return (
@@ -70,8 +70,8 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
             body: JSON.stringify({action: 'unlink'}),
           });
           if (!response.ok) throw Error('unlink failed');
-          setChooseOpen(false);
           await refresh();
+          setChooseOpen(false);
         }}
       />
     </section>
