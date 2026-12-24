@@ -8,7 +8,7 @@ import {buildReadyMessage} from '@/lib/push/ready-message';
 import {legalLabels, legalLanguageNames, type LegalLocale} from '@/lib/legal/content';
 import {createClient} from '@/lib/supabase/server';
 import {withSharedReturn} from '@/lib/auth/shared-return';
-import {formatEnergy, formatNutrient} from '@/i18n/format';
+import {formatEnergy} from '@/i18n/format';
 import {Icon, type IconName} from '@/components/ui/Icon';
 import {BrandMark} from '@/components/BrandMark';
 import TabsLayout from '@/app/(tabs)/layout';
@@ -66,9 +66,9 @@ function Numbered({number, title, children}: {number: number; title: string; chi
 
 async function HowItWorksContent({searchParams}: Props) {
   await connection();
-  const [locale, params, t, about, push, post, card, nav] = await Promise.all([
+  const [locale, params, t, about, post, card, nav] = await Promise.all([
     getLocale(), searchParams,
-    getTranslations('howItWorks'), getTranslations('about'), getTranslations('push'), getTranslations('post'), getTranslations('card'), getTranslations('navigation'),
+    getTranslations('howItWorks'), getTranslations('about'), getTranslations('post'), getTranslations('card'), getTranslations('navigation'),
   ]);
   const signedIn = await signedInNow();
   const language: LegalLocale = locale === 'ja' ? 'ja' : 'en';

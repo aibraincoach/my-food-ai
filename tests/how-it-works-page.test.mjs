@@ -138,7 +138,7 @@ for (const locale of ['en', 'ja']) for (const signedIn of [false, true]) test(`H
   // The notification picture is what buildReadyMessage returns: the food and numbers on one line, empty body.
   const readyMessage = buildReadyMessage({locale, items: [{name: dictionary.howItWorks.notificationTitle}], totals: {calories: 496, protein_g: 24}});
   assert.ok(body.includes(readyMessage.title), 'the picture shows the exact ready-push title');
-  assert.ok(!body.includes(dictionary.push.calories.replace('{value}', '496') + ' ' + dictionary.push.protein.replace('{value}', '24')) || readyMessage.body.length > 0, 'no separate numbers line unless the live body has one');
+  assert.equal(readyMessage.body, '', 'the example has one food, so the live push body is empty and the picture shows no numbers line');
   assert.ok(body.includes(locale === 'ja' ? '496 kcal · たんぱく質 24 g' : '496 kcal · 24 g protein'));
   // Corrected claims: the app's own source line, not the drawn USDA-only sentence.
   assert.ok(body.includes(dictionary.about.source));
