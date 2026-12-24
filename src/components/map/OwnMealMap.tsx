@@ -109,7 +109,7 @@ export default function OwnMealMap({zone}: {zone: string}) {
       onClose={() => setVenueFor(null)}
       onPick={async venue => {
         const place = venueFor;
-        if (!place || !place.meals[0]) return;
+        if (!place || !place.meals[0]) throw Error('area meal missing');
         const response = await fetch(`/api/posts/${place.meals[0].id}/venue`, {
           method: 'POST', headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({action: 'area', area: place.areaId, venue}),

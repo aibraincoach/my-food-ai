@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   // photo is picked, on each staged change and at Post; only a new reservation spends a hit. A failed
   // read counts the hit, as before.
   const [knownDraft, knownPost] = await Promise.all([
-    admin.from("post_upload_drafts").select("id").eq("id", operationId).eq("user_id", user.id).maybeSingle(),
+    admin.from("post_upload_drafts").select("id,venue").eq("id", operationId).eq("user_id", user.id).maybeSingle(),
     admin.from("posts").select("id").eq("id", operationId).eq("user_id", user.id).maybeSingle(),
   ]);
   if (!knownDraft.data && !knownPost.data) { const capped = await capUser(user.id,"post",undefined,{anonymous:user.is_anonymous===true}); if (capped) return capped; }
@@ -67,8 +67,10 @@ export async function POST(request: Request) {
     throw error;
   }
   if (reservation.published) { kickoff(request); return NextResponse.json({ postId: operationId, uploads: [], completed: true }); }
-  const { error: venueDraftError } = await admin.from("post_upload_drafts").update({ venue }).eq("id", operationId).eq("user_id", user.id);
-  if (venueDraftError) return NextResponse.json({ message_code: "route_df9da5472d5f" }, { status: 503 });
+  if (venue !== null || (knownDraft.data as {venue?: unknown}|null)?.venue) {
+    const { error: venueDraftError } = await admin.from("post_upload_drafts").update({ venue }).eq("id", operationId).eq("user_id", user.id);
+    if (venueDraftError) return NextResponse.json({ message_code: "route_df9da5472d5f" }, { status: 503 });
+  }
   if (shots.length === 0) {
     try { await publishUpload(admin, user.id, operationId,await requestAuthorLocale(request)); kickoff(request); return NextResponse.json({ postId: operationId, uploads: [], completed: true }); }
     catch { return NextResponse.json({ message_code: "route_d5d777dc2a65" }, { status: 409 }); }

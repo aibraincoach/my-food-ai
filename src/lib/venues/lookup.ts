@@ -89,7 +89,7 @@ export async function nearbyVenues(store: VenueStore, point: VenuePoint, options
 }
 
 function normaliseName(value: string): string {
-  return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['\u2019`]/g, '').replace(/\s+/g, ' ').trim();
 }
 
 /** Venues in the loaded area files whose name contains the query, nearest first. */

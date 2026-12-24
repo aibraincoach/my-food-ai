@@ -97,7 +97,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const [defaultAudience,setDefaultAudience]=useState<MealVisibility|null>(null);
   const effectiveAudience=captureAudience(audience,defaultAudience);
   const effectiveVenue=locationEnabled&&location?venue:null;
-  const showOnMapActive=showOnMap&&locationEnabled&&!venue&&(effectiveAudience===null||effectiveAudience==='everyone');
+  const showOnMapActive=showOnMap&&locationEnabled&&!effectiveVenue&&(effectiveAudience===null||effectiveAudience==='everyone');
   const [audienceOpen,setAudienceOpen]=useState(false);
   const [modesHintVisible, setModesHintVisible] = useState(false);
   const [mode, setMode] = useState<CaptureMode>(initialMode);

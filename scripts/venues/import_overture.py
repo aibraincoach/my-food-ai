@@ -113,37 +113,36 @@ def main():
     started = time.time()
     tiles, count, seen_countries, seen_sources = {}, 0, set(), set()
     seen_ids = set()
-    def rows_for(where):
-        sql = f"""
+    def consume(where):
+        nonlocal count
+        cursor = con.execute(f"""
           select id, names.primary as name, taxonomy.primary as category,
                  addresses[1].freeform as address, addresses[1].country as country,
                  confidence, geometry, sources[1].dataset as source
           from read_parquet('{glob}')
           where {' and '.join(where)}
-        """
-        return con.execute(sql).fetchall()
-    if boxes:
-        all_rows = []
-        for plat, plng in boxes:
-            box_where = base_where + [f'bbox.xmax >= {plng - 0.003} and bbox.xmin <= {plng + 0.003} and bbox.ymax >= {plat - 0.003} and bbox.ymin <= {plat + 0.003}']
-            all_rows.extend(rows_for(box_where))
-    elif bbox:
-        all_rows = rows_for(base_where + [f'bbox.xmax >= {bbox[1]} and bbox.xmin <= {bbox[3]} and bbox.ymax >= {bbox[0]} and bbox.ymin <= {bbox[2]}'])
-    else:
-        all_rows = rows_for(base_where + ['addresses[1].country in (' + ','.join("'" + c + "'" for c in countries) + ')'])
-    for row in all_rows:
+        """)
+        while True:
+            batch = cursor.fetchmany(5000)
+            if not batch:
+                break
+            for row in batch:
+                process_row(row)
+
+    def process_row(row):
+        nonlocal count
         if row[0] in seen_ids:
-            continue
+            return
         seen_ids.add(row[0])
         pid, name, category, address, country, confidence, geometry, source = row
         point = parse_point(geometry)
         if point is None or not isinstance(pid, str) or not pid:
-            continue
+            return
         lat, lng = point
         if bbox and not (bbox[0] <= lat <= bbox[2] and bbox[1] <= lng <= bbox[3]):
-            continue
+            return
         if points and not any(abs(lat - float(pt['lat'])) <= 0.003 and abs(lng - float(pt['lng'])) <= 0.003 for pt in points):
-            continue
+            return
         if country:
             seen_countries.add(country)
         if source:
@@ -160,6 +159,14 @@ def main():
             'source': source,
         })
         count += 1
+
+    if boxes:
+        for plat, plng in boxes:
+            consume(base_where + [f'bbox.xmax >= {plng - 0.003} and bbox.xmin <= {plng + 0.003} and bbox.ymax >= {plat - 0.003} and bbox.ymin <= {plat + 0.003}'])
+    elif bbox:
+        consume(base_where + [f'bbox.xmax >= {bbox[1]} and bbox.xmin <= {bbox[3]} and bbox.ymax >= {bbox[0]} and bbox.ymin <= {bbox[2]}'])
+    else:
+        consume(base_where + ['addresses[1].country in (' + ','.join("'" + c + "'" for c in countries) + ')'])
 
     release_dir = os.path.join(args.out, PREFIX, args.release)
     written_tiles = 0
