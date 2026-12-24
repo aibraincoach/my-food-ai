@@ -1,10 +1,10 @@
 'use client';
 import Link from 'next/link';
 import {createContext, useContext, useEffect, useState, type ReactNode} from 'react';
-import {withSharedReturn} from '@/lib/auth/shared-return';
+import {withSharedReturn, HOW_IT_WORKS_SECTIONS} from '@/lib/auth/shared-return';
 
 // The sections a signed-out person can be reading when they tap Create an account or Sign in.
-const SECTIONS = ['method', 'trust', 'different', 'start'] as const;
+const SECTIONS = HOW_IT_WORKS_SECTIONS;
 
 const SectionContext = createContext<string>('');
 
@@ -54,6 +54,14 @@ export function HowItWorksLogMeal({className, children}: {className?: string; ch
 export function HowItWorksNotice({text, raised = false}: {text: string; raised?: boolean}) {
   const [shown, setShown] = useState(true);
   useEffect(() => {
+    // Drop ?notice=1 from the address so a reload does not replay the notice; keep the section hash.
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('notice') === '1') {
+        url.searchParams.delete('notice');
+        window.history.replaceState ? window.history.replaceState(null, '', url.pathname + (url.searchParams.toString() ? '?' + url.searchParams.toString() : '') + url.hash) : null;
+      }
+    } catch { /* keep the notice if the address cannot be rewritten */ }
     const timer = window.setTimeout(() => setShown(false), 6000);
     return () => window.clearTimeout(timer);
   }, []);

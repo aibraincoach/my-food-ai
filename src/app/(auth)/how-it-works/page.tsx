@@ -218,7 +218,7 @@ async function HowItWorksContent({searchParams}: Props) {
               <span className="w-16 text-right text-[14px]">{formatEnergy(language, row.kcal)} kcal</span>
             </div>)}
             <p className="mt-2.5 text-[12px] leading-[1.5] text-muted">{card('sourceLead', {sources})}</p>
-            <div className="flex flex-wrap gap-5"><span className="inline-flex min-h-11 items-center text-[14px] font-semibold underline underline-offset-[3px]">{t('correctCta')}</span></div>
+            <div className="flex flex-wrap gap-5"><span className="text-[14px] font-semibold">{t('correctCta')}</span></div>
           </div>
         </section>
 
