@@ -6,20 +6,25 @@ export default async function LegalLinks({locale,landmark=true}: {locale?: Legal
   const language = locale ?? legalLocale(await getLocale());
   const labels = legalLabels[language];
   const links = <>
+    <Link href={`/how-it-works?lang=${language}`} className="inline-flex min-h-tap items-center underline underline-offset-4">{labels.howItWorks}</Link>
+    <Link href={`/about?lang=${language}`} className="inline-flex min-h-tap items-center underline underline-offset-4">{labels.about}</Link>
+    <Link href={`/contact?lang=${language}`} className="inline-flex min-h-tap items-center underline underline-offset-4">{labels.contactPage}</Link>
     <Link href={`/privacy?lang=${language}`} className="inline-flex min-h-tap items-center underline underline-offset-4">{labels.privacy}</Link>
     <Link href={`/terms?lang=${language}`} className="inline-flex min-h-tap items-center underline underline-offset-4">{labels.terms}</Link>
+    <Link href="/api" className="inline-flex min-h-tap items-center underline underline-offset-4">{labels.apiAndAgents}</Link>
   </>;
   const className="flex flex-wrap justify-center gap-x-6 px-inset py-4 text-detail text-muted";
   return landmark ? <nav aria-label={labels.navigation} data-legal-links className={className}>{links}</nav> : <div data-legal-links className={className}>{links}</div>;
 }
 
-export type LegalGroupPage = 'privacy' | 'terms' | 'about' | 'contact';
+export type LegalGroupPage = 'howItWorks' | 'privacy' | 'terms' | 'about' | 'contact';
 
-/** The four links shared by the Privacy, Terms, About us and Contact headers; the current page is underlined. */
+/** The links shared by the How it works, Privacy, Terms, About us and Contact headers; the current page is underlined. */
 export async function LegalGroupLinks({current,locale}: {current: LegalGroupPage; locale?: LegalLocale}) {
   const language = locale ?? legalLocale(await getLocale());
   const labels = legalLabels[language];
   const items: [LegalGroupPage, string, string][] = [
+    ['howItWorks', labels.howItWorks, '/how-it-works'],
     ['privacy', labels.privacy, '/privacy'],
     ['terms', labels.terms, '/terms'],
     ['about', labels.about, '/about'],

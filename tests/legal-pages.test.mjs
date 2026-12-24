@@ -242,7 +242,7 @@ test('one English name for the terms: Terms of Service everywhere, Japanese stay
   const sources = ['src/lib/legal/content.ts', 'src/components/legal/LegalDocument.tsx', 'src/components/legal/LegalLinks.tsx', 'src/components/legal/InfoDocument.tsx', 'messages/en.json'].map(file => readFileSync(new URL('../' + file, import.meta.url), 'utf8'));
   assert.equal(sources.some(source => /Terms of use/.test(source)), false, 'no English Terms of use remains');
 });
-for (const lang of ['en', 'ja']) for (const [kind, path] of [['privacy', '/privacy'], ['terms', '/terms'], ['about', '/about'], ['contact', '/contact']]) test(`${kind} ${lang} header has the four group links with the current one underlined`, async () => {
+for (const lang of ['en', 'ja']) for (const [kind, path] of [['privacy', '/privacy'], ['terms', '/terms'], ['about', '/about'], ['contact', '/contact']]) test(`${kind} ${lang} header has the five group links with the current one underlined`, async () => {
   const fixture = documentFixture(lang);
   const content = fixture.load('src/lib/legal/content.ts');
   const Page = fixture.load(`src/app/${kind}/page.tsx`).default;
@@ -251,8 +251,8 @@ for (const lang of ['en', 'ja']) for (const [kind, path] of [['privacy', '/priva
   assert.ok(nav, 'group links header present');
   const links = nodes(nav).filter(node => node.type === 'a');
   const labels = content.legalLabels[lang];
-  assert.deepEqual(links.map(link => text(link)), [labels.privacy, labels.terms, labels.about, labels.contactPage]);
-  assert.deepEqual(links.map(link => link.props.href), [`/privacy?lang=${lang}`, `/terms?lang=${lang}`, `/about?lang=${lang}`, `/contact?lang=${lang}`]);
+  assert.deepEqual(links.map(link => text(link)), [labels.howItWorks, labels.privacy, labels.terms, labels.about, labels.contactPage]);
+  assert.deepEqual(links.map(link => link.props.href), [`/how-it-works?lang=${lang}`, `/privacy?lang=${lang}`, `/terms?lang=${lang}`, `/about?lang=${lang}`, `/contact?lang=${lang}`]);
   for (const link of links) {
     const current = link.props.href.startsWith(path + '?');
     assert.equal(link.props['aria-current'], current ? 'page' : undefined, path + ' ' + text(link));
