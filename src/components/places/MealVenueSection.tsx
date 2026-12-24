@@ -17,12 +17,14 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
   );
 
   const refresh = useCallback(async () => {
-    const response = await fetch(`/api/posts/${postId}/venue`, {cache: 'no-store'});
-    if (!response.ok) return;
-    const next = mealVenueFromRow(await response.json());
-    setView(next);
-    setPoint(next.lat !== null && next.lng !== null ? {lat: next.lat, lng: next.lng} : null);
-    router.refresh();
+    try {
+      const response = await fetch(`/api/posts/${postId}/venue`, {cache: 'no-store'});
+      if (response.ok) {
+        const next = mealVenueFromRow(await response.json());
+        setView(next);
+        setPoint(next.lat !== null && next.lng !== null ? {lat: next.lat, lng: next.lng} : null);
+      }
+    } finally { router.refresh(); }
   }, [postId, router]);
 
   const hasVenue = Boolean(view.place_id && view.name?.trim());

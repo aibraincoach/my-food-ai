@@ -67,7 +67,7 @@ export async function publishUpload(db: SupabaseClient, userId: string, operatio
   if(draftVenue){
     const {validVenueInput}=await import('@/lib/venues/validation');
     const {attachVenueToMeal}=await import('@/lib/venues/attach');
-    if(validVenueInput(draftVenue)&&!await attachVenueToMeal(db,userId,operationId,draftVenue))console.error('Draft venue could not be attached.',{operationId,venueId:draftVenue.id});
+    if(validVenueInput(draftVenue)&&!await attachVenueToMeal(db,userId,data,draftVenue))console.error('Draft venue could not be attached.',{operationId,venueId:draftVenue.id});
   }
   return data;
 }

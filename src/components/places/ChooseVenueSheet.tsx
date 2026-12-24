@@ -136,6 +136,7 @@ function ChooseVenueSheetBody({
       {showNearby && nearby && nearby.length === 0 && !nearbyFailed && <p className="text-detail text-muted">{t('noNearby')}</p>}
       {!showNearby && results && results.length === 0 && !searchFailed && !searchingNow && <div className="text-detail text-muted">
         <p>{t('noResults', {query: query.trim()})}</p>
+        {!activePoint && <p className="mt-1">{t('locationFirstPrompt')}</p>}
         <div className="mt-2 flex flex-wrap gap-4">
           <button type="button" className="min-h-tap text-body underline" onClick={() => onQueryChange('')}>{t('tryAnotherName')}</button>
           {!activePoint && <button type="button" disabled={locating} className="min-h-tap text-body underline" onClick={() => void whereNow()}>{locating ? t('findingLocation') : t('whereIAmNow')}</button>}

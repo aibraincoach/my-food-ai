@@ -2133,7 +2133,8 @@
       "juice_bar": "ジュース",
       "food_delivery_service": "デリバリー"
     },
-    "locationFailed": "現在地を取得できませんでした。もう一度お試しください。"
+    "locationFailed": "現在地を取得できませんでした。もう一度お試しください。",
+    "locationFirstPrompt": "「今いる場所」をタップすると、近くの場所を探せます。"
   },
   "notices": {
     "title": "通知とライセンス",

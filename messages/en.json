@@ -2133,7 +2133,8 @@
       "juice_bar": "Juice",
       "food_delivery_service": "Food delivery"
     },
-    "locationFailed": "Your location could not be found. Try again."
+    "locationFailed": "Your location could not be found. Try again.",
+    "locationFirstPrompt": "Tap Where I am now to find places near you."
   },
   "notices": {
     "title": "Notices and licences",
