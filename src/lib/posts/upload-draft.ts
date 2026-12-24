@@ -6,6 +6,7 @@ import type {ApiMessageCode} from '@/i18n/api-codes';
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { signShotUploads, type SignedUpload } from "@/lib/media/storage";
 import type {VenueInput} from '@/lib/venues/validation';
+import type {MealVenueLinkState} from '@/lib/venues/attach';
 
 export interface UploadShot { position: number; width: number; height: number; phash?: string }
 export function validUploadShots(value: unknown): value is UploadShot[] {
@@ -56,14 +57,8 @@ export async function mirrorDraftPhotos(db: SupabaseClient, userId: string, post
 
 export type PublishUploadDeps = {
   attachDraftVenue?: (admin: SupabaseClient, userId: string, postId: string, venue: VenueInput) => Promise<boolean>;
-  mealHasVenueLink?: (db: SupabaseClient, postId: string) => Promise<boolean>;
+  mealVenueLinkState?: (db: SupabaseClient, userId: string, postId: string) => Promise<MealVenueLinkState>;
 };
-
-async function defaultMealHasVenueLink(db: SupabaseClient, postId: string): Promise<boolean> {
-  const { data, error } = await db.from('post_locations').select('place_id').eq('post_id', postId).maybeSingle();
-  if (error) return false;
-  return data?.place_id != null && data.place_id !== '';
-}
 
 export async function publishUpload(db: SupabaseClient, userId: string, operationId: string,authorLocale:Locale, mirror: (db:SupabaseClient,userId:string,operationId:string)=>Promise<string[]|void> = mirrorDraftPhotos, deps?: PublishUploadDeps) {
   const copied=await mirror(db, userId, operationId);
@@ -82,19 +77,29 @@ export async function publishUpload(db: SupabaseClient, userId: string, operatio
   }
   if(copied?.length)await (await import('@/lib/media/store/write-server')).retirePrimaryCopies(db,copied);
   if(venueSnapshot&&!draftRow?.published){
-    const { data: afterRow, error: afterError } = await db.from('post_upload_drafts').select('published,venue').eq('id',operationId).eq('user_id',userId).maybeSingle();
-    if (afterError) {
-      console.error('Draft row could not be re-read after publish; attaching venue from snapshot.',{operationId,cause:afterError});
-    } else if (!afterRow?.published) {
-      return data;
+    try {
+      const { data: afterRow, error: afterError } = await db.from('post_upload_drafts').select('published,venue').eq('id',operationId).eq('user_id',userId).maybeSingle();
+      if (afterError) {
+        console.error('Draft row could not be re-read after publish; attaching venue from snapshot.',{operationId,cause:afterError});
+      } else if (!afterRow?.published) {
+        return data;
+      }
+      const linkState = deps?.mealVenueLinkState
+        ?? (async (admin, owner, postId) => (await import('@/lib/venues/attach')).mealVenueLinkState(admin, owner, postId));
+      const linked = await linkState(db, userId, data);
+      if (linked === 'linked') return data;
+      if (linked === 'unknown') {
+        console.error('Draft venue attach skipped: meal venue link could not be verified.',{operationId});
+        return data;
+      }
+      const {validVenueInput}=await import('@/lib/venues/validation');
+      if (!validVenueInput(venueSnapshot)) return data;
+      const attach = deps?.attachDraftVenue ?? (async (admin, owner, postId, venue) =>
+        (await import('@/lib/venues/attach')).attachVenueToMeal(admin, owner, postId, venue));
+      if (!await attach(db, userId, data, venueSnapshot)) console.error('Draft venue could not be attached.',{operationId,venueId:venueSnapshot.id});
+    } catch (cause) {
+      console.error('Draft venue attach failed after publish; meal is already published.',{operationId,cause});
     }
-    const mealHasVenueLink = deps?.mealHasVenueLink ?? defaultMealHasVenueLink;
-    if (await mealHasVenueLink(db, data)) return data;
-    const {validVenueInput}=await import('@/lib/venues/validation');
-    if (!validVenueInput(venueSnapshot)) return data;
-    const attach = deps?.attachDraftVenue ?? (async (admin, owner, postId, venue) =>
-      (await import('@/lib/venues/attach')).attachVenueToMeal(admin, owner, postId, venue));
-    if (!await attach(db, userId, data, venueSnapshot)) console.error('Draft venue could not be attached.',{operationId,venueId:venueSnapshot.id});
   }
   return data;
 }

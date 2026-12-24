@@ -13,7 +13,7 @@ const withDraftFrom=(db,draft,reads)=>{const queue=reads?[...reads]:[];return {.
 const venueFixture={id:'gers-spillstone',name:'Cafe',category:'cafe',lat:35,lng:139,source:'test',confidence:0.9};
 const attachDeps=(attachCalls,{mealLinked=false}={})=>({
   attachDraftVenue:async(_db,_user,postId,venue)=>{attachCalls.push({postId,venueId:venue.id});return true;},
-  mealHasVenueLink:async()=>mealLinked,
+  mealVenueLinkState:async()=>mealLinked?'linked':'absent',
 });
 
 test('photo intent without a selected file never reaches the server',async()=>{
@@ -99,12 +99,29 @@ test('first publish still attaches the draft venue when the tombstone keeps venu
   assert.equal(await publishUpload(db,'owner',id,'en',async()=>[],attachDeps(attachCalls)),id);
   assert.deepEqual(attachCalls,[{postId:id,venueId:venueFixture.id}]);
 });
+test('publish still returns the post id when draft venue attach throws after publish',async()=>{
+  const before={published:false,venue:venueFixture,shots:[{position:0,width:10,height:10}],upload_generation:null};
+  const after={published:true,venue:null};
+  const db=withDraftFrom({async rpc(){return {data:id,error:null}}},before,[before,after]);
+  assert.equal(await publishUpload(db,'owner',id,'en',async()=>[],{
+    attachDraftVenue:async()=>{throw Error('R2 down');},
+    mealVenueLinkState:async()=>'absent',
+  }),id);
+});
+test('publish skips draft venue attach when meal venue link cannot be verified',async()=>{
+  const before={published:false,venue:venueFixture,shots:[{position:0,width:10,height:10}],upload_generation:null};
+  const after={published:true,venue:null};
+  const attachCalls=[];
+  const db=withDraftFrom({async rpc(){return {data:id,error:null}}},before,[before,after]);
+  assert.equal(await publishUpload(db,'owner',id,'en',async()=>[],{...attachDeps(attachCalls),mealVenueLinkState:async()=>'unknown'}),id);
+  assert.equal(attachCalls.length,0);
+});
 test('publish skips draft venue attach when the meal already has a venue link',async()=>{
   const before={published:false,venue:venueFixture,shots:[{position:0,width:10,height:10}],upload_generation:null};
   const after={published:true,venue:null};
   const attachCalls=[];
   const db=withDraftFrom({async rpc(){return {data:id,error:null}}},before,[before,after]);
-  assert.equal(await publishUpload(db,'owner',id,'en',async()=>[],{...attachDeps(attachCalls),mealHasVenueLink:async()=>true}),id);
+  assert.equal(await publishUpload(db,'owner',id,'en',async()=>[],{...attachDeps(attachCalls),mealVenueLinkState:async()=>'linked'}),id);
   assert.equal(attachCalls.length,0);
 });
 test('an expired stage keeps the selected file but starts a fresh operation on explicit retry',async()=>{

@@ -33,6 +33,17 @@ export async function readPickedVenue(store: VenueStore, venue: Pick<VenueInput,
 
 export type VenueUpsertResult = 'ok' | 'not_found' | 'unavailable';
 
+/** Whether the meal already has a venue link (owner-verified, service-role caller). */
+export type MealVenueLinkState = 'linked' | 'absent' | 'unknown';
+
+export async function mealVenueLinkState(admin: SupabaseClient, userId: string, postId: string): Promise<MealVenueLinkState> {
+  const {data: owned, error: ownedError} = await admin.from('posts').select('id').eq('id', postId).eq('user_id', userId).is('deleted_at', null).maybeSingle();
+  if (ownedError || !owned) return 'unknown';
+  const {data, error} = await admin.from('post_locations').select('place_id').eq('post_id', postId).maybeSingle();
+  if (error) return 'unknown';
+  return data?.place_id != null && data.place_id !== '' ? 'linked' : 'absent';
+}
+
 /** Store the picked Overture venue (service role) so post_locations can reference it. */
 export async function upsertPickedVenue(admin: SupabaseClient, venue: VenueInput): Promise<VenueUpsertResult> {
   const store = venueStore();
@@ -51,6 +62,9 @@ export async function upsertPickedVenue(admin: SupabaseClient, venue: VenueInput
 
 /** Attach a picked venue to a meal as the owner (service caller passes the verified user id). */
 export async function attachVenueToMeal(admin: SupabaseClient, userId: string, postId: string, venue: VenueInput, from?: VenuePoint | null): Promise<boolean> {
+  const link = await mealVenueLinkState(admin, userId, postId);
+  if (link === 'unknown') return false;
+  if (link === 'linked') return true;
   if (await upsertPickedVenue(admin, venue) !== 'ok') return false;
   const {error} = await admin.rpc('move_meal_to_venue_for', {
     p_post: postId, p_user: userId, p_venue: venue.id,
