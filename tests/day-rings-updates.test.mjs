@@ -21,6 +21,7 @@ function mount(overrides={}){
   if(name==='next/navigation')return{useRouter:()=>({refresh(){}})};
   if(name==='next/link')return{default:'a'};
   if(name==='@/lib/posts/days')return dates;
+  if(name==='@/lib/posts/fdc-wait')return{dayWaitCause:causes=>causes.includes('down')?'down':causes.includes('busy')?'busy':null};
   if(name==='@/lib/nutrition/totals')return{formatCalories};
   if(name==='@/lib/posts/bubble')return{bubbleLinkClass:has=>has?'has-post':'empty'};
   if(name==='@/components/ui/Icon')return{Icon:'icon'};

@@ -11,6 +11,7 @@ import Link from "next/link";
 import { intakeLine } from "@/lib/intake/intake";
 import { tokens } from "@/lib/theme/tokens";
 import { dateInZone, shiftDay, type DayPost, type LoggedDay } from "@/lib/posts/days";
+import { daySummaryView } from "@/lib/posts/day-summary";
 import { ResultsCard } from "@/components/ResultsCard";
 import { Icon } from "@/components/ui/Icon";
 import MedEntries from "@/components/MedEntries";
@@ -61,6 +62,7 @@ export default function StoryPlayer({ day, zone, onClose, onDay, cell }: { day: 
   const today = dateInZone(new Date(), zone);
   const previous = shiftDay(day.date, -1), next = shiftDay(day.date, 1);
   const post = day.posts[slide];
+  const daySummary = daySummaryView(day);
   const gap=gapSentence(nutritionGaps(day.totals),tn,locale);
   const time = (value: string) => clockZone ? formatLocalTime(locale,value,clockZone) : "";
   const title = formatDate(locale,new Date(`${day.date}T12:00:00Z`),"UTC",{ weekday: "long", month: "short", day: "numeric" });
@@ -150,7 +152,7 @@ export default function StoryPlayer({ day, zone, onClose, onDay, cell }: { day: 
           </div>
           <div className="px-screen-x"><p className="text-body">{post.caption}</p><p className="mt-1 text-meta text-faint">{time(post.eatenAt)}</p></div>
         </div> : <div className="mt-auto flex shrink-0 flex-col gap-7 px-screen-x">
-          <div><p className="mb-3 text-detail text-faint">{t("consumedOn",{weekday})}</p><p className="flex items-baseline gap-2"><span className="text-display-day tabular-nums">{formatTotalEnergy(day.totals,tn,locale)}</span><span className="text-month font-normal text-faint">kcal</span></p>{hasMixedTrace(day.totals)?<p className="text-meta text-faint">{tn('includesTraceAmounts')}</p>:null}<p className="mt-2 text-meta text-faint">{t("mealCount",{count:day.posts.length,pending:day.pending?"yes":"no",unfinished:formatNumber(locale,day.pending,{useGrouping:false})})}</p>{(day.entries?.length??0)>0&&<p className="mt-1 text-meta text-faint" data-meds-count>{t("medsCount",{amount:formatNumber(locale,day.entries!.length,{useGrouping:false})})}</p>}</div>
+          <div><p className="mb-3 text-detail text-faint">{t("consumedOn",{weekday})}</p><p className="flex items-baseline gap-2"><span className="text-display-day tabular-nums">{formatTotalEnergy(day.totals,tn,locale)}</span><span className="text-month font-normal text-faint">kcal</span></p>{hasMixedTrace(day.totals)?<p className="text-meta text-faint">{tn('includesTraceAmounts')}</p>:null}<p className="mt-2 text-meta text-faint">{daySummary.key==='consumedSoFarSummary'?t('storyWaitingSummary',{count:daySummary.params.count,waiting:formatNumber(locale,daySummary.params.waiting??0,{useGrouping:false})}):daySummary.key==='waitingDatabaseSummary'?t('waitingDatabaseSummary',{count:daySummary.params.count}):t('mealCount',{count:day.posts.length,pending:day.pending?'yes':'no',unfinished:formatNumber(locale,day.pending,{useGrouping:false})})}</p>{daySummary.notice?<p className="mt-1 text-meta text-faint">{t(daySummary.notice.key,{count:daySummary.notice.count})}</p>:null}{(day.entries?.length??0)>0&&<p className="mt-1 text-meta text-faint" data-meds-count>{t("medsCount",{amount:formatNumber(locale,day.entries!.length,{useGrouping:false})})}</p>}</div>
           <div className="grid grid-cols-3 pt-4" style={{ borderTop: `${tokens.border.hairline}px solid ${tokens.colors.surface}`, borderTopColor: `color-mix(in srgb, ${tokens.colors.surface} 14%, transparent)` }}>
             {([[day.totals.protein_g, "protein"], [day.totals.carbs_g, "carbs"], [day.totals.fat_g, "fat"]] as const).map(([value, word]) => <div key={word}><p className="text-day-macro tabular-nums">{day.totals.traceOnly?.includes(`${word}_g`)?tn('trace'):`${formatNutrient(locale,value)} g`}</p><p className="text-meta text-faint">{t(word)}</p></div>)}
           </div>
@@ -164,6 +166,7 @@ export default function StoryPlayer({ day, zone, onClose, onDay, cell }: { day: 
             </div>
             <p className="mt-1 flex justify-between gap-1 text-label text-faint tabular-nums"><span>{time(entry.eatenAt)}</span><span>{formatTotalEnergy(entry.totals,tn,locale)} kcal{hasMixedTrace(entry.totals)?<span className="block text-label">{tn('includesTraceAmounts')}</span>:null}</span></p>
           </Link>)}</div>
+          {(day.waiting?.length??0)>0&&<div className="flex flex-col">{day.waiting!.map(meal=><Link key={meal.id} href={`/?post=${meal.id}`} className="flex items-center justify-between gap-3 border-b border-hairline py-2 text-meta text-faint"><span className="min-w-0 truncate">{meal.name||t("mealImage")}</span><span className="shrink-0">{time(meal.eatenAt)} · {t("waitingRowLabel")}</span></Link>)}</div>}
           <MedEntries entries={day.entries??[]} zone={zone} tone="dark"/>
         </div>}
         <nav className="flex items-center justify-between px-screen-x text-meta text-muted" aria-label={t("adjacentDays")}>

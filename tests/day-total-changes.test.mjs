@@ -42,7 +42,7 @@ test('the existing owner day query supplies current receipts without an extra da
  const reads=[];
  const db=createClient('https://fixture.invalid','fixture',{global:{fetch:async input=>{
   const url=new URL(input instanceof Request?input.url:String(input));reads.push(url);
-  return Response.json([{id:'meal',eaten_at:meal.eaten_at,current_post_items:[
+  return Response.json([{id:'meal',status:'ready',fail_reason:null,eaten_at:meal.eaten_at,current_post_items:[
    {name:'rice',portion_grams:50,item_nutrition:{calories:120,source_ref:'1',micronutrients:[]}},
    {name:'sauce',portion_grams:null,item_nutrition:null},
   ]}]);

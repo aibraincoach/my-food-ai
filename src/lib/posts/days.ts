@@ -9,10 +9,18 @@ import { CURRENT_ITEM_COLUMNS, CURRENT_NUTRITION_BASE_COLUMNS, mapCurrentItems, 
 import { readMedEntries, readMonthMedCounts } from "@/lib/meds/store";
 import type { MedEntry } from "@/lib/meds/meds";
 import { readMealGroupLinks } from "@/lib/meal-groups/reads";
+import { dayWaitCause, fdcWaitCause, type FdcWaitCause } from "./fdc-wait";
 
 export interface DayPost { id: string; caption: string; eatenAt: string; photoUrl: string | null; items: CurrentItem[]; totals: MealTotals; group?: { id: string; postIds: string[] } }
-// pending: meals of that day still being analysed or waiting for a reply; they are listed nowhere yet and are counted apart.
-export interface LoggedDay { date: string; posts: DayPost[]; totals: MealTotals; intake: IntakeTotals | null; pending: number; entries?: MedEntry[] }
+// A meal still being analysed or waiting for a reply, listed on the day page with its cause.
+export interface DayWaitingMeal { id: string; name: string; eatenAt: string; cause: FdcWaitCause | null }
+// pending: meals of that day still being analysed or waiting for a reply; waiting lists them and cause is the day's database cause.
+export interface LoggedDay { date: string; posts: DayPost[]; totals: MealTotals; intake: IntakeTotals | null; pending: number; waiting?: DayWaitingMeal[]; cause?: FdcWaitCause | null; entries?: MedEntry[] }
+function waitingMeal(row: {id: string; caption?: string | null; eaten_at: string; fail_reason?: string | null; current_post_items?: {name?: string | null}[] | null}): DayWaitingMeal {
+  const itemName = (row.current_post_items ?? []).map(item => item.name?.trim()).find(Boolean);
+  const caption = (row.caption ?? "").split(/\r?\n/).map(line => line.trim()).find(Boolean);
+  return { id: row.id, name: itemName || caption || "", eatenAt: row.eaten_at, cause: fdcWaitCause(row.fail_reason) };
+}
 export function validZone(zone?: string | null): string {
   try { if (zone) { zone = decodeURIComponent(zone); new Intl.DateTimeFormat("en", { timeZone: zone }); return zone; } } catch {}
   return "UTC";
@@ -50,7 +58,7 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
   const upper = localDateStart(shiftDay(through, 1), zone);
   for (let offset = 0; ; offset += 100) {
     const { data, error } = await supabase.from("posts")
-      .select(`id,caption,eaten_at,visibility,status,post_media(id,storage_path,position,photo_secret),current_post_items(${CURRENT_ITEM_COLUMNS},created_at,item_nutrition(${CURRENT_NUTRITION_BASE_COLUMNS}))`).is("deleted_at", null)
+      .select(`id,caption,eaten_at,visibility,status,fail_reason,post_media(id,storage_path,position,photo_secret),current_post_items(${CURRENT_ITEM_COLUMNS},created_at,item_nutrition(${CURRENT_NUTRITION_BASE_COLUMNS}))`).is("deleted_at", null)
       .eq("user_id", userId).in("status", LOGGED_STATUSES).gte("eaten_at", lower).lt("eaten_at", upper)
       .eq("post_media.kind", "photo").order("position", { referencedTable: "post_media", ascending: true })
       .limit(1, { referencedTable: "post_media" })
@@ -60,7 +68,13 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
     for (const row of data ?? []) {
       const date = dateInZone(row.eaten_at, zone);
       if (date < from || date > through) continue;
-      if (!countsAsPost(row.status)) { const day = groups.get(date); if (day) day.pending++; else groups.set(date, { date, posts: [], totals: sumNutrition([]), intake: emptyIntake(), pending: 1 }); continue; }
+      if (!countsAsPost(row.status)) {
+        const meal = waitingMeal(row);
+        const day = groups.get(date);
+        if (day) { day.pending++; (day.waiting ??= []).push(meal); }
+        else groups.set(date, { date, posts: [], totals: sumNutrition([]), intake: emptyIntake(), pending: 1, waiting: [meal], cause: meal.cause });
+        continue;
+      }
       // Use the shared current-item mapper, including unknown nutrition and
       // consumed-portion normalization; retain every item field and its order.
       const items = mapCurrentItems((row.current_post_items ?? []).map(({created_at: _created, ...item}) => {
@@ -76,7 +90,7 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
       
       const day = groups.get(date);
       if (day) { day.totals = day.posts.length ? sumNutrition([day.totals, post.totals]) : post.totals; day.posts.push(post); }
-      else groups.set(date, { date, posts: [post], totals: post.totals, intake: emptyIntake(), pending: 0 });
+      else groups.set(date, { date, posts: [post], totals: post.totals, intake: emptyIntake(), pending: 0, waiting: [], cause: null });
     }
     if ((data?.length ?? 0) < 100) break;
   }
@@ -159,6 +173,10 @@ export async function getDays(supabase: SupabaseClient, userId: string, zone: st
     }
     for (const day of groups.values()) day.entries ??= [];
   }
+  for (const day of groups.values()) {
+    day.waiting ??= [];
+    day.cause = dayWaitCause(day.waiting.map(meal => meal.cause));
+  }
   return [...groups.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -190,7 +208,7 @@ export async function getLoggedDates(supabase: SupabaseClient, userId: string, z
 }
 
 export interface DayPostReceipt { id: string; eatenAt: string; kcal: number; missing: string[]; known: number; trace?:string[];traceOnly?:true }
-export interface FeedDayTotal { day: string; kcal: number | null; ready: boolean; missing?:string[]; known?:number;trace?:string[];traceOnly?:true; posts?: DayPostReceipt[] }
+export interface FeedDayTotal { day: string; kcal: number | null; ready: boolean; pending?: number; cause?: FdcWaitCause | null; missing?:string[]; known?:number;trace?:string[];traceOnly?:true; posts?: DayPostReceipt[] }
 // A compact contribution receipt from the same owner/RLS read as the total.
 // It lets discovery recognize an older meal already included by SSR.
 export function dayPostReceipt(id: string, eatenAt: string, items: {name:string;calories:import('@/lib/nutrition/totals').Numeric;micronutrients?:unknown}[]): DayPostReceipt {
@@ -205,7 +223,7 @@ export function dayPostReceipt(id: string, eatenAt: string, items: {name:string;
 
 // One day circle's total from that day's ready meals, in eaten order. getDayTotals uses it
 // for every day it reads, and readToday (home-today.ts) for today, so the rule lives once.
-export function dayTotalFromMeals(day: string, meals: {id:string;eatenAt:string;items:{name:string;calories:import('@/lib/nutrition/totals').Numeric;micronutrients?:unknown}[]}[]):FeedDayTotal {
+export function dayTotalFromMeals(day: string, meals: {id:string;eatenAt:string;items:{name:string;calories:import('@/lib/nutrition/totals').Numeric;micronutrients?:unknown}[]}[], waiting: {cause?: FdcWaitCause | null}[] = []):FeedDayTotal {
  let kcal=0,known=0,measured=0;const omitted:string[]=[],traces:string[]=[];
  for(const meal of meals)for(const item of meal.items){
   const value=nutritionNumber(item.calories);
@@ -213,7 +231,7 @@ export function dayTotalFromMeals(day: string, meals: {id:string;eatenAt:string;
   else if(value===null)omitted.push(item.name);else{kcal+=value;known++;measured++;}
  }
  const missing=[...new Set(omitted)],trace=[...new Set(traces)];
- return {day,kcal:known===0&&missing.length?null:kcal,ready:meals.length>0,missing,known,posts:meals.map(meal=>dayPostReceipt(meal.id,meal.eatenAt,meal.items)),
+ return {day,kcal:known===0&&missing.length?null:kcal,ready:meals.length>0,pending:waiting.length,cause:dayWaitCause(waiting.map(entry=>entry.cause)),missing,known,posts:meals.map(meal=>dayPostReceipt(meal.id,meal.eatenAt,meal.items)),
   ...(trace.length?{trace,...(!measured?{traceOnly:true as const}:{})}:{})};
 }
 
@@ -222,7 +240,7 @@ export function dayTotalFromMeals(day: string, meals: {id:string;eatenAt:string;
 export async function getDayTotals(db: SupabaseClient, userId: string, zone: string, dates: string[]): Promise<FeedDayTotal[]> {
   const wanted = [...new Set(dates)].sort();
   if (!wanted.length) return [];
-  const groups = new Map(wanted.map(day => [day, { day, meals: [] as {id: string; eatenAt: string; items: {name: string; calories: number | null;micronutrients?:unknown}[]}[] }]));
+  const groups = new Map(wanted.map(day => [day, { day, meals: [] as {id: string; eatenAt: string; items: {name: string; calories: number | null;micronutrients?:unknown}[]}[], waiting: [] as {cause: FdcWaitCause | null}[] }]));
   // Group contiguous requested days only; widely separated card events must
   // not rescan every meal between the two days.
   const windows: {from: string; through: string}[] = [];
@@ -236,13 +254,14 @@ export async function getDayTotals(db: SupabaseClient, userId: string, zone: str
   const upper = localDateStart(shiftDay(window.through, 1), zone);
   for (let offset = 0; ; offset += 1000) {
     const { data, error } = await db.from('posts')
-      .select('id,eaten_at,current_post_items(name,portion_grams,item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref))').is("deleted_at", null)
-      .eq('user_id', userId).in('status', LOGGED_STATUSES.filter(countsAsPost))
+      .select('id,eaten_at,status,fail_reason,current_post_items(name,portion_grams,item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref))').is("deleted_at", null)
+      .eq('user_id', userId).in('status', LOGGED_STATUSES)
       .gte('eaten_at', lower).lt('eaten_at', upper).order('eaten_at').order('id').range(offset, offset + 999).abortSignal(abortSignals.timeout(8000));
     if (error) throw new Error('Day totals could not be loaded.');
     for (const row of data ?? []) {
       const group = groups.get(dateInZone(row.eaten_at, zone));
       if (!group || group.day < window.from || group.day > window.through) continue;
+      if (!countsAsPost(row.status)) { group.waiting.push({cause: fdcWaitCause(row.fail_reason)}); continue; }
       const contributions: {name:string;calories:number|null;micronutrients?:unknown}[]=[];
       for (const item of row.current_post_items ?? []) {
         const nutrients = Array.isArray(item.item_nutrition) ? item.item_nutrition : [item.item_nutrition];
@@ -255,10 +274,10 @@ export async function getDayTotals(db: SupabaseClient, userId: string, zone: str
     if ((data?.length ?? 0) < 1000) break;
   }
   }
-  return [...groups.values()].map(group => dayTotalFromMeals(group.day, group.meals));
+  return [...groups.values()].map(group => dayTotalFromMeals(group.day, group.meals, group.waiting));
 }
 
-export interface MonthDay { intake?: boolean; meds?: number; day: string; kcal: number | null; posts: number; pending: number; ready: boolean; missing?:string[]; known?:number;trace?:string[];traceOnly?:true }
+export interface MonthDay { intake?: boolean; meds?: number; day: string; kcal: number | null; posts: number; pending: number; cause?: FdcWaitCause | null; ready: boolean; missing?:string[]; known?:number;trace?:string[];traceOnly?:true }
 export interface MonthSummary { days: MonthDay[]; posted: number }
 export class MonthIntakeError extends CaptureFailureError {
   constructor(readonly month: string, readonly summary: MonthSummary) {
@@ -286,7 +305,7 @@ export async function getMonthSummary(supabase: SupabaseClient, userId: string, 
   const groups = new Map<string, MonthDay>();
   for (let offset = 0; ; offset += 100) {
     const { data, error } = await supabase.from("posts")
-      .select("id,eaten_at,status,current_post_items(id,name,portion_grams,item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref))").is("deleted_at", null)
+      .select("id,eaten_at,status,fail_reason,current_post_items(id,name,portion_grams,item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,fibre_g,sugar_g,sodium_mg,micronutrients,source_ref))").is("deleted_at", null)
       .eq("user_id", userId).in("status", LOGGED_STATUSES)
       .gte("eaten_at", `${shiftDay(from, -1)}T00:00:00Z`).lt("eaten_at", `${shiftDay(through, 2)}T00:00:00Z`)
       .order("eaten_at", { ascending: true }).order("id", { ascending: true }).range(offset, offset + 99);
@@ -294,8 +313,8 @@ export async function getMonthSummary(supabase: SupabaseClient, userId: string, 
     for (const row of data ?? []) {
       const date = dateInZone(row.eaten_at, zone);
       if (date < from || date > through) continue;
-      const day = groups.get(date) ?? { day: date, kcal: 0, posts: 0, pending: 0, ready: false, missing:[],known:0 };
-      if (countsAsPost(row.status)) day.posts++; else day.pending++;
+      const day = groups.get(date) ?? { day: date, kcal: 0, posts: 0, pending: 0, cause: null, ready: false, missing:[],known:0 };
+      if (countsAsPost(row.status)) day.posts++; else { day.pending++; day.cause = dayWaitCause([day.cause, fdcWaitCause(row.fail_reason)]); }
       if (countsAsPost(row.status)) {
         day.ready = true;
         for (const item of row.current_post_items ?? []) {
@@ -311,7 +330,7 @@ export async function getMonthSummary(supabase: SupabaseClient, userId: string, 
     if ((data?.length ?? 0) < 100) break;
   }
   let posted: number | null = null;
-  const summary = (): MonthSummary => ({ days: [...groups.values()].map(day => ({ ...day, missing:[...new Set(day.missing??[])], kcal: day.ready && !((day.known??0)===0&&day.missing?.length) ? day.kcal : null })).sort((a, b) => a.day.localeCompare(b.day)), posted: posted ?? groups.size });
+  const summary = (): MonthSummary => ({ days: [...groups.values()].map(day => ({ ...day, cause: day.cause ?? null, missing:[...new Set(day.missing??[])], kcal: day.ready && !((day.known??0)===0&&day.missing?.length) ? day.kcal : null })).sort((a, b) => a.day.localeCompare(b.day)), posted: posted ?? groups.size });
   const intakeDates = new Set<string>();
   for (let offset = 0; ; offset += 1000) {
     const { data, error } = await supabase.from("intake_logs").select("logged_at,post_id")
@@ -326,7 +345,7 @@ export async function getMonthSummary(supabase: SupabaseClient, userId: string, 
     }
     if ((data?.length ?? 0) < 1000) break;
   }
-  for (const date of intakeDates) groups.set(date, {day: date, kcal: null, posts: 0, pending: 0, ready: false, missing: [], known: 0, intake: true});
+  for (const date of intakeDates) groups.set(date, {day: date, kcal: null, posts: 0, pending: 0, cause: null, ready: false, missing: [], known: 0, intake: true});
   // Meds & vitamins marks and counts are separate from meal/drink days: a
   // day with only entries appears for its mark but does not change `posted`.
   posted = groups.size;
@@ -334,7 +353,7 @@ export async function getMonthSummary(supabase: SupabaseClient, userId: string, 
   for (const [date, count] of medCounts) {
     const day = groups.get(date);
     if (day) day.meds = count;
-    else groups.set(date, {day: date, kcal: null, posts: 0, pending: 0, ready: false, missing: [], known: 0, meds: count});
+    else groups.set(date, {day: date, kcal: null, posts: 0, pending: 0, cause: null, ready: false, missing: [], known: 0, meds: count});
   }
   return summary();
 }
