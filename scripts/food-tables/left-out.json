@@ -1,0 +1,114 @@
+[
+ {
+  "table": "usda-fndds",
+  "record": "2708959",
+  "name": "Sushi, NFS",
+  "reason": "The recipe uses glutinous rice, which sushi isn't made from.",
+  "figures": "94 kcal per 100 g here. Glutinous rice, cooked: 97 (USDA 169711). Short-grain rice, cooked: 130 (USDA 168882), 156 (Japan 01088). Salmon nigiri: 152 (UK 16-361)."
+ },
+ {
+  "table": "usda-fndds",
+  "record": "2708960",
+  "name": "Sushi roll, avocado",
+  "reason": "The recipe uses glutinous rice, which sushi isn't made from.",
+  "figures": "93 kcal per 100 g here. Glutinous rice, cooked: 97 (USDA 169711). Short-grain rice, cooked: 130 (USDA 168882), 156 (Japan 01088). Salmon nigiri: 152 (UK 16-361)."
+ },
+ {
+  "table": "usda-fndds",
+  "record": "2708961",
+  "name": "Sushi roll, California",
+  "reason": "The recipe uses glutinous rice, which sushi isn't made from.",
+  "figures": "94 kcal per 100 g here. Glutinous rice, cooked: 97 (USDA 169711). Short-grain rice, cooked: 130 (USDA 168882), 156 (Japan 01088). Salmon nigiri: 152 (UK 16-361)."
+ },
+ {
+  "table": "usda-fndds",
+  "record": "2708962",
+  "name": "Sushi roll, eel",
+  "reason": "The recipe uses glutinous rice, which sushi isn't made from.",
+  "figures": "116 kcal per 100 g here. Glutinous rice, cooked: 97 (USDA 169711). Short-grain rice, cooked: 130 (USDA 168882), 156 (Japan 01088). Salmon nigiri: 152 (UK 16-361)."
+ },
+ {
+  "table": "usda-fndds",
+  "record": "2708963",
+  "name": "Sushi roll, salmon",
+  "reason": "The recipe uses glutinous rice, which sushi isn't made from.",
+  "figures": "103 kcal per 100 g here. Glutinous rice, cooked: 97 (USDA 169711). Short-grain rice, cooked: 130 (USDA 168882), 156 (Japan 01088). Salmon nigiri: 152 (UK 16-361)."
+ },
+ {
+  "table": "usda-fndds",
+  "record": "2708964",
+  "name": "Sushi roll, shrimp",
+  "reason": "The recipe uses glutinous rice, which sushi isn't made from.",
+  "figures": "100 kcal per 100 g here. Glutinous rice, cooked: 97 (USDA 169711). Short-grain rice, cooked: 130 (USDA 168882), 156 (Japan 01088). Salmon nigiri: 152 (UK 16-361)."
+ },
+ {
+  "table": "usda-fndds",
+  "record": "2708965",
+  "name": "Sushi roll tuna",
+  "reason": "The recipe uses glutinous rice, which sushi isn't made from.",
+  "figures": "97 kcal per 100 g here. Glutinous rice, cooked: 97 (USDA 169711). Short-grain rice, cooked: 130 (USDA 168882), 156 (Japan 01088). Salmon nigiri: 152 (UK 16-361)."
+ },
+ {
+  "table": "usda-fndds",
+  "record": "2708966",
+  "name": "Sushi roll, vegetable",
+  "reason": "The recipe uses glutinous rice, which sushi isn't made from.",
+  "figures": "93 kcal per 100 g here. Glutinous rice, cooked: 97 (USDA 169711). Short-grain rice, cooked: 130 (USDA 168882), 156 (Japan 01088). Salmon nigiri: 152 (UK 16-361)."
+ },
+ {
+  "table": "usda-fndds",
+  "record": "2708967",
+  "name": "Sushi, topped with crab",
+  "reason": "The recipe uses glutinous rice, which sushi isn't made from.",
+  "figures": "95 kcal per 100 g here. Glutinous rice, cooked: 97 (USDA 169711). Short-grain rice, cooked: 130 (USDA 168882), 156 (Japan 01088). Salmon nigiri: 152 (UK 16-361)."
+ },
+ {
+  "table": "usda-fndds",
+  "record": "2708968",
+  "name": "Sushi, topped with eel",
+  "reason": "The recipe uses glutinous rice, which sushi isn't made from.",
+  "figures": "126 kcal per 100 g here. Glutinous rice, cooked: 97 (USDA 169711). Short-grain rice, cooked: 130 (USDA 168882), 156 (Japan 01088). Salmon nigiri: 152 (UK 16-361)."
+ },
+ {
+  "table": "usda-fndds",
+  "record": "2708969",
+  "name": "Sushi, topped with salmon",
+  "reason": "The recipe uses glutinous rice, which sushi isn't made from.",
+  "figures": "107 kcal per 100 g here. Glutinous rice, cooked: 97 (USDA 169711). Short-grain rice, cooked: 130 (USDA 168882), 156 (Japan 01088). Salmon nigiri: 152 (UK 16-361)."
+ },
+ {
+  "table": "usda-fndds",
+  "record": "2708970",
+  "name": "Sushi, topped with shrimp",
+  "reason": "The recipe uses glutinous rice, which sushi isn't made from.",
+  "figures": "103 kcal per 100 g here. Glutinous rice, cooked: 97 (USDA 169711). Short-grain rice, cooked: 130 (USDA 168882), 156 (Japan 01088). Salmon nigiri: 152 (UK 16-361)."
+ },
+ {
+  "table": "usda-fndds",
+  "record": "2708971",
+  "name": "Sushi, topped with tuna",
+  "reason": "The recipe uses glutinous rice, which sushi isn't made from.",
+  "figures": "100 kcal per 100 g here. Glutinous rice, cooked: 97 (USDA 169711). Short-grain rice, cooked: 130 (USDA 168882), 156 (Japan 01088). Salmon nigiri: 152 (UK 16-361)."
+ },
+ {
+  "table": "usda-fndds",
+  "record": "2708972",
+  "name": "Sushi, topped with egg",
+  "reason": "The recipe uses glutinous rice, which sushi isn't made from.",
+  "figures": "119 kcal per 100 g here. Glutinous rice, cooked: 97 (USDA 169711). Short-grain rice, cooked: 130 (USDA 168882), 156 (Japan 01088). Salmon nigiri: 152 (UK 16-361)."
+ },
+ {
+  "table": "usda-fndds",
+  "record": "2706331",
+  "name": "Octopus",
+  "reason": "The recipe is battered and fried octopus, but the name says plain octopus.",
+  "figures": "226 kcal and 13 g of fat per 100 g; the recipe is 25% batter and 10% oil. Boiled octopus: 91 kcal (Japan 10362)."
+ },
+ {
+  "table": "usda-sr",
+  "record": "174249",
+  "name": "Mollusks, octopus, common, cooked, moist heat",
+  "reason": "Calories, protein, fat and carbs are exactly twice the raw figures, so they were calculated, not measured.",
+  "figures": "164 kcal and 29.82 g of protein; raw is 82 and 14.91 (USDA 174218). Boiled octopus: 91 kcal (Japan 10362), 77 (Australia)."
+ }
+]
