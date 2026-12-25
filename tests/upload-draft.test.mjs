@@ -8,8 +8,13 @@ const file=new File(['photo'],'photo.jpg',{type:'image/jpeg'});
 const image={width:10,height:10,phash:'1',original:new Blob(['original']),feed:new Blob(['feed'])};
 const upload={position:0,originalPath:'owner/stage/0.jpg',feedPath:'owner/stage/0.feed.jpg',originalSignedUrl:'https://storage.invalid/original',feedSignedUrl:'https://storage.invalid/feed'};
 const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
-const draftTable=()=>{const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{venue:null},error:null})};return q;};
-const withDraftFrom=(db)=>({from(table){assert.equal(table,'post_upload_drafts');return draftTable();},...db});
+const draftTable=(draft={published:false,venue:null},reads=[])=>{const q={select:()=>q,eq:()=>q,maybeSingle:async()=>{const row=reads.length?reads.shift():draft;return row instanceof Error?{data:null,error:row}:{data:row,error:null};}};return q;};
+const withDraftFrom=(db,draft,reads)=>{const queue=reads?[...reads]:[];return {...db,from(table){assert.equal(table,'post_upload_drafts');return draftTable(draft,queue);}}};
+const venueFixture={id:'gers-spillstone',name:'Cafe',category:'cafe',lat:35,lng:139,source:'test',confidence:0.9};
+const attachDeps=(attachCalls,{mealLinked=false}={})=>({
+  attachDraftVenue:async(_db,_user,postId,venue)=>{attachCalls.push({postId,venueId:venue.id});return true;},
+  mealVenueLinkState:async()=>mealLinked?'linked':'absent',
+});
 
 test('photo intent without a selected file never reaches the server',async()=>{
  const draft=new PostUploadDraft(async()=>image,async()=>{throw Error('must not request')},async()=>false,()=>id);
@@ -67,6 +72,57 @@ test('publication service delegates only an owner-scoped atomic RPC and propagat
  const calls=[];const db=withDraftFrom({async rpc(name,args){calls.push([name,args]);return {data:id,error:null}}});
  assert.equal(await publishUpload(db,'owner',id,'en'),id);assert.deepEqual(calls,[['publish_authored_post',{p_kind:'upload_publish',p_args:{p_operation_id:id,p_user_id:'owner'},p_author_locale:'en'}]]);
  await assert.rejects(publishUpload(withDraftFrom({rpc:async()=>({data:null,error:{message:'missing'}})}),'owner',id,'en'),/could not be completed/);
+});
+test('an already-published draft tombstone does not re-attach its stored venue',async()=>{
+  const calls=[];const attachCalls=[];
+  const db=withDraftFrom({async rpc(name,args){calls.push([name,args]);return {data:id,error:null}}}, {published:true,venue:venueFixture});
+  assert.equal(await publishUpload(db,'owner',id,'en',async()=>[],attachDeps(attachCalls)),id);
+  assert.equal(calls.length,1);assert.equal(attachCalls.length,0);
+});
+test('publish fails when the draft row cannot be read before publish',async()=>{
+  const unpublished={published:false,venue:null,shots:[{position:0,width:10,height:10}],upload_generation:null};
+  const db=withDraftFrom({async rpc(){return {data:id,error:null}}},unpublished,[new Error('db down')]);
+  await assert.rejects(publishUpload(db,'owner',id,'en',async()=>[]),/could not be completed/);
+});
+test('publish is not reported as draft-kept when only the post-publish draft read fails',async()=>{
+  const unpublished={published:false,venue:venueFixture,shots:[{position:0,width:10,height:10}],upload_generation:null};
+  const attachCalls=[];
+  const db=withDraftFrom({async rpc(){return {data:id,error:null}}},unpublished,[unpublished,new Error('re-read down')]);
+  assert.equal(await publishUpload(db,'owner',id,'en',async()=>[],attachDeps(attachCalls)),id);
+  assert.deepEqual(attachCalls,[{postId:id,venueId:venueFixture.id}]);
+});
+test('first publish still attaches the draft venue when the tombstone keeps venue json',async()=>{
+  const before={published:false,venue:venueFixture,shots:[{position:0,width:10,height:10}],upload_generation:null};
+  const after={published:true,venue:venueFixture};
+  const attachCalls=[];
+  const db=withDraftFrom({async rpc(){return {data:id,error:null}}},before,[before,after]);
+  assert.equal(await publishUpload(db,'owner',id,'en',async()=>[],attachDeps(attachCalls)),id);
+  assert.deepEqual(attachCalls,[{postId:id,venueId:venueFixture.id}]);
+});
+test('publish still returns the post id when draft venue attach throws after publish',async()=>{
+  const before={published:false,venue:venueFixture,shots:[{position:0,width:10,height:10}],upload_generation:null};
+  const after={published:true,venue:null};
+  const db=withDraftFrom({async rpc(){return {data:id,error:null}}},before,[before,after]);
+  assert.equal(await publishUpload(db,'owner',id,'en',async()=>[],{
+    attachDraftVenue:async()=>{throw Error('R2 down');},
+    mealVenueLinkState:async()=>'absent',
+  }),id);
+});
+test('publish skips draft venue attach when meal venue link cannot be verified',async()=>{
+  const before={published:false,venue:venueFixture,shots:[{position:0,width:10,height:10}],upload_generation:null};
+  const after={published:true,venue:null};
+  const attachCalls=[];
+  const db=withDraftFrom({async rpc(){return {data:id,error:null}}},before,[before,after]);
+  assert.equal(await publishUpload(db,'owner',id,'en',async()=>[],{...attachDeps(attachCalls),mealVenueLinkState:async()=>'unknown'}),id);
+  assert.equal(attachCalls.length,0);
+});
+test('publish skips draft venue attach when the meal already has a venue link',async()=>{
+  const before={published:false,venue:venueFixture,shots:[{position:0,width:10,height:10}],upload_generation:null};
+  const after={published:true,venue:null};
+  const attachCalls=[];
+  const db=withDraftFrom({async rpc(){return {data:id,error:null}}},before,[before,after]);
+  assert.equal(await publishUpload(db,'owner',id,'en',async()=>[],{...attachDeps(attachCalls),mealVenueLinkState:async()=>'linked'}),id);
+  assert.equal(attachCalls.length,0);
 });
 test('an expired stage keeps the selected file but starts a fresh operation on explicit retry',async()=>{
  let reserves=0,uuids=0;const ids=[];

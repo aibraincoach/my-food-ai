@@ -135,6 +135,43 @@ test('Choose a place sheet: nearby list, Current not a move target, search state
   assert.ok(nodes(tree).some(node => node.type === 'button' && text(node) === 'Try another name'));
 });
 
+test('Choose a place sheet with no saved point shows no-nearby fallback without errors', async () => {
+  const sheet = mount('places/ChooseVenueSheet', {fetch: async () => { throw Error('nearby must not run without a point'); }});
+  const props = {open: true, point: null, onClose() {}, onPick: async () => {}};
+  let tree = sheet.render(props);
+  await sheet.flush();
+  tree = sheet.render(props);
+  const body = text(tree);
+  assert.match(body, /No places found nearby\. Search by name\./);
+  assert.doesNotMatch(body, /Search failed|Could not load/i);
+  assert.ok(nodes(tree).some(node => node.type === 'button' && text(node) === 'Where I am now'));
+
+  const input = nodes(tree).find(node => node.type === 'input');
+  input.props.onChange({target: {value: 'ramen'}});
+  tree = sheet.render(props);
+  await sheet.flush();
+  assert.match(text(tree), /No places match “ramen”\./);
+  assert.ok(nodes(tree).some(node => node.type === 'button' && text(node) === 'Where I am now'));
+});
+
+test('successful venue change keeps the pick when the re-read fails', async () => {
+  const fetcher = async (url, init) => {
+    if (init?.method === 'POST') return Response.json({ok: true});
+    if (String(url).includes('/api/posts/') && String(url).endsWith('/venue')) return new Response('', {status: 503});
+    return Response.json({venues: [nearby]});
+  };
+  const section = mount('places/MealVenueSection', {fetch: fetcher});
+  const props = {postId: 'p', initial: {place_id: null, name: null, category: null, address: null, distance_m: null, lat: 3.15, lng: 101.7, has_location: true}};
+  let tree = section.render(props);
+  const sheet = nodes(tree).find(node => node.type === 'ChooseVenueSheet');
+  await sheet.props.onPick(nearby, {lat: 3.15, lng: 101.7});
+  await turn(); await turn();
+  tree = section.render(props);
+  const body = text(tree);
+  assert.match(body, /Place: Other Cafe/);
+  assert.doesNotMatch(body, /Could not change/);
+});
+
 test('Choose a place sheet shows the no-nearby state and a failed change with Try again', async () => {
   const fetcher = async () => Response.json({venues: []});
   const sheet = mount('places/ChooseVenueSheet', {fetch: fetcher});

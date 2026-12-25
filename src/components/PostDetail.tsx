@@ -45,8 +45,10 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
   owner&&ready?Promise.resolve(supabase.rpc('meal_venue',{p_post:id})).catch(()=>null):Promise.resolve(null),
  ]);
  const hasLocation=Boolean(locationRow&&!locationRow.error&&locationRow.data);
- const mealVenueInitial=owner&&ready&&!mealVenueRow?.error&&mealVenueRow?.data
-  ? mealVenueFromRow((Array.isArray(mealVenueRow.data)?mealVenueRow.data[0]:mealVenueRow.data) as Record<string,unknown>)
+ const mealVenueRaw=owner&&ready&&!mealVenueRow?.error?mealVenueRow?.data:null;
+ const mealVenueRow0=Array.isArray(mealVenueRaw)?mealVenueRaw[0]:mealVenueRaw;
+ const mealVenueInitial=mealVenueRow0&&typeof mealVenueRow0==='object'
+  ? mealVenueFromRow(mealVenueRow0 as Record<string,unknown>)
   : null;
  const group=detail.group?{groupId:detail.group.groupId,postIds:detail.group.postIds}:undefined;
  const eatenAt=detail.group?.eatenAt??detail.post.eaten_at;
@@ -72,7 +74,7 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
   {!desktopModal&&header}
   {owner&&(detail.post.status!=='ready'||detail.post.visibility!=='everyone')&&<MealVisibilityControl key={`visibility:${id}`} postId={id} visibility={detail.post.visibility} shareRestricted={detail.post.status==='ready'}/>}
   {owner&&detail.post.status==='ready'&&<MealMapControl key={`map:${id}`} postId={id} showOnMap={Boolean((detail.post as {show_on_map?:boolean}).show_on_map)} hasLocation={hasLocation} visibility={detail.post.visibility} status={detail.post.status}/>}
-  {mealVenueInitial&&<MealVenueSection key={`venue:${id}`} postId={id} initial={mealVenueInitial}/>}
+  {mealVenueInitial&&<MealVenueSection key={`venue:${id}:${mealVenueInitial.place_id ?? ''}:${mealVenueInitial.lat ?? ''}:${mealVenueInitial.lng ?? ''}`} postId={id} initial={mealVenueInitial}/>}
   {card?.shared_by_link&&<SharedLinkNotice/>}
   <DetailSecondaryStatus/>
   <OutlineOverlay owner={owner} engagement={engagement} desktopModal={desktopModal} desktopHeader={header} desktopThread={owner?thread:undefined} slides={detail.slides} commentedPhotoIds={commentedPhotoIds} key={`overlay:${id}`} initialized={detail.post.analysis_initialized_at!=null} readOnly={true} postId={id} caption={caption} eatenAt={eatenAt} status={detail.post.status} photo={detail.photo} items={detail.items} cardData={detail.cardData} initialDrink={null} modelCommentId={card?.modelCommentId??null} fingerprint={card?.analysisFingerprint??null} saved={Boolean(row?.saved_meal_id)}>

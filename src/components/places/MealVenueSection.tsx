@@ -1,5 +1,5 @@
 'use client';
-import {useCallback, useState} from 'react';
+import {useCallback, useRef, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {useTranslations} from 'next-intl';
 import {formatVenueDistance, venueCategoryLabel} from '@/lib/venues/category';
@@ -15,17 +15,33 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
   const [point, setPoint] = useState<{lat: number; lng: number} | null>(
     initial.lat !== null && initial.lng !== null ? {lat: initial.lat, lng: initial.lng} : null,
   );
+  const reReadGeneration = useRef(0);
 
-  const refresh = useCallback(async () => {
-    try {
-      const response = await fetch(`/api/posts/${postId}/venue`, {cache: 'no-store'});
-      if (response.ok) {
-        const next = mealVenueFromRow(await response.json());
-        setView(next);
-        setPoint(next.lat !== null && next.lng !== null ? {lat: next.lat, lng: next.lng} : null);
-      }
-    } finally { router.refresh(); }
-  }, [postId, router]);
+  const applyVenuePick = useCallback((venue: VenueResult) => {
+    setView({
+      place_id: venue.id,
+      name: venue.name,
+      category: venue.category ?? null,
+      address: venue.address ?? null,
+      distance_m: venue.distance_m ?? null,
+      lat: venue.lat,
+      lng: venue.lng,
+      has_location: true,
+    });
+    setPoint({lat: venue.lat, lng: venue.lng});
+  }, []);
+
+  const reReadVenue = useCallback(async () => {
+    const generation = ++reReadGeneration.current;
+    const response = await fetch(`/api/posts/${postId}/venue`, {cache: 'no-store'});
+    if (!response.ok) return false;
+    if (generation !== reReadGeneration.current) return false;
+    const next = mealVenueFromRow(await response.json());
+    if (generation !== reReadGeneration.current) return false;
+    setView(next);
+    setPoint(next.lat !== null && next.lng !== null ? {lat: next.lat, lng: next.lng} : null);
+    return true;
+  }, [postId]);
 
   const hasVenue = Boolean(view.place_id && view.name?.trim());
   const category = venueCategoryLabel(view.category, key => (t as unknown as (k: string) => string)(key));
@@ -39,8 +55,10 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
       body: JSON.stringify({action: 'move', venue, ...(origin ? {from_lat: origin.lat, from_lng: origin.lng} : {})}),
     });
     if (!response.ok) throw Error('move failed');
-    await refresh();
     setChooseOpen(false);
+    applyVenuePick(venue);
+    try { await reReadVenue(); } catch { /* write succeeded */ }
+    router.refresh();
   };
 
   return (
@@ -70,8 +88,10 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
             body: JSON.stringify({action: 'unlink'}),
           });
           if (!response.ok) throw Error('unlink failed');
-          await refresh();
+          setView({place_id: null, name: null, category: null, address: null, distance_m: null, lat: point?.lat ?? null, lng: point?.lng ?? null, has_location: point !== null});
           setChooseOpen(false);
+          try { await reReadVenue(); } catch { /* write succeeded */ }
+          router.refresh();
         }}
       />
     </section>

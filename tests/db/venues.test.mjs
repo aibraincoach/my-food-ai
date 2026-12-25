@@ -19,7 +19,7 @@ test('venues link, owner-only move/unlink, grey pin, map pins and closed venues'
   set local lock_timeout='5s';set local statement_timeout='20s';
   do $test$ declare
     u1 uuid:=gen_random_uuid(); u2 uuid:=gen_random_uuid();
-    p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid();
+    p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); p3 uuid:=gen_random_uuid(); p4 uuid:=gen_random_uuid(); p5 uuid:=gen_random_uuid();
     lat double precision:=35.6595; lng double precision:=139.7005;
     area text; moved int; n int; m jsonb; row public.post_locations; mv record; vname text; vdist real; vcount int;
   begin
@@ -81,8 +81,22 @@ test('venues link, owner-only move/unlink, grey pin, map pins and closed venues'
    begin perform public.move_area_meals_to_venue(area,'missing-venue',p1); raise exception 'missing venue accepted'; exception when sqlstate 'P0002' then null; end;
    begin perform public.move_area_meals_to_venue(area,'gers-spillstone',p3); raise exception 'other account anchor accepted'; exception when sqlstate 'P0002' then null; end;
 
-   -- Owner map: venue pin carries the venue name and id; an unnamed cluster stays grey.
+   -- Owner map: meals without nutrition stay null kcal, not zero.
+   insert into public.posts(id,user_id,caption,eaten_at,status,visibility,show_on_map) values(p5,u1,'no nutrition','2026-12-22T12:00:00Z','ready','everyone',true);
+   insert into public.post_locations(post_id,lat,lng,accuracy_m) values(p5,lat+0.0006,lng+0.0004,10);
    m:=public.map_my_places();
+   if not exists(
+    select 1 from jsonb_array_elements(m->'places') place
+    cross join lateral jsonb_array_elements(place->'meals') meal
+    where meal->>'id'=p5::text
+   ) then raise exception 'no-nutrition meal missing from map: %',m; end if;
+   if exists(
+    select 1 from jsonb_array_elements(m->'places') place
+    cross join lateral jsonb_array_elements(place->'meals') meal
+    where meal->>'id'=p5::text and jsonb_typeof(meal->'kcal') is distinct from 'null'
+   ) then raise exception 'no-nutrition meal should have json null kcal, not absent or zero: %',m; end if;
+
+   -- Owner map: venue pin carries the venue name and id; an unnamed cluster stays grey.
    select count(*) into vcount from jsonb_array_elements(m->'places') place where place->>'venue_id'='gers-spillstone' and place->>'name'='Spillstone Coffee' and (place->>'count')::int=2;
    if vcount<>1 then raise exception 'venue pin missing on own map: %',m; end if;
    if not exists(select 1 from jsonb_array_elements(m->'places') place where place->>'venue_id' is null and place->>'name' is null and (place->>'count')::int=1) then raise exception 'grey pin missing on own map: %',m; end if;
