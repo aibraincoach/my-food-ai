@@ -5,7 +5,7 @@ const {traceContext}=await import('../src/lib/trace/context.ts');
 const {withModelBudget}=await import('../src/lib/limits/model-budget.ts');
 const photo=Uint8Array.of(1,2,3);
 async function ask(answer,run=()=>tryQuickPhotoCheck([photo,photo])){
- const original=globalThis.fetch,sent=[],rows=[];globalThis.fetch=async(input,init)=>{sent.push(JSON.parse(init.body));return answer();};
+ const original=globalThis.fetch,sent=[],rows=[];globalThis.fetch=async(input,init)=>{sent.push(JSON.parse(init.body));return answer(init.signal);};
  try{const result=await traceContext.run({postId:null,traceRows:rows},run);return{result,sent,rows};}finally{globalThis.fetch=original;}
 }
 const says=word=>()=>Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({photo_safety:word})}]}],usage:{input_tokens:900,output_tokens:8}});
@@ -31,4 +31,18 @@ test('no photo, or a guest whose calls are counted: nothing is sent',async()=>{
 test('nothing but the record knows about the check',()=>{
  const code=readFileSync('src/lib/moderation/quick-photo-check.ts','utf8');
  assert.doesNotMatch(code,/record_photo_screen|recordScreenedPhotoInputs|createAdminClient/);
+});
+const hangs=signal=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+test('a silent service holds the meal for 5 seconds at most, and is asked once',{timeout:12000},async()=>{
+ const from=Date.now(),{sent,rows}=await ask(hangs);
+ assert.ok(Date.now()-from<6500,'stops at its limit');assert.equal(sent.length,1);assert.equal(rows.length,1);assert.ok(rows[0].error);
+});
+test('when the food answer fails, the check stops with it',async()=>{
+ const stop=new AbortController(),from=Date.now();setTimeout(()=>stop.abort(),50);
+ const {rows}=await ask(hangs,()=>tryQuickPhotoCheck([photo],stop.signal));
+ assert.ok(Date.now()-from<1500);assert.equal(rows[0].kind,'photo_check');
+});
+test('the owner\'s counts of failed calls leave the trial out',()=>{
+ const code=readFileSync('src/lib/admin/stats.ts','utf8');
+ assert.equal(code.split('.neq("kind", "photo_check").not("error", "is", null)').length-1,2);assert.equal(code.match(/from\("model_calls"\)[^\n]*not\("error"/g).length,2);
 });

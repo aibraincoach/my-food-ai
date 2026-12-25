@@ -5,10 +5,10 @@ import {PHOTO_SAFETY_VALUES,PHOTO_SCREEN_PROMPT} from './photo-safety';
 const QUICK_CHECK_MS=5_000;
 /** #2019, on trial: the safety question alone, asked beside the food answer. Its answer is only recorded, as a
  * 'photo_check' model call. It decides nothing, opens no photo and fails no meal; the food answer still does the screening. */
-export async function tryQuickPhotoCheck(photos:readonly Uint8Array[]):Promise<void>{
+export async function tryQuickPhotoCheck(photos:readonly Uint8Array[],stop?:AbortSignal):Promise<void>{
  // A first-meal guest has few model calls, and all of them are for the meal.
  if(!photos.length||hasModelBudget())return;
- const budget=abortSignals.scope([],QUICK_CHECK_MS);
+ const budget=abortSignals.scope(stop?[stop]:[],QUICK_CHECK_MS);
  try{
   await createResponse({model:'muse-spark-1.3',reasoning:{effort:'minimal'},instructions:PHOTO_SCREEN_PROMPT,
    input:[{type:'message',role:'user',content:photos.map(photo=>({type:'input_image',image_url:`data:image/jpeg;base64,${Buffer.from(photo).toString('base64')}`}))}],
