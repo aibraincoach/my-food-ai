@@ -34,11 +34,11 @@ def load_notice_country_codes():
     normalised = [str(code).strip().upper() for code in codes]
     if any(not re.fullmatch(r'[A-Z]{2}', code) for code in normalised):
         sys.exit('venue-data-countries.json must contain two-letter country codes')
-    return sorted(normalised)
+    return sorted(set(normalised))
 
 
 def format_filtered_notice(codes):
-    names = [EN_COUNTRY_NAMES.get(code, code) for code in sorted(codes)]
+    names = [EN_COUNTRY_NAMES.get(code, code) for code in sorted(set(codes))]
     if not names:
         country_text = 'the selected region'
     elif len(names) == 1:
@@ -130,7 +130,7 @@ def main():
     if any(not re.fullmatch(r'[A-Z]{2}', c) for c in countries): sys.exit('countries must be two-letter codes')
     if not countries and not bbox and not points:
         sys.exit('countries, bbox or points file required')
-    filtered_notice = format_filtered_notice(countries)
+    countries = sorted(set(countries))
 
     try:
         import duckdb
@@ -203,6 +203,12 @@ def main():
         consume(base_where + [f'bbox.xmax >= {bbox[1]} and bbox.xmin <= {bbox[3]} and bbox.ymax >= {bbox[0]} and bbox.ymin <= {bbox[2]}'])
     else:
         consume(base_where + ['addresses[1].country in (' + ','.join("'" + c + "'" for c in countries) + ')'])
+
+    if bbox or points:
+        notice_countries = sorted(seen_countries)
+    else:
+        notice_countries = countries
+    filtered_notice = format_filtered_notice(notice_countries)
 
     release_dir = os.path.join(args.out, PREFIX, args.release)
     written_tiles = 0
