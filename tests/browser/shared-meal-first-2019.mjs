@@ -95,6 +95,11 @@ try{
    return{high:box(card).height,word:word.textContent,cut:line.scrollWidth>line.clientWidth,free:text.left-box(line).right,right:Math.abs(text.right-row.right)<1,whole:word.scrollWidth<=word.clientWidth&&text.height<24,look:[style.fontSize,style.fontWeight,style.color].join(' ')};}));
   for(const n of [0,1]){const {word,free,right,whole,look,cut}=parts[n];assert.deepEqual([word,right,whole,cut,look],[T[locale].updating,true,true,n===1,'12px 400 rgb(110, 106, 99)'],locale+width);assert.ok(free>=8,'8 px free, not '+free);}
   assert.equal(parts[2].word,null);assert.ok(Math.abs(parts[0].high-parts[2].high)<.5,'as tall as a finished one');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  if(width===1024&&locale==='ja'){// The empty people panel breaks between phrases only.
+   const panel=page.getByRole('status').filter({hasText:'全員'});await panel.waitFor();
+   const lines=await panel.locator('h2,p').evaluateAll(all=>all.map(node=>{const text=node.firstChild,range=document.createRange(),lines=[];let top=null;for(let n=0;n<text.length;n++){if(text.data[n]==='\u200b')continue;range.setStart(text,n);range.setEnd(text,n+1);const y=Math.round(range.getBoundingClientRect().top);if(y!==top){lines.push('');top=y;}lines[lines.length-1]+=text.data[n];}return{lines,phrases:text.data.split('\u200b')};}));
+   assert.equal(lines.length,2);
+   for(const {lines:drawn,phrases} of lines){const ends=phrases.map((_,n)=>phrases.slice(0,n+1).join(''));let read='';for(const line of drawn){read+=line;assert.ok(ends.includes(read),'a line ends inside a phrase: '+drawn.join(' / '));}}}
   assert.deepEqual(errors,[]);await shot(page,`discover-${width}-${locale}`);await page.close();
  }
  {// The meal page: photo, poster, reactions, numbers, replies, foods last.

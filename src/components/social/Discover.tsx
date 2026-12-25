@@ -135,8 +135,8 @@ function DiscoverSection<T>({state,tab,children}:{state:PageState<T>&{retry:()=>
       </div>)}
     </div>}
     {empty&&<div role="status" className="mx-auto max-w-[320px] px-5 pt-10 text-center">
-      <h2 className="text-[17px] font-semibold">{t(tab==='meals'?'emptyMeals':'emptyPeople')}</h2>
-      <p className="mt-2 text-[14px] leading-relaxed text-muted">{t('emptyBody')}</p>
+      <h2 className="phrases text-[17px] font-semibold">{t(tab==='meals'?'emptyMeals':'emptyPeople')}</h2>
+      <p className="phrases mt-2 text-[14px] leading-relaxed text-muted">{t('emptyBody')}</p>
     </div>}
     {children}
     {state.failed&&<div className="mx-auto flex max-w-[320px] flex-col items-center gap-4 px-5 py-10 text-center">
