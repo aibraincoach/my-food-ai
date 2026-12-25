@@ -164,6 +164,7 @@ function commentComposerStaticDeps(messages) {
     if (name === '@/i18n/api-error-text') return {useApiFailureText: () => () => 'api error'};
     if (name === 'next/navigation') return {useSearchParams: () => null};
     if (name === '@/components/PostHandle') return {usePostHandle: () => 'Owner'};
+    if (name === '@/lib/ui/focus-comment') return {focusCommentField: () => {}};
     if (name === '@/components/VoiceRecorder') return {default: () => null};
     throw Error(name);
   };
@@ -201,6 +202,7 @@ async function postCommentViaComposer(props, commentText, {posts = [], posted = 
       if (name === 'next/navigation') return {useSearchParams: () => null};
       if (name === '@/components/PostHandle') return {usePostHandle: () => 'Owner'};
       if (name === '@/components/VoiceRecorder') return {default: () => null};
+      if (name === '@/lib/ui/focus-comment') return {focusCommentField: () => {}};
       throw Error(name);
     },
   });

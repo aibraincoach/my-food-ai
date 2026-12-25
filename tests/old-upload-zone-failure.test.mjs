@@ -12,7 +12,7 @@ test('an operation retained before C1 shows the real 400 refusal, retains its ph
  const manager=new UploadManager(store,()=>new PostUploadDraft(async()=>image,request,async()=>false,()=>id),async()=>{throw Error('must not automatically retry the 400')},request,()=>'owner',undefined,undefined,acknowledgedAudienceNotice);
  await manager.initialize('owner');manager.retry(id);for(let i=0;i<100&&!manager.list()[0]?.failure;i++)await pause();
  const upload=manager.list()[0];assert.equal(upload.state,'failed');assert.equal(upload.failure.code,'captureZoneRequired');assert.equal(requests,1);assert.equal(await rows.get(id).files[0].text(),'retained photo');
- const children=node=>!node||typeof node!=='object'?[]:Array.isArray(node)?node.flatMap(children):[node,...children(node.props?.children)];
+ const children=node=>!node||typeof node!=='object'?[]:Array.isArray(node)?node.flatMap(children):[node,...children(typeof node.type==='function'?node.type(node.props):node.props?.children)];
  for(const locale of ['en','ja']){
   const messages=JSON.parse(fs.readFileSync('messages/'+locale+'.json')),t=ns=>createTranslator({locale,messages,namespace:ns}),translators={api:t('api'),capture:t('capture')};const tf=(key,values)=>renderFailureMessage(key,values,translators),exports={};
   vm.runInNewContext(code,{exports,require:name=>name==='@/lib/cancellation'?cancellationModule:name==='react/jsx-runtime'?{jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})}:name==='next-intl'?{useTranslations:t}:name==='@/i18n/failure-messages'?{useFailureMessages:()=>tf}:name==='@/lib/posts/capture-failure'?{captureFailureText}:name==='react'?{useState:()=>[false,()=>{}]}:{default:()=>null,uploadManager:{}}});

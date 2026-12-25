@@ -20,7 +20,7 @@ import {toNumber,hasNutrientTrace} from '@/lib/nutrition/totals';
 import PhotoRemoval from '@/components/PhotoRemoval';
 import PhotoRail from '@/components/PhotoRail';
 export type Slide={id?:string;url:string;kind?:'photo'|'card';not_eaten?:boolean;width?:number;height?:number};
-export default function Carousel({slides,caption,postId,href,modelCommentId,fingerprint,nutrition,items=[],onIndexChange:onSlideChange,canAddNotEaten=false,priority=false,readOnly=false}:{readOnly?:boolean;priority?:boolean;items?:FeedItem[];slides:Slide[];caption:string;postId:string;href?:string;modelCommentId:string|null;fingerprint:string|null;nutrition:ReactNode;onIndexChange?:(index:number)=>void;canAddNotEaten?:boolean}) {
+export default function Carousel({slides,caption,postId,href,modelCommentId,fingerprint,nutrition,items=[],onIndexChange:onSlideChange,canAddNotEaten=false,priority=false,readOnly=false,adding}:{adding?:ReactNode;readOnly?:boolean;priority?:boolean;items?:FeedItem[];slides:Slide[];caption:string;postId:string;href?:string;modelCommentId:string|null;fingerprint:string|null;nutrition:ReactNode;onIndexChange?:(index:number)=>void;canAddNotEaten?:boolean}) {
  const t=useTranslations('post'),tm=useTranslations('postMenu'),tn=useTranslations('nutrition'),locale=useLocale() as Locale;
  const menus=useRef<HTMLDivElement>(null);useRemovalMenus(menus);
  const [index,setIndex]=useState(0);const [removed,setRemoved]=useState<string[]>([]),[removing,setRemoving]=useState(false),[error,setError]=useState('');const router=useRouter();
@@ -75,9 +75,10 @@ export default function Carousel({slides,caption,postId,href,modelCommentId,fing
  },[postId,router,t]);
  const shown=slides.filter(slide=>!slide.id||!removed.includes(slide.id));
  useEffect(()=>{const receive=(event:Event)=>{const detail=(event as CustomEvent<{id:string;mediaId:string}>).detail;if(detail.id===postId)setRemoved(old=>[...old,detail.mediaId]);};window.addEventListener('media-removed',receive);return()=>window.removeEventListener('media-removed',receive);},[postId]);
- const totalSlides=shown.length+(canAddNotEaten&&!readOnly?1:0);
+ const photoSlides=shown.length+(adding?1:0);
+ const totalSlides=photoSlides+(canAddNotEaten&&!readOnly?1:0);
  const railIndex=Math.min(index,Math.max(0,totalSlides-1));
- const changeIndex=(next:number)=>{setIndex(next);onSlideChange?.(Math.max(0,Math.min(next,shown.length-1)));};
+ const changeIndex=(next:number)=>{setIndex(next);onSlideChange?.(Math.max(0,Math.min(next,photoSlides-1)));};
  return <div ref={menus} className="group relative">
   <PhotoRail count={totalSlides} index={railIndex} onIndexChange={changeIndex} label={t('mealPhotos')}>
    {shown.map((slide,i)=><div key={slide.id??`${postId}-${slide.kind??"photo"}-${i}`} className="relative aspect-square w-full shrink-0 snap-center">
@@ -87,11 +88,12 @@ export default function Carousel({slides,caption,postId,href,modelCommentId,fing
     {!readOnly&&slide.not_eaten&&!unmarked.includes(slide.id??'')&&slide.id&&<details data-removal-menu className="absolute right-3 top-3 z-20"><summary aria-label={t('leftoversPhotoMenu')} className="flex size-7 cursor-pointer list-none items-center justify-center rounded-circle bg-overlay text-surface">···</summary><div className="absolute right-0 w-[230px] rounded-card border border-hairline bg-surface p-[6px] text-[15px] text-text" style={{boxShadow:'var(--color-shadow-pill)'}}><PhotoRemoval postId={postId} mediaId={slide.id} notEaten={true} foodCount={shown.filter(photo=>photo.kind!=='card'&&!photo.not_eaten).length} disabled={removing||unmarking} onBusyChange={setRemoving} className="h-tap w-full border-b border-hairline px-[10px] text-left" onRemoved={id=>setRemoved(old=>[...old,id])}/><button type="button" disabled={removing||unmarking} onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');unmark(slide.id!);}} className="h-tap w-full border-b border-hairline px-[10px] text-left">{t('unmarkLeftovers')}</button><button type="button" disabled={removing||unmarking} onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');replace(slide.id!);}} className="h-tap w-full border-b border-hairline px-[10px] text-left">{t('replacePhoto')}</button><p className="px-[10px] py-2 text-meta text-muted">{t('removePhotoExplanation',{whole})}</p><button type="button" onClick={event=>{event.currentTarget.closest('details')?.removeAttribute('open');}} className="h-tap w-full px-[10px] text-left">{tm('cancel')}</button></div></details>}
     {slide.not_eaten&&!unmarked.includes(slide.id??'')&&<span className="absolute bottom-3 left-3 rounded-field bg-text px-3 py-[6px] text-slide-label text-surface">{t('leftovers')}</span>}
    </div>)}
+   {adding}
    {!readOnly&&canAddNotEaten&&<button type="button" onClick={()=>window.dispatchEvent(new CustomEvent('open-entry',{detail:{entry:'camera',forPost:postId,notEaten:true}}))} className="flex aspect-square w-full shrink-0 snap-center flex-col items-center justify-center gap-3 bg-surface text-text" aria-label={t('addLeftoversPhoto')}><span className="flex size-16 items-center justify-center rounded-card border-[1.5px] border-dashed border-ring text-[28px]">+</span><span className="text-body">{t('addAPhoto')}</span><span className="text-detail text-muted">{t('leftovers')}</span></button>}
   </PhotoRail>
   {unmarkToast>0&&<UndoToast key={`unmark-${unmarkToast}`} text={t('leftoversUnmarked')} ms={6000} onUndo={undoUnmark}/>}
   {error&&<p role="alert" className="px-inset text-meta text-muted">{error}</p>}
-  {shown.length>1&&railIndex<shown.length&&<span className="absolute left-3 top-3 w-fit rounded-tile bg-overlay px-2 text-meta text-surface" aria-live="polite">{t('slideCount',{current:formatNumber(locale,Math.min(railIndex+1,shown.length),{useGrouping:false}),total:formatNumber(locale,shown.length,{useGrouping:false})})}</span>}
+  {photoSlides>1&&railIndex<photoSlides&&<span className="absolute left-3 top-3 w-fit rounded-tile bg-overlay px-2 text-meta text-surface" aria-live="polite">{t('slideCount',{current:formatNumber(locale,railIndex+1,{useGrouping:false}),total:formatNumber(locale,photoSlides,{useGrouping:false})})}</span>}
  </div>;
 }
 

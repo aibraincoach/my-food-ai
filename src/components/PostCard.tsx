@@ -17,7 +17,7 @@ import MealWaiting from "@/components/MealWaiting";
 import Link from "@/components/DeferredPrefetchLink";
 import {uploadManager,type UploadState} from "@/lib/posts/upload-manager";
 import {pendingUploadLine} from "@/lib/posts/pending-upload-line";
-import {UploadMedia,UploadMenu} from "./UploadingPost";
+import {AddedPhotoSlide,UploadMedia,UploadMenu} from "./UploadingPost";
 import {useDeviceTimeZone, useLocalDate, useLocalTime} from "@/components/LocalTime";
 import {formatLocalTime} from "@/lib/time/local";
 import { useEffect, useState, type ReactNode } from "react";
@@ -104,29 +104,37 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
   const hasDrink=isSheetDrink(record,drink);
   const media=cardMedia(post,drink,upload);
   const tile=words&&(shared||post.status!=='ready'&&media==='none'&&!hasDrink);
-  const slideCount=groupedCard?(post.status==='ready'&&counted?2:1):post.slides?.length??1;
+  // The added photo stays in view until the meal's own list has had it once. Removing it later must not bring it back.
+  const addedId=upload?.addedMediaId??null;
+  const [arrived,setArrived]=useState<string|null>(null);
+  if(addedId&&arrived!==addedId&&post.slides?.some(entry=>entry.id===addedId))setArrived(addedId);
+  const adding=upload?.attachment&&upload.previewUrl&&media==='photo'&&(!upload.postId||(addedId!==null&&arrived!==addedId))?<AddedPhotoSlide key={upload.operationId} upload={upload}/>:null;
+  const slideCount=(groupedCard?(post.status==='ready'&&counted?2:1):post.slides?.length??1)+(adding?1:0);
+  const shownSlide=Math.min(slide,Math.max(0,slideCount-1));
+  // A photo on its way to an existing meal leaves that meal's own menu, buttons, words and time as they are.
+  const unposted=upload&&!upload.postId&&!upload.attachment?upload:undefined;
   const displayRecord = drink ? { ...record, dayHydration: { totalMl: drink.totalMl, drinksMl: drink.drinksMl, foodMl: drink.foodMl, caffeineMg: drink.dayCaffeineMg ?? drink.caffeineMg, ...(drink.dayCaffeineUnknown?{caffeineUnknown:true as const}:{}) } } : record;
   const owner=post.follow_state==='self';
   // A group's photos lie side by side; otherwise the message belongs to the photo in view.
-  const photos=post.slides.filter(entry=>entry.kind!=='card'),inView=photos[slide]?.id;
+  const photos=post.slides.filter(entry=>entry.kind!=='card'),inView=photos[shownSlide]?.id;
   const refused=shared?[]:photos.flatMap((entry,index)=>entry.id&&post.refusedPhotos?.includes(entry.id)&&(groupedCard||entry.id===inView)?[{id:entry.id,number:photos.length>1?index+1:undefined}]:[]);
-  const showEngagement=(!upload||Boolean(upload.postId))&&((!shared&&owner)||showReactions)
+  const showEngagement=!unposted&&((!shared&&owner)||showReactions)
     && post.like_count!==undefined&&post.comment_count!==undefined;
   const renderMedia=()=>{
     if(media==='upload'&&upload)return <UploadMedia upload={upload} post={post as FeedPost} onIndexChange={setSlide} nutrition={<CaptionCard post={post} drink={drink}/>}/>;
     if(media==='drink')return <Link href={href} aria-label={t('openDrinkDetails')} className="block"><CaptionCard post={post} drink={drink} /></Link>;
     if(media==='photo'&&groupedCard){
       const ready=post.status==='ready'&&counted;
-      const groupedSlides=ready?2:1;
       const nutrition=ready?<CaptionCard post={post} drink={drink}/>:null;
-      return <PhotoRail count={groupedSlides} index={slide} onIndexChange={setSlide} label={t('mealPhotos')}>
+      return <PhotoRail count={slideCount} index={shownSlide} onIndexChange={setSlide} label={t('mealPhotos')}>
         <div className="aspect-square w-full shrink-0 snap-center"><GroupedFeedMedia readOnly={shared} slides={post.slides} caption={post.caption} postId={post.id} href={href} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} priority={priority}/></div>
         {ready?<div className="aspect-square w-full shrink-0 snap-center">{nutrition}</div>:null}
+        {adding}
       </PhotoRail>;
     }
-    if(media==='photo')return <Carousel readOnly={shared} items={post.items} priority={priority} canAddNotEaten={!shared&&post.status==='ready'&&post.slides.some(s=>s.kind==='photo')} slides={post.slides} caption={post.caption} postId={post.id} href={href} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} onIndexChange={setSlide} nutrition={!counted?null:post.status === "ready" ? <CaptionCard post={post} drink={drink} /> : post.status!=='failed'&&post.previousItems?.length ? <div className="opacity-50"><CaptionCard post={{...post,items:post.previousItems}} drink={drink}/></div> : <div className="flex aspect-square items-center justify-center bg-card text-detail text-muted">{t('processing')}</div>} />;
+    if(media==='photo')return <Carousel adding={adding} readOnly={shared} items={post.items} priority={priority} canAddNotEaten={!shared&&post.status==='ready'&&post.slides.some(s=>s.kind==='photo')} slides={post.slides} caption={post.caption} postId={post.id} href={href} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} onIndexChange={setSlide} nutrition={!counted?null:post.status === "ready" ? <CaptionCard post={post} drink={drink} /> : post.status!=='failed'&&post.previousItems?.length ? <div className="opacity-50"><CaptionCard post={{...post,items:post.previousItems}} drink={drink}/></div> : <div className="flex aspect-square items-center justify-center bg-card text-detail text-muted">{t('processing')}</div>} />;
     if(shared&&post.pendingPhotos?.length)return <Link href={href} className="block"><PendingPhoto/></Link>;
-    if(tile)return <PhotoRail count={shared&&post.items.length?2:1} index={slide} onIndexChange={setSlide} label={t('openMealDetails')}>
+    if(tile)return <PhotoRail count={shared&&post.items.length?2:1} index={shownSlide} onIndexChange={setSlide} label={t('openMealDetails')}>
       <Link href={href} aria-label={t('openMealDetails')} className="block w-full shrink-0 snap-center"><CaptionTile caption={post.caption}/></Link>
       {shared&&post.items.length?<div className="w-full shrink-0 snap-center"><CaptionCard post={post} drink={drink}/></div>:null}
     </PhotoRail>;
@@ -139,7 +147,7 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
       {shared&&headerAction}
       {!shared&&post.shared_by_link&&<span className="text-label text-muted">{tshare('sharedByLink')}</span>}
       {!shared&&post.visibility&&<span aria-label={ts(`levels.${post.visibility}`)} title={ts(`levels.${post.visibility}`)} className="flex h-6 min-w-8 items-center justify-center rounded-circle bg-card px-2"><AudienceIcon level={post.visibility} size={12}/></span>}
-      {!shared&&(upload&&!upload.postId?(upload.state==='failed'&&!upload.kind?<UploadMenu upload={upload}/>:<span aria-hidden="true" className="flex size-tap items-center justify-center text-xl">···</span>):<PostMenu visibility={post.status==='ready'?post.visibility:undefined} postId={post.id} groupId={post.group?.id} caption={post.caption} eatenAt={post.eaten_at} gtin={record.gtin} rows={[
+      {!shared&&(unposted?(unposted.state==='failed'&&!unposted.kind?<UploadMenu upload={unposted}/>:<span aria-hidden="true" className="flex size-tap items-center justify-center text-xl">···</span>):<PostMenu visibility={post.status==='ready'?post.visibility:undefined} postId={post.id} groupId={post.group?.id} caption={post.caption} eatenAt={post.eaten_at} gtin={record.gtin} rows={[
         ...(post.status==='ready'&&!hasDrink?[{label:t('addPhoto'),onSelect:()=>window.dispatchEvent(new CustomEvent('open-entry',{detail:{entry:'camera',forPost:post.id,notEaten:false}}))}]:[]),
         {label:t('eatAgain'),onSelect:()=>window.dispatchEvent(new CustomEvent('log-again',{detail:{postId:post.id,post,savedMealId:record.saved_meal_id??null}}))},
         {label:record.saved_meal_id?t('unsave'):t('saveMeal'),disabled:!record.saved_meal_id&&post.status!=='ready',onSelect:()=>window.dispatchEvent(new CustomEvent('save-meal',{detail:{postId:post.id,post,savedMealId:record.saved_meal_id??null}}))},
@@ -151,18 +159,19 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
     {showEngagement ? <MealReactions postId={post.id} owner={owner} signedIn
       likes={post.like_count} comments={post.comment_count} liked={post.liked_by_me}
       commentsHref={href+'#meal-comments'} media={renderMedia()}/> : renderMedia()}</>}
-    {!shared&&!(upload&&!upload.postId&&upload.state==='failed')&&<div inert={Boolean(upload&&!upload.postId)} className={upload&&!upload.postId?"pointer-events-none opacity-50":undefined}><PostActions post={post as FeedPost} postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} drink={hasDrink} saved={Boolean(record.saved_meal_id)} slides={hasDrink?1:slideCount} index={slide}/></div>}
-    <div className={`flex flex-col gap-1 px-inset ${page?'pb-3 ':''}${upload&&!upload.postId&&upload.state==='failed'?'pt-3':'pt-[10px]'}`}>
+    {!shared&&unposted?.state!=='failed'&&<div inert={Boolean(unposted)} className={unposted?"pointer-events-none opacity-50":undefined}><PostActions post={post as FeedPost} postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} drink={hasDrink} saved={Boolean(record.saved_meal_id)} slides={hasDrink?1:slideCount} index={shownSlide}/></div>}
+    <div className={`flex flex-col gap-1 px-inset ${page?'pb-3 ':''}${unposted?.state==='failed'?'pt-3':'pt-[10px]'}`}>
       {refused.map(entry=><RefusedPhoto key={entry.id} number={entry.number} postId={post.id} ready={post.status==='ready'}/>)}
-      {!tile&&<PostCaption postId={post.id} handle={handle} caption={upload&&!upload.postId?upload.caption:post.caption}/>}
+      {!tile&&<PostCaption postId={post.id} handle={handle} caption={unposted?unposted.caption:post.caption}/>}
       {post.status==='ready'&&(post.itemDrinks?.length??0)>=2&&<div className="my-2 flex flex-col divide-y divide-line rounded-[14px] bg-card px-4 py-1" aria-label={t('drinks')}>{post.itemDrinks!.map((row,index)=>{const item=post.items.find(item=>item.id===row.post_item_id);const label=displayAppName(item?itemAppName(item):null,row.label,tn);return <Link key={row.post_item_id??index} href={href} className="flex min-h-tap items-center justify-between gap-3 text-[15px]"><span>{row.caffeineUnknown?t('itemCaffeineUnavailable',{name:label}):label}{row.ml===null?null:<> · {formatNumber(locale,Math.round(row.ml))} ml</>}</span><span className="shrink-0 tabular-nums text-muted">{row.caffeineUnknown?null:row.caffeineMg>0?`${formatNumber(locale,Math.round(row.caffeineMg))} mg`:'—'}</span></Link>;})}</div>}
-      {upload&&!upload.postId?<p className="text-detail text-muted">{captureFailureText(pendingUploadLine(upload),tf)}</p>:shared?<SharedNumbersBox numbers={numbers} tall={Boolean(page)}>{settled}</SharedNumbersBox>:settled}
+      {upload&&!upload.postId&&<p className="text-detail text-muted">{captureFailureText(pendingUploadLine(upload),tf)}</p>}
+      {unposted?null:shared?<SharedNumbersBox numbers={numbers} tall={Boolean(page)}>{settled}</SharedNumbersBox>:settled}
       {post.status==='ready'&&!hasDrink&&!shared?<EstimateFeedbackRow postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} className="mt-1 border-t border-hairline pt-1"/>:null}
       {(upload?.kind||upload?.text)&&!upload.postId&&upload.state==='failed'&&!upload.photoLost&&!upload.previewUrl&&<><p role="alert" className="text-detail text-muted">{captureFailureText(upload.failure,tf)??tc('postServerFailed')}</p><button type="button" onClick={()=>uploadManager.retry(upload.operationId)} className="min-h-tap self-start text-detail text-accent">{t('tryAgain')}</button></>}
       {upload?.kind&&!upload.postId&&upload.state==='failed'&&<button type="button" onClick={()=>{void (upload.kind==='drink'?uploadManager.discardDrink(upload.operationId):upload.kind==='copy'?uploadManager.discardCopy(upload.operationId):uploadManager.discardFood(upload.operationId));}} className="min-h-tap self-start text-detail text-muted">{t('removePendingPost')}</button>}
 
       {hasUnavailableFields(post) && post.items.length > 0 ? <p className="text-meta text-muted" role="status">{t('detailsRefreshRetrying')}</p> : null}
-      <div className="flex items-center justify-between"><time dateTime={post.eaten_at} className="text-meta text-muted">{upload&&!upload.postId?(upload.kind==='copy'?localClock:t('justNow')):showDate ? localDate : localClock}</time>{shared&&numbers==='updating'&&<span role="status" className="text-[12px] leading-none text-muted">{ts('numbersUpdating')}</span>}</div>
+      <div className="flex items-center justify-between"><time dateTime={post.eaten_at} className="text-meta text-muted">{unposted?(unposted.kind==='copy'?localClock:t('justNow')):showDate ? localDate : localClock}</time>{shared&&numbers==='updating'&&<span role="status" className="text-[12px] leading-none text-muted">{ts('numbersUpdating')}</span>}</div>
     </div>
   </article>;
 }

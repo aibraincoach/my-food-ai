@@ -56,7 +56,7 @@ function PhoneFrame({post}:{post:FeedPost}) {
  return <div className="flex flex-col pb-6" data-post-open-frame>
   <Header post={post} height="h-[52px]"/>
   <Photo post={post}/>
-  <PostActions detail post={post} postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} saved={Boolean(post.saved_meal_id)}/>
+  <PostActions detail owner={(post.follow_state??'self')==='self'} post={post} postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} saved={Boolean(post.saved_meal_id)}/>
   <div className="px-inset"><PostCaption postId={post.id} handle={handle} caption={post.caption}/></div>
   <Rows/>
  </div>;
