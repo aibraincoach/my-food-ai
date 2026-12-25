@@ -1711,6 +1711,9 @@
     "nutrient_1190": "葉酸（DFE）"
   },
   "social": {
+    "numbersComing": "栄養情報はまもなく表示されます",
+    "numbersUpdating": "更新中",
+    "photoComing": "写真を準備中です",
     "settingsTitle": "つながりと公開設定",
     "feedTitle": "フォロー中の人の食事",
     "settings": "設定",

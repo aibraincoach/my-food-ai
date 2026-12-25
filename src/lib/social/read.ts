@@ -3,6 +3,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {toFeedItems,type CardNutritionItem} from '@/lib/posts/feed';
 import {storedDisplayName} from './display-name';
 import type {MealVisibility} from './visibility';
+import type {SharedNumbers} from './shared-numbers';
 import {withMealEngagement,type MealEngagement} from './engagement';
 import {groupSocialCards} from './groups';
 import {collectGroupedCards, groupedPageNext, type RawPageRow} from './paging';
@@ -19,6 +20,9 @@ export interface SharedCard extends Partial<MealEngagement> {
  visibility:MealVisibility;
  photos:{url:string;width:number|null;height:number|null;not_eaten:boolean;credit?:PhotoCredit|null}[];
  items:CardNutritionItem[];
+ /** #2019: how the numbers stand, and the frames of photos still being checked. Absent from an older database. */
+ numbers?:SharedNumbers;
+ pending_photos?:{width:number|null;height:number|null}[];
  /** #1810: this card stands for a group of photos taken as one meal. */
  group?:{id:string;postIds:string[]};
 }

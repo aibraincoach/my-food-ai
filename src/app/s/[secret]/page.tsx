@@ -14,6 +14,8 @@ import {shareSecretHash,validShareSecret} from '@/lib/sharing/capability';
 import {APP_NAME,publicAppUrl} from '@/lib/brand';
 import {mealShareTitle} from '@/lib/sharing/share';
 import {ResultsCard} from '@/components/ResultsCard';
+import {hasNumbers} from '@/lib/social/shared-numbers';
+import {PhotoPlace,WaitingBar} from '@/components/social/SharedNumbers';
 import {cardDataFromRow} from '@/lib/pipeline/card-data';
 import type {Locale} from '@/i18n/locales';
 // Name redaction may intentionally empty both caption and food names.
@@ -43,11 +45,13 @@ async function LinkMealLoaded({params}:{params:Promise<{secret:string}>}){
  const locale=await getLocale() as Locale,t=await getTranslations('card'),tn=await getTranslations('nutrition'),social=await getTranslations('social');
  const card=cardDataFromRow({items:meal.items,eaten_at:meal.eaten_at},locale,{t,tn});
  return <main className="mx-auto flex min-h-dvh w-full max-w-phone flex-col bg-surface desktop:max-w-[640px]">
- <header className="flex min-h-top-safe items-center px-inset text-title">{APP_NAME}</header>
+ <header className="flex min-h-top-safe items-center px-inset pt-4 text-title">{APP_NAME}</header>
  {meal.show_name&&meal.handle&&<div className="flex min-h-[52px] items-center gap-3 px-inset">{meal.avatar_url&&<img src={meal.avatar_url} alt="" width={32} height={32} className="rounded-circle"/>}<a href={'/people/'+encodeURIComponent(meal.handle)} style={{color:'inherit',textDecoration:'none',font:'inherit'}} className="focus-visible:outline-2 focus-visible:outline-offset-2">{social('sharedMealByHandle',{handle:meal.handle})}</a></div>}
  <h1 className="px-inset py-3 text-title">{mealTitle(meal)}</h1>
  {meal.photos.map((photo,index)=><img key={index} src={'/s/'+secret+'/photo/'+index} alt="" width={photo.width??1200} height={photo.height??900} className="h-auto w-full"/>)}
- <ResultsCard data={card} locale={locale} t={t} tn={tn} size={390}/>
+ {meal.waitsForPhoto&&<PhotoPlace label={social('photoComing')}/>}
+ {hasNumbers(meal)?<ResultsCard data={card} locale={locale} t={t} tn={tn} size={390}/>:meal.numbers==='coming'&&<div role="status" className="flex flex-col gap-1.5 px-inset py-3"><p className="text-detail text-muted">{social('numbersComing')}</p><WaitingBar/></div>}
+ {meal.numbers==='updating'&&<p className="px-inset py-1 text-label text-muted">{social('numbersUpdating')}</p>}
  {!joined&&<div className="p-screen-x"><a href={withSharedReturn('/sign-up','/s/'+secret)} className="flex min-h-tap items-center justify-center rounded-field bg-text px-6 font-semibold text-surface">{social('joinToFollow')}</a></div>}
  <footer><LegalLinks/></footer>
  </main>;

@@ -1,3 +1,4 @@
+import {sharedNumbersModules} from './fixtures/shared-numbers-modules.mjs';
 import * as appNames from '../src/lib/nutrition/app-name.ts';
 import * as mediaTypes from '../src/lib/media/store/types.ts';
 import * as audienceModule from '../src/lib/sharing/audience.ts';
@@ -44,6 +45,7 @@ function load(path,{user=actor,guest=false,owner=actor,cardRows=[],profileSecret
    readProfileCardPage:async(client,author,before,signedOut)=>{calls.signedOut=signedOut;const parsed=before?cursor.parseFeedCursor(before):null;const rows=(await client.rpc('read_profile_cards',{p_author_handle:author,p_before_eaten:parsed?.eaten_at??null,p_before_id:parsed?.id??null,p_limit:21})).data;return{cards:rows.slice(0,20),next:rows.length>20?cursor.encodeFeedCursor({id:rows[19].id,eaten_at:rows[19].eaten_at}):null};},
    readSocialCardPage:async(client,options={})=>{const parsed=options.before?cursor.parseFeedCursor(options.before):null;const result=await client.rpc('read_social_cards',{p_post_id:options.postId??null,p_before_eaten:parsed?.eaten_at??null,p_before_id:parsed?.id??null,p_limit:(options.limit??20)+1,...(options.authorHandle?{p_author_handle:options.authorHandle}:{})});const rows=result.data;return{cards:rows.slice(0,20),next:rows.length>20?cursor.encodeFeedCursor({id:rows[19].id,eaten_at:rows[19].eaten_at}):null};},
    readSocialCards:async(client,options={})=>{const parsed=options.before?cursor.parseFeedCursor(options.before):null;const result=await client.rpc('read_social_cards',{p_post_id:options.postId??null,p_before_eaten:parsed?.eaten_at??null,p_before_id:parsed?.id??null,p_limit:options.limit??20,...(options.authorHandle?{p_author_handle:options.authorHandle}:{})});return result.data;}};
+  if(sharedNumbersModules[name])return sharedNumbersModules[name];
   throw Error('Unexpected route dependency '+name);
  }});return{api:exports,calls};
 }
