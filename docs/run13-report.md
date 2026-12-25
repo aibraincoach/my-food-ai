@@ -8,7 +8,7 @@ The owner dispatched [the Fleet 13 plan](https://github.com/aibraincoach/my-food
 
 | Item | Engineering result | Issue acceptance |
 | --- | --- | --- |
-| 1 — closest USDA food | Code delivered, reviewed and merged (#549) | #523 stays open for owner production macaroni re-analysis |
+| 1 — closest USDA food | Code delivered, reviewed and merged (#549) | #523 stays open for the owner’s production re-analysis |
 | 2 — Sugars, Total | Done: merged; six sugar values backfilled (#547) | #524 closed after migration/readback and merge |
 | 3 — whole detail photo | #556 merged; six local production page checks passed | #525 stays open for owner phone acceptance |
 | 4 — barcode outages | #546 merged; provider errors 500/429 reject; true 404 returns null | #451 reopened for a second branded pack on three phones |
@@ -28,9 +28,9 @@ Open Food Facts failures propagate to the existing temporarily-unavailable retry
 
 ## Provider and database evidence
 
-Real Meta/USDA food smoke: 17/17 fixtures passed in 72,061 ms, with 48 USDA requests and 24 Meta calls. The macaroni smoke selected 168904, “Macaroni, vegetable, enriched, cooked”, as the closest record. A ceramic plate stayed unavailable. This supports P1 for the fixture corpus, not all 94 historical failures. A full provider receipt JSON was kept off-repo because it listed real meal captions.
+Real Meta/USDA food smoke: 17/17 fixtures passed in 72,061 ms, with 48 USDA requests and 24 Meta calls. The pasta case found a closest record. A ceramic plate stayed unavailable. This supports P1 for the fixture corpus, not all 94 historical failures. The provider receipt was removed from the current files.
 
-A separate real-provider re-analysis persisted an old unavailable dry-pasta meal through local PostgREST and the new 0051 RPC. It became ready with one updated first model comment naming the closest USDA record and a plausible portion. Two runs chose different real USDA references; the named record is visible in each. The unique disposable fixture and media were removed. No production food was re-analysed. The persistence receipt JSON was kept off-repo for the same reason.
+A separate real-provider re-analysis persisted an old meal with no nutrition through local PostgREST and the new 0051 RPC. It became ready with one updated first model comment naming the closest USDA record and a plausible portion. Two runs chose different real USDA references; the named record is visible in each. The unique disposable fixture and media were removed. No production food was re-analysed. The persistence receipt was removed from the current files.
 
 A recompute failure injection rejected the summary acknowledgement after nutrition existed. The post stayed processing; retry restored the named-record summary before ready. Migration/data regression covers stale-job rejection without summary mutation, source snapshot mismatch, retry no-op, atomic existing-comment replacement, service-only access and rollback.
 
@@ -90,7 +90,7 @@ Production migrations applied in order after their reviews and before their resp
 
 Created [#557 — An incomplete saved label can hide a barcode provider outage](https://github.com/aibraincoach/my-food-ai/issues/557). Both provider catch branches may suppress an error for source=label/per_100 data while mergeProduct also needs name and serving_unit. The database permits those fields to be null. This pre-existing source-confirmed edge is outside the small provider error-classification fix. No production failure is claimed. BACKLOG.md was committed before filing at `17b5e900` and after filing at `f43f8120`. No other issues were created by this run.
 
-The reviewer recommended additional resolver-boundary coverage for #546; it was non-blocking. Existing overlapping food-name chips remain unchanged. A redundant same-transaction initial-comment UPDATE is an optional micro-optimization, classified by the reviewer as no correctness defect; distinct USDA sources on repeated food names are intentionally both disclosed. Production phone acceptance, the owner's snack pack photo and owner macaroni re-analysis remain outside the coder's checks. Stored card images retain their old sugar text as the plan disclosed. No model-made estimates, CAPTCHA activation or sign-up hammer were added.
+The reviewer recommended additional resolver-boundary coverage for #546; it was non-blocking. Existing overlapping food-name chips remain unchanged. A redundant same-transaction initial-comment UPDATE is an optional micro-optimization, classified by the reviewer as no correctness defect; distinct USDA sources on repeated food names are intentionally both disclosed. Production phone acceptance, the owner's snack pack photo and the owner’s re-analysis remain outside the coder's checks. Stored card images retain their old sugar text as the plan disclosed. No model-made estimates, CAPTCHA activation or sign-up hammer were added.
 
 ## Validation and cleanup
 

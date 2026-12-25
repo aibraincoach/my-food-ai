@@ -34,7 +34,7 @@ for (const [name, description, category] of [
   ['steak', 'Seasoning mix', 'Seasonings'],
   ['chicken curry', 'Spices, curry powder', 'Spices and Herbs'],
   ['lemon and herb chicken', 'Lemons, raw', 'Fruits and Fruit Juices'],
-  ['lime and rum tiki cocktail', 'Limes, raw', 'Fruits and Fruit Juices'],
+  ['lime and basil gin cocktail', 'Limes, raw', 'Fruits and Fruit Juices'],
   ['lemon and ginger tea', 'Lemons, raw', 'Fruits and Fruit Juices'],
   ['lemon with soda water', 'Lemons, raw', 'Fruits and Fruit Juices'],
 ]) test(`wrong record refuses: ${name} / ${description}`, () => assert.equal(refuses(name, description, category), true));

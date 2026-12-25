@@ -77,7 +77,7 @@ On final head `4a5c8cb57899e3a403efb5e286212067eb4fff8c`:
 - Full **126-file suite: 349/349 passed, zero failures, zero skips**, 467.620 seconds. Its diagnostic predecessor found two stale expectations (raw barcode name versus the saved correction, and one versus two search requests); both assertions were repaired, not disabled. The barcode case now checks the owner-resolved name, all seven nutrient values, ownership and second-user isolation.
 - Production build PASS; exact-head Vercel checks SUCCESS; independent [Gemini BLOCKERS: NONE](https://github.com/aibraincoach/my-food-ai/pull/268#issuecomment-6557476886), [triage Real findings: 0](https://github.com/aibraincoach/my-food-ai/pull/268#issuecomment-6557477009).
 
-Full final log SHA-256: `1a72c1e69c3a656759ae9c638bef883e82974b788bf2012069b638f90f477e`. The per-food Run5 gate markdown receipts that listed real meal captions were removed from the repo; this paragraph retains the final log hash only.
+Full final log SHA-256: `1a72c1e69c3c3a656759ae9c638bef883e82974b788bf2012069b638f90f477e`. The per-food Run5 gate markdown receipts that listed real meal captions were removed from the repo; this paragraph retains the final log hash only.
 
 #268 merged with merge commit `14c83c746bef064946fc6a1d75cc32c7c5b42841`. Its tree `45eeca06b1982f49365c223ae6195637964bb344` is identical to the 349-test source head. Production was READY, alias confirmed and health 200 at **11:49:07 UTC / 18:49:07 WIB on November 1**, before the November 3 freeze.
 
