@@ -26,10 +26,10 @@ test('actual m invalid/unknown/error contracts retain404/404/503 without raw fai
 // in node_modules are edited: expose its internal function in an isolated CJS load.
 function frameworkProxy(request){
  const require=createRequire(import.meta.url),file=require.resolve('next/dist/server/route-modules/app-route/module.js');
- const exports={},module={exports};
+ const exports={},cjsModule={exports};
  const factory=vm.runInThisContext('(function(exports,require,module,__filename,__dirname){'+fs.readFileSync(file,'utf8')+'\n;exports.testProxyNextRequest=proxyNextRequest;})',{filename:file});
- factory(exports,createRequire(file),module,file,dirname(file));
- return module.exports.testProxyNextRequest(request,{route:'/m/[code]',dynamicShouldError:false});
+ factory(exports,createRequire(file),cjsModule,file,dirname(file));
+ return cjsModule.exports.testProxyNextRequest(request,{route:'/m/[code]',dynamicShouldError:false});
 }
 test('actual installed Next Request proxy survives m tagged GET without copying Undici private Request state',async()=>{
  const url='https://noexcusesfoodapp.tech/m/AbCd2345?s='+ 'A'.repeat(22),request=frameworkProxy(new NextRequest(url,{headers:{'x-test-header':'preserved'}}));

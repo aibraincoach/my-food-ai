@@ -50,6 +50,8 @@ export function hookHarness() {
   return {
     render(src) {
       cursor = 0;
+      // Harness simulates a render pass; not a React component.
+      // eslint-disable-next-line react-hooks/rules-of-hooks
       const value = usePhotoRetry(src);
       while (effects.length) effects.shift()();
       return value;

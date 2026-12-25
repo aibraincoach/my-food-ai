@@ -19,15 +19,15 @@ for(const [name,file,addition,target] of [
  const result=auditClientDictionaries(undefined,{overrides:{[file]:addition+'\n'+read(file)}});
  assert.ok(result.failures.some(row=>row.chain.includes(target)),target);
 });
-for(const module of ['link-read','capability','link-crypto'])test('browser graph refuses sharing secret module '+module,()=>{
+for(const secretModule of ['link-read','capability','link-crypto'])test('browser graph refuses sharing secret module '+secretModule,()=>{
  const file='src/lib/sharing/owner-status.ts';
- const result=auditClientDictionaries(undefined,{overrides:{[file]:`import '@/lib/sharing/${module}';\n`+read(file)}});
- assert.ok(result.failures.some(row=>row.chain.includes(`src/lib/sharing/${module}.ts`)&&row.chain.includes('server-only')));
+ const result=auditClientDictionaries(undefined,{overrides:{[file]:`import '@/lib/sharing/${secretModule}';\n`+read(file)}});
+ assert.ok(result.failures.some(row=>row.chain.includes(`src/lib/sharing/${secretModule}.ts`)&&row.chain.includes('server-only')));
 });
-for(const module of ['@/lib/media/photo-access','@/lib/supabase/admin'])test('browser graph refuses privileged module '+module,()=>{
+for(const privilegedModule of ['@/lib/media/photo-access','@/lib/supabase/admin'])test('browser graph refuses privileged module '+privilegedModule,()=>{
  const file='src/lib/sharing/owner-status.ts';
- const result=auditClientDictionaries(undefined,{overrides:{[file]:`import '${module}';\n`+read(file)}});
- assert.ok(result.failures.length>0,module);
+ const result=auditClientDictionaries(undefined,{overrides:{[file]:`import '${privilegedModule}';\n`+read(file)}});
+ assert.ok(result.failures.length>0,privilegedModule);
 });
 test('type-only imports are erased and server actions stop the browser walk',()=>{
  const file='src/components/ResultsCard.tsx';
