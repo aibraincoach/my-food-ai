@@ -1,3 +1,4 @@
+import {clockIn} from "@/lib/time/zone-rules";
 import {abortSignals} from '@/lib/cancellation';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
 import {localDateStart} from '@/lib/search/dates';
@@ -31,7 +32,8 @@ export function withZone(path: string, zone: string, known: boolean): string {
   return known ? `${path}${path.includes("?") ? "&" : "?"}tz=${encodeURIComponent(zone)}` : path;
 }
 export function dateInZone(value: string | Date, zone: string): string {
-  const parts = new Intl.DateTimeFormat("en", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(value));
+  const clock = clockIn(new Date(value), zone);
+  const parts = new Intl.DateTimeFormat("en", { timeZone: clock.timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(clock.value);
   const get = (type: string) => parts.find((part) => part.type === type)!.value;
   return `${get("year")}-${get("month")}-${get("day")}`;
 }

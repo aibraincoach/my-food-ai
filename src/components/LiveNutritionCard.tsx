@@ -6,6 +6,8 @@ import { ARROW_GUTTER, ResultsCard } from "@/components/ResultsCard";
 import { type NutritionLike, type Numeric } from "@/lib/nutrition/totals";
 import { tokens } from "@/lib/theme/tokens";
 import { localizeCardData, cardDataFromRow, type CardData } from "@/lib/pipeline/card-data";
+import {formatLocalTime} from "@/lib/time/local";
+import type {Locale} from "@/i18n/locales";
 import type { FeedCardPost } from "@/lib/posts/feed";
 import type { DrinkCardData } from "@/lib/intake/hydration";
 
@@ -29,8 +31,7 @@ export default function LiveNutritionCard({ items, eatenAt, drink, data, post }:
   const desktop = useDesktop();
   const [width, setWidth] = useState<number>(tokens.spacing.phone);
   const time = useSyncExternalStore(subscribeClock, () => {
-    const date = new Date(eatenAt);
-    return Number.isFinite(date.getTime()) ? date.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" }) : "";
+    return formatLocalTime(locale as Locale, eatenAt);
   }, () => "");
   useEffect(() => {
     const element = ref.current;

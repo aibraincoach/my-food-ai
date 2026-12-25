@@ -1,5 +1,6 @@
 // Real component markup with controlled navigation, request actions and device zone.
 // This proves rendered semantics/copy; it is not browser geometry or interaction proof.
+import * as zoneRules from '../src/lib/time/zone-rules.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import vm from 'node:vm';import ts from 'typescript';import React from 'react';import{renderToStaticMarkup}from'react-dom/server';import{createTranslator}from'next-intl';import{createRequire}from'node:module';
 import * as formats from '../src/i18n/format.ts';import{SITE_URL}from'../src/lib/brand.ts';
 const require=createRequire(import.meta.url),root=path.resolve('src');
@@ -7,6 +8,7 @@ function render(file,props={},locale='en',kind='read_write'){
  const messages=JSON.parse(fs.readFileSync('messages/'+locale+'.json')),cache=new Map();
  function load(file){if(cache.has(file))return cache.get(file);const exports={};cache.set(file,exports);const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
  vm.runInNewContext(code,{exports,Date,clearTimeout,setTimeout,require:n=>{
+  if(n==='@/lib/time/zone-rules')return zoneRules;
   if(n==='react-dom')return require(n);
   if(n==='react/jsx-runtime')return require(n);
   if(n==='react')return{...React,useState:initial=>React.useState(initial==='read_write'?kind:initial)};

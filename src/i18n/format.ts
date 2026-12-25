@@ -1,10 +1,12 @@
+import {clockIn} from '@/lib/time/zone-rules';
 import type {Locale} from './locales';
 export function formatNumber(locale: Locale, value: number, options?: Intl.NumberFormatOptions): string {
   return new Intl.NumberFormat(locale, options).format(value);
 }
 // Callers supply the person's zone, never the server's implicit zone.
 export function formatDate(locale: Locale, value: Date | number, timeZone: string, options?: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat(locale, {...options, timeZone}).format(value);
+  const clock = clockIn(value, timeZone);
+  return new Intl.DateTimeFormat(locale, {...options, timeZone: clock.timeZone}).format(clock.value);
 }
 
 // Preserve existing energy precision and serialized-number handling; vary only the locale.
