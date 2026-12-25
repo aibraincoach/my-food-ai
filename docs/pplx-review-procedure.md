@@ -8,6 +8,7 @@ The public PR URL is the input; the head argument binds the receipt.
 
 ~~~bash
 node tools/pplx-review.mjs <PR-URL> <full-head-SHA> <output-file>
+node tools/pplx-review.mjs --post <PR-URL> <full-head-SHA> <output-file.post.md>
 ~~~
 
 The runner captures the answer and reports its exit status. Read the complete
@@ -18,6 +19,26 @@ A receipt for another head does not describe changed code.
 The runner requires a Gemini receipt. Check the [current review policy](../REVIEW_POLICY.md)
 before submitting a code review. Reconcile existing exact-head receipts before
 submitting again.
+
+The submitted prompt is `code review <PR URL>` followed by this line:
+
+> Look for every kind of fault and explain each one fully, with file and line. If a fault involves a real meal id, caption, email address or meal data, report it all the same, but write "[removed]" in place of the value itself.
+
+Before a capture file is written, the runner redacts likely meal ids, emails,
+and home paths to `[id removed]` / `[email removed]` / `[path removed]`.
+Short hex that `git cat-file` recognizes as a commit is left alone so findings
+about commits are not damaged. Made-up UUID-shaped test ids and glued id
+fragments are redacted. Captions and food notes cannot be matched safely; the
+run does **not** post to GitHub automatically. It writes `<capture>.post.md`,
+prints that draft on stdout, and stops. Read the draft locally, fix any missed
+literal by hand, then post only after an explicit second command:
+
+~~~bash
+node tools/pplx-review.mjs --post <PR-URL> <full-head-SHA> <capture>.post.md
+~~~
+
+That post step checks the PR head has not moved and that the draft still carries
+a complete Gemini receipt signature.
 
 ## Current runner behavior
 

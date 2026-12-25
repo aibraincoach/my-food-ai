@@ -1,16 +1,17 @@
 import test from 'node:test';import assert from 'node:assert/strict';import vm from 'node:vm';import {readFileSync} from 'node:fs';
 import {geminiReceiptMatchesHead,sameGeminiModel} from '../tools/pplx-model.mjs';
+import {redactSensitiveReviewText} from '../tools/pplx-review-sanitize.mjs';
 const source=readFileSync(new URL('../tools/pplx-review.mjs',import.meta.url),'utf8');
 const head='a'.repeat(40),other='b'.repeat(40),url='https://github.com/example/repo/pull/1556';
 const parse=source.slice(source.indexOf('function parsePrUrl('),source.indexOf('\nfunction prNumberFromUrl('));
 const bind=source.slice(source.indexOf('function requireCurrentHead('),source.indexOf('\nfunction ghJson('));
 const claim=source.slice(source.indexOf('function claimReview('),source.indexOf('\nfunction writeReusedReceipt('));
-const reuse=source.slice(source.indexOf('function writeReusedReceipt('),source.indexOf('\n/** Post the capture'));
+const reuse=source.slice(source.indexOf('function writeReusedReceipt('),source.indexOf('\n/** Build the redacted PR receipt'));
 const single=source.slice(source.indexOf('async function runSingleMode('),source.indexOf('\nasync function runBatchMode('));
 class ReviewPreflightError extends Error{constructor(message,exitCode){super(message);this.exitCode=exitCode;}}
 function load(comments=[]){
  const posts=[],warnings=[],captures=[];
- const context={ReviewPreflightError,geminiReceiptMatchesHead,headShaForUrl:()=>head,CLAIM_FRESH_MS:1800000,process:{env:{}},Date,hostname:()=> 'fixture',
+ const context={ReviewPreflightError,geminiReceiptMatchesHead,redactSensitiveReviewText,headShaForUrl:()=>head,CLAIM_FRESH_MS:1800000,process:{env:{}},Date,hostname:()=> 'fixture',
   ghJson:()=>[comments],execFileSync:(...args)=>posts.push(args),console:{error:message=>warnings.push(message)},writeCapture:(...args)=>captures.push(args),
   fetchGithubCommitStatus:()=>{throw Error('Source review must not require a deployment call');}};
  vm.runInNewContext(parse+'\n'+bind+'\n'+claim+'\n'+reuse,context);return{context,posts,warnings,captures};
@@ -55,7 +56,7 @@ test('posting requires the same receipt proof as reuse',()=>{
   join:(...parts)=>parts.join('/'),tmpdir:()=>'/tmp',prNumberFromUrl:()=>1556,
   writeFileSync:(path,body)=>files.push({path,body}),
  });
- const post=source.slice(source.indexOf('function postReceipt('),source.indexOf('\nconst parsed = parseArgs'));
+ const post=source.slice(source.indexOf('function buildReceiptComment('),source.indexOf('\nfunction postReceiptFromDraft'));
  vm.runInNewContext(post,f.context);
  const tab={prUrl:url,headAt:head,modelLabel:'Gemini 4 Hydrogen'};
  const evidence=body.split('\n\n')[1];

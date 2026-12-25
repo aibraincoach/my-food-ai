@@ -3,6 +3,7 @@
  * PPLX review via Firefox WebDriver BiDi. Ported from naval-association-calgary on 2026-10-14 with head identity checking,
  * resource scheduling, a tab capacity (PPLX_MAX_TABS, default 29) and PR receipt comments.
  * Single: PPLX_BIDI_WS=ws://127.0.0.1:9223/session node tools/pplx-review.mjs <GitHub PR URL> <head sha> <capture file>
+ * Post:   node tools/pplx-review.mjs --post <PR URL> <head sha> <draft comment file from capture.post.md>
  * Batch:  PPLX_BIDI_WS=ws://127.0.0.1:9223/session node tools/pplx-review.mjs --tabs <N> <PR URL>… --out <dir outside the repo>
  * Prerequisite: Firefox headless listening on PPLX_BIDI_WS with signed-in Perplexity profile.
  * Exit 0: success. Exit 2: timeout or error. Exit 3: DEVIATION (Searching the web). Exit 4: the request carried no model_preference or one disagreeing with the selected model, or the answer omits or disagrees with the requested Gemini model. Exit 5: the model could not be selected. Exit 6: requested head moved. Resource pressure or tab capacity serializes instead of refusing. Prior claims warn; exact-head PPLX receipts are reused without a new review (PPLX_FORCE=1 requests a fresh review).
@@ -16,7 +17,11 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { assertMemory } from "./mem-guard.mjs";
 import { geminiReceiptMatchesHead, PPLX_REVIEW_MODEL, sameGeminiModel } from "./pplx-model.mjs";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { redactSensitiveReviewText } from "./pplx-review-sanitize.mjs";
+
+const REVIEW_OUTPUT_RULES =
+  'Look for every kind of fault and explain each one fully, with file and line. If a fault involves a real meal id, caption, email address or meal data, report it all the same, but write "[removed]" in place of the value itself.';
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,11 +36,17 @@ const CLAIM_FRESH_MS = 30 * 60_000;
 
 const USAGE = `Usage:
   node tools/pplx-review.mjs <PR_URL> <head_sha> <capture_out>
+  node tools/pplx-review.mjs --post <PR_URL> <head_sha> <draft_comment_file>
   node tools/pplx-review.mjs --tabs <N> <PR URL>… --out <dir>`;
 
 function parseArgs(argv) {
   const args = argv.slice(2);
   if (args.length === 0 || args[0] === "--help" || args[0] === "-h") {
+    return { mode: "help" };
+  }
+  if (args[0] === "--post") {
+    const [prUrl, headAt, draftPath] = args.slice(1);
+    if (prUrl && headAt && draftPath) return { mode: "post", prUrl, headAt, draftPath };
     return { mode: "help" };
   }
   if (args[0] !== "--tabs") {
@@ -131,29 +142,57 @@ function writeReusedReceipt(out, requestedHead, receipt) {
     receipt.body);
 }
 
-/** Post the capture as the PR receipt. The first line is the signature the review index reads. */
-function postReceipt(tab, header, text) {
+/** Build the redacted PR receipt body. The first line is the signature the review index reads. */
+function buildReceiptComment(tab, header, text) {
   const headNow = headShaForUrl(tab.prUrl);
   if (headNow.toLowerCase() !== tab.headAt.toLowerCase()) {
     throw new ReviewPreflightError("head moved before receipt posting", 6);
   }
   const modelProof = (header.match(/Model proof: .*/) || ["Model proof: MISSING"])[0];
+  const safeText = redactSensitiveReviewText(text);
+  const safeHeader = redactSensitiveReviewText(header);
   const body = [
     `Reviewer: ${tab.modelLabel || "Perplexity offered model"} via Perplexity (PPLX); version reviewed: ${tab.headAt}`,
     `Head reviewed: ${tab.headAt}`,
     `Head after answer: ${headNow}`,
     modelProof,
     "",
-    header,
+    safeHeader,
     "",
-    text,
+    safeText,
   ].join("\n");
   if (!geminiReceiptMatchesHead(body, tab.headAt)) {
     throw new ReviewPreflightError("Gemini receipt attestation incomplete", 4);
   }
+  return body;
+}
+
+/** Save a redacted draft PR comment; a human reads it before posting. */
+function writeDraftReceipt(tab, header, text) {
+  const body = buildReceiptComment(tab, header, text);
+  const draftPath = `${tab.outPath}.post.md`;
+  writeFileSync(draftPath, body);
+  console.error(`Draft PR comment written to ${draftPath}`);
+  console.error(`Post after reading: node tools/pplx-review.mjs --post ${tab.prUrl} ${tab.headAt} ${draftPath}`);
+  console.log(body);
+  return draftPath;
+}
+
+/** Post a draft comment file after head check. */
+function postReceipt(tab, header, text) {
+  const body = buildReceiptComment(tab, header, text);
   const file = join(tmpdir(), `mfa-pplx-receipt-${process.pid}-${prNumberFromUrl(tab.prUrl)}.md`);
   writeFileSync(file, body);
   execFileSync("gh", ["pr", "comment", tab.prUrl, "--body-file", file], { encoding: "utf8", timeout: 20_000 });
+}
+
+function postReceiptFromDraft(prUrl, headAt, draftPath) {
+  requireCurrentHead(prUrl, headAt);
+  const body = readFileSync(draftPath, "utf8");
+  if (!geminiReceiptMatchesHead(body, headAt)) {
+    throw new ReviewPreflightError("draft receipt attestation incomplete", 4);
+  }
+  execFileSync("gh", ["pr", "comment", prUrl, "--body-file", draftPath], { encoding: "utf8", timeout: 20_000 });
 }
 
 const parsed = parseArgs(process.argv);
@@ -271,11 +310,13 @@ async function shutdownAll(code) {
 }
 
 function writeCapture(outPath, header, body) {
-  writeFileSync(outPath, `${header}\n\n${body}`);
+  const safeHeader = redactSensitiveReviewText(header);
+  const safeBody = redactSensitiveReviewText(body);
+  writeFileSync(outPath, `${safeHeader}\n\n${safeBody}`);
 }
 
 function makeTabState({ context, prUrl, headAt, outPath }) {
-  const prompt = `code review ${prUrl}`;
+  const prompt = `code review ${prUrl}\n\n${REVIEW_OUTPUT_RULES}`;
   const tab = {
     context,
     tabOpenedAt: Date.now(),
@@ -537,7 +578,7 @@ async function finishReview(tab) {
     }
 
     writeCapture(tab.outPath, answer.header, answer.text);
-    postReceipt(tab, answer.header, answer.text);
+    writeDraftReceipt(tab, answer.header, answer.text);
     console.log(`${tab.prUrl}:\n${answer.header}`);
     return 0;
   } catch (error) {
@@ -597,6 +638,16 @@ async function runSingleReview(tab) {
 
   if (!(await pressEnter(tab))) return 2;
   return finishReview(tab);
+}
+
+function runPostMode({ prUrl, headAt, draftPath }) {
+  try {
+    postReceiptFromDraft(prUrl, headAt, draftPath);
+    process.exit(0);
+  } catch (e) {
+    console.error(String(e));
+    process.exit(e.exitCode ?? 2);
+  }
 }
 
 async function runSingleMode({ prUrl, headAt, out }) {
@@ -839,7 +890,9 @@ async function runBatchMode({ urls, outDir }) {
   }
 }
 
-if (parsed.mode === "single") {
+if (parsed.mode === "post") {
+  runPostMode(parsed);
+} else if (parsed.mode === "single") {
   runSingleMode(parsed);
 } else {
   runBatchMode(parsed);
