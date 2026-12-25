@@ -2110,7 +2110,7 @@
     "optional": "任意",
     "placeDataAttribution": "場所データ：Overture Maps。",
     "findTheVenue": "お店を探す",
-    "findTheVenueSetsAll": "{count, plural, one {この食事の場所を設定します。} other {ここにある#件の食事すべてに場所を設定します。}}",
+    "findTheVenueSetsAll": "{count, plural, =1 {この食事の場所を設定します。} other {ここにある#件の食事すべてに場所を設定します。}}",
     "mealCount": "{count, plural, one {#件の食事} other {#件の食事}}",
     "loadFailed": "場所を読み込めませんでした。",
     "categories": {

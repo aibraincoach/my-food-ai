@@ -2110,7 +2110,7 @@
     "optional": "Optional",
     "placeDataAttribution": "Place data: Overture Maps.",
     "findTheVenue": "Find the venue",
-    "findTheVenueSetsAll": "{count, plural, one {This sets the place for this meal.} other {This sets the place for all # meals here.}}",
+    "findTheVenueSetsAll": "{count, plural, =1 {This sets the place for this meal.} other {This sets the place for all # meals here.}}",
     "mealCount": "{count, plural, one {# meal} other {# meals}}",
     "loadFailed": "Places could not be loaded.",
     "categories": {
