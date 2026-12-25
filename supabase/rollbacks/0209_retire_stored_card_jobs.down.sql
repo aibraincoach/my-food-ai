@@ -41,9 +41,9 @@ CREATE OR REPLACE FUNCTION public.next_worker_wake()
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
- -- Wait for a slot only while both are taken.
+ -- Wait for a slot only while every one is taken.
  select case when min(wake_at) is null then null else greatest(min(wake_at),
-  (select case when count(*)>=2 then min(expires_at) end from public.worker_lease where expires_at>clock_timestamp())) end from (
+  (select case when count(*)>=(select count(*) from public.worker_lease) then min(expires_at) end from public.worker_lease where expires_at>clock_timestamp())) end from (
   select greatest(j.run_after,coalesce((select max(coalesce(r.started_at,r.created_at)+interval '360 seconds')
    from public.jobs r where r.post_id=j.post_id and r.status='running'
     and r.kind in ('analyze','correct','recompute','remainder','card_backfill','test_noop','test_throw')),j.run_after)) as wake_at
