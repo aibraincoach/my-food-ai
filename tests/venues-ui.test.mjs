@@ -186,10 +186,12 @@ test('mergeMarkersForScreen greys merged pin only when every member is unnamed',
   assert.equal(merged[0].kind, 'unnamed');
 });
 
-test('partitionMergedPlaceIds groups named apart from unnamed for the place list', () => {
-  const named = new Set(['café', 'ramen']);
-  const parts = partitionMergedPlaceIds(['z-id', 'café', 'unnamed-1', 'ramen'], id => named.has(id));
+test('merged place list keeps named and unnamed groups apart', () => {
+  const isNamed = new Set(['café', 'ramen']);
+  const parts = partitionMergedPlaceIds(['z-id', 'café', 'unnamed-1', 'ramen'], id => isNamed.has(id));
   assert.deepEqual(parts, {named: ['café', 'ramen'], unnamed: ['unnamed-1', 'z-id']});
+  assert.ok(parts.named.every(id => isNamed.has(id)));
+  assert.ok(parts.unnamed.every(id => !isNamed.has(id)));
 });
 
 test('Discover area pins never merge with each other or with places', () => {

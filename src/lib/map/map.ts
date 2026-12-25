@@ -314,8 +314,9 @@ export function mergeMarkersForScreen<T extends {id: string; lat: number; lng: n
     }
     const members = cluster.map(marker => marker.id).sort((left, right) => left.localeCompare(right));
     const count = cluster.reduce((sum, marker) => sum + marker.count, 0);
+    const unnamed = cluster.some(marker => marker.kind === 'unnamed');
     const named = cluster.some(marker => marker.kind === 'named');
-    const kind: ScreenMapPin['kind'] = named ? 'named' : 'unnamed';
+    const kind: ScreenMapPin['kind'] = named ? 'named' : unnamed ? 'unnamed' : seed.kind;
     merged.push({
       id: members.join('+'),
       lat: seed.lat,

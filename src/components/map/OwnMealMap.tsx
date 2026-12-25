@@ -125,8 +125,10 @@ export default function OwnMealMap({zone}: {zone: string}) {
         };
         return <div className="flex flex-col gap-3">
           {named.length > 0 && <ul className="flex flex-col" data-merged-place-named>{named.map(row)}</ul>}
-          {named.length > 0 && unnamed.length > 0 && <div className="border-t border-line" role="separator" data-merged-place-divider />}
-          {unnamed.length > 0 && <ul className="flex flex-col" data-merged-place-unnamed>{unnamed.map(row)}</ul>}
+          {unnamed.length > 0 && <>
+            {named.length > 0 && <h3 className="text-meta font-semibold text-muted" data-merged-place-unnamed-heading>{t('unnamedPlace')}</h3>}
+            <ul className="flex flex-col" data-merged-place-unnamed>{unnamed.map(row)}</ul>
+          </>}
         </div>;
       })()}
     </Sheet>}
