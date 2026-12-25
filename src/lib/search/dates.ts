@@ -1,4 +1,5 @@
 import * as chrono from "chrono-node";
+import {clockIn, offsetMinutes} from "@/lib/time/zone-rules";
 
 export function searchZone(value?: string | null): string {
   try {
@@ -13,9 +14,10 @@ export function searchZone(value?: string | null): string {
 
 // Same IANA local-date grouping used by Days; no server-local Date setters.
 export function localDate(instant: Date, zone: string): string {
+  const clock = clockIn(instant, zone);
   const parts = new Intl.DateTimeFormat("en", {
-    timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(instant);
+    timeZone: clock.timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(clock.value);
   const part = (name: string) => parts.find((entry) => entry.type === name)!.value;
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
@@ -43,15 +45,8 @@ export function localDateStart(date: string, zone: string): string {
   return new Date(low).toISOString();
 }
 
-function offsetMinutes(now: Date, zone: string): number {
-  const parts = new Intl.DateTimeFormat("en", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(now);
-  const part = (name: string) => Number(parts.find((entry) => entry.type === name)!.value);
-  const wall = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second"));
-  return (wall - Math.floor(now.getTime() / 1000) * 1000) / 60000;
-}
-
 export function parseSearchDates(text: string, zone: string, now: Date) {
-  const first = chrono.parse(text, { instant: now, timezone: offsetMinutes(now, zone) }, { forwardDate: false })[0];
+  const first = chrono.parse(text, { instant: now, timezone: offsetMinutes(now.getTime(), zone) }, { forwardDate: false })[0];
   if (!first) return { terms: text, from: null, to: null };
   const date = (part: chrono.ParsedComponents) => `${part.get("year")}-${String(part.get("month")).padStart(2, "0")}-${String(part.get("day")).padStart(2, "0")}`;
   let from = date(first.start);

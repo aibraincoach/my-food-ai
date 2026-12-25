@@ -1,4 +1,6 @@
 'use client';
+import {toLocalInput} from '@/lib/posts/eaten-at';
+import {deviceDay,deviceZone,wallInstant} from '@/lib/time/zone-rules';
 import SavedNutritionThumbnail from './SavedNutritionThumbnail';
 import {DisplayError} from '@/i18n/display-error';
 import {useFailureMessages} from '@/i18n/failure-messages';
@@ -24,13 +26,14 @@ export default function LogAgainSheet({target,onClose}:{target:LogTarget|null;on
  const [mode,setMode]=useState('now'); const [time,setTime]=useState('');const [date,setDate]=useState('');const [busy,setBusy]=useState(false);const [error,setError]=useState('');const lock=useRef(false);
  const mounted=useSyncExternalStore(()=>()=>{},()=>true,()=>false);
  const now=mounted?new Date():new Date(0); const current=formatDate(locale,now,Intl.DateTimeFormat().resolvedOptions().timeZone,{hour:'numeric',minute:'2-digit'});
- const chips:string[]=[]; const first=target?.firstPostAt?new Date(target.firstPostAt):null;
- const start=first?first.getHours()*60+Math.floor(first.getMinutes()/30)*30:0;
- for(let m=start;m<=Math.floor((now.getHours()*60+now.getMinutes())/30)*30;m+=30)chips.push(`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`);
+ const chips:string[]=[]; const first=target?.firstPostAt&&Number.isFinite(Date.parse(target.firstPostAt))?new Date(target.firstPostAt):null;
+ const minutes=(date:Date)=>{const [h,m]=toLocalInput(date).slice(11).split(':').map(Number);return h*60+Math.floor(m/30)*30;};
+ const start=first?minutes(first):0;
+ for(let m=start;m<=minutes(now);m+=30)chips.push(`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`);
  const sent=useRef<LogTarget|null>(null);
  const close=()=>{if(!lock.current){setError('');setMode('now');setTime('');setDate('');onClose();}};
  async function post(){if(!target||target.loading||lock.current||sent.current===target)return;lock.current=true;setBusy(true);setError('');
- try{const when=new Date(); if(mode!=='now'){if(!time||mode==='day'&&!date)throw new DisplayError(t('chooseDateTime'));if(mode==='day'){const [y,m,d]=date.split('-').map(Number);when.setFullYear(y,m-1,d);}const[h,m]=time.split(':').map(Number);when.setHours(h,m,0,0);}
+ try{let when=new Date(); if(mode!=='now'){if(!time||mode==='day'&&!date)throw new DisplayError(t('chooseDateTime'));const instant=wallInstant(`${mode==='day'?date:deviceDay(when)}T${time.slice(0,5)}`,deviceZone());if(instant===null)throw new DisplayError(t('chooseDateTime'));when=new Date(instant);}
  sent.current=target;onClose();void uploadManager.postCopy({id:target.id,saved:target.saved,eatenAt:when.toISOString()},target.name).catch(reason=>setCopyError({message:reason instanceof CaptureFailureError ? captureFailureText(reason.failure,tf)! : reason instanceof DisplayError?reason.message:t('mealLogFailed'),key:Date.now()}));setMode('now');setTime('');setDate('');if(pathname!=='/')router.push('/');
  }catch(e){setError(e instanceof CaptureFailureError ? captureFailureText(e.failure,tf)! : e instanceof DisplayError?e.message:t('mealLogFailed'));}finally{lock.current=false;setBusy(false);}}
  return <><Sheet hideClose open={!!target} onClose={close} label={tp('eatAgain')} panelStyle={{overflow:'hidden'}}>

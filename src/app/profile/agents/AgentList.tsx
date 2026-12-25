@@ -1,4 +1,5 @@
 'use client';
+import {deviceDay} from '@/lib/time/zone-rules';
 import {useLocale,useTranslations} from 'next-intl';
 import {formatDate} from '@/i18n/format';
 import Link from 'next/link';
@@ -17,7 +18,7 @@ export default function AgentList({ tokens,asOf }: { tokens: AgentListToken[];as
   useEffect(() => { if (toast) { const timer = setTimeout(() => setToast(false), 3000); return () => clearTimeout(timer); } }, [toast]);
   const stamp = (value: string, withTime = false) => {
     if (!local) return '';
-    const date = new Date(value), today = date.toDateString() === new Date(asOf).toDateString();
+    const date = new Date(value), today = deviceDay(date) === deviceDay(new Date(asOf));
     const day = today && withTime ? t('todayLower') : formatDate(locale,date,zone!,{month:'short',day:'numeric'});
     return withTime?t('stampWithTime',{date:day,time:formatDate(locale,date,zone!,{hour:'numeric',minute:'2-digit'})}):day;
   };
