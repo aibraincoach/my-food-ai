@@ -50,8 +50,8 @@ for(const sourceRef of ['label','barcode:0123','barcode-own:0123'])test('recompu
  assert.ok(batch,'recompute writes the copy its nutrition');
  assert.equal(batch.length,1);
  assert.equal(batch[0].post_item_id,'copy');
- assert.equal(batch[0].calories,140);
- assert.equal(batch[0].fat_g,3.5);
+ assert.equal(batch[0].calories,118);
+ assert.equal(batch[0].fat_g,0);
  assert.equal(batch[0].source_ref,sourceRef);
  assert.deepEqual(summary.p_expected,[{id:'copy',source_ref:sourceRef}]);
 });

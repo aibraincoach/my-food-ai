@@ -12,7 +12,7 @@ The owner dispatched [the Fleet 13 plan](https://github.com/aibraincoach/my-food
 | 2 — Sugars, Total | Done: merged; six sugar values backfilled (#547) | #524 closed after migration/readback and merge |
 | 3 — whole detail photo | #556 merged; six local production page checks passed | #525 stays open for owner phone acceptance |
 | 4 — barcode outages | #546 merged; provider errors 500/429 reject; true 404 returns null | #451 reopened for a second branded pack on three phones |
-| 5 — label serving basis | #548 merged; real-provider and local page checks passed | #452 stays open for owner's Goldfish image and phones |
+| 5 — label serving basis | #548 merged; real-provider and local page checks passed | #452 stays open for owner's snack pack image and phones |
 
 ## What changed and why
 
@@ -90,7 +90,7 @@ Production migrations applied in order after their reviews and before their resp
 
 Created [#557 — An incomplete saved label can hide a barcode provider outage](https://github.com/aibraincoach/my-food-ai/issues/557). Both provider catch branches may suppress an error for source=label/per_100 data while mergeProduct also needs name and serving_unit. The database permits those fields to be null. This pre-existing source-confirmed edge is outside the small provider error-classification fix. No production failure is claimed. BACKLOG.md was committed before filing at `17b5e900` and after filing at `f43f8120`. No other issues were created by this run.
 
-The reviewer recommended additional resolver-boundary coverage for #546; it was non-blocking. Existing overlapping food-name chips remain unchanged. A redundant same-transaction initial-comment UPDATE is an optional micro-optimization, classified by the reviewer as no correctness defect; distinct USDA sources on repeated food names are intentionally both disclosed. Production phone acceptance, the Goldfish photo and owner macaroni re-analysis remain outside the coder's checks. Stored card images retain their old sugar text as the plan disclosed. No model-made estimates, CAPTCHA activation or sign-up hammer were added.
+The reviewer recommended additional resolver-boundary coverage for #546; it was non-blocking. Existing overlapping food-name chips remain unchanged. A redundant same-transaction initial-comment UPDATE is an optional micro-optimization, classified by the reviewer as no correctness defect; distinct USDA sources on repeated food names are intentionally both disclosed. Production phone acceptance, the owner's snack pack photo and owner macaroni re-analysis remain outside the coder's checks. Stored card images retain their old sugar text as the plan disclosed. No model-made estimates, CAPTCHA activation or sign-up hammer were added.
 
 ## Validation and cleanup
 
