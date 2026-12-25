@@ -33,7 +33,7 @@ import { PackPhotoUpload } from "@/lib/media/pack-photo-upload";
 
 import {barcodePhotoOutcome,barcodeDecoderOutcome} from "@/lib/media/barcode-photo";
 import { decodeBarcode, decodeBarcodeFile, loadBarcodeDecoder } from "@/components/BarcodeScanner";
-import { barcodeAmounts, amountInBasis, packageAmount, type BarcodeProduct } from "@/lib/fdc/barcode-product";
+import { barcodeAmounts, amountInBasis, packageAmount, productSource, type BarcodeProduct } from "@/lib/fdc/barcode-product";
 import { formatNutrition } from "@/lib/nutrition/totals";
 import FirstRunHint from "@/components/FirstRunHint";
 import ModeStrip, { BarcodeGlyph, useModeSwipe } from "@/components/ModeStrip";
@@ -622,7 +622,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
     try {
       const eatenAt=when===null?new Date().toISOString():fromLocalInput(when);
       if(!eatenAt)throw new DisplayError(tf('route_6572182f4064'));
-      await uploadManager.postFood({gtin:product.gtin,amount:portion,unit:product.basisUnit,eaten_at:eatenAt},product.name,[packPhotoRef.current.file],packOperationRef.current??undefined);
+      await uploadManager.postFood({gtin:product.gtin,source:productSource(product),amount:portion,unit:product.basisUnit,eaten_at:eatenAt},product.name,[packPhotoRef.current.file],packOperationRef.current??undefined);
       packOperationRef.current=null;
       if (pendingFilesRef.current.length || shotsRef.current.length) {
         // A multi-selection is retained until the user explicitly continues it.

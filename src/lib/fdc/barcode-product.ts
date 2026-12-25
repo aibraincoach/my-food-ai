@@ -5,6 +5,7 @@ export interface BarcodeNutrition {
   calories: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null;
   fibre_g: number | null; sugar_g: number | null; sodium_mg: number | null;
 }
+export type ProductSource = "usda" | "off";
 export interface BarcodeProduct {
   attribution?: "off";
   recordDescription?:string|null;recordDataType?:string|null;
@@ -17,6 +18,10 @@ export interface BarcodeProduct {
   micronutrients: { nutrientId: number; nutrientName: string; unitName: string; value: number; basis: "portion" }[];
   per100g: BarcodeNutrition;
 }
+
+/** The service a scanned product's record came from; none for a product known only from the person's own label. */
+export const productSource = (product: Pick<BarcodeProduct, "attribution" | "fdcId">): ProductSource | undefined =>
+  product.attribution === "off" ? "off" : product.fdcId ? "usda" : undefined;
 
 const NUTRIENT_IDS: Record<keyof BarcodeNutrition, number[]> = {
   calories: [1008], protein_g: [1003], carbs_g: [1005], fat_g: [1004], fibre_g: [1079], sugar_g: [2000, 1063], sodium_mg: [1093],
