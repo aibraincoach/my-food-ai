@@ -1,12 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {parseMealReport,retryDelivery,deliveryAfterFailure,numberReasons,downReasons} from '../src/lib/reports/contract.ts';
+import {parseMealReport,retryDelivery,deliveryAfterFailure,numberReasons,downFeedbackReasons} from '../src/lib/reports/contract.ts';
 import {reportMailConfig,reportMail,deliverReport,REPORT_MAIL_FIELDS} from '../src/lib/reports/mail.ts';
 const a='10000000-0000-4000-8000-000000000001',b='10000000-0000-4000-8000-000000000002';
 const report={requestId:a,modelCommentId:b,fingerprint:'a'.repeat(32),kind:'numbers',targetItemId:null,reason:'high',note:'🍷'.repeat(280)};
 test('actual API parser admits owner report vocabulary, Unicode boundary and explicit Skip; refuses caller snapshots/identity/recipient',()=>{
  assert.deepEqual(parseMealReport(report),report);
  for(const reason of numberReasons)assert.ok(parseMealReport({...report,reason,targetItemId:b}));
- for(const reason of downReasons)assert.ok(parseMealReport({...report,kind:'down',reason}));
+ for(const reason of downFeedbackReasons)assert.ok(parseMealReport({...report,kind:'down',reason}));
+ assert.equal(parseMealReport({...report,kind:'down',reason:'none'}),null);
  for(const bad of [{...report,note:'🍷'.repeat(281)},{...report,note:null},{...report,kind:'down',targetItemId:b},{...report,targetItemId:'foreign'},{...report,reason:'too_slow'},{...report,fingerprint:'x'},{...report,userId:a},{...report,recipient:'secret'},{...report,numbers:{calories:0}}])assert.equal(parseMealReport(bad),null);
 });
 const fields={REPORT_MAIL_SMTP_HOST:'smtp.invalid',REPORT_MAIL_SMTP_PORT:'465',REPORT_MAIL_SMTP_SECURE:'true',REPORT_MAIL_SMTP_USER:'synthetic',REPORT_MAIL_SMTP_PASSWORD:'synthetic-secret',REPORT_MAIL_FROM:'sender@example.invalid',RT_REPORT_EMAIL:'recipient@example.invalid'};

@@ -10,8 +10,8 @@ import {ConsoleFrame,ConsoleTime} from '../console-presentation';
 import postCopy from '../../../../messages/en.json';
 
 const downReasonLabel=(reason:string)=>{
- const key=`estimateReason_${reason}` as keyof typeof postCopy.post;
- return typeof postCopy.post[key]==='string'?postCopy.post[key]:copy.reportReasonOther;
+ const key=`estimateReason_${reason}` as keyof typeof postCopy.postMenu;
+ return typeof postCopy.postMenu[key]==='string'?postCopy.postMenu[key]:copy.reportReasonOther;
 };
 const reasonLabel=(reason:string)=>reason==='high'?copy.reportReasonHigh:reason==='low'?copy.reportReasonLow:reason==='wrong_food'?copy.reportReasonWrongFood:reason==='whole_meal'?copy.reportReasonWholeMeal:reason==='too_slow'||reason==='wrong_numbers'||reason==='confusing'||reason==='other'?downReasonLabel(reason):copy.reportReasonOther;
 const totalLabel=(key:string)=>key==='thumbs_up'?copy.feedbackTotalThumbsUp:key==='thumbs_down'?copy.feedbackTotalThumbsDown:key==='too_slow_only'?copy.feedbackTotalTooSlow:key==='data_wrong'?copy.feedbackTotalDataWrong:key==='other_reason'?copy.feedbackTotalOther:key==='no_reason'?copy.feedbackTotalNoReason:key;

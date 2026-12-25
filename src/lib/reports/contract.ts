@@ -1,7 +1,7 @@
 export const numberReasons = ['high','low','wrong_food','other'] as const;
 export const downReasons = ['too_slow','wrong_food','wrong_numbers','confusing','other','none'] as const;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const downFeedbackReasons=['too_slow','wrong_food','wrong_numbers','confusing','other'] as const;
+export const downFeedbackReasons=['too_slow','wrong_food','wrong_numbers','confusing','other'] as const;
 export type MealReport = {requestId:string;modelCommentId:string;fingerprint:string;kind:'numbers'|'down';targetItemId:string|null;reason:string;note:string;reasons?:string[]};
 export function parseMealReport(value:unknown):MealReport|null {
  if(!value||typeof value!=='object'||Array.isArray(value))return null;
