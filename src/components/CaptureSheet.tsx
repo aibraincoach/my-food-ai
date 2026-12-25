@@ -85,7 +85,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const stillTheirs=useCallback(()=>{
     const now=storedSessionOwner();
     if(!openedBy||!now||now===openedBy)return true;
-    onClose();return false;
+    uploadManager.noticeSignIn();onClose();return false; // The page lets go of the rest too, so their next sheet isn't closed.
   },[openedBy,onClose]);
   const operationRef=useRef<string|null>(resumed?.operationId??null);
   const [operationId,setOperationId]=useState(resumed?.operationId??null);

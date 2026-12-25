@@ -62,6 +62,8 @@ try {
     await until(() => sends.slice(before).some(send => send.who === 'A' && send.body.includes('Meal of A')), 'A can post it');
     report.push({engine, news, version: browser.version(), sendsAsA: sends.length});
 
+    // Nothing stored from here on.
+    await page.evaluate(() => new Promise(done => { const ask = indexedDB.open('mfa-uploads'); ask.onsuccess = () => { const db = ask.result, tx = db.transaction([...db.objectStoreNames], 'readwrite'); for (const name of db.objectStoreNames) tx.objectStore(name).clear(); tx.oncomplete = () => { db.close(); done(); }; }; }));
     // Words alone: nothing of the meal is stored yet when B signs in, so only the sheet knows who typed them.
     await page.goto(app, {waitUntil: 'load'}); await openSheet();
     await page.locator('input[type=file]:not([capture])').first().setInputFiles({name: 'meal.jpg', mimeType: 'image/jpeg', buffer: image});
@@ -72,7 +74,6 @@ try {
     await signIn('A');
 
     // Offline, a photo still knows whose it is.
-    await page.evaluate(() => new Promise(done => { const ask = indexedDB.open('mfa-uploads'); ask.onsuccess = () => { const db = ask.result, tx = db.transaction([...db.objectStoreNames], 'readwrite'); for (const name of db.objectStoreNames) tx.objectStore(name).clear(); tx.oncomplete = () => { db.close(); done(); }; }; }));
     await page.goto(app, {waitUntil: 'load'}); await openSheet(); await context.setOffline(true);
     await page.locator('input[type=file]:not([capture])').first().setInputFiles({name: 'meal.jpg', mimeType: 'image/jpeg', buffer: image});
     await until(async () => (await rows()).some(row => row.ownerId === ids.A), 'an offline photo is stored under A');

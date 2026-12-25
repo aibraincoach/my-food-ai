@@ -107,6 +107,8 @@ export class UploadManager {
         if (owner && owner !== this.ownerId) { this.setOwner(owner); if (replaced) void this.initialize(owner); }
         return this.ownerId;
     }
+    /** For a screen that finds someone else signed in: everything of the person before leaves this page. */
+    noticeSignIn = () => { this.who(); };
     private sendAs(entry: Entry, ...[input, init]: Parameters<typeof fetch>) { return fetchAs(entry.data.ownerId, input, init, this.foodRequest); }
     private signedIn(code: CaptureFailure['code']): string {
         const before = this.ownerId, owner = this.who();
