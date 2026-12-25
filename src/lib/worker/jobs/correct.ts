@@ -100,7 +100,7 @@ const correct:JobHandler=async(admin,job)=>{
    await markReady(job.post_id,admin,job.id);return;
    }
    // A later removal starts from this analysis, so it has to match the photos the meal has now.
-   const {error,status}=await admin.from('posts').update({removal_analysis_base:base}).eq('id',job.post_id);
+   const {error,status}=await admin.rpc('save_food_analysis_base',{p_post_id:job.post_id,p_job_id:job.id,p_base:base});
    if(error)throw ioError('Food analysis base could not be saved.',error,status);
   }
  }

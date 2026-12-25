@@ -41,4 +41,24 @@ begin
 end $$;
 revoke all on function public.persist_removal_stopped(uuid,uuid,uuid[],jsonb,jsonb) from public,anon,authenticated;
 grant execute on function public.persist_removal_stopped(uuid,uuid,uuid[],jsonb,jsonb) to service_role;
+
+-- #1987: an added photo that is read against the meal as it stands still saves its fresh food reading,
+-- but only while this job owns the meal and the reading covers exactly the photos the meal has now.
+create function public.save_food_analysis_base(p_post_id uuid,p_job_id uuid,p_base jsonb) returns void
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare actual uuid[]; proposed uuid[];
+begin
+ perform 1 from public.posts where id=p_post_id for update;
+ if not found or not public.post_work_matches(p_post_id,p_job_id) then raise exception 'Food reading no longer owns meal' using errcode='PT409';end if;
+ perform 1 from public.jobs where id=p_job_id and post_id=p_post_id and kind='correct' and status='running' and payload->>'photo_added'='true' for update;
+ if not found then raise exception 'Known food addition required' using errcode='42501';end if;
+ if jsonb_typeof(p_base->'rows') is distinct from 'array' or jsonb_typeof(p_base->'food_photo_ids') is distinct from 'array' then raise exception 'Invalid food analysis base' using errcode='22023';end if;
+ select coalesce(array_agg(id order by id),'{}') into actual from public.post_media where post_id=p_post_id and kind='photo' and not not_eaten;
+ select coalesce(array_agg(value::uuid order by value::uuid),'{}') into proposed from jsonb_array_elements_text(p_base->'food_photo_ids');
+ if actual is distinct from proposed then raise exception 'Food analysis base photos changed' using errcode='PT409';end if;
+ update public.posts set removal_analysis_base=p_base where id=p_post_id;
+end $$;
+revoke all on function public.save_food_analysis_base(uuid,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.save_food_analysis_base(uuid,uuid,jsonb) to service_role;
+notify pgrst,'reload schema';
 commit;
