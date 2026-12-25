@@ -157,3 +157,18 @@ test('the sign-in as the library stores it names its owner at once, offline and 
  assert.equal(storedSessionOwner('sb-ref-auth-tokenx; sb-ref-auth-token='+encodeURIComponent(JSON.stringify({access_token:token})),at),'a');
  for(const cookies of ['','promo=50%','sb-other-auth-token=base64-x','sb-ref-auth-token=broken%'])assert.equal(storedSessionOwner(cookies,at),null);
 });
+
+test("every photo request names its owner; when the server refuses B's sign-in, A's draft stays and A can send it",async()=>{
+ unownedPhotoNotice.clear();const rows=new Map(),seen=[];let person='a',arrives='b';
+ const image={original:new Blob(['o']),feed:new Blob(['f']),phash:'1',width:1,height:1};
+ // The page still reads A at the instant it sends; the request arrives with B's cookie.
+ const request=async(url,options)=>{if(url!=='/api/posts')return new Response(null,{status:200});const body=JSON.parse(options.body);seen.push([options.method,body.owner_id,arrives]);
+  if(body.owner_id!==arrives){person=arrives;return Response.json({message_code:'route_0b8ac49fa994'},{status:403});}
+  return Response.json(options.method==='POST'?{postId:body.operation_id,uploads:[{position:0,originalSignedUrl:'/o',originalPath:'a/o',feedSignedUrl:'/f',feedPath:'a/f'}]}:{ok:true});};
+ const store={all:async()=>[...rows.values()].map(row=>structuredClone(row)),allIntents:async()=>[],put:async row=>{rows.set(row.operationId,structuredClone(row));},putIntent:async()=>{},removeIntent:async()=>{},remove:async id=>{rows.delete(id);},clear:async()=>{}};
+ const m=new UploadManager(store,()=>new PostUploadDraft(async()=>image,request),async()=>{},async()=>{throw Error('no network');},()=>person,undefined,undefined,acknowledgedAudienceNotice);
+ void m.initialize('a');const id=m.stage([photo()],{...fields,caption:'mine'});await settle();
+ assert.deepEqual(seen,[['POST','a','b']]);assert.deepEqual(m.list(),[]);assert.deepEqual([rows.get(id).ownerId,rows.get(id).caption,rows.get(id).posted],['a','mine',false]);
+ person=arrives='a';await m.initialize('a');await settle();assert.equal(m.fields(id).caption,'mine');assert.equal(await m.post(id),true);await settle();
+ assert.ok(seen.some(([method,owner])=>method==='PUT'&&owner==='a'));assert.ok(seen.every(([,owner])=>owner==='a'));assert.equal(rows.size,0);
+});

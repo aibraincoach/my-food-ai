@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- Private owner images bypass paid optimization. */
 "use client";
+import {storedSessionOwner} from '@/lib/auth/stored-session-owner';
 import BarcodePrompt from './BarcodePrompt';
 import {MODAL_LAYER,openModalFocus,backdropDismiss,type FocusReturn} from '@/lib/ui/modal';
 import AudienceSheet from '@/components/social/AudienceSheet';
@@ -413,10 +414,12 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
     setLabelState("reading");setError(null);
     if(packPhotoRef.current)URL.revokeObjectURL(packPhotoRef.current.previewUrl);
     const shot={file,previewUrl:URL.createObjectURL(file)};packPhotoRef.current=shot;setPackPhoto(shot);
+    const owner=storedSessionOwner()??undefined;
     try{
-      labelUploadRef.current??=new PackPhotoUpload();
+      if(labelUploadRef.current?.ownerId!==owner)labelUploadRef.current=null;
+      labelUploadRef.current??=new PackPhotoUpload(undefined,undefined,undefined,undefined,owner);
       const photo=await labelUploadRef.current.prepare(file);labelPhotoRef.current=photo;
-      const response=await fetch("/api/label/read",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({photo_path:photo.path})});
+      const response=await fetch("/api/label/read",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({photo_path:photo.path,owner_id:owner})});
       const result=await response.json();if(!response.ok)throw new CaptureFailureError(failureFromResponse(result));
       if(!mountedRef.current)return;
       if(!result.reading.is_label||!result.reading.per_serving){setLabelState("missing");return;}

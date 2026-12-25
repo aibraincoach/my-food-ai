@@ -163,7 +163,7 @@ export class UploadManager {
     }
     fields(id:string):DraftFields|null { const data=this.mine(id)?.data; return data?{caption:data.caption,eatenAt:data.eatenAt,location:data.location,options:{...data.options}}:null; }
     newest() { return [...this.entries.values()].filter(e => this.mine(e.data.operationId) && !e.data.posted).sort((a, b) => b.data.createdAt - a.data.createdAt)[0]?.data ?? null; }
-    private attachSnapshot(entry: Entry) { const draft = entry.draft; draft.setOwnerCheck?.(() => this.holds(entry)); draft.setProgress((sent, total) => { if (entry.deleted || entry.draft !== draft)
+    private attachSnapshot(entry: Entry) { const draft = entry.draft; draft.setOwnerCheck?.(() => this.holds(entry), entry.data.ownerId); draft.setProgress((sent, total) => { if (entry.deleted || entry.draft !== draft)
         return; entry.data.sent = sent; entry.data.total = total; this.notify(entry, 'upload-progress'); }); draft.setSnapshotListener?.(async (snapshot) => { if (entry.deleted || entry.finished || entry.draft !== draft)
         return; entry.data.snapshot = snapshot; await this.persist(entry); }); }
     private make(data: StoredUpload) { const entry: Entry = { data, selectedFiles: [...data.files], draft: this.makeDraft(), previewUrl: data.files[0] ? URL.createObjectURL(data.files[0]) : '', active: null, version: 0, rerun: false, deleted: false, finished: false, writing: Promise.resolve() }; if (data.snapshot)
@@ -349,7 +349,7 @@ export class UploadManager {
     private async submitAttachment(entry:Entry):Promise<{postId:string}> {
         const d=entry.data,attachment=d.attachment!;
         if(!d.attachmentPhoto){
-            entry.attachmentUpload??=new PackPhotoUpload(this.encodeShot,(...args)=>{if(!this.holds(entry))throw new CaptureFailureError({code:'error_3288af35d828'});return this.foodRequest(...args);});
+            entry.attachmentUpload??=new PackPhotoUpload(this.encodeShot,(...args)=>{if(!this.holds(entry))throw new CaptureFailureError({code:'error_3288af35d828'});return this.foodRequest(...args);},undefined,undefined,d.ownerId);
             // #970: a photo that never reached storage says so; the chip shows d.failure beside Try again.
             try{d.attachmentPhoto=await entry.attachmentUpload.prepare(d.files[0]);}
             catch(error){

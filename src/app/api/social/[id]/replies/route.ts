@@ -29,11 +29,12 @@ export async function GET(request: Request, {params}: Context) {
 }
 
 export async function POST(request: Request, {params}: Context) {
-  const db = await engagementClient(request);
+  const input: unknown = await request.json().catch(() => null);
+  const db = await engagementClient(request, (input as {owner_id?: unknown} | null)?.owner_id);
   if (db instanceof Response) return db;
   const {id} = await params;
   if (!isUuid(id)) return engagementError(404);
-  const parsed = parseReplyBody(await request.json().catch(() => null));
+  const parsed = parseReplyBody(input);
   if (parsed === null) return engagementError(400);
   const {data, error} = await db.rpc('add_meal_reply', {
     p_post_id: id, p_body: parsed.body, p_media_id: parsed.mediaId,

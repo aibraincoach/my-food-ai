@@ -1,3 +1,4 @@
+import {belongsToAnother,OTHER_SIGN_IN} from '@/lib/auth/claimed-owner';
 import {withModelBudget} from '@/lib/limits/model-budget';
 import {serviceMediaStore} from '@/lib/media/store/supabase-server';
 import { capUser } from "@/lib/limits/user-cap";
@@ -8,8 +9,9 @@ import { readNutritionLabel } from "@/lib/meta/label";
 export async function POST(request:Request){
  const client=await createClient();const {data:{user}}=await client.auth.getUser();
  if(!user)return NextResponse.json({message_code: "route_ac6a88b19530"},{status:401});
- const capped = await capUser(user.id,"label",undefined,{anonymous:user.is_anonymous===true}); if (capped) return capped;
  const body=await request.json().catch(()=>null);const path=body?.photo_path;
+ if(belongsToAnother(body?.owner_id,user.id))return NextResponse.json(OTHER_SIGN_IN,{status:403});
+ const capped = await capUser(user.id,"label",undefined,{anonymous:user.is_anonymous===true}); if (capped) return capped;
  if(typeof path!=="string"||!new RegExp(`^${user.id}/[0-9a-f-]{36}/0[.]jpg$`).test(path))return NextResponse.json({message_code: "route_315d69d0b774"},{status:400});
  const admin=createAdminClient();
  const {data:photo,error}=await serviceMediaStore(admin).download(path);

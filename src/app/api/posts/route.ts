@@ -1,3 +1,4 @@
+import {belongsToAnother,OTHER_SIGN_IN} from '@/lib/auth/claimed-owner';
 import {requestAuthorLocale} from '@/lib/posts/author-locale';
 import {abortSignals} from '@/lib/cancellation';
 import {isMealVisibility} from "@/lib/social/visibility";
@@ -28,6 +29,7 @@ export async function POST(request: Request) {
   const { data: { user } } = await db.auth.getUser();
   if (!user) return NextResponse.json({ message_code: "route_ac6a88b19530" }, { status: 401 });
   const body = await request.json().catch(() => null);
+  if (belongsToAnother(body?.owner_id,user.id)) return NextResponse.json(OTHER_SIGN_IN, { status: 403 });
   if (!body || typeof body.caption !== "string" || body.caption.length > 2000 || body.caption.includes("\u0000")) return NextResponse.json({ message_code: "route_277df75eda6a" }, { status: 400 });
   if(body.save_as_meal!==undefined&&typeof body.save_as_meal!=='boolean')return NextResponse.json({message_code: "route_f4094c5e9670"},{status:400});
   if(body.show_on_map!==undefined&&typeof body.show_on_map!=='boolean')return NextResponse.json({message_code: "unknownFailure"},{status:400});
@@ -83,6 +85,7 @@ export async function PUT(request: Request) {
   const { data: { user } } = await db.auth.getUser();
   if (!user) return NextResponse.json({ message_code: "route_ac6a88b19530" }, { status: 401 });
   const body = await request.json().catch(() => null);
+  if (belongsToAnother(body?.owner_id,user.id)) return NextResponse.json(OTHER_SIGN_IN, { status: 403 });
   if (!isUuid(body?.postId)) return NextResponse.json({ message_code: "route_fbbb6b3433e9" }, { status: 400 });
   try {
     const postId = await publishUpload(createAdminClient(), user.id, body.postId,await requestAuthorLocale(request));

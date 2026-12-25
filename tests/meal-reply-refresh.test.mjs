@@ -40,6 +40,7 @@ function fixture({failWrites=false,failDelete=false,comments=2}={}){
     },
     createContext:()=>({Provider:'like-provider'}),
   };
+  const signedIn={id:'a'},sent=[];
   const deps={
     react,
     'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'Fragment'},
@@ -49,6 +50,7 @@ function fixture({failWrites=false,failDelete=false,comments=2}={}){
     '@/lib/auth/shared-return':{withSharedReturn:path=>path},
     '@/lib/cancellation':{abortSignals:{scope:()=>({dispose(){}}),timeout:()=>undefined}},
     '@/lib/social/comment-count':store,
+    '@/lib/auth/stored-session-owner':{storedSessionOwner:()=>signedIn.id},
     '@/components/PostHandle':{useProfileIdentity:()=>({handle:'test-owner'})},
     '@/components/UndoToast':{default:'toast'},
     '@/components/ui/ActionButton':{ActionButton:'button'},
@@ -59,9 +61,9 @@ function fixture({failWrites=false,failDelete=false,comments=2}={}){
     '@/i18n/format':{formatNumber:(_locale,value)=>String(value)},
   };
   const require=name=>{assert.ok(name in deps,name);return deps[name];};
-  const fetch=async(path,{method='GET'}={})=>{
+  const fetch=async(path,{method='GET',body}={})=>{
     if(method==='GET')return {ok:true,json:async()=>({replies:[],next:null})};
-    mutations.push({method,path});
+    mutations.push({method,path});if(body)sent.push(JSON.parse(body));
     return {ok:failDelete&&method==='DELETE'?false:!failWrites,json:async()=>({id:'reply-id'})};
   };
   const replies={},reactions={};
@@ -77,7 +79,7 @@ function fixture({failWrites=false,failDelete=false,comments=2}={}){
     mount=false;
     return nodes([replyTree,reactionTree]);
   }
-  return {render,effects,mutations,refreshes:()=>refreshes};
+  return {render,effects,mutations,signedIn,sent,refreshes:()=>refreshes};
 }
 function countLabel(tree){return tree.find(node=>node.props['aria-label']?.startsWith('comments:'))?.props['aria-label'];}
 async function send(f){
@@ -143,4 +145,16 @@ test('comment-count store clears its delta when the last subscriber unmounts',as
   assert.equal(store.commentCountDelta('meal-id'),0);
   store.adjustCommentCount('meal-id',1);
   assert.equal(store.commentCountDelta('meal-id'),0);
+});
+
+test('a comment names the person who began it, also when someone else signs in before it is sent',async()=>{
+  const f=fixture({failWrites:true});
+  f.render();for(const effect of f.effects)effect();await settle();
+  const type=value=>f.render().find(node=>node.type==='textarea').props.onChange({target:{value}});
+  const submit=async()=>{f.render().find(node=>node.type==='form').props.onSubmit({preventDefault(){}});await settle();};
+  type('Words');f.signedIn.id='b';type('Words of A');await submit();
+  assert.deepEqual(f.sent.map(row=>row.owner_id),['a']);
+  assert.equal(f.render().find(node=>node.type==='textarea').props.value,'Words of A');
+  type('');type('Words of B');await submit();
+  assert.deepEqual(f.sent.map(row=>row.owner_id),['a','b']);
 });

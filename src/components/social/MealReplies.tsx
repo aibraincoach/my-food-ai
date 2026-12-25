@@ -8,6 +8,7 @@ import {formatNumber} from '@/i18n/format';
 import {Sheet} from '@/components/ui/Sheet';
 import {abortSignals} from '@/lib/cancellation';
 import {adjustCommentCount} from '@/lib/social/comment-count';
+import {storedSessionOwner} from '@/lib/auth/stored-session-owner';
 import Avatar from '@/components/Avatar';
 import {Icon} from '@/components/ui/Icon';
 import {LocalTime} from '@/components/LocalTime';
@@ -37,6 +38,7 @@ export default function MealReplies({postId, signedIn, photoOrder = []}: {postId
   const [selected, setSelected] = useState<Reply | null>(null);
   const [composerMediaId, setComposerMediaId] = useState<string | null>(() => photoOrder.length > 1 ? photoOrder[0] ?? null : null);
   const mutation = useRef(false);
+  const writer = useRef<string | null>(null); // Who began these words; the server refuses them from anyone else.
   const path = '/api/social/' + postId + '/replies';
   const multiPhoto = photoOrder.length > 1;
 
@@ -105,7 +107,7 @@ export default function MealReplies({postId, signedIn, photoOrder = []}: {postId
       const response = await fetch(path, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({body: text, ...(mediaId ? {mediaId} : {})}),
+        body: JSON.stringify({body: text, ...(writer.current ? {owner_id: writer.current} : {}), ...(mediaId ? {mediaId} : {})}),
         signal: abortSignals.timeout(8000),
       });
       if (!response.ok) throw Error();
@@ -170,7 +172,7 @@ export default function MealReplies({postId, signedIn, photoOrder = []}: {postId
         <button type="button" className="min-h-11 px-1" aria-label={tt('clearAboutPhoto')} onClick={() => setComposerMediaId(null)}>×</button>
       </p>}
       <div className="flex items-end gap-2">
-        <textarea aria-label={t('addComment')} placeholder={t('addComment')} value={body} onChange={event => setBody(event.target.value)}
+        <textarea aria-label={t('addComment')} placeholder={t('addComment')} value={body} onChange={event => { if (!body) writer.current = storedSessionOwner(); setBody(event.target.value); }}
           maxLength={1000} rows={1} className="min-h-11 min-w-0 flex-1 resize-y rounded-field bg-field px-3 py-2.5 text-[14px]"/>
         <button type="submit" disabled={!body.trim() || !viewerHandle || action !== null || loading}
           aria-label={t('sendComment')} className="flex size-11 shrink-0 items-center justify-center rounded-field bg-text text-surface disabled:opacity-40">
