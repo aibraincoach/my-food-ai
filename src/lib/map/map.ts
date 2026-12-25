@@ -1,6 +1,8 @@
 // Shared map rules for both maps (#1261). Everything here is pure and safe for
 // the browser: no map service is contacted; tiles come from our own origin.
 
+import type { SharedNumbers } from "@/lib/social/shared-numbers";
+
 export const MAP_AREA_METERS = 500;
 export const MAP_AREA_STEP_DEG = 0.0045;
 export const MAP_MIN_PEOPLE_PER_AREA = 2;
@@ -34,6 +36,7 @@ export type AreaMeal = {
   caption: string;
   photos: { url: string; width: number | null; height: number | null; not_eaten: boolean }[];
   items: unknown[];
+  numbers?: SharedNumbers;
 };
 export type MapArea = { id: string; lat: number; lng: number; count: number; meals: AreaMeal[] };
 export type AreaMapData = { areas: MapArea[]; viewerHasLocation: boolean };

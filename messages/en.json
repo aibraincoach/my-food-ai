@@ -1711,6 +1711,9 @@
     "nutrient_1190": "Folate (DFE)"
   },
   "social": {
+    "numbersComing": "Nutrition is on its way",
+    "numbersUpdating": "Updating",
+    "photoComing": "The photo is on its way",
     "settingsTitle": "People and sharing",
     "feedTitle": "Meals from people I follow",
     "settings": "Settings",

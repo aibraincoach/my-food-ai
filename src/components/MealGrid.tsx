@@ -5,7 +5,8 @@ import {AudienceIcon} from '@/components/social/AudienceSheet';
 import ProfileNutritionTile from '@/components/ProfileNutritionTile';
 import type {ReactNode} from 'react';
 import type {GridPost} from '@/lib/posts/grid';
-export type MealGridPost=Pick<GridPost,'id'|'caption'|'status'|'eaten_at'|'photoUrl'|'items'|'isDrink'> & Partial<Pick<GridPost,'created_at'|'visibility'|'shared_by_link'>>;
+import {hasNumbers,type SharedNumbers} from '@/lib/social/shared-numbers';
+export type MealGridPost=Pick<GridPost,'id'|'caption'|'status'|'eaten_at'|'photoUrl'|'items'|'isDrink'> & Partial<Pick<GridPost,'created_at'|'visibility'|'shared_by_link'>> & {sharedNumbers?:SharedNumbers;waitsForPhoto?:boolean};
 /** Same tiles for own and followed profiles; owner metadata stays on own tiles. */
 export default function MealGrid({posts,shared=false,complete=true,children}:{posts:MealGridPost[];shared?:boolean;complete?:boolean;children?:ReactNode}){
  const t=useTranslations('profile'),ts=useTranslations('social'),tshare=useTranslations('post.share');
@@ -17,6 +18,7 @@ export default function MealGrid({posts,shared=false,complete=true,children}:{po
     // Authenticated and opaque capability images both bypass the public optimizer.
     // eslint-disable-next-line @next/next/no-img-element
     <img src={post.photoUrl} alt={post.caption||t('meal')} loading="lazy" decoding="async" width={640} height={640} className="h-full w-full object-cover"/>
+    :shared&&(post.waitsForPhoto||!hasNumbers({numbers:post.sharedNumbers}))?!post.waitsForPhoto&&<span data-i18n-stored="caption" className="line-clamp-4 p-2 text-center text-detail [overflow-wrap:anywhere]">{post.caption}</span>
     :post.status!=='ready'?<span className="text-meta text-muted">{t(post.status==='failed'?'analyseFailed':post.status==='needs_input'?'needsInput':'processing')}</span>:<ProfileNutritionTile post={post}/>}
   </Link>)}
   {children}

@@ -1,4 +1,5 @@
 'use client';
+import {hasNumbers} from '@/lib/social/shared-numbers';
 import {useEffect, useState} from 'react';
 import Link from 'next/link';
 import {useLocale, useTranslations} from 'next-intl';
@@ -47,7 +48,7 @@ export default function DiscoverMap({signedIn}: {signedIn: boolean}) {
     if (!bounds) return;
     let live = true;
     const controller = new AbortController();
-    fetch(`/api/map/areas?bbox=${boundsQuery(bounds)}`, {cache: 'no-store', signal: controller.signal})
+    fetch(`/api/map/areas?bbox=${boundsQuery(bounds)}&unfinished=1`, {cache: 'no-store', signal: controller.signal})
       .then(async response => {
         if (!response.ok) throw Error();
         const parsed = parseAreaMapResponse(await response.json());
@@ -82,7 +83,7 @@ export default function DiscoverMap({signedIn}: {signedIn: boolean}) {
           <span className="block truncate text-body">{meal.caption.trim() || t('openMeal')}</span>
           <span className="block text-meta text-muted">@{meal.handle} · {formatDate(locale, new Date(meal.eaten_at), 'UTC', {month: 'short', day: 'numeric'})}</span>
         </span>
-        <span className="text-meta text-muted">{formatTotalEnergy(sumNutrition(meal.items as Parameters<typeof sumNutrition>[0]), tn, locale)} kcal</span>
+        {hasNumbers(meal) && <span className="text-meta text-muted">{formatTotalEnergy(sumNutrition(meal.items as Parameters<typeof sumNutrition>[0]), tn, locale)} kcal</span>}
       </Link>
     </li>)}
   </ul>;

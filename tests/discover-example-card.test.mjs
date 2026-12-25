@@ -1,3 +1,4 @@
+import {sharedNumbersModules} from './fixtures/shared-numbers-modules.mjs';
 import {createTranslator} from 'next-intl';
 import * as followNames from '../src/lib/social/follow-name.ts';
 import assert from 'node:assert/strict';
@@ -71,6 +72,7 @@ function fixture(example,{rejectFollow=false,locale,handles=['fixture'],state='n
   deps['./use-discover-follow']=follow;
   vm.runInNewContext(source,{exports,fetch,require(name){
     if(name in deps)return deps[name];
+    if(sharedNumbersModules[name])return sharedNumbersModules[name];
     if(name.startsWith('@/components/'))return {default:name};
     throw Error('Unexpected Discover dependency '+name);
   }});

@@ -1,6 +1,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {toFeedItems,type CardNutritionItem} from '@/lib/posts/feed';
 import type {SharedCard} from './read';
+import {groupedParts} from './shared-numbers';
 
 // #1810 Part 2: social lists show a group once, as its first photo's
 // card. A failed or unavailable group read shows the cards separately.
@@ -90,6 +91,6 @@ export async function groupSocialCards(db:SupabaseClient,cards:SharedCard[],sign
   if(shownId(link)!==card.id)return [];
   const members=link.postIds.map(id=>byId.get(id)).filter((member):member is SharedCard=>Boolean(member));
   if(members.length<2)return [card];
-  return [{...card,caption:members.find(member=>member.caption?.trim())?.caption??card.caption,photos:members.flatMap(member=>member.photos),items:members.flatMap(member=>member.items),group:{id:link.groupId,postIds:link.postIds}}];
+  return [{...card,caption:members.find(member=>member.caption?.trim())?.caption??card.caption,...groupedParts(members),group:{id:link.groupId,postIds:link.postIds}}];
  });
 }
