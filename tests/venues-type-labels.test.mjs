@@ -45,8 +45,9 @@ test('unknown category uses place.categories.unknown with real translators', () 
 });
 
 test('food_and_drink English label is Food and drink', () => {
+  const tEn = placeTranslator('en');
   assert.equal(enMsg.food_and_drink, 'Food and drink');
-  assert.equal(venueCategoryLabel('food_and_drink'), 'Food and drink');
+  assert.equal(venueCategoryLabel('food_and_drink', k => tEn(k)), 'Food and drink');
 });
 
 test('import_overture rejects a made-up type before upload', () => {

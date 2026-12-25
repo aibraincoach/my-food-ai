@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import {createTranslator} from 'next-intl';
 import {englishIntl} from './fixtures/english-intl.mjs';
+import {onError, getMessageFallback} from '../src/i18n/strict.ts';
 import {venueCategoryLabel, formatVenueDistance} from '../src/lib/venues/category.ts';
 import {parseOwnMapResponse} from '../src/lib/map/map.ts';
 import {CDLA_TEXT, APACHE_TEXT, FOURSQUARE_TEXT, OVERTURE_FILTERED_NOTICE} from '../src/lib/venues/licence-texts.ts';
@@ -55,11 +57,14 @@ function nodes(tree) { if (!tree || typeof tree !== 'object') return []; if (Arr
 function text(tree) { if (tree == null || typeof tree === 'boolean') return ''; if (Array.isArray(tree)) return tree.map(text).join(' '); return typeof tree === 'object' ? text(tree.props?.children) : String(tree); }
 
 test('venue category and distance labels', () => {
-  assert.equal(venueCategoryLabel('coffee_shop'), 'Café');
-  assert.equal(venueCategoryLabel('fast_food_restaurant'), 'Fast food');
+  const tEn = createTranslator({locale: 'en', messages: en.place, onError, getMessageFallback});
+  const tJa = createTranslator({locale: 'ja', messages: ja.place, onError, getMessageFallback});
+  assert.equal(venueCategoryLabel('coffee_shop', k => tEn(k)), 'Café');
+  assert.equal(venueCategoryLabel('fast_food_restaurant', k => tEn(k)), 'Fast food');
+  assert.equal(venueCategoryLabel('some_new_kind', k => tEn(k)), 'Place to eat');
+  assert.equal(venueCategoryLabel('ramen_restaurant', k => tEn(k)), 'Ramen Restaurant');
+  assert.equal(venueCategoryLabel('ramen_restaurant', k => tJa(k)), 'ラーメン店');
   assert.equal(venueCategoryLabel('some_new_kind'), 'Some New Kind');
-  assert.equal(venueCategoryLabel('ramen_restaurant'), 'Ramen Restaurant');
-  assert.equal(venueCategoryLabel('ramen_restaurant', k => (k === 'categories.ramen_restaurant' ? 'ラーメン店' : '')), 'ラーメン店');
   assert.equal(venueCategoryLabel(null), null);
   assert.equal(formatVenueDistance(42), '0.1 km');
   assert.equal(formatVenueDistance(99), '0.1 km');
