@@ -5,13 +5,13 @@ import {useRouter} from 'next/navigation';
 import {useTranslations} from 'next-intl';
 import Avatar from '@/components/Avatar';
 import {FollowTime} from './FollowTime';
-import FollowRequest,{followPrimary,sendFollow} from './FollowRequest';
+import FollowRequest,{boldHandle,followPrimary,sendFollow} from './FollowRequest';
 import {followOffer,type FollowNews} from '@/lib/social/follow-news';
 function Finished({row,viewer}:{row:FollowNews;viewer:string}){
  const t=useTranslations('follow'),router=useRouter(),{handle}=row,[mutual,setMutual]=useState(row.other_way==='back'),[asks,setAsks]=useState(false),[busy,setBusy]=useState(false),[failed,setFailed]=useState(false);
  const mine=row.kind==='approved',offer=followOffer(row);
  const follow=async()=>{if(busy)return;setBusy(true);setFailed(false);try{if(await sendFollow(viewer,{action:'follow_back',handle})==='accepted')setMutual(true);else setAsks(true);router.refresh();}catch{setFailed(true);}finally{setBusy(false);}};
- const title=mine?(mutual?t('newsMutual',{handle}):t('newsFollows',{handle})):mutual?t('mutual'):t('newsApproved',{handle});
+ const title=mutual?t.rich('newsMutual',{handle,b:boldHandle}):t(mine?'newsFollows':'newsApproved',{handle});
  const detail=mine?(mutual?t('mutualBody',{handle}):null):mutual?t('newsApprovedBack',{handle}):t('newsYouFollow',{handle});
  return <li className="p-3.5"><div className="flex items-start gap-3"><Link href={'/people/'+encodeURIComponent(handle)} tabIndex={-1} aria-hidden="true"><Avatar handle={handle} publicUrl={row.avatar_url} sizePx={48}/></Link><div className="min-w-0 flex-1 wrap-anywhere"><p className="text-[15px] leading-[1.4]"><Link href={'/people/'+encodeURIComponent(handle)} data-i18n-stored="handle">{title}</Link></p>{detail&&<p className="text-[13px] leading-[1.45] text-muted">{detail}</p>}</div><FollowTime value={row.happened_at}/></div>
   {failed&&<p role="alert" className="pl-[60px] pt-2 text-[13px] text-muted">{t('followFailed')}</p>}

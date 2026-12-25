@@ -50,14 +50,9 @@ for (const locale of ['en','ja']) {
       const person = {handle, follow_state:state, meals:0, followers:0, following:0};
       const tree = nodes(exports.default({person,signedIn,cards:[],next:null}));
       const expected = t(followNames.followNameKey(state),{handle});
-      if (state === 'pending') {
-        assert.ok(tree.some(node=>node.props.className==='sr-only'&&node.props.children===expected));
-        assert.ok(tree.some(node=>node.props['aria-hidden']==='true'&&node.props.children===t('requested')));
-      } else {
-        const control = tree.find(node=>node.props['aria-label']===expected);
-        assert.equal(control?.type,signedIn?'button':'a');
-        assert.equal(control.props.children,t(state==='accepted'?'following':'actions.request'));
-      }
+      const control = tree.find(node=>node.props['aria-label']===expected);
+      assert.equal(control?.type,signedIn?'button':'a');
+      assert.equal(control.props.children,t(state==='accepted'?'following':state==='pending'?'requested':'actions.request'));
     }
   });
 }
