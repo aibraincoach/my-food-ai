@@ -3,6 +3,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {parseFeedCursor,validTimestamp} from '@/lib/posts/feed-cursor';
 import {readPublicMeals} from './public-read';
 import type {SharedCard} from './read';
+import {groupedParts} from './shared-numbers';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PAGE_SIZE=12;
 type CardRow={id:string;eaten_at:string;has_more:boolean;group_id:string|null;member_ids:string[]};
@@ -60,7 +61,7 @@ export async function readPublicFeed(db:SupabaseClient,before:string|null=null):
   const anchor=byId.get(row.id)??members[0];
   if(!anchor)return [];
   if(!row.group_id||members.length<2)return [anchor];
-  return [{...anchor,caption:members.find(m=>m.caption?.trim())?.caption??anchor.caption,photos:members.flatMap(m=>m.photos),items:members.flatMap(m=>m.items),group:{id:row.group_id,postIds:memberIds(row.member_ids,row.id)}}];
+  return [{...anchor,caption:members.find(m=>m.caption?.trim())?.caption??anchor.caption,...groupedParts(members),group:{id:row.group_id,postIds:memberIds(row.member_ids,row.id)}}];
  });
  const last=rows[rows.length-1]!;
  const pageExcluded=excludedIds??rows.map(row=>row.id);

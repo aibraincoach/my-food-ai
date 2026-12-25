@@ -8,7 +8,7 @@ function fixture({hidden=false,user=null}={}){
  const jsx=(type,props)=>({type,props:props??{}}),exports={},notFound=()=>{throw Error('Not found');};
  const deps={'@/components/social/ExampleMeal':{default:()=>{throw Error('Ordinary metadata fixture reached example renderer');}},'@/lib/auth/shared-return':sharedReturn,'@/components/legal/LegalLinks':{default:'legal-links'},'@/lib/cancellation':{abortSignals},react:{Suspense:'Suspense',cache:fn=>{const memo=new Map();return value=>{if(!memo.has(value))memo.set(value,fn(value));return memo.get(value);};}},'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'Fragment'},'next/server':{connection:async()=>{calls.connection++;await Promise.resolve();requestTime=true;}},'next/navigation':{notFound},'next-intl/server':{getTranslations:async()=>key=>key},'next/link':{default:'Link'},'@/lib/supabase/server':{createClient:async()=>{assert.equal(requestTime,true,'metadata client constructed before request-time boundary');calls.clients++;return{auth:{getUser:async()=>{calls.auth++;return{data:{user}};}}};}},'@/lib/posts/items':{isUuid:id=>id===post},'@/lib/social/read':{readSocialCards:()=>{throw Error('Anonymous page used signed-in read');}},'@/lib/social/public-read':{readPublicMeals:async()=>{calls.publicReads++;return hidden?[]:[card];}},'@/lib/social/card':{socialCardPost:value=>value},'@/lib/brand':{APP_NAME:'No Excuses Food App',publicAppUrl:path=>'https://noexcusesfoodapp.tech'+path},'@/components/PostCard':{default:'PostCard'},'@/components/LiveNutritionCard':{default:'NutritionCard'},'@/components/i18n/CaptureMessages':{default:'CaptureMessages'},'@/app/(tabs)/layout':{default:'TabsLayout'}};
  deps['@/lib/social/meal-statistics']={recordServedMeals:(ids,viewer)=>calls.served.push({ids:Array.from(ids),viewer})};
- for(const name of ['MealReplies','MealReactions'])deps['@/components/social/'+name]={default:name};
+ for(const name of ['SharedMealBody','MealReplies','MealReactions'])deps['@/components/social/'+name]={default:name};
  vm.runInNewContext(ts.transpileModule(text,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,AbortSignal,require(name){assert.ok(name in deps,name);return deps[name];}});return{api:exports,calls};
 }
 async function expand(node){if(node==null||typeof node!=='object')return node;if(Array.isArray(node))return Promise.all(node.map(expand));if(typeof node.type==='function')return expand(await node.type(node.props));return{...node,props:{...node.props,children:await expand(node.props.children)}};}
@@ -25,6 +25,5 @@ test('a first-meal guest keeps the tabbed shared-meal layout without joined enga
   return node?.props?find(node.props.children,type):undefined;
  }
  assert.ok(find(rendered,'TabsLayout'));
- assert.equal(find(rendered,'MealReplies').props.signedIn,false);
- assert.equal(find(rendered,'MealReactions').props.signedIn,false);
+ assert.equal(find(rendered,'SharedMealBody').props.joined,false,'a guest may read, not like or reply');
 });

@@ -1,3 +1,4 @@
+import {sharedNumbersModules} from './fixtures/shared-numbers-modules.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -19,7 +20,7 @@ function load(clock={now:Date.parse('2026-12-15T00:00:00.000Z')}){
  const code=ts.transpileModule(readFileSync(new URL('../src/lib/social/public-feed.ts',import.meta.url),'utf8'),
   {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const exports={};
- vm.runInNewContext(code,{exports,Date:{now:()=>clock.now},console:{error:line=>logs.push(String(line))},require:name=>{assert.ok(name in deps,'Unexpected dependency '+name);return deps[name];}});
+ vm.runInNewContext(code,{exports,Date:{now:()=>clock.now},console:{error:line=>logs.push(String(line))},require:name=>{if(sharedNumbersModules[name])return sharedNumbersModules[name];assert.ok(name in deps,'Unexpected dependency '+name);return deps[name];}});
  return Object.assign(exports,{logs,clock});
 }
 function db(count){return {calls:0,rpc:async(name)=>{if(name==='public_meal_group_links')return {data:[],error:null};count.calls++;return {data:ids.map((id,i)=>({id,eaten_at:at,has_more:i===ids.length-1,group_id:null,member_ids:[id]})),error:null};}};}

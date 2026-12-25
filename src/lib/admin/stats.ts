@@ -20,8 +20,8 @@ export async function getQueueStats(now = new Date()) {
     admin.from("posts").select("id", { count: "exact", head: true }).is("deleted_at", null).gte("created_at", dayAgo.toISOString()),
     admin.from("model_calls").select("id", { count: "exact", head: true }),
     admin.from("model_calls").select("id", { count: "exact", head: true }).gte("started_at", dayAgo.toISOString()),
-    admin.from("model_calls").select("id", { count: "exact", head: true }).not("error", "is", null),
-    admin.from("model_calls").select("id", { count: "exact", head: true }).not("error", "is", null).gte("started_at", dayAgo.toISOString()),
+    admin.from("model_calls").select("id", { count: "exact", head: true }).neq("kind", "photo_check").not("error", "is", null),
+    admin.from("model_calls").select("id", { count: "exact", head: true }).neq("kind", "photo_check").not("error", "is", null).gte("started_at", dayAgo.toISOString()),
   ]);
   if ([depth, oldest, failures, errors, posts, users, postCount, postsDay, calls, callsDay, failedCalls, failedCallsDay].some((result) => result.error)) throw new Error("Queue statistics could not be read.");
   const perMinute = Array.from({ length: 60 }, (_, i) => ({

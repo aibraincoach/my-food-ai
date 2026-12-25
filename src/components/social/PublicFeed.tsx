@@ -14,7 +14,7 @@ export default function PublicFeed({initial,readAt}:{initial:PublicFeedPage;read
   try{
    for(let attempt=0;attempt<2;attempt++){
     try{
-     const response=await fetch('/api/public-feed?before='+encodeURIComponent(next),{cache:'no-store',signal:controller.signal});
+     const response=await fetch('/api/public-feed?unfinished=1&before='+encodeURIComponent(next),{cache:'no-store',signal:controller.signal});
      if(!response.ok)throw Error('Public page unavailable');
      const result=await response.json() as PublicFeedPage;
      if(!Array.isArray(result.cards)||result.cards.some(card=>card.visibility!=='everyone')||(result.next!==null&&typeof result.next!=='string'))throw Error('Invalid public page');

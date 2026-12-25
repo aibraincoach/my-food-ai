@@ -1,3 +1,4 @@
+import {sharedNumbersModules} from './fixtures/shared-numbers-modules.mjs';
 import * as cancellation from '../src/lib/cancellation.ts';
 import * as followNames from '../src/lib/social/follow-name.ts';
 import * as followOnboarding from '../src/lib/social/follow-onboarding.ts';
@@ -36,7 +37,7 @@ function mount(props,fetchImpl=async()=>{throw Error('no fetch expected');}){
   if(name==='@/lib/cancellation')return cancellation;
   if(name==='@/lib/social/follow-name')return followNames;
   if(name==='next-intl')return{useTranslations:t};
-  if(name==='@/components/PostCard')return{default:PostCard};if(name==='@/components/UndoToast')return{default:UndoToast};
+  if(name==='./SharedPostCard')return{default:({card,...props})=>PostCard({...props,post:{id:card.id,handle:card.handle}})};if(name==='@/components/UndoToast')return{default:UndoToast};
   if(name==='@/components/ui/ActionButton')return{ActionButton};if(name==='@/components/ui/Icon')return{Icon};
   if(name==='@/lib/social/card')return{socialCardPost:card=>({id:card.id,handle:card.handle})};
   throw Error('Unexpected import '+name);
