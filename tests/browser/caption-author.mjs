@@ -8,9 +8,9 @@ const page=`
 import React from 'react';import {createRoot} from 'react-dom/client';import {NextIntlClientProvider} from 'next-intl';
 import en from '@/../messages/en.json';import Overlay from '@/components/OutlineOverlay';import PostOpenFrame from '@/components/PostOpenFrame';import {rememberPost} from '@/lib/posts/open-frame';
 const id='22222222-2222-4222-8222-222222222222',meal={id,caption:'Their rice',eaten_at:'2026-01-01T00:00:00Z',status:'ready',slides:[],items:[],visibility:'everyone',created_at:'2026-01-01T00:00:00Z'};
-const people={other:{user_id:'other-person',handle:'mika'},nameless:{user_id:'other-person',handle:''},mine:{user_id:'viewer-id',handle:'viewer'}};
+const people={other:{user_id:'other-person',handle:'mika'},nameless:{user_id:'other-person',handle:''},mine:{user_id:'viewer-id',handle:'viewer'},unnamed:{user_id:'viewer-id',handle:''}};
 const [view,who]=location.hash.slice(1).split('-'),person=people[who];rememberPost({...meal,...person});
-const page=<Overlay owner={who==='mine'} author={{userId:person.user_id,handle:person.handle}} initialized readOnly postId={id} caption={meal.caption} eatenAt={meal.eaten_at} status="ready" photo={null} items={[]}/>;
+const page=<Overlay owner={person.user_id==='viewer-id'} author={{userId:person.user_id,handle:person.handle}} initialized readOnly postId={id} caption={meal.caption} eatenAt={meal.eaten_at} status="ready" photo={null} items={[]}/>;
 createRoot(document.getElementById('app')).render(<NextIntlClientProvider locale="en" messages={en} timeZone="UTC">{view==='page'?page:<PostOpenFrame id={id}/>}</NextIntlClientProvider>);`;
 const stub=`const router={push(){},refresh(){},replace(){},prefetch(){}};export const useRouter=()=>router;export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();export const useParams=()=>({});export const redirect=()=>{};export const notFound=()=>{};`;
 const out=await build({stdin:{contents:page,loader:'tsx',resolveDir:here},bundle:true,write:false,format:'esm',platform:'browser',jsx:'automatic',nodePaths:[here+'/node_modules'],logLevel:'error',
@@ -28,10 +28,13 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const url='http://127.0.0.1:'+server.address().port,results=[];
 const browser=await playwright[engine].launch(engine==='chromium'?{args:['--no-sandbox']}:{});
 try{
- await Promise.all(['frame','page'].flatMap(view=>[['other',/mika Their rice/],['nameless',/Their rice/],['mine',/viewer Their rice/]].map(async([who,want])=>{
+ await Promise.all(['frame','page'].flatMap(view=>[['other',/mika Their rice/],['nameless',/Their rice/],['mine',/viewer Their rice/],['unnamed',/viewer Their rice/]].map(async([who,want])=>{
   const tab=await browser.newPage({viewport:{width:390,height:800}}),name=view+' '+who;tab.setDefaultTimeout(8000);await tab.route('**/api/**',route=>route.fulfill({json:{}}));
   try{await tab.goto(url+'/#'+view+'-'+who);const line=tab.locator('[data-i18n-stored=caption]').first();await line.waitFor();await tab.waitForTimeout(500);const text=await line.innerText();
-   assert.match(text,want);if(who!=='mine')assert.doesNotMatch(text,/viewer/);results.push([name,'pass']);}
+   assert.match(text,want);if(who==='other'||who==='nameless')assert.doesNotMatch(text,/viewer/);
+   // A changed handle shows at once on your own meals and never on another person's.
+   await tab.evaluate(()=>window.dispatchEvent(new CustomEvent('profile-identity-changed',{detail:{handle:'renamed'}})));await tab.waitForTimeout(200);
+   const after=await line.innerText();if(who==='mine'||who==='unnamed')assert.match(after,/renamed Their rice/);else assert.equal(after,text);results.push([name,'pass']);}
   catch(error){results.push([name,'FAIL '+String(error.message).split('\n').slice(0,4).join(' ')]);}finally{await tab.close();}
  })));
 }finally{await browser.close();server.close();}

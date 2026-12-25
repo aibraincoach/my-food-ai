@@ -36,7 +36,7 @@ import ShareCardPicture from "@/components/ShareCardPicture";
 import PhotoRemoval from '@/components/PhotoRemoval';
 import ReportWrongNumber from '@/components/ReportWrongNumber';
 import PostCaption from "@/components/PostCaption";
-import {usePostHandle,type PostAuthorRow} from "@/components/PostHandle";
+import {usePostAuthor,type PostAuthorRow} from "@/components/PostHandle";
 import PhotoRail from '@/components/PhotoRail';
 import type {ReactNode} from "react";
 
@@ -75,12 +75,12 @@ function Mask({ url, photo, color, frame, fallback }: {
     : <div className="pointer-events-none absolute rounded-field" style={{ ...fallback, border: `${tokens.detail.outlineWidth}px solid ${color}` }} />;
 }
 
-export default function OutlineOverlay({ author, desktopModal=false, desktopHeader, desktopThread, engagement, slides=[], commentedPhotoIds=[], initialized, readOnly:givenReadOnly = false, postId, caption, eatenAt, status, photo, items:coreItems, modelCommentId=null, fingerprint=null, saved=false, handle:providedHandle, cardData:coreCardData, initialDrink:givenInitialDrink, owner=false, children }: {
+export default function OutlineOverlay({ author, desktopModal=false, desktopHeader, desktopThread, engagement, slides=[], commentedPhotoIds=[], initialized, readOnly:givenReadOnly = false, postId, caption, eatenAt, status, photo, items:coreItems, modelCommentId=null, fingerprint=null, saved=false, cardData:coreCardData, initialDrink:givenInitialDrink, owner=false, children }: {
   commentedPhotoIds?:string[];
   owner?:boolean;
   desktopModal?:boolean; desktopHeader?:ReactNode; desktopThread?:ReactNode; engagement?:ReactNode; slides?:import('@/lib/posts/items').DetailSlide[];
   cardData?: CardData; initialDrink?: DrinkCardData|null;
-  author?: PostAuthorRow; initialized: boolean; readOnly?: boolean; postId: string; caption: string; eatenAt: string; status: string; photo: DetailPhoto | null; items: DetailItem[]; modelCommentId?:string|null; fingerprint?:string|null; saved?:boolean; handle?:string; children?:ReactNode;
+  author: PostAuthorRow; initialized: boolean; readOnly?: boolean; postId: string; caption: string; eatenAt: string; status: string; photo: DetailPhoto | null; items: DetailItem[]; modelCommentId?:string|null; fingerprint?:string|null; saved?:boolean; children?:ReactNode;
 }) {
   const secondary=useDetailSecondary();
   const items=secondary?.data?.items??coreItems;
@@ -91,7 +91,7 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
   const t=useTranslations('post'),tm=useTranslations('postMenu'),tn=useTranslations('nutrition'),labels=useTranslations('nutrients'),tc=useTranslations('card'),tt=useTranslations('thread');
   const router = useRouter();
   // The caption carries its author's name, never the reader's, even when the author's is missing.
-  const handle=usePostHandle(providedHandle,author);
+  const handle=usePostAuthor(author).handle;
   const [slide,setSlide]=useState(0);
   const [removedPhotos,setRemovedPhotos]=useState<string[]>([]);
   const remainingSlides=slides.filter(entry=>!entry.id||!removedPhotos.includes(entry.id));
