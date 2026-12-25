@@ -127,7 +127,7 @@ try{
  for(const width of [390,360,320])for(const query of ['data=one','data=request','data=one&page=whole','data=news&page=list','page=profile&data=waiting','page=profile&data=both']){// No Japanese line breaks inside a phrase, no number leaves its unit.
   if(width===320&&query.includes('page=list'))continue;// Beside the picture and the time, one phrase is wider than the column there.
   const {page}=await open(query+'&locale=ja',width);if(query.includes('waiting'))await page.getByRole('button',{name:/リクエスト済み/}).click();if(query.includes('both'))await page.getByRole('button',{name:/フォロー中/}).click();if(query.includes('data=one&page')){assert.deepEqual(await page.locator('article span').filter({hasText:/^\d+ g$/}).evaluateAll(nodes=>nodes.filter(node=>node.getClientRects().length>1||node.getBoundingClientRect().height>30).map(node=>node.textContent)),[]);await page.waitForTimeout(100);}
-  assert.deepEqual(await splitPhrases(page,'.phrases'),[],query+' '+width);await page.close();
+  assert.deepEqual(await splitPhrases(page,'.phrases'),[],query+' '+width);assert.equal(await page.locator('[aria-label*="\u200b"],[title*="\u200b"]').count(),0,'nothing read aloud carries a line-break mark');await page.close();
  }
  for(const query of ['data=long','data=longrequest','data=long&locale=ja','data=longrequest&locale=ja','data=longnews&page=list','data=longnews&page=list&locale=ja','data=longpeople&page=people','page=profile&data=longperson','data=news&page=list&locale=ja','data=people&page=people&locale=ja']){const {page}=await open(query,320);await fits(page);await page.close();}
  console.log(engine+': ok');
