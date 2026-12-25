@@ -196,7 +196,12 @@ export async function markReady(postId: string, admin: SupabaseClient = createAd
     if (error) throw ioError("Post readiness could not be saved.", error, status);
     ready = data === true;
   }
-  if(ready&&options.saveMeal!==false){const {error}=await admin.rpc('save_ready_meal',{p_post_id:postId});if(error)throw ioError('The saved meal could not be recorded.',error);}
+  if(ready&&options.saveMeal!==false){
+    // The meal is already ready: a copy for Log again that can't be saved must not stop its notification (#1945).
+    let failed:unknown=null;
+    for(let attempt=0;attempt<3;attempt++){({error:failed}=await admin.rpc('save_ready_meal',{p_post_id:postId}));if(!failed)break;}
+    if(failed)console.error('The saved meal could not be recorded.',postId,(failed as {code?:string}).code??'');
+  }
   if (ready && options.notify !== false) await sendPostPush(admin, postId);
   if(ready)await scheduleSuggestAfterReady(admin,postId,options.deferSuggest);
   return ready;

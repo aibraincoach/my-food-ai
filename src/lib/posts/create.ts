@@ -3,7 +3,7 @@ import {fetchAs} from '@/lib/auth/fetch-as';
 import {CaptureFailureError,failureFromResponse} from '@/lib/posts/capture-failure';
 import type { CapturedLocation } from "@/lib/location/capture";
 import { reencodeShot } from "@/lib/media/reencode";
-import { uploadedMatches, JSON_REQUEST_LIMIT_MS, PHOTO_PUT_LIMIT_MS } from "@/lib/media/pack-photo-upload";
+import { uploadedMatches, JSON_REQUEST_LIMIT_MS, SAVE_REQUEST_LIMIT_MS, PHOTO_PUT_LIMIT_MS } from "@/lib/media/pack-photo-upload";
 import {putWithProgress} from "@/lib/media/put-with-progress";
 import type {ReencodedShot} from "@/lib/media/reencode";
 import type { SignedUpload } from "@/lib/media/storage";
@@ -108,7 +108,7 @@ export class PostUploadDraft {
     await Promise.all(Array.from({ length: Math.min(2, tasks.length) }, lane));
     if (failure) throw failure;
     if(!publish)return {postId:pending.id};
-    const complete = await this.post('PUT',{ postId: pending.id }, JSON_REQUEST_LIMIT_MS);
+    const complete = await this.post('PUT',{ postId: pending.id }, SAVE_REQUEST_LIMIT_MS);
     if (!complete.ok) {
       if (complete.status === 410) this.pending = null;
       throw new CaptureFailureError({code:complete.status === 410 ? 'uploadExpired' : 'postCompletionFailed'});
