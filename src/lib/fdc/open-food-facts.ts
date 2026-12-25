@@ -1,6 +1,6 @@
 import {abortSignals} from '@/lib/cancellation';
 // Open Food Facts product lookup by barcode: https://openfoodfacts.github.io/openfoodfacts-server/api/
-// Used only when USDA FDC has no product for the code. Values are per 100 g or 100 ml as printed.
+// Asked together with USDA FDC (barcode-resolver.ts). Values are per 100 g or 100 ml as printed.
 import { recordCall } from "@/lib/trace/record";
 import { gtinCandidates } from "@/lib/fdc/gtin";
 import type { BarcodeProduct } from "./barcode-product";
@@ -35,11 +35,21 @@ export function productFromOff(body: unknown, gtin: string): BarcodeProduct | nu
   };
 }
 
+// Open Food Facts allows 15 product reads a minute from one address, and may block an address that sends more. Each server counts its own.
+export const OFF_READS_PER_MINUTE = 15;
+const reads: number[] = [];
+function countRead(now = Date.now()) {
+  while (reads.length && now - reads[0] >= 60_000) reads.shift();
+  if (reads.length >= OFF_READS_PER_MINUTE) throw new Error("open food facts: this minute's reads are used up");
+  reads.push(now);
+}
+
 export async function lookupOpenFoodFacts(raw: string): Promise<BarcodeProduct | null> {
   const candidates = gtinCandidates(raw);
   if (!candidates.length) return null;
   return recordCall("fdc", { event: "open_food_facts", query: `gtin:${candidates[0]}` }, async () => {
     for (const code of [...new Set(candidates.map(c => c.replace(/^0+(?=\d{8,13}$)/, "")))]) {
+      countRead();
       const response = await fetch(`${OFF_URL}/${code}.json?fields=${FIELDS}`, { headers: { "User-Agent": USER_AGENT }, signal: abortSignals.timeout(8000), cache: "no-store" });
       if (response.status === 404) continue;
       if (!response.ok) throw new Error(`open food facts: lookup failed with ${response.status}`);

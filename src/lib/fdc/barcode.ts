@@ -16,7 +16,7 @@ export { productFromFood, barcodeAmounts, barcodeNutrition, amountInBasis, packa
 export type { BarcodeProduct, BarcodeNutrition } from "./barcode-product";
 
 // Throws ApiError on FDC 429/5xx; returns null when FDC has no usable product for the code.
-export async function lookupBarcode(raw: string): Promise<BarcodeProduct | null> {
+export async function lookupBarcode(raw: string, signal?: AbortSignal): Promise<BarcodeProduct | null> {
   const candidates = gtinCandidates(raw);
   if (!candidates.length) return null;
   const key = process.env.FDC_API_KEY;
@@ -27,7 +27,7 @@ export async function lookupBarcode(raw: string): Promise<BarcodeProduct | null>
       // The search is a text search: page through it (bounded) until the exact gtinUpc turns up with usable nutrition.
       for (let page = 1; page <= MAX_PAGES; page += 1) {
         const params = new URLSearchParams({ query: gtin, dataType: "Branded", pageSize: "50", pageNumber: String(page), api_key: key });
-        const response = await fdcFetch(`${FDC_BASE_URL}/foods/search?${params}`, {}, requests);
+        const response = await fdcFetch(`${FDC_BASE_URL}/foods/search?${params}`, { signal }, requests);
         if (!response.ok) {
           const body = await response.text();
           if (fdcSearchDown(response.status, body)) throw new FdcUnavailable();

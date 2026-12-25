@@ -279,7 +279,7 @@ test('while requeued the post shows the busy line; the cap maps to the new unava
   assert.doesNotMatch(messages.en.post.failureDatabaseUnavailable, /Try again in a minute/);
 });
 
-test('the barcode resolver rethrows the outage and never estimates a product', async () => {
+test('with USDA down and no Open Food Facts record, a scan reports the outage and never estimates a product', async () => {
   const original = globalThis.fetch; const old = process.env.FDC_API_KEY;
   const oldUrl = process.env.NEXT_PUBLIC_SUPABASE_URL, oldKey = process.env.SUPABASE_SECRET_KEY;
   process.env.FDC_API_KEY = 'fixture-key';
@@ -292,14 +292,14 @@ test('the barcode resolver rethrows the outage and never estimates a product', a
     if (url.hostname === 'api.nal.usda.gov') return new Response(GATEWAY_400, { status: 400, headers: { 'content-type': 'application/json' } });
     if (url.pathname.endsWith('/rest/v1/barcode_corrections')) return Response.json(null);
     if (url.pathname.endsWith('/rest/v1/rpc/barcode_shared_name')) return Response.json(null);
-    if (url.hostname === 'world.openfoodfacts.org') throw Error('Outage must not fall back to Open Food Facts');
+    if (url.hostname === 'world.openfoodfacts.org') return Response.json({ status: 0 });
     throw Error('Unexpected fetch ' + url.href);
   };
   try {
     const { resolveProduct } = await import('../src/lib/fdc/barcode-resolver.ts');
     await assert.rejects(() => resolveProduct('016000275683', 'user-1'), error => error instanceof FdcUnavailable);
     assert.ok(urls.some(u => u.startsWith('api.nal.usda.gov/fdc/v1/foods/search')));
-    assert.ok(!urls.some(u => u.startsWith('world.openfoodfacts.org')), 'no fallback source was called');
+    assert.ok(urls.some(u => u.startsWith('world.openfoodfacts.org')), 'Open Food Facts was asked too (#1960)');
   } finally { globalThis.fetch = original; if (old === undefined) delete process.env.FDC_API_KEY; else process.env.FDC_API_KEY = old; if (oldUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL; else process.env.NEXT_PUBLIC_SUPABASE_URL = oldUrl; if (oldKey === undefined) delete process.env.SUPABASE_SECRET_KEY; else process.env.SUPABASE_SECRET_KEY = oldKey; }
 });
 
