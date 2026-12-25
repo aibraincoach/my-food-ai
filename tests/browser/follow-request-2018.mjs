@@ -1,6 +1,6 @@
 // #2018, Round 111: the follow request card, the notifications list, the followers list and the profile, in a real browser.
 //   ONLY_ENGINE=chromium|firefox MFA_PLAYWRIGHT_MODULE=<playwright-core/index.mjs> [SHOTS=<folder>] node tests/browser/follow-request-2018.mjs
-import assert from 'node:assert/strict';import http from 'node:http';import fs from 'node:fs';import {build} from 'esbuild';import {compile} from '@tailwindcss/node';import {Scanner} from '@tailwindcss/oxide';
+import assert from 'node:assert/strict';import http from 'node:http';import fs from 'node:fs';import {build} from 'esbuild';import {compile} from '@tailwindcss/node';import {Scanner} from '@tailwindcss/oxide';import {splitPhrases} from './japanese-lines.mjs';
 const root=new URL('../..',import.meta.url).pathname,engine=process.env.ONLY_ENGINE??'chromium',shots=process.env.SHOTS;
 const modules={
  'next/link':`import React from 'react';export default ({prefetch,...props})=><a {...props}/>;`,
@@ -41,6 +41,7 @@ const button=(page,name)=>page.getByRole('button',{name,exact:true}),card=page=>
 // The answered request leaves the next read before the page refreshes, as on the server.
 const answered=(page,handle)=>page.evaluate(name=>{window.__answered=[...(window.__answered??[]),name];},handle);
 const fits=async page=>assert.deepEqual(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth?[]:[location.search,...[...document.querySelectorAll('#app *')].filter(node=>node.getBoundingClientRect().right>innerWidth+.5).map(node=>node.tagName+' '+node.textContent.slice(0,40))]),[],'nothing is wider than the screen');
+const plain=text=>text.replaceAll('\u200b','');
 const box=async(page,name)=>button(page,name).boundingBox();
 try{
  for(const locale of ['en','ja']){const {page,errors}=await open('data=two&page=whole&locale='+locale);await page.locator('article').waitFor();await shot(page,'whole-home-'+locale);assert.deepEqual(errors,[]);await page.close();}
@@ -50,7 +51,7 @@ try{
  }
  {const {page}=await open('data=one');assert.equal(await card(page).locator('a span').first().evaluate(node=>getComputedStyle(node).fontSize+getComputedStyle(node).fontWeight),'24px600');await page.close();}
  for(const [locale,words] of [['en',['Follow request','@mika wants to follow you','14 meals · Joined Nov 2026','Approve and follow back','1 more request']],['ja',['フォローリクエスト','@mikaさんからフォローリクエストが届いています','食事14件 · 2026年11月に登録','承認してフォローバック','ほかに1件のリクエスト']]]){
-  const {page,errors}=await open('data=two&locale='+locale),text=await page.locator('#app').innerText();for(const word of words)assert.ok(text.includes(word),locale+': '+word+' in '+text);
+  const {page,errors}=await open('data=two&locale='+locale),text=plain(await page.locator('#app').innerText());for(const word of words)assert.ok(text.includes(word),locale+': '+word+' in '+text);
   assert.equal(await page.locator('[data-follow-request]').count(),1,'one card');assert.equal(await page.getByRole('switch').getAttribute('aria-checked'),'true');await shot(page,'home-two-'+locale);
   await page.getByRole('switch').click();assert.ok(await button(page,locale==='ja'?'承認':'Approve').isVisible());await shot(page,'home-off-'+locale);assert.deepEqual(errors,[]);await page.close();
  }
@@ -94,7 +95,7 @@ try{
   const {page}=await open(list?'data=news&page=list':'data=one');answers=['not_waiting'];await card(page).getByRole('button').first().click();await now(page,'not_waiting');const text=await card(page).innerText();assert.ok(text.includes('This request is no longer here.')&&!/withdr/.test(text),text);assert.equal(await card(page).getByRole('button').count(),0);await shot(page,(list?'list':'home')+'-not-waiting');await page.close();
  }
  for(const [locale,gone,body,row] of [['en','@mika withdrew the request','Nothing was approved or followed.','@mika · Request withdrawn'],['ja','@mikaさんがリクエストを取り下げました','承認もフォローも行われていません。','@mika · リクエストの取り下げ']]){// Withdrawn before the tap, on Home and in the list.
-  for(const list of [false,true]){const {page}=await open((list?'data=news&page=list':'data=one')+'&locale='+locale);answers=['gone'];await card(page).getByRole('button').first().click();await now(page,'gone');const text=await card(page).innerText();assert.ok(text.includes(list?row:gone)&&text.includes(body),text);assert.equal(await card(page).getByRole('button').count(),0);await shot(page,(list?'list':'home')+'-withdrawn-'+locale);await page.close();}
+  for(const list of [false,true]){const {page}=await open((list?'data=news&page=list':'data=one')+'&locale='+locale);answers=['gone'];await card(page).getByRole('button').first().click();await now(page,'gone');const text=plain(await card(page).innerText());assert.deepEqual(await splitPhrases(page,'.phrases'),[]);assert.ok(text.includes(list?row:gone)&&text.includes(body),text);assert.equal(await card(page).getByRole('button').count(),0);await shot(page,(list?'list':'home')+'-withdrawn-'+locale);await page.close();}
  }
  {// The list: waiting ones first, each with its own choice; the answered ones below; an answered row keeps its place.
   for(const locale of ['en','ja']){const {page,errors}=await open('data=news&page=list&locale='+locale);assert.equal(await page.locator('[data-follow-request]').count(),2);assert.equal(await page.locator('li').count(),5);await shot(page,'list-'+locale);await fits(page);assert.deepEqual(errors,[]);await page.close();}
@@ -122,7 +123,12 @@ try{
   const {page}=await open('page=profile&data=follower');answers=['accepted'];await page.getByRole('button',{name:'Follow @mika back'}).click();await page.getByRole('button',{name:'Following @mika'}).waitFor();assert.deepEqual(sent,[{action:'follow_back',handle:'mika'}]);await page.close();
   const changed=await open('page=profile&data=follower');answers=['changed'];await changed.page.getByRole('button',{name:'Follow @mika back'}).click();await changed.page.getByRole('button',{name:'Follow @mika',exact:true}).waitFor();assert.equal(await changed.page.getByText(line).count(),1);await changed.page.close();
  }
- {const {page}=await open('data=one&locale=ja');await button(page,'@mikaさんのリクエストを拒否').click();await now(page,'declined');assert.match(await card(page).innerText(),/@mikaさんのリクエストを拒否しました/);await shot(page,'home-declined-ja');await page.close();}
+ {const {page}=await open('data=one&locale=ja');await button(page,'@mikaさんのリクエストを拒否').click();await now(page,'declined');assert.match(plain(await card(page).innerText()),/@mikaさんのリクエストを拒否しました/);await shot(page,'home-declined-ja');await page.close();}
+ for(const width of [390,360,320])for(const query of ['data=one','data=request','data=one&page=whole','data=news&page=list','page=profile&data=waiting','page=profile&data=both']){// No Japanese line breaks inside a phrase, no number leaves its unit.
+  if(width===320&&query.includes('page=list'))continue;// Beside the picture and the time, one phrase is wider than the column there.
+  const {page}=await open(query+'&locale=ja',width);if(query.includes('waiting'))await page.getByRole('button',{name:/リクエスト済み/}).click();if(query.includes('both'))await page.getByRole('button',{name:/フォロー中/}).click();if(query.includes('data=one&page')){assert.deepEqual(await page.locator('article span').filter({hasText:/^\d+ g$/}).evaluateAll(nodes=>nodes.filter(node=>node.getClientRects().length>1||node.getBoundingClientRect().height>30).map(node=>node.textContent)),[]);await page.waitForTimeout(100);}
+  assert.deepEqual(await splitPhrases(page,'.phrases'),[],query+' '+width);await page.close();
+ }
  for(const query of ['data=long','data=longrequest','data=long&locale=ja','data=longrequest&locale=ja','data=longnews&page=list','data=longnews&page=list&locale=ja','data=longpeople&page=people','page=profile&data=longperson','data=news&page=list&locale=ja','data=people&page=people&locale=ja']){const {page}=await open(query,320);await fits(page);await page.close();}
  console.log(engine+': ok');
 }finally{await browser.close();server.close();}
