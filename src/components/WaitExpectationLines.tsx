@@ -1,6 +1,6 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslations } from 'next-intl';
 import { mealWaitKindFromPost } from '@/lib/posts/meal-wait-kind';
 import { waitStateLines, type WaitStateInput } from '@/lib/posts/wait-state';
@@ -10,6 +10,7 @@ import { usePushPermissionView } from '@/lib/push/use-push-permission-view';
 import type { FeedPost } from '@/lib/posts/feed';
 import WaitTips from '@/components/WaitTips';
 import { Button } from '@/components/ui/Button';
+import { FOREVER_TIP_BAR_EVENT } from '@/lib/posts/wait-tips-sync';
 
 type WaitingPost = Pick<
   FeedPost,
@@ -19,6 +20,17 @@ type WaitingPost = Pick<
 export default function WaitExpectationLines({ post, postId }: { post: WaitingPost; postId: string }) {
   const t = useTranslations('post');
   const tFeed = useTranslations('feed');
+  const [foreverBar, setForeverBar] = useState(false);
+  useEffect(() => {
+    const show = () => setForeverBar(true);
+    window.addEventListener(FOREVER_TIP_BAR_EVENT, show);
+    return () => window.removeEventListener(FOREVER_TIP_BAR_EVENT, show);
+  }, []);
+  useEffect(() => {
+    if (!foreverBar) return;
+    const timer = setTimeout(() => setForeverBar(false), 5000);
+    return () => clearTimeout(timer);
+  }, [foreverBar]);
   const stats = useSyncExternalStore(subscribeWaitStats, currentWaitStats, () => null);
   const now = useSyncExternalStore(subscribeNow, currentNow, () => 0);
   const push = usePushPermissionView();
@@ -79,6 +91,14 @@ export default function WaitExpectationLines({ post, postId }: { post: WaitingPo
       {lines.showTips && stats && !stats.hintsSeen.includes('wait_tips') && stats.mealCount <= 2 && (
         <WaitTips postId={postId} hintsSeen={stats.hintsSeen} />
       )}
+      {foreverBar ? (
+        <div
+          role="status"
+          className="fixed inset-x-inset bottom-[calc(100px+env(safe-area-inset-bottom))] z-[80] mx-auto flex h-[52px] max-w-phone items-center rounded-card bg-text px-4 text-comment text-surface"
+        >
+          <span>{t('waitTipDismissForeverNote')}</span>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -53,3 +53,13 @@ export function publishWaitStats(payload: unknown): void {
   };
   for (const listener of listeners) listener();
 }
+
+/** After a successful forever dismiss, every waiting card hides tips without waiting for refetch. */
+export function markHintSeenLocally(key: string): void {
+  if (!cached) {
+    cached = { photo: null, typed: null, hintsSeen: [key], mealCount: 0 };
+  } else if (!cached.hintsSeen.includes(key)) {
+    cached = { ...cached, hintsSeen: [...cached.hintsSeen, key] };
+  }
+  for (const listener of listeners) listener();
+}
