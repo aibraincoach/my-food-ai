@@ -64,6 +64,12 @@ test('follow actions cannot supply an acting user id and reject unknown actions'
  const h=load('src/app/api/social/follow/route.ts');assert.equal((await h.api.POST(request('/x','POST',{handle:'Mother',action:'approve',actor_id:other}))).status,200);assert.equal(h.calls.rpc[0].name,'act_social_follow');assert.deepEqual(Object.keys(h.calls.rpc[0].args).sort(),['p_action','p_handle']);
  assert.equal((await h.api.POST(request('/x','POST',{handle:'Mother',action:'accepted'}))).status,400);assert.equal(h.calls.rpc.length,1);
 });
+test('#2018: the approval sends what the button said, an older page keeps the plain approval, and nothing else gets through',async()=>{
+ const h=load('src/app/api/social/follow/route.ts'),post=body=>h.api.POST(request('/x','POST',{handle:'Mother',...body}));
+ for(const back of ['at_once','request',null]){assert.equal((await post({action:'approve',follow_back:back,actor_id:other})).status,200);const call=h.calls.rpc.at(-1);assert.equal(call.name,'approve_follow');assert.deepEqual({...call.args},{p_handle:'Mother',p_follow_back:back});}
+ assert.equal((await post({action:'follow_back'})).status,200);assert.equal(h.calls.rpc.at(-1).name,'follow_back');assert.deepEqual({...h.calls.rpc.at(-1).args},{p_handle:'Mother'});
+ const count=h.calls.rpc.length;for(const back of ['accepted',true,'',undefined,{}])if(back!==undefined)assert.equal((await post({action:'approve',follow_back:back})).status,400);assert.equal(h.calls.rpc.length,count);
+});
 test('settings bind direct updates to the verified profile and bulk changes to auth.uid RPC',async()=>{
  const h=load('src/app/api/social/settings/route.ts');assert.equal((await h.api.PATCH(request('/x','PATCH',{setting:'default_visibility',value:'only_me',apply_earlier:false,user_id:other}))).status,200);assert.ok(h.calls.writes[0].filters.some(([key,value])=>key==='id'&&value===actor));
  assert.equal((await h.api.PATCH(request('/x','PATCH',{setting:'default_visibility',value:'followers',apply_earlier:true,user_id:other}))).status,200);assert.equal(h.calls.rpc[0].name,'apply_my_meal_visibility');assert.deepEqual(Object.keys(h.calls.rpc[0].args),['p_visibility']);
