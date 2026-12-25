@@ -30,12 +30,12 @@ test('retention deletes at most its TOTAL limit and leaves live tokens and durab
 test('public reshare projection revalidates its target independently of the sharer public activity',()=>{const f=fixture(),hash=digest(f.post2+'reshare');let sql=f.sql+check(issue(f,hash,f.owner,f.post2)+"='issued'",'Reshare issue failed')+check(capture(f.viewer,hash)+"='captured'",'Reshare capture failed')+check(pending(f.viewer,f.owner),'Resharer was not followed')+`update public.posts set visibility='only_me'where id='${f.post2}';`+check(`public.read_attributed_sharer('${f.viewer}')is null`,'Private target retained resharer projection');run(sql);});
 
 
-test('verified link auth accepts only the recipient-to-sharer edge, including a pending request',()=>{
+test('verified link auth accepts only the recipient-to-sharer edge and keeps pending requests pending',()=>{
  const f=fixture(),token=digest(f.post),reverse=`(select status from public.follows where follower_id='${f.owner}' and followee_id='${f.viewer}')='pending'`;
  let sql=f.sql+check(issue(f,token)+"='issued'",'Issue failed');
  sql+=`insert into public.follows(follower_id,followee_id)values('${f.owner}','${f.viewer}'),('${f.viewer}','${f.owner}');`;
  sql+=check(capture(f.owner,token)+"='ignored'",'Self capture accepted');
- sql+=check(capture(f.viewer,token)+"='captured'",'Existing recipient capture failed')+check(pending(f.viewer,f.owner),'Recipient pending was promoted to accepted')+check(reverse,'Reverse request changed');
+ sql+=check(capture(f.viewer,token)+"='captured'",'Existing recipient capture failed')+check(pending(f.viewer,f.owner),'Recipient pending was auto-accepted')+check(reverse,'Reverse request changed');
  sql+=check(capture(f.viewer,token)+"='already'",'Repeated capture failed')+check(`(select count(*) from public.follows where follower_id='${f.viewer}' and followee_id='${f.owner}')=1`,'Duplicate relationship');
  sql+=check(capture(f.other,digest('not-issued'))+"='ignored'",'Invalid token accepted')+check(`not exists(select 1 from public.follows where follower_id='${f.other}')`,'Invalid token followed');
  sql+=check(capture(f.other,token)+"='captured'",'Recipient without prior relationship was not captured')+check(pending(f.other,f.owner),'New follow missing');
@@ -55,7 +55,7 @@ test('ordinary follow actions keep their actors and unfollow suppresses later au
  sql+=check(capture(f.viewer,token)+"='captured'",'Declined recipient attribution was not retained');
  sql+=check(`not exists(select 1 from public.follows where follower_id='${f.viewer}' and followee_id='${f.owner}')`,'Link recreated a follow after decline');
  sql+=request()+action(f.owner,viewer,'approve')+action(f.owner,viewer,'remove');
- sql+=check(capture(f.other,token)+"='captured'",'Fresh recipient did not follow')+check(pending(f.other,f.owner),'Fresh recipient pending');
+ sql+=check(capture(f.other,token)+"='captured'",'Fresh recipient capture failed')+check(pending(f.other,f.owner),'Fresh recipient was auto-accepted');
  sql+=action(f.owner,ownerHandle(f.other),'approve')+action(f.other,owner,'unfollow');
  const later=digest(f.post+'later');
  sql+=check(issue(f,later)+"='issued'",'New share token not issued');
@@ -67,17 +67,15 @@ test('ordinary follow actions keep their actors and unfollow suppresses later au
 
 test('tagged meal and profile links stay pending until sharer approves; existing edges and opt-outs unchanged',()=>{
  const f=fixture(),opted=randomUUID(),followersMeal=randomUUID(),mealToken=digest(f.post),profileToken=digest(f.owner+'profile'),optToken=digest(f.owner+'opt');
- const viewerHandle=ownerHandle(f.viewer),see=(who,post,visible)=>actor(who)+check(`${visible?'exists':'not exists'}(select 1 from public.read_social_cards('${post}'::uuid) c(card) where c.card->>'id'='${post}')`,'Visibility mismatch')+'reset role;';
+ const viewerHandle=ownerHandle(f.viewer);
  let sql=f.sql+`insert into auth.users(id)values('${opted}');insert into public.profiles(id,handle)values('${opted}','attribution_${opted.slice(0,8)}');insert into public.posts(id,user_id,status,visibility,caption)values('${followersMeal}','${f.owner}','ready','followers','Followers only');`;
  sql+=check(issue(f,mealToken)+"='issued'",'Meal token issue failed')+check(capture(f.viewer,mealToken)+"='captured'",'Meal capture failed');
  sql+=check(pending(f.viewer,f.owner),'Meal link auto-accepted')+see(f.viewer,f.post,true)+see(f.viewer,followersMeal,false);
  sql+=approve(f.owner,viewerHandle)+check(accepted(f.viewer,f.owner),'Meal link approve failed')+see(f.viewer,followersMeal,true);
  sql+=check(issueProfile(f,profileToken)+"='issued'",'Profile token issue failed')+check(capture(f.other,profileToken)+"='captured'",'Profile capture failed');
  sql+=check(pending(f.other,f.owner),'Profile link auto-accepted');
- sql+=`insert into public.follows(follower_id,followee_id,status)values('${f.viewer}','${f.other}','accepted');`;
- sql+=check(capture(f.viewer,mealToken)+"='already'",'Accepted follow capture retry failed')+check(accepted(f.viewer,f.other),'Accepted follow changed');
- sql+=`delete from public.follows where follower_id='${f.viewer}' and followee_id='${f.other}';insert into public.follows(follower_id,followee_id,status)values('${f.viewer}','${f.other}','pending');`;
- sql+=check(capture(f.viewer,mealToken)+"='already'",'Pending follow capture retry failed')+check(pending(f.viewer,f.other),'Pending follow changed');
+ sql+=check(capture(f.viewer,mealToken)+"='already'",'Accepted sharer follow capture retry failed')+check(accepted(f.viewer,f.owner),'Accepted sharer follow changed');
+ sql+=check(capture(f.other,profileToken)+"='already'",'Pending sharer follow capture retry failed')+check(pending(f.other,f.owner),'Pending sharer follow changed');
  sql+=`insert into public.share_follow_opt_outs(follower_id,followee_id)values('${opted}','${f.owner}');`+check(issue(f,optToken)+"='issued'",'Opt-out issue failed')+check(capture(opted,optToken)+"='captured'",'Opt-out capture failed')+check(`not exists(select 1 from public.follows where follower_id='${opted}' and followee_id='${f.owner}')`,'Opt-out pair followed');
  run(sql);
 });
@@ -87,7 +85,8 @@ test('0200 share-attribution migration replay keeps pending body and service-onl
  const grantCheck=`do $$begin
  if has_function_privilege('anon','${captureGrantSig}','execute')or has_function_privilege('authenticated','${captureGrantSig}','execute')then raise exception 'client execute on capture_share_attribution';end if;
  if not has_function_privilege('service_role','${captureGrantSig}','execute')then raise exception 'service_role lost capture_share_attribution execute';end if;
- if position('''pending''' in pg_get_functiondef('public.capture_share_attribution(uuid,text,text)'::regprocedure)::text)=0 then raise exception 'pending body missing after replay';end if;
+ if position('values(p_viewer,token.sharer_id,''pending'')' in pg_get_functiondef('public.capture_share_attribution(uuid,text,text)'::regprocedure)::text)=0 then raise exception 'pending insert missing after replay';end if;
+ if position('do update set status=''accepted''' in pg_get_functiondef('public.capture_share_attribution(uuid,text,text)'::regprocedure)::text)>0 then raise exception 'auto-accept rollback body still installed';end if;
  end$$;`;
  runCommitted(rollback0200+migration0200+rollback0200+migration0200+grantCheck);
 });
