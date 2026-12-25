@@ -990,7 +990,7 @@
     "consumedSoFarSummary": "現在の摂取：{kcal} kcal · {count, plural, one {食事1件} other {食事{count}件}}、{waiting}件待機中",
     "waitingDatabaseSummary": "食品データベースの応答待ち · {count, plural, one {食事1件} other {食事{count}件}}",
     "dayOutageDown": "米国農務省（USDA）の食品データベースが停止しています。復旧すると{count, plural, one {食事1件} other {食事{count}件}}の計算が完了します。",
-    "dayOutageBusy": "食品データベースが混み合っています。{count, plural, one {この食事は} other {これらの食事は}}まもなく完了します。",
+    "dayOutageBusy": "食品データベースが混み合っています。{count, plural, =1 {この食事は} other {これらの食事は}}まもなく完了します。",
     "waitingRowLabel": "待機中",
     "storyWaitingSummary": "{count, plural, one {食事1件} other {食事{count}件}}、{waiting}件待機中",
     "mealImage": "食事",
