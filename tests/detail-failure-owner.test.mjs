@@ -25,7 +25,7 @@ async function renderFailed(initialized,reason=null,locale='en'){
  if(name==='@/lib/posts/timeline')return{readPostComments:async()=>{await gate;return[];}};if(name==='@/lib/posts/correction-feedback')return{correctionFeedback};
  if(name==='@/components/DetailSecondary')return{useDetailSecondary:()=>null};
  if(name==='@/components/PostHandle')return{usePostHandle:()=>'owner'};if(name==='@/components/useRemovalMenus')return{useRemovalMenus(){}};
- if(name==='@/lib/worker/failure-message')return{failureMessageKey};if(name==='@/lib/posts/delayed-action')return{delayAction(){throw Error('unused');}};
+ if(name==='@/components/OwnerMealNotices')return{noticePrimary:''}; if(name==='@/lib/worker/failure-message')return{failureMessageKey};if(name==='@/lib/posts/delayed-action')return{delayAction(){throw Error('unused');}};
  if(name.startsWith('@/components/'))return{default:()=>null,LocalTime:()=>null};throw Error(name);})});
  const pending=exports.default({postId:'meal',initialComments:[],status:'failed',initialized,failReason:reason});const cleanups=effects.map(fn=>fn());await turn();hook=0;const held=exports.default({postId:'meal',initialComments:[],status:'failed',initialized,failReason:reason});release();for(let i=0;i<4;i++)await turn();hook=0;const tree=exports.default({postId:'meal',initialComments:[],status:'failed',initialized,failReason:reason});for(const fn of cleanups)fn?.();return {pending,held,tree};
 }
@@ -43,7 +43,7 @@ test('the overlay renders no competing failure sentence or key',()=>{
 test('a local correction failure uses the adopted existing capture key in initial and initialized failure views',async()=>{
  for(const locale of ['en','ja'])for(const initialized of [false,true]){
   const {tree}=await renderFailed(initialized,'correction: Correction snapshot could not be saved.',locale),statuses=nodes(tree).filter(n=>n.props?.role==='status');
-  assert.equal(statuses.length,1);assert.equal(text(statuses[0]),locale==='en'?'The correction could not be saved.':'修正内容を保存できませんでした。');
+  assert.equal(statuses.length,1);assert.equal(text(statuses[0]).replaceAll('\u200b',''),locale==='en'?'The correction could not be saved.':'修正内容を保存できませんでした。');
   const messages=JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8'));
   assert.equal(nodes(tree).filter(n=>n.type==='button'&&text(n)===messages.post.tryAgain).length,1);
  }

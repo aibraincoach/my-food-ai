@@ -18,20 +18,22 @@ export function useFailReason(reason:string|null|undefined):string{
  const t=useTranslations('post'),capture=useTranslations('capture'),key=failureMessageKey(reason);
  return key==='capture.error_addfb9998f48'?capture('error_addfb9998f48'):t(key);
 }
-const action='flex min-h-tap items-center font-semibold text-text underline underline-offset-[3px]';
+const small='flex h-11 items-center justify-center rounded-[22px] px-[18px] text-[14px] font-semibold disabled:opacity-50 ';
+export const noticePrimary=small+'bg-text text-surface',noticeSecondary=small+'border border-line bg-white text-text';
+const box='phrases flex flex-col gap-2.5 rounded-[12px] bg-[oklch(0.97_0.025_25)] px-3.5 py-3 text-[13px] leading-[1.5] text-accent-deep';
 /** A meal that never got its numbers. On its own page, editing means the correction field below; elsewhere it opens that page. */
 export function MealFailed({postId,reason,page=false,onRetried}:{postId:string;reason:string|null|undefined;page?:boolean;onRetried:()=>void}){
  const t=useTranslations('post'),{retrying,error,retry}=useRetryMeal(postId,onRetried),why=useFailReason(reason);
- return <div data-meal-failed className="flex flex-col rounded-field bg-accent/10 px-[14px] pb-1 pt-3 text-detail">
-  <p className="text-accent-deep">{why}</p>
-  <div className="flex flex-wrap gap-x-5"><button type="button" disabled={retrying} onClick={retry} className={action}>{retrying?t('retrying'):t('tryAgain')}</button>
-   {page?<button type="button" onClick={()=>document.getElementById('comment-field')?.focus()} className={action}>{t('editMeal')}</button>:<Link href={`/posts/${postId}#comment-field`} className={action}>{t('editMeal')}</Link>}</div>
-  {error&&<p role="alert" className="pb-2 text-accent-deep">{t(error.key)}</p>}
+ return <div data-meal-failed className={box}>
+  <p>{why}</p>
+  <div className="flex flex-wrap gap-2"><button type="button" disabled={retrying} onClick={retry} className={noticePrimary}>{retrying?t('retrying'):t('tryAgain')}</button>
+   {page?<button type="button" onClick={()=>document.getElementById('comment-field')?.focus()} className={noticeSecondary}>{t('editMeal')}</button>:<Link href={`/posts/${postId}#comment-field`} className={noticeSecondary}>{t('editMeal')}</Link>}</div>
+  {error&&<p role="alert">{t(error.key)}</p>}
  </div>;
 }
-/** Under a photo of mine that others aren't shown. A photo can only be added once the meal is finished. */
+/** Under a photo of mine that others aren't shown. A photo can only be added once the meal is finished; the row keeps its height. */
 export function RefusedPhoto({postId,ready}:{postId:string;ready:boolean}){
  const t=useTranslations('post');
- return <div data-refused-photo className="flex flex-col text-detail"><p className="text-muted">{t('refusedPhoto')}</p>
-  {ready&&<button type="button" onClick={()=>window.dispatchEvent(new CustomEvent('open-entry',{detail:{entry:'camera',forPost:postId,notEaten:false}}))} className={action+' self-start'}>{t('chooseAnotherPhoto')}</button>}</div>;
+ return <div data-refused-photo className={box}><p>{t('refusedPhoto')}</p>
+  <div className="flex min-h-11 items-center">{ready?<button type="button" onClick={()=>window.dispatchEvent(new CustomEvent('open-entry',{detail:{entry:'camera',forPost:postId,notEaten:false}}))} className={noticeSecondary}>{t('chooseAnotherPhoto')}</button>:<p className="text-muted">{t('chooseLater')}</p>}</div></div>;
 }
