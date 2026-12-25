@@ -60,6 +60,7 @@ try {
     await openSheet(); await photos.first().waitFor(); assert.equal(await caption.inputValue(), 'Meal of A', 'A gets the draft back');
     const before = sends.length; await page.getByRole('button', {name: 'Post', exact: true}).click();
     await until(() => sends.slice(before).some(send => send.who === 'A' && send.body.includes('Meal of A')), 'A can post it');
+    await page.waitForURL(url => url.searchParams.get('view') === 'mine'); // Posting takes A to their own meals. A page load that cuts this short is itself cut short by the app's.
     report.push({engine, news, version: browser.version(), sendsAsA: sends.length});
 
     // Nothing stored from here on.
