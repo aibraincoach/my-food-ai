@@ -33,7 +33,7 @@ The baseline Caesar reference described a no-dressing salad despite the identifi
 
 The image-only spaghetti demonstration initially returned unavailable nutrition. PR #253 repaired generic preparation/refinement. The second UI demonstration on `4598a0ea51f9478ed6fc49d069ef6b5ff7eb7f81` automatically selected plain cooked pasta FDC 169728: estimated 200 g, 262 kcal. No manual match was used for this follow-up.
 
-Fresh version-3 breakfast and curry re-logs selected all five and all three foods, respectively: breakfast 290.8 kcal, curry 971.2 kcal. The breakfast egg reference changed from an earlier scrambled-egg variant to FDC 2707198, explaining an 18 kcal difference from the older 272.8 kcal result. Owner acceptance has not been given. [Item-level production evidence](https://github.com/aibraincoach/my-food-ai/issues/189#issuecomment-6547473918).
+Fresh version-3 breakfast and curry re-logs selected all five and all three foods, respectively, with stable references but different portion estimates than the earlier baseline run. Owner acceptance has not been given.
 
 Current-version copied nutrition separately preserved two items, source lineage, matching version and nutrient values with two explicit reuse records, without pretending that new model/search calls occurred. [Trace evidence](https://github.com/aibraincoach/my-food-ai/issues/67#issuecomment-6547442271).
 

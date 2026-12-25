@@ -49,6 +49,9 @@ test('owner MCP refuses the venues table and place columns', () => {
   assert.ok(REFUSED_TABLES.includes('venues'));
   assert.ok(REFUSED_COLUMNS.includes('post_locations.place_id'));
   assert.ok(REFUSED_COLUMNS.includes('post_locations.place_distance_m'));
+  assert.ok(REFUSED_COLUMNS.includes('post_locations.owner_lat'));
+  assert.ok(REFUSED_COLUMNS.includes('post_locations.owner_lng'));
+  assert.ok(REFUSED_COLUMNS.includes('post_locations.owner_accuracy_m'));
   const postLocations = OWNER_TABLES.find(entry => entry.table === 'post_locations');
   assert.ok(postLocations && !postLocations.columns.includes('place_id') && !postLocations.columns.includes('place_distance_m'));
   assert.ok(!OWNER_TABLES.some(entry => entry.table === 'venues'));

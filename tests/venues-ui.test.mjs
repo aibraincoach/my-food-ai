@@ -172,6 +172,179 @@ test('successful venue change keeps the pick when the re-read fails', async () =
   assert.doesNotMatch(body, /Could not change/);
 });
 
+test('stale unlink re-read does not undo a newer venue pick', async () => {
+  let releaseUnlinkRead;
+  const unlinkReadGate = new Promise(resolve => { releaseUnlinkRead = resolve; });
+  let venueGets = 0;
+  const fetcher = async (url, init) => {
+    const body = init?.body ? JSON.parse(init.body) : null;
+    if (init?.method === 'POST') return Response.json({ok: true});
+    if (String(url).includes('/api/posts/') && String(url).endsWith('/venue')) {
+      venueGets += 1;
+      if (venueGets === 1) {
+        await unlinkReadGate;
+        return Response.json({
+          place_id: null, name: null, category: null, address: null, distance_m: null,
+          lat: null, lng: null, has_location: false,
+        });
+      }
+      return Response.json({
+        place_id: nearby.id, name: nearby.name, category: nearby.category, address: nearby.address,
+        distance_m: nearby.distance_m, lat: nearby.lat, lng: nearby.lng, has_location: true,
+      });
+    }
+    return Response.json({venues: [venue, nearby]});
+  };
+  const section = mount('places/MealVenueSection', {fetch: fetcher});
+  const props = {
+    postId: 'p',
+    initial: {
+      place_id: 'gers-1', name: 'Spillstone Coffee', category: 'coffee_shop', address: null,
+      distance_m: 40, lat: 3.1579, lng: 101.7116, has_location: true,
+    },
+  };
+  let tree = section.render(props);
+  nodes(tree).find(node => node.type === 'button' && text(node) === 'Change').props.onClick();
+  await turn();
+  tree = section.render(props);
+  const sheet = nodes(tree).find(node => node.type === 'ChooseVenueSheet');
+  const removePromise = sheet.props.onRemove();
+  await turn();
+  await sheet.props.onPick(nearby, {lat: 3.15, lng: 101.7});
+  releaseUnlinkRead();
+  await removePromise;
+  await turn(); await turn();
+  tree = section.render(props);
+  const body = text(tree);
+  assert.match(body, /Other Cafe/);
+  assert.doesNotMatch(body, /No place/);
+});
+
+test('late unlink re-read, refused (500), does not undo a newer venue pick', async () => {
+  let releaseUnlinkRead;
+  const unlinkReadGate = new Promise(resolve => { releaseUnlinkRead = resolve; });
+  let venueGets = 0;
+  const fetcher = async (url, init) => {
+    const body = init?.body ? JSON.parse(init.body) : null;
+    if (init?.method === 'POST') return Response.json({ok: true});
+    if (String(url).includes('/api/posts/') && String(url).endsWith('/venue')) {
+      venueGets += 1;
+      if (venueGets === 1) {
+        await unlinkReadGate;
+        return new Response('{}', {status: 500});
+      }
+      return Response.json({
+        place_id: nearby.id, name: nearby.name, category: nearby.category, address: nearby.address,
+        distance_m: nearby.distance_m, lat: nearby.lat, lng: nearby.lng, has_location: true,
+      });
+    }
+    return Response.json({venues: [venue, nearby]});
+  };
+  const section = mount('places/MealVenueSection', {fetch: fetcher});
+  const props = {
+    postId: 'p',
+    initial: {
+      place_id: 'gers-1', name: 'Spillstone Coffee', category: 'coffee_shop', address: null,
+      distance_m: 40, lat: 3.1579, lng: 101.7116, has_location: true,
+    },
+  };
+  let tree = section.render(props);
+  nodes(tree).find(node => node.type === 'button' && text(node) === 'Change').props.onClick();
+  await turn();
+  tree = section.render(props);
+  const sheet = nodes(tree).find(node => node.type === 'ChooseVenueSheet');
+  const removePromise = sheet.props.onRemove();
+  await turn();
+  await sheet.props.onPick(nearby, {lat: 3.15, lng: 101.7});
+  releaseUnlinkRead();
+  await removePromise;
+  await turn(); await turn();
+  tree = section.render(props);
+  const body = text(tree);
+  assert.match(body, /Other Cafe/);
+  assert.doesNotMatch(body, /No place/);
+});
+
+test('late unlink re-read, dropped (network), does not undo a newer venue pick', async () => {
+  let releaseUnlinkRead;
+  const unlinkReadGate = new Promise(resolve => { releaseUnlinkRead = resolve; });
+  let venueGets = 0;
+  const fetcher = async (url, init) => {
+    const body = init?.body ? JSON.parse(init.body) : null;
+    if (init?.method === 'POST') return Response.json({ok: true});
+    if (String(url).includes('/api/posts/') && String(url).endsWith('/venue')) {
+      venueGets += 1;
+      if (venueGets === 1) {
+        await unlinkReadGate;
+        throw new TypeError('network');
+      }
+      return Response.json({
+        place_id: nearby.id, name: nearby.name, category: nearby.category, address: nearby.address,
+        distance_m: nearby.distance_m, lat: nearby.lat, lng: nearby.lng, has_location: true,
+      });
+    }
+    return Response.json({venues: [venue, nearby]});
+  };
+  const section = mount('places/MealVenueSection', {fetch: fetcher});
+  const props = {
+    postId: 'p',
+    initial: {
+      place_id: 'gers-1', name: 'Spillstone Coffee', category: 'coffee_shop', address: null,
+      distance_m: 40, lat: 3.1579, lng: 101.7116, has_location: true,
+    },
+  };
+  let tree = section.render(props);
+  nodes(tree).find(node => node.type === 'button' && text(node) === 'Change').props.onClick();
+  await turn();
+  tree = section.render(props);
+  const sheet = nodes(tree).find(node => node.type === 'ChooseVenueSheet');
+  const removePromise = sheet.props.onRemove();
+  await turn();
+  await sheet.props.onPick(nearby, {lat: 3.15, lng: 101.7});
+  releaseUnlinkRead();
+  await removePromise;
+  await turn(); await turn();
+  tree = section.render(props);
+  const body = text(tree);
+  assert.match(body, /Other Cafe/);
+  assert.doesNotMatch(body, /No place/);
+});
+
+
+test('successful remove place clears the venue when the re-read fails', async () => {
+  let reads = 0;
+  const fetcher = async (url, init) => {
+    const body = init?.body ? JSON.parse(init.body) : null;
+    if (init?.method === 'POST' && body?.action === 'unlink') return Response.json({ok: true});
+    if (String(url).includes('/api/posts/') && String(url).endsWith('/venue')) {
+      reads += 1;
+      throw Error('network dropped after unlink');
+    }
+    return Response.json({venues: [venue, nearby]});
+  };
+  const section = mount('places/MealVenueSection', {fetch: fetcher});
+  const props = {
+    postId: 'p',
+    initial: {
+      place_id: 'gers-1', name: 'Spillstone Coffee', category: 'coffee_shop', address: null,
+      distance_m: 40, lat: 3.1579, lng: 101.7116, has_location: true,
+    },
+  };
+  let tree = section.render(props);
+  nodes(tree).find(node => node.type === 'button' && text(node) === 'Change').props.onClick();
+  await turn();
+  tree = section.render(props);
+  const sheet = nodes(tree).find(node => node.type === 'ChooseVenueSheet');
+  assert.ok(sheet?.props?.onRemove);
+  await sheet.props.onRemove();
+  await turn(); await turn();
+  tree = section.render(props);
+  const body = text(tree);
+  assert.equal(reads, 1);
+  assert.match(body, /No place/);
+  assert.doesNotMatch(body, /Could not change/);
+});
+
 test('Choose a place sheet shows the no-nearby state and a failed change with Try again', async () => {
   const fetcher = async () => Response.json({venues: []});
   const sheet = mount('places/ChooseVenueSheet', {fetch: fetcher});

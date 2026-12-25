@@ -31,16 +31,18 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
     setPoint({lat: venue.lat, lng: venue.lng});
   }, []);
 
-  const reReadVenue = useCallback(async () => {
+  const reReadVenue = useCallback(async (): Promise<'ok' | 'failed' | 'stale'> => {
     const generation = ++reReadGeneration.current;
-    const response = await fetch(`/api/posts/${postId}/venue`, {cache: 'no-store'});
-    if (!response.ok) return false;
-    if (generation !== reReadGeneration.current) return false;
-    const next = mealVenueFromRow(await response.json());
-    if (generation !== reReadGeneration.current) return false;
+    let next: MealVenueView | null = null;
+    try {
+      const response = await fetch(`/api/posts/${postId}/venue`, {cache: 'no-store'});
+      if (response.ok) next = mealVenueFromRow(await response.json());
+    } catch { /* counted as failed below, unless a newer read has started */ }
+    if (generation !== reReadGeneration.current) return 'stale';
+    if (!next) return 'failed';
     setView(next);
     setPoint(next.lat !== null && next.lng !== null ? {lat: next.lat, lng: next.lng} : null);
-    return true;
+    return 'ok';
   }, [postId]);
 
   const hasVenue = Boolean(view.place_id && view.name?.trim());
@@ -88,9 +90,20 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
             body: JSON.stringify({action: 'unlink'}),
           });
           if (!response.ok) throw Error('unlink failed');
-          setView({place_id: null, name: null, category: null, address: null, distance_m: null, lat: point?.lat ?? null, lng: point?.lng ?? null, has_location: point !== null});
           setChooseOpen(false);
-          try { await reReadVenue(); } catch { /* write succeeded */ }
+          const clearNoPlace = () => {
+            setView({
+              place_id: null, name: null, category: null, address: null, distance_m: null,
+              lat: null, lng: null, has_location: false,
+            });
+            setPoint(null);
+          };
+          try {
+            const result = await reReadVenue();
+            if (result === 'failed') clearNoPlace();
+          } catch {
+            clearNoPlace();
+          }
           router.refresh();
         }}
       />

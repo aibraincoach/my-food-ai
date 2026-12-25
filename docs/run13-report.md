@@ -8,11 +8,11 @@ The owner dispatched [the Fleet 13 plan](https://github.com/aibraincoach/my-food
 
 | Item | Engineering result | Issue acceptance |
 | --- | --- | --- |
-| 1 — closest USDA food | Code delivered, reviewed and merged (#549) | #523 stays open for owner production macaroni re-analysis |
+| 1 — closest USDA food | Code delivered, reviewed and merged (#549) | #523 stays open for the owner’s production re-analysis |
 | 2 — Sugars, Total | Done: merged; six sugar values backfilled (#547) | #524 closed after migration/readback and merge |
 | 3 — whole detail photo | #556 merged; six local production page checks passed | #525 stays open for owner phone acceptance |
-| 4 — barcode outages | #546 merged; provider errors 500/429 reject; true 404 returns null | #451 reopened for Oreo/second pack on three phones |
-| 5 — label serving basis | #548 merged; real-provider and local page checks passed | #452 stays open for owner's Goldfish image and phones |
+| 4 — barcode outages | #546 merged; provider errors 500/429 reject; true 404 returns null | #451 reopened for a second branded pack on three phones |
+| 5 — label serving basis | #548 merged; real-provider and local page checks passed | #452 stays open for owner's snack pack image and phones |
 
 ## What changed and why
 
@@ -28,86 +28,27 @@ Open Food Facts failures propagate to the existing temporarily-unavailable retry
 
 ## Provider and database evidence
 
-Real Meta/USDA food smoke: 17/17 fixtures passed in 72,061 ms, with 48 USDA requests and 24 Meta calls. The macaroni smoke selected 168904, “Macaroni, vegetable, enriched, cooked”, as the closest record. A ceramic plate stayed unavailable. This supports P1 for the fixture corpus, not all 94 historical failures. [Full provider receipt](https://github.com/aibraincoach/my-food-ai/blob/d0effc6297ba4baa956901cf91a5bb039fc67fa9/docs/evidence/run13/food-match-real.json).
+Real Meta/USDA food smoke: 17/17 fixtures passed in 72,061 ms, with 48 USDA requests and 24 Meta calls. The pasta case found a closest record. A ceramic plate stayed unavailable. This supports P1 for the fixture corpus, not all 94 historical failures. The provider receipt was removed from the current files.
 
-A separate real-provider re-analysis persisted an old unavailable macaroni meal through local PostgREST and the new 0051 RPC. It became ready with one updated first model comment naming “Pasta, cooked”, source_ref 2708357, and a 50 g portion with 78.5 kcal, 2.88 g protein, 15.34 g carbs and 0.46 g fat. Two runs chose different real USDA references; the named record is visible in each. The unique disposable fixture and media were removed. No production food was re-analysed. [Persistence receipt](https://github.com/aibraincoach/my-food-ai/blob/d0effc6297ba4baa956901cf91a5bb039fc67fa9/docs/evidence/run13/macaroni-reanalysis.json).
+A separate real-provider re-analysis persisted an old meal with no nutrition through local PostgREST and the new 0051 RPC. It became ready with one updated first model comment naming the closest USDA record and a plausible portion. Two runs chose different real USDA references; the named record is visible in each. The unique disposable fixture and media were removed. No production food was re-analysed. The persistence receipt was removed from the current files.
 
 A recompute failure injection rejected the summary acknowledgement after nutrition existed. The post stayed processing; retry restored the named-record summary before ready. Migration/data regression covers stale-job rejection without summary mutation, source snapshot mismatch, retry no-op, atomic existing-comment replacement, service-only access and rollback.
 
 The standard real-label gate passed on the final prompt. Six direct real-model fixtures also passed: existing FDA panel, English FDA, Indonesian 250 ml/200 kcal, printed 30 g serving with per-100 g values of 480 kcal only, a serving of one piece in a 200 g pack containing several pieces, and “1 bungkus” without printed weight. The latter two returned readable nutrition with null serving; the per-100 basis stayed 100 g. Only trace writes were stubbed; no production label rows were written. [Standard gate](https://github.com/aibraincoach/my-food-ai/blob/d0effc6297ba4baa956901cf91a5bb039fc67fa9/docs/evidence/run13/label-standard.json), [six-case receipt](https://github.com/aibraincoach/my-food-ai/blob/d0effc6297ba4baa956901cf91a5bb039fc67fa9/docs/evidence/run13/label-real.json).
 
-Production read-only trace inspection found six Open Food Facts calls, all attribution off without errors, at 00:21–00:22 UTC on November 4. Four concern the Oreo code; two concern a second pack. They do not establish an owner scan after the fix. Before #480 the resolver asked USDA FDC Branded, whose coverage missed these packs. [Source receipt](https://github.com/aibraincoach/my-food-ai/blob/d0effc6297ba4baa956901cf91a5bb039fc67fa9/docs/evidence/run13/barcode-sources.txt).
+Production read-only trace inspection found six Open Food Facts calls, all attribution off without errors, at 00:21–00:22 UTC on November 4. Four concern one branded cookie code; two concern a second pack. They do not establish an owner scan after the fix. Before #480 the resolver asked USDA FDC Branded, whose coverage missed these packs. [Source receipt](https://github.com/aibraincoach/my-food-ai/blob/d0effc6297ba4baa956901cf91a5bb039fc67fa9/docs/evidence/run13/barcode-sources.txt).
 
 ### Premise outcomes
 
 - P1: supported for all 16 food fixtures plus the nonfood rejection; availability for every historical failure remains unknown.
 - P2: not defined in the dispatched plan.
-- P3: unproved. The owner's Goldfish photo is unavailable; the null-serving cause is plausible and the tested case is fixed.
+- P3: unproved. The owner's snack pack photo is unavailable; the null-serving cause is plausible and the tested case is fixed.
 - P4: confirmed on the disposable PostgreSQL stack with the real feedback revision trigger; 0050 succeeds.
-- P5: supported. 94 current null-calorie items over 14 days split 83 (88.3%) designated test account, 0 second designated test account, 11 other account. This is not a 16% real-user failure-rate claim. Account ids and emails are omitted below.
-
-| Food name (case retained) | Account | Items |
-| --- | --- | --- |
-| black coffee | Designated test | 2 |
-| boiled shrimp nigiri | Designated test | 1 |
-| Coffee | Designated test | 1 |
-| conger eel nigiri | Designated test | 1 |
-| cooked plain spaghetti | Designated test | 2 |
-| cooked shrimp nigiri | Designated test | 1 |
-| Cooked shrimp nigiri | Designated test | 1 |
-| cooked spaghetti | Designated test | 2 |
-| cucumber hosomaki | Designated test | 3 |
-| Cucumber hosomaki | Designated test | 3 |
-| eel nigiri | Designated test | 1 |
-| green salad | Designated test | 1 |
-| ham | Designated test | 1 |
-| Japanese curry sauce | Designated test | 1 |
-| Japanese toast | Designated test | 1 |
-| minced tuna gunkan | Designated test | 1 |
-| pickled ginger | Designated test | 3 |
-| Pickled ginger | Designated test | 3 |
-| plain cooked spaghetti | Designated test | 5 |
-| Plain cooked spaghetti | Designated test | 1 |
-| salmon nigiri | Designated test | 3 |
-| Salmon nigiri | Designated test | 3 |
-| salmon roe gunkan | Designated test | 1 |
-| Scallop nigiri | Designated test | 1 |
-| shrimp nigiri | Designated test | 1 |
-| silver-skinned fish nigiri | Designated test | 1 |
-| Silver-skinned fish nigiri | Designated test | 1 |
-| Simmered conger eel nigiri | Designated test | 1 |
-| Simmered eel nigiri | Designated test | 2 |
-| squid nigiri | Designated test | 1 |
-| surf clam nigiri | Designated test | 1 |
-| Surf clam nigiri | Designated test | 2 |
-| tamago nigiri | Designated test | 3 |
-| Tamago nigiri | Designated test | 2 |
-| Tamago omelet nigiri | Designated test | 1 |
-| tamagoyaki | Designated test | 2 |
-| toast | Designated test | 1 |
-| toasted bread | Designated test | 5 |
-| Tonkatsu | Designated test | 1 |
-| tuna hosomaki | Designated test | 3 |
-| Tuna hosomaki | Designated test | 3 |
-| tuna nigiri | Designated test | 3 |
-| Tuna nigiri | Designated test | 3 |
-| white fish and scallop nigiri | Designated test | 1 |
-| yellowtail and white fish nigiri | Designated test | 1 |
-| Yellowtail nigiri | Designated test | 1 |
-| beef tenderloin steak topped with butter | Other | 1 |
-| Chopped scallions and pickled vegetables | Other | 1 |
-| Fried tempeh | Other | 1 |
-| salami | Other | 1 |
-| Sauteed spinach with corn | Other | 1 |
-| shrimp rice noodle roll | Other | 2 |
-| spicy Indonesian fried macaroni snack | Other | 1 |
-| Spicy smashed chicken with sambal (ayam geprek) | Other | 1 |
-| Tonkatsu | Other | 1 |
-| Tuna and black olive pain Suisse | Other | 1 |
+- P5: supported. 94 current null-calorie items over 14 days split 83 (88.3%) designated test account, 0 second designated test account, 11 other account. This is not a 16% real-user failure-rate claim. Account ids, emails and per-food labels are omitted from this report.
 
 ## Rendered page checks
 
- portrait 3024x4032 (#189 breakfast repro), square1280x1280 and landscape1280x960 load fixtures. Firefox BiDi, no Playwright. No image files stored. One live viewport look of phone portrait and desktop portrait was captured directly to the tool display as JPEG bytes, never saved. Full photo visible, masks on food; no layout differences beyond requested whole-photo frame and letterboxing. The phone top/bottom and desktop edges are visible. Existing overlapping food-name chips remain as before.
+A portrait photo, square1280x1280 and landscape1280x960 load fixtures. Firefox BiDi, no Playwright. No image files stored. One live viewport look of phone portrait and desktop portrait was captured directly to the tool display as JPEG bytes, never saved. Full photo visible, masks on food; no layout differences beyond requested whole-photo frame and letterboxing. The phone top/bottom and desktop edges are visible. Existing overlapping food-name chips remain as before.
 
 | Viewport | Shape | Frame | Rendered complete photo | Mask offset |
 |---|---|---|---|---|
@@ -149,7 +90,7 @@ Production migrations applied in order after their reviews and before their resp
 
 Created [#557 — An incomplete saved label can hide a barcode provider outage](https://github.com/aibraincoach/my-food-ai/issues/557). Both provider catch branches may suppress an error for source=label/per_100 data while mergeProduct also needs name and serving_unit. The database permits those fields to be null. This pre-existing source-confirmed edge is outside the small provider error-classification fix. No production failure is claimed. BACKLOG.md was committed before filing at `17b5e900` and after filing at `f43f8120`. No other issues were created by this run.
 
-The reviewer recommended additional resolver-boundary coverage for #546; it was non-blocking. Existing overlapping food-name chips remain unchanged. A redundant same-transaction initial-comment UPDATE is an optional micro-optimization, classified by the reviewer as no correctness defect; distinct USDA sources on repeated food names are intentionally both disclosed. Production phone acceptance, the Goldfish photo and owner macaroni re-analysis remain outside the coder's checks. Stored card images retain their old sugar text as the plan disclosed. No model-made estimates, CAPTCHA activation or sign-up hammer were added.
+The reviewer recommended additional resolver-boundary coverage for #546; it was non-blocking. Existing overlapping food-name chips remain unchanged. A redundant same-transaction initial-comment UPDATE is an optional micro-optimization, classified by the reviewer as no correctness defect; distinct USDA sources on repeated food names are intentionally both disclosed. Production phone acceptance, the owner's snack pack photo and the owner’s re-analysis remain outside the coder's checks. Stored card images retain their old sugar text as the plan disclosed. No model-made estimates, CAPTCHA activation or sign-up hammer were added.
 
 ## Validation and cleanup
 

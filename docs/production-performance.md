@@ -36,9 +36,9 @@ Overlapping matching calls cannot be added to get wall time. The following uses 
 
 ## Quality alongside speed
 
-Breakfast retained identical five references, portions and calculated total: white toast FDC 2707599 (60 g), ham 2705878 (10 g), raw salad greens 2709792 (40 g), scrambled egg 172187 (50 g), brewed coffee 2710375 (240 g), **272.8 kcal**. None unavailable.
+Breakfast kept the same five USDA references, portion estimates and meal total as the before run. None unavailable.
 
-Curry retained all three reference identities: coated pork steak 2705876, curry sauce 2710178 and cooked white rice 2708403. Its visual-language portion estimates changed from 180/200/300 g to 200/240/350 g, so the total changed from 1,072 to **1,229.5 kcal**. These are estimates, not measurements or an accepted owner result. None unavailable.
+Curry kept the same three USDA reference identities; only the visual-language portion estimates changed, so the meal total rose while references stayed stable. These are estimates, not measurements or an accepted owner result. None unavailable.
 
 A read-only storage check fetched all nine selected mask objects successfully (7,379–10,284 bytes each).
 
@@ -64,4 +64,4 @@ A one-worker burst still queues: the earlier twenty-post median of 607 seconds i
 
 For the demo, keep the queue clear of evaluation/load-test traffic. That is test scheduling, not a product throughput fix. Use the [uncut rehearsal result](demo-rehearsal.md) and the [physical-phone acceptance checklist](phone-acceptance.md) for the remaining proof.
 
-[Structured timing observations](performance/2026-11-01-meal-timings.md) · [Item, nutrition and resolution observations](performance/2026-11-01-food-results.md).
+The November 1 structured timing and per-item observation reports were removed from the repo because they duplicated real meal captions and portions; the summary tables above retain the engineering measurements only.
