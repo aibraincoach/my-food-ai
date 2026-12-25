@@ -46,5 +46,6 @@ test('the buttons fit the phone and the case; each answers as the person asked, 
  const w=worker();await w.push(notice('at_once'));await w.tap('');assert.equal(w.calls.length,0);assert.deepEqual(w.opened,['https://app.example/?asked=mika&for='+asked]);
 });
 test('refused, offline, withdrawn or changed: the app opens instead of looking done',async()=>{
- for(const w of [worker(false),worker(null),worker(true,{result:'gone'}),worker(true,{result:'approved_but_changed'})]){await w.push(notice('at_once'));await w.tap('approve-back');assert.deepEqual(w.opened,['https://app.example/?asked=mika&for='+asked]);}
+ for(const w of [worker(false),worker(null),worker(true,{result:'gone'}),worker(true,{result:'not_waiting'})]){await w.push(notice('at_once'));await w.tap('approve-back');assert.deepEqual(w.opened,['https://app.example/?asked=mika&for='+asked]);}
+ const w=worker(true,{result:'approved_but_changed'});await w.push(notice('at_once'));await w.tap('approve-back');assert.deepEqual(w.opened,['https://app.example/notifications']);
 });
