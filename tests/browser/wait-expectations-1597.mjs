@@ -1,4 +1,5 @@
 // Round 102 / 109 frames for #1597. Drawer + PM rule: 1 and 20 waiting cards without React crash.
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import http from 'node:http';
@@ -44,7 +45,7 @@ const stub = {
 const entry = `import React from 'react';
 import {createRoot} from 'react-dom/client';
 import WaitExpectationLines from '${repo}/src/components/WaitExpectationLines.tsx';
-import ThumbsFeedback from '${repo}/src/components/ThumbsFeedback.tsx';
+import EstimateFeedbackRow from '${repo}/src/components/EstimateFeedbackRow.tsx';
 import en from'${repo}/messages/en.json';
 import ja from'${repo}/messages/ja.json';
 const scene=new URLSearchParams(location.search);
@@ -58,7 +59,7 @@ const count=Math.min(20,Math.max(1,Number(scene.get('count')??'1')||1));
 const posts=Array.from({length:count},(_,i)=>({...base,id:'11111111-1111-4111-8111-'+String(i).padStart(12,'0')}));
 createRoot(document.getElementById('app')).render(
   scene.get('view')==='thumbs'
-    ?<ThumbsFeedback postId={posts[0].id} modelCommentId='22222222-2222-4222-8222-222222222222' fingerprint='${'a'.repeat(32)}'/>
+    ?<EstimateFeedbackRow postId={posts[0].id} modelCommentId='22222222-2222-4222-8222-222222222222' fingerprint='${'a'.repeat(32)}'/>
     :<div className="flex flex-col gap-4">{posts.map(p=><WaitExpectationLines key={p.id} postId={p.id} post={p}/>)}</div>
 );`;
 await build({
@@ -155,28 +156,36 @@ const pageErrors = [];
 page.on('pageerror', (error) => pageErrors.push(error.message ?? String(error)));
 
 const scenes = [
-  'crash-1?count=1',
-  'crash-20?count=20',
-  'processing-en?count=1',
-  'processing-ja?locale=ja&count=1',
-  'busy-en?fail=fdc:rate_limited&count=1',
-  'thumbs-en?view=thumbs',
-  'thumbs-ja?view=thumbs&locale=ja',
-  'typed-en?typed=1&count=1',
+  { name: 'crash-1', query: 'count=1', expect: /Working out the nutrition|Usually about/i },
+  { name: 'crash-20', query: 'count=20', expect: /Working out the nutrition|Usually about/i },
+  { name: 'processing-en', query: 'count=1', expect: /Usually about/i },
+  { name: 'processing-ja', query: 'locale=ja&count=1', expect: /栄養/ },
+  { name: 'busy-en', query: 'fail=fdc:rate_limited&count=1', expect: /busy|database/i },
+  { name: 'thumbs-en', query: 'view=thumbs', expect: /Was this estimate right/i },
+  { name: 'thumbs-ja', query: 'view=thumbs&locale=ja', expect: /見積もり/ },
+  { name: 'typed-en', query: 'typed=1&count=1', expect: /Usually about|Working out/i },
 ];
+const hashes = [];
 for (const scene of scenes) {
   pageErrors.length = 0;
-  await page.goto(`http://127.0.0.1:${port}/?${scene}`);
-  await page.waitForTimeout(scene.startsWith('crash') ? 2500 : 400);
+  await page.goto(`http://127.0.0.1:${port}/?${scene.query}`);
+  await page.waitForTimeout(scene.name.startsWith('crash') ? 2500 : 400);
   const text = await page.evaluate(() => document.body.innerText.trim());
-  assert.ok(text.length > 10, `empty screen for ${scene}`);
+  assert.ok(text.length > 10, `empty screen for ${scene.name}`);
+  assert.match(text, scene.expect, `unexpected copy for ${scene.name}: ${text.slice(0, 120)}`);
   const crashed = pageErrors.some(
     (message) =>
       /185|Maximum update depth|useSyncExternalStore/i.test(message) ||
       message.includes('Minified React error'),
   );
-  assert.equal(crashed, false, `React crash on ${scene}: ${pageErrors.join('; ')}`);
-  await page.screenshot({ path: path.join(out, `${engine}-${scene.split('?')[0]}.png`) });
+  assert.equal(crashed, false, `React crash on ${scene.name}: ${pageErrors.join('; ')}`);
+  const shot = path.join(out, `${engine}-${scene.name}.png`);
+  await page.screenshot({ path: shot });
+  const bytes = await fs.readFile(shot);
+  const hash = crypto.createHash('sha256').update(bytes).digest('hex');
+  const dup = hashes.find((row) => row.hash === hash && row.name !== scene.name);
+  assert.equal(dup, undefined, `screenshot ${scene.name} matches ${dup?.name}`);
+  hashes.push({ name: scene.name, hash });
 }
 
 await browser.close();

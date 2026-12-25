@@ -49,9 +49,10 @@ test('estimate feedback sheet skip closes without posting', () => {
   assert.match(submitBlock, /fetch\(`\/api\/posts/);
 });
 
-test('thumbs-up thanks copy has no correct-it prompt', () => {
+test('thumbs-up thanks uses the dark bar', () => {
   const thumbs = read('../src/components/ThumbsFeedback.tsx');
   assert.match(thumbs, /estimateThanksSaved/);
+  assert.match(thumbs, /bg-text/);
   assert.doesNotMatch(thumbs, /FirstRunHint/);
   const en = JSON.parse(read('../messages/en.json'));
   assert.match(en.postMenu.estimateThanksSaved, /saved/i);

@@ -7,7 +7,7 @@ test('actual API parser admits owner report vocabulary, Unicode boundary and exp
  assert.deepEqual(parseMealReport(report),report);
  for(const reason of numberReasons)assert.ok(parseMealReport({...report,reason,targetItemId:b}));
  for(const reason of downFeedbackReasons)assert.ok(parseMealReport({...report,kind:'down',reason}));
- assert.equal(parseMealReport({...report,kind:'down',reason:'none'}),null);
+ assert.equal(parseMealReport({...report,kind:'down',reason:'none'}),null,'retired empty down reason');
  for(const bad of [{...report,note:'🍷'.repeat(281)},{...report,note:null},{...report,kind:'down',targetItemId:b},{...report,targetItemId:'foreign'},{...report,reason:'too_slow'},{...report,fingerprint:'x'},{...report,userId:a},{...report,recipient:'secret'},{...report,numbers:{calories:0}}])assert.equal(parseMealReport(bad),null);
 });
 const fields={REPORT_MAIL_SMTP_HOST:'smtp.invalid',REPORT_MAIL_SMTP_PORT:'465',REPORT_MAIL_SMTP_SECURE:'true',REPORT_MAIL_SMTP_USER:'synthetic',REPORT_MAIL_SMTP_PASSWORD:'synthetic-secret',REPORT_MAIL_FROM:'sender@example.invalid',RT_REPORT_EMAIL:'recipient@example.invalid'};
@@ -20,7 +20,11 @@ const mail=()=>reportMail(a,b,[{kind:'down',reason:'wrong_numbers',note:'private
 test('whitelisted bounded email preserves unknown versus zero and strips identities/media/headers',()=>{
  const m=mail();assert.match(m.text,/kcal unknown, protein 0g/);assert.doesNotMatch(JSON.stringify(m),/PRIVATE_PERSON|SECRET_PHOTO|SECRET_SESSION|private@example/);assert.ok(m.text.endsWith(`/admin/meal-reports?post=${b}`));
  assert.equal(m.messageId,mail().messageId);assert.equal(m.messageId,reportMail(a,b,[{reason:'high'}],'https://different.example.invalid').messageId);assert.throws(()=>reportMail(a,b,[],'https://app.example.invalid'));assert.throws(()=>reportMail(a,b,[{}],'https://user:secret@app.example.invalid'));
- const long=reportMail(a,b,Array(100).fill({note:'x'.repeat(10000),snapshot:{items:Array(100).fill({name:'x'.repeat(10000)})}}),'https://app.example.invalid');assert.ok(long.text.length<=12000);assert.ok(long.text.endsWith(`/admin/meal-reports?post=${b}`));assert.match(mail().subject,/Thumbs down: wrong_numbers/);
+ const long=reportMail(a,b,Array(100).fill({note:'x'.repeat(10000),snapshot:{items:Array(100).fill({name:'x'.repeat(10000)})}}),'https://app.example.invalid');assert.ok(long.text.length<=12000);assert.ok(long.text.endsWith(`/admin/meal-reports?post=${b}`)); assert.match(mail().subject,/Thumbs down: wrong_numbers/);
+});
+test('report mail lists every chosen down reason',()=>{
+ const body=reportMail(a,b,[{kind:'down',reason:'too_slow',reasons:['too_slow','wrong_food','confusing'],note:'',snapshot:{items:[]}}],'https://app.example.invalid');
+ assert.match(body.text,/too_slow, wrong_food, confusing/);
 });
 test('disabled adapter never calls SMTP; accepted and definite failure stay distinct from unknown after handoff',async()=>{
  let calls=0;assert.equal(await deliverReport({state:'not_configured'},mail(),async()=>{calls++;return'accepted';}),'not_configured');assert.equal(calls,0);
