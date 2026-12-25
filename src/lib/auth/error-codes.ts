@@ -1,7 +1,8 @@
 import {SITE_URL} from '@/lib/brand';
 
 /** What a sign-in page address may say went wrong. Each is the name of a sentence in `auth`; the address never carries text. */
-export const AUTH_ERRORS=['completeCheck','credentialsMismatch','confirmEmail','tooManyAttempts','signinFailure','signinCancelled',
+export const AUTH_ERRORS=['checkFailure','unreachable','credentialsMismatch','confirmEmail','tooManyAttempts','signinFailure',
+ 'validEmail','weakPassword','signupFailure','confirmOrSignIn',
  'enterEmail','openAppForEmail','resetFailure','invalidReset','passwordLength','passwordFailure','handleLength','takenHandle','handleFailure'] as const;
 export type AuthError=typeof AUTH_ERRORS[number];
 

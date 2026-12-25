@@ -39,55 +39,6 @@ function profileFixture(failure = null, existing = false) {
   }};
   return {db, reads, writes};
 }
-function actions(failure, {session = {user}, verified = user} = {}) {
-  const profile = profileFixture(failure), ends = [], adminCalls = [];
-  const auth = {
-    signUp: async () => ({data: {user, session}, error: null}),
-    getUser: async () => ({data: {user: verified}, error: null}),
-  };
-  const dependencies = {
-    '@/lib/brand': {SITE_URL: 'https://app.invalid'},
-    'next-intl/server': {getTranslations: async () => key => key},
-    'next/headers': {headers: async () => ({get: () => 'https://app.invalid'})},
-    '@/lib/auth/redirect-origin': {authRedirectOrigin: origin => origin},
-    '@/lib/auth/initial-profile': {ensureInitialProfile},
-    'next/navigation': {redirect(url) {throw Object.assign(Error('redirect'), {url});}},
-    '@/lib/supabase/server': {createClient: async () => ({auth})},
-    '@/lib/supabase/admin': {createAdminClient() {adminCalls.push(1); return profile.db;}},
-    '@/lib/auth/end-session': {endCurrentSession: async () => {ends.push(1);}},
-  };
-  const exports = {};
-  vm.runInNewContext(compile('src/lib/auth/actions.ts'), {exports, console: {error() {}}, require(name) {
-    if(name==='@/lib/auth/pending-handle')return {pendingHandle};assert.ok(name in chosenHandleModules||name in dependencies, name); return chosenHandleModules[name]??dependencies[name];
-  }});
-  const form = new FormData();
-  form.set('handle','chosen'); form.set('email', 'synthetic@example.test'); form.set('password', 'synthetic-password');
-  return {...profile, ends, adminCalls, run: () => exports.signUp({}, form)};
-}
-for (const failure of ['read', 'write', 'throw', 'collision']) test(`verified signup profile ${failure} opens recovery with its session intact`, async () => {
-  const fixture = actions(failure);
-  await assert.rejects(fixture.run(), error => {
-    const destination = new URL(error.url, 'https://app.invalid');
-    assert.equal(destination.pathname, '/choose-handle');
-    assert.equal(destination.searchParams.get('handle'),'chosen');assert.equal(destination.searchParams.get('error'), failure==='collision'?'takenHandle':'handleFailure');
-    assert.doesNotMatch(destination.href, /PRIVATE|password|synthetic@/);
-    return true;
-  });
-  assert.deepEqual(fixture.ends, []);
-  if (failure === 'read') assert.equal(fixture.writes.length, 0);
-  else assert.equal(fixture.writes.length, 1);
-});
-test('new verified signup reaches follow onboarding and an unverified session cannot provision a profile', async () => {
-  await assert.rejects(actions(null).run(), error => error.url === '/follow-people');
-  const mismatch = actions(null, {verified: {id: 'different'}});
-  assert.equal((await mismatch.run()).error, 'signupFailure');
-  assert.equal(mismatch.adminCalls.length, 0);
-  assert.deepEqual(mismatch.ends, [1]);
-  const confirmation = actions(null, {session: null});
-  assert.equal((await confirmation.run()).error, 'confirmOrSignIn');
-  assert.equal(confirmation.adminCalls.length, 0);
-});
-
 function callback({failure = null, existing = false, verified = user, identityError = null, exchangeError = null, locale='en'} = {}) {
   const profile = profileFixture(failure,existing), adminCalls = [];
   const dependencies = {

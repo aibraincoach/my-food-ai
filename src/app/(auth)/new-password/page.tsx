@@ -26,14 +26,14 @@ async function NewPasswordContent({searchParams}:Props){
   const validRecovery=user&&!identityError&&!claimsError&&recoverySession(claimsData?.claims);
   return <AuthShell>
     <AuthBackRow href="/sign-in">{t('signIn')}</AuthBackRow>
-    <AuthHeader title={t('choosePassword')} align="start"/>
+    <AuthHeader title={t('choosePassword')}/>
     {!validRecovery?<>
       <AuthErrorBanner>{t('invalidReset')}</AuthErrorBanner>
       <Link href="/reset-password" className="inline-flex min-h-tap items-center text-body underline">{t('requestLink')}</Link>
-    </>:<form action={updatePassword} className="flex flex-1 flex-col gap-4">
+    </>:<form action={updatePassword} className="flex flex-col gap-[14px]">
       {error?<AuthErrorBanner>{authErrorText(t,error)}</AuthErrorBanner>:null}
       <AuthField label={t('password')} name="password" type="password" required minLength={8} autoComplete="new-password" placeholder={t('password')}/>
-      <Button type="submit">{t('savePassword')}</Button>
+      <Button type="submit" className="!rounded-[24px]">{t('savePassword')}</Button>
     </form>}
   </AuthShell>;
 }

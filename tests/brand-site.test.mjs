@@ -2,6 +2,7 @@ import * as sharedReturn from '../src/lib/auth/shared-return.ts';
 import {chosenHandleModules} from './fixtures/chosen-handle-modules.mjs';
 import * as cancellationModule from '../src/lib/cancellation.ts';
 import * as shareCapability from '../src/lib/sharing/capability.ts';
+import {authActions} from './fixtures/auth-actions.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -38,7 +39,6 @@ function actions(file,origin){
   '@/lib/auth/end-session':{},'@/lib/auth/recovery-session':{},
   '@/lib/supabase/admin':{},
   '@/lib/supabase/server':{createClient:async()=>({auth:{
-   signUp:async value=>{calls.push(value.options.emailRedirectTo);return{data:{user:{id:'synthetic'},session:null},error:null};},
    resetPasswordForEmail:async(email,value)=>{calls.push(value.redirectTo);return{error:null};}
   }})}
  };
@@ -48,8 +48,8 @@ function actions(file,origin){
 test('actual signup and reset actions keep production host; forged Origin refuses without email',async()=>{
  for(const origin of ['https://noexcusesfoodapp.tech','https://my-food-ai-ten.vercel.app']){
   const expected=origin,form=new FormData();
-  form.set('email','synthetic@example.invalid');form.set('handle','synthetic');form.set('password','synthetic-password');
-  const signup=actions('actions.ts',origin);await signup.exports.signUp({},form);assert.deepEqual(signup.calls,[expected+'/auth/callback']);
+  form.set('email','synthetic@example.invalid');form.set('intent','create');form.set('password','synthetic-password');
+  const signup=authActions({origin});await signup.actions.enter(null,form).catch(()=>{});assert.equal(signup.called('signUp')[0][1].options.emailRedirectTo,expected+'/auth/callback');
   const reset=actions('password-reset.ts',origin);await assert.rejects(reset.exports.requestPasswordReset(form),e=>e.url==='/reset-password?sent=1');assert.deepEqual(reset.calls,[expected+'/auth/password-reset']);
  }
 });
@@ -63,9 +63,9 @@ test('generated auth templates follow the single name authority and retain signe
 });
 
 test('forged auth origins are refused visibly before provider email calls',async()=>{
- const form=new FormData();form.set('email','synthetic@example.invalid');form.set('handle','synthetic');form.set('password','synthetic-password');
+ const form=new FormData();form.set('email','synthetic@example.invalid');form.set('intent','create');form.set('password','synthetic-password');
  for(const origin of [null,'https://evil.invalid','https://noexcusesfoodapp.tech.evil.invalid']){
-  const signup=actions('actions.ts',origin);const result=await signup.exports.signUp({},form);assert.equal(result.error,'Open '+SITE_URL+' and try again.');assert.deepEqual(signup.calls,[]);
+  const signup=authActions({origin});assert.equal((await signup.actions.enter(null,form)).error,'openAppForEmail');assert.deepEqual(signup.calls,[]);
   const reset=actions('password-reset.ts',origin);await assert.rejects(reset.exports.requestPasswordReset(form),e=>e.url==='/reset-password?error=openAppForEmail');assert.deepEqual(reset.calls,[]);
  }
 });

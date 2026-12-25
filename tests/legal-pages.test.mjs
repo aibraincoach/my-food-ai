@@ -33,7 +33,8 @@ function documentFixture(locale) {
   const dependencies = {
     'react/jsx-runtime': {jsx, jsxs: jsx}, react: {Suspense: 'suspense'},
     'next/link': {default: 'a'},
-    'next-intl/server': {getLocale: async () => locale},
+    'next-intl/server': {getLocale: async () => locale, getTranslations: async namespace => key => JSON.parse(readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8'))[namespace][key]},
+    '@/components/HCaptcha': {HCaptchaNotice: () => null},
     '@/lib/brand': {APP_NAME: 'Synthetic Food App'},
   };
   const load = path => {
@@ -83,9 +84,9 @@ for (const lang of ['en', 'ja']) for (const kind of ['privacy', 'terms']) test(`
 });
 test('Japanese signup agreement names both documents with working app links', async () => {
   const fixture = documentFixture('ja');
-  const tree = await expand(await fixture.links.JoiningAgreement());
-  assert.match(text(tree), /登録することで/);
-  assert.deepEqual(nodes(tree).filter(node => node.type === 'a').map(node => node.props.href), ['/terms?lang=ja', '/privacy?lang=ja']);
+  const tree = await expand(await fixture.load('src/app/(auth)/_components/AuthLegal.tsx').AuthLegal());
+  assert.match(text(tree), /登録すると、/);
+  assert.deepEqual(nodes(tree).filter(node => node.type === 'a').map(node => node.props.href), ['/privacy?lang=ja', '/terms?lang=ja']);
 });
 
 // Regression for privacy copy: audience narrowing rotates photo capabilities,
@@ -273,14 +274,10 @@ for (const lang of ['en', 'ja']) test(`about and contact metadata follow the vis
     assert.equal(metadata.twitter.description, metadata.description);
   }
 });
-for (const lang of ['en', 'ja']) test(`sign-in and profile link to About us and Contact (${lang})`, async () => {
+for (const lang of ['en', 'ja']) test(`profile links to About us and Contact (${lang})`, async () => {
   const fixture = documentFixture(lang);
   const content = fixture.load('src/lib/legal/content.ts');
-  const links = await expand(await fixture.links.InfoLinks({}));
   const labels = content.legalLabels[lang];
-  assert.deepEqual(nodes(links).filter(node => node.type === 'a').map(node => [text(node), node.props.href]), [[labels.about, `/about?lang=${lang}`], [labels.contactPage, `/contact?lang=${lang}`]]);
-  const signIn = readFileSync(new URL('../src/app/(auth)/sign-in/page.tsx', import.meta.url), 'utf8');
-  assert.match(signIn, /InfoLinks/);
   const profile = readFileSync(new URL('../src/app/(tabs)/profile/page.tsx', import.meta.url), 'utf8');
   assert.match(profile, /href="\/about"[^>]*>\{t\("aboutUs"\)\}/);
   assert.match(profile, /href="\/contact"[^>]*>\{t\("contact"\)\}/);

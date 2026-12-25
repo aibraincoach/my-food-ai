@@ -1,0 +1,85 @@
+// #1738: one page to sign in or create an account. The app runs for real (APP_URL), its sign-in service is
+// tests/fixtures/entry-service.mjs (ENTRY_SERVICE_URL). Made-up people only.
+import assert from 'node:assert/strict';
+const {chromium,firefox}=await import(process.env.MFA_PLAYWRIGHT_MODULE??'playwright');
+const APP=process.env.APP_URL,SERVICE=process.env.ENTRY_SERVICE_URL,SHOTS=process.env.SHOTS,name=process.env.ONLY_ENGINE??'chromium';
+const set=q=>fetch(SERVICE+'/set?'+q).then(r=>r.json()),only=process.env.ONLY?.split(',');
+const browser=await {chromium,firefox}[name].launch();
+const W={en:{title:'Sign in or create an account',email:'Email',password:'Password',go:'Continue',signIn:'Sign in',create:'Create account',toCreate:'Create an account',other:'Not you? Use another email',forgot:'Forgot password?',back:'Back',again:'Try again',mismatch:"That email and password don't match. Try again, or reset your password.",notEmail:'Enter a valid email address.',short:'Use at least 8 characters for your password.',rule:'At least 8 characters.',taken:"We couldn't finish creating your account. Try again.",down:"We couldn't reach sign-in. Check your connection and try again.",many:'Too many attempts. Wait a moment, then try again.',newTitle:'Create your account',welcome:'Welcome',handle:'Choose a handle',ready:'Your account is ready.'},
+ ja:{title:'サインインまたはアカウント作成',email:'メールアドレス',password:'パスワード',go:'続ける',signIn:'サインイン',create:'アカウント作成',toCreate:'アカウントを作成',other:'別のメールアドレスを使う',forgot:'パスワードをお忘れですか？',back:'戻る',again:'もう一度試す',mismatch:'メールアドレスとパスワードが一致しません。もう一度お試しいただくか、パスワードをリセットしてください。',notEmail:'有効なメールアドレスを入力してください。',short:'パスワードは8文字以上にしてください。',rule:'8文字以上。',taken:'アカウントを作成できませんでした。もう一度お試しください。',down:'サインインに接続できませんでした。接続を確認して、もう一度お試しください。',many:'試行回数が多すぎます。しばらく待ってから、もう一度お試しください。',newTitle:'アカウントの作成',welcome:'ようこそ',handle:'ハンドル名を選択',ready:'アカウントを作成しました。'}};
+const fails=[];let fresh=0;
+async function part(title,options,run){
+ if(only&&!only.some(word=>title.includes(word)))return;
+ const {locale='en',width=390,height=844,early=false}=options,context=await browser.newContext({viewport:{width,height}});
+ if(process.env.LOG)context.on('console',m=>{if(m.type()==='error')console.log('   log',m.text().slice(0,600));});
+ await context.addCookies([{name:'lang',value:locale,url:APP}]);await set('');
+ const page=await context.newPage(),t=W[locale];page.setDefaultTimeout(12000);
+ // The page as it is before its script files have arrived.
+ if(early)await context.route(/\/_next\/.*\.js/,route=>route.abort());
+ const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ const by={email:()=>page.getByLabel(t.email,{exact:true}),password:()=>page.getByLabel(t.password,{exact:true}),press:text=>page.getByRole('button',{name:text,exact:true}).click(),heading:text=>page.waitForFunction(text=>document.querySelector('h1')?.textContent.replaceAll('\u200b','')===text,text),
+  bar:text=>page.locator('[role="alert"]').filter({hasText:text}).waitFor(),shot:async file=>{
+   assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('main h1,main p,main button,main a,main label,main [role=alert]')].filter(node=>{const box=node.getBoundingClientRect();return box.width&&(box.left<0||box.right>innerWidth+.5||node.scrollWidth>node.clientWidth+1&&getComputedStyle(node).display!=='inline');}).map(node=>node.textContent)),[],file+': runs off the page');
+   if(SHOTS){await page.evaluate(()=>document.fonts.ready);await page.mouse.move(1,1);await page.waitForTimeout(250);await page.screenshot({path:`${SHOTS}/${name}-${file}-${width}-${locale}.png`});}},
+  at:async(path='/sign-in')=>{await page.goto(APP+path);await page.locator('[data-entry-step],form').first().waitFor();if(!early)await page.waitForFunction(()=>Object.keys(document.querySelector('form')??{}).some(key=>key.startsWith('__react')));},
+  toPassword:async email=>{await by.email().fill(email);await by.press(t.go);await by.heading(t.welcome);}};
+ try{await run({page,context,t,by});if(!early)assert.deepEqual(errors.filter(e=>!/hydrat|Failed to fetch|NetworkError|Load failed/i.test(e)),[]);console.log('ok   ',title);}
+ catch(error){fails.push(title);console.log('FAIL ',title,'|',String(error.message).split('\n').slice(0,3).join(' '),'|',page.url());if(SHOTS)await page.screenshot({path:`${SHOTS}/${name}-FAIL-${fails.length}.png`}).catch(()=>{});}
+ await context.close();
+}
+const LAST='mfa-last-email';
+for(const locale of ['en','ja'])for(const [width,height] of [[390,844],[1280,800]])await part(`every state ${locale} ${width}`,{locale,width,height},async({page,t,by})=>{
+ await by.at();await by.heading(t.title);await by.shot('01-entry');
+ await by.email().fill('mika@');await by.press(t.go);await by.bar(t.notEmail);assert.equal(await by.email().getAttribute('aria-invalid'),'true');assert.equal(await by.email().inputValue(),'mika@');await by.shot('02-not-an-email');
+ await by.toPassword('mika@example.com');await by.shot('03-password');
+ await by.password().fill('wrong-password');await by.press(t.signIn);await by.bar(t.mismatch);assert.equal(await by.password().inputValue(),'wrong-password');await by.shot('04-wrong-details');
+ await set('limit=1');await by.press(t.signIn);await by.bar(t.many);await by.shot('05-too-many');
+ await set('down=1');await by.press(t.signIn);await by.bar(t.down);await by.shot('06-not-reached');
+ await set('');await by.press(t.again);await by.bar(t.mismatch);
+ await by.press(t.toCreate);await by.heading(t.newTitle);assert.equal(await by.email().inputValue(),'mika@example.com');await page.getByText(t.rule,{exact:true}).waitFor();await by.shot('07-create');
+ await by.password().fill('short');await by.press(t.create);await by.bar(t.short);assert.equal(await page.getByText(t.rule,{exact:true}).count(),0);await by.shot('08-short-password');
+ await by.password().fill('long-enough-1');await by.press(t.create);await by.bar(t.taken);assert.equal(await by.email().inputValue(),'mika@example.com');await by.shot('09-email-has-account');
+ await by.email().fill(`new${++fresh}-${name}-${process.pid}@example.com`);await by.press(t.create);await page.waitForURL(/choose-handle/);await by.heading(t.handle);await page.getByText(t.ready).waitFor();await by.shot('10-handle');
+});
+await part('Reset keeps the email',{},async({page,t,by})=>{
+ await by.at();await by.toPassword('mika@example.com');await page.getByRole('link',{name:t.forgot}).click();await page.waitForURL(/reset-password$/);
+ await page.waitForFunction(()=>document.querySelector('input[name="email"]')?.value==='mika@example.com');await by.shot('11-reset');
+ assert.equal(await page.evaluate(()=>sessionStorage.length?JSON.stringify(sessionStorage):'').then(text=>text.includes('mika@')),false);
+});
+await part('sign in, come back, another email, sign out',{},async({page,context,t,by})=>{
+ await by.at();await by.toPassword('mika@example.com');await by.password().fill('correct-horse');
+ await by.password().press('Enter');await page.waitForURL(url=>!url.pathname.startsWith('/sign-in'));
+ const saved=(await context.cookies(APP+'/sign-in')).find(cookie=>cookie.name===LAST);assert.equal(decodeURIComponent(saved.value),'mika@example.com');assert.ok(saved.httpOnly);assert.equal(saved.path,'/sign-in');
+ assert.equal((await context.cookies(APP+'/')).some(cookie=>cookie.name===LAST),false,'only the sign-in page is sent the email');
+ await by.at();await by.heading(t.welcome);await page.getByText('mika@example.com').waitFor();await by.shot('12-returning');
+ await by.press(t.other);await by.heading(t.title);assert.equal(await by.email().inputValue(),'');
+ await by.at('/sign-up');await by.heading(t.title);await by.email().fill('someone@example.com');await by.press(t.go);await by.heading(t.newTitle);
+});
+await part('the same steps with and without an account',{},async({page,t,by})=>{
+ const seen=[];
+ for(const email of ['mika@example.com','nobody@example.com']){await by.at();await by.toPassword(email);await by.password().fill('wrong-password');await by.press(t.signIn);await by.bar(t.mismatch);
+  seen.push({url:page.url(),text:(await page.locator('main').innerText()).replace(email,'')});}
+ assert.deepEqual(seen[0],seen[1]);
+});
+await part('keeps the way back',{},async({page,by})=>{
+ await by.at('/sign-in?returnTo=%2Fhow-it-works%23trust');await by.toPassword('mika@example.com');await by.password().fill('correct-horse');await by.password().press('Enter');await page.waitForURL(/how-it-works\?notice=1/);
+});
+await part('back is Change, and the typed email stays',{},async({page,t,by})=>{
+ await by.at();await by.toPassword('mika@example.com');await by.press(t.back);await by.heading(t.title);assert.equal(await by.email().inputValue(),'mika@example.com');assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('name')),'email');
+});
+for(const [what,path] of [['Sign in','/sign-in'],['Create','/sign-up']])await part(`${what} works before the scripts load`,{early:true},async({page,t,by})=>{
+ const create=path==='/sign-up',email=create?`early-${name}-${process.pid}@example.com`:'mika@example.com';
+ await by.at(path);await by.email().fill('mika@');await by.press(t.go);await by.bar(t.notEmail);assert.equal(await by.email().inputValue(),'mika@');
+ await by.email().fill(email);await by.press(t.go);await by.heading(create?t.newTitle:t.welcome);
+ await by.password().fill('short');await by.press(create?t.create:t.signIn);await by.bar(create?t.short:t.mismatch);
+ if(create)assert.equal(await by.email().inputValue(),email);else await page.getByText(email).waitFor();
+ assert.doesNotMatch(page.url(),/@|%40|short/);assert.doesNotMatch(await page.content(),/value="short"/);
+ await by.password().fill(create?'long-enough-1':'correct-horse');await by.press(create?t.create:t.signIn);await page.waitForURL(url=>url.pathname===(create?'/choose-handle':'/'));
+});
+await part('the field and its button stay above a keyboard',{width:375,height:667},async({page,t,by})=>{
+ await by.at();await by.toPassword('mika@example.com');await by.password().focus();
+ await page.evaluate(()=>{Object.defineProperty(visualViewport,'height',{get:()=>innerHeight-260,configurable:true});visualViewport.dispatchEvent(new Event('resize'));});
+ for(const node of [by.password(),page.getByRole('button',{name:t.signIn,exact:true})]){const box=await node.boundingBox();assert.ok(box.y>=0&&box.y+box.height<=667-260,JSON.stringify(box));}
+ await by.shot('13-keyboard');
+});
+await browser.close();console.log(fails.length?`${name}: ${fails.length} FAILED`:`${name}: ok`);process.exit(fails.length?1:0);

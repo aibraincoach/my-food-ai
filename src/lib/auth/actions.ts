@@ -3,12 +3,12 @@ import {captureAuthAttribution} from '@/lib/sharing/attribution-auth';
 import {sharedReturnTo,withSharedReturn,withReturnNotice} from '@/lib/auth/shared-return';
 
 import {withAuthError,type AuthError} from '@/lib/auth/error-codes';
-import {SITE_URL} from '@/lib/brand';
-import {getTranslations} from 'next-intl/server';
 import {headers} from 'next/headers';
+import {createEmailAccount,signInWithEmail} from '@/lib/auth/entry';
+import {validEmail} from '@/lib/auth/valid-email';
+import {entryMove,moveEntry,type EntryState} from '@/lib/auth/entry-steps';
+import {forgetEmail,rememberEmail} from '@/lib/auth/remembered-email';
 import {authRedirectOrigin} from '@/lib/auth/redirect-origin';
-import {ensureInitialProfile,InitialProfileFailure} from '@/lib/auth/initial-profile';
-import {normalizeHandle} from '@/lib/auth/handle';
 import {firstHandleFailureKey} from '@/lib/auth/first-profile';
 
 import { redirect } from "next/navigation";
@@ -20,98 +20,36 @@ function fail(path: string, error: AuthError, returnTo?:string|null): never {
   redirect(withSharedReturn(withAuthError(path,error),returnTo));
 }
 
-export type SignUpState = {error:string|null;email:string;handle:string;handleError:string|null};
-type AuthMessageKey=keyof typeof import('../../../messages/en.json')['auth'];
-function signUpMessage(t:(key:AuthMessageKey)=>string,error:{code?:string;status?:number;message?:string}|null):string {
-  if (error?.code==='captcha_failed' || error?.message?.toLowerCase().includes('captcha')) return t('completeCheck');
-  if (error?.code==='weak_password') return t('weakPassword');
-  if (error?.code==='email_address_invalid') return t('validEmail');
-  if (error?.code==='over_email_send_rate_limit' || error?.code==='over_request_rate_limit' || error?.status===429) return t('tooManyRequests');
-  return t('signupFailure');
-}
-export async function signUp(_previous:SignUpState, formData: FormData): Promise<SignUpState> {
-  const t=await getTranslations('auth');
-  const returnTo=sharedReturnTo(formData.get('returnTo'));
-  const email = String(formData.get("email") ?? "");
-  const password = String(formData.get("password") ?? "");
-  const typedHandle = String(formData.get("handle") ?? "");
-  const handle=normalizeHandle(typedHandle);
-  const failure=(error:string,handleError:string|null=null):SignUpState=>({error:handleError?null:error,email,handle:typedHandle,handleError});
-  if(!handle)return failure(t('handleLength'),t('handleLength'));
-  const origin = authRedirectOrigin((await headers()).get('origin'));
-  if (!origin) return failure(t('openAppForEmail',{site:SITE_URL}));
-  const captchaToken = formData.get("h-captcha-response");
-  const options = {
-    emailRedirectTo: withSharedReturn(`${origin}/auth/callback`,returnTo),
-    data: {pending_handle:handle},
-    ...(typeof captchaToken === 'string' && captchaToken.trim() ? {captchaToken: captchaToken.trim()} : {}),
-  };
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({ email, password, options });
-  if (error || !data.user) {
-    console.error("Sign-up failed:",error?.code??"no_user");
-    return failure(signUpMessage(t,error));
+const text=(form:FormData,name:string)=>{const value=form.get(name);return typeof value==='string'?value:'';};
+/** One action for every step. The form posts to it by itself, so it also works before the page's scripts have loaded. */
+export async function enter(_previous:EntryState,form:FormData):Promise<EntryState>{
+  const intent=text(form,'intent'),email=text(form,'email').trim(),password=text(form,'password');
+  const next=text(form,'next')==='create'?'create' as const:'password' as const;
+  const returnTo=sharedReturnTo(form.get('returnTo')),captchaToken=text(form,'h-captcha-response').trim()||undefined;
+  const move=entryMove(intent);
+  if(move)return moveEntry(move,{next,email:validEmail(email)?email:''});
+  if(intent==='email')return validEmail(email)?{step:next,next,email,error:null}:{step:'email',next,email,error:'validEmail'};
+  if(intent==='create'){
+    const failure=(error:AuthError):EntryState=>({step:'create',next:'create',email,error});
+    const origin=authRedirectOrigin((await headers()).get('origin'));
+    if(!origin)return failure('openAppForEmail');
+    const result=await createEmailAccount((await createClient()).auth,{email,password,captchaToken,emailRedirectTo:withSharedReturn(`${origin}/auth/callback`,returnTo)});
+    if(!result.ok)return failure(result.error);
+    await rememberEmail(email);
+    // The account exists and its session is verified. Until a handle is chosen, every page leads back to this step.
+    redirect(withSharedReturn('/choose-handle?new=1',returnTo));
   }
-  // Only safe email and handle fields return on failure. The password stays in the
-  // existing client input; it is never echoed, persisted or put in an address.
-  if (!data.session) {
-    return failure(t('confirmOrSignIn'));
-  }
-  // A returned user id alone is not authority to assign that account a handle.
-  // Verify the session issued by sign-up before making the one profile write.
-  let verifiedId: string | undefined;
-  try {
-    const { data: verified, error: verificationError } = await supabase.auth.getUser();
-    if (!verificationError) verifiedId = verified.user?.id;
-  } catch {
-    console.error("Sign-up session verification failed.");
-  }
-  if (!verifiedId || verifiedId !== data.session.user.id || verifiedId !== data.user.id) {
-    await endCurrentSession(supabase.auth);
-    return failure(signUpMessage(t,null));
-  }
-  let profileError: AuthError | null = null;
-  try {
-    await ensureInitialProfile(createAdminClient(),verifiedId,handle);
-  } catch (error) {
-    console.error("Sign-up profile failed: request_failure");
-    profileError = firstHandleFailureKey(error instanceof InitialProfileFailure?error.message:'');
-  }
-  if (profileError) {
-    // The returned Auth id is never permission to delete an account (#1302).
-    // Keep the verified session and open the existing signed-in recovery form.
-    // Returning signup state here strands an account that Auth already created.
-    fail('/choose-handle?handle='+encodeURIComponent(handle),profileError,returnTo);
-  }
-  await captureAuthAttribution(verifiedId);
-  redirect(withSharedReturn('/follow-people',returnTo));
-}
-
-export async function signInWithFeedback(formData: FormData): Promise<AuthError> {
-  const returnTo=sharedReturnTo(formData.get('returnTo'));
-  const email = String(formData.get("email") ?? "");
-  const password = String(formData.get("password") ?? "");
-  const captchaToken = formData.get("h-captcha-response");
-  const options = typeof captchaToken === "string" && captchaToken.trim() ? { captchaToken: captchaToken.trim() } : undefined;
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password, ...(options ? { options } : {}) });
-  if (error) return error.message.toLowerCase().includes("captcha") ? 'completeCheck'
-    : error.code === "invalid_credentials" ? 'credentialsMismatch'
-    : error.code === "email_not_confirmed" ? 'confirmEmail'
-    : error.code === "over_request_rate_limit" || error.status === 429 ? 'tooManyAttempts'
-    : 'signinFailure';
-  if(data?.user?.id)await captureAuthAttribution(data.user.id);
-  redirect(withReturnNotice(returnTo)??"/");
-}
-
-export async function signIn(formData: FormData): Promise<void> {
-  const error = await signInWithFeedback(formData);
-  fail("/welcome", error, sharedReturnTo(formData.get('returnTo')));
+  const result=await signInWithEmail((await createClient()).auth,{email,password,captchaToken});
+  if(!result.ok)return {step:'password',next:'password',email,error:result.error};
+  await rememberEmail(email);
+  await captureAuthAttribution(result.userId);
+  redirect(withReturnNotice(returnTo)??'/');
 }
 
 export async function signOut() {
   const supabase = await createClient();
   await endCurrentSession(supabase.auth);
+  await forgetEmail();
   redirect("/welcome");
 }
 

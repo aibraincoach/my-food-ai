@@ -16,8 +16,8 @@ test('signed-out protected user pages land on Welcome; admin keeps404 and shell 
 test('Welcome renders the public feed while the working email form has its own sign-in route',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
  const page=read('src/app/(auth)/welcome/page.tsx'),signin=read('src/app/(auth)/sign-in/page.tsx'),front=read('src/components/social/PublicFrontPage.tsx');
- assert.match(page,/<PublicFrontPage/);assert.doesNotMatch(page,/EmailSignInForm|AuthShell|AuthProduct/);
- assert.match(signin,/<EmailSignInForm/);assert.match(signin,/<AuthShell emailFirst>/);
+ assert.match(page,/<PublicFrontPage/);assert.doesNotMatch(page,/EntryPage|EntryForm|AuthShell|AuthProduct/);
+ assert.match(signin,/<EntryPage/);
  assert.match(front,/PublicFeed/);assert.match(front,/\/sign-in\?lang=/);assert.doesNotMatch(front,/AuthProduct|ResultsCard/);
 });
 
@@ -89,5 +89,3 @@ test('the signed-out hero uses the same signup and public feed in English and Ja
  assert.equal(about.headers.get('x-middleware-request-x-mfa-shell-locale'),'ja');
 });
 test('Japanese public-page choice persists through Round12 signup on an English browser',async()=>{const first=await middleware(new NextRequest('https://app.invalid/welcome?lang=ja',{headers:{'accept-language':'en'}}));assert.equal(first.cookies.get('lang').value,'ja');const signup=await middleware(new NextRequest('https://app.invalid/sign-up?lang=ja',{headers:{'accept-language':'en',cookie:'lang='+first.cookies.get('lang').value}}));assert.equal(signup.headers.get('x-middleware-request-x-mfa-shell-locale'),'ja');assert.equal(signup.cookies.get('lang').value,'ja');});
-
-test('Sample calories agree with its macros and plausible salmon/rice portions',()=>{const product=new URL('../src/app/(auth)/_components/AuthProduct.tsx',import.meta.url);const s=readFileSync(product,'utf8');const values=Object.fromEntries(['calories','protein','carbs','fat'].map(k=>[k,Number(s.match(new RegExp(k+'={([0-9]+)}'))?.[1])]));assert.ok(Object.values(values).every(Number.isFinite));assert.ok(Math.abs(values.calories-(4*values.protein+4*values.carbs+9*values.fat))<=5,'sample energy must agree within rounding');assert.ok(values.protein>=27,'120g salmon alone supplies about27g protein');assert.match(s,/name: t\('salmon'\), grams: 120/);assert.match(s,/name: t\('rice'\), grams: 150/);});

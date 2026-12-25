@@ -1,49 +1,17 @@
+/* One column. On a phone it sits at the bottom, in reach of a thumb; on a desktop in the middle (Rounds 104 and 109). */
 .mfaAuth-shell{display:flex;flex-direction:column;min-height:100dvh;width:100%;background:var(--color-surface);color:var(--color-text)}
-.mfaAuth-product{display:none}
-.mfaAuth-formPane{display:flex;flex:1;width:100%}
-.mfaAuth-form{display:flex;flex-direction:column;gap:20px;width:100%;max-width:390px;min-height:100dvh;margin:0 auto;padding:16px 20px 20px}
-.mfaAuth-intro{display:flex;flex-direction:column;gap:20px;height:100%}
-.mfaAuth-brand{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:600;letter-spacing:-.2px}
-.mfaAuth-mark{width:32px;height:32px;flex:none}
-.mfaAuth-content{display:flex;flex:1;flex-direction:column;gap:20px}
-.mfaAuth-sample{display:flex;flex-direction:column;align-items:center;align-self:center;gap:4px;margin:0}
-.mfaAuth-sampleFrame{width:180px;height:180px;overflow:hidden}
-.mfaAuth-sampleFrame>div{transform:scale(.6);transform-origin:top left}
-.mfaAuth-sampleLabel{font-size:var(--text-label);color:var(--color-muted)}
-.mfaAuth-copy{display:flex;flex-direction:column;gap:8px}
-.mfaAuth-headline{margin:0;font-size:30px;font-weight:600;line-height:1.1;letter-spacing:-.8px}
-.mfaAuth-support{margin:0;font-size:15px;line-height:1.5}
+.mfaAuth-screen{display:flex;flex:1 0 auto;flex-direction:column;justify-content:flex-end;gap:14px;width:100%;max-width:460px;margin:0 auto;padding:12px 20px}
+/* The visible part of the page while a keyboard is open; the legal lines go under the keyboard. */
+.mfaAuth-shell[data-keyboard] .mfaAuth-screen{flex:none;min-height:var(--auth-visible)}
+.mfaAuth-screen h1{word-break:keep-all;overflow-wrap:anywhere}
+.mfaAuth-screen .h-captcha{position:absolute}
+.mfaAuth-legal{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;max-width:460px;margin:0 auto;padding:0 20px 12px;text-align:center;font-size:12px;line-height:1.5;color:var(--color-muted)}
+.mfaAuth-link{display:inline-flex;align-items:center;min-height:44px;font-size:15px;font-weight:600;color:var(--color-text);text-decoration:underline;text-underline-offset:3px}
 @media(min-width:1024px){
- .mfaAuth-shell{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
- .mfaAuth-product{display:block;width:100%;max-width:none;margin:0;padding:48px;background:var(--color-card)}
- .mfaAuth-brand{font-size:19px}
- .mfaAuth-mark{width:36px;height:36px}
- .mfaAuth-mark>span{transform:scale(1.125);transform-origin:top left}
- .mfaAuth-content{justify-content:center;gap:32px;width:100%;max-width:420px;margin:0 auto}
- .mfaAuth-sampleFrame{width:300px;height:300px}
- .mfaAuth-sampleFrame>div{transform:none}
- .mfaAuth-copy{text-align:center}
- .mfaAuth-headline{font-size:28px;line-height:1.15;letter-spacing:-.7px}
- .mfaAuth-formPane{align-items:center;justify-content:center;padding:48px}
- .mfaAuth-form{width:380px;max-width:100%;min-height:0;margin:0;padding:0;justify-content:flex-start}
+ .mfaAuth-shell{justify-content:center;padding:48px 0}
+ .mfaAuth-screen{flex:none}
 }
-
-.mfaAuth-mobileBrand{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600}
-.mfaAuth-emailFirst .mfaAuth-form{gap:10px;max-width:420px;padding:16px 20px 12px}
-.mfaAuth-emailFirst .mfaAuth-emailForm>div>div:has(>input){height:48px}
-.mfaAuth-labelLink{display:inline-flex;align-items:center;min-height:44px;margin:-14px 0;white-space:nowrap}
-.mfaAuth-accountLink{min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px}
-@media(min-width:1024px){
- .mfaAuth-mobileBrand{display:none}
- .mfaAuth-emailFirst .mfaAuth-form{padding:0;gap:12px}
-}
-
-.mfaAuth-form h1{word-break:keep-all;overflow-wrap:normal}
-@media(max-width:1023px) and (max-height:720px){
- .mfaAuth-emailFirst:has(.mfaAuth-emailForm-error) .mfaAuth-form{gap:4px}
- .mfaAuth-emailForm-error{gap:6px}
- .mfaAuth-emailForm-error>[role="alert"]{padding:4px 8px;font-size:12px;line-height:16px}
- [lang="ja"] .mfaAuth-emailForm-error>[role="alert"]>svg{display:none}
-}
+.mfaAuth-legal p{text-wrap:balance}
+.mfaAuth-legal .mfaAuth-link{font-size:13px}
 [lang="ja"] .mfaAuth-shell{word-break:keep-all;word-break:auto-phrase;overflow-wrap:anywhere}
 [lang="ja"] .mfaAuth-shell a{white-space:nowrap}

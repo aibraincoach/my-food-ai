@@ -3,7 +3,7 @@ import {useLocale,useTranslations} from 'next-intl';
 
 
 import Script from "next/script";
-import {useCallback,useState} from "react";
+import {useCallback,useState,useSyncExternalStore} from "react";
 import {AuthErrorBanner} from "@/app/(auth)/_components/AuthPieces";
 
 type CaptchaAPI={
@@ -20,6 +20,19 @@ declare global{
   }
 }
 const listeners=new Set<()=>void>();
+const SCRIPT='https://js.hcaptcha.com/1/api.js?onload=mfaHCaptchaReady&render=explicit';
+function whenReady(){
+  window.mfaHCaptchaReady??=()=>{
+    window.mfaHCaptchaLoaded=true;
+    for(const listener of listeners)listener();
+  };
+}
+const subscribeReady=()=>{whenReady();return()=>{};};
+/** Fetches the check while the person types their email, so it is ready at the step that uses it. */
+export function HCaptchaPreload(){
+  const inBrowser=useSyncExternalStore(subscribeReady,()=>true,()=>false);
+  return inBrowser&&process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY?<Script id="mfa-hcaptcha" src={SCRIPT} strategy="afterInteractive"/>:null;
+}
 
 export default function HCaptcha({showNotice=true}:{showNotice?:boolean}={}){
  const t=useTranslations('auth');
@@ -57,14 +70,13 @@ export default function HCaptcha({showNotice=true}:{showNotice?:boolean}={}){
         verifiedSubmit=true;
         try{form.requestSubmit(event.submitter);}
         finally{verifiedSubmit=false;}
-      }catch{if(active)setFailed(true);}
-      finally{checking=false;}
+      }catch(reason){
+        // Closing the check is the person's own choice: the page stays as it was.
+        if(active&&reason!=='challenge-closed')setFailed(true);
+      }finally{checking=false;}
     };
     form.addEventListener('submit',submit);
-    window.mfaHCaptchaReady??=()=>{
-      window.mfaHCaptchaLoaded=true;
-      for(const listener of listeners)listener();
-    };
+    whenReady();
     listeners.add(render);
     if(window.mfaHCaptchaLoaded)render();
     return()=>{
@@ -77,7 +89,7 @@ export default function HCaptcha({showNotice=true}:{showNotice?:boolean}={}){
   if(!sitekey)return null;
   return <>
     <div ref={container} className="h-captcha" data-sitekey={sitekey} data-size="invisible"/>
-    <Script id="mfa-hcaptcha" src="https://js.hcaptcha.com/1/api.js?onload=mfaHCaptchaReady&render=explicit"
+    <Script id="mfa-hcaptcha" src={SCRIPT}
       strategy="afterInteractive" onError={()=>setFailed(true)}/>
     {failed?<AuthErrorBanner>{t('checkFailure')}</AuthErrorBanner>:null}
     {showNotice?<HCaptchaNotice/>:null}

@@ -65,8 +65,8 @@ try{
  const minted=await send('/api/share-attribution',{method:'POST',jar:A.jar,body:{id:open,kind:'meal',private:false}});assert.equal(minted.status,200,'link token');
  const visitor=new Map(),landing=await send('/m/'+code+'?s='+JSON.parse(minted.text).token);absorb(visitor,landing.raw);assert.equal(landing.status,307);assert.ok(visitor.has('__Host-mfa-share'),'link cookie');
  const target='/social/'+open,signedOut=await send(target,{jar:visitor});assert.equal(signedOut.status,200,'shared meal signed out');
- const form=await send('/sign-in?returnTo='+encodeURIComponent(target),{jar:visitor}),field=[...new Set([...form.text.matchAll(/name="(\$ACTION_ID_[a-f0-9]{40,64})"/g)].map(m=>m[1]))];assert.equal(field.length,1,'sign-in form');
- const data=new FormData();for(const[k,v]of Object.entries({[field[0]]:'',email:process.env.B_EMAIL,password:process.env.B_PASSWORD,returnTo:target}))data.set(k,v);
+ const form=await send('/sign-in?returnTo='+encodeURIComponent(target),{jar:visitor}),entry=form.text.match(/<form(?![^>]*id="entry-moves")[^>]*>[^]*?<\/form>/)?.[0]??'',plain=text=>text.replaceAll('&quot;','"').replaceAll('&#x27;',"'").replaceAll('&amp;','&'),hidden=[...entry.matchAll(/<input type="hidden" name="([^"]+)"(?: value="([^"]*)")?/g)].map(m=>[plain(m[1]),plain(m[2]??'')]);assert.ok(hidden.some(([name])=>name.startsWith('$ACTION')),'sign-in form');
+ const data=new FormData();for(const[k,v]of [...hidden,...Object.entries({intent:'password',email:process.env.B_EMAIL,password:process.env.B_PASSWORD,returnTo:target})])data.set(k,v);
  const signed=await fetch(ORIGIN+'/sign-in',{method:'POST',redirect:'manual',headers:{Origin:ORIGIN,Cookie:cookies(visitor)},body:data,signal:AbortSignal.timeout(25000)});await signed.text();absorb(visitor,signed);
  const to=signed.headers.get('location');result.steps[3]={signInStatus:signed.status,returnsToMeal:!!to&&new URL(to,ORIGIN).pathname===target};assert.equal(signed.status,303);assert.ok(result.steps[3].returnsToMeal);
  B.jar.clear();for(const[k,v]of visitor)B.jar.set(k,v);B.c=db(B.jar);

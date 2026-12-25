@@ -81,6 +81,7 @@ export async function GET(request: NextRequest) {
     }
     return response;
   }
-  const error = url.searchParams.get("error") === "access_denied" ? "signinCancelled" : "signinFailure";
-  return NextResponse.redirect(new URL(withSharedReturn(withAuthError('/welcome',error),returnTo), request.url));
+  // Someone who cancels at the other service comes back to the page as it was.
+  const cancelled = url.searchParams.get("error") === "access_denied";
+  return NextResponse.redirect(new URL(withSharedReturn(cancelled ? '/sign-in' : withAuthError('/welcome','signinFailure'),returnTo), request.url));
 }

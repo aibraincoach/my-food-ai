@@ -15,8 +15,8 @@ async function account(email){const user=(await users()).find(u=>u.email===email
 async function profile(id){return checked(await db.from('profiles').select('id,handle').eq('id',id).maybeSingle());}
 async function confirmation(email){for(let i=0;i<30;i++){const list=await(await fetch(mail+'/api/v1/messages')).json(),message=list.messages?.find(m=>m.To.some(t=>t.Address===email));if(message){const detail=await(await fetch(mail+'/api/v1/message/'+message.ID)).json();const html=detail.HTML??detail.Text;const link=html.match(/https?:[^"<>\s]+\/verify\?[^"<>\s]+/)?.[0]?.replaceAll('&amp;','&');assert.ok(link,'native mail must contain verification URL');assert.equal(new URL(link).searchParams.get('redirect_to'),app+'/auth/callback');return link;}await new Promise(r=>setTimeout(r,100));}throw Error('No local confirmation email');}
 async function context(browser,locale){const c=await browser.newContext({...devices['iPhone 13'],viewport:{width:390,height:844}});await c.addCookies([{name:'lang',value:locale,url:app}]);return c;}
-async function signup(p,t,email,handle,password){emails.add(email);await p.goto(app+'/sign-up',{waitUntil:'load'});await p.locator('input[name=email]').fill(email);await p.locator('input[name=handle]').fill(handle);await p.locator('input[name=password]').fill(password);await p.getByRole('button',{name:t.createAccount,exact:true}).tap();await p.getByText(t.confirmOrSignIn,{exact:true}).waitFor();}
-async function signin(p,t,email,password){await p.goto(app+'/welcome',{waitUntil:'load'});await p.locator('input[name=email]').fill(email);await p.locator('input[name=password]').fill(password);await p.locator('button[type=submit]').tap();await p.waitForURL(u=>u.pathname==='/'||u.pathname==='/choose-handle');await p.goto(app+'/choose-handle',{waitUntil:'load'});}
+async function signup(p,t,email,password){emails.add(email);await p.goto(app+'/sign-up',{waitUntil:'load'});await p.getByLabel(t.email,{exact:true}).fill(email);await p.getByRole('button',{name:t.continue,exact:true}).tap();await p.locator('input[name=password]').fill(password);await p.getByRole('button',{name:t.createAccount,exact:true}).tap();await p.getByText(t.confirmOrSignIn,{exact:true}).waitFor();}
+async function signin(p,t,email,password){await p.goto(app+'/sign-in',{waitUntil:'load'});await p.getByLabel(t.email,{exact:true}).fill(email);await p.getByRole('button',{name:t.continue,exact:true}).tap();await p.locator('input[name=password]').fill(password);await p.getByRole('button',{name:t.signIn,exact:true}).tap();await p.waitForURL(u=>u.pathname==='/'||u.pathname==='/choose-handle');await p.goto(app+'/choose-handle',{waitUntil:'load'});}
 let browser;
 try{
  for(const[name,engine]of[['chromium',chromium],['webkit',webkit]].filter(([n])=>!process.env.ONLY_ENGINE||n===process.env.ONLY_ENGINE)){
@@ -28,19 +28,19 @@ try{
    const suffix=name+'_'+locale+'_'+Number(taken)+'_'+tag,email='signup_'+suffix+'@example.com',password='Local-'+randomUUID()+'!',handle='h_'+suffix;
    if(taken){const owner=checked(await db.auth.admin.createUser({email:'owner_'+suffix+'@example.com',password,email_confirm:true})).user;ids.add(owner.id);checked(await db.from('profiles').insert({id:owner.id,handle}));}
    try{
-    result.steps.push({engine:name,locale,taken,phase:'signup'});await signup(p,t,email,handle,password);const user=await account(email);assert.equal(user.user_metadata.pending_handle,handle);assert.ok(!user.email_confirmed_at);assert.equal(await profile(user.id),null);
-    result.steps.push({phase:'confirm'});await p.goto(await confirmation(email),{waitUntil:'load'});await p.waitForURL(u=>u.pathname==='/choose-handle');assert.equal(await p.locator('input[name=handle]').inputValue(),handle);assert.equal(await profile(user.id),null);
+    result.steps.push({engine:name,locale,taken,phase:'signup'});await signup(p,t,email,password);const user=await account(email);assert.equal(user.user_metadata.pending_handle,undefined);assert.ok(!user.email_confirmed_at);assert.equal(await profile(user.id),null);
+    result.steps.push({phase:'confirm'});await p.goto(await confirmation(email),{waitUntil:'load'});await p.waitForURL(u=>u.pathname==='/choose-handle');assert.equal(await p.locator('input[name=handle]').inputValue(),'');assert.equal(await profile(user.id),null);
     await p.screenshot({path:out+'/'+suffix+'-prefill.png'});
     if(!taken){
      // A fresh context has none of the signup PKCE cookies. Password sign-in
      // after confirmation must still recover this account's metadata.
-     const other=await context(browser,locale),q=await other.newPage();try{result.steps.push({phase:'fresh-context-signin'});await signin(q,t,email,password);await q.goto(app+'/choose-handle?handle=another_accounts_handle',{waitUntil:'load'});assert.equal(await q.locator('input[name=handle]').inputValue(),handle);}finally{await other.close();}
-     if(locale==='ja')await p.locator('input[name=handle]').fill(handle+'_edited');
+     const other=await context(browser,locale),q=await other.newPage();try{result.steps.push({phase:'fresh-context-signin'});await signin(q,t,email,password);await q.goto(app+'/choose-handle?handle=another_accounts_handle',{waitUntil:'load'});assert.equal(await profile(user.id),null);}finally{await other.close();}
     }
+    await p.locator('input[name=handle]').fill(handle+(!taken&&locale==='ja'?'_edited':''));
     result.steps.push({phase:'continue'});await p.getByRole('button',{name:t.continue,exact:true}).tap();
     if(taken){await p.getByText(t.takenHandle,{exact:true}).waitFor();assert.equal(await p.locator('input[name=handle]').inputValue(),handle);assert.equal(await profile(user.id),null);await p.screenshot({path:out+'/'+suffix+'-taken.png'});await p.locator('input[name=handle]').fill(handle+'_free');await p.getByRole('button',{name:t.continue,exact:true}).tap();}
-    await p.waitForURL(u=>u.pathname==='/');assert.equal((await profile(user.id)).handle,handle+(taken?'_free':locale==='ja'?'_edited':''));
-    result.cases.push({engine:name,locale,taken,confirmedViaLocalMail:true,prefill:true,profileOnlyAfterContinue:true,crossDevice:!taken,edited:!taken&&locale==='ja',pass:true});
+    await p.waitForURL(u=>u.pathname==='/follow-people');assert.equal((await profile(user.id)).handle,handle+(taken?'_free':locale==='ja'?'_edited':''));
+    result.cases.push({engine:name,locale,taken,confirmedViaLocalMail:true,profileOnlyAfterContinue:true,crossDevice:!taken,edited:!taken&&locale==='ja',pass:true});
    }catch(e){await fs.writeFile(out+'/'+suffix+'-failure.html',await p.content());throw e;}finally{await c.close();}
   }
  }
