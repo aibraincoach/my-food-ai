@@ -30,10 +30,8 @@ const { compile } = await import(path.join(repo, 'node_modules/@tailwindcss/node
 const stub = {
   'next-intl': `import {createTranslator} from 'use-intl/core';export function useTranslations(namespace){return createTranslator({locale:window.__locale,messages:window.__messages,namespace});}`,
   'next/navigation': `export function useRouter(){return{push(){},refresh(){},prefetch(){}};}`,
-  '@/lib/push/delivery-view': `export function usePushDeliveryView(){return window.__push;}`,
-  '@/lib/posts/wait-now-client': `let now=Date.now();export function currentNow(){return now;}export function subscribeNow(listener){listener();return()=>{};}`,
+  '@/lib/push/permission-view': `export function pushPermissionView(){return window.__push;}`,
   '@/lib/posts/wait-stats-client': `export function subscribeWaitStats(){return()=>{};}export function currentWaitStats(){return window.__waitStats;}`,
-  '@/lib/posts/wait-stats-fetch': `export function ensureWaitStatsLoaded(){}`,
   '@/lib/profile/hints': `export async function dismissHint(){}`,
   '@/components/ui/Button': `export const Button='button';`,
   '@/components/ui/Sheet': `export function Sheet({open,children,label}){return open?React.createElement('div',{'data-sheet':label},children):null;}`,
@@ -56,7 +54,7 @@ const posts=Array.from({length:count},(_,i)=>({...base,id:'11111111-1111-4111-81
 createRoot(document.getElementById('app')).render(
   scene.get('view')==='thumbs'
     ?<ThumbsFeedback postId={posts[0].id} modelCommentId='22222222-2222-4222-8222-222222222222' fingerprint='${'a'.repeat(32)}'/>
-    :<div className="flex flex-col gap-4">{posts.map(p=><WaitExpectationLines key={p.id} post={p} accountId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'/>)}</div>
+    :<div className="flex flex-col gap-4">{posts.map(p=><WaitExpectationLines key={p.id} post={p}/>)}</div>
 );`;
 await build({
   absWorkingDir: repo,

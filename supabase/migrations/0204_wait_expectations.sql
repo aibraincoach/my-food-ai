@@ -22,64 +22,47 @@ delete from public.meal_reports
 where kind = 'down' and reason = 'none' and coalesce(note, '') = '';
 
 drop function if exists public.record_meal_report(uuid, uuid, uuid, text, text, uuid, text, text);
-drop function if exists public.meal_wait_stats(text);
 
-create or replace function public.meal_wait_stats()
+create or replace function public.meal_wait_stats(p_kind text)
 returns jsonb
 language sql
 stable
 security definer
 set search_path = public, pg_temp
 as $$
-  with samples as (
-    select
-      case
-        when exists (select 1 from public.post_media m where m.post_id = p.id and m.kind = 'photo') then 'photo'
-        else 'typed'
-      end as kind,
-      extract(epoch from (j.finished_at - p.created_at)) * 1000 as ms
-    from public.posts p
-    join lateral (
-      select finished_at
-      from public.jobs
-      where post_id = p.id and kind = 'analyze' and status = 'finished' and finished_at is not null
-      order by finished_at asc
-      limit 1
-    ) j on true
-    where p.deleted_at is null
-      and p.status = 'ready'
-      and p.created_at >= now() - interval '7 days'
-      and not exists (select 1 from public.official_example_accounts o where o.user_id = p.user_id and o.enabled)
-  ),
-  ranked as (
-    select kind, ms, ntile(10) over (partition by kind order by ms) as decile
-    from samples
-  ),
-  agg as (
-    select
-      kind,
-      count(*)::int as cnt,
-      coalesce(percentile_cont(0.5) within group (order by ms), 0) as median_ms,
-      coalesce(max(ms) filter (where decile = 9), 0) as p90_ms
-    from ranked
-    group by kind
-  )
-  select jsonb_build_object(
-    'photo',
-    coalesce(
-      (select jsonb_build_object('kind', 'photo', 'count', cnt, 'medianMs', median_ms, 'p90Ms', p90_ms) from agg where kind = 'photo'),
-      jsonb_build_object('kind', 'photo', 'count', 0, 'medianMs', 0, 'p90Ms', 0)
-    ),
-    'typed',
-    coalesce(
-      (select jsonb_build_object('kind', 'typed', 'count', cnt, 'medianMs', median_ms, 'p90Ms', p90_ms) from agg where kind = 'typed'),
-      jsonb_build_object('kind', 'typed', 'count', 0, 'medianMs', 0, 'p90Ms', 0)
+  select case when p_kind not in ('photo', 'typed') then null else (
+    with samples as (
+      select extract(epoch from (j.finished_at - p.created_at)) * 1000 as ms
+      from public.posts p
+      join lateral (
+        select finished_at
+        from public.jobs
+        where post_id = p.id and kind = 'analyze' and status = 'finished' and finished_at is not null
+        order by finished_at desc
+        limit 1
+      ) j on true
+      where p.deleted_at is null
+        and p.status = 'ready'
+        and p.created_at >= now() - interval '7 days'
+        and not exists (select 1 from public.official_example_accounts o where o.user_id = p.user_id and o.enabled)
+        and (
+          (p_kind = 'photo' and exists (select 1 from public.post_media m where m.post_id = p.id and m.kind = 'photo'))
+          or (p_kind = 'typed' and not exists (select 1 from public.post_media m where m.post_id = p.id and m.kind = 'photo'))
+        )
+    ), ranked as (
+      select ms, ntile(10) over (order by ms) as decile from samples
     )
-  );
+    select jsonb_build_object(
+      'kind', p_kind,
+      'count', (select count(*)::int from samples),
+      'medianMs', coalesce((select percentile_cont(0.5) within group (order by ms) from samples), 0),
+      'p90Ms', coalesce((select max(ms) from ranked where decile = 9), 0)
+    )
+  ) end;
 $$;
 
-revoke all on function public.meal_wait_stats() from public, anon;
-grant execute on function public.meal_wait_stats() to authenticated, service_role;
+revoke all on function public.meal_wait_stats(text) from public, anon;
+grant execute on function public.meal_wait_stats(text) to authenticated, service_role;
 
 create or replace function public.dismiss_hint(hint_key text) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -185,7 +168,7 @@ begin
     round(extract(epoch from (
       coalesce(
         (select j.finished_at from public.jobs j where j.post_id = p.id and j.kind = 'analyze' and j.status = 'finished'
-         order by j.finished_at asc nulls last limit 1),
+         order by j.finished_at desc nulls last limit 1),
         clock_timestamp()
       ) - p.created_at
     )) * 1000)::int

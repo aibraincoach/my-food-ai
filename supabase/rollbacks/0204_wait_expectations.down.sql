@@ -4,7 +4,7 @@ set local lock_timeout = '1s';
 set local statement_timeout = '30s';
 
 drop function if exists public.admin_feedback_totals(uuid);
-drop function if exists public.meal_wait_stats();
+drop function if exists public.meal_wait_stats(text);
 drop function if exists public.record_meal_report(uuid, uuid, uuid, text, text, uuid, text, text, text[]);
 
 alter table public.meal_reports drop constraint if exists meal_reports_reasons_check;
