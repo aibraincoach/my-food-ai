@@ -1,16 +1,13 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import messagesEn from '../../../messages/en.json';
 import { consoleCopy as copy } from '@/lib/admin/console-copy';
-
-const messages = JSON.parse(
-  readFileSync(new URL('../../../messages/en.json', import.meta.url), 'utf8'),
-) as { postMenu: Record<string, string> };
 import { parseMealWaitStats, type MealWaitStats } from '@/lib/posts/wait-time';
 import type { AdminFeedbackTotalRow } from '@/lib/admin/content';
 
+const postMenu = messagesEn.postMenu as Record<string, string>;
+
 export function downReasonLabel(reason: string): string {
-  const key = `estimateReason_${reason}` as keyof typeof messages.postMenu;
-  return typeof messages.postMenu[key] === 'string' ? messages.postMenu[key] : copy.reportReasonOther;
+  const key = `estimateReason_${reason}` as keyof typeof postMenu;
+  return typeof postMenu[key] === 'string' ? postMenu[key] : copy.reportReasonOther;
 }
 
 export function numberReportReasonLabel(reason: string): string {
