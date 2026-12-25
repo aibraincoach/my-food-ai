@@ -40,6 +40,8 @@ function fixture(locale,onJoin,{signedIn=false,likes=2,owner=false,commentsHref,
     '@/components/ui/Sheet':{Sheet:'sheet'},
     '@/lib/cancellation':{abortSignals:{timeout:()=>undefined}},
     '@/lib/auth/shared-return':{withSharedReturn},
+    '@/lib/auth/fetch-as':{fetchAs:(_person,...request)=>fetch(...request)},
+    '@/lib/auth/stored-session-owner':{storedSessionOwner:()=>'a'},
     '@/lib/social/comment-count':{commentCountDelta:()=>0,resetCommentCountDelta:()=>{},subscribeCommentCount:()=>()=>{}},
   };
   vm.runInNewContext(source,{exports,fetch,

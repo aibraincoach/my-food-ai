@@ -172,6 +172,8 @@ function loadCaptureSheet({locale = 'en', uploads = [], manager = {}} = {}) {
   const deps = {
     'react': runtime.hooks,
     'react/jsx-runtime': {jsx, jsxs: jsx},
+    '@/lib/auth/fetch-as': {fetchAs: (_person, ...request) => fetch(...request)},
+    '@/lib/auth/stored-session-owner': {storedSessionOwner: () => 'a'},
     'next-intl': {useTranslations: namespace => translator(locale, namespace), useLocale: () => locale},
     'next/navigation': {useRouter: () => ({refresh() {}})},
     './BarcodePrompt': {default: noop},

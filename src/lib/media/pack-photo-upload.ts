@@ -27,7 +27,7 @@ type Photo = { path: string; width: number; height: number };
 // Retain completed PUTs when a save fails, so retry uses the same tracked stage.
 export class PackPhotoUpload {
   private pending: { file: File; image: Awaited<ReturnType<typeof reencodeShot>>; upload: SignedUpload; completed: Set<string>; expiresAt: number } | null = null;
-  constructor(private encode = reencodeShot, private request: typeof fetch = (...args) => fetch(...args), private now = Date.now, private verify = uploadedMatches, readonly ownerId?: string) {}
+  constructor(private encode = reencodeShot, private request: typeof fetch = (...args) => fetch(...args), private now = Date.now, private verify = uploadedMatches) {}
   async prepare(file: File): Promise<Photo> {
     // Renew before the two-hour upload capability ends, also before three-hour cleanup.
     if (this.pending?.file !== file || this.pending.expiresAt <= this.now()) {
@@ -36,7 +36,7 @@ export class PackPhotoUpload {
       try { image = await this.encode(file); }
       catch (error) { throw Object.assign(error instanceof Error ? error : new Error(String(error)), { stage: "encode" }); }
       let response: Response;
-      try { response = await this.request("/api/media/sign-upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ staged: true, owner_id: this.ownerId }), signal: abortSignals.timeout(JSON_REQUEST_LIMIT_MS) }); }
+      try { response = await this.request("/api/media/sign-upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ staged: true }), signal: abortSignals.timeout(JSON_REQUEST_LIMIT_MS) }); }
       catch (error) { throw Object.assign(error instanceof Error ? error : new Error(String(error)), { stage: "sign", status: (error as Error)?.name === "TimeoutError" ? "timeout" : "network" }); }
       if (!response.ok) throw Object.assign(new CaptureFailureError({code:'error_6b1129a66ce9'}), { stage: "sign", status: String(response.status) });
       let uploads: SignedUpload[];

@@ -51,6 +51,7 @@ function fixture({failWrites=false,failDelete=false,comments=2}={}){
     '@/lib/cancellation':{abortSignals:{scope:()=>({dispose(){}}),timeout:()=>undefined}},
     '@/lib/social/comment-count':store,
     '@/lib/auth/stored-session-owner':{storedSessionOwner:()=>signedIn.id},
+    '@/lib/auth/fetch-as':{fetchAs:(person,path,init)=>{sent.push(person);return fetch(path,init);}},
     '@/components/PostHandle':{useProfileIdentity:()=>({handle:'test-owner'})},
     '@/components/UndoToast':{default:'toast'},
     '@/components/ui/ActionButton':{ActionButton:'button'},
@@ -61,9 +62,9 @@ function fixture({failWrites=false,failDelete=false,comments=2}={}){
     '@/i18n/format':{formatNumber:(_locale,value)=>String(value)},
   };
   const require=name=>{assert.ok(name in deps,name);return deps[name];};
-  const fetch=async(path,{method='GET',body}={})=>{
+  const fetch=async(path,{method='GET'}={})=>{
     if(method==='GET')return {ok:true,json:async()=>({replies:[],next:null})};
-    mutations.push({method,path});if(body)sent.push(JSON.parse(body));
+    mutations.push({method,path});
     return {ok:failDelete&&method==='DELETE'?false:!failWrites,json:async()=>({id:'reply-id'})};
   };
   const replies={},reactions={};
@@ -153,8 +154,8 @@ test('a comment names the person who began it, also when someone else signs in b
   const type=value=>f.render().find(node=>node.type==='textarea').props.onChange({target:{value}});
   const submit=async()=>{f.render().find(node=>node.type==='form').props.onSubmit({preventDefault(){}});await settle();};
   type('Words');f.signedIn.id='b';type('Words of A');await submit();
-  assert.deepEqual(f.sent.map(row=>row.owner_id),['a']);
+  assert.deepEqual(f.sent,['a']);
   assert.equal(f.render().find(node=>node.type==='textarea').props.value,'Words of A');
   type('');type('Words of B');await submit();
-  assert.deepEqual(f.sent.map(row=>row.owner_id),['a','b']);
+  assert.deepEqual(f.sent,['a','b']);
 });

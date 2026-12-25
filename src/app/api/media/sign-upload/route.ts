@@ -1,4 +1,3 @@
-import {belongsToAnother,OTHER_SIGN_IN} from '@/lib/auth/claimed-owner';
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -14,7 +13,6 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ message_code: "route_ac6a88b19530" }, { status: 401 });
 
   const body = await request.json().catch(() => null);
-  if (belongsToAnother(body?.owner_id,user.id)) return NextResponse.json(OTHER_SIGN_IN, {status: 403});
   if (body?.staged !== true) return NextResponse.json({message_code: "route_8752bd7a7233"}, {status: 400});
   const stageId = crypto.randomUUID();
   try {

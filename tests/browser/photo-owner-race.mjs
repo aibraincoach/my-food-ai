@@ -23,9 +23,12 @@ try{
   const signIn=name=>context.addCookies([...people[name],{name:'lang',value:'en',url:app},{name:'time-zone',value:'UTC',url:app}]);
   const holds=async name=>token(await context.cookies(app))===token(people[name]);
   await context.addInitScript(()=>{const real=window.fetch;window.fetch=function(input,init){if(String(input?.url??input).endsWith('/api/posts')&&init?.method==='POST')window.sending?.();return real.call(this,input,init);};});
-  let armed=false,switching=null;await context.exposeBinding('sending',()=>{if(armed){armed=false;switching=signIn('B');}});
+  // Timing decides whether a send really picks up B's sign-in, and Chromium seldom does. Every third round it always arrives as B.
+  const forced=n%3===2;let armed=false,switching=null;
+  if(forced)await context.route('**/api/posts',async route=>{if(!switching)return route.fallback();await route.fulfill({response:await route.fetch({headers:{...route.request().headers(),cookie:people.B.map(({name,value})=>name+'='+value).join('; ')}})});});
+await context.exposeBinding('sending',()=>{if(armed){armed=false;switching=signIn('B');}});
   const page=await context.newPage();page.setDefaultTimeout(20_000);
-  const answers=[],named=[];page.on('response',response=>{if(response.url().endsWith('/api/posts')&&response.request().method()==='POST'){answers.push(response.status());named.push(response.request().postDataJSON().owner_id);}});
+  const answers=[],named=[];page.on('response',response=>{if(response.url().endsWith('/api/posts')&&response.request().method()==='POST'){answers.push(response.status());named.push(response.request().headers()['x-signed-in-as']);}});
   const stored=()=>page.evaluate(()=>new Promise((done,fail)=>{const ask=indexedDB.open('mfa-uploads');ask.onerror=()=>fail(ask.error);ask.onsuccess=()=>{const db=ask.result,all=db.transaction('drafts').objectStore('drafts').getAll();
    all.onerror=()=>fail(all.error);all.onsuccess=()=>{db.close();done(all.result.map(row=>row.ownerId));};};}));
   await signIn('A');await page.goto(app,{waitUntil:'load'});
@@ -35,9 +38,10 @@ try{
   for(let i=0;i<200&&!(answers.length&&switching);i++)await page.waitForTimeout(50);
   assert.ok(answers.length&&switching,'the photo was sent and B signed in');await switching;assert.ok(await holds('B'),'B is signed in now');
   await page.waitForTimeout(n%2?600:0);
-  seen[answers[0]]=(seen[answers[0]]??0)+1;assert.ok([200,403].includes(answers[0]),`answer ${answers[0]}`);assert.deepEqual([...new Set(named)],[ids.A],'every send names A');
-  assert.deepEqual(await draftsOfB(),before,"nothing of A's is kept under B");assert.deepEqual(await stored(),[ids.A],'A keeps the draft');
+  seen[answers[0]]=(seen[answers[0]]??0)+1;assert.deepEqual(await draftsOfB(),before,"nothing of A's is kept under B");assert.ok(forced?answers[0]===401:[200,401].includes(answers[0]),`answer ${answers[0]}`);
+  assert.deepEqual(await stored(),[ids.A],'A keeps the draft');
+  assert.deepEqual([...new Set(named)],[ids.A],'every send names A');
   await context.close();
  }
 }finally{await browser.close();}
-console.log(`ok: ${engine}: ${count} sends met a new sign-in; answers ${JSON.stringify(seen)} (403: arrived as B and was refused)`);
+console.log(`ok: ${engine}: ${count} sends met a new sign-in; answers ${JSON.stringify(seen)} (401: arrived as B and was refused)`);

@@ -1,4 +1,6 @@
 'use client';
+import {fetchAs} from '@/lib/auth/fetch-as';
+import {storedSessionOwner} from '@/lib/auth/stored-session-owner';
 import {DisplayError} from '@/i18n/display-error';
 import {useFailureMessages} from '@/i18n/failure-messages';
 import {CaptureFailureError,captureFailureText,failureFromResponse} from '@/lib/posts/capture-failure';
@@ -14,7 +16,7 @@ export default function VoiceRecorder({postId,disabled,onTranscript,onActiveChan
  const tf=useFailureMessages();
  const t=useTranslations('capture');
  const [state,setState]=useState<'idle'|'starting'|'recording'|'sending'>('idle');const [error,setError]=useState('');const [level,setLevel]=useState(0);
- const capture=useRef<Capture|null>(null);const alive=useRef(true);const locked=useRef(false);const abort=useRef<AbortController|null>(null);
+ const capture=useRef<Capture|null>(null);const alive=useRef(true);const locked=useRef(false);const person=useRef<string|null>(null);const abort=useRef<AbortController|null>(null);
  const activeChange=useRef(onActiveChange);
  useEffect(()=>{activeChange.current=onActiveChange;},[onActiveChange]);
  const stopMeter=(record:Capture)=>{record.meterStopped=true;if(record.frame!==null)cancelAnimationFrame(record.frame);record.frame=null;};
@@ -31,7 +33,7 @@ export default function VoiceRecorder({postId,disabled,onTranscript,onActiveChan
     const wav=encodeWav(record.chunks,record.context.sampleRate);if(wav.byteLength<=44||!hasAudibleAudio(record.chunks))throw new DisplayError(t('noAudioRecorded'));
     const form=new FormData();form.append('audio',new Blob([wav],{type:'audio/wav'}),'correction.wav');form.append('draftId',crypto.randomUUID());if(postId)form.append('postId',postId);
     const controller=new AbortController();abort.current=controller;
-    const response=await fetch('/api/transcribe',{method:'POST',body:form,signal:controller.signal});const body=await response.json();
+    const response=await fetchAs(person.current,'/api/transcribe',{method:'POST',body:form,signal:controller.signal});const body=await response.json();
     if(!response.ok)throw new CaptureFailureError(failureFromResponse(body));
     if(alive.current)onTranscript(body.transcript);
    }catch(cause){if(alive.current){const message=cause instanceof CaptureFailureError ? captureFailureText(cause.failure,tf)! : cause instanceof DisplayError ? cause.message:tf('transcriptionFailed');setError(message);onError?.(message);}}
@@ -40,7 +42,7 @@ export default function VoiceRecorder({postId,disabled,onTranscript,onActiveChan
   record.node.port.postMessage('stop');
  };
  const begin=async()=>{
-  if(locked.current||disabled)return;locked.current=true;onActiveChange(true);setState('starting');setLevel(0);setError('');onError?.('');let stream:MediaStream|null=null;let context:AudioContext|null=null;
+  if(locked.current||disabled)return;locked.current=true;person.current=storedSessionOwner();onActiveChange(true);setState('starting');setLevel(0);setError('');onError?.('');let stream:MediaStream|null=null;let context:AudioContext|null=null;
   try{
    if(!navigator.mediaDevices?.getUserMedia||!window.AudioContext)throw new DisplayError(t('voiceUnavailable'));
    stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true}});

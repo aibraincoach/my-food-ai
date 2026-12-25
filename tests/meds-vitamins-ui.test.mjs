@@ -92,6 +92,8 @@ function sheetHarness(locale = 'en', fetchHandler) {
       if (name === '@/lib/ui/modal') return {modalReturnTarget: () => ({trigger: null})};
       if (name === '@/lib/posts/eaten-at') return {toLocalInput: date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`};
       if (name === '@/lib/meds/meds') return meds;
+      if (name === '@/lib/auth/fetch-as') return {fetchAs: (_person, ...request) => fetch(...request)};
+      if (name === '@/lib/auth/stored-session-owner') return {storedSessionOwner: () => 'a'};
       throw Error('Unexpected module ' + name);
     },
   });

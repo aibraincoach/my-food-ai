@@ -1,4 +1,5 @@
 import {abortSignals} from '@/lib/cancellation';
+import {fetchAs} from '@/lib/auth/fetch-as';
 import {CaptureFailureError,failureFromResponse} from '@/lib/posts/capture-failure';
 import type { CapturedLocation } from "@/lib/location/capture";
 import { reencodeShot } from "@/lib/media/reencode";
@@ -26,8 +27,8 @@ export class PostUploadDraft {
   private ownerId:string|undefined;
   /** Asked in the same instant as each request: encoding and waiting give another person time to sign in. */
   setOwnerCheck(callback:()=>boolean,ownerId?:string){this.mayUse=callback;this.ownerId=ownerId||undefined;}
-  /** The server refuses a photo whose owner isn't the person the request arrives as. */
-  private post(method:'POST'|'PUT',body:Record<string,unknown>,limit:number){if(!this.mayUse())throw new CaptureFailureError({code:'error_7e10bf2e4306'});return this.request('/api/posts',{method,headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,owner_id:this.ownerId}),signal:abortSignals.timeout(limit)});}
+  /** The server refuses a photo that arrives with anyone else's sign-in. */
+  private post(method:'POST'|'PUT',body:Record<string,unknown>,limit:number){if(!this.mayUse())throw new CaptureFailureError({code:'error_7e10bf2e4306'});return fetchAs(this.ownerId,'/api/posts',{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:abortSignals.timeout(limit)},this.request);}
   restore(snapshot:UploadSnapshot){this.restored=snapshot;}
   // A durable encoded original replaces selection bytes without invalidating PUT acknowledgments.
   retainFiles(previous:File[],retained:File[]){const pending=this.pending;if(pending&&pending.files.length===previous.length&&pending.files.every((file,index)=>file===previous[index]))pending.files=[...retained];}

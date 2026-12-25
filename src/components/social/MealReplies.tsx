@@ -1,5 +1,6 @@
 'use client';
 
+import {fetchAs} from '@/lib/auth/fetch-as';
 import Link from 'next/link';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {useLocale, useTranslations} from 'next-intl';
@@ -104,10 +105,10 @@ export default function MealReplies({postId, signedIn, photoOrder = []}: {postId
     setRemoved(false);
     const mediaId = multiPhoto ? composerMediaId : null;
     try {
-      const response = await fetch(path, {
+      const response = await fetchAs(writer.current, path, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({body: text, ...(writer.current ? {owner_id: writer.current} : {}), ...(mediaId ? {mediaId} : {})}),
+        body: JSON.stringify({body: text, ...(mediaId ? {mediaId} : {})}),
         signal: abortSignals.timeout(8000),
       });
       if (!response.ok) throw Error();

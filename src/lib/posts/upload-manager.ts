@@ -1,4 +1,5 @@
 'use client';
+import {fetchAs} from '@/lib/auth/fetch-as';
 import {storedSessionOwner} from '@/lib/auth/stored-session-owner';
 import {unownedPhotoNotice} from './unowned-photo-notice';
 import { createClient } from '@/lib/supabase/client';
@@ -106,9 +107,12 @@ export class UploadManager {
         if (owner && owner !== this.ownerId) { this.setOwner(owner); if (replaced) void this.initialize(owner); }
         return this.ownerId;
     }
+    private sendAs(entry: Entry, ...[input, init]: Parameters<typeof fetch>) { return fetchAs(entry.data.ownerId, input, init, this.foodRequest); }
     private signedIn(code: CaptureFailure['code']): string {
-        const owner = this.who();
+        const before = this.ownerId, owner = this.who();
         if (!owner) throw new CaptureFailureError({code} as CaptureFailure);
+        // Someone else signed in from another window: what is on this page was picked or typed by the person before.
+        if (before && before !== owner) throw new CaptureFailureError({code: 'error_d47c183df99f'});
         return owner;
     }
     /** The only place that changes who is signed in. Everything on this page that isn't theirs goes: another person's
@@ -349,12 +353,12 @@ export class UploadManager {
     private async submitAttachment(entry:Entry):Promise<{postId:string}> {
         const d=entry.data,attachment=d.attachment!;
         if(!d.attachmentPhoto){
-            entry.attachmentUpload??=new PackPhotoUpload(this.encodeShot,(...args)=>{if(!this.holds(entry))throw new CaptureFailureError({code:'error_3288af35d828'});return this.foodRequest(...args);},undefined,undefined,d.ownerId);
+            entry.attachmentUpload??=new PackPhotoUpload(this.encodeShot,(...args)=>{if(!this.holds(entry))throw new CaptureFailureError({code:'error_3288af35d828'});return this.sendAs(entry,...args);});
             // #970: a photo that never reached storage says so; the chip shows d.failure beside Try again.
             try{d.attachmentPhoto=await entry.attachmentUpload.prepare(d.files[0]);}
             catch(error){
                 const failure=error as {stage?:UploadFailure['stage'];status?:string;name?:string;message?:string};
-                void this.report({post_id:attachment.postId,kind:'attachment',stage:failure.stage??'encode',status:failure.status??null,detail:`${failure.name??'Error'}: ${failure.message??''}`.slice(0,300),bytes:d.files[0]?.size??null,mime:d.files[0]?.type||null,user_agent:typeof navigator==='undefined'?null:navigator.userAgent.slice(0,300)});
+                if(this.holds(entry))void this.report({post_id:attachment.postId,kind:'attachment',stage:failure.stage??'encode',status:failure.status??null,detail:`${failure.name??'Error'}: ${failure.message??''}`.slice(0,300),bytes:d.files[0]?.size??null,mime:d.files[0]?.type||null,user_agent:typeof navigator==='undefined'?null:navigator.userAgent.slice(0,300)});
                 // #684: a kept photo that can no longer be read cannot be sent by any retry; ask for it again.
                 if(failure.name==='NotReadableError'){d.files=[];d.photoLost=true;d.failure=RETAKE_ATTACHMENT_FAILURE;await this.persist(entry).catch(()=>{});}
                 else if(isPhotoPreparationFailure(error))d.failure=error.failure;
@@ -365,7 +369,7 @@ export class UploadManager {
         // Persist before attach: the server deduplicates by this stage path, even after a lost response/reload.
         await this.persist(entry);
         if(!this.holds(entry))throw new CaptureFailureError({code:'error_3288af35d828'});
-        const response=await this.foodRequest(`/api/posts/${attachment.postId}/media`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo:d.attachmentPhoto,not_eaten:attachment.notEaten}),signal:abortSignals.timeout(JSON_REQUEST_LIMIT_MS)});
+        const response=await this.sendAs(entry,`/api/posts/${attachment.postId}/media`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo:d.attachmentPhoto,not_eaten:attachment.notEaten}),signal:abortSignals.timeout(JSON_REQUEST_LIMIT_MS)});
         const result=await response.json().catch(()=>null) as {post_id?:string;error?:string;code?:string}|null;
         if(!response.ok&&result?.code==='attachment_stage_expired'){
             // Only the server can prove the old reservation cannot complete.
@@ -373,7 +377,7 @@ export class UploadManager {
             d.attachmentPhoto=undefined;entry.attachmentUpload=undefined;
             await this.persist(entry);
         }
-        if(!response.ok||!result?.post_id){d.failure=failureFromResponse(result);void this.report({post_id:attachment.postId,kind:'attachment',stage:'attach',status:String(response.status),detail:String(result?.code??d.failure.code).slice(0,300),bytes:d.files[0]?.size??null,mime:d.files[0]?.type||null,user_agent:typeof navigator==='undefined'?null:navigator.userAgent.slice(0,300)});throw new CaptureFailureError(d.failure);}
+        if(!response.ok||!result?.post_id){d.failure=failureFromResponse(result);if(this.holds(entry))void this.report({post_id:attachment.postId,kind:'attachment',stage:'attach',status:String(response.status),detail:String(result?.code??d.failure.code).slice(0,300),bytes:d.files[0]?.size??null,mime:d.files[0]?.type||null,user_agent:typeof navigator==='undefined'?null:navigator.userAgent.slice(0,300)});throw new CaptureFailureError(d.failure);}
         return {postId:result.post_id};
     }
 
@@ -431,7 +435,7 @@ export class UploadManager {
         const prepared=Boolean(d.food&&'photo' in d.food);
         const photo=prepared?null:d.files.length?d.snapshot?.images[0]:null;
         if(d.files.length&&!prepared&&(!photo||!d.snapshot))throw new CaptureFailureError({code:'error_65467f9f76fc'});
-        const response=await this.foodRequest('/api/posts/food',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...d.food,time_zone:d.timeZone,operation_id:d.operationId,owner_id:d.ownerId,...(photo&&d.snapshot?{photo:{path:this.ownerId+'/'+d.snapshot.id+'/0.jpg',width:photo.width,height:photo.height}}:{})}),signal:abortSignals.timeout(JSON_REQUEST_LIMIT_MS)});
+        const response=await this.sendAs(entry,'/api/posts/food',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...d.food,time_zone:d.timeZone,operation_id:d.operationId,owner_id:d.ownerId,...(photo&&d.snapshot?{photo:{path:this.ownerId+'/'+d.snapshot.id+'/0.jpg',width:photo.width,height:photo.height}}:{})}),signal:abortSignals.timeout(JSON_REQUEST_LIMIT_MS)});
         const result=await response.json().catch(()=>null) as {post_id?:string;error?:string}|null;
         if(!response.ok||!result?.post_id){
             d.failure=failureFromResponse(result);
@@ -442,14 +446,14 @@ export class UploadManager {
     private async submitDrink(entry:Entry):Promise<{postId:string}>{
         const d=entry.data,tile=d.drink!;
         const endpoint='/api/intake/post';
-        const response=await this.foodRequest(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...tile,time_zone:d.timeZone,operation_id:d.operationId,owner_id:d.ownerId}),signal:abortSignals.timeout(JSON_REQUEST_LIMIT_MS)});
+        const response=await this.sendAs(entry,endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...tile,time_zone:d.timeZone,operation_id:d.operationId,owner_id:d.ownerId}),signal:abortSignals.timeout(JSON_REQUEST_LIMIT_MS)});
         const result=await response.json().catch(()=>null) as {post_id?:string;error?:string}|null;
         if(!response.ok||!result?.post_id){d.failure=failureFromResponse(result);throw new CaptureFailureError(d.failure);}
         return{postId:result.post_id};
     }
     private async submitCopy(entry:Entry):Promise<{postId:string}> {
         const d=entry.data,copy=d.copy!;
-        const response=await this.foodRequest(copyEndpoint(copy),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation_id:d.operationId,owner_id:d.ownerId,eaten_at:copy.eatenAt,time_zone:d.timeZone}),signal:abortSignals.timeout(JSON_REQUEST_LIMIT_MS)});
+        const response=await this.sendAs(entry,copyEndpoint(copy),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation_id:d.operationId,owner_id:d.ownerId,eaten_at:copy.eatenAt,time_zone:d.timeZone}),signal:abortSignals.timeout(JSON_REQUEST_LIMIT_MS)});
         const result=await response.json().catch(()=>null) as {postId?:string;post_id?:string;error?:string}|null;
         const postId=result?.postId??result?.post_id;
         if(!response.ok||!postId){d.failure=failureFromResponse(result);throw new CaptureFailureError(d.failure);}
@@ -468,7 +472,7 @@ export class UploadManager {
             if (entry.deleted || this.who() !== owner || entry.data.ownerId !== owner)
                 return;
             if((entry.data.food||entry.data.copy||entry.data.drink)&&entry.data.cancelRequested){
-                const response=await this.foodRequest(entry.data.copy?copyEndpoint(entry.data.copy):entry.data.drink?'/api/intake/post':'/api/posts/food',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation_id:entry.data.operationId,owner_id:entry.data.ownerId,...(entry.data.copy?{eaten_at:entry.data.copy.eatenAt}:{})}),signal:abortSignals.timeout(JSON_REQUEST_LIMIT_MS)});
+                const response=await this.sendAs(entry,entry.data.copy?copyEndpoint(entry.data.copy):entry.data.drink?'/api/intake/post':'/api/posts/food',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation_id:entry.data.operationId,owner_id:entry.data.ownerId,...(entry.data.copy?{eaten_at:entry.data.copy.eatenAt}:{})}),signal:abortSignals.timeout(JSON_REQUEST_LIMIT_MS)});
 
                 const body=await response.json().catch(()=>null) as {post_id?:string;error?:string}|null;
                 if(!response.ok){entry.data.failure=failureFromResponse(body);throw new CaptureFailureError(entry.data.failure);}
@@ -554,6 +558,8 @@ export class UploadManager {
                     return;
                 }
                 catch (error) {
+                    // Refused because someone else signed in: their page lets it go now, and it stays stored for its owner as it was.
+                    this.who();
                     if (entry.deleted)
                         return;
                     if (version !== entry.version) {
@@ -583,7 +589,7 @@ export class UploadManager {
             // A photo the browser can no longer read fails while its bytes are kept, before the encoder runs.
             if (entry.data.attachment && !this.photoLost(entry) && (error as Error)?.name === 'NotReadableError') {
                 const d=entry.data,file=d.files[0];
-                void this.report({post_id:d.attachment!.postId,kind:'attachment',stage:'encode',status:null,detail:`NotReadableError: ${(error as Error).message}`.slice(0,300),bytes:file?.size??null,mime:file?.type||null,user_agent:typeof navigator==='undefined'?null:navigator.userAgent.slice(0,300)});
+                if(this.holds(entry))void this.report({post_id:d.attachment!.postId,kind:'attachment',stage:'encode',status:null,detail:`NotReadableError: ${(error as Error).message}`.slice(0,300),bytes:file?.size??null,mime:file?.type||null,user_agent:typeof navigator==='undefined'?null:navigator.userAgent.slice(0,300)});
                 d.files=[];d.photoLost=true;d.failure=RETAKE_ATTACHMENT_FAILURE;
             }
             // Ordinary photo errors already displayed this generic line on base.

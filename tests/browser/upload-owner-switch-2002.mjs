@@ -27,7 +27,7 @@ try {
     await signIn('A');
     await context.route(url => url.pathname.startsWith('/api/posts'), async route => {
       if (route.request().method() === 'GET') return route.continue();
-      sends.push({who, body: route.request().postData() ?? ''}); await route.fulfill({status: 503, body: '{}'});
+      sends.push({who, names: route.request().headers()['x-signed-in-as'], body: route.request().postData() ?? ''}); await route.fulfill({status: 503, body: '{}'});
     });
     const page = await context.newPage(); page.setDefaultTimeout(15_000);
     const caption = page.getByRole('textbox', {name: 'Caption', exact: true}), photos = page.locator('img[src^="blob:"]');
@@ -43,13 +43,15 @@ try {
     assert.equal((await rows())[0].ownerId, ids.A);
 
     await signIn('B');
-    if (news === 'heard') await refocus(); else await page.getByRole('button', {name: 'Post', exact: true}).click();
+    if (news === 'heard') await refocus();
+    // The page may notice at its next send and close the sheet by itself; if it hasn't, pressing Post must do it.
+    else await page.getByRole('button', {name: 'Post', exact: true}).click({timeout: 3000}).catch(async error => { if (await caption.isVisible()) throw error; });
     await caption.waitFor({state: 'hidden'});
     await openSheet();
     assert.equal(await caption.inputValue(), '', 'B sees none of A\'s words'); assert.equal(await photos.count(), 0, 'B sees none of A\'s photos');
     await page.waitForTimeout(3000);
     // A send that was already leaving can still pick up B's sign-in. It names A, so the server refuses it (photo-owner-http.test.mjs).
-    assert.ok(sends.length, 'A\'s photo was on its way'); assert.deepEqual([...new Set(sends.map(send => JSON.parse(send.body).owner_id))], [ids.A], 'every send names A, whoever is signed in');
+    assert.deepEqual(sends.filter(send => send.names !== ids.A), [], 'every send names A, whoever is signed in');
     assert.deepEqual(await rows(), [{ownerId: ids.A, caption: 'Meal of A', posted: false}], 'A\'s draft is untouched');
     assert.equal(await page.getByText(/couldn.t tell who/i).count(), 0, 'nobody is told their photo went');
     await page.keyboard.press('Escape'); await caption.waitFor({state: 'hidden'});

@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- Private owner images bypass paid optimization. */
 "use client";
+import {fetchAs} from '@/lib/auth/fetch-as';
 import {storedSessionOwner} from '@/lib/auth/stored-session-owner';
 import BarcodePrompt from './BarcodePrompt';
 import {MODAL_LAYER,openModalFocus,backdropDismiss,type FocusReturn} from '@/lib/ui/modal';
@@ -118,6 +119,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const [otherServings,setOtherServings]=useState(false);
   const [correcting,setCorrecting]=useState(false);
   const labelUploadRef=useRef<PackPhotoUpload|null>(null);
+  const labelOwnerRef=useRef<string|null>(null);
   const labelPhotoRef=useRef<{path:string;width:number;height:number}|null>(null);
   const [packPhoto, setPackPhoto] = useState<Shot | null>(null);
   const packPhotoRef = useRef<Shot | null>(null);
@@ -414,12 +416,12 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
     setLabelState("reading");setError(null);
     if(packPhotoRef.current)URL.revokeObjectURL(packPhotoRef.current.previewUrl);
     const shot={file,previewUrl:URL.createObjectURL(file)};packPhotoRef.current=shot;setPackPhoto(shot);
-    const owner=storedSessionOwner()??undefined;
+    const owner=storedSessionOwner();
     try{
-      if(labelUploadRef.current?.ownerId!==owner)labelUploadRef.current=null;
-      labelUploadRef.current??=new PackPhotoUpload(undefined,undefined,undefined,undefined,owner);
+      if(labelOwnerRef.current!==owner){labelUploadRef.current=null;labelOwnerRef.current=owner;}
+      labelUploadRef.current??=new PackPhotoUpload(undefined,(...args)=>fetchAs(owner,...args));
       const photo=await labelUploadRef.current.prepare(file);labelPhotoRef.current=photo;
-      const response=await fetch("/api/label/read",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({photo_path:photo.path,owner_id:owner})});
+      const response=await fetchAs(owner,"/api/label/read",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({photo_path:photo.path})});
       const result=await response.json();if(!response.ok)throw new CaptureFailureError(failureFromResponse(result));
       if(!mountedRef.current)return;
       if(!result.reading.is_label||!result.reading.per_serving){setLabelState("missing");return;}

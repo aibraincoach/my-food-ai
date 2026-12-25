@@ -1,4 +1,6 @@
 'use client';
+import {fetchAs} from '@/lib/auth/fetch-as';
+import {storedSessionOwner} from '@/lib/auth/stored-session-owner';
 import {useFailureMessages} from '@/i18n/failure-messages';
 import {reencodeOriginal} from '@/lib/media/reencode';
 import {CaptureFailureError,captureFailureText} from '@/lib/posts/capture-failure';
@@ -45,13 +47,14 @@ export default function ProfileAvatarControl({
   };
 
   const upload = async (file: File) => {
+    const person = storedSessionOwner(); // Preparing the photo takes a moment; it stays theirs.
     setBusy(true);
     setError('');
     try {
       const body = new FormData();
       const photo=await reencodeOriginal(file,1024);
       body.set('photo', photo, file.name.replace(/\.[^.]+$/,'')+'.jpg');
-      const response = await fetch('/api/profile/avatar', {method: 'POST', body});
+      const response = await fetchAs(person, '/api/profile/avatar', {method: 'POST', body});
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new DisplayError(apiError(payload,"route_b01b8dcc9403"));
       notify(typeof payload.avatar_media_id === 'string' ? payload.avatar_media_id : null);
@@ -67,7 +70,7 @@ export default function ProfileAvatarControl({
     setBusy(true);
     setError('');
     try {
-      const response = await fetch('/api/profile/avatar', {method: 'DELETE'});
+      const response = await fetchAs(storedSessionOwner(), '/api/profile/avatar', {method: 'DELETE'});
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new DisplayError(apiError(payload,"route_0c82f1c92275"));
       notify(null);
