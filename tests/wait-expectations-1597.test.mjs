@@ -36,7 +36,8 @@ test('tick no longer returns a traffic label', () => {
 
 test('feed cards keep must-stay affordances while waiting copy changed', () => {
   const card = read('../src/components/PostCard.tsx');
-  for (const needle of ['readPendingItems', 'PostActions', 'PostCaption', 'PostMenu', 'MealReactions', 'Carousel', 'PhotoRail']) {
+  assert.match(read('../src/components/MealWaiting.tsx'), /readPendingItems/);
+  for (const needle of ['MealWaiting', 'PostActions', 'PostCaption', 'PostMenu', 'MealReactions', 'Carousel', 'PhotoRail']) {
     assert.match(card, new RegExp(needle));
   }
 });

@@ -53,7 +53,10 @@ function cardComponents(locale){
  const messages=JSON.parse(fs.readFileSync(new URL(`../messages/${locale}.json`,import.meta.url),'utf8'));
  const exports={};
  const source=fs.readFileSync('src/components/PostCard.tsx','utf8')+'\nexport {StatusLine};';
- vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require(id){if(id==='@/lib/cancellation')return cancellationModule;
+ const compile=code=>ts.transpileModule(code,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+ function load(id){if(id==='@/lib/cancellation')return cancellationModule;
+  if(id==='@/components/MealWaiting'){const waiting={};vm.runInNewContext(compile(fs.readFileSync('src/components/MealWaiting.tsx','utf8')),{exports:waiting,require:load});return waiting;}
+  if(id==='@/components/EstimateFeedbackRow')return {default:()=>null};
   if(id==='react/jsx-runtime')return require(id);
   if(id==='react')return {...React,useState:initial=>[typeof initial==='function'?initial():initial,()=>{}],useEffect:()=>{}};
   if(id==='next-intl')return {useLocale:()=>locale,useTranslations:namespace=>createTranslator({locale,messages,namespace})};
@@ -75,9 +78,9 @@ function cardComponents(locale){
   if(id==='@/lib/theme/tokens')return {tokens:{spacing:{tap:44,'table-row':40}}};
   if(id==='@/components/ui/Shimmer')return {Shimmer:()=>null};
   if(id==='@/components/WaitExpectationLines')return {default:()=>null};
-  if(id==='@/components/MealWaiting')return {default:()=>null};
   return {};
- }});
+ }
+ vm.runInNewContext(compile(source),{exports,require:load});
  return exports;
 }
 for(const locale of ['en','ja'])test(locale+' pending feed rows localize only validated descriptors',()=>{
