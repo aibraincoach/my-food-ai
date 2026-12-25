@@ -16,7 +16,7 @@ for(const answers of [true,false])test(`an added photo on a meal kept as it is: 
   if(name==='@/lib/posts/timeline')return{readPostComments:async()=>[],readCorrectionProgress:async()=>[]};
   if(name==='@/lib/worker/removal-analysis-base')return{freshRemovalAnalysisBase:async()=>base,removalBaseItems:()=>[]};
   if(name==='@/lib/worker/replay-food-base')return{replayFoodBase:async()=>{throw new HandEditStop('fixture');}};
-  if(name==='@/lib/pipeline/persist')return{markReady:async()=>assert.fail('a refused save must not finish the meal')};
+  if(name==='@/lib/pipeline/persist')return{photoCopies:async()=>{},markReady:async()=>assert.fail('a refused save must not finish the meal')};
   if(name==='@/lib/pipeline/photo-loader')return{...real('../src/lib/pipeline/photo-loader.ts'),loadPhoto:async()=>({data:new Blob([new Uint8Array([1])]),error:null})};
   if(name==='./recompute')return{default:async()=>{}};
   return real(name);
