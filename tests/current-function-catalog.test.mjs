@@ -41,9 +41,14 @@ test('later0131 snapshot definitions remain authoritative after historical0125 p
  }
 });
 
-test('all18 projected0125 full bodies match approved plans except the two exact0131 overrides',()=>{
+test('all18 projected0125 full bodies match approved plans except the two exact0131 overrides and later migrations',()=>{
+ const literal=effectiveFunctions(root);
  const base=hiddenNameBaseFunctions(root),plans=[...writerPlan(base),repairCopyPlan(base),savedSerializationPlan(base)],overrides=new Map(leftoversCompositionPlan(root).map(plan=>[plan.signature,plan.after]));
  assert.equal(plans.length,18);assert.equal(overrides.size,2);
- for(const plan of plans){const signature=plan.signature.replace(/^public\./,'');const live=current.get(signature);assert.ok(live,signature);assert.equal(live.body,overrides.get(plan.signature)??plan.after,signature+' full projected SQL body must match approved source');}
+ for(const plan of plans){const signature=plan.signature.replace(/^public\./,'');const live=current.get(signature);assert.ok(live,signature);
+  // A migration after 0131 that redefines a writer is the approved source from then on. It must still carry the hidden name.
+  const later=literal.get(signature),replaced=later.file>'0131_leftovers_snapshot.sql';
+  if(replaced)assert.match(later.body,/name_ja/,signature+' must keep the hidden name');
+  assert.equal(live.body,replaced?later.body:overrides.get(plan.signature)??plan.after,signature+' full projected SQL body must match approved source');}
  const food=plans.find(plan=>plan.signature.startsWith('public.create_food_post('));assert.ok(food);assert.ok(food.after.includes("$'"),'real SQL replacement metacharacter regression');
 });

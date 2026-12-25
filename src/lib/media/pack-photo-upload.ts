@@ -8,6 +8,8 @@ import type { SignedUpload } from "./storage";
 // A request that never answers must fail, so the three-attempt rule can end as the failed chip.
 // The photo limit equals the 120 s the new-meal upload already allows (put-with-progress.ts).
 export const JSON_REQUEST_LIMIT_MS = 20_000;
+// Publishing a meal and adding a photo to one may take as long as their routes allow (maxDuration, 300 s).
+export const SAVE_REQUEST_LIMIT_MS = 300_000;
 export const PHOTO_PUT_LIMIT_MS = 120_000;
 
 // A PUT may commit while its response is lost. Reconcile by reading the exact bytes

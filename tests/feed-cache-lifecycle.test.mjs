@@ -100,7 +100,7 @@ test('an authoritative empty server feed retires an obsolete cached snapshot',as
  assert.equal(fallbackFor(tree),null,'a genuinely empty current feed must replace the old cached meals');
 });
 
-async function mountedFeed(initialPosts,{cachedPosts,failPage=false,initialPage,initialUserId,sessionUserId="owner",hookCachedPosts=null}={}){
+async function mountedFeed(initialPosts,{cachedPosts,failPage=false,initialPage,initialUserId,sessionUserId="owner",hookCachedPosts=null,freshPage=null}={}){
  const listeners=new Map(),effects=[],states=[];const storage=new Map();
  const priorStorage=Object.getOwnPropertyDescriptor(globalThis,'localStorage'),priorWindow=Object.getOwnPropertyDescriptor(globalThis,'window');
  const events=new EventTarget();
@@ -118,7 +118,7 @@ async function mountedFeed(initialPosts,{cachedPosts,failPage=false,initialPage,
  const window={addEventListener:(type,fn)=>listeners.set(type,fn),removeEventListener:type=>listeners.delete(type),dispatchEvent(){}};
  const exported={};
  vm.runInNewContext(compile('../src/components/Feed.tsx'),{exports:exported,URLSearchParams,AbortSignal,Date:FakeDate,
-  fetch:async url=>{pageReads.push(url);if(failPage)throw Error('temporary server failure');return{ok:true,status:200,json:async()=>({posts:initialPosts,days:[],nextCursor:null})};},
+  fetch:async url=>{pageReads.push(url);if(failPage)throw Error('temporary server failure');return{ok:true,status:200,json:async()=>freshPage?freshPage():({posts:initialPosts,days:[],nextCursor:null})};},
   document,
   window,
   CustomEvent:class{constructor(type,init){this.type=type;this.detail=init?.detail;}},setInterval:()=>1,clearInterval(){},setTimeout:(fn,ms=0)=>{timers.set(++nextTimer,{fn,at:now+ms});return nextTimer;},clearTimeout:id=>timers.delete(id),
@@ -151,7 +151,7 @@ async function mountedFeed(initialPosts,{cachedPosts,failPage=false,initialPage,
    throw Error('Unexpected feed dependency '+name);
   })});
  const tree=exported.default({initialPage,initialUserId,initialZone:Intl.DateTimeFormat().resolvedOptions().timeZone});const cleanups=effects.map(fn=>fn());await turn();await turn();
- return{tree,render(){hookIndex=0;return exported.default({initialPage,initialUserId,initialZone:Intl.DateTimeFormat().resolvedOptions().timeZone});},discoveryReads:()=>discoveryReads,failDiscovery:value=>{failDiscovery=value;},async channelStatus(status){channelStatus(status);await turn();await turn();},async advance(ms){for(let elapsed=0;elapsed<ms;elapsed+=1000){now+=Math.min(1000,ms-elapsed);for(const[id,timer]of[...timers])if(timer.at<=now){timers.delete(id);timer.fn();}await turn();}},subscriptions,cardReads,async discover(rows){discovered=rows;returnToTab(document);await turn();await turn();},setCard(value){current=value;},emit(type,id,extra={}){assert.ok(listeners.has(type),'real feed listener must be mounted');listeners.get(type)({detail:{id,...extra}});},pageReads,snapshotFor:id=>readFeedCache(id)?.posts,snapshot:()=>readFeedCache(sessionUserId)?.posts,readyState:()=>states.findLast(state=>state?.kind==='ready'),cleanup(){for(const cleanup of cleanups)cleanup?.();clearFeedCache();if(priorStorage)Object.defineProperty(globalThis,'localStorage',priorStorage);else delete globalThis.localStorage;if(priorWindow)Object.defineProperty(globalThis,'window',priorWindow);else delete globalThis.window;}};
+ return{tree,render(){hookIndex=0;return exported.default({initialPage,initialUserId,initialZone:Intl.DateTimeFormat().resolvedOptions().timeZone});},discoveryReads:()=>discoveryReads,failDiscovery:value=>{failDiscovery=value;},async channelStatus(status){channelStatus(status);await turn();await turn();},async advance(ms){for(let elapsed=0;elapsed<ms;elapsed+=1000){now+=Math.min(1000,ms-elapsed);for(const[id,timer]of[...timers])if(timer.at<=now){timers.delete(id);timer.fn();}await turn();}},subscriptions,cardReads,async discover(rows){discovered=rows;returnToTab(document);await turn();await turn();},setCard(value){current=value;},fire(type){listeners.get(type)();},emit(type,id,extra={}){assert.ok(listeners.has(type),'real feed listener must be mounted');listeners.get(type)({detail:{id,...extra}});},pageReads,snapshotFor:id=>readFeedCache(id)?.posts,snapshot:()=>readFeedCache(sessionUserId)?.posts,readyState:()=>states.findLast(state=>state?.kind==='ready'),cleanup(){for(const cleanup of cleanups)cleanup?.();clearFeedCache();if(priorStorage)Object.defineProperty(globalThis,'localStorage',priorStorage);else delete globalThis.localStorage;if(priorWindow)Object.defineProperty(globalThis,'window',priorWindow);else delete globalThis.window;}};
 }
 
 test('deleting a cached meal persists its removal and a failed delete can restore it',async()=>{
@@ -257,4 +257,23 @@ test('an unsubscribed feed makes zero timed discovery or failed-card retries in 
 test('feed reconnect catch-up is once, skips the first subscribe, rate-limits flaps and exposes a failed read (#1096)',async()=>{
  const seed=meal();const app=await mountedFeed([seed],{initialUserId:'owner',initialPage:{posts:[seed],days:[],nextCursor:null}});
  try{const initial=app.discoveryReads();await app.channelStatus('SUBSCRIBED');assert.equal(app.discoveryReads(),initial);await app.channelStatus('CHANNEL_ERROR');assert.match(textOf(app.render()),/could not reconnect/);await app.channelStatus('SUBSCRIBED');assert.equal(app.discoveryReads(),initial+1);await app.channelStatus('SUBSCRIBED');assert.equal(app.discoveryReads(),initial+1);await app.advance(5000);await app.channelStatus('CHANNEL_ERROR');await app.channelStatus('SUBSCRIBED');assert.equal(app.discoveryReads(),initial+1);await app.advance(25000);app.failDiscovery(true);await app.channelStatus('TIMED_OUT');await app.channelStatus('SUBSCRIBED');assert.equal(app.discoveryReads(),initial+2);assert.match(textOf(app.render()),/could not reconnect/);await app.advance(600000);assert.equal(app.discoveryReads(),initial+2,'a failed catch-up never retries on a timer');}finally{app.cleanup();}
+});
+
+test('#1955 a loaded meal deleted elsewhere does not hide the gap below the fresh page',async()=>{
+ const at=n=>({...meal('m'+String(n).padStart(2,'0')),eaten_at:new Date(Date.UTC(2026,10,3,0,n)).toISOString()});
+ const old=[at(20),...Array.from({length:12},(_,i)=>at(12-i))],fresh=Array.from({length:6},(_,i)=>at(19-i));
+ const app=await mountedFeed(old,{initialUserId:'owner',initialPage:{posts:old,days:[],nextCursor:'after-m01'},freshPage:()=>({posts:fresh,days:[],nextCursor:'after-m14'})});
+ try{app.fire('feed-revalidate');for(let i=0;i<10;i++)await turn();const ids=app.readyState().posts.map(post=>post.id);assert.ok(ids.includes('m14'));assert.ok(!ids.includes('m12'),'m13 is on the next page, so m12 and older must wait for it');}finally{app.cleanup();}
+});
+
+test('#1955 seven new meals above twelve loaded ones leave no hidden gap',async()=>{
+ const at=n=>({...meal('m'+String(n).padStart(2,'0')),eaten_at:new Date(Date.UTC(2026,10,3,0,n)).toISOString()});
+ const old=Array.from({length:12},(_,i)=>at(12-i)),fresh=Array.from({length:7},(_,i)=>at(19-i));
+ const app=await mountedFeed(old,{initialUserId:'owner',initialPage:{posts:old,days:[],nextCursor:'after-m01'},freshPage:()=>({posts:fresh.slice(0,6),days:[],nextCursor:'after-m14'})});
+ try{
+  app.fire('feed-revalidate');for(let i=0;i<10;i++)await turn();
+  const ids=app.readyState().posts.map(post=>post.id);
+  assert.ok(ids.includes('m14'),'the fresh page is shown');
+  assert.ok(ids.includes('m13')||!ids.includes('m12'),'m13 is on the next page, so m12 and older must wait for it');
+ }finally{app.cleanup();}
 });
