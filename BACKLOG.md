@@ -1,1 +1,0 @@
-Backlog: https://github.com/aibraincoach/my-food-ai/issues

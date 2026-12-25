@@ -2,7 +2,7 @@
 
 Historical Fleet10 preparation record. Its open/unmerged claims describe its original cutoff. For November4 current production, pending Fleet15 work and review heads, use [the Fleet15 report](run15-report.md), [deployment](deployment.md) and [migration audit](migrations.md). This document issues no new fleet dispatch.
 
-This is the handoff after the owner's ordered merges on November 3, 2026. It prepares the next fleet's documentation; it does not start a fleet or assign an execution scope. The owner is supplying a newer backlog. The owner-supplied historical 22:48 WIB snapshot was preserved in the repository at the time; later snapshot copies were removed from public docs. A concurrent watch-agent update moved BACKLOG.md to a 22:54 WIB version before the backlog was reduced to a GitHub issues link. The owner will supply backlog direction through the PM; neither snapshot starts a fleet.
+This is the handoff after the owner's ordered merges on November 3, 2026. It prepares the next fleet's documentation; it does not start a fleet or assign an execution scope. The owner supplies backlog direction through the PM and GitHub issues; historical snapshot copies that lived in the repository were later removed from public docs. Neither snapshot starts a fleet.
 
 ## Confirmed repository and production baseline
 
@@ -49,6 +49,6 @@ The first three relate to unmerged #462 and remain open. The recording-cap issue
 
 ### Concurrent update preserved
 
-While the fresh-main acceptance ran, watch-agent pushed commit `21e57fd0f326ff293a74b76c0fb732cf6581f453` to this same docs branch. It supplies a 22:54 BACKLOG.md with #468–#471. The coder merged that remote commit without overwriting it and archived the exact owner-supplied 22:48 version separately. The archive hash above still matches the supplied message.
+While the fresh-main acceptance ran, watch-agent pushed commit `21e57fd0f326ff293a74b76c0fb732cf6581f453` to this same docs branch, recording #468–#471 in a since-removed repository backlog copy. The coder merged that remote commit without overwriting it and archived the exact owner-supplied 22:48 version separately. The archive hash above still matches the supplied message.
 
 The four later issues duplicate the four earlier ones: #468/#464 (kcal grouping), #469/#465 (desktop dimensions), #470/#466 (attachment picker), #471/#467 (recording cap). All remain open for PM reconciliation; only #450 had an explicit closure order. No new scope or fleet start is inferred from the concurrent update.

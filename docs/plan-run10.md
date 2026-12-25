@@ -330,7 +330,7 @@ Copy `.env.example` to `.env.local` and fill in the server-only values it names,
 
 ## How this repository was built
 
-Coding agents built it under written contracts, kept here: [planner contract](docs/planner-contract.md), [PM contract](docs/pm-contract.md), [review policy](REVIEW_POLICY.md), [backlog](BACKLOG.md).
+Coding agents built it under written contracts, kept here: [planner contract](docs/planner-contract.md), [PM contract](docs/pm-contract.md), and [review policy](REVIEW_POLICY.md).
 ````
 
 **Step 3 — private-string search (#60).** Run `git grep -n -i -E "supabase\.co|vercel\.app|aibraintrust|@gmail|invoice|billing|card ending|sk-[a-z0-9]{10}" origin/main` and list every hit in the PR body. Remove none; RT decides.
