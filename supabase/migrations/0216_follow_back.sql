@@ -115,11 +115,12 @@ language sql stable security definer set search_path=public,pg_temp as $$
  answered as(select case when f.followee_id=me.id then f.follower_id else f.followee_id end as person,case when f.followee_id=me.id then 'approved' else 'answered' end as kind,f.accepted_at as at
   from public.follows f,me where me.id in(f.followee_id,f.follower_id) and f.status='accepted' and f.accepted_at>f.created_at and f.accepted_at>now()-interval '30 days' order by f.accepted_at desc,1 limit 20)
  select n.kind,p.handle,case when p.avatar_media_id is null then null else '/a/'||p.avatar_media_id::text||'_'||p.avatar_secret||'.webp' end,p.display_name,
-  case when n.kind='asked' then(select c.meals from public.social_counts(p.handle) c)end,case when n.kind='asked' then to_char(p.created_at at time zone 'UTC','YYYY-MM')end,n.at,
+  case when n.kind='asked' then(select count(*) from public.posts meal join public.shown_meals shown on shown.id=meal.id where meal.user_id=n.person and meal.deleted_at is null
+   and(meal.visibility='everyone' or meal.visibility='followers' and o.status='accepted'))end,case when n.kind='asked' then to_char(p.created_at at time zone 'UTC','YYYY-MM')end,n.at,
   case when o.status='accepted' then case when n.kind<>'asked' and o.accepted_at>=n.at then 'back' else 'already' end when n.kind<>'answered' then o.status end,
   case when n.kind<>'answered' then public.follow_back_mode(me.id,n.person)end
  from me cross join(select * from waiting union all select * from answered)n join public.profiles p on p.id=n.person
- left join public.follows o on case when n.kind='answered' then o.follower_id=n.person and o.followee_id=me.id else o.follower_id=me.id and o.followee_id=n.person end
+ left join public.follows o on o.follower_id=case when n.kind='answered' then n.person else me.id end and o.followee_id=case when n.kind='answered' then me.id else n.person end
  order by n.at desc,p.handle
 $$;
 revoke all on function public.follow_news() from public,anon,service_role;
@@ -143,7 +144,7 @@ begin
     p.handle,case when p.avatar_media_id is null then null
       else '/a/'||p.avatar_media_id::text||'_'||p.avatar_secret||'.webp' end,p.display_name,
     -- Only on the viewer's own list: how they stand towards each follower.
-    case when person=public.joined_uid() then(select mine.status from public.follows mine where mine.follower_id=person and mine.followee_id=p.id)end,
+    case when person=public.joined_uid() and f.followee_id=person then(select mine.status from public.follows mine where mine.follower_id=person and mine.followee_id=p.id)end,
     case when person=public.joined_uid() and f.followee_id=person then public.follow_back_mode(person,p.id)end
     from public.follows f join public.profiles p
       on p.id=case when f.followee_id=person then f.follower_id else f.followee_id end

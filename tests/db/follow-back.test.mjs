@@ -53,6 +53,12 @@ test('the card holds the name, the meals I may see, the month joined and what th
   +as(p.b,check(`(select (kind,handle,display_name,meals,joined,other_way,follow_back)=('asked','${p.A}','Mika T',0::bigint,'2026-11',null,'at_once') is not false and meals=0 and other_way is null from public.follow_news())`,'Card'))+news(p.a,''));
  run(p.sql+asks(p,p.b,p.A)+asks(p)+news(p.b,`asked ${p.A} pending at_once`));
 });
+test('the card counts the same meals as the profile, whether or not I follow them already',()=>{
+ for(const known of [false,true]){
+  const p=people(),meals=['everyone','followers','only_me'].map(level=>`insert into public.posts(user_id,caption,status,visibility,eaten_at)values('${p.a}','x','ready','${level}',now());`).join('');
+  run(p.sql+meals+(known?asks(p,p.b,p.A)+as(p.a,check(`public.act_social_follow('${p.B}','approve')`,'Approve')):'')+asks(p)+as(p.b,check(`(select meals from public.follow_news() where kind='asked')=${known?3:1} and (select meals from public.follow_news() where kind='asked')=(select meals from public.social_person('${p.A}'))`,'Meals')));
+ }
+});
 test('after an approval each side reads what happened, and the asker nothing about a choice not to follow back',()=>{
  const p=people();
  run(p.sql+asks(p)+older(p)+as(p.b,says(approve(p,'at_once'),'approved_and_following'))+news(p.a,`answered ${p.B} back -`)+news(p.b,`approved ${p.A} back at_once`));
@@ -88,5 +94,5 @@ test('withdraw against approve, and two people approving each other, 20 rounds: 
 test('undoing 0216 brings the earlier functions back and keeps the follows',()=>{
  const strip=sql=>sql.replace(/^begin;\s*/m,'').replace(/\s*commit;\s*$/m,'');
  const down=strip(readFileSync(new URL('../../supabase/rollbacks/0216_follow_back.down.sql',import.meta.url),'utf8')),up=strip(readFileSync(new URL('../../supabase/migrations/0216_follow_back.sql',import.meta.url),'utf8'));
- const p=people();run(p.sql+asks(p)+as(p.b,says(approve(p,'at_once'),'approved_and_following'))+down+state(p.b,p.a,'accepted')+check("to_regprocedure('public.approve_follow(text,text)') is null and to_regprocedure('public.follow_news()') is null",'Still there')+as(p.b,check(`(select count(*) from public.social_connections())=2`,'Old read'))+up+as(p.b,says(approve(p),'approved_and_following')));
+ const p=people();run(p.sql+asks(p)+as(p.b,says(approve(p,'at_once'),'approved_and_following'))+down+state(p.b,p.a,'accepted')+check("to_regprocedure('public.approve_follow(text,text)') is null and to_regprocedure('public.follow_news()') is null",'Still there')+as(p.b,check(`(select count(*) from public.social_connections())=2 and (select count(*) from public.social_lists('${p.B}'))=2`,'Old read'))+up+as(p.b,says(approve(p),'approved_and_following')));
 });
