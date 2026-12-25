@@ -8,7 +8,7 @@ import {Icon} from '@/components/ui/Icon';
 import {type MealVisibility} from '@/lib/social/visibility';
 import AudienceSheet,{AudienceIcon} from './AudienceSheet';
 
-export type SocialConnection={handle:string;avatar_url:string|null;direction:'incoming'|'outgoing';status:'pending'|'accepted'};
+export type SocialConnection={handle:string;avatar_url:string|null;direction:'incoming'|'outgoing';status:'pending'|'accepted';approved_at?:string|null;follow_back?:'at_once'|'request'|null};
 const subscribeReady=()=>()=>{};
 type GroupSettings={suggestions:boolean;notify:boolean};
 

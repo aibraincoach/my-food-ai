@@ -18,6 +18,7 @@ function fixture({initialQuery='',locale='en',autoMount=true,connections=[],fetc
   if(name==='next-intl')return{useTranslations:namespace=>(key,values={})=>{let text=key.split('.').reduce((v,k)=>v?.[k],messages[namespace])??key;for(const[k,v]of Object.entries(values))text=text.replace('{'+k+'}',String(v));return text;}};
   if(name==='next/navigation')return{useRouter:()=>({})};
   if(name==='@/lib/social/display-name')return names;
+  if(name==='@/lib/auth/fetch-as')return{fetchAs:(_person,url,init)=>{calls.push({url,init});return fetchImpl(url,init);}};if(name==='@/lib/auth/use-drawn-for')return{useDrawnFor:()=>({current:'viewer'})};
   if(name==='@/lib/social/follow-name')return{followNameKey};
   if(name==='@/lib/social/visibility')return{socialSearchQuery};
   if(['next/link','@/components/Avatar','./SearchTabs','./ExampleMark'].includes(name))return{default:name};
