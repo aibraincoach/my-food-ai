@@ -47,7 +47,7 @@ test('shared card fields are exact, and item/nutrition/media/thread base reads a
   sql+=check(`(select count(*)from public.item_nutrition where post_item_id in(${items.map(id=>`'${id}'`).join(',')}))=0`,'Nutrition base exposed');
   sql+='reset role;';
  }
- const keys=['id','handle','avatar_url','eaten_at','caption','visibility','photos','items'].sort();
+ const keys=['id','handle','avatar_url','eaten_at','caption','visibility','photos','items','numbers','pending_photos'].sort();
  sql+=actor(f.follower)+check(`(select array_agg(key order by key)from public.read_social_cards('${f.posts.followers}')card,cross join lateral jsonb_object_keys(card)key)=array[${keys.map(key=>`'${key}'`).join(',')}]::text[]`,'Card fields widened');
  sql=sql.replace('card,cross join lateral','card cross join lateral');
  sql+=check(`(select (card->'items'->0->>'id')='${items[1]}' and (card->'items'->0->>'calories')::numeric=10 from public.read_social_cards('${f.posts.followers}')card)`,'Card item or nutrition missing');
@@ -118,10 +118,10 @@ test('changing the default preserves in-flight progress and analysis markers',()
  const f=fixture();let sql=f.sql+`update public.posts set status='processing',pending_items='[{"name":"Private progress"}]'::jsonb,analysis_initialized_at='2026-11-22T08:00Z' where id='${f.posts.followers}';`+actor(f.owner)+`select public.apply_my_meal_visibility('everyone');`;
  sql+=check(`(select status='processing' and pending_items='[{"name":"Private progress"}]'::jsonb and analysis_initialized_at='2026-11-22T08:00Z' from public.posts where id='${f.posts.followers}')`,'Visibility update changed analysis state');run(sql);
 });
-test('projection excludes unfinished meals and superseded items, and invalid secrets fail visibly',()=>{
+test('projection keeps unfinished meals, drops superseded items, and invalid secrets fail visibly',()=>{
  const f=fixture(),old=randomUUID(),current=randomUUID(),photo=randomUUID();let sql=f.sql+`update public.posts set status='processing' where id='${f.posts.everyone}';insert into public.post_items(id,post_id,name,source,superseded_at)values('${old}','${f.posts.followers}','Old','model',now()),('${current}','${f.posts.followers}','Current','model',null);`;
- sql+=actor(f.follower)+check(`not exists(select 1 from public.read_social_cards('${f.posts.everyone}'))`,'Processing meal exposed')+check(`(select jsonb_array_length(card->'items')=1 and card->'items'->0->>'id'='${current}' from public.read_social_cards('${f.posts.followers}')card)`,'Superseded item exposed');
- sql+=`reset role;update public.posts set status='needs_input' where id='${f.posts.everyone}';`+actor(f.follower)+check(`not exists(select 1 from public.read_social_cards('${f.posts.everyone}'))`,'Unfinished meal exposed');
+ sql+=actor(f.follower)+check(`exists(select 1 from public.read_social_cards('${f.posts.everyone}'))`,'Processing meal missing')+check(`(select jsonb_array_length(card->'items')=1 and card->'items'->0->>'id'='${current}' from public.read_social_cards('${f.posts.followers}')card)`,'Superseded item exposed');
+ sql+=`reset role;update public.posts set status='needs_input' where id='${f.posts.everyone}';`+actor(f.follower)+check(`exists(select 1 from public.read_social_cards('${f.posts.everyone}'))`,'Meal with a question missing');
  sql+=`reset role;insert into public.post_media(id,post_id,storage_path,kind,photo_secret)values('${photo}','${f.posts.followers}','${f.owner}/${f.posts.followers}/0.jpg','photo','bad');update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64),decided_at=now() where media_id in(select id from public.post_media where storage_path='${f.owner}/${f.posts.followers}/0.jpg');`+actor(f.follower)+`do $$begin begin perform * from public.read_social_cards('${f.posts.followers}');raise exception 'Malformed photo capability accepted';exception when invalid_parameter_value then if sqlerrm<>'Shared photo address unavailable' then raise;end if;end;end$$;`;run(sql);
 });
 test('social cursor pages use the eaten/id tuple without duplicates and reject invalid page inputs',()=>{
@@ -172,14 +172,14 @@ test('earlier-meal audience leaves the new-meal default unchanged',()=>{
  const f=fixture();let sql=f.sql+actor(f.owner)+`update public.profiles set default_visibility='followers' where id='${f.owner}';select public.apply_my_meal_visibility('everyone');`;
  sql+=check(`(select default_visibility='followers' from public.profiles where id='${f.owner}')`,'Earlier-meal apply changed the new-meal default');run(sql);
 });
-test('the Meals number counts only finished meals the viewer may open',()=>{
- const f=fixture(),processing=randomUUID(),deleted=randomUUID();let sql=f.sql+`insert into public.posts(id,user_id,status,deleted_at)values('${processing}','${f.owner}','processing',null),('${deleted}','${f.owner}','ready',now());`;
- for(const [viewer,meals] of[[f.owner,3],[f.follower,2],[f.pending,1],[f.stranger,1]])sql+=actor(viewer)+check(`(select meals=${meals} from public.social_counts('social_${f.tag}_0'))`,'Meal count differs or includes unready/deleted')+'reset role;';
+test('the Meals number counts the meals the viewer may open',()=>{
+ const f=fixture(),processing=randomUUID(),deleted=randomUUID();let sql=f.sql+`insert into public.posts(id,user_id,visibility,status,deleted_at)values('${processing}','${f.owner}','everyone','processing',null),('${deleted}','${f.owner}','everyone','ready',now());`;
+ for(const [viewer,meals] of[[f.owner,4],[f.follower,3],[f.pending,2],[f.stranger,2]])sql+=actor(viewer)+check(`(select meals=${meals} from public.social_counts('social_${f.tag}_0'))`,'Meal count differs or includes private/deleted')+'reset role;';
  // The count states can_view_post's rule itself, for speed. Both must agree, also while a photo is held.
- const viewers=[[f.follower,2,1],[f.pending,1,0],[f.stranger,1,0]],held=`update public.post_photo_screens set verdict='unknown',released=false,source_sha256=repeat('a',64),decided_at=null where post_id='${f.posts.everyone}';`;
+ const viewers=[[f.follower,3,3],[f.pending,2,2],[f.stranger,2,2]],held=`update public.post_photo_screens set verdict='unknown',released=false,source_sha256=repeat('a',64),decided_at=null where post_id='${f.posts.everyone}';`;
  sql+=`insert into public.post_media(post_id,storage_path,kind,position)select '${f.posts.everyone}','${f.owner}/${f.posts.everyone}/9.jpg','photo',9 where not exists(select 1 from public.post_media where post_id='${f.posts.everyone}');`+held;
- for(const [viewer,,meals] of viewers)sql+=actor(viewer)+check(`(select meals=${meals} from public.social_counts('social_${f.tag}_0'))`,'Held meal counted')
-  +check(`(select meals from public.social_counts('social_${f.tag}_0'))=(${Object.values(f.posts).map(id=>`public.can_view_post('${id}')::int`).join('+')})`,'Count and can_view_post disagree')+'reset role;';
+ for(const [viewer,,meals] of viewers)sql+=actor(viewer)+check(`(select meals=${meals} from public.social_counts('social_${f.tag}_0'))`,'Meal with a held photo not counted')
+  +check(`(select meals from public.social_counts('social_${f.tag}_0'))=(${[...Object.values(f.posts),processing].map(id=>`public.can_view_post('${id}')::int`).join('+')})`,'Count and can_view_post disagree')+'reset role;';
  run(sql);
 });
 test('shared-name provenance includes only source_ref and resolution name/displayName',()=>{
@@ -225,7 +225,7 @@ test('direct social RPC redacts private nutrition references for followers',()=>
  sql+=check(`(select card->'items'->0->'source_ref'='null'::jsonb from public.read_social_cards('${f.posts.followers}')card)`,'Private nutrition ref escaped direct RPC');run(sql);
 });
 
-test('profile pages expose ready public meals and preserve accepted-follower visibility across pages',()=>{
+test('profile pages expose public meals and preserve accepted-follower visibility across pages',()=>{
  const f=fixture(),handle='social_'+f.tag+'_0',older=randomUUID(),held=randomUUID(),deleted=randomUUID(),processing=randomUUID();
  const page=(limit=21,before='null',id='null')=>`public.read_profile_cards('${handle}',${before},${id},${limit})`;
  const ids=source=>`(select array_agg(card->>'id' order by card->>'id') from ${source} card)`;
@@ -242,14 +242,14 @@ test('profile pages expose ready public meals and preserve accepted-follower vis
  update public.post_photo_screens set verdict='none',source_sha256=repeat('a',64),decided_at=now() where post_id='${f.posts.everyone}';
  update public.posts set deleted_at=now() where id='${held}';`;
  for(const admission of [actor(f.stranger),actor(f.pending),"set local role anon;select set_config('request.jwt.claims','{}',true);"]){
-  sql+=admission+check(`${ids(page())}=${expected(f.posts.everyone,older)}`,'Outside profile contents differ');
-  sql+=check(`${ids(page(1))}=${expected(f.posts.everyone)}`,'Newest visible page differs');
+  sql+=admission+check(`${ids(page())}=${expected(f.posts.everyone,older,processing)}`,'Outside profile contents differ');
+  sql+=check(`${ids(page(1))}=${expected(processing)}`,'Newest visible page differs');
   sql+=check(`${ids(page(1,"'2026-01-02T00:00:00Z'","'"+f.posts.everyone+"'"))}=${expected(older)}`,'Cursor page did not preserve public scope');
-  sql+=check(`(select card->'photos'->0->>'url' from ${page(1)} card) like '/p/%.webp'`,'Public photo address missing')+'reset role;';
+  sql+=check(`(select card->'photos'->0->>'url' from ${page()} card where card->>'id'='${f.posts.everyone}') like '/p/%.webp'`,'Public photo address missing')+'reset role;';
  }
- sql+=actor(f.follower)+check(`${ids(page())}=${expected(f.posts.everyone,f.posts.followers,older)}`,'Accepted profile did not preserve follower-only access')+'reset role;';
+ sql+=actor(f.follower)+check(`${ids(page())}=${expected(f.posts.everyone,f.posts.followers,older,processing)}`,'Accepted profile did not preserve follower-only access')+'reset role;';
  sql+="set local role anon;select set_config('request.jwt.claims','{}',true);";
- sql+=check(`(select follow_state is null and meals=2 from public.read_public_profile_person('${handle}'))`,'Signed-out header exposed private state or counts');
+ sql+=check(`(select follow_state is null and meals=3 from public.read_public_profile_person('${handle}'))`,'Signed-out header exposed private state or counts');
  sql+=check("not exists(select 1 from public.read_public_profile_person('missing_fixture'))",'Unknown handle resolved');
  run(sql);
 });
