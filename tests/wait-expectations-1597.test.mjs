@@ -1,8 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { accessSync, readFileSync } from 'node:fs';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+
+test('estimate feedback is its own row outside PostActions', () => {
+  const actions = read('../src/components/PostActions.tsx');
+  const card = read('../src/components/PostCard.tsx');
+  assert.doesNotMatch(actions, /ThumbsFeedback/);
+  assert.match(card, /EstimateFeedbackRow/);
+});
 
 test('traffic card event and queue-traffic listener are gone from feed cards', () => {
   const card = read('../src/components/PostCard.tsx');
@@ -13,16 +20,18 @@ test('traffic card event and queue-traffic listener are gone from feed cards', (
   assert.doesNotMatch(card, /traffic=\{/);
 });
 
-test('PostWaitingStatus is a thin wrapper over wait-state, without traffic props', () => {
-  const waiting = read('../src/components/PostWaitingStatus.tsx');
-  assert.doesNotMatch(waiting, /traffic/);
-  assert.match(waiting, /postWaitingView/);
+test('legacy traffic waiting components are removed', () => {
+  for (const path of ['../src/components/PostWaitingStatus.tsx', '../src/lib/posts/post-waiting.ts']) {
+    assert.throws(() => accessSync(new URL(path, import.meta.url)), /ENOENT/);
+  }
 });
 
-test('post-waiting exports only database down/busy lines for #1920', () => {
-  const src = read('../src/lib/posts/post-waiting.ts');
-  assert.doesNotMatch(src, /traffic/);
-  assert.match(src, /legacyPostWaitingView/);
+test('tick no longer returns a traffic label', () => {
+  const route = read('../src/app/api/jobs/tick/route.ts');
+  assert.doesNotMatch(route, /traffic/);
+  const tick = read('../src/lib/queue/tick.ts');
+  assert.doesNotMatch(tick, /getTraffic/);
+  assert.match(tick, /countDueQueued/);
 });
 
 test('feed cards keep must-stay affordances while waiting copy changed', () => {

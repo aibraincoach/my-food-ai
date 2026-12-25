@@ -9,7 +9,7 @@ test('a lone abandoned running job can acquire a recovery worker', async () => {
     from(table){assert.equal(table,'jobs');return {select(){return this;},lte(column){assert.equal(column,'run_after');return this;},eq(column,value){assert.equal(column,'status');return Promise.resolve({count:value==='running'?1:0});}};},
     async rpc(name){calls.push(name);assert.equal(name,'try_acquire_worker_lease');return {data:true,error:null};},
   };
-  assert.deepEqual(await queueTick(admin,'recovery'),{queued:0,running:1,traffic:'low',started:true});
+  assert.deepEqual(await queueTick(admin,'recovery'),{queued:0,running:1,started:true});
   assert.deepEqual(calls,['try_acquire_worker_lease']);
 });
 
@@ -39,7 +39,7 @@ test('a queued job that is not due yet does not wake the worker', async () => {
     from(table){assert.equal(table,'jobs');let before=Infinity;return {select(){return this;},lte(column,value){assert.equal(column,'run_after');before=Date.parse(value);return this;},eq(column,value){assert.equal(column,'status');return Promise.resolve({count:value==='queued'&&due<=before?1:0});}};},
     async rpc(name){calls.push(name);return {data:true,error:null};},
   };
-  assert.deepEqual(await queueTick(admin,'idle'),{queued:0,running:0,traffic:'low',started:false});
+  assert.deepEqual(await queueTick(admin,'idle'),{queued:0,running:0,started:false});
   assert.deepEqual(calls,[],'no lease is taken');
 });
 
