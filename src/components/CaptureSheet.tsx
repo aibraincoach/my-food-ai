@@ -1,5 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- Private owner images bypass paid optimization. */
 "use client";
+import {fetchAs} from '@/lib/auth/fetch-as';
+import {storedSessionOwner} from '@/lib/auth/stored-session-owner';
 import BarcodePrompt from './BarcodePrompt';
 import {MODAL_LAYER,openModalFocus,backdropDismiss,type FocusReturn} from '@/lib/ui/modal';
 import AudienceSheet from '@/components/social/AudienceSheet';
@@ -78,6 +80,13 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const [deviceId,setDeviceId]=useState('');
   const [dragging,setDragging]=useState(false);
   const [resumed]=useState(()=>forPost?null:uploadManager.newest());
+  // Everything typed or picked in this sheet is by the person who opened it, whoever signs in from another window later.
+  const [openedBy]=useState(()=>storedSessionOwner());
+  const stillTheirs=useCallback(()=>{
+    const now=storedSessionOwner();
+    if(!openedBy||!now||now===openedBy)return true;
+    uploadManager.noticeSignIn();onClose();return false; // The page lets go of the rest too, so their next sheet isn't closed.
+  },[openedBy,onClose]);
   const operationRef=useRef<string|null>(resumed?.operationId??null);
   const [operationId,setOperationId]=useState(resumed?.operationId??null);
   const uploads=useUploads();
@@ -117,6 +126,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const [otherServings,setOtherServings]=useState(false);
   const [correcting,setCorrecting]=useState(false);
   const labelUploadRef=useRef<PackPhotoUpload|null>(null);
+  const labelOwnerRef=useRef<string|null>(null);
   const labelPhotoRef=useRef<{path:string;width:number;height:number}|null>(null);
   const [packPhoto, setPackPhoto] = useState<Shot | null>(null);
   const packPhotoRef = useRef<Shot | null>(null);
@@ -174,14 +184,14 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
     return()=>{active=false;clearTimeout(timeout);controller.abort();};
   },[forPost,tsocial]);
   const closeDraft=useCallback(()=>{
-    if(postingRef.current)return;
+    if(postingRef.current||!stillTheirs())return;
     if(forPost){onClose();return;}
     if(shotsRef.current.length||caption.trim()){
       const fields={caption,eatenAt:when===null?null:fromLocalInput(when),location:locationEnabled?location:null,options:{not_eaten_positions:notEaten,save_as_meal:saveAsMeal,audience:effectiveAudience,show_on_map:showOnMapActive,venue:effectiveVenue}};
       operationRef.current=uploadManager.stage(shotsRef.current.map(shot=>shot.file),fields,operationRef.current??undefined);setOperationId(operationRef.current);
     }
     onClose();
-  },[caption,when,notEaten,location,locationEnabled,saveAsMeal,effectiveAudience,showOnMapActive,venue,onClose,forPost]);
+  },[caption,when,notEaten,location,locationEnabled,saveAsMeal,effectiveAudience,showOnMapActive,venue,onClose,forPost,stillTheirs]);
   // Another person is signed in now: whatever is open here isn't theirs to see or post.
   useEffect(()=>{
     const released=()=>onClose();
@@ -413,10 +423,12 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
     setLabelState("reading");setError(null);
     if(packPhotoRef.current)URL.revokeObjectURL(packPhotoRef.current.previewUrl);
     const shot={file,previewUrl:URL.createObjectURL(file)};packPhotoRef.current=shot;setPackPhoto(shot);
+    const owner=storedSessionOwner();
     try{
-      labelUploadRef.current??=new PackPhotoUpload();
+      if(labelOwnerRef.current!==owner){labelUploadRef.current=null;labelOwnerRef.current=owner;}
+      labelUploadRef.current??=new PackPhotoUpload(undefined,(...args)=>fetchAs(owner,...args));
       const photo=await labelUploadRef.current.prepare(file);labelPhotoRef.current=photo;
-      const response=await fetch("/api/label/read",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({photo_path:photo.path})});
+      const response=await fetchAs(owner,"/api/label/read",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({photo_path:photo.path})});
       const result=await response.json();if(!response.ok)throw new CaptureFailureError(failureFromResponse(result));
       if(!mountedRef.current)return;
       if(!result.reading.is_label||!result.reading.per_serving){setLabelState("missing");return;}
@@ -431,7 +443,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
     window.setTimeout(()=>document.getElementById("capture-caption")?.focus(),0);
   };
   const postLabel=async()=>{
-    if(postingRef.current||!labelReading||!labelPhotoRef.current)return;
+    if(postingRef.current||!labelReading||!labelPhotoRef.current||!stillTheirs())return;
     postingRef.current=true;setPosting(true);setError(null);
     try{
       const eatenAt=when===null?new Date().toISOString():fromLocalInput(when);
@@ -441,7 +453,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
     }catch(e){setError(e instanceof CaptureFailureError ? captureFailureText(e.failure,tf)! : e instanceof DisplayError ? e.message:tf('error_0795a0b4a0a6'));}finally{postingRef.current=false;setPosting(false);}
   };
   const attachFile=async(file:File)=>{
-    if(!forPost)return false;
+    if(!forPost||!stillTheirs())return false;
     postingRef.current=true;setPosting(true);setError(null);
     try{
       // The file is kept on this device; upload and attachment continue in the background.
@@ -475,6 +487,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
           pendingFilesRef.current.shift();setPendingCount(pendingFilesRef.current.length);
           await readLabelFile(file);return;
         }
+        if(!stillTheirs())return;
         // Photo keeps the selected file; only the Barcode screen runs its decoder.
         shotsRef.current = [...shotsRef.current, { file, previewUrl: URL.createObjectURL(file) }];
         pendingFilesRef.current.shift(); setPendingCount(pendingFilesRef.current.length);
@@ -561,7 +574,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   };
 
   const removeShot = (index: number) => {
-    if (postingRef.current) return;
+    if (postingRef.current || !stillTheirs()) return;
     const shot = shotsRef.current[index];
     if (!shot) return;
     setTooMany(null);
@@ -584,7 +597,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   };
 
   const post = async () => {
-    if (voice.activeRef.current || postingRef.current || cameraBusy || pendingFilesRef.current.length > 0 || isPostBlockingUploadFailure(upload) || (!caption.trim() && shotsRef.current.length === 0)) return;
+    if (voice.activeRef.current || postingRef.current || cameraBusy || pendingFilesRef.current.length > 0 || isPostBlockingUploadFailure(upload) || (!caption.trim() && shotsRef.current.length === 0) || !stillTheirs()) return;
     postingRef.current = true;
     setPosting(true);
     setError(null);
@@ -603,7 +616,7 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   };
 
   const postBarcode = async () => {
-    if (postingRef.current || !product || !packPhotoRef.current) return;
+    if (postingRef.current || !product || !packPhotoRef.current || !stillTheirs()) return;
     postingRef.current = true; setPosting(true); setError(null);
     try {
       const eatenAt=when===null?new Date().toISOString():fromLocalInput(when);

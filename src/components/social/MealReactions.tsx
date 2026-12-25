@@ -1,4 +1,6 @@
 'use client';
+import {fetchAs} from '@/lib/auth/fetch-as';
+import {storedSessionOwner} from '@/lib/auth/stored-session-owner';
 import UndoToast from '@/components/UndoToast';
 import {ActionButton} from '@/components/ui/ActionButton';
 
@@ -58,7 +60,7 @@ export default function MealReactions({postId, likes = 0, comments = 0, liked = 
     });
     setCurrent(reaction(nextLiked));
     try {
-      const response = await fetch('/api/social/'+postId+'/like', {
+      const response = await fetchAs(storedSessionOwner(), '/api/social/'+postId+'/like', {
         method: nextLiked ? 'PUT' : 'DELETE',
         signal: abortSignals.timeout(8000),
       });

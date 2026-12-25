@@ -157,3 +157,49 @@ test('the sign-in as the library stores it names its owner at once, offline and 
  assert.equal(storedSessionOwner('sb-ref-auth-tokenx; sb-ref-auth-token='+encodeURIComponent(JSON.stringify({access_token:token})),at),'a');
  for(const cookies of ['','promo=50%','sb-other-auth-token=base64-x','sb-ref-auth-token=broken%'])assert.equal(storedSessionOwner(cookies,at),null);
 });
+
+test("every photo request names its owner; when the server refuses B's sign-in, A's draft stays and A can send it",async()=>{
+ unownedPhotoNotice.clear();const rows=new Map(),seen=[];let person='a',arrives='b';
+ const image={original:new Blob(['o']),feed:new Blob(['f']),phash:'1',width:1,height:1};
+ // The page still reads A at the instant it sends; the request arrives with B's cookie.
+ const request=async(url,options)=>{if(url!=='/api/posts')return new Response(null,{status:200});const body=JSON.parse(options.body);const from=new Headers(options.headers).get('x-signed-in-as');seen.push([options.method,from,arrives]);
+  if(from!==arrives){person=arrives;return Response.json({message_code:'route_ac6a88b19530'},{status:401});}
+  return Response.json(options.method==='POST'?{postId:body.operation_id,uploads:[{position:0,originalSignedUrl:'/o',originalPath:'a/o',feedSignedUrl:'/f',feedPath:'a/f'}]}:{ok:true});};
+ const store={all:async()=>[...rows.values()].map(row=>structuredClone(row)),allIntents:async()=>[],put:async row=>{rows.set(row.operationId,structuredClone(row));},putIntent:async()=>{},removeIntent:async()=>{},remove:async id=>{rows.delete(id);},clear:async()=>{}};
+ const m=new UploadManager(store,()=>new PostUploadDraft(async()=>image,request),async()=>{},async()=>{throw Error('no network');},()=>person,undefined,undefined,acknowledgedAudienceNotice);
+ void m.initialize('a');const id=m.stage([photo()],{...fields,caption:'mine'});await settle();
+ assert.deepEqual(seen,[['POST','a','b']]);assert.deepEqual(m.list(),[]);assert.deepEqual([rows.get(id).ownerId,rows.get(id).caption,rows.get(id).posted],['a','mine',false]);
+ person=arrives='a';await m.initialize('a');await settle();assert.equal(m.fields(id).caption,'mine');assert.equal(await m.post(id),true);await settle();
+ assert.ok(seen.some(([method,owner])=>method==='PUT'&&owner==='a'));assert.ok(seen.every(([,owner])=>owner==='a'));assert.equal(rows.size,0);
+});
+
+for(const [name,start,url] of [['a food',m=>m.postFood({fdc_id:1,eaten_at:'2026-01-01T00:00:00Z'},'Food of A'),'/api/posts/food'],['a drink',m=>m.postDrink({kind:'water',eaten_at:'2026-01-01T00:00:00Z'},'Drink of A'),'/api/intake/post']])test(`${name} refused because B signed in is let go at once, and A's stored one carries on when A is back`,async()=>{
+ const rows=new Map(),seen=[],shown=[];let person='a',arrives='b';
+ const request=async(input,options)=>{const from=new Headers(options.headers).get('x-signed-in-as');seen.push([input,from]);if(from!==arrives){person=arrives;return Response.json({message_code:'route_ac6a88b19530'},{status:401});}return Response.json({post_id:'p1',postId:'p1'});};
+ const store={all:async()=>[...rows.values()].map(row=>structuredClone(row)),allIntents:async()=>[],put:async row=>{rows.set(row.operationId,structuredClone(row));},putIntent:async()=>{},removeIntent:async()=>{},remove:async id=>{rows.delete(id);},clear:async()=>{}};
+ const m=new UploadManager(store,()=>new PostUploadDraft(),async()=>{},request,()=>person,undefined,undefined,acknowledgedAudienceNotice);
+ await m.initialize('a');m.subscribe(()=>{if(person==='b')shown.push(...m.list());});const id=await start(m);await settle();
+ assert.deepEqual(seen,[[url,'a']]);assert.deepEqual(shown,[],'B never sees it');assert.deepEqual([rows.get(id).ownerId,rows.get(id).state],['a','uploading'],'not stored as failed');
+ person=arrives='a';await m.initialize('a');await settle();assert.equal(seen.length,2,'it is sent again by itself');assert.ok(seen.every(([,from])=>from==='a'));
+});
+
+for(const [name,post] of [['a barcode or label photo',m=>m.postFood({label:{},eaten_at:'2026-01-01T00:00:00Z'},'x',[photo()])],['a typed meal',m=>m.postCaption('from A','2026-01-01T00:00:00Z')]])test(`${name} A left open isn't posted as B`,async()=>{
+ const f=fixture({signedIn:'a'});void f.m.initialize('a');await settle();f.now.signedIn='b';
+ await assert.rejects(post(f.m));await settle();assert.deepEqual(f.sent,[]);assert.equal(f.rows.size,0);
+ await post(f.m);await settle();assert.ok(f.sent.length,'the next one is B\'s own');
+});
+
+for(const [name,start] of [['a food',m=>m.postFood({fdc_id:1,eaten_at:'2026-01-01T00:00:00Z'},'Food of A')],['a drink',m=>m.postDrink({kind:'water',eaten_at:'2026-01-01T00:00:00Z'},'Drink of A')]])test(`B signs in while A cancels ${name}: A's cancel isn't marked failed or shown to B, and goes out for A later`,async()=>{
+ unownedPhotoNotice.clear();const rows=new Map(),seen=[],shown=[];let person='a',arrives='a',fail=true;
+ const request=async(input,options)=>{const from=new Headers(options.headers).get('x-signed-in-as');seen.push([options.method,from]);
+  if(from!==arrives)return Response.json({message_code:'route_ac6a88b19530'},{status:401});
+  if(options.method==='DELETE'&&fail){fail=false;person=arrives='b';return Response.json({message_code:'route_ac6a88b19530'},{status:401});}
+  return options.method==='DELETE'?Response.json({ok:true}):Response.json({message_code:'x'},{status:503});};
+ const store={all:async()=>[...rows.values()].map(row=>structuredClone(row)),allIntents:async()=>[],put:async row=>{rows.set(row.operationId,structuredClone(row));},putIntent:async()=>{},removeIntent:async()=>{},remove:async id=>{rows.delete(id);},clear:async()=>{}};
+ const m=new UploadManager(store,()=>new PostUploadDraft(),async()=>{},request,()=>person,undefined,undefined,acknowledgedAudienceNotice);
+ await m.initialize('a');m.subscribe(()=>{if(person==='b')shown.push(...m.list());});const id=await start(m);await settle();
+ await (name==='a food'?m.discardFood(id):m.discardDrink(id));await settle();
+ assert.ok(seen.some(([method])=>method==='DELETE'));assert.deepEqual(shown,[],'B never sees it');
+ assert.equal(rows.get(id).ownerId,'a');assert.notEqual(rows.get(id).state,'failed');assert.equal(rows.get(id).cancelRequested,true);
+ person=arrives='a';await m.initialize('a');await settle();assert.equal(seen.at(-1)[0],'DELETE');assert.equal(rows.size,0);
+});

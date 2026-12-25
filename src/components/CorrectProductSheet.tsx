@@ -1,4 +1,6 @@
 "use client";
+import {fetchAs} from '@/lib/auth/fetch-as';
+import {storedSessionOwner} from '@/lib/auth/stored-session-owner';
 import {DisplayError} from '@/i18n/display-error';
 import {useApiFailureText} from '@/i18n/api-error-text';
 import {useTranslations} from 'next-intl';
@@ -15,10 +17,10 @@ export default function CorrectProductSheet({product,onClose,onSaved}:{product:R
  const t=useTranslations('postMenu');
  const [name,setName]=useState(product.name);const [pack,setPack]=useState(product.packageWeight?.match(/^[\d.]+/)?.[0]??"");
  const [serving,setServing]=useState(String(product.servingSize??""));const [unit,setUnit]=useState<"g"|"ml">(product.basisUnit);
- const [nutrition,setNutrition]=useState(product.per100g);const [busy,setBusy]=useState(false);const [error,setError]=useState("");
+ const [nutrition,setNutrition]=useState(product.per100g);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [person]=useState(()=>storedSessionOwner());
  async function save(){if(busy)return;setBusy(true);setError("");try{
   const correction={name,pack_amount:pack?Number(pack):null,pack_unit:unit,serving_amount:serving?Number(serving):null,serving_unit:unit,per_100:nutrition};
-  const response=await fetch(`/api/barcode/${encodeURIComponent(product.gtin)}/correction`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(correction)});const result=await response.json();if(!response.ok)throw new DisplayError(apiError(result,"route_f050ad5fac73"));onSaved();
+  const response=await fetchAs(person,`/api/barcode/${encodeURIComponent(product.gtin)}/correction`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(correction)});const result=await response.json();if(!response.ok)throw new DisplayError(apiError(result,"route_f050ad5fac73"));onSaved();
  }catch(e){setError(e instanceof DisplayError?e.message:t('productCorrectionFailed'));}finally{setBusy(false);}}
  return <Sheet hideClose open onClose={()=>{if(!busy)onClose();}} label={t('correctThisProduct')} initialFocus="[data-correct-product-name]" panelStyle={{overflow:"hidden",color:"var(--color-text)"}}><div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain"><div className="flex h-11 items-center justify-between"><h2 className="text-sheet-head">{t('correctThisProduct')}</h2><button type="button" onClick={onClose} disabled={busy} className="size-tap" aria-label={t('closeCorrection')}><Icon name="close" size={22}/></button></div>
  <p className="text-meta text-muted">{product.gtin?t('barcodeSource',{barcode:formatGtin(product.gtin),source:product.source==='own'?t('fromOwnCorrection'):product.source==='shared'?t('fromSharedCorrection'):t('fromDatabase')}):product.source==='own'?t('fromOwnCorrection'):product.source==='shared'?t('fromSharedCorrection'):t('fromDatabase')}</p>

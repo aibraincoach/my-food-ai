@@ -15,7 +15,7 @@ function fixture(outcomes){
  vm.runInNewContext(transpile(read('src/components/BarcodeScanner.tsx')),{exports:scanner,HTMLVideoElement:Video,require:n=>{if(n==='@/lib/fdc/gtin')return{expandUpcE:v=>v};assert.equal(n,'@zxing/library');const action=outcomes[requests++]??'fail';if(action==='fail')throw Error('Scripted decoder chunk failure');if(typeof action==='function')return action();return{};}});
  const shotsRef={current:[]},environment={exports,File,Array,Promise,Event,MAX_SHOTS:8,photoLimit,isPhotoLimitFull,useEffectEvent:fn=>fn,URL:{createObjectURL:()=> 'blob:synthetic',revokeObjectURL(){}},
  mode:'barcode',stream:{},decoderFailedRef:{current:null},postingRef:{current:false},mountedRef:{current:true},videoRef:{current:new Video()},scanBusy:{current:false},rejectedCode:{current:null},lookupRef:{current:0},barcodeStateRef:state,
- packOperationRef:{current:null},packPhotoRef:{current:null},selectedPhotoRef:{current:false},pendingFilesRef:{current:[]},operationRef:{current:null},shotsRef,
+ stillTheirs:()=>true,packOperationRef:{current:null},packPhotoRef:{current:null},selectedPhotoRef:{current:false},pendingFilesRef:{current:[]},operationRef:{current:null},shotsRef,
  forPost:null,labelForCode:null,caption:'',when:null,locationEnabled:false,location:null,notEaten:[],saveAsMeal:false,audience:null,effectiveAudience:null,effectiveVenue:null,showOnMapActive:false,
  t:key=>JSON.parse(readFileSync(new URL('../messages/en.json',import.meta.url))).capture[key],setBarcodeState:value=>state.current=value,setError:value=>errors.push(value),
  setComposer(){},setProduct(){},setPackPhoto(){},setLabelState(){},setLabelReading(){},setLabelForCode(){},setPendingCount(){},setCameraBusy(){},setOperationId(){},setShots(){},setPhotoIndex(){},setTooMany(){},
