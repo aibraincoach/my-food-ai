@@ -1602,6 +1602,8 @@
     "agentReadOnly": "This key is read-only.",
     "agentAddressReadOnly": "Only read-only keys can be used in an address.",
     "agentModeInvalid": "Choose read-only or read-write.",
+    "searchLimitReached": "You have run a lot of detailed searches this hour. Try again later. You can still search by the name of a meal or food.",
+    "agentConnectionLimit": "You have 10 active connections, the most allowed. Revoke one to add another.",
     "medsEntryInvalid": "Enter a name, an amount above 0 and a valid unit and time.",
     "medsEntrySaveFailed": "Could not save. Your entry is still here.",
     "medsEntryDeleteFailed": "Could not delete the entry.",

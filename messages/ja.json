@@ -1602,6 +1602,8 @@
     "agentReadOnly": "このキーは読み取り専用です。",
     "agentAddressReadOnly": "アドレスには読み取り専用キーのみ使用できます。",
     "agentModeInvalid": "読み取り専用または読み書きを選んでください。",
+    "searchLimitReached": "この1時間で詳しい検索の上限に達しました。しばらくしてからもう一度お試しください。食事や食品の名前では引き続き検索できます。",
+    "agentConnectionLimit": "接続中のエージェントが上限の10件に達しています。追加するには、いずれかを無効化してください。",
     "medsEntryInvalid": "名前、0より大きい量、正しい単位と時間を入力してください。",
     "medsEntrySaveFailed": "保存できませんでした。入力内容は残っています。",
     "medsEntryDeleteFailed": "記録を削除できませんでした。",
