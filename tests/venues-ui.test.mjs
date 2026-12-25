@@ -9,7 +9,7 @@ import {englishIntl} from './fixtures/english-intl.mjs';
 import {onError, getMessageFallback} from '../src/i18n/strict.ts';
 import {venueCategoryLabel, formatVenueDistance} from '../src/lib/venues/category.ts';
 import {displayVenueName} from '../src/lib/venues/display.ts';
-import {mergeMarkersForScreen, mergedPinSelected, mergedPinTapAction, parseOwnMapResponse} from '../src/lib/map/map.ts';
+import {mergeMarkersForScreen, mergedPinSelected, mergedPinTapAction, partitionMergedPlaceIds, parseOwnMapResponse} from '../src/lib/map/map.ts';
 import {CDLA_TEXT, APACHE_TEXT, FOURSQUARE_TEXT, OVERTURE_FILTERED_NOTICE} from '../src/lib/venues/licence-texts.ts';
 
 const jsx = (type, props) => ({type, props});
@@ -164,7 +164,7 @@ test('displayVenueName trims stray space before a closing bracket', () => {
   assert.equal(displayVenueName('  Ramen [Shop] '), 'Ramen [Shop]');
 });
 
-test('mergeMarkersForScreen sums counts and greys when any pin is unnamed', () => {
+test('mergeMarkersForScreen sums counts and stays white when any member is named', () => {
   const markers = [
     {id: 'a', lat: 1, lng: 2, count: 2, kind: 'named', label: 'A'},
     {id: 'b', lat: 1, lng: 2, count: 1, kind: 'unnamed', label: 'B'},
@@ -172,8 +172,26 @@ test('mergeMarkersForScreen sums counts and greys when any pin is unnamed', () =
   const merged = mergeMarkersForScreen(markers, {a: {x: 10, y: 10}, b: {x: 30, y: 10}}, 40);
   assert.equal(merged.length, 1);
   assert.equal(merged[0].count, 3);
-  assert.equal(merged[0].kind, 'unnamed');
+  assert.equal(merged[0].kind, 'named');
   assert.deepEqual(merged[0].memberIds, ['a', 'b']);
+});
+
+test('mergeMarkersForScreen greys merged pin only when every member is unnamed', () => {
+  const markers = [
+    {id: 'a', lat: 1, lng: 2, count: 2, kind: 'unnamed', label: 'A'},
+    {id: 'b', lat: 1, lng: 2, count: 1, kind: 'unnamed', label: 'B'},
+  ];
+  const merged = mergeMarkersForScreen(markers, {a: {x: 10, y: 10}, b: {x: 30, y: 10}}, 40);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].kind, 'unnamed');
+});
+
+test('merged place list keeps named and unnamed groups apart', () => {
+  const isNamed = new Set(['café', 'ramen']);
+  const parts = partitionMergedPlaceIds(['z-id', 'café', 'unnamed-1', 'ramen'], id => isNamed.has(id));
+  assert.deepEqual(parts, {named: ['café', 'ramen'], unnamed: ['unnamed-1', 'z-id']});
+  assert.ok(parts.named.every(id => isNamed.has(id)));
+  assert.ok(parts.unnamed.every(id => !isNamed.has(id)));
 });
 
 test('Discover area pins never merge with each other or with places', () => {

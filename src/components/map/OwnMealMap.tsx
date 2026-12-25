@@ -8,7 +8,7 @@ import {useDesktop} from '@/lib/ui/use-desktop';
 import {formatDate, formatEnergy} from '@/i18n/format';
 import type {Locale} from '@/i18n/locales';
 import {displayVenueName} from '@/lib/venues/display';
-import {fitPlacesView, MAP_TILE_TIMEOUT_MS, parseOwnMapResponse, type OwnMapData, type OwnPlace} from '@/lib/map/map';
+import {fitPlacesView, MAP_TILE_TIMEOUT_MS, parseOwnMapResponse, partitionMergedPlaceIds, type OwnMapData, type OwnPlace} from '@/lib/map/map';
 import ChooseVenueSheet from '@/components/places/ChooseVenueSheet';
 
 
@@ -110,16 +110,27 @@ export default function OwnMealMap({zone}: {zone: string}) {
     {data && data.noLocation > 0 && <p className="pt-3 text-meta text-muted" data-own-map-no-location>{t('noLocationLine', {count: data.noLocation})}</p>}
     {!desktop && selected && <Sheet open onClose={() => setSelectedId(null)} label={placeTitle(selected)} panelStyle={{paddingBottom: 'calc(96px + env(safe-area-inset-bottom))'}}>{sheet}</Sheet>}
     {clusterIds && <Sheet open onClose={() => setClusterIds(null)} label={t('mergedPlaces')} panelStyle={{paddingBottom: 'calc(96px + env(safe-area-inset-bottom))'}}>
-      <ul className="flex flex-col">{clusterIds.map(id => {
-        const place = places.find(entry => entry.id === id);
-        if (!place) return null;
-        return <li key={id} className="border-b border-hairline">
-          <button type="button" className="flex min-h-tap w-full items-center justify-between gap-3 py-2 text-left" onClick={() => { setClusterIds(null); setSelectedId(id); }}>
-            <span className="text-body">{placeTitle(place)}</span>
-            <span className="text-meta text-muted">{t('mealCount', {count: place.count})}</span>
-          </button>
-        </li>;
-      })}</ul>
+      {(() => {
+        const {named, unnamed} = partitionMergedPlaceIds(clusterIds, id => Boolean(places.find(entry => entry.id === id)?.name?.trim()));
+        const row = (id: string) => {
+          const place = places.find(entry => entry.id === id);
+          if (!place) return null;
+          const namedPlace = Boolean(place.name?.trim());
+          return <li key={id} className="border-b border-hairline" data-merged-place-row data-named={namedPlace ? '1' : '0'}>
+            <button type="button" className="flex min-h-tap w-full items-center justify-between gap-3 py-2 text-left" onClick={() => { setClusterIds(null); setSelectedId(id); }}>
+              <span className="text-body">{placeTitle(place)}</span>
+              <span className="text-meta text-muted">{t('mealCount', {count: place.count})}</span>
+            </button>
+          </li>;
+        };
+        return <div className="flex flex-col gap-3">
+          {named.length > 0 && <ul className="flex flex-col" data-merged-place-named>{named.map(row)}</ul>}
+          {unnamed.length > 0 && <>
+            {named.length > 0 && <h3 className="text-meta font-semibold text-muted" data-merged-place-unnamed-heading>{t('unnamedPlace')}</h3>}
+            <ul className="flex flex-col" data-merged-place-unnamed>{unnamed.map(row)}</ul>
+          </>}
+        </div>;
+      })()}
     </Sheet>}
     <ChooseVenueSheet
       open={Boolean(venueFor)}
