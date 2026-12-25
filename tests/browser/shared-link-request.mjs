@@ -13,7 +13,7 @@ import {randomUUID} from 'node:crypto';
 const {ORIGIN,SUPA_URL,SUPA_KEY,MODE,OUT}=process.env;
 if(MODE==='production'){assert.equal(ORIGIN,'https://noexcusesfoodapp.tech');assert.equal(new URL(SUPA_URL).host,'ukudowbsfmofisekahqb.supabase.co');}
 else{assert.equal(MODE,'stack');for(const u of[ORIGIN,SUPA_URL])assert.equal(new URL(u).hostname,'127.0.0.1');}
-mkdirSync(OUT,{recursive:true,mode:0o700});
+assert.ok(OUT,'OUT is required');mkdirSync(OUT,{recursive:true,mode:0o700});
 const result={host:ORIGIN,mode:MODE,started:new Date().toISOString(),steps:{},cleanup:{}};
 const save=()=>writeFileSync(OUT+'/result.private.json',JSON.stringify(result,null,1)+'\n',{mode:0o600});
 const cookies=jar=>[...jar].map(([n,v])=>n+'='+v).join('; ');
@@ -89,4 +89,5 @@ finally{
  try{result.cleanup.mealsLeft=good(await A.c.from('posts').select('id').in('id',meals.length?meals:[randomUUID()]).is('deleted_at',null),'left').length;}catch{}
  for(const p of pages)await p.close().catch(()=>{});await browser?.close().catch(()=>{});save();
 }
-console.log(JSON.stringify(result,null,1));process.exit(result.passed?0:1);
+// What was on screen stays in the private file.
+console.log(JSON.stringify({...result,screen:undefined},null,1));process.exit(result.passed?0:1);

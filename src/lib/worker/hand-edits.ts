@@ -9,7 +9,8 @@ import {requireStoredNutrition,rescaleStoredAmounts,toNumber,type CurrentItem,ty
 
 export type HistoryRow=Omit<CurrentItem,keyof NutritionRow|'source_ref'|'micronutrients'>&{
  id:string;created_at:string;superseded_at:string|null;item_nutrition:NutritionRow|NutritionRow[]|null};
-export type ThreadComment={author:string;body:string;created_at:string;reverted_at?:string|null};
+// handEdit: the note the app writes when something is typed on the meal itself; it is no reply to a correction.
+export type ThreadComment={author:string;body:string;created_at:string;reverted_at?:string|null;handEdit?:boolean};
 type Step={at:string;leftovers:boolean}&(
  |{kind:'edit';row:HistoryRow;prior:HistoryRow}
  |{kind:'add';row:HistoryRow}
@@ -79,13 +80,14 @@ export function handEdits(rows:HistoryRow[],thread:ThreadComment[],since:string|
  // food older than such a revision that ended after it began was replaced by it, not removed by hand. A rebuild that
  // left no food at all has only its reply, written as the last foods went.
  const replaced=(row:HistoryRow)=>rows.some(next=>next.source==='model'&&time(row.created_at)<time(next.created_at)&&time(next.created_at)<=time(row.superseded_at!));
- const emptied=(at:string)=>thread.some(comment=>comment.author==='model'&&time(at)-time(comment.created_at)>=0&&time(at)-time(comment.created_at)<1000)
+ const emptied=(at:string)=>thread.some(comment=>comment.author==='model'&&!comment.handEdit&&time(at)-time(comment.created_at)>=0&&time(at)-time(comment.created_at)<1000)
   &&!rows.some(row=>time(row.created_at)<=time(at)&&(!row.superseded_at||time(row.superseded_at)>time(at)+1000));
  for(const at of times){
   const made=rows.filter(row=>row.created_at===at),gone=rows.filter(row=>row.superseded_at===at);
   if(!made.length&&(gone.every(replaced)||emptied(at)))continue;
   if(made.some(row=>row.source!=='user')||operatorCopy(rows,at))continue;
-  const leftovers=gone.some(row=>row.not_eaten_grams!=null);
+  // Whether the meal had its leftovers taken off when this was typed. A food added then carries no mark of its own.
+  const leftovers=rows.some(row=>row.not_eaten_grams!=null&&time(row.created_at)<time(at)&&(!row.superseded_at||time(row.superseded_at)>=time(at)));
   // Changing the servings scales every food and says so in the same transaction.
   const servings=replies.get(at)?.match(/^Servings changed from (\d+(?:\.\d+)?) to (\d+(?:\.\d+)?)\./);
   if(servings){steps.push({kind:'servings',ratio:Number(servings[2])/Number(servings[1]),at,leftovers});continue;}
@@ -151,7 +153,7 @@ export function handEditReplay({rows,thread,lineage,first}:HandEdits,start:Curre
    return stop(target.name);
   }
   // It came in with a correction. If everything written since the reply before it is removed, it goes too, with its changes.
-  const before=Math.max(...thread.filter(comment=>comment.author==='model'&&time(comment.created_at)<time(root.created_at)).map(comment=>time(comment.created_at)),-Infinity);
+  const before=Math.max(...thread.filter(comment=>comment.author==='model'&&!comment.handEdit&&time(comment.created_at)<time(root.created_at)).map(comment=>time(comment.created_at)),-Infinity);
   const asked=thread.filter(comment=>comment.author==='user'&&time(comment.created_at)>before&&time(comment.created_at)<time(root.created_at));
   if(asked.length&&asked.every(comment=>comment.reverted_at)){for(const row of line)dropped.add(row.id);return null;}
   return stop(target.name);
@@ -167,6 +169,8 @@ export function handEditReplay({rows,thread,lineage,first}:HandEdits,start:Curre
  };
  return (step:Step,items:CurrentItem[]):CurrentItem[]=>{
   if(step.kind==='servings')return items.map(item=>{
+   // Nothing of it was eaten: scaling nothing stays nothing, never an unknown number.
+   if(item.portion_grams!=null&&toNumber(item.portion_grams)===0)return item;
    const ml=item.portion_grams==null?item.portion_text?.match(/^(\d+(?:\.\d+)?) ml$/):null;
    const round=(value:number)=>Math.round(value*step.ratio*100)/100;
    const grams=item.portion_grams==null?null:round(toNumber(item.portion_grams));
@@ -189,7 +193,9 @@ export function handEditReplay({rows,thread,lineage,first}:HandEdits,start:Curre
   if(row.gtin&&stored(row))return replace(itemOf(row,stored(row)!));
   const typed=!same(row.portion_grams,prior.portion_grams);
   const grams=typed?row.portion_grams:target.portion_grams,text=typed?row.portion_text:target.portion_text;
-  const chosen=row.name!==prior.name||(stored(row)!=null&&stored(prior)!=null&&stored(row)!.source_ref!==stored(prior)!.source_ref);
+  // Two quick edits share one recompute, so the one before may hold no numbers: compare with the last that does.
+  const known=chain(prior).map(stored).find(nutrition=>nutrition!=null);
+  const chosen=row.name!==prior.name||(stored(row)!=null&&known!=null&&stored(row)!.source_ref!==known.source_ref);
   // A new name: the numbers it got then, never a second lookup. Only an amount: the food's own numbers, scaled to it.
   // A drink that had only millilitres can't be scaled to grams, so it keeps the numbers stored with the typed amount.
   const from=chosen||(typed&&toNumber(target.portion_grams)<=0)?numbers(row):null;

@@ -76,6 +76,7 @@ const correct:JobHandler=async(admin,job)=>{
  const {data:prepared,error:prepareError,status:prepareStatus}=await admin.from('jobs').update({payload:{...job.payload,correction_from_sequence:window.sequence,correction_pending_ids:window.pending.map(comment=>comment.id)}}).eq('id',job.id).eq('status','running').select('id').maybeSingle();
  if(prepareError)throw ioError('Correction snapshot could not be saved.',prepareError,prepareStatus);
  if(!prepared)throw ioError('correction: Correction snapshot could not be saved.',undefined,503);
+ let keptBase:Awaited<ReturnType<typeof freshRemovalAnalysisBase>>|null=null;
  if(photoAdded){
   const {data:post,error:baseError,status:baseStatus}=await admin.from('posts').select('user_id,removal_analysis_base').eq('id',job.post_id).single();
   if(baseError)throw ioError('Food analysis base could not be read.',baseError,baseStatus);
@@ -99,9 +100,8 @@ const correct:JobHandler=async(admin,job)=>{
    if(error)throw ioError('Added photo and food analysis base could not be saved.',error,status);
    await markReady(job.post_id,admin,job.id);return;
    }
-   // A later removal starts from this analysis, so it has to match the photos the meal has now.
-   const {error,status}=await admin.rpc('save_food_analysis_base',{p_post_id:job.post_id,p_job_id:job.id,p_base:base});
-   if(error)throw ioError('Food analysis base could not be saved.',error,status);
+   // A later removal starts from this analysis, so it has to match the photos the meal has now. It is saved with the foods.
+   keptBase=base;
   }
  }
  const {rows,result,approximations}=await replayCorrection(admin,job.post_id,items,window.pending,window.history,photoAdded);
@@ -120,7 +120,7 @@ const correct:JobHandler=async(admin,job)=>{
  const totals=sumNutrition(rows.map(row=>({...row.nutrition,name:row.name})));
  const reply=mealSummaryMessage(totals,approximations,rows.map(row=>({name:row.name,sourceRef:row.nutrition.source_ref})));
   await flushJobTraces(admin);
- const {error,status}=await admin.rpc(photoAdded?'persist_photo_correction':result.needs_input?'persist_correction_question':'persist_correction',{p_post_id:job.post_id,p_job_id:job.id,p_expected:items.map(i=>i.id),...(!photoAdded?{p_through:latest!.id}:{}),p_items:rows,p_message:reply,...(photoAdded?{p_question:result.needs_input}:result.needs_input?{p_question:result.needs_input}:{})});
+ const {error,status}=await admin.rpc(photoAdded?(keptBase?'persist_photo_correction_with_base':'persist_photo_correction'):result.needs_input?'persist_correction_question':'persist_correction',{p_post_id:job.post_id,p_job_id:job.id,p_expected:items.map(i=>i.id),...(!photoAdded?{p_through:latest!.id}:{}),p_items:rows,p_message:reply,...(photoAdded?{p_question:result.needs_input,...(keptBase?{p_base:keptBase}:{})}:result.needs_input?{p_question:result.needs_input}:{})});
  if(error)throw ioError('Correction transaction failed.',error,status);
  if(!result.needs_input)await markReady(job.post_id,admin,job.id);
  else await sendPostPush(admin,job.post_id,result.needs_input.question);
@@ -130,7 +130,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
  const {data:media,error:mediaError,status:mediaStatus}=await admin.from('post_media').select('storage_path').eq('post_id',postId).eq('kind','photo').eq('not_eaten',false).order('position');
  if(mediaError)throw ioError('Correction photo could not be read.',mediaError,mediaStatus);
  const inputDigests:string[]=[];
- const content:Record<string,unknown>[]=[{type:'input_text',text:JSON.stringify({items:grossItems.map((i,index)=>({id:i.id,name:i.name,portion_text:i.portion_text,portion_grams:i.portion_grams,calories:i.calories,recorded_leftovers_grams:i.not_eaten_grams??null,region_index:index,box:i.box})),history:boundedHistory(history),pending_messages:pending,photo_added:photoAdded})}];
+ const content:Record<string,unknown>[]=[{type:'input_text',text:JSON.stringify({items:grossItems.map((i,index)=>({id:i.id,name:i.name,portion_text:i.portion_text,portion_grams:i.portion_grams,calories:i.calories,recorded_leftovers_grams:i.not_eaten_grams??null,region_index:index,box:i.box})),history:boundedHistory(history.map(row=>({...row,handEdit:undefined}))),pending_messages:pending,photo_added:photoAdded})}];
  if(media?.length){
   const {data:post,error:ownerError,status:ownerStatus}=await admin.from('posts').select('user_id').eq('id',postId).maybeSingle();
   if(ownerError)throw ioError('Correction photo owner could not be read.',ownerError,ownerStatus);

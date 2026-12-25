@@ -38,7 +38,7 @@ async function rebuild({rows,comments,answers={},payload={reason:'correction_rev
   if(path.endsWith('/post_comments'))return Response.json(url.searchParams.has('or')?[]:comments);
   if(path.endsWith('/post_media'))return Response.json(url.searchParams.get('not_eaten')==='eq.true'?photos:foodIds.map(id=>({id,storage_path:`owner/post/${id}.jpg`})));
   if(path.endsWith('/posts'))return Response.json({user_id:'owner',caption:'Meal',analysis_initialized_at:at(0),removal_analysis_base:base});
-  if(path.endsWith('/jobs'))return Response.json(photos.map(photo=>({id:`job-${photo.id}`,payload:{remainder_photo_id:photo.id,remainder_applied:true}})));
+  if(path.endsWith('/jobs'))return Response.json(photos.map(photo=>({id:`job-${photo.id}`,created_at:at(photo.read??0),finished_at:at(photo.read??0),payload:{remainder_photo_id:photo.id,remainder_applied:true}})));
   if(path.includes('/storage/'))return new Response(new Uint8Array([1]),{headers:{'Content-Type':'image/jpeg'}});
   if(path.endsWith('/persist_food_removal_rebuild')){calls.saved=JSON.parse(init.body);return Response.json({message:'fixture captured atomic save',code:'PT409'},{status:409});}
   if(path.endsWith('/persist_removal_stopped')){calls.stopped=JSON.parse(init.body);return Response.json({message:'fixture captured the kept meal',code:'PT409'},{status:409});}
@@ -176,6 +176,38 @@ test('an amount typed before the leftovers photo is reduced by it; one typed aft
   comments:[reply(0),said('removed','Halve it.',1,5),reply(2),reply(3)]});
  assert.deepEqual(meal(after),{Toast:[150,150]});assert.equal(after.saved.p_items[0].not_eaten_grams,20);
 });
+const eaten={not_eaten_grams:20,not_eaten_calories:20};
+test('after a leftovers photo: the newest of two typed amounts wins, and a food added by hand is never put through that photo',async()=>{
+ const photos=[{id:'left',storage_path:'owner/post/9.jpg',read:3}];
+ // The database copies the leftovers mark to every row that replaces a marked one; a food added by hand has none.
+ const calls=await rebuild({photos,rows:[food('first','Toast',400,0,until(2)),food('half','Toast',200,2,{supersedes:'first',...until(3)}),food('eaten','Toast',180,3,{supersedes:'half',...eaten,...until(4)}),
+   typed('one','Toast',150,4,{supersedes:'eaten',...eaten,...until(5)}),typed('two','Toast',90,5,{supersedes:'one',...eaten}),typed('jam','Jam',30,6,{perGram:3,ref:'55',...until(7)}),typed('jam2','Jam',40,7,{supersedes:'jam',perGram:3,ref:'55'})],
+  comments:[reply(0),said('removed','Halve it.',1,8),reply(2),reply(3)]});
+ assert.deepEqual(meal(calls),{Toast:[90,90],Jam:[40,120]});
+});
+test('an amount typed between two leftovers photos: the meal is kept, the second photo is not lost',async()=>{
+ const photos=[{id:'left',storage_path:'owner/post/8.jpg',read:3},{id:'left2',storage_path:'owner/post/9.jpg',read:5}];
+ kept(await rebuild({photos,rows:[food('first','Toast',400,0,until(2)),food('half','Toast',200,2,{supersedes:'first',...until(3)}),food('eaten','Toast',180,3,{supersedes:'half',...eaten,...until(4)}),
+   typed('typed','Toast',150,4,{supersedes:'eaten',...eaten,...until(5)}),food('less','Toast',100,5,{supersedes:'typed',not_eaten_grams:70})],
+  comments:[reply(0),said('removed','Halve it.',1,6),reply(2),reply(3),reply(5)]}),'150 g was eaten before the second photo','Halve it.');
+});
+test('servings changed after a food was left whole keep it at nothing, not unknown',async()=>{
+ const photos=[{id:'left',storage_path:'owner/post/9.jpg',read:3}],whole={not_eaten_grams:200,not_eaten_calories:200};
+ const calls=await rebuild({photos,remaining:400,rows:[food('first','Toast',400,0,until(2)),food('half','Toast',200,2,{supersedes:'first',...until(3)}),food('none','Toast',0,3,{supersedes:'half',...whole,...until(4)}),typed('two','Toast',0,4,{supersedes:'none',...whole})],
+  comments:[reply(0),said('removed','Halve it.',1,6),reply(2),reply(3),reply(4,'Servings changed from 1 to 2. Every item and the totals were scaled to match.')]});
+ assert.deepEqual(meal(calls),{Toast:[0,0]});assert.equal(calls.saved.p_items[0].nutrition.calories,0);
+});
+test('another record chosen right after an edit that has no numbers yet is kept',async()=>{
+ const calls=await rebuild({rows:[food('first','Toast',400,0,until(1)),typed('a','Toast',300,1,{supersedes:'first',item_nutrition:null,...until(2)}),typed('b','Toast',300,2,{supersedes:'a',perGram:2,ref:'777',...until(4)}),food('last','Toast',150,4,{supersedes:'b',perGram:2,ref:'777'})],
+  comments:[reply(0),said('removed','Halve it.',3,5),reply(4)]});
+ assert.deepEqual(meal(calls),{Toast:[300,600]});
+});
+test('the last food removed by hand right after another edit stays removed',async()=>{
+ const {handEdits}=await import('../src/lib/worker/hand-edits.ts'),soon=at(2).replace(':00+',':00.700+');
+ const rows=[food('egg','Egg',100,0,until(2)),food('toast','Toast',400,0,{superseded_at:soon})],note=handEdit=>[reply(0),{...reply(2,'Removed Egg.'),...(handEdit?{handEdit}:{})}];
+ assert.deepEqual(handEdits(rows,note(true),at(0),true).steps.map(step=>[step.kind,step.prior.name]),[['remove','Egg'],['remove','Toast']]);
+ assert.deepEqual(handEdits(rows,note(false),at(0),true).steps.length,0,'a rebuild that left nothing is no removal by hand');
+});
 test('a second removal still knows the edits, and does not take the first rebuild for foods removed by hand',async()=>{
  // The first rebuild stamps the old rows just after it writes the new ones.
  const just=minute=>({superseded_at:at(minute).replace(':00+',':00.004+')});
@@ -196,5 +228,5 @@ test('the note is written in both languages, for a correction and for a photo',a
  const {formatCommentMessage}=await import('../src/lib/posts/comment-message.ts'),{nutritionTranslator}=await import('../src/i18n/nutrition.ts');
  const say=(correction,locale)=>formatCommentMessage({code:'removalStopped',values:{correction}},nutritionTranslator(locale),locale);
  assert.match(say('Halve it.','en'),/"Halve it\." was not removed.*The meal is unchanged\./);assert.match(say('半分にして','ja'),/修正「半分にして」は取り消せませんでした/);
- assert.match(say(null,'en'),/^The photo was removed, but the foods and amounts were not changed/);assert.match(say(null,'ja'),/^写真は削除しましたが/);
+ assert.match(say(null,'en'),/^The photo change was saved, but the foods and amounts were not changed/);assert.match(say(null,'ja'),/^写真の変更は保存しましたが/);
 });

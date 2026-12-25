@@ -30,10 +30,13 @@ export async function replayFoodBase(admin:SupabaseClient,postId:string,initial:
  // A rejected newer photo has no applied receipt and must never replace the
  // last accepted snapshot during an unrelated food/correction rebuild.
  const {data:receipts,error:receiptError,status:receiptStatus}=photos.length
-  ?await admin.from('jobs').select('id,payload').eq('post_id',postId).eq('kind','remainder').contains('payload',{remainder_applied:true})
+  ?await admin.from('jobs').select('id,payload,created_at,finished_at').eq('post_id',postId).eq('kind','remainder').contains('payload',{remainder_applied:true})
   :{data:[],error:null,status:200};
  if(receiptError)throw ioError('Accepted leftovers receipts could not be read.',receiptError,receiptStatus);
  const accepted=retainedLeftoversReceipt(photos,receipts??[]);
+ // A second leftovers photo that came after such a change was read against the changed amounts; replaying it first would lose it.
+ const read=(receipts??[]).find(job=>job.id===accepted?.receipt.id);
+ if(later.length&&read&&Date.parse(read.finished_at??read.created_at)>Date.parse(later[0].at))throw new hand!.HandEditStop('a leftovers photo follows a change to a meal with leftovers');
  for(const photo of photos.filter(photo=>photo.id===accepted?.photoId)){
   if(!isOwnedPhotoPath(photo.storage_path,ownerId,postId))throw Error('Leftovers photo does not belong to this meal.');
   install(await replayRemainder(admin,photo.storage_path,items,postId) as unknown as RebuiltRow[]);

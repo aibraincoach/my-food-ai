@@ -131,7 +131,7 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
 
 async function rebuildRemoved(admin:SupabaseClient,job:JobRow){
  const postId=job.post_id!;
- if(job.payload.removal_rebuilt===true){await markReady(postId,admin,job.id);return;}
+ if(job.payload.removal_rebuilt===true){await (job.payload.removal_stopped===true?markReady(postId,admin,job.id,{notify:false}):markReady(postId,admin,job.id));return;}
  // Import dynamically: ordinary corrections can use recompute to repair missing
  // nutrition, while removal replay shares the exact correction implementation.
  const {readWorkerComments}=await import('@/lib/posts/worker-comments');

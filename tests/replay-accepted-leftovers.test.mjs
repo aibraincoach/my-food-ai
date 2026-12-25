@@ -32,7 +32,7 @@ test('food rebuild replays accepted photo instead of newer rejected photo; retai
  const photos=[photo('accepted'),photo('rejected')],before=structuredClone(photos),db=database([receipt('rejected',false),receipt('accepted')]),replayed=[];
  await load(replayed)(db,'post',initial,[],photos,'owner');
  assert.deepEqual(replayed,['owner/post/accepted.jpg']);assert.deepEqual(photos,before);
- assert.deepEqual(db.calls,[['from','jobs'],['select','id,payload'],['eq','post_id','post'],['eq','kind','remainder'],['contains','payload',{remainder_applied:true}]]);
+ assert.deepEqual(db.calls,[['from','jobs'],['select','id,payload,created_at,finished_at'],['eq','post_id','post'],['eq','kind','remainder'],['contains','payload',{remainder_applied:true}]]);
 });
 test('rejected-only photos trigger no provider replay and preserve full base numbers',async()=>{
  const db=database([receipt('rejected',false)]),replayed=[];
