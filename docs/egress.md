@@ -268,4 +268,4 @@ A read-only snapshot observed 45 connections including the monitor: 15 idle Post
 
 Private raw observations and sanitized tables are retained under uploads/run8-egress. Relevant files: browser-before.json, browser-preview-after.json, browser-totals-preview.json, browser-allnine-before.json, browser-production-after.json; log-before-window.md, log-preview-window.md, log-totals-preview-window.md, log-production-after-window.md; connections.txt and queue-after.txt. Session cookies and bypass tokens are not included in these committed summaries. All browser contexts owned by this lane are closed; no local server or worktree remains.
 
-Source: production `6996817cec6aaf865357e9fee6550abf27cdfd0f`. The [final execution report](run8-final-report.md) and [sanitized raw receipt](evidence/run8-production/receipt.md) record the deployment and other acceptance gates.
+Source: production `6996817cec6aaf865357e9fee6550abf27cdfd0f`. The [final execution report](run8-final-report.md) and sanitized raw receipt record the deployment and other acceptance gates.

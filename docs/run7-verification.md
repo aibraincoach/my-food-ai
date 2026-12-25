@@ -1,6 +1,6 @@
 # Run 7 combined verification
 
-Historical pre-merge report. For merged/deployed state, issue dispositions and remaining checks, see [post–Run 7 reconciliation](post-run7-backlog-reconciliation.md).
+Historical pre-merge report. Post–Run 7 backlog reconciliation notes were removed from the public repository; use GitHub issue history for merged/deployed state and remaining checks.
 
 This records coder verification, not independent code-review approval or production acceptance. The [current partial-completion report](run7-part1-report.md) includes the final first-photo follow-up; the source table below identifies the earlier combined browser checkpoint. Muse owns the current reviews. No Run 7 PR has been merged or production migration applied by this run.
 
@@ -41,4 +41,4 @@ On the final combined source, an additional browser check held server reads for 
 
 The final source-equivalent #311 Vercel preview completed 100/100 feed API reads and 100/100 Home HTTP responses. API p50/p95/max were 1112.5/4260.5/8545.3 ms; Home 744.4/1834.5/8636.1 ms. These are HTTP repetitions, not 100 browser opens. The original production failure was not isolated.
 
-Throttled preview observations still fail the two-second photo target: cold card/photo 1994.2/5610.2 ms; warm card/photo 6116.3/6150.0 ms. Protected-preview overhead is being separated through an exact built-app local measurement. Accepted mocked deletion removed both the card and persisted cache before its response. A corrected-food event updated both while preserving that deletion; a fresh navigation retained the result at 342 ms under a held server seed. [Sanitized combined browser receipt](evidence/run7-integration/receipt.md). Cold-photo timing remains active work. Real-phone acceptance and production checks remain outstanding.
+Throttled preview observations still fail the two-second photo target: cold card/photo 1994.2/5610.2 ms; warm card/photo 6116.3/6150.0 ms. Protected-preview overhead is being separated through an exact built-app local measurement. Accepted mocked deletion removed both the card and persisted cache before its response. A corrected-food event updated both while preserving that deletion; a fresh navigation retained the result at 342 ms under a held server seed. Sanitized combined browser receipt. Cold-photo timing remains active work. Real-phone acceptance and production checks remain outstanding.

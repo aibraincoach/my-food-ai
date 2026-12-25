@@ -10,7 +10,7 @@ Most files in this folder are run by `package.json`, by a test or by another scr
 | `check-photo-barcode-loading.mjs` | Measures cold photo/barcode loading with a synthetic EAN photo | Retains real first-decode timing before a stubbed product lookup; local only |
 | `check-readiness-subscribe.mjs` | Checks readiness with fake Realtime and real readers | Retains the SDK/browser subscription regression on a ledgered synthetic meal |
 | `generate-api-message-codes.mjs` | Regenerates src/i18n/api-codes.ts from English message keys | Keeps the generated API code/namespace identities reproducible without storing locale text |
-| `seed-week.mjs` | Seeds a test account with a week of caption-only meals | `docs/plan-run2.md` search acceptance and `docs/auth-protection.md` name this supported fixture command; it is not a production operation |
+| `seed-week.mjs` | Seeds a test account with a week of caption-only meals | plan-run2 search acceptance and `docs/auth-protection.md` name this supported fixture command; it is not a production operation |
 | `auth-hammer.mjs` | Sends sign-ups and sign-ins as fast as a script can | `docs/auth-protection.md` uses it, and #279 is done only when a hammer is refused |
 | `feed-probe.mjs` | Repeated read-only feed and Home reads on the test accounts | The only tool that measures how often the feed fails to open (#222) |
 | `font-codepoints.mjs` | Lists the characters the font subset must keep | `docs/media-loading.md` describes how the subset was built with it |
@@ -24,6 +24,7 @@ Most files in this folder are run by `package.json`, by a test or by another scr
 | `real-correction-smoke.mjs` | Paid check of the correction answer's shape | As above |
 | `real-remainder-smoke.mjs` | Paid check of the leftovers step | As above |
 | `real-vision-quality-smoke.mjs` | Paid check on the ten licensed photos | As above |
+| `run-1917-public-meal-ids-explain.mjs` | Writes a disposable-stack EXPLAIN receipt for `public_meal_ids` | Retains the operator recipe for grouped-public id performance checks without keeping SQL output under `docs/evidence/` |
 
 The paid checks call the real model with the key in `.env.local`. Run one only when a change touches the step it checks.
 

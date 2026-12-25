@@ -7,14 +7,14 @@ import {encodeFeedCursor,parseFeedCursor} from '../src/lib/posts/feed-cursor.ts'
 test('replies trim text and use the database character limit',()=>{
  assert.deepEqual(parseReplyBody({body:'  Hello  '}),{body:'Hello',mediaId:null});
  assert.deepEqual(parseReplyBody({body:'🌿'.repeat(1000)}),{body:'🌿'.repeat(1000),mediaId:null});
- assert.deepEqual(parseReplyBody({body:'On photo',mediaId:'b1934677-3cf8-469d-9503-03afb7ba962f'}),{body:'On photo',mediaId:'b1934677-3cf8-469d-9503-03afb7ba962f'});
+ assert.deepEqual(parseReplyBody({body:'On photo',mediaId:'00000000-0000-4000-8000-000000000201'}),{body:'On photo',mediaId:'00000000-0000-4000-8000-000000000201'});
  for(const value of [null,{}, {body:'   '},{body:'x'.repeat(1001)},{body:'nul\0byte'},{body:'x',mediaId:'bad'}]){
   assert.equal(parseReplyBody(value),null);
  }
 });
 
 test('one engagement read accepts only requested posts and typed counts',async()=>{
- const id='b1934677-3cf8-469d-9503-03afb7ba962f';
+ const id='00000000-0000-4000-8000-000000000201';
  let calls=0;
  const row={post_id:id,like_count:2,comment_count:1,liked_by_me:true,follow_state:'accepted'};
  const db={rpc:async(name,args)=>{
@@ -31,7 +31,7 @@ test('one engagement read accepts only requested posts and typed counts',async()
 });
 
 test('reply cursors preserve timestamp precision and cannot be exchanged with meal cursors',()=>{
- const reply={id:'b1934677-3cf8-469d-9503-03afb7ba962f',created_at:'2026-12-14T18:11:32.123456Z'};
+ const reply={id:'00000000-0000-4000-8000-000000000201',created_at:'2026-12-14T18:11:32.123456Z'};
  const cursor=encodeReplyCursor(reply);
  assert.deepEqual(parseReplyCursor(cursor),reply);
  assert.throws(()=>parseFeedCursor(cursor),/Invalid cursor/);

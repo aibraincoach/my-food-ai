@@ -46,9 +46,9 @@ The busy photo retained the same nine food groups, portions, FDC references and 
 
 | Case | Before post | After post |
 | --- | --- | --- |
-| Breakfast | `eed95180-7361-4e2b-ac99-1e3e244f9ba9` | `af17c93d-abc8-4b40-9939-13d3ee09d98c` |
-| Curry | `3b9b5bac-33a5-4959-bf54-4b1613a93c32` | `b0f44479-904d-406b-add2-e28edeb71442` |
-| Photo 03 | `d9410a54-8168-4f82-8c61-3f61dd6bd712` | `7b093288-f6b7-4d61-ae08-dc7deaa4f5be` |
+| Breakfast | `00000000-0000-4000-8000-000000000301` | `00000000-0000-4000-8000-000000000302` |
+| Curry | `00000000-0000-4000-8000-000000000303` | `00000000-0000-4000-8000-000000000304` |
+| Photo 03 | `00000000-0000-4000-8000-000000000305` | `00000000-0000-4000-8000-000000000306` |
 
 ## Pre-merge gates and review
 

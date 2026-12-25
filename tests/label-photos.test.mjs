@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readLabelFromPhotos } from '../src/lib/meta/label.ts';
 
-// #990: meal 1c18b87e's label read gave 140 kcal with no protein or carbohydrate from the first of its three photos.
+// #990: a label read can give kcal with no protein or carbohydrate from the first of several photos.
 const reading = (per, serving = { amount: 220, unit: 'ml' }) => ({ is_label: true, serving, product_name: null, box: null,
   per_serving: { kcal: null, protein_g: null, carbs_g: null, fat_g: null, fibre_g: null, sugar_g: null, sodium_mg: null, ...per } });
 const reader = (...readings) => { const seen = []; return { seen, read: async (photo) => { seen.push(photo[0]); const next = readings.shift(); if (next instanceof Error) throw next; return next; } }; };

@@ -2,7 +2,7 @@
 
 **Shipped and production-checked.** The eight planned feature PRs and two measured defect follow-ups merged at their exact externally cleared heads, in ascending PR number. Final production is **`6996817cec6aaf865357e9fee6550abf27cdfd0f`**, deployment **`dpl_5MSzBuvUASua8KwcQvjGEdcGJgnV`**, READY with canonical health 200 and both database/model probes healthy. Docs PR **#333 stays open for the owner**; no docs merge is authorized here.
 
-The [Part 1 report](run8-part1-report.md) preserves checks, false premises and the original merge list. [Owner exact-head review receipts](reviews/run8-watch-receipts.md), [follow-up review](reviews/run8-egress-followup-receipt.md), and [sanitized complete observations](evidence/run8-production/receipt.md) provide the source evidence. The plan’s later one-second measurement override superseded its idle-gap schedule; no fifteen-minute wait was launched.
+The [Part 1 report](run8-part1-report.md) preserves checks, false premises and the original merge list. [Owner exact-head review receipts](reviews/run8-watch-receipts.md), [follow-up review](reviews/run8-egress-followup-receipt.md), and sanitized complete observations provide the source evidence. The plan’s later one-second measurement override superseded its idle-gap schedule; no fifteen-minute wait was launched.
 
 ## Results by item
 
@@ -37,7 +37,7 @@ Only migration **0035_user_call_caps.sql** was applied, immediately before #339 
 
 Every merged source passed TypeScript, changed-file ESLint and production build. Focused test commands and exit codes are in the PRs/[Part 1 report](run8-part1-report.md). The disposable full database gate passed **20/20, zero skips**. The full touched barcode test file returned exit 1 (two passes/two USDA403 failures under the isolated fake key), reproduced on original main; the changed health-shape case passed. Local Storage/realtime HTTP were absent. No clean full-repository lint/test claim is made. No production model inference was used for cap probing.
 
-The Auth hammer ran **last**, after reliability, timing, upload and health checks. #279’s CAPTCHA-on enforcement and real enabled-service magic-link fallback are deliberately unproven while CAPTCHA stays off. #325 remains open; this run did not declare or move regions/timeouts. Earlier owner-ordered closures are documented in [the post–Run 7 reconciliation](post-run7-backlog-reconciliation.md).
+The Auth hammer ran **last**, after reliability, timing, upload and health checks. #279’s CAPTCHA-on enforcement and real enabled-service magic-link fallback are deliberately unproven while CAPTCHA stays off. #325 remains open; this run did not declare or move regions/timeouts. Earlier owner-ordered closures were documented in the removed post–Run 7 backlog reconciliation notes; see GitHub issue history.
 
 Temporary preview automation access was revoked and verified absent; SSO protection remained unchanged. All ten merged code branches were deleted. All owned measurement browsers/servers, the disposable database/Auth/REST stack and worker processes were stopped; only the main checkout remains, on the docs branch. The owner’s Firefox and unrelated pre-existing untracked review file were preserved. `scripts/cleanup.sh` completed. The clean historical handover checkout was removed after verifying it was an ancestor of main and had no active process.
 

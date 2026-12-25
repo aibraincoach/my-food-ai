@@ -2,7 +2,7 @@
 
 Historical Fleet10 preparation record. Its open/unmerged claims describe its original cutoff. For November4 current production, pending Fleet15 work and review heads, use [the Fleet15 report](run15-report.md), [deployment](deployment.md) and [migration audit](migrations.md). This document issues no new fleet dispatch.
 
-This is the handoff after the owner's ordered merges on November 3, 2026. It prepares the next fleet's documentation; it does not start a fleet or assign an execution scope. The owner is supplying a newer backlog. The owner-supplied historical 22:48 WIB snapshot is preserved verbatim in [the snapshot archive](backlog-snapshots/2026-11-03-2248.md). A concurrent watch-agent update moved BACKLOG.md to a 22:54 WIB version; that remote work is preserved. The owner will supply a newer version later; neither snapshot starts a fleet.
+This is the handoff after the owner's ordered merges on November 3, 2026. It prepares the next fleet's documentation; it does not start a fleet or assign an execution scope. The owner supplies backlog direction through the PM and GitHub issues; historical snapshot copies that lived in the repository were later removed from public docs. Neither snapshot starts a fleet.
 
 ## Confirmed repository and production baseline
 
@@ -20,11 +20,11 @@ Neither merged PR automatically closed any issues: their GitHub closing-issue re
 
 ## Evidence available to the next fleet
 
-#461 records 567 passing tests, zero failures and six existing optional integration skips; the separate database gate passes 32/32 and the SQL batch passes 38/38. Lint has zero errors and six warnings. The SQL database identity, historical failing check and all changed test names/assertions are preserved in [the test repair audit](evidence/test-lint-repairs/README.md). Production build and TypeScript passed before merge.
+#461 records 567 passing tests, zero failures and six existing optional integration skips; the separate database gate passes 32/32 and the SQL batch passes 38/38. Lint has zero errors and six warnings. The SQL database identity, historical failing check and all changed test names/assertions were recorded in a private test-repair audit (removed from the public tree with other evidence). Production build and TypeScript passed before merge.
 
-#462 contains the owner's desktop kcal grouping, narrow Home, short capture window, no-webcam attachment picker and Profile preservation fixes. Its browser evidence is on its branch in `docs/evidence/desktop-followup/`; these fixes are not on deployed main. Conflict resolution is pushed at the new head above; it requires fresh review and an order naming that head before it can merge.
+#462 contains the owner's desktop kcal grouping, narrow Home, short capture window, no-webcam attachment picker and Profile preservation fixes. Its browser evidence lived on its branch only; these fixes are not on deployed main. Conflict resolution is pushed at the new head above; it requires fresh review and an order naming that head before it can merge.
 
-The older #460 layout, phone comparison and keyboard evidence is [on main](evidence/desktop-round6/README.md). It does not turn emulated checks into physical-phone acceptance.
+The older #460 layout, phone comparison and keyboard evidence was removed from the public tree with other historical receipts. It does not turn emulated checks into physical-phone acceptance.
 
 ## Inputs required before execution
 
@@ -45,10 +45,10 @@ The archived 22:48 snapshot preserves the supplied text, including four unnumber
 | On desktop, adding a photo to an existing post has no file picker | #466 |
 | The recording account can hit the hourly model cap on camera | #467 |
 
-The first three relate to unmerged #462 and remain open. The recording-cap issue is recorded for planning; no production limit was changed. Existing #348/#351 and other historical entries were not reopened or treated as new execution orders. The fresh-main #450 acceptance result is [recorded separately](evidence/issue450-main/README.md): 567 passed / 0 failed / 6 existing skips, DB 32/32 and lint 0 errors / 6 warnings, all matching README. #450 is now closed. Its historical backlog text remains verbatim as the owner requested.
+The first three relate to unmerged #462 and remain open. The recording-cap issue is recorded for planning; no production limit was changed. Existing #348/#351 and other historical entries were not reopened or treated as new execution orders. The fresh-main #450 acceptance result is recorded separately in the removed issue450-main evidence tree: 567 passed / 0 failed / 6 existing skips, DB 32/32 and lint 0 errors / 6 warnings, all matching README. #450 is now closed. Its historical backlog text remains verbatim as the owner requested.
 
 ### Concurrent update preserved
 
-While the fresh-main acceptance ran, watch-agent pushed commit `21e57fd0f326ff293a74b76c0fb732cf6581f453` to this same docs branch. It supplies a 22:54 BACKLOG.md with #468–#471. The coder merged that remote commit without overwriting it and archived the exact owner-supplied 22:48 version separately. The archive hash above still matches the supplied message.
+While the fresh-main acceptance ran, watch-agent pushed commit `21e57fd0f326ff293a74b76c0fb732cf6581f453` to this same docs branch, recording #468–#471 in a since-removed repository backlog copy. The coder merged that remote commit without overwriting it and archived the exact owner-supplied 22:48 version separately. The archive hash above still matches the supplied message.
 
 The four later issues duplicate the four earlier ones: #468/#464 (kcal grouping), #469/#465 (desktop dimensions), #470/#466 (attachment picker), #471/#467 (recording cap). All remain open for PM reconciliation; only #450 had an explicit closure order. No new scope or fleet start is inferred from the concurrent update.

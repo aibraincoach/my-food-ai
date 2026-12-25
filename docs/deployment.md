@@ -4,7 +4,7 @@
 
 ## Fleet14 production — November 4, 2026
 
-Latest runtime, observed10:02UTC: main376e3306942161a5e659e8d99c85154c8ac26a35 is READY as dpl_Df6AGNF8r9vBjiNF2Jh4ghNNYimM after#581. Alias identity, health200 and an authenticated v2 image200 were verified. #579 has23 final targeted test passes and two complete external reviews; its whole tree was not rerun through the original603-test suite. [Validation](evidence/issue579/validation.md), [production proof](evidence/issue579/production.json). The paragraph below records the original seven-PR Fleet14 deployment.
+Latest runtime, observed10:02UTC: main376e3306942161a5e659e8d99c85154c8ac26a35 is READY as dpl_Df6AGNF8r9vBjiNF2Jh4ghNNYimM after#581. Alias identity, health200 and an authenticated v2 image200 were verified. #579 has23 final targeted test passes and two complete external reviews; its whole tree was not rerun through the original603-test suite. Validation, production proof. The paragraph below records the original seven-PR Fleet14 deployment.
 
 ## Fleet 15 production — November 4, 2026
 

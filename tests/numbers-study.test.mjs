@@ -13,7 +13,7 @@ const fixture = t => { const dir = mkdtempSync(path.join(tmpdir(), 'f32-study-te
 test('non-finite stored or estimated totals are incomplete and never counted as agreeing or disagreeing', () => {
   for (const bad of [NaN, Infinity, -Infinity]) {
     for (const [estimate, stored] of [[100, bad], [bad, 100]]) {
-      const r = compareStudy([{ meal: 'meal-01', complete: true, kcal: estimate }], { 'meal-01': '12345678' }, { '12345678': stored });
+      const r = compareStudy([{ meal: 'meal-01', complete: true, kcal: estimate }], { 'meal-01': 'a0000001' }, { 'a0000001': stored });
       assert.equal(r.rows[0].complete, false); assert.equal(r.rows[0].agrees, null);
       assert.equal(r.complete, 0); assert.equal(r.agree, 0); assert.equal(r.closes, false);
     }
@@ -54,7 +54,7 @@ test('the CLI runs when its path contains spaces and percent characters', t => {
 });
 
 test('an explicitly empty sealed food list stays incomplete during comparison', () => {
-  const r = compareStudy([{ meal: 'meal-01', complete: true, kcal: 0, foods: [] }], { 'meal-01': '12345678' }, { '12345678': 0 });
+  const r = compareStudy([{ meal: 'meal-01', complete: true, kcal: 0, foods: [] }], { 'meal-01': 'a0000001' }, { 'a0000001': 0 });
   assert.equal(r.rows[0].complete, false); assert.equal(r.rows[0].agrees, null); assert.equal(r.complete, 0);
 });
 

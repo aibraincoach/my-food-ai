@@ -51,14 +51,14 @@ Own Firefox19515 stopped; no own application/backend/container remains. A fresh 
 
 The exact BACKLOG.md commit282944477d2305e3ed2cc26c46103b7d655f1d50 is included as an ancestor of this docs branch, with its file bytes preserved. Two additional owner-supplied Wall entries from its ancestry are retained verbatim. Docs are pushed once for this closeout; #600/#577/#558 stay open. The handover ZIP and separate Wall are preserved byte-for-byte. The run15-docs worktree is removed after publication while its protected uploads directory is retained at the same path. No new handover export is generated.
 
-Protected/unowned exceptions: `/home/opc/Projects/my-food-ai` is now the planner's run16/docs checkout and is left untouched, including its Fleet16 plan; `/tmp/my-food-ai-backlog-docs` and `/tmp/my-food-ai-speed-audit` are not established as Fleet15 resources and remain. The existing authenticated Firefox9223 and its tabs/profile remain. Four held remote branches remain for their PRs. The Vercel protection-bypass secret is unchanged. This closes only the newly authorized five-PR merge/check/cleanup round; it does not claim the four held features deployed, the owner role updated, unrun original-plan acceptance passed or outstanding issues closed.
+Protected/unowned exceptions: the main project checkout is now the planner's run16/docs checkout and is left untouched, including its Fleet16 plan; `/tmp/my-food-ai-backlog-docs` and `/tmp/my-food-ai-speed-audit` are not established as Fleet15 resources and remain. The existing authenticated Firefox9223 and its tabs/profile remain. Four held remote branches remain for their PRs. The Vercel protection-bypass secret is unchanged. This closes only the newly authorized five-PR merge/check/cleanup round; it does not claim the four held features deployed, the owner role updated, unrun original-plan acceptance passed or outstanding issues closed.
 
 ## Earlier implementation checkpoints
 
 The following sections retain their earlier observation cutoffs. Their unmerged/migration-pending/owner-ruling statements are superseded by the closeout above.
 
 
-Updated 2026-11-04T13:49:35.672Z for PM replacement. All nine code PRs are open. No Fleet 15 PR has merged, no production migration or role update has run, and no production-after acceptance or issue closure is claimed. The supplied plan is preserved byte-for-byte in [plan-run15.md](plan-run15.md). This docs PR is the final-step push and remains unmerged.
+Updated 2026-11-04T13:49:35.672Z for PM replacement. All nine code PRs are open. No Fleet 15 PR has merged, no production migration or role update has run, and no production-after acceptance or issue closure is claimed. The supplied plan is preserved byte-for-byte in the removed plan-run15.md attachment. This docs PR is the final-step push and remains unmerged.
 
 ## Reconciliation with deployed Fleet 14 work
 

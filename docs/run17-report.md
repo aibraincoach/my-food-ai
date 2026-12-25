@@ -28,7 +28,7 @@ Two of the nine readings were over one second. The only all-under-one-second bat
 
 ### R6 (#615)
 
-Firefox BiDi, local app + production Supabase, migration **0056**, caption **`a glass of beer`**, fixture `plate3.jpg`. Evidence: `docs/evidence/run17/beer-v2.json`.
+Firefox BiDi, local app + production Supabase, migration **0056**, caption **`a glass of beer`**, fixture `plate3.jpg`. Raw receipt files from the run were removed from the public tree; this section records only what was observed in the driver output.
 
 - **Settle — observed.** First post **`ready`**, item **glass of beer**, `posts.question` set (Clarification needed), feed card present, Home strip row present.
 - **Answer — observed.** First option + **Done** → `question` cleared; the correction ran (`processing`, then ready).
@@ -53,4 +53,4 @@ Firefox BiDi, local app + production Supabase, migration **0056**, caption **`a 
 
 ## Note added 2026-11-17 (#690)
 
-A post captioned "Fleet 17 post-close 2" (id starting `d37b129e`) was created on test account 2 at 16:21 UTC, between the "retry" batch at 16:16 and the "v4" batch at 16:23. No receipt covers it, so it is not one of the nine readings above. Whether a fourth close-time batch ran cannot be shown either way. The post and its upload draft were deleted in Fleet 27.
+A post captioned "Fleet 17 post-close 2" (fixture id prefix `a0000099`) was created on test account 2 at 16:21 UTC, between the "retry" batch at 16:16 and the "v4" batch at 16:23. No receipt covers it, so it is not one of the nine readings above. Whether a fourth close-time batch ran cannot be shown either way. The post and its upload draft were deleted in Fleet 27.

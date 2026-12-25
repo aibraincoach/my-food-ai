@@ -65,4 +65,4 @@ Copy `.env.example` to `.env.local` and fill in the server-only values it names,
 
 ## How this repository was built
 
-Coding agents built it under written contracts, kept here: [planner contract](docs/planner-contract.md), [PM contract](docs/pm-contract.md), [review policy](REVIEW_POLICY.md), [backlog](BACKLOG.md).
+Coding agents built it under written contracts, kept here: [planner contract](docs/planner-contract.md), [PM contract](docs/pm-contract.md), and [review policy](REVIEW_POLICY.md).

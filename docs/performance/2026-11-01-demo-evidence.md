@@ -19,14 +19,14 @@ Sanitized timestamps, stored test-post results and retained correction history. 
       "name": "post published",
       "at": "2026-11-01T01:12:37.378Z",
       "elapsedMs": 10082,
-      "id": "c069f60e-5ef8-4082-89b1-a199cc23f2d6",
+      "id": "00000000-0000-4000-8000-000000000301",
       "file": "02.jpg"
     },
     {
       "name": "meal ready in feed",
       "at": "2026-11-01T01:12:51.728Z",
       "elapsedMs": 24432,
-      "id": "c069f60e-5ef8-4082-89b1-a199cc23f2d6"
+      "id": "00000000-0000-4000-8000-000000000301"
     },
     {
       "name": "SAM outlines visible",
@@ -47,14 +47,14 @@ Sanitized timestamps, stored test-post results and retained correction history. 
       "name": "post published",
       "at": "2026-11-01T01:13:07.325Z",
       "elapsedMs": 40029,
-      "id": "e43ac7dc-128a-4032-b530-f5463a37618b",
+      "id": "00000000-0000-4000-8000-000000000302",
       "file": "07.jpg"
     },
     {
       "name": "genuine needs-input strip visible",
       "at": "2026-11-01T01:13:13.650Z",
       "elapsedMs": 46354,
-      "id": "e43ac7dc-128a-4032-b530-f5463a37618b"
+      "id": "00000000-0000-4000-8000-000000000302"
     },
     {
       "name": "finish: Days visible",
@@ -64,7 +64,7 @@ Sanitized timestamps, stored test-post results and retained correction history. 
   ],
   "stored-proof": [
     {
-      "postId": "c069f60e-5ef8-4082-89b1-a199cc23f2d6",
+      "postId": "00000000-0000-4000-8000-000000000301",
       "post": {
         "status": "ready",
         "needs_input": null
@@ -125,7 +125,7 @@ Sanitized timestamps, stored test-post results and retained correction history. 
       }
     },
     {
-      "postId": "e43ac7dc-128a-4032-b530-f5463a37618b",
+      "postId": "00000000-0000-4000-8000-000000000302",
       "post": {
         "status": "needs_input",
         "needs_input": {

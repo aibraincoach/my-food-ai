@@ -1,8 +1,7 @@
 import fs from'node:fs';import{createHash}from'node:crypto';import path from'node:path';import{spawnSync}from'node:child_process';import{parseArgs}from'node:util';import{findingSchema,validFinding}from'./correction-evidence.mjs';
 import{validatePhotoSample}from'./photos.mjs';
 import{privateDir,writeJson,readJson,isMain,refuseExisting}from'./study-io.mjs';
-const plan=fs.readFileSync(new URL('../../docs/plan-fleet56.md',import.meta.url),'utf8');
-export const RUBRIC=plan.slice(plan.indexOf('> For each meal, answer'),plan.indexOf('>\n> End of rubric.')).trimEnd().split('\n').map(line=>line.replace(/^> ?/,'')).join('\n');
+export const RUBRIC=fs.readFileSync(new URL('./photo-rubric.md',import.meta.url),'utf8').replace(/\s+$/,'');
 const values=['right','wrong','cannot tell'],fields=['food','record','weight','value'];
 const references=['plate or bowl','hand','cutlery','pack size','none'];
 export const verdictSchema={type:'object',additionalProperties:false,properties:{...Object.fromEntries(fields.map(k=>[k,{type:'string',enum:values}])),weight_reference:{type:'string',enum:references},shares:{type:'array',items:{type:'object',additionalProperties:false,properties:{item_id:{type:'string'},photo_share_left:{anyOf:[{type:'number',minimum:0,maximum:1},{type:'null'}]}},required:['item_id','photo_share_left']}},notes:{type:'string'},findings:{type:'array',items:findingSchema}},required:[...fields,'weight_reference','shares','notes','findings']};

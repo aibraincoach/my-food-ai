@@ -6,7 +6,7 @@ Nutrition rows now hold selected/copied source, matcher version, name and refere
 
 The diagnostic text cap is 512 characters per request/response field after redaction. USDA search/detail/barcode trace responses carry identities rather than food records. Kind, time, duration, chosen ID and error remain separate fields. Trace retention is a plain 30-day rule.
 
-A local scripted meal (100 g raw jackfruit) traversed the real identify, search, choose and trace serialization code on base 8f5c9a98 and the changed tree. Both selected USDA ID 174687. Candidates came from the existing public USDA fixture tests/fixtures/fdc/fried-cempedak.json. All network transports were intercepted; no provider or production requests occurred. This is a deterministic fixture, not a production-size estimate or a complete meal publication benchmark.
+A local scripted meal (100 g raw jackfruit) traversed the real identify, search, choose and trace serialization code on the pre-change base tree and the changed tree. Both selected USDA ID 174687. Candidates came from the existing public USDA fixture tests/fixtures/fdc/fried-cempedak.json. All network transports were intercepted; no provider or production requests occurred. This is a deterministic fixture, not a production-size estimate or a complete meal publication benchmark.
 
 PostgreSQL sums of pg_column_size(request_text)+pg_column_size(response_text), using the captured trace text:
 
