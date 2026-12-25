@@ -1,6 +1,5 @@
 import {recordServedMeals} from '@/lib/social/meal-statistics';
-import MealReplies from '@/components/social/MealReplies';
-import MealReactions from '@/components/social/MealReactions';
+import SharedMealBody from '@/components/social/SharedMealBody';
 import ExampleMeal from '@/components/social/ExampleMeal';
 import {withSharedReturn} from '@/lib/auth/shared-return';
 import LegalLinks from '@/components/legal/LegalLinks';
@@ -15,10 +14,7 @@ import {createClient} from '@/lib/supabase/server';
 import {isUuid} from '@/lib/posts/items';
 import {readSocialCards,type SharedCard} from '@/lib/social/read';
 import {readPublicMeals} from '@/lib/social/public-read';
-import {socialCardPost} from '@/lib/social/card';
 import {publicAppUrl,APP_NAME} from '@/lib/brand';
-import PostCard from '@/components/PostCard';
-import LiveNutritionCard from '@/components/LiveNutritionCard';
 import CaptureMessages from '@/components/i18n/CaptureMessages';
 import TabsLayout from '@/app/(tabs)/layout';
 
@@ -55,8 +51,6 @@ async function SharedMealLoaded({params}:{params:Promise<{id:string}>}){
 async function SharedMealContent({card,signedIn,joined}:{card:SharedCard;signedIn:boolean;joined:boolean}){
  const t=await getTranslations('social');
  if(card.example){const errors=await getTranslations('errors');return <ExampleMeal card={card} getStarted={errors('getStarted')} signedIn={signedIn}/>;}
- return <main className="flex flex-col"><header className="flex min-h-top-safe items-center gap-4 px-screen-x"><Link href="/" className="flex min-h-tap items-center underline">{t('feedTitle')}</Link><h1 className="text-title">{title(card)}</h1></header><PostCard post={socialCardPost(card)} showDate publicReadOnly={!signedIn}/>
- <div className="px-screen-x"><MealReactions postId={card.id} owner={card.follow_state==='self'} signedIn={joined} likes={card.like_count} comments={card.comment_count} liked={card.liked_by_me}/></div>
- <MealReplies postId={card.id} signedIn={joined}/>
- {!signedIn&&<><LiveNutritionCard items={card.items} eatenAt={card.eaten_at}/><div className="flex flex-col gap-3 p-screen-x"><Link href={withSharedReturn('/sign-up','/social/'+card.id)} className="flex min-h-tap items-center justify-center rounded-field bg-text px-6 font-semibold text-surface">{t('joinToFollow')}</Link><Link href={withSharedReturn('/sign-in','/social/'+card.id)} className="min-h-tap text-center underline">{t('signIn')}</Link></div></>}<footer><LegalLinks/></footer></main>;
+ return <main className="flex flex-col"><header className="flex min-h-top-safe items-center gap-4 px-screen-x"><Link href="/" className="flex min-h-tap items-center underline">{t('feedTitle')}</Link><h1 className="text-title">{title(card)}</h1></header><SharedMealBody card={card} joined={joined}/>
+ {!signedIn&&<div className="flex flex-col gap-3 p-screen-x"><Link href={withSharedReturn('/sign-up','/social/'+card.id)} className="flex min-h-tap items-center justify-center rounded-field bg-text px-6 font-semibold text-surface">{t('joinToFollow')}</Link><Link href={withSharedReturn('/sign-in','/social/'+card.id)} className="min-h-tap text-center underline">{t('signIn')}</Link></div>}<footer><LegalLinks/></footer></main>;
 }

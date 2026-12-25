@@ -1,4 +1,7 @@
 'use client';
+import {numbersOf} from '@/lib/social/shared-numbers';
+import {SharedNumbersBox} from './SharedNumbers';
+import {useSharedCard} from './use-shared-card';
 import UndoToast from '@/components/UndoToast';
 import {ActionButton} from '@/components/ui/ActionButton';
 
@@ -33,7 +36,7 @@ function useDiscoverPage<T>(tab: Tab, enabled: boolean, identify: (item: T) => s
     if (!enabled) return;
     const controller = new AbortController();
     const budget = abortSignals.scope([controller.signal],9000);
-    const url = '/api/discover?tab='+tab+(cursor?'&before='+encodeURIComponent(cursor):'');
+    const url = '/api/discover?unfinished=1&tab='+tab+(cursor?'&before='+encodeURIComponent(cursor):'');
     void fetch(url,{cache:'no-store',signal:budget.signal})
       .then(async response=>{
         if(!response.ok) throw Error();
@@ -168,11 +171,12 @@ function Follow({handle,state,example,signedIn,onFollow,followRequest}:{
   </div>;
 }
 
-function DiscoverCard({meal,followState,signedIn,onJoin,onFollow,followRequest}:{meal:DiscoverMeal;followState:FollowState;onJoin:()=>void}&FollowActions) {
+function DiscoverCard({meal:initial,followState,signedIn,onJoin,onFollow,followRequest}:{meal:DiscoverMeal;followState:FollowState;onJoin:()=>void}&FollowActions) {
   const locale=useLocale() as Locale;
   const nutrition=useTranslations('nutrition');
+  const {card:meal,element}=useSharedCard(initial,signedIn);
   const t=useTranslations('discover');
-  return <article className="min-w-0 pb-4">
+  return <article className="min-w-0 pb-4"><div ref={element}>
     <div className="flex min-h-[52px] items-center gap-2">
       <Link href={'/people/'+encodeURIComponent(meal.handle)} className="flex min-w-0 items-center gap-2">
         <Avatar handle={meal.handle} publicUrl={meal.avatar_url} sizePx={32}/>
@@ -183,14 +187,14 @@ function DiscoverCard({meal,followState,signedIn,onJoin,onFollow,followRequest}:
       <Follow handle={meal.handle} state={followState} example={meal.example} signedIn={signedIn} onFollow={onFollow} followRequest={followRequest}/>
     </div>
     <Link href={'/social/'+meal.id} aria-label={t('openMeal',{handle:meal.handle})} className="block aspect-[5/3] overflow-hidden rounded-field bg-card">
-      <img src={meal.photos[0].url} alt="" className="size-full object-cover" loading="lazy" decoding="async"/>
+      {meal.photos[0]&&<img src={meal.photos[0].url} alt="" className="size-full object-cover" loading="lazy" decoding="async"/>}
     </Link>
     {!meal.example&&<MealReactions postId={meal.id} signedIn={signedIn} likes={meal.like_count} comments={meal.comment_count} liked={meal.liked_by_me} onJoin={onJoin}/>}
-    <div className="flex items-baseline gap-1.5">
+    <SharedNumbersBox numbers={numbersOf(meal)}><div className="flex items-baseline gap-1.5">
       <span className="text-[24px] font-light">{formatTotalEnergy(sumNutrition(meal.items),nutrition,locale)}</span>
       <span className="text-[13px] text-muted">kcal</span>
-    </div>
-  </article>;
+    </div></SharedNumbersBox>
+  </div></article>;
 }
 
 function PersonRow({person,followState,signedIn,onFollow,followRequest}:{person:DiscoverPerson;followState:FollowState}&FollowActions) {

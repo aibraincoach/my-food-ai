@@ -3,6 +3,7 @@ import {abortSignals} from '@/lib/cancellation';
 import {createClient} from '@/lib/supabase/server';
 import {engagementError, engagementHeaders} from '@/lib/social/engagement-route';
 import {parseFeedCursor} from '@/lib/posts/feed-cursor';
+import {forPage,takesUnfinished} from '@/lib/social/shared-numbers';
 import {readDiscoverMeals, readDiscoverPeople} from '@/lib/social/discover';
 
 export async function GET(request: Request) {
@@ -18,7 +19,8 @@ export async function GET(request: Request) {
     const db = await createClient(abortSignals.any([request.signal, abortSignals.timeout(8000)]));
     if (tab === 'people') return Response.json(await readDiscoverPeople(db, before), {headers: engagementHeaders});
     const viewer = mealStatisticsViewer(db);
-    const data = await readDiscoverMeals(db, before, params.get('unfollowed') === '1');
+    const page = await readDiscoverMeals(db, before, params.get('unfollowed') === '1');
+    const data = {...page, items: forPage(page.items, takesUnfinished(params))};
     if (request.method==='GET'&&data.items.length) recordServedMeals(data.items.map(meal=>meal.id),await viewer);
     return Response.json(data, {headers: engagementHeaders});
   } catch {
