@@ -263,7 +263,7 @@
     "unavailable": true
   },
   {
-    "name": "spicy Indonesian fried macaroni snack",
+    "name": "Chili crunch tube snack",
     "caption": "Crunchy chili macaroni curls in a paper snack cup with napkins.",
     "requires": [
       [
@@ -280,7 +280,7 @@
   },
   {
     "name": "cendol",
-    "caption": "Shaved ice with pandan jelly strips, coconut milk, and palm sugar syrup.",
+    "caption": "Cendol.",
     "requires": [
       [
         "cendol",

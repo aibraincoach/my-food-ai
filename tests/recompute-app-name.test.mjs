@@ -18,14 +18,14 @@ for(const sourceRef of ['unavailable:unknown_cocktail:謎:  ABC cocktail','unava
  for(const ref of ['label','barcode-own:0123','barcode:0123','off:50601234567890','user:typed'])assert.ok(PACKAGE_SOURCE.test(ref),ref);
  for(const ref of ['174195','estimate:Salami','unavailable:no_match',''])assert.ok(!PACKAGE_SOURCE.test(ref),ref);
  const label={calories:null,protein_g:null,carbs_g:null,fat_g:null,fibre_g:null,sugar_g:null,sodium_mg:null,micronutrients:[],source_ref:sourceRef,resolution:null,food_category:null};
- const current={id:'copy',name:'Packaged food',portion_grams:null,portion_text:'220 ml',supersedes:'original',source:'user'};
+ const current={id:'copy',name:'Packaged food',portion_grams:null,portion_text:'355 ml',supersedes:'original',source:'user'};
  const stored=new Map([['original',{post_item_id:'original',...label}]]);
  let batch=null,summary=null;
  const reply=(init,rows)=>(new Headers(init?.headers).get('Accept')??'').includes('vnd.pgrst.object')?Response.json(rows[0]??null):Response.json(rows);
  const db=createClient('http://127.0.0.1:1','fixture',{auth:{persistSession:false},global:{fetch:async(input,init)=>{
   const url=new URL(input);const path=url.pathname;
   if(path.endsWith('/current_post_items'))return reply(init,[current]);
-  if(path.endsWith('/post_items'))return reply(init,[{id:'original',name:'Packaged food',portion_grams:null,portion_text:'220 ml',supersedes:null}]);
+  if(path.endsWith('/post_items'))return reply(init,[{id:'original',name:'Packaged food',portion_grams:null,portion_text:'355 ml',supersedes:null}]);
   if(path.endsWith('/item_nutrition')){
    if(init?.method==='POST'){batch=JSON.parse(init.body);for(const row of batch)stored.set(row.post_item_id,row);return new Response(null,{status:201});}
    const filter=url.searchParams.get('post_item_id')??'';
