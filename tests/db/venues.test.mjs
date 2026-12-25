@@ -74,6 +74,9 @@ test('venues link, owner-only move/unlink, grey pin, map pins and closed venues'
    if row.place_id is not null or row.place_distance_m is not null then raise exception 'unlink kept the venue'; end if;
    if row.lat<>mlat or row.lng<>mlng or row.accuracy_m is distinct from macc then raise exception 'unlink did not restore owner coordinates: % % %',row.lat,row.lng,row.accuracy_m; end if;
    if (select show_on_map from public.posts where id=p1) then raise exception 'unlink left show_on_map on'; end if;
+   perform public.unlink_meal_venue(p1);
+   select * into row from public.post_locations where post_id=p1;
+   if row.lat<>mlat or row.lng<>mlng or row.accuracy_m is distinct from macc then raise exception 'idempotent unlink deleted meal coordinates: % % %',row.lat,row.lng,row.accuracy_m; end if;
    -- Venue A then venue B: remove still restores the original meal position.
    perform public.move_meal_to_venue(p1,'gers-spillstone');
    perform public.move_meal_to_venue(p1,'gers-bannock');

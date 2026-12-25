@@ -89,9 +89,9 @@ language plpgsql security definer set search_path = public, pg_temp as $$
 declare loc record;
 begin
   perform public.owned_meal(p_post);
-  select l.owner_lat, l.owner_lng, l.owner_accuracy_m into loc
-    from public.post_locations l where l.post_id = p_post;
-  if not found then return; end if;
+  select l.place_id, l.owner_lat, l.owner_lng, l.owner_accuracy_m into loc
+    from public.post_locations l where l.post_id = p_post for update;
+  if not found or loc.place_id is null then return; end if;
   if loc.owner_lat is null and loc.owner_lng is null then
     delete from public.post_locations where post_id = p_post;
   else
