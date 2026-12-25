@@ -114,7 +114,7 @@ for (const failure of ['read', 'write', 'throw', 'collision']) test(`callback pr
   const fixture = callback({failure}), response = await fixture.run();
   const destination = new URL(response.headers.get('location'));
   assert.equal(destination.pathname, '/choose-handle');
-  assert.equal(destination.searchParams.get('error'), authMessages.en.auth[failure==='collision'?'takenHandle':'handleFailure']);assert.equal(destination.searchParams.get('handle'),'chosen');
+  assert.equal(destination.searchParams.get('error'), failure==='collision'?'takenHandle':'handleFailure');assert.equal(destination.searchParams.get('handle'),'chosen');
   assert.equal(response.cookies.get('synthetic-session')?.value, 'fixture');
   assert.doesNotMatch(destination.href, /PRIVATE|synthetic-code/);
 });
@@ -132,6 +132,6 @@ for (const shape of [{verified: null}, {identityError: {message: 'PRIVATE'}}]) t
 
 for(const failure of ['read','write','throw','collision'])test('Japanese callback '+failure+' localizes recovery while keeping verified cookies',async()=>{
  const fixture=callback({failure,locale:'ja'}),response=await fixture.run(),destination=new URL(response.headers.get('location'));
- assert.equal(destination.pathname,'/choose-handle');assert.equal(destination.searchParams.get('error'),authMessages.ja.auth[failure==='collision'?'takenHandle':'handleFailure']);assert.equal(destination.searchParams.get('handle'),'chosen');assert.doesNotMatch(destination.searchParams.get('error'),/Your|account|PRIVATE/);assert.equal(response.cookies.get('synthetic-session')?.value,'fixture');
+ assert.equal(destination.pathname,'/choose-handle');assert.equal(destination.searchParams.get('error'),failure==='collision'?'takenHandle':'handleFailure');assert.equal(destination.searchParams.get('handle'),'chosen');assert.doesNotMatch(destination.searchParams.get('error'),/Your|account|PRIVATE/);assert.equal(response.cookies.get('synthetic-session')?.value,'fixture');
 });
-test('Japanese unverified callback stays neutral and cannot provision or enter profile recovery',async()=>{const fixture=callback({verified:null,locale:'ja'}),response=await fixture.run(),destination=new URL(response.headers.get('location'));assert.equal(destination.pathname,'/welcome');assert.equal(destination.searchParams.get('error'),authMessages.ja.auth.signinFailure);assert.equal(fixture.adminCalls.length,0);assert.equal(fixture.writes.length,0);});
+test('Japanese unverified callback stays neutral and cannot provision or enter profile recovery',async()=>{const fixture=callback({verified:null,locale:'ja'}),response=await fixture.run(),destination=new URL(response.headers.get('location'));assert.equal(destination.pathname,'/welcome');assert.equal(destination.searchParams.get('error'),'signinFailure');assert.equal(fixture.adminCalls.length,0);assert.equal(fixture.writes.length,0);});

@@ -60,7 +60,7 @@ test('route rejects invalid, signed-out, cross-owner, deleted and foreign-path m
  ]) {
   const r=route(setup),response=await r.get(params,search);
   assert.equal(response.status,status);assert.equal(r.calls.fetch,0);assert.equal(r.calls.sign,0);
-  assert.equal(response.headers.get('cache-control'),'private, no-store');
+  assert.equal(response.headers.get('cache-control'),'private, no-store');assert.equal(response.headers.get('vary'),'Cookie');
  }
 });
 
@@ -68,7 +68,7 @@ test('authorized route binds both media and post, uses fixed storage origin and 
  const source=await sharp({create:{width:1080,height:1080,channels:3,background:'#a44c32'}}).jpeg().toBuffer();
  const r=route({sourceFetch:async(url,init)=>{assert.equal(url.origin,'https://storage.example');assert.equal(url.pathname,`/storage/v1/object/authenticated/media/${owner}/${post}/0.jpg`);assert.equal(init.redirect,'error');assert.equal(init.headers.Authorization,'Bearer '+ownerToken);return new Response(source);}});
  const response=await r.get(),body=Buffer.from(await response.arrayBuffer());
- assert.equal(response.status,200);assert.equal(response.headers.get('vary'),null);assert.equal(response.headers.get('cache-control'),'private, max-age=31536000, immutable');assert.equal(response.headers.get('content-type'),'image/webp');assert.equal(response.headers.get('x-content-type-options'),'nosniff');
+ assert.equal(response.status,200);assert.equal(response.headers.get('vary'),'Cookie');assert.equal(response.headers.get('cache-control'),'private, max-age=31536000, immutable');assert.equal(response.headers.get('content-type'),'image/webp');assert.equal(response.headers.get('x-content-type-options'),'nosniff');
  assert.deepEqual(r.filters,[['id',media],['post_id',post]]);assert.equal(r.calls.fetch,1);assert.equal(r.calls.sign,0);
  const info=await sharp(body).metadata();assert.equal(info.width,1080);assert.equal(info.height,1080);assert.ok(body.length<=600_000);
 });
@@ -128,7 +128,7 @@ test('matching ETag revalidates ownership before 304 without varying immutable i
  const r=route({sourceFetch:async()=>{throw Error('Conditional read must not fetch Storage');}});
  const response=await r.get({owner,post,media},'',{'If-None-Match':`"${media}-sharp-v2-1080.webp"`});
  assert.equal(response.status,304);assert.equal(response.headers.get('etag'),`"${media}-sharp-v2-1080.webp"`);
- assert.equal(response.headers.get('vary'),null);assert.equal(response.headers.get('cache-control'),'private, max-age=31536000, immutable');
+ assert.equal(response.headers.get('vary'),'Cookie');assert.equal(response.headers.get('cache-control'),'private, max-age=31536000, immutable');
  assert.equal(r.calls.auth,0);assert.equal(r.calls.select,1);assert.equal(r.calls.fetch,0);assert.equal(r.calls.sign,0);
  const unsigned=route({user:null});const denied=await unsigned.get({owner,post,media},'',{'If-None-Match':`"${media}-sharp-v2-1080.webp"`});
  assert.equal(denied.status,401);assert.equal(denied.headers.get('cache-control'),'private, no-store');

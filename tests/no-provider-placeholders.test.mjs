@@ -1,3 +1,4 @@
+import * as errorCodes from '../src/lib/auth/error-codes.ts';
 import * as sharedReturn from '../src/lib/auth/shared-return.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import{readFileSync}from'node:fs';import vm from'node:vm';import ts from'typescript';import{createTranslator}from'next-intl';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
@@ -8,7 +9,7 @@ for(const locale of['en','ja'])test(locale+' Sign in renders the working email f
  const jsx=(type,props)=>typeof type==='function'?type(props):({type,props});
  const translate=namespace=>createTranslator({locale,namespace,messages,onError:e=>{throw e;},getMessageFallback:({error})=>{throw error;}});
  const dependencies={
-  '@/lib/auth/shared-return':sharedReturn,
+  '@/lib/auth/error-codes':errorCodes,'@/lib/auth/shared-return':sharedReturn,
   'react/jsx-runtime':{jsx,jsxs:jsx},react:{Suspense:({children})=>children,useRef:value=>({current:value}),useState:value=>[value,()=>{}],useTransition:()=>[false,()=>{}]},
   'next-intl':{useTranslations:translate},'next-intl/server':{getTranslations:async namespace=>translate(namespace)},
   'next/server':{connection:async()=>{}},'next/navigation':{unstable_rethrow(){}},'next/link':{default:props=>({type:'a',props})},

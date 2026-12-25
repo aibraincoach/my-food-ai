@@ -58,6 +58,7 @@
     "confirmEmail": "Confirm your email address before you sign in.",
     "tooManyAttempts": "Too many attempts. Wait a moment, then try again.",
     "signinFailure": "Sign-in could not be completed. Try again.",
+    "signinCancelled": "Sign-in was cancelled.",
     "enterEmail": "Enter your email address.",
     "resetFailure": "The reset email could not be sent. Try again.",
     "passwordLength": "Use at least 8 characters for your password.",

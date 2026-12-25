@@ -17,7 +17,7 @@ test('Round12 signup presents Email Handle Password and retains signed-in recove
  }
  assert.match(choose,/t\('handleHelp'\)/);
  assert.match(choose,/error={handleError}/);
- assert.match(choose,/error===t\('takenHandle'\)/);
+ assert.match(choose,/error==='takenHandle'/);
  assert.match(choose,/action={chooseHandle}/);
  assert.match(signup,/name="handle"/);assert.match(signup,/state.handleError/);assert.match(signup,/t\('handleHelp'\)/);
  assert.match(signup,/t\('createYourAccount'\)/);
@@ -57,7 +57,7 @@ test('chosen-handle collision preserves Auth and opens typed signed-in recovery'
  await assert.rejects(exports.signUp({},form),e=>{
   const url=new URL(e.url,'https://noexcusesfoodapp.tech');
   assert.equal(url.pathname,'/choose-handle');
-  assert.equal(url.searchParams.get('error'),'That handle is taken. Choose another.');assert.equal(url.searchParams.get('handle'),'taken');
+  assert.equal(url.searchParams.get('error'),'takenHandle');assert.equal(url.searchParams.get('handle'),'taken');
   assert.doesNotMatch(url.href,/PRIVATE/);return true;
  });
  assert.equal(writes.length,1);assert.equal(reads,2);
