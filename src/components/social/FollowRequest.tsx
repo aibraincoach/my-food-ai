@@ -48,7 +48,7 @@ export default function FollowRequest({request,viewer,large=false,onAnswered}:{r
   undoable?.flush();
   const mine=delayAction(5000,async keepalive=>{
    declining.current=null;if(undoable===mine)undoable=null;setToast(null);busy.current=false;
-   try{if(await sendFollow(viewer,{action:'decline',handle},Boolean(keepalive))==='not_waiting')setDone({now:'not_waiting',offer:'none'});router.refresh();}catch{declinedNow.remove(viewer,handle);setDone(null);setPhase('kept');}
+   try{if(await sendFollow(viewer,{action:'decline',handle},Boolean(keepalive))==='not_waiting')setDone({now:'not_waiting',offer:'none'});declinedNow.sent(viewer,handle);router.refresh();}catch{declinedNow.remove(viewer,handle);setDone(null);setPhase('kept');}
   },{flushOnHidden:true});
   declining.current=undoable=mine;
  };
@@ -58,7 +58,7 @@ export default function FollowRequest({request,viewer,large=false,onAnswered}:{r
   catch{setLater('failed');}finally{busy.current=false;}
  };
  // Once the decline is sent, nothing can bring the request back, so it is never shown as restored.
- const restore=()=>{if(!declining.current)return;declining.current.undo();declining.current=undoable=null;busy.current=false;declinedNow.remove(viewer,handle);setDone(null);setPhase('ask');setToast('restored');};
+ const restore=()=>{if(!declining.current)return;declining.current.undo();if(undoable===declining.current)undoable=null;declining.current=null;busy.current=false;declinedNow.remove(viewer,handle);setDone(null);setPhase('ask');setToast('restored');};
  const undoToast=toast&&<UndoToast key={toast} placement="follow" text={t(toast==='undo'?'declinedName':'restored',{handle})} ms={toast==='undo'?5000:3000} onUndo={toast==='undo'?restore:undefined}/>;
  const frame=(content:ReactNode,label:string)=><section aria-label={label} data-follow-request={done?.now??phase} className={large?'flex flex-col gap-3 rounded-[20px] bg-white p-4 shadow-[0_0_0_1px_#E3E0DA,0_6px_20px_rgba(26,25,23,.08)]':'flex flex-col gap-2.5 rounded-[16px] p-3.5 '+(done?'':'bg-[#F3F1EC]')}>{content}{undoToast}</section>;
 

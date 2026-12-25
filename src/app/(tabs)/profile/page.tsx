@@ -61,7 +61,7 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
       </ProfileIdentity>
       {joined.data===user.id&&<MealStatistics/>}
       <ProfileGrid initialPage={posts} />
-      <section id="profile-settings" aria-label={ts('settings')} className="scroll-mt-4"><div className="flex justify-end px-screen-x"><NotificationBell viewer={String(claims.data?.claims?.sub??'')} waiting={waiting}/></div>
+      <section id="profile-settings" aria-label={ts('settings')} className="scroll-mt-4"><div className="flex justify-end px-screen-x"><NotificationBell viewer={user.id} waiting={waiting}/></div>
       <SocialSettings defaultVisibility={profile.default_visibility} mealCount={mealCount} groupSettings={groupSettings.data?{suggestions:groupSettings.data.group_suggestions_enabled===true,notify:groupSettings.data.group_notify===true}:null}/>
       <div className="hidden gap-2 px-screen-x py-3 desktop:flex"><ConnectAgentRow userId={user.id} desktopButton/><SavedMealsButton/><SignOutButton desktopButton/></div>
       <div className="desktop:hidden"><ConnectAgentRow userId={user.id} /></div>
