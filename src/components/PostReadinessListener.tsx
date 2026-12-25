@@ -162,7 +162,7 @@ export default function PostReadinessListener() {
       if (focusInFlight) { returnAgain = true; return; }
       focusInFlight = true;
       latestRead = null; readStatuses.clear();
-      void (async () => { try { await reconcilePending();await seedPending();await discover(); } finally { focusInFlight = false; if (returnAgain && live) { returnAgain = false; focus(); } } })();
+      void (async () => { try { const reconciled = await reconcilePending();await seedPending();const user = channelUser;if (await discover() && reconciled && live && user === channelUser) setReconnectFailed(false); } finally { focusInFlight = false; if (returnAgain && live) { returnAgain = false; focus(); } } })();
     };
     let channel: ReturnType<typeof db.channel> | null = null;
     let channelUser: string | null = null;
@@ -173,19 +173,22 @@ export default function PostReadinessListener() {
       channel = null; channelUser = userId;
       pending.clear(); known.clear(); discovered = false;
       latestRead = null; readStatuses.clear(); pendingRead = null; staleRefresh = null;
-      firstDiscoveryDone = false; seedDecisionPending = false;
+      firstDiscoveryDone = false; seedDecisionPending = false; lastReconnectRead = -Infinity;
       setReconnectFailed(false);
       if (!userId) return;
       let connectedOnce = false, disconnected = false;
-      channel = db.channel("tab-post-readiness").on("postgres_changes", {
+      // Closing a channel takes a moment, so the same person signing in again gets a new name, and a late event from the old one is ignored.
+      const own = db.channel(`tab-post-readiness-${userId}-${authRevision}`).on("postgres_changes", {
         event: "*", schema: "public", table: "posts", filter: `user_id=eq.${userId}`,
       }, ({ new: row }) => {
-        if (live && channelUser === userId && "id" in row && typeof row.id === "string" && "status" in row && typeof row.status === "string") {
+        if (live && channel === own && row && typeof row === "object" && "id" in row && typeof row.id === "string" && "status" in row && typeof row.status === "string") {
           const detailOwned=!window.dispatchEvent(new CustomEvent("post-readiness", {cancelable:true,detail: {id: row.id,row}}));
           settle(row.id, row.status,true,false,detailOwned);
         }
-      }).subscribe((status) => {
-        if (!live || channelUser !== userId) return;
+      });
+      channel = own;
+      own.subscribe((status) => {
+        if (!live || channel !== own) return;
         if (status !== "SUBSCRIBED") {
           if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) disconnected = true;
           return;
@@ -202,7 +205,7 @@ export default function PostReadinessListener() {
         // Exactly one attempt per reconnect, at most once per 30 seconds per tab.
         if (Date.now() - lastReconnectRead < 30_000) return;
         lastReconnectRead = Date.now();
-        void discover().then(ok => { if (live && channelUser === userId) setReconnectFailed(!ok); });
+        void discover().then(ok => { if (live && channel === own) setReconnectFailed(!ok); });
       });
       void seedPending();
       void discover();
@@ -217,19 +220,20 @@ export default function PostReadinessListener() {
     });
     // A tab return reconciles tracked old IDs even when they are outside the newest discovery page.
     const reconcilePending = async () => {
-      if (!pending.size || checkingPending || document.visibilityState === "hidden") return;
+      if (!pending.size || checkingPending || document.visibilityState === "hidden") return true;
       checkingPending = true;
       const revision = authRevision, ids = [...pending];
       try {
         const { data,error } = await db.from("posts").select("id,status").in("id", ids);
-        if (!live || revision !== authRevision) return;
-        if (error) { setReconnectFailed(true);return; }
+        if (!live || revision !== authRevision) return true;
+        if (error) { setReconnectFailed(true);return false; }
         for (const row of data ?? []) readStatuses.set(row.id, row.status);
         for (const row of data ?? []) settle(row.id,row.status,true,true);
         const found = new Set((data ?? []).map(row=>row.id));
         for (const id of ids) if (!found.has(id)) pending.delete(id);
         setReconnectFailed(false);
-      } catch { if (live && revision === authRevision) setReconnectFailed(true); }
+        return true;
+      } catch { if (live && revision === authRevision) setReconnectFailed(true);return false; }
       finally { checkingPending = false; }
     };
     window.addEventListener("post-created", created);
