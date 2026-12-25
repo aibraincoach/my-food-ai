@@ -51,22 +51,15 @@ test('claims serialize one meal, parallelize different meals and retain completi
   sql(`update jobs set status='running' where id='${a1}';select fail_job('${a1}','stale callback',false);`);
   assert.equal(sql(`select status from posts where id='${a}';`).trim(),'ready');
   assert.equal(sql(`select mark_post_ready('${a}','${a1}');`).trim(),'f');
-  const publish=(post,jobId)=>sql(`select publish_results_card('${post}',results_card_snapshot('${post}')->>'fingerprint','${owner}/${post}/cards/fixture/card.png',1080,${jobId?`'${jobId}'`:'null'})->>'published';`).trim();
+  const publish=(post,jobId)=>sql(`select mark_post_ready('${post}',${jobId?`'${jobId}'`:'null'});`).trim()==='t'?'true':'false';
   assert.equal(publish(a,undefined),'false','retained finished owner requires a new maintenance claim');
   assert.equal(publish(a,a1),'false','old primary cannot publish after newer completion');
-  const maintenance=job(a,'card_backfill');
+  const maintenance=job(a,'recompute');
   assert.equal(sql('select (claim_owned_job()).id;').trim(),maintenance);
   assert.equal(sql(`select post_work_matches('${a}','${maintenance}');`).trim(),'t');
-  assert.equal(publish(a,maintenance),'true','actual claimed maintenance replaces finished owner and publishes');
-  sql(`select fail_job('${maintenance}','card unavailable',false);`);
+  assert.equal(publish(a,maintenance),'true','a claimed job replaces the finished owner and makes the meal ready');
+  sql(`update jobs set status='finished' where id='${maintenance}';`);
   assert.equal(sql(`select status from posts where id='${a}';`).trim(),'ready');
-  const pending=job(a);const obsolete=job(a,'card_backfill',1);
-  assert.equal(sql('select (claim_owned_job()).id;').trim(),pending,'queued primary blocks higher-priority maintenance');
-  assert.equal(sql(`select status||':'||attempts from jobs where id='${obsolete}';`).trim(),'finished:0','obsolete maintenance must leave the due queue');
-  const failedMeal=post(),failedCard=job(failedMeal,'card_backfill');
-  assert.equal(sql('select (claim_owned_job()).id;').trim(),'');
-  assert.equal(sql(`select status from jobs where id='${failedCard}';`).trim(),'finished');
-  assert.equal(sql(`select status from posts where id='${failedMeal}';`).trim(),'failed');
   // Concurrent discard follows post -> cascade job order. Failure handling
   // must wait without holding the child job lock, then accept its deletion.
   const doomed=post(),doomedJob=job(doomed);

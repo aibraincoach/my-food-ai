@@ -42,8 +42,7 @@ for(const structured of [false,true])test(`current0125 facts survive ${structure
   if not public.remove_leftovers_snapshot(p,owner,last_photo,state->>'version',first_job,rows,${message})then raise exception 'Owned removal refused';end if;
   select i.id into current_id from public.current_post_items i where i.post_id=p;
   if not exists(select 1 from public.current_post_items i join public.item_nutrition n on n.post_item_id=i.id where i.id=current_id and i.portion_grams=60 and i.not_eaten_grams=40 and n.calories=120 and n.name_ja='トースト'and n.source_ref='123'and n.record_description='Fixture toast'and n.record_data_type='Foundation')then raise exception 'Removal changed retained numbers/source/name facts';end if;
-  -- Do not let the card-only maintenance job race the next owned fixture.
-  update public.jobs set status='finished'where post_id=p and status='queued';
+  if exists(select 1 from public.jobs where post_id=p and status='queued')then raise exception 'Removal queued work for a stored picture';end if;
   insert into public.post_media(post_id,storage_path,kind,not_eaten,position)values(p,owner||'/'||p||'/3.jpg','photo',true,3)returning id into next_photo;
   insert into public.jobs(post_id,kind,status,payload)values(p,'remainder','running',jsonb_build_object('post_ownership',true,'remainder_photo_id',next_photo))returning id into j;
   update public.posts set status='processing',active_job_id=j where id=p;

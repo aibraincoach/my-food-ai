@@ -9,12 +9,6 @@ export function isOwnedPhotoPath(path: unknown, userId: string, postId: string):
     && /^(?:photos\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/)?(0|[1-9][0-9]*)\.jpg$/.test(path.slice(prefix.length));
 }
 
-export function isOwnedGeneratedCardPath(path: unknown, userId: string, postId: string): path is string {
-  const prefix = `${userId}/${postId}/cards/`;
-  return typeof path === "string" && path.startsWith(prefix)
-    && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\/card\.png$/.test(path.slice(prefix.length));
-}
-
 /** Share-card pictures are derived, immutable per meal/language/fingerprint. */
 export function shareCardImageDirectory(userId: string, postId: string): string {
   return `${userId}/${postId}/cards/share`;

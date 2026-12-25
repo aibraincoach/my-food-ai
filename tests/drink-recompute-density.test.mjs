@@ -31,7 +31,6 @@ for(const mode of ['declared','unknown','native-ml','mixed-rematch'])test(`actua
    Object.assign(current,args.p_quantities[0]);for(const row of batch)stored.set(row.post_item_id,row);publications++;
    return new Response(null,{status:204});
   }
-  if(path.endsWith('/rpc/results_card_snapshot'))return Response.json(null);
   if(path.endsWith('/rpc/mark_post_ready'))return Response.json(false);
   if(path.includes('/rpc/'))return new Response(null,{status:204});
   throw Error('Unexpected fake DB path '+path);

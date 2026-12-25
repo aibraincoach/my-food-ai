@@ -156,7 +156,7 @@ export default function Feed({initialPage, initialUserId, initialZone = "UTC", f
             if (!hasUnavailableFields(post) && !post.summariesDeferred) return [post];
             const old=prior.get(post.id);
             const sameRevision=post.status!=='ready'||Boolean(post.analysisFingerprint&&post.analysisFingerprint===old?.analysisFingerprint);
-            const sameMedia=!post.expectedMediaIds||JSON.stringify(post.expectedMediaIds)===JSON.stringify(old?.slides.map(slide=>slide.id));
+            const sameMedia=!post.expectedMediaIds||JSON.stringify(post.expectedMediaIds)===JSON.stringify(old?.slides.flatMap(slide=>slide.id&&slide.kind!=='card'?[slide.id]:[]));
             return old&&old.status===post.status&&old.caption===post.caption&&old.eaten_at===post.eaten_at&&sameRevision&&sameMedia?[old]:[];
           });
           if(cacheRef.current.userId===userId&&(cachePosts.length||!posts.length))cacheRef.current.save(cachePosts); cacheDirty = false;
