@@ -52,7 +52,7 @@ function Rows() {
 }
 
 function PhoneFrame({post}:{post:FeedPost}) {
- const handle=usePostHandle((post as {handle?:string}).handle,frameAuthor(post));
+ const handle=usePostAuthor(frameAuthor(post)).handle;
  return <div className="flex flex-col pb-6" data-post-open-frame>
   <Header post={post} height="h-[52px]"/>
   <Photo post={post}/>
@@ -63,7 +63,7 @@ function PhoneFrame({post}:{post:FeedPost}) {
 }
 
 function DesktopFrame({post}:{post:FeedPost}) {
- const handle=usePostHandle((post as {handle?:string}).handle,frameAuthor(post));
+ const handle=usePostAuthor(frameAuthor(post)).handle;
  return <div className="desktop-post-content" data-post-open-frame style={desktopPhotoVars(post.slides.find(slide=>slide.kind!=='card'))}>
   <Photo post={post} desktop/>
   <div className="desktop-post-record"><Header post={post} height="h-14"/><div className="desktop-post-scroll"><div className="px-inset"><PostCaption postId={post.id} handle={handle} caption={post.caption}/></div><Rows/></div></div>
