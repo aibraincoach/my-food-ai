@@ -35,8 +35,7 @@ test('real ready meals push what was detected and its numbers, in the author loc
     const admin = createClient(endpoint, process.env.SUPABASE_SECRET_KEY, {auth: {persistSession: false}});
     const {analyzePost} = await import('../../src/lib/pipeline/analyze.ts');
     const require = createRequire(import.meta.url), exports = {};
-    const render = {renderResultsCard: async (a, id, job) => checked(await a.rpc('mark_post_ready', {p_post_id: id, p_job_id: job ?? null})) === true};
-    vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../../src/lib/pipeline/persist.ts', import.meta.url), 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText, {exports, console, process, require: name => name === './results-card' ? render : require(name.startsWith('./') ? '../../src/lib/pipeline/' + name.slice(2) : name)});
+    vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../../src/lib/pipeline/persist.ts', import.meta.url), 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText, {exports, console, process, require: name => require(name.startsWith('./') ? '../../src/lib/pipeline/' + name.slice(2) : name)});
     sql(`insert into auth.users(id,email)values('${owner}','ready1465-pipeline.invalid');insert into profiles(id,handle)values('${owner}','ready1465_pipeline');insert into push_subscriptions(user_id,endpoint,keys)values('${owner}','https://fcm.googleapis.com/ready1465-fixture','{"p256dh":"${'A'.repeat(87)}","auth":"${'A'.repeat(22)}"}');`);
     const cases = [
       {id: '14650000-0000-4000-8000-000000000010', name: 'Miso ramen with a soft egg', locale: 'en', caption: 'Ramen', nutrition: nutrition(512, 21), expectTitle: 'Miso ramen with a soft egg · 512 kcal · 21 g protein', expectBody: ''},

@@ -14,7 +14,7 @@ export function scopedFixtureClaims(admin,fixtureJobs,fixturePosts){
    if(!fixturePosts.includes(row.post_id))throw new Error('Fixture claim escaped its owned posts.');
    const claimed=await target.from('jobs').update({status:'running',started_at:new Date().toISOString(),attempts:row.attempts+1,payload:{...row.payload,post_ownership:true}}).eq('id',row.id).eq('status','queued').select('*').maybeSingle();
    if(claimed.error||!claimed.data)return claimed;
-   const update=row.kind==='card_backfill'?{active_job_id:row.id}:{active_job_id:row.id,status:'processing',fail_reason:null};
+   const update={active_job_id:row.id,status:'processing',fail_reason:null};
    const owner=await target.from('posts').update(update).eq('id',row.post_id);
    if(owner.error)return {data:null,error:owner.error,status:owner.status};
    return claimed;

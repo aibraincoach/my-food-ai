@@ -1,5 +1,4 @@
 import {mediaDualWriteEnabled} from '@/lib/media/store/write-server';
-import {isDualMediaWriteFailure} from '@/lib/media/store/dual-write';
 import {createMealReferenceMatcher} from '@/lib/mext/meal-match';
 import {readJapaneseName} from '@/lib/mext/context';
 import {recordMetadata,storedRecordMetadata} from '@/lib/fdc/record-metadata';
@@ -30,7 +29,6 @@ import {
   scaleNutrition,
 } from "@/lib/fdc/nutrients";
 import { suggestAfterReadyIfPhoto } from "@/lib/meal-groups/suggest";
-import { renderResultsCard } from "./results-card";
 import type {ConsumedTotals} from "./wording";
 import {mealSummaryMessage} from "@/lib/posts/comment-message";
 import type { NamedPost } from "./analyze";
@@ -186,23 +184,15 @@ export async function photoCopies(admin: SupabaseClient, postId: string): Promis
   if(mediaDualWriteEnabled()){const {ensureMirroredPostPhotos}=await import('./photo-mirror');await ensureMirroredPostPhotos(admin,postId);}
 }
 
-// Publication clears clarification atomically with ready under the post lock. The stored card is optional:
-// a render or upload failure is logged and the meal is marked ready on its nutrition anyway; the live card
-// is the fallback. (An outdated card after a failed regeneration is tracked in the backlog.)
+// The database marks a meal ready under its lock, once its question is answered and every item has numbers.
+// Every screen draws the results from those numbers; no picture of them is stored (#1434).
 export async function markReady(postId: string, admin: SupabaseClient = createAdminClient(), jobId?:string, options: { notify?: boolean;saveMeal?:boolean;deferSuggest?: (task: () => void | Promise<void>) => void } = {}): Promise<boolean> {
   await photoCopies(admin,postId);
   await flushJobTraces(admin);
   await syncItemDrinks(admin, postId);
-  let ready: boolean;
-  try {
-    ready = await renderResultsCard(admin, postId, jobId);
-  } catch (cardError) {
-    if(isDualMediaWriteFailure(cardError))throw cardError;
-    console.error("results card failed; marking the meal ready without it", postId, cardError instanceof Error ? cardError.message : cardError);
-    const { data, error, status } = await admin.rpc("mark_post_ready", { p_post_id: postId, p_job_id: jobId ?? null });
-    if (error) throw ioError("Post readiness could not be saved.", error, status);
-    ready = data === true;
-  }
+  const { data, error, status } = await admin.rpc("mark_post_ready", { p_post_id: postId, p_job_id: jobId ?? null });
+  if (error) throw ioError("Post readiness could not be saved.", error, status);
+  const ready = data === true;
   if(ready&&options.saveMeal!==false){
     // The meal is already ready: a copy for Log again that can't be saved must not stop its notification (#1945).
     let failed:unknown=null;

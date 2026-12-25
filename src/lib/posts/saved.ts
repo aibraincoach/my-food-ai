@@ -9,7 +9,6 @@ import {CopyOperationError,copyOperation} from './copy-operation';
 import {drinksFromItems} from '@/lib/intake/drinks-from-items';
 import {syncItemDrinks} from '@/lib/intake/sync-item-drinks';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { renderResultsCard } from '@/lib/pipeline/results-card';
 import { validEatenAt } from './eaten-at';
 export type SavedNutrition = {source_ref?:string|null;calories:number|null;protein_g:number|null;carbs_g:number|null;fat_g:number|null;food_category?:string|null;micronutrients?:import('@/lib/nutrition/totals').StoredNutrient[]};
 export type SavedItem = {name:string;portion_grams:number|null;portion_text:string|null;nutrition:SavedNutrition};
@@ -101,6 +100,5 @@ export async function logMeal(db:SupabaseClient,admin:SupabaseClient,id:string,e
    throw new CopyOperationError('copySaveFailed',503);
   }
  }else{try{await syncItemDrinks(admin,data);}catch{console.error('Copied meal hydration repair remains queued.');}}
- try{await renderResultsCard(admin,data);}catch{console.error('Copied meal card repair remains queued.');}
  return {postId:data};
 }

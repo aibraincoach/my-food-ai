@@ -60,8 +60,7 @@ if(!isSettled(fresh.status)||fresh.status==='failed'){
       } finally { inFlight = false; }
     };
     // A finished card drawn from the server's page is already current; re-reading every card on mount doubled the first feed read.
-    const needsInitialRead = !isSettled(initial.status) || hasUnavailableFields(initial)
-      || (initial.status === "ready" && initial.items.length > 0 && !initial.slides.some(slide => slide.kind === "card"));
+    const needsInitialRead = !isSettled(initial.status) || hasUnavailableFields(initial);
     if (needsInitialRead) void refresh();
     const changed=(event:Event)=>{if((event as CustomEvent<{id:string}>).detail?.id===initial.id){void refresh();}};
     // #1095: the tab's one Realtime channel announces every change to this owner's posts; a deletion is a deleted_at
