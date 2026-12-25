@@ -295,7 +295,7 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
     </div>
     </>}
     {canReport&&initialized&&<div className="px-inset py-2"><ReportWrongNumber postId={postId}/></div>}
-    {waitPost&&owner ? <div className="px-inset py-2">{showNutrition?<WaitExpectationLines again="why" postId={postId} post={waitPost as WaitingPost}/>:<MealWaiting post={{...(waitPost as WaitingPost),id:postId}}/>}</div> : working&&!showNutrition ? <p role="status" className="px-screen-x text-meta text-muted">{t('updatingNutrition')}</p> : null}
+    {waitPost&&owner ? <div className="px-inset py-2">{showNutrition?<WaitExpectationLines again="why" postId={postId} post={waitPost as WaitingPost}/>:<MealWaiting tips post={{...(waitPost as WaitingPost),id:postId}}/>}</div> : working&&!showNutrition ? <p role="status" className="px-screen-x text-meta text-muted">{t('updatingNutrition')}</p> : null}
     </Container>
     {desktopModal&&desktopThread}
     </Container>

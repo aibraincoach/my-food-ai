@@ -34,8 +34,8 @@ const open=async query=>{const page=await browser.newPage({viewport:{width:390,h
 const plain=text=>text.replaceAll('\u200b','');
 // Pictures are taken with every photo loaded, in a window as tall as the page: Chromium's full-page picture moves the photo rail off its slide.
 const shot=async(page,name)=>{if(shots){await page.evaluate(async()=>{for(const image of document.images){image.loading='eager';}await Promise.all([...document.images].map(image=>image.decode().catch(()=>{})));});await page.setViewportSize({width:390,height:await page.evaluate(()=>document.documentElement.scrollHeight)});await page.waitForTimeout(500);fs.mkdirSync(shots,{recursive:true});await page.screenshot({path:`${shots}/${engine}-owner-${name}.png`});}};
-const JA=JSON.parse(fs.readFileSync(root+'messages/ja.json','utf8'));
-const T={en:{again:'Working out new numbers…',refused:"This photo can't be shown, so others don't see it. Only you see this message.",edit:'Edit meal',retry:'Try again',other:'Choose another photo',second:"Photo 2 can't be shown, so others don't see it. Only you see this message.",notUpdated:'The meal could not be updated.',working:'Working out the nutrition…',later:'You can choose another photo once the meal is finished.'},ja:{again:'新しい数値を計算しています…',refused:'この写真は表示できないため、ほかの人には見えません。このメッセージはあなただけに表示されています。',edit:'食事を編集',retry:'もう一度試す',other:'別の写真を選ぶ',second:'2枚目の写真は表示できないため、ほかの人には見えません。このメッセージはあなただけに表示されています。',notUpdated:JA.thread.updateFailed,working:JA.post.workingOutNutrition,later:'食事の処理が終わると、別の写真を選べます。'}};
+const EN=JSON.parse(fs.readFileSync(root+'messages/en.json','utf8')),JA=JSON.parse(fs.readFileSync(root+'messages/ja.json','utf8'));
+const T={en:{leave:EN.post.leaveNotifyBlocked,again:'Working out new numbers…',refused:"This photo can't be shown, so others don't see it. Only you see this message.",edit:'Edit meal',retry:'Try again',other:'Choose another photo',second:"Photo 2 can't be shown, so others don't see it. Only you see this message.",notUpdated:'The meal could not be updated.',working:'Working out the nutrition…',later:'You can choose another photo once the meal is finished.'},ja:{leave:JA.post.leaveNotifyBlocked,again:'新しい数値を計算しています…',refused:'この写真は表示できないため、ほかの人には見えません。このメッセージはあなただけに表示されています。',edit:'食事を編集',retry:'もう一度試す',other:'別の写真を選ぶ',second:'2枚目の写真は表示できないため、ほかの人には見えません。このメッセージはあなただけに表示されています。',notUpdated:JA.thread.updateFailed,working:JA.post.workingOutNutrition,later:'食事の処理が終わると、別の写真を選べます。'}};
 try{
  for(const locale of ['en','ja']){const t=T[locale];
   const {page,errors}=await open('states=failed,again,failedAgain,refused,refusedFailed,first,ready,second,working&locale='+locale),card=n=>page.locator('article').nth(n);await card(8).waitFor();
@@ -48,6 +48,7 @@ try{
   assert.equal((await refused(3).boundingBox()).height,(await refused(4).boundingBox()).height,'nothing moves when the meal is finished');for(const node of await page.locator('[data-meal-failed] button,[data-meal-failed] a,[data-refused-photo] button').all())assert.equal((await node.boundingBox()).height,44);
   if(locale==='ja')assert.deepEqual(await splitPhrases(page,'.phrases'),[]);
   await refused(3).getByRole('button',{name:t.other}).click();assert.deepEqual(await page.evaluate(()=>window.__events.pop()),['open-entry',{entry:'camera',forPost:states.refused.id,notEaten:false}]);
+  assert.equal(await page.locator('[data-wait-tip]').count(),0,'no tip card on Home');assert.ok((await card(5).innerText()).includes(t.leave),'Home says the meal updates by itself');
   assert.deepEqual(errors,[]);await shot(page,'home-'+locale);await page.close();
  }
  {// Try again: a refusal says so, a success hands the meal back to Home.
@@ -63,7 +64,14 @@ try{
   if(state==='again'){assert.equal(text.split(t.again).length,2,'said once');assert.doesNotMatch(text,/Updating the meal|食事を更新中|Consumed · all/);assert.equal(await page.locator('.opacity-50').filter({hasText:'520'}).count()>0,true);}
   if(state==='refused')assert.ok(text.includes(t.refused));if(state==='working'){assert.ok(text.includes(t.refused)&&text.includes(t.later));assert.equal(await count('[data-meal-waiting]'),1);assert.equal(text.split(t.working).length,2,'said once');assert.doesNotMatch(text,/Updating|更新中/);assert.equal((await page.locator('[data-meal-waiting]').boundingBox()).x,16);assert.equal(await page.evaluate(()=>{const text=document.querySelector('[data-wait-tip]'),close=text.parentElement.querySelector('button').getBoundingClientRect(),range=document.createRange();range.selectNodeContents(text);return [...range.getClientRects()].some(line=>line.right>close.left&&line.bottom>close.top&&line.top<close.bottom);}),false,'the close button never covers the tip');}
   if(state==='second'){assert.equal(await count('[data-refused-dot]'),1);const dot=await page.locator('[data-refused-dot]').boundingBox();assert.deepEqual([dot.width,dot.height].map(Math.round),[12,12]);assert.equal(await page.getByRole('button',{name:locale==='ja'?/2/:'Meal photo 2'}).locator('[data-refused-dot]').count(),1);assert.equal(await count('[data-refused-photo]'),0,'the first photo is fine');await page.evaluate(()=>window.dispatchEvent(new CustomEvent('meal-photo-go',{detail:{postId:window.__posts[0].id,mediaId:'p2'}})));await page.locator('[data-refused-photo]').waitFor();assert.ok(plain(await page.locator('[data-refused-photo]').innerText()).includes(t.second));await shot(page,`page-${state}-${locale}`);assert.equal(await page.locator('[data-refused-photo]').count(),1,'the message stays with the second photo');}
-  assert.deepEqual(errors,[],state);await shot(page,`page-${state}-${locale}`);await page.close();
+  assert.deepEqual(errors,[],state);await shot(page,`page-${state}-${locale}`);
+  if(state==='working'){// The tip card replaces the line that says the same; closing it brings the line back. Every tip breaks between phrases.
+   const block=page.locator('[data-meal-waiting]'),tip=page.locator('[data-wait-tip]'),aside=page.locator('aside').filter({has:tip}),close=await aside.locator('button').first().boundingBox();
+   assert.ok(close.width>=44&&close.height>=44);assert.ok(!(await block.innerText()).includes(t.leave));
+   if(locale==='ja'){for(let n=0;n<3;n++){assert.deepEqual(await splitPhrases(page,'[data-wait-tip]'),[]);if(n<2)await aside.getByRole('button',{name:JA.post.waitTipNext}).click();}}
+   await aside.locator('button').first().click();await aside.waitFor({state:'detached'});assert.ok((await block.innerText()).includes(t.leave));assert.deepEqual(errors,[]);
+  }
+  await page.close();
  }
  console.log(engine+': ok');
 }finally{await browser.close();server.close();}

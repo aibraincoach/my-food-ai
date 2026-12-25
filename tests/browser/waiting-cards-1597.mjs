@@ -15,6 +15,11 @@ const posts=Array.from({length:Number(q.get('meals'))},(_,i)=>({id:i,status:'pro
 createRoot(document.getElementById('app')).render(<Guard><NextIntlClientProvider locale={locale} messages={locale==='ja'?ja:en} timeZone="UTC">{posts.map(post=><section key={post.id}><Lines post={post}/></section>)}</NextIntlClientProvider></Guard>);`;
 const bundle = await build({
   stdin: { contents: entry, resolveDir: root, loader: 'jsx' }, bundle: true, write: false, format: 'iife', jsx: 'automatic', logLevel: 'error',
+  // The waiting lines forget their numbers when someone else signs in; this page has no sign-in.
+  plugins: [{ name: 'no-sign-in', setup(api) {
+    api.onResolve({ filter: /^@\/lib\/supabase\/client$/ }, () => ({ path: 'client', namespace: 'stand-in' }));
+    api.onLoad({ filter: /.*/, namespace: 'stand-in' }, () => ({ contents: 'export const createClient=()=>({auth:{onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}})' }));
+  } }],
   alias: { '@': root + 'src' }, define: { 'process.env.NODE_ENV': '"production"', 'process.env': '{}' },
 });
 let asked = 0;

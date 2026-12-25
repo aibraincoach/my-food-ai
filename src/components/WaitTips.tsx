@@ -20,18 +20,16 @@ function tipHidden(postId: string, hintsSeen: string[]) {
   return hintsSeen.includes('wait_tips') || readMealTipDismissed(postId);
 }
 
-export default function WaitTips({ postId, hintsSeen }: { postId: string; hintsSeen: string[] }) {
+/** Tips show on a person's first two meals, until they close them. `null`: not known yet, or not wanted here. */
+export function useWaitTipsShown(postId: string, stats: { hintsSeen: string[]; mealCount: number } | null) {
+  const wanted = () => Boolean(stats && stats.mealCount <= 2 && !tipHidden(postId, stats.hintsSeen));
+  return useSyncExternalStore((onStore) => subscribeWaitTipSync(postId, onStore), wanted, () => false);
+}
+
+export default function WaitTips({ postId }: { postId: string }) {
   const t = useTranslations('post');
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
-  const hidden = useSyncExternalStore(
-    (onStore) => subscribeWaitTipSync(postId, onStore),
-    () => tipHidden(postId, hintsSeen),
-    () => tipHidden(postId, hintsSeen),
-  );
-
-  if (hidden) return null;
-
   const dismissForever = async () => {
     if (busy) return;
     setBusy(true);
@@ -62,7 +60,7 @@ export default function WaitTips({ postId, hintsSeen }: { postId: string; hintsS
           <Icon name="close" size={16} />
         </button>
         <p className="pr-11 text-meta text-muted">{t('waitTipHeading', { current: index + 1 })}</p>
-        <p data-wait-tip className="mt-1 pr-11">{t(TIP_KEYS[index])}</p>
+        <p data-wait-tip className="phrases mt-1 pr-11">{t(TIP_KEYS[index])}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {index < TIP_KEYS.length - 1 ? (
             <Button type="button" variant="secondary" onClick={() => setIndex((value) => value + 1)}>

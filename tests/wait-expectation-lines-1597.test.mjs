@@ -10,13 +10,13 @@ test('wait lines do not use Date.now() as a useSyncExternalStore snapshot', () =
 
 test('clock store keeps one value until the timer notifies listeners', async () => {
   const { subscribeNow, currentNow } = await import('../src/lib/posts/wait-now-client.ts');
-  const a = currentNow();
-  const b = currentNow();
-  assert.equal(a, b);
-  let seen = a;
-  const off = subscribeNow(() => {
-    seen = currentNow();
-  });
-  assert.equal(currentNow(), seen);
-  off();
+  const off = subscribeNow(() => {});
+  try {
+    const first = currentNow();
+    const started = Date.now();
+    while (Date.now() - started < 5) { /* let the real clock move on */ }
+    assert.equal(currentNow(), first, 'the time stands still between two ticks');
+  } finally {
+    off(); // a timer left running would keep this file from ending
+  }
 });

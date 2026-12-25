@@ -8,7 +8,7 @@ import { currentNow, subscribeNow } from '@/lib/posts/wait-now-client';
 import { currentWaitStats, subscribeWaitStats } from '@/lib/posts/wait-stats-client';
 import { usePushPermissionView } from '@/lib/push/use-push-permission-view';
 import type { FeedPost } from '@/lib/posts/feed';
-import WaitTips from '@/components/WaitTips';
+import WaitTips, { useWaitTipsShown } from '@/components/WaitTips';
 import { Button } from '@/components/ui/Button';
 import { FOREVER_TIP_BAR_EVENT, claimForeverTipBarToast } from '@/lib/posts/wait-tips-sync';
 
@@ -17,8 +17,8 @@ type WaitingPost = Pick<
   'status' | 'fail_reason' | 'created_at' | 'photoUrl' | 'slides' | 'needs_input' | 'question'
 >;
 
-/** `again`: the meal had numbers already. Its age says nothing about this wait, so it gets no times and no tips: 'full' says why it waits and that new numbers are coming, 'why' only the first. */
-export default function WaitExpectationLines({ post, postId, again }: { post: WaitingPost; postId: string; again?: 'full' | 'why' }) {
+/** `again`: the meal had numbers already. Its age says nothing about this wait, so it gets no times and no tips: 'full' says why it waits and that new numbers are coming, 'why' only the first. `tips`: on the meal's own page only; several waiting meals on Home would repeat the card. */
+export default function WaitExpectationLines({ post, postId, again, tips = false }: { post: WaitingPost; postId: string; again?: 'full' | 'why'; tips?: boolean }) {
   const t = useTranslations('post');
   const tFeed = useTranslations('feed');
   const [foreverBar, setForeverBar] = useState(false);
@@ -59,6 +59,9 @@ export default function WaitExpectationLines({ post, postId, again }: { post: Wa
     waitingOnAnswer,
   };
   const lines = waitStateLines(input);
+  const tipsShown = useWaitTipsShown(postId, tips && lines.showTips ? stats : null);
+  // The first tip says the same as this line.
+  const leaveLine = tipsShown && lines.leaveLine === 'leaveNotifyBlocked' ? null : lines.leaveLine;
 
   if (again) return <>
     {lines.databaseMessage && <p className="text-detail text-muted">{t(lines.databaseMessage)}</p>}
@@ -81,9 +84,9 @@ export default function WaitExpectationLines({ post, postId, again }: { post: Wa
           {t('waitMostFinishWithin', { minutes: lines.waitCopy.withinMinutes })}
         </p>
       )}
-      {!lines.takingLonger && lines.leaveLine && (
+      {!lines.takingLonger && leaveLine && (
         <p className="flex flex-wrap items-center gap-x-1 gap-y-1">
-          <span>{t(lines.leaveLine)}</span>
+          <span>{t(leaveLine)}</span>
           {lines.showTurnOn ? (
             <Button type="button" variant="secondary" className="inline-flex min-h-tap px-2 py-1 text-detail" onClick={openPushPrompt}>
               {t('waitTurnOn')}
@@ -96,9 +99,7 @@ export default function WaitExpectationLines({ post, postId, again }: { post: Wa
           {tFeed('enableNotifications')}
         </Button>
       )}
-      {lines.showTips && stats && !stats.hintsSeen.includes('wait_tips') && stats.mealCount <= 2 && (
-        <WaitTips postId={postId} hintsSeen={stats.hintsSeen} />
-      )}
+      {tipsShown && <WaitTips postId={postId} />}
       {foreverBar ? (
         <div
           role="status"
