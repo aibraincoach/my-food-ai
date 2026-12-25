@@ -56,7 +56,8 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
  const row=card as PostPresentation|null;
  // A failed meal's foods and nutrition are incomplete or absent, so it offers no scaling.
  const showServings=detail.post.analysis_initialized_at!=null&&detail.post.status!=='failed';
- const header=<PostDetailHeader owner={detail.post.user_id===userId} post={card??undefined} readOnly={true} status={detail.post.status} postId={id} caption={caption} eatenAt={eatenAt} gtin={row?.gtin} saved={Boolean(row?.saved_meal_id)} servings={Number(detail.post.servings)} showServings={showServings} group={group}/>;
+ const author={userId:detail.post.user_id,handle:(card as {handle?:string}|null)?.handle??'',avatarMediaId:(card as {avatar_media_id?:string|null}|null)?.avatar_media_id??null};
+ const header=<PostDetailHeader owner={owner} author={author} post={card??undefined} readOnly={true} status={detail.post.status} postId={id} caption={caption} eatenAt={eatenAt} gtin={row?.gtin} saved={Boolean(row?.saved_meal_id)} servings={Number(detail.post.servings)} showServings={showServings} group={group}/>;
  const photoOrder=detail.slides.filter(slide=>slide.kind==='photo'&&slide.id).map(slide=>slide.id!);
  const commentedPhotoIds=[...new Set([
   ...(comments??[]).map(row=>(row as {media_id?:string|null}).media_id).filter((value):value is string=>typeof value==='string'),
@@ -77,7 +78,7 @@ export default async function PostDetail({id,desktopModal=false}:{id:string;desk
   {mealVenueInitial&&<MealVenueSection key={`venue:${id}:${mealVenueInitial.place_id ?? ''}:${mealVenueInitial.lat ?? ''}:${mealVenueInitial.lng ?? ''}`} postId={id} initial={mealVenueInitial}/>}
   {card?.shared_by_link&&<SharedLinkNotice/>}
   <DetailSecondaryStatus/>
-  <OutlineOverlay owner={owner} engagement={engagement} desktopModal={desktopModal} desktopHeader={header} desktopThread={owner?thread:undefined} slides={detail.slides} commentedPhotoIds={commentedPhotoIds} key={`overlay:${id}`} initialized={detail.post.analysis_initialized_at!=null} readOnly={true} postId={id} caption={caption} eatenAt={eatenAt} status={detail.post.status} photo={detail.photo} items={detail.items} cardData={detail.cardData} initialDrink={null} modelCommentId={card?.modelCommentId??null} fingerprint={card?.analysisFingerprint??null} saved={Boolean(row?.saved_meal_id)}>
+  <OutlineOverlay owner={owner} author={author} engagement={engagement} desktopModal={desktopModal} desktopHeader={header} desktopThread={owner?thread:undefined} slides={detail.slides} commentedPhotoIds={commentedPhotoIds} key={`overlay:${id}`} initialized={detail.post.analysis_initialized_at!=null} readOnly={true} postId={id} caption={caption} eatenAt={eatenAt} status={detail.post.status} photo={detail.photo} items={detail.items} cardData={detail.cardData} initialDrink={null} modelCommentId={card?.modelCommentId??null} fingerprint={card?.analysisFingerprint??null} saved={Boolean(row?.saved_meal_id)}>
    <DetailAttribution identification={detail.identification}/>
   </OutlineOverlay>
   {owner&&signedIn&&detail.post.status==='ready'&&<MealStatistics postId={id} privateMeal={detail.post.visibility==='only_me'}/>}

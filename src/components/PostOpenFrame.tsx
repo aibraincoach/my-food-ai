@@ -12,7 +12,7 @@ import type {FeedPost} from '@/lib/posts/feed';
 import PostDetailSkeleton from '@/components/PostDetailSkeleton';
 import PostActions from '@/components/PostActions';
 import PostCaption from '@/components/PostCaption';
-import {usePostHandle,usePostAuthor} from '@/components/PostHandle';
+import {usePostHandle,usePostAuthor,type PostAuthorRow} from '@/components/PostHandle';
 import Avatar from '@/components/Avatar';
 import {Shimmer} from '@/components/ui/Shimmer';
 
@@ -25,9 +25,10 @@ export default function PostOpenFrame({id,desktopModal=false}:{id:string;desktop
  return desktopModal?<DesktopFrame post={post}/>:<PhoneFrame post={post}/>;
 }
 
+const frameAuthor=(post:FeedPost):PostAuthorRow|null=>{const row=post as FeedPost&{handle?:string;avatar_media_id?:string|null};return row.user_id?{userId:row.user_id,handle:row.handle??'',avatarMediaId:row.avatar_media_id??null}:null;};
 function Header({post,height}:{post:FeedPost;height:string}) {
  const row=post as FeedPost&{handle?:string;avatar_media_id?:string|null};
- const author=usePostAuthor(row.user_id?{userId:row.user_id,handle:row.handle??'',avatarMediaId:row.avatar_media_id??null}:null);
+ const author=usePostAuthor(frameAuthor(post));
  const handle=usePostHandle(row.handle,author.userId?{userId:author.userId,handle:author.handle,avatarMediaId:author.avatarMediaId}:null);
  return <div className={`flex ${height} items-center gap-[10px] px-inset`}><Avatar handle={handle} userId={author.userId} mediaId={author.avatarMediaId} sizePx={32} textClassName="text-avatar"/><span className="min-w-0 flex-1 truncate text-handle">{handle}</span>{post.status==='ready'&&post.visibility==='everyone'&&post.share_code&&<MealShare postId={post.id} code={post.share_code} caption={post.caption}/>}</div>;
 }
@@ -51,7 +52,7 @@ function Rows() {
 }
 
 function PhoneFrame({post}:{post:FeedPost}) {
- const handle=usePostHandle((post as {handle?:string}).handle);
+ const handle=usePostHandle((post as {handle?:string}).handle,frameAuthor(post));
  return <div className="flex flex-col pb-6" data-post-open-frame>
   <Header post={post} height="h-[52px]"/>
   <Photo post={post}/>
@@ -62,7 +63,7 @@ function PhoneFrame({post}:{post:FeedPost}) {
 }
 
 function DesktopFrame({post}:{post:FeedPost}) {
- const handle=usePostHandle((post as {handle?:string}).handle);
+ const handle=usePostHandle((post as {handle?:string}).handle,frameAuthor(post));
  return <div className="desktop-post-content" data-post-open-frame style={desktopPhotoVars(post.slides.find(slide=>slide.kind!=='card'))}>
   <Photo post={post} desktop/>
   <div className="desktop-post-record"><Header post={post} height="h-14"/><div className="desktop-post-scroll"><div className="px-inset"><PostCaption postId={post.id} handle={handle} caption={post.caption}/></div><Rows/></div></div>
