@@ -121,3 +121,21 @@ test('a group whose first photo is filtered out shows once at its earliest reada
  assert.deepEqual(second[0].photos.map(p=>p.url),['u2','u3']);
  assert.deepEqual(second[0].group,{id:'g1',postIds:[P1,P2,P3]});
 });
+
+test('#1966 a signed-out visitor sees every photo of a group that spans pages, read as Everyone meals',async()=>{
+ const links=[{group_id:'g1',post_id:P1,position:0},{group_id:'g1',post_id:P2,position:1}],members={[P1]:card(P1,'','u1'),[P2]:card(P2,'Second','u2')},calls=[];
+ const db={rpc:async(name,args)=>{calls.push(name);
+  if(name==='public_meal_group_links')return{data:links,error:null};
+  if(name==='read_public_meals'){assert.ok(args.p_ids.length<=20);return{data:args.p_ids.map(id=>members[id]).filter(Boolean),error:null};}
+  if(name==='read_social_cards_for_posts')return{data:null,error:{code:'42501'}};
+  if(name==='read_profile_cards')return{data:args.p_before_id?[]:[members[P1]],error:null};
+  if(name==='read_meal_engagement')return{data:[],error:null};
+  throw Error('unexpected '+name);}};
+ const page=await readProfileCardPage(db,'h',undefined,true);
+ assert.deepEqual(page.cards[0].photos.map(p=>p.url),['u1','u2']);assert.ok(!calls.includes('read_social_cards_for_posts'));
+});
+test('#1966 a failed member read is logged, and the card keeps its own photo',async t=>{
+ const log=t.mock.method(console,'error',()=>{}),links=[{group_id:'g1',post_id:P1,position:0},{group_id:'g1',post_id:P2,position:1}];
+ const db={rpc:async name=>name==='public_meal_group_links'?{data:links,error:null}:{data:null,error:{code:'57014'}}};
+ const [shown]=await groupSocialCards(db,[card(P1,'','u1')]);assert.deepEqual(shown.photos.map(p=>p.url),['u1']);assert.equal(log.mock.callCount(),1);
+});

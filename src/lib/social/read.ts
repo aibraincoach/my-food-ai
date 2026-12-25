@@ -57,11 +57,11 @@ export async function readSocialCardPage(db:SupabaseClient,options:{before?:stri
 }
 
 /** One page of a person's shared meals plus its cursor; the cursor survives the pass cap. */
-export async function readProfileCardPage(db:SupabaseClient,authorHandle:string,before?:string):Promise<SocialCardPage>{
+export async function readProfileCardPage(db:SupabaseClient,authorHandle:string,before?:string,signedOut=false):Promise<SocialCardPage>{
  const limit=socialPageSize;
  const result=await collectGroupedCards({
   before,target:limit+1,batchSize:limit+1,
-  readBatch:profileBatch(db,authorHandle),group:raw=>groupSocialCards(db,raw),
+  readBatch:profileBatch(db,authorHandle),group:raw=>groupSocialCards(db,raw,signedOut),
  });
  return {cards:await enrichSocialPage(db,result.cards.slice(0,limit)),next:groupedPageNext(result,limit)};
 }
