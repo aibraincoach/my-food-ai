@@ -23,6 +23,13 @@ const ja = JSON.parse(readFileSync(new URL('../messages/ja.json', import.meta.ur
 const uuid = n => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 // ---------- shared map rules ----------
+test('meal map pins use the 44 px tap target', () => {
+  const mealMap = readFileSync(new URL('../src/components/map/MealMap.tsx', import.meta.url), 'utf8');
+  const rules = readFileSync(new URL('../src/lib/map/map.ts', import.meta.url), 'utf8');
+  assert.match(mealMap, /\bsize-tap\b/, 'map marker buttons meet the tap size');
+  assert.match(rules, /MAP_PIN_TAP_PX\s*=\s*44/, 'tap size constant documents 44 px');
+});
+
 test('the area map cannot zoom past the 500 m area and the two-person rule is two', () => {
   assert.equal(mapLib.MAP_AREA_METERS, 500);
   assert.equal(mapLib.MAP_MIN_PEOPLE_PER_AREA, 2);
@@ -402,6 +409,7 @@ function mountComponent(path, props, {fetch: fetchImpl = async () => { throw Err
     '@/lib/ui/use-desktop': {useDesktop: () => desktop},
     '@/lib/posts/capture-failure': captureFailure,
     '@/lib/map/map': mapLib,
+    '@/lib/venues/display': {displayVenueName: name => (typeof name === 'string' ? name.trim() : '')},
     '@/components/map/MealMap': {default: 'MealMap'},
     '@/components/ui/Sheet': {Sheet: 'Sheet'},
     '@/components/places/ChooseVenueSheet': {default: 'ChooseVenueSheet'},

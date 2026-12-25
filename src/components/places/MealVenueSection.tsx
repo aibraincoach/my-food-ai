@@ -3,6 +3,7 @@ import {useCallback, useRef, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import {useTranslations} from 'next-intl';
 import {formatVenueDistance, venueCategoryLabel} from '@/lib/venues/category';
+import {displayVenueName} from '@/lib/venues/display';
 import {mealVenueFromRow, type MealVenueView} from '@/lib/venues/validation';
 import type {VenueResult} from '@/lib/venues/types';
 import ChooseVenueSheet from '@/components/places/ChooseVenueSheet';
@@ -20,7 +21,7 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
   const applyVenuePick = useCallback((venue: VenueResult) => {
     setView({
       place_id: venue.id,
-      name: venue.name,
+      name: displayVenueName(venue.name),
       category: venue.category ?? null,
       address: venue.address ?? null,
       distance_m: venue.distance_m ?? null,
@@ -66,18 +67,18 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
   return (
     <section className="border-b border-hairline px-screen-x py-3" data-meal-venue aria-label={t('sectionLabel')}>
       {hasVenue ? <>
-        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-detail text-text">
-          <span className="shrink-0 font-semibold">{t('placeLabel')}</span>
+        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[15px]">
+          <span className="shrink-0 font-normal text-muted">{t('placeLabel')}</span>
           <span className="flex min-w-0 flex-1 items-baseline justify-between gap-x-2">
-            <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{view.name}</span>
-            <button type="button" className="shrink-0 min-h-tap text-accent underline" onClick={() => setChooseOpen(true)}>{t('change')}</button>
+            <span className="min-w-0 font-semibold text-text [overflow-wrap:anywhere]">{displayVenueName(view.name)}</span>
+            <button type="button" className="shrink-0 min-h-tap font-semibold text-text underline" onClick={() => setChooseOpen(true)}>{t('change')}</button>
           </span>
         </p>
         {detail && <p className="mt-1 text-detail text-muted">{detail}</p>}
-      </> : <p className="flex flex-wrap items-baseline gap-x-2 text-detail text-muted">
-        <span className="font-semibold">{t('placeLabel')}</span>
-        <span>{t('noPlace')}</span>
-        <button type="button" className="min-h-tap text-accent underline" onClick={() => setChooseOpen(true)}>{t('addPlace')}</button>
+      </> : <p className="flex flex-wrap items-baseline gap-x-2 text-[15px]">
+        <span className="font-normal text-muted">{t('placeLabel')}</span>
+        <span className="text-text">{t('noPlace')}</span>
+        <button type="button" className="min-h-tap font-semibold text-text underline" onClick={() => setChooseOpen(true)}>{t('addPlace')}</button>
       </p>}
       <p className="mt-1 text-meta text-muted">{t('onlyYouSee')}</p>
       <ChooseVenueSheet

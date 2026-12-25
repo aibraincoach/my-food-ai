@@ -2121,7 +2121,8 @@
     "zoomOut": "縮小",
     "close": "閉じる",
     "openMeal": "食事を開く",
-    "attributionProtomaps": "Protomaps"
+    "attributionProtomaps": "Protomaps",
+    "mergedPlaces": "場所を選ぶ"
   },
   "follow": {
     "label": "フォローリクエスト",
@@ -2217,6 +2218,7 @@
     "searching": "検索中…",
     "clearSearch": "クリア",
     "whereIAmNow": "今いる場所",
+    "whereIAmNowHint": "位置情報を一度だけ使います。",
     "findingLocation": "現在地を取得しています…",
     "loadingNearby": "近くの場所を読み込んでいます…",
     "noNearby": "近くに場所が見つかりません。名前で検索してください。",
