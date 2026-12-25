@@ -32,16 +32,12 @@ def allowed_venue_types():
     global _ALLOWED_VENUE_TYPES
     if _ALLOWED_VENUE_TYPES is not None:
         return _ALLOWED_VENUE_TYPES
-    path = os.path.join(repo_root(), 'state', 'plan', 'VENUE-TYPES-JP-MY-20261225.tsv')
-    types = set()
+    path = os.path.join(repo_root(), 'src', 'lib', 'venues', 'venue-types.json')
     with open(path, 'r', encoding='utf-8') as handle:
-        header = handle.readline()
-        if not header.startswith('type\t'):
-            sys.exit(f'{path} must list approved venue types')
-        for line in handle:
-            row = line.strip().split('\t')
-            if row and row[0]:
-                types.add(row[0])
+        listed = json.load(handle)
+    if not isinstance(listed, list) or not listed:
+        sys.exit(f'{path} must be a non-empty JSON list of venue types')
+    types = {str(row).strip() for row in listed if str(row).strip()}
     if not types:
         sys.exit(f'{path} must list approved venue types')
     _ALLOWED_VENUE_TYPES = types

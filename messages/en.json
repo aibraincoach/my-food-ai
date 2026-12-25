@@ -2328,7 +2328,8 @@
       "paraguayan_restaurant": "Paraguayan Restaurant",
       "southeast_asian_restaurant": "Southeast Asian Restaurant",
       "haitian_restaurant": "Haitian Restaurant",
-      "kurdish_restaurant": "Kurdish Restaurant"
+      "kurdish_restaurant": "Kurdish Restaurant",
+      "unknown": "Place to eat"
     },
     "locationFailed": "Your location could not be found. Try again.",
     "locationFirstPrompt": "Tap Where I am now to find places near you."

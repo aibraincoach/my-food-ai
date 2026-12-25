@@ -2328,7 +2328,8 @@
       "paraguayan_restaurant": "パラグアイ料理",
       "southeast_asian_restaurant": "東南アジア料理",
       "haitian_restaurant": "ハイチ料理",
-      "kurdish_restaurant": "クルド料理"
+      "kurdish_restaurant": "クルド料理",
+      "unknown": "飲食店"
     },
     "locationFailed": "現在地を取得できませんでした。もう一度お試しください。",
     "locationFirstPrompt": "「今いる場所」をタップすると、近くの場所を探せます。"

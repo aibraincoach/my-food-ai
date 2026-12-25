@@ -1,8 +1,7 @@
 // #1592: display label for an Overture place category (taxonomy.primary).
-import labels from './venue-type-labels.json';
+import english from '../../../messages/en.json';
 
-const UNKNOWN_JA = '飲食店';
-type LabelEntry = {en: string; ja: string};
+const enCategories = english.place.categories as Record<string, string>;
 
 function titleCase(key: string) {
   return key
@@ -16,17 +15,14 @@ export function venueCategoryLabel(category: string | null | undefined, translat
   const value = (category ?? '').trim();
   if (!value) return null;
   const key = value.toLowerCase();
-  const entry = (labels as Record<string, LabelEntry>)[key];
   if (translate) {
     try {
       return translate(`categories.${key}`);
     } catch {
-      if (entry?.ja) return entry.ja;
-      return UNKNOWN_JA;
+      return translate('categories.unknown');
     }
   }
-  if (entry?.en) return entry.en;
-  return titleCase(key);
+  return enCategories[key] ?? titleCase(key);
 }
 
 /** Distance shown on a place row: under 100 m reads "0.1 km", otherwise one decimal. */
