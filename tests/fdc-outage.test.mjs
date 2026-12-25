@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { searchFoods, getFoodById, FdcUnavailable, FdcRateLimited, FDC_SEARCH_CACHE_KIND } from '../src/lib/fdc/client.ts';
 import { lookupBarcode } from '../src/lib/fdc/barcode.ts';
 import { drainOnce, FDC_REQUEUE_DELAYS_MIN, FDC_OUTAGE_WINDOW_MS } from '../src/lib/worker/drain.ts';
-import { maintainFdcOutage, noteFdcOutageStart, probeFdcAvailability, FDC_OUTAGE_SINCE } from '../src/lib/fdc/outage.ts';
+import { maintainFdcOutage, noteFdcOutageStart, probeFdcAvailability } from '../src/lib/fdc/outage.ts';
 import { failureMessageKey } from '../src/lib/worker/failure-message.ts';
 import { ApiError } from '../src/lib/worker/errors.ts';
 
@@ -52,24 +52,20 @@ function cacheAdmin() {
   };
 }
 
-function fakeWorkerDb(job,{updateResult={data:{id:'job-1'},error:null},updateError=null,requeueError=null,currentPayload=undefined,readError=null,readMissing=false}={}) {
-  const calls = []; const updates = [];
+const counters = db => db.calls.find(call => call.name === 'requeue_rate_limited_job').args.p_counters;
+function fakeWorkerDb(job,{requeueError=null,lost=false}={}) {
+  const calls = [];
   return {
-    calls, updates,
+    calls,
     rpc: (name, args) => {
       if (name === 'anonymous_model_identity') return { abortSignal: async () => ({ data: false, error: null }) };
       calls.push({ name, args });
       if (name === 'claim_owned_job') return Promise.resolve({ data: job, error: null });
       if (name === 'requeue_rate_limited_job' && requeueError) return Promise.resolve({ data: null, error: requeueError, status: 503 });
+      if (['requeue_rate_limited_job', 'fail_job', 'finish_job'].includes(name)) { assert.equal(args.p_attempt, job.attempts, 'names its attempt'); return Promise.resolve({ data: !lost, error: null }); }
       return Promise.resolve({ data: null, error: null });
     },
-    from: table => {
-      if (table !== 'jobs') throw Error('Unexpected table ' + table);
-      return {
-        update: patch => { const filters = []; const chain = { eq: (column, value) => { filters.push([column, value]); return chain; }, select: () => chain, maybeSingle: async () => { updates.push({ patch, filters }); return updateError ? { data: null, error: updateError } : updateResult; } }; return chain; },
-        select: () => { const chain = { eq: () => chain, maybeSingle: async () => readError ? { data: null, error: readError } : { data: readMissing ? null : { payload: currentPayload === undefined ? job.payload : currentPayload }, error: null } }; return chain; },
-      };
-    },
+    from: table => { throw Error('Unexpected table ' + table); },
   };
 }
 
@@ -97,6 +93,20 @@ test('the gateway message under the error key is also FdcUnavailable', async () 
       const admin = cacheAdmin();
       await assert.rejects(() => searchFoods(admin, 'banana bread'), error => error instanceof FdcUnavailable);
       assert.equal(admin.writes.length, 0);
+    });
+  } finally { if (old === undefined) delete process.env.FDC_API_KEY; else process.env.FDC_API_KEY = old; }
+});
+
+test('a search that answers 404 is an outage; a food id that answers 404 is one only while an outage is open (#1906)', async () => {
+  const old = process.env.FDC_API_KEY; process.env.FDC_API_KEY = 'fixture-key';
+  try {
+    await fakeFdc((req, res) => { res.writeHead(404, { 'content-type': 'application/json' }); res.end('{}'); }, async () => {
+      const cache = cacheAdmin();
+      const withOutage = open => ({ from: table => table === 'fdc_outage_state' ? { select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: { outage_active: open }, error: null }) } : cache.from(table) });
+      await assert.rejects(() => searchFoods(withOutage(false), 'banana bread'), error => error instanceof FdcUnavailable);
+      await assert.rejects(() => lookupBarcode('016000275683'), error => error instanceof FdcUnavailable);
+      await assert.rejects(() => getFoodById(withOutage(true), 12345), error => error instanceof FdcUnavailable);
+      await assert.rejects(() => getFoodById(withOutage(false), 12345), error => error instanceof ApiError && !(error instanceof FdcUnavailable) && error.status === 404);
     });
   } finally { if (old === undefined) delete process.env.FDC_API_KEY; else process.env.FDC_API_KEY = old; }
 });
@@ -157,7 +167,7 @@ test('an outage waits up to 7 days from the first failure with waits growing to 
     const before = Date.now();
     const result = await drainOnce(db, { analyze: async () => { throw new FdcUnavailable(); } });
     assert.deepEqual(result, { processed: 1, failed: false });
-    const patch = db.updates[0].patch.payload;
+    const patch = counters(db);
     assert.equal(patch.fdc_outage_requeues, requeues + 1);
     assert.equal(patch.fdc_requeues, 0, 'outage retries do not consume the 429 cap');
     assert.ok(Number.isFinite(Date.parse(patch.fdc_first_at)), 'first failure time is stored');
@@ -174,7 +184,7 @@ test('an outage waits up to 7 days from the first failure with waits growing to 
   const firstDb = fakeWorkerDb({ id: 'job-1', post_id: 'post-1', kind: 'analyze', payload: {}, attempts: 1 });
   const t0 = Date.now();
   await drainOnce(firstDb, { analyze: async () => { throw new FdcUnavailable(); } });
-  const stored = Date.parse(firstDb.updates[0].patch.payload.fdc_first_at);
+  const stored = Date.parse(counters(firstDb).fdc_first_at);
   assert.ok(stored >= t0 && stored <= Date.now());
   // Just before 7 days it still waits, well past the old 6-try cap.
   const almost = fakeWorkerDb({ id: 'job-1', post_id: 'post-1', kind: 'analyze', payload: { fdc_outage_requeues: 40, fdc_first_at: new Date(Date.now() - FDC_OUTAGE_WINDOW_MS + 60_000).toISOString() }, attempts: 1 });
@@ -197,7 +207,7 @@ test('a 429 rate limit keeps Retry-After and uses the same cap with the busy cop
   assert.deepEqual(await drainOnce(first, { analyze: async () => { throw limited; } }), { processed: 1, failed: false });
   const firstRetry = Date.parse(first.calls.find(call => call.name === 'requeue_rate_limited_job').args.p_retry_at);
   assert.ok(firstRetry >= limited.retryAt && firstRetry <= before + 2 * 60_000 + 5_000, 'never before Retry-After, at least the schedule slot');
-  assert.deepEqual(first.updates[0].patch, { payload: { fdc_requeues: 1 } });
+  assert.deepEqual(counters(first), { fdc_requeues: 1 });
   // A longer Retry-After is respected over the schedule slot.
   const longDb = fakeWorkerDb({ id: 'job-2', post_id: 'post-2', kind: 'analyze', payload: {}, attempts: 1 });
   const longLimited = new FdcRateLimited(900);
@@ -216,9 +226,9 @@ test('a real 429 after many outage retries still gets the full 6-requeue rate-li
   const db = fakeWorkerDb(job);
   const before = Date.now();
   assert.deepEqual(await drainOnce(db, { analyze: async () => { throw new FdcRateLimited(120); } }), { processed: 1, failed: false });
-  const patch = db.updates[0].patch.payload;
+  const patch = counters(db);
   assert.equal(patch.fdc_requeues, 1, 'the 429 counter starts from zero after an outage');
-  assert.equal(patch.fdc_outage_requeues, 12, 'the outage counter is untouched');
+  assert.equal('fdc_outage_requeues' in patch, false, 'the outage counter is untouched');
   const requeue = db.calls.find(call => call.name === 'requeue_rate_limited_job');
   assert.ok(requeue, 'not failed on the first 429 after the outage');
   const wait = Date.parse(requeue.args.p_retry_at) - before;
@@ -226,7 +236,7 @@ test('a real 429 after many outage retries still gets the full 6-requeue rate-li
   // Legacy payloads that counted outage retries in fdc_requeues are reset too.
   const legacy = fakeWorkerDb({ id: 'job-5', post_id: 'post-5', kind: 'analyze', payload: { fdc_requeues: 5 }, attempts: 1 });
   await drainOnce(legacy, { analyze: async () => { throw new FdcRateLimited(120); } });
-  assert.equal(legacy.updates[0].patch.payload.fdc_requeues, 6, 'a legacy counter of 5 still has one 429 try left');
+  assert.equal(counters(legacy).fdc_requeues, 6, 'a legacy counter of 5 still has one 429 try left');
 });
 
 test('an outage wait never schedules past the 7-day window', async () => {
@@ -238,27 +248,20 @@ test('an outage wait never schedules past the 7-day window', async () => {
   assert.ok(wait <= 31_000, 'the last wait ends at the 7-day mark, not 60 minutes later: ' + wait);
 });
 
-test('the requeue counter merges into the latest payload without dropping mid-run fields', async () => {
-  const db = fakeWorkerDb({ id: 'job-4', post_id: 'post-4', kind: 'correct', payload: { post_ownership: true }, attempts: 1 }, { currentPayload: { post_ownership: true, correction_from_sequence: 7, correction_pending_ids: ['c1'] } });
-  assert.deepEqual(await drainOnce(db, { correct: async () => { throw new FdcUnavailable(); } }), { processed: 1, failed: false });
-  const patch = db.updates[0].patch.payload;
-  assert.ok(Number.isFinite(Date.parse(patch.fdc_first_at)), 'first failure time is stored');
-  assert.deepEqual({ ...patch, fdc_first_at: 'stored' }, { post_ownership: true, correction_from_sequence: 7, correction_pending_ids: ['c1'], fdc_requeues: 0, fdc_outage_requeues: 1, fdc_first_at: 'stored' });
-  const gone = fakeWorkerDb({ id: 'job-4', post_id: 'post-4', kind: 'correct', payload: {}, attempts: 1 }, { readMissing: true });
-  assert.deepEqual(await drainOnce(gone, { correct: async () => { throw new FdcUnavailable(); } }), { processed: 1, failed: false });
-  assert.equal(gone.calls.some(call => call.name === 'requeue_rate_limited_job'), false);
-});
-
-test('a job no longer running is left to its new owner; counter save and requeue errors surface', async () => {
-  const lost = fakeWorkerDb({ id: 'job-3', post_id: 'post-3', kind: 'analyze', payload: {}, attempts: 1 }, { updateResult: { data: null, error: null } });
+test('a job another run has taken over is left alone, and a requeue error surfaces', async () => {
+  const lost = fakeWorkerDb({ id: 'job-3', post_id: 'post-3', kind: 'analyze', payload: {}, attempts: 1 }, { lost: true });
   assert.deepEqual(await drainOnce(lost, { analyze: async () => { throw new FdcUnavailable(); } }), { processed: 1, failed: false });
-  assert.equal(lost.calls.some(call => call.name === 'requeue_rate_limited_job' || call.name === 'fail_job'), false);
-  const saveDown = fakeWorkerDb({ id: 'job-3', post_id: 'post-3', kind: 'analyze', payload: {}, attempts: 1 }, { updateError: { message: 'offline' } });
-  await assert.rejects(() => drainOnce(saveDown, { analyze: async () => { throw new FdcUnavailable(); } }), /requeue count could not be saved/);
-  assert.equal(saveDown.calls.some(call => call.name === 'requeue_rate_limited_job'), false);
+  assert.equal(lost.calls.some(call => ['fail_job', 'note_fdc_outage_start'].includes(call.name)), false);
   const requeueDown = fakeWorkerDb({ id: 'job-3', post_id: 'post-3', kind: 'analyze', payload: {}, attempts: 1 }, { requeueError: { message: 'offline' } });
   await assert.rejects(() => drainOnce(requeueDown, { analyze: async () => { throw new FdcUnavailable(); } }), /could not be rescheduled/);
   assert.equal(requeueDown.calls.some(call => call.name === 'fail_job'), false);
+});
+
+test('a saved meal is never failed because "finished" could not be written', async () => {
+  const calls = [];
+  const db = { rpc: (name, _args) => { if (name === 'anonymous_model_identity') return { abortSignal: async () => ({ data: false, error: null }) }; calls.push(name); return Promise.resolve(name === 'claim_owned_job' ? { data: { id: 'j', post_id: 'p', kind: 'analyze', payload: {}, attempts: 1 }, error: null } : { data: null, error: { message: 'offline' }, status: 503 }); } };
+  await assert.rejects(() => drainOnce(db, { analyze: async () => {} }), /finish_job failed/);
+  assert.deepEqual(calls, ['claim_owned_job', 'finish_job', 'finish_job', 'finish_job']);
 });
 
 test('while requeued the post shows the busy line; the cap maps to the new unavailable copy', () => {
@@ -328,13 +331,12 @@ test('a barcode lookup during the outage throws FdcUnavailable and the route ans
   assert.match(messages.en.api.route_fc3f44ef874c, /temporarily unavailable/i);
 });
 
-function fakeOutageDb({ state = { recovered_at: null }, waiting = 0, recovery = 0, claim = true, end = false, released = 0 } = {}) {
-  const calls = [], updates = [];
+function fakeOutageDb({ waiting = 0, claim = true, end = false, released = 0 } = {}) {
+  const calls = [];
   return {
-    calls, updates,
+    calls,
     rpc: async (name, args) => {
       calls.push({ name, args });
-      if (name === 'recover_fdc_outage_failed_meals') return { data: recovery, error: null };
       if (name === 'fdc_outage_waiting_jobs') return { data: waiting, error: null };
       if (name === 'note_fdc_outage_start') return { data: true, error: null };
       if (name === 'claim_fdc_outage_probe') return { data: claim, error: null };
@@ -342,63 +344,38 @@ function fakeOutageDb({ state = { recovered_at: null }, waiting = 0, recovery = 
       if (name === 'release_fdc_outage_jobs') return { data: released, error: null };
       return { data: null, error: null };
     },
-    from: table => {
-      if (table === 'fdc_outage_state') return {
-        select() { return this; }, eq() { return this; },
-        maybeSingle: async () => ({ data: state, error: null }),
-        update(patch) { updates.push(patch); return { eq() { return this; }, is: async () => ({ data: null, error: null }) }; },
-      };
-      throw Error('Unexpected table ' + table);
-    },
+    from: table => { throw Error('Unexpected table ' + table); },
   };
 }
 
-test('the one-time recovery runs once and records the outage start once', async () => {
-  const marks = [];
-  const db = fakeOutageDb({ recovery: 3, waiting: 0 });
-  const result = await maintainFdcOutage(db, { probe: async () => 'down', announce: kind => marks.push(kind) });
-  assert.deepEqual(result, { recovered: 3, probed: false, released: 0, marks: ['start'] });
-  assert.deepEqual(marks, ['start']);
-  const recovery = db.calls.find(call => call.name === 'recover_fdc_outage_failed_meals');
-  assert.equal(recovery.args.p_since, FDC_OUTAGE_SINCE);
-  assert.equal(db.updates.length, 0, 'the SQL function records recovered_at atomically');
-  assert.equal(db.calls.filter(call => call.name === 'claim_fdc_outage_probe').length, 0, 'no probe without waiting meals');
-  // A second tick after the marker selects none.
-  const again = fakeOutageDb({ state: { recovered_at: new Date().toISOString() }, recovery: 9, waiting: 0 });
-  const second = await maintainFdcOutage(again, { probe: async () => 'down', announce: kind => marks.push(kind) });
-  assert.deepEqual(second, { recovered: 0, probed: false, released: 0, marks: [] });
-  assert.equal(again.calls.some(call => call.name === 'recover_fdc_outage_failed_meals'), false);
-  assert.deepEqual(marks, ['start']);
-});
-
 test('with meals waiting the tick probes only when the claim allows and a generic 400 changes nothing', async () => {
   const marks = [];
-  const db = fakeOutageDb({ state: { recovered_at: new Date().toISOString() }, waiting: 4, claim: true });
+  const db = fakeOutageDb({ waiting: 4, claim: true });
   let probes = 0;
   const result = await maintainFdcOutage(db, { probe: async () => { probes++; return 'down'; }, announce: kind => marks.push(kind) });
-  assert.deepEqual(result, { recovered: 0, probed: true, released: 0, marks: [] });
+  assert.deepEqual(result, { probed: true, released: 0, marks: [] });
   assert.equal(probes, 1);
   assert.equal(db.calls.some(call => call.name === 'note_fdc_outage_end'), false);
   assert.equal(db.calls.some(call => call.name === 'release_fdc_outage_jobs'), false);
   assert.equal(db.calls.some(call => call.name === 'note_fdc_outage_start'), false);
   // Within five minutes the SQL claim refuses; no probe is sent.
-  const throttled = fakeOutageDb({ state: { recovered_at: new Date().toISOString() }, waiting: 4, claim: false });
+  const throttled = fakeOutageDb({ waiting: 4, claim: false });
   let second = 0;
-  assert.deepEqual(await maintainFdcOutage(throttled, { probe: async () => { second++; return 'down'; }, announce: kind => marks.push(kind) }), { recovered: 0, probed: false, released: 0, marks: [] });
+  assert.deepEqual(await maintainFdcOutage(throttled, { probe: async () => { second++; return 'down'; }, announce: kind => marks.push(kind) }), { probed: false, released: 0, marks: [] });
   assert.equal(second, 0);
   assert.equal(throttled.calls.some(call => call.name === 'release_fdc_outage_jobs'), false);
 });
 
 test('a normal USDA answer records the end once and releases waiting meals a few at a time', async () => {
   const marks = [];
-  const db = fakeOutageDb({ state: { recovered_at: new Date().toISOString() }, waiting: 5, claim: true, end: true, released: 3 });
+  const db = fakeOutageDb({ waiting: 5, claim: true, end: true, released: 3 });
   const result = await maintainFdcOutage(db, { probe: async () => 'up', announce: kind => marks.push(kind) });
-  assert.deepEqual(result, { recovered: 0, probed: true, released: 3, marks: ['end'] });
+  assert.deepEqual(result, { probed: true, released: 3, marks: ['end'] });
   assert.deepEqual(marks, ['end']);
   assert.equal(db.calls.some(call => call.name === 'note_fdc_outage_end'), true);
   assert.deepEqual(db.calls.find(call => call.name === 'release_fdc_outage_jobs').args, { p_limit: 3, p_stagger_seconds: 20 });
   // The next probe after the end transition does not repeat the mark.
-  const later = fakeOutageDb({ state: { recovered_at: new Date().toISOString() }, waiting: 2, claim: true, end: false, released: 2 });
+  const later = fakeOutageDb({ waiting: 2, claim: true, end: false, released: 2 });
   const second = await maintainFdcOutage(later, { probe: async () => 'up', announce: kind => marks.push(kind) });
   assert.deepEqual(second.marks, []);
   assert.deepEqual(marks, ['end']);

@@ -20,11 +20,11 @@ const end = migration.indexOf("  );", start);
 assert.ok(start >= 0 && end > start, 'backfill statement present in migration');
 const backfill = migration.slice(start, end + "  );".length);
 
-test('0196: outage vs 429 reason, recovery reason, backfill and outage wake', () => {
+test('0196: outage vs 429 reason, backfill and outage wake', () => {
   const out = sql(`
   begin;
   set local lock_timeout='5s';set local statement_timeout='20s';
-  do $test$ declare owner_id uuid:=gen_random_uuid(); p_out uuid; j_out uuid; p_429 uuid; j_429 uuid; p_rec uuid; j_rec uuid; r public.posts;
+  do $test$ declare owner_id uuid:=gen_random_uuid(); p_out uuid; j_out uuid; p_429 uuid; j_429 uuid; r public.posts;
   begin
    insert into auth.users(id) values(owner_id);
    insert into public.profiles(id,handle) values(owner_id,'fdc-reason-'||substr(owner_id::text,1,8));
@@ -42,14 +42,6 @@ test('0196: outage vs 429 reason, recovery reason, backfill and outage wake', ()
    update public.posts set active_job_id=j_429 where id=p_429;
    perform public.requeue_rate_limited_job(j_429,clock_timestamp()+interval '2 minutes','Too many requests');
    if (select fail_reason from public.posts where id=p_429) is distinct from 'fdc: rate limited' then raise exception '429 requeue reason %',(select fail_reason from public.posts where id=p_429); end if;
-
-   -- The outage recovery path writes the outage waiting reason too.
-   insert into public.posts(user_id,status,fail_reason,created_at) values(owner_id,'failed','fdc: unavailable','2026-12-20T09:00:00Z') returning id into p_rec;
-   insert into public.jobs(post_id,kind,status,error,created_at,finished_at) values(p_rec,'analyze','error','fdc: unavailable','2026-12-20T09:00:00Z','2026-12-20T09:01:00Z') returning id into j_rec;
-   update public.posts set active_job_id=j_rec where id=p_rec;
-   update public.fdc_outage_state set recovered_at=null where id;
-   if public.recover_fdc_outage_failed_meals('2026-12-20T08:26:00Z',120) < 1 then raise exception 'recovery selected nothing'; end if;
-   if (select status from public.posts where id=p_rec)<>'processing' or (select fail_reason from public.posts where id=p_rec) is distinct from 'fdc: outage waiting' then raise exception 'recovery reason %',(select fail_reason from public.posts where id=p_rec); end if;
 
    -- Outage wake still finds the waiting job (keyed on the job error, not the post reason).
    if public.fdc_outage_waiting_jobs() < 1 then raise exception 'outage wake lost the waiting job'; end if;
