@@ -24,14 +24,12 @@ test('tracked files contain no consumer plus-addresses (shape guard for #1884)',
       continue;
     }
     const matches = [...text.matchAll(CONSUMER_PLUS_ADDRESS)];
-    for (const match of matches) {
-      hits.push({path, match: match[0]});
-    }
+    if (matches.length) hits.push(path);
   }
   assert.deepEqual(hits, [], `consumer plus-addresses found: ${hits.map((h) => h.path).join(', ')}`);
 });
 
 test('guard fails when a consumer plus-address line is restored', () => {
-  const sample = 'shape: exampleuser+mfa368-20261105-07@gmail.com';
+  const sample = 'shape: exampleuser+tag@gmail.com';
   assert.ok(CONSUMER_PLUS_ADDRESS.test(sample), 'fixture must match the shape rule');
 });
