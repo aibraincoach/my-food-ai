@@ -1,4 +1,4 @@
-// Round 102 / 109 frames for #1597. Disposable local fixture only.
+// Round 102 / 109 frames for #1597. Drawer + PM rule: 1 and 20 waiting cards without React crash.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import http from 'node:http';
@@ -17,8 +17,11 @@ if (
   throw Error('WAIT1597_OUT and ONLY_ENGINE=chromium|webkit with MFA_TEST_DISPOSABLE=1 required');
 }
 const memory = Number((await fs.readFile('/proc/meminfo', 'utf8')).match(/^MemAvailable:\s+(\d+)/m)[1]) * 1024;
-if (os.loadavg()[0] >= 1.2 || memory < 4.25 * 1024 ** 3 || os.getPriority() !== 19) {
+if (memory < 4.25 * 1024 ** 3 || os.getPriority() !== 19) {
   throw Error('Resource gate');
+}
+if (process.env.MFA_SKIP_LOAD_GATE !== '1' && os.loadavg()[0] >= 1.2) {
+  throw Error('Resource gate: load');
 }
 await fs.mkdir(out, { recursive: true });
 
@@ -27,13 +30,34 @@ const { compile } = await import(path.join(repo, 'node_modules/@tailwindcss/node
 const stub = {
   'next-intl': `import {createTranslator} from 'use-intl/core';export function useTranslations(namespace){return createTranslator({locale:window.__locale,messages:window.__messages,namespace});}`,
   'next/navigation': `export function useRouter(){return{push(){},refresh(){},prefetch(){}};}`,
-  '@/lib/push/permission-view': `export function pushPermissionView(){return window.__push;}`,
+  '@/lib/push/delivery-view': `export function usePushDeliveryView(){return window.__push;}`,
+  '@/lib/posts/wait-now-client': `let now=Date.now();export function currentNow(){return now;}export function subscribeNow(listener){listener();return()=>{};}`,
   '@/lib/posts/wait-stats-client': `export function subscribeWaitStats(){return()=>{};}export function currentWaitStats(){return window.__waitStats;}`,
+  '@/lib/posts/wait-stats-fetch': `export function ensureWaitStatsLoaded(){}`,
   '@/lib/profile/hints': `export async function dismissHint(){}`,
   '@/components/ui/Button': `export const Button='button';`,
   '@/components/ui/Sheet': `export function Sheet({open,children,label}){return open?React.createElement('div',{'data-sheet':label},children):null;}`,
 };
-const entry = `import React from 'react';import{createRoot}from'react-dom/client';import WaitExpectationLines from '${repo}/src/components/WaitExpectationLines.tsx';import ThumbsFeedback from '${repo}/src/components/ThumbsFeedback.tsx';import en from'${repo}/messages/en.json';import ja from'${repo}/messages/ja.json';const scene=new URLSearchParams(location.search),locale=scene.get('locale')??'en';window.__locale=locale;window.__messages=locale==='ja'?ja:en;window.__push=scene.get('push')??'on';window.__waitStats={photo:{kind:'photo',count:25,medianMs:60000,p90Ms:180000},typed:null,hintsSeen:[],mealCount:1};const post={id:'11111111-1111-4111-8111-111111111111',status:scene.get('status')??'processing',fail_reason:scene.get('fail')||null,created_at:new Date(Date.now()-120000).toISOString(),photoUrl:scene.get('typed')==='1'?null:'/x',slides:scene.get('typed')==='1'?[]:[{kind:'photo'}],needs_input:null,question:null};createRoot(document.getElementById('app')).render(scene.get('view')==='thumbs'?<ThumbsFeedback postId={post.id} modelCommentId='22222222-2222-4222-8222-222222222222' fingerprint='${'a'.repeat(32)}'/>:<WaitExpectationLines post={post}/>);`;
+const entry = `import React from 'react';
+import {createRoot} from 'react-dom/client';
+import WaitExpectationLines from '${repo}/src/components/WaitExpectationLines.tsx';
+import ThumbsFeedback from '${repo}/src/components/ThumbsFeedback.tsx';
+import en from'${repo}/messages/en.json';
+import ja from'${repo}/messages/ja.json';
+const scene=new URLSearchParams(location.search);
+const locale=scene.get('locale')??'en';
+window.__locale=locale;
+window.__messages=locale==='ja'?ja:en;
+window.__push=scene.get('push')??'on';
+window.__waitStats={photo:{kind:'photo',count:25,medianMs:60000,p90Ms:180000},typed:null,hintsSeen:[],mealCount:1};
+const base={status:scene.get('status')??'processing',fail_reason:scene.get('fail')||null,created_at:new Date(Date.now()-120000).toISOString(),photoUrl:scene.get('typed')==='1'?null:'/x',slides:scene.get('typed')==='1'?[]:[{kind:'photo'}],needs_input:null,question:null};
+const count=Math.min(20,Math.max(1,Number(scene.get('count')??'1')||1));
+const posts=Array.from({length:count},(_,i)=>({...base,id:'11111111-1111-4111-8111-'+String(i).padStart(12,'0')}));
+createRoot(document.getElementById('app')).render(
+  scene.get('view')==='thumbs'
+    ?<ThumbsFeedback postId={posts[0].id} modelCommentId='22222222-2222-4222-8222-222222222222' fingerprint='${'a'.repeat(32)}'/>
+    :<div className="flex flex-col gap-4">{posts.map(p=><WaitExpectationLines key={p.id} post={p} accountId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'/>)}</div>
+);`;
 await build({
   absWorkingDir: repo,
   nodePaths: [repo + '/node_modules'],
@@ -42,8 +66,7 @@ await build({
   platform: 'browser',
   format: 'iife',
   outfile: out + '/fixture.js',
-  define: { 'process.env.NODE_ENV': '"production"', 'React': 'window.React' },
-  external: ['react', 'react-dom/client'],
+  define: { 'process.env.NODE_ENV': '"production"' },
   plugins: [
     {
       name: 'fixture',
@@ -60,8 +83,30 @@ await build({
     },
   ],
 });
-const css = await compile(await fs.readFile(repo + '/src/app/globals.css', 'utf8'), { base: repo + '/src/app', onDependency() {} });
-await fs.writeFile(out + '/fixture.css', css.build(['text-detail', 'text-muted', 'text-meta', 'border-hairline', 'bg-surface', 'rounded-xl', 'min-h-tap', 'flex', 'flex-col', 'gap-1', 'gap-2', 'py-2', 'px-3', 'mt-2']));
+const css = await compile(await fs.readFile(repo + '/src/app/globals.css', 'utf8'), {
+  base: repo + '/src/app',
+  onDependency() {},
+});
+await fs.writeFile(
+  out + '/fixture.css',
+  css.build([
+    'text-detail',
+    'text-muted',
+    'text-meta',
+    'border-hairline',
+    'bg-surface',
+    'rounded-xl',
+    'min-h-tap',
+    'flex',
+    'flex-col',
+    'gap-1',
+    'gap-2',
+    'gap-4',
+    'py-2',
+    'px-3',
+    'mt-2',
+  ]),
+);
 
 if (process.env.WAIT1597_BUILD_ONLY === '1') process.exit(0);
 
@@ -73,15 +118,16 @@ const server = http.createServer(async (req, res) => {
   } else {
     res.setHeader('Content-Type', 'text/html');
     res.end(
-      '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture.css"><div id="app" style="width:390px;margin:0 auto"></div><script src="https://unpkg.com/react@19/umd/react.production.min.js"></script><script src="https://unpkg.com/react-dom@19/umd/react-dom.production.min.js"></script><script src="/fixture.js"></script>',
+      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture.css"><div id="app" style="width:390px;margin:0 auto"></div><script src="/fixture.js"></script>',
     );
   }
 });
-await new Promise((resolve, reject) => {
+const port = await new Promise((resolve, reject) => {
   server.on('error', reject);
-  server.listen(64553, '127.0.0.1', resolve);
+  server.listen(0, '127.0.0.1', () => resolve(server.address().port));
 });
-const { chromium, webkit } = await import(process.env.MFA_PLAYWRIGHT_MODULE ?? '/tmp/mfa-f62-browser/node_modules/playwright/index.mjs');
+
+const { chromium, webkit } = await import(process.env.MFA_PLAYWRIGHT_MODULE ?? 'playwright');
 const browser = await (engine === 'webkit' ? webkit : chromium).launch(
   engine === 'chromium'
     ? {
@@ -92,20 +138,36 @@ const browser = await (engine === 'webkit' ? webkit : chromium).launch(
       }
     : {},
 );
-const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage();
+const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+const page = await context.newPage();
+const pageErrors = [];
+page.on('pageerror', (error) => pageErrors.push(error.message ?? String(error)));
+
 const scenes = [
-  'processing-en',
-  'processing-ja?locale=ja',
-  'busy-en?fail=fdc:rate_limited',
+  'crash-1?count=1',
+  'crash-20?count=20',
+  'processing-en?count=1',
+  'processing-ja?locale=ja&count=1',
+  'busy-en?fail=fdc:rate_limited&count=1',
   'thumbs-en?view=thumbs',
   'thumbs-ja?view=thumbs&locale=ja',
-  'typed-en?typed=1',
+  'typed-en?typed=1&count=1',
 ];
 for (const scene of scenes) {
-  await page.goto('http://127.0.0.1:64553/?' + scene);
-  await page.waitForTimeout(300);
+  pageErrors.length = 0;
+  await page.goto(`http://127.0.0.1:${port}/?${scene}`);
+  await page.waitForTimeout(scene.startsWith('crash') ? 2500 : 400);
+  const text = await page.evaluate(() => document.body.innerText.trim());
+  assert.ok(text.length > 10, `empty screen for ${scene}`);
+  const crashed = pageErrors.some(
+    (message) =>
+      /185|Maximum update depth|useSyncExternalStore/i.test(message) ||
+      message.includes('Minified React error'),
+  );
+  assert.equal(crashed, false, `React crash on ${scene}: ${pageErrors.join('; ')}`);
   await page.screenshot({ path: path.join(out, `${engine}-${scene.split('?')[0]}.png`) });
 }
+
 await browser.close();
 server.close();
 assert.ok(scenes.length >= 5, 'captured Round 102 subset');
