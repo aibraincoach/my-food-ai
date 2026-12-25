@@ -27,10 +27,11 @@ if(mode==='author-locale-mext'){
   for(const output of response.output)for(const text of output.content??[])if(text.type==='output_text')text.text=JSON.stringify(meal);
   return send(200,response);
  }
-if(name==='mext_reference'){
-  const data=JSON.parse(body.input[0].content[0].text),response=structuredClone(fixture),foodNumber=data.candidates?.find(row=>row.foodNumber==='01088')?.foodNumber??null;
-  calls.at(-1).matcherName=data.name;calls.at(-1).selected=foodNumber;calls.at(-1).caption=data.caption;
-  for(const output of response.output)for(const text of output.content??[])if(text.type==='output_text')text.text=JSON.stringify({foodNumber,closest:false,reason:'Owned scripted cooked-rice compatibility control'});
+// A meal analysed with a Japanese name takes the Japanese record, any other meal USDA's; both must be on offer.
+if(name==='search_query'&&body.text?.format?.schema?.properties?.id){
+  const data=JSON.parse(body.input[0].content[0].text),response=structuredClone(fixture),wanted=calls.findLast(row=>row.name==='identify')?.hasNameJa?'mext:01088':'99001221';
+  const id=data.candidates?.find(row=>row.id===wanted)?.id??null;calls.at(-1).matcherName=data.name;calls.at(-1).selected=id;calls.at(-1).caption=data.caption;
+  for(const output of response.output)for(const text of output.content??[])if(text.type==='output_text')text.text=JSON.stringify({id,query:null,query_food:null,reason:'Owned scripted cooked-rice compatibility control'});
   return send(200,response);
  }
 }
@@ -57,11 +58,6 @@ if(estimateCases[mode]&&(name==='identify'||name==='nutrition_estimate')){
  const response=structuredClone(fixture),payload=name==='identify'?{items:[{confidence:1,name:drinkName,portion_grams:200,portion_text:'200 ml',region_index:null}],needs_input:null,summary:drinkName+'.',nutrition_label:false}:{food:true,basis:drinkName==='Kopi talua'?'coffee with egg yolk and sugar':'scripted '+drinkName.toLowerCase(),calories:60,protein_g:1.5,carbs_g:8,fat_g:2.5,fibre_g:0,sugar_g:8,sodium_mg:10,caffeine_mg:caffeine,drink};
  for(const output of response.output)for(const text of output.content??[])if(text.type==='output_text')text.text=JSON.stringify(payload);
  return send(200,response);
-}
-if(name==='mext_reference'){
- const data=JSON.parse(body.input[0].content[0].text),result=structuredClone(fixture);
- for(const output of result.output)for(const text of output.content??[])if(text.type==='output_text')text.text=JSON.stringify({foodNumber:data.candidates?.[0]?.foodNumber??null,closest:false,reason:'Scripted compatible MEXT candidate'});
- return send(200,result);
 }
 if(name==='search_query'&&body.text?.format?.schema?.properties?.id){const data=JSON.parse(body.input[0].content[0].text);const result=structuredClone(fixture);for(const output of result.output)for(const text of output.content??[])if(text.type==='output_text')text.text=JSON.stringify({id:data.candidates?.[0]?.id??null,query:null,query_food:null,reason:'Scripted candidate chosen'});return send(200,result);}
 if(mode==='meta-refusal'&&name==='identify')return send(200,{status:'completed',output:[{type:'message',content:[{type:'refusal',refusal:'Scripted refusal'}]}],usage:{input_tokens:1,output_tokens:1}});

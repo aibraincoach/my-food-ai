@@ -1,3 +1,4 @@
+import {tableCredits,type TableSource} from '@/lib/foods/refs';
 import {appNamedGaps,displayNamedGaps} from '@/lib/nutrition/gap-names';
 import {isAlcoholic,recordedAlcoholGrams,sumRecordedAlcohol} from '@/lib/intake/alcohol';
 import {itemAppName,displayAppName,type AppName} from '@/lib/nutrition/app-name';
@@ -38,7 +39,7 @@ export interface CardData {
   hydration?: HydrationRecord;
   trace?: MealTotals['trace'];
   traceOnly?: MealTotals['traceOnly'];
-  mext?: boolean;
+  credits?: TableSource[];
   kcal?: number | null;
   macros?: { protein: number | null; carbs: number | null; fat: number | null };
   items?: { name: string;appName?:AppName; grams: number | null; portionText?: string; calories?: number | null }[];
@@ -73,12 +74,13 @@ export function cardDataFromRow(source: CardSource, locale:Locale, translators:C
   const glyph=drinkGlyph(label,alcoholic?'alcohol':((drink?.caffeineMg??0)>0||drink?.caffeineUnknown)?'caffeine':'water');
   const omitted=source.items.filter(item=>item.not_eaten_grams!=null);
   const remainderCalories=omitted.map(item=>item.not_eaten_calories??null);
+  const credits=tableCredits(source.items);
   const card:CardData={
     glyph,drinkLabel:label,dayDrinks:drink?.dayDrinks??source.dayDrinks,
     kind: drink || source.kind === "drink" || (source.items.length>0&&source.items.every(item=>item.id&&source.itemDrinks?.some(row=>row.post_item_id===item.id))) ? "drink" : "meal",
     time:source.eaten_at??source.eatenAt,amountMl:drink?.ml,caffeineMg:drink?.caffeineMg,...(drink?.caffeineUnknown?{caffeineUnknown:true as const}:{}),hydration,
     ...(totals.trace?{trace:totals.trace}:{}),...(totals.traceOnly?{traceOnly:totals.traceOnly}:{}),
-    ...(source.items.some(item=>item.source_ref?.startsWith('mext:'))?{mext:true}:{}),
+    ...(credits.length?{credits}:{}),
     kcal:totals.calories,macros:{protein:totals.protein_g,carbs:totals.carbs_g,fat:totals.fat_g},
     items:source.items.map(item=>({name:item.name,...(itemAppName(item)?{appName:itemAppName(item)!}:{}),grams:item.portion_grams==null?null:toNumber(item.portion_grams),...(options.itemCalories&&item.calories!=null?{calories:toNumber(item.calories)}:{}),...(item.portion_grams==null&&/^\d+(?:\.\d+)? ml$/i.test(item.portion_text??'')?{portionText:item.portion_text!}:{})})),
     footer:source.footer,

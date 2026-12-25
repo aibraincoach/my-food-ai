@@ -13,15 +13,11 @@ import {nutritionTranslator} from '../src/i18n/nutrition.ts';
 import {approximationLabels}from'../src/lib/fdc/approximation-metadata.ts';
 import {matchFood}from'../src/lib/fdc/match.ts';
 import {createMealFoodMatcher}from'../src/lib/fdc/meal-match.ts';
-import * as sourceContext from'../src/lib/mext/context.ts';
-import {scaleFoodReference}from'../src/lib/mext/resolve.ts';
 const food={fdcId:777,description:'Pork, loin, raw',dataType:'Foundation',foodNutrients:[{nutrientId:1008,value:100},{nutrientId:1003,value:10},{nutrientId:1004,value:2},{nutrientId:1005,value:0},{nutrientId:1079,value:0},{nutrientId:2000,value:0},{nutrientId:1093,value:5}].map(n=>({...n,nutrientName:'Fixture '+n.nutrientId,unitName:n.nutrientId===1008?'KCAL':'G'}))};
 function harness(file,{caption='Hot pot',original=[],correction,resolveMatch,retain,author_locale}={}){
- const traces=[],matches=[],writes=[],sourceContexts=[];
+ const traces=[],matches=[],writes=[];
  const dependencies={
-  '@/lib/fdc/meal-match':{createMealFoodMatcher},
-  '@/lib/mext/context':{...sourceContext,foodSourceContext:(...args)=>{const context=sourceContext.foodSourceContext(...args);sourceContexts.push({authorLocale:args[0],context});assert.equal(context.kind,'usda-only','English hot-pot fixtures must retain the USDA path');return context;}},
-  '@/lib/mext/resolve':{scaleFoodReference,resolveFoodReference:()=>{throw Error('USDA-only hot-pot fixture must not resolve a localized reference');}},
+  '@/lib/fdc/meal-match':{createMealFoodMatcher:admin=>createMealFoodMatcher(admin,dependencies['@/lib/fdc/match'].resolveFoodMatchDetailed,dependencies['@/lib/fdc/match'].traceNutritionReuse)},
   '@/lib/prompts/spark/correct-schema':{correctionSchema},
   '@/lib/nutrition/hot-pot':policy,'@/lib/nutrition/totals':{...totals,getCurrentItems:async()=>original},
   '@/lib/fdc/nutrients':nutrients,'@/lib/fdc/resolve-items':{resolveNutritionItems},
@@ -37,8 +33,8 @@ function harness(file,{caption='Hot pot',original=[],correction,resolveMatch,ret
  const exports={};
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
  vm.runInNewContext(code,{exports,console,AbortSignal,Number,JSON,Map,Set,require:id=>{
-  if(id==='@/lib/nutrition/fresh-match'||id==='@/lib/mext/meal-match'){
-   const nested={},code=ts.transpileModule(fs.readFileSync(id==='@/lib/nutrition/fresh-match'?'src/lib/nutrition/fresh-match.ts':'src/lib/mext/meal-match.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+  if(id==='@/lib/nutrition/fresh-match'){
+   const nested={},code=ts.transpileModule(fs.readFileSync('src/lib/nutrition/fresh-match.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
    new Function('require','exports',code)(name=>dependencies[name]??real(name),nested);return nested;
   }
   if(dependencies[id])return dependencies[id];
@@ -53,7 +49,7 @@ function harness(file,{caption='Hot pot',original=[],correction,resolveMatch,ret
  }});
  const db={from:table=>{const query={select(){return this;},eq(){return this;},abortSignal(){return this;},order(){return this;},single:async()=>({data:{caption,...(author_locale===undefined?{}:{author_locale})},error:null}),then(resolve){return Promise.resolve({data:table==='post_media'?[]:null,error:null}).then(resolve);}};return query;},
  rpc:async(name,args)=>{writes.push({name,args});return{data:false,error:null};}};
- return{exports,db,traces,matches,writes,sourceContexts};
+ return{exports,db,traces,matches,writes};
 }
 test('actual persist pipeline publishes zero shared rows,30g thin pork and one consistent total without sauce lookups',async()=>{
  const original={...policy.sharedNutrition('broth'),id:'old-broth',name:'Broth',source_ref:'777',calories:25};
@@ -211,7 +207,7 @@ for(const [label,author_locale]of[['new English post','en'],['stored NULL post',
   assert.deepEqual(h.matches.map(row=>row.name),['Pork for shabu']);
   const trace=h.traces.find(row=>row.request.name==='Pork for shabu');assert.equal(trace.value.modelGrams,70);assert.equal(trace.value.grams,30);
   assert.match(commentMessages.formatCommentMessage(saved.p_message,nutritionTranslator('en'),'en'),/Consumed: 30 kcal/);
-  assert.equal(h.sourceContexts.length,1);assert.equal(h.sourceContexts[0].authorLocale,author_locale);assert.equal(h.sourceContexts[0].context.kind,'usda-only');
+  assert.ok(h.matches.every(({options})=>options.japaneseName===null),'no Japanese search for a person who writes English');
  });
  test(label+': actual consumed broth keeps the old USDA quantity and nutrients',async()=>{
   const h=harness('src/lib/pipeline/persist.ts',{author_locale,caption:'Hot pot. I drank some of the broth'});
@@ -222,6 +218,6 @@ for(const [label,author_locale]of[['new English post','en'],['stored NULL post',
   assert.equal(row.nutrition.source_ref,'777');assert.equal(policy.sharedPotMarker(row.nutrition.source_ref),null);assert.equal(row.nutrition.record_description,food.description);assert.equal(row.nutrition.record_data_type,food.dataType);
   assert.deepEqual(h.matches.map(row=>row.name),['Broth']);assert.equal(h.traces.length,0,'explicit intake needs no shared-zero or thin-slice adjustment');
   assert.match(commentMessages.formatCommentMessage(saved.p_message,nutritionTranslator('en'),'en'),/Consumed: 30 kcal/);
-  assert.equal(h.sourceContexts.length,1);assert.equal(h.sourceContexts[0].authorLocale,author_locale);assert.equal(h.sourceContexts[0].context.kind,'usda-only');
+  assert.ok(h.matches.every(({options})=>options.japaneseName===null),'no Japanese search for a person who writes English');
  });
 }

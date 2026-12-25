@@ -1,3 +1,4 @@
+import * as refs from '../src/lib/foods/refs.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -24,6 +25,8 @@ function render(file,locale,day){
   if(name==='next-intl')return {useLocale:()=>locale,useTranslations:namespace=>createTranslator({locale,messages,namespace})};
   if(name==='@/i18n/format')return formats;
   if(name==='@/lib/nutrition/totals')return totals;
+  if(name==='@/lib/foods/refs')return refs;
+  if(name==='@/components/FoodTableCredits')return {default:()=>null};
   if(name==='@/lib/posts/days')return {dateInZone,shiftDay,validZone};
   if(name==='@/lib/theme/tokens')return {tokens};
   if(name==='next/link')return {default:'a'};

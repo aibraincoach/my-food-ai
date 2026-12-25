@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import {packPrompt,packSchema,packSchemaJa} from '@/lib/prompts/spark/pack';
 import type {NeedsInput} from '@/lib/pipeline/needs-input';
-import {readJapaneseName} from '@/lib/mext/context';
+import {readJapaneseName} from '@/lib/foods/japanese-name';
 import {createResponse,MetaApiError} from './client';
 import {checkWording} from '@/lib/pipeline/wording-check';
 import {abortSignals} from '@/lib/cancellation';

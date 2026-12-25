@@ -1,3 +1,4 @@
+import {localRow} from './fixtures/local-foods.mjs';
 import {fixtureCache} from './fixtures/fdc-cache-envelope.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,7 +42,7 @@ test('the real recompute handler repairs an exhausted predecessor without creati
  globalThis.fetch=async input=>{
   const url=typeof input==='string'?input:input instanceof URL?input.href:input.url;
   if(!url.startsWith('http://127.0.0.1:9/v1/responses'))throw Error('Unexpected model-test request');
-  return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({id:77,query:null,reason:'same food'})}]}]});
+  return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({id:'77',query:null,reason:'same food'})}]}]});
  };
  t.after(()=>{globalThis.fetch=savedFetch;if(savedBase===undefined)delete process.env.MODEL_API_BASE_URL;else process.env.MODEL_API_BASE_URL=savedBase;if(savedKey===undefined)delete process.env.MODEL_API_KEY;else process.env.MODEL_API_KEY=savedKey;});
  const {default:recompute}=await import('../src/lib/worker/jobs/recompute.ts');
@@ -56,6 +57,7 @@ test('the real recompute handler repairs an exhausted predecessor without creati
    return Response.json(nutrition);
   }
   if(path.endsWith('/fdc_cache'))return Response.json({fetched_at:new Date().toISOString(),response:fixtureCache({kind:'fdc-search-v3',query:'rice',payload:{foods:[{fdcId:77,description:'rice',dataType:'Foundation',foodNutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:200}]}]}})});
+  if(path.endsWith('/rpc/search_reference_foods'))return Response.json([localRow({fdcId:77,description:'rice',dataType:'Foundation',foodNutrients:[{nutrientId:1008,value:200}]})]);
   if(path.endsWith('/posts'))return Response.json({status:'processing'});
   if(path.endsWith('/rpc/sync_item_drinks')){drinkSyncs++;assert.deepEqual(JSON.parse(init.body),{p_post_id:'post',p_rows:[]});return new Response(null,{status:204});}
   if(path.endsWith('/rpc/refresh_owned_approximation_summary')){

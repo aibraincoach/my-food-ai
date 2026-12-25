@@ -1,3 +1,4 @@
+import {tableCredits} from '../src/lib/foods/refs.ts';
 import * as cancellationModule from '../src/lib/cancellation.ts';
 import * as displayErrors from '../src/i18n/display-error.ts';
 import * as formats from '../src/i18n/format.ts';
@@ -28,6 +29,7 @@ function mount(file,{fetch=()=>{throw Error('unexpected read');},desktop=false}=
   if(name==='@/lib/ui/use-desktop')return{useDesktop:()=>desktop};
   if(name==='@/components/LocalTime')return{useDeviceTimeZone:()=> 'UTC'};
   if(name==='@/lib/time/local')return{formatLocalTime:()=> '12:00 PM'};
+  if(name==='@/lib/foods/refs')return{tableCredits};
   if(name==='@/components/StoryPlayer')return{__esModule:true,default:'StoryPlayer',dayPostName:post=>post.caption};
   if(name==='next/link'||name.startsWith('@/components/'))return{__esModule:true,default:name,Icon:'Icon',TopBar:'TopBar',ResultsCard:'ResultsCard'};
   throw Error(name);

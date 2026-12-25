@@ -86,3 +86,29 @@ for(const grams of [null,0,'0','5'])test('shared rematch preserves only historic
  assert.equal(marker.original.source_ref,'history:'+(grams==null?'null':Number(grams)),'unknown grams must never select measured-zero history, or vice versa');
  assert.equal(marker.original.candidates,undefined,'unrelated historical rows must not create ambiguity');
 });
+
+for(const sourceRef of ['mext:01088','uk:11-018','canada:4567'])test('a new portion of a table food scales the numbers it has, also when the table did not measure one: '+sourceRef,async t=>{
+ const savedFetch=globalThis.fetch;let lookups=0;
+ globalThis.fetch=async input=>{if(/\/v1\/responses|fdc|usda/i.test(String(input?.url??input))){lookups++;throw Error('No model or USDA request is expected');}return new Response(null,{status:204});};
+ t.after(()=>{globalThis.fetch=savedFetch;});
+ const {default:recompute}=await import('../src/lib/worker/jobs/recompute.ts');
+ const current={id:'copy',name:'Tea',portion_grams:200,portion_text:null,supersedes:'original',source:'user'};
+ const stored=new Map([['original',{post_item_id:'original',calories:10,protein_g:null,carbs_g:2,fat_g:0,fibre_g:null,sugar_g:null,sodium_mg:4,micronutrients:[],source_ref:sourceRef,food_category:null}]]);
+ let batch=null;const reply=(init,rows)=>(new Headers(init?.headers).get('Accept')??'').includes('vnd.pgrst.object')?Response.json(rows[0]??null):Response.json(rows);
+ const db=createClient('http://127.0.0.1:1','fixture',{auth:{persistSession:false},global:{fetch:async(input,init)=>{
+  const url=new URL(input),path=url.pathname;
+  if(path.endsWith('/current_post_items'))return reply(init,[current]);
+  if(path.endsWith('/post_items'))return reply(init,[{id:'original',name:'Tea',portion_grams:100,portion_text:null,supersedes:null}]);
+  if(path.endsWith('/item_nutrition')){
+   if(init?.method==='POST'){batch=JSON.parse(init.body);for(const row of batch)stored.set(row.post_item_id,row);return new Response(null,{status:201});}
+   const filter=url.searchParams.get('post_item_id')??'',ids=filter.startsWith('in.(')?filter.slice(4,-1).split(','):[filter.replace(/^eq\./,'')];
+   return reply(init,ids.map(id=>stored.get(id)).filter(Boolean));
+  }
+  if(path.endsWith('/posts'))return reply(init,[{caption:'',status:'processing'}]);
+  if(path.includes('/rpc/'))return path.endsWith('/mark_post_ready')?Response.json(false):new Response(null,{status:204});
+  throw new Error(`Unexpected request: ${path}`);
+ }}});
+ await recompute(db,{id:'job',post_id:'post',kind:'recompute',status:'running',payload:{}});
+ assert.equal(lookups,0);assert.equal(batch?.length,1);
+ assert.deepEqual([batch[0].calories,batch[0].protein_g,batch[0].carbs_g,batch[0].sodium_mg,batch[0].source_ref],[20,null,4,8,sourceRef]);
+});

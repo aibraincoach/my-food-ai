@@ -1,3 +1,4 @@
+import {withLocalFoods} from './fixtures/local-foods.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 process.env.MODEL_API_BASE_URL='http://127.0.0.1:1/v1';process.env.MODEL_API_KEY='offline';
 process.env.NEXT_PUBLIC_SUPABASE_URL='https://components-trace.invalid';process.env.SUPABASE_SECRET_KEY='offline';
@@ -21,9 +22,9 @@ test('candidate text must contain every target component, with whole phrase and 
 });
 async function run(components,description='Soup, rice'){
  const old=globalThis.fetch,schemas=[],rows=[];let closest=0;
- const db={from(table){assert.equal(table,'fdc_cache');let key;const q={select(){return q},eq(_,v){key=v;return q},abortSignal(){return q},async maybeSingle(){return{data:{fetched_at:new Date().toISOString(),response:{kind:FDC_SEARCH_CACHE_KIND,query:key.slice(FDC_SEARCH_CACHE_KIND.length+1),payload:{foods:[encodeCacheFood(food(description))]}}},error:null}}};return q;}};
+ const db={from(table){assert.equal(table,'fdc_cache');let key;const q={select(){return q},eq(_,v){key=v;return q},abortSignal(){return q},async maybeSingle(){return{data:{fetched_at:new Date().toISOString(),response:{kind:FDC_SEARCH_CACHE_KIND,query:key.slice(FDC_SEARCH_CACHE_KIND.length+1),payload:{foods:[encodeCacheFood(food(description))]}}},error:null}}};return q;}};withLocalFoods(db,[food(description)]);
  globalThis.fetch=async(input,init)=>{assert.equal(new URL(input).origin,'http://127.0.0.1:1');const request=JSON.parse(init.body),schema=request.text.format.name,body=JSON.parse(request.input[0].content[0].text);schemas.push(schema);let value;
- if(schema==='closest_food'){closest++;value={id:2709146,reason:'Scripted choice',main_components:components};}
+ if(schema==='closest_food'){closest++;value={id:'2709146',reason:'Scripted choice',main_components:components};}
  else if(schema==='search_query')value={id:null,query:body.searches_remaining===1?'soup with noodles':null,query_food:body.searches_remaining===1?'soup':null,reason:'No exact reference'};
  else{assert.equal(schema,'nutrition_estimate');assert.equal('maximum_kcal_per_100g'in body,false);value={food:true,basis:'coconut noodle soup',drink:'not a drink',calories:90,protein_g:4,carbs_g:8,fat_g:5,fibre_g:1,sugar_g:1,sodium_mg:100,caffeine_mg:0};}
  return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(value)}]}]});};

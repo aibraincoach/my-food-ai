@@ -115,10 +115,10 @@
     "leftovers": "食べ残しの写真を「食べていない」として登録すると、その分が記録から差し引かれます。",
     "modelsTitle": "使用中のモデル",
     "samJob": "食事の写真から各食品の輪郭を抽出します。",
-    "sparkJob": "食品とその量を識別し、栄養成分表示を読み取り、修正内容を解釈して、一致する USDA の参照データを選びます。",
+    "sparkJob": "食品とその量を識別し、栄養成分表示を読み取り、修正内容を解釈して、一致する食品成分表の記録を選びます。",
     "voiceJob": "音声での修正をテキストに変換し、確認できるようにします。",
     "openJob": "食品と量を識別するための任意の方法です。プロフィールでオンにできます。SAM と文字起こしは引き続き Meta API を使用します。",
-    "modelNote": "すべてのモデル呼び出しは、応答したモデルとともに記録されます。USDA FoodData Central と Open Food Facts は、モデルではなくデータベースです。"
+    "modelNote": "すべてのモデル呼び出しは、応答したモデルとともに記録されます。USDA FoodData Central、日本・英国・カナダの食品成分表、Open Food Facts は、モデルではなくデータベースです。"
   },
   "card": {
     "drank": "飲んだ量",
@@ -162,13 +162,17 @@
     "sourceLabel": "撮影したパッケージの栄養成分表示",
     "sourceEstimate": "モデルの推定値",
     "sourceMext": "日本食品標準成分表（MEXT）",
+    "sourceUk": "英国食品成分データ（CoFID）",
+    "sourceCanada": "カナダ食品成分ファイル（CNF）",
     "sourceAmount": "入力した量",
     "sourceEntered": "入力した値",
     "sourcePartial": "{food}の一部の栄養素：出典が記録されていません",
     "sourceUnrecorded": "出典が記録されていない食品：{foods}",
     "caffeineUnavailable": "カフェイン量は不明",
     "sourceRecipe": "レシピ",
-    "mextAttribution": "栄養成分のデータ：<mext>日本食品標準成分表（八訂）増補2023年</mext>から引用（又は出典）。英語の食品名：日本食品標準成分表2015年版（七訂）および2016年の追補。各分量あたりの数値は My Food AI が算出しています。",
+    "mextAttribution": "栄養成分のデータ：<table>日本食品標準成分表（八訂）増補2023年</table>から引用（又は出典）。英語の食品名：日本食品標準成分表2015年版（七訂）および2016年の追補。各分量あたりの数値は My Food AI が算出しています。",
+    "ukAttribution": "栄養成分のデータ：英国公衆衛生庁<table>「Composition of Foods Integrated Dataset (CoFID) 2021」</table>。Contains public sector information licensed under the <license>Open Government Licence v3.0</license>. 各分量あたりの数値は My Food AI が算出しています。",
+    "canadaAttribution": "栄養成分のデータ：カナダ保健省<table>「Canadian Nutrient File」</table>。Contains information licensed under the <license>Open Government Licence – Canada</license>. 各分量あたりの数値は My Food AI が算出しています。",
     "moreItems": "ほか{count}品"
   },
   "metadata": {
@@ -1665,8 +1669,8 @@
     "anItem": "食品",
     "calories": "カロリー",
     "modelNotFood": "モデルは「{name}」を食品として扱わなかったため、栄養は推定されませんでした。",
-    "modelNoEstimate": "「{name}」に一致する USDA の記録がなく、モデルも使用可能な推定値を出しませんでした。",
-    "modelNoMatch": "「{name}」に一致する USDA の記録はありませんでした。",
+    "modelNoEstimate": "「{name}」に一致する食品の記録がなく、モデルによる推定値も算出できませんでした。",
+    "modelNoMatch": "「{name}」に一致する食品の記録はありませんでした。",
     "matcherDetail": "{lead}マッチャーの説明：「{detail}」",
     "nutritionUnavailable": "{food}の栄養情報は不明です。",
     "caloriesUnavailable": "{food}のカロリーは不明です。",
@@ -1701,7 +1705,9 @@
     "photoRemovalKeptFoods": "写真の変更は保存しましたが、手動で編集した内容があるため、食品と量はそのままにしています。内容を確認し、違うところがあれば修正してください。",
     "trace": "微量",
     "includesTraceAmounts": "微量を含みます。",
-    "approxMext": "{name}の栄養は、最も近い MEXT の記録（{basis}）に基づいています。"
+    "approxMext": "{name}の栄養は、最も近い MEXT の記録（{basis}）に基づいています。",
+    "approxUk": "{name}の栄養は、最も近い英国 CoFID の記録（{basis}）に基づいています。",
+    "approxCanada": "{name}の栄養は、最も近いカナダ CNF の記録（{basis}）に基づいています。"
   },
   "nutrients": {
     "core_calories": "カロリー",
@@ -1711,6 +1717,7 @@
     "core_fibre_g": "食物繊維",
     "core_sugar_g": "糖類",
     "core_sodium_mg": "ナトリウム",
+    "nutrient_1018": "アルコール",
     "nutrient_1051": "水分",
     "nutrient_1057": "カフェイン",
     "nutrient_1087": "カルシウム",

@@ -1,3 +1,4 @@
+import {answer} from './fixtures/local-foods.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -17,7 +18,7 @@ function publication(){
 function fixture(failSync=false){
  const calls=[];
  const stored={post_item_id:'cola',calories:100,protein_g:0,carbs_g:25,fat_g:0,fibre_g:0,sugar_g:25,sodium_mg:0,micronutrients:[{nutrientId:1057,value:20,basis:'portion'}],source_ref:'174852',food_category:'Soft drinks'};
- const db={from(table){const q={select(){return q},eq(){return q},in(){return q},order(){return q},abortSignal(){return q},async maybeSingle(){return{data:null,error:null}},then(fn){return Promise.resolve({data:table==='current_post_items'?[{id:'cola',name:'Cola',portion_grams:330,portion_text:'one can'}]:table==='item_nutrition'?[stored]:[],error:null}).then(fn)}};return q},async rpc(name,args){calls.push({name,args});return{data:name==='mark_post_ready',error:name==='sync_item_drinks'&&failSync?{message:'storage unavailable'}:null,status:failSync?503:200}}};return{db,calls};
+ const db={from(table){const q={select(){return q},eq(){return q},in(){return q},order(){return q},limit(){return q},abortSignal(){return q},async maybeSingle(){return{data:null,error:null}},then(fn){return Promise.resolve({data:table==='current_post_items'?[{id:'cola',name:'Cola',portion_grams:330,portion_text:'one can'}]:table==='item_nutrition'?[stored]:[],error:null}).then(fn)}};return q},async rpc(name,args){calls.push({name,args});return{data:name==='mark_post_ready',error:name==='sync_item_drinks'&&failSync?{message:'storage unavailable'}:null,status:failSync?503:200}}};return{db,calls};
 }
 for(const mode of ['404','503','transport'])test('optional density '+mode+' keeps known caffeine and permits ready publication',async t=>{
  const f=fixture();t.mock.method(globalThis,'fetch',async(input)=>{if(new URL(input).hostname==='trace.invalid')return new Response(null,{status:201});if(mode==='transport')throw new TypeError('offline');return new Response('not available',{status:Number(mode),headers:{'retry-after':'120'}});});
@@ -84,7 +85,7 @@ for(const status of [404,503])test('fresh measured drink keeps selected nutritio
  const {parseFoodDetail}=await import('../src/lib/fdc/client.ts');
  const {resolveFreshNutrition}=await import('../src/lib/nutrition/fresh-match.ts');
  const food=parseFoodDetail(JSON.parse(readFileSync('tests/fixtures/plain-drink-usda-records.json','utf8'))[0],171890);food.declaredPortions=undefined;
- const db={from(){const q={select(){return q},eq(){return q},abortSignal(){return q},async maybeSingle(){return{data:null,error:null}}};return q;}};
+ const db={from(){const q={select(){return q},eq(){return q},abortSignal(){return q},async maybeSingle(){return{data:null,error:null}},in(){return q},limit:()=>answer([])};return q;}};
  t.mock.method(globalThis,'fetch',async(input)=>new URL(input).hostname==='trace.invalid'?new Response(null,{status:201}):new Response('unavailable',{status,headers:{'retry-after':'120'}}));
  const result=await resolveFreshNutrition(db,{name:'Coffee',portionGrams:240,portionText:'one cup'},{caption:'Coffee',names:['Coffee']},new AbortController().signal,null,async()=>({food,unavailable:null,resolution:null}));
  assert.equal(result.grams,240);assert.equal(result.portionText,'one cup');assert.equal(result.nutrition.calories,2.4);assert.equal(result.nutrition.source_ref,'171890');
@@ -101,7 +102,7 @@ test('retained beverage category survives a category-less detail without rewriti
 test('optional grams enrichment still propagates cancellation and explicit ml never falls back to guessed grams',async t=>{
  const {resolveMatchedDrinkNutrition}=await import('../src/lib/fdc/drink-volume-nutrition.ts');
  const food={fdcId:77,description:'Coffee',dataType:'Foundation',foodCategory:'Coffee',foodNutrients:[{nutrientId:1008,value:1,unitName:'KCAL'}]};
- const db={from(){const q={select(){return q},eq(){return q},abortSignal(){return q},async maybeSingle(){return{data:null,error:null}}};return q;}};
+ const db={from(){const q={select(){return q},eq(){return q},abortSignal(){return q},async maybeSingle(){return{data:null,error:null}},in(){return q},limit:()=>answer([])};return q;}};
  const controller=new AbortController();t.mock.method(globalThis,'fetch',async()=>{controller.abort(new DOMException('cancelled','AbortError'));throw controller.signal.reason;});
  await assert.rejects(resolveMatchedDrinkNutrition(db,food,'Coffee','one cup',240,null,controller.signal),{name:'AbortError'});
  t.mock.method(globalThis,'fetch',async()=>new Response('unavailable',{status:404}));
@@ -128,7 +129,7 @@ test('fresh explicit volume publishes unknown nutrition when its selected detail
  const {parseFoodDetail}=await import('../src/lib/fdc/client.ts');
  const {resolveFreshNutrition}=await import('../src/lib/nutrition/fresh-match.ts');
  const food=parseFoodDetail(JSON.parse(readFileSync('tests/fixtures/plain-drink-usda-records.json','utf8'))[0],171890);food.declaredPortions=undefined;
- const db={from(){const q={select(){return q},eq(){return q},abortSignal(){return q},async maybeSingle(){return{data:null,error:null}}};return q;}};
+ const db={from(){const q={select(){return q},eq(){return q},abortSignal(){return q},async maybeSingle(){return{data:null,error:null}},in(){return q},limit:()=>answer([])};return q;}};
  t.mock.method(globalThis,'fetch',async(input)=>new URL(input).hostname==='trace.invalid'?new Response(null,{status:201}):new Response('missing',{status:404}));
  const result=await resolveFreshNutrition(db,{name:'Coffee',portionGrams:240,portionText:'240 ml'},{caption:'Coffee',names:['Coffee']},new AbortController().signal,null,async()=>({food,unavailable:null,resolution:null}));
  assert.equal(result.grams,null);assert.equal(result.portionText,'240 ml');assert.equal(result.nutrition.calories,null);assert.equal(result.nutrition.protein_g,null);

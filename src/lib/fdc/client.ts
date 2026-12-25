@@ -1,4 +1,6 @@
+import {readReferenceFood} from "@/lib/foods/reference";
 import { fdcOutageOpen } from "./outage";
+import type { TableRef } from "@/lib/foods/refs";
 import {freshFdcCache} from './cache-age';
 import {abortSignals} from '@/lib/cancellation';
 import {encodeCacheFood,decodeCacheFood} from './cache';
@@ -138,15 +140,21 @@ export interface FdcNutrient {
 
 export interface FdcFood {
   fdcId: number;
+  /** Set when the record is from a table outside USDA; `fdcId` is then 0. */
+  sourceRef?: TableRef;
   description: string;
   dataType: string;
   foodNutrients: FdcNutrient[];
+  /** Nutrients the publisher found only a trace of, or didn't measure. They have no number. */
+  nutrientMarks?: {nutrientId: number; nutrientName: string; unitName: string; marker: 'trace' | 'not_measured'}[];
   additionalDescriptions?: string;
   householdServingFullText?:string;
   servingSize?: number;
   servingSizeUnit?: string;
   foodCategory?: string;
   brandOwner?: string;
+  /** The name on the pack, when it isn't the owner's: Lay's belongs to Frito-Lay. */
+  brandName?: string;
   // Gram weights the food states for cups and pieces (detail lookups only).
   portions?: FoodPortion[];
   declaredPortions?:DeclaredPortion[];
@@ -215,6 +223,7 @@ function asFoods(payload: unknown): FdcFood[] {
       foodNutrients: nutrients,
       foodCategory: foodCategory(food),
       brandOwner: typeof food.brandOwner === "string" ? food.brandOwner : undefined,
+      ...(typeof food.brandName === "string" && food.brandName.trim() ? { brandName: food.brandName } : {}),
       ...(typeof food.householdServingFullText==='string'?{householdServingFullText:food.householdServingFullText}:{}),
       servingSize:
         typeof food.servingSize === "number" ? food.servingSize : undefined,
@@ -356,6 +365,9 @@ export async function getFoodById(admin: SupabaseClient, id: number, signal?:Abo
       }
     } catch { /* An invalid typed cache entry is a miss; fetch and replace it from USDA. */ }
   }
+  // Only packaged foods and withdrawn records still need USDA's answer.
+  const own=await readReferenceFood(admin,String(id),signal);
+  if(own)return own;
   const requests: FdcRequest[] = [];
   return recordCall("fdc", { fdcId: id, source:"network", requests }, async () => {
   const params = new URLSearchParams({format: "full", api_key: fdcApiKey()});

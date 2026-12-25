@@ -2,6 +2,7 @@
 // USDA FoodData Central outage (2026-12-20): generic 400 is a provider outage;
 // meals wait with bounded requeues, no fallback, and a distinct unavailable copy.
 import test from 'node:test';
+import {notInTables} from './fixtures/local-foods.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
@@ -38,7 +39,7 @@ async function fakeFdc(handler, run) {
 
 function cacheAdmin() {
   const cache = new Map(); const writes = [];
-  return {
+  return notInTables({
     cache, writes,
     from() {
       let key;
@@ -49,7 +50,7 @@ function cacheAdmin() {
       };
       return q;
     },
-  };
+  });
 }
 
 const counters = db => db.calls.find(call => call.name === 'requeue_rate_limited_job').args.p_counters;

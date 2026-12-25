@@ -1,3 +1,4 @@
+import {notInTables} from './fixtures/local-foods.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {FOOD_MATCH_VERSION} from '../src/lib/fdc/version.ts';
 import {searchFoods,getFoodById} from '../src/lib/fdc/client.ts';import {traceNutritionReuse} from '../src/lib/fdc/match.ts';
@@ -14,6 +15,7 @@ test('network lookups and copied nutrition keep provenance while cache hits writ
   throw Error('Unexpected network destination');
  };
  const db={from(){return{select(){return{eq(_key,value){return{async maybeSingle(){return{data:cache.has(value)?{fetched_at:new Date().toISOString(),response:cache.get(value)}:null,error:null}}}}}},async upsert(row){cache.set(row.query,row.response);return{error:null}}}}};
+ notInTables(db);
  try{
   assert.equal((await searchFoods(db,'raw carrots'))[0].fdcId,7);
   assert.equal(network,2,'network resolution performs broad and strict generic requests');

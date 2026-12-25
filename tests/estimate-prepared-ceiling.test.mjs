@@ -1,3 +1,4 @@
+import {withLocalFoods} from './fixtures/local-foods.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -36,11 +37,11 @@ for(const [name,ceiling] of [['Soup',200],['Cooked rice',300],['Beef stew',300],
  });
 }
 test('a guarded-refusal retry then corrected estimate yields a disclosed585kcal650g bowl, without clipping',async()=>{
- const db={from(table){assert.equal(table,'fdc_cache');let key;const q={select(){return q},eq(_k,value){key=value;return q},abortSignal(){return q},maybeSingle:async()=>({data:{fetched_at:new Date().toISOString(),response:{kind:FDC_SEARCH_CACHE_KIND,query:key.slice(FDC_SEARCH_CACHE_KIND.length+1),payload:{foods:[encodeCacheFood(dry)]}}},error:null})};return q;}};
+ const db={from(table){assert.equal(table,'fdc_cache');let key;const q={select(){return q},eq(_k,value){key=value;return q},abortSignal(){return q},maybeSingle:async()=>({data:{fetched_at:new Date().toISOString(),response:{kind:FDC_SEARCH_CACHE_KIND,query:key.slice(FDC_SEARCH_CACHE_KIND.length+1),payload:{foods:[encodeCacheFood(dry)]}}},error:null})};return q;}};withLocalFoods(db,[dry]);
  await scripted([350,90],async requests=>{
   const result=await resolveFoodMatchDetailed(db,'curry laksa','',undefined,{approximate:true,portionText:'1 bowl'});
   assert.equal(result.unavailable,null);assert.equal(result.food.approximation.kind,'estimate');
-  assert.ok(requests.filter(r=>r.schema==='search_query').every(r=>!r.request.candidates.some(food=>food.id===2656858)),'official dry record never enters chooser');
+  assert.ok(requests.filter(r=>r.schema==='search_query').every(r=>!r.request.candidates.some(food=>food.id==='2656858')),'official dry record never enters chooser');
   const n=scaleNutrition(result.food,650);assert.equal(n.calories,585);
   const summary=plainConsumed({calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG},approximationLabels([{name:'curry laksa',source_ref:n.sourceRef,micronutrients:n.micronutrients}]));
   assert.match(summary,/model estimate/);assert.deepEqual(requests.map(r=>r.schema),['search_query','search_query','nutrition_estimate','nutrition_estimate']);

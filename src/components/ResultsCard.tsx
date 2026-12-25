@@ -1,3 +1,4 @@
+import {CREDIT_KEYS,type TableSource} from '@/lib/foods/refs';
 import type {NutritionTranslator} from '@/i18n/nutrition';
 import type {CardTranslator} from '@/i18n/card';
 import type {Locale} from '@/i18n/locales';
@@ -16,7 +17,7 @@ export type ResultsCardProps = {
   data?: CardData;
   trace?:CardData['trace'];
   traceOnly?:CardData['traceOnly'];
-  mext?:boolean;
+  credits?:TableSource[];
   // Kept for story totals and existing callers while they adopt CardData.
   drink?: DrinkCardData | null;
   gap?: string;
@@ -42,12 +43,12 @@ const BRAND_ACCENT = '#d15c56';
 const glyphMessage = {coffee:'glyphCoffee',water:'glyphWater',cocktail:'glyphCocktail',wine:'glyphWine',beer:'glyphBeer',tumbler:'glyphTumbler'} as const;
 
 /** The exact same flex layout renders in the browser and next/og (Satori). */
-export function ResultsCard({ locale, t, tn, data, trace, traceOnly, mext, drink, gap = "", time, calories = null, protein = null, carbs = null, fat = null, items = [], size = tokens.spacing.phone, fontFamily, brand, itemLimit, gutter = 0 }: ResultsCardProps) {
+export function ResultsCard({ locale, t, tn, data, trace, traceOnly, credits, drink, gap = "", time, calories = null, protein = null, carbs = null, fat = null, items = [], size = tokens.spacing.phone, fontFamily, brand, itemLimit, gutter = 0 }: ResultsCardProps) {
   const card: CardData = data ?? {
     kind: drink ? 'drink' : 'meal', amountMl: drink?.ml, caffeineMg: drink?.caffeineMg, ...(drink?.caffeineUnknown?{caffeineUnknown:true as const}:{}),
     drinkLine: drink ? `${drink.label}${drink.caffeineUnknown?` · ${t('caffeineUnavailable')}`:drink.caffeineMg ? ` · ${t('caffeineDetail',{amount:formatNutrition(drink.caffeineMg,tn,locale)})} · ${formatCalories(calories,tn,locale)} kcal` : ''}` : undefined,
     hydration: drink ? { totalMl: drink.totalMl, drinksMl: drink.drinksMl, foodMl: drink.foodMl, caffeineMg: drink.dayCaffeineMg ?? drink.caffeineMg, ...((drink.dayCaffeineUnknown||drink.caffeineUnknown)?{caffeineUnknown:true as const}:{}) } : undefined,
-    ...(trace?{trace}:{}),...(traceOnly?{traceOnly}:{}),...(mext?{mext}:{}),
+    ...(trace?{trace}:{}),...(traceOnly?{traceOnly}:{}),...(credits?.length?{credits}:{}),
     kcal: calories, macros: { protein, carbs, fat }, items, gap,
   };
   const isDrink = card.kind === 'drink';
@@ -113,7 +114,7 @@ export function ResultsCard({ locale, t, tn, data, trace, traceOnly, mext, drink
       </div>
     </div>}
       {card.trace&&Object.keys(card.trace).some(key=>!card.traceOnly?.includes(key as import('@/lib/nutrition/totals').NutrientKey))?<div style={{display:'flex',...text('meta'),color:tokens.colors.muted}}>{tn('includesTraceAmounts')}</div>:null}
-      {card.mext?<div style={{display:'flex',...text('meta'),color:tokens.colors.muted}}><span>{t.rich('mextAttribution',{mext:chunks=><span>{chunks}</span>})}</span></div>:null}
+      {card.credits?.map(source=><div key={source} style={{display:'flex',...text('meta'),color:tokens.colors.muted}}><span>{t.rich(CREDIT_KEYS[source],{table:chunks=><span>{chunks}</span>,license:chunks=><span>{chunks}</span>})}</span></div>)}
       {brand?<div style={{display:'flex',alignItems:'center',gap:8*scale,borderTop:`1px solid ${tokens.colors.line}`,paddingTop:12*scale}}>
         <span style={{width:18*scale,height:18*scale,borderRadius:tokens.radii.circle,background:BRAND_ACCENT}}/>
         <span style={{fontSize:13*scale,fontWeight:600,letterSpacing:0.2*scale}}>{brand}</span>

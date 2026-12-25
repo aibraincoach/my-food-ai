@@ -47,7 +47,7 @@ test('live card trace and the exact Japanese credit survive rich-text tag bounda
   assert.ok(visible.includes(locale==='ja'?'微量':'trace'));
   if(locale==='ja')assert.ok(visible.includes('日本食品標準成分表（八訂）増補2023年から引用（又は出典）'));
   assert.ok(visible.includes('My Food AI'));
-  assert.equal(cardDataFromRow({items:[{...trace,source_ref:'12345',micronutrients:[],calories:100}]},locale,props).mext,undefined);
+  assert.equal(cardDataFromRow({items:[{...trace,source_ref:'12345',micronutrients:[],calories:100}]},locale,props).credits,undefined);
  }
 });
 

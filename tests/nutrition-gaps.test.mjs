@@ -27,9 +27,9 @@ test('a missing calorie value keeps its stored no-match reason, without inventin
  const totals=nutrition.sumNutrition([{...complete,name:'mystery',calories:null}]);
  assert.equal(nutrition.gapSentence(nutrition.nutritionGaps(totals),nutritionTranslator('en'),'en'),'Calories unavailable for mystery.');
  const text=plainConsumed(totals,[],[{name:'mystery',sourceRef:'unavailable:no_match:no suitable record'}]);
- assert.match(text,/Calories unavailable for mystery\./);assert.match(text,/No USDA record matched “mystery”\./);
- assert.equal((text.match(/No USDA record/g)||[]).length,1);
- assert.match(plainConsumed({...complete,calories:null},[],[{name:'mystery',sourceRef:'unavailable:no_match:no suitable record'}]),/No USDA record matched “mystery”/);
+ assert.match(text,/Calories unavailable for mystery\./);assert.match(text,/No food record matched “mystery”\./);
+ assert.equal((text.match(/No food record/g)||[]).length,1);
+ assert.match(plainConsumed({...complete,calories:null},[],[{name:'mystery',sourceRef:'unavailable:no_match:no suitable record'}]),/No food record matched “mystery”/);
 });
 test('every disclosure uses the shared sentence and the old list builder is deleted',()=>{
  // A message key may share the old helper's name. Forbid the old binding/call
@@ -50,5 +50,5 @@ test('every disclosure uses the shared sentence and the old list builder is dele
 test('a food with neither calories nor macros uses its durable reason or names the whole gap',()=>{
  const totals=nutrition.sumNutrition([{...complete,name:'X',calories:null,protein_g:null,carbs_g:null,fat_g:null}]);
  assert.equal(nutrition.gapSentence(nutrition.nutritionGaps(totals),nutritionTranslator('en'),'en'),'Nutrition unavailable for X.');
- assert.equal(nutrition.gapSentence(nutrition.nutritionGaps(totals),nutritionTranslator('en'),'en',[{name:'X',sourceRef:'unavailable:no_match:no match'}]),'No USDA record matched “X”.');
+ assert.equal(nutrition.gapSentence(nutrition.nutritionGaps(totals),nutritionTranslator('en'),'en',[{name:'X',sourceRef:'unavailable:no_match:no match'}]),'No food record matched “X”.');
 });

@@ -43,15 +43,18 @@ with meal_page as materialized (
   'record', f.source_ref, 'category', f.food_category,
   'how', case when f.source_ref ~ '^mext:[0-9]{5}$' then 'mext' else coalesce((select m->'approximation'->>'kind' from jsonb_array_elements(f.micro) m
                    where m->'approximation'->>'kind' in ('closest', 'estimate') limit 1),
-                  case when f.source_ref ~ '^(barcode(-own)?:|off:|label|user:)' then 'own' when f.source_ref ~ '^[1-9][0-9]*$' then 'match' else 'none' end) end,
-  'detail_available', cf.description is not null or j.name_en is not null,
-  'description_source', case when j.name_en is not null then 'detail' when a.basis is not null then 'basis' when cf.description is not null then 'detail' else 'none' end,
-  'description', case when f.source_ref ~ '^mext:[0-9]{5}$' then j.name_en else coalesce(a.basis, cf.description) end) as row
+                  case when f.source_ref ~ '^(barcode(-own)?:|off:|label|user:)' then 'own' when f.source_ref ~ '^([1-9][0-9]*$|uk:|canada:)' then 'match' else 'none' end) end,
+  'detail_available', cf.description is not null or t.name is not null or j.name_en is not null,
+  'description_source', case when j.name_en is not null then 'detail' when a.basis is not null then 'basis' when cf.description is not null or t.name is not null then 'detail' else 'none' end,
+  'description', case when f.source_ref ~ '^mext:[0-9]{5}$' then j.name_en else coalesce(a.basis, cf.description, t.name) end) as row
 from foods f
 left join lateral (select m->'approximation'->>'basis' as basis from jsonb_array_elements(f.micro) m
                    where m->'approximation'->>'kind' = 'closest' limit 1) a on true
 left join cache_foods cf on cf.fdc_id = f.source_ref
 left join public.jp_foods j on f.source_ref='mext:' || j.food_number
+-- Records of our own food tables. USDA's keep their plain number, whichever of its three tables holds them.
+left join lateral (select r.name from public.reference_foods r where (r.food_table in ('usda-foundation','usda-fndds','usda-sr') and r.record=f.source_ref)
+  or (r.food_table in ('uk','canada') and f.source_ref=r.food_table||':'||r.record) limit 1) t on true
 )
 select json_build_object(
  'kind', :'kind',

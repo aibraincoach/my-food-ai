@@ -2,9 +2,10 @@ import {PHOTO_SCREEN_PROMPT} from '@/lib/moderation/photo-safety';
 import {photoInputDigest} from '@/lib/moderation/screened-photo';
 import {recordScreenedPhotoInputs} from '@/lib/moderation/photo-screen-context';
 import {storedRecordMetadata} from '@/lib/fdc/record-metadata';
-import {createMealReferenceMatcher} from '@/lib/mext/meal-match';
-import {foodSourceContext,readJapaneseName,withJapaneseNames,japaneseRetrievalInstruction} from '@/lib/mext/context';
-import {scaleFoodReference} from '@/lib/mext/resolve';
+import {createMealFoodMatcher} from '@/lib/fdc/meal-match';
+import {searchName,readJapaneseName,withJapaneseNames,japaneseRetrievalInstruction} from '@/lib/foods/japanese-name';
+import {scaleNutrition} from '@/lib/fdc/nutrients';
+import {isTableRef} from '@/lib/foods/refs';
 import {freshRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
 import {replayFoodBase} from '@/lib/worker/replay-food-base';
 import {HandEditStop,handEdits,readItemHistory,startingRevision} from '@/lib/worker/hand-edits';
@@ -185,7 +186,7 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
  });
  const protectedSources=new Set<string>();
  for(const {old,region:sourceRegion} of resolutionItems){const region=old??sourceRegion;if(region?.not_eaten_grams!=null){if(protectedSources.has(region.id))throw new MetaApiError(500,'Correction duplicated a food with recorded leftovers.');protectedSources.add(region.id);}}
- const matchFood=createMealReferenceMatcher(admin);
+ const matchFood=createMealFoodMatcher(admin);
  const rows=await resolveNutritionItems(resolutionItems,resolutionBudget,async({item,old,region},_index,signal)=>{
   let nutrition:Omit<NutritionRow,'post_item_id'|'micronutrients'>&{micronutrients:unknown[]};
   const excluded=excludeSharedItem(item.name,potContext);
@@ -206,17 +207,17 @@ export async function replayCorrection(admin:import('@supabase/supabase-js').Sup
    item.portion_grams=region.portion_grams==null?null:toNumber(region.portion_grams)*enteredDrink.ml/priorVolume;
    grams=item.portion_grams;
    await traceNutritionReuse(item.name,nutrition,"retained",region.id);
-  } else if(old&&!counting&&(!nutritionUnavailable(old)||/^mext:\d{5}$/.test(old.source_ref??''))){
+  } else if(old&&!counting&&(!nutritionUnavailable(old)||isTableRef(old.source_ref))){
    nutrition={...(old.name_ja?{name_ja:old.name_ja}:{}),calories:old.calories,protein_g:old.protein_g,carbs_g:old.carbs_g,fat_g:old.fat_g,fibre_g:old.fibre_g,sugar_g:old.sugar_g,sodium_mg:old.sodium_mg,micronutrients:old.micronutrients,source_ref:old.source_ref,resolution:old.resolution??null,food_category:old.food_category ?? null,...storedRecordMetadata(old)};
    await traceNutritionReuse(item.name,nutrition,"unchanged",old.id);
   } else {
    const retained=counting?null:replaying&&region?.name===item.name?rescalePortionNutrition({...retainedNutrition(region),post_item_id:region.id},region.portion_grams,grams,region.portion_text,item.portion_text):region?.name===item.name?await resolvePortionNutrition(admin,postId!,region.id,item.name,grams,item.portion_text,signal):null;
-   if(retained&&(!nutritionUnavailable(retained)||/^mext:\d{5}$/.test(retained.source_ref??'')||itemAppName({...retained,name:item.name})!==null))nutrition=retained;
+   if(retained&&(!nutritionUnavailable(retained)||isTableRef(retained.source_ref)||itemAppName({...retained,name:item.name})!==null))nutrition=retained;
    else {
-   const match=await matchFood(item.name,[potContext.caption,...potContext.corrections].join('\n'),signal,{approximate:true,allowVolume:drinkVolume(item.portion_text)!==null,portionText:item.portion_text,mealNames:potContext.names},foodSourceContext(author.author_locale,item.name_ja));
-   const volume=match.reference?.source==='mext'?null:await resolveMatchedDrinkNutrition(admin,match.food,item.name,item.portion_text,grams,match.unavailable,signal);
+   const match=await matchFood(item.name,[potContext.caption,...potContext.corrections].join('\n'),signal,{approximate:true,allowVolume:drinkVolume(item.portion_text)!==null,portionText:item.portion_text,mealNames:potContext.names,japaneseName:searchName(author.author_locale,item.name_ja)});
+   const volume=await resolveMatchedDrinkNutrition(admin,match.food,item.name,item.portion_text,grams,match.unavailable,signal);
    if(volume){grams=volume.grams;item.portion_grams=volume.grams;item.portion_text=volume.portionText;}
-   const n=volume?.scaled??scaleFoodReference(match.reference??(match.food?{source:'usda',food:match.food}:null),grams,match.unavailable);
+   const n=volume?.scaled??scaleNutrition(match.food,grams,match.unavailable);
    nutrition={...(author.author_locale==='ja'?{name_ja:readJapaneseName(item.name_ja)}:{}),calories:n.calories,protein_g:n.proteinG,carbs_g:n.carbsG,fat_g:n.fatG,fibre_g:n.fibreG,sugar_g:n.sugarG,sodium_mg:n.sodiumMg,resolution:match.resolution??null,micronutrients:n.micronutrients,source_ref:n.sourceRef,record_description:n.recordDescription,record_data_type:n.recordDataType,food_category:n.foodCategory ?? null};
    }
   }

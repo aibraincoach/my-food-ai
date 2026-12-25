@@ -76,9 +76,19 @@
       "key": null
     },
     {
-      "form": "held MEXT",
+      "form": "Japan table",
       "ref": "mext:01088",
       "key": "sourceMext"
+    },
+    {
+      "form": "UK table",
+      "ref": "uk:16-361",
+      "key": "sourceUk"
+    },
+    {
+      "form": "Canada table",
+      "ref": "canada:4567",
+      "key": "sourceCanada"
     },
     {
       "form": "old null read only",
@@ -149,11 +159,6 @@
         "expression": "n.source_ref??null"
       },
       {
-        "file": "src/lib/fdc/match.ts",
-        "kind": "property",
-        "expression": "n.source_ref??null"
-      },
-      {
         "file": "src/lib/fdc/meal-match.ts",
         "kind": "property",
         "expression": "nutritionSourceRef(match.food,match.unavailable)"
@@ -184,6 +189,11 @@
         "expression": "sourceRef"
       },
       {
+        "file": "src/lib/foods/reference.ts",
+        "kind": "property",
+        "expression": "`${row.table === 'japan' ? 'mext' : row.table}:${row.record}` as TableRef"
+      },
+      {
         "file": "src/lib/intake/post-drink.ts",
         "kind": "property",
         "expression": "\"user:drink-tile\""
@@ -202,26 +212,6 @@
         "file": "src/lib/meta/label.ts",
         "kind": "property",
         "expression": "\"label\""
-      },
-      {
-        "file": "src/lib/mext/meal-match.ts",
-        "kind": "property",
-        "expression": "match.reference?.source==='mext'?mextSourceRef(match.reference.food.foodNumber):nutritionSourceRef(match.food,match.unavailable)"
-      },
-      {
-        "file": "src/lib/mext/nutrients.ts",
-        "kind": "variable",
-        "expression": "mextSourceRef(food.foodNumber)"
-      },
-      {
-        "file": "src/lib/mext/nutrients.ts",
-        "kind": "shorthand",
-        "expression": "sourceRef"
-      },
-      {
-        "file": "src/lib/mext/nutrients.ts",
-        "kind": "shorthand",
-        "expression": "sourceRef"
       },
       {
         "file": "src/lib/nutrition/fresh-match.ts",
@@ -596,6 +586,11 @@
         "sha256": "37574603c38b8f83f73e50a49f2f59aa68042ad0333c562d1b3f284bef846a5d"
       },
       {
+        "file": "supabase/migrations/0212_food_table_sources.sql",
+        "sourceRefLines": 1,
+        "sha256": "eb52b896b6c725a50c0175b9d16832bb00b50c896d28174631cea4c6c2f622a7"
+      },
+      {
         "file": "supabase/migrations/0214_shared_meals_first.sql",
         "sourceRefLines": 2,
         "sha256": "88612d572af97031b606bb7ea8aae195d1134979a164c349afd12b6ce71c78f2"
@@ -647,8 +642,8 @@
       },
       {
         "file": "scripts/numbers/23-records.sql",
-        "sourceRefLines": 9,
-        "sha256": "51403d77f0c631e13eb8502cb93f5cb7e4fbb3d51e7689eb190906111082e9c7"
+        "sourceRefLines": 11,
+        "sha256": "8712edf4d527db3b37a33a6cb9db5e999e17a677c2b8ab2d941f239c2e0571b5"
       },
       {
         "file": "scripts/numbers/26-owner-study.sql",

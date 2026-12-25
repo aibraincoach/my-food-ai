@@ -2,6 +2,7 @@ import type{FdcFood}from'./client';
 import{kcalPer100g,nutritionBasis}from'./nutrients';
 import{isDrinkItem}from'../intake/drinks-from-items';
 import{nameKinds}from'./record-kind';
+import{isGenericReference}from'./generic';
 // USDA FNDDS2021–23, Nutrient Values.xlsx SHA256518ea282df6e9dc949cbcfff0e95d458ae479ce7b19244fd36e66457939ea77a.
 // Per100g edible portion, official source:
 // https://www.ars.usda.gov/ARSUserFiles/80400530/apps/2021-2023%20FNDDS%20At%20A%20Glance%20-%20FNDDS%20Nutrient%20Values.xlsx
@@ -80,7 +81,7 @@ function preparedFoodRefusal(name:string,food:FdcFood,portionText:string|null|un
  // Keep the existing dry-packet contract for targets without this explicit form.
  if(dryTarget(name)&&/\b(concentrat(?:e|ed)|condensed)\b/i.test(name)&&!sameReferenceState(name,state,portionText))return'preparation';
  if(!asEatenTarget(name,portionText))return null;
- if(!['Foundation','SR Legacy','Survey (FNDDS)','Branded'].includes(food.dataType)&&!(allowEstimate&&food.dataType==='Estimate'))return'unsupported_type';
+ if(!isGenericReference(food)&&food.dataType!=='Branded'&&!(allowEstimate&&food.dataType==='Estimate'))return'unsupported_type';
  // An ordinary classification does not certify preparation. Explicit raw/dry
  // records cannot price a cooked target, including seared/poached/rehydrated.
  if(referenceStateRefusal(name,state))return food.dataType==='Branded'?'as_packaged':'preparation';

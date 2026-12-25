@@ -1,7 +1,7 @@
 import {mediaReadsUseR2} from '@/lib/media/store/read-mode';
 import {sessionMediaStore} from '@/lib/media/store/supabase';
 import type {MediaObjects} from '@/lib/media/store/types';
-import {mextFoodNumber} from '../mext/record';
+import {isTableRef} from '../foods/refs';
 import {parseCommentMessage} from './comment-message';
 import {cardTranslator} from '@/i18n/card';
 import {nutritionTranslator} from '@/i18n/nutrition';
@@ -85,9 +85,9 @@ export async function editPostItem(admin: SupabaseClient, postId: string, userId
     if (foodId === null && edit.item_id) {
       const { data } = await admin.from("item_nutrition").select("source_ref").eq("post_item_id", edit.item_id).maybeSingle();
       const sourceRef=(data as {source_ref?:string|null}|null)?.source_ref;
-      // The MEXT table provides no cup/piece measures. Do not reinterpret its
+      // Tables outside USDA give no cup or piece weights. Do not reinterpret its
       // five-digit identity as a USDA id or invent a grams conversion.
-      if(mextFoodNumber(sourceRef)!==null)return {error:UNIT_UNAVAILABLE,itemId:null};
+      if(isTableRef(sourceRef))return {error:UNIT_UNAVAILABLE,itemId:null};
       const ref = Number(sourceRef);
       foodId = Number.isSafeInteger(ref) && ref > 0 ? ref : null;
     }
