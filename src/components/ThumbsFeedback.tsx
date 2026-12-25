@@ -55,7 +55,9 @@ export default function ThumbsFeedback({postId,modelCommentId,fingerprint}:{post
     <p className="min-w-0 flex-1 text-[13px] text-muted">{t('estimateRightQuestion')}</p>
     <div className="flex shrink-0 items-center gap-[18px]">{(['up','down']as const).map(value=><button key={value} type="button" disabled={!modelCommentId||!fingerprint} aria-busy={busy} aria-label={value==='up'?t('acceptAnalysis'):t('correctAnalysis')} aria-pressed={verdict===value} className={`-m-[10px] flex size-11 items-center justify-center ${thumbClass(value)}`} onPointerDown={()=>{if(modelCommentId&&fingerprint)setPressed(value);}} onPointerUp={()=>setPressed(null)} onPointerLeave={()=>setPressed(null)} onClick={()=>{void vote(value);}}><Icon name="thumb" down={value==='down'} size={24} fill={verdict===value||pressed===value?'currentColor':'none'}/></button>)}</div>
   </div>
-  {thanks&&verdict==='up'?<p className="mt-1 text-detail text-muted">{t('estimateThanksSaved')}</p>:null}
+  {thanks&&verdict==='up'?<div role="status" className="fixed inset-x-inset bottom-[calc(100px+env(safe-area-inset-bottom))] z-[80] mx-auto flex h-[52px] max-w-phone items-center rounded-card bg-text px-4 text-comment text-surface">
+    <span>{t('estimateThanksSaved')}</span>
+  </div>:null}
   {error&&(error.revision===null||error.revision===revision)||storedError?<p role="alert" className="mt-1 text-meta text-muted">{error&&(error.revision===null||error.revision===revision)?(error.message??t('feedbackSaveFailed')):t('feedbackSaveFailed')}</p>:null}
   <EstimateFeedbackSheet
     postId={postId}

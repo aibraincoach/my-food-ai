@@ -16,7 +16,7 @@ type WaitingPost = Pick<
   'status' | 'fail_reason' | 'created_at' | 'photoUrl' | 'slides' | 'needs_input' | 'question'
 >;
 
-export default function WaitExpectationLines({ post, postId, uploading = false }: { post: WaitingPost; postId: string; uploading?: boolean }) {
+export default function WaitExpectationLines({ post, postId }: { post: WaitingPost; postId: string }) {
   const t = useTranslations('post');
   const tFeed = useTranslations('feed');
   const stats = useSyncExternalStore(subscribeWaitStats, currentWaitStats, () => null);
@@ -42,7 +42,6 @@ export default function WaitExpectationLines({ post, postId, uploading = false }
     waitedMs: Number.isFinite(waitedMs) ? waitedMs : undefined,
     push,
     waitingOnAnswer,
-    uploading,
   };
   const lines = waitStateLines(input);
 
@@ -55,13 +54,13 @@ export default function WaitExpectationLines({ post, postId, uploading = false }
       {lines.databaseMessage && <p>{t(lines.databaseMessage)}</p>}
       {lines.takingLonger && <p>{t('waitTakingLonger')}</p>}
       {lines.longWaitNotify && <p>{t('leaveNotifyOn')}</p>}
+      {lines.workingOut && <p>{t('workingOutNutrition')}</p>}
       {lines.waitCopy.show && (
         <p>
           {t('waitUsuallyAbout', { minutes: lines.waitCopy.typicalMinutes })}{' '}
           {t('waitMostFinishWithin', { minutes: lines.waitCopy.withinMinutes })}
         </p>
       )}
-      {lines.workingOut && <p>{t('workingOutNutrition')}</p>}
       {!lines.takingLonger && lines.leaveLine && (
         <p>
           {t(lines.leaveLine)}

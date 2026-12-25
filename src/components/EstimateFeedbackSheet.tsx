@@ -117,20 +117,21 @@ export default function EstimateFeedbackSheet({
         <span className="text-meta text-faint">{t('estimateNoteChars', {chars})}</span>
       </label>
       {phase === 'failed' && (
-        <p role="alert" className="mt-2 text-meta text-muted">
+        <p role="alert" className="mt-2 text-detail">
           {t('estimateSaveFailed')}
         </p>
       )}
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <Button type="button" variant="secondary" className="w-full" onClick={close}>
+          {t('estimateSkip')}
+        </Button>
         <Button
           type="button"
+          className="w-full"
           disabled={!selected.size || phase === 'sending' || phase === 'sent'}
           onClick={() => void submit()}
         >
           {phase === 'sending' ? t('estimateSending') : t('estimateSend')}
-        </Button>
-        <Button type="button" variant="secondary" onClick={close}>
-          {t('estimateSkip')}
         </Button>
       </div>
     </Sheet>

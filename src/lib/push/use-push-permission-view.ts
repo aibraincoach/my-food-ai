@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import type { PushPermissionView } from '@/lib/posts/wait-state';
+import { syncPushPermissionView, MEAL_PUSH_REGISTRATION_CHANGED } from '@/lib/push/environment';
 import { pushOwnerKey, withPushLock } from '@/lib/push/lifecycle';
 
 function readOwnerKey(): string | null {
@@ -14,10 +15,10 @@ function readOwnerKey(): string | null {
 }
 
 async function resolveView(): Promise<PushPermissionView> {
-  if (typeof Notification === 'undefined') return 'unsupported';
-  if (Notification.permission === 'denied') return 'denied';
+  const base = syncPushPermissionView();
+  if (base === 'unsupported' || base === 'denied') return base;
   if (Notification.permission !== 'granted') return 'prompt';
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return 'prompt';
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return 'unsupported';
   try {
     const registration = await navigator.serviceWorker.getRegistration();
     const subscription = await registration?.pushManager?.getSubscription();
@@ -34,12 +35,7 @@ async function resolveView(): Promise<PushPermissionView> {
 
 /** Browser permission plus this device's push registration for the signed-in account (#1597 A6). */
 export function usePushPermissionView(): PushPermissionView {
-  const [view, setView] = useState<PushPermissionView>(() => {
-    if (typeof Notification === 'undefined') return 'unsupported';
-    if (Notification.permission === 'denied') return 'denied';
-    if (Notification.permission !== 'granted') return 'prompt';
-    return 'prompt';
-  });
+  const [view, setView] = useState<PushPermissionView>(() => syncPushPermissionView());
 
   useEffect(() => {
     let cancelled = false;
@@ -53,12 +49,12 @@ export function usePushPermissionView(): PushPermissionView {
     const onPushChange = () => refresh();
     window.addEventListener('post-created', onPushChange);
     window.addEventListener('meal-push-prompt-open', onPushChange);
-    window.addEventListener('post-feedback', onPushChange);
+    window.addEventListener(MEAL_PUSH_REGISTRATION_CHANGED, onPushChange);
     return () => {
       cancelled = true;
       window.removeEventListener('post-created', onPushChange);
       window.removeEventListener('meal-push-prompt-open', onPushChange);
-      window.removeEventListener('post-feedback', onPushChange);
+      window.removeEventListener(MEAL_PUSH_REGISTRATION_CHANGED, onPushChange);
     };
   }, []);
 

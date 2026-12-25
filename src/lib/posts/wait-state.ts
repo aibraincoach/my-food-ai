@@ -51,7 +51,7 @@ export function waitStateLines(input: WaitStateInput): WaitStateLines {
   if (waiting && !takingLonger) {
     if (input.push === 'on') leaveLine = 'leaveNotifyOn';
     else if (input.push === 'prompt') leaveLine = 'leaveNotifyPrompt';
-    else leaveLine = 'leaveNotifyBlocked';
+    else leaveLine = 'leaveNotifyBlocked'; // unsupported, denied, or blocked browser
   }
 
   return {
