@@ -5,6 +5,8 @@ export type FollowNews={kind:'asked'|'approved'|'answered';handle:string;avatar_
 /** What approving can do about following them: nothing to offer, at once, or only a request. */
 export type FollowOffer='none'|FollowBack;
 export const followOffer=(row:Pick<FollowNews,'other_way'|'follow_back'>):FollowOffer=>row.other_way==='already'||row.other_way==='back'?'none':row.follow_back??'request';
+/** The person a phone notification was about, when they no longer ask: nothing from them waits or was approved. Unread connections prove nothing. */
+export const withdrawnAsker=(handle:string|null,connections:{direction:string;handle:string}[]|null):string|null=>handle&&connections&&!connections.some(row=>row.direction==='incoming'&&row.handle===handle)?handle:null;
 /** The card after an answer. `offer` is what following back means from here on. */
 export type FollowOutcome={now:'mutual'|'known'|'only'|'requested'|'gone'|'not_waiting'|'declined';offer:FollowOffer};
 /** The card tells what was written, never what the button had promised. */

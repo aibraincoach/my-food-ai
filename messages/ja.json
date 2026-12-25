@@ -2128,6 +2128,11 @@
     "unfollowBodyBack": "この人の食事は\u200bフィードに\u200b表示されなくなります。相手は\u200bあなたを\u200bフォローしているため、いつでも\u200bまた\u200bフォローできます。"
   },
   "push": {
+    "followTitle": "フォローリクエスト",
+    "followBody": "@{handle}さんがあなたをフォローしたいそうです。",
+    "followApproveBack": "承認してフォローバック",
+    "followApprove": "承認",
+    "followDecline": "拒否",
     "fallbackTitle": "食事",
     "titleJoin": "、",
     "more": "他{count}件",
