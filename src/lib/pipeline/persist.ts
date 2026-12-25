@@ -153,6 +153,8 @@ export async function persistAnalysis(
     p_identify_host:named.labelNutrition?null:named.identification?.host??null,
     p_is_label:Boolean(named.labelNutrition),
   };
+  // Saving the foods already makes the meal ready, so its photo copies must be stored and checked first (#1903).
+  await photoCopies(admin,named.postId);
   // Persist the fallback fact with the same fenced analysis transaction.
   await flushJobTraces(admin);
   const published=await admin.rpc("persist_analysis_with_facts",{
@@ -179,11 +181,16 @@ export async function refreshOperatorSavedMeal(admin: SupabaseClient, job: { id:
   if (error) throw ioError("The saved meal could not be refreshed.", error, status);
 }
 
+/** Waits for the copies the job started, or makes them. */
+export async function photoCopies(admin: SupabaseClient, postId: string): Promise<void> {
+  if(mediaDualWriteEnabled()){const {ensureMirroredPostPhotos}=await import('./photo-mirror');await ensureMirroredPostPhotos(admin,postId);}
+}
+
 // Publication clears clarification atomically with ready under the post lock. The stored card is optional:
 // a render or upload failure is logged and the meal is marked ready on its nutrition anyway; the live card
 // is the fallback. (An outdated card after a failed regeneration is tracked in the backlog.)
 export async function markReady(postId: string, admin: SupabaseClient = createAdminClient(), jobId?:string, options: { notify?: boolean;saveMeal?:boolean;deferSuggest?: (task: () => void | Promise<void>) => void } = {}): Promise<boolean> {
-  if(mediaDualWriteEnabled()){const {ensureMirroredPostPhotos}=await import('./photo-mirror');await ensureMirroredPostPhotos(admin,postId);}
+  await photoCopies(admin,postId);
   await flushJobTraces(admin);
   await syncItemDrinks(admin, postId);
   let ready: boolean;

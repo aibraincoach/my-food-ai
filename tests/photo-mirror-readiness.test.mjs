@@ -51,12 +51,12 @@ test('the model consumes the same original Blob that the mirror worker loaded',a
 
 test('partial retry mirrors authoritative primary copies without codec regeneration',async()=>{const f=fixture({existing:true});await f.run();assert.equal(f.events.filter(e=>e[0]==='copy').length,5);assert.equal(f.events.at(-1)[0],'marker');});
 
-test('an active mirror outage blocks model work and markReady before any ready RPC',async()=>{
+test('a mirror outage fails the job and blocks markReady before any ready RPC, while the analysis has already started',async()=>{
  const {runJob}=await import('../src/lib/worker/handlers.ts'),{markReady}=await import('../src/lib/pipeline/persist.ts');
  const previous=process.env.MEDIA_WRITE_MODE;process.env.MEDIA_WRITE_MODE='dual';
  let ran=false,rpcs=0;const q={select(){return q;},eq(){return q;},order(){return q;},limit(){return q;},then(resolve){return Promise.resolve({data:null,error:{message:'mirror state unavailable'},status:503}).then(resolve);}};
- const admin={from(table){assert.equal(table,'post_media');return q;},rpc(){rpcs++;assert.fail('readiness proceeded despite mirror failure');}};
- try{await assert.rejects(runJob(admin,{id:'job',kind:'analyze',post_id:post,payload:{}},{analyze:async()=>{ran=true;}}),error=>error.status===503);assert.equal(ran,false);await assert.rejects(markReady(post,admin,'job'),error=>error.status===503);assert.equal(rpcs,0);}finally{if(previous===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=previous;}
+ const admin={from(table){assert.equal(table,'post_media');return q;},rpc(name){if(name==='anonymous_model_identity')return{abortSignal:async()=>({data:false,error:null})};rpcs++;assert.fail('readiness proceeded despite mirror failure');}};
+ try{await assert.rejects(runJob(admin,{id:'job',kind:'analyze',post_id:post,payload:{}},{analyze:async()=>{ran=true;}}),error=>error.status===503);assert.equal(ran,true);await assert.rejects(markReady(post,admin,'job'),error=>error.status===503);assert.equal(rpcs,0);}finally{if(previous===undefined)delete process.env.MEDIA_WRITE_MODE;else process.env.MEDIA_WRITE_MODE=previous;}
 });
 
 test('missing original uses the existing upload grace and never certifies readiness',async()=>{
