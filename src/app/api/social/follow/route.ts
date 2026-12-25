@@ -1,4 +1,7 @@
+import {after} from 'next/server';
 import {createClient} from '@/lib/supabase/server';
+import {createAdminClient} from '@/lib/supabase/admin';
+import {sendFollowNotices} from '@/lib/social/follow-notice';
 import {isFollowAction,isFollowBack,socialHandle} from '@/lib/social/visibility';
 const fail=(status:number)=>Response.json({message_code:'unknownFailure'},{status,headers:{'Cache-Control':'private, no-store'}});
 export async function POST(request:Request){
@@ -16,5 +19,6 @@ export async function POST(request:Request){
   :await db.rpc('act_social_follow',{p_handle:handle,p_action:body.action});
  if(result.error)return fail(result.error.code==='22023'?400:result.error.code==='P0002'?404:result.error.code==='42501'?403:503);
  if(result.data===false)return fail(404);
+ if(result.data==='pending'||result.data==='approved_and_requested')after(()=>sendFollowNotices(createAdminClient(),user.id));
  return Response.json({result:result.data},{headers:{'Cache-Control':'private, no-store'}});
 }

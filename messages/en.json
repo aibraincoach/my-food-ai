@@ -2128,6 +2128,11 @@
     "unfollowBodyBack": "Their meals will leave your feed. You can follow them again any time, because they follow you."
   },
   "push": {
+    "followTitle": "Follow request",
+    "followBody": "@{handle} wants to follow you.",
+    "followApproveBack": "Approve and follow back",
+    "followApprove": "Approve",
+    "followDecline": "Decline",
     "fallbackTitle": "Your meal",
     "titleJoin": ", ",
     "more": "+{count}",

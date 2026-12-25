@@ -32,12 +32,12 @@ export async function sendFollow(viewer:string,body:{action:string;handle:string
 /** Only one decline can be undone at a time: the next one, or leaving the page, sends the one before. */
 let undoable:ReturnType<typeof delayAction>|null=null;
 /** A waiting follow request (Round 111): the large card on Home, or a row in Notifications. Answers stay on screen until the page is left. */
-export default function FollowRequest({request,viewer,large=false,onAnswered}:{request:FollowNews;viewer:string;large?:boolean;onAnswered?:()=>void}){
+export default function FollowRequest({request,viewer,large=false,withdrawn=false,onAnswered}:{request:FollowNews;viewer:string;large?:boolean;withdrawn?:boolean;onAnswered?:()=>void}){
  const t=useTranslations('follow'),locale=useLocale() as Locale,router=useRouter(),explains=useId();
  const ready=useSyncExternalStore(()=>()=>{},()=>true,()=>false);
  const {handle}=request,profile='/people/'+encodeURIComponent(handle),name='@'+handle;
  const [offer]=useState(()=>followOffer(request)),[back,setBack]=useState(offer==='at_once');
- const [phase,setPhase]=useState<'ask'|'sending'|'failed'|'kept'>('ask'),[done,setDone]=useState<FollowOutcome|null>(null),[later,setLater]=useState<'idle'|'busy'|'failed'>('idle'),[toast,setToast]=useState<'undo'|'restored'|null>(null);
+ const [phase,setPhase]=useState<'ask'|'sending'|'failed'|'kept'>('ask'),[done,setDone]=useState<FollowOutcome|null>(()=>withdrawn?{now:'gone',offer:'none'}:null),[later,setLater]=useState<'idle'|'busy'|'failed'>('idle'),[toast,setToast]=useState<'undo'|'restored'|null>(null);
  const busy=useRef(false),declining=useRef<ReturnType<typeof delayAction>|null>(null),result=useRef<HTMLParagraphElement>(null);
  // The button that was pressed is gone, so the result takes the focus.
  useEffect(()=>{if(done)result.current?.focus({preventScroll:true});},[done]);
