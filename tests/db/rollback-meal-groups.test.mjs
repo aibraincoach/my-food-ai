@@ -48,6 +48,9 @@ function reapplyGroupMigrations(){
   if(r.status!==0)throw new Error(file+': '+r.stderr);
  }
  reapplyVenuesMap();
+ // The files above put back older owner_mcp bodies; 0203 is the current one.
+ const gaps=psql('',{file:path.join(migrationDir,'0203_meal_visibility_gaps.sql')});
+ if(gaps.status!==0)throw new Error('0203: '+gaps.stderr);
  groupSchemaPresent=true;
 }
 

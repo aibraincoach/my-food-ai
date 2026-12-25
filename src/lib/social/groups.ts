@@ -2,7 +2,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {toFeedItems,type CardNutritionItem} from '@/lib/posts/feed';
 import type {SharedCard} from './read';
 
-// #1810 Part 2: signed-in social lists show a group once, as its first photo's
+// #1810 Part 2: social lists show a group once, as its first photo's
 // card. A failed or unavailable group read shows the cards separately.
 
 type GroupLink={groupId:string;postIds:string[]};
@@ -32,15 +32,17 @@ function normalizeMemberCard(card:SharedCard,postId:string):SharedCard|null{
  return card.id===postId?{...card,items:toFeedItems(card.items as CardNutritionItem[]).map(item=>({...item,micronutrients:item.micronutrients??[]}))}:null;
 }
 
-async function readMemberCards(db:SupabaseClient,postIds:string[]):Promise<Map<string,SharedCard>>{
+// Signed-out visitors may only call the Everyone reader, which takes 20 ids.
+async function readMemberCards(db:SupabaseClient,postIds:string[],signedOut:boolean):Promise<Map<string,SharedCard>>{
  const wanted=[...new Set(postIds.filter(id=>uuid.test(id)))];
  const out=new Map<string,SharedCard>();
  if(!wanted.length)return out;
+ const size=signedOut?20:40;
  try{
-  for(let start=0;start<wanted.length;start+=40){
-   const chunk=wanted.slice(start,start+40);
-   const{data,error}=await db.rpc('read_social_cards_for_posts',{p_post_ids:chunk});
-   if(error||!Array.isArray(data))continue;
+  for(let start=0;start<wanted.length;start+=size){
+   const chunk=wanted.slice(start,start+size);
+   const{data,error}=await(signedOut?db.rpc('read_public_meals',{p_ids:chunk}):db.rpc('read_social_cards_for_posts',{p_post_ids:chunk}));
+   if(error||!Array.isArray(data)){console.error('Grouped meal members could not be read.',error?.code??'invalid');continue;}
    const byId=new Map<string,SharedCard>();
    for(const raw of data){
     const card=raw as SharedCard;
@@ -53,11 +55,11 @@ async function readMemberCards(db:SupabaseClient,postIds:string[]):Promise<Map<s
     if(normalized)out.set(postId,normalized);
    }
   }
- }catch{/* Optional enrichment; missing members drop out of the grouped card. */}
+ }catch{console.error('Grouped meal members could not be read.');/* Missing members drop out of the grouped card. */}
  return out;
 }
 
-export async function groupSocialCards(db:SupabaseClient,cards:SharedCard[]):Promise<SharedCard[]>{
+export async function groupSocialCards(db:SupabaseClient,cards:SharedCard[],signedOut=false):Promise<SharedCard[]>{
  if(!cards.length)return cards;
  const links=await readLinks(db,cards.map(card=>card.id));
  if(!links.size)return cards;
@@ -73,7 +75,7 @@ export async function groupSocialCards(db:SupabaseClient,cards:SharedCard[]):Pro
   if(byId.has(link.postIds[0]))continue;
   standInCandidates.push(...link.postIds);
  }
- for(const [id,member] of await readMemberCards(db,standInCandidates)) byId.set(id,member);
+ for(const [id,member] of await readMemberCards(db,standInCandidates,signedOut)) byId.set(id,member);
  for(const link of uniqueByGroup.values()){
   if(byId.has(link.postIds[0]))continue;
   const found=link.postIds.find(id=>byId.has(id));
@@ -81,7 +83,7 @@ export async function groupSocialCards(db:SupabaseClient,cards:SharedCard[]):Pro
  }
  const shownId=(link:GroupLink)=>byId.has(link.postIds[0])?link.postIds[0]:standIn.get(link.groupId);
  const needed=[...new Set(cards.flatMap(card=>{const link=links.get(card.id);return link&&shownId(link)===card.id?link.postIds:[];}))].filter(id=>!byId.has(id));
- for(const [id,member] of await readMemberCards(db,needed)) byId.set(id,member);
+ for(const [id,member] of await readMemberCards(db,needed,signedOut)) byId.set(id,member);
  return cards.flatMap(card=>{
   const link=links.get(card.id);
   if(!link)return [card];
