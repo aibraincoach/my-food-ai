@@ -368,7 +368,7 @@ self.addEventListener("push", (event) => {
   }
   // #2018: a follow request. Phones without buttons ignore the actions. Most show only two: then following back is offered, and a plain approval is a tap away
   // in the app.
-  if (payload?.kind === "follow-request" && typeof payload.handle === "string" && typeof payload.title === "string") {
+  if (payload?.kind === "follow-request" && typeof payload.handle === "string" && typeof payload.title === "string" && typeof payload.for === "string") {
     const plain = { action: "approve", title: payload.approve }, decline = { action: "decline", title: payload.decline };
     const back = payload.approveBack ? { action: "approve-back", title: payload.approveBack } : null;
     const three = (self.Notification?.maxActions ?? 2) >= 3;
@@ -400,17 +400,20 @@ self.addEventListener("notificationclick", (event) => {
   if (event.notification.data?.kind === "follow-request") {
     const { handle, for: person } = event.notification.data;
     event.waitUntil((async () => {
+      // Home puts this request first, or says it was withdrawn; `for` keeps that from anyone else signed in on this phone.
+      let path = `/?${new URLSearchParams({ asked: handle, for: person })}`;
       const answer = { approve: { action: "approve", follow_back: null }, "approve-back": { action: "approve", follow_back: "at_once" }, decline: { action: "decline" } }[event.action];
       if (answer) {
         // Answered as the person who was asked, or not at all: any refusal opens the app, which shows the request as it is.
         const answered = await fetch("/api/social/follow", {
           method: "POST", headers: { "Content-Type": "application/json", "X-Signed-In-As": person },
           body: JSON.stringify({ ...answer, handle }),
-        }).then(async (response) => response.ok && !["gone", "approved_but_changed"].includes((await response.json()).result)).catch(() => false);
-        if (answered) return;
+        }).then(async (response) => response.ok ? (await response.json()).result : null).catch(() => null);
+        // Approved, but following back had become a request: Notifications shows what was done and what wasn't.
+        if (answered === "approved_but_changed") path = "/notifications";
+        else if (answered !== null && !["gone", "not_waiting"].includes(answered)) return;
       }
-      // Home puts this request first, or says it was withdrawn; `for` keeps that from anyone else signed in on this phone.
-      const url = new URL(`/?${new URLSearchParams({ asked: handle, for: person })}`, self.location.origin).href;
+      const url = new URL(path, self.location.origin).href;
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       for (const window of windows) {
         if (new URL(window.url).origin !== self.location.origin) continue;

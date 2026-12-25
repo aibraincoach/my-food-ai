@@ -12,7 +12,6 @@ import {readDiscoverMeals} from '@/lib/social/discover';
 import NotificationBell from '@/components/social/NotificationBell';
 import {readFollowNews,readSocialCardPage} from '@/lib/social/read';
 import {socialHandle} from '@/lib/social/visibility';
-import {withdrawnAsker} from '@/lib/social/follow-news';
 import HomeFollowRequest from '@/components/social/HomeFollowRequest';
 import {cardMedia} from '@/lib/posts/card-media';
 import {getTranslations} from 'next-intl/server';
@@ -173,9 +172,12 @@ async function HomeRequest({searchParams}:{searchParams:Promise<{asked?:string|s
  await connection();const{db,user}=await homeReader();if(!user)return null;
  const result=await homeConnections(),waits=(result?.data??[]).some((row:{direction:string;status:string})=>row.direction==='incoming'&&row.status==='pending');
  const {asked,for:person}=await searchParams,handle=typeof asked==='string'&&person===user.id?socialHandle(asked):null;
- const news=waits?await readFollowNews(db).catch(()=>null):null;
+ // Asked only after a tap on a notification, and answered only when the withdrawal is certain.
+ const waiting=handle&&(result?.data??[]).some((row:{direction:string;handle:string})=>row.direction==='incoming'&&row.handle===handle);
+ const [news,withdrawn]=await Promise.all([waits?readFollowNews(db).catch(()=>null):null,
+  handle&&!waiting?Promise.resolve(db.rpc('withdrawn_follow_request',{p_handle:handle})).then(({data})=>typeof data==='string'?data:null,()=>null):null]);
  // Always the same element: an answered card stays on screen after the refresh that empties this list.
- return <HomeFollowRequest key={user.id} viewer={user.id} asked={handle} withdrawn={withdrawnAsker(handle,result&&!result.error?result.data??[]:null)} requests={(news??[]).filter(row=>row.kind==='asked')}/>;
+ return <HomeFollowRequest key={user.id} viewer={user.id} asked={handle} withdrawn={withdrawn} requests={(news??[]).filter(row=>row.kind==='asked')}/>;
 }
 async function HomeBell(){
  await connection();const{user}=await homeReader();if(!user)return null;

@@ -29,7 +29,7 @@ export async function sendFollowNotices(admin:SupabaseClient,follower:string):Pr
     if(!validSubscription(subscription))return;
     try{await webpush.sendNotification({endpoint:subscription.endpoint,keys:subscription.keys},payload,{vapidDetails:{subject,publicKey,privateKey},TTL:86400,timeout:10000});}
     catch(error){
-     if(typeof error==='object'&&error!==null&&'statusCode' in error&&(error.statusCode===410||error.statusCode===404))await admin.from('push_subscriptions').delete().eq('id',subscription.id).eq('user_id',person);
+     if(typeof error==='object'&&error!==null&&'statusCode' in error&&(error.statusCode===410||error.statusCode===404))await Promise.resolve(admin.from('push_subscriptions').delete().eq('id',subscription.id).eq('user_id',person)).catch(()=>{});
     }
    }));
   }

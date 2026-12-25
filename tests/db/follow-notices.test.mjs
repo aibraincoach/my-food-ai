@@ -29,3 +29,12 @@ test('following back someone who once said no tells them; following back at once
 test('no page can read or claim notices',()=>{
  for(const role of ['anon','authenticated'])for(const call of ['* from public.follow_request_notices',`public.claim_follow_notices('${randomUUID()}')`])assert.throws(()=>run(`set local role ${role};select ${call};`),/permission denied/);
 });
+test('withdrawn is said only of a request I was told about that its sender took back',()=>{
+ const p=people(),start=p.sql+ask(p.a,p.b),sent=told(p.a,`${p.b} ${name(p.a)} en at_once`),says=(who,want)=>actor(who)+check(`public.withdrawn_follow_request('${name(p.a).toUpperCase()}') is not distinct from ${want?`'${want}'`:'null'}`,'Withdrawn')+'reset role;';
+ run(start+sent+says(p.b,null)+act(p.a,p.b,'cancel')+says(p.b,name(p.a))+says(p.c,null)+says(p.a,null)+ask(p.a,p.b)+says(p.b,null));
+ run(start+act(p.a,p.b,'cancel')+says(p.b,null));
+ run(start+sent+act(p.b,p.a,'decline')+says(p.b,null));
+ run(start+sent+act(p.b,p.a,'approve')+says(p.b,null)+act(p.b,p.a,'remove')+says(p.b,null));
+ run(start+sent+act(p.b,p.a,'approve')+act(p.a,p.b,'unfollow')+says(p.b,null));
+ assert.throws(()=>run(`set local role anon;select public.withdrawn_follow_request('x');`),/permission denied/);
+});
