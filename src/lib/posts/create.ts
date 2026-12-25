@@ -22,6 +22,10 @@ export class PostUploadDraft {
   setSnapshotListener(callback:(snapshot:UploadSnapshot)=>Promise<void>){this.snapshotChanged=callback;}
   private async persistSnapshot(){const snapshot=await this.snapshot();if(snapshot)await this.snapshotChanged(snapshot);}
   setProgress(callback:(sent:number,total:number)=>void){this.progress=callback;}
+  private mayUse:()=>boolean=()=>true;
+  /** Asked in the same instant as each request: encoding and waiting give another person time to sign in. */
+  setOwnerCheck(callback:()=>boolean){this.mayUse=callback;}
+  private post(init:RequestInit){if(!this.mayUse())throw new CaptureFailureError({code:'error_7e10bf2e4306'});return this.request('/api/posts',init);}
   restore(snapshot:UploadSnapshot){this.restored=snapshot;}
   // A durable encoded original replaces selection bytes without invalidating PUT acknowledgments.
   retainFiles(previous:File[],retained:File[]){const pending=this.pending;if(pending&&pending.files.length===previous.length&&pending.files.every((file,index)=>file===previous[index]))pending.files=[...retained];}
@@ -56,7 +60,7 @@ export class PostUploadDraft {
     try { images = await pending.images; }
     catch(error) { this.pending = null; throw error instanceof CaptureFailureError?error:new CaptureFailureError({code:'photoPreparationFailed',values:{name:files[0]?.name||'photo'}}); }
     await this.persistSnapshot();
-    const create = await this.request("/api/posts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operation_id: pending.id, capture_intent: intent, ...options, time_zone:options.time_zone, caption, location, eaten_at: eatenAt ?? new Date().toISOString(), shots: images.map((image, position) => ({ position, width: image.width, height: image.height, phash: image.phash })) }), signal: abortSignals.timeout(JSON_REQUEST_LIMIT_MS) });
+    const create = await this.post({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operation_id: pending.id, capture_intent: intent, ...options, time_zone:options.time_zone, caption, location, eaten_at: eatenAt ?? new Date().toISOString(), shots: images.map((image, position) => ({ position, width: image.width, height: image.height, phash: image.phash })) }), signal: abortSignals.timeout(JSON_REQUEST_LIMIT_MS) });
     if (!create.ok) {
       const detail = await create.json().catch(() => null);
       if (create.status === 410) this.pending = null;
@@ -101,7 +105,7 @@ export class PostUploadDraft {
     await Promise.all(Array.from({ length: Math.min(2, tasks.length) }, lane));
     if (failure) throw failure;
     if(!publish)return {postId:pending.id};
-    const complete = await this.request("/api/posts", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ postId: pending.id }), signal: abortSignals.timeout(JSON_REQUEST_LIMIT_MS) });
+    const complete = await this.post({ method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ postId: pending.id }), signal: abortSignals.timeout(JSON_REQUEST_LIMIT_MS) });
     if (!complete.ok) {
       if (complete.status === 410) this.pending = null;
       throw new CaptureFailureError({code:complete.status === 410 ? 'uploadExpired' : 'postCompletionFailed'});

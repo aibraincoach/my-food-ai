@@ -1,3 +1,4 @@
+import * as errorCodes from '../src/lib/auth/error-codes.ts';
 import * as sharedReturn from '../src/lib/auth/shared-return.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +19,7 @@ function fixture({expected=id,owned=true,identityError=null,missingUser=false}={
   'next-intl/server':{getTranslations:async()=>englishIntl.useTranslations('auth')},
   '@/i18n/locales':{resolveLocale},'next/server':{NextResponse},
   '@/lib/auth/initial-profile':{ensureInitialProfile:()=>assert.fail('Join cannot call ordinary signup profile creation'),InitialProfileFailure:class extends Error{}},
-  '@/lib/auth/first-profile':{firstHandleFailureKey},'@/lib/auth/pending-handle':{pendingHandle},
+  '@/lib/auth/error-codes':errorCodes,'@/lib/auth/first-profile':{firstHandleFailureKey},'@/lib/auth/pending-handle':{pendingHandle},
   '@/lib/supabase/admin':{createAdminClient:()=>({from(table){assert.equal(table,'anonymous_meal_reservations');return {select(){return this;},eq(key,value){assert.equal(key,'user_id');assert.equal(value,id);reads.push(value);return this;},maybeSingle:async()=>({data:owned?{user_id:id}:null,error:null})};}})},
   '@supabase/ssr':{createServerClient:(_url,_key,options)=>({auth:{exchangeCodeForSession:async()=>{options.cookies.setAll([{name:'issued-session',value:'preserved'}]);return {error:null};},getUser:async()=>({data:{user:missingUser?null:{id,is_anonymous:false,email_confirmed_at:'now',user_metadata:{pending_handle:' chosen '}}},error:identityError})}})},
  };

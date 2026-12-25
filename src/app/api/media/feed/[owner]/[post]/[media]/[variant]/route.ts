@@ -8,7 +8,7 @@ import {storedSharpPhoto} from '@/lib/posts/stored-photo';
 
 // All private widths share the public immutable stored encoding.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const headers = {'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'};
+const headers = {'Cache-Control': 'private, no-store', 'Vary': 'Cookie', 'X-Content-Type-Options': 'nosniff'};
 const fail = (status: number) => Response.json({message_code:"unknownFailure"}, {status, headers});
 
 export async function GET(request: Request, context: {params: Promise<{owner: string; post: string; media: string; variant: string}>}) {
