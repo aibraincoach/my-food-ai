@@ -17,6 +17,8 @@ export default function Avatar({handle, userId, mediaId, publicUrl, sizePx, clas
   const variant = pickAvatarVariant(sizePx);
   const src = publicUrl===undefined?(userId&&mediaId?avatarMediaUrl(userId,mediaId,variant):null):publicUrl?.startsWith('/a/')?`${publicUrl}?size=${variant}`:publicUrl;
   const style = {width: sizePx, height: sizePx};
+  // Round 111: a letter is 38% of its circle, whatever the size.
+  const letter = {...style, fontSize: Math.round(sizePx * .38), fontWeight: 600, letterSpacing: 0};
   if (src) {
     return (
       <img
@@ -32,7 +34,7 @@ export default function Avatar({handle, userId, mediaId, publicUrl, sizePx, clas
   return (
     <span
       className={`flex shrink-0 items-center justify-center rounded-circle ${emptyPlaceholder?'bg-ring':'bg-text text-surface'} ${textClassName} ${className}`}
-      style={style}
+      style={letter}
       aria-hidden={Boolean(handle)}
     >
       {emptyPlaceholder?null:initial}

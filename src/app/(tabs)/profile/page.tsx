@@ -45,7 +45,7 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
   const ts=await getTranslations('social'),ta=await getTranslations('auth');
   // Guests see their handle as text; the handle route refuses them anyway.
   // An unreadable claim fails closed: text, not a field (Perplexity, 525712c8).
-  const guest=Boolean(claims.error)||claims.data?.claims?.is_anonymous===true;const pending=(connections.data??[]).filter((r:{direction:string;status:string})=>r.direction==='incoming'&&r.status==='pending').length;
+  const guest=Boolean(claims.error)||claims.data?.claims?.is_anonymous===true;const waiting=(connections.data??[]).filter((r:{direction:string;status:string})=>r.direction==='incoming'&&r.status==='pending').map((r:{handle:string})=>r.handle);
   // During configuration/rollout the optional preference column may not yet
   // exist. Keep the ordinary Profile usable; the setting endpoint reports a
   // failed save until its migration is present.
@@ -61,7 +61,7 @@ export default async function ProfilePage({searchParams}:{searchParams:Promise<{
       </ProfileIdentity>
       {joined.data===user.id&&<MealStatistics/>}
       <ProfileGrid initialPage={posts} />
-      <section id="profile-settings" aria-label={ts('settings')} className="scroll-mt-4"><div className="flex justify-end px-screen-x"><NotificationBell count={pending}/></div>
+      <section id="profile-settings" aria-label={ts('settings')} className="scroll-mt-4"><div className="flex justify-end px-screen-x"><NotificationBell viewer={user.id} waiting={waiting}/></div>
       <SocialSettings defaultVisibility={profile.default_visibility} mealCount={mealCount} groupSettings={groupSettings.data?{suggestions:groupSettings.data.group_suggestions_enabled===true,notify:groupSettings.data.group_notify===true}:null}/>
       <div className="hidden gap-2 px-screen-x py-3 desktop:flex"><ConnectAgentRow userId={user.id} desktopButton/><SavedMealsButton/><SignOutButton desktopButton/></div>
       <div className="desktop:hidden"><ConnectAgentRow userId={user.id} /></div>

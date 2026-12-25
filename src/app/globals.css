@@ -161,3 +161,5 @@ html[data-effects] nav[data-pill] {
 @media (prefers-reduced-motion: reduce) {
   .how-it-works-develop { animation: none; }
 }
+@keyframes toast-time { from { transform:scaleX(1); } to { transform:scaleX(0); } }
+.toast-time { animation:toast-time linear forwards; }

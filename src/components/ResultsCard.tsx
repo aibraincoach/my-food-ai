@@ -59,7 +59,7 @@ export function ResultsCard({ locale, t, tn, data, trace, traceOnly, mext, drink
     const type = tokens.typography[name];
     return { fontSize: type.size * scale, fontWeight: type.weight, letterSpacing: type.tracking * scale, lineHeight: type.leading };
   };
-  const macro = (value: number | null | undefined, word: string, key:'protein_g'|'carbs_g'|'fat_g') => <div key={word} style={{ display: 'flex', gap: tokens.spacing.grid * scale }}>
+  const macro = (value: number | null | undefined, word: string, key:'protein_g'|'carbs_g'|'fat_g') => <div key={word} style={{ display: 'flex', flexShrink: 0, whiteSpace: 'nowrap', gap: tokens.spacing.grid * scale }}>
     <span style={{ fontWeight: tokens.card.emphasisWeight }}>{card.traceOnly?.includes(key)?tn('trace'):`${formatNutrition(value,tn,locale)} g`}</span><span style={{ color: tokens.colors.muted }}>{word}</span>
   </div>;
   const allItems = card.items ?? [];
@@ -100,7 +100,7 @@ export function ResultsCard({ locale, t, tn, data, trace, traceOnly, mext, drink
         {card.hydration?.caffeineUnknown?<span>{t('caffeineUnavailable')}</span>:(card.caffeineMg ?? 0) > 0 ? split(card.hydration?.caffeineMg ?? 0, t('caffeine')) : null}
       </div>
     </div> : <div style={{ display: 'flex', flexDirection: 'column', gap: 16 * scale }}>
-      <div style={{ display: 'flex', gap: tokens.spacing['macro-gap'] * scale, ...text('body') }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: `${tokens.spacing.grid * scale}px ${tokens.spacing['macro-gap'] * scale}px`, ...text('body') }}>
         {macro(card.macros?.protein, t('protein'),'protein_g')}{macro(card.macros?.carbs, t('carbs'),'carbs_g')}{macro(card.macros?.fat, t('fat'),'fat_g')}
       </div>
       {card.gap ? <div style={{ display: 'flex', ...text('meta'), color: tokens.colors.muted }}>{card.gap}</div> : null}
