@@ -41,7 +41,6 @@ test('unknown category uses place.categories.unknown with real translators', () 
   const tJa = placeTranslator('ja');
   assert.equal(venueCategoryLabel('made_up_xyz', k => tEn(k)), 'Place to eat');
   assert.equal(venueCategoryLabel('made_up_xyz', k => tJa(k)), '飲食店');
-  assert.equal(venueCategoryLabel('made_up_xyz'), 'Made Up Xyz');
 });
 
 test('food_and_drink English label is Food and drink', () => {

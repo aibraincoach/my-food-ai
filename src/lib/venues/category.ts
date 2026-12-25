@@ -1,24 +1,13 @@
 // #1592: display label for an Overture place category (taxonomy.primary).
-function titleCase(key: string) {
-  return key
-    .split(/[_\s-]+/)
-    .filter(Boolean)
-    .map(word => word[0].toUpperCase() + word.slice(1))
-    .join(' ');
-}
-
-export function venueCategoryLabel(category: string | null | undefined, translate?: (key: string) => string): string | null {
+export function venueCategoryLabel(category: string | null | undefined, translate: (key: string) => string): string | null {
   const value = (category ?? '').trim();
   if (!value) return null;
   const key = value.toLowerCase();
-  if (translate) {
-    try {
-      return translate(`categories.${key}`);
-    } catch {
-      return translate('categories.unknown');
-    }
+  try {
+    return translate(`categories.${key}`);
+  } catch {
+    return translate('categories.unknown');
   }
-  return titleCase(key);
 }
 
 /** Distance shown on a place row: under 100 m reads "0.1 km", otherwise one decimal. */

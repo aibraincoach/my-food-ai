@@ -64,8 +64,7 @@ test('venue category and distance labels', () => {
   assert.equal(venueCategoryLabel('some_new_kind', k => tEn(k)), 'Place to eat');
   assert.equal(venueCategoryLabel('ramen_restaurant', k => tEn(k)), 'Ramen Restaurant');
   assert.equal(venueCategoryLabel('ramen_restaurant', k => tJa(k)), 'ラーメン店');
-  assert.equal(venueCategoryLabel('some_new_kind'), 'Some New Kind');
-  assert.equal(venueCategoryLabel(null), null);
+  assert.equal(venueCategoryLabel(null, k => tEn(k)), null);
   assert.equal(formatVenueDistance(42), '0.1 km');
   assert.equal(formatVenueDistance(99), '0.1 km');
   assert.equal(formatVenueDistance(149), '0.1 km');
