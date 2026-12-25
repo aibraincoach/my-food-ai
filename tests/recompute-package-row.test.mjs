@@ -40,7 +40,6 @@ for(const sourceRef of ['label','barcode:0123','barcode-own:0123'])test('recompu
   }
   if(path.endsWith('/rpc/sync_item_drinks'))return new Response(null,{status:204});
   if(path.endsWith('/rpc/refresh_owned_approximation_summary')){summary=JSON.parse(init.body);return new Response(null,{status:204});}
-  if(path.endsWith('/rpc/results_card_snapshot'))return Response.json(null);
   if(path.endsWith('/rpc/mark_post_ready'))return Response.json(false);
   if(path.endsWith('/rpc/refresh_operator_saved_meal'))return Response.json(0);
   throw new Error(`Unexpected request: ${path}`);
@@ -76,7 +75,6 @@ for(const grams of [null,0,'0','5'])test('shared rematch preserves only historic
    assert.equal(body.p_items.length,1);written=body.p_items[0];return new Response(null,{status:204});
   }
   if(path.endsWith('/rpc/sync_item_drinks')||path.endsWith('/rpc/refresh_owned_approximation_summary'))return new Response(null,{status:204});
-  if(path.endsWith('/rpc/results_card_snapshot'))return Response.json(null);
   if(path.endsWith('/rpc/mark_post_ready'))return Response.json(false);
   if(path.endsWith('/rpc/refresh_operator_saved_meal'))return Response.json(0);
   throw new Error('Unexpected recompute request: '+path);

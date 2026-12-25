@@ -67,7 +67,7 @@ for(const [place,prepared]of[['already attached',{media_id:'media',target_path:'
 test('#1945 a meal is ready and its notification goes out when the Log again copy cannot be saved',async()=>{
  const log=console.error;console.error=()=>{};let saves=0,suggested=0;const read=[];
  const admin={from(table){read.push(table);const q={select:()=>q,eq:()=>q,is:()=>q,in:()=>q,order:()=>q,limit:()=>q,maybeSingle:async()=>({data:null,error:null}),then:resolve=>Promise.resolve({data:[],error:null}).then(resolve)};return q;},
-  rpc:async name=>{if(name==='results_card_snapshot')return{data:null,error:{message:'no card'},status:503};if(name==='mark_post_ready')return{data:true,error:null};if(name==='save_ready_meal'){saves++;return{data:null,error:{message:'down'},status:503};}return{data:null,error:null};}};
+  rpc:async name=>{if(name==='mark_post_ready')return{data:true,error:null};if(name==='save_ready_meal'){saves++;return{data:null,error:{message:'down'},status:503};}return{data:null,error:null};}};
  try{assert.equal(await markReady('post',admin,'job',{notify:false,deferSuggest:()=>{suggested++;}}),true);}finally{console.error=log;}
  assert.equal(saves,3);assert.equal(suggested,1);
 });
@@ -164,7 +164,7 @@ for(const failures of [1,3])test(`#1945 one notification goes out when saving fo
  t.mock.method(console,'error',()=>{});const sent=t.mock.method(webpush,'sendNotification',async()=>({statusCode:201}));let saves=0;
  const one={posts:{user_id:'u',status:'ready',author_locale:'en',caption:'Rice'}},many={push_subscriptions:[{id:'s',endpoint:'https://fcm.googleapis.com/1',keys:{p256dh:'a'.repeat(87),auth:'a'.repeat(22)}}]};
  const admin={from(table){const q={select:()=>q,eq:()=>q,is:()=>q,in:()=>q,order:()=>q,limit:()=>q,maybeSingle:async()=>({data:one[table]??null,error:null}),then:resolve=>Promise.resolve({data:many[table]??[],error:null}).then(resolve)};return q;},
-  rpc:async name=>{if(name==='results_card_snapshot')return{data:null,error:{message:'no card'},status:503};if(name==='mark_post_ready')return{data:true,error:null};if(name==='save_ready_meal')return ++saves<=failures?{data:null,error:{message:'down'}}:{data:null,error:null};return{data:null,error:null};}};
+  rpc:async name=>{if(name==='mark_post_ready')return{data:true,error:null};if(name==='save_ready_meal')return ++saves<=failures?{data:null,error:{message:'down'}}:{data:null,error:null};return{data:null,error:null};}};
  try{assert.equal(await markReady('post',admin,'job',{deferSuggest:()=>{}}),true);}
  finally{for(const [key,value] of Object.entries(before))if(value===undefined)delete process.env[key];else process.env[key]=value;}
  assert.equal(sent.mock.callCount(),1);assert.equal(saves,failures===1?2:3);

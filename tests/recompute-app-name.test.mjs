@@ -39,7 +39,6 @@ for(const sourceRef of ['unavailable:unknown_cocktail:謎:  ABC cocktail','unava
   }
   if(path.endsWith('/rpc/sync_item_drinks'))return new Response(null,{status:204});
   if(path.endsWith('/rpc/refresh_owned_approximation_summary')){summary=JSON.parse(init.body);return new Response(null,{status:204});}
-  if(path.endsWith('/rpc/results_card_snapshot'))return Response.json(null);
   if(path.endsWith('/rpc/mark_post_ready'))return Response.json(false);
   if(path.endsWith('/rpc/refresh_operator_saved_meal'))return Response.json(0);
   throw new Error(`Unexpected request: ${path}`);

@@ -110,6 +110,10 @@ export function toFeedItems(items:readonly CardNutritionItem[]):FeedItem[]{
  }));
 }
 
+// A ready meal ends with its numbers, drawn live; no stored picture stands for them (#1434).
+// While a change is worked out, its owner sees the earlier numbers there (#2019).
+const nutritionSlides = (status: string, earlier = 0): FeedPost['slides'] => status === 'ready' || status !== 'failed' && earlier > 0 ? [{url: '', kind: 'card'}] : [];
+
 export function hasUnavailableFields(post: FeedCardPost): boolean {
   return Boolean(post.itemsUnavailable || post.revisionUnavailable || post.mediaUnavailable || post.savedStateUnavailable || post.hydrationUnavailable);
 }
@@ -124,9 +128,10 @@ export function retainCompleteItems(previous: FeedPost | undefined, fresh: FeedP
   if (fresh.savedStateUnavailable) next.saved_meal_id = previous.saved_meal_id;
   if (fresh.mediaUnavailable) {
     const expected = fresh.expectedMediaIds && new Set(fresh.expectedMediaIds);
-    const keep = previous.slides.filter(slide => !expected || Boolean(slide.id && expected.has(slide.id)));
-    const byId = new Map([...keep, ...fresh.slides].map(slide=>[slide.id ?? slide.url,slide]));
-    next.slides = expected ? fresh.expectedMediaIds!.flatMap(id=>byId.has(id)?[byId.get(id)!]:[]) : [...byId.values()];
+    const photos = (slides: FeedPost['slides']) => slides.filter(slide => slide.kind !== 'card');
+    const keep = photos(previous.slides).filter(slide => !expected || Boolean(slide.id && expected.has(slide.id)));
+    const byId = new Map([...keep, ...photos(fresh.slides)].map(slide=>[slide.id ?? slide.url,slide]));
+    next.slides = [...(expected ? fresh.expectedMediaIds!.flatMap(id=>byId.has(id)?[byId.get(id)!]:[]) : byId.values()), ...nutritionSlides(fresh.status, fresh.previousItems?.length)];
     next.photoUrl = next.slides.find(slide=>slide.kind==='photo')?.url ?? null;
   }
   if (fresh.hydrationUnavailable && previous.eaten_at === fresh.eaten_at && previous.day === fresh.day) {
@@ -205,10 +210,10 @@ export async function toFeedPost(
   const revisionBefore=known?known.revisionBefore:row.status==="ready"?await latestRevision(supabase,row.id):null;
   const profile=known?.profile??await profileForOwner(supabase,row.user_id);
   const { data: media, error: mediaError } = known?.media ? {data:known.media,error:null} : await supabase.from("post_media")
-    .select("id,storage_path,kind,not_eaten,width,height,photo_secret").eq("post_id",row.id).order("position");
+    .select("id,storage_path,kind,not_eaten,width,height,photo_secret").eq("post_id",row.id).eq("kind","photo").order("position");
   if(mediaError) throw new Error(mediaError.message);
   const slides = (await Promise.all((media ?? []).map(async (entry) => {
-    try { return {id:entry.id,url: entry.kind === "photo" ? requiredPhotoUrl(row.user_id,row.id,entry.id,(entry as {photo_secret?:string|null}).photo_secret,row.visibility,viewerId) : '',kind:entry.kind as "photo"|"card",not_eaten:Boolean(entry.not_eaten),width:entry.width??undefined,height:entry.height??undefined}; }
+    try { return {id:entry.id,url: requiredPhotoUrl(row.user_id,row.id,entry.id,(entry as {photo_secret?:string|null}).photo_secret,row.visibility,viewerId),kind:"photo" as const,not_eaten:Boolean(entry.not_eaten),width:entry.width??undefined,height:entry.height??undefined}; }
     catch { return null; }
   }))).filter((entry): entry is NonNullable<typeof entry> => entry !== null);
   const photoUrl = slides.find(slide=>slide.kind==='photo')?.url ?? null;
@@ -246,7 +251,7 @@ export async function toFeedPost(
     eaten_at: row.eaten_at,
     status: row.status,
     photoUrl,
-    slides,
+    slides: [...slides, ...nutritionSlides(row.status, previousItems.length)],
     created_at: row.created_at,
     items,
     ...(previousItems.length?{previousItems}:{}),...answeredBefore(row),...(refused.has(row.id)?{refusedPhotos:refused.get(row.id)}:{}),
@@ -270,7 +275,7 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
   // Start immutable media and its signed URLs immediately. SSR can emit the
   // first-photo preload while the revision-fenced nutrition is still reading.
   const mediaRead = optionalRead<null | {id:string;post_id:string;storage_path:string;kind:string;not_eaten:boolean;position:number;width:number|null;height:number|null}[]>('media', async () => {
-    const result = await db.from('post_media').select('id,post_id,storage_path,kind,not_eaten,position,width,height,photo_secret').in('post_id', ids).order('position').abortSignal(abortSignals.timeout(8000));
+    const result = await db.from('post_media').select('id,post_id,storage_path,kind,not_eaten,position,width,height,photo_secret').in('post_id', ids).eq('kind','photo').order('position').abortSignal(abortSignals.timeout(8000));
     if (result.error) throw result.error; return result.data ?? [];
   }, null);
   const savedRead = optionalRead<null | {id:string;source_post_id:string}[]>('saved', async () => {
@@ -306,8 +311,8 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
     const items=toFeedItems(nutrition.get(row.id)??[]);
     const ownMedia = media?.filter(entry => entry.post_id === row.id);
     const slides = (ownMedia ?? []).flatMap(entry => {
-      const url = entry.kind==='card'?'':urls.get(feedPathFor(entry.storage_path));
-      return url!==undefined ? [{ id: entry.id, url, kind: entry.kind as 'photo' | 'card', not_eaten: Boolean(entry.not_eaten), width: entry.width ?? undefined, height: entry.height ?? undefined }] : [];
+      const url = urls.get(feedPathFor(entry.storage_path));
+      return url!==undefined ? [{ id: entry.id, url, kind: 'photo' as const, not_eaten: Boolean(entry.not_eaten), width: entry.width ?? undefined, height: entry.height ?? undefined }] : [];
     });
     const revision = revisionById.get(row.id);
     const profile = profiles.get(row.user_id) ?? {handle: '', avatar_media_id: null};
@@ -318,7 +323,7 @@ export async function toFeedPosts(db: SupabaseClient, rows: PostRow[], zone = "U
       user_id: row.user_id, handle: profile.handle, avatar_media_id: profile.avatar_media_id,
       id: row.id, ...(row.visibility?{visibility:row.visibility}:{}),
     ...(row.visibility==='everyone'&&row.user_id===viewerId&&row.share_code?{share_code:row.share_code}:{}),caption: row.caption, eaten_at: row.eaten_at, status: row.status, created_at: row.created_at,
-      photoUrl: slides.find(slide=>slide.kind==='photo')?.url ?? null, slides, items, count_text: items[0]?.count_text ?? null,
+      photoUrl: slides.find(slide=>slide.kind==='photo')?.url ?? null, slides: [...slides, ...nutritionSlides(row.status, previous.get(row.id)?.length)], items, count_text: items[0]?.count_text ?? null,
       ...(previous.get(row.id)?.length?{previousItems:toFeedItems(previous.get(row.id)!)}:{}),...answeredBefore(row),...(refused.has(row.id)?{refusedPhotos:refused.get(row.id)}:{}) };
   });
 }

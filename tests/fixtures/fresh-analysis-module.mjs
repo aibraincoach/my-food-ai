@@ -14,7 +14,7 @@ export function freshAnalysisHarness(file,match,named={postId:'post',regions:[],
   if(name==='./wording')return{safeSummary:async()=>'Rice'};
   if(name==='./cocktail')return real('../../src/lib/pipeline/cocktail.ts');
   if(name==='./wine')return real('../../src/lib/pipeline/wine.ts');
-  if(name==='./results-card')return{renderResultsCard:async()=>false};return real(name);
+  return real(name);
  }
  const admin={from(){return{select(){return this;},eq(){return this;},abortSignal(){return this;},single:async()=>({data:{caption:named.caption??'Rice'},error:null,status:200})};},async rpc(name,args){writes.push({name,args});return{data:false,error:null};}};
  return{named,exports:load(file),admin,writes,matches,traces};

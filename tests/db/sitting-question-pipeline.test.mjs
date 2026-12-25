@@ -14,8 +14,8 @@ test('real analyze and persist RPCs with scripted identify: five sitting cases a
   const {analyzePost}=await import('../../src/lib/pipeline/analyze.ts');
   // Exercise real persistence/nutrition/intake/push logic and SQL; only replace
   // card-image rendering with its real readiness RPC (no Storage/browser here).
-  const require=createRequire(import.meta.url),exports={};const render={renderResultsCard:async(a,id,job)=>checked(await a.rpc('mark_post_ready',{p_post_id:id,p_job_id:job??null}))===true};
-  vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../../src/lib/pipeline/persist.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,console,process,require:name=>name==='./results-card'?render:require(name.startsWith('./')?'../../src/lib/pipeline/'+name.slice(2):name)});
+  const require=createRequire(import.meta.url),exports={};
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../../src/lib/pipeline/persist.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,console,process,require:name=>require(name.startsWith('./')?'../../src/lib/pipeline/'+name.slice(2):name)});
   sql(`insert into auth.users(id,email)values('${owner}','sitting1223-pipeline.invalid'),('${other}','sitting1223-other-pipeline.invalid');insert into profiles(id,handle)values('${owner}','sitting1223_pipeline'),('${other}','sitting1223_otherpipe');insert into posts(id,user_id,caption,eaten_at,status)values('${fries}','${owner}','French fries','2026-12-02T12:00Z','ready'),('${wings}','${owner}','Chicken wings','2026-12-02T12:05Z','ready');insert into push_subscriptions(user_id,endpoint,keys)values('${owner}','https://fcm.googleapis.com/sitting1223-fixture','{"p256dh":"${'A'.repeat(87)}","auth":"${'A'.repeat(22)}"}');`);
   const rows=[];
   for(const [index,mode]of ['known','unknown','outside','other-owner','no-food'].entries()){

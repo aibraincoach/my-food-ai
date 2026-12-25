@@ -68,7 +68,6 @@ test('the real recompute handler repairs an exhausted predecessor without creati
    assert.equal('p_summary' in body,false);
    return new Response(null,{status:204});
   }
-  if(path.endsWith('/rpc/results_card_snapshot')){publications++;return Response.json(null);}
   if(path.endsWith('/rpc/mark_post_ready')){publications++;return Response.json(false);}
 
   throw new Error(`Unexpected request: ${path}`);

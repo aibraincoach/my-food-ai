@@ -138,7 +138,7 @@ export async function getPostDetailCore(supabase: SupabaseClient, postId: string
   const grouped = memberIds.length > 1;
   const revisionBefore = post.status === "ready" ? await latestRevision(supabase, postId) : null;
   const [mediaResult, currentByPost, memberPosts] = await Promise.all([
-    supabase.from("post_media").select("id,post_id,storage_path,kind,not_eaten,width,height,photo_secret").in("post_id", memberIds).order("position"),
+    supabase.from("post_media").select("id,post_id,storage_path,kind,not_eaten,width,height,photo_secret").in("post_id", memberIds).eq("kind", "photo").order("position"),
     grouped ? getCurrentItemsForPosts(supabase, memberIds) : getCurrentItems(supabase, postId).then(rows => new Map([[postId, rows]])),
     grouped ? supabase.from("posts").select(FEED_POST_COLUMNS).in("id", memberIds) : Promise.resolve({data: [{id: post.id, user_id: post.user_id, visibility: post.visibility, eaten_at: post.eaten_at, caption: post.caption, status: post.status, share_code: post.share_code, created_at: post.created_at, fail_reason: post.fail_reason, analysis_initialized_at: post.analysis_initialized_at, agent_token_id: post.agent_token_id, agent_tokens: post.agent_tokens}], error: null}),
   ]);

@@ -19,7 +19,6 @@ function fixture(names){
   if(id==='./pending-items')return{pendingNames,writePendingNames:async()=>{},writePendingKcal:async(_admin,_post,index,kcal)=>pending.push([index,kcal])};
   if(id==='@/lib/intake/sync-item-drinks')return{syncItemDrinks:async()=>{}};
   if(id==='./wording')return{safeSummary:async()=>'Rice'};
-  if(id==='./results-card')return{renderResultsCard:async()=>false};
   if(id==='./cocktail')return real('../src/lib/pipeline/cocktail.ts');
   if(id==='./wine')return real('../src/lib/pipeline/wine.ts');
   return real(id);
