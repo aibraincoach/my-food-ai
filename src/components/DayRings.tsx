@@ -23,8 +23,10 @@ export default function DayRings({days,totals,today,zone,zoneKnown,ownerId,earli
  const [snapshot,setSnapshot]=useState({seed:totals,days:totals,ready:!pending});
  const [count,setCount]=useState(FIRST_LOAD);
  const [touched,setTouched]=useState(false);
- const [loaded,setLoaded]=useState<Record<string,MonthDay>>({});
- const months=useRef(new Set<string>());
+ // Months are read for one time zone; another zone starts again from nothing.
+ const [read,setRead]=useState<{zone:string;days:Record<string,MonthDay>}>({zone,days:{}});
+ const loaded=read.zone===zone?read.days:{};
+ const months=useRef({zone,asked:new Set<string>()});
  const row=useRef<HTMLElement>(null);
  const currentTotals=snapshot.seed===totals?snapshot.days:totals;
  const waiting=pending&&!snapshot.ready;
@@ -47,9 +49,10 @@ export default function DayRings({days,totals,today,zone,zoneKnown,ownerId,earli
  // Home tapped while on Home returns the row to Today (7d).
  useEffect(()=>{const reset=()=>row.current?.scrollTo({left:0,behavior:'smooth'});window.addEventListener('home-reset',reset);return()=>window.removeEventListener('home-reset',reset);},[]);
  const loadMonth=useCallback(async(month:string)=>{
-  if(months.current.has(month))return;months.current.add(month);
-  try{const response=await fetch(`/api/days?month=${month}${zoneKnown?`&tz=${encodeURIComponent(zone)}`:''}`,{credentials:'same-origin'});if(!response.ok)throw new Error('month');const summary=await response.json() as {days:MonthDay[]};setLoaded(previous=>{const next={...previous};for(const day of summary.days)next[day.day]=day;return next;});}
-  catch{months.current.delete(month);}
+  if(months.current.zone!==zone)months.current={zone,asked:new Set()};
+  const {asked}=months.current;if(asked.has(month))return;asked.add(month);
+  try{const response=await fetch(`/api/days?month=${month}${zoneKnown?`&tz=${encodeURIComponent(zone)}`:''}`,{credentials:'same-origin'});if(!response.ok)throw new Error('month');const summary=await response.json() as {days:MonthDay[]};if(months.current.asked!==asked)return;setRead(previous=>{const days={...(previous.zone===zone?previous.days:{})};for(const day of summary.days)days[day.day]=day;return{zone,days};});}
+  catch{asked.delete(month);}
  },[zone,zoneKnown]);
  useEffect(()=>{
   if(!touched||!ownerId)return;

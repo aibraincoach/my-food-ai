@@ -337,3 +337,24 @@ test('offline anonymous root and Welcome select only their reported language',as
   assert.equal((await w.navigate('https://app.example'+path)).type,'error','missing locale must not borrow another public copy');
  }
 });
+test('#784 an update keeps the files of the two versions that ran before it',async()=>{
+ const stores=new Map(),SHELL='my-food-ai-shell-v4',file=name=>`https://app.example/_next/static/chunks/${name}.js`;
+ const release=(build,active=true)=>{const w=worker({stores,active,build});w.setFetch(async request=>new URL(request.url).pathname.startsWith('/_next/')?new Response(request.url,{headers:{'Cache-Control':'public, max-age=31536000, immutable'}}):new Response(`<script src="/_next/static/chunks/${build}.js"></script>`));return w;};
+ const has=name=>stores.get(SHELL).has(file(name));
+ const one=release('one',false);await one.event('install');await one.event('activate');assert.ok(has('one'));
+ const two=release('two');await two.event('install');assert.ok(has('one'),'installing deletes nothing');
+ await release('two').event('activate');assert.ok(has('one'),'a page still open on version one keeps its files');assert.ok(has('two'));
+ const three=release('three');await three.event('install');await three.event('activate');
+ assert.ok(has('one'),'a page held open across two updates');assert.ok(has('two'));assert.ok(has('three'));
+ // The same version installing again must not forget the one before it.
+ const again=release('three');await again.event('install');await again.event('activate');assert.ok(has('two'));assert.ok(has('three'));
+ // Installed but never ran: it takes nobody's place.
+ await release('skipped').event('install');
+ const four=release('four');await four.event('install');await four.event('activate');
+ assert.equal(has('one'),false,'three versions back is cleared');assert.ok(has('two'),'the version before the last one that ran');assert.ok(has('three'));assert.ok(has('four'));
+});
+test('#784 the first update from a worker that kept no list deletes nothing',async()=>{
+ const stores=new Map(),old=worker({stores});await(await old.caches.open('my-food-ai-shell-v4')).put('https://app.example/_next/static/chunks/old.js',new Response('old'));
+ const next=worker({stores,active:true,build:'next'});next.setFetch(async()=>new Response('shell'));await next.event('install');await next.event('activate');
+ assert.ok(stores.get('my-food-ai-shell-v4').has('https://app.example/_next/static/chunks/old.js'));
+});

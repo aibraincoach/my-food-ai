@@ -6,6 +6,8 @@ const CONTROL_CACHE = "mfa-media-control-v1";
 const CONTROL_URL = new URL("/__mfa_media_control__", self.location.origin).href;
 const MAX_MEDIA = 300;
 const LOCALE_URL = new URL('/__mfa_locale__', self.location.origin).href;
+// Which shell files each version uses: {active: [newest first], installed: [not active yet], unknown: an older worker kept no list}.
+const SHELL_FILES_URL = new URL('/__mfa_shell_files__', self.location.origin).href;
 const clientLocales = new Map();
 let localeWrites = Promise.resolve();
 async function localizedKey(event, path='/shell') {
@@ -97,6 +99,27 @@ async function disableMedia(state, data = {}) {
   await caches.delete(MEDIA_CACHE);
 }
 
+async function shellFiles() {
+  try { return await (await (await caches.open(CONTROL_CACHE)).match(SHELL_FILES_URL))?.json() ?? null; } catch { return null; }
+}
+async function saveShellFiles(known) {
+  await (await caches.open(CONTROL_CACHE)).put(SHELL_FILES_URL, new Response(JSON.stringify(known), {headers: {"Content-Type": "application/json"}}));
+}
+// Keep the files of this version and of the two that ran before it: a page
+// opened before an update runs on the older ones until it reloads. A version
+// that was installed but never ran doesn't count as one of them.
+async function clearShellFiles() {
+  const known = await shellFiles();
+  const own = known && [...known.installed, ...known.active].find(version => version.build === self.BUILD);
+  if (!own) return;
+  known.active = [own, ...known.active.filter(version => version.build !== self.BUILD)].slice(0, 3);
+  known.installed = known.installed.filter(version => version.build !== self.BUILD);
+  if (known.active.length === 3) known.unknown = false;
+  await saveShellFiles(known);
+  if (known.unknown) return;
+  const keep = new Set([...known.active, ...known.installed].flatMap(version => version.files)), cache = await caches.open(SHELL_CACHE);
+  for (const request of await cache.keys()) if (!keep.has(request.url)) await cache.delete(request);
+}
 self.addEventListener("install", event => {
   const updating = Boolean(self.registration.active);
   self.skipWaiting();
@@ -130,9 +153,12 @@ self.addEventListener("install", event => {
     };
     await Promise.allSettled(named.map(url => store(url, true)));
     await Promise.allSettled([...onDemand].map(url => store(url, false)));
-    // Retain only the shell and immutable files named by this deployment.
-    const keep = new Set([...PUBLIC_DOCUMENTS, "/manifest.webmanifest"].map(path => new URL(path, self.location.origin).href).concat(named, [...onDemand]));
-    for (const request of await cache.keys()) if (!keep.has(request.url)) await cache.delete(request);
+    // Pages open on the running version still fetch its files on demand, so
+    // nothing is deleted here; activation clears what no recent version uses.
+    const known = await shellFiles() ?? {active: [], installed: [], unknown: updating};
+    const files = [...PUBLIC_DOCUMENTS, "/manifest.webmanifest"].map(path => new URL(path, self.location.origin).href).concat(named, [...onDemand]);
+    known.installed = [{build: self.BUILD, files}, ...known.installed.filter(version => version.build !== self.BUILD)].slice(0, 2);
+    await saveShellFiles(known);
   })());
 });
 self.addEventListener("activate", event => {
@@ -140,6 +166,7 @@ self.addEventListener("activate", event => {
     const names = await caches.keys();
     await Promise.all(names.filter(name => ![SHELL_CACHE, MEDIA_CACHE, CONTROL_CACHE].includes(name)).map(name => caches.delete(name)));
     await self.clients.claim();
+    try { await clearShellFiles(); } catch { /* Old files stay until the next update. */ }
     // Never await a navigation during activation: its fetch waits for activation.
     // Let the page choose a safe point after the worker is fully active.
     // First installation leaves the current page alone.
