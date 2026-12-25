@@ -16,6 +16,8 @@ export async function withModelBudget<T>(db:SupabaseClient,identity:Identity,run
  }
  return scope.run({db,identity},run);
 }
+/** True while the calls are counted against one person's allowance. */
+export const hasModelBudget=()=>scope.getStore()!==undefined;
 /** Every provider send (including retries) reserves before the network call. */
 export async function beforeModelRequest():Promise<void>{
  const budget=scope.getStore();
