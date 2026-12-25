@@ -7,7 +7,7 @@ import {useTranslations} from 'next-intl';
 import {servingsMessageValues} from '@/i18n/servings';
 import type {FeedPost} from '@/lib/posts/feed';
 import type {PostPresentation} from '@/lib/posts/summary-line';
-import {usePostHandle,usePostAuthor} from '@/components/PostHandle';
+import {usePostHandle,usePostAuthor,type PostAuthorRow} from '@/components/PostHandle';
 import Avatar from '@/components/Avatar';
 import {deviceTimeZone,useLocalDate,useLocalTime} from '@/components/LocalTime';
 import PostMenu,{type PostMenuRow} from '@/components/PostMenu';
@@ -69,7 +69,7 @@ function HeaderServings({postId,servings}:{postId:string;servings:number}) {
   </div>;
 }
 
-export default function PostDetailHeader({owner=false,post,postId,caption,eatenAt,handle:providedHandle,gtin,rows,saved=false,status,readOnly:givenReadOnly=false,servings,showServings:givenShowServings=false,group}:{owner?:boolean;post?:FeedPost;postId:string;caption:string;eatenAt:string;handle?:string;gtin?:string|null;rows?:PostMenuRow[];saved?:boolean;status?:string;readOnly?:boolean;servings?:number;showServings?:boolean;group?:{groupId:string;postIds:string[]}}) {
+export default function PostDetailHeader({owner=false,author:knownAuthor,post,postId,caption,eatenAt,handle:providedHandle,gtin,rows,saved=false,status,readOnly:givenReadOnly=false,servings,showServings:givenShowServings=false,group}:{owner?:boolean;author?:PostAuthorRow;post?:FeedPost;postId:string;caption:string;eatenAt:string;handle?:string;gtin?:string|null;rows?:PostMenuRow[];saved?:boolean;status?:string;readOnly?:boolean;servings?:number;showServings?:boolean;group?:{groupId:string;postIds:string[]}}) {
  const [splitToast,setSplitToast]=useState<{postIds:string[];count:number;key:number}|null>(null);
  const [splitBusy,setSplitBusy]=useState(false);
  const router=useRouter();
@@ -102,7 +102,7 @@ export default function PostDetailHeader({owner=false,post,postId,caption,eatenA
  const showServings=givenShowServings&&(!secondary||Boolean(secondary.data)&&!readOnly);
  const t=useTranslations('post'),tm=useTranslations('postMenu');
  const row=post as PostPresentation|undefined;
- const author=usePostAuthor(row?.user_id?{userId:row.user_id,handle:row.handle??'',avatarMediaId:row.avatar_media_id??null}:null);
+ const author=usePostAuthor(row?.user_id?{userId:row.user_id,handle:row.handle??'',avatarMediaId:row.avatar_media_id??null}:knownAuthor??null);
  const handle=usePostHandle(providedHandle??row?.handle,author.userId?{userId:author.userId,handle:author.handle,avatarMediaId:author.avatarMediaId}:null);
  const date=useLocalDate(eatenAt);const time=useLocalTime(eatenAt);
  return <>

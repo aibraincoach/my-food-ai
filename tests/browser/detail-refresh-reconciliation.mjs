@@ -29,7 +29,7 @@ const modules={
  '@/components/PostDetailHeader':shared+`export default ()=>React.createElement('header',{'data-test-header':true});`,
  '@/components/Thread':shared+`export default ()=>React.createElement('section',{'data-test-thread':true});`,
  '@/components/social/MealVisibilityControl':shared+`export default ()=>React.createElement('aside',{'data-test-visibility':true});`,
- '@/components/PostHandle':`export const usePostHandle=()=> 'fixture';`,
+ '@/components/PostHandle':`export const usePostHandle=()=> 'fixture';export const usePostAuthor=()=>({handle:'fixture',userId:'fixture',avatarMediaId:null});`,
  '@/components/useDrinkCard':`export const useDrinkCard=()=>null;`,
  '@/lib/nutrition/app-name':`export const displayItemName=item=>item.name;`,
  '@/lib/nutrition/resolution':`export const readResolution=()=>null;`,
