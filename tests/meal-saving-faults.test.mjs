@@ -99,6 +99,30 @@ for(const saved of [false,true])test(`#1948 a discard while the meal is about to
  db.fail=!saved;await manager.discardDrink(id);open();await settle();assert.deepEqual(methods,saved?['DELETE']:[]);assert.equal(manager.list().length,saved?0:1);
 });
 
+// Once discard is pressed nothing may publish the meal, whatever fails or is tried again.
+const DISCARDS={
+ drink:{add:m=>m.postDrink({preset:'coffee',eaten_at:'2026-01-01T00:00:00Z'},'Coffee'),discard:(m,id)=>m.discardDrink(id),after:['DELETE']},
+ 'copied meal':{add:m=>m.postCopy({kind:'saved',id:'meal',eatenAt:'2026-01-01T00:00:00Z'},'Copy'),discard:(m,id)=>m.discardCopy(id),after:['DELETE']},
+ 'food picked in search':{add:m=>m.postFood({fdc_id:1,query:'x',eaten_at:'2026-01-01T00:00:00Z'},'Food'),discard:(m,id)=>m.discardFood(id),after:['DELETE']},
+ 'food with its photo already sent':{add:m=>m.postFood({fdc_id:1,query:'x',eaten_at:'2026-01-01T00:00:00Z',photo:{path:'owner/a/0.jpg',width:1,height:1}},'Food'),discard:(m,id)=>m.discardFood(id),after:['DELETE']},
+ 'typed meal':{add:m=>m.postCaption('two eggs','2026-01-01T00:00:00Z'),discard:(m,id)=>m.remove(id).catch(()=>{}),after:[]},
+ 'photo meal':{add:async m=>{const id=m.stage([new File(['photo'],'p.jpg',{type:'image/jpeg'})],{caption:'',eatenAt:null,location:null,options:{}});await settle();await m.post(id);return id;},discard:(m,id)=>m.remove(id).catch(()=>{}),after:[]},
+};
+for(const [kind,{add,discard,after}] of Object.entries(DISCARDS))test(`#1948 a discarded ${kind} is never published after its removal could not be kept: back online, then Try again`,async()=>{
+ const db=store(),sent=[];let up=false;
+ const send=method=>{sent.push(method);return up;};
+ const removeRow=db.remove;db.remove=async id=>{if(db.fail)throw quota();return removeRow(id);};
+ const manager=new UploadManager(db,()=>({...draft(),submit:async()=>{if(!send('POST'))throw Error('offline');return{postId:'p'};}}),async()=>{},async(_url,options)=>send(options.method)?Response.json({post_id:'p'}):offline(),undefined,undefined,undefined,acknowledgedAudienceNotice);
+ await manager.initialize('owner');const id=await add(manager);await settle(80);
+ assert.ok(sent.includes('POST'),'the first try went out and failed');assert.equal(manager.list()[0].state,'failed');sent.length=0;
+ db.fail=true;await discard(manager,id);await settle();
+ assert.equal(manager.list()[0].state,'failed');assert.equal(manager.list()[0].failure.code,'removalStorageFailed','the person is told');
+ up=true;manager.online();await settle(80);assert.deepEqual(sent,[],'coming back online');
+ manager.retry(id);await settle(80);assert.deepEqual(sent,[],'Try again while storage still fails');
+ db.fail=false;manager.online();await settle(80);assert.deepEqual(sent,[],'online again');
+ manager.retry(id);await settle(80);assert.deepEqual(sent,after,'Try again removes it');assert.deepEqual(manager.list(),[]);assert.equal(db.rows.size,0);
+});
+
 test('#1951 a saved meal that is missing or not yours answers 404; a failed read stays retryable',async()=>{
  const reader=result=>{const q={select:()=>q,eq:()=>q,maybeSingle:async()=>result};return{from:()=>q};};
  const log=result=>logMeal({},reader(result),'saved',new Date().toISOString(),true,'UTC','operation','owner','en');

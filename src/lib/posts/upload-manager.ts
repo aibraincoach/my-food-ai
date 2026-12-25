@@ -81,6 +81,8 @@ type Entry = {
     writing: Promise<unknown>;
     attachmentUpload?: PackPhotoUpload;
     noticeAbort?: AbortController;
+    /** The person pressed discard. Never cleared: from then on nothing may publish this, whatever fails or is tried again. */
+    discarded?: boolean;
     /** A removal being saved. Nothing is published or deleted until that is settled. */
     cancelling?: Promise<void>;
 };
@@ -321,6 +323,7 @@ export class UploadManager {
     private cancel(entry:Entry):Promise<void>{
         if(entry.deleted||entry.finished)return Promise.resolve();
         if(entry.cancelling)return entry.cancelling;
+        entry.discarded=true;
         const save=async()=>{
             entry.data.state='uploading';entry.data.failure=undefined;entry.data.failureKind=undefined;
             try{await this.persist(entry,{cancelRequested:true});entry.data.cancelRequested=true;}
@@ -334,7 +337,7 @@ export class UploadManager {
         return entry.cancelling;
     }
     /** The person asked to remove this: it must not go out, whether or not that could be saved yet. */
-    private removing(entry:Entry){return Boolean(entry.cancelling||entry.data.cancelRequested||entry.data.failure?.code==='removalStorageFailed');}
+    private removing(entry:Entry){return Boolean(entry.discarded||entry.data.cancelRequested);}
     private async settledRemoval(entry:Entry){await entry.cancelling;return Boolean(entry.data.cancelRequested);}
     async postCopy(copy:CopyRequest,label:string) {
         copy={...copy};
@@ -382,7 +385,7 @@ export class UploadManager {
         }
         // Persist before attach: the server deduplicates by this stage path, even after a lost response/reload.
         await this.persist(entry);
-        if(!this.holds(entry))throw new CaptureFailureError({code:'error_3288af35d828'});
+        if(!this.holds(entry)||this.removing(entry))throw new CaptureFailureError({code:'error_3288af35d828'});
         const response=await this.foodRequest(`/api/posts/${attachment.postId}/media`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo:d.attachmentPhoto,not_eaten:attachment.notEaten}),signal:abortSignals.timeout(SAVE_REQUEST_LIMIT_MS)});
         const result=await response.json().catch(()=>null) as {post_id?:string;error?:string;code?:string}|null;
         if(!response.ok&&result?.code==='attachment_stage_expired'){
@@ -401,6 +404,7 @@ export class UploadManager {
         const owner = this.who(), entry = this.mine(id);
         if (!entry || !owner) return false;
         if (entry.finished) return Boolean(entry.data.resultPostId);
+        if (this.removing(entry)) return false;
         entry.data.posted = true;
         this.notify(entry, 'upload-started');
         if (entry.active)
@@ -417,13 +421,16 @@ export class UploadManager {
     async discardFood(id:string){const entry=this.open(id);if(entry?.data.food||entry?.data.copy)await this.cancel(entry);}
     discardCopy(id:string){return this.discardFood(id);}
     retry(id: string) { const entry = this.open(id); if (!entry || entry.finished || this.photoLost(entry))
-        return; entry.data.state = 'uploading'; entry.data.error = undefined; entry.data.failure=undefined; entry.data.failureKind=undefined; this.notify(entry, 'upload-progress'); if(entry.active)entry.rerun=true; void this.run(entry); }
+        return;
+        // After a discard that could not be kept, trying again means removing it.
+        if(this.removing(entry)&&!entry.data.cancelRequested){void (entry.data.food||entry.data.copy||entry.data.drink?this.cancel(entry):this.remove(id)).catch(()=>{});return;}
+        entry.data.state = 'uploading'; entry.data.error = undefined; entry.data.failure=undefined; entry.data.failureKind=undefined; this.notify(entry, 'upload-progress'); if(entry.active)entry.rerun=true; void this.run(entry); }
     online = () => { for (const entry of this.entries.values())
-        if (entry.data.state === 'failed' && entry.data.failureKind !== 'storage' && !this.photoLost(entry))
+        if (entry.data.state === 'failed' && entry.data.failureKind !== 'storage' && !this.photoLost(entry) && (!this.removing(entry) || entry.data.cancelRequested))
             this.retry(entry.data.operationId); };
     async remove(id: string) { const entry = this.open(id); if (!entry)
-        return; entry.noticeAbort?.abort();entry.deleted = true; this.entries.delete(id); try { await entry.writing.catch(() => { }); await this.store.remove(id); }
-        catch (error) { if (entry.data.ownerId === this.ownerId && !this.released.has(id)) { entry.deleted = false; this.entries.set(id, entry); } throw error; }
+        return; entry.noticeAbort?.abort();entry.discarded = true;entry.deleted = true; this.entries.delete(id); try { await entry.writing.catch(() => { }); await this.store.remove(id); }
+        catch (error) { if (entry.data.ownerId === this.ownerId && !this.released.has(id)) { entry.deleted = false; this.entries.set(id, entry); if (entry.data.posted && !entry.finished) { entry.data.state = 'failed'; entry.data.failure = {code:'removalStorageFailed'}; this.notify(entry, 'upload-failed'); } } throw error; }
         if (entry.previewUrl)
         URL.revokeObjectURL(entry.previewUrl); this.notify(); if (typeof window !== 'undefined')
         window.dispatchEvent(new CustomEvent('upload-deleted', { detail: { operationId: id } })); }
@@ -469,7 +476,7 @@ export class UploadManager {
     }
     private async process(entry: Entry) {
         try {
-            if(entry.cancelling&&!await this.settledRemoval(entry))return;
+            if(this.removing(entry)&&!await this.settledRemoval(entry))return;
             const owner = this.who();
             if (this.mine(entry.data.operationId) !== entry) return;
             // Nobody is known: the photo stays on this page, unsent, and the person can try again.
