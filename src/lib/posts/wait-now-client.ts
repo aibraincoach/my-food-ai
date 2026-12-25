@@ -6,6 +6,7 @@ let timer: ReturnType<typeof setInterval> | undefined;
 export function subscribeNow(listener: () => void): () => void {
   listeners.add(listener);
   if (timer === undefined) {
+    now = Date.now(); // the page may have been open for hours before a meal waits
     timer = setInterval(() => {
       now = Date.now();
       for (const l of listeners) l();

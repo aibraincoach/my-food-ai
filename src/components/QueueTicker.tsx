@@ -2,7 +2,6 @@
 import {abortSignals} from '@/lib/cancellation';
 
 import { useEffect } from "react";
-import { publishWaitStats } from "@/lib/posts/wait-stats-client";
 
 // Wake on user activity; the minute cron recovers due work without tab polling.
 export default function QueueTicker() {
@@ -15,15 +14,7 @@ export default function QueueTicker() {
       if (running) { requested = true; return; }
       running = true;
       try {
-        const [tickResponse, statsResponse] = await Promise.all([
-          fetch("/api/jobs/tick", { keepalive: true, cache: "no-store", signal: abortSignals.timeout(10000) }),
-          fetch("/api/me/wait-stats", { keepalive: true, cache: "no-store", credentials: "include", signal: abortSignals.timeout(10000) }).catch(() => null),
-        ]);
-        if (!cancelled && statsResponse?.ok) {
-          publishWaitStats(await statsResponse.json().catch(() => null));
-        }
-        if (!tickResponse.ok || cancelled) return;
-        await tickResponse.json();
+        await fetch("/api/jobs/tick", {keepalive: true, cache: "no-store", signal: abortSignals.timeout(10000)});
       } catch { /* The cron wake still recovers due work after a failed tick. */ }
       finally {
         running = false;

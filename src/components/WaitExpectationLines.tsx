@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { pushPermissionView } from '@/lib/push/permission-view';
 import { mealWaitKindFromPost } from '@/lib/posts/meal-wait-kind';
 import { waitStateLines, type WaitStateInput } from '@/lib/posts/wait-state';
+import { currentNow, subscribeNow } from '@/lib/posts/wait-now-client';
 import { currentWaitStats, subscribeWaitStats } from '@/lib/posts/wait-stats-client';
 import type { FeedPost } from '@/lib/posts/feed';
 import WaitTips from '@/components/WaitTips';
@@ -17,14 +18,7 @@ type WaitingPost = Pick<
 export default function WaitExpectationLines({ post, uploading = false }: { post: WaitingPost; uploading?: boolean }) {
   const t = useTranslations('post');
   const stats = useSyncExternalStore(subscribeWaitStats, currentWaitStats, () => null);
-  const now = useSyncExternalStore(
-    (onStoreChange) => {
-      const id = setInterval(onStoreChange, 60_000);
-      return () => clearInterval(id);
-    },
-    () => Date.now(),
-    () => 0,
-  );
+  const now = useSyncExternalStore(subscribeNow, currentNow, () => 0);
   const mealKind = mealWaitKindFromPost(post);
   const waitStats = mealKind === 'photo' ? stats?.photo : stats?.typed;
   const waitedMs = now - Date.parse(post.created_at);
