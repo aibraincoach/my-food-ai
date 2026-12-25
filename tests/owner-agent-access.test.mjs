@@ -6,7 +6,7 @@ import ts from 'typescript';
 import {createRequire} from 'node:module';
 import en from '../messages/en.json' with {type:'json'};
 import ja from '../messages/ja.json' with {type:'json'};
-import {ownerConnectionAddress,projectOwnerAgentConnection,projectOwnerAgentConnections,ownerLastUsedText} from '../src/lib/agents/owner-connection.ts';
+import {OWNER_CONNECTIONS_OPEN,projectOwnerAgentConnection,projectOwnerAgentConnections,ownerLastUsedText} from '../src/lib/agents/owner-connection.ts';
 import {revokeOwnerToken} from '../src/lib/agents/tokens.ts';
 import {canSeeOwnerGuide,ownerGuideHtml} from '../src/lib/agents/guide.ts';
 import {legalDocuments} from '../src/lib/legal/content.ts';
@@ -16,11 +16,6 @@ const id='00000000-0000-4000-8000-000000000001',at='2026-12-09T08:00:00Z';
 const key='mfa_own_'+'A'.repeat(32);
 const WARNING="This connection reads every account's data: all people, meals, photos, reports, errors and the audit log. Make one only for an agent you run and trust.";
 const CAN_READ="It can read: every account's people, meals, photos, reports, errors and the audit log.";
-test('owner connection address carries the owner key in the distinct /mcp/owner/k path',()=>{
- assert.equal(ownerConnectionAddress(key,'https://example.test'),'https://example.test/mcp/owner/k/'+key);
- assert.equal(ownerConnectionAddress(key,'https://example.test/'),'https://example.test/mcp/owner/k/'+key);
- for(const bad of['mfa_read_'+'A'.repeat(32),'mfa_live_'+'A'.repeat(32),'mfa_own_short','',null])assert.throws(()=>ownerConnectionAddress(bad,'https://example.test'));
-});
 test('owner connection list projection keeps last four only and drops secrets',()=>{
  const projected=projectOwnerAgentConnection({id,name:'Research agent',token_last4:'4f2a',created_at:at,last_used_at:null,revoked_at:null,token_hash:'a'.repeat(64),token:key,address:'https://example.test/mcp/owner/k/'+key});
  assert.deepEqual(projected,{id,name:'Research agent',token_last4:'4f2a',created_at:at,last_used_at:null,revoked_at:null});
@@ -41,7 +36,7 @@ test('warning words match the amendment exactly in EN and JA messages',()=>{
  assert.notEqual(ja.adminConsole.ownerAgentsWarning,en.adminConsole.ownerAgentsWarning);
  assert.deepEqual(Object.keys(en.adminConsole).sort(),Object.keys(ja.adminConsole).sort());
 });
-function loadServerAction({owner=true,row={id},dbError=null,revokeResult=null}={}){
+function loadServerAction({owner=true,open=true,row={id},dbError=null,revokeResult=null}={}){
  const calls=[],exports={};
  const db={from(table){assert.equal(table,'agent_tokens');const filters=[];const chain={select(){return chain;},eq(column,value){filters.push([column,value]);return chain;},maybeSingle:async()=>({data:row,error:dbError})};return{...chain,get filters(){return filters;}};}};
  const mocks={
@@ -54,6 +49,7 @@ function loadServerAction({owner=true,row={id},dbError=null,revokeResult=null}={
    revokeOwnerToken:async(dbArg,args)=>{calls.push(['revokeOwnerToken',args.userId,args.tokenId]);if(revokeResult)return revokeResult;return row&&args.tokenId===row.id&&args.userId==='owner-id'?{ok:true}:{ok:false,reason:'not_found'};},
    AgentError:class extends Error{constructor(code,status=400){super(code);this.message_code=code;this.status=status;}},
   },
+  '@/lib/agents/owner-connection':{OWNER_CONNECTIONS_OPEN:open},
   '@/lib/limits/user-cap':{capUser:async(id,route)=>{calls.push(['cap',id,route]);return null;}},
   '@/lib/posts/items':{isUuid:v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)},
  };
@@ -74,6 +70,13 @@ test('owner connection actions require the owner and create only read-only owner
  assert.deepEqual(allowed.calls[2],['db']);
  assert.deepEqual(allowed.calls[3],['createToken','owner-id','Research agent',allowed.calls[3][3],'read_only','owner']);
  assert.deepEqual(allowed.calls[4],['revalidate','/admin/access']);
+});
+test('#1958 making an owner connection is refused until its new sheet ships, and revoking still works',async()=>{
+ assert.equal(OWNER_CONNECTIONS_OPEN,false);
+ const closed=loadServerAction({open:false});
+ assert.equal((await closed.exports.createOwnerAgentAction('Research agent')).message_code,'route_e9844fc0e758');
+ assert.deepEqual(closed.calls,[['guard']]);
+ assert.equal((await closed.exports.revokeOwnerAgentAction(id)).ok,true);
 });
 test('owner revoke action is scoped to the signed-in owner and owner-kind tokens',async()=>{
  const allowed=loadServerAction({owner:true,row:{id}});
@@ -154,11 +157,12 @@ test('Access page shows Agent connections only to the owner, without secrets or 
  ];
  const owner=await renderAccess({role:'owner',connections});
  const ownerText=decode(owner.html);
- for(const text of['Agent connections','Connections that let an AI agent read the whole app. Only the owner sees this section.',WARNING,'Research agent','ends 4f2a','Never used','Revoke','Backup reader','Revoked','Connect another agent'])assert.ok(ownerText.includes(text),text);
+ for(const text of['Agent connections','Connections that let an AI agent read the whole app. Only the owner sees this section.',WARNING,'Research agent','ends 4f2a','Never used','Revoke','Backup reader','Revoked'])assert.ok(ownerText.includes(text),text);
  assert.ok(owner.calls.some(call=>call[0]==='connections'&&call[1]==='owner-id'));
  assert.equal(owner.html.includes('token_hash'),false);
  assert.equal(owner.html.includes(key),false);
  assert.equal(owner.html.includes('/mcp/owner/k/'),false);
+ assert.equal(ownerText.includes('Connect another agent'),false);
  assert.ok(owner.html.includes('<button'));
  const admin=await renderAccess({role:'admin',connections});
  const adminText=decode(admin.html);
@@ -171,18 +175,18 @@ test('Access page shows Agent connections only to the owner, without secrets or 
 test('the warning repeats in the section, create dialog and made-once screen',()=>{
  const source=fs.readFileSync('src/app/admin/access/OwnerAgentConnections.tsx','utf8');
  assert.equal((source.match(/<OwnerConnectionWarning text=\{copy\.ownerAgentsWarning\}\/>/g)??[]).length,3);
- assert.ok(source.includes('ownerConnectionAddress(created.token)'));
  assert.equal(source.includes('console.log'),false);
 });
-test('empty owner list shows the drawn empty state and connect action',async()=>{
+test('empty owner list shows the empty state, and no connect button while connections are off',async()=>{
  const {html}=await renderAccess({role:'owner',connections:[]});
- for(const text of['No agent connections','Connect an agent to let it read the whole app.','Connect an agent'])assert.ok(html.includes(text),text);
+ assert.ok(html.includes('No agent connections'));
+ for(const text of['Connect an agent','<button'])assert.equal(html.includes(text),false,'nothing offers a connection that would be refused: '+text);
 });
 test('Japanese section speaks Japanese while the console frame stays English',async()=>{
  const {html}=await renderAccess({role:'owner',connections:[],locale:'ja'});
  const text=decode(html);
  assert.ok(text.includes('Admin access'));
- for(const key of['ownerAgentsHeading','ownerAgentsIntro','ownerAgentsWarning','ownerAgentsEmptyTitle','ownerAgentsEmptyBody','ownerAgentsConnect'])assert.ok(text.includes(ja.adminConsole[key]),key);
+ for(const key of['ownerAgentsHeading','ownerAgentsIntro','ownerAgentsWarning','ownerAgentsEmptyTitle'])assert.ok(text.includes(ja.adminConsole[key]),key);
  assert.equal(text.includes('Agent connections'),false);
  const section=sectionCopyForLocale('ja');
  for(const key of['ownerAgentsConnect','ownerAgentsConnectAnother','ownerAgentsCreatedTitle','ownerAgentsCopyNow','ownerAgentsCopyAddress','ownerAgentsCopied','ownerAgentsShownOnce','ownerAgentsStep1','ownerAgentsStep2','ownerAgentsDone','ownerAgentsLeaveBeforeCopy','ownerAgentsRevokeTitle','ownerAgentsRevokeExplanation','ownerAgentsRevokeConnection','ownerAgentsConnectionRevoked'])assert.equal(section[key],ja.adminConsole[key],key);
@@ -220,7 +224,7 @@ test('/agents/guide redirects non-owners and shows the owner section with the ad
  assert.equal(response.headers.get('cache-control'),'private, no-store');
  assert.equal(response.headers.get('x-robots-tag'),'noindex, nofollow');
  const html=await response.text();
- for(const text of['Owner agent connection','https://example.test/mcp/owner/k/&lt;key&gt;','Admin access','Paste the address as the server address. No other key is needed.',WARNING,'60 calls a minute'])assert.ok(html.includes(text),text);
+ for(const text of['Owner agent connection','https://example.test/mcp/owner</code>','Authorization: Bearer &lt;key&gt;','30 days','Admin access','They are two separate fields.',WARNING,'60 calls a minute'])assert.ok(html.includes(text),text);
  assert.doesNotMatch(html,/mfa_own_[A-Za-z0-9]{8,}/);
 });
 test('canSeeOwnerGuide reads the profile role through the db client and reports each result',async()=>{
@@ -231,7 +235,7 @@ test('canSeeOwnerGuide reads the profile role through the db client and reports 
  assert.deepEqual(await canSeeOwnerGuide(db({data:null,error:null}),'missing-id'),{ok:false,reason:'not_owner'});
  assert.deepEqual(await canSeeOwnerGuide(db({data:null,error:{message:'down'}}),'owner-id'),{ok:false,reason:'unavailable'});
  const html=ownerGuideHtml('https://example.test');
- for(const text of['Owner agent connection','https://example.test/mcp/owner/k/&lt;key&gt;',WARNING,'60 calls a minute'])assert.ok(html.includes(text),text);
+ for(const text of['Owner agent connection','https://example.test/mcp/owner</code>','Authorization: Bearer &lt;key&gt;','30 days',WARNING,'60 calls a minute'])assert.ok(html.includes(text),text);
  assert.doesNotMatch(html,/mfa_own_[A-Za-z0-9]{8,}/);
 });
 test('privacy page states the owner and granted people can read account and meal data and every read is recorded in EN and JA',()=>{

@@ -11,7 +11,7 @@ function escapeKeyModule(){
   if(name==='react')return{useState:()=>assert.fail('No render'),useEffect:()=>{},useRef:()=>({current:null})};
   if(name==='react/jsx-runtime')return require(name);
   if(name==='next/navigation')return{useRouter:()=>({refresh(){}})};
-  if(name==='@/lib/agents/owner-connection')return{ownerConnectionAddress:()=>'',ownerConnectionDate:()=>'',ownerLastUsedText:()=>null};
+  if(name==='@/lib/agents/owner-connection')return{OWNER_CONNECTIONS_OPEN:true,ownerConnectionDate:()=>'',ownerLastUsedText:()=>null};
   if(name==='./owner-agents-actions')return{createOwnerAgentAction:async()=>assert.fail('No create'),revokeOwnerAgentAction:async()=>assert.fail('No revoke')};
   throw Error('Unexpected dependency '+name);
  }});
