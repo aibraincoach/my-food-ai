@@ -64,9 +64,6 @@ begin
       snap_lat := prev.lat;
       snap_lng := prev.lng;
       snap_acc := prev.accuracy_m;
-    elsif p_from_lat is not null and p_from_lng is not null then
-      snap_lat := p_from_lat;
-      snap_lng := p_from_lng;
     end if;
   end if;
 

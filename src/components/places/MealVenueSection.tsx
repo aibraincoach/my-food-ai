@@ -89,13 +89,18 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
           });
           if (!response.ok) throw Error('unlink failed');
           setChooseOpen(false);
-          const ok = await reReadVenue();
-          if (!ok) {
+          const clearNoPlace = () => {
             setView({
               place_id: null, name: null, category: null, address: null, distance_m: null,
               lat: null, lng: null, has_location: false,
             });
             setPoint(null);
+          };
+          try {
+            const ok = await reReadVenue();
+            if (!ok) clearNoPlace();
+          } catch {
+            clearNoPlace();
           }
           router.refresh();
         }}

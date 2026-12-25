@@ -121,9 +121,19 @@ test('venues link, owner-only move/unlink, grey pin, map pins and closed venues'
    if exists(select 1 from public.posts where id in (p1,p2) and show_on_map) then raise exception 'grey-pin unlink left show_on_map on'; end if;
 
    insert into public.posts(id,user_id,caption,eaten_at,status,visibility,show_on_map) values(p6,u1,'no location','2026-12-23T12:00:00Z','ready','everyone',false);
-   perform public.move_meal_to_venue(p6,'gers-spillstone');
+   perform public.move_meal_to_venue(p6,'gers-spillstone',lat+0.0003,lng+0.0003);
+   select * into row from public.post_locations where post_id=p6;
+   if row.owner_lat is not null or row.owner_lng is not null then raise exception 'picker position stored as owner snapshot: % %',row.owner_lat,row.owner_lng; end if;
    perform public.unlink_meal_venue(p6);
    if exists(select 1 from public.post_locations where post_id=p6) then raise exception 'no-position unlink left a row'; end if;
+
+   -- A saved meal position stays the owner snapshot when the picker sends a different point for distance only.
+   perform public.move_meal_to_venue(p4,'gers-bannock',lat,lng);
+   select * into row from public.post_locations where post_id=p4;
+   if row.owner_lat is distinct from lat+0.05 or row.owner_lng is distinct from lng+0.05 then raise exception 'owner snapshot wrong when from differs: % %',row.owner_lat,row.owner_lng; end if;
+   perform public.unlink_meal_venue(p4);
+   select * into row from public.post_locations where post_id=p4;
+   if row.lat<>(lat+0.05) or row.lng<>(lng+0.05) or row.place_id is not null then raise exception 'unlink restored picker point instead of meal: % %',row.lat,row.lng; end if;
    if not exists(select 1 from public.posts p where p.id=p6 and p.user_id=u1 and p.deleted_at is null and p.status='ready'
      and not exists(select 1 from public.post_locations l where l.post_id=p.id)) then raise exception 'p6 should count as no location'; end if;
 
