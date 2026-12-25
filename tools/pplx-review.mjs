@@ -17,6 +17,9 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { assertMemory } from "./mem-guard.mjs";
 import { geminiReceiptMatchesHead, PPLX_REVIEW_MODEL, sameGeminiModel } from "./pplx-model.mjs";
 import { preparePublicReviewText } from "./pplx-review-sanitize.mjs";
+
+const REVIEW_OUTPUT_RULES =
+  'Look for every kind of fault and explain each one fully, with file and line. If a fault involves a real meal id, caption, email address or meal data, report it all the same, but write "[removed]" in place of the value itself.';
 import { mkdirSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -280,7 +283,7 @@ function writeCapture(outPath, header, body) {
 }
 
 function makeTabState({ context, prUrl, headAt, outPath }) {
-  const prompt = `code review ${prUrl}`;
+  const prompt = `code review ${prUrl}\n\n${REVIEW_OUTPUT_RULES}`;
   const tab = {
     context,
     tabOpenedAt: Date.now(),
