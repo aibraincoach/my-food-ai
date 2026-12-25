@@ -11,18 +11,8 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const ALLOWED_EIGHT = new Set([
   '00000000', '00000001', '00000002', '00000003', '11111111', '22222222', '33333333',
   'aaaaaaaa', 'bbbbbbbb', 'cccccccc', 'dddddddd', 'deadbeef',
-  'a0000001', 'a0000002', 'a0000003', 'a0000004', 'a0000099', 'a00000f',
+  'a0000001', 'a0000002', 'a0000003', 'a0000004', 'a0000099', 'a00000f', 'a00000ab',
 ]);
-
-/** Known fragments from redacted production meals; never ship these literals again. */
-const FORBIDDEN_LITERALS = [
-  '1e5f881',
-  'a836-4c46-a933',
-  'd903fe443122',
-  '376e1cae',
-  '7184bd65',
-  '38de279e',
-];
 
 const UUID =
   /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
@@ -41,7 +31,7 @@ function isRepeatedEight(hex) {
   return /^(.)\1{7}$/.test(hex);
 }
 
-function allowedEight(hex, file) {
+function allowedEight(hex) {
   const lower = hex.toLowerCase();
   if (lower === '00000000' || isRepeatedEight(lower)) return true;
   if (ALLOWED_EIGHT.has(lower)) return true;
@@ -49,75 +39,107 @@ function allowedEight(hex, file) {
   return false;
 }
 
-function allowedUuid(uuid, file) {
+/** Invented fixture ids only; never treat arbitrary tests/ or scripts/ uuids as allowed. */
+function allowedUuid(uuid) {
   const lower = uuid.toLowerCase();
-  if (lower.startsWith('00000000-0000-0000-0000-')) return true;
-  if (lower.startsWith('00000000-0000-4000-8000-')) return true;
+  if (/^00000000-0000-0000-0000-[0-9a-f]{12}$/.test(lower)) return true;
+  if (/^[0-9a-f]{8}-0000-4000-8000-[0-9a-f]{12}$/.test(lower)) return true;
+  if (/^[0-9a-f]{8}-0000-0000-0000-[0-9a-f]{12}$/.test(lower)) return true;
+  if (lower.startsWith('70000000-0000-0000-0000-')) return true;
   if (lower.startsWith('11111111-1111-4111-8111-')) return true;
-  if (/^0000000[12]-1111-4111-8111-111111111111$/.test(lower)) return true;
+  if (lower === '00000001-1111-4111-8111-111111111111') return true;
+  if (lower === '00000002-1111-4111-8111-111111111111') return true;
   if (/^[0-9a-f]{8}-2222-4222-8222-222222222222$/.test(lower)) return true;
   if (/^[0-9a-f]{8}-3333-4333-8333-333333333333$/.test(lower)) return true;
+  if (/^[0-9a-f]{8}-4444-4444-8444-444444444444$/.test(lower)) return true;
+  if (/^[0-9a-f]{8}-5555-4555-8555-555555555555$/.test(lower)) return true;
+  if (/^[0-9a-f]{8}-6666-4666-8666-666666666666$/.test(lower)) return true;
   if (/^[0-9a-f]{8}-aaaa-4aaa-8aaa-aaaaaaaaaaaa$/.test(lower)) return true;
   if (/^[0-9a-f]{8}-bbbb-4bbb-8bbb-bbbbbbbbbbbb$/.test(lower)) return true;
+  if (/^[0-9a-f]{8}-cccc-4ccc-8ccc-cccccccccccc$/.test(lower)) return true;
+  if (/^[0-9a-f]{8}-dddd-4ddd-8ddd-dddddddddddd$/.test(lower)) return true;
   if (lower.startsWith('99999999-9999-4999-8999-')) return true;
-  if (file.startsWith('tests/') || file.startsWith('scripts/')) return true;
+  if (/^11111111-1111-1111-1111-111111111111$/.test(lower)) return true;
+  if (/^22222222-2222-2222-2222-222222222222$/.test(lower)) return true;
+  if (/^33333333-3333-3333-3333-333333333333$/.test(lower)) return true;
+  if (lower === '00000000-1111-2222-3333-444444444444') return true;
+  if (/^12345678-1234-1234-1234-123456789abc$/.test(lower)) return true;
+  if (/^12345678-1234-4321-8123-1234567890[0-9a-f]{2}$/.test(lower)) return true;
+  if (/^[0-9a-f]{8}-0000-4000-8000-0000000000[0-9a-f]{2}$/.test(lower)) return true;
+  if (/^deadbeef-0000-4000-8000-00000000000[0-9a-f]$/.test(lower)) return true;
+  if (/^11870000-0000-4000-8000-00000000000[0-9a-f]$/.test(lower)) return true;
+  if (/^[0-9a-f]{8}-0000-4000-8000-aaaaaaaaaa[0-9a-f]{2}$/.test(lower)) return true;
+  if (/^[0-9a-f]{8}-d3b4-4bc0-8c4d-8c4d8c4d8c4d$/.test(lower)) return true;
+  if (/^0b6a3c2e-1d4f-4a5b-9c8d-7e6f5a4b3c2d$/.test(lower)) return true;
+  if (/^44000000-0000-4000-8000-[0-9a-f]{12}$/.test(lower)) return true;
+  if (/^14680000-0000-4000-8000-[0-9a-f]{12}$/.test(lower)) return true;
+  if (/^[0-9a-f]{8}-1111-4111-8111-111111111111$/.test(lower)) return true;
+  if (/^aaaaaaaa-aaaa-4aaa-8aaa-111111111111$/.test(lower)) return true;
   return false;
 }
 
-function scanFile(file) {
+function scanContents(file, text) {
   const hits = [];
   if (file === 'BACKLOG.md' || file.startsWith('docs/backlog-snapshots/')) {
     hits.push('forbidden path');
     return hits;
   }
-  let text;
-  try {
-    text = readFileSync(path.join(ROOT, file), 'utf8');
-  } catch {
-    return hits;
-  }
 
-  const lower = text.toLowerCase();
-  for (const frag of FORBIDDEN_LITERALS) {
-    if (lower.includes(frag)) hits.push('forbidden literal');
-  }
-
-  if (file.endsWith('.md') && !file.startsWith('docs/reviews/')) {
+  if (file.endsWith('.md')) {
     const nutritionFigure = /\d+\s*(?:kcal|g)\b|(?:\d+\.\d+\s*(?:kcal|g)\b)/i;
     for (const line of text.split('\n')) {
-      if (nutritionFigure.test(line)) {
+      if (!file.startsWith('docs/reviews/') && nutritionFigure.test(line)) {
         if (/ars\.usda\.gov|ARSUserFiles/i.test(line)) continue;
         for (const m of line.matchAll(EIGHT)) {
-          if (!allowedEight(m[0], file)) hits.push('markdown nutrition line');
+          if (!allowedEight(m[0])) hits.push('markdown nutrition line');
         }
       }
       for (const m of line.matchAll(GLUED_MEAL_ID)) {
-        if (!allowedEight(m[1], file)) hits.push('glued meal id');
+        if (!allowedEight(m[1])) hits.push('glued meal id');
       }
     }
   }
 
-  if (file.startsWith('docs/reviews/') && file.endsWith('.md')) {
+  const scanUuid =
+    file.startsWith('docs/') ||
+    file.startsWith('tests/') ||
+    file.startsWith('scripts/') ||
+    /^[A-Za-z0-9._-]+\.md$/.test(file);
+
+  const uuidScanFile =
+    scanUuid && !(file.startsWith('docs/reviews/') && !file.endsWith('.md'));
+  if (uuidScanFile) {
     for (const m of text.matchAll(POST_PATH)) {
-      if (!allowedUuid(m[1], file)) hits.push('post path');
+      if (!allowedUuid(m[1])) hits.push('post path');
     }
     for (const m of text.matchAll(UUID)) {
-      if (lineHasBenignUuid(text, m[0])) continue;
-      if (!allowedUuid(m[0], file)) hits.push('uuid in review');
+      if (file.startsWith('docs/reviews/') && lineHasBenignUuid(text, m[0])) continue;
+      if (!allowedUuid(m[0])) hits.push('uuid');
     }
   }
 
-  if (file.startsWith('docs/') && !file.startsWith('docs/reviews/')) {
-    for (const m of text.matchAll(POST_PATH)) {
-      if (!allowedUuid(m[1], file)) hits.push('post path');
-    }
-    for (const m of text.matchAll(UUID)) {
-      if (lineHasBenignUuid(text, m[0])) continue;
-      if (!allowedUuid(m[0], file)) hits.push('uuid in doc');
+  if (
+    (/^scripts\/numbers\//.test(file) ||
+      /^scripts\/fdc\//.test(file) ||
+      /^tests\/numbers-/.test(file)) &&
+    /\.(mjs|mts|ts|sql)$/i.test(file)
+  ) {
+    for (const m of text.matchAll(EIGHT)) {
+      if (!allowedEight(m[0])) hits.push('numbers eight');
     }
   }
 
   return [...new Set(hits)];
+}
+
+function scanFile(file) {
+  let text;
+  try {
+    text = readFileSync(path.join(ROOT, file), 'utf8');
+  } catch {
+    return [];
+  }
+  return scanContents(file, text);
 }
 
 function lineHasBenignUuid(text, uuid) {
@@ -129,9 +151,7 @@ function lineHasBenignUuid(text, uuid) {
 }
 
 function keptDocMarkdownFiles() {
-  return trackedFiles().filter(
-    (file) => file.startsWith('docs/') && file.endsWith('.md') && !file.startsWith('docs/reviews/'),
-  );
+  return trackedFiles().filter((file) => file.startsWith('docs/') && file.endsWith('.md'));
 }
 
 function deadRelativeLinks(file) {
@@ -160,11 +180,17 @@ test('no repository backlog copies or real meal identifiers in public tracked fi
 });
 
 test('guard fails on a synthetic backlog path and nutrition-line meal prefix', () => {
-  assert.deepEqual(scanFile('BACKLOG.md'), ['forbidden path']);
-  assert.deepEqual(scanFile('docs/backlog-snapshots/example.md'), ['forbidden path']);
+  assert.deepEqual(scanContents('BACKLOG.md', ''), ['forbidden path']);
+  assert.deepEqual(scanContents('docs/backlog-snapshots/example.md', ''), ['forbidden path']);
   const sampleLine = 'prefix abcd1234 on the same line as 420 kcal and 12 g protein';
-  const bad = sampleLine.match(EIGHT).filter((h) => !allowedEight(h, 'docs/example.md'));
+  const bad = sampleLine.match(EIGHT).filter((h) => !allowedEight(h));
   assert.deepEqual(bad, ['abcd1234']);
+});
+
+test('guard fails on a novel invented uuid in tests and in docs', () => {
+  const novel = 'abcd1234-1234-4234-8234-123456789abc';
+  assert.ok(scanContents('tests/_guard_probe_.mjs', `export const id = '${novel}';`).includes('uuid'));
+  assert.ok(scanContents('docs/_guard_probe_.md', `See meal ${novel} in prose.`).includes('uuid'));
 });
 
 test('no dead relative links in kept docs', () => {

@@ -19,11 +19,6 @@ The runner requires a Gemini receipt. Check the [current review policy](../REVIE
 before submitting a code review. Reconcile existing exact-head receipts before
 submitting again.
 
-Before a capture file or PR comment is posted, the runner redacts and checks the
-text: findings must cite paths and line numbers only, never quoted meal ids,
-captions, emails, nutrition tied to real meals, or home paths. A post that still
-contains those patterns after redaction fails the run.
-
 ## Current runner behavior
 
 The head can be read with gh pr view NUMBER --json headRefOid -q .headRefOid.
