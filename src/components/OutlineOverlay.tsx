@@ -32,6 +32,7 @@ import ItemEditSheet from "@/components/ItemEditSheet";
 import NutritionSummary from "@/components/NutritionSummary";
 import NutritionTable from "@/components/NutritionTable";
 import PostActions from "@/components/PostActions";
+import EstimateFeedbackRow from "@/components/EstimateFeedbackRow";
 import ShareCardPicture from "@/components/ShareCardPicture";
 import PhotoRemoval from '@/components/PhotoRemoval';
 import ReportWrongNumber from '@/components/ReportWrongNumber';
@@ -39,6 +40,8 @@ import {MealFailed,RefusedPhoto} from '@/components/OwnerMealNotices';
 import PostCaption from "@/components/PostCaption";
 import {usePostAuthor,type PostAuthorRow} from "@/components/PostHandle";
 import PhotoRail from '@/components/PhotoRail';
+import WaitExpectationLines from '@/components/WaitExpectationLines';
+import type { FeedPost } from '@/lib/posts/feed';
 import type {ReactNode} from "react";
 
 export function DetailDate({ value, weekday = false }: { value: string; weekday?: boolean }) {
@@ -76,12 +79,13 @@ function Mask({ url, photo, color, frame, fallback }: {
     : <div className="pointer-events-none absolute rounded-field" style={{ ...fallback, border: `${tokens.detail.outlineWidth}px solid ${color}` }} />;
 }
 
-export default function OutlineOverlay({ author, desktopModal=false, desktopHeader, desktopThread, engagement, slides=[], commentedPhotoIds=[], initialized, readOnly:givenReadOnly = false, postId, caption, eatenAt, status, photo, items:coreItems, modelCommentId=null, fingerprint=null, saved=false, cardData:coreCardData, initialDrink:givenInitialDrink, owner=false, failReason=null, refusedPhotos=[], children }: {
+export default function OutlineOverlay({ author, desktopModal=false, desktopHeader, desktopThread, engagement, slides=[], commentedPhotoIds=[], initialized, readOnly:givenReadOnly = false, postId, caption, eatenAt, status, photo, items:coreItems, modelCommentId=null, fingerprint=null, saved=false, cardData:coreCardData, initialDrink:givenInitialDrink, owner=false, failReason=null, createdAt, needsInput=null, question=null, refusedPhotos=[], children }: {
   failReason?:string|null; refusedPhotos?:string[];
   commentedPhotoIds?:string[];
   owner?:boolean;
   desktopModal?:boolean; desktopHeader?:ReactNode; desktopThread?:ReactNode; engagement?:ReactNode; slides?:import('@/lib/posts/items').DetailSlide[];
   cardData?: CardData; initialDrink?: DrinkCardData|null;
+  createdAt?: string | null; needsInput?: unknown; question?: string | null;
   author: PostAuthorRow; initialized: boolean; readOnly?: boolean; postId: string; caption: string; eatenAt: string; status: string; photo: DetailPhoto | null; items: DetailItem[]; modelCommentId?:string|null; fingerprint?:string|null; saved?:boolean; children?:ReactNode;
 }) {
   const secondary=useDetailSecondary();
@@ -141,6 +145,19 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
   const [drawBox, setDrawBox] = useState<ItemBox | null>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
   const [waiting, setWaiting] = useState(false);
+  const waitPost =
+    createdAt &&
+    (waiting || status === 'queued' || status === 'processing' || status === 'needs_input')
+      ? {
+          status,
+          fail_reason: failReason,
+          created_at: createdAt,
+          photoUrl: photo?.url ?? null,
+          slides: slides.map((entry) => ({ kind: entry.kind })),
+          needs_input: needsInput,
+          question,
+        }
+      : null;
   const [renderedStatus,setRenderedStatus]=useState(status);
   if(renderedStatus!==status){setRenderedStatus(status);if(status==='ready'||status==='failed')setWaiting(false);}
   useEffect(() => {
@@ -234,7 +251,7 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
         </div> : null)}
         {drawBox ? <div className="pointer-events-none absolute rounded-field border-2 border-text" style={boxStyle(drawBox)} /> : null}
         <span className="pointer-events-none absolute bottom-3 right-3 rounded-field bg-overlay px-[10px] py-[5px] text-meta text-white">{t('outlinesHint')}</span>
-      </> : showNutrition ? <ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime} gutter={visibleSlides.length>1?ARROW_GUTTER:0} /> : status === "failed" ? <div role="status" aria-label={t('loadingMeal')} className="flex h-full flex-col justify-center gap-3 px-inset"><Shimmer width="70%"/><Shimmer width="45%"/><Shimmer width="60%"/></div> : <div role="status" className="flex h-full items-center justify-center px-screen-x text-body text-muted">{status === "needs_input" ? t('quickQuestion') : t('processingLow')}</div>}
+      </> : showNutrition ? <ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime} gutter={visibleSlides.length>1?ARROW_GUTTER:0} /> : status === "failed" ? <div role="status" aria-label={t('loadingMeal')} className="flex h-full flex-col justify-center gap-3 px-inset"><Shimmer width="70%"/><Shimmer width="45%"/><Shimmer width="60%"/></div> : <div role="status" className="flex h-full items-center justify-center px-screen-x text-body text-muted">{status === "needs_input" ? t('quickQuestion') : waitPost ? t('workingOutNutrition') : null}</div>}
       {!readOnly&&status==='ready'&&firstSlide?.kind==='photo'&&firstSlide.id&&<div className="absolute bottom-3 left-3 z-20" onClick={event=>event.stopPropagation()}><PhotoRemoval postId={firstSlide.postId??postId} mediaId={firstSlide.id} notEaten={Boolean(firstSlide.not_eaten)} foodCount={remainingSlides.filter(entry=>entry.kind==='photo'&&!entry.not_eaten&&(entry.postId??postId)===(firstSlide.postId??postId)).length} className="min-h-tap rounded-field bg-surface px-3 text-detail text-text" onRemoved={()=>{setWaiting(true);setOutlines(false);}}/></div>}
     </div>
     {visibleSlides.slice(1).map((entry,i)=><div key={entry.id??entry.url??i} className="relative w-full shrink-0 snap-center overflow-hidden bg-card" style={{height}}>{entry.kind==='photo'?<DetailImage photo={{id:entry.id,url:entry.url,previewUrl:entry.previewUrl,width:entry.width??1,height:entry.height??1,not_eaten:entry.not_eaten}} alt={entry.not_eaten?t('leftovers'):t('mealPhotoNumber',{number:formatNumber(locale,i+2,{useGrouping:false})})} sizes={`${width}px`}/>:<ResultsCard t={tc} tn={tn} locale={locale} data={displayCard} size={width} time={cardTime}/>}{!readOnly&&status==='ready'&&entry.kind==='photo'&&entry.id&&<div className="absolute bottom-3 left-3 z-20" onClick={event=>event.stopPropagation()}><PhotoRemoval postId={entry.postId??postId} mediaId={entry.id} notEaten={Boolean(entry.not_eaten)} foodCount={remainingSlides.filter(e=>e.kind==='photo'&&!e.not_eaten&&(e.postId??postId)===(entry.postId??postId)).length} className="min-h-tap rounded-field bg-surface px-3 text-detail text-text" onRemoved={()=>{setWaiting(true);setOutlines(false);}}/></div>}</div>)}
@@ -250,6 +267,7 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
     {desktopModal&&shareCard&&<div className="px-inset pt-3"><div className="w-[260px] max-w-full">{shareCard}</div></div>}
     {engagement}
     <Container {...(desktopModal?{className:"desktop-post-scroll"}:{})}>
+    {status==='ready'&&!readOnly?<EstimateFeedbackRow postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} className="px-inset pt-2"/>:null}
     <Container {...(desktopModal?{className:"desktop-post-actions"}:{})}><PostActions detail status={status} postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} drink={readOnly} saved={saved}/></Container>
     {owner&&activeRailMediaId&&refusedPhotos.includes(activeRailMediaId)&&<div className="px-inset pt-2"><RefusedPhoto postId={slides.find(entry=>entry.id===activeRailMediaId)?.postId??postId} ready={status==='ready'}/></div>}
     <div className="px-inset"><PostCaption postId={postId} handle={handle} caption={caption}/></div>
@@ -275,7 +293,7 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
     </div>
     </>}
     {canReport&&initialized&&<div className="px-inset py-2"><ReportWrongNumber postId={postId}/></div>}
-    {working&&!showNutrition ? <p role="status" className="px-screen-x text-meta text-muted">{t('updatingNutrition')}</p> : null}
+    {waitPost&&owner ? <div className="px-screen-x py-2"><WaitExpectationLines again={showNutrition?'why':undefined} postId={postId} post={waitPost as Pick<FeedPost, 'status' | 'fail_reason' | 'created_at' | 'photoUrl' | 'slides' | 'needs_input' | 'question'>} /></div> : working&&!showNutrition ? <p role="status" className="px-screen-x text-meta text-muted">{t('updatingNutrition')}</p> : null}
     </Container>
     {desktopModal&&desktopThread}
     </Container>

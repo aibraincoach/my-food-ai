@@ -82,6 +82,8 @@ export interface FeedPost extends Partial<MealEngagement> {
   caption: string;
   eaten_at: string;
   status: PostStatus;
+  needs_input?: unknown | null;
+  question?: string | null;
   photoUrl: string | null;
   slides: {id?:string;url:string;kind?:"photo"|"card";not_eaten?:boolean;width?:number;height?:number}[];
   count_text?: string | null;

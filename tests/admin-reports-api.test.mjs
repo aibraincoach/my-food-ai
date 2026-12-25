@@ -33,7 +33,13 @@ test('the admin nav shows the reports badge only when the unopened count is abov
  assert.match(page,/copy\.reportsEmpty/);
  assert.match(page,/copy\.reportsLoading/);
  assert.match(page,/copy\.reportsLoadFailed/);
- assert.doesNotMatch(page,/photoCol|adminReportThumbnail/);
+  assert.match(page,/copy\.reportsTotalsFailed/);
+  assert.match(page,/readAdminFeedbackTotals/);
+  assert.match(page,/copy\.reportReasonsCol/);
+  assert.match(page,/copy\.reportTookCol/);
+  assert.match(page,/report\.kind==='down'\?reasonList/);
+  assert.match(page,/analysis_duration_ms/);
+  assert.doesNotMatch(page,/photoCol|adminReportThumbnail/);
  assert.match(page,/Reports could not be read/);
  assert.match(page,/report\.meal_deleted\?copy\.mealRemoved:copy\.openMeal/);
  assert.match(page,/href=\{`\/admin\/reports\/\$\{report\.id\}/);

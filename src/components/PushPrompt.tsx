@@ -6,11 +6,12 @@ import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
 
 import { pushOwnerKey as ownerKey, pushSessionStarted, pushIsSigningOut, withPushLock, postPushSubscription, reconcilePushOwner } from "@/lib/push/lifecycle";
+import { MEAL_PUSH_REGISTRATION_CHANGED, pushClientCapable, pushClientInstalled } from "@/lib/push/environment";
 const promptedKey = (id: string) => `meal-push-prompted:${id}`;
 function read(key: string) { try { return localStorage.getItem(key); } catch { return null; } }
 function write(key: string, value: string) { try { localStorage.setItem(key, value); } catch { /* Private storage may be unavailable. */ } }
-function installed() {
-  return window.matchMedia("(display-mode: standalone)").matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+function notifyRegistrationChanged() {
+  window.dispatchEvent(new CustomEvent(MEAL_PUSH_REGISTRATION_CHANGED));
 }
 function applicationKey(value: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - value.length % 4) % 4);
@@ -36,7 +37,7 @@ export default function PushPrompt() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   useEffect(() => {
-    if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || !("Notification" in window) || !("PushManager" in window) || !("serviceWorker" in navigator)) return;
+    if (!pushClientCapable()) return;
     pushSessionStarted();
     const client = createClient();
     let cancelled = false;
@@ -49,19 +50,25 @@ export default function PushPrompt() {
       // Avoid calling async Supabase APIs inside its auth callback.
       void withPushLock(() => reconcile(session?.user.id ?? null)).catch(() => {});
     });
-    const posted = async () => {
-      if (!installed() || Notification.permission === "denied") return;
+    const posted = async (force = false) => {
+      if (!pushClientInstalled() || Notification.permission === "denied") return;
       const { data: { session } } = await client.auth.getSession();
       const user = session?.user;
       if (!user || cancelled || pushIsSigningOut()) return;
       await reconcile(user.id);
       if (cancelled || pushIsSigningOut()) return;
-      if (Notification.permission === "granted") { await registerDevice(user.id); return; }
-      if (!read(promptedKey(user.id))) setAccount(user.id);
+      if (Notification.permission === "granted") {
+        await registerDevice(user.id);
+        notifyRegistrationChanged();
+        return;
+      }
+      if (force || !read(promptedKey(user.id))) setAccount(user.id);
     };
-    const onPost = () => { void withPushLock(posted).catch(() => {}); };
+    const onPost = () => { void withPushLock(() => posted(false)).catch(() => {}); };
+    const onOpen = () => { void withPushLock(() => posted(true)).catch(() => {}); };
     window.addEventListener("post-created", onPost);
-    return () => { cancelled = true; auth.subscription.unsubscribe(); window.removeEventListener("post-created", onPost); };
+    window.addEventListener("meal-push-prompt-open", onOpen);
+    return () => { cancelled = true; auth.subscription.unsubscribe(); window.removeEventListener("post-created", onPost); window.removeEventListener("meal-push-prompt-open", onOpen); };
   }, []);
   const dismiss = () => { if (account) write(promptedKey(account), "1"); setAccount(null); };
   const enable = async () => {
@@ -69,9 +76,15 @@ export default function PushPrompt() {
     setBusy(true); setError(false);
     try {
       // Called directly from a button gesture, required by mobile browsers.
-      if (await Notification.requestPermission() !== "granted") { write(promptedKey(account), "1"); setAccount(null); return; }
+      if (await Notification.requestPermission() !== "granted") {
+        write(promptedKey(account), "1");
+        setAccount(null);
+        notifyRegistrationChanged();
+        return;
+      }
       await withPushLock(() => registerDevice(account));
       setAccount(null);
+      notifyRegistrationChanged();
     } catch { setError(true); }
     finally { setBusy(false); }
   };

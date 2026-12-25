@@ -5,7 +5,6 @@ import {useTranslations} from 'next-intl';
 import Link from '@/components/DeferredPrefetchLink';
 import {useEffect,useRef,useState} from 'react';
 import {actionRowDots,type ActionRowBounds} from '@/lib/ui/post-action-dots';
-import ThumbsFeedback from '@/components/ThumbsFeedback';
 import {beginBookmark,finishBookmark} from '@/lib/posts/save-optimistic';
 import type {FeedPost} from '@/lib/posts/feed';
 import { Icon } from '@/components/ui/Icon';
@@ -51,7 +50,6 @@ export default function PostActions({postId,modelCommentId,fingerprint,drink:giv
   };
   const dots=actionRowDots(bounds,slides);
   return <><div ref={ref} className={`relative flex items-center gap-[18px] px-inset pt-[10px] ${detail?"pb-[6px]":"pb-1"}`}>
-    {!drink && <div className="w-[66px] shrink-0" data-feedback-slot data-post-action-left>{ready?<ThumbsFeedback postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} compact />:<span aria-hidden="true" className="block h-6"/>}</div>}
     <Link prefetch={ready?undefined:false} data-post-action-left href={`/posts/${postId}?reply=1`} aria-label={t('commentOrCorrect')} className="-m-[10px] flex size-11 items-center justify-center"><Icon name="comment" /></Link>
     <button type="button" data-post-action-left aria-label={tp('eatAgain')} className="-m-[10px] flex size-11 items-center justify-center" onClick={()=>window.dispatchEvent(new CustomEvent('log-again',{detail:{postId,post}}))}><Icon name="log-again" /></button>
     {!detail&&<Link data-post-action-left prefetch={ready?undefined:false} href={`/posts/${postId}`} className="-my-[10px] flex h-11 items-center text-detail text-muted">{t('details')}</Link>}

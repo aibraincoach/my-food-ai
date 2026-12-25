@@ -71,10 +71,10 @@ function cardComponents(locale){
   if(['@/components/LiveNutritionCard','@/components/Avatar','@/components/PostMenu','@/components/PostCaption','@/components/PostActions'].includes(id))return{default:()=>null};
   if(id==='@/lib/pipeline/pending-items')return pending;
   if(id==='@/lib/nutrition/app-name')return names;
-  if(id==='@/components/QueueTicker')return {currentTraffic:()=> 'low'};
+  if(id==='@/components/QueueTicker')return {default:()=>null};
   if(id==='@/lib/theme/tokens')return {tokens:{spacing:{tap:44,'table-row':40}}};
   if(id==='@/components/ui/Shimmer')return {Shimmer:()=>null};
-  if(id==='@/components/PostWaitingStatus')return {default:()=>null};
+  if(id==='@/components/WaitExpectationLines')return {default:()=>null};
   return {};
  }});
  return exports;

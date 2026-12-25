@@ -5,6 +5,8 @@ import test from 'node:test';import assert from 'node:assert/strict';import {exe
 const connection=()=>{const value=process.env.TEST_SQL_DATABASE_URL;assert.ok(value,'Disposable TEST_SQL_DATABASE_URL required');assert.equal(process.env.MFA_TEST_DISPOSABLE,'1','Disposable test stack marker required');assert.ok(['localhost','127.0.0.1','[::1]'].includes(new URL(value).hostname),'Only the owned loopback disposable database');return value;};
 const run=body=>execFileSync('/usr/pgsql-17/bin/psql',['-XqAt','--dbname',connection(),'-v','ON_ERROR_STOP=1'],{input:"begin;set local statement_timeout='20s';\n"+body+'\nrollback;',encoding:'utf8',timeout:30000});
 // They act on or return only the caller's own meals.
+// #1597: service-role wait/totals helpers (not meal visibility); documented beside the others-meals audit.
+const WAIT_ADMIN_SERVICE=['meal_wait_stats','admin_feedback_totals'];
 const OWN=['ack_meal_group_auto_join','answer_meal_group_question','apply_my_meal_visibility','cancel_copy_operation','copy_owned_post','copy_owned_saved_meal','day_meal_group_suggestion','delete_post','dismiss_meal_group_suggestion','group_meals','join_meal_group','list_deleted_posts','map_my_places','meal_group_share_details','meal_venue','move_area_meals_to_venue','owner_meal_link_status','owner_remove_post_data','profile_meal_group_count_reduction','publish_copy_operation','read_meal_group_notifications','read_meal_statistics','record_meal_report','remove_meal_from_group','restore_post','save_revision_feedback','set_meal_visibility','set_post_show_on_map','shift_meal_eaten_at','split_meal_group','suggest_meal_group','unlink_meal_venue','unmark_not_eaten',
  // Likes and replies other people left on the caller's meals; taking back one's own reply.
  'read_meal_activity','delete_meal_reply'];
@@ -36,6 +38,12 @@ const OTHERS={
  set_meal_like:[JOINED,refused(`select public.set_meal_like('${id}',true)`)],
  add_meal_reply:[JOINED,refused(`select public.add_meal_reply('${id}','Hello')`)],
 };
+test('meal_wait_stats and admin_feedback_totals are service-role wait admin helpers (#1597 D5)',{skip:!process.env.TEST_SQL_DATABASE_URL},()=>{
+ assert.deepEqual(WAIT_ADMIN_SERVICE,['meal_wait_stats','admin_feedback_totals']);
+ const grants=run(`select p.proname, array_agg(distinct r.rolname order by r.rolname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace join lateral aclexplode(p.proacl) a on true join pg_roles r on r.oid=a.grantee where n.nspname='public' and p.proname=any('{meal_wait_stats,admin_feedback_totals}'::text[]) and a.privilege_type='EXECUTE' group by p.proname order by p.proname;`).trim().split('\n').filter(Boolean);
+ assert.ok(grants.some(line=>line.startsWith('meal_wait_stats|{service_role}')));
+ assert.ok(grants.some(line=>line.startsWith('admin_feedback_totals|{service_role}')));
+});
 test('every callable function that touches meals is sorted into own meals or other people\'s',()=>{
  const found=run(`select p.proname from pg_proc p where p.pronamespace='public'::regnamespace and p.prosecdef and p.prorettype<>'trigger'::regtype and (has_function_privilege('anon',p.oid,'execute') or has_function_privilege('authenticated',p.oid,'execute')) and p.prosrc ~ '\\m(posts|post_[a-z_]+|current_post_items|meal_[a-z_]+|item_nutrition|can_view_post|discover_eligible_meals|read_public_meals|read_social_cards)\\M';`).trim().split('\n');
  assert.deepEqual([...new Set(found)].sort(),[...OWN,...Object.keys(OTHERS)].sort());
