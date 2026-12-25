@@ -1,4 +1,4 @@
-// #1967, #1973, #1974: every function that shows somebody a meal, a count, a like or a reply of another person, asked
+// #1973, #1974: every function that shows somebody a meal, a count, a like or a reply of another person, asked
 // about a meal they may not see. A new function that touches meals fails the first test until it is listed here.
 // Run against the owned disposable migrated stack with npm run test:db.
 import test from 'node:test';import assert from 'node:assert/strict';import {execFileSync} from 'node:child_process';import {randomUUID} from 'node:crypto';
@@ -54,9 +54,6 @@ const as=viewer=>viewer==='visitor'?`set local role anon;select set_config('requ
 const ask=(expected,message)=>Object.entries(OTHERS).flatMap(([name,[viewers,shown]])=>viewers.map(viewer=>`savepoint one;${as(viewer)}do $$begin if coalesce(${shown},false) is distinct from ${expected} then raise exception '${name} for a ${viewer}: ${message}';end if;end$$;rollback to savepoint one;`)).join('\n');
 test('a finished Everyone meal is there in every one of them',()=>{run(setup+ask(true,'finished meal missing'));});
 for(const [state,change] of Object.entries({
- processing:`update public.posts set status='processing' where id='${id}'`,
- 'waiting for an answer':`update public.posts set status='needs_input' where id='${id}'`,
- failed:`update public.posts set status='failed' where id='${id}'`,
  deleted:`update public.posts set deleted_at=now() where id='${id}'`,
  private:`update public.posts set visibility='only_me' where id='${id}'`,
  'held by the photo check':`update public.post_photo_screens set verdict='unknown',released=false,decided_at=null where post_id='${id}'`,

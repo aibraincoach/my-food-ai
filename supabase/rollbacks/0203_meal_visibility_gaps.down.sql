@@ -3,21 +3,6 @@ begin;
 set local lock_timeout = '1s';
 set local statement_timeout = '30s';
 
-CREATE OR REPLACE FUNCTION public.can_view_post(p_post_id uuid)
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-  select auth.uid() is not null and exists(
-    select 1 from public.posts p where p.id=p_post_id and p.deleted_at is null and public.photo_screen_allows(p.id,auth.uid())
-      and (p.user_id=auth.uid() or p.visibility='everyone'
-        or (p.visibility='followers' and exists(
-          select 1 from public.follows f where f.follower_id=auth.uid()
-            and f.followee_id=p.user_id and f.status='accepted')))
-  )
-$function$;
-
 CREATE OR REPLACE FUNCTION public.read_public_profile_person(p_handle text)
  RETURNS TABLE(handle text, avatar_url text, followers bigint, following bigint, meals bigint, follow_state text, display_name text, example boolean)
  LANGUAGE sql

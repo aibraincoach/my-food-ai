@@ -182,13 +182,12 @@ test('a soft-deleted meal refuses likes, replies and reads even for its owner',(
   +actor(follower)+hidden+actor(owner)+hidden);
 });
 
-test('#1967 an unfinished meal takes no likes and shows no thread to anyone but its owner',()=>{
- const {owner,follower,posts,sql}=mealFixture(),id=posts.followers,status=value=>`reset role;update public.posts set status='${value}' where id='${id}';`;
- let body=sql+actor(follower)+check(`public.set_meal_like('${id}',true)`,'Finished meal cannot be liked')+check(`public.add_meal_reply('${id}','First') is not null`,'Finished meal cannot be answered');
- for(const value of['processing','needs_input','failed'])body+=status(value)+actor(follower)
-  +denied(`public.set_meal_like('${id}',true)`)+denied(`public.add_meal_reply('${id}','no')`)+denied(`public.read_meal_replies('${id}',null,null,30)`)+denied(`public.read_meal_reply_media_ids('${id}')`)
-  +'reset role;'+actor(owner)+check(`(select count(*) from public.read_meal_replies('${id}',null,null,30))=1`,'Owner lost the thread')+check(`not exists(select 1 from public.read_meal_reply_media_ids('${id}'))`,'Owner cannot read reply photos');
- body+='reset role;'+actor(follower)+check(`not public.set_meal_like('${id}',false)`,'A like could not be taken back')+status('ready')+actor(follower)
-  +check(`public.set_meal_like('${id}',true)`,'Like refused after finishing')+check(`public.add_meal_reply('${id}','Second') is not null`,'Reply refused after finishing')+check(`(select count(*) from public.read_meal_replies('${id}',null,null,30))=2`,'Thread missing after finishing');
+test('a meal others may see takes likes and replies while its numbers are still being worked out',()=>{
+ const {owner,follower,posts,sql}=mealFixture(),id=posts.followers,status=value=>`reset role;update public.posts set status='${value}' where id='${id}';`;let body=sql;
+ for(const [index,value] of['queued','processing','needs_input','failed'].entries())body+=status(value)+actor(follower)
+  +check(`public.set_meal_like('${id}',true)`,`Like refused while ${value}`)+check(`public.add_meal_reply('${id}','Nice') is not null`,`Reply refused while ${value}`)
+  +check(`(select count(*) from public.read_meal_replies('${id}',null,null,30))=${index+1}`,`Replies hidden while ${value}`)
+  +check(`(select like_count=1 and comment_count=${index+1} from public.read_meal_engagement(array['${id}']::uuid[]))`,`Counts hidden while ${value}`)
+  +'reset role;'+actor(owner)+check(`(select count(*) from public.read_meal_replies('${id}',null,null,30))=${index+1}`,'Owner lost the thread');
  run(body);
 });

@@ -1,23 +1,7 @@
--- #1974, #1967, #1972, #1973: other people see only the meals, threads and group members they may open.
+-- #1974, #1966, #1972, #1973: other people see only the meals and group members they may open.
 begin;
 set local lock_timeout = '1s';
 set local statement_timeout = '30s';
-
--- #1967: only the owner sees a meal that isn't finished. Likes, replies, their counts and photos all ask this function.
-CREATE OR REPLACE FUNCTION public.can_view_post(p_post_id uuid)
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-  select auth.uid() is not null and exists(
-    select 1 from public.posts p where p.id=p_post_id and p.deleted_at is null and public.photo_screen_allows(p.id,auth.uid())
-      and (p.user_id=auth.uid() or (p.status='ready' and (p.visibility='everyone'
-        or (p.visibility='followers' and exists(
-          select 1 from public.follows f where f.follower_id=auth.uid()
-            and f.followee_id=p.user_id and f.status='accepted')))))
-  )
-$function$;
 
 -- #1973: the signed-out count leaves out a meal the photo check holds, as social_counts does for people signed in.
 CREATE OR REPLACE FUNCTION public.read_public_profile_person(p_handle text)
@@ -47,7 +31,7 @@ begin
   if public.joined_uid() is null then return;end if;
   person:=public.resolve_social_handle(p_handle);
   if person is null then return;end if;
-  -- can_view_post's rule, with the follow read once: one call per meal took 0.2 s for 1,000 meals.
+  -- can_view_post's rule for finished meals, with the follow read once: one call per meal took 0.2 s for 1,000 meals.
   follows_person:=exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followee_id=person and f.status='accepted');
   return query select
     (select count(*) from public.follows f where f.followee_id=person and f.status='accepted'),
