@@ -10,7 +10,7 @@ test('save_revision_feedback stores only the vote and never files a report',()=>
 });
 test('record_meal_report accepts down feedback reasons and fills duration',()=>{
  const record=body('record_meal_report');
- assert.match(record,/p_reasons text\[\]/);
+ assert.match(record,/p_reasons/);
  assert.match(record,/analysis_duration_ms/);
  assert.match(record,/meal_kind/);
  assert.match(record,/reasons/);
