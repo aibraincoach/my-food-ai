@@ -10,7 +10,7 @@ for(const locale of ['en','ja'])for(const lost of [false,true])for(const action 
  const rows=new Map([[row.operationId,row]]),order=[];let removes=0,network=0,removeFails=action!=='retake-succeeds';
  const store={all:async()=>[...rows.values()],allIntents:async()=>[],putIntent:async()=>{},put:async data=>rows.set(data.operationId,data),remove:async id=>{order.push('remove');removes++;if(removeFails)throw Error('IndexedDB removal failed');rows.delete(id);},clear:async()=>rows.clear()};
  const draft={setProgress(){},setSnapshotListener(){},restore(){}};
- const manager=new UploadManager(store,()=>draft,async()=>{},async()=>{network++;throw Error('No network');},async()=>'owner',undefined,undefined,acknowledgedAudienceNotice);await manager.initialize('owner');
+ const manager=new UploadManager(store,()=>draft,async()=>{},async()=>{network++;throw Error('No network');},()=>'owner',undefined,undefined,acknowledgedAudienceNotice);await manager.initialize('owner');
  const messages=JSON.parse(fs.readFileSync(new URL('../messages/'+locale+'.json',import.meta.url),'utf8')),translate=namespace=>createTranslator({locale,messages,namespace,onError(error){throw error;}}),failure=(code,values)=>renderFailureMessage(code,values,{api:translate('api'),capture:translate('capture')});
  let cursor=0;const state=[];const deps={
   '@/i18n/failure-messages':{useFailureMessages:()=>failure},'next-intl':{useTranslations:translate},'@/lib/posts/capture-failure':captureFailure,

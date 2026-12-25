@@ -7,7 +7,7 @@ const base={ownerId:'owner',createdAt:Date.now(),reservedAt:Date.now(),...fields
 function managerWith(row){
  const rows=new Map([[row.operationId,row]]),intents=new Map();
  const store={all:async()=>[...rows.values()].map(missingPhotoUpload),put:async r=>rows.set(r.operationId,r),remove:async id=>rows.delete(id),clear:async()=>rows.clear(),allIntents:async()=>[...intents.values()],putIntent:async i=>intents.set(i.operationId,i),removeIntent:async id=>intents.delete(id)};
- const manager=new UploadManager(store,()=>({setProgress(){},restore(){},snapshot:async()=>null,stage:async()=>assert.fail('a lost photo must not be staged')}),async()=>{},async()=>assert.fail('a lost photo must not reach the network'),async()=>'owner',undefined,undefined,acknowledgedAudienceNotice);
+ const manager=new UploadManager(store,()=>({setProgress(){},restore(){},snapshot:async()=>null,stage:async()=>assert.fail('a lost photo must not be staged')}),async()=>{},async()=>assert.fail('a lost photo must not reach the network'),()=>'owner',undefined,undefined,acknowledgedAudienceNotice);
  return manager;
 }
 test('a current new-meal row with missing bytes shows that its photo was not kept, offers no retry and is not a text post',async()=>{
