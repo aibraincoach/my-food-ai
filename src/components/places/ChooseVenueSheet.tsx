@@ -214,7 +214,7 @@ export default function ChooseVenueSheet({
 }) {
   const t = useTranslations('place');
   return (
-    <Sheet open={open} modal onClose={onClose} label={t('choosePlace')} initialFocus="[data-venue-search]" panelStyle={SHEET_PANEL_PADDING}>
+    <Sheet open={open} modal onClose={onClose} label={t('choosePlace')} initialFocus="[data-sheet-panel]" panelStyle={SHEET_PANEL_PADDING}>
       {open ? (
         <ChooseVenueSheetBody
           currentPlaceId={currentPlaceId}

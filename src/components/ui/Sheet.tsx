@@ -26,7 +26,7 @@ export function Sheet({open,onClose,children,label,closeLabel,hideClose=false,hi
     const focus = openModalFocus(element,{
       ...(returnFocus??modalReturnTarget(document.activeElement)),
       boundary:element.parentElement!,modal:confirmation||modal,
-      initialFocus:()=> (initialFocus?element.querySelector<HTMLElement>(initialFocus):null)??element.querySelector<HTMLElement>('[autofocus]'),
+      initialFocus:()=> (initialFocus==='[data-sheet-panel]'?element:(initialFocus?element.querySelector<HTMLElement>(initialFocus):null))??element.querySelector<HTMLElement>('[autofocus]'),
       onDismiss:()=>close.current()
     });
     const dismiss=()=>close.current();

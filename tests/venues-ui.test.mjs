@@ -75,10 +75,10 @@ function walkSheetOrder(tree) {
   return order;
 }
 
-test('choose place sheet targets search for initial focus', () => {
+test('choose place sheet focuses the panel landmark, not search or close', () => {
   const chosen = mount('places/ChooseVenueSheet', {fetch: async () => Response.json({venues: []})});
   chosen.render({open: true, point: {lat: 3.15, lng: 101.7}, onClose() {}, onPick: async () => {}});
-  assert.equal(sheetProps.last?.initialFocus, '[data-venue-search]');
+  assert.equal(sheetProps.last?.initialFocus, '[data-sheet-panel]');
 });
 
 test('Where I am now sits under search and above the nearby list', async () => {
