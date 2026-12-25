@@ -10,7 +10,7 @@ export type ClientWaitStats = {
 };
 
 let cached: ClientWaitStats | null = null;
-let listeners = new Set<() => void>();
+const listeners = new Set<() => void>();
 
 export function currentWaitStats(): ClientWaitStats | null {
   return cached;

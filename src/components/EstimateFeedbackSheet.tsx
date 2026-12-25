@@ -108,7 +108,7 @@ export default function EstimateFeedbackSheet({
           value={note}
           onChange={(event) => setNote(clampReportNote(event.target.value))}
         />
-        <span className="text-meta text-faint">{chars}/280</span>
+        <span className="text-meta text-faint">{t('estimateNoteChars', {chars})}</span>
       </label>
       {phase === 'failed' && (
         <p role="alert" className="mt-2 text-meta text-muted">

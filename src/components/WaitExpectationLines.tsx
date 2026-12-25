@@ -17,9 +17,17 @@ type WaitingPost = Pick<
 export default function WaitExpectationLines({ post, uploading = false }: { post: WaitingPost; uploading?: boolean }) {
   const t = useTranslations('post');
   const stats = useSyncExternalStore(subscribeWaitStats, currentWaitStats, () => null);
+  const now = useSyncExternalStore(
+    (onStoreChange) => {
+      const id = setInterval(onStoreChange, 60_000);
+      return () => clearInterval(id);
+    },
+    () => Date.now(),
+    () => 0,
+  );
   const mealKind = mealWaitKindFromPost(post);
   const waitStats = mealKind === 'photo' ? stats?.photo : stats?.typed;
-  const waitedMs = Date.now() - Date.parse(post.created_at);
+  const waitedMs = now - Date.parse(post.created_at);
   const waitingOnAnswer =
     post.status === 'needs_input' || Boolean(post.needs_input) || Boolean(post.question);
   const input: WaitStateInput = {
