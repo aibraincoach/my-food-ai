@@ -9,7 +9,7 @@ import {englishIntl} from './fixtures/english-intl.mjs';
 import * as readingFormat from '../src/i18n/format.ts';
 import {dayTotalFromMeals, getDayTotals, getMonthSummary, getDays} from '../src/lib/posts/days.ts';
 import {dayWaitCause, fdcWaitCause, FDC_OUTAGE_WAITING, FDC_RATE_LIMITED} from '../src/lib/posts/fdc-wait.ts';
-import {postWaitingView} from '../src/lib/posts/post-waiting.ts';
+import {waitStateLines} from '../src/lib/posts/wait-state.ts';
 import {daySummaryView} from '../src/lib/posts/day-summary.ts';
 import {sumNutrition} from '../src/lib/nutrition/totals.ts';
 import * as days from '../src/lib/posts/days.ts';
@@ -87,16 +87,17 @@ test('getDayTotals and getMonthSummary read every logged status and carry pendin
   assert.deepEqual(day.waiting.map(meal => [meal.name, meal.cause]), [['Soup', 'down'], ['Toast', 'busy']]);
 });
 
-test('PostWaitingStatus lines: down, busy, ordinary wait', () => {
-  assert.deepEqual(postWaitingView(FDC_OUTAGE_WAITING), {message: 'databaseOutage', workingOut: false});
-  assert.deepEqual(postWaitingView(FDC_RATE_LIMITED), {message: 'databaseBusy', workingOut: true});
-  assert.deepEqual(postWaitingView(null), {message: null, workingOut: true});
-  assert.deepEqual(postWaitingView('fdc: unavailable'), {message: null, workingOut: true});
-  const source = readFileSync(new URL('../src/components/PostWaitingStatus.tsx', import.meta.url), 'utf8');
-  assert.match(source, /t\(view\.message\)/);
+test('waiting card lines: down, busy, ordinary wait', () => {
+  const base = { status: 'processing', mealKind: 'photo', push: 'on' };
+  assert.equal(waitStateLines({ ...base, failReason: FDC_OUTAGE_WAITING }).databaseMessage, 'databaseOutage');
+  assert.equal(waitStateLines({ ...base, failReason: FDC_RATE_LIMITED }).databaseMessage, 'databaseBusy');
+  assert.equal(waitStateLines({ ...base, failReason: null }).databaseMessage, null);
+  assert.equal(waitStateLines({ ...base, failReason: 'fdc: unavailable' }).databaseMessage, null);
+  const source = readFileSync(new URL('../src/components/WaitExpectationLines.tsx', import.meta.url), 'utf8');
+  assert.match(source, /lines\.databaseMessage/);
   assert.match(source, /t\('workingOutNutrition'\)/);
   const card = readFileSync(new URL('../src/components/PostCard.tsx', import.meta.url), 'utf8');
-  assert.match(card, /<WaitExpectationLines post=/);
+  assert.match(card, /<WaitExpectationLines[^>]*post=/);
   assert.doesNotMatch(card, /queue-traffic/);
   const messages = JSON.parse(readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'));
   assert.equal(messages.post.databaseOutage, "The USDA food database is down. This meal will finish when it's back.");

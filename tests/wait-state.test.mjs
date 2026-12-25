@@ -18,4 +18,7 @@ test('wait state shows leave lines by push permission and taking longer after p9
   const longer = waitStateLines({ status: 'processing', mealKind: 'photo', push: 'on', waitStats: stats, waitedMs: 200_000 });
   assert.equal(longer.takingLonger, true);
   assert.equal(longer.waitCopy.show, false);
+  assert.equal(longer.longWaitNotify, true);
+  assert.equal(longer.leaveLine, null);
+  assert.equal(waitStateLines({ status: 'processing', mealKind: 'photo', push: 'prompt', waitStats: stats }).showTurnOn, true);
 });

@@ -32,12 +32,23 @@ const server = http.createServer((request, response) => {
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const playwright = await import(process.env.MFA_PLAYWRIGHT_MODULE);
-const browser = await playwright[engine].launch(engine === 'chromium' ? { args: ['--no-sandbox'] } : {});
+const browser = await playwright[engine].launch(
+  engine === 'chromium'
+    ? { args: ['--no-sandbox'] }
+    : engine === 'firefox'
+      ? {
+          executablePath:
+            process.env.TEST_FIREFOX_EXECUTABLE ??
+            '/home/opc/.cache/ms-playwright/firefox-1572/firefox/firefox',
+        }
+      : {},
+);
 try {
   for (const [locale, waited, words] of [
     ['en', 5, 'Usually about 1 minute right now. Most finish within 3 minutes.'],
     ['en', 400, "Taking longer than usual. You don't need to stay."],
     ['ja', 5, 'いまは通常、約1分です。'],
+    ['ja', 400, 'いつもより時間がかかっています。'],
   ]) {
     for (const meals of [1, 20]) {
       asked = 0;

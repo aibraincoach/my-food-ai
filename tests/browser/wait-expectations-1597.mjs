@@ -11,10 +11,10 @@ const engine = process.env.ONLY_ENGINE;
 if (
   process.env.MFA_TEST_DISPOSABLE !== '1' ||
   !out ||
-  !['chromium', 'webkit'].includes(engine) ||
+  !['chromium', 'firefox', 'webkit'].includes(engine) ||
   !path.isAbsolute(out)
 ) {
-  throw Error('WAIT1597_OUT and ONLY_ENGINE=chromium|webkit with MFA_TEST_DISPOSABLE=1 required');
+  throw Error('WAIT1597_OUT and ONLY_ENGINE=chromium|firefox|webkit with MFA_TEST_DISPOSABLE=1 required');
 }
 const memory = Number((await fs.readFile('/proc/meminfo', 'utf8')).match(/^MemAvailable:\s+(\d+)/m)[1]) * 1024;
 if (memory < 4.25 * 1024 ** 3 || os.getPriority() !== 19) {
@@ -31,9 +31,14 @@ const stub = {
   'next-intl': `import {createTranslator} from 'use-intl/core';export function useTranslations(namespace){return createTranslator({locale:window.__locale,messages:window.__messages,namespace});}`,
   'next/navigation': `export function useRouter(){return{push(){},refresh(){},prefetch(){}};}`,
   '@/lib/push/permission-view': `export function pushPermissionView(){return window.__push;}`,
+  '@/lib/push/use-push-permission-view': `export function usePushPermissionView(){return window.__push;}`,
   '@/lib/posts/wait-stats-client': `export function subscribeWaitStats(){return()=>{};}export function currentWaitStats(){return window.__waitStats;}`,
+  '@/lib/posts/wait-now-client': `export function subscribeNow(){return()=>{};}export function currentNow(){return Date.now();}`,
+  '@/lib/posts/meal-wait-kind': `export function mealWaitKindFromPost(post){return post.photoUrl?'photo':'typed';}`,
   '@/lib/profile/hints': `export async function dismissHint(){}`,
-  '@/components/ui/Button': `export const Button='button';`,
+  '@/components/ui/Button': `export const Button=({children,...p})=>React.createElement('button',p,children);`,
+  '@/components/WaitTips': `export default function WaitTips(){return null;}`,
+  '@/lib/supabase/client': `export function createClient(){return{auth:{getSession:async()=>({data:{session:null}})}}};`,
   '@/components/ui/Sheet': `export function Sheet({open,children,label}){return open?React.createElement('div',{'data-sheet':label},children):null;}`,
 };
 const entry = `import React from 'react';
@@ -54,7 +59,7 @@ const posts=Array.from({length:count},(_,i)=>({...base,id:'11111111-1111-4111-81
 createRoot(document.getElementById('app')).render(
   scene.get('view')==='thumbs'
     ?<ThumbsFeedback postId={posts[0].id} modelCommentId='22222222-2222-4222-8222-222222222222' fingerprint='${'a'.repeat(32)}'/>
-    :<div className="flex flex-col gap-4">{posts.map(p=><WaitExpectationLines key={p.id} post={p}/>)}</div>
+    :<div className="flex flex-col gap-4">{posts.map(p=><WaitExpectationLines key={p.id} postId={p.id} post={p}/>)}</div>
 );`;
 await build({
   absWorkingDir: repo,
@@ -64,7 +69,7 @@ await build({
   platform: 'browser',
   format: 'iife',
   outfile: out + '/fixture.js',
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: { 'process.env.NODE_ENV': '"production"', 'process.env': '{}' },
   plugins: [
     {
       name: 'fixture',
@@ -116,7 +121,7 @@ const server = http.createServer(async (req, res) => {
   } else {
     res.setHeader('Content-Type', 'text/html');
     res.end(
-      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture.css"><div id="app" style="width:390px;margin:0 auto"></div><script src="/fixture.js"></script>',
+      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture.css"><div id="app" style="width:390px;margin:0 auto"></div><script>globalThis.process=globalThis.process||{env:{}};</script><script src="/fixture.js"></script>',
     );
   }
 });
@@ -125,8 +130,10 @@ const port = await new Promise((resolve, reject) => {
   server.listen(0, '127.0.0.1', () => resolve(server.address().port));
 });
 
-const { chromium, webkit } = await import(process.env.MFA_PLAYWRIGHT_MODULE ?? 'playwright');
-const browser = await (engine === 'webkit' ? webkit : chromium).launch(
+const playwright = await import(process.env.MFA_PLAYWRIGHT_MODULE ?? 'playwright');
+const browserType =
+  engine === 'webkit' ? playwright.webkit : engine === 'firefox' ? playwright.firefox : playwright.chromium;
+const browser = await browserType.launch(
   engine === 'chromium'
     ? {
         executablePath:
@@ -134,7 +141,13 @@ const browser = await (engine === 'webkit' ? webkit : chromium).launch(
           '/home/opc/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux-arm64/chrome-headless-shell',
         args: ['--no-sandbox', '--renderer-process-limit=1'],
       }
-    : {},
+    : engine === 'firefox'
+      ? {
+          executablePath:
+            process.env.TEST_FIREFOX_EXECUTABLE ??
+            '/home/opc/.cache/ms-playwright/firefox-1572/firefox/firefox',
+        }
+      : {},
 );
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
 const page = await context.newPage();
