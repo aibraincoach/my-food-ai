@@ -13,6 +13,8 @@ for(const key of ['APP_URL','NEXT_PUBLIC_SUPABASE_URL','SUPABASE_DB_URL','MODEL_
 if(process.env.MFA_TEST_DISPOSABLE!=='1'){
  console.error('npm test requires MFA_TEST_DISPOSABLE=1 for the isolated test stack. See docs/testing.md.');process.exit(1);
 }
+const health=spawnSync(process.execPath,['scripts/lib/require-test-app-health.mjs'],{stdio:'inherit',env:process.env});
+if(health.status!==0)process.exit(health.status??1);
 const messages=spawnSync(process.execPath,['scripts/check-i18n.mjs'],{stdio:'inherit'});
 if(messages.status!==0)process.exit(messages.status??1);
 const directory=process.argv.includes('--db')?'tests/db':'tests';

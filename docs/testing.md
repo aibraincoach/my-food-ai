@@ -9,7 +9,7 @@ Requires Node 22, PostgreSQL 17 CLI tools, `psql`, Podman and the project depend
 1. Run `npm run test:stack`. It creates a new database under ignored `uploads/test-stack`, two local GoTrue users, GoTrue/PostgREST containers, a local Storage HTTP adapter and scripted Meta/USDA providers. It writes private local settings to ignored `.env.test.local`; it refuses to overwrite an existing test environment or data directory.
 2. Build the app with the test environment loaded before Next starts: `npm run test:app -- build`.
 3. Start it in another terminal: `npm run test:app -- start`.
-4. Run `npm test`.
+4. Run `npm test`. It refuses to start test files until `APP_URL/api/health` returns HTTP 2xx (default wait 90s, override with `TEST_APP_HEALTH_WAIT_SEC`). If the app never becomes healthy, fix the build/start failure instead of letting HTTP tests time out.
 5. Stop that app, then run `npm run test:stack -- down`. Database files and private local credentials remain available for inspection; they are not silently deleted. Use a fresh `TEST_STACK_DIR` and `TEST_ENV_FILE` for a fresh stack.
 
 `TEST_PORT_BASE` changes the default app port 60260 and backend ports +5 through +8; `TEST_PG_PORT` changes 55449. The app launcher reads the matching port from APP_URL. `TEST_ENV_FILE` selects another test environment for both the stack setup and test runner. Environment files, JWT keys, local account passwords and storage objects must remain ignored.
