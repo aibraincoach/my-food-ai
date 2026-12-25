@@ -3,6 +3,7 @@
 import {existsSync,readdirSync} from 'node:fs';
 import {spawn,spawnSync} from 'node:child_process';
 import {provisionBlankPhotoDatabase} from './lib/test-blank-database.mjs';
+if(process.versions.node.split('.')[0]!=='24'){console.error(`Tests run on Node 24, the version the live app uses. This is ${process.version}. See docs/testing.md.`);process.exit(1);}
 const envFile=process.env.TEST_ENV_FILE||'.env.test.local';
 if(existsSync(envFile))process.loadEnvFile(envFile);
 const loopback=new Set(['localhost','127.0.0.1','[::1]']);

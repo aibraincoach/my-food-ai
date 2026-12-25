@@ -4,7 +4,7 @@
 
 ## Local disposable stack
 
-Requires Node 22, PostgreSQL 17 CLI tools, `psql`, Podman and the project dependencies. Set `PG_BIN` if PostgreSQL binaries live somewhere other than `/usr/pgsql-17/bin`.
+Requires Node 24 (the live app's version; the test script stops on any other), PostgreSQL 17 CLI tools, `psql`, Podman and the project dependencies. Set `PG_BIN` if PostgreSQL binaries live somewhere other than `/usr/pgsql-17/bin`.
 
 1. Run `npm run test:stack`. It creates a new database under ignored `uploads/test-stack`, two local GoTrue users, GoTrue/PostgREST containers, a local Storage HTTP adapter and scripted Meta/USDA providers. It writes private local settings to ignored `.env.test.local`; it refuses to overwrite an existing test environment or data directory.
 2. Build the app with the test environment loaded before Next starts: `npm run test:app -- build`.
