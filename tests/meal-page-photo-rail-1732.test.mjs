@@ -79,7 +79,7 @@ function mount(name, props, modules = {}) {
     '@/components/PostActions': {default: 'PostActions'},
     '@/components/ShareCardPicture': {default: 'ShareCardPicture'},
     '@/components/PostCaption': {default: 'PostCaption'},
-    '@/components/PostHandle': {usePostHandle: () => 'owner'},
+    '@/components/PostHandle': {usePostHandle: () => 'owner', usePostAuthor: () => ({handle: 'owner', userId: 'owner', avatarMediaId: null})},
     ...modules,
   };
   const exports = {}, eventTarget = {listeners: {}};
