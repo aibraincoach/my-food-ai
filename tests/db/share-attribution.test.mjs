@@ -34,8 +34,8 @@ test('verified link auth accepts only the recipient-to-sharer edge, including a 
  sql+=check(capture(f.viewer,token)+"='already'",'Repeated capture failed')+check(`(select count(*) from public.follows where follower_id='${f.viewer}' and followee_id='${f.owner}')=1`,'Duplicate relationship');
  sql+=check(capture(f.other,digest('not-issued'))+"='ignored'",'Invalid token accepted')+check(`not exists(select 1 from public.follows where follower_id='${f.other}')`,'Invalid token followed');
  sql+=check(capture(f.other,token)+"='captured'",'Recipient without prior relationship was not captured')+check(pending(f.other,f.owner),'New follow missing');
- sql+=actor(f.other)+check(`exists(select 1 from public.read_social_cards() c(card) where c.card->>'id'='${f.post}')`,'Pending viewer lost shared Everyone meal')+'reset role;';
- sql+=actor(f.owner)+check(`public.act_social_follow('attribution_${f.viewer.slice(0,8)}','remove')`,'Sharer could not remove recipient')+'reset role;';
+ sql+=actor(f.other)+check(`exists(select 1 from public.read_social_cards('${f.post}'::uuid) c(card) where c.card->>'id'='${f.post}')`,'Pending viewer lost shared Everyone meal')+'reset role;';
+ sql+=actor(f.owner)+check(`public.act_social_follow('attribution_${f.viewer.slice(0,8)}','decline')`,'Sharer could not decline pending recipient')+'reset role;';
  sql+=check(capture(f.viewer,token)+"='already'",'Removed recipient attribution retry failed')+check(`not exists(select 1 from public.follows where follower_id='${f.viewer}' and followee_id='${f.owner}')`,'Link recreated a removed follow')+check(reverse,'Reverse request changed after removal');
  run(sql);
 });
@@ -48,10 +48,10 @@ test('ordinary follow actions keep their actors and unfollow suppresses later au
  let sql=f.sql+check(issue(f,token)+"='issued'",'Issue failed');
  sql+=request()+action(f.viewer,owner,'cancel')+request()+action(f.owner,viewer,'decline');
  sql+=check(capture(f.viewer,token)+"='captured'",'Declined recipient attribution was not retained');
- sql+=check(pending(f.viewer,f.owner),'Link did not recreate pending after decline');
+ sql+=check(`not exists(select 1 from public.follows where follower_id='${f.viewer}' and followee_id='${f.owner}')`,'Link recreated a follow after decline');
  sql+=request()+action(f.owner,viewer,'approve')+action(f.owner,viewer,'remove');
- sql+=check(capture(f.other,token)+"='captured'",'Fresh recipient did not follow')+check(pending(f.other,f.owner),'Fresh recipient auto-accepted');
- sql+=action(f.other,owner,'unfollow');
+ sql+=check(capture(f.other,token)+"='captured'",'Fresh recipient did not follow')+check(pending(f.other,f.owner),'Fresh recipient pending');
+ sql+=action(f.owner,ownerHandle(f.other),'approve')+action(f.other,owner,'unfollow');
  const later=digest(f.post+'later');
  sql+=check(issue(f,later)+"='issued'",'New share token not issued');
  sql+=check(capture(f.other,later)+"='already'",'Unfollowed viewer repeat capture failed');
@@ -62,7 +62,7 @@ test('ordinary follow actions keep their actors and unfollow suppresses later au
 
 test('tagged meal and profile links stay pending until sharer approves; existing edges and opt-outs unchanged',()=>{
  const f=fixture(),opted=randomUUID(),followersMeal=randomUUID(),mealToken=digest(f.post),profileToken=digest(f.owner+'profile'),optToken=digest(f.owner+'opt');
- const viewerHandle=ownerHandle(f.viewer),see=(who,post,visible)=>actor(who)+check(`${visible?'exists':'not exists'}(select 1 from public.read_social_cards() c(card) where c.card->>'id'='${post}')`,'Visibility mismatch')+'reset role;';
+ const viewerHandle=ownerHandle(f.viewer),see=(who,post,visible)=>actor(who)+check(`${visible?'exists':'not exists'}(select 1 from public.read_social_cards('${post}'::uuid) c(card) where c.card->>'id'='${post}')`,'Visibility mismatch')+'reset role;';
  let sql=f.sql+`insert into auth.users(id)values('${opted}');insert into public.profiles(id,handle)values('${opted}','attribution_${opted.slice(0,8)}');insert into public.posts(id,user_id,status,visibility,caption)values('${followersMeal}','${f.owner}','ready','followers','Followers only');`;
  sql+=check(issue(f,mealToken)+"='issued'",'Meal token issue failed')+check(capture(f.viewer,mealToken)+"='captured'",'Meal capture failed');
  sql+=check(pending(f.viewer,f.owner),'Meal link auto-accepted')+see(f.viewer,f.post,true)+see(f.viewer,followersMeal,false);
