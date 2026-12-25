@@ -162,7 +162,7 @@ for (const desktop of [false, true]) {
   });
 }
 
-function loadCaptureSheet({locale = 'en', uploads = [], manager = {}} = {}) {
+function loadCaptureSheet({locale = 'en', uploads = [], manager = {}, overrides = {}, fetcher} = {}) {
   const runtime = hookRuntime();
   const exports = {};
   const staged = [];
@@ -217,6 +217,7 @@ function loadCaptureSheet({locale = 'en', uploads = [], manager = {}} = {}) {
     '@/lib/posts/eaten-at': {fromLocalInput: () => new Date().toISOString(), toLocalInput: () => ''},
     '@/lib/theme/tokens': {tokens: {capture: {previewHeight: 300, previewTop: 0, controlsHeight: 80, controlsGap: 8, galleryIcon: 24, shutterSize: 64, shutterBorder: 3, shutterDisc: 56, thumbGap: 8, thumbSize: 64, addIcon: 20}, spacing: {'icon-small': 16, 'screen-x': 20}, brand: {barHeight: 44}, radii: {chip: 8}, colors: {}}},
     '@/components/VoiceButton': {default: noop, useVoiceActivity: () => ({active: false, activeRef: {current: false}, onActiveChange() {}})},
+    ...overrides,
   };
   vm.runInNewContext(ts.transpileModule(read('src/components/CaptureSheet.tsx'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX}}).outputText, {
     exports,
@@ -231,13 +232,13 @@ function loadCaptureSheet({locale = 'en', uploads = [], manager = {}} = {}) {
     Event,
     CustomEvent,
     URL: {createObjectURL: file => 'blob:' + file.name, revokeObjectURL() {}},
-    fetch: async () => ({ok: true, json: async () => ({default_visibility: 'only_me'})}),
+    fetch: fetcher ?? (async () => ({ok: true, json: async () => ({default_visibility: 'only_me'})})),
     Response,
     setTimeout,
     clearTimeout,
     requestAnimationFrame: fn => { fn(); return 1; },
     cancelAnimationFrame() {},
-    window: {visualViewport: undefined, addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout},
+    window: {visualViewport: undefined, addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout, setInterval: () => 1, clearInterval() {}},
     document: {querySelector: () => null, getElementById: () => null, addEventListener() {}, removeEventListener() {}, activeElement: null, body: {setAttribute() {}, removeAttribute() {}, contains: () => false}, documentElement: {setAttribute() {}, removeAttribute() {}, style: {}}},
     require(name) { assert.ok(name in deps, name); return deps[name]; },
   });
@@ -425,4 +426,44 @@ test('photoLimit and isPhotoLimitFull hold the capture photo rules', () => {
   assert.equal(isPhotoLimitFull({kept: 8, pending: 0, max: 8}), true);
   assert.equal(isPhotoLimitFull({kept: 7, pending: 1, max: 8}), true);
   assert.equal(isPhotoLimitFull({kept: 7, pending: 0, max: 8}), false);
+});
+
+// #2002: the sheet belongs to whoever opened it, also for a nutrition label and for spoken words.
+import {tokens as realTokens} from '../src/lib/theme/tokens.ts';
+test('a label photographed after someone else signed in is not read under their account', async () => {
+  for (const switched of [false, true]) {
+    let signedIn = 'A', closed = 0; const reads = [], uploads = [];
+    const sheet = loadCaptureSheet({
+      overrides: {
+        '@/lib/theme/tokens': {tokens: realTokens},
+        '@/lib/auth/stored-session-owner': {storedSessionOwner: () => signedIn},
+        '@/lib/auth/fetch-as': {fetchAs: async (person, url) => { reads.push([person, url]); return Response.json({reading: {is_label: false}}); }},
+        '@/lib/media/pack-photo-upload': {PackPhotoUpload: class { async prepare(file) { uploads.push(file.name); return {path: 'x', width: 1, height: 1}; } }},
+        '@/components/BarcodeScanner': {decodeBarcode: async () => null, decodeBarcodeFile: async () => '4006381333931', loadBarcodeDecoder: async () => ({})},
+        '@/lib/media/barcode-photo': {barcodePhotoOutcome: async () => ({state: 'found', code: '4006381333931'}), barcodeDecoderOutcome: async () => ({state: 'loaded'})},
+      },
+      manager: {noticeSignIn() {}},
+      fetcher: async url => String(url).startsWith('/api/fdc/barcode') ? Response.json({}, {status: 404}) : Response.json({default_visibility: 'only_me'}),
+    });
+    const all = value => !value || typeof value !== 'object' ? [] : Array.isArray(value) ? value.flatMap(all) : [value, ...all(value.props?.children)];
+    const words = value => typeof value === 'string' ? value : Array.isArray(value) ? value.map(words).join('') : value?.props ? words(value.props.children) : '';
+    const props = {initialMode: 'barcode', onClose() { closed++; }};
+    const draw = async () => { let tree; for (let i = 0; i < 4; i++) { tree = sheet.render(props); await sheet.settle(); } return all(tree); };
+    const choose = async name => { const input = (await draw()).find(node => node.type === 'input' && node.props.type === 'file' && !node.props.capture); assert.ok(input, 'file input'); input.props.onChange({target: {files: [{name, type: 'image/jpeg', size: 1}], value: ''}}); await sheet.settle(); };
+    await choose('pack.jpg');
+    const label = (await draw()).find(node => node.type === 'button' && /photograph the nutrition label/i.test(words(node)));
+    assert.ok(label, 'the label step is offered'); label.props.onClick(); await draw();
+    if (switched) signedIn = 'B';
+    await choose('label.jpg'); await draw();
+    assert.deepEqual(uploads, switched ? [] : ['label.jpg']); assert.equal(closed, switched ? 1 : 0);
+    assert.deepEqual(reads, switched ? [] : [['A', '/api/label/read']]);
+  }
+});
+test('the microphones and the correction form in the sheet get the person who opened it', () => {
+  let signedIn = 'A';
+  const sheet = loadCaptureSheet({overrides: {'@/lib/auth/stored-session-owner': {storedSessionOwner: () => signedIn}}});
+  sheet.render(); signedIn = 'B';
+  assert.equal(sheet.render().person, 'A');
+  assert.equal(read('src/components/LightComposer.tsx').split('<VoiceButton ').length, read('src/components/LightComposer.tsx').split('<VoiceButton person={p.person} ').length);
+  assert.match(read('src/components/CaptureSheet.tsx'), /<VoiceButton person=\{openedBy\} /); assert.match(read('src/components/CaptureSheet.tsx'), /<CorrectProductSheet person=\{openedBy\} /);
 });
