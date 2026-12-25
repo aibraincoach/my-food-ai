@@ -88,16 +88,16 @@ test('getDayTotals and getMonthSummary read every logged status and carry pendin
 });
 
 test('PostWaitingStatus lines: down, busy, ordinary wait', () => {
-  assert.deepEqual(postWaitingView(FDC_OUTAGE_WAITING), {message: 'databaseOutage', workingOut: false, traffic: false});
-  assert.deepEqual(postWaitingView(FDC_RATE_LIMITED), {message: 'databaseBusy', workingOut: true, traffic: false});
-  assert.deepEqual(postWaitingView(null), {message: null, workingOut: true, traffic: true});
-  assert.deepEqual(postWaitingView('fdc: unavailable'), {message: null, workingOut: true, traffic: true});
+  assert.deepEqual(postWaitingView(FDC_OUTAGE_WAITING), {message: 'databaseOutage', workingOut: false});
+  assert.deepEqual(postWaitingView(FDC_RATE_LIMITED), {message: 'databaseBusy', workingOut: true});
+  assert.deepEqual(postWaitingView(null), {message: null, workingOut: true});
+  assert.deepEqual(postWaitingView('fdc: unavailable'), {message: null, workingOut: true});
   const source = readFileSync(new URL('../src/components/PostWaitingStatus.tsx', import.meta.url), 'utf8');
   assert.match(source, /t\(view\.message\)/);
   assert.match(source, /t\('workingOutNutrition'\)/);
-  assert.match(source, /t\('processingTraffic'/);
   const card = readFileSync(new URL('../src/components/PostCard.tsx', import.meta.url), 'utf8');
-  assert.match(card, /<PostWaitingStatus failReason=.*traffic=\{traffic\}\/>/);
+  assert.match(card, /<WaitExpectationLines post=/);
+  assert.doesNotMatch(card, /queue-traffic/);
   const messages = JSON.parse(readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'));
   assert.equal(messages.post.databaseOutage, "The USDA food database is down. This meal will finish when it's back.");
   assert.equal(messages.post.databaseBusy, 'The USDA food database is busy. Retrying automatically.');

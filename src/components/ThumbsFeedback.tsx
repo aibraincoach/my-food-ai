@@ -1,18 +1,19 @@
 'use client';
 import {onTabReturn} from '@/lib/client/tab-return';
 import {useTranslations} from 'next-intl';
-import FirstRunHint from "@/components/FirstRunHint";
 import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {useRouter} from 'next/navigation';
-import {openPost} from '@/lib/posts/open-post';
 import {requestFeedback} from '@/lib/client/feedback-batch';
 import {sendFeedback,StaleFeedbackError,type Verdict} from '@/lib/posts/feedback';
 import {saveFeedbackOptimistically} from '@/lib/posts/feedback-optimistic';
 import {hasFeedbackError,feedbackSavePending,saveFeedbackRevision,subscribeFeedbackErrors} from '@/lib/posts/feedback-errors';
 import {Icon} from '@/components/ui/Icon';
+import EstimateFeedbackSheet from '@/components/EstimateFeedbackSheet';
+
 export default function ThumbsFeedback({postId,modelCommentId,fingerprint,compact=false}:{postId:string;modelCommentId:string|null;fingerprint:string|null;compact?:boolean}){
  const t=useTranslations('postMenu');
- const router=useRouter();const [selection,setSelection]=useState<{revision:string;value:Verdict|null}|null>(null);const [pressed,setPressed]=useState<Verdict|null>(null);const [error,setError]=useState<{revision:string|null;message?:string}|null>(null);const saving=useRef<symbol|null>(null);const revision=JSON.stringify([postId,modelCommentId,fingerprint]);const revisionRef=useRef(revision);const busy=useSyncExternalStore(subscribeFeedbackErrors,()=>feedbackSavePending(revision),()=>false);
+ const router=useRouter();const [selection,setSelection]=useState<{revision:string;value:Verdict|null}|null>(null);const [pressed,setPressed]=useState<Verdict|null>(null);const [error,setError]=useState<{revision:string|null;message?:string}|null>(null);const [sheetOpen,setSheetOpen]=useState(false);const [thanks,setThanks]=useState(false);
+ const saving=useRef<symbol|null>(null);const revision=JSON.stringify([postId,modelCommentId,fingerprint]);const revisionRef=useRef(revision);const busy=useSyncExternalStore(subscribeFeedbackErrors,()=>feedbackSavePending(revision),()=>false);
  const verdict=selection?.revision===revision?selection.value:null;
  const currentRevision=useRef({revision,modelCommentId,fingerprint});
  const translator=useRef(t);
@@ -29,9 +30,12 @@ export default function ThumbsFeedback({postId,modelCommentId,fingerprint,compac
  const vote=async(value:Verdict)=>{if(!modelCommentId||!fingerprint)return;const token=Symbol();const displayedRevision=revision;
   const isCurrent=()=>saving.current===token&&revisionRef.current===displayedRevision;
   try{await saveFeedbackRevision(displayedRevision,async()=>{
-   saving.current=token;setError(null);
+   saving.current=token;setError(null);setThanks(false);
    await saveFeedbackOptimistically({previous:verdict,next:value,save:()=>sendFeedback(postId,value,modelCommentId,fingerprint),isCurrent,select:value=>setSelection({revision:displayedRevision,value})});
-  });}
+  });
+  if(value==='up')setThanks(true);
+  if(value==='down')setSheetOpen(true);
+  }
   catch(error){const stale=error instanceof StaleFeedbackError;const message=stale?t('feedbackAnalysisChanged'):undefined;if(isCurrent()||stale)setError({revision:stale?null:displayedRevision,message});window.dispatchEvent(new CustomEvent('feedback-error',{detail:{postId,revision:displayedRevision,message,stale}}));if(stale)router.refresh();}
   finally{if(isCurrent())saving.current=null;}
  };
@@ -40,8 +44,15 @@ export default function ThumbsFeedback({postId,modelCommentId,fingerprint,compac
   if(verdict===value||pressed===value)return 'text-text';
   return 'text-text';
  };
+ const revisionPayload=modelCommentId&&fingerprint?{modelCommentId,fingerprint}:null;
 
- return <div><div className={compact?"flex items-center gap-[18px]":"flex items-center gap-2 py-2"}>{(['up','down']as const).map(value=><button key={value} type="button" disabled={!modelCommentId||!fingerprint} aria-busy={busy} aria-label={value==='up'?t('acceptAnalysis'):t('correctAnalysis')} aria-pressed={verdict===value} className={`flex items-center justify-center ${compact?"-m-[10px] size-11":"h-tap"} ${thumbClass(value)}`} onPointerDown={()=>{if(modelCommentId&&fingerprint)setPressed(value);}} onPointerUp={()=>setPressed(null)} onPointerLeave={()=>setPressed(null)} onClick={()=>{if(value==='down')openPost(postId,`/posts/${postId}?reply=1`,router);void vote(value);}}><Icon name="thumb" down={value==='down'} size={24} fill={verdict===value||pressed===value?'currentColor':'none'}/></button>)}<FirstRunHint hint="thumbs" /></div>{error&&(error.revision===null||error.revision===revision)||storedError?<p role="alert" className="text-meta text-muted">{error&&(error.revision===null||error.revision===revision)?(error.message??t('feedbackSaveFailed')):t('feedbackSaveFailed')}</p>:null}</div>;
+ return <div>
+  <p className="text-[13px] text-muted">{t('estimateRightQuestion')}</p>
+  <div className={compact?"flex items-center gap-[18px]":"flex items-center gap-2 py-2"}>{(['up','down']as const).map(value=><button key={value} type="button" disabled={!modelCommentId||!fingerprint} aria-busy={busy} aria-label={value==='up'?t('acceptAnalysis'):t('correctAnalysis')} aria-pressed={verdict===value} className={`flex items-center justify-center ${compact?"-m-[10px] size-11":"h-tap"} ${thumbClass(value)}`} onPointerDown={()=>{if(modelCommentId&&fingerprint)setPressed(value);}} onPointerUp={()=>setPressed(null)} onPointerLeave={()=>setPressed(null)} onClick={()=>{void vote(value);}}><Icon name="thumb" down={value==='down'} size={24} fill={verdict===value||pressed===value?'currentColor':'none'}/></button>)}</div>
+  {thanks&&verdict==='up'?<p className="text-detail text-muted">{t('estimateThanksSaved')}</p>:null}
+  {error&&(error.revision===null||error.revision===revision)||storedError?<p role="alert" className="text-meta text-muted">{error&&(error.revision===null||error.revision===revision)?(error.message??t('feedbackSaveFailed')):t('feedbackSaveFailed')}</p>:null}
+  <EstimateFeedbackSheet postId={postId} revision={revisionPayload} open={sheetOpen&&Boolean(revisionPayload)} onClose={()=>setSheetOpen(false)} />
+ </div>;
 
 
 }

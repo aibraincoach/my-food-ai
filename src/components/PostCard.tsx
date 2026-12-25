@@ -12,7 +12,7 @@ import {formatEnergy,formatNumber} from '@/i18n/format';
 import {captureFailureText} from '@/lib/posts/capture-failure';
 import ExampleMark from '@/components/social/ExampleMark';
 import { failureMessageKey } from "@/lib/worker/failure-message";
-import PostWaitingStatus from "@/components/PostWaitingStatus";
+import WaitExpectationLines from "@/components/WaitExpectationLines";
 import Link from "@/components/DeferredPrefetchLink";
 import {uploadManager,type UploadState} from "@/lib/posts/upload-manager";
 import {pendingUploadLine} from "@/lib/posts/pending-upload-line";
@@ -30,7 +30,6 @@ import Avatar from "@/components/Avatar";
 import { formatConsumed, sumNutrition } from "@/lib/nutrition/totals";
 import { tokens } from "@/lib/theme/tokens";
 import LiveNutritionCard from "@/components/LiveNutritionCard";
-import { currentTraffic } from "@/components/QueueTicker";
 import { useDrinkCard } from "@/components/useDrinkCard";
 import type { DrinkCardData } from "@/lib/intake/hydration";
 import Carousel from "@/components/Carousel";
@@ -51,14 +50,8 @@ function StatusLine({ post }: { post: FeedCardPost }) {
  const failureKey=failureMessageKey(post.fail_reason);
  const tn=useTranslations('nutrition');
   const t=useTranslations('post'),locale=useLocale() as Locale;
-  const [traffic,setTraffic]=useState(currentTraffic);
   const [retrying,setRetrying]=useState(false);
   const [retryError,setRetryError]=useState<{key:'retryAttemptFailed'|'retryFailed'}|null>(null);
-  useEffect(()=>{
-    const receive=(event:Event)=>setTraffic((event as CustomEvent<{traffic:string}>).detail.traffic);
-    window.addEventListener("queue-traffic",receive);
-    return ()=>window.removeEventListener("queue-traffic",receive);
-  },[]);
   const retry=async()=>{
     setRetrying(true);setRetryError(null);
     try {
@@ -84,7 +77,7 @@ function StatusLine({ post }: { post: FeedCardPost }) {
   const pending=readPendingItems((post as FeedPost&{pendingItems?:unknown}).pendingItems);
   return <div className="flex flex-col gap-2" role="status" aria-label={t('processingLabel')}>
 {pending.length?pending.map((item,index)=><div key={`${post.id}-${item.name}-${index}`} className="flex items-center justify-between gap-3"><span className="text-[15px]">{displayAppName(item.appName,item.name,tn)}</span>{item.kcal===null?<Shimmer width={44}/>:<span className="text-[13px] text-muted">{formatEnergy(locale,item.kcal)} kcal</span>}</div>):<><Shimmer width={tokens.spacing.tap * 5} /><Shimmer width={tokens.spacing['table-row'] * 10} /></>}
-    <PostWaitingStatus failReason={(post as FeedPost & { fail_reason?: string | null }).fail_reason} traffic={traffic}/>
+    <WaitExpectationLines post={post as FeedPost} />
   </div>;
 }
 

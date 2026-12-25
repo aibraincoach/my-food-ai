@@ -1,0 +1,259 @@
+-- #1597: wait-time stats, feedback reports without legacy empty down rows, owner totals.
+begin;
+set local lock_timeout = '1s';
+set local statement_timeout = '30s';
+
+alter table public.meal_reports
+  add column if not exists reasons text[];
+
+alter table public.meal_reports
+  drop constraint if exists meal_reports_reasons_check;
+
+alter table public.meal_reports add constraint meal_reports_reasons_check check (
+  reasons is null
+  or (
+    cardinality(reasons) >= 1
+    and reasons <@ array['too_slow','wrong_food','wrong_numbers','confusing','other']::text[]
+  )
+);
+
+-- Empty thumbs-down rows filed before #1597 (no real answer).
+delete from public.meal_reports
+where kind = 'down' and reason = 'none' and coalesce(note, '') = '';
+
+create or replace function public.meal_wait_stats(p_kind text)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select case when p_kind not in ('photo', 'typed') then null else (
+    with samples as (
+      select extract(epoch from (j.finished_at - p.created_at)) * 1000 as ms
+      from public.posts p
+      join lateral (
+        select finished_at
+        from public.jobs
+        where post_id = p.id and kind = 'analyze' and status = 'finished' and finished_at is not null
+        order by finished_at desc
+        limit 1
+      ) j on true
+      where p.deleted_at is null
+        and p.status = 'ready'
+        and p.created_at >= now() - interval '7 days'
+        and not exists (select 1 from public.official_example_accounts o where o.user_id = p.user_id and o.enabled)
+        and (
+          (p_kind = 'photo' and exists (select 1 from public.post_media m where m.post_id = p.id and m.kind = 'photo'))
+          or (p_kind = 'typed' and not exists (select 1 from public.post_media m where m.post_id = p.id and m.kind = 'photo'))
+        )
+    ), ranked as (
+      select ms, ntile(10) over (order by ms) as decile from samples
+    )
+    select jsonb_build_object(
+      'kind', p_kind,
+      'count', (select count(*)::int from samples),
+      'medianMs', coalesce((select percentile_cont(0.5) within group (order by ms) from samples), 0),
+      'p90Ms', coalesce((select max(ms) from ranked where decile = 9), 0)
+    )
+  ) end;
+$$;
+
+revoke all on function public.meal_wait_stats(text) from public, anon;
+grant execute on function public.meal_wait_stats(text) to authenticated, service_role;
+
+create or replace function public.dismiss_hint(hint_key text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if hint_key is null or hint_key not in ('capture', 'thread', 'thumbs', 'modes', 'wait_tips') then
+    raise exception 'Unknown hint';
+  end if;
+  update public.profiles set hints_seen = array_append(hints_seen, hint_key)
+    where id = auth.uid() and not (hint_key = any(hints_seen));
+end;
+$$;
+
+create or replace function public.save_revision_feedback(
+  p_post_id uuid,
+  p_model_comment_id uuid,
+  p_fingerprint text,
+  p_verdict text
+)
+returns void language plpgsql security definer set search_path=public,pg_temp as $$
+declare r jsonb;
+begin
+  perform 1 from public.posts where id=p_post_id and user_id=auth.uid() and deleted_at is null and status='ready' for update;
+  if not found then raise exception 'Meal unavailable' using errcode='42501';end if;
+  if p_model_comment_id is null or p_fingerprint is null then raise exception 'Invalid revision' using errcode='22023';end if;
+  if p_verdict not in ('up','down') or p_verdict is null then raise exception 'Invalid verdict' using errcode='22023';end if;
+  r:=public.feedback_revision(p_post_id);
+  if r->>'modelCommentId' is distinct from p_model_comment_id::text or r->>'fingerprint' is distinct from p_fingerprint then
+    raise exception 'Meal changed' using errcode='PT409';
+  end if;
+  insert into public.post_feedback(post_id,user_id,verdict,model_comment_id,item_fingerprint)
+  values(p_post_id,auth.uid(),p_verdict,p_model_comment_id,p_fingerprint)
+  on conflict(post_id,user_id) do update set verdict=excluded.verdict,model_comment_id=excluded.model_comment_id,item_fingerprint=excluded.item_fingerprint
+  where public.post_feedback.verdict is distinct from excluded.verdict
+     or public.post_feedback.model_comment_id is distinct from excluded.model_comment_id
+     or public.post_feedback.item_fingerprint is distinct from excluded.item_fingerprint;
+end $$;
+
+create or replace function public.record_meal_report(
+  p_post_id uuid,
+  p_request_id uuid,
+  p_model_comment_id uuid,
+  p_fingerprint text,
+  p_kind text,
+  p_target_item_id uuid,
+  p_reason text,
+  p_note text,
+  p_reasons text[] default null
+) returns uuid
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare r jsonb; shown jsonb; out_id uuid; report_id uuid; previous public.meal_reports;
+  resolved_reason text; resolved_reasons text[];
+  duration_ms int; meal_kind text;
+begin
+  perform 1 from public.posts where id=p_post_id and user_id=auth.uid() and deleted_at is null and status='ready' for update;
+  if not found then raise exception 'Meal unavailable' using errcode='42501';end if;
+  if p_request_id is null or p_model_comment_id is null or p_fingerprint is null or p_kind is null or p_reason is null or p_note is null
+    or char_length(p_note)>280 then raise exception 'Invalid report' using errcode='22023';end if;
+
+  if p_kind = 'numbers' then
+    if p_reason not in ('high','low','wrong_food','other') then
+      raise exception 'Invalid report' using errcode='22023';
+    end if;
+  elsif p_kind = 'down' and p_target_item_id is null then
+    if p_reasons is not null and cardinality(p_reasons) > 0 then
+      if p_reasons <@ array['too_slow','wrong_food','wrong_numbers','confusing','other']::text[] then
+        resolved_reasons := p_reasons;
+        resolved_reason := p_reasons[1];
+      else
+        raise exception 'Invalid report' using errcode='22023';
+      end if;
+    elsif p_reason in ('too_slow','wrong_food','wrong_numbers','confusing','other') then
+      resolved_reason := p_reason;
+      resolved_reasons := array[p_reason];
+    else
+      raise exception 'Invalid report' using errcode='22023';
+    end if;
+  else
+    raise exception 'Invalid report' using errcode='22023';
+  end if;
+
+  select * into previous from public.meal_reports where user_id=auth.uid() and request_id=p_request_id;
+  if found then
+    if previous.post_id is distinct from p_post_id or previous.model_comment_id is distinct from p_model_comment_id
+      or previous.fingerprint is distinct from p_fingerprint or previous.kind is distinct from p_kind
+      or previous.target_item_id is distinct from p_target_item_id or previous.reason is distinct from coalesce(resolved_reason, p_reason)
+      or previous.note is distinct from p_note
+      or coalesce(previous.reasons, array[]::text[]) is distinct from coalesce(resolved_reasons, array[]::text[]) then
+      raise exception 'Request reused' using errcode='22023';
+    end if;
+    return previous.id;
+  end if;
+
+  r:=public.feedback_revision(p_post_id);
+  if r->>'modelCommentId' is distinct from p_model_comment_id::text or r->>'fingerprint' is distinct from p_fingerprint then
+    raise exception 'Meal changed' using errcode='PT409';
+  end if;
+  if p_target_item_id is not null and not exists(select 1 from public.current_post_items where post_id=p_post_id and id=p_target_item_id) then
+    raise exception 'Invalid target' using errcode='22023';
+  end if;
+
+  select case when exists (select 1 from public.post_media m where m.post_id = p.id and m.kind = 'photo') then 'photo' else 'typed' end,
+    round(extract(epoch from (
+      coalesce(
+        (select j.finished_at from public.jobs j where j.post_id = p.id and j.kind = 'analyze' and j.status = 'finished'
+         order by j.finished_at desc nulls last limit 1),
+        clock_timestamp()
+      ) - p.created_at
+    )) * 1000)::int
+  into meal_kind, duration_ms
+  from public.posts p where p.id = p_post_id;
+
+  select jsonb_build_object(
+    'items',coalesce(jsonb_agg(jsonb_build_object('id',i.id,'name',i.name,'portion',i.portion_text,
+      'portion_grams',i.portion_grams,'count_text',i.count_text,'not_eaten_grams',i.not_eaten_grams,'not_eaten_calories',i.not_eaten_calories,'not_eaten_count_text',i.not_eaten_count_text,
+      'food_record',public.meal_report_food_identity(n.source_ref,auth.uid()),
+      'calories',n.calories,'protein_g',n.protein_g,'carbs_g',n.carbs_g,'fat_g',n.fat_g) order by i.id),'[]'::jsonb),
+    'total',jsonb_build_object('calories',sum(n.calories),'protein_g',sum(n.protein_g),'carbs_g',sum(n.carbs_g),'fat_g',sum(n.fat_g)),
+    'missing',jsonb_build_object('calories',count(*) filter(where n.calories is null),'protein_g',count(*) filter(where n.protein_g is null),'carbs_g',count(*) filter(where n.carbs_g is null),'fat_g',count(*) filter(where n.fat_g is null)),
+    'nutrition_basis','consumed_portion',
+    'analysis_duration_ms',duration_ms,
+    'meal_kind',meal_kind,
+    'free_queue',null
+  ) into shown
+  from public.current_post_items i left join public.item_nutrition n on n.post_item_id=i.id where i.post_id=p_post_id;
+
+  select id into out_id from public.meal_report_outbox where post_id=p_post_id and state in ('pending','not_configured','definitely_not_accepted') and attempts<3 order by created_at,id limit 1 for update;
+  if out_id is null then
+    insert into public.meal_report_outbox(post_id) values(p_post_id) returning id into out_id;
+    insert into public.jobs(post_id,kind,payload) values(null,'report_mail',jsonb_build_object('outboxId',out_id));
+  end if;
+
+  insert into public.meal_reports(request_id,post_id,user_id,outbox_id,kind,target_item_id,reason,reasons,note,model_comment_id,fingerprint,snapshot)
+  values(p_request_id,p_post_id,auth.uid(),out_id,p_kind,p_target_item_id,coalesce(resolved_reason,p_reason),resolved_reasons,p_note,p_model_comment_id,p_fingerprint,shown)
+  returning id into report_id;
+
+  if p_kind='down' then
+    insert into public.post_feedback(post_id,user_id,verdict,model_comment_id,item_fingerprint) values(p_post_id,auth.uid(),'down',p_model_comment_id,p_fingerprint)
+    on conflict(post_id,user_id) do update set verdict=excluded.verdict,model_comment_id=excluded.model_comment_id,item_fingerprint=excluded.item_fingerprint;
+  end if;
+  return report_id;
+end $$;
+
+revoke all on function public.record_meal_report(uuid,uuid,uuid,text,text,uuid,text,text,text[]) from public,anon;
+grant execute on function public.record_meal_report(uuid,uuid,uuid,text,text,uuid,text,text,text[]) to authenticated;
+
+create or replace function public.admin_feedback_totals(p_actor uuid)
+returns jsonb
+language plpgsql security definer set search_path=public,pg_temp as $$
+declare result jsonb;
+begin
+  if not exists (select 1 from public.profiles where id = p_actor and role = 'owner') then
+    raise exception 'Unavailable' using errcode = '42501';
+  end if;
+  perform public.admin_begin_view(p_actor, null, 'reports', null);
+  with periods(days) as (values (7), (30)),
+  votes as (
+    select pr.days, pf.verdict, pf.post_id, pf.user_id
+    from periods pr
+    join public.post_feedback pf on pf.created_at >= now() - make_interval(days => pr.days)
+    join public.posts p on p.id = pf.post_id and p.deleted_at is null
+  ),
+  reports as (
+    select pr.days, r.id, r.post_id, r.user_id, r.reason, coalesce(r.reasons, array[r.reason]) as reasons
+    from periods pr
+    join public.meal_reports r on r.created_at >= now() - make_interval(days => pr.days) and r.kind = 'down'
+  ),
+  tallies as (
+    select days, 'thumbs_up' as key, count(*)::int as count from votes where verdict = 'up' group by days
+    union all
+    select days, 'thumbs_down', count(*)::int from votes where verdict = 'down' group by days
+    union all
+    select days, 'too_slow_only', count(*)::int from reports where reasons = array['too_slow']::text[] group by days
+    union all
+    select days, 'data_wrong', count(*)::int from reports
+      where reasons && array['wrong_food','wrong_numbers']::text[] group by days
+    union all
+    select days, 'other_reason', count(*)::int from reports
+      where not (reasons = array['too_slow']::text[])
+        and not (reasons && array['wrong_food','wrong_numbers']::text[]) group by days
+    union all
+    select v.days, 'no_reason', count(*)::int
+    from votes v
+    where v.verdict = 'down'
+      and not exists (select 1 from reports r where r.days = v.days and r.post_id = v.post_id and r.user_id = v.user_id)
+    group by v.days
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('days', days, 'key', key, 'count', count) order by days, key), '[]'::jsonb)
+  into result from tallies;
+  return result;
+end $$;
+
+revoke all on function public.admin_feedback_totals(uuid) from public, anon, authenticated;
+grant execute on function public.admin_feedback_totals(uuid) to service_role;
+
+commit;
