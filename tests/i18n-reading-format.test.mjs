@@ -17,9 +17,9 @@ test('English day labels keep the original UTC anchor and formatting, while Japa
 
 test('LocalTime keeps the viewing zone and English clock while the active locale changes',async()=>{
  const {formatLocalTime,formatLocalDate}=await import('../src/lib/time/local.ts');
- const value='2026-11-24T01:00:00Z',zone='America/Edmonton';
- assert.equal(formatLocalTime('en',value,zone),'6:00 PM');
- assert.equal(formatLocalTime('ja',value,zone),'18:00');
+ const value='2026-11-24T01:00:00Z',zone='America/New_York';
+ assert.equal(formatLocalTime('en',value,zone),'8:00 PM');
+ assert.equal(formatLocalTime('ja',value,zone),'20:00');
  assert.equal(formatLocalDate('ja',value,zone),'11月23日(月)');
  assert.equal(formatLocalTime('ja','invalid',zone),'');
 });

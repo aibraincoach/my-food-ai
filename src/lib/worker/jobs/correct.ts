@@ -7,6 +7,7 @@ import {foodSourceContext,readJapaneseName,withJapaneseNames,japaneseRetrievalIn
 import {scaleFoodReference} from '@/lib/mext/resolve';
 import {freshRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
 import {replayFoodBase} from '@/lib/worker/replay-food-base';
+import {HandEditStop,handEdits,readItemHistory,startingRevision} from '@/lib/worker/hand-edits';
 import {resolveMatchedDrinkNutrition} from '@/lib/fdc/drink-volume-nutrition';
 import {photoDrinkVolume as drinkVolume,retainedDrinkVolume} from '@/lib/intake/drink-volume';
 import {itemAppName} from '@/lib/nutrition/app-name';
@@ -85,13 +86,22 @@ const correct:JobHandler=async(admin,job)=>{
    const comments=thread.filter(comment=>comment.author==='user'&&!comment.reverted_at);
    const {data:photos,error:photoError,status:photoStatus}=await admin.from('post_media').select('id,storage_path').eq('post_id',job.post_id).eq('kind','photo').eq('not_eaten',true).order('position').order('id');
    if(photoError)throw ioError('Leftovers photos could not be read.',photoError,photoStatus);
-   const replayed=await replayFoodBase(admin,job.post_id,removalBaseItems(base),comments,photos??[],post.user_id);
+   const history=await readItemHistory(admin,job.post_id);
+   let replayed:Awaited<ReturnType<typeof replayFoodBase>>|null=null;
+   try{replayed=await replayFoodBase(admin,job.post_id,removalBaseItems(base),comments,photos??[],post.user_id,handEdits(history,thread,startingRevision(history,thread).analysed,false));}
+   catch(cause){if(!(cause instanceof HandEditStop))throw cause;}
+   // A change made by hand that can't be placed among the newly read foods: read the added photo against the meal as it is now.
+   if(replayed){
    const totals=sumNutrition(replayed.items),labels=approximationLabels(replayed.items);
    const reply=mealSummaryMessage(totals,labels,replayed.items.map(item=>({name:item.name,sourceRef:item.source_ref})));
    await flushJobTraces(admin);
    const {error,status}=await admin.rpc('persist_food_photo_correction',{p_post_id:job.post_id,p_job_id:job.id,p_expected:items.map(item=>item.id),p_items:replayed.rows.map(row=>{const same=items.filter(item=>item.name===row.name);return {...row,supersedes:same.length===1?same[0].id:null};}),p_message:reply,p_base:base,p_comments:comments.map(comment=>comment.id),p_photos:(photos??[]).map(photo=>photo.id)});
    if(error)throw ioError('Added photo and food analysis base could not be saved.',error,status);
    await markReady(job.post_id,admin,job.id);return;
+   }
+   // A later removal starts from this analysis, so it has to match the photos the meal has now.
+   const {error,status}=await admin.from('posts').update({removal_analysis_base:base}).eq('id',job.post_id);
+   if(error)throw ioError('Food analysis base could not be saved.',error,status);
   }
  }
  const {rows,result,approximations}=await replayCorrection(admin,job.post_id,items,window.pending,window.history,photoAdded);

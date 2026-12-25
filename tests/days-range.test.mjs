@@ -33,7 +33,7 @@ test('two requested days a month apart read separate windows rather than the gap
 test('prior-day SQL and today SQL do not overlap, including DST and extreme zones',async()=>{
  const {createClient}=await import('@supabase/supabase-js');
  const {getDayTotals,getDays,shiftDay}=await import('../src/lib/posts/days.ts');
- for(const [zone,today,hours] of [['UTC','2026-11-02',24],['America/Edmonton','2026-11-02',25],['America/Edmonton','2026-03-09',23],['Pacific/Kiritimati','2026-11-02',24],['Etc/GMT+12','2026-11-02',24]]){
+ for(const [zone,today,hours] of [['UTC','2026-11-02',24],['America/New_York','2026-11-02',25],['America/New_York','2026-03-09',23],['Pacific/Kiritimati','2026-11-02',24],['Etc/GMT+12','2026-11-02',24]]){
   const reads=[];
   const db=createClient('https://fixture.invalid','fixture',{global:{fetch:async input=>{const url=new URL(input instanceof Request?input.url:String(input));reads.push({table:url.pathname.split('/').at(-1),bounds:url.searchParams.getAll('eaten_at')});return Response.json([]);}}});
   const yesterday=shiftDay(today,-1);

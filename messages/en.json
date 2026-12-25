@@ -1661,6 +1661,8 @@
     "remainderCount": "{count} {unit}",
     "consumedCount": "{count} of {total} {unit}",
     "productCorrected": "Product corrected to {name}.",
+    "correctionNotRemoved": "The correction \"{text}\" was not removed, because it could not be separated from a change you made by hand. The meal is unchanged.",
+    "photoRemovalKeptFoods": "The photo was removed, but the foods and amounts were not changed, because you edited some of them by hand. Check them and correct any that are wrong.",
     "trace": "trace",
     "includesTraceAmounts": "Includes trace amounts.",
     "approxMext": "Nutrition for {name} is taken from the closest MEXT record, {basis}."

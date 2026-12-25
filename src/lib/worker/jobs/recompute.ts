@@ -1,10 +1,11 @@
 import {checkWording} from '@/lib/pipeline/wording-check';
-import {mealSummaryMessage,formatCommentMessage,type MealSummaryMessage} from '@/lib/posts/comment-message';
+import {mealSummaryMessage,formatCommentMessage,type MealSummaryMessage,type CommentMessage} from '@/lib/posts/comment-message';
 import {createMealReferenceMatcher} from '@/lib/mext/meal-match';
 import {foodSourceContext} from '@/lib/mext/context';
 import {scaleFoodReference} from '@/lib/mext/resolve';
 import {repairSavedCopy} from '@/lib/posts/saved-copy-repair';
 import {replayFoodBase} from '@/lib/worker/replay-food-base';
+import {HandEditStop,handEdits,readItemHistory,startingRevision} from '@/lib/worker/hand-edits';
 import {freshRemovalAnalysisBase,readRemovalAnalysisBase,removalBaseItems} from '@/lib/worker/removal-analysis-base';
 import {resolveMatchedDrinkNutrition} from '@/lib/fdc/drink-volume-nutrition';
 import {photoDrinkVolume} from '@/lib/intake/drink-volume';
@@ -128,30 +129,6 @@ export default async function recompute(admin: SupabaseClient, job: JobRow): Pro
   await refreshOperatorSavedMeal(admin, job);
 }
 
-// #986: one transaction writes one revision, so its rows share created_at. A correction, a leftovers
-// photo and a removal each write a model reply at that instant; an operator revision writes none.
-// The rebuild starts from the newest operator revision after the first analysis:
-// - a re-analysis (scripts/numbers/12-reanalyse.sql): every earlier row was superseded before it;
-// - a re-match (11-rematch.sql): the copy written in the transaction that superseded the rows before
-//   it, unless that copy holds a correction or leftovers, because the corrections that are kept are
-//   replayed on top of the starting rows.
-type RevisionRow={created_at:string;superseded_at?:string|null;not_eaten_grams?:unknown;not_eaten_count_text?:unknown};
-type RevisionComment={author:string;created_at:string;reverted_at?:string|null};
-function analysisRevision(rows:RevisionRow[],thread:RevisionComment[],first:string):string{
- const replies=new Set(thread.filter(comment=>comment.author==='model').map(comment=>comment.created_at));
- let base=first;
- for(const at of new Set(rows.map(row=>row.created_at))){
-  const time=Date.parse(at);
-  if(replies.has(at)||time<=Date.parse(first))continue;
-  if(rows.some(row=>row.superseded_at===at)){
-   const corrected=rows.some(row=>row.created_at===at&&(row.not_eaten_grams!=null||row.not_eaten_count_text!=null))
-    ||thread.some(comment=>comment.author==='user'&&Date.parse(comment.created_at)<time&&(!comment.reverted_at||Date.parse(comment.reverted_at)>time));
-   if(!corrected)base=at;
-  }else if(rows.every(row=>Date.parse(row.created_at)>=time||(row.superseded_at!=null&&Date.parse(row.superseded_at)<time)))base=at;
- }
- return base;
-}
-
 async function rebuildRemoved(admin:SupabaseClient,job:JobRow){
  const postId=job.post_id!;
  if(job.payload.removal_rebuilt===true){await markReady(postId,admin,job.id);return;}
@@ -168,26 +145,30 @@ async function rebuildRemoved(admin:SupabaseClient,job:JobRow){
  const thread=await readWorkerComments(admin,postId);
  const freshBase=(job.payload.food_photo_removed===true||(job.payload.media_unmarked===true&&post.removal_analysis_base!=null))?await freshRemovalAnalysisBase(admin,postId,job.id,foodIds):null;
  const baseRows=freshBase??readRemovalAnalysisBase(post.removal_analysis_base,foodIds);
- let items:import('@/lib/nutrition/totals').CurrentItem[];
- if(baseRows){items=removalBaseItems(baseRows);}
- else {
- const {data:original,error:originalError,status:originalStatus}=await admin.from('post_items').select('*,item_nutrition(*)').eq('post_id',postId).eq('source','model').order('created_at').order('id');
- if(originalError)throw ioError('Original meal could not be read.',originalError,originalStatus);
- // Initial analysis inserts all its items in one transaction. Later model
- // revisions share source=model, so use the earliest revision timestamp.
- const first=thread.find(comment=>comment.author==='model')?.created_at??original?.[0]?.created_at;
- if(!first&&current.length)throw Error('Original meal revision is unavailable.');
- const base=first?analysisRevision(original??[],thread,first):first;
- items=(original??[]).filter(row=>row.created_at===base).map(row=>{
+ const history=await readItemHistory(admin,postId);
+ // The earliest revision is the analysis, or the product or copy the meal was made from; an operator revision can replace it.
+ const start=startingRevision(history,thread);
+ if(!baseRows&&!start.base&&current.length)throw Error('Original meal revision is unavailable.');
+ let items:import('@/lib/nutrition/totals').CurrentItem[]=baseRows?removalBaseItems(baseRows):history.filter(row=>row.created_at===start.base).map(row=>{
   const nutrition=Array.isArray(row.item_nutrition)?row.item_nutrition[0]:row.item_nutrition;
   if(!nutrition)throw Error('Original meal nutrition is unavailable.');
   return {...row,...requireStoredNutrition(nutrition),id:row.id,not_eaten_grams:null,not_eaten_calories:null,not_eaten_count_text:null};
  });
- }
  const comments=thread.filter(row=>row.author==='user'&&!row.reverted_at);
  const {data:photos,error:photoError,status:photoStatus}=await admin.from('post_media').select('id,storage_path').eq('post_id',postId).eq('kind','photo').eq('not_eaten',true).order('position').order('id');
  if(photoError)throw ioError('Leftovers photos could not be read.',photoError,photoStatus);
- const replayed=await replayFoodBase(admin,postId,items,comments,photos??[],post.user_id);
+ let replayed:Awaited<ReturnType<typeof replayFoodBase>>;
+ try{replayed=await replayFoodBase(admin,postId,items,comments,photos??[],post.user_id,handEdits(history,thread,baseRows?start.analysed:start.base,!baseRows));}
+ catch(cause){
+  if(!(cause instanceof HandEditStop))throw cause;
+  // Keep the foods as they are, put a removed correction back, and say so. Failing the meal would hide it from the day.
+  const asked=thread.find(comment=>comment.id===job.payload.comment_id);
+  const note:CommentMessage={code:'removalStopped',values:{correction:job.payload.reason==='correction_reverted'?(asked?.body??'').slice(0,60):null}};
+  await flushJobTraces(admin);
+  const {error,status}=await admin.rpc('persist_removal_stopped',{p_post_id:postId,p_job_id:job.id,p_expected:current.map(item=>item.id),p_message:note,...(freshBase?{p_base:freshBase}:{})});
+  if(error)throw ioError('The kept meal could not be saved.',error,status);
+  await markReady(postId,admin,job.id,{notify:false});return;
+ }
  const rows=replayed.rows;items=replayed.items;
  const labels=approximationLabels(items);
  const summary=mealSummaryMessage(sumNutrition(items),labels,items.map(item=>({name:item.name,sourceRef:item.source_ref})));
