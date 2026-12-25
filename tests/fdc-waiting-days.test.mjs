@@ -204,7 +204,7 @@ test('the day summary and notice copy follow the waiting state', () => {
   assert.equal(messages.days.consumedSoFarSummary, 'Consumed so far: {kcal} kcal · {count, plural, one {1 meal} other {{count} meals}}, {waiting} waiting');
   assert.equal(messages.days.waitingDatabaseSummary, 'Waiting for the food database · {count, plural, one {1 meal} other {{count} meals}}');
   assert.equal(messages.days.dayOutageDown, "The USDA food database is down. {count, plural, one {1 meal} other {{count} meals}} will finish when it's back.");
-  assert.equal(messages.days.dayOutageBusy, 'The food database is busy. {count, plural, one {This meal} other {These meals}} will finish soon.');
+  assert.equal(messages.days.dayOutageBusy, 'The food database is busy. {count, plural, =1 {This meal} other {These meals}} will finish soon.');
   assert.equal(messages.days.waitingRowLabel, 'Waiting');
 });
 

@@ -37,7 +37,7 @@ async function fixture({comments=[],photos=[],reason='media_removed',commentId,a
   if(path.endsWith('/post_items'))return Response.json([{...food('identify',400),name,item_nutrition:{...nutrition('identify',400),...(approximation?{micronutrients:[{nutrientId:1008,nutrientName:'Energy',unitName:'KCAL',value:400,basis:'portion',approximation:{...approximation,sourceRef:'123'}}]}:{})}},{...food('current',50,'2026-11-02T00:01:00Z'),item_nutrition:nutrition('current',50)}]);
   if(path.endsWith('/jobs')){
    calls.receiptReads.push(Object.fromEntries(url.searchParams));
-   assert.equal(init.method,'GET');assert.equal(url.searchParams.get('select'),'id,payload');assert.equal(url.searchParams.get('post_id'),'eq.post');assert.equal(url.searchParams.get('kind'),'eq.remainder');assert.equal(url.searchParams.get('payload'),'cs.{"remainder_applied":true}');
+   assert.equal(init.method,'GET');assert.equal(url.searchParams.get('select'),'id,payload,created_at,finished_at');assert.equal(url.searchParams.get('post_id'),'eq.post');assert.equal(url.searchParams.get('kind'),'eq.remainder');assert.equal(url.searchParams.get('payload'),'cs.{"remainder_applied":true}');
    if(receiptFailure)return Response.json({message:'Fixture accepted-receipt read unavailable',code:'XX000'},{status:503});
    return Response.json(receipts??photos.map(receipt));
   }

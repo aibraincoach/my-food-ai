@@ -15,9 +15,9 @@ test('local midnight changes its display date without mutating the instant',()=>
  assert.equal(instant,'2026-10-30T15:30:00Z');
 });
 test('DST repeated hour maps distinct instants to the correct local clock',()=>{
- assert.match(formatLocalTime('en','2026-11-01T07:30:00Z','America/Edmonton'),/1:30\s*(AM|a\.m\.)/);
- assert.match(formatLocalTime('en','2026-11-01T08:30:00Z','America/Edmonton'),/1:30\s*(AM|a\.m\.)/);
- assert.match(formatLocalTime('en','2026-11-01T09:30:00Z','America/Edmonton'),/2:30\s*(AM|a\.m\.)/);
+ assert.match(formatLocalTime('en','2026-11-01T07:30:00Z','America/Denver'),/1:30\s*(AM|a\.m\.)/);
+ assert.match(formatLocalTime('en','2026-11-01T08:30:00Z','America/Denver'),/1:30\s*(AM|a\.m\.)/);
+ assert.match(formatLocalTime('en','2026-11-01T09:30:00Z','America/Denver'),/2:30\s*(AM|a\.m\.)/);
 });
 test('invalid instants never print an invalid clock',()=>{
  assert.equal(formatLocalTime('en','bad','Asia/Tokyo'),'');assert.equal(formatLocalDate('en','bad','Asia/Tokyo'),'');

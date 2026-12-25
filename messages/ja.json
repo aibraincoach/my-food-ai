@@ -1663,6 +1663,8 @@
     "remainderCount": "{count}{unit}",
     "consumedCount": "{total}{unit}のうち{count}{unit}",
     "productCorrected": "商品を{name}に修正しました。",
+    "correctionNotRemoved": "手動で変更した内容と切り分けられないため、修正「{text}」は取り消せませんでした。食事の内容は変わっていません。",
+    "photoRemovalKeptFoods": "写真の変更は保存しましたが、手動で編集した内容があるため、食品と量はそのままにしています。内容を確認し、違うところがあれば修正してください。",
     "trace": "微量",
     "includesTraceAmounts": "微量を含みます。",
     "approxMext": "{name}の栄養は、最も近い MEXT の記録（{basis}）に基づいています。"

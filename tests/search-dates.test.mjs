@@ -15,11 +15,11 @@ test('today follows the local calendar in a positive-offset zone', () => {
   assert.equal(query.to,'2026-10-25T15:00:00.000Z');
 });
 test('local day bounds retain the DST spring and autumn day lengths', () => {
-  const start=localDateStart('2026-03-08','America/Edmonton');
-  const end=localDateStart('2026-03-09','America/Edmonton');
+  const start=localDateStart('2026-03-08','America/Denver');
+  const end=localDateStart('2026-03-09','America/Denver');
   assert.equal((Date.parse(end)-Date.parse(start))/3600000,23);
-  const autumn=localDateStart('2026-11-01','America/Edmonton');
-  const next=localDateStart('2026-11-02','America/Edmonton');
+  const autumn=localDateStart('2026-11-01','America/Denver');
+  const next=localDateStart('2026-11-02','America/Denver');
   assert.equal((Date.parse(next)-Date.parse(autumn))/3600000,25);
 });
 test('model local date bounds and invalid zones are handled explicitly', () => {

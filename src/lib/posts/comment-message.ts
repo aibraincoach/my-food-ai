@@ -15,6 +15,7 @@ export type MealSummaryMessage={code:'mealSummary';values:
 export type CommentMessage=MealSummaryMessage
  | {code:'editRemoved';values:{name:string|null}}
  | {code:'productCorrected';values:{name:string|null}}
+ | {code:'removalStopped';values:{correction:string|null}}
  | {code:'editAdded'|'editRenamed'|'editPortion';values:{name:string|null;before:string|null;grams:number|null;amount:number|null;unit:'g'|'oz'|'cup'|'piece'}};
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const text=(v:unknown):v is string=>typeof v==='string';
@@ -44,6 +45,7 @@ export function parseCommentMessage(raw:unknown):CommentMessage {
    if(v.kind==='leftovers'&&Array.isArray(v.leftovers)&&v.leftovers.every(quantity)&&Array.isArray(v.consumed)&&v.consumed.every(quantity)&&nullableNumber(v.omitted)&&nullableNumber(v.calories))return raw as CommentMessage;
    break;
   case 'editRemoved':case 'productCorrected':if(nullableText(v.name))return raw as CommentMessage;break;
+  case 'removalStopped':if(nullableText(v.correction))return raw as CommentMessage;break;
   case 'editAdded':case 'editRenamed':case 'editPortion':
    if(nullableText(v.name)&&nullableText(v.before)&&nullableNumber(v.grams)&&(v.grams===null||numeric(v.grams)&&v.grams>0)&&nullableNumber(v.amount)&&['g','oz','cup','piece'].includes(String(v.unit))&&(v.unit==='g'||numeric(v.amount)&&v.amount>0))return raw as CommentMessage;
  }
@@ -78,6 +80,7 @@ export function formatCommentMessage(raw:unknown,t:NutritionTranslator,locale:Lo
  }
  if(message.code==='editRemoved')return t('editRemoved',{name:message.values.name??t('anItem')});
  if(message.code==='productCorrected')return t('productCorrected',{name:message.values.name??t('anItem')});
+ if(message.code==='removalStopped')return message.values.correction===null?t('photoRemovalKeptFoods'):t('correctionNotRemoved',{text:message.values.correction});
  const edit=message.values;
  const grams=edit.grams===null?t('unavailable'):formatNumber(locale,edit.grams,{useGrouping:false,maximumFractionDigits:20});
  const amount=edit.unit==='g'?t('editGrams',{grams}):t('editUnitAmount',{grams,amount:formatNumber(locale,edit.amount!,{useGrouping:false,maximumFractionDigits:20}),count:edit.amount!,unit:edit.unit});
