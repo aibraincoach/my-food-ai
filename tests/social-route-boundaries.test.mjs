@@ -207,6 +207,7 @@ test('denied push permission still lets the owner turn group notify off',async()
  assert.deepEqual(requests[0].value,{suggestions:true,notify:false});
 });
 
+const apiText=()=>'';
 test('Meals to People and back searches the carried query once per mount without retyping',async()=>{
  const jsx={Fragment:'Fragment',jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})},translations=new Map(),fetches=[],followRequests=[];
  function mount(kind,initialQuery){
@@ -214,6 +215,7 @@ test('Meals to People and back searches the carried query once per mount without
   const hooks={useState(initial){const i=index++;cells[i]??={value:typeof initial==='function'?initial():initial};return[cells[i].value,value=>{cells[i].value=typeof value==='function'?value(cells[i].value):value}];},useRef(value){const i=index++;cells[i]??={current:value};return cells[i];},useCallback(fn,deps){const i=index++;if(changed(cells[i]?.deps,deps))cells[i]={value:fn,deps};return cells[i].value;},useEffect(fn,deps){const i=index++;if(changed(cells[i]?.deps,deps)){effects.push(()=>{cells[i]?.cleanup?.();cells[i]={deps,cleanup:fn()}});}}};
   const requireUI=name=>{
    if(name==='react')return hooks;if(name==='react/jsx-runtime')return jsx;
+   if(name==='@/i18n/api-error-text')return{useApiFailureText:()=>apiText};
    if(name==='@/lib/search/client')return{readMealSearch:async q=>{fetches.push('/api/search?q='+encodeURIComponent(q)+'&tz=UTC');return{posts:[{id:post,caption:'Mocha fixture',eaten_at:'2026-12-05T12:00:00Z',items:[],photoUrl:null}],truncated:false};}};
    if(name==='@/lib/nutrition/totals')return nutritionTotals;
    if(name==='@/lib/nutrition/app-name')return appNames;

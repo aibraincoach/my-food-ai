@@ -29,6 +29,7 @@ export async function createToken(userId: string, name: string, db: SupabaseClie
   if (typeof name !== 'string' || !name.trim() || [...name.trim()].length > 40 || name.includes('\0')) throw new AgentError("route_5e56bcb7c8d1");
   const token = randomToken(mode,kind);
   const { data, error } = await db.from('agent_tokens').insert({ user_id: userId, name: name.trim(),mode,access_kind:kind, token_hash: hashToken(token), token_last4: token.slice(-4) }).select('id,name,expires_at').single();
+  if (error?.code === 'P4290') throw new AgentError('agentConnectionLimit', 429);
   if (error || !data) throw new AgentError("route_e9844fc0e758", AGENT_ERROR_STATUS.unavailable);
   if(kind==='link'&&(!data.expires_at||!Number.isFinite(Date.parse(data.expires_at))))throw new AgentError('route_e9844fc0e758',503);
   return { id: data.id as string, name: data.name as string, token,mode,access_kind:kind,expires_at:(data.expires_at??null) as string|null };
