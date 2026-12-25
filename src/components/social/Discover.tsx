@@ -173,7 +173,7 @@ function Follow({handle,state,example,signedIn,onFollow,followRequest}:{
 
 function DiscoverCard({meal:initial,followState,signedIn,onJoin,onFollow,followRequest}:{meal:DiscoverMeal;followState:FollowState;onJoin:()=>void}&FollowActions) {
   const locale=useLocale() as Locale;
-  const nutrition=useTranslations('nutrition');
+  const nutrition=useTranslations('nutrition'),social=useTranslations('social');
   const {card:meal,element}=useSharedCard(initial,signedIn);
   const t=useTranslations('discover');
   return <article className="min-w-0 pb-4"><div ref={element}>
@@ -191,8 +191,8 @@ function DiscoverCard({meal:initial,followState,signedIn,onJoin,onFollow,followR
     </Link>
     {!meal.example&&<MealReactions postId={meal.id} signedIn={signedIn} likes={meal.like_count} comments={meal.comment_count} liked={meal.liked_by_me} onJoin={onJoin}/>}
     <SharedNumbersBox numbers={numbersOf(meal)}><div className="flex items-baseline gap-1.5">
-      <span className="text-[24px] font-light">{formatTotalEnergy(sumNutrition(meal.items),nutrition,locale)}</span>
-      <span className="text-[13px] text-muted">kcal</span>
+      <p data-discover-total className="min-w-0 truncate"><span className="text-[24px] font-light">{formatTotalEnergy(sumNutrition(meal.items),nutrition,locale)}</span> <span className="text-[13px] text-muted">kcal</span></p>
+      {numbersOf(meal)==='updating'&&<span role="status" className="ml-auto shrink-0 whitespace-nowrap ps-2 text-[12px] text-muted">{social('numbersUpdating')}</span>}
     </div></SharedNumbersBox>
   </div></article>;
 }

@@ -30,6 +30,8 @@ const sql = (q) =>
     input: q,
     encoding: 'utf8',
   }).trim();
+const sqlLast = (q) => sql(q).split('\n').filter(Boolean).pop();
+const sqlJson = (q) => JSON.parse(sqlLast(q));
 const photoBytes = await fs.readFile(new URL('./storage-photo.jpg', import.meta.url));
 
 async function writeSession(email, password, outPath) {
@@ -105,11 +107,17 @@ async function seedAdminTotals() {
   sql(`insert into auth.users(id) values ('${reporter}') on conflict do nothing;
     insert into public.profiles(id, handle, role) values ('${reporter}', 'rep_${reporter.slice(0, 8)}', 'user') on conflict do nothing;`);
   const p = await addMeal(reporter, { status: 'ready', agoSec: 3600, photo: true, eatenOffsetMin: 60, caption: 'Report seed' });
-  sql(`select set_config('request.jwt.claims', jsonb_build_object('sub', '${reporter}', 'role', 'authenticated')::text, true);`);
-  const revObj = JSON.parse(sql(`select public.feedback_revision('${p}')::text;`));
+  const authSql = `begin;
+set local role authenticated;
+select set_config('request.jwt.claims', jsonb_build_object('sub', '${reporter}', 'role', 'authenticated')::text, true);`;
+  const revObj = sqlJson(`${authSql}
+select public.feedback_revision('${p}')::text;
+commit;`);
   const m = sql(`select id from public.post_comments where post_id='${p}' and author='model' limit 1;`);
-  sql(`select public.save_revision_feedback('${p}', '${m}', '${revObj.fingerprint}', 'down');
-    select public.record_meal_report('${p}', '${randomUUID()}', '${m}', '${revObj.fingerprint}', 'down', null, 'too_slow', '', array['too_slow']::text[]);`);
+  sql(`${authSql}
+select public.save_revision_feedback('${p}', '${m}', '${revObj.fingerprint}', 'down');
+select public.record_meal_report('${p}', '${randomUUID()}', '${m}', '${revObj.fingerprint}', 'down', null, 'too_slow', '', array['too_slow']::text[]);
+commit;`);
 }
 
 if (process.argv[2] === 'cleanup') {

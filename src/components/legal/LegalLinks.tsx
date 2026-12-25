@@ -13,7 +13,7 @@ export default async function LegalLinks({locale,landmark=true}: {locale?: Legal
     <Link href={`/terms?lang=${language}`} className="inline-flex min-h-tap items-center underline underline-offset-4">{labels.terms}</Link>
     <Link href="/api" className="inline-flex min-h-tap items-center underline underline-offset-4">{labels.apiAndAgents}</Link>
   </>;
-  const className="flex flex-wrap justify-center gap-x-6 px-inset py-4 text-detail text-muted";
+  const className="flex flex-wrap justify-center gap-x-4 px-inset py-4 text-detail text-muted";
   return landmark ? <nav aria-label={labels.navigation} data-legal-links className={className}>{links}</nav> : <div data-legal-links className={className}>{links}</div>;
 }
 
