@@ -1,5 +1,5 @@
 // Client-side normalization drops EXIF/GPS and bakes orientation into the pixels.
-import {ORIGINAL_PHOTO_LONG_SIDE} from './photo-limits';
+import {MAX_ORIGINAL_PHOTO_BYTES,ORIGINAL_PHOTO_LONG_SIDE} from './photo-limits';
 import {CaptureFailureError} from '@/lib/posts/capture-failure';
 
 export interface ReencodedShot {original:Blob;feed:Blob;phash:string;width:number;height:number}
@@ -19,7 +19,10 @@ function differenceHash(source:HTMLCanvasElement):string{
 async function scaledJpeg(img:HTMLImageElement,longSide:number,withHash=false){
  for(let attempt=0;;attempt++){
   let canvas:HTMLCanvasElement|undefined;
-  try{canvas=drawScaled(img,longSide);const blob=await toJpeg(canvas);return{blob,width:canvas.width,height:canvas.height,phash:withHash?differenceHash(canvas):''};}
+  try{canvas=drawScaled(img,longSide);const blob=await toJpeg(canvas);
+   // Storage refuses anything larger, so say it before the upload starts.
+   if(blob.size>MAX_ORIGINAL_PHOTO_BYTES)throw new EncodingFailure('export');
+   return{blob,width:canvas.width,height:canvas.height,phash:withHash?differenceHash(canvas):''};}
   catch(error){if(!(error instanceof EncodingFailure)||error.kind==='decode'||attempt===1)throw error;}
   finally{if(canvas)release(canvas);}
  }

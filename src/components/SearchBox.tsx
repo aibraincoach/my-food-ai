@@ -1,5 +1,6 @@
 "use client";
-import {readMealSearch} from '@/lib/search/client';
+import {MealSearchRefused,readMealSearch} from '@/lib/search/client';
+import {useApiFailureText} from '@/i18n/api-error-text';
 import {displayItemName} from '@/lib/nutrition/app-name';
 import {photoDrinkVolume} from "@/lib/intake/drink-volume";
 import {hasNutrientTrace} from '@/lib/nutrition/totals';
@@ -16,7 +17,7 @@ import PostCard from "@/components/PostCard";
 import SearchTabs from '@/components/social/SearchTabs';
 import VoiceButton from "@/components/VoiceButton";
 export default function SearchBox({initialQuery=''}:{initialQuery?:string}){
- const tn=useTranslations('nutrition');
+ const tn=useTranslations('nutrition'),apiError=useApiFailureText();
   const t=useTranslations("search"),locale=useLocale();
   const [query,setQuery]=useState(initialQuery);const [posts,setPosts]=useState<FeedPost[]>([]);const [status,setStatus]=useState(()=>initialQuery.trim()?t("searching"):"");const [truncated,setTruncated]=useState(false);const current=useRef(0);
   const field=useRef<HTMLInputElement>(null);const results=useRef<HTMLDivElement>(null);
@@ -24,12 +25,12 @@ export default function SearchBox({initialQuery=''}:{initialQuery?:string}){
   const search=useCallback((q:string)=>{
     pending.current?.abort();const controller=new AbortController();pending.current=controller;
     const request=++current.current;
-    void readMealSearch(q,controller.signal,locale).then(data=>{if(request===current.current){setPosts(data.posts);setTruncated(data.truncated);setStatus(data.posts.length?"":t("noMeals"));}}).catch(()=>{if(request===current.current)setStatus(t("failed"));}).finally(()=>{if(pending.current===controller)pending.current=null;});
-  },[t,locale]);
+    void readMealSearch(q,controller.signal,locale).then(data=>{if(request===current.current){setPosts(data.posts);setTruncated(data.truncated);setStatus(data.posts.length?"":t("noMeals"));}}).catch(error=>{if(request===current.current)setStatus(error instanceof MealSearchRefused?apiError(error.body,"route_5009b2086617"):t("failed"));}).finally(()=>{if(pending.current===controller)pending.current=null;});
+  },[t,locale,apiError]);
   const cancelSearch=useCallback(()=>{current.current++;pending.current?.abort();pending.current=null;},[]);
   useEffect(()=>{if(initialQuery.trim())void search(initialQuery);return cancelSearch;},[initialQuery,search,cancelSearch]);
   useEffect(()=>{if(new URLSearchParams(window.location.search).has('focus'))field.current?.focus();},[]);
-  useEffect(()=>{const refresh=(event:Event)=>{const id=(event as CustomEvent<{id:string}>).detail?.id;setPosts(old=>old.filter(post=>post.id!==id));if(!query.trim()){cancelSearch();return;}setStatus(t("searching"));void search(query);};window.addEventListener('post-deleted',refresh);return()=>window.removeEventListener('post-deleted',refresh);},[query,t,search,cancelSearch]);
+  useEffect(()=>{const refresh=(event:Event)=>{const id=(event as CustomEvent<{id:string}>).detail?.id;setPosts(old=>old.filter(post=>post.id!==id));};window.addEventListener('post-deleted',refresh);return()=>window.removeEventListener('post-deleted',refresh);},[]);
   return <><form className="px-screen-x pb-sheet-top desktop:px-0 desktop:pt-0 desktop:pb-4" onSubmit={event=>{event.preventDefault();setStatus(t("searching"));setPosts([]);setTruncated(false);void search(query);}}><div className="flex flex-wrap items-center gap-tooltip-y"><label className="min-w-0 flex-1 desktop:focus-within:ring-2 desktop:focus-within:ring-text desktop:h-12 flex h-tap items-center gap-tooltip-y rounded-field bg-field px-tooltip-x"><Icon name="search" size={tokens.spacing["icon-small"]+tokens.spacing.grid} className="text-muted"/><input ref={field} onKeyDown={event=>{if(!matchMedia("(min-width:1024px)").matches)return;if(event.key==="Escape"){event.preventDefault();if(query){cancelSearch();setQuery("");setPosts([]);setStatus("");}else field.current?.blur();}if(event.key==="ArrowDown"){event.preventDefault();results.current?.querySelector<HTMLAnchorElement>("a")?.focus();}}} className="h-full min-w-0 flex-1 bg-transparent text-body outline-none" aria-label={t("meals")} placeholder={t("meals")} value={query} onChange={event=>setQuery(event.target.value)}/><kbd className="hidden rounded-chip border border-line bg-white px-[6px] text-[11px] leading-[22px] text-muted desktop:block">Esc</kbd></label><VoiceButton value={query} onChange={setQuery} max={200} className="contents"/></div></form>
   <SearchTabs tab="meals" query={query}/>
   <p className="px-screen-x text-detail text-muted" role="status">{status}</p>

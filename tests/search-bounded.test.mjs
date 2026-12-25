@@ -1,11 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import vm from 'node:vm';import ts from 'typescript';import {readFileSync} from 'node:fs';
 import {createTranslator} from 'next-intl';
-import {readMealSearch} from '../src/lib/search/client.ts';
+import {MealSearchRefused,readMealSearch} from '../src/lib/search/client.ts';
 import {displayItemName} from '../src/lib/nutrition/app-name.ts';
 import {SEARCH_CLIENT_TIMEOUT_MS,SEARCH_SERVER_TIMEOUT_MS} from '../src/lib/search/deadline.ts';
 const messages=JSON.parse(readFileSync('messages/en.json','utf8'));
 const turn=()=>new Promise(setImmediate);
+const apiText=(body,missing)=>messages.api[body?.message_code??missing];
 function mount(query){
  const cells=[],translations=new Map(),pending=[];let index=0;const events=Object.assign(new EventTarget(),{location:{search:''}});
  const same=(a,b)=>a&&b&&a.length===b.length&&a.every((v,i)=>v===b[i]);
@@ -14,7 +15,8 @@ function mount(query){
  const code=ts.transpileModule(readFileSync('src/components/SearchBox.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
  vm.runInNewContext(code,{exports,window:events,AbortController,URLSearchParams,require(name){
   if(name==='react')return hooks;if(name==='react/jsx-runtime')return jsx;
-  if(name==='@/lib/search/client')return{readMealSearch};
+  if(name==='@/lib/search/client')return{MealSearchRefused,readMealSearch};
+  if(name==='@/i18n/api-error-text')return{useApiFailureText:()=>apiText};
   if(name==='@/lib/nutrition/app-name')return{displayItemName};
   if(name==='next-intl')return{useLocale:()=> 'en',useTranslations:namespace=>{if(!translations.has(namespace))translations.set(namespace,createTranslator({locale:'en',namespace,messages}));return translations.get(namespace);}};
   if(name==='@/lib/theme/tokens')return{tokens:{spacing:{'icon-small':16,grid:4}}};
@@ -25,7 +27,7 @@ function mount(query){
   if(name==='next/link'||name.startsWith('@/components/')||name==='./LiveNutritionCard')return{default:name,Icon:'Icon'};
   throw Error('Unexpected fixture dependency '+name);
  }});
- return{render(){index=0;const tree=exports.default({initialQuery:query});for(const fn of pending.splice(0))fn();return tree;},close(){for(const cell of cells)cell?.cleanup?.();}};
+ return{render(){index=0;const tree=exports.default({initialQuery:query});for(const fn of pending.splice(0))fn();return tree;},deleted(id){events.dispatchEvent(Object.assign(new Event('post-deleted'),{detail:{id}}));},close(){for(const cell of cells)cell?.cleanup?.();}};
 }
 const text=node=>typeof node==='string'?node:typeof node==='number'?String(node):!node?'':Array.isArray(node)?node.map(text).join(''):text(node.props?.children);
 for(const query of ['Submission demo 2026-12-12','2026-12-12','Dec 12'])test('actual SearchBox settles date-like input into no results: '+query,async t=>{
@@ -48,6 +50,16 @@ test('superseding a stalled query cancels it without replacing the newer result 
  t.mock.method(globalThis,'fetch',async(_url,{signal})=>{calls++;if(calls===1){firstSignal=signal;return new Promise((_resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));}return Response.json({posts:[],truncated:false});});
  const app=mount('first');let tree=app.render();await turn();find(tree,n=>n.type==='input').props.onChange({target:{value:'second'}});tree=app.render();find(tree,n=>n.type==='form').props.onSubmit({preventDefault(){}});for(let i=0;i<6;i++)await turn();
  assert.equal(firstSignal.aborted,true);assert.equal(calls,2);const result=text(app.render());assert.ok(result.includes(messages.search.noMeals));assert.ok(!result.includes(messages.search.failed));app.close();
+});
+test('at the hourly limit the screen says so and that searching by name still works',async t=>{
+ t.mock.method(globalThis,'fetch',async()=>Response.json({message_code:'searchLimitReached'},{status:429}));
+ const app=mount('my biggest dinner');app.render();for(let i=0;i<5;i++)await turn();
+ const shown=text(app.render());assert.ok(shown.includes(messages.api.searchLimitReached));assert.ok(!shown.includes(messages.search.failed));app.close();
+});
+test('deleting a meal does not run the search again',async t=>{
+ let requests=0;t.mock.method(globalThis,'fetch',async()=>{requests++;return Response.json({posts:[],truncated:false});});
+ const app=mount('my biggest dinner');app.render();for(let i=0;i<5;i++)await turn();app.render();
+ app.deleted('gone');for(let i=0;i<5;i++)await turn();assert.equal(requests,1);app.close();
 });
 test('unmount cancels the current browser query',async t=>{
  let supplied;t.mock.method(globalThis,'fetch',async(_url,{signal})=>{supplied=signal;return new Promise((_resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));});
