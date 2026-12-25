@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { buildEstimateFeedbackRequest } from '../src/lib/reports/estimate-feedback.ts';
+
+test('thumbs-down stays on the card and opens the estimate sheet', () => {
+  const thumbs = readFileSync(new URL('../src/components/ThumbsFeedback.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(thumbs, /openPost\(/);
+  assert.match(thumbs, /EstimateFeedbackSheet/);
+  assert.match(thumbs, /setSheetOpen\(true\)/);
+  assert.doesNotMatch(thumbs, /FirstRunHint hint="thumbs"/);
+  assert.match(thumbs, /estimateRightQuestion/);
+});
+
+test('estimate feedback send builds one down report with reasons', () => {
+  const body = buildEstimateFeedbackRequest(
+    '11111111-1111-4111-8111-111111111111',
+    { modelCommentId: '22222222-2222-4222-8222-222222222222', fingerprint: 'a'.repeat(32) },
+    { reasons: ['too_slow', 'confusing'], note: 'Slow UI' },
+  );
+  assert.equal(body.kind, 'down');
+  assert.equal(body.targetItemId, null);
+  assert.deepEqual(body.reasons, ['too_slow', 'confusing']);
+  assert.equal(body.reason, 'too_slow');
+});
+
+test('estimate sheet reuses request id on failed retry', () => {
+  const sheet = readFileSync(new URL('../src/components/EstimateFeedbackSheet.tsx', import.meta.url), 'utf8');
+  assert.match(sheet, /requestId\.current = crypto\.randomUUID\(\)/);
+  assert.match(sheet, /lastAttempt\.current !== attempt/);
+  assert.match(sheet, /phase !== 'form' && phase !== 'failed'/);
+});
+
+test('thumbs feedback mounts on the feed card, opening frame and meal page', () => {
+  for (const file of ['PostCard.tsx', 'PostOpenFrame.tsx', 'PostDetail.tsx']) {
+    const src = readFileSync(new URL(`../src/components/${file}`, import.meta.url), 'utf8');
+    assert.match(src, /PostActions/);
+  }
+  const actions = readFileSync(new URL('../src/components/PostActions.tsx', import.meta.url), 'utf8');
+  assert.match(actions, /<ThumbsFeedback/);
+  const overlay = readFileSync(new URL('../src/components/OutlineOverlay.tsx', import.meta.url), 'utf8');
+  assert.match(overlay, /<PostActions/);
+});
+
+test('meal page still exposes Report a wrong number for #1926', () => {
+  const overlay = readFileSync(new URL('../src/components/OutlineOverlay.tsx', import.meta.url), 'utf8');
+  assert.match(overlay, /ReportWrongNumber/);
+  assert.match(overlay, /canReport/);
+});
