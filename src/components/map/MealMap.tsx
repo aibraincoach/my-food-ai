@@ -6,6 +6,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   clampZoom, MAP_ATTRIBUTION_URL, MAP_BASEMAP_DETAIL_URL, MAP_BASEMAP_WORLD_URL, MAP_GLYPHS_URL,
   MAP_MAX_ZOOM, MAP_MIN_ZOOM, MAP_PROTOMAPS_URL, MAP_SPRITE_URL, MAP_TILE_TIMEOUT_MS,
+  mergeMarkersForScreen,
   type MapBounds,
 } from '@/lib/map/map';
 
@@ -247,15 +248,19 @@ export default function MealMap({
     <div ref={container} data-meal-map className="absolute inset-0" style={{height: VIEW_HEIGHT}} />
     {!loaded && !failed && <p role="status" className="absolute left-2 top-2 z-10 rounded-chip bg-surface/90 px-2 py-1 text-meta text-muted">{t('loading')}</p>}
     {failed && <div data-map-tiles-failed className="absolute inset-0 flex items-center justify-center bg-card p-4" />}
-    {!failed && markers.map(marker => {
-      const position = positions[marker.id];
+    {!failed && mergeMarkersForScreen(markers, positions).map(marker => {
+      const clusterIds = marker.id.includes('+') ? marker.id.split('+') : [marker.id];
+      const clusterPoints = clusterIds.map(id => positions[id]).filter((point): point is {x: number; y: number} => Boolean(point));
+      const position = clusterPoints.length
+        ? {x: clusterPoints.reduce((sum, point) => sum + point.x, 0) / clusterPoints.length, y: clusterPoints.reduce((sum, point) => sum + point.y, 0) / clusterPoints.length}
+        : positions[marker.tapId];
       if (!position) return null;
-      const selected = marker.id === selectedId;
+      const selected = marker.tapId === selectedId || marker.id === selectedId;
       const unnamed = marker.kind === 'unnamed';
       const area = marker.kind === 'area';
-      return <button key={marker.id} type="button" data-map-marker={marker.id} data-kind={marker.kind}
+      return <button key={marker.id} type="button" data-map-marker={marker.tapId} data-kind={marker.kind}
         aria-label={marker.label} aria-pressed={selected}
-        onClick={event => { event.stopPropagation(); onMarker?.(marker.id); }}
+        onClick={event => { event.stopPropagation(); onMarker?.(marker.tapId); }}
         className={`absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-circle text-center text-[13px] font-semibold ${area
           ? 'flex size-12 items-center justify-center border-2 border-text bg-accent/25'
           : unnamed

@@ -24,6 +24,8 @@ import LightComposer from "@/components/LightComposer";
 import { iosNeedsSaveHint, SavePhotoPrompt, shareOrDownloadPhoto } from "@/components/SavePhoto";
 import type {CapturedLocation} from "@/lib/location/capture";
 import ChooseVenueSheet from '@/components/places/ChooseVenueSheet';
+import {displayVenueName} from '@/lib/venues/display';
+import {Icon} from '@/components/ui/Icon';
 import type {VenueResult} from '@/lib/venues/types';
 import { PackPhotoUpload } from "@/lib/media/pack-photo-upload";
 
@@ -655,11 +657,11 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
   const macros = (amount: number) => t('macroSummary',{calories:value("calories",amount),protein:value("protein_g",amount),carbs:value("carbs_g",amount),fat:value("fat_g",amount)});
 
 
-  const venuePrompt=locationEnabled&&location?<div className="border-b border-hairline px-5 py-2 text-[14px]" data-capture-venue>
-    {venue?<div className="flex min-h-tap flex-wrap items-center justify-between gap-2"><span className="min-w-0"><span className="block text-meta text-muted">{tp('placeLabel')}</span><span className="block font-semibold [overflow-wrap:anywhere]">{venue.name}</span></span><button type="button" disabled={posting||cameraBusy} className="min-h-tap underline" onClick={()=>setVenueOpen(true)}>{tp('change')}</button></div>
-    :<button type="button" disabled={posting||cameraBusy} className="flex min-h-tap w-full items-center justify-between gap-2 text-left" onClick={()=>setVenueOpen(true)}><span>{tp('choosePlaceAtCapture')}</span><span className="text-meta text-muted">{tp('optional')}</span></button>}
+  const venuePrompt=locationEnabled&&location?<div className="border-b border-hairline px-5 py-2 text-[15px]" data-capture-venue>
+    {venue?<div className="flex min-h-tap flex-wrap items-center justify-between gap-2"><span className="min-w-0"><span className="block font-normal text-muted">{tp('placeLabel')}</span><span className="block font-semibold text-text [overflow-wrap:anywhere]">{displayVenueName(venue.name)}</span></span><button type="button" disabled={posting||cameraBusy} className="min-h-tap font-semibold text-text underline" onClick={()=>setVenueOpen(true)}>{tp('change')}</button></div>
+    :<button type="button" disabled={posting||cameraBusy} className="flex min-h-[56px] w-full items-center justify-between gap-2 text-left" onClick={()=>setVenueOpen(true)}><span className="font-semibold text-text">{tp('choosePlaceAtCapture')}</span><span className="flex shrink-0 items-center gap-2 text-meta text-muted"><span>{tp('optional')}</span><Icon name="chevron-right" size={16} className="text-[#6E6A63]" aria-hidden/></span></button>}
   </div>:null;
-  const venueSheet=<ChooseVenueSheet open={venueOpen} currentPlaceId={venue?.id??null} point={location?{lat:location.lat,lng:location.lng}:null} onClose={()=>setVenueOpen(false)} onPick={picked=>{setVenue(picked);setShowOnMap(false);setVenueOpen(false);}} onRemove={()=>{setVenue(null);setVenueOpen(false);}}/>;
+  const venueSheet=<ChooseVenueSheet open={venueOpen} currentPlaceId={venue?.id??null} point={location?{lat:location.lat,lng:location.lng}:null} onClose={()=>setVenueOpen(false)} onPick={picked=>{setVenue({...picked,name:displayVenueName(picked.name)});setShowOnMap(false);setVenueOpen(false);}} onRemove={()=>{setVenue(null);setVenueOpen(false);}}/>;
   const audienceSheet=<AudienceSheet open={audienceOpen&&effectiveAudience!==null} title={tsocial('reviewAudienceTitle')} value={audience??defaultAudience??'only_me'} onSelect={level=>{setAudience(level);setAudienceOpen(false);if(level!=='everyone')setShowOnMap(false);}} onClose={()=>setAudienceOpen(false)}/>;
 
   if(!forPost&&composer&&mode!=="barcode"&&barcodeState==="idle"&&labelState==="idle")return <div ref={captureDialogRef} tabIndex={-1} {...captureBackdrop} role="dialog" aria-modal="true" aria-labelledby="capture-title" className={`desktop-capture fixed inset-x-0 top-0 ${MODAL_LAYER} h-dvh overflow-hidden bg-surface`} style={viewport?{height:viewport.height,top:viewport.top}:undefined}>

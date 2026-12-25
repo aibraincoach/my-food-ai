@@ -39,7 +39,7 @@ export function Sheet({open,onClose,children,label,closeLabel,hideClose=false,hi
     <div ref={panel} data-sheet-panel="" style={panelStyle} role="dialog" aria-modal={confirmation||modal?true:undefined} aria-label={label} tabIndex={-1} className={`pointer-events-auto absolute inset-x-0 bottom-0 mx-auto flex max-h-[calc(100%-env(safe-area-inset-top))] max-w-phone flex-col overflow-y-auto rounded-t-sheet bg-surface px-screen-x ${confirmation?'gap-[14px] pt-[10px] pb-[calc(40px+env(safe-area-inset-bottom))]':'gap-sheet-gap pt-sheet-top pb-[calc(112px+env(safe-area-inset-bottom))]'}`}>
       {!hideHandle&&<div className={`flex ${confirmation?'h-[5px]':hideClose?'h-handle-h':'h-[24px]'} shrink-0 items-start justify-center`} onTouchStart={event=>{swipe.current=event.touches[0].clientY;}} onTouchEnd={event=>{if(swipe.current!==null&&event.changedTouches[0].clientY-swipe.current>50)onClose();swipe.current=null;}}>
         <div aria-hidden="true" className={`${confirmation?'h-[5px]':'h-handle-h'} w-handle-w rounded-circle bg-ring`}/>
-        {!hideClose&&!confirmation&&<button type="button" aria-label={closeLabel??t('closeSheet',{label})} className="absolute right-2 top-1 flex size-tap items-center justify-center text-muted" onClick={onClose}><Icon name="close" size={22}/></button>}
+        {!hideClose&&!confirmation&&<button type="button" aria-label={closeLabel??t('closeSheet',{label})} className="absolute right-4 top-4 flex size-tap items-center justify-center rounded-[22px] text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-text" onClick={onClose}><Icon name="close" size={22}/></button>}
       </div>}
       {children}
     </div>

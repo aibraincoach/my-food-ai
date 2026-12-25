@@ -225,3 +225,64 @@ export function parseAreaMapResponse(value: unknown): AreaMapData | null {
 export function distinctPeople(meals: readonly { handle: string }[]): number {
   return new Set(meals.map(meal => meal.handle)).size;
 }
+
+export const MAP_PIN_MERGE_PX = 40;
+
+export type ScreenMapPin = {
+  id: string;
+  lat: number;
+  lng: number;
+  count: number;
+  kind: 'named' | 'unnamed' | 'area';
+  label: string;
+  /** When pins merge visually, taps still open this marker id. */
+  tapId: string;
+};
+
+/** Merge on-screen pins closer than the threshold; grey when any clustered meal has no venue. */
+export function mergeMarkersForScreen<T extends {id: string; lat: number; lng: number; count: number; kind: 'named' | 'unnamed' | 'area'; label: string}>(
+  markers: readonly T[],
+  positions: Readonly<Record<string, {x: number; y: number}>>,
+  threshold = MAP_PIN_MERGE_PX,
+): ScreenMapPin[] {
+  const rest = [...markers];
+  const merged: ScreenMapPin[] = [];
+  while (rest.length) {
+    const seed = rest.shift()!;
+    const seedPos = positions[seed.id];
+    if (!seedPos) {
+      merged.push({...seed, tapId: seed.id});
+      continue;
+    }
+    const cluster = [seed];
+    for (let index = rest.length - 1; index >= 0; index -= 1) {
+      const other = rest[index];
+      const otherPos = positions[other.id];
+      if (!otherPos) continue;
+      const distance = Math.hypot(seedPos.x - otherPos.x, seedPos.y - otherPos.y);
+      if (distance < threshold) {
+        cluster.push(other);
+        rest.splice(index, 1);
+      }
+    }
+    if (cluster.length === 1) {
+      merged.push({...seed, tapId: seed.id});
+      continue;
+    }
+    const count = cluster.reduce((sum, marker) => sum + marker.count, 0);
+    const unnamed = cluster.some(marker => marker.kind === 'unnamed');
+    const named = cluster.some(marker => marker.kind === 'named');
+    const kind: ScreenMapPin['kind'] = unnamed ? 'unnamed' : named ? 'named' : seed.kind;
+    const tapId = cluster.slice().sort((left, right) => right.count - left.count || left.id.localeCompare(right.id))[0].id;
+    merged.push({
+      id: cluster.map(marker => marker.id).sort().join('+'),
+      lat: seed.lat,
+      lng: seed.lng,
+      count,
+      kind,
+      label: cluster.map(marker => marker.label).join(' · '),
+      tapId,
+    });
+  }
+  return merged;
+}

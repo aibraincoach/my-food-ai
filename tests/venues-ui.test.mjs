@@ -8,7 +8,8 @@ import {createTranslator} from 'next-intl';
 import {englishIntl} from './fixtures/english-intl.mjs';
 import {onError, getMessageFallback} from '../src/i18n/strict.ts';
 import {venueCategoryLabel, formatVenueDistance} from '../src/lib/venues/category.ts';
-import {parseOwnMapResponse} from '../src/lib/map/map.ts';
+import {displayVenueName} from '../src/lib/venues/display.ts';
+import {mergeMarkersForScreen, parseOwnMapResponse} from '../src/lib/map/map.ts';
 import {CDLA_TEXT, APACHE_TEXT, FOURSQUARE_TEXT, OVERTURE_FILTERED_NOTICE} from '../src/lib/venues/licence-texts.ts';
 
 const jsx = (type, props) => ({type, props});
@@ -26,6 +27,7 @@ function mount(file, {fetch, location = null, hooks} = {}) {
     useEffect(run, deps) { const key = JSON.stringify(deps ?? null); const index = cursor++; const previous = slots[index]; if (!previous || previous.key !== key) { slots[index] = {key}; effects.push(run); } },
     useRef(initial) { const index = cursor++; return slots[index] ??= {current: initial}; },
     useCallback: fn => fn,
+    useMemo: (factory, deps) => { const key = JSON.stringify(deps ?? null); const index = cursor++; return slots[index]?.key === key ? slots[index].value : (slots[index] = {key, value: factory()}).value; },
   };
   vm.runInNewContext(code, {exports, Date, Intl, Boolean, Array, JSON, Object, Math, Map, Set, String, Number, CustomEvent, AbortController, setTimeout, clearTimeout, console,
     window: new EventTarget(), document: {cookie: '', querySelector: () => null}, fetch: fetch ?? (async () => { throw Error('no fetch'); }),
@@ -37,9 +39,12 @@ function mount(file, {fetch, location = null, hooks} = {}) {
       if (name === 'next/link') return {default: 'a'};
       if (name === '@/components/ui/Sheet') return {Sheet: ({children}) => jsx('sheet', {children})};
       if (name === '@/components/ui/Button') return {Button: ({children, onClick, disabled, variant}) => jsx('button', {onClick, disabled, variant, children})};
+      if (name === '@/components/ui/Icon') return {Icon: () => jsx('icon', {})};
+      if (name === '@/lib/venues/display') return {displayVenueName};
       if (name === '@/lib/location/capture') return {requestLocation: async () => location};
       if (name === '@/lib/venues/category') return {venueCategoryLabel, formatVenueDistance};
       if (name === '@/lib/venues/validation') return {mealVenueFromRow: row => ({place_id: row.place_id ?? null, name: row.name ?? null, category: row.category ?? null, address: row.address ?? null, distance_m: row.distance_m ?? null, lat: row.lat ?? null, lng: row.lng ?? null, has_location: Boolean(row.has_location)})};
+      if (name === '@/lib/venues/display') return {displayVenueName};
       if (name === '@/components/places/ChooseVenueSheet') return {default: props => jsx('ChooseVenueSheet', props)};
       throw Error(name);
     }});
@@ -86,6 +91,22 @@ test('ja.json avoids CLDR plural one when count 1 must use the singular branch',
   };
   walk(ja, '');
   assert.deepEqual(offenders, []);
+});
+
+test('displayVenueName trims stray space before a closing bracket', () => {
+  assert.equal(displayVenueName('Spillstone Coffee (Jalan A )'), 'Spillstone Coffee (Jalan A)');
+  assert.equal(displayVenueName('  Ramen [Shop] '), 'Ramen [Shop]');
+});
+
+test('mergeMarkersForScreen sums counts and greys when any pin is unnamed', () => {
+  const markers = [
+    {id: 'a', lat: 1, lng: 2, count: 2, kind: 'named', label: 'A'},
+    {id: 'b', lat: 1, lng: 2, count: 1, kind: 'unnamed', label: 'B'},
+  ];
+  const merged = mergeMarkersForScreen(markers, {a: {x: 10, y: 10}, b: {x: 30, y: 10}}, 40);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].count, 3);
+  assert.equal(merged[0].kind, 'unnamed');
 });
 
 test('venue category and distance labels', () => {
@@ -136,18 +157,20 @@ test('Choose a place sheet: nearby list, Current not a move target, search state
   const body = text(tree);
   assert.match(body, /Choose a place/);
   assert.match(body, /Nearby places\. Only you see them\./);
-  assert.match(body, /Spillstone Coffee\s+· Current/);
+  assert.match(body, /Spillstone Coffee/);
+  assert.match(body, /Current/);
+  assert.doesNotMatch(body, /Spillstone Coffee\s+· Current/);
   assert.match(body, /Other Cafe/);
   assert.match(body, /Café · 0\.1 km/);
   assert.match(body, /Place data: Overture Maps\./);
   const buttons = nodes(tree).filter(node => node.type === 'button');
   assert.equal(buttons.find(button => text(button).includes('Spillstone Coffee'))?.props?.disabled, true, 'Current is not a move target');
   assert.equal(buttons.find(button => text(button).includes('Other Cafe'))?.props?.disabled, false);
-  assert.ok(buttons.some(button => text(button) === 'Where I am now'));
+  assert.ok(buttons.some(button => text(button).includes('Where I am now')));
   assert.ok(buttons.some(button => text(button) === 'Cancel'));
 
   // Where I am now reads the location once and reloads nearby around it.
-  buttons.find(button => text(button) === 'Where I am now').props.onClick();
+  buttons.find(button => text(button).includes('Where I am now')).props.onClick();
   await turn(); await turn(); await turn();
   tree = sheet.render(props);
   await sheet.flush(); await sheet.flush();
@@ -182,14 +205,14 @@ test('Choose a place sheet with no saved point shows no-nearby fallback without 
   const body = text(tree);
   assert.match(body, /No places found nearby\. Search by name\./);
   assert.doesNotMatch(body, /Search failed|Could not load/i);
-  assert.ok(nodes(tree).some(node => node.type === 'button' && text(node) === 'Where I am now'));
+  assert.ok(nodes(tree).some(node => node.type === 'button' && text(node).includes('Where I am now')));
 
   const input = nodes(tree).find(node => node.type === 'input');
   input.props.onChange({target: {value: 'ramen'}});
   tree = sheet.render(props);
   await sheet.flush();
   assert.match(text(tree), /No places match “ramen”\./);
-  assert.ok(nodes(tree).some(node => node.type === 'button' && text(node) === 'Where I am now'));
+  assert.ok(nodes(tree).some(node => node.type === 'button' && text(node).includes('Where I am now')));
 });
 
 test('successful venue change keeps the pick when the re-read fails', async () => {
@@ -419,7 +442,7 @@ test('own map parser accepts venue names and grey pins, and rejects bad shapes',
 });
 
 test('Japanese place strings exist and the notices licence texts are present', () => {
-  for (const key of ['choosePlace', 'nearbySubtitle', 'searchByName', 'whereIAmNow', 'noNearby', 'noResults', 'removeTitle', 'removeBody', 'findTheVenue', 'placeDataAttribution', 'choosePlaceAtCapture']) {
+  for (const key of ['choosePlace', 'nearbySubtitle', 'searchByName', 'whereIAmNow', 'whereIAmNowHint', 'noNearby', 'noResults', 'removeTitle', 'removeBody', 'findTheVenue', 'placeDataAttribution', 'choosePlaceAtCapture']) {
     assert.ok(en.place[key], 'en.place.' + key);
     assert.ok(ja.place[key], 'ja.place.' + key);
     assert.notEqual(en.place[key], ja.place[key], key);
