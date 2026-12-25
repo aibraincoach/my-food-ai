@@ -22,7 +22,8 @@
           "portion_text",
           "portion_grams",
           "confidence",
-          "wine"
+          "wine",
+          "packed"
         ],
         "properties": {
           "region_index": {
@@ -115,6 +116,9 @@
                 }
               }
             ]
+          },
+          "packed": {
+            "type": "boolean"
           }
         }
       }

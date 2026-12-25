@@ -19,6 +19,10 @@ test('removal rebuild shares fresh pot policy: broth excluded and thin pork30g, 
  }
  const admin={from(){return{select(){return this;},eq(){return this;},abortSignal(){return this;},single:async()=>({data:{caption:'Hot pot'},error:null,status:200})};}};
  const base=await load('src/lib/worker/removal-analysis-base.ts').freshRemovalAnalysisBase(admin,'post','job',['food']);
+ // #2020: a question beside named foods, such as a bottle's size, doesn't fail the rebuilt meal; no food at all does.
+ const rebuild=()=>load('src/lib/worker/removal-analysis-base.ts').freshRemovalAnalysisBase(admin,'post','job',['food']);
+ named.needsInput={question:'Which size was the bottle?',short:'Clarification needed',options:['320 ml','620 ml']};assert.equal((await rebuild()).rows.length,2);
+ const foods=named.captionOnly;named.captionOnly=[];await assert.rejects(rebuild(),/clarification/);named.captionOnly=foods;matches.length=1;
  assert.deepEqual(matches.map(m=>m.name),['Pork for shabu']);assert.equal(base.rows[0].nutrition.calories,0);assert.match(base.rows[0].nutrition.source_ref,/^shared-pot:v1:/);assert.equal(base.rows[0].nutrition.record_description,null);
  const pork=base.rows[1];assert.equal(pork.portion_grams,30);assert.equal(pork.nutrition.calories,30);assert.equal(pork.nutrition.record_description,food.description);assert.equal(pork.nutrition.record_data_type,food.dataType);assert.deepEqual(pork.nutrition.resolution,facts);
  assert.deepEqual(matches[0].options.mealNames,['Broth','Pork for shabu']);assert.equal(matches[0].options.portionText,'2 thin slices');

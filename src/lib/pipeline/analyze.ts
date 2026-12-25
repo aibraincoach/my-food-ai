@@ -18,6 +18,7 @@ import {
   type IdentifiedItem,
   type IdentifiedMeal,
 } from "@/lib/meta/spark";
+import {readPacks} from "@/lib/meta/pack";
 import { uploadSelectedMasks } from "./selected-masks";
 
 
@@ -148,21 +149,19 @@ export async function identifyMeal(
   provider: "meta" | "open" = "meta",
   authorLocale?:string|null
 ): Promise<NamedPost> {
+  const seen = segmented.regions.map(({index, box, areaFraction}) => ({index, box, areaFraction}));
   const meal: IdentifiedMeal = await identifyItems(
     photo,
     mime,
     caption,
-    segmented.regions.map((r) => ({
-      index: r.index,
-      box: r.box,
-      areaFraction: r.areaFraction,
-    })),
+    seen,
     prior,
     additionalPhotos,
     additionalRegionHints,
     provider,
     authorLocale
   );
+  if (photo) Object.assign(meal, await readPacks([photo, ...additionalPhotos], meal.items, seen, meal.needsInput, caption));
   const byRegion = new Map<number, IdentifiedItem>();
   const captionOnly: IdentifiedItem[] = [];
   for (const item of meal.items) {
