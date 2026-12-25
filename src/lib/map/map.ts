@@ -250,13 +250,13 @@ export function mergedPinTapAction(
   memberIds: readonly string[],
   zoom: number,
   maxZoom: number,
-  positions: Readonly<Record<string, {x: number; y: number}>>,
+  coords: Readonly<Record<string, {lat: number; lng: number}>>,
 ): 'select' | 'zoom' | 'list' {
   if (memberIds.length <= 1) return 'select';
-  const first = positions[memberIds[0]];
+  const first = coords[memberIds[0]!];
   const coincident = Boolean(first) && memberIds.every(id => {
-    const point = positions[id];
-    return point && Math.hypot(first!.x - point.x, first!.y - point.y) < 1;
+    const point = coords[id];
+    return point && point.lat === first!.lat && point.lng === first!.lng;
   });
   if (zoom >= maxZoom - 0.001 || coincident) return 'list';
   return 'zoom';

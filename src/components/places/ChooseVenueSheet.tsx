@@ -96,7 +96,7 @@ function ChooseVenueSheetBody({
   };
 
   const pick = async (venue: VenueResult) => {
-    if (moving || venue.id === currentPlaceId) return;
+    if (moving || confirmRemove || venue.id === currentPlaceId) return;
     setMoving(true); setMoveError(null);
     try {
       await onPick({...venue, name: displayVenueName(venue.name)}, activePoint);
@@ -130,15 +130,13 @@ function ChooseVenueSheetBody({
   const showNearby = !query.trim();
   const searchingNow = query.trim() && searching;
   const failedNow = showNearby ? nearbyFailed : searchFailed;
-  const listBlocked = moving || confirmRemove;
-
   return (
   <>
       <h2 className="text-sheet-head">{t('choosePlace')}</h2>
       <p className="text-detail text-muted">{t('nearbySubtitle')}</p>
       <label className="mt-3 flex items-center gap-2 rounded-field border border-line px-3 focus-within:border-text focus-within:outline focus-within:outline-2 focus-within:outline-text">
         <span className="sr-only">{t('searchByName')}</span>
-        <input data-venue-search value={query} onChange={event => onQueryChange(event.target.value)} placeholder={t('searchPlaceholder')} disabled={moving}
+        <input data-venue-search value={query} onChange={event => onQueryChange(event.target.value)} placeholder={t('searchPlaceholder')} disabled={moving || confirmRemove}
           className="min-h-tap min-w-0 flex-1 bg-transparent text-body outline-none focus:outline-none focus-visible:outline-none" inputMode="search" type="search" />
         {query && <button type="button" className="min-h-tap shrink-0 text-detail text-muted" onClick={() => onQueryChange('')}>{t('clearSearch')}</button>}
       </label>
@@ -152,7 +150,7 @@ function ChooseVenueSheetBody({
           <span className="block text-[12px] text-muted">{t('whereIAmNowHint')}</span>
         </span>
       </button>}
-      <div className={confirmRemove ? 'pointer-events-none opacity-[0.45]' : undefined}>
+      <div inert={confirmRemove || undefined} className={confirmRemove ? 'opacity-[0.45]' : undefined}>
       {moveError && <p role="alert" className="text-detail text-muted">{t('couldNotChange')} <button type="button" className="underline" onClick={() => void pick(moveError)}>{t('tryAgain')}</button></p>}
       {moving && <p role="status" className="text-detail text-muted">{t('moving')}</p>}
       {showNearby && !nearby && !nearbyFailed && <p role="status" className="text-detail text-muted">{t('loadingNearby')}</p>}
@@ -169,11 +167,11 @@ function ChooseVenueSheetBody({
           {!activePoint && <button type="button" disabled={locating} className="min-h-tap text-body underline" onClick={() => void whereNow()}>{locating ? t('findingLocation') : t('whereIAmNow')}</button>}
         </div>
       </div>}
-      <ul className={`flex flex-col ${listBlocked ? 'pointer-events-none opacity-50' : ''}`}>
+      <ul className={`flex flex-col ${moving ? 'pointer-events-none opacity-50' : ''}`}>
         {sortedRows.map(venue => {
           const current = venue.id === currentPlaceId;
           return <li key={venue.id}>
-            <button type="button" disabled={moving || current} aria-current={current ? 'true' : undefined}
+            <button type="button" disabled={moving || confirmRemove || current} aria-current={current ? 'true' : undefined}
               className="flex min-h-tap w-full items-center justify-between gap-3 border-b border-hairline py-2 text-left disabled:opacity-100"
               onClick={() => void pick(venue)}>
               {venueLine(venue, current, t)}

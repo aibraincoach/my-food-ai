@@ -104,7 +104,15 @@ test('remove confirm dims nearby rows and blocks pointer events', async () => {
   tree = chosen.render(props);
   const dim = nodes(tree).find(node => typeof node.props?.className === 'string' && node.props.className.includes('opacity-[0.45]'));
   assert.ok(dim);
-  assert.match(dim.props.className, /pointer-events-none/);
+  assert.equal(dim.props.inert, true);
+  const search = nodes(tree).find(node => node.type === 'input' && node.props?.['data-venue-search']);
+  assert.equal(search?.props.disabled, true);
+  const venueRow = nodes(tree).find(node => node.type === 'button' && text(node).includes('Other Cafe'));
+  assert.equal(venueRow?.props.disabled, true);
+  let picked = false;
+  venueRow?.props.onClick?.();
+  tree = chosen.render({...props, onPick: async () => { picked = true; }});
+  assert.equal(picked, false, 'confirm remove must block pick handlers');
 });
 
 test('Japanese venue and day notices use =1 where singular and plural copy differ', () => {
@@ -199,11 +207,17 @@ test('merged pin selection survives when any member was chosen', () => {
 });
 
 test('merged pin tap zooms until max zoom then lists every place', () => {
-  const positions = {a: {x: 0, y: 0}, b: {x: 18, y: 0}};
-  assert.equal(mergedPinTapAction(['a', 'b'], 10, 14, positions), 'zoom');
-  assert.equal(mergedPinTapAction(['a', 'b'], 13.999, 14, positions), 'list');
-  assert.equal(mergedPinTapAction(['a', 'b'], 10, 14, {a: {x: 1, y: 1}, b: {x: 1, y: 1}}), 'list');
-  assert.equal(mergedPinTapAction(['only'], 5, 14, positions), 'select');
+  const apart = {a: {lat: 3.15, lng: 101.7}, b: {lat: 3.151, lng: 101.701}};
+  assert.equal(mergedPinTapAction(['a', 'b'], 10, 14, apart), 'zoom');
+  assert.equal(mergedPinTapAction(['a', 'b'], 13.999, 14, apart), 'list');
+  assert.equal(mergedPinTapAction(['only'], 5, 14, apart), 'select');
+});
+
+test('merged pin tap zooms when screen overlap hides different coordinates', () => {
+  const sameSpot = {a: {lat: 3.15, lng: 101.7}, b: {lat: 3.15, lng: 101.7}};
+  const distinct = {a: {lat: 3.15, lng: 101.7}, b: {lat: 3.1505, lng: 101.705}};
+  assert.equal(mergedPinTapAction(['a', 'b'], 10, 14, distinct), 'zoom', '50m apart still zooms at mid zoom');
+  assert.equal(mergedPinTapAction(['a', 'b'], 10, 14, sameSpot), 'list', 'same lat/lng opens list');
 });
 
 test('venue category and distance labels', () => {

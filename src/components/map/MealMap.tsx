@@ -262,7 +262,8 @@ export default function MealMap({
       const handlePress = (event: MouseEvent) => {
         event.stopPropagation();
         const map = mapRef.current;
-        const action = mergedPinTapAction(marker.memberIds, map?.getZoom() ?? zoom, maxZoom, positions);
+        const coords = Object.fromEntries(markers.map(item => [item.id, {lat: item.lat, lng: item.lng}]));
+        const action = mergedPinTapAction(marker.memberIds, map?.getZoom() ?? zoom, maxZoom, coords);
         if (action === 'select') callbacks.current.onMarker?.(marker.memberIds[0]!);
         else if (action === 'list') callbacks.current.onMarkerList?.(marker.memberIds);
         else if (map) {
