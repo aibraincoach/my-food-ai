@@ -33,11 +33,13 @@ export default function MealVenueSection({postId, initial}: {postId: string; ini
 
   const reReadVenue = useCallback(async (): Promise<'ok' | 'failed' | 'stale'> => {
     const generation = ++reReadGeneration.current;
-    const response = await fetch(`/api/posts/${postId}/venue`, {cache: 'no-store'});
-    if (!response.ok) return 'failed';
+    let next: MealVenueView | null = null;
+    try {
+      const response = await fetch(`/api/posts/${postId}/venue`, {cache: 'no-store'});
+      if (response.ok) next = mealVenueFromRow(await response.json());
+    } catch { /* counted as failed below, unless a newer read has started */ }
     if (generation !== reReadGeneration.current) return 'stale';
-    const next = mealVenueFromRow(await response.json());
-    if (generation !== reReadGeneration.current) return 'stale';
+    if (!next) return 'failed';
     setView(next);
     setPoint(next.lat !== null && next.lng !== null ? {lat: next.lat, lng: next.lng} : null);
     return 'ok';
