@@ -1,7 +1,6 @@
 import {captureAuthAttribution} from '@/lib/sharing/attribution-auth';
 import {sharedReturnTo,withSharedReturn,withReturnNotice} from '@/lib/auth/shared-return';
-import {getTranslations} from 'next-intl/server';
-import {resolveLocale} from '@/i18n/locales';
+import {withAuthError} from '@/lib/auth/error-codes';
 import {createAdminClient} from "@/lib/supabase/admin";
 import {ensureInitialProfile,InitialProfileFailure} from "@/lib/auth/initial-profile";
 import {firstHandleFailureKey} from "@/lib/auth/first-profile";
@@ -34,7 +33,7 @@ export async function GET(request: NextRequest) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (error) {
       return NextResponse.redirect(
-        new URL(withSharedReturn(`/welcome?error=${encodeURIComponent("Sign-in failed. Try again.")}`,returnTo), request.url)
+        new URL(withSharedReturn(withAuthError('/welcome','signinFailure'),returnTo), request.url)
       );
     }
     let destination='/';
@@ -63,13 +62,11 @@ export async function GET(request: NextRequest) {
     }catch(error){
       // Once identity is verified, retain the exchanged session and recover the
       // missing profile instead of sending the person through sign-in again.
-      const locale=resolveLocale(request.cookies.get('lang')?.value,request.headers.get('accept-language'));
-      const t=await getTranslations({locale,namespace:'auth'});
       destination=verifiedId&&url.searchParams.get('flow')==='anonymous-join'
         ? '/join?error=identity'
         : verifiedId
-        ? '/choose-handle?handle='+encodeURIComponent(handle)+'&error='+encodeURIComponent(t(firstHandleFailureKey(error instanceof InitialProfileFailure?error.message:'')))
-        : '/welcome?error='+encodeURIComponent(t('signinFailure'));
+        ? withAuthError('/choose-handle?handle='+encodeURIComponent(handle),firstHandleFailureKey(error instanceof InitialProfileFailure?error.message:''))
+        : withAuthError('/welcome','signinFailure');
     }
     if(verifiedId&&!isAnonymousJoin&&mayApplyExchange)await captureAuthAttribution(verifiedId);
     if(destination.startsWith('/choose-handle?')||destination.startsWith('/welcome?'))destination=withSharedReturn(destination,returnTo);
@@ -84,8 +81,6 @@ export async function GET(request: NextRequest) {
     }
     return response;
   }
-  const message = url.searchParams.get("error") === "access_denied"
-    ? "Sign-in was cancelled."
-    : "Sign-in failed. Try again.";
-  return NextResponse.redirect(new URL(withSharedReturn(`/welcome?error=${encodeURIComponent(message)}`,returnTo), request.url));
+  const error = url.searchParams.get("error") === "access_denied" ? "signinCancelled" : "signinFailure";
+  return NextResponse.redirect(new URL(withSharedReturn(withAuthError('/welcome',error),returnTo), request.url));
 }

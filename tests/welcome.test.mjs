@@ -1,3 +1,4 @@
+import * as errorCodes from '../src/lib/auth/error-codes.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {NextRequest} from 'next/server.js';
@@ -59,7 +60,7 @@ test('the signed-out hero uses the same signup and public feed in English and Ja
     assert.equal(typeof dictionary[namespace][key],'string',namespace+'.'+key);
     return dictionary[namespace][key];
    }},
-   '@/lib/auth/shared-return':sharedReturn,'@/lib/supabase/server':{createClient:async()=>reader},
+   '@/lib/auth/error-codes':errorCodes,'@/lib/auth/shared-return':sharedReturn,'@/lib/supabase/server':{createClient:async()=>reader},
    '@/lib/cancellation':{abortSignals:{timeout:()=>new AbortController().signal}},
    '@/lib/social/public-feed':{readSharedFirstPage:async(db,locale)=>{assert.equal(db,reader);return page;},readPublicFeed:async db=>{assert.equal(db,reader);return page;}},
    '@/lib/social/meal-statistics':{mealStatisticsViewer:async()=>null,recordServedMeals:()=>{}},

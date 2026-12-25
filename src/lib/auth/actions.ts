@@ -2,6 +2,7 @@
 import {captureAuthAttribution} from '@/lib/sharing/attribution-auth';
 import {sharedReturnTo,withSharedReturn,withReturnNotice} from '@/lib/auth/shared-return';
 
+import {withAuthError,type AuthError} from '@/lib/auth/error-codes';
 import {SITE_URL} from '@/lib/brand';
 import {getTranslations} from 'next-intl/server';
 import {headers} from 'next/headers';
@@ -15,8 +16,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { endCurrentSession } from "@/lib/auth/end-session";
 
-function fail(path: string, message: string, returnTo?:string|null): never {
-  redirect(withSharedReturn(`${path}?error=${encodeURIComponent(message)}`,returnTo));
+function fail(path: string, error: AuthError, returnTo?:string|null): never {
+  redirect(withSharedReturn(withAuthError(path,error),returnTo));
 }
 
 export type SignUpState = {error:string|null;email:string;handle:string;handleError:string|null};
@@ -69,25 +70,24 @@ export async function signUp(_previous:SignUpState, formData: FormData): Promise
     await endCurrentSession(supabase.auth);
     return failure(signUpMessage(t,null));
   }
-  let profileMessage: string | null = null;
+  let profileError: AuthError | null = null;
   try {
     await ensureInitialProfile(createAdminClient(),verifiedId,handle);
   } catch (error) {
     console.error("Sign-up profile failed: request_failure");
-    profileMessage = t(firstHandleFailureKey(error instanceof InitialProfileFailure?error.message:''));
+    profileError = firstHandleFailureKey(error instanceof InitialProfileFailure?error.message:'');
   }
-  if (profileMessage) {
+  if (profileError) {
     // The returned Auth id is never permission to delete an account (#1302).
     // Keep the verified session and open the existing signed-in recovery form.
     // Returning signup state here strands an account that Auth already created.
-    redirect(withSharedReturn('/choose-handle?handle='+encodeURIComponent(handle)+'&error='+encodeURIComponent(profileMessage),returnTo));
+    fail('/choose-handle?handle='+encodeURIComponent(handle),profileError,returnTo);
   }
   await captureAuthAttribution(verifiedId);
   redirect(withSharedReturn('/follow-people',returnTo));
 }
 
-export async function signInWithFeedback(formData: FormData): Promise<string> {
-  const t=await getTranslations('auth');
+export async function signInWithFeedback(formData: FormData): Promise<AuthError> {
   const returnTo=sharedReturnTo(formData.get('returnTo'));
   const email = String(formData.get("email") ?? "");
   const password = String(formData.get("password") ?? "");
@@ -95,18 +95,18 @@ export async function signInWithFeedback(formData: FormData): Promise<string> {
   const options = typeof captchaToken === "string" && captchaToken.trim() ? { captchaToken: captchaToken.trim() } : undefined;
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password, ...(options ? { options } : {}) });
-  if (error) return error.message.toLowerCase().includes("captcha") ? t('completeCheck')
-    : error.code === "invalid_credentials" ? t('credentialsMismatch')
-    : error.code === "email_not_confirmed" ? t('confirmEmail')
-    : error.code === "over_request_rate_limit" || error.status === 429 ? t('tooManyAttempts')
-    : t('signinFailure');
+  if (error) return error.message.toLowerCase().includes("captcha") ? 'completeCheck'
+    : error.code === "invalid_credentials" ? 'credentialsMismatch'
+    : error.code === "email_not_confirmed" ? 'confirmEmail'
+    : error.code === "over_request_rate_limit" || error.status === 429 ? 'tooManyAttempts'
+    : 'signinFailure';
   if(data?.user?.id)await captureAuthAttribution(data.user.id);
   redirect(withReturnNotice(returnTo)??"/");
 }
 
 export async function signIn(formData: FormData): Promise<void> {
-  const message = await signInWithFeedback(formData);
-  fail("/welcome", message, sharedReturnTo(formData.get('returnTo')));
+  const error = await signInWithFeedback(formData);
+  fail("/welcome", error, sharedReturnTo(formData.get('returnTo')));
 }
 
 export async function signOut() {
@@ -116,7 +116,6 @@ export async function signOut() {
 }
 
 export async function chooseHandle(formData: FormData): Promise<void> {
-  const t=await getTranslations('auth');
   const returnTo=sharedReturnTo(formData.get('returnTo'));
   const supabase = await createClient();
   const {data: {user}, error} = await supabase.auth.getUser();
@@ -124,7 +123,7 @@ export async function chooseHandle(formData: FormData): Promise<void> {
   const {saveFirstHandle} = await import('@/lib/auth/first-profile');
   const message = await saveFirstHandle(createAdminClient(), user.id, String(formData.get('handle') ?? ''));
   if (message) {
-    redirect(withSharedReturn('/choose-handle?handle='+encodeURIComponent(String(formData.get('handle')??''))+'&error='+encodeURIComponent(t(firstHandleFailureKey(message))),returnTo));
+    fail('/choose-handle?handle='+encodeURIComponent(String(formData.get('handle')??'')),firstHandleFailureKey(message),returnTo);
   }
   await captureAuthAttribution(user.id);
   redirect(withSharedReturn('/follow-people',returnTo));

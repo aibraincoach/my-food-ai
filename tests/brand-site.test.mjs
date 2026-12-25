@@ -66,7 +66,7 @@ test('forged auth origins are refused visibly before provider email calls',async
  const form=new FormData();form.set('email','synthetic@example.invalid');form.set('handle','synthetic');form.set('password','synthetic-password');
  for(const origin of [null,'https://evil.invalid','https://noexcusesfoodapp.tech.evil.invalid']){
   const signup=actions('actions.ts',origin);const result=await signup.exports.signUp({},form);assert.equal(result.error,'Open '+SITE_URL+' and try again.');assert.deepEqual(signup.calls,[]);
-  const reset=actions('password-reset.ts',origin);await assert.rejects(reset.exports.requestPasswordReset(form),e=>e.url.includes(encodeURIComponent('Open '+SITE_URL+' and try again.')));assert.deepEqual(reset.calls,[]);
+  const reset=actions('password-reset.ts',origin);await assert.rejects(reset.exports.requestPasswordReset(form),e=>e.url==='/reset-password?error=openAppForEmail');assert.deepEqual(reset.calls,[]);
  }
 });
 

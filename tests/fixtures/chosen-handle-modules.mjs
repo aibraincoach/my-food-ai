@@ -1,3 +1,4 @@
+import * as errorCodes from '../../src/lib/auth/error-codes.ts';
 import * as sharedReturn from '../../src/lib/auth/shared-return.ts';
 import * as handle from '../../src/lib/auth/handle.ts';
 import * as firstProfile from '../../src/lib/auth/first-profile.ts';
@@ -10,6 +11,7 @@ export const chosenHandleModules = {
   '@/lib/sharing/attribution-auth':{captureAuthAttribution:async()=>{}},
   '@/lib/auth/shared-return':sharedReturn,
   '@/lib/auth/handle': handle,
+  '@/lib/auth/error-codes':errorCodes,
   '@/lib/auth/first-profile': firstProfile,
   '@/lib/auth/initial-profile': initialProfile,
 };
