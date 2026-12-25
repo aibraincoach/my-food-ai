@@ -5,7 +5,8 @@ import {stringFromBase64URL} from '@supabase/ssr';
  * which the server checks. */
 export function storedSessionOwner(cookies=typeof document==='undefined'?'':document.cookie,address=process.env.NEXT_PUBLIC_SUPABASE_URL):string|null{
  try{
-  const jar=new Map(cookies.split(';').map(pair=>{const at=pair.indexOf('=');return [pair.slice(0,at).trim(),pair.slice(at+1)] as const;}));
+  const jar=new Map<string,string>();
+  for(const pair of cookies.split(';')){const at=pair.indexOf('='),name=pair.slice(0,at).trim();if(at>0&&!jar.has(name))jar.set(name,pair.slice(at+1));}
   const key=`sb-${new URL(address!).hostname.split('.')[0]}-auth-token`;
   let stored=jar.get(key)??'';
   if(!stored)for(let part=0;jar.has(`${key}.${part}`);part++)stored+=jar.get(`${key}.${part}`);

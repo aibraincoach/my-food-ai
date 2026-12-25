@@ -6,10 +6,11 @@ const {UploadManager}=await import('../src/lib/posts/upload-manager.ts');
 const {unownedPhotoNotice}=await import('../src/lib/posts/unowned-photo-notice.ts').catch(()=>({unownedPhotoNotice:{clear(){}}}));
 const settle=async()=>{for(let i=0;i<30;i++)await new Promise(resolve=>setImmediate(resolve));};
 const fields={caption:'',eatenAt:null,location:null,options:{}},photo=()=>new File(['photo'],'p.jpg',{type:'image/jpeg'});
+const {PostUploadDraft}=await import('../src/lib/posts/create.ts');
 function fixture({initial=[],intents=[],signedIn=null}={}){
  unownedPhotoNotice.clear();
  const rows=new Map(initial.map(row=>[row.operationId,row])),sent=[],now={signedIn,hold:null};
- const store={all:async()=>[...rows.values()].map(row=>structuredClone(row)),allIntents:async()=>intents,putIntent:async()=>{},removeIntent:async()=>{},remove:async id=>rows.delete(id),clear:async()=>rows.clear(),put:async row=>{await now.hold;rows.set(row.operationId,structuredClone(row));}};
+ const store={all:async()=>[...rows.values()].map(row=>structuredClone(row)),allIntents:async()=>intents,putIntent:async()=>{},removeIntent:async()=>{},remove:async id=>{if(now.failRemove)throw Error('locked');rows.delete(id);},clear:async()=>rows.clear(),put:async row=>{await now.hold;rows.set(row.operationId,structuredClone(row));}};
  const draft=()=>({setProgress(){},setSnapshotListener(){},restore(){},retainFiles(){},snapshot:async()=>null,stage:async()=>{sent.push('stage');},submit:async()=>{sent.push('submit');return{postId:'p'};}});
  const m=new UploadManager(store,draft,async()=>{},async(url)=>{sent.push(url);throw Error('no network');},()=>now.signedIn,undefined,undefined,acknowledgedAudienceNotice);
  return{m,rows,sent,now};
@@ -33,6 +34,37 @@ for(const known of [false,true])test(`A, B, A: B ${when} replaces A, whom the ap
  f.now.signedIn='a';await f.m.initialize('a');await settle();
  assert.equal(f.m.list().length,1);assert.equal(f.m.stage(f.m.newest().files,{...fields,caption:'edited'},id),id);assert.equal(f.m.fields(id).caption,'edited');
  assert.equal(await f.m.post(id),true);await settle();assert.ok(f.sent.includes('submit'));
+});
+
+const actions={
+ post:(m,id)=>m.post(id),stage:(m,id)=>m.stage([photo()],other,id),retry:(m,id)=>m.retry(id),remove:(m,id)=>m.remove(id),online:m=>m.online(),
+ edit:(m,id)=>m.update(id,other),scan:(m,id)=>m.postFood({gtin:'1',eaten_at:'2026-01-01T00:00:00Z'},'x',[photo()],id).catch(()=>{}),
+};
+for(const [name,act] of Object.entries(actions))test(`B signs in from another window and this page isn't told: ${name} does nothing to A's photo`,async()=>{
+ const f=fixture({signedIn:'a'});void f.m.initialize('a');const id=f.m.stage([photo()],{...fields,caption:'mine'});await settle();const before=f.sent.length;
+ f.now.signedIn='b';await act(f.m,id);await settle();
+ assert.deepEqual(f.sent.slice(before),[]);const row=f.rows.get(id);assert.deepEqual([row.ownerId,row.caption,row.posted],['a','mine',false]);
+ if(name!=='online')assert.deepEqual(f.m.list(),[]);
+});
+
+test('a photo waiting to send again is not sent once another window signs B in',async()=>{
+ const f=fixture({signedIn:'a'});void f.m.initialize('a');const id=f.m.stage([photo()],fields);f.now.signedIn='b';await settle();
+ assert.deepEqual(f.sent,[]);assert.equal(f.rows.get(id).ownerId,'a');
+});
+
+for(const known of [false,true])for(const [step,at] of [['preparing the photo','encode'],['the wait before sending again','delay']])
+test(`another person signs in during ${step} and the page ${known?'hears of it':'is not told'}: the photo is not sent as them`,async()=>{
+ unownedPhotoNotice.clear();const sent=[];let person='a',m;const switchTo=()=>{if(person==='a'){person='b';if(known)void m.initialize('b');}};
+ const image={original:new Blob(['o']),feed:new Blob(['f']),phash:'1',width:1,height:1};
+ const draft=()=>new PostUploadDraft(async()=>{if(at==='encode'){await settle();switchTo();}return image;},async()=>{sent.push(person);return Response.json({},{status:503});});
+ const store={all:async()=>[],allIntents:async()=>[],put:async()=>{},putIntent:async()=>{},removeIntent:async()=>{},remove:async()=>{},clear:async()=>{}};
+ m=new UploadManager(store,draft,async()=>{if(at==='delay')switchTo();},async()=>{throw Error('no network');},()=>person,undefined,undefined,acknowledgedAudienceNotice);
+ void m.initialize('a');void m.post(m.stage([photo()],fields));await settle();await settle();assert.equal(person,'b');assert.ok(!sent.includes('b'),sent.join());if(at==='delay')assert.ok(sent.length);
+});
+
+test('a sign-in that cannot be read for a moment keeps the person already known',async()=>{
+ const f=fixture({signedIn:'a'});void f.m.initialize('a');f.now.signedIn=null;const id=f.m.stage([photo()],fields);
+ assert.equal(await f.m.post(id),true);await settle();assert.equal(f.m.unowned(),false);assert.ok(f.sent.includes('submit'));
 });
 
 test('a photo still being written when B signs in is kept for A, not lost',async()=>{
@@ -60,7 +92,7 @@ test('Post reports success for a photo picked before the app is told who is sign
 });
 
 test('signing out leaves nothing, and the next person sees neither the photo nor the notice',async()=>{
- const f=fixture({signedIn:'a'}),id=f.m.stage([photo()],fields);await settle();unownedPhotoNotice.set();
+ const f=fixture({signedIn:'a'}),id=f.m.stage([photo()],fields);await settle();unownedPhotoNotice.set('a');
  f.now.signedIn=null;await f.m.clear();assert.equal(f.rows.size,0);f.now.signedIn='b';void f.m.initialize('b');await everyAction(f.m,id);
  assert.equal(f.rows.size,0);assert.equal(f.m.unowned(),false);
 });
@@ -70,9 +102,23 @@ test('a photo an older version stored without an owner is removed with the notic
  const f=fixture({initial:[stored()]});await f.m.initialize('b');await settle();
  assert.deepEqual(f.m.list(),[]);assert.equal(f.rows.size,0);assert.equal(f.m.unowned(),true);assert.deepEqual(f.sent,[]);
 });
-for(const [who,seen] of [['a',1],['b',0]])test(`a stored photo whose posting names person A is ${seen?'theirs':'not shown to B, nor removed'}`,async()=>{
- const f=fixture({initial:[stored({posted:true})],intents:[{operationId:'old',ownerId:'a',createdAt:1,postId:null,notEaten:false}]});await f.m.initialize(who);await settle();
- assert.equal(f.m.list().length,seen);assert.equal(f.rows.size,1);assert.equal(f.m.unowned(),false);
+test('a text-only draft without an owner goes without speaking of a photo',async()=>{
+ const f=fixture({initial:[stored({files:[]})]});await f.m.initialize('b');await settle();assert.equal(f.rows.size,0);assert.equal(f.m.unowned(),false);
+});
+
+for(const act of [async()=>{},async(m,id)=>{m.update(id,{caption:'later'});}])test("a save still under way when the person changes never comes back after a sign-out",async()=>{
+ const f=fixture({signedIn:'a'});let release;f.now.hold=new Promise(resolve=>{release=resolve;});const id=f.m.stage([photo()],fields);await settle();await act(f.m,id);
+ f.now.signedIn='b';void f.m.initialize('b');f.now.signedIn=null;const cleared=f.m.clear();await settle();release();await cleared;await settle();assert.equal(f.rows.size,0);
+});
+
+test("the last words A typed are kept for A when B signs in before they are saved",async()=>{
+ const f=fixture({signedIn:'a'});let release;f.now.hold=new Promise(resolve=>{release=resolve;});const id=f.m.stage([photo()],fields);await settle();f.m.update(id,{caption:'last words'});
+ f.now.signedIn='b';void f.m.initialize('b');release();await settle();assert.deepEqual([f.rows.get(id).caption,f.rows.get(id).ownerId],['last words','a']);
+});
+
+test("a removal that fails after the person changed doesn't put A's photo in front of B",async()=>{
+ const f=fixture({signedIn:'a'}),id=f.m.stage([photo()],fields);await settle();f.now.failRemove=true;
+ const removing=assert.rejects(f.m.remove(id));f.now.signedIn='b';void f.m.initialize('b');await removing;assert.deepEqual(f.m.list(),[]);
 });
 
 test('an open sheet hears of every change of person, and not of the first one',async t=>{
@@ -80,6 +126,7 @@ test('an open sheet hears of every change of person, and not of the first one',a
  const f=fixture({signedIn:'a'}),count=()=>heard.filter(type=>type==='uploads-released').length;f.m.stage([photo()],fields);void f.m.initialize('a');assert.equal(count(),0);
  void f.m.initialize('b');assert.equal(count(),1);await f.m.clear();assert.equal(count(),2);await settle();
  const source=readFileSync(new URL('../src/components/CaptureSheet.tsx',import.meta.url),'utf8');assert.match(source,/addEventListener\('uploads-released',released\)/);
+ assert.match(readFileSync(new URL('../src/components/NavigationControls.tsx',import.meta.url),'utf8'),/addEventListener\('uploads-released',closeEntry\)/);
 });
 
 test('only OK answers the notice, not a tab change',()=>{
@@ -91,7 +138,7 @@ test('the notice survives a reload and is answered in every tab',t=>{
  const values=new Map(),before=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)}});
  t.after(()=>{if(before)Object.defineProperty(globalThis,'localStorage',before);else delete globalThis.localStorage;});
- unownedPhotoNotice.set();assert.equal(values.size,1);assert.equal(unownedPhotoNotice.waiting(),true);values.clear();assert.equal(unownedPhotoNotice.waiting(),false,'another tab answered it');
+ unownedPhotoNotice.set('a');assert.equal(values.size,1);assert.equal(unownedPhotoNotice.waiting('a'),true);assert.equal(unownedPhotoNotice.waiting('b'),false,'it is not the next person\'s');values.clear();assert.equal(unownedPhotoNotice.waiting('a'),false,'another tab answered it');
 });
 
 test('the sign-in as the library stores it names its owner at once, offline and beside odd cookies',async()=>{
@@ -107,6 +154,6 @@ test('the sign-in as the library stores it names its owner at once, offline and 
   assert.equal(jar.size>1,size>4000);const line=[...jar].map(([name,value])=>`${name}=${value}`).join('; ');
   assert.equal(storedSessionOwner(`promo=50%; ${line}; odd=%zz`,at),'a');
  }
- assert.equal(storedSessionOwner('sb-ref-auth-token='+encodeURIComponent(JSON.stringify({access_token:token})),at),'a');
+ assert.equal(storedSessionOwner('sb-ref-auth-tokenx; sb-ref-auth-token='+encodeURIComponent(JSON.stringify({access_token:token})),at),'a');
  for(const cookies of ['','promo=50%','sb-other-auth-token=base64-x','sb-ref-auth-token=broken%'])assert.equal(storedSessionOwner(cookies,at),null);
 });

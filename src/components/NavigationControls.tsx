@@ -33,6 +33,8 @@ export default function NavigationControls() {
     return()=>window.removeEventListener('pagehide',closeMenu);
   },[closeMenu]);
   const closeEntry=useCallback(()=>{setEntry(null);setAttachment(null);setInitialFiles(undefined);setLoadFailed(false);},[]);
+  // Someone else signed in: files waiting for the sheet to load aren't theirs.
+  useEffect(()=>{window.addEventListener('uploads-released',closeEntry);return()=>window.removeEventListener('uploads-released',closeEntry);},[closeEntry]);
   const [CaptureSheet,setCaptureSheet]=useState<typeof CaptureSheetComponent|null>(null);
   const capture=entry==='camera'||entry==='text';
   useEffect(()=>{
