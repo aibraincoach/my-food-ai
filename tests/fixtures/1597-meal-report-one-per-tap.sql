@@ -1,4 +1,4 @@
--- AUTHORED / UNRUN. #1597: thumbs-down vote without auto report; send creates one row.
+-- #1597 meal report one-per-tap. Disposable UTF8 transaction; rolls back.
 begin;
 set local client_encoding = 'UTF8';
 set local statement_timeout = '30s';

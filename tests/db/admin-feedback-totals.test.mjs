@@ -7,7 +7,7 @@ import { connection } from './sharing-helpers.mjs';
 test('admin feedback totals native transaction (ADMIN-TOTALS.UNRUN.sql)', () => {
   assert.ok(process.env.SUPABASE_DB_URL, 'SUPABASE_DB_URL required');
   const source = readFileSync(
-    new URL('../../docs/1597-wait-expectations/ADMIN-TOTALS.UNRUN.sql', import.meta.url),
+    new URL('../fixtures/1597-admin-feedback-totals.sql', import.meta.url),
     'utf8',
   );
   execFileSync('/usr/pgsql-17/bin/psql', ['-XqAt', '--dbname', connection(), '-v', 'ON_ERROR_STOP=1'], {

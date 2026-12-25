@@ -88,9 +88,13 @@ begin
   if r->>'modelCommentId' is distinct from p_model_comment_id::text or r->>'fingerprint' is distinct from p_fingerprint then
     raise exception 'Meal changed' using errcode='PT409';
   end if;
-  insert into public.post_feedback(post_id,user_id,verdict,model_comment_id,item_fingerprint)
-  values(p_post_id,auth.uid(),p_verdict,p_model_comment_id,p_fingerprint)
-  on conflict(post_id,user_id) do update set verdict=excluded.verdict,model_comment_id=excluded.model_comment_id,item_fingerprint=excluded.item_fingerprint
+  insert into public.post_feedback(post_id,user_id,verdict,model_comment_id,item_fingerprint,created_at)
+  values(p_post_id,auth.uid(),p_verdict,p_model_comment_id,p_fingerprint,now())
+  on conflict(post_id,user_id) do update set
+    verdict=excluded.verdict,
+    model_comment_id=excluded.model_comment_id,
+    item_fingerprint=excluded.item_fingerprint,
+    created_at=now()
   where public.post_feedback.verdict is distinct from excluded.verdict
      or public.post_feedback.model_comment_id is distinct from excluded.model_comment_id
      or public.post_feedback.item_fingerprint is distinct from excluded.item_fingerprint;
@@ -195,8 +199,13 @@ begin
   returning id into report_id;
 
   if p_kind='down' then
-    insert into public.post_feedback(post_id,user_id,verdict,model_comment_id,item_fingerprint) values(p_post_id,auth.uid(),'down',p_model_comment_id,p_fingerprint)
-    on conflict(post_id,user_id) do update set verdict=excluded.verdict,model_comment_id=excluded.model_comment_id,item_fingerprint=excluded.item_fingerprint;
+    insert into public.post_feedback(post_id,user_id,verdict,model_comment_id,item_fingerprint,created_at)
+    values(p_post_id,auth.uid(),'down',p_model_comment_id,p_fingerprint,now())
+    on conflict(post_id,user_id) do update set
+      verdict=excluded.verdict,
+      model_comment_id=excluded.model_comment_id,
+      item_fingerprint=excluded.item_fingerprint,
+      created_at=now();
   end if;
   return report_id;
 end $$;
@@ -224,7 +233,12 @@ begin
       coalesce((
         select r.reasons
         from public.meal_reports r
-        where r.post_id = pf.post_id and r.user_id = pf.user_id and r.kind = 'down'
+        where r.post_id = pf.post_id
+          and r.user_id = pf.user_id
+          and r.kind = 'down'
+          and r.model_comment_id = pf.model_comment_id
+          and r.fingerprint = pf.item_fingerprint
+          and r.created_at >= pf.created_at
         order by r.created_at desc
         limit 1
       ), null) as reasons,
@@ -330,5 +344,7 @@ end $$;
 
 revoke all on function public.admin_read_reports(uuid,uuid,timestamptz,uuid,integer) from public, anon, authenticated;
 grant execute on function public.admin_read_reports(uuid,uuid,timestamptz,uuid,integer) to service_role;
+
+notify pgrst, 'reload schema';
 
 commit;

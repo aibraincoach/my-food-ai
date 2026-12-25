@@ -97,4 +97,6 @@ end$$;
 revoke all on function public.admin_read_reports(uuid,uuid,timestamptz,uuid,integer)from public,anon,authenticated;
 grant execute on function public.admin_read_reports(uuid,uuid,timestamptz,uuid,integer) to service_role;
 
+notify pgrst, 'reload schema';
+
 commit;

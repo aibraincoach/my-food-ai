@@ -1,4 +1,4 @@
--- AUTHORED / UNRUN. #1597 owner totals grouping.
+-- #1597 admin feedback totals. Disposable UTF8 transaction; rolls back.
 begin;
 set local client_encoding = 'UTF8';
 set local statement_timeout = '30s';
