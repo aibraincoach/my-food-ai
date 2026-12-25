@@ -25,6 +25,9 @@ function stageError(error:{code?:string;message?:string},status?:number):Error {
  return refusal?Object.assign(attachmentFailure(refusal.message_code,error,status),{refusal:refusal.code}):attachmentFailure("route_f9138625bc22",error,status);
 }
 export interface AttachedPhoto {path:string;width:number;height:number}
+async function tidyStage(admin:SupabaseClient,paths:string[]){
+ try{await retirePrimaryCopies(admin,paths);}catch(error){console.error('Attached photo staging clean-up failed',error instanceof Error?error.message:error);}
+}
 /** A reservation is durable before any copy is made. Its delayed cleanup checks
  * exact paths, while the completion RPC verifies both copies and queues once. */
 export async function attachPostPhoto(admin:SupabaseClient,postId:string,userId:string,photo:AttachedPhoto,notEaten:boolean){
@@ -32,7 +35,7 @@ export async function attachPostPhoto(admin:SupabaseClient,postId:string,userId:
  if(error)throw stageError(error,status);
  if(!stage)throw new CaptureFailureError({code:"route_78a690888a81"});
  const stagingPaths=[photo.path,photo.path.replace(/\.jpg$/,'.feed.jpg'),String(stage.target_path),String(stage.target_path).replace(/\.jpg$/,'.feed.jpg')];
- if(stage.media_id){await retirePrimaryCopies(admin,stagingPaths);return {mediaId:stage.media_id as string};}
+ if(stage.media_id){await tidyStage(admin,stagingPaths);return {mediaId:stage.media_id as string};}
  // An old pending reservation outlives its source objects. Check the same lease
  // complete_post_photo_attachment enforces before copying, so an expired source
  // can be renewed without mistaking an ambiguous successful attach for failure.
@@ -43,7 +46,7 @@ export async function attachPostPhoto(admin:SupabaseClient,postId:string,userId:
   // may have committed after prepare returned; in that case it returns that media.
   const settled=await admin.rpc('complete_post_photo_attachment',{p_id:stage.id,p_user_id:userId,p_width:photo.width,p_height:photo.height});
   if(settled.error)throw stageError(settled.error,settled.status);
-  await retirePrimaryCopies(admin,stagingPaths);
+  await tidyStage(admin,stagingPaths);
   return {mediaId:settled.data as string};
  }
  const bucket=await serviceWriteMediaStore(admin,true);
@@ -62,6 +65,6 @@ export async function attachPostPhoto(admin:SupabaseClient,postId:string,userId:
  }
  const complete=await admin.rpc('complete_post_photo_attachment',{p_id:stage.id,p_user_id:userId,p_width:photo.width,p_height:photo.height});
  if(complete.error)throw stageError(complete.error,complete.status);
- await retirePrimaryCopies(admin,stagingPaths);
+ await tidyStage(admin,stagingPaths);
  return {mediaId:complete.data as string};
 }

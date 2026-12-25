@@ -81,7 +81,8 @@ export async function logMeal(db:SupabaseClient,admin:SupabaseClient,id:string,e
  let sheets:unknown[]=[];
  if(saved){
   const snapshot=await admin.from('saved_meals').select('drinks').eq('id',id).eq('user_id',userId).maybeSingle();
-  if(snapshot.error||!snapshot.data||!Array.isArray(snapshot.data.drinks))throw new CaptureFailureError({code:'route_6798c08ac231'});
+  if(!snapshot.error&&!snapshot.data)throw new CopyOperationError('route_6798c08ac231',404);
+  if(snapshot.error||!Array.isArray(snapshot.data?.drinks))throw new CaptureFailureError({code:'error_0795a0b4a0a6'});
   sheets=snapshot.data.drinks.filter((row:{source?:unknown})=>row?.source==='sheet');
  }
  const data=await copyOperation(db,operationId,id,saved,time,timeZone,false,{admin,userId,locale:authorLocale});

@@ -28,15 +28,18 @@ export async function repairSavedCopy(admin:SupabaseClient,postId:string,userId:
  if(before.error)throw repairError('Copied drink rows could not be verified.',before.error,before.status);
  if(!before.data)throw Object.assign(Error('Copied meal was removed.'),{code:'PT410'});
  const snapshot=before.data as RepairSnapshot,items=snapshot.items;
+ // A drink that names no item is not on this meal; its probe and its write carry the same shorter intent.
+ const labels=(entry:unknown)=>{const raw=entry as {label?:unknown},label=typeof raw?.label==='string'?raw.label:'';return [label,label.split(',')[0]];};
+ const onMeal=sheets.filter(entry=>items.some(item=>labels(entry).includes(item.name)));
+ if(onMeal.length<sheets.length)sheets=onMeal; // unchanged intent keeps its identity
  const args={p_post_id:postId,p_user_id:userId,p_before:snapshot,p_intent:sheets};
  const replay=await admin.rpc('repair_saved_copy',{...args,p_rows:null});
  if(replay.error)throw repairError('Copied drink repair could not be verified.',replay.error,replay.status);
  if(replay.data===true)return;
  const used=new Set<string>(),prepared=[];
  for(const entry of sheets){
-  const raw=entry as {label?:unknown};const label=typeof raw?.label==='string'?raw.label:'';const base=label.split(',')[0];
-  const matched=items.filter(item=>item.name===label||item.name===base);
-  const item=matched.length===1?matched[0]:(items.length===1?items[0]:null);
+  const matched=items.filter(item=>labels(entry).includes(item.name));
+  const item=matched.length===1?matched[0]:null;
   if(!item||used.has(item.id))throw Error('Copied drink identity could not be verified.');used.add(item.id);
   const input=savedTileInput(entry);
   if(!input){prepared.push({post_item_id:item.id,name:item.name,nutrition:null,intake:null});continue;}

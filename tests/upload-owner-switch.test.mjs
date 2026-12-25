@@ -157,3 +157,24 @@ test('the sign-in as the library stores it names its owner at once, offline and 
  assert.equal(storedSessionOwner('sb-ref-auth-tokenx; sb-ref-auth-token='+encodeURIComponent(JSON.stringify({access_token:token})),at),'a');
  for(const cookies of ['','promo=50%','sb-other-auth-token=base64-x','sb-ref-auth-token=broken%'])assert.equal(storedSessionOwner(cookies,at),null);
 });
+
+test("B signs in from another window and this page isn't told: A's photo is no longer shown, and A finds it again",async()=>{
+ const f=fixture({signedIn:'a'});void f.m.initialize('a');const id=f.m.stage([photo()],{...fields,caption:'mine'});await settle();
+ // Reading must not change anything: a sheet reads while it is being drawn.
+ let changes=0;f.m.subscribe(()=>{changes++;});f.now.signedIn='b';
+ assert.equal(f.m.newest(),null);assert.deepEqual(f.m.list(),[]);assert.equal(f.m.fields(id),null);assert.equal(changes,0);
+ f.now.signedIn='a';assert.equal(f.m.newest().caption,'mine');
+});
+
+for(const [name,post] of [['a label photo',m=>m.postFood({label:{},eaten_at:'2026-01-01T00:00:00Z'},'x',[photo()])],['a typed meal',m=>m.postCaption('from A','2026-01-01T00:00:00Z')]])test(`${name} A left open isn't posted as B`,async()=>{
+ const f=fixture({signedIn:'a'});void f.m.initialize('a');await settle();f.now.signedIn='b';
+ await assert.rejects(post(f.m));await settle();assert.deepEqual(f.sent,[]);assert.equal(f.rows.size,0);
+ await post(f.m);await settle();assert.ok(f.sent.length,'the next one is B\'s own');
+});
+
+test("work still running for A after a switch and a sign-out can't store A's photo again",async()=>{
+ const f=fixture({signedIn:'a'});let resume;const id=f.m.stage([photo()],fields);await settle();
+ const entry=f.m.entries.get(id);entry.draft.snapshot=()=>new Promise(resolve=>{resume=()=>resolve(null);});
+ f.now.signedIn='b';void f.m.initialize('b');f.now.signedIn=null;await f.m.clear();assert.equal(f.rows.size,0);
+ resume?.();await f.m.persist(entry).catch(()=>{});await settle();assert.equal(f.rows.size,0);
+});

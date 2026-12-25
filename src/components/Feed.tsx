@@ -111,7 +111,10 @@ export default function Feed({initialPage, initialUserId, initialZone = "UTC", f
     // A re-rendered server page or a revalidation carries only the newest rows; keep the older rows already loaded below it (#688).
     const withOlder = (owner: string | null, page: {posts: FeedPost[]; nextCursor: string | null}) => {
       const last = page.posts.at(-1), prior = kept.current;
-      const tail = last && page.nextCursor && owner && prior.userId === owner ? prior.posts.filter(post => post.eaten_at < last.eaten_at || (post.eaten_at === last.eaten_at && post.id < last.id)) : [];
+      const older = (post: FeedPost) => !!last && (post.eaten_at < last.eaten_at || (post.eaten_at === last.eaten_at && post.id < last.id));
+      // Without a shared meal the two lists leave a gap: start again from the fresh page and its own cursor (#1955).
+      const fresh = new Set(page.posts.map(post => post.id)), overlaps = prior.posts.some(post => fresh.has(post.id));
+      const tail = last && overlaps && page.nextCursor && owner && prior.userId === owner ? prior.posts.filter(older) : [];
       return tail.length ? {posts: [...page.posts, ...tail], nextCursor: prior.cursor} : {posts: page.posts, nextCursor: page.nextCursor};
     };
     const seeded = initialPage ? withOlder(initialUserId ?? null, initialPage) : null;

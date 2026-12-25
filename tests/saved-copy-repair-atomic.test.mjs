@@ -20,11 +20,15 @@ test('prepared facts finish before the sole atomic write, with the complete befo
  assert.equal(commit.args.p_post_id,'post');assert.equal(commit.args.p_user_id,'owner');assert.equal(commit.args.p_before,f.snapshot);assert.equal(commit.args.p_before.version,'sql-issued-unchanged');assert.equal(commit.args.p_intent,intent);
  assert.deepEqual(JSON.parse(JSON.stringify(commit.args.p_rows)),[{post_item_id:'item',name:'Coffee, cup',nutrition:{source_ref:'fixture'},intake:{kind:'caffeine',ml:240,amount:95,label:'Coffee, cup'}}]);
 });
-test('unknown saved intake requests stripping only; empty intent still uses an atomic clear',async()=>{
+test('a saved drink that names no item leaves the food alone; empty intent still uses an atomic clear',async()=>{
  for(const intent of [[{label:'Mystery brew',ml:240}],[]]){
   const f=fixture(()=>{throw Error('Unknown intake must not resolve a fabricated drink');});await f.repair(f.db,'post','owner',intent);
-  const rows=JSON.parse(JSON.stringify(f.calls[2].args.p_rows));assert.deepEqual(rows,intent.length?[{post_item_id:'item',name:'Coffee, cup',nutrition:null,intake:null}]:[]);
+  const rows=JSON.parse(JSON.stringify(f.calls[2].args.p_rows));assert.deepEqual(rows,[]);
  }
+});
+test('a drink of an unknown size asks only for stripping of its own item',async()=>{
+ const f=fixture(()=>{throw Error('Unknown intake must not resolve a fabricated drink');});await f.repair(f.db,'post','owner',[{label:'Coffee, cup',ml:1}]);
+ assert.deepEqual(JSON.parse(JSON.stringify(f.calls[2].args.p_rows)),[{post_item_id:'item',name:'Coffee, cup',nutrition:null,intake:null}]);
 });
 test('a failed fact lookup makes no repair write; stale and cancelled commit codes survive wrapping',async()=>{
  const f=fixture(async()=>{throw Error('scripted provider failure');});await assert.rejects(f.repair(f.db,'post','owner',[{label:'Coffee, cup',ml:240}]),/scripted provider failure/);assert.equal(f.calls.length,2);
@@ -32,7 +36,7 @@ test('a failed fact lookup makes no repair write; stale and cancelled commit cod
 });
 
 test('zero-caffeine prepared facts retain the existing RPC refusal rather than changing intake policy',async()=>{
- const f=fixture(async()=>({nutrition:{},caffeineMg:0})),rpc=f.db.rpc;
+ const f=fixture(async()=>({nutrition:{},caffeineMg:0})),rpc=f.db.rpc;f.snapshot.items[0].name='Black tea, mug';
  f.db.rpc=async(name,args)=>{if(name!=='repair_saved_copy'||args.p_rows===null)return rpc(name,args);assert.equal(args.p_rows[0].intake.kind,'caffeine');assert.equal(args.p_rows[0].intake.amount,0);return{data:null,error:{code:'22023'},status:400};};
  await assert.rejects(f.repair(f.db,'post','owner',[{label:'Black tea, mug',ml:300}]),error=>error.code==='22023');
 });
