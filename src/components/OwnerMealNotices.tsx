@@ -1,6 +1,8 @@
 'use client';
 import {useState} from 'react';
-import {useTranslations} from 'next-intl';
+import {useLocale,useTranslations} from 'next-intl';
+import type {Locale} from '@/i18n/locales';
+import {formatNumber} from '@/i18n/format';
 import Link from '@/components/DeferredPrefetchLink';
 import {failureMessageKey} from '@/lib/worker/failure-message';
 
@@ -18,6 +20,11 @@ export function useFailReason(reason:string|null|undefined):string{
  const t=useTranslations('post'),capture=useTranslations('capture'),key=failureMessageKey(reason);
  return key==='capture.error_addfb9998f48'?capture('error_addfb9998f48'):t(key);
 }
+/** Why new numbers for a meal that had some didn't come: the meal page's words. */
+export function useUpdateFailReason(reason:string|null|undefined):string{
+ const t=useTranslations('thread'),why=useFailReason(reason),said=failureMessageKey(reason)==='capture.error_addfb9998f48'||reason==='leftovers_photo_mismatch'||reason==='leftovers_quantity_unrepresentable';
+ return said?why:t(reason==='drink_correction_not_exact'?'drinkCorrectionNotExact':'updateFailed');
+}
 const small='flex h-11 items-center justify-center rounded-[22px] px-[18px] text-[14px] font-semibold disabled:opacity-50 ';
 export const noticePrimary=small+'bg-text text-surface',noticeSecondary=small+'border border-line bg-white text-text';
 const box='phrases flex flex-col gap-2.5 rounded-[12px] bg-[oklch(0.97_0.025_25)] px-3.5 py-3 text-[13px] leading-[1.5] text-accent-deep';
@@ -32,8 +39,8 @@ export function MealFailed({postId,reason,page=false,onRetried}:{postId:string;r
  </div>;
 }
 /** Under a photo of mine that others aren't shown. A photo can only be added once the meal is finished; the row keeps its height. */
-export function RefusedPhoto({postId,ready}:{postId:string;ready:boolean}){
- const t=useTranslations('post');
- return <div data-refused-photo className={box}><p>{t('refusedPhoto')}</p>
+export function RefusedPhoto({postId,ready,number}:{postId:string;ready:boolean;/** Its place in the meal, when the meal has several photos. */number?:number}){
+ const t=useTranslations('post'),locale=useLocale() as Locale;
+ return <div data-refused-photo className={box}><p>{number?t('refusedPhotoNumber',{number:formatNumber(locale,number,{useGrouping:false})}):t('refusedPhoto')}</p>
   <div className="flex min-h-11 items-center">{ready?<button type="button" onClick={()=>window.dispatchEvent(new CustomEvent('open-entry',{detail:{entry:'camera',forPost:postId,notEaten:false}}))} className={noticeSecondary}>{t('chooseAnotherPhoto')}</button>:<p className="text-muted">{t('chooseLater')}</p>}</div></div>;
 }

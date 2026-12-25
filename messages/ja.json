@@ -625,6 +625,7 @@
     "workingOutNew": "新しい数値を計算しています…",
     "refusedPhoto": "この写真は\u200b表示できないため、ほかの人には\u200b見えません。このメッセージは\u200bあなただけに\u200b表示されています。",
     "chooseLater": "食事の処理が終わると、別の写真を\u200b選べます。",
+    "refusedPhotoNumber": "{number}枚目の\u200b写真は\u200b表示できないため、ほかの人には\u200b見えません。このメッセージは\u200bあなただけに\u200b表示されています。",
     "chooseAnotherPhoto": "別の写真を選ぶ",
     "workingOutNutrition": "栄養を計算しています…",
     "databaseOutage": "米国農務省（USDA）の食品データベースが停止しています。復旧するとこの食事の計算が完了します。",

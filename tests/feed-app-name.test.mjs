@@ -62,7 +62,7 @@ function cardComponents(locale){
   if(id==='@/lib/posts/card-media')return{cardMedia:()=>null,isSheetDrink:()=>false};
   if(id==='@/lib/worker/failure-message')return{failureMessageKey};
   if(id==='@/i18n/failure-messages')return{useFailureMessages:()=>()=>''};
-  if(id==='@/components/OwnerMealNotices')return{useRetryMeal:()=>({retrying:false,error:null,retry(){}}),useFailReason:()=>'',MealFailed:()=>null,RefusedPhoto:()=>null};
+  if(id==='@/components/OwnerMealNotices')return{useRetryMeal:()=>({retrying:false,error:null,retry(){}}),useUpdateFailReason:()=>'',noticeSecondary:'',MealFailed:()=>null,RefusedPhoto:()=>null};
   if(id==='@/components/useDrinkCard')return{useDrinkCard:()=>null};
   if(id==='@/components/PostHandle')return{usePostAuthor:()=>({}),usePostHandle:()=> 'test',AgentAttribution:()=>null};
   if(id==='@/components/LocalTime')return{useLocalTime:()=>'',useLocalDate:()=>'',useDeviceTimeZone:()=>'UTC'};
@@ -75,6 +75,7 @@ function cardComponents(locale){
   if(id==='@/lib/theme/tokens')return {tokens:{spacing:{tap:44,'table-row':40}}};
   if(id==='@/components/ui/Shimmer')return {Shimmer:()=>null};
   if(id==='@/components/WaitExpectationLines')return {default:()=>null};
+  if(id==='@/components/MealWaiting')return {default:()=>null};
   return {};
  }});
  return exports;

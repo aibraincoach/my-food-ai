@@ -8,11 +8,12 @@ import {cardMedia,isSheetDrink} from '@/lib/posts/card-media';
 import {useFailureMessages} from '@/i18n/failure-messages';
 import {useLocale,useTranslations} from 'next-intl';
 import type {Locale} from '@/i18n/locales';
-import {formatEnergy,formatNumber} from '@/i18n/format';
+import {formatNumber} from '@/i18n/format';
 import {captureFailureText} from '@/lib/posts/capture-failure';
 import ExampleMark from '@/components/social/ExampleMark';
-import {MealFailed,RefusedPhoto,noticePrimary,useFailReason,useRetryMeal} from "@/components/OwnerMealNotices";
+import {MealFailed,RefusedPhoto,noticeSecondary,useRetryMeal,useUpdateFailReason} from "@/components/OwnerMealNotices";
 import WaitExpectationLines from "@/components/WaitExpectationLines";
+import MealWaiting from "@/components/MealWaiting";
 import Link from "@/components/DeferredPrefetchLink";
 import {uploadManager,type UploadState} from "@/lib/posts/upload-manager";
 import {pendingUploadLine} from "@/lib/posts/pending-upload-line";
@@ -29,7 +30,6 @@ import PostCaption from "@/components/PostCaption";
 import {usePostHandle,usePostAuthor,AgentAttribution} from "@/components/PostHandle";
 import Avatar from "@/components/Avatar";
 import { formatConsumed, sumNutrition } from "@/lib/nutrition/totals";
-import { tokens } from "@/lib/theme/tokens";
 import LiveNutritionCard from "@/components/LiveNutritionCard";
 import {CaptionTile,PendingPhoto,SharedNumbersBox} from "@/components/social/SharedNumbers";
 import {hasNumbers} from "@/lib/social/shared-numbers";
@@ -40,8 +40,6 @@ import GroupedFeedMedia from "@/components/GroupedFeedMedia";
 import PhotoRail from "@/components/PhotoRail";
 import {formatGroupCardMetaLine} from "@/lib/meal-groups/group-display";
 import PostMenu from "@/components/PostMenu";
-import {readPendingItems} from '@/lib/pipeline/pending-items';
-import { Shimmer } from "@/components/ui/Shimmer";
 
 
 function CaptionCard({ post, drink }: { post: FeedCardPost; drink?: DrinkCardData | null }) {
@@ -52,13 +50,13 @@ function StatusLine({ post }: { post: FeedCardPost }) {
  const tn=useTranslations('nutrition');
   const t=useTranslations('post'),locale=useLocale() as Locale;
   const retried=()=>window.dispatchEvent(new CustomEvent("post-created",{detail:{id:post.id,post}}));
-  const {retrying,error,retry}=useRetryMeal(post.id,retried),why=useFailReason(post.fail_reason);
+  const {retrying,error,retry}=useRetryMeal(post.id,retried),why=useUpdateFailReason(post.fail_reason);
   const old=post.previousItems?.length?formatConsumed(sumNutrition(post.previousItems),tn,locale):null;
   if (post.itemsUnavailable && !post.items.length) return <p className="text-detail text-muted" role="status">{t('detailsRetrying')}</p>;
   if (post.status === "failed") return old ? <div className="flex flex-col gap-0.5 text-detail">
     <p className="text-muted">{old}</p>
     <p className="phrases text-[#4A4741]">{why}</p>
-    <button type="button" disabled={retrying} onClick={retry} className={noticePrimary+" mt-1 self-start"}>{retrying?t('retrying'):t('tryAgain')}</button>
+    <button type="button" disabled={retrying} onClick={retry} className={noticeSecondary+" mt-1 self-start"}>{retrying?t('retrying'):t('tryAgain')}</button>
     {error&&<p role="alert">{t(error.key)}</p>}
   </div> : <MealFailed postId={post.id} reason={post.fail_reason} onRetried={retried}/>;
   if (post.status === "ready") {
@@ -72,11 +70,7 @@ function StatusLine({ post }: { post: FeedCardPost }) {
     <p className="text-detail text-muted opacity-50">{old}</p>
     <WaitExpectationLines again="full" postId={post.id} post={post as FeedPost}/>
   </div>;
-  const pending=readPendingItems((post as FeedPost&{pendingItems?:unknown}).pendingItems);
-  return <div className="flex flex-col gap-2" role="status" aria-label={t('processingLabel')}>
-{pending.length?pending.map((item,index)=><div key={`${post.id}-${item.name}-${index}`} className="flex items-center justify-between gap-3"><span className="text-[15px]">{displayAppName(item.appName,item.name,tn)}</span>{item.kcal===null?<Shimmer width={44}/>:<span className="text-[13px] text-muted">{formatEnergy(locale,item.kcal)} kcal</span>}</div>):<><Shimmer width={tokens.spacing.tap * 5} /><Shimmer width={tokens.spacing['table-row'] * 10} /></>}
-    <WaitExpectationLines postId={post.id} post={post as FeedPost} />
-  </div>;
+  return <MealWaiting post={post as FeedPost}/>;
 }
 
 export default function PostCard({ post, showDate = false, upload, priority = false, showReactions = false, headerAction, page }: { headerAction?:ReactNode;/** The shared meal page: the photo comes first, and these reactions sit under the poster. */page?:ReactNode;showReactions?:boolean;publicReadOnly?:boolean; priority?: boolean; upload?:UploadState;post: FeedCardPost; analysis?: ReactNode; showDate?: boolean }) {
@@ -112,8 +106,8 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
   const displayRecord = drink ? { ...record, dayHydration: { totalMl: drink.totalMl, drinksMl: drink.drinksMl, foodMl: drink.foodMl, caffeineMg: drink.dayCaffeineMg ?? drink.caffeineMg, ...(drink.dayCaffeineUnknown?{caffeineUnknown:true as const}:{}) } } : record;
   const owner=post.follow_state==='self';
   // A group's photos lie side by side; otherwise the message belongs to the photo in view.
-  const inView=post.slides.filter(entry=>entry.kind!=='card')[slide]?.id;
-  const refused=!shared&&(groupedCard?Boolean(post.refusedPhotos?.length):Boolean(inView&&post.refusedPhotos?.includes(inView)));
+  const photos=post.slides.filter(entry=>entry.kind!=='card'),inView=photos[slide]?.id;
+  const refused=shared?[]:photos.flatMap((entry,index)=>entry.id&&post.refusedPhotos?.includes(entry.id)&&(groupedCard||entry.id===inView)?[{id:entry.id,number:photos.length>1?index+1:undefined}]:[]);
   const showEngagement=(!upload||Boolean(upload.postId))&&((!shared&&owner)||showReactions)
     && post.like_count!==undefined&&post.comment_count!==undefined;
   const renderMedia=()=>{
@@ -158,7 +152,7 @@ export default function PostCard({ post, showDate = false, upload, priority = fa
     {post.status==='ready'&&!hasDrink&&!shared?<EstimateFeedbackRow postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} className="px-inset pt-2"/>:null}
     {!shared&&!(upload&&!upload.postId&&upload.state==='failed')&&<div inert={Boolean(upload&&!upload.postId)} className={upload&&!upload.postId?"pointer-events-none opacity-50":undefined}><PostActions post={post as FeedPost} postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} drink={hasDrink} saved={Boolean(record.saved_meal_id)} slides={hasDrink?1:slideCount} index={slide}/></div>}
     <div className={`flex flex-col gap-1 px-inset ${upload&&!upload.postId&&upload.state==='failed'?'pt-3':'pt-[10px]'}`}>
-      {refused&&<RefusedPhoto postId={post.id} ready={post.status==='ready'}/>}
+      {refused.map(entry=><RefusedPhoto key={entry.id} number={entry.number} postId={post.id} ready={post.status==='ready'}/>)}
       {!tile&&<PostCaption postId={post.id} handle={handle} caption={upload&&!upload.postId?upload.caption:post.caption}/>}
       {post.status==='ready'&&(post.itemDrinks?.length??0)>=2&&<div className="my-2 flex flex-col divide-y divide-line rounded-[14px] bg-card px-4 py-1" aria-label={t('drinks')}>{post.itemDrinks!.map((row,index)=>{const item=post.items.find(item=>item.id===row.post_item_id);const label=displayAppName(item?itemAppName(item):null,row.label,tn);return <Link key={row.post_item_id??index} href={href} className="flex min-h-tap items-center justify-between gap-3 text-[15px]"><span>{row.caffeineUnknown?t('itemCaffeineUnavailable',{name:label}):label}{row.ml===null?null:<> · {formatNumber(locale,Math.round(row.ml))} ml</>}</span><span className="shrink-0 tabular-nums text-muted">{row.caffeineUnknown?null:row.caffeineMg>0?`${formatNumber(locale,Math.round(row.caffeineMg))} mg`:'—'}</span></Link>;})}</div>}
       {upload&&!upload.postId?<p className="text-detail text-muted">{captureFailureText(pendingUploadLine(upload),tf)}</p>:shared?<SharedNumbersBox numbers={numbers} tall={Boolean(page)}>{settled}</SharedNumbersBox>:settled}
