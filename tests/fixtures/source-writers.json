@@ -591,6 +591,16 @@
         "sha256": "c37752b87e686f25c9373683977a01209e9b97996092da9bc28e795bb0a21c2a"
       },
       {
+        "file": "supabase/migrations/0204_wait_expectations.sql",
+        "sourceRefLines": 1,
+        "sha256": "37574603c38b8f83f73e50a49f2f59aa68042ad0333c562d1b3f284bef846a5d"
+      },
+      {
+        "file": "supabase/migrations/0214_shared_meals_first.sql",
+        "sourceRefLines": 2,
+        "sha256": "88612d572af97031b606bb7ea8aae195d1134979a164c349afd12b6ce71c78f2"
+      },
+      {
         "file": "scripts/fdc/count-prepared-old-matches.sql",
         "sourceRefLines": 3,
         "sha256": "76240e2862d747cda1b796da6e34cd2d95e23e0181a927486fc4b35ee82556ed"
