@@ -21,13 +21,14 @@ export async function shareOrDownloadPhoto(file: File, previewUrl: string): Prom
       await navigator.share({ files: [file] });
       return;
     }
-    const link = document.createElement("a");
-    link.href = previewUrl;
-    link.download = file.name || "meal.jpg";
-    link.click();
-  } catch {
-    /* The user can dismiss the share sheet. */
+  } catch (error) {
+    // Closing the share sheet is a choice. Any other failure still saves the photo.
+    if ((error as Error | null)?.name === "AbortError") return;
   }
+  const link = document.createElement("a");
+  link.href = previewUrl;
+  link.download = file.name || "meal.jpg";
+  link.click();
 }
 
 const subscribeMounted = () => () => {};
