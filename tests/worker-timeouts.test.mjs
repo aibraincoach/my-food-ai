@@ -68,7 +68,7 @@ test('database HTTP and serialized transport errors survive persist and finish b
       if (scenario === 'timeout') throw new TypeError('fetch failed', { cause: { code: 'UND_ERR_HEADERS_TIMEOUT' } });
       return new Response(JSON.stringify({ message: 'database failure', code: '' }), { status: scenario });
     } } });
-    for (const call of [() => persistAnalysis(db, { postId: 'fixture', regions: [], captionOnly: [], summary: '' }), () => finishJob(db, 'fixture')]) {
+    for (const call of [() => persistAnalysis(db, { postId: 'fixture', regions: [], captionOnly: [], summary: '' }), () => finishJob(db, { id: 'fixture', attempts: 1 })]) {
       await assert.rejects(call(), error => {
         assert.equal(isRetriable(error), scenario !== 400, `${scenario}: ${error.message}`);
         return true;
@@ -83,7 +83,7 @@ test('Only deadlocks retry; stale state and constraints are final', async () => 
   for (const code of ['40001', '40P01', '23514', '23505']) {
     const db = createClient('https://fixture.invalid', 'fixture-key', { global: { fetch: async () =>
       new Response(JSON.stringify({ message: 'transaction rejected', code }), { status: 409 }) } });
-    await assert.rejects(finishJob(db, 'fixture'), error => {
+    await assert.rejects(finishJob(db, { id: 'fixture', attempts: 1 }), error => {
       assert.equal(isRetriable(error), code === '40P01', code);
       return true;
     });

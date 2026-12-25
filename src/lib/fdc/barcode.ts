@@ -1,7 +1,7 @@
 // Barcode lookup against FDC Branded Foods by gtin_upc.
 // FDC stores the code as printed on the package (UPC-A is 12 digits, with its leading zero) and matches it
 // exactly, so a scanned EAN-13 that is a UPC-A with a leading 0 must be trimmed back to 12 digits.
-import { fdcFetch, fdcGatewayBadRequest, FdcUnavailable } from "./client";
+import { fdcFetch, fdcSearchDown, FdcUnavailable } from "./client";
 import { recordCall } from "@/lib/trace/record";
 import { ApiError } from "@/lib/worker/errors";
 import { gtinCandidates, sameGtin } from "@/lib/fdc/gtin";
@@ -29,7 +29,7 @@ export async function lookupBarcode(raw: string): Promise<BarcodeProduct | null>
         const response = await fdcFetch(`${FDC_BASE_URL}/foods/search?${params}`);
         if (!response.ok) {
           const body = await response.text();
-          if (fdcGatewayBadRequest(response.status, body)) throw new FdcUnavailable();
+          if (fdcSearchDown(response.status, body)) throw new FdcUnavailable();
           throw new ApiError(response.status, body, `fdc: barcode search failed with ${response.status}.`);
         }
         const payload = (await response.json()) as { foods?: unknown; totalPages?: unknown };
