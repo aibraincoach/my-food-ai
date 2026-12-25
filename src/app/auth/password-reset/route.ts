@@ -1,11 +1,12 @@
 import {abortSignals} from '@/lib/cancellation';
+import {withAuthError} from '@/lib/auth/error-codes';
 import {NextResponse,type NextRequest} from 'next/server';
 import {createServerClient} from '@supabase/ssr';
 
 export async function GET(request:NextRequest){
   const code=request.nextUrl.searchParams.get('code');
   const failed=()=>{
-    const response=NextResponse.redirect(new URL('/reset-password?error='+encodeURIComponent('That reset link is invalid or has expired. Request a new link.'),request.url));
+    const response=NextResponse.redirect(new URL(withAuthError('/reset-password','invalidReset'),request.url));
     response.headers.set('Cache-Control','private, no-store');
     response.headers.set('Referrer-Policy','no-referrer');
     return response;

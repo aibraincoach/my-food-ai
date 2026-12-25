@@ -1,4 +1,5 @@
 import {sharedReturnTo,withSharedReturn} from '@/lib/auth/shared-return';
+import {authError,authErrorText} from '@/lib/auth/error-codes';
 import {HANDLE_MAX_LENGTH} from '@/lib/auth/handle';
 import {getTranslations} from 'next-intl/server';
 import {AuthShell} from '../_components/AuthShell';
@@ -12,7 +13,7 @@ import {Button} from '@/components/ui/Button';
 import {AuthField} from '../_components/AuthField';
 import {AuthHeader,AuthErrorBanner,AuthBackRow} from '../_components/AuthPieces';
 
-type Props={searchParams:Promise<{error?:string;handle?:string;returnTo?:string}>};
+type Props={searchParams:Promise<{error?:unknown;handle?:string;returnTo?:string}>};
 export default function ChooseHandlePage(props:Props){
   return <Suspense fallback={null}><ChooseHandleContent {...props}/></Suspense>;
 }
@@ -21,17 +22,18 @@ async function ChooseHandleContent({searchParams}:Props){
   await connection();
   const supabase=await createClient();
   const {data:{user},error:identityError}=await supabase.auth.getUser();
-  const {error,handle:typedHandle,returnTo:target}=await searchParams;
+  const {error:failed,handle:typedHandle,returnTo:target}=await searchParams;
   const returnTo=sharedReturnTo(target);
   if(identityError||!user)redirect(withSharedReturn('/welcome',returnTo));
   const handle=pendingHandle(typedHandle??user.user_metadata?.pending_handle);
-  const handleError=error&&(error===t('takenHandle')||error===t('handleLength'))?error:undefined;
+  const error=authError(failed),message=error&&authErrorText(t,error);
+  const handleError=error==='takenHandle'||error==='handleLength'?message:undefined;
   return <AuthShell>
     <AuthBackRow href="/welcome">{t('welcome')}</AuthBackRow>
     <AuthHeader title={t('chooseHandle')} align="start"/>
     <form action={chooseHandle} className="flex flex-1 flex-col gap-4">
       {returnTo?<input type="hidden" name="returnTo" value={returnTo}/>:null}
-      {error&&!handleError?<AuthErrorBanner>{error}</AuthErrorBanner>:null}
+      {message&&!handleError?<AuthErrorBanner>{message}</AuthErrorBanner>:null}
       <AuthField label={t('handle')} name="handle" type="text" defaultValue={handle} required maxLength={HANDLE_MAX_LENGTH} autoComplete="nickname" placeholder={t('handlePlaceholder')} help={t('handleHelp')} error={handleError}/>
       <Button type="submit">{t('continue')}</Button>
     </form>

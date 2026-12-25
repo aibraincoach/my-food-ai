@@ -1,3 +1,4 @@
+import * as errorCodes from '../src/lib/auth/error-codes.ts';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
@@ -121,7 +122,7 @@ test('sign-in stays locked through a redirect, however Next settles it, and only
     'next-intl': {useTranslations: () => key => key},
     'next/link': {default: 'a'},
     'next/navigation': {unstable_rethrow: thrown => {if (thrown === REDIRECT) throw thrown;}},
-    '@/lib/auth/actions': {signIn: 'signIn', signInWithFeedback: async () => {calls++; return outcome();}},
+    '@/lib/auth/error-codes':errorCodes,'@/lib/auth/actions': {signIn: 'signIn', signInWithFeedback: async () => {calls++; return outcome();}},
     '@/components/HCaptcha': {default: 'captcha'}, '@/components/ui/ActionButton': {ActionButton: 'button'},
     './AuthField': {AuthField: 'field'}, './AuthPieces': {AuthErrorBanner: 'alert'},
   };
