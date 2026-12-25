@@ -2103,6 +2103,7 @@
     "declined": "リクエストを拒否しました",
     "declinedBody": "相手には通知されません。",
     "gone": "@{handle}さんがリクエストを取り下げました",
+    "notWaiting": "このリクエストはもうありません。",
     "goneBody": "承認もフォローも行われていません。",
     "newsWithdrawn": "@{handle} · リクエストの取り下げ",
     "newsDeclined": "@{handle} · リクエストを拒否しました",

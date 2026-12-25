@@ -6,5 +6,5 @@ test('what a request card offers: nothing when I follow them, otherwise at once 
 });
 test('the card tells what was written, not what the button had promised',()=>{
  for(const [answer,offer,now,then] of [['approved_and_following','at_once','mutual','none'],['approved_and_following','none','known','none'],['approved_and_requested','request','requested','none'],['approved','at_once','only','at_once'],['approved','request','only','request'],
-  ['approved_but_changed','at_once','only','request'],['approved_but_changed','request','only','at_once'],['gone','at_once','gone','none']])assert.deepEqual(approvedOutcome(answer,offer),{now,offer:then});
+  ['approved_but_changed','at_once','only','request'],['approved_but_changed','request','only','at_once'],['gone','at_once','gone','none'],['not_waiting','at_once','not_waiting','none']])assert.deepEqual(approvedOutcome(answer,offer),{now,offer:then});
 });

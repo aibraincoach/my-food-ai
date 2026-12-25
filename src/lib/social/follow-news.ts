@@ -6,10 +6,10 @@ export type FollowNews={kind:'asked'|'approved'|'answered';handle:string;avatar_
 export type FollowOffer='none'|FollowBack;
 export const followOffer=(row:Pick<FollowNews,'other_way'|'follow_back'>):FollowOffer=>row.other_way==='already'||row.other_way==='back'?'none':row.follow_back??'request';
 /** The card after an answer. `offer` is what following back means from here on. */
-export type FollowOutcome={now:'mutual'|'known'|'only'|'requested'|'gone'|'declined';offer:FollowOffer};
+export type FollowOutcome={now:'mutual'|'known'|'only'|'requested'|'gone'|'not_waiting'|'declined';offer:FollowOffer};
 /** The card tells what was written, never what the button had promised. */
 export function approvedOutcome(answer:ApproveAnswer,offer:FollowOffer):FollowOutcome{
- if(answer==='gone')return {now:'gone',offer:'none'};
+ if(answer==='gone'||answer==='not_waiting')return {now:answer,offer:'none'};
  if(answer==='approved_and_following')return {now:offer==='none'?'known':'mutual',offer:'none'};
  if(answer==='approved_and_requested')return {now:'requested',offer:'none'};
  // Following back had become the other kind between the page and the tap: only the approval was written.

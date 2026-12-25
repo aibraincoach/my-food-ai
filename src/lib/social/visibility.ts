@@ -14,7 +14,7 @@ export function isFollowAction(value:unknown):value is FollowAction{
 export type FollowBack='at_once'|'request';
 export const isFollowBack=(value:unknown):value is FollowBack=>value==='at_once'||value==='request';
 /** What approve_follow answers. 'approved_but_changed': approved, but following back isn't what the button said any more, so nothing else was written. */
-export const APPROVE_ANSWERS=['gone','approved','approved_and_following','approved_and_requested','approved_but_changed'] as const;
+export const APPROVE_ANSWERS=['gone','not_waiting','approved','approved_and_following','approved_and_requested','approved_but_changed'] as const;
 export type ApproveAnswer=typeof APPROVE_ANSWERS[number];
 export const isApproveAnswer=(value:unknown):value is ApproveAnswer=>APPROVE_ANSWERS.some(answer=>answer===value);
 export function socialHandle(value:unknown):string|null{

@@ -2103,6 +2103,7 @@
     "declined": "Request declined",
     "declinedBody": "They are not told.",
     "gone": "@{handle} withdrew the request",
+    "notWaiting": "This request is no longer here.",
     "goneBody": "Nothing was approved or followed.",
     "newsWithdrawn": "@{handle} · Request withdrawn",
     "newsDeclined": "@{handle} · Request declined",

@@ -16,10 +16,10 @@ import {isApproveAnswer} from '@/lib/social/visibility';
 import {approvedOutcome,followOffer,type FollowNews,type FollowOutcome} from '@/lib/social/follow-news';
 
 export const followPrimary='flex h-12 items-center justify-center gap-2 rounded-[24px] bg-text px-3 text-[15px] font-semibold text-surface disabled:opacity-45',followSecondary='flex h-12 items-center justify-center rounded-[24px] border border-line bg-white px-3 text-[15px] font-semibold text-text disabled:opacity-45';
-/** `viewer` is the person the page was drawn for: if someone else has signed in since, nothing is written. 'gone': there was nothing left to answer. */
+/** `viewer` is the person the page was drawn for: if someone else has signed in since, nothing is written. 'not_waiting': there was nothing left to answer; who ended it isn't known. */
 export async function sendFollow(viewer:string,body:{action:string;handle:string;follow_back?:string|null},keepalive=false):Promise<unknown>{
  const response=await fetchAs(viewer,'/api/social/follow',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),keepalive});
- if(response.status===404)return 'gone';
+ if(response.status===404)return 'not_waiting';
  if(!response.ok)throw Error('Follow failed');
  return (await response.json()).result;
 }
@@ -48,7 +48,7 @@ export default function FollowRequest({request,viewer,large=false,onAnswered}:{r
   undoable?.flush();
   const mine=delayAction(5000,async keepalive=>{
    declining.current=null;if(undoable===mine)undoable=null;setToast(null);busy.current=false;
-   try{if(await sendFollow(viewer,{action:'decline',handle},Boolean(keepalive))==='gone')setDone({now:'gone',offer:'none'});router.refresh();}catch{declinedNow.remove(viewer,handle);setDone(null);setPhase('kept');}
+   try{if(await sendFollow(viewer,{action:'decline',handle},Boolean(keepalive))==='not_waiting')setDone({now:'not_waiting',offer:'none'});router.refresh();}catch{declinedNow.remove(viewer,handle);setDone(null);setPhase('kept');}
   },{flushOnHidden:true});
   declining.current=undoable=mine;
  };
@@ -63,9 +63,9 @@ export default function FollowRequest({request,viewer,large=false,onAnswered}:{r
  const frame=(content:ReactNode,label:string)=><section aria-label={label} data-follow-request={done?.now??phase} className={large?'flex flex-col gap-3 rounded-[20px] bg-white p-4 shadow-[0_0_0_1px_#E3E0DA,0_6px_20px_rgba(26,25,23,.08)]':'flex flex-col gap-2.5 rounded-[16px] p-3.5 '+(done?'':'bg-[#F3F1EC]')}>{content}{undoToast}</section>;
 
  if(done){
-  const asks=done.offer==='request',title=done.now==='mutual'?t('mutual'):done.now==='gone'?t('gone',{handle}):done.now==='declined'?t('declined'):done.now==='only'?t(asks?'approvedNoRequest':'followsYou',{handle}):t('approvedTitle',{handle});
-  const detail=done.now==='mutual'?t('mutualBody',{handle}):done.now==='known'?t('alreadyFollowing',{handle}):done.now==='requested'?t('requestedBody'):done.now==='gone'?t('goneBody'):done.now==='declined'?t('declinedBody'):done.now==='only'?t(asks?'askFromProfile':'notFollowedBack'):null;
-  if(!large&&(done.now==='gone'||done.now==='declined'))return frame(<div className="flex items-start gap-3"><Avatar handle={handle} publicUrl={request.avatar_url} sizePx={48}/><div className="min-w-0 flex-1 wrap-anywhere"><p ref={result} tabIndex={-1} role="status" className="text-[15px] leading-[1.4] outline-none">{t(done.now==='gone'?'newsWithdrawn':'newsDeclined',{handle})}</p><p className="text-[13px] leading-[1.45] text-muted">{detail}</p></div><FollowTime value={request.happened_at}/></div>,title);
+  const asks=done.offer==='request',title=done.now==='mutual'?t('mutual'):done.now==='gone'?t('gone',{handle}):done.now==='not_waiting'?t('notWaiting'):done.now==='declined'?t('declined'):done.now==='only'?t(asks?'approvedNoRequest':'followsYou',{handle}):t('approvedTitle',{handle});
+  const detail=done.now==='mutual'?t('mutualBody',{handle}):done.now==='known'?t('alreadyFollowing',{handle}):done.now==='requested'?t('requestedBody'):done.now==='gone'?t('goneBody'):done.now==='not_waiting'?name:done.now==='declined'?t('declinedBody'):done.now==='only'?t(asks?'askFromProfile':'notFollowedBack'):null;
+  if(!large&&(done.now==='gone'||done.now==='not_waiting'||done.now==='declined'))return frame(<div className="flex items-start gap-3"><Avatar handle={handle} publicUrl={request.avatar_url} sizePx={48}/><div className="min-w-0 flex-1 wrap-anywhere"><p ref={result} tabIndex={-1} role="status" className="text-[15px] leading-[1.4] outline-none">{done.now==='not_waiting'?title:t(done.now==='gone'?'newsWithdrawn':'newsDeclined',{handle})}</p><p className="text-[13px] leading-[1.45] text-muted">{detail}</p></div><FollowTime value={request.happened_at}/></div>,title);
   const checked=['mutual','known','requested'].includes(done.now),view=<Link href={profile} className={followSecondary+' min-w-0 flex-1'}>{t('viewProfile')}</Link>;
   return frame(<>
    <div className="flex items-center gap-3"><Avatar handle={handle} publicUrl={request.avatar_url} sizePx={48}/><div className="min-w-0 flex-1">
@@ -74,7 +74,7 @@ export default function FollowRequest({request,viewer,large=false,onAnswered}:{r
    {later==='failed'&&<p role="alert" className="text-[13px] text-muted">{t('followFailed')}</p>}
    {done.now==='only'&&done.offer==='at_once'?<div className="flex gap-2.5"><button type="button" disabled={later==='busy'} onClick={()=>void followBack()} className={followPrimary+' min-w-0 flex-1'}>{t('followBackNow')}</button>{view}</div>
     :done.now==='requested'?<div className="flex gap-2.5"><button type="button" disabled className={followSecondary+' min-w-0 flex-1'}>{t('requested')}</button>{view}</div>
-    :!['gone','declined'].includes(done.now)&&<div className="flex">{view}</div>}
+    :!['gone','not_waiting','declined'].includes(done.now)&&<div className="flex">{view}</div>}
   </>,title);
  }
 
