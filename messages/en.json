@@ -624,6 +624,7 @@
     "editMeal": "Edit meal",
     "workingOutNew": "Working out new numbers…",
     "refusedPhoto": "This photo can't be shown, so others don't see it. Only you see this message.",
+    "chooseLater": "You can choose another photo once the meal is finished.",
     "chooseAnotherPhoto": "Choose another photo",
     "workingOutNutrition": "Working out the nutrition…",
     "databaseOutage": "The USDA food database is down. This meal will finish when it's back.",

@@ -33,6 +33,8 @@ html[data-effects] nav[data-pill] {
 
 /* Safe areas: with viewport-fit=cover the notch and the home indicator overlap the page, so bars and sheets
    add the inset to their own height. The inset is 0 where there is none (desktop, Android, uninstalled). */
+/* Japanese lines break only between phrases: the text marks them with zero-width spaces (U+200B). Works where word-break: auto-phrase doesn't. */
+@utility phrases { word-break: keep-all; overflow-wrap: anywhere; }
 @utility pt-safe { padding-top: env(safe-area-inset-top); }
 @utility pb-safe { padding-bottom: env(safe-area-inset-bottom); }
 @utility h-top-safe { height: calc(var(--spacing-top-h) + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }

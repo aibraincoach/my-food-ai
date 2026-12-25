@@ -11,7 +11,7 @@ import type {Locale} from '@/i18n/locales';
 import {formatEnergy,formatNumber} from '@/i18n/format';
 import {captureFailureText} from '@/lib/posts/capture-failure';
 import ExampleMark from '@/components/social/ExampleMark';
-import {MealFailed,RefusedPhoto,useFailReason,useRetryMeal} from "@/components/OwnerMealNotices";
+import {MealFailed,RefusedPhoto,noticePrimary,useFailReason,useRetryMeal} from "@/components/OwnerMealNotices";
 import PostWaitingStatus from "@/components/PostWaitingStatus";
 import Link from "@/components/DeferredPrefetchLink";
 import {uploadManager,type UploadState} from "@/lib/posts/upload-manager";
@@ -63,8 +63,8 @@ function StatusLine({ post }: { post: FeedCardPost }) {
   if (post.itemsUnavailable && !post.items.length) return <p className="text-detail text-muted" role="status">{t('detailsRetrying')}</p>;
   if (post.status === "failed") return old ? <div className="flex flex-col gap-0.5 text-detail">
     <p className="text-muted">{old}</p>
-    <p className="text-muted">{why}</p>
-    <button type="button" disabled={retrying} onClick={retry} className="min-h-tap self-start text-text">{retrying?t('retrying'):t('tryAgain')}</button>
+    <p className="phrases text-[#4A4741]">{why}</p>
+    <button type="button" disabled={retrying} onClick={retry} className={noticePrimary+" mt-1 self-start"}>{retrying?t('retrying'):t('tryAgain')}</button>
     {error&&<p role="alert">{t(error.key)}</p>}
   </div> : <MealFailed postId={post.id} reason={post.fail_reason} onRetried={retried}/>;
   if (post.status === "ready") {
