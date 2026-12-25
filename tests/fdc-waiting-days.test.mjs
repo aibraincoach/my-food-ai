@@ -94,7 +94,7 @@ test('PostWaitingStatus lines: down, busy, ordinary wait', () => {
   assert.deepEqual(postWaitingView('fdc: unavailable'), {message: null, workingOut: true, traffic: true});
   const source = readFileSync(new URL('../src/components/PostWaitingStatus.tsx', import.meta.url), 'utf8');
   assert.match(source, /t\(view\.message\)/);
-  assert.match(source, /t\('workingOutNutrition'\)/);
+  assert.match(source, /t\(again\?'workingOutNew':'workingOutNutrition'\)/);
   assert.match(source, /t\('processingTraffic'/);
   const card = readFileSync(new URL('../src/components/PostCard.tsx', import.meta.url), 'utf8');
   assert.match(card, /<PostWaitingStatus failReason=.*traffic=\{traffic\}\/>/);
