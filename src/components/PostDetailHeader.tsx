@@ -32,37 +32,54 @@ function HeaderServings({postId,servings,wait=false}:{postId:string;servings:num
   const [open,setOpen]=useState(false);
   const [busy,setBusy]=useState(false);
   const busyRef=useRef(false);
+  // Done closes the box only once the number is saved, so a failure and its message stay in view.
+  const closing=useRef(false);
   const [saved,setSaved]=useState(servings);
   const [draft,setDraft]=useState(servingsLabel(servings));
   const [error,setError]=useState('');
+  // A typed number is saved once: by +, −, Done, Enter or leaving the control. Escape forgets it.
+  const [typed,setTyped]=useState(false);
+  const current=(typed?parseServings(draft):null)??saved;
   const submit=async(next:number)=>{
-    if(busyRef.current||next===saved)return;
-    busyRef.current=true;setBusy(true);setError('');
+    if(busyRef.current)return;
+    setTyped(false);setError('');
+    if(next===saved)return;
+    busyRef.current=true;setBusy(true);
     try{
       const response=await fetch(`/api/posts/${postId}/servings`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({servings:next})});
       if(!response.ok)throw new DisplayError(apiError((await response.json().catch(()=>null)),"route_bbb2ee989003"));
-      setSaved(next);setDraft(servingsLabel(next));
+      setSaved(next);setDraft(servingsLabel(next));if(closing.current)setOpen(false);
       window.dispatchEvent(new CustomEvent('post-updated',{detail:{id:postId}}));
       router.refresh();
     }catch(e){setDraft(servingsLabel(saved));setError(e instanceof DisplayError?e.message:t('servingsFailed'));}
-    finally{busyRef.current=false;setBusy(false);}
+    finally{closing.current=false;busyRef.current=false;setBusy(false);}
   };
   const applyDraft=()=>{
+    if(!typed)return true;
     const next=parseServings(draft);
-    if(next===null){setDraft(servingsLabel(saved));setError(t('servingsRange'));return;}
-    setDraft(servingsLabel(next));setError('');
-    if(next!==saved)void submit(next);
+    if(next===null){setTyped(false);setDraft(servingsLabel(saved));setError(t('servingsRange'));return false;}
+    setDraft(servingsLabel(next));void submit(next);
+    return true;
   };
+  const done=()=>{
+    closing.current=true;
+    if(busyRef.current)return;
+    const valid=applyDraft();
+    if(busyRef.current)return;
+    closing.current=false;if(valid)setOpen(false);
+  };
+  const step=(direction:1|-1)=>{const next=stepServings(current,direction);setDraft(servingsLabel(next));void submit(next);};
   if(!open){
     // #1134: a 44 px tap target whose negative margin keeps the header row's height; the name says the count it edits.
     return <button type="button" aria-label={t('editServings',{amount:servingText(saved)})} disabled={busy||wait} onClick={()=>{setOpen(true);setDraft(servingsLabel(saved));setError('');}} className="-my-3 min-h-tap shrink-0 text-handle tabular-nums disabled:opacity-50">{servingText(saved)} <span className="text-muted" aria-hidden>✎</span></button>;
   }
-  return <div className="flex max-w-[min(100%,14rem)] flex-col items-end gap-1">
+  // Pressing a button here keeps the cursor in the box, so the typed number isn't saved before the button acts on it.
+  return <div className="flex max-w-[min(100%,14rem)] flex-col items-end gap-1" onMouseDown={event=>{if((event.target as HTMLElement).closest('button'))event.preventDefault();}} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))applyDraft();}}>
     <div className="flex items-center gap-1">
-      <button type="button" aria-label={t('fewerServings')} disabled={busy||saved<=MIN_SERVINGS} onClick={()=>{const next=stepServings(saved,-1);setDraft(servingsLabel(next));void submit(next);}} className="min-h-tap min-w-tap text-detail disabled:opacity-50">−</button>
-      <input type="text" inputMode="decimal" aria-label={t('servingsCount')} value={draft} onChange={event=>setDraft(event.currentTarget.value)} disabled={busy} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();applyDraft();}if(event.key==='Escape'){event.preventDefault();setOpen(false);setDraft(servingsLabel(saved));setError('');}}} onBlur={applyDraft} className="h-tap w-14 rounded-field border border-line bg-white text-center text-detail tabular-nums disabled:opacity-50"/>
-      <button type="button" aria-label={t('moreServings')} disabled={busy||saved>=MAX_SERVINGS} onClick={()=>{const next=stepServings(saved,1);setDraft(servingsLabel(next));void submit(next);}} className="min-h-tap min-w-tap text-detail disabled:opacity-50">+</button>
-      <button type="button" aria-label={t('closeServings')} onClick={()=>{setOpen(false);setDraft(servingsLabel(saved));setError('');}} className="min-h-tap px-1 text-meta text-muted">{t('done')}</button>
+      <button type="button" aria-label={t('fewerServings')} disabled={busy||current<=MIN_SERVINGS} onClick={()=>step(-1)} className="min-h-tap min-w-tap text-detail disabled:opacity-50">−</button>
+      <input type="text" inputMode="decimal" aria-label={t('servingsCount')} value={draft} onChange={event=>{setDraft(event.currentTarget.value);setTyped(true);}} disabled={busy} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();applyDraft();}if(event.key==='Escape'){event.preventDefault();setTyped(false);setOpen(false);setDraft(servingsLabel(saved));setError('');}}} className="h-tap w-14 rounded-field border border-line bg-white text-center text-detail tabular-nums disabled:opacity-50"/>
+      <button type="button" aria-label={t('moreServings')} disabled={busy||current>=MAX_SERVINGS} onClick={()=>step(1)} className="min-h-tap min-w-tap text-detail disabled:opacity-50">+</button>
+      <button type="button" aria-label={t('closeServings')} onClick={done} className="min-h-tap px-1 text-meta text-muted">{t('done')}</button>
     </div>
     <div className="flex flex-wrap justify-end gap-1">{SERVING_CHIPS.map(chip=><button key={chip.label} type="button" disabled={busy} onClick={()=>{setDraft(chip.label);void submit(chip.value);}} className="h-8 min-w-8 rounded-field border border-line px-2 text-meta tabular-nums disabled:opacity-50">{chip.label}</button>)}</div>
     {error?<p role="alert" className="text-meta text-muted">{error}</p>:null}
