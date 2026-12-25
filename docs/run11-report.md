@@ -13,12 +13,12 @@ Plan: plan-run11.md (removed from the public tree). Baseline `e9bea0aed7cd12dd90
 | 1 | Done: #476; eight genuine production uploads reached ready, with eight correctly scoped names-before-total observations. Session and cleanup. |
 | 2 | Done: #477; migration0046 applied and read back. Eight-photo session had zero cap messages. Two additional real drink photos deliberately awaited identify200, proving independent drink_identify2 versus post26 buckets. Additional session. |
 | 3 | Verified: #490 repairs model/evidence tables, links, uploads lint ignore and stale cap/cache fixtures. Final checks: product build passed, full suite573passed/0failed/6existing skips, database34passed/0failed/0skips, lint0errors/6warnings. README counts updated and exact-head independently cleared; #490 merged. README private-string search found159hits/49files, all contextualized in PR body; no actual credentials identified. Owner keep-list/read remains RT. |
-| 4 | Done in emulation on production: #480, codes7622300761363 and8992760221028, OFF product/nutrition and attribution links in capture and expanded detail. Receipt. Owner three-phone/shelf acceptance remains#379. |
-| 5 | Code and replacement-fixture production acceptance done: #478. Genuine Indonesian and English reads became cards with printed values. Cards and cleanup, before/after responses. Original Goldfish photo unavailable; exact original failure and owner phones remain unverified, so#452 stays open. |
+| 4 | Done in emulation on production: #480, two retail packs, OFF product/nutrition and attribution links in capture and expanded detail. Receipt. Owner three-phone/shelf acceptance remains#379. |
+| 5 | Code and replacement-fixture production acceptance done: #478. Genuine Indonesian and English reads became cards with printed values. Cards and cleanup, before/after responses. Original snack pack photo unavailable; exact original failure and owner phones remain unverified, so#452 stays open. |
 | 6 | Done: #479, production busy-camera white prompt on rgba(26,25,23,.7) rounded22 scrim. Screenshot. Owner phones remain#379. |
 | 7 | Done: #482, production61 continuous dates, month markers, visible today, October jump and Oct27 deep link. Production geometry. |
 | 8 | Done code: #485; six shared PNG renderer outputs and actual production drink cards. PNG receipts. Alcohol summary follow-up#493 is merged and production-proved. |
-| 9 | Done code/repair: #481; tiki source1057 really15.4mg, repaired caffeine0. Final tiki projection. Settled production wine has0caffeine; see typed proof. |
+| 9 | Done code/repair: #481; the cocktail record really held caffeine, repaired to 0. Final cocktail projection. Settled production wine has0caffeine; see typed proof. |
 | 10 | #486 shipped; migration0047 applied and read back. Cocktail photo showed15g alcohol/1.1standards and0water. Session. #493 fixes a discovered feed summary disagreement. Settled typed Bintang/wine show13g/16g,29g Today, correct beer/wine glyphs and perfixture water0. Final cocktail card and summary agree15g/1.1standards after reload. |
 | 11 | Done: #483; production450px viewport shows focused captiony170–212,72px thumbnail, Posty370–420 without overlap. Production check. Physical keyboard checks remain RT. |
 | 12 | #487 and offline follow-up#492 shipped. Ten Slow4G Log-again trials closed/inserted before response; ten copies persisted. Timings. Bookmark/menu/caption each changed before response and persisted reload: trials. Menu/caption visibly failed offline. Matched settled old build hard-navigated offline; fixed build retained failed card/Tryagain: old, fixed. Final production offline passes; settled Bookmark also displays offline failure. |
@@ -34,8 +34,8 @@ Plan: plan-run11.md (removed from the public tree). Baseline `e9bea0aed7cd12dd90
 | Premise | Finding |
 |---|---|
 | P1 | Supported for the two tested products; insufficient to establish “most Indonesian packs.” Both real codes returned usable OFF products. |
-| P2 | True: tiki USDA2710626, categoryliquor and cocktails, nutrient1057=15.400000000000002mg, previously stored15mg caffeine. |
-| P3 | Unproven: original Goldfish fixture/response unavailable. Unchanged Indonesian replacement succeeded both before and after, so it does not establish the original cause. |
+| P2 | True: the cocktail’s USDA record held caffeine, and it had been stored. |
+| P3 | Unproven: original snack pack fixture/response unavailable. Unchanged Indonesian replacement succeeded both before and after, so it does not establish the original cause. |
 | P4 | True: minute-filtered Management Logs queries work. Attribution to one browser opening remains unresolved because global traffic overlaps. |
 | P5 | False at card-data.ts boundary: hydration recognized complete linked drink items, but standalone builder trusted supplied kind/drink. #485 adds recognition and retains hydrated drink metadata. |
 
@@ -75,7 +75,7 @@ All merged product heads have successful checks and an independent non-OpenAI ze
 
 ## Closures and remaining owner work
 
-Closed with evidence: #374,#413,#360,#363,#449,#307,#451,#453,#454,#458,#322,#455,#456,#457,#306,#282,#450,#369,#287. #193 was already closed. #379 holds real-phone/mobile-data acceptance, camera dismissal#370 and owner three-phone checks. README closures#450/#369/#287 completed after final checks/merge; owner reading stays#318. #306 closed with final production save proof. #282 closed after the final isolated regression run. #455/#456/#457 closed with settled alcohol evidence. #452 remains for original Goldfish fixture/phones; #377 remains for actual-owner card/day totals. #368/#372/#373/#375/#323/#324 retain stated evidence gaps.
+Closed with evidence: #374,#413,#360,#363,#449,#307,#451,#453,#454,#458,#322,#455,#456,#457,#306,#282,#450,#369,#287. #193 was already closed. #379 holds real-phone/mobile-data acceptance, camera dismissal#370 and owner three-phone checks. README closures#450/#369/#287 completed after final checks/merge; owner reading stays#318. #306 closed with final production save proof. #282 closed after the final isolated regression run. #455/#456/#457 closed with settled alcohol evidence. #452 remains for original snack pack fixture/phones; #377 remains for actual-owner card/day totals. #368/#372/#373/#375/#323/#324 retain stated evidence gaps.
 
 RT-only scope preserved: #285,#318,#26,#379,#281,#348,#351,#294,#60 keep list. CAPTCHA/Auth settings,#114Facebook,#115dark mode,#218hydration share were untouched. No recording hold was received.
 

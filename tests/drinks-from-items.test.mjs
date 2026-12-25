@@ -167,8 +167,8 @@ test('historical Pepsi Zero and Evian water without categories are drinks; the P
 
 test('alcohol keeps caffeine only when its name contains a caffeine source',()=>{
  const make=(name,category,value)=>({id:'drink',name,food_category:category,portion_text:'220 ml',portion_grams:220,micronutrients:[{nutrientId:1057,nutrientName:'Caffeine',unitName:'MG',basis:'portion',value},...(category==='Liquor and cocktails'?[{nutrientId:1018,value:10,unitName:'G',basis:'portion'}]:[])]});
- const [tiki]=drinksFromItems([make('Lime and rum tiki cocktail','Liquor and cocktails',15)]);
- assert.equal(tiki.caffeineMg,0);assert.notEqual(tiki.kind,'caffeine');
+ const [cocktail]=drinksFromItems([make('Grapefruit rosemary cocktail','Liquor and cocktails',9)]);
+ assert.equal(cocktail.caffeineMg,0);assert.notEqual(cocktail.kind,'caffeine');
  assert.equal(drinksFromItems([make('Rum and coke','Liquor and cocktails',20)])[0].caffeineMg,20);
  assert.equal(drinksFromItems([make('Coffee','Coffee',95)])[0].caffeineMg,95);
 });
