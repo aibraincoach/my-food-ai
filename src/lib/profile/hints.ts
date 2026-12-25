@@ -2,8 +2,9 @@
 
 import { createClient } from '@/lib/supabase/client';
 
-type HintKey = 'capture' | 'thread' | 'thumbs' | 'modes';
-const isHint = (key: string): key is HintKey => ['capture', 'thread', 'thumbs', 'modes'].includes(key);
+export type HintKey = 'capture' | 'thread' | 'thumbs' | 'modes' | 'wait_tips';
+const isHint = (key: string): key is HintKey =>
+  ['capture', 'thread', 'thumbs', 'modes', 'wait_tips'].includes(key);
 
 // Save the preference without a server action re-rendering the route being opened.
 export async function dismissHint(key: HintKey): Promise<void> {

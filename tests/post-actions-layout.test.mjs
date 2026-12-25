@@ -25,10 +25,11 @@ function fixture(slides,status,visibility='everyone'){
 test('one-slide post controls do not measure layout or subscribe',()=>{const f=fixture(1);assert.equal(f.reads(),0);assert.equal(f.observers.length,0);f.cleanup()});
 test('multi-slide indicators reserve measured left/right hit rectangles and observe control resizes',()=>{const f=fixture(3);assert.equal(f.reads(),1);assert.deepEqual(JSON.parse(JSON.stringify(f.bounds)),[{width:390,leftEnd:224,rightStart:268}]);assert.equal(f.observers[0].targets.length,3);f.resize(320);assert.equal(f.reads(),2);assert.equal(f.bounds.at(-1).rightStart,198);assert.equal(actionRowDots(f.bounds.at(-1),3),null);f.cleanup();assert.equal(f.observers[0].disconnected,true)});
 function nodes(node){if(!node||typeof node!=='object')return[];if(Array.isArray(node))return node.flatMap(nodes);return[node,...nodes(node.props?.children)];}
-for(const status of ['queued','processing','needs_input','failed','ready',undefined])test(`feedback/share status and right-end owner placement: ${status}`,()=>{
- const f=fixture(1,status),all=nodes(f.tree);assert.equal(all.some(n=>n.type==='thumbs'),status==='ready');const shares=all.filter(n=>n.type==='meal-share');assert.equal(shares.length,status==='ready'?1:0);
+for(const status of ['queued','processing','needs_input','failed','ready',undefined])test(`share status and right-end owner placement: ${status}`,()=>{
+ const f=fixture(1,status),all=nodes(f.tree);// #1597: the question and its thumbs have their own row above this one.
+ assert.equal(all.some(n=>n.type==='thumbs'||'data-feedback-slot'in(n.props??{})),false);const shares=all.filter(n=>n.type==='meal-share');assert.equal(shares.length,status==='ready'?1:0);
  if(status==='ready'){const row=all.find(n=>n.props.ref),last=row.props.children.filter(Boolean).at(-1);assert.equal(last.props['data-post-action-right'],true);assert.ok(nodes(last).includes(shares[0]));}
- const slot=all.find(n=>'data-feedback-slot'in(n.props??{}));assert.ok(slot);assert.equal(slot.props.className,'w-[66px] shrink-0');f.cleanup();
+ f.cleanup();
 });
 test('a ready Followers post does not mount a public share action',()=>{
  const f=fixture(1,'ready','followers');assert.ok(!nodes(f.tree).some(n=>n.type==='meal-share'));f.cleanup();
