@@ -30,3 +30,10 @@ test('the matcher offers the model only records whose energy fits',async()=>{
  assert.deepEqual(offered,[2016177]);
  assert.equal(result.food?.fdcId,2016177);
 });
+
+test("a sugar-free drink's name may hold the word sugar and still have no calories (#2020)",()=>{
+ const none=food(5,'Cola, no sugar',[[1008,0,'KCAL']]);
+ for(const name of ['Coca-Cola Zero Sugar','cola, no sugar','sugar-free cola','calorie-free soda','cola without sugar'])assert.equal(energyFits(name,none),true,name);
+ for(const name of ['iced tea with sugar','sugar-free latte','no sugar milk tea','lemonade, no added sugar','Coca-Cola','peanut butter, no sugar','sugar-free cookies','sugar-free chocolate','no sugar yogurt'])assert.equal(energyFits(name,none),false,name);
+ for(const name of ['Fizzo, no sugar','sugar free lemonade'])assert.equal(energyFits(name,{...none,foodCategory:'Soda'}),true,'the record says it is a drink');
+});
