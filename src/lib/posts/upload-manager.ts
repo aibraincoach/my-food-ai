@@ -584,6 +584,8 @@ export class UploadManager {
             }
         }
         catch (error) {
+            // Someone else may have signed in meanwhile: then it isn't a failure of theirs, and it stays stored for its owner as it was.
+            this.who();
             if (entry.deleted)
                 return;
             // A photo the browser can no longer read fails while its bytes are kept, before the encoder runs.

@@ -62,6 +62,15 @@ try {
     await until(() => sends.slice(before).some(send => send.who === 'A' && send.body.includes('Meal of A')), 'A can post it');
     report.push({engine, news, version: browser.version(), sendsAsA: sends.length});
 
+    // Words alone: nothing of the meal is stored yet when B signs in, so only the sheet knows who typed them.
+    await page.goto(app, {waitUntil: 'load'}); await openSheet();
+    await page.locator('input[type=file]:not([capture])').first().setInputFiles({name: 'meal.jpg', mimeType: 'image/jpeg', buffer: image});
+    await photos.first().waitFor(); await page.getByRole('button', {name: 'Remove photo', exact: false}).first().click(); await photos.first().waitFor({state: 'detached'});
+    await caption.fill('Words of A'); const typedFrom = sends.length;
+    await signIn('B'); await page.getByRole('button', {name: 'Post', exact: true}).click(); await caption.waitFor({state: 'hidden'}); await page.waitForTimeout(1500);
+    assert.ok(!sends.slice(typedFrom).some(send => send.body.includes('Words of A')), 'A\'s words are not sent'); assert.ok(!(await rows()).some(row => row.caption === 'Words of A'), 'nor kept as B\'s');
+    await signIn('A');
+
     // Offline, a photo still knows whose it is.
     await page.evaluate(() => new Promise(done => { const ask = indexedDB.open('mfa-uploads'); ask.onsuccess = () => { const db = ask.result, tx = db.transaction([...db.objectStoreNames], 'readwrite'); for (const name of db.objectStoreNames) tx.objectStore(name).clear(); tx.oncomplete = () => { db.close(); done(); }; }; }));
     await page.goto(app, {waitUntil: 'load'}); await openSheet(); await context.setOffline(true);

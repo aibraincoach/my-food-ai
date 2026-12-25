@@ -188,3 +188,18 @@ for(const [name,post] of [['a barcode or label photo',m=>m.postFood({label:{},ea
  await assert.rejects(post(f.m));await settle();assert.deepEqual(f.sent,[]);assert.equal(f.rows.size,0);
  await post(f.m);await settle();assert.ok(f.sent.length,'the next one is B\'s own');
 });
+
+for(const [name,start] of [['a food',m=>m.postFood({fdc_id:1,eaten_at:'2026-01-01T00:00:00Z'},'Food of A')],['a drink',m=>m.postDrink({kind:'water',eaten_at:'2026-01-01T00:00:00Z'},'Drink of A')]])test(`B signs in while A cancels ${name}: A's cancel isn't marked failed or shown to B, and goes out for A later`,async()=>{
+ unownedPhotoNotice.clear();const rows=new Map(),seen=[],shown=[];let person='a',arrives='a',fail=true;
+ const request=async(input,options)=>{const from=new Headers(options.headers).get('x-signed-in-as');seen.push([options.method,from]);
+  if(from!==arrives)return Response.json({message_code:'route_ac6a88b19530'},{status:401});
+  if(options.method==='DELETE'&&fail){fail=false;person=arrives='b';return Response.json({message_code:'route_ac6a88b19530'},{status:401});}
+  return options.method==='DELETE'?Response.json({ok:true}):Response.json({message_code:'x'},{status:503});};
+ const store={all:async()=>[...rows.values()].map(row=>structuredClone(row)),allIntents:async()=>[],put:async row=>{rows.set(row.operationId,structuredClone(row));},putIntent:async()=>{},removeIntent:async()=>{},remove:async id=>{rows.delete(id);},clear:async()=>{}};
+ const m=new UploadManager(store,()=>new PostUploadDraft(),async()=>{},request,()=>person,undefined,undefined,acknowledgedAudienceNotice);
+ await m.initialize('a');m.subscribe(()=>{if(person==='b')shown.push(...m.list());});const id=await start(m);await settle();
+ await (name==='a food'?m.discardFood(id):m.discardDrink(id));await settle();
+ assert.ok(seen.some(([method])=>method==='DELETE'));assert.deepEqual(shown,[],'B never sees it');
+ assert.equal(rows.get(id).ownerId,'a');assert.notEqual(rows.get(id).state,'failed');assert.equal(rows.get(id).cancelRequested,true);
+ person=arrives='a';await m.initialize('a');await settle();assert.equal(seen.at(-1)[0],'DELETE');assert.equal(rows.size,0);
+});
