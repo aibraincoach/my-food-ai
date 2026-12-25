@@ -11,7 +11,6 @@ function publication(){
   if(name==='@/lib/intake/sync-item-drinks')return{syncItemDrinks};
   if(name==='@/lib/media/store/write-server')return{mediaDualWriteEnabled:()=>false};
   if(name==='@/lib/trace/batch')return{flushJobTraces:async()=>{}};
-  if(name==='./results-card')return{renderResultsCard:async()=>{throw Error('optional image unavailable');}};
   return real(name.startsWith('./')?'../src/lib/pipeline/'+name.slice(2)+'.ts':name);
  },out,{...console,error(){}});return out.markReady;
 }
@@ -64,6 +63,7 @@ test('actual desktop search shows unavailable fluid rather than the aggregate ze
  const out={},jsx={jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})};let state=0;
  const code=ts.transpileModule(readFileSync('src/components/SearchBox.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
  new Function('require','exports',code)(name=>{
+  if(name==='@/i18n/api-error-text')return{useApiFailureText:()=>()=>''};
   if(name==='@/lib/search/client')return{readMealSearch:async()=>{throw Error('Search effect not used by presentation fixture');}};
   if(name==='react')return{useState:value=>[state++===1?[post]:typeof value==='function'?value():value,()=>{}],useEffect(){},useCallback:fn=>fn,useRef:()=>({current:null})};
   if(name==='react/jsx-runtime')return jsx;

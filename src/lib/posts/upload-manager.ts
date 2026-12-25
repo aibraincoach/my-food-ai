@@ -60,6 +60,8 @@ export interface UploadState {
     eatenAt: string;
     posted: boolean;
     postId?: string;
+    /** The photo this upload added to a meal, once the server has it. */
+    addedMediaId?: string;
 }
 export interface DraftFields {
     caption: string;
@@ -81,6 +83,7 @@ type Entry = {
     finished: boolean;
     writing: Promise<unknown>;
     attachmentUpload?: PackPhotoUpload;
+    addedMediaId?: string;
     noticeAbort?: AbortController;
     /** The person pressed discard. Never cleared: from then on nothing may publish this, whatever fails or is tried again. */
     discarded?: boolean;
@@ -158,7 +161,7 @@ export class UploadManager {
         const d = entry.data;
         return Boolean(!d.files.length && (d.photoLost || (d.attachment && d.failure?.code === RETAKE_ATTACHMENT_FAILURE.code)));
     }
-    private state(entry: Entry): UploadState { const d = entry.data; const photoLost=this.photoLost(entry); return { operationId: d.operationId, lostNotice: !d.posted && photoLost && !d.lostNoticeSeen, uploadId:d.snapshot?.id, caption: d.caption, eatenAt: d.eatenAt ?? new Date(d.createdAt).toISOString(), previewUrl: entry.previewUrl, sent: d.sent, total: d.total, state: d.state, error: d.error, failure: d.failure, posted: d.posted, ...(d.failureKind==='storage'?{failure:d.failure,failureKind:d.failureKind}:{}), ...(d.attachment?{attachment:d.attachment,failure:d.failure,...(photoLost?{photoLost:true}:{})}:{}), ...((d.food||d.copy||d.drink)?{kind:d.copy?"copy" as const:d.food?"food" as const:"drink" as const,removing:d.cancelRequested,failure:d.failure}:{}), ...(d.drink?{drinkTile:true}:{}), ...(!d.files.length&&!photoLost&&!d.food&&!d.copy&&!d.drink&&!d.attachment?{text:true}:{}), ...(photoLost&&!d.attachment?{photoLost:true,failure:PHOTO_NOT_KEPT}:{}), ...(entry.finished ? { postId: d.resultPostId??d.snapshot?.id } : {}) }; }
+    private state(entry: Entry): UploadState { const d = entry.data; const photoLost=this.photoLost(entry); return { operationId: d.operationId, lostNotice: !d.posted && photoLost && !d.lostNoticeSeen, uploadId:d.snapshot?.id, caption: d.caption, eatenAt: d.eatenAt ?? new Date(d.createdAt).toISOString(), previewUrl: entry.previewUrl, sent: d.sent, total: d.total, state: d.state, error: d.error, failure: d.failure, posted: d.posted, ...(d.failureKind==='storage'?{failure:d.failure,failureKind:d.failureKind}:{}), ...(d.attachment?{attachment:d.attachment,failure:d.failure,...(photoLost?{photoLost:true}:{})}:{}), ...((d.food||d.copy||d.drink)?{kind:d.copy?"copy" as const:d.food?"food" as const:"drink" as const,removing:d.cancelRequested,failure:d.failure}:{}), ...(d.drink?{drinkTile:true}:{}), ...(!d.files.length&&!photoLost&&!d.food&&!d.copy&&!d.drink&&!d.attachment?{text:true}:{}), ...(photoLost&&!d.attachment?{photoLost:true,failure:PHOTO_NOT_KEPT}:{}), ...(entry.finished ? { postId: d.resultPostId??d.snapshot?.id } : {}), ...(entry.addedMediaId?{addedMediaId:entry.addedMediaId}:{}) }; }
     private intentFor(entry: Entry, ownerId: string): PublishIntent { const d=entry.data,attachment=d.attachment; return {operationId:d.operationId,ownerId,createdAt:d.createdAt,postId:attachment?.postId??null,notEaten:attachment?.notEaten??false}; }
     private applyIntent(data: StoredUpload, intent: PublishIntent) { data.posted=true; data.ownerId=intent.ownerId; if(intent.postId&&!data.attachment)data.attachment={postId:intent.postId,notEaten:intent.notEaten}; if(data.attachment&&!data.files.length){data.state='failed';data.failure=RETAKE_ATTACHMENT_FAILURE;data.photoLost=true;} }
     private attachmentFromIntent(intent: PublishIntent): StoredUpload { return {operationId:intent.operationId,ownerId:intent.ownerId,createdAt:intent.createdAt,reservedAt:intent.createdAt,caption:intent.notEaten?'Leftovers':'Added photo',eatenAt:null,location:null,options:{},files:[],snapshot:null,posted:true,attachment:{postId:intent.postId!,notEaten:intent.notEaten},state:'failed',failure:RETAKE_ATTACHMENT_FAILURE,photoLost:true,sent:0,total:0}; }
@@ -173,7 +176,7 @@ export class UploadManager {
         this.notify();
     }
     fields(id:string):DraftFields|null { const data=this.mine(id)?.data; return data?{caption:data.caption,eatenAt:data.eatenAt,location:data.location,options:{...data.options}}:null; }
-    newest() { return [...this.entries.values()].filter(e => this.mine(e.data.operationId) && !e.data.posted).sort((a, b) => b.data.createdAt - a.data.createdAt)[0]?.data ?? null; }
+    newest() { return [...this.entries.values()].filter(e => this.mine(e.data.operationId) && !e.data.posted && !this.removing(e)).sort((a, b) => b.data.createdAt - a.data.createdAt)[0]?.data ?? null; }
     private attachSnapshot(entry: Entry) { const draft = entry.draft; draft.setOwnerCheck?.(() => this.holds(entry), entry.data.ownerId); draft.setProgress((sent, total) => { if (entry.deleted || entry.draft !== draft)
         return; entry.data.sent = sent; entry.data.total = total; this.notify(entry, 'upload-progress'); }); draft.setSnapshotListener?.(async (snapshot) => { if (entry.deleted || entry.finished || entry.draft !== draft)
         return; entry.data.snapshot = snapshot; await this.persist(entry); }); }
@@ -229,6 +232,8 @@ export class UploadManager {
         if (operationId && this.released.has(operationId)) return operationId;
         let entry = operationId ? this.mine(operationId) : undefined;
         if(entry?.finished)return entry.data.operationId;
+        // A discarded draft waiting for its removal is never used again.
+        if(entry&&this.removing(entry))entry=undefined;
         if (!entry) {
             const id = crypto.randomUUID();
             const now = Date.now();
@@ -290,7 +295,7 @@ export class UploadManager {
         const ownerId=this.signedIn('error_59ce9fa6e753');
         if(stagedId&&this.released.has(stagedId))throw new CaptureFailureError({code:'error_d47c183df99f'});
         let entry=stagedId?this.mine(stagedId):undefined;
-        if(entry&&(entry.finished||entry.data.posted||!this.sameFiles(entry,files)))entry=undefined;
+        if(entry&&(entry.finished||entry.data.posted||this.removing(entry)||!this.sameFiles(entry,files)))entry=undefined;
         if(!entry){
             const now=Date.now(),id=crypto.randomUUID();
             entry=this.make({operationId:id,ownerId,createdAt:now,reservedAt:now,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,caption:label,eatenAt:food.eaten_at,location:null,options:{},files:[...files],snapshot:null,posted:true,food,state:'uploading',sent:0,total:'photo' in food?0:files.reduce((sum,file)=>sum+file.size,0)});
@@ -391,7 +396,7 @@ export class UploadManager {
         await this.persist(entry);
         if(!this.holds(entry)||this.removing(entry))throw new CaptureFailureError({code:'error_3288af35d828'});
         const response=await this.sendAs(entry,`/api/posts/${attachment.postId}/media`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo:d.attachmentPhoto,not_eaten:attachment.notEaten}),signal:abortSignals.timeout(SAVE_REQUEST_LIMIT_MS)});
-        const result=await response.json().catch(()=>null) as {post_id?:string;error?:string;code?:string}|null;
+        const result=await response.json().catch(()=>null) as {post_id?:string;media_id?:string;error?:string;code?:string}|null;
         if(!response.ok&&result?.code==='attachment_stage_expired'){
             // Only the server can prove the old reservation cannot complete.
             // A lost response or a transient failure must keep its original path.
@@ -399,6 +404,7 @@ export class UploadManager {
             await this.persist(entry);
         }
         if(!response.ok||!result?.post_id){d.failure=failureFromResponse(result);if(this.holds(entry))void this.report({post_id:attachment.postId,kind:'attachment',stage:'attach',status:String(response.status),detail:String(result?.code??d.failure.code).slice(0,300),bytes:d.files[0]?.size??null,mime:d.files[0]?.type||null,user_agent:typeof navigator==='undefined'?null:navigator.userAgent.slice(0,300)});throw new CaptureFailureError(d.failure);}
+        entry.addedMediaId=result.media_id;
         return {postId:result.post_id};
     }
 
@@ -502,6 +508,7 @@ export class UploadManager {
             }
             for (let attempt = 0; attempt < 3; attempt++) {
                 if (!this.holds(entry)) return;
+                if (this.removing(entry)) { entry.rerun = await this.settledRemoval(entry); return; }
                 const version = entry.version;
                 try {
                     if (Date.now() - entry.data.reservedAt > UPLOAD_PARK_MS + UPLOAD_GRACE_MS && !entry.data.publishStarted) {

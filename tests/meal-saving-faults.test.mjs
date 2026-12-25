@@ -67,7 +67,7 @@ for(const [place,prepared]of[['already attached',{media_id:'media',target_path:'
 test('#1945 a meal is ready and its notification goes out when the Log again copy cannot be saved',async()=>{
  const log=console.error;console.error=()=>{};let saves=0,suggested=0;const read=[];
  const admin={from(table){read.push(table);const q={select:()=>q,eq:()=>q,is:()=>q,in:()=>q,order:()=>q,limit:()=>q,maybeSingle:async()=>({data:null,error:null}),then:resolve=>Promise.resolve({data:[],error:null}).then(resolve)};return q;},
-  rpc:async name=>{if(name==='results_card_snapshot')return{data:null,error:{message:'no card'},status:503};if(name==='mark_post_ready')return{data:true,error:null};if(name==='save_ready_meal'){saves++;return{data:null,error:{message:'down'},status:503};}return{data:null,error:null};}};
+  rpc:async name=>{if(name==='mark_post_ready')return{data:true,error:null};if(name==='save_ready_meal'){saves++;return{data:null,error:{message:'down'},status:503};}return{data:null,error:null};}};
  try{assert.equal(await markReady('post',admin,'job',{notify:false,deferSuggest:()=>{suggested++;}}),true);}finally{console.error=log;}
  assert.equal(saves,3);assert.equal(suggested,1);
 });
@@ -164,8 +164,42 @@ for(const failures of [1,3])test(`#1945 one notification goes out when saving fo
  t.mock.method(console,'error',()=>{});const sent=t.mock.method(webpush,'sendNotification',async()=>({statusCode:201}));let saves=0;
  const one={posts:{user_id:'u',status:'ready',author_locale:'en',caption:'Rice'}},many={push_subscriptions:[{id:'s',endpoint:'https://fcm.googleapis.com/1',keys:{p256dh:'a'.repeat(87),auth:'a'.repeat(22)}}]};
  const admin={from(table){const q={select:()=>q,eq:()=>q,is:()=>q,in:()=>q,order:()=>q,limit:()=>q,maybeSingle:async()=>({data:one[table]??null,error:null}),then:resolve=>Promise.resolve({data:many[table]??[],error:null}).then(resolve)};return q;},
-  rpc:async name=>{if(name==='results_card_snapshot')return{data:null,error:{message:'no card'},status:503};if(name==='mark_post_ready')return{data:true,error:null};if(name==='save_ready_meal')return ++saves<=failures?{data:null,error:{message:'down'}}:{data:null,error:null};return{data:null,error:null};}};
+  rpc:async name=>{if(name==='mark_post_ready')return{data:true,error:null};if(name==='save_ready_meal')return ++saves<=failures?{data:null,error:{message:'down'}}:{data:null,error:null};return{data:null,error:null};}};
  try{assert.equal(await markReady('post',admin,'job',{deferSuggest:()=>{}}),true);}
  finally{for(const [key,value] of Object.entries(before))if(value===undefined)delete process.env[key];else process.env[key]=value;}
  assert.equal(sent.mock.callCount(),1);assert.equal(saves,failures===1?2:3);
+});
+
+test('#1866 a staged photo whose removal could not be kept is not reused for a food picked in search',async()=>{
+ const {db,manager}=await queue(async()=>Response.json({post_id:'p'})),file=new File(['photo'],'p.jpg',{type:'image/jpeg'});
+ const staged=manager.stage([file],{caption:'',eatenAt:null,location:null,options:{}});await settle();
+ const remove=db.remove;db.remove=async()=>{throw quota();};await manager.remove(staged).catch(()=>{});db.remove=remove;
+ const id=await manager.postFood({fdc_id:1,query:'x',eaten_at:'2026-01-01T00:00:00Z',photo:{path:'owner/a/0.jpg',width:1,height:1}},'Food',[file],staged);await settle();
+ assert.notEqual(id,staged);assert.ok(!manager.list().some(entry=>entry.operationId===id&&entry.state==='uploading'),'the new meal went out');
+});
+
+test('#1866 two typed meals in one sitting are two meals, each with its own id',async()=>{
+ const posts=[];
+ const request=async(url,init)=>{const body=init?.body?JSON.parse(init.body):{};if(init?.method==='POST'){posts.push(body);return Response.json({postId:body.operation_id,uploads:[]});}return Response.json({ok:true});};
+ const manager=new UploadManager(store(),()=>new PostUploadDraft(undefined,request,async()=>false),async()=>{},request,()=>'owner',undefined,undefined,acknowledgedAudienceNotice);
+ await manager.initialize('owner');const ids=[];
+ for(const caption of ['two eggs','a pear']){assert.equal(manager.newest(),null,'a sent meal is never offered again');const id=manager.stage([],{caption,eatenAt:null,location:null,options:{}},undefined);ids.push(id);assert.equal(await manager.post(id),true);await settle();}
+ assert.notEqual(ids[0],ids[1]);assert.deepEqual([...new Set(posts.map(body=>body.caption))],['two eggs','a pear']);
+ assert.equal(posts.length,2);assert.ok(posts[0].operation_id);assert.notEqual(posts[0].operation_id,posts[1].operation_id);assert.deepEqual(manager.list().filter(entry=>entry.state!=='uploaded'),[]);
+});
+
+test('#1866 an upload names its meal only after the server has it and the stored copy is gone',async()=>{
+ let answer;const {db,manager}=await queue(()=>new Promise(resolve=>{answer=resolve;}));
+ const id=await manager.postFood({fdc_id:1,query:'x',eaten_at:'2026-01-01T00:00:00Z'},'Food');await settle();
+ assert.equal(manager.list()[0].postId,undefined);assert.ok(db.rows.has(id),'still kept on the phone');
+ answer(Response.json({post_id:'meal'}));await settle();assert.equal(manager.list()[0].postId,'meal');assert.equal(db.rows.has(id),false);
+});
+test('a discarded draft whose removal could not be kept is neither offered again nor filled again',async()=>{
+ const db=store(),fields={caption:'',eatenAt:null,location:null,options:{}},file=new File(['photo'],'p.jpg',{type:'image/jpeg'});
+ const removeRow=db.remove;db.remove=async id=>{if(db.fail)throw quota();return removeRow(id);};
+ const manager=new UploadManager(db,draft,async()=>{},async()=>Response.json({post_id:'p'}),undefined,undefined,undefined,acknowledgedAudienceNotice);
+ await manager.initialize('owner');const id=manager.stage([file],fields);await settle();
+ db.fail=true;await manager.remove(id).catch(()=>{});await settle();
+ assert.equal(manager.newest(),null);db.fail=false;
+ const next=manager.stage([file],fields,id);assert.notEqual(next,id,'a new draft, not the discarded one');assert.equal(manager.newest().operationId,next);
 });

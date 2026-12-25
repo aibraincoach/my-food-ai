@@ -3,7 +3,7 @@ import {record} from '@/lib/diagnostics/recorder';
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { createUpdateSafety, hasUnsentText } from "@/lib/sw-update-safety";
+import { createUpdateSafety, unsavedWork } from "@/lib/sw-update-safety";
 import { hasMemoryUploads } from "@/lib/posts/upload-presence";
 import { uploadStore } from "@/lib/posts/upload-store";
 
@@ -12,9 +12,7 @@ export default function ServiceWorkerRegistration() {
   const safePoint = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
-    const blocked = () => document.documentElement.hasAttribute('data-mfa-sheet-open') || Boolean(document.querySelector('[role="dialog"]')) ||
-      Array.from(document.querySelectorAll('video')).some(video => video.srcObject instanceof MediaStream && video.srcObject.getVideoTracks().some(track => track.readyState === 'live')) ||
-      hasMemoryUploads() || hasUnsentText(document);
+    const blocked = () => unsavedWork(hasMemoryUploads);
     const update = createUpdateSafety({blocked, pending: () => uploadStore.hasPending(), reload: () => window.location.reload(), observe: state => { void record('update',state); }});
     const check = () => { void update.safePoint().catch(() => console.error('App update deferred: pending photos could not be checked.')); };
     safePoint.current = check;

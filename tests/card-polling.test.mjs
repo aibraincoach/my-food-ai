@@ -34,8 +34,8 @@ function harness(status, hidden = false, fields = {}) {
   const cleanups=effects.map(fn=>fn());
   return {doc,post,retired,focus:()=>returnToTab(doc),remove:()=>{gone=true;returnToTab(doc);},reads:()=>reads,update:()=>events.dispatchEvent(new CustomEvent('post-readiness',{detail:{id:post.id}})),other:()=>events.dispatchEvent(new CustomEvent('post-readiness',{detail:{id:'another-meal'}})),async tick(ms){now+=ms;for(const [id,timer] of [...timers])if(timer.at<=now){timers.delete(id);timer.cb();}await new Promise(resolve=>setImmediate(resolve));},cleanup(){for(const fn of cleanups)fn?.();}};
 }
-test('missing optional cards make no timed reads; the tab event for this meal makes one (#1095)',async()=>{
- const h=harness('ready');await h.tick(0);const initial=h.reads();assert.equal(initial,1);
+test('a ready meal reads nothing by itself; the tab event for this meal makes one read (#1095, #1434)',async()=>{
+ const h=harness('ready');await h.tick(0);const initial=h.reads();assert.equal(initial,0);
  for(let i=0;i<300;i++)await h.tick(2000);assert.equal(h.reads(),initial,'ten idle minutes add no reads');
  h.other();await h.tick(0);assert.equal(h.reads(),initial,'another meal\'s event makes no read');
  h.update();await h.tick(0);assert.equal(h.reads(),initial+1);h.cleanup();

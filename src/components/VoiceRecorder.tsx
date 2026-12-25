@@ -10,7 +10,7 @@ import {useEffect,useRef,useState} from 'react';
 import {Icon} from '@/components/ui/Icon';
 import {encodeWav} from '@/lib/audio/wav-encoder';
 import {audioRms,audioLevelBars,hasAudibleAudio} from '@/lib/audio/level';
-import {MAX_RECORDING_SECONDS} from '@/lib/audio/limits';
+import {MAX_RECORDING_SECONDS,STOP_CONFIRM_MS} from '@/lib/audio/limits';
 type Capture={source:MediaStreamAudioSourceNode;analyser:AnalyserNode;frame:number|null;meterStopped:boolean;context:AudioContext;stream:MediaStream;node:AudioWorkletNode;chunks:Float32Array[];timer:ReturnType<typeof setTimeout>|null};
 export default function VoiceRecorder({postId,disabled,onTranscript,onActiveChange,onError,label}:{postId?:string;label?:string;disabled:boolean;onTranscript:(text:string)=>void;onActiveChange:(active:boolean)=>void;onError?:(message:string)=>void}){
  const tf=useFailureMessages();
@@ -20,13 +20,20 @@ export default function VoiceRecorder({postId,disabled,onTranscript,onActiveChan
  const activeChange=useRef(onActiveChange);
  useEffect(()=>{activeChange.current=onActiveChange;},[onActiveChange]);
  const stopMeter=(record:Capture)=>{record.meterStopped=true;if(record.frame!==null)cancelAnimationFrame(record.frame);record.frame=null;};
- const cleanup=(record:Capture)=>{stopMeter(record);record.analyser.disconnect();record.source.disconnect();if(record.timer)clearTimeout(record.timer);record.stream.getTracks().forEach(t=>t.stop());record.node.disconnect();void record.context.close();};
+ const cleanup=(record:Capture)=>{stopMeter(record);record.node.port.onmessage=null;record.analyser.disconnect();record.source.disconnect();if(record.timer)clearTimeout(record.timer);record.stream.getTracks().forEach(t=>t.stop());record.node.disconnect();void record.context.close();};
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;activeChange.current(false);abort.current?.abort();if(capture.current){cleanup(capture.current);capture.current=null;}};},[]);
  const stop=()=>{
   const record=capture.current;if(!record||locked.current)return;locked.current=true;stopMeter(record);setLevel(0);setState('sending');
   if(record.timer)clearTimeout(record.timer);record.stream.getTracks().forEach(t=>t.stop());
+  // A recorder that never confirms must not hold the microphone or the box.
+  const unconfirmed=setTimeout(()=>{
+   capture.current=null;cleanup(record);locked.current=false;
+   if(alive.current){const message=tf('transcriptionFailed');setError(message);onError?.(message);setState('idle');onActiveChange(false);}
+  },STOP_CONFIRM_MS);
+  record.timer=unconfirmed;
   record.node.port.onmessage=async({data})=>{
    if(data.samples)record.chunks.push(data.samples);if(!data.stopped)return;
+   clearTimeout(unconfirmed);
    capture.current=null;cleanup(record);
    if(!alive.current){locked.current=false;return;}
    try{

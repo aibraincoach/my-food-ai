@@ -27,7 +27,7 @@ test('camera, staged pack and copied photos use identity URLs; a meal without me
   assert.equal(result.photoUrl,smallFeedPhotoUrl(owner,post,media));assert.equal(result.mediaUnavailable,false);assert.deepEqual(result.items,items);
  }
  const noPhoto=await toFeedPost(db,row,'UTC',{...known,media:[]});
- assert.equal(noPhoto.photoUrl,null);assert.deepEqual(noPhoto.slides,[]);assert.deepEqual(noPhoto.items,items);assert.equal(noPhoto.status,'ready');assert.equal(noPhoto.mediaUnavailable,false);assert.equal(signs,0);
+ assert.equal(noPhoto.photoUrl,null);assert.deepEqual(noPhoto.slides,[{url:'',kind:'card'}]);assert.deepEqual(noPhoto.items,items);assert.equal(noPhoto.status,'ready');assert.equal(noPhoto.mediaUnavailable,false);assert.equal(signs,0);
 });
 const routeSource=readFileSync(new URL('../src/app/api/media/feed/[owner]/[post]/[media]/[variant]/route.ts',import.meta.url),'utf8');
 const compiled=ts.transpileModule(routeSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;

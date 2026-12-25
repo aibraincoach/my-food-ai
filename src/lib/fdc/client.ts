@@ -1,3 +1,4 @@
+import { fdcOutageOpen } from "./outage";
 import {freshFdcCache} from './cache-age';
 import {abortSignals} from '@/lib/cancellation';
 import {encodeCacheFood,decodeCacheFood} from './cache';
@@ -20,6 +21,11 @@ import { setTimeout as wait } from "node:timers/promises";
 /** USDA's data service answered its generic 400 for a valid request: an outage, not a bad query. */
 export class FdcUnavailable extends ApiError {
   constructor() { super(503, "", "fdc: unavailable"); this.name = "FdcUnavailable"; }
+}
+
+/** A search has no "not found": no match is a 200 with an empty list. So a 404 is the service being down (#1906). */
+export function fdcSearchDown(status: number, body: string): boolean {
+  return status === 404 || fdcGatewayBadRequest(status, body);
 }
 
 /** True only for the gateway's generic 400 body; a validation 400 naming a field stays final. */
@@ -54,19 +60,44 @@ export function fdcRetryAfter(value: string | null, now = Date.now()): number | 
   return Number.isFinite(date) ? Math.max(0, (date - now) / 1000) : null;
 }
 
+/** How long one USDA request may take, its whole answer included. Waits USDA asks for are not part of it. */
+export const FDC_REQUEST_MS = 30_000;
+
+/** What one request to USDA cost: its answer time, how it ended, and what we waited before sending it. */
+export interface FdcRequest { ms: number; status: number | "timeout" | "failed"; retryAfter?: number; waitedMs?: number }
+
 // At most one in-call retry. Longer waits survive the invocation through the
 // durable queue instead of consuming a worker attempt or the serverless budget.
-export async function fdcFetch(input: string | URL, init: RequestInit = {}): Promise<Response> {
+export async function fdcFetch(input: string | URL, init: RequestInit = {}, requests: FdcRequest[] = []): Promise<Response> {
   const signal = workerDeadlineSignal(init.signal ?? undefined);
+  let waitedMs: number | undefined;
   for (let attempt = 0; ; attempt++) {
+    const limit = abortSignals.scope([], FDC_REQUEST_MS);
+    const request = abortSignals.scope(signal ? [signal, limit.signal] : [limit.signal]);
+    const started = Date.now();
+    const note = (status: FdcRequest["status"], retryAfter?: number | null) => requests.push({
+      ms: Date.now() - started, status, ...(retryAfter == null ? {} : { retryAfter }), ...(waitedMs === undefined ? {} : { waitedMs }),
+    });
     let response: Response;
-    try { response = await fetch(input, { ...init, signal }); }
-    catch (error) {
+    try {
+      response = await fetch(input, { ...init, signal: request.signal });
+      if (response.status !== 429) {
+        // Read the whole answer here, so one limit and one time cover it.
+        const body = await response.arrayBuffer();
+        note(response.status);
+        // An answer that may have no body can't be built with one, not even an empty one.
+        return new Response([204, 205, 304].includes(response.status) ? null : body, { status: response.status, headers: response.headers });
+      }
+    } catch (error) {
+      const timedOut = limit.signal.aborted && !signal?.aborted;
+      note(timedOut ? "timeout" : "failed");
       init.signal?.throwIfAborted();
+      // No answer within the limit is the service being down: the meal waits and is tried again.
+      if (timedOut) throw new FdcUnavailable();
       throw ioError("fdc: food database request failed.", error);
-    }
-    if (response.status !== 429) return response;
+    } finally { request.dispose(); limit.dispose(); }
     const seconds = fdcRetryAfter(response.headers.get("retry-after"));
+    note(429, seconds);
     if (seconds === null) {
       // A missing/invalid hint still represents rate limiting, not a failed
       // analysis attempt. Use a conservative durable default, without waiting
@@ -78,8 +109,10 @@ export async function fdcFetch(input: string | URL, init: RequestInit = {}): Pro
     await response.body?.cancel().catch(() => {});
     const available = (traceContext.getStore()?.deadlineAt ?? Infinity) - Date.now();
     if (attempt > 0 || seconds > 60 || seconds * 1000 + 5000 > available) throw limited;
+    const waitStarted = Date.now();
     try { await wait(Math.ceil(seconds * 1000), undefined, { signal }); }
     catch { throw limited; }
+    waitedMs = Date.now() - waitStarted;
   }
 }
 
@@ -197,24 +230,26 @@ function asFoods(payload: unknown): FdcFood[] {
 // Cache first; on a miss POST /foods/search and store the raw response.
 // Share the provider pair, not caller traces or cache reads. Distinct cancellation
 // scopes do not inherit another job's timeout or cancellation.
-const inFlightSearches = new Map<string, Promise<[FdcFood[], FdcFood[]]>>();
+type SharedSearch = { foods: Promise<[FdcFood[], FdcFood[]]>; requests: { all: FdcRequest[]; generic: FdcRequest[] } };
+const inFlightSearches = new Map<string, SharedSearch>();
 const signalIds = new WeakMap<AbortSignal, number>();
 let nextSignalId = 0;
-function sharedSearchCandidates(query: string, signal?: AbortSignal): Promise<[FdcFood[], FdcFood[]]> {
+function sharedSearchCandidates(query: string, signal?: AbortSignal): SharedSearch & { shared: boolean } {
   if (signal && !signalIds.has(signal)) signalIds.set(signal, ++nextSignalId);
   const key = JSON.stringify([normalizeQuery(query), fdcApiKey(), traceContext.getStore()?.deadlineAt ?? null, signal ? signalIds.get(signal) : null]);
   const existing = inFlightSearches.get(key);
-  if (existing) return existing;
+  if (existing) return { ...existing, shared: true };
+  const requests: SharedSearch["requests"] = { all: [], generic: [] };
   const pending = (async (): Promise<[FdcFood[], FdcFood[]]> => {
     const params = new URLSearchParams({ api_key: fdcApiKey() });
-    const fetchCandidates = async (searchQuery: string, dataType: string[]) => {
+    const fetchCandidates = async (searchQuery: string, dataType: string[], log: FdcRequest[]) => {
       const response = await fdcFetch(`${FDC_BASE_URL}/foods/search?${params.toString()}`, {
         method: "POST", headers: {"Content-Type":"application/json"},
         body: JSON.stringify({query:searchQuery,dataType,pageSize:FDC_SEARCH_PAGE_SIZE}), signal,
-      });
+      }, log);
       if (!response.ok) {
         const body = await response.text();
-        if (fdcGatewayBadRequest(response.status, body)) throw new FdcUnavailable();
+        if (fdcSearchDown(response.status, body)) throw new FdcUnavailable();
         throw new ApiError(response.status, body, `fdc: search failed with ${response.status}.`);
       }
       try { return asFoods(await response.json()); }
@@ -224,11 +259,12 @@ function sharedSearchCandidates(query: string, signal?: AbortSignal): Promise<[F
       }
     };
     const strict = strictGenericQuery(query);
-    return Promise.all([fetchCandidates(query.trim(), FDC_SEARCH_DATA_TYPES), strict ? fetchCandidates(strict, FDC_GENERIC_DATA_TYPES) : Promise.resolve([])]);
+    return Promise.all([fetchCandidates(query.trim(), FDC_SEARCH_DATA_TYPES, requests.all), strict ? fetchCandidates(strict, FDC_GENERIC_DATA_TYPES, requests.generic) : Promise.resolve([])]);
   })();
-  inFlightSearches.set(key, pending);
-  void pending.finally(() => { if (inFlightSearches.get(key) === pending) inFlightSearches.delete(key); }).catch(() => {});
-  return pending;
+  const search = { foods: pending, requests };
+  inFlightSearches.set(key, search);
+  void pending.finally(() => { if (inFlightSearches.get(key) === search) inFlightSearches.delete(key); }).catch(() => {});
+  return { ...search, shared: false };
 }
 
 // Throws on transport errors and on FDC 429/5xx (requeueable); a 400
@@ -256,8 +292,13 @@ export async function searchFoods(
     }
   }
   // Earlier caches lack strict generic candidates and aliases; never reuse them.
-  return recordCall("fdc", { source:"network", ...(cacheDecodeMiss ? {reason:"cache_decode_miss"} : {}), query }, async () => {
-  const [broad, generic] = await sharedSearchCandidates(query, signal);
+  // The request times are filled in while the search runs. They come before the query, which may be long enough to be cut.
+  const call: Record<string, unknown> = { source:"network", ...(cacheDecodeMiss ? {reason:"cache_decode_miss"} : {}), requests: undefined, query };
+  return recordCall("fdc", call, async () => {
+  const search = sharedSearchCandidates(query, signal);
+  // Lookups that share one search show the same requests, so the later ones say so.
+  call.requests = search.shared ? { shared: true, ...search.requests } : search.requests;
+  const [broad, generic] = await search.foods;
   // Broad ordering and every broad identity survive; strict generic hits add coverage.
   const merged = new Map(broad.map(food => [food.fdcId, food]));
   for (const food of generic) {
@@ -315,12 +356,14 @@ export async function getFoodById(admin: SupabaseClient, id: number, signal?:Abo
       }
     } catch { /* An invalid typed cache entry is a miss; fetch and replace it from USDA. */ }
   }
-  return recordCall("fdc", { fdcId: id, source:"network" }, async () => {
+  const requests: FdcRequest[] = [];
+  return recordCall("fdc", { fdcId: id, source:"network", requests }, async () => {
   const params = new URLSearchParams({format: "full", api_key: fdcApiKey()});
-  const response = await fdcFetch(`${FDC_BASE_URL}/food/${id}?${params}`, {signal: signal?abortSignals.any([signal,abortSignals.timeout(30000)]):abortSignals.timeout(30000)});
+  const response = await fdcFetch(`${FDC_BASE_URL}/food/${id}?${params}`, {signal}, requests);
   if (!response.ok) {
     const body = await response.text();
-    if (fdcGatewayBadRequest(response.status, body)) throw new FdcUnavailable();
+    // A food id answers 404 when it was withdrawn, and also while the service is down (seen Dec 20).
+    if (fdcGatewayBadRequest(response.status, body) || response.status === 404 && await fdcOutageOpen(admin)) throw new FdcUnavailable();
     throw new ApiError(response.status, body, "fdc: retained food could not be loaded.");
   }
   const payload: unknown = await response.json();

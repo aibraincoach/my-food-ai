@@ -1,15 +1,10 @@
-import {SITE_URL} from '@/lib/brand';
 import {formatDate} from '@/i18n/format';
 import type {Locale} from '@/i18n/locales';
-export const OWNER_CONNECTION_KEY=/^mfa_own_[A-Za-z0-9]{32}$/;
+/** #1958: no owner connection can be made until its sheet shows the key and the
+ * address separately (Round 110). The PR that ships the sheet sets this to true. */
+export const OWNER_CONNECTIONS_OPEN:boolean=false;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type OwnerAgentConnection={id:string;name:string;token_last4:string;created_at:string;last_used_at:string|null;revoked_at:string|null};
-/** The owner connection's address carries its key, like Profile > Agents links.
- * It is distinct from a person's /mcp/k address and shown only once. */
-export function ownerConnectionAddress(key:string,origin:string=SITE_URL):string{
- if(typeof key!=='string'||!OWNER_CONNECTION_KEY.test(key))throw new Error('Invalid owner connection key');
- return origin.replace(/\/$/,'')+'/mcp/owner/k/'+encodeURIComponent(key);
-}
 const stamp=(value:unknown):string=>{if(typeof value!=='string'||!Number.isFinite(Date.parse(value)))throw Error('Invalid owner connection time');return value;};
 const optionalStamp=(value:unknown):string|null=>value===null?null:stamp(value);
 /** List projection: never includes the token, its hash, or any secret field. */

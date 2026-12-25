@@ -17,7 +17,9 @@ export const validServings = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= MIN_SERVINGS && value <= MAX_SERVINGS;
 
 export function stepServings(current: number, direction: 1 | -1): number {
-  const next = roundServings(current + direction * SERVINGS_STEP);
+  // The next half in that direction, so 0.1 or a typed 1.33 always leads back to halves and wholes.
+  const halves = roundServings(current) / SERVINGS_STEP;
+  const next = (direction > 0 ? Math.floor(halves) + 1 : Math.ceil(halves) - 1) * SERVINGS_STEP;
   return Math.min(MAX_SERVINGS, Math.max(MIN_SERVINGS, next));
 }
 

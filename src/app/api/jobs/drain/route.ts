@@ -2,7 +2,7 @@ import {abortSignals} from '@/lib/cancellation';
 import {machineMessage} from '@/i18n/machine-messages';
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { holdsActiveLease } from "@/lib/queue/lease";
+import { activeLeaseSlot } from "@/lib/queue/lease";
 import { runWorker } from "@/lib/worker/drain";
 
 export const maxDuration = 300;
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: machineMessage("route_423154fc3564") }, { status: 503 });
   }
   try {
-    if (!(await holdsActiveLease(admin, holder))) {
+    if ((await activeLeaseSlot(admin, holder)) === null) {
       return NextResponse.json({ error: machineMessage("route_a9503f04e5ab") }, { status: 409 });
     }
     await runWorker(admin, holder, async () => {
@@ -29,8 +29,10 @@ export async function GET(request: Request) {
     });
     return NextResponse.json({ ok: true });
   } catch (e) {
+    // Public address: the real error goes to the log only.
+    console.error("drain failed", e instanceof Error ? e.message : "error");
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : machineMessage("route_938bb7a3785c") },
+      { error: machineMessage("route_938bb7a3785c") },
       { status: 500 }
     );
   }

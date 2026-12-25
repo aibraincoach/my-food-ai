@@ -14,6 +14,7 @@ function fixture(slides,status,visibility='everyone'){
   if(name==='react/jsx-runtime')return{jsx,jsxs:jsx,Fragment:'fragment'};
   if(name==='next-intl')return{useTranslations:()=>key=>key};
   if(name==='@/components/DeferredPrefetchLink')return{default:'a'};
+  if(name==='@/lib/ui/focus-comment')return{focusCommentField(){}};
   if(name==='@/components/MealShare')return{default:'meal-share'};
   if(name==='@/components/ThumbsFeedback')return{default:'thumbs'};
   if(name==='@/components/ui/Icon')return{Icon:'icon'};

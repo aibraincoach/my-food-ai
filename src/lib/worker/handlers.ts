@@ -21,7 +21,6 @@ export const jobHandlers: JobHandlers = Object.freeze({
   correct: lazy(() => import("@/lib/worker/jobs/correct")),
   recompute: lazy(() => import("@/lib/worker/jobs/recompute")),
   remainder: lazy(() => import("@/lib/worker/jobs/remainder")),
-  card_backfill: lazy(() => import("@/lib/worker/jobs/card_backfill")),
   screen_recovery: lazy(() => import("@/lib/worker/jobs/screen_recovery")),
   media_cleanup: lazy(() => import("@/lib/worker/jobs/media_cleanup")),
 });
@@ -32,14 +31,21 @@ export async function runJob(admin: SupabaseClient, job: JobRow, handlers: JobHa
   if (!run) throw new Error("worker: unknown job kind.");
   const screen=handlers===jobHandlers && ['analyze','correct','recompute','remainder'].includes(job.kind);
   const execute = () => withJobPhotos(() => withJobTraces(admin, job, async () => {
-    if(mediaDualWriteEnabled()&&job.post_id&&['analyze','correct','recompute','remainder','card_backfill'].includes(job.kind)){
-      await ensureMirroredPostPhotos(admin,job.post_id);
-    }
-    if(job.post_id)await withModelBudget(admin,{postId:job.post_id},async()=>{
-      await run(admin,job);
-      if(screen)await screenRemainingPhotos(admin);
-    });
-    else await run(admin,job);
+    // The storage copies are made beside the analysis, not before it (#1903). Every save that can make
+    // the meal ready waits for the same copies first, so a meal is never ready before they are all stored and checked.
+    const copies=mediaDualWriteEnabled()&&job.post_id&&['analyze','correct','recompute','remainder'].includes(job.kind)
+      ?ensureMirroredPostPhotos(admin,job.post_id):Promise.resolve();
+    // A failed copy is thrown where it is awaited; until then it must not count as unhandled.
+    const copiesSettled=copies.catch(()=>{});
+    try{
+      if(job.post_id)await withModelBudget(admin,{postId:job.post_id},async()=>{
+        await run(admin,job);
+        // Also for a meal that stopped at a question, which never reaches markReady.
+        await copies;
+        if(screen)await screenRemainingPhotos(admin);
+      });
+      else await run(admin,job);
+    }finally{await copiesSettled;}
   }));
   if (screen) await withPhotoScreening(admin,job,execute);
   else await execute();

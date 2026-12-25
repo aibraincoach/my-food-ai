@@ -11,6 +11,8 @@ test('live renewal extends the lease past its original expiry and rejects wrong/
  lock table public.worker_lease in exclusive mode;
  insert into public.worker_lease(id,holder,expires_at) values(1,'run7-renew-fixture',clock_timestamp()+interval '2 seconds')
  on conflict(id) do update set holder=excluded.holder,expires_at=excluded.expires_at;
+ insert into public.worker_lease(id,holder,expires_at) values(2,'second-worker',clock_timestamp()+interval '1 minute')
+ on conflict(id) do update set holder=excluded.holder,expires_at=excluded.expires_at;
  do $test$ begin
   if public.renew_worker_lease('other-holder',10) then raise exception 'Other holder renewed';end if;
   if not public.renew_worker_lease('run7-renew-fixture',10) then raise exception 'Renewal failed';end if;
@@ -66,11 +68,6 @@ test('a superseded job cannot requeue itself over newer post work',()=>{
   if (select fail_reason from public.posts where id=post_id) is distinct from 'fdc: rate limited' then raise exception 'Safe waiting marker missing';end if;
   perform public.claim_owned_job(retry_time+interval '1 second');
   if (select fail_reason from public.posts where id=post_id) is not null then raise exception 'Claim did not clear waiting marker';end if;
-  update public.jobs set status='finished' where id=new_job;
-  update public.posts set status='ready',active_job_id=null where id=post_id;
-  insert into public.jobs(post_id,kind,status,attempts,payload) values(post_id,'card_backfill','running',1,'{"post_ownership":false}') returning id into new_job;
-  perform public.requeue_rate_limited_job(new_job,retry_time,'fdc: private diagnostic');
-  if (select fail_reason from public.posts where id=post_id) is not null then raise exception 'Card backfill changed public waiting state';end if;
  end $test$;select 'rate-limit-ownership: passed';rollback;`;
  const run=spawnSync('psql',['-X','-qAt','--dbname',process.env.SUPABASE_DB_URL,'-v','ON_ERROR_STOP=1'],{input:sql,encoding:'utf8',timeout:10000});
  assert.ifError(run.error);assert.equal(run.status,0,run.stderr);assert.match(run.stdout,/rate-limit-ownership: passed/);
