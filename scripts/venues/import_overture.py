@@ -13,10 +13,42 @@ Overture's own id kept. Re-running the same release changes nothing.
 import argparse, gzip, json, math, os, re, struct, sys, time
 
 BASE32 = '0123456789bcdefghjkmnpqrstuvwxyz'
-DEFAULT_COUNTRIES = ['CA', 'US', 'JP', 'ID', 'VN', 'TH', 'MY', 'SG']
 PREFIX = 'venues'
 LICENCE_FILES = ['cdla-permissive-2.0.txt', 'apache-2.0.txt', 'foursquare-notice.txt']
-FILTERED_NOTICE = 'This data is a filtered subset of Overture Maps Places: only food and drink places with confidence >= 0.7 in eight countries (Canada, United States, Japan, Indonesia, Vietnam, Thailand, Malaysia, Singapore), re-tiled for the app.'
+EN_COUNTRY_NAMES = {
+    'CA': 'Canada', 'US': 'United States', 'JP': 'Japan', 'ID': 'Indonesia',
+    'VN': 'Vietnam', 'TH': 'Thailand', 'MY': 'Malaysia', 'SG': 'Singapore',
+}
+
+
+def repo_root():
+    return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def load_notice_country_codes():
+    path = os.path.join(repo_root(), 'src/lib/venues/venue-data-countries.json')
+    with open(path, 'r', encoding='utf-8') as handle:
+        codes = json.load(handle)
+    if not isinstance(codes, list) or not codes:
+        sys.exit('venue-data-countries.json must be a non-empty JSON list')
+    normalised = [str(code).strip().upper() for code in codes]
+    if any(not re.fullmatch(r'[A-Z]{2}', code) for code in normalised):
+        sys.exit('venue-data-countries.json must contain two-letter country codes')
+    return sorted(normalised)
+
+
+def format_filtered_notice(codes):
+    names = [EN_COUNTRY_NAMES.get(code, code) for code in sorted(codes)]
+    if len(names) == 1:
+        country_text = names[0]
+    elif len(names) == 2:
+        country_text = f'{names[0]} and {names[1]}'
+    else:
+        country_text = ', '.join(names[:-1]) + f' and {names[-1]}'
+    return (
+        'This data is a filtered subset of Overture Maps Places: only food and drink places '
+        f'with confidence >= 0.7 in {country_text}, re-tiled for the app.'
+    )
 
 
 def encode_geohash(lat, lng, precision=5):
@@ -72,7 +104,7 @@ def main():
     parser.add_argument('--release', required=True)
     parser.add_argument('--out', required=True)
     parser.add_argument('--confidence', type=float, default=0.7)
-    parser.add_argument('--countries', default=','.join(DEFAULT_COUNTRIES))
+    parser.add_argument('--countries', default=','.join(load_notice_country_codes()))
     parser.add_argument('--bbox', help='minlat,minlng,maxlat,maxlng (overrides --countries)')
     parser.add_argument('--points-file', help='JSON list of {lat,lng}: import a small box around each point')
     parser.add_argument('--threads', type=int, default=2)
@@ -96,6 +128,7 @@ def main():
     if any(not re.fullmatch(r'[A-Z]{2}', c) for c in countries): sys.exit('countries must be two-letter codes')
     if not countries and not bbox and not points:
         sys.exit('countries, bbox or points file required')
+    filtered_notice = format_filtered_notice(countries)
 
     try:
         import duckdb
@@ -181,7 +214,7 @@ def main():
     for name in LICENCE_FILES:
         with open(os.path.join(licence_dir, name), 'rb') as handle:
             write_if_changed(os.path.join(release_dir, 'licences', name), handle.read())
-    write_if_changed(os.path.join(release_dir, 'licences', 'FILTERED-DATA.txt'), (FILTERED_NOTICE + '\n').encode('utf-8'))
+    write_if_changed(os.path.join(release_dir, 'licences', 'FILTERED-DATA.txt'), (filtered_notice + '\n').encode('utf-8'))
 
     manifest_path = os.path.join(args.out, PREFIX, 'manifest.json')
     existing = None
@@ -207,7 +240,7 @@ def main():
         **identity,
         'imported_at': imported_at,
         'licence': 'CDLA-Permissive-2.0 + Apache-2.0 (Foursquare NOTICE); see licences/',
-        'filtered_notice': FILTERED_NOTICE,
+        'filtered_notice': filtered_notice,
     }
     manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
     manifest_changed = write_if_changed(manifest_path, manifest_bytes)
