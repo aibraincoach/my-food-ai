@@ -951,6 +951,7 @@
     "updating": "Updating the meal…",
     "correctionRemoved": "Correction removed",
     "drinkRecorded": "Drink amounts were recorded when posted.",
+    "commentTooLong": "{count, plural, one {Remove # character to send this.} other {Remove # characters to send this.}}",
     "commentSendFailed": "Comment could not be sent.",
     "commentOrCorrect": "Comment or correct",
     "commentPlaceholder": "Comment or correct…",

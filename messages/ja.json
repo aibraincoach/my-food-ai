@@ -951,6 +951,7 @@
     "updating": "食事を更新中…",
     "correctionRemoved": "修正を取り消しました",
     "drinkRecorded": "飲み物の量は、投稿時に記録されました。",
+    "commentTooLong": "{count, plural, other {あと#文字減らすと送信できます。}}",
     "commentSendFailed": "コメントを送信できませんでした。",
     "commentOrCorrect": "コメントまたは修正",
     "commentPlaceholder": "コメントまたは修正…",
