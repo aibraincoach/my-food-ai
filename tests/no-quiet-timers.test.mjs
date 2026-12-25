@@ -4,6 +4,6 @@ test('the seven readers contain no interval or quiet read timer; only the explic
  for(const name of ['RealtimePost','Feed','QueueTicker','Thread','NeedsInputStrip','PostReadinessListener','OutlineOverlay']){
   const source=readFileSync(new URL('../src/components/'+name+'.tsx',import.meta.url),'utf8');assert.doesNotMatch(source,/\bsetInterval\s*\(/,name);
   const timers=[...source.matchAll(/\bsetTimeout\s*\(/g)];assert.equal(timers.length,name==='PostReadinessListener'?1:0,name);
-  if(name==='PostReadinessListener'){assert.match(source,/next\.setHours\(24,0,0,0\)/);assert.match(source,/scheduleDayBoundary/);}
+  if(name==='PostReadinessListener'){assert.match(source,/next = nextDeviceMidnight\(/);assert.match(source,/scheduleDayBoundary/);}
  }
 });

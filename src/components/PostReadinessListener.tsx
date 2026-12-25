@@ -1,4 +1,5 @@
 "use client";
+import {deviceDay,nextDeviceMidnight} from '@/lib/time/zone-rules';
 import {onTabReturn} from '@/lib/client/tab-return';
 import {useTranslations} from 'next-intl';
 
@@ -132,10 +133,10 @@ export default function PostReadinessListener() {
       }
     };
     // One boundary event keeps the local day current; tab returns reconcile changes.
-    let day = new Date().toDateString();
+    let day = deviceDay(Date.now());
     const visible = () => {
       if (document.visibilityState !== "visible" || !live) return;
-      const today = new Date().toDateString();
+      const today = deviceDay(Date.now());
       const newDay = today !== day;
       day = today;
       staleRefresh = null;
@@ -145,13 +146,13 @@ export default function PostReadinessListener() {
     };
     let dayBoundaryTimer: ReturnType<typeof setTimeout>;
     const scheduleDayBoundary = () => {
-      const next = new Date();next.setHours(24,0,0,0);
+      const next = nextDeviceMidnight(Date.now());
       dayBoundaryTimer = setTimeout(() => {
         if (!live) return;
-        const today = new Date().toDateString();
+        const today = deviceDay(Date.now());
         if (document.visibilityState === "visible" && today !== day) { day = today;refreshView(); }
         scheduleDayBoundary();
-      }, Math.max(1,next.getTime()-Date.now()));
+      }, Math.max(1,next-Date.now()));
     };
     scheduleDayBoundary();
     let focusInFlight = false;

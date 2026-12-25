@@ -10,7 +10,7 @@ const timezoneReaders=new Set([
  'src/components/useDrinkCard.ts','src/components/SearchBox.tsx','src/components/SavedMealsSheet.tsx',
  'src/components/LogAgainSheet.tsx','src/components/LocalTimeZone.tsx','src/components/LocalTime.tsx',
  'src/components/IntakeSheet.tsx','src/components/Feed.tsx','src/components/DeletePostSheet.tsx',
- 'src/components/DayRings.tsx','src/components/ComposerDrinks.tsx',
+ 'src/components/DayRings.tsx','src/components/ComposerDrinks.tsx','src/lib/time/zone-rules.ts',
 ]);
 const englishWriters=new Map([
  ['src/lib/posts/worker-comments.ts','Model context uses an explicit English protocol; human readers format separately.'],
@@ -20,7 +20,7 @@ const englishWriters=new Map([
  ['src/lib/pipeline/wording.ts','Persisted pipeline wording is English, independent of the viewer.'],
 ]);
 const cardWriters=new Set(['src/lib/pipeline/results-card.tsx','src/lib/pipeline/render-zone.ts','src/lib/pipeline/read-card-data.ts','src/lib/posts/items.ts']);
-const machineDates=new Set(['src/lib/posts/days.ts','src/lib/search/dates.ts','src/lib/posts/capture-zone.ts']);
+const machineDates=new Set(['src/lib/time/zone-rules.ts','src/lib/posts/days.ts','src/lib/search/dates.ts','src/lib/posts/capture-zone.ts']);
 function unwrap(node){while(node&&(ts.isAsExpression(node)||ts.isTypeAssertionExpression(node)||ts.isParenthesizedExpression(node)||ts.isSatisfiesExpression(node)))node=node.expression;return node;}
 function fixed(node){node=unwrap(node);return node&&ts.isStringLiteralLike(node)&&/^en(?:-(?:US|GB))?$/.test(node.text);}
 function missing(node){node=unwrap(node);return !node||ts.isIdentifier(node)&&node.text==='undefined'||ts.isVoidExpression(node);}

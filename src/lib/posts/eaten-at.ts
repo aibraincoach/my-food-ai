@@ -1,3 +1,4 @@
+import {deviceZone, wallClock, wallInstant} from "@/lib/time/zone-rules";
 // When a meal was eaten. The reader may log it later than it happened, never in the future, and not
 // absurdly long ago.
 export const EATEN_AT_FUTURE_SLACK_MS = 5 * 60_000;
@@ -12,16 +13,13 @@ export function validEatenAt(value: unknown, now = Date.now()): string | null {
   return new Date(time).toISOString();
 }
 
-const two = (n: number) => String(n).padStart(2, "0");
-
 // The value a <input type="datetime-local"> expects: the browser's local wall-clock time.
 export function toLocalInput(date: Date): string {
-  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}T${two(date.getHours())}:${two(date.getMinutes())}`;
+  return wallClock(date.getTime(), deviceZone());
 }
 
-// A datetime-local value is local wall-clock time without a zone; the browser turns it into an instant.
+// A datetime-local value is local wall-clock time without a zone; the app's clock rules turn it into an instant.
 export function fromLocalInput(value: string, now = Date.now()): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
-  const instant = new Date(value);
-  return Number.isFinite(instant.getTime()) ? validEatenAt(instant.toISOString(), now) : null;
+  const instant = wallInstant(value, deviceZone());
+  return instant === null ? null : validEatenAt(new Date(instant).toISOString(), now);
 }
