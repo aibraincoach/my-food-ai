@@ -2,21 +2,29 @@
 begin;
 set local lock_timeout='1s';
 set local statement_timeout='30s';
-drop function public.social_connections();
-CREATE OR REPLACE FUNCTION public.social_connections()
- RETURNS TABLE(handle text, avatar_url text, direction text, status text)
- LANGUAGE sql
+drop function public.follow_news();
+drop function public.social_lists(text);
+CREATE OR REPLACE FUNCTION public.social_lists(p_handle text)
+ RETURNS TABLE(direction text, handle text, avatar_url text)
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  select p.handle,case when p.avatar_media_id is null then null
-    else '/a/'||p.avatar_media_id::text||'_'||p.avatar_secret||'.webp' end,
-    case when f.follower_id=public.joined_uid() then 'outgoing' else 'incoming' end,f.status
-  from public.follows f join public.profiles p
-    on p.id=case when f.follower_id=public.joined_uid() then f.followee_id else f.follower_id end
-  where public.joined_uid() is not null and public.joined_uid() in(f.follower_id,f.followee_id)
-  order by f.created_at desc,p.handle
-$function$;
+declare person uuid;
+begin
+  if public.joined_uid() is null then return;end if;
+  person:=public.resolve_social_handle(p_handle);
+  if person is null or not (person=public.joined_uid() or exists(
+    select 1 from public.follows f where f.follower_id=public.joined_uid()
+      and f.followee_id=person and f.status='accepted')) then return;end if;
+  return query select case when f.followee_id=person then 'followers' else 'following' end,
+    p.handle,case when p.avatar_media_id is null then null
+      else '/a/'||p.avatar_media_id::text||'_'||p.avatar_secret||'.webp' end
+    from public.follows f join public.profiles p
+      on p.id=case when f.followee_id=person then f.follower_id else f.followee_id end
+    where f.status='accepted' and person in(f.followee_id,f.follower_id)
+    order by 1,p.handle collate "C";
+end $function$;
 drop function public.social_person(text);
 CREATE OR REPLACE FUNCTION public.social_person(p_handle text)
  RETURNS TABLE(handle text, avatar_url text, followers bigint, following bigint, meals bigint, follow_state text, display_name text, example boolean)
@@ -35,8 +43,8 @@ begin
    public.is_official_example_account(person)
  from public.profiles p cross join public.social_counts(p_handle)c where p.id=person;
 end $function$;
-revoke all on function public.social_connections() from public,anon,service_role;
-grant execute on function public.social_connections() to authenticated;
+revoke all on function public.social_lists(text) from public,anon,service_role;
+grant execute on function public.social_lists(text) to authenticated;
 revoke all on function public.social_person(text) from public,anon,service_role;
 grant execute on function public.social_person(text) to authenticated;
 CREATE OR REPLACE FUNCTION public.act_social_follow(p_handle text, p_action text)

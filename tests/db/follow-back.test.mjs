@@ -27,7 +27,7 @@ test('withdrawn first: nothing is written in either direction',()=>{
 test('someone who declined or removed me gets an ordinary request, and only if the button said so',()=>{
  for(const no of ['decline','remove']){
   const p=people(),before=p.sql+asks(p,p.b,p.A)+(no==='remove'?as(p.a,check(`public.act_social_follow('${p.B}','approve')`,'Approve')):'')+as(p.a,check(`public.act_social_follow('${p.B}','${no}')`,no))+asks(p);
-  const mode=want=>as(p.b,check(`(select follow_back from public.social_connections() where direction='incoming')='${want}' and (select follow_back from public.social_person('${p.A}'))='${want}'`,'Shown choice'));
+  const mode=want=>as(p.b,check(`(select follow_back from public.follow_news() where kind='asked')='${want}' and (select follow_back from public.social_person('${p.A}'))='${want}'`,'Shown choice'));
   run(before+mode('request')+as(p.b,says(approve(p,'at_once'),'approved_but_changed'))+state(p.a,p.b,'accepted')+state(p.b,p.a,null)+as(p.b,says(`public.follow_back('${p.A}')`,'changed'))+state(p.b,p.a,null));
   run(before+as(p.b,says(approve(p,'request'),'approved_and_requested'))+state(p.a,p.b,'accepted')+state(p.b,p.a,'pending')+sees(p,false));
  }
@@ -41,18 +41,31 @@ test('nobody becomes a follower with follow_back unless that person follows them
  run(p.sql+as(p.b,says(`public.follow_back('${p.A}')`,'changed'))+state(p.b,p.a,null)+asks(p)+as(p.b,says(`public.follow_back('${p.A}')`,'changed'))+state(p.b,p.a,null)
   +as(p.b,says(approve(p),'approved'))+as(p.a,check(`public.act_social_follow('${p.B}','unfollow')`,'Unfollow'))+as(p.b,says(`public.follow_back('${p.A}')`,'changed'))+state(p.b,p.a,null));
  assert.throws(()=>run(p.sql+as(p.b,`insert into public.follows(follower_id,followee_id,status)values('${p.b}','${p.a}','accepted');`)),/permission denied/);
- for(const role of ['anon','service_role'])for(const call of [`public.approve_follow('x','at_once')`,`public.follow_back('x')`,`public.follow_back_mode('${p.a}','${p.b}')`])assert.throws(()=>run(`set local role ${role};select ${call};`),/permission denied/);
+ for(const role of ['anon','service_role'])assert.throws(()=>run(`set local role ${role};select * from public.follow_news();`),/permission denied/);
+ for(const role of ['anon','service_role'])for(const call of [`public.approve_follow('x','at_once')`,`public.follow_back('x')`,`public.follow_back_mode('${p.a}','${p.b}')`,`public.lock_follow_pair('${p.a}','${p.b}')`])assert.throws(()=>run(`set local role ${role};select ${call};`),/permission denied/);
  assert.throws(()=>run(p.sql+as(p.b,`select public.follow_back_mode('${p.b}','${p.a}');`)),/permission denied/);
  assert.throws(()=>run(p.sql+asks(p)+as(p.b,`select ${approve(p,'yes')};`)),/Unknown follow back/);
 });
-test('the approval notice goes to the person who asked, not to the one who followed back',()=>{
- const p=people(),notice=(who,other,want)=>as(who,check(`(select approved_at is not null from public.social_connections() where direction='outgoing' and handle='${other}') is ${want}`,'Notice'));
- // One transaction has one now(); a real request is older than its approval.
- const older=`update public.follows set created_at=now()-interval '1 hour' where follower_id='${p.a}';`;
- run(p.sql+asks(p)+older+notice(p.a,p.B,false)+as(p.b,says(approve(p,'at_once'),'approved_and_following'))+notice(p.a,p.B,true)+notice(p.b,p.A,false));
- run(p.sql+asks(p)+older+asks(p,p.b,p.A)+`update public.follows set created_at=now()-interval '2 hours' where follower_id='${p.b}';`+as(p.b,says(approve(p,'at_once'),'approved_and_following'))+notice(p.b,p.A,false));
- // What the asker can read says nothing about a choice not to follow back.
- run(p.sql+asks(p)+older+as(p.b,says(approve(p),'approved'))+as(p.a,check(`(select count(*) from public.social_connections())=1 and (select follow_back is null from public.social_connections()) and (select not follows_you and follow_back is null from public.social_person('${p.B}'))`,'The asker learns too much')));
+const older=(p,who=p.a,hours=1)=>`update public.follows set created_at=now()-interval '${hours} hours' where follower_id='${who}';`; // One transaction has one now(); a real request is older than its approval.
+const news=(who,want)=>as(who,check(`(select coalesce(string_agg(kind||' '||handle||' '||coalesce(other_way,'-')||' '||coalesce(follow_back,'-'),',' order by kind),'') from public.follow_news())='${want}'`,'News is not '+want.replace(/'/g,'')));
+test('the card holds the name, the meals I may see, the month joined and what the button may say',()=>{
+ const p=people();run(p.sql+`update public.profiles set display_name='Mika T',created_at='2026-11-20' where id='${p.a}';insert into public.posts(user_id,caption,status,visibility,eaten_at)values('${p.a}','x','ready','only_me',now());`+asks(p)
+  +as(p.b,check(`(select (kind,handle,display_name,meals,joined,other_way,follow_back)=('asked','${p.A}','Mika T',0::bigint,'2026-11',null,'at_once') is not false and meals=0 and other_way is null from public.follow_news())`,'Card'))+news(p.a,''));
+ run(p.sql+asks(p,p.b,p.A)+asks(p)+news(p.b,`asked ${p.A} pending at_once`));
+});
+test('after an approval each side reads what happened, and the asker nothing about a choice not to follow back',()=>{
+ const p=people();
+ run(p.sql+asks(p)+older(p)+as(p.b,says(approve(p,'at_once'),'approved_and_following'))+news(p.a,`answered ${p.B} back -`)+news(p.b,`approved ${p.A} back at_once`));
+ run(p.sql+asks(p)+older(p)+as(p.b,says(approve(p),'approved'))+news(p.b,`approved ${p.A} - at_once`)+news(p.a,`answered ${p.B} - -`)
+  +as(p.a,check(`(select not follows_you and follow_back is null from public.social_person('${p.B}'))`,'The asker learns too much')));
+ // Declined me before, and now my own request waits: the asker still reads the same as with no follow back at all.
+ run(p.sql+asks(p,p.b,p.A)+as(p.a,check(`public.act_social_follow('${p.B}','decline')`,'Decline'))+asks(p)+older(p)+as(p.b,says(approve(p,'request'),'approved_and_requested'))+older(p,p.b,0)
+  +as(p.a,check(`(select other_way is null from public.follow_news() where kind='answered') and (select count(*) from public.follow_news() where kind='asked')=1`,'Asker')));
+ run(p.sql+asks(p,p.b,p.A)+older(p,p.b,9)+as(p.a,check(`public.act_social_follow('${p.B}','approve')`,'Approve'))+`alter table public.follows disable trigger stamp_follow_acceptance;update public.follows set accepted_at=now()-interval '8 hours' where follower_id='${p.b}';alter table public.follows enable trigger stamp_follow_acceptance;`+asks(p)+older(p)+as(p.b,says(approve(p),'approved_and_following'))+as(p.b,check(`(select other_way from public.follow_news() where kind='approved')='already'`,'Already')));
+});
+test('my followers list says who I follow and how I can follow back; on another person\'s list it says neither',()=>{
+ const p=people(),row=(who,whose,want)=>as(who,check(`(select coalesce(my_follow,'-')||' '||coalesce(follow_back,'-') from public.social_lists('${whose}') where direction='followers')='${want}'`,'List'));
+ run(p.sql+asks(p)+as(p.b,says(approve(p),'approved'))+row(p.b,p.B,'- at_once')+row(p.a,p.B,'- -')+as(p.b,says(`public.follow_back('${p.A}')`,'accepted'))+row(p.b,p.B,'accepted at_once'));
 });
 const session=sql=>new Promise(done=>{const child=spawn('/usr/pgsql-17/bin/psql',['-XqAt','--dbname',connection(),'-v','ON_ERROR_STOP=1']);let out='',err='';child.stdout.on('data',d=>out+=d);child.stderr.on('data',d=>err+=d);child.on('close',code=>done({code,out,err}));child.stdin.end(sql);});
 const call=(who,expr)=>`begin;${actor(who)}select 'answer:'||(${expr})::text;commit;`;
@@ -75,5 +88,5 @@ test('withdraw against approve, and two people approving each other, 20 rounds: 
 test('undoing 0216 brings the earlier functions back and keeps the follows',()=>{
  const strip=sql=>sql.replace(/^begin;\s*/m,'').replace(/\s*commit;\s*$/m,'');
  const down=strip(readFileSync(new URL('../../supabase/rollbacks/0216_follow_back.down.sql',import.meta.url),'utf8')),up=strip(readFileSync(new URL('../../supabase/migrations/0216_follow_back.sql',import.meta.url),'utf8'));
- const p=people();run(p.sql+asks(p)+as(p.b,says(approve(p,'at_once'),'approved_and_following'))+down+state(p.b,p.a,'accepted')+check("to_regprocedure('public.approve_follow(text,text)') is null",'Still there')+as(p.b,check(`(select count(*) from public.social_connections())=2`,'Old read'))+up+as(p.b,says(approve(p),'approved_and_following')));
+ const p=people();run(p.sql+asks(p)+as(p.b,says(approve(p,'at_once'),'approved_and_following'))+down+state(p.b,p.a,'accepted')+check("to_regprocedure('public.approve_follow(text,text)') is null and to_regprocedure('public.follow_news()') is null",'Still there')+as(p.b,check(`(select count(*) from public.social_connections())=2`,'Old read'))+up+as(p.b,says(approve(p),'approved_and_following')));
 });
