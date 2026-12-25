@@ -182,9 +182,9 @@ export default function CaptureSheet({ onClose, initialMode = "photo", forPost, 
     }
     onClose();
   },[caption,when,notEaten,location,locationEnabled,saveAsMeal,effectiveAudience,showOnMapActive,venue,onClose,forPost]);
-  // Another person is signed in now: these photos aren't theirs to see or post.
+  // Another person is signed in now: whatever is open here isn't theirs to see or post.
   useEffect(()=>{
-    const released=(event:Event)=>{const ids=(event as CustomEvent<{operationIds:string[]}>).detail.operationIds;if([operationRef.current,packOperationRef.current].some(id=>id&&ids.includes(id)))onClose();};
+    const released=()=>onClose();
     window.addEventListener('uploads-released',released);return()=>window.removeEventListener('uploads-released',released);
   },[onClose]);
   const closeDraftRef=useRef(closeDraft);
