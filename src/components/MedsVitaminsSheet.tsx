@@ -1,6 +1,8 @@
 "use client";
+import {fetchAs} from '@/lib/auth/fetch-as';
+import {storedSessionOwner} from '@/lib/auth/stored-session-owner';
 import {useTranslations} from 'next-intl';
-import {useEffect, useState} from 'react';
+import {useRef, useEffect, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Sheet} from '@/components/ui/Sheet';
 import {Field} from '@/components/ui/Field';
@@ -28,6 +30,7 @@ export default function MedsVitaminsSheet() {
   const [timeValue, setTimeValue] = useState('');
   const [recent, setRecent] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const person = useRef<string | null>(null); // Who opened the sheet: the entry is saved as theirs or not at all.
   const [error, setError] = useState('');
   const [errorKind, setErrorKind] = useState<'save' | 'delete' | 'time'>('save');
   const [returnFocus, setReturnFocus] = useState<FocusReturn>({trigger: null});
@@ -55,7 +58,7 @@ export default function MedsVitaminsSheet() {
       setReturnFocus(modalReturnTarget(detail.returnFocus ?? document.activeElement));
       setEditing(null); setName(''); setAmount(''); setUnit('mg'); setTimeValue(toLocalInput(new Date()));
       setToast(null); setToastError('');
-      setError(''); setErrorKind('save'); setBusy(false); setOpen(true); loadRecent();
+      setError(''); setErrorKind('save'); setBusy(false); person.current = storedSessionOwner(); setOpen(true); loadRecent();
     };
     const openEdit = (event: Event) => {
       const entry = (event as CustomEvent<{entry?: MedEntry}>).detail?.entry;
@@ -64,7 +67,7 @@ export default function MedsVitaminsSheet() {
       setEditing(entry); setName(entry.name); setAmount(String(entry.amount)); setUnit(entry.unit);
       setTimeValue(toLocalInput(new Date(entry.takenAt)));
       setToast(null); setToastError('');
-      setError(''); setErrorKind('save'); setBusy(false); setOpen(true); loadRecent();
+      setError(''); setErrorKind('save'); setBusy(false); person.current = storedSessionOwner(); setOpen(true); loadRecent();
     };
     const close = () => { setOpen(false); setEditing(null); };
     window.addEventListener('open-entry', openNew);
@@ -87,8 +90,8 @@ export default function MedsVitaminsSheet() {
     try {
       const body = JSON.stringify({name: cleanName, amount: amountValue, unit, taken_at: when.toISOString()});
       const response = editing
-        ? await fetch(`/api/meds-vitamins/${editing.id}`, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body})
-        : await fetch('/api/meds-vitamins', {method: 'POST', headers: {'Content-Type': 'application/json'}, body});
+        ? await fetchAs(person.current, `/api/meds-vitamins/${editing.id}`, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body})
+        : await fetchAs(person.current, '/api/meds-vitamins', {method: 'POST', headers: {'Content-Type': 'application/json'}, body});
       if (!response.ok) {
         if (response.status === 400) throw Object.assign(new Error('time'), {time: true});
         throw new Error('save');
@@ -109,7 +112,7 @@ export default function MedsVitaminsSheet() {
     if (!editing || busy) return;
     setBusy(true); setError('');
     try {
-      const response = await fetch(`/api/meds-vitamins/${editing.id}`, {method: 'DELETE'});
+      const response = await fetchAs(person.current, `/api/meds-vitamins/${editing.id}`, {method: 'DELETE'});
       if (!response.ok) throw new Error('delete');
       const removed = editing;
       setOpen(false); setEditing(null);
@@ -124,7 +127,7 @@ export default function MedsVitaminsSheet() {
     if (!toast) return;
     const entry = toast.entry;
     try {
-      const response = await fetch('/api/meds-vitamins', {
+      const response = await fetchAs(person.current, '/api/meds-vitamins', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({name: entry.name, amount: entry.amount, unit: entry.unit, taken_at: entry.takenAt}),
       });

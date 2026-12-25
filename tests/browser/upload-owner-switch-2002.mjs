@@ -1,4 +1,5 @@
 // #2002: a meal photo stays with the person who picked it when someone else signs in on the same open page.
+// photo-owner-race.mjs covers a sign-in at the very instant of a send, against the real server.
 // Needs the disposable stack and its built app (docs/testing.md). No photo reaches the backend: every send is answered 503 here.
 //   ONLY_ENGINE=chromium|firefox MFA_PLAYWRIGHT_MODULE=<playwright/index.mjs> node tests/browser/upload-owner-switch-2002.mjs
 import assert from 'node:assert/strict';
@@ -26,7 +27,7 @@ try {
     await signIn('A');
     await context.route(url => url.pathname.startsWith('/api/posts'), async route => {
       if (route.request().method() === 'GET') return route.continue();
-      sends.push({who, body: route.request().postData() ?? ''}); await route.fulfill({status: 503, body: '{}'});
+      sends.push({who, names: route.request().headers()['x-signed-in-as'], body: route.request().postData() ?? ''}); await route.fulfill({status: 503, body: '{}'});
     });
     const page = await context.newPage(); page.setDefaultTimeout(15_000);
     const caption = page.getByRole('textbox', {name: 'Caption', exact: true}), photos = page.locator('img[src^="blob:"]');
@@ -42,12 +43,15 @@ try {
     assert.equal((await rows())[0].ownerId, ids.A);
 
     await signIn('B');
-    if (news === 'heard') await refocus(); else await page.getByRole('button', {name: 'Post', exact: true}).click();
+    if (news === 'heard') await refocus();
+    // The page may notice at its next send and close the sheet by itself; if it hasn't, pressing Post must do it.
+    else await page.getByRole('button', {name: 'Post', exact: true}).click({timeout: 3000}).catch(async error => { if (await caption.isVisible()) throw error; });
     await caption.waitFor({state: 'hidden'});
     await openSheet();
     assert.equal(await caption.inputValue(), '', 'B sees none of A\'s words'); assert.equal(await photos.count(), 0, 'B sees none of A\'s photos');
     await page.waitForTimeout(3000);
-    assert.deepEqual(sends.filter(send => send.who === 'B'), [], 'nothing is sent as B');
+    // A send that was already leaving can still pick up B's sign-in. It names A, so the server refuses it (photo-owner-http.test.mjs).
+    assert.deepEqual(sends.filter(send => send.names !== ids.A), [], 'every send names A, whoever is signed in');
     assert.deepEqual(await rows(), [{ownerId: ids.A, caption: 'Meal of A', posted: false}], 'A\'s draft is untouched');
     assert.equal(await page.getByText(/couldn.t tell who/i).count(), 0, 'nobody is told their photo went');
     await page.keyboard.press('Escape'); await caption.waitFor({state: 'hidden'});
@@ -58,8 +62,18 @@ try {
     await until(() => sends.slice(before).some(send => send.who === 'A' && send.body.includes('Meal of A')), 'A can post it');
     report.push({engine, news, version: browser.version(), sendsAsA: sends.length});
 
-    // Offline, a photo still knows whose it is.
+    // Nothing stored from here on.
     await page.evaluate(() => new Promise(done => { const ask = indexedDB.open('mfa-uploads'); ask.onsuccess = () => { const db = ask.result, tx = db.transaction([...db.objectStoreNames], 'readwrite'); for (const name of db.objectStoreNames) tx.objectStore(name).clear(); tx.oncomplete = () => { db.close(); done(); }; }; }));
+    // Words alone: nothing of the meal is stored yet when B signs in, so only the sheet knows who typed them.
+    await page.goto(app, {waitUntil: 'load'}); await openSheet();
+    await page.locator('input[type=file]:not([capture])').first().setInputFiles({name: 'meal.jpg', mimeType: 'image/jpeg', buffer: image});
+    await photos.first().waitFor(); await page.getByRole('button', {name: 'Remove photo', exact: false}).first().click(); await photos.first().waitFor({state: 'detached'});
+    await caption.fill('Words of A'); const typedFrom = sends.length;
+    await signIn('B'); await page.getByRole('button', {name: 'Post', exact: true}).click(); await caption.waitFor({state: 'hidden'}); await page.waitForTimeout(1500);
+    assert.ok(!sends.slice(typedFrom).some(send => send.body.includes('Words of A')), 'A\'s words are not sent'); assert.ok(!(await rows()).some(row => row.caption === 'Words of A'), 'nor kept as B\'s');
+    await signIn('A');
+
+    // Offline, a photo still knows whose it is.
     await page.goto(app, {waitUntil: 'load'}); await openSheet(); await context.setOffline(true);
     await page.locator('input[type=file]:not([capture])').first().setInputFiles({name: 'meal.jpg', mimeType: 'image/jpeg', buffer: image});
     await until(async () => (await rows()).some(row => row.ownerId === ids.A), 'an offline photo is stored under A');
