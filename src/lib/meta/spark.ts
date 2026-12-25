@@ -21,6 +21,8 @@ export interface IdentifyRegion {
 export interface IdentifiedItem {
   name_ja?:string;
   wine?:WineLabel|null;
+  /** Shown in its own pack with printed words: pack.ts reads them. */
+  packed?:boolean;
   regionIndex: number | null;
   name: string;
   portionText: string | null;
@@ -99,6 +101,7 @@ function parseIdentifiedMeal(
     out.push({
       ...(authorLocale==='ja'&&readJapaneseName(entry.name_ja)?{name_ja:readJapaneseName(entry.name_ja)!}:{}),
       wine,
+      ...(entry.packed===true?{packed:true}:{}),
       regionIndex: index,
       name: wine?wineName(wine):name,
       portionText:

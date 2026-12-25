@@ -20,8 +20,9 @@ export async function freshRemovalAnalysisBase(admin:SupabaseClient,postId:strin
  if(!foodIds.length)throw Error('Food photo removal left no food photo.');
  // No prior-meal reuse: these are the remaining photos, not the old meal.
  const named=await analyzePost(admin,postId,'',jobId,jobId);
- if(named.needsInput)throw Error('The remaining food photos need clarification before the meal can be rebuilt.');
  const candidates=[...named.regions.flatMap(region=>region.item?[{...region.item,box:region.box,mask_path:region.maskPath}]:[]),...named.captionOnly.map(item=>({...item,box:null,mask_path:null}))];
+ // A question beside foods that were named, such as a bottle's size, doesn't stop a new meal. It must not fail this one.
+ if(named.needsInput&&!candidates.length)throw Error('The remaining food photos need clarification before the meal can be rebuilt.');
  const budget=nutritionResolutionBudget();
  const {data:post,error,status}=await admin.from('posts').select('caption,author_locale').eq('id',postId).abortSignal(budget).single();if(error)throw ioError('Removal context could not be read.',error,status);
  const matchFood=createMealReferenceMatcher(admin);
