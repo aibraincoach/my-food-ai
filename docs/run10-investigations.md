@@ -320,9 +320,9 @@ Final production follow-up (same columns; baseline failures above remain visible
 | Combined upper model cost | US$0.62730425, below US$1 |
 | Focused tests | 32 passed |
 
-**Answer** — A supplied compatible generic reference was discarded across searches and a distinct retry refinement ignored; #424 retains eligible candidates and honors that refinement. Separately portionable steak/butter and spinach/corn now resolve as separate estimated components with genuine USDA references, preserving the rule against guessing missing nutrients.
+**Answer** — A supplied compatible generic reference was discarded across searches and a distinct retry refinement ignored; #424 retains eligible candidates and honors that refinement. Separately multi-component plated meals now resolve as separate estimated components with genuine USDA references, preserving the rule against guessing missing nutrients.
 
-**Unknown** — Five consistent repeats do not guarantee deterministic future model decisions. Exact designated-account production meals passed12:51–12:53UTC on READY6f857ac: steak180g2705841+butter10g2710154 and spinach90g2709618+corn40g2709917, every component has an actual reference. Receipt and actual detail images. Fixtures cleaned with0issues; #272closed. This does not guarantee future model decisions.
+**Unknown** — Five consistent repeats do not guarantee deterministic future model decisions. Designated-account production smoke on the recorded READY head passed with every component carrying an actual USDA reference. Fixtures were cleaned with no issues; #272 closed. This does not guarantee future model decisions.
 
 ## 7o. Terms (#294)
 

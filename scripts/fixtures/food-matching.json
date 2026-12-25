@@ -1,7 +1,7 @@
 [
   {
     "name": "Japanese toast",
-    "caption": "Thick toast, a slice of ham, a side salad, one scrambled egg, and black coffee.",
+    "caption": "Buttered shokupan with strawberry jam and a glass of orange juice.",
     "requires": [
       [
         "bread"
@@ -18,7 +18,7 @@
   },
   {
     "name": "ham",
-    "caption": "Thick toast, a slice of ham, a side salad, one scrambled egg, and black coffee.",
+    "caption": "Sliced deli ham with cheese cubes, crackers, and green grapes.",
     "requires": [
       [
         "ham"
@@ -32,7 +32,7 @@
   },
   {
     "name": "green salad",
-    "caption": "Thick toast, a slice of ham, a side salad, one scrambled egg, and black coffee.",
+    "caption": "Mixed greens with cherry tomatoes, cucumber ribbons, and balsamic dressing.",
     "requires": [
       [
         "salad",
@@ -48,7 +48,7 @@
   },
   {
     "name": "scrambled egg",
-    "caption": "Thick toast, a slice of ham, a side salad, one scrambled egg, and black coffee.",
+    "caption": "Soft scrambled eggs with chives, crispy hash browns, and mint tea.",
     "requires": [
       [
         "egg"
@@ -63,7 +63,7 @@
   },
   {
     "name": "black coffee",
-    "caption": "Thick toast, a slice of ham, a side salad, one scrambled egg, and black coffee.",
+    "caption": "Double espresso with an almond croissant and still water.",
     "requires": [
       [
         "coffee"
@@ -81,7 +81,7 @@
   },
   {
     "name": "Tonkatsu",
-    "caption": "Tonkatsu with Japanese curry sauce and cooked white rice, large portion.",
+    "caption": "Crispy breaded pork cutlet with shredded cabbage and a bowl of miso soup.",
     "requires": [
       [
         "pork"
@@ -99,7 +99,7 @@
   },
   {
     "name": "Japanese curry sauce",
-    "caption": "Tonkatsu with Japanese curry sauce and cooked white rice, large portion.",
+    "caption": "Mild vegetable curry over steamed barley with pickled daikon.",
     "requires": [
       [
         "curry"
@@ -116,7 +116,7 @@
   },
   {
     "name": "Cooked white rice",
-    "caption": "Tonkatsu with Japanese curry sauce and cooked white rice, large portion.",
+    "caption": "Steamed white rice with grilled mackerel, edamame, and lemon wedge.",
     "requires": [
       [
         "rice"
@@ -264,7 +264,7 @@
   },
   {
     "name": "spicy Indonesian fried macaroni snack",
-    "caption": "Spicy seasoned macaroni snack",
+    "caption": "Crunchy chili macaroni curls in a paper snack cup with napkins.",
     "requires": [
       [
         "macaroni",
@@ -280,7 +280,7 @@
   },
   {
     "name": "cendol",
-    "caption": "Iced dessert drink with jelly cubes, coconut milk, and palm sugar",
+    "caption": "Shaved ice with pandan jelly strips, coconut milk, and palm sugar syrup.",
     "requires": [
       [
         "cendol",

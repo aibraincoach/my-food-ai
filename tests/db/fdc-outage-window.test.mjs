@@ -158,7 +158,7 @@ test('a recovered meal that reaches ready sends exactly one ready notification',
   const checked = r => { assert.equal(r.error, null, JSON.stringify(r.error)); return r.data; };
   const answer = name => ({status: 'completed', output: [{type: 'message', content: [{type: 'output_text', text: JSON.stringify({nutrition_label: false, needs_input: null, summary: name, items: [{name, portion_grams: 100, portion_text: '100 g', region_index: null, confidence: 1}]})}]}], usage: {input_tokens: 1, output_tokens: 1}});
   const nutrition = {calories: 210, protein_g: 6, carbs_g: 40, fat_g: 3, fibre_g: 2, sugar_g: 12, sodium_mg: 200, micronutrients: [], source_ref: '123', food_category: 'Baked'};
-  const responses = {'spark-identify.json': answer('Banana bread')};
+  const responses = {'spark-identify.json': answer('Carrot quick bread')};
   const fake = await startFakeMeta(responses), oldFetch = globalThis.fetch, oldPush = webpush.sendNotification;
   const envNames = ['MODEL_API_BASE_URL', 'MODEL_API_KEY', 'NEXT_PUBLIC_VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'], previous = envNames.map(name => process.env[name]);
   const pushed = [];
@@ -174,7 +174,7 @@ test('a recovered meal that reaches ready sends exactly one ready notification',
     vm.runInNewContext(ts.transpileModule(fs.readFileSync(new URL('../../src/lib/pipeline/persist.ts', import.meta.url), 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText, {exports, console, process, require: name => name === './results-card' ? render : require(name.startsWith('./') ? '../../src/lib/pipeline/' + name.slice(2) : name)});
     sql(`insert into auth.users(id,email)values('${owner}','outage1906-pipeline.invalid');insert into profiles(id,handle)values('${owner}','outage1906_pipeline');insert into push_subscriptions(user_id,endpoint,keys)values('${owner}','https://fcm.googleapis.com/outage1906-fixture','{"p256dh":"${'A'.repeat(87)}","auth":"${'A'.repeat(22)}"}');`);
     const postId = '19060000-0000-4000-8000-000000000010';
-    sql(`insert into posts(id,user_id,caption,eaten_at,status,fail_reason,created_at)values('${postId}','${owner}','Banana bread','2026-12-20T08:50:00Z','failed','fdc: search failed with 400.','2026-12-20T08:52:00Z');insert into jobs(post_id,kind,status,attempts,error,created_at,finished_at,payload)values('${postId}','analyze','error',1,'fdc: search failed with 400.','2026-12-20T08:52:00Z','2026-12-20T08:52:30Z','{}');update posts set active_job_id=(select id from jobs where post_id='${postId}') where id='${postId}';`);
+    sql(`insert into posts(id,user_id,caption,eaten_at,status,fail_reason,created_at)values('${postId}','${owner}','Carrot quick bread','2026-12-20T08:50:00Z','failed','fdc: search failed with 400.','2026-12-20T08:52:00Z');insert into jobs(post_id,kind,status,attempts,error,created_at,finished_at,payload)values('${postId}','analyze','error',1,'fdc: search failed with 400.','2026-12-20T08:52:00Z','2026-12-20T08:52:30Z','{}');update posts set active_job_id=(select id from jobs where post_id='${postId}') where id='${postId}';`);
     // First tick recovers the failed meal back to waiting once. Another tick in
     // this shared test database may have consumed the one-time marker already.
     sql(`update public.fdc_outage_state set recovered_at=null where id;`);
@@ -216,18 +216,18 @@ test('recovery also takes a meal whose correct job failed because the outage fai
  do $t$ declare u uuid; rt uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); n int; r int; begin
   select id into u from public.profiles where handle like 'grp_%' order by created_at desc limit 1;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'role','authenticated')::text,true);
-  -- RT's banana bread shape: analyze failed from the outage, then the person's
-  -- correction job failed 409 with no finished analysis, comment stays pending.
+  -- Analyze failed from the outage, then the person's correction job failed 409
+  -- with no finished analysis; the user comment stays pending until recovery.
   insert into public.posts(id,user_id,caption,eaten_at,status,visibility,fail_reason,created_at) values
-   (rt,u,'Banana bread','2026-12-20 08:52:30+00','failed','everyone','Initial meal analysis has not completed. Retry the meal analysis first.','2026-12-20 08:52:30+00');
+   (rt,u,'Carrot quick bread','2026-12-20 08:52:30+00','failed','everyone','Initial meal analysis has not completed. Retry the meal analysis first.','2026-12-20 08:52:30+00');
   insert into public.jobs(id,post_id,kind,status,attempts,error,created_at,finished_at,payload) values
    (a,rt,'analyze','error',1,'fdc: search failed with 400.','2026-12-20 08:52:30+00','2026-12-20 08:52:54+00','{"post_ownership":true}'),
    (c,rt,'correct','error',3,'Initial meal analysis has not completed. Retry the meal analysis first.','2026-12-20 08:53:40+00','2026-12-20 08:53:40+00','{"post_ownership":true}');
   update public.posts set active_job_id=c where id=rt;
-  insert into public.post_comments(id,post_id,author,body,created_at) values(gen_random_uuid(),rt,'user','Banana loaf','2026-12-20 08:53:40+00');
+  insert into public.post_comments(id,post_id,author,body,created_at) values(gen_random_uuid(),rt,'user','Carrot loaf','2026-12-20 08:53:40+00');
   update public.fdc_outage_state set recovered_at=null where id;
   n:=public.recover_fdc_outage_failed_meals('2026-12-20T08:26:00Z',120);
-  if n<>1 then raise exception 'banana bread not selected: %',n; end if;
+  if n<>1 then raise exception 'outage-failed quick bread not selected: %',n; end if;
   if (select status from public.posts where id=rt)<>'processing' or (select fail_reason from public.posts where id=rt) is distinct from 'fdc: outage waiting' then raise exception 'post not waiting'; end if;
   if (select active_job_id from public.posts where id=rt)<>a then raise exception 'analyze job not made active'; end if;
   if (select status from public.jobs where id=a)<>'queued' or (select error from public.jobs where id=a) is distinct from 'fdc: unavailable' then raise exception 'analyze job not requeued'; end if;

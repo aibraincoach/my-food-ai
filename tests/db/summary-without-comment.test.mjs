@@ -20,19 +20,19 @@ test('the summary refresh of a meal with no model comment succeeds, and the roll
  begin
  insert into auth.users(id)values(u);insert into profiles(id,handle)values(u,'summary-without-comment-'||u);
  insert into posts(id,user_id,status)values(p,u,'processing');
- insert into post_items(post_id,name,source,portion_text,gtin)values(p,'Pocari Sweat 500 ml','user','500 ml','08997035563414')returning id into item;
- insert into item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,source_ref)values(item,140,0,34,0,'off:08997035563414');
+ insert into post_items(post_id,name,source,portion_text,gtin)values(p,'Ion Lite sports drink 500 ml','user','500 ml','50601234567890')returning id into item;
+ insert into item_nutrition(post_item_id,calories,protein_g,carbs_g,fat_g,source_ref)values(item,118,0,29,0,'off:50601234567890');
  insert into jobs(id,post_id,kind,status,payload)values(job,p,'recompute','running','{"operator":"rematch"}');
  update posts set active_job_id=job where id=p;
  select jsonb_agg(jsonb_build_object('id',i.id,'source_ref',n.source_ref)) into expected from current_post_items i join item_nutrition n on n.post_item_id=i.id where i.post_id=p;
  insert into fixture values(p,job,expected);
 
- perform refresh_owned_approximation_summary(p,job,'Consumed: 140 kcal',expected);
+ perform refresh_owned_approximation_summary(p,job,'Consumed: 118 kcal',expected);
  if exists(select 1 from post_comments where post_id=p) then raise exception 'The refresh wrote a comment on a meal that had none';end if;
 
- insert into post_comments(post_id,author,body)values(p,'model','Consumed: 139 kcal')returning id into comment;
- perform refresh_owned_approximation_summary(p,job,'Consumed: 140 kcal',expected);
- if (select body from post_comments where id=comment)<>'Consumed: 140 kcal' then raise exception 'The operator refresh did not rewrite the existing comment';end if;
+ insert into post_comments(post_id,author,body)values(p,'model','Consumed: 117 kcal')returning id into comment;
+ perform refresh_owned_approximation_summary(p,job,'Consumed: 118 kcal',expected);
+ if (select body from post_comments where id=comment)<>'Consumed: 118 kcal' then raise exception 'The operator refresh did not rewrite the existing comment';end if;
  delete from post_comments where id=comment;
  end $test$;
  ${rollback}

@@ -4,8 +4,7 @@ import {createClient} from '@supabase/supabase-js';
 import {sharedPotMarker} from '../src/lib/nutrition/hot-pot.ts';
 
 // #989: an operator re-match copied a label row that had no protein or carbs. Recompute then searched USDA for
-// "Packaged food" and stored a row with no calories, so the meal lost its label's 140 kcal. A barcode, label or
-// typed row is now kept as it is, and no model is asked.
+// "Packaged food" and stored a row with no calories. A barcode, label or typed row is now kept as it is, and no model is asked.
 for(const sourceRef of ['label','barcode:0123','barcode-own:0123'])test('recompute keeps incomplete package nutrition without a lookup: '+sourceRef,async(t)=>{
  const savedFetch=globalThis.fetch;
  // Trace storage may also use fetch when a stack is configured; only a model or USDA request counts.
@@ -17,9 +16,9 @@ for(const sourceRef of ['label','barcode:0123','barcode-own:0123'])test('recompu
  };
  t.after(()=>{globalThis.fetch=savedFetch;});
  const {default:recompute,PACKAGE_SOURCE}=await import('../src/lib/worker/jobs/recompute.ts');
- for(const ref of ['label','barcode-own:0123','barcode:0123','off:08997035563414','user:typed'])assert.ok(PACKAGE_SOURCE.test(ref),ref);
+ for(const ref of ['label','barcode-own:0123','barcode:0123','off:50601234567890','user:typed'])assert.ok(PACKAGE_SOURCE.test(ref),ref);
  for(const ref of ['174195','estimate:Salami','unavailable:no_match',''])assert.ok(!PACKAGE_SOURCE.test(ref),ref);
- const label={calories:140,protein_g:null,carbs_g:null,fat_g:3.5,fibre_g:null,sugar_g:11,sodium_mg:115,micronutrients:[],source_ref:sourceRef,food_category:null};
+ const label={calories:118,protein_g:null,carbs_g:null,fat_g:0,fibre_g:null,sugar_g:27,sodium_mg:95,micronutrients:[],source_ref:sourceRef,food_category:null};
  const current={id:'copy',name:'Packaged food',portion_grams:null,portion_text:'220 ml',supersedes:'original',source:'user'};
  const stored=new Map([['original',{post_item_id:'original',...label}]]);
  let batch=null,summary=null;
