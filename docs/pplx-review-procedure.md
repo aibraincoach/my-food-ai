@@ -19,6 +19,12 @@ The runner requires a Gemini receipt. Check the [current review policy](../REVIE
 before submitting a code review. Reconcile existing exact-head receipts before
 submitting again.
 
+The submitted prompt stays `code review <PR URL>`. Before a capture file or PR comment
+is posted, the runner redacts likely meal ids, emails, and home paths to
+`[id removed]` / `[email removed]` / `[path removed]` and fails the run if
+sensitive UUIDs remain. Builders still read the full Perplexity answer locally and
+replace any missed literals before posting when redaction is not yet merged.
+
 ## Current runner behavior
 
 The head can be read with gh pr view NUMBER --json headRefOid -q .headRefOid.
