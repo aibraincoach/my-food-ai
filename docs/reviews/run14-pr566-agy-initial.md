@@ -29,7 +29,7 @@ Raw reviewer response follows unchanged.
   "files": [
     {
       "findings": [
-        "Safely paginates and enumerates designated external probe accounts matching prefix 'clearchoice+mfa368-' before deletion, preventing pagination skipping."
+        "Safely paginates and enumerates designated external probe accounts matching prefix '<owner mailbox>+mfa368-' before deletion, preventing pagination skipping."
       ],
       "parts": [
         {
