@@ -273,7 +273,7 @@ export default function OutlineOverlay({ author, desktopModal=false, desktopHead
     {engagement}
     <Container {...(desktopModal?{className:"desktop-post-scroll"}:{})}>
     {canReport?<EstimateFeedbackRow postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} className="px-inset pt-2"/>:null}
-    <Container {...(desktopModal?{className:"desktop-post-actions"}:{})}><PostActions detail status={status} postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} drink={readOnly} saved={saved}/></Container>
+    <Container {...(desktopModal?{className:"desktop-post-actions"}:{})}><PostActions detail owner={owner} status={status} postId={postId} modelCommentId={modelCommentId} fingerprint={fingerprint} drink={readOnly} saved={saved}/></Container>
     {owner&&activeRailMediaId&&refusedPhotos.includes(activeRailMediaId)&&<div className="px-inset pt-2"><RefusedPhoto number={photoOnly.length>1?photoOnly.findIndex(entry=>entry.id===activeRailMediaId)+1:undefined} postId={slides.find(entry=>entry.id===activeRailMediaId)?.postId??postId} ready={status==='ready'}/></div>}
     <div className="px-inset"><PostCaption postId={postId} handle={handle} caption={caption}/></div>
     {owner&&status==='failed'&&!initialized&&<div className="px-inset py-2"><MealFailed page postId={postId} reason={failReason} onRetried={()=>{setWaiting(true);router.refresh();void fetch('/api/jobs/tick').catch(()=>{});}}/></div>}

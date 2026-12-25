@@ -58,7 +58,7 @@ function PhoneFrame({post}:{post:FeedPost}) {
   <Header post={post} height="h-[52px]"/>
   <Photo post={post}/>
   {post.status==='ready'?<EstimateFeedbackRow postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} className="px-inset pt-2"/>:null}
-  <PostActions detail post={post} postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} saved={Boolean(post.saved_meal_id)}/>
+  <PostActions detail owner={(post.follow_state??'self')==='self'} post={post} postId={post.id} modelCommentId={post.modelCommentId??null} fingerprint={post.analysisFingerprint??null} saved={Boolean(post.saved_meal_id)}/>
   <div className="px-inset"><PostCaption postId={post.id} handle={handle} caption={post.caption}/></div>
   <Rows/>
  </div>;

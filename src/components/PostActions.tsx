@@ -1,5 +1,6 @@
 'use client';
 import MealShare from '@/components/MealShare';
+import {focusCommentField} from '@/lib/ui/focus-comment';
 import {useDetailSecondary} from '@/components/DetailSecondary';
 import {useTranslations} from 'next-intl';
 import Link from '@/components/DeferredPrefetchLink';
@@ -11,9 +12,10 @@ import { Icon } from '@/components/ui/Icon';
 export function postAction(name:string,postId:string) { window.dispatchEvent(new CustomEvent(name,{detail:{postId}})); }
 export type NoticeKey='cannotSave'|'analysisFailed'|'answerFirst'|'analysisPending';
 export function emitSaveMealBlocked(postId:string,messageKey:NoticeKey){window.dispatchEvent(new CustomEvent('save-meal-blocked',{detail:{postId,messageKey}}));}
-export default function PostActions({postId,modelCommentId,fingerprint,drink:givenDrink=false,saved=false,slides=1,index=0,detail=false,post,status}:{post?:FeedPost;status?:string;postId:string;modelCommentId:string|null;fingerprint:string|null;drink?:boolean;saved?:boolean;slides?:number;index?:number;detail?:boolean}) {
+export default function PostActions({postId,modelCommentId,fingerprint,drink:givenDrink=false,saved=false,slides=1,index=0,detail=false,owner=false,post,status}:{owner?:boolean;post?:FeedPost;status?:string;postId:string;modelCommentId:string|null;fingerprint:string|null;drink?:boolean;saved?:boolean;slides?:number;index?:number;detail?:boolean}) {
  const secondary=useDetailSecondary();
  const drink=secondary?secondary.data?.isDrink??true:givenDrink;
+ const commentable=owner&&!drink; // The meal page has a comment box only for its owner's food.
   const t=useTranslations('postMenu'),tp=useTranslations('post');
   const ready=(post?.status??status)==='ready';
   const shareCode=!detail&&ready&&post?.visibility==='everyone'?post.share_code:undefined;
@@ -22,7 +24,7 @@ export default function PostActions({postId,modelCommentId,fingerprint,drink:giv
    const left=[...element.querySelectorAll<HTMLElement>('[data-post-action-left]')],right=[...element.querySelectorAll<HTMLElement>('[data-post-action-right]')];
    const measure=()=>{const box=element.getBoundingClientRect(),next={width:box.width,leftEnd:Math.max(0,...left.map(node=>node.getBoundingClientRect().right-box.left)),rightStart:Math.min(box.width,...right.map(node=>node.getBoundingClientRect().left-box.left))};setBounds(previous=>previous&&previous.width===next.width&&previous.leftEnd===next.leftEnd&&previous.rightStart===next.rightStart?previous:next);};
    measure();const observer=new ResizeObserver(measure);for(const node of [element,...left,...right])observer.observe(node);return()=>observer.disconnect();
-  },[slides,detail,drink,ready,shareCode]);
+  },[slides,detail,drink,commentable,ready,shareCode]);
   const [bookmark,setBookmark]=useState({id:post?.saved_meal_id??(saved?'unknown':null) as string|null,pending:false});
   const bookmarkRef=useRef(bookmark);useEffect(()=>{bookmarkRef.current=bookmark;},[bookmark]);
   const waitCleanupRef=useRef<(() => void)|null>(null);
@@ -50,7 +52,8 @@ export default function PostActions({postId,modelCommentId,fingerprint,drink:giv
   };
   const dots=actionRowDots(bounds,slides);
   return <><div ref={ref} className={`relative flex items-center gap-[18px] px-inset pt-[10px] ${detail?"pb-[6px]":"pb-1"}`}>
-    <Link prefetch={ready?undefined:false} data-post-action-left href={`/posts/${postId}?reply=1`} aria-label={t('commentOrCorrect')} className="-m-[10px] flex size-11 items-center justify-center"><Icon name="comment" /></Link>
+    {detail?commentable&&<button type="button" data-post-action-left aria-label={t('commentOrCorrect')} className="-m-[10px] flex size-11 items-center justify-center" onClick={focusCommentField}><Icon name="comment" /></button>
+     :<Link prefetch={ready?undefined:false} data-post-action-left href={`/posts/${postId}?reply=1`} aria-label={t('commentOrCorrect')} className="-m-[10px] flex size-11 items-center justify-center"><Icon name="comment" /></Link>}
     <button type="button" data-post-action-left aria-label={tp('eatAgain')} className="-m-[10px] flex size-11 items-center justify-center" onClick={()=>window.dispatchEvent(new CustomEvent('log-again',{detail:{postId,post}}))}><Icon name="log-again" /></button>
     {!detail&&<Link data-post-action-left prefetch={ready?undefined:false} href={`/posts/${postId}`} className="-my-[10px] flex h-11 items-center text-detail text-muted">{t('details')}</Link>}
     {dots&&<div className="pointer-events-none absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-[5px] overflow-hidden" style={{left:dots.center,width:dots.width}} aria-hidden="true">{Array.from({length:slides},(_,i)=><span key={i} className={`size-[6px] shrink-0 rounded-circle ${i===index?'bg-text':'bg-ring'}`} />)}</div>}
